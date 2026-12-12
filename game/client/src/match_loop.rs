@@ -56,6 +56,8 @@ pub struct Wish {
     pub cycle: i32,
     /// The eye flies free: the spectating line says so.
     pub free: bool,
+    /// The ghost walks: the spectating line says so.
+    pub ghost: bool,
     /// Bonuses a playtest gives (`give`), taken by the match thread before its next tick.
     #[cfg(feature = "dev")]
     pub gifts: [Gift; 16],
@@ -112,6 +114,14 @@ impl InputSource for LocalInputSource {
             look,
         ))
     }
+}
+
+/// Whether the view is off every seat's eyes, as the window last wrote it: the eye flying
+/// free, or the ghost walking.
+#[derive(Debug, Clone, Copy, Default)]
+struct Detached {
+    free: bool,
+    ghost: bool,
 }
 
 /// A seat as a tick showed it.
@@ -379,12 +389,12 @@ impl Shell {
 
     /// A tick's HUD, feed and ending, from its sim, its snapshot and its events.
     /// `cycle` the steps through the dry seats asked for since the last tick, `free` whether
-    /// the eye flies free, `over` whether nothing more is stepped (`MatchLoop::done`).
+    /// the eye flies free or the ghost walks, `over` whether nothing more is stepped.
     fn tick(
         &mut self,
         runner: &MatchRunner,
         events: &[sim::sim_event::SimEvent],
-        (cycle, free): (i32, bool),
+        (cycle, free): (i32, Detached),
         over: bool,
     ) -> (Option<Arc<HudModel>>, Arc<Vec<FeedLine>>, Ending, i32) {
         {
@@ -490,7 +500,7 @@ impl Shell {
         &mut self,
         runner: &MatchRunner,
         cycle: i32,
-        free: bool,
+        free: Detached,
     ) -> (Option<Arc<HudModel>>, i32) {
         let snapshot = &runner.snapshot;
         let eyes = if self.replay {
@@ -508,7 +518,8 @@ impl Shell {
         let view = HudView {
             eye_seat: eyes,
             viewed: eyes,
-            free,
+            free: free.free,
+            ghost: free.ghost,
             replay: self.replay,
             ..HudView::default()
         };
@@ -790,7 +801,7 @@ impl MatchLoop {
         let runner = MatchRunner::new(sim, replay.replay_sources());
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
         let mut shell = Shell::replay(config, watched);
-        let (hud, eyes) = shell.view(&runner, 0, false);
+        let (hud, eyes) = shell.view(&runner, 0, Detached::default());
         let mut eye = EyeHeights::default();
         let now = seen(
             &runner,
@@ -836,7 +847,7 @@ impl MatchLoop {
         while self.now.tick < tick && !self.done() {
             self.step();
         }
-        let (hud, eyes) = self.shell.view(&self.runner, 0, false);
+        let (hud, eyes) = self.shell.view(&self.runner, 0, Detached::default());
         let feed = Arc::clone(&self.now.feed);
         let ending = self.now.ending.clone();
         self.now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
@@ -938,11 +949,15 @@ impl MatchLoop {
         }
     }
 
-    /// The steps through the seats asked for since they were last taken, and whether the eye
-    /// flies free.
-    fn take_cycle(&self) -> (i32, bool, f64) {
+    /// The steps through the seats asked for since they were last taken, whether the eye
+    /// flies free or the ghost walks, and the local seat's look.
+    fn take_cycle(&self) -> (i32, Detached, f64) {
         let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
-        (std::mem::take(&mut wish.cycle), wish.free, wish.yaw)
+        let detached = Detached {
+            free: wish.free,
+            ghost: wish.ghost,
+        };
+        (std::mem::take(&mut wish.cycle), detached, wish.yaw)
     }
 
     /// A runner's match, stepped from here, the local seat's wish turned the way it faces (a
@@ -1010,7 +1025,7 @@ impl MatchLoop {
         let t1 = std::time::Instant::now();
         let (cycle, free, yaw) = self.take_cycle();
         let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, (cycle, free), over);
-        let prompt = self.shell.prompt(&self.runner, eyes, free, yaw);
+        let prompt = self.shell.prompt(&self.runner, eyes, free.free, yaw);
         let t2 = std::time::Instant::now();
         let mut now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
         now.prompt = prompt;

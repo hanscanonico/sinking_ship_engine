@@ -7,13 +7,30 @@ use crate::bindings::{self, KeyBindings, KeyInput};
 use crate::dressing::{waterline, Placed};
 use crate::match_loop::{self, MatchLoop, Shown, Ticking};
 use crate::{sinking, view};
+use drawing::ghost_walk::GhostWalk;
+use drawing::view_cameras::ViewCameras;
 use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
 use shoal_app::{Input, KeyCode};
 use shoal_jobs::Task;
 use shoal_render::{Camera, DryBox};
+use sim::input_frame::InputFrame;
+use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
+
+/// The ghost (`GhostWalk`): her decks walked by a seat out, a watcher or a replay's viewer, by
+/// the keys that walk a seat, with a look of its own. Made at a match's first B and kept, for
+/// the copy of her it walks on.
+pub struct Ghost {
+    pub walk: GhostWalk,
+    /// Its look, as a seat's wish has it: yaw round her up in the frame it stands in, pitch
+    /// above the horizon.
+    pub yaw: f64,
+    pub pitch: f64,
+    /// The match's config it was made for.
+    config: Arc<MatchConfig>,
+}
 
 pub struct MatchView {
     pub making: Option<Task<MatchLoop>>,
@@ -32,9 +49,12 @@ pub struct MatchView {
     /// The free camera is where the keys last flew it, not where a script put it: flown, it
     /// is kept out of the open sea (ADR 0100).
     pub flown: bool,
-    /// Where last frame was seen from: whether a match was shown, and whose eyes (none flying
-    /// free). A change is a cut, which starts the renderer's history afresh (ADR 0037).
-    pub seen_from: Option<(bool, Option<usize>)>,
+    /// The ghost, once B has first been pressed in this match; walking while it is active.
+    pub ghost: Option<Ghost>,
+    /// Where last frame was seen from: whether a match was shown, whose eyes (none flying free
+    /// or as the ghost) and whether the ghost's. A change is a cut, which starts the renderer's
+    /// history afresh (ADR 0037).
+    pub seen_from: Option<(bool, Option<usize>, bool)>,
     pub alpha: f64,
     /// The frame the first match was made on, for the frame times at exit (0: none yet).
     pub made_on: Arc<std::sync::atomic::AtomicU64>,
@@ -61,6 +81,7 @@ impl MatchView {
             steps: Arc::default(),
             free: true,
             flown: false,
+            ghost: None,
             seen_from: None,
             alpha: 0.0,
             made_on: Arc::default(),
@@ -101,12 +122,13 @@ impl MatchView {
     /// The local seat's wish from the keys as bound and the mouse (LocalInputSource): read
     /// every frame, taken by the seat's source at the next tick.
     pub fn wish(&self, input: &Input, look: applied::Look, keys: &KeyBindings) {
+        let detached = self.free || self.ghost_walks();
         let Some(game) = &self.game else { return };
         let mut wish = game.wish();
-        if input.grabbed && !self.free {
+        if input.grabbed && !detached {
             (wish.yaw, wish.pitch) = look.turned(wish.yaw, wish.pitch, input.mouse_delta);
         }
-        let asked = if self.free {
+        let asked = if detached {
             bindings::Asked::default()
         } else {
             keys.wish(&|k| match k {
@@ -119,11 +141,113 @@ impl MatchView {
     }
 
     /// The seat whose eyes the view is in this frame: the local seat's while it is dry, then
-    /// the one the match's `SpectateOrder` picked; none while the eye flies free.
+    /// the one the match's `SpectateOrder` picked; none while the eye flies free or the ghost
+    /// walks (every seat is drawn then).
     pub fn eyes(&self) -> Option<usize> {
         let game = self.game.as_ref()?;
         let seat = usize::try_from(game.now.eyes).ok()?;
-        (!self.free && seat < game.now.seats.len()).then_some(seat)
+        (!self.free && !self.ghost_walks() && seat < game.now.seats.len()).then_some(seat)
+    }
+
+    /// Whether the view is the ghost's this frame.
+    pub fn ghost_walks(&self) -> bool {
+        self.ghost.as_ref().is_some_and(|ghost| ghost.walk.active)
+    }
+
+    /// Back from the ghost, to a seat's eyes or on to another view.
+    fn leave_ghost(&mut self) {
+        if let Some(ghost) = &mut self.ghost {
+            ghost.walk.keep(false);
+        }
+    }
+
+    /// Into the ghost (ViewCameras.ToggleGhost), stood where the local seat went out if still on
+    /// her, else at the seat watched, looking along the eye's `forward`; or back to the eyes.
+    /// With nowhere of her to stand it on, the eye flies free.
+    fn toggle_ghost(&mut self, forward: Vec3) {
+        if self.ghost_walks() {
+            self.leave_ghost();
+            return;
+        }
+        let Some(game) = &self.game else { return };
+        let Some(config) = game.now.config.as_ref() else {
+            return;
+        };
+        if !self
+            .ghost
+            .as_ref()
+            .is_some_and(|ghost| Arc::ptr_eq(&ghost.config, config))
+        {
+            self.ghost = Some(Ghost {
+                walk: GhostWalk::new(Arc::clone(config), config.schedule()),
+                yaw: 0.0,
+                pitch: 0.0,
+                config: Arc::clone(config),
+            });
+        }
+        let Some(ghost) = &mut self.ghost else { return };
+        let now = &game.now;
+        let tried = [game.local_seat, now.eyes];
+        let ahead = sim::Vec3::new(forward.x as f64, forward.y as f64, forward.z as f64);
+        for seat in tried
+            .into_iter()
+            .filter_map(|seat| usize::try_from(seat).ok())
+        {
+            let Some(stood) = now.seats.get(seat) else {
+                continue;
+            };
+            let to_piece = now.pose.of_piece(stood.piece).transform.basis.transposed();
+            if ghost
+                .walk
+                .start(&now.snapshot, stood.feet, stood.piece, to_piece * ahead)
+            {
+                ghost.yaw = ghost.walk.start_yaw;
+                ghost.pitch = ahead
+                    .y
+                    .clamp(-1.0, 1.0)
+                    .asin()
+                    .clamp(-match_loop::PITCH_LIMIT, match_loop::PITCH_LIMIT);
+                self.free = false;
+                return;
+            }
+        }
+        self.free = true;
+    }
+
+    /// The ghost walked `dt` seconds on by the keys that walk a seat (a replay's too, which
+    /// holds its seats' keys), its look turned by the mouse as the local seat's is. Walked off
+    /// her, the eye flies free from where it was.
+    pub fn walk_ghost(&mut self, input: &Input, look: applied::Look, keys: &KeyBindings, dt: f64) {
+        let Some(game) = &self.game else { return };
+        let Some(ghost) = self.ghost.as_mut().filter(|ghost| ghost.walk.active) else {
+            return;
+        };
+        if input.grabbed {
+            (ghost.yaw, ghost.pitch) = look.turned(ghost.yaw, ghost.pitch, input.mouse_delta);
+        }
+        let asked = keys.wish(&|k| match k {
+            KeyInput::Key(code) => input.key(code),
+            KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
+        });
+        let yaw = InputFrame::quantize_yaw(ghost.yaw);
+        let stick = sim::Vec2::new(asked.stick.0, asked.stick.1).limit_length(1.0);
+        let on = ghost.walk.advance(&game.now.snapshot, dt, |tick| {
+            InputFrame::new(
+                0,
+                tick,
+                InputFrame::from_screen(stick, yaw),
+                asked.buttons,
+                yaw,
+            )
+        });
+        if let Some((from, to)) = ghost.walk.turned {
+            // Onto another frame of her faces: the look turned with it (LocalInputSource.TurnFace).
+            let ahead = sim::Faces::to_frame(to) * match_loop::ahead(from, ghost.yaw);
+            ghost.yaw = ahead.z.atan2(ahead.x);
+        }
+        if !on {
+            self.free = true;
+        }
     }
 
     /// Whether Tab may free the eye (or bring it back) this frame (`view::may_fly_free`).
@@ -140,6 +264,19 @@ impl MatchView {
     /// seat's look as the mouse has it, another seat's the way it faces. `dt` seconds after
     /// the last frame, for its height's ease (`view::EyeDuck`).
     pub fn follow(&mut self, dt: f64) -> Option<Camera> {
+        if let (Some(game), Some(ghost)) = (&self.game, &mut self.ghost) {
+            if ghost.walk.active {
+                self.duck = view::EyeDuck::default();
+                let (yaw, pitch) = (ghost.yaw, ghost.pitch);
+                return Some(view::ghost_eye(
+                    &game.then,
+                    &game.now,
+                    &mut ghost.walk,
+                    (yaw, pitch),
+                    self.alpha,
+                ));
+            }
+        }
         let Some(seat) = self.eyes() else {
             self.duck = view::EyeDuck::default();
             return None;
@@ -196,13 +333,20 @@ impl MatchView {
     }
 
     /// Once the local seat is out (or for a watcher): Q / E step through the dry seats' eyes,
-    /// C lets the eye fly free or brings it back (MatchView's spectating keys).
-    pub fn spectate(&mut self, input: &Input, keys: &KeyBindings) {
+    /// C lets the eye fly free or brings it back, B walks the ghost or brings the eyes back
+    /// (MatchView's spectating keys). `forward` is where the eye looks now, in the world.
+    pub fn spectate(&mut self, input: &Input, keys: &KeyBindings, forward: Vec3) {
         let Some(game) = &self.game else { return };
         let me = usize::try_from(game.local_seat)
             .ok()
             .and_then(|seat| game.now.seats.get(seat));
-        if me.is_some_and(|me| me.body != sim::player_state::PlayerBody::Out) {
+        let out = !me.is_some_and(|me| me.body != sim::player_state::PlayerBody::Out);
+        // The match over, or the seat back in it: no ghost (`GhostWalk::keep`).
+        let may_walk = out && ViewCameras::may_fly(&game.now.snapshot, game.local_seat, false);
+        if !may_walk {
+            self.leave_ghost();
+        }
+        if !out {
             return;
         }
         let pressed = |action: &str| {
@@ -213,12 +357,19 @@ impl MatchView {
         };
         let step = i32::from(pressed("spectate_next")) - i32::from(pressed("spectate_previous"));
         let free = pressed("spectate_free");
+        let ghost = pressed("spectate_ghost");
         if step != 0 {
-            game.wish().cycle += step;
+            if let Some(game) = &self.game {
+                game.wish().cycle += step;
+            }
             self.free = false;
+            self.leave_ghost();
         }
         if free {
             self.free = !self.free;
+            self.leave_ghost();
+        } else if ghost && may_walk {
+            self.toggle_ghost(forward);
         }
     }
 
@@ -228,6 +379,7 @@ impl MatchView {
         self.recording = None;
         self.ticking = None;
         self.game = None;
+        self.ghost = None;
         self.lit = -1;
         self.kick = ViewKick::default();
         self.kicked = -1;
