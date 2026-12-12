@@ -157,8 +157,8 @@ pub enum EventKind {
 }
 
 impl EventKind {
-    /// How many values it has (C#'s `...Count` beside an enum).
-    pub const COUNT: i32 = 52;
+    /// How many values it has (C#'s `...Count` beside an enum): one past the last.
+    pub const COUNT: i32 = EventKind::PulledIn as i32 + 1;
 
     /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<EventKind> {
@@ -258,7 +258,7 @@ pub struct SimEvent {
 
 impl SimEvent {
     /// How many kinds of event there are.
-    pub const KIND_COUNT: i32 = 52;
+    pub const KIND_COUNT: i32 = EventKind::COUNT;
 
     /// What ToDict() carries, one row per key in its order (SnapshotField).
     /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.

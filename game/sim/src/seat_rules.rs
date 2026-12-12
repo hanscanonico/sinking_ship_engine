@@ -90,7 +90,7 @@ impl SeatRules {
 
     /// Every reason a seat on these rules cannot be played beside the brawl rules they came from:
     /// out-of-range shares, slopes or reaches. No speed is bounded: a stack of High jumps may
-    /// throw a body faster than anything else moves (ADR 0104; sub-steps are a later change).
+    /// throw a body faster than anything else moves (ADR 0104): the fine steps meet it (ADR 0110).
     pub fn problems(&self, rules: &Arc<BrawlRules>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.knockback_share < 0.0 || self.knockback_share > 1.0 {
@@ -202,7 +202,7 @@ impl SeatRules {
         // The powers (ADR 0109): each copy adds its share over the rules' own; a tackle is
         // taken from the lowest speed any held kind tackles from.
         self.pace += bonus.pace_mult - 1.0;
-        if bonus.tackle_share > 0.0 {
+        if bonus.gives_tackle() {
             self.tackle_share += bonus.tackle_share;
             self.tackle_from = SimMath::min(self.tackle_from, bonus.tackle_from);
         }

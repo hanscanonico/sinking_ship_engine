@@ -108,13 +108,28 @@ impl BonusKind {
             || self.climb_reach > 0.0
             || self.ladder_speed_mult != 1.0
             || self.pace_mult != 1.0
-            || self.tackle_share > 0.0
-            || self.kick_mult != 1.0
-            || self.undertow_reach > 0.0
+            || self.gives_tackle()
+            || self.gives_kick()
+            || self.gives_undertow()
             || self.shove_mult != 1.0
             || self.shove_stagger > 0.0
             || self.knocks_loose > 0
             || self.finds > 0
+    }
+
+    /// Whether it slide-tackles (ADR 0109): some share of a closing speed passed on.
+    pub fn gives_tackle(&self) -> bool {
+        self.tackle_share > 0.0
+    }
+
+    /// Whether a shove from a braced stance lands harder for it: a kick (ADR 0109).
+    pub fn gives_kick(&self) -> bool {
+        self.kick_mult > 1.0
+    }
+
+    /// Whether its shove reaches up from the water to pull a seat in (Undertow, ADR 0109).
+    pub fn gives_undertow(&self) -> bool {
+        self.undertow_reach > 0.0
     }
 
     /// Every reason this kind cannot be played, beside the match's brawl rules when given, for a
