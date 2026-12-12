@@ -59,7 +59,11 @@ How:
 ## Parts from the reference
 
 - The WebSocket transport is `tungstenite` over `rustls` rather than the Unity port's
-  hand-written socket: the client needs TLS to reach the tunnel.
+  hand-written socket: the client needs TLS to reach the tunnel. Its handshake is still written
+  by hand, as the reference's (byte by byte, so nothing after the head is taken from the frames).
+- The client's TLS uses `rustls-graviola`'s pure-Rust crypto and the system's roots
+  (`rustls-native-certs`): ring and aws-lc-rs need a C compiler, which the Windows toolchain
+  (`gnullvm`) here does not have; `webpki-roots` is a licence `deny.toml` refuses.
 
 ## Consequences
 

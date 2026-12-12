@@ -53,3 +53,35 @@ Immediate-mode 2D UI drawn over the tonemapped frame through `Renderer::render_w
 glyph atlas, rounded panels, images and nine-slices, clips and layers in one draw per image,
 and menu widgets (button, slider, toggle, list) with keyboard/pad focus. Details and the demo's
 command: [`shoal_ui/README.md`](shoal_ui/README.md).
+
+## shoal_net
+
+A wire between a host and its peers (`Transport`: packets out to a peer, packets in from any,
+connections that open and close), and its WebSocket end, the Unity port's ported (ADR 0118).
+
+```rust
+let mut server = WebSocketTransport::new();
+server.listen(47923, "127.0.0.1", Limits::server(256, 120, 65536, Duration::from_secs(3), 10))?;
+let mut client = WebSocketTransport::new();
+client.dial("wss://ship.vantage-ledger.com/ws", Limits::default())?; // the server is SERVER_PEER
+// each frame, on the owner's thread:
+server.poll();                                  // takes in what opened, came and closed since
+for peer in server.opened() { server.send(peer, b"welcome"); }
+for packet in server.receive() { /* packet.peer, packet.bytes */ }
+```
+
+- A server numbers its peers from 2 in the order they connect; a client's one peer is the server
+  (`SERVER_PEER`, 1). A dial that fails, and a connection that never opened, is told closed;
+  `close(peer)` is told closed at once, after what was sent to it has gone.
+- No async runtime: each connection is read and written by two threads of its own; the owner's
+  calls never block. `tungstenite` frames the messages (binary only; text is ignored), the
+  handshake is written here (a request over 8 KiB, or one not finished within the handshake
+  timeout, is let go unopened; anything but a WebSocket is answered 400).
+- `Limits`: a peer is read no further while `inbound_bytes` of what it sent are unread, and a
+  message larger than that ends its connection; a packet that would put more than
+  `outbound_bytes` or `queued_packets` in a peer's way out is not sent (`backlog(peer)` tells it).
+- The server speaks plain `ws://` (the Cloudflare Tunnel ends TLS); a client speaks `wss://` through
+  `rustls` with `rustls-graviola`'s pure-Rust crypto (ring and aws-lc-rs need a C compiler) and the
+  system's root certificates (`rustls-native-certs`).
+- Tests (`tests/web_socket.rs`): a real server and clients on 127.0.0.1, an OS-chosen port; the
+  tunnel over TLS is `#[ignore]`d (`cargo test -p shoal_net -- --ignored`).
