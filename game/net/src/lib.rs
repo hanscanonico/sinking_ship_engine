@@ -26,3 +26,8 @@ pub use shoal_net::{Packet, Transport};
 pub use snapshot_entries::SnapshotEntries;
 pub use snapshot_packet::SnapshotPacket;
 pub use wire_codec::WireCodec;
+
+// The room layer's rules and wire (ServerRules, RoomCodec, RoomRoster, TimelineStream).
+pub mod server_rules;
+
+pub use server_rules::ServerRules;

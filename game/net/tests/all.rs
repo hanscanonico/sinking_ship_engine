@@ -6,3 +6,6 @@ mod loopback;
 mod net_rules;
 mod snapshot_fields;
 mod wire_codec;
+
+// The room layer's rules and wire.
+mod server_rules;
