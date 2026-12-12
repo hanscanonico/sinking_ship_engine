@@ -102,6 +102,14 @@ debug = false
 debug-assertions = true
 overflow-checks = true
 
+# What `./play` builds (ADR 0114): optimised as release, without its single-unit thin-LTO link,
+# rebuilt incrementally: a change to the game 2 s, to the sim 13 s (release: 76 s and 4 min).
+[profile.play]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
 # What scripts/package.ps1 ships: the release build without its line tables (127 MiB of them).
 [profile.dist]
 inherits = "release"
