@@ -157,11 +157,20 @@ impl Play {
             ctx.exit();
         }
         let size = ctx.renderer.size();
-        Driven {
+        let driven = Driven {
             shots: asked.shots,
             injected: (self.dev.playtest.as_ref()).and_then(|p| p.input(ctx.input, size)),
             placed: asked.place.is_some(),
+        };
+        if let Some(ask) = asked.online {
+            let ask = shell::online_link::Ask::named(&ask);
+            let effects = self
+                .flow
+                .as_mut()
+                .map_or(Vec::new(), |flow| flow.go_online(ask, None));
+            self.perform(ctx, effects);
         }
+        driven
     }
 
     /// A playtest's camera work and recording: frames saved or not, the eye glided or tracking
@@ -180,7 +189,12 @@ impl Play {
             }
         }
         if let (Some(pace), Some(ticking)) = (asked.pace, &self.view.ticking) {
-            ticking.set_pace(pace);
+            if self.flow.as_ref().is_some_and(|flow| flow.is_online()) {
+                // A server's match runs at its own pace (ADR 0118 item 6), as `--speed` does.
+                log::warn!("pace: an online match is 1x");
+            } else {
+                ticking.set_pace(pace);
+            }
         }
         if let Some(on) = asked.hud {
             self.dev.hud_off = !on;

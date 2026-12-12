@@ -31,6 +31,8 @@ pub struct Seats {
     pub local: i32,
     /// Every seat's name where a match names them; `None` for You and the bots.
     pub names: Option<Vec<String>>,
+    /// A server's match (ADR 0120): nothing pauses, so the pause key is said as the menu's.
+    pub online: bool,
 }
 
 impl Seats {
@@ -39,6 +41,7 @@ impl Seats {
         Seats {
             local: 0,
             names: None,
+            online: false,
         }
     }
 
@@ -47,6 +50,7 @@ impl Seats {
         Seats {
             local: -1,
             names: None,
+            online: false,
         }
     }
 }
@@ -69,8 +73,8 @@ impl<'a> Words<'a> {
     }
 
     /// The keys for play, as the game reads them: "WASD move  ·  Space jump  ·  F / left
-    /// click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause"; on a pad "Left
-    /// stick move  ·  …" as its words have it.
+    /// click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause" ("Esc menu" online,
+    /// where nothing pauses); on a pad "Left stick move  ·  …" as its words have it.
     pub fn controls(&self) -> String {
         let lang = self.lang;
         let hint = |keys: &str, action: &str| format!("{keys} {}", lang.t(action));
@@ -90,7 +94,10 @@ impl<'a> Words<'a> {
             hint(self.keys.both("shove"), "shove"),
             hint(self.keys.both("brace"), "brace"),
             hint(self.keys.word("grab"), "grab"),
-            hint(self.keys.word("pause"), "pause"),
+            hint(
+                self.keys.word("pause"),
+                if self.seats.online { "menu" } else { "pause" },
+            ),
         ]
         .join("  ·  ")
     }

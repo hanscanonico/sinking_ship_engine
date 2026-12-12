@@ -14,8 +14,9 @@ const REWORKED: [&str; 4] = [
     "ships/trawler.json",
 ];
 
-/// The online play's rules, which no golden of the sim reads: the game's own (ADR 0118).
-const ONLINE: &str = "net/";
+/// What no golden of the sim reads, so the game's own: the online play's rules (ADR 0118) and
+/// the translations.
+const UNREAD: [&str; 2] = ["net/", "locale/"];
 
 /// Every file under a folder, by its path from there with `/`, in order.
 fn files(root: &Path) -> Vec<String> {
@@ -42,7 +43,10 @@ fn the_reference_is_the_games_data_but_her_reworked_ships() {
     let game = common::manifest_dir().join("../../data");
     let held = files(&reference);
     assert!(held.len() > 40, "the reference's files");
-    for file in held.iter().filter(|file| !file.starts_with(ONLINE)) {
+    for file in held
+        .iter()
+        .filter(|file| !UNREAD.iter().any(|unread| file.starts_with(unread)))
+    {
         let theirs = std::fs::read(reference.join(file)).expect("a reference file");
         let ours = std::fs::read(game.join(file))
             .unwrap_or_else(|e| panic!("{file}: the game has no such file ({e})"));

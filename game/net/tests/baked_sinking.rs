@@ -480,3 +480,52 @@ fn her_pose_is_the_servers_late_in_the_match() {
         "tick {late}, past the first page's {first_page}"
     );
 }
+
+/// A client baking on a thread of its own (the game's, ADR 0120): `poll` never waits on it, the
+/// match begins once it is baked and plays; a bake that panics refuses the match, not the game.
+#[test]
+fn a_bake_on_its_own_thread_begins_the_match_or_refuses_it() {
+    let mut fixture = RoomFixtures::new();
+    let player = fixture.room_of(1)[0];
+    fixture.client(player).bake_on_thread(true);
+    let mark = fixture.mark(player);
+    fixture.client(player).start_match();
+    let started = std::time::Instant::now();
+    while began(&mut fixture, player, mark).is_none() {
+        fixture.beat(1);
+        assert!(started.elapsed().as_secs() < 120, "the bake ends");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(!fixture.client(player).is_baking());
+    let mut played = fixture.client(player).play(Some(Box::new(Walking)));
+    for _ in 0..Ticks::RATE {
+        played.step();
+        fixture.beat(1);
+    }
+    let host = fixture.room(player).host.as_ref().unwrap();
+    assert!(
+        host.tick() >= Ticks::RATE / 2,
+        "the match on: tick {}",
+        host.tick()
+    );
+
+    let mut fixture = RoomFixtures::new();
+    let player = fixture.room_of(1)[0];
+    fixture.client(player).bake_on_thread(true);
+    fixture
+        .client(player)
+        .bake_by(Arc::new(|_: &MatchConfig| panic!("a bake that breaks")));
+    let mark = fixture.mark(player);
+    fixture.client(player).start_match();
+    let started = std::time::Instant::now();
+    while fixture.closings(player, mark).is_empty() {
+        fixture.beat(1);
+        assert!(started.elapsed().as_secs() < 60, "refused");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(
+        fixture.closings(player, mark),
+        [Refusal::Timeline as i32],
+        "the match refused, the process on"
+    );
+}

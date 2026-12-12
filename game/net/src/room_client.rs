@@ -14,9 +14,9 @@
 // her sinking itself, as the offline game does, and its timeline's digest is BEGIN's. C# plays
 // the server's timeline, sent a page at a time; here none is sent.
 
-// The bake runs `bake_per_poll` steps a `poll` (all of it by default, `Began` then in BEGIN's
-// place among the events), so a scene may spread it over frames and show `baking`'s progress.
-// A sinking baked to another digest is TIMELINE, and the connection let go.
+// The bake runs `bake_per_poll` steps a `poll` (all by default, `Began` in BEGIN's place), or
+// with `bake_on_thread` on a thread of its own (`room::Baking`), `poll` only looking in. Another
+// digest is TIMELINE, as is a bake that panicked: the match refused, the game none the worse.
 
 // A packet of another protocol version or another match's data is the server's refusal, and
 // closes the client with VERSION or DATA; so is any refusal before the server's WELCOME.
@@ -26,6 +26,7 @@
 use crate::match_client::MatchClient;
 use crate::net_rules::NetRules;
 use crate::remote_match::RemoteMatch;
+use crate::room::{default_bake, Bake, Baking};
 use crate::room_choices::RoomChoices;
 use crate::room_codec::{Message, Refusal, RoomCodec};
 use crate::room_roster::RoomRoster;
@@ -80,9 +81,13 @@ pub struct RoomClient {
     /// The bake steps each `poll` runs of the sinking of a match BEGIN announced (its BEGIN's
     /// as many): `WHOLE_BAKE` by default, a test's or a headless player's; a scene spreads them.
     pub bake_per_poll: i64,
-    /// The match begun, for `play`; and the one BEGIN announced, while its sinking bakes.
+    /// The match begun, for `play`; and the one BEGIN announced, while its sinking bakes here,
+    /// or on a thread of its own (`threaded`).
     config: Option<Arc<MatchConfig>>,
     awaiting: Option<MatchConfig>,
+    threaded: Option<Baking>,
+    on_thread: bool,
+    bake: Bake,
     seat: i32,
     /// The playing match's share of the wire; `None` while none is played.
     share: Option<Arc<Mutex<SharedTransport>>>,
@@ -127,6 +132,9 @@ impl RoomClient {
             server: -1,
             config: None,
             awaiting: None,
+            threaded: None,
+            on_thread: false,
+            bake: default_bake(),
             seat: -1,
             share: None,
             digest: String::new(),
@@ -154,10 +162,28 @@ impl RoomClient {
         &self.played
     }
 
-    /// The match BEGIN announced while its sinking bakes, for a scene to show how far
-    /// (`MatchConfig::bake_steps`); `None` when none is baking.
+    /// The match BEGIN announced while its sinking bakes `bake_per_poll` steps a poll, for a
+    /// scene to show how far (`MatchConfig::bake_steps`); `None` when none is baking so, and
+    /// while one bakes on a thread, whose rule that thread holds (`is_baking`).
     pub fn baking(&self) -> Option<&MatchConfig> {
         self.awaiting.as_ref()
+    }
+
+    /// Whether the sinking of a match BEGIN announced is baking, here or on its thread.
+    pub fn is_baking(&self) -> bool {
+        self.awaiting.is_some() || self.threaded.is_some()
+    }
+
+    /// Bakes each match's sinking on a thread of its own from its BEGIN on when on, `poll`
+    /// never waiting for it; else `bake_per_poll` steps a poll (the default: a test's beats).
+    pub fn bake_on_thread(&mut self, on: bool) {
+        self.on_thread = on;
+    }
+
+    /// Has a bake on its thread run this instead of building the match's schedule: a test's,
+    /// to make one panic.
+    pub fn bake_by(&mut self, bake: Bake) {
+        self.bake = bake;
     }
 
     pub fn create_room(&mut self) {
@@ -219,6 +245,7 @@ impl RoomClient {
         self.joining_code.clear();
         self.share = None;
         self.awaiting = None;
+        self.threaded = None;
         self.state = ClientState::Lobby;
         self.roster = None;
         self.events.push(ClientEvent::RosterChanged(None));
@@ -259,6 +286,15 @@ impl RoomClient {
         self.read_wire();
         if baking {
             self.bake(self.bake_per_poll);
+        }
+        if self.threaded.as_ref().is_some_and(Baking::is_done) {
+            let mut baking = self.threaded.take().expect("a bake on its thread");
+            if baking.wait() {
+                self.baked(baking.config);
+            } else {
+                // Her bake panicked on its thread: this match is refused, the game goes on.
+                self.on_refused(Refusal::Timeline as i32);
+            }
         }
     }
 
@@ -401,7 +437,21 @@ impl RoomClient {
         self.digest.clone_from(&message.text);
         self.played = choices;
         self.config = None;
-        self.awaiting = Some(config);
+        if self.on_thread {
+            let config = Arc::new(config);
+            match Baking::begin("client", &config, &self.bake) {
+                Ok(baking) => {
+                    self.threaded = Some(baking);
+                    return;
+                }
+                // No thread to be had: baked here, a poll's steps at a time.
+                Err(_) => {
+                    self.awaiting = Arc::try_unwrap(config).ok();
+                }
+            }
+        } else {
+            self.awaiting = Some(config);
+        }
         self.bake(self.bake_per_poll);
     }
 
@@ -417,6 +467,11 @@ impl RoomClient {
         }
 
         let config = Arc::new(self.awaiting.take().expect("a match baking"));
+        self.baked(config);
+    }
+
+    /// A match's sinking baked: `Began` when its timeline's digest is BEGIN's, else TIMELINE.
+    fn baked(&mut self, config: Arc<MatchConfig>) {
         let baked = config
             .schedule()
             .timeline()
@@ -449,6 +504,7 @@ impl RoomClient {
         self.close_reason = reason;
         self.share = None;
         self.awaiting = None;
+        self.threaded = None;
         self.events.push(ClientEvent::Closed(reason));
     }
 }

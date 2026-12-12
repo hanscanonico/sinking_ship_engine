@@ -89,6 +89,12 @@ pub struct GameSettings {
     pub language: String,
     /// The time of day's code.
     pub time_of_day: String,
+    /// The display name last played online under (ADR 0120), "" until one has been: kept only
+    /// as typed; the server's rule cleans it before any use (`online_link`).
+    pub player_name: String,
+    /// The server last played on, as typed on the Online screen (ADR 0120); "" for the server
+    /// rules' default (`online_link::first_server`).
+    pub server_url: String,
 }
 
 impl Default for GameSettings {
@@ -109,6 +115,8 @@ impl Default for GameSettings {
             render_scale: AUTOMATIC as f32,
             language: String::new(),
             time_of_day: "afternoon".to_string(),
+            player_name: String::new(),
+            server_url: String::new(),
         }
     }
 }
@@ -172,6 +180,12 @@ impl GameSettings {
         if let Some(value) = text("timeOfDay") {
             self.time_of_day = value;
         }
+        if let Some(value) = text("playerName") {
+            self.player_name = value;
+        }
+        if let Some(value) = text("serverUrl") {
+            self.server_url = value;
+        }
     }
 
     /// The settings as JSON, under the Unity game's names.
@@ -193,6 +207,8 @@ impl GameSettings {
             "renderScale": self.render_scale,
             "language": self.language,
             "timeOfDay": self.time_of_day,
+            "playerName": self.player_name,
+            "serverUrl": self.server_url,
         });
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }

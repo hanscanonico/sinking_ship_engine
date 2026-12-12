@@ -272,6 +272,7 @@ fn main() {
                     ready: true,
                     baking: false,
                     skipped: None,
+                    online: false,
                 };
                 results::draw_out_plate(ui, &look, &lang, plate, &view);
             }
@@ -282,6 +283,7 @@ fn main() {
         ready: true,
         baking: false,
         replay_playable: true,
+        online: false,
     };
     shoot(&mut ctx, &out, "results", none, &mut |ui| {
         results::draw_results(ui, &look, &lang, &played.results, &view);

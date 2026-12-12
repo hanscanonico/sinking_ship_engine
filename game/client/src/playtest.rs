@@ -32,6 +32,7 @@
 //! | `monkey [SEED]` / `monkey off` | random presses of what the UI shows (never Quit, nor the window's mode) and random keys, every 0.3 to 1 s, from a seed: the screens' flow shaken for crashes and dead ends |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
 //! | `give KIND [N] [SEAT]` | N bonuses of a kind (its title, `finder`, `heavy_hands`…, or its number) put in a seat's hands, the local seat's unless said; the replay does not hold them |
+//! | `online quick\|create\|join CODE` | straight onto the server (`--server`, else the release's): a quick game, a room made, or a room joined, under `--name` or the name kept; `--autopilot` plays the seat |
 //! | `quit` | the game ends |
 //! | `rec [NAME]` / `rec off` | with `--record DIR`, each frame saved into DIR (DIR/NAME) from now / no longer |
 //! | `glide S X Y Z TX TY TZ` | the free eye eased over S seconds to X Y Z, looking at TX TY TZ (as `camera` places them) |
@@ -81,6 +82,8 @@ enum Command {
     Press(String),
     /// Every word the UI last drew, logged.
     Labels,
+    /// Onto the server: `quick`, `create` or `join CODE`.
+    Online(String),
     /// The script held until the UI draws these words (or the seconds run out); the
     /// commands after it wait as long as it did.
     Until(String, f64),
@@ -308,6 +311,7 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                     num(1).unwrap_or(2.0).max(0.3),
                 )),
                 "face" => push(Command::Face(num(0).ok().map(|seat| seat as i32))),
+                "online" if !rest.is_empty() => push(Command::Online(rest.join(" "))),
                 "quit" => push(Command::Quit),
                 "rec" => push(Command::Rec(match rest.first().copied() {
                     Some("off") => None,
@@ -347,6 +351,8 @@ pub struct Asked {
     pub free: Option<bool>,
     /// The free eye put somewhere ([`Place`]).
     pub place: Option<Place>,
+    /// Onto the server, as `online` asked.
+    pub online: Option<String>,
     pub quit: bool,
     /// The frames saved from now (`Some(true)`) or no longer.
     pub record: Option<Option<String>>,
@@ -809,6 +815,10 @@ impl Playtest {
                 }
                 Command::Monkey(seed) => {
                     self.monkey = seed.map(|s| (s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1, clock));
+                }
+                Command::Online(ask) => {
+                    self.event(seconds, "online", &ask);
+                    asked.online = Some(ask);
                 }
                 Command::Quit => asked.quit = true,
                 Command::Rec(into) => {

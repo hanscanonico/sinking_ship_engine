@@ -4,8 +4,10 @@
 
 use shell::credits::Kind;
 use shell::main_menu::{MainMenu, MenuInput, Pick};
+use shell::online_menu::{CodeEdit, OnlineInput, OnlineMenu};
 use shell::pause_menu::{PauseChoice, PauseModel};
 use shell::replays::{ReplaysChoice, ReplaysMenu};
+use shell::room_screen::{RoomInput, RoomModel};
 use shell::settings_menu::{self, Control, Setting, SettingsInput, SettingsMenu};
 use shell::{KeyWords, Language, Seats, Words};
 use shoal_ui::{Align, Color, Column, Id, Rect, TextStyle, Ui, VAlign, Vec2};
@@ -27,6 +29,10 @@ pub enum Screen {
     Pause,
     /// The credits: Back.
     Credits,
+    /// The Online screen: Quick game.
+    Online,
+    /// A room: Start, or Leave room.
+    Room,
 }
 
 /// The widget a screen's focus starts on: `ctx.set_focus(Some(first_focus(screen)))` when
@@ -37,6 +43,8 @@ pub fn first_focus(screen: Screen) -> Id {
         Screen::Settings => "settings.back",
         Screen::Pause => "pause.resume",
         Screen::Credits => "credits.back",
+        Screen::Online => "online.quick",
+        Screen::Room => "room.start",
     })
 }
 
@@ -400,6 +408,8 @@ pub fn draw_main_menu(
         + problem_h
         + 16.0
         + MAIN_H
+        + 6.0
+        + MAIN_H
         + 16.0
         + QUIET_H;
     let size = plate_size(Vec2::new(inner_w, inner_h));
@@ -551,6 +561,15 @@ pub fn draw_main_menu(
     {
         out.push(MenuInput::Watch);
     }
+    col.next(6.0);
+    let online = col.next(MAIN_H);
+    if ui
+        .button("menu.online", online, &lang.t("Play online"), &plain)
+        .clicked
+        && !menu.baking
+    {
+        out.push(MenuInput::Online);
+    }
     col.next(16.0);
     let quiet = look.button_quiet();
     for (cell, (id, label, input)) in col.next(QUIET_H).columns(4, 6.0).into_iter().zip([
@@ -604,25 +623,36 @@ pub fn draw_pause(
     );
     y += title_h + 12.0;
     let mut chosen = None;
-    for (id, label, choice, style) in [
+    // The leave's words are the model's: Menu, or online Leave match.
+    for (id, words, choice, style) in [
         (
             "pause.resume",
-            "Resume",
+            lang.t("Resume"),
             PauseChoice::Resume,
             look.button_main(),
         ),
         (
             "pause.settings",
-            "Settings",
+            lang.t("Settings"),
             PauseChoice::Settings,
             look.button(21.0),
         ),
-        ("pause.menu", "Menu", PauseChoice::Menu, look.button(21.0)),
-        ("pause.quit", "Quit", PauseChoice::Quit, look.button(21.0)),
+        (
+            "pause.menu",
+            model.leave.clone(),
+            PauseChoice::Menu,
+            look.button(21.0),
+        ),
+        (
+            "pause.quit",
+            lang.t("Quit"),
+            PauseChoice::Quit,
+            look.button(21.0),
+        ),
     ] {
         y += 6.0;
         let r = Rect::new(inner.x, y, inner.w, MAIN_H);
-        if ui.button(id, r, &lang.t(label), &style).clicked {
+        if ui.button(id, r, &words, &style).clicked {
             chosen = Some(choice);
         }
         y += MAIN_H + 6.0;
@@ -638,6 +668,521 @@ pub fn draw_pause(
         chosen = Some(PauseChoice::Resume);
     }
     chosen
+}
+
+/// A text field: what is typed, or a placeholder greyed; typing goes in while it has focus.
+/// Returns the text as changed this frame.
+fn text_field(
+    ui: &mut Ui,
+    look: &UiLook,
+    id: &str,
+    rect: Rect,
+    (text, placeholder): (&str, &str),
+    typed: &Typed,
+) -> Option<String> {
+    let r = ui.interact(Id::new(id), rect, true);
+    let field = rect.inset_xy(0.0, 2.0);
+    let border = if r.focused {
+        FOCUS
+    } else if r.hovered {
+        GOLD
+    } else {
+        FIELD_BORDER
+    };
+    ui.panel(field, FIELD, border, 1.0, 3.0);
+    let inside = field.inset_xy(10.0, 0.0);
+    let words = look.menu(18.0);
+    let width = if text.is_empty() {
+        let grey = words.color(PAPER.fade(0.4));
+        ui.text_in(inside, placeholder, &grey, VAlign::Middle);
+        0.0
+    } else {
+        ui.text_in(inside, text, &words, VAlign::Middle).width
+    };
+    if !r.focused {
+        return None;
+    }
+    let x = inside.x + width + 2.0;
+    let cy = field.center().y;
+    ui.line(Vec2::new(x, cy - 10.0), Vec2::new(x, cy + 10.0), 1.5, LIT);
+    let mut changed = text.to_string();
+    if typed.backspace {
+        changed.pop();
+    }
+    changed.extend(typed.text.chars().filter(|c| !c.is_control()));
+    (changed != text).then_some(changed)
+}
+
+/// The code picker (the Unity game's CodePicker): a box a letter, the one taking letters lit.
+fn code_slots(
+    ui: &mut Ui,
+    look: &UiLook,
+    rect: Rect,
+    menu: &OnlineMenu,
+    typed: &Typed,
+) -> Vec<CodeEdit> {
+    let mut edits = Vec::new();
+    let count = menu.slots.count();
+    let cells = rect.columns(count, 6.0);
+    for (at, cell) in cells.into_iter().enumerate() {
+        let r = ui.interact(Id::new(&format!("online.slot{at}")), cell, true);
+        if r.clicked || (r.focused && menu.slot != at && !typed.text.is_empty()) {
+            edits.push(CodeEdit::Slot(at));
+        }
+        let taking = r.focused || (menu.slot == at && !ui.show_focus());
+        let border = if taking {
+            FOCUS
+        } else if r.hovered {
+            GOLD
+        } else {
+            FIELD_BORDER
+        };
+        ui.panel(cell.inset_xy(0.0, 2.0), FIELD, border, 1.0, 3.0);
+        let letter = menu.slots.get(at).map(String::from).unwrap_or_default();
+        let words = look.menu(22.0).align(Align::Center);
+        ui.text_in(cell, &letter, &words, VAlign::Middle);
+        if r.focused {
+            let nav = ui.input().nav;
+            if nav.up {
+                edits.push(CodeEdit::Turn(1));
+            } else if nav.down {
+                edits.push(CodeEdit::Turn(-1));
+            }
+            if typed.backspace {
+                edits.push(CodeEdit::Erase);
+            }
+            edits.extend(typed.text.chars().map(CodeEdit::Type));
+        }
+    }
+    edits
+}
+
+/// What the Online screen shows that its model does not hold.
+#[derive(Clone, Debug, Default)]
+pub struct OnlineView {
+    /// The name's rule, under its field.
+    pub rule: String,
+    /// Text typed this frame.
+    pub typed: Typed,
+}
+
+/// The Online screen (OnlineMenu.uxml) in the menu plate's place: the name and its rule, Quick
+/// game, Create a room, a room's code and Join, Rejoin where a room was dropped, the line, the
+/// server, Back. Returns the presses and the fields changed this frame, in order.
+pub fn draw_online(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    menu: &OnlineMenu,
+    view: &OnlineView,
+) -> Vec<OnlineInput> {
+    let screen = ui.screen();
+    let mut out = Vec::new();
+    wordmark(ui, look, lang);
+    let width = 460.0;
+    let inner_w = width - 2.0 * (PAD_X + BORDER);
+    let small = TextStyle::new(look.serif, 15.0, PAPER.fade(0.6));
+    let status_style = look
+        .menu(19.0)
+        .color(if menu.problem { AMBER } else { WORKING });
+    let quick_hint = lang.t("Plays with everyone else waiting for one, bots on the empty seats.");
+    let measure = |ui: &mut Ui, text: &str, style: &TextStyle| {
+        if text.is_empty() {
+            0.0
+        } else {
+            ui.measure(text, style, Some(inner_w)).y
+        }
+    };
+    let rule_h = measure(ui, &view.rule, &small);
+    let hint_h = measure(ui, &quick_hint, &small);
+    let status_h = measure(ui, &menu.status, &status_style);
+    let rejoin = !menu.rejoin.is_empty();
+    let title_h = 30.0 * 1.4;
+    let inner_h = title_h
+        + 12.0
+        + CHOICE
+        + CHOICE
+        + rule_h
+        + 14.0
+        + MAIN_H
+        + 4.0
+        + hint_h
+        + 10.0
+        + MAIN_H
+        + 14.0
+        + CHOICE
+        + 6.0
+        + MAIN_H
+        + if rejoin { 6.0 + MAIN_H } else { 0.0 }
+        + if status_h > 0.0 { 10.0 + status_h } else { 0.0 }
+        + 16.0
+        + QUIET_H;
+    let size = plate_size(Vec2::new(inner_w, inner_h));
+    let outer = Rect::new(64.0, screen.h - 64.0 - size.y, size.x, size.y);
+    let inner = plate(ui, outer);
+    ui.text(
+        Vec2::new(inner.x, inner.y),
+        &lang.t("Play online"),
+        &look.plate_title(),
+    );
+    let mut col = Column::new(inner.x, inner.y + title_h + 12.0, inner.w, 0.0);
+    // The server typed (OnlineMenu's onlineServer): a LAN's needs no command line.
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Server"), FIELD_W);
+    let server = (menu.server.as_str(), "ws://…");
+    if let Some(typed) = text_field(ui, look, "online.server", r, server, &view.typed) {
+        out.push(OnlineInput::Server(typed));
+    }
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Name"), FIELD_W);
+    let name = (menu.name.as_str(), lang.t("your name"));
+    if let Some(typed) = text_field(ui, look, "online.name", r, (name.0, &name.1), &view.typed) {
+        out.push(OnlineInput::Name(typed));
+    }
+    ui.text_in(col.next(rule_h), &view.rule, &small, VAlign::Top);
+    col.next(14.0);
+    let (main, plain) = if menu.busy {
+        (look.button_off(21.0), look.button_off(21.0))
+    } else {
+        (look.button_main(), look.button(21.0))
+    };
+    if ui
+        .button(
+            "online.quick",
+            col.next(MAIN_H),
+            &lang.t("Quick game"),
+            &main,
+        )
+        .clicked
+    {
+        out.push(OnlineInput::Quick);
+    }
+    col.next(4.0);
+    ui.text_in(col.next(hint_h), &quick_hint, &small, VAlign::Top);
+    col.next(10.0);
+    if ui
+        .button(
+            "online.create",
+            col.next(MAIN_H),
+            &lang.t("Create a room"),
+            &plain,
+        )
+        .clicked
+    {
+        out.push(OnlineInput::Create);
+    }
+    col.next(14.0);
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Room code"), FIELD_W);
+    out.extend(
+        code_slots(ui, look, r, menu, &view.typed)
+            .into_iter()
+            .map(OnlineInput::Code),
+    );
+    col.next(6.0);
+    if ui
+        .button("online.join", col.next(MAIN_H), &lang.t("Join"), &plain)
+        .clicked
+    {
+        out.push(OnlineInput::Join);
+    }
+    if rejoin {
+        col.next(6.0);
+        let words = format!("{} · {}", lang.t("Rejoin"), menu.rejoin);
+        if ui
+            .button("online.rejoin", col.next(MAIN_H), &words, &plain)
+            .clicked
+        {
+            out.push(OnlineInput::Rejoin);
+        }
+    }
+    if status_h > 0.0 {
+        col.next(10.0);
+        ui.text_in(col.next(status_h), &menu.status, &status_style, VAlign::Top);
+    }
+    col.next(16.0);
+    let back = col.next(QUIET_H).columns(2, 6.0)[0];
+    if ui
+        .button("online.back", back, &lang.t("Back"), &look.button_quiet())
+        .clicked
+        || ui.input().nav.back
+    {
+        out.push(OnlineInput::Back);
+    }
+    out
+}
+
+/// A room (RoomScreen.uxml) over a scrim: "Your room", its code large and what it is for, its
+/// line, "Aboard · n of m" over a row a seat and a row a watcher, then Start, Watch without a
+/// seat and Leave room; beside it, its match (`draw_room_match`). Returns the press made.
+pub fn draw_room(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    model: &RoomModel,
+    menu: Option<&MainMenu>,
+) -> Option<RoomInput> {
+    let screen = ui.screen();
+    ui.rect(screen, SCRIM, 0.0);
+    let width = 560.0;
+    let inner_w = width - 2.0 * (PAD_X + BORDER);
+    let code_style = TextStyle::new(look.serif_bold, 56.0, GOLD).align(Align::Center);
+    let small = TextStyle::new(look.serif, 15.0, PAPER.fade(0.6)).align(Align::Center);
+    let line = look.menu(18.0);
+    let note_style = look.menu(17.0).color(AMBER);
+    let row_h = 30.0;
+    let title_h = 30.0 * 1.4;
+    let code_h = 56.0 * 1.3;
+    let status_h = ui.measure(&model.status, &line, Some(inner_w)).y;
+    let note_h = if model.note.is_empty() {
+        0.0
+    } else {
+        6.0 + ui.measure(&model.note, &note_style, Some(inner_w)).y
+    };
+    let rows_h = model.rows.len() as f32 * row_h;
+    let inner_h = title_h
+        + code_h
+        + 20.0
+        + 12.0
+        + status_h
+        + note_h
+        + 14.0
+        + 24.0
+        + rows_h
+        + 16.0
+        + 32.0
+        + 12.0
+        + MAIN_H;
+    let size = plate_size(Vec2::new(inner_w, inner_h));
+    let beside = room_match_size(lang, model, menu);
+    let left = screen.center().x - (size.x + ROOM_GAP + beside.x) * 0.5;
+    let outer = Rect::new(left, screen.center().y - size.y * 0.5, size.x, size.y);
+    let chose = draw_room_match(
+        ui,
+        look,
+        lang,
+        model,
+        menu,
+        Rect::new(
+            outer.right() + ROOM_GAP,
+            screen.center().y - beside.y * 0.5,
+            beside.x,
+            beside.y,
+        ),
+    );
+    let inner = plate(ui, outer);
+    let mut col = Column::new(inner.x, inner.y, inner.w, 0.0);
+    ui.text_in(
+        col.next(title_h),
+        &model.title,
+        &look.plate_title().align(Align::Center),
+        VAlign::Top,
+    );
+    ui.text_in(col.next(code_h), &model.code, &code_style, VAlign::Middle);
+    ui.text_in(col.next(20.0), &model.code_hint, &small, VAlign::Top);
+    col.next(12.0);
+    ui.text_in(col.next(status_h), &model.status, &line, VAlign::Top);
+    if note_h > 0.0 {
+        col.next(6.0);
+        ui.text_in(
+            col.next(note_h - 6.0),
+            &model.note,
+            &note_style,
+            VAlign::Top,
+        );
+    }
+    col.next(14.0);
+    ui.text_in(
+        col.next(24.0),
+        &model.aboard,
+        &look.choice_name(),
+        VAlign::Top,
+    );
+    for row in &model.rows {
+        let r = col.next(row_h);
+        let ink = if row.bot {
+            PAPER.fade(0.45)
+        } else if row.you {
+            LIT
+        } else {
+            PAPER
+        };
+        ui.text_in(
+            Rect::new(r.x, r.y, 32.0, r.h),
+            &row.lead,
+            &look.menu(17.0).color(GOLD),
+            VAlign::Middle,
+        );
+        let name = ui.text_in(
+            Rect::new(r.x + 36.0, r.y, r.w - 36.0, r.h),
+            &row.name,
+            &look.menu(18.0).color(ink),
+            VAlign::Middle,
+        );
+        let mut x = r.x + 36.0 + name.width + 10.0;
+        for (tag, gold) in &row.tags {
+            let style = TextStyle::new(look.serif_italic, 15.0, if *gold { GOLD } else { SAND });
+            let lay = ui.text_in(
+                Rect::new(x, r.y, r.right() - x, r.h),
+                tag,
+                &style,
+                VAlign::Middle,
+            );
+            x += lay.width + 10.0;
+        }
+    }
+    col.next(16.0);
+    let mut chosen = None;
+    let mut watching = model.watching;
+    let watch = col.next(32.0);
+    if ui
+        .toggle(
+            "room.watch",
+            watch,
+            &mut watching,
+            &lang.t("Watch without a seat"),
+            &look.toggle(),
+        )
+        .changed
+        && model.watch_enabled
+    {
+        chosen = Some(RoomInput::Watch(watching));
+    }
+    col.next(12.0);
+    let cells = col.next(MAIN_H).columns(2, 8.0);
+    let start = if model.start_enabled {
+        look.button_main()
+    } else {
+        look.button_off(21.0)
+    };
+    if ui
+        .button("room.start", cells[0], &model.start, &start)
+        .clicked
+        && model.start_enabled
+    {
+        chosen = Some(RoomInput::Start);
+    }
+    if ui
+        .button(
+            "room.leave",
+            cells[1],
+            &lang.t("Leave room"),
+            &look.button(21.0),
+        )
+        .clicked
+    {
+        chosen = Some(RoomInput::Leave);
+    }
+    chosen.or(chose.map(RoomInput::Choose))
+}
+
+/// The room's match plate's width, and the gap between it and the room's.
+const ROOM_MATCH_W: f32 = 440.0;
+const ROOM_GAP: f32 = 24.0;
+/// A read-only choice's line.
+const ROOM_LINE: f32 = 32.0;
+
+/// The room's match plate's outer size: the host's fields, or the choices' lines.
+fn room_match_size(lang: &Language, model: &RoomModel, menu: Option<&MainMenu>) -> Vec2 {
+    let inner_w = ROOM_MATCH_W - 2.0 * (PAD_X + BORDER);
+    let body = match menu {
+        Some(menu) => {
+            let ships = menu.ships(lang).shown.len();
+            FLEET_NAME_H
+                + tiles_h(ships, FLEET_COLUMNS)
+                + 8.0
+                + 2.0 * CHOICE
+                + 2.0 * 32.0
+                + 4.0
+                + CHOICE
+        }
+        None => model.choices.len() as f32 * ROOM_LINE,
+    };
+    plate_size(Vec2::new(inner_w, 30.0 * 1.4 + 8.0 + body))
+}
+
+/// The room's match, a plate at `outer`: the offline menu's fields for the host to change
+/// (ship, seats, bots, pace, bonuses, time of day: no seed, no crowd), or what was chosen,
+/// a line a choice. Returns a field changed.
+fn draw_room_match(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    model: &RoomModel,
+    menu: Option<&MainMenu>,
+    outer: Rect,
+) -> Option<MenuInput> {
+    let inner = plate(ui, outer);
+    let mut col = Column::new(inner.x, inner.y, inner.w, 0.0);
+    ui.text_in(
+        col.next(30.0 * 1.4),
+        &lang.t(shell::room_text::MATCH),
+        &look.plate_title(),
+        VAlign::Top,
+    );
+    col.next(8.0);
+    let Some(menu) = menu else {
+        for (name, value) in &model.choices {
+            let r = choice(ui, look, col.next(ROOM_LINE), name, FIELD_W);
+            ui.text_in(
+                r,
+                value,
+                &look.menu(18.0).align(Align::Right),
+                VAlign::Middle,
+            );
+        }
+        return None;
+    };
+    let mut out = None;
+    ui.text_in(
+        col.next(FLEET_NAME_H),
+        &lang.t("Ship"),
+        &look.choice_name(),
+        VAlign::Middle,
+    );
+    let ships = menu.ships(lang);
+    let r = col.next(tiles_h(ships.shown.len(), FLEET_COLUMNS));
+    if let Some(at) = tiles(ui, look, "room.ship", r, &ships, FLEET_COLUMNS) {
+        out = Some(MenuInput::Ship(at));
+    }
+    col.next(8.0);
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Seats"), FIELD_W);
+    if let Some(at) = pick_selector(ui, look, "room.seats", r, &menu.seat_list()) {
+        out = Some(MenuInput::Seats(at));
+    }
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Bots"), FIELD_W);
+    let tiers = menu.tiers(lang);
+    let r = Rect::new(r.x, r.center().y - TILE_H * 0.5, r.w, TILE_H);
+    if let Some(at) = tiles(ui, look, "room.tier", r, &tiers, tiers.shown.len()) {
+        out = Some(MenuInput::Tier(at));
+    }
+    let rules = col.next(2.0 * 32.0 + 4.0);
+    let f = choice(
+        ui,
+        look,
+        Rect::new(rules.x, rules.y, rules.w, 32.0),
+        &lang.t("Rules"),
+        FIELD_W,
+    );
+    let mut fast = menu.fast;
+    let words = lang.t("Fast sinking");
+    if ui
+        .toggle("room.fast", f, &mut fast, &words, &look.toggle())
+        .changed
+    {
+        out = Some(MenuInput::Fast(fast));
+    }
+    let mut bonuses = menu.bonuses;
+    let below = f.translate(Vec2::new(0.0, 36.0));
+    let words = lang.t("Bonuses");
+    if ui
+        .toggle("room.bonuses", below, &mut bonuses, &words, &look.toggle())
+        .changed
+    {
+        out = Some(MenuInput::Bonuses(bonuses));
+    }
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Time of day"), FIELD_W);
+    if let Some(at) = pick_selector(ui, look, "room.time", r, &menu.times(lang)) {
+        out = Some(MenuInput::Time(at));
+    }
+    out
 }
 
 /// The Keys page's titles (KeyBindings.Titles), in English: the key the language finds
@@ -1438,7 +1983,8 @@ mod tests {
         let inner_w = 460.0 - 2.0 * (PAD_X + BORDER);
         let bottom = SIZE[1] as f32 - 64.0 - BORDER - PAD_Y;
         let quiet_y = bottom - QUIET_H * 0.5;
-        let play_y = bottom - QUIET_H - 16.0 - MAIN_H * 0.5;
+        // Play online's row stands between Play's and the quiet one's.
+        let play_y = bottom - QUIET_H - 16.0 - MAIN_H - 6.0 - MAIN_H * 0.5;
         let quiet_w = (inner_w - 3.0 * 6.0) / 4.0;
         (
             Vec2::new(inner_x + 20.0, play_y),
@@ -1494,6 +2040,8 @@ mod tests {
         let (play, quit) = play_and_quit();
         assert_eq!(click(&mut ctx, &look, &menu, play), [MenuInput::Play]);
         assert_eq!(click(&mut ctx, &look, &menu, quit), [MenuInput::Quit]);
+        let online = Vec2::new(play.x, play.y + MAIN_H + 6.0);
+        assert_eq!(click(&mut ctx, &look, &menu, online), [MenuInput::Online]);
         assert!(matches!(
             menu.input(&rules(), MenuInput::Quit),
             Some(MenuAction::Quit)
@@ -1622,6 +2170,97 @@ mod tests {
             .rect
             .center();
         assert_eq!(click(&mut ctx, &look, &menu, at), [MenuInput::Tier(other)]);
+    }
+
+    /// The room's match beside the room, on the screen whole: the host's fields (a tier
+    /// clicked is that choice), a guest's lines.
+    #[test]
+    fn the_rooms_match_is_the_hosts_to_change_and_the_guests_to_read() {
+        use net::room_choices::RoomChoices;
+        use net::room_roster::Player;
+        use shell::room_screen::{RoomScreen, RoomShown};
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let lang = Language::english();
+        let menu = main_menu();
+        let mut roster = net::RoomRoster {
+            code: "KXRT".into(),
+            players: vec![Player::new("Ada", true, false, false)],
+            you: 0,
+            choices: RoomChoices {
+                ship: menu.picked_ship().to_string(),
+                bot_tier: "normal".into(),
+                seats: 4,
+                ..RoomChoices::default()
+            },
+            ..net::RoomRoster::default()
+        };
+        let model = |roster: &net::RoomRoster| {
+            let shown = RoomShown {
+                roster,
+                serial: 1,
+                note: "",
+                just_ended: false,
+                beginning: false,
+                heard_ms: 0,
+                now_ms: 0,
+            };
+            RoomScreen::new().show(&shown, &lang).0
+        };
+        let host = model(&roster);
+        let frame = |ctx: &mut UiContext, menu: Option<&MainMenu>, input: Input| {
+            let mut ui = ctx.begin(SIZE, 1.0, input);
+            let chosen = draw_room(&mut ui, &look, &lang, &host, menu);
+            ui.finish();
+            chosen
+        };
+        frame(&mut ctx, Some(&menu), Input::default());
+        frame(&mut ctx, Some(&menu), Input::default());
+        let screen = Rect::new(0.0, 0.0, SIZE[0] as f32, SIZE[1] as f32);
+        for label in ctx.labels() {
+            assert!(
+                screen.contains(label.rect.center()),
+                "{:?} off screen",
+                label.text
+            );
+        }
+        let tiers = menu.tiers(&lang).shown;
+        let other = (menu.tier + 1) % tiers.len();
+        let at = ctx
+            .labels()
+            .into_iter()
+            .find(|l| l.text == tiers[other])
+            .expect("the tier shown")
+            .rect
+            .center();
+        let over = |down| Input {
+            mouse: Some(at),
+            mouse_down: down,
+            ..Input::default()
+        };
+        assert!(frame(&mut ctx, Some(&menu), over(false)).is_none());
+        assert!(frame(&mut ctx, Some(&menu), over(true)).is_none());
+        assert_eq!(
+            frame(&mut ctx, Some(&menu), over(false)),
+            Some(RoomInput::Choose(MenuInput::Tier(other)))
+        );
+
+        roster.you = 1;
+        roster.players.push(Player::new("Bea", false, false, false));
+        let guest = model(&roster);
+        assert!(!guest.choosing);
+        for _ in 0..2 {
+            let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+            draw_room(&mut ui, &look, &lang, &guest, None);
+            ui.finish();
+        }
+        let labels: Vec<String> = ctx.labels().into_iter().map(|l| l.text).collect();
+        for (name, value) in &guest.choices {
+            assert!(
+                labels.contains(name) && labels.contains(value),
+                "{name}: {value}"
+            );
+        }
+        assert!(!labels.contains(&tiers[other]), "no fields for a guest");
     }
 
     #[test]
