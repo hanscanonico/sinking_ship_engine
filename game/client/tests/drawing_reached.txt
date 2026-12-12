@@ -24,7 +24,6 @@ door_fittings::slide — missing feature: Unity's StructureView.cs:390 slides wa
 eye::vertical_fov — missing feature: Unity's MatchView.Look converts the horizontal fovDeg to a vertical FOV; client/src/play.rs sets `camera.fov_y = settings.fov_deg` unconverted
 eye_water::EyeWater::new — missing feature: Unity's MatchView.cs:458 builds EyeWater (murk, fog and exposure when the eye is under a cell's water); the client has no underwater-eye look
 eye_water::under_cell — missing feature: Unity's MatchView.cs:2060/2090 decides with it whether the eye is under its cell's water; the client never asks
-ghost_walk::GhostWalk::feet — missing feature: Unity's MatchView sets the ghost view's eye over ghost.Feet(). The client has no ghost walk; its B "spectate_ghost" binding does nothing.
 graphics_quality::look — missing feature: Unity's GraphicsLook.LateUpdate sets preset, render scale and cap. The client applies preset and cap but never the render scale.
 lamp_fittings::hang — missing feature: Unity's DeckLights hangs a door lamp's caged well-glass fitting with it; the client draws that lamp's glass alone, a bare glowing sphere. Her rooms' caged fittings are drawn (lamp_hang::caged, at caged_place).
 lens_drops::LensDrops::dry — missing feature: Unity's LensDrops.Update dries the lens each frame. The client has no lens-drops pass at all.
@@ -45,8 +44,7 @@ ship_drawing::railings — wired by uncommitted client/src/railings.rs — remov
 ship_lamps::ShipLamps::recache — missing feature: MatchView recaches all lamp shadows after railings rebuild (span broken)/KeepingStill; client only redraws swung lamps
 ship_lamps::ShipLamps::recache_near — missing feature: MatchView.Update/FarCulling call Recache(near) for moved props and far-cull groups redrawn; client far.rs never does
 view_cameras::ViewCameras::detached — missing feature: MatchView/MatchHud read it to switch to observer/free view; client has only match_view.rs's own bare fly camera
-view_cameras::ViewCameras::new — missing feature: MatchView builds ViewCameras (observer, deck-bounded free cam, ghost walk); client lacks observer, follow, ghost
-view_cameras::ViewCameras::walking — missing feature: MatchView/MatchHud read it for the ghost walked on her decks (B); client has no ghost walk
+view_cameras::ViewCameras::new — missing feature: MatchView builds ViewCameras (observer, deck-bounded free cam, ghost walk); client lacks observer and follow, and walks the ghost by its own MatchView
 view_kick::ViewKick::strength — tooling: the getter; the client sets the settings' view kick each frame and never reads it back
 waist_lids::lids — missing feature: MatchView builds WaistLids for a sail ship's bulwarked waist (#222); client draws no lids, so sea can sheet inside bulwarks
 waist_lids::shown — missing feature: WaistLids shows each lid per frame while clear of the sea; client has no waist lids (nor DeckLids)
@@ -159,6 +157,7 @@ swim_veil::breath_left — dead: Unity MatchHud.Update uses it; superseded by sh
 swim_veil::cold_gone — dead: Unity MatchHud.Update uses it; superseded by shell/src/match_hud.rs's own cold_gone
 swim_veil::dark — dead: Unity MatchHud paints SwimVeil.Dark; superseded by client/src/veil.rs's VeilImages, drawn by hud::draw_veil
 swim_veil::frost — dead: Unity MatchHud paints SwimVeil.Frost; superseded by client/src/veil.rs's VeilImages, drawn by hud::draw_veil
+view_cameras::ViewCameras::walking — dead: superseded: MatchView/MatchHud read it for the ghost walked on her decks (B); the client asks its own MatchView::ghost_walks
 wetness::DeckWetness::deck_pixels — dead: Unity WetDecks decal picture; superseded by the shader's sea wetness from her past (ADR 0048, sea_wet)
 wetness::DeckWetness::decks — dead: read by Unity's WetDecks; deck soaking now done in sea_contact.wgsl from her past (ADR 0048)
 wetness::DeckWetness::decks_mut — dead: for clearing `changed` as WetDecks did; superseded by ADR 0048's shader wetness

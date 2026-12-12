@@ -123,17 +123,71 @@ pub fn eye(
 ) -> Camera {
     let up = now.seats[seat].up;
     let piece = now.seats[seat].piece;
-    let (at, turn) = place(then, now, piece, alpha);
     let (feet, _) = seat_between(then, now, seat, alpha);
+    let hold = if seat as i32 == now.eyes {
+        now.eye_hold
+    } else {
+        1.0
+    };
+    looking_from(
+        place(then, now, piece, alpha),
+        feet,
+        up,
+        (yaw, pitch),
+        height,
+        hold,
+    )
+}
+
+/// The ghost's eye (MatchView.Look over GhostWalk.Feet): `EYE_HEIGHT` over its feet on its
+/// piece as drawn now, held this side of a wall by its own surfaces, looking along its own look.
+pub fn ghost_eye(
+    then: &Seen,
+    now: &Seen,
+    walk: &mut drawing::ghost_walk::GhostWalk,
+    (yaw, pitch): (f64, f64),
+    alpha: f64,
+) -> Camera {
+    let (piece, up, feet) = (walk.piece(), walk.up().max(0), walk.feet());
+    let pose = now.pose.of_piece(piece);
+    // The world's up, so high, in her piece's ship space; then all in its frame (`eye_hold`).
+    let world_up = pose.transform.basis.transposed() * sim::Vec3::UP;
+    let to_frame = Faces::to_frame(up);
+    let rise = world_up * sim::eye_clearance::reach((to_frame * world_up).y, EYE_HEIGHT);
+    let framed = to_frame * feet;
+    let wanted = to_frame * (feet + rise);
+    let upright = sim::Vec3::new(framed.x, wanted.y, framed.z);
+    let lean = upright.distance_to(wanted);
+    let hold = if lean < 1e-3 {
+        1.0
+    } else {
+        let here = walk.here();
+        let held = drawing::eye_hold::held(&here.borrow(), &pose, framed, wanted);
+        (upright.distance_to(held) / lean).clamp(0.0, 1.0)
+    };
+    let placed = place(then, now, piece, alpha);
+    looking_from(placed, dvec(feet), up, (yaw, pitch), EYE_HEIGHT, hold)
+}
+
+/// An eye `height` over feet in the frame `up` of a piece placed at `(at, turn)`, as the world's
+/// up carries it, `hold` of its lean off the body's upright kept (`Seen::eye_hold`).
+fn looking_from(
+    (at, turn): (DVec3, DQuat),
+    feet: DVec3,
+    up: i32,
+    (yaw, pitch): (f64, f64),
+    height: f64,
+    hold: f64,
+) -> Camera {
     let ahead = turn * dvec(match_loop::ahead(up, yaw));
     let body_up = turn * dvec(Faces::to_ship(up) * sim::Vec3::new(0.0, 1.0, 0.0));
     let reach = sim::eye_clearance::reach(body_up.y, height);
     let mut eye = at + turn * feet + DVec3::Y * reach;
-    if seat as i32 == now.eyes && now.eye_hold < 1.0 {
-        // Held this side of a wall (`Seen::eye_hold`): back toward its body's upright.
+    if hold < 1.0 {
+        // Held this side of a wall: back toward its body's upright.
         let rise = (eye - (at + turn * feet)).dot(body_up);
         let upright = at + turn * feet + body_up * rise;
-        eye = upright + (eye - upright) * now.eye_hold;
+        eye = upright + (eye - upright) * hold;
     }
     let flat = DVec3::new(ahead.x, 0.0, ahead.z).normalize_or(DVec3::X);
     let look = flat * pitch.cos() + DVec3::Y * pitch.sin();

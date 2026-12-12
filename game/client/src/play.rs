@@ -417,7 +417,11 @@ impl Play {
         let nudge = self.dev_keys(ctx, input);
         let game = self.view.game.is_some();
         if (input.pressed(KeyCode::Tab) && self.view.may_fly_free()) || !game {
+            // Out of the ghost too: Tab frees the eye from it (`MatchView::spectate`'s C).
             self.view.free = !self.view.free || !game;
+            if let Some(ghost) = &mut self.view.ghost {
+                ghost.walk.keep(false);
+            }
         }
         let look = self.look();
         let games = KeyBindings::new();
@@ -425,9 +429,12 @@ impl Play {
         if self.keys_drive() {
             self.view.wish(input, look, keys);
         }
-        self.view.spectate(input, keys);
+        self.view.spectate(input, keys, self.camera.forward());
+        self.view.walk_ghost(input, look, keys, dt);
         if let Some(game) = &self.view.game {
-            game.wish().free = self.view.free;
+            let mut wish = game.wish();
+            wish.free = self.view.free;
+            wish.ghost = self.view.ghost_walks();
         }
         if self.view.free && !was_free && game && !placed {
             // Out of a seat's eyes: stepped back from its head, now drawn, over its shoulder.
@@ -732,7 +739,7 @@ impl Game for Play {
         let r = &mut *ctx.renderer;
         // A cut (into or out of a match, to another seat's eyes, into or out of the free eye, or
         // a playtest's placing): TAA's history and the motion start afresh rather than smear.
-        let from = (self.view.game.is_some(), eyes);
+        let from = (self.view.game.is_some(), eyes, self.view.ghost_walks());
         if placed || self.view.seen_from != Some(from) {
             r.reset_history();
         }
