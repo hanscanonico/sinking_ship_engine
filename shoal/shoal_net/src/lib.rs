@@ -4,6 +4,13 @@
 
 #![warn(missing_docs)]
 
+mod web_socket;
+
+pub use web_socket::{
+    accept_of, key_of, Limits, WebSocketTransport, WireError, CLOSE_TIMEOUT, DEFAULT_BUFFER_BYTES,
+    DEFAULT_HANDSHAKE_TIMEOUT, DEFAULT_QUEUED_PACKETS, REQUEST_BYTES, SERVER_PEER,
+};
+
 /// A packet that has arrived: who sent it, and its bytes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Packet {

@@ -7,6 +7,15 @@ rust-version.workspace = true
 description = "A wire between a host and its peers: packets out to a peer, packets in from any, connections that open and close."
 
 [dependencies]
+# The frames only: the handshake is written here, as the Unity port's was.
+tungstenite = { version = "0.30", default-features = false }
+# A client's TLS (the tunnel's wss://), in Rust alone: ring and aws-lc-rs need a C compiler.
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12"] }
+rustls-graviola = "0.4"
+rustls-native-certs = "0.8"
+# A handshake's accept, and a client's random key.
+sha1_smol = "1"
+getrandom = "0.4"
 
 [lints]
 workspace = true
