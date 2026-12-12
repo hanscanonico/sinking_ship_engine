@@ -199,9 +199,9 @@ pub struct PlayerState {
     pub staggered_at: i32,
     /// The crate, by its index in the layout, that last ran into this one — under the same terms as last_hit_by, which is then the seat that shoved the crate, if any did within credit_window; -1 otherwise.
     pub last_hit_crate: i32,
-    /// The bonuses it took, each by its kind's index among the bonus rules' kinds, in kind order
-    /// (two of a kind listed twice), kept until it is out; a spare meter's until spent. Each adds
-    /// to the rest, and each more of a kind gives less again (SeatRules, BonusKind.stack_share).
+    /// The bonuses it holds, by kind index in kind order (two of a kind listed twice), each copy
+    /// adding the whole of what one gives (SeatRules, ADR 0104); one goes as a shove knocks it
+    /// loose or a spare meter is spent, all as it goes out (`drop_on_out`, ADR 0105).
     pub bonuses: Vec<i32>,
     /// 0 while still in; the shared finishing place once out.
     pub place: i32,

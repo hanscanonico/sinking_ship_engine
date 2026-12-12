@@ -254,7 +254,7 @@ fn a_match_is_checked_for_its_bonus_rules_and_kinds() {
 }
 
 /// No speed a kind gives is bounded (ADR 0104, Q14): a jump or a ladder as fast as anything the
-/// rules move plays; bodies thrown that fast are a later change's to sub-step.
+/// rules move plays; bodies thrown that fast are met in fine steps (ADR 0110).
 #[test]
 fn a_kind_may_give_a_speed_past_the_fastest_the_rules_move_anything() {
     let mut config = default_config();
