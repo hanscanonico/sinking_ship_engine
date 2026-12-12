@@ -1,27 +1,30 @@
 # Deploying Last One Dry on Shoal's server to the mini PC
 
 The online game's server (ADR 0118) runs on the home mini PC as one Docker Compose stack,
-`deploy/compose.yml`, beside the Godot game's (`sinking_ship`), reached only through a
-Cloudflare Tunnel. No port on the machine is open to the network. Deploying is by hand, over
+`deploy/compose.yml`, beside the Godot game's (`sinking_ship`) and built as it is, reached only
+through a Cloudflare Tunnel of its own. No port on the machine is open to the network. Deploying is by hand, over
 Tailscale SSH, never from CI.
 
 ```
-game ──wss──▶ Cloudflare ──tunnel──▶ cloudflared (host) ──▶ 127.0.0.1:8131 proxy ──▶ server (/ws)
+game ──wss──▶ Cloudflare ──tunnel──▶ cloudflared ──▶ proxy ──▶ server (/ws)
 ```
 
 | Service | What it is |
 |---|---|
 | `server` | `last_one_dry_server` (`game/server`), run as `--bind=0.0.0.0` by a non-root user in a distroless image with no shell, its root filesystem read-only, capped at 2 CPUs and 512 MB. Published on no port, on a network with no way out: only the proxy reaches it. |
-| `proxy` | nginx in front of it: `/ws` is upgraded to the server, `/healthz` answers `ok`, anything else is a 404. It keys every client on the `CF-Connecting-IP` header the tunnel forwards (trusted from the published port alone) and holds each address to **4 game connections at once** and **one new one every 10 s (6 at a go)**. The server only ever sees the proxy, so this is the per-address limit (R9); the server's own caps (`data/net/server.json`) hold the whole. Published on `127.0.0.1:8131`. |
+| `proxy` | nginx in front of it: `/ws` is upgraded to the server, `/healthz` answers `ok`, anything else is a 404. It keys every client on the `CF-Connecting-IP` header the tunnel forwards (trusted from `cloudflared`'s address alone) and holds each address to **4 game connections at once** and **one new one every 10 s (6 at a go)**. The server only ever sees the proxy, so this is the per-address limit (R9); the server's own caps (`data/net/server.json`) hold the whole. Published on `127.0.0.1:8131`, for checks from the host. |
+| `cloudflared` | The tunnel (`cloudflare/cloudflared`, pinned by digest as the Godot stack's), reading its token from `deploy/.env`, at `10.247.48.6` on the `edge` network: outside the range Docker hands out by itself, so no other container takes it. |
 
 Why a proxy, where the server could be published itself: without it every connection reaches
 the server from the tunnel's one address, and a single client could hold every one of its
 `max_connections`. The proxy is the Godot stack's, but for the web build it does not serve.
 
-The image is built on the mini PC from the checkout by `deploy/Dockerfile`: Rust 1.100.1 (as
-`rust-toolchain.toml` pins it) builds the server alone (`cargo build --profile dist -p server`),
-and the runtime image holds the binary and `data/` (but `data/locale`, the menus' words) beside
-it, all the server reads.
+The image is built on the mini PC from the checkout by `deploy/Dockerfile`: rustup installs the
+Rust `rust-toolchain.toml` names (its minimal profile, without the file's rustfmt and clippy),
+which builds the server alone (`cargo build --profile dist -p server`), and the runtime image
+holds the binary and `data/` (but `data/locale`, the menus' words) beside it, all the server
+reads. Every service runs with a read-only root, no capabilities, and capped memory, CPUs and
+processes (`pids_limit`).
 
 ## What is logged where
 
@@ -32,22 +35,31 @@ the mini PC, capped at 5 × 10 MB each and gone with the container.
 |---|---|
 | `server` | A line a thing that happened, behind its time (UTC): who said hello, came and went, by display name and connection number (`Ada (peer 3)`), each room by its code and its choices, every match's ship, seed, transcript and timings, every 10 s each running room's tick time, round trips and bandwidth. Never an address: it sees only the proxy's. |
 | `proxy` | One line a request: time, method, path (never a query), status, bytes, duration; its error log only what is critical. |
+| `cloudflared` | Its connections to Cloudflare. |
 
 ## Not tested yet
 
 These files were written on a machine without Docker and have never run. On the first deploy,
 watch for:
 
-- the `rust:1.100.1-slim-bookworm` tag existing (else the nearest `rust:1.100.1-…` one);
-- the build with `--locked` (Cargo.lock as committed) and without `rust-toolchain.toml`;
+- rustup installing the toolchain `rust-toolchain.toml` names, and the build with `--locked`
+  (Cargo.lock as committed);
+- rustc itself: 1.99 and 1.100.1 segfault in LLVM's register allocator on Linux at opt-level 3
+  (Cargo.toml's `[profile.ci]`, commit 789017f), building the game client crate
+  (`last_one_dry`). The server does not build it, but should rustc crash all the same, build at
+  opt-level 2 as CI does on Linux, its other settings the shipped `dist` profile's (no debug
+  assertions): `docker compose -f deploy/compose.yml build --build-arg OPT_LEVEL=2 server`;
+- `cloudflared` starting with a read-only root and no capabilities (as the Godot stack's);
 - the server starting in `gcr.io/distroless/cc-debian12:nonroot` with a read-only root, and
   finding `/app/data` (its first line says `listening on ws://0.0.0.0:47923 · protocol …`);
 - nginx-unprivileged starting with a read-only root (`/tmp` is its tmpfs), as the Godot stack's;
 - the `10.247.48.0/29` subnet of the `edge` network colliding with another network on the host
-  (`docker network ls`; change it, its `gateway`, and `set_real_ip_from` in `proxy.conf`
-  together), and the published port's connections reaching the proxy from that gateway
-  (`docker compose -f deploy/compose.yml logs proxy` shows none of their addresses: check
-  with a `curl` from the host that a second `/ws` past the limits is answered 429).
+  (`docker network ls`; change it, its `ip_range`, `gateway`, `cloudflared`'s address and
+  `set_real_ip_from` in `proxy.conf` together), and the per-address limits holding through the
+  tunnel (`docker compose -f deploy/compose.yml logs proxy` shows no addresses: open a fifth
+  `/ws` at once from one machine through `shoal.vantage-ledger.com` and see it answered 429);
+- the server's threads within its `pids_limit` (`docker stats` shows its PIDs) at a full
+  server: a thread a socket.
 
 ## Once, by hand
 
@@ -61,7 +73,22 @@ On the mini PC (`ssh mini-pc@mini-pc`, over Tailscale):
    ```
 
    The host needs docker with the compose plugin, and `curl`.
-2. Deploy it once (below), and check it answers on the host:
+2. Create the tunnel, as the Godot stack's `sinking-ship` was: in the Cloudflare dashboard,
+   Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared, named **`shoal`**. Copy
+   the token from the docker command it shows into `deploy/.env`:
+
+   ```sh
+   cd ~/Documents/sinking_ship_engine
+   cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
+   nano deploy/.env    # CLOUDFLARE_TUNNEL_TOKEN=…
+   ```
+
+   Then add the tunnel's public hostname: subdomain **`shoal`**, domain
+   **`vantage-ledger.com`**, path empty, service type **HTTP**, URL **`proxy:8080`**.
+   WebSockets must be on for the zone (Network → WebSockets; on by default). The proxy routes
+   `/ws` itself, so the whole hostname goes to it. The stack's own `cloudflared` runs the
+   tunnel: nothing on the host is needed, nor the Godot stack's connector.
+3. Deploy it once (below), and check it answers on the host:
 
    ```sh
    curl -fsS http://127.0.0.1:8131/healthz
@@ -71,21 +98,13 @@ On the mini PC (`ssh mini-pc@mini-pc`, over Tailscale):
    ```
 
    The first says `ok`; the second `HTTP/1.1 101 Switching Protocols` (the server then waits
-   for a HELLO; `--max-time` ends it).
-3. Create the subdomain in Cloudflare: Zero Trust → Networks → Tunnels → the tunnel whose
-   connector runs on the mini PC itself (as the sibling sites' on `127.0.0.1` do) → Public
-   Hostname → Add: subdomain **`shoal`**, domain **`vantage-ledger.com`**, path empty,
-   service type **HTTP**, URL **`127.0.0.1:8131`**. WebSockets must be on for the zone
-   (Network → WebSockets; on by default). The proxy routes `/ws` itself, as the Godot stack's
-   does, so the whole hostname goes to it.
-
-   `127.0.0.1` is the connector's own address: a connector in a container (the Godot stack's
-   `cloudflared`) cannot reach it. Use a connector on the host, or that one's host networking.
+   for a HELLO; `--max-time` ends it). `docker compose -f deploy/compose.yml logs cloudflared`
+   says `Registered tunnel connection` once the tunnel is up.
 4. From any machine: `curl -si --max-time 3 --http1.1 https://shoal.vantage-ledger.com/ws`
    with the same four headers answers `101`.
 
 `data/net/server.json`'s `default_server_url` is `wss://shoal.vantage-ledger.com/ws`: the name
-step 3 creates, which the game offers when the player has saved no other server. A new name
+step 2 creates, which the game offers when the player has saved no other server. A new name
 goes there, and in the builds released after it.
 
 ## Deploying
@@ -99,7 +118,7 @@ docker compose -f deploy/compose.yml build server
 docker compose -f deploy/compose.yml up -d
 ```
 
-then the two checks of step 2. A deploy restarts the server: matches being played end with it
+then the two checks of step 3. A deploy restarts the server: matches being played end with it
 (SIGTERM closes every connection cleanly; players are told the server went). Players need the
 same build as the server: a client of another protocol or data is refused at its HELLO.
 
@@ -133,6 +152,8 @@ The checkout stays on the new commit, so the next deploy builds it again: revert
 `data/net/server.json` holds what the server lets its clients do (connections, rooms, packets,
 silences), its pace and bonuses for quick games and new rooms (`fast`, `bonuses`), and the
 ships its quick games play in turn (`quick_ships`; each must take `players_per_room` seats).
-A private room's host chooses its own ship, scenario, seats, bots, pace and bonuses. A change
-there is a deploy alone: every packet carries the hash of the match data and `net.json`, not of
-these. A change to those is a release of the game with the deploy.
+A private room's host chooses its own ship, scenario, seats, bots, pace, bonuses and time of day
+(`time_of_day` the server's for quick games and new rooms); the seed is always the server's.
+Every packet carries the hash of every file under `data/` but `locale/`, these rules among them,
+with the build's sim and protocol: a client of other data is refused at its HELLO. So any
+change to `data/` (`server.json` included) is a release of the game with the deploy.

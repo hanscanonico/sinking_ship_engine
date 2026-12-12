@@ -9,17 +9,29 @@
 # Untested: written on a machine without Docker. deploy/README.md says what to check on the
 # first build.
 
-# Rust as rust-toolchain.toml pins it (its channel): change both together.
-ARG RUST_VERSION=1.100.1
-
-FROM rust:${RUST_VERSION}-slim-bookworm AS build
+# The Rust rust-toolchain.toml names, installed by rustup from it (the minimal profile: no
+# rustfmt or clippy, which the build never runs), so the pin lives in that file alone.
+FROM debian:bookworm-slim AS build
+RUN apt-get update \
+	&& apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev \
+	&& rm -rf /var/lib/apt/lists/*
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo PATH=/usr/local/cargo/bin:$PATH
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+	| sh -s -- -y --no-modify-path --profile minimal --default-toolchain none
 WORKDIR /src
+# The toolchain first, a layer of its own: a change to the code builds on it. Its components
+# line struck out, so rustup fetches none of them, here or as cargo runs below.
+COPY rust-toolchain.toml ./
+RUN sed -i '/^components/d' rust-toolchain.toml \
+	&& rustup toolchain install --profile minimal \
+		"$(sed -n 's/^channel *= *"\(.*\)"/\1/p' rust-toolchain.toml)"
 # The whole workspace (cargo reads every member's manifest), less what the dockerignore leaves
-# out; rust-toolchain.toml among it, which would have rustup fetch its components: the image's
-# toolchain is the same Rust.
+# out. OPT_LEVEL 2 is the fallback should rustc segfault at 3 (deploy/README.md).
+ARG OPT_LEVEL=3
 COPY . .
-RUN rm -f rust-toolchain.toml \
-	&& cargo build --locked --profile dist -p server --bin last_one_dry_server
+RUN sed -i '/^components/d' rust-toolchain.toml \
+	&& CARGO_PROFILE_DIST_OPT_LEVEL=${OPT_LEVEL} \
+		cargo build --locked --profile dist -p server --bin last_one_dry_server
 # What the server reads at run time: the data, but for the menus' words (data/locale).
 RUN mkdir -p /out \
 	&& cp target/dist/last_one_dry_server /out/ \

@@ -63,7 +63,7 @@ connections that open and close), and its WebSocket end, the Unity port's ported
 let mut server = WebSocketTransport::new();
 server.listen(47923, "127.0.0.1", Limits::server(256, 120, 65536, Duration::from_secs(3), 10, 128))?;
 let mut client = WebSocketTransport::new();
-client.dial("wss://ship.vantage-ledger.com/ws", Limits::default())?; // the server is SERVER_PEER
+client.dial("wss://shoal.vantage-ledger.com/ws", Limits::default())?; // the server is SERVER_PEER
 // each frame, on the owner's thread:
 server.poll();                                  // takes in what opened, came and closed since
 for peer in server.opened() { server.send(peer, b"welcome"); }

@@ -1,7 +1,8 @@
-# Last One Dry on Shoal's server on the mini PC (ADR 0118 items 13, 15): the headless server and
-# a reverse proxy in front of it, which alone is published, on 127.0.0.1:8131: the Cloudflare
-# Tunnel's connector on the host is the only way in, and no port is open to the network.
-# deploy/README.md says how it is run, by hand, over Tailscale SSH.
+# Last One Dry on Shoal's server on the mini PC (ADR 0118 items 13, 15): the headless server, a
+# reverse proxy in front of it, and the Cloudflare Tunnel's connector, the only way in, as the
+# Godot game's stack has its own. The proxy is published on 127.0.0.1:8131 for checks from the
+# host alone; no port is open to the network. deploy/README.md says how it is run, by hand, over
+# Tailscale SSH; deploy/.env (gitignored; deploy/.env.example) holds the tunnel's token.
 #
 # Untested: written on a machine without Docker.
 
@@ -16,10 +17,12 @@ x-logging: &logging
     max-size: "10m"
     max-file: "5"
 
-# What every service shares: no privileges to gain, and nothing writable but a /tmp in memory.
+# What every service shares: no privileges to gain, nothing writable but a /tmp in memory, and
+# a cap on its processes and threads.
 x-locked-down: &locked-down
   restart: unless-stopped
   logging: *logging
+  pids_limit: 128
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -43,6 +46,9 @@ services:
       - game
     # docker stop's SIGTERM ends it cleanly (its sockets closed, its log flushed).
     stop_grace_period: 10s
+    # A thread a socket (2 × max_connections of data/net/server.json, 128), its bakes and its
+    # loop: past this, it is a leak.
+    pids_limit: 256
     deploy:
       resources:
         limits:
@@ -58,7 +64,7 @@ services:
       - game
       - edge
     ports:
-      # Host-local only: the tunnel's connector on the host, and checks. Ports 8070-8130
+      # Host-local only, for checks: players come through cloudflared. Ports 8070-8130
       # belong to sibling stacks on this machine (the Godot game's proxy is 8130).
       - "127.0.0.1:8131:8080"
     depends_on:
@@ -75,15 +81,42 @@ services:
           memory: 64m
           cpus: "0.5"
 
+  cloudflared:
+    # Locked down as the others, untested: if this cloudflared will not start on a read-only
+    # root or without capabilities, its log says what it needed.
+    <<: *locked-down
+    # Pinned, as the Godot stack pins it (the same image): a floating tag would freeze at
+    # whatever version was first pulled. Bump deliberately.
+    image: cloudflare/cloudflared:2026.9.3@sha256:072c067d25ccbe61d46e18f0d0723255f2bb5304f7317caa95b27031520ff92c
+    # The tunnel's public hostname points at http://proxy:8080. `:-` rather than `:?`, so the
+    # rest of the stack runs before the tunnel exists: then this service fails and retries
+    # (`docker compose up -d server proxy` leaves it out).
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    networks:
+      edge:
+        # The one address proxy.conf takes a client's address from.
+        ipv4_address: 10.247.48.6
+    depends_on:
+      proxy:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.5"
+
 networks:
   # The server's: no way out to the internet, and none in but the proxy.
   game:
     internal: true
-  # The proxy's published side. Fixed, as proxy.conf trusts the client address the tunnel's
-  # connector forwards from this network's gateway alone: what the host's connections to the
-  # published port come from.
+  # The proxy and cloudflared. Fixed, as proxy.conf trusts the client address cloudflared
+  # forwards from its address alone: cloudflared has .6, out of the range Docker hands out by
+  # itself (.1 to .3, the gateway .1), so nothing else takes it.
   edge:
     ipam:
       config:
         - subnet: 10.247.48.0/29
+          ip_range: 10.247.48.0/30
           gateway: 10.247.48.1

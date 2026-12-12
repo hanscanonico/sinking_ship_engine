@@ -1,6 +1,6 @@
 # 0118 — Online play: the reference's server-authoritative net layer, ported
 
-Status: accepted (2026-12-12; the owner's decisions of a grilling session the same day); amended 2026-12-12
+Status: accepted (2026-12-12; the owner's decisions of a grilling session the same day); amended twice 2026-12-12
 
 ## Context
 
@@ -11,7 +11,8 @@ clean for it. The Godot game (`../sinking_ship/net/`) and the Unity port
 that runs the match and its bots and sends quantized snapshots, clients that predict their own
 seat, rooms with four-letter codes and quick games, a hostile-client hardened server. The
 Godot server runs on the owner's always-on mini PC behind a Cloudflare Tunnel
-(`wss://ship.vantage-ledger.com/ws`, `data/net/server.json`'s `default_server_url`).
+(`wss://ship.vantage-ledger.com/ws`); ours runs beside it behind a tunnel of its own
+(`wss://shoal.vantage-ledger.com/ws`, `data/net/server.json`'s `default_server_url`).
 
 ## Decision
 
@@ -85,28 +86,8 @@ How:
   subclasses do (a stalled backlog, a spoilt digest: BEGIN's, here).
 - A client drops a snapshot holding a number for one of the sim's enums that names none
   (`match_client::readable`): C# casts it and plays on, where the sim's `from_dict` panics.
-- Item 3's choices travel (ours; protocol 14): a private room's host sends CHOICES, the online
-  part of the offline game's `MatchChoices` (`RoomChoices`: ship, scenario, seats, bot tier,
-  pace, bonuses). The server checks them as hostile input (`RoomOffer`: names matched against
-  the fleet, scenarios and tiers it read, never made a path; seats within her range and no
-  fewer than the room's players; no crowd) and refuses bad ones with the new refusal CHOICES.
-  ROSTER shows a room's choices, START is refused CHOICES past its seats, and BEGIN carries
-  them with the match's hash: each client makes the match as the offline menu does
-  (`MatchChoices::config`) and hangs up with DATA on another hash. The server's own `fast` and
-  `bonuses` are a new room's until its host chooses.
-- A quick game plays `quick_ships` (`data/net/server.json`) in turn, round robin across the
-  server, so no seed's draw is spent on it; each must take `players_per_room` seats
-  (`RoomServer::problems`). The reference's rules, which have none, play its one ship.
 - `game/server` is `sim/Server`: `--key VALUE` is read beside `--key=value`; the log's time of
   day is UTC (std has no time zone; a container's is UTC); Ctrl+C and SIGTERM stop it (`ctrlc`).
-- The WebSocket server holds at most `Limits::max_connections` sockets, those still shaking
-  hands among them (C# spawns for every one): one more is closed as it is accepted, no thread
-  started. A server's rules give it twice `max_connections`, as many again as it tells
-  SERVER_FULL before letting them go.
-- `deploy/` (items 13, 15) builds the server alone in Docker and runs it locked down as the
-  Godot stack is, behind the same nginx proxy (its web build left out), published on
-  `127.0.0.1:8131`: the proxy keys each client on `CF-Connecting-IP`, the per-address limit
-  the server cannot hold, seeing one address. Its subdomain is `shoal.vantage-ledger.com`.
 
 ## Consequences
 
@@ -142,3 +123,43 @@ where its pages stopped. So:
 3. A match steps once every player in it has sent a frame, or load_timeout after BEGIN, so a
    player baking slowly plays from the countdown's first tick; one still loading then is let
    go (its seat a bot's), so no client holds every match it is in for load_timeout.
+
+## Amendment (2026-12-12): the host's choices, the whole data at HELLO, the server deployed
+
+Item 3 says a private room's host picks every setting, and items 13 and 15 that the server is
+served from the mini PC; the port had neither. So (protocol 14):
+
+1. A private room's host sends CHOICES: the online part of the offline game's `MatchChoices`
+   (`RoomChoices`: ship, scenario, seats, bot tier, pace, bonuses) and the time of day. The
+   server checks them as hostile input (`RoomOffer`: names matched against the fleet, scenarios
+   and tiers it read at its start, one plain-name check, `MatchChoices::is_plain`, for them and
+   its rules; seats within her range and no fewer than the room's players; no crowd) and
+   refuses bad ones with the new refusal CHOICES. ROSTER shows a room's choices; a JOIN, or a
+   watcher's WATCH to play, past its seats is ROOM_FULL. BEGIN carries them with the match's
+   hash: each client makes the match as the offline menu does (`MatchChoices::config`) and
+   hangs up with DATA on another hash. The seed stays the server's, drawn from its `Draws`:
+   no host chooses it. The time of day is drawing alone (no digest knows it): every member
+   draws the host's; a quick game, and a room until its host chooses, the server's
+   `time_of_day`, as its `fast` and `bonuses`.
+2. A quick game plays `quick_ships` (`data/net/server.json`) in turn, round robin across the
+   server, so no seed's draw is spent on it; each must take `players_per_room` seats
+   (`RoomServer::problems`). The reference's rules, which have none, play its one ship.
+3. HELLO's hash covers every file under `data/` but `locale/`, by path and bytes in path order
+   (carriage returns aside), with `SIM_BUILD`, the protocol, and the match hash of the rules'
+   own match at each pace, as read. It held the last alone, so a client of another ship's or
+   scenario's data passed HELLO and failed at BEGIN; BEGIN's match hash stays, a second check.
+   A data folder that does not read is an error (`RoomServer::data_hash`, `new`), never a hash.
+   So any change to `data/`, `server.json` included, is a release of the game.
+4. A room whose step panics is closed, its members told ROOM_CLOSED, and the server's other
+   matches play on (`catch_unwind` about each room's step).
+5. The WebSocket server holds at most `Limits::max_connections` sockets, those still shaking
+   hands among them (C# spawns for every one): one more is closed as it is accepted, no thread
+   started. A server's rules give it twice `max_connections`, as many again as it tells
+   SERVER_FULL before letting them go.
+6. `deploy/` builds the server alone in Docker, the Rust `rust-toolchain.toml` names installed
+   by rustup, and runs it locked down as the Godot stack is (read-only roots, no capabilities,
+   capped memory, CPUs and processes), behind the same nginx proxy (its web build left out) and
+   a `cloudflared` of its own (the tunnel `shoal`, its token in the gitignored `deploy/.env`,
+   its image pinned by digest). The proxy keys each client on `CF-Connecting-IP`, trusted from
+   `cloudflared`'s fixed address alone: the per-address limit the server cannot hold, seeing
+   one address. Its subdomain is `shoal.vantage-ledger.com`.

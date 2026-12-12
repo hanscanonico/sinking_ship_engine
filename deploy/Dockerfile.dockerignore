@@ -17,3 +17,5 @@ looks-out
 check-out
 bench-out
 dist
+# The tunnel's token: never in an image.
+deploy/.env
