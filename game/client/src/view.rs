@@ -22,7 +22,7 @@ pub fn parts(t: &Transform3D) -> (DVec3, DQuat) {
     )
 }
 
-fn dvec(v: sim::Vec3) -> DVec3 {
+pub fn dvec(v: sim::Vec3) -> DVec3 {
     DVec3::new(v.x, v.y, v.z)
 }
 

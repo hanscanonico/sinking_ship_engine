@@ -18,8 +18,24 @@ pub const FLASH_FADE: f32 = 0.15;
 /// not so much they wash out.
 pub(crate) const OWN_GLOW: f32 = 0.25;
 
-/// Bands a seat wears at most, one a kind.
-pub(crate) const MOST_BANDS: usize = 3;
+/// How much deeper a band is drawn for each copy of its kind past the first, and the most it
+/// grows to (five copies): copies show stronger (ADR 0112).
+pub const COPY_DEEPER: f32 = 0.5;
+pub const MOST_DEEPER: f32 = 3.0;
+
+/// A band worn round the chest: the kind of bonus it shows and how many of it the seat holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Band {
+    pub kind: i32,
+    pub copies: u32,
+}
+
+impl Band {
+    /// How deep it is drawn, as a multiple of a band's own depth: deeper for each copy.
+    pub fn depth(&self) -> f32 {
+        (1.0 + COPY_DEEPER * self.copies.saturating_sub(1) as f32).min(MOST_DEEPER)
+    }
+}
 
 /// How full a charge of so many ticks held is, 0…1, from the ticks at which a held shove
 /// becomes a charge to those at which it is full.
@@ -78,13 +94,14 @@ pub fn moving(action: PlayerAction, speed: f64, charge_walk: f64) -> f32 {
     }
 }
 
-/// The kinds of a seat's bonuses it wears a band of: each once, in the order it has them, at
-/// most MOST_BANDS.
-pub fn bands(held: impl IntoIterator<Item = i32>) -> Vec<i32> {
-    let mut worn = Vec::new();
+/// The bands a seat's bonuses have it wear: one for every kind it holds, in the order it first
+/// has them, each with its copies (ADR 0112: every kind, where Unity's wore three at most).
+pub fn bands(held: impl IntoIterator<Item = i32>) -> Vec<Band> {
+    let mut worn: Vec<Band> = Vec::new();
     for kind in held {
-        if !worn.contains(&kind) && worn.len() < MOST_BANDS {
-            worn.push(kind);
+        match worn.iter_mut().find(|band| band.kind == kind) {
+            Some(band) => band.copies += 1,
+            None => worn.push(Band { kind, copies: 1 }),
         }
     }
 

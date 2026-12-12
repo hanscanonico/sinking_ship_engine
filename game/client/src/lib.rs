@@ -17,6 +17,7 @@ mod dressing;
 mod dry;
 mod far;
 mod figure_shading;
+mod finder;
 mod fitted;
 mod flow;
 #[cfg(feature = "dev")]

@@ -104,6 +104,8 @@ pub struct View<'a> {
     pub heard: &'a Heard,
     /// The frame rate, for the readout where the settings show it.
     pub fps: Option<f32>,
+    /// What the Finder of the seat looked through shows (ADR 0112), if it holds one.
+    pub finder: Option<&'a crate::finder::FinderSeen>,
 }
 
 /// Which screen holds the focus, so a newly opened one gives it to its first button.
@@ -179,13 +181,19 @@ impl Overlay {
 
     /// The HUD and the feed of a match shown, over the frame, and no screen (a shot).
     #[cfg(feature = "dev")]
-    pub fn draw(&mut self, target: &mut OverlayTarget, shown: Option<&Shown>) {
+    pub fn draw(
+        &mut self,
+        target: &mut OverlayTarget,
+        shown: Option<&Shown>,
+        finder: Option<&crate::finder::FinderSeen>,
+    ) {
         let heard = Heard::default();
         let view = View {
             flow: None,
             shown,
             heard: &heard,
             fps: None,
+            finder,
         };
         self.screens(target, &view);
     }
@@ -279,11 +287,26 @@ impl Overlay {
         // The match's HUD and feed, under every screen of it.
         if let Some(shown) = view.shown {
             if view.flow.is_none_or(Flow::in_match) {
-                if let Some(model) = &shown.now.hud {
-                    hud::draw_hud(&mut ui, look, model, self.veils.as_ref());
-                }
+                let mut boxes = match &shown.now.hud {
+                    Some(model) => hud::draw_hud(&mut ui, look, model, self.veils.as_ref()),
+                    None => Vec::new(),
+                };
                 hud::draw_feed(&mut ui, look, &shown.now.feed);
-                hud::draw_prompt(&mut ui, look, &shown.now.prompt);
+                boxes.push(hud::feed_area(&mut ui, look));
+                boxes.extend(hud::draw_prompt(&mut ui, look, &shown.now.prompt));
+                // The Finder's marks over the world, clear of every box the HUD drew (ADR 0112).
+                if let Some(finder) = view.finder {
+                    let size = glam::Vec2::new(screen.w, screen.h);
+                    let keep: Vec<_> = boxes
+                        .iter()
+                        .map(|r| drawing::finder_marks::Keep {
+                            min: r.min(),
+                            max: r.max(),
+                        })
+                        .collect();
+                    let marks = drawing::finder_marks::clear_of(finder.marks(size), &keep, size);
+                    hud::draw_finder(&mut ui, look, &marks, &finder.bonuses.kinds);
+                }
                 if let Some(flow) = view.flow {
                     hud::draw_wedges(&mut ui, &shown.wedges(flow.settings().fov_deg));
                 }
@@ -551,6 +574,7 @@ mod tests {
                 shown: None,
                 heard,
                 fps: Some(60.0),
+                finder: None,
             },
         )
     }
@@ -704,6 +728,101 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
+    /// The Finder's arrows to bonuses off the screen's lower left, where the readouts' plate
+    /// stands (ADR 0112): drawn, and none of their distances inside any box the HUD drew.
+    #[cfg(feature = "dev")]
+    #[test]
+    fn the_finders_arrows_keep_clear_of_the_huds_boxes() {
+        use crate::finder::FinderSeen;
+        use crate::match_loop::{MatchLoop, Shown};
+        use drawing::finder_marks::Lying;
+        let (mut flow, folder) = flow("finder");
+        let effects = flow.press(Press::Menu(MenuInput::Play));
+        let (config, local_seat) = effects
+            .iter()
+            .find_map(|e| match e {
+                Effect::StartMatch {
+                    config, local_seat, ..
+                } => Some((std::sync::Arc::clone(config), *local_seat)),
+                _ => None,
+            })
+            .expect("a match asked for");
+        let bonuses = config.bonus_rules.clone().expect("bonuses");
+        let pool = std::sync::Arc::new(shoal_jobs::JobPool::new(2));
+        let mut game = MatchLoop::begin_in(config, pool, local_seat, None)
+            .wait()
+            .expect("the match made");
+        for _ in 0..3 {
+            game.step();
+        }
+        let shown = Shown::of(&game);
+        let model = shown.now.hud.clone().expect("a HUD");
+        assert!(model.readouts.is_some(), "the readouts' plate stands");
+
+        // The eye at the origin looking down -z; three bonuses off its lower left.
+        let lying = [
+            (-30.0, -20.0, -5.0),
+            (-25.0, -30.0, 2.0),
+            (-40.0, -12.0, -1.0),
+        ]
+        .map(|(x, y, z)| Lying {
+            kind: 0,
+            at: glam::Vec3::new(x, y, z),
+        })
+        .to_vec();
+        let finder = FinderSeen {
+            camera: shoal_render::Camera {
+                position: glam::Vec3::ZERO,
+                yaw: 0.0,
+                pitch: 0.0,
+                ..shoal_render::Camera::default()
+            },
+            eyes: local_seat,
+            finds: 3,
+            lying,
+            carriers: Vec::new(),
+            bonuses,
+        };
+        let mut overlay = Overlay::new();
+        let heard = Heard::default();
+        // Twice: what a frame said is read at the next.
+        for _ in 0..2 {
+            overlay.build(
+                SIZE,
+                &View {
+                    flow: None,
+                    shown: Some(&shown),
+                    heard: &heard,
+                    fps: None,
+                    finder: Some(&finder),
+                },
+            );
+        }
+        let (w, h) = overlay.screen;
+        let far: Vec<glam::Vec2> = overlay
+            .labels()
+            .into_iter()
+            .filter(|(word, _, _)| {
+                word.ends_with(" m") && word[..word.len() - 2].parse::<f32>().is_ok()
+            })
+            .map(|(_, (x, y), _)| glam::Vec2::new(x as f32 * w, y as f32 * h))
+            .collect();
+        assert_eq!(far.len(), 3, "an arrow each, with its distance");
+
+        // The boxes the HUD draws on the same screen.
+        let (mut ctx, look) = UiLook::context().expect("the fonts");
+        let mut ui = ctx.begin(SIZE, ui_look::ui_scale(SIZE), shoal_ui::Input::default());
+        let mut boxes = hud::draw_hud(&mut ui, &look, &model, None);
+        boxes.push(hud::feed_area(&mut ui, &look));
+        for at in &far {
+            assert!(
+                !boxes.iter().any(|b| b.contains(*at)),
+                "a distance at {at} inside a HUD box: {boxes:?}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
     /// Skip to result as the window has it (ADR 0108): the tug's seat out, its match on its
     /// thread, the flow fed its endings, the plate's Skip clicked over the match shown and the
     /// effects done to the match thread: the results come within seconds, not at its pace.
@@ -756,6 +875,7 @@ mod tests {
                     shown: Some(&shown),
                     heard,
                     fps: None,
+                    finder: None,
                 },
             );
             for press in presses {
@@ -919,6 +1039,7 @@ mod tests {
                     shown: Some(&shown),
                     heard,
                     fps: None,
+                    finder: None,
                 },
             )
         };

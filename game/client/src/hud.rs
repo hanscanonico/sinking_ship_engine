@@ -44,9 +44,12 @@
 //! ```
 //! Give a screen's first button the focus as it opens (`menus::first_focus`) so keys work at once.
 
+use drawing::finder_marks::FinderMarks;
 use shell::knockout_feed::FeedLine;
 use shell::match_hud::{self, colours, Badge, HudModel, Readouts, Veil};
 use shoal_ui::{Align, Color, Rect, TextStyle, Ui, VAlign, Vec2};
+use sim::bonus_kind::BonusKind;
+use std::sync::Arc;
 
 use crate::ui_look::{color, pack, UiLook, HUD_PLATE, WARN};
 
@@ -104,13 +107,14 @@ fn feed_top(ui: &mut Ui, look: &UiLook) -> f32 {
 
 /// The HUD of a tick, all but the feed, the prompt and the frame rate ([`draw_feed`],
 /// [`draw_prompt`], [`draw_fps`]). `veils` are the frost's and the dark's pictures where the UI
-/// has a GPU to hold them; without, the veils are drawn as bands.
+/// has a GPU to hold them; without, the veils are drawn as bands. Returns the boxes it drew.
 pub fn draw_hud(
     ui: &mut Ui,
     look: &UiLook,
     model: &HudModel,
     veils: Option<&crate::veil::VeilImages>,
-) {
+) -> Vec<Rect> {
+    let mut boxes = Vec::new();
     let screen = ui.screen();
     let area = area(ui);
     let c = screen.center();
@@ -132,6 +136,7 @@ pub fn draw_hud(
             HUD_PLATE,
         );
         top_h = top_h.max(r.h);
+        boxes.push(r);
     }
     let clock = plated(
         ui,
@@ -143,6 +148,7 @@ pub fn draw_hud(
         HUD_PLATE,
     );
     top_h = top_h.max(clock.h);
+    boxes.push(clock);
     if !model.banner.is_empty() {
         let lay = ui.text_in(
             Rect::new(area.x, clock.bottom() + 10.0, area.w, 40.0),
@@ -151,8 +157,16 @@ pub fn draw_hud(
             VAlign::Top,
         );
         top_h = top_h.max(clock.h + 10.0 + lay.height);
+        boxes.push(Rect::new(
+            c.x - lay.width * 0.5,
+            clock.bottom() + 10.0,
+            lay.width,
+            lay.height,
+        ));
     }
-    top_h = top_h.max(draw_dials(ui, look, model, area));
+    let dials = draw_dials(ui, look, model, area);
+    top_h = top_h.max(dials.h);
+    boxes.push(dials);
 
     // .hud-bottom: the spectating line, centred along the bottom (over a replay's plate).
     let mut bottom_h = 40.0f32;
@@ -171,11 +185,12 @@ pub fn draw_hud(
         ui.rect(plate, Color::rgba_f(15, 23, 33, 0.65), 4.0);
         ui.text_in(plate.inset_xy(14.0, 6.0), &words, &style, VAlign::Top);
         bottom_h = bottom_h.max(plate.h + lift);
+        boxes.push(plate);
     }
 
     // .hud-middle: the countdown, the goal and the keys, between the top and the bottom
     // as `justify-content: space-between` stands them.
-    draw_middle(ui, look, model, area, top_h, bottom_h);
+    boxes.extend(draw_middle(ui, look, model, area, top_h, bottom_h));
 
     // .chips: stacked up from 70 px over the middle, the first lowest; dark half the blink.
     if !model.blink {
@@ -190,6 +205,7 @@ pub fn draw_hud(
                 size.y + 8.0,
             );
             ui.panel(r, Color::rgba_f(15, 23, 33, 0.9), WARN, 2.0, 0.0);
+            boxes.push(r);
             ui.text(Vec2::new(r.x + 14.0, r.y + 4.0), chip, &style);
             bottom = r.y - 8.0;
         }
@@ -200,15 +216,16 @@ pub fn draw_hud(
         if model.countdown.is_empty() {
             crosshair(ui, c, readouts.crosshair_lit);
         }
-        draw_readouts(ui, look, readouts, area);
+        boxes.push(draw_readouts(ui, look, readouts, area));
     }
     if model.veil.breath < 1.0 {
-        draw_breath(ui, look, &model.veil, &model.breath, c);
+        boxes.push(draw_breath(ui, look, &model.veil, &model.breath, c));
     }
+    boxes
 }
 
-/// The two dials, right-aligned at the top, their words under them; returns their height.
-fn draw_dials(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect) -> f32 {
+/// The two dials, right-aligned at the top, their words under them; returns their box.
+fn draw_dials(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect) -> Rect {
     let dials = &model.dials;
     let ink = if dials.steep {
         color(colours::STEEP)
@@ -242,11 +259,20 @@ fn draw_dials(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect) -> f32 {
         height = height.max(DIAL + 4.0 + lay.height);
         right = bx.x - 18.0;
     }
-    height
+    let left = right + 18.0;
+    Rect::new(left, area.y, area.right() - left, height)
 }
 
-/// The countdown, the goal and the keys (`.hud-middle`).
-fn draw_middle(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect, top: f32, bottom: f32) {
+/// The countdown, the goal and the keys (`.hud-middle`); returns the boxes their words take.
+fn draw_middle(
+    ui: &mut Ui,
+    look: &UiLook,
+    model: &HudModel,
+    area: Rect,
+    top: f32,
+    bottom: f32,
+) -> Vec<Rect> {
+    let mut boxes = Vec::new();
     let countdown = look.hud(96.0, true).align(Align::Center);
     let goal = look.hud(24.0, false).align(Align::Center);
     let keys = look.hud(17.0, false);
@@ -262,7 +288,7 @@ fn draw_middle(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect, top: f3
         parts.push((18.0, ui.measure(&controls, &keys, None).y + 12.0));
     }
     if parts.is_empty() {
-        return;
+        return boxes;
     }
     let height: f32 = parts.iter().map(|(m, h)| m + h).sum();
     let gap = ((area.h - top - height - bottom) * 0.5).max(0.0);
@@ -271,29 +297,41 @@ fn draw_middle(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect, top: f3
     if !model.countdown.is_empty() {
         let (m, h) = at.next().copied().unwrap_or_default();
         y += m;
-        ui.text_in(
+        let lay = ui.text_in(
             Rect::new(area.x, y, area.w, h),
             &model.countdown,
             &countdown,
             VAlign::Top,
         );
+        boxes.push(Rect::new(
+            area.center().x - lay.width * 0.5,
+            y,
+            lay.width,
+            h,
+        ));
         y += h;
     }
     if !model.goal.is_empty() {
         let (m, h) = at.next().copied().unwrap_or_default();
         y += m;
-        ui.text_in(
+        let lay = ui.text_in(
             Rect::new(area.x, y, area.w, h),
             &model.goal,
             &goal,
             VAlign::Top,
         );
+        boxes.push(Rect::new(
+            area.center().x - lay.width * 0.5,
+            y,
+            lay.width,
+            h,
+        ));
         y += h;
     }
     if !model.controls.is_empty() {
         let (m, _) = at.next().copied().unwrap_or_default();
         y += m;
-        plated(
+        boxes.push(plated(
             ui,
             Vec2::new(area.center().x, y),
             &controls,
@@ -301,12 +339,13 @@ fn draw_middle(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect, top: f3
             Vec2::new(14.0, 6.0),
             Align::Center,
             HUD_PLATE,
-        );
+        ));
     }
+    boxes
 }
 
-/// The eyes' readouts on their plate, bottom-left (`.readouts`).
-fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) {
+/// The eyes' readouts on their plate, bottom-left (`.readouts`); returns the plate.
+fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) -> Rect {
     let place = look
         .hud(19.0, false)
         .color(Color::rgba_f(255, 255, 255, 0.85));
@@ -385,6 +424,7 @@ fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) {
     if !r.badges.is_empty() {
         draw_badges(ui, &r.badges, Vec2::new(x, y + 10.0 + 13.0));
     }
+    plate
 }
 
 /// `.bar` and its `.fill`.
@@ -399,8 +439,8 @@ fn meter(ui: &mut Ui, bar: Rect, value: f32, fill: Color) {
     ui.rect_border(bar, Color::rgba_f(255, 255, 255, 0.35), 0.0, 1.0);
 }
 
-/// The breath's name and bar, 92 px under the middle (`.breath`).
-fn draw_breath(ui: &mut Ui, look: &UiLook, veil: &Veil, name: &str, c: Vec2) {
+/// The breath's name and bar, 92 px under the middle (`.breath`); returns their box.
+fn draw_breath(ui: &mut Ui, look: &UiLook, veil: &Veil, name: &str, c: Vec2) -> Rect {
     let style = look.hud(16.0, false).align(Align::Center).shadow(
         1.0,
         1.0,
@@ -424,6 +464,7 @@ fn draw_breath(ui: &mut Ui, look: &UiLook, veil: &Veil, name: &str, c: Vec2) {
         veil.breath,
         fill,
     );
+    Rect::new(c.x - 120.0, c.y + 92.0, 240.0, lay.height + 14.0)
 }
 
 /// The frost and the dark over the eyes (SwimVeil): bands in from the screen's edges, the
@@ -526,36 +567,133 @@ fn crosshair(ui: &mut Ui, c: Vec2, lit: bool) {
 
 /// The badges' row width: a disc each, its tally, and the gaps (MatchHud.DrawBadges).
 fn badges_width(badges: &[Badge]) -> f32 {
-    const R: f32 = 13.0;
-    let mut x = 0.0;
-    for b in badges {
-        x += R * 2.0;
-        if b.count > 1 {
-            x += 4.0 + b.count as f32 * 5.0;
-        }
-        x += 10.0;
-    }
-    x
+    row_width(&held_of(badges), BADGE_R, i32::MAX)
 }
 
 /// The bonuses held as badges, a run of one kind one badge with tally strokes for its count.
 fn draw_badges(ui: &mut Ui, badges: &[Badge], left_mid: Vec2) {
-    const R: f32 = 13.0;
-    let mut x = left_mid.x + R;
+    draw_row(ui, &held_of(badges), left_mid, BADGE_R, i32::MAX);
+}
+
+/// The HUD's own badges' radius; a row's gaps and tallies are drawn to its scale.
+const BADGE_R: f32 = drawing::finder_marks::BADGE_R;
+
+fn held_of(badges: &[Badge]) -> Vec<(&BonusKind, i32)> {
+    badges.iter().map(|b| (&*b.kind, b.count)).collect()
+}
+
+/// A row of badges' width at a radius, its trailing gap with it: a disc a kind, at most
+/// `most` tally strokes for its count past one.
+fn row_width(held: &[(&BonusKind, i32)], r: f32, most: i32) -> f32 {
+    let k = r / BADGE_R;
+    held.iter()
+        .map(|&(_, count)| {
+            let tally = if count > 1 {
+                (4.0 + count.min(most) as f32 * 5.0) * k
+            } else {
+                0.0
+            };
+            r * 2.0 + tally + 10.0 * k
+        })
+        .sum()
+}
+
+/// A row of badges from its left end's middle, each its kind's icon in its mark, with tally
+/// strokes for its count (at most `most`), at a radius.
+fn draw_row(ui: &mut Ui, held: &[(&BonusKind, i32)], left_mid: Vec2, r: f32, most: i32) {
+    let k = r / BADGE_R;
+    let mut x = left_mid.x + r;
     let y = left_mid.y;
-    for b in badges {
-        let m = b.kind.mark;
-        let mark = color([m.x as f32, m.y as f32, m.z as f32, m.w as f32]);
-        badge(ui, &b.kind.icon, Vec2::new(x, y), R, mark);
-        x += R;
-        if b.count > 1 {
-            for tally in 0..b.count {
-                let tx = x + 4.0 + tally as f32 * 5.0;
-                ui.line(Vec2::new(tx, y - 7.0), Vec2::new(tx, y + 7.0), 2.0, mark);
+    for &(kind, count) in held {
+        let mark = mark_of(kind);
+        badge(ui, &kind.icon, Vec2::new(x, y), r, mark);
+        x += r;
+        if count > 1 {
+            let shown = count.min(most);
+            for tally in 0..shown {
+                let tx = x + (4.0 + tally as f32 * 5.0) * k;
+                ui.line(
+                    Vec2::new(tx, y - 7.0 * k),
+                    Vec2::new(tx, y + 7.0 * k),
+                    2.0 * k,
+                    mark,
+                );
             }
-            x += 4.0 + b.count as f32 * 5.0;
+            x += (4.0 + shown as f32 * 5.0) * k;
         }
-        x += 10.0 + R;
+        x += 10.0 * k + r;
+    }
+}
+
+/// A kind's mark as the UI's colour.
+fn mark_of(kind: &BonusKind) -> Color {
+    let m = kind.mark;
+    color([m.x as f32, m.y as f32, m.z as f32, m.w as f32])
+}
+
+/// The Finder's marks (ADR 0112), drawn under every screen: over each other seat near enough a
+/// row of badges of what it carries; at each bonus it points to, the kind's badge, a chevron
+/// down at it and how far; for one out of view, the badge at the screen's edge pointing to it.
+pub fn draw_finder(ui: &mut Ui, look: &UiLook, marks: &FinderMarks, kinds: &[Arc<BonusKind>]) {
+    use drawing::finder_marks::{row_box, ARROW_LIFT, ARROW_R, MOST_TALLIES, ROW_R};
+    let most = MOST_TALLIES as i32;
+    for row in &marks.rows {
+        let held: Vec<(&BonusKind, i32)> = row
+            .bands
+            .iter()
+            .filter_map(|band| {
+                let kind = usize::try_from(band.kind)
+                    .ok()
+                    .and_then(|at| kinds.get(at))?;
+                Some((&**kind, band.copies as i32))
+            })
+            .collect();
+        let r = ROW_R * row.shrink;
+        let plate = row_box(row);
+        ui.rect(Rect::from_min_max(plate.min, plate.max), HUD_PLATE, r);
+        draw_row(
+            ui,
+            &held,
+            Vec2::new(plate.min.x + 4.0, row.at.y - r),
+            r,
+            most,
+        );
+    }
+
+    let ink = color(colours::INK);
+    let words = look.hud(14.0, true);
+    for arrow in &marks.arrows {
+        let Some(kind) = kinds.get(arrow.kind) else {
+            continue;
+        };
+        let mark = mark_of(kind);
+        let far = format!("{:.0} m", arrow.distance);
+        let size = ui.measure(&far, &words, None);
+        let (centre, head, label) = match arrow.toward {
+            None => {
+                // Over the bonus: its badge, a chevron down at it, how far beside the badge.
+                let centre = arrow.at - Vec2::new(0.0, ARROW_LIFT);
+                let tip = arrow.at - Vec2::new(0.0, 6.0);
+                let head = [tip + Vec2::new(-7.0, -8.0), tip, tip + Vec2::new(7.0, -8.0)];
+                let label = centre + Vec2::new(ARROW_R + 6.0, -size.y * 0.5);
+                (centre, head, label)
+            }
+            Some(toward) => {
+                // At the edge: its badge, a chevron beyond it the way to turn, how far inside it.
+                let centre = arrow.at;
+                let across = Vec2::new(-toward.y, toward.x) * 8.0;
+                let tip = centre + toward * (ARROW_R + 14.0);
+                let base = centre + toward * (ARROW_R + 5.0);
+                let head = [base + across, tip, base - across];
+                let half = (toward.x.abs() * size.x + toward.y.abs() * size.y) * 0.5;
+                let middle = centre - toward * (ARROW_R + 6.0 + half);
+                (centre, head, middle - size * 0.5)
+            }
+        };
+        ui.polyline(&head, 5.0, ink, false);
+        ui.polyline(&head, 3.0, mark, false);
+        badge(ui, &kind.icon, centre, ARROW_R, mark);
+        ui.text(label, &far, &words);
     }
 }
 
@@ -729,9 +867,9 @@ fn svg_path(data: &str) -> Vec<Vec<Vec2>> {
 }
 
 /// The prompt 60 px under the middle (`.prompt`): what a grab or a climb would do.
-pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) {
+pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) -> Option<Rect> {
     if text.is_empty() {
-        return;
+        return None;
     }
     let c = ui.screen().center();
     let w = ui.screen().w;
@@ -741,12 +879,18 @@ pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) {
         3.0,
         Color::rgba_f(15, 23, 33, 0.95),
     );
-    ui.text_in(
+    let lay = ui.text_in(
         Rect::new(0.0, c.y + 60.0 - 14.0, w, 28.0),
         text,
         &style,
         VAlign::Middle,
     );
+    Some(Rect::new(
+        c.x - lay.width * 0.5,
+        c.y + 60.0 - lay.height.max(28.0) * 0.5,
+        lay.width,
+        lay.height.max(28.0),
+    ))
 }
 
 /// The line over a match played on past its win (ADR 0107): won, and the key that brings
@@ -818,6 +962,16 @@ pub fn draw_fps(ui: &mut Ui, look: &UiLook, fps: f32) {
         &format!("{} fps", fps.round() as i32),
         &style,
     );
+}
+
+/// Where the knockout feed's lines stand at their most (`knockout_feed::MAX_LINES` of them),
+/// whether or not any stands now: what the Finder's marks keep clear of, so they stay put.
+pub fn feed_area(ui: &mut Ui, look: &UiLook) -> Rect {
+    let right = area(ui).right();
+    let top = feed_top(ui, look);
+    let line = ui.measure("Hg", &look.hud(18.0, true), None).y + 4.0;
+    let lines = shell::knockout_feed::MAX_LINES as f32;
+    Rect::new(right - FEED_WIDTH, top + 4.0, FEED_WIDTH, line * lines)
 }
 
 /// The knockout feed, right-aligned under the dials (`.feed`): the newest line at the

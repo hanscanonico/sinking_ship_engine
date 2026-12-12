@@ -373,10 +373,28 @@ fn sparks_and_lines_only_with_a_charge() {
 }
 
 #[test]
-fn a_seat_wears_a_band_a_kind_at_most_three() {
+fn a_seat_wears_a_band_every_kind_with_its_copies() {
+    use charge_look::Band;
     assert!(charge_look::bands([]).is_empty());
-    assert_eq!(charge_look::bands([2, 2, 0]), vec![2, 0]);
-    assert_eq!(charge_look::bands([4, 1, 3, 0, 2]), vec![4, 1, 3]);
+    assert_eq!(
+        charge_look::bands([2, 2, 0]),
+        vec![Band { kind: 2, copies: 2 }, Band { kind: 0, copies: 1 }]
+    );
+    let kinds: Vec<i32> = charge_look::bands([4, 1, 3, 0, 2, 10, 4])
+        .iter()
+        .map(|band| band.kind)
+        .collect();
+    assert_eq!(kinds, [4, 1, 3, 0, 2, 10], "every kind, no three at most");
+    assert_eq!(Band { kind: 0, copies: 1 }.depth(), 1.0);
+    assert_eq!(Band { kind: 0, copies: 3 }.depth(), 2.0);
+    assert_eq!(
+        Band {
+            kind: 0,
+            copies: 40
+        }
+        .depth(),
+        charge_look::MOST_DEEPER
+    );
 }
 
 fn pose() -> ShipPose {

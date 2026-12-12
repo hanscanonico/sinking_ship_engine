@@ -1,6 +1,6 @@
 # 0109 — Six passive powers: Sprint, Slide tackle, Brace kick, Undertow, Heavy hands, Finder
 
-Status: accepted (2026-12-12)
+Status: accepted (2026-12-12); revised by 0112
 
 ## Context
 

@@ -860,8 +860,11 @@ impl Crowd {
     /// The bands round a drawn seat's chest this frame (world), each with the kind of bonus it
     /// shows.
     pub fn bands(&self, seat: usize) -> impl Iterator<Item = (Mat4, i32)> + '_ {
-        let kinds = self.seats.seat(seat).charge.bands();
-        self.bands[seat].iter().copied().zip(kinds.iter().copied())
+        let worn = self.seats.seat(seat).charge.bands();
+        self.bands[seat]
+            .iter()
+            .copied()
+            .zip(worn.iter().map(|band| band.kind))
     }
 
     /// What is round a seat as it stands, in its piece's space: the world's up there, where who

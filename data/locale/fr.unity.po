@@ -1565,3 +1565,31 @@ msgstr "Mains lourdes"
 
 msgid "Finder"
 msgstr "Flair"
+
+# The powers' lines (ADR 0109, 0112): a slide tackle, a brace kick, an undertow's pull.
+msgid "%s slide-tackled you"
+msgstr "%s vous a taclé"
+
+msgid "You slide-tackled %s"
+msgstr "Vous avez taclé %s"
+
+msgid "%s slide-tackled %s"
+msgstr "%s a taclé %s"
+
+msgid "%s kicked you"
+msgstr "%s vous a donné un coup de pied"
+
+msgid "You kicked %s"
+msgstr "Vous avez donné un coup de pied à %s"
+
+msgid "%s kicked %s"
+msgstr "%s a donné un coup de pied à %s"
+
+msgid "%s dragged you toward the sea"
+msgstr "%s vous a entraîné vers la mer"
+
+msgid "You dragged %s toward the sea"
+msgstr "Vous avez entraîné %s vers la mer"
+
+msgid "%s dragged %s toward the sea"
+msgstr "%s a entraîné %s vers la mer"
