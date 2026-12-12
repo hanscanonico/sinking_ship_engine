@@ -911,6 +911,10 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
         if let Some(entry) = sim::match_state::MatchState::entry_of(entries, seat as i32) {
             let held = sim::snapshot_field::field(&entry, "bonuses").as_ints();
             let _ = write!(line, ",\"bonuses\":{held:?}");
+            // What its hands do on a steep face (ADR 0106): the hold it hangs by, a scramble.
+            let hang = sim::snapshot_field::field(&entry, "hang").as_i32();
+            let scrambling = sim::snapshot_field::field(&entry, "scrambling").as_bool();
+            let _ = write!(line, ",\"hang\":{hang},\"scrambling\":{scrambling}");
         }
     }
     let out = game
