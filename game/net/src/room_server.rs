@@ -18,6 +18,9 @@
 // or a new one, which starts on its own quick_wait after it was made or once full, bots on the
 // rest, and again quick_wait after each match. Its host may start it sooner; its code still works.
 
+// A private room's host chooses its match (CHOICES, checked by `RoomOffer`), shown to its members
+// in ROSTER and carried by BEGIN; a quick game plays the next of the rules' quick_ships, in turn.
+
 // Codes and seeds come from separate `Draws`, so no seed a player is shown says anything of a
 // code. Each room's match speaks its own clone of the room codec's `WireCodec` (one in C#): its
 // state is a cache of what it last put, so a clone says the same bytes.
@@ -35,6 +38,7 @@
 use crate::draws::Draws;
 use crate::net_rules::NetRules;
 use crate::room::{no_clock, Baking, Microseconds, Room, RoomPhase};
+use crate::room_choices::{RoomChoices, RoomOffer};
 use crate::room_codec::{Refusal, RoomCodec};
 use crate::server_rules::ServerRules;
 use crate::shared_source::held;
@@ -43,6 +47,8 @@ use indexmap::IndexMap;
 use shoal_net::{Packet, Transport};
 use sim::ai::bot_input_source::BotInputSource;
 use sim::ai::bot_profile::BotProfile;
+use sim::fleet::Fleet;
+use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::sim_text::SimText;
@@ -140,7 +146,10 @@ struct Hall {
     wire: Arc<Mutex<dyn Transport + Send>>,
     rules: ServerRules,
     net: NetRules,
-    match_rules: Arc<MatchRules>,
+    /// The ships and tiers its rooms may play, and what checks a host's choices.
+    offer: RoomOffer,
+    /// How many quick matches have taken their ship from quick_ships: the next takes the next.
+    rotation: usize,
     codec: RoomCodec,
     seeds: Box<dyn Draws + Send>,
     codes: Box<dyn Draws + Send>,
@@ -193,7 +202,8 @@ impl RoomServer {
                 wire,
                 rules: server_rules,
                 net: net_rules,
-                match_rules,
+                offer: RoomOffer::new(&match_rules),
+                rotation: 0,
                 codec,
                 seeds,
                 codes,
@@ -211,44 +221,27 @@ impl RoomServer {
         }
     }
 
-    /// The hash a client's data must match: the `match_hash` of each pace's match with bonuses
-    /// (`config_for`), hashed together, so a client whose paced or fast clock, or whose bonus
-    /// rules or kinds, differ is refused at its HELLO, whatever the seed, seats, pace or bonuses.
+    /// The hash a client's data must match: the `match_hash` of each pace's match of the match
+    /// rules' own ship with bonuses, hashed together, so a client whose paced or fast clock, or
+    /// whose bonus rules or kinds, differ is refused at its HELLO, whatever the seed or choices.
     pub fn data_hash(match_rules: &Arc<MatchRules>, net_rules: &NetRules) -> String {
         // A match without bonuses is the same data less its bonus rules, so those with them cover
-        // it. A room's match speaks this hash too, its pace and bonuses told in BEGIN.
+        // it. A room's match speaks this hash too; BEGIN carries its own, of the ship chosen.
+        let over = MatchChoices::new();
         let paces: Vec<String> = [false, true]
             .into_iter()
             .map(|fast| {
-                let with_bonuses = Self::config_for(match_rules, 0, fast, true, 0);
-                WireCodec::match_hash(&with_bonuses, net_rules)
+                let choices = RoomChoices {
+                    fast,
+                    ..RoomChoices::default()
+                };
+                match choices.config(match_rules, &over, 0) {
+                    Ok(config) => WireCodec::match_hash(&config, net_rules),
+                    Err(why) => why,
+                }
             })
             .collect();
         WireCodec::sha256_text(&paces.join("|"))
-    }
-
-    /// A room's match of the rules: a seed, so many seats (the data's when 0), on the data's
-    /// fast_clock when fast (`MatchConfig::quickened`), with the data's bonus rules when bonuses.
-    /// The server builds it from its rules, a player from BEGIN: both play the one match.
-    pub fn config_for(
-        match_rules: &Arc<MatchRules>,
-        match_seed: i64,
-        fast: bool,
-        bonuses: bool,
-        seat_count: i32,
-    ) -> MatchConfig {
-        let mut config = MatchConfig::from_rules(match_rules, match_seed, seat_count, "", None);
-        if fast {
-            config.scenario =
-                MatchConfig::quickened(Some(&config.scenario), match_rules.fast_clock)
-                    .expect("a match's scenario");
-        }
-
-        if !bonuses {
-            config.bonus_rules = None;
-        }
-
-        config
     }
 
     /// Every reason a server of these rules cannot run; empty when it can.
@@ -261,7 +254,25 @@ impl RoomServer {
         found.extend(net_rules.problems());
         found.extend(match_rules.problems());
         if found.is_empty() {
-            found.extend(MatchConfig::from_rules(match_rules, 0, 0, "", None).problems());
+            let offer = RoomOffer::new(match_rules);
+            let standard = RoomChoices::standard(server_rules);
+            if let Err(why) = offer
+                .check(&standard, 0)
+                .and_then(|own| offer.config(&own, 0))
+            {
+                found.push(format!("match: {why}"));
+            }
+
+            for ship in &server_rules.quick_ships {
+                let quick = RoomChoices {
+                    ship: ship.clone(),
+                    ..standard.clone()
+                };
+                if let Err(why) = offer.check(&quick, server_rules.players_per_room) {
+                    found.push(format!("server: quick_ships: {why}"));
+                }
+            }
+
             if server_rules.players_per_room > match_rules.seats {
                 found.push("server: players_per_room must be at most the match's seats".into());
             }
@@ -431,6 +442,10 @@ impl RoomServer {
             Kind::Quick => self.quick_game(peer),
             Kind::Join => self.join(peer, &message.text),
             Kind::Start => self.start_match(peer),
+            Kind::Choices => {
+                let asked = message.choices.unwrap_or_default();
+                self.choose(peer, &asked);
+            }
             Kind::Watch => self.watch(peer, message.value == 1),
             Kind::Leave => self.leave(peer),
             _ => self.turn_away(peer, Refusal::Malformed),
@@ -480,6 +495,8 @@ impl RoomServer {
         }
 
         if let Some(code) = self.new_room(peer) {
+            let choices = self.hall.standard_choices();
+            self.rooms[&code].choices = choices;
             self.seat(peer, &code);
         }
     }
@@ -510,10 +527,14 @@ impl RoomServer {
             return;
         };
         let starts_at = self.hall.beat + ServerRules::beats(self.hall.rules.quick_wait);
+        let choices = self.hall.quick_choices();
+        let ship = choices.ship.clone();
         let created = &mut self.rooms[&code];
         created.quick = true;
         created.starts_at = starts_at;
-        self.hall.say(format!("room {code} is a quick game"));
+        created.choices = choices;
+        self.hall
+            .say(format!("room {code} is a quick game on the {ship}"));
         self.seat(peer, &code);
     }
 
@@ -641,6 +662,11 @@ impl RoomServer {
             return;
         }
 
+        if at.players() > at.choices.seats {
+            hall.refuse(peer, Refusal::Choices);
+            return;
+        }
+
         if !hall.may_build(Some(peer)) {
             hall.refuse(peer, Refusal::Busy);
             return;
@@ -649,6 +675,54 @@ impl RoomServer {
         if !hall.begin_match(at, Some(peer)) {
             hall.refuse(peer, Refusal::Busy);
         }
+    }
+
+    /// A host's choices for its waiting private room's match: kept and shown to every member
+    /// when the server plays such a match, else CHOICES refused and the room's left as they were.
+    fn choose(&mut self, peer: i32, asked: &RoomChoices) {
+        let Self { hall, rooms } = self;
+        let Some(at) = hall
+            .connection(peer)
+            .room
+            .clone()
+            .and_then(|code| rooms.get_mut(&code))
+        else {
+            hall.refuse(peer, Refusal::NoRoom);
+            return;
+        };
+        if at.host_peer() != peer {
+            hall.refuse(peer, Refusal::NotHost);
+            return;
+        }
+
+        if at.phase != RoomPhase::Waiting {
+            hall.refuse(peer, Refusal::Playing);
+            return;
+        }
+
+        let checked = if at.quick {
+            Err("a quick game plays the server's ships".to_string())
+        } else {
+            hall.offer.check(asked, at.players())
+        };
+        let chosen = match checked {
+            Ok(chosen) => chosen,
+            Err(why) => {
+                let line = format!("room {}: choices refused: {why}", at.code);
+                hall.say(line);
+                hall.refuse(peer, Refusal::Choices);
+                return;
+            }
+        };
+        if chosen == at.choices {
+            return;
+        }
+
+        at.choices = chosen;
+        at.since = hall.beat;
+        let line = format!("room {}: {}", at.code, described(&at.choices));
+        hall.say(line);
+        hall.send_rosters(at);
     }
 
     /// Has a connection watch its room's matches when on, else play them: its own say, while
@@ -902,6 +976,35 @@ impl Hall {
         self.events.push(ServerEvent::Logged(line));
     }
 
+    /// A private room's choices until its host makes others: the match rules' own match at the
+    /// server's pace and bonuses.
+    fn standard_choices(&mut self) -> RoomChoices {
+        let standard = RoomChoices::standard(&self.rules);
+        self.offer.check(&standard, 0).unwrap_or(standard)
+    }
+
+    /// The next quick match's choices: the next ship of quick_ships (the match rules' own with
+    /// none, or should the data no longer play her) by the server's rules.
+    fn quick_choices(&mut self) -> RoomChoices {
+        let ships = &self.rules.quick_ships;
+        if ships.is_empty() {
+            return self.standard_choices();
+        }
+
+        let quick = RoomChoices {
+            ship: ships[self.rotation % ships.len()].clone(),
+            ..RoomChoices::standard(&self.rules)
+        };
+        self.rotation = self.rotation.wrapping_add(1);
+        match self.offer.check(&quick, 0) {
+            Ok(checked) => checked,
+            Err(why) => {
+                self.say(format!("quick ship {} skipped: {why}", quick.ship));
+                self.standard_choices()
+            }
+        }
+    }
+
     /// Makes a peer a connection, or (the server full) tells it so and lets it go: closed at
     /// once when as many are already waiting to be.
     fn accept(&mut self, peer: i32) {
@@ -949,21 +1052,32 @@ impl Hall {
     /// `None`: its players told at once, or once its sinking is baked off the beat, the room
     /// starting meanwhile. False, nothing built, when no seed is drawn.
     fn begin_match(&mut self, at: &mut Room, by: Option<i32>) -> bool {
+        if at.players() > at.choices.seats {
+            let line = format!(
+                "room {}: {} players for {} seats",
+                at.code,
+                at.players(),
+                at.choices.seats
+            );
+            self.say(line);
+            return false;
+        }
+
         let match_seed = self.seeds.u32();
         if match_seed < 0 {
             self.say(format!("room {}: no match seed drawn", at.code));
             return false;
         }
 
+        let config = match self.offer.config(&at.choices, match_seed) {
+            Ok(config) => config,
+            Err(why) => {
+                self.say(format!("room {}: no match: {why}", at.code));
+                return false;
+            }
+        };
         self.count_build(by);
         at.starts_at = -1;
-        let config = Arc::new(RoomServer::config_for(
-            &self.match_rules,
-            match_seed,
-            self.rules.fast,
-            self.rules.bonuses,
-            0,
-        ));
         if config.choosing().is_none() {
             self.go(at, &config);
             return true;
@@ -1007,14 +1121,15 @@ impl Hall {
         self.send_rosters(starting);
     }
 
-    /// Starts a config's match in a room and tells its players: BEGIN, with her sinking's digest.
+    /// Starts a config's match in a room and tells its players: BEGIN, with the room's choices,
+    /// the match's hash and her sinking's digest.
     fn go(&mut self, at: &mut Room, config: &Arc<MatchConfig>) {
-        let (fast, bonuses) = (self.rules.fast, self.rules.bonuses);
-        let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
-            .ok()
-            .flatten()
-            .expect("the match's bot profile (RoomServer::problems)");
-        let bots = BotInputSource::fill(config, &Arc::new(profile), 0);
+        let (fast, bonuses) = (at.choices.fast, at.choices.bonuses);
+        let profile = self
+            .offer
+            .profile(&config.bot_tier)
+            .expect("the match's bot profile (RoomOffer::check)");
+        let bots = BotInputSource::fill(config, &profile, 0);
         at.start(
             config,
             &self.net,
@@ -1029,6 +1144,7 @@ impl Hall {
             .timeline()
             .map(|timeline| timeline.digest())
             .unwrap_or_default();
+        let match_hash = WireCodec::match_hash(config, &self.net);
 
         let mut players = Vec::new();
         let mut watchers = Vec::new();
@@ -1056,10 +1172,9 @@ impl Hall {
 
             let begin = self.codec.encode_begin(
                 config.match_seed,
-                config.seats,
                 player.seat,
-                fast,
-                bonuses,
+                &at.choices,
+                &match_hash,
                 &digest,
             );
             self.send(player.peer, &begin);
@@ -1077,8 +1192,14 @@ impl Hall {
         } else {
             format!(" · {} watching", watchers.join(", "))
         };
+        let ship = Fleet::name_of(&config.ship);
+        let scenario = if at.choices.scenario.is_empty() {
+            String::new()
+        } else {
+            format!(" · {}", at.choices.scenario)
+        };
         self.say(format!(
-            "room {}: match begins · seed {} · {} seats · {pace} sinking · bonuses {bonuses} · {}{bots_on}{watching}",
+            "room {}: match begins · {ship}{scenario} · seed {} · {} seats · {pace} sinking · bonuses {bonuses} · {}{bots_on}{watching}",
             at.code,
             config.match_seed,
             config.seats,
@@ -1151,6 +1272,7 @@ impl Hall {
                     stepped.reopen(self.beat);
                     if stepped.quick {
                         stepped.starts_at = self.beat + ServerRules::beats(self.rules.quick_wait);
+                        stepped.choices = self.quick_choices();
                     }
 
                     self.say(format!("room {}: waiting for its host again", stepped.code));
@@ -1285,6 +1407,23 @@ impl Hall {
             self.send(player.peer, &bytes);
         }
     }
+}
+
+/// A room's choices as its log says them: "ship steamer · 8 seats · paced · bonuses on · normal".
+fn described(choices: &RoomChoices) -> String {
+    let scenario = if choices.scenario.is_empty() {
+        String::new()
+    } else {
+        format!(" · {}", choices.scenario)
+    };
+    format!(
+        "ship {}{scenario} · {} seats · {} · bonuses {} · {} bots",
+        choices.ship,
+        choices.seats,
+        if choices.fast { "fast" } else { "paced" },
+        if choices.bonuses { "on" } else { "off" },
+        choices.bot_tier
+    )
 }
 
 /// "mean m · p50 a · p95 b · max c" of some values.

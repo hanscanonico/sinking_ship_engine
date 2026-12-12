@@ -5,7 +5,7 @@
 use net::room_codec::Message;
 use net::room_roster::Player;
 use net::wire_codec::Kind;
-use net::{Refusal, RoomCodec, RoomRoster, RoomServer, WireCodec};
+use net::{Refusal, RoomChoices, RoomCodec, RoomRoster, RoomServer, WireCodec};
 use sim::sim_rng::SimRng;
 use std::sync::Arc;
 
@@ -21,6 +21,27 @@ fn one_player() -> RoomRoster {
         players: vec![Player::new("Ada", true, false, false)],
         ..RoomRoster::default()
     }
+}
+
+/// A room's choices: the barque's, of so many seats, at a pace, bonuses on or off.
+fn chosen(seats: i32, fast: bool, bonuses: bool) -> RoomChoices {
+    RoomChoices {
+        ship: "barque".to_string(),
+        scenario: "barque_coast".to_string(),
+        bot_tier: "hard".to_string(),
+        seats,
+        fast,
+        bonuses,
+        crowd: false,
+    }
+}
+
+/// A match hash as BEGIN carries it: its first `HASH_BYTES`, hex.
+const HASH: &str = "0123456789abcdef";
+
+/// The place of a BEGIN's byte of flags (fast, bonuses, crowd): before its hash and digest.
+fn flags_of(begin: &[u8]) -> usize {
+    begin.len() - RoomCodec::DIGEST_BYTES - WireCodec::HASH_BYTES - 1
 }
 
 fn decoded(codec: &RoomCodec, bytes: &[u8]) -> Message {
@@ -54,8 +75,8 @@ fn random_packets_never_break_the_codecs() {
     assert!(read > 0, "some noise happens to read");
 }
 
-/// A roster past its players or of a code no room has, a BEGIN past its seats, or neither
-/// fast nor paced, or bonuses neither on nor off, are nothing (the client's side is RoomClient's).
+/// A roster past its players or of a code no room has, a BEGIN past its seats, of none, of a
+/// flag there is none of or of a crowd, are nothing (the client's side is RoomClient's).
 #[test]
 fn a_client_reads_impossible_server_packets_as_nothing() {
     let codec = default_codec();
@@ -66,28 +87,29 @@ fn a_client_reads_impossible_server_packets_as_nothing() {
     );
     assert!(
         codec
-            .decode(&codec.encode_begin(1, 8, 7, false, true, ""))
+            .decode(&codec.encode_begin(1, 7, &chosen(8, false, true), HASH, ""))
             .is_some(),
         "and a BEGIN"
     );
     let digest = "ab".repeat(32);
     for fast in [true, false] {
         for bonuses in [true, false] {
+            let choices = chosen(8, fast, bonuses);
             let begin = decoded(
                 &codec,
-                &codec.encode_begin(1701, 8, 7, fast, bonuses, &digest),
+                &codec.encode_begin(1701, 7, &choices, HASH, &digest),
             );
             assert_eq!(
                 (
                     begin.value,
                     begin.seats,
                     begin.seat,
-                    begin.fast,
-                    begin.bonuses,
+                    begin.choices,
+                    begin.hash.as_str(),
                     begin.text
                 ),
-                (1701, 8, 7, fast, bonuses, digest.clone()),
-                "a BEGIN's pace and bonuses come through"
+                (1701, 8, 7, Some(choices), HASH, digest.clone()),
+                "a BEGIN's choices, hash and digest come through"
             );
         }
     }
@@ -97,12 +119,25 @@ fn a_client_reads_impossible_server_packets_as_nothing() {
     roster.you = 0;
     roster.code = "AB1D".to_string();
     let bad_code = codec.encode_roster(&roster);
-    let past_seats = codec.encode_begin(1, 8, 8, false, true, "");
-    let mut no_pace = codec.encode_begin(1, 8, 0, false, true, "");
-    no_pace[2 + WireCodec::HASH_BYTES + 6] = 2;
-    let mut bad_bonuses = codec.encode_begin(1, 8, 0, false, true, "");
-    bad_bonuses[2 + WireCodec::HASH_BYTES + 7] = 2;
-    for bytes in [past_you, bad_code, past_seats, no_pace, bad_bonuses] {
+    let past_seats = codec.encode_begin(1, 8, &chosen(8, false, true), HASH, "");
+    let no_seats = codec.encode_begin(1, -1, &chosen(0, false, true), HASH, "");
+    let mut no_flag = codec.encode_begin(1, 0, &chosen(8, false, true), HASH, "");
+    let at = flags_of(&no_flag);
+    no_flag[at] |= 8;
+    let mut crowd = chosen(8, false, true);
+    crowd.crowd = true;
+    let crowded = codec.encode_begin(1, 0, &crowd, HASH, "");
+    roster.choices = crowd;
+    let crowded_roster = codec.encode_roster(&roster);
+    for bytes in [
+        past_you,
+        bad_code,
+        past_seats,
+        no_seats,
+        no_flag,
+        crowded,
+        crowded_roster,
+    ] {
         assert_eq!(codec.decode(&bytes), None);
     }
 }
@@ -132,7 +167,10 @@ fn watching_round_trips() {
     );
     assert!(read.you_watch());
     assert_eq!(read.seated().len(), 1, "the watcher is no seat");
-    let begin = decoded(&codec, &codec.encode_begin(1701, 8, -1, false, true, ""));
+    let begin = decoded(
+        &codec,
+        &codec.encode_begin(1701, -1, &chosen(8, false, true), HASH, ""),
+    );
     assert_eq!(
         (begin.value, begin.seats, begin.seat),
         (1701, 8, -1),
@@ -263,18 +301,28 @@ fn every_message_round_trips() {
         );
     }
 
-    let begin = decoded(&codec, &codec.encode_begin(-1, 4, 3, true, false, ""));
+    let begin = decoded(
+        &codec,
+        &codec.encode_begin(-1, 3, &chosen(4, true, false), HASH, ""),
+    );
     assert_eq!(
-        (
-            begin.value,
-            begin.seats,
-            begin.seat,
-            begin.fast,
-            begin.bonuses,
-            begin.text
-        ),
-        (0xFFFF_FFFF, 4, 3, true, false, String::new()),
+        (begin.value, begin.seats, begin.seat, begin.text),
+        (0xFFFF_FFFF, 4, 3, String::new()),
         "no digest for a match with none"
+    );
+    // CHOICES carries every choice, a crowd too (the server refuses it, not the codec).
+    let mut asked = chosen(3, true, false);
+    asked.crowd = true;
+    let choices = decoded(&codec, &codec.encode_choices(&asked));
+    assert_eq!(
+        (choices.kind, choices.choices),
+        (Kind::Choices, Some(asked))
+    );
+    let unmade = RoomChoices::default();
+    assert_eq!(
+        decoded(&codec, &codec.encode_choices(&unmade)).choices,
+        Some(unmade),
+        "every choice unmade"
     );
     // The reference's TIMELINE, a section and its bytes behind its kind, is no message here.
     let mut timeline = codec.wire.header(Kind::Timeline);
@@ -290,11 +338,37 @@ fn every_message_round_trips() {
     roster.playing = true;
     roster.you = -1;
     roster.players.push(Player::new("Bot", false, true, false));
+    roster.choices = chosen(5, false, false);
     assert_eq!(
         decoded(&codec, &codec.encode_roster(&roster)).roster,
         Some(roster),
-        "nobody's roster, its bot and host told"
+        "nobody's roster, its bot, host and choices told"
     );
+}
+
+/// Ours: CHOICES of a name longer than `RoomChoices::NAME_LENGTH`, unprintable, of a flag
+/// there is none of, or cut short, is nothing.
+#[test]
+fn forged_choices_are_nothing() {
+    let codec = default_codec();
+    let mut long = chosen(4, false, true);
+    long.ship = "s".repeat(RoomChoices::NAME_LENGTH + 1);
+    let mut longest = long.clone();
+    longest.ship.pop();
+    assert!(codec.decode(&codec.encode_choices(&longest)).is_some());
+    let mut bad_flag = codec.encode_choices(&chosen(4, false, true));
+    *bad_flag.last_mut().unwrap() |= 8;
+    let mut unprintable = chosen(4, false, true);
+    unprintable.scenario = "barque\ncoast".to_string();
+    let whole = codec.encode_choices(&chosen(4, false, true));
+    for (bytes, said) in [
+        (codec.encode_choices(&long), "a name too long"),
+        (bad_flag, "a flag there is none of"),
+        (codec.encode_choices(&unprintable), "a name unprintable"),
+        (whole[..whole.len() - 1].to_vec(), "cut short"),
+    ] {
+        assert_eq!(codec.decode(&bytes), None, "{said}");
+    }
 }
 
 /// Ours: REFUSAL_NAMES names each refusal; Version to Timeline end the connection.
@@ -308,6 +382,15 @@ fn refusals_are_named_and_end_what_they_end() {
         RoomCodec::REFUSAL_NAMES[Refusal::NoPlayers as usize],
         "NO_PLAYERS"
     );
+    assert_eq!(
+        RoomCodec::REFUSAL_NAMES[Refusal::Choices as usize],
+        "CHOICES"
+    );
+    assert_eq!(
+        RoomCodec::REFUSAL_NAMES.len(),
+        RoomCodec::REFUSAL_COUNT as usize
+    );
+    assert!(!RoomCodec::ends_connection(Refusal::Choices as i64));
     assert!(RoomCodec::ends_connection(Refusal::Version as i64));
     assert!(RoomCodec::ends_connection(Refusal::Timeline as i64));
     assert!(!RoomCodec::ends_connection(Refusal::ServerFull as i64));

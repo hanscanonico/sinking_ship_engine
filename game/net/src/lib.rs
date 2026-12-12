@@ -49,6 +49,7 @@ pub use wire_codec::WireCodec;
 
 // The room layer: its rules and wire, the rooms, the server and a player's client.
 pub mod room;
+pub mod room_choices;
 pub mod room_client;
 pub mod room_codec;
 pub mod room_roster;
@@ -57,6 +58,7 @@ pub mod secure_draws;
 pub mod server_rules;
 
 pub use room::{Member, Microseconds, Room, RoomPhase};
+pub use room_choices::{RoomChoices, RoomOffer};
 pub use room_client::{ClientEvent, ClientState, RoomClient};
 pub use room_codec::{Refusal, RoomCodec};
 pub use room_roster::RoomRoster;

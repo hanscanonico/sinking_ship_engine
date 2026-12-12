@@ -15,6 +15,7 @@ mod wire_codec;
 mod baked_sinking;
 mod handshake;
 mod quick_games;
+mod room_choices;
 mod room_codec;
 mod room_fixtures;
 mod room_log;

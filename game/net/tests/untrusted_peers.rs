@@ -110,7 +110,9 @@ fn short_unknown_and_server_only_packets_are_turned_away() {
         no_kind,
         not_ascii,
         fixture.codec.encode_bare(Kind::Welcome),
-        fixture.codec.encode_begin(1, 8, 0, false, true, ""),
+        fixture
+            .codec
+            .encode_begin(1, 0, &seated(8), "0123456789abcdef", ""),
         fixture.codec.encode_hello("Twice"),
     ];
     for bytes in packets {
@@ -615,7 +617,7 @@ fn a_client_reads_impossible_server_packets_as_nothing() {
     roster.you = 0;
     roster.code = "AB1D".to_string();
     let bad_code = codec.encode_roster(&roster);
-    let past_seats = codec.encode_begin(1, 8, 8, false, true, "");
+    let past_seats = codec.encode_begin(1, 8, &seated(8), "0123456789abcdef", "");
     let (mut server_end, client_end) = bare_ends();
     let wire: Arc<Mutex<dyn Transport + Send>> = Arc::new(Mutex::new(client_end));
     let mut client = RoomClient::new(wire, rules, net(), "Ada");
@@ -634,6 +636,14 @@ fn a_client_reads_impossible_server_packets_as_nothing() {
     assert!(client.roster.is_none());
 }
 
+/// The match rules' own match of so many seats, as BEGIN carries its choices.
+fn seated(seats: i32) -> net::RoomChoices {
+    net::RoomChoices {
+        seats,
+        ..net::RoomChoices::default()
+    }
+}
+
 /// A BEGIN of more seats than this client's ship has is a match its data cannot play: it hangs
 /// up with DATA at once, rather than leave the server waiting on its load.
 #[test]
@@ -649,7 +659,7 @@ fn a_begin_past_the_ships_seats_is_hung_up_on() {
     server_end.send(2, &codec.encode_roster(&one_player()));
     server_end.send(
         2,
-        &codec.encode_begin(1701, max_seats + 1, 0, false, true, ""),
+        &codec.encode_begin(1701, 0, &seated(max_seats + 1), "0123456789abcdef", ""),
     );
     client.poll();
     assert_eq!(client.state, ClientState::Closed, "the client hangs up");

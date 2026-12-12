@@ -54,6 +54,12 @@ impl NetLoaders {
             log_interval: reader.read_double("log_interval")?,
             fast: reader.read_bool("fast")?,
             bonuses: reader.read_bool("bonuses")?,
+            // Ours (ADR 0118): the reference's rules have none, its quick games its one ship.
+            quick_ships: if value.field("quick_ships").is_some() {
+                reader.read_strings("quick_ships")?
+            } else {
+                Vec::new()
+            },
         };
 
         // The reference's rules of a timeline sent a page at a time: none is (ADR 0118).

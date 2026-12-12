@@ -27,5 +27,6 @@
   "ping_interval": 1.0,
   "log_interval": 10.0,
   "fast": false,
-  "bonuses": true
+  "bonuses": true,
+  "quick_ships": ["steamer", "barque", "trawler", "ferry", "freighter"]
 }

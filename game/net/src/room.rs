@@ -17,6 +17,7 @@
 use crate::client_seat::ClientSeat;
 use crate::match_host::MatchHost;
 use crate::net_rules::NetRules;
+use crate::room_choices::RoomChoices;
 use crate::room_roster::{Player, RoomRoster};
 use crate::seat_buffer::SeatBuffer;
 use crate::server_rules::ServerRules;
@@ -122,6 +123,9 @@ pub struct Room {
     pub quick: bool,
     /// The server beat a waiting quick game starts at; -1 for any other room.
     pub starts_at: i32,
+    /// What its match is played as: its host's choices, filled (`RoomOffer::check`), or a
+    /// quick game's the server's rotation's.
+    pub choices: RoomChoices,
     pub members: Vec<Member>,
     /// The match while it plays and lingers; `None` while the room waits.
     pub host: Option<MatchHost>,
@@ -157,6 +161,7 @@ impl Room {
             phase: RoomPhase::Waiting,
             quick: false,
             starts_at: -1,
+            choices: RoomChoices::default(),
             members: Vec::new(),
             host: None,
             wire: Arc::new(Mutex::new(SharedTransport::new(through))),
@@ -245,6 +250,11 @@ impl Room {
     /// Whether the room has a member who plays rather than watches: a match needs one.
     pub fn has_players(&self) -> bool {
         self.members.iter().any(|each| !each.watching)
+    }
+
+    /// How many of its members play rather than watch: each takes a seat.
+    pub fn players(&self) -> i32 {
+        self.members.iter().filter(|each| !each.watching).count() as i32
     }
 
     /// Starts a config's match: a seat for each player who does not watch, in the order they
@@ -356,6 +366,7 @@ impl Room {
             code: self.code.clone(),
             playing: matches!(self.phase, RoomPhase::Playing | RoomPhase::Finished),
             quick: self.quick,
+            choices: self.choices.clone(),
             ..RoomRoster::default()
         };
         let hosting = self.host_peer();

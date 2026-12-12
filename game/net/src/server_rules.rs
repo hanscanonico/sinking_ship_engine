@@ -64,11 +64,16 @@ pub struct ServerRules {
     /// How often the server logs each room's tick time, round trips and bandwidth.
     pub log_interval: f64,
     /// Whether its rooms' matches sink on the match data's fast_clock rather than her paced
-    /// clock: the server's to say, BEGIN telling each player (RoomServer.ConfigFor).
+    /// clock: the server's to say for a quick game and a private room until its host chooses
+    /// (CHOICES), BEGIN telling each player (`RoomChoices`).
     pub fast: bool,
     /// Whether bonuses come aboard its rooms' matches (#307) as the match data's bonus rules
-    /// bring them, or none at all: the server's to say, as the pace is.
+    /// bring them, or none at all: the server's to say, as the pace is. A private room's host
+    /// may choose otherwise (CHOICES); a quick game plays as the server says.
     pub bonuses: bool,
+    /// The ships its quick games play, in turn: each quick match the next of the list, server
+    /// wide (round robin, so no seed's draw is spent on it); empty for the match rules' own.
+    pub quick_ships: Vec<String>,
 }
 
 impl Default for ServerRules {
@@ -102,6 +107,7 @@ impl Default for ServerRules {
             log_interval: 0.0,
             fast: false,
             bonuses: true,
+            quick_ships: Vec::new(),
         }
     }
 }
@@ -233,6 +239,16 @@ impl ServerRules {
 
         if self.players_per_room > 0xFE {
             found.push("server: players_per_room must be at most 254".to_string());
+        }
+
+        let plain = |ship: &String| {
+            !ship.is_empty()
+                && ship
+                    .chars()
+                    .all(|glyph| glyph.is_ascii_alphanumeric() || glyph == '_' || glyph == '-')
+        };
+        if !self.quick_ships.iter().all(plain) {
+            found.push("server: quick_ships must name ships, each a plain name".to_string());
         }
 
         found
