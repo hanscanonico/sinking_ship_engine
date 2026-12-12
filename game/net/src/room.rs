@@ -78,40 +78,50 @@ impl Member {
     }
 }
 
+/// What a bake runs on its thread: the config's schedule built (`default_bake`), or a test's.
+pub type Bake = Arc<dyn Fn(&MatchConfig) + Send + Sync>;
+
+/// The bake of a match's sinking: her schedule built, which bakes it (`MatchConfig::schedule`).
+pub fn default_bake() -> Bake {
+    Arc::new(|config: &MatchConfig| {
+        config.schedule();
+    })
+}
+
 /// A match's sinking baked off the beat, on a thread of its own, for a room starting. A room
-/// closed mid-bake drops it, its thread left to run out (starts_per_second bounds them).
+/// closed mid-bake hands it to its server, which counts it against max_bakes until it ends.
 pub struct Baking {
     pub config: Arc<MatchConfig>,
     thread: Option<JoinHandle<()>>,
+    /// Whether it baked, once waited for: false when it panicked.
+    baked: Option<bool>,
 }
 
 impl Baking {
-    /// Bakes a config's sinking, and builds the schedule its match reads, on a new thread.
-    pub fn begin(code: &str, config: &Arc<MatchConfig>) -> Baking {
-        let baked = Arc::clone(config);
+    /// Runs a bake of a config on a new thread; the error when no thread could be made.
+    pub fn begin(code: &str, config: &Arc<MatchConfig>, bake: &Bake) -> std::io::Result<Baking> {
+        let (baked, bake) = (Arc::clone(config), Arc::clone(bake));
         let thread = std::thread::Builder::new()
             .name(format!("bake {code}"))
-            .spawn(move || {
-                baked.schedule();
-            })
-            .expect("a thread to bake a sinking on");
-        Baking {
+            .spawn(move || bake(&baked))?;
+        Ok(Baking {
             config: Arc::clone(config),
             thread: Some(thread),
-        }
+            baked: None,
+        })
     }
 
     pub fn is_done(&self) -> bool {
         self.thread.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
-    /// Waits for the bake to end; a bake that panicked panics here.
-    pub fn wait(&mut self) {
+    /// Waits for the bake to end: whether it baked, false when it panicked (its room's alone).
+    pub fn wait(&mut self) -> bool {
         if let Some(thread) = self.thread.take() {
-            if let Err(panic) = thread.join() {
-                std::panic::resume_unwind(panic);
-            }
+            self.baked = Some(thread.join().is_ok());
         }
+
+        self.baked.unwrap_or(false)
     }
 }
 
@@ -257,9 +267,9 @@ impl Room {
         self.members.iter().filter(|each| !each.watching).count() as i32
     }
 
-    /// Starts a config's match: a seat for each player who does not watch, in the order they
-    /// joined, from the bots (one per seat, by id), the rest of them bots; each watcher sent the
-    /// match without a seat. It speaks a codec, the room protocol's, or with none the match's.
+    /// Starts a config's match, a seat for each player who does not watch in the order they
+    /// joined, the rest bots (one per seat, by id), speaking a codec (none: the match's). Returns
+    /// her sinking's timeline's digest, for BEGIN: "" for none.
     pub fn start(
         &mut self,
         config: &Arc<MatchConfig>,
@@ -267,7 +277,7 @@ impl Room {
         bots: Vec<Box<dyn InputSource>>,
         beat: i32,
         codec: Option<WireCodec>,
-    ) {
+    ) -> String {
         let mut sources = bots;
         self.seats.clear();
         let mut index = 0;
@@ -306,12 +316,20 @@ impl Room {
         let mut transcript = MatchTranscript::new();
         transcript.hit(&host.runner.sim.schedule);
         transcript.bonuses(config);
+        let digest = host
+            .runner
+            .sim
+            .schedule
+            .timeline()
+            .map(|timeline| timeline.digest())
+            .unwrap_or_default();
         self.transcript = Some(transcript);
         self.host = Some(host);
         self.phase = RoomPhase::Playing;
         self.since = beat;
         self.begun = beat;
         self.loaded = false;
+        digest
     }
 
     /// Whether a seat of the match on is played by a bot.

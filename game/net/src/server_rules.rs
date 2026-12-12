@@ -34,6 +34,9 @@ pub struct ServerRules {
     /// waits between two (building a match stalls every room); past either, START is told BUSY.
     pub starts_per_second: i32,
     pub start_cooldown: f64,
+    /// Sinkings the server bakes at once, each on a thread of its own, those of rooms closed
+    /// mid-bake included: past it, START is told BUSY (ours, ADR 0118; 2 when the data has none).
+    pub max_bakes: i32,
     /// The largest packet a client may send; a larger one ends its connection.
     pub packet_bytes: i32,
     /// Packets a client may send in any one second of beats.
@@ -91,6 +94,7 @@ impl Default for ServerRules {
             attempt_refill: 0.0,
             starts_per_second: 0,
             start_cooldown: 0.0,
+            max_bakes: ServerRules::DEFAULT_MAX_BAKES,
             packet_bytes: 0,
             packets_per_second: 0,
             outbound_backlog: 0,
@@ -118,6 +122,9 @@ impl ServerRules {
     /// Sockets a server holds open for each of its max_connections (ours, ADR 0118): as many
     /// again as `RoomServer` tells SERVER_FULL before it lets them go, past which it closes them.
     pub const SOCKETS_PER_CONNECTION: usize = 2;
+
+    /// The bakes at once of rules that do not say (the reference's: its server bakes on the beat).
+    pub const DEFAULT_MAX_BAKES: i32 = 2;
 
     /// The characters a display name may hold besides letters and digits.
     pub const NAME_PUNCTUATION: &'static str = " -_.'";
@@ -194,6 +201,7 @@ impl ServerRules {
             ("name_length", self.name_length),
             ("room_attempts", self.room_attempts),
             ("starts_per_second", self.starts_per_second),
+            ("max_bakes", self.max_bakes),
             ("packet_bytes", self.packet_bytes),
             ("packets_per_second", self.packets_per_second),
             ("outbound_backlog", self.outbound_backlog),

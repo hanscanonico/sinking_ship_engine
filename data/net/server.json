@@ -12,6 +12,7 @@
   "attempt_refill": 20.0,
   "starts_per_second": 2,
   "start_cooldown": 10.0,
+  "max_bakes": 2,
   "packet_bytes": 256,
   "packets_per_second": 120,
   "outbound_backlog": 65536,

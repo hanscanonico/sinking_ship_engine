@@ -38,6 +38,11 @@ impl NetLoaders {
             attempt_refill: reader.read_double("attempt_refill")?,
             starts_per_second: reader.read_int("starts_per_second")?,
             start_cooldown: reader.read_double("start_cooldown")?,
+            max_bakes: if value.field("max_bakes").is_some() {
+                reader.read_int("max_bakes")?
+            } else {
+                ServerRules::DEFAULT_MAX_BAKES
+            },
             packet_bytes: reader.read_int("packet_bytes")?,
             packets_per_second: reader.read_int("packets_per_second")?,
             outbound_backlog: reader.read_int("outbound_backlog")?,

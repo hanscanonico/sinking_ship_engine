@@ -37,7 +37,7 @@
 
 use crate::draws::Draws;
 use crate::net_rules::NetRules;
-use crate::room::{no_clock, Baking, Microseconds, Room, RoomPhase};
+use crate::room::{default_bake, no_clock, Bake, Baking, Microseconds, Room, RoomPhase};
 use crate::room_choices::{RoomChoices, RoomOffer};
 use crate::room_codec::{Refusal, RoomCodec};
 use crate::server_rules::ServerRules;
@@ -53,7 +53,7 @@ use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::sim_text::SimText;
 use sim::ticks::Ticks;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
 /// What the server tells whoever runs it, in the order it happened.
@@ -90,8 +90,8 @@ pub struct Connection {
     /// Whether its match has begun and no input of it has come yet: its client is building the
     /// match, held to load_timeout rather than silence_timeout.
     pub loading: bool,
-    /// The beat a watcher's loading ends at, load_timeout after its match began: it sends no
-    /// input to end it. -1 for a player's, ended by its first input.
+    /// The beat its loading ends at, load_timeout after its match began: a watcher's, sending
+    /// no input, then over; a player still loading then let go. -1 when not loading.
     pub load_ends: i32,
     /// The CREATEs and JOINs it has used of room_attempts, and the beat the next one given back
     /// is counted from: one each attempt_refill.
@@ -99,14 +99,13 @@ pub struct Connection {
     pub attempts_from: i32,
     /// The beat it last started a match at; -1 when it never has.
     pub started: i32,
-    /// The beat the current second of its packets began at, and how many came in it.
-    pub window_from: i32,
-    pub window_packets: i32,
+    /// Its packets in the current second.
+    pub packets: PerSecond,
     /// The last PING's stamp, the beat it went at and when, in microseconds; -1 when none is out.
     pub ping_stamp: i64,
     pub ping_beat: i32,
     pub ping_usec: i64,
-    pub rtt_ms: Vec<f64>,
+    pub rtt_ms: VecDeque<f64>,
 }
 
 impl Connection {
@@ -123,12 +122,11 @@ impl Connection {
             attempts: 0,
             attempts_from: beat,
             started: -1,
-            window_from: beat,
-            window_packets: 0,
+            packets: PerSecond::new(beat),
             ping_stamp: -1,
             ping_beat: 0,
             ping_usec: 0,
-            rtt_ms: Vec::new(),
+            rtt_ms: VecDeque::new(),
         }
     }
 
@@ -138,6 +136,39 @@ impl Connection {
         }
 
         format!("{} (peer {})", self.name, self.peer)
+    }
+}
+
+/// A count over the current second of beats, begun again once a second is over.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PerSecond {
+    /// The beat the second began at, and the count in it.
+    pub from: i32,
+    pub count: i32,
+}
+
+impl PerSecond {
+    pub fn new(beat: i32) -> PerSecond {
+        PerSecond {
+            from: beat,
+            count: 0,
+        }
+    }
+
+    /// The count of the second a beat is in.
+    pub fn at(&mut self, beat: i32) -> i32 {
+        if beat.wrapping_sub(self.from) >= Ticks::RATE {
+            self.from = beat;
+            self.count = 0;
+        }
+
+        self.count
+    }
+
+    /// Counts one more on a beat; the count then.
+    pub fn add(&mut self, beat: i32) -> i32 {
+        self.count = self.at(beat) + 1;
+        self.count
     }
 }
 
@@ -157,17 +188,20 @@ struct Hall {
     beat: i32,
     /// The stamp of the last ping sent, counted as a u32.
     pings: i64,
-    /// The beat the current second of STARTs began at, and how many came in it.
-    starts_from: i32,
-    starts: i32,
+    /// The matches built in the current second.
+    starts: PerSecond,
     /// Peer id → Connection.
     connections: IndexMap<i32, Connection>,
     /// Peer id → the beat it was turned away at, the server full: closed refusal_linger later,
     /// once it has read why. Never more than max_connections at once.
     full: IndexMap<i32, i32>,
     events: Vec<ServerEvent>,
-    /// Whether a beat waits for a bake begun on it (`bake_on_the_beat`).
+    /// Whether a beat waits for a bake begun on it (`bake_on_the_beat`); what a bake runs; the
+    /// bakes not yet over, the starting rooms' and those of rooms closed mid-bake (`orphans`).
     bake_on_beat: bool,
+    bake: Bake,
+    bakes: usize,
+    orphans: Vec<Baking>,
 }
 
 pub struct RoomServer {
@@ -210,12 +244,14 @@ impl RoomServer {
                 microseconds: microseconds.unwrap_or_else(no_clock),
                 beat: 0,
                 pings: 0,
-                starts_from: 0,
-                starts: 0,
+                starts: PerSecond::new(0),
                 connections: IndexMap::new(),
                 full: IndexMap::new(),
                 events: Vec::new(),
                 bake_on_beat: false,
+                bake: default_bake(),
+                bakes: 0,
+                orphans: Vec::new(),
             },
             rooms: IndexMap::new(),
         }
@@ -328,13 +364,17 @@ impl RoomServer {
     /// One beat: what has come taken in, every room's match a tick on, then the clocks:
     /// timeouts, pings, idle rooms, the log.
     pub fn step(&mut self) {
-        self.hall.beat += 1;
+        self.hall.beat = self.hall.beat.wrapping_add(1);
         self.take_in();
+        self.hall.reap();
         let codes: Vec<String> = self.rooms.keys().cloned().collect();
         for code in codes {
             let Self { hall, rooms } = self;
-            if let Some(room) = rooms.get_mut(&code) {
-                hall.step_room(room);
+            let failed = rooms
+                .get_mut(&code)
+                .is_some_and(|room| hall.step_room(room));
+            if failed {
+                self.close_room(&code, "her sinking's bake failed");
             }
         }
 
@@ -345,6 +385,17 @@ impl RoomServer {
     /// when on: a test's or a tool's server, whose beats go the same whatever its threads' pace.
     pub fn bake_on_the_beat(&mut self, on: bool) {
         self.hall.bake_on_beat = on;
+    }
+
+    /// Has each bake run this instead of building the match's schedule: a test's, to hold a
+    /// bake until it lets it go, or to make one panic.
+    pub fn bake_by(&mut self, bake: Bake) {
+        self.hall.bake = bake;
+    }
+
+    /// The bakes not yet over, the starting rooms' and those of rooms closed mid-bake.
+    pub fn bake_count(&self) -> usize {
+        self.hall.bakes
     }
 
     /// Connections opened and closed, and packets taken in, between beats as well as on them: a
@@ -395,13 +446,7 @@ impl RoomServer {
             return;
         }
 
-        if beat - connection.window_from >= Ticks::RATE {
-            connection.window_from = beat;
-            connection.window_packets = 0;
-        }
-
-        connection.window_packets += 1;
-        if connection.window_packets > self.hall.rules.packets_per_second {
+        if connection.packets.add(beat) > self.hall.rules.packets_per_second {
             self.turn_away(peer, Refusal::Flood);
             return;
         }
@@ -526,13 +571,12 @@ impl RoomServer {
         let Some(code) = self.new_room(peer) else {
             return;
         };
-        let starts_at = self.hall.beat + ServerRules::beats(self.hall.rules.quick_wait);
         let choices = self.hall.quick_choices();
         let ship = choices.ship.clone();
         let created = &mut self.rooms[&code];
         created.quick = true;
-        created.starts_at = starts_at;
         created.choices = choices;
+        self.hall.wait_again(created);
         self.hall
             .say(format!("room {code} is a quick game on the {ship}"));
         self.seat(peer, &code);
@@ -600,13 +644,13 @@ impl RoomServer {
         let beat = self.hall.beat;
         let room_attempts = self.hall.rules.room_attempts;
         let connection = self.hall.connection(peer);
-        let back = (beat - connection.attempts_from) / refill;
+        let back = beat.wrapping_sub(connection.attempts_from) / refill;
         if back >= connection.attempts {
             connection.attempts = 0;
             connection.attempts_from = beat;
         } else {
             connection.attempts -= back;
-            connection.attempts_from += back * refill;
+            connection.attempts_from = connection.attempts_from.wrapping_add(back * refill);
         }
 
         connection.attempts += 1;
@@ -811,7 +855,7 @@ impl RoomServer {
         let loading = ServerRules::beats(self.hall.rules.load_timeout);
         let full: Vec<(i32, i32)> = self.hall.full.iter().map(|(p, at)| (*p, *at)).collect();
         for (peer, at) in full {
-            if beat - at >= linger {
+            if beat.wrapping_sub(at) >= linger {
                 self.hall.full.shift_remove(&peer);
                 held(&self.hall.wire).close(peer);
             }
@@ -824,15 +868,19 @@ impl RoomServer {
             let Some(connection) = self.hall.connections.get_mut(&peer) else {
                 continue;
             };
-            let waited = beat - connection.since;
+            let waited = beat.wrapping_sub(connection.since);
+            let mut stalled = false;
             if connection.loading && connection.load_ends >= 0 && beat >= connection.load_ends {
                 connection.loading = false;
+                connection.load_ends = -1;
+                stalled = Hall::seated(connection, &self.rooms);
             }
 
-            let quiet = beat - connection.heard;
-            let still_loading = connection.loading;
-            let ping_due =
-                connection.ping_stamp == -1 || beat - connection.ping_beat >= 2 * ping_beats;
+            // A silent player stalled goes as silent while loading, the reference's word for it.
+            let still_loading = connection.loading || stalled;
+            let quiet = beat.wrapping_sub(connection.heard);
+            let ping_due = connection.ping_stamp == -1
+                || beat.wrapping_sub(connection.ping_beat) >= 2 * ping_beats;
             match connection.stage {
                 Stage::Leaving => {
                     if waited >= linger {
@@ -855,6 +903,13 @@ impl RoomServer {
                         ""
                     };
                     let line = format!("{} went silent{why}", connection.who());
+                    self.hall.say(line);
+                    self.turn_away(peer, Refusal::Timeout);
+                }
+                // A player whose match it still has not loaded by load_timeout held the match
+                // that long: let go, its seat a bot's, so it cannot hold the next one too.
+                Stage::Room if stalled => {
+                    let line = format!("{} never loaded its match", connection.who());
                     self.hall.say(line);
                     self.turn_away(peer, Refusal::Timeout);
                 }
@@ -882,7 +937,7 @@ impl RoomServer {
             .filter(|waiting| {
                 waiting.phase == RoomPhase::Waiting
                     && !waiting.quick
-                    && beat - waiting.since >= idle_timeout
+                    && beat.wrapping_sub(waiting.since) >= idle_timeout
             })
             .map(|waiting| waiting.code.clone())
             .collect();
@@ -900,9 +955,13 @@ impl RoomServer {
     }
 
     fn close_room(&mut self, code: &str, why: &str) {
-        let Some(closing) = self.rooms.shift_remove(code) else {
+        let Some(mut closing) = self.rooms.shift_remove(code) else {
             return;
         };
+        if let Some(baking) = closing.baking.take() {
+            self.hall.orphans.push(baking);
+        }
+
         if closing.phase == RoomPhase::Finished {
             self.hall
                 .events
@@ -1043,14 +1102,45 @@ impl Hall {
         }
 
         if !waiting.has_players() || !self.begin_match(waiting, None) {
-            waiting.starts_at = self.beat + ServerRules::beats(self.rules.quick_wait);
+            self.wait_again(waiting);
             self.send_rosters(waiting);
         }
     }
 
+    /// A quick game's wait begun again, quick_wait from this beat; no other room's.
+    fn wait_again(&self, room: &mut Room) {
+        if room.quick {
+            room.starts_at = self
+                .beat
+                .wrapping_add(ServerRules::beats(self.rules.quick_wait));
+        }
+    }
+
+    /// Whether a connection holds a seat in its room's match: in it, and not watching.
+    fn seated(connection: &Connection, rooms: &IndexMap<String, Room>) -> bool {
+        let room = connection.room.as_ref().and_then(|code| rooms.get(code));
+        room.and_then(|room| room.member_of(connection.peer))
+            .is_some_and(|member| !member.watching && !member.gone)
+    }
+
+    /// The bakes of rooms closed mid-bake that have ended let go (waited for, on the beat).
+    fn reap(&mut self) {
+        let on_beat = self.bake_on_beat;
+        let before = self.orphans.len();
+        self.orphans.retain_mut(|orphan| {
+            if !on_beat && !orphan.is_done() {
+                return true;
+            }
+
+            orphan.wait();
+            false
+        });
+        self.bakes -= before - self.orphans.len();
+    }
+
     /// Builds a room's match, for a connection, or for the server itself (a quick game's) when
     /// `None`: its players told at once, or once its sinking is baked off the beat, the room
-    /// starting meanwhile. False, nothing built, when no seed is drawn.
+    /// starting meanwhile. False, nothing built, with no seed drawn or no bake begun.
     fn begin_match(&mut self, at: &mut Room, by: Option<i32>) -> bool {
         if at.players() > at.choices.seats {
             let line = format!(
@@ -1076,14 +1166,29 @@ impl Hall {
                 return false;
             }
         };
-        self.count_build(by);
-        at.starts_at = -1;
         if config.choosing().is_none() {
+            self.count_build(by);
+            at.starts_at = -1;
             self.go(at, &config);
             return true;
         }
 
-        at.baking = Some(Baking::begin(&at.code, &config));
+        if self.bakes >= usize::try_from(self.rules.max_bakes).unwrap_or(0) {
+            self.say(format!("room {}: {} bakes on already", at.code, self.bakes));
+            return false;
+        }
+
+        match Baking::begin(&at.code, &config, &self.bake) {
+            Ok(baking) => at.baking = Some(baking),
+            Err(error) => {
+                self.say(format!("room {}: no thread to bake on: {error}", at.code));
+                return false;
+            }
+        }
+
+        self.bakes += 1;
+        self.count_build(by);
+        at.starts_at = -1;
         at.phase = RoomPhase::Starting;
         at.since = self.beat;
         self.say(format!(
@@ -1094,31 +1199,34 @@ impl Hall {
     }
 
     /// A starting room's match, its sinking baked: begun, or (everyone in it watching now)
-    /// the room waiting again.
-    fn baked(&mut self, starting: &mut Room) {
+    /// the room waiting again. True when the bake panicked: the room is to be closed.
+    fn baked(&mut self, starting: &mut Room) -> bool {
         let on_beat = self.bake_on_beat;
         let Some(baking) = starting
             .baking
             .as_mut()
             .filter(|baking| on_beat || baking.is_done())
         else {
-            return;
+            return false;
         };
-        baking.wait();
+        let baked = baking.wait();
         let config = Arc::clone(&baking.config);
         starting.baking = None;
+        self.bakes -= 1;
+        if !baked {
+            return true;
+        }
+
         if starting.has_players() {
             self.go(starting, &config);
-            return;
+            return false;
         }
 
         starting.reopen(self.beat);
-        if starting.quick {
-            starting.starts_at = self.beat + ServerRules::beats(self.rules.quick_wait);
-        }
-
+        self.wait_again(starting);
         self.say(format!("room {}: nobody left to play", starting.code));
         self.send_rosters(starting);
+        false
     }
 
     /// Starts a config's match in a room and tells its players: BEGIN, with the room's choices,
@@ -1130,7 +1238,8 @@ impl Hall {
             .profile(&config.bot_tier)
             .expect("the match's bot profile (RoomOffer::check)");
         let bots = BotInputSource::fill(config, &profile, 0);
-        at.start(
+        // Each player bakes the sinking too, checked against this digest (ADR 0118).
+        let digest = at.start(
             config,
             &self.net,
             bots,
@@ -1138,12 +1247,6 @@ impl Hall {
             Some(self.codec.wire.clone()),
         );
 
-        // Each player bakes the sinking too, checked against this digest (ADR 0118).
-        let schedule = &at.host.as_ref().expect("a match begun").runner.sim.schedule;
-        let digest = schedule
-            .timeline()
-            .map(|timeline| timeline.digest())
-            .unwrap_or_default();
         let match_hash = WireCodec::match_hash(config, &self.net);
 
         let mut players = Vec::new();
@@ -1157,11 +1260,7 @@ impl Hall {
             if let Some(member) = self.connections.get_mut(&player.peer) {
                 member.heard = beat;
                 member.loading = true;
-                member.load_ends = if player.watching {
-                    beat + load_timeout
-                } else {
-                    -1
-                };
+                member.load_ends = beat.wrapping_add(load_timeout);
             }
 
             if player.watching {
@@ -1215,43 +1314,39 @@ impl Hall {
         let cooldown = ServerRules::beats(self.rules.start_cooldown);
         let beat = self.beat;
         if let Some(connection) = by.and_then(|peer| self.connections.get(&peer)) {
-            if connection.started >= 0 && beat - connection.started < cooldown {
+            if connection.started >= 0 && beat.wrapping_sub(connection.started) < cooldown {
                 return false;
             }
         }
 
-        if beat - self.starts_from >= Ticks::RATE {
-            self.starts_from = beat;
-            self.starts = 0;
-        }
-
-        self.starts < self.rules.starts_per_second
+        self.starts.at(beat) < self.rules.starts_per_second
     }
 
     /// Counts a match built for a connection against both of `may_build`'s limits: only once
     /// its seed is drawn, as a START refused before that built nothing.
     fn count_build(&mut self, by: Option<i32>) {
-        self.starts += 1;
         let beat = self.beat;
+        self.starts.add(beat);
         if let Some(connection) = by.and_then(|peer| self.connections.get_mut(&peer)) {
             connection.started = beat;
         }
     }
 
-    fn step_room(&mut self, stepped: &mut Room) {
+    /// One beat of a room; true when its sinking's bake panicked, and it is to be closed.
+    fn step_room(&mut self, stepped: &mut Room) -> bool {
         // A quick game started here plays its first tick on this beat, as a START's does.
         if stepped.quick && stepped.phase == RoomPhase::Waiting {
             self.start_quick(stepped);
         }
 
-        if stepped.phase == RoomPhase::Starting {
-            self.baked(stepped);
+        if stepped.phase == RoomPhase::Starting && self.baked(stepped) {
+            return true;
         }
 
         match stepped.phase {
             RoomPhase::Playing => {
                 if !self.loaded(stepped) {
-                    return;
+                    return false;
                 }
 
                 stepped.step(self.beat);
@@ -1268,10 +1363,11 @@ impl Hall {
             }
             RoomPhase::Finished => {
                 stepped.step(self.beat);
-                if self.beat - stepped.since >= ServerRules::beats(self.rules.finished_linger) {
+                let linger = ServerRules::beats(self.rules.finished_linger);
+                if self.beat.wrapping_sub(stepped.since) >= linger {
                     stepped.reopen(self.beat);
+                    self.wait_again(stepped);
                     if stepped.quick {
-                        stepped.starts_at = self.beat + ServerRules::beats(self.rules.quick_wait);
                         stepped.choices = self.quick_choices();
                     }
 
@@ -1283,13 +1379,16 @@ impl Hall {
             }
             RoomPhase::Waiting | RoomPhase::Starting => {}
         }
+
+        false
     }
 
     /// Whether a room's match has loaded, and steps: every player in it still there has sent a
     /// frame, or load_timeout is over since BEGIN. Until then its countdown waits for them.
     fn loaded(&self, playing: &mut Room) -> bool {
         if !playing.loaded {
-            let waited = self.beat - playing.begun >= ServerRules::beats(self.rules.load_timeout);
+            let load_timeout = ServerRules::beats(self.rules.load_timeout);
+            let waited = self.beat.wrapping_sub(playing.begun) >= load_timeout;
             playing.loaded = waited
                 || playing
                     .members
@@ -1326,12 +1425,12 @@ impl Hall {
 
         connection.ping_stamp = -1;
         if connection.rtt_ms.len() >= RoomServer::RTT_SAMPLES {
-            connection.rtt_ms.remove(0);
+            connection.rtt_ms.pop_front();
         }
 
         connection
             .rtt_ms
-            .push((now - connection.ping_usec) as f64 / 1000.0);
+            .push_back((now - connection.ping_usec) as f64 / 1000.0);
     }
 
     /// Logs a room's match: its tick time, and each player's round trip and the snapshots sent
@@ -1350,7 +1449,7 @@ impl Hall {
         let head = format!("room {} {about}", reported.code);
         self.say(format!(
             "{head}: {ticks} ticks · tick ms {}",
-            spread(&tick_ms)
+            spread(tick_ms)
         ));
         let seconds = Ticks::to_seconds(ticks as i32);
         for player in &reported.members {
@@ -1363,7 +1462,9 @@ impl Hall {
                 )
             };
             let rtt = match self.connections.get(&player.peer) {
-                Some(connection) if !connection.rtt_ms.is_empty() => spread(&connection.rtt_ms),
+                Some(connection) if !connection.rtt_ms.is_empty() => {
+                    spread(connection.rtt_ms.iter().copied())
+                }
                 _ => "none".to_string(),
             };
             let place = if player.seat < 0 {
@@ -1400,7 +1501,7 @@ impl Hall {
         for player in changed.present() {
             let mut roster = changed.roster_for(player.peer);
             if changed.starts_at >= 0 && changed.phase == RoomPhase::Waiting {
-                roster.starts_in = i64::from((changed.starts_at - self.beat).max(0));
+                roster.starts_in = i64::from(changed.starts_at.wrapping_sub(self.beat).max(0));
             }
 
             let bytes = self.codec.encode_roster(&roster);
@@ -1427,8 +1528,8 @@ fn described(choices: &RoomChoices) -> String {
 }
 
 /// "mean m · p50 a · p95 b · max c" of some values.
-fn spread(values: &[f64]) -> String {
-    let mut sorted = values.to_vec();
+fn spread(values: impl IntoIterator<Item = f64>) -> String {
+    let mut sorted: Vec<f64> = values.into_iter().collect();
     sorted.sort_by(f64::total_cmp);
     let total: f64 = sorted.iter().sum();
     let count = sorted.len();

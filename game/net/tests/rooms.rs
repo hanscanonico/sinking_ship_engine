@@ -826,6 +826,7 @@ fn a_finished_match_is_let_go() {
     let code = fixture.code_of(players[0]);
     fixture.client(players[0]).start_match();
     fixture.beat(1);
+    fixture.load(&players);
     let mut beats = 0;
     while fixture.room(players[0]).phase == RoomPhase::Playing && beats < 120 * Ticks::RATE {
         fixture.beat(1);
