@@ -1,6 +1,6 @@
-//! The match as the client plays it: the one thing that steps it, at the sim's 30 Hz, the local
-//! seat's frames from the window's keys and every other seat a bot on the job pool, or a
-//! server's match through this player's client (ADR 0118). Every match here is recorded (ADR 0019).
+//! The match as the client plays it, the one thing that steps it at the sim's 30 Hz: the local
+//! seat from the window's keys and every other seat a bot on the job pool, recorded (ADR 0019);
+//! or a server's match through this player's client, not recorded (ADR 0120).
 
 use crate::crash::Caught;
 use drawing::correction_smoother::CorrectionSmoother;
@@ -224,7 +224,7 @@ impl<'a> Shows<'a> {
     }
 }
 
-/// A server's match as this player's client steps it (ADR 0118): the view's seats read into a
+/// A server's match as this player's client steps it (ADR 0120): the view's seats read into a
 /// state of their own each beat, the local seat's corrections drawn away (`CorrectionSmoother`).
 pub struct Remote {
     played: RemoteMatch,
@@ -285,7 +285,7 @@ impl Remote {
     }
 }
 
-/// What steps the match: a runner here (played, watched, a replay), or a server (ADR 0118).
+/// What steps the match: a runner here (played, watched, a replay), or a server (ADR 0120).
 pub enum Stepper {
     Here(Box<MatchRunner>),
     Online(Box<Remote>),
@@ -296,6 +296,39 @@ impl Stepper {
         match self {
             Stepper::Here(runner) => Shows::of(runner),
             Stepper::Online(remote) => remote.shows(),
+        }
+    }
+
+    /// One beat stepped: the events it raised.
+    fn step(&mut self) -> Vec<SimEvent> {
+        match self {
+            Stepper::Here(runner) => runner.step(),
+            Stepper::Online(remote) => remote.step(),
+        }
+    }
+
+    /// The match is over, as its runner or its server says.
+    fn is_over(&self) -> bool {
+        match self {
+            Stepper::Here(runner) => runner.is_over(),
+            Stepper::Online(remote) => remote.played.client().is_over(),
+        }
+    }
+
+    /// The runner of a match stepped here; `None` for a server's.
+    fn here(&self) -> Option<&MatchRunner> {
+        match self {
+            Stepper::Here(runner) => Some(runner),
+            Stepper::Online(_) => None,
+        }
+    }
+
+    /// See [`Stepper::here`].
+    #[cfg(feature = "dev")]
+    fn here_mut(&mut self) -> Option<&mut MatchRunner> {
+        match self {
+            Stepper::Here(runner) => Some(runner),
+            Stepper::Online(_) => None,
         }
     }
 }
@@ -443,7 +476,7 @@ impl Shell {
         } else {
             Seats {
                 local: local_seat,
-                names: None,
+                ..Seats::offline()
             }
         };
         Self::named(config, seats, local_seat, session, false)
@@ -649,7 +682,7 @@ pub struct Recording {
 
 /// The match, stepped.
 pub struct MatchLoop {
-    /// What steps it: a runner here, or a server's match (ADR 0118).
+    /// What steps it: a runner here, or a server's match (ADR 0120).
     stepper: Stepper,
     shell: Shell,
     /// What the height of the eye looked through is reckoned from (ADR 0079).
@@ -896,7 +929,7 @@ impl MatchLoop {
         Task::spawn("match", move || MatchLoop::replaying(&config, &replay))
     }
 
-    /// A server's match (ADR 0118) made on a task: her shapes for its first minutes warmed, its
+    /// A server's match (ADR 0120) made on a task: her shapes for its first minutes warmed, its
     /// seats named as the room listed them, the local seat's corrections drawn away within
     /// `correction_time`. Its frames are whatever `RoomClient::play` was handed.
     pub fn begin_online(
@@ -980,11 +1013,8 @@ impl MatchLoop {
     /// Nothing more to step: the match is over, decided and not played on (ADR 0107), or a
     /// replay's log is used up.
     pub fn done(&self) -> bool {
-        let over = match &self.stepper {
-            Stepper::Here(runner) => runner.is_over(),
-            Stepper::Online(remote) => remote.played.client().is_over(),
-        };
-        over || self.finished
+        self.stepper.is_over()
+            || self.finished
             || self
                 .replay_end
                 .is_some_and(|end| self.stepper.shows().state.tick >= end)
@@ -995,18 +1025,17 @@ impl MatchLoop {
         self.stepper.shows().state.decided()
     }
 
-    /// The match is a server's, played or watched from here (ADR 0118).
+    /// The match is a server's, played or watched from here (ADR 0120).
     pub fn is_online(&self) -> bool {
-        matches!(self.stepper, Stepper::Online(_))
+        self.stepper.here().is_none()
     }
 
     /// The runner that steps a match played here (tests read its digest and its log).
     #[cfg(test)]
     pub fn runner(&self) -> &MatchRunner {
-        match &self.stepper {
-            Stepper::Here(runner) => runner,
-            Stepper::Online(_) => panic!("an online match has no runner here"),
-        }
+        self.stepper
+            .here()
+            .expect("an online match has no runner here")
     }
 
     /// Whether the match goes on past its result here: the seat played won it (ADR 0107).
@@ -1035,11 +1064,9 @@ impl MatchLoop {
             return done.clone();
         }
         let recording = self.recording.as_ref()?;
-        // An online match is never recorded (not yet: ADR 0118): its log is the server's, and
+        // An online match is never recorded (not yet: ADR 0120): its log is the server's, and
         // the other seats' frames never reach this client.
-        let Stepper::Here(runner) = &self.stepper else {
-            return None;
-        };
+        let runner = self.stepper.here()?;
         let log = &runner.input_log;
         if log.last_tick() < log.first_tick {
             return None;
@@ -1074,7 +1101,7 @@ impl MatchLoop {
     #[cfg(feature = "dev")]
     fn take_gifts(&mut self) {
         let gifts = std::mem::take(&mut self.wish.lock().unwrap_or_else(|e| e.into_inner()).gifts);
-        let Stepper::Here(runner) = &mut self.stepper else {
+        let Some(runner) = self.stepper.here_mut() else {
             return;
         };
         if self.replay_end.is_some() {
@@ -1125,7 +1152,7 @@ impl MatchLoop {
         Self::stepped(Stepper::Here(Box::new(runner)), shell, local_seat, wish)
     }
 
-    /// A server's match (ADR 0118), stepped from here as a runner's is: the local seat's wish
+    /// A server's match (ADR 0120), stepped from here as a runner's is: the local seat's wish
     /// turned the way it faces (a seat of -1 watches), its seats named as the room listed them.
     /// Its frames are whatever `RoomClient::play` was handed; nothing is counted or recorded.
     pub fn online(remote: Remote, wish: Arc<Mutex<Wish>>, names: Vec<String>) -> Self {
@@ -1134,6 +1161,7 @@ impl MatchLoop {
         let seats = Seats {
             local: seat,
             names: Some(names),
+            online: true,
         };
         let shell = Shell::named(&Arc::clone(&client.config), seats, seat, None, false);
         Self::stepped(Stepper::Online(Box::new(remote)), shell, seat, wish)
@@ -1184,10 +1212,7 @@ impl MatchLoop {
         }
         #[cfg(feature = "dev")]
         self.take_gifts();
-        let events = match &mut self.stepper {
-            Stepper::Here(runner) => runner.step(),
-            Stepper::Online(remote) => remote.step(),
-        };
+        let events = self.stepper.step();
         if !self.is_replay() && self.is_decided() && !self.plays_on() {
             // Decided, and not the seat played's to play on: the results as it is won.
             self.finished = true;
@@ -1237,9 +1262,7 @@ impl MatchLoop {
     /// from then on, or for its first five seconds that it is too old to be checked.
     fn replay_notice(&mut self) -> Option<String> {
         let check = self.check.as_mut()?;
-        let Stepper::Here(runner) = &self.stepper else {
-            return None;
-        };
+        let runner = self.stepper.here()?;
         if let Some(tick) = check.check_runner(runner) {
             eprintln!("replay: diverged at tick {tick}");
         }

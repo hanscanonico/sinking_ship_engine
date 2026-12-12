@@ -1110,6 +1110,9 @@ msgstr "Sans bonus"
 msgid "Scenario"
 msgstr "Scénario"
 
+msgid "This game's online data does not read: reinstall it."
+msgstr "Les données en ligne de ce jeu ne se lisent pas : réinstallez-le."
+
 msgid "The server does not take these choices: choose others."
 msgstr "Le serveur n'accepte pas ces choix : choisissez-en d'autres."
 

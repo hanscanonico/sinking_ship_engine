@@ -38,7 +38,7 @@ use sim::replay_rules::ReplayRules;
 
 use drawing::dusk::{self, TimeOfDay};
 use net::room_choices::RoomChoices;
-use net::ServerRules;
+use net::{NetRules, ServerRules};
 use shell::online_link::{self, Ask};
 use shell::online_menu::{OnlineAction, OnlineInput, OnlineMenu};
 use shell::room_screen::{RoomInput, RoomModel, RoomScreen, RoomShown};
@@ -158,7 +158,7 @@ pub enum State {
     Replays,
     /// A replay watched: nobody plays, its HUD up to its last tick.
     Replaying,
-    /// The Online screen in the menu plate's place: a name, Quick game, Create, Join (ADR 0118).
+    /// The Online screen in the menu plate's place: a name, Quick game, Create, Join (ADR 0120).
     Online,
     /// A room on a server, waiting for its match.
     Room,
@@ -369,9 +369,10 @@ pub struct Flow {
     replay_pace: usize,
     /// The replay being made stands still once made (`--replay --at`).
     replay_starts_paused: bool,
-    /// The server's rules (the names it takes) and the address played on (ADR 0118).
+    /// The server's rules (the names it takes) and the net rules (ADR 0120), read once; the net
+    /// rules `None` where the online data does not read, and the Online screen says so.
     server_rules: ServerRules,
-    server: String,
+    net_rules: Option<NetRules>,
     /// The Online screen, the room screen and what the room last showed.
     online_menu: OnlineMenu,
     room: RoomScreen,
@@ -383,8 +384,7 @@ pub struct Flow {
     /// The room's roster as the session last had it, and whether its match just ended here.
     roster: Option<(net::RoomRoster, bool)>,
     /// The match made or played is a server's, at this seat (-1: watched).
-    online: bool,
-    online_seat: i32,
+    online: Option<i32>,
     /// A playtest's host starts its room's match once so many play in it (`--start-at`).
     auto_start: Option<i32>,
 }
@@ -414,18 +414,30 @@ impl Flow {
         let keep_newest = ReplayRules::load_default(&root)
             .unwrap_or_default()
             .keep_newest;
-        let server_rules = ServerRules::load_default(&root).map_err(|e| e.to_string())?;
+        // Bad online data costs online play, never the offline game (as the replay rules).
+        let online_data = ServerRules::load_default(&root)
+            .and_then(|server| NetRules::load_default(&root).map(|net| (server, net)));
+        let (server_rules, net_rules) = match online_data {
+            Ok((server, net)) => (server, Some(net)),
+            Err(why) => {
+                log::warn!("online: the online data does not read: {why}");
+                (ServerRules::default(), None)
+            }
+        };
+        let server = match settings.server_url.trim() {
+            "" => online_link::first_server(&server_rules),
+            kept => kept.to_string(),
+        };
         Ok(Flow {
-            server: online_link::first_server(&server_rules),
+            online_menu: OnlineMenu::new(&server, &settings.player_name),
             server_rules,
-            online_menu: OnlineMenu::new(&settings.player_name),
+            net_rules,
             room: RoomScreen::new(),
             room_model: None,
             room_menu: None,
             room_menu_mark: None,
             roster: None,
-            online: false,
-            online_seat: -1,
+            online: None,
             auto_start: None,
             store: ReplayStore::new(setup.settings_folder.join(REPLAYS_FOLDER)),
             keep_newest,
@@ -532,7 +544,7 @@ impl Flow {
     fn bake_ahead(&mut self) -> Vec<Effect> {
         let choices = match (self.state, &self.last) {
             (State::Menu, _) => self.menu.picked(false),
-            (State::Results, Some(last)) if !self.online => last.with_seed(""),
+            (State::Results, Some(last)) if self.online.is_none() => last.with_seed(""),
             _ => return Vec::new(),
         };
         let choices = if choices.seed_text.trim().is_empty() {
@@ -661,10 +673,11 @@ impl Flow {
 
     /// The pause's words: online, the overlay that pauses nothing.
     pub fn pause_model(&self) -> pause_menu::PauseModel {
-        if self.online {
+        if let Some(seat) = self.online {
             let seats = shell::Seats {
-                local: self.online_seat,
+                local: seat,
                 names: None,
+                online: true,
             };
             return pause_menu::online_model(&shell::Words::new(&self.lang, &self.keys, &seats));
         }
@@ -694,20 +707,20 @@ impl Flow {
         &self.server_rules
     }
 
-    /// The match made, played or ended is a server's (ADR 0118): no pause, no skip, no replay.
+    /// The match made, played or ended is a server's (ADR 0120): no pause, no skip, no replay.
     pub fn is_online(&self) -> bool {
-        self.online
+        self.online.is_some()
     }
 
-    /// The server played on.
-    pub fn server(&self) -> &str {
-        &self.server
+    /// The net rules every online match is played to; `None` where they do not read.
+    pub fn net_rules(&self) -> Option<&NetRules> {
+        self.net_rules.as_ref()
     }
 
     /// Plays on the server at this address from now on (`--server URL`): a problem the Online
     /// screen says where it is none.
     pub fn set_server(&mut self, url: &str) {
-        self.server = url.to_string();
+        self.online_menu.server = url.to_string();
     }
 
     /// A playtest's host starts its room's match once so many play in it (`--start-at N`).
@@ -769,8 +782,7 @@ impl Flow {
                     effects.extend(self.back_to_menu());
                 }
                 self.state = State::Joining;
-                self.online = true;
-                self.online_seat = *seat;
+                self.online = Some(*seat);
                 effects.push(Effect::PlayOnline);
                 return effects;
             }
@@ -816,7 +828,7 @@ impl Flow {
     /// room, or a server's match.
     fn on_line(&self) -> bool {
         matches!(self.state, State::Online | State::Room | State::Joining)
-            || (self.online && (self.in_match() || self.state == State::Results))
+            || (self.online.is_some() && (self.in_match() || self.state == State::Results))
     }
 
     /// Whether a match the server begins is taken up now: not while one is played here.
@@ -845,17 +857,24 @@ impl Flow {
         if self.room_menu.as_ref().map(room_choices_of) == Some(choices.clone()) {
             return;
         }
+        // The main menu's fields, read once at the start: no file is read here.
         let time = dusk::parse(Some(&choices.time)).unwrap_or(TimeOfDay::Afternoon);
         let made = choices.choices(&self.fleet, 0);
-        self.room_menu = Some(MainMenu::new(&self.data_root, &self.rules, &made, time));
+        let menu = self.room_menu.get_or_insert_with(|| self.menu.clone());
+        menu.agree(&made, time);
     }
 
     fn open_online(&mut self, note: &str, rejoin: &str) {
         self.state = State::Online;
-        self.online = false;
+        self.online = None;
         self.room_model = None;
         self.room_menu = None;
         self.room_menu_mark = None;
+        let no_data = self.lang.t(online_link::NO_DATA);
+        let note = match self.net_rules {
+            None if note.is_empty() => &no_data,
+            _ => note,
+        };
         self.online_menu.open(note, rejoin);
     }
 
@@ -878,10 +897,22 @@ impl Flow {
     fn online_input(&mut self, input: OnlineInput) -> Vec<Effect> {
         let action = self
             .online_menu
-            .input(input, &self.server, &self.server_rules, &self.lang);
+            .input(input, &self.server_rules, &self.lang);
         match action {
+            Some(OnlineAction::Connect(_)) if self.net_rules.is_none() => {
+                self.online_menu
+                    .open(&self.lang.t(online_link::NO_DATA), "");
+                Vec::new()
+            }
             Some(OnlineAction::Connect(link)) => {
                 self.settings.player_name.clone_from(&link.player_name);
+                // The rules' own server is kept as "": a later default follows it.
+                let own = link.server_url == online_link::first_server(&self.server_rules);
+                self.settings.server_url = if own {
+                    String::new()
+                } else {
+                    link.server_url.clone()
+                };
                 self.save_settings();
                 self.online_menu.connecting(&self.lang);
                 vec![Effect::Connect(link)]
@@ -969,7 +1000,7 @@ impl Flow {
             return effects;
         }
         let was_out = self.screen.out_up();
-        let ending = &if self.online {
+        let ending = &if self.online.is_some() {
             // Nothing is skipped online: the out plate offers no skip, the results no replay.
             Ending {
                 replay: None,
@@ -1000,7 +1031,7 @@ impl Flow {
             self.replay = ending.replay.clone();
             self.skipping = false;
             self.state = State::Results;
-            if !self.online {
+            if self.online.is_none() {
                 // Play again's match, of the next seed drawn: its sinking baked behind the results.
                 self.ahead_due = Some(now + AHEAD_SETTLES);
             }
@@ -1052,7 +1083,7 @@ impl Flow {
         ]
     }
 
-    /// A server's match made (ADR 0118): played, nothing paused; one that could not be leaves
+    /// A server's match made (ADR 0120): played, nothing paused; one that could not be leaves
     /// the room, saying why.
     fn joined(&mut self, made: Result<(), String>) -> Vec<Effect> {
         if let Err(why) = made {
@@ -1070,7 +1101,7 @@ impl Flow {
         self.state = State::Playing;
         vec![
             Effect::PauseMatch(false),
-            Effect::HoldInput(self.online_seat < 0),
+            Effect::HoldInput(self.online.is_some_and(|seat| seat < 0)),
             Effect::GrabCursor(true),
         ]
     }
@@ -1081,7 +1112,7 @@ impl Flow {
         if !self.in_match() && self.state != State::Joining {
             return Vec::new();
         }
-        let online = self.online || self.state == State::Joining;
+        let online = self.online.is_some() || self.state == State::Joining;
         let mut effects = self.back_to_menu();
         if online {
             effects.insert(0, Effect::Session(SessionAsk::Leave));
@@ -1190,7 +1221,7 @@ impl Flow {
                     return vec![Effect::HoldInput(true), Effect::GrabCursor(false)];
                 }
                 self.state = State::Paused;
-                if self.online {
+                if self.online.is_some() {
                     // A server's match goes on under its pause: the seat only stands.
                     return vec![Effect::HoldInput(true), Effect::GrabCursor(false)];
                 }
@@ -1204,14 +1235,14 @@ impl Flow {
                 vec![Effect::GrabCursor(true)]
             }
             (State::Paused, Press::Pause(choice)) => match pause_menu::choose(choice) {
-                PauseAction::Resume if self.online => {
+                PauseAction::Resume if self.online.is_some() => {
                     self.state = State::Playing;
                     vec![
-                        Effect::HoldInput(self.online_seat < 0),
+                        Effect::HoldInput(self.online.is_some_and(|seat| seat < 0)),
                         Effect::GrabCursor(true),
                     ]
                 }
-                PauseAction::ToMenu if self.online => self.leave(),
+                PauseAction::ToMenu if self.online.is_some() => self.leave(),
                 PauseAction::Resume => {
                     self.state = State::Playing;
                     vec![
@@ -1301,7 +1332,7 @@ impl Flow {
     fn results_press(&mut self, press: ResultsPress) -> Vec<Effect> {
         let baking = self.baking();
         let playable = self.replay_playable() && !baking;
-        if self.online {
+        if self.online.is_some() {
             // Online, Again is Back to room and Menu leaves the room; nothing is skipped.
             return match self.screen.press(self.now, press, false, false) {
                 Some(ResultsAction::Again) if self.state == State::Results => self.back_to_room(),
@@ -1478,7 +1509,7 @@ impl Flow {
 
     fn back_to_menu(&mut self) -> Vec<Effect> {
         self.state = State::Menu;
-        self.online = false;
+        self.online = None;
         self.room_model = None;
         self.watching = None;
         self.replay_paused = false;
@@ -2776,6 +2807,38 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
+    /// The server typed on the Online screen is played on and kept for the next run; without
+    /// its online data the game says so there and dials nothing, offline as before.
+    #[test]
+    fn the_server_typed_is_kept_and_online_needs_its_data() {
+        let folder = temp_folder("online-server");
+        let lan = "ws://192.168.1.20:47923";
+        let mut first = flow(&folder);
+        first.press(Press::Menu(MenuInput::Online));
+        first.press(Press::Online(OnlineInput::Name("Ada".into())));
+        first.press(Press::Online(OnlineInput::Server(lan.into())));
+        let effects = first.press(Press::Online(OnlineInput::Quick));
+        let [Effect::Connect(link)] = effects.as_slice() else {
+            panic!("connects");
+        };
+        assert_eq!(link.server_url, lan);
+        assert_eq!(first.settings().server_url, lan);
+        assert_eq!(flow(&folder).online_menu().server, lan, "kept");
+
+        let mut bare = flow(&folder);
+        bare.net_rules = None;
+        bare.press(Press::Menu(MenuInput::Online));
+        let said = "This game's online data does not read: reinstall it.";
+        assert_eq!(bare.online_menu().status, said);
+        bare.press(Press::Online(OnlineInput::Name("Ada".into())));
+        let effects = bare.press(Press::Online(OnlineInput::Quick));
+        assert!(!has(&effects, |e| matches!(e, Effect::Connect(_))));
+        assert_eq!(bare.online_menu().status, said);
+        bare.press(Press::Online(OnlineInput::Back));
+        assert_eq!(bare.state(), State::Menu, "the offline game as before");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
     /// A room, its match begun and played without a pause, its results back to the room.
     #[test]
     fn an_online_match_goes_from_the_room_and_back_to_it() {
@@ -2814,6 +2877,10 @@ mod tests {
         assert!(!has(&paused, |e| matches!(e, Effect::PauseMatch(_))));
         assert_eq!(flow.pause_model().title, "Still playing");
         assert_eq!(flow.pause_model().leave, "Leave match");
+        assert!(
+            flow.pause_model().controls.contains("Esc menu"),
+            "nothing pauses"
+        );
         let resumed = flow.press(Press::Pause(PauseChoice::Resume));
         assert_eq!(flow.state(), State::Playing);
         assert!(!has(&resumed, |e| matches!(e, Effect::PauseMatch(_))));

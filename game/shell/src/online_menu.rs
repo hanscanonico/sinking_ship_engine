@@ -1,6 +1,6 @@
-//! The Online screen (the Unity game's OnlineMenu, ADR 0118): a display name, the rule the
-//! server holds it to under it, then Quick game, Create a room, or Join one by its code (the
-//! code picker's slots), and Back. What was chosen becomes an [`OnlineLink`], checked.
+//! The Online screen (the Unity game's OnlineMenu, ADR 0120): the server, a display name and
+//! the rule the server holds it to, then Quick game, Create a room, or Join one by its code
+//! (the code picker's slots), and Back. What was chosen becomes an [`OnlineLink`], checked.
 
 // Only a link with no problem connects; what went wrong on the way (a refusal, the connection
 // never made or lost) comes back here as a sentence, with Rejoin when there is a room to go back
@@ -30,6 +30,8 @@ pub enum CodeEdit {
 /// A press or a change on the Online screen.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OnlineInput {
+    /// The server's field, as typed.
+    Server(String),
     /// The name's field, as typed.
     Name(String),
     /// The room code's slots.
@@ -60,6 +62,8 @@ pub enum OnlineAction {
 /// The Online screen's fields.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OnlineMenu {
+    /// The server's field, as typed: the address played on.
+    pub server: String,
     /// The name's field, as typed.
     pub name: String,
     /// The room code's slots, and the one taking the letters typed (the count: none, past the
@@ -78,9 +82,13 @@ pub struct OnlineMenu {
 }
 
 impl OnlineMenu {
-    /// The screen with a name kept from the last run.
-    pub fn new(name: &str) -> OnlineMenu {
+    /// The longest server address the field takes.
+    pub const SERVER_LENGTH: usize = 200;
+
+    /// The screen with a server and a name kept from the last run.
+    pub fn new(server: &str, name: &str) -> OnlineMenu {
         OnlineMenu {
+            server: server.to_string(),
             name: name.to_string(),
             ..OnlineMenu::default()
         }
@@ -115,12 +123,11 @@ impl OnlineMenu {
         self.slots.code()
     }
 
-    /// A press or a change: what it asks of the game, the link checked against the server's
-    /// rules for one played on `server`.
+    /// A press or a change: what it asks of the game, the link to the server typed checked
+    /// against the server's rules.
     pub fn input(
         &mut self,
         input: OnlineInput,
-        server: &str,
         rules: &ServerRules,
         lang: &Language,
     ) -> Option<OnlineAction> {
@@ -132,6 +139,14 @@ impl OnlineMenu {
             });
         }
         let ask = match input {
+            OnlineInput::Server(typed) => {
+                let typed: String = typed.chars().take(Self::SERVER_LENGTH).collect();
+                if typed != self.server {
+                    self.server = typed;
+                    self.clear_problem();
+                }
+                return None;
+            }
             OnlineInput::Name(typed) => {
                 let longest = usize::try_from(rules.name_length).unwrap_or(0);
                 let typed: String = typed.chars().take(longest).collect();
@@ -159,7 +174,7 @@ impl OnlineMenu {
             }
             OnlineInput::Rejoin => return None,
         };
-        let link = OnlineLink::of(server, &ask, &self.name, rules, lang);
+        let link = OnlineLink::of(self.server.trim(), &ask, &self.name, rules, lang);
         if let Some(problem) = link.problems.first() {
             let problem = problem.clone();
             self.say(&problem, true);

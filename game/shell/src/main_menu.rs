@@ -108,7 +108,7 @@ pub enum MenuAction {
     OpenCredits,
     /// Open the replays' list in the plate's place.
     OpenReplays,
-    /// Open the Online screen in the plate's place (ADR 0118).
+    /// Open the Online screen in the plate's place (ADR 0120).
     OpenOnline,
     /// Quit the game.
     Quit,
@@ -273,6 +273,21 @@ impl MainMenu {
         choices.bonuses = self.bonuses;
         choices.watch = watched;
         choices
+    }
+
+    /// The fields made to agree with choices and a time of day (a server room's, ADR 0120),
+    /// reading no file: a ship or tier not listed leaves its field as it was.
+    pub fn agree(&mut self, choices: &MatchChoices, time: TimeOfDay) {
+        if let Some(at) = self.ships.iter().position(|ship| *ship == choices.ship) {
+            self.ship = at;
+        }
+        self.offer_seats(choices.seats);
+        if let Some(at) = self.tiers.iter().position(|tier| *tier == choices.bot_tier) {
+            self.tier = at;
+        }
+        self.fast = choices.fast;
+        self.bonuses = choices.bonuses;
+        self.time = time;
     }
 
     /// While a match's sinking is worked out, Play and Watch are held and the problem line says so.

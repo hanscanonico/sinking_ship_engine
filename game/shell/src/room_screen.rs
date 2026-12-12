@@ -1,4 +1,4 @@
-//! A room on a server as its players wait in it (the Unity game's RoomScreen, ADR 0118): its
+//! A room on a server as its players wait in it (the Unity game's RoomScreen, ADR 0120): its
 //! code, large, who is aboard seat by seat (host, "you", bots in the empty seats, watchers), its
 //! line, its match as chosen (the host's to change), and Start, Watch, Leave room.
 

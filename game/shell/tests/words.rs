@@ -220,6 +220,14 @@ fn english_is_as_the_code_writes_it() {
         );
         assert_eq!(words.switch_once_out(), "Q / E to switch once you are out");
     });
+    // Online nothing pauses: the key is said as the menu's.
+    let keys = KeyWords::keyboard(&en);
+    let online = Seats {
+        online: true,
+        ..Seats::offline()
+    };
+    let controls = Words::new(&en, &keys, &online).controls();
+    assert!(controls.ends_with("G grab  ·  Esc menu"), "{controls}");
     assert_eq!(
         dial_text::lurch(&en, 1.0, "Shift"),
         "LURCH TO STARBOARD — BRACE (Shift)"

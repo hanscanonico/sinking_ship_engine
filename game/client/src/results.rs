@@ -20,7 +20,7 @@ pub struct ResultsView {
     pub baking: bool,
     /// A replay of the match can be watched.
     pub replay_playable: bool,
-    /// The match was a server's (ADR 0118): Play again is Back to room, Menu leaves the room.
+    /// The match was a server's (ADR 0120): Play again is Back to room, Menu leaves the room.
     pub online: bool,
 }
 
@@ -76,7 +76,7 @@ pub struct OutView {
     /// How far the match has got while it is skipped to its result (ADR 0108), in the
     /// language; none while it plays at its pace.
     pub skipped: Option<String>,
-    /// The match is a server's (ADR 0118): no skip, no rematch, and Menu leaves the room.
+    /// The match is a server's (ADR 0120): no skip, no rematch, and Menu leaves the room.
     pub online: bool,
 }
 

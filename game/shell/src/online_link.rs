@@ -1,4 +1,4 @@
-//! Where a person playing online goes, and as whom (the Unity game's OnlineLink, ADR 0118): a
+//! Where a person playing online goes, and as whom (the Unity game's OnlineLink, ADR 0120): a
 //! server's address, a room to create, a code to join or a quick game, and a display name. It
 //! comes from the command line (`--server`, `--online`, `--name`) or from the Online screen.
 
@@ -256,6 +256,9 @@ pub const REFUSALS: [&str; RoomCodec::REFUSAL_COUNT as usize] = [
     "Everyone here watches: someone has to play.",
     "The server does not take these choices: choose others.",
 ];
+
+/// This game's own online data (the server's and net rules) does not read: no session is made.
+pub const NO_DATA: &str = "This game's online data does not read: reinstall it.";
 
 /// The connection was never made.
 pub const NO_CONNECTION: &str = "Could not reach the server: try again later.";

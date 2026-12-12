@@ -1,6 +1,6 @@
 //! A room code's slots (the Unity game's CodeSlots): four letters of the code's alphabet,
 //! typed, erased, turned with the keys or a pad, or pasted: the Online screen's room code
-//! (`online_menu`, ADR 0118).
+//! (`online_menu`, ADR 0120).
 
 /// How many letters a room code has (RoomCodec.CodeLength).
 pub const CODE_LENGTH: usize = 4;

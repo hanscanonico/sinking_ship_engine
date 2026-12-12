@@ -316,6 +316,8 @@ pub fn run() {
         },
         grab_asked: false,
         session: None,
+        room_time: None,
+        bot_profiles: std::collections::HashMap::new(),
     };
     #[cfg(feature = "dev")]
     if let Some(path) = &args.shot {

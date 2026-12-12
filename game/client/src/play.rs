@@ -11,6 +11,7 @@ use glam::Vec3;
 use shoal_app::{Ctx, Game, Input, KeyCode};
 use shoal_jobs::JobPool;
 use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, Renderer};
+use sim::ai::bot_profile::BotProfile;
 use sim::match_config::MatchConfig;
 use std::sync::Arc;
 
@@ -84,8 +85,13 @@ pub struct Play {
     pub dev: Dev,
     /// The flow last asked for the pointer to be taken: taken again as the focus comes back.
     pub grab_asked: bool,
-    /// The connection to a server, polled each frame whatever screen is up (ADR 0118).
+    /// The connection to a server, polled each frame whatever screen is up (ADR 0120).
     pub session: Option<crate::online::OnlineSession>,
+    /// The time of day of the online match shown, its room's: over the settings' and `--time`
+    /// until it ends.
+    pub room_time: Option<drawing::dusk::TimeOfDay>,
+    /// The bots' profiles by tier, read once, for a playtest's bot in an online seat.
+    pub bot_profiles: std::collections::HashMap<String, Option<Arc<BotProfile>>>,
 }
 
 impl Play {
@@ -382,7 +388,16 @@ impl Play {
                 std::sync::atomic::Ordering::Relaxed,
             );
             let steps = Arc::clone(&self.view.steps);
-            self.view.ticking = Some(Ticking::start_at(game, steps, self.view.speed));
+            let speed = match game.is_online() {
+                // A server's match runs at its own pace (ADR 0118 item 6): `--speed` waits.
+                true if self.view.speed != 1.0 => {
+                    static SAID: std::sync::Once = std::sync::Once::new();
+                    SAID.call_once(|| log::info!("online: --speed is ignored, the match is 1x"));
+                    1.0
+                }
+                _ => self.view.speed,
+            };
+            self.view.ticking = Some(Ticking::start_at(game, steps, speed));
             self.view.lit = -1;
         });
         let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
@@ -487,7 +502,7 @@ impl Play {
         }
     }
 
-    /// The session's frame: what came read, its sinking baked on a slice, and the flow told.
+    /// The session's frame: what came read, and the flow told.
     fn poll_session(&mut self, ctx: &mut Ctx) {
         let Some(session) = &mut self.session else {
             return;
@@ -519,18 +534,25 @@ impl Play {
         };
         let config = Arc::clone(&begun.config);
         let seat = begun.seat;
-        let root = flow.data_root().to_string_lossy().into_owned();
         let wish = Arc::new(std::sync::Mutex::new(crate::match_loop::Wish::default()));
         let source: Option<Box<dyn sim::input_source::InputSource>> = if seat < 0 {
             None
         } else if autopilot {
-            let profile = sim::ai::bot_profile::BotProfile::for_tier(&root, &config.bot_tier)
-                .ok()
-                .flatten();
-            profile.map(|profile| {
+            // Each tier's profile read once, the first time a bot plays it.
+            let root = flow.data_root().to_string_lossy().into_owned();
+            let profile = self
+                .bot_profiles
+                .entry(config.bot_tier.clone())
+                .or_insert_with(|| {
+                    BotProfile::for_tier(&root, &config.bot_tier)
+                        .ok()
+                        .flatten()
+                        .map(Arc::new)
+                });
+            profile.clone().map(|profile| {
                 Box::new(sim::ai::bot_input_source::BotInputSource::new(
                     seat,
-                    Arc::new(profile),
+                    profile,
                     Arc::clone(&config),
                     None,
                 )) as Box<dyn sim::input_source::InputSource>
@@ -543,11 +565,12 @@ impl Play {
         };
         let played = session.play(source);
         let names = shell::room_text::seat_names(flow.lang(), config.seats, seat, &begun.players);
-        let correction = net::NetRules::load_default(&root).map_or(0.1, |n| n.correction_time);
+        let correction = flow.net_rules().map_or(0.1, |n| n.correction_time);
         self.ahead = None;
         // Drawn in the time of day its host chose, as every member draws it; the player's own
         // comes back with the match's end.
-        if let Some(time) = drawing::dusk::parse(Some(&begun.time)) {
+        self.room_time = drawing::dusk::parse(Some(&begun.time));
+        if let Some(time) = self.room_time {
             self.sky.time = time;
         }
         self.dress(ctx.renderer, Arc::clone(&config));
@@ -608,9 +631,10 @@ impl Play {
                         audio.end_match();
                     }
                     self.her.fresh_sinking(ctx.renderer, &self.config);
-                    // The player's own time of day again, after a room's.
-                    if let Some(settings) = self.flow.as_ref().map(|f| f.settings().time_of_day()) {
-                        self.sky.time = self.time_argued.unwrap_or(settings);
+                    // The player's own time of day again, after a room's (only then).
+                    let saved = self.flow.as_ref().map(|f| f.settings().time_of_day());
+                    if let (Some(_), Some(saved)) = (self.room_time.take(), saved) {
+                        self.sky.time = self.time_argued.unwrap_or(saved);
                         self.light_sky(0.0);
                     }
                 }
@@ -648,7 +672,9 @@ impl Play {
                         continue;
                     };
                     self.camera.fov_y = settings.fov_deg.to_radians();
-                    self.sky.time = self.time_argued.unwrap_or(settings.time_of_day());
+                    // An online match keeps its room's time of day whatever is applied.
+                    let own = self.time_argued.unwrap_or(settings.time_of_day());
+                    self.sky.time = self.room_time.unwrap_or(own);
                     self.light_sky(0.0);
                     if let Some(audio) = &mut self.audio {
                         audio.set_volumes(&settings);
@@ -681,21 +707,20 @@ impl Play {
                     let Some(flow) = &self.flow else {
                         continue;
                     };
-                    let root = flow.data_root().to_string_lossy().into_owned();
-                    match net::NetRules::load_default(&root) {
-                        Ok(net_rules) => {
-                            let rules = Arc::clone(flow.rules());
-                            log::info!(
-                                "online: dialling {} as {}",
-                                link.server_url,
-                                link.player_name
-                            );
-                            match crate::online::OnlineSession::dial(link, rules, net_rules) {
-                                Ok(session) => self.session = Some(session),
-                                Err(why) => self.cannot_dial(ctx, &why),
-                            }
-                        }
-                        Err(why) => self.cannot_dial(ctx, &why.to_string()),
+                    // The flow asks no Connect without net rules (the Online screen says so).
+                    let Some(net_rules) = flow.net_rules().cloned() else {
+                        continue;
+                    };
+                    let rules = Arc::clone(flow.rules());
+                    let silence = flow.server_rules().silence_timeout;
+                    log::info!(
+                        "online: dialling {} as {}",
+                        link.server_url,
+                        link.player_name
+                    );
+                    match crate::online::OnlineSession::dial(link, rules, net_rules, silence) {
+                        Ok(session) => self.session = Some(session),
+                        Err(why) => self.cannot_dial(ctx, &why),
                     }
                 }
                 Effect::Session(ask) => {

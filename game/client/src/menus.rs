@@ -623,30 +623,35 @@ pub fn draw_pause(
     );
     y += title_h + 12.0;
     let mut chosen = None;
-    for (id, label, choice, style) in [
+    // The leave's words are the model's: Menu, or online Leave match.
+    for (id, words, choice, style) in [
         (
             "pause.resume",
-            "Resume",
+            lang.t("Resume"),
             PauseChoice::Resume,
             look.button_main(),
         ),
         (
             "pause.settings",
-            "Settings",
+            lang.t("Settings"),
             PauseChoice::Settings,
             look.button(21.0),
         ),
-        ("pause.menu", "", PauseChoice::Menu, look.button(21.0)),
-        ("pause.quit", "Quit", PauseChoice::Quit, look.button(21.0)),
+        (
+            "pause.menu",
+            model.leave.clone(),
+            PauseChoice::Menu,
+            look.button(21.0),
+        ),
+        (
+            "pause.quit",
+            lang.t("Quit"),
+            PauseChoice::Quit,
+            look.button(21.0),
+        ),
     ] {
         y += 6.0;
         let r = Rect::new(inner.x, y, inner.w, MAIN_H);
-        // The leave's words are the model's: Menu, or online Leave match.
-        let words = if label.is_empty() {
-            model.leave.clone()
-        } else {
-            lang.t(label)
-        };
         if ui.button(id, r, &words, &style).clicked {
             chosen = Some(choice);
         }
@@ -757,8 +762,6 @@ fn code_slots(
 pub struct OnlineView {
     /// The name's rule, under its field.
     pub rule: String,
-    /// The server played on.
-    pub server: String,
     /// Text typed this frame.
     pub typed: Typed,
 }
@@ -798,6 +801,7 @@ pub fn draw_online(
     let inner_h = title_h
         + 12.0
         + CHOICE
+        + CHOICE
         + rule_h
         + 14.0
         + MAIN_H
@@ -812,9 +816,7 @@ pub fn draw_online(
         + if rejoin { 6.0 + MAIN_H } else { 0.0 }
         + if status_h > 0.0 { 10.0 + status_h } else { 0.0 }
         + 16.0
-        + QUIET_H
-        + 8.0
-        + small.size * 1.4;
+        + QUIET_H;
     let size = plate_size(Vec2::new(inner_w, inner_h));
     let outer = Rect::new(64.0, screen.h - 64.0 - size.y, size.x, size.y);
     let inner = plate(ui, outer);
@@ -824,6 +826,12 @@ pub fn draw_online(
         &look.plate_title(),
     );
     let mut col = Column::new(inner.x, inner.y + title_h + 12.0, inner.w, 0.0);
+    // The server typed (OnlineMenu's onlineServer): a LAN's needs no command line.
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Server"), FIELD_W);
+    let server = (menu.server.as_str(), "ws://…");
+    if let Some(typed) = text_field(ui, look, "online.server", r, server, &view.typed) {
+        out.push(OnlineInput::Server(typed));
+    }
     let r = choice(ui, look, col.next(CHOICE), &lang.t("Name"), FIELD_W);
     let name = (menu.name.as_str(), lang.t("your name"));
     if let Some(typed) = text_field(ui, look, "online.name", r, (name.0, &name.1), &view.typed) {
@@ -898,9 +906,6 @@ pub fn draw_online(
     {
         out.push(OnlineInput::Back);
     }
-    col.next(8.0);
-    let server = format!("{} · {}", lang.t("Server"), view.server);
-    ui.text_in(col.next(small.size * 1.4), &server, &small, VAlign::Top);
     out
 }
 

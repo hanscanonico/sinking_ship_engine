@@ -346,7 +346,6 @@ impl Overlay {
                 State::Online => {
                     let view = menus::OnlineView {
                         rule: shell::online_menu::OnlineMenu::rule(flow.server_rules(), lang),
-                        server: flow.server().to_string(),
                         typed: heard.typed.clone(),
                     };
                     presses.extend(

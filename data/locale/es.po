@@ -1110,6 +1110,9 @@ msgstr "Sin bonificaciones"
 msgid "Scenario"
 msgstr "Escenario"
 
+msgid "This game's online data does not read: reinstall it."
+msgstr "Los datos en línea de este juego no se leen: reinstálalo."
+
 msgid "The server does not take these choices: choose others."
 msgstr "El servidor no acepta estas opciones: elige otras."
 

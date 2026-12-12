@@ -1,4 +1,4 @@
-//! A player's connection to a server (the Unity game's OnlineSession, ADR 0118): a `RoomClient`
+//! A player's connection to a server (the Unity game's OnlineSession, ADR 0120): a `RoomClient`
 //! over a WebSocket, polled once a frame on the window's thread whatever screen is up, until the
 //! player leaves or the connection ends. The flow reads it each frame as a [`SessionShown`].
 
@@ -21,6 +21,10 @@ use sim::match_rules::MatchRules;
 /// A match begun less than this long after the last is not taken up (OnlineSession's
 /// MinBuildGapMs): a second BEGIN on the heels of the first is the server's mistake.
 pub const MIN_BUILD_GAP_MS: i64 = 1000;
+
+/// A connection ending this long after this game's frames stalled past the server's
+/// silence_timeout is told as that stall (OnlineSession's AwayGraceMs): Away.
+pub const AWAY_GRACE_MS: i64 = 3000;
 
 /// What ended a session, or what a room refused, as the player is told it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -143,6 +147,11 @@ pub struct OnlineSession {
     socket: Option<Arc<Mutex<WebSocketTransport>>>,
     link: OnlineLink,
     welcomed: bool,
+    /// The server's silence_timeout in milliseconds; when the last poll was, and when one came
+    /// that long or longer after it (this game stalled), on the caller's clock.
+    silence_ms: i64,
+    polled_ms: Option<i64>,
+    stalled_ms: Option<i64>,
     serial: u64,
     heard_ms: i64,
     now_ms: i64,
@@ -155,35 +164,37 @@ pub struct OnlineSession {
 }
 
 impl OnlineSession {
-    /// A session dialling the link's server, of the match rules' matches played to the net
-    /// rules (the server's own data: the client is refused otherwise), its sinkings baked on a
-    /// thread of their own. Why not, where this game's data does not read.
+    /// A session dialling the link's server: the match and net rules are the server's own data,
+    /// its `silence_timeout` in seconds; its sinkings bake on a thread of their own. Why not,
+    /// where this game's data does not read.
     pub fn dial(
         link: OnlineLink,
         rules: Arc<MatchRules>,
         net: NetRules,
+        silence_timeout: f64,
     ) -> Result<OnlineSession, String> {
         let socket = Arc::new(Mutex::new(WebSocketTransport::new()));
         let wire: Arc<Mutex<dyn Transport + Send>> = socket.clone();
-        let mut session = OnlineSession::over(wire, link, rules, net)?;
+        let mut session = OnlineSession::over(wire, link, rules, net, silence_timeout)?;
         session.client.bake_on_thread(true);
         let dialled = net::shared_source::held(&socket)
             .dial(&session.link.server_url, shoal_net::Limits::default());
         session.socket = Some(socket);
         if let Err(why) = dialled {
             log::warn!("online: could not dial {}: {why}", session.link.server_url);
-            session.end(Some(Note::NoConnection));
+            session.end(Some(Note::NoConnection), false);
         }
         Ok(session)
     }
 
     /// A session over a wire already connected (a test's loopback, stepped by the test), its
-    /// sinkings baked a poll's slice at a time on the caller's thread.
+    /// sinkings baked whole in its poll, on the caller's thread.
     pub fn over(
         wire: Arc<Mutex<dyn Transport + Send>>,
         link: OnlineLink,
         rules: Arc<MatchRules>,
         net: NetRules,
+        silence_timeout: f64,
     ) -> Result<OnlineSession, String> {
         let client = RoomClient::new(wire, rules, net, &link.player_name)?;
         Ok(OnlineSession {
@@ -191,6 +202,9 @@ impl OnlineSession {
             socket: None,
             link,
             welcomed: false,
+            silence_ms: (silence_timeout * 1000.0) as i64,
+            polled_ms: None,
+            stalled_ms: None,
             serial: 0,
             heard_ms: 0,
             now_ms: 0,
@@ -209,6 +223,16 @@ impl OnlineSession {
         if self.ended.is_some() {
             return;
         }
+        // A poll as long as the server's silence after the last: this game stalled (a load, a
+        // machine too busy), and the server may let it go for it.
+        if self.welcomed
+            && self
+                .polled_ms
+                .is_some_and(|at| now_ms - at >= self.silence_ms)
+        {
+            self.stalled_ms = Some(now_ms);
+        }
+        self.polled_ms = Some(now_ms);
         if let Some(socket) = &self.socket {
             net::shared_source::held(socket).poll();
         }
@@ -238,12 +262,12 @@ impl OnlineSession {
                 if self.client.roster.is_some() {
                     self.note = Some(Note::Refused(reason));
                 } else {
-                    self.end(Some(Note::Refused(reason)));
+                    self.end(Some(Note::Refused(reason)), false);
                 }
             }
             ClientEvent::RosterChanged(None) => {
                 if self.ended.is_none() {
-                    self.end(Some(Note::Refused(Refusal::RoomClosed as i32)));
+                    self.end(Some(Note::Refused(Refusal::RoomClosed as i32)), false);
                 }
             }
             ClientEvent::RosterChanged(Some(roster)) => {
@@ -275,21 +299,26 @@ impl OnlineSession {
                 });
             }
             ClientEvent::Closed(reason) => {
+                // Away only where this game stalled just before (OnlineSession's OnClosed):
+                // else a TIMEOUT is its own refusal, and a drop is Lost.
+                let dropped = reason < 0 || reason == Refusal::Timeout as i32;
+                let away = self
+                    .stalled_ms
+                    .is_some_and(|at| self.now_ms - at < AWAY_GRACE_MS);
                 let note = match reason {
+                    _ if away && dropped => Note::Away,
                     -1 if self.welcomed => Note::Lost,
                     -1 => Note::NoConnection,
-                    r if r == Refusal::Timeout as i32 => Note::Away,
                     r => Note::Refused(r),
                 };
-                self.end(Some(note));
+                self.end(Some(note), dropped);
             }
         }
     }
 
-    /// The session over: why, and the room to rejoin where the connection dropped from one
-    /// another player still holds.
-    fn end(&mut self, note: Option<Note>) {
-        let dropped = matches!(note, Some(Note::Lost | Note::Away));
+    /// The session over: why, and the room to rejoin where the connection `dropped` from one
+    /// another player still holds; hung up, its socket shut.
+    fn end(&mut self, note: Option<Note>, dropped: bool) {
         let rejoin = self
             .client
             .roster
@@ -327,11 +356,7 @@ impl OnlineSession {
             SessionAsk::Leave => {
                 self.client.leave_room();
                 // Leaving says nothing: the player chose it.
-                self.ended = Some((None, String::new()));
-                self.client.hang_up();
-                if let Some(socket) = &self.socket {
-                    net::shared_source::held(socket).shut();
-                }
+                self.end(None, false);
             }
         }
     }
@@ -383,10 +408,10 @@ impl OnlineSession {
 }
 
 impl Drop for OnlineSession {
-    /// A session dropped hangs up.
+    /// A session dropped hangs up, its socket shut.
     fn drop(&mut self) {
         if self.ended.is_none() {
-            self.client.hang_up();
+            self.end(None, false);
         }
     }
 }
@@ -515,8 +540,15 @@ mod tests {
             let link = OnlineLink::of(server, &ask, name, &self.server_rules, &lang);
             assert!(link.playable(), "{:?}", link.problems);
             let wire: Arc<Mutex<dyn Transport + Send>> = end;
-            OnlineSession::over(wire, link, Arc::clone(&self.rules), self.net.clone())
-                .expect("the session")
+            let silence = self.server_rules.silence_timeout;
+            OnlineSession::over(
+                wire,
+                link,
+                Arc::clone(&self.rules),
+                self.net.clone(),
+                silence,
+            )
+            .expect("the session")
         }
 
         /// So many beats: every session polled, the server stepped, every match here stepped.
@@ -628,6 +660,30 @@ mod tests {
             "Ada still holds the room"
         );
         assert_eq!(ada.shown().phase, Phase::Room, "Ada's room goes on");
+    }
+
+    /// A drop just after this game stalled past the server's silence is told as the stall
+    /// (Away), its room offered back; a drop without a stall is Lost (above).
+    #[test]
+    fn a_drop_after_this_game_stalled_is_said_as_the_stall() {
+        let mut fixture = Fixture::new();
+        let (mut ada, mut bea) = room_of_two(&mut fixture);
+        let code = ada.shown().roster.expect("a room").code;
+        fixture.ms += (fixture.server_rules.silence_timeout * 1000.0) as i64 + 1;
+        fixture.cut(1);
+        fixture.beat(3, &mut [&mut ada, &mut bea], &mut []);
+        assert_eq!(
+            bea.shown().phase,
+            Phase::Ended {
+                note: Some(Note::Away),
+                rejoin: code
+            }
+        );
+        assert_eq!(
+            Note::Refused(Refusal::Timeout as i32).said(&Language::english()),
+            online_link::REFUSALS[Refusal::Timeout as usize],
+            "a TIMEOUT with no stall here is its own refusal"
+        );
     }
 
     /// The host's choices reach the room (every member's roster says them), a choice the

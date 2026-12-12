@@ -231,6 +231,7 @@ fn every_refusal_has_its_sentence_in_every_language() {
             online_link::NO_CONNECTION,
             online_link::LOST,
             online_link::AWAY,
+            online_link::NO_DATA,
             room_text::MATCH,
             room_text::STEADY,
             room_text::NO_BONUSES,
@@ -250,8 +251,8 @@ fn every_refusal_has_its_sentence_in_every_language() {
 #[test]
 fn the_online_screen_connects_only_a_link_with_no_problem() {
     let (rules, lang) = (rules(), english());
-    let mut menu = OnlineMenu::new("");
-    let press = |menu: &mut OnlineMenu, input| menu.input(input, SERVER, &rules, &lang);
+    let mut menu = OnlineMenu::new(SERVER, "");
+    let press = |menu: &mut OnlineMenu, input| menu.input(input, &rules, &lang);
     assert_eq!(press(&mut menu, OnlineInput::Quick), None, "no name yet");
     assert!(menu.problem && menu.status.starts_with("A name is"));
     assert_eq!(press(&mut menu, OnlineInput::Name("Ada".into())), None);
@@ -267,6 +268,21 @@ fn the_online_screen_connects_only_a_link_with_no_problem() {
     };
     assert_eq!(link.ask, Ask::Join("KXRT".into()));
     assert_eq!(link.player_name, "Ada");
+    assert_eq!(link.server_url, SERVER);
+
+    // The server is typed (a LAN's): a bad one is the problem, a good one is played on.
+    press(&mut menu, OnlineInput::Server("lan box".into()));
+    assert_eq!(press(&mut menu, OnlineInput::Quick), None);
+    assert!(menu.problem && menu.status.starts_with("The server must be"));
+    press(
+        &mut menu,
+        OnlineInput::Server(" ws://192.168.1.20:47923 ".into()),
+    );
+    assert!(!menu.problem, "editing clears it");
+    let Some(OnlineAction::Connect(link)) = press(&mut menu, OnlineInput::Quick) else {
+        panic!("the LAN's server dialled");
+    };
+    assert_eq!(link.server_url, "ws://192.168.1.20:47923");
 
     // While it connects the choices wait; Back gives up.
     menu.connecting(&lang);
@@ -284,9 +300,9 @@ fn the_online_screen_connects_only_a_link_with_no_problem() {
 #[test]
 fn the_code_is_typed_erased_turned_and_pasted() {
     let (rules, lang) = (rules(), english());
-    let mut menu = OnlineMenu::new("Ada");
+    let mut menu = OnlineMenu::new(SERVER, "Ada");
     let edit = |menu: &mut OnlineMenu, edit| {
-        menu.input(OnlineInput::Code(edit), SERVER, &rules, &lang);
+        menu.input(OnlineInput::Code(edit), &rules, &lang);
     };
     edit(&mut menu, CodeEdit::Paste(" ab-cd ".into()));
     assert_eq!(menu.code(), "ABCD");
@@ -307,12 +323,11 @@ fn the_code_is_typed_erased_turned_and_pasted() {
 #[test]
 fn a_session_ended_says_why_and_offers_its_room_back() {
     let (rules, lang) = (rules(), english());
-    let mut menu = OnlineMenu::new("Ada");
+    let mut menu = OnlineMenu::new(SERVER, "Ada");
     menu.open(&lang.t(online_link::LOST), "KXRT");
     assert!(menu.problem);
     assert_eq!(menu.code(), "KXRT");
-    let Some(OnlineAction::Connect(link)) = menu.input(OnlineInput::Rejoin, SERVER, &rules, &lang)
-    else {
+    let Some(OnlineAction::Connect(link)) = menu.input(OnlineInput::Rejoin, &rules, &lang) else {
         panic!("rejoined");
     };
     assert_eq!(link.room(), "KXRT");
