@@ -22,3 +22,4 @@ mod secure_draws;
 mod server_rules;
 mod timeline_stream;
 mod untrusted_peers;
+mod web_socket_rooms;
