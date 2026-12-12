@@ -4,6 +4,8 @@
 
 #![warn(missing_docs)]
 
+use std::sync::{Arc, Mutex, MutexGuard};
+
 /// A packet that has arrived: who sent it, and its bytes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Packet {
@@ -70,6 +72,75 @@ pub struct NoWire;
 
 impl Transport for NoWire {}
 
+/// A wire boxed as any of them: what a host holds when it does not care which.
+impl<T: Transport + ?Sized> Transport for Box<T> {
+    fn send(&mut self, peer: i32, bytes: &[u8]) {
+        (**self).send(peer, bytes);
+    }
+
+    fn receive(&mut self) -> Vec<Packet> {
+        (**self).receive()
+    }
+
+    fn instant(&self) -> bool {
+        (**self).instant()
+    }
+
+    fn opened(&mut self) -> Vec<i32> {
+        (**self).opened()
+    }
+
+    fn closed(&mut self) -> Vec<i32> {
+        (**self).closed()
+    }
+
+    fn close(&mut self, peer: i32) {
+        (**self).close(peer);
+    }
+
+    fn backlog(&self, peer: i32) -> usize {
+        (**self).backlog(peer)
+    }
+}
+
+/// One wire several hold, as C# shares a `Transport` by reference: a server's, read by its
+/// owner and sent through by each room's match, or a test's end it watches as the host uses it.
+impl<T: Transport + ?Sized> Transport for Arc<Mutex<T>> {
+    fn send(&mut self, peer: i32, bytes: &[u8]) {
+        held(self).send(peer, bytes);
+    }
+
+    fn receive(&mut self) -> Vec<Packet> {
+        held(self).receive()
+    }
+
+    fn instant(&self) -> bool {
+        held(self).instant()
+    }
+
+    fn opened(&mut self) -> Vec<i32> {
+        held(self).opened()
+    }
+
+    fn closed(&mut self) -> Vec<i32> {
+        held(self).closed()
+    }
+
+    fn close(&mut self, peer: i32) {
+        held(self).close(peer);
+    }
+
+    fn backlog(&self, peer: i32) -> usize {
+        held(self).backlog(peer)
+    }
+}
+
+/// A shared wire, locked; one a panicking holder left is still a wire.
+fn held<T: ?Sized>(wire: &Mutex<T>) -> MutexGuard<'_, T> {
+    wire.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,5 +154,29 @@ mod tests {
         assert!(wire.closed().is_empty());
         assert!(!wire.instant());
         assert_eq!(wire.backlog(1), 0);
+    }
+
+    /// A wire that keeps what it is sent.
+    #[derive(Default)]
+    struct Keeping(Vec<Packet>);
+
+    impl Transport for Keeping {
+        fn send(&mut self, peer: i32, bytes: &[u8]) {
+            self.0.push(Packet::new(peer, bytes.to_vec()));
+        }
+
+        fn receive(&mut self) -> Vec<Packet> {
+            std::mem::take(&mut self.0)
+        }
+    }
+
+    #[test]
+    fn a_shared_wire_is_one_wire() {
+        let wire: Arc<Mutex<dyn Transport + Send>> = Arc::new(Mutex::new(Keeping::default()));
+        let mut one: Box<dyn Transport + Send> = Box::new(Arc::clone(&wire));
+        let mut other = Arc::clone(&wire);
+        one.send(3, b"hi");
+        assert_eq!(other.receive(), vec![Packet::new(3, b"hi".to_vec())]);
+        assert!(one.receive().is_empty());
     }
 }
