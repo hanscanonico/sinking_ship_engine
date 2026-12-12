@@ -3,6 +3,8 @@
 //! authored in seconds and counted in the server's beats, a tick each; `data/net/server.json`.
 
 use crate::net_loaders::NetLoaders;
+use crate::wire_codec::WireCodec;
+use shoal_net::Limits;
 use sim::data::{DataError, DataFiles};
 use sim::ticks::Ticks;
 
@@ -32,6 +34,9 @@ pub struct ServerRules {
     /// waits between two (building a match stalls every room); past either, START is told BUSY.
     pub starts_per_second: i32,
     pub start_cooldown: f64,
+    /// Sinkings the server bakes at once, each on a thread of its own, those of rooms closed
+    /// mid-bake included: past it, START is told BUSY (ours, ADR 0118; 2 when the data has none).
+    pub max_bakes: i32,
     /// The largest packet a client may send; a larger one ends its connection.
     pub packet_bytes: i32,
     /// Packets a client may send in any one second of beats.
@@ -48,8 +53,8 @@ pub struct ServerRules {
     /// How long a player in a room may send neither an input nor a pong before it is gone and
     /// its seat a bot's (`load_timeout` while its match loads). At least two pings and a second.
     pub silence_timeout: f64,
-    /// How long a player may say nothing from its match's start to its first input, its client
-    /// building the match scene meanwhile (seconds on a slow machine). At least `silence_timeout`.
+    /// How long a player may say nothing from BEGIN to its first input, its client baking her
+    /// sinking and building the scene; the match waits for it so long. At least `silence_timeout`.
     pub load_timeout: f64,
     /// How long a quick game waits for more players once its first is aboard (QUICK), then
     /// starts with bots on the seats nobody holds (at once when it fills); again after each match.
@@ -61,11 +66,6 @@ pub struct ServerRules {
     pub ping_interval: f64,
     /// How often the server logs each room's tick time, round trips and bandwidth.
     pub log_interval: f64,
-    /// The sinking's timeline on its way to a room's players (`TimelineStream`, D11): each page
-    /// out this far in match time before the match first reads it, and beyond that no more than
-    /// this many bytes a beat, so the first minutes come before the countdown ends.
-    pub timeline_lead: f64,
-    pub timeline_bytes_per_beat: i32,
     /// Whether its rooms' matches sink on the match data's fast_clock rather than her paced
     /// clock: the server's to say, BEGIN telling each player (RoomServer.ConfigFor).
     pub fast: bool,
@@ -89,6 +89,7 @@ impl Default for ServerRules {
             attempt_refill: 0.0,
             starts_per_second: 0,
             start_cooldown: 0.0,
+            max_bakes: ServerRules::DEFAULT_MAX_BAKES,
             packet_bytes: 0,
             packets_per_second: 0,
             outbound_backlog: 0,
@@ -103,8 +104,6 @@ impl Default for ServerRules {
             refusal_linger: 0.0,
             ping_interval: 0.0,
             log_interval: 0.0,
-            timeline_lead: 0.0,
-            timeline_bytes_per_beat: 0,
             fast: false,
             bonuses: true,
         }
@@ -113,6 +112,9 @@ impl Default for ServerRules {
 
 impl ServerRules {
     pub const RULES_PATH: &'static str = "net/server.json";
+
+    /// The bakes at once of rules that do not say (the reference's: its server bakes on the beat).
+    pub const DEFAULT_MAX_BAKES: i32 = 2;
 
     /// The characters a display name may hold besides letters and digits.
     pub const NAME_PUNCTUATION: &'static str = " -_.'";
@@ -155,6 +157,20 @@ impl ServerRules {
         text.trim_matches(|letter: char| letter <= ' ').to_string()
     }
 
+    /// A server socket's buffers as its rules size them (the C# `WebSocketTransport.Listen`):
+    /// a second's packets unread at most, a way out of twice outbound_backlog, so a client that
+    /// stopped reading is dropped before it fills, and as many packets as hold the smallest.
+    pub fn limits(&self) -> Limits {
+        let count = |value: i32| usize::try_from(value).unwrap_or(0);
+        Limits::server(
+            count(self.packet_bytes),
+            count(self.packets_per_second),
+            count(self.outbound_backlog),
+            std::time::Duration::from_secs_f64(self.handshake_timeout.max(0.0)),
+            2 + WireCodec::HASH_BYTES,
+        )
+    }
+
     /// Seconds in server beats.
     pub fn beats(seconds: f64) -> i32 {
         Ticks::from_seconds(seconds)
@@ -174,10 +190,10 @@ impl ServerRules {
             ("name_length", self.name_length),
             ("room_attempts", self.room_attempts),
             ("starts_per_second", self.starts_per_second),
+            ("max_bakes", self.max_bakes),
             ("packet_bytes", self.packet_bytes),
             ("packets_per_second", self.packets_per_second),
             ("outbound_backlog", self.outbound_backlog),
-            ("timeline_bytes_per_beat", self.timeline_bytes_per_beat),
         ];
         for (key, value) in counts {
             if value < 1 {
@@ -199,7 +215,6 @@ impl ServerRules {
             ("refusal_linger", self.refusal_linger),
             ("ping_interval", self.ping_interval),
             ("log_interval", self.log_interval),
-            ("timeline_lead", self.timeline_lead),
         ];
         for (key, value) in times {
             if Self::beats(value) < 1 {

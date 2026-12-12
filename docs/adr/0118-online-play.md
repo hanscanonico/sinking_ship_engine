@@ -1,6 +1,6 @@
 # 0118 — Online play: the reference's server-authoritative net layer, ported
 
-Status: accepted (2026-12-12; the owner's decisions of a grilling session the same day)
+Status: accepted (2026-12-12; the owner's decisions of a grilling session the same day); amended 2026-12-12
 
 ## Context
 
@@ -72,6 +72,17 @@ How:
 - The client's TLS uses `rustls-graviola`'s pure-Rust crypto and the system's roots
   (`rustls-native-certs`): ring and aws-lc-rs need a C compiler, which the Windows toolchain
   (`gnullvm`) here does not have; `webpki-roots` is a licence `deny.toml` refuses.
+- The rooms' events are queues the caller drains (`RoomServer::take_events`: `Logged`,
+  `MatchFinished`; `RoomClient::take_events`: `Welcomed`, `Refused`, `RosterChanged`, `Began`,
+  `Closed`), in the order C# raises them. A server and a client share their wire as an
+  `Arc<Mutex<dyn Transport + Send>>`, the caller keeping its own clone to poll a socket.
+- `RoomServer` keeps what it is besides its rooms in a `Hall`, so a room and the rest are two
+  borrows; a connection names its room by code. Each room's match speaks a clone of the room
+  codec's `WireCodec` (C# shares one): its state is a cache, the bytes the same.
+- `SecureDraws` is in `game/net` (the C# socket package's), its bytes a closure a test replaces
+  for C#'s virtual `Bytes`; the socket's limits from a server's rules (C#'s `Listen(rules)`) are
+  `ServerRules::limits`. The rooms' fixture has one server end doing what both C# test
+  subclasses do (a stalled backlog, a spoilt digest: BEGIN's, here).
 - A client drops a snapshot holding a number for one of the sim's enums that names none
   (`match_client::readable`): C# casts it and plays on, where the sim's `from_dict` panics.
 
@@ -83,3 +94,29 @@ How:
   one a `to_dict` gains without its table is caught by the codec's round-trip test.
 - A change to the sim, the bots or the net rules that plays the same data differently bumps
   the codec's `SIM_BUILD`, so two builds that would not agree refuse each other.
+
+## Amendment (2026-12-12): each player bakes her sinking; the server off the beat
+
+The reference's server bakes the match's sinking and streams its timeline (TIMELINE, a page at a
+time, `timeline_lead` ahead of the tick); its client never bakes. Measured on the shipped rules,
+that stream cannot be whole by the countdown's end (90 ticks) on every ship: the titanic's
+timeline is 2.75 MB (337 beats at 8192 bytes a beat), the small titanic's 2.09 MB, and their
+pages (up to 298 KB, the freighter's 78 KB) are past the socket's limits (65,535 bytes in,
+131,072 out). The sim also holds a received timeline whole, so a client's sinking stopped
+where its pages stopped. So:
+
+1. A client bakes the match's sinking itself, as the offline game does, and plays only once
+   its timeline's digest is the one BEGIN carries; another is TIMELINE, the connection let go.
+   The sim's bake is its own deterministic code (the soak's digests of physical sinkings hold
+   on Windows and Linux alike). No timeline travels: TIMELINE's kind number stays reserved,
+   `timeline_lead` and `timeline_bytes_per_beat` are gone (skipped in the reference's data).
+   `RoomClient` runs `bake_per_poll` steps a `poll` (all of them by default; a scene spreads
+   them, its progress in `baking`).
+2. The server bakes off the beat, on a thread per room (`room::Baking`), so no room's beat waits
+   on another's bake (a titanic's takes seconds): the room is `Starting`, its roster as it
+   waits, and sends BEGIN once baked. At most `max_bakes` (2) at once, those of rooms closed
+   mid-bake included; past it, or with no thread to be had, START is BUSY. A bake that panics
+   closes its room alone. `bake_on_the_beat` waits for each, for tests and tools.
+3. A match steps once every player in it has sent a frame, or load_timeout after BEGIN, so a
+   player baking slowly plays from the countdown's first tick; one still loading then is let
+   go (its seat a bot's), so no client holds every match it is in for load_timeout.

@@ -1,10 +1,10 @@
 //! The room protocol (SH12; the Unity port's `RoomCodec`), in packets opened as every other
 //! (`WireCodec`): HELLO, CREATE, JOIN, START, WATCH, QUICK and LEAVE from a client; WELCOME,
-//! REFUSED, ROSTER, BEGIN and TIMELINE from the server; PING and PONG time the round trip.
+//! REFUSED, ROSTER and BEGIN from the server; PING and PONG time the round trip.
 
 // BEGIN carries the match's seed, its seat count, the client's seat (none for a watcher), its
 // pace and bonuses (the server's to say: ServerRules) and the digest of the sinking's timeline,
-// which follows a TIMELINE packet a section, its header first (SinkTimeline, D11).
+// which the client bakes and checks. No TIMELINE goes (ADR 0118): one is read as no message.
 
 // Every packet is read as hostile, the server's too: `decode` answers `None` for anything that
 // is not exactly one message of this protocol and match, text travels as printable ASCII only,
@@ -16,7 +16,7 @@ use crate::wire_codec::{Kind, Reader, WireCodec, Writer};
 
 /// Why the server refused a client something. `Version` to `Timeline` end the connection
 /// (`ends_connection`); the rest leave the client where it was, but `ServerFull` before WELCOME.
-/// `Timeline` is the client's own: the server's timeline was not what its digest said.
+/// `Timeline` is the client's own: the sinking it baked was not what BEGIN's digest said.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(i32)]
 pub enum Refusal {
@@ -49,11 +49,9 @@ pub struct Message {
     pub kind: Kind,
     /// HELLO's display name; JOIN's code as typed; BEGIN's timeline digest, hex, "" for none.
     pub text: String,
-    /// REFUSED's reason, BEGIN's seed, PING's and PONG's stamp, TIMELINE's section, and WATCH's
-    /// word: 1 to watch, 0 to play.
+    /// REFUSED's reason, BEGIN's seed, PING's and PONG's stamp, and WATCH's word: 1 to watch,
+    /// 0 to play.
     pub value: i64,
-    /// TIMELINE's section's bytes.
-    pub bytes: Vec<u8>,
     /// BEGIN's seat count, and the seat it gives the client: -1 for none, a watcher's.
     pub seats: i32,
     pub seat: i32,
@@ -70,7 +68,6 @@ impl Message {
             kind: message_kind,
             text: String::new(),
             value: 0,
-            bytes: Vec::new(),
             seats: 0,
             seat: -1,
             fast: false,
@@ -228,15 +225,6 @@ impl RoomCodec {
         output.into_data()
     }
 
-    /// A section of the sinking's timeline (0 its header) and its bytes.
-    pub fn encode_timeline(&self, section: i32, bytes: &[u8]) -> Vec<u8> {
-        let mut output = self.wire.header(Kind::Timeline);
-        output.put_u32(i64::from(section));
-        output.put_u32(bytes.len() as i64);
-        output.put_data(bytes);
-        output.into_data()
-    }
-
     pub fn encode_roster(&self, roster: &RoomRoster) -> Vec<u8> {
         let mut output = self.wire.header(Kind::Roster);
         Self::put_text(&mut output, &roster.code);
@@ -301,11 +289,7 @@ impl RoomCodec {
                     return None;
                 }
             }
-            Kind::Timeline => {
-                message.value = reader.u32();
-                let count = reader.u32();
-                message.bytes = reader.bytes(count);
-            }
+            Kind::Timeline => return None,
             Kind::Roster => message.roster = Some(Self::read_roster(&mut reader)),
             Kind::Welcome | Kind::Create | Kind::Leave | Kind::Start | Kind::Quick => {}
         }

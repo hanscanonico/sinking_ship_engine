@@ -11,7 +11,15 @@ mod served_match;
 mod snapshot_fields;
 mod wire_codec;
 
-// The room layer's rules and wire.
+// The room layer: its rules and wire, its rooms, the server and a player's client.
+mod baked_sinking;
+mod handshake;
+mod quick_games;
 mod room_codec;
+mod room_fixtures;
+mod room_log;
+mod rooms;
+mod secure_draws;
 mod server_rules;
-mod timeline_stream;
+mod untrusted_peers;
+mod web_socket_rooms;

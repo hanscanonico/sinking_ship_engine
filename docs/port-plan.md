@@ -17,10 +17,7 @@ What still holds when a C# file is ported or brought up to date (with `docs/port
 - Test helpers (`TestData.cs` and its friends) live in `game/sim/tests/common/`, a file per
   domain (`sinking.rs`, `deck.rs`, `bots.rs`, …), each with one `pub mod` line in `mod.rs`.
 - A class's `Problems()` (validation) is ported with the class.
-- `Net/` is not ported (no online play, ADR 0001 §8). Tests that touch its types were ported
-  without those cases (ContactWatchTests, SnapshotFieldsTests, QuickGamesTests in part); the
-  Net-only ones were skipped: HandshakeTests, HostTests, LoopbackTests, PredictionTests,
-  RoomFixtures, RoomLogTests, RoomsTests, SecureDrawsTests, ServerLoopTests, ServerRulesTests,
-  TimelineStreamTests, UntrustedPeersTests, WebSocketTransportTests, WireCodecTests.
+- `Net/` is ported into `game/net` (ADR 0118; `docs/porting.md`, "Net"), its tests with it.
+  `TimelineStream` is not: a client bakes the sinking itself and checks its digest (ADR 0118).
 - The bot's world stays `Send`: one world per bot, shared data only through `Arc`
   (`sim-architecture.md`).

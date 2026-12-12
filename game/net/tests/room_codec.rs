@@ -1,17 +1,17 @@
 //! The room protocol's packets (SH12), from the Unity port's UntrustedPeersTests (its codec's
-//! cases: forged and impossible packets are nothing) and our own round trips. The C# codec's
-//! hash is RoomServer.DataHash, not yet ported: any hash serves the codec alike.
+//! cases: forged and impossible packets are nothing; the rest are `untrusted_peers`) and our own
+//! round trips, in the codec of the default match's `RoomServer::data_hash`.
 
 use net::room_codec::Message;
 use net::room_roster::Player;
 use net::wire_codec::Kind;
-use net::{Refusal, RoomCodec, RoomRoster, WireCodec};
+use net::{Refusal, RoomCodec, RoomRoster, RoomServer, WireCodec};
 use sim::sim_rng::SimRng;
-
-const HASH: &str = "0123456789abcdef";
+use std::sync::Arc;
 
 fn default_codec() -> RoomCodec {
-    RoomCodec::new(HASH)
+    let rules = Arc::new(crate::room_fixtures::default_rules());
+    RoomCodec::new(&RoomServer::data_hash(&rules, &crate::room_fixtures::net()))
 }
 
 fn one_player() -> RoomRoster {
@@ -276,11 +276,15 @@ fn every_message_round_trips() {
         (0xFFFF_FFFF, 4, 3, true, false, String::new()),
         "no digest for a match with none"
     );
-    let page: Vec<u8> = (0..=255).collect();
-    let timeline = decoded(&codec, &codec.encode_timeline(5, &page));
+    // The reference's TIMELINE, a section and its bytes behind its kind, is no message here.
+    let mut timeline = codec.wire.header(Kind::Timeline);
+    timeline.put_u32(5);
+    timeline.put_u32(1);
+    timeline.put_u8(7);
     assert_eq!(
-        (timeline.kind, timeline.value, timeline.bytes),
-        (Kind::Timeline, 5, page)
+        codec.decode(&timeline.into_data()),
+        None,
+        "TIMELINE is read as none"
     );
     let mut roster = one_player();
     roster.playing = true;
