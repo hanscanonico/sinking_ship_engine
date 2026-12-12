@@ -1,6 +1,6 @@
 # 0120 — Online play in the client: one session across the screens, the server's match stepped as ours
 
-Status: accepted (2026-12-12); amended 2026-12-12
+Status: accepted (2026-12-12); amended 2026-12-12 twice
 
 ## Context
 
@@ -62,3 +62,22 @@ Over ADR 0118's second amendment (protocol 14, the host's choices in CHOICES, RO
   room holds the seats chosen, its bots in those nobody plays.
 - A room's match is drawn in the time of day its host chose (`RoomClient::played`), over the
   player's own setting and `--time`; the player's own comes back when the match ends.
+
+## Amendment (2026-12-12): reviews of the first playtest
+
+- Item 5 revises ADR 0118 item 9: an online match is not recorded yet.
+- A room's time of day holds for the whole match, whatever settings are applied, and only an
+  online match's end gives the player's own back. An online match runs at 1x whatever
+  `--speed` asks (ADR 0118 item 6), logged once.
+- Away is said only when this game's own frames stalled past the server's silence_timeout
+  within 3 s of the drop (OnlineSession's AwayGraceMs). Otherwise a TIMEOUT is its own refusal
+  and a drop is Lost.
+- Bad online data (server or net rules) costs online play only: the Online screen says so, and
+  the offline game is as before. The net rules and the bots' profiles are read once, and the
+  host's fields are the main menu's, copied, with no file read per roster.
+- The Online screen has a server field (OnlineMenu's), kept in the settings (`serverUrl`, ""
+  for the rules' `default_server_url`), so LAN play needs no `--server`.
+- Online the key help says the pause key opens the menu, as nothing pauses.
+- No Copy code on the room screen, and no paste from the clipboard into the code's slots. No
+  clipboard crate is in the tree, and winit 0.30 has none. arboard's Windows backend
+  (clipboard-win) is BSL-1.0, which `deny.toml` does not allow.
