@@ -1,6 +1,6 @@
 //! What the knockout feed says (the Unity game's FeedText; the Godot game's KnockoutFeed.feed_line
 //! and its bonus lines): a line for a seat going out, for a bonus coming, taken, knocked loose or
-//! dropped (ADR 0105); "You" for the own seat.
+//! dropped (ADR 0105), for a tackle, a kick or a pull (ADR 0112); "You" for the own seat.
 
 use sim::bonus_kind::BonusKind;
 use sim::player_state::Cause;
@@ -129,5 +129,43 @@ pub fn dropped(
         f!(lang, "You dropped %s", title)
     } else {
         f!(lang, "%s dropped %s", &names[seat as usize], title)
+    }
+}
+
+/// A slide tackle that knocked `seat` over, `by` the tackler (ADR 0109); "You" for the own seat.
+pub fn tackled(lang: &Language, names: &[String], seat: i32, by: i32, own_seat: i32) -> String {
+    let name = |seat: i32| names[seat as usize].as_str();
+    if seat == own_seat {
+        f!(lang, "%s slide-tackled you", name(by))
+    } else if by == own_seat {
+        f!(lang, "You slide-tackled %s", name(seat))
+    } else {
+        f!(lang, "%s slide-tackled %s", name(by), name(seat))
+    }
+}
+
+/// A shove from a braced stance that landed as a kick, `kicker`'s on `hit`; "You" for the own
+/// seat.
+pub fn kicked(lang: &Language, names: &[String], kicker: i32, hit: i32, own_seat: i32) -> String {
+    let name = |seat: i32| names[seat as usize].as_str();
+    if hit == own_seat {
+        f!(lang, "%s kicked you", name(kicker))
+    } else if kicker == own_seat {
+        f!(lang, "You kicked %s", name(hit))
+    } else {
+        f!(lang, "%s kicked %s", name(kicker), name(hit))
+    }
+}
+
+/// A swimmer's shove that pulled `seat` toward the sea, `by` the swimmer (Undertow); "You" for
+/// the own seat.
+pub fn pulled_in(lang: &Language, names: &[String], seat: i32, by: i32, own_seat: i32) -> String {
+    let name = |seat: i32| names[seat as usize].as_str();
+    if seat == own_seat {
+        f!(lang, "%s dragged you toward the sea", name(by))
+    } else if by == own_seat {
+        f!(lang, "You dragged %s toward the sea", name(seat))
+    } else {
+        f!(lang, "%s dragged %s toward the sea", name(by), name(seat))
     }
 }

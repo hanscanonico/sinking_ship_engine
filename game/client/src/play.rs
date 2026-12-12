@@ -268,6 +268,18 @@ impl Play {
         }
     }
 
+    /// What the Finder of the seat looked through shows this frame (ADR 0112), the bonuses as
+    /// her sinking drew them; none flying free or holding none.
+    pub fn finder_seen(&self) -> Option<crate::finder::FinderSeen> {
+        let game = self.view.game.as_ref()?;
+        let drawn = self
+            .her
+            .sinking
+            .as_ref()
+            .map_or(&[][..], |view| &view.show.scene.frame.bonuses[..]);
+        crate::finder::seen(game, self.view.alpha, self.view.eyes(), drawn, &self.camera)
+    }
+
     /// Her lamps on a tick of her match.
     pub fn light_lamps(&mut self) {
         if let Some(game) = &self.view.game {
@@ -764,6 +776,7 @@ impl Game for Play {
             spray.show(r, &grains);
         }
         let posed = clock.elapsed();
+        let finder = self.finder_seen();
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
         let heard = overlay::Heard::of(input);
         let view = overlay::View {
@@ -771,6 +784,7 @@ impl Game for Play {
             shown: self.view.game.as_ref(),
             heard: &heard,
             fps: Some(self.counted.fps),
+            finder: finder.as_ref(),
         };
         let mut presses = Vec::new();
         self.counted.shown += 1;

@@ -29,6 +29,7 @@
 //! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
 //! | `monkey [SEED]` / `monkey off` | random presses of what the UI shows (never Quit, nor the window's mode) and random keys, every 0.3 to 1 s, from a seed: the screens' flow shaken for crashes and dead ends |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
+//! | `give KIND [N] [SEAT]` | N bonuses of a kind (its title, `finder`, `heavy_hands`…, or its number) put in a seat's hands, the local seat's unless said; the replay does not hold them |
 //! | `quit` | the game ends |
 //!
 //! A key, a click and a shot each end their frame's commands: the rest run on the next.
@@ -81,7 +82,23 @@ enum Command {
     Monkey(Option<u64>),
     /// The nearest dry seat on the same piece of her chased and shoved (true), or not.
     Fight(bool),
+    /// So many bonuses of a kind, by its name or number, given a seat (the local one if none).
+    Give(String, i32, Option<i32>),
     Quit,
+}
+
+/// A kind of bonus by a script's name for it: its number, or its title any case with `_` for
+/// its spaces (`heavy_hands`, `Finder`).
+fn kind_named(kinds: &[std::sync::Arc<sim::bonus_kind::BonusKind>], name: &str) -> Option<i32> {
+    if let Ok(at) = name.parse::<usize>() {
+        return (at < kinds.len()).then_some(at as i32);
+    }
+    let plain = |words: &str| words.trim().to_ascii_lowercase().replace([' ', '-'], "_");
+    let wanted = plain(name);
+    kinds
+        .iter()
+        .position(|kind| plain(&kind.title) == wanted)
+        .map(|at| at as i32)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -232,6 +249,11 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                     _ => Command::Chaos(Some(num(0).map_or(1, |n| n as u64))),
                 }),
                 "previous" => push(Command::Cycle(-1)),
+                "give" => push(Command::Give(
+                    rest.first().ok_or_else(|| bad("which kind?"))?.to_string(),
+                    num(1).map_or(1, |n| n.max(1.0) as i32),
+                    num(2).ok().map(|seat| seat as i32),
+                )),
                 "quit" => push(Command::Quit),
                 _ => return Err(bad("no such command")),
             }
@@ -606,6 +628,35 @@ impl Playtest {
                         .collect::<Vec<_>>()
                         .join(" | ");
                     self.event(seconds, "labels", &all);
+                }
+                Command::Give(name, count, to) => {
+                    let kinds = game.and_then(|g| g.now.bonuses.as_deref());
+                    let kind = kinds.and_then(|rules| kind_named(&rules.kinds, &name));
+                    let to = to.or(game.map(|g| {
+                        if g.local_seat >= 0 {
+                            g.local_seat
+                        } else {
+                            g.now.eyes
+                        }
+                    }));
+                    let what = match (kind, to) {
+                        (Some(kind), Some(to)) => {
+                            let gift = crate::match_loop::Gift {
+                                seat: to,
+                                kind,
+                                count,
+                            };
+                            let mut given = false;
+                            seat(&mut |w| given = w.give(gift));
+                            if given {
+                                format!("{count} × {name} to seat {to}")
+                            } else {
+                                format!("{name}: sixteen gifts wait already")
+                            }
+                        }
+                        _ => format!("no kind {name:?} or no seat in this match"),
+                    };
+                    self.event(seconds, "give", &what);
                 }
                 Command::Fight(on) => {
                     self.fight = on.then_some((-1, f64::NEG_INFINITY));
@@ -1052,6 +1103,39 @@ mod tests {
                 (2.5, &Command::Release(InputFrame::JUMP)),
             ]
         );
+    }
+
+    #[test]
+    fn a_gift_names_its_kind_its_count_and_its_seat() {
+        let steps = parse("give finder 3; give heavy_hands 1 4\ngive 2").expect("a script");
+        let commands: Vec<&Command> = steps.iter().map(|s| &s.command).collect();
+        assert_eq!(
+            commands,
+            [
+                &Command::Give("finder".into(), 3, None),
+                &Command::Give("heavy_hands".into(), 1, Some(4)),
+                &Command::Give("2".into(), 1, None),
+            ]
+        );
+        assert!(parse("give").is_err(), "which kind?");
+
+        let titled = |title: &str| {
+            std::sync::Arc::new(sim::bonus_kind::BonusKind {
+                title: title.into(),
+                ..Default::default()
+            })
+        };
+        let kinds = [
+            titled("Double life"),
+            titled("Heavy hands"),
+            titled("Finder"),
+        ];
+        assert_eq!(kind_named(&kinds, "finder"), Some(2));
+        assert_eq!(kind_named(&kinds, "heavy_hands"), Some(1));
+        assert_eq!(kind_named(&kinds, "Double-life"), Some(0));
+        assert_eq!(kind_named(&kinds, "0"), Some(0));
+        assert_eq!(kind_named(&kinds, "3"), None);
+        assert_eq!(kind_named(&kinds, "sprint"), None);
     }
 
     #[test]

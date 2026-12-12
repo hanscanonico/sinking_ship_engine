@@ -104,6 +104,8 @@ pub struct View<'a> {
     pub heard: &'a Heard,
     /// The frame rate, for the readout where the settings show it.
     pub fps: Option<f32>,
+    /// What the Finder of the seat looked through shows (ADR 0112), if it holds one.
+    pub finder: Option<&'a crate::finder::FinderSeen>,
 }
 
 /// Which screen holds the focus, so a newly opened one gives it to its first button.
@@ -179,13 +181,19 @@ impl Overlay {
 
     /// The HUD and the feed of a match shown, over the frame, and no screen (a shot).
     #[cfg(feature = "dev")]
-    pub fn draw(&mut self, target: &mut OverlayTarget, shown: Option<&Shown>) {
+    pub fn draw(
+        &mut self,
+        target: &mut OverlayTarget,
+        shown: Option<&Shown>,
+        finder: Option<&crate::finder::FinderSeen>,
+    ) {
         let heard = Heard::default();
         let view = View {
             flow: None,
             shown,
             heard: &heard,
             fps: None,
+            finder,
         };
         self.screens(target, &view);
     }
@@ -279,6 +287,10 @@ impl Overlay {
         // The match's HUD and feed, under every screen of it.
         if let Some(shown) = view.shown {
             if view.flow.is_none_or(Flow::in_match) {
+                if let Some(finder) = view.finder {
+                    let marks = finder.marks(glam::Vec2::new(screen.w, screen.h));
+                    hud::draw_finder(&mut ui, look, &marks, &finder.bonuses.kinds);
+                }
                 if let Some(model) = &shown.now.hud {
                     hud::draw_hud(&mut ui, look, model, self.veils.as_ref());
                 }
@@ -551,6 +563,7 @@ mod tests {
                 shown: None,
                 heard,
                 fps: Some(60.0),
+                finder: None,
             },
         )
     }
@@ -756,6 +769,7 @@ mod tests {
                     shown: Some(&shown),
                     heard,
                     fps: None,
+                    finder: None,
                 },
             );
             for press in presses {
@@ -919,6 +933,7 @@ mod tests {
                     shown: Some(&shown),
                     heard,
                     fps: None,
+                    finder: None,
                 },
             )
         };

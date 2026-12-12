@@ -2,7 +2,7 @@
 //! speed lines, a band round the chest per bonus; its own seeded particles. A person's holder
 //! has a body's axes (ahead +X, up +Y, right +Z); a seat's own arms' holder has the eye's.
 
-use crate::charge_look;
+use crate::charge_look::{self, Band};
 use crate::maths::{lerp_colour, linear, Draws};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::player_state::PlayerAction;
@@ -59,6 +59,10 @@ pub(crate) const BAND_FRONT: f32 = 0.155;
 pub(crate) const BAND_THICK: f32 = 0.016;
 pub(crate) const BAND_DEEP: f32 = 0.055;
 pub const BAND_GLOW: f32 = 40.0;
+/// Many kinds worn: the lowest share up the spine a band may sit at, and how much of the room
+/// between two bands' middles one may fill, so every kind shows apart (ADR 0112).
+pub(crate) const BAND_LOWEST: f32 = 0.08;
+pub(crate) const BAND_FILL: f32 = 0.85;
 const BAND_SEGMENTS: usize = 40;
 
 /// The most sparks and lines in the air at once.
@@ -138,7 +142,7 @@ pub struct SeatCharge {
     lines_owed: f32,
     next: usize,
     flowing: bool,
-    worn: Vec<i32>,
+    worn: Vec<Band>,
 
     /// The sparks and the lines in the air, in the holder's space.
     pub sparks: Vec<Particle>,
@@ -201,8 +205,8 @@ impl SeatCharge {
             * (HANDS_BRIGHT * self.hands_glow())
     }
 
-    /// The kinds of the bands worn now, in order down the chest.
-    pub fn bands(&self) -> &[i32] {
+    /// The bands worn now, in order down the chest: each its kind and copies.
+    pub fn bands(&self) -> &[Band] {
         &self.worn
     }
 
@@ -269,9 +273,9 @@ impl SeatCharge {
         self.action = PlayerAction::Idle;
     }
 
-    /// Wears a band round the chest for each kind of bonus a seat has (`charge_look::bands`);
-    /// the bands of kinds no longer held come off. Their colours are their kinds' marks
-    /// (`band_colours`).
+    /// Wears a band round the chest for each kind of bonus a seat has, deeper for its copies
+    /// (`charge_look::bands`); the bands of kinds no longer held come off. Their colours are
+    /// their kinds' marks (`band_colours`).
     pub fn wear(&mut self, held: impl IntoIterator<Item = i32>) {
         self.worn = charge_look::bands(held);
     }
@@ -371,8 +375,8 @@ impl SeatCharge {
     }
 
     /// Hangs each band worn round the body as posed now: up the hips-to-neck line as far as a
-    /// chest is, square to it and facing `ahead`, so it stays round the chest of a body bent,
-    /// crawling or swimming. Transforms of `band_mesh` in the points' space; `scale` is height.
+    /// chest is (`band_rows`), square to it and facing `ahead`, so it stays round the chest of a
+    /// body bent, crawling or swimming. Transforms of `band_mesh` in the points' space.
     pub fn hang(&self, hips: Vec3, neck: Vec3, ahead: Vec3, scale: f32) -> Vec<Mat4> {
         let up = neck - hips;
         if self.worn.is_empty() || up.length_squared() < 1e-6 {
@@ -390,13 +394,58 @@ impl SeatCharge {
         let forward = side.cross(along);
         let turn = Quat::from_mat3(&Mat3::from_cols(side, along, forward));
         let before = forward * (BAND_AHEAD * scale);
-        (0..self.worn.len())
-            .map(|at| {
-                let middle = hips + (neck - hips) * (BAND_AT - (BAND_STEP * at as f32));
-                Mat4::from_rotation_translation(turn, middle + before)
+        let depths: Vec<f32> = self.worn.iter().map(Band::depth).collect();
+        band_rows(&depths, up.length())
+            .into_iter()
+            .map(|(share, deep)| {
+                let middle = hips + up * share;
+                Mat4::from_scale_rotation_translation(
+                    Vec3::new(1.0, deep, 1.0),
+                    turn,
+                    middle + before,
+                )
             })
             .collect()
     }
+}
+
+/// Where each band sits up a spine `spine` long (a share of hips to neck), and how deep it is
+/// drawn (times BAND_DEEP) for its `depths`: BAND_STEP apart where they fit, as Unity's; closer
+/// to BAND_LOWEST for more; past that all thinner alike, so none touch and copies still show.
+pub fn band_rows(depths: &[f32], spine: f32) -> Vec<(f32, f32)> {
+    let Some(&first) = depths.first() else {
+        return Vec::new();
+    };
+
+    // The room each pair of neighbours needs between their middles, in metres.
+    let needs: Vec<f32> = depths
+        .windows(2)
+        .map(|pair| (pair[0] + pair[1]) * 0.5 * BAND_DEEP / BAND_FILL)
+        .collect();
+    let room = (BAND_AT - BAND_LOWEST) * spine.max(1e-3);
+    let needed: f32 = needs.iter().sum();
+    let (gaps, fit): (Vec<f32>, f32) = if needed > room {
+        let fit = room / needed;
+        (needs.iter().map(|need| need * fit).collect(), fit)
+    } else {
+        let stepped: Vec<f32> = needs
+            .iter()
+            .map(|need| need.max(BAND_STEP * spine))
+            .collect();
+        if stepped.iter().sum::<f32>() <= room {
+            (stepped, 1.0)
+        } else {
+            let spare = (room - needed) / needs.len() as f32;
+            (needs.iter().map(|need| need + spare).collect(), 1.0)
+        }
+    };
+    let mut share = BAND_AT;
+    let mut rows = vec![(share, first * fit)];
+    for (gap, depth) in gaps.iter().zip(&depths[1..]) {
+        share -= gap / spine.max(1e-3);
+        rows.push((share, depth * fit));
+    }
+    rows
 }
 
 /// The colour a band of a bonus kind's mark is drawn in, and the emissive colour it gives off.
@@ -573,15 +622,44 @@ mod tests {
     }
 
     #[test]
-    fn a_seat_wears_a_band_a_kind_at_most_three() {
+    fn a_seat_wears_a_band_every_kind_deeper_for_its_copies() {
         let mut charge = SeatCharge::new(false, 0);
         charge.wear([2, 2, 0, 1, 3]);
-        assert_eq!(charge.bands(), &[2, 0, 1]);
+        let kinds: Vec<i32> = charge.bands().iter().map(|band| band.kind).collect();
+        assert_eq!(kinds, [2, 0, 1, 3]);
+        assert_eq!(charge.bands()[0].copies, 2);
         let hung = charge.hang(Vec3::ZERO, Vec3::Y, Vec3::X, 1.0);
-        assert_eq!(hung.len(), 3);
+        assert_eq!(hung.len(), 4);
         let top = hung[0].w_axis.truncate();
         assert!((top - Vec3::new(BAND_AHEAD, BAND_AT, 0.0)).length() < 1e-5);
         assert!(hung[1].w_axis.y < top.y, "each next one under the last");
+        let deep = |at: usize| hung[at].y_axis.length();
+        assert!(deep(0) > deep(1) * 1.4, "two copies drawn deeper than one");
+    }
+
+    #[test]
+    fn three_bands_lie_as_they_did_and_eleven_fit_the_chest_apart() {
+        let three = band_rows(&[1.0; 3], 0.5);
+        for (at, (share, deep)) in three.iter().enumerate() {
+            assert!((share - (BAND_AT - BAND_STEP * at as f32)).abs() < 1e-6);
+            assert_eq!(*deep, 1.0, "room enough: as Unity's");
+        }
+
+        let eleven = band_rows(&[1.0; 11], 0.5);
+        assert!(
+            (eleven[10].0 - BAND_LOWEST).abs() < 1e-5,
+            "the last at the lowest"
+        );
+        let gap = (eleven[0].0 - eleven[1].0) * 0.5;
+        for pair in eleven.windows(2) {
+            let (upper, lower) = (pair[0], pair[1]);
+            let reach = (upper.1 + lower.1) * 0.5 * BAND_DEEP;
+            assert!(reach < gap, "no two touch: {reach} of {gap} m");
+        }
+
+        let mixed = band_rows(&[3.0, 1.0, 1.0, 1.0, 1.0, 1.0], 0.5);
+        assert!(mixed[0].1 > mixed[1].1 * 2.9, "the copies still show");
+        assert!(band_rows(&[], 0.5).is_empty());
     }
 
     #[test]

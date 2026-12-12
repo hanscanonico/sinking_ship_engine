@@ -44,9 +44,12 @@
 //! ```
 //! Give a screen's first button the focus as it opens (`menus::first_focus`) so keys work at once.
 
+use drawing::finder_marks::FinderMarks;
 use shell::knockout_feed::FeedLine;
 use shell::match_hud::{self, colours, Badge, HudModel, Readouts, Veil};
 use shoal_ui::{Align, Color, Rect, TextStyle, Ui, VAlign, Vec2};
+use sim::bonus_kind::BonusKind;
+use std::sync::Arc;
 
 use crate::ui_look::{color, pack, UiLook, HUD_PLATE, WARN};
 
@@ -526,36 +529,139 @@ fn crosshair(ui: &mut Ui, c: Vec2, lit: bool) {
 
 /// The badges' row width: a disc each, its tally, and the gaps (MatchHud.DrawBadges).
 fn badges_width(badges: &[Badge]) -> f32 {
-    const R: f32 = 13.0;
-    let mut x = 0.0;
-    for b in badges {
-        x += R * 2.0;
-        if b.count > 1 {
-            x += 4.0 + b.count as f32 * 5.0;
-        }
-        x += 10.0;
-    }
-    x
+    row_width(&held_of(badges), BADGE_R, i32::MAX)
 }
 
 /// The bonuses held as badges, a run of one kind one badge with tally strokes for its count.
 fn draw_badges(ui: &mut Ui, badges: &[Badge], left_mid: Vec2) {
-    const R: f32 = 13.0;
-    let mut x = left_mid.x + R;
+    draw_row(ui, &held_of(badges), left_mid, BADGE_R, i32::MAX);
+}
+
+/// The HUD's own badges' radius; a row's gaps and tallies are drawn to its scale.
+const BADGE_R: f32 = 13.0;
+
+fn held_of(badges: &[Badge]) -> Vec<(&BonusKind, i32)> {
+    badges.iter().map(|b| (&*b.kind, b.count)).collect()
+}
+
+/// A row of badges' width at a radius, its trailing gap with it: a disc a kind, at most
+/// `most` tally strokes for its count past one.
+fn row_width(held: &[(&BonusKind, i32)], r: f32, most: i32) -> f32 {
+    let k = r / BADGE_R;
+    held.iter()
+        .map(|&(_, count)| {
+            let tally = if count > 1 {
+                (4.0 + count.min(most) as f32 * 5.0) * k
+            } else {
+                0.0
+            };
+            r * 2.0 + tally + 10.0 * k
+        })
+        .sum()
+}
+
+/// A row of badges from its left end's middle, each its kind's icon in its mark, with tally
+/// strokes for its count (at most `most`), at a radius.
+fn draw_row(ui: &mut Ui, held: &[(&BonusKind, i32)], left_mid: Vec2, r: f32, most: i32) {
+    let k = r / BADGE_R;
+    let mut x = left_mid.x + r;
     let y = left_mid.y;
-    for b in badges {
-        let m = b.kind.mark;
-        let mark = color([m.x as f32, m.y as f32, m.z as f32, m.w as f32]);
-        badge(ui, &b.kind.icon, Vec2::new(x, y), R, mark);
-        x += R;
-        if b.count > 1 {
-            for tally in 0..b.count {
-                let tx = x + 4.0 + tally as f32 * 5.0;
-                ui.line(Vec2::new(tx, y - 7.0), Vec2::new(tx, y + 7.0), 2.0, mark);
+    for &(kind, count) in held {
+        let mark = mark_of(kind);
+        badge(ui, &kind.icon, Vec2::new(x, y), r, mark);
+        x += r;
+        if count > 1 {
+            let shown = count.min(most);
+            for tally in 0..shown {
+                let tx = x + (4.0 + tally as f32 * 5.0) * k;
+                ui.line(
+                    Vec2::new(tx, y - 7.0 * k),
+                    Vec2::new(tx, y + 7.0 * k),
+                    2.0 * k,
+                    mark,
+                );
             }
-            x += 4.0 + b.count as f32 * 5.0;
+            x += (4.0 + shown as f32 * 5.0) * k;
         }
-        x += 10.0 + R;
+        x += 10.0 * k + r;
+    }
+}
+
+/// A kind's mark as the UI's colour.
+fn mark_of(kind: &BonusKind) -> Color {
+    let m = kind.mark;
+    color([m.x as f32, m.y as f32, m.z as f32, m.w as f32])
+}
+
+/// The Finder's marks (ADR 0112), drawn under every screen: over each other seat near enough a
+/// row of badges of what it carries; at each bonus it points to, the kind's badge, a chevron
+/// down at it and how far; for one out of view, the badge at the screen's edge pointing to it.
+pub fn draw_finder(ui: &mut Ui, look: &UiLook, marks: &FinderMarks, kinds: &[Arc<BonusKind>]) {
+    const MOST_TALLIES: i32 = 5;
+    const ROW_R: f32 = 10.0;
+    for row in &marks.rows {
+        let held: Vec<(&BonusKind, i32)> = row
+            .bands
+            .iter()
+            .filter_map(|band| {
+                let kind = usize::try_from(band.kind)
+                    .ok()
+                    .and_then(|at| kinds.get(at))?;
+                Some((&**kind, band.copies as i32))
+            })
+            .collect();
+        let r = ROW_R * row.shrink;
+        let k = r / BADGE_R;
+        let wide = row_width(&held, r, MOST_TALLIES) - 10.0 * k;
+        let left_mid = Vec2::new(row.at.x - wide * 0.5, row.at.y - r);
+        ui.rect(
+            Rect::new(
+                left_mid.x - 4.0,
+                left_mid.y - r - 3.0,
+                wide + 8.0,
+                r * 2.0 + 6.0,
+            ),
+            HUD_PLATE,
+            r,
+        );
+        draw_row(ui, &held, left_mid, r, MOST_TALLIES);
+    }
+
+    const ARROW_R: f32 = 12.0;
+    let ink = color(colours::INK);
+    let words = look.hud(14.0, true);
+    for arrow in &marks.arrows {
+        let Some(kind) = kinds.get(arrow.kind) else {
+            continue;
+        };
+        let mark = mark_of(kind);
+        let far = format!("{:.0} m", arrow.distance);
+        let size = ui.measure(&far, &words, None);
+        let (centre, head, label) = match arrow.toward {
+            None => {
+                // Over the bonus: its badge, a chevron down at it, how far beside the badge.
+                let centre = arrow.at - Vec2::new(0.0, ARROW_R + 22.0);
+                let tip = arrow.at - Vec2::new(0.0, 6.0);
+                let head = [tip + Vec2::new(-7.0, -8.0), tip, tip + Vec2::new(7.0, -8.0)];
+                let label = centre + Vec2::new(ARROW_R + 6.0, -size.y * 0.5);
+                (centre, head, label)
+            }
+            Some(toward) => {
+                // At the edge: its badge, a chevron beyond it the way to turn, how far inside it.
+                let centre = arrow.at;
+                let across = Vec2::new(-toward.y, toward.x) * 8.0;
+                let tip = centre + toward * (ARROW_R + 14.0);
+                let base = centre + toward * (ARROW_R + 5.0);
+                let head = [base + across, tip, base - across];
+                let half = (toward.x.abs() * size.x + toward.y.abs() * size.y) * 0.5;
+                let middle = centre - toward * (ARROW_R + 6.0 + half);
+                (centre, head, middle - size * 0.5)
+            }
+        };
+        ui.polyline(&head, 5.0, ink, false);
+        ui.polyline(&head, 3.0, mark, false);
+        badge(ui, &kind.icon, centre, ARROW_R, mark);
+        ui.text(label, &far, &words);
     }
 }
 

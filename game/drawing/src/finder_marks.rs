@@ -1,0 +1,380 @@
+//! What the Finder shows the seat whose eyes the view is in (ADR 0112): an arrow to each of the
+//! bonuses nearest it, one per find it holds, and over every other seat near enough the bands of
+//! what it carries; both through her walls. Pure: world points in, the overlay's pixels out.
+
+use crate::cell_overlay::{self, OverlayCamera};
+use crate::charge_look::{self, Band};
+use glam::{Vec2, Vec3};
+use sim::bonus_kind::BonusKind;
+use std::sync::Arc;
+
+/// How far off another seat still shows what it carries, in metres: the finder's ping's range.
+pub const SEAT_RANGE: f32 = 30.0;
+
+/// How far over a seat's head the row of what it carries floats, in metres.
+pub const SEAT_LIFT: f32 = 0.6;
+
+/// A row at the range's end is drawn this much of its size.
+pub const FAR_SCALE: f32 = 0.6;
+
+/// How far inside the screen's edge an arrow to a bonus out of view stands, and how near the
+/// edge one in view may be before it is pointed to from the edge instead, in pixels.
+pub const EDGE_INSET: f32 = 56.0;
+pub const IN_VIEW: f32 = 24.0;
+
+/// A bonus lying aboard or afloat as drawn this frame: its kind and its middle in the world.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lying {
+    pub kind: usize,
+    pub at: Vec3,
+}
+
+/// Another seat as the view finds it: its number, its head in the world and the kinds it holds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Carrier {
+    pub seat: i32,
+    pub head: Vec3,
+    pub held: Vec<i32>,
+}
+
+/// An arrow to a bonus: its kind, how far it is (m), where it stands on the screen, and the way
+/// it points there (unit, screen-wise, y down) when the bonus is out of view; none in view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Arrow {
+    pub kind: usize,
+    pub distance: f32,
+    pub at: Vec2,
+    pub toward: Option<Vec2>,
+}
+
+/// A row over a seat of what it carries: its seat, the middle of the row's foot on the screen,
+/// how much of its size it is drawn, its bands (a kind each, with its copies), and how far off.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub seat: i32,
+    pub at: Vec2,
+    pub shrink: f32,
+    pub bands: Vec<Band>,
+    pub distance: f32,
+}
+
+/// What the Finder shows this frame: nothing but for a seat holding one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FinderMarks {
+    pub arrows: Vec<Arrow>,
+    pub rows: Vec<Row>,
+}
+
+/// How many bonuses the kinds held point to: each copy's `finds` (one a Finder), summed.
+pub fn finds(held: &[i32], kinds: &[Arc<BonusKind>]) -> usize {
+    held.iter()
+        .filter_map(|&kind| usize::try_from(kind).ok().and_then(|at| kinds.get(at)))
+        .map(|kind| usize::try_from(kind.finds).unwrap_or(0))
+        .sum()
+}
+
+/// The `count` bonuses nearest `from`, nearest first; of two as near, the first listed.
+pub fn nearest(from: Vec3, lying: &[Lying], count: usize) -> Vec<Lying> {
+    let mut by: Vec<(f32, usize)> = lying
+        .iter()
+        .enumerate()
+        .map(|(at, bonus)| (bonus.at.distance(from), at))
+        .collect();
+    by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    by.into_iter()
+        .take(count)
+        .map(|(_, at)| lying[at])
+        .collect()
+}
+
+/// The arrow to a bonus seen through a camera from `from`: on it where it is in view, else at
+/// the screen's edge (EDGE_INSET in) on the line from the middle toward it, pointing that way.
+pub fn arrow(camera: &OverlayCamera, from: Vec3, bonus: Lying) -> Arrow {
+    let distance = bonus.at.distance(from);
+    let size = camera.size;
+    if let Some(at) = cell_overlay::project(camera, bonus.at) {
+        let inside = at.x >= IN_VIEW
+            && at.y >= IN_VIEW
+            && at.x <= size.x - IN_VIEW
+            && at.y <= size.y - IN_VIEW;
+        if inside {
+            return Arrow {
+                kind: bonus.kind,
+                distance,
+                at,
+                toward: None,
+            };
+        }
+    }
+
+    // Its bearing on the screen from the camera's own axes: the side it lies on, in front or
+    // behind; straight behind, down.
+    let seen = camera.view.transform_point3(bonus.at);
+    let way = Vec2::new(
+        seen.x * camera.projection.x_axis.x * size.x,
+        -seen.y * camera.projection.y_axis.y * size.y,
+    );
+    let toward = way.try_normalize().unwrap_or(Vec2::Y);
+    let half = (size * 0.5 - Vec2::splat(EDGE_INSET)).max(Vec2::ZERO);
+    let reach = match (toward.x.abs() > 1e-6, toward.y.abs() > 1e-6) {
+        (true, true) => (half.x / toward.x.abs()).min(half.y / toward.y.abs()),
+        (true, false) => half.x / toward.x.abs(),
+        _ => half.y / toward.y.abs().max(1e-6),
+    };
+    Arrow {
+        kind: bonus.kind,
+        distance,
+        at: size * 0.5 + toward * reach,
+        toward: Some(toward),
+    }
+}
+
+/// The rows over every seat but `eyes` within SEAT_RANGE of `from` that holds a bonus and whose
+/// head is in view, smaller farther off, the farthest first so the nearest draws over.
+pub fn rows(camera: &OverlayCamera, from: Vec3, eyes: i32, carriers: &[Carrier]) -> Vec<Row> {
+    let mut rows: Vec<Row> = carriers
+        .iter()
+        .filter(|carrier| carrier.seat != eyes && !carrier.held.is_empty())
+        .filter_map(|carrier| {
+            let distance = carrier.head.distance(from);
+            if distance > SEAT_RANGE {
+                return None;
+            }
+            let at = cell_overlay::project(camera, carrier.head + Vec3::Y * SEAT_LIFT)?;
+            let size = camera.size;
+            if at.x < -40.0 || at.x > size.x + 40.0 || at.y < 0.0 || at.y > size.y {
+                return None;
+            }
+            Some(Row {
+                seat: carrier.seat,
+                at,
+                shrink: 1.0 - (1.0 - FAR_SCALE) * (distance / SEAT_RANGE),
+                bands: charge_look::bands(carrier.held.iter().copied()),
+                distance,
+            })
+        })
+        .collect();
+    rows.sort_by(|a, b| b.distance.total_cmp(&a.distance).then(a.seat.cmp(&b.seat)));
+    rows
+}
+
+/// What the Finder shows the seat `eyes` holding `finds` of it, seen through a camera from
+/// `from`: an arrow to each of its `finds` nearest bonuses and the rows over the others; none
+/// for none held.
+pub fn marks(
+    camera: &OverlayCamera,
+    from: Vec3,
+    eyes: i32,
+    finds: usize,
+    lying: &[Lying],
+    carriers: &[Carrier],
+) -> FinderMarks {
+    if finds == 0 {
+        return FinderMarks::default();
+    }
+    FinderMarks {
+        arrows: nearest(from, lying, finds)
+            .into_iter()
+            .map(|bonus| arrow(camera, from, bonus))
+            .collect(),
+        rows: rows(camera, from, eyes, carriers),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::Mat4;
+
+    /// A camera at the origin looking down -z, 90° up and down, on a 1000 × 500 screen.
+    fn camera() -> OverlayCamera {
+        OverlayCamera {
+            view: Mat4::IDENTITY,
+            projection: glam::camera::rh::proj::directx::perspective_infinite_reverse(
+                std::f32::consts::FRAC_PI_2,
+                2.0,
+                0.05,
+            ),
+            near: 0.05,
+            size: Vec2::new(1000.0, 500.0),
+        }
+    }
+
+    fn kinds(finds: &[i32]) -> Vec<Arc<BonusKind>> {
+        finds
+            .iter()
+            .map(|&finds| {
+                Arc::new(BonusKind {
+                    finds,
+                    ..BonusKind::default()
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_finder_held_points_to_one_more() {
+        let kinds = kinds(&[0, 1, 0]);
+        assert_eq!(finds(&[], &kinds), 0);
+        assert_eq!(finds(&[0, 2], &kinds), 0, "no Finder, no arrow");
+        assert_eq!(finds(&[1], &kinds), 1);
+        assert_eq!(finds(&[1, 0, 1, 1], &kinds), 3, "a copy each");
+        assert_eq!(finds(&[7, -1, 1], &kinds), 1, "a kind it has not, none");
+    }
+
+    #[test]
+    fn the_nearest_come_first_and_as_many_as_asked() {
+        let lying = [
+            Lying {
+                kind: 0,
+                at: Vec3::new(10.0, 0.0, 0.0),
+            },
+            Lying {
+                kind: 1,
+                at: Vec3::new(0.0, 0.0, 3.0),
+            },
+            Lying {
+                kind: 2,
+                at: Vec3::new(0.0, -6.0, 0.0),
+            },
+            Lying {
+                kind: 3,
+                at: Vec3::new(-3.0, 0.0, 0.0),
+            },
+        ];
+        let kinds = |found: Vec<Lying>| found.iter().map(|l| l.kind).collect::<Vec<_>>();
+        assert_eq!(
+            kinds(nearest(Vec3::ZERO, &lying, 1)),
+            [1],
+            "a tie: the first"
+        );
+        assert_eq!(kinds(nearest(Vec3::ZERO, &lying, 3)), [1, 3, 2]);
+        assert_eq!(kinds(nearest(Vec3::ZERO, &lying, 9)), [1, 3, 2, 0]);
+        assert!(nearest(Vec3::ZERO, &lying, 0).is_empty());
+        assert!(nearest(Vec3::ZERO, &[], 3).is_empty());
+    }
+
+    #[test]
+    fn a_bonus_in_view_is_marked_where_it_is() {
+        let ahead = Lying {
+            kind: 4,
+            at: Vec3::new(0.0, 0.0, -10.0),
+        };
+        let shown = arrow(&camera(), Vec3::ZERO, ahead);
+        assert_eq!(shown.toward, None);
+        assert!(
+            shown.at.distance(Vec2::new(500.0, 250.0)) < 0.5,
+            "{}",
+            shown.at
+        );
+        assert!((shown.distance - 10.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_bonus_out_of_view_is_pointed_to_from_the_edge() {
+        let camera = camera();
+        let right = arrow(
+            &camera,
+            Vec3::ZERO,
+            Lying {
+                kind: 0,
+                at: Vec3::new(30.0, 0.0, -1.0),
+            },
+        );
+        let toward = right.toward.expect("out of view");
+        assert!(toward.x > 0.99, "to the right: {toward}");
+        assert!(
+            (right.at.x - (1000.0 - EDGE_INSET)).abs() < 0.5,
+            "{}",
+            right.at
+        );
+
+        let behind_left = arrow(
+            &camera,
+            Vec3::ZERO,
+            Lying {
+                kind: 0,
+                at: Vec3::new(-2.0, 0.0, 10.0),
+            },
+        );
+        let toward = behind_left.toward.expect("behind");
+        assert!(
+            toward.x < -0.99,
+            "behind and to the left: turn left: {toward}"
+        );
+
+        let below = arrow(
+            &camera,
+            Vec3::ZERO,
+            Lying {
+                kind: 0,
+                at: Vec3::new(0.0, -20.0, -1.0),
+            },
+        );
+        let toward = below.toward.expect("under the view");
+        assert!(toward.y > 0.99, "down the screen: {toward}");
+        assert!(
+            (below.at.y - (500.0 - EDGE_INSET)).abs() < 0.5,
+            "{}",
+            below.at
+        );
+
+        let straight_behind = arrow(
+            &camera,
+            Vec3::ZERO,
+            Lying {
+                kind: 0,
+                at: Vec3::new(0.0, 0.0, 10.0),
+            },
+        );
+        assert_eq!(straight_behind.toward, Some(Vec2::Y), "down: turn round");
+    }
+
+    #[test]
+    fn others_in_view_and_in_range_show_what_they_carry_nearest_drawn_last() {
+        let carrier = |seat: i32, z: f32, held: Vec<i32>| Carrier {
+            seat,
+            head: Vec3::new(0.0, 0.0, z),
+            held,
+        };
+        let carriers = [
+            carrier(0, -5.0, vec![1, 1]),
+            carrier(1, -4.0, vec![2, 1, 2]),
+            carrier(2, -20.0, vec![3]),
+            carrier(3, -3.0, vec![]),
+            carrier(4, 5.0, vec![1]),
+            carrier(5, -40.0, vec![1]),
+        ];
+        let shown = rows(&camera(), Vec3::ZERO, 0, &carriers);
+        let seats: Vec<i32> = shown.iter().map(|row| row.seat).collect();
+        assert_eq!(
+            seats,
+            [2, 1],
+            "not its own, none empty-handed, behind or out of range; far first"
+        );
+        assert_eq!(
+            shown[1].bands,
+            vec![Band { kind: 2, copies: 2 }, Band { kind: 1, copies: 1 }]
+        );
+        assert!(shown[0].shrink < shown[1].shrink, "smaller farther off");
+        assert!(shown[1].at.y < 250.0, "over its head");
+    }
+
+    #[test]
+    fn no_finder_shows_nothing() {
+        let lying = [Lying {
+            kind: 0,
+            at: Vec3::new(0.0, 0.0, -3.0),
+        }];
+        let carriers = [Carrier {
+            seat: 1,
+            head: Vec3::new(0.0, 0.0, -3.0),
+            held: vec![0],
+        }];
+        let none = marks(&camera(), Vec3::ZERO, 0, 0, &lying, &carriers);
+        assert_eq!(none, FinderMarks::default());
+        let two = marks(&camera(), Vec3::ZERO, 0, 2, &lying, &carriers);
+        assert_eq!(two.arrows.len(), 1, "no more arrows than bonuses");
+        assert_eq!(two.rows.len(), 1);
+    }
+}

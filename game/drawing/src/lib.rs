@@ -59,6 +59,7 @@ pub mod figure_move;
 pub mod figure_moves;
 pub(crate) mod figure_spring;
 pub mod figure_sway;
+pub mod finder_marks;
 pub mod first_person_arms;
 pub mod fittings;
 pub mod flotsam;

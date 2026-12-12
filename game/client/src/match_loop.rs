@@ -56,6 +56,33 @@ pub struct Wish {
     pub cycle: i32,
     /// The eye flies free: the spectating line says so.
     pub free: bool,
+    /// Bonuses a playtest gives (`give`), taken by the match thread before its next tick.
+    #[cfg(feature = "dev")]
+    pub gifts: [Gift; 16],
+}
+
+/// Bonuses of a kind a playtest gives a seat (`give`, ADR 0112): a developer's tool only. The
+/// match's replay does not hold them, so it plays on without them.
+#[cfg(feature = "dev")]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Gift {
+    pub seat: i32,
+    pub kind: i32,
+    pub count: i32,
+}
+
+#[cfg(feature = "dev")]
+impl Wish {
+    /// A gift put by for the match thread; false while sixteen wait already.
+    pub fn give(&mut self, gift: Gift) -> bool {
+        match self.gifts.iter_mut().find(|slot| slot.count <= 0) {
+            Some(slot) => {
+                *slot = gift;
+                true
+            }
+            None => false,
+        }
+    }
 }
 
 /// The local seat's source (LocalInputSource): its frame is the wish as it stands.
@@ -879,6 +906,34 @@ impl MatchLoop {
         kept
     }
 
+    /// A playtest's gifts put in their seats' hands (`Wish::give`), the seat's rules made anew
+    /// by the tick as for a bonus taken; none in a replay, nor to a seat out or a kind unknown.
+    #[cfg(feature = "dev")]
+    fn take_gifts(&mut self) {
+        let gifts = std::mem::take(&mut self.wish.lock().unwrap_or_else(|e| e.into_inner()).gifts);
+        if self.is_replay() {
+            return;
+        }
+        let kinds = self
+            .runner
+            .sim
+            .config
+            .bonus_rules
+            .as_ref()
+            .map_or(0, |rules| rules.kinds.len());
+        for gift in gifts.iter().filter(|gift| gift.count > 0) {
+            let known = usize::try_from(gift.kind).is_ok_and(|kind| kind < kinds);
+            let seat = usize::try_from(gift.seat)
+                .ok()
+                .and_then(|seat| self.runner.sim.state.seats.get_mut(seat))
+                .filter(|seat| !seat.is_out());
+            if let (true, Some(seat)) = (known, seat) {
+                seat.bonuses
+                    .extend(std::iter::repeat_n(gift.kind, gift.count as usize));
+            }
+        }
+    }
+
     /// The steps through the seats asked for since they were last taken, and whether the eye
     /// flies free.
     fn take_cycle(&self) -> (i32, bool, f64) {
@@ -936,6 +991,8 @@ impl MatchLoop {
         if self.warming.as_mut().is_some_and(|w| w.before(tick)) {
             self.warming = None;
         }
+        #[cfg(feature = "dev")]
+        self.take_gifts();
         let events = self.runner.step();
         if !self.is_replay() && self.runner.is_decided() && !self.plays_on() {
             // Decided, and not the seat played's to play on: the results as it is won.

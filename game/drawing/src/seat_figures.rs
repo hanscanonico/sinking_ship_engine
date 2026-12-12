@@ -541,7 +541,8 @@ mod tests {
         let person = figures.seat(0);
         assert!(person.charge.hands_glow() > 0.7);
         assert!(!person.charge.sparks.is_empty());
-        assert_eq!(person.charge.bands(), &[1, 0]);
+        let kinds: Vec<i32> = person.charge.bands().iter().map(|band| band.kind).collect();
+        assert_eq!(kinds, [1, 0]);
         assert_eq!(person.bands(&parts).len(), 2);
         figures.hide(0);
         assert_eq!(figures.seat(0).charge.hands_glow(), 0.0);

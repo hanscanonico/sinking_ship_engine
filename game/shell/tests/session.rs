@@ -631,3 +631,74 @@ fn lines_stand_four_at_most_and_fade_and_go() {
     feed.setup_named(names(), 0);
     assert!(feed.lines().is_empty(), "a new match clears it");
 }
+
+#[test]
+fn a_tackle_a_kick_and_a_pull_are_said_where_the_own_seat_is_in_them() {
+    let en = Language::english();
+    assert_eq!(
+        feed_text::tackled(&en, &names(), 0, 2, 0),
+        "Bot 2 slide-tackled you"
+    );
+    assert_eq!(
+        feed_text::tackled(&en, &names(), 1, 0, 0),
+        "You slide-tackled Bot 1"
+    );
+    assert_eq!(
+        feed_text::tackled(&en, &names(), 1, 3, 0),
+        "Bot 3 slide-tackled Bot 1"
+    );
+    assert_eq!(
+        feed_text::kicked(&en, &names(), 0, 2, 0),
+        "You kicked Bot 2"
+    );
+    assert_eq!(
+        feed_text::kicked(&en, &names(), 3, 0, 0),
+        "Bot 3 kicked you"
+    );
+    assert_eq!(
+        feed_text::pulled_in(&en, &names(), 0, 1, 0),
+        "Bot 1 dragged you toward the sea"
+    );
+    assert_eq!(
+        feed_text::pulled_in(&en, &names(), 2, 0, 0),
+        "You dragged Bot 2 toward the sea"
+    );
+    let fr = Language::load("fr", &data_root());
+    assert_eq!(
+        feed_text::kicked(&fr, &names(), 3, 1, 0),
+        "Bot 3 a donné un coup de pied à Bot 1"
+    );
+
+    let keys = KeyWords::keyboard(&en);
+    let seats = Seats::offline();
+    let words = Words::new(&en, &keys, &seats);
+    let mut feed = KnockoutFeed::new();
+    feed.setup_named(names(), 0);
+    let event = |kind: EventKind, seat: i32, target: i32| {
+        let mut made = SimEvent::new(kind, 10, seat);
+        made.target = target;
+        made
+    };
+    feed.add(
+        &words,
+        None,
+        &Snapshot::new(),
+        &[
+            event(EventKind::Tackled, 1, 2),
+            event(EventKind::Kicked, 3, 1),
+            event(EventKind::Tackled, 0, 3),
+            event(EventKind::PulledIn, 2, 0),
+            event(EventKind::Kicked, 2, 0),
+        ],
+    );
+    let texts: Vec<&str> = feed.lines().iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        [
+            "Bot 3 slide-tackled you",
+            "You dragged Bot 2 toward the sea",
+            "Bot 2 kicked you"
+        ],
+        "only those the own seat is in"
+    );
+}

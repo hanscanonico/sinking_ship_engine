@@ -52,6 +52,25 @@ pub fn ink(kind: &BonusKind) -> [f32; 4] {
     [lift(mark[0]), lift(mark[1]), lift(mark[2]), 1.0]
 }
 
+/// A power whose line the feed inks in the colour of the kind that gives it.
+#[derive(Clone, Copy)]
+enum Power {
+    Tackle,
+    Kick,
+    Undertow,
+}
+
+impl Power {
+    /// Whether a kind gives it.
+    fn of(self, kind: &BonusKind) -> bool {
+        match self {
+            Power::Tackle => kind.tackle_share > 0.0,
+            Power::Kick => kind.kick_mult > 1.0,
+            Power::Undertow => kind.undertow_reach > 0.0,
+        }
+    }
+}
+
 /// The feed of a match.
 #[derive(Default)]
 pub struct KnockoutFeed {
@@ -95,7 +114,8 @@ impl KnockoutFeed {
     }
 
     /// Posts a line for each seat going out in a tick's events, each bonus come, taken, knocked
-    /// loose or dropped; without its sim, no bonus come is posted and no seat is out aboard.
+    /// loose or dropped, each tackle, kick or pull the own seat is in; without its sim, no
+    /// bonus come is posted and no seat is out aboard.
     pub fn add(
         &mut self,
         words: &Words,
@@ -175,6 +195,52 @@ impl KnockoutFeed {
                     let text =
                         feed_text::dropped(lang, &self.names, event.seat, self.own_seat, kind);
                     self.post(text, Some(ink(kind)));
+                }
+                // The powers' lines (ADR 0109): only those the own seat is in, so a crowd's
+                // kicks and tackles never push its seats going out off the feed (ADR 0112).
+                EventKind::Tackled | EventKind::Kicked | EventKind::PulledIn => {
+                    if self.own_seat < 0
+                        || (event.seat != self.own_seat && event.target != self.own_seat)
+                    {
+                        continue;
+                    }
+                    let (text, power) = match event.kind {
+                        EventKind::Tackled => (
+                            feed_text::tackled(
+                                lang,
+                                &self.names,
+                                event.seat,
+                                event.target,
+                                self.own_seat,
+                            ),
+                            Power::Tackle,
+                        ),
+                        EventKind::Kicked => (
+                            feed_text::kicked(
+                                lang,
+                                &self.names,
+                                event.seat,
+                                event.target,
+                                self.own_seat,
+                            ),
+                            Power::Kick,
+                        ),
+                        _ => (
+                            feed_text::pulled_in(
+                                lang,
+                                &self.names,
+                                event.seat,
+                                event.target,
+                                self.own_seat,
+                            ),
+                            Power::Undertow,
+                        ),
+                    };
+                    let inked = bonus_rules
+                        .as_ref()
+                        .and_then(|rules| rules.kinds.iter().find(|kind| power.of(kind)))
+                        .map(|kind| ink(kind));
+                    self.post(text, inked);
                 }
                 _ => {}
             }
