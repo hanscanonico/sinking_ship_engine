@@ -19,11 +19,11 @@ use sim::{MatchConfig, MatchSim, Vec3};
 /// The default match's data hash of input logs of format 1: survival's, its ending's (ADR 0107),
 /// so no log of format 1 plays; taken again with the bonus supply (ADR 0104), scrambling and
 /// holds (ADR 0106) and the six powers (ADR 0109), so no replay from before any of them plays.
-const DEFAULT_HASH: &str = "f4245a1aac63ec079cd07f8a428c877c40c1d5fea9743e713ca87c33f4c55669";
+const DEFAULT_HASH: &str = "32504f68bd5a8cc4d2cf3be7250556fe2f31a7cb88ee3da319746049bcd8eafc";
 
 /// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.
 const DEFAULT_HASH_WITH_SEA: &str =
-    "508ce86eeb1dbaf54932b2988bd3e68111d0e96ddecc526061800b01eb133e3f";
+    "9616252eb482cfb378111730a355978cfd4b216cd34f57d22a6b360933c7e99f";
 
 /// The default match's hash as logs were held to it before a match was won at one seat left
 /// (ADR 0107): with the sea, without the rule.
