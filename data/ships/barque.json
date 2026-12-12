@@ -182,7 +182,7 @@
     {
       "class": "ShipPlatform",
       "name": "tween deck",
-      "area": [-19, 0.9, 18, 1.1],
+      "area": [-19, 0.9, 20.8, 1.1],
       "height": -2.5,
       "slab": false,
       "fitted": false
@@ -272,14 +272,6 @@
     {
       "class": "ShipRamp",
       "area": [-1, -2, 2.8, 1.1],
-      "axis": 0,
-      "start_height": -4.75,
-      "end_height": -2.5,
-      "fitted": false
-    },
-    {
-      "class": "ShipRamp",
-      "area": [-1, 0.9, 2.8, 1.1],
       "axis": 0,
       "start_height": -4.75,
       "end_height": -2.5,
@@ -514,7 +506,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-12.1, -2.5, 0.2, 5],
+      "area": [-12.1, -2.5, 0.2, 3.05],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -4.75,
@@ -525,7 +517,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [9.9, -2.5, 0.2, 5],
+      "area": [9.9, -2.5, 0.2, 2.95],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -4.75,
@@ -1258,6 +1250,50 @@
       "top": 3.2,
       "fitted": false,
       "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-12.1, 1.65, 0.2, 0.85],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -4.75,
+      "top": -2.5,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-12.1, 0.55, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.65,
+      "top": -2.5,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [9.9, 1.55, 0.2, 0.95],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -4.75,
+      "top": -2.5,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [9.9, 0.45, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.65,
+      "top": -2.5,
+      "fitted": false,
+      "name": ""
     }
   ],
   "railings": [
@@ -1608,24 +1644,6 @@
       "platform": 25,
       "from": [-1, -0.9],
       "to": [1.8, -0.9]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 22,
-      "from": [-1, 0.9],
-      "to": [-1, 2]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 26,
-      "from": [-1, 0.9],
-      "to": [1.8, 0.9]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 19,
-      "from": [-1, 2],
-      "to": [1.8, 2]
     },
     {
       "class": "ShipRailing",
@@ -2480,23 +2498,6 @@
       },
       {
         "class": "ShipOpening",
-        "name": "hatch_hold_s",
-        "kind": 5,
-        "joins": ["hold", "tween_deck"],
-        "centre": [0.4, -2.5, 1.45],
-        "size": [2.8, 0, 1.1],
-        "area": 0.0,
-        "starts": 1,
-        "flip_chance": 0.0,
-        "shuts_at_hit": false,
-        "shut_time": 0.0,
-        "leak_head": 0.0,
-        "collapse_head": 0.0,
-        "leak_area": 0.0,
-        "opens_toward": ""
-      },
-      {
-        "class": "ShipOpening",
         "name": "hatch_engine_room",
         "kind": 5,
         "joins": ["engine_room", "tween_deck"],
@@ -3173,6 +3174,40 @@
         "leak_head": 0.0,
         "collapse_head": 2.0,
         "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "wtd_engine_room",
+        "kind": 1,
+        "joins": ["engine_room", "hold"],
+        "centre": [-12.0, -3.7, 1.1],
+        "size": [0, 2.1, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.15,
+        "shuts_at_hit": true,
+        "shut_time": 10.0,
+        "leak_head": 2.25,
+        "collapse_head": 5.0,
+        "leak_area": 0.005,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "wtd_sail_locker",
+        "kind": 1,
+        "joins": ["hold", "sail_locker"],
+        "centre": [10.0, -3.7, 1.0],
+        "size": [0, 2.1, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.15,
+        "shuts_at_hit": true,
+        "shut_time": 10.0,
+        "leak_head": 2.25,
+        "collapse_head": 5.0,
+        "leak_area": 0.005,
         "opens_toward": ""
       }
     ],

@@ -12,19 +12,19 @@ deck lights 3 e681c290129a4c6f
 furniture Bench 2 Table 2 5e3a22d7821cddc9
 fittings CabinFittings placements 63 quads 0 signs 0 panes 0 e509e72356892799
 fittings DeckFittings placements 20 quads 0 signs 0 panes 0 2d996441a5fb1b6d
-fittings DoorFittings placements 422 quads 0 signs 0 panes 0 779fc87e1f769a61
+fittings DoorFittings placements 570 quads 0 signs 0 panes 0 41befe243361a549
 fittings FurnitureFittings placements 22 quads 0 signs 0 panes 0 a3ab5bc6e86022c3
-fittings HoldDressing placements 128 quads 0 signs 0 panes 0 0c14e3fbe0348bcb
-fittings HoldFittings placements 32 quads 0 signs 0 panes 0 ced548d810dbd885
+fittings HoldDressing placements 127 quads 0 signs 0 panes 0 fb2fb2d1ae8028c6
+fittings HoldFittings placements 34 quads 0 signs 0 panes 0 9ed310852ed7fe7d
 fittings HouseDressing placements 2 quads 0 signs 0 panes 0 3f55da2e54e26449
 fittings HullGear placements 2 quads 0 signs 0 panes 0 f136a90c6855c400
-fittings MachineryFittings placements 24 quads 0 signs 0 panes 0 d08f3a49b27aa46e
+fittings MachineryFittings placements 22 quads 0 signs 0 panes 0 331c6c233246268d
 fittings MastFittings placements 9 quads 0 signs 0 panes 0 99966ca2b3a2ccca
 fittings MooringFittings placements 18 quads 0 signs 0 panes 0 2ed01919eb03dbab
 fittings PortFittings placements 42 quads 0 signs 0 panes 0 cce665fe0f885df1
 fittings RigFittings placements 568 quads 0 signs 0 panes 0 09496daea0ee7a2f
 fittings ServiceFittings placements 2 quads 0 signs 0 panes 0 d9ed208d0be89a41
-fittings StairFittings placements 364 quads 0 signs 0 panes 0 d8ad66364a2af8cd
+fittings StairFittings placements 338 quads 0 signs 0 panes 0 b36a5e64d9622558
 fittings lit panes of cell 0008/PortFittings placements 1 quads 0 signs 0 panes 0 0feb8550dd0eed63
 fittings lit panes of cell 0009/PortFittings placements 1 quads 0 signs 0 panes 0 35238c0e43ad0b03
 fittings lit panes of cell 0010/PortFittings placements 10 quads 0 signs 0 panes 0 d613113711123e4d

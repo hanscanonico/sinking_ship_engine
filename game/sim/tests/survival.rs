@@ -16,14 +16,14 @@ use sim::player_state::Cause;
 use sim::sim_event::EventKind;
 use sim::{MatchConfig, MatchSim, Vec3};
 
-/// The default match's data hash of input logs of format 1 (survival's, its ending's: ADR 0107);
-/// taken again with the bonus supply (0104), scrambling and holds (0106), the six powers (0109)
-/// and their numbers in the data (0110), so no replay from before any of them plays.
-const DEFAULT_HASH: &str = "6f7d89c1a23568d459c575176f66e722b71fd26cf90def4ad1a54f7cc4dffc77";
+/// The default match's data hash of input logs of format 1: survival's, its ending's (ADR 0107),
+/// so no log of format 1 plays; taken again with the bonus supply (ADR 0104), scrambling and
+/// holds (ADR 0106) and the six powers (ADR 0109), so no replay from before any of them plays.
+const DEFAULT_HASH: &str = "f4245a1aac63ec079cd07f8a428c877c40c1d5fea9743e713ca87c33f4c55669";
 
 /// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.
 const DEFAULT_HASH_WITH_SEA: &str =
-    "051e0e9d93a4d76316f42bcaf4355ff117792b4bf087f8ca3886859aff814adb";
+    "508ce86eeb1dbaf54932b2988bd3e68111d0e96ddecc526061800b01eb133e3f";
 
 /// The default match's hash as logs were held to it before a match was won at one seat left
 /// (ADR 0107): with the sea, without the rule.

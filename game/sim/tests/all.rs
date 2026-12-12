@@ -135,6 +135,8 @@ mod powers;
 mod props;
 #[path = "railing_damage.rs"]
 mod railing_damage;
+#[path = "reference_data.rs"]
+mod reference_data;
 #[path = "replay_matches.rs"]
 mod replay_matches;
 #[path = "replay_timeline.rs"]

@@ -122,19 +122,21 @@ fn a_pocket_read_past_its_floor_makes_no_air() {
 
 #[test]
 fn a_pocket_leaked_under_its_floor_is_let_go_not_lost() {
-    // The barque's coast hit on seed 21, aground: a pocket of hers leaks down through
-    // pocket_least, and SinkAir counts it gone — 1 m3 that was a loss. (Seed 3's did until a
-    // cell at a sill was held, #632.)
-    let watch = watched_in("barque", "coast", 21);
-    let mut watch = watch.borrow_mut();
-    let counts = watch.counts.clone();
-    assert_eq!(
-        counts[Law::Boyle as usize],
-        0,
-        "her pockets keep Boyle's law: {}",
-        watch.breaches(Law::Boyle).join("; ")
-    );
-    assert!(watch.let_go > 0, "a pocket was let go under its floor");
+    crate::common::on_reference(|| {
+        // The barque's coast hit on seed 21, aground: a pocket of hers leaks down through
+        // pocket_least, and SinkAir counts it gone — 1 m3 that was a loss. (Seed 3's did until a
+        // cell at a sill was held, #632.)
+        let watch = watched_in("barque", "coast", 21);
+        let mut watch = watch.borrow_mut();
+        let counts = watch.counts.clone();
+        assert_eq!(
+            counts[Law::Boyle as usize],
+            0,
+            "her pockets keep Boyle's law: {}",
+            watch.breaches(Law::Boyle).join("; ")
+        );
+        assert!(watch.let_go > 0, "a pocket was let go under its floor");
+    });
 }
 
 /// Not C#'s: the tug's sure hit stepped by advance alone, a litre made in each cell given

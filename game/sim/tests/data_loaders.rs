@@ -83,56 +83,60 @@ fn every_ship_file_is_listed() {
 
 #[test]
 fn a_ship_loads_part_for_part() {
-    let kinds = std::sync::Arc::new(PropKinds::load(&root()).expect("the kinds"));
-    for (name, parts, structured) in SHIPS {
-        let relative = format!("ships/{name}.json");
-        let layout = ShipLoaders::read_ship_layout(&file(&relative), &relative, Some(&kinds))
-            .unwrap_or_else(|error| panic!("{error}"));
-        assert_eq!(
-            [
-                layout.platforms.len(),
-                layout.ramps.len(),
-                layout.blockers.len(),
-                layout.railings.len(),
-                layout.ladders.len(),
-                layout.bonus_spots.len(),
-            ],
-            *parts,
-            "{name}"
-        );
-        for railing in &layout.railings {
-            assert!((0..layout.platforms.len() as i32).contains(&railing.platform));
-        }
-
-        for prop in &layout.props {
-            let handed = prop.kinds.as_ref().expect("every prop is handed the kinds");
-            assert!(
-                handed.named(&prop.kind).is_some(),
-                "{name}: a prop of the kind {}",
-                prop.kind
+    crate::common::on_reference(|| {
+        let kinds = std::sync::Arc::new(PropKinds::load(&root()).expect("the kinds"));
+        for (name, parts, structured) in SHIPS {
+            let relative = format!("ships/{name}.json");
+            let layout = ShipLoaders::read_ship_layout(&file(&relative), &relative, Some(&kinds))
+                .unwrap_or_else(|error| panic!("{error}"));
+            assert_eq!(
+                [
+                    layout.platforms.len(),
+                    layout.ramps.len(),
+                    layout.blockers.len(),
+                    layout.railings.len(),
+                    layout.ladders.len(),
+                    layout.bonus_spots.len(),
+                ],
+                *parts,
+                "{name}"
             );
-        }
-
-        match (structured, &layout.structure) {
-            (None, structure) => assert!(structure.is_none(), "{name}: a ship with no structure"),
-            (Some(counts), Some(structure)) => {
-                assert_eq!(
-                    [
-                        structure.sections.len(),
-                        structure.cells.len(),
-                        structure.walls.len(),
-                        structure.openings.len(),
-                        structure.mass.len(),
-                        structure.fittings.len(),
-                    ],
-                    *counts,
-                    "{name}"
-                );
-                assert!(structure.sure_hit.is_some(), "{name}");
+            for railing in &layout.railings {
+                assert!((0..layout.platforms.len() as i32).contains(&railing.platform));
             }
-            (Some(_), None) => panic!("{name}: no structure"),
+
+            for prop in &layout.props {
+                let handed = prop.kinds.as_ref().expect("every prop is handed the kinds");
+                assert!(
+                    handed.named(&prop.kind).is_some(),
+                    "{name}: a prop of the kind {}",
+                    prop.kind
+                );
+            }
+
+            match (structured, &layout.structure) {
+                (None, structure) => {
+                    assert!(structure.is_none(), "{name}: a ship with no structure");
+                }
+                (Some(counts), Some(structure)) => {
+                    assert_eq!(
+                        [
+                            structure.sections.len(),
+                            structure.cells.len(),
+                            structure.walls.len(),
+                            structure.openings.len(),
+                            structure.mass.len(),
+                            structure.fittings.len(),
+                        ],
+                        *counts,
+                        "{name}"
+                    );
+                    assert!(structure.sure_hit.is_some(), "{name}");
+                }
+                (Some(_), None) => panic!("{name}: no structure"),
+            }
         }
-    }
+    });
 }
 
 #[test]

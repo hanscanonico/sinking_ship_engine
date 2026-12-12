@@ -1,0 +1,7 @@
+{
+  "class": "IndexRules",
+  "surface_cell": 1.0,
+  "surface_band": 2.8,
+  "scan_over": 256.0,
+  "body_cell": 2.0
+}

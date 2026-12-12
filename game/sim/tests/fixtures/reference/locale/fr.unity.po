@@ -1,0 +1,1595 @@
+# French for Last One Dry: the words only the Unity port says, beside the Godot game's
+# own fr.po (copied from it unchanged), which Language reads first and this over it.
+#
+# As there: the msgid is the English text as the code and the documents write it; keep
+# every %s, %d and %.1f of it, in the same order. A msgctxt tells two uses of one English
+# text apart: "settings" the settings screen's reset, which resets every setting and not
+# the keys alone, as the Godot game's does.
+msgid ""
+msgstr ""
+"Project-Id-Version: Last One Dry\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# Credits
+
+msgid "A brawl aboard a sinking steamer, made with Shoal, an engine written for it in Rust. Every texture, model, figure, sound and typeface in it, and where it came from:"
+msgstr "Une bagarre à bord d'un vapeur qui sombre, faite avec Shoal, un moteur écrit pour elle en Rust. Chaque texture, modèle, personnage, son et police de caractères qu'elle contient, et d'où ils viennent :"
+
+# Settings
+
+msgctxt "settings"
+msgid "Reset to defaults"
+msgstr "Rétablir les réglages par défaut"
+
+# Replays: a month as a replay's row shortens it
+
+msgctxt "month"
+msgid "Jan"
+msgstr "janv."
+
+msgctxt "month"
+msgid "Feb"
+msgstr "févr."
+
+msgctxt "month"
+msgid "Mar"
+msgstr "mars"
+
+msgctxt "month"
+msgid "Apr"
+msgstr "avr."
+
+msgctxt "month"
+msgid "May"
+msgstr "mai"
+
+msgctxt "month"
+msgid "Jun"
+msgstr "juin"
+
+msgctxt "month"
+msgid "Jul"
+msgstr "juil."
+
+msgctxt "month"
+msgid "Aug"
+msgstr "août"
+
+msgctxt "month"
+msgid "Sep"
+msgstr "sept."
+
+msgctxt "month"
+msgid "Oct"
+msgstr "oct."
+
+msgctxt "month"
+msgid "Nov"
+msgstr "nov."
+
+msgctxt "month"
+msgid "Dec"
+msgstr "déc."
+
+# Main menu: the match thread stopped by a bug
+
+msgid "The match stopped on an error. Its report:"
+msgstr "La partie s'est arrêtée sur une erreur. Son rapport :"
+
+msgid "The match stopped on an error:"
+msgstr "La partie s'est arrêtée sur une erreur :"
+
+# Pause
+
+msgid "%s / %s to switch once you are out"
+msgstr "%s / %s pour changer de vue une fois éliminé"
+
+# Match HUD
+
+msgid "Her decks are being laid out"
+msgstr "Mise en place de ses ponts"
+
+msgid "Watching   ·   %s\n%s / %s to switch"
+msgstr "Spectateur   ·   %s\n%s / %s pour changer"
+
+msgid "LURCH TO STARBOARD"
+msgstr "EMBARDÉE SUR TRIBORD"
+
+msgid "LURCH TO PORT"
+msgstr "EMBARDÉE SUR BÂBORD"
+
+# Results
+
+msgid "Play again"
+msgstr "Rejouer"
+
+msgid "R or Start — play again   ·   Q — quit"
+msgstr "R ou Start — rejouer   ·   Q — quitter"
+
+# Replays: the plate's keys
+
+msgid "a tick"
+msgstr "une image"
+
+msgid "speed"
+msgstr "vitesse"
+
+msgid "start, end"
+msgstr "début, fin"
+
+msgid "seat"
+msgstr "joueur"
+
+# The plate a seat gets as it goes out, the match going on (OutPlate)
+msgid "Esc — watch   ·   R — rematch"
+msgstr "Échap — regarder   ·   R — rejouer"
+
+# Online
+
+msgid "Online"
+msgstr "En ligne"
+
+msgid "Play with others on a server: make a room, join one by its code, or a quick game"
+msgstr "Jouer avec d'autres sur un serveur : créer un salon, en rejoindre un par son code, ou une partie rapide"
+
+msgid "Server"
+msgstr "Serveur"
+
+msgid "The server to play on: ws:// or wss://, a host and a port"
+msgstr "Le serveur où jouer : ws:// ou wss://, un hôte et un port"
+
+msgid "Play with everyone else asking for one: no code needed"
+msgstr "Jouer avec tous ceux qui en demandent une : aucun code requis"
+
+msgid "Room"
+msgstr "Salon"
+
+msgid "Watch the match without a seat"
+msgstr "Regarder la partie sans siège"
+
+msgid "Back to room"
+msgstr "Retour au salon"
+
+msgid "This game stalled too long, and the server let it go."
+msgstr "Ce jeu s'est figé trop longtemps, et le serveur l'a laissé partir."
+
+msgid "Type the code, or press a letter and turn it with up and down"
+msgstr "Tapez le code, ou appuyez sur une lettre et faites-la tourner avec haut et bas"
+
+# A pad's buttons as the hints name them (InputPrompts): Xbox's, and a PlayStation's
+
+msgctxt "pad"
+msgid "Start"
+msgstr "Start"
+
+msgctxt "pad"
+msgid "Back"
+msgstr "Back"
+
+msgctxt "pad"
+msgid "Cross"
+msgstr "Croix"
+
+msgctxt "pad"
+msgid "Circle"
+msgstr "Rond"
+
+msgctxt "pad"
+msgid "Square"
+msgstr "Carré"
+
+msgctxt "pad"
+msgid "Triangle"
+msgstr "Triangle"
+
+msgctxt "pad"
+msgid "Options"
+msgstr "Options"
+
+msgctxt "pad"
+msgid "Share"
+msgstr "Share"
+
+msgid "play again"
+msgstr "rejouer"
+
+# Graphics
+
+msgid "Half the 3D resolution, and none of the light bounced between surfaces, the reflections worked out on the screen, the clouds and fog with depth, the shadows where things touch or the glow."
+msgstr "La moitié de la résolution 3D, et ni la lumière renvoyée d'une surface à l'autre, ni les reflets calculés à l'écran, ni les nuages et le brouillard en volume, ni les ombres là où les choses se touchent, ni le halo."
+
+msgid "Every part of the look but the light bounced between surfaces and the shadows where things touch, at the full resolution."
+msgstr "Tout le rendu sauf la lumière renvoyée d'une surface à l'autre et les ombres là où les choses se touchent, à pleine résolution."
+
+msgid "The look as tuned, whatever it costs: light bounced between surfaces, reflections, clouds and fog with depth, shadows where things touch and glow."
+msgstr "Le rendu tel qu'il a été réglé, quoi qu'il coûte : la lumière renvoyée d'une surface à l'autre, les reflets, les nuages et le brouillard en volume, les ombres là où les choses se touchent et le halo."
+
+# Time of day
+
+msgid "Time of day"
+msgstr "Moment de la journée"
+
+msgid "Afternoon"
+msgstr "Après-midi"
+
+msgid "Dusk"
+msgstr "Crépuscule"
+
+msgid "Night"
+msgstr "Nuit"
+
+msgid "The light matches are played in: a clear afternoon, or a dusk that darkens as she goes down"
+msgstr "La lumière où se jouent les parties : un après-midi clair, ou un crépuscule qui s'assombrit à mesure que le navire sombre"
+
+# The car deck's notices (VehicleFittings)
+
+msgid "No smoking"
+msgstr "Défense de fumer"
+
+msgid "Passengers must not remain on the car deck at sea"
+msgstr "Il est interdit aux passagers de rester sur le pont garage en mer"
+
+# The Titanic's rooms, as the HUD and her door plates name them: a name of hers is said
+# part by part between its commas (Language.Named), so each part is here.
+
+msgid "A deck corridor"
+msgstr "coursive du pont A"
+
+msgid "B deck corridor"
+msgstr "coursive du pont B"
+
+msgid "C deck corridor"
+msgstr "coursive du pont C"
+
+msgid "CO2 evaporator room"
+msgstr "local de l'évaporateur à CO2"
+
+msgid "Café Parisien"
+msgstr "Café Parisien"
+
+msgid "D deck aft of B"
+msgstr "pont D, en arrière de B"
+
+msgid "D deck aft of M"
+msgstr "pont D, en arrière de M"
+
+msgid "D deck aft of N"
+msgstr "pont D, en arrière de N"
+
+msgid "D deck aft of O"
+msgstr "pont D, en arrière de O"
+
+msgid "D deck aft of P"
+msgstr "pont D, en arrière de P"
+
+msgid "D deck by P"
+msgstr "pont D, près de P"
+
+msgid "D deck corridor"
+msgstr "coursive du pont D"
+
+msgid "D deck forward of A"
+msgstr "pont D, en avant de A"
+
+msgid "D deck forward of B"
+msgstr "pont D, en avant de B"
+
+msgid "E deck aft"
+msgstr "pont E arrière"
+
+msgid "E deck aft of A"
+msgstr "pont E, en arrière de A"
+
+msgid "E deck aft of B"
+msgstr "pont E, en arrière de B"
+
+msgid "E deck aft of C"
+msgstr "pont E, en arrière de C"
+
+msgid "E deck aft of D"
+msgstr "pont E, en arrière de D"
+
+msgid "E deck aft of E"
+msgstr "pont E, en arrière de E"
+
+msgid "E deck aft of F"
+msgstr "pont E, en arrière de F"
+
+msgid "E deck aft of G"
+msgstr "pont E, en arrière de G"
+
+msgid "E deck aft of H"
+msgstr "pont E, en arrière de H"
+
+msgid "E deck aft of J"
+msgstr "pont E, en arrière de J"
+
+msgid "E deck aft of K"
+msgstr "pont E, en arrière de K"
+
+msgid "E deck aft of L"
+msgstr "pont E, en arrière de L"
+
+msgid "E deck aft of M"
+msgstr "pont E, en arrière de M"
+
+msgid "E deck aft of N"
+msgstr "pont E, en arrière de N"
+
+msgid "E deck aft of O"
+msgstr "pont E, en arrière de O"
+
+msgid "E deck aft of P"
+msgstr "pont E, en arrière de P"
+
+msgid "E deck forward of A"
+msgstr "pont E, en avant de A"
+
+msgid "E deck working passage"
+msgstr "coursive de service du pont E"
+
+msgid "E.B. beef store"
+msgstr "magasin à bœuf E.B."
+
+msgid "F deck aft"
+msgstr "pont F arrière"
+
+msgid "F deck aft of A"
+msgstr "pont F, en arrière de A"
+
+msgid "F deck aft of B"
+msgstr "pont F, en arrière de B"
+
+msgid "F deck aft of C"
+msgstr "pont F, en arrière de C"
+
+msgid "F deck aft of D"
+msgstr "pont F, en arrière de D"
+
+msgid "F deck aft of E"
+msgstr "pont F, en arrière de E"
+
+msgid "F deck aft of F"
+msgstr "pont F, en arrière de F"
+
+msgid "F deck aft of H"
+msgstr "pont F, en arrière de H"
+
+msgid "F deck aft of J"
+msgstr "pont F, en arrière de J"
+
+msgid "F deck aft of K"
+msgstr "pont F, en arrière de K"
+
+msgid "F deck aft of L"
+msgstr "pont F, en arrière de L"
+
+msgid "F deck aft of M"
+msgstr "pont F, en arrière de M"
+
+msgid "F deck aft of N"
+msgstr "pont F, en arrière de N"
+
+msgid "F deck aft of O"
+msgstr "pont F, en arrière de O"
+
+msgid "F deck aft of P"
+msgstr "pont F, en arrière de P"
+
+msgid "F deck landing corridor"
+msgstr "coursive du palier du pont F"
+
+msgid "F deck working corridor"
+msgstr "coursive de service du pont F"
+
+msgid "G deck passage"
+msgstr "coursive du pont G"
+
+msgid "G deck stores"
+msgstr "magasins du pont G"
+
+msgid "Marconi operators' bedroom"
+msgstr "chambre des opérateurs Marconi"
+
+msgid "Marconi operators' saloon"
+msgstr "salon des opérateurs Marconi"
+
+msgid "Marconi passage"
+msgstr "coursive Marconi"
+
+msgid "Marconi room"
+msgstr "cabine Marconi"
+
+msgid "N to M"
+msgstr "de N à M"
+
+msgid "No. 1 hold"
+msgstr "cale n° 1"
+
+msgid "No. 1 hold double bottom"
+msgstr "double fond de la cale n° 1"
+
+msgid "No. 2 hold"
+msgstr "cale n° 2"
+
+msgid "No. 2 hold double bottom"
+msgstr "double fond de la cale n° 2"
+
+msgid "No. 3 hold"
+msgstr "cale n° 3"
+
+msgid "No. 3 hold double bottom"
+msgstr "double fond de la cale n° 3"
+
+msgid "No. 5 hatch"
+msgstr "écoutille n° 5"
+
+msgid "O to N"
+msgstr "de O à N"
+
+msgid "P to O"
+msgstr "de P à O"
+
+msgid "S.R. men's quarters"
+msgstr "logement des hommes S.R."
+
+msgid "Scotland Road"
+msgstr "Scotland Road"
+
+msgid "T.R.S."
+msgstr "T.R.S."
+
+msgid "Turkish bath"
+msgstr "bain turc"
+
+msgid "Turkish bath attendants' room"
+msgstr "local des garçons du bain turc"
+
+msgid "Turkish bath lobby"
+msgstr "vestibule du bain turc"
+
+msgid "W.B. beef store"
+msgstr "magasin à bœuf W.B."
+
+msgid "abaft D"
+msgstr "en arrière de D"
+
+msgid "aft"
+msgstr "arrière"
+
+msgid "aft of A"
+msgstr "en arrière de A"
+
+msgid "aft of B"
+msgstr "en arrière de B"
+
+msgid "aft of C"
+msgstr "en arrière de C"
+
+msgid "aft of E"
+msgstr "en arrière de E"
+
+msgid "aft of F"
+msgstr "en arrière de F"
+
+msgid "aft of G"
+msgstr "en arrière de G"
+
+msgid "aft of H"
+msgstr "en arrière de H"
+
+msgid "aft of J"
+msgstr "en arrière de J"
+
+msgid "aft of K"
+msgstr "en arrière de K"
+
+msgid "aft of L"
+msgstr "en arrière de L"
+
+msgid "aft of N"
+msgstr "en arrière de N"
+
+msgid "aft of O"
+msgstr "en arrière de O"
+
+msgid "after end"
+msgstr "extrémité arrière"
+
+msgid "after entrance"
+msgstr "entrée arrière"
+
+msgid "after grand staircase"
+msgstr "grand escalier arrière"
+
+msgid "after hold"
+msgstr "cale arrière"
+
+msgid "after peak stores"
+msgstr "magasins du coqueron arrière"
+
+msgid "after peak tank"
+msgstr "coqueron arrière"
+
+msgid "ash place"
+msgstr "local à cendres"
+
+msgid "assistant doctor's room"
+msgstr "chambre du médecin adjoint"
+
+msgid "assistant electrical engineers' room"
+msgstr "chambre des électriciens adjoints"
+
+msgid "assistant engineers' room"
+msgstr "chambre des mécaniciens adjoints"
+
+msgid "assistant fourth engineers' room"
+msgstr "chambre des quatrièmes mécaniciens adjoints"
+
+msgid "assistant purser's office"
+msgstr "bureau du commissaire adjoint"
+
+msgid "assistant purser's room"
+msgstr "chambre du commissaire adjoint"
+
+msgid "assistant second engineers' room"
+msgstr "chambre des seconds mécaniciens adjoints"
+
+msgid "assistant second steward's room"
+msgstr "chambre du second maître d'hôtel adjoint"
+
+msgid "assistant stewards' quarters"
+msgstr "logement des stewards adjoints"
+
+msgid "assistant third engineers' room"
+msgstr "chambre des troisièmes mécaniciens adjoints"
+
+msgid "attendant's room"
+msgstr "chambre du garçon de service"
+
+msgid "bacon"
+msgstr "lard"
+
+msgid "bacon store"
+msgstr "magasin à lard"
+
+msgid "bake house"
+msgstr "fournil"
+
+msgid "baker's shop"
+msgstr "boulangerie"
+
+msgid "bakers' quarters"
+msgstr "logement des boulangers"
+
+msgid "bakery"
+msgstr "boulangerie"
+
+msgid "bar"
+msgstr "bar"
+
+msgid "bar men's quarters"
+msgstr "logement des barmen"
+
+msgid "barber's shop"
+msgstr "salon de coiffure"
+
+msgid "bathroom"
+msgstr "salle de bains"
+
+msgid "boatswain and mate's room"
+msgstr "chambre du maître d'équipage et de son second"
+
+msgid "boiler room 1"
+msgstr "chaufferie 1"
+
+msgid "boiler room 1 double bottom"
+msgstr "double fond de la chaufferie 1"
+
+msgid "boiler room 2"
+msgstr "chaufferie 2"
+
+msgid "boiler room 2 double bottom"
+msgstr "double fond de la chaufferie 2"
+
+msgid "boiler room 3"
+msgstr "chaufferie 3"
+
+msgid "boiler room 3 double bottom"
+msgstr "double fond de la chaufferie 3"
+
+msgid "boiler room 4"
+msgstr "chaufferie 4"
+
+msgid "boiler room 4 double bottom"
+msgstr "double fond de la chaufferie 4"
+
+msgid "boiler room 5"
+msgstr "chaufferie 5"
+
+msgid "boiler room 5 double bottom"
+msgstr "double fond de la chaufferie 5"
+
+msgid "boiler room 6"
+msgstr "chaufferie 6"
+
+msgid "boiler room 6 double bottom"
+msgstr "double fond de la chaufferie 6"
+
+msgid "boiler rooms 2 and 3"
+msgstr "chaufferies 2 et 3"
+
+msgid "bread room"
+msgstr "soute à pain"
+
+msgid "brine pump room"
+msgstr "local des pompes à saumure"
+
+msgid "brine tank room"
+msgstr "local des bacs à saumure"
+
+msgid "bulk store"
+msgstr "magasin de vrac"
+
+msgid "butcher's room"
+msgstr "chambre du boucher"
+
+msgid "butcher's shop"
+msgstr "boucherie"
+
+msgid "butchers' quarters"
+msgstr "logement des bouchers"
+
+msgid "by its door"
+msgstr "près de sa porte"
+
+msgid "captain's bathroom"
+msgstr "salle de bains du commandant"
+
+msgid "captain's lavatory"
+msgstr "toilettes du commandant"
+
+msgid "captain's sitting room"
+msgstr "salon du commandant"
+
+msgid "cargo or motor car hold"
+msgstr "cale à marchandises ou à automobiles"
+
+msgid "carpenter and joiner's room"
+msgstr "chambre du charpentier et du menuisier"
+
+msgid "carpenter's shop"
+msgstr "atelier du charpentier"
+
+msgid "champagne store"
+msgstr "cave à champagne"
+
+msgid "chart room"
+msgstr "chambre des cartes"
+
+msgid "chef's office"
+msgstr "bureau du chef"
+
+msgid "chef's room"
+msgstr "chambre du chef"
+
+msgid "chief baker's and second chef's room"
+msgstr "chambre du chef boulanger et du second chef"
+
+msgid "chief engineer's lavatory"
+msgstr "toilettes du chef mécanicien"
+
+msgid "chief engineer's room"
+msgstr "chambre du chef mécanicien"
+
+msgid "chief officer's cabin"
+msgstr "cabine du second capitaine"
+
+msgid "chief steward's room"
+msgstr "chambre du maître d'hôtel en chef"
+
+msgid "chief storekeeper's room"
+msgstr "chambre du magasinier en chef"
+
+msgid "chief third-class steward's room"
+msgstr "chambre du chef steward de troisième classe"
+
+msgid "china pantry"
+msgstr "office de la porcelaine"
+
+msgid "cloak room"
+msgstr "vestiaire"
+
+msgid "coal"
+msgstr "charbon"
+
+msgid "coal bunker 1"
+msgstr "soute à charbon 1"
+
+msgid "coal bunker 2"
+msgstr "soute à charbon 2"
+
+msgid "coal bunker 3"
+msgstr "soute à charbon 3"
+
+msgid "coal bunker 4"
+msgstr "soute à charbon 4"
+
+msgid "coal bunker 5"
+msgstr "soute à charbon 5"
+
+msgid "coal bunker 6"
+msgstr "soute à charbon 6"
+
+msgid "coke"
+msgstr "coke"
+
+msgid "cold store"
+msgstr "chambre froide"
+
+msgid "cooks' quarters"
+msgstr "logement des cuisiniers"
+
+msgid "cooling room"
+msgstr "salle de repos"
+
+msgid "corridor"
+msgstr "coursive"
+
+msgid "crew's galley"
+msgstr "cuisine de l'équipage"
+
+msgid "crew's stair"
+msgstr "escalier de l'équipage"
+
+msgid "darkroom"
+msgstr "chambre noire"
+
+msgid "deck chair store"
+msgstr "magasin des chaises longues"
+
+msgid "deck men's berths"
+msgstr "couchettes des matelots de pont"
+
+msgid "doctor's room"
+msgstr "chambre du médecin"
+
+msgid "drying room"
+msgstr "séchoir"
+
+msgid "egg and potato store"
+msgstr "magasin à œufs et pommes de terre"
+
+msgid "egg store"
+msgstr "magasin à œufs"
+
+msgid "eight-berth third-class room"
+msgstr "cabine de troisième classe à huit couchettes"
+
+msgid "electric bath room"
+msgstr "salle des bains électriques"
+
+msgid "electric engine room"
+msgstr "salle des machines électriques"
+
+msgid "electric room"
+msgstr "salle des dynamos"
+
+msgid "electric room double bottom"
+msgstr "double fond de la salle des dynamos"
+
+msgid "electrical store"
+msgstr "magasin électrique"
+
+msgid "emergency dynamos"
+msgstr "dynamos de secours"
+
+msgid "empties store"
+msgstr "magasin des vides"
+
+msgid "engineers' lavatory"
+msgstr "toilettes des mécaniciens"
+
+msgid "engineers' lavatory lobby"
+msgstr "vestibule des toilettes des mécaniciens"
+
+msgid "engineers' mess"
+msgstr "carré des mécaniciens"
+
+msgid "engineers' office"
+msgstr "bureau des mécaniciens"
+
+msgid "engineers' pantry"
+msgstr "office des mécaniciens"
+
+msgid "engineers' room"
+msgstr "chambre des mécaniciens"
+
+msgid "engineers' store"
+msgstr "magasin des mécaniciens"
+
+msgid "enquiry office"
+msgstr "bureau des renseignements"
+
+msgid "extra second officer's cabin"
+msgstr "cabine du second lieutenant supplémentaire"
+
+msgid "fan store"
+msgstr "magasin des ventilateurs"
+
+msgid "fan tank room"
+msgstr "local des ventilateurs et des caisses"
+
+msgid "fifth engineers' room"
+msgstr "chambre des cinquièmes mécaniciens"
+
+msgid "fifth officer's cabin"
+msgstr "cabine du cinquième lieutenant"
+
+msgid "firemen's W.C.s"
+msgstr "W.-C. des chauffeurs"
+
+msgid "firemen's mess"
+msgstr "réfectoire des chauffeurs"
+
+msgid "firemen's passage"
+msgstr "coursive des chauffeurs"
+
+msgid "firemen's quarters"
+msgstr "logement des chauffeurs"
+
+msgid "firemen's spiral trunk"
+msgstr "escalier en colimaçon des chauffeurs"
+
+msgid "firemen's wash place"
+msgstr "lavabos des chauffeurs"
+
+msgid "first officer's cabin"
+msgstr "cabine du premier lieutenant"
+
+msgid "first- and second-class baggage room"
+msgstr "soute à bagages de première et deuxième classe"
+
+msgid "first-class baggage store"
+msgstr "soute à bagages de première classe"
+
+msgid "first-class cooks' quarters"
+msgstr "logement des cuisiniers de première classe"
+
+msgid "first-class dining saloon"
+msgstr "salle à manger de première classe"
+
+msgid "first-class entrance"
+msgstr "entrée de première classe"
+
+msgid "first-class galley scullery"
+msgstr "plonge de la cuisine de première classe"
+
+msgid "first-class lounge"
+msgstr "salon de première classe"
+
+msgid "first-class pantry"
+msgstr "office de première classe"
+
+msgid "first-class pantry scullery"
+msgstr "plonge de l'office de première classe"
+
+msgid "first-class smoking room"
+msgstr "fumoir de première classe"
+
+msgid "first-class stateroom"
+msgstr "cabine de première classe"
+
+msgid "first-class stewards' quarters"
+msgstr "logement des stewards de première classe"
+
+msgid "fish store"
+msgstr "magasin à poisson"
+
+msgid "five-berth third-class room"
+msgstr "cabine de troisième classe à cinq couchettes"
+
+msgid "flour store"
+msgstr "magasin à farine"
+
+msgid "forecastle stores"
+msgstr "magasins du gaillard"
+
+msgid "forepeak stores"
+msgstr "magasins du coqueron avant"
+
+msgid "forepeak tank"
+msgstr "coqueron avant"
+
+msgid "forward"
+msgstr "avant"
+
+msgid "forward of E"
+msgstr "en avant de E"
+
+msgid "forward of F"
+msgstr "en avant de F"
+
+msgid "forward of G"
+msgstr "en avant de G"
+
+msgid "forward of H"
+msgstr "en avant de H"
+
+msgid "forward of J"
+msgstr "en avant de J"
+
+msgid "four-berth second-class stateroom"
+msgstr "cabine de deuxième classe à quatre couchettes"
+
+msgid "four-berth stateroom"
+msgstr "cabine à quatre couchettes"
+
+msgid "four-berth third-class room"
+msgstr "cabine de troisième classe à quatre couchettes"
+
+msgid "fourth engineers' room"
+msgstr "chambre des quatrièmes mécaniciens"
+
+msgid "fourth officer's cabin"
+msgstr "cabine du quatrième lieutenant"
+
+msgid "fruit and flowers store"
+msgstr "magasin à fruits et à fleurs"
+
+msgid "fruit and vegetable store"
+msgstr "magasin à fruits et légumes"
+
+msgid "fruit store"
+msgstr "magasin à fruits"
+
+msgid "galley store"
+msgstr "magasin de la cuisine"
+
+msgid "gentlemen's lavatory"
+msgstr "toilettes des messieurs"
+
+msgid "glass pantry"
+msgstr "office de la verrerie"
+
+msgid "grand staircase"
+msgstr "grand escalier"
+
+msgid "greasers' mess"
+msgstr "réfectoire des graisseurs"
+
+msgid "greasers' quarters"
+msgstr "logement des graisseurs"
+
+msgid "grocery bulk store"
+msgstr "magasin d'épicerie en vrac"
+
+msgid "grocery store"
+msgstr "magasin d'épicerie"
+
+msgid "gymnasium"
+msgstr "gymnase"
+
+msgid "ham and cheese store"
+msgstr "magasin à jambons et fromages"
+
+msgid "head waiter's room"
+msgstr "chambre du maître d'hôtel"
+
+msgid "hospital"
+msgstr "hôpital"
+
+msgid "hospital attendants' room"
+msgstr "chambre des infirmiers"
+
+msgid "hot room"
+msgstr "étuve"
+
+msgid "ice cream store"
+msgstr "magasin à glaces"
+
+msgid "ice making machine store"
+msgstr "local de la machine à glace"
+
+msgid "ice store"
+msgstr "glacière"
+
+msgid "infectious hospital"
+msgstr "hôpital des contagieux"
+
+msgid "instrument room"
+msgstr "local des instruments"
+
+msgid "junior second engineer's room"
+msgstr "chambre du second mécanicien cadet"
+
+msgid "knives"
+msgstr "couteaux"
+
+msgid "ladderway"
+msgstr "échelle"
+
+msgid "ladies' lavatory"
+msgstr "toilettes des dames"
+
+msgid "lamp room"
+msgstr "lampisterie"
+
+msgid "lamp trimmer's and storekeeper's berths"
+msgstr "couchettes du lampiste et du magasinier"
+
+msgid "landing"
+msgstr "palier"
+
+msgid "larder"
+msgstr "garde-manger"
+
+msgid "lavatory"
+msgstr "toilettes"
+
+msgid "leading firemen's quarters"
+msgstr "logement des chefs chauffeurs"
+
+msgid "lift machinery room"
+msgstr "local des machines d'ascenseur"
+
+msgid "linen drying room"
+msgstr "séchoir à linge"
+
+msgid "linen room"
+msgstr "lingerie"
+
+msgid "lounge pantry and bar"
+msgstr "office et bar du salon"
+
+msgid "lower orlop"
+msgstr "faux-pont inférieur"
+
+msgid "maids' and valets' pantry"
+msgstr "office des femmes de chambre et des valets"
+
+msgid "maids' and valets' saloon"
+msgstr "salle des femmes de chambre et des valets"
+
+msgid "mail clerks' room"
+msgstr "chambre des postiers"
+
+msgid "mail room"
+msgstr "salle du courrier"
+
+msgid "masters-at-arms' room"
+msgstr "chambre des capitaines d'armes"
+
+msgid "meat and poultry store"
+msgstr "magasin à viande et volaille"
+
+msgid "men's lavatory"
+msgstr "toilettes des hommes"
+
+msgid "mess pantry"
+msgstr "office du réfectoire"
+
+msgid "mess stewards' room"
+msgstr "chambre des garçons de carré"
+
+msgid "milk and butter store"
+msgstr "magasin à lait et beurre"
+
+msgid "milk store"
+msgstr "magasin à lait"
+
+msgid "mineral water store"
+msgstr "magasin à eaux minérales"
+
+msgid "musicians' quarters"
+msgstr "logement des musiciens"
+
+msgid "musicians' room"
+msgstr "salle des musiciens"
+
+msgid "mutton store"
+msgstr "magasin à mouton"
+
+msgid "navigating room"
+msgstr "salle de navigation"
+
+msgid "officers' bathroom"
+msgstr "salle de bains des officiers"
+
+msgid "officers' corridor"
+msgstr "coursive des officiers"
+
+msgid "officers' lavatory"
+msgstr "toilettes des officiers"
+
+msgid "officers' mess"
+msgstr "carré des officiers"
+
+msgid "officers' pantry"
+msgstr "office des officiers"
+
+msgid "officers' passage"
+msgstr "coursive des officiers"
+
+msgid "officers' quarters"
+msgstr "logement des officiers"
+
+msgid "officers' smoking room"
+msgstr "fumoir des officiers"
+
+msgid "officers' store"
+msgstr "magasin des officiers"
+
+msgid "one-berth first-class stateroom"
+msgstr "cabine de première classe à une couchette"
+
+msgid "orlop"
+msgstr "faux-pont"
+
+msgid "paint store"
+msgstr "magasin à peinture"
+
+msgid "pantry"
+msgstr "office"
+
+msgid "parlour suite sitting room"
+msgstr "salon de l'appartement de luxe"
+
+msgid "parlour suite stateroom"
+msgstr "chambre de l'appartement de luxe"
+
+msgid "passage"
+msgstr "coursive"
+
+msgid "petty officers' lavatory"
+msgstr "toilettes des officiers mariniers"
+
+msgid "pilot's cabin"
+msgstr "cabine du pilote"
+
+msgid "plate pantry"
+msgstr "office de l'argenterie"
+
+msgid "plate washers' quarters"
+msgstr "logement des plongeurs"
+
+msgid "poop"
+msgstr "dunette"
+
+msgid "port"
+msgstr "bâbord"
+
+msgid "post office"
+msgstr "bureau de poste"
+
+msgid "potato washing place"
+msgstr "local de lavage des pommes de terre"
+
+msgid "potato washing room"
+msgstr "salle de lavage des pommes de terre"
+
+msgid "poultry and game store"
+msgstr "magasin à volaille et gibier"
+
+msgid "printer's room"
+msgstr "imprimerie"
+
+msgid "private promenade"
+msgstr "promenade privée"
+
+msgid "purser's office"
+msgstr "bureau du commissaire"
+
+msgid "purser's room"
+msgstr "chambre du commissaire"
+
+msgid "quartermasters' quarters"
+msgstr "logement des quartiers-maîtres"
+
+msgid "reading and writing room"
+msgstr "salon de lecture et de correspondance"
+
+msgid "reception room"
+msgstr "salon de réception"
+
+msgid "reciprocating engine room"
+msgstr "salle des machines alternatives"
+
+msgid "refrigerated cargo hold"
+msgstr "cale frigorifique"
+
+msgid "registered letters office"
+msgstr "bureau des lettres recommandées"
+
+msgid "restaurant galley"
+msgstr "cuisine du restaurant"
+
+msgid "restaurant manager's quarters"
+msgstr "logement du gérant du restaurant"
+
+msgid "restaurant pantry"
+msgstr "office du restaurant"
+
+msgid "restaurant vestibule"
+msgstr "vestibule du restaurant"
+
+msgid "room"
+msgstr "local"
+
+msgid "room marked 3L CL"
+msgstr "local marqué 3L CL"
+
+msgid "room marked L"
+msgstr "local marqué L"
+
+msgid "salad pantry"
+msgstr "office des salades"
+
+msgid "saloon bar"
+msgstr "bar du salon"
+
+msgid "saloon waiters' quarters"
+msgstr "logement des garçons de salle"
+
+msgid "seamen's lavatory"
+msgstr "toilettes des matelots"
+
+msgid "seamen's mess"
+msgstr "réfectoire des matelots"
+
+msgid "seamen's quarters"
+msgstr "logement des matelots"
+
+msgid "seamen's wash place"
+msgstr "lavabos des matelots"
+
+msgid "second officer's cabin"
+msgstr "cabine du deuxième lieutenant"
+
+msgid "second steward's room"
+msgstr "chambre du second maître d'hôtel"
+
+msgid "second-class barber shop"
+msgstr "salon de coiffure de deuxième classe"
+
+msgid "second-class dining saloon"
+msgstr "salle à manger de deuxième classe"
+
+msgid "second-class entrance"
+msgstr "entrée de deuxième classe"
+
+msgid "second-class library"
+msgstr "bibliothèque de deuxième classe"
+
+msgid "second-class pantry"
+msgstr "office de deuxième classe"
+
+msgid "second-class promenade vestibule"
+msgstr "vestibule de la promenade de deuxième classe"
+
+msgid "second-class smoking room"
+msgstr "fumoir de deuxième classe"
+
+msgid "second-class smoking room bar"
+msgstr "bar du fumoir de deuxième classe"
+
+msgid "second-class smoking room lavatory"
+msgstr "toilettes du fumoir de deuxième classe"
+
+msgid "second-class staircase"
+msgstr "escalier de deuxième classe"
+
+msgid "second-class stewards' quarters"
+msgstr "logement des stewards de deuxième classe"
+
+msgid "senior second engineer's room"
+msgstr "chambre du second mécanicien principal"
+
+msgid "servery"
+msgstr "office de service"
+
+msgid "shampooing room"
+msgstr "salle de massage"
+
+msgid "silent room"
+msgstr "cabine silencieuse"
+
+msgid "silver pantry"
+msgstr "office de l'argenterie"
+
+msgid "single-berth first-class stateroom"
+msgstr "cabine de première classe à une couchette"
+
+msgid "sitting room"
+msgstr "salon"
+
+msgid "six-berth third-class room"
+msgstr "cabine de troisième classe à six couchettes"
+
+msgid "sixth engineers' room"
+msgstr "chambre des sixièmes mécaniciens"
+
+msgid "sixth officer's cabin"
+msgstr "cabine du sixième lieutenant"
+
+msgid "smoking room lavatory"
+msgstr "toilettes du fumoir"
+
+msgid "soiled linen room"
+msgstr "local du linge sale"
+
+msgid "sorters' room"
+msgstr "salle de tri"
+
+msgid "specie room"
+msgstr "chambre forte"
+
+msgid "squash court"
+msgstr "court de squash"
+
+msgid "squash court gallery"
+msgstr "galerie du court de squash"
+
+msgid "squash stairway"
+msgstr "escalier du squash"
+
+msgid "starboard"
+msgstr "tribord"
+
+msgid "steam room"
+msgstr "bain de vapeur"
+
+msgid "steering gear room"
+msgstr "local de l'appareil à gouverner"
+
+msgid "steward's room"
+msgstr "chambre du steward"
+
+msgid "stewardesses' room"
+msgstr "chambre des femmes de cabine"
+
+msgid "stewards' cabin"
+msgstr "cabine des stewards"
+
+msgid "stewards' lavatory"
+msgstr "toilettes des stewards"
+
+msgid "stewards' office"
+msgstr "bureau des stewards"
+
+msgid "stewards' pantry"
+msgstr "office des stewards"
+
+msgid "stewards' working stores"
+msgstr "magasins de service des stewards"
+
+msgid "store"
+msgstr "magasin"
+
+msgid "store entry"
+msgstr "entrée du magasin"
+
+msgid "storekeepers' quarters"
+msgstr "logement des magasiniers"
+
+msgid "surgery"
+msgstr "infirmerie"
+
+msgid "swimming bath"
+msgstr "piscine"
+
+msgid "switchboard platform"
+msgstr "plateforme du tableau électrique"
+
+msgid "tank room"
+msgstr "local des caisses"
+
+msgid "temperate room"
+msgstr "salle tempérée"
+
+msgid "ten-berth third-class room"
+msgstr "cabine de troisième classe à dix couchettes"
+
+msgid "thawing store"
+msgstr "local de décongélation"
+
+msgid "third engineer's room"
+msgstr "chambre du troisième mécanicien"
+
+msgid "third officer's cabin"
+msgstr "cabine du troisième lieutenant"
+
+msgid "third-class berths"
+msgstr "couchettes de troisième classe"
+
+msgid "third-class dining saloon"
+msgstr "salle à manger de troisième classe"
+
+msgid "third-class entrance"
+msgstr "entrée de troisième classe"
+
+msgid "third-class galley"
+msgstr "cuisine de troisième classe"
+
+msgid "third-class general room"
+msgstr "salle commune de troisième classe"
+
+msgid "third-class ladderway"
+msgstr "échelle de troisième classe"
+
+msgid "third-class matron's room"
+msgstr "chambre de la surveillante de troisième classe"
+
+msgid "third-class men's lavatory"
+msgstr "toilettes des hommes de troisième classe"
+
+msgid "third-class open space"
+msgstr "espace ouvert de troisième classe"
+
+msgid "third-class pantry"
+msgstr "office de troisième classe"
+
+msgid "third-class room"
+msgstr "cabine de troisième classe"
+
+msgid "third-class smoking room"
+msgstr "fumoir de troisième classe"
+
+msgid "third-class stairway"
+msgstr "escalier de troisième classe"
+
+msgid "third-class stewards' quarters"
+msgstr "logement des stewards de troisième classe"
+
+msgid "third-class surgery"
+msgstr "infirmerie de troisième classe"
+
+msgid "third-class women's lavatory"
+msgstr "toilettes des femmes de troisième classe"
+
+msgid "three-berth first-class stateroom"
+msgstr "cabine de première classe à trois couchettes"
+
+msgid "three-berth purser's clerks' room"
+msgstr "chambre à trois couchettes des commis du commissaire"
+
+msgid "three-berth stateroom"
+msgstr "cabine à trois couchettes"
+
+msgid "three-berth third-class room"
+msgstr "cabine de troisième classe à trois couchettes"
+
+msgid "trimmers' quarters"
+msgstr "logement des soutiers"
+
+msgid "turbine engine room"
+msgstr "salle de la turbine"
+
+msgid "turbine room"
+msgstr "salle de la turbine"
+
+msgid "turbine room double bottom"
+msgstr "double fond de la salle de la turbine"
+
+msgid "two-berth engineers' room"
+msgstr "chambre à deux couchettes des mécaniciens"
+
+msgid "two-berth first-class stateroom"
+msgstr "cabine de première classe à deux couchettes"
+
+msgid "two-berth second-class stateroom"
+msgstr "cabine de deuxième classe à deux couchettes"
+
+msgid "two-berth stewards' quarters"
+msgstr "logement à deux couchettes des stewards"
+
+msgid "two-berth third-class room"
+msgstr "cabine de troisième classe à deux couchettes"
+
+msgid "vegetable preparing room"
+msgstr "légumerie"
+
+msgid "vegetable store"
+msgstr "magasin à légumes"
+
+msgid "verandah café"
+msgstr "café véranda"
+
+msgid "verandah café and palm court"
+msgstr "café véranda et jardin d'hiver"
+
+msgid "vestibule"
+msgstr "vestibule"
+
+msgid "waiters' lavatory"
+msgstr "toilettes des garçons"
+
+msgid "waiters' quarters"
+msgstr "logement des garçons"
+
+msgid "wardrobe room"
+msgstr "penderie"
+
+msgid "windlass machinery room"
+msgstr "local des machines du guindeau"
+
+msgid "women's lavatory"
+msgstr "toilettes des femmes"
+
+msgid "workshop"
+msgstr "atelier"
+
+msgid "writers' room"
+msgstr "chambre des écrivains"
+
+msgid "à la carte restaurant"
+msgstr "restaurant à la carte"
+
+# Bonuses come loose (ADR 0105): come with no room, knocked out of hands, dropped going out.
+msgid "%s is up for grabs"
+msgstr "%s est à prendre"
+
+msgid "%s knocked %s loose from you"
+msgstr "%s vous a fait lâcher %s"
+
+msgid "You knocked %s loose from %s"
+msgstr "Vous avez fait tomber %s des mains de %s"
+
+msgid "%s knocked %s loose from %s"
+msgstr "%s a fait tomber %s des mains de %s"
+
+msgid "You dropped %s"
+msgstr "Vous avez lâché %s"
+
+msgid "%s dropped %s"
+msgstr "%s a lâché %s"
+
+# The six powers of ADR 0109, their titles.
+msgid "Sprint"
+msgstr "Sprint"
+
+msgid "Slide tackle"
+msgstr "Tacle glissé"
+
+msgid "Brace kick"
+msgstr "Coup de pied d'appui"
+
+msgid "Undertow"
+msgstr "Ressac"
+
+msgid "Heavy hands"
+msgstr "Mains lourdes"
+
+msgid "Finder"
+msgstr "Flair"
+
+# The powers' lines (ADR 0109, 0112): a slide tackle, a brace kick, an undertow's pull.
+msgid "%s slide-tackled you"
+msgstr "%s vous a taclé"
+
+msgid "You slide-tackled %s"
+msgstr "Vous avez taclé %s"
+
+msgid "%s slide-tackled %s"
+msgstr "%s a taclé %s"
+
+msgid "%s kicked you"
+msgstr "%s vous a donné un coup de pied"
+
+msgid "You kicked %s"
+msgstr "Vous avez donné un coup de pied à %s"
+
+msgid "%s kicked %s"
+msgstr "%s a donné un coup de pied à %s"
+
+msgid "%s dragged you toward the sea"
+msgstr "%s vous a entraîné vers la mer"
+
+msgid "You dragged %s toward the sea"
+msgstr "Vous avez entraîné %s vers la mer"
+
+msgid "%s dragged %s toward the sea"
+msgstr "%s a entraîné %s vers la mer"

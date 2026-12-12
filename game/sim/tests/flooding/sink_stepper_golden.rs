@@ -47,7 +47,9 @@ fn the_barge_floods_as_godots_to_the_last_bit() {
 
 #[test]
 fn the_steamer_as_godot_steps_her_floods_as_godots_to_the_last_bit() {
-    Flood::new("steamer", structure_as_godot_steps("steamer"), true).run();
+    crate::common::on_reference(|| {
+        Flood::new("steamer", structure_as_godot_steps("steamer"), true).run();
+    });
 }
 
 #[test]
@@ -57,12 +59,16 @@ fn the_titanic_as_godot_steps_her_floods_as_godots_to_the_last_bit() {
 
 #[test]
 fn the_trawler_as_godot_steps_her_floods_as_godots_to_the_last_bit() {
-    Flood::new("trawler", structure_as_godot_steps("trawler"), true).run();
+    crate::common::on_reference(|| {
+        Flood::new("trawler", structure_as_godot_steps("trawler"), true).run();
+    });
 }
 
 #[test]
 fn the_steamer_as_loaded_floods_as_godots_while_the_same_things_give_way() {
-    a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("steamer", 9);
+    crate::common::on_reference(|| {
+        a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("steamer", 9);
+    });
 }
 
 #[test]
@@ -72,7 +78,9 @@ fn the_titanic_as_loaded_floods_as_godots_while_the_same_things_give_way() {
 
 #[test]
 fn the_trawler_as_loaded_floods_as_godots_while_the_same_things_give_way() {
-    a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("trawler", 19);
+    crate::common::on_reference(|| {
+        a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("trawler", 19);
+    });
 }
 
 fn a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way(ship: &str, held: i32) {
@@ -92,7 +100,9 @@ fn a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way(ship: &str, 
 
 #[test]
 fn the_steamers_panels_are_godots_to_a_floats_precision() {
-    her_panels_are_godots_to_a_floats_precision("steamer");
+    crate::common::on_reference(|| {
+        her_panels_are_godots_to_a_floats_precision("steamer");
+    });
 }
 
 #[test]
@@ -102,7 +112,9 @@ fn the_titanics_panels_are_godots_to_a_floats_precision() {
 
 #[test]
 fn the_trawlers_panels_are_godots_to_a_floats_precision() {
-    her_panels_are_godots_to_a_floats_precision("trawler");
+    crate::common::on_reference(|| {
+        her_panels_are_godots_to_a_floats_precision("trawler");
+    });
 }
 
 fn her_panels_are_godots_to_a_floats_precision(ship: &str) {

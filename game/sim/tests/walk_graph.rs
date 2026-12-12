@@ -199,7 +199,10 @@ fn a_way_out_of_the_stokehold_and_none_back_into_it_flooded() {
     let step = step();
     let stokehold = room(&layout, "stokehold");
     let galleries: Vec<i32> = (0..layout.rooms.len() as i32)
-        .filter(|&index| layout.rooms[index as usize].name == "engine room")
+        .filter(|&index| {
+            let name = &layout.rooms[index as usize].name;
+            name == "engine room" || name.ends_with("engine room gallery")
+        })
         .collect();
     assert_eq!(
         galleries.len(),
@@ -305,9 +308,9 @@ fn paths_cross_walls_only_through_doors() {
 
     assert!(doorways > 0);
 
-    // Rooms that share a wall and no doorway have no way between them: the cabins on the lower
-    // deck are entered from the corridor, or up a stair through a scuttle in their floor from the
-    // shaft tunnel under them (#148), never through a wall.
+    // Rooms sharing a wall and no doorway have no way between them: a lower deck cabin is entered
+    // from the corridor or up a scuttle from the shaft tunnel under it (#148), the aft port one
+    // also by the watertight door from the aft stores (ADR 0117), never through a wall.
     let cabins = [
         room(&layout, "aft port cabin"),
         room(&layout, "middle port cabin"),
@@ -315,19 +318,27 @@ fn paths_cross_walls_only_through_doors() {
     ];
     let corridor = room(&layout, "cabin corridor");
     let tunnel = room(&layout, "shaft tunnel");
+    let aft_stores = room(&layout, "aft stores");
+    let way = |cabin: i32, other: i32, up_from_under: bool| {
+        other == corridor
+            || (other == tunnel && up_from_under)
+            || (cabin == cabins[0] && other == aft_stores)
+    };
     for portal in &portals {
         let up_from_under = portal.ramp != WalkGraph::NONE;
         if cabins.contains(&portal.from_zone) {
             assert!(
-                portal.to_zone == corridor || (portal.to_zone == tunnel && up_from_under),
-                "out of a cabin only into the corridor, or down to the shaft tunnel"
+                way(portal.from_zone, portal.to_zone, up_from_under),
+                "out of a cabin only into the corridor, down to the shaft tunnel or aft to the \
+                 aft stores"
             );
         }
 
         if cabins.contains(&portal.to_zone) {
             assert!(
-                portal.from_zone == corridor || (portal.from_zone == tunnel && up_from_under),
-                "into a cabin only from the corridor, or up from the shaft tunnel"
+                way(portal.to_zone, portal.from_zone, up_from_under),
+                "into a cabin only from the corridor, up from the shaft tunnel or from the aft \
+                 stores"
             );
         }
     }

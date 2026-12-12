@@ -8,7 +8,7 @@ line to the index.
 ## References (read, never edit from here)
 
 - `../sinking_ship` — Godot game, the reference for behaviour (`core/`, `ai/`, `data/`).
-- `../sinking_ship_unity` — Unity port: `Data/` (the Godot data as JSON) and `sim/Core.Tests/Golden/` (golden answers) are what `game/sim`'s rules are held to (`game/sim/tests/golden/`); the bots have goldens of our own (`game/sim/tests/ours/`, ADR 0059); `Assets/Art` is the art source.
+- `../sinking_ship_unity` — Unity port: `Data/` (the Godot data as JSON) and `sim/Core.Tests/Golden/` (golden answers) are what `game/sim`'s rules are held to (`game/sim/tests/golden/`, run on the reference's own fleet frozen in `game/sim/tests/fixtures/reference`, ADR 0117: `data/ships` is ours to change); the bots have goldens of our own (`game/sim/tests/ours/`, ADR 0059); `Assets/Art` is the art source.
 
 ## Rules
 
