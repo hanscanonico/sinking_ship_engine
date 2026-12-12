@@ -1,6 +1,6 @@
 # 0120 — Online play in the client: one session across the screens, the server's match stepped as ours
 
-Status: accepted (2026-12-12)
+Status: accepted (2026-12-12); amended 2026-12-12
 
 ## Context
 
@@ -43,3 +43,22 @@ MatchLoop's online path are what this client follows.
 
 The main menu has a third row, Play online: its look changes. A big ship's bake on one thread
 may be slow against `load_timeout` (30 s); watch it in playtests.
+
+## Amendment (2026-12-12): her bake on a thread, the host's choices, the room's time of day
+
+Over ADR 0118's second amendment (protocol 14, the host's choices in CHOICES, ROSTER, BEGIN):
+
+- Item 3 is superseded. The titanic's bake took 17 s of CPU at fast pace (ci profile), and at
+  a 20 ms slice a frame it could outlast `load_timeout`. `RoomClient::bake_on_thread` now bakes
+  each match's sinking on a thread of its own, as the server's rooms do (`room::Baking`):
+  `poll` only looks in, the digest is held to BEGIN's when it is done, and a bake that panics
+  is TIMELINE, so the match is refused and the game goes on. The game's session bakes so. A
+  test's session bakes whole in its poll, as before (`bake_per_poll`).
+- The room screen shows the room's match beside the room: ship, a scenario where one is
+  chosen, seats, bots, time of day and rules. A private room's host changes them while it
+  waits, on the offline menu's fields (`MainMenu`; no seed, no crowd, no scenario: the offline
+  menu has none). Each change is sent with `RoomClient::choose`. The fields follow the room's
+  roster again when the server answers otherwise, a refused CHOICES among those answers. The
+  room holds the seats chosen, its bots in those nobody plays.
+- A room's match is drawn in the time of day its host chose (`RoomClient::played`), over the
+  player's own setting and `--time`; the player's own comes back when the match ends.
