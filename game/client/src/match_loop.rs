@@ -62,7 +62,7 @@ pub struct Wish {
 }
 
 /// Bonuses of a kind a playtest gives a seat (`give`, ADR 0112): a developer's tool only. The
-/// match's replay does not hold them, so it plays on without them.
+/// input log does not hold them, so a match given one is not recorded: its replay would part.
 #[cfg(feature = "dev")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Gift {
@@ -908,6 +908,7 @@ impl MatchLoop {
 
     /// A playtest's gifts put in their seats' hands (`Wish::give`), the seat's rules made anew
     /// by the tick as for a bonus taken; none in a replay, nor to a seat out or a kind unknown.
+    /// A match given one goes unrecorded: its log does not hold the gift.
     #[cfg(feature = "dev")]
     fn take_gifts(&mut self) {
         let gifts = std::mem::take(&mut self.wish.lock().unwrap_or_else(|e| e.into_inner()).gifts);
@@ -930,6 +931,9 @@ impl MatchLoop {
             if let (true, Some(seat)) = (known, seat) {
                 seat.bonuses
                     .extend(std::iter::repeat_n(gift.kind, gift.count as usize));
+                if self.recording.take().is_some() {
+                    log::info!("replay: a gift given, so this match is not recorded");
+                }
             }
         }
     }
@@ -1677,6 +1681,37 @@ mod tests {
         let kept = ReplayStore::new(store.clone()).list();
         assert_eq!(kept.len(), 1, "the match left is kept: {kept:?}");
         let _ = std::fs::remove_dir_all(&store);
+    }
+
+    /// A playtest's `give` is outside the input log: the match given one keeps no replay, which
+    /// would play on without it; one given none keeps its replay.
+    #[cfg(feature = "dev")]
+    #[test]
+    fn a_match_given_a_bonus_is_not_recorded() {
+        for given in [false, true] {
+            let store = folder(if given { "given" } else { "not-given" });
+            let mut game = tug(Vec::new(), &store);
+            for _ in 0..5 {
+                game.step();
+            }
+            if given {
+                let gift = Gift {
+                    seat: 0,
+                    kind: 0,
+                    count: 2,
+                };
+                assert!(game.wish.lock().unwrap().give(gift));
+            }
+            for _ in 0..5 {
+                game.step();
+            }
+            let bonuses = game.runner.sim.state.seats[0].bonuses.len();
+            assert_eq!(bonuses, if given { 2 } else { 0 }, "given: {given}");
+            assert_eq!(game.record().is_none(), given, "given: {given}");
+            let kept = ReplayStore::new(store.clone()).list();
+            assert_eq!(kept.len(), usize::from(!given), "given: {given}: {kept:?}");
+            let _ = std::fs::remove_dir_all(&store);
+        }
     }
 
     #[test]
