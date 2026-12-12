@@ -71,6 +71,22 @@ pub struct BrawlRules {
     pub stand_limit_deg: f64,
     /// In that band a brace holds its body where it is up to this tilt; anyone else slides into the corner (est.).
     pub brace_holds_to: f64,
+    /// Whether bodies scramble and catch holds at all (ADR 0106): off, the reference's rules, as
+    /// the Unity port's goldens play them; on in every match of ours.
+    pub scramble_and_hang: bool,
+    /// Scrambling (ADR 0106): past the stand limit and up to the brace's hold, a body holding Grab
+    /// goes the way it walks on hands and feet, at scramble_pace_low (m/s) by the stand limit
+    /// easing to scramble_pace_high by the hold, spending scramble_drain a second.
+    pub scramble_pace_low: f64,
+    pub scramble_pace_high: f64,
+    pub scramble_drain: f64,
+    /// Hanging (ADR 0106): a body falling, or sliding hang_slide (m/s) or faster, catches a railing
+    /// or open deck edge this far past its edge and over its head at a Grab press, goes hand over
+    /// hand at hang_speed (m/s) and spends hang_drain a second: run dry, it lets go.
+    pub hang_slide: f64,
+    pub hang_reach: f64,
+    pub hang_speed: f64,
+    pub hang_drain: f64,
     /// The share of its dry friction a sole keeps on a wet deck, 0…1: the grip angle and the stand limit hold in water as wet_angle has them (est. 0.6, wet over dry floors in slip-resistance testing, 0.5–0.7).
     pub wet_grip: f64,
     /// The most a body steps up or down without a ramp; a drop deeper than this is a fall.
@@ -237,6 +253,14 @@ impl Default for BrawlRules {
             railing_height: 0.0,
             stand_limit_deg: 0.0,
             brace_holds_to: 0.0,
+            scramble_and_hang: false,
+            scramble_pace_low: 0.0,
+            scramble_pace_high: 0.0,
+            scramble_drain: 0.0,
+            hang_slide: 0.0,
+            hang_reach: 0.0,
+            hang_speed: 0.0,
+            hang_drain: 0.0,
             wet_grip: 0.0,
             step_height: 0.0,
             fall_stagger_per_m: 0.0,
@@ -488,6 +512,11 @@ impl BrawlRules {
             ("crate_aground_slack", self.crate_aground_slack),
             ("struck_knockback", self.struck_knockback),
             ("struck_stagger", self.struck_stagger),
+            ("scramble_pace_low", self.scramble_pace_low),
+            ("scramble_pace_high", self.scramble_pace_high),
+            ("hang_slide", self.hang_slide),
+            ("hang_reach", self.hang_reach),
+            ("hang_speed", self.hang_speed),
         ];
         for (field, value) in positive {
             if value <= 0.0 {
@@ -511,6 +540,8 @@ impl BrawlRules {
             ("crate_damage", self.crate_damage),
             ("current_least_flow", self.current_least_flow),
             ("current_least", self.current_least),
+            ("scramble_drain", self.scramble_drain),
+            ("hang_drain", self.hang_drain),
         ];
         for (field, value) in not_negative {
             if value < 0.0 {
@@ -653,6 +684,15 @@ impl BrawlRules {
         must(
             self.crawl_speed > self.walk_speed,
             "crawl_speed must not exceed walk_speed",
+        );
+        must(
+            self.scramble_pace_high > self.scramble_pace_low
+                || self.scramble_pace_low > self.walk_speed,
+            "scramble_pace_high must not exceed scramble_pace_low, nor that walk_speed",
+        );
+        must(
+            self.hang_speed > self.walk_speed,
+            "hang_speed must not exceed walk_speed",
         );
         must(
             self.crate_float_drag > 1.0,

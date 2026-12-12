@@ -443,6 +443,9 @@ impl Shell {
         ) {
             Prompt::None => String::new(),
             Prompt::Climb => words.climb(),
+            Prompt::Scramble => words.scramble(),
+            Prompt::Catch => words.catch_hold(),
+            Prompt::LetGo => words.let_go_hold(),
             Prompt::Grab(press) => words.grab(
                 &press,
                 snapshot,

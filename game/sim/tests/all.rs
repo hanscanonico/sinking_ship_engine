@@ -139,6 +139,8 @@ mod replays;
 mod resting_props;
 #[path = "room_index.rs"]
 mod room_index;
+#[path = "scramble_and_hang.rs"]
+mod scramble_and_hang;
 #[path = "seat_rules.rs"]
 mod seat_rules;
 #[path = "seen_once.rs"]

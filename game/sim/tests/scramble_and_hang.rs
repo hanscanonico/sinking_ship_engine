@@ -1,0 +1,415 @@
+//! Scrambling up a face too steep to stand on, and catching railings and deck edges (ADR 0106),
+//! on the flat deck: one platform 30 m by 8 m, railed along both long sides but for a gap.
+
+use crate::common;
+
+use common::{deck, matches, sims};
+use sim::hang_holds::HangHolds;
+use sim::input_frame::InputFrame;
+use sim::match_sim::MatchSim;
+use sim::player_state::PlayerBody;
+use sim::sim_math::SimMath;
+use sim::ticks::Ticks;
+use sim::vec2::Vec2;
+use sim::vec3::Vec3;
+
+const GRAB: i32 = InputFrame::GRAB;
+
+fn frame(seat: i32, move_: Vec2, buttons: i32) -> InputFrame {
+    sims::frame(seat, move_, buttons, f64::NAN)
+}
+
+/// Two seats on the flat deck held at a trim and a heel.
+fn tilted(trim_deg: f64, heel_deg: f64) -> MatchSim {
+    sims::sim(
+        2,
+        Some(sims::tilted(trim_deg, heel_deg)),
+        Some(deck::layout("flat_deck")),
+    )
+}
+
+/// Up the deck under a sim's pose, a unit vector in the deck plane.
+fn uphill(sim: &MatchSim) -> Vec2 {
+    let gravity = sim.pose().ship_gravity(sim.config.rules.gravity);
+    -Vec2::new(gravity.x, gravity.z).normalized()
+}
+
+/// How far seat 0 goes along a way in the deck plane over some ticks of one frame.
+fn gone(sim: &mut MatchSim, way: Vec2, input: InputFrame, ticks: i32) -> f64 {
+    let from = sim.state.seats[0].pos;
+    sims::step_frame(sim, input, ticks);
+    let moved = sim.state.seats[0].pos - from;
+    Vec2::new(moved.x, moved.z).dot(way)
+}
+
+/// The scramble's pace the rules give at a slope on a dry deck.
+fn pace_at(slope: f64) -> f64 {
+    let rules = matches::rules();
+    let steep = (slope - rules.stand_limit_deg) / (rules.brace_holds_to - rules.stand_limit_deg);
+    SimMath::lerp(rules.scramble_pace_low, rules.scramble_pace_high, steep)
+}
+
+#[test]
+fn the_shipped_numbers_scramble_slower_the_steeper_and_hang_slower_than_a_walk() {
+    let rules = matches::rules();
+    assert!(rules.problems().is_empty(), "{:?}", rules.problems());
+    assert!(rules.scramble_and_hang, "on in every match of ours");
+    assert!(rules.scramble_pace_high < rules.scramble_pace_low);
+    let mut slower = matches::rules();
+    slower.scramble_pace_high = slower.scramble_pace_low + 0.1;
+    assert!(!slower.problems().is_empty(), "a steeper face is no faster");
+}
+
+/// Holding Grab, a seat makes headway up a face past its stand limit, slower the steeper; at the
+/// same slope a seat walking up without it slides down.
+#[test]
+fn a_seat_holding_grab_scrambles_up_a_face_slower_the_steeper_it_is() {
+    let mut paces = Vec::new();
+    for heel in [38.0, 45.0, 52.0] {
+        let mut sim = tilted(0.0, heel);
+        sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 1.0), 0.0);
+        let up = uphill(&sim);
+        gone(&mut sim, up, frame(0, up, GRAB), Ticks::RATE / 4);
+        let second = gone(&mut sim, up, frame(0, up, GRAB), Ticks::RATE);
+        let player = &sim.state.seats[0];
+        assert_eq!(player.body, PlayerBody::Grounded, "{heel}°: on its feet");
+        assert!(player.scrambling, "{heel}°: scrambling");
+        assert!(
+            (second - pace_at(heel)).abs() < 0.02,
+            "{heel}°: {second} m up in a second, not {}",
+            pace_at(heel)
+        );
+        paces.push(second);
+
+        let mut walked = tilted(0.0, heel);
+        sims::place(&mut walked, 0, Vec3::new(-8.0, 0.0, 1.0), 0.0);
+        let slid = gone(&mut walked, up, frame(0, up, 0), Ticks::RATE / 2);
+        assert!(slid < 0.0, "{heel}°: walking up without Grab, it slides");
+        assert!(!walked.state.seats[0].scrambling);
+    }
+
+    assert!(paces[0] > paces[1] && paces[1] > paces[2], "{paces:?}");
+}
+
+/// Across and down the face, Grab held, it goes at the scramble's pace too, held from sliding.
+#[test]
+fn a_scramble_goes_across_and_down_the_face_at_its_pace() {
+    let heel = 45.0;
+    let mut sim = tilted(0.0, heel);
+    sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, -1.0), 0.0);
+    let up = uphill(&sim);
+    let across = Vec2::new(-up.y, up.x);
+    gone(&mut sim, across, frame(0, across, GRAB), Ticks::RATE / 4);
+    let from = sim.state.seats[0].pos;
+    let sideways = gone(&mut sim, across, frame(0, across, GRAB), Ticks::RATE);
+    let moved = sim.state.seats[0].pos - from;
+    assert!(
+        (sideways - pace_at(heel)).abs() < 0.02,
+        "across: {sideways}"
+    );
+    assert!(
+        Vec2::new(moved.x, moved.z).dot(up).abs() < 0.01,
+        "across: no slide"
+    );
+
+    let down = -up;
+    gone(&mut sim, down, frame(0, down, GRAB), Ticks::RATE / 4);
+    let downward = gone(&mut sim, down, frame(0, down, GRAB), Ticks::RATE);
+    assert!((downward - pace_at(heel)).abs() < 0.02, "down: {downward}");
+}
+
+/// A scramble spends stamina; with none, Grab held, the seat slides as it would without it.
+#[test]
+fn a_scramble_spends_stamina_and_with_none_left_slides() {
+    let rules = matches::rules();
+    let mut sim = tilted(0.0, 45.0);
+    sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 1.0), 0.0);
+    let up = uphill(&sim);
+    gone(&mut sim, up, frame(0, up, GRAB), Ticks::RATE);
+    let spent = rules.stamina_max - sim.state.seats[0].stamina;
+    assert!(
+        (spent - rules.scramble_drain).abs() < rules.scramble_drain * 0.05,
+        "a second's scramble spends scramble_drain: {spent}"
+    );
+
+    let mut dry = tilted(0.0, 45.0);
+    sims::place(&mut dry, 0, Vec3::new(-8.0, 0.0, 1.0), 0.0);
+    dry.state.seats[0].stamina = 0.0;
+    dry.state.seats[0].exhausted = true;
+    let slid = gone(&mut dry, up, frame(0, up, GRAB), Ticks::RATE / 2);
+    assert!(slid < -0.2, "run dry, it slides: {slid}");
+    assert!(!dry.state.seats[0].scrambling);
+}
+
+/// In water the band runs lower, as the stand limit does: at 30° a seat 0.25 m deep scrambles
+/// up the face it could not walk up, and at 38° it is past the wet brace's hold and slides.
+#[test]
+fn water_on_the_deck_lowers_the_faces_a_seat_scrambles_up() {
+    const FREEBOARD: f64 = 0.4;
+    let rules = matches::rules();
+    let depth = 0.25;
+    assert!(30.0 > rules.wet_angle(rules.stand_limit_deg, depth));
+    assert!(30.0 < rules.wet_angle(rules.brace_holds_to, depth));
+    assert!(38.0 > rules.wet_angle(rules.brace_holds_to, depth));
+    assert!(38.0 < rules.brace_holds_to, "dry, it would scramble at 38°");
+    for (heel, climbs) in [(30.0, true), (38.0, false)] {
+        let sinking = sims::scenario_of(&[[0.0, FREEBOARD, 0.0, heel]], 0.0);
+        let mut sim = sims::sim(1, Some(sinking), Some(sims::low_deck(FREEBOARD)));
+        let pose = sim.pose();
+        let mut at = Vec3::INF;
+        let mut z = -3.5;
+        while z < 3.5 {
+            let point = Vec3::new(-8.0, 0.0, z).held();
+            if (pose.water_height(point) - depth).abs() < 0.01 {
+                at = point;
+                break;
+            }
+
+            z += 0.005;
+        }
+
+        assert!(at != Vec3::INF, "{heel}°: the sea {depth} m deep somewhere");
+        sims::place(&mut sim, 0, at, 0.0);
+        let up = uphill(&sim);
+        let went = gone(&mut sim, up, frame(0, up, GRAB), 5);
+        assert_eq!(sim.state.seats[0].scrambling, climbs, "{heel}°");
+        assert_eq!(went > 0.0, climbs, "{heel}°: {went} m up");
+    }
+}
+
+/// Trimmed down by the bow or the stern, the flat deck's side railings run down the slope: a
+/// seat sliding beside one catches it at a Grab press and stops.
+fn sliding_by_a_railing() -> (MatchSim, Vec2) {
+    let mut sim = tilted(40.0, 0.0);
+    sims::place(&mut sim, 0, Vec3::new(-6.0, 0.0, 3.3), 0.0);
+    let down = -uphill(&sim);
+    assert!(down.x.abs() > 0.99, "down the deck's length");
+    let slid = gone(&mut sim, down, frame(0, Vec2::ZERO, 0), Ticks::RATE / 3);
+    assert!(slid > 0.3, "sliding: {slid}");
+    assert!(sims::sent(&sim.state.seats[0]).length() > 1.0);
+    (sim, down)
+}
+
+#[test]
+fn a_seat_sliding_down_the_deck_catches_a_railing_and_stops() {
+    let (mut sim, down) = sliding_by_a_railing();
+    let z = sim.state.seats[0].pos.z;
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    let player = &sim.state.seats[0];
+    assert_eq!(
+        player.hang,
+        HangHolds::railing(2),
+        "the starboard rail, aft"
+    );
+    assert_eq!(player.body, PlayerBody::Grounded, "held from the deck");
+    assert!(
+        (player.pos.z - z).abs() < 1e-6,
+        "its arm reaches the rail from where it was"
+    );
+    let held = gone(&mut sim, down, frame(0, Vec2::ZERO, 0), Ticks::RATE);
+    assert_eq!(held, 0.0, "it slides no more");
+    assert!(sim.state.seats[0].is_hanging());
+}
+
+#[test]
+fn a_hanging_seat_goes_hand_over_hand_along_its_railing() {
+    let (mut sim, down) = sliding_by_a_railing();
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    let z = sim.state.seats[0].pos.z;
+    let rules = matches::rules();
+    let up = -down;
+    let went = gone(&mut sim, up, frame(0, up, 0), Ticks::RATE);
+    assert!(
+        (went - rules.hang_speed).abs() < 0.02,
+        "up the rail at hang_speed: {went}"
+    );
+    let player = &sim.state.seats[0];
+    assert!(player.is_hanging());
+    assert!((player.pos.z - z).abs() < 1e-6, "as far off the rail");
+    let across = gone(
+        &mut sim,
+        Vec2::new(0.0, -1.0),
+        frame(0, Vec2::new(0.0, -1.0), 0),
+        10,
+    );
+    assert!(across.abs() < 1e-9, "off the rail's line it does not go");
+}
+
+#[test]
+fn grab_again_lets_go_and_the_seat_slides_on() {
+    let (mut sim, down) = sliding_by_a_railing();
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), 5);
+    assert!(sim.state.seats[0].is_hanging());
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    assert!(!sim.state.seats[0].is_hanging(), "let go");
+    let slid = gone(&mut sim, down, frame(0, Vec2::ZERO, GRAB), Ticks::RATE / 2);
+    assert!(slid > 0.2, "Grab still held, it slides on: {slid}");
+    assert!(!sim.state.seats[0].is_hanging(), "held is no press");
+}
+
+#[test]
+fn a_seat_standing_on_a_level_deck_catches_nothing() {
+    let mut sim = tilted(0.0, 0.0);
+    sims::place(&mut sim, 0, Vec3::new(-6.0, 0.0, 3.5), 0.0);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    assert!(!sim.state.seats[0].is_hanging());
+}
+
+/// A seat falling past the starboard rail, off a level deck 3 m out of the sea.
+fn falling_past(x: f64, feet: f64) -> MatchSim {
+    let mut sim = tilted(0.0, 0.0);
+    sims::fly(
+        &mut sim,
+        0,
+        Vec3::new(x, feet, 4.5),
+        Vec3::new(0.0, -1.0, 0.0),
+    );
+    sim
+}
+
+#[test]
+fn a_falling_seat_catches_a_railing_and_hangs_off_it() {
+    let mut sim = falling_past(8.0, -0.2);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    let rules = matches::rules();
+    let player = &sim.state.seats[0];
+    assert_eq!(
+        player.hang,
+        HangHolds::railing(3),
+        "the starboard rail, forward"
+    );
+    assert_eq!(player.body, PlayerBody::Airborne, "hanging off her");
+    assert_eq!(player.pos.y, rules.railing_height - rules.body_height);
+    assert!(player.pos.z > 4.0 + rules.body_radius);
+    let at = player.pos;
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), Ticks::RATE);
+    assert_eq!(sim.state.seats[0].pos, at, "it hangs where it caught");
+}
+
+#[test]
+fn a_falling_seat_catches_an_open_deck_edge_where_no_rail_runs() {
+    let gap = sims::rail_gap(4.0);
+    let mut sim = falling_past(gap.x, -1.0);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    let player = &sim.state.seats[0];
+    assert_eq!(
+        player.hang,
+        HangHolds::edge(0, 2),
+        "her deck's starboard edge"
+    );
+    assert_eq!(
+        player.pos.y,
+        -matches::rules().body_height,
+        "its hands on the deck"
+    );
+}
+
+#[test]
+fn pressing_onto_the_deck_pulls_a_hanging_seat_up_onto_it() {
+    for (what, move_, buttons) in [
+        ("pressing onto the deck", Vec2::new(0.0, -1.0), 0),
+        ("jumping", Vec2::ZERO, InputFrame::JUMP),
+    ] {
+        let mut sim = falling_past(8.0, -0.2);
+        sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+        sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), 2);
+        sims::step_frame(&mut sim, frame(0, move_, buttons), 1);
+        assert!(sim.state.seats[0].is_climbing(), "{what}: pulling up");
+        let events = sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), Ticks::RATE);
+        let player = &sim.state.seats[0];
+        assert!(!player.is_hanging(), "{what}: up");
+        assert_eq!(player.body, PlayerBody::Grounded, "{what}: on the deck");
+        assert_eq!(player.surface, 0);
+        assert_eq!(player.pos.y, 0.0);
+        assert!(player.pos.z < 4.0, "{what}: inside the rail");
+        assert!(
+            events
+                .iter()
+                .any(|event| event.kind == sim::sim_event::EventKind::Landed),
+            "{what}: landed on her deck"
+        );
+    }
+}
+
+#[test]
+fn a_hanging_seat_run_dry_lets_go() {
+    let rules = matches::rules();
+    let mut sim = falling_past(8.0, -0.2);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    let lasts = Ticks::from_seconds(rules.stamina_max / rules.hang_drain);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), lasts - Ticks::RATE);
+    assert!(sim.state.seats[0].is_hanging(), "still holding on");
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), 2 * Ticks::RATE);
+    let player = &sim.state.seats[0];
+    assert!(!player.is_hanging(), "run dry, it let go");
+    assert!(
+        player.pos.y < rules.railing_height - rules.body_height - 1.0,
+        "and fell"
+    );
+}
+
+#[test]
+fn a_shove_knocks_a_hanging_seat_off() {
+    let rules = matches::rules();
+    let mut sim = tilted(0.0, 0.0);
+    let at = Vec3::new(-6.0, 0.0, 4.0 - rules.body_radius - HangHolds::CLEAR);
+    sims::place(&mut sim, 0, at, 0.0);
+    sim.state.seats[0].hang = HangHolds::railing(2);
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), 2);
+    assert!(sim.state.seats[0].is_hanging(), "held from the deck");
+    let back = (rules.body_radius * 2.0) + 0.3;
+    sims::place(&mut sim, 1, at - Vec3::new(0.0, 0.0, back), 90.0);
+    let tap = sims::frames(&[
+        frame(0, Vec2::ZERO, 0),
+        frame(1, Vec2::ZERO, InputFrame::SHOVE),
+    ]);
+    let mut events = sims::step(&mut sim, Some(&tap), 1);
+    let idle = sims::frames(&[frame(0, Vec2::ZERO, 0), frame(1, Vec2::ZERO, 0)]);
+    events.extend(sims::step(
+        &mut sim,
+        Some(&idle),
+        Ticks::from_seconds(rules.shove_windup) + 2,
+    ));
+    assert!(
+        events
+            .iter()
+            .any(|event| event.kind == sim::sim_event::EventKind::ShoveLanded),
+        "the shove lands"
+    );
+    assert!(!sim.state.seats[0].is_hanging(), "knocked off its rail");
+}
+
+/// On her deck, hand over hand along a rail that runs to her open end stops with the body on
+/// her deck: it does not take the seat over the edge.
+#[test]
+fn hand_over_hand_on_her_deck_stops_at_her_edge() {
+    let rules = matches::rules();
+    let mut sim = tilted(0.0, 0.0);
+    let at = Vec3::new(-14.0, 0.0, 3.5);
+    sims::place(&mut sim, 0, at, 0.0);
+    sim.state.seats[0].hang = HangHolds::railing(2);
+    let aft = Vec2::new(-1.0, 0.0);
+    sims::step_frame(&mut sim, frame(0, aft, 0), 3 * Ticks::RATE);
+    let player = &sim.state.seats[0];
+    assert!(player.is_hanging(), "still holding on");
+    assert_eq!(player.body, PlayerBody::Grounded, "on her deck");
+    assert!(
+        (player.pos.x - (-15.0 + rules.body_radius)).abs() < 0.02,
+        "at her end, its body on her deck: {}",
+        player.pos.x
+    );
+}
+
+/// Arms run dry catch nothing: an exhausted seat falling past a rail, Grab pressed, falls on,
+/// as it would let go of any hold the tick it caught it.
+#[test]
+fn an_exhausted_seat_catches_nothing() {
+    let mut sim = falling_past(8.0, -0.2);
+    sim.state.seats[0].stamina = 40.0;
+    sim.state.seats[0].exhausted = true;
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    let player = &sim.state.seats[0];
+    assert!(!player.is_hanging(), "no hold caught");
+    assert!(player.vel.y < -1.0, "still falling: {}", player.vel.y);
+}

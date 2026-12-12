@@ -276,19 +276,25 @@ must 0 thrown · 1 bakes · drawn
 05:30.9 port_hold_wing_p_p1 leaking
 05:31.4 seat 2 drops High jump
 05:31.4 seat 2 out · cold · place 4
+05:31.8 seat 5 takes Steady · loose
 05:32.6 engine_bilge_s lamps drowned
 05:33.1 port_aft_cabins_s3 leaking
 05:33.5 wtd_engine gave way
 05:33.5 Double life aboard · loose
 05:33.5 Strong arms aboard · loose
 05:34.0 Strong arms lost · loose
+05:34.9 seat 6 takes Double life · loose
 05:35.7 forepeak lamps drowned
 05:35.9 saloon full
 05:36.3 panel_bulkhead_hold_engine_bilge_s_hold_bilge gave way
 05:36.3 funnel falling
-05:37.1 seat 5 out · cold · place 3
+05:36.5 seat 5's Steady knocked loose by seat 6
+05:37.1 seat 5 takes Steady · loose
+05:37.3 seat 5's Steady knocked loose by seat 6
+05:37.5 seat 6's Double life knocked loose by seat 5
 05:37.8 port_aft_cabins_s2 leaking
 05:37.8 lurch coming · heel +22°
+05:38.1 seat 5 takes Steady · loose
 05:38.7 deckhouse_cabins lamps drowned
 05:39.3 Strong arms aboard · loose
 05:40.3 railing 10 broke
@@ -301,23 +307,25 @@ must 0 thrown · 1 bakes · drawn
 05:40.4 Double life lost · spot 2
 05:40.5 air trapped in deckhouse_cabins
 05:40.5 air trapped in deckhouse_hall
+05:40.6 seat 5 takes Strong arms · loose
 05:40.6 seat 4 takes Strong arms · loose
 05:41.1 lurched · heel +22°
 05:42.1 air trapped in forepeak
+05:42.5 seat 5 drops Steady
+05:42.5 seat 5 drops Strong arms
+05:42.5 seat 5 out · cold · place 3
 05:44.1 High jump lost · loose
 05:45.2 wheelhouse lamps drowned
+05:45.9 seat 6 takes Double life · loose
 05:46.4 Double life aboard · loose
 05:46.4 aft_peak lamps drowned
-05:49.0 seat 6 takes Double life · loose
 05:50.6 wheelhouse full
-05:50.9 seat 6 takes Double life · loose
 05:51.8 Sure footing lost · spot 4
-05:52.1 seat 6 takes Steady · loose
+05:52.1 seat 6 takes Double life · loose
 05:53.3 High jump aboard · loose
-05:54.1 seat 6's Double life spent
 05:54.8 aft_cabins lamps drowned
-05:55.3 seat 6 takes Double life · loose
 05:56.8 engine_bilge_s full
+05:58.0 seat 6's Double life spent
 05:58.4 panel_centre_girder_stokehold_engine_bilge_p_engine_bilge_s gave way
 06:00.4 air trapped in aft_peak
 06:00.4 air trapped in poop_space
@@ -327,7 +335,6 @@ must 0 thrown · 1 bakes · drawn
 06:02.0 window_deckhouse_hall_s1 gave way
 06:02.0 deckhouse_hall full
 06:02.0 Strong arms aboard · loose
-06:02.1 seat 6's Double life spent
 06:03.2 lurch coming · heel -39°
 06:03.5 prop 4 lost
 06:03.5 prop 5 lost
@@ -336,27 +343,26 @@ must 0 thrown · 1 bakes · drawn
 06:03.5 Double life lost · spot 3
 06:03.5 Double life lost · loose
 06:05.8 air trapped in aft_cabins
+06:06.0 seat 6's Double life spent
 06:06.4 Steady aboard · loose
 06:06.6 lurched · heel -39°
-06:10.2 seat 6's Double life spent
 06:10.8 air let out of aft_cabins
 06:11.0 air trapped in aft_cabins
 06:13.8 seat 4's Double life spent
+06:14.0 seat 6 drops Steady
+06:14.0 seat 6 drops Steady
+06:14.0 seat 6 out · cold · place 2
 06:14.5 air let out of aft_cabins
 06:14.7 air trapped in aft_cabins
 06:14.8 High jump aboard · spot 18
 06:16.7 engine_bilge_p lamps drowned
 06:17.5 air let out of aft_cabins
 06:17.7 air trapped in aft_cabins
-06:18.2 seat 6 drops Steady
-06:18.2 seat 6 drops Steady
-06:18.2 seat 6 drops Steady
-06:18.2 seat 6 out · cold · place 2
 06:19.8 seat 4 drops Strong arms
 06:19.8 seat 4 drops Strong arms
 06:19.8 seat 4 out · drowned · place 1
-winner seat 4 at 06:18.2 · played on to 06:19.8 · digest 9e8495257583f33f
+winner seat 4 at 06:14.0 · played on to 06:19.8 · digest d65bcb9d04070b3e
 6 of 8 seats in at the plunge 04:35.2
-sinking at the end of the match: physics 0:02:35 (on the paced clock × 2.0, Q20) · seen 96% · sea 15.23 m up her · trim +37.9° · list +28.6° · aft_peak 8.42 m · poop_space 3.88 m · aft_bilge_p full · aft_bilge_s full · aft_cabins 10.12 m · engine_bilge_p 3.62 m · engine_bilge_s full · engine_room 9.53 m · hold_bilge full · hold full · hold_wing_p 6.46 m · hold_wing_s full · hold_fwd_top 4.24 m · forepeak 10.56 m · deckhouse_cabins 4.59 m · deckhouse_hall full · saloon full · wheelhouse full
+sinking at the end of the match: physics 0:02:34 (on the paced clock × 2.0, Q20) · seen 95% · sea 14.37 m up her · trim +34.8° · list +38.0° · aft_peak 8.70 m · poop_space 4.40 m · aft_bilge_p full · aft_bilge_s full · aft_cabins 10.14 m · engine_bilge_p 3.65 m · engine_bilge_s full · engine_room 10.18 m · hold_bilge full · hold full · hold_wing_p 5.95 m · hold_wing_s full · hold_fwd_top 4.85 m · forepeak 10.79 m · deckhouse_cabins 5.05 m · deckhouse_hall full · saloon full · wheelhouse full
 not played: gone at 0:02:42 · trim +59.7° · list -12.7° · founders by the head · fast · port boats useless · lights out · funnel fell
 bending peak 0.06 of strength, x -9.0 m, hogging

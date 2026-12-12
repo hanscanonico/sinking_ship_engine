@@ -1,0 +1,42 @@
+# A bot in the seat through her steep end (ADR 0106): its state twice a second, with `hang` and
+# `scrambling`, and a picture every minute from the fourth. On the Titanic, 8x:
+#   last_one_dry --autopilot --ship titanic --seed 2 --drive scripts/playtests/steep.txt --speed 8
+every 0.5
+wait 240; shot playtest-out/steep/0240.png
+wait 60; shot playtest-out/steep/0300.png
+wait 60; shot playtest-out/steep/0360.png
+wait 60; shot playtest-out/steep/0420.png
+wait 60; shot playtest-out/steep/0480.png
+wait 60; shot playtest-out/steep/0540.png
+wait 60; shot playtest-out/steep/0600.png
+wait 60; shot playtest-out/steep/0660.png
+wait 60; shot playtest-out/steep/0720.png
+wait 60; shot playtest-out/steep/0780.png
+wait 60; shot playtest-out/steep/0840.png
+wait 60; shot playtest-out/steep/0900.png
+wait 60; shot playtest-out/steep/0960.png
+wait 60; shot playtest-out/steep/1020.png
+wait 60; shot playtest-out/steep/1080.png
+wait 60; shot playtest-out/steep/1140.png
+wait 60; shot playtest-out/steep/1200.png
+wait 60; shot playtest-out/steep/1260.png
+wait 60; shot playtest-out/steep/1320.png
+wait 60; shot playtest-out/steep/1380.png
+wait 60; shot playtest-out/steep/1440.png
+wait 60; shot playtest-out/steep/1500.png
+wait 60; shot playtest-out/steep/1560.png
+wait 60; shot playtest-out/steep/1620.png
+wait 60; shot playtest-out/steep/1680.png
+wait 60; shot playtest-out/steep/1740.png
+wait 60; shot playtest-out/steep/1800.png
+wait 60; shot playtest-out/steep/1860.png
+wait 60; shot playtest-out/steep/1920.png
+wait 60; shot playtest-out/steep/1980.png
+wait 60; shot playtest-out/steep/2040.png
+wait 60; shot playtest-out/steep/2100.png
+wait 60; shot playtest-out/steep/2160.png
+wait 60; shot playtest-out/steep/2220.png
+wait 60; shot playtest-out/steep/2280.png
+wait 60; shot playtest-out/steep/2340.png
+wait 60; shot playtest-out/steep/2400.png
+quit

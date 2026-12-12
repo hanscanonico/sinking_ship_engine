@@ -124,7 +124,7 @@ fn bodies_and_props_move_as_godots() {
 }
 
 fn run_episode(episode: i32, rng: &mut SimRng, printed: &Printed, tally: &mut Tally) {
-    let rules = Arc::new(common::matches::rules());
+    let rules = Arc::new(common::matches::reference_rules());
     let layout = Arc::new(common::deck::layout("steamer"));
     let config = Arc::new(MatchConfig::new(
         &common::matches::root(),

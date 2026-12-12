@@ -394,6 +394,21 @@ impl<'a> Words<'a> {
     pub fn climb(&self) -> String {
         f!(self.lang, "Hold %s to climb", self.keys.word("move_up"))
     }
+
+    /// The prompt on a face too steep to stand on, where Grab held scrambles (ADR 0106).
+    pub fn scramble(&self) -> String {
+        f!(self.lang, "Hold %s to scramble", self.keys.word("grab"))
+    }
+
+    /// The prompt while a Grab press would catch a railing or a deck edge (ADR 0106).
+    pub fn catch_hold(&self) -> String {
+        f!(self.lang, "%s — catch hold", self.keys.word("grab"))
+    }
+
+    /// The prompt while hanging by a railing or a deck edge (ADR 0106).
+    pub fn let_go_hold(&self) -> String {
+        f!(self.lang, "%s — let go", self.keys.word("grab"))
+    }
 }
 
 /// How the local seat went out, for its spectating line.

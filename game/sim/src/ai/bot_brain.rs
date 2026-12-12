@@ -24,6 +24,7 @@ use crate::ai::walk_search::WalkSearch;
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
 use crate::faces::{Faces, Up};
+use crate::hang_holds::HangHolds;
 use crate::input_frame::InputFrame;
 use crate::match_state::MatchPhase;
 use crate::player_state::{PlayerAction, PlayerBody};
@@ -148,6 +149,13 @@ pub struct BotBrain {
     charge_full_ticks: i32,
     /// The tick of its last shove press, -1 for none.
     pressed_at: i32,
+    /// The tick of its last Grab press to catch or let go of a hold (ADR 0106), -1 for none; and
+    /// whether that press let go, Grab then held to scramble on.
+    handed_at: i32,
+    let_go: bool,
+    /// Which way along a level hold it goes hand over hand hanging off her, looking for room to
+    /// pull up (ADR 0106): 1 along it, -1 back; turned at its end.
+    along_way: f64,
     /// The tick a shove pressed sparring leaves its windup, -1 for none: its look is held till then.
     aims_until: i32,
     windup_ticks: i32,
@@ -326,6 +334,10 @@ impl BotBrain {
 
     const NO_KEEP: [i32; 0] = [];
 
+    /// How much of a unit walk or hold must run uphill for it to climb: under it, it runs across
+    /// the slope (ADR 0106).
+    const ACROSS: f64 = 0.3;
+
     /// rng is this seat's own stream, SeedStreams' (match seed, seat); bonusRules the match's (MatchConfig.BonusRules), null for a match without bonuses.
     /// C# defaults: bonusRules = null.
     pub fn new(
@@ -402,6 +414,9 @@ impl BotBrain {
             charge_held: 0,
             charge_full_ticks,
             pressed_at: -1,
+            handed_at: -1,
+            let_go: false,
+            along_way: 1.0,
             aims_until: -1,
             windup_ticks,
             lapse: 0,
@@ -466,6 +481,10 @@ impl BotBrain {
         if snap::int(&me, "state") == PlayerBody::Swimming as i32 {
             self.does = Intent::SwimOut;
             return self.swim_out(&seen, &me, now_pos, &pose, tick);
+        }
+
+        if snap::int(&me, "hang") != 0 {
+            return self.hang_on(&seen, &me, now_pos, &pose, tick);
         }
 
         let mut mark = view.entry(self.target);
@@ -625,6 +644,11 @@ impl BotBrain {
                 .grab(seen, me, now_pos, self.look, &surfaces, tick);
         }
 
+        if grab == 0 && self.catches(seen, me, mark, now_pos, pose) {
+            // Sliding or falling at the water or an edge, a hold in reach (ADR 0106).
+            return self.hand_press(seen, tick, false);
+        }
+
         if grab != 0 {
             buttons = grab;
         } else if self.charge_held > 0 {
@@ -636,7 +660,177 @@ impl BotBrain {
             }
         }
 
+        if grab == 0 && self.scrambles(me, steer, pose, tick) {
+            buttons |= InputFrame::GRAB;
+        }
+
         buttons
+    }
+
+    /// Whether it holds Grab to scramble (ADR 0106): on its feet with stamina, on a face past its
+    /// stand limit and within the brace's hold, walking up it or across, not down; and on, Grab
+    /// held, once its last press let go of a hold, until its view shows that.
+    fn scrambles(&self, me: &Snapshot, steer: &Steer, pose: &Arc<ShipPose>, tick: i32) -> bool {
+        if !self.rules.scramble_and_hang
+            || snap::int(me, "state") != PlayerBody::Grounded as i32
+            || snap::flag(me, "exhausted")
+            || steer.move_ == Vec2::ZERO
+            || !self.footing.borrow().scrambles(pose)
+        {
+            return false;
+        }
+
+        if self.let_go && tick - self.handed_at <= self.profile.reaction_ticks + 1 {
+            return true;
+        }
+
+        let gravity = pose.ship_gravity(self.rules.gravity);
+        let uphill = -Vec2::new(gravity.x, gravity.z).normalized();
+        steer.move_.normalized().dot(uphill) > -Self::ACROSS
+    }
+
+    /// Whether a Grab press now would catch a hold that keeps it from the water or an edge (ADR
+    /// 0106): falling, not from a jump of its own, or sliding at the hold's least speed toward
+    /// danger (Slipping), a railing or an open edge in its reach (HangHolds::find).
+    fn catches(
+        &self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        mark: Option<&Snapshot>,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+    ) -> bool {
+        if !self.rules.scramble_and_hang || snap::int(seen, "tick") <= self.handed_at {
+            return false;
+        }
+
+        let state = snap::int(me, "state");
+        let vel = snap::vec3(me, "vel");
+        let aloft = state == PlayerBody::Airborne as i32;
+        if snap::flag(me, "exhausted") {
+            return false;
+        }
+
+        let loose = if aloft {
+            !snap::flag(me, "jumped")
+        } else {
+            state == PlayerBody::Grounded as i32
+                && Vec2::new(vel.x, vel.z).length() >= self.rules.hang_slide
+                && self.footing.borrow().scrambles(pose)
+                && self.slipping(me, mark, now_pos, pose)
+        };
+        if !loose {
+            return false;
+        }
+
+        let surfaces = self.surfaces.borrow();
+        let height = self.rules.height_at(&surfaces, now_pos);
+        let hang = HangHolds::find(&surfaces, &self.rules, now_pos, height, aloft);
+        let Some(hold) = HangHolds::of(&surfaces, &self.rules, hang) else {
+            return false;
+        };
+        if !aloft {
+            return true;
+        }
+
+        // Off her, only a hold it could pull itself up from where it would catch it: else it
+        // hangs till its arms run dry and falls all the same.
+        let at = hold.nearest(Vec2::new(now_pos.x, now_pos.z));
+        let hangs = HangHolds::beside(&hold, at, -1.0, self.rules.body_radius);
+        let feet = Vec3::new(hangs.x, hold.hands - self.rules.body_height, hangs.y);
+        let over = at + (hold.onto * self.rules.body_radius * 2.0);
+        let deck = surfaces.platforms[hold.platform as usize].height;
+        surfaces
+            .standing(feet, over, deck, pose, &self.rules)
+            .is_some()
+    }
+
+    /// The buttons of a Grab press to catch a hold or, `letting_go`, let go of one: none for a tick
+    /// first where Grab is held already, so that it is a press.
+    fn hand_press(&mut self, seen: &Snapshot, tick: i32, letting_go: bool) -> i32 {
+        if (self.last_buttons & InputFrame::GRAB) != 0 || snap::int(seen, "tick") <= self.handed_at
+        {
+            self.last_buttons = 0;
+            return 0;
+        }
+
+        self.handed_at = tick;
+        self.let_go = letting_go;
+        self.last_buttons = InputFrame::GRAB;
+        InputFrame::GRAB
+    }
+
+    /// Hanging by a hold (ADR 0106): off her, it presses onto the deck to pull itself up, along
+    /// the hold uphill as it goes; on her deck, hand over hand up a hold that climbs, else it lets
+    /// go to scramble on. Pulling itself up, it presses nothing.
+    fn hang_on(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+        tick: i32,
+    ) -> InputFrame {
+        self.charge_held = 0;
+        let hold = HangHolds::of(&self.surfaces.borrow(), &self.rules, snap::int(me, "hang"));
+        let idle = InputFrame::new(self.seat, tick, Vec2i::ZERO, 0, self.look);
+        let Some(hold) = hold else {
+            self.last_buttons = 0;
+            return idle;
+        };
+        if snap::int(me, "climb") > 0 {
+            self.last_buttons = 0;
+            return idle;
+        }
+
+        let gravity = pose.ship_gravity(self.rules.gravity);
+        let uphill = -Vec2::new(gravity.x, gravity.z).normalized();
+        let along = hold.along();
+        let climbs = along.dot(uphill);
+        let up_along = if climbs >= 0.0 { along } else { -along };
+        let point = Vec2::new(now_pos.x, now_pos.z);
+        let mut move_ = Vec2::ZERO;
+        let mut buttons = 0;
+        if snap::int(me, "state") == PlayerBody::Airborne as i32 {
+            // Onto her deck, and along the hold: up one that climbs, else on till its end and back,
+            // so that where there is no room to pull up it finds some.
+            let way = if SimMath::abs(climbs) >= Self::ACROSS {
+                up_along
+            } else {
+                let ahead = HangHolds::moved_along(&hold, point, 0.05 * self.along_way);
+                if ahead.distance_to(hold.nearest(point)) <= 0.01 {
+                    self.along_way = -self.along_way;
+                }
+                along * self.along_way
+            };
+            move_ = (hold.onto + (way * 0.6)).normalized();
+        } else if SimMath::abs(climbs) >= Self::ACROSS
+            && HangHolds::moved_along(&hold, point, 0.05 * up_along.dot(along))
+                .distance_to(hold.nearest(point))
+                > 0.01
+        {
+            move_ = up_along;
+        } else if !snap::flag(me, "exhausted") {
+            buttons = self.hand_press(seen, tick, true);
+            move_ = uphill;
+        }
+
+        if buttons == 0 && self.let_go && tick - self.handed_at <= self.profile.reaction_ticks + 1 {
+            buttons = InputFrame::GRAB;
+        }
+
+        self.last_buttons = buttons;
+        if move_ != Vec2::ZERO {
+            self.turn_toward(move_);
+        }
+
+        InputFrame::new(
+            self.seat,
+            tick,
+            InputFrame::quantize(move_),
+            buttons,
+            self.look,
+        )
     }
 
     /// Finds its way on the floors of a footing under a pose (BotFloors) from now: a new walk graph, and all that reads it, with every way it was going dropped.

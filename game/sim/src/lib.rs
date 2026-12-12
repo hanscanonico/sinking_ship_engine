@@ -32,6 +32,7 @@ pub mod funnel_rest;
 pub mod geometry2d;
 pub mod godot_hash;
 pub mod grab_reach;
+pub mod hang_holds;
 pub mod hazards;
 pub mod index_rules;
 pub mod input_frame;

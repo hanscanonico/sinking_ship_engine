@@ -17,6 +17,11 @@ pub(crate) const LAND_SECONDS: f32 = 0.3;
 /// a crawl whatever it does there. On its feet it is Idle whatever its speed: `SeatFigure`
 /// makes a walk or a run of that by how fast it goes.
 pub fn of(entry: &Snapshot, speed: f64, crawling: bool) -> FigureMove {
+    // Hanging by a railing or a deck edge, or pulling itself up it, it climbs (ADR 0106).
+    if field(entry, "hang").as_i32() != 0 {
+        return FigureMove::Climb;
+    }
+
     let body = PlayerBody::from_i32(field(entry, "state").as_i32());
     if body == Some(PlayerBody::Airborne) {
         // A jump springs up off the ground and falls like any fall once it tops out.
@@ -55,6 +60,11 @@ pub fn of(entry: &Snapshot, speed: f64, crawling: bool) -> FigureMove {
 
     if field(entry, "bracing").as_bool() {
         return FigureMove::Brace;
+    }
+
+    // Scrambling up a face too steep to stand on, on hands and feet (ADR 0106).
+    if field(entry, "scrambling").as_bool() {
+        return FigureMove::Crawl;
     }
 
     FigureMove::Idle

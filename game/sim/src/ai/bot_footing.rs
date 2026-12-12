@@ -99,6 +99,17 @@ impl BotFooting {
                 .wet_angle(self.seat_rules.grip_angle_deg, self.wading)
     }
 
+    /// Whether the deck under a pose is past the bot's stand limit and within the brace's hold, both
+    /// as wet as its floor (BrawlRules.WetAngle): where it scrambles with Grab held (ADR 0106).
+    pub fn scrambles(&self, pose: &Arc<ShipPose>) -> bool {
+        let slope = pose.slope_deg();
+        slope
+            > self
+                .rules
+                .wet_angle(self.seat_rules.stand_limit_deg, self.wading)
+            && slope <= self.rules.wet_angle(self.rules.brace_holds_to, self.wading)
+    }
+
     /// How far down the deck under a pose the bot, going at a velocity, would be carried before it could find itself slipping: on at its speed downhill, and an idle slide (BrawlRules.IdleSlide) on top, over its lag. None under its grip angle, where it holds where it stands.
     pub fn slide_reach(&self, pose: &Arc<ShipPose>, my_vel: Vec3) -> f64 {
         if !self.slides(pose) {
