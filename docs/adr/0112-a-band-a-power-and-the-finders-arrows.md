@@ -30,6 +30,15 @@ copy the same as one. Eleven kinds may now be held, any number of each (ADR 0104
    beside; one out of view (or within 24 px of the edge) gets the badge 56 px in from the
    screen's edge where the line from the middle toward it meets it, a chevron beyond it the way
    to turn, the distance inside it. Behind the eye, the side it lies on; straight behind, down.
+   **Clear of the HUD** (`finder_marks::clear_of`): the marks are laid after the HUD, which
+   returns the boxes it drew (seats left, the clock and its banner, the dials, the feed's room
+   for its four lines whether or not they stand, the readouts' plate, the middle's countdown,
+   goal and keys, chips, the breath, the prompt). An edge arrow whose badge, chevron or distance
+   would cover one slides along the edge's frame to the nearest place clear, still pointing the
+   way to turn; one in view stands aside to the nearest place clear and points at its bonus from
+   there; arrows keep clear of each other alike; one with nowhere clear is not drawn, nor is a
+   row over a box. The sizes the HUD draws them at are `finder_marks`' (`ARROW_R`, `ROW_R`…),
+   so the boxes tested are the ones drawn.
 3. **The Finder's rows** (`finder_marks::rows`). The same seat sees over every other seat within
    30 m (the finder ping's range) that holds a bonus and whose head is in view, through walls, a
    row of its kinds' badges on a dark plate (over its head standing or hanging, lower over one
@@ -42,7 +51,10 @@ copy the same as one. Eleven kinds may now be held, any number of each (ADR 0104
    them: the feed stands four lines, and a crowd's kicks would push out who went into the sea.
 6. **A playtest may give bonuses**: `give KIND [N] [SEAT]` (dev only) puts them in a seat's
    hands before the next tick, through the wish (`Wish::give`, sixteen at a time); the replay does
-   not hold them.
+   not hold them. To frame what they show, `near SEAT [M]` puts the free eye M metres before a
+   seat's chest looking at it (the bands up close; the Finder's marks are not drawn flying free),
+   and `face [SEAT]` turns the local seat's look to a seat, or to the way most others within the
+   rows' 30 m stand (the rows in first person).
 
 ## Consequences
 
@@ -52,5 +64,6 @@ copy the same as one. Eleven kinds may now be held, any number of each (ADR 0104
 - A look shot with a seat holding two of a kind or more than three kinds shows other bands; no
   shot shows the Finder's marks unless its eyes hold one.
 - Tested in `game/drawing/src/finder_marks.rs`, `seat_charge.rs`, `game/drawing/tests/people.rs`,
-  `game/shell/tests/session.rs` and the playtest's parser. `scripts/playtests/finder.txt` shows
-  it on the GPU.
+  `game/shell/tests/session.rs`, the playtest's parser and `face`, and the overlay (arrows off
+  the lower left drawn with none of their distances in a HUD box). `scripts/playtests/finder.txt`
+  shows it on the GPU, on the steamer: on the titanic eight seats spread past the rows' range.

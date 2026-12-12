@@ -25,6 +25,8 @@
 //! | `labels` | every word on screen logged, with where it would be pressed |
 //! | `outside` | the free eye off her quarter, all of her in view (as `--outside`) |
 //! | `camera X Y Z TX TY TZ` | the free eye at X Y Z looking at TX TY TZ, in her space (metres) |
+//! | `near SEAT [M]` | the free eye M metres (2 unless said) before a seat's chest, looking at it |
+//! | `face [SEAT]` | the local seat's look turned to a seat, or the way most others near stand |
 //! | `until WORDS [S]` | the script held until WORDS are on screen (at most S seconds, 600 if not given); what follows is put back by as long as they came late |
 //! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
 //! | `monkey [SEED]` / `monkey off` | random presses of what the UI shows (never Quit, nor the window's mode) and random keys, every 0.3 to 1 s, from a seed: the screens' flow shaken for crashes and dead ends |
@@ -84,7 +86,39 @@ enum Command {
     Fight(bool),
     /// So many bonuses of a kind, by its name or number, given a seat (the local one if none).
     Give(String, i32, Option<i32>),
+    /// The free eye so many metres before a seat's chest, looking at it.
+    Near(i32, f64),
+    /// The local seat's look turned to a seat, or (`None`) the way most others near stand.
+    Face(Option<i32>),
     Quit,
+}
+
+/// How far `face` looks for others, in metres, and how wide either side of its way it counts
+/// them, in radians: the Finder's rows' range, and about what the eye shows across.
+const FACE_RANGE: f64 = drawing::finder_marks::SEAT_RANGE as f64;
+const FACE_CONE: f64 = 0.45;
+
+/// The yaw (as a seat's, in its frame) that holds the most of `others` (offsets from the seat,
+/// in its frame) within FACE_RANGE and FACE_CONE of it, the nearer the better among equals.
+fn facing_most(others: &[sim::Vec3]) -> Option<f64> {
+    let near: Vec<(f64, f64)> = others
+        .iter()
+        .map(|o| (o.z.atan2(o.x), (o.x * o.x + o.z * o.z).sqrt()))
+        .filter(|(_, d)| *d <= FACE_RANGE && *d > 0.01)
+        .collect();
+    let score = |yaw: f64| {
+        let held = near
+            .iter()
+            .filter(|(at, _)| wrap(at - yaw).abs() <= FACE_CONE);
+        let (count, far) = held.fold((0, 0.0), |(n, sum), (_, d)| (n + 1, sum + d));
+        (count, -far)
+    };
+    near.iter()
+        .flat_map(|(at, _)| [*at, at - FACE_CONE * 0.9, at + FACE_CONE * 0.9])
+        .max_by(|a, b| {
+            let (sa, sb) = (score(*a), score(*b));
+            sa.0.cmp(&sb.0).then(sa.1.total_cmp(&sb.1))
+        })
 }
 
 /// A kind of bonus by a script's name for it: its number, or its title any case with `_` for
@@ -254,6 +288,11 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                     num(1).map_or(1, |n| n.max(1.0) as i32),
                     num(2).ok().map(|seat| seat as i32),
                 )),
+                "near" => push(Command::Near(
+                    num(0)? as i32,
+                    num(1).unwrap_or(2.0).max(0.3),
+                )),
+                "face" => push(Command::Face(num(0).ok().map(|seat| seat as i32))),
                 "quit" => push(Command::Quit),
                 _ => return Err(bad("no such command")),
             }
@@ -658,6 +697,41 @@ impl Playtest {
                     };
                     self.event(seconds, "give", &what);
                 }
+                Command::Near(at, metres) => match game.and_then(|g| near_seat(g, at, metres)) {
+                    Some(place) => {
+                        asked.free = Some(true);
+                        asked.place = Some(place);
+                    }
+                    None => self.event(seconds, "near", &format!("no seat {at} in this match")),
+                },
+                Command::Face(to) => {
+                    let way = game.zip(me).and_then(|(g, me)| {
+                        let others: Vec<sim::Vec3> = g
+                            .now
+                            .seats
+                            .iter()
+                            .enumerate()
+                            .filter(|(i, s)| {
+                                *i as i32 != g.local_seat
+                                    && s.body != PlayerBody::Out
+                                    && s.piece == me.piece
+                                    && to.is_none_or(|to| *i as i32 == to)
+                            })
+                            .map(|(_, s)| sim::Faces::to_frame(me.up) * (s.feet - me.feet))
+                            .collect();
+                        match to {
+                            Some(_) => others.first().map(|o| o.z.atan2(o.x)),
+                            None => facing_most(&others),
+                        }
+                    });
+                    match way {
+                        Some(yaw) => seat(&mut |w| {
+                            w.yaw = yaw;
+                            w.pitch = 0.0;
+                        }),
+                        None => self.event(seconds, "face", "no seat to face on this piece"),
+                    }
+                }
                 Command::Fight(on) => {
                     self.fight = on.then_some((-1, f64::NEG_INFINITY));
                     if !on {
@@ -1004,6 +1078,36 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
 }
 
 /// An angle into -π..π.
+/// Where `near` puts the free eye: `metres` before a seat's chest (lower swimming), a little
+/// over it, looking at it; in the world.
+fn near_seat(game: &Shown, seat: i32, metres: f64) -> Option<Place> {
+    let s = game.now.seats.get(usize::try_from(seat).ok()?)?;
+    if s.body == PlayerBody::Out {
+        return None;
+    }
+    let chest = if s.body == PlayerBody::Swimming {
+        0.4
+    } else {
+        1.25
+    };
+    let to_ship = sim::Faces::to_ship(s.up);
+    let ahead = to_ship * sim::Vec3::new(s.facing.cos(), 0.0, s.facing.sin());
+    let up = to_ship * sim::Vec3::new(0.0, 1.0, 0.0);
+    let at_chest = |lift: f64, out: f64| {
+        sim::Vec3::new(
+            s.feet.x + up.x * lift + ahead.x * out,
+            s.feet.y + up.y * lift + ahead.y * out,
+            s.feet.z + up.z * lift + ahead.z * out,
+        )
+    };
+    let (at, turn) = crate::view::place(&game.now, &game.now, s.piece, 1.0);
+    let world = |p: sim::Vec3| (at + turn * crate::view::dvec(p)).as_vec3().to_array();
+    Some(Place::At(
+        world(at_chest(chest + 0.15, metres)),
+        world(at_chest(chest, 0.0)),
+    ))
+}
+
 fn wrap(a: f64) -> f64 {
     let tau = std::f64::consts::TAU;
     (a + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI
@@ -1103,6 +1207,41 @@ mod tests {
                 (2.5, &Command::Release(InputFrame::JUMP)),
             ]
         );
+    }
+
+    #[test]
+    fn near_and_face_name_their_seat() {
+        let steps = parse("near 2 1.5; near 1\nface 3; face").expect("a script");
+        let commands: Vec<&Command> = steps.iter().map(|s| &s.command).collect();
+        assert_eq!(
+            commands,
+            [
+                &Command::Near(2, 1.5),
+                &Command::Near(1, 2.0),
+                &Command::Face(Some(3)),
+                &Command::Face(None),
+            ]
+        );
+        assert!(parse("near").is_err(), "which seat?");
+    }
+
+    #[test]
+    fn face_turns_to_where_most_others_near_stand() {
+        let v = sim::Vec3::new;
+        // Two a little apart ahead (+x), one alone behind, one out of range to the side.
+        let others = [
+            v(8.0, 0.0, 1.0),
+            v(10.0, 0.5, -1.5),
+            v(-5.0, 0.0, 0.0),
+            v(0.0, 0.0, 50.0),
+        ];
+        let yaw = facing_most(&others).expect("some near");
+        for held in &others[..2] {
+            assert!(wrap(held.z.atan2(held.x) - yaw).abs() <= FACE_CONE, "{yaw}");
+        }
+        let alone = facing_most(&others[2..]).expect("one near");
+        assert!(wrap(alone - std::f64::consts::PI).abs() <= FACE_CONE);
+        assert_eq!(facing_most(&others[3..]), None, "none in range");
     }
 
     #[test]

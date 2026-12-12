@@ -1,6 +1,8 @@
-# The Finder and the powers' bands (ADR 0112): seat 0 given three Finders and some powers, seats
-# 1 to 3 some too (seat 2 every kind); shots of the arrows to the bonuses and the rows over them.
-# last_one_dry --drive scripts/playtests/finder.txt --seats 8
+# The Finder and the powers' bands (ADR 0112): seat 0 given three Finders and some powers, seat 2
+# every kind (heavy hands twice), the others some; shots of the arrows, of the rows over others
+# (first person, faced to where most stand) and of the bands up close (`near`). On the steamer,
+# where the others stand within the rows' 30 m; on the titanic they spread past it.
+# last_one_dry --drive scripts/playtests/finder.txt --ship steamer --seats 8
 every 2
 give finder 3; give sprint 2; give heavy_hands
 give slide_tackle 1 1; give brace_kick 3 1; give sprint 1 3; give finder 5 3
@@ -8,16 +10,18 @@ give double_life 1 2; give high_jump 1 2; give steady 1 2; give strong_arms 1 2
 give sure_footing 1 2; give sprint 1 2; give slide_tackle 1 2; give brace_kick 1 2
 wait 0.2
 give undertow 1 2; give heavy_hands 2 2; give finder 1 2
-wait 1; shot playtest-out/finder/00-start.png
-turn 180; wait 1; shot playtest-out/finder/01-behind.png
+give steady 1 4; give undertow 2 5; give high_jump 1 6; give double_life 1 7; give sprint 1 7
+wait 1; face; wait 0.3; shot playtest-out/finder/00-rows-first-person.png
+near 2 1.6; wait 0.05; shot playtest-out/finder/01-seat2-close.png
+near 1 6; wait 0.05; shot playtest-out/finder/02-seat1-mid.png
+follow; face 2; wait 0.3; shot playtest-out/finder/03-facing-seat2.png
+face 1; wait 0.3; shot playtest-out/finder/04-facing-seat1.png
+look 0; wait 9; shot playtest-out/finder/05-first-bonus.png
+turn 180; wait 1; shot playtest-out/finder/06-behind.png
 turn 180
-wait 9; shot playtest-out/finder/02-first-bonus.png
-turn 90; wait 1; shot playtest-out/finder/03-turned.png
-turn -90
-at 30; shot playtest-out/finder/04-30s.png
-pitch -40; wait 1; shot playtest-out/finder/05-down.png
-pitch 0
-free; wait 0.5; shot playtest-out/finder/06-free-none.png
-follow; wait 0.5
-outside; wait 1; shot playtest-out/finder/07-bands-outside.png
+at 30; shot playtest-out/finder/07-30s.png
+pitch -40; wait 1; shot playtest-out/finder/08-down.png
+pitch 0; face; wait 0.3; shot playtest-out/finder/09-rows-30s.png
+near 2 1.6; wait 0.05; shot playtest-out/finder/10-seat2-close-30s.png
+free; wait 0.5; shot playtest-out/finder/11-free-none.png
 at 45; quit
