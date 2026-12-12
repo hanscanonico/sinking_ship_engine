@@ -42,7 +42,7 @@ pub(crate) const GAP_LEAST: f64 = 0.01;
 
 /// A side standing no more than this over her highest deck is a bulwark round an open deck,
 /// not a space to close over.
-pub(crate) const BULWARK: f64 = 1.3;
+pub const BULWARK: f64 = 1.3;
 
 /// How far in from her shell her deck plating starts where a deck reaches it: past the
 /// plate's thickness a deck is brought in by (ShipDrawing.ShellInset), under its edge.
@@ -554,9 +554,9 @@ fn open(layout: &ShipLayout, x: f64) -> bool {
         .any(|p| p.area.position.x <= x && p.area.end().x >= x)
 }
 
-/// Whether a stretch at x (sheer at `sheer`, rising by `rise`) is lidded: no deck at about
-/// her sheer and her sheer more than a bulwark over the highest deck there. Else a lid would
-/// be a second deck at chest height over the one people stand on.
+/// Whether a stretch at x (sheer at `sheer`, rising by `rise`) is lidded: no deck at about her
+/// sheer and her sheer more than a bulwark over the highest deck under it (a forecastle over it
+/// at her break, not): else a lid is a second deck at chest height over the one people stand on.
 pub(crate) fn lidded(layout: &ShipLayout, x: f64, sheer: f64, rise: f64) -> bool {
     let mut highest = f64::NEG_INFINITY;
     for platform in &layout.platforms {
@@ -566,9 +566,11 @@ pub(crate) fn lidded(layout: &ShipLayout, x: f64, sheer: f64, rise: f64) -> bool
         if (platform.height - sheer).abs() < LID_SLACK + rise {
             return false;
         }
-        highest = highest.max(platform.height);
+        if platform.height < sheer {
+            highest = highest.max(platform.height);
+        }
     }
-    !(highest < sheer && sheer - highest <= BULWARK)
+    sheer - highest > BULWARK
 }
 
 /// Her deck plating out to her shell, either side, wherever her decks' rectangles at a

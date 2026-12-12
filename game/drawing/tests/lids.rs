@@ -5,8 +5,12 @@
 use crate::common;
 
 use drawing::axes;
+use drawing::bodywork::{self, Bodywork};
 use drawing::deck_lids;
+use drawing::fittings::EveryPart;
+use drawing::hull_drawing::BULWARK;
 use drawing::hull_shape::HullShape;
+use drawing::kit_says::KitSays;
 use drawing::mesh_builder::MeshBuilder;
 use drawing::paint::ShipPaint;
 use drawing::ship_drawing::{self, BodyScope, PAINTS};
@@ -178,6 +182,73 @@ fn no_deck_is_drawn_over_her_open_decks_at_a_bodys_height() {
             }
         }
         assert!(standing > 0, "{name}: some of her spawns stand in the open");
+    }
+}
+
+/// Her body as the game draws it (her stairs, boats and vents left to the kit), open and indoor
+/// alike: its level faces a metre or more across both ways, as triangles.
+fn level_sheets(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[Vec3; 3]> {
+    let says = KitSays::of(Some(&EveryPart));
+    let furnished = says.furnished(layout);
+    let scope = BodyScope {
+        apart: None,
+        stairs: says.stairs,
+        boats: says.boats,
+        vents: says.vents,
+        furnished: furnished.as_ref(),
+    };
+    let mut body = Bodywork::of(layout, scope, None, &bodywork::threads).builder();
+    let indoor = body.indoor.take();
+    let mut sheets = Vec::new();
+    for builder in std::iter::once(&body).chain(indoor.as_deref()) {
+        let (vertices, paints) = builder.to_mesh();
+        for triangle in paints.iter().flat_map(|paint| paint.chunks(3)) {
+            let t = [0, 1, 2].map(|i| Vec3::from(vertices[triangle[i] as usize].pos));
+            let (low, high) = (t[0].min(t[1]).min(t[2]), t[0].max(t[1]).max(t[2]));
+            let across = high - low;
+            if across.y < 0.01 && across.x >= 1.0 && across.z >= 1.0 {
+                sheets.push(t);
+            }
+        }
+    }
+    sheets
+}
+
+/// No sheet but a deck (a lid at her sheer) lies within a bulwark's height over a deck of hers:
+/// at a barque's forecastle break a lid at her waist's sheer ran across the step, a floor at
+/// chest height over her main deck, through her forecastle's front wall and door.
+#[test]
+fn no_lid_is_drawn_within_a_bulwark_over_a_deck() {
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        for sheet in level_sheets(&layout) {
+            let height = sheet[0].y as f64;
+            // A deck's top, or its underside DECK_THICKNESS under it.
+            let a_deck = layout.platforms.iter().any(|platform| {
+                let under = platform.height - f64::from(ship_drawing::DECK_THICKNESS);
+                (platform.height - height).abs() < 0.05 || (under - height).abs() < 0.05
+            });
+            let a_blocker = layout.blockers.iter().any(|blocker| {
+                (blocker.top - height).abs() < 0.05 || (blocker.bottom - height).abs() < 0.05
+            });
+            if a_deck || a_blocker {
+                continue;
+            }
+
+            for (u, v) in [(1.0, 1.0), (4.0, 1.0), (1.0, 4.0), (2.0, 2.0)] {
+                let at = (sheet[0] * u + sheet[1] * v + sheet[2] * (6.0 - u - v)) / 6.0;
+                let point = axes::to_sim(at);
+                for platform in &layout.platforms {
+                    let over = height - platform.height;
+                    assert!(
+                        !(platform.contains(point.x, point.z) && over > 0.3 && over <= BULWARK),
+                        "{name}: a sheet drawn {over:.2} m over her deck at x {:.2}, z {:.2}",
+                        point.x,
+                        point.z
+                    );
+                }
+            }
+        }
     }
 }
 
