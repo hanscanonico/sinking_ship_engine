@@ -89,6 +89,9 @@ pub struct AppConfig {
     /// What the window shows from the moment the GPU is opened until the game's first frame,
     /// while the renderer is made (ADR 0091); `None` leaves it blank.
     pub splash: Option<shoal_render::Splash>,
+    /// Every frame this many seconds long, whatever the wall clock says, and `Ctx::time` the
+    /// frames' sum: a run recorded frame by frame plays back smooth. `None`: the wall's.
+    pub fixed_frame: Option<f64>,
 }
 
 impl Default for AppConfig {
@@ -106,6 +109,7 @@ impl Default for AppConfig {
             renderer: RendererConfig::default(),
             jobs: None,
             splash: None,
+            fixed_frame: None,
         }
     }
 }
@@ -222,7 +226,10 @@ impl<G: Game> App<G> {
             renderer,
             input: &self.input,
             window,
-            time: self.start.elapsed().as_secs_f64(),
+            time: match self.config.fixed_frame {
+                Some(dt) => self.frames as f64 * dt,
+                None => self.start.elapsed().as_secs_f64(),
+            },
             exit: &mut self.exit,
             grab: &mut grab,
             pacer: &mut self.pacer,
@@ -240,7 +247,10 @@ impl<G: Game> App<G> {
             std::thread::sleep(wait);
         }
         let now = Instant::now();
-        let dt = (now - self.last).as_secs_f64().min(fixed_step::MAX_DT);
+        let dt = match self.config.fixed_frame {
+            Some(dt) => dt,
+            None => (now - self.last).as_secs_f64().min(fixed_step::MAX_DT),
+        };
         self.last = now;
         if !self.initialised {
             self.ctx_call(|g, c| g.init(c));

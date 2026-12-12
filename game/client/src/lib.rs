@@ -43,6 +43,7 @@ mod play;
 mod playtest;
 mod prop_models;
 mod railings;
+mod record;
 pub mod results;
 #[cfg(feature = "dev")]
 mod shot;
@@ -212,6 +213,13 @@ pub fn run() {
     if args.bake {
         return bake();
     }
+    // A recorded run's clock is its frames' from the start: the match steps to each.
+    let fixed_frame =
+        (cfg!(feature = "dev") && args.record.is_some()).then(|| 1.0 / args.fps.unwrap_or(30.0));
+    #[cfg(feature = "dev")]
+    if fixed_frame.is_some() {
+        record::virtual_clock();
+    }
     #[cfg(feature = "dev")]
     gpu_lock::take();
     // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
@@ -299,6 +307,9 @@ pub fn run() {
             playtest,
             #[cfg(feature = "dev")]
             grab: args.grab.clone(),
+            #[cfg(feature = "dev")]
+            recorder: args.record.as_deref().map(record::Recorder::new),
+            ..Default::default()
         },
         grab_asked: false,
     };
@@ -327,6 +338,9 @@ pub fn run() {
             jobs: Some(Arc::new(JobPool::new((threads - bots).max(1)))),
             fullscreen,
             splash,
+            fixed_frame,
+            width: args.size.map_or(1600, |s| s.0),
+            height: args.size.map_or(900, |s| s.1),
             ..Default::default()
         },
         play,

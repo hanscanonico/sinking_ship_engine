@@ -1,0 +1,14 @@
+# Trailer 3, "The Fleet": the steamer, afternoon.
+#   last_one_dry --autopilot --drive scripts/trailers/fleet/steamer.txt --ship steamer --time afternoon
+#     --record trailers-out/fleet --size 1920x1080 --log trailers-out/fleet/steamer.jsonl
+hud off
+fov 50
+at 3; camera -40 17 38 0 3 0; rec steamer_a
+glide 8 -18 8 24 4 3 0
+wait 8; rec off
+pace 12
+at 394; pace 6; camera 14 4 46 0 3 0
+at 395; rec steamer_b
+glide 15.8 -4 3 34 0 2 0
+at 490; rec off
+at 490.5; quit

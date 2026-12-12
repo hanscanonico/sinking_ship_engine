@@ -1,0 +1,9 @@
+# Trailer 3, "The Fleet": the freighter, afternoon.
+#   last_one_dry --autopilot --drive scripts/trailers/fleet/freighter.txt --ship freighter --time afternoon
+#     --record trailers-out/fleet --size 1920x1080 --log trailers-out/fleet/freighter.jsonl
+hud off
+fov 50
+at 3; camera -176 55 167 0 3 0; rec freighter_a
+glide 8 -79 22 106 18 3 0
+wait 8; rec off
+at 12; quit

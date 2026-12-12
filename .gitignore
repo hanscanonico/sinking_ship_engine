@@ -6,6 +6,7 @@
 __pycache__/
 /dist
 playtest-out/
+trailers-out/
 soak-out/
 looks-out/
 check-out/

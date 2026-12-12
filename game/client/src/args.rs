@@ -184,6 +184,21 @@ const FLAGS: &[Flag] = &[
         "a playtest quits after S seconds of match",
     ),
     flag("--speed", One, "X", true, "the match at X times its pace"),
+    flag(
+        "--record",
+        One,
+        "DIR",
+        true,
+        "a playtest's frames saved into DIR while its script says `rec`",
+    ),
+    flag(
+        "--fps",
+        One,
+        "N",
+        true,
+        "a recorded run's frames a second of its own clock (30)",
+    ),
+    flag("--size", One, "WxH", true, "the window's size (1600x900)"),
 ];
 
 /// The flags this build knows.
@@ -232,6 +247,10 @@ pub struct Args {
     pub log: Option<String>,
     pub quit_after: Option<f64>,
     pub speed: Option<f64>,
+    pub record: Option<String>,
+    pub fps: Option<f64>,
+    /// The window's width and height.
+    pub size: Option<(u32, u32)>,
 }
 
 /// A value read as a type, or why not.
@@ -323,6 +342,19 @@ impl Args {
             )),
             None => None,
         };
+        let fps = number("--fps").transpose()?;
+        if fps.is_some_and(|f| !(1.0..=240.0).contains(&f)) {
+            return Err("--fps takes 1 to 240".into());
+        }
+        let size = one("--size")
+            .map(|v| {
+                let wh = v.split_once(['x', 'X']).and_then(|(w, h)| {
+                    Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))
+                });
+                wh.filter(|(w, h)| *w >= 64 && *h >= 64)
+                    .ok_or_else(|| format!("--size takes WxH, as 1920x1080, not \"{v}\""))
+            })
+            .transpose()?;
         let parsed = Args {
             help: on("--help"),
             bake: on("--bake"),
@@ -354,6 +386,9 @@ impl Args {
             log: one("--log"),
             quit_after: number("--quit-after").transpose()?,
             speed,
+            record: one("--record"),
+            fps,
+            size,
         };
         if parsed.at.is_some() && parsed.replay.is_none() {
             return Err("--at is a moment of a replay: give --replay FILE too".into());
@@ -437,6 +472,7 @@ mod tests {
             "--play --frames 600 --seats 128",
             "--settings playtest-out/s --grab 30 a.png",
             "--bake",
+            "--autopilot --drive scripts/trailers/announce.txt --record trailers-out/announce --fps 30 --size 1920x1080",
         ];
         for line in lines {
             parsed(line).unwrap_or_else(|why| panic!("{line}: {why}"));
