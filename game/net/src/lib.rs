@@ -28,6 +28,10 @@ pub use snapshot_packet::SnapshotPacket;
 pub use wire_codec::WireCodec;
 
 // The room layer's rules and wire (ServerRules, RoomCodec, RoomRoster, TimelineStream).
+pub mod room_codec;
+pub mod room_roster;
 pub mod server_rules;
 
+pub use room_codec::{Refusal, RoomCodec};
+pub use room_roster::RoomRoster;
 pub use server_rules::ServerRules;
