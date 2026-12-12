@@ -21,8 +21,8 @@ pub struct BrawlRules {
     /// sides, in metres all told; through a gap narrower still it does not get. Set so a body 0.8 m
     /// wide takes the Titanic's narrowest flights (0.75 m), as her crew did.
     pub body_give: f64,
-    /// A tick that moves a body further than fast_radii of its radius goes fine (ADR 0110): it is
-    /// cut into steps of at most fine_step of its radius, each meeting what holds a body.
+    /// A tick that moves a body further than fast_radii of its radius, any way, falls too, goes
+    /// fine (ADR 0110): cut into steps of at most fine_step of its radius, each meeting what holds it.
     pub fast_radii: f64,
     pub fine_step: f64,
     pub body_height: f64,
@@ -233,7 +233,8 @@ impl Default for BrawlRules {
             ground_friction: 0.0,
             body_radius: 0.0,
             body_give: 0.0,
-            fast_radii: 2.0,
+            // No fine steps: the reference had none (ADR 0110).
+            fast_radii: f64::INFINITY,
             fine_step: 0.25,
             body_height: 0.0,
             gravity: 0.0,

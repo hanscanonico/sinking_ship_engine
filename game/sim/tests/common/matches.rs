@@ -21,10 +21,11 @@ pub fn rules() -> BrawlRules {
 }
 
 /// The brawl rules as the reference had them, for its goldens: no scrambling, no holds caught
-/// (ADR 0106).
+/// (ADR 0106), no fine steps (ADR 0110).
 pub fn reference_rules() -> BrawlRules {
     let mut rules = rules();
     rules.scramble_and_hang = false;
+    rules.fast_radii = f64::INFINITY;
     rules
 }
 

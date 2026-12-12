@@ -582,13 +582,12 @@ impl Movement {
             came_from[player.seat as usize] = Vec2::new(player.pos.x, player.pos.z);
             let reach = Vec2::new(player.vel.x, player.vel.z).length() * Ticks::SECONDS_PER_TICK;
             steps = SimMath::max_i32(steps, SimMath::ceil_to_int(reach / self.rules.body_radius));
-            let rising = SimMath::max(player.vel.y, 0.0) * Ticks::SECONDS_PER_TICK;
-            fastest = SimMath::max(fastest, SimMath::max(reach, rising));
+            fastest = SimMath::max(fastest, player.vel.length() * Ticks::SECONDS_PER_TICK);
         }
 
-        // Past FastRadii a tick along the deck or up, faster than the brawl rules alone send
-        // anyone, a step is FineStep of a radius: it meets walls at its own feet, stops a head and
-        // lands as a tick does. A fall of any speed lands from where it was (Ground).
+        // A move past fast_radii of a radius, any way, falls too, could cross a thin wall's top,
+        // a deck's edge or a box's corner inside one tick: each step is fine_step of a radius and
+        // meets walls at its own feet, stops a head and lands as a tick does (ADR 0110).
         let radius = self.rules.body_radius;
         let fine = fastest > radius * self.rules.fast_radii;
         if fine {
