@@ -34,8 +34,8 @@ the time, by its shover 15–20%, by a third seat only 35–56%.
    `bonus_give_up_s` (6 s) without its way there getting 0.25 m shorter — held off in a crowd,
    shoved back — lets it be, and every bonus within 2 m of it, for `bonus_forsake_s` (15 s)
    (`data/bots/*.json`). Without that, eight bots closing in on bonuses lying in the steamer's
-   narrow way between her hatch and her stair jammed there (11 soft stuck reports over the
-   wide soak against 4 before; 2 with it).
+   narrow way between her hatch and her stair jammed there (the wide soak, every ship, seeds
+   1–3, 8 seats: 11 soft stuck reports going for a bonus, against 4 before; none with it).
 4. **The feed** posts a bonus taken or knocked loose only where the own seat is in it ("You
    took…", "Bot 3 knocked X loose from you", "You knocked X loose from Bot 2"), as ADR 0112 does
    for the powers' lines; a bonus come (spawned or spilled: "X is up for grabs") and one dropped
