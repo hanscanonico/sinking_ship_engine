@@ -28,6 +28,7 @@ use crate::hang_holds::HangHolds;
 use crate::input_frame::InputFrame;
 use crate::match_state::MatchPhase;
 use crate::player_state::{PlayerAction, PlayerBody};
+use crate::seat_rules::SeatRules;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
 use crate::ship_pose::ShipPose;
@@ -159,6 +160,10 @@ pub struct BotBrain {
     /// The tick a shove pressed sparring leaves its windup, -1 for none: its look is held till then.
     aims_until: i32,
     windup_ticks: i32,
+    /// The last tick it holds Brace for a kick it threw (Brace kick, ADR 0111), -1 for none; and
+    /// a shove's active ticks, which the hold lasts past the windup.
+    kick_until: i32,
+    active_ticks: i32,
     /// A lapse under way: ticks of it left, the heading it walks, and whether it is heedless of open drops.
     lapse: i32,
     lapse_heading: Vec2,
@@ -272,6 +277,18 @@ fn lands_from(
     from: Vec3,
     entry: Option<&Snapshot>,
 ) -> bool {
+    lands_up(rules, surfaces, look, from, entry, 0.0)
+}
+
+/// As lands_from, the shove reaching `up` metres higher over its thrower's feet (Undertow).
+fn lands_up(
+    rules: &BrawlRules,
+    surfaces: &Shared<Surfaces>,
+    look: i32,
+    from: Vec3,
+    entry: Option<&Snapshot>,
+    up: f64,
+) -> bool {
     let Some(entry) = entry else {
         return false;
     };
@@ -293,7 +310,8 @@ fn lands_from(
         from,
         rules.body_radius,
         Vec2::from_angle(InputFrame::yaw_angle(look)),
-    );
+    )
+    .reaching_up(up);
     ShoveResolver::lands(
         &attempt,
         &candidate,
@@ -379,6 +397,7 @@ impl BotBrain {
         let pacing = BotPacing::new(Arc::clone(&profile), parts.targeting.carry);
         let charge_full_ticks = Ticks::from_seconds(rules.charge_full);
         let windup_ticks = Ticks::from_seconds(rules.shove_windup);
+        let active_ticks = Ticks::from_seconds(rules.shove_active);
         BotBrain {
             seat: bot_seat,
             does: Intent::SeekHigh,
@@ -419,6 +438,8 @@ impl BotBrain {
             along_way: 1.0,
             aims_until: -1,
             windup_ticks,
+            kick_until: -1,
+            active_ticks,
             lapse: 0,
             lapse_heading: Vec2::ZERO,
             lapse_heedless: false,
@@ -650,18 +671,31 @@ impl BotBrain {
         }
 
         if grab != 0 {
-            buttons = grab;
-        } else if self.charge_held > 0 {
+            return grab;
+        }
+
+        if self.charge_held > 0 {
             buttons = self.hold_charge(seen, me);
+            if self.mine().kick > 1.0 {
+                self.kick_until = tick + self.active_ticks;
+            }
         } else if !steer.hold_fire {
             let shove = self.shove(seen, me, mark, tick, pose);
             if shove != 0 {
                 buttons = shove;
+                if self.mine().kick > 1.0 {
+                    self.kick_until = tick + self.windup_ticks + self.active_ticks;
+                }
             }
         }
 
-        if grab == 0 && self.scrambles(me, steer, pose, tick) {
+        if self.scrambles(me, steer, pose, tick) {
             buttons |= InputFrame::GRAB;
+        }
+
+        // Holding a Brace kick, Brace held from the press till the shove lands makes it a kick.
+        if tick <= self.kick_until {
+            buttons |= InputFrame::BRACE;
         }
 
         buttons
@@ -833,6 +867,11 @@ impl BotBrain {
         )
     }
 
+    /// Its own rules as its view shows them (SeatRules): what it holds and its bonuses' powers.
+    fn mine(&self) -> Arc<SeatRules> {
+        Arc::clone(&self.footing.borrow().seat_rules)
+    }
+
     /// Finds its way on the floors of a footing under a pose (BotFloors) from now: a new walk graph, and all that reads it, with every way it was going dropped.
     fn stand_on(&mut self, up: i32, pose: Option<&Arc<ShipPose>>) {
         let graph = self.floors.borrow_mut().graph(up, pose);
@@ -891,6 +930,11 @@ impl BotBrain {
         self.last_buttons = 0;
         self.charge_held = 0;
 
+        // Holding Undertow, a seat standing over it within reach is pulled into the sea first.
+        if let Some(frame) = self.undertow(seen, me, now_pos, tick) {
+            return frame;
+        }
+
         // A bonus afloat near enough comes first: swum to, looked at, taken (ADR 0105).
         if snap::int(me, "climb") == 0 {
             let surfaces = self.surfaces.borrow();
@@ -900,7 +944,7 @@ impl BotBrain {
                 now_pos,
                 self.look,
                 &surfaces,
-                self.rules.swim_speed,
+                self.rules.swim_speed * self.mine().pace,
                 tick,
             );
             drop(surfaces);
@@ -928,6 +972,60 @@ impl BotBrain {
         let wish = Vec2::new(toward.x - now_pos.x, toward.z - now_pos.z).normalized();
         self.turn_toward(wish);
         InputFrame::new(self.seat, tick, InputFrame::quantize(wish), 0, self.look)
+    }
+
+    /// In the sea holding Undertow (ADR 0111), not climbing and done sparring: at a seat out of
+    /// the water its shove from here reaches up to, turned toward it, a Shove pressed once its
+    /// look would land it; none while its view predates its last press or there is no such seat.
+    fn undertow(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        now_pos: Vec3,
+        tick: i32,
+    ) -> Option<InputFrame> {
+        let up = self.mine().undertow;
+        if up <= 0.0
+            || self.pacing.spar > 0.0
+            || snap::int(me, "climb") > 0
+            || snap::int(me, "action") != PlayerAction::Idle as i32
+            || snap::int(seen, "tick") <= self.pressed_at
+        {
+            return None;
+        }
+
+        let reach = self.rules.shove_reach + (self.rules.body_radius * 2.0);
+        let victim = snap::records(seen, "seats").iter().find(|entry| {
+            snap::int(entry, "seat") != self.seat
+                && !snap::flag(entry, "out")
+                && snap::int(entry, "state") != PlayerBody::Swimming as i32
+                && !entry.contains_key(BotView::REMEMBERED)
+                && flat(now_pos, snap::vec3(entry, "pos")) <= reach
+                && snap::vec3(entry, "pos").y - now_pos.y < self.rules.body_height + up
+        })?;
+        let at = snap::vec3(victim, "pos");
+        self.turn_toward(Vec2::new(at.x - now_pos.x, at.z - now_pos.z).normalized());
+        let lands = lands_up(
+            &self.rules,
+            &self.surfaces,
+            self.look,
+            now_pos,
+            Some(&**victim),
+            up,
+        );
+        let press = if lands { InputFrame::SHOVE } else { 0 };
+        if lands {
+            self.pressed_at = tick;
+        }
+
+        self.last_buttons = press;
+        Some(InputFrame::new(
+            self.seat,
+            tick,
+            Vec2i::ZERO,
+            press,
+            self.look,
+        ))
     }
 
     /// Rolls this think's heading error, reads and lapse from the bot's own stream — the same draws, in the same order, every think — then picks its target, its intent and the route to the intent's goal.
@@ -1164,8 +1262,10 @@ impl BotBrain {
             self.targeting.let_none_be();
         }
 
-        let walk =
-            self.rules.walk_speed * self.profile.think_period as f64 * Ticks::SECONDS_PER_TICK;
+        let walk = self.rules.walk_speed
+            * self.mine().pace
+            * self.profile.think_period as f64
+            * Ticks::SECONDS_PER_TICK;
         {
             let footing = self.footing.borrow();
             let reach = self.profile.edge_margin_m
@@ -1870,9 +1970,10 @@ impl BotBrain {
         }
 
         let reaction_s = self.profile.reaction_ticks as f64 * Ticks::SECONDS_PER_TICK;
-        let stop_s = self.rules.walk_speed / self.rules.ground_friction;
+        let top = self.rules.walk_speed * footing.seat_rules.pace;
+        let stop_s = top / self.rules.ground_friction;
         let escape_speed = footing.margin / (reaction_s + stop_s);
-        steer.move_ = move_.limit_length(escape_speed / self.rules.walk_speed);
+        steer.move_ = move_.limit_length(escape_speed / top);
     }
 
     /// A shove at whoever one would land on, target first: a charge at a bracing one on the read,

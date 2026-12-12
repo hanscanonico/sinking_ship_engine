@@ -128,6 +128,9 @@ pub struct BotProfile {
     /// In the sea, a bot swims for a bonus afloat within bonus_swim_m that its cold lasts for
     /// twice over, before it makes for a way out (ADR 0105).
     pub bonus_swim_m: f64,
+    /// Each Finder it holds (BonusKind.finds) widens its bonus range and its swim for one afloat
+    /// by this share of theirs (ADR 0111).
+    pub finder_range_share: f64,
     /// What a bonus of each kind is worth, kind by kind in the file's order: the Godot game's Dictionary of kinds, read through WorthOf.
     pub bonus_worth: Vec<(Arc<BonusKind>, f64)>,
     /// How much better another intent or target must score than the bot's current one before it switches: what keeps it from dithering between two.
@@ -197,6 +200,7 @@ impl Default for BotProfile {
             bonus_walk_share: 0.0,
             bonus_margin_m: 0.0,
             bonus_swim_m: 0.0,
+            finder_range_share: 0.0,
             bonus_worth: Default::default(),
             hysteresis: 0.0,
             eye_height_m: 0.0,
@@ -259,6 +263,7 @@ impl BotProfile {
         "buoy_range_m",
         "bonus_weight",
         "bonus_swim_m",
+        "finder_range_share",
     ];
 
     /// How far from the water, an open drop or a railing a bot keeps the seats it shoves while the share under of her deck area is under water: SparMarginM with every deck dry, down to none once SparUntil are under. Only the sinking takes it away: every match plays to her end (ADR 0056).
@@ -318,6 +323,12 @@ impl BotProfile {
     /// goes as far through her, for her size.
     pub fn bonus_range(&self, hull_length: f64) -> f64 {
         self.bonus_range_m * SimMath::max(1.0, hull_length / self.bonus_range_hull_m)
+    }
+
+    /// How much farther it looks for bonuses holding so many finds (BonusKind.finds): 1 and
+    /// finder_range_share for each.
+    pub fn finding(&self, finds: i32) -> f64 {
+        1.0 + (self.finder_range_share * finds as f64)
     }
 
     /// What a bonus of a kind is worth to the tier, 0 for one its table leaves out. A kind read
@@ -465,6 +476,7 @@ impl BotProfile {
         "bonus_weight" => bonus_weight,
         "bonus_range_m" => bonus_range_m,
         "bonus_margin_m" => bonus_margin_m,
-        "bonus_swim_m" => bonus_swim_m
+        "bonus_swim_m" => bonus_swim_m,
+        "finder_range_share" => finder_range_share
     }
 }

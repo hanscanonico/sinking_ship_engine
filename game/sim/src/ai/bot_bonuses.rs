@@ -113,6 +113,7 @@ impl BotBonuses {
 
         let my_pos = snap::vec3(me, "pos");
         let my_piece = snap::int(me, "piece");
+        let range = self.range * self.finding(me);
         let surfaces = graph.surfaces();
         let mut best = 0.0;
         for entry in snap::records(seen, "bonuses").iter() {
@@ -135,17 +136,17 @@ impl BotBonuses {
             }
 
             // Past its range, it need not know how far: the search stops there.
-            let walked = found.cost_to(zone, self.range);
+            let walked = found.cost_to(zone, range);
             if walked == f64::INFINITY {
                 continue;
             }
 
             let far = walked + Vec2::new(at.x - my_pos.x, at.z - my_pos.z).length();
-            if far > self.range || !self.clear(graph, found, zone, at, pose) {
+            if far > range || !self.clear(graph, found, zone, at, pose) {
                 continue;
             }
 
-            let walk = self.profile.bonus_walk_share * far / self.range;
+            let walk = self.profile.bonus_walk_share * far / range;
             let score = self.profile.bonus_weight * gain * (1.0 - walk);
             if score > best {
                 best = score;
@@ -154,6 +155,16 @@ impl BotBonuses {
         }
 
         best
+    }
+
+    /// How much farther than its own range it looks for bonuses, by the Finders it holds
+    /// (BotProfile.finding, ADR 0111).
+    pub fn finding(&self, me: &Snapshot) -> f64 {
+        let finds: i32 = snap::ints(me, "bonuses")
+            .iter()
+            .map(|&kind| self.kinds[kind as usize].finds)
+            .sum();
+        self.profile.finding(finds)
     }
 
     /// What a bonus of a kind — by its index among the match's bonus kinds, -1 for none — is worth to the bot: its tier's worth for the kind (BotProfile.WorthOf), nothing for one it leaves out.
@@ -212,7 +223,7 @@ impl BotBonuses {
         tick: i32,
     ) -> Option<(Vec3, i32)> {
         let reach = self.reach.as_ref()?;
-        let range = self.profile.bonus_swim_m;
+        let range = self.profile.bonus_swim_m * self.finding(me);
         let piece = snap::int(me, "piece");
         if range <= 0.0 || snap::ints(seen, "up")[piece as usize] != Up::Deck as i32 {
             return None;

@@ -37,6 +37,8 @@ mod bot_floors;
 mod bot_floors_shared;
 #[path = "bot_footing.rs"]
 mod bot_footing;
+#[path = "bot_powers.rs"]
+mod bot_powers;
 #[path = "bot_profile.rs"]
 mod bot_profile;
 #[path = "bot_reckoning.rs"]
