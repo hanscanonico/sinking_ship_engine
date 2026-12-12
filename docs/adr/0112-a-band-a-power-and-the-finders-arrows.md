@@ -18,6 +18,8 @@ copy the same as one. Eleven kinds may now be held, any number of each (ADR 0104
    (`BAND_LOWEST`, 0.08 of the spine); past that, all are drawn thinner alike so none touch.
    Copies make a band deeper: half as deep again a copy past the first, three times at most
    (five copies; `COPY_DEEPER`, `MOST_DEEPER`), the deepest keeping its lead when squeezed.
+   The bands hang square to the posed figure's hips-to-neck line, so they follow a crouch, a
+   crawl, a scramble on hands and feet or a hanger's climb (ADR 0106) as they did a swim.
    Stacked bands were chosen over one ring cut in arcs or halos over the head: a band reads the
    same from every side, while an arc or a halo shows only the kinds on the side facing the eye.
 2. **The Finder's arrows** (`finder_marks::nearest`, `arrow`). The seat whose eyes the view is
@@ -30,8 +32,9 @@ copy the same as one. Eleven kinds may now be held, any number of each (ADR 0104
    to turn, the distance inside it. Behind the eye, the side it lies on; straight behind, down.
 3. **The Finder's rows** (`finder_marks::rows`). The same seat sees over every other seat within
    30 m (the finder ping's range) that holds a bonus and whose head is in view, through walls, a
-   row of its kinds' badges on a dark plate, a tally stroke a copy past one (five at most),
-   smaller farther off (0.6 of its size at 30 m), the nearest drawn last.
+   row of its kinds' badges on a dark plate (over its head standing or hanging, lower over one
+   scrambling or swimming: `finder_marks::head_over`), a tally stroke a copy past one (five at
+   most), smaller farther off (0.6 of its size at 30 m), the nearest drawn last.
 4. **The audio finder is left as it is** (ADR 0103): every seat hears the ping to the nearest
    bonus on its floor, as Unity's BonusSeeker; the Finder adds sight, not sound.
 5. **The powers in the feed**: a slide tackle, a brace kick and an undertow's pull (events 49–51)

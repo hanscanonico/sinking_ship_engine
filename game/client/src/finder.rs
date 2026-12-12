@@ -86,9 +86,10 @@ pub fn seen(
             let (at, turn) = view::place(then, now, now.seats[seat].piece, alpha);
             let (feet, _) = view::seat_between(then, now, seat, alpha);
             let world = view::matrix(at, turn).transform_point3(feet.as_vec3());
+            let over = finder_marks::head_over(entry, HEAD, now.rules.crawl_height as f32);
             Some(Carrier {
                 seat: seat as i32,
-                head: world + Vec3::Y * HEAD,
+                head: world + Vec3::Y * over,
                 held: held(entry),
             })
         })

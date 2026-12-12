@@ -638,6 +638,26 @@ mod tests {
     }
 
     #[test]
+    fn on_hands_and_feet_the_bands_lie_round_the_spine_as_it_lies() {
+        // A scrambler's crawl (ADR 0106): its spine along the face, its belly to the deck.
+        let mut charge = SeatCharge::new(false, 0);
+        charge.wear([1, 4, 4]);
+        let (hips, neck) = (Vec3::new(0.0, 0.5, 0.0), Vec3::new(0.55, 0.6, 0.0));
+        let hung = charge.hang(hips, neck, Vec3::NEG_Y, 1.0);
+        let along = (neck - hips).normalize();
+        for band in &hung {
+            let up = band.transform_vector3(Vec3::Y).normalize();
+            assert!(up.dot(along) > 0.999, "square to the spine: {up}");
+            let middle = band.w_axis.truncate();
+            let off = (middle - hips) - along * (middle - hips).dot(along);
+            assert!(
+                (off.length() - BAND_AHEAD).abs() < 1e-4 && off.y < 0.0,
+                "round the spine, toward the belly: {off}"
+            );
+        }
+    }
+
+    #[test]
     fn three_bands_lie_as_they_did_and_eleven_fit_the_chest_apart() {
         let three = band_rows(&[1.0; 3], 0.5);
         for (at, (share, deep)) in three.iter().enumerate() {

@@ -6,6 +6,8 @@ use crate::cell_overlay::{self, OverlayCamera};
 use crate::charge_look::{self, Band};
 use glam::{Vec2, Vec3};
 use sim::bonus_kind::BonusKind;
+use sim::player_state::PlayerBody;
+use sim::snapshot_field::{field, Snapshot};
 use std::sync::Arc;
 
 /// How far off another seat still shows what it carries, in metres: the finder's ping's range.
@@ -71,6 +73,19 @@ pub fn finds(held: &[i32], kinds: &[Arc<BonusKind>]) -> usize {
         .filter_map(|&kind| usize::try_from(kind).ok().and_then(|at| kinds.get(at)))
         .map(|kind| usize::try_from(kind.finds).unwrap_or(0))
         .sum()
+}
+
+/// How high over a seat's feet its head is, as its entry has it: `crawl` scrambling on hands and
+/// feet (ADR 0106) or swimming, else `standing`; a hanger climbs upright, so stands.
+pub fn head_over(entry: &Snapshot, standing: f32, crawl: f32) -> f32 {
+    let swimming =
+        PlayerBody::from_i32(field(entry, "state").as_i32()) == Some(PlayerBody::Swimming);
+    let scrambling = field(entry, "scrambling").as_bool() && field(entry, "hang").as_i32() == 0;
+    if swimming || scrambling {
+        crawl
+    } else {
+        standing
+    }
 }
 
 /// The `count` bonuses nearest `from`, nearest first; of two as near, the first listed.
@@ -358,6 +373,29 @@ mod tests {
         );
         assert!(shown[0].shrink < shown[1].shrink, "smaller farther off");
         assert!(shown[1].at.y < 250.0, "over its head");
+    }
+
+    #[test]
+    fn a_row_floats_lower_over_a_scrambler_or_a_swimmer_than_a_hanger() {
+        use sim::player_state::PlayerState;
+        let mut seat = PlayerState::new(1);
+        assert_eq!(head_over(&seat.to_dict(), 1.6, 0.8), 1.6, "on its feet");
+        seat.scrambling = true;
+        assert_eq!(
+            head_over(&seat.to_dict(), 1.6, 0.8),
+            0.8,
+            "on hands and feet"
+        );
+        seat.scrambling = false;
+        seat.hang = 3;
+        assert_eq!(
+            head_over(&seat.to_dict(), 1.6, 0.8),
+            1.6,
+            "hanging, upright"
+        );
+        seat.hang = 0;
+        seat.body = PlayerBody::Swimming;
+        assert_eq!(head_over(&seat.to_dict(), 1.6, 0.8), 0.8, "swimming");
     }
 
     #[test]
