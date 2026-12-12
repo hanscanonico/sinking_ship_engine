@@ -35,6 +35,7 @@ mod match_view;
 mod menu_view;
 pub mod menus;
 mod night;
+pub mod online;
 mod overlay;
 mod paints;
 mod people;
@@ -143,6 +144,9 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
         system_language: flow::system_language(),
     })
     .unwrap_or_else(|why| crash::fatal(&format!("the game's data: {why}")));
+    if let Some(server) = &args.server {
+        flow.set_server(server);
+    }
     start.first = if let Some(path) = &args.replay {
         let bytes = std::fs::read(path)
             .unwrap_or_else(|why| crash::fatal(&format!("--replay {}: {why}", path.display())));
@@ -152,9 +156,18 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     } else if start.play_now {
         let config = config_argued(args, Some(&flow));
         flow.play_config(config)
+    } else if let Some(ask) = &args.online {
+        // Straight onto the server (OnlineAutoplay's role): the menu's ship behind its screens.
+        let mut first = flow.menu_ship();
+        let ask = shell::online_link::Ask::named(ask);
+        first.extend(flow.go_online(ask, args.name.as_deref()));
+        first
     } else {
         flow.menu_ship()
     };
+    if let Some(players) = args.start_at {
+        flow.auto_start(players);
+    }
     flow
 }
 
@@ -183,7 +196,8 @@ fn playtest_argued(args: &args::Args) -> Option<playtest::Playtest> {
         playtest::Playtest::new(
             args.drive.as_deref(),
             args.autopilot,
-            args.menu,
+            // Online, the script runs by the wall clock from the screens, as from the menu.
+            args.menu || args.online.is_some(),
             args.log.as_deref().unwrap_or("playtest-out/log.jsonl"),
             args.quit_after,
         )
@@ -227,7 +241,7 @@ pub fn run() {
     let playtest = playtest_argued(&args);
     let driven = args.playtest();
     let mut start = play::Start {
-        play_now: args.play || (driven && !args.menu),
+        play_now: args.play || (driven && !args.menu && args.online.is_none()),
         scripted: args.frames.is_some() || args.grab.is_some() || driven,
         settings_folder: args.settings.clone().unwrap_or_else(|| {
             if driven {
@@ -301,6 +315,7 @@ pub fn run() {
             grab: args.grab.clone(),
         },
         grab_asked: false,
+        session: None,
     };
     #[cfg(feature = "dev")]
     if let Some(path) = &args.shot {

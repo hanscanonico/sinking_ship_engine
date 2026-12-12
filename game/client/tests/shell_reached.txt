@@ -7,3 +7,4 @@ match_arguments::MatchArguments::choice_fields — dead: the Unity game's comman
 match_arguments::MatchArguments::parse — dead: the Unity game's command line, lenient by design (unknown flags passed over); the client reads its own strictly (args.rs, ADR 0058)
 pause_menu::shown — tooling: the flow knows the pause is up by its state; only its tests ask this
 settings_menu::SettingsMenu::argued — missing feature: Unity's `--settings=PAGE` opened the settings at a page; the client's `--settings` names the settings folder instead
+code_slots::CodeSlots::new — tooling: the Online screen's slots start from `Default` (`OnlineMenu::new`); tests make them with new, as CodePicker's tests did.

@@ -981,6 +981,7 @@ dependencies = [
  "glam",
  "image",
  "log",
+ "net",
  "pollster",
  "serde_json",
  "shell",
@@ -988,6 +989,7 @@ dependencies = [
  "shoal_asset",
  "shoal_audio",
  "shoal_jobs",
+ "shoal_net",
  "shoal_paths",
  "shoal_render",
  "shoal_ui",
@@ -2142,6 +2144,7 @@ dependencies = [
  "bots",
  "drawing",
  "indexmap",
+ "net",
  "serde_json",
  "sim",
 ]

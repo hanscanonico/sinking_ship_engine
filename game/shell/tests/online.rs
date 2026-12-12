@@ -239,7 +239,7 @@ fn every_refusal_has_its_sentence_in_every_language() {
 fn the_online_screen_connects_only_a_link_with_no_problem() {
     let (rules, lang) = (rules(), english());
     let mut menu = OnlineMenu::new("");
-    let mut press = |menu: &mut OnlineMenu, input| menu.input(input, SERVER, &rules, &lang);
+    let press = |menu: &mut OnlineMenu, input| menu.input(input, SERVER, &rules, &lang);
     assert_eq!(press(&mut menu, OnlineInput::Quick), None, "no name yet");
     assert!(menu.problem && menu.status.starts_with("A name is"));
     assert_eq!(press(&mut menu, OnlineInput::Name("Ada".into())), None);
@@ -273,7 +273,7 @@ fn the_online_screen_connects_only_a_link_with_no_problem() {
 fn the_code_is_typed_erased_turned_and_pasted() {
     let (rules, lang) = (rules(), english());
     let mut menu = OnlineMenu::new("Ada");
-    let mut edit = |menu: &mut OnlineMenu, edit| {
+    let edit = |menu: &mut OnlineMenu, edit| {
         menu.input(OnlineInput::Code(edit), SERVER, &rules, &lang);
     };
     edit(&mut menu, CodeEdit::Paste(" ab-cd ".into()));
@@ -390,4 +390,12 @@ fn a_start_pressed_as_the_last_match_lingers_is_asked_as_the_room_opens() {
     let open = roster(true, false, false);
     let (_, start_now) = screen.show(&shown(&open, 2, ""), &lang);
     assert!(start_now, "sent as the room opens");
+}
+
+#[test]
+fn the_command_lines_ask_is_named_by_a_word() {
+    assert_eq!(Ask::named("quick"), Ask::Quick);
+    assert_eq!(Ask::named("Create"), Ask::Create);
+    assert_eq!(Ask::named("kxrt"), Ask::Join("kxrt".into()));
+    assert_eq!(Ask::named("join KXRT"), Ask::Join("KXRT".into()));
 }

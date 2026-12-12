@@ -20,6 +20,8 @@ pub struct ResultsView {
     pub baking: bool,
     /// A replay of the match can be watched.
     pub replay_playable: bool,
+    /// The match was a server's (ADR 0118): Play again is Back to room, Menu leaves the room.
+    pub online: bool,
 }
 
 /// The seed's line under the fate, in the language.
@@ -74,6 +76,8 @@ pub struct OutView {
     /// How far the match has got while it is skipped to its result (ADR 0108), in the
     /// language; none while it plays at its pace.
     pub skipped: Option<String>,
+    /// The match is a server's (ADR 0118): no skip, no rematch, and Menu leaves the room.
+    pub online: bool,
 }
 
 const SCRIM: Color = Color::rgba(4, 8, 12, 140);
@@ -194,7 +198,11 @@ pub fn draw_results(
     let presses: Vec<(ResultsPress, &str, bool)> = [
         (
             ResultsPress::Again,
-            "Play again",
+            if view.online {
+                "Back to room"
+            } else {
+                "Play again"
+            },
             view.ready && !view.baking,
         ),
         (
@@ -202,7 +210,11 @@ pub fn draw_results(
             "Watch replay",
             view.ready && view.replay_playable,
         ),
-        (ResultsPress::Menu, "Menu", view.ready),
+        (
+            ResultsPress::Menu,
+            if view.online { "Leave room" } else { "Menu" },
+            view.ready,
+        ),
         (ResultsPress::Quit, "Quit", view.ready),
     ]
     .into_iter()
@@ -335,16 +347,24 @@ pub fn draw_out_plate(
         Some(skipped) => skipped.clone(),
         None => lang.t("The match goes on"),
     };
-    let presses = [
-        (ResultsPress::Pause, "Keep watching", ready),
-        (
-            ResultsPress::Skip,
-            "Skip to result",
-            ready && view.skipped.is_none(),
-        ),
-        (ResultsPress::Again, "Rematch", ready && !view.baking),
-        (ResultsPress::Menu, "Menu", ready),
-    ];
+    let presses: Vec<(ResultsPress, &str, bool)> = if view.online {
+        // A server's match is neither skipped nor played again from here.
+        vec![
+            (ResultsPress::Pause, "Keep watching", ready),
+            (ResultsPress::Menu, "Leave room", ready),
+        ]
+    } else {
+        vec![
+            (ResultsPress::Pause, "Keep watching", ready),
+            (
+                ResultsPress::Skip,
+                "Skip to result",
+                ready && view.skipped.is_none(),
+            ),
+            (ResultsPress::Again, "Rematch", ready && !view.baking),
+            (ResultsPress::Menu, "Menu", ready),
+        ]
+    };
     let labels: Vec<String> = presses.iter().map(|(_, l, _)| lang.t(l)).collect();
     plate(
         ui,

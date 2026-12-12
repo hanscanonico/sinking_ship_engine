@@ -35,6 +35,20 @@ pub enum Ask {
     Join(String),
 }
 
+impl Ask {
+    /// The ask a word names, as the command line and a playtest give it: `quick`, `create`,
+    /// else the code of a room to join (`join CODE` too).
+    pub fn named(word: &str) -> Ask {
+        let word = word.trim();
+        let code = word.strip_prefix("join").map_or(word, str::trim);
+        match word.to_ascii_lowercase().as_str() {
+            "quick" => Ask::Quick,
+            "create" => Ask::Create,
+            _ => Ask::Join(code.to_string()),
+        }
+    }
+}
+
 /// A link to a server: where, what to ask, under which name, and what is wrong with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OnlineLink {

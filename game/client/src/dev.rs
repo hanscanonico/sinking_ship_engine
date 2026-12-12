@@ -111,11 +111,20 @@ impl Play {
         if asked.quit {
             ctx.exit();
         }
-        Driven {
+        let driven = Driven {
             shots: asked.shots,
             injected: playtest.input(ctx.input, ctx.renderer.size()),
             placed: asked.place.is_some(),
+        };
+        if let Some(ask) = asked.online {
+            let ask = shell::online_link::Ask::named(&ask);
+            let effects = self
+                .flow
+                .as_mut()
+                .map_or(Vec::new(), |flow| flow.go_online(ask, None));
+            self.perform(ctx, effects);
         }
+        driven
     }
 
     /// A playtest drives the run.

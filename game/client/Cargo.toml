@@ -26,6 +26,9 @@ shoal_jobs = { path = "../../shoal/shoal_jobs" }
 shoal_paths = { path = "../../shoal/shoal_paths" }
 drawing = { path = "../drawing" }
 shell = { path = "../shell" }
+# Online play (ADR 0118): a player's rooms and matches on a server, over a WebSocket.
+net = { path = "../net" }
+shoal_net = { path = "../../shoal/shoal_net" }
 shoal_ui = { path = "../../shoal/shoal_ui" }
 # Her fittings' models and the people, from the baked asset cache (ADR 0003).
 shoal_asset = { path = "../../shoal/shoal_asset", features = ["gpu"] }

@@ -83,6 +83,27 @@ const FLAGS: &[Flag] = &[
     ),
     flag("--replay", One, "FILE", false, "watch a replay"),
     flag(
+        "--server",
+        One,
+        "URL",
+        false,
+        "play online on this server (ws:// or wss://)",
+    ),
+    flag(
+        "--online",
+        One,
+        "quick|create|CODE",
+        false,
+        "straight online: a quick game, a room made, or the room of a code",
+    ),
+    flag(
+        "--name",
+        One,
+        "NAME",
+        false,
+        "the name played online under, over the one kept",
+    ),
+    flag(
         "--at",
         One,
         "MM:SS[.s]",
@@ -184,6 +205,13 @@ const FLAGS: &[Flag] = &[
         "a playtest quits after S seconds of match",
     ),
     flag("--speed", One, "X", true, "the match at X times its pace"),
+    flag(
+        "--start-at",
+        One,
+        "N",
+        true,
+        "a room made online starts its match once N play in it",
+    ),
 ];
 
 /// The flags this build knows.
@@ -232,6 +260,10 @@ pub struct Args {
     pub log: Option<String>,
     pub quit_after: Option<f64>,
     pub speed: Option<f64>,
+    pub server: Option<String>,
+    pub online: Option<String>,
+    pub name: Option<String>,
+    pub start_at: Option<i32>,
 }
 
 /// A value read as a type, or why not.
@@ -353,6 +385,12 @@ impl Args {
             menu: on("--menu"),
             log: one("--log"),
             quit_after: number("--quit-after").transpose()?,
+            server: one("--server"),
+            online: one("--online"),
+            name: one("--name"),
+            start_at: one("--start-at")
+                .map(|v| read::<i32>("--start-at", &v, "a whole number"))
+                .transpose()?,
             speed,
         };
         if parsed.at.is_some() && parsed.replay.is_none() {

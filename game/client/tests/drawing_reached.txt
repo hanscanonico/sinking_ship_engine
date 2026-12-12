@@ -14,8 +14,6 @@
 bake_hold::BakeHold::new — missing feature: Unity's MainMenu and MatchHud build a BakeHold (held countdown number plus a fill bar) while the sinking bakes; client only sets the menu's `baking` text
 cell_overlay::CellOverlay::new — missing feature: Unity's MatchHud.cs:245 builds the cells overlay (a debug tool) under the cells flag; shell parses `--observer-cells` but the client ignores it
 cell_overlay::CellOverlay::picture — missing feature: What Unity's CellOverlay draws each frame (cell boxes, names, water levels); the client draws no cell overlay
-correction_smoother::CorrectionSmoother::absorb — missing feature: online play, deferred (ADR 0001): Unity's MatchLoop.cs:1151 smooths server corrections with it, online only
-correction_smoother::CorrectionSmoother::new — missing feature: online play, deferred (ADR 0001): Unity's MatchLoop.cs:1114 builds it for an online session only
 deck_lids::placed — missing feature: Part of DeckLids (#234), the lids that keep the sea off dry open decks; Unity's MatchView lids each tile; the client draws no lids
 deck_lids::shown — missing feature: Unity shows or hides each lid every frame by WaistLids.Kept; the client has no deck lids, so the sea's face can draw across dry open planks
 deck_lids::square — missing feature: The one lid mesh Unity's DeckLids draws per tile; the client has no lids (it draws only her indoor body on LAYER_NO_SEA)

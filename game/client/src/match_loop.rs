@@ -1,9 +1,11 @@
 //! The match as the client plays it: the one thing that steps it, at the sim's 30 Hz, the local
-//! seat's frames from the window's keys and every other seat a bot on the job pool. It decides
-//! nothing of the match (a frame is a request); every match is recorded as it ends (ADR 0019).
+//! seat's frames from the window's keys and every other seat a bot on the job pool, or a
+//! server's match through this player's client (ADR 0118). Every match here is recorded (ADR 0019).
 
 use crate::crash::Caught;
+use drawing::correction_smoother::CorrectionSmoother;
 use drawing::seat_marks::{self, Prompt};
+use net::{PlayedMatch, RemoteMatch};
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::match_hud::{HudModel, HudView, MatchHud};
 use shell::match_results::{self, OutModel, ResultsModel, WinModel};
@@ -21,14 +23,15 @@ use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
 use sim::match_sim::MatchSim;
+use sim::match_state::{MatchPhase, MatchState};
 use sim::match_stats::MatchStats;
-use sim::player_state::PlayerBody;
+use sim::player_state::{PlayerBody, PlayerState};
 use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
 use sim::shape_warmer::{Rest, ShapeWarmer};
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::SimEvent;
-use sim::snapshot_field::field;
+use sim::snapshot_field::{field, Snapshot};
 use sim::spectate_order::SpectateOrder;
 use sim::{Vec2, Vec3};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -91,6 +94,13 @@ impl Wish {
 pub struct LocalInputSource {
     seat: i32,
     wish: Arc<Mutex<Wish>>,
+}
+
+impl LocalInputSource {
+    /// A seat's source reading the wish the window writes.
+    pub fn new(seat: i32, wish: Arc<Mutex<Wish>>) -> LocalInputSource {
+        LocalInputSource { seat, wish }
+    }
 }
 
 impl InputSource for LocalInputSource {
@@ -189,6 +199,107 @@ pub struct Seen {
     pub events: Arc<[SimEvent]>,
 }
 
+/// What a tick is shown from: the sim that knows her (her ship, her pieces, her schedule), its
+/// snapshot, and the seats as the tick has them: a runner's own, or an online client's view
+/// (`Remote`), whose seats are the server's but this one's, predicted.
+#[derive(Clone, Copy)]
+pub(crate) struct Shows<'a> {
+    sim: &'a MatchSim,
+    snapshot: &'a Arc<Snapshot>,
+    state: &'a MatchState,
+}
+
+impl<'a> Shows<'a> {
+    fn of(runner: &'a MatchRunner) -> Shows<'a> {
+        Shows {
+            sim: &runner.sim,
+            snapshot: &runner.snapshot,
+            state: &runner.sim.state,
+        }
+    }
+
+    /// Her pose at the tick shown.
+    fn pose(&self) -> Arc<ShipPose> {
+        self.sim.schedule.pose_at(self.state.tick)
+    }
+}
+
+/// A server's match as this player's client steps it (ADR 0118): the view's seats read into a
+/// state of their own each beat, the local seat's corrections drawn away (`CorrectionSmoother`).
+pub struct Remote {
+    played: RemoteMatch,
+    /// The view's tick, phase, seats and frames of her pieces: what `Shows` reads.
+    state: MatchState,
+    smoother: CorrectionSmoother,
+}
+
+impl Remote {
+    /// A server's match, its local seat's corrections drawn away within `correction_time`.
+    pub fn new(played: RemoteMatch, correction_time: f64) -> Remote {
+        let mut remote = Remote {
+            played,
+            state: MatchState::new(),
+            smoother: CorrectionSmoother::new(correction_time),
+        };
+        remote.read_view();
+        remote
+    }
+
+    /// The view's seats and frames, its tick and phase, as the state `Shows` reads; the local
+    /// seat drawn where the smoother has it.
+    fn read_view(&mut self) {
+        let view = self.played.client().view();
+        let state = &mut self.state;
+        state.tick = field(view, "tick").as_i32();
+        state.phase = MatchPhase::from_i32(field(view, "phase").as_i32()).unwrap_or_default();
+        state.seats.clear();
+        for entry in field(view, "seats").as_records().iter() {
+            state.seats.push(PlayerState::from_dict(entry));
+        }
+        state.up = field(view, "up").as_ints().to_vec();
+        let seat = self.played.client().seat;
+        if let Some(mine) = usize::try_from(seat)
+            .ok()
+            .and_then(|s| state.seats.get_mut(s))
+        {
+            mine.pos = mine.pos + self.smoother.offset;
+        }
+    }
+
+    /// One beat: this seat's frames sent, the server's snapshots taken in, the view a tick on.
+    fn step(&mut self) -> Vec<SimEvent> {
+        let events = self.played.step();
+        self.smoother.advance(sim::ticks::Ticks::SECONDS_PER_TICK);
+        self.smoother.absorb(self.played.client().correction);
+        self.read_view();
+        events
+    }
+
+    fn shows(&self) -> Shows<'_> {
+        let client = self.played.client();
+        Shows {
+            sim: &client.sim,
+            snapshot: client.view(),
+            state: &self.state,
+        }
+    }
+}
+
+/// What steps the match: a runner here (played, watched, a replay), or a server (ADR 0118).
+pub enum Stepper {
+    Here(Box<MatchRunner>),
+    Online(Box<Remote>),
+}
+
+impl Stepper {
+    fn shows(&self) -> Shows<'_> {
+        match self {
+            Stepper::Here(runner) => Shows::of(runner),
+            Stepper::Online(remote) => remote.shows(),
+        }
+    }
+}
+
 /// What the height of the eye is reckoned from, tick after tick (ADR 0079): her solids as the
 /// eye meets them, kept, and where the seat looked through stood the tick before.
 #[derive(Default)]
@@ -211,8 +322,8 @@ impl EyeHeights {
     /// How high the eye of a seat may stand over its feet as the runner's match stands, and
     /// how high it wants to (`Seen::eye_room`, `Seen::eye_wanted`). A seat off its feet or
     /// climbing stands its whole height, as the eye check has it (`bots::checks`).
-    fn of(&mut self, runner: &MatchRunner, seat: i32) -> (f64, f64) {
-        let state = &runner.sim.state;
+    fn of(&mut self, shows: Shows, seat: i32) -> (f64, f64) {
+        let state = shows.state;
         let on_its_feet = usize::try_from(seat)
             .ok()
             .and_then(|s| state.seats.get(s))
@@ -228,9 +339,9 @@ impl EyeHeights {
             .unwrap_or(0)
             .max(0);
         let faces = if p.piece <= 0 {
-            runner.sim.faces.clone()
+            shows.sim.faces.clone()
         } else {
-            runner.sim.pieces.borrow_mut().faces(p.piece)
+            shows.sim.pieces.borrow_mut().faces(p.piece)
         };
         let layout = faces.borrow_mut().layout(up);
         let surfaces = faces.borrow_mut().surfaces(up, None);
@@ -244,7 +355,7 @@ impl EyeHeights {
                 top
             }
         };
-        let rules = &runner.sim.config.rules;
+        let rules = &shows.sim.config.rules;
         let feet = Faces::to_frame(up) * p.pos;
         let stood = Stood {
             seat,
@@ -392,7 +503,7 @@ impl Shell {
     /// the eye flies free or the ghost walks, `over` whether nothing more is stepped.
     fn tick(
         &mut self,
-        runner: &MatchRunner,
+        shows: Shows,
         events: &[sim::sim_event::SimEvent],
         (cycle, free): (i32, Detached),
         over: bool,
@@ -401,10 +512,10 @@ impl Shell {
             let words = Words::new(&self.lang, &self.keys, &self.seats);
             self.stats.borrow_mut().add(events);
             self.feed
-                .add(&words, Some(&runner.sim), &runner.snapshot, events);
+                .add(&words, Some(shows.sim), shows.snapshot, events);
             self.feed.tick(sim::ticks::Ticks::SECONDS_PER_TICK as f32);
         }
-        let (hud, eyes) = self.view(runner, cycle, free);
+        let (hud, eyes) = self.view(shows, cycle, free);
 
         let words = Words::new(&self.lang, &self.keys, &self.seats);
         let local_seat = self.seats.local;
@@ -428,7 +539,7 @@ impl Shell {
                     tally.count(&stats, &names);
                     tally.clone()
                 });
-                let results = words.results(&runner.sim, &stats, session.as_ref(), false);
+                let results = words.results(shows.sim, &stats, session.as_ref(), false);
                 ending.results = Some(Arc::new(results));
                 ending.won = local_seat >= 0 && stats.winner == local_seat;
                 if ending.won {
@@ -451,12 +562,12 @@ impl Shell {
     /// The prompt under the crosshair (Unity's `SeatMarks.Prompt`): while the eyes are the
     /// local seat's, dry and not flying free, what a Grab press would do on deck looking along
     /// `yaw`, or that pressing on would climb out of the sea; empty otherwise.
-    fn prompt(&mut self, runner: &MatchRunner, eyes: i32, free: bool, yaw: f64) -> Arc<str> {
+    fn prompt(&mut self, shows: Shows, eyes: i32, free: bool, yaw: f64) -> Arc<str> {
         let local = self.seats.local;
         if free || self.replay || local < 0 || eyes != local {
             return Arc::from("");
         }
-        let snapshot = &runner.snapshot;
+        let snapshot = shows.snapshot;
         let seats = field(snapshot, "seats").as_records();
         let Some(me) = seats.get(local as usize) else {
             return Arc::from("");
@@ -464,9 +575,9 @@ impl Shell {
         if field(me, "out").as_bool() {
             return Arc::from("");
         }
-        let sim = &runner.sim;
+        let sim = shows.sim;
         let config = &sim.config;
-        let pose = sim.pose();
+        let pose = shows.pose();
         let surfaces = sim.surfaces.borrow();
         let words = Words::new(&self.lang, &self.keys, &self.seats);
         let text = match seat_marks::prompt(
@@ -496,17 +607,12 @@ impl Shell {
     /// Whose eyes the view is in as the runner's match stands, `cycle` steps on from where
     /// it was (a match's dry seats by `SpectateOrder`; a replay's every seat, out or not, by
     /// `SpectateOrder::every`), and the HUD it shows from them.
-    fn view(
-        &mut self,
-        runner: &MatchRunner,
-        cycle: i32,
-        free: Detached,
-    ) -> (Option<Arc<HudModel>>, i32) {
-        let snapshot = &runner.snapshot;
+    fn view(&mut self, shows: Shows, cycle: i32, free: Detached) -> (Option<Arc<HudModel>>, i32) {
+        let snapshot = shows.snapshot;
         let eyes = if self.replay {
             if cycle != 0 {
                 self.chosen =
-                    SpectateOrder::every(self.chosen, cycle.signum(), runner.sim.config.seats);
+                    SpectateOrder::every(self.chosen, cycle.signum(), shows.sim.config.seats);
             }
             self.chosen
         } else {
@@ -525,7 +631,7 @@ impl Shell {
         };
         let words = Words::new(&self.lang, &self.keys, &self.seats);
         let hud = MatchHud::shown(snapshot, &view)
-            .then(|| Arc::new(self.hud.model(&words, &runner.sim, snapshot, &view)));
+            .then(|| Arc::new(self.hud.model(&words, shows.sim, snapshot, &view)));
         (hud, eyes)
     }
 }
@@ -543,7 +649,8 @@ pub struct Recording {
 
 /// The match, stepped.
 pub struct MatchLoop {
-    pub runner: MatchRunner,
+    /// What steps it: a runner here, or a server's match (ADR 0118).
+    stepper: Stepper,
     shell: Shell,
     /// What the height of the eye looked through is reckoned from (ADR 0079).
     eye: EyeHeights,
@@ -727,7 +834,7 @@ impl MatchLoop {
     /// Its HUD and feed worded in a language, with these keys' names (English and the
     /// default keys until told).
     pub fn speak(&mut self, lang: Language, keys: KeyWords) {
-        let seats = self.runner.sim.config.seats;
+        let seats = self.stepper.shows().sim.config.seats;
         self.shell.speak(lang, keys, seats);
     }
 
@@ -770,10 +877,7 @@ impl MatchLoop {
             let wish = Arc::new(Mutex::new(Wish::default()));
             let mut played: Vec<(i32, Box<dyn InputSource>)> = Vec::new();
             if local_seat >= 0 && !by_bot {
-                let local = LocalInputSource {
-                    seat: local_seat,
-                    wish: Arc::clone(&wish),
-                };
+                let local = LocalInputSource::new(local_seat, Arc::clone(&wish));
                 played.push((local_seat, Box::new(local)));
             }
             choose_sinking(&config);
@@ -792,6 +896,23 @@ impl MatchLoop {
         Task::spawn("match", move || MatchLoop::replaying(&config, &replay))
     }
 
+    /// A server's match (ADR 0118) made on a task: her shapes for its first minutes warmed, its
+    /// seats named as the room listed them, the local seat's corrections drawn away within
+    /// `correction_time`. Its frames are whatever `RoomClient::play` was handed.
+    pub fn begin_online(
+        played: RemoteMatch,
+        wish: Arc<Mutex<Wish>>,
+        names: Vec<String>,
+        correction_time: f64,
+    ) -> Task<Self> {
+        Task::spawn("match", move || {
+            let warming = Warming::ahead(&played.client.sim, false);
+            let mut game = MatchLoop::online(Remote::new(played, correction_time), wish, names);
+            game.warming = warming;
+            game
+        })
+    }
+
     /// [`MatchLoop::begin_replay`], made on this thread.
     pub fn replaying(config: &Arc<MatchConfig>, replay: &ReplayFile) -> Self {
         let log = replay.log.as_ref().expect("a replay's log");
@@ -801,10 +922,10 @@ impl MatchLoop {
         let runner = MatchRunner::new(sim, replay.replay_sources());
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
         let mut shell = Shell::replay(config, watched);
-        let (hud, eyes) = shell.view(&runner, 0, Detached::default());
+        let (hud, eyes) = shell.view(Shows::of(&runner), 0, Detached::default());
         let mut eye = EyeHeights::default();
         let now = seen(
-            &runner,
+            Shows::of(&runner),
             hud,
             Arc::default(),
             Ending::default(),
@@ -813,7 +934,7 @@ impl MatchLoop {
         );
         MatchLoop {
             shell,
-            runner,
+            stepper: Stepper::Here(Box::new(runner)),
             eye,
             local_seat: -1,
             wish: Arc::new(Mutex::new(Wish::default())),
@@ -843,34 +964,60 @@ impl MatchLoop {
         if !self.is_replay() {
             return;
         }
-        self.shell.chosen = seat.clamp(0, (self.runner.sim.config.seats - 1).max(0));
+        let seats = self.stepper.shows().sim.config.seats;
+        self.shell.chosen = seat.clamp(0, (seats - 1).max(0));
         while self.now.tick < tick && !self.done() {
             self.step();
         }
-        let (hud, eyes) = self.shell.view(&self.runner, 0, Detached::default());
+        let shows = self.stepper.shows();
+        let (hud, eyes) = self.shell.view(shows, 0, Detached::default());
         let feed = Arc::clone(&self.now.feed);
         let ending = self.now.ending.clone();
-        self.now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
+        self.now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
         self.then = self.now.clone();
     }
 
     /// Nothing more to step: the match is over, decided and not played on (ADR 0107), or a
     /// replay's log is used up.
     pub fn done(&self) -> bool {
-        self.runner.is_over()
-            || self.finished
-            || self.replay_end.is_some_and(|end| self.runner.tick() >= end)
+        let over = match &self.stepper {
+            Stepper::Here(runner) => runner.is_over(),
+            Stepper::Online(remote) => remote.played.client().is_over(),
+        };
+        over || self.finished
+            || self
+                .replay_end
+                .is_some_and(|end| self.stepper.shows().state.tick >= end)
+    }
+
+    /// Whether the match has its result: won, or all out.
+    fn is_decided(&self) -> bool {
+        self.stepper.shows().state.decided()
+    }
+
+    /// The match is a server's, played or watched from here (ADR 0118).
+    pub fn is_online(&self) -> bool {
+        matches!(self.stepper, Stepper::Online(_))
+    }
+
+    /// The runner that steps a match played here (tests read its digest and its log).
+    #[cfg(test)]
+    pub fn runner(&self) -> &MatchRunner {
+        match &self.stepper {
+            Stepper::Here(runner) => runner,
+            Stepper::Online(_) => panic!("an online match has no runner here"),
+        }
     }
 
     /// Whether the match goes on past its result here: the seat played won it (ADR 0107).
     fn plays_on(&self) -> bool {
-        self.local_seat >= 0 && self.runner.sim.state.winner() == self.local_seat
+        self.local_seat >= 0 && self.stepper.shows().state.winner() == self.local_seat
     }
 
     /// The winner's results asked for in the epilogue (ADR 0107): nothing more is stepped, the
     /// match is recorded where play ended, and its ending says it is over.
     pub fn finish(&mut self) {
-        if self.is_replay() || self.done() || !self.runner.is_decided() {
+        if self.is_replay() || self.done() || !self.is_decided() {
             return;
         }
         self.finished = true;
@@ -888,7 +1035,12 @@ impl MatchLoop {
             return done.clone();
         }
         let recording = self.recording.as_ref()?;
-        let log = &self.runner.input_log;
+        // An online match is never recorded (not yet: ADR 0118): its log is the server's, and
+        // the other seats' frames never reach this client.
+        let Stepper::Here(runner) = &self.stepper else {
+            return None;
+        };
+        let log = &runner.input_log;
         if log.last_tick() < log.first_tick {
             return None;
         }
@@ -896,8 +1048,7 @@ impl MatchLoop {
         let started = std::time::Instant::now();
         let mut choices = recording.choices.clone();
         choices.crowd = choices.seats >= sim::crowd::FEWEST;
-        let mut file =
-            ReplayStore::record(&choices, &self.runner, &recording.rules, at, &build_id());
+        let mut file = ReplayStore::record(&choices, runner, &recording.rules, at, &build_id());
         let kept = file.playable(&recording.rules).then(|| {
             let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
             match recording.store.save(&file, recording.keep_newest, stamp) {
@@ -923,11 +1074,13 @@ impl MatchLoop {
     #[cfg(feature = "dev")]
     fn take_gifts(&mut self) {
         let gifts = std::mem::take(&mut self.wish.lock().unwrap_or_else(|e| e.into_inner()).gifts);
-        if self.is_replay() {
+        let Stepper::Here(runner) = &mut self.stepper else {
+            return;
+        };
+        if self.replay_end.is_some() {
             return;
         }
-        let kinds = self
-            .runner
+        let kinds = runner
             .sim
             .config
             .bonus_rules
@@ -937,7 +1090,7 @@ impl MatchLoop {
             let known = usize::try_from(gift.kind).is_ok_and(|kind| kind < kinds);
             let seat = usize::try_from(gift.seat)
                 .ok()
-                .and_then(|seat| self.runner.sim.state.seats.get_mut(seat))
+                .and_then(|seat| runner.sim.state.seats.get_mut(seat))
                 .filter(|seat| !seat.is_out());
             if let (true, Some(seat)) = (known, seat) {
                 seat.bonuses
@@ -968,9 +1121,28 @@ impl MatchLoop {
         wish: Arc<Mutex<Wish>>,
         session: Option<Arc<Mutex<SessionTally>>>,
     ) -> Self {
+        let shell = Shell::new(&Arc::clone(&runner.sim.config), local_seat, session);
+        Self::stepped(Stepper::Here(Box::new(runner)), shell, local_seat, wish)
+    }
+
+    /// A server's match (ADR 0118), stepped from here as a runner's is: the local seat's wish
+    /// turned the way it faces (a seat of -1 watches), its seats named as the room listed them.
+    /// Its frames are whatever `RoomClient::play` was handed; nothing is counted or recorded.
+    pub fn online(remote: Remote, wish: Arc<Mutex<Wish>>, names: Vec<String>) -> Self {
+        let client = remote.played.client();
+        let seat = client.seat;
+        let seats = Seats {
+            local: seat,
+            names: Some(names),
+        };
+        let shell = Shell::named(&Arc::clone(&client.config), seats, seat, None, false);
+        Self::stepped(Stepper::Online(Box::new(remote)), shell, seat, wish)
+    }
+
+    fn stepped(stepper: Stepper, shell: Shell, local_seat: i32, wish: Arc<Mutex<Wish>>) -> Self {
         let mut eye = EyeHeights::default();
         let now = seen(
-            &runner,
+            stepper.shows(),
             None,
             Arc::default(),
             Ending::default(),
@@ -981,8 +1153,8 @@ impl MatchLoop {
             wish.lock().unwrap_or_else(|e| e.into_inner()).yaw = me.facing;
         }
         MatchLoop {
-            shell: Shell::new(&Arc::clone(&runner.sim.config), local_seat, session),
-            runner,
+            shell,
+            stepper,
             eye,
             local_seat,
             wish,
@@ -1006,14 +1178,17 @@ impl MatchLoop {
             return;
         }
         let t0 = std::time::Instant::now();
-        let tick = self.runner.tick();
+        let tick = self.stepper.shows().state.tick;
         if self.warming.as_mut().is_some_and(|w| w.before(tick)) {
             self.warming = None;
         }
         #[cfg(feature = "dev")]
         self.take_gifts();
-        let events = self.runner.step();
-        if !self.is_replay() && self.runner.is_decided() && !self.plays_on() {
+        let events = match &mut self.stepper {
+            Stepper::Here(runner) => runner.step(),
+            Stepper::Online(remote) => remote.step(),
+        };
+        if !self.is_replay() && self.is_decided() && !self.plays_on() {
             // Decided, and not the seat played's to play on: the results as it is won.
             self.finished = true;
         }
@@ -1024,10 +1199,11 @@ impl MatchLoop {
         }
         let t1 = std::time::Instant::now();
         let (cycle, free, yaw) = self.take_cycle();
-        let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, (cycle, free), over);
-        let prompt = self.shell.prompt(&self.runner, eyes, free.free, yaw);
+        let shows = self.stepper.shows();
+        let (hud, feed, ending, eyes) = self.shell.tick(shows, &events, (cycle, free), over);
+        let prompt = self.shell.prompt(shows, eyes, free.free, yaw);
         let t2 = std::time::Instant::now();
-        let mut now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
+        let mut now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
         now.prompt = prompt;
         if let Some(notice) = self.replay_notice() {
             now.prompt = Arc::from(notice);
@@ -1061,14 +1237,15 @@ impl MatchLoop {
     /// from then on, or for its first five seconds that it is too old to be checked.
     fn replay_notice(&mut self) -> Option<String> {
         let check = self.check.as_mut()?;
-        if let Some(tick) = check.check_runner(&self.runner) {
+        let Stepper::Here(runner) = &self.stepper else {
+            return None;
+        };
+        if let Some(tick) = check.check_runner(runner) {
             eprintln!("replay: diverged at tick {tick}");
         }
         match check.verdict() {
             Verdict::Diverged(_) => check.notice(),
-            Verdict::Unverified if self.runner.tick() < 5 * sim::ticks::Ticks::RATE => {
-                check.notice()
-            }
+            Verdict::Unverified if runner.tick() < 5 * sim::ticks::Ticks::RATE => check.notice(),
             _ => None,
         }
     }
@@ -1083,10 +1260,11 @@ impl MatchLoop {
         if cycle == 0 {
             return false;
         }
-        let (hud, eyes) = self.shell.view(&self.runner, cycle, free);
+        let shows = self.stepper.shows();
+        let (hud, eyes) = self.shell.view(shows, cycle, free);
         let feed = Arc::clone(&self.now.feed);
         let ending = self.now.ending.clone();
-        self.now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
+        self.now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
         true
     }
 }
@@ -1108,17 +1286,18 @@ pub(crate) fn build_id() -> String {
     )
 }
 
-/// What the runner's match shows now.
+/// What the match shows now.
 pub(crate) fn seen(
-    runner: &MatchRunner,
+    shows: Shows,
     hud: Option<Arc<HudModel>>,
     feed: Arc<Vec<FeedLine>>,
     ending: Ending,
     eyes: i32,
     eye: &mut EyeHeights,
 ) -> Seen {
-    let (eye_room, eye_wanted) = eye.of(runner, eyes);
-    let state = &runner.sim.state;
+    let (eye_room, eye_wanted) = eye.of(shows, eyes);
+    let state = shows.state;
+    let sim = shows.sim;
     let seats = state
         .seats
         .iter()
@@ -1137,19 +1316,19 @@ pub(crate) fn seen(
         .collect();
     Seen {
         tick: state.tick,
-        end_tick: runner.sim.schedule.end_tick(),
-        pose: runner.sim.pose(),
+        end_tick: sim.schedule.end_tick(),
+        pose: shows.pose(),
         seats,
-        snapshot: Arc::clone(&runner.snapshot),
+        snapshot: Arc::clone(shows.snapshot),
         hud,
         feed,
         prompt: Arc::from(""),
-        rules: Arc::clone(&runner.sim.config.rules),
-        bonuses: runner.sim.config.bonus_rules.clone(),
-        config: Some(Arc::clone(&runner.sim.config)),
+        rules: Arc::clone(&sim.config.rules),
+        bonuses: sim.config.bonus_rules.clone(),
+        config: Some(Arc::clone(&sim.config)),
         ending,
         eyes,
-        eye_hold: eye_hold(runner, eyes, eye_room),
+        eye_hold: eye_hold(shows, eyes, eye_room),
         eye_room,
         eye_wanted,
         events: Arc::from([]),
@@ -1159,22 +1338,21 @@ pub(crate) fn seen(
 /// How much of its lean the eye of a seat may take (Unity's `MatchView.Look` with
 /// `EyeHold.Held`): its eye stands over its feet along the world's up, which on a listing ship
 /// leans off its body's upright, and is held this side of a wall. As high as `room` lets it.
-fn eye_hold(runner: &MatchRunner, seat: i32, room: f64) -> f64 {
+fn eye_hold(shows: Shows, seat: i32, room: f64) -> f64 {
     let Some(seat) = usize::try_from(seat)
         .ok()
-        .and_then(|s| runner.sim.state.seats.get(s))
+        .and_then(|s| shows.state.seats.get(s))
     else {
         return 1.0;
     };
-    let up = runner
-        .sim
+    let up = shows
         .state
         .up
         .get(seat.piece.max(0) as usize)
         .copied()
         .unwrap_or(0)
         .max(0);
-    let pose = runner.sim.pose().of_piece(seat.piece);
+    let pose = shows.pose().of_piece(seat.piece);
     // The world's up, so high, in her piece's ship space; then all in the seat's frame.
     let world_up = pose.transform.basis.transposed() * Vec3::UP;
     let to_frame = Faces::to_frame(up);
@@ -1187,9 +1365,9 @@ fn eye_hold(runner: &MatchRunner, seat: i32, room: f64) -> f64 {
         return 1.0;
     }
     let faces = if seat.piece <= 0 {
-        runner.sim.faces.clone()
+        shows.sim.faces.clone()
     } else {
-        runner.sim.pieces.borrow_mut().faces(seat.piece)
+        shows.sim.pieces.borrow_mut().faces(seat.piece)
     };
     let surfaces = faces.borrow_mut().surfaces(up, None);
     let held = drawing::eye_hold::held(&surfaces.borrow(), &pose, feet, wanted);
@@ -1720,7 +1898,7 @@ mod tests {
             for _ in 0..5 {
                 game.step();
             }
-            let bonuses = game.runner.sim.state.seats[0].bonuses.len();
+            let bonuses = game.runner().sim.state.seats[0].bonuses.len();
             assert_eq!(bonuses, if given { 2 } else { 0 }, "given: {given}");
             assert_eq!(game.record().is_none(), given, "given: {given}");
             let kept = ReplayStore::new(store.clone()).list();

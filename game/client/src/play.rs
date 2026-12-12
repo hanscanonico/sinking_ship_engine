@@ -84,6 +84,8 @@ pub struct Play {
     pub dev: Dev,
     /// The flow last asked for the pointer to be taken: taken again as the focus comes back.
     pub grab_asked: bool,
+    /// The connection to a server, polled each frame whatever screen is up (ADR 0118).
+    pub session: Option<crate::online::OnlineSession>,
 }
 
 impl Play {
@@ -485,8 +487,66 @@ impl Play {
         }
     }
 
+    /// The session's frame: what came read, its sinking baked on a slice, and the flow told.
+    fn poll_session(&mut self, ctx: &mut Ctx) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        session.poll((ctx.time * 1e3) as i64);
+        let shown = session.shown();
+        let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.session(&shown));
+        self.perform(ctx, effects);
+    }
+
+    /// The server's match begun made into the match stepped here: the local seat played from
+    /// the keys (or by a playtest's bot), every other seat as the server sends it.
+    fn play_online(&mut self, ctx: &mut Ctx) {
+        let autopilot = self.autopilot();
+        let (Some(session), Some(flow)) = (&mut self.session, &self.flow) else {
+            return;
+        };
+        let Some(begun) = session.take_begun() else {
+            return;
+        };
+        let config = Arc::clone(&begun.config);
+        let seat = begun.seat;
+        let root = flow.data_root().to_string_lossy().into_owned();
+        let wish = Arc::new(std::sync::Mutex::new(crate::match_loop::Wish::default()));
+        let source: Option<Box<dyn sim::input_source::InputSource>> = if seat < 0 {
+            None
+        } else if autopilot {
+            let profile = sim::ai::bot_profile::BotProfile::for_tier(&root, &config.bot_tier)
+                .ok()
+                .flatten();
+            profile.map(|profile| {
+                Box::new(sim::ai::bot_input_source::BotInputSource::new(
+                    seat,
+                    Arc::new(profile),
+                    Arc::clone(&config),
+                    None,
+                )) as Box<dyn sim::input_source::InputSource>
+            })
+        } else {
+            Some(Box::new(crate::match_loop::LocalInputSource::new(
+                seat,
+                Arc::clone(&wish),
+            )))
+        };
+        let played = session.play(source);
+        let names = shell::room_text::seat_names(flow.lang(), config.seats, seat, &begun.players);
+        let correction = net::NetRules::load_default(&root).map_or(0.1, |n| n.correction_time);
+        self.ahead = None;
+        self.dress(ctx.renderer, Arc::clone(&config));
+        if let Some(audio) = &mut self.audio {
+            audio.begin_match(&config, seat.max(0));
+        }
+        // An online match is never recorded (`MatchLoop::record`).
+        self.view.recording = None;
+        self.view.making = Some(MatchLoop::begin_online(played, wish, names, correction));
+    }
+
     /// Does what the flow asks of the window.
-    fn perform(&mut self, ctx: &mut Ctx, effects: Vec<flow::Effect>) {
+    pub(crate) fn perform(&mut self, ctx: &mut Ctx, effects: Vec<flow::Effect>) {
         use flow::Effect;
         for effect in effects {
             match effect {
@@ -597,6 +657,35 @@ impl Play {
                         self.dress(ctx.renderer, config);
                     }
                 }
+                Effect::Connect(link) => {
+                    let Some(flow) = &self.flow else {
+                        continue;
+                    };
+                    let root = flow.data_root().to_string_lossy().into_owned();
+                    match net::NetRules::load_default(&root) {
+                        Ok(net_rules) => {
+                            let rules = Arc::clone(flow.rules());
+                            log::info!(
+                                "online: dialling {} as {}",
+                                link.server_url,
+                                link.player_name
+                            );
+                            self.session =
+                                Some(crate::online::OnlineSession::dial(link, rules, net_rules));
+                        }
+                        Err(why) => log::warn!("online: the net rules: {why}"),
+                    }
+                }
+                Effect::Session(ask) => {
+                    if let Some(session) = &mut self.session {
+                        session.ask(ask);
+                    }
+                }
+                Effect::HangUp => self.session = None,
+                Effect::PlayOnline => {
+                    self.view.stop();
+                    self.play_online(ctx);
+                }
                 Effect::Quit => ctx.exit(),
             }
         }
@@ -673,6 +762,7 @@ impl Game for Play {
             .as_mut()
             .map_or(Vec::new(), |f| f.update(ctx.time, ending.as_ref()));
         self.perform(ctx, effects);
+        self.poll_session(ctx);
         let was_free = self.view.free;
         let Driven {
             mut shots,

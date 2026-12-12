@@ -119,6 +119,8 @@ enum Up {
     Out,
     Won,
     Replays,
+    Online,
+    Room,
 }
 
 pub struct Overlay {
@@ -240,6 +242,8 @@ impl Overlay {
                 Some(Up::Results) => Some(results::button_id(ResultsPress::Again)),
                 Some(Up::Out) => Some(results::out_button_id(ResultsPress::Pause)),
                 Some(Up::Won) => Some(results::win_button_id(ResultsPress::Continue)),
+                Some(Up::Online) => Some(menus::first_focus(Screen::Online)),
+                Some(Up::Room) => Some(menus::first_focus(Screen::Room)),
                 Some(Up::Replays) => {
                     let rows = view.flow.map_or(0, |flow| flow.replays().rows.len());
                     Some(menus::replays_focus(rows))
@@ -339,6 +343,25 @@ impl Overlay {
                             .map(Press::Menu),
                     );
                 }
+                State::Online => {
+                    let view = menus::OnlineView {
+                        rule: shell::online_menu::OnlineMenu::rule(flow.server_rules(), lang),
+                        server: flow.server().to_string(),
+                        typed: heard.typed.clone(),
+                    };
+                    presses.extend(
+                        menus::draw_online(&mut ui, look, lang, flow.online_menu(), &view)
+                            .into_iter()
+                            .map(Press::Online),
+                    );
+                }
+                State::Room | State::Joining => {
+                    if let Some(model) = flow.room_model() {
+                        if let Some(input) = menus::draw_room(&mut ui, look, lang, model) {
+                            presses.push(Press::Room(input));
+                        }
+                    }
+                }
                 State::Credits => {
                     if menus::draw_credits(
                         &mut ui,
@@ -426,6 +449,7 @@ impl Overlay {
                             ready,
                             baking,
                             skipped,
+                            online: flow.is_online(),
                         };
                         if let Some(press) =
                             results::draw_out_plate(&mut ui, look, lang, model, &plate)
@@ -470,6 +494,7 @@ impl Overlay {
                             ready: screen.ready(now),
                             baking,
                             replay_playable: flow.replay_playable() && !baking,
+                            online: flow.is_online(),
                         };
                         if let Some(press) =
                             results::draw_results(&mut ui, look, lang, &shown, &results_view)
@@ -535,6 +560,8 @@ fn screen_up(flow: &Flow) -> Option<Up> {
         State::Playing => flow.results_screen().out_up().then_some(Up::Out),
         State::Replays => Some(Up::Replays),
         State::Replaying => None,
+        State::Online => Some(Up::Online),
+        State::Room | State::Joining => Some(Up::Room),
     }
 }
 
