@@ -5,6 +5,7 @@
 use crate::room_fixtures::{
     default_rules, flat_rules, net, with, Player, RoomFixtures, SERVER_PEER,
 };
+use net::room_choices::TIMES;
 use net::room_roster::Player as Listed;
 use net::wire_codec::Kind;
 use net::{
@@ -38,8 +39,8 @@ fn shown(fixture: &mut RoomFixtures, player: Player) -> RoomChoices {
     roster.expect("a client in a room").choices
 }
 
-/// A private room's host picks a ship by her scenario, seats, pace, bonuses and bots: every
-/// member is shown them, and the match each begins is the server's, to its data hash.
+/// A private room's host picks a ship by her scenario, seats, pace, bonuses, bots and time of
+/// day: every member is shown them, and the match each begins is the server's, to its hash.
 #[test]
 fn a_hosts_choices_are_shown_to_the_room_and_played() {
     let mut fixture = RoomFixtures::new();
@@ -55,7 +56,7 @@ fn a_hosts_choices_are_shown_to_the_room_and_played() {
     choices.fast = true;
     choices.bonuses = false;
     choices.bot_tier = "easy".to_string();
-    fixture.client(players[0]).choose(&choices);
+    fixture.client(players[0]).choose(&choices, "night");
     fixture.beat(1);
     let expected = RoomChoices {
         ship: "tug".to_string(),
@@ -65,6 +66,7 @@ fn a_hosts_choices_are_shown_to_the_room_and_played() {
         fast: true,
         bonuses: false,
         crowd: false,
+        time: "night".to_string(),
     };
     for player in &players {
         assert_eq!(
@@ -74,7 +76,9 @@ fn a_hosts_choices_are_shown_to_the_room_and_played() {
         );
     }
 
-    assert!(fixture.logged("ship tug · tug_coast · 3 seats · fast · bonuses off"));
+    assert!(
+        fixture.logged("ship tug · tug_coast · 3 seats · fast · bonuses off · easy bots · night")
+    );
     fixture.client(players[0]).start_match();
     fixture.beat(1);
     let server = served(&mut fixture, players[0]);
@@ -93,6 +97,11 @@ fn a_hosts_choices_are_shown_to_the_room_and_played() {
             ("tug", 3),
             "the client's of the choices BEGIN carried"
         );
+        assert_eq!(
+            fixture.client(*player).played(),
+            &expected,
+            "and drawn at night"
+        );
     }
 
     assert!(fixture.logged("match begins · tug · tug_coast · seed"));
@@ -100,7 +109,7 @@ fn a_hosts_choices_are_shown_to_the_room_and_played() {
 
 /// Every choice a host may forge is refused (CHOICES), the room's left as it was: no ship of
 /// the fleet, a path for a name, another ship's scenario, seats past hers or fewer than the
-/// players, a bot tier there is none of, a crowd; a member not the host is NOT_HOST.
+/// players, a bot tier or time of day there is none of, a crowd; one not the host is NOT_HOST.
 #[test]
 fn forged_choices_are_refused() {
     let mut fixture = RoomFixtures::new();
@@ -129,9 +138,11 @@ fn forged_choices_are_refused() {
         (tier_path, "a path for a bot tier"),
         (crowd, "a crowd"),
     ];
-    for (choices, said) in forged {
+    let forged = forged.map(|(choices, said)| (choices, "afternoon", said));
+    let times = [(picked("tug", "", 2), "noon", "no such time of day")];
+    for (choices, time, said) in forged.into_iter().chain(times) {
         let mark = fixture.mark(players[0]);
-        fixture.client(players[0]).choose(&choices);
+        fixture.client(players[0]).choose(&choices, time);
         fixture.beat(1);
         assert_eq!(
             fixture.refusals(players[0], mark),
@@ -143,7 +154,9 @@ fn forged_choices_are_refused() {
     }
 
     let mark = fixture.mark(players[1]);
-    fixture.client(players[1]).choose(&picked("tug", "", 2));
+    fixture
+        .client(players[1])
+        .choose(&picked("tug", "", 2), "afternoon");
     fixture.beat(1);
     assert_eq!(
         fixture.refusals(players[1], mark),
@@ -153,29 +166,40 @@ fn forged_choices_are_refused() {
     assert_eq!(fixture.server.connection_count(), 2, "nobody cut off");
 }
 
-/// A room of more players than its seats starts no match: START is refused CHOICES, until one
-/// of them watches.
+/// A room holds no more players than its match's seats: a JOIN past them, or a watcher's WATCH
+/// to play, is ROOM_FULL; a player who watches frees a seat.
 #[test]
-fn a_room_past_its_seats_starts_nothing() {
+fn a_room_holds_no_more_players_than_its_seats() {
     let mut fixture = RoomFixtures::new();
     let players = fixture.room_of(2);
-    fixture.client(players[0]).choose(&picked("tug", "", 2));
+    fixture
+        .client(players[0])
+        .choose(&picked("tug", "", 2), "afternoon");
     fixture.beat(1);
     let code = fixture.code_of(players[0]);
     let third = fixture.connect_client("Third");
     fixture.beat(1);
+    let mark = fixture.mark(third);
     fixture.client(third).join_room(&code);
     fixture.beat(1);
-    let mark = fixture.mark(players[0]);
-    fixture.client(players[0]).start_match();
+    assert_eq!(
+        fixture.refusals(third, mark),
+        vec![Refusal::RoomFull as i32]
+    );
+
+    fixture.client(players[1]).watch(true);
+    fixture.beat(1);
+    fixture.client(third).join_room(&code);
+    fixture.beat(1);
+    assert_eq!(fixture.room(players[0]).members.len(), 3, "a seat freed");
+    let mark = fixture.mark(players[1]);
+    fixture.client(players[1]).watch(false);
     fixture.beat(1);
     assert_eq!(
-        fixture.refusals(players[0], mark),
-        vec![Refusal::Choices as i32]
+        fixture.refusals(players[1], mark),
+        vec![Refusal::RoomFull as i32]
     );
-    assert_eq!(fixture.room(players[0]).phase, net::RoomPhase::Waiting);
-    fixture.client(third).watch(true);
-    fixture.beat(1);
+    assert_eq!(fixture.room(players[0]).players(), 2, "still two to play");
     fixture.client(players[0]).start_match();
     fixture.beat(1);
     assert_eq!(fixture.room(players[0]).phase, net::RoomPhase::Playing);
@@ -211,7 +235,9 @@ fn quick_games_play_the_servers_ships_in_turn() {
         );
         assert_eq!(server.seats, roster.choices.seats);
         let mark = fixture.mark(player);
-        fixture.client(player).choose(&picked("tug", "", 2));
+        fixture
+            .client(player)
+            .choose(&picked("tug", "", 2), "afternoon");
         fixture.beat(1);
         assert_eq!(
             fixture.refusals(player, mark),
@@ -227,7 +253,9 @@ fn quick_games_play_the_servers_ships_in_turn() {
     fixture.client(player).quick_game();
     fixture.beat(1);
     let mark = fixture.mark(player);
-    fixture.client(player).choose(&picked("flat_deck", "", 2));
+    fixture
+        .client(player)
+        .choose(&picked("flat_deck", "", 2), "afternoon");
     fixture.beat(1);
     assert_eq!(
         fixture.refusals(player, mark),
@@ -266,7 +294,7 @@ fn the_shipped_quick_ships_are_played() {
 #[test]
 fn a_begin_of_another_match_hash_is_hung_up_on() {
     let rules = Arc::new(default_rules());
-    let codec = RoomCodec::new(&RoomServer::data_hash(&rules, &net()));
+    let codec = RoomCodec::new(&RoomServer::data_hash(&rules, &net()).expect("readable data"));
     let mut server_end = LoopbackTransport::new(
         SERVER_PEER,
         NetClock::new(),
@@ -281,7 +309,8 @@ fn a_begin_of_another_match_hash_is_hung_up_on() {
     );
     LoopbackTransport::link(&server_end, &client_end);
     let wire: Arc<Mutex<dyn Transport + Send>> = Arc::new(Mutex::new(client_end));
-    let mut client = RoomClient::new(wire, Arc::clone(&rules), net(), "Ada");
+    let mut client =
+        RoomClient::new(wire, Arc::clone(&rules), net(), "Ada").expect("a client of readable data");
     client.poll();
     let roster = RoomRoster {
         code: "ABCD".to_string(),
@@ -308,4 +337,10 @@ fn a_begin_of_another_match_hash_is_hung_up_on() {
         .iter()
         .any(|event| matches!(event, ClientEvent::Began { .. }));
     assert!(!began, "and begins nothing");
+}
+
+/// The times of day a room may be drawn in are the drawing's, by the same codes.
+#[test]
+fn the_times_of_day_are_the_drawings() {
+    assert_eq!(TIMES, drawing::dusk::CODES);
 }

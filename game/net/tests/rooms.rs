@@ -1010,3 +1010,39 @@ fn a_watcher_sees_the_match_and_plays_no_seat() {
     assert!((seen - there).abs() <= 0.5, "the watcher sees it there");
     assert_eq!(fixture.server.connection_count(), 2, "nobody was cut off");
 }
+
+/// A room whose step panics is closed, its members told ROOM_CLOSED, and the server's other
+/// matches play on.
+#[test]
+fn a_room_that_panics_is_closed_and_the_others_play_on() {
+    let mut fixture = RoomFixtures::new();
+    let broken = fixture.room_of(1)[0];
+    let other = fixture.room_of(1)[0];
+    for player in [broken, other] {
+        fixture.client(player).start_match();
+    }
+
+    fixture.beat(1);
+    fixture.load(&[broken, other]);
+    fixture.beat(2);
+    let code = fixture.code_of(broken);
+    let tick = |fixture: &mut RoomFixtures| fixture.room(other).host.as_ref().unwrap().tick();
+    let before = tick(&mut fixture);
+    assert!(before > 0, "both matches step");
+
+    let mark = fixture.mark(broken);
+    fixture.room(broken).host = None;
+    fixture.beat(2);
+    assert!(
+        fixture.server.room_of(&code).is_none(),
+        "the broken room closed"
+    );
+    assert_eq!(
+        fixture.refusals(broken, mark),
+        vec![Refusal::RoomClosed as i32],
+        "its player told"
+    );
+    assert!(fixture.logged(&format!("room {code} closed: it panicked stepping")));
+    assert!(tick(&mut fixture) > before, "the other plays on");
+    assert_eq!(fixture.room(other).phase, RoomPhase::Playing);
+}

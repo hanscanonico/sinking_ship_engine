@@ -329,11 +329,13 @@ impl RoomCodec {
         output.put_data(&bytes);
     }
 
-    /// A room's choices: ship, scenario and bot tier by name, the seats, and a byte of flags.
+    /// A room's choices: ship, scenario, bot tier and time of day by name, the seats, and a
+    /// byte of flags.
     fn put_choices(output: &mut Writer, choices: &RoomChoices) {
         Self::put_text(output, &choices.ship);
         Self::put_text(output, &choices.scenario);
         Self::put_text(output, &choices.bot_tier);
+        Self::put_text(output, &choices.time);
         output.put_u8(choices.seats.clamp(0, 0xFF));
         let fast = if choices.fast { Self::FAST_FLAG } else { 0 };
         let bonuses = if choices.bonuses {
@@ -351,9 +353,10 @@ impl RoomCodec {
         let ship = Self::text(reader);
         let scenario = Self::text(reader);
         let bot_tier = Self::text(reader);
+        let time = Self::text(reader);
         let seats = reader.byte();
         let flags = reader.byte();
-        let longest = [&ship, &scenario, &bot_tier]
+        let longest = [&ship, &scenario, &bot_tier, &time]
             .iter()
             .map(|name| name.len())
             .max()
@@ -371,6 +374,7 @@ impl RoomCodec {
             fast: flags & Self::FAST_FLAG != 0,
             bonuses: flags & Self::BONUSES_FLAG != 0,
             crowd: flags & Self::CROWD_FLAG != 0,
+            time,
         }
     }
 

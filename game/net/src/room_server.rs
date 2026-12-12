@@ -10,9 +10,12 @@
 // no longer reading. A client's input only reaches its own seat: the seat is the connection's,
 // never the packet's, and one who watches has none.
 
-// A room holds players_per_room members, watchers among them. Rooms and connections are capped
-// (a client past the cap told so), an idle room closed, a finished match let go, a player silent
-// too long given up for gone, and the matches built a second, and by one connection, capped.
+// A room holds players_per_room members, watchers among them, and no more players than its
+// match's seats (ROOM_FULL). A room whose step panics is closed; the others play on.
+
+// Rooms and connections are capped (a client past the cap told so), an idle room closed, a
+// finished match let go, a player silent too long given up for gone, and the matches built a
+// second, and by one connection, capped.
 
 // A QUICK game needs no code: the client joins the oldest waiting quick game with room for it,
 // or a new one, which starts on its own quick_wait after it was made or once full, bots on the
@@ -52,9 +55,15 @@ use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::sim_text::SimText;
+use sim::snapshot_digest::sha256_hex;
 use sim::ticks::Ticks;
+use std::any::Any;
 use std::collections::{BTreeSet, VecDeque};
-use std::sync::{Arc, Mutex};
+use std::fs;
+use std::io;
+use std::panic::{self, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// What the server tells whoever runs it, in the order it happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -219,8 +228,8 @@ impl RoomServer {
     pub const CODE_DRAWS: i32 = 16;
 
     /// A server of a match rules' matches over a wire (shared: the caller keeps its own clone to
-    /// poll a socket), drawing match seeds from seeds and room codes' letters from codes, its
-    /// ticks and round trips timed by a clock in microseconds: with none, all zero.
+    /// poll a socket), seeds drawn from seeds and codes' letters from codes, its ticks and round
+    /// trips timed in microseconds (none: all zero); why not, where its data does not read.
     pub fn new(
         wire: Arc<Mutex<dyn Transport + Send>>,
         server_rules: ServerRules,
@@ -229,9 +238,9 @@ impl RoomServer {
         seeds: Box<dyn Draws + Send>,
         codes: Box<dyn Draws + Send>,
         microseconds: Option<Microseconds>,
-    ) -> RoomServer {
-        let codec = RoomCodec::new(&Self::data_hash(&match_rules, &net_rules));
-        RoomServer {
+    ) -> Result<RoomServer, String> {
+        let codec = RoomCodec::new(&Self::data_hash(&match_rules, &net_rules)?);
+        Ok(RoomServer {
             hall: Hall {
                 wire,
                 rules: server_rules,
@@ -254,30 +263,89 @@ impl RoomServer {
                 orphans: Vec::new(),
             },
             rooms: IndexMap::new(),
-        }
+        })
     }
 
-    /// The hash a client's data must match: the `match_hash` of each pace's match of the match
-    /// rules' own ship with bonuses, hashed together, so a client whose paced or fast clock, or
-    /// whose bonus rules or kinds, differ is refused at its HELLO, whatever the seed or choices.
-    pub fn data_hash(match_rules: &Arc<MatchRules>, net_rules: &NetRules) -> String {
-        // A match without bonuses is the same data less its bonus rules, so those with them cover
-        // it. A room's match speaks this hash too; BEGIN carries its own, of the ship chosen.
+    /// The hash a client's data must match at its HELLO: every file of the data folder but its
+    /// translations (`locale/`) by path and bytes, `SIM_BUILD`, the protocol, and the
+    /// `match_hash` of each pace's match of the match rules' own ship; why not, where none reads.
+    pub fn data_hash(
+        match_rules: &Arc<MatchRules>,
+        net_rules: &NetRules,
+    ) -> Result<String, String> {
+        let files = Self::files_hash(Path::new(&match_rules.data_root))
+            .map_err(|error| format!("data: {}: {error}", match_rules.data_root))?;
+        let mut described = vec![
+            WireCodec::SIM_BUILD.to_string(),
+            WireCodec::PROTOCOL_VERSION.to_string(),
+            files,
+        ];
+
+        // The rules as read, which a tool's or a test's may change: so is a client's whose paced
+        // or fast clock, bonus rules or kinds, or net rules differ refused, whatever its files.
         let over = MatchChoices::new();
-        let paces: Vec<String> = [false, true]
-            .into_iter()
-            .map(|fast| {
-                let choices = RoomChoices {
-                    fast,
-                    ..RoomChoices::default()
-                };
-                match choices.config(match_rules, &over, 0) {
-                    Ok(config) => WireCodec::match_hash(&config, net_rules),
-                    Err(why) => why,
-                }
-            })
-            .collect();
-        WireCodec::sha256_text(&paces.join("|"))
+        for fast in [false, true] {
+            let choices = RoomChoices {
+                fast,
+                ..RoomChoices::default()
+            };
+            let config = choices.config(match_rules, &over, 0)?;
+            described.push(WireCodec::match_hash(&config, net_rules));
+        }
+
+        Ok(WireCodec::sha256_text(&described.join("|")))
+    }
+
+    /// The hash of a data folder's files but `locale/`'s, each by its path (`/` between folders)
+    /// and bytes, a carriage return none, in path order; read once a folder in a process.
+    fn files_hash(data_root: &Path) -> io::Result<String> {
+        static READ: OnceLock<Mutex<IndexMap<PathBuf, String>>> = OnceLock::new();
+        let read = READ.get_or_init(Mutex::default);
+        if let Some(hash) = held(read).get(data_root) {
+            return Ok(hash.clone());
+        }
+
+        let mut paths = Vec::new();
+        Self::files_under(data_root, "", &mut paths)?;
+        if paths.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "no data files"));
+        }
+
+        paths.sort();
+        let mut all = Vec::new();
+        for path in &paths {
+            let mut bytes = fs::read(data_root.join(path))?;
+            bytes.retain(|byte| *byte != b'\r');
+            all.extend_from_slice(path.as_bytes());
+            all.push(0);
+            all.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+            all.extend_from_slice(&bytes);
+        }
+
+        let hash = sha256_hex(&all);
+        held(read).insert(data_root.to_path_buf(), hash.clone());
+        Ok(hash)
+    }
+
+    /// The files of a folder and its folders, by their paths from the data folder (`under`).
+    fn files_under(folder: &Path, under: &str, paths: &mut Vec<String>) -> io::Result<()> {
+        for entry in fs::read_dir(folder)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = if under.is_empty() {
+                name
+            } else {
+                format!("{under}/{name}")
+            };
+            let found = fs::metadata(entry.path())?;
+            if found.is_dir() && path != "locale" {
+                Self::files_under(&entry.path(), &path, paths)?;
+            } else if found.is_file() {
+                paths.push(path);
+            }
+        }
+
+        Ok(())
     }
 
     /// Every reason a server of these rules cannot run; empty when it can.
@@ -290,6 +358,10 @@ impl RoomServer {
         found.extend(net_rules.problems());
         found.extend(match_rules.problems());
         if found.is_empty() {
+            if let Err(why) = Self::data_hash(match_rules, net_rules) {
+                found.push(why);
+            }
+
             let offer = RoomOffer::new(match_rules);
             let standard = RoomChoices::standard(server_rules);
             if let Err(why) = offer
@@ -362,7 +434,7 @@ impl RoomServer {
     }
 
     /// One beat: what has come taken in, every room's match a tick on, then the clocks:
-    /// timeouts, pings, idle rooms, the log.
+    /// timeouts, pings, idle rooms, the log. A room whose step panics is closed (ROOM_CLOSED).
     pub fn step(&mut self) {
         self.hall.beat = self.hall.beat.wrapping_add(1);
         self.take_in();
@@ -370,11 +442,20 @@ impl RoomServer {
         let codes: Vec<String> = self.rooms.keys().cloned().collect();
         for code in codes {
             let Self { hall, rooms } = self;
-            let failed = rooms
-                .get_mut(&code)
-                .is_some_and(|room| hall.step_room(room));
-            if failed {
-                self.close_room(&code, "her sinking's bake failed");
+            // Unwind safe as asserted: a room that panics is closed and dropped, and the hall
+            // keeps only counters and queues, each whole between the statements that change it.
+            let stepped = panic::catch_unwind(AssertUnwindSafe(|| {
+                rooms
+                    .get_mut(&code)
+                    .is_some_and(|room| hall.step_room(room))
+            }));
+            match stepped {
+                Ok(false) => {}
+                Ok(true) => self.close_room(&code, "her sinking's bake failed"),
+                Err(payload) => {
+                    let why = Self::panic_text(payload.as_ref());
+                    self.close_room(&code, &format!("it panicked stepping: {why}"));
+                }
             }
         }
 
@@ -562,6 +643,7 @@ impl RoomServer {
             waiting.quick
                 && waiting.phase == RoomPhase::Waiting
                 && waiting.members.len() < players_per_room
+                && waiting.players() < waiting.choices.seats
         });
         if let Some(code) = waiting.map(|waiting| waiting.code.clone()) {
             self.seat(peer, &code);
@@ -630,7 +712,10 @@ impl RoomServer {
             Some(joined) if joined.phase != RoomPhase::Waiting => {
                 self.hall.refuse(peer, Refusal::Playing);
             }
-            Some(joined) if joined.members.len() >= players_per_room => {
+            Some(joined)
+                if joined.members.len() >= players_per_room
+                    || joined.players() >= joined.choices.seats =>
+            {
                 self.hall.refuse(peer, Refusal::RoomFull);
             }
             Some(_) => self.seat(peer, &code),
@@ -787,10 +872,21 @@ impl RoomServer {
             return;
         }
 
-        let member = at.member_of_mut(peer).expect("a connection's room has it");
-        if member.watching == on {
+        let watching = at
+            .member_of(peer)
+            .expect("a connection's room has it")
+            .watching;
+        if watching == on {
             return;
         }
+
+        // A player more than the seats the room's match has.
+        if !on && at.players() >= at.choices.seats {
+            hall.refuse(peer, Refusal::RoomFull);
+            return;
+        }
+
+        let member = at.member_of_mut(peer).expect("a connection's room has it");
 
         member.watching = on;
         at.since = hall.beat;
@@ -952,6 +1048,18 @@ impl RoomServer {
                 }
             }
         }
+    }
+
+    /// What a panic said, as far as it said it in text.
+    fn panic_text(payload: &(dyn Any + Send)) -> String {
+        if let Some(text) = payload.downcast_ref::<&str>() {
+            return (*text).to_string();
+        }
+
+        payload
+            .downcast_ref::<String>()
+            .cloned()
+            .unwrap_or_else(|| "no message".to_string())
     }
 
     fn close_room(&mut self, code: &str, why: &str) {
@@ -1518,12 +1626,13 @@ fn described(choices: &RoomChoices) -> String {
         format!(" · {}", choices.scenario)
     };
     format!(
-        "ship {}{scenario} · {} seats · {} · bonuses {} · {} bots",
+        "ship {}{scenario} · {} seats · {} · bonuses {} · {} bots · {}",
         choices.ship,
         choices.seats,
         if choices.fast { "fast" } else { "paced" },
         if choices.bonuses { "on" } else { "off" },
-        choices.bot_tier
+        choices.bot_tier,
+        choices.time
     )
 }
 

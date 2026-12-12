@@ -22,8 +22,8 @@ use std::io::Write;
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-/// The time of day a log line is written at, as "HH:MM:SS".
-pub type TimeOfDay = Box<dyn Fn() -> String + Send>;
+/// The clock a log line is stamped by, as "HH:MM:SS".
+pub type Stamp = Box<dyn Fn() -> String + Send>;
 
 /// Where a server's match seeds come from: the system's generator, or a seed's run.
 pub enum SeedDraws {
@@ -58,7 +58,7 @@ pub struct ServerLoop {
     socket: Arc<Mutex<WebSocketTransport>>,
     rooms: RoomServer,
     log: Box<dyn Write + Send>,
-    time_of_day: TimeOfDay,
+    stamp: Stamp,
     matches: i32,
     accumulator: f64,
     finished: i32,
@@ -145,7 +145,7 @@ impl ServerLoop {
     }
 
     /// A server of the rules given, listening as the args and the rules say; `None`, the reason
-    /// written to `errors`, when the port will not serve.
+    /// written to `errors`, when the port will not serve or the data does not read.
     pub fn start_with(
         rules: ServerRules,
         net_rules: NetRules,
@@ -153,7 +153,7 @@ impl ServerLoop {
         args: &ServerArgs,
         log: Box<dyn Write + Send>,
         errors: &mut dyn Write,
-        time_of_day: TimeOfDay,
+        stamp: Stamp,
     ) -> Option<ServerLoop> {
         let port = if args.port > 0 { args.port } else { rules.port };
         let address = if args.bind_address.is_empty() {
@@ -161,6 +161,14 @@ impl ServerLoop {
         } else {
             args.bind_address.clone()
         };
+        let data_hash = match RoomServer::data_hash(&match_rules, &net_rules) {
+            Ok(data_hash) => data_hash,
+            Err(why) => {
+                fail(errors, &[why]);
+                return None;
+            }
+        };
+
         let mut socket = WebSocketTransport::new();
         let listened = u16::try_from(port)
             .map_err(|_| format!("no port {port}"))
@@ -183,8 +191,7 @@ impl ServerLoop {
         let wire: Arc<Mutex<dyn Transport + Send>> = socket.clone();
         let clock = Instant::now();
         let microseconds = Arc::new(move || clock.elapsed().as_micros() as i64);
-        let data_hash = RoomServer::data_hash(&match_rules, &net_rules);
-        let rooms = RoomServer::new(
+        let served = RoomServer::new(
             wire,
             rules.clone(),
             net_rules,
@@ -193,11 +200,18 @@ impl ServerLoop {
             Box::new(draws.codes),
             Some(microseconds),
         );
+        let rooms = match served {
+            Ok(rooms) => rooms,
+            Err(why) => {
+                fail(errors, &[why]);
+                return None;
+            }
+        };
         let mut served = ServerLoop {
             socket,
             rooms,
             log,
-            time_of_day,
+            stamp,
             matches: args.matches,
             accumulator: 0.0,
             finished: 0,
@@ -291,7 +305,7 @@ impl ServerLoop {
     /// A line of the log, behind the time of day, flushed at once. A log that cannot be written
     /// to loses the line: the server serves on.
     fn say(&mut self, line: &str) {
-        let _ = writeln!(self.log, "{} {line}", (self.time_of_day)());
+        let _ = writeln!(self.log, "{} {line}", (self.stamp)());
         let _ = self.log.flush();
     }
 }

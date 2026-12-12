@@ -29,5 +29,6 @@
   "log_interval": 10.0,
   "fast": false,
   "bonuses": true,
-  "quick_ships": ["steamer", "barque", "trawler", "ferry", "freighter"]
+  "quick_ships": ["steamer", "barque", "trawler", "ferry", "freighter"],
+  "time_of_day": "afternoon"
 }

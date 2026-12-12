@@ -62,7 +62,10 @@ fn client_of(server_end: &Socket, name: &str) -> (Socket, RoomClient) {
     let end = Arc::new(Mutex::new(client));
     let wire: Arc<Mutex<dyn Transport + Send>> = end.clone();
     let rules = Arc::new(default_rules());
-    (end, RoomClient::new(wire, rules, net(), name))
+    (
+        end,
+        RoomClient::new(wire, rules, net(), name).expect("a client of readable data"),
+    )
 }
 
 #[test]
@@ -83,7 +86,8 @@ fn rooms_are_served_over_the_socket() {
         Box::new(SeededDraws::new(SimRng::new(SEED))),
         Box::new(SeededDraws::new(SimRng::new(LETTERS_SEED))),
         None,
-    );
+    )
+    .expect("a server of readable data");
     let (host_end, host) = client_of(&server_end, "Host");
     let (guest_end, guest) = client_of(&server_end, "Guest");
     let mut served = Served {

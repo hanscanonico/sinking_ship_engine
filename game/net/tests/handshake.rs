@@ -2,9 +2,10 @@
 //! with its protocol version and its match's hash (`WireCodec::match_hash`). Another version or
 //! another hash is refused (the refusal names which), the connection closed after refusal_linger.
 
-// The hash covers the match's data, its NetRules and `WireCodec::SIM_BUILD`: two builds that
-// would play a match differently are told apart only as far as those say so.
+// The hash covers the match's data, its NetRules and `WireCodec::SIM_BUILD`, and HELLO's every
+// file of the data folder but `locale/` too: two builds are told apart as far as those say so.
 
+use crate::common;
 use crate::room_fixtures::{default_rules, net, with, RoomFixtures, SERVER_PEER};
 use net::shared_source::held;
 use net::wire_codec::Kind;
@@ -15,6 +16,8 @@ use net::{
 use sim::bonus_kind::BonusKind;
 use sim::bonus_rules::BonusRules;
 use sim::seed_streams::SeedStreams;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 #[test]
@@ -150,9 +153,10 @@ fn a_client_reads_another_version_as_a_refusal() {
     LoopbackTransport::link(&server_end, &client_end);
     let rules = Arc::new(default_rules());
     let wire: Arc<Mutex<dyn Transport + Send>> = Arc::new(Mutex::new(client_end));
-    let mut client = RoomClient::new(wire, Arc::clone(&rules), net(), "New");
+    let mut client =
+        RoomClient::new(wire, Arc::clone(&rules), net(), "New").expect("a client of readable data");
     client.poll();
-    let codec = RoomCodec::new(&RoomServer::data_hash(&rules, &net()));
+    let codec = RoomCodec::new(&RoomServer::data_hash(&rules, &net()).expect("readable data"));
     let mut welcome = codec.encode_bare(Kind::Welcome);
     welcome[0] = (WireCodec::PROTOCOL_VERSION + 1) as u8;
     server_end.send(2, &welcome);
@@ -170,4 +174,93 @@ fn a_matching_hello_is_welcomed() {
     assert!(fixture.welcomed(client, mark));
     assert_eq!(fixture.client(client).state, ClientState::Lobby);
     assert!(fixture.logged("Ada (peer"), "known by the name, trimmed");
+}
+
+/// A copy of the game's data folder to change, under the system's temporary folder; removed
+/// when dropped.
+struct DataCopy(PathBuf);
+
+impl DataCopy {
+    fn new(name: &str) -> DataCopy {
+        let to = std::env::temp_dir().join(format!("shoal-hello-{}-{name}", std::process::id()));
+        let _ = fs::remove_dir_all(&to);
+        copy_folder(Path::new(&common::data_root()), &to);
+        DataCopy(to)
+    }
+
+    fn hash(&self) -> Result<String, String> {
+        let mut rules = default_rules();
+        rules.data_root = self.0.to_string_lossy().into_owned();
+        RoomServer::data_hash(&Arc::new(rules), &net())
+    }
+}
+
+impl Drop for DataCopy {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn copy_folder(from: &Path, to: &Path) {
+    fs::create_dir_all(to).expect("a folder made");
+    for entry in fs::read_dir(from).expect("a folder read") {
+        let entry = entry.expect("an entry");
+        let path = entry.path();
+        if path.is_dir() {
+            copy_folder(&path, &to.join(entry.file_name()));
+        } else {
+            fs::copy(&path, to.join(entry.file_name())).expect("a file copied");
+        }
+    }
+}
+
+/// HELLO's hash covers every file of the data folder but its translations, the server's own
+/// rules among them; line endings are not data, and a data folder that does not read is said so.
+#[test]
+fn the_hello_hash_covers_every_data_file_but_the_translations() {
+    let shipped = RoomServer::data_hash(&Arc::new(default_rules()), &net()).expect("a hash");
+    let same = DataCopy::new("same");
+    assert_eq!(same.hash().as_ref(), Ok(&shipped), "a copy hashes alike");
+
+    let translated = DataCopy::new("translated");
+    fs::write(translated.0.join("locale/new.json"), "{}").expect("written");
+    assert_eq!(
+        translated.hash().as_ref(),
+        Ok(&shipped),
+        "translations aside"
+    );
+
+    let crlf = DataCopy::new("crlf");
+    let net_file = crlf.0.join("net/net.json");
+    let text = fs::read_to_string(&net_file).expect("read");
+    fs::write(&net_file, text.replace('\n', "\r\n")).expect("written");
+    assert_eq!(crlf.hash().as_ref(), Ok(&shipped), "line endings aside");
+
+    let served = DataCopy::new("served");
+    let server_file = served.0.join("net/server.json");
+    let text = fs::read_to_string(&server_file).expect("read");
+    fs::write(
+        &server_file,
+        text.replace("\"max_rooms\": 16", "\"max_rooms\": 17"),
+    )
+    .expect("written");
+    assert_ne!(
+        served.hash().as_ref(),
+        Ok(&shipped),
+        "the server's rules count"
+    );
+
+    let added = DataCopy::new("added");
+    fs::write(added.0.join("bots/new.json"), "{}").expect("written");
+    assert_ne!(added.hash().as_ref(), Ok(&shipped), "a file more counts");
+
+    let mut nowhere = default_rules();
+    nowhere.data_root = "no/such/data".to_string();
+    let nowhere = Arc::new(nowhere);
+    assert!(
+        RoomServer::data_hash(&nowhere, &net()).is_err(),
+        "no data, no hash"
+    );
+    let problems = RoomServer::problems(&with(|_| {}), &net(), &nowhere);
+    assert!(!problems.is_empty(), "and no server");
 }

@@ -6,7 +6,9 @@
 
 // A host's choices are hostile input: a ship the server read at its start (its fleet's, or its
 // match rules' own), one of her scenarios, a bot tier of its data, seats she takes and no fewer
-// than the room's players; never a crowd. A name is matched against lists, never made a path.
+// than the room's players; never a crowd. A name is looked up in lists, never made a path.
+
+// The time of day only travels: each end draws it, and no digest knows it.
 
 use crate::server_rules::ServerRules;
 use indexmap::IndexMap;
@@ -37,6 +39,17 @@ pub struct RoomChoices {
     /// A crowd's seats (ADR 0006): a host may ask, and the server refuses it, as none plays
     /// online.
     pub crowd: bool,
+    /// The time of day every member draws the match in, by its code (`TIMES`).
+    pub time: String,
+}
+
+/// The times of day by their codes, as `drawing::dusk::CODES` (a test holds them alike).
+pub const TIMES: [&str; 3] = ["afternoon", "dusk", "night"];
+
+/// Whether a name may travel and be looked up: a plain name (`MatchChoices::is_plain`) of
+/// `RoomChoices::NAME_LENGTH` at most.
+pub fn is_name(name: &str) -> bool {
+    name.len() <= RoomChoices::NAME_LENGTH && MatchChoices::is_plain(name)
 }
 
 impl Default for RoomChoices {
@@ -50,6 +63,7 @@ impl Default for RoomChoices {
             fast: false,
             bonuses: true,
             crowd: false,
+            time: TIMES[0].to_string(),
         }
     }
 }
@@ -68,15 +82,17 @@ impl RoomChoices {
             fast: choices.fast,
             bonuses: choices.bonuses,
             crowd: choices.crowd,
+            ..RoomChoices::default()
         }
     }
 
-    /// The match rules' own match at a server's pace and bonuses: a room's until its host
-    /// chooses, and a quick game's but for its ship.
+    /// The match rules' own match at a server's pace, bonuses and time of day: a room's until
+    /// its host chooses, and a quick game's but for its ship.
     pub fn standard(server_rules: &ServerRules) -> RoomChoices {
         RoomChoices {
             fast: server_rules.fast,
             bonuses: server_rules.bonuses,
+            time: server_rules.time_of_day.clone(),
             ..RoomChoices::default()
         }
     }
@@ -98,13 +114,17 @@ impl RoomChoices {
     }
 
     /// The match these choices make on a seed under the match rules, as the offline menu makes
-    /// it; why not, where they make none.
+    /// it; why not, where they make none or name a time of day not drawn.
     pub fn config(
         &self,
         match_rules: &Arc<MatchRules>,
         over: &MatchChoices,
         match_seed: i64,
     ) -> Result<Arc<MatchConfig>, String> {
+        if !TIMES.contains(&self.time.as_str()) {
+            return Err(format!("no time of day called {}", self.time));
+        }
+
         let mut made = self.choices(over, match_seed);
         let problems = made.problems(match_rules);
         if !problems.is_empty() {
@@ -123,12 +143,14 @@ impl RoomChoices {
     }
 }
 
-/// What a server's rooms may play: the ships and bot tiers it read at its start. It checks a
-/// host's choices, and makes the match of a room's.
+/// What a server's rooms may play: the ships, scenarios and bot tiers it read at its start. It
+/// checks a host's choices, and makes the match of a room's.
 pub struct RoomOffer {
     match_rules: Arc<MatchRules>,
     /// The fleet's ships by name, the match rules' own among them.
     ships: Vec<String>,
+    /// The scenarios of the data's `sinking` folder, each a plain name of one of the ships.
+    scenarios: Vec<String>,
     /// Tier → its profile, each read without a problem.
     profiles: IndexMap<String, Arc<BotProfile>>,
     /// What every config is made over: each ship and scenario read once.
@@ -149,6 +171,7 @@ impl RoomOffer {
             tiers.push(match_rules.bot_tier.clone());
         }
 
+        let scenarios = Self::scenarios_of(match_rules, &ships);
         let mut profiles = IndexMap::new();
         for tier in tiers {
             if let Ok(Some(profile)) = BotProfile::for_tier(&match_rules.data_root, &tier) {
@@ -161,6 +184,7 @@ impl RoomOffer {
         RoomOffer {
             match_rules: Arc::clone(match_rules),
             ships,
+            scenarios,
             profiles,
             over: MatchChoices::new(),
         }
@@ -210,6 +234,14 @@ impl RoomOffer {
 
         if filled.bot_tier.is_empty() {
             filled.bot_tier.clone_from(&self.match_rules.bot_tier);
+        }
+
+        if filled.time.is_empty() {
+            filled.time = TIMES[0].to_string();
+        }
+
+        if !TIMES.contains(&filled.time.as_str()) {
+            return Err(format!("no time of day called {}", filled.time));
         }
 
         if !self.profiles.contains_key(&filled.bot_tier) {
@@ -268,18 +300,34 @@ impl RoomOffer {
             .unwrap_or_default()
     }
 
-    /// Whether a name is one of a ship's scenarios in the data: a plain name, hers by its
-    /// opening, its file there.
+    /// Whether a name is one of a ship's scenarios, as read at the start.
     fn is_scenario_of(&self, scenario: &str, ship: &str) -> bool {
-        let plain = scenario.len() <= RoomChoices::NAME_LENGTH
-            && scenario
-                .chars()
-                .all(|glyph| glyph.is_ascii_alphanumeric() || glyph == '_' || glyph == '-');
-        plain
-            && self.ship_of(scenario) == ship
-            && Path::new(&self.match_rules.data_root)
-                .join(Fleet::SCENARIOS)
-                .join(format!("{scenario}.json"))
-                .is_file()
+        self.scenarios.iter().any(|known| known == scenario) && self.ship_of(scenario) == ship
+    }
+
+    /// The scenarios of the data's `sinking` folder, by name, that are a ship's of these.
+    fn scenarios_of(match_rules: &MatchRules, ships: &[String]) -> Vec<String> {
+        let folder = Path::new(&match_rules.data_root).join(Fleet::SCENARIOS);
+        let Ok(entries) = std::fs::read_dir(folder) else {
+            return Vec::new();
+        };
+
+        let mut scenarios: Vec<String> = entries
+            .filter_map(|entry| {
+                let path = entry.ok()?.path();
+                let json = path
+                    .extension()
+                    .is_some_and(|extension| extension == "json");
+                let name = path.file_stem()?.to_str()?.to_string();
+                (json && path.is_file() && is_name(&name)).then_some(name)
+            })
+            .filter(|name| {
+                ships
+                    .iter()
+                    .any(|ship| name.starts_with(&format!("{ship}_")))
+            })
+            .collect();
+        scenarios.sort();
+        scenarios
     }
 }

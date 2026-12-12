@@ -95,6 +95,8 @@ pub struct RoomClient {
     joining_code: String,
     /// What every match's config is made over: each ship and scenario read once.
     over: MatchChoices,
+    /// The choices BEGIN last carried.
+    played: RoomChoices,
     events: Vec<ClientEvent>,
 }
 
@@ -104,15 +106,15 @@ impl RoomClient {
 
     /// A client over a wire (shared: the caller keeps its own clone to poll a socket) of a match
     /// rules' matches, played to the net rules (the data the server must have too), known by a
-    /// display name.
+    /// display name. Why not, where its data does not read (`RoomServer::data_hash`).
     pub fn new(
         wire: Arc<Mutex<dyn Transport + Send>>,
         match_rules: Arc<MatchRules>,
         net_rules: NetRules,
         display_name: &str,
-    ) -> RoomClient {
-        let codec = RoomCodec::new(&RoomServer::data_hash(&match_rules, &net_rules));
-        RoomClient {
+    ) -> Result<RoomClient, String> {
+        let codec = RoomCodec::new(&RoomServer::data_hash(&match_rules, &net_rules)?);
+        Ok(RoomClient {
             state: ClientState::Connecting,
             roster: None,
             close_reason: -1,
@@ -131,8 +133,9 @@ impl RoomClient {
             left: false,
             joining_code: String::new(),
             over: MatchChoices::new(),
+            played: RoomChoices::default(),
             events: Vec::new(),
-        }
+        })
     }
 
     /// What the server said since the last call, in order (C#'s events).
@@ -143,6 +146,12 @@ impl RoomClient {
     /// The match begun, as `Began` gave it; `None` before one has.
     pub fn config(&self) -> Option<&Arc<MatchConfig>> {
         self.config.as_ref()
+    }
+
+    /// The choices of the match BEGIN last announced: among them the time of day every member
+    /// draws it in. A room's own before any.
+    pub fn played(&self) -> &RoomChoices {
+        &self.played
     }
 
     /// The match BEGIN announced while its sinking bakes, for a scene to show how far
@@ -182,9 +191,14 @@ impl RoomClient {
     }
 
     /// Asks for the room's match to be played as a player's choices say (their ship, scenario,
-    /// seats, bot tier, pace and bonuses): the host's alone, in a private room that waits.
-    pub fn choose(&mut self, choices: &MatchChoices) {
-        let bytes = self.codec.encode_choices(&RoomChoices::of(choices));
+    /// seats, bot tier, pace and bonuses), drawn in a time of day by its code (`TIMES`): the
+    /// host's alone, in a private room that waits.
+    pub fn choose(&mut self, choices: &MatchChoices, time_of_day: &str) {
+        let asked = RoomChoices {
+            time: time_of_day.to_string(),
+            ..RoomChoices::of(choices)
+        };
+        let bytes = self.codec.encode_choices(&asked);
         self.send(&bytes);
     }
 
@@ -385,6 +399,7 @@ impl RoomClient {
         self.seat = message.seat;
         self.state = ClientState::Playing;
         self.digest.clone_from(&message.text);
+        self.played = choices;
         self.config = None;
         self.awaiting = Some(config);
         self.bake(self.bake_per_poll);

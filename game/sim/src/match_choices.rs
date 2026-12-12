@@ -525,7 +525,7 @@ impl MatchChoices {
 
     /// Whether a name is only a name — letters, digits and underscores — and no path out of
     /// the folder it is looked for in.
-    fn is_plain(name: &str) -> bool {
+    pub fn is_plain(name: &str) -> bool {
         !name.is_empty()
             && name
                 .chars()

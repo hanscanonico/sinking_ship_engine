@@ -227,7 +227,8 @@ impl Client {
             .expect("a dial");
         let end = Arc::new(Mutex::new(end));
         let wire: Arc<Mutex<dyn Transport + Send>> = end.clone();
-        let rooms = RoomClient::new(wire, Arc::clone(rules), net.clone(), name);
+        let rooms = RoomClient::new(wire, Arc::clone(rules), net.clone(), name)
+            .expect("a client of readable data");
         Client {
             end,
             rooms,

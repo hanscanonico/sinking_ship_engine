@@ -1241,6 +1241,7 @@ dependencies = [
 name = "net"
 version = "0.1.0"
 dependencies = [
+ "drawing",
  "getrandom 0.4.3",
  "indexmap",
  "shoal_net",

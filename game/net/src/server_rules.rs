@@ -3,6 +3,7 @@
 //! authored in seconds and counted in the server's beats, a tick each; `data/net/server.json`.
 
 use crate::net_loaders::NetLoaders;
+use crate::room_choices::{is_name, TIMES};
 use crate::wire_codec::WireCodec;
 use shoal_net::Limits;
 use sim::data::{DataError, DataFiles};
@@ -77,6 +78,9 @@ pub struct ServerRules {
     /// The ships its quick games play, in turn: each quick match the next of the list, server
     /// wide (round robin, so no seed's draw is spent on it); empty for the match rules' own.
     pub quick_ships: Vec<String>,
+    /// The time of day its rooms' matches are drawn in, by its code (`room_choices::TIMES`):
+    /// a quick game's, and a private room's until its host chooses.
+    pub time_of_day: String,
 }
 
 impl Default for ServerRules {
@@ -112,6 +116,7 @@ impl Default for ServerRules {
             fast: false,
             bonuses: true,
             quick_ships: Vec::new(),
+            time_of_day: TIMES[0].to_string(),
         }
     }
 }
@@ -254,14 +259,15 @@ impl ServerRules {
             found.push("server: players_per_room must be at most 254".to_string());
         }
 
-        let plain = |ship: &String| {
-            !ship.is_empty()
-                && ship
-                    .chars()
-                    .all(|glyph| glyph.is_ascii_alphanumeric() || glyph == '_' || glyph == '-')
-        };
-        if !self.quick_ships.iter().all(plain) {
+        if !self.quick_ships.iter().all(|ship| is_name(ship)) {
             found.push("server: quick_ships must name ships, each a plain name".to_string());
+        }
+
+        if !TIMES.contains(&self.time_of_day.as_str()) {
+            found.push(format!(
+                "server: time_of_day must be one of {}",
+                TIMES.join(", ")
+            ));
         }
 
         found

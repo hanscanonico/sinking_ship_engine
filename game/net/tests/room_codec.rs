@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 fn default_codec() -> RoomCodec {
     let rules = Arc::new(crate::room_fixtures::default_rules());
-    RoomCodec::new(&RoomServer::data_hash(&rules, &crate::room_fixtures::net()))
+    RoomCodec::new(
+        &RoomServer::data_hash(&rules, &crate::room_fixtures::net()).expect("readable data"),
+    )
 }
 
 fn one_player() -> RoomRoster {
@@ -33,6 +35,7 @@ fn chosen(seats: i32, fast: bool, bonuses: bool) -> RoomChoices {
         fast,
         bonuses,
         crowd: false,
+        time: "dusk".to_string(),
     }
 }
 

@@ -613,7 +613,7 @@ fn bare_ends() -> (LoopbackTransport, LoopbackTransport) {
 #[test]
 fn a_client_reads_impossible_server_packets_as_nothing() {
     let rules = Arc::new(default_rules());
-    let codec = RoomCodec::new(&RoomServer::data_hash(&rules, &net()));
+    let codec = RoomCodec::new(&RoomServer::data_hash(&rules, &net()).expect("readable data"));
     let mut roster = one_player();
     roster.you = 1;
     let past_you = codec.encode_roster(&roster);
@@ -623,7 +623,7 @@ fn a_client_reads_impossible_server_packets_as_nothing() {
     let past_seats = codec.encode_begin(1, 8, &seated(8), "0123456789abcdef", "");
     let (mut server_end, client_end) = bare_ends();
     let wire: Arc<Mutex<dyn Transport + Send>> = Arc::new(Mutex::new(client_end));
-    let mut client = RoomClient::new(wire, rules, net(), "Ada");
+    let mut client = RoomClient::new(wire, rules, net(), "Ada").expect("a client of readable data");
     client.poll();
     server_end.send(2, &codec.encode_bare(Kind::Welcome));
     for bytes in [past_you, bad_code, past_seats] {
@@ -652,10 +652,11 @@ fn seated(seats: i32) -> net::RoomChoices {
 #[test]
 fn a_begin_past_the_ships_seats_is_hung_up_on() {
     let rules = Arc::new(default_rules());
-    let codec = RoomCodec::new(&RoomServer::data_hash(&rules, &net()));
+    let codec = RoomCodec::new(&RoomServer::data_hash(&rules, &net()).expect("readable data"));
     let (mut server_end, client_end) = bare_ends();
     let wire: Arc<Mutex<dyn Transport + Send>> = Arc::new(Mutex::new(client_end));
-    let mut client = RoomClient::new(wire, Arc::clone(&rules), net(), "Ada");
+    let mut client =
+        RoomClient::new(wire, Arc::clone(&rules), net(), "Ada").expect("a client of readable data");
     client.poll();
     let max_seats = rules.ship.as_ref().unwrap().max_seats;
     server_end.send(2, &codec.encode_bare(Kind::Welcome));
