@@ -89,6 +89,8 @@ pub enum MenuInput {
     Credits,
     /// Replays.
     Replays,
+    /// Play online: the Online screen.
+    Online,
     /// Quit.
     Quit,
 }
@@ -106,6 +108,8 @@ pub enum MenuAction {
     OpenCredits,
     /// Open the replays' list in the plate's place.
     OpenReplays,
+    /// Open the Online screen in the plate's place (ADR 0118).
+    OpenOnline,
     /// Quit the game.
     Quit,
 }
@@ -329,6 +333,8 @@ impl MainMenu {
             MenuInput::Settings => return Some(MenuAction::OpenSettings),
             MenuInput::Credits => return Some(MenuAction::OpenCredits),
             MenuInput::Replays => return Some(MenuAction::OpenReplays),
+            MenuInput::Online if self.baking => return None,
+            MenuInput::Online => return Some(MenuAction::OpenOnline),
             MenuInput::Quit => return Some(MenuAction::Quit),
         }
         None

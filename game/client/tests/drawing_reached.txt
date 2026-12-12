@@ -29,10 +29,6 @@ lamp_fittings::hang — missing feature: Unity's DeckLights hangs a door lamp's 
 lens_drops::LensDrops::dry — missing feature: Unity's LensDrops.Update dries the lens each frame. The client has no lens-drops pass at all.
 lens_drops::LensDrops::new — missing feature: Unity's MatchView makes the lens drops (LensDrops.Make). The client never creates them or draws the full-screen pass.
 lens_drops::LensDrops::show_eye — missing feature: Unity's MatchView.ShowLens calls it every frame (_lens.ShowEye(eye, EyeUnder())). The client never wets the lens.
-room_text::aboard — missing feature: Unity RoomScreen sets its "Aboard · n of m" heading with RoomText.Aboard. The Rust client has no online room screen (ADR 0001 defers online).
-room_text::quick_ends_ms — missing feature: Unity RoomScreen calls RoomText.QuickEndsMs for the quick-game countdown. The Rust client has no room screen (online deferred).
-room_text::seconds_until — missing feature: Unity RoomScreen calls RoomText.SecondsUntil for the quick-game countdown. The Rust client has no room screen (online deferred).
-room_text::status — missing feature: Unity RoomScreen shows the room's waiting line with RoomText.Status. The Rust client has no lobby or room screen.
 seat_charge::SeatCharge::hands_emissive — missing feature: Unity SeatCharge.Show sets this emissive on the skin slots (charging hands glow); the client draws no hand glow.
 seat_charge::SeatCharge::through_skin — missing feature: Unity SeatCharge sets _AlbedoAffectEmissive to ThroughSkin on the skin slots. The client draws no hand glow.
 seat_marks::Mark::chevron — missing feature: Unity's SeatMarks.Draw (MatchHud.Update → _marks.Show) draws this triangle over each brawler; the client draws no chevrons
@@ -92,8 +88,6 @@ particles::Grain::plain — tooling: test helper copying Unity's Emit(count) def
 people_fx::PeopleFx::chosen — tooling: diagnostic counter, Rust-only (ADR 0030 has no Unity class). A sibling of counts()/made().
 people_fx::State::resting — tooling: test fixture. The client builds every body's State with State::of(entry, rules) (client/src/people.rs).
 pour_plan::PourPlan::off_shell_of — tooling: test accessor; the plan reads off_shell internally. Unity's OffShellOf has no non-test caller either.
-room_text::Player::new — tooling: convenience constructor for a struct with pub fields. Tests use it; it belongs to the online roster stand-in.
-room_text::english — tooling: identity `tr` for callers with no translation. Tests use it; no Unity counterpart (Unity used Language).
 seat_figure::SeatFigure::figure_move — tooling: Rust-only test accessor. The client reads the move from the FigureFrame that show/pose return.
 seat_figure::SeatFigure::stride_of — tooling: test accessor. Unity's SeatFigure.StrideOf has no non-test caller either.
 seat_figures::SeatFigures::charge_staged — tooling: Unity's staged charge is drawn for CaptureRun screenshot stations only. The Rust client has no capture run.

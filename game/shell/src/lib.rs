@@ -19,10 +19,14 @@ pub mod match_arguments;
 pub mod match_hud;
 pub mod match_results;
 pub mod menu_text;
+pub mod online_link;
+pub mod online_menu;
 pub mod pause_menu;
 pub mod po_catalog;
 pub mod replays;
 pub mod results_text;
+pub mod room_screen;
+pub mod room_text;
 pub mod session;
 pub mod settings_menu;
 
