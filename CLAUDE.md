@@ -17,6 +17,11 @@ line to the index.
 - At most one GPU process at a time (a dev build takes a lock and ends with exit 3 if another
   holds it, naming the holder: ADR 0070); sub-agents work CPU-only in git worktrees.
 - `generate_3d` through Blender MCP spends the owner's credits: ask first.
+- Every session works in a worktree of its own, the lead session included, not only its
+  sub-agents: `git worktree add .claude/worktrees/NAME -b BRANCH origin/main` (or
+  EnterWorktree), its edits, branches, builds and outputs all there. The main checkout stays on
+  `main` and only follows origin/main (fetch, `merge --ff-only`, worktrees added and removed). A
+  hook holds Claude Code to it (`tools/hooks/claude_main_checkout_guard.py`, ADR 0115).
 
 ## Commands
 
@@ -27,6 +32,7 @@ REWRITE_OURS=1 cargo test --release -p sim --test all -- whole_matches:: walk_gr
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
 python tools/lint.py [NAME...]    # what is not Rust, linted (below); a linter not installed is skipped (CI: --strict)
+./play [now|bot|test NAME]        # build profile `play` (release without LTO, incremental: ADR 0114) and play; target/play
 ./play check [--all]              # what CI runs, in its order (below): a line a step, a failed one's errors, logs in check-out/
 ```
 
@@ -125,7 +131,10 @@ the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt
 after each edit), Pillow (`tools/requirements.txt`) and the
 asset cache's bake. In Claude Code, `.claude/settings.json` runs `tools/hooks/claude_after_edit.py`
 after each Edit or Write: a .rs file put through rustfmt in place, and a comment block over 3
-lines in a .rs or .wgsl file reported back at once.
+lines in a .rs or .wgsl file reported back at once. Before each shell command, Edit or Write
+it runs `tools/hooks/claude_main_checkout_guard.py`: in the main checkout it refuses a file
+written, a branch made or switched to, a commit, rebase or cherry-pick (ADR 0115; a command
+holding `MAIN_CHECKOUT_OK=1` passes, for what the owner asked to have done there).
 
 ## Working with sub-agents
 

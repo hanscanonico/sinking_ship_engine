@@ -20,11 +20,13 @@ $Rest = @($args | Select-Object -Skip 1 | ForEach-Object { [string]$_ })
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { $env:PATH = "$HOME\.cargo\bin;$env:PATH" }
-$Game = Join-Path $PSScriptRoot "target\release\last_one_dry.exe"
 $Log = "playtest-out/log.jsonl"
 
-function Build-Game {
-    cargo build --release -p last_one_dry
+# Played: the `play` profile, quick to rebuild (ADR 0114). The looks: `release`, what looks.py runs.
+$Game = Join-Path $PSScriptRoot "target\play\last_one_dry.exe"
+
+function Build-Game([string]$BuildProfile = "play") {
+    cargo build --profile $BuildProfile -p last_one_dry
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
@@ -132,7 +134,7 @@ switch ($What) {
     }
     "looks" {
         # --compare-only redoes the report from the shots kept: no game, no build.
-        if ($Rest -notcontains "--compare-only") { Build-Game }
+        if ($Rest -notcontains "--compare-only") { Build-Game "release" }
         python tools/looks.py @Rest
         exit $LASTEXITCODE
     }
@@ -147,6 +149,7 @@ switch ($What) {
             "gltf"          = { python tools/check_gltf.py }
             "comment-tests" = { python tools/test_comment_blocks.py }
             "log-tests"     = { python tools/test_log.py }
+            "guard-tests"   = { python tools/test_main_checkout_guard.py }
             "comments"      = { python tools/comment_blocks.py }
             "looks-tests"   = { python tools/test_looks.py }
             "doc"           = { $env:RUSTDOCFLAGS = "-D warnings"; cargo doc --workspace --no-deps }
