@@ -1,14 +1,10 @@
-//! An arm of two bones reached to a wrist's place, and a hand turned so its fingers point and
-//! its palm faces given ways: what the client does to a seat's own arms. Any one space: the
-//! turns returned are what the bones' turns in that space are put through.
+//! Two-bone reach and hand turns for a seat's own arms, in any one space.
 
 use crate::arm_pose::normalized;
 use crate::arm_poses;
 use glam::{Mat3, Quat, Vec3};
 
-/// The turns that reach an arm (shoulder, elbow, wrist where they are) to `goal`, its elbow
-/// bent toward `hint`: the upper arm's, then the forearm's. Beyond its reach it reaches as far
-/// as it goes.
+/// The upper arm's turn, then the forearm's; beyond its reach it reaches as far as it goes.
 pub fn reach(shoulder: Vec3, elbow: Vec3, wrist: Vec3, goal: Vec3, hint: Vec3) -> (Quat, Quat) {
     let upper = (elbow - shoulder).length();
     let fore = (wrist - elbow).length();
@@ -27,7 +23,6 @@ pub fn reach(shoulder: Vec3, elbow: Vec3, wrist: Vec3, goal: Vec3, hint: Vec3) -
     (first, second)
 }
 
-/// The least turn from one way to another.
 fn arc(from: Vec3, to: Vec3) -> Quat {
     let (from, to) = (normalized(from), normalized(to));
     if from == Vec3::ZERO || to == Vec3::ZERO {
@@ -36,8 +31,6 @@ fn arc(from: Vec3, to: Vec3) -> Quat {
     Quat::from_rotation_arc(from, to)
 }
 
-/// The axes of a hand as its fingers point and its palm faces: the fingers, the palm made
-/// square to them, and across them.
 fn frame(fingers: Vec3, palm: Vec3) -> Option<Mat3> {
     let fingers = normalized(fingers);
     let palm = normalized(palm - fingers * palm.dot(fingers));
@@ -47,9 +40,7 @@ fn frame(fingers: Vec3, palm: Vec3) -> Option<Mat3> {
     Some(Mat3::from_cols(fingers, palm, fingers.cross(palm)))
 }
 
-/// The turn of a hand whose fingers point and palm faces so in its own bone (`own_fingers`,
-/// `own_palm`) that brings them to point and face as wanted: its bone's turn in the space the
-/// wanted ways are in. None where either pair has no way.
+/// The turn bringing the bone's own finger and palm ways to the wanted ones.
 pub fn hand_turn(own_fingers: Vec3, own_palm: Vec3, fingers: Vec3, palm: Vec3) -> Option<Quat> {
     let own = frame(own_fingers, own_palm)?;
     let wanted = frame(fingers, palm)?;
@@ -79,7 +70,6 @@ mod tests {
             ((bent - shoulder).length() - 0.29).abs() < 1e-4,
             "bones keep length"
         );
-        // The elbow lies on the hint's side of the line from shoulder to wrist.
         let along = (goal - shoulder).normalize();
         let side = |p: Vec3| (p - shoulder) - along * (p - shoulder).dot(along);
         assert!(side(bent).dot(side(hint)) > 0.0);

@@ -1,6 +1,4 @@
-//! What of her body one worker draws at a time: a run of her decks, rooms' beams or cornices,
-//! stairs, blockers, ladders, shell lofts or stern, each in Body's order, so runs drawn on
-//! several workers and appended in turn give the faces one builder draws, to the bit.
+//! What of her body one worker draws, in Body's order: runs appended in turn match one builder's.
 
 use crate::mesh_builder;
 use crate::ship_drawing;
@@ -9,65 +7,51 @@ use sim::ship_layout::ShipLayout;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BodyRun {
-    /// Her decks drawn, from and short of, by their number in her layout.
+    /// From and short of, by their number in her layout (as every range here).
     pub platforms_from: usize,
     pub platforms_to: usize,
 
-    /// The rooms whose deckheads' beams are drawn, from and short of, by their number in her
-    /// layout (DeckheadBeams).
+    /// The rooms whose deckheads' beams are drawn (DeckheadBeams).
     pub beams_from: usize,
     pub beams_to: usize,
 
-    /// The rooms whose cornices are drawn, from and short of (Cornices).
+    /// (Cornices).
     pub cornices_from: usize,
     pub cornices_to: usize,
 
-    /// Whether her stairs are drawn.
     pub stairs: bool,
 
-    /// Her blockers drawn, from and short of, by their number in her layout.
     pub blockers_from: usize,
     pub blockers_to: usize,
 
-    /// Whether her ladders are drawn.
     pub ladders: bool,
 
-    /// The stretch of her shell's lofts drawn, from and short of, in LOFT_SHARES of her
-    /// stations, aft to fore (HullDrawing.Into).
+    /// In LOFT_SHARES of her stations, aft to fore (HullDrawing.Into).
     pub lofts_from: usize,
     pub lofts_to: usize,
 
-    /// Whether the rest of her hull is drawn: her stern, her deck plating out to her shell,
-    /// her stern's and her hull's gear and her head's knee.
+    /// The rest of her hull: stern, deck plating out to her shell, stern's and hull's gear, knee.
     pub stern: bool,
 
-    /// About what drawing it costs, in the pieces of her faces it asks indoors or out (Of):
-    /// the dearest runs are given out first (Bodywork).
+    /// About what drawing it costs, in pieces of faces (Of): dearest runs go out first (Bodywork).
     pub weight: f64,
 }
 
-/// The shares her stations are cut in for her lofts' stretches.
 pub const LOFT_SHARES: usize = 8;
 
-/// A ship with no more blockers than this is drawn whole, a worker's setting up dearer than
-/// what sharing her out would save.
+/// No more blockers: drawn whole, a worker's setting up dearer than sharing her out saves.
 pub const ALONE: usize = 1500;
 
-/// How many runs of about the same weight a large ship's body is shared out in: dozens to a
-/// worker, so however a run's weight misjudges it, the last to finish is short — a Titanic's
-/// workers each busy within a tenth of the others.
+/// Dozens of runs to a worker, so a misjudged weight still leaves the last to finish short.
 pub const SHARES: usize = 512;
 
-/// What the parts of her body that are not one box each cost, in pieces of faces: the beams
-/// under a room's deckhead and its cornice, worked out and drawn, and her lofts and her
-/// stern's plating per metre of her length — roughly as a Titanic's were timed.
+/// Pieces of faces: a room's beams, its cornice, a metre of lofts or stern (a Titanic, timed).
 pub(crate) const BEAM_PIECES: f64 = 60.0;
 pub(crate) const CORNICE_PIECES: f64 = 12.0;
 pub(crate) const LOFT_PIECES: f64 = 300.0;
 pub(crate) const STERN_PIECES: f64 = 40.0;
 
-/// What a blocker or a deck costs over the pieces of its faces: what is asked of it before it
-/// is drawn.
+/// What is asked of a blocker or a deck before it is drawn, in pieces of faces.
 pub(crate) const ITEM_PIECES: f64 = 2.0;
 
 impl Default for BodyRun {
@@ -77,7 +61,6 @@ impl Default for BodyRun {
 }
 
 impl BodyRun {
-    /// All of her body, as one builder draws it.
     pub fn whole() -> BodyRun {
         BodyRun {
             platforms_from: 0,
@@ -97,7 +80,6 @@ impl BodyRun {
         }
     }
 
-    /// A run of nothing, to be given what it draws.
     fn none() -> BodyRun {
         BodyRun {
             platforms_to: 0,
@@ -113,9 +95,7 @@ impl BodyRun {
     }
 }
 
-/// Her body in runs, in Body's order (her ladders with the first run, her stern with the last),
-/// each as dear as a share of her whole (SHARES) or one deck or blocker dearer; a ship with no
-/// more blockers than ALONE drawn whole.
+/// Her body in runs, ladders with the first and stern with the last, each about a share's weight.
 pub fn of(layout: &ShipLayout, shares: usize, alone: usize) -> Vec<BodyRun> {
     let mut runs = Vec::new();
     if layout.blockers.len() <= alone {
@@ -225,8 +205,7 @@ pub fn of(layout: &ShipLayout, shares: usize, alone: usize) -> Vec<BodyRun> {
     runs
 }
 
-/// About how many pieces a box's faces are cut in where they are fitted to her shell
-/// (MeshBuilder.FitStep), each asked whether it looks into her: most of what drawing her costs.
+/// About how many pieces a box's faces are cut in where fitted to her shell (MeshBuilder.FitStep).
 pub fn pieces(x: f64, y: f64, z: f64) -> f64 {
     let step = mesh_builder::FIT_STEP as f64;
     let across = (x / step).ceil().max(1.0);
@@ -235,8 +214,7 @@ pub fn pieces(x: f64, y: f64, z: f64) -> f64 {
     2.0 * ((across * along) + (across * up) + (along * up))
 }
 
-/// Things in her layout's order cut into runs no dearer than most, but where one thing is
-/// dearer alone.
+/// Things cut into runs no dearer than `most`, but where one thing is dearer alone.
 fn cut(weights: &[f64], most: f64, mut run: impl FnMut(usize, usize, f64)) {
     let mut from = 0;
     let mut weight = 0.0;
@@ -253,7 +231,7 @@ fn cut(weights: &[f64], most: f64, mut run: impl FnMut(usize, usize, f64)) {
     }
 }
 
-/// How many runs of about most each a weight is shared in, no more than things it is of.
+/// How many runs of about `most` a weight is shared in, no more than `things`.
 fn parts(weight: f64, most: f64, things: usize) -> usize {
     let wanted = (weight / most.max(1e-9)).ceil();
     let wanted = if wanted.is_finite() && wanted > 0.0 {
@@ -264,7 +242,7 @@ fn parts(weight: f64, most: f64, things: usize) -> usize {
     things.max(1).min(wanted).max(1)
 }
 
-/// Her length, from the aftmost of her decks to the foremost, in metres.
+/// From the aftmost of her decks to the foremost, in metres.
 fn length(layout: &ShipLayout) -> f64 {
     let mut aft = f64::INFINITY;
     let mut fore = f64::NEG_INFINITY;

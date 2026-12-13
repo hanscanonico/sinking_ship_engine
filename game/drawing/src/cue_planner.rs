@@ -1,6 +1,4 @@
-//! Turns one step of the match into the sounds it makes, from the snapshots either side, its
-//! events and her pose at both ticks; and a snapshot into its bonuses' hums (`hums`). Its own
-//! memory is presentation state; the schedule answers one thread at a time: plan on the drawing's.
+//! A step's sounds and bonus hums; plan on the drawing's thread: the schedule serves one.
 
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
@@ -43,46 +41,39 @@ pub const SWIM_STROKE: f64 = 1.1;
 pub const COLLAPSING_GAIN: f64 = 0.6;
 /// Feet this close above the water they are in splash as they step, in metres.
 pub const WET_ABOVE: f64 = 0.3;
-/// A step as deep as wade depth lands this much louder, and this much further apart, than one
-/// in a film of water.
+/// At wade depth a step lands this much louder and further apart than in a film of water.
 pub const WADE_LOUD: f64 = 1.4;
 pub const WADE_STRIDE: f64 = 1.3;
-/// A landing that costs no stagger still thuds this loud; one that costs LANDING_LOUD_TICKS
-/// or more lands at full.
+/// A landing's least thud; one costing LANDING_LOUD_TICKS of stagger or more lands at full.
 pub const LANDING_SOFT: f64 = 0.35;
 pub const LANDING_LOUD_TICKS: i32 = 12;
 /// Climbing out of the water: the wet landing's splash of the water running off.
 pub const CLIMB_OUT_SPLASH: f64 = 0.3;
 /// A jump's effort is the shove's grunt, this much quieter.
 pub const JUMP_EFFORT: f64 = 0.5;
-/// The hull's strain: its change of trim and heel in degrees, plus SINK_STRAIN per metre she
-/// settles; a creak every CREAK_STRAIN, a groan every GROAN_STRAIN.
+/// Strain is degrees of trim and heel changed, plus SINK_STRAIN per metre she settles.
 pub const SINK_STRAIN: f64 = 4.0;
 pub const CREAK_STRAIN: f64 = 1.0;
 pub const GROAN_STRAIN: f64 = 5.0;
-/// Strain a live ship builds every tick even while she holds still, so the hull is never
-/// silent for long.
+/// Strain built every tick even at rest, so the hull is never silent for long.
 pub const SETTLE_STRAIN: f64 = 0.004;
-/// How far round the listener a creak sounds from, and how far under her lowest deck she
-/// groans from.
+/// Metres round the listener a creak sounds from; KEEL_BELOW, under her lowest deck, a groan.
 pub const CREAK_SPREAD: f64 = 6.0;
 pub(crate) const KEEL_BELOW: f64 = 0.8;
-/// Metres a crate slides between two scrapes, and the speed it scrapes loudest at.
+/// Metres a crate slides between scrapes; SCRAPE_LOUD, the speed heard loudest.
 pub const SCRAPE_STRIDE: f64 = 0.4;
 pub const SCRAPE_LOUD: f64 = 3.0;
 /// The quietest scrape and thud; a full one is 1.
 pub const CARGO_SOFT: f64 = 0.4;
-/// Speed a crate loses in a tick heard as a thud, and the loss heard loudest.
+/// Speed a crate loses in a tick heard as a thud; THUD_LOUD, the loss heard loudest.
 pub const THUD_DROP: f64 = 2.0;
 pub const THUD_LOUD: f64 = 4.0;
 /// A crate the water lifts off the deck splashes this soft; one a tick at most.
 pub const AFLOAT_GAIN: f64 = 0.45;
-/// Water this far over the lowest corner of a cell's floor is heard breaking in; the least
-/// difference across an opening heard pouring.
+/// Metres over a cell's lowest floor corner heard breaking in; POURS, across an opening.
 pub const SHOWS: f64 = 0.02;
 pub const POURS: f64 = 0.03;
-/// Seconds a cell heard flooding must stand dry, and an opening heard pouring stand still,
-/// before it is heard again.
+/// Seconds a cell must stand dry, or an opening still, before it is heard again.
 pub(crate) const CELL_REARM: f64 = 10.0;
 pub(crate) const POUR_REARM: f64 = 5.0;
 /// The most of the water's cues heard in one tick, the nearest the listener's ears.
@@ -91,7 +82,6 @@ pub(crate) const WATER_CUES: usize = 6;
 /// A slot's off-since while its water is on.
 const ON: i32 = -1;
 
-/// What a pose's water says of each cell — over its floor — and each opening — carrying water.
 #[derive(Clone, Default)]
 struct Reading {
     pose: Option<Arc<ShipPose>>,
@@ -117,16 +107,13 @@ pub struct CuePlanner {
     openings: Vec<ShipOpening>,
     sides: Vec<i32>,
     shut: Vec<bool>,
-    /// Per platform, its middle at its height, and its slot: its cell's, so the two flood as
-    /// one, or its own past every cell's and opening's.
+    /// Per platform, its middle; its slot is its cell's (they flood as one) or its own past all.
     decks: Option<StillPoints>,
     piece_decks: HashMap<i32, StillPoints>,
     deck_slots: Vec<usize>,
-    /// Per piece of her asked of, per cell of hers, its place among the piece's own cells, -1
-    /// where the piece has none of it.
+    /// Per piece, per cell of hers, its index among the piece's own cells; -1 where it has none.
     places: HashMap<i32, Vec<i32>>,
-    /// Where her hull breaks, bends and parts: per event of the timeline's kinds, the tick it is
-    /// announced at, its kind and the piece of her it happens to.
+    /// Per hull break, bend or parting: the tick it is announced at, its kind and its piece.
     breaks: Vec<(i32, TimelineKind, i32)>,
     heard: Vec<bool>,
     off_since: Vec<i32>,
@@ -139,15 +126,14 @@ pub struct CuePlanner {
     next_reading: usize,
     creak_strain: f64,
     groan_strain: f64,
-    /// Her pose at the step's tick, which every cue not a seat's is placed on the pieces of.
+    /// Her pose at the step's tick, on whose pieces every cue not a seat's is placed.
     now: Option<Arc<ShipPose>>,
     /// The seat whose ears the view is in: its own sounds are in the head; -1 for none.
     pub listener_seat: i32,
 }
 
 impl CuePlanner {
-    /// A planner for a match: `platform_count` is her `Surfaces::platform_count` (every surface
-    /// numbered after them rings as metal); `local_seat` the seat that wins the win sting.
+    /// Surfaces numbered past `platform_count` ring as metal; `local_seat` wins the win sting.
     pub fn new(
         config: &MatchConfig,
         platform_count: i32,
@@ -210,8 +196,7 @@ impl CuePlanner {
             planner.watch(structure);
         }
 
-        // A deck in one of her cells floods with it; one in none — an open deck — is heard as
-        // the sea crosses its middle, on a slot of its own.
+        // A deck floods with its cell; an open deck, on a slot of its own as the sea crosses it.
         let mut slots = planner.cells.len() + planner.openings.len();
         let map = layout
             .structure
@@ -253,7 +238,6 @@ impl CuePlanner {
         planner
     }
 
-    /// The cues of a step from one snapshot to the next, with the events that step raised.
     pub fn plan(
         &mut self,
         previous: &Snapshot,
@@ -293,7 +277,6 @@ impl CuePlanner {
         cues
     }
 
-    /// The hum of every bonus aboard a snapshot, from where it lies.
     pub fn hums(&self, snapshot: &Snapshot) -> Vec<SoundCue> {
         let tick = field(snapshot, "tick").as_i32();
         records(snapshot, "bonuses")
@@ -307,9 +290,7 @@ impl CuePlanner {
             .collect()
     }
 
-    /// A footfall each stride while the feet are drawn walking or running (SeatFigure's stride),
-    /// a stroke each SWIM_STROKE swimming; a hit-stop holds the stride. Wading, steps come louder
-    /// and further apart the deeper the water.
+    /// A footfall per drawn stride (SeatFigure's), a stroke per SWIM_STROKE; a hit-stop holds it.
     fn footstep(
         &mut self,
         entry: &Snapshot,
@@ -368,8 +349,6 @@ impl CuePlanner {
         cues.push(cue);
     }
 
-    /// A grunt as a shove starts winding up and a whoosh as it is thrown, heavy at a full
-    /// charge.
     fn shove(&self, then: &Snapshot, now: &Snapshot, tick: i32, cues: &mut Vec<SoundCue>) {
         let action = field(now, "action").as_i32();
         if field(now, "out").as_bool() || field(then, "action").as_i32() == action {
@@ -385,7 +364,7 @@ impl CuePlanner {
         }
     }
 
-    /// An effort as a body jumps; its landing is the Landed event's thud.
+    /// The landing is the Landed event's thud.
     fn take_off(&self, then: &Snapshot, now: &Snapshot, tick: i32, cues: &mut Vec<SoundCue>) {
         if field(now, "out").as_bool()
             || !field(now, "jumped").as_bool()
@@ -399,9 +378,7 @@ impl CuePlanner {
         cues.push(effort);
     }
 
-    /// The cargo, crate by crate: a scrape each SCRAPE_STRIDE a crate slides along the deck, a
-    /// thud as it comes down or loses THUD_DROP of its speed in a tick, a splash as it goes
-    /// into the sea, and a soft one as the water lifts it off the deck — one a tick.
+    /// Per crate: scrapes as it slides, thuds as it lands or brakes, splashes into the sea.
     fn cargo(
         &mut self,
         then: &[Arc<Snapshot>],
@@ -486,7 +463,6 @@ impl CuePlanner {
         cues.push(scrape);
     }
 
-    /// What an event sounds like.
     fn of_event(
         &mut self,
         sim_event: &SimEvent,
@@ -625,9 +601,7 @@ impl CuePlanner {
         }
     }
 
-    /// Her hull breaking, heard at her keel under the weak spot (where the piece parts, or its
-    /// middle): a creak past her strength, a heavy groan as the hinge starts, and tearing over a
-    /// heavy groan as she parts. Each once per piece the timeline has it happen to that tick.
+    /// Her hull breaking, heard at her keel under the weak spot; once per piece and event.
     fn breaking(&self, sim_event: &SimEvent, cues: &mut Vec<SoundCue>) {
         let kind = match sim_event.kind {
             EventKind::HullStressed => TimelineKind::HullStressed,
@@ -671,8 +645,7 @@ impl CuePlanner {
         }
     }
 
-    /// Where along her a piece of her parts: where the fore of the two it breaks into begins;
-    /// its middle, within her, where it never parts.
+    /// Where the fore of the two it breaks into begins; its middle where it never parts.
     fn cut_of(&self, piece: i32) -> f64 {
         let mut cut = f64::NAN;
         if let Some(timeline) = self.schedule.timeline() {
@@ -698,8 +671,7 @@ impl CuePlanner {
         }
     }
 
-    /// The highest of her decks over a point along her — where her parting tears through —,
-    /// or her keel where none is.
+    /// The highest deck over a point along her, or her keel where none is.
     fn deck_over(&self, x: f64) -> f64 {
         let mut top = self.keel;
         for platform in &self.layout.platforms {
@@ -711,8 +683,7 @@ impl CuePlanner {
         top
     }
 
-    /// Of the pieces of her standing, the one whose middle stands lowest in the world: where
-    /// the plunge is heard from.
+    /// The standing piece whose middle is lowest: where the plunge is heard from.
     fn lowest_standing(&self, pose: &Arc<ShipPose>) -> i32 {
         if whole(pose) {
             return 0;
@@ -736,8 +707,7 @@ impl CuePlanner {
         lowest
     }
 
-    /// The stretch of her a piece runs along, cut to her decks' ends: all of her for the whole
-    /// ship.
+    /// The stretch a piece runs along, cut to her decks' ends.
     fn piece_stretch(&self, piece: i32) -> Vec2 {
         let span = self.schedule.span_of(piece);
         let low = span.x.max(self.hull_low.x);
@@ -749,8 +719,7 @@ impl CuePlanner {
         }
     }
 
-    /// The keel at whichever end and side a piece of her — 0, the whole ship — stands lowest,
-    /// as the pose stands that piece.
+    /// The keel at whichever end and side a piece (0: the whole ship) stands lowest.
     fn low_end(&self, pose: &Arc<ShipPose>, piece: i32) -> Vec3 {
         let is_whole = whole(pose);
         let own = if is_whole {
@@ -766,7 +735,6 @@ impl CuePlanner {
         Vec3::new(x, self.keel, z)
     }
 
-    /// A funnel creaking as its stays strain and groaning as it goes, from its top.
     fn funnel(&self, sim_event: &SimEvent, pose: &ShipPose, cues: &mut Vec<SoundCue>) {
         for fall in &pose.falls {
             if fall.fitting.name != sim_event.cell {
@@ -789,8 +757,7 @@ impl CuePlanner {
         }
     }
 
-    /// Where the opening of a name stands — one shut until it fails, or one of her
-    /// structure's —, or her middle.
+    /// A named opening (shut until it fails, or her structure's), or her middle.
     fn failing_at(&self, named: &str) -> Vec3 {
         let structure = self
             .layout
@@ -805,8 +772,6 @@ impl CuePlanner {
             .map_or_else(|| self.hull_middle(), |opening| opening.centre)
     }
 
-    /// The iceberg striking: a boom from the middle of the gash, and the hull groaning from the
-    /// keel under it.
     fn holed(&self, tick: i32, cues: &mut Vec<SoundCue>) {
         let Some(damage) = self.schedule.damage() else {
             return;
@@ -824,9 +789,7 @@ impl CuePlanner {
         ));
     }
 
-    /// She complains as she lists and settles: creaks round the listener as strain builds, a
-    /// groan from her low end. Once parted, the strain is that of the piece moving most of those
-    /// not gone under, so a stern rising after the bow has gone is heard.
+    /// Once parted, the strain is the afloat piece moving most's: a rising stern is heard.
     fn hull_strain(
         &mut self,
         then: &Arc<ShipPose>,
@@ -841,7 +804,6 @@ impl CuePlanner {
             let mut most = f64::MIN;
             strained = now.standing[0];
             for &piece in &now.standing {
-                // A piece gone under is past hearing strain.
                 let gone = self.schedule.piece_gone_tick(piece);
                 if gone >= 0 && gone <= tick {
                     continue;
@@ -881,9 +843,7 @@ impl CuePlanner {
         }
     }
 
-    /// The sea breaking in, each heard once and again only after it has stopped a while: a cell
-    /// flooding (SHOWS over its floor), a deck (`Surfaces::flooded`; one in a cell heard once
-    /// with it), an opening starting to pour; WATER_CUES at most, nearest first, per piece.
+    /// The sea breaking into cells, open decks and openings; WATER_CUES at most, nearest first.
     fn water(
         &mut self,
         then: &Arc<ShipPose>,
@@ -960,9 +920,7 @@ impl CuePlanner {
         cues.extend(heard);
     }
 
-    /// Per platform, whether the water stands over its middle under a pose
-    /// (`Surfaces::flooded`): once she has parted, as the piece its middle lies along stands.
-    /// The last two kept.
+    /// Per platform, `Surfaces::flooded` under a pose, by its piece once parted; last two kept.
     fn decks_flooded(&mut self, pose: &Arc<ShipPose>) -> Vec<bool> {
         for slot in 0..2 {
             if self.deck_poses[slot]
@@ -1007,9 +965,7 @@ impl CuePlanner {
         flooded
     }
 
-    /// Whether a slot's water is heard coming on: it is heard as it comes on, and once heard
-    /// not again until it has stood off so many ticks. On already when first asked about, it
-    /// is taken as heard.
+    /// Heard again only after `rearm` ticks off; on when first asked about, taken as heard.
     fn comes_on(&mut self, slot: usize, was: bool, now_on: bool, tick: i32, rearm: i32) -> bool {
         if now_on {
             self.off_since[slot] = ON;
@@ -1027,9 +983,7 @@ impl CuePlanner {
         !was
     }
 
-    /// What a pose's water says of every cell (over its floor) and opening (carrying water); the
-    /// last two kept. Once parted, each as the piece its middle lies along stands, a cell that
-    /// piece lacks read at the level of the piece that has it.
+    /// Cells over their floor and openings pouring; once parted, each by its middle's piece.
     fn reading_of(&mut self, pose: &Arc<ShipPose>) -> Reading {
         for kept in &self.readings {
             if kept
@@ -1095,9 +1049,7 @@ impl CuePlanner {
         reading
     }
 
-    /// `reading_of`'s walk of every cell and opening of hers under a view — a pose of hers or
-    /// of a piece of her (-1: all of her) — with her cells' levels as that view has them; what
-    /// has failed and the doors shut, the whole ship's.
+    /// `view` is a piece's pose (`piece` -1: all of her); failures and shut doors are `pose`'s.
     fn read(
         &self,
         over: &mut [bool],
@@ -1164,9 +1116,7 @@ impl CuePlanner {
         }
     }
 
-    /// Per cell of hers, the world height its water stands at as a piece of her has it: the
-    /// piece's own level where it has (a part of) the cell, else the level of the piece
-    /// standing its middle lies along, else none (minus infinity).
+    /// A cell the piece lacks takes the level of the piece its middle lies along, else -inf.
     fn levels_of(&mut self, pose: &Arc<ShipPose>, piece: i32) -> Vec<f64> {
         let mut levels = vec![f64::NEG_INFINITY; self.cells.len()];
         for cell in 0..levels.len() {
@@ -1187,8 +1137,6 @@ impl CuePlanner {
         levels
     }
 
-    /// Per cell of hers, its place among a piece of her's own cells, -1 where the piece has
-    /// none of it.
     fn places_of(&mut self, piece: i32) -> &[i32] {
         let cells = self.cells.len();
         let schedule = &self.schedule;
@@ -1206,8 +1154,7 @@ impl CuePlanner {
         })
     }
 
-    /// The cells and the openings of her structure whose water is heard: the gash, a floor's
-    /// gaps and a small leak only seep.
+    /// The gash, a floor's gaps and a small leak only seep: unheard.
     fn watch(&mut self, structure: &ShipStructure) {
         self.cells.extend(structure.cells.iter().cloned());
         let mut openings = self.schedule.passages();
@@ -1229,8 +1176,6 @@ impl CuePlanner {
         }
     }
 
-    /// Whether a pose keeps a level for each of her cells — once she has parted, each piece of
-    /// her standing for its own.
     fn keeps_cells(&self, pose: &Arc<ShipPose>) -> bool {
         if self.cells.is_empty() {
             return false;
@@ -1257,8 +1202,6 @@ impl CuePlanner {
         cue
     }
 
-    /// A cue from a point of her, on the piece of her it lies along under the step's pose
-    /// (`fx_pieces`): 0, the whole ship, while she is whole.
     fn placed(&self, kind: CueKind, tick: i32, at: Vec3) -> SoundCue {
         let piece = match &self.now {
             Some(now) if !whole(now) => fx_pieces::along(&now.standing, &self.schedule, at.x),
@@ -1276,8 +1219,7 @@ impl CuePlanner {
             return Ground::Wet;
         }
 
-        // Planks are the platforms, numbered first; every surface after them — a stair or a
-        // crate's lid — rings as metal.
+        // Platforms are numbered first; every surface after them (stair, crate lid) is metal.
         if surface != Surfaces::NONE && surface >= self.platform_count {
             Ground::Metal
         } else {
@@ -1285,14 +1227,12 @@ impl CuePlanner {
         }
     }
 
-    /// How deep the water stands over the feet, as a share of wade depth.
     fn wading(&self, feet: Vec3, pose: &ShipPose) -> f64 {
         let depth = pose.water_level(feet) - pose.world_height(feet);
         (depth / self.rules.wade_depth).clamp(0.0, 1.0)
     }
 
-    /// Somewhere within CREAK_SPREAD of the listener's feet, walked round by the tick so
-    /// creaks never come twice from one spot.
+    /// Walked round by the tick (golden angle) so creaks never come twice from one spot.
     fn round_the_listener(&self, seats: &[Arc<Snapshot>], tick: i32) -> Vec3 {
         let centre = self.ears(seats);
         let turn = tick as f64 * 2.39996;
@@ -1300,7 +1240,6 @@ impl CuePlanner {
         centre + Vec3::new(turn.cos() * reach, 0.0, turn.sin() * reach)
     }
 
-    /// The listener's feet, or her middle when no seat is listening.
     fn ears(&self, seats: &[Arc<Snapshot>]) -> Vec3 {
         match self.listener_of(seats) {
             Some(listener) => field(listener, "pos").as_vec3(),
@@ -1308,7 +1247,6 @@ impl CuePlanner {
         }
     }
 
-    /// The entry of the seat listening, while it is in: none for no seat's ears.
     fn listener_of<'a>(&self, seats: &'a [Arc<Snapshot>]) -> Option<&'a Snapshot> {
         let seat = self.listener_seat;
         (seat >= 0
@@ -1325,8 +1263,7 @@ impl CuePlanner {
         )
     }
 
-    /// The middle of the first platform of a name, at its height: where a deck giving way is
-    /// heard from.
+    /// Where a deck giving way is heard from.
     fn platform_middle(&self, named: &str) -> Vec3 {
         match self.layout.platforms.iter().find(|p| p.name == named) {
             Some(platform) => {
@@ -1349,8 +1286,7 @@ fn strain_of(then: &ShipPose, now: &ShipPose) -> f64 {
         + SETTLE_STRAIN
 }
 
-/// Marks the platforms on a piece of her (-1: all of her) flooded or not, as a view of the
-/// pose has them.
+/// Marks the platforms on a piece (-1: all of her) flooded as `view` has them.
 fn mark(
     points: &mut StillPoints,
     view: &Arc<ShipPose>,

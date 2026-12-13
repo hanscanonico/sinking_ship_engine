@@ -1,72 +1,57 @@
-//! The game's UI look: its typefaces and colours, shared by [`crate::hud`] and [`crate::menus`].
-//! Laid out on 1080 logical pixels high, the scale stopping at [`MIN_SCALE`] so the HUD's words
-//! stay readable at 1280 × 720. Start each frame with `ctx.begin(size, ui_scale(size), input)`.
+//! The UI's typefaces and colours (the Unity game's stylesheets), for the HUD and the menus.
 
 use shoal_ui::{
     fonts_dir, ButtonStyle, Color, FontError, FontId, Fonts, ListStyle, SliderStyle, TextStyle,
     ToggleStyle, UiContext,
 };
 
-/// The reference height every screen is laid out on, in logical pixels.
 pub const REFERENCE_HEIGHT: f32 = 1080.0;
 
-/// The least scale: 15 px words never under 11 physical pixels.
+/// 15 px words never under 11 physical pixels.
 pub const MIN_SCALE: f32 = 0.75;
 
-/// Physical pixels per logical one for a frame of `size` physical pixels: the screen is
-/// [`REFERENCE_HEIGHT`] logical pixels high, but never drawn smaller than [`MIN_SCALE`].
+/// Physical pixels per logical one.
 pub fn ui_scale(size: [u32; 2]) -> f32 {
     (size[1] as f32 / REFERENCE_HEIGHT).max(MIN_SCALE)
 }
 
 // ---- Menu.uss ----
 
-/// The menus' paper white.
 pub const PAPER: Color = Color::rgb(233, 228, 214);
-/// The plates' gold trim.
 pub const GOLD: Color = Color::rgb(184, 145, 58);
 /// The boot-top red: the main button, the tab underline.
 pub const BOOT: Color = Color::rgb(142, 43, 34);
-/// The plates' fill.
 pub const PLATE: Color = Color::rgb(34, 37, 43);
-/// A field's fill.
 pub const FIELD: Color = Color::rgb(52, 36, 24);
-/// A field's border.
 pub const FIELD_BORDER: Color = Color::rgb(120, 94, 38);
-/// The tagline's and the fold's sand.
+/// The tagline's and the fold's.
 pub const SAND: Color = Color::rgb(222, 203, 160);
-/// A lit word: hover.
+/// Hover.
 pub const LIT: Color = Color::rgb(255, 230, 170);
-/// A focused border.
 pub const FOCUS: Color = Color::rgb(222, 196, 130);
-/// The problem line's amber.
+/// The problem line's.
 pub const AMBER: Color = Color::rgb(255, 184, 51);
 /// The problem line while her sinking is worked out.
 pub const WORKING: Color = Color::rgb(190, 200, 212);
 
 // ---- MatchHud.uss / MatchResults.uss ----
 
-/// The HUD's dim plates.
 pub const HUD_PLATE: Color = Color::rgba(15, 23, 33, 140);
-/// The grey of the results' tables' headings.
+/// The results' tables' headings.
 pub const MUTED: Color = Color::rgb(150, 162, 176);
-/// The local seat's row.
 pub const LOCAL: Color = Color::rgb(255, 217, 77);
-/// The warning red: chips, a low height.
+/// Chips, a low height.
 pub const WARN: Color = Color::rgb(255, 64, 51);
 
-/// A colour the shell hands over as RGBA floats 0…1 (its `colours`, a feed line's ink),
-/// as the Unity game's `Color` reads it on a panel: sRGB.
+/// The shell's RGBA floats 0..1, read as sRGB as the Unity game's panels read a `Color`.
 pub fn color(c: [f32; 4]) -> Color {
     let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
     Color::rgba(byte(c[0]), byte(c[1]), byte(c[2]), byte(c[3]))
 }
 
-/// The separator the shell's hints join their parts with ("WASD move  ·  Space jump").
 pub const SEPARATOR: &str = "  ·  ";
 
-/// A hint of parts joined by [`SEPARATOR`] broken into lines no wider than `max_width`
-/// between whole parts, so no line starts or ends on a separator; its own line breaks kept.
+/// A hint broken into lines no wider than `max_width` between whole parts, never on a separator.
 pub fn pack(ui: &mut shoal_ui::Ui, text: &str, style: &TextStyle, max_width: f32) -> String {
     let mut lines: Vec<String> = Vec::new();
     for given in text.split('\n') {
@@ -88,24 +73,17 @@ pub fn pack(ui: &mut shoal_ui::Ui, text: &str, style: &TextStyle, max_width: f32
     lines.join("\n")
 }
 
-/// The game's typefaces, loaded once: Playfair Display for the menus (`Menu.uss`'s
-/// `-unity-font`), Inter for the HUD and the results' tables (the panel's default sans).
+/// Playfair Display for the menus (`Menu.uss`), Inter for the HUD and the results' tables.
 #[derive(Clone, Copy, Debug)]
 pub struct UiLook {
-    /// Playfair Display, regular.
     pub serif: FontId,
-    /// Playfair Display, bold.
     pub serif_bold: FontId,
-    /// Playfair Display, italic.
     pub serif_italic: FontId,
-    /// Inter, regular.
     pub sans: FontId,
-    /// Inter, bold.
     pub sans_bold: FontId,
 }
 
 impl UiLook {
-    /// The typefaces from `assets/fonts`.
     pub fn load(fonts: &mut Fonts) -> Result<UiLook, FontError> {
         let dir = fonts_dir();
         let serif = dir.join("playfair_display.ttf");
@@ -119,14 +97,13 @@ impl UiLook {
         })
     }
 
-    /// A UI context with the typefaces loaded, and the look naming them.
     pub fn context() -> Result<(UiContext, UiLook), FontError> {
         let mut fonts = Fonts::new();
         let look = UiLook::load(&mut fonts)?;
         Ok((UiContext::new(fonts), look))
     }
 
-    /// The HUD's words: white, with `.hud`'s shadow.
+    /// `.hud`.
     pub fn hud(&self, size: f32, bold: bool) -> TextStyle {
         TextStyle::new(
             if bold { self.sans_bold } else { self.sans },
@@ -136,22 +113,21 @@ impl UiLook {
         .shadow(0.0, 1.0, 3.0, Color::rgba_f(0, 0, 0, 0.85))
     }
 
-    /// The menus' words, paper on the plate.
     pub fn menu(&self, size: f32) -> TextStyle {
         TextStyle::new(self.serif, size, PAPER)
     }
 
-    /// A plate's title (`.plate-title`).
+    /// `.plate-title`.
     pub fn plate_title(&self) -> TextStyle {
         TextStyle::new(self.serif_bold, 30.0, PAPER)
     }
 
-    /// A choice's name (`.choice-name`).
+    /// `.choice-name`.
     pub fn choice_name(&self) -> TextStyle {
         TextStyle::new(self.serif, 19.0, PAPER.fade(0.65))
     }
 
-    /// `.button`, at a size.
+    /// `.button`.
     pub fn button(&self, size: f32) -> ButtonStyle {
         ButtonStyle {
             text: TextStyle::new(self.serif, size, PAPER).align(shoal_ui::Align::Center),
@@ -167,7 +143,7 @@ impl UiLook {
         }
     }
 
-    /// `.button-main`: boot red, gold-rimmed.
+    /// `.button-main`.
     pub fn button_main(&self) -> ButtonStyle {
         ButtonStyle {
             fill: BOOT,
@@ -182,7 +158,6 @@ impl UiLook {
         self.button(18.0)
     }
 
-    /// A button that cannot be pressed now.
     pub fn button_off(&self, size: f32) -> ButtonStyle {
         let grey = Color::rgb(40, 34, 30);
         ButtonStyle {
@@ -198,7 +173,7 @@ impl UiLook {
         }
     }
 
-    /// `.toggle`: a gold-rimmed box on the field's brown.
+    /// `.toggle`.
     pub fn toggle(&self) -> ToggleStyle {
         ToggleStyle {
             box_size: 22.0,
@@ -227,8 +202,7 @@ impl UiLook {
         }
     }
 
-    /// A list of rows (the dropdowns' popup look).
-    // No menu has a dropdown yet.
+    /// The dropdowns' popup look; no menu has a dropdown yet.
     pub fn list(&self) -> ListStyle {
         ListStyle {
             row_height: 28.0,

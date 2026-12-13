@@ -1,6 +1,4 @@
-//! What a deck giving way and her lurches show on her decks: a collapse's dust, splinters,
-//! planks (Planks), wreckage (Chunks), pieces overboard and a cough of soot; loose gear sliding
-//! (Slide) at a lurch and every `SLIDE_TICKS` of the plunge. Presentation only, per piece.
+//! The cues of a deck giving way and of loose gear sliding at her lurches; presentation only.
 
 use crate::fx_cue::{FxCue, Piece, What};
 use crate::fx_pieces;
@@ -15,16 +13,13 @@ use sim::sink_schedule::SinkSchedule;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// All through the plunge loose gear slides on down the decks every `SLIDE_TICKS`.
 pub const SLIDE_TICKS: i32 = 75;
-/// The dust a deck giving way throws up billows from this far over it, in metres; the bits of
-/// it thrown up rain down this far round it.
+/// Metres.
 pub(crate) const CLOUD_LIFT: f64 = 0.8;
 pub const DEBRIS_REACH: f64 = 7.0;
-/// A deck whose highest corner stands this little over the sea has nothing loose left to
-/// slide, in metres.
+/// Metres over the sea of a deck's highest corner below which nothing loose is left to slide.
 pub const SLIDE_DRY: f64 = 0.3;
-/// The wreckage a collapse throws onto the sea, each way.
+/// Each way.
 pub const COLLAPSE_PIECES: i32 = 2;
 
 pub struct CollapsePlanner {
@@ -37,8 +32,7 @@ impl CollapsePlanner {
         CollapsePlanner { layout, schedule }
     }
 
-    /// The cues of the step from one tick to another, whose events that step raised; the
-    /// funnel's cough from `machinery` (C2's `MachineryPlanner`), none for none.
+    /// `machinery` is C2's `MachineryPlanner`, for the funnel's cough.
     pub fn plan(
         &self,
         from_tick: i32,
@@ -57,7 +51,6 @@ impl CollapsePlanner {
                         }
                     }
 
-                    // The shock runs through her: the funnel shudders out a cough of soot.
                     if let Some(machinery) = machinery {
                         if let Some(funnel) = machinery.funnel() {
                             if machinery.standing(&now, tick) {
@@ -90,9 +83,7 @@ impl CollapsePlanner {
         }
     }
 
-    /// Loose gear sliding a way (ship plane, unit) — or, for none, down the slope of the piece
-    /// each deck is on — down every deck still standing out of the sea: a cue at the middle of
-    /// each stretch of it on a piece standing, its half-extent as `end`, played on that piece.
+    /// `way` in the ship plane, unit; None: down each piece's own slope.
     fn slides(&self, way: Option<Vec3>, pose: &Arc<ShipPose>, tick: i32, cues: &mut Vec<FxCue>) {
         let is_whole = whole(pose);
         let standing = &pose.standing;
@@ -139,8 +130,6 @@ impl CollapsePlanner {
         }
     }
 
-    /// A deck giving way: a cloud of its dust over it, splinters, its planks raining round, its
-    /// wreckage falling to the floor beneath, and pieces thrown overboard either side.
     fn collapse(&self, platform: &ShipPlatform, tick: i32, cues: &mut Vec<FxCue>) {
         let middle = platform.area.get_center();
         let at = Vec3::new(middle.x, platform.height, middle.y);
@@ -185,8 +174,7 @@ impl CollapsePlanner {
         }
     }
 
-    /// The height of the highest platform under a platform's middle and lower than it — where
-    /// its deck lands if it gives way — or its own height when none is (ShipSpace.floor_beneath).
+    /// Where its deck lands if it gives way; its own height when none (ShipSpace.floor_beneath).
     pub fn floor_beneath(&self, platform: &ShipPlatform) -> f64 {
         let middle = platform.area.get_center();
         let beneath = self
@@ -204,13 +192,13 @@ impl CollapsePlanner {
     }
 }
 
-/// Down her decks under a pose, in the ship plane, unit.
+/// In the ship plane, unit.
 pub fn downhill(pose: &ShipPose) -> Vec3 {
     let downhill = pose.ship_gravity(1.0);
     Vec3::new(downhill.x, 0.0, downhill.z).normalized()
 }
 
-/// How high over the sea the highest corner of an area of a deck at a height stands under a pose.
+/// Over the sea.
 fn highest(area: Rect2, height: f64, pose: &ShipPose) -> f64 {
     let mut highest = f64::NEG_INFINITY;
     for corner in 0..4 {

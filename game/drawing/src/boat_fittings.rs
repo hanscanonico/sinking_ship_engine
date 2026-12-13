@@ -1,6 +1,4 @@
-//! Her boats on chocks under their davits: a blocker box at a boat station, at a deck's edge
-//! under the sky (a room's box under a deck is no boat). The boat fills its box; the box is
-//! what a body is held off, the boat only dresses it. A station with no box has no boat.
+//! Her boats under davits, dressing the blocker box at a station; the box is what holds bodies off.
 
 use crate::fittings::{stand, stand_scaled, Fittings};
 use glam::Vec3;
@@ -13,15 +11,13 @@ use sim::vec2::Vec2;
 pub const BOAT: &str = "stowed_boat";
 pub const DAVIT: &str = "boat_davit";
 
-/// The box the boat model is made to: long, high and across, with the BOAT_OFF it leaves at the edge.
+/// The box the boat model is made to (long, high, across), BOAT_OFF left at the edge.
 pub(crate) const STOWED: Vec3 = Vec3::new(9.0, 1.5, 3.15);
 pub(crate) const BOAT_BEAM: f32 = 2.7;
 pub(crate) const BOAT_OFF: f32 = 0.45;
 
-/// How far in from each end of the box a davit stands.
 pub(crate) const DAVIT_IN: f32 = 0.7;
 
-/// How near a deck's edge or height has to be to the box's to be its.
 pub const SLIVER: f64 = 1e-6;
 
 /// C#'s `Math.Sign`: 0 for 0.
@@ -54,7 +50,7 @@ pub fn dress(fittings: &mut Fittings) {
         let middle = area.get_center().x;
         let scale = scale(area, (blocker.top - blocker.bottom) as f32);
 
-        // Along her, up, and the way in from her side: a part's -Y is its way in.
+        // A part's -Y is its way in.
         let along = crate::axes::BOW;
         let up = Vec3::Y;
         let inward = crate::axes::point_of(0.0, 0.0, -side);
@@ -75,9 +71,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// How the boat over an area, so high, is drawn against the model: along it, across it and up
-/// it (a part's own X, Y and Z) each as its box is to STOWED, its beam all the box leaves past
-/// BOAT_OFF; a lifeboat's box exactly the model.
+/// In the part's own X, Y, Z: its box against STOWED, the beam what is left past BOAT_OFF.
 pub fn scale(area: Rect2, height: f32) -> Vec3 {
     let boxed = Vec3::new(area.size.x as f32, height, area.size.y as f32);
     if (boxed - STOWED).length_squared() < 1e-6 {
@@ -90,8 +84,7 @@ pub fn scale(area: Rect2, height: f32) -> Vec3 {
     )
 }
 
-/// Whether a blocker is a boat stowed at a station: a box at one of her Lifeboat fittings on
-/// its side, whose outer side is the edge of a deck it stands on.
+/// A box at a Lifeboat fitting on its side, its outer side a deck's edge, under the sky.
 pub fn is_boat(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let Some(structure) = &layout.structure else {
         return false;
@@ -134,8 +127,7 @@ pub fn is_boat(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     false
 }
 
-/// Whether the sky is over a point of a deck: no deck of hers over it. A boat is stowed on an
-/// open deck, never in a room whose box lies against her side where a station is.
+/// A room's box against her side at a station is no boat.
 fn open(layout: &ShipLayout, point: Vec2, deck: f64) -> bool {
     !layout
         .platforms

@@ -1,6 +1,4 @@
-//! The window's first picture (ADR 0091): the menu's wordmark where the menu will draw it,
-//! over a dark sea's colour, shown from the moment the GPU is opened while the renderer is
-//! made. Drawn by the UI on the CPU (`shoal_ui::soft`): there is no renderer yet.
+//! The first picture (ADR 0091), drawn on the CPU (`shoal_ui::soft`): no renderer exists yet.
 
 use crate::menus;
 use crate::ui_look::{self, UiLook};
@@ -11,13 +9,11 @@ use shoal_ui::{soft, Input};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// The window's colour under the wordmark: a night sea's.
 pub const COLOUR: [u8; 3] = [9, 13, 19];
 
-/// Logical pixels kept round the wordmark for its words' shadows.
+/// Logical pixels round the wordmark, for its words' shadows.
 const MARGIN: f32 = 16.0;
 
-/// The game's splash in a language: the colour, and the wordmark for the window's size.
 pub fn splash(lang: &Language) -> Splash {
     let lang = lang.clone();
     Splash {
@@ -28,8 +24,7 @@ pub fn splash(lang: &Language) -> Splash {
     }
 }
 
-/// The wordmark as the menu draws it in a window of `size`, over the splash's colour: the
-/// window's top left corner, cut to the wordmark. None where the typefaces do not read.
+/// The window's top left corner as the menu draws it, cut to the wordmark.
 pub fn wordmark(size: [u32; 2], lang: &Language) -> Option<SplashPicture> {
     let (mut ctx, look) = UiLook::context().ok()?;
     let scale = ui_look::ui_scale(size);
@@ -66,8 +61,6 @@ pub fn wordmark(size: [u32; 2], lang: &Language) -> Option<SplashPicture> {
 mod tests {
     use super::*;
 
-    /// The wordmark is drawn (paper-white words on the splash's colour), stands in the
-    /// window's top left corner, and its edges are the splash's colour: it joins the window.
     #[test]
     fn the_wordmark_is_drawn_in_the_windows_corner_over_the_splashs_colour() {
         for size in [[1600, 900], [1920, 1080], [2560, 1440], [1280, 720]] {
@@ -98,7 +91,6 @@ mod tests {
         }
     }
 
-    /// The same picture each time: a function of the size and the language.
     #[test]
     fn the_wordmark_is_the_same_each_time() {
         let a = wordmark([1600, 900], &Language::english());

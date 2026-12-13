@@ -1,16 +1,12 @@
-//! The glass the sinking can break: every porthole and window that starts shut and can give way
-//! has a broken look set apart over its fittings, shown once the pose has it given way
-//! (`ShipPose::opened` at `GIVEN_WAY`). Presentation only; `set_staged` shows all broken.
+//! The broken looks of her portholes and windows, shown once the pose has them given way.
 
 use sim::ship_pose::ShipPose;
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart, ShipOpening};
 use std::collections::BTreeMap;
 
-/// What `ShipPose::opened` has for an opening given way: 1 is only leaking.
+/// 1 is only leaking.
 pub(crate) const GIVEN_WAY: i32 = 2;
 
-/// Whether the sinking can break an opening's glass: a porthole or a window, shut as she is
-/// built, that can leak or give way.
 pub fn breaks(opening: &ShipOpening) -> bool {
     (opening.kind == OpeningKind::Porthole || opening.kind == OpeningKind::Window)
         && opening.starts == OpeningStart::Shut
@@ -18,9 +14,8 @@ pub fn breaks(opening: &ShipOpening) -> bool {
 }
 
 pub struct BrokenGlass {
-    /// Each opening with a broken look, and whether it is shown now.
+    /// Whether each is shown broken now.
     panes: BTreeMap<String, bool>,
-    /// How many are shown broken, as the pose last shown had them.
     broken: usize,
     staged: bool,
     changed: Vec<String>,
@@ -28,7 +23,6 @@ pub struct BrokenGlass {
 }
 
 impl BrokenGlass {
-    /// Over the broken looks of her panes by their openings' names, each hidden till shown.
     pub fn new<I: IntoIterator<Item = String>>(panes: I) -> BrokenGlass {
         BrokenGlass {
             panes: panes.into_iter().map(|name| (name, false)).collect(),
@@ -39,12 +33,10 @@ impl BrokenGlass {
         }
     }
 
-    /// How many openings have a broken look.
     pub fn count(&self) -> usize {
         self.panes.len()
     }
 
-    /// How many are shown broken now.
     pub fn broken(&self) -> usize {
         if self.staged {
             self.panes.len()
@@ -57,8 +49,7 @@ impl BrokenGlass {
         self.staged
     }
 
-    /// While set, every pane that can break is shown broken whatever the pose has; once let go,
-    /// every pane is shown whole until the next pose shown.
+    /// Once let go, every pane shows whole until the next pose shown.
     pub fn set_staged(&mut self, value: bool) {
         if value == self.staged {
             return;
@@ -71,21 +62,17 @@ impl BrokenGlass {
         }
     }
 
-    /// Whether an opening is shown broken now (staged or by the pose).
     pub fn is_broken(&self, opening: &str) -> bool {
         self.panes.get(opening).copied().unwrap_or(false)
     }
 
-    /// Shows each pane a pose has given way broken, and every other whole: a pose earlier than
-    /// the last shown — a replay sought back — mends what it had not yet broken. The openings
-    /// whose look changed: those mended, then those broken, each by name.
+    /// An earlier pose (a replay sought back) mends; returns those mended, then those broken.
     pub fn show(&mut self, pose: &ShipPose) -> &[String] {
         self.changed.clear();
         if self.staged {
             return &self.changed;
         }
 
-        // Only her panes are looked up in the pose, and a name is copied only as it changes.
         self.breaking.clear();
         for (name, shown) in &mut self.panes {
             let given = pose

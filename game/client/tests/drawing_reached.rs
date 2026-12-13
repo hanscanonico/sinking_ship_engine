@@ -1,12 +1,9 @@
-//! Every `pub fn` of `game/drawing`, `game/shell` and `game/sound` is named by the game's non-test
-//! code (rustc's dead-code lint is silent on a library's `pub` items), read as text; methods by
-//! name only. Those reached only by tests are listed per crate in the `*_reached.txt` beside this.
+//! Every `pub fn` of drawing, shell and sound is named by game code (dead-code skips `pub`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-/// A crate held to being reached: its name, its sources, and its list of the unreached.
 struct Held {
     name: &'static str,
     exceptions: &'static str,
@@ -17,10 +14,9 @@ const DRAWING: Held = Held {
     exceptions: "game/client/tests/drawing_reached.txt",
 };
 
-/// The game's crates that may reach another's functions.
 const GAME: [&str; 5] = ["client", "drawing", "shell", "sound", "bots"];
 
-/// Every `pub fn` of `held` reached by the other crates of the game, or listed.
+/// Those reached only by tests are listed in the crate's `*_reached.txt` beside this.
 fn held_reached(held: &Held) {
     let started = Instant::now();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -62,7 +58,6 @@ fn every_pub_fn_of_sound_is_reached_by_the_game() {
     });
 }
 
-/// What is wrong between the unreached functions and the list, each with what to do about it.
 fn held_to_list(
     held: &Held,
     unreached: &BTreeMap<String, String>,
@@ -112,7 +107,6 @@ fn held_to_list(
     problems
 }
 
-// ---------------------------------------------------------------------------------------------
 // Tokens
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -140,7 +134,6 @@ impl Tok {
     }
 }
 
-/// The source's tokens without its comments and with its literals emptied.
 fn lex(src: &str) -> Vec<Tok> {
     let c: Vec<char> = src.chars().collect();
     let at = |i: usize| c.get(i).copied().unwrap_or('\0');
@@ -268,9 +261,7 @@ fn lex(src: &str) -> Vec<Tok> {
     toks
 }
 
-/// The tokens without the items under `#[cfg(test)]` or `#[test]`, and the names of the
-/// test-only module files they declare (`#[cfg(test)] mod tests;`). `None` if the whole file is
-/// test-only (`#![cfg(test)]`).
+/// Also the test-only module files declared (`#[cfg(test)] mod tests;`); `None`: all test-only.
 fn without_tests(toks: Vec<Tok>) -> Option<(Vec<Tok>, Vec<String>)> {
     let attr_end = |from: usize| -> Option<usize> {
         // `from` is at `#`; returns the index past the attribute's `]`.
@@ -352,16 +343,13 @@ fn without_tests(toks: Vec<Tok>) -> Option<(Vec<Tok>, Vec<String>)> {
     Some((kept, test_mods))
 }
 
-// ---------------------------------------------------------------------------------------------
 // Files
 
-/// One source file read: its module in `drawing` ("" for the crate root), its tokens, and
-/// where its `use` items are.
 struct Source {
     path: String,
+    /// "" for the crate root.
     module: String,
     toks: Vec<Tok>,
-    /// For each token, whether it is inside a `use` item.
     in_use: Vec<bool>,
     uses: Vec<UseItem>,
 }
@@ -395,7 +383,6 @@ fn rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The non-test sources under `root/dir`.
 fn scan_crate(root: &Path, dir: &str, is_drawing: bool) -> Vec<Source> {
     let mut files = Vec::new();
     rs_files(&root.join(dir), &mut files);
@@ -525,10 +512,8 @@ fn use_tree(toks: &[Tok], i: &mut usize, mut prefix: Vec<String>, out: &mut Vec<
     }
 }
 
-// ---------------------------------------------------------------------------------------------
 // What drawing defines, and what names it
 
-/// A `pub fn` of drawing: `module::name` or `module::Type::name`.
 #[derive(Debug)]
 struct Defined {
     module: String,
@@ -540,7 +525,7 @@ struct Defined {
 
 impl Defined {
     fn path(&self) -> String {
-        // A crate root's own (`lib.rs`) are named without a module: `MatchSound::on_events`.
+        // A crate root's own (`lib.rs`) go without a module: `MatchSound::on_events`.
         let module = match self.module.as_str() {
             "" => String::new(),
             m => format!("{m}::"),
@@ -571,8 +556,7 @@ enum Header {
     Item,
 }
 
-/// Walks a file's tokens, calling `each(index, enclosing scopes)` on every token, with the
-/// scopes as they stand at it.
+/// Calls `each(index, enclosing scopes)` on every token.
 fn walk(toks: &[Tok], mut each: impl FnMut(usize, &[Scope])) {
     let mut scopes: Vec<Scope> = Vec::new();
     let mut pending: Option<(Header, i32)> = None;
@@ -630,7 +614,7 @@ fn walk(toks: &[Tok], mut each: impl FnMut(usize, &[Scope])) {
     }
 }
 
-/// The type of an inherent `impl` whose keyword is at `i`; `None` for `impl Trait for T`.
+/// `None` for `impl Trait for T`.
 fn impl_type(toks: &[Tok], i: usize) -> Option<String> {
     let mut j = i + 1;
     let mut angle = 0;
@@ -657,7 +641,6 @@ fn impl_type(toks: &[Tok], i: usize) -> Option<String> {
     ty
 }
 
-/// The `pub fn`s a drawing file defines outside traits, trait impls and function bodies.
 fn defined_in(src: &Source) -> Vec<Defined> {
     let toks = &src.toks;
     let mut out = Vec::new();
@@ -721,18 +704,14 @@ fn defined_in(src: &Source) -> Vec<Defined> {
     out
 }
 
-/// Every name the given sources give to drawing's functions, outside tests and `use` lines.
 #[derive(Default)]
 struct Named {
-    /// `(module, name)`: a free function named through its module or imported.
     free: HashSet<(String, String)>,
-    /// `(Type, name)`: `Type::name` or `Self::name`.
     assoc: HashSet<(String, String)>,
     /// `.name(` on anything.
     called: HashSet<String>,
 }
 
-/// A file's `use` bindings into drawing: local module names, local item names, glob modules.
 #[derive(Default)]
 struct Bindings {
     modules: HashMap<String, String>,
@@ -740,8 +719,7 @@ struct Bindings {
     globs: Vec<String>,
 }
 
-/// A `use` path into drawing, made crate-relative: `drawing::eye::f` from outside,
-/// `crate::eye::f` or `super::eye::f` inside (its files are all children of the root).
+/// Crate-relative; `super::` taken as the root, all drawing's files being its children.
 fn into_drawing<'a>(
     krate: &str,
     path: &'a [String],
@@ -824,8 +802,7 @@ fn record_names(
         if src.in_use[i] || i == 0 {
             return;
         }
-        // Inside drawing's own function of this name: `None` if it is not, else the type of
-        // the `impl` it is in (`None` for a free function). Its own body naming it is no reach.
+        // A function's own body naming it is no reach.
         let own: Option<Option<&str>> = if from_drawing {
             scopes
                 .iter()
@@ -941,8 +918,7 @@ fn record_names(
     });
 }
 
-/// `pub use` re-exports inside drawing: `(re-exporting module, local name)` →
-/// `(defining module, name)`.
+/// `(re-exporting module, local name)` → `(defining module, name)`.
 fn reexports(
     krate: &str,
     drawing: &[Source],
@@ -977,7 +953,6 @@ fn defined(drawing: &[Source]) -> HashSet<String> {
         .collect()
 }
 
-/// The unreached `pub fn`s of drawing: path → where it is defined.
 fn unreached(krate: &str, drawing: &[Source], consumers: &[Source]) -> BTreeMap<String, String> {
     let modules: HashSet<String> = drawing
         .iter()
@@ -1017,7 +992,6 @@ fn unreached(krate: &str, drawing: &[Source], consumers: &[Source]) -> BTreeMap<
     out
 }
 
-// ---------------------------------------------------------------------------------------------
 // The reading itself, on small sources
 
 #[cfg(test)]

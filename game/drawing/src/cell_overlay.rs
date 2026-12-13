@@ -1,6 +1,4 @@
-//! The ship's cells over the observer's view (--observer-cells), a tool, never a player's view:
-//! each cell's box, name, water and trapped air, projected on the CPU into a flat picture in
-//! window pixels (`CellPicture`) for the client's 2D layer, so it needs no shader of its own.
+//! `--observer-cells`: her cells projected on the CPU for the 2D layer, so no shader of its own.
 
 use crate::cell_shapes;
 use glam::{Mat4, Vec2, Vec3, Vec4};
@@ -11,7 +9,7 @@ use sim::sinking::sea_physics::SeaPhysics;
 use sim::sinking::ship_structure::ShipStructure;
 use sim::vec3::Vec3 as SimVec3;
 
-/// Per `CellKind`, the colour of a cell people walk in; Void's is a void's.
+/// Per `CellKind`.
 pub const KIND_COLOURS: [Vec4; 7] = [
     Vec4::new(0.38, 0.72, 1.0, 1.0),
     Vec4::new(1.0, 0.62, 0.2, 1.0),
@@ -22,13 +20,12 @@ pub const KIND_COLOURS: [Vec4; 7] = [
     Vec4::new(0.4, 0.9, 0.9, 1.0),
 ];
 
-/// How far inside its box a cell is drawn, a void's dashes and the gaps between them, in metres.
+/// Metres.
 pub const INSET: f32 = 0.08;
 pub const DASH: f32 = 0.4;
 pub const GAP: f32 = 0.25;
 
-/// An edge's width in pixels; how much a walk-in cell's tint shows, and a void's edges against a
-/// walk-in's.
+/// Pixels.
 pub const EDGE_WIDTH: f32 = 2.0;
 pub const TINT: f32 = 0.1;
 pub const VOID_ALPHA: f32 = 0.75;
@@ -40,8 +37,7 @@ pub const AIR: Vec4 = Vec4::new(0.92, 0.96, 1.0, 0.22);
 /// The outline round a name's letters.
 pub const INK: Vec4 = Vec4::new(0.04, 0.06, 0.09, 1.0);
 
-/// The camera the overlay is drawn through: its view (world to camera, looking down its -z) and
-/// projection matrices, its near plane, and the window's size in pixels.
+/// `view` looks down its -z; `size` in window pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct OverlayCamera {
     pub view: Mat4,
@@ -50,16 +46,16 @@ pub struct OverlayCamera {
     pub size: Vec2,
 }
 
-/// A cell's name on the overlay: its words, where it stands (its middle), its size and colour.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CellLabel {
     pub text: String,
+    /// Its middle.
     pub at: Vec2,
     pub font_size: f32,
     pub colour: Vec4,
 }
 
-/// The overlay as drawn this frame, in the window's pixels from its top left, in order.
+/// In window pixels from the top left, in drawing order.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CellPicture {
     pub fills: Vec<(Vec<Vec2>, Vec4)>,
@@ -74,7 +70,6 @@ pub struct CellOverlay {
     atmosphere: f64,
 }
 
-/// A colour with another alpha.
 fn with_alpha(colour: Vec4, alpha: f32) -> Vec4 {
     Vec4::new(colour.x, colour.y, colour.z, alpha)
 }
@@ -101,8 +96,7 @@ impl CellOverlay {
         }
     }
 
-    /// The cells drawn through a camera, on her transform as drawn (ship to world), their water
-    /// as a pose has it.
+    /// `ship` is her transform as drawn, ship to world.
     pub fn picture(&self, camera: &OverlayCamera, ship: Mat4, pose: &ShipPose) -> CellPicture {
         let mut picture = CellPicture::default();
         for (index, cell) in self.structure.cells.iter().enumerate() {
@@ -196,8 +190,7 @@ impl CellOverlay {
         picture
     }
 
-    /// What stands under a cell's name: its water's depth at its deepest — "full" when it is —,
-    /// and its pocket's pressure over the atmosphere's.
+    /// Under a cell's name: its deepest water, and its pocket's pressure over the atmosphere's.
     pub fn depth(&self, level: f64, pocket: f64, whole: Vec2, reach: Vec2) -> String {
         let mut depth = String::new();
         if level >= whole.y as f64 - CellMap::DRY {
@@ -215,7 +208,6 @@ impl CellOverlay {
         depth
     }
 
-    /// A cell's box, so far inside its corners, in the world.
     fn corners(low: SimVec3, high: SimVec3, inset: f32, ship: Mat4) -> [Vec3; 8] {
         let (low, high) = (crate::axes::point(low), crate::axes::point(high));
         let mut corners = cell_shapes::corners(low.min(high) + inset, low.max(high) - inset);
@@ -227,7 +219,6 @@ impl CellOverlay {
     }
 }
 
-/// A world polygon filled, what of it lies behind the near plane cut away.
 fn fill(picture: &mut CellPicture, camera: &OverlayCamera, polygon: &[Vec3], colour: Vec4) {
     if polygon.len() < 3 {
         return;
@@ -247,7 +238,6 @@ fn fill(picture: &mut CellPicture, camera: &OverlayCamera, polygon: &[Vec3], col
     picture.fills.push((drawn, colour));
 }
 
-/// A world segment stroked, cut at the near plane.
 fn line(picture: &mut CellPicture, camera: &OverlayCamera, from: Vec3, to: Vec3, colour: Vec4) {
     let seen = [
         camera.view.transform_point3(from),
@@ -262,7 +252,6 @@ fn line(picture: &mut CellPicture, camera: &OverlayCamera, from: Vec3, to: Vec3,
         .push(([on_layer(camera, from), on_layer(camera, to)], colour));
 }
 
-/// A segment in the camera's space cut at its near plane; none when all of it is behind.
 pub fn cut_segment(seen: [Vec3; 2], near: f32) -> Option<[Vec3; 2]> {
     let a = -seen[0].z - near;
     let b = -seen[1].z - near;
@@ -282,7 +271,6 @@ pub fn cut_segment(seen: [Vec3; 2], near: f32) -> Option<[Vec3; 2]> {
     })
 }
 
-/// A world point on the layer, or none behind the camera.
 pub fn project(camera: &OverlayCamera, world: Vec3) -> Option<Vec2> {
     let seen = camera.view.transform_point3(world);
     if -seen.z < camera.near {
@@ -292,7 +280,6 @@ pub fn project(camera: &OverlayCamera, world: Vec3) -> Option<Vec2> {
     Some(on_layer(camera, seen))
 }
 
-/// A point of the camera's space on the layer, in its pixels from its top left.
 fn on_layer(camera: &OverlayCamera, seen: Vec3) -> Vec2 {
     let clip = camera.projection.project_point3(seen);
     Vec2::new(
@@ -393,7 +380,7 @@ mod tests {
         );
     }
 
-    /// A right-handed perspective, looking down -z, into OpenGL's clip space.
+    /// Right-handed, looking down -z, into OpenGL's clip space.
     fn perspective(fov_y: f32, near: f32, far: f32) -> Mat4 {
         let f = 1.0 / (fov_y * 0.5).tan();
         Mat4::from_cols(

@@ -1,6 +1,4 @@
-//! The match thread's half of her sinking (ADR 0007): her plan read off her schedule at the
-//! first step, and each step's cues put on the piece they play on, all that asks her
-//! `SinkSchedule` (one thread at a time). Published under a mutex held only to append and swap.
+//! The match thread's half of her sinking (ADR 0007): all that asks her `SinkSchedule`.
 
 use super::plan::{Bergs, SinkingPlan};
 use super::{Played, Shared, Step};
@@ -15,13 +13,12 @@ use sim::sink_schedule::SinkSchedule;
 use sim::snapshot_field::{SnapValue, Snapshot};
 use std::sync::Arc;
 
-/// The atmosphere's pressure as metres of sea (Unity's 10), for the gash's planner.
+/// The atmosphere's pressure in metres of sea (Unity's 10).
 pub const ATMOSPHERE: f64 = 10.0;
 
-/// Steps kept for the window at most: one that stops taking them (minimised) drops the oldest.
+/// A window that stops taking steps (minimised) drops the oldest past this.
 pub const MAX_STEPS: usize = 90;
 
-/// The match thread's half: plans each step's cues.
 pub struct SinkingTick {
     pub(super) config: Arc<MatchConfig>,
     pub(super) shared: Arc<Shared>,
@@ -31,8 +28,7 @@ pub struct SinkingTick {
 }
 
 impl SinkingTick {
-    /// After each step of the match, on its thread: the snapshots either side of the step
-    /// (`MatchLoop::then` and `now`) and the events it raised.
+    /// `previous` and `current` are `MatchLoop::then` and `now`.
     pub fn on_tick(&mut self, previous: &Seen, current: &Seen, events: &[SimEvent]) {
         let schedule = self.config.schedule();
         let config = &self.config;
@@ -90,14 +86,13 @@ impl SinkingTick {
         }
     }
 
-    /// The plan read off her schedule, once the first step has been told.
+    /// None before the first step.
     pub fn plan(&self) -> Option<&Arc<SinkingPlan>> {
         self.plan.as_ref()
     }
 }
 
-/// The piece a cue plays on under a pose (`fx_pieces::of`): her whole ship's for a hull that
-/// never parts.
+/// Her whole ship's piece for a hull that never parts.
 fn piece_of(
     cue: &drawing::fx_cue::FxCue,
     pose: &ShipPose,
@@ -110,7 +105,6 @@ fn piece_of(
     fx_pieces::of(cue, pose, schedule, seats)
 }
 
-/// A snapshot's seats' entries.
 fn seats_of(snapshot: &Snapshot) -> Option<Arc<Vec<Arc<Snapshot>>>> {
     match snapshot.get("seats") {
         Some(SnapValue::Records(records)) => Some(Arc::clone(records)),

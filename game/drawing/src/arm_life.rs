@@ -1,6 +1,4 @@
-//! What keeps a seat's own arms alive between their poses: springs they ride on, and the curves
-//! a move's pose comes in by. The springs are critically damped and stepped at a fixed STEP, so
-//! frame length never changes them; no wall clock, nothing random. Presentation only.
+//! A seat's own arms kept alive between poses; springs stepped at a fixed STEP, frame-rate free.
 
 use crate::arm_move::ArmMove;
 use glam::{Quat, Vec3};
@@ -9,47 +7,40 @@ use sim::snapshot_field::{field, Snapshot};
 use std::f32::consts::TAU;
 use std::ops::{Add, Mul, Sub};
 
-/// Seconds of one step of the springs.
+/// Seconds.
 pub const STEP: f32 = 1.0 / 240.0;
 
-/// The most steps one frame takes: a stall is not a leap.
+/// A stall is not a leap.
 pub(crate) const MOST_STEPS: u32 = 60;
 
-/// How fast each spring comes to rest, its angular frequency in radians a second: the trail
-/// behind the eye, a jolt, and the heave with her deck.
+/// Angular frequencies, radians a second.
 pub(crate) const LOOK_SPRING: f32 = 18.0;
 pub(crate) const JOLT_SPRING: f32 = 11.0;
 pub(crate) const HEAVE_SPRING: f32 = 4.0;
 
-/// The most degrees the arms trail the eye.
+/// Degrees.
 pub(crate) const MOST_LAG: f32 = 5.0;
 
-/// Landing: metres a second the arms are sent down for each metre a second the body fell at, the
-/// fall counted to at most LAND_FASTEST, and at least LAND_SLOWEST for a step down. A jump's
-/// landing (6 m/s) dips them about 12 mm.
+/// m/s down per m/s fallen, the fall clamped between these: a jump's landing (6 m/s) dips ~12 mm.
 pub(crate) const LAND_JOLT: f32 = 0.06;
 pub(crate) const LAND_FASTEST: f32 = 10.0;
 pub(crate) const LAND_SLOWEST: f32 = 1.5;
 
-/// Taking a hit: the arms sent down and back toward the eye (metres a second), a stagger's
-/// so many times harder, and rocked so many degrees a second one way or the other.
+/// m/s down and back toward the eye; HIT_ROCK in degrees a second.
 pub(crate) const HIT_JOLT: Vec3 = Vec3::new(0.0, -0.25, -0.4);
 pub(crate) const STAGGER_JOLT: f32 = 1.6;
 pub(crate) const HIT_ROCK: f32 = 14.0;
 
-/// The arms with her deck as she heels: metres toward her low side per radian of the deck's
-/// lean, as seen from the eye, and the share of its lean they roll with; the most of each.
+/// Metres toward her low side per radian of lean, and the share of it rolled with; the most.
 pub(crate) const HEEL_SHIFT: f32 = 0.04;
 pub(crate) const HEEL_MOST_SHIFT: f32 = 0.015;
 pub(crate) const HEEL_ROLL: f32 = 0.25;
 pub(crate) const HEEL_MOST_ROLL: f32 = 4.0;
 
-/// How far each hand drifts on its own at rest, metres of the pose (drawn squashed), up and
-/// ahead; and the drift clocks' rates, in cycles a second, before a seat's own share of them.
+/// Metres of the pose (drawn squashed), up and ahead; clocks in cycles a second.
 pub(crate) const DRIFT: Vec3 = Vec3::new(0.0, 0.004, 0.0025);
 pub(crate) const DRIFT_HZ: [f32; 4] = [0.27, 0.19, 0.23, 0.17];
 
-/// What a spring holds: a number or a vector of them.
 pub(crate) trait Springy:
     Copy + Default + Add<Output = Self> + Sub<Output = Self> + Mul<f32, Output = Self>
 {
@@ -60,7 +51,7 @@ impl<T> Springy for T where
 {
 }
 
-/// A critically damped spring: where it is, how fast it goes, and how fast it comes to rest.
+/// Critically damped.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Spring<V> {
     pub value: V,
@@ -69,7 +60,6 @@ pub(crate) struct Spring<V> {
 }
 
 impl<V: Springy> Spring<V> {
-    /// A spring at rest at a place.
     pub fn at(value: V, frequency: f32) -> Spring<V> {
         Spring {
             value,
@@ -78,8 +68,7 @@ impl<V: Springy> Spring<V> {
         }
     }
 
-    /// Moves it on so many seconds toward a target held still meanwhile: exactly, its
-    /// critically damped motion solved, so one long step is as two half ones.
+    /// Solved exactly, so one long step is as two half ones.
     pub fn step(&mut self, target: V, seconds: f32) {
         let w = self.frequency;
         let off = self.value - target;
@@ -89,14 +78,12 @@ impl<V: Springy> Spring<V> {
         self.velocity = (self.velocity - carried * (w * seconds)) * fade;
     }
 
-    /// Sends it off at so much more speed.
     pub fn kick(&mut self, by: V) {
         self.velocity = self.velocity + by;
     }
 }
 
-/// How many steps of STEP a frame of so many seconds takes, what is left over carried to the
-/// next frame; never more than MOST_STEPS, a longer frame's rest dropped.
+/// The rest carried to the next frame; past MOST_STEPS it is dropped.
 pub fn steps(pending: &mut f32, seconds: f32) -> u32 {
     let total = *pending + seconds.max(0.0);
     // A hair's allowance, so 1/30 s is eight steps of 1/240 s however it rounds.
@@ -109,7 +96,7 @@ pub fn steps(pending: &mut f32, seconds: f32) -> u32 {
     whole
 }
 
-/// A share of 0 to 1 from a seat and a number, the same every time.
+/// 0 to 1, deterministic.
 pub(crate) fn seeded(seat: i32, which: u32) -> f32 {
     let mut x = (seat as u32)
         .wrapping_mul(0x9E37_79B9)
@@ -123,21 +110,15 @@ pub(crate) fn seeded(seat: i32, which: u32) -> f32 {
     (x >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// The way a move's pose comes in over the one before, from 0 to 1 of the way.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Ease {
-    /// Slow out of the last pose, quick between, slow into this one.
     InOut,
-    /// Quick out of the last pose, slowing into this one.
     Out,
-    /// Quick out of the last pose, past this one by a little, and back: a strike's
-    /// overshoot and follow-through. The number is how far past (1.7 about a tenth).
+    /// A strike's overshoot and follow-through: how far past (1.7 about a tenth).
     Back(f32),
 }
 
 impl Ease {
-    /// The share of the way at a share of the time: 0 at 0 and 1 at 1, past 1 between for
-    /// `Back`.
     pub fn at(self, t: f32) -> f32 {
         let t = t.clamp(0.0, 1.0);
         match self {
@@ -157,8 +138,7 @@ impl Ease {
     }
 }
 
-/// How a move's pose comes in: its curve and its seconds. The shove is struck fast, past its
-/// reach and back; easing back to rest after it is slow, so it follows through.
+/// The shove struck fast past its reach; rest after it slow, so it follows through.
 pub fn coming(arm_move: ArmMove) -> (Ease, f32) {
     match arm_move {
         ArmMove::Windup => (Ease::InOut, 0.1),
@@ -173,31 +153,26 @@ pub fn coming(arm_move: ArmMove) -> (Ease, f32) {
     }
 }
 
-/// The springs and clocks of a seat's own arms.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ArmLife {
     seat: i32,
     pending: f32,
-    /// The arms' trail behind the eye: a turn, its axis times its angle in radians, in the
-    /// eye's axes.
+    /// The trail behind the eye: a scaled axis in radians, in the eye's axes.
     look: Spring<Vec3>,
-    /// The eye's turn not yet taken by a step, the same way.
+    /// The eye's turn not yet taken by a step.
     turning: Vec3,
-    /// A jolt off their place, metres in the eye's axes.
+    /// Metres in the eye's axes.
     jolt: Spring<Vec3>,
-    /// Their heave with her deck, metres in the eye's axes, and their roll, degrees about the
-    /// eye's forward (a hit's rock too).
     heave: Spring<Vec3>,
+    /// Degrees about the eye's forward (a hit's rock too).
     roll: Spring<f32>,
-    /// Each hand's two drift clocks (left up, left ahead, right up, right ahead), a share of the
-    /// way round.
+    /// Left up, left ahead, right up, right ahead: a share of the way round.
     drift: [f32; 4],
-    /// What the seat's entry last showed: in the air, its last hit's tick, its last stagger's.
+    /// In the air, last hit's tick, last stagger's.
     felt: Option<(bool, i32, i32)>,
 }
 
 impl ArmLife {
-    /// A seat's arms at rest under the eye, its drift clocks where its index puts them.
     pub fn new(seat: i32) -> ArmLife {
         ArmLife {
             seat,
@@ -216,9 +191,7 @@ impl ArmLife {
         self.seat
     }
 
-    /// Feels what the seat's newest entry shows since the last: feet landing (sent down as hard
-    /// as it fell) and a hit taken (down and back, harder for a stagger). The first entry felt
-    /// only sets where it stands.
+    /// Landings and hits since the last entry; the first entry felt only sets where it stands.
     pub(crate) fn feel(&mut self, then: &Snapshot, now: &Snapshot) {
         let body = PlayerBody::from_i32(field(now, "state").as_i32());
         let up = body == Some(PlayerBody::Airborne);
@@ -245,33 +218,29 @@ impl ArmLife {
         self.felt = Some((up, hit_at, staggered_at));
     }
 
-    /// Puts the arms where her deck's up (as the eye's axes have it) has them heaved, at rest:
-    /// as they are first shown, so they do not swing over from upright.
+    /// Heaved at rest as first shown, so they do not swing over from upright.
     pub fn settle(&mut self, deck_up: Vec3) {
         let (shift, roll) = heeled(deck_up);
         self.heave = Spring::at(shift, HEAVE_SPRING);
         self.roll = Spring::at(roll, HEAVE_SPRING);
     }
 
-    /// The feet landing from a fall at so many metres a second.
+    /// `fell` in metres a second.
     pub(crate) fn land(&mut self, fell: f32) {
         let speed = fell.clamp(0.0, LAND_FASTEST) * LAND_JOLT;
         self.jolt.kick(Vec3::new(0.0, -speed, -0.25 * speed));
     }
 
-    /// A hit taken, a stagger or not, rocking the arms to one side (1) or the other (-1).
+    /// `side` 1 or -1.
     pub fn hit(&mut self, staggered: bool, side: f32) {
         let hard = if staggered { STAGGER_JOLT } else { 1.0 };
         self.jolt.kick(HIT_JOLT * hard);
         self.roll.kick(HIT_ROCK * hard * side);
     }
 
-    /// Moves the arms on so many seconds: the eye having turned by a turn since the last frame
-    /// (in its own axes: what takes its axes now to where they were), her deck's up as the
-    /// eye's axes have it now.
+    /// `eye_turned` in the eye's axes: takes its axes now to where they were last frame.
     pub fn advance(&mut self, seconds: f32, eye_turned: Quat, deck_up: Vec3) {
-        // The eye's turn is taken a share at each of the frame's steps, as it turned through
-        // the frame; a frame too short for a step carries it to the next.
+        // A share a step; a frame too short for a step carries it to the next.
         self.turning = (eye_turned * Quat::from_scaled_axis(self.turning))
             .normalize()
             .to_scaled_axis();
@@ -281,8 +250,7 @@ impl ArmLife {
             let share = Quat::from_scaled_axis(self.turning / count as f32);
             self.turning = Vec3::ZERO;
             for _ in 0..count {
-                // Held where they were in the world as the eye turns, then sprung back under
-                // it, never further behind than MOST_LAG.
+                // Held in the world as the eye turns, then sprung back under it.
                 let held = (share * Quat::from_scaled_axis(self.look.value)).normalize();
                 self.look.value = held.to_scaled_axis();
                 self.look.step(Vec3::ZERO, STEP);
@@ -304,23 +272,21 @@ impl ArmLife {
         }
     }
 
-    /// The arms' turn off the eye's: their trail behind it.
     pub fn turn(&self) -> Quat {
         Quat::from_scaled_axis(self.look.value)
     }
 
-    /// The arms' place off their own about the eye, metres in its axes: jolted and heaved.
+    /// Metres in the eye's axes.
     pub fn offset(&self) -> Vec3 {
         self.jolt.value + self.heave.value
     }
 
-    /// The arms' roll about the eye's forward, degrees.
+    /// Degrees.
     pub(crate) fn roll(&self) -> f32 {
         self.roll.value
     }
 
-    /// How far each hand has drifted on its own, left and right, metres of the pose: at rest in
-    /// full, none at a run's pace.
+    /// Left and right: in full at rest, none at a run's pace.
     pub(crate) fn drifted(&self, pace: f32) -> [Vec3; 2] {
         let still = (1.0 - pace).clamp(0.0, 1.0);
         let wave = |clock: f32| (clock * TAU).sin();
@@ -333,7 +299,6 @@ impl ArmLife {
     }
 }
 
-/// A trail no further than MOST_LAG.
 fn trail(turn: Vec3) -> Vec3 {
     let most = MOST_LAG.to_radians();
     let angle = turn.length();
@@ -344,8 +309,7 @@ fn trail(turn: Vec3) -> Vec3 {
     }
 }
 
-/// Where the arms heave to with her deck's up as the eye's axes have it: metres toward the low
-/// side (and ahead, if she is down that way), and degrees rolled with her.
+/// Metres toward the low side (and ahead, if down that way), and degrees rolled with her.
 pub fn heeled(deck_up: Vec3) -> (Vec3, f32) {
     if deck_up.length_squared() < 1e-8 {
         return (Vec3::ZERO, 0.0);
@@ -428,7 +392,6 @@ mod tests {
         assert_eq!(pending, 0.0);
     }
 
-    /// A seat's arms landing hard, hit and on a listing deck, as they are a while on.
     fn lived(frames: usize, seconds: f32) -> ArmLife {
         let mut life = ArmLife::new(3);
         life.land(6.0);

@@ -1,6 +1,4 @@
-//! Her passages and corridors dressed (tools/models/corridors.py): handrails, a lifebelt, fire
-//! buckets, and over each doorway out a plate naming the room beyond in the language played.
-//! Under a head's height everything stands flat on a wall, clear of open leaves. Drawn only.
+//! Her passages and corridors dressed, doorways signed (tools/models/corridors.py). Drawn only.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
@@ -27,23 +25,20 @@ pub(crate) const LIFEBELT: &str = "lifebelt";
 
 const PARTS: [&str; 5] = [RAIL, BRACKET, PLATE, LIFEBELT, BUCKETS];
 
-/// A rail's height over the floor or stair under its foot, how far out of the wall its foot is
-/// looked for, and how far past a stair's end it comes down plumb (Handrail).
+/// Rail height, foot looked for this far out, and comes down plumb past a stair's end (Handrail).
 pub const RAIL_HEIGHT: f64 = 0.92;
 pub(crate) const RAIL_OUT: f64 = 0.065;
 pub const FOOT: f64 = 0.1;
 pub(crate) const DROP: f64 = 0.01;
 
-/// A length of rail shorter than this is not drawn: a stub left between a door's leaf and its
-/// doorway.
+/// A shorter stub, left between a door's leaf and its doorway, is not drawn.
 pub(crate) const SHORTEST_RAIL: f64 = 0.4;
 
 /// A rail stops this far short of its wall's ends, and under this over its floor.
 pub const RAIL_ENDS: f64 = 0.1;
 pub(crate) const RAIL_TOP: f64 = 2.4;
 
-/// A lifebelt's middle over its floor and its radius; the fire buckets' height over their shelf
-/// (MachineryFittings; their reach either side is `wall_dresser::BUCKETS_HALF`).
+/// Buckets' reach either side is `wall_dresser::BUCKETS_HALF` (MachineryFittings).
 pub(crate) const LIFEBELT_HEIGHT: f64 = 1.35;
 pub const LIFEBELT_RADIUS: f64 = 0.34;
 pub const BUCKETS_HIGH: f64 = 0.5;
@@ -51,8 +46,7 @@ pub const BUCKETS_HIGH: f64 = 0.5;
 /// The fire buckets' shelf under their rack's foot (PublicFittings.BucketsFoot).
 pub const BUCKETS_FOOT: f64 = 0.8;
 
-/// A sign: its plate's middle over the floor at most, its height, its margin past its letters;
-/// its letters' em at most and at least, and their ink's lift off the enamel.
+/// SIGN_HEIGHT the plate's middle at most; INK the letters' lift off the enamel.
 pub(crate) const SIGN_HEIGHT: f64 = 2.24;
 pub const PLATE_HIGH: f64 = 0.15;
 pub(crate) const PLATE_MARGIN: f64 = 0.05;
@@ -60,18 +54,17 @@ pub(crate) const EM: f64 = 0.112;
 pub const LEAST_EM: f64 = 0.06;
 pub const INK: f64 = 0.0155;
 
-/// How far a doorway's frame reaches past its opening, at each side and over its head: a plate
-/// wider than the frame has its letters cut by the frame's casing and blocks.
+/// A doorway frame past its opening: a plate wider than it has its letters cut by the casing.
 pub const FRAME_SIDE: f64 = 0.075;
 pub const FRAME_HEAD: f64 = 0.09;
 
-/// The words a name shortened on a plate does not end on.
+/// Words a shortened name does not end on.
 const DANGLING: [&str; 17] = [
     "of", "the", "and", "de", "du", "des", "la", "le", "à", "et", "en", "del", "y", "a", "el",
     "los", "las",
 ];
 
-/// The kinds of room whose doorways are signed (RoomDressing.build).
+/// RoomDressing.build.
 const SIGNED: [RoomKind; 5] = [
     RoomKind::Engine,
     RoomKind::Boiler,
@@ -80,8 +73,7 @@ const SIGNED: [RoomKind; 5] = [
     RoomKind::FirstCorridor,
 ];
 
-/// A sign: the words on it, its plate's middle on its doorway's head in her ship space, the way
-/// into its room, its plate's width and its letters' em; and its doorway.
+/// `centre` on its doorway's head in her ship space, `normal` the way into its room.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sign {
     pub words: String,
@@ -90,8 +82,7 @@ pub struct Sign {
     pub normal: Vec2,
     pub wide: f64,
     pub em: f64,
-    /// Its doorway's width, and the height its head comes down to over the door, in her ship
-    /// space.
+    /// The doorway's width; `head` the height its head comes down to.
     pub opening: f64,
     pub head: f64,
 }
@@ -135,8 +126,6 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// The handrails, lifebelts and fire buckets of a layout's passages and corridors, each with its
-/// place.
 pub fn placements(
     walls: &mut RoomWalls,
     leaves: Option<&[Rect2]>,
@@ -152,8 +141,7 @@ pub fn placements(
     placed
 }
 
-/// A passage's own (RoomDressing._passage): a handrail along each long wall, a lifebelt on the
-/// longest clear of a stair, fire buckets across from it.
+/// Rails on long walls, a lifebelt on the longest clear of a stair, buckets across (RoomDressing).
 fn passage(
     walls: &mut RoomWalls,
     index: usize,
@@ -224,9 +212,7 @@ fn passage(
                 room.floor_height + HEADROOM + BUCKETS_HIGH,
             )
         {
-            // Their shelf at a head's height, as a public room's (PublicFittings.BucketsFoot):
-            // set down at it, the rack stood 0.8 m higher, up through the deck over a low
-            // passage.
+            // Shelf at a head's height, through the deck over a low passage (PublicFittings).
             put(
                 placed,
                 BUCKETS,
@@ -241,9 +227,7 @@ fn passage(
     }
 }
 
-/// A wall's handrail, stop to stop (Handrail.build): a length of rail between each two, cut
-/// where it would rise past RAIL_TOP, on a bracket every metre or nearer; none along a stretch
-/// where a door's leaf lies open against the wall (the Godot game has no leaves).
+/// Handrail.build, but none where a leaf lies open against the wall (Godot has no leaves).
 fn handrail(walls: &RoomWalls, wall: &Wall, placed: &mut Vec<Placed>, leaves: &[(f64, f64)]) {
     let top = wall.floor + RAIL_TOP;
     let mut stops = stops(walls, wall);
@@ -308,9 +292,7 @@ fn handrail(walls: &RoomWalls, wall: &Wall, placed: &mut Vec<Placed>, leaves: &[
     }
 }
 
-/// Where along a wall its rail turns, in order (Handrail.stops): just short of either end, and
-/// where each stair beside it that rises over its floor begins and ends — and, where a stair
-/// ends in a step, DROP past that end, so the rail comes down there plumb.
+/// Wall ends and stair ends, plus DROP past a stair ending in a step: plumb there (Handrail.stops).
 pub fn stops(walls: &RoomWalls, wall: &Wall) -> Vec<f64> {
     let mut stops = vec![wall.from + RAIL_ENDS, wall.to - RAIL_ENDS];
     let probe = wall.rect(wall.from, wall.to, RAIL_OUT + FOOT, RAIL_OUT + FOOT);
@@ -347,8 +329,7 @@ pub fn stops(walls: &RoomWalls, wall: &Wall) -> Vec<f64> {
     stops
 }
 
-/// Where a wall's rail runs at a distance along it, on the wall's face: a hand's height over the
-/// floor, or over a stair under its foot.
+/// On the wall's face, over the floor or a stair under its foot.
 pub fn height(walls: &RoomWalls, wall: &Wall, along: f64) -> Vec3 {
     let at = wall.at(along, 0.0, 0.0);
     let foot = Vec2::new(at.x, at.z) + wall.normal() * (RAIL_OUT + FOOT);
@@ -361,9 +342,7 @@ pub fn height(walls: &RoomWalls, wall: &Wall, along: f64) -> Vec3 {
     Vec3::new(at.x, surface + RAIL_HEIGHT, at.z)
 }
 
-/// Every sign of a layout: one over each doorway out of a signed room, naming the room beyond;
-/// none where a stair comes through under it or no head or deckhead leaves it room. A name too
-/// long for its doorway is lettered smaller down to LEAST_EM, then cut at its first comma.
+/// Over each doorway out of a signed room, naming the room beyond.
 pub fn signs(walls: &mut RoomWalls, font: &SignFont, words: &dyn Fn(&str) -> String) -> Vec<Sign> {
     let mut signs = Vec::new();
     let layout = Arc::clone(walls.layout());
@@ -401,8 +380,7 @@ fn sign_over(
     let middle = (gap.0 + gap.1) * 0.5;
     let inward = -OUTWARD[side];
 
-    // The doorway's head: a wall across its middle from over a door's height up to the plate's
-    // top.
+    // The doorway's head: a wall across its middle from over a door's height to the plate's top.
     let line = room_walls::on_side(room, side, middle, 0.0);
     let mut head: Option<usize> = None;
     for found in walls.near(Rect2::new(line, Vec2::ZERO).grow(WALL_MAX)) {
@@ -428,7 +406,6 @@ fn sign_over(
         return None;
     }
 
-    // Its face toward the room.
     let face = if side.is_multiple_of(2) {
         if inward.y > 0.0 {
             head.area.end().y
@@ -448,8 +425,7 @@ fn sign_over(
         };
     let at = room_walls::on_side(room, side, middle, depth + 0.002);
 
-    // Lettered to fit over its doorway's frame and no wider: the name cut at its first comma if
-    // it will not go, then word by word from its end; a word that will not go, none.
+    // No wider than its doorway's frame.
     let room_for = (gap.1 - gap.0) + 2.0 * FRAME_SIDE - 2.0 * PLATE_MARGIN;
     let text = fitted(font, &text, room_for);
     if text.is_empty() {
@@ -484,9 +460,7 @@ fn sign_over(
     })
 }
 
-/// A name as it goes on a plate so wide at no less than the least em: whole, else up to its
-/// first comma, else without its last words (and never ending on "of" or "de"); empty when not
-/// even its first word goes.
+/// At LEAST_EM: whole, else to its first comma, else last words dropped; empty if none goes.
 pub fn fitted(font: &SignFont, text: &str, room_for: f64) -> String {
     let goes = |words: &str| font.width(words) as f64 * LEAST_EM <= room_for;
     if goes(text) {
@@ -507,8 +481,6 @@ pub fn fitted(font: &SignFont, text: &str, room_for: f64) -> String {
     words.join(" ")
 }
 
-/// A sign's letters on its plate: a quad to each glyph, centred on it, its capitals' middle at
-/// the plate's.
 fn letter(fittings: &mut Fittings, font: &SignFont, sign: &Sign, right: Vec2, inside: bool) {
     let across = way(right);
     let normal = way(sign.normal);
@@ -526,7 +498,6 @@ fn letter(fittings: &mut Fittings, font: &SignFont, sign: &Sign, right: Vec2, in
     );
 }
 
-/// Where along a wall a door's leaf lies open against it on its floor, a little grown.
 fn leaves_along(
     wall: &Wall,
     leaves: Option<&[Rect2]>,

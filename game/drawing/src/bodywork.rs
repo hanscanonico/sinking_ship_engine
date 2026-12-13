@@ -1,6 +1,4 @@
-//! A piece of her body worked out and not yet made a mesh: its faces out of doors, and indoors
-//! in the builder's indoor builder (ADR 0004). Pure arithmetic shared out in runs (BodyRun) on
-//! the caller's workers (`Spread`); only the meshes are uploaded on the main thread.
+//! Her body worked out in runs on the caller's workers (ADR 0004); only uploads are main-thread.
 
 use crate::body_run::{self, BodyRun};
 use crate::mesh_builder::MeshBuilder;
@@ -8,19 +6,15 @@ use crate::ship_drawing::{self, BodyFrame, BodyScope, Sorting, PAINTS};
 use sim::ship_layout::ShipLayout;
 use std::sync::{Arc, Mutex};
 
-/// What runs a count of works, each given its number, however it likes, and returns once all
-/// are done: one after another, or on workers at once.
+/// Runs a count of works, each given its number, and returns once all are done.
 pub type Spread<'a> = &'a (dyn Fn(usize, &(dyn Fn(usize) + Sync)) + Sync);
 
-/// Works run one after another on this thread.
 pub fn serial(count: usize, work: &(dyn Fn(usize) + Sync)) {
     for index in 0..count {
         work(index);
     }
 }
 
-/// Works run on as many threads as the machine has, this one among them, each taking the next
-/// as it is free.
 pub fn threads(count: usize, work: &(dyn Fn(usize) + Sync)) {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let width = std::thread::available_parallelism()
@@ -43,21 +37,18 @@ pub fn threads(count: usize, work: &(dyn Fn(usize) + Sync)) {
 }
 
 pub struct Bodywork {
-    /// Her faces out of doors, and in its `indoor` builder those looking into her.
+    /// Its `indoor` builder holds the faces looking into her.
     pub open: MeshBuilder,
 
-    /// How many sortings drew it (one a worker in Unity): one for a body drawn whole.
+    /// How many sortings drew it (one a worker in Unity).
     pub runs: usize,
 
-    /// Her shell, cells, rooms and seams it was worked out over (BodyFrame), or None for a ship
-    /// with no cells: what is drawn apart of her is made over it too (StructureView.Make).
+    /// None for a ship with no cells; what is drawn apart of her is made over it too.
     pub frame: Option<Arc<BodyFrame>>,
 }
 
 impl Bodywork {
-    /// A piece's body worked out, in the runs given or BodyRun's: each worker takes the dearest
-    /// run left as it is free, so the last to finish is short, and draws it with a sorting taken
-    /// from a pool (Sorting) and handed back as it ends.
+    /// The dearest run left goes to each free worker, so the last to finish is short.
     pub fn of(
         layout: &Arc<ShipLayout>,
         scope: BodyScope,
@@ -85,7 +76,7 @@ impl Bodywork {
             return made;
         }
 
-        // The dearest first; of two as dear, the earlier in Body's order.
+        // Of two as dear, the earlier in Body's order.
         let mut order: Vec<usize> = (0..runs.len()).collect();
         order.sort_by(|&one, &other| {
             runs[other]
@@ -94,8 +85,6 @@ impl Bodywork {
                 .then(one.cmp(&other))
         });
 
-        // Each run read off the same layout and frame, which nothing changes, into builders of
-        // its own; each sorting a worker's at a time.
         let drawn: Vec<Mutex<Option<MeshBuilder>>> =
             runs.iter().map(|_| Mutex::new(None)).collect();
         let sortings: Mutex<Vec<Sorting>> = Mutex::new(Vec::new());
@@ -125,8 +114,6 @@ impl Bodywork {
             *drawn[run].lock().expect("drawn") = Some(part);
         });
 
-        // Each run's builders let go as soon as they are appended, the joined ones given their
-        // room at once.
         let mut parts: Vec<MeshBuilder> = drawn
             .into_iter()
             .map(|part| part.into_inner().expect("drawn").expect("every run drawn"))
@@ -147,8 +134,7 @@ impl Bodywork {
         made
     }
 
-    /// Its builder, its indoor builder in it, with nothing set to sort what is drawn into it
-    /// after: what the client uploads.
+    /// With nothing set to sort what is drawn into it after: what the client uploads.
     pub fn builder(self) -> MeshBuilder {
         let mut open = self.open;
         open.clear_modes();

@@ -1,6 +1,4 @@
-//! What her sinking will draw, read once off her schedule on the match thread (which alone asks
-//! it): her pieces, what is drawn apart, the decks that collapse, her fires and the iceberg.
-//! Plain data once made: the window thread reads it, never the schedule.
+//! What her sinking draws, read once off her schedule on the match thread, which alone asks it.
 
 use drawing::deck_wreck;
 use drawing::drawn_apart::DrawnApart;
@@ -29,61 +27,50 @@ use std::sync::Arc;
 /// A deck the schedule collapses (StructureView's `Deck`), in her whole layout.
 #[derive(Clone, Debug)]
 pub struct DeckPlan {
-    /// Its number among her platforms, and the platform.
     pub index: usize,
     pub platform: ShipPlatform,
     /// The height of the floor it lands on (`deck_wreck::floor_beneath`).
     pub floor: f64,
-    /// The tick it gives way.
     pub at: i32,
-    /// Where its middle lies along her: the piece it hangs under once she parts.
+    /// Along her: the piece it hangs under once she parts.
     pub middle: f64,
 }
 
-/// The iceberg's models by name (`iceberg_planner::BERGS`, `GROWLERS`), read off
-/// `assets/models/icebergs.glb`.
+/// By name (`iceberg_planner::BERGS`, `GROWLERS`).
 pub type Bergs = BTreeMap<String, Model>;
 
-/// What her sinking draws, as her schedule has it.
 pub struct SinkingPlan {
-    /// The match's seed: the particles' stream is seeded from it.
+    /// Seeds the particles' stream.
     pub seed: u64,
-    /// Per piece of her, the whole ship first, its stretch along her (x from, x to).
+    /// Per piece, the whole ship first: x from, x to.
     pub spans: Vec<Vec2>,
-    /// Per piece, its layout as her drawing cuts it; the first hers.
     pub layouts: Vec<Arc<ShipLayout>>,
-    /// Per piece, what of it is left out of its body: the decks that collapse and the funnels
-    /// that fall (the funnels that never fall stay in her body).
+    /// Per piece, the collapsing decks and falling funnels left out of its body.
     pub apart: Vec<DrawnApart>,
-    /// The decks that collapse, in her layout's order.
     pub decks: Vec<DeckPlan>,
-    /// Her furnaces' fires, ship space (`furnaces::fires`).
+    /// Ship space (`furnaces::fires`).
     pub fires: Vec<Fire>,
-    /// The berg she strikes; none without a hit or the models.
+    /// None without a hit or the models.
     pub iceberg: Option<Arc<Iceberg>>,
-    /// Per piece, what her water inside it is drawn from (`water`); none for a layout without
-    /// a structure.
+    /// Per piece; none for a layout without a structure.
     pub waters: Vec<Option<WaterOf>>,
-    /// Her funnels that fall, in her layout's order of blockers.
     pub funnels: Vec<FunnelPlan>,
-    /// Where her whole ship stands, tick by tick (`crate::afloat`, ADR 0048).
+    /// `crate::afloat`, ADR 0048.
     pub track: Track,
 }
 
-/// Her whole ship's place in the world every TRACK_EVERY ticks from the match's first tick to
-/// her end (ADR 0048): how she moves through the water and where the sea has stood on her, read
-/// on the window thread without the schedule. Empty for a ship whose schedule has no end.
+/// Her place every TRACK_EVERY ticks to her end, read without the schedule (ADR 0048).
 #[derive(Clone, Debug, Default)]
 pub struct Track {
     pub every: i32,
     pub places: Vec<(DVec3, DQuat)>,
 }
 
-/// Ticks between two places of her track: half a second.
+/// Half a second.
 pub const TRACK_EVERY: i32 = 15;
 
 impl Track {
-    /// Off her schedule: each place as `placed_at` has it (the timeline alone), else her pose.
+    /// Each place as `placed_at` has it (the timeline alone), else her pose.
     pub fn of(schedule: &SinkSchedule) -> Track {
         let end = schedule.end_tick();
         if end < 0 {
@@ -104,8 +91,7 @@ impl Track {
         }
     }
 
-    /// Her place at a fractional tick, between the two about it (held at her track's ends);
-    /// none for an empty track.
+    /// Her place at a fractional tick, held at her track's ends.
     pub fn at(&self, tick: f64) -> Option<(DVec3, DQuat)> {
         let last = self.places.len().checked_sub(1)?;
         let s = (tick / self.every.max(1) as f64).clamp(0.0, last as f64);
@@ -118,23 +104,18 @@ impl Track {
     }
 }
 
-/// A funnel of hers the schedule fells (StructureView's `Funnel`): drawn apart from her body,
-/// its casing below where it breaks off standing, the rest turned about its rim there as its
-/// fall has it (`scene::funnel_turned`).
+/// A felled funnel (StructureView's `Funnel`): standing below `foot`, turned about it above.
 #[derive(Clone, Debug)]
 pub struct FunnelPlan {
-    /// Its blocker in her layout.
     pub blocker: usize,
     pub fall: FunnelFall,
-    /// How high it breaks off (`FunnelRest::breaks_at`, held to its blocker), and how far over
-    /// it comes to rest, in degrees (`FunnelRest::resting`).
+    /// `FunnelRest::breaks_at`, held to its blocker.
     pub foot: f64,
+    /// Degrees (`FunnelRest::resting`).
     pub rest: f64,
 }
 
-/// What a piece's water, pours and pockets are drawn from: its layout, its shell as drawn, the
-/// openings water and air pass (`AirVents::kept` for a piece), and what its currents are made
-/// of (`Currents::of_piece`, ADR 0055).
+/// What a piece's water, pours and pockets are drawn from (`Currents::of_piece`, ADR 0055).
 pub struct WaterOf {
     pub layout: Arc<ShipLayout>,
     pub shell: Arc<HullShape>,
@@ -146,7 +127,7 @@ pub struct WaterOf {
 }
 
 impl SinkingPlan {
-    /// Her plan, from her config and her schedule: on the thread that asks the schedule.
+    /// On the thread that asks the schedule.
     pub fn of(config: &MatchConfig, schedule: &SinkSchedule, bergs: Option<&Bergs>) -> Self {
         let layout = &config.ship;
         let count = schedule.piece_count().max(1);
@@ -182,8 +163,7 @@ impl SinkingPlan {
                 }
             })
             .collect();
-        // Her funnels the schedule fells are drawn apart (StructureView); the rest stay in
-        // her body.
+        // Felled funnels are drawn apart (StructureView); the rest stay in her body.
         let whole = DrawnApart::of(layout, Some(schedule));
         let ending = schedule.pose_at(schedule.end_tick());
         let funnels: Vec<FunnelPlan> = whole
@@ -282,19 +262,16 @@ impl SinkingPlan {
         }
     }
 
-    /// How many pieces of her there are, the whole ship first.
     pub fn pieces(&self) -> usize {
         self.layouts.len()
     }
 
-    /// Whether her body must be drawn by pieces of her own (`bodies`): she parts, or a deck of
-    /// hers collapses and is left out of it. Otherwise the body the client drew at load is hers.
+    /// Otherwise the body the client drew at load is hers.
     pub fn redraws_body(&self) -> bool {
         self.pieces() > 1 || !self.decks.is_empty() || !self.funnels.is_empty()
     }
 
-    /// Of the pieces standing, aft to fore, the one an x along her lies on (`fx_pieces::along`
-    /// over the spans kept here): the last that begins at or aft of it.
+    /// Of the pieces standing, aft to fore, the last beginning at or aft of x (`fx_pieces::along`).
     pub fn along(&self, standing: &[i32], x: f64) -> i32 {
         for at in (1..standing.len()).rev() {
             let span = self.spans.get(standing[at] as usize);
@@ -310,9 +287,7 @@ fn empty_model() -> Model {
     Model::new(Vec::new(), Vec::new())
 }
 
-/// The bergs and growlers of `assets/models/icebergs.glb`, each its triangles' corners and
-/// normals in its own frame (the top node's, which the file leaves unmoved); none where the
-/// file will not read.
+/// Each model in its top node's frame, which the file leaves unmoved.
 pub fn read_bergs(models: &Path) -> Option<Bergs> {
     let model = shoal_asset::load_gltf_meshes(models.join("icebergs.glb")).ok()?;
     let mut corners: BTreeMap<String, (Vec<sim::Vec3>, Vec<sim::Vec3>)> = BTreeMap::new();

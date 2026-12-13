@@ -1,11 +1,8 @@
-//! The berg's and its growlers' paint (ADR 0031, 0049): Shoal's ice over its fresh snow's
-//! white, its strengths `ice_carving`'s. Their meshes carry their curves and lay it out in
-//! metres. Kept apart from `gpu` so `examples/ice_shots.rs` paints its ice as the game does.
+//! Ice paint (ADR 0031, 0049), apart from `gpu` so `examples/ice_shots.rs` paints it the same.
 
 use glam::{Vec3, Vec4};
 use shoal_render::{Ice, MaterialDesc};
 
-/// The ice's material: the berg's, or a growler's (`growler`), whose wet band is its own.
 pub fn ice_look(growler: bool) -> MaterialDesc {
     use drawing::ice_carving::*;
     let [red, green, blue] = ICE_WHITE;

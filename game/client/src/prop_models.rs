@@ -1,8 +1,5 @@
-//! Her loose props drawn as the kit's models: crates, saloon tables and chairs, each turning
-//! [`DRIFT_TURN`] a metre it is moved so slid chairs lie every which way. Each prop is an item
-//! of its parts' shared meshes, placed afresh every frame; a kind no model has stays a box.
+//! Her loose props drawn as the kit's models, placed afresh every frame; a kind with none a box.
 
-// Ported and tested, not drawn yet: her props are `ship_drawing::props`' boxes till wired.
 #![expect(dead_code, reason = "ported and tested, not drawn yet")]
 
 use crate::fitted::layers;
@@ -18,11 +15,9 @@ pub const CRATE: &str = "cargo_crate";
 pub const TABLE: &str = "dining_table";
 pub const CHAIR: &str = "dining_chair";
 
-/// How far a piece turns for every metre it stands from where it stood, in radians
-/// (PropPlacing.DRIFT_TURN).
+/// Radians a metre moved, so slid chairs lie every which way (PropPlacing.DRIFT_TURN).
 pub const DRIFT_TURN: f64 = 0.3;
 
-/// The part a prop of a kind is drawn as, or None for none.
 pub fn part_of(kind: &str) -> Option<&'static str> {
     match kind {
         "cargo" => Some(CRATE),
@@ -32,22 +27,18 @@ pub fn part_of(kind: &str) -> Option<&'static str> {
     }
 }
 
-/// Whether a prop is drawn as a model of the kit: what `ship_drawing::props` asks (`modelled`).
 pub fn modelled(kit: &ModelKit, prop: &ShipProp) -> bool {
     part_of(&prop.kind).is_some_and(|part| kit.has(part))
 }
 
-/// The way a prop faces standing at a point, in her plan, as a turn from her +x toward her +z
-/// in radians.
+/// Radians from her +x toward her +z; odd and even indices drift opposite ways.
 pub fn yaw(prop: &ShipProp, pos: SimVec3, index: usize) -> f64 {
     let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
     let turn = moved * DRIFT_TURN * if index.is_multiple_of(2) { 1.0 } else { -1.0 };
     prop.facing_deg.to_radians() + turn
 }
 
-/// Where a prop's model is set down standing at a point of her ship space: its pivot at the
-/// point, its front the way it faces, scaled from the model's own box to the prop's
-/// (`CRATE_SIDE` of its radius either side, its height up). None for a prop no model draws.
+/// The model's box scaled to `CRATE_SIDE` of the prop's radius either side, its height up.
 pub fn place(kit: &ModelKit, prop: &ShipProp, pos: SimVec3, index: usize) -> Option<Mat4> {
     let part = kit.at(kit.part(part_of(&prop.kind)?)?);
     let size = part.max - part.min;
@@ -69,8 +60,6 @@ pub fn place(kit: &ModelKit, prop: &ShipProp, pos: SimVec3, index: usize) -> Opt
     ))
 }
 
-/// A prop as it stands now: the prop, the point of her ship space it has been moved to, and
-/// its number among her props (which way it drifts as it turns).
 #[derive(Clone, Copy)]
 pub struct PropAt<'p> {
     pub prop: &'p ShipProp,
@@ -78,9 +67,7 @@ pub struct PropAt<'p> {
     pub index: usize,
 }
 
-/// A modelled prop's draw items, in her ship space (the frame lays her pose on them): an item
-/// of each of its part's pieces' shared meshes, inside her or in the open air as told, casting
-/// a shadow.
+/// In her ship space: the frame lays her pose on them.
 pub fn items(
     r: &mut Renderer,
     gpu: &mut KitGpu,
@@ -146,7 +133,7 @@ mod tests {
                 "{kind}: {size}"
             );
             assert!(place.determinant() > 0.0, "{kind} unmirrored");
-            // Facing 90 degrees from her +x toward her +z: its front (the model's +Z) is her +z.
+            // Facing 90 degrees: the model's +Z is her +z.
             let front = place.transform_vector3(Vec3::Z).normalize();
             assert!(front.distance(Vec3::Z) < 1e-5, "{kind} faces {front}");
         }

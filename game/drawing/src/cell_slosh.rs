@@ -1,37 +1,35 @@
-//! Her cells' water swinging as she turns: per cell, the first sloshing mode along and across
-//! her, φ'' + 2ζω φ' + ω² φ = θ'' + 2ζω θ' (φ the surface's tilt, θ hers), tilting the surface
-//! at most `MOST` at a box's end. Presentation only, in ship space; `InnerWater::show` runs it.
+//! Her cells' water sloshing, first mode: φ'' + 2ζω φ' + ω² φ = θ'' + 2ζω θ' (φ its tilt, θ hers).
 
 use crate::maths::GRAVITY_F64 as GRAVITY;
 use sim::aabb::Aabb;
 use sim::sinking::cell_map::CellMap;
 use sim::vec3::Vec3;
 
-/// How damped the first mode is; the furthest it lifts or drops at a box's end, in metres; the
-/// longest a frame may follow the last before its water starts from level again; the most of a
-/// swing's radian one step turns; the least depth its period is reckoned at.
+/// ζ, the first mode's damping ratio.
 pub const DAMPING: f64 = 0.08;
+/// The furthest the sheet lifts or drops at a box's end, in metres.
 pub const MOST: f64 = 0.3;
+/// Seconds a frame may follow the last before its water starts from level again.
 pub const GAP: f64 = 0.5;
+/// The most of a swing's radian one step turns.
 pub(crate) const STEP_MOST: f64 = 0.3;
+/// The least depth a period is reckoned at, in metres.
 pub(crate) const SHALLOWEST: f64 = 0.05;
-/// A hull turning slower than this, in radians a second, leaves water within `REST` radians of
-/// level lying level.
+/// Radians a second: a hull turning slower leaves water within `REST` of level lying level.
 pub(crate) const CALM: f64 = 2e-3;
 pub const REST: f64 = 5e-4;
-/// How far under the ceiling a tilted sheet stays, and over a floor it stood over.
+/// How far under the ceiling a tilted sheet stays, in metres.
 pub const SHOWS: f64 = 0.02;
 pub const CLEAR_OF_FLOOR: f64 = 0.005;
-/// The most steps one frame's swing is worked out in, and the steepest swing drawn, in radians.
 pub(crate) const STEPS_MOST: i32 = 16;
+/// The steepest swing drawn, in radians.
 pub(crate) const STEEPEST: f64 = 1.0;
 /// How long her way laid level must stay of a unit to slosh along.
 pub(crate) const FLAT_LEAST: f64 = 0.3;
 
 pub struct CellSlosh {
     boxes: Vec<Aabb>,
-    /// Per cell, its water's swing against her — along her and how fast, across her and how
-    /// fast, in radians.
+    /// Per cell: along her and how fast, across her and how fast, in radians against her.
     swings: Vec<f64>,
     seconds: f64,
     step: f64,
@@ -68,14 +66,11 @@ impl CellSlosh {
         }
     }
 
-    /// Whether this frame sloshes at all.
     pub fn on(&self) -> bool {
         self.on
     }
 
-    /// Starts a frame: the world's up in her space, the sines of her trim and heel, the match's
-    /// seconds (NaN: nothing sloshes). A frame before the last, or more than `GAP` after it,
-    /// starts every cell's water from level.
+    /// The rises are sines of trim and heel; NaN seconds: nothing sloshes.
     pub fn begin(&mut self, up: Vec3, bow_rise: f64, starboard_rise: f64, seconds: f64) {
         self.on = !seconds.is_nan();
         if !self.on {
@@ -115,9 +110,7 @@ impl CellSlosh {
         self.across = self.flat(Vec3::new(0.0, 0.0, 1.0));
     }
 
-    /// A cell's water's slope this frame, its level standing so high along the world's up over
-    /// her origin: how much higher the sheet stands, along the world's up, for each metre of her
-    /// from the cell's middle — zero where it lies level. Worked out once a frame a cell.
+    /// Metres the sheet rises along the world's up per metre of her from the cell's middle.
     pub fn slope(&mut self, cell: usize, level: f64) -> Vec3 {
         if !self.on || cell * 4 >= self.swings.len() {
             return Vec3::ZERO;
@@ -155,7 +148,6 @@ impl CellSlosh {
         let calm = self.trim_turning.abs() < CALM && self.heel_turning.abs() < CALM;
         if along.abs() < REST && across.abs() < REST {
             if calm {
-                // Asleep: level, unswung.
                 self.swings[at..at + 4].copy_from_slice(&[-self.trim, 0.0, -self.heel, 0.0]);
             }
 
@@ -167,7 +159,7 @@ impl CellSlosh {
         slope * self.room(aabb, level, slope)
     }
 
-    /// How much of a slope a cell's water at a level may take, 0…1.
+    /// How much of a slope a cell's water at a level may take, 0..1.
     fn room(&self, aabb: Aabb, level: f64, slope: Vec3) -> f64 {
         let mut room: f64 = 1.0;
         let end = aabb.end();
@@ -207,8 +199,7 @@ impl CellSlosh {
         room
     }
 
-    /// A way of hers laid level with the world, a unit long; none where she stands too near on
-    /// end, or on her side.
+    /// A way of hers laid level, a unit long; zero where she stands near on end or on her side.
     fn flat(&self, direction: Vec3) -> Vec3 {
         let flat = direction - self.up * direction.dot(self.up);
         let length = flat.length();
@@ -220,8 +211,7 @@ impl CellSlosh {
     }
 }
 
-/// The first sloshing mode's angular frequency, in radians a second, of water so deep in a box
-/// so long: ω² = (π g / L) · tanh(π h / L).
+/// The first mode's angular frequency, radians a second: ω² = (π g / L) · tanh(π h / L).
 pub fn omega_of(length: f64, depth: f64) -> f64 {
     if length <= 0.0 || depth <= 0.0 {
         return 0.0;
@@ -231,9 +221,7 @@ pub fn omega_of(length: f64, depth: f64) -> f64 {
     (GRAVITY * wave * (wave * depth).tanh()).sqrt()
 }
 
-/// A swing — its angle against her and how fast it turns — so many seconds on, her angle going
-/// from one to another meanwhile, at an angular frequency: semi-implicitly, in steps of at most
-/// `STEP_MOST` of a swing's radian.
+/// A swing `step` seconds on, her angle going `was` to `angle`: semi-implicit Euler.
 pub fn swung(
     mut against: f64,
     mut turning: f64,

@@ -1,5 +1,4 @@
-//! GashFx's grains as Shoal's sprites (ADR 0011): each look's picture loaded once, each sprite a
-//! card lit by both layers (inside her, her layer alone), its colour's alpha times its fade.
+//! GashFx's grains as Shoal's sprites (ADR 0011).
 
 use drawing::sprites::{Sprite as Grain, SpriteLook};
 #[cfg(any(test, feature = "dev"))]
@@ -11,7 +10,6 @@ use std::collections::HashMap;
 /// Every look's picture on the GPU, by its path under `assets/`.
 pub struct Spray {
     pictures: HashMap<&'static str, TextureHandle>,
-    /// This frame's cards.
     cards: Vec<Sprite>,
 }
 
@@ -33,7 +31,6 @@ const LOOKS: [SpriteLook; 14] = [
 ];
 
 impl Spray {
-    /// Loads each look's picture (sRGB, with mips).
     pub fn new(r: &mut Renderer) -> Result<Self, String> {
         let mut pictures = HashMap::new();
         for look in LOOKS {
@@ -57,7 +54,6 @@ impl Spray {
         })
     }
 
-    /// The grains as cards, handed to the renderer for the next frame.
     pub fn show(&mut self, r: &mut Renderer, grains: &[Grain]) {
         self.cards.clear();
         self.cards.extend(
@@ -69,8 +65,7 @@ impl Spray {
     }
 }
 
-/// The bracing scuffs' picture over the brace's arc the rules (`data/rules`) give: RGBA, sRGB,
-/// straight alpha, row 0 toward the brace's back.
+/// The bracing scuffs' picture over the rules' brace arc: straight alpha, row 0 at its back.
 fn scuffs(r: &mut Renderer) -> Result<TextureHandle, String> {
     use drawing::brawl_marks::{picture, PICTURE_SIZE};
     let rules = sim::match_rules::MatchRules::load(
@@ -86,7 +81,6 @@ fn scuffs(r: &mut Renderer) -> Result<TextureHandle, String> {
     Ok(r.add_texture_rgba8(size, size, &pixels, true))
 }
 
-/// A grain as a card showing `picture`.
 pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
     let shape = match (g.stretch, g.lying) {
         (Some(along), _) => SpriteShape::Stretched(along),
@@ -102,8 +96,7 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         size: g.size,
         rotation: g.rotation,
         colour: Vec4::new(g.colour.x, g.colour.y, g.colour.z, g.colour.w * g.fade),
-        // A charge's spark glows in its own colour, as bright as its colour has it (in and
-        // out of her: it is its own light).
+        // A spark glows in its own colour, inside her too: it is its own light.
         glow: match g.look {
             SpriteLook::Spark => g.colour.truncate() * (g.colour.w * g.fade),
             look => look.glow(g.inside),
@@ -119,7 +112,6 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
     }
 }
 
-/// GashFx's foam lying on the sea as the ocean's patch.
 pub fn foam(p: &drawing::sprites::FoamPatch) -> shoal_render::FoamPatch {
     shoal_render::FoamPatch {
         middle: glam::Vec2::new(p.middle.x, p.middle.z),
@@ -130,7 +122,7 @@ pub fn foam(p: &drawing::sprites::FoamPatch) -> shoal_render::FoamPatch {
     }
 }
 
-/// Every look in a row before the eye, a few of each — to see the pass (`--shot … --spray`).
+/// Every look in a row before the eye, to see the pass (`--shot … --spray`).
 #[cfg(feature = "dev")]
 pub fn sampler(camera: &shoal_render::Camera) -> Vec<Grain> {
     let ahead = camera.forward();
@@ -226,8 +218,6 @@ mod tests {
         }
     }
 
-    /// The scuffs' picture is baked rather than read: as wide as the brace's arc the rules give,
-    /// clear at its back corners, dust somewhere in it.
     #[test]
     fn the_scuffs_picture_is_baked_over_the_rules_brace_arc() {
         use drawing::brawl_marks::{picture, PICTURE_SIZE};

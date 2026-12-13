@@ -1,6 +1,4 @@
-//! What swings aboard her (`drawing::hinge_swing`, `drawing::lamp_hang`): door leaves, boats on
-//! their falls and hanging lamps, each turned as her motion pulls it. Only what stands within
-//! NEAR of the eye swings; the rest hangs where its pull would bring it, HUNG_A_FRAME a frame.
+//! What swings aboard her as her motion pulls it; only what is NEAR the eye swings each frame.
 
 use drawing::far_cull;
 use drawing::her_motion::HerMotion;
@@ -11,35 +9,30 @@ use glam::{Mat4, Quat, Vec3};
 use shoal_render::{DrawItem, MaterialHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
 use std::collections::BTreeMap;
 
-/// How far from the eye, in metres of her ship space, a hinged thing is swung.
+/// Metres of her ship space from the eye.
 pub const NEAR: f32 = 25.0;
 pub const NEAR_OPEN: f32 = 80.0;
 
-/// How many hinged things further off are hung still again where their pull brings them each
-/// frame, in turn.
+/// Hinged things further off hung still again each frame, in turn.
 pub const HUNG_A_FRAME: usize = 48;
 
-/// One hinged thing: its hinge, how it swings, whether it was swung last frame, its turn as
-/// drawn, and whether it stands in her rooms.
 struct Hung {
     hinge: Hinge,
     swing: Swing,
+    /// Swung last frame.
     near: bool,
     turned: Mat4,
     indoors: bool,
 }
 
-/// A drawn item of a hanging lamp, in her ship space as it hangs plumb to her deckhead.
+/// In her ship space as it hangs plumb to her deckhead.
 #[derive(Clone, Copy, Debug)]
 pub struct LampItem {
     pub item: DrawItem,
-    /// Where it glows, its materials dark, on her emergency power and on her generator (by
-    /// `Power`'s number).
+    /// Dark, emergency, generator (by `Power`'s number).
     pub glows: Option<[MaterialHandle; 3]>,
 }
 
-/// One hanging lamp: how it hangs, how it swings, whether it was swung last frame, and its turn
-/// as drawn.
 struct Pendulum {
     pendant: Pendant,
     swing: LampSwing,
@@ -49,20 +42,15 @@ struct Pendulum {
 
 pub struct Swinging {
     hung: Vec<Hung>,
-    /// Each item drawn swinging, the hinged thing it is part of, in her ship space as set down.
     items: Vec<(usize, DrawItem)>,
     clock: Clock,
-    /// Her motion, piece by piece; the tick it was last told; still, for a piece never told.
     motions: Vec<HerMotion>,
     told: Option<i32>,
+    /// For a piece never told.
     still: HerMotion,
-    /// The next of those further off to be hung again.
     cursor: usize,
-    /// This frame: the piece each hinged thing stands on, and its matrix as drawn, turned.
     on: Vec<usize>,
     placed: Vec<Option<Mat4>>,
-    /// Her hanging lamps, their items, each by its lamp's index; the next of those further off
-    /// to be hung again; this frame, the piece each hangs on and its matrix as drawn, turned.
     lamps: Vec<Pendulum>,
     lamp_items: Vec<(usize, LampItem)>,
     by_lamp: BTreeMap<usize, usize>,
@@ -71,19 +59,15 @@ pub struct Swinging {
     lamp_placed: Vec<Option<Mat4>>,
 }
 
-/// Her frame as drawn this frame, for what swings aboard her.
 pub struct Her<'a> {
-    /// The time of the match drawn, in seconds; None outside a match.
+    /// None outside a match.
     pub seconds: Option<f64>,
-    /// Her whole ship's matrix (ship space to the world), which the eye is taken into her by.
     pub ship: Mat4,
-    /// Each piece's matrix as drawn, by its number (her whole ship's alone until she parts).
+    /// By piece number (her whole ship's alone until she parts).
     pub pieces: &'a [Mat4],
-    /// The piece standing at an x along her.
     pub piece_of: &'a dyn Fn(f32) -> usize,
-    /// The eye, in the world.
     pub eye: Vec3,
-    /// The power each of her lamps is shown on now, by its index (`Power`'s number).
+    /// The power each lamp is shown on now (`Power`'s number).
     pub glow: &'a dyn Fn(usize) -> usize,
 }
 
@@ -94,8 +78,7 @@ impl Her<'_> {
 }
 
 impl Swinging {
-    /// Her hinged fittings, each item with its hinge (`Fitted::hinged`): items of one hinge are
-    /// one thing.
+    /// Items of one hinge pin are one thing.
     pub fn new(hinged: Vec<(Hinge, DrawItem)>) -> Swinging {
         let mut by_pin: BTreeMap<[u32; 3], usize> = BTreeMap::new();
         let mut hung = Vec::new();
@@ -136,8 +119,6 @@ impl Swinging {
         }
     }
 
-    /// Her hanging lamps (`lamp_hang::pendants`) swung too, each item with the one it is part
-    /// of, by its place among them.
     pub fn with_lamps(mut self, pendants: Vec<Pendant>, items: Vec<(usize, LampItem)>) -> Self {
         self.by_lamp = pendants
             .iter()
@@ -157,7 +138,7 @@ impl Swinging {
         self
     }
 
-    /// How many lamps hang to swing, and how many are swung now.
+    /// All, and those swung now.
     #[cfg(any(test, feature = "dev"))]
     pub fn lamp_counts(&self) -> (usize, usize) {
         (
@@ -166,21 +147,17 @@ impl Swinging {
         )
     }
 
-    /// Where a lamp of hers (by its index) is lit as it hangs now, in the space of the piece of
-    /// her it hangs on, and its turn off plumb to her deckhead; None for one that does not hang.
+    /// In its piece's space, and its turn off plumb to her deckhead.
     pub fn lamp(&self, lamp: usize) -> Option<(Vec3, Quat)> {
         let hung = &self.lamps[*self.by_lamp.get(&lamp)?];
         Some((hung.pendant.light_at(hung.turn), hung.turn))
     }
 
-    /// How many things swing on their hinges, and how many are swung now.
     #[cfg(any(test, feature = "dev"))]
     pub fn counts(&self) -> (usize, usize) {
         (self.hung.len(), self.hung.iter().filter(|h| h.near).count())
     }
 
-    /// Her pieces at a tick of the match: each one's matrix, by its number. The same tick again
-    /// tells nothing new.
     pub fn tick(&mut self, tick: i32, seconds: f64, pieces: &[Mat4]) {
         if self.told == Some(tick) {
             return;
@@ -195,8 +172,6 @@ impl Swinging {
         }
     }
 
-    /// Swings what is near the eye on to the time drawn, hangs a few further off still again,
-    /// and draws what is in reach into `out`.
     pub fn drawn(&mut self, her: &Her, out: &mut Vec<DrawItem>) {
         if self.hung.is_empty() && self.lamps.is_empty() {
             return;
@@ -248,7 +223,6 @@ impl Swinging {
             hung.turned = hung.hinge.turned(hung.swing.angle);
         }
 
-        // Those further off hung still again in turn, a few a frame.
         for _ in 0..count.min(HUNG_A_FRAME) {
             let index = self.cursor;
             self.cursor = (self.cursor + 1) % count;
@@ -280,8 +254,6 @@ impl Swinging {
         }
     }
 
-    /// Swings her hanging lamps near the eye on to the time drawn, hangs a few further off
-    /// plumb again, and draws what is in reach into `out`.
     fn swing_lamps(
         &mut self,
         her: &Her,
@@ -327,7 +299,6 @@ impl Swinging {
             lamp.turn = lamp_hang::turn(lamp.swing.hang());
         }
 
-        // Those further off hung plumb again in turn, a few a frame.
         for _ in 0..count.min(HUNG_A_FRAME) {
             let index = self.lamp_cursor;
             self.lamp_cursor = (self.lamp_cursor + 1) % count;
@@ -373,8 +344,7 @@ mod tests {
     use drawing::hinge_swing;
     use shoal_render::{MaterialHandle, MeshHandle};
 
-    /// A door's leaf lying open along +x from its pin at x, the room toward +z, free to swing
-    /// a quarter turn off its wall: two items (two finishes) of one hinge.
+    /// Open along +x from its pin, the room toward +z: two items (two finishes) of one hinge.
     fn leaf(x: f32) -> Vec<(Hinge, DrawItem)> {
         let pin = Vec3::new(x, 1.0, 0.0);
         let hinge = Hinge::leaf(pin, Vec3::NEG_Y, Vec3::X, 0.0, 0.5, hinge_swing::DOOR);
@@ -450,8 +420,7 @@ mod tests {
         assert!((at - Vec3::new(5.0, 1.0, 0.0)).length() < 1e-5, "{at}");
     }
 
-    /// Chandeliers hung from her deckhead 3 m up at so many x along her, each the fitting of
-    /// the lamp of its number, an item each glowing as that lamp is lit.
+    /// Hung 3 m up, each the fitting of the lamp of its number.
     fn chandeliers(xs: &[f32]) -> Swinging {
         let mut pendants = Vec::new();
         let mut items = Vec::new();
@@ -474,13 +443,11 @@ mod tests {
         Swinging::new(Vec::new()).with_lamps(pendants, items)
     }
 
-    /// Her roll at a time of the match, degrees.
     fn rolled(seconds: f64) -> Mat4 {
         listed(8.0 * (seconds as f32 * 1.7).sin())
     }
 
-    /// A frame of hers rolling, drawn at a time: told her poses to the tick at or after it (a
-    /// frame is drawn between the last two ticks), drawn at the time's.
+    /// Told the tick at or after `seconds`: a frame is drawn between the last two ticks.
     fn rolling(swinging: &mut Swinging, seconds: f64, eye: Vec3) -> Vec<DrawItem> {
         let tick = (seconds * 30.0 - 1e-6).ceil();
         swinging.tick(tick as i32, tick / 30.0, &[rolled(tick / 30.0)]);
@@ -521,7 +488,6 @@ mod tests {
             let (a, turn) = thirty.lamp(0).expect("it hangs");
             let (b, _) = hundred_twenty.lamp(0).expect("it hangs");
             assert!((a - b).length() < 1e-5, "frame {frame}: {a} against {b}");
-            // How far off plumb to the world it hangs as she rolls.
             let world = rolled(seconds).to_scale_rotation_translation().1 * turn;
             most = most.max(
                 (world * Vec3::NEG_Y)
@@ -555,7 +521,6 @@ mod tests {
             );
             assert!(off.y < 0.0);
         }
-        // Drawn as it hangs, glowing as its lamp is lit; the one far off not drawn.
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].material, MaterialHandle::placeholder(10));
         let (light, turn) = swinging.lamp(0).expect("it hangs");
