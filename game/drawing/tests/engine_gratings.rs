@@ -1,5 +1,4 @@
-//! Her machinery's gratings (EngineGratings), held to her data (the gratings' half of Unity's
-//! SteamLinesTests.TheSteamersStokeholdIsPipedAndHerFlatGrated).
+//! Unity's SteamLinesTests.TheSteamersStokeholdIsPipedAndHerFlatGrated, the gratings' half.
 
 use crate::common;
 

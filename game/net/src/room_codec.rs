@@ -1,23 +1,11 @@
-//! The room protocol (SH12; the Unity port's `RoomCodec`), in packets opened as every other
-//! (`WireCodec`): HELLO, CREATE, JOIN, START, WATCH, QUICK, CHOICES and LEAVE from a client;
-//! WELCOME, REFUSED, ROSTER and BEGIN from the server; PING and PONG time the round trip.
-
-// BEGIN carries the match's seed, the client's seat (none for a watcher), the room's choices
-// (ROSTER shows them too), its match hash and the digest of the sinking's timeline, which the
-// client bakes and checks. No TIMELINE goes (ADR 0118): one is read as no message.
-
-// Every packet is read as hostile, the server's too: `decode` answers `None` for anything that
-// is not exactly one message of this protocol and match, text travels as printable ASCII only,
-// and every seat or place a message names is one it has.
+//! The room protocol (SH12; the Unity port's `RoomCodec`); every packet read as hostile.
 
 use crate::room_choices::RoomChoices;
 use crate::room_roster::{Player, RoomRoster};
 use crate::server_rules::ServerRules;
 use crate::wire_codec::{Kind, Reader, WireCodec, Writer};
 
-/// Why the server refused a client something. `Version` to `Timeline` end the connection
-/// (`ends_connection`); the rest leave the client where it was, but `ServerFull` before WELCOME.
-/// `Timeline` is the client's own: the sinking it baked was not what BEGIN's digest said.
+/// `Version` to `Timeline` end the connection; `Timeline` is the client's own, its bake off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(i32)]
 pub enum Refusal {
@@ -30,7 +18,7 @@ pub enum Refusal {
     Flood = 6,
     NotReading = 7,
     Timeline = 8,
-    /// A server holding all the connections it may.
+    /// Sent before WELCOME.
     ServerFull = 9,
     NoRoom = 10,
     RoomFull = 11,
@@ -38,16 +26,14 @@ pub enum Refusal {
     NotHost = 13,
     InRoom = 14,
     RoomClosed = 15,
-    /// The server makes no more rooms or matches just now; CREATE or START again later.
+    /// No more rooms or matches just now; CREATE or START again later.
     Busy = 16,
     /// Everyone in the room watches, and a match needs a player.
     NoPlayers = 17,
-    /// The host's choices make no match this server plays (`RoomOffer::check`), or a quick
-    /// game's are the server's; START, when the room has more players than its seats.
+    /// No match this server plays (`RoomOffer::check`), a quick game's, or more players than seats.
     Choices = 18,
 }
 
-/// One message, decoded: its kind and what that kind carries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Message {
     pub kind: Kind,
@@ -55,14 +41,11 @@ pub struct Message {
     pub text: String,
     /// BEGIN's match hash, hex: the first `WireCodec::HASH_BYTES` of its `match_hash`.
     pub hash: String,
-    /// REFUSED's reason, BEGIN's seed, PING's and PONG's stamp, and WATCH's word: 1 to watch,
-    /// 0 to play.
+    /// REFUSED's reason, BEGIN's seed, PING's and PONG's stamp, WATCH's 1 to watch or 0 to play.
     pub value: i64,
-    /// BEGIN's seat count (its choices'), and the seat it gives the client: -1 for none, a
-    /// watcher's.
+    /// BEGIN's; `seat` -1 for a watcher.
     pub seats: i32,
     pub seat: i32,
-    /// CHOICES' and BEGIN's choices.
     pub choices: Option<RoomChoices>,
     pub roster: Option<RoomRoster>,
 }
@@ -89,32 +72,28 @@ pub struct RoomCodec {
 impl RoomCodec {
     pub const CODE_LENGTH: usize = 4;
 
-    /// A room code's letters: I and O left out, so none reads as 1 or 0.
+    /// I and O left out, so none reads as 1 or 0.
     pub const CODE_LETTERS: &'static str = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     pub const FIRST_PRINTABLE: u8 = 0x20;
     pub const LAST_PRINTABLE: u8 = 0x7E;
 
-    /// A player not in the roster, in a ROSTER's byte for whose it is.
     pub const NOBODY: i32 = 0xFF;
     pub const HOST_FLAG: i32 = 1;
     pub const BOT_FLAG: i32 = 2;
     pub const WATCH_FLAG: i32 = 4;
 
-    /// No seat, in a BEGIN's byte for the client's: it watches.
     pub const NO_SEAT: i32 = 0xFF;
 
-    /// A timeline's digest's bytes (SHA-256): all zero in a BEGIN for a match with none.
+    /// SHA-256: all zero in a BEGIN for a match with none.
     pub const DIGEST_BYTES: usize = 32;
 
-    /// The flags of a choices' byte: fast, bonuses, a crowd.
     pub const FAST_FLAG: i32 = 1;
     pub const BONUSES_FLAG: i32 = 2;
     pub const CROWD_FLAG: i32 = 4;
 
-    /// How many refusals there are.
     pub const REFUSAL_COUNT: i32 = 19;
 
-    /// Each refusal by the name the Godot game logs it by (Refusal.keys()).
+    /// As the Godot game logs them (Refusal.keys()).
     pub const REFUSAL_NAMES: [&'static str; Self::REFUSAL_COUNT as usize] = [
         "VERSION",
         "DATA",
@@ -137,22 +116,18 @@ impl RoomCodec {
         "CHOICES",
     ];
 
-    /// The room protocol of the server whose RoomServer.DataHash() is the hash given: the same
-    /// for every match of its data, whatever the seed.
+    /// `data_hash` is RoomServer.DataHash(): the same for every match of its data, whatever the seed.
     pub fn new(data_hash: &str) -> RoomCodec {
         RoomCodec {
             wire: WireCodec::new(data_hash),
         }
     }
 
-    /// Whether a refusal for a reason ends the connection: the server closes it, and the client
-    /// lets it go.
     pub fn ends_connection(reason: i64) -> bool {
         reason < Refusal::ServerFull as i64
     }
 
-    /// A typed text as a room code, upper case so a code is the same however it is typed; ""
-    /// when it cannot be one.
+    /// Upper case, so a code is the same however typed; "" when it cannot be one.
     pub fn normalize_code(typed: &str) -> String {
         // C#'s ToUpperInvariant maps a character to one: a letter whose upper case is more stays.
         let code: String = ServerRules::strip_edges(typed)
@@ -173,7 +148,7 @@ impl RoomCodec {
         code
     }
 
-    /// A packet of a kind that carries nothing more: WELCOME, CREATE, LEAVE, START or QUICK.
+    /// WELCOME, CREATE, LEAVE, START or QUICK.
     pub fn encode_bare(&self, kind: Kind) -> Vec<u8> {
         self.wire.header(kind).into_data()
     }
@@ -190,7 +165,6 @@ impl RoomCodec {
         output.into_data()
     }
 
-    /// WATCH: the sender only watches the room's matches when on, else plays.
     pub fn encode_watch(&self, on: bool) -> Vec<u8> {
         let mut output = self.wire.header(Kind::Watch);
         output.put_u8(i32::from(on));
@@ -203,23 +177,20 @@ impl RoomCodec {
         output.into_data()
     }
 
-    /// PING or PONG, as the kind says, carrying a stamp.
+    /// PING or PONG.
     pub fn encode_stamp(&self, kind: Kind, stamp: i64) -> Vec<u8> {
         let mut output = self.wire.header(kind);
         output.put_u32(stamp & 0xFFFF_FFFF);
         output.into_data()
     }
 
-    /// CHOICES: the host's choices for the room's match.
     pub fn encode_choices(&self, choices: &RoomChoices) -> Vec<u8> {
         let mut output = self.wire.header(Kind::Choices);
         Self::put_choices(&mut output, choices);
         output.into_data()
     }
 
-    /// BEGIN: the match's seed, the client's seat (-1 for a watcher's none), the room's
-    /// choices, the match's hash, hex (`WireCodec::match_hash`, its first `HASH_BYTES` sent),
-    /// and her sinking's timeline's digest, hex (SinkTimeline::digest), "" for a match with none.
+    /// `seat` -1 for a watcher; hashes in hex, `timeline_digest` (SinkTimeline::digest) "" for none.
     pub fn encode_begin(
         &self,
         match_seed: i64,
@@ -261,8 +232,7 @@ impl RoomCodec {
         output.into_data()
     }
 
-    /// The message bytes hold; `None` when they are not exactly one message of this protocol
-    /// and match. INPUT and SNAPSHOT come back by kind alone: `WireCodec` reads what they carry.
+    /// INPUT and SNAPSHOT come back by kind alone: `WireCodec` reads what they carry.
     pub fn decode(&self, bytes: &[u8]) -> Option<Message> {
         let kind = Kind::from_i32(self.wire.kind_of(bytes))?;
         let mut message = Message::new(kind);
@@ -303,7 +273,7 @@ impl RoomCodec {
                 message.choices = Some(choices);
             }
             Kind::Choices => message.choices = Some(Self::read_choices(&mut reader)),
-            Kind::Timeline => return None,
+            Kind::Timeline => return None, // None is sent (ADR 0118).
             Kind::Roster => message.roster = Some(Self::read_roster(&mut reader)),
             Kind::Welcome | Kind::Create | Kind::Leave | Kind::Start | Kind::Quick => {}
         }
@@ -311,8 +281,7 @@ impl RoomCodec {
         reader.finished().then_some(message)
     }
 
-    /// A text as UTF-8 behind its length: anything but printable ASCII goes as typed, for the
-    /// other end to refuse rather than for this one to mangle.
+    /// Non-ASCII goes as typed, for the other end to refuse rather than for this one to mangle.
     fn put_text(output: &mut Writer, text: &str) {
         let bytes = text.as_bytes();
         let length = bytes.len().min(0xFF);
@@ -320,7 +289,7 @@ impl RoomCodec {
         output.put_data(&bytes[..length]);
     }
 
-    /// So many bytes of a hex text, cut or padded with zeros to fit.
+    /// Cut or padded with zeros to fit.
     fn put_hex(output: &mut Writer, hex: &str, count: usize) {
         let decoded = WireCodec::hex_decode(hex);
         let mut bytes = vec![0u8; count];
@@ -329,8 +298,6 @@ impl RoomCodec {
         output.put_data(&bytes);
     }
 
-    /// A room's choices: ship, scenario, bot tier and time of day by name, the seats, and a
-    /// byte of flags.
     fn put_choices(output: &mut Writer, choices: &RoomChoices) {
         Self::put_text(output, &choices.ship);
         Self::put_text(output, &choices.scenario);
@@ -347,8 +314,7 @@ impl RoomCodec {
         output.put_u8(fast | bonuses | crowd);
     }
 
-    /// A room's choices, each name of `RoomChoices::NAME_LENGTH` at most and no flag but
-    /// theirs; anything else breaks the packet.
+    /// Names of `RoomChoices::NAME_LENGTH` at most, no unknown flag; anything else breaks the packet.
     fn read_choices(reader: &mut Reader) -> RoomChoices {
         let ship = Self::text(reader);
         let scenario = Self::text(reader);
@@ -378,7 +344,7 @@ impl RoomCodec {
         }
     }
 
-    /// A length-prefixed run of printable ASCII; anything else breaks the packet.
+    /// Printable ASCII; anything else breaks the packet.
     fn text(reader: &mut Reader) -> String {
         let length = reader.byte();
         let ascii = reader.bytes(i64::from(length));
@@ -391,8 +357,7 @@ impl RoomCodec {
         ascii.iter().map(|code| char::from(*code)).collect()
     }
 
-    /// A roster, its code one a room may have and its `you` one of its players or nobody;
-    /// anything else breaks the packet.
+    /// A valid code, `you` a player or nobody; anything else breaks the packet.
     fn read_roster(reader: &mut Reader) -> RoomRoster {
         let code = Self::text(reader);
         let playing = reader.byte() != 0;

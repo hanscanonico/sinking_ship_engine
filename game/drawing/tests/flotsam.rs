@@ -1,14 +1,9 @@
-//! Wreckage on the sea: a thrown piece plunges in, pops back and floats; it rides the waves as
-//! drawn, light pieces every ripple and heavy ones wallowing; it drifts with water and wind,
-//! moves the same at any frame rate, and splashes once each time it comes down.
-
 use drawing::flotsam::{self, Flotsam, State};
 use drawing::fx_cue::Piece;
 use drawing::swell::{Swell, Wave};
 use glam::{Vec2, Vec3};
 
-/// Frames of a rate, the match's and the sea's clocks running together from nothing; every
-/// entry splashed counted.
+/// The match's and the sea's clocks run together from nothing.
 fn run(flotsam: &mut Flotsam, rate: u32, from: u32, frames: u32, entries: &mut usize) {
     for frame in from + 1..=from + frames {
         flotsam.advance(1.0 / rate as f32);
@@ -17,7 +12,7 @@ fn run(flotsam: &mut Flotsam, rate: u32, from: u32, frames: u32, entries: &mut u
     }
 }
 
-/// One long wave along world x, so long and so high, sharp-crested so much.
+/// One wave along world x.
 fn one_wave(length: f32, amplitude: f32, steepness: f32) -> Swell {
     let k = std::f32::consts::TAU / length;
     Swell {
@@ -104,7 +99,6 @@ fn coming_down_it_plunges_under_its_float_line_and_pops_back() {
     }
 }
 
-/// The face's normal over a point: its rise along x and z, by small steps.
 fn normal(swell: &Swell, at: Vec3, t: f32) -> Vec3 {
     let h = |x: f32, z: f32| swell.height(Vec2::new(x, z), t);
     let d = 0.05;
@@ -156,7 +150,7 @@ fn afloat_it_follows_the_slope_of_a_long_wave() {
     }
 }
 
-/// How far a piece heaves up and down on a wave once it rides it, crest to trough.
+/// Crest to trough, once it rides the wave.
 fn heave(piece: Piece, swell: &Swell) -> f32 {
     let mut flotsam = thrown(piece, swell.clone());
     let mut entries = 0;

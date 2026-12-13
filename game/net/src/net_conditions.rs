@@ -1,15 +1,12 @@
-//! What a loopback pretends the wire does to each packet (the Unity port's `NetConditions`):
-//! how late it comes, how much that varies either way, and how often it never comes. The
-//! offline game's are all zero; `--net-sim=latency:120,jitter:20,loss:5` makes it lie (SH11).
+//! Unity's `NetConditions`: `--net-sim=latency:120,jitter:20,loss:5` fakes a wire (SH11).
 
-/// The lies of a wire, in seconds and a chance.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct NetConditions {
-    /// Seconds each packet takes, one way.
+    /// Seconds, one way.
     pub latency: f64,
-    /// Up to this many seconds more or less, drawn per packet.
+    /// Seconds either way, drawn per packet.
     pub jitter: f64,
-    /// The chance, 0…1, that a packet is lost.
+    /// A chance, 0…1.
     pub loss: f64,
 }
 
@@ -22,9 +19,7 @@ impl NetConditions {
         }
     }
 
-    /// The conditions a text names, as `latency:MS,jitter:MS,loss:PERCENT` in any order, any
-    /// of them left out at zero; `None` when it is not that. A number is read as .NET's
-    /// invariant `double.TryParse` reads one (white space around it allowed).
+    /// `latency:MS,jitter:MS,loss:PERCENT`, any order, any left out at zero.
     pub fn parse(text: &str) -> Option<NetConditions> {
         let mut parsed = NetConditions::default();
         for part in text.split(',') {

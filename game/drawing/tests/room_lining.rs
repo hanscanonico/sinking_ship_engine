@@ -1,6 +1,4 @@
-//! What a room is (RoomKinds) and what it is lined with (RoomLining) (Unity's
-//! `RoomLiningTests`): the Godot game's RoomDressing.kind_of and its linings, and the faces
-//! drawn in them.
+//! Unity's `RoomLiningTests`: the Godot game's RoomDressing.kind_of and its linings.
 
 use crate::common;
 
@@ -121,8 +119,7 @@ fn a_narrow_room_is_a_passage_only_where_it_opens_onto_two() {
     );
 }
 
-/// Her kinds read with her layout alone are those her doorways refine, but that a cuddy among
-/// them reads as a passage: a reader that tells the two apart counts her doorways (Survey).
+/// Alone, a cuddy reads as a passage: telling them apart counts her doorways (Survey).
 #[test]
 fn her_kinds_read_alone_differ_only_by_her_cuddies() {
     for name in common::FLEET {
@@ -284,15 +281,13 @@ fn her_walls_are_cut_at_the_dado_rail_and_panelled_under_it() {
         assert!(!paints[paint.index()].is_empty(), "{paint:?} inside her");
     }
 
-    // A triangle's middle is not quite its piece's, which the coat was asked of: at a room's
-    // end one may lie in no room, or one with no dado — a wheelhouse panelled to its deckhead.
-    // Every other lies wholly under its room's rail.
+    // A triangle's middle is not its piece's: at a room's end it may lie in no room, or no dado.
     let mut linings = RoomLining::new(Arc::clone(&layout), None);
     let point = |c: u32| glam::Vec3::from(vertices[c as usize].pos);
     let mut held = 0;
     for t in paints[ShipPaint::Panelling.index()].chunks(3) {
         let (a, b, c) = (point(t[0]), point(t[1]), point(t[2]));
-        // Wound counter-clockwise to its front: the cross product is the way it looks.
+        // Wound counter-clockwise to its front.
         let normal = (b - a).cross(c - a).normalize();
         let room = linings.room_at(drawing::axes::to_sim(
             (a + b + c) / 3.0 + normal * mesh_builder::PROBE,
@@ -311,7 +306,7 @@ fn her_walls_are_cut_at_the_dado_rail_and_panelled_under_it() {
 
         held += 1;
         let rail = (layout.rooms[room].floor_height + room_lining::DADO_HEIGHT) as f32;
-        // The rail itself, in the dado's paint, stands its moulding's half height over the line.
+        // The rail, in the dado's paint, stands its moulding's half height over the line.
         let top = a.y.max(b.y).max(c.y);
         let proud = mesh_builder::RAIL_PROFILE[mesh_builder::RAIL_PROFILE.len() - 1].y;
         assert!(

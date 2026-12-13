@@ -1,11 +1,9 @@
-//! Each ship's own looks (`data/ships.json`, ADR 0065): one entry for every ship of her data, and
-//! none for a ship there is not.
+//! Each ship's own looks (`data/ships.json`, ADR 0065).
 
 use crate::common;
 
 use drawing::ship_looks;
 
-/// The names of `data/ships`' files, without `.json`, in order.
 fn ships_of_the_data() -> Vec<String> {
     let folder = std::path::Path::new(&common::data_root()).join("ships");
     let mut names: Vec<String> = std::fs::read_dir(&folder)

@@ -1,6 +1,4 @@
-//! A client's seat on the server (D10, D11; the Unity port's `ClientSeat`): its frames as they
-//! come off the wire while the client is there, and a bot's once it has gone (SH12). The bot
-//! watches every snapshot from the first, so it takes over with the view it would have had.
+//! Unity's `ClientSeat` (SH12): the bot watches from the first snapshot, to take over in step.
 
 use crate::seat_buffer::SeatBuffer;
 use crate::shared_source::held;
@@ -10,10 +8,8 @@ use sim::ship_pose::ShipPose;
 use sim::snapshot_field::Snapshot;
 use std::sync::{Arc, Mutex};
 
-/// A room holds it shared (`SharedSource`) to hand it over; its buffer is the host's to fill.
 pub struct ClientSeat {
     pub buffer: Arc<Mutex<SeatBuffer>>,
-    /// Whether the client has gone and the bot plays the seat.
     pub handed_over: bool,
     bot: Box<dyn InputSource>,
 }
@@ -45,7 +41,7 @@ impl InputSource for ClientSeat {
         self.bot.observe(snapshot, pose);
     }
 
-    /// The bot's once it plays the seat; a buffer's frame is no work. Not a C# method.
+    /// A buffer's frame is no work. Not a C# method.
     fn weight(&self) -> u32 {
         if self.handed_over {
             self.bot.weight()

@@ -1,5 +1,4 @@
-//! A large ship's body drawn in runs on several workers (BodyRun, Bodywork) gives the faces one
-//! builder draws, in the same order, to the bit.
+//! A body drawn in runs on workers gives one builder's faces, in the same order, to the bit.
 
 use crate::common;
 
@@ -14,7 +13,6 @@ use sim::ship_layout::ShipLayout;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-/// Her body drawn whole by one builder: its own faces' digest and its indoor builder's.
 fn one_builder(layout: &Arc<ShipLayout>, scope: BodyScope) -> (MeshBuilder, MeshBuilder) {
     let mut open = MeshBuilder::new(PAINTS);
     ship_drawing::body(layout, &mut open, scope, None, None, None, None);
@@ -29,8 +27,6 @@ fn digests(open: &MeshBuilder, indoor: &MeshBuilder) -> (String, String) {
     (open.digest(), indoor.digest())
 }
 
-/// Her body in many small runs on workers against one builder's, with her stairs, boats and
-/// ventilators drawn or left to their models.
 #[test]
 fn its_runs_on_workers_draw_what_one_builder_draws() {
     let layout = common::ship("titanic");
@@ -53,8 +49,7 @@ fn its_runs_on_workers_draw_what_one_builder_draws() {
     }
 }
 
-/// The boxes her models draw, which her body leaves out: Unity had them of its fittings'
-/// families; here a set of every fifth box of hers stands for them.
+/// Unity had them of its fittings' families; every fifth box of hers stands for them.
 fn furnished(layout: &ShipLayout) -> HashSet<usize> {
     layout
         .blockers
@@ -65,8 +60,7 @@ fn furnished(layout: &ShipLayout) -> HashSet<usize> {
         .collect()
 }
 
-/// What is drawn apart of her: Unity's `DrawnApart.Of`; here a deck in nine and
-/// a blocker in thirteen stand for it.
+/// Stands for Unity's `DrawnApart.Of`: a deck in nine and a blocker in thirteen.
 fn apart(layout: &ShipLayout) -> DrawnApart {
     DrawnApart {
         platforms: (0..layout.platforms.len()).filter(|i| i % 9 == 4).collect(),
@@ -75,9 +69,6 @@ fn apart(layout: &ShipLayout) -> DrawnApart {
     }
 }
 
-/// Every ship's body as the game draws it — what is drawn apart, her stairs, boats,
-/// ventilators and furnished boxes left to their models — in runs on workers, however small
-/// she is, against one builder's.
 #[test]
 fn every_ships_runs_draw_what_one_builder_draws() {
     for name in ["barque", "ferry", "freighter", "steamer", "trawler", "tug"] {
@@ -107,9 +98,7 @@ fn every_ships_runs_draw_what_one_builder_draws() {
     }
 }
 
-/// Her runs hold every deck and every blocker of hers once, in her layout's order; her rooms'
-/// beams and cornices, each room once, in order; her stairs, ladders and stern once each; and
-/// every stretch of her lofts once, aft to fore: all in Body's order.
+/// All in Body's order.
 #[test]
 fn her_runs_hold_everything_once_in_order() {
     let layout = common::ship("titanic");
@@ -184,8 +173,7 @@ fn her_runs_hold_everything_once_in_order() {
     assert_eq!(sterns, 1, "her stern once");
 }
 
-/// Every run of her body hands its builder back with the modes it was given, whether or not
-/// it drew her ladders, hull and stern after her rooms.
+/// Whether or not it drew her ladders, hull and stern after her rooms.
 #[test]
 fn a_run_leaves_its_builder_as_it_was_given() {
     let layout = common::ship("titanic");
@@ -214,7 +202,6 @@ fn a_run_leaves_its_builder_as_it_was_given() {
     }
 }
 
-/// A ship of a few hundred blockers is drawn whole, on one worker.
 #[test]
 fn a_small_ship_is_drawn_whole() {
     let runs = body_run::of(
@@ -225,8 +212,6 @@ fn a_small_ship_is_drawn_whole() {
     assert_eq!(runs, vec![BodyRun::whole()]);
 }
 
-/// The seams her frame finds cut every face of her decks and boxes where one sorting's seams
-/// cut it (ShipDrawing::seams).
 #[test]
 fn her_frames_seams_are_those_one_sorting_finds() {
     for name in ["titanic", "steamer"] {

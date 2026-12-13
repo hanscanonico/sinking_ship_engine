@@ -1,14 +1,7 @@
-//! Draws from the operating system's generator (SH12, R9; the Unity port's `SecureDraws`, the
-//! Godot game's): nothing a client is shown tells it the next draw. Every server draws its room
-//! codes here, and its match seeds too unless a run that repeats is asked for.
-
-// It fails closed: given fewer bytes than it asked for, it draws nothing (-1), and the server
-// makes no room and starts no match on it. C#'s virtual `Bytes`, which a test overrides to give
-// fewer, is the source of bytes it is made with (`with_bytes`).
+//! Draws from the OS generator (SH12, R9; the Unity port's `SecureDraws`); fails closed with -1.
 
 use crate::draws::Draws;
 
-/// So many bytes from a generator; fewer when it has none to give.
 type Bytes = Box<dyn FnMut(usize) -> Vec<u8> + Send>;
 
 pub struct SecureDraws {
@@ -22,22 +15,19 @@ impl Default for SecureDraws {
 }
 
 impl SecureDraws {
-    /// The draws a u32 holds.
     pub const SPAN: i64 = 1 << 32;
 
-    /// Draws from the operating system's generator.
     pub fn new() -> SecureDraws {
         SecureDraws::with_bytes(Self::system_bytes)
     }
 
-    /// Draws from another source of bytes: a test's, which may give fewer than asked.
+    /// A test's source, which may give fewer bytes than asked (C#'s virtual `Bytes`).
     pub fn with_bytes(bytes: impl FnMut(usize) -> Vec<u8> + Send + 'static) -> SecureDraws {
         SecureDraws {
             bytes: Box::new(bytes),
         }
     }
 
-    /// So many bytes from the operating system, or none when it has none to give.
     fn system_bytes(count: usize) -> Vec<u8> {
         let mut bytes = vec![0u8; count];
         match getrandom::fill(&mut bytes) {
@@ -53,8 +43,7 @@ impl Draws for SecureDraws {
             return -1;
         }
 
-        // A draw past the last whole multiple of count is drawn again, or the low numbers
-        // would come up more often than the high.
+        // Past the last whole multiple of count is drawn again, or low numbers come up more.
         let limit = Self::SPAN - (Self::SPAN % i64::from(count));
         loop {
             let drawn = self.u32();

@@ -1,6 +1,4 @@
-//! How wet her plating and open decks are: a dark band over her waterline that follows her draft,
-//! heel and trim, and soaked deck patches, each drying over `DRY_SECONDS`. Read off the
-//! schedule's pose by tick, so a replay and a live match soak alike. Presentation only.
+//! Wet plating and decks, read off the schedule's pose by tick so a replay soaks alike.
 
 use crate::hull_shape::HullShape;
 use glam::Vec2 as GVec2;
@@ -15,14 +13,12 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// Whether a pose has her whole: no pieces, or only her first standing (Unity's `SinkingFx.Whole`).
+/// Unity's `SinkingFx.Whole`.
 pub fn whole(pose: &ShipPose) -> bool {
     pose.pieces.is_empty() || (pose.standing.len() == 1 && pose.standing[0] == 0)
 }
 
-/// The pose of the piece a ship point lies on, as a pose of the schedule's has her: the pose
-/// itself while she is whole (Unity's `FxPieces.At`: of the pieces standing, aft to fore, the
-/// last that begins at or aft of the point).
+/// Unity's `FxPieces.At`: the last standing piece that begins at or aft of the point.
 pub fn piece_pose(schedule: &SinkSchedule, pose: &Arc<ShipPose>, point: Vec3) -> Arc<ShipPose> {
     if whole(pose) {
         return pose.clone();
@@ -40,8 +36,7 @@ pub fn piece_pose(schedule: &SinkSchedule, pose: &Arc<ShipPose>, point: Vec3) ->
     pose.of_piece(piece)
 }
 
-/// How wet a patch last wet at one tick is at another, in `levels` steps, drying over so many
-/// seconds: `levels` soaked, 0 dry.
+/// `levels` soaked, 0 dry.
 fn level(wet_at: i32, tick: i32, dry_seconds: f64, levels: i32) -> u8 {
     if wet_at < 0 {
         return 0;
@@ -51,9 +46,7 @@ fn level(wet_at: i32, tick: i32, dry_seconds: f64, levels: i32) -> u8 {
     (((1.0 - dried) * levels as f64).ceil() as i32).clamp(0, levels) as u8
 }
 
-/// The stretch of an area a piece holds, along her (x), as its decal draws it: its middle along
-/// her and its length, and the share of the area's picture it shows (scale, bias along v, from
-/// the area's aft edge). None where the piece holds none of it (Unity's `WetDecks.Stretch`).
+/// Middle, length, and the picture's scale and bias along v (Unity's `WetDecks.Stretch`).
 pub fn stretch(area: Rect2, span: Vec2) -> Option<(f64, f64, GVec2, GVec2)> {
     let from = f64::max(area.position.x, span.x);
     let to = f64::min(area.position.x + area.size.x, span.y);
@@ -78,55 +71,49 @@ pub fn stretch(area: Rect2, span: Vec2) -> Option<(f64, f64, GVec2, GVec2)> {
     (to > from).then_some((middle, length, scale, bias))
 }
 
-/// Her plating's wetness.
 pub mod hull {
-    /// A patch: how long along her, how high up her side, in metres.
+    /// A patch's length along her and height up her side, in metres.
     pub(crate) const COLUMN: f64 = 0.5;
     pub const ROW: f64 = 0.1;
 
-    /// How far over the sea's face its lap wets her plating, in metres.
+    /// Metres over the sea's face its lap wets her plating.
     pub const REACH: f64 = 0.6;
 
-    /// How long plating the sea has left takes to dry, in seconds.
     pub const DRY_SECONDS: f64 = 150.0;
 
-    /// The steps wetness is told in.
     pub const LEVELS: i32 = 15;
 
-    /// How many of her columns are looked at a tick, at least: each is looked at again within
-    /// ROUND ticks.
+    /// At least; each column is looked at again within ROUND ticks.
     pub(crate) const COLUMNS_PER_TICK: usize = 48;
     pub const ROUND: i32 = 10;
 
-    /// Wet paint (WetHull): the colour it goes toward, how far, and how smooth it shines.
+    /// WetHull's colour, how far toward it, and how smooth it shines.
     pub const WET: [f32; 3] = [0.004, 0.004, 0.005];
     pub(crate) const WET_SHARE: f32 = 0.6;
     pub const WET_SMOOTHNESS: f32 = 0.85;
 
-    /// How wet a patch last wet at one tick is at another.
     pub fn level(wet_at: i32, tick: i32) -> u8 {
         super::level(wet_at, tick, DRY_SECONDS, LEVELS)
     }
 }
 
-/// One side of her: 1 starboard, -1 port; per patch, column by column up her side, how wet it shows.
 #[derive(Clone, Debug)]
 pub struct Side {
+    /// 1 starboard, -1 port.
     pub way: i32,
-    /// Per column, how far out her shell stands at her waterline as built.
+    /// Per column, her shell's breadth at her waterline as built.
     pub out: Vec<f64>,
     /// Per column, the highest row the sea is within reach of now, -1 for none.
     pub sea: Vec<i32>,
-    /// Per column, the highest row ever wet.
+    /// Per column.
     pub highest: Vec<i32>,
-    /// Per patch (column * rows + row), the tick it was last wet, -1 for never.
+    /// Per patch (column * rows + row), -1 for never.
     pub wet_at: Vec<i32>,
-    /// Per patch, how wet it shows, in LEVELS.
+    /// In LEVELS.
     pub shown: Vec<u8>,
     pub changed: bool,
 }
 
-/// Her plating's wetness, over her drawn shell.
 pub struct HullWetness {
     schedule: Arc<SinkSchedule>,
     sides: Vec<Side>,
@@ -140,7 +127,7 @@ pub struct HullWetness {
 }
 
 impl HullWetness {
-    /// Over the drawn shell of a ship (no sides for a ship with no shell to wet).
+    /// No sides for a ship with no shell to wet.
     pub fn new(layout: &ShipLayout, schedule: Arc<SinkSchedule>) -> HullWetness {
         let mut made = HullWetness {
             schedule,
@@ -197,7 +184,7 @@ impl HullWetness {
         made
     }
 
-    /// Starboard, then port; none for a ship with no shell.
+    /// Starboard, then port.
     pub fn sides(&self) -> &[Side] {
         &self.sides
     }
@@ -206,20 +193,18 @@ impl HullWetness {
         &mut self.sides
     }
 
-    /// The middle of a column along her, ship space.
+    /// The middle of a column, ship space.
     pub fn x(&self, column: usize) -> f64 {
         self.aft + ((column as f64 + 0.5) * hull::COLUMN)
     }
 
-    /// The row a height up her side is in, as far as -1 under her keel and `rows` over her sheer.
+    /// As far as -1 under her keel and `rows` over her sheer.
     pub(crate) fn row_of(&self, y: f64) -> i32 {
         ((y - self.bottom) / hull::ROW)
             .floor()
             .clamp(-1.0, self.rows as f64) as i32
     }
 
-    /// The match at a tick: a share of her columns looked at again, each patch the sea is within
-    /// REACH of wet, the rest drying.
     pub fn step(&mut self, tick: i32) {
         if self.sides.is_empty() {
             return;
@@ -240,8 +225,7 @@ impl HullWetness {
     }
 
     fn look(&mut self, side: usize, column: usize, pose: &Arc<ShipPose>, tick: i32) {
-        // The sea's face where it meets her side at this column, in the space of the piece of
-        // her the column is on, and its lap over it.
+        // In the space of the piece of her the column is on.
         let at = Vec3::new(self.x(column), 0.0, self.sides[side].out[column]);
         let on = piece_pose(&self.schedule, pose, at);
         let sea = i32::min(
@@ -253,7 +237,6 @@ impl HullWetness {
         let was = side.sea[column];
         let first = column * rows;
 
-        // What the sea has drawn down off was last wet now.
         for row in (sea + 1)..=was {
             side.wet_at[first + row as usize] = tick;
         }
@@ -274,7 +257,7 @@ impl HullWetness {
         }
     }
 
-    /// Her plating dry again: a replay sought.
+    /// A replay sought.
     pub fn clear(&mut self) {
         for side in &mut self.sides {
             side.sea.fill(-1);
@@ -285,9 +268,7 @@ impl HullWetness {
         }
     }
 
-    /// A side's picture (WetHull): `columns` wide and `rows` high, row by row from her keel, its
-    /// u running along the decal's width — from her stern on her starboard side, from her bow on
-    /// her port side —, each pixel the alpha of WET's colour; and whether any of it is wet.
+    /// WetHull's alpha, rows from her keel, u from her stern to starboard and her bow to port.
     pub fn hull_pixels(&self, side: &Side) -> (Vec<u8>, bool) {
         let mut pixels = vec![0u8; self.columns * self.rows];
         let mut any = false;
@@ -311,48 +292,43 @@ impl HullWetness {
     }
 }
 
-/// Her open decks' wetness.
 pub mod deck {
-    /// The side of a patch, in metres.
+    /// Metres.
     pub const CELL: f64 = 0.5;
 
-    /// How far over the sea the sea still wets a patch, in metres.
+    /// Metres over the sea.
     pub const REACH: f64 = 0.3;
 
     pub const DRY_SECONDS: f64 = 30.0;
 
-    /// The steps wetness is told in.
     pub const LEVELS: i32 = 15;
 
-    /// How many of her decks are looked at a tick, at least.
+    /// At least.
     pub(crate) const DECKS_PER_TICK: usize = 8;
 
-    /// A soaked deck (WetDecks): the colour it goes toward, how far, and how smooth it shines;
-    /// how deep the decal reaches.
+    /// WetDecks' colour, how far toward it, how smooth it shines; how deep the decal reaches.
     pub const SOAKED: [f32; 3] = [0.07, 0.055, 0.04];
     pub(crate) const SOAKED_SHARE: f32 = 0.55;
     pub const SOAKED_SMOOTHNESS: f32 = 0.82;
     pub const DEPTH: f32 = 0.3;
 
-    /// How wet a patch last wet at one tick is at another.
     pub fn level(wet_at: i32, tick: i32) -> u8 {
         super::level(wet_at, tick, DRY_SECONDS, LEVELS)
     }
 }
 
-/// One deck tracked: its platform (by index), its grid along and across, and per patch the tick
-/// it was last wet (-1 never) and how wet it shows.
 #[derive(Clone, Debug)]
 pub struct Deck {
     pub platform: usize,
     pub along: usize,
     pub across: usize,
+    /// Per patch, -1 for never.
     pub wet_at: Vec<i32>,
     pub shown: Vec<u8>,
     pub changed: bool,
 }
 
-/// The middle of a patch of a deck, ship space: along her by i, across her by j.
+/// Ship space: along her by i, across her by j.
 pub fn patch(platform: &ShipPlatform, along: usize, across: usize, i: usize, j: usize) -> Vec3 {
     let area = platform.area;
     Vec3::new(
@@ -362,7 +338,6 @@ pub fn patch(platform: &ShipPlatform, along: usize, across: usize, i: usize, j: 
     )
 }
 
-/// Her open decks' wetness.
 pub struct DeckWetness {
     layout: Arc<ShipLayout>,
     schedule: Arc<SinkSchedule>,
@@ -414,8 +389,6 @@ impl DeckWetness {
         &mut self.decks
     }
 
-    /// The match at a tick: some of her decks looked at again, a patch the sea is within REACH of
-    /// soaked; every deck's picture brought to the tick.
     pub fn step(&mut self, tick: i32) {
         let pose = self.schedule.pose_at(tick);
         if self.decks.is_empty() {
@@ -451,7 +424,6 @@ impl DeckWetness {
 
         for deck in &mut self.decks {
             for index in 0..deck.wet_at.len() {
-                // A patch wet this very tick is soaked.
                 let wet_at = deck.wet_at[index];
                 let level = if wet_at == tick {
                     deck::LEVELS as u8
@@ -466,7 +438,7 @@ impl DeckWetness {
         }
     }
 
-    /// Every deck dry again: a replay sought.
+    /// A replay sought.
     pub fn clear(&mut self) {
         for deck in &mut self.decks {
             deck.wet_at.fill(-1);
@@ -475,8 +447,7 @@ impl DeckWetness {
         }
     }
 
-    /// A deck's picture (WetDecks): `across` wide, `along` high, each pixel the alpha of SOAKED's
-    /// colour; and whether any of it is wet.
+    /// WetDecks' alpha, `across` wide and `along` high; and whether any of it is wet.
     pub fn deck_pixels(deck: &Deck) -> (Vec<u8>, bool) {
         let mut any = false;
         let pixels = deck

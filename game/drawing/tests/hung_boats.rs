@@ -1,5 +1,4 @@
-//! Lifeboats hung from their davits, held to her data: the steamer's each side of her boat
-//! deck, none over a deck, the Titanic's stowed on her open deck, and a hung boat's swing.
+//! Lifeboats hung from their davits, held to her data.
 
 use crate::common;
 
@@ -38,8 +37,7 @@ fn the_steamer_hangs_boats_each_side_of_her_boat_deck() {
     );
 }
 
-/// No boat of any ship hangs over a deck of its own height, nor nearer the deck beneath than its
-/// headroom: never planted in the middle of a deck where bodies walk through it.
+/// Never planted where bodies walk through it, nor nearer the deck beneath than its headroom.
 #[test]
 fn no_boat_hangs_over_a_deck() {
     for ship in common::FLEET {
@@ -68,8 +66,6 @@ fn no_boat_hangs_over_a_deck() {
     }
 }
 
-/// A boat is stowed only on an open deck: no box of hers with a deck over it is taken for a
-/// boat at a station. She keeps the boats on her boat deck.
 #[test]
 fn a_boat_is_stowed_only_under_the_sky() {
     let mut titanic = 0;
@@ -97,14 +93,12 @@ fn a_boat_is_stowed_only_under_the_sky() {
     assert_eq!(titanic, 20, "the Titanic's boats on her boat deck");
 }
 
-/// Hanging free, a boat points down the world's down in her axes: out over her low side as she
-/// lists, in on her high side only as far as her boats' list limit.
 #[test]
 fn a_boat_hangs_plumb_no_further_in_than_its_limit() {
     let limit = 15.0 * PI / 180.0;
     let list = 10.0 * PI / 180.0;
 
-    // Listing to starboard: the world's down leans to her starboard side.
+    // Listing to starboard.
     let down = Vec3::new(0.0, -list.cos(), list.sin());
     assert!(
         (plumb(down, 1, limit) - list).abs() < 1e-9,
@@ -126,7 +120,6 @@ fn a_boat_hangs_plumb_no_further_in_than_its_limit() {
     );
 }
 
-/// A lurch sets a boat swinging past plumb, and the swing dies away to hang plumb again.
 #[test]
 fn a_lurch_sets_a_boat_swinging_and_it_settles() {
     let (mut swing, mut swinging) = (0.0, 0.0);
@@ -148,9 +141,7 @@ fn a_lurch_sets_a_boat_swinging_and_it_settles() {
     }
 }
 
-/// A boat on its hinge (what the client swings) comes to rest plumb as `plumb` has it, out over
-/// her low side and in on her high side no further than her side lets it; a lurch sets it
-/// swinging and it settles there again.
+/// The hinge the client swings comes to rest where `plumb` says.
 #[test]
 fn a_boat_on_its_hinge_settles_plumb_and_lies_against_her_past_her_limit() {
     let steamer = common::ship("steamer");
@@ -183,8 +174,7 @@ fn a_boat_on_its_hinge_settles_plumb_and_lies_against_her_past_her_limit() {
     }
 }
 
-/// Set down among her fittings, a boat's hull, cover, blocks and falls swing on its hinge and
-/// its davits' bars stand on her.
+/// Hull, cover, blocks and falls swing on the hinge; the davits' bars stand on her.
 #[test]
 fn her_hung_boats_are_dressed_with_their_hinges() {
     let steamer = common::ship("steamer");

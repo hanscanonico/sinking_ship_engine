@@ -1,21 +1,17 @@
-//! The drawn sea's face on the CPU, from the ocean's first cascade (ADR 0033), the same waves
-//! the GPU sums, so what floats rides them as drawn; the shorter cascades are left out (about
-//! 4.7 cm rms). Choppy waves shift the surface sideways, taken back off in `SHIFTS` rounds.
+//! The drawn sea's face on the CPU: the ocean's first cascade only (ADR 0033; ~4.7 cm rms off).
 
 use glam::Vec2;
 
-/// The most waves the ocean's first cascade holds (`shoal_render::MAX_WAVES`).
+/// `shoal_render::MAX_WAVES`.
 pub const MAX_WAVES: usize = 160;
 
-/// Rounds of taking the sideways shift back off a point to find the face over it.
+/// Rounds of taking the choppy waves' sideways shift back off a point to find the face over it.
 pub(crate) const SHIFTS: usize = 2;
 
-/// How many of the largest waves the shift is taken back off by (the waves are listed largest
-/// first).
+/// The largest waves the shift is taken back off by (they are listed largest first).
 pub(crate) const SHIFT_WAVES: usize = 40;
 
-/// One wave as the shader sums it: the way it runs (world x, z, unit), its wave number and
-/// angular frequency, its height, how sharp its crests are (0…1) and its phase.
+/// As the shader sums it: `dir` world x, z, unit; `steepness` 0…1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wave {
     pub dir: Vec2,
@@ -26,17 +22,14 @@ pub struct Wave {
     pub phase: f32,
 }
 
-/// The sea's face where a point lies: its height, and how fast the water there moves
-/// sideways (world x, z, m/s).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Face {
     pub height: f32,
+    /// World x, z, m/s.
     pub flow: Vec2,
 }
 
-/// The waves drawn (largest first, as the ocean lists them), the sea's mean height, the way
-/// the wind blows toward (world x, z, unit), and the distances from the eye between which
-/// every wave fades out.
+/// `waves` largest first, as the ocean lists them; `wind` the way it blows toward.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Swell {
     pub level: f32,
@@ -53,7 +46,6 @@ impl Default for Swell {
 }
 
 impl Swell {
-    /// A sea with no waves at a height, the wind along world x.
     pub fn flat(level: f32) -> Swell {
         Swell {
             level,
@@ -64,9 +56,7 @@ impl Swell {
         }
     }
 
-    /// The share each wave is drawn at so far from the eye: the shader's fade times what its mip
-    /// leaves (a box a grid cell wide keeps `sin(πx)/(πx)` of a wave `1/x` cells long). Whole
-    /// with no eye.
+    /// The shader's fade times what its mip leaves of each wave (`box_filter`); whole with no eye.
     pub fn shares(&self, distance: Option<f32>) -> [f32; MAX_WAVES] {
         let mut shares = [1.0; MAX_WAVES];
         let Some(distance) = distance else {
@@ -83,7 +73,6 @@ impl Swell {
         shares
     }
 
-    /// The face over a world point (x, z) at a time of the sea's clock, each wave at its share.
     pub fn face(&self, xz: Vec2, t: f32, shares: &[f32; MAX_WAVES]) -> Face {
         let mut rest = xz;
         for _ in 0..SHIFTS {
@@ -111,7 +100,6 @@ impl Swell {
         Face { height, flow }
     }
 
-    /// The face's height over a world point at a time, every wave whole.
     pub fn height(&self, xz: Vec2, t: f32) -> f32 {
         self.face(xz, t, &[1.0; MAX_WAVES]).height
     }
@@ -134,9 +122,7 @@ fn box_filter(x: f32) -> f32 {
     sin_cos(p).0 / p
 }
 
-/// The sine and cosine of `x` to about 1e-7: reduced in f64, then a short series. Several times
-/// quicker than `f32::sin_cos`, which counts: every piece afloat sums every wave at four
-/// corners, twice a frame.
+/// To about 1e-7, several times quicker than `f32::sin_cos`: every piece afloat sums every wave.
 fn sin_cos(x: f32) -> (f32, f32) {
     let q = (x as f64 * std::f64::consts::FRAC_2_PI).round();
     let r = (x as f64 - q * std::f64::consts::FRAC_PI_2) as f32;

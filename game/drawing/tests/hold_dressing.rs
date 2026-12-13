@@ -1,6 +1,4 @@
-//! Her working spaces stowed (ADR 0046): a fish hold's pounds, a hold's cargo, a bunker's coal,
-//! a sail locker's sails, a car deck's chains and chocks, a crew's sea chests; along the walls,
-//! clear of her doorways, stairs, hatches and rails, on her floors, the same every time.
+//! Her working spaces stowed (ADR 0046).
 
 use crate::common;
 
@@ -25,7 +23,6 @@ fn pieces(layout: &Arc<ShipLayout>) -> Vec<Piece> {
     hold_dressing::placements(&Survey::new(layout), &*inside, &[])
 }
 
-/// How many pieces of each part a ship's rooms of each stowage hold.
 fn tally(name: &str) -> BTreeMap<(Stowage, &'static str), usize> {
     let layout = common::ship(name);
     let kinds = room_kinds::of(&layout, None);
@@ -46,7 +43,6 @@ fn of(counts: &BTreeMap<(Stowage, &'static str), usize>, stowage: Stowage, part:
         .sum()
 }
 
-/// Each ship's working spaces stowed with what they held: told per ship.
 #[test]
 fn her_working_spaces_are_stowed() {
     let mut told = Vec::new();
@@ -97,15 +93,14 @@ fn her_working_spaces_are_stowed() {
         of(&tally("titanic"), Stowage::Coal, hold_dressing::HEAP) > 0,
         "the Titanic's bunkers"
     );
-    // The freighter's middle hold, opened as a room of hers (ADR 0117), holds her cargo.
+    // Her middle hold is opened as a room of hers (ADR 0117).
     assert!(
         of(get("freighter"), Stowage::Cargo, hold_dressing::CRATE) > 0,
         "the freighter's hold"
     );
 }
 
-/// Every piece stands in its room, over her floor, clear of her stairs, the hatches in her
-/// floors, her doorways and her rails: the middle of each piece's foot kept out of them.
+/// The middle of each piece's foot is what is kept out of them.
 #[test]
 fn every_piece_keeps_clear_of_her_ways() {
     for name in ["trawler", "steamer", "barque", "ferry", "tug", "freighter"] {
@@ -170,8 +165,7 @@ fn every_piece_keeps_clear_of_her_ways() {
     }
 }
 
-/// Nothing stands in the trawler's fish hold within a body's reach of the door aft it is
-/// entered by, nor in the middle of her hold, where her hatch is over it.
+/// Clear before her door aft, and under her hatch.
 #[test]
 fn the_trawlers_hold_keeps_its_alley() {
     let layout = common::ship("trawler");
@@ -194,7 +188,6 @@ fn the_trawlers_hold_keeps_its_alley() {
     }
 }
 
-/// The same pieces every time, set down as HoldDressing within ShipFittings.
 #[test]
 fn the_same_every_time() {
     for name in ["trawler", "barque"] {

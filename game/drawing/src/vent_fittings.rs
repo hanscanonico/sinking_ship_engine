@@ -1,6 +1,4 @@
-//! Her ventilators, on each blocker `is_vent` picks: a mushroom vent under COWL_FROM, a cowl
-//! vent with its mouth to her bow over it (tools/models/vents.py), scaled to fill the cylinder
-//! a body is held off and no more.
+//! Her ventilators (tools/models/vents.py), scaled to the cylinder a body is held off.
 
 use crate::fittings::{stand_scaled, Fittings, Kit};
 use crate::sail_rig::is_vent;
@@ -9,13 +7,12 @@ use glam::Vec3;
 pub const COWL: &str = "cowl_vent";
 pub const MUSHROOM: &str = "mushroom_vent";
 
-/// A cylinder this tall or taller is a mast, not a ventilator.
 pub const MAST_FROM: f64 = crate::sail_rig::MAST_FROM;
 
-/// A trunk this round or more takes a cowl.
+/// A trunk this round or more takes a cowl, a thinner one a mushroom.
 pub(crate) const COWL_FROM: f64 = 0.28;
 
-/// The trunks and heights the models are made for.
+/// The sizes the models are made at (m).
 pub(crate) const COWL_RADIUS: f32 = 0.3;
 pub const COWL_TALL: f32 = 2.5;
 pub(crate) const MUSHROOM_RADIUS: f32 = 0.25;

@@ -1,5 +1,4 @@
-//! Her rooms and their openings to the day (ADR 0045): what `room_daylight` finds in her
-//! layout, and what it shows at a pose.
+//! Her rooms and their openings to the day (ADR 0045).
 
 use crate::common;
 
@@ -34,8 +33,7 @@ fn room_named(layout: &sim::ship_layout::ShipLayout, found: &RoomDaylight, named
         .unwrap_or_else(|| panic!("no box for {named}"))
 }
 
-/// The tug's engine casing opens aft onto her towing deck by its doorway: the open air, a
-/// doorway's size, in its aft wall.
+/// It opens aft onto her towing deck.
 #[test]
 fn the_tugs_casing_door_lets_the_day_in() {
     let (layout, found) = rooms_of("tug");
@@ -69,8 +67,7 @@ impl Doorway for drawing::room_daylight::ShownOpening {
     }
 }
 
-/// The trawler's fish hold's hatch is under its tarpaulin and her working deck: no day comes
-/// down it.
+/// The trawler's fish hold's hatch is under its tarpaulin and her working deck.
 #[test]
 fn a_covered_hatch_lets_nothing_in() {
     let (layout, found) = rooms_of("trawler");
@@ -81,8 +78,6 @@ fn a_covered_hatch_lets_nothing_in() {
         .any(|o| o.room == hold && o.beyond == Beyond::Open && o.up.y == 0.0));
 }
 
-/// Every opening of every ship lies on its room's box, lets some light through, and onto
-/// another room only by another of her rooms.
 #[test]
 fn every_opening_lies_on_its_room() {
     for name in common::FLEET {
@@ -109,7 +104,6 @@ fn every_opening_lies_on_its_room() {
     }
 }
 
-/// Under the sea no day comes in through what opens onto the open air.
 #[test]
 fn the_sea_shuts_her_openings() {
     let (layout, found) = rooms_of("tug");
@@ -122,9 +116,7 @@ fn the_sea_shuts_her_openings() {
     assert!(drowned.iter().all(|o| o.beyond.is_some()));
 }
 
-/// A doorway lets the day into a room whose floor its sill stands on: a room's box reaches up to
-/// its cell's top, decks higher in a tall cell, and 280 doorways of the rooms over such boxes
-/// lit the room under them. Three still do, their side in a wall's gap over a tall room's box.
+/// Boxes up to a tall cell's top once let 280 doorways of rooms over light those under; 3 still do.
 #[test]
 fn a_doorway_opens_from_the_floor_of_its_room() {
     let mut wrong = Vec::new();

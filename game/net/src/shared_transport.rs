@@ -1,23 +1,19 @@
-//! One user's share of a `Transport` several share (SH12; the Unity port's `SharedTransport`):
-//! a room's match on the server, or the match beside its room on a client. The owner reads the
-//! wire and hands in this share's packets; what the share sends goes straight out, counted.
+//! The owner reads the wire and hands each share its packets (the Unity port's `SharedTransport`).
 
 use indexmap::IndexMap;
 use shoal_net::{Packet, Transport};
 
-/// Shared as C# shares it: the owner and the match each hold an `Arc<Mutex<SharedTransport>>`
-/// (a `Transport` itself, `shoal_net`), and the wire through it is one such too.
 pub struct SharedTransport {
-    /// Peer id → the bytes this share has sent it.
+    /// By peer id.
     pub sent_bytes: IndexMap<i32, i64>,
-    /// Peer id → the packets this share has sent it.
+    /// By peer id.
     pub sent_packets: IndexMap<i32, i32>,
     through: Box<dyn Transport + Send>,
     arrived: Vec<Packet>,
 }
 
 impl SharedTransport {
-    /// A share of a wire; `through` is usually a clone of the owner's `Arc<Mutex<…>>`.
+    /// `through` is usually a clone of the owner's `Arc<Mutex<…>>`.
     pub fn new(through: Box<dyn Transport + Send>) -> SharedTransport {
         SharedTransport {
             sent_bytes: IndexMap::new(),
@@ -27,7 +23,6 @@ impl SharedTransport {
         }
     }
 
-    /// Hands this share a packet, as if it had come to it alone.
     pub fn deliver(&mut self, packet: Packet) {
         self.arrived.push(packet);
     }

@@ -1,27 +1,4 @@
-//! A player's side of a server's rooms (SH12; the Unity port's `RoomClient`), engine-free, so
-//! the menu, a headless autoplayer and the tests drive the same one. It says HELLO with the
-//! display name as the connection opens; then, on the caller's word, it asks the server things.
-
-// It creates a room, joins one by its code, asks for a quick game, starts the match as its host,
-// watches rather than plays, or leaves. What the server says comes back as events and in `state`
-// and `roster`; `poll` reads the wire: call it every frame, a match on or not.
-
-// As a match begins, `Began` gives its config (of the choices BEGIN carried, made as the offline
-// menu makes them and held to BEGIN's match hash) and this client's seat, and `play` the
-// `RemoteMatch` a scene steps, the server's snapshots routed to it from here.
-
-// Part from the reference (ADR 0118): a match the physics sinks begins once this end has baked
-// her sinking itself, as the offline game does, and its timeline's digest is BEGIN's. C# plays
-// the server's timeline, sent a page at a time; here none is sent.
-
-// The bake runs `bake_per_poll` steps a `poll` (all by default, `Began` in BEGIN's place), or
-// with `bake_on_thread` on a thread of its own (`room::Baking`), `poll` only looking in. Another
-// digest is TIMELINE, as is a bake that panicked: the match refused, the game none the worse.
-
-// A packet of another protocol version or another match's data is the server's refusal, and
-// closes the client with VERSION or DATA; so is any refusal before the server's WELCOME.
-
-// C#'s events are a queue the caller drains (`take_events`), in the order they happened.
+//! A player's side of a server's rooms (SH12; the Unity port's `RoomClient`), engine-free.
 
 use crate::match_client::MatchClient;
 use crate::net_rules::NetRules;
@@ -41,19 +18,18 @@ use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use std::sync::{Arc, Mutex};
 
-/// What the server said, in the order it came.
 #[derive(Clone)]
 pub enum ClientEvent {
-    /// The server took the HELLO: rooms may be created and joined.
     Welcomed,
-    /// The server refused what was asked (a `Refusal`) and the client stays where it was; one
-    /// that ends the connection comes as `Closed` instead.
+    /// A `Refusal` that keeps the connection; one that ends it comes as `Closed`.
     Refused(i32),
-    /// The room changed, or was left or closed: `None` then.
     RosterChanged(Option<RoomRoster>),
-    /// The room's match began: its config, and this client's seat (-1 when it only watches).
-    Began { config: Arc<MatchConfig>, seat: i32 },
-    /// The connection is over: a `Refusal`, or -1 when it was lost or never made.
+    /// `seat` is -1 when this client only watches.
+    Began {
+        config: Arc<MatchConfig>,
+        seat: i32,
+    },
+    /// A `Refusal`, or -1 when the connection was lost or never made.
     Closed(i32),
 }
 
@@ -68,9 +44,7 @@ pub enum ClientState {
 
 pub struct RoomClient {
     pub state: ClientState,
-    /// The room this client is in, as last sent; `None` in none.
     pub roster: Option<RoomRoster>,
-    /// Why the connection is over, as `Closed` said.
     pub close_reason: i32,
     wire: Arc<Mutex<dyn Transport + Send>>,
     codec: RoomCodec,
@@ -78,29 +52,23 @@ pub struct RoomClient {
     net: NetRules,
     name: String,
     server: i32,
-    /// The bake steps each `poll` runs of the sinking of a match BEGIN announced (its BEGIN's
-    /// as many): `WHOLE_BAKE` by default, a test's or a headless player's; a scene spreads them.
+    /// Sinking bake steps a `poll`: `WHOLE_BAKE` for tests and headless players; a scene spreads.
     pub bake_per_poll: i64,
-    /// The match begun, for `play`; and the one BEGIN announced, while its sinking bakes here,
-    /// or on a thread of its own (`threaded`).
     config: Option<Arc<MatchConfig>>,
     awaiting: Option<MatchConfig>,
     threaded: Option<Baking>,
     on_thread: bool,
     bake: Bake,
     seat: i32,
-    /// The playing match's share of the wire; `None` while none is played.
     share: Option<Arc<Mutex<SharedTransport>>>,
     /// The digest BEGIN gave the match's timeline, "" for none.
     digest: String,
-    /// Whether this client left its room and has asked for no other since: what the room sent
-    /// before the server read the leave is no longer this client's.
+    /// What the room sent before the server read the leave is no longer this client's.
     left: bool,
     /// The code of the room joined, until its first roster comes; "" when none is awaited.
     joining_code: String,
-    /// What every match's config is made over: each ship and scenario read once.
+    /// Each ship and scenario read once, for every match's config.
     over: MatchChoices,
-    /// The choices BEGIN last carried.
     played: RoomChoices,
     events: Vec<ClientEvent>,
 }
@@ -109,9 +77,7 @@ impl RoomClient {
     /// More bake steps than any sinking takes (`MatchConfig::sinking` bakes as many).
     pub const WHOLE_BAKE: i64 = 1 << 62;
 
-    /// A client over a wire (shared: the caller keeps its own clone to poll a socket) of a match
-    /// rules' matches, played to the net rules (the data the server must have too), known by a
-    /// display name. Why not, where its data does not read (`RoomServer::data_hash`).
+    /// The wire is shared: the caller keeps its own clone to poll a socket.
     pub fn new(
         wire: Arc<Mutex<dyn Transport + Send>>,
         match_rules: Arc<MatchRules>,
@@ -146,42 +112,34 @@ impl RoomClient {
         })
     }
 
-    /// What the server said since the last call, in order (C#'s events).
+    /// C#'s events: a queue the caller drains, in the order they happened.
     pub fn take_events(&mut self) -> Vec<ClientEvent> {
         std::mem::take(&mut self.events)
     }
 
-    /// The match begun, as `Began` gave it; `None` before one has.
     pub fn config(&self) -> Option<&Arc<MatchConfig>> {
         self.config.as_ref()
     }
 
-    /// The choices of the match BEGIN last announced: among them the time of day every member
-    /// draws it in. A room's own before any.
+    /// Holds the time of day every member draws the match in.
     pub fn played(&self) -> &RoomChoices {
         &self.played
     }
 
-    /// The match BEGIN announced while its sinking bakes `bake_per_poll` steps a poll, for a
-    /// scene to show how far (`MatchConfig::bake_steps`); `None` when none is baking so, and
-    /// while one bakes on a thread, whose rule that thread holds (`is_baking`).
+    /// `None` while the sinking bakes on a thread (see `is_baking`).
     pub fn baking(&self) -> Option<&MatchConfig> {
         self.awaiting.as_ref()
     }
 
-    /// Whether the sinking of a match BEGIN announced is baking, here or on its thread.
     pub fn is_baking(&self) -> bool {
         self.awaiting.is_some() || self.threaded.is_some()
     }
 
-    /// Bakes each match's sinking on a thread of its own from its BEGIN on when on, `poll`
-    /// never waiting for it; else `bake_per_poll` steps a poll (the default: a test's beats).
     pub fn bake_on_thread(&mut self, on: bool) {
         self.on_thread = on;
     }
 
-    /// Has a bake on its thread run this instead of building the match's schedule: a test's,
-    /// to make one panic.
+    /// A test's, to make a bake on its thread panic.
     pub fn bake_by(&mut self, bake: Bake) {
         self.bake = bake;
     }
@@ -193,8 +151,6 @@ impl RoomClient {
         self.send(&bytes);
     }
 
-    /// Asks for a quick game: a room with every other player asking for one, whose match starts
-    /// on its own.
     pub fn quick_game(&mut self) {
         self.left = false;
         self.joining_code.clear();
@@ -202,7 +158,6 @@ impl RoomClient {
         self.send(&bytes);
     }
 
-    /// Joins the room a code names, however it is cased.
     pub fn join_room(&mut self, code: &str) {
         self.left = false;
         self.joining_code = RoomCodec::normalize_code(code);
@@ -210,15 +165,13 @@ impl RoomClient {
         self.send(&bytes);
     }
 
-    /// Starts the room's match: the host's alone to do.
+    /// The host's alone.
     pub fn start_match(&mut self) {
         let bytes = self.codec.encode_bare(Kind::Start);
         self.send(&bytes);
     }
 
-    /// Asks for the room's match to be played as a player's choices say (their ship, scenario,
-    /// seats, bot tier, pace and bonuses), drawn in a time of day by its code (`TIMES`): the
-    /// host's alone, in a private room that waits.
+    /// The host's alone, in a private room that waits; `time_of_day` is a `TIMES` code.
     pub fn choose(&mut self, choices: &MatchChoices, time_of_day: &str) {
         let asked = RoomChoices {
             time: time_of_day.to_string(),
@@ -228,7 +181,7 @@ impl RoomClient {
         self.send(&bytes);
     }
 
-    /// Watches the room's matches without a seat when on, else plays them: while the room waits.
+    /// Only while the room waits.
     pub fn watch(&mut self, on: bool) {
         let bytes = self.codec.encode_watch(on);
         self.send(&bytes);
@@ -251,7 +204,6 @@ impl RoomClient {
         self.events.push(ClientEvent::RosterChanged(None));
     }
 
-    /// Ends the connection.
     pub fn hang_up(&mut self) {
         if self.server >= 0 {
             held(&self.wire).close(self.server);
@@ -260,8 +212,7 @@ impl RoomClient {
         self.close(-1);
     }
 
-    /// The match `Began` announced, played with a source's frames for this client's seat (or
-    /// only watched, with no seat and no source): the `RemoteMatch` to step.
+    /// No source when only watching.
     pub fn play(&mut self, source: Option<Box<dyn InputSource>>) -> RemoteMatch {
         let config = self.config.clone().expect("a match begun to play");
         let through: Box<dyn Transport + Send> = Box::new(Arc::clone(&self.wire));
@@ -279,8 +230,7 @@ impl RoomClient {
         ))
     }
 
-    /// Reads what has come: the connection opening or closing, the server's answers, its pings
-    /// (answered at once) and the playing match's snapshots, handed on to it; then bakes on.
+    /// Call it every frame, a match on or not.
     pub fn poll(&mut self) {
         let baking = self.awaiting.is_some();
         self.read_wire();
@@ -292,7 +242,6 @@ impl RoomClient {
             if baking.wait() {
                 self.baked(baking.config);
             } else {
-                // Her bake panicked on its thread: this match is refused, the game goes on.
                 self.on_refused(Refusal::Timeline as i32);
             }
         }
@@ -393,7 +342,6 @@ impl RoomClient {
             return;
         }
 
-        // A join refused is a join no longer awaited.
         self.joining_code.clear();
         if reason == Refusal::RoomClosed as i32 {
             self.share = None;
@@ -405,9 +353,7 @@ impl RoomClient {
         self.events.push(ClientEvent::Refused(reason));
     }
 
-    /// Takes up the match BEGIN announces, when it is one this client's data can play, its hash
-    /// BEGIN's; one it cannot is refused (DATA) and the connection let go, so the server waits
-    /// on no load that will never come.
+    /// A match this data cannot play is refused (DATA), so the server waits on no load.
     fn begin(&mut self, message: &Message) {
         let choices = message.choices.clone().unwrap_or_default();
         let made = choices.config(&self.match_rules, &self.over, message.value);
@@ -422,15 +368,13 @@ impl RoomClient {
             return;
         }
 
-        // Made here and held nowhere else.
         let Ok(mut config) = Arc::try_unwrap(made) else {
             self.on_refused(Refusal::Data as i32);
             return;
         };
         let seats = config.seats;
 
-        // No seat is a bot here: the server plays its bots (D11). Counted so, the client's match
-        // has none of their shapes built ahead (ShapeWarmer) that nothing here claims.
+        // The server plays the bots (D11): no shapes built ahead for them here (ShapeWarmer).
         config.humans = seats;
         self.seat = message.seat;
         self.state = ClientState::Playing;
@@ -444,7 +388,6 @@ impl RoomClient {
                     self.threaded = Some(baking);
                     return;
                 }
-                // No thread to be had: baked here, a poll's steps at a time.
                 Err(_) => {
                     self.awaiting = Arc::try_unwrap(config).ok();
                 }
@@ -455,9 +398,7 @@ impl RoomClient {
         self.bake(self.bake_per_poll);
     }
 
-    /// Bakes the announced match's sinking on by up to so many steps; once it is baked, `Began`
-    /// when its timeline's digest is BEGIN's (none for a match the physics does not sink), else
-    /// TIMELINE refused and the connection let go.
+    /// Unlike C#, which plays the server's timeline, this end bakes her sinking (ADR 0118).
     fn bake(&mut self, steps: i64) {
         let Some(config) = self.awaiting.as_ref() else {
             return;
@@ -470,7 +411,6 @@ impl RoomClient {
         self.baked(config);
     }
 
-    /// A match's sinking baked: `Began` when its timeline's digest is BEGIN's, else TIMELINE.
     fn baked(&mut self, config: Arc<MatchConfig>) {
         let baked = config
             .schedule()

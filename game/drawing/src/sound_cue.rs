@@ -1,6 +1,4 @@
-//! One sound the match asks for on a tick: what, whose, where and how loud. Presentation only.
-//! `game/sound`'s `CueKind` and `Ground` share its names, so the client maps them by name; a
-//! positional cue's `position` is in the space of its `piece`, set by that piece's pose.
+//! One sound the match asks for on a tick; the client maps it to `game/sound` by name.
 
 use sim::vec3::Vec3;
 
@@ -19,36 +17,26 @@ pub enum CueKind {
     Creak,
     Groan,
     Flood,
-    /// A lurch's telegraph: the horn, a second ahead of the swing.
+    /// A lurch's telegraph, a second ahead of the swing.
     Horn,
-    /// A deck giving way: as its collapse is telegraphed, and as it goes.
     Collapse,
-    /// A swimmer's stroke through the water, where a walker's footfall would be.
     Stroke,
-    /// A crate dragged along the deck as it slides, every so far it goes.
     Scrape,
-    /// A crate coming down, or stopped short, or running into a brawler.
     Thud,
-    /// A railing span breaking.
     Crack,
-    /// The iceberg striking the hull: a boom through her plates, from the gash.
     Holed,
-    /// Water starting to pour through an opening into a lower side.
     Pour,
-    /// A prop taken in the hands, let go of, or knocked out of them.
     Grab,
-    /// A bonus taken.
     BonusTaken,
-    /// A Double life spent: a swimmer's cold meter filling again as it ran out.
     DoubleLifeSpent,
-    /// A bonus aboard humming, kept up for as long as it lies there (`CuePlanner::hums`).
+    /// Kept up for as long as the bonus lies aboard (`CuePlanner::hums`).
     Hum,
-    /// The finder's ping toward the bonus aboard nearest the listener (BonusSeeker).
+    /// BonusSeeker's ping toward the bonus nearest the listener.
     Seek,
 }
 
 impl CueKind {
-    /// The name as C#'s `ToString()` has it, and `game/sound`'s `CueKind` too.
+    /// As C#'s `ToString()` has it, and `game/sound`'s `CueKind` too.
     pub fn name(self) -> &'static str {
         match self {
             CueKind::Footstep => "Footstep",
@@ -81,7 +69,6 @@ impl CueKind {
     }
 }
 
-/// What a footfall or a landing comes down on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Ground {
     #[default]
@@ -104,13 +91,13 @@ impl Ground {
 pub struct SoundCue {
     pub kind: CueKind,
     pub tick: i32,
-    /// The seat it comes from, or -1 for the ship and the match.
+    /// -1 for the ship and the match.
     pub seat: i32,
-    /// Where a positional cue sounds from, in the space of the piece of her it is on (`piece`).
+    /// In the space of `piece`, set by that piece's pose.
     pub position: Vec3,
-    /// The piece of her the position is in the space of; 0 for her whole or her first.
+    /// 0 for her whole or her first.
     pub piece: i32,
-    /// False for the listener's own body and for the match's stings: those sound in the head.
+    /// False for the listener's own body and the match's stings: those sound in the head.
     pub positional: bool,
     /// Linear, 0…1, on top of the kind's own level.
     pub gain: f64,
@@ -134,17 +121,15 @@ impl SoundCue {
         }
     }
 
-    /// The sound's name: its kind's, as `game/sound` and `shoal_audio`'s bank know it.
+    /// As `game/sound` and `shoal_audio`'s bank know it.
     pub fn sound(&self) -> &'static str {
         self.kind.name()
     }
 
-    /// Where it sounds from, none for one in the head.
     pub fn at(&self) -> Option<Vec3> {
         self.positional.then_some(self.position)
     }
 
-    /// One line for a log: tick, kind, seat, where it sounds and how loud.
     pub fn describe(&self) -> String {
         let mut line = format!("tick {} {}", self.tick, self.kind.name());
         if self.seat >= 0 {

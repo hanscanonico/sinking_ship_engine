@@ -1,6 +1,4 @@
-//! A match served and played in one process (SH11; the Unity port's `LoopbackMatch`): a
-//! `MatchHost` and one `MatchClient` joined by a `LoopbackTransport` that lies as `NetConditions`
-//! say. With no lie it is the offline game: over the honest wire the view is the host's snapshot.
+//! A match served and played in one process (SH11; the Unity port's `LoopbackMatch`).
 
 use crate::loopback_transport::LoopbackTransport;
 use crate::match_client::MatchClient;
@@ -33,9 +31,7 @@ impl LoopbackMatch {
     pub const HOST_PEER: i32 = 0;
     pub const CLIENT_PEER: i32 = 1;
 
-    /// A config's match, the client playing a seat with a source — watching when it is -1 — and
-    /// the host the sources, one per seat by id (the client's `None`); from the first tick or a
-    /// snapshot (`MatchJump`). Both speak a codec when given, else the match's.
+    /// `seat` -1 watches; `sources` by seat, the client's `None`; `from` a `MatchJump` snapshot.
     #[expect(
         clippy::too_many_arguments,
         reason = "the C# constructor's arguments, in its order"
@@ -115,8 +111,7 @@ impl PlayedMatch for LoopbackMatch {
         &mut self.client
     }
 
-    /// One beat: the client samples and sends, the host takes it in and steps, the client takes
-    /// in what came back. Returns the events the client's view reached.
+    /// Returns the events the client's view reached.
     fn step(&mut self) -> Vec<SimEvent> {
         self.clock.advance(Ticks::SECONDS_PER_TICK);
         self.client.sample();

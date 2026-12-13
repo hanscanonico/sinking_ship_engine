@@ -1,19 +1,15 @@
-//! A snapshot as one client receives it (D11; the Unity port's `SnapshotPacket`): the
-//! snapshot itself — the seats it lists, by id, which may be only some of the match's — and
-//! what the host says of that client's input.
+//! A snapshot as one client receives it (D11; the Unity port's `SnapshotPacket`).
 
 use sim::snapshot_field::Snapshot;
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
 pub struct SnapshotPacket {
+    /// Its seats listed by id, maybe only some of the match's.
     pub snapshot: Arc<Snapshot>,
-    /// The tick of the last frame of this client's the host applied, or -1.
     pub ack: i32,
-    /// The newest tick this client has sent a frame for that the host has heard, or -1.
     pub heard: i32,
-    /// How many ticks before its tick was stepped that newest frame arrived: below zero, it
-    /// came late and was dropped.
+    /// Ticks ahead of need the newest frame came; below zero, late and dropped.
     pub early: i32,
 }
 

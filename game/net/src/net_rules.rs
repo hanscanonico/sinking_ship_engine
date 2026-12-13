@@ -1,12 +1,10 @@
-//! How the match travels between a host and its clients (D11; the Unity port's `NetRules`),
-//! authored in seconds and converted to ticks by `Ticks`; the numbers live in
-//! `data/net/net.json`. A client over an instant wire needs no lead and no interpolation delay.
+//! Unity's `NetRules` (D11): authored in seconds in `data/net/net.json`, stepped in ticks.
 
 use crate::net_loaders::NetLoaders;
 use sim::data::{DataError, DataFiles};
 use sim::ticks::Ticks;
 
-/// A rule's number as the match's hash describes it (C#'s boxed `object` in `Fields`).
+/// C#'s boxed `object` in `Fields`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RuleValue {
     Int(i32),
@@ -16,46 +14,36 @@ pub enum RuleValue {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct NetRules {
-    /// Ticks between two snapshots the host sends each client.
+    /// Ticks.
     pub snapshot_interval: i32,
-    /// How far behind the newest snapshot a client draws the seats it does not play: enough
-    /// to hold a late or a lost snapshot.
+    /// Behind the newest snapshot, enough to ride out a late or a lost one.
     pub interp_delay: f64,
-    /// How many ticks of frames each input packet carries, the newest last — and how many
-    /// snapshots back the events in each snapshot reach — so a lost packet costs nothing.
+    /// Ticks a packet's frames and a snapshot's events reach back, so a loss costs nothing.
     pub input_redundancy: i32,
-    /// How early a client's frame should reach the host before its tick is stepped, and how
-    /// much earlier than that it may come (`lead_slack`): the client keeps its lead in that band.
     pub lead_buffer: f64,
     /// The band past `lead_buffer` a frame may come early by.
     pub lead_slack: f64,
-    /// The farthest a client predicts past the newest snapshot it holds; beyond it, its own
-    /// seat waits for the host.
+    /// Beyond it, the client's own seat waits for the host.
     pub prediction_cap: f64,
-    /// The longest a client goes on trusting its prediction without resetting it to a
-    /// snapshot: a bound on whatever drift no check catches.
+    /// A bound on whatever drift no check catches.
     pub trust_limit: f64,
-    /// How long the scene takes to draw away a correction to the local seat's predicted
-    /// position (D12): presentation only, never the sim's.
+    /// Presentation only, never the sim's (D12).
     pub correction_time: f64,
 }
 
 impl NetRules {
     pub const RULES_PATH: &'static str = "net/net.json";
 
-    /// The net rules of the data folder at a path.
     pub fn load_default(data_root: &str) -> Result<NetRules, DataError> {
         let value = DataFiles::new(data_root).file(Self::RULES_PATH)?;
         NetLoaders::read_net_rules(&value, Self::RULES_PATH)
     }
 
-    /// A copy of the rules, for a test to change without changing the loaded ones.
     pub fn copy(&self) -> NetRules {
         self.clone()
     }
 
-    /// Every field by its Godot name with its value, in declaration order: what the match's
-    /// hash describes (`WireCodec::match_hash`), where Godot walks the property list.
+    /// What `WireCodec::match_hash` describes, in Godot's property-list order.
     pub fn fields(&self) -> Vec<(&'static str, RuleValue)> {
         vec![
             ("snapshot_interval", RuleValue::Int(self.snapshot_interval)),

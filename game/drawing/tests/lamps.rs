@@ -478,8 +478,7 @@ fn a_windowed_room_gives_back_the_day_on_its_own_light() {
     }
 }
 
-/// Her panes that show the day, as `port_fittings` lays them (fittings need the kit, so laid here
-/// from her openings directly: each porthole or window in a cell, facing into it).
+/// As `port_fittings` lays them, from her openings directly: fittings need the kit.
 fn common_panes(layout: &ShipLayout) -> Vec<drawing::window_daylight::Pane> {
     use sim::sinking::ship_opening::OpeningKind;
     let structure = layout.structure.clone().unwrap();
@@ -841,15 +840,13 @@ fn her_globes_swing_as_she_lurches() {
     }
 }
 
-/// Walked along her a tenth of a metre at a time, looking every way or ahead, no lamp's light
-/// comes on or goes out at once: each fades over FADE short of where lamps stop (ADR 0073).
+/// ADR 0073.
 #[test]
 fn her_lamps_fade_in_and_out_as_the_eye_walks_by() {
     let (_, mut lamps, pose, start) = titanic_lit();
     lamps.show(&pose, Some(1.0));
     let step = 0.1;
-    // The most a share may change in a step: a twentieth looking every way, more looking ahead,
-    // where lamps passing behind the eye count further and further.
+    // More looking ahead, where lamps passing behind the eye count further and further.
     for (facing, most) in [(Vec3::ZERO, 0.06), (Vec3::new(1.0, 0.0, 0.0), 0.15)] {
         let mut was: Option<Vec<f32>> = None;
         let (mut faded, mut worst) = (0, 0f32);

@@ -14,8 +14,6 @@ fn match_sim() -> MatchSim {
     sinking_common::match_sim(&config)
 }
 
-/// A seat's entry of a snapshot, braced on the floor under its feet.
-/// Standing on a piece and face, at a facing of 0.
 fn at(piece: i32, up: i32, feet: Vec3) -> Standing {
     Standing {
         piece,

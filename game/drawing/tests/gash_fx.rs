@@ -1,7 +1,3 @@
-//! The sinking's particles, asserted on the systems' grains: the cues throw grains, a system
-//! takes only what it has room for, the sea jets in streaks, steam inside puffs small, the
-//! particles round the eye, smoke and steam; and the same cues make the same sprites.
-
 use crate::sinking_common;
 
 use drawing::fx_cue::{FxCue, Kind, What};
@@ -76,8 +72,6 @@ fn the_cues_throw_grains() {
     assert_eq!(fx.grains(), 0);
 }
 
-/// A burst's grains are emitted together, each with what it was asked: as many as asked, each
-/// just born, turned, sized, and thrown from along the stretch of the gash it bursts from.
 #[test]
 fn grains_emitted_together_are_those_asked() {
     let mut fx = GashFx::new(7, None);
@@ -107,8 +101,7 @@ fn grains_emitted_together_are_those_asked() {
     }
 }
 
-/// A jet works out only the grains its system has room for, and what the effects draw after it
-/// is the same however many it took.
+/// What is drawn after it is the same however many the jet took.
 #[test]
 fn a_jet_takes_only_what_its_system_has_room_for() {
     let thrown = What::Jet {
@@ -171,7 +164,6 @@ fn a_jet_takes_only_what_its_system_has_room_for() {
     );
 }
 
-/// The sea jetting in through her gash streaks along its flight, inside her and out.
 #[test]
 fn the_sea_jetting_in_streaks() {
     let fx = GashFx::new(7, None);
@@ -209,7 +201,6 @@ fn the_sea_jetting_in_streaks() {
     }
 }
 
-/// Steam off a drowned boiler front inside her puffs small, under a stokehold's height.
 #[test]
 fn steam_inside_her_puffs_small() {
     let mut fx = GashFx::new(7, None);
@@ -225,7 +216,6 @@ fn steam_inside_her_puffs_small() {
     }
 }
 
-/// A splash's thrown water is drawn as drops, never as balls hung in the air.
 #[test]
 fn a_splash_throws_drops_not_balls() {
     let mut fx = GashFx::new(7, None);
@@ -242,8 +232,6 @@ fn a_splash_throws_drops_not_balls() {
     }
 }
 
-/// A collapse behind the eye blows its grit on past it, the way from the collapse, and none of
-/// it is drawn bigger than a speck near the eye.
 #[test]
 fn grit_blows_past_the_eye_from_behind() {
     let mut fx = GashFx::new(7, None);
@@ -268,8 +256,7 @@ fn grit_blows_past_the_eye_from_behind() {
     assert_eq!(fx.system(System::Drift).count(), 0, "and it falls quiet");
 }
 
-/// A speck is drawn smaller as it nears the eye, nothing within half of GRIT_CLEAR, all of
-/// itself past it.
+/// Nothing within half of GRIT_CLEAR, all of itself past it.
 #[test]
 fn a_speck_shrinks_near_the_eye() {
     assert_eq!(fx::speck_share(1.0, 999), 0.0);
@@ -279,8 +266,6 @@ fn a_speck_shrinks_near_the_eye() {
     assert!((fx::speck_share(fx::GRIT_CLEAR + 1.0, 0) - 0.6).abs() < 0.001);
 }
 
-/// Runnels run on the planks of a heeled deck and stream down it, for as long as told and no
-/// longer.
 #[test]
 fn runnels_stream_down_the_planks() {
     let mut fx = GashFx::new(7, None);
@@ -323,8 +308,6 @@ fn runnels_stream_down_the_planks() {
     assert_eq!(fx.grains(), 0, "cleared as a replay is sought");
 }
 
-/// Runnels told the deck's node stream in its space: however she heaves as they run, they stay
-/// on her planks.
 #[test]
 fn runnels_keep_to_their_deck_as_she_moves() {
     let mut fx = GashFx::new(7, None);
@@ -359,7 +342,6 @@ fn runnels_keep_to_their_deck_as_she_moves() {
 
     let held = grains.len();
 
-    // She heaves: the runnels drawn go with her deck.
     let heaved = Affine3A::from_rotation_translation(
         Quat::from_axis_angle(Vec3::X, 35f32.to_radians()),
         Vec3::new(0.0, 5.0, 1.0),
@@ -380,8 +362,6 @@ fn runnels_keep_to_their_deck_as_she_moves() {
     }
 }
 
-/// Smoke reads as thinning grey-brown coal smoke, not an opaque black ball, and steam as a quick
-/// white burst.
 #[test]
 fn soot_is_grey_brown_and_steam_a_quick_burst() {
     let grey = (0.299 * drawing::sprites::SOOT_COLOUR.x)
@@ -393,7 +373,6 @@ fn soot_is_grey_brown_and_steam_a_quick_burst() {
     const { assert!(fx::STEAM_GROWN >= 4.0, "steam that does not spread") };
 }
 
-/// A puff thins as it ages: steam, soot, mist and churn play the puffs' sheet.
 #[test]
 fn a_puff_thins_as_it_ages() {
     let fx = GashFx::new(7, None);
@@ -413,7 +392,6 @@ fn a_puff_thins_as_it_ages() {
     }
 }
 
-/// Spray thrown inside her goes to the copies that do not glow, in the sea's grey-green.
 #[test]
 fn spray_inside_her_does_not_glow() {
     let mut fx = GashFx::new(7, None);
@@ -438,7 +416,6 @@ fn spray_inside_her_does_not_glow() {
     );
 }
 
-/// What a frame draws.
 fn frames(seed: u64, cues: &[FxCue]) -> Vec<Vec<Sprite>> {
     let mut fx = GashFx::new(seed, Some(Box::new(|at: Vec3| 0.1 * at.x.sin())));
     let ship = Affine3A::from_rotation_translation(
@@ -493,7 +470,6 @@ fn the_same_cues_draw_the_same_sprites() {
     }
 }
 
-/// A patch of a swimmer's wake so far from the eye.
 fn wake_at(x: f32, distance: f32) -> drawing::people_fx::Wake {
     drawing::people_fx::Wake {
         at: Vec3::new(x, 0.0, 0.0),
@@ -505,8 +481,7 @@ fn wake_at(x: f32, distance: f32) -> drawing::people_fx::Wake {
     }
 }
 
-/// Swimmers' wakes share the splashes' cap: at most WAKES_LYING of SPLASHES_LYING, the nearest
-/// kept, and a splash coming down with every place taken takes a wake's.
+/// At most WAKES_LYING of SPLASHES_LYING; a splash with every place taken takes a wake's.
 #[test]
 fn wakes_lie_within_the_splashes_cap_nearest_first() {
     let mut fx = GashFx::new(5, None);
@@ -522,13 +497,11 @@ fn wakes_lie_within_the_splashes_cap_nearest_first() {
     kept.sort_by(f32::total_cmp);
     assert_eq!(kept, vec![15.0, 16.0, 17.0, 18.0, 19.0], "the nearest kept");
 
-    // A wake further than all lying is not laid.
     fx.wake(&wake_at(99.0, 50.0));
     patches.clear();
     fx.foam(&mut patches);
     assert!(patches.iter().all(|p| p.middle.x != 99.0));
 
-    // Splashes fill the rest, then take the wakes' places.
     for i in 0..fx::SPLASHES_LYING {
         fx.splash(Vec3::new(-10.0 * i as f32, 0.0, 0.0), 0.5, 1.0);
         assert!(fx.splashes_lying() <= fx::SPLASHES_LYING);
@@ -536,11 +509,9 @@ fn wakes_lie_within_the_splashes_cap_nearest_first() {
     assert_eq!(fx.splashes_lying(), fx::SPLASHES_LYING);
     assert_eq!(fx.wakes_lying(), 0, "every splash came down");
 
-    // With every place a splash's, no wake lies.
     fx.wake(&wake_at(0.0, 1.0));
     assert_eq!(fx.wakes_lying(), 0);
 
-    // A wake thins away and is gone in its seconds.
     let mut fx = GashFx::new(5, None);
     fx.wake(&wake_at(0.0, 5.0));
     patches.clear();

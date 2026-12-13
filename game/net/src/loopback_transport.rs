@@ -1,6 +1,4 @@
-//! One end of an in-process wire that lies as `NetConditions` say (the Unity port's
-//! `LoopbackTransport`): each packet it sends is lost, or comes latency ± jitter later by the
-//! clock, rolled from this end's own seeded stream. Jitter can deliver packets out of order.
+//! An in-process wire that lies as `NetConditions` say, from its own seeded stream (Unity's port).
 
 use crate::net_clock::NetClock;
 use crate::net_conditions::NetConditions;
@@ -11,7 +9,6 @@ use sim::sim_rng::SimRng;
 use std::cmp::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-/// A packet on its way here: when it arrives, the order it was sent in, and itself.
 #[derive(Clone, Debug)]
 struct Flight {
     arrives_at: f64,
@@ -19,22 +16,20 @@ struct Flight {
     packet: Packet,
 }
 
-/// What another end reaches of this one (C# writes into the other object's fields): its
-/// links, the packets on their way to it, and the connections opened and closed to it.
+/// What another end reaches of this one (C# writes into the other object's fields).
 #[derive(Debug, Default)]
 struct End {
-    /// Peer id → the end it reaches by that id; weak, as two linked ends hold each other.
+    /// Weak, as two linked ends hold each other.
     links: IndexMap<i32, Weak<Mutex<End>>>,
-    /// Packets on their way here, unsorted.
+    /// Unsorted.
     in_flight: Vec<Flight>,
     queued: i32,
     opened: Vec<i32>,
     closed: Vec<i32>,
 }
 
-/// One end; a test that overrides a C# subclass's `Send` or `Backlog` wraps one.
+/// A test that overrides a C# subclass's `Send` or `Backlog` wraps one.
 pub struct LoopbackTransport {
-    /// Who this end is to the ends it is linked to.
     pub peer: i32,
     clock: NetClock,
     conditions: NetConditions,
@@ -62,7 +57,6 @@ impl LoopbackTransport {
         }
     }
 
-    /// Joins two ends, each reaching the other by its peer id.
     pub fn link(a: &LoopbackTransport, b: &LoopbackTransport) {
         {
             let mut here = held(&a.end);
@@ -74,8 +68,7 @@ impl LoopbackTransport {
         there.opened.push(a.peer);
     }
 
-    /// Parts two ends, each told the other has gone. What is already on its way still
-    /// arrives, as a closing socket delivers what was sent before it closed.
+    /// What is already on its way still arrives, as from a closing socket.
     pub fn unlink(a: &LoopbackTransport, b: &LoopbackTransport) {
         Self::parted(a.peer, &a.end, b.peer, &b.end);
     }
@@ -95,7 +88,7 @@ impl LoopbackTransport {
         there.closed.push(a_peer);
     }
 
-    /// Sooner first, and of two as soon the one sent first: a total order, each sent once.
+    /// Of two as soon, the one sent first: a total order.
     fn arrives_first(a: &Flight, b: &Flight) -> Ordering {
         if a.arrives_at != b.arrives_at {
             return if a.arrives_at < b.arrives_at {

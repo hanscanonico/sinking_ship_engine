@@ -1,6 +1,4 @@
-//! The walls of the rooms people sleep in (CabinFittings), held to her data. With no models
-//! here, a part's place is held to where it was meant to stand; what stands off a wall is held
-//! over the fleet in `wall_dresser`.
+//! The walls of the rooms people sleep in (CabinFittings), held to her data.
 
 use crate::common;
 
@@ -66,8 +64,7 @@ fn the_steamers_cabins_are_dressed_as_the_godot_game_dresses_them() {
             assert!(counts.contains_key(cabins::LOCKER), "{name} has no locker");
         }
     }
-    // The two inner deckhouse cabins have the room for a washstand across from their berths; the
-    // two outer ones' windows leave none.
+    // The two outer deckhouse cabins' windows leave no room for a washstand.
     assert_eq!(washed, 2);
 }
 
@@ -94,7 +91,6 @@ fn her_upper_berths_stand_in_their_boxes() {
         }
         berths += 1;
         assert!(uppers[blocker]);
-        // Its foot at the middle of the box's floor, its size the box's.
         let blocker = &layout.blockers[blocker];
         let at = placed.place.w_axis.truncate();
         let middle = blocker.area.get_center();

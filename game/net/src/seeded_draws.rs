@@ -1,6 +1,4 @@
-//! Draws from a seeded `SimRng` (the Unity port's `SeededDraws`): the same seed, the same
-//! draws. A few of its outputs give its state away, and with it every draw to come, so it
-//! never draws a room code on a server others play on.
+//! Seeded draws (Unity's `SeededDraws`): its outputs give its state away, so no public codes.
 
 use crate::draws::Draws;
 use sim::sim_rng::SimRng;

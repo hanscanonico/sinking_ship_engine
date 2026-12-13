@@ -1,6 +1,4 @@
-//! What dresses her rooms' walls, held to her data on every ship: nothing under a head's height
-//! set down off a wall but what fills a box of hers, nothing hung from a deckhead lower than a
-//! head. With no models here, a part's place is held to its wall or its box.
+//! With no models here, a part's place is held to its wall or its box.
 
 use crate::common;
 
@@ -18,11 +16,9 @@ use std::sync::Arc;
 
 const TOLERANCE: f64 = 0.02;
 
-/// How far in from a room's edge a fitting may reach under a head's height: a wall's half and a
-/// wall fitting (FurnishingCheck.TOLERANCE).
+/// A wall's half and a wall fitting (FurnishingCheck.TOLERANCE).
 const WALL_FITTING: f64 = 0.21;
 
-/// Each family's placements on a ship, by the family's name.
 fn families(layout: &Arc<ShipLayout>) -> Vec<(&'static str, Vec<Placed>)> {
     let indoors = ship_drawing::indoors(layout);
     let sorting = indoors
@@ -60,8 +56,7 @@ fn nothing_under_a_heads_height_stands_out_of_a_wall() {
                 let (x, y, z) = (at.x as f64, at.y as f64, at.z as f64);
                 let what = format!("{ship}'s {family}: {} in {}", placed.part, room.name);
                 if placed.overhead {
-                    // A luggage rack is modelled from its floor up, the buckets' shelf from a
-                    // head's height down; what else hangs is set down at its deckhead.
+                    // These two are modelled from their floor up; the rest hang at the deckhead.
                     if placed.part != cabins::RACK && placed.part != public::BUCKETS {
                         assert!(
                             y >= room.floor_height + HEADROOM - TOLERANCE,
@@ -71,7 +66,6 @@ fn nothing_under_a_heads_height_stands_out_of_a_wall() {
                     continue;
                 }
                 if let Some(blocker) = placed.blocker {
-                    // An upper berth or its post, or a pool's own: in its box, no higher than it.
                     let blocker = &layout.blockers[blocker];
                     assert!(
                         blocker.area.grow(TOLERANCE).has_point(Vec2::new(x, z)),
