@@ -1,17 +1,14 @@
-// Ground-truth ambient occlusion (Jimenez et al. 2016, "Practical Real-Time Strategies for
-// Accurate Indirect Occlusion"), after XeGTAO, at half size (ADR 0036). Writes the bent normal
-// (rgb, world, 0..1) and the visibility (a); two edge-aware blurs take out the 4x4 noise.
+// GTAO (Jimenez et al. 2016) after XeGTAO, half size (ADR 0036): bent normal rgb, visibility a.
 
 #import common
 #import screen
 #import screen_pass
 
 const HALF_PI: f32 = 1.5707963;
-// Closer than this many pixels a sample is its own pixel.
+// Pixels: closer, a sample is its own pixel.
 const GTAO_TOO_CLOSE: f32 = 1.3;
-// A sample this many pixels out reads the pyramid's mip log2(px) - this.
+// A sample `px` out reads the pyramid's mip log2(px) - this.
 const GTAO_MIP_OFFSET: f32 = 3.3;
-// Samples crowd toward the centre as the square of their place along the slice.
 const GTAO_SPREAD: f32 = 2.0;
 
 fn fast_acos(x: f32) -> f32 {
@@ -31,7 +28,6 @@ fn turn_from_back(to: vec3<f32>, v: vec3<f32>) -> vec3<f32> {
     return v * e + cross(c, v) + c * (dot(c, v) / (1.0 + e));
 }
 
-// The pyramid's depth at a place of the screen (uv), from mip `mip`.
 fn gtao_depth(uv: vec2<f32>, mip: i32) -> f32 {
     let size = vec2<i32>(textureDimensions(hiz, mip));
     return textureLoad(hiz, clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - 1), mip).r;
@@ -59,7 +55,6 @@ fn fs_gtao(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let falloff_from = radius * (1.0 - ss.ao.y);
     let falloff_mul = -1.0 / falloff_range;
     let falloff_add = falloff_from / falloff_range + 1.0;
-    // A full-size pixel across, metres, at the centre's depth; the radius in those pixels.
     let pixel_m = 2.0 * ss.lens.x * centre.z / ss.size.x;
     let radius_px = radius / pixel_m;
     if (radius_px < 1.0) {

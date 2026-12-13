@@ -1,6 +1,4 @@
-//! The GPU's time pass by pass (ADR 0050): timestamps round every pass, every frame step and
-//! parts inside passes, read back a few frames later without waiting. Off unless asked; work
-//! inside a pass overlaps, so a part's time is where the GPU's progress stood, not its own.
+//! GPU time by pass (ADR 0050); work in a pass overlaps, so a part's time is progress, not cost.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};
@@ -10,18 +8,15 @@ use std::sync::{Arc, Mutex};
 const CAPACITY: u32 = 2048;
 /// Frames in flight: a frame's results are read back while the next ones are drawn.
 const SLOTS: usize = 4;
-/// Frames read before the averages are printed.
 const PRINT_EVERY: u32 = 60;
 
-/// What a renderer prints of its times (ADR 0050, 0063): none by default. `parse` reads the
-/// words of a list split by commas, as the game's `SHOAL_PROFILE` gives them.
+/// What a renderer prints of its times (ADR 0050, 0063); `parse` reads `SHOAL_PROFILE`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Profile {
-    /// The CPU's phases every 60th frame (`shoal prepare`, `shoal encode`): any word but `gpu`.
+    /// The CPU's phases every 60th frame: any word but `gpu`.
     pub encode: bool,
-    /// Every 60th frame recorded a pass at a time (`passes`).
+    /// Every 60th frame recorded a pass at a time.
     pub passes: bool,
-    /// The GPU's timestamps (`gpu`).
     pub gpu: bool,
 }
 
@@ -42,8 +37,7 @@ impl Profile {
     }
 }
 
-/// The features GPU timing asks of a device whose adapter offers `offered`
-/// (`GpuContext::with_options` asks them with `GpuOptions::timestamps`).
+/// Asked by `GpuContext::with_options` with `GpuOptions::timestamps`.
 pub fn timing_features(offered: wgpu::Features) -> wgpu::Features {
     offered
         & (wgpu::Features::TIMESTAMP_QUERY
@@ -51,7 +45,6 @@ pub fn timing_features(offered: wgpu::Features) -> wgpu::Features {
             | wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES)
 }
 
-/// What a timed stretch is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 enum Kind {
     Pass,
@@ -59,26 +52,24 @@ enum Kind {
     Part,
 }
 
-/// A timed stretch: its label and the queries at its two ends.
 #[derive(Clone, Copy, Debug)]
 struct Span {
     label: &'static str,
     kind: Kind,
-    /// Stamped for the room probe (`GpuTimer::set_probe`), not the frame's own view.
+    /// Stamped for the room probe, not the frame's own view.
     probe: bool,
     begin: u32,
     end: u32,
 }
 
-/// What a stretch's times are summed under: its kind, whether it is the probe's, its label.
+/// (kind, the probe's, label).
 type Key = (Kind, bool, &'static str);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum State {
     Free,
-    /// Resolved in the frame's last command buffer, not yet submitted.
+    /// In the frame's last command buffer, not yet submitted.
     Resolved,
-    /// Submitted and asked to map.
     Mapping,
 }
 
@@ -94,22 +85,20 @@ struct Slot {
     mapped: Arc<AtomicU8>,
 }
 
-/// The averages of the last frames read (`Renderer::gpu_summary`), in ms a frame.
+/// Averages of the last frames read, in ms a frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct GpuSummary {
-    /// Frames averaged.
     pub frames: u32,
     /// From a frame's first timestamp to its last.
     pub span_ms: f64,
-    /// The time inside any pass or step: the GPU at work on the frame.
+    /// Inside any pass or step.
     pub busy_ms: f64,
-    /// From one frame's first timestamp to the next's, where both were read (0 when none were).
+    /// From one frame's first stamp to the next's (0 when never both read).
     pub period_ms: f64,
-    /// The passes' times summed.
     pub passes_ms: f64,
 }
 
-/// Sums over the frames read since the last print.
+/// Since the last print.
 #[derive(Default)]
 struct Sums {
     frames: u32,
@@ -123,45 +112,38 @@ struct Sums {
     each: BTreeMap<Key, (f64, u32, f64)>,
 }
 
-/// The GPU timer (ADR 0050). Its stamps are taken from `&self` on any recording thread; a
-/// frame is opened, closed and read from `&mut self` on the renderer's.
+/// Stamps taken from `&self` on any recording thread; frames opened and read from `&mut self`.
 pub struct GpuTimer {
-    /// Wanted (`Profile::gpu` or `Renderer::set_gpu_timing`) and offered.
+    /// Wanted and offered.
     on: bool,
     encoders: bool,
     passes: bool,
     /// ns a tick.
     period: f64,
     slots: Vec<Slot>,
-    /// The slot the frame being recorded writes into.
     open: Option<usize>,
     next: AtomicU32,
     spans: Mutex<Vec<Span>>,
     overflowed: AtomicBool,
-    /// Stamps now are the room probe's.
     probe: AtomicBool,
     told_overflow: bool,
-    /// Queries the last frame closed wrote.
     last_used: u32,
     frames: u64,
     skipped: u64,
-    /// The last frame read and its first timestamp, for the time from one frame to the next.
+    /// The last frame read and its first timestamp.
     last_first: Option<(u64, u64)>,
     sums: Sums,
     summary: Option<GpuSummary>,
 }
 
-/// The query a step begun on an encoder ends on.
 #[must_use]
 pub(crate) struct StepEnd(u32);
 
-/// Stretches inside a pass, each from the last mark (`GpuTimer::laps`).
 pub(crate) struct Laps<'a> {
     timer: &'a GpuTimer,
     last: Option<u32>,
 }
 
-/// A pass a timestamp can be written inside.
 pub(crate) trait Stamp {
     fn stamp(&mut self, set: &wgpu::QuerySet, index: u32);
 }
@@ -201,7 +183,7 @@ impl Laps<'_> {
 }
 
 impl GpuTimer {
-    /// A timer for `device`, on when `wanted` and the device has timestamp queries.
+    /// On when `wanted` and the device has timestamp queries.
     pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue, wanted: bool) -> GpuTimer {
         let f = device.features();
         let on = wanted && f.contains(wgpu::Features::TIMESTAMP_QUERY);
@@ -246,27 +228,24 @@ impl GpuTimer {
         }
     }
 
-    /// Whether the GPU is timed.
     pub(crate) fn on(&self) -> bool {
         self.on
     }
 
-    /// Queries the last frame closed wrote.
     pub(crate) fn last_used(&self) -> u32 {
         self.last_used
     }
 
-    /// The averages printed last.
     pub(crate) fn summary(&self) -> Option<GpuSummary> {
         self.summary
     }
 
-    /// Whether what is stamped from now is the room probe's capture (reported apart).
+    /// What is stamped from now is the room probe's (reported apart).
     pub(crate) fn set_probe(&self, on: bool) {
         self.probe.store(on, Ordering::Relaxed);
     }
 
-    /// `n` queries of the open frame's set, or none (no frame open, or too many).
+    /// None with no frame open, or too many queries.
     fn take(&self, n: u32) -> Option<(&wgpu::QuerySet, u32)> {
         let slot = self.open?;
         let i = self.next.fetch_add(n, Ordering::Relaxed);
@@ -297,7 +276,6 @@ impl GpuTimer {
         Some((set, i))
     }
 
-    /// A render pass's `timestamp_writes`, timing it as `label`.
     pub(crate) fn render(
         &self,
         label: &'static str,
@@ -310,7 +288,6 @@ impl GpuTimer {
         })
     }
 
-    /// A compute pass's `timestamp_writes`, timing it as `label`.
     pub(crate) fn compute(
         &self,
         label: &'static str,
@@ -323,8 +300,7 @@ impl GpuTimer {
         })
     }
 
-    /// `f`'s commands on `enc`, timed as the step `label` when timestamps may be written on
-    /// encoders.
+    /// Timed only when timestamps may be written on encoders.
     pub(crate) fn step<R>(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -337,8 +313,7 @@ impl GpuTimer {
         r
     }
 
-    /// The start of the step `label` on `enc`, for [`GpuTimer::end_step`] (where `step`'s
-    /// closure would borrow too much).
+    /// For where `step`'s closure would borrow too much.
     pub(crate) fn begin_step(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -352,15 +327,13 @@ impl GpuTimer {
         Some(StepEnd(i + 1))
     }
 
-    /// The end of a step begun on `enc`.
     pub(crate) fn end_step(&self, enc: &mut wgpu::CommandEncoder, end: Option<StepEnd>) {
         if let (Some(StepEnd(i)), Some(k)) = (end, self.open) {
             enc.write_timestamp(&self.slots[k].set, i);
         }
     }
 
-    /// Marks in `pass` from here, each timing the stretch since the last (`Laps::lap`), when
-    /// timestamps may be written inside passes.
+    /// Only when timestamps may be written inside passes.
     pub(crate) fn laps(&self, pass: &mut impl Stamp) -> Laps<'_> {
         let mut laps = Laps {
             timer: self,
@@ -375,9 +348,7 @@ impl GpuTimer {
         laps
     }
 
-    /// Starts timing a frame (nothing when one is open already, or when every slot is still
-    /// in flight: that frame is not timed). Reads first whatever earlier frames the GPU has
-    /// finished, without waiting.
+    /// A frame with every slot still in flight goes untimed; reads what is done first.
     pub(crate) fn open(&mut self, device: &wgpu::Device) {
         if !self.on || self.open.is_some() {
             return;
@@ -390,16 +361,14 @@ impl GpuTimer {
                 self.spans.lock().unwrap_or_else(|e| e.into_inner()).clear();
             }
             None => {
-                // Its number is taken all the same: the frames on either side are not
-                // one after the other.
+                // Numbered all the same: the frames either side are not one after the other.
                 self.skipped += 1;
                 self.frames += 1;
             }
         }
     }
 
-    /// Ends the open frame: a command buffer resolving its queries, to submit after the
-    /// frame's own, then [`GpuTimer::submitted`].
+    /// Resolves the queries; submit after the frame's own, then call [`GpuTimer::submitted`].
     pub(crate) fn close(&mut self, device: &wgpu::Device) -> Option<wgpu::CommandBuffer> {
         let k = self.open.take()?;
         self.set_probe(false);
@@ -429,7 +398,6 @@ impl GpuTimer {
         Some(enc.finish())
     }
 
-    /// After the closing command buffer was submitted: its read-back is asked to map.
     pub(crate) fn submitted(&mut self) {
         for slot in &mut self.slots {
             if slot.state == State::Resolved {
@@ -444,7 +412,7 @@ impl GpuTimer {
         }
     }
 
-    /// Reads every frame the GPU has finished, oldest first, without waiting.
+    /// Oldest first, without waiting.
     fn collect(&mut self, device: &wgpu::Device) {
         if !self.slots.iter().any(|s| s.state == State::Mapping) {
             return;
@@ -486,7 +454,7 @@ impl GpuTimer {
         }
     }
 
-    /// Adds a frame's times to the sums; prints and starts again every `PRINT_EVERY` frames.
+    /// Prints and starts again every `PRINT_EVERY` frames.
     fn digest(&mut self, ticks: &[u64], spans: &[Span], frame: u64) {
         let Some(f) = frame_times(ticks, spans, self.period) else {
             return;
@@ -552,22 +520,21 @@ impl Slot {
     }
 }
 
-/// One frame's times, in ms.
+/// In ms.
 struct FrameTimes {
-    /// Its first timestamp, in ticks.
+    /// In ticks.
     first: u64,
     span: f64,
     busy: f64,
     passes: f64,
-    /// Each stretch: its key, its ms, and for a step its ms outside its passes.
+    /// Key, ms, and for a step its ms outside its passes.
     each: Vec<(Key, f64, f64)>,
 }
 
-/// A frame's stretches timed from its resolved `ticks` (`period` ns a tick); `None` when none
-/// could be (no stretch whose stamps were written in order).
+/// `None` when no stretch's stamps were written in order; `period` in ns a tick.
 fn frame_times(ticks: &[u64], spans: &[Span], period: f64) -> Option<FrameTimes> {
     let ms = |a: u64, b: u64| (b - a) as f64 * period * 1e-6;
-    // Stretches whose stamps were written and in order (a query never written reads 0).
+    // A query never written reads 0.
     let good: Vec<(Span, u64, u64)> = spans
         .iter()
         .filter_map(|s| {
@@ -630,8 +597,7 @@ fn frame_times(ticks: &[u64], spans: &[Span], period: f64) -> Option<FrameTimes>
     })
 }
 
-/// The averages of `sums` and their print: a head line, then a line per pass, step and part,
-/// each kind sorted by cost, then the room probe's steps.
+/// A head line, then a line per pass, step and part by cost, then the probe's steps.
 fn report(sums: &Sums, skipped: u64) -> (GpuSummary, String) {
     let n = f64::from(sums.frames.max(1));
     let summary = GpuSummary {
@@ -733,8 +699,7 @@ mod tests {
         }
     }
 
-    /// A step holding a pass: its time outside the pass is what came between; busy joins
-    /// what overlaps and leaves out the gaps; a part is counted in neither.
+    /// A step's time outside its pass is the gap; busy joins overlaps; parts count in neither.
     #[test]
     fn a_frame_is_read_from_its_stamps() {
         // 1 tick = 1 µs.

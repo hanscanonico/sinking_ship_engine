@@ -1,6 +1,4 @@
-//! The Unity port's main menu (`Assets/UI/MainMenu.uxml`, `Menu.uss`) and match HUD
-//! (`MatchHud.uxml`, `MatchHud.uss`, `MatchHud.cs`) rebuilt on `shoal_ui`, at the Unity
-//! panel's reference resolution of 1920 × 1080 logical pixels. Numbers are the stylesheets'.
+//! The Unity port's `MainMenu.uxml` and `MatchHud.uxml` at 1920 × 1080; numbers its stylesheets'.
 
 #![allow(dead_code, reason = "each example draws its own part of the HUD")]
 
@@ -80,8 +78,7 @@ fn button_style(f: &DemoFonts, size: f32) -> ButtonStyle {
     }
 }
 
-/// The menu: wordmark top-left, the "Play vs bots" plate bottom-left, and (to show the
-/// rest of the widgets) a settings plate on the right.
+/// Plus a settings plate on the right, not in Unity's, to show the rest of the widgets.
 pub fn menu(ui: &mut Ui, f: &DemoFonts, s: &mut MenuState, image: Option<ImageId>) {
     let screen = ui.screen();
     ui.rect(screen, Color::rgb(26, 38, 50), 0.0);
@@ -188,7 +185,6 @@ pub fn menu(ui: &mut Ui, f: &DemoFonts, s: &mut MenuState, image: Option<ImageId
         }
     }
 
-    // A settings plate with the other widgets.
     let plate = Rect::new(screen.w - 64.0 - 560.0, 300.0, 560.0, 470.0);
     ui.panel(plate, PLATE, GOLD, 2.0, 4.0);
     let inner = plate.inset_xy(28.0, 22.0);
@@ -272,7 +268,7 @@ pub fn menu(ui: &mut Ui, f: &DemoFonts, s: &mut MenuState, image: Option<ImageId
         VAlign::Top,
     );
 
-    // .version, with the image and a nine-slice frame round it.
+    // .version
     let version = TextStyle::new(f.serif, 15.0, PAPER.fade(0.55)).align(Align::Right);
     ui.text_in(
         Rect::new(screen.w - 22.0 - 400.0, screen.h - 16.0 - 20.0, 400.0, 20.0),
@@ -294,7 +290,6 @@ pub fn menu(ui: &mut Ui, f: &DemoFonts, s: &mut MenuState, image: Option<ImageId
     }
 }
 
-/// A closed dropdown: its value and a chevron.
 fn dropdown(ui: &mut Ui, f: &DemoFonts, rect: Rect, value: &str) {
     ui.panel(rect, FIELD, FIELD_BORDER, 1.0, 3.0);
     ui.text_in(
@@ -367,7 +362,7 @@ fn hud_text(font: FontId, size: f32) -> TextStyle {
     TextStyle::new(font, size, Color::WHITE).shadow(0.0, 1.0, 3.0, Color::rgba_f(0, 0, 0, 0.85))
 }
 
-/// A label on the HUD's dim plate (`.readout`, `.feed-line`): returns its box.
+/// `.readout`, `.feed-line`.
 fn readout(
     ui: &mut Ui,
     pos: Vec2,
@@ -386,7 +381,6 @@ fn readout(
     r
 }
 
-/// The match HUD at a moment mid-match.
 pub fn hud(ui: &mut Ui, f: &DemoFonts, d: &HudData, image: Option<ImageId>) {
     let screen = ui.screen();
     // .hud { padding: 24px 32px }
@@ -426,7 +420,6 @@ pub fn hud(ui: &mut Ui, f: &DemoFonts, d: &HudData, image: Option<ImageId>) {
         VAlign::Top,
     );
 
-    // The dials, right-aligned; each 68 × 68 with two lines under it.
     let steep = d.heel_deg.abs() > 6.0 || d.trim_deg.abs() > 6.0;
     let right = cols[2].right();
     let dial_text = regular(15.0).align(Align::Center);
@@ -644,7 +637,7 @@ const TRIM_PROFILE: [[f32; 2]; 5] = [
     [-0.8, -0.05],
 ];
 
-/// MatchHud.Dial: the hull turned by its angle against a level line.
+/// MatchHud.Dial.
 fn dial(ui: &mut Ui, box_: Rect, hull: &[[f32; 2]], deg: f32, steep: bool) {
     let c = box_.center();
     let r = box_.w.min(box_.h) * 0.5 - 4.0;
@@ -667,7 +660,7 @@ fn dial(ui: &mut Ui, box_: Rect, hull: &[[f32; 2]], deg: f32, steep: bool) {
     ui.line(c, c + turn(Vec2::new(0.0, -r * 0.6)), 2.0, colour);
 }
 
-/// MatchHud.Crosshair: four ticks and a dot, ringed and wider apart while a shove would land.
+/// MatchHud.Crosshair: ringed and wider apart while a shove would land.
 fn crosshair(ui: &mut Ui, c: Vec2, lit: bool) {
     let colour = if lit {
         Color::rgb(255, 217, 77)
@@ -686,7 +679,7 @@ fn crosshair(ui: &mut Ui, c: Vec2, lit: bool) {
     }
 }
 
-/// A 64 × 64 test image: a pennant on a sea gradient, with a gold frame for nine-slicing.
+/// A 64 × 64 test pennant with a gold frame for nine-slicing.
 pub fn badge_rgba() -> Vec<u8> {
     let mut px = Vec::with_capacity(64 * 64 * 4);
     for y in 0..64u32 {

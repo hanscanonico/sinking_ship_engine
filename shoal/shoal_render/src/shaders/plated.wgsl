@@ -1,24 +1,20 @@
-// What plating, ice and the caller's extension lay over a material (`Plated`), and the noise.
+// What plating, ice and the caller's extension lay over a material, and the noise.
 
 struct Plated {
-    // The height's gradient along u and v (the tangent and bitangent), to lean the normal by.
+    // The height's gradient along the tangent and bitangent.
     slope: vec2<f32>,
     // The albedo times `tone`, then toward the material's grime colour by `grime`.
     tone: f32,
     grime: f32,
-    // Added to the roughness.
     rough: f32,
-    // The ambient occlusion times this.
     ao: f32,
     // Light added as it leaves (ice.wgsl's light through it, an extension's lights).
     glow: vec3<f32>,
-    // A colour its picture is painted in instead of the material's (rgb), and how much (a): an
-    // extension's paint.
+    // An extension's paint (rgb) in place of the material's, by a.
     paint: vec4<f32>,
-    // A roughness and a metalness taken instead of the paint's (x, y), and how much (z).
+    // Roughness and metalness (x, y) in place of the paint's, by z.
     finish: vec3<f32>,
-    // The sun's light sent back as sparkle, times the sun's light past her shadows (ice.wgsl's
-    // flakes).
+    // Sun sent back as sparkle, times the sun past her shadows (ice.wgsl's flakes).
     glint: f32,
 };
 
@@ -35,7 +31,7 @@ fn plate_rand(c: vec2<i32>) -> f32 {
     return f32(h >> 8u) * (1.0 / 16777216.0);
 }
 
-// Value noise, 0..1, smooth between lattice points a unit apart.
+// Value noise, 0..1, lattice points a unit apart.
 fn plate_noise(p: vec2<f32>) -> f32 {
     let c = floor(p);
     let f = p - c;
@@ -48,9 +44,7 @@ fn plate_noise(p: vec2<f32>) -> f32 {
     return mix(mix(a, b, s.x), mix(d, e, s.x), s.y);
 }
 
-// A row of rivet heads along a line, `pitch` apart (`x` along it, `d` off it, `r` a head's
-// radius, metres): height gradient (xy) and occlusion (z) of a dome h = r/2 (1 - q)², q the
-// squared share of the radius out, shaded in a ring round its foot.
+// Metres; domes h = r/2 (1 - q)²: height gradient (xy), occlusion ringing each foot (z).
 fn plate_rivets(x: f32, d: f32, r: f32, pitch: f32) -> vec3<f32> {
     let dx = (fract(x / pitch + 0.5) - 0.5) * pitch;
     let q = (dx * dx + d * d) / (r * r);
@@ -59,14 +53,12 @@ fn plate_rivets(x: f32, d: f32, r: f32, pitch: f32) -> vec3<f32> {
     return vec3<f32>(vec2<f32>(dx, d) * (-2.0 * k / r), 1.0 - 0.45 * exp(-40.0 * foot * foot));
 }
 
-// A line `w` wide, `d` off it, seen through a pixel `foot` across (metres): a ridge 1 high on
-// it while it is wider than the pixel, else its share of the pixel.
+// A ridge 1 high while the line is wider than the pixel `foot`, else its share of it (metres).
 fn plate_line(d: f32, w: f32, foot: f32) -> f32 {
     let span = max(w, foot);
     return clamp(1.0 - abs(d) / span, 0.0, 1.0) * (w / span);
 }
 
-// Nothing laid over a material: a slope of 0, tone 1, ao 1, its own paint.
 fn plated_none() -> Plated {
     return Plated(vec2<f32>(0.0), 1.0, 0.0, 0.0, 1.0, vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), 0.0);
 }

@@ -2,9 +2,7 @@
 
 #import taa_common
 
-// The motion of a pixel at `uv` of depth `d` (reverse-Z, 0 the sky) when only the camera moves:
-// where it was minus where it is, in UV. The sky's point at infinity (w 0) moves by the
-// camera's turn alone.
+// Was minus is, in UV; `d` reverse-Z, so the sky (w 0) moves by the camera's turn alone.
 fn camera_motion(uv: vec2<f32>, d: f32) -> vec2<f32> {
     let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
     let h = t.inv_view_proj * vec4<f32>(ndc, d, 1.0);
@@ -15,8 +13,7 @@ fn camera_motion(uv: vec2<f32>, d: f32) -> vec2<f32> {
     return (b - a) * vec2<f32>(0.5, -0.5);
 }
 
-// Whether a pixel shows the sea (or anything else the lit pass alone drew) over what the
-// prepass drew: its depth nearer than the prepass's.
+// The sea, or anything else the lit pass alone drew, nearer than the prepass's depth.
 fn over_prepass(px: vec2<i32>) -> bool {
     if (t.flags.x < 0.5) { return false; }
     let d = textureLoad(depth_tex, px, 0);
@@ -24,7 +21,7 @@ fn over_prepass(px: vec2<i32>) -> bool {
     return d > s * 1.00001 + 1e-9;
 }
 
-// A pixel's motion: its item's from the prepass, else the camera's.
+// Its item's from the prepass, else the camera's.
 fn motion_at(px: vec2<i32>) -> vec2<f32> {
     let v = textureLoad(velocity_tex, px, 0).xy;
     if (v.x < NO_VELOCITY * 0.5 && !over_prepass(px)) { return v; }
@@ -40,11 +37,10 @@ fn motion_at(px: vec2<i32>) -> vec2<f32> {
 @group(0) @binding(5) var reactive_tex: texture_2d<f32>;
 @group(0) @binding(6) var lin: sampler;
 @group(0) @binding(7) var<uniform> t: Taa;
-// [linear pre-exposure, EV100, -, -] (ADR 0002): what this frame's passes multiplied by.
+// [linear pre-exposure, EV100, -, -] (ADR 0002).
 @group(0) @binding(8) var<storage, read> exposure_state: array<f32, 4>;
 
-// The history at `uv`, Catmull-Rom in five bilinear taps (Jimenez): sharper than one bilinear
-// tap, which would blur the picture a little more every frame it moves.
+// Catmull-Rom in five bilinear taps (Jimenez): one bilinear tap blurs more every moving frame.
 fn history_at(uv: vec2<f32>) -> vec4<f32> {
     let size = t.screen.xy;
     let pos = uv * size;
@@ -69,7 +65,7 @@ fn history_at(uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(max(r.rgb / total, vec3<f32>(0.0)), a);
 }
 
-// `h` clipped toward the middle of the box [lo, hi] until it lies inside it.
+// Toward the box's middle until inside it.
 fn clip_to_box(h: vec3<f32>, lo: vec3<f32>, hi: vec3<f32>) -> vec3<f32> {
     let mid = 0.5 * (lo + hi);
     let half = max(0.5 * (hi - lo), vec3<f32>(1e-5));
@@ -85,14 +81,11 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(i.clip.xy);
     let size = vec2<i32>(t.screen.xy);
     let uv = i.clip.xy * t.screen.zw;
-    // The exposure's log2 as the history's half-float alpha will hold it, so an unchanged
-    // exposure rescales the history by exactly 1.
+    // Rounded to half as the history's alpha holds it, so an unchanged exposure rescales by 1.
     let level = unpack2x16float(pack2x16float(vec2<f32>(log2(max(exposure_state[0], 1e-30)), 0.0))).x;
     let still = t.jitter.z;
 
-    // The neighbourhood: its colours' mean and spread, the new frame filtered at the pixel's
-    // middle (each sample lies at its own pixel's middle less the jitter), and its nearest
-    // depth's pixel, whose motion carries an edge.
+    // Mean, spread, the frame filtered unjittered, and the nearest depth (an edge's motion).
     var m1 = vec3<f32>(0.0);
     var m2 = vec3<f32>(0.0);
     var filtered = vec3<f32>(0.0);
@@ -128,15 +121,14 @@ fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     let back = uv + motion;
     let off = any(back < vec2<f32>(0.0)) || any(back > vec2<f32>(1.0));
     if (t.jitter.w > 0.5 || off) {
-        // No history: the new frame alone (a still's first sample unfiltered).
+        // A still's first sample unfiltered.
         let first = select(expand(now), centre, still > 0.5);
         return vec4<f32>(first, level);
     }
     var hist = history_at(back);
-    // Brought to this frame's exposure.
     hist = vec4<f32>(hist.rgb * exp2(level - hist.a), hist.a);
 
-    // A still: the average of its samples so far, each unfiltered (a box-filtered supersample).
+    // A still: the mean of its unfiltered samples (a box-filtered supersample).
     if (still > 0.5) {
         let k = still - 1.0;
         return vec4<f32>(hist.rgb + (centre - hist.rgb) / (k + 1.0), level);

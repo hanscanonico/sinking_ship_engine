@@ -1,6 +1,4 @@
-// The scene drawn at a share of the window's size (`Renderer::render_scale`, ADR 0063) brought up
-// to it, still HDR, before the tonemap: Catmull-Rom over 4 x 4 texels from five bilinear taps,
-// held between the nearest four texels so a bright edge rings no dark halo round it.
+// Catmull-Rom upscale (ADR 0063), clamped to the nearest four texels: no dark halo on bright edges.
 
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
@@ -10,7 +8,6 @@
 @fragment
 fn fs(i: FullOut) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(scene));
-    // From the middle of the texel below and left of the point, in texels.
     let at = i.uv * size - 0.5;
     let base = floor(at);
     let f = at - base;
@@ -19,7 +16,7 @@ fn fs(i: FullOut) -> @location(0) vec4<f32> {
     let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
     let w3 = f * f * (-0.5 + 0.5 * f);
     let w12 = w1 + w2;
-    // The middles of the texels before and after, and the bilinear point between the two inner.
+    // Five bilinear taps for the 4 x 4: t12 is the point between the two inner texels.
     let t0 = (base - 0.5) / size;
     let t3 = (base + 2.5) / size;
     let t12 = (base + 0.5 + w2 / w12) / size;

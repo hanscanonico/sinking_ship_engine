@@ -1,6 +1,4 @@
-//! Screen-space indirect light (ADR 0036): GTAO, reflections, a diffuse bounce and contact
-//! shadows, worked out between the prepass and the lit pass; here what they share (settings,
-//! nearest-depth pyramid, last frame's HDR history). Fixed 4x4 noise: a still view stays still.
+//! Screen-space indirect light (ADR 0036). Fixed 4x4 noise: a still view stays still.
 
 use crate::timing::GpuTimer;
 use bytemuck::{Pod, Zeroable};
@@ -10,15 +8,13 @@ use wgpu::util::DeviceExt;
 use crate::lights::LocalLight;
 use crate::{contact, gtao, ssgi, ssr};
 
-/// The prepass's normal target: the shading normal folded onto an octahedron (rg), the
-/// roughness (b), 1 inside her (a).
+/// Octahedral normal (rg), roughness (b), 1 inside her (a).
 pub(crate) const NORMAL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
 const HIZ_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 const HISTORY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-/// The history's mips at most: down to a 17th of the screen, as far as a ray's cone reads.
+/// Down to a 17th of the screen, as far as a ray's cone reads.
 pub(crate) const HISTORY_MIPS: u32 = 7;
 
-/// How much the screen-space indirect light costs: how many slices, steps and rays it takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum IndirectQuality {
     Low,
@@ -27,21 +23,17 @@ pub enum IndirectQuality {
     High,
 }
 
-/// The screen-space indirect light (ADR 0036): its cost, and which of its parts are on. Read
-/// every frame.
+/// Read every frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IndirectSettings {
     pub quality: IndirectQuality,
-    /// Ground-truth ambient occlusion and the specular occlusion of its bent normals.
+    /// GTAO, and the specular occlusion of its bent normals.
     pub ao: bool,
-    /// Screen-space reflections.
     pub reflections: bool,
-    /// One bounce of diffuse light from the screen.
     pub bounce: bool,
-    /// Short shadows where things touch, toward the sun and the nearest strong lamp.
+    /// Toward the sun and the nearest strong lamp.
     pub contact_shadows: bool,
-    /// The screen's reflections on water in the transparent pass too, where `reflections` are on
-    /// (ADR 0063).
+    /// On water in the transparent pass too, where `reflections` are on (ADR 0063).
     pub transparent_reflections: bool,
 }
 
@@ -59,7 +51,6 @@ impl Default for IndirectSettings {
 }
 
 impl IndirectSettings {
-    /// Every part off: the occlusion 1, no reflection or bounce, no contact shadow.
     pub fn off() -> Self {
         Self {
             ao: false,
@@ -71,25 +62,21 @@ impl IndirectSettings {
         }
     }
 
-    /// Whether the history is drawn: something reads it.
     pub(crate) fn reads_history(&self) -> bool {
         self.reflections || self.bounce
     }
 }
 
-/// What a quality takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Tier {
     /// GTAO's slices of the hemisphere, and its steps along each side of a slice.
     pub ao_slices: u32,
     pub ao_steps: u32,
-    /// The most steps a reflection's ray takes through the pyramid.
     pub ssr_steps: u32,
-    /// The bounce's rays a half-size pixel, the most steps each takes, and its blurs.
+    /// Rays a half-size pixel.
     pub gi_rays: u32,
     pub gi_steps: u32,
     pub gi_blurs: u32,
-    /// The steps of a contact shadow's march.
     pub contact_steps: u32,
 }
 
@@ -127,19 +114,18 @@ impl IndirectQuality {
     }
 }
 
-/// The mips of a full chain down to one texel for a `w` x `h` texture.
+/// Down to one texel.
 pub(crate) fn mip_count(w: u32, h: u32) -> u32 {
     32 - w.max(h).max(1).leading_zeros()
 }
 
-/// The size of mip `level` of a `w` x `h` texture, as wgpu makes it.
+/// As wgpu makes it.
 #[cfg(test)]
 pub(crate) fn mip_size(w: u32, h: u32, level: u32) -> (u32, u32) {
     ((w >> level).max(1), (h >> level).max(1))
 }
 
-/// The half-size targets' size: every full-size pixel 2q (and its right and lower neighbour)
-/// has its half-size texel q.
+/// Every full-size pixel 2q (and its right and lower neighbour) has its half-size texel q.
 pub(crate) fn half_size(w: u32, h: u32) -> (u32, u32) {
     (w.div_ceil(2).max(1), h.div_ceil(2).max(1))
 }
@@ -163,7 +149,6 @@ pub(crate) struct ScreenU {
     pub clear: [f32; 4],
 }
 
-/// What a frame's uniform is packed from.
 pub(crate) struct FrameView {
     pub proj: Mat4,
     pub size: (u32, u32),
@@ -173,7 +158,6 @@ pub(crate) struct FrameView {
     pub prev: Option<(Mat4, Vec3)>,
 }
 
-/// The uniform of a frame drawn with `s` as `f` sees it.
 pub(crate) fn pack(s: &IndirectSettings, f: &FrameView) -> ScreenU {
     let t = s.quality.tier();
     let (w, h) = f.size;
@@ -246,13 +230,10 @@ pub(crate) fn pack(s: &IndirectSettings, f: &FrameView) -> ScreenU {
     }
 }
 
-/// How near the eye a lamp may be and still cast contact shadows, metres: one at the eye (a
-/// carried fill) casts every shadow straight behind, only blackening a ragged rim near the eye.
+/// Metres: a lamp at the eye casts every shadow straight behind, only a ragged rim near the eye.
 pub(crate) const CONTACT_LAMP_OFF_EYE: f32 = 0.5;
 
-/// The lamp a frame's contact shadows are cast from: of the lamps reaching the eye and not
-/// within `CONTACT_LAMP_OFF_EYE` of it, the strongest there (candela × brightest channel over
-/// distance², no nearer than 1 m); the first of equals. None with no lamp in reach.
+/// The strongest at the eye (cd × brightest channel / d², d at least 1 m); the first of equals.
 pub(crate) fn contact_lamp(lights: &[LocalLight], eye: Vec3) -> Option<Vec3> {
     let mut best: Option<(f32, Vec3)> = None;
     for l in lights {
@@ -277,7 +258,6 @@ pub(crate) struct Chain {
     pub mips: Vec<wgpu::TextureView>,
 }
 
-/// A 2D target of `mips` mips.
 pub(crate) fn chain(
     device: &wgpu::Device,
     label: &str,
@@ -315,7 +295,6 @@ pub(crate) fn chain(
     }
 }
 
-/// A one-mip target.
 pub(crate) fn target(
     device: &wgpu::Device,
     label: &str,
@@ -335,7 +314,6 @@ pub(crate) struct Common<'a> {
     pub history_exposure: &'a wgpu::Buffer,
 }
 
-/// The screen passes' layout, sampler and pipeline-making.
 pub(crate) struct Kit {
     layout: wgpu::BindGroupLayout,
     pipeline_layout: wgpu::PipelineLayout,
@@ -388,12 +366,11 @@ impl Kit {
         }
     }
 
-    /// A screen pass's module, whose root is the shader file `name` (it imports screen_pass.wgsl).
+    /// `name` imports screen_pass.wgsl.
     pub fn module(&self, device: &wgpu::Device, label: &str, name: &str) -> wgpu::ShaderModule {
         crate::shader(device, label, name)
     }
 
-    /// A fullscreen pipeline of `module`'s fragment stage `entry` writing `format`.
     pub fn pipeline(
         &self,
         device: &wgpu::Device,
@@ -404,7 +381,6 @@ impl Kit {
         fullscreen(device, &self.pipeline_layout, module, entry, format)
     }
 
-    /// A pass's bind group: `c`, `input` and its numbers `params`.
     pub fn group(
         &self,
         device: &wgpu::Device,
@@ -478,7 +454,7 @@ fn fullscreen(
     })
 }
 
-/// One fullscreen pass into `target`, or only its clear to `clear` with no draw.
+/// With no `draw`, only the clear.
 pub(crate) fn run(
     enc: &mut wgpu::CommandEncoder,
     timer: &GpuTimer,
@@ -508,7 +484,6 @@ pub(crate) fn run(
     }
 }
 
-/// The frame's own views the screen passes read and write.
 pub(crate) struct FrameViews<'a> {
     pub globals: &'a wgpu::Buffer,
     pub exposure: &'a wgpu::Buffer,
@@ -517,7 +492,7 @@ pub(crate) struct FrameViews<'a> {
     pub hdr: &'a wgpu::TextureView,
 }
 
-/// What is rebuilt with the screen's size.
+/// Rebuilt with the screen's size.
 struct Sized {
     hiz: Chain,
     hiz_first: wgpu::BindGroup,
@@ -531,7 +506,6 @@ struct Sized {
     contact: contact::Contact,
 }
 
-/// The pipelines each part makes once, whatever the screen's size.
 struct Pipes {
     hiz_first_layout: wgpu::BindGroupLayout,
     hiz_down_layout: wgpu::BindGroupLayout,
@@ -549,10 +523,9 @@ pub(crate) struct ScreenGpu {
     kit: Kit,
     pipes: Pipes,
     sized: Sized,
-    /// screen.wgsl's `ss`, written each frame.
+    /// screen.wgsl's `ss`.
     pub uniform: wgpu::Buffer,
-    /// The pre-exposure the history was drawn with, copied from the exposure's state as it is
-    /// drawn.
+    /// The pre-exposure the history was drawn with.
     history_exposure: wgpu::Buffer,
     /// The last frame's view-projection and eye, when it drew the history.
     prev: Option<(Mat4, Vec3)>,
@@ -707,7 +680,7 @@ impl ScreenGpu {
         }
     }
 
-    /// Rebuilds what follows the screen's size; the next frame reads no history.
+    /// The next frame reads no history.
     pub fn resize(&mut self, device: &wgpu::Device, f: &FrameViews, size: (u32, u32)) {
         self.sized = Self::sized(
             device,
@@ -722,7 +695,7 @@ impl ScreenGpu {
         self.prev = None;
     }
 
-    /// The nearest-depth pyramid (all mips), for the lit pass.
+    /// The nearest-depth pyramid, all mips.
     pub fn hiz_view(&self) -> &wgpu::TextureView {
         &self.sized.hiz.view
     }
@@ -743,8 +716,6 @@ impl ScreenGpu {
         self.sized.contact.view()
     }
 
-    /// Writes a frame's uniform: `proj` its projection, `lights` the lamps set, `eye` where it
-    /// looks from.
     pub fn prepare(
         &self,
         queue: &wgpu::Queue,
@@ -765,19 +736,16 @@ impl ScreenGpu {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
     }
 
-    /// The next frame reads no history (a cut: the last frame's colour is of somewhere else).
+    /// A cut: the last frame's colour is of somewhere else.
     pub fn forget(&mut self) {
         self.prev = None;
     }
 
-    /// After a frame is recorded: the next reads its history when it drew one.
     pub fn advance(&mut self, s: &IndirectSettings, view_proj: Mat4, eye: Vec3) {
         self.prev = s.reads_history().then_some((view_proj, eye));
     }
 
-    /// The step after the depth prepass: the pyramid, then GTAO, the reflections, the bounce
-    /// and the contact shadows (each cleared to none when off, or the reflections and the
-    /// bounce with no history to read).
+    /// After the prepass; each part cleared to none when off or, if it reads one, with no history.
     pub fn encode(&self, enc: &mut wgpu::CommandEncoder, s: &IndirectSettings, timer: &GpuTimer) {
         let z = &self.sized;
         let black = wgpu::Color::TRANSPARENT;
@@ -815,8 +783,7 @@ impl ScreenGpu {
             .encode(enc, timer, &self.pipes.contact, s.contact_shadows);
     }
 
-    /// The frame's last step: its HDR colour and distances into the history and down its mips,
-    /// and the pre-exposure it was drawn with, when anything reads it.
+    /// The frame's last step, with the pre-exposure it was drawn with.
     pub fn encode_history(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -897,7 +864,6 @@ mod tests {
         }
     }
 
-    /// The lens terms give back a point's distance from its depth, and its place across.
     #[test]
     fn the_lens_undoes_the_projection() {
         let f = frame(None);
@@ -1019,8 +985,6 @@ mod tests {
         );
     }
 
-    /// The uniform as screen.wgsl lays out its `ScreenU` (naga's layout) and as `pack` writes
-    /// it: the same size, every member at the same offset.
     #[test]
     fn the_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;

@@ -1,6 +1,4 @@
-// Riveted plate laid over a material (ADR 0026, `Plating` in lib.rs) from the fragment's place
-// on it in metres: rivets, dished plates, blotches, grime and a scum band at her boot line, each
-// filtered by the pixel's span of plate, so far off they fade to their average.
+// Riveted plate, each feature filtered by the pixel's span so far off it fades (ADR 0026).
 
 #import common
 #import material
@@ -8,13 +6,11 @@
 
 #import plated
 
-// The material's plating at a fragment, the extension over it where it has a block: `uv` as the
-// vertex stage passes it (scaled and offset), `normal` the face's own in the world, `hand` its
-// tangent's handedness (the way `u` runs seen from outside). Nothing for a material with none.
+// `hand`: the tangent's handedness, the way `u` runs seen from outside.
 fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     var o = plated_none();
     let scale = mat.uv_xform.xy;
-    // How many metres a pixel spans along u and v (derivatives taken before any branch).
+    // Metres a pixel spans; derivatives taken before any branch.
     let fw = fwidth(uv) / max(abs(scale), vec2<f32>(1e-6));
     if (mat.plate.x <= 0.0) {
         return o;
@@ -28,7 +24,7 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     let relief = mat.plate_run.z;
     let weather = mat.plate_run.w;
     let foot = max(fw.x, fw.y);
-    // Rivets fade as a pixel grows past a head; the dishing as it grows past a tenth of a frame.
+    // Rivets fade as a pixel grows past a head.
     let crisp = 1.0 - smoothstep(0.4 * r, 1.2 * r, foot);
 
     // The strake: how far over the middle of the seam under it, and off the nearest seam.
@@ -57,7 +53,6 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
         let dish = 0.004 * PI * relief * (1.0 - smoothstep(0.1 * frame, 0.4 * frame, foot));
         slope -= dish * vec2<f32>(cos(a) * sin(c) / frame, sin(a) * cos(c) / strake);
     }
-    // Rivets, near enough to be seen.
     if (crisp > 0.0) {
         let k = crisp * relief;
         // A row either side of the seam.
@@ -80,19 +75,16 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
         }
     }
 
-    // The butt's groove, and the ledge along the top of the seam's strap (`rows` is half its
-    // half-width) where dirt lies.
+    // The ledge along the top of the seam's strap (`rows` half its half-width), where dirt lies.
     let groove = plate_line(off_butt, 0.004, fw.x);
     let ledge = plate_line(off_seam - 2.0 * rows, 0.006, fw.y);
     ao *= 1.0 - 0.6 * groove - 0.3 * ledge;
 
-    // Weathering. Slow blotches of tone and gloss a few metres across, each plate its own.
+    // Blotches of tone and gloss a few metres across, each plate its own.
     let blotch = plate_noise(p * 0.27) * 0.6 + plate_noise(p * 0.93 + vec2<f32>(31.0, 17.0)) * 0.4 - 0.5;
     var tone = 1.0 + weather * (0.10 * blotch + 0.05 * (r1 - 0.5));
     rough += weather * (0.08 * blotch + 0.05 * (r2 - 0.5));
-    // Grime run down from the strap over each strake, on upright faces only: in columns a hand
-    // across, each its own length (a quarter of a metre to more than one), broken up as it runs.
-    // Far off the columns fade to their average.
+    // Grime run down from the strap on upright faces, in columns a hand across, 0.25 to 1.35 m.
     let upright = 1.0 - smoothstep(0.5, 0.85, abs(normal.y));
     let drop = strake - over - 2.0 * rows;
     let seed = mix(
@@ -103,8 +95,7 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     let run = 0.25 + 1.1 * plate_noise(vec2<f32>(p.x * 2.3, s * 7.7 + 3.0));
     let broken = 0.55 + 0.45 * plate_noise(vec2<f32>(p.x * 9.0 + 5.0, p.y * 1.7));
     let streak = upright * seed * broken * smoothstep(0.0, 0.03, drop) * exp(-max(drop, 0.0) / run);
-    // Paint worn thin here and there along the strap's proud edges; settling to its mean share
-    // as a pixel grows past the noise's cells, so it never sparkles.
+    // Worn paint on the strap's edges, settling to its mean far off so it never sparkles.
     let edge = plate_line(abs(off_seam) - 2.0 * rows, 0.008, fw.y);
     let wear = smoothstep(0.62, 0.8, plate_noise(p * vec2<f32>(5.0, 23.0)));
     let worn = edge * mix(wear, 0.2, smoothstep(0.3, 1.0, 23.0 * fw.y));
@@ -124,7 +115,7 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     o.grime = grime;
     o.rough = rough;
     o.ao = clamp(ao, 0.0, 1.0);
-    // The caller's extension over it (ADR 0066), on a uniform branch.
+    // ADR 0066; a uniform branch.
     if (mat.extension.x > 0.0) {
         material_extension(p, fw, hand, upright, r1, &o);
     }

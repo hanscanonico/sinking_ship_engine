@@ -1,5 +1,4 @@
-// A triangle over the whole screen, from three vertices and no buffer: `uv` 0..1 from the top
-// left. Each pipeline takes the stage it needs; the other is left out of its compiled shader.
+// A triangle over the whole screen from three vertices, no buffer; `uv` 0..1 from the top left.
 
 struct FullOut { @builtin(position) clip: vec4<f32>, @location(0) uv: vec2<f32> };
 
@@ -12,7 +11,6 @@ fn vs_full_uv(@builtin(vertex_index) vi: u32) -> FullOut {
     return o;
 }
 
-// The same, the position alone.
 @vertex
 fn vs_full(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     let uv = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));

@@ -1,5 +1,4 @@
-//! Text layout: glyphs with kerning, greedy line wrapping at spaces and hyphens, alignment and
-//! measuring. Everything here is in logical pixels and needs no GPU.
+//! Text layout in logical pixels, no GPU: kerning, greedy wrapping, alignment.
 
 use crate::font::{FontId, Fonts};
 use crate::geom::Color;
@@ -28,7 +27,7 @@ pub struct TextShadow {
     pub color: Color,
 }
 
-/// A stroke round the glyphs, drawn under them.
+/// Drawn under the glyphs.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextOutline {
     pub width: f32,
@@ -38,15 +37,15 @@ pub struct TextOutline {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TextStyle {
     pub font: FontId,
-    /// The em size, in logical pixels (CSS `font-size`).
+    /// The em size, as CSS `font-size`.
     pub size: f32,
     pub color: Color,
     pub align: Align,
     /// Multiplies the font's natural line height.
     pub line_height: f32,
-    /// Added after every glyph (CSS `letter-spacing`).
+    /// As CSS `letter-spacing`.
     pub letter_spacing: f32,
-    /// Give every digit the widest digit's advance, so numbers do not jitter as they change.
+    /// Every digit the widest digit's advance, so numbers do not jitter as they change.
     pub tabular_digits: bool,
     pub shadow: Option<TextShadow>,
     pub outline: Option<TextOutline>,
@@ -122,25 +121,24 @@ impl TextStyle {
     }
 }
 
-/// One glyph placed: its pen position on its line's baseline.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LaidGlyph {
     pub ch: char,
     pub glyph: u16,
     /// Pen x from the layout's left edge.
     pub x: f32,
-    /// Baseline y from the layout's top edge.
+    /// From the layout's top edge.
     pub baseline: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextLine {
-    /// Index range into [`TextLayout::glyphs`].
+    /// Into [`TextLayout::glyphs`].
     pub start: usize,
     pub end: usize,
-    /// Left edge of the line's ink box after alignment.
+    /// After alignment.
     pub x: f32,
-    /// Width without trailing spaces.
+    /// Without trailing spaces.
     pub width: f32,
     pub baseline: f32,
 }
@@ -149,11 +147,9 @@ pub struct TextLine {
 pub struct TextLayout {
     pub glyphs: Vec<LaidGlyph>,
     pub lines: Vec<TextLine>,
-    /// The widest line.
     pub width: f32,
-    /// Lines × line height.
     pub height: f32,
-    /// The width alignment was done in: the wrap width when given, else `width`.
+    /// Aligned in: the wrap width when given, else `width`.
     pub box_width: f32,
     pub line_height: f32,
 }
@@ -163,7 +159,7 @@ impl TextLayout {
         glam::Vec2::new(self.width, self.height)
     }
 
-    /// The text of each line, as wrapped (for tests and debugging).
+    /// For tests and debugging.
     pub fn line_strings(&self) -> Vec<String> {
         self.lines
             .iter()
@@ -176,7 +172,7 @@ struct Item {
     ch: char,
     glyph: u16,
     advance: f32,
-    /// Ink offset inside the advance (tabular digits are centred in theirs).
+    /// Tabular digits are centred in their advance.
     shift: f32,
     kern_before: f32,
 }
@@ -185,7 +181,6 @@ fn breaks_after(c: char) -> bool {
     c == ' ' || c == '\t' || c == '-' || c == '\u{2014}' || c == '/'
 }
 
-/// Lay `text` out in `style`, wrapped to `max_width` when given.
 pub fn layout(
     fonts: &mut Fonts,
     text: &str,
@@ -208,7 +203,6 @@ pub fn layout(
         0.0
     };
 
-    // Glyphs, advances and kerning.
     let mut items: Vec<Item> = Vec::with_capacity(text.len());
     let mut prev: Option<u16> = None;
     for ch in text.chars() {
@@ -247,7 +241,6 @@ pub fn layout(
         prev = Some(glyph);
     }
 
-    // Greedy line breaking.
     let spacing = style.letter_spacing;
     let mut ranges: Vec<(usize, usize)> = Vec::new();
     let mut start = 0usize;
@@ -305,7 +298,6 @@ pub fn layout(
     }
     ranges.push((start, items.len()));
 
-    // Place the glyphs line by line.
     let mut glyphs = Vec::with_capacity(items.len());
     let mut lines = Vec::with_capacity(ranges.len());
     let half_leading = (line_h - (metrics.ascent - metrics.descent)) * 0.5;

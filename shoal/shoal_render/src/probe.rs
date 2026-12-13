@@ -1,32 +1,26 @@
-//! One room reflection probe (Unity's EyeReflection): a cube map of the eye's room captured
-//! through the ordinary passes and box-projected onto it, so a mirror inside a ship reflects the
-//! room rather than black. It lights only `LAYER_INSIDE`; elsewhere the sky does.
+//! The eye's room as a box-projected cube map (Unity's EyeReflection); lights `LAYER_INSIDE` only.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
-/// Texels across a face of the probe's cube.
 pub const PROBE_SIZE: u32 = 128;
 /// Mips of the filtered cube, roughness 0 to 1.
 pub const PROBE_MIPS: u32 = 6;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const FILTER_STRIDE: u64 = 256;
 
-/// A room to mirror: where the probe sees from and the box its reflection is projected on.
 #[derive(Clone, Copy, Debug)]
 pub struct RoomProbe {
-    /// Where the cube is captured from: an eye's height over the room's floor.
+    /// An eye's height over the room's floor.
     pub capture: Vec3,
-    /// The room's walls, deckhead and floor.
     pub box_min: Vec3,
     pub box_max: Vec3,
-    /// How far in from the box the reflection fades out, metres.
+    /// Metres in from the box over which the reflection fades out.
     pub blend: f32,
 }
 
 impl RoomProbe {
-    /// How far past the room's walls the projection box reaches, so its fade lies outside
-    /// them (Unity: EyeReflection.Over).
+    /// Box past the walls, so the fade lies outside them (Unity: EyeReflection.Over).
     pub fn over(&self) -> f32 {
         self.blend + 0.05
     }
@@ -49,8 +43,7 @@ struct FilterU {
     src_mips: f32,
 }
 
-/// Where each face of a capture looks and its up. With a right-handed view these make the
-/// cube the world mirrored in Z, which `probe_reflection` undoes when it samples.
+/// Mirrors the cube in Z under a right-handed view; `probe_reflection` undoes it.
 pub(crate) const FACES: [(Vec3, Vec3); 6] = [
     (Vec3::X, Vec3::Y),
     (Vec3::NEG_X, Vec3::Y),
@@ -64,19 +57,18 @@ pub(crate) struct ProbeGpu {
     pub probe: Option<RoomProbe>,
     raw: wgpu::Texture,
     filtered: wgpu::Texture,
-    /// `[mip][face]` render views of the raw capture.
+    /// `[mip][face]`.
     raw_faces: Vec<Vec<wgpu::TextureView>>,
     filtered_faces: Vec<Vec<wgpu::TextureView>>,
     raw_mip_groups: Vec<wgpu::BindGroup>,
     raw_all_group: wgpu::BindGroup,
     pub depth_view: wgpu::TextureView,
     pub mask_view: wgpu::TextureView,
-    /// The prepass's normal target for a face (ADR 0036): written, never read.
+    /// Written by the prepass, never read (ADR 0036).
     pub normal_view: wgpu::TextureView,
-    /// The depth prepass's velocity target (ADR 0037), which a face's capture writes and
-    /// nothing reads.
+    /// Written by the prepass, never read (ADR 0037).
     pub velocity_view: wgpu::TextureView,
-    /// The raw capture with its box-filtered mips, which its irradiance is projected from.
+    /// Box-filtered mips; the irradiance is projected from it.
     pub raw_view: wgpu::TextureView,
     pub cube_view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
@@ -295,12 +287,11 @@ impl ProbeGpu {
         }
     }
 
-    /// The render target of one face of the capture.
     pub fn face_view(&self, face: usize) -> &wgpu::TextureView {
         &self.raw_faces[0][face]
     }
 
-    /// Write the probe's uniform: on when a probe is set and has been captured.
+    /// `on`: the probe has been captured.
     pub fn write(&self, queue: &wgpu::Queue, on: bool) {
         let u = match (self.probe, on) {
             (Some(p), true) => {
@@ -316,7 +307,7 @@ impl ProbeGpu {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
     }
 
-    /// After the six faces are captured: mips of the raw capture, then the filtered cube.
+    /// Mips of the raw capture, then the GGX-filtered cube.
     pub fn filter(
         &self,
         queue: &wgpu::Queue,

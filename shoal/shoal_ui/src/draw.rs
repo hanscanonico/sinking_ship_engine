@@ -1,17 +1,15 @@
-//! The draw list: a frame's shapes, images and glyphs as quads in one vertex buffer, in
-//! physical pixels, sorted by layer. Shapes are signed-distance rounded boxes in the fragment
-//! shader, so only a change of image starts a new draw.
+//! Quads sorted by layer; shapes are SDF boxes, so only a change of image starts a new draw.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
 use crate::geom::{Color, Rect};
 
-/// A texture the UI renderer owns (see `UiRenderer::add_image_rgba8`).
+/// See `UiRenderer::add_image_rgba8`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ImageId(pub u32);
 
-/// A box turned in the plane (physical pixels): its centre, its unit x axis and its half size.
+/// Physical pixels; `axis` is the unit x axis.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TurnedBox {
     pub center: Vec2,
@@ -23,7 +21,7 @@ pub const MODE_SHAPE: u32 = 0;
 pub const MODE_GLYPH: u32 = 1;
 pub const MODE_IMAGE: u32 = 2;
 
-/// Anti-aliasing margin added round shape quads, in physical pixels.
+/// Physical pixels round shape quads.
 pub const AA: f32 = 1.0;
 
 #[repr(C)]
@@ -33,12 +31,12 @@ pub struct UiVertex {
     pub pos: [f32; 2],
     /// Atlas pixels for glyphs, 0..1 for images.
     pub uv: [f32; 2],
-    /// Position in the shape's own frame, from its centre (physical pixels).
+    /// In the shape's own frame, from its centre.
     pub local: [f32; 2],
     pub _pad: [f32; 2],
     /// Half width, half height, corner radius, border width (0 = filled).
     pub shape: [f32; 4],
-    /// x0, y0, x1, y1 in physical pixels.
+    /// x0, y0, x1, y1.
     pub clip: [f32; 4],
     /// sRGB, straight alpha.
     pub color: [u8; 4],
@@ -93,20 +91,18 @@ impl UiVertex {
     }
 }
 
-/// One draw: a range of the index buffer with one image bound (or none).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DrawCmd {
     pub image: Option<ImageId>,
     pub indices: std::ops::Range<u32>,
 }
 
-/// A finished frame of UI, ready for the GPU.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DrawList {
     pub vertices: Vec<UiVertex>,
     pub indices: Vec<u32>,
     pub cmds: Vec<DrawCmd>,
-    /// Physical size the vertices are in.
+    /// Physical pixels.
     pub size: [u32; 2],
 }
 
@@ -140,8 +136,7 @@ impl Layer {
     }
 }
 
-/// Append a range to the commands, merging when it can share the last draw: same image, or
-/// one of the two binds no image (shapes and glyphs read only the atlas).
+/// Merged with the last draw on the same image, or where one binds none (atlas only).
 fn push_cmd(cmds: &mut Vec<DrawCmd>, image: Option<ImageId>, range: std::ops::Range<u32>) {
     if let Some(last) = cmds.last_mut() {
         if last.indices.end == range.start {
@@ -169,7 +164,6 @@ fn push_cmd(cmds: &mut Vec<DrawCmd>, image: Option<ImageId>, range: std::ops::Ra
     });
 }
 
-/// Collects quads into layers; [`Painter::finish`] sorts and merges them.
 pub struct Painter {
     layers: Vec<Layer>,
     current: usize,
@@ -187,7 +181,7 @@ impl Painter {
         }
     }
 
-    /// Draw into layer `z` from now on (higher is in front; equal layers keep call order).
+    /// Higher is in front; equal layers keep call order.
     pub fn set_layer(&mut self, z: i32) {
         self.current = match self.layers.iter().position(|l| l.z == z) {
             Some(i) => i,
@@ -215,8 +209,7 @@ impl Painter {
             || c[3] <= c[1]
     }
 
-    /// A rounded box (physical pixels): where it is, its corners' radius, its border's width
-    /// (0 fills). The quad is grown by [`AA`] for the soft edge.
+    /// `border` 0 fills; the quad is grown by [`AA`] for the soft edge.
     pub fn shape(
         &mut self,
         at: TurnedBox,
@@ -267,7 +260,7 @@ impl Painter {
         self.layers[self.current].push_quad(v, image.map(|(id, _)| id));
     }
 
-    /// An atlas glyph quad (physical pixels) sampling atlas pixels `uv`.
+    /// `uv` in atlas pixels.
     pub fn glyph(&mut self, rect: Rect, uv: [f32; 4], color: Color) {
         if color.is_transparent() || self.clipped_out(rect.min(), rect.max()) {
             return;
@@ -297,7 +290,6 @@ impl Painter {
         self.layers[self.current].push_quad(v, None);
     }
 
-    /// Everything drawn, layers in z order, draws merged.
     pub fn finish(mut self) -> DrawList {
         self.layers.sort_by_key(|l| l.z);
         let mut out = DrawList {
@@ -481,7 +473,6 @@ mod tests {
             .collect();
         assert_eq!(reds, vec![1, 2, 5, 6]);
         assert_eq!(list.cmds.len(), 1);
-        // Indices point at their own layer's vertices after the merge.
         assert_eq!(&list.indices[6..12], &[4, 5, 6, 4, 6, 7]);
     }
 

@@ -1,44 +1,28 @@
-//! A frame's passes cut into runs of steps, each recorded on its own encoder, in parallel
-//! (ADR 0018). Runs are submitted in row order, so the GPU does what one encoder would; a pass
-//! a cut falls inside is begun again in the next run, loading what the first part stored.
+//! A frame's passes cut into runs recorded in parallel, submitted in row order (ADR 0018).
 
 use std::ops::Range;
 
 use crate::{lights, FrameStats, MaterialHandle, MeshHandle, Prepared, Renderer};
 
-/// Below this many steps' cost a run is not worth another thread and command buffer.
+/// Below this cost a run is not worth another thread and command buffer.
 pub(crate) const MIN_RUN_COST: u64 = 3000;
 
-/// At most this many runs by default (`Renderer::record_jobs` 0).
 pub(crate) const DEFAULT_RUNS: usize = 8;
 
-/// One of a frame's passes, in the order they are recorded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Pass {
-    /// The light clusters' compute pass: one step.
     Clusters,
-    /// Point-light cube faces into the atlas: a step per face.
     Faces,
-    /// Sun cascade `c`: a step per batch, then one for the skinned.
     Cascade(usize),
-    /// The depth prepass: a step per batch, then one for the skinned.
     Depth,
-    /// The copy of the prepass depth the sea and water read, then the screen-space passes
-    /// (ADR 0036): the nearest-depth pyramid, GTAO, the reflections, the bounce and the contact
-    /// shadows. One step.
+    /// The depth copy, then the screen-space passes (ADR 0036).
     Screen,
-    /// The air (ADR 0035): the sky's tables, its SH, the aerial perspective and the fog, after
-    /// the sun's cascades and the light clusters it reads: one step.
+    /// Sky tables, aerial perspective, fog (ADR 0035); after the cascades and clusters it reads.
     Air,
-    /// The lit pass: a step per batch, then one for the skinned, the sea, the sky and the
-    /// sprites (when no see-through item is drawn).
     Lit,
-    /// The transparent pass (ADR 0028), when a see-through item is seen: the copy of the lit
-    /// pass's colour water reads (when water is seen) and a step per batch, back to front, then
-    /// one for the sprites.
+    /// The transparent pass (ADR 0028).
     Clear,
-    /// The frame's HDR colour into the history the next frame's reflections and bounce read
-    /// (ADR 0036), when they are on: one step.
+    /// The HDR colour kept for the next frame's reflections and bounce (ADR 0036).
     History,
 }
 
@@ -61,47 +45,38 @@ impl Pass {
         }
     }
 
-    /// Its render pass's name among the GPU's passes, for a cascade.
     fn cascade_label(c: usize) -> &'static str {
         ["shadow c0", "shadow c1", "shadow c2", "shadow c3+"][c.min(3)]
     }
 }
 
-/// Where a frame's passes draw, and what they draw beside the items.
 pub(crate) struct PassTargets<'a> {
     pub faces: &'a [lights::FaceJob],
-    /// Sun cascades drawn (the probe draws one).
+    /// The probe draws one.
     pub cascades: usize,
     pub depth: &'a wgpu::TextureView,
-    /// The depth prepass's colour targets: the sea mask, and the normals and roughness the
-    /// screen-space passes read.
     pub mask: &'a wgpu::TextureView,
     pub normal: &'a wgpu::TextureView,
-    /// The depth prepass's third colour target: each pixel's motion (ADR 0037).
+    /// Each pixel's motion (ADR 0037).
     pub velocity: &'a wgpu::TextureView,
     pub color: &'a wgpu::TextureView,
-    /// Whether the screen-space passes run (a frame's, not a probe face's).
+    /// Off for a probe face.
     pub screen: bool,
     pub sprites: bool,
-    /// Whether see-through items are drawn (a frame's, not a probe face's), and the reactive
-    /// mask the transparent pass writes beside the colour.
+    /// The transparent pass's reactive mask; none for a probe face.
     pub clear: Option<&'a wgpu::TextureView>,
-    /// Whether the transparent pass is drawn even with no see-through item seen, for the
-    /// sprites to write the reactive mask and for the mask to be cleared (TAA).
+    /// The transparent pass drawn even with nothing see-through, for the reactive mask (TAA).
     pub always_clear: bool,
-    /// Whether the air step runs (a frame's; a probe face reads the last frame's sky).
+    /// Off for a probe face, which reads the last frame's sky.
     pub air: bool,
 }
 
 impl PassTargets<'_> {
-    /// Whether the transparent pass is drawn over `prep`: the sprites are drawn there, after
-    /// the see-through items, rather than in the lit pass.
+    /// When so, the sprites are drawn there, after the see-through items, not in the lit pass.
     pub fn draws_clear(&self, prep: &Prepared) -> bool {
         self.clear.is_some() && (self.always_clear || !prep.clear.is_empty())
     }
 
-    /// Which passes these targets draw over `prep`; `history` whether the frame ends drawing
-    /// the history.
     pub fn shape(&self, prep: &Prepared, history: bool) -> Shape {
         Shape {
             faces: self.faces.len(),
@@ -115,34 +90,25 @@ impl PassTargets<'_> {
     }
 }
 
-/// Which of a frame's passes are drawn, beside its items.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Shape {
-    /// Cube faces due.
     pub faces: usize,
-    /// Sun cascades drawn.
     pub cascades: usize,
-    /// The screen-space step after the prepass.
     pub screen: bool,
     pub sprites: bool,
-    /// The transparent pass (and the sprites in it rather than in the lit pass).
+    /// The transparent pass, with the sprites in it rather than in the lit pass.
     pub clear: bool,
-    /// The history at the end.
     pub history: bool,
-    /// The air step (ADR 0035), after the screen-space step.
     pub air: bool,
 }
 
-/// A frame's passes in order, each with its steps' range in the row, and every step's cost.
 pub(crate) struct Plan {
     passes: Vec<(Pass, Range<usize>)>,
     costs: Vec<u32>,
 }
 
 impl Plan {
-    /// The passes `t` asks for over the batches of `prep`, with `sprite_runs` sprite draws;
-    /// `shared(a, b)` says whether meshes `a` and `b` draw from the same buffers; `multi_draw`
-    /// whether the batches are drawn as multi-draws (ADR 0047).
+    /// `shared(a, b)`: whether meshes `a` and `b` draw from the same buffers (ADR 0047).
     pub fn new(
         prep: &Prepared,
         t: &Shape,
@@ -154,9 +120,7 @@ impl Plan {
             passes: Vec::new(),
             costs: Vec::new(),
         };
-        // Costs in ~0.05 µs, timed on the software adapter (`Profile::passes`): mesh buffers 9, a
-        // material 4, a draw 2 (shadow) / 3 (prepass) / 9 (lit), a cube face 8; a multi-drawn batch
-        // about 1 (ADR 0047), a new multi-draw begun where the buffers or the material change.
+        // Costs in ~0.05 µs (software adapter): buffers 9, material 4, draw 2/3/9, multi 1.
         let skin = prep.skin.len() as u32;
         let costs = |batches: &[crate::Batch], draw: u32, binds_material: bool| -> Vec<u32> {
             let draw = if multi_draw { 1 } else { draw };
@@ -193,7 +157,7 @@ impl Plan {
                 .chain([2 + 16 * skin]),
         );
         if t.screen {
-            // Some twenty fullscreen passes begun: the pyramid's mips and the parts'.
+            // Some twenty fullscreen passes: the pyramid's mips and the parts'.
             plan.push(Pass::Screen, [60]);
         }
         if t.air {
@@ -227,9 +191,7 @@ impl Plan {
         self.passes.push((pass, start..self.costs.len()));
     }
 
-    /// The row cut into runs of about equal cost: `jobs` of them when asked for (fewer only
-    /// when there are fewer steps); with 0, as many as `threads` (at most [`DEFAULT_RUNS`]) but
-    /// none cheaper than [`MIN_RUN_COST`].
+    /// `jobs` runs of equal cost, or with 0 up to `threads`, none cheaper than [`MIN_RUN_COST`].
     pub fn runs(&self, jobs: usize, threads: usize) -> Vec<Range<usize>> {
         match jobs {
             0 => cut(&self.costs, threads.min(DEFAULT_RUNS), MIN_RUN_COST),
@@ -242,17 +204,15 @@ impl Plan {
         self.passes.iter().map(|(_, r)| r.clone()).collect()
     }
 
-    /// The whole row's cost.
     pub fn cost(&self) -> u64 {
         self.costs.iter().map(|&c| u64::from(c)).sum()
     }
 
-    /// The cost of a run.
     pub fn run_cost(&self, run: Range<usize>) -> u64 {
         self.costs[run].iter().map(|&c| u64::from(c)).sum()
     }
 
-    /// What of each pass falls in `run`: the pass and its own steps there.
+    /// Each pass's steps within `run`, counted from the pass's own start.
     pub fn pieces(&self, run: Range<usize>) -> impl Iterator<Item = (Pass, Range<usize>)> + '_ {
         self.passes.iter().filter_map(move |(pass, r)| {
             let (s, e) = (run.start.max(r.start), run.end.min(r.end));
@@ -261,9 +221,7 @@ impl Plan {
     }
 }
 
-/// Cuts a row of step costs into at most `jobs` consecutive, non-empty runs of about equal
-/// cost, none (but a lone run) cheaper than `min_cost` on average. Together the runs cover
-/// the row in order.
+/// At most `jobs` non-empty runs of about equal cost, none under `min_cost` on average.
 pub(crate) fn cut(costs: &[u32], jobs: usize, min_cost: u64) -> Vec<Range<usize>> {
     let total: u64 = costs.iter().map(|&c| u64::from(c)).sum();
     let jobs = jobs
@@ -286,8 +244,7 @@ pub(crate) fn cut(costs: &[u32], jobs: usize, min_cost: u64) -> Vec<Range<usize>
     runs
 }
 
-/// The vertex and index buffers bound last in a pass, so a draw of the same mesh (or of
-/// another part of the same `add_mesh_parts`) does not bind them again.
+/// Buffers bound last in a pass, so parts of one `add_mesh_parts` do not bind them again.
 #[derive(Default)]
 struct Bound<'a> {
     buffers: Option<(&'a wgpu::Buffer, &'a wgpu::Buffer)>,
@@ -306,7 +263,7 @@ impl<'a> Bound<'a> {
     }
 }
 
-/// Batch `b` of mesh `m` drawn alone, at its level of detail (ADR 0051).
+/// Batch `b` drawn alone, at its level of detail (ADR 0051).
 fn draw(pass: &mut wgpu::RenderPass<'_>, m: &crate::MeshSlot, b: &crate::Batch) {
     let (first, count) = m.range(b.lod);
     pass.draw_indexed(
@@ -316,14 +273,12 @@ fn draw(pass: &mut wgpu::RenderPass<'_>, m: &crate::MeshSlot, b: &crate::Batch) 
     );
 }
 
-/// Whether two meshes draw from the same buffers.
 fn same_buffers(a: &crate::GpuMesh, b: &crate::GpuMesh) -> bool {
     a.vertices == b.vertices && a.indices == b.indices
 }
 
 impl Renderer {
-    /// Records the pieces of `plan` in `run` into `enc`, counting what they draw in `stats`;
-    /// returns how many draw commands the batches took (a multi-draw counted once).
+    /// Returns the draw commands the batches took (a multi-draw counted once).
     pub(crate) fn record_run(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -336,7 +291,6 @@ impl Renderer {
         let mut commands = 0;
         let timer = &self.timer;
         for (pass, steps) in plan.pieces(run) {
-            // Each piece is a step of the GPU's times (ADR 0050).
             let step = timer.begin_step(enc, pass.label());
             match pass {
                 Pass::Clusters => self.lights_gpu.build_clusters(enc, timer),
@@ -347,7 +301,7 @@ impl Renderer {
                     if self.ocean.is_some() || (t.draws_clear(prep) && prep.refracts) {
                         self.targets.copy_depth(enc);
                     }
-                    // The sea's waves summed for this frame (ADR 0033), before the lit pass.
+                    // The sea's waves summed for this frame (ADR 0033).
                     if self.ocean.is_some() {
                         self.ocean_gpu
                             .simulate(&self.ctx.queue, enc, self.time, timer);
@@ -369,9 +323,7 @@ impl Renderer {
         commands
     }
 
-    /// Draws `batches` (a stretch of one pass's) into `pass`, binding each one's material (group 1)
-    /// as it changes when given `materials`; as multi-draws when on (ADR 0047), one per run of a
-    /// material over the same buffers. Returns the draw commands recorded.
+    /// Binds materials (group 1) if `materials`; a multi-draw per material and buffers (ADR 0047).
     fn draw_batches<'a>(
         &'a self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -421,9 +373,7 @@ impl Renderer {
         commands
     }
 
-    /// Records every run of `plan` on its own encoder, in parallel on the renderer's pool (or in
-    /// turn on this thread, to time them alone); returns their command buffers in row order, what
-    /// they drew, the batches' draw commands and each run's recording time.
+    /// In parallel on the pool, or in turn to time each alone; the buffers come in row order.
     pub(crate) fn record_runs(
         &self,
         plan: &Plan,
@@ -443,8 +393,7 @@ impl Renderer {
                 });
             let mut drawn = FrameStats::default();
             let commands = self.record_run(&mut enc, plan, run.clone(), prep, t, &mut drawn);
-            // wgpu checks and encodes a pass's commands when its encoder is finished: that
-            // is most of the work, so it is done here, on this run's thread.
+            // Finishing is most of wgpu's work, so it is done here, on this run's thread.
             let cmd = enc.finish();
             (cmd, drawn, commands, clock.elapsed().as_secs_f64() * 1e3)
         };
@@ -465,7 +414,6 @@ impl Renderer {
         (cmds, all, times)
     }
 
-    /// Cube faces `steps` of the faces due this frame.
     fn record_faces(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -507,7 +455,6 @@ impl Renderer {
         commands
     }
 
-    /// Steps `steps` of sun cascade `c`: its batches, then its skinned casters.
     fn record_cascade(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -567,8 +514,7 @@ impl Renderer {
         commands
     }
 
-    /// Steps `steps` of the depth prepass (opaque depth, the sea mask and the normals for the
-    /// screen-space passes, and no overdraw in the lit pass): its batches, then the skinned.
+    /// Depth, sea mask, normals and motion for the screen-space passes; spares the lit overdraw.
     fn record_depth(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -594,7 +540,7 @@ impl Renderer {
                 },
             })
         };
-        // Where nothing is drawn, no motion of an item's: the resolve takes the camera's there.
+        // Where nothing is drawn, the resolve takes the camera's motion.
         let still = crate::taa::NO_VELOCITY as f64;
         let still = wgpu::Color {
             r: still,
@@ -655,8 +601,6 @@ impl Renderer {
         commands
     }
 
-    /// Steps `steps` of the lit pass over the prepass depth: opaque batches, then the
-    /// skinned, the ocean, the sky where nothing was drawn, and the sprites.
     fn record_lit(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -739,7 +683,6 @@ impl Renderer {
         commands
     }
 
-    /// Counts `batches`' draws, instances and triangles.
     fn count_drawn(&self, batches: &[crate::Batch], stats: &mut FrameStats) {
         for b in batches {
             stats.draw_calls += 1;
@@ -762,9 +705,7 @@ impl Renderer {
         stats.draw_calls += stats.sprite_runs;
     }
 
-    /// Steps of the transparent pass (ADR 0028): the copy of the lit colour water reads (when
-    /// water is seen), then see-through batches back to front, then sprites. Depth tested against
-    /// the prepass and the sea, never written.
+    /// ADR 0028: depth tested against the prepass and the sea, never written.
     fn record_clear(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -921,9 +862,6 @@ mod tests {
         plan.passes.iter().map(|(p, _)| *p).collect()
     }
 
-    /// The screen-space step falls between the prepass it reads and the lit pass that reads it;
-    /// the history comes last, after everything that colours the frame; a probe face draws
-    /// neither.
     #[test]
     fn the_screen_step_follows_the_prepass_and_the_history_ends_the_frame() {
         let frame = Shape {

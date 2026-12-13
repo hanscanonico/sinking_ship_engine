@@ -1,19 +1,16 @@
-//! The room probe's irradiance (ADR 0036): one workgroup projects the filtered capture's 16x16
-//! mip onto nine cosine-convolved SH (`probe_sh.wgsl`), lighting what is in the probe's room
-//! along GTAO's bent normal, where the sky's light barely reaches (ADR 0004).
+//! The room probe's irradiance as nine SH, each a vec4 (ADR 0036, ADR 0004).
 
-/// Nine RGB coefficients, each a vec4.
 const SIZE: u64 = 9 * 16;
 
 pub(crate) struct ProbeSh {
     pipeline: wgpu::ComputePipeline,
     group: wgpu::BindGroup,
-    /// Written by the compute pass, read by the lit pass as a uniform; zeros before a capture.
+    /// Zeros before a capture.
     pub buffer: wgpu::Buffer,
 }
 
 impl ProbeSh {
-    /// Over `raw`, the capture's cube with its box-filtered mips, sampled through `sampler`.
+    /// `raw` is the capture's cube with its box-filtered mips.
     pub fn new(device: &wgpu::Device, raw: &wgpu::TextureView, sampler: &wgpu::Sampler) -> ProbeSh {
         let compute = wgpu::ShaderStages::COMPUTE;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -92,7 +89,6 @@ impl ProbeSh {
         }
     }
 
-    /// Projects the capture just filtered.
     pub fn encode(&self, enc: &mut wgpu::CommandEncoder, timer: &crate::timing::GpuTimer) {
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("probe sh"),
@@ -108,8 +104,7 @@ impl ProbeSh {
 mod tests {
     use crate::probe::PROBE_SIZE;
 
-    /// The mip it reads is the one probe_sh.wgsl names, and the texels' solid angles it sums
-    /// cover the sphere.
+    /// The mip matches probe_sh.wgsl's, and the texels' solid angles cover the sphere.
     #[test]
     fn the_projection_reads_a_sixteenth_mip_and_covers_the_sphere() {
         let wgsl = include_str!("shaders/probe_sh.wgsl");

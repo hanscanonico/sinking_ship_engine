@@ -1,6 +1,4 @@
 // Material models for people (ADR 0039, `Shading` in shading.rs): skin, hair, cloth and eyes.
-// The lit pass begins a pixel's model (`shade_begin`); the sun and the lamps ask it for the light
-// sent to the eye (`shade_direct`). A pass that begins none keeps the standard model.
 
 #import common
 #import lit
@@ -11,44 +9,32 @@ const SHADE_HAIR: u32 = 2u;
 const SHADE_CLOTH: u32 = 3u;
 const SHADE_EYE: u32 = 4u;
 
-// Skin: pre-integrated diffuse (Penner 2011) fitted, ((n.l + w) / (1 + w))^(1 + w) per channel
-// with w = SKIN_WRAP × the spread (curvature × SKIN_SPREAD_RADIUS, thinness × SKIN_THIN_SPREAD,
-// at least SKIN_SPREAD_LEAST); ratios after HDRP's default skin profile, red kept modest.
+// Penner's pre-integrated skin fitted: ((n.l + w) / (1 + w))^(1 + w), after HDRP's skin profile.
 const SKIN_WRAP: vec3<f32> = vec3<f32>(0.42, 0.18, 0.11);
 const SKIN_SPREAD_RADIUS: f32 = 0.008;
 const SKIN_THIN_SPREAD: f32 = 0.8;
 const SKIN_SPREAD_LEAST: f32 = 0.2;
-// Penner's penumbra: the sun's shadow share s lets s^SKIN_PENUMBRA of each channel through, so
-// red bleeds into the shadow's soft edge (a little: an orange dusk sun reddens it already).
+// Penner's penumbra: shadow share s lets s^SKIN_PENUMBRA through, so red bleeds into its edge.
 const SKIN_PENUMBRA: vec3<f32> = vec3<f32>(0.78, 0.93, 1.0);
-// Light through a thin part lit from behind: thinness k (the client bakes
-// exp(-thickness / SKIN_THIN_METRES)) lets k^SKIN_THROUGH_POWER through (Beer–Lambert, 100, 300
-// and 500 per metre), times SKIN_THROUGH, its back face lit wrapped SKIN_THROUGH_WRAP.
+// Thinness k = exp(-thickness / SKIN_THIN_METRES) lets k^SKIN_THROUGH_POWER through (Beer-Lambert).
 const SKIN_THIN_METRES: f32 = 0.01;
 const SKIN_THROUGH_POWER: vec3<f32> = vec3<f32>(1.0, 3.0, 5.0);
 const SKIN_THROUGH: f32 = 1.0;
 const SKIN_THROUGH_WRAP: f32 = 0.3;
-// Its shadow is looked up past the part's far face by this much more than its thickness
-// (metres); light wrapped round past a terminator has its shadow looked up SHADE_WRAP_LIFT
-// toward the light, off the body's own shadow.
+// Metres: the shadow looked up past a thin part's far face, or toward the light for wrapped light.
 const SKIN_THROUGH_PUSH: f32 = 0.005;
 const SHADE_WRAP_LIFT: f32 = 0.02;
-// Its gloss: two GGX lobes over an F0 of SKIN_F0, the sharp one (an oily film) its share of it:
-// a small one, as HDRP's skin is mostly its broad lobe (a sheen, not a wet shine).
+// Two GGX lobes; the sharp one (an oily film) small, as HDRP's skin is mostly sheen, not shine.
 const SKIN_F0: f32 = 0.028;
 const SKIN_SHARP_ROUGH: f32 = 0.4;
 const SKIN_BROAD_ROUGH: f32 = 0.6;
 const SKIN_SHARP_SHARE: f32 = 0.2;
-// Pores: two octaves of bumps, SKIN_PORE_CELLS across the skin's texture, leaning the normal by
-// up to SKIN_PORE_SLOPE; faded out from where a pixel spans SKIN_PORE_FADE.x of a cell to .y, so
-// they are there up close and never shimmer far off.
+// Pores: cells across the texture, their lean, faded by a pixel's span in cells (no shimmer).
 const SKIN_PORE_CELLS: f32 = 2400.0;
 const SKIN_PORE_SLOPE: f32 = 0.12;
 const SKIN_PORE_FADE: vec2<f32> = vec2<f32>(0.25, 0.6);
 
-// Hair: Kajiya–Kay with Scheuermann's shifted highlights, sin(t, h)^exp × strength: a white one
-// off the surface (PRIMARY) and a broader one in the hair's colour's square root (SECONDARY).
-// Root darker by HAIR_ROOT_DARK; the alpha cut dithered HAIR_DITHER either side, per TAA frame.
+// Hair: Kajiya-Kay with Scheuermann's shifted highlights, a white one and one in the hair's colour.
 const HAIR_PRIMARY: f32 = 0.18;
 const HAIR_PRIMARY_EXP: f32 = 140.0;
 const HAIR_PRIMARY_SHIFT: f32 = -0.08;
@@ -61,16 +47,13 @@ const HAIR_ENV_ROUGH: f32 = 0.55;
 const HAIR_F0: f32 = 0.046;
 const HAIR_DITHER: f32 = 0.2;
 
-// Eyes: a wet cornea over the eye, its highlight and its mirror EYE_CORNEA_ROUGH and F0 EYE_F0,
-// the highlight times EYE_WET; the limbal ring a band EYE_LIMBUS_WIDTH (of the iris's radius)
-// wide at the iris's edge.
+// Eyes: a wet cornea; the limbal ring's width is a share of the iris's radius.
 const EYE_CORNEA_ROUGH: f32 = 0.08;
 const EYE_F0: f32 = 0.025;
 const EYE_WET: f32 = 1.0;
 const EYE_LIMBUS_WIDTH: f32 = 0.12;
 
-// As pbr.wgsl's SPEC_AA_VARIANCE and SPEC_AA_MAX: a lobe widened by how much the normal turns
-// across the pixel.
+// As pbr.wgsl's SPEC_AA_VARIANCE and SPEC_AA_MAX.
 const SHADE_AA_VARIANCE: f32 = 0.15915494;
 const SHADE_AA_MAX: f32 = 0.18;
 
@@ -85,10 +68,9 @@ struct ShadeState {
     // Hair: along the strand (world, root to tip), and how near the root (1 at it).
     strand: vec3<f32>,
     root: f32,
-    // Lobes' roughness, widened: skin's sharp and broad, an eye's cornea (a), hair's sky (a).
+    // Widened roughness: skin's sharp and broad, an eye's cornea (a), hair's sky (a).
     lobe_a: f32,
     lobe_b: f32,
-    // An eye: how dark its limbal ring is here.
     ring: f32,
 };
 var<private> shade: ShadeState;
@@ -107,7 +89,7 @@ fn shade_hash(c: vec2<i32>) -> f32 {
     return f32(x >> 8u) / 16777216.0;
 }
 
-// The gradient of value noise at `p` (one bump a cell), per cell (Quilez's derivatives).
+// The gradient of value noise, per cell (Quilez's derivatives).
 fn shade_noise_slope(p: vec2<f32>) -> vec2<f32> {
     let i = vec2<i32>(floor(p));
     let f = fract(p);
@@ -121,9 +103,7 @@ fn shade_noise_slope(p: vec2<f32>) -> vec2<f32> {
     return du * vec2<f32>(b - a + k * u.y, c - a + k * u.x);
 }
 
-// Begins a pixel's model from its material (`p`, `q` its shading, `uv_xform` its uv's scale and
-// offset), returning the shading normal with skin's pores. Call it where the whole quad runs
-// (derivatives); `p` must be uniform, as a standard material leaves early and pays nothing.
+// Call where the whole quad runs (derivatives); `p` uniform, so a standard material pays nothing.
 fn shade_begin(
     p: vec4<f32>, q: vec4<f32>, uv_xform: vec4<f32>, n: vec3<f32>, geo: vec3<f32>,
     tangent: vec4<f32>, world: vec3<f32>, uv: vec2<f32>,
@@ -155,8 +135,7 @@ fn shade_begin(
         );
         shade.lobe_a = shade_widen(SKIN_SHARP_ROUGH, variance);
         shade.lobe_b = shade_widen(SKIN_BROAD_ROUGH, variance);
-        // Pores, laid along the texture's own axes (the cotangent frame from the derivatives,
-        // Schüler's), so no tangent is needed.
+        // Pores on the texture's own axes (Schüler's cotangent frame): no tangent needed.
         let span = max(length(dux), length(duy)) * SKIN_PORE_CELLS;
         let fade = 1.0 - smoothstep(SKIN_PORE_FADE.x, SKIN_PORE_FADE.y, span);
         if (fade <= 0.0) {
@@ -197,7 +176,7 @@ fn shade_begin(
     return n;
 }
 
-// The roughness the sky's gloss is drawn at (and the standard lobe's), for the model.
+// The roughness the sky's gloss is drawn at.
 fn shade_roughness(rough: f32) -> f32 {
     if (shade.kind == SHADE_SKIN) {
         return mix(shade.lobe_b, shade.lobe_a, SKIN_SHARP_SHARE);
@@ -208,7 +187,6 @@ fn shade_roughness(rough: f32) -> f32 {
     return rough;
 }
 
-// The albedo, for the model: hair darker at its roots, an eye's limbal ring.
 fn shade_albedo(albedo: vec3<f32>) -> vec3<f32> {
     if (shade.kind == SHADE_HAIR) {
         return albedo * (1.0 - HAIR_ROOT_DARK * shade.root * shade.root);
@@ -219,7 +197,6 @@ fn shade_albedo(albedo: vec3<f32>) -> vec3<f32> {
     return albedo;
 }
 
-// The F0, for the model.
 fn shade_f0(f0: vec3<f32>) -> vec3<f32> {
     if (shade.kind == SHADE_SKIN) {
         return vec3<f32>(SKIN_F0);
@@ -233,8 +210,7 @@ fn shade_f0(f0: vec3<f32>) -> vec3<f32> {
     return f0;
 }
 
-// How far below zero n.l a light still reaches the model: past the terminator for what wraps
-// light round, from behind for skin's light through. 0 for the rest.
+// How far below zero n.l a light still reaches: wrapped past the terminator, or through skin.
 fn shade_reach() -> f32 {
     if (shade.kind == SHADE_SKIN) {
         return -1.0;
@@ -252,8 +228,7 @@ fn shade_wraps() -> bool {
     return shade_reach() < 0.0;
 }
 
-// A face turned from a light (its own normal `geo` from it) that the model still lights: light
-// wrapped past the terminator, or through a thin part of skin.
+// A face turned from a light that the model still lights (wrapped, or through thin skin).
 fn shade_turned(geo: vec3<f32>, l: vec3<f32>) -> bool {
     return shade_wraps() && dot(geo, l) < 0.0;
 }
@@ -262,9 +237,7 @@ fn shade_thin_through(geo: vec3<f32>, l: vec3<f32>) -> bool {
     return shade.kind == SHADE_SKIN && shade.thin > 0.0 && dot(geo, l) < 0.0;
 }
 
-// Where a light's shadow is looked up for such a face: through a thin part to its far face
-// (+SKIN_THROUGH_PUSH), so the part does not shadow itself; for light wrapped round a thicker
-// one, SHADE_WRAP_LIFT toward the light. Anywhere else where it is.
+// Looked up past a thin part's far face, or lifted toward the light: the part never shadows itself.
 fn shade_shadow_from(world: vec3<f32>, geo: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
     if (shade_thin_through(geo, l)) {
         let thickness = -log(max(shade.thin, 1e-4)) * SKIN_THIN_METRES;
@@ -276,20 +249,16 @@ fn shade_shadow_from(world: vec3<f32>, geo: vec3<f32>, l: vec3<f32>) -> vec3<f32
     return world;
 }
 
-// The normal the shadow's offset and bias go by: the far face's through a thin part.
 fn shade_shadow_normal(geo: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
     return select(geo, -geo, shade_thin_through(geo, l));
 }
 
-// The screen's contact shadow toward the light is not taken for a turned face: the part itself
-// would cast it.
+// None for a turned face: the part itself would cast it.
 fn shade_contact(contact: f32, geo: vec3<f32>, l: vec3<f32>) -> f32 {
     return select(contact, 1.0, shade_turned(geo, l));
 }
 
-// The face's own terminator (lit.wgsl's `terminator`, ADR 0037) for the model: skin's wrap
-// and light through are its own edge, so it has none; hair's and cloth's moved out to where
-// their wrap ends; the rest's as it is.
+// Skin's wrap is its own edge (none); hair's and cloth's moved out to where their wrap ends.
 fn shade_terminator(geo_nl: f32) -> f32 {
     if (shade.kind == SHADE_SKIN) {
         return 1.0;
@@ -297,7 +266,7 @@ fn shade_terminator(geo_nl: f32) -> f32 {
     return terminator(geo_nl - shade_reach());
 }
 
-// The sun's shadow share as each channel has it: Penner's penumbra on skin.
+// Penner's penumbra on skin.
 fn shade_shadow(sh: f32) -> vec3<f32> {
     if (shade.kind == SHADE_SKIN) {
         return pow(vec3<f32>(max(sh, 1e-6)), SKIN_PENUMBRA);
@@ -322,22 +291,18 @@ fn neubelt_v(nv: f32, nl: f32) -> f32 {
     return 1.0 / max(4.0 * (nl + nv - nl * nv), 1e-4);
 }
 
-// How much of the light the sheen takes over the hemisphere (its directional albedo), a coarse
-// fit to Charlie's with Neubelt's visibility: more toward grazing and for a rougher sheen.
+// A coarse fit of the sheen's directional albedo (Charlie's with Neubelt's visibility).
 fn sheen_albedo(nv: f32, rough: f32) -> f32 {
     let g = 1.0 - nv;
     return (0.08 + 0.17 * rough) + (0.1 + 0.2 * rough) * g * g;
 }
 
-// A cloth's sheen colour: its strength, from white toward its albedo's hue by its tint.
 fn sheen_colour(albedo: vec3<f32>) -> vec3<f32> {
     let hue = albedo / max(max(albedo.r, max(albedo.g, albedo.b)), 1e-4);
     return shade.p.y * mix(vec3<f32>(1.0), hue, shade.p.w);
 }
 
-// The light a face sends to the eye from a light along `l` of unit irradiance (its BRDF times
-// the cosine), for the model; `standard` is the standard model's, which is kept for it. `n` is
-// the shading normal, `geo` the face's.
+// BRDF times cosine for unit irradiance along `l`; `standard` the standard model's, kept for it.
 fn shade_direct(
     standard: vec3<f32>, n: vec3<f32>, geo: vec3<f32>, v: vec3<f32>, l: vec3<f32>,
     f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32,
@@ -362,8 +327,7 @@ fn shade_direct(
             let a2 = shade.lobe_b * shade.lobe_b;
             let sharp = d_ggx(nh, a1) * v_smith(nv, lit, a1);
             let broad = d_ggx(nh, a2) * v_smith(nv, lit, a2);
-            // The gloss alone keeps the face's own terminator (a pore leant to a light the face
-            // is turned from does not catch it); the wrap and the light through do not.
+            // Only the gloss keeps the face's terminator: a pore leant to a hidden light misses it.
             col += f_schlick(f0, vh) * mix(broad, sharp, SKIN_SHARP_SHARE) * lit * terminator(dot(geo, l));
         }
         return col;
@@ -401,8 +365,7 @@ fn shade_direct(
     return (diffuse_col / PI * (1.0 - EYE_F0) + cornea) * lit;
 }
 
-// The split-sum's scale on the sky's and the room's gloss, for the model: a cloth's GGX share
-// of it and its sheen, which takes the light round it as its diffuse does.
+// The split-sum's gloss scale: a cloth's GGX share, plus its sheen taking light round as diffuse.
 fn shade_env(spec: vec3<f32>, nv: f32, albedo: vec3<f32>) -> vec3<f32> {
     if (shade.kind == SHADE_CLOTH) {
         let sheen_rough = max(shade.p.z, 0.02);
@@ -411,9 +374,7 @@ fn shade_env(spec: vec3<f32>, nv: f32, albedo: vec3<f32>) -> vec3<f32> {
     return spec;
 }
 
-// An alpha cutoff for the model: hair's dithered by the pixel's blue noise, stepped each frame
-// by the golden ratio along the TAA sequence (`g.clock.y`), so TAA softens the cut. `kind` is
-// the material's `shading.x`; the depth prepass and the lit pass cut alike.
+// Hair's cut dithered by blue noise, golden-ratio stepped each TAA frame; prepass and lit alike.
 fn shade_cutoff(cutoff: f32, kind: f32, frag: vec2<f32>) -> f32 {
     if (u32(kind + 0.5) != SHADE_HAIR) {
         return cutoff;

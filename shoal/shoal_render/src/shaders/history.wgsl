@@ -1,12 +1,10 @@
-// The history (ADR 0036): the frame's HDR colour after the lit and transparent passes, each
-// pixel's distance from the eye in (a), box-filtered down its mips; next frame's reflections and
-// bounce read it at their cone's mip and check the distance against the point they expect.
+// The history (ADR 0036): HDR colour, distance from the eye in (a), for next frame's rays.
 
 #import common
 #import screen
 #import screen_pass
 
-// What the sky's pixels hold for their distance: further than anything a ray meets.
+// The sky's distance: further than anything a ray meets.
 const HISTORY_SKY: f32 = 60000.0;
 
 @fragment
@@ -22,7 +20,7 @@ fn fs_history_first(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> 
     return vec4<f32>(min(c, vec3<f32>(60000.0)), dist);
 }
 
-// A mip from the one above: the bilinear tap at the corner its 2x2 texels share is their mean.
+// The bilinear tap at the corner its 2x2 texels share is their mean.
 @fragment
 fn fs_history_down(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let src = vec2<f32>(textureDimensions(input_a));

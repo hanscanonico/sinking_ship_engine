@@ -2,7 +2,7 @@
 
 use glam::Vec2;
 
-/// An axis-aligned rectangle: top-left corner and size, y down.
+/// Top-left corner and size, y down.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
     pub x: f32,
@@ -20,7 +20,6 @@ impl Rect {
         Self::new(min.x, min.y, max.x - min.x, max.y - min.y)
     }
 
-    /// A rectangle of `size` centred on `c`.
     pub fn centered(c: Vec2, size: Vec2) -> Self {
         Self::new(c.x - size.x * 0.5, c.y - size.y * 0.5, size.x, size.y)
     }
@@ -49,12 +48,12 @@ impl Rect {
         self.y + self.h
     }
 
-    /// Whether `p` is inside (left and top edges in, right and bottom out).
+    /// Left and top edges in, right and bottom out.
     pub fn contains(&self, p: Vec2) -> bool {
         p.x >= self.x && p.y >= self.y && p.x < self.right() && p.y < self.bottom()
     }
 
-    /// The overlap of two rectangles; empty (zero size) when they do not meet.
+    /// Zero size when they do not meet.
     pub fn intersect(&self, o: &Rect) -> Rect {
         let min = self.min().max(o.min());
         let max = self.max().min(o.max()).max(min);
@@ -65,7 +64,7 @@ impl Rect {
         self.w <= 0.0 || self.h <= 0.0
     }
 
-    /// Shrunk by `d` on every side (grown when negative).
+    /// Grown when negative.
     pub fn inset(&self, d: f32) -> Rect {
         self.inset_xy(d, d)
     }
@@ -83,7 +82,6 @@ impl Rect {
         Rect::new(self.x + d.x, self.y + d.y, self.w, self.h)
     }
 
-    /// The left part `w` wide, and the rest.
     pub fn split_left(&self, w: f32) -> (Rect, Rect) {
         let w = w.min(self.w);
         (
@@ -92,7 +90,6 @@ impl Rect {
         )
     }
 
-    /// The top part `h` high, and the rest.
     pub fn split_top(&self, h: f32) -> (Rect, Rect) {
         let h = h.min(self.h);
         (
@@ -101,7 +98,6 @@ impl Rect {
         )
     }
 
-    /// Cut into `n` columns of equal width with `gap` between them.
     pub fn columns(&self, n: usize, gap: f32) -> Vec<Rect> {
         let n = n.max(1);
         let w = (self.w - gap * (n - 1) as f32) / n as f32;
@@ -111,7 +107,7 @@ impl Rect {
     }
 }
 
-/// A colour in sRGB with straight alpha, as USS and CSS write it. The UI blends in linear light.
+/// sRGB with straight alpha, as USS and CSS write it; the UI blends in linear light.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Color {
     pub r: u8,
@@ -138,7 +134,7 @@ impl Color {
         Self::rgba(r, g, b, unit_to_u8(alpha))
     }
 
-    /// The same colour with its alpha multiplied by `k`.
+    /// Alpha times `k`.
     pub fn fade(self, k: f32) -> Self {
         Self {
             a: unit_to_u8(self.a as f32 / 255.0 * k),
@@ -146,7 +142,7 @@ impl Color {
         }
     }
 
-    /// The same colour with alpha `a` (0..=1).
+    /// `a` in 0..=1.
     pub fn with_alpha(self, a: f32) -> Self {
         Self {
             a: unit_to_u8(a),
@@ -158,7 +154,7 @@ impl Color {
         self.a == 0
     }
 
-    /// Linear-light RGB premultiplied by alpha: what the shader blends.
+    /// What the shader blends.
     pub fn to_linear_premul(self) -> [f32; 4] {
         let a = self.a as f32 / 255.0;
         [
@@ -178,7 +174,6 @@ fn unit_to_u8(v: f32) -> u8 {
     (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
 }
 
-/// sRGB transfer function, decode.
 pub fn srgb_to_linear(c: u8) -> f32 {
     let c = c as f32 / 255.0;
     if c <= 0.04045 {
@@ -188,7 +183,6 @@ pub fn srgb_to_linear(c: u8) -> f32 {
     }
 }
 
-/// sRGB transfer function, encode.
 pub fn linear_to_srgb(c: f32) -> u8 {
     let c = c.clamp(0.0, 1.0);
     let s = if c <= 0.003_130_8 {

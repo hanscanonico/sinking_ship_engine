@@ -1,6 +1,4 @@
-//! Headless capture of the UI demo (main menu, mid-match HUD) into `out_dir` (`captures/`):
 //! `cargo run -p shoal_ui --example hud -- [out_dir] [scale] [--sky] [--cpu]`, scale 1 = 1080p.
-//! `--sky` draws over the sky and sea; `--cpu` draws with a software copy of the shader, no GPU.
 
 mod layout;
 
@@ -12,7 +10,7 @@ use shoal_render::{Camera, GpuContext, Lighting, OceanSettings, Renderer};
 use shoal_ui::soft;
 use shoal_ui::*;
 
-/// The demo image's id: the first (and only) image the UI renderer is given.
+/// The first (and only) image the UI renderer is given.
 const BADGE: ImageId = ImageId(0);
 const HUD_BACKGROUND: Color = Color::rgb(58, 74, 88);
 
@@ -30,8 +28,7 @@ fn main() {
     let f = layout::load_fonts(&mut fonts).expect("fonts (assets/fonts; `git lfs pull`?)");
     let mut ctx = UiContext::new(fonts);
 
-    // The menu: a frame to learn the focus order, then one with the focus moved to Play by
-    // a key and the pointer over Watch.
+    // A first frame to learn the focus order.
     let mut state = layout::MenuState::default();
     let mut ui = ctx.begin(size, scale, Input::default());
     layout::menu(&mut ui, &f, &mut state, Some(BADGE));
@@ -49,7 +46,6 @@ fn main() {
     layout::menu(&mut ui, &f, &mut state, Some(BADGE));
     let menu = ui.finish();
 
-    // The HUD, mid-match.
     let mut ui = ctx.begin(size, scale, Input::default());
     if !sky {
         let s = ui.screen();

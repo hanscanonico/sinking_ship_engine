@@ -1,11 +1,8 @@
-//! A single-channel texture atlas packed in shelves, filled on demand. A full page doubles up
-//! to `max_size`; past that the least recently used shelf nothing drew this frame is reused.
-//! Pixels live on the CPU; the GPU copies the rows that changed.
+//! A shelf-packed atlas: a full page doubles to `max_size`, then the LRU shelf is reused.
 
-/// Space left between entries so linear filtering never reads a neighbour.
-pub const PADDING: u32 = 1;
+pub const PADDING: u32 = 1; // so linear filtering never reads a neighbour
 
-/// Where an entry was put, in atlas pixels.
+/// Atlas pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Slot {
     pub x: u32,
@@ -24,14 +21,13 @@ struct Shelf<K> {
     keys: Vec<K>,
 }
 
-/// What [`Atlas::take_upload`] hands the GPU.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Upload {
     /// Nothing changed.
     None,
-    /// The page was (re)made at this size: create the texture and copy all of it.
+    /// The page was (re)made: create the texture and copy all of it.
     Full { size: u32 },
-    /// Rows `y0..y1` changed (full width).
+    /// Full width.
     Rows { y0: u32, y1: u32 },
 }
 
@@ -72,7 +68,7 @@ impl<K: Clone> Atlas<K> {
         &self.pixels
     }
 
-    /// How many shelves have been emptied to make room so far.
+    /// Shelves emptied to make room so far.
     pub fn evictions(&self) -> u64 {
         self.evictions
     }
@@ -81,12 +77,11 @@ impl<K: Clone> Atlas<K> {
         self.frame
     }
 
-    /// Start a new frame: entries touched from now on are this frame's.
     pub fn next_frame(&mut self) {
         self.frame += 1;
     }
 
-    /// Mark a shelf used this frame (it will not be evicted before the next one).
+    /// It will not be evicted before the next frame.
     pub fn touch(&mut self, shelf: u32) {
         if let Some(s) = self.shelves.get_mut(shelf as usize) {
             s.last_used = self.frame;
@@ -94,13 +89,11 @@ impl<K: Clone> Atlas<K> {
     }
 
     fn bucket(h: u32) -> u32 {
-        // Heights rounded up to a multiple of 4 (8 at least) so similar glyphs share shelves.
+        // Rounded up to a multiple of 4 (8 at least) so similar glyphs share shelves.
         (h.max(8) + 3) & !3
     }
 
-    /// Find room for a `w` × `h` entry for `key`. Returns the slot and the keys of entries
-    /// evicted to make room (their slots are no longer valid), or `None` when even an
-    /// emptied page cannot hold it.
+    /// Also the keys evicted to make room, whose slots are no longer valid.
     pub fn alloc(&mut self, key: K, w: u32, h: u32) -> Option<(Slot, Vec<K>)> {
         let (pw, ph) = (w + PADDING, h + PADDING);
         if pw > self.max_size || ph > self.max_size {
@@ -108,7 +101,6 @@ impl<K: Clone> Atlas<K> {
         }
         let bh = Self::bucket(ph);
         loop {
-            // An open shelf of a close height with room.
             let fit = self
                 .shelves
                 .iter()
@@ -119,7 +111,6 @@ impl<K: Clone> Atlas<K> {
             if let Some(i) = fit {
                 return Some((self.place(i, key, pw, ph), Vec::new()));
             }
-            // A new shelf at the bottom.
             if self.next_y + bh <= self.size && pw <= self.size {
                 self.shelves.push(Shelf {
                     y: self.next_y,
@@ -132,12 +123,11 @@ impl<K: Clone> Atlas<K> {
                 let i = self.shelves.len() - 1;
                 return Some((self.place(i, key, pw, ph), Vec::new()));
             }
-            // A bigger page.
             if self.size < self.max_size {
                 self.grow();
                 continue;
             }
-            // The least recently used shelf not drawn from this frame, tall enough.
+            // Never one drawn from this frame.
             let victim = self
                 .shelves
                 .iter()
@@ -184,7 +174,7 @@ impl<K: Clone> Atlas<K> {
         self.dirty = None;
     }
 
-    /// Copy a `slot.w` × `slot.h` coverage image into the slot, and clear its padding.
+    /// Clears the slot's padding too.
     pub fn write(&mut self, slot: &Slot, data: &[u8]) {
         assert_eq!(data.len(), (slot.w * slot.h) as usize);
         let size = self.size as usize;
@@ -207,7 +197,6 @@ impl<K: Clone> Atlas<K> {
         });
     }
 
-    /// What changed since the last call, for the GPU copy.
     pub fn take_upload(&mut self) -> Upload {
         if std::mem::take(&mut self.remade) {
             self.dirty = None;
@@ -256,7 +245,6 @@ mod tests {
         let (s, _) = atlas.alloc(0, 4, 4).unwrap();
         atlas.write(&s, &[200; 16]);
         assert_eq!(atlas.take_upload(), Upload::Rows { y0: 0, y1: 5 });
-        // Fill past the first page.
         for i in 1..40 {
             atlas.alloc(i, 14, 14).unwrap();
         }
@@ -278,7 +266,7 @@ mod tests {
                 atlas.next_frame();
             }
         }
-        // Everything is full; touch every shelf but the third this frame.
+        // Full; every shelf but the third touched this frame.
         for s in &first {
             if s.shelf != 2 {
                 atlas.touch(s.shelf);
@@ -288,7 +276,7 @@ mod tests {
         assert_eq!(slot.shelf, 2);
         assert_eq!(evicted, vec![8, 9, 10, 11]);
         assert_eq!(atlas.evictions(), 1);
-        // Touch the reused shelf too: now nothing may be evicted this frame.
+        // Now nothing may be evicted this frame.
         for s in &first {
             atlas.touch(s.shelf);
         }

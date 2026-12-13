@@ -1,46 +1,36 @@
-//! Material models for people (ADR 0039), where metallic-roughness GGX draws skin as rubber,
-//! hair as a helmet and cloth as paint. shading_models.wgsl lights them, its constants the
-//! models' shapes; what differs per material (a cloth's sheen, an eye's iris) is in its uniform.
+//! Material models for people (ADR 0039): GGX alone draws skin as rubber, hair as a helmet.
 
 use glam::Vec2;
 
-/// How a material is lit (ADR 0039); the non-standard models cost only their own pixels.
-/// Ignored on see-through surfaces.
+/// The non-standard models cost only their own pixels; ignored on see-through surfaces.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Shading {
-    /// Metallic-roughness GGX.
     #[default]
     Standard,
-    /// Pre-integrated diffuse (Penner), red light through thin parts, two GGX lobes, pores.
-    /// Thinness in the tangent's w: 2 plus 0 (thick) to 1 (thin); under 1.5 reads as thick.
+    /// Tangent w: 2 plus thinness, 0 thick to 1 thin; under 1.5 reads as thick.
     Skin,
-    /// Kajiya–Kay's two shifted highlights, dithered edges. Tangent: the strand, root to tip;
-    /// its w 2 plus nearness to the root (1 root, 0 tip); under 1.5, no root.
+    /// Kajiya–Kay. Tangent: the strand, root to tip; w 2 plus nearness to the root, under 1.5 none.
     Hair,
-    /// A Charlie sheen (Estevez and Kulla) at grazing angles, wrapped diffuse, some GGX gloss.
+    /// A Charlie sheen (Estevez and Kulla), wrapped diffuse, some GGX gloss.
     Cloth(Cloth),
-    /// A wet cornea's highlight and mirror, and a dark limbal ring round the iris.
     Eye(Eye),
 }
 
-/// A weave's light (ADR 0039). Strengths 0 to 1.
+/// Strengths 0 to 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cloth {
-    /// How much light its fibres send back at grazing angles (the sheen's colour's brightness).
     pub sheen: f32,
-    /// The sheen's roughness (Charlie's): low a narrow rim, as silk's; high a broad haze, as
-    /// wool's.
+    /// Charlie's: low a narrow rim, as silk's; high a broad haze, as wool's.
     pub sheen_roughness: f32,
-    /// How far the sheen takes the cloth's own colour: 0 white, 1 its hue.
+    /// 0 white, 1 the cloth's hue.
     pub sheen_tint: f32,
-    /// How far light wraps round past the terminator (soft, as cloth's fibres scatter it).
+    /// How far light wraps round past the terminator.
     pub wrap: f32,
-    /// How much of the GGX gloss (F0 0.04, the material's roughness) it keeps.
+    /// The GGX gloss kept (F0 0.04, the material's roughness).
     pub specular: f32,
 }
 
 impl Cloth {
-    /// Wool: coats, trousers, waistcoats, tweed. A broad, faint haze over it, no gloss.
     pub const WOOL: Cloth = Cloth {
         sheen: 0.55,
         sheen_roughness: 0.8,
@@ -48,7 +38,6 @@ impl Cloth {
         wrap: 0.3,
         specular: 0.0,
     };
-    /// Cotton: shirts, blouses, braces' webbing, lisle stockings.
     pub const COTTON: Cloth = Cloth {
         sheen: 0.4,
         sheen_roughness: 0.6,
@@ -56,7 +45,7 @@ impl Cloth {
         wrap: 0.2,
         specular: 0.15,
     };
-    /// Starched linen: a collar. Smoother, a little gloss from the starch.
+    /// Starched: a collar, a little gloss from the starch.
     pub const LINEN: Cloth = Cloth {
         sheen: 0.25,
         sheen_roughness: 0.5,
@@ -64,7 +53,6 @@ impl Cloth {
         wrap: 0.15,
         specular: 0.5,
     };
-    /// Silk: a tie, a ribbon, a hatband. A narrow bright rim in its own colour, glossy.
     pub const SILK: Cloth = Cloth {
         sheen: 0.8,
         sheen_roughness: 0.3,
@@ -72,7 +60,6 @@ impl Cloth {
         wrap: 0.1,
         specular: 1.0,
     };
-    /// Felt: a hat, a bowler. Matted fibres, the broadest haze.
     pub const FELT: Cloth = Cloth {
         sheen: 0.45,
         sheen_roughness: 1.0,
@@ -82,19 +69,16 @@ impl Cloth {
     };
 }
 
-/// An eye's (ADR 0039): where the irises are in its texture, for the limbal ring round them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
-    /// The middle of each iris drawn in its texture (uv, the material's own before its
-    /// `uv_scale` and `uv_offset`; two for a texture with both eyes on it, the same twice for one).
+    /// In the texture's own uv (before `uv_scale`); the same twice for a texture of one eye.
     pub irises: [Vec2; 2],
-    /// An iris's radius, in uv.
     pub iris_radius: f32,
-    /// How dark the ring round the iris is: 0 none, 1 black at its middle.
+    /// 0 none, 1 black at its middle.
     pub limbus: f32,
 }
 
-/// The kinds as shading_models.wgsl reads them (`SHADE_*`).
+/// As shading_models.wgsl's `SHADE_*`.
 const STANDARD: f32 = 0.0;
 const SKIN: f32 = 1.0;
 const HAIR: f32 = 2.0;
@@ -102,9 +86,7 @@ const CLOTH: f32 = 3.0;
 const EYE: f32 = 4.0;
 
 impl Shading {
-    /// As the material's uniform carries it (material.wgsl's `Material.shading` and
-    /// `shading_more`): the kind first, then the model's own. Standard is zeros. Strengths are
-    /// kept to 0..1, roughness to 0.02..1.
+    /// As material.wgsl's `Material.shading` and `shading_more`; Standard is zeros.
     pub(crate) fn packed(&self) -> [[f32; 4]; 2] {
         let unit = |x: f32| x.clamp(0.0, 1.0);
         match self {
@@ -132,8 +114,7 @@ impl Shading {
 mod tests {
     use super::*;
 
-    /// Each kind as shading_models.wgsl decodes it: its number where `SHADE_*` says, standard
-    /// all zeros (so a material that picks none reads as before).
+    /// Standard all zeros, so a material that picks none reads as before.
     #[test]
     fn each_model_is_packed_as_shading_models_wgsl_reads_it() {
         assert_eq!(Shading::default().packed(), [[0.0; 4]; 2]);
@@ -187,8 +168,6 @@ mod tests {
         );
     }
 
-    /// Every preset weave within the ranges the shader is written for, silk the glossiest and
-    /// the narrowest sheen, felt the broadest.
     #[test]
     fn the_weaves_differ_as_their_cloths_do() {
         let all = [

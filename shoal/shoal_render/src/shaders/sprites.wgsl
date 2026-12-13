@@ -95,12 +95,10 @@ fn sun_shadow(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
     return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, cascade, ndc.z);
 }
 
-// How much of the sun a card passes on when lit from behind: spray, mist and dust are thin
-// and scatter light forward, so with the sun behind them they shine rather than go dark.
+// Spray, mist and dust scatter forward: lit from behind they shine rather than go dark.
 const THROUGH: f32 = 0.6;
 
-// What a card writes: its light over the HDR target, and its cover into the reactive mask that
-// keeps TAA's history short under it (ADR 0037).
+// The reactive mask keeps TAA's history short under a card (ADR 0037).
 struct SpriteOut {
     @location(0) color: vec4<f32>,
     @location(1) reactive: vec4<f32>,
@@ -112,7 +110,7 @@ fn fs(i: VsOut) -> SpriteOut {
     return SpriteOut(c, vec4<f32>(c.a));
 }
 
-// A card drawn in the lit pass, where there is no reactive mask (a probe's face, FXAA).
+// Where there is no reactive mask (a probe's face, FXAA).
 @fragment
 fn fs_plain(i: VsOut) -> @location(0) vec4<f32> {
     return sprite_color(i);
@@ -132,7 +130,6 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     let nl = dot(n, l);
     let sunlit = max(nl, 0.0) + THROUGH * max(-nl, 0.0);
     var col = albedo / PI * g.sun_color.rgb * sunlit * sun_shadow(i.world, n, i.view_z);
-    // Her lamps, from either face of the card.
     col += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(0.04), albedo, 0.9, layers);
     col += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, -n, -n, v, vec3<f32>(0.04), albedo, 0.9, layers);
     // Inside her (her layer, not the open air's) the sky barely reaches.
@@ -145,5 +142,5 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     return vec4<f32>(shown * a, a);
 }
 
-// What its stages light with, put after them.
+// Imported after the stages that use it.
 #import lights

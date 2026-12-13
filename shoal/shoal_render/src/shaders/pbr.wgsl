@@ -5,7 +5,6 @@
 #import instances
 #import shadow_map
 #import probe
-// Linear, clamped to the edge.
 @group(0) @binding(5) var linear_clamp: sampler;
 
 #import material
@@ -26,8 +25,7 @@ struct VsOut {
     @location(3) uv: vec2<f32>,
     @location(4) view_z: f32,
     @location(5) @interpolate(flat) layers: u32,
-    // How wet (x), below what world height (y): `Wet` (ADR 0016); z 1 where it is wet against
-    // the sea drawn instead, y then its reach over it (`Wet::sea`, ADR 0048).
+    // x how wet, below height y (`Wet`, ADR 0016); z 1 if wet against the sea, y its reach.
     @location(6) @interpolate(flat) wet: vec3<f32>,
     // Its place this frame and last, unjittered (motion.wgsl): the prepass's velocity.
     @location(7) now: vec4<f32>,
@@ -40,9 +38,7 @@ struct VsOut {
 const WET_EDGE: f32 = 0.05;
 const WET_ROUGHNESS: f32 = 0.12;
 
-// How wet a point is: its item's amount below its height, fading over the edge; or, wet against
-// the sea, within its reach of the live sea (read only where `live`) and where it has stood on
-// her. `view_z`: distance along the view. A hand-made smoothstep, as `below` may be 1e30.
+// A hand-made smoothstep, as the height may be 1e30; the live sea read only where `live`.
 fn wetness(wet: vec3<f32>, world: vec3<f32>, view_z: f32, live: bool) -> f32 {
     if (wet.z > 0.5) {
         if (wet.x <= 0.0) { return 0.0; }
@@ -53,13 +49,10 @@ fn wetness(wet: vec3<f32>, world: vec3<f32>, view_z: f32, live: bool) -> f32 {
     return wet.x * t * t * (3.0 - 2.0 * t);
 }
 
-// A wire (ADR 0025, lib.rs's `DrawItem::wire`) is kept this many pixels from its axis at the
-// least: over half a pixel, so its run of pixels never breaks up. lib.rs's WIRE_LEAST_PX.
+// A wire (ADR 0025) stays this many pixels from its axis at least, so it never breaks up.
 const WIRE_LEAST_PX: f32 = 0.6;
 
-// A wire's corner `p` (mesh along +X, y and z off the axis) placed by `model`, pushed out to at
-// least WIRE_LEAST_PX of the pixel at the axis's distance (distance over the focal length, from
-// view_proj's second row), so a far wire is drawn a pixel wide; near, as modelled.
+// Pushed out to WIRE_LEAST_PX at the axis's distance, so a far wire is drawn a pixel wide.
 fn wire_widened(model: mat4x4<f32>, p: vec3<f32>) -> vec3<f32> {
     let axis = (model * vec4<f32>(p.x, 0.0, 0.0, 1.0)).xyz;
     let out = (model * vec4<f32>(0.0, p.y, p.z, 0.0)).xyz;
@@ -98,19 +91,15 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     return o;
 }
 
-// Geometric specular anti-aliasing (Tokuyoshi and Kaplanyan 2021): GGX alpha widened by how much
-// the shading normal changes across the pixel, so sub-pixel highlights don't flicker. The
-// filter's screen-space variance (1 / 2π), and the most it may add to alpha squared.
+// Geometric specular AA (Tokuyoshi and Kaplanyan 2021): variance 1 / 2π, the most added to alpha².
 const SPEC_AA_VARIANCE: f32 = 0.15915494;
 const SPEC_AA_MAX: f32 = 0.18;
 
-// How far up and down a face's mirror spreads the sky it reflects, in radians per unit of GGX
-// alpha, and at the least (a mirror's horizon is still not a step a pixel's normal flips across).
+// Radians of sky a mirror spreads per GGX alpha, and the least (no hard horizon step).
 const SKY_LOBE: f32 = 1.0;
 const SKY_HORIZON_LEAST: f32 = 0.004;
 
-// The perceptual roughness `rough` widened for the shading normal `n`. Needs uniform control
-// flow (screen-space derivatives).
+// Needs uniform control flow (screen-space derivatives).
 fn spec_aa_roughness(n: vec3<f32>, rough: f32) -> f32 {
     let dx = dpdx(n);
     let dy = dpdy(n);
@@ -130,11 +119,9 @@ fn env_brdf(f0: vec3<f32>, rough: f32, nv: f32) -> vec3<f32> {
     return f0 * ab.x + ab.y;
 }
 
-// What the depth prepass writes beside the depth: the sea mask, the normals and roughness the
-// screen-space passes read (ADR 0036), and the pixel's velocity (ADR 0037).
+// Beside the depth: the sea mask, normals and roughness (ADR 0036), and velocity (ADR 0037).
 struct PrepassOut {
-    // The sea mask: whether the nearest surface keeps the sea off (LAYER_NO_SEA, 1), or is ice
-    // that the sea shows through it (SEA_MASK_ICE), or neither (0).
+    // 1 where the nearest surface keeps the sea off (LAYER_NO_SEA), SEA_MASK_ICE for ice, else 0.
     @location(0) mask: vec4<f32>,
     // The shading normal and roughness (indirect.wgsl).
     @location(1) normal: vec4<f32>,
@@ -142,8 +129,7 @@ struct PrepassOut {
     @location(2) velocity: vec4<f32>,
 };
 
-// The sea mask's value for ice (ice.wgsl, ADR 0049): under the sea, ocean.wgsl shows it through
-// the water. Under the half that holds the sea off. ocean.wgsl's.
+// Ice, which ocean.wgsl shows through the water (ADR 0049): under the half that holds the sea off.
 const SEA_MASK_ICE: f32 = 0.25;
 
 // Depth prepass: alpha-tested materials discard here; every pixel's normal and motion are written.
@@ -158,9 +144,7 @@ fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> PrepassOut {
     return o;
 }
 
-// The prepass's normal target for a fragment: its shading normal folded (rg; the normal map
-// over the vertex normal, without the plating's relief), its roughness worn, wet or dry (b)
-// and 1 inside her (a).
+// rg the folded normal (without the plating's relief), b roughness worn and wet, a 1 inside her.
 fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
     var n = normalize(i.normal);
     if (!front) { n = -n; }
@@ -196,8 +180,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var metal_own = mix(orm.b * mat.params.x, plated.finish.y, plated.finish.z);
     let tinted = mix(base.rgb, base_s.rgb * plated.paint.rgb, plated.paint.a);
     var painted = mix(tinted * plated.tone, mat.grime.rgb, plated.grime);
-    // Its baked wear (wear.wgsl) over all that, on a uniform branch: a material with none
-    // reads no picture and is drawn as it was.
+    // Its baked wear (wear.wgsl), on a uniform branch: a material with none reads no picture.
     if (mat.wear.x > 0.0) {
         let worn = wear_at(i.uv1, i.uv);
         ao *= worn.open;
@@ -240,8 +223,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
     var col = vec3<f32>(0.0);
     if (nl > 0.0 || shade_wraps()) {
-        // Her shadows, and the face's own: a face turned from the sun gets none however its normal
-        // map leans (the arms cast none). Wrapping or see-through models move that edge.
+        // A face turned from the sun gets none however its normal map leans; wrapping moves that.
         var sh = sun_shadow_at(shade_shadow_from(i.world, geo, l), shade_shadow_normal(geo, l), i.view_z, i.clip.xy)
             * shade_terminator(dot(geo, l));
         // Under a cloud the sun is dimmed as on the sea round her (cloud_sun_shadow).
@@ -258,12 +240,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     lamp_contact_at = ss.lamp;
     col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, f0, diffuse_col, rough, i.layers);
     col += plated.glow;
-    // Ambient: SH irradiance for diffuse, the sky along the reflection for specular,
-    // blurred towards irradiance as roughness grows.
+    // Ambient: SH irradiance for diffuse, the sky along the reflection, blurred as roughness grows.
     let irr = sh_irradiance(n);
     let r = reflect(-v, n);
-    // The horizon as wide as the mirror's spread up and down there: its lobe's, and the pixel's
-    // own spread of directions (common.wgsl's sky_reflected).
+    // The horizon as wide as the mirror's lobe and the pixel's own spread (sky_reflected).
     let r_wide = clamp(max(SKY_LOBE * rough * rough, fwidth(r.y)), SKY_HORIZON_LEAST, 0.5);
     let spec_env = mix(sky_reflected(r, r_wide), irr / PI, smoothstep(0.1, 0.8, rough));
     // Horizon occlusion: reflections pointing into the surface see nothing.
@@ -272,9 +252,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     var env = spec_env * sky;
-    // Inside, the room it is in lit through its openings and by its own bounce (rooms.wgsl,
-    // ADR 0045), and over that the room probe mirroring the room (Unity's EyeReflection),
-    // fading out at their boxes.
+    // Inside: its room lit through its openings (ADR 0045), then its probe (Unity's EyeReflection).
     var room = RoomLit(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     if (inside) {
         room = room_lit(i.world, geo, scr.bent, r);

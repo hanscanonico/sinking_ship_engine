@@ -8,7 +8,7 @@ use crate::{MaterialHandle, SkinnedVertex, VertexLayout};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SkinnedMeshHandle(pub u32);
 
-/// One skinned mesh drawn once: its joints are `palette[palette_offset..]` of the frame's palette.
+/// Its joints are `palette[palette_offset..]` of the frame's palette.
 #[derive(Clone, Copy, Debug)]
 pub struct SkinnedItem {
     pub mesh: SkinnedMeshHandle,
@@ -27,15 +27,12 @@ pub(crate) struct SkinGpu {
     pub palette: wgpu::Buffer,
     pub palette_capacity: u64,
     pub palette_group: wgpu::BindGroup,
-    /// Last frame's palette, where this frame's joints were (ADR 0037): what the depth
-    /// prepass works a skinned point's motion from.
+    /// Last frame's, for the prepass's motion (ADR 0037).
     prev_palette: wgpu::Buffer,
     pub meshes: Vec<crate::GpuMesh>,
     pub triangles: Vec<u32>,
     pub pending: Vec<SkinnedItem>,
     pub pending_palette: Vec<[[f32; 4]; 4]>,
-    /// The last frame drawn: a hash of its skinned items (mesh, material, palette offset) and
-    /// palette's length, its palette and its items' transforms in batch order.
     last: SkinFrame,
 }
 
@@ -44,11 +41,11 @@ pub(crate) struct SkinGpu {
 struct SkinFrame {
     hash: u64,
     palette: Vec<[[f32; 4]; 4]>,
+    /// In batch order.
     models: Vec<[[f32; 4]; 4]>,
 }
 
-/// A hash of what makes two frames' skinned figures the same figures: each item's mesh,
-/// material and palette offset, in batch order, and the palette's length.
+/// The same figures: each item's mesh, material and palette offset, and the palette's length.
 pub(crate) fn skin_hash<'a>(
     items: impl IntoIterator<Item = &'a SkinnedItem>,
     palette_len: usize,
@@ -268,15 +265,12 @@ impl SkinGpu {
         SkinnedMeshHandle(self.meshes.len() as u32 - 1)
     }
 
-    /// No last frame: the next frame's figures have no motion.
     pub fn forget_motion(&mut self) {
         self.last = SkinFrame::default();
         self.last.hash = u64::MAX;
     }
 
-    /// Upload the pending palette (growing buffers) and last frame's beside it; returns each
-    /// skinned instance's last-frame model, this frame's where the figures changed ([`skin_hash`]).
-    /// With `motion` false (a probe's face) the frame is not kept as the next one's last.
+    /// Last frame's models, or this frame's where the figures changed; `motion` false: a probe.
     pub fn upload_palette(
         &mut self,
         device: &wgpu::Device,

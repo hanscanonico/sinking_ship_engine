@@ -1,13 +1,11 @@
-// The room probe's irradiance (ADR 0036): its capture projected onto nine spherical harmonics,
-// convolved with the cosine lobe (common.wgsl's sh_irradiance basis). One workgroup over the
-// 16x16 mip, each thread a fixed share summed in a fixed order: the same coefficients every run.
+// Room probe irradiance as 9 SH (ADR 0036); fixed shares in a fixed order: same every run.
 
 @group(0) @binding(0) var cube: texture_cube<f32>;
 @group(0) @binding(1) var samp: sampler;
 @group(0) @binding(2) var<storage, read_write> out_sh: array<vec4<f32>, 9>;
 
 const PI: f32 = 3.14159265359;
-// The capture's mip read, and its texels across a face (probe.rs's PROBE_SIZE >> SH_MIP).
+// SH_SIZE is probe.rs's PROBE_SIZE >> SH_MIP.
 const SH_MIP: f32 = 3.0;
 const SH_SIZE: u32 = 16u;
 const THREADS: u32 = 64u;
@@ -29,7 +27,6 @@ fn cs_sh(@builtin(local_invocation_index) li: u32) {
         col = clamp(select(col, vec3<f32>(0.0), col != col), vec3<f32>(0.0), vec3<f32>(60000.0));
         // The capture is the world mirrored in Z (probe.rs's FACES).
         let n = vec3<f32>(c.x, c.y, -c.z);
-        // The texel's solid angle.
         let a = uv * 2.0 - 1.0;
         let sa = 4.0 / f32(per_face) / pow(1.0 + dot(a, a), 1.5);
         let w = col * sa;
@@ -54,7 +51,7 @@ fn cs_sh(@builtin(local_invocation_index) li: u32) {
         workgroupBarrier();
     }
     if (li == 0u) {
-        // Convolved with the cosine lobe: pi for band 0, 2 pi / 3 for band 1, pi / 4 for band 2.
+        // The cosine lobe: pi for band 0, 2 pi / 3 for band 1, pi / 4 for band 2.
         for (var k = 0u; k < 9u; k = k + 1u) {
             let band = select(select(PI / 4.0, 2.0 * PI / 3.0, k < 4u), PI, k == 0u);
             out_sh[k] = part[0][k] * band;

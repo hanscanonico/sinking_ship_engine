@@ -1,26 +1,21 @@
-// Local exposure's light round each pixel (ADR 0096, local.rs), in stops (log2), pre-exposed:
-// the scene gathered at an eighth of its size, then blurred across and down, the taps weighed
-// by how near they are and how near their light is to the texel's own.
+// Local exposure's light round each pixel (ADR 0096, local.rs), in stops (log2), pre-exposed.
 
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
-// step: for the gather a texel of the scene, for the blur one tap's stride, in uv.
+// In uv: a scene texel for the gather, one tap's stride for the blur.
 struct LocalParams { step: vec2<f32>, pad: vec2<f32> };
 @group(0) @binding(2) var<uniform> lp: LocalParams;
 
 #import fullscreen
 
-// The taps to each side, and the blur's width in taps.
 const LOCAL_TAPS: i32 = 12;
 const LOCAL_WIDE: f32 = 6.0;
-// How far apart in stops two lights are before they count as two regions.
+// Stops apart before two lights count as two regions.
 const LOCAL_APART: f32 = 1.5;
-// The darkest and the brightest light told apart, pre-exposed (1 is white).
 const LOCAL_FLOOR: f32 = 0.0001;
 const LOCAL_CEILING: f32 = 4096.0;
 
-// The mean of the stops of the 8 by 8 texels of the scene under a texel: 16 taps, each the
-// mean of four. The stops' mean, not the light's: a sun's glint does not make a region bright.
+// The stops' mean, not the light's: a sun's glint does not make a region bright.
 @fragment
 fn gather(i: FullOut) -> @location(0) vec4<f32> {
     var sum = 0.0;
