@@ -148,3 +148,87 @@ fn her_body_leaves_to_a_kit_what_its_models_draw() {
         );
     }
 }
+
+struct Without(&'static str);
+
+impl drawing::fittings::Kit for Without {
+    fn has(&self, part: &str) -> bool {
+        part != self.0
+    }
+}
+
+/// What the families' fold says of a kit short of one part: what the hand list said (ADR 0141).
+#[test]
+fn her_body_leaves_to_each_family_what_its_models_draw() {
+    use drawing::fittings::NoParts;
+    use drawing::kit_says::KitSays;
+
+    let every = KitSays::of(Some(&EveryPart));
+    let all = KitSays {
+        kit: true,
+        stairs: false,
+        boats: true,
+        vents: true,
+        furniture: true,
+        gear: true,
+        decks: true,
+        machinery: true,
+    };
+    assert_eq!(every, all);
+    let bare = KitSays {
+        kit: true,
+        stairs: true,
+        boats: false,
+        vents: false,
+        furniture: false,
+        gear: false,
+        decks: false,
+        machinery: false,
+    };
+    assert_eq!(KitSays::of(Some(&NoParts)), bare);
+    assert_eq!(KitSays::of(None), KitSays { kit: false, ..bare });
+
+    let short = |part| KitSays::of(Some(&Without(part)));
+    let changed = |said: KitSays| {
+        let fields = [
+            ("kit", said.kit, all.kit),
+            ("stairs", said.stairs, all.stairs),
+            ("boats", said.boats, all.boats),
+            ("vents", said.vents, all.vents),
+            ("furniture", said.furniture, all.furniture),
+            ("gear", said.gear, all.gear),
+            ("decks", said.decks, all.decks),
+            ("machinery", said.machinery, all.machinery),
+        ];
+        let changed = fields.into_iter().filter(|(_, said, all)| said != all);
+        changed.map(|(name, ..)| name).collect::<Vec<_>>()
+    };
+    let known: [(&str, &[&str]); 11] = [
+        ("stair_tread", &["stairs"]),
+        ("stair_plate_tread", &[]),
+        ("boat_davit", &["boats"]),
+        ("mushroom_vent", &["vents"]),
+        ("bench_end", &["furniture"]),
+        ("crutch_head", &["gear"]),
+        ("hatch_cleat", &["decks"]),
+        ("lp_turbine", &["machinery"]),
+        ("shaft_coupling", &["machinery"]),
+        // Her cabins and baths add to what her furniture leaves out, but never hold it back.
+        ("berth_chain", &[]),
+        ("pool_rim", &[]),
+    ];
+    for (part, said) in known {
+        assert_eq!(changed(short(part)), said, "short of {part}");
+    }
+
+    let layout = common::ship("titanic");
+    let furnished = |says: KitSays| says.furnished(&layout).map_or(0, |found| found.len());
+    let whole = furnished(every);
+    assert_eq!(furnished(short("berth_chain")), whole);
+    for part in ["bench_end", "crutch_head", "hatch_cleat", "lp_turbine"] {
+        assert!(
+            furnished(short(part)) < whole,
+            "short of {part}, fewer left out"
+        );
+    }
+}

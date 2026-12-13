@@ -51,7 +51,7 @@ pub struct Instance {
     pub casts: bool,
     pub inside: bool,
     pub place: Mat4,
-    /// `fittings::WIRES`.
+    /// `fittings::is_wire`, gathered from the families' `wires`.
     pub wire: bool,
     pub hinge: Option<Hinge>,
 }

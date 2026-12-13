@@ -1,6 +1,6 @@
 # 0025 — Her lines hang, and are drawn no thinner than a pixel
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0141
 
 ## Context
 

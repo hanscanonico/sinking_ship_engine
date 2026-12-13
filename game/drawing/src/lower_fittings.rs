@@ -16,6 +16,7 @@ pub(crate) const STEERING: &str = "steering_engine";
 pub const BIN: &str = "chain_bin";
 pub(crate) const TANK: &str = "tank_body";
 const PARTS: [&str; 6] = [SHAFT, PLUMMER, COUPLING, STEERING, BIN, TANK];
+pub(crate) const CASTING: &[&str] = &[PLUMMER, STEERING, BIN, TANK];
 
 /// Long (its X), deep (its Y) and high, as tools/models/holds.py makes them.
 pub const SHAFT_BOX: GVec3 = GVec3::new(1.0, 0.45, 0.85);

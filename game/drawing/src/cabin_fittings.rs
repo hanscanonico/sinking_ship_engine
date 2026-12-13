@@ -33,6 +33,7 @@ pub(crate) const POST: &str = "berth_post";
 const PARTS: [&str; 10] = [
     WASHSTAND, LOCKER, CURTAINS, COAT, RACK, PICTURE, FOLDED, CHAIN, POST, BERTH,
 ];
+pub(crate) const CASTING: &[&str] = &[LOCKER, WASHSTAND, FOLDED];
 
 /// Reach either side of the pivot as made (cabins.py): a washstand's towel rail on its right.
 pub const WASH_LEFT: f64 = 0.31;

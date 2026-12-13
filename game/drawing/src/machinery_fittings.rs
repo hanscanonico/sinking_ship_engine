@@ -24,6 +24,7 @@ pub const BUCKETS: &str = "fire_buckets";
 pub(crate) const COAL: &str = "coal_face";
 pub(crate) const TOOLS: &str = "stoking_tools";
 pub(crate) const TURBINE: &str = "lp_turbine";
+pub(crate) const CASTING: &[&str] = &[ENGINE_BAY, AUXILIARY, CONDENSER, SHELL, UPTAKE];
 const PARTS: [&str; 15] = [
     ENGINE_BAY,
     CONTROLS,

@@ -14,6 +14,7 @@ pub const FRAME: &str = "hold_frame";
 pub(crate) const STRINGER: &str = "hold_stringer";
 pub const RACK: &str = "cargo_rack";
 const PARTS: [&str; 3] = [FRAME, STRINGER, RACK];
+pub(crate) const CASTING: &[&str] = &[RACK];
 
 pub const FRAME_SPACING: f64 = 1.1;
 pub(crate) const STRINGER_SPACING: f64 = 0.9;

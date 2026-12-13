@@ -21,6 +21,7 @@ pub const BAND: &str = "gooseneck_band";
 pub(crate) const SPREADER: &str = "aerial_spreader";
 
 const PARTS: [&str; 6] = [ROPE, WIRE, BOOM, HOOK, BAND, SPREADER];
+pub(crate) const WIRES: &[&str] = &[ROPE, WIRE];
 
 /// The thickness each part is made at (rigging.py); a band's is its mast's.
 pub const LINE_MADE: f64 = 0.025;

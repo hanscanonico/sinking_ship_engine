@@ -34,6 +34,7 @@ pub const NOTICES: &str = "notice_board";
 pub(crate) const BASKET: &str = "hanging_basket";
 pub const CHANDELIER: &str = "chandelier";
 pub const DOME: &str = "dome";
+pub(crate) const CASTING: &[&str] = &[BOOKCASE, SIDEBOARD];
 
 const PARTS: [&str; 16] = [
     BASE,
