@@ -81,9 +81,9 @@ jobs:
       # The playtest log query's own tests (tools/log.py).
       - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: python3 tools/test_log.py
-      # The guard keeping Claude Code's sessions out of the main checkout (ADR 0115).
+      # The guard keeping Claude Code's sessions out of the main checkout (ADR 0115), and the worktrees' sweep (ADR 0125).
       - if: runner.os == 'Linux' && matrix.part == 'engine'
-        run: python3 tools/test_main_checkout_guard.py
+        run: python3 tools/test_main_checkout_guard.py && python3 tools/test_worktrees.py
       # The after-edit hook on shell edits (the pinned rustfmt) and the ADRs' numbers (ADR 0119).
       - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: python3 tools/test_after_edit.py && python3 tools/test_adr.py
