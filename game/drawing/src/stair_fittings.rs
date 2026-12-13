@@ -1,7 +1,7 @@
 //! Her stairs, each built inside its ramp, treads within half a step of the slope a body walks.
 
 use crate::axes;
-use crate::fittings::{stand, stand_scaled, Coats, Fittings};
+use crate::fittings::{stand, stand_scaled, Coats, Fittings, Kit};
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::Finish;
 use glam::Vec3;
@@ -14,6 +14,13 @@ use sim::vec3::Vec3 as SimVec3;
 
 pub(crate) const TREAD: &str = "stair_tread";
 pub(crate) const PLATE_TREAD: &str = "stair_plate_tread";
+pub(crate) const RISER: &str = "stair_riser";
+pub(crate) const STRINGER: &str = "stair_stringer";
+pub(crate) const CASTING: &[&str] = &[TREAD, PLATE_TREAD, RISER, STRINGER];
+
+pub(crate) fn has(kit: &dyn Kit) -> bool {
+    kit.has(TREAD)
+}
 
 /// The highest step, and the going a shallow stair is given steps for.
 pub(crate) const STEP_RISE: f64 = 0.2;
@@ -135,7 +142,7 @@ pub fn dress(fittings: &mut Fittings) {
             let closes = top - TREAD_THICK - under;
             if lived && closes > 0.01 {
                 fittings.add_coated(
-                    "stair_riser",
+                    RISER,
                     stand_scaled(
                         treads + uphill * (going * index as f32 + 0.012) + up * under,
                         across,
@@ -163,7 +170,7 @@ pub fn dress(fittings: &mut Fittings) {
                 fittings.cut_under = low as f32;
                 fittings.cut_over = low as f32 + rise;
                 fittings.add_coated(
-                    "stair_stringer",
+                    STRINGER,
                     stand_scaled(
                         edge_foot,
                         pitch / length,

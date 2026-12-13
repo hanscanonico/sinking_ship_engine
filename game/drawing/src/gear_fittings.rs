@@ -19,6 +19,19 @@ pub const CRANE_JIB: &str = "crane_jib";
 pub const CRUTCH_POST: &str = "crutch_post";
 pub const CRUTCH_HEAD: &str = "crutch_head";
 pub const DOCKING_WHEEL: &str = "docking_wheel";
+pub(crate) const CASTING: &[&str] = &[
+    CAPSTAN_BARREL,
+    WINDLASS_CASE,
+    WINCH_FRAME,
+    STEAM_CYLINDER,
+    ELECTRIC_WINCH,
+    CRANE_PEDESTAL,
+    CRANE_HOUSE,
+    CRANE_JIB,
+    CRUTCH_POST,
+    WILDCAT,
+    DOCKING_WHEEL,
+];
 
 /// Its house faces it.
 pub(crate) const JIB_NAME: &str = "electric crane jib";

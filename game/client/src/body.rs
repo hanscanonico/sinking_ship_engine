@@ -31,7 +31,7 @@ pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
     .builder()
 }
 
-/// The kit has every family (the test holds it to that), so this needs no kit read.
+/// What the families take from her body, the kit holding every one (the test holds it to that).
 pub fn says() -> drawing::kit_says::KitSays {
     drawing::kit_says::KitSays::of(Some(&drawing::fittings::EveryPart))
 }

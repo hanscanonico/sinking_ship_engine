@@ -6,6 +6,7 @@ use glam::Vec3;
 
 pub const COWL: &str = "cowl_vent";
 pub const MUSHROOM: &str = "mushroom_vent";
+pub(crate) const CASTING: &[&str] = &[COWL, MUSHROOM];
 
 pub const MAST_FROM: f64 = crate::sail_rig::MAST_FROM;
 

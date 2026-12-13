@@ -36,6 +36,9 @@ const PARTS: [&str; 15] = [
     CLOTH, BARE, LEG, CARD_TABLE, DESK, MESS, SEAT, BENCH_END, SETTEE, ARMCHAIR, COUNTER, RANGE,
     CRATE, APPARATUS, BERTH,
 ];
+pub(crate) const CASTING: &[&str] = &[
+    CLOTH, CARD_TABLE, DESK, MESS, SEAT, SETTEE, ARMCHAIR, COUNTER, RANGE, CRATE, APPARATUS, BERTH,
+];
 
 /// Long (its X), deep (its Y) and high, as tools/models/furniture.py makes each part.
 pub const CLOTH_BOX: GVec3 = GVec3::new(0.8, 0.8, 0.72);
@@ -145,6 +148,13 @@ pub fn furnished(layout: &ShipLayout) -> Vec<bool> {
         found[piece.index] = true;
     }
     found
+}
+
+pub fn drawn(layout: &ShipLayout) -> Vec<usize> {
+    let furnished = furnished(layout).into_iter().enumerate();
+    furnished
+        .filter_map(|(index, furnished)| furnished.then_some(index))
+        .collect()
 }
 
 pub fn placements(layout: &ShipLayout) -> Vec<Placed<'_>> {

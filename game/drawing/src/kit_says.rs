@@ -1,14 +1,69 @@
 //! What her body leaves to the kit's models; drawn by both, each would stand twice.
 
 use crate::fittings::Kit;
-use crate::{
-    boat_fittings, cabin_fittings, deck_fittings, furniture_fittings, gear_fittings,
-    lower_fittings, machinery, machinery_fittings, service_fittings, ship_drawing, stair_fittings,
-    vent_fittings,
-};
+use crate::mesh_builder::IndoorsFn;
+use crate::ship_fittings;
+use crate::survey::Survey;
 use sim::ship_layout::ShipLayout;
+use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::sync::Arc;
+
+/// What her body draws as boxes until the kit's models draw it (ADR 0027).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BodyPart {
+    Stairs,
+    Boats,
+    Vents,
+    Furniture,
+    Gear,
+    Decks,
+    Machinery,
+}
+
+/// What a family takes from her body once the kit has its models (ADR 0141).
+#[derive(Clone, Copy)]
+pub struct Takes {
+    pub part: BodyPart,
+    /// None where the family never holds the part back, only adds to what is left out.
+    pub has: Option<fn(&dyn Kit) -> bool>,
+    pub drawn: Option<fn(&Blockers) -> Vec<usize>>,
+}
+
+/// What a family's `drawn` reads to say which of her blockers its models stand in.
+pub struct Blockers<'a> {
+    pub layout: &'a Arc<ShipLayout>,
+    pub survey: &'a Survey,
+    indoors: OnceCell<Option<IndoorsFn>>,
+}
+
+impl Blockers<'_> {
+    /// Sorted indoors or out as Fittings::new sorts, so the boxes left out are the models'.
+    pub fn indoors(&self) -> Option<&dyn Fn(glam::Vec3) -> bool> {
+        self.indoors
+            .get_or_init(|| crate::ship_drawing::indoors(self.layout))
+            .as_deref()
+            .map(|indoors| indoors as &dyn Fn(glam::Vec3) -> bool)
+    }
+}
+
+fn takers(part: BodyPart) -> impl Iterator<Item = Takes> {
+    ship_fittings::every()
+        .filter_map(|family| family.takes)
+        .filter(move |takes| takes.part == part)
+}
+
+/// Every family taking the part has its models, and one at least holds it back.
+fn kit_draws(kit: &dyn Kit, part: BodyPart) -> bool {
+    let mut held = false;
+    for has in takers(part).filter_map(|takes| takes.has) {
+        if !has(kit) {
+            return false;
+        }
+        held = true;
+    }
+    held
+}
 
 /// `stairs`, `boats` and `vents` are ShipDrawing::body's arguments of those names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,59 +81,47 @@ pub struct KitSays {
 impl KitSays {
     /// With no kit, her body draws it all.
     pub fn of(kit: Option<&dyn Kit>) -> KitSays {
-        let has = |part: &str| kit.is_some_and(|kit| kit.has(part));
+        let draws = |part| kit.is_some_and(|kit| kit_draws(kit, part));
         KitSays {
             kit: kit.is_some(),
-            stairs: !has(stair_fittings::TREAD),
-            boats: has(boat_fittings::BOAT) && has(boat_fittings::DAVIT),
-            vents: kit.is_some_and(vent_fittings::has),
-            furniture: kit.is_some_and(furniture_fittings::has),
-            gear: kit.is_some_and(gear_fittings::has),
-            decks: kit.is_some_and(deck_fittings::has),
-            machinery: kit
-                .is_some_and(|kit| machinery_fittings::has(kit) && lower_fittings::has(kit)),
+            stairs: !draws(BodyPart::Stairs),
+            boats: draws(BodyPart::Boats),
+            vents: draws(BodyPart::Vents),
+            furniture: draws(BodyPart::Furniture),
+            gear: draws(BodyPart::Gear),
+            decks: draws(BodyPart::Decks),
+            machinery: draws(BodyPart::Machinery),
+        }
+    }
+
+    pub fn leaves(&self, part: BodyPart) -> bool {
+        match part {
+            BodyPart::Stairs => !self.stairs,
+            BodyPart::Boats => self.boats,
+            BodyPart::Vents => self.vents,
+            BodyPart::Furniture => self.furniture,
+            BodyPart::Gear => self.gear,
+            BodyPart::Decks => self.decks,
+            BodyPart::Machinery => self.machinery,
         }
     }
 
     /// Blocker indices the models draw and her body leaves out; None where the kit draws none.
     pub fn furnished(&self, layout: &Arc<ShipLayout>) -> Option<HashSet<usize>> {
-        if !self.furniture && !self.gear && !self.decks && !self.machinery {
+        let drawn: Vec<fn(&Blockers) -> Vec<usize>> = ship_fittings::every()
+            .filter_map(|family| family.takes)
+            .filter(|takes| self.leaves(takes.part))
+            .filter_map(|takes| takes.drawn)
+            .collect();
+        if drawn.is_empty() {
             return None;
         }
-
-        let mut found = HashSet::new();
-        let survey = crate::survey::Survey::new(layout);
-        if self.furniture {
-            found.extend(
-                furniture_fittings::furnished(layout)
-                    .into_iter()
-                    .enumerate()
-                    .filter_map(|(index, furnished)| furnished.then_some(index)),
-            );
-            found.extend(cabin_fittings::drawn(&survey));
-            found.extend(service_fittings::drawn(&survey));
-        }
-
-        if self.gear {
-            found.extend(gear_fittings::drawn(layout));
-        }
-
-        // Sorted indoors or out as Fittings::new sorts, so the boxes left out are the models'.
-        let indoors = (self.decks || self.machinery)
-            .then(|| ship_drawing::indoors(layout))
-            .flatten();
-        let indoors = indoors
-            .as_deref()
-            .map(|indoors| indoors as &dyn Fn(glam::Vec3) -> bool);
-        if self.decks {
-            found.extend(deck_fittings::drawn(layout, indoors));
-        }
-
-        if self.machinery {
-            found.extend(machinery::drawn(layout, indoors));
-            found.extend(lower_fittings::drawn(layout, survey.kinds()));
-        }
-
-        Some(found)
+        let survey = Survey::new(layout);
+        let blockers = Blockers {
+            layout,
+            survey: &survey,
+            indoors: OnceCell::new(),
+        };
+        Some(drawn.iter().flat_map(|drawn| drawn(&blockers)).collect())
     }
 }

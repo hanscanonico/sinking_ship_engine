@@ -1,6 +1,6 @@
 //! Her boats under davits, dressing the blocker box at a station; the box is what holds bodies off.
 
-use crate::fittings::{stand, stand_scaled, Fittings};
+use crate::fittings::{stand, stand_scaled, Fittings, Kit};
 use glam::Vec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -10,6 +10,11 @@ use sim::vec2::Vec2;
 
 pub const BOAT: &str = "stowed_boat";
 pub const DAVIT: &str = "boat_davit";
+pub(crate) const CASTING: &[&str] = &[BOAT, DAVIT];
+
+pub fn has(kit: &dyn Kit) -> bool {
+    kit.has(BOAT) && kit.has(DAVIT)
+}
 
 /// The box the boat model is made to (long, high, across), BOAT_OFF left at the edge.
 pub(crate) const STOWED: Vec3 = Vec3::new(9.0, 1.5, 3.15);
