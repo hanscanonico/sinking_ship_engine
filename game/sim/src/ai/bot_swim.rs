@@ -93,7 +93,7 @@ impl BotSwim {
     pub fn find(&mut self, cold: f64, now_pos: Vec3, pose: &Arc<ShipPose>, mine: &Arc<SeatRules>) {
         let cold = cold / mine.sea_cold_rate;
         self.climb_reach = mine.climb_reach;
-        let speed = self.rules.swim_speed * mine.pace;
+        let speed = self.rules.swim_speed * mine.swim_pace;
         let reach = cold * speed;
         let height = self.rules.height_at(&self.surfaces.borrow(), now_pos);
         let head = now_pos + (Vec3::UP * self.rules.head_height_height(height));

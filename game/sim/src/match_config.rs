@@ -1170,6 +1170,7 @@ describe_fields!(crate::bonus_kind::BonusKind {
     ",ShoveStagger=" => shove_stagger,
     ",SpareMeter=" => spare_meter,
     ",StandLimitDeg=" => stand_limit_deg,
+    ",SwimPaceMult=" => swim_pace_mult,
     ",TackleFrom=" => tackle_from,
     ",TackleShare=" => tackle_share,
     ",Title=" => title,
