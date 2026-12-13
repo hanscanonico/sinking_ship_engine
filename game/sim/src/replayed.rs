@@ -1,4 +1,4 @@
-//! A replay opened, played and sought in, held to its checkpoints at every step (ADR 0136).
+//! A replay opened, played and sought in, held to its checkpoints at every step (ADR 0137).
 
 use crate::input_log::InputLog;
 use crate::input_source::InputSource;

@@ -1,6 +1,6 @@
 # 0057 — A replay checks itself as it plays
 
-Status: accepted (2026-12-09); revised by 0136
+Status: accepted (2026-12-09); revised by 0137
 
 ## Context
 

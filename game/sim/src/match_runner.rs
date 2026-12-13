@@ -47,7 +47,7 @@ impl MatchRunner {
         runner
     }
 
-    /// At a state it stepped through, the digest as it stood there (C# restarts it: ADR 0136).
+    /// At a state it stepped through, the digest as it stood there (C# restarts it: ADR 0137).
     pub(crate) fn resume(&mut self, at: &Snapshot, digest: SnapshotDigest) {
         self.sim.restore(at);
         self.input_log = InputLog::new(Some(&self.sim.config), self.sim.state.tick);

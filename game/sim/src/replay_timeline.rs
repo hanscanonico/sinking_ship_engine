@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 pub struct ReplayTimeline {
     pub file: ReplayFile,
-    /// Holds C#'s `_sim`, `_sources` and keyframes: a MatchSim has one owner (ADR 0136).
+    /// Holds C#'s `_sim`, `_sources` and keyframes: a MatchSim has one owner (ADR 0137).
     replayed: ReplayedMatch,
 }
 
