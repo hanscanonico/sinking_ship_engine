@@ -1,6 +1,4 @@
-//! The match as heard: cues planned from each step's snapshots and events, played through
-//! `game/sound`. [`Hearing`] plans on the match thread, [`MatchAudio`] mixes on the window thread
-//! (ADR 0007), [`Audio`] owns the output. Nothing here reaches the sim.
+//! The match heard: planned on the match thread, mixed on the window's (ADR 0007).
 
 use crate::match_loop::Seen;
 use drawing::cue_planner::CuePlanner;
@@ -31,19 +29,16 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-/// Cues kept for the window at most: a window that stops taking them (minimised) drops the
-/// oldest rather than playing a backlog.
+/// A minimised window drops the oldest rather than play a backlog.
 pub const MAX_PENDING: usize = 256;
 
-/// Voices at once: Unity's 32 placed and 8 in the head, the four beds, the hums and the ping.
+/// Unity's 32 placed and 8 in the head, the four beds, the hums and the ping.
 pub const VOICES: usize = 64;
 
-/// How long a volume takes to move to a new setting, seconds: a slider dragged does not zip.
+/// Seconds, so a dragged slider does not zip.
 pub const VOLUME_RAMP: f32 = 0.05;
 
-/// The settings' volumes as Shoal's buses take them (the Unity game's: the master on the
-/// listener, the music on the tune, the effects on every cue, bed and hum, and the UI's
-/// sounds): linear gains, each 0…1.
+/// Linear gains 0..1, on the buses as the Unity game put them.
 pub fn bus_volumes(settings: &GameSettings) -> [(Bus, f32); 5] {
     let effects = settings.effects.clamp(0.0, 1.0);
     [
@@ -55,7 +50,6 @@ pub fn bus_volumes(settings: &GameSettings) -> [(Bus, f32); 5] {
     ]
 }
 
-/// `assets/audio` ([`crate::asset_path`]).
 pub fn kit_dir() -> PathBuf {
     crate::asset_path("audio")
 }
@@ -65,12 +59,12 @@ pub fn kit_dir() -> PathBuf {
 struct Latest {
     tick: i32,
     snapshot: Arc<Snapshot>,
-    /// Her pose at the tick, and a second before (her pace).
     pose: Arc<ShipPose>,
+    /// A second before `pose`: her pace.
     before: Arc<ShipPose>,
-    /// Each bonus aboard, on the piece of her it lies along.
+    /// Each bonus on the piece of her it lies along.
     hums: Vec<(Aboard, i32)>,
-    /// The bonus the finder seeks, its piece, and how far it is from the listening seat's feet.
+    /// The finder's bonus, its piece, and its distance from the listening seat's feet.
     sought: Option<(Aboard, i32, f64)>,
 }
 
@@ -81,7 +75,7 @@ struct Published {
 }
 
 struct Shared {
-    /// The seat whose ears the view is in; -1 for none (an observer, the free camera).
+    /// -1 for none (an observer, the free camera).
     listener_seat: AtomicI32,
     published: Mutex<Published>,
 }
@@ -92,19 +86,17 @@ impl Shared {
     }
 }
 
-/// The match thread's half: plans each step's cues (CuePlanner, from one thread only).
+/// The match thread's half (CuePlanner works from one thread only).
 pub struct Hearing {
     config: Arc<MatchConfig>,
     local_seat: i32,
-    /// Made at the first step, once the match has built her schedule (never on the window
-    /// thread, where asking for it would bake her sinking).
+    /// Made at the first step: on the window thread, asking for her schedule would bake her.
     planner: Option<CuePlanner>,
     shared: Arc<Shared>,
 }
 
 impl Hearing {
-    /// After each step of the match, on its thread: the snapshots either side of the step
-    /// (`MatchLoop::then` and `now`) and the events it raised.
+    /// `previous` and `current` are `MatchLoop::then` and `now`.
     pub fn on_tick(&mut self, previous: &Seen, current: &Seen, events: &[SimEvent]) {
         let schedule = self.config.schedule();
         let (config, local_seat) = (&self.config, self.local_seat);
@@ -147,7 +139,7 @@ impl Hearing {
     }
 }
 
-/// The piece of her a ship point lies along (FxPieces.At): her whole while she is whole.
+/// FxPieces.At.
 fn piece_along(schedule: &SinkSchedule, pose: &ShipPose, aboard: &Aboard) -> i32 {
     if whole(pose) {
         0
@@ -156,17 +148,16 @@ fn piece_along(schedule: &SinkSchedule, pose: &ShipPose, aboard: &Aboard) -> i32
     }
 }
 
-/// Where the mix goes.
 enum Output {
-    /// The sound card, or the silent backend with none (`AudioEngine::new`).
+    /// The sound card, or the silent backend with none.
     Engine(AudioEngine),
-    /// A controller whose mixer a test pulls.
+    /// A test pulls the mixer.
     #[cfg(test)]
     Offline(Controller),
 }
 
 impl Output {
-    /// Opens the output anew if its device went; its controller's update.
+    /// Opens the output anew if its device went.
     fn update(&mut self) {
         match self {
             Output::Engine(engine) => engine.update(),
@@ -192,27 +183,23 @@ impl Output {
     }
 }
 
-/// The kit and its sounds, decoded.
 pub struct Loaded {
     kit: SoundKit,
     clips: Clips,
 }
 
-/// What has been heard, for a log line and the tests.
+/// For a log line and the tests.
 #[derive(Clone, Debug, Default)]
 pub struct Heard {
-    /// Cues taken from the match thread while the kit was in.
+    /// Taken from the match thread while the kit was in.
     pub cues: usize,
-    /// Of those, the ones a voice sounds.
     pub sounded: usize,
-    /// Per kind (C#'s names), the cues taken.
+    /// By C#'s names.
     pub kinds: BTreeMap<String, usize>,
-    /// The sounds a cue asked for that the kit does not have or that would not load, by name.
+    /// Sounds missing from the kit or that would not load, by name.
     pub missing: BTreeMap<String, usize>,
 }
 
-/// The game heard, from its start to its end: the output, the kit, the tune, the menu's beds
-/// and sounds, and the match heard while there is one.
 pub struct Audio {
     out: Output,
     loading: Option<JoinHandle<Result<Loaded, String>>>,
@@ -220,13 +207,11 @@ pub struct Audio {
     music: Music,
     /// The menu's sea and wind, while no match is heard.
     menu: Option<MatchSound>,
-    /// The match heard, from the moment it is begun.
     pub game: Option<MatchAudio>,
 }
 
 impl Audio {
-    /// The game heard on the default output device (the silent backend with none, or with
-    /// `SHOAL_AUDIO=silent`), the kit loading from `assets/audio` on a thread of its own.
+    /// The silent backend with no device or with `SHOAL_AUDIO=silent`; the kit loads on a thread.
     pub fn new() -> Audio {
         let engine = AudioEngine::new(EngineConfig {
             max_voices: VOICES,
@@ -236,7 +221,7 @@ impl Audio {
         Audio::with_output(Output::Engine(engine), kit_dir())
     }
 
-    /// The game heard into a mixer the caller pulls ([`Mixer::render`]): no device.
+    /// No device: the caller pulls the mixer ([`Mixer::render`]).
     #[cfg(test)]
     pub fn offline(sample_rate: u32) -> (Audio, Mixer) {
         let (ctl, mixer) = shoal_audio::mixer(MixerConfig {
@@ -278,8 +263,7 @@ impl Audio {
         }
     }
 
-    /// A match heard from now on (its seat `local_seat`: the match it wins rings the bell),
-    /// over the one before; the menu's beds go.
+    /// A match `local_seat` wins rings the bell.
     pub fn begin_match(&mut self, config: &Arc<MatchConfig>, local_seat: i32) {
         self.end_match();
         let ctl = self.out.ctl();
@@ -290,19 +274,18 @@ impl Audio {
         self.game = Some(MatchAudio::new(config, local_seat));
     }
 
-    /// The match heard no more: its beds, hums and cues fade; the menu's come back.
+    /// Its beds, hums and cues fade; the menu's come back.
     pub fn end_match(&mut self) {
         if let Some(mut game) = self.game.take() {
             game.stop(self.out.ctl());
         }
     }
 
-    /// The match's thread's half, for `MatchLoop::hearing`; none with no match begun.
+    /// For `MatchLoop::hearing`.
     pub fn hearing(&self) -> Option<Hearing> {
         self.game.as_ref().map(MatchAudio::hearing)
     }
 
-    /// The settings' volumes on the mix ([`bus_volumes`]), moved to over [`VOLUME_RAMP`].
     pub fn set_volumes(&mut self, settings: &GameSettings) {
         let ctl = self.out.ctl();
         for (bus, gain) in bus_volumes(settings) {
@@ -310,14 +293,13 @@ impl Audio {
         }
     }
 
-    /// A control of the menus pointed at or pressed (the Unity game's UiSounds).
+    /// The Unity game's UiSounds.
     pub fn ui(&mut self, event: UiEvent) {
         if let Some(loaded) = &mut self.loaded {
             sound::ui::play(self.out.ctl(), &mut loaded.clips, &loaded.kit, event);
         }
     }
 
-    /// Whether the kit has loaded, taking it in if it just has.
     pub fn is_loaded(&mut self) -> bool {
         if self.loading.as_ref().is_some_and(|t| t.is_finished()) {
             self.take_loaded();
@@ -325,7 +307,6 @@ impl Audio {
         self.loaded.is_some()
     }
 
-    /// Waits for the kit (tests).
     #[cfg(test)]
     pub fn wait_loaded(&mut self) -> bool {
         self.take_loaded();
@@ -343,9 +324,7 @@ impl Audio {
         }
     }
 
-    /// Each frame on the window thread, `dt` seconds after the last: the ears at `eye` looking
-    /// along `forward`; `piece` the world matrix of each piece of her as drawn this frame, or with
-    /// no match, the menu's tune, sea and wind round the eye.
+    /// `piece`: each piece of her world matrix as drawn this frame; none in the menu.
     pub fn on_frame(
         &mut self,
         dt: f32,
@@ -406,7 +385,6 @@ impl Audio {
         self.out.update();
     }
 
-    /// The match heard, if one is (tests).
     #[cfg(test)]
     fn heard(&self) -> Heard {
         self.game
@@ -429,8 +407,7 @@ impl Drop for Audio {
     }
 }
 
-/// The match's mix on the window thread: its beds, hums and ping, and the cues the match
-/// thread published.
+/// The match's mix on the window thread.
 pub struct MatchAudio {
     config: Arc<MatchConfig>,
     local_seat: i32,
@@ -439,7 +416,6 @@ pub struct MatchAudio {
     rooms: RoomIndex,
     read_tick: i32,
     sinking: Sinking,
-    /// What has been heard so far.
     pub heard: Heard,
 }
 
@@ -460,8 +436,7 @@ impl MatchAudio {
         }
     }
 
-    /// The match thread's half, to hand to `MatchLoop::hearing` before the match starts
-    /// ticking. One per match.
+    /// For `MatchLoop::hearing` before the match ticks; one per match.
     fn hearing(&self) -> Hearing {
         Hearing {
             config: Arc::clone(&self.config),
@@ -471,8 +446,7 @@ impl MatchAudio {
         }
     }
 
-    /// The seat whose ears the view is in (its own sounds are in the head, its room and its
-    /// water are heard); `None` for the free camera or an observer.
+    /// Its own sounds in the head, its room and water heard; `None` for the free camera.
     pub fn set_listener_seat(&self, seat: Option<usize>) {
         let seat = seat.map_or(-1, |s| s as i32);
         self.shared.listener_seat.store(seat, Ordering::Relaxed);
@@ -484,7 +458,6 @@ impl MatchAudio {
         }
     }
 
-    /// A frame of the match heard, the kit in.
     fn on_frame(
         &mut self,
         ctl: &mut Controller,
@@ -596,8 +569,7 @@ mod tests {
 
     const RATE: u32 = 48_000;
 
-    /// The trawler's match as `bots::config("trawler", 1701, 8)` makes it, her sinking on the
-    /// fast clock.
+    /// Her sinking on the fast clock.
     fn trawler() -> Arc<MatchConfig> {
         let args = MatchArgs::parse(&[
             "--ship=trawler".to_owned(),
@@ -611,7 +583,6 @@ mod tests {
             .unwrap_or_else(|| panic!("no match: {}", problems.join("; ")))
     }
 
-    /// A match of bots at every seat, stepped as the match thread steps it.
     fn bots_match(config: &Arc<MatchConfig>) -> MatchLoop {
         let runner = bots::bots_only(config, None);
         MatchLoop::of(runner, 0, Arc::new(Mutex::new(Wish::default())), None)
@@ -713,7 +684,6 @@ mod tests {
         assert_eq!(bus_volumes(&loud)[1], (Bus::Music, 0.0));
     }
 
-    /// The match heard, then the master turned down to nothing: silence.
     #[test]
     fn the_master_volume_at_nothing_silences_the_match() {
         let config = trawler();
@@ -806,7 +776,7 @@ mod tests {
         assert_eq!(hearing.planner.as_ref().unwrap().listener_seat, 5);
     }
 
-    /// Frames of the menu: what is heard, at its loudest.
+    /// The loudest heard.
     fn menu_frames(audio: &mut Audio, mixer: &mut Mixer, frames: usize) -> f32 {
         let mut buffer = vec![0.0f32; (RATE / 60) as usize * 2];
         let mut loudest = 0.0f32;
@@ -818,8 +788,7 @@ mod tests {
         loudest
     }
 
-    /// The menu has its tune and its sea and wind, the match its own, and the menu's come back
-    /// once the match is left; the same tune carries on, never started over.
+    /// The menu's tune carries on after a match, never started over.
     #[test]
     fn the_menu_is_heard_and_gives_way_to_the_match() {
         let (mut audio, mut mixer) = Audio::offline(RATE);

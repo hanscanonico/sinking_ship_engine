@@ -1,6 +1,4 @@
-//! The tick she parts, timed as the game steps it (ADR 0020, 0060): a match with her shapes warmed
-//! ahead (`Warming`) against the same match cold; the slowest ticks of each are printed.
-//!
+//! The tick she parts, timed with her shapes warmed ahead and cold (ADR 0020, 0060).
 //! ```sh
 //! cargo run --release -p last_one_dry --example parting -- [ship [seats [fast]]]
 //! ```
@@ -14,7 +12,7 @@ use sim::sinking::sink_timeline::EventKind;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// The game's log lines on stderr: when her shapes are warmed and taken in.
+/// The game's log lines on stderr.
 struct Said;
 
 impl log::Log for Said {
@@ -46,7 +44,6 @@ fn config(ship: &str, seats: &str, fast: bool) -> Arc<MatchConfig> {
         .unwrap_or_else(|| panic!("no match: {}", problems.join("; ")))
 }
 
-/// The tick her hull first parts, if it does.
 fn parting(config: &MatchConfig) -> Option<i32> {
     let schedule = config.schedule();
     let timeline = schedule.timeline()?;
@@ -57,8 +54,7 @@ fn parting(config: &MatchConfig) -> Option<i32> {
     Some(schedule.physics_tick(parted.seconds))
 }
 
-/// The match made (warmed or cold) and stepped to `until`: how long making it took, and each
-/// tick's time in milliseconds.
+/// How long making it took, and each tick's time in milliseconds.
 fn played(
     config: &Arc<MatchConfig>,
     pool: &Arc<JobPool>,

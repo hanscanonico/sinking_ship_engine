@@ -1,6 +1,4 @@
-//! The game's UI drawn on the CPU (`shoal_ui`'s software rasterizer, no GPU): a Titanic match's
-//! HUD at its moments, the results, the menu, pause, settings and credits, into `captures/ui/`.
-//!
+//! The game's UI drawn on the CPU (`shoal_ui`'s software rasterizer) into `captures/ui/`.
 //! ```sh
 //! cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship]]
 //! ```
@@ -32,8 +30,7 @@ use sim::snapshot_field::field;
 const BACKGROUND: Color = Color::rgb(22, 36, 56);
 const SIZES: [[u32; 2]; 2] = [[1600, 900], [1280, 720]];
 
-/// A HUD as the client keeps one: its words (whose seat is "you"), its model's memory, its
-/// feed, its view.
+/// A HUD as the client keeps one.
 struct Eyes<'a> {
     words: Words<'a>,
     hud: MatchHud,
@@ -41,7 +38,7 @@ struct Eyes<'a> {
     view: HudView,
 }
 
-/// A moment worth drawing: the model, the feed as it stood, and how good a picture it makes.
+/// The model, the feed as it stood, and how good a picture it makes.
 type Moment = (HudModel, Vec<FeedLine>, i32);
 
 fn better(best: &mut Option<Moment>, model: &HudModel, feed: &KnockoutFeed, score: i32) {
@@ -50,7 +47,6 @@ fn better(best: &mut Option<Moment>, model: &HudModel, feed: &KnockoutFeed, scor
     }
 }
 
-/// What the match left to draw.
 struct Played {
     countdown: HudModel,
     mid: Moment,
@@ -234,8 +230,7 @@ fn main() {
         hud::draw_hud(ui, &look, mid, None);
         hud::draw_feed(ui, &look, mid_feed);
         hud::draw_prompt(ui, &look, "G to grab the lifebuoy");
-        // Shoves winding up beside and behind: one to starboard, one to port, one coming
-        // round behind.
+        // Shoves winding up to starboard, to port and round behind.
         let wedge = |bearing: f32, seat: i32| drawing::seat_marks::Wedge {
             bearing,
             colour: drawing::seat_marks::colour_of(seat),
@@ -244,8 +239,7 @@ fn main() {
         hud::draw_fps(ui, &look, 60.0);
     });
     if mid.chips.is_empty() {
-        // Her sinking gave this seat no warning while it stood: the shell's own chips on the
-        // mid-match HUD, to see where they stand.
+        // No warning reached this seat: the shell's own chips, to see where they stand.
         let mut chipped = mid.clone();
         chipped.chips = vec![
             shell::dial_text::lurch(&lang, 1.0, keys.word("brace")),

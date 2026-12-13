@@ -1,28 +1,23 @@
-//! Her livery as Shoal lays it over her shell's plated paint (ADR 0038, 0066): `livery.wgsl`, the
-//! renderer's material extension, and the block each of her shell's two materials carries for
-//! it, packed from `drawing::livery` (`block`). Shoal binds the block and reads none of it.
+//! Her livery as Shoal's material extension (ADR 0038, 0066); Shoal binds the block, reads none.
 
 use drawing::livery::{Lettered, Row, ShipLivery, DRAFT_WHITE, ROWS};
 use glam::Vec3;
 use shoal_render::MaterialExtension;
 
-/// How many characters a line of lettering holds.
 const LETTERS: usize = 16;
 
-/// Where her runs of ports start in her block, and how many vec4s it holds.
 const RUNS_AT: usize = 16;
 pub const VEC4S: usize = RUNS_AT + ROWS;
 
 /// A run's side is packed this many times over its count (livery.wgsl's RUN_SIDE).
 const RUN_SIDE: f32 = 4096.0;
 
-/// A height so far up `v` it stands for no end (an infinity would make NaNs on the GPU).
+/// No end up `v`: an infinity would make NaNs on the GPU.
 const UP_TO_THE_SKY: f32 = 1.0e6;
 
-/// Where her lit ports' share rides in her block (livery.wgsl's `mat_ext[4].w`).
+/// livery.wgsl's `mat_ext[4].w`.
 const LIT: (usize, usize) = (4, 3);
 
-/// The livery's WGSL and its block's size, for the renderer to be made with.
 pub fn extension() -> MaterialExtension {
     MaterialExtension {
         wgsl: include_str!("livery.wgsl").into(),
@@ -30,8 +25,7 @@ pub fn extension() -> MaterialExtension {
     }
 }
 
-/// The block font the lettering is set in: its characters in order, each a code one more than
-/// its place here (0 is a space), and each glyph as seven rows of five, top row first.
+/// A character's code is one more than its place here (0 is a space).
 pub const ALPHABET: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 #[cfg(test)]
 const GLYPHS: [&str; 36] = [
@@ -73,15 +67,14 @@ const GLYPHS: [&str; 36] = [
     "01110 10001 10001 01111 00001 00010 01100",
 ];
 
-/// A character's code in the font: 0 for a space and for anything it has no glyph for.
+/// 0 for a space and for anything without a glyph.
 pub fn code(letter: char) -> u32 {
     ALPHABET
         .find(letter.to_ascii_uppercase())
         .map_or(0, |at| at as u32 + 1)
 }
 
-/// A line of lettering as her block holds it: its codes four to a float, six bits each from the
-/// lowest (exact in an f32), and how many; those after LETTERS characters are left off.
+/// Codes four to a float, six bits each from the lowest (exact in an f32); past LETTERS cut.
 fn letters(l: Option<&Lettered>) -> ([f32; 4], usize) {
     let Some(l) = l else {
         return ([0.0; 4], 0);
@@ -95,12 +88,11 @@ fn letters(l: Option<&Lettered>) -> ([f32; 4], usize) {
     (words.map(|w| w as f32), count)
 }
 
-/// A line's place: its middle along `u`, its capitals' foot and height, and its count.
 fn placed(l: Option<&Lettered>, count: usize) -> [f32; 4] {
     l.map_or([0.0; 4], |l| [l.at, l.foot, l.height, count as f32])
 }
 
-/// How many ports a run has: as many as fit from its first to `to` (`Row::middles`' count).
+/// As `Row::middles` counts them.
 fn count(r: &Row) -> u32 {
     if r.pitch <= 0.0 {
         return 0;
@@ -109,9 +101,7 @@ fn count(r: &Row) -> u32 {
     (((r.to - first) / r.pitch + 1e-3).floor() + 1.0).max(0.0) as u32
 }
 
-/// A run of ports as livery.wgsl reads it: v, its first's middle, its pitch (negative for a run
-/// not drawn near), and its count with its side RUN_SIDE times over it (0 both, 1 her starboard,
-/// whose faces' tangents have a positive hand, 2 her port).
+/// Pitch negative if not drawn near; side 0 both, 1 starboard (tangents' hand positive), 2 port.
 fn run(r: &Row) -> [f32; 4] {
     let pitch = if r.near { r.pitch } else { -r.pitch };
     let side = match r.side.signum() {
@@ -127,13 +117,11 @@ fn run(r: &Row) -> [f32; 4] {
     ]
 }
 
-/// Her block, unlit (`light`): her last three bands (her sheer line over the rest), her first
-/// ROWS runs of ports in order up her, her hawse, scuppers, lettering and draft marks; `rust`
-/// and `glow` (a lit room's light through a port, nits) linear.
+/// Unlit (`light`); `rust` and `glow` (a lit room's light through a port, nits) linear.
 pub fn block(l: &ShipLivery, rust: Vec3, glow: Vec3) -> Vec<[f32; 4]> {
     let linear = |srgb: [f32; 3]| Vec3::from(srgb.map(crate::paints::linear));
     let mut out = vec![[0.0; 4]; VEC4S];
-    // Bands in order, none where she has fewer than three: from, top, colour.
+    // Her last three bands, her sheer line over the rest.
     let mut bands = [(0.0, 0.0, Vec3::ZERO); 3];
     let from = l.bands.len().saturating_sub(3);
     for (slot, b) in bands.iter_mut().zip(&l.bands[from..]) {
@@ -166,8 +154,7 @@ pub fn block(l: &ShipLivery, rust: Vec3, glow: Vec3) -> Vec<[f32; 4]> {
     out[13] = [port_of_count as f32, draft[0], draft[1], draft[2]];
     out[14] = linear(l.scheme.lettering).extend(draft[3]).into();
     out[15] = colour.extend(hawse[2]).into();
-    // Her runs in order up `v`, the empty ones after: livery.wgsl stops at the first run over
-    // the fragment, and at the first empty one.
+    // In order up `v`, empty ones after: livery.wgsl stops at the first over it or empty.
     let mut runs: Vec<&Row> = l.ports.iter().take(ROWS).filter(|r| count(r) > 0).collect();
     runs.sort_by(|a, b| a.v.total_cmp(&b.v));
     for (k, r) in runs.into_iter().enumerate() {
@@ -176,12 +163,11 @@ pub fn block(l: &ShipLivery, rust: Vec3, glow: Vec3) -> Vec<[f32; 4]> {
     out
 }
 
-/// How much of a lit room's light shows through her ports, set in her block.
+/// How much of a lit room's light shows through her ports.
 pub fn light(block: &mut [[f32; 4]], lit: f32) {
     block[LIT.0][LIT.1] = lit;
 }
 
-/// How much of it her block shows.
 #[cfg(test)]
 pub fn lit(block: &[[f32; 4]]) -> f32 {
     block[LIT.0][LIT.1]
@@ -198,8 +184,7 @@ mod tests {
         "X".repeat((n / 10) as usize) + UNITS[(n % 10) as usize]
     }
 
-    /// A glyph as livery.wgsl's `LIVERY_GLYPHS` holds it: its first four rows, then its last
-    /// three, a row's leftmost column its lowest bit.
+    /// As livery.wgsl's `LIVERY_GLYPHS` holds it.
     fn glyph_bits(glyph: &str) -> [u32; 2] {
         let mut bits = [0u32; 2];
         for (row, cells) in glyph.split(' ').enumerate() {
@@ -267,7 +252,6 @@ mod tests {
         assert_eq!(p.len(), VEC4S);
         assert_eq!(p[0], [12.0, UP_TO_THE_SKY, 0.0, 0.0], "no infinity sent");
         assert_eq!(p[1], [0.0, 0.0, 0.5, 0.0]);
-        // In order up her: the lower first; its first port half a pitch in, three of them.
         assert_eq!(p[RUNS_AT], [1.0, 0.5, 1.0, 3.0]);
         // -8.75 to 18.75 every 2.5 is twelve, drawn far only, on her port side's faces.
         assert_eq!(p[RUNS_AT + 1], [3.0, -8.75, -2.5, 12.0 + 2.0 * RUN_SIDE]);
@@ -300,7 +284,6 @@ mod tests {
         assert_eq!(code('.'), 0);
         let long = lettered("A NAME FAR TOO LONG TO FIT", 0.0, 0.0, 1.0);
         assert_eq!(letters(Some(&long)).1, LETTERS);
-        // Every code fits six bits, four to an f32 exactly.
         let (all, _) = letters(Some(&lettered("ZZZZ9999ZZZZ9999", 0.0, 0.0, 1.0)));
         for w in all {
             assert_eq!(w as u32 as f32, w);
@@ -308,7 +291,6 @@ mod tests {
         }
     }
 
-    /// The glyph table livery.wgsl indexes is the font's, packed as `glyph_bits` packs it.
     #[test]
     fn the_shaders_glyphs_are_the_fonts() {
         let wgsl = include_str!("livery.wgsl");
@@ -331,8 +313,6 @@ mod tests {
         }
     }
 
-    /// livery.wgsl reads its runs where `block` puts them, its lettering as wide as her
-    /// drawing measures it.
     #[test]
     fn the_shaders_runs_are_where_they_are_packed() {
         let wgsl = include_str!("livery.wgsl");
@@ -346,7 +326,6 @@ mod tests {
         assert_eq!(extension().vec4s, VEC4S);
     }
 
-    /// livery.wgsl spells a draft mark's units from a table: each the codes of `roman`'s.
     #[test]
     fn the_shaders_numerals_are_roman() {
         let wgsl = include_str!("livery.wgsl");
@@ -376,9 +355,7 @@ mod tests {
         assert_eq!(roman(38), "XXXVIII");
     }
 
-    /// Shoal takes livery.wgsl as its material extension (wgpu validates the lit passes put
-    /// together with it, on the noop backend), and a plated paint carrying her block is drawn
-    /// unlit and lit.
+    /// wgpu validates the lit passes put together with it, on the noop backend.
     #[test]
     fn shoal_draws_her_livery_as_its_extension() {
         use glam::{Mat4, Vec3};
@@ -417,7 +394,7 @@ mod tests {
             assert!(rows.iter().all(|r| r.len() == 5), "{glyph}");
             assert!(glyph_bits(glyph)[0] < 1 << 20 && glyph_bits(glyph)[1] < 1 << 15);
         }
-        // A's top row is its apex's three cells, its fourth its bar.
+        // A's apex and bar.
         assert_eq!(glyph_bits(GLYPHS[0])[0] & 31, 0b01110);
         assert_eq!((glyph_bits(GLYPHS[0])[0] >> 15) & 31, 0b11111);
     }

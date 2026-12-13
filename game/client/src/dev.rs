@@ -1,13 +1,10 @@
-//! The developer's part of a frame (ADR 0058): a playtest driving the run, a frame grabbed to a
-//! file, the sun's keys, F12 and the window's title, the renderer's `SHOAL_*` switches. A build
-//! without `dev` has none of them.
+//! The developer's part of a frame, none of it in a build without `dev` (ADR 0058).
 
 use crate::play::Play;
 use shoal_app::{Ctx, Input};
 use shoal_render::{GpuOptions, RendererConfig};
 
-/// How the GPU is opened: as `SHOAL_FALLBACK_ADAPTER` and `SHOAL_PROFILE=gpu` say in a dev
-/// build (ADR 0063), else the defaults.
+/// From the environment only in a dev build (ADR 0063).
 pub fn gpu_options() -> GpuOptions {
     if cfg!(feature = "dev") {
         GpuOptions::from_env()
@@ -16,9 +13,7 @@ pub fn gpu_options() -> GpuOptions {
     }
 }
 
-/// What the renderer is made with: as the `SHOAL_*` variables say in a dev build (ADR 0063;
-/// `RendererConfig::from_env` lists them), else the renderer as tuned; her livery its material
-/// extension either way (ADR 0066).
+/// `SHOAL_*` read only in a dev build (ADR 0063); her livery its extension either way (ADR 0066).
 pub fn renderer_config() -> RendererConfig {
     let config = if cfg!(feature = "dev") {
         RendererConfig::from_env()
@@ -31,8 +26,6 @@ pub fn renderer_config() -> RendererConfig {
     }
 }
 
-/// What a playtest asks of a frame: the shots to take, the input it plays with, and whether
-/// it placed the eye.
 #[derive(Default)]
 pub struct Driven {
     pub shots: Vec<String>,
@@ -40,19 +33,16 @@ pub struct Driven {
     pub placed: bool,
 }
 
-/// The developer's tools of a run.
 #[derive(Default)]
 pub struct Dev {
-    /// The match played by a script or a bot in the seat (`--drive`, `--autopilot`).
     #[cfg(feature = "dev")]
     pub playtest: Option<crate::playtest::Playtest>,
-    /// Save the frame of this number to this file (`--grab N path`).
+    /// `--grab N path`.
     #[cfg(feature = "dev")]
     pub grab: Option<(u64, String)>,
-    /// The frames saved (`--record DIR`), while a playtest's `rec` has them on.
+    /// `--record DIR`; saves while a playtest's `rec` has it on.
     #[cfg(feature = "dev")]
     pub recorder: Option<crate::record::Recorder>,
-    /// The free eye easing from one place to another (`glide`).
     #[cfg(feature = "dev")]
     pub glide: Option<Glide>,
     /// Where the free eye tracking a seat looks, eased as the eye is.
@@ -62,8 +52,7 @@ pub struct Dev {
     pub hud_off: bool,
 }
 
-/// The free eye easing from where it was to where it goes, and what it looks at, from a moment
-/// of the run's clock over so many seconds.
+/// The free eye's eye and target eased, from a moment of the run's clock.
 #[cfg(feature = "dev")]
 pub struct Glide {
     from: (glam::Vec3, glam::Vec3),
@@ -74,7 +63,6 @@ pub struct Glide {
 
 #[cfg(feature = "dev")]
 impl Dev {
-    /// The frame grabbed, when `shown` is its number.
     pub fn grabs(&self, shown: u64, shots: &mut Vec<String>) {
         if let Some((at, path)) = &self.grab {
             if *at == shown {
@@ -86,14 +74,12 @@ impl Dev {
 
 #[cfg(feature = "dev")]
 impl Dev {
-    /// This frame is to be saved (`--record`, `rec` on).
     pub fn recording(&self) -> bool {
         self.recorder
             .as_ref()
             .is_some_and(crate::record::Recorder::on)
     }
 
-    /// The frame drawn, handed to the recorder.
     pub fn record(&mut self, px: Vec<u8>, w: u32, h: u32) {
         if let Some(recorder) = &mut self.recorder {
             recorder.take(px, w, h);
@@ -114,7 +100,6 @@ impl Dev {
 
 #[cfg(feature = "dev")]
 impl Play {
-    /// The playtest's part of a frame, if one drives the run.
     pub fn drive(&mut self, ctx: &mut Ctx, dt: f64) -> Driven {
         use crate::playtest;
         use glam::Vec3;
@@ -173,8 +158,7 @@ impl Play {
         driven
     }
 
-    /// A playtest's camera work and recording: frames saved or not, the eye glided or tracking
-    /// a seat (eased, never cut: the frames before stay in its history), the pace, the HUD.
+    /// The eye eased, never cut: the frames before stay in its history.
     fn shoot_film(&mut self, ctx: &Ctx, dt: f64, asked: &crate::playtest::Asked) {
         use glam::Vec3;
         use shoal_render::Camera;
@@ -241,13 +225,11 @@ impl Play {
         }
     }
 
-    /// A playtest drives the run.
     pub fn driven(&self) -> bool {
         self.dev.playtest.is_some()
     }
 
-    /// The keys drive the local seat: no playtest, or one that holds a key (then the keys
-    /// drive it through the bindings, as a player's).
+    /// No playtest, or one that holds a key (the keys then go through the player's bindings).
     pub fn keys_drive(&self) -> bool {
         self.dev
             .playtest
@@ -255,13 +237,11 @@ impl Play {
             .is_none_or(crate::playtest::Playtest::keyed)
     }
 
-    /// The local seat is a bot's (a playtest's `--autopilot`).
     pub fn autopilot(&self) -> bool {
         self.dev.playtest.as_ref().is_some_and(|p| p.autopilot)
     }
 
-    /// The developer's keys: F12 quits; `]` and `[` move the sun up and down (the way it moves,
-    /// -1 to 1), unless the player bound them to an action.
+    /// F12 quits; `]` and `[` move the sun (-1 to 1) unless the player bound them.
     pub fn dev_keys(&self, ctx: &mut Ctx, input: &Input) -> f32 {
         use crate::bindings::{KeyBindings, KeyInput};
         use shoal_app::KeyCode;
@@ -280,7 +260,7 @@ impl Play {
             - f32::from(u8::from(held(KeyCode::BracketLeft)))
     }
 
-    /// The window's title, once a second: the tick, the frame rate and the frame's counts.
+    /// Once a second.
     pub fn title(&self, ctx: &mut Ctx, stats: Option<shoal_render::FrameStats>) {
         let tick = self.view.game.as_ref().map_or(-1, |g| g.now.tick);
         ctx.window.set_title(&format!(

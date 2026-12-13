@@ -1,6 +1,4 @@
-//! The match as the client plays it, the one thing that steps it at the sim's 30 Hz: the local
-//! seat from the window's keys and every other seat a bot on the job pool, recorded (ADR 0019);
-//! or a server's match through this player's client, not recorded (ADR 0120).
+//! The one thing that steps the match at 30 Hz: here, recorded (ADR 0019), or a server's (0120).
 
 use crate::crash::Caught;
 use drawing::correction_smoother::CorrectionSmoother;
@@ -37,37 +35,30 @@ use sim::{Vec2, Vec3};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// How far the look may tip up or down from the horizon (LocalInputSource.PitchLimit).
+/// LocalInputSource.PitchLimit.
 pub const PITCH_LIMIT: f64 = 80.0 * std::f64::consts::PI / 180.0;
 
-/// What the local player wants this tick: the window writes it each frame, the seat's
-/// source reads it when the runner asks for a frame.
+/// Written by the window each frame, read by the seat's source when the runner asks.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Wish {
-    /// Radians round her up axis in the frame the seat stands in; 0 looks to her bow.
+    /// Radians round her up axis in the seat's frame; 0 looks to her bow.
     pub yaw: f64,
     /// Radians above the horizon: presentation only, never in a frame.
     pub pitch: f64,
-    /// The move as a screen-relative stick: x right, y down, no longer than one.
+    /// Screen-relative: x right, y down, no longer than one.
     pub stick: Vec2,
-    /// `InputFrame` button bits held.
     pub buttons: i32,
-    /// While set the seat stands still: no move, no button, its look kept (a menu is up).
+    /// The seat stands still, its look kept (a menu is up).
     pub held: bool,
-    /// Steps through the dry seats asked for since the last tick (Q / E once out), taken by
-    /// the match thread's `SpectateOrder`: never in a frame.
+    /// Steps through the dry seats since the last tick (Q / E once out): never in a frame.
     pub cycle: i32,
-    /// The eye flies free: the spectating line says so.
     pub free: bool,
-    /// The ghost walks: the spectating line says so.
     pub ghost: bool,
-    /// Bonuses a playtest gives (`give`), taken by the match thread before its next tick.
     #[cfg(feature = "dev")]
     pub gifts: [Gift; 16],
 }
 
-/// Bonuses of a kind a playtest gives a seat (`give`, ADR 0112): a developer's tool only. The
-/// input log does not hold them, so a match given one is not recorded: its replay would part.
+/// A playtest's `give` (ADR 0112): not in the input log, so a match given one is not recorded.
 #[cfg(feature = "dev")]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Gift {
@@ -78,7 +69,7 @@ pub struct Gift {
 
 #[cfg(feature = "dev")]
 impl Wish {
-    /// A gift put by for the match thread; false while sixteen wait already.
+    /// False while sixteen wait already.
     pub fn give(&mut self, gift: Gift) -> bool {
         match self.gifts.iter_mut().find(|slot| slot.count <= 0) {
             Some(slot) => {
@@ -90,14 +81,13 @@ impl Wish {
     }
 }
 
-/// The local seat's source (LocalInputSource): its frame is the wish as it stands.
+/// Its frame is the wish as it stands.
 pub struct LocalInputSource {
     seat: i32,
     wish: Arc<Mutex<Wish>>,
 }
 
 impl LocalInputSource {
-    /// A seat's source reading the wish the window writes.
     pub fn new(seat: i32, wish: Arc<Mutex<Wish>>) -> LocalInputSource {
         LocalInputSource { seat, wish }
     }
@@ -126,27 +116,25 @@ impl InputSource for LocalInputSource {
     }
 }
 
-/// Whether the view is off every seat's eyes, as the window last wrote it: the eye flying
-/// free, or the ghost walking.
+/// The view off every seat's eyes, as the window last wrote it.
 #[derive(Debug, Clone, Copy, Default)]
 struct Detached {
     free: bool,
     ghost: bool,
 }
 
-/// A seat as a tick showed it.
 #[derive(Debug, Clone, Copy)]
 pub struct SeatSeen {
     pub piece: i32,
-    /// The frame of faces it stands in (Faces.Up): its look turns with it.
+    /// Faces.Up: its look turns with it.
     pub up: i32,
-    /// Its feet, in her piece's ship space.
+    /// In her piece's ship space.
     pub feet: Vec3,
     pub facing: f64,
     pub body: PlayerBody,
 }
 
-/// A moment between two ticks shown: `alpha` of the way from `then` to `now`.
+/// `alpha` of the way from `then` to `now`.
 #[derive(Clone, Copy)]
 pub struct Between<'s> {
     pub then: &'s Seen,
@@ -154,54 +142,38 @@ pub struct Between<'s> {
     pub alpha: f64,
 }
 
-/// What one tick showed: her pose and her seats.
 #[derive(Clone)]
 pub struct Seen {
     pub tick: i32,
-    /// The tick her sinking ends on (`SinkSchedule::end_tick`, read on the match thread); -1
-    /// for none. The dusk's sun goes down by it.
+    /// -1 for none; the dusk's sun goes down by it.
     pub end_tick: i32,
     pub pose: Arc<ShipPose>,
     pub seats: Vec<SeatSeen>,
-    /// The tick's snapshot, what the figures are posed from.
     pub snapshot: Arc<sim::snapshot_field::Snapshot>,
-    /// The HUD as this tick shows it (the shell's MatchHud), while it is up.
     pub hud: Option<Arc<HudModel>>,
-    /// The knockout feed's lines as of this tick.
     pub feed: Arc<Vec<FeedLine>>,
-    /// The prompt under the crosshair (`seat_marks::prompt`, worded by `Words::grab` or
-    /// `Words::climb`): what a Grab press would do, or that pressing on would climb out;
-    /// empty for nothing, and while the eyes are not the local seat's.
+    /// Empty for nothing, and while the eyes are not the local seat's.
     pub prompt: Arc<str>,
-    /// The match's brawl rules: how far a shove reaches, for the HUD's warnings of one coming
-    /// (`seat_marks::wedges`).
+    /// How far a shove reaches, for the HUD's warnings (`seat_marks::wedges`).
     pub rules: Arc<sim::brawl_rules::BrawlRules>,
-    /// The match's kinds of bonus, if it has any: the colours of the bands round the chests of
-    /// those holding them (`seat_charge::band_colours`).
+    /// The colours of the bands round the chests of those holding one.
     pub bonuses: Option<Arc<sim::bonus_rules::BonusRules>>,
-    /// The match's config: what the people's own copy of her surfaces is made from (the
-    /// scuffs of a brace, `brawl_marks`); none in a scene staged without one.
+    /// What the people's copy of her surfaces is made from; none in a scene staged without one.
     pub config: Option<Arc<sim::match_config::MatchConfig>>,
-    /// How the match stands towards its end: the out plate, the results.
     pub ending: Ending,
-    /// The seat whose eyes the view is in (`SpectateOrder`): the local seat's while it is
-    /// dry, then the best-placed dry seat's or the one cycled to; -1 for none.
+    /// The local seat's while dry, then the best-placed dry seat's or the one cycled to; -1 none.
     pub eyes: i32,
-    /// How much of its lean off its body's upright the eye of `eyes` may take (`eye_hold`):
-    /// 1 where nothing is near, less where a wall would stand in its way.
+    /// The share of its lean the eye may take: 1 where nothing is near, less by a wall.
     pub eye_hold: f64,
-    /// How high over its feet the eye of `eyes` may stand as of this tick (ADR 0079):
-    /// `EYE_HEIGHT`, or less under what is low over it (`EyeRoom::eye_height`).
+    /// `EYE_HEIGHT`, or less under what is low over it (ADR 0079).
     pub eye_room: f64,
-    /// How high it wants to stand: lower yet for what it is going under, or where it crawls.
+    /// Lower yet for what it is going under, or where it crawls.
     pub eye_wanted: f64,
-    /// What happened on the tick: the shoves and her sinking's events the view kick feels.
+    /// The shoves and her sinking's events the view kick feels.
     pub events: Arc<[SimEvent]>,
 }
 
-/// What a tick is shown from: the sim that knows her (her ship, her pieces, her schedule), its
-/// snapshot, and the seats as the tick has them: a runner's own, or an online client's view
-/// (`Remote`), whose seats are the server's but this one's, predicted.
+/// A runner's own seats, or an online client's view (`Remote`): the server's, but this one's.
 #[derive(Clone, Copy)]
 pub(crate) struct Shows<'a> {
     sim: &'a MatchSim,
@@ -218,23 +190,20 @@ impl<'a> Shows<'a> {
         }
     }
 
-    /// Her pose at the tick shown.
     fn pose(&self) -> Arc<ShipPose> {
         self.sim.schedule.pose_at(self.state.tick)
     }
 }
 
-/// A server's match as this player's client steps it (ADR 0120): the view's seats read into a
-/// state of their own each beat, the local seat's corrections drawn away (`CorrectionSmoother`).
+/// A server's match (ADR 0120), the local seat's corrections smoothed away.
 pub struct Remote {
     played: RemoteMatch,
-    /// The view's tick, phase, seats and frames of her pieces: what `Shows` reads.
+    /// The view's tick, phase, seats and frames: what `Shows` reads.
     state: MatchState,
     smoother: CorrectionSmoother,
 }
 
 impl Remote {
-    /// A server's match, its local seat's corrections drawn away within `correction_time`.
     pub fn new(played: RemoteMatch, correction_time: f64) -> Remote {
         let mut remote = Remote {
             played,
@@ -245,8 +214,7 @@ impl Remote {
         remote
     }
 
-    /// The view's seats and frames, its tick and phase, as the state `Shows` reads; the local
-    /// seat drawn where the smoother has it.
+    /// The local seat drawn where the smoother has it.
     fn read_view(&mut self) {
         let view = self.played.client().view();
         let state = &mut self.state;
@@ -266,7 +234,6 @@ impl Remote {
         }
     }
 
-    /// One beat: this seat's frames sent, the server's snapshots taken in, the view a tick on.
     fn step(&mut self) -> Vec<SimEvent> {
         let events = self.played.step();
         self.smoother.advance(sim::ticks::Ticks::SECONDS_PER_TICK);
@@ -285,7 +252,7 @@ impl Remote {
     }
 }
 
-/// What steps the match: a runner here (played, watched, a replay), or a server (ADR 0120).
+/// A runner here (played, watched, a replay), or a server (ADR 0120).
 pub enum Stepper {
     Here(Box<MatchRunner>),
     Online(Box<Remote>),
@@ -299,7 +266,6 @@ impl Stepper {
         }
     }
 
-    /// One beat stepped: the events it raised.
     fn step(&mut self) -> Vec<SimEvent> {
         match self {
             Stepper::Here(runner) => runner.step(),
@@ -307,7 +273,6 @@ impl Stepper {
         }
     }
 
-    /// The match is over, as its runner or its server says.
     fn is_over(&self) -> bool {
         match self {
             Stepper::Here(runner) => runner.is_over(),
@@ -315,7 +280,6 @@ impl Stepper {
         }
     }
 
-    /// The runner of a match stepped here; `None` for a server's.
     fn here(&self) -> Option<&MatchRunner> {
         match self {
             Stepper::Here(runner) => Some(runner),
@@ -323,7 +287,6 @@ impl Stepper {
         }
     }
 
-    /// See [`Stepper::here`].
     #[cfg(feature = "dev")]
     fn here_mut(&mut self) -> Option<&mut MatchRunner> {
         match self {
@@ -333,15 +296,14 @@ impl Stepper {
     }
 }
 
-/// What the height of the eye is reckoned from, tick after tick (ADR 0079): her solids as the
-/// eye meets them, kept, and where the seat looked through stood the tick before.
+/// Her solids as the eye meets them, kept, and where the seat stood the tick before (ADR 0079).
 #[derive(Default)]
 pub(crate) struct EyeHeights {
     rooms: EyeRooms,
     was: Option<Stood>,
 }
 
-/// Where a seat stood on a tick: its piece, its frame and its feet in that frame.
+/// Feet in the frame `up`.
 #[derive(Clone, Copy)]
 struct Stood {
     seat: i32,
@@ -352,9 +314,7 @@ struct Stood {
 }
 
 impl EyeHeights {
-    /// How high the eye of a seat may stand over its feet as the runner's match stands, and
-    /// how high it wants to (`Seen::eye_room`, `Seen::eye_wanted`). A seat off its feet or
-    /// climbing stands its whole height, as the eye check has it (`bots::checks`).
+    /// `Seen::eye_room` and `eye_wanted`; off its feet or climbing, its whole height.
     fn of(&mut self, shows: Shows, seat: i32) -> (f64, f64) {
         let state = shows.state;
         let on_its_feet = usize::try_from(seat)
@@ -415,35 +375,25 @@ impl EyeHeights {
     }
 }
 
-/// How the match stands towards its end as of a tick, made on the match thread from its
-/// `MatchStats` and the sim (ADR 0007): the out plate once the seat played is out, the win's
-/// plate as it wins, the results once it is over. Cheap to copy: the models are shared.
+/// Made on the match thread from its `MatchStats` (ADR 0007); cheap to copy, the models shared.
 #[derive(Clone, Debug, Default)]
 pub struct Ending {
-    /// The match is over: nothing more is stepped here (ADR 0107: the epilogue over, or left).
+    /// Nothing more is stepped here (ADR 0107: the epilogue over, or left).
     pub over: bool,
-    /// The match has its result: won, or all out (`MatchStats::ended`).
+    /// Won, or all out (`MatchStats::ended`).
     pub decided: bool,
-    /// The seat played has won it, and plays on until the results are asked for or the
-    /// epilogue ends (ADR 0107).
+    /// The seat played plays on until the results are asked for or the epilogue ends (0107).
     pub won: bool,
-    /// The win's plate's model, made as the seat played won.
     pub win: Option<Arc<WinModel>>,
-    /// The out plate is due: the seat played is out and the match goes on
-    /// (`match_results::out_due`).
     pub out_due: bool,
-    /// The out plate's model, made as the seat played went out.
     pub out: Option<Arc<OutModel>>,
-    /// The results, made once as the match was decided (its session counted first).
+    /// Made once as the match was decided, its session counted first.
     pub results: Option<Arc<ResultsModel>>,
-    /// The match's replay, recorded and saved as it ended; none where it could not be (one
-    /// never recorded, or its choices no longer make it), and none for a replay watched.
+    /// None where it was never recorded or its choices no longer make it, and for a replay.
     pub replay: Option<Arc<ReplayFile>>,
 }
 
-/// What the HUD, the feed and the match's end are worded and kept with, on the match thread:
-/// the shell's MatchHud and its results need the sim itself, so their models are made where
-/// the sim is (ADR 0007).
+/// On the match thread: the shell's MatchHud and results need the sim itself (ADR 0007).
 pub struct Shell {
     lang: Language,
     keys: KeyWords,
@@ -451,17 +401,14 @@ pub struct Shell {
     hud: MatchHud,
     feed: KnockoutFeed,
     stats: Shared<MatchStats>,
-    /// Whose eyes the view is in (the single picker).
     spectate: SpectateOrder,
-    /// A replay: its eyes are the seat chosen, any seat out or not (`SpectateOrder::every`),
-    /// and it has no out plate, no results and no session.
+    /// Eyes any seat, out or not (`SpectateOrder::every`); no out plate, results or session.
     replay: bool,
-    /// The seat a replay is seen through.
     chosen: i32,
-    /// The session the match is counted in at its end, shared with the window's flow.
+    /// Shared with the window's flow.
     session: Option<Arc<Mutex<SessionTally>>>,
     ending: Ending,
-    /// What a Grab press would reach, made at the first prompt asked and kept.
+    /// Made at the first prompt asked and kept.
     reach: Option<GrabReach>,
 }
 
@@ -482,9 +429,7 @@ impl Shell {
         Self::named(config, seats, local_seat, session, false)
     }
 
-    /// A replay's: nobody plays, its seats named as the match recorded named them (seat 0
-    /// You where it was played here, every seat a bot where it was watched), seen through
-    /// seat 0's eyes at first.
+    /// Seats named as recorded: seat 0 You where it was played here, all bots where watched.
     fn replay(config: &MatchConfig, watched: bool) -> Self {
         let seats = if watched {
             Seats::watching()
@@ -522,8 +467,6 @@ impl Shell {
         }
     }
 
-    /// Words the HUD and the feed in a language, with these keys' names. The feed's seats
-    /// are named again in it.
     fn speak(&mut self, lang: Language, keys: KeyWords, seat_count: i32) {
         self.lang = lang;
         self.keys = keys;
@@ -531,9 +474,7 @@ impl Shell {
             .setup(&Words::new(&self.lang, &self.keys, &self.seats), seat_count);
     }
 
-    /// A tick's HUD, feed and ending, from its sim, its snapshot and its events.
-    /// `cycle` the steps through the dry seats asked for since the last tick, `free` whether
-    /// the eye flies free or the ghost walks, `over` whether nothing more is stepped.
+    /// `over`: nothing more is stepped.
     fn tick(
         &mut self,
         shows: Shows,
@@ -592,9 +533,7 @@ impl Shell {
         )
     }
 
-    /// The prompt under the crosshair (Unity's `SeatMarks.Prompt`): while the eyes are the
-    /// local seat's, dry and not flying free, what a Grab press would do on deck looking along
-    /// `yaw`, or that pressing on would climb out of the sea; empty otherwise.
+    /// Unity's `SeatMarks.Prompt`: only while the eyes are the local seat's, dry and not free.
     fn prompt(&mut self, shows: Shows, eyes: i32, free: bool, yaw: f64) -> Arc<str> {
         let local = self.seats.local;
         if free || self.replay || local < 0 || eyes != local {
@@ -637,9 +576,7 @@ impl Shell {
         Arc::from(text)
     }
 
-    /// Whose eyes the view is in as the runner's match stands, `cycle` steps on from where
-    /// it was (a match's dry seats by `SpectateOrder`; a replay's every seat, out or not, by
-    /// `SpectateOrder::every`), and the HUD it shows from them.
+    /// Whose eyes, `cycle` steps on (a replay's through every seat, out or not), and the HUD.
     fn view(&mut self, shows: Shows, cycle: i32, free: Detached) -> (Option<Arc<HudModel>>, i32) {
         let snapshot = shows.snapshot;
         let eyes = if self.replay {
@@ -669,9 +606,7 @@ impl Shell {
     }
 }
 
-/// What a match played or watched is recorded as, and where its replay is kept: the choices
-/// that made it (a replay is rebuilt from them), the match rules they answer to, the store,
-/// and how many of the newest it keeps (`ReplayRules::keep_newest`).
+/// A replay is rebuilt from `choices`.
 #[derive(Clone, Debug)]
 pub struct Recording {
     pub choices: MatchChoices,
@@ -680,44 +615,35 @@ pub struct Recording {
     pub keep_newest: i32,
 }
 
-/// The match, stepped.
 pub struct MatchLoop {
-    /// What steps it: a runner here, or a server's match (ADR 0120).
     stepper: Stepper,
     shell: Shell,
-    /// What the height of the eye looked through is reckoned from (ADR 0079).
     eye: EyeHeights,
-    /// The seat played here; -1 where every seat is a bot's (watched).
+    /// -1 where every seat is a bot's (watched).
     pub local_seat: i32,
     pub wish: Arc<Mutex<Wish>>,
     pub then: Seen,
     pub now: Seen,
-    /// The match heard (`audio::Hearing`): told of each step on the thread that steps it.
+    /// Told of each step on the thread that steps it.
     pub hearing: Option<crate::audio::Hearing>,
-    /// Her sinking as drawn (`sinking::SinkingTick`): told of each step on the thread that
-    /// steps it, as `hearing` is.
+    /// Told of each step on the thread that steps it, as `hearing` is.
     pub sinking: Option<crate::sinking::SinkingTick>,
-    /// Where the match is recorded to, as it ends or is left; none for a replay.
+    /// None for a replay.
     pub recording: Option<Recording>,
-    /// The replay recorded, once it has been (or tried and could not be: `None` inside).
+    /// Once tried; `None` inside where it could not be.
     recorded: Option<Option<Arc<ReplayFile>>>,
-    /// A replay's end: one past its log's last tick; none for a match played or watched.
+    /// One past its log's last tick; none for a match played or watched.
     replay_end: Option<i32>,
-    /// A replay's checkpoints, held to it as it plays (ADR 0057); none for a match.
+    /// Held to the replay as it plays (ADR 0057).
     check: Option<ReplayCheck>,
-    /// Nothing more is stepped though the sim would go on: the match decided with the seat
-    /// played not its winner, or the winner's results asked for (ADR 0107).
+    /// Decided and not the played seat's win, or the winner's results asked for (ADR 0107).
     finished: bool,
-    /// Stepped unseen and unheard (Skip to result, ADR 0108): her sinking's drawing and the
-    /// match's sounds are not told of its ticks.
+    /// Skip to result (ADR 0108): her sinking's drawing and the sounds not told of its ticks.
     pub quiet: bool,
-    /// Her shapes past her first minutes, warmed beside her and taken in between her steps.
     pub warming: Option<Warming>,
 }
 
-/// The rest of her shapes (`ShapeWarmer::Rest`, ADR 0020), built on a thread of its own once she
-/// is first stepped and taken into hers between two steps, by `Rest::by` at the latest. It builds
-/// what her first reader would have built: the match plays the same.
+/// Built on its own thread, taken in between steps by `Rest::by`: the match plays the same (0020).
 pub struct Warming {
     rest: Arc<Rest>,
     thread: Option<std::thread::JoinHandle<i32>>,
@@ -725,8 +651,7 @@ pub struct Warming {
 }
 
 impl Warming {
-    /// Her shapes for her making and her first minutes built now, on this thread, before
-    /// anything else reads her stock; the rest left to warm. None without a physical sinking.
+    /// Her first minutes built now, before anything reads her stock; None if not physical.
     pub fn ahead(sim: &MatchSim, replayed: bool) -> Option<Warming> {
         let started = std::time::Instant::now();
         let rest = ShapeWarmer::ahead(sim, replayed, ShapeWarmer::AHEAD_TICKS)?;
@@ -742,8 +667,7 @@ impl Warming {
         })
     }
 
-    /// Before her step at `tick`: the rest begun on its thread, and taken in once it is
-    /// built, or at its tick at the latest (waited for there). True once taken in.
+    /// Taken in once built, or waited for at `Rest::by`. True once taken in.
     fn before(&mut self, tick: i32) -> bool {
         let Some(thread) = &self.thread else {
             let (rest, stop) = (Arc::clone(&self.rest), Arc::clone(&self.stop));
@@ -783,15 +707,13 @@ impl Warming {
 }
 
 impl Drop for Warming {
-    /// A match left stops its warming, for nothing; the thread ends at its next shape.
+    /// The thread ends at its next shape.
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
     }
 }
 
-/// Her sinking chosen before her match is made of it, the must-sink rule's bakes side by side
-/// on up to four of the threads the frame leaves (ADR 0088): one after another, they are what
-/// a big ship's start waits for longest.
+/// The must-sink rule's bakes side by side (ADR 0088): in turn, a big ship's start waits longest.
 fn choose_sinking(config: &MatchConfig) {
     let Some(rule) = config.choosing() else {
         return;
@@ -814,22 +736,19 @@ fn choose_sinking(config: &MatchConfig) {
     );
 }
 
-/// How many of the rule's bakes run at once: half the hardware threads, four at most.
 fn bake_width() -> usize {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     (threads / 2).clamp(1, 4)
 }
 
-/// A match's sinking baked ahead of Play on a thread of its own (`Effect::BakeAhead`, ADR
-/// 0088): the match made of the same choices shares its rule and finds it chosen, or waits
-/// for what is left. Dropped, it gives up at its bakes' next slice.
+/// Baked ahead of Play (ADR 0088): the match of the same choices shares its rule, or waits for it.
 pub struct BakeAhead {
     config: Arc<MatchConfig>,
     stop: Arc<AtomicBool>,
 }
 
 impl BakeAhead {
-    /// Begins baking a config's sinking; none where no thread can be had (her match bakes it).
+    /// None where no thread can be had: her match bakes it.
     pub fn begin(config: Arc<MatchConfig>) -> Option<BakeAhead> {
         let stop = Arc::new(AtomicBool::new(false));
         let (baked, until) = (Arc::clone(&config), Arc::clone(&stop));
@@ -849,7 +768,7 @@ impl BakeAhead {
         spawned.ok().map(|_| BakeAhead { config, stop })
     }
 
-    /// Lets it bake to its end where a match begun is of its sinking: that match waits for it.
+    /// Bakes on where the match begun is of its sinking: that match waits for it.
     pub fn leave_to(mut self, config: &MatchConfig) {
         if config.same_sinking(Some(&self.config)) {
             self.stop = Arc::default();
@@ -864,29 +783,23 @@ impl Drop for BakeAhead {
 }
 
 impl MatchLoop {
-    /// Its HUD and feed worded in a language, with these keys' names (English and the
-    /// default keys until told).
+    /// English and the default keys until told.
     pub fn speak(&mut self, lang: Language, keys: KeyWords) {
         let seats = self.stepper.shows().sim.config.seats;
         self.shell.speak(lang, keys, seats);
     }
 
-    /// The language's code and the keys' words its HUD and feed speak.
     fn spoken(&self) -> (String, KeyWords) {
         (self.shell.lang.code().to_string(), self.shell.keys.clone())
     }
 
-    /// A match of a config with the local player at a seat and bots at the rest, made on a
-    /// task of its own (her sinking baked, her bots' floors made on the pool) while the
-    /// window draws her.
+    /// Made on a task of its own while the window draws her.
     #[cfg(feature = "dev")]
     pub fn begin(config: Arc<MatchConfig>, pool: Arc<JobPool>, local_seat: i32) -> Task<Self> {
         Self::begin_in(config, pool, local_seat, None)
     }
 
-    /// [`MatchLoop::begin`], counted at its end in a session's tally (which the window keeps
-    /// across matches and begins before each). A local seat of -1 plays nobody here: every
-    /// seat a bot (the menu's Watch).
+    /// A local seat of -1 plays nobody here: every seat a bot (the menu's Watch).
     #[cfg(any(test, feature = "dev"))]
     pub fn begin_in(
         config: Arc<MatchConfig>,
@@ -897,8 +810,7 @@ impl MatchLoop {
         Self::begin_played(config, pool, local_seat, session, false)
     }
 
-    /// [`MatchLoop::begin_in`], the local seat played by a bot where `by_bot` (a playtest's
-    /// autopilot): it is still the seat the eye, the HUD and the results are for.
+    /// `by_bot`: a playtest's autopilot, still the seat the eye, HUD and results are for.
     pub fn begin_played(
         config: Arc<MatchConfig>,
         pool: Arc<JobPool>,
@@ -923,15 +835,11 @@ impl MatchLoop {
         })
     }
 
-    /// A replay watched: a match of its config, made on a task, every seat fed its frames from the
-    /// replay's input log to its last frame. Nobody plays; the view starts in seat 0's eyes.
     pub fn begin_replay(config: Arc<MatchConfig>, replay: Arc<ReplayFile>) -> Task<Self> {
         Task::spawn("match", move || MatchLoop::replaying(&config, &replay))
     }
 
-    /// A server's match (ADR 0120) made on a task: her shapes for its first minutes warmed, its
-    /// seats named as the room listed them, the local seat's corrections drawn away within
-    /// `correction_time`. Its frames are whatever `RoomClient::play` was handed.
+    /// ADR 0120; its frames are whatever `RoomClient::play` was handed.
     pub fn begin_online(
         played: RemoteMatch,
         wish: Arc<Mutex<Wish>>,
@@ -946,7 +854,6 @@ impl MatchLoop {
         })
     }
 
-    /// [`MatchLoop::begin_replay`], made on this thread.
     pub fn replaying(config: &Arc<MatchConfig>, replay: &ReplayFile) -> Self {
         let log = replay.log.as_ref().expect("a replay's log");
         choose_sinking(config);
@@ -985,14 +892,11 @@ impl MatchLoop {
         }
     }
 
-    /// A replay watched, not a match played.
     pub fn is_replay(&self) -> bool {
         self.replay_end.is_some()
     }
 
-    /// A replay stepped on at once to `tick` (or its end), its eyes in `seat`'s
-    /// (`--replay FILE --at MM:SS --seat N`). Every tick is stepped: what she shows there
-    /// (her pieces, her water) is what watching to it shows.
+    /// Every tick stepped, so she shows there what watching to it shows (`--replay --at`).
     pub fn skip_to(&mut self, tick: i32, seat: i32) {
         if !self.is_replay() {
             return;
@@ -1010,8 +914,7 @@ impl MatchLoop {
         self.then = self.now.clone();
     }
 
-    /// Nothing more to step: the match is over, decided and not played on (ADR 0107), or a
-    /// replay's log is used up.
+    /// Over, decided and not played on (ADR 0107), or a replay's log used up.
     pub fn done(&self) -> bool {
         self.stepper.is_over()
             || self.finished
@@ -1020,17 +923,14 @@ impl MatchLoop {
                 .is_some_and(|end| self.stepper.shows().state.tick >= end)
     }
 
-    /// Whether the match has its result: won, or all out.
     fn is_decided(&self) -> bool {
         self.stepper.shows().state.decided()
     }
 
-    /// The match is a server's, played or watched from here (ADR 0120).
     pub fn is_online(&self) -> bool {
         self.stepper.here().is_none()
     }
 
-    /// The runner that steps a match played here (tests read its digest and its log).
     #[cfg(test)]
     pub fn runner(&self) -> &MatchRunner {
         self.stepper
@@ -1038,13 +938,12 @@ impl MatchLoop {
             .expect("an online match has no runner here")
     }
 
-    /// Whether the match goes on past its result here: the seat played won it (ADR 0107).
+    /// The seat played won it, and plays on past the result (ADR 0107).
     fn plays_on(&self) -> bool {
         self.local_seat >= 0 && self.stepper.shows().state.winner() == self.local_seat
     }
 
-    /// The winner's results asked for in the epilogue (ADR 0107): nothing more is stepped, the
-    /// match is recorded where play ended, and its ending says it is over.
+    /// The winner's results asked for in the epilogue (ADR 0107): recorded where play ended.
     pub fn finish(&mut self) {
         if self.is_replay() || self.done() || !self.is_decided() {
             return;
@@ -1056,16 +955,13 @@ impl MatchLoop {
         self.now.ending = self.shell.ending.clone();
     }
 
-    /// Records the match as its replay and saves it, once: as it ends or is left early. Not a
-    /// replay's, nor one with no tick stepped; a crowd's is kept as one (ADR 0062), one its
-    /// choices could not rebuild is recorded and not saved.
+    /// Once, as it ends or is left; one its choices could not rebuild is not saved (ADR 0062).
     pub fn record(&mut self) -> Option<Arc<ReplayFile>> {
         if let Some(done) = &self.recorded {
             return done.clone();
         }
         let recording = self.recording.as_ref()?;
-        // An online match is never recorded (not yet: ADR 0120): its log is the server's, and
-        // the other seats' frames never reach this client.
+        // Online, never yet (ADR 0120): the other seats' frames never reach this client.
         let runner = self.stepper.here()?;
         let log = &runner.input_log;
         if log.last_tick() < log.first_tick {
@@ -1095,9 +991,7 @@ impl MatchLoop {
         kept
     }
 
-    /// A playtest's gifts put in their seats' hands (`Wish::give`), the seat's rules made anew
-    /// by the tick as for a bonus taken; none in a replay, nor to a seat out or a kind unknown.
-    /// A match given one goes unrecorded: its log does not hold the gift.
+    /// None in a replay; a match given one goes unrecorded, its log not holding the gift.
     #[cfg(feature = "dev")]
     fn take_gifts(&mut self) {
         let gifts = std::mem::take(&mut self.wish.lock().unwrap_or_else(|e| e.into_inner()).gifts);
@@ -1129,8 +1023,6 @@ impl MatchLoop {
         }
     }
 
-    /// The steps through the seats asked for since they were last taken, whether the eye
-    /// flies free or the ghost walks, and the local seat's look.
     fn take_cycle(&self) -> (i32, Detached, f64) {
         let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
         let detached = Detached {
@@ -1140,8 +1032,7 @@ impl MatchLoop {
         (std::mem::take(&mut wish.cycle), detached, wish.yaw)
     }
 
-    /// A runner's match, stepped from here, the local seat's wish turned the way it faces (a
-    /// seat of -1 watches), counted at its end in `session`.
+    /// A local seat of -1 watches.
     pub fn of(
         runner: MatchRunner,
         local_seat: i32,
@@ -1152,9 +1043,7 @@ impl MatchLoop {
         Self::stepped(Stepper::Here(Box::new(runner)), shell, local_seat, wish)
     }
 
-    /// A server's match (ADR 0120), stepped from here as a runner's is: the local seat's wish
-    /// turned the way it faces (a seat of -1 watches), its seats named as the room listed them.
-    /// Its frames are whatever `RoomClient::play` was handed; nothing is counted or recorded.
+    /// ADR 0120: seats named as the room listed them; nothing counted or recorded.
     pub fn online(remote: Remote, wish: Arc<Mutex<Wish>>, names: Vec<String>) -> Self {
         let client = remote.played.client();
         let seat = client.seat;
@@ -1200,7 +1089,6 @@ impl MatchLoop {
         }
     }
 
-    /// One tick of the match.
     pub fn step(&mut self) {
         if self.done() {
             return;
@@ -1258,8 +1146,7 @@ impl MatchLoop {
         }
     }
 
-    /// What a replay shows in its prompt's place: that it diverged from the match recorded,
-    /// from then on, or for its first five seconds that it is too old to be checked.
+    /// In the prompt's place: diverged, from then on, or too old to check, its first 5 s.
     fn replay_notice(&mut self) -> Option<String> {
         let check = self.check.as_mut()?;
         let runner = self.stepper.here()?;
@@ -1273,8 +1160,7 @@ impl MatchLoop {
         }
     }
 
-    /// While a replay stands still (paused, or at its end): the eyes moved as Q / E asked,
-    /// the tick shown again through them; whether there was anything to move.
+    /// A replay standing still (paused, at its end) still moves its eyes as Q / E asks.
     pub fn look_again(&mut self) -> bool {
         if !self.is_replay() {
             return false;
@@ -1299,8 +1185,7 @@ impl Drop for MatchLoop {
     }
 }
 
-/// The build a replay is recorded by and played again by (ADR 0057): the game's version and
-/// the commit its build script found, where it has one.
+/// What a replay is recorded and played again by (ADR 0057).
 pub(crate) fn build_id() -> String {
     format!(
         "{}+{}",
@@ -1309,7 +1194,6 @@ pub(crate) fn build_id() -> String {
     )
 }
 
-/// What the match shows now.
 pub(crate) fn seen(
     shows: Shows,
     hud: Option<Arc<HudModel>>,
@@ -1358,9 +1242,7 @@ pub(crate) fn seen(
     }
 }
 
-/// How much of its lean the eye of a seat may take (Unity's `MatchView.Look` with
-/// `EyeHold.Held`): its eye stands over its feet along the world's up, which on a listing ship
-/// leans off its body's upright, and is held this side of a wall. As high as `room` lets it.
+/// Unity's `EyeHold.Held`: the eye over its feet by the world's up, which leans on a listing ship.
 fn eye_hold(shows: Shows, seat: i32, room: f64) -> f64 {
     let Some(seat) = usize::try_from(seat)
         .ok()
@@ -1397,28 +1279,23 @@ fn eye_hold(shows: Shows, seat: i32, room: f64) -> f64 {
     (upright.distance_to(held) / lean).clamp(0.0, 1.0)
 }
 
-/// Where a seat facing a yaw in the frame `up` looks, in her ship space (Faces.ToShip of
-/// Axes.Ahead): on her decks, flat; on a wall she has rolled onto, across her.
+/// Faces.ToShip of Axes.Ahead: flat on her decks; across her on a wall she has rolled onto.
 pub fn ahead(up: i32, yaw: f64) -> Vec3 {
     Faces::to_ship(up) * Vec3::new(yaw.cos(), 0.0, yaw.sin())
 }
 
-/// What the window draws a frame from (ADR 0007): the last two ticks the match thread
-/// published, how far the clock has gone from the newer towards the next, and the local seat's
-/// wish to write into.
+/// What the window draws a frame from (ADR 0007).
 pub struct Shown {
     pub then: Seen,
     pub now: Seen,
-    /// The seat played here; -1 where the match is watched.
+    /// -1 where the match is watched.
     pub local_seat: i32,
     pub alpha: f64,
     wish: Arc<Mutex<Wish>>,
 }
 
 impl Shown {
-    /// A wedge at the screen's edge for each shove coming from outside a view `fov_deg` across
-    /// (Unity's `SeatMarks.Wedges`): from the eyes the view is in, while they are a dry seat's
-    /// and the eye does not fly free, looking along the local seat's look or the seat's facing.
+    /// Unity's `SeatMarks.Wedges`: shoves coming from outside the view, while the eyes are dry.
     pub fn wedges(&self, fov_deg: f32) -> Vec<drawing::seat_marks::Wedge> {
         let wish = *self.wish();
         let eyes = self.now.eyes;
@@ -1437,7 +1314,6 @@ impl Shown {
         seat_marks::wedges(&self.now.rules, seats, eyes, yaw, fov_deg as f64)
     }
 
-    /// A match stepped on this thread, drawn at its last tick (a shot).
     #[cfg(any(test, feature = "dev"))]
     pub fn of(game: &MatchLoop) -> Self {
         Shown {
@@ -1454,55 +1330,47 @@ impl Shown {
     }
 }
 
-/// The last two ticks published, and when the newer was.
 struct Published {
     then: Seen,
     now: Seen,
     at: std::time::Instant,
 }
 
-/// The match stepped on a thread of its own at the sim's 30 Hz (ADR 0007), so a long tick holds
-/// up the match and never a frame. More than a quarter second behind, it restarts its clock from
-/// now rather than race; paused, it stands still. A panic in a tick is kept: [`Ticking::failed`].
+/// Its own thread (ADR 0007): a long tick holds up the match, never a frame.
 pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,
     local_seat: i32,
-    /// Times the sim's own pace it is stepped at, before a replay's `pace`.
+    /// Times the sim's own pace, before a replay's `pace`.
     speed: f64,
-    /// When its next tick is due, by the run's clock (nanoseconds from `due_from`): a recorded
-    /// run's frame waits for the match to reach it ([`crate::record`]).
+    /// Nanoseconds from `due_from`: a recorded run's frame waits for it ([`crate::record`]).
     due: Arc<AtomicU64>,
     due_from: std::time::Instant,
-    /// What a replay's viewer asks over that (1, 2, 4: ADR 0101), an f64's bits.
+    /// A replay viewer's 1, 2 or 4 (ADR 0101), an f64's bits.
     pace: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
-    /// Raised by the match thread once it stands still paused, its last tick published.
+    /// Raised once it stands still paused, its last tick published.
     still: Arc<AtomicBool>,
-    /// How the match is asked to step on (ADR 0107, 0108): to its result unseen, or no further.
     ahead: Ahead,
     failed: Arc<Mutex<Option<Caught>>>,
     thread: Option<std::thread::JoinHandle<()>>,
-    /// Words asked for its HUD and feed (the settings changed), taken before the next step.
+    /// Taken before the next step.
     words: Arc<Mutex<Option<(Language, KeyWords)>>>,
-    /// The language's code and the keys' words it was last told.
     told: (String, KeyWords),
 }
 
-/// What the window asks of the match thread beyond its pace: to step to the result as fast as
-/// it can, unseen (Skip to result, ADR 0108), or to step no further (the winner's Results, ADR
-/// 0107).
+/// Skip to result, unseen (ADR 0108), or step no further: the winner's Results (ADR 0107).
 #[derive(Clone, Default)]
 struct Ahead {
     skip: Arc<AtomicBool>,
     finish: Arc<AtomicBool>,
 }
 
-/// How long a skip steps between two ticks published: the window shows how far it has got.
+/// Between two ticks published, so the window shows how far a skip has got.
 const SKIP_SLICE: std::time::Duration = std::time::Duration::from_millis(100);
 
-/// The match threads told to stop and not yet joined.
+/// Told to stop and not yet joined.
 static LEAVING: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
 
 /// Waits for the matches left to be recorded (as the game ends).
@@ -1593,8 +1461,7 @@ impl Ticking {
         }
     }
 
-    /// Its HUD and feed worded in this language with these keys from its next step, where
-    /// they are not what it was last told (the settings changed while it plays).
+    /// From its next step, where the settings changed while it plays.
     pub fn speak(&mut self, lang: &Language, keys: &KeyWords) {
         if self.told.0 == lang.code() && self.told.1 == *keys {
             return;
@@ -1603,7 +1470,6 @@ impl Ticking {
         *self.words.lock().unwrap_or_else(|e| e.into_inner()) = Some((lang.clone(), keys.clone()));
     }
 
-    /// What to draw this frame.
     pub fn shown(&self) -> Shown {
         if crate::record::is_virtual() {
             self.catch_up();
@@ -1620,8 +1486,7 @@ impl Ticking {
         }
     }
 
-    /// A recorded run's frame held until the match has stepped every tick due by the run's
-    /// clock (ten seconds at most: a match thread stuck is not waited for forever).
+    /// A recorded run's frame waits for every tick due, ten seconds at most for a stuck thread.
     fn catch_up(&self) {
         let now = crate::record::now().saturating_duration_since(self.due_from);
         let waited = std::time::Instant::now();
@@ -1633,7 +1498,6 @@ impl Ticking {
         }
     }
 
-    /// Why the match thread died, once it has: the panic it caught, and its report.
     pub fn failed(&self) -> Option<Caught> {
         self.failed
             .lock()
@@ -1641,49 +1505,42 @@ impl Ticking {
             .clone()
     }
 
-    /// Stands the match still (paused) or lets it go on.
     pub fn pause(&self, paused: bool) {
         self.still.store(false, Ordering::SeqCst);
         self.paused.store(paused, Ordering::SeqCst);
     }
 
-    /// Whether the match stands still as paused: its thread has seen the pause, and the tick
-    /// shown is its last until it goes on.
+    /// Its thread has seen the pause: the tick shown is its last until it goes on.
     pub fn is_still(&self) -> bool {
         self.still.load(Ordering::SeqCst)
     }
 
-    /// Steps it at so many times the pace it was started at, from its next tick (a replay
-    /// watched faster: ADR 0101).
+    /// Times the pace it was started at, from its next tick (ADR 0101).
     pub fn set_pace(&self, pace: f64) {
         self.pace
             .store(pace.clamp(0.05, 50.0).to_bits(), Ordering::Relaxed);
     }
 
-    /// Steps the match to its result as fast as the CPU goes, unseen and unheard, or back at its
-    /// pace (Skip to result, ADR 0108).
+    /// Skip to result (ADR 0108): as fast as the CPU goes, unseen and unheard.
     pub fn skip(&self, skipping: bool) {
         self.ahead.skip.store(skipping, Ordering::SeqCst);
     }
 
-    /// Steps the match no further: the winner's results asked for in the epilogue (ADR 0107).
+    /// The winner's results asked for in the epilogue (ADR 0107).
     pub fn finish(&self) {
         self.ahead.finish.store(true, Ordering::SeqCst);
     }
 
-    /// Holds the local seat still (`Wish::held`: a menu is up, the match over) or gives it back.
     pub fn hold(&self, held: bool) {
         self.wish.lock().unwrap_or_else(|e| e.into_inner()).held = held;
     }
 }
 
-/// A pace kept as an f64's bits.
 fn paced(pace: &AtomicU64) -> f64 {
     f64::from_bits(pace.load(Ordering::Relaxed))
 }
 
-/// The match thread's loop: a tick when due, published, until told to stop; a tick is due
-/// as its pace stands when it is asked (`speed` times `pace`), or at once while skipping.
+/// A tick is due as its pace stands when asked (`speed` times `pace`), at once while skipping.
 fn run(
     game: &mut MatchLoop,
     published: &Mutex<Published>,
@@ -1749,7 +1606,6 @@ fn run(
         game.step();
         let ms = started.elapsed().as_secs_f32() * 1000.0;
         if ms > 250.0 {
-            // A tick this long stands the match still for the eye: said.
             log::warn!(
                 "match: tick {} took {ms:.0} ms{}",
                 game.now.tick,
@@ -1757,8 +1613,7 @@ fn run(
             );
         }
         steps.lock().unwrap_or_else(|e| e.into_inner()).push(ms);
-        // Recorded, the tick is shown as of when it was due: the frames between it and the
-        // next blend them evenly.
+        // Recorded, shown as of when it was due, so the frames between blend evenly.
         publish(game, if recorded { due } else { Instant::now() });
         due += tick();
         if !recorded && Instant::now() > due + Duration::from_millis(250) {
@@ -1768,8 +1623,7 @@ fn run(
 }
 
 impl Drop for Ticking {
-    /// Told to stop, not joined: its last tick and its recording never hold up the window
-    /// ([`finish_leaving`] joins it as the game ends).
+    /// Not joined, so its recording never holds up the window: [`finish_leaving`] joins it.
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
@@ -1785,7 +1639,6 @@ mod tests {
     use super::*;
     use std::time::{Duration, Instant};
 
-    /// A seat that stands still, and panics at a tick.
     struct Breaks {
         seat: i32,
         at: i32,
@@ -1805,8 +1658,6 @@ mod tests {
         }
     }
 
-    /// The tug's match watched (seed 1701), its seats given, every other a bot's; and the
-    /// recording that would keep it in `store`.
     fn tug(seated: Vec<(i32, Box<dyn InputSource>)>, store: &std::path::Path) -> MatchLoop {
         let rules = Arc::new(
             MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).expect("the rules"),
@@ -1835,7 +1686,6 @@ mod tests {
         folder
     }
 
-    /// Waits up to ten seconds for `done`.
     fn until(done: impl Fn() -> bool) -> bool {
         let started = Instant::now();
         while started.elapsed() < Duration::from_secs(10) {
@@ -1897,8 +1747,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&store);
     }
 
-    /// Skip to result (ADR 0108): at its pace a second is 30 ticks; skipped, the match runs
-    /// ahead as fast as its ticks go, and back at its pace once the skip is called off.
     #[test]
     fn a_match_skipped_runs_ahead_of_its_pace() {
         let store = folder("skip");
@@ -1932,8 +1780,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&store);
     }
 
-    /// A playtest's `give` is outside the input log: the match given one keeps no replay, which
-    /// would play on without it; one given none keeps its replay.
+    /// `give` is outside the input log: a replay would play on without the gift.
     #[cfg(feature = "dev")]
     #[test]
     fn a_match_given_a_bonus_is_not_recorded() {

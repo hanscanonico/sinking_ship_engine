@@ -1,14 +1,11 @@
-//! How long a match's ticks take, sim and bots together, its seats asked in turn and then on a
-//! job pool: `cargo run --release -p bots --example bench -- [ship] [seats] [seconds] [seed]`
-//! (titanic, 8, 120, 1701). Prints each run's median, p99 and worst tick, and if digests agree.
+//! Tick times in turn and on a pool: `-- [ship] [seats] [seconds] [seed]` (titanic 8 120 1701).
 
 use shoal_jobs::JobPool;
 use sim::spread::{InOrder, SeatSlot, Spread};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-/// A spread that times what it runs: the bots' share of a tick (their frames and what they
-/// make of each snapshot), the rest of the tick the sim's.
+/// Times the bots' share of a tick; the rest of the tick is the sim's.
 struct Timed {
     inner: Arc<dyn Spread>,
     spent: Mutex<f64>,

@@ -1,6 +1,4 @@
-//! The menus drawn from the shell's models. Each returns the presses and changes made this frame
-//! as the shell's inputs ([`MenuInput`], [`SettingsInput`], ...); the model says what the game
-//! does. Dropdowns are selectors: a click on the left chevron steps back, anywhere else forward.
+//! The menus drawn from the shell's models, giving back this frame's presses as its inputs.
 
 use shell::credits::Kind;
 use shell::main_menu::{MainMenu, MenuInput, Pick};
@@ -18,25 +16,17 @@ use crate::ui_look::{
     pack, UiLook, AMBER, BOOT, FIELD, FIELD_BORDER, FOCUS, GOLD, LIT, PAPER, PLATE, SAND, WORKING,
 };
 
-/// A screen of the shell's, for the focus it opens on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Screen {
-    /// The main menu: Play.
     MainMenu,
-    /// The settings: Back.
     Settings,
-    /// The pause: Resume.
     Pause,
-    /// The credits: Back.
     Credits,
-    /// The Online screen: Quick game.
     Online,
-    /// A room: Start, or Leave room.
     Room,
 }
 
-/// The widget a screen's focus starts on: `ctx.set_focus(Some(first_focus(screen)))` when
-/// it opens, so keys and a pad work at once.
+/// Focused as a screen opens, so keys and a pad work at once.
 pub fn first_focus(screen: Screen) -> Id {
     Id::new(match screen {
         Screen::MainMenu => "menu.play",
@@ -48,28 +38,24 @@ pub fn first_focus(screen: Screen) -> Id {
     })
 }
 
-/// Text typed this frame, for the seed's field while it has the focus.
+/// Text typed this frame, for the field with the focus.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Typed {
-    /// The characters typed (the window's text input), in order.
     pub text: String,
-    /// Backspace was pressed.
     pub backspace: bool,
 }
 
 /// What the main menu shows that its model does not hold.
 #[derive(Clone, Debug, Default)]
 pub struct MenuView {
-    /// The version line, bottom-right ([`shell::menu_text::version`]).
     pub version: String,
-    /// Text typed this frame.
     pub typed: Typed,
 }
 
 /// `.screen`'s scrim behind a plate over the world (pause, settings).
 const SCRIM: Color = Color::rgba(34, 37, 43, 140);
 
-/// The plate's border and padding (`.plate`).
+/// `.plate`'s border and padding.
 const BORDER: f32 = 2.0;
 const PAD_X: f32 = 28.0;
 const PAD_Y: f32 = 22.0;
@@ -77,22 +63,21 @@ const PAD_Y: f32 = 22.0;
 const CHOICE: f32 = 40.0;
 /// `.field`'s width.
 const FIELD_W: f32 = 230.0;
-/// A main button's height (21 px words, 9 px padding), a quiet one's (18 px, 6 px).
+/// 21 px words and 9 px padding; a quiet button 18 px and 6 px.
 const MAIN_H: f32 = 46.0;
 const QUIET_H: f32 = 36.0;
 
-/// A plate: gold-rimmed, its fill; returns the box inside its border and padding.
+/// Returns the box inside its border and padding.
 fn plate(ui: &mut Ui, r: Rect) -> Rect {
     ui.panel(r, PLATE, GOLD, BORDER, 4.0);
     r.inset_xy(PAD_X + BORDER, PAD_Y + BORDER)
 }
 
-/// A plate's outer size for an inner one.
 fn plate_size(inner: Vec2) -> Vec2 {
     inner + Vec2::new(2.0 * (PAD_X + BORDER), 2.0 * (PAD_Y + BORDER))
 }
 
-/// A selector over a list (the menus' dropdowns): returns the entry stepped to.
+/// The menus' dropdowns: a click on the left chevron steps back, anywhere else forward.
 fn selector(
     ui: &mut Ui,
     look: &UiLook,
@@ -123,7 +108,6 @@ fn selector(
             VAlign::Middle,
         );
     });
-    // The chevrons: back, then forward.
     let cy = field.center().y;
     let back = Vec2::new(field.right() - 44.0, cy);
     let fore = Vec2::new(field.right() - 18.0, cy);
@@ -171,31 +155,26 @@ fn selector(
     (step != 0).then(|| (index as i32 + step).rem_euclid(n as i32) as usize)
 }
 
-/// A pick's tiles' height, and the gap between them.
 const TILE_H: f32 = 34.0;
 const TILE_GAP: f32 = 6.0;
-/// A tile's name: its size, the least it is shrunk to to fit, its margin either side.
 const TILE_TEXT: f32 = 17.0;
 const TILE_TEXT_MIN: f32 = 11.0;
 const TILE_PAD: f32 = 8.0;
-/// The fleet's tiles a row, and the height of the "Ship" over them.
 const FLEET_COLUMNS: usize = 3;
+/// The "Ship" over the fleet's tiles.
 const FLEET_NAME_H: f32 = 30.0;
 
-/// The height of so many tiles, `columns` a row.
 fn tiles_h(n: usize, columns: usize) -> f32 {
     let rows = n.div_ceil(columns.max(1)).max(1) as f32;
     rows * TILE_H + (rows - 1.0) * TILE_GAP
 }
 
-/// The width of a tile, `columns` of them across `w`.
 fn tile_w(w: f32, columns: usize) -> f32 {
     let columns = columns.max(1);
     (w - (columns - 1) as f32 * TILE_GAP) / columns as f32
 }
 
-/// A tile's name on one line always: one wider than a tile `w` wide ("Trois-mâts barque") is
-/// set smaller.
+/// One line always: a name wider than its tile ("Trois-mâts barque") is set smaller.
 fn tile_words(ui: &mut Ui, look: &UiLook, name: &str, w: f32) -> TextStyle {
     let words = look.menu(TILE_TEXT).align(Align::Center);
     let room = w - 2.0 * TILE_PAD;
@@ -207,9 +186,7 @@ fn tile_words(ui: &mut Ui, look: &UiLook, name: &str, w: f32) -> TextStyle {
     }
 }
 
-/// A list shown whole, a tile an entry, `columns` a row, the one picked in boot red: a click
-/// picks an entry outright. Only the picked tile takes the focus (as `id`), so the keys pass
-/// the list in one step; on it, left and right step the pick as a selector's chevrons do.
+/// Only the picked tile takes the focus, so the keys pass the list in one step.
 fn tiles(
     ui: &mut Ui,
     look: &UiLook,
@@ -266,7 +243,7 @@ fn tiles(
     out
 }
 
-/// A choice's row: its name on the left, the rest for its control (right-aligned, `w` wide).
+/// Returns the box for its control, right-aligned, `w` wide.
 fn choice(ui: &mut Ui, look: &UiLook, row: Rect, name: &str, w: f32) -> Rect {
     ui.text_in(
         Rect::new(row.x, row.y, row.w - w - 8.0, row.h),
@@ -288,8 +265,7 @@ fn pick_selector(ui: &mut Ui, look: &UiLook, id: &str, rect: Rect, pick: &Pick) 
     )
 }
 
-/// The wordmark, top-left: the name, the boot-top's stripes and the tagline on its band.
-/// Where it stands, shadows apart: the window's first picture is it alone (`splash.rs`).
+/// Returns where it stands, shadows apart: the window's first picture is it alone (`splash.rs`).
 pub(crate) fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) -> Rect {
     let title = TextStyle::new(look.serif_bold, 84.0, PAPER).shadow(
         2.0,
@@ -319,7 +295,6 @@ pub(crate) fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) -> Rect {
     Rect::new(band.x, t.y, right - band.x, band.bottom() - t.y)
 }
 
-/// The seed's field: what is typed, or "random" greyed; typing goes in while it has focus.
 fn seed_field(ui: &mut Ui, look: &UiLook, rect: Rect, seed: &str, typed: &Typed) -> Option<String> {
     let id = Id::new("menu.seed");
     let r = ui.interact(id, rect, true);
@@ -363,9 +338,7 @@ fn seed_field(ui: &mut Ui, look: &UiLook, rect: Rect, seed: &str, typed: &Typed)
     None
 }
 
-/// The main menu: the wordmark top-left, the "Play vs bots" plate bottom-left with the
-/// custom match folded under it, the version bottom-right. Returns the presses and the
-/// fields changed this frame, in order, for [`MainMenu::input`].
+/// Returns this frame's presses and changed fields, in order, for [`MainMenu::input`].
 pub fn draw_main_menu(
     ui: &mut Ui,
     look: &UiLook,
@@ -377,8 +350,6 @@ pub fn draw_main_menu(
     let mut out = Vec::new();
     wordmark(ui, look, lang);
 
-    // The plate's height, top down: the title, the fleet whole, three choices, the fold, the
-    // custom match, the problem, two rows of buttons.
     let width = 460.0;
     let inner_w = width - 2.0 * (PAD_X + BORDER);
     let ships = menu.ships(lang);
@@ -424,7 +395,6 @@ pub fn draw_main_menu(
     y += title_h + 12.0;
     let mut col = Column::new(inner.x, y, inner.w, 0.0);
 
-    // The fleet, every ship at once.
     ui.text_in(
         col.next(FLEET_NAME_H),
         &lang.t("Ship"),
@@ -448,7 +418,7 @@ pub fn draw_main_menu(
     if let Some(at) = tiles(ui, look, "menu.tier", r, &tiers, n) {
         out.push(MenuInput::Tier(at));
     }
-    // .fold: a bare button, sand, lit on hover.
+    // .fold
     col.next(10.0);
     let fold_rect = col.next(fold_h);
     let fold = menu.fold(lang);
@@ -595,8 +565,7 @@ pub fn draw_main_menu(
     out
 }
 
-/// The pause over a scrim: "Paused", Resume, Settings, Menu, Quit, and the keys under them
-/// (`PauseMenu.uxml`). Back (Escape, a pad's B) is Resume.
+/// `PauseMenu.uxml`; Back (Escape, a pad's B) is Resume.
 pub fn draw_pause(
     ui: &mut Ui,
     look: &UiLook,
@@ -670,8 +639,7 @@ pub fn draw_pause(
     chosen
 }
 
-/// A text field: what is typed, or a placeholder greyed; typing goes in while it has focus.
-/// Returns the text as changed this frame.
+/// Returns the text as changed this frame; typing goes in while it has the focus.
 fn text_field(
     ui: &mut Ui,
     look: &UiLook,
@@ -713,7 +681,7 @@ fn text_field(
     (changed != text).then_some(changed)
 }
 
-/// The code picker (the Unity game's CodePicker): a box a letter, the one taking letters lit.
+/// The Unity game's CodePicker.
 fn code_slots(
     ui: &mut Ui,
     look: &UiLook,
@@ -762,13 +730,10 @@ fn code_slots(
 pub struct OnlineView {
     /// The name's rule, under its field.
     pub rule: String,
-    /// Text typed this frame.
     pub typed: Typed,
 }
 
-/// The Online screen (OnlineMenu.uxml) in the menu plate's place: the name and its rule, Quick
-/// game, Create a room, a room's code and Join, Rejoin where a room was dropped, the line, the
-/// server, Back. Returns the presses and the fields changed this frame, in order.
+/// OnlineMenu.uxml, in the menu plate's place.
 pub fn draw_online(
     ui: &mut Ui,
     look: &UiLook,
@@ -909,9 +874,7 @@ pub fn draw_online(
     out
 }
 
-/// A room (RoomScreen.uxml) over a scrim: "Your room", its code large and what it is for, its
-/// line, "Aboard · n of m" over a row a seat and a row a watcher, then Start, Watch without a
-/// seat and Leave room; beside it, its match (`draw_room_match`). Returns the press made.
+/// RoomScreen.uxml, its match beside it (`draw_room_match`).
 pub fn draw_room(
     ui: &mut Ui,
     look: &UiLook,
@@ -1073,13 +1036,11 @@ pub fn draw_room(
     chosen.or(chose.map(RoomInput::Choose))
 }
 
-/// The room's match plate's width, and the gap between it and the room's.
 const ROOM_MATCH_W: f32 = 440.0;
 const ROOM_GAP: f32 = 24.0;
 /// A read-only choice's line.
 const ROOM_LINE: f32 = 32.0;
 
-/// The room's match plate's outer size: the host's fields, or the choices' lines.
 fn room_match_size(lang: &Language, model: &RoomModel, menu: Option<&MainMenu>) -> Vec2 {
     let inner_w = ROOM_MATCH_W - 2.0 * (PAD_X + BORDER);
     let body = match menu {
@@ -1098,9 +1059,7 @@ fn room_match_size(lang: &Language, model: &RoomModel, menu: Option<&MainMenu>) 
     plate_size(Vec2::new(inner_w, 30.0 * 1.4 + 8.0 + body))
 }
 
-/// The room's match, a plate at `outer`: the offline menu's fields for the host to change
-/// (ship, seats, bots, pace, bonuses, time of day: no seed, no crowd), or what was chosen,
-/// a line a choice. Returns a field changed.
+/// The offline menu's fields (no seed, no crowd) for the host; a guest sees what was chosen.
 fn draw_room_match(
     ui: &mut Ui,
     look: &UiLook,
@@ -1185,8 +1144,7 @@ fn draw_room_match(
     out
 }
 
-/// The Keys page's titles (KeyBindings.Titles), in English: the key the language finds
-/// them by.
+/// KeyBindings.Titles, in English: the key the language finds them by.
 pub fn key_title(action: &str) -> &'static str {
     match action {
         "move_up" => "Forward",
@@ -1211,7 +1169,7 @@ fn setting_id(setting: Setting) -> Id {
     Id::new(&format!("settings.{setting:?}"))
 }
 
-/// One control's row (or, for a list with a hint, its row and the hint); returns its height.
+/// A list's hint goes under its row; returns the height taken.
 fn control_row(
     ui: &mut Ui,
     look: &UiLook,
@@ -1345,9 +1303,7 @@ fn control_row(
     }
 }
 
-/// The settings over a scrim: the tabs, the page's controls ([`SettingsMenu::controls`] for this
-/// frame), the language, "Reset to defaults" and Back. Returns the change made, for
-/// [`SettingsMenu::input`].
+/// `controls`: [`SettingsMenu::controls`] for this frame; returns for [`SettingsMenu::input`].
 pub fn draw_settings(
     ui: &mut Ui,
     look: &UiLook,
@@ -1409,7 +1365,7 @@ pub fn draw_settings(
     );
     y += title_h + 12.0;
 
-    // .tabs: the page up underlined in boot red, a gold rule under them all.
+    // .tabs
     ui.rect(
         Rect::new(inner.x, y + tab_h - 1.0, inner.w, 1.0),
         GOLD.fade(0.5),
@@ -1508,9 +1464,7 @@ pub fn draw_settings(
     out
 }
 
-/// The credits in the menu plate's place (`CreditsMenu.uxml`): the register scrolled by
-/// `scroll` (logical pixels, kept by the caller; up and down move it), and Back. Returns
-/// whether Back was pressed (or Escape, a pad's B).
+/// `CreditsMenu.uxml`; `scroll` in logical pixels, kept by the caller. True on Back.
 pub fn draw_credits(
     ui: &mut Ui,
     look: &UiLook,
@@ -1539,7 +1493,6 @@ pub fn draw_credits(
     let paragraph = TextStyle::new(look.serif, 16.0, PAPER);
     let row = TextStyle::new(look.serif, 15.0, PAPER.fade(0.8));
     let text_w = register.w - 16.0;
-    // Lay every line out once to know the register's height.
     let mut laid = Vec::with_capacity(lines.len());
     let mut total = 0.0f32;
     for (kind, text) in lines {
@@ -1593,21 +1546,18 @@ pub fn draw_credits(
     pressed || nav.back
 }
 
-/// A press while a replay is watched: its keys (Space, Escape) or its plate's buttons.
+/// By its keys (Space, Escape) or its plate's buttons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReplayPress {
-    /// Stand it still, or let it go on.
+    /// Toggles.
     Pause,
-    /// Step it at the next of its paces, then at its own again.
+    /// The next of its paces, then its own again.
     Pace,
-    /// Leave it.
     Leave,
 }
 
-/// A replays' row's height: its two lines, and its buttons beside them.
 const REPLAY_ROW: f32 = 64.0;
 
-/// The widget the replays' list opens on: the newest's Watch, or Back with none.
 pub fn replays_focus(rows: usize) -> Id {
     if rows > 0 {
         Id::new("replays.watch").with(0)
@@ -1616,9 +1566,7 @@ pub fn replays_focus(rows: usize) -> Id {
     }
 }
 
-/// The replays kept, newest first, each with Watch (greyed where it cannot be played) and
-/// Delete; and Back. The rows scroll by `scroll` (logical pixels, kept by the caller) and follow
-/// the focus. Returns the choice made (Escape, a pad's B, is Back).
+/// Newest first; `scroll` in logical pixels, kept by the caller, follows the focus.
 pub fn draw_replays(
     ui: &mut Ui,
     look: &UiLook,
@@ -1717,7 +1665,7 @@ pub fn draw_replays(
             }
         }
     });
-    // The row the arrows moved the focus to is scrolled into view (from the next frame).
+    // Scrolled into view from the next frame.
     if let Some(at) = focused {
         let top = at as f32 * REPLAY_ROW;
         if top < *scroll {
@@ -1745,27 +1693,22 @@ pub fn draw_replays(
     chosen
 }
 
-/// What a replay's plate says (the Unity game's ReplayPlate): where it stands of its length,
-/// whose eyes the view is in, who won once at the end of a match that ended, and its keys.
+/// The Unity game's ReplayPlate.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplayPlate {
     /// "01:02.3 / 03:10.0".
     pub clock: String,
-    /// "Through Bot 3's eyes"; "" for none.
     pub seat: String,
-    /// "Bot 3 won" at the end of a match that ended; "" before.
+    /// "" until the end of a match that ended.
     pub result: String,
-    /// "Space pause  ·  Q E seat  ·  Esc back".
     pub hints: String,
-    /// Its play button says Play (paused, or at the end) or Pause.
     pub play: String,
-    /// Its pace button says how many times its own pace it is stepped at: "1×", "2×", "4×".
+    /// "1×", "2×", "4×".
     pub pace: String,
 }
 
 impl ReplayPlate {
-    /// A replay's plate at a tick, seen through a seat's eyes, paused or not; Escape goes
-    /// back to the replays' list, or to the menu.
+    /// `to_list`: Escape goes back to the replays' list, not the menu.
     pub fn of(
         lang: &Language,
         keys: &KeyWords,
@@ -1832,8 +1775,6 @@ impl ReplayPlate {
     }
 }
 
-/// The replay's plate along the bottom of the view: its play / pause and back buttons, the
-/// clock, whose eyes, who won at the end, and the keys. Returns what was pressed on it.
 pub fn draw_replay_plate(
     ui: &mut Ui,
     look: &UiLook,
@@ -1873,7 +1814,6 @@ pub fn draw_replay_plate(
     {
         pressed = Some(ReplayPress::Leave);
     }
-    // The clock in the plate's middle, between the buttons at its ends.
     let middle = Rect::new(inner.x, inner.y, inner.w, QUIET_H);
     let clock = TextStyle::new(look.serif_bold, 20.0, PAPER).align(Align::Center);
     ui.text_in(middle, &plate.clock, &clock, VAlign::Middle);
@@ -1951,7 +1891,6 @@ mod tests {
         }
     }
 
-    /// A frame of the main menu at the reference size, its inputs.
     fn menu_frame(
         ctx: &mut UiContext,
         look: &UiLook,
@@ -1965,7 +1904,7 @@ mod tests {
         inputs
     }
 
-    /// Press and release the mouse at a point: the inputs of the release's frame.
+    /// The inputs of the release's frame.
     fn click(ctx: &mut UiContext, look: &UiLook, menu: &MainMenu, at: Vec2) -> Vec<MenuInput> {
         let over = |down| Input {
             mouse: Some(at),
@@ -1977,7 +1916,6 @@ mod tests {
         menu_frame(ctx, look, menu, over(false))
     }
 
-    /// The middle of the main menu's buttons: Play's row, then the quiet row's cells.
     fn play_and_quit() -> (Vec2, Vec2) {
         let inner_x = 64.0 + BORDER + PAD_X;
         let inner_w = 460.0 - 2.0 * (PAD_X + BORDER);
@@ -1992,8 +1930,6 @@ mod tests {
         )
     }
 
-    /// Every ship's and bots' tier's name, in every language, is one line on its tile, as
-    /// laid out in `tiles` (over the whole tile) at the size `tile_words` gives it.
     #[test]
     fn every_tiles_name_is_one_line() {
         let (mut ctx, look) = UiLook::context().expect("fonts");
@@ -2172,8 +2108,6 @@ mod tests {
         assert_eq!(click(&mut ctx, &look, &menu, at), [MenuInput::Tier(other)]);
     }
 
-    /// The room's match beside the room, on the screen whole: the host's fields (a tier
-    /// clicked is that choice), a guest's lines.
     #[test]
     fn the_rooms_match_is_the_hosts_to_change_and_the_guests_to_read() {
         use net::room_choices::RoomChoices;

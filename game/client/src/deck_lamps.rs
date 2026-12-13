@@ -1,6 +1,4 @@
-//! The lights on her open decks (C3's DeckLights): door lamps, sidelights and stern light, each a
-//! light of the open air (`LAYER_OPEN_AIR`, so the fog takes it, ADR 0035) and a glowing glass, lit
-//! as her pose and mains have it (ADR 0042). Lit within `deck_lights::REACH`; every glass glows.
+//! The lights on her open decks (C3's DeckLights), in the open air's layer (ADR 0035, 0042).
 
 use drawing::deck_light_places::{self, Kind, Light};
 use drawing::deck_lights::{self, DeckLights};
@@ -14,25 +12,25 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use std::f32::consts::PI;
 
-/// A door lamp's well glass, a globe this wide (metres): what glows of it.
+/// Metres: a door lamp's well glass, what glows of it.
 pub const GLASS_RADIUS: f32 = 0.07;
 
-/// Lights' ids from here up are her deck lights' (her lamps' are under, the panes' over).
+/// Her lamps' light ids are under, the panes' over.
 const FIRST_ID: u64 = 1 << 36;
 
-/// The kinds in the order their materials are kept.
+/// In the order their materials are kept.
 const KINDS: [Kind; 4] = [Kind::Door, Kind::Port, Kind::Starboard, Kind::Stern];
 
 fn glam(v: sim::Vec3) -> Vec3 {
     drawing::axes::point(v)
 }
 
-/// A light's colour: a lantern's glass's, or a door lamp's filament.
+/// A lantern's glass's, or a door lamp's filament.
 fn colour(kind: Kind) -> Vec3 {
     deck_lights::colour_of(kind).unwrap_or_else(|| kelvin(drawing::ship_lamps::KELVIN))
 }
 
-/// A light's body to draw: its boxes (ship space, unit cube scaled) and whether each glows.
+/// `place`: a unit cube scaled, in ship space.
 struct Body {
     light: usize,
     kind: Kind,
@@ -47,14 +45,13 @@ pub struct DeckLamps {
     bodies: Vec<Body>,
     cube: MeshHandle,
     globe: MeshHandle,
-    /// Per kind (KINDS' order): its glass unlit, on her emergency power, on her generator.
+    /// Per kind (KINDS' order): unlit, on her emergency power, on her generator.
     glass: [[MaterialHandle; 3]; 4],
-    /// Her lanterns' iron and their boards (white, tinted per kind).
     iron: MaterialHandle,
     boards: [MaterialHandle; 4],
 }
 
-/// The place of a box: its middle, the way its face looks (horizontal), its size.
+/// `facing` taken horizontal.
 fn boxed(middle: Vec3, facing: Vec3, size: Vec3) -> Mat4 {
     let z = Vec3::new(facing.x, 0.0, facing.z).normalize_or(Vec3::Z);
     let x = Vec3::Y.cross(z);
@@ -74,8 +71,6 @@ fn plain(r: &mut Renderer, colour: Vec3, roughness: f32, glow: Vec3) -> Material
 }
 
 impl DeckLamps {
-    /// Her deck lights where `deck_light_places` puts them for her layout, their bodies and
-    /// their glass's materials made.
     pub fn new(r: &mut Renderer, layout: &ShipLayout, railing_height: f64) -> DeckLamps {
         let placed = deck_light_places::all(layout, railing_height);
         let mut bodies = Vec::new();
@@ -147,13 +142,12 @@ impl DeckLamps {
         self.lights.placed().len()
     }
 
-    /// A tick of her match: which of them her power still lights (flickering as it drops).
+    /// Which her power still lights, flickering as it drops.
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
         self.lights.show(pose, Some(seconds));
     }
 
-    /// Her deck lights drawn, each on the piece of her it stands on (`piece`, by x along her),
-    /// its glass glowing as its power and her mains give (`lamps::mains_power`).
+    /// Each on the piece of her it stands on (`piece`, by x along her).
     pub fn drawn(&self, piece: impl Fn(f32) -> Mat4, mains: f32, items: &mut Vec<DrawItem>) {
         let kind_at = |kind: Kind| KINDS.iter().position(|&k| k == kind).unwrap_or(0);
         for body in &self.bodies {
@@ -178,8 +172,7 @@ impl DeckLamps {
         }
     }
 
-    /// Her deck lights burning now within `deck_lights::REACH` of the eye, as lights in the
-    /// world: a door's lamp a point, a lantern a spot across its arc; at her mains' share.
+    /// Those burning within `deck_lights::REACH` of the eye.
     pub fn lights(
         &self,
         piece: impl Fn(f32) -> Mat4,
@@ -239,8 +232,7 @@ impl DeckLamps {
     }
 }
 
-/// How bright a light's glass glows for so many lumens out of it, in nits: a door lamp's well
-/// glass its candelas over its disc, a lantern's pane over its face.
+/// Nits: candelas over a door lamp's disc, or over a lantern's pane.
 fn glass_nits(kind: Kind, lumens: f32) -> f32 {
     let area = if kind == Kind::Door {
         PI * GLASS_RADIUS * GLASS_RADIUS

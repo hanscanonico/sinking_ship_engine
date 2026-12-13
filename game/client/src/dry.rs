@@ -1,27 +1,23 @@
-//! Her hull as the boxes the sea is held off in (`shoal_render::DryBox`), so a dry room under her
-//! waterline shows no sea and a deckhouse gone under does: her shell cut into [`BOXES`] stretches,
-//! keel to sheer, each placed every frame by its piece of her, so the boxes part with her.
+//! Her hull as boxes the sea is held off in, placed by her pieces so they part with her.
 
 use drawing::hull_shape::HullShape;
 use glam::{Mat4, Vec3};
 use shoal_render::DryBox;
 use sim::ship_layout::ShipLayout;
 
-/// How many boxes her hull is cut into.
 pub const BOXES: usize = 12;
 
 /// Heights tried up each stretch of her for how wide she is.
 const HEIGHTS: usize = 8;
 
-/// Each box's middle and half-extents in her ship space.
+/// In her ship space.
 #[derive(Clone, Debug, Default)]
 pub struct DryHull {
     boxes: Vec<(Vec3, Vec3)>,
 }
 
 impl DryHull {
-    /// Her shell's boxes; none for a layout without a structure (her inside then holds the
-    /// sea off wherever it is nearest, as before).
+    /// None without a structure: her inside then holds the sea off wherever it is nearest.
     pub fn of(layout: &ShipLayout) -> DryHull {
         if layout.structure.is_none() {
             return DryHull::default();
@@ -74,8 +70,7 @@ impl DryHull {
         self.boxes.len()
     }
 
-    /// The boxes in the world this frame: `piece` the matrix of the piece of her an x along
-    /// her lies on.
+    /// `piece`: the matrix of the piece of her an x along her lies on.
     pub fn holds(&self, piece: impl Fn(f32) -> Mat4) -> Vec<DryBox> {
         self.boxes
             .iter()
@@ -101,8 +96,6 @@ mod tests {
         let hull = DryHull::of(&layout);
         assert_eq!(hull.count(), BOXES);
         let holds = hull.holds(|_| Mat4::IDENTITY);
-        // Her waterline amidships is in her; a point well off her side, or high over her
-        // decks, is not.
         let inside = |p: Vec3| {
             holds.iter().any(|h| {
                 let q = h.to_local.transform_point3(p);

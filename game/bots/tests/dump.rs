@@ -1,5 +1,4 @@
-//! A replay's moment dumped (`bots::dump`, `replay_check --dump-at`): moments read as the game's
-//! `--at` reads them, and shadow bots that think what the match's bots thought.
+//! A replay's moment dumped (`bots::dump`, `replay_check --dump-at`).
 
 use bots::dump::{self, moment, moments};
 use shoal_jobs::JobPool;
@@ -21,9 +20,7 @@ fn moments_read_as_the_games_at_or_by_tick() {
     assert!(moments("1:01..1:00", 15).is_err());
 }
 
-/// A match whose seat 0 stands idle and the rest are bots, played again from its log with a
-/// shadow bot beside every seat: each bot's shadow sends what was played, seat 0's does not;
-/// the match plays to the same digest, and its moment is JSON.
+/// Seat 0 idle, the rest bots: each bot's shadow sends what was played, seat 0's does not.
 #[test]
 fn shadow_bots_think_what_the_bots_played() {
     let ticks = 30 * 30;

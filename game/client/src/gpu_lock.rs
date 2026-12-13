@@ -1,12 +1,10 @@
-//! At most one GPU process at a time (ADR 0070): a dev build takes a lock that is machine-wide
-//! before it opens a window, so a second game, `looks.py` or a sub-agent's playtest fails at
-//! once instead of sharing the GPU. The OS drops the lock when the process ends, crash included.
+//! At most one GPU process at a time, by a machine-wide lock the OS drops at exit (ADR 0070).
 
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::Path;
 use std::sync::OnceLock;
 
-/// Held for the process's life: the lock goes with the handle.
+/// The lock goes with the handle.
 static HELD: OnceLock<File> = OnceLock::new();
 
 /// Takes the GPU, or ends the process (exit 3) naming who has it. `SHOAL_GPU_LOCK=0` skips it.
@@ -44,17 +42,14 @@ pub fn take() {
     }
 }
 
-/// Why the lock was not taken.
 #[derive(Debug)]
 enum Taken {
-    /// Someone holds it: what they wrote beside it.
+    /// What the holder wrote beside it.
     By(String),
-    /// It could not be tried.
     Unknown(std::io::Error),
 }
 
-/// Takes the lock at `lock` and writes `who` to `holder` (a locked file cannot be read on
-/// Windows, so who holds it is written beside it).
+/// `who` goes in a file beside: a locked file cannot be read on Windows.
 fn lock_at(lock: &Path, holder: &Path, who: &str) -> Result<File, Taken> {
     let file = OpenOptions::new()
         .create(true)

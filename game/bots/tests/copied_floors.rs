@@ -1,5 +1,4 @@
-//! Bots whose floors are copied from her decks' walk graph built once (ADR 0010) play the
-//! match bots that each built their own play, to the same digest.
+//! Bots on floors copied from one walk graph play as bots that built their own (ADR 0010).
 
 use shoal_jobs::JobPool;
 use sim::ai::bot_floors::BotFloors;
@@ -17,8 +16,7 @@ use sim::surfaces::Surfaces;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// A runner of a config's match whose bots each build her decks' walk graph of their own, as
-/// every bot did before ADR 0010: nothing kept for them in the stock but her decks' Surfaces.
+/// Each bot builds its own walk graph, as before ADR 0010.
 fn built_own(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> MatchRunner {
     let profile = Arc::new(
         BotProfile::for_tier(&config.data_root, &config.bot_tier)
@@ -54,7 +52,6 @@ fn built_own(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> MatchRun
     runner
 }
 
-/// A runner's match played for so many ticks or to its end: the tick it stopped at, and its digest.
 fn played(mut runner: MatchRunner, ticks: i32) -> String {
     runner.run(ticks);
     format!(
@@ -109,8 +106,7 @@ fn a_copy_is_the_graph_built_over_its_surfaces() {
             );
         }
 
-        // Every point of her floors, every half metre, in the same zone: her rooms' pieces
-        // and her doors' depths read alike.
+        // Every half metre of her floors in the same zone: rooms' pieces and doors' depths alike.
         let step = config.rules.step_height;
         let surfaces = surfaces.borrow();
         for platform in &config.ship.platforms {

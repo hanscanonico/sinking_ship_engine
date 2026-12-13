@@ -1,6 +1,4 @@
-//! Where a crowd's bots spend a tick (ADR 0015): each tick's two spreads (the seats' frames, then
-//! their looks at the snapshot) timed seat by seat, set against the CPU the seats took and its
-//! even split over the pool; then the heaviest ticks one by one.
+//! Where a crowd's bots spend a tick, seat by seat, against an even split (ADR 0015).
 //! ```sh
 //! cargo run --release -p bots --example profile -- titanic 128 --seconds 60
 //! ```
@@ -10,7 +8,6 @@ use sim::spread::{SeatSlot, Spread};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-/// One spread's figures: its wall time, the seats' CPU in all and the slowest seat's.
 #[derive(Clone, Copy, Default, Debug)]
 struct Pass {
     wall: f64,
@@ -18,7 +15,7 @@ struct Pass {
     slowest: f64,
 }
 
-/// A tick after the warm-up: its number, its wall time, its frames' pass and its looks'.
+/// Tick, wall time, frames' pass, looks' pass.
 type Row = (i32, f64, Pass, Pass);
 
 struct Timed {

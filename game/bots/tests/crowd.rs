@@ -1,5 +1,4 @@
-//! Crowd mode (ADR 0006): the Titanic played by 128 seats, each started on a deck of hers,
-//! clear of every other, the same crowd every time.
+//! Crowd mode (ADR 0006): 128 seats on the Titanic, each clear of every other, the same each time.
 
 use sim::crowd;
 

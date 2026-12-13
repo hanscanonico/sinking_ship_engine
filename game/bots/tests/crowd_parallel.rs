@@ -1,5 +1,4 @@
-//! A crowd plays the same on one worker or many (ADR 0015): a Titanic of 8 or 128 seats comes to
-//! one digest on a pool of 1 thread and on one of 18.
+//! A crowd plays the same on one worker or many (ADR 0015).
 
 use shoal_jobs::JobPool;
 use std::sync::Arc;
@@ -24,8 +23,7 @@ fn eight_bots_on_her_play_the_same_on_1_thread_or_18() {
     ignore = "128 bots for 45 s of match: run with --release"
 )]
 fn a_crowd_of_128_plays_the_same_on_1_thread_or_18() {
-    // Past her hit (10 to 40 s after the start), when her flooding's cells first come into
-    // every bot's floors and the bots share what they make of them.
+    // Past her hit (10 to 40 s in), when her flooding first comes into every bot's floors.
     let ticks = 30 * 45;
     assert_eq!(play(128, 1, ticks), play(128, 18, ticks));
 }

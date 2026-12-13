@@ -1,11 +1,9 @@
-//! A panic written down (`crash-<date-time>.txt`, logged; on the window's thread, told in a
-//! box), one caught by [`catching`] left to its catcher, and [`fatal`] for what is no bug: a
-//! file missing, a flag misspelt (ADR 0058).
+//! Panics written down as crash reports, and [`fatal`] for what is no bug (ADR 0058).
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
-/// The build: its version and its commit (`build.rs`).
+/// Version and commit (`build.rs`).
 pub fn build() -> String {
     format!(
         "{} ({})",
@@ -17,11 +15,9 @@ pub fn build() -> String {
 thread_local! {
     /// Inside [`catching`]: a panic here is its catcher's to tell.
     static CATCHING: Cell<bool> = const { Cell::new(false) };
-    /// The report the last panic on this thread was written to.
     static WRITTEN: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
 }
 
-/// The text a panic was raised with.
 pub fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
     payload
         .downcast_ref::<&str>()
@@ -30,7 +26,6 @@ pub fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "a panic with no message".into())
 }
 
-/// A crash report's name for a panic at this local time.
 fn report_name(at: shell::replays::Stamp) -> String {
     format!(
         "crash-{:04}-{:02}-{:02}_{:02}-{:02}-{:02}.txt",
@@ -38,7 +33,6 @@ fn report_name(at: shell::replays::Stamp) -> String {
     )
 }
 
-/// Writes a crash report into `folder`; its path, or none where it could not be written.
 fn write_report(folder: &Path, report: &str) -> Option<PathBuf> {
     std::fs::create_dir_all(folder).ok()?;
     let at = shell::replays::Stamp::of_unix(
@@ -57,7 +51,7 @@ fn write_report(folder: &Path, report: &str) -> Option<PathBuf> {
     Some(path)
 }
 
-/// Installs the panic hook, its reports written into `folder` (the settings folder).
+/// `folder`: the settings folder.
 pub fn install(folder: PathBuf) {
     std::panic::set_hook(Box::new(move |info| {
         let thread = std::thread::current();
@@ -91,15 +85,13 @@ pub fn install(folder: PathBuf) {
     }));
 }
 
-/// A panic caught: what it said, and the report it was written to (if the hook is in).
 #[derive(Clone, Debug)]
 pub struct Caught {
     pub text: String,
     pub report: Option<PathBuf>,
 }
 
-/// Runs `f`, catching a panic in it: the hook writes its report but leaves the telling to
-/// the caller.
+/// The hook writes the report but leaves the telling to the caller.
 pub fn catching<T>(f: impl FnOnce() -> T) -> Result<T, Caught> {
     let was = CATCHING.with(|c| c.replace(true));
     WRITTEN.with(|w| w.borrow_mut().take());
@@ -111,8 +103,7 @@ pub fn catching<T>(f: impl FnOnce() -> T) -> Result<T, Caught> {
     })
 }
 
-/// Tells the player: a message box in a build without `dev` (it has no console), on Windows.
-/// A dev build has its console: the log said it already.
+/// A message box where there is no console (Windows, no `dev`); else the log said it.
 pub fn tell(text: &str, error: bool) {
     #[cfg(all(windows, not(feature = "dev")))]
     message_box(text, error);
@@ -120,7 +111,7 @@ pub fn tell(text: &str, error: bool) {
     let _ = (text, error);
 }
 
-/// A problem that ends the run and is no bug: logged, told, and the process ends with 1.
+/// Ends the run on what is no bug: logged, told, exit 1.
 pub fn fatal(text: &str) -> ! {
     log::error!("{text}");
     tell(&format!("Last One Dry cannot go on:\n\n{text}"), true);

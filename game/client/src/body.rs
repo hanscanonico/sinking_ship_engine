@@ -1,6 +1,4 @@
-//! Her body as her drawing makes it (C1's ShipDrawing): shell, decks, houses, rooms, stairs, trim.
-//! The faces looking into her are drawn on `LAYER_INSIDE | LAYER_NO_SEA` (ADR 0004): lit by her
-//! lamps, not the sky, and never under the sea's face; one set of corners a stretch.
+//! Her body as C1's ShipDrawing makes it; faces into her kept from the sea (ADR 0004).
 
 use drawing::{MeshBuilder, ShipPaint};
 use glam::Mat4;
@@ -11,13 +9,11 @@ use shoal_render::{
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
-/// How long and how high a stretch of her is, in metres.
+/// Metres.
 const STRETCH_ALONG: f32 = 16.0;
 const STRETCH_UP: f32 = 6.0;
 
-/// Her faces, gathered on every core: all but what the model kit draws (`fitted`, `says`) —
-/// her stairs and their flights' side rails, her boats, vents, gear, the boxes her furniture,
-/// her open decks' fittings and her machinery stand in.
+/// All but what the model kit draws (`fitted`, `says`), gathered on every core.
 pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
     let says = says();
     drawing::bodywork::Bodywork::of(
@@ -35,15 +31,12 @@ pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
     .builder()
 }
 
-/// What her body leaves to the kit (`KitSays`): the kit has every family's models (the test below
-/// holds it to that), so her body is worked out before the kit is read, on threads of its own.
+/// The kit has every family (the test holds it to that), so this needs no kit read.
 pub fn says() -> drawing::kit_says::KitSays {
     drawing::kit_says::KitSays::of(Some(&drawing::fittings::EveryPart))
 }
 
-/// Her stretches uploaded, a draw item for each paint of each in its material of `materials`
-/// (`paints::ship_materials`, in `ShipPaint`'s order), placed by `pose`: her open faces in the open
-/// air, the faces looking into her inside and kept from the sea.
+/// `materials` from `paints::ship_materials`, in `ShipPaint`'s order.
 pub fn upload_painted(
     r: &mut Renderer,
     built: &MeshBuilder,
@@ -53,13 +46,10 @@ pub fn upload_painted(
     upload_chunked(r, &chunked(built), pose, materials)
 }
 
-/// A builder cut into the stretches it is drawn in, its open air's and its indoor's, ready to
-/// upload: the cutting and the levels of detail ([`chunked_with_levels`], ADR 0085) are the slow
-/// part of an upload, and may be done off the window thread.
+/// Cut into stretches, the slow part of an upload, so it can be done off the window thread.
 #[derive(Default)]
 pub struct Chunked(Vec<(Vec<Stretch>, u32)>);
 
-/// A stretch of her, and its paints' levels of detail where they are made already.
 struct Stretch {
     chunk: drawing::mesh_builder::Chunk,
     levels: Option<MeshLevels>,
@@ -78,7 +68,7 @@ impl Stretch {
             .collect()
     }
 
-    /// Uploaded, a mesh to each paint: the upload alone where its levels are made.
+    /// A mesh to each paint.
     fn upload(&self, r: &mut Renderer) -> Vec<MeshHandle> {
         match &self.levels {
             Some(levels) => r.add_mesh_parts_made(self.corners(), &self.parts(), levels),
@@ -87,7 +77,7 @@ impl Stretch {
     }
 }
 
-/// See [`Chunked`]: the cutting alone, each stretch's levels left to its upload.
+/// Each stretch's levels left to its upload.
 pub fn chunked(built: &MeshBuilder) -> Chunked {
     let parts = std::iter::once((built, LAYER_OPEN_AIR)).chain(
         built
@@ -112,9 +102,7 @@ pub fn chunked(built: &MeshBuilder) -> Chunked {
     )
 }
 
-/// [`chunked`], and each stretch's levels of detail made as a renderer making `making` makes
-/// them (`Renderer::lod_making`), the stretches shared out by `spread`: its upload is then the
-/// upload alone (ADR 0085).
+/// Levels made ahead as `Renderer::lod_making` would, so the upload is the upload alone (ADR 0085).
 pub fn chunked_with_levels(
     built: &MeshBuilder,
     making: LodMaking,
@@ -141,18 +129,15 @@ pub fn chunked_with_levels(
     cut
 }
 
-/// A [`Chunked`] uploaded a few stretches a frame ([`Uploading::step`]), so no one frame
-/// waits on the whole of a hull's upload.
+/// A few stretches a frame, so no one frame waits on the whole of a hull's upload.
 pub struct Uploading {
     chunked: Chunked,
     part: usize,
     chunk: usize,
-    /// What is uploaded so far.
     pub items: Vec<DrawItem>,
 }
 
-/// Its corners and their levels are freed on a thread of their own: a hull's piece is some
-/// hundreds of megabytes in thousands of lists, 22 ms to free for the Titanic's largest.
+/// Freed on a thread of its own: the Titanic's largest piece takes 22 ms to free.
 impl Drop for Uploading {
     fn drop(&mut self) {
         let chunked = std::mem::take(&mut self.chunked);
@@ -173,13 +158,11 @@ impl Uploading {
         }
     }
 
-    /// What is uploaded, taken: the items are left empty.
     pub fn take_items(&mut self) -> Vec<DrawItem> {
         std::mem::take(&mut self.items)
     }
 
-    /// Uploads stretches until about `budget` bytes of corners have gone up (always one at
-    /// the least); whether every stretch now has.
+    /// About `budget` bytes, at least one stretch; true once every stretch is up.
     pub fn step(
         &mut self,
         r: &mut Renderer,
@@ -214,7 +197,6 @@ impl Uploading {
     }
 }
 
-/// [`upload_painted`] of a builder already cut ([`chunked`]).
 pub fn upload_chunked(
     r: &mut Renderer,
     chunked: &Chunked,
@@ -239,8 +221,6 @@ mod tests {
     use super::*;
     use crate::kit::{models_dir, ModelKit};
 
-    /// The game's kit has every family her body leaves to it (`says`): read off the kit itself,
-    /// it says what her body is drawn by — her stairs and their side rails left to their models.
     #[test]
     fn her_body_leaves_to_the_kit_what_the_kit_has() {
         let kit = ModelKit::read(&models_dir()).expect("the models");
