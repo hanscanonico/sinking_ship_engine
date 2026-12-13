@@ -1,6 +1,4 @@
-//! The furniture of her rooms, on every box RoomFurniture says is a piece of it: its model
-//! (tools/models/furniture.py) scaled to the box, or drawn out in bays so nothing is stretched.
-//! The box is what a body is held off; the model only dresses it.
+//! Room furniture's models dress its boxes; the box, not the model, is what holds a body off.
 
 use crate::fittings::{stand_scaled, Coats, Fittings, Kit};
 use crate::furniture_kind::FurnitureKind;
@@ -33,14 +31,13 @@ pub const WASH_BASIN: &str = "wash_basin";
 pub const LINEN_SHELVES: &str = "linen_shelves";
 pub const BAKE_OVEN: &str = "bake_oven";
 
-/// The parts a kit must hold for her furniture to be drawn at all; the washrooms', the linen
-/// rooms' and the bakery's (tools/models/furnishings.py) only where it holds them.
+/// Needed at all; the washroom, linen and bakery parts (tools/models/furnishings.py) optional.
 const PARTS: [&str; 15] = [
     CLOTH, BARE, LEG, CARD_TABLE, DESK, MESS, SEAT, BENCH_END, SETTEE, ARMCHAIR, COUNTER, RANGE,
     CRATE, APPARATUS, BERTH,
 ];
 
-/// The box each part is made to: long (its X), deep (its Y) and high (tools/models/furniture.py).
+/// Long (its X), deep (its Y) and high, as tools/models/furniture.py makes each part.
 pub const CLOTH_BOX: GVec3 = GVec3::new(0.8, 0.8, 0.72);
 pub const CARD_TABLE_BOX: GVec3 = GVec3::new(0.9, 0.9, 0.75);
 pub const DESK_BOX: GVec3 = GVec3::new(1.2, 0.65, 0.76);
@@ -63,34 +60,28 @@ pub const BERTH_BOX: GVec3 = GVec3::new(
     room_furniture::BERTH_RISE as f32,
 );
 
-/// The cloth's top and its hem over the floor as made, and a leg's height as made.
+/// As made: the cloth's hem over the floor, and a leg's height.
 pub const CLOTH_HEM: f32 = 0.15;
 pub const LEG_MADE: f32 = 0.16;
 
-/// How far a laid table's cloth falls from its top; how thick a mess table's bare board is.
 pub(crate) const DROP: f32 = 0.16;
 pub(crate) const BOARD: f32 = 0.045;
 
-/// Whether a room's tables are laid with a cloth (`Says::Laid`: where passengers dine or sit)
-/// rather than bare boards.
+/// Where passengers dine or sit (`Says::Laid`); else bare boards.
 pub fn laid(room: &ShipRoom) -> bool {
     crate::room_kinds::says(&room.name, crate::room_kinds::Says::Laid)
 }
 
-/// A table's legs: how far in from its cloth's corners, how thick, and how far apart along a
-/// long one at most.
 pub(crate) const LEG_INSET: f64 = 0.05;
 pub(crate) const LEG_SIDE: f64 = 0.06;
 pub(crate) const LEG_SPAN: f64 = 2.0;
 
-/// A bench's standards: how far in from its ends and how far apart at most.
 pub(crate) const END_IN: f64 = 0.05;
 pub(crate) const END_SPAN: f64 = 1.8;
 
-/// A laid table's cloth in white damask (Finish::Damask), where the model has plain linen.
+/// The model has plain linen.
 pub(crate) const DAMASKED: [(Finish, Finish); 1] = [(Finish::Linen, Finish::Damask)];
 
-/// One part set down: which, where, in what covering, for which piece.
 #[derive(Clone, Debug)]
 pub struct Placed<'a> {
     pub part: &'static str,
@@ -104,7 +95,7 @@ pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
 
-/// The box a kind's model is made to (`*_BOX`), or one bay of it for a piece drawn in bays.
+/// One bay's box for a piece drawn in bays.
 pub fn made(kind: FurnitureKind) -> GVec3 {
     match kind {
         FurnitureKind::Table => CLOTH_BOX,
@@ -147,8 +138,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// The boxes drawn as furniture, by their index among her blockers: those ShipDrawing leaves
-/// to these models.
+/// What ShipDrawing leaves to these models, by index among her blockers.
 pub fn furnished(layout: &ShipLayout) -> Vec<bool> {
     let mut found = vec![false; layout.blockers.len()];
     for piece in room_furniture::of(layout) {
@@ -157,7 +147,6 @@ pub fn furnished(layout: &ShipLayout) -> Vec<bool> {
     found
 }
 
-/// Every part the furniture of a layout is drawn in, each with its place.
 pub fn placements(layout: &ShipLayout) -> Vec<Placed<'_>> {
     let mut placed = Vec::new();
     for piece in room_furniture::of(layout) {
@@ -198,8 +187,7 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
     let whole = GVec3::new(length, depth, height);
     match piece.kind {
         FurnitureKind::Table => {
-            // Its top: the cloth as made from its hem up, drawn down to so deep a fall, or a
-            // bare board (made BOARD thick under the cloth's top) as thick.
+            // The cloth as made from its hem up, or a bare board made BOARD thick under its top.
             let bare = !laid(piece.room);
             let top = (if bare { BOARD } else { DROP }).min(height * 0.5);
             let made = if bare { BOARD } else { CLOTH_BOX.z - CLOTH_HEM };
@@ -322,8 +310,7 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
     }
 }
 
-/// A place on her plan, a height and the piece's two ways, its model's front out of the way
-/// given; turned, never mirrored, so a piece's ends are its model's.
+/// Turned, never mirrored, so a piece's ends are its model's.
 fn at_place(middle: Vec2, bottom: f64, along: Vec2, outward: Vec2, scale: GVec3) -> Mat4 {
     let at = crate::axes::point_of(middle.x, bottom, middle.y);
     let across = crate::axes::point_of(along.x, 0.0, along.y);
@@ -336,8 +323,7 @@ fn at_place(middle: Vec2, bottom: f64, along: Vec2, outward: Vec2, scale: GVec3)
     }
 }
 
-/// The middles of a table's legs over an area, so thick: one at each corner, and a pair more
-/// every span along a long one (FurnitureDressing._posts).
+/// One at each corner and a pair more every span along a long one (FurnitureDressing._posts).
 pub fn posts(area: Rect2, side: f64, span: f64) -> Vec<Vec2> {
     let inner = area.grow(-side * 0.5);
     let along_x = inner.size.x >= inner.size.y;

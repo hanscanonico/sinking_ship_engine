@@ -1,10 +1,7 @@
-//! A critically damped spring: a value drawn after a target as fast as it can come without
-//! passing it. Stepped by its exact solution, so it hangs on the seconds gone, never the frame
-//! rate; a target moved mid-way is taken up from where it is and how fast it goes.
+//! A critically damped spring, stepped by its exact solution: never hangs on the frame rate.
 
 use std::ops::{Add, Mul, Sub};
 
-/// What a spring can draw: a number, or a vector of them.
 pub(crate) trait Springy:
     Copy + Default + Add<Output = Self> + Sub<Output = Self> + Mul<f32, Output = Self>
 {
@@ -15,11 +12,10 @@ impl<T> Springy for T where
 {
 }
 
-/// How many of its own `1 / omega`s a spring takes to come within 4% of a target from rest:
-/// a spring of `omega = SETTLE / seconds` is there, to the eye, in those seconds.
+/// Its own `1 / omega`s a spring takes to come within 4% of a target from rest.
 pub(crate) const SETTLE: f32 = 5.0;
 
-/// Where a value is and how fast it goes, a second.
+/// `rate` a second.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Spring<T> {
     pub value: T,
@@ -27,7 +23,6 @@ pub(crate) struct Spring<T> {
 }
 
 impl<T: Springy> Spring<T> {
-    /// At rest at a value.
     pub fn at(value: T) -> Spring<T> {
         Spring {
             value,
@@ -35,8 +30,7 @@ impl<T: Springy> Spring<T> {
         }
     }
 
-    /// Drawn on so many seconds after a target, at a stiffness (`omega`, a second; the larger,
-    /// the quicker): the value where it is then, and its rate.
+    /// `omega` a second, the larger the quicker.
     pub fn step(&mut self, target: T, omega: f32, seconds: f32) -> T {
         if seconds <= 0.0 || omega <= 0.0 {
             return self.value;
@@ -51,7 +45,6 @@ impl<T: Springy> Spring<T> {
     }
 }
 
-/// The stiffness that brings a spring in, to the eye, in so many seconds.
 pub fn omega(seconds: f32) -> f32 {
     SETTLE / seconds.max(1e-3)
 }
@@ -74,7 +67,6 @@ mod tests {
             assert!((many.rate - one.rate).abs() < 1e-4, "{steps} steps");
         }
 
-        // A vector the same, moving when it starts.
         let start = Spring {
             value: Vec3::new(1.0, -2.0, 0.5),
             rate: Vec3::new(-3.0, 4.0, 0.0),
@@ -101,7 +93,7 @@ mod tests {
             last = now;
         }
 
-        // Slower off the mark than a straight line over the same 0.2 s, and there by its end.
+        // Slower off the mark than a straight line over the same 0.2 s.
         assert!(first.unwrap() < (1.0 / 60.0) / 0.2);
         let mut spring = Spring::at(0.0f32);
         spring.step(1.0, omega, 0.2);

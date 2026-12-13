@@ -1,21 +1,19 @@
-//! How one seat's figure is drawn, so no two of its 1912 people are alike: body, clothes by
-//! class, skin, hair and the seat's colour, all from the seat alone and none of it the sim's.
-//! A tinted part is woven about GREY (ADR 0003); colours are `Vec4` rgba in gamma space.
+//! Each seat's figure, from the seat alone and none of it the sim's; colours rgba in gamma space.
 
 use crate::maths::{gamma, lerp_colour, linear};
 use glam::Vec4;
 
-/// The linear grey a tinted part's map is written about.
+/// The linear grey a tinted part's map is written about (ADR 0003).
 pub(crate) const GREY: f32 = 0.5;
 
 pub(crate) const SKIN_SLOT: &str = "Skin";
 
-/// The figures, by their files' names (`assets/figures/NAME.glb`), in this order.
+/// By file name, `assets/figures/NAME.glb`, in this order.
 pub const FIGURES: [&str; 7] = [
     "person", "woman", "stout", "slight", "broad", "fuller", "slender",
 ];
 
-/// How many seats there are before a look comes round again: as many as a ship has at most.
+/// Seats before a look comes round again: as many as a ship has at most.
 pub const ROUND: i32 = 16;
 
 pub(crate) const MAN: usize = 0;
@@ -26,45 +24,36 @@ pub(crate) const BROAD: usize = 4;
 pub(crate) const FULLER: usize = 5;
 pub(crate) const SLENDER: usize = 6;
 
-/// What a thinned mesh's name ends on (`SeatFigure.Far`): PART_LOD1 is PART with fewer faces.
+/// Unity's `SeatFigure.Far`: PART_LOD1 is PART with fewer faces.
 pub const FAR: &str = "_LOD1";
 
-/// Whether a figure of FIGURES is a woman's: the woman, the fuller or the slender one.
 pub fn woman_of(figure: usize) -> bool {
     figure == WOMAN || figure == FULLER || figure == SLENDER
 }
 
-/// The sets of clothes a man may wear, by their mesh's name in his file.
 pub(crate) const OUTFITS: [&str; 3] = ["Hand", "Jacket", "Suit"];
 
-/// What each of a man's outfits is buttoned up with, each a mesh named for its outfit and the
-/// piece (HandFront, SuitCollar).
+/// Each a mesh named for its outfit and the piece (HandFront, SuitCollar).
 pub(crate) const PIECES: [&str; 6] = ["Front", "Band", "Collar", "Tie", "Waistcoat", "Cuffs"];
 
-/// What a first-class man wears where another wears a flat cap.
 pub const BOWLER: &str = "Bowler";
 
-/// The hand's shirt and trousers again with the shirt cut away where a waistcoat covers it.
+/// The hand's shirt cut away where a waistcoat covers it.
 pub(crate) const VESTED: &str = "Vested";
 
-/// A woman's: her blouse, and the long skirt made for it.
 pub const BLOUSE: &str = "Blouse";
 pub const SKIRT: &str = "Skirt";
 
-/// A bald man's head of hair: no mesh at all, under a cap or not.
+/// No mesh at all, under a cap or not.
 pub const BALD: &str = "Bald";
 
-/// A man's heads of hair, each a mesh of his file (and the same again cut under a cap, CAPPED).
 pub(crate) const HAIR_STYLES: [&str; 4] = ["Hair", "HairCrop", "HairSlick", BALD];
 
-/// What hair under a cap is cut to: the same hair less what the cap covers.
 pub const CAPPED: &str = "Capped";
 
-/// A man's moustache: hair cards over his upper lip, a mesh of his file.
 pub const MOUSTACHE: &str = "Moustache";
 
-/// The faces a figure may take, each a blend shape (morph) on its body, in groups of which a
-/// seat takes one or none: its jaw, its nose, its cheeks, and a chin out or not.
+/// Blend shapes on the body, in groups of which a seat takes one or none.
 pub const FACES: [&[&str]; 4] = [
     &["JawWide", "JawNarrow"],
     &["NoseLong", "NoseBroad", "NoseSmall"],
@@ -72,13 +61,11 @@ pub const FACES: [&[&str]; 4] = [
     &["ChinOut"],
 ];
 
-/// How far a seat's face goes toward each shape it takes, of the whole target's.
+/// Share of the whole target a face goes toward each shape it takes.
 pub const FACE_WEIGHT: f32 = 0.6;
 
-/// Each seat's head of hair (HAIR_STYLES), by seat, a man's.
 const HEADS: [usize; 16] = [2, 0, 1, 0, 0, 3, 1, 2, 0, 3, 2, 0, 3, 0, 0, 1];
 
-/// Which men wear a moustache, by seat as HEADS.
 const WHISKERED: [bool; 16] = [
     true, false, true, false, false, true, true, false, true, true, true, false, true, true, false,
     false,
@@ -88,7 +75,6 @@ const fn rgb(r: f32, g: f32, b: f32) -> Vec4 {
     Vec4::new(r, g, b, 1.0)
 }
 
-/// The seats' colours, each a dye of the time.
 pub(crate) const COLOURS: [Vec4; 8] = [
     rgb(0.55, 0.16, 0.12),
     rgb(0.13, 0.25, 0.45),
@@ -100,7 +86,6 @@ pub(crate) const COLOURS: [Vec4; 8] = [
     rgb(0.50, 0.50, 0.48),
 ];
 
-/// Who each of sixteen seats is, in FIGURES' order.
 const WHO: [usize; 16] = [
     MAN, WOMAN, STOUT, SLIGHT, SLENDER, BROAD, MAN, STOUT, FULLER, SLIGHT, BROAD, WOMAN, STOUT,
     SLIGHT, SLENDER, MAN,
@@ -124,7 +109,6 @@ const TROUSERS: [Vec4; 4] = [
     rgb(0.30, 0.27, 0.22),
 ];
 
-/// A shirt under a jacket: bleached cotton, unbleached, a blue-grey flannel, a twill's grey.
 const SHIRTS: [Vec4; 4] = [
     rgb(0.80, 0.79, 0.75),
     rgb(0.74, 0.69, 0.58),
@@ -132,7 +116,6 @@ const SHIRTS: [Vec4; 4] = [
     rgb(0.62, 0.61, 0.58),
 ];
 
-/// A woman's hat: black felt, a brown, a navy, a dove grey.
 const FELTS: [Vec4; 4] = [
     rgb(0.06, 0.055, 0.05),
     rgb(0.22, 0.15, 0.10),
@@ -140,7 +123,6 @@ const FELTS: [Vec4; 4] = [
     rgb(0.40, 0.39, 0.37),
 ];
 
-/// A working man's waistcoat: a brown, a charcoal, a navy, a moleskin.
 const WAISTCOATS: [Vec4; 4] = [
     rgb(0.22, 0.15, 0.10),
     rgb(0.20, 0.20, 0.21),
@@ -148,7 +130,6 @@ const WAISTCOATS: [Vec4; 4] = [
     rgb(0.30, 0.26, 0.20),
 ];
 
-/// A second-class man's tie: a maroon, a navy, a black, a bottle green.
 const TIES: [Vec4; 4] = [
     rgb(0.20, 0.05, 0.06),
     rgb(0.06, 0.08, 0.18),
@@ -159,65 +140,45 @@ const TIES: [Vec4; 4] = [
 const SKINS: [i32; 8] = [1, 2, 0, 0, 1, 2, 1, 0];
 const CAPS: [bool; 8] = [true, true, false, false, false, true, true, true];
 
-/// Which of the hands wear a waistcoat over the shirt; the others braces.
 const VESTS: [bool; 8] = [true, false, false, false, false, false, true, false];
 
-/// How tall each stands, as a share of the sim's body (1.70 m to the crown).
+/// Share of the sim's body (1.70 m to the crown).
 const HEIGHTS: [f32; 8] = [1.0, 0.975, 0.99, 0.965, 1.0, 0.98, 0.97, 0.99];
 const WOMENS: [f32; 8] = [0.94, 0.93, 0.955, 0.945, 0.935, 0.95, 0.94, 0.93];
 
-/// How one seat's figure is drawn.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FigureLook {
-    /// Which of FIGURES it is, and whether that is a woman.
     pub figure: usize,
     pub is_woman: bool,
-
-    /// The mesh of its clothes, and of what is on its feet.
     pub outfit: &'static str,
     pub feet: &'static str,
-
-    /// Whether a man wears a flat cap or a bowler, or a woman a hat.
     pub cap: bool,
     pub braces: bool,
-
-    /// Whether a hand wears a waistcoat over his shirt (in place of braces showing).
     pub waistcoat: bool,
-
-    /// Which skin of the kit's: 0 young, 1 grown, 2 old a man's, and 3 to 5 a woman's the same.
+    /// 0 young, 1 grown, 2 old a man's; 3 to 5 a woman's the same.
     pub skin: i32,
     pub hair: Vec4,
-
-    /// The seat's colour as its coat, its shirt or her blouse has it, its trousers' or her
-    /// skirt's, its boots' and its cap's or her hat's.
+    /// Coat or blouse, trousers or skirt, shirt, boots, and cap or hat.
     pub upper: Vec4,
     pub lower: Vec4,
     pub shirt: Vec4,
     pub leather: Vec4,
     pub cloth: Vec4,
-
-    /// A hand's waistcoat's wool, and a man's tie's silk.
     pub vest: Vec4,
     pub tie: Vec4,
-
-    /// How tall it stands, as a share of the sim's body: nobody is taller than that.
+    /// Share of the sim's body: nobody is taller than that.
     pub height: f32,
-
-    /// Its head of hair, of HAIR_STYLES (a woman's is always her hair put up, "Hair").
+    /// A woman's is always her hair put up, "Hair".
     pub hair_style: &'static str,
-
-    /// Whether a man wears a moustache.
     pub moustached: bool,
-
-    /// Which shape of each group of FACES its face takes: its index there, or -1 for none.
+    /// Index in each group of FACES, or -1 for none.
     jaw: i32,
     nose: i32,
     cheeks: i32,
     chin: i32,
 }
 
-/// What a material slot of a figure is made of, for how it is lit (ADR 0039): skin, hair, an
-/// eye, a cloth's weave, or plain (leather, horn, anything else, lit as the standard).
+/// How a figure's material slot is lit (ADR 0039); Plain is lit as the standard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Matter {
     Skin,
@@ -231,8 +192,7 @@ pub enum Matter {
     Plain,
 }
 
-/// What a material slot is made of, by its name as `FigureLook::tint` reads it (the word after
-/// the dot): the same on every figure and every seat.
+/// By the word after the dot, as `FigureLook::tint` reads it; the same on every seat.
 pub fn matter_of(slot: &str) -> Matter {
     let part = match slot.find('.') {
         Some(dot) => &slot[dot + 1..],
@@ -242,10 +202,7 @@ pub fn matter_of(slot: &str) -> Matter {
         SKIN_SLOT => Matter::Skin,
         "Eyes" => Matter::Eye,
         "Hair" | "HairUp" | "HairCrop" | "HairSlick" | "Brows" | MOUSTACHE => Matter::Hair,
-        // A coat, a jacket's or a suit's, a hand's trousers, a waistcoat, a walking skirt and a
-        // flat cap of tweed: woollen cloth.
         "Coat" | "Trousers" | "Skirt" | "Waistcoat" | "Cap" => Matter::Wool,
-        // Shirts and a blouse's bodice, the braces' webbing, lisle stockings.
         "Shirt" | "Bodice" | "Braces" | "Stockings" => Matter::Cotton,
         "Collar" => Matter::Linen,
         "Tie" | "Ribbon" | "Hatband" => Matter::Silk,
@@ -282,7 +239,6 @@ impl FigureLook {
         let hair = HAIRS[at];
 
         // Cloth takes a dye duller than paint: the seat's colour drawn toward its own grey.
-        // A suit is that as a dark cloth has it, and of one piece.
         let dye = lerp_colour(COLOURS[at], Vec4::ONE * grayscale(COLOURS[at]), 0.3) * 0.8;
         let upper = if suit { dye * 0.55 } else { dye };
         let lower = if suit {
@@ -319,8 +275,6 @@ impl FigureLook {
         };
         let moustached = !is_woman && WHISKERED[round as usize];
 
-        // A face of its own from the seat alone, as its clothes are: a jaw, a nose, cheeks and
-        // a chin, each in turn.
         FigureLook {
             figure,
             is_woman,
@@ -348,8 +302,6 @@ impl FigureLook {
         }
     }
 
-    /// The mesh of its outfit a figure is drawn in: its outfit, or a hand's in a waistcoat cut
-    /// for it.
     pub fn dressed(&self) -> String {
         if self.waistcoat {
             format!("{}{}", self.outfit, VESTED)
@@ -358,8 +310,6 @@ impl FigureLook {
         }
     }
 
-    /// How far its face goes toward a blend shape of FACES, 0 to 1: none for one it does not
-    /// take.
     pub fn face(&self, shape: &str) -> f32 {
         let taken = [self.jaw, self.nose, self.cheeks, self.chin];
         for (group, shapes) in FACES.iter().enumerate() {
@@ -375,7 +325,7 @@ impl FigureLook {
         0.0
     }
 
-    /// Whether a mesh of its figure's file, by its name less any _LOD1, is worn by it.
+    /// By the mesh's name less any _LOD1.
     pub fn wears(&self, part: &str) -> bool {
         let suit = self.outfit == "Suit";
         let hair = if self.cap {
@@ -396,8 +346,6 @@ impl FigureLook {
             || self.is_piece(part)
     }
 
-    /// Whether a mesh is one of the pieces its outfit is buttoned up with (PIECES): a hand's
-    /// waistcoat only on a hand who wears one.
     pub(crate) fn is_piece(&self, part: &str) -> bool {
         if self.is_woman || !part.starts_with(self.outfit) || part.len() == self.outfit.len() {
             return false;
@@ -407,15 +355,13 @@ impl FigureLook {
         PIECES.contains(&piece) && (piece != "Waistcoat" || self.outfit != "Hand" || self.waistcoat)
     }
 
-    /// Whether a mesh of its figure is drawn on its own arms before its eyes (FirstPersonArms):
-    /// its body, its outfit and the cuffs at its sleeves; nothing at its neck or on its chest.
+    /// Drawn on its own arms before its eyes (FirstPersonArms): nothing at its neck or chest.
     pub fn on_arms(&self, part: &str) -> bool {
         part == "Body"
             || part == self.dressed()
             || (part == format!("{}Cuffs", self.outfit) && self.is_piece(part))
     }
 
-    /// The first word of a material slot's name: the set whose material it is drawn in.
     pub fn set_of(slot: &str) -> &str {
         match slot.find('.') {
             Some(dot) => &slot[..dot],
@@ -423,8 +369,7 @@ impl FigureLook {
         }
     }
 
-    /// What a material slot of the person's is tinted with on this figure (its base colour's
-    /// factor): white for a slot drawn in its own colours.
+    /// Its base colour's factor: white for a slot drawn in its own colours.
     pub fn tint(&self, slot: &str) -> Vec4 {
         let part = match slot.find('.') {
             Some(dot) => &slot[dot + 1..],
@@ -444,34 +389,29 @@ impl FigureLook {
             }
             "Cap" | "Hat" => Self::over(self.cloth),
             "Ribbon" => {
-                // A plain silk with no weave of its own: the colour itself, a shade under the seat's.
+                // No weave of its own, so drawn plain: the colour itself, not a tint over GREY.
                 let ribbon = self.upper * 0.8;
                 Vec4::new(ribbon.x, ribbon.y, ribbon.z, 1.0)
             }
-            // Black lisle, drawn plain: the colour itself.
             "Stockings" => rgb(0.035, 0.032, 0.032),
             "Waistcoat" => Self::over(self.vest),
             "Bowler" => Self::over(self.cloth),
-            // Starched linen, drawn plain: the colour itself, a white a little off.
             "Collar" => rgb(0.80, 0.79, 0.76),
             "Tie" => self.tie,
             "Hatband" => rgb(0.02, 0.02, 0.02),
-            // Horn and bone, drawn plain.
             "Buttons" => rgb(0.06, 0.05, 0.04),
             "Braces" => rgb(0.16, 0.11, 0.07),
             _ => Vec4::ONE,
         }
     }
 
-    /// The tint that brings a map written about the grey to a colour.
+    /// The tint that brings a map written about GREY to a colour.
     pub fn over(wanted: Vec4) -> Vec4 {
         let lin = linear(wanted);
         let tint = gamma(Vec4::new(lin.x / GREY, lin.y / GREY, lin.z / GREY, 1.0));
         Vec4::new(tint.x, tint.y, tint.z, 1.0)
     }
 
-    /// The parts of a figure's file it wears, of its meshes' names: each PART kept when
-    /// `wears` says, near (PART) and far (PART_LOD1, where it has one) alike.
     pub fn worn<'a>(&self, meshes: impl IntoIterator<Item = &'a str>) -> Vec<&'a str> {
         meshes
             .into_iter()
@@ -479,8 +419,7 @@ impl FigureLook {
             .collect()
     }
 
-    /// Every blend shape of its body with the weight its face takes it at, 0 to 1 (Unity set
-    /// it times a hundred): one per shape of FACES.
+    /// Weights 0 to 1 (Unity set them times a hundred).
     pub fn morphs(&self) -> Vec<(&'static str, f32)> {
         FACES
             .iter()
@@ -502,9 +441,6 @@ mod tests {
         assert!((tint.z - linear(wanted).z).abs() < 1e-4);
     }
 
-    /// Every slot of the figures' files (`assets/figures/*.glb`, their materials' names) made
-    /// of what it is: the skin, the eyes, every head of hair, brows and moustache, and every
-    /// piece of clothing a weave; only leather and horn plain.
     #[test]
     fn each_slot_is_made_of_its_matter() {
         let slots = [

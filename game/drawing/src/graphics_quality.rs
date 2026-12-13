@@ -1,8 +1,5 @@
-//! How much a frame of the look may cost: one of three presets on the settings' Graphics page.
-//! High is the look as tuned and the default; Medium and Low turn the costliest parts off and
-//! lower the render scale. All keep the anti-aliasing (ADR 0037). Presentation only.
+//! The Graphics page's three presets; every one keeps the anti-aliasing (ADR 0037).
 
-/// A preset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Preset {
     Low,
@@ -10,7 +7,7 @@ pub enum Preset {
     High,
 }
 
-/// A part of the look a preset may turn off (HDRP's FrameSettingsField, those governed).
+/// HDRP's FrameSettingsField, those a preset governs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Part {
     Ssgi,
@@ -23,18 +20,15 @@ pub enum Part {
     Bloom,
 }
 
-/// The render scales the settings offer, a share of the window's pixels across and down.
+/// A share of the window's pixels across and down.
 pub const SCALE_MIN: f32 = 0.5;
 pub const SCALE_MAX: f32 = 1.0;
 
-/// The preset a player who has not chosen one gets.
 pub const AUTOMATIC: Preset = Preset::High;
 
-/// How often the frame-rate readout says the frame rate again, in seconds.
+/// Seconds between the frame-rate readout's updates.
 pub const FPS_EVERY: f32 = 0.5;
 
-/// A preset's knobs: what the settings call it and say it changes, the parts of the look it turns
-/// off, its render scale and whether its frame is anti-aliased.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
     pub name: &'static str,
@@ -44,7 +38,6 @@ pub struct Row {
     pub antialias: bool,
 }
 
-/// Every preset's knobs, in the order of Preset.
 pub const ROWS: [Row; 3] = [
     Row {
         name: "Low",
@@ -78,12 +71,11 @@ pub const ROWS: [Row; 3] = [
     },
 ];
 
-/// Every part of the look any preset turns off.
+/// Low turns off every part any preset does.
 pub fn governed() -> &'static [Part] {
     ROWS[Preset::Low as usize].off
 }
 
-/// A preset by its number, held to the ones there are.
 pub fn of(chosen: i32) -> Preset {
     match chosen.clamp(Preset::Low as i32, Preset::High as i32) {
         0 => Preset::Low,
@@ -92,25 +84,21 @@ pub fn of(chosen: i32) -> Preset {
     }
 }
 
-/// A preset's row.
 pub fn row(preset: Preset) -> &'static Row {
     &ROWS[preset as usize]
 }
 
-/// Whether a preset turns a part of the look off.
 pub fn turns_off(preset: Preset, part: Part) -> bool {
     row(preset).off.contains(&part)
 }
 
-/// A render scale held to the ones offered, to the nearest 5 %.
+/// To the nearest 5 %, half to even as C#'s Math.Round.
 pub fn scale(scale: f32) -> f32 {
     let held = scale.clamp(SCALE_MIN, SCALE_MAX);
-    // C#'s Math.Round: half to even.
     (held * 20.0).round_ties_even() / 20.0
 }
 
-/// What is put on the eyes' camera (GraphicsLook): the preset, the render scale and the frame
-/// cap (0 for none) — a capture's the look as tuned, full size, uncapped, whatever was saved.
+/// A frame cap of 0 is none; a capture is the look as tuned, whatever was saved (GraphicsLook).
 pub fn look(capture: bool, preset: Preset, render_scale: f32, max_fps: i32) -> (Preset, f32, i32) {
     if capture {
         (Preset::High, 1.0, 0)
@@ -119,7 +107,6 @@ pub fn look(capture: bool, preset: Preset, render_scale: f32, max_fps: i32) -> (
     }
 }
 
-/// The readout for so many frames a second.
 pub fn fps_text(fps: f32) -> String {
     format!("{} FPS", fps.round() as i32)
 }

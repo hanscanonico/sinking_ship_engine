@@ -1,18 +1,13 @@
-//! Where a spreading cell's first water has run to, as InnerWater draws it: the rectangles its
-//! fronts run out from and how far each has run (-1 before it starts), the sim's own answer
-//! (`ShipPose::reached`) blended between two ticks' poses as the levels are.
+//! A spreading cell's fronts as InnerWater draws them: `ShipPose::reached` blended between ticks.
 
 use sim::basis::Basis;
 use sim::ship_pose::ShipPose;
 use sim::vec4::Vec4;
 use std::sync::Arc;
 
-/// The most fronts a cell's sheet is masked by: those of its first openings.
 pub const MOST: i32 = 8;
 
-/// A cell's fronts under a pose, `alpha` of the way on from the pose before, into rects and
-/// reaches; false, and none, while the cell is not spreading (drawn whole). A pose whose fronts
-/// are not in its own ship space (a seat's framed one) reads as not spreading.
+/// False while not spreading (drawn whole); a seat's framed pose reads as not spreading.
 pub fn of(
     now: &ShipPose,
     then: &ShipPose,
@@ -56,9 +51,7 @@ pub fn of(
     true
 }
 
-/// Where across her the fronts have run at station `x`, each held back by `back` (its lip's
-/// width): the z intervals within some front's reach, low to high and disjoint, as (low, high)
-/// pairs into `spans`; how many.
+/// The z spans the fronts reach at station `x`, held back by `back` (a lip's width), as pairs.
 pub fn spans(rects: &[Vec4], reaches: &[f64], x: f64, spans: &mut Vec<f64>, back: f64) -> usize {
     spans.clear();
     for (rect, &reach) in rects.iter().zip(reaches) {
@@ -79,8 +72,7 @@ pub fn spans(rects: &[Vec4], reaches: &[f64], x: f64, spans: &mut Vec<f64>, back
     spans.len() / 2
 }
 
-/// What of one set of sorted, disjoint pairs another leaves uncovered — the spans of a front's
-/// lip, its water less the water behind the lip — as pairs into left: how many.
+/// What of sorted, disjoint pairs `taken` leaves uncovered: a front's lip.
 pub fn less(spans: &[f64], taken: &[f64], left: &mut Vec<f64>) -> usize {
     left.clear();
     let mut at = 0;
@@ -111,7 +103,6 @@ pub fn less(spans: &[f64], taken: &[f64], left: &mut Vec<f64>) -> usize {
     left.len() / 2
 }
 
-/// Adds an interval to sorted, disjoint pairs, merging what it overlaps.
 fn insert(spans: &mut Vec<f64>, mut low: f64, mut high: f64) {
     let mut at = 0;
     while at < spans.len() && spans[at + 1] < low {

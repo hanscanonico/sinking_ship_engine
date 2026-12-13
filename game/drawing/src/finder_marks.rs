@@ -1,6 +1,4 @@
-//! What the Finder shows the seat whose eyes the view is in (ADR 0112): an arrow to each of the
-//! bonuses nearest it, one per find it holds, and over every other seat near enough the bands of
-//! what it carries; both through her walls. Pure: world points in, the overlay's pixels out.
+//! The Finder's marks through her walls (ADR 0112): world points in, the overlay's pixels out.
 
 use crate::cell_overlay::{self, OverlayCamera};
 use crate::charge_look::{self, Band};
@@ -10,20 +8,16 @@ use sim::player_state::PlayerBody;
 use sim::snapshot_field::{field, Snapshot};
 use std::sync::Arc;
 
-/// How far over a seat's head the row of what it carries floats, in metres.
+/// Metres over a seat's head.
 pub const SEAT_LIFT: f32 = 0.6;
 
-/// A row at the range's end is drawn this much of its size.
 pub const FAR_SCALE: f32 = 0.6;
 
-/// How far inside the screen's edge an arrow to a bonus out of view stands, and how near the
-/// edge one in view may be before it is pointed to from the edge instead, in pixels.
+/// Pixels in from the edge an arrow out of view stands, and an arrow in view may come.
 pub const EDGE_INSET: f32 = 56.0;
 pub const IN_VIEW: f32 = 24.0;
 
-/// How the HUD draws the marks, in pixels: an arrow's badge's radius and how far over the bonus
-/// it floats in view, the room a distance's words take, and a row's badges' radius at full size,
-/// the HUD's own badges' (whose gaps and tallies a row scales), and the most tallies shown.
+/// Pixels as the HUD draws them; BADGE_R is the HUD's own badges', which a row scales.
 pub const ARROW_R: f32 = 12.0;
 pub const ARROW_LIFT: f32 = ARROW_R + 22.0;
 pub const LABEL: Vec2 = Vec2::new(52.0, 20.0);
@@ -31,10 +25,10 @@ pub const ROW_R: f32 = 10.0;
 pub const BADGE_R: f32 = 13.0;
 pub const MOST_TALLIES: u32 = 5;
 
-/// How far apart the places an arrow is tried at when it would cover a HUD box, in pixels.
+/// Pixels between the places an arrow is tried at when it would cover a HUD box.
 const NUDGE: f32 = 8.0;
 
-/// A box the marks keep clear of (the HUD's), or one a mark takes: its corners, in pixels.
+/// A HUD box the marks keep clear of, or one a mark takes, in pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Keep {
     pub min: Vec2,
@@ -42,7 +36,6 @@ pub struct Keep {
 }
 
 impl Keep {
-    /// Whether it and another share any of their insides.
     pub fn overlaps(&self, other: &Keep) -> bool {
         self.min.x < other.max.x
             && other.min.x < self.max.x
@@ -65,14 +58,12 @@ impl Keep {
     }
 }
 
-/// A bonus lying aboard or afloat as drawn this frame: its kind and its middle in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Lying {
     pub kind: usize,
     pub at: Vec3,
 }
 
-/// Another seat as the view finds it: its number, its head in the world and the kinds it holds.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Carrier {
     pub seat: i32,
@@ -80,36 +71,32 @@ pub struct Carrier {
     pub held: Vec<i32>,
 }
 
-/// An arrow to a bonus: its kind, how far it is (m), where it stands on the screen, and the way
-/// it points there (unit, screen-wise, y down) when the bonus is out of view; none in view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Arrow {
     pub kind: usize,
+    /// Metres.
     pub distance: f32,
     pub at: Vec2,
+    /// A unit way on the screen, y down, for a bonus out of view; None in view.
     pub toward: Option<Vec2>,
 }
 
-/// A row over a seat of what it carries: its seat, the middle of the row's foot on the screen,
-/// how much of its size it is drawn, its bands (a kind each, with its copies), and how far off.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub seat: i32,
+    /// The middle of the row's foot on the screen.
     pub at: Vec2,
     pub shrink: f32,
     pub bands: Vec<Band>,
     pub distance: f32,
 }
 
-/// What the Finder shows this frame: nothing but for a seat holding one.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FinderMarks {
     pub arrows: Vec<Arrow>,
     pub rows: Vec<Row>,
 }
 
-/// What an arrow covers as the HUD draws it: in view, its badge over the bonus and its distance
-/// beside the badge; else its badge, the chevron beyond it and its distance inside it.
 pub fn footprint(arrow: &Arrow) -> Keep {
     let reach = ARROW_R + 14.0;
     match arrow.toward {
@@ -128,8 +115,7 @@ pub fn footprint(arrow: &Arrow) -> Keep {
     }
 }
 
-/// The box a row's plate covers as the HUD draws it (`hud::draw_finder`): its badges side by
-/// side, a gap and tallies each to its scale, centred over `at`.
+/// The box a row's plate covers as `hud::draw_finder` draws it: keep the two in step.
 pub fn row_box(row: &Row) -> Keep {
     let r = ROW_R * row.shrink;
     let k = r / BADGE_R;
@@ -152,9 +138,7 @@ pub fn row_box(row: &Row) -> Keep {
     }
 }
 
-/// The marks moved clear of the HUD's boxes (`keep`) and of each other: an arrow at the edge slid
-/// along it, one in view stood aside pointing at its bonus, each to the nearest place clear; one
-/// with nowhere clear, and a row over a box, not drawn (ADR 0112).
+/// An arrow with nowhere clear, and a row over a box, is not drawn (ADR 0112).
 pub fn clear_of(marks: FinderMarks, keep: &[Keep], screen: Vec2) -> FinderMarks {
     let mut taken = keep.to_vec();
     let mut arrows = Vec::new();
@@ -192,8 +176,7 @@ pub fn clear_of(marks: FinderMarks, keep: &[Keep], screen: Vec2) -> FinderMarks 
     FinderMarks { arrows, rows }
 }
 
-/// The places along the edge's frame (EDGE_INSET in) an arrow at the edge may stand, nearest
-/// its own first, either way round in turn, pointing as it did.
+/// Nearest its own place first, either way round in turn, pointing as it did.
 fn along_edge(arrow: Arrow, screen: Vec2) -> Vec<Arrow> {
     let low = Vec2::splat(EDGE_INSET);
     let high = (screen - low).max(low);
@@ -235,7 +218,6 @@ fn along_edge(arrow: Arrow, screen: Vec2) -> Vec<Arrow> {
         .collect()
 }
 
-/// The places beside it an arrow in view may stand, nearest first, each pointing at its bonus.
 fn aside(arrow: Arrow, screen: Vec2) -> Vec<Arrow> {
     let ways = [
         Vec2::NEG_Y,
@@ -258,7 +240,6 @@ fn aside(arrow: Arrow, screen: Vec2) -> Vec<Arrow> {
         .collect()
 }
 
-/// How many bonuses the kinds held point to: each copy's `finds` (one a Finder), summed.
 pub fn finds(held: &[i32], kinds: &[Arc<BonusKind>]) -> usize {
     held.iter()
         .filter_map(|&kind| usize::try_from(kind).ok().and_then(|at| kinds.get(at)))
@@ -266,8 +247,7 @@ pub fn finds(held: &[i32], kinds: &[Arc<BonusKind>]) -> usize {
         .sum()
 }
 
-/// How high over a seat's feet its head is, as its entry has it: `crawl` scrambling on hands and
-/// feet (ADR 0106) or swimming, else `standing`; a hanger climbs upright, so stands.
+/// `crawl` when scrambling (ADR 0106) or swimming; a hanger climbs upright, so stands.
 pub fn head_over(entry: &Snapshot, standing: f32, crawl: f32) -> f32 {
     let swimming =
         PlayerBody::from_i32(field(entry, "state").as_i32()) == Some(PlayerBody::Swimming);
@@ -279,7 +259,7 @@ pub fn head_over(entry: &Snapshot, standing: f32, crawl: f32) -> f32 {
     }
 }
 
-/// The `count` bonuses nearest `from`, nearest first; of two as near, the first listed.
+/// Of two as near, the first listed.
 pub fn nearest(from: Vec3, lying: &[Lying], count: usize) -> Vec<Lying> {
     let mut by: Vec<(f32, usize)> = lying
         .iter()
@@ -293,8 +273,7 @@ pub fn nearest(from: Vec3, lying: &[Lying], count: usize) -> Vec<Lying> {
         .collect()
 }
 
-/// The arrow to a bonus seen through a camera from `from`: on it where it is in view, else at
-/// the screen's edge (EDGE_INSET in) on the line from the middle toward it, pointing that way.
+/// Out of view, at the edge on the line from the screen's middle toward it.
 pub fn arrow(camera: &OverlayCamera, from: Vec3, bonus: Lying) -> Arrow {
     let distance = bonus.at.distance(from);
     let size = camera.size;
@@ -313,8 +292,7 @@ pub fn arrow(camera: &OverlayCamera, from: Vec3, bonus: Lying) -> Arrow {
         }
     }
 
-    // Its bearing on the screen from the camera's own axes: the side it lies on, in front or
-    // behind; straight behind, down.
+    // From the camera's axes, so a bonus behind still points to its side; straight behind, down.
     let seen = camera.view.transform_point3(bonus.at);
     let way = Vec2::new(
         seen.x * camera.projection.x_axis.x * size.x,
@@ -335,9 +313,7 @@ pub fn arrow(camera: &OverlayCamera, from: Vec3, bonus: Lying) -> Arrow {
     }
 }
 
-/// The rows over every seat but `eyes` within `range` metres of `from` (the bonus rules'
-/// `finder_seat_range`) that holds a bonus and whose head is in view, smaller farther off, the
-/// farthest first so the nearest draws over.
+/// `range` is the rules' `finder_seat_range` (m); farthest first so the nearest draws over.
 pub fn rows(
     camera: &OverlayCamera,
     from: Vec3,
@@ -371,9 +347,6 @@ pub fn rows(
     rows
 }
 
-/// What the Finder shows the seat `eyes` holding `finds` of it, seen through a camera from
-/// `from`: an arrow to each of its `finds` nearest bonuses and the rows over the others within
-/// `range`; none for none held.
 pub fn marks(
     camera: &OverlayCamera,
     from: Vec3,
@@ -400,7 +373,6 @@ mod tests {
     use super::*;
     use glam::Mat4;
 
-    /// A camera at the origin looking down -z, 90° up and down, on a 1000 × 500 screen.
     fn camera() -> OverlayCamera {
         OverlayCamera {
             view: Mat4::IDENTITY,
@@ -609,7 +581,6 @@ mod tests {
     #[test]
     fn an_arrow_at_the_edge_slides_along_it_clear_of_the_huds_boxes() {
         let screen = Vec2::new(1000.0, 500.0);
-        // The readouts' plate at the bottom left, the clock at the top middle.
         let plate = Keep {
             min: Vec2::new(32.0, 300.0),
             max: Vec2::new(300.0, 476.0),

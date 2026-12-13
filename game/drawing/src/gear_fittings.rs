@@ -1,6 +1,4 @@
-//! Her deck gear, on every blocker her data names for a piece of it or a part of one: the
-//! model made for it (tools/models/gear.py) scaled to the blocker's box. The blockers are what
-//! a body is held off; the models only dress them.
+//! Her deck gear's models scaled to their blockers' boxes, which they only dress.
 
 use crate::fittings::{stand_scaled, Fittings, Kit};
 use glam::{Mat4, Vec3 as GVec3};
@@ -22,7 +20,7 @@ pub const CRUTCH_POST: &str = "crutch_post";
 pub const CRUTCH_HEAD: &str = "crutch_head";
 pub const DOCKING_WHEEL: &str = "docking_wheel";
 
-/// The name her data gives a crane's jib, which its house faces.
+/// Its house faces it.
 pub(crate) const JIB_NAME: &str = "electric crane jib";
 
 const PARTS: [&str; 14] = [
@@ -42,9 +40,7 @@ const PARTS: [&str; 14] = [
     DOCKING_WHEEL,
 ];
 
-/// By the name her data gives a blocker, the part it is drawn as and the size the part is made
-/// to: a box's long (its X), deep (its Y) and high; a round part's radius, radius and height
-/// (tools/models/gear.py).
+/// tools/models/gear.py's sizes: a box's long (X), deep (Y), high; a round's radius twice, high.
 pub const NAMED: [(&str, &str, GVec3); 16] = [
     ("capstan", CAPSTAN_BED, GVec3::new(0.8125, 0.8125, 0.125)),
     (
@@ -104,7 +100,6 @@ pub const NAMED: [(&str, &str, GVec3); 16] = [
     ),
 ];
 
-/// The part a blocker's name is drawn as, and the size it is made to.
 pub fn named(name: &str) -> Option<(&'static str, GVec3)> {
     NAMED
         .iter()
@@ -112,10 +107,9 @@ pub fn named(name: &str) -> Option<(&'static str, GVec3)> {
         .map(|&(_, part, made)| (part, made))
 }
 
-/// The crutch on a crutch post's top: its radius and its height, never scaled up.
+/// Never scaled up.
 pub const CRUTCH: GVec3 = GVec3::new(0.1875, 0.1875, 0.25);
 
-/// One part set down: which, where, for which blocker (its index among her blockers).
 #[derive(Clone, Debug)]
 pub struct Placed {
     pub part: &'static str,
@@ -145,19 +139,17 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// Whether a blocker is drawn as a part of her gear: one NAMED names.
 pub(crate) fn is_gear(blocker: &ShipBlocker) -> bool {
     named(&blocker.name).is_some()
 }
 
-/// The blockers drawn as her gear, by their index: what ShipDrawing leaves to these models.
+/// What ShipDrawing leaves to these models.
 pub fn drawn(layout: &ShipLayout) -> Vec<usize> {
     (0..layout.blockers.len())
         .filter(|&i| is_gear(&layout.blockers[i]))
         .collect()
 }
 
-/// Every part her gear is drawn in, each with its place.
 pub fn placements(layout: &ShipLayout) -> Vec<Placed> {
     let mut placed = Vec::new();
     let bow = crate::axes::BOW;
@@ -171,7 +163,7 @@ pub fn placements(layout: &ShipLayout) -> Vec<Placed> {
             let across = blocker.radius as f32 / made.x;
             let foot = crate::axes::point_of(blocker.centre.x, blocker.bottom, blocker.centre.y);
             if part == CRUTCH_POST {
-                // The post up to under its crutch, the crutch on it at its own size.
+                // The crutch at its own size on the post.
                 let head = CRUTCH.z.min(height * 0.5);
                 let cross = across.min(1.0);
                 placed.push(Placed {
@@ -223,7 +215,7 @@ pub fn placements(layout: &ShipLayout) -> Vec<Placed> {
             (starboard, bow)
         };
         if part == CRANE_HOUSE || part == CRANE_JIB {
-            // A crane's jib lies from its house to its head: the house faces it, its heel at the house.
+            // The house faces its jib, the jib's heel at the house.
             let toward = toward(layout, blocker, part == CRANE_HOUSE) as f32;
             (along, outward) = if part == CRANE_HOUSE {
                 (starboard * toward, bow * toward)
@@ -245,9 +237,7 @@ pub fn placements(layout: &ShipLayout) -> Vec<Placed> {
     placed
 }
 
-/// The way along her (+1 to her bow, -1 aft) a crane's jib lies from its house: for a house,
-/// toward the nearest jib; for a jib, away from the nearest house. Forward where her data lays
-/// none.
+/// +1 to her bow, -1 aft, from the nearest house to the nearest jib; forward if there is none.
 pub fn toward(layout: &ShipLayout, blocker: &ShipBlocker, house: bool) -> f64 {
     let other = if house {
         JIB_NAME

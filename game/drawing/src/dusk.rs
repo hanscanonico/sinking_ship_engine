@@ -1,109 +1,83 @@
-//! The time of day and its sky: which time a run plays in, how far its gloom has come at a
-//! tick, where the sun stands and how far her haze reaches. The night is the one she sank on
-//! (ADR 0042). Presentation only, off the schedule's progress: no sim or digest knows of it.
+//! The time of day and its sky (ADR 0042); presentation only: no sim or digest knows of it.
 
-/// The light a match is played in: the afternoon's high sun, the Godot game's dusk, or the
-/// night she sank on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum TimeOfDay {
-    /// A clear afternoon's sun, high astern of her to port: the look as it was tuned.
+    /// The look as it was tuned.
     #[default]
     Afternoon,
-    /// The Godot game's: a low sun off her port bow, its haze, dimming as she goes down.
+    /// The Godot game's: a low sun off her port bow.
     Dusk,
-    /// The night she sank on: moonless and starlit, her lamps blazing until her power fails.
     Night,
 }
 
-/// The times of day by the names the settings save and --time= takes, and as the menus say
-/// them, in TimeOfDay's order.
+/// In TimeOfDay's order, as the settings save them and --time= takes them.
 pub const CODES: [&str; 3] = ["afternoon", "dusk", "night"];
 pub const NAMES: [&str; 3] = ["Afternoon", "Dusk", "Night"];
 const TIMES: [TimeOfDay; 3] = [TimeOfDay::Afternoon, TimeOfDay::Dusk, TimeOfDay::Night];
 
-/// The gloom by the sinking's end, and the steps it takes there.
 pub(crate) const GLOOM: f64 = 0.7;
 pub(crate) const GLOOM_STEP: f64 = 1.0 / 48.0;
 
-/// The sun's height over the horizon as her sinking begins, and by its end, in degrees.
+/// Degrees over the horizon as her sinking begins, and by its end.
 pub const HIGH_DEG: f32 = 4.0;
 pub const LOW_DEG: f32 = -1.5;
 
-/// The dusk sun's bearing as Unity turned it, degrees about the up: its light running aft and to
-/// starboard, so it stands off her port bow.
+/// Degrees about the up, as Unity turned it: the sun off her port bow.
 pub const BEARING_DEG: f32 = 140.0;
 
-/// The afternoon's sun as SceneAuthoring set it (Unity's Euler 38°, 35°) and how bright, in lux.
+/// As SceneAuthoring set it (Unity's Euler 38°, 35°); SUN_LUX in lux.
 pub const AFTERNOON_DEG: f32 = 38.0;
 pub const AFTERNOON_BEARING_DEG: f32 = 35.0;
 pub(crate) const SUN_LUX: f32 = 120_000.0;
 
-/// How far the dusk's haze takes to swallow most of what it lies over, in metres, for a ship no
-/// longer than HAZE_LENGTH; a longer ship's reaches her length over HAZE_SPAN times as far.
+/// Metres, for a ship up to HAZE_LENGTH; a longer one's is her length over HAZE_SPAN times.
 pub(crate) const HAZE_METRES: f64 = 1600.0;
 pub(crate) const HAZE_LENGTH: f64 = 72.0;
 pub(crate) const HAZE_SPAN: f64 = 30.0;
 
-/// The afternoon's haze (SceneAuthoring's fog mean free path), in metres.
+/// SceneAuthoring's fog mean free path, in metres.
 pub(crate) const AFTERNOON_HAZE: f64 = 9000.0;
 
-/// How much of the sky the clouds cover (Shoal's `Lighting::cloud_cover`, 0 clear to 1
-/// overcast): the afternoon's scattered fair-weather cumulus of a cold North Atlantic sky, and
-/// the dusk's more of them, closing in as the light goes.
+/// Shoal's `Lighting::cloud_cover`, 0 clear to 1 overcast.
 pub const AFTERNOON_CLOUDS: f32 = 0.4;
 pub(crate) const DUSK_CLOUDS: (f32, f32) = (0.5, 0.65);
 
-/// The open air's exposure limits, EV100, in the afternoon and at dusk (SceneAuthoring's
-/// volumes); and the indoors' (MatchView lays it over as far as the eye is inside her).
+/// EV100, SceneAuthoring's volumes; the indoors' laid over as far as the eye is inside her.
 pub(crate) const AFTERNOON_EXPOSURE: (f32, f32) = (11.8, 13.4);
 pub(crate) const DUSK_EXPOSURE: (f32, f32) = (9.0, 13.4);
 pub const INDOORS_EXPOSURE: (f32, f32) = (4.4, 11.5);
 
-/// The sun on the night of 14 to 15 April 1912 at her clocks' 02:20 (41.7° N, 49.9° W): some
-/// 28° under the horizon to the north-east, under her starboard quarter as she lay heading west.
+/// The sun at her clocks' 02:20 on 15 April 1912 (41.7° N, 49.9° W).
 pub const NIGHT_DEG: f32 = -28.0;
 pub(crate) const NIGHT_BEARING_DEG: f32 = 314.0;
 
-/// The night's open air exposure limits, EV100: low enough for the starlit sky to read
-/// blue-black with its stars bright in it and the sea faintly mirroring them, not a darkened
-/// day; high enough for her lamp-lit rooms (the indoors' own range lies within it).
+/// EV100: the starlit sky reads blue-black, not a darkened day; her lamp-lit rooms still read.
 pub const NIGHT_EXPOSURE: (f32, f32) = (-5.0, 8.0);
 
-/// The night's hold on its highlights (Shoal's `Highlights`, ADR 0095): the share of the frame
-/// they lie over, the stops over middle grey they are held to, and the most the eye stops
-/// down for them: more, and a seat in the dark beside a lamp-lit wall is lost.
+/// ADR 0095; stopping down more loses a seat in the dark beside a lamp-lit wall.
 pub const NIGHT_HIGHLIGHTS: (f32, f32, f32) = (0.95, 3.5, 1.5);
 
-/// The day's local exposure (ADR 0096), for a dark region (a room from the sunlit deck: ten
-/// stops under it where windowless, so the stronger) then a bright one (the day from a room):
-/// the share of its stops off middle grey it is moved back by, its spare stops, and the most.
+/// ADR 0096: dark regions (a room from the deck), then bright ones (the day from a room).
 pub const DAY_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.75, 3.0, 5.0), (0.5, 2.0, 3.0)];
 
-/// The night's (ADR 0097): its dark left as it is (ADR 0042), what her lamps light lowered as
-/// the day's bright regions are: a lit room seen from the dark deck, a face under a lamp.
+/// ADR 0097: its dark left as it is (ADR 0042), only what her lamps light lowered.
 pub const NIGHT_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.0, 0.0, 0.0), (0.5, 2.0, 3.0)];
 
-/// The night's clouds: few and thin (Shoal's `Lighting::cloud_thickness`, 16 by day), cutting
-/// out stars where they pass.
+/// Few and thin (Shoal's `Lighting::cloud_thickness`, 16 by day), cutting out stars.
 pub const NIGHT_CLOUDS: f32 = 0.12;
 pub const NIGHT_CLOUD_THICKNESS: f32 = 5.0;
 
-/// How far the eye's rods take over in the night's dark (Shoal's `Lighting::purkinje`).
+/// Shoal's `Lighting::purkinje`.
 pub(crate) const NIGHT_PURKINJE: f32 = 0.5;
 
-/// The light out of her lit ports, windows and deck lamps, in lumens a metre of her length, all
-/// lit (Shoal's `Lighting::glow`): the Titanic's ten thousand 16 cp lamps, a tenth of it out
-/// through her glass, some 600 lm a metre of her 269.
+/// Lumens a metre of her length: the Titanic's 16 cp lamps, a tenth out through her glass.
 pub const GLOW_LUMENS: f32 = 600.0;
-/// The deck a metre of the Titanic's length carries, square metres, a hair under: what
-/// `GLOW_LUMENS` is the light of. A ship with less floor a metre glows as much less (ADR 0099).
+/// Square metres of deck a metre of the Titanic carries: less floor glows less (ADR 0099).
 pub const GLOW_FLOOR: f32 = 189.0;
-/// How near her glow's line it lights at the most, in metres (about half her beam).
+/// Metres, about half her beam.
 pub const GLOW_REACH: f32 = 8.0;
 
-/// Her lights at the end of a night's sinking: full until FAILING_FROM of it, then sagging toward
-/// BROWNOUT and flickering to DIP more often, out from OUT_AT. The Titanic's burned until a
-/// minute or two before she went: about 0.98 of her 160 minutes.
+/// Shares of a night's sinking: the Titanic's lamps burned to about 0.98 of her 160 minutes.
 pub(crate) const FAILING_FROM: f64 = 0.9;
 pub(crate) const OUT_AT: f64 = 0.98;
 pub(crate) const BROWNOUT: f32 = 0.5;
@@ -111,7 +85,6 @@ pub const DIP: f32 = 0.25;
 pub(crate) const FLICKER_TICKS: i32 = 4;
 pub(crate) const FLICKERS: f32 = 0.35;
 
-/// A time of day by its code, any case, or None: --time=dusk.
 pub fn parse(code: Option<&str>) -> Option<TimeOfDay> {
     let trimmed = code.unwrap_or("").trim();
     CODES
@@ -120,13 +93,10 @@ pub fn parse(code: Option<&str>) -> Option<TimeOfDay> {
         .map(|index| TIMES[index])
 }
 
-/// The code a time of day is saved and argued by.
 pub fn code(time: TimeOfDay) -> &'static str {
     CODES[time as usize]
 }
 
-/// The time a run plays in: the command line's when it names one, else the afternoon for a
-/// capture, else the player's setting, else the afternoon.
 pub fn chosen(argued: &str, capture: bool, saved: &str) -> TimeOfDay {
     parse(Some(argued)).unwrap_or(if capture {
         TimeOfDay::Afternoon
@@ -135,8 +105,7 @@ pub fn chosen(argued: &str, capture: bool, saved: &str) -> TimeOfDay {
     })
 }
 
-/// The gloom at a tick of a sinking that ends at end_tick: the square of its progress times
-/// GLOOM, in GLOOM_STEP steps; none where the sinking has no end.
+/// The square of the sinking's progress times GLOOM, in GLOOM_STEP steps (the Godot game's).
 pub(crate) fn gloom_at(tick: i32, end_tick: i32) -> f64 {
     if end_tick <= 0 {
         return 0.0;
@@ -147,15 +116,12 @@ pub(crate) fn gloom_at(tick: i32, end_tick: i32) -> f64 {
     (GLOOM * progress * progress / GLOOM_STEP).round_ties_even() * GLOOM_STEP
 }
 
-/// The sun's height over the horizon at a gloom, in degrees.
 pub(crate) fn sun_deg(gloom: f64) -> f32 {
     let share = (gloom / GLOOM).clamp(0.0, 1.0);
     (HIGH_DEG as f64 + ((LOW_DEG - HIGH_DEG) as f64 * share)) as f32
 }
 
-/// How much of their light her lamps give at a tick of a sinking ending at end_tick: all of it
-/// but at night, where her power fails at the end (FAILING_FROM to OUT_AT); a function of the
-/// tick alone.
+/// A function of the tick alone: 1 but at night, where her power fails at the end.
 pub fn mains(time: TimeOfDay, tick: i32, end_tick: i32) -> f32 {
     if time != TimeOfDay::Night || end_tick <= 0 {
         return 1.0;
@@ -176,7 +142,7 @@ pub fn mains(time: TimeOfDay, tick: i32, end_tick: i32) -> f32 {
     }
 }
 
-/// A flicker's roll for a run of ticks, in [0, 1): an integer hash, the same on every machine.
+/// In [0, 1): an integer hash, the same on every machine.
 fn flicker_roll(run: i32) -> f32 {
     let mut h = (run as u32).wrapping_mul(0x8da6_b343) ^ 0x2545_f491;
     h = (h ^ (h >> 16)).wrapping_mul(0x7feb_352d);
@@ -185,7 +151,6 @@ fn flicker_roll(run: i32) -> f32 {
     (h >> 8) as f32 / 16_777_216.0
 }
 
-/// How far the haze reaches over a ship this long, in metres.
 pub(crate) fn haze_for(length: f64) -> f64 {
     HAZE_METRES
         * if length <= HAZE_LENGTH {
@@ -195,7 +160,6 @@ pub(crate) fn haze_for(length: f64) -> f64 {
         }
 }
 
-/// Her length from the floors her data has: her decks' aft end to their fore end; None for none.
 pub fn length_of(layout: &sim::ship_layout::ShipLayout) -> Option<f64> {
     let aft = layout
         .platforms
@@ -210,39 +174,28 @@ pub fn length_of(layout: &sim::ship_layout::ShipLayout) -> Option<f64> {
     (fore > aft).then_some(fore - aft)
 }
 
-/// Shoal's sun azimuth (degrees round from her bow, +X, toward starboard, +Z: the way toward the
-/// sun) for a Unity light turned so many degrees about the up, its light running along it.
+/// Shoal's azimuth (from her bow, +X, toward starboard, +Z, toward the sun) of a Unity bearing.
 pub fn azimuth_of_bearing(bearing_deg: f32) -> f32 {
     (bearing_deg + 180.0).rem_euclid(360.0)
 }
 
-/// The sky a match is seen under at a moment.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sky {
-    /// The sun's height over the horizon and its azimuth (Shoal's: from her bow toward
-    /// starboard), in degrees; its illuminance at its height, lux.
+    /// Degrees; the azimuth from her bow toward starboard (Shoal's).
     pub sun_elevation_deg: f32,
     pub sun_azimuth_deg: f32,
     pub sun_lux: f32,
-    /// How far the haze takes to swallow most of what it lies over, metres.
     pub haze_metres: f64,
-    /// The open air's automatic exposure limits, EV100.
     pub exposure_ev100: (f32, f32),
-    /// How much of the sky the clouds cover, 0 clear to 1 overcast; how thick the thickest
-    /// (None: Shoal's own).
+    /// 0 clear to 1 overcast; a thickness of None is Shoal's own.
     pub cloud_cover: f32,
     pub cloud_thickness: Option<f32>,
-    /// The gloom (0 in the afternoon).
     pub gloom: f64,
-    /// How far the eye's rods take over (0 but at night).
     pub purkinje: f32,
-    /// Its local exposure (`DAY_LOCAL_EXPOSURE`; at night `NIGHT_LOCAL_EXPOSURE`, no lift).
     pub local_exposure: Option<[(f32, f32, f32); 2]>,
 }
 
-/// The sky at a tick of a sinking ending at end_tick, for a ship so long (None: her haze as the
-/// afternoon's) — SkyClock's: the afternoon's sun as SceneAuthoring set it, or the dusk's sun low
-/// off her port bow lowering as the gloom comes, or the night's far under the horizon.
+/// SkyClock's; a `length` of None gives her haze as the afternoon's.
 pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sky {
     match time {
         TimeOfDay::Afternoon => Sky {
@@ -420,7 +373,7 @@ mod tests {
         assert!((haze_for(269.0) - HAZE_METRES * 269.0 / HAZE_SPAN).abs() < 1e-9);
     }
 
-    /// The dusk's sun stands off her port bow: toward her bow (+X) and to port (−Z).
+    /// Toward her bow (+X) and to port (−Z).
     #[test]
     fn the_dusk_sun_stands_off_her_port_bow() {
         let at = sky(TimeOfDay::Dusk, 0, 9000, Some(100.0));

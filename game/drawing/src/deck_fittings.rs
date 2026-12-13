@@ -1,6 +1,4 @@
-//! What stands on her open decks, on every box DeckFurniture says is a piece of it: its model
-//! (tools/models/deck.py) scaled to the box, but a bench's back and arms. The box is what a
-//! body is held off; the model only dresses it.
+//! Deck furniture's models dress its boxes; the box, not the model, is what holds a body off.
 
 use crate::deck_furniture::{self, Found, Piece};
 use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
@@ -28,7 +26,7 @@ const PARTS: [&str; 8] = [
     CASING,
 ];
 
-/// The box each part is made to: long (its X), deep (its Y) and high (tools/models/deck.py).
+/// Long (its X), deep (its Y) and high, as tools/models/deck.py makes each part.
 pub const SKYLIGHT_BOX: GVec3 = GVec3::new(1.0, 1.0, 0.6);
 pub const END_BOX: GVec3 = GVec3::new(0.06, 1.0, 0.6);
 pub const LOCKER_BOX: GVec3 = GVec3::new(0.9, 0.5, 0.45);
@@ -37,30 +35,26 @@ pub const HATCH_BOX: GVec3 = GVec3::new(2.0, 2.0, 0.6);
 pub const POST_BOX: GVec3 = GVec3::new(0.6, 0.6, 1.0);
 pub const CASING_BOX: GVec3 = GVec3::new(1.0, 1.0, 0.5);
 
-/// A skylight's box taller than this is a raised skylight: a casing up to its skylight,
-/// SKYLIGHT_BOX's height under the box's top.
+/// A skylight's box taller is raised: a casing up to its skylight.
 pub(crate) const RAISED: f32 = 0.8;
 
-/// How far a hatch's cleats stand out of its coaming, how far apart they are at most and how
-/// far in from its corners.
 pub(crate) const CLEAT_OUT: f32 = 0.05;
 pub(crate) const CLEAT_SPAN: f32 = 0.8;
 pub(crate) const CLEAT_IN: f32 = 0.25;
 
-/// How far a hatch's bay runs on under the next, at a join.
+/// A hatch's bay runs on under the next by this, so no coaming shows through the join.
 pub(crate) const BAY_LAP: f32 = 0.05;
 
-/// How far under the coaming's top its battens' foot is, on the model's coaming.
+/// Under the coaming's top, on the model's coaming.
 pub(crate) const BATTEN_FOOT: f32 = 0.175;
 
-/// A hatch's canvas in tarred tarpaulin, its coaming and battens painted white as her houses;
-/// its cleats left dark.
+/// Coaming and battens white as her houses; the cleats left dark.
 pub(crate) const TARRED: [(Finish, Finish); 2] = [
     (Finish::Canvas, Finish::Tarpaulin),
     (Finish::Iron, Finish::White),
 ];
 
-/// One part set down: which, where, for which box (its index among her blockers).
+/// `blocker`: the box's index among her blockers.
 #[derive(Clone, Debug)]
 pub struct Placed {
     pub part: &'static str,
@@ -93,8 +87,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// The boxes drawn as what stands on her open decks (their indices among her blockers): what
-/// ShipDrawing leaves to these models.
+/// What ShipDrawing leaves to these models, by index among her blockers.
 pub fn drawn(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<usize> {
     deck_furniture::of(layout, indoors)
         .iter()
@@ -102,7 +95,6 @@ pub fn drawn(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Ve
         .collect()
 }
 
-/// Every part what stands on her open decks is drawn in, each with its place.
 pub fn placements(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Placed> {
     let mut placed = Vec::new();
     for found in deck_furniture::of(layout, indoors) {
@@ -111,7 +103,6 @@ pub fn placements(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) 
     placed
 }
 
-/// Where a piece stands on her plan: its middle, the way along it and the way its front faces.
 #[derive(Clone, Copy)]
 struct Plan {
     middle: Vec2,
@@ -119,7 +110,6 @@ struct Plan {
     outward: Vec2,
 }
 
-/// What sets a part down for one box.
 struct Putter<'p> {
     bottom: f64,
     blocker: usize,
@@ -127,8 +117,7 @@ struct Putter<'p> {
 }
 
 impl Putter<'_> {
-    /// A part set down at a point of her plan facing a way, drawn to a size against the one it
-    /// is made to, lifted off the box's foot.
+    /// Drawn to `size` against the `made` size, lifted off the box's foot.
     fn put(
         &mut self,
         part: &'static str,
@@ -156,7 +145,6 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
     let middle = area.get_center();
     let height = (blocker.top - blocker.bottom) as f32;
 
-    // The way its front faces, and its length across that.
     let mut outward = found.facing;
     if found.piece != Piece::Bench && found.piece != Piece::Locker {
         outward = if area.size.x >= area.size.y {
@@ -204,8 +192,6 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
             0.0,
         ),
         Piece::Skylight => {
-            // A tall box is a raised skylight: its casing, painted as her houses, up to a
-            // skylight of its own height.
             let casing = if height > RAISED {
                 height - SKYLIGHT_BOX.z
             } else {
@@ -247,8 +233,7 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
     }
 }
 
-/// A long piece as so many bays of its made length along it, each drawn to its share; `size`
-/// is its length, depth and height.
+/// Bays of its made length, so nothing is stretched; `size` is length, depth and height.
 fn bays(put: &mut Putter, part: &'static str, made: GVec3, size: [f32; 3], plan: Plan, lift: f64) {
     let Plan {
         middle,
@@ -271,7 +256,6 @@ fn bays(put: &mut Putter, part: &'static str, made: GVec3, size: [f32; 3], plan:
     }
 }
 
-/// A hatch's coaming under its tarpaulin inside its box by CLEAT_OUT, and its cleats round it.
 fn hatches(put: &mut Putter, length: f32, depth: f32, height: f32, plan: Plan) {
     let Plan {
         middle,
@@ -281,9 +265,7 @@ fn hatches(put: &mut Putter, length: f32, depth: f32, height: f32, plan: Plan) {
     let inner = (length - 2.0 * CLEAT_OUT).max(0.1);
     let wide = (depth - 2.0 * CLEAT_OUT).max(0.1);
 
-    // In bays of its made length, so its boards' seams under the tarpaulin keep their pitch
-    // however long it is, each drawn BAY_LAP longer at either end, so the next bay's tarpaulin
-    // closes over the join and no coaming shows through it.
+    // In bays of its made length, so the seams under the tarpaulin keep their pitch.
     let bays = ((inner / HATCH_BOX.x).round() as i32).max(1);
     let bay = inner / bays as f32;
     let lap = if bays > 1 { BAY_LAP } else { 0.0 };

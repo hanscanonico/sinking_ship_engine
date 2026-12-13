@@ -1,6 +1,4 @@
-//! The iceberg's strike as seen from outside her: the scheduled gash read against her waterline
-//! and turned into cues, harder the bigger it is; inside her, the sea jetting in (`breach`) and
-//! the rent it tore (Rent cues, laid by `GashRents`). Presentation state only.
+//! The iceberg's strike as cues: white water outside, the sea jetting in (`breach`), the rents.
 
 use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
@@ -20,17 +18,13 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// How long the gash goes on showing after the strike, in seconds, and how often a burst comes
-/// up along it, in ticks.
+/// Burst every GASH_TICKS for GASH_SECONDS after the strike.
 pub const GASH_SECONDS: f64 = 7.0;
 pub const GASH_TICKS: i32 = 15;
-/// How big a gash is (`size`) is read off the area it lets the sea in through, evenly on a log
-/// scale between these, in m².
+/// m², on a log scale (`size`).
 pub const LEAST_AREA: f64 = 0.005;
 pub const MOST_AREA: f64 = 3.0;
-/// The strike's white water, from the least gash to the most: how hard, how high over the sea
-/// it climbs, and how long a sheet of it is along the gash, each thrown up `GASH_OFF` outboard
-/// of her shell.
+/// From the least gash to the most; thrown up `GASH_OFF` outboard of her shell.
 pub(crate) const LEAST_STRENGTH: f64 = 0.45;
 pub(crate) const MOST_STRENGTH: f64 = 1.0;
 pub const LEAST_RISE: f64 = 2.4;
@@ -38,52 +32,41 @@ pub const MOST_RISE: f64 = 6.0;
 pub(crate) const LEAST_SHEET: f64 = 4.0;
 pub(crate) const MOST_SHEET: f64 = 1.4;
 pub(crate) const GASH_OFF: f64 = 0.25;
-/// A stretch of the gash `GASH_DEEP` or more under the sea throws `DEEP_SHARE` as hard and as
-/// high as one at the sea.
+/// A stretch this deep under the sea throws `DEEP_SHARE` as hard and high as one at the sea.
 pub(crate) const GASH_DEEP: f64 = 1.2;
 pub const DEEP_SHARE: f64 = 0.75;
-/// Spray mist billows up as high as these, leaning `MIST_LEAN` out from her a metre climbed.
+/// MIST_LEAN: metres out from her per metre climbed.
 pub(crate) const LEAST_MIST: f64 = 6.0;
 pub(crate) const MOST_MIST: f64 = 7.5;
 pub(crate) const MIST_LEAN: f64 = 0.55;
-/// Foam lies on the sea along the gash in stretches `FROTH_STRETCH` long, as thick as these.
 pub(crate) const FROTH_STRETCH: f64 = 4.0;
 pub(crate) const LEAST_FROTH: f64 = 0.6;
 pub(crate) const MOST_FROTH: f64 = 1.0;
-/// A burst after the strike climbs `FOLLOW_UP` as high as the strike did there; over a stretch
-/// `GASH_DEEP` under, the boil spits between `LEAST_SPIT` and `MOST_SPIT` high instead. The sea
-/// boils over the gash where it runs deeper than `GASH_BOILS`, in up to `BOILS_ALONG` places.
+/// FOLLOW_UP: a burst's share of the strike's height; deeper than GASH_DEEP the boil spits.
 pub(crate) const FOLLOW_UP: f64 = 0.6;
 pub(crate) const LEAST_SPIT: f64 = 0.5;
 pub(crate) const MOST_SPIT: f64 = 1.4;
 pub(crate) const GASH_BOILS: f64 = 0.3;
 pub(crate) const BOILS_ALONG: i32 = 3;
-/// Inside her, every `BREACH_TICKS` from the strike, the sea comes in through each stretch of
-/// the gash opening a room while the sea outside stands `LEAST_HEAD` over the room's water; it
-/// jets while that head stays over `JET_SHARE` of its first, and under that boils up.
+/// The sea jets in while its head stays over `JET_SHARE` of its first, and then boils up.
 pub const BREACH_TICKS: i32 = 6;
 pub(crate) const LEAST_HEAD: f64 = 0.05;
 pub(crate) const JET_SHARE: f64 = 0.5;
-/// A jet is as hard as the root of its head over this, from `LEAST_JET` to `MOST_JET` thick and
-/// thrown at least `JET_LEAST` across.
+/// A jet is as hard as the root of its head over this.
 pub(crate) const FULL_HEAD: f64 = 1.5;
 pub const LEAST_JET: f64 = 0.06;
 pub const MOST_JET: f64 = 0.7;
 pub const JET_LEAST: f64 = 1.5;
-/// A boil rises on the room's water `BOIL_IN` in from her shell, `OFF_SHELL` inboard of it.
 pub(crate) const BOIL_IN: f64 = 0.3;
 pub const OFF_SHELL: f64 = 0.4;
-/// The rent along each stretch of the gash: on the room's lining `RENT_PROUD` before the wall
-/// between room and shell (a box no thicker than `WALL_MOST`), or `RENT_IN` in from her shell
-/// where none stands; on her hull `RENT_OUT` out. Never under `RENT_LEAST` tall.
+/// RENT_IN from her shell where no lining wall (no thicker than WALL_MOST) stands.
 pub(crate) const RENT_IN: f64 = 0.3;
 pub(crate) const RENT_PROUD: f64 = 0.02;
 pub(crate) const RENT_OUT: f64 = 0.03;
 pub const RENT_LEAST: f64 = 0.4;
 pub(crate) const WALL_MOST: f64 = 0.3;
 
-/// The most strike sheets, mist stretches and froth stretches a strike throws (Unity's
-/// `GashFx.Strikes`, `Mists`, `Froths`: its particle systems).
+/// Unity's `GashFx.Strikes`, `Mists`, `Froths`: its particle systems.
 pub const STRIKES: i32 = 8;
 pub const MISTS: i32 = 6;
 pub const FROTHS: i32 = 3;
@@ -91,20 +74,17 @@ pub const FROTHS: i32 = 3;
 pub struct GashPlanner {
     schedule: Arc<SinkSchedule>,
     structure: Option<Arc<ShipStructure>>,
-    /// Per stretch of the gash, how far across her the room's lining stands in front of it, or
-    /// NaN for none.
+    /// Per stretch: across her to the room's lining before it, NaN for none.
     linings: Vec<f64>,
-    /// Whether the rent along the gash has been told.
     torn: bool,
-    /// Per stretch of the gash, the heights over which it opens a place people can be: empty
-    /// (x >= y) where it opens none.
+    /// Per stretch: the heights it opens a place people can be over; x >= y for none.
     places: Vec<Vec2>,
-    /// Per stretch of the gash, the head the sea came in with through it as she was struck.
+    /// Per stretch: the sea's head through it as she was struck.
     started: Vec<f64>,
-    /// The atmosphere's pressure as metres of sea: what a pocket's air squeezes past.
+    /// Metres of sea: what a pocket's air squeezes past.
     atmosphere: f64,
     size: f64,
-    /// The tick the iceberg struck, as its Holed event told it, or -1 before it.
+    /// -1 before the Holed event.
     struck: i32,
 }
 
@@ -154,14 +134,12 @@ impl GashPlanner {
         planner
     }
 
-    /// How big the gash looks, 0…1.
+    /// 0…1.
     pub fn big(&self) -> f64 {
         self.size
     }
 
-    /// Inside her, over a step between two ticks, with her posed at the second: on every
-    /// `BREACH_TICKS` from the strike until she has gone, the sea coming in through each stretch
-    /// of the gash that opens a room; once she has parted, on the piece the stretch lies along.
+    /// Posed at the step's second tick; once she has parted, on the piece the stretch lies along.
     pub fn breach(
         &mut self,
         from_tick: i32,
@@ -224,8 +202,7 @@ impl GashPlanner {
         }
     }
 
-    /// The world height the water in a cell pushes back from under a pose: its level, and over
-    /// it the squeeze of the air trapped in it.
+    /// World height: the cell's water level plus the squeeze of air trapped over it.
     pub(crate) fn pushing(&self, pose: &ShipPose, cell: usize) -> f64 {
         let mut level = pose.levels[cell];
         if cell < pose.pockets.len() && pose.pockets[cell] > 0.0 {
@@ -328,8 +305,7 @@ impl GashPlanner {
         cues.push(cue);
     }
 
-    /// The head the sea came in with through each stretch of the gash under a pose, as she was
-    /// struck: the sea over the foot of its open part.
+    /// The sea over the foot of each stretch's open part.
     fn heads_at(&mut self, pose: &ShipPose, damage: &HitDamage) {
         self.started = damage
             .openings
@@ -346,9 +322,6 @@ impl GashPlanner {
             .collect();
     }
 
-    /// The iceberg striking: along the gash, sheets of white water thrown up and out of it,
-    /// spray mist billowing up over it, foam spreading on the sea along it, and the sea boiling
-    /// over it where it runs deep.
     pub fn strike(&mut self, tick: i32, cues: &mut Vec<FxCue>) {
         let Some(damage) = self.schedule.damage() else {
             return;
@@ -384,9 +357,7 @@ impl GashPlanner {
         self.boils(trace, length, tick, cues);
     }
 
-    /// For `GASH_SECONDS` after the strike, dying down: every `GASH_TICKS` a burst somewhere new
-    /// along the gash — white water thrown up where it runs shallow, the boil spitting where it
-    /// runs deep.
+    /// White water where the gash runs shallow, the boil spitting where it runs deep.
     pub fn bursts(&mut self, tick: i32, cues: &mut Vec<FxCue>) {
         let since = tick - self.struck;
         let Some(damage) = self.schedule.damage() else {
@@ -424,15 +395,13 @@ impl GashPlanner {
         cues.push(burst);
     }
 
-    /// Forgets the strike: a replay sought back past it plays it again, its rent told again.
+    /// For a replay sought back past the strike.
     pub fn reset(&mut self) {
         self.struck = -1;
         self.torn = false;
     }
 
-    /// The rent the iceberg tore along every stretch of the gash as she was struck: on the
-    /// room's lining wherever a stretch opens a room people walk in — round its part over the
-    /// floor, never under it —, and on her hull wherever one to the sea stood over it.
+    /// On a walked room's lining (over its floor, never under) and on her hull over the sea.
     fn rents(&self, damage: &HitDamage, struck: i32, cues: &mut Vec<FxCue>) {
         let Some(hit) = self.schedule.hit() else {
             return;
@@ -480,8 +449,7 @@ impl GashPlanner {
         }
     }
 
-    /// The room's lining in front of a stretch of the gash: the inboard face of the outermost
-    /// wall standing between the middle of its cell and her shell, or NaN where none does.
+    /// The outermost wall between its cell's middle and her shell, inboard face; NaN for none.
     fn lining(&self, opening: &ShipOpening, walls: &[&ShipBlocker]) -> f64 {
         let structure = self.structure.as_ref().expect("a structure");
         let cell = opening
@@ -577,8 +545,7 @@ impl GashPlanner {
         self.structure.as_ref().unwrap().waterline_y
     }
 
-    /// How near the sea the gash runs at a point on it: 1 at the sea or over it, nothing
-    /// `GASH_DEEP` under.
+    /// 1 at the sea or over it, 0 at `GASH_DEEP` under.
     fn shallow(&self, point: Vec3) -> f64 {
         clamp01(1.0 - (self.waterline() - point.y) / GASH_DEEP)
     }
@@ -593,8 +560,7 @@ impl GashPlanner {
             * SimMath::lerp(DEEP_SHARE, 1.0, self.shallow(point))
     }
 
-    /// White water thrown up and out of the gash at a point on it: from her shell where it runs
-    /// over the sea, from the sea outboard of her where it runs under.
+    /// From her shell over the sea; from the sea outboard of her where the gash runs under.
     fn spray(&self, what: What, point: Vec3, strength: f64, tick: i32) -> FxCue {
         let under = point.y < self.waterline();
         let mut cue = FxCue::new(what, tick, self.out(point, under));
@@ -612,7 +578,6 @@ impl GashPlanner {
         point + Vec3::new(0.0, 0.0, sign(point.z) * GASH_OFF)
     }
 
-    /// The sea against her shell over a point of the gash, so far outboard of it.
     fn at_waterline(&self, point: Vec3, off: f64) -> Vec3 {
         let side = sign(point.z);
         let structure = self.structure.as_ref().unwrap();
@@ -625,8 +590,7 @@ impl GashPlanner {
     }
 }
 
-/// How big a gash letting the sea in through so many m² looks: 0 for a scrape, `LEAST_AREA` or
-/// less, to 1 for `MOST_AREA` or more, evenly on a log scale.
+/// 0…1 by m² let in, on a log scale from `LEAST_AREA` to `MOST_AREA`.
 pub fn size(area: f64) -> f64 {
     if area <= LEAST_AREA {
         return 0.0;
@@ -635,8 +599,7 @@ pub fn size(area: f64) -> f64 {
     clamp01((area / LEAST_AREA).ln() / (MOST_AREA / LEAST_AREA).ln())
 }
 
-/// A rent from a to b on her shell, half as tall either side of them, moved off across her —
-/// in, onto a room's lining, or out, onto her hull — and facing that way.
+/// `off` across her: in onto a room's lining, or out onto her hull, facing that way.
 fn rent(a: Vec3, b: Vec3, half: f64, off: f64, tick: i32) -> FxCue {
     let across = Vec3::new(0.0, 0.0, off);
     let mut cue = FxCue::new(What::Rent, tick, a + across);
@@ -646,7 +609,6 @@ fn rent(a: Vec3, b: Vec3, half: f64, off: f64, tick: i32) -> FxCue {
     cue
 }
 
-/// How long the line through the points is.
 pub fn length(points: &[Vec3]) -> f64 {
     points
         .windows(2)
@@ -654,7 +616,6 @@ pub fn length(points: &[Vec3]) -> f64 {
         .sum()
 }
 
-/// The point a share of the way along the line through the points.
 pub fn along(points: &[Vec3], share: f64) -> Vec3 {
     let mut left = length(points) * share;
     for index in 0..points.len() - 1 {
