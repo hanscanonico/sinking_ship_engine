@@ -1,6 +1,4 @@
-//! A bot's refuge once the ship founders: the reachable zone standing highest now, marked down by
-//! how fast it has seen the water rise under it (seen, never foreseen), kept through a lurch; and
-//! where a bot below decks wades to when every dry way leads to floors going under.
+//! A bot's refuge: the highest reachable zone, marked down by the water seen rising under it.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::walk_graph;
@@ -13,7 +11,7 @@ use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bot's refuge: kept unless another would stand refuge_keep_m higher.
+/// Kept through a lurch, or unless another would stand refuge_keep_m higher.
 pub struct BotRefuge {
     graph: Shared<WalkGraph>,
     window: i32,
@@ -21,12 +19,11 @@ pub struct BotRefuge {
     keep: f64,
     clear_by: f64,
     margin: f64,
-    /// The poses the bot saw a window ago and at its latest look, and the ticks it saw them on (-1 for not yet): a zone's floor over its water under each is read off them as it is weighed.
+    /// What it saw a window ago and at its latest look; a tick of -1 is not yet.
     then: Option<LowestSeen>,
     then_tick: i32,
     now: Option<LowestSeen>,
     now_tick: i32,
-    /// How many zones it has marked down by the water seen rising: what a test counts.
     marked: u64,
 }
 
@@ -47,7 +44,7 @@ impl BotRefuge {
         }
     }
 
-    /// The refuge for a bot whose search is found, seeing a pose as it stood on a tick, its refuge till now kept (WalkGraph.None for none).
+    /// `kept`: its refuge till now, or WalkGraph::NONE.
     pub fn choose(
         &mut self,
         found: &mut WalkSearch,
@@ -63,8 +60,7 @@ impl BotRefuge {
         let graph = self.graph.clone();
         let mut graph = graph.borrow_mut();
 
-        // A rise is never under 0, so a zone marked down stands no higher than it stands:
-        // one no higher than the best so far cannot be the best, and is not marked down.
+        // A rise is never under 0: a zone no higher than the best so far need not be marked down.
         let only_down = self.rise_seconds >= 0.0;
         for (zone, &reach) in reached.iter().enumerate() {
             let zone = zone as i32;
@@ -98,9 +94,7 @@ impl BotRefuge {
         best
     }
 
-    /// The wade out (WalkGraph.WadeOut) to the nearest floor climb_margin_m out of the water, when
-    /// neither its own floor nor its refuge is; or, `onward` (wading for a goal not its zone), on
-    /// through the water on the way. Empty when it need not, or has no way.
+    /// When its floor and refuge are both under, or `onward` (wading for a goal); empty for none.
     pub fn wade_out(
         &self,
         zone: i32,
@@ -125,7 +119,7 @@ impl BotRefuge {
         graph.wade_out(at, surface, pose, self.clear_by)
     }
 
-    /// Whether a portal on legs has an end lower than below — how high above its water under a pose the bot's feet stand — and within refuge_margin_m of its own water: the way dips toward the water and will be under before the bot is through. A way along its own floor is that floor's to answer for.
+    /// Whether a leg's end dips below its feet (`below`) to within refuge_margin_m of the water.
     pub fn going_under(
         &self,
         legs: &[walk_graph::Portal],
@@ -133,7 +127,6 @@ impl BotRefuge {
         below: f64,
     ) -> bool {
         for leg in legs {
-            // Its entry, then its exit.
             for end in [leg.entry, leg.exit] {
                 let height = pose.above_water(end);
                 if height < below && height < self.margin {
@@ -145,13 +138,12 @@ impl BotRefuge {
         false
     }
 
-    /// How many zones it has marked down by the water it saw rise, over every choice it made.
     #[doc(hidden)]
     pub fn marked_down(&self) -> u64 {
         self.marked
     }
 
-    /// How fast the lowest point of a zone has come nearer the water over the window, in metres a second: 0 until a window has been looked over, or where the water fell back.
+    /// m/s the zone's lowest point neared the water over the window; 0 before one, or if it fell.
     fn rise(&mut self, graph: &WalkGraph, zone: i32) -> f64 {
         if self.then_tick < 0 || self.now_tick <= self.then_tick {
             return 0.0;
@@ -166,14 +158,13 @@ impl BotRefuge {
         SimMath::max(fell / seconds, 0.0)
     }
 
-    /// Looks at her under a pose, once a tick, the window's start moved on to the latest look once the window has passed. The pose is kept, not every zone's floor over its water under it: a liner on end has zones by the ten thousand, and a choice weighs a few.
+    /// Keeps the pose, not every zone's height: a liner on end has 10,000s of zones; a choice few.
     fn look(&mut self, pose: &Arc<ShipPose>, tick: i32) {
         if tick == self.now_tick {
             return;
         }
 
         if self.now_tick >= 0 && (self.then_tick < 0 || tick - self.then_tick >= self.window) {
-            // The latest look becomes the window's start.
             self.then = self.now.take();
             self.then_tick = self.now_tick;
         }

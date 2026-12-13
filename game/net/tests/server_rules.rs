@@ -1,11 +1,9 @@
-//! ServerRulesTests (from the Godot test_server_rules.gd): a server's limits (SH12, R9) are
-//! checked before it listens: the shipped ones hold, and a silence too short for a ping's round
-//! trip, or a load shorter than the silence, is refused. Ours: display names (`clean_name`).
+//! ServerRulesTests (from the Godot test_server_rules.gd): a server's limits (SH12, R9).
 
 use crate::common;
 use net::{NetRules, ServerRules};
 
-/// RoomFixtures.rules_with: a server's rules as shipped, but for what a change sets.
+/// RoomFixtures.rules_with.
 pub fn rules_with(change: impl FnOnce(&mut ServerRules)) -> ServerRules {
     let mut changed = ServerRules::load_default(&common::data_root())
         .unwrap_or_else(|error| panic!("{error}"))
@@ -48,8 +46,7 @@ fn the_shipped_rules_are_read_whole() {
     );
 }
 
-/// Ours: a server's socket holds twice max_connections at once, as many again as it tells
-/// SERVER_FULL before letting them go; past that a socket is closed as it comes.
+/// Ours: the extra max_connections are told SERVER_FULL; past them a socket is closed at once.
 #[test]
 fn the_socket_holds_twice_the_connections() {
     let rules = rules_with(|rules| rules.max_connections = 64);
@@ -60,8 +57,7 @@ fn the_socket_holds_twice_the_connections() {
     );
 }
 
-/// A healthy client in a waiting room is heard only through its pongs, at most a ping_interval
-/// apart plus the round trip: silence_timeout must outlast two pings and a second more.
+/// A waiting client is heard only through its pongs, a ping_interval apart plus the round trip.
 #[test]
 fn silence_outlasts_two_pings_and_a_second() {
     for silence in [1.1, 2.0, 2.9] {
@@ -82,8 +78,7 @@ fn silence_outlasts_two_pings_and_a_second() {
     assert_eq!(rules.problems(), Vec::<String>::new(), "3 s is enough");
 }
 
-/// A player loading its match is a player in a room too: load_timeout never gives it less than
-/// silence_timeout.
+/// A loading player is in a room too.
 #[test]
 fn loading_is_given_at_least_the_silence() {
     let rules = rules_with(|changed| {
@@ -101,7 +96,6 @@ fn loading_is_given_at_least_the_silence() {
     assert_eq!(rules.problems(), Vec::<String>::new(), "as long is enough");
 }
 
-/// Ours: what a byte or a beat cannot hold is told.
 #[test]
 fn bad_server_rules_are_told() {
     let rules = rules_with(|changed| {
@@ -123,8 +117,7 @@ fn bad_server_rules_are_told() {
     }
 }
 
-/// NamesAreBounded's names, as the rules read them (the room's refusal is RoomsTests', later):
-/// "Ada\n" is trimmed to Ada here, and refused by the codec, whose text is printable ASCII.
+/// NamesAreBounded: "Ada\n" trimmed here, but refused by the codec (printable ASCII only).
 #[test]
 fn names_are_bounded() {
     let rules = ServerRules::load_default(&common::data_root()).unwrap();

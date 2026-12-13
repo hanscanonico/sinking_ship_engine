@@ -1,6 +1,4 @@
-//! A bot and her props as its delayed view shows them: what it holds, the lifebuoy it goes for and
-//! the Grab press that takes it, whether it would steal one, and its rules with what it holds
-//! (SeatRules). Nothing here rolls the bot's stream.
+//! A bot and her props as its delayed view shows them; nothing here rolls the bot's stream.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
@@ -23,28 +21,24 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bot and her props. It presses Grab only once a press would take the ring, and never again
-/// before its view shows the first.
+/// Grab is pressed only once a press would take the ring, never again till its view shows it.
 #[derive(Clone, Debug)]
 pub struct BotProps {
     seat: i32,
     profile: Arc<BotProfile>,
     rules: Arc<BrawlRules>,
     layout: Arc<ShipLayout>,
-    /// The match's bonus rules (MatchConfig.BonusRules), null for a match without bonuses.
     bonus_rules: Option<Arc<BonusRules>>,
-    /// The props a hand may hold (GrabReach.HoldableOf): all a bot asks of, among the many.
+    /// GrabReach.HoldableOf: all a bot asks of, among the many props.
     holdable: Vec<i32>,
-    /// The lifebuoy it goes for, by its index in the layout's props, as the last think chose it; -1 for none.
+    /// Index in the layout's props; -1 for none.
     pub buoy: i32,
-    /// The tick of its last Grab press, or -1.
     pressed_at: i32,
-    /// Whether, at the last think, it would go for a ring: buoy_from of her decks under water and its hands empty.
+    /// buoy_from of her decks under water and its hands empty, at the last think.
     wanting: bool,
 }
 
 impl BotProps {
-    /// The props of a seat's bot in a match on a layout under the rules, played with bonusRules (null for none).
     pub fn new(
         seat: i32,
         profile: Arc<BotProfile>,
@@ -66,7 +60,7 @@ impl BotProps {
         }
     }
 
-    /// The rules as they stand for it in a snapshot (SeatRules), by what it holds there and its bonus: as the sim has them for its seat as of its view.
+    /// Its SeatRules by what it holds and its bonus, as the sim has them as of its view.
     pub fn rules(&self, seen: &Snapshot) -> Arc<SeatRules> {
         Arc::new(SeatRules::in_snapshot(
             seen,
@@ -78,7 +72,7 @@ impl BotProps {
         ))
     }
 
-    /// Whether, its profile stealing and wanting a ring as its last think found it, it would charge a victim — a seat in a snapshot — for the prop in its hands a charge knocks loose.
+    /// Whether it would charge a victim for the prop a charge knocks from its hands.
     pub fn steals_from(&self, seen: &Snapshot, victim: &Snapshot) -> bool {
         if !self.profile.steals
             || !self.wanting
@@ -91,9 +85,7 @@ impl BotProps {
         prop != -1 && self.kind_of(prop).loose_on_charge
     }
 
-    /// Picks the lifebuoy to go for at a think among those `found` reaches, but none a body's
-    /// height or more nearer the sea than its feet: it never goes down toward the water for one.
-    /// Returns its score, buoy_weight by `under`, or 0 with none.
+    /// Never one a body's height nearer the sea than its feet; its score (buoy_weight), or 0.
     pub fn choose(
         &mut self,
         seen: &Snapshot,
@@ -161,7 +153,7 @@ impl BotProps {
         }
     }
 
-    /// Where a body stands to take the prop an entry — a prop of a snapshot — describes: where it lies, or for one hung on a span, a body's radius in from it on its deck.
+    /// Where it lies, or for one hung on a span, a body's radius in from it on its deck.
     pub fn stand_by(&self, entry: &Snapshot) -> Vec3 {
         let pos = snap::vec3(entry, "pos");
         if snap::int(entry, "state") != PropBody::Hung as i32 {
@@ -173,7 +165,7 @@ impl BotProps {
         pos + (Vec3::new(inboard.x, 0.0, inboard.y) * self.rules.body_radius)
     }
 
-    /// Where it stands to take the lifebuoy it goes for (StandBy), then where that lies, as a snapshot has it; empty, the ring gone (Target).
+    /// Where it stands to take the ring, then where that lies; empty with the ring gone.
     pub fn aim(&self, seen: &Snapshot) -> Vec<Vec3> {
         match self.target(seen) {
             None => Vec::new(),
@@ -181,7 +173,7 @@ impl BotProps {
         }
     }
 
-    /// The prop a snapshot has as the lifebuoy it goes for, or none: gone from where it was, taken by another, or none chosen.
+    /// None when gone from where it was, taken by another, or none chosen.
     pub fn target(&self, seen: &Snapshot) -> Option<Arc<Snapshot>> {
         if self.buoy == -1 {
             return None;
@@ -195,7 +187,7 @@ impl BotProps {
         }
     }
 
-    /// A Grab press on a tick when a press by the bot — a seat in a snapshot, carried to a point and looking a yaw — would take the lifebuoy it goes for, as the surfaces have her; else nothing. None while its view predates its last.
+    /// A Grab press if one would take the ring; none while its view predates its last press.
     pub fn grab(
         &mut self,
         seen: &Snapshot,
@@ -236,14 +228,12 @@ impl BotProps {
         InputFrame::GRAB
     }
 
-    /// The kind of a prop of the layout's.
     fn kind_of(&self, prop: i32) -> Arc<PropKind> {
         self.layout.props[prop as usize]
             .prop_kind()
             .expect("a prop's kind")
     }
 
-    /// A prop entry's state, as the C#'s `(PropState.PropBody)(int)entry["state"]`.
     fn body_of(entry: &Snapshot) -> PropBody {
         let state = snap::int(entry, "state");
         PropBody::from_i32(state).unwrap_or_else(|| panic!("a prop's state {state}"))

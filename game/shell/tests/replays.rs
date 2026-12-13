@@ -1,6 +1,4 @@
-//! The replays kept and listed (the Unity game's ReplayTests for ReplayStore and
-//! ReplaysMenu), and the command line (MatchArguments, as LanguageTests, DuskTests and
-//! CellOverlayTests read it).
+//! The Unity game's ReplayTests, and MatchArguments as LanguageTests and DuskTests read it.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -18,7 +16,6 @@ use sim::replay_timeline::ReplayTimeline;
 
 const PLAYED: i32 = 120;
 
-/// The build the tests record by: the version alone.
 const BUILD: &str = env!("CARGO_PKG_VERSION");
 
 fn rules() -> Arc<MatchRules> {
@@ -27,7 +24,6 @@ fn rules() -> Arc<MatchRules> {
     )
 }
 
-/// A bots' match of the data's ship on a seed, watched, played so many ticks.
 fn played(rules: &Arc<MatchRules>, seed: &str) -> (MatchChoices, MatchRunner) {
     let mut chosen = MatchChoices::new().with_seed(seed);
     chosen.watch = true;
@@ -37,7 +33,6 @@ fn played(rules: &Arc<MatchRules>, seed: &str) -> (MatchChoices, MatchRunner) {
     (chosen, runner)
 }
 
-/// A folder of its own in the temp folder, gone when dropped.
 struct TempFolder(PathBuf);
 
 impl TempFolder {

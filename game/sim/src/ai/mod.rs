@@ -1,4 +1,4 @@
-//! The C# `Ai/` folder: the bots — their walk graph, what they see and how they choose.
+//! The bots (the C# `Ai/` folder).
 
 pub mod bot_bonuses;
 pub mod bot_brain;
@@ -54,8 +54,7 @@ pub use walk_pieces::WalkPieces;
 pub use walk_search::WalkSearch;
 pub use way_through::WayThrough;
 
-/// Bots think on worker threads (docs/sim-architecture.md): every part of a bot's world and
-/// brain stays `Send`, its shared data behind `Arc`. Held at compile time.
+/// Bots think on worker threads (docs/sim-architecture.md): held `Send` at compile time.
 const _: fn() = || {
     fn send<T: Send>() {}
     send::<BotBrain>();

@@ -1,5 +1,4 @@
-//! The replays kept on disk (by date, ship and seed, the oldest pruned) and the menu that lists
-//! them, each with what it was and whether it can still be played.
+//! The replays kept on disk (by date, ship and seed, the oldest pruned) and the menu listing them.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -16,10 +15,9 @@ pub use sim::replay_names::Stamp;
 use crate::f;
 use crate::language::Language;
 
-/// A replay file's extension.
 pub const EXTENSION: &str = ".replay";
 
-/// The time now, in unix seconds (the wall clock: the shell's, never the sim's).
+/// Unix seconds by the wall clock: the shell's, never the sim's.
 pub fn unix_now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -27,22 +25,20 @@ pub fn unix_now() -> i64 {
         .unwrap_or(0)
 }
 
-/// The replays in a folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplayStore {
-    /// Where they are kept: the settings folder's `replays`.
+    /// The settings folder's `replays`.
     pub folder: PathBuf,
 }
 
 impl ReplayStore {
-    /// The replays kept in a folder.
     pub fn new(folder: impl Into<PathBuf>) -> ReplayStore {
         ReplayStore {
             folder: folder.into(),
         }
     }
 
-    /// A replay of the match a runner played on the choices made, recorded at a unix time by a build (as the game names itself): its winner, whether it had ended, and its digest's checkpoints.
+    /// `build` as the game names itself.
     pub fn record(
         chosen: &MatchChoices,
         runner: &MatchRunner,
@@ -58,8 +54,7 @@ impl ReplayStore {
         file
     }
 
-    /// Writes a replay under its date, ship and seed, and prunes the oldest past the newest
-    /// kept; its path, or `None` where it could not be written.
+    /// Prunes the oldest past the newest kept; `None` where it could not be written.
     pub fn save(&self, file: &ReplayFile, keep_newest: i32, at: Stamp) -> Option<PathBuf> {
         let name = ReplayNames::file_name(&at, &file.ship, file.match_seed);
         let path = self.folder.join(format!("{name}{EXTENSION}"));
@@ -75,13 +70,12 @@ impl ReplayStore {
         Some(path)
     }
 
-    /// The replay a file holds; `None` for no file or one the game cannot read.
     pub fn load(&self, path: &Path) -> Option<ReplayFile> {
         let bytes = std::fs::read(path).ok()?;
         ReplayFile::from_bytes(&bytes, "")
     }
 
-    /// The replays kept, newest first (by name, which starts with the date).
+    /// Newest first, by name, which starts with the date.
     pub fn list(&self) -> Vec<PathBuf> {
         let Ok(entries) = std::fs::read_dir(&self.folder) else {
             return Vec::new();
@@ -99,13 +93,12 @@ impl ReplayStore {
         found
     }
 
-    /// Deletes a replay; whether it went.
     pub fn delete(&self, path: &Path) -> bool {
         std::fs::remove_file(path).is_ok()
     }
 }
 
-/// Who won a replay's match, in the language: the local seat is "You", the rest bots by their number; the sea when nobody stayed dry; "Left unfinished" when left before its end.
+/// The local seat is "You", the rest bots by their number.
 pub fn winner(lang: &Language, winner: i32, ended: bool, watched: bool) -> String {
     if !ended {
         return lang.t("Left unfinished");
@@ -121,16 +114,14 @@ pub fn winner(lang: &Language, winner: i32, ended: bool, watched: bool) -> Strin
     }
 }
 
-/// The months as a replay's row shortens them, in English: each asked of the language under
-/// [`MONTH_CONTEXT`] ("Mar" is "mars" in French, "mar." in Spanish).
+/// In English, each asked under [`MONTH_CONTEXT`] ("Mar" is "mars" in French, "mar." in Spanish).
 pub const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-/// The context a month's short name is asked for under.
 pub const MONTH_CONTEXT: &str = "month";
 
-/// When a replay was recorded, as its row says it: "7 Mar 2026, 14:05", the month as the language shortens it.
+/// "7 Mar 2026, 14:05".
 pub fn when(lang: &Language, at: Stamp) -> String {
     let month = lang.t_in(MONTHS[(at.month.clamp(1, 12) - 1) as usize], MONTH_CONTEXT);
     format!(
@@ -139,53 +130,41 @@ pub fn when(lang: &Language, at: Stamp) -> String {
     )
 }
 
-/// A row of the replays' list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplayRow {
-    /// The file.
     pub path: PathBuf,
-    /// Its first line: ship, seats, length and who won; or the file's name where it cannot be read.
+    /// Ship, seats, length and who won; or the file's name where it cannot be read.
     pub head: String,
-    /// Its second line: when, the seed, and why it cannot be played.
+    /// When, the seed, and why it cannot be played.
     pub sub: String,
-    /// It can be played: Watch is offered.
     pub watchable: bool,
 }
 
-/// What a choice on the replays' list does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReplaysAction {
-    /// Watch a replay (MatchLoop.WatchReplay).
+    /// MatchLoop.WatchReplay.
     Watch(PathBuf),
-    /// The list was changed: list it again.
     Relist,
-    /// Back to the menu.
     Close,
 }
 
-/// A choice on the replays' list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReplaysChoice {
-    /// A row's Watch.
     Watch(usize),
-    /// A row's Delete.
     Delete(usize),
-    /// Back.
     Back,
 }
 
-/// The replays' list (ReplaysMenu): its rows, and the line for none.
+/// ReplaysMenu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReplaysMenu {
-    /// The rows, newest first.
+    /// Newest first.
     pub rows: Vec<ReplayRow>,
-    /// What the list says when it has none.
     pub empty: String,
 }
 
 impl ReplaysMenu {
-    /// The list of a store's replays under the match rules, in a language, recorded times
-    /// shifted from UTC by an offset in seconds.
+    /// Recorded times shifted from UTC by `offset_seconds`.
     pub fn list(
         lang: &Language,
         store: &ReplayStore,
@@ -248,7 +227,7 @@ impl ReplaysMenu {
         }
     }
 
-    /// What a choice does: a Watch only where its row can be played; a Delete deletes it and asks for the list again.
+    /// A Watch only where its row can be played.
     pub fn choose(&self, store: &ReplayStore, choice: ReplaysChoice) -> Option<ReplaysAction> {
         match choice {
             ReplaysChoice::Watch(at) => self

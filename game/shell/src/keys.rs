@@ -1,11 +1,10 @@
-//! What the HUD and the menus say to press. The bindings are the client's: it hands the words
-//! in as a [`KeyWords`]; [`KeyWords::keyboard`] is the default keyboard and mouse.
+//! What the HUD and the menus say to press; the bindings are the client's, handed in as words.
 
 use indexmap::IndexMap;
 
 use crate::language::{small, Language};
 
-/// The actions the game binds, in the Godot game's project's order.
+/// In the Godot game's project's order.
 pub const ACTIONS: [&str; 14] = [
     "move_up",
     "move_down",
@@ -23,20 +22,17 @@ pub const ACTIONS: [&str; 14] = [
     "spectate_ghost",
 ];
 
-/// Each action's words as the device last used names them: its first control ("G"), and
-/// its two ways in ("F / left click", "X / RT").
+/// Each action's first control ("G") and its two ways in ("F / left click"), by the last device.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyWords {
-    /// The words are a pad's: the hints name the left stick for moving.
+    /// The hints name the left stick for moving.
     pub pad: bool,
     words: IndexMap<String, (String, String)>,
 }
 
-/// What an action with nothing bound says.
 pub const NOTHING: &str = "—";
 
 impl KeyWords {
-    /// No action bound: every word a dash.
     pub fn new(pad: bool) -> KeyWords {
         KeyWords {
             pad,
@@ -44,7 +40,7 @@ impl KeyWords {
         }
     }
 
-    /// The game's keys and mouse buttons (KeyBindings.Defaults), named in a language.
+    /// KeyBindings.Defaults.
     pub fn keyboard(lang: &Language) -> KeyWords {
         let key = |name: &str| lang.key(name);
         let left = small(&lang.t("Left click"));
@@ -73,13 +69,11 @@ impl KeyWords {
         words
     }
 
-    /// Binds an action's words: its first control, and its two ways in.
     pub fn set(&mut self, action: &str, word: &str, both: &str) {
         self.words
             .insert(action.to_string(), (word.to_string(), both.to_string()));
     }
 
-    /// What to press for an action; a dash for nothing.
     pub fn word(&self, action: &str) -> &str {
         self.words
             .get(action)
@@ -87,7 +81,7 @@ impl KeyWords {
             .unwrap_or(NOTHING)
     }
 
-    /// An action's two ways in, as the hints name them: "F / left click"; the one alone where it has one.
+    /// "F / left click"; the one alone where it has one.
     pub fn both(&self, action: &str) -> &str {
         self.words
             .get(action)

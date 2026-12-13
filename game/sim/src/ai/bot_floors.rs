@@ -1,6 +1,4 @@
-//! The ship as bots find their way about her at the moment's attitude: a walk graph of the floors
-//! of the match's frame, rebuilt as the frame changes or a watertight leaf moves in the pose a bot
-//! reads; once she breaks, each piece has its own (Footing). Shared by a match's bots.
+//! The bots' walk graphs per footing, rebuilt as the frame or a watertight leaf moves.
 
 use crate::ai::seen_once::{SeenFacts, SeenOnce};
 use crate::ai::walk_graph::WalkGraph;
@@ -21,24 +19,23 @@ use indexmap::IndexMap;
 use indexmap::IndexSet;
 use std::sync::{Arc, OnceLock};
 
-/// What a ShapeWarmer offers a match with bots under a piece's "walk" key for its decks (the C#'s `object[] { faces, graph }`): the bots' own faces of the piece and its decks' walk graph.
+/// A ShapeWarmer's "walk" kit for a piece's decks (the C#'s `object[] { faces, graph }`).
 pub struct WalkKit {
     pub faces: Shared<Faces>,
     pub graph: Shared<WalkGraph>,
 }
 
-/// What a ShapeWarmer offers under a frame's "walk" key (the C#'s `object[] { layout, surfaces, graph }`): the bots' own frame of a piece with each door so far shut, and its walk graph.
+/// A ShapeWarmer's "walk" kit for a frame (the C#'s `object[] { layout, surfaces, graph }`).
 pub struct FrameKit {
     pub layout: Arc<ShipLayout>,
     pub surfaces: Shared<Surfaces>,
     pub graph: Shared<WalkGraph>,
 }
 
-/// The railings a snapshot has broken and its crates (FactsOf), as one floors hands them out: what every bot of the match reads of that snapshot (SeenFacts, `broken` and `props`), and which working out of these floors they are.
+/// A snapshot's broken railings and crates (FactsOf), the same for every bot of the match.
 #[derive(Clone, Debug)]
 pub struct Facts {
     seen: Arc<SeenFacts>,
-    /// Which working out made these (BotFloors.FactsWorkedOut): the C#'s reference to them.
     made: i32,
 }
 
@@ -51,22 +48,19 @@ impl std::ops::Deref for Facts {
 }
 
 impl Facts {
-    /// Which working out made these: two facts made by the same are the C#'s one object, the
-    /// same broken list and crates handed to every bot (BotFloorsTests' `ReferenceEquals`).
+    /// The same `made`: the C#'s one object (BotFloorsTests' `ReferenceEquals`).
     pub fn made(&self) -> i32 {
         self.made
     }
 }
 
-/// What a footing was last honoured with (Honour).
 struct Honoured {
     pub surfaces: Shared<Surfaces>,
     pub pose: Arc<ShipPose>,
     pub facts: i32,
 }
 
-/// Per footing (a piece and a frame), the walk graph of its floors, built the first time a bot
-/// stands there and asked of that frame's Surfaces; each answer is for the pose it is handed.
+/// Per footing (a piece and a frame), a walk graph built when a bot first stands there.
 pub struct BotFloors {
     deck: Shared<WalkGraph>,
     config: Arc<MatchConfig>,
@@ -74,21 +68,18 @@ pub struct BotFloors {
     faces: Shared<Faces>,
     pieces: Option<Shared<Pieces>>,
     graphs: IndexMap<i32, Shared<WalkGraph>>,
-    /// The pieces whose faces were asked for: those a ShapeWarmer built ahead taken.
+    /// Pieces whose ShapeWarmer kits were already claimed.
     claimed: IndexSet<i32>,
-    /// Per snapshot tick, what FactsOf worked out from it.
     facts: IndexMap<i32, Arc<Facts>>,
-    /// How many snapshots' facts are kept: one for every tick from the newest a bot reading these floors reads to the oldest the slowest of them does (ReadsBack).
+    /// From the newest tick a bot reads to the oldest the slowest does (ReadsBack).
     kept: i32,
-    /// What the match's bots make once of each snapshot (SeenOnce): these floors' facts are a snapshot's from there, as are the seats a view of them is shown.
     seen: Arc<SeenOnce>,
-    /// Per footing honoured on its decks, its Surfaces, the pose and the facts it was last honoured with: honoured again with the same, it is left as it stands — the bots of one reaction read one snapshot, and a laid saloon is stood once for them all.
+    /// Honoured again with the same, left as it stands: a reaction's bots read one snapshot.
     honoured: IndexMap<i32, Honoured>,
     worked_out: i32,
 }
 
 impl BotFloors {
-    /// The floors of a config's ship, her decks' walk graph deck.
     pub fn new(deck: Shared<WalkGraph>, config: Arc<MatchConfig>) -> Self {
         let rules = Arc::clone(&config.rules);
         let surfaces = deck.borrow().surfaces();
@@ -117,30 +108,26 @@ impl BotFloors {
         }
     }
 
-    /// A bot reads these floors so many ticks back (BotProfile.ReactionTicks): enough snapshots' facts are kept that each is worked out once however its readings by bots of every delay interleave.
+    /// Enough facts kept that each is worked out once however the bots' delays interleave.
     pub fn reads_back(&mut self, ticks: i32) {
         self.kept = SimMath::max_i32(self.kept, ticks + 1);
         self.seen.reads_back(ticks);
     }
 
-    /// What the match's bots make once of each snapshot, these floors' bot among them.
     pub fn seen_once(&self) -> &Arc<SeenOnce> {
         &self.seen
     }
 
-    /// How many times a snapshot's broken railings and crates were worked out (FactsOf).
     pub fn facts_worked_out(&self) -> i32 {
         self.worked_out
     }
 
-    /// The footing of a body on a piece of her (Pieces) standing in the frame up (Faces.Up): the one number Graph, Honour and Framed read. On the whole ship it is the frame.
+    /// The one number Graph, Honour and Framed read; on the whole ship it is the frame.
     pub fn footing(piece: i32, up: i32) -> i32 {
         (piece * Faces::UP_COUNT) + up
     }
 
-    /// The walk graph of a footing, over its frame's Surfaces with the watertight doors' leaves
-    /// where a pose has them (Faces.Surfaces): the pose a bot reads, not the sinking's own; without
-    /// one, as last built.
+    /// Leaves where the pose a bot reads has them, not the sinking's own; none: as last built.
     pub fn graph(&mut self, at: i32, pose: Option<&Arc<ShipPose>>) -> Shared<WalkGraph> {
         if at == Up::Deck as i32 {
             return self.deck.clone();
@@ -188,9 +175,7 @@ impl BotFloors {
         }
     }
 
-    /// The walk graph every bot's floors copy for a footing whose frame is one for all (a piece's
-    /// decks, or every watertight door at rest), built once a match by the first bot to need it
-    /// while the others wait (ADR 0010, ADR 0020). None for a frame with a leaf sliding.
+    /// Built once a match by its first asker (ADR 0010, 0020); None while a leaf slides.
     fn like(&mut self, at: i32, faces: &Shared<Faces>) -> Option<Arc<WalkGraph>> {
         let piece = at / Faces::UP_COUNT;
         let up = at % Faces::UP_COUNT;
@@ -216,9 +201,7 @@ impl BotFloors {
         ))
     }
 
-    /// The graph `like` copies for a piece's frame with each door so far shut, kept in a stock
-    /// under "walk-like" and built by its first asker: a bot, or a ShapeWarmer ahead of them all
-    /// (its own faces of the piece, which build the same frame).
+    /// Kept under "walk-like", built by its first asker: a bot or a ShapeWarmer ahead of them.
     pub(crate) fn like_in(
         stock: &ShapeStock,
         grid: &Arc<IndexRules>,
@@ -234,8 +217,7 @@ impl BotFloors {
         );
         let graph = once.get_or_init(|| {
             let frame = if up == Up::Deck as i32 {
-                // Her piece's decks as its Faces builds them (Pieces.Faces): over the
-                // Surfaces kept in the stock for every reader of that piece.
+                // Over the stock's Surfaces, shared by every reader of the piece (Pieces.Faces).
                 let layout = faces.borrow_mut().layout(up);
                 let deck = stock.take(&ShapeStock::key("deck", piece), || {
                     Surfaces::new(Arc::clone(&layout), Some(Arc::clone(grid)), None)
@@ -254,7 +236,7 @@ impl BotFloors {
         Arc::clone(graph)
     }
 
-    /// Stands a footing's Surfaces as a player sees them in a snapshot, under a pose read in its frame: on its piece's decks with the railings the snapshot has broken and its crates; the faces it turns up have neither (Faces), whatever a snapshot jumped onto one still holds (MatchJump).
+    /// Decks get the broken railings and crates, turned-up faces neither (Faces, MatchJump).
     pub fn honour(&mut self, at: i32, pose: &Arc<ShipPose>, seen: &Snapshot) {
         let surfaces = self.graph(at, Some(pose)).borrow().surfaces();
         let piece = at / Faces::UP_COUNT;
@@ -292,9 +274,7 @@ impl BotFloors {
         }
     }
 
-    /// A snapshot's broken railings and crates, worked out once for every bot reading it (known by
-    /// its tick and its shared arrays); the oldest tick kept goes first. Read only: every bot gets
-    /// the same facts, so a snapshot's railing_hp and props must not be edited once read.
+    /// Shared by every bot: a snapshot's railing_hp and props must not change once read.
     pub fn facts_of(&mut self, seen: &Snapshot) -> Arc<Facts> {
         let tick = match seen.get("tick") {
             Some(SnapValue::Int(tick)) => *tick,
@@ -312,8 +292,7 @@ impl BotFloors {
             self.facts.shift_remove(&oldest);
         }
 
-        // The crates themselves are the match's, made by the first bot to read the snapshot
-        // (SeenOnce) and never copied for a reading (ADR 0015); the working out is these floors'.
+        // The crates are the match's, made once (SeenOnce), never copied (ADR 0015).
         self.worked_out += 1;
         let made = Arc::new(Facts {
             seen: self.seen.facts(seen),
@@ -323,7 +302,7 @@ impl BotFloors {
         made
     }
 
-    /// A snapshot with every seat's points in a piece's space under a pose (Pieces.SeenFrom), worked out once for every bot of the match that reads that snapshot under that pose on that piece (SeenOnce): they carry every seat the same way. Read only, as the snapshot is.
+    /// Worked out once per snapshot, pose and piece for every bot (SeenOnce); read only.
     pub fn seen_from(
         &self,
         snapshot: &Arc<Snapshot>,
@@ -337,7 +316,6 @@ impl BotFloors {
         self.seen.seen_from(snapshot, piece, pose)
     }
 
-    /// A pose — the whole ship's — as a footing reads it: its piece's, in its frame (Faces.Framed).
     pub fn framed(&mut self, pose: &Arc<ShipPose>, at: i32) -> Arc<ShipPose> {
         let piece = at / Faces::UP_COUNT;
         let faces = self.faces_of(at);
@@ -347,8 +325,7 @@ impl BotFloors {
         framed
     }
 
-    /// Her decks' Surfaces, ship space's — or a piece's, its space's: what a bot's eyes ask whom they see.
-    /// C# defaults: piece = 0.
+    /// Ship space's, or a piece's in its own space. C# defaults: piece = 0.
     pub fn surfaces(&mut self, piece: i32) -> Shared<Surfaces> {
         if piece == 0 {
             return self.deck.borrow().surfaces();
@@ -359,15 +336,13 @@ impl BotFloors {
         surfaces
     }
 
-    /// The share of a standing body's height a body with its feet at a point on a piece stands at, her decks its floors (BrawlRules.HeightAt): under 1 for a crawler, whose eyes are as much lower.
-    /// C# defaults: piece = 0.
+    /// Under 1 for a crawler (BrawlRules.HeightAt). C# defaults: piece = 0.
     pub fn height_share(&mut self, feet: Vec3, piece: i32) -> f64 {
         let surfaces = self.surfaces(piece);
         let height = self.rules.height_at(&surfaces.borrow(), feet);
         height / self.rules.body_height
     }
 
-    /// The faces of a footing's piece: the whole ship's, or a piece's (Pieces.Faces), those a ShapeWarmer built ahead taken the first time they are asked for.
     fn faces_of(&mut self, at: i32) -> Shared<Faces> {
         let piece = at / Faces::UP_COUNT;
         if piece == 0 {

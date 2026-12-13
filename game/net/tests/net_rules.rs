@@ -1,5 +1,4 @@
-//! The net rules (D11) as the data has them, and the match's hash they go into: ours, as the
-//! C# holds them only through a whole handshake (HandshakeTests, for the next layer).
+//! The net rules (D11) and the match hash: ours, as the C# tests them only through a handshake.
 
 use crate::common;
 use net::{NetRules, WireCodec};

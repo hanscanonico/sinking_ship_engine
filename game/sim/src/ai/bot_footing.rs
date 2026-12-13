@@ -1,6 +1,4 @@
-//! What a walk from where a bot stands would meet, for its edge margin: water, an open edge, the
-//! trench between two decks, a wall or a stair's side; what a shove would do; whether the deck
-//! pulls the bot. Asked of Surfaces under the pose handed in; nothing here remembers a tick.
+//! A bot's edge margin and footing, asked under the pose handed in; it remembers no tick.
 
 use crate::ai::bot_view::BotView;
 use crate::ai::walk_graph::WalkGraph;
@@ -16,9 +14,6 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The margin round a bot asked about (Dangers, DangerToward): its feet at a point on a surface
-/// under a pose, the mark it goes at, the way a stair leads ahead; edges heeded or not, and
-/// probed so far past the margin.
 #[derive(Clone, Copy)]
 pub struct Margin<'a> {
     pub my_pos: Vec3,
@@ -30,33 +25,31 @@ pub struct Margin<'a> {
     pub beyond: f64,
 }
 
-/// One bot's edge margin and footing questions, by its seat's own rules.
 pub struct BotFooting {
-    /// How far from water and open edges the bot keeps, in metres: its profile's edge margin, or less once few dry decks are left to share.
+    /// Metres kept from water and open edges: the profile's, less once few dry decks are left.
     pub margin: f64,
-    /// Whether the water is a danger, as it is but to a bot wading out (BotRefuge.WadeOut): then only open edges are.
+    /// False only wading out (BotRefuge.WadeOut): then only open edges are dangers.
     pub heed_water: bool,
-    /// The rules as they stand for the bot's seat, by what its view shows it holding and its bonus (SeatRules) — Sure footing's grip angle, say: set as it decides, as HeedWater is; the shared ones until then.
+    /// By what its view shows it holding and its bonus (Sure's grip angle); shared ones till set.
     pub seat_rules: Arc<SeatRules>,
     surfaces: Shared<Surfaces>,
     walk_graph: Shared<WalkGraph>,
     rules: Arc<BrawlRules>,
-    /// How far ahead a heading is looked along: the profile's edge margin, whatever the late game makes of the margin.
+    /// The profile's edge margin, whatever the late game makes of `margin`.
     look_ahead: f64,
-    /// How long the bot takes to find the deck carrying it at an edge, in seconds: its view's lag and the wait for its next think. An idle slide over it is what SlideReach covers.
+    /// Seconds to find the deck carrying it at an edge: its view's lag and the wait for a think.
     lag_s: f64,
-    /// How deep the water stands over the floor the bot stands on, in metres, as its view shows it (Stand): 0 dry.
+    /// Metres of water over its floor, as its view shows it (`stand`); 0 dry.
     wading: f64,
 }
 
 impl BotFooting {
-    /// Directions probed round the bot.
     pub const PROBES: i32 = 8;
 
-    /// The turns ClearHeading tries a wish by, in probe steps: straight first, then a step either way, then two.
+    /// In probe steps: straight first, then a step either way, then two.
     const TURNS: [i32; 5] = [0, 1, -1, 2, -2];
 
-    /// C# defaults: lagS = 0.0.
+    /// C#'s lagS defaults to 0.
     pub fn new(
         surfaces: Shared<Surfaces>,
         walk_graph: Shared<WalkGraph>,
@@ -82,7 +75,7 @@ impl BotFooting {
         }
     }
 
-    /// Takes the water over the floor the bot stands on, a surface under its feet, in a pose — its view's — for its grip (Slides): set as it decides, as SeatRules is; none until then.
+    /// The water over its floor in its view's pose, for its grip (`slides`); set as it decides.
     pub fn stand(&mut self, feet: Vec3, surface: i32, pose: &Arc<ShipPose>) {
         self.wading = 0.0;
         let surfaces = self.surfaces.borrow();
@@ -91,7 +84,7 @@ impl BotFooting {
         }
     }
 
-    /// Whether the deck under a pose is tilted past the bot's own grip angle (SeatRules), lower in the water it stands in (Stand; BrawlRules.WetAngle): idle there it is pulled downhill, and wherever it walks it slides; under it, it holds where it stands.
+    /// Past its own grip angle, lower when wet (BrawlRules.WetAngle): idle, it is pulled downhill.
     pub fn slides(&self, pose: &Arc<ShipPose>) -> bool {
         pose.slope_deg()
             > self
@@ -99,8 +92,7 @@ impl BotFooting {
                 .wet_angle(self.seat_rules.grip_angle_deg, self.wading)
     }
 
-    /// Whether the deck under a pose is past the bot's stand limit and within the brace's hold, both
-    /// as wet as its floor (BrawlRules.WetAngle): where it scrambles with Grab held (ADR 0106).
+    /// Past the stand limit, within the brace's hold, both wet as its floor (ADR 0106).
     pub fn scrambles(&self, pose: &Arc<ShipPose>) -> bool {
         let slope = pose.slope_deg();
         slope
@@ -110,7 +102,7 @@ impl BotFooting {
             && slope <= self.rules.wet_angle(self.rules.brace_holds_to, self.wading)
     }
 
-    /// How far down the deck under a pose the bot, going at a velocity, would be carried before it could find itself slipping: on at its speed downhill, and an idle slide (BrawlRules.IdleSlide) on top, over its lag. None under its grip angle, where it holds where it stands.
+    /// How far downhill it is carried over its lag before it notices (BrawlRules.IdleSlide on top).
     pub fn slide_reach(&self, pose: &Arc<ShipPose>, my_vel: Vec3) -> f64 {
         if !self.slides(pose) {
             return 0.0;
@@ -122,9 +114,7 @@ impl BotFooting {
         (speed + (0.5 * self.rules.idle_slide(pose.slope_deg()) * self.lag_s)) * self.lag_s
     }
 
-    /// Whether the deck, tilted past the bot's grip angle, would carry it at a velocity into its
-    /// margin toward water or an edge within SlideReach, too fast to stop within its lag (at 40° a
-    /// Sure bot went over). Asked at the margin: further out a narrow deck's high edge balances it.
+    /// At the margin only: further out a narrow deck's high edge balances it (a Sure bot at 40°).
     pub fn slipping(
         &self,
         my_pos: Vec3,
@@ -160,7 +150,7 @@ impl BotFooting {
         false
     }
 
-    /// Where to walk to reach a target: straight at it, except past the brawl rules' grip angle, where the bot first gets uphill of it so that its shove goes downhill. Past it the target slides on after its stagger, whatever the bot's own grip (#341): only a bonus of its own would hold it.
+    /// Past the grip angle, uphill of it first: the target slides on after its stagger (#341).
     pub fn approach(&self, my_pos: Vec3, target_pos: Vec3, pose: &Arc<ShipPose>) -> Vec3 {
         if pose.slope_deg() <= self.rules.grip_angle_deg {
             return target_pos;
@@ -175,12 +165,11 @@ impl BotFooting {
         target_pos + (uphill * ((self.rules.body_radius * 2.0) + self.rules.shove_reach))
     }
 
-    /// The probe direction at an index, of Probes.
     pub fn probe(index: i32) -> Vec2 {
         Vec2::from_angle(SimMath::TAU * index as f64 / Self::PROBES as f64)
     }
 
-    /// Away from some dangers: a unit vector when they lie to one side, shorter the more they balance out — a stair with a drop either side pushes only off the nearer.
+    /// Shorter the more they balance out: a stair dropping either side pushes off the nearer.
     pub fn away(dangers: &[Vec2]) -> Vec2 {
         let mut push = Vec2::ZERO;
         for &danger in dangers {
@@ -190,8 +179,7 @@ impl BotFooting {
         push.limit_length(1.0)
     }
 
-    /// The directions of the probes round a margin — beyond past it — that are wet or past an open edge, as DangerToward finds them.
-    /// C# defaults: heedDrops = true, beyond = 0.0.
+    /// C# defaults: heedDrops = true, beyond = 0.
     pub fn dangers(&self, margin: &Margin<'_>) -> Vec<Vec2> {
         (0..Self::PROBES)
             .map(Self::probe)
@@ -199,9 +187,7 @@ impl BotFooting {
             .collect()
     }
 
-    /// Whether the margin probe from a point along a direction, plus beyond, is wet (heeding
-    /// water) or past an open edge (heed_drops), even a step down: a trench is an edge. Safe past
-    /// a railing, through a gap lined up for a shove, into sea the mark leaves, off stair_ahead.
+    /// Even a step down: a trench is an edge. Safe past a railing or lined up for a shove.
     pub fn danger_toward(&self, margin: &Margin<'_>, direction: Vec2) -> bool {
         let Margin {
             my_pos,
@@ -226,9 +212,7 @@ impl BotFooting {
             && !self.lined_up(my_pos, probe, mark)
     }
 
-    /// Whether any probe at a reach round a point is wet or past an edge, railed or not (a step
-    /// along a railing may bring a gap into the margin): whether the margin's probes are worth
-    /// making until the next think.
+    /// Railed or not (a step along a railing may bring a gap in): worth probing till next think.
     pub fn danger_within(&self, my_pos: Vec3, pose: &Arc<ShipPose>, reach: f64) -> bool {
         let surfaces = self.surfaces.borrow();
         (0..Self::PROBES).map(Self::probe).any(|direction| {
@@ -237,7 +221,6 @@ impl BotFooting {
         })
     }
 
-    /// Whether any probe at the margin round a point is wet.
     pub fn water_near(&self, my_pos: Vec3, pose: &Arc<ShipPose>) -> bool {
         let surfaces = self.surfaces.borrow();
         (0..Self::PROBES).map(Self::probe).any(|direction| {
@@ -248,9 +231,7 @@ impl BotFooting {
         })
     }
 
-    /// How far a walk from a point on a surface along a direction goes, a body's width at a time,
-    /// before water or a drop within a reach; INF for neither, a wall first, or (unless
-    /// through_railings) a railing first: a deck railed along its outer piece stops an inner walk.
+    /// INF for none, a wall first, or a railing first unless `through_railings`.
     pub fn edge_toward(
         &self,
         from: Vec3,
@@ -297,7 +278,7 @@ impl BotFooting {
         f64::INFINITY
     }
 
-    /// How high the feet of a walk from a point straight to another's x/z come, a step at a time: up a stair, its top is a deck to walk onto, not a wall. Where the walk leaves every surface, the height they had there.
+    /// A step at a time: a stair's top is a deck to walk onto, not a wall.
     pub fn feet_at(&self, from: Vec3, to: Vec3) -> f64 {
         let surfaces = self.surfaces.borrow();
         let start = Vec2::new(from.x, from.z);
@@ -321,7 +302,7 @@ impl BotFooting {
         feet
     }
 
-    /// Whether feet at a point would stand inside something that holds a body back — a stair's solid side, a deck's edge too high to step onto — as the sim asks it of a body on its feet, which ducks under what it can crawl under.
+    /// As the sim asks it of a body on its feet, which ducks under what it can crawl under.
     pub fn walled(&self, point: Vec3) -> bool {
         self.surfaces.borrow().any_obstacle(&ObstacleBody {
             ship_point: point,
@@ -335,7 +316,7 @@ impl BotFooting {
         })
     }
 
-    /// A wish turned as little as it can, a probe direction at a time either way, so that the walk's next edge margin neither runs into a blocker or a stair's side nor, when keepTo lists surfaces, steps onto any surface but those or a platform of the zones keepZones; unturned when every way does.
+    /// Turned least, off blockers and off surfaces but `keep_to`'s; unturned when every way fails.
     pub fn clear_heading(
         &self,
         my_pos: Vec3,
@@ -382,12 +363,12 @@ impl BotFooting {
         wish
     }
 
-    /// The share of her deck area under water under a pose: each platform by its area, under once the water stands over its middle — a small platform going under floods little of her: its walk graph's answer (WalkGraph.FloodedShare), worked out once per pose for every bot reading that graph.
+    /// By area, a platform under once water is over its middle; once a pose (FloodedShare).
     pub fn flooded_share(&self, pose: &Arc<ShipPose>) -> f64 {
         self.walk_graph.borrow_mut().flooded_share(pose)
     }
 
-    /// Whether a probe toward a point lies toward a mark the bot means to shove, within the shove cone and the margin of it: an edge it is lined up on to shove someone off is no danger. A mark remembered, not seen, is never lined up on.
+    /// An edge lined up for a shove is no danger; a mark remembered, not seen, never lines up.
     fn lined_up(&self, my_pos: Vec3, probe: Vec3, mark: Option<&Snapshot>) -> bool {
         let Some(mark) = mark else {
             return false;
@@ -407,7 +388,6 @@ impl BotFooting {
                 <= SimMath::deg_to_rad(self.rules.shove_cone_deg)
     }
 
-    /// A whole number of a snapshot record's, as the C#'s `(int)mark[key]`.
     fn int_of(mark: &Snapshot, key: &str) -> i32 {
         match mark.get(key) {
             Some(SnapValue::Int(value)) => *value,

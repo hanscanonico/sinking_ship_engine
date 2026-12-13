@@ -1,5 +1,4 @@
-//! The main menu as a model: the choices it offers, what each button does, and where the eye
-//! stands over her while it is up. The client draws the fields and hands the presses in.
+//! The main menu as a model: its choices, what each button does, and where the eye stands.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -19,30 +18,25 @@ use crate::menu_text;
 /// What the menu says while a match's sinking is worked out, Play and Watch held.
 pub const WORKING: &str = "Her sinking is being worked out";
 
-/// Where the eye stands over her: its bearing from her middle, degrees, its height, metres,
-/// how far over her middle it aims, and its slow drift (degrees, metres, a period in seconds).
+/// The eye's bearing from her middle, degrees.
 pub const BEARING_DEG: f32 = 118.0;
-/// See [`BEARING_DEG`].
+/// Metres.
 pub const HEIGHT: f32 = 3.5;
-/// See [`BEARING_DEG`].
+/// Metres over her middle the eye aims.
 pub const AIM_UP: f32 = 2.0;
-/// See [`BEARING_DEG`].
+/// The eye's slow drift, degrees.
 pub const DRIFT_DEG: f32 = 9.0;
-/// See [`BEARING_DEG`].
+/// Metres.
 pub const DRIFT_RISE: f32 = 1.2;
-/// See [`BEARING_DEG`].
 pub const DRIFT_SECONDS: f32 = 70.0;
 
-/// The share of the screen's width the menu's plate takes on the left, and the share of the
-/// room right of it her drawn length spans.
+/// The share of the screen's width the menu's plate takes on the left.
 pub const PANEL: f32 = 0.40;
-/// See [`PANEL`].
+/// The share of the room right of the plate her drawn length spans.
 pub const FILL: f32 = 0.7;
 
-/// A list to pick one of: its entries as shown, and the one picked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pick {
-    /// The entries, in the language.
     pub shown: Vec<String>,
     /// The entry picked, or -1.
     pub index: i32,
@@ -60,83 +54,58 @@ impl Pick {
     }
 }
 
-/// A press on the menu, or a field changed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuInput {
-    /// A ship picked from the list.
     Ship(usize),
-    /// A seat count picked from the list.
     Seats(usize),
-    /// A tier picked from the list.
     Tier(usize),
-    /// The seed field's text, as typed or pasted.
+    /// As typed or pasted.
     Seed(String),
-    /// The fast pace ticked or not.
     Fast(bool),
-    /// The bonuses ticked or not.
     Bonuses(bool),
-    /// A time of day picked from the list.
     Time(usize),
     /// The "Custom match" fold pressed.
     Fold,
-    /// Play.
     Play,
-    /// Watch: the bots play, nobody here.
+    /// The bots play, nobody here.
     Watch,
-    /// Settings.
     Settings,
-    /// Credits.
     Credits,
-    /// Replays.
     Replays,
-    /// Play online: the Online screen.
     Online,
-    /// Quit.
     Quit,
 }
 
-/// What a press on the menu asks of the game.
 #[derive(Clone, Debug)]
 pub enum MenuAction {
-    /// Play a match of these choices (MatchLoop.Play); watched when nobody plays.
+    /// MatchLoop.Play; watched when nobody plays.
     Play(MatchChoices),
-    /// The time of day picked: put it on the sky and save it with the settings.
+    /// Put it on the sky and save it with the settings.
     PickTime(TimeOfDay),
-    /// Open the settings over the menu.
     OpenSettings,
-    /// Open the credits in the plate's place.
     OpenCredits,
-    /// Open the replays' list in the plate's place.
     OpenReplays,
-    /// Open the Online screen in the plate's place (ADR 0120).
+    /// ADR 0120.
     OpenOnline,
-    /// Quit the game.
     Quit,
 }
 
-/// The menu's fields.
 #[derive(Clone, Debug)]
 pub struct MainMenu {
     ships: Vec<String>,
     tiers: Vec<String>,
     layouts: Vec<Option<Arc<ShipLayout>>>,
-    /// The ship picked, by its index among the fleet's names.
+    /// By its index among the fleet's names.
     pub ship: usize,
-    /// The seat counts the ship takes, fewest first, and the one picked.
+    /// Fewest first.
     pub seat_counts: Vec<i32>,
-    /// See [`MainMenu::seat_counts`].
     pub seats: usize,
-    /// The bot tier picked.
     pub tier: usize,
-    /// The seed field: digits, blank for one drawn.
+    /// Digits, blank for one drawn.
     pub seed: String,
-    /// The fast pace.
     pub fast: bool,
-    /// Bonuses aboard.
     pub bonuses: bool,
-    /// The time of day.
     pub time: TimeOfDay,
-    /// The "Custom match" fold is open.
     pub custom_open: bool,
     /// What is wrong with the choices, or that her sinking is worked out; "" for nothing.
     pub problem: String,
@@ -145,7 +114,6 @@ pub struct MainMenu {
 }
 
 impl MainMenu {
-    /// The menu over a data folder, its fields as the choices of the match standing have them, filled from the rules.
     pub fn new(
         data_root: &Path,
         rules: &Arc<MatchRules>,
@@ -155,8 +123,7 @@ impl MainMenu {
         let root = data_root.to_string_lossy();
         let fleet = Fleet::new(&root, None);
         let ships = fleet.names();
-        // Read through the choices, which keep each ship with their copies: a match made of
-        // them reads no file again. Choices over fixtures read theirs, so the fleet's is read.
+        // Through the choices' copies, so a match made of them reads no file again.
         let layouts = ships
             .iter()
             .map(|ship| match choices.fixtures.is_empty() {
@@ -196,7 +163,6 @@ impl MainMenu {
         menu
     }
 
-    /// The ships' list, in the language.
     pub fn ships(&self, lang: &Language) -> Pick {
         Pick::of(
             &self.ships,
@@ -205,7 +171,6 @@ impl MainMenu {
         )
     }
 
-    /// The tiers' list, in the language.
     pub fn tiers(&self, lang: &Language) -> Pick {
         Pick::of(
             &self.tiers,
@@ -214,7 +179,6 @@ impl MainMenu {
         )
     }
 
-    /// The seat counts' list.
     pub fn seat_list(&self) -> Pick {
         Pick {
             shown: self.seat_counts.iter().map(i32::to_string).collect(),
@@ -222,7 +186,6 @@ impl MainMenu {
         }
     }
 
-    /// The times of day, in the language.
     pub fn times(&self, lang: &Language) -> Pick {
         Pick {
             shown: dusk::NAMES.iter().map(|name| lang.t(name)).collect(),
@@ -230,17 +193,14 @@ impl MainMenu {
         }
     }
 
-    /// The fold's line.
     pub fn fold(&self, lang: &Language) -> String {
         menu_text::fold(lang, self.custom_open)
     }
 
-    /// The ship picked, by name.
     pub fn picked_ship(&self) -> &str {
         self.ships.get(self.ship).map_or("", String::as_str)
     }
 
-    /// The ship picked's layout, where it reads.
     pub fn picked_layout(&self) -> Option<&Arc<ShipLayout>> {
         self.layouts.get(self.ship).and_then(Option::as_ref)
     }
@@ -262,7 +222,6 @@ impl MainMenu {
             .unwrap_or(0);
     }
 
-    /// The choices as the fields stand, watched or played.
     pub fn picked(&self, watched: bool) -> MatchChoices {
         let mut choices = MatchChoices::new();
         choices.ship = self.picked_ship().to_string();
@@ -275,8 +234,7 @@ impl MainMenu {
         choices
     }
 
-    /// The fields made to agree with choices and a time of day (a server room's, ADR 0120),
-    /// reading no file: a ship or tier not listed leaves its field as it was.
+    /// To a server room's choices (ADR 0120), reading no file: a ship or tier not listed stays.
     pub fn agree(&mut self, choices: &MatchChoices, time: TimeOfDay) {
         if let Some(at) = self.ships.iter().position(|ship| *ship == choices.ship) {
             self.ship = at;
@@ -290,7 +248,6 @@ impl MainMenu {
         self.time = time;
     }
 
-    /// While a match's sinking is worked out, Play and Watch are held and the problem line says so.
     pub fn set_baking(&mut self, lang: &Language, baking: bool) {
         if baking != self.baking {
             self.baking = baking;
@@ -302,8 +259,7 @@ impl MainMenu {
         }
     }
 
-    /// A press or a field changed: what it asks of the game, if anything. Play and Watch
-    /// with choices that make no match put their problems on the problem line instead.
+    /// Play and Watch with choices that make no match put their problems on the problem line.
     pub fn input(&mut self, rules: &Arc<MatchRules>, input: MenuInput) -> Option<MenuAction> {
         match input {
             MenuInput::Ship(at) => {
@@ -356,8 +312,7 @@ impl MainMenu {
     }
 }
 
-/// Her middle and length as the menu frames her: her decks' span fore and aft (at least
-/// 10 m), at half her highest deck's height, in her own frame.
+/// Her decks' span fore and aft (at least 10 m), at half her highest deck, in her own frame.
 pub fn frame(ship: &ShipLayout) -> (Vec3, f64) {
     let mut aft = f64::MAX;
     let mut fore = f64::MIN;
@@ -371,20 +326,17 @@ pub fn frame(ship: &ShipLayout) -> (Vec3, f64) {
     (Vec3::new((aft + fore) * 0.5, top * 0.5, 0.0), length)
 }
 
-/// Where the eye stands while the menu is up, in the sim's world frame.
+/// In the sim's world frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MenuEye {
-    /// The eye.
     pub eye: Vec3,
-    /// Its heading, radians, as `atan2(z, x)` of where it looks, turned left so she stands in the room right of the plate.
+    /// Radians, `atan2(z, x)`, turned left so she stands in the room right of the plate.
     pub yaw: f64,
-    /// Its pitch, radians, up positive.
+    /// Radians, up positive.
     pub pitch: f64,
 }
 
-/// The eye over her at a time (seconds, unscaled) on her pose, a camera of a vertical field
-/// of view (degrees) and an aspect: drifting slowly round her bearing, far enough off for
-/// her drawn length to span [`FILL`] of the room right of the plate.
+/// Seconds unscaled, fov in degrees; far enough off for her length to span [`FILL`].
 pub fn eye(
     middle: Vec3,
     length: f64,
@@ -396,8 +348,7 @@ pub fn eye(
     eye_over(pose.transform * middle, length, seconds, fov_deg, aspect)
 }
 
-/// [`eye`] over her middle where it stands in the world (her pose's transform already
-/// applied): for a client that places her itself, before any match has a pose.
+/// [`eye`] over her middle already in the world: for a client that places her before any pose.
 pub fn eye_over(middle: Vec3, length: f64, seconds: f32, fov_deg: f32, aspect: f32) -> MenuEye {
     let sway = (seconds * 2.0 * std::f32::consts::PI / DRIFT_SECONDS).sin();
     let bearing = ((BEARING_DEG + DRIFT_DEG * sway).to_radians()) as f64;

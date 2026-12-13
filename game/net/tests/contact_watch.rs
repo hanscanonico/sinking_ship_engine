@@ -1,6 +1,4 @@
-//! ContactWatchTests (from the Godot test_contact_watch.gd): the prediction's contact watch
-//! counts her water (#626). A body a current carries comes faster than the rules move anything,
-//! so a seat it may reach is not clear of it; far from any flowing opening the answer is as dry.
+//! ContactWatchTests (from the Godot test_contact_watch.gd): the watch counts her water (#626).
 
 use crate::common;
 use net::ContactWatch;
@@ -18,12 +16,10 @@ use std::sync::Arc;
 /// How long the seat's predicted path runs, in seconds.
 const SPAN: f64 = 0.3;
 
-/// The water through the doorway, m³ a second: its speed there is √(2 g Δh) across its 2.4 m
-/// head, near 6.9 m/s.
+/// m³ a second through the doorway: √(2 g Δh) over its 2.4 m head, near 6.9 m/s.
 const FLOW: f64 = 20.0;
 
-/// A schedule of the test's own: her poses as a calm deck's (`base`), the after half's water to
-/// the deckhead and the fore half's 0.6 m deep, its flow passing the doorway between.
+/// A calm deck's poses, the after half flooded to the deckhead and the fore half 0.6 m deep.
 struct Flowing {
     base: SinkSchedule,
     cells: Arc<CellMap>,
@@ -51,7 +47,6 @@ fn cell(cell_name: &str, low: Vec3, high: Vec3) -> FloodCell {
     }
 }
 
-/// The flat deck's after and fore halves, joined by a doorway 1 m wide at x = 0.
 fn structure() -> ShipStructure {
     let mut made = ShipStructure::default();
     made.cells = vec![
@@ -69,7 +64,6 @@ fn structure() -> ShipStructure {
     made
 }
 
-/// A two-seat match on the flat deck, so many m³ a second passing its doorway.
 fn flow_sim(flow: f64) -> MatchSim {
     let mut layout = common::layout(&common::data_root(), "flat_deck");
     let built = Arc::new(structure());
@@ -101,8 +95,7 @@ fn flow_sim(flow: f64) -> MatchSim {
     MatchSim::create(&Arc::new(config))
 }
 
-/// Seat 0 standing at a point for SPAN, seat 1 just beyond the reach the rules alone give over
-/// it, at the point plus a way: whether the watch has seat 0 clear.
+/// Seat 1 just beyond the reach the rules alone give: whether the watch has seat 0 clear.
 fn clear(mut sim: MatchSim, at: Vec3, way: Vec3) -> bool {
     let rules = Arc::clone(&sim.config.rules);
     let path = vec![at; Ticks::from_seconds(SPAN) as usize + 1];

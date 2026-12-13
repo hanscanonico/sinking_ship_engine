@@ -1,5 +1,4 @@
-//! The game's command line: the match's choices and how the run goes. The online flags are not
-//! read (ADR 0001); an argument the game does not know is passed over.
+//! The game's command line; online flags are not read (ADR 0001), unknown ones passed over.
 
 use std::collections::BTreeSet;
 
@@ -7,18 +6,14 @@ use drawing::dusk;
 use sim::byte_cursor::Variant;
 use sim::match_choices::MatchChoices;
 
-/// Which beam the observer camera watches from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ObserverSide {
-    /// Her starboard beam.
     #[default]
     Starboard,
-    /// Her port beam.
     Port,
 }
 
 impl ObserverSide {
-    /// The side a name says: "starboard" or "port"; `None` for anything else.
     pub fn named(name: &str) -> Option<ObserverSide> {
         match name.trim().to_lowercase().as_str() {
             "starboard" => Some(ObserverSide::Starboard),
@@ -28,46 +23,32 @@ impl ObserverSide {
     }
 }
 
-/// The command line, read.
 #[derive(Clone, Debug)]
 pub struct MatchArguments {
-    /// The match's choices: `--seed`, `--ship`, `--seats`, `--fast`, `--bonuses`, `--scenario`, `--watch`.
     pub choices: MatchChoices,
-    /// Every flag given, by name ("--seed").
+    /// By name ("--seed").
     pub given: BTreeSet<String>,
-    /// `--data`: the data folder.
     pub data: String,
-    /// `--capture`: a capture run's stations.
+    /// A capture run's stations.
     pub capture: String,
-    /// `--bench`: seconds to benchmark; -1 for none.
+    /// Seconds; -1 for none.
     pub bench: f64,
-    /// `--replay`: a replay to watch.
     pub replay: String,
-    /// `--late`: seconds into the match to start at; -1 for none.
+    /// Seconds into the match; -1 for none.
     pub late: f64,
-    /// `--menu`: seconds to hold the menu; -1 for none.
+    /// Seconds to hold the menu; -1 for none.
     pub menu: f64,
-    /// `--play`: what to play straight away.
     pub play: String,
-    /// `--language`: the run's language.
     pub language: String,
-    /// `--time`: the time of day.
     pub time: String,
-    /// `--settings`: the settings folder.
     pub settings: String,
-    /// `--shots`: where a capture's pictures go.
     pub shots: String,
-    /// `--start-at`: the station a capture starts at.
     pub start_at: i32,
-    /// `--capsules`: the bodies as capsules.
     pub capsules: bool,
-    /// `--observer`: the observer camera.
     pub observer: bool,
-    /// `--observer-side`: its beam.
     pub observer_side: ObserverSide,
-    /// `--observer-cells`: her cells drawn over the observer's view.
+    /// Her cells drawn over the observer's view.
     pub observer_cells: bool,
-    /// What was wrong with the flags read, as warnings.
     pub warnings: Vec<String>,
 }
 
@@ -97,18 +78,17 @@ impl Default for MatchArguments {
     }
 }
 
-/// C#'s `int.TryParse`: the number, or 0 where it is none.
+/// C#'s `int.TryParse`: 0 where it is no number.
 fn whole(value: &str) -> i32 {
     value.trim().parse().unwrap_or(0)
 }
 
-/// C#'s `double.TryParse`: the number, or 0 where it is none.
 fn number(value: &str) -> f64 {
     value.trim().parse().unwrap_or(0.0)
 }
 
 impl MatchArguments {
-    /// The arguments of a command line (the program's own name among them is passed over).
+    /// The program's own name among them is passed over.
     pub fn parse<S: AsRef<str>>(args: &[S]) -> MatchArguments {
         let mut parsed = MatchArguments::default();
         for arg in args {
@@ -165,12 +145,11 @@ impl MatchArguments {
         parsed
     }
 
-    /// Whether a flag was given.
     pub fn has(&self, name: &str) -> bool {
         self.given.contains(name)
     }
 
-    /// The choices as the menu's fields hold them, by name (MatchChoices.Fields).
+    /// MatchChoices.Fields.
     pub fn choice_fields(&self) -> Vec<(String, Variant)> {
         self.choices.fields()
     }

@@ -1,5 +1,4 @@
-//! What the HUD says, from the snapshot and nothing else: seats left, the clock, the countdown,
-//! the goal, the keys while play begins and the line once the local seat is out.
+//! What the HUD says, from the snapshot and nothing else.
 
 use std::sync::Arc;
 
@@ -18,25 +17,23 @@ use crate::f;
 use crate::keys::KeyWords;
 use crate::language::Language;
 
-/// How long "Go!" stays up once the countdown is over, in seconds.
+/// Seconds "Go!" stays up once the countdown is over.
 pub const GO_SECONDS: f64 = 0.8;
 
-/// How long the keys' hints stay up once the countdown is over, in seconds.
+/// Seconds the keys' hints stay up once the countdown is over.
 pub const HINT_SECONDS: f64 = 6.0;
 
-/// Who the seats are: the seat played here, and every seat's name where a match names them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Seats {
-    /// The seat the local player plays (MatchLoop.LocalSeat): 0 offline; -1 for a watcher.
+    /// MatchLoop.LocalSeat: 0 offline; -1 for a watcher.
     pub local: i32,
-    /// Every seat's name where a match names them; `None` for You and the bots.
+    /// `None` for You and the bots.
     pub names: Option<Vec<String>>,
     /// A server's match (ADR 0120): nothing pauses, so the pause key is said as the menu's.
     pub online: bool,
 }
 
 impl Seats {
-    /// Seat 0 played here, the rest bots.
     pub fn offline() -> Seats {
         Seats {
             local: 0,
@@ -45,7 +42,6 @@ impl Seats {
         }
     }
 
-    /// Nobody played here: every seat a bot.
     pub fn watching() -> Seats {
         Seats {
             local: -1,
@@ -55,26 +51,20 @@ impl Seats {
     }
 }
 
-/// Everything the HUD's words need: the language, the keys as bound, and who the seats are.
 #[derive(Clone, Copy, Debug)]
 pub struct Words<'a> {
-    /// The language in use.
     pub lang: &'a Language,
-    /// The keys, as bound on the device last used.
+    /// As bound on the device last used.
     pub keys: &'a KeyWords,
-    /// Who the seats are.
     pub seats: &'a Seats,
 }
 
 impl<'a> Words<'a> {
-    /// The words of a language, keys and seats.
     pub fn new(lang: &'a Language, keys: &'a KeyWords, seats: &'a Seats) -> Words<'a> {
         Words { lang, keys, seats }
     }
 
-    /// The keys for play, as the game reads them: "WASD move  ·  Space jump  ·  F / left
-    /// click shove  ·  Shift / right click brace  ·  G grab  ·  Esc pause" ("Esc menu" online,
-    /// where nothing pauses); on a pad "Left stick move  ·  …" as its words have it.
+    /// "WASD move  ·  Space jump  ·  …  ·  Esc pause" ("Esc menu" online, where nothing pauses).
     pub fn controls(&self) -> String {
         let lang = self.lang;
         let hint = |keys: &str, action: &str| format!("{keys} {}", lang.t(action));
@@ -110,7 +100,7 @@ impl<'a> Words<'a> {
         self.keys.word("spectate_next")
     }
 
-    /// What moves the view to another seat's eyes once out, said ahead, as the pause lists it: "Q / E to switch once you are out".
+    /// Said ahead, as the pause lists it: "Q / E to switch once you are out".
     pub fn switch_once_out(&self) -> String {
         f!(
             self.lang,
@@ -120,7 +110,7 @@ impl<'a> Words<'a> {
         )
     }
 
-    /// The seats still in, of how many: "Seats left 2 / 3".
+    /// "Seats left 2 / 3".
     pub fn seats_left(&self, seats: &[Arc<Snapshot>]) -> String {
         let left = seats
             .iter()
@@ -129,7 +119,7 @@ impl<'a> Words<'a> {
         f!(self.lang, "Seats left %d / %d", left, seats.len())
     }
 
-    /// The countdown at a tick of a match counted down over so many ticks: whole seconds left, then "Go!" for a moment, else nothing.
+    /// Whole seconds left, then "Go!" for a moment, else nothing.
     pub fn countdown(&self, tick: i32, countdown: i32) -> String {
         let left = countdown - tick;
         if left > 0 {
@@ -141,7 +131,6 @@ impl<'a> Words<'a> {
         String::new()
     }
 
-    /// What a seat plays for — asked of the player, or, not playing, told a watcher.
     pub fn goal(&self, playing: bool) -> String {
         self.lang.t(if playing {
             "Stay aboard as long as she floats."
@@ -150,8 +139,7 @@ impl<'a> Words<'a> {
         })
     }
 
-    /// How a seat out of the match went: sunk inside her as she went, drowned with its head
-    /// under, frozen where the cold put it out aboard, else overboard.
+    /// Out aboard and not by her or the water: the cold put it out.
     pub fn out_word(&self, cause: Cause, aboard: bool) -> String {
         self.lang.t(match cause {
             Cause::WithHer => "Sunk",
@@ -161,12 +149,11 @@ impl<'a> Words<'a> {
         })
     }
 
-    /// A place as the language writes it: in English 1st, 2nd, 3rd, 4th, 11th.
     pub fn ordinal(&self, place: i32) -> String {
         self.lang.ordinal(place)
     }
 
-    /// A seat's name: its own where the match names them, else You on the local seat and Bot N, by seat, for the rest.
+    /// Its own where the match names them, else You on the local seat and Bot N for the rest.
     pub fn seat_name(&self, seat: i32) -> String {
         if let Some(names) = &self.seats.names {
             if seat >= 0 && (seat as usize) < names.len() {
@@ -180,7 +167,7 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// A seat's name as the results say it: with no local seat (watched), Bot 1 on from the first (the Unity game's ResultsText.SeatName).
+    /// Watched, Bot 1 on from the first (the Unity game's ResultsText.SeatName).
     pub fn results_name(&self, seat: i32, watched: bool) -> String {
         if watched && self.seats.names.is_none() {
             f!(self.lang, "Bot %d", seat + 1)
@@ -189,7 +176,6 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// Whose view it is: the local seat's own, or another's eyes.
     pub fn whose_view(&self, seat: i32) -> String {
         if seat == self.seats.local {
             self.lang.t("through your own eyes")
@@ -198,9 +184,6 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// The line along the bottom while the local seat is out and the match goes on: how it
-    /// went, its place of so many seats, and whose eyes the view is in; under it what moves
-    /// to another's.
     pub fn spectating(&self, cause: Cause, place: i32, seats: usize, eyes: i32) -> String {
         f!(
             self.lang,
@@ -214,12 +197,10 @@ impl<'a> Words<'a> {
         )
     }
 
-    /// Whose view it names from the free camera: nobody's.
     pub fn free_view(&self) -> String {
         self.lang.t("free camera")
     }
 
-    /// Whose view it is from the observer camera: watching the local seat, or another.
     pub fn observing(&self, seat: i32) -> String {
         if seat == self.seats.local {
             self.lang.t("watching you")
@@ -228,7 +209,6 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// What the follow key does from the free camera.
     pub fn follow(&self, following: bool) -> String {
         format!(
             "{} {}",
@@ -237,12 +217,10 @@ impl<'a> Words<'a> {
         )
     }
 
-    /// Whose view it names from the ghost: nobody's.
     pub fn ghost_view(&self) -> String {
         self.lang.t("ghost")
     }
 
-    /// What the ghost's key does: into the ghost, or back to the eyes.
     pub fn ghost(&self, ghost: bool) -> String {
         format!(
             "{} {}",
@@ -251,7 +229,7 @@ impl<'a> Words<'a> {
         )
     }
 
-    /// The spectating line with the detached views (the Godot game's spectating_text).
+    /// The Godot game's spectating_text.
     pub fn spectating_from(&self, out: &OutLine, view: &ViewLine) -> String {
         let whose = if view.free {
             self.free_view()
@@ -285,7 +263,7 @@ impl<'a> Words<'a> {
         text + &self.last_line(view.free, view.following, !view.observer, view.ghost)
     }
 
-    /// The watcher's line while the match goes on (the Godot game's watching_text).
+    /// The Godot game's watching_text.
     pub fn watching(&self, view: &ViewLine) -> String {
         let named = self.results_name(view.eyes, true);
         if view.observer {
@@ -339,7 +317,7 @@ impl<'a> Words<'a> {
         }
     }
 
-    /// Where a seat is, as the plate over its readouts names it: the room it is in, else the deck it stands on; "" for neither.
+    /// The room a seat is in, else the deck it stands on; "" for neither.
     pub fn place(&self, layout: &ShipLayout, room: i32, surface: i32) -> String {
         if room >= 0 && (room as usize) < layout.rooms.len() {
             return self.lang.titled(&layout.rooms[room as usize].name);
@@ -350,7 +328,7 @@ impl<'a> Words<'a> {
         String::new()
     }
 
-    /// Where a seat of a snapshot is ([`Words::place`]) while its piece of her floats on her keel; "" while that piece lies over.
+    /// "" while the seat's piece of her lies over off her keel.
     pub fn seat_place(
         &self,
         layout: &ShipLayout,
@@ -369,7 +347,7 @@ impl<'a> Words<'a> {
         )
     }
 
-    /// What the prompt under the crosshair says a Grab press would do: take a bonus in reach, let go of the prop in the hands, or grab one; empty for nothing.
+    /// Take a bonus in reach, let go of the prop in the hands, or grab one; empty for nothing.
     pub fn grab(
         &self,
         press: &Pressed,
@@ -397,33 +375,27 @@ impl<'a> Words<'a> {
         String::new()
     }
 
-    /// The prompt while pressing on would climb out of the water: forward held.
     pub fn climb(&self) -> String {
         f!(self.lang, "Hold %s to climb", self.keys.word("move_up"))
     }
 
-    /// The prompt on a face too steep to stand on, where Grab held scrambles (ADR 0106).
+    /// On a face too steep to stand on (ADR 0106).
     pub fn scramble(&self) -> String {
         f!(self.lang, "Hold %s to scramble", self.keys.word("grab"))
     }
 
-    /// The prompt while a Grab press would catch a railing or a deck edge (ADR 0106).
     pub fn catch_hold(&self) -> String {
         f!(self.lang, "%s — catch hold", self.keys.word("grab"))
     }
 
-    /// The prompt while hanging by a railing or a deck edge (ADR 0106).
     pub fn let_go_hold(&self) -> String {
         f!(self.lang, "%s — let go", self.keys.word("grab"))
     }
 }
 
-/// How the local seat went out, for its spectating line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OutLine {
-    /// How it went.
     pub cause: Cause,
-    /// Its place.
     pub place: i32,
     /// Of how many seats.
     pub seats: usize,
@@ -431,27 +403,22 @@ pub struct OutLine {
     pub aboard: bool,
 }
 
-/// Which view the eye is in (the client's cameras), for the spectating and watching lines.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ViewLine {
-    /// The seat whose eyes the view is in, or watched.
     pub eyes: i32,
-    /// The observer camera (`--observer`).
+    /// `--observer`.
     pub observer: bool,
-    /// The free camera.
     pub free: bool,
-    /// The free camera following the seat watched.
     pub following: bool,
-    /// The ghost.
     pub ghost: bool,
 }
 
-/// Whether the keys' hints are up at a tick: through the countdown and [`HINT_SECONDS`] past it; never with no countdown.
+/// Through the countdown and [`HINT_SECONDS`] past it; never with no countdown.
 pub fn hinting(tick: i32, countdown: i32) -> bool {
     countdown > 0 && tick < countdown + Ticks::from_seconds(HINT_SECONDS)
 }
 
-/// The bonuses a seat holds, a run of one kind counted as one: each kind in the order held, with how many of it in a row.
+/// A run of one kind counted as one: each kind in the order held, with how many in a row.
 pub fn held(bonuses: &[Arc<BonusKind>]) -> Vec<(Arc<BonusKind>, i32)> {
     let mut held: Vec<(Arc<BonusKind>, i32)> = Vec::new();
     for kind in bonuses {
@@ -463,12 +430,12 @@ pub fn held(bonuses: &[Arc<BonusKind>]) -> Vec<(Arc<BonusKind>, i32)> {
     held
 }
 
-/// Whether two bonus kinds are one: the same rules' kind, or one of the same file.
+/// The same rules' kind, or one of the same file.
 pub fn same_kind(a: &Arc<BonusKind>, b: &Arc<BonusKind>) -> bool {
     Arc::ptr_eq(a, b) || (a.resource_path == b.resource_path && a.title == b.title)
 }
 
-/// A prop's name in words: its kind's ("lifebuoy", "deck chair"), in English — the key its translation is found by.
+/// Its kind's ("deck chair"), in English: the key its translation is found by.
 pub fn prop_name(layout: &ShipLayout, prop: i32) -> String {
     layout.props[prop as usize].kind.replace('_', " ")
 }

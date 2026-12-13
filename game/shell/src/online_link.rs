@@ -1,43 +1,31 @@
-//! Where a person playing online goes, and as whom (the Unity game's OnlineLink, ADR 0120): a
-//! server's address, a room to create, a code to join or a quick game, and a display name. It
-//! comes from the command line (`--server`, `--online`, `--name`) or from the Online screen.
-
-// All of it is hostile input: a code must be code letters, a name one the server takes
-// (`ServerRules::clean_name`), and a server a ws:// or wss:// address with a plain host, a port
-// and a path. Whatever is wrong is a problem to show the player, never a connection made.
+//! Where a player goes online, as whom (Unity OnlineLink, ADR 0120); all of it hostile input.
 
 use net::{RoomCodec, ServerRules};
 
 use crate::language::Language;
 
-/// The longest server address read at all.
 pub const MAX_URL: usize = 256;
 
-/// A host's characters besides letters and digits: names and IPv4 addresses only.
+/// Names and IPv4 addresses only.
 pub const HOST_PUNCTUATION: &str = ".-";
 
 /// A DNS name's longest, and its labels'.
 pub const MAX_HOST: usize = 253;
-/// See [`MAX_HOST`].
 pub const MAX_LABEL: usize = 63;
 
-/// A path's characters besides letters and digits.
 pub const PATH_PUNCTUATION: &str = "/._~-";
 
-/// What the link asks of the server once it has welcomed this player.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Ask {
-    /// A room of this player's own, which it hosts.
+    /// A room this player hosts.
     Create,
-    /// A quick game, with whoever else is asking for one.
     Quick,
-    /// The room a code names, upper case.
+    /// Upper case.
     Join(String),
 }
 
 impl Ask {
-    /// The ask a word names, as the command line and a playtest give it: `quick`, `create`,
-    /// else the code of a room to join (`join CODE` too).
+    /// `quick`, `create`, else the code of a room to join (`join CODE` too).
     pub fn named(word: &str) -> Ask {
         let word = word.trim();
         let code = word.strip_prefix("join").map_or(word, str::trim);
@@ -49,24 +37,19 @@ impl Ask {
     }
 }
 
-/// A link to a server: where, what to ask, under which name, and what is wrong with it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OnlineLink {
-    /// The server's address, "" where it was no server's.
+    /// "" where it was no server's.
     pub server_url: String,
-    /// What is asked of it.
     pub ask: Ask,
-    /// The display name, as the server's rule cleans it; "" where it takes none.
+    /// As the server's rule cleans it; "" where it takes none.
     pub player_name: String,
-    /// What is wrong with the link, for the player, in the language in use: empty when it can
-    /// be played.
+    /// For the player, in the language in use.
     pub problems: Vec<String>,
 }
 
 impl OnlineLink {
-    /// The link of what the player chose on the Online screen (or the command line asked): a
-    /// room created, a quick game (the code ignored), or the room of a code joined, on a server
-    /// under a name. Each part checked.
+    /// Each part checked; whatever is wrong is a problem to show, never a connection made.
     pub fn of(
         server: &str,
         ask: &Ask,
@@ -109,12 +92,11 @@ impl OnlineLink {
         }
     }
 
-    /// Whether the link can be played: no problem with it.
     pub fn playable(&self) -> bool {
         self.problems.is_empty()
     }
 
-    /// The room joined, "" when creating one or playing a quick game.
+    /// "" when creating one or playing a quick game.
     pub fn room(&self) -> &str {
         match &self.ask {
             Ask::Join(code) => code,
@@ -123,8 +105,7 @@ impl OnlineLink {
     }
 }
 
-/// The server played on unless the command line names one: the rules' `default_server_url`
-/// where it is a server's address, else this machine's own.
+/// The rules' `default_server_url` where it is a server's address, else this machine's own.
 pub fn first_server(rules: &ServerRules) -> String {
     if is_server_url(&rules.default_server_url) {
         rules.default_server_url.clone()
@@ -133,12 +114,11 @@ pub fn first_server(rules: &ServerRules) -> String {
     }
 }
 
-/// This machine's own server, at the rules' port.
 pub fn own_server(rules: &ServerRules) -> String {
     format!("ws://127.0.0.1:{}", rules.port)
 }
 
-/// What a display name may be, as the player is told it: `ServerRules::clean_name`'s rule.
+/// `ServerRules::clean_name`'s rule, as the player is told it.
 pub fn name_rule(rules: &ServerRules, lang: &Language) -> String {
     let marks: Vec<String> = ServerRules::NAME_PUNCTUATION
         .trim()
@@ -153,9 +133,7 @@ pub fn name_rule(rules: &ServerRules, lang: &Language) -> String {
     )
 }
 
-/// Whether a URL is a server this reaches: ws:// or wss:// in lower case, a host [`is_host`]
-/// takes, an optional port and an optional plain path; nothing else, at most [`MAX_URL`]
-/// characters.
+/// ws:// or wss:// in lower case, an [`is_host`] host, an optional port and plain path.
 pub fn is_server_url(url: &str) -> bool {
     if url.len() > MAX_URL {
         return false;
@@ -186,9 +164,7 @@ pub fn is_server_url(url: &str) -> bool {
     true
 }
 
-/// Whether a host is a DNS name (labels of letters, digits and inner hyphens) or an IPv4
-/// address of four decimal parts. A name whose last label is a number, decimal or 0x, is read
-/// as an address in some form: it must be the plain one.
+/// A last label that is a number (decimal or 0x) reads as an address: it must be plain IPv4.
 pub fn is_host(host: &str) -> bool {
     if host.is_empty() || host.len() > MAX_HOST || !only(host, HOST_PUNCTUATION) {
         return false;
@@ -216,25 +192,21 @@ pub fn is_host(host: &str) -> bool {
         })
 }
 
-/// Whether a path is empty or a plain one: [`PATH_PUNCTUATION`] besides letters and digits,
-/// and no "." or ".." segment.
+/// No "." or ".." segment.
 pub fn is_path(path: &str) -> bool {
     only(path, PATH_PUNCTUATION) && path.split('/').all(|s| s != "." && s != "..")
 }
 
-/// Whether a text is a whole number written in decimal digits alone.
 fn is_int(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// Whether a text holds ASCII letters and digits and the punctuation alone.
 fn only(text: &str, punctuation: &str) -> bool {
     text.chars()
         .all(|c| c.is_ascii_alphanumeric() || punctuation.contains(c))
 }
 
-/// What the player is told of each refusal, a sentence each, by `net::Refusal`'s number
-/// (OnlineSession.Refusals).
+/// By `net::Refusal`'s number (OnlineSession.Refusals).
 pub const REFUSALS: [&str; RoomCodec::REFUSAL_COUNT as usize] = [
     "This game is another version than the server's: update it.",
     "This game's match data is not the server's: update it.",
@@ -257,20 +229,16 @@ pub const REFUSALS: [&str; RoomCodec::REFUSAL_COUNT as usize] = [
     "The server does not take these choices: choose others.",
 ];
 
-/// This game's own online data (the server's and net rules) does not read: no session is made.
+/// The server's and net rules do not read: no session is made.
 pub const NO_DATA: &str = "This game's online data does not read: reinstall it.";
 
-/// The connection was never made.
 pub const NO_CONNECTION: &str = "Could not reach the server: try again later.";
 
-/// The connection was made, then lost.
 pub const LOST: &str = "The connection to the server was lost.";
 
-/// The connection was let go by the server after this game stalled (a long load, a machine
-/// asleep): its silence timed out.
+/// A long load or a machine asleep: the silence timed out.
 pub const AWAY: &str = "This game stalled too long, and the server let it go.";
 
-/// What the player is told of a refusal, in the language.
 pub fn refusal(lang: &Language, reason: i32) -> String {
     match usize::try_from(reason).ok().and_then(|at| REFUSALS.get(at)) {
         Some(said) => lang.t(said),

@@ -1,6 +1,4 @@
-//! SnapshotFieldsTests' wire part (the rest is the sim's, `game/sim/tests/snapshot_fields.rs`):
-//! the wire carries every field of every record's table within its kind's quantum (D5, D11),
-//! a bonus aboard and a seat's bonus (#310) among them.
+//! SnapshotFieldsTests' wire part (D5, D11); the rest is `game/sim/tests/snapshot_fields.rs`.
 
 use crate::common;
 use crate::wire_codec::farthest;

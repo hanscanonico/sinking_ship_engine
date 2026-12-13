@@ -1,5 +1,4 @@
-//! The settings, the session, the feed and the results: the Unity game's GameSettingsTests,
-//! SessionTallyTests and KnockoutFeedTests, and a played match's results.
+//! The Unity game's GameSettingsTests, SessionTallyTests and KnockoutFeedTests, and the results.
 
 use std::path::{Path, PathBuf};
 
@@ -20,7 +19,6 @@ fn data_root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")
 }
 
-/// A settings file of its own in the temp folder, gone when dropped.
 struct TempFile(PathBuf);
 
 impl TempFile {
@@ -577,8 +575,7 @@ fn a_bonus_names_its_kind_and_its_room_or_who_took_it() {
     );
 }
 
-/// Lines about a bonus taken or knocked loose are posted only where the own seat is in them
-/// (ADR 0113): the same bonus passing between two bots said nothing; one come loose is said.
+/// Bonus lines only where the own seat is in them (ADR 0113); one come loose is always said.
 #[test]
 fn bonus_lines_are_the_own_seats_alone() {
     let en = Language::english();

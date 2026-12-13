@@ -1,6 +1,4 @@
-//! Her decks' floors read once for BotFloorWay's searches (ADR 0082): per deck, the squares
-//! where a snug body stands on that deck and nothing of her own is near enough to hold it. Read
-//! off her layout, which never changes, so never read again; what moves is asked at each square.
+//! Her decks' floors read once for BotFloorWay's searches (ADR 0082): her layout never changes.
 
 use crate::rect2::Rect2;
 use crate::sim_math::SimMath;
@@ -8,8 +6,6 @@ use crate::surfaces::{ObstacleBody, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// The body a plan is read for: a circle of a radius, stepping so high, so tall, ducking under
-/// what stands so high over its feet.
 #[derive(Clone, Copy, Debug)]
 pub struct PlanBody {
     pub radius: f64,
@@ -18,32 +14,28 @@ pub struct PlanBody {
     pub crawl_height: f64,
 }
 
-/// The plain squares of one deck, of one side; see the module. A square is known by its column
-/// and row over the whole ship plane: its middle is ((column + 0.5) * side, (row + 0.5) * side).
+/// A square's middle is ((column + 0.5) * side, (row + 0.5) * side) over the ship plane.
 pub struct FloorPlan {
     side: f64,
-    /// The column and row of its first square, and how many squares wide and deep it is.
     column: i32,
     row: i32,
     width: i32,
     depth: i32,
-    /// Per square, row after row, a bit: 1 where plain.
+    /// A bit per square, row after row: 1 where plain.
     plain: Vec<u64>,
 }
 
 impl FloorPlan {
-    /// How far past what could hold a body a plan takes it to reach, in metres: well over what rounding moves a sum of the layout's numbers by, well under a square.
+    /// Metres: well over what rounding moves the layout's sums by, well under a square.
     pub const SLACK: f64 = 0.000001;
 
-    /// The parts of a metre a square's side must be a whole number of for a grid's middles to be a plan's (Lattice).
+    /// A square's side must be a whole number of these parts of a metre (Lattice).
     pub const FINEST: f64 = 1024.0;
 
-    /// How far from the ship plane's origin a grid may reach for its squares to be read off a plan, in metres: a whole number of FINEST's parts under twice this is a 32-bit float, to the bit.
+    /// Metres: under twice this, a whole number of FINEST's parts is a 32-bit float to the bit.
     pub const REACH: f64 = 4096.0;
 
-    /// The plan of a deck of hers (a platform, by its surface number) over squares of a side, for
-    /// a body: every square its area holds, less those anything else of hers may reach, whatever
-    /// of her still stands — a deck or railing gone, a funnel down, only ever holds less.
+    /// A deck or railing gone, a funnel down, only ever holds less: the plan stays true.
     pub fn new(deck: &Surfaces, platform: i32, side: f64, body: &PlanBody) -> FloorPlan {
         let area = deck.areas[platform as usize];
         let end = area.end();
@@ -89,8 +81,7 @@ impl FloorPlan {
                 && high >= floor - near
                 && !(surface >= deck.first_top && high <= floor)
             {
-                // A body over it may stand on it, not on the deck: but never on a blocker's top
-                // no higher than the deck, which Under() takes first of the two.
+                // Stood on instead, unless a blocker's top no higher: Under() takes the deck then.
                 plan.wipe(shape, round + Self::SLACK);
             }
 
@@ -116,9 +107,7 @@ impl FloorPlan {
         plan
     }
 
-    /// Whether the square at a column and row of the ship plane is plain: a body of the plan's
-    /// with its feet at its middle, within a step of the deck, stands on the deck or a crate's
-    /// lid over it, and no deck, blocker, railing or door's leaf of hers holds it back there.
+    /// Plain: a body's feet at its middle stand on the deck or a lid, held by nothing of hers.
     pub fn plain(&self, column: i32, row: i32) -> bool {
         let x = column - self.column;
         let z = row - self.row;
@@ -130,14 +119,11 @@ impl FloorPlan {
         (self.plain[at >> 6] >> (at & 63)) & 1 == 1
     }
 
-    /// The middle of a column, or a row, of squares of a side.
     pub fn middle(at: i32, side: f64) -> f64 {
         (at as f64 + 0.5) * side
     }
 
-    /// The column and row of the first square of a grid of squares of a side from an origin, so
-    /// many wide and deep, when every middle of it as Godot's 32-bit vectors work it is Middle's
-    /// to the bit; None when one may not be (`a_grid_on_the_lattice_has_its_middles_to_the_bit`).
+    /// None unless every middle, in Godot's 32-bit vectors, is Middle's to the bit.
     pub fn lattice(origin: Vec2, side: f64, width: i32, height: i32) -> Option<(i32, i32)> {
         let parts = side * Self::FINEST;
         let column = SimMath::floor(origin.x / side);
@@ -159,7 +145,7 @@ impl FloorPlan {
         Some((column as i32, row as i32))
     }
 
-    /// A surface of hers as a wipe takes it: a rectangle and how far round it reaches of itself — a round blocker its middle and its radius.
+    /// A round blocker as its middle and its radius.
     fn shape(deck: &Surfaces, surface: i32) -> (Rect2, f64) {
         if surface >= deck.first_top {
             let blocker = deck.blocker_ref(surface);
@@ -171,7 +157,7 @@ impl FloorPlan {
         (deck.areas[surface as usize], 0.0)
     }
 
-    /// The lowest and the highest a surface of hers may stand under a body, whatever has come down: a deck at its height, a stair between its ends, a blocker's top between its bottom and its top (a funnel fallen stands to its foot).
+    /// Whatever has come down: a stair between its ends, a funnel fallen down to its foot.
     fn heights(deck: &Surfaces, surface: i32) -> (f64, f64) {
         if surface >= deck.first_top {
             let blocker = deck.blocker_ref(surface);
@@ -190,7 +176,7 @@ impl FloorPlan {
         (height, height)
     }
 
-    /// The first and last of so many columns (or rows) from a first whose middles lie from a low to a high, both counted in: none (the first past the last) when none does.
+    /// Both counted in; the first past the last when no middle lies within.
     fn within(&self, first: i32, count: i32, low: f64, high: f64) -> (i32, i32) {
         let side = self.side;
         let last = first + count - 1;
@@ -217,7 +203,7 @@ impl FloorPlan {
         (from, to)
     }
 
-    /// Takes every square whose middle lies within a reach of a rectangle as not plain: round its corners, a reach off them.
+    /// Squares within a reach of the rectangle, its corners rounded, become not plain.
     fn wipe(&mut self, rect: Rect2, reach: f64) {
         let end = rect.end();
         let rows = self.within(self.row, self.depth, rect.position.y - reach, end.y + reach);
@@ -236,7 +222,7 @@ impl FloorPlan {
         }
     }
 
-    /// Marks a row's squares from a column to another, both counted in, plain or not.
+    /// Both ends counted in.
     fn fill(&mut self, row: i32, from: i32, to: i32, plain: bool) {
         if from > to {
             return;
@@ -259,21 +245,18 @@ impl FloorPlan {
     }
 }
 
-/// A bot's plans of her decks, each read the first time a search asks a square of it, over the
-/// squares of one side and of another (BotFloorWay's Cell and Finer); and the decks its last
-/// squares stood on, where the next is looked for first.
+/// Plans read when first asked, at Cell's side and Finer's; the decks last stood on tried first.
 pub struct FloorPlans {
     body: PlanBody,
     plans: [Vec<Option<FloorPlan>>; 2],
     on: [i32; Self::DECKS],
-    /// Whether a door's leaf stands further out than its doorway, as no sinking has one: then her leaves are asked at every square (Begin).
+    /// A leaf further out than its doorway (no sinking has one): leaves asked at every square.
     leaves_out: bool,
-    /// The crates near the square asked of, kept for the room.
     crates: Vec<i32>,
 }
 
 impl FloorPlans {
-    /// How many of her decks, the last its squares stood on, a square is looked for on the plans of before Surfaces is asked: a deck is laid of several platforms side by side, and a search goes from one to the next and back.
+    /// A deck is laid of several platforms side by side, and a search goes back and forth.
     pub const DECKS: usize = 8;
 
     pub fn new(body: PlanBody) -> Self {
@@ -286,16 +269,13 @@ impl FloorPlans {
         }
     }
 
-    /// Before a search's squares are asked: how her doors stand, once for them all.
     pub fn begin(&mut self, deck: &Surfaces) {
         let doors = deck.doors.borrow();
         let out = |shut: &f64| shut.is_nan() || *shut > 1.0;
         self.leaves_out = doors.shut_all().iter().any(out);
     }
 
-    /// Whether a body could stand with its feet at a height at the middle of a square — of a
-    /// side, Finer's or not, at a column and row of the ship plane — as BotFloorWay's Stands
-    /// tells it of Surfaces; None where no plan has the square plain, and Surfaces must be asked.
+    /// As BotFloorWay's Stands tells it of Surfaces; None where Surfaces must be asked.
     pub fn stands(
         &mut self,
         deck: &Surfaces,
@@ -310,8 +290,7 @@ impl FloorPlans {
             return None;
         }
 
-        // On that deck and no other of hers, held by nothing of hers that stays: only a crate
-        // may stand under it or hold it, a funnel lying down, a leaf out of its doorway.
+        // Held by nothing of hers that stays: only a crate, a fallen funnel or a leaf out may.
         let top = deck.tops[on as usize];
         let at = Vec3::new(
             FloorPlan::middle(column, side),
@@ -345,7 +324,6 @@ impl FloorPlans {
         }))
     }
 
-    /// A surface Surfaces said a square stands on: a deck of hers is where the next squares are looked for first.
     pub fn stood_on(&mut self, deck: &Surfaces, surface: i32) {
         if surface >= 0 && surface < deck.platform_count() && !self.on.contains(&surface) {
             self.on.copy_within(0..Self::DECKS - 1, 1);
@@ -353,7 +331,7 @@ impl FloorPlans {
         }
     }
 
-    /// The deck of the last stood on that still stands, within a step of the feet, whose plan has the square plain, or None: at most one does, for a plain square's deck is the only surface of hers near its height there.
+    /// At most one: a plain square's deck is the only surface of hers near its height there.
     fn deck_under(
         &mut self,
         deck: &Surfaces,
@@ -383,7 +361,6 @@ impl FloorPlans {
         Surfaces::NONE
     }
 
-    /// The plan of a deck of hers over squares of a side, read the first time it is asked for.
     fn plan(&mut self, deck: &Surfaces, platform: i32, fine: bool, side: f64) -> &FloorPlan {
         let plans = &mut self.plans[usize::from(fine)];
         if plans.len() <= platform as usize {

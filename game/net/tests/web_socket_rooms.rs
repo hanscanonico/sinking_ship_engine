@@ -1,6 +1,4 @@
-//! WebSocketTransportTests.RoomsAreServedOverTheSocket: `RoomServer`'s rooms over a real socket
-//! on this machine's loopback, as a server process serves them: a client is welcomed and makes a
-//! room another joins. The socket's own tests are `shoal_net`'s.
+//! WebSocketTransportTests.RoomsAreServedOverTheSocket, on a real loopback socket.
 
 use crate::room_fixtures::{default_rules, net, LETTERS_SEED, SEED};
 use net::shared_source::held;
@@ -39,7 +37,6 @@ impl Served {
         self.guest.poll();
     }
 
-    /// Beats until a test holds, or `PATIENCE` is out: whether it held.
     fn beats(&mut self, test: impl Fn(&Served) -> bool) -> bool {
         let started = Instant::now();
         while started.elapsed() < PATIENCE {

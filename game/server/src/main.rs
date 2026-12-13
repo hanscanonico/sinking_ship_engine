@@ -1,5 +1,4 @@
-//! `last_one_dry_server` (the Unity port's `Program`): rooms served until `--matches` have
-//! finished, Ctrl+C or SIGTERM, a frame at a time at headless_fps, each as long as it was.
+//! `last_one_dry_server` (the Unity port's `Program`).
 //! ```text
 //! last_one_dry_server --data=data --port=47923 --bind=0.0.0.0
 //! ```

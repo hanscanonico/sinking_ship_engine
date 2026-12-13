@@ -1,6 +1,4 @@
-//! PredictionTests (from the Godot test_prediction.gd): the client (D11). Over a wire 120 ms
-//! long each way, jittered and lossy, it moves its seat on the tick its input is pressed, and
-//! after a shove it could not foresee comes back to the host's answer; offline it is the host.
+//! PredictionTests (from the Godot test_prediction.gd): the predicting client (D11).
 
 use crate::common::{self, lock, pos, scripted, seats, Scripted};
 use indexmap::IndexMap;
@@ -23,8 +21,7 @@ use std::sync::{Arc, Mutex};
 
 const LAG: &str = "latency:120,jitter:20,loss:5";
 
-/// How near a prediction must come to the host's answer for the same tick: a few quanta of the
-/// snapshot it started from, grown over the ticks re-run from it.
+/// A few quanta of the snapshot it started from, grown over the ticks re-run from it.
 const AGREE_M: f64 = 0.01;
 
 /// Beats for the client's lead to settle before a test looks.
@@ -39,8 +36,7 @@ fn idle() -> Box<dyn InputSource> {
     Box::new(IdleSource)
 }
 
-/// Two seats on the flat deck at the spawns (in an order the match's stream picks), the client
-/// playing seat 0 through mine and the host seat 1 through theirs, over a lag, by some rules.
+/// Spawns in an order the match's stream picks; the client plays seat 0, the host seat 1.
 fn played(
     spawns: &[Vec3],
     mine: Box<dyn InputSource>,
@@ -87,8 +83,7 @@ fn view_tick(played: &LoopbackMatch) -> i32 {
     field(played.client.view(), "tick").as_i32()
 }
 
-/// Steps a match some beats, noting per tick the client's first prediction of seat 0 and the
-/// host's answer; returns the events the client's view reached.
+/// Notes per tick seat 0's first prediction and the host's answer; returns the view's events.
 fn play(
     played: &mut LoopbackMatch,
     beats: i32,
@@ -113,7 +108,6 @@ fn play(
     events
 }
 
-/// The farthest a prediction of a tick from some on was from the host's answer for it.
 fn farthest(predicted: &Ticked, authority: &Ticked, from: i32) -> (f64, i32) {
     let mut farthest: f64 = 0.0;
     let mut compared = 0;
@@ -161,8 +155,7 @@ fn local_input_moves_on_the_same_tick() {
     );
 }
 
-/// The other seat stands within reach but out of touch of the walk, so the prediction is seldom
-/// trusted as it stands: snapshot after snapshot resets it and re-runs the walk.
+/// Within reach but out of touch: seldom trusted, the walk is re-run snapshot after snapshot.
 #[test]
 fn prediction_matches_authority_without_contact() {
     let (mine, source) = scripted(0);
@@ -173,8 +166,7 @@ fn prediction_matches_authority_without_contact() {
     play(&mut played, SETTLE, None, None);
     let from = view_tick(&played);
     let start = pos(&host_seat(&played, 0));
-    // A wavering walk round a square and back, a turn of the look and a jump on the way: a frame
-    // unlike the one before nearly every tick.
+    // A wavering walk with a turn and a jump: a frame unlike the last nearly every tick.
     let mut re_run = 0;
     let mut beat = 0;
     let legs = [
@@ -279,7 +271,6 @@ fn reconciliation_converges_after_a_remote_shove() {
     );
 }
 
-/// A client over an honest wire beside the host end it hears from, and the codec they speak.
 fn client(config: &Arc<MatchConfig>) -> (MatchClient, LoopbackTransport, WireCodec) {
     let clock = NetClock::new();
     let honest = NetConditions::default();
@@ -344,8 +335,7 @@ fn a_snapshot_without_some_seats_keeps_them() {
     );
 }
 
-/// After a stall the newest snapshot is past every frame sampled: the seat leaps to it, and the
-/// leap is a correction the scene draws away rather than a snap.
+/// After a stall the seat leaps to the newest snapshot: a correction drawn away, not a snap.
 #[test]
 fn a_snapshot_past_the_frames_sampled_is_a_correction() {
     let config = Arc::new(common::match_config(2, None, 1, None));
@@ -366,8 +356,7 @@ fn a_snapshot_past_the_frames_sampled_is_a_correction() {
     assert!(off.x.abs().max(off.y.abs()).max(off.z.abs()) <= 0.002);
 }
 
-/// A two-seat match on a deck 0.4 m out of a sea that rises 2 m in 8 s — it ends — the seats at
-/// the spawns (in the match stream's order), over a lag.
+/// A deck 0.4 m out of a sea rising 2 m in 8 s: the match ends.
 fn sinking_match(
     spawns: &[Vec3],
     mine: Box<dyn InputSource>,
@@ -389,7 +378,6 @@ fn sinking_match(
     loopback(&Arc::new(config), mine, theirs, lag, None)
 }
 
-/// What a beat's events were, comparably.
 fn told(snapshot: &Snapshot) -> String {
     let told: Vec<String> = field(snapshot, "events")
         .as_records()
@@ -584,8 +572,7 @@ fn longest_still(played: &mut LoopbackMatch, beats: i32) -> i32 {
     longest
 }
 
-/// However still a body stands in a snapshot, it may be knocked away at the fastest the rules
-/// move anything and slide down the heeled deck on top of that: within that reach it is near.
+/// A still body may be knocked at the fastest the rules allow, then slide down the heel: near.
 #[test]
 fn a_still_body_is_near_within_a_knockback_and_a_slide() {
     let config = Arc::new(common::match_config(
@@ -623,8 +610,7 @@ fn a_railing_broken_far_away_is_gone_from_the_prediction() {
     play(&mut played, SETTLE, None, None);
     let stood = pos(&host_seat(&played, 0));
     assert!(stood.length() < 0.02, "seat 0 stands mid-deck");
-    // Broken as a body slammed into it far along would: out of reach of seat 0, whose own record
-    // goes on agreeing with the prediction's.
+    // Broken as by a body slammed in far along: out of seat 0's reach, its record still agreeing.
     played.host.runner.sim.state.railing_hp[STARBOARD_SPAN] = 0.0;
     let broke = played.host.tick();
     let mut gone_after = -1;
@@ -693,8 +679,7 @@ fn a_crate_moved_far_away_is_moved_in_the_prediction() {
     );
 }
 
-/// A bonus that came aboard on the plan (#310), then taken far from seat 0 — gone from the
-/// host's snapshot, seat 0's record agreeing all the while — is gone from the prediction too.
+/// A bonus (#310) taken far from seat 0 is gone from the prediction too.
 #[test]
 fn a_bonus_taken_far_away_is_gone_from_the_prediction() {
     let mut layout = common::below_decks();
@@ -726,8 +711,7 @@ fn a_bonus_taken_far_away_is_gone_from_the_prediction() {
     );
 }
 
-/// The other seat, swimming with its cold all but spent, is pulled out on the host the tick
-/// after: the prediction, repeating its last input, ends the match on it — and is not trusted.
+/// Pulled out on the host the tick after, the prediction ends the match on it: not trusted.
 #[test]
 fn a_prediction_ended_by_a_phantom_does_not_freeze_the_seat() {
     let (mine, source) = scripted(0);

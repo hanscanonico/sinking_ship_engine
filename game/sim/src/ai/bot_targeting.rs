@@ -1,6 +1,4 @@
-//! Whom a bot goes at, of the seats it perceives, and which way the drop nearest its target lies. A
-//! think looks round each seat within two shoves' carry once, for both target choice and the
-//! line-up. Nothing here rolls the bot's stream.
+//! Whom a bot goes at and where the drop by its target lies; it rolls no stream.
 
 use crate::ai::bot_footing::BotFooting;
 use crate::ai::bot_profile::BotProfile;
@@ -21,8 +19,7 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// What a think found the bot fights over: its highest ground (perch) and its refuge, zones of
-/// the walk graph, and how much of her is under (refuge_from reads it).
+/// Zones of the walk graph; `under`: how much of her is under (refuge_from reads it).
 #[derive(Clone, Copy, Debug)]
 pub struct Stakes {
     pub perch: i32,
@@ -30,29 +27,28 @@ pub struct Stakes {
     pub under: f64,
 }
 
-/// Whom a bot goes at, and the drops round the seats it perceives.
 pub struct BotTargeting {
-    /// How far a shove carries an unbraced body on a level deck, from the rules: how near a drop a target must stand to be worth lining up.
+    /// Metres a shove carries an unbraced body on a level deck: how near a drop is worth it.
     pub carry: f64,
-    /// The way from the target to the water or unrailed drop within a shove's carry of it, and how far the nearest is, as the last think found them; zero and INF for none.
+    /// From the target to the water or an unrailed drop within carry; zero and INF for none.
     pub drop_way: Vec2,
     pub drop_distance: f64,
     seat: i32,
-    /// The piece of her its floors are of: a seat on another stands on surfaces of its own.
+    /// A seat on another piece than its floors' stands on surfaces of its own.
     piece: i32,
     windup_ticks: i32,
     profile: Arc<BotProfile>,
     rules: Arc<BrawlRules>,
     footing: Shared<BotFooting>,
     walk_graph: Shared<WalkGraph>,
-    /// The zones it fights over, as the last think found them: its refuge and its highest ground — every match is played for survival (ADR 0056). Empty while it holds.
+    /// Its refuge and highest ground: every match is played for survival (ADR 0056).
     fights: Vec<i32>,
-    /// Whether it fights nobody yet: until it sees refuge_from of the ship under water, nothing is worth a fight while she still holds them all.
+    /// Till refuge_from of her is under, nothing is worth a fight.
     holds: bool,
-    /// Sparring, the seat it has held its shove at, the snapshot tick it began to and the last it did: -1 for none (Spares). And by seat, the snapshot tick until which it lets that seat be.
+    /// The seat it holds its shove at, first and last snapshot tick; -1 for none (`spares`).
     sparing: Vec<i32>,
     let_be: IndexMap<i32, i32>,
-    /// This think's looks round seats, by seat: where it stood, and how far the water or an open drop is along each probe direction.
+    /// This think's looks round seats: where each stood, and its probes' distances to a drop.
     looked_from: IndexMap<i32, Vec3>,
     looked: IndexMap<i32, Vec<f64>>,
 }
@@ -86,9 +82,7 @@ impl BotTargeting {
         }
     }
 
-    /// The seat to go at, -1 for none: of those on their feet it can reach, scored by nearness,
-    /// height, exposure and crowd aversion; `kept` stays unless beaten by the hysteresis, ties to
-    /// the lower seat. Past refuge_from it fights only over the stakes; spared seats never.
+    /// -1 for none; `kept` stays unless beaten past the hysteresis, ties to the lower seat.
     pub fn choose(
         &mut self,
         seen: &Snapshot,
@@ -205,9 +199,7 @@ impl BotTargeting {
         best
     }
 
-    /// Sparring, whether a shove looking so could send a seat at water, an open drop or a railing
-    /// within the spar margin: by the look or the autoaim's cone either side of it, further down a
-    /// deck that pulls (carry_down); and any shove past the stand limit. Held, it tells held_fire.
+    /// Whether a shove so could send a seat within the spar margin of a drop or railing.
     pub fn spares(
         &mut self,
         seen: &Snapshot,
@@ -228,8 +220,7 @@ impl BotTargeting {
         let down = down.normalized();
         let stands = pose.slope_deg() <= rules.stand_limit_deg;
 
-        // The sim turns a shove on the nearest seat within its autoaim's cone of the look, and
-        // sends that way whoever its cone then holds: any way in the cone, on any seat so near.
+        // The sim's autoaim turns a shove anywhere in its cone, onto any seat so near.
         let aim = SimMath::deg_to_rad(rules.autoaim_cone_deg);
         let cone = rules.shove_cone_deg + rules.autoaim_cone_deg;
         let attempt = Attempt::new(self.seat, my_pos, rules.body_radius, Vec2::from_angle(look));
@@ -276,7 +267,7 @@ impl BotTargeting {
         false
     }
 
-    /// How far a shove carries an unbraced body straight down a deck that pulls it so hard, in m/s²: through its stagger, then to a stop on its feet. Carry on a level one, more the steeper she lies.
+    /// Carry straight down a deck pulling at `pull` m/s²: through its stagger, then to a stop.
     fn carry_down(rules: &BrawlRules, pull: f64) -> f64 {
         let knock = rules.knockback;
         let slowed = (rules.stagger_friction - pull) * rules.stagger;
@@ -289,13 +280,12 @@ impl BotTargeting {
             + (SimMath::pow(knock - slowed, 2.0) / (2.0 * stops))
     }
 
-    /// Sparring no more, it lets no seat be: whoever it let be is fought again.
     pub fn let_none_be(&mut self) {
         self.let_be.clear();
         self.sparing[0] = -1;
     }
 
-    /// A shove held at a victim: held spar_patience_s running (no break over two thinks), it lets that seat be for spar_release_s — choose() passes it over.
+    /// Held spar_patience_s running, it lets that seat be for spar_release_s.
     fn held_fire(&mut self, at_seat: i32, tick: i32) {
         if self.sparing[0] != at_seat || tick - self.sparing[2] > self.profile.think_period * 2 {
             self.sparing = vec![at_seat, tick, tick];
@@ -312,8 +302,7 @@ impl BotTargeting {
         }
     }
 
-    /// Each candidate's score as choose() has it, but -INF for one that could not beat the best
-    /// even fully exposed, so it is never looked round. `kept`'s is always whole.
+    /// -INF for one that could not win even fully exposed, never looked round; `kept`'s whole.
     fn scores(
         &mut self,
         seen: &Snapshot,
@@ -364,8 +353,7 @@ impl BotTargeting {
             }
         }
 
-        // Highest bound first; equal bounds in their own order — whichever of two goes
-        // first, both are looked round or neither is.
+        // Equal bounds in their own order: both are looked round or neither is.
         let bounds = scores.clone();
         looks.sort_by(|&a, &b| {
             if bounds[a] != bounds[b] {
@@ -394,7 +382,7 @@ impl BotTargeting {
         scores
     }
 
-    /// The way from a mark to the water or unrailed drop within a shove's carry of it — every probe that meets one, the nearer the more — and how far the nearest is, into DropWay and DropDistance; zero and INF for none.
+    /// Every probe that meets a drop weighs in, the nearer the more.
     pub fn find_drop(&mut self, mark: Option<&Snapshot>, pose: &Arc<ShipPose>) {
         self.drop_way = Vec2::ZERO;
         self.drop_distance = f64::INFINITY;
@@ -415,7 +403,7 @@ impl BotTargeting {
         self.drop_way = way.normalized();
     }
 
-    /// How far over a shove would put the seat an entry describes: 1 with the water or an open drop right behind it, down to 0 at the carry or past a railing; braced, the profile's braced_exposure of that.
+    /// 1 with a drop right behind, 0 at the carry or past a railing; braced, braced_exposure of it.
     fn exposure(&mut self, entry: &Snapshot, pose: &Arc<ShipPose>) -> f64 {
         let mut behind = f64::INFINITY;
         for distance in self.look_round(entry, pose) {
@@ -434,7 +422,7 @@ impl BotTargeting {
         (1.0 - (behind / self.carry)) * braced
     }
 
-    /// How far the water or an open drop is along each probe direction from the seat an entry describes, within the carry and not past a railing — looked once a think for each place.
+    /// Per probe, the distance to a drop within the carry, not past a railing; once a think a place.
     fn look_round(&mut self, entry: &Snapshot, pose: &Arc<ShipPose>) -> Vec<f64> {
         let seat = snap::int(entry, "seat");
         let pos = snap::vec3(entry, "pos");
@@ -465,7 +453,7 @@ impl BotTargeting {
         edges
     }
 
-    /// Whether another seat stands nearer the seat an entry describes than the bot, a distance off it, does: someone better placed is at it already.
+    /// Someone nearer the seat than the bot is at it already.
     fn fought(&self, seen: &Snapshot, entry: &Snapshot, distance: f64) -> bool {
         let pos = snap::vec3(entry, "pos");
         snap::records(seen, "seats").iter().any(|other| {
@@ -477,7 +465,7 @@ impl BotTargeting {
         })
     }
 
-    /// Whether it would be going at an entry — a seat of the snapshot, or none — off the zones it fights over, or before it fights at all (Choose).
+    /// Going at it off the zones it fights over, or before it fights at all.
     pub fn off_perch(&self, entry: Option<&Snapshot>) -> bool {
         if self.holds {
             return true;
@@ -497,7 +485,7 @@ impl BotTargeting {
         )
     }
 
-    /// The nearest seat seen in the sea within guard_range_m of a point, or -1: one there may climb out at the bot's feet.
+    /// A swimmer within guard_range_m may climb out at the bot's feet; -1 for none.
     pub fn swimmer_near(&self, seen: &Snapshot, my_pos: Vec3) -> i32 {
         let mut nearest = -1;
         let mut best = self.profile.guard_range_m;
@@ -519,9 +507,7 @@ impl BotTargeting {
         nearest
     }
 
-    /// The nearest seat whose shove would land on the bot and that could be winding one up (seen in
-    /// a windup or charge, or idle and able to). A read, not a reaction: the view is reaction_ticks
-    /// old.
+    /// A read, not a reaction: the view is reaction_ticks old.
     pub fn threat(&self, seen: &Snapshot, me: &Snapshot) -> Option<Arc<Snapshot>> {
         let mut nearest: Option<Arc<Snapshot>> = None;
         let mut best = f64::INFINITY;

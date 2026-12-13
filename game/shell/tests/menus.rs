@@ -1,5 +1,4 @@
-//! The menus' models: the Unity game's CodeSlotsTests and CreditsTextTests, and the main
-//! menu's, the pause's choices.
+//! The menus' models (the Unity game's CodeSlotsTests and CreditsTextTests among them).
 
 use std::path::PathBuf;
 use std::sync::Arc;

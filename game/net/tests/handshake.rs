@@ -1,9 +1,4 @@
-//! HandshakeTests (from the Godot test_handshake.gd): a client's first packet is a HELLO, opened
-//! with its protocol version and its match's hash (`WireCodec::match_hash`). Another version or
-//! another hash is refused (the refusal names which), the connection closed after refusal_linger.
-
-// The hash covers the match's data, its NetRules and `WireCodec::SIM_BUILD`, and HELLO's every
-// file of the data folder but `locale/` too: two builds are told apart as far as those say so.
+//! HandshakeTests (from the Godot test_handshake.gd): HELLO's version and match hash.
 
 use crate::common;
 use crate::room_fixtures::{default_rules, net, with, RoomFixtures, SERVER_PEER};
@@ -77,8 +72,7 @@ fn net_rules_mismatch_is_refused() {
     assert!(!fixture.logged("said hello"), "never welcomed");
 }
 
-/// The pace is the server's, told in BEGIN, so either clock may be the one played: a client whose
-/// fast_clock differs is refused as other data at its HELLO rather than left to play out of step.
+/// A fast_clock that differs is refused at HELLO rather than left to play out of step.
 #[test]
 fn fast_clock_mismatch_is_refused() {
     let mut fixture = RoomFixtures::new();
@@ -95,11 +89,9 @@ fn fast_clock_mismatch_is_refused() {
     assert!(!fixture.logged("said hello"), "never welcomed");
 }
 
-/// A change to a match's bonus rules.
 type Change = fn(&mut BonusRules);
 
-/// Bonuses are the server's to say, told in BEGIN beside the pace (#314): a client whose bonus
-/// rules or kinds differ is refused as other data at its HELLO, the server's bonuses on or off.
+/// Bonus rules that differ are refused at HELLO (#314), the server's bonuses on or off.
 #[test]
 fn bonus_rules_mismatch_is_refused() {
     let changes: [(&str, Change); 2] = [
@@ -134,8 +126,7 @@ fn bonus_rules_mismatch_is_refused() {
     }
 }
 
-/// A packet of the server's own, read by a client of another version, is the server's refusal
-/// too: either end can tell.
+/// Either end can tell: a server packet read by another version is a refusal too.
 #[test]
 fn a_client_reads_another_version_as_a_refusal() {
     let mut server_end = LoopbackTransport::new(
@@ -176,8 +167,6 @@ fn a_matching_hello_is_welcomed() {
     assert!(fixture.logged("Ada (peer"), "known by the name, trimmed");
 }
 
-/// A copy of the game's data folder to change, under the system's temporary folder; removed
-/// when dropped.
 struct DataCopy(PathBuf);
 
 impl DataCopy {
@@ -214,8 +203,7 @@ fn copy_folder(from: &Path, to: &Path) {
     }
 }
 
-/// HELLO's hash covers every file of the data folder but its translations, the server's own
-/// rules among them; line endings are not data, and a data folder that does not read is said so.
+/// Line endings are not data; a data folder that does not read is said so.
 #[test]
 fn the_hello_hash_covers_every_data_file_but_the_translations_and_the_servers_rules() {
     let shipped = RoomServer::data_hash(&Arc::new(default_rules()), &net()).expect("a hash");
