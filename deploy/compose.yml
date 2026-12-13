@@ -49,8 +49,8 @@ services:
     deploy:
       resources:
         limits:
-          # Measured on the mini PC: ~25 MB a room, ~120 MB a titanic's (max_heavy_rooms 2).
-          memory: 1g
+          # Measured on the mini PC (ADR 0129): up to ~40 MB a room, ~200 MB a titanic's, of 2.
+          memory: 1536m
           cpus: "2"
           # A thread a socket (2 × max_connections of data/net/server.json, 128), its bakes and
           # its loop: past this, it is a leak.

@@ -11,7 +11,7 @@ game ──wss──▶ Cloudflare ──tunnel──▶ cloudflared ──▶ p
 
 | Service | What it is |
 |---|---|
-| `server` | `last_one_dry_server` (`game/server`), run as `--bind=0.0.0.0` by a non-root user in a distroless image with no shell, its root filesystem read-only, capped at 2 CPUs and 1 GB (ADR 0129). Published on no port, on a network with no way out: only the proxy reaches it. |
+| `server` | `last_one_dry_server` (`game/server`), run as `--bind=0.0.0.0` by a non-root user in a distroless image with no shell, its root filesystem read-only, capped at 2 CPUs and 1.5 GB (ADR 0129). Published on no port, on a network with no way out: only the proxy reaches it. |
 | `proxy` | nginx in front of it: `/ws` is upgraded to the server, `/healthz` answers `ok`, anything else is a 404. It keys every client on the `CF-Connecting-IP` header the tunnel forwards (trusted from `cloudflared`'s address alone) and holds each address to **8 game connections at once** (a room's worth) and **one new one every 10 s (8 at a go)**. The server only ever sees the proxy, so this is the per-address limit (R9); the server's own caps (`data/net/server.json`) hold the whole. Published on `127.0.0.1:8131`, for checks from the host. |
 | `cloudflared` | The tunnel (`cloudflare/cloudflared`, pinned by digest as the Godot stack's), reading its token from `deploy/.env`, at `10.247.48.6` on the `edge` network: outside the range Docker hands out by itself, so no other container takes it. |
 

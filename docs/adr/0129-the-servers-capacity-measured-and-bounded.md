@@ -38,8 +38,10 @@ What failed:
 ## Decision
 
 1. The server's allocator is **mimalloc on Linux** (`game/server`'s `#[global_allocator]`,
-   Linux alone, as the Windows toolchain has no C compiler; MIT). The container's memory is
-   **1 GB**: 14 rooms of 25 MB and 2 titanics of 120 MB, with room to spare.
+   Linux alone, as the Windows toolchain has no C compiler; MIT). Measured on the mini PC, it
+   gives the memory back: three rounds of 16 rooms each began again at ~70 MB. It holds more at
+   a peak than glibc did, up to ~40 MB a room (16 freighters, 640 MB) and ~200 MB a titanic's.
+   The container's memory is **1.5 GB**: 14 such rooms and 2 titanics are ~960 MB.
 2. **`heavy_ships` and `max_heavy_rooms`** in `data/net/server.json` (`["titanic"]`, 2): a
    START of a heavy ship's match while that many heavy rooms bake or play is BUSY, the refusal a
    client already shows for a server busy building. No quick ship may be heavy, as a quick game
@@ -56,4 +58,7 @@ What failed:
 - The round trip through the tunnel was 68 to 158 ms at the median, up to 410 ms, over ADR
   0118's 120 ms: a server rented near the players, reached without the tunnel, is the way out
   should that matter; the stack moves as it is.
+- A connection that stalls a few seconds then delivers its queued inputs at once passes
+  `packets_per_second` (120) and is turned away (FLOOD): seen once, behind a choked tunnel. Not
+  changed here.
 - `crowd` is how a change to the server's load is measured again.
