@@ -7,9 +7,13 @@ Not counted: `# Safety` doc sections, blocks holding `SAFETY:`, fenced code in d
 and markdown table rows in doc comments (a table parts the prose around it into blocks of their
 own; the blank lines at its edges are not counted). Prints `path:line: N lines` per block; exits
 1 if any. `--staged` checks what is staged of the staged files (the pre-commit hook).
+
+`--new-max N` holds a block touching a line added since HEAD to N lines, comments parted only by
+blank lines counted as one (ADR 0124: the hooks hold new comments to one line).
 """
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -87,32 +91,46 @@ def comment_lines(text):
     return out
 
 
-def blocks(text, width=100):
-    """(first line, counted lines) per comment block."""
-    found = []
-    run = []
+def blocks(text, width=100, join=False):
+    """(first line, counted lines) per comment block; with `join`, blank lines part no block."""
+    return [(first, size) for first, _, size in spans(text, width, join)]
 
-    def close():
-        if run:
-            found.extend(counted(run, width))
-        run.clear()
 
-    for number, comment in enumerate(comment_lines(text), 1):
-        if comment is None:
-            close()
+def spans(text, width=100, join=False):
+    """(first line, last line, counted lines) per comment block."""
+    pieces, piece = [], []
+    for number, (line, comment) in enumerate(zip(text.split("\n"), comment_lines(text)), 1):
+        if comment is not None:
+            piece.append((number, comment))
+            continue
+        if piece:
+            pieces.append(piece)
+            piece = []
+        if not (join and not line.strip()):
+            pieces.append(None)
+    if piece:
+        pieces.append(piece)
+    found, run = [], []
+    for piece in [*pieces, None]:
+        safe = piece is not None and any("SAFETY:" in c for _, c in piece)
+        if piece is None or safe:
+            if run:
+                found.extend(counted(run, width))
+            run = []
+            if safe:
+                found.extend(counted(piece, width))
         else:
-            run.append((number, comment))
-    close()
+            run += piece
     return found
 
 
 def counted(run, width):
-    """(first line, counted lines) per block of a run of comment lines: one, or one per stretch of
-    prose between tables."""
+    """(first line, last line, counted lines) per block of a run of comment lines: one, or one per
+    stretch of prose between tables."""
     if any("SAFETY:" in c for _, c in run):
-        return [(run[0][0], 0)]
+        return [(run[0][0], run[-1][0], 0)]
     found = []
-    first, total, blank = run[0][0], 0, 0
+    first, last, total, blank = run[0][0], run[0][0], 0, 0
     fenced = safety = after_table = False
     for number, comment in run:
         body = comment.lstrip("/!").strip()
@@ -128,20 +146,45 @@ def counted(run, width):
         if comment.startswith(("///", "//!")) and body.startswith("|"):
             # A table row: the prose before it is a block of its own, its blank margin dropped.
             if total:
-                found.append((first, total))
+                found.append((first, last, total))
             total, blank, after_table = 0, 0, True
             continue
         if not body:
             if not after_table:
                 blank += 1
+                last = number
             continue
         if after_table:
             first, after_table = number, False
         total += blank + (max(1, -(-len(comment) // width)) if width else 1)
-        blank = 0
+        blank, last = 0, number
     if not after_table:
-        found.append((first, total + blank))
+        found.append((first, last, total + blank))
     return found
+
+
+HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", re.M)
+
+
+def added_lines(diff):
+    """The new side's line numbers a `git diff -U0` adds or changes."""
+    lines = set()
+    for m in HUNK.finditer(diff):
+        start, count = int(m.group(1)), int(m.group(2) or 1)
+        lines.update(range(start, start + count))
+    return lines
+
+
+def over(text, most, new_most=None, new_lines=(), width=100):
+    """(first line, size, limit) per block over its limit: `most`, or `new_most` for a block
+    touching `new_lines` (blank lines then part no block); ADR 0124."""
+    found = [(first, last, size, most) for first, last, size in spans(text, width) if size > most]
+    if new_most is not None:
+        for first, last, size in spans(text, width, join=True):
+            if size > new_most and any(n in new_lines for n in range(first, last + 1)):
+                found = [b for b in found if not first <= b[0] <= last]
+                found.append((first, last, size, new_most))
+    return sorted((first, size, limit) for first, _, size, limit in found)
 
 
 def git(*args):
@@ -175,19 +218,36 @@ def main():
     parser.add_argument(
         "--staged", action="store_true", help="the staged files, as staged (the pre-commit hook)"
     )
+    parser.add_argument(
+        "--new-max",
+        type=int,
+        help="longest block touching a line added since HEAD (staged, with --staged), blank lines "
+        "parting none (ADR 0124)",
+    )
+    parser.add_argument(
+        "--join", action="store_true", help="blank lines part no block (as --new-max counts)"
+    )
     args = parser.parse_args()
-    over = 0
+    count = 0
     for name in tracked(args.paths, args.staged):
         if args.staged:
             text = git("show", f":{name}").decode("utf-8", errors="replace")
         else:
             text = Path(name).read_text(encoding="utf-8", errors="replace")
-        for line, size in blocks(text, args.width):
-            if size > args.max:
-                print(f"{name}:{line}: {size} lines")
-                over += 1
-    print(f"comment_blocks: {over} over {args.max} lines", file=sys.stderr)
-    return 1 if over else 0
+        new = set()
+        if args.new_max is not None:
+            diff = ["diff", "--cached"] if args.staged else ["diff", "HEAD"]
+            new = added_lines(git(*diff, "-U0", "--", name).decode("utf-8", errors="replace"))
+        if args.join:
+            found = [(f, s, args.max) for f, s in blocks(text, args.width, True) if s > args.max]
+        else:
+            found = over(text, args.max, args.new_max, new, args.width)
+        for line, size, limit in found:
+            said = "" if limit == args.max else f" (a new comment: {limit} allowed)"
+            print(f"{name}:{line}: {size} lines{said}")
+            count += 1
+    print(f"comment_blocks: {count} over their limit", file=sys.stderr)
+    return 1 if count else 0
 
 
 if __name__ == "__main__":

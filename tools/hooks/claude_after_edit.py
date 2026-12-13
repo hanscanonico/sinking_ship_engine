@@ -3,8 +3,9 @@
 
 A .rs file is put through rustfmt in place (one file through stdin, as the pre-commit hook does,
 so no `mod` is followed), and Claude is told it changed. A .rs or .wgsl file with a comment block
-over 3 lines is reported on stderr with exit 2, which Claude Code hands back to Claude. Code that
-does not parse yet (an edit of several steps) is left alone: cargo will say so.
+over 3 lines, or over 1 where it touches a line changed since HEAD (ADR 0124), is reported on
+stderr with exit 2, which Claude Code hands back to Claude. Code that does not parse yet (an edit
+of several steps) is left alone: cargo will say so.
 
 After an Edit, MultiEdit or Write, the file it wrote. After a Bash or PowerShell command, every
 .rs and .wgsl file git sees changed or new in the checkouts the command touched (where it ran,
@@ -23,9 +24,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from claude_main_checkout_guard import CD, segments, to_path
-from comment_blocks import blocks
+from comment_blocks import added_lines, over
 
 MAX_LINES = 3
+NEW_MAX_LINES = 1
 SUFFIXES = (".rs", ".wgsl")
 STATE = "claude-after-shell.json"
 WORKTREE_PATH = re.compile(
@@ -69,6 +71,14 @@ def rustfmt(root, text):
     return run.stdout.decode("utf-8").replace("\r\n", "\n")
 
 
+def new_lines(root, path):
+    """The lines of a file added or changed since HEAD: every line of one git does not track."""
+    rel = str(path.resolve().relative_to(root.resolve()))
+    if git(root, "ls-files", "--error-unmatch", "--", rel) is None:
+        return set(range(1, path.read_bytes().count(b"\n") + 2))
+    return added_lines(git(root, "diff", "HEAD", "-U0", "--", rel) or "")
+
+
 def check(path, root, name):
     """A file formatted in place: (what to tell Claude, the comment blocks over the limit)."""
     raw = path.read_bytes().decode("utf-8", errors="replace")
@@ -81,12 +91,15 @@ def check(path, root, name):
             path.write_bytes(formatted.replace("\n", newline).encode("utf-8"))
             text = formatted
             told.append(f"rustfmt reformatted {name}: read it again before the next Edit.")
-    over = [
+    found = over(text, MAX_LINES, NEW_MAX_LINES, new_lines(root, path))
+    said = [
         f"{name}:{line}: comment block of {size} lines (CI allows {MAX_LINES})"
-        for line, size in blocks(text, 100)
-        if size > MAX_LINES
+        if limit == MAX_LINES
+        else f"{name}:{line}: a new comment of {size} lines: one line at most, and only where "
+        "the code cannot say it (ADR 0124)"
+        for line, size, limit in found
     ]
-    return told, over
+    return told, said
 
 
 def git(root, *args):

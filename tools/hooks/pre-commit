@@ -1,7 +1,7 @@
 #!/bin/sh
 # What is staged of the staged Rust files, as rustfmt would write it (CI's `cargo fmt --check`),
-# and the staged .rs and .wgsl files' comment blocks (CI's tools/comment_blocks.py): someone
-# else's unstaged work never blocks a commit. Installed by tools/hooks/install.sh.
+# and the staged .rs and .wgsl files' comment blocks (CI's tools/comment_blocks.py; a new comment
+# one line, ADR 0124): someone else's unstaged work never blocks a commit. Installed by install.sh.
 export PATH="$HOME/.cargo/bin:$PATH"
 top=$(git rev-parse --show-toplevel)
 # The edition rustfmt parses with: the workspace's, as `cargo fmt` would.
@@ -22,11 +22,11 @@ if [ -n "$bad" ]; then
 fi
 # Whichever Python runs it (Windows may have only `python`, or a `python3` stub): 0 or 1 back.
 for py in python3 python; do
-    over=$("$py" "$top/tools/comment_blocks.py" --staged 2>/dev/null)
+    over=$("$py" "$top/tools/comment_blocks.py" --staged --new-max 1 2>/dev/null)
     rc=$?
     [ $rc -le 1 ] || continue
     if [ $rc -eq 1 ]; then
-        printf '%s\n' "$over" | sed 's/^/pre-commit: comment block over 3 lines: /' >&2
+        printf '%s\n' "$over" | sed 's/^/pre-commit: comment too long (ADR 0124): /' >&2
         status=1
     fi
     break

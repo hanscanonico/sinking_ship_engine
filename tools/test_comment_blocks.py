@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comment_blocks import blocks
+from comment_blocks import added_lines, blocks, over, spans
 
 
 def sizes(text, width=100):
@@ -73,6 +73,29 @@ class CommentBlocks(unittest.TestCase):
             "}",
         )
         self.assertEqual(sizes(wgsl), [4])
+
+    def test_join_lets_no_blank_line_part_a_block(self):
+        text = lines("// a", "", "// b", "fn f() {}", "// c")
+        self.assertEqual(sizes(text), [1, 1, 1])
+        self.assertEqual([s for _, s in blocks(text, join=True)], [2, 1])
+        self.assertEqual(spans(text, join=True), [(1, 3, 2), (5, 5, 1)])
+
+    def test_join_keeps_safety_apart(self):
+        text = lines("// a", "", "// SAFETY: held", "// alive", "", "// b", "unsafe {}")
+        self.assertEqual([s for _, s in blocks(text, join=True)], [1, 0, 1])
+
+    def test_over_holds_new_blocks_to_new_max(self):
+        text = lines("// a", "// b", "fn f() {}", "// c", "// d", "fn g() {}", "// e")
+        self.assertEqual(over(text, 3), [])
+        self.assertEqual(over(text, 3, 1, {5}), [(4, 2, 1)])
+        self.assertEqual(over(text, 3, 1, {7}), [])
+        old = lines("// 1", "// 2", "// 3", "// 4", "fn f() {}")
+        self.assertEqual(over(old, 3, 1, set()), [(1, 4, 3)])
+        self.assertEqual(over(old, 3, 1, {2}), [(1, 4, 1)])
+
+    def test_added_lines(self):
+        diff = "@@ -1,0 +2,2 @@\n+a\n+b\n@@ -9 +11 @@\n-x\n+y\n@@ -20,3 +23,0 @@\n"
+        self.assertEqual(added_lines(diff), {2, 3, 11})
 
 
 if __name__ == "__main__":

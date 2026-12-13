@@ -11,8 +11,6 @@
 //! assert_eq!(plans[5], 11);
 //! ```
 
-#![warn(missing_docs)]
-
 mod par;
 mod pool;
 mod scope;
