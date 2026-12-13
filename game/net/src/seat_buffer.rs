@@ -15,6 +15,8 @@ pub struct SeatBuffer {
     pub heard: i32,
     /// Ticks ahead of need the newest frame came; below zero, late and dropped.
     pub early: i32,
+    /// The newest snapshot tick its client says it holds, or -1: its next is told against it.
+    pub held: i32,
     frames: IndexMap<i32, InputFrame>,
 }
 
@@ -25,6 +27,7 @@ impl SeatBuffer {
             applied: -1,
             heard: -1,
             early: 0,
+            held: -1,
             frames: IndexMap::new(),
         }
     }

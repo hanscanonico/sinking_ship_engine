@@ -77,6 +77,8 @@ impl MatchHost {
                 let mut buffer = held(buffer);
                 let frames = self.codec.decode_inputs(&packet.bytes, buffer.seat);
                 buffer.take(&frames, self.runner.tick(), &self.rules);
+                // A packet overtaken by a later one says less: its client holds the later's.
+                buffer.held = buffer.held.max(self.codec.held_of(&packet.bytes));
             }
         }
 
@@ -105,11 +107,12 @@ impl MatchHost {
                 None => self.codec.encode_snapshot(&snapshot, -1, -1, 0),
                 Some(buffer) => {
                     let buffer = held(buffer);
-                    self.codec.encode_snapshot(
+                    self.codec.encode_snapshot_from(
                         &snapshot,
                         buffer.applied,
                         buffer.heard,
                         buffer.early,
+                        buffer.held,
                     )
                 }
             };
