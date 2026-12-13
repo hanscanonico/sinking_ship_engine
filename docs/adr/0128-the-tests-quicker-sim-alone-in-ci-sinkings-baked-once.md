@@ -49,7 +49,8 @@ four more links, and four more processes run one after another.
 
 - On CI's Windows runners the one job of 10 minutes became `sim` in 5.6 (its tests 162 s, its
   build 101 s from a cold cache) and `game` in 3.4 (its tests 43 s against 91 s, the soak 35 s);
-  on Linux 2.8 and 2.4. The engine's job, about 5 minutes, is now the run's longest.
+  on Linux 2.8 and 2.4 (a second run: 5.2, 6.2, 3.6 and 3.2). The game's job took 7.7 to 10.7
+  minutes over the ten runs before; the engine's, 4.8 to 8.6, is now the run's longest.
 - On a 20-thread machine the game's crates' tests went from about 97 s to 76 s: `sim` 53 s as
   five binaries to 43 s as one, `drawing` 18.7 s to 13.7 s, `bots` 18.5 s to 14 s.
 - A taken sinking skips the bake in that test, so the bake is tested where it is meant to be:
