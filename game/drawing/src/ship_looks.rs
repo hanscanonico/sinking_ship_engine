@@ -1,6 +1,6 @@
-//! What each ship looks like that is hers alone (ADR 0065): her livery's scheme, benches on her
-//! decks, a liner's holds. Read from `game/drawing/data/ships.json`, built in; a name it does
-//! not list is a variant of the ship it starts with (`titanic_britannic`), else `unlisted`.
+//! What each ship looks like that is hers alone (ADR 0065): her livery, benches, a liner's holds,
+//! her plain rooms dressed. Read from `game/drawing/data/ships.json`, built in; a name it does not
+//! list is a variant of the ship it starts with (`titanic_britannic`), else `unlisted`.
 
 use crate::livery::{Scheme, Srgb};
 use sim::data::{Json, JsonKind, JsonValue};
@@ -18,6 +18,8 @@ pub struct ShipLooks {
     pub benches: bool,
     /// A liner: her crew below keep no sea chests in their berths and messes.
     pub liner: bool,
+    /// The walls of the rooms no other family dresses dressed (`room_dressing`).
+    pub room_dressing: bool,
 }
 
 /// Every ship's looks, the file's paints by name, and the looks of a ship it does not list.
@@ -161,7 +163,7 @@ fn flag(value: Option<&JsonValue>, at: &str) -> Result<bool, String> {
 }
 
 fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<ShipLooks, String> {
-    const FIELDS: [&str; 15] = [
+    const FIELDS: [&str; 16] = [
         "age",
         "hull",
         "bottom",
@@ -177,6 +179,7 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         "lettering",
         "benches",
         "liner",
+        "room_dressing",
     ];
     known(object(value, at)?, at, &FIELDS)?;
     let tint = |name: &str| {
@@ -224,5 +227,6 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         },
         benches: flag(value.field("benches"), &format!("{at}.benches"))?,
         liner: flag(value.field("liner"), &format!("{at}.liner"))?,
+        room_dressing: flag(value.field("room_dressing"), &format!("{at}.room_dressing"))?,
     })
 }

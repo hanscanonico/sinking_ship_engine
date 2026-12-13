@@ -2391,6 +2391,417 @@
     ]
    }
   },
+  "furnishings": {
+   "file": "models/furnishings.glb",
+   "bytes": 467552,
+   "source": "art/models/furnishings/furnishings.blend (tools/models/furnishings.py)",
+   "nodes": [
+    "bake_oven.Brass",
+    "bake_oven.Iron",
+    "bake_oven.Plate",
+    "bake_oven",
+    "bathtub.Brass",
+    "bathtub.Bright",
+    "bathtub.White",
+    "bathtub",
+    "linen_shelves.Linen",
+    "linen_shelves.Tread",
+    "linen_shelves",
+    "wall_shelf.Iron",
+    "wall_shelf.Tread",
+    "wall_shelf.White",
+    "wall_shelf",
+    "wash_basin.Bright",
+    "wash_basin.White",
+    "wash_basin",
+    "water_closet.Bright",
+    "water_closet.White",
+    "water_closet.Wood",
+    "water_closet"
+   ],
+   "triangles": 7072,
+   "bbox": [
+    [
+     -0.85,
+     -0.0055,
+     -0.6
+    ],
+    [
+     0.85,
+     1.2,
+     0.6699
+    ]
+   ],
+   "materials": [
+    "Brass",
+    "Iron",
+    "Plate",
+    "Bright",
+    "White",
+    "Linen",
+    "Tread",
+    "Wood"
+   ],
+   "texture_sets": [
+    "canvas",
+    "chequer_plate",
+    "hold_planks",
+    "joinery",
+    "painted_iron"
+   ],
+   "meshes": [
+    {
+     "node": "bake_oven.Brass",
+     "mesh": "bake_oven.Brass",
+     "parent": "bake_oven",
+     "triangles": 120,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.59,
+       0.79,
+       0.62
+      ],
+      [
+       0.59,
+       0.81,
+       0.6699
+      ]
+     ]
+    },
+    {
+     "node": "bake_oven.Iron",
+     "mesh": "bake_oven.Iron",
+     "parent": "bake_oven",
+     "triangles": 228,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.8,
+       0.0,
+       -0.6
+      ],
+      [
+       0.8,
+       1.2,
+       0.6
+      ]
+     ]
+    },
+    {
+     "node": "bake_oven.Plate",
+     "mesh": "bake_oven.Plate",
+     "parent": "bake_oven",
+     "triangles": 432,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.8,
+       0.1,
+       0.56
+      ],
+      [
+       0.8,
+       1.14,
+       0.62
+      ]
+     ]
+    },
+    {
+     "node": "bathtub.Brass",
+     "mesh": "bathtub.Brass",
+     "parent": "bathtub",
+     "triangles": 288,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.775,
+       0.0,
+       -0.34
+      ],
+      [
+       0.775,
+       0.13,
+       0.34
+      ]
+     ]
+    },
+    {
+     "node": "bathtub.Bright",
+     "mesh": "bathtub.Bright",
+     "parent": "bathtub",
+     "triangles": 296,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       0.7484,
+       0.515,
+       -0.13
+      ],
+      [
+       0.845,
+       0.6,
+       0.13
+      ]
+     ]
+    },
+    {
+     "node": "bathtub.White",
+     "mesh": "bathtub.White",
+     "parent": "bathtub",
+     "triangles": 972,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.85,
+       0.12,
+       -0.375
+      ],
+      [
+       0.85,
+       0.515,
+       0.375
+      ]
+     ]
+    },
+    {
+     "node": "linen_shelves.Linen",
+     "mesh": "linen_shelves.Linen",
+     "parent": "linen_shelves",
+     "triangles": 1760,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.43,
+       0.087,
+       -0.18
+      ],
+      [
+       0.43,
+       0.973,
+       0.2
+      ]
+     ]
+    },
+    {
+     "node": "linen_shelves.Tread",
+     "mesh": "linen_shelves.Tread",
+     "parent": "linen_shelves",
+     "triangles": 96,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       -0.25
+      ],
+      [
+       0.5,
+       1.15,
+       0.25
+      ]
+     ]
+    },
+    {
+     "node": "wall_shelf.Iron",
+     "mesh": "wall_shelf.Iron",
+     "parent": "wall_shelf",
+     "triangles": 544,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.45,
+       -0.0055,
+       -0.0027
+      ],
+      [
+       0.3877,
+       0.385,
+       0.208
+      ]
+     ]
+    },
+    {
+     "node": "wall_shelf.Tread",
+     "mesh": "wall_shelf.Tread",
+     "parent": "wall_shelf",
+     "triangles": 108,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.2,
+       0.0
+      ],
+      [
+       0.5,
+       0.225,
+       0.25
+      ]
+     ]
+    },
+    {
+     "node": "wall_shelf.White",
+     "mesh": "wall_shelf.White",
+     "parent": "wall_shelf",
+     "triangles": 336,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.01,
+       0.225,
+       0.071
+      ],
+      [
+       0.44,
+       0.395,
+       0.149
+      ]
+     ]
+    },
+    {
+     "node": "wash_basin.Bright",
+     "mesh": "wash_basin.Bright",
+     "parent": "wash_basin",
+     "triangles": 296,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.15,
+       0.86,
+       -0.23
+      ],
+      [
+       0.15,
+       0.945,
+       -0.1334
+      ]
+     ]
+    },
+    {
+     "node": "wash_basin.White",
+     "mesh": "wash_basin.White",
+     "parent": "wash_basin",
+     "triangles": 752,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.3,
+       0.0,
+       -0.25
+      ],
+      [
+       0.3,
+       1.0,
+       0.25
+      ]
+     ]
+    },
+    {
+     "node": "water_closet.Bright",
+     "mesh": "water_closet.Bright",
+     "parent": "water_closet",
+     "triangles": 88,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.018,
+       0.3453,
+       -0.2878
+      ],
+      [
+       0.1868,
+       0.9568,
+       -0.1112
+      ]
+     ]
+    },
+    {
+     "node": "water_closet.White",
+     "mesh": "water_closet.White",
+     "parent": "water_closet",
+     "triangles": 348,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.18,
+       0.0,
+       -0.3
+      ],
+      [
+       0.18,
+       0.38,
+       0.35
+      ]
+     ]
+    },
+    {
+     "node": "water_closet.Wood",
+     "mesh": "water_closet.Wood",
+     "parent": "water_closet",
+     "triangles": 408,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.25,
+       0.38,
+       -0.35
+      ],
+      [
+       0.25,
+       1.0,
+       0.354
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Brass": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Plate": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.60)"
+    ],
+    "Bright": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ]
+   }
+  },
   "furniture": {
    "file": "models/furniture.glb",
    "bytes": 647428,

@@ -128,13 +128,75 @@ fn a_wall_or_her_gear_is_never_furniture() {
                 piece.room.name
             );
             assert!(
-                piece.blocker.name.is_empty(),
+                piece.blocker.name.is_empty()
+                    || FurnitureKind::named(&piece.blocker.name) == Some(piece.kind),
                 "{name}: her {} in {}",
                 piece.blocker.name,
                 piece.room.name
             );
             assert!(piece.blocker.top - piece.blocker.bottom <= room_furniture::FURNITURE_HEIGHT);
         }
+    }
+}
+
+#[test]
+fn a_box_named_for_a_piece_is_that_piece_its_back_to_its_wall() {
+    let mut layout = ShipLayout::default();
+    layout.rooms.push(ShipRoom {
+        name: "bathroom, C deck".to_owned(),
+        area: Rect2::from_xywh(0.0, 0.0, 3.0, 2.5),
+        floor_height: 0.0,
+        ..ShipRoom::default()
+    });
+    layout.blockers.extend([
+        // A bath along the wall at z 0, a closet against the wall at x 3 deeper than it is wide,
+        // a basin against the wall at z 2.5, and a box no name makes anything but a table.
+        boxed(Rect2::from_xywh(0.6, 0.0, 1.7, 0.75), 0.6, "bathtub"),
+        boxed(Rect2::from_xywh(2.3, 1.0, 0.7, 0.5), 1.0, "water_closet"),
+        boxed(Rect2::from_xywh(0.4, 2.0, 0.6, 0.5), 1.0, "wash_basin"),
+        boxed(Rect2::from_xywh(1.4, 1.2, 0.8, 0.8), 0.7, ""),
+    ]);
+    let pieces = room_furniture::of(&layout);
+    let kinds: Vec<(FurnitureKind, Vec2)> = pieces.iter().map(|p| (p.kind, p.facing)).collect();
+    assert_eq!(
+        kinds,
+        [
+            (FurnitureKind::Bathtub, Vec2::new(0.0, 1.0)),
+            (FurnitureKind::WaterCloset, Vec2::new(-1.0, 0.0)),
+            (FurnitureKind::WashBasin, Vec2::new(0.0, -1.0)),
+            (FurnitureKind::Table, Vec2::new(0.0, 1.0)),
+        ]
+    );
+
+    // Every kind goes by its own name, and a name no kind has is no piece at all.
+    for kind in FurnitureKind::ALL {
+        assert_eq!(FurnitureKind::named(kind.name()), Some(kind), "{kind:?}");
+    }
+    layout.blockers[0].name = "capstan".to_owned();
+    assert_eq!(room_furniture::of(&layout).len(), 3);
+}
+
+#[test]
+fn every_named_piece_is_drawn() {
+    let mut layout = ShipLayout::default();
+    layout.rooms.push(ShipRoom {
+        name: "bakery".to_owned(),
+        area: Rect2::from_xywh(0.0, 0.0, 12.0, 4.0),
+        floor_height: 0.0,
+        ..ShipRoom::default()
+    });
+    for (at, kind) in FurnitureKind::ALL.into_iter().enumerate() {
+        let x = 0.2 + at as f64 * 0.65;
+        layout
+            .blockers
+            .push(boxed(Rect2::from_xywh(x, 0.0, 0.6, 0.5), 0.8, kind.name()));
+    }
+    let placed = drawing::furniture_fittings::placements(&layout);
+    for kind in FurnitureKind::ALL {
+        assert!(
+            placed.iter().any(|p| p.piece.kind == kind),
+            "{kind:?} drawn in nothing"
+        );
     }
 }
 
