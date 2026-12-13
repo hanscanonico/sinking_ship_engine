@@ -357,7 +357,7 @@ impl StillPoints {
         height
     }
 
-    /// Group g is groups[g]..groups[g + 1]; infinity for none.
+    /// Group g is `groups[g]..groups[g + 1]`; infinity for none.
     pub fn lowest_of(&mut self, groups: &[i32]) -> Vec<f64> {
         self.world_floors();
         self.world();
