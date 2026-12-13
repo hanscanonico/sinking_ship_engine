@@ -1,6 +1,7 @@
 //! Her drawing, built once a ship: CPU half on a thread, GPU half sewn on the window's.
 
-use crate::match_loop::Shown;
+use crate::her_frame::{Asked, HerFrame, Placed};
+use crate::match_loop::Seen;
 use crate::{afloat, crash, dry, far, fitted, her_lights, kit};
 use crate::{paints, people, railings, sinking, spray, swinging, view};
 use glam::{Mat4, Vec3};
@@ -8,82 +9,30 @@ use shoal_jobs::{JobPool, Task};
 use shoal_render::{Camera, DrawItem, MaterialHandle, Renderer};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
+use sim::ship_pose::ShipPose;
 use std::sync::{Arc, OnceLock};
-
-/// Before a match, her whole on her waterline.
-pub struct Placed<'a> {
-    pub ship: Mat4,
-    pub sinking: Option<&'a sinking::SinkingView>,
-    pub game: Option<&'a Shown>,
-    pub alpha: f64,
-}
-
-impl<'a> Placed<'a> {
-    /// The piece `x` along her lies on.
-    pub fn piece(&self, x: f32) -> Mat4 {
-        match (self.sinking, self.game) {
-            (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, self.alpha, x),
-            _ => self.ship,
-        }
-    }
-
-    /// As what swings aboard feels her, her pieces at the time drawn.
-    pub fn rolling(&self, eye: Vec3) -> swinging::Rolling<'a> {
-        let ship = self.ship;
-        match (self.sinking, self.game) {
-            (Some(view), Some(game)) => {
-                let (then, now) = (&game.then, &game.now);
-                let count = view.piece_count();
-                let at_tick: Vec<Mat4> = (0..count as i32)
-                    .map(|piece| sinking::scene::piece_matrix(now, now, piece, 1.0))
-                    .collect();
-                let seconds = |tick: f64| tick * sim::ticks::Ticks::SECONDS_PER_TICK;
-                let pieces: Vec<Mat4> = (0..count as i32)
-                    .map(|piece| sinking::scene::piece_matrix(then, now, piece, self.alpha))
-                    .collect();
-                let tick = then.tick as f64 + self.alpha * (now.tick - then.tick) as f64;
-                swinging::Rolling {
-                    told: Some((now.tick, seconds(now.tick as f64), at_tick)),
-                    seconds: Some(seconds(tick)),
-                    ship,
-                    pieces,
-                    piece_of: Box::new(move |x| view.piece_along(now, x).max(0) as usize),
-                    eye,
-                }
-            }
-            _ => swinging::Rolling {
-                told: None,
-                seconds: None,
-                ship,
-                pieces: vec![ship],
-                piece_of: Box::new(|_| 0),
-                eye,
-            },
-        }
-    }
-}
 
 #[derive(Default)]
 pub struct Dressing {
-    pub ship: String,
-    pub body: Vec<DrawItem>,
-    pub fittings: Option<far::FarFittings>,
-    pub railings: Option<railings::Railings>,
-    pub swinging: Option<swinging::Swinging>,
-    pub lights: Option<her_lights::HerLights>,
+    ship: String,
+    body: Vec<DrawItem>,
+    fittings: Option<far::FarFittings>,
+    railings: Option<railings::Railings>,
+    swinging: Option<swinging::Swinging>,
+    lights: Option<her_lights::HerLights>,
     /// Her livery over them (ADR 0038).
-    pub paints: Option<Vec<MaterialHandle>>,
+    paints: Option<Vec<MaterialHandle>>,
     /// The bonuses aboard are drawn in the materials her fittings were made in.
-    pub finishes: Option<kit::Finishes>,
+    finishes: Option<kit::Finishes>,
     /// Her body and fittings, freed with her.
-    pub ship_added: Option<shoal_render::Added>,
-    pub dry: dry::DryHull,
+    ship_added: Option<shoal_render::Added>,
+    dry: dry::DryHull,
     /// ADR 0048.
-    pub afloat: afloat::HullPlan,
+    afloat: afloat::HullPlan,
 }
 
 impl Dressing {
-    pub fn free(self, r: &mut Renderer) {
+    fn free(self, r: &mut Renderer) {
         if let Some(added) = &self.ship_added {
             r.free_added(added);
         }
@@ -92,16 +41,10 @@ impl Dressing {
         }
     }
 
-    /// `whole`: her body as one, not her sinking's pieces; fittings placed on `pool` (ADR 0044).
-    pub fn drawn(
-        &mut self,
-        at: &Placed,
-        whole: bool,
-        eye: Vec3,
-        items: &mut Vec<DrawItem>,
-        pool: Option<&JobPool>,
-    ) {
-        if whole {
+    /// Her whole frame from one placing, into `items` kept for their memory (ADR 0040).
+    pub fn frame(&mut self, at: &Placed, asked: &Asked, mut items: Vec<DrawItem>) -> HerFrame {
+        let eye = asked.camera.position;
+        if at.whole {
             items.extend(self.body.iter().map(|item| DrawItem {
                 transform: at.ship,
                 wet: sinking::water::sea_wet(item.layers),
@@ -109,26 +52,60 @@ impl Dressing {
             }));
         }
         if let Some(fittings) = &mut self.fittings {
-            fittings.drawn(at.ship, |x| at.piece(x), eye, items, pool);
+            fittings.drawn(at.ship, |x| at.piece(x), eye, &mut items, asked.pool);
         }
         if let Some(railings) = &self.railings {
-            railings.drawn(|x| at.piece(x), items);
+            railings.drawn(|x| at.piece(x), &mut items);
         }
-    }
-
-    /// Her hinged things swung on to the time drawn.
-    pub fn swing(&mut self, rolling: &swinging::Rolling, items: &mut Vec<DrawItem>) {
-        if let Some(swinging) = &mut self.swinging {
-            swinging.drawn(rolling, items);
-        }
-    }
-
-    /// Her lamps' fittings, deck lamps and panes into `items`; none before she is sewn.
-    pub fn light(&mut self, now: &her_lights::Now, items: &mut Vec<DrawItem>) -> her_lights::Lit {
-        match &mut self.lights {
-            Some(lights) => lights.frame(now, items),
+        let rolling = at.rolling(eye);
+        let now = her_lights::Now {
+            ship: at.ship,
+            piece: &|x| at.piece(x),
+            rolling: &rolling,
+            pose: at.game.map(|game| &*game.now.pose),
+            camera: asked.camera,
+            sun: asked.sun,
+            mains: asked.mains,
+            night: asked.night,
+            lit: asked.lit,
+            fade: asked.moment.fade(),
+        };
+        let lit = match &mut self.lights {
+            Some(lights) => lights.frame(&now, &mut items),
             None => her_lights::Lit::default(),
+        };
+        if let Some(swinging) = &mut self.swinging {
+            swinging.drawn(&rolling, &mut items);
         }
+        HerFrame {
+            items,
+            lit,
+            dry: self.dry_boxes(at),
+            afloat: self.hull_afloat(at),
+            moment: asked.moment,
+        }
+    }
+
+    /// Which her power lights, at each tick shown.
+    pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
+        if let Some(lights) = &mut self.lights {
+            lights.tick(pose, seconds);
+        }
+    }
+
+    /// Spans broken by hits, failed by her sinking or on decks collapsed.
+    pub fn break_railings(&mut self, r: &mut Renderer, now: Option<&Seen>) {
+        let (Some(railings), Some(paints)) = (&mut self.railings, &self.paints) else {
+            return;
+        };
+        let seen = now.map(|now| {
+            let hp = match now.snapshot.get("railing_hp") {
+                Some(sim::snapshot_field::SnapValue::Amounts(hp)) => hp.as_slice(),
+                _ => &[],
+            };
+            (&*now.pose, hp)
+        });
+        railings.show(r, seen, paints);
     }
 
     pub fn dry_boxes(&self, at: &Placed) -> Vec<shoal_render::DryBox> {
@@ -136,18 +113,54 @@ impl Dressing {
     }
 
     /// ADR 0048; none once she has parted, the sea's foam being her whole hull's.
-    pub fn hull_afloat(&self, at: &Placed) -> Option<shoal_render::HullAfloat> {
+    fn hull_afloat(&self, at: &Placed) -> Option<shoal_render::HullAfloat> {
         match (at.sinking, at.game) {
-            (Some(view), Some(game)) => {
+            (Some(show), Some(game)) => {
                 if !drawing::wetness::whole(&game.now.pose) {
                     return None;
                 }
                 let tick =
-                    game.then.tick as f64 + (game.now.tick - game.then.tick) as f64 * at.alpha;
+                    game.then.tick as f64 + (game.now.tick - game.then.tick) as f64 * game.alpha;
                 self.afloat
-                    .afloat(at.ship, view.track().map(|track| (track, tick)))
+                    .afloat(at.ship, show.track().map(|track| (track, tick)))
             }
             _ => self.afloat.afloat(at.ship, None),
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    pub fn log_counts(&self) {
+        if let Some(fittings) = &self.fittings {
+            let (cells, off) = fittings.counts();
+            log::info!("fittings: {off} of {cells} cells of her rooms undrawn, far off");
+        }
+        if let Some(swinging) = &self.swinging {
+            let (hung, near) = swinging.counts();
+            log::info!("swinging: {hung} things on hinges, {near} of them near enough to swing");
+        }
+        if let Some(lights) = &self.lights {
+            let (hung, near) = lights.swung();
+            log::info!("swinging: {hung} lamps hanging, {near} of them near enough to swing");
+        }
+    }
+
+    /// Unsewn: no railings, nothing hinged.
+    #[cfg(test)]
+    pub(crate) fn unsewn(
+        config: &MatchConfig,
+        body: Vec<DrawItem>,
+        fittings: far::FarFittings,
+        lights: Option<her_lights::HerLights>,
+    ) -> Dressing {
+        Dressing {
+            ship: config.ship.resource_name.clone(),
+            body,
+            fittings: Some(fittings),
+            swinging: Some(swinging::Swinging::new(Vec::new())),
+            lights,
+            dry: dry::DryHull::of(&config.ship),
+            afloat: afloat::HullPlan::of(&config.ship),
+            ..Dressing::default()
         }
     }
 

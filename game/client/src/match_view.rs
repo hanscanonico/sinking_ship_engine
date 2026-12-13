@@ -2,8 +2,9 @@
 
 use crate::applied;
 use crate::bindings::{self, KeyBindings, KeyInput};
-use crate::dressing::{waterline, Placed};
-use crate::match_loop::{self, Shown, Ticking};
+use crate::dressing::waterline;
+use crate::her_frame::Placed;
+use crate::match_loop::{self, Between, Shown, Ticking};
 use crate::match_start::MatchStart;
 use crate::{sinking, view};
 use drawing::ghost_walk::GhostWalk;
@@ -88,9 +89,13 @@ impl MatchView {
     ) -> Placed<'a> {
         Placed {
             ship: self.ship_matrix(layout),
-            sinking,
-            game: self.game.as_ref(),
-            alpha: self.alpha,
+            sinking: sinking.map(|view| &view.show),
+            game: self.game.as_ref().map(|game| Between {
+                then: &game.then,
+                now: &game.now,
+                alpha: self.alpha,
+            }),
+            whole: !sinking.is_some_and(|view| view.draws_body()),
         }
     }
 

@@ -10,7 +10,7 @@ pub mod water;
 pub mod water_look;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::match_loop::{Between, Seen};
 use bodies::Bodies;
@@ -100,25 +100,27 @@ impl SinkingShow {
         alpha: f64,
         eye: Eye,
     ) -> Option<Arc<SinkingPlan>> {
-        let mut fresh = None;
+        let fresh = self.take_plan();
         {
             let mut published = self.shared.published();
-            if self.scene.plan().is_none() {
-                if let Some(plan) = &published.plan {
-                    fresh = Some(Arc::clone(plan));
-                }
-            }
             self.steps.clear();
             self.steps.extend(published.steps.drain(..));
-        }
-        if let Some(plan) = &fresh {
-            self.scene.set_plan(Arc::clone(plan));
         }
         self.scene.show(&self.steps, then, now, alpha, eye);
         self.scene.place_rings(&self.config, then, now, alpha, &eye);
         self.scene.place_bonuses(&self.config, then, now, alpha);
         self.scene.place_leaves(&self.config, then, now, alpha);
         fresh
+    }
+
+    /// Her plan, the first time the match thread has published it.
+    pub fn take_plan(&mut self) -> Option<Arc<SinkingPlan>> {
+        if self.scene.plan().is_some() {
+            return None;
+        }
+        let plan = self.shared.published().plan.clone()?;
+        self.scene.set_plan(Arc::clone(&plan));
+        Some(plan)
     }
 
     /// The world matrix of the standing piece at x, so her fittings and lamps go with it.
@@ -140,6 +142,11 @@ impl SinkingShow {
     /// One before the plan comes.
     pub fn piece_count(&self) -> usize {
         self.scene.plan().map_or(1, |plan| plan.pieces().max(1))
+    }
+
+    /// ADR 0048.
+    pub fn track(&self) -> Option<&plan::Track> {
+        self.scene.plan().map(|plan| &plan.track)
     }
 }
 
@@ -193,9 +200,24 @@ impl SinkingView {
             || self.show.scene.water.waiting()
     }
 
-    /// ADR 0048.
-    pub fn track(&self) -> Option<&plan::Track> {
-        self.show.scene.plan().map(|plan| &plan.track)
+    /// Her plan taken in ahead of her frame, so her placing sees it the first frame it comes.
+    pub fn take_plan(&mut self, r: &Renderer) {
+        if let Some(plan) = self.show.take_plan() {
+            self.build_for(r, &plan);
+        }
+    }
+
+    fn build_for(&mut self, r: &Renderer, plan: &Arc<SinkingPlan>) {
+        let making = r.lod_making();
+        self.berg = (plan.iceberg.clone())
+            .map(|berg| Task::spawn("berg levels", move || gpu::BergMade::of(berg, making)));
+        if plan.redraws_body() {
+            let (plan, making) = (Arc::clone(plan), Some(r.lod_making()));
+            self.building = std::thread::Builder::new()
+                .name("sinking bodies".into())
+                .spawn(move || Bodies::of(&plan, &bodies::half_threads, making))
+                .ok();
+        }
     }
 
     /// Once this holds, the client stops drawing the body it drew at load.
@@ -222,16 +244,7 @@ impl SinkingView {
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();
         if let Some(plan) = shown {
-            let making = r.lod_making();
-            self.berg = (plan.iceberg.clone())
-                .map(|berg| Task::spawn("berg levels", move || gpu::BergMade::of(berg, making)));
-            if plan.redraws_body() {
-                let (plan, making) = (Arc::clone(&plan), Some(r.lod_making()));
-                self.building = std::thread::Builder::new()
-                    .name("sinking bodies".into())
-                    .spawn(move || Bodies::of(&plan, &bodies::half_threads, making))
-                    .ok();
-            }
+            self.build_for(r, &plan);
         }
         // The berg is carved off the match's and the window's threads; drawn once it is.
         if let Some(Some(made)) = self.berg.take_if(|berg| berg.is_done()).map(|b| b.take()) {
@@ -283,18 +296,6 @@ impl SinkingView {
 
     pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
         self.show.scene.lay_wakes(wakes);
-    }
-
-    pub fn matrix_along(&self, then: &Seen, now: &Seen, alpha: f64, x: f32) -> Mat4 {
-        self.show.matrix_along(then, now, alpha, x)
-    }
-
-    pub fn piece_along(&self, now: &Seen, x: f32) -> i32 {
-        self.show.piece_along(now, x)
-    }
-
-    pub fn piece_count(&self) -> usize {
-        self.show.piece_count()
     }
 }
 

@@ -4,10 +4,11 @@ use crate::bindings::KeyBindings;
 use crate::clock::Clock;
 use crate::dev::{Dev, Driven};
 use crate::dressing::{outside_camera, Dressed, Her};
+use crate::her_frame::{self, Asked, HerFrame, Moment};
 use crate::match_loop::{Between, Ticking};
 use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
-use crate::{applied, audio, flow, her_lights, menu_view, overlay, sinking, spray};
+use crate::{applied, audio, flow, menu_view, overlay, sinking, spray};
 use glam::Vec3;
 use shoal_app::{Ctx, Game, Input, KeyCode};
 use shoal_jobs::JobPool;
@@ -115,46 +116,31 @@ impl Play {
         (self.camera.yaw, self.camera.pitch) = eye.kicked(offset).yaw_pitch();
     }
 
-    /// Her fittings placed on `pool`'s threads: the renderer's, idle meanwhile (ADR 0044).
-    pub fn scene(&mut self, pool: Option<&JobPool>, fade: f32) -> (Vec<DrawItem>, her_lights::Lit) {
+    /// Her frame, the figures after her; her fittings placed on `pool`'s threads (ADR 0044).
+    pub fn her_frame(&mut self, moment: Moment, pool: Option<&JobPool>) -> HerFrame {
         let mut items = std::mem::take(&mut self.drawn);
         items.clear();
-        let eye = self.camera.position;
         let her = &mut self.her;
         let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
-        let whole = !her.sinking.as_ref().is_some_and(|s| s.draws_body());
-        her.worn.drawn(&at, whole, eye, &mut items, pool);
-        let rolling = at.rolling(eye);
-        let now = her_lights::Now {
-            ship: at.ship,
-            piece: &|x| at.piece(x),
-            rolling: &rolling,
-            pose: at.game.map(|game| &*game.now.pose),
+        let asked = Asked {
             camera: &self.camera,
             sun: self.sun,
             mains: self.mains,
             night: self.sky.time == drawing::dusk::TimeOfDay::Night,
             lit: self.lit_shown,
-            fade,
+            moment,
+            pool,
         };
-        let lit = her.worn.light(&now, &mut items);
-        her.worn.swing(&rolling, &mut items);
+        let mut frame = her.worn.frame(&at, &asked, items);
         if let (Some(game), Some(figures)) = (&self.view.game, &her.figures) {
             let hidden = self.view.eyes();
             if her.people.is_none() {
-                items.extend(figures.items(&game.then, &game.now, self.view.alpha, hidden));
+                frame
+                    .items
+                    .extend(figures.items(&game.then, &game.now, self.view.alpha, hidden));
             }
         }
-        (items, lit)
-    }
-
-    /// ADR 0048.
-    pub fn hold_the_sea(&self, r: &mut Renderer) {
-        let at = self
-            .view
-            .placed(&self.config.ship, self.her.sinking.as_ref());
-        r.set_dry_boxes(&self.her.worn.dry_boxes(&at));
-        r.set_hull_afloat(self.her.worn.hull_afloat(&at));
+        frame
     }
 
     pub fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
@@ -204,9 +190,9 @@ impl Play {
     }
 
     pub fn light_lamps(&mut self) {
-        if let (Some(game), Some(lights)) = (&self.view.game, &mut self.her.worn.lights) {
+        if let Some(game) = &self.view.game {
             let seconds = game.now.tick as f64 * sim::ticks::Ticks::SECONDS_PER_TICK;
-            lights.tick(&game.now.pose, seconds);
+            self.her.worn.tick(&game.now.pose, seconds);
         }
     }
 
@@ -554,8 +540,8 @@ impl Play {
     }
 
     /// With `PROFILE=1`.
-    fn profile(&self, r: &Renderer, parts: &[std::time::Duration; 7]) {
-        let [drawn_at, heard_at, lit_at, sunk_at, scened, posed, all] = *parts;
+    fn profile(&self, r: &Renderer, parts: &[std::time::Duration; 6]) {
+        let [drawn_at, heard_at, sunk_at, scened, posed, all] = *parts;
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
         // ADR 0050: waiting on the target is the GPU (or swap chain) behind; the rest the CPU's.
         let render = all - posed;
@@ -568,12 +554,11 @@ impl Play {
             )
         });
         log::info!(
-            "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (target {:.2} ms, recording {:.2} ms, its batching {:.2} ms, submitted {:.2} ms: submit {:.2}, present {:.2}; overlay and rest {:.2} ms){gpu}",
+            "scene {:.2} ms (her frame {:.2}, audio {:.2}, sinking {:.2}, applied {:.2}), people {:.2} ms, render {:.2} ms (target {:.2} ms, recording {:.2} ms, its batching {:.2} ms, submitted {:.2} ms: submit {:.2}, present {:.2}; overlay and rest {:.2} ms){gpu}",
             ms(scened),
             ms(drawn_at),
             ms(heard_at - drawn_at),
-            ms(lit_at - heard_at),
-            ms(sunk_at - lit_at),
+            ms(sunk_at - heard_at),
             ms(scened - sunk_at),
             ms(posed - scened),
             ms(render),
@@ -647,20 +632,13 @@ impl Game for Play {
                 w as f32 / h.max(1) as f32,
             );
         }
-        if let (Some(railings), Some(paints)) = (&mut self.her.worn.railings, &self.her.worn.paints)
-        {
-            // Spans broken by hits, failed by her sinking or on decks collapsed.
-            let seen = self.view.game.as_ref().map(|game| {
-                let hp = match game.now.snapshot.get("railing_hp") {
-                    Some(sim::snapshot_field::SnapValue::Amounts(hp)) => hp.as_slice(),
-                    _ => &[],
-                };
-                (&*game.now.pose, hp)
-            });
-            railings.show(ctx.renderer, seen, paints);
+        let now = self.view.game.as_ref().map(|game| &game.now);
+        self.her.worn.break_railings(ctx.renderer, now);
+        if let (Some(view), Some(_)) = (&mut self.her.sinking, &self.view.game) {
+            view.take_plan(ctx.renderer);
         }
         let pool = Arc::clone(ctx.renderer.job_pool());
-        let (mut items, mut lit) = self.scene(Some(&pool), dt as f32);
+        let mut frame = self.her_frame(Moment::Window(dt as f32), Some(&pool));
         let drawn_at = clock.elapsed();
         let eyes = self.view.eyes();
         if let Some(audio) = &mut self.audio {
@@ -683,9 +661,6 @@ impl Game for Play {
             );
         }
         let heard_at = clock.elapsed();
-        let mut lights = std::mem::take(&mut lit.lights);
-        lights.extend(lit.eye_fill);
-        let lit_at = clock.elapsed();
         let r = &mut *ctx.renderer;
         // A cut: TAA's history and the motion start afresh rather than smear.
         let from = (self.view.game.is_some(), eyes, self.view.ghost_walks());
@@ -693,11 +668,10 @@ impl Game for Play {
             r.reset_history();
         }
         self.view.seen_from = Some(from);
-        her_lights::apply(r, &lit, &mut self.light);
         self.expose(r);
         // The sea's time set before her sinking is shown: the wreckage afloat rides it.
         r.time = ctx.time as f32;
-        let mut grains = Vec::new();
+        let (mut sunk, mut grains) = (Vec::new(), Vec::new());
         if let (Some(view), Some(game)) = (&mut self.her.sinking, &self.view.game) {
             let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
             view.frame(
@@ -708,17 +682,16 @@ impl Game for Play {
                     alpha: self.view.alpha,
                 },
                 eye,
-                &mut items,
-                &mut lights,
+                &mut frame.items,
+                &mut sunk,
                 &mut grains,
             );
             let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
             r.set_foam_patches(&foam);
         }
         let sunk_at = clock.elapsed();
-        self.hold_the_sea(r);
+        her_frame::apply(r, &frame, &sunk, &mut self.light);
         let scened = clock.elapsed();
-        r.set_lights(&lights);
         self.pose_people(r, ctx.time as f32);
         // Their wakes lie from the next frame.
         if let Some(people) = &self.her.people {
@@ -750,7 +723,7 @@ impl Game for Play {
         let stats = match shots.split_first() {
             _ if recording => {
                 let (w, h, px, stats) =
-                    r.capture_with(&items, &self.camera, &self.light, |target| {
+                    r.capture_with(&frame.items, &self.camera, &self.light, |target| {
                         if hud {
                             presses = overlay.screens(target, &view);
                         }
@@ -767,7 +740,7 @@ impl Game for Play {
             }
             Some((path, more)) => {
                 let (w, h, px, stats) =
-                    r.capture_with(&items, &self.camera, &self.light, |target| {
+                    r.capture_with(&frame.items, &self.camera, &self.light, |target| {
                         if hud {
                             presses = overlay.screens(target, &view);
                         }
@@ -783,7 +756,7 @@ impl Game for Play {
                 }
                 Some(stats)
             }
-            _ => r.render_with(&items, &self.camera, &self.light, |target| {
+            _ => r.render_with(&frame.items, &self.camera, &self.light, |target| {
                 if hud {
                     presses = overlay.screens(target, &view);
                 }
@@ -793,10 +766,7 @@ impl Game for Play {
             && (self.counted.frames.is_multiple_of(60) || clock.elapsed().as_secs_f64() > 0.04)
         {
             let all = clock.elapsed();
-            self.profile(
-                r,
-                &[drawn_at, heard_at, lit_at, sunk_at, scened, posed, all],
-            );
+            self.profile(r, &[drawn_at, heard_at, sunk_at, scened, posed, all]);
         }
         self.counted.frames += 1;
         self.counted.hud_timer += dt;
@@ -806,8 +776,8 @@ impl Game for Play {
             self.counted.fps = self.counted.frames as f32;
             self.counted.frames = 0;
         }
-        items.clear();
-        self.drawn = items;
+        frame.items.clear();
+        self.drawn = frame.items;
         if let (Some(audio), Some(overlay)) = (&mut self.audio, &self.overlay) {
             for &sound in &overlay.sounds {
                 audio.ui(sound);
