@@ -43,6 +43,8 @@ mod fittings;
 mod flotsam;
 #[path = "furnaces.rs"]
 mod furnaces;
+#[path = "furnishing.rs"]
+mod furnishing;
 #[path = "gash_fx.rs"]
 mod gash_fx;
 #[path = "gash_rents.rs"]

@@ -1,6 +1,6 @@
 # 0117 — Her spaces lead somewhere: four ships reworked, the reference's goldens on its own fleet
 
-Status: accepted (2026-12-12); revised by 0122 (the reference holds a ship the game dropped)
+Status: accepted (2026-12-12); revised by 0122 (the reference holds a ship the game dropped) and 0134 (the Titanic is reworked)
 
 ## Context
 
