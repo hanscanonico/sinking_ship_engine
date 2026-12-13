@@ -1,6 +1,4 @@
-//! The C# feature tests of footing on a tilted deck, climbing onto one and jumping off it, one
-//! module a class, each ported from its Godot tests/unit/core/test_*.gd: SureFootingTests
-//! (#307, #317), WetGripTests (#620), StrongArmsTests and HighJumpTests (#307, #316).
+//! A module per C# class: Sure footing (#317), wet grip (#620), Strong arms, High jump (#316).
 
 use crate::common;
 
@@ -23,22 +21,18 @@ fn near(actual: f64, expected: f64, within: f64, what: &str) {
     );
 }
 
-/// Sure footing: a seat that took it holds idle on a tilted deck up to its kind's grip angle
-/// and walks a deck up to its kind's stand limit; the brace's hold stays the brawl rules'.
+/// The brace's hold stays the brawl rules'.
 mod sure_footing {
     use super::*;
     use sim::faces::Up;
 
-    // Seat 0, with Sure footing, well aft; seat 1, without, as far forward; each 2 m starboard
-    // of her middle line.
     const SURE_AT: Vec3 = Vec3::new(-8.0, 0.0, 2.0);
     const BASE_AT: Vec3 = Vec3::new(8.0, 0.0, 2.0);
 
-    /// Up the slope of a deck listing to starboard: toward port.
+    /// Toward port, up a deck listing to starboard.
     const UPHILL: Vec2 = Vec2::new(0.0, -1.0);
 
-    /// A match of two on the flat deck held at so much list, starboard down, played with Sure
-    /// footing: seat 0 with one standing at SURE_AT, seat 1 without at BASE_AT.
+    /// Starboard down; seat 0 with Sure footing, seat 1 without.
     fn listing(heel_deg: f64) -> MatchSim {
         let sinking = sims::tilted(0.0, heel_deg);
         let mut sim = sims::kind_sim(
@@ -152,8 +146,6 @@ mod sure_footing {
     }
 }
 
-/// Wet grip: a body standing in water holds a tilted deck less, at its grip angle and at its
-/// stand limit alike.
 mod wet_grip {
     use super::*;
     use indexmap::IndexMap;
@@ -176,12 +168,10 @@ mod wet_grip {
         }
     }
 
-    /// How far the flat deck stands out of the sea in these matches, in metres.
+    /// Metres.
     const FREEBOARD: f64 = 0.4;
     const START_X: f64 = -8.0;
 
-    /// A match of one seat on the flat deck standing FREEBOARD out of the sea, heeled so far
-    /// and sunk by as much again as sunk, the seat with Sure footing when sure says so.
     fn sim_of(heel_deg: f64, sunk: f64, sure: bool) -> MatchSim {
         let sinking = sims::scenario_of(&[[0.0, FREEBOARD + sunk, 0.0, heel_deg]], 0.0);
         sims::kind_sim(
@@ -193,8 +183,7 @@ mod wet_grip {
         )
     }
 
-    /// Where on the deck at x START_X the sea stands so deep over it under a sim's pose, to a
-    /// centimetre; fails the test when nowhere does.
+    /// Where at x START_X the sea stands `depth` over the deck, to a centimetre.
     fn spot(sim: &MatchSim, depth: f64) -> Vec3 {
         let layout = sims::low_deck(FREEBOARD);
         let deck = &layout.platforms[0];
@@ -221,7 +210,7 @@ mod wet_grip {
         best
     }
 
-    /// Seat 0 of a sim placed at a point and left idle a second: how far it went.
+    /// How far seat 0 goes, idle for a second.
     fn idle(sim: &mut MatchSim, at: Vec3) -> f64 {
         sims::place(sim, 0, at, 0.0);
         sims::step_frame(sim, frame(0, Vec2::ZERO, 0), Ticks::RATE);
@@ -248,8 +237,7 @@ mod wet_grip {
         assert!(idle(&mut wet, at) > 0.01, "0.1 m deep, it slides");
     }
 
-    /// Past the wet stand limit a walker uphill only slides into the corner: at 21° a body
-    /// walks up out of a film of water but not out of water 0.25 m deep.
+    /// Past the wet stand limit a walker uphill only slides into the corner.
     #[test]
     fn deeper_water_lowers_the_slope_a_body_holds_at() {
         let rules = matches::rules();
@@ -310,9 +298,7 @@ mod wet_grip {
     }
 }
 
-/// Strong arms (#307, #316): a seat that took it climbs out of the sea onto a ledge as high as
-/// its kind's reach and up a ladder at its kind's times their pace. The climb's least time and
-/// the cold a climber knocked back in loses stay the brawl rules'.
+/// The climb's least time and the cold lost knocked back in stay the brawl rules'.
 mod strong_arms {
     use super::*;
     use sim::ship_ladder::ShipLadder;
@@ -323,12 +309,9 @@ mod strong_arms {
     /// Just past the flat deck's starboard edge, outside its hull.
     const OUTSIDE_Z: f64 = 4.6;
 
-    /// Where along the flat deck seat 0 swims, and the boarding ladder hangs when it has one.
+    /// Where seat 0 swims and the boarding ladder hangs.
     const ALONG: f64 = -8.0;
 
-    /// A match of two on the flat deck standing so far out of the sea — a boarding ladder down
-    /// its starboard side at ALONG when ladder says so — played with Strong arms: seat 0 afloat
-    /// just outside that side, with them when strong says so, and seat 1 standing well clear.
     fn beside(freeboard: f64, strong: bool, ladder: bool) -> MatchSim {
         let mut layout = sims::low_deck(freeboard);
         if ladder {
@@ -346,8 +329,7 @@ mod strong_arms {
         sim
     }
 
-    /// The tick seat 0 of a sim climbs out on, pressing toward the deck for up to so many
-    /// ticks; -1 if it never does.
+    /// -1 if it never does.
     fn climbed_out(sim: &mut MatchSim, ticks: i32) -> i32 {
         for _ in 0..ticks {
             for event in sims::step_frame(sim, frame(0, TOWARD_PORT, 0), 1) {
@@ -360,9 +342,6 @@ mod strong_arms {
         -1
     }
 
-    /// A seat with Strong arms climbs onto a deck edge a hair under its kind's reach out of
-    /// the sea, and not onto one a little higher; without them, an edge a hair under the brawl
-    /// rules' reach is in reach, and one a hair under Strong arms' is not.
     #[test]
     fn a_strong_arms_seat_climbs_onto_a_ledge_as_high_as_its_reach() {
         let reach = matches::strong_arms().climb_reach;
@@ -372,7 +351,7 @@ mod strong_arms {
             "Strong arms reach higher than the brawl rules"
         );
 
-        // How high the edge stands, whether the swimmer has Strong arms, and whether it climbs.
+        // The edge's height, Strong arms, whether it climbs.
         let cases = [
             (theirs - 0.05, false, true),
             (reach - 0.01, false, false),
@@ -399,7 +378,6 @@ mod strong_arms {
         }
     }
 
-    /// Up a ladder 3 m out of the sea a climb takes the rise over the climber's pace.
     #[test]
     fn a_strong_arms_seat_climbs_a_ladder_at_its_kinds_pace() {
         let rules = matches::rules();
@@ -424,8 +402,6 @@ mod strong_arms {
         assert!(took[1] < took[0], "faster with Strong arms");
     }
 
-    /// Onto a ledge 0.4 m out of the sea, Strong arms climbs no quicker than anyone; and a
-    /// shove landing on a climber with them knocks it back in colder by climb_penalty.
     #[test]
     fn the_climbs_least_time_and_the_cost_of_being_knocked_back_in_stay_the_same() {
         let rules = matches::rules();
@@ -472,26 +448,21 @@ mod strong_arms {
     }
 }
 
-/// High jump: a seat with it jumps as high as its kind says, at a jump's stamina. A railing holds
-/// a body in the air only while its feet are under the rail's top, so a high jumper clears it and
-/// a mid-air shove carries it over; a jumper without it is caught.
+/// A railing holds a body in the air only while its feet are under the rail's top.
 mod high_jump {
     use super::*;
     use sim::sim_event::EventKind;
     use sim::sim_math::SimMath;
 
-    /// Longer than any jump, or a fall from one into the sea, is in the air.
+    /// Longer than any jump, or a fall from one into the sea.
     const FLIGHT_LIMIT: i32 = 3 * Ticks::RATE;
 
-    /// Where seat 0 jumps from, along the flat deck: well aft of the gap in its railings.
+    /// Well aft of the gap in the flat deck's railings.
     const ALONG: f64 = -8.0;
 
-    /// The ticks from a jump's press to a shove's press that lands on the jumper a windup
-    /// later, at about a high jump's apex.
+    /// Ticks from the jump to a shove that lands a windup later, about at a high jump's apex.
     const SHOVE_AFTER: i32 = 8;
 
-    /// A match of so many seats on the flat deck played with High jump, seat 0 with one when
-    /// high says so.
     fn sim_of(seats: i32, high: bool) -> MatchSim {
         sims::kind_sim(
             matches::high_jump(),
@@ -502,7 +473,6 @@ mod high_jump {
         )
     }
 
-    /// Steps a sim, seat 0 sending a frame, until it is out of the air.
     fn land(sim: &mut MatchSim, sent: InputFrame) {
         let mut flown = 0;
         while sim.state.seats[0].body == PlayerBody::Airborne && flown < FLIGHT_LIMIT {

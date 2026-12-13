@@ -1,6 +1,4 @@
-//! TitanicDockingBridgeTests (from the Godot tests/unit/core/test_titanic_docking_bridge.gd): her
-//! docking bridge (#381) on stanchions over her poop, its wheel stand and its two ladders. Its two
-//! bot walks (normal and easy bots climbing a ladder) are bot behaviour, left out.
+//! TitanicDockingBridgeTests (Godot test_titanic_docking_bridge.gd, #381), bot walks left out.
 
 use std::sync::OnceLock;
 
@@ -28,14 +26,12 @@ fn layout() -> &'static ShipLayout {
     })
 }
 
-/// Her docking bridge's platforms, by index.
 fn bridge_platforms() -> Vec<usize> {
     (0..layout().platforms.len())
         .filter(|&index| layout().platforms[index].name == BRIDGE_NAME)
         .collect()
 }
 
-/// Whether a point in the ship plane stands over a platform of a name.
 fn over(point: Vec2, named: &str) -> bool {
     layout()
         .platforms
@@ -43,7 +39,6 @@ fn over(point: Vec2, named: &str) -> bool {
         .any(|platform| platform.name == named && platform.area.grow(0.001).has_point(point))
 }
 
-/// The ramps up from the poop to her docking bridge.
 fn ladders() -> Vec<&'static ShipRamp> {
     layout()
         .ramps

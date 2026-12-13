@@ -1,7 +1,3 @@
-//! A watertight wall: across the hull (a bulkhead) or along it; water passes only over its
-//! top. Each panel starts to leak at one head of water across it and gives way at another,
-//! lower by the hit's ends. Ship-local metres.
-
 use crate::vec2::Vec2;
 
 /// Across stands at x = At, Along at z = At.
@@ -13,10 +9,8 @@ pub enum WallAxis {
 }
 
 impl WallAxis {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 2;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<WallAxis> {
         match value {
             0 => Some(WallAxis::Across),
@@ -26,28 +20,25 @@ impl WallAxis {
     }
 }
 
-/// A watertight wall: across the hull (a bulkhead) or along it; water passes only over its
-/// top. Each panel leaks at one head across it and gives way at another. Ship-local metres.
+/// A watertight wall, across her (a bulkhead) or along: water passes only over its top.
 #[derive(Clone, Debug)]
 pub struct ShipWall {
     pub name: String,
     pub axis: WallAxis,
     pub at: f64,
-    /// From and to along the hull's other horizontal axis: z when Across, x when Along.
+    /// Along the other horizontal axis: z when Across, x when Along.
     pub span: Vec2,
     pub bottom: f64,
     pub top: f64,
-    /// The head of water across it, in metres, at which it gives way.
+    /// Metres of head across it.
     pub collapse_head: f64,
-    /// The head at which a panel of it starts to leak, 0 for never, and the area, in m², a leaking panel passes.
+    /// 0 for never; the area, m², a leaking panel passes.
     pub leak_head: f64,
     pub leak_area: f64,
-    /// The cells it parts, by name, on either side.
     pub cells: Vec<String>,
 }
 
 impl Default for ShipWall {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ShipWall {
             name: String::new(),
@@ -65,12 +56,11 @@ impl Default for ShipWall {
 }
 
 impl ShipWall {
-    /// Godot's duplicate(): another ShipWall of the same numbers, its lists its own.
+    /// Godot's duplicate().
     pub fn copy(&self) -> ShipWall {
         self.clone()
     }
 
-    /// Every reason this wall cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         let name = &self.name;

@@ -1,7 +1,3 @@
-//! Her stairs as a ship's stairs: slim stringers, open sides with a handrail on stanchions —
-//! never the white slabs, taller than a man, that her flights' side rails stood as when her
-//! body drew the stepped boxes the sim holds a body on a stair with.
-
 use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings};
@@ -11,8 +7,6 @@ use drawing::stair_fittings::{self, SideRail, STRINGER_DEEP};
 use glam::Vec3;
 use sim::ship_ramp::RampAxis;
 
-/// Every stringer of every ship is a plate a quarter of a metre deep, plumb, however long and
-/// steep its stair: never deeper than a stair's stringer is.
 #[test]
 fn a_stringer_is_a_plate_not_a_wall() {
     for name in common::FLEET {
@@ -40,7 +34,6 @@ fn a_stringer_is_a_plate_not_a_wall() {
     }
 }
 
-/// Her body drawn with her stairs (no kit): its triangles, each with its three corners.
 fn body_triangles(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[Vec3; 3]> {
     let mut open = MeshBuilder::new(PAINTS);
     ship_drawing::body(layout, &mut open, BodyScope::NO_KIT, None, None, None, None);
@@ -57,9 +50,7 @@ fn body_triangles(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<
     all
 }
 
-/// Each of her flights' side rails is drawn as a rail where her body draws her stairs: a
-/// handrail run along the stair's pitch a rail's height over it, on a stanchion from the
-/// stringer — and no face of a box where the blocker stands, a slab down the stair's side.
+/// Once drawn as the blocker's box: a white slab, taller than a man, down the stair's side.
 #[test]
 fn a_flights_side_rail_is_drawn_as_a_rail_not_a_slab() {
     for name in ["steamer", "titanic", "ferry"] {
@@ -73,7 +64,6 @@ fn a_flights_side_rail_is_drawn_as_a_rail_not_a_slab() {
             rails += 1;
             let rail = SideRail::of(&layout, blocker).expect("a side rail's rail");
 
-            // Its handrail runs at the stair's pitch, as high over it as the blocker's top.
             let pitch = (ramp.end_height - ramp.start_height)
                 / if ramp.axis == RampAxis::X {
                     ramp.area.size.x
@@ -97,9 +87,7 @@ fn a_flights_side_rail_is_drawn_as_a_rail_not_a_slab() {
                 "{name}: a stanchion {high} m high"
             );
 
-            // No face of hers within the blocker's box runs along the stair deeper than a
-            // stringer: the side of a slab (a wall's end abutting it is no longer than the
-            // wall is thick).
+            // A wall's end abutting the box is no longer than the wall is thick.
             let along_x = ramp.axis == RampAxis::X;
             let area = blocker.area.grow(0.02);
             let within = |p: Vec3| {
@@ -136,9 +124,7 @@ fn a_flights_side_rail_is_drawn_as_a_rail_not_a_slab() {
     }
 }
 
-/// What her body leaves to a kit (KitSays, Unity's DrawingWork.Says): with none, it draws all
-/// of her itself — her stairs, and their side rails as rails; with one that has every model,
-/// her stairs, boats and vents and the boxes her models stand in are the kit's.
+/// Unity's DrawingWork.Says.
 #[test]
 fn her_body_leaves_to_a_kit_what_its_models_draw() {
     use drawing::kit_says::KitSays;

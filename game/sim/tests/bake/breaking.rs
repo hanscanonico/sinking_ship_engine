@@ -1,6 +1,4 @@
-//! BreakingTests (Godot tests/unit/core/test_breaking.gd): a weak spot bent to its strength
-//! hinges, and the hull parts there into pieces (HullBreak), each body on the piece under it. The
-//! barge is a box 40 m long held by the head by her flooded bow compartment, so her hull hogs.
+//! BreakingTests (Godot test_breaking.gd): the barge, down by her flooded bow, hogs and parts.
 
 use std::sync::Arc;
 
@@ -36,8 +34,6 @@ fn within(actual: f64, expected: f64, by: f64, what: &str) {
     );
 }
 
-/// A weak spot of the barge's: its name, where it stands along her, the share of her strength
-/// it keeps.
 #[derive(Clone, Copy)]
 struct Spot {
     name: &'static str,
@@ -49,7 +45,7 @@ const fn spot(name: &'static str, x: f64, share: f64) -> Spot {
     Spot { name, x, share }
 }
 
-/// A strength in N·m hogging and sagging, with weak spots.
+/// `strength` in N·m, hogging and sagging alike.
 fn strength_of(strength: f64, weak: Vec<WeakSpot>) -> Option<Arc<GirderStrength>> {
     Some(Arc::new(GirderStrength {
         hog: strength,
@@ -70,8 +66,7 @@ fn weak_spots(spots: &[Spot]) -> Vec<WeakSpot> {
         .collect()
 }
 
-/// The barge: three cells end to end — aft, middle, the bow's that floods through a 1 m² hole —
-/// and weak spots of hers, against a strength in N·m hogging and sagging.
+/// Three cells end to end, the bow's flooding through a 1 m² hole.
 fn barge(spots: &[Spot], strength: f64) -> ShipStructure {
     let mut barge = BoxBarge::new(LENGTH, 10.0, 8.0, 4.0, 3.0);
     barge.section_length = 2.0;
@@ -99,7 +94,7 @@ fn barge(spots: &[Spot], strength: f64) -> ShipStructure {
     structure
 }
 
-/// The barge's bake, to a cap in seconds (C#'s default 600), its hull breaking as the sea says.
+/// `cap` in seconds (C#'s default 600).
 fn baked(structure: ShipStructure, sea: SeaPhysics, cap: f64) -> SinkBake {
     let mut bake = SinkBake::of(
         &Arc::new(structure),
@@ -111,16 +106,13 @@ fn baked(structure: ShipStructure, sea: SeaPhysics, cap: f64) -> SinkBake {
     bake
 }
 
-/// The sea's physics, its breaking stage on or off.
 fn sea(breaking: bool) -> SeaPhysics {
     let mut sea = data::sea();
     sea.breaking = breaking;
     sea
 }
 
-/// Per kept state of the barge's bake with breaking off, her bending moment at each x — as a
-/// share of her strength, none of it kept back — and the state's second: [seconds, share at
-/// xs[0], share at xs[1], …].
+/// Breaking off, per kept state: [seconds, share of her strength at xs[0], at xs[1], …].
 fn moments(structure: &ShipStructure, xs: &[f64]) -> Vec<Vec<f64>> {
     let sea = Arc::new(sea(false));
     let stepper = Shared::new(SinkStepper::new(
@@ -145,8 +137,7 @@ fn moments(structure: &ShipStructure, xs: &[f64]) -> Vec<Vec<f64>> {
     found
 }
 
-/// The most her bending comes to at an x over the bake with breaking off, as a share of her
-/// strength.
+/// Breaking off, as a share of her strength.
 fn peak(structure: &ShipStructure, x: f64) -> f64 {
     let mut most = 0.0;
     for row in moments(structure, &[x]) {
@@ -171,8 +162,7 @@ fn labels(timeline: &Arc<SinkTimeline>) -> Vec<Outcome> {
 
 #[test]
 fn ratio_under_one_never_breaks() {
-    // Her weak spot where she bends most, her strength set so the most her bending comes to
-    // there is 0.9 of it: no hinge, no break, one piece to the end.
+    // Strength set so her bending peaks at 0.9 of it, at the weak spot where she bends most.
     let spots = [spot("joint", 6.0, 1.0)];
     let probe = barge(&spots, 1e9);
     let strength = 1e9 * peak(&probe, 6.0) / 0.9;
@@ -204,9 +194,7 @@ fn ratio_under_one_never_breaks() {
 
 #[test]
 fn the_first_station_past_one_is_where_she_breaks() {
-    // Two weak spots: amidships, keeping less of her strength, and a third of her length from
-    // her bow, where she bends most. Read with breaking off, the one whose bending reaches its
-    // strength first is where the hinge starts, then, and where she parts.
+    // Weaker amidships, bent most forward: whichever is overloaded first (breaking off) hinges.
     let spots = [spot("amidships", 0.0, 0.55), spot("forward", 6.0, 1.0)];
     let probe = barge(&spots, 1e9);
     let peak_at = peak(&probe, 6.0);
@@ -254,8 +242,6 @@ fn the_first_station_past_one_is_where_she_breaks() {
 
 #[test]
 fn each_piece_keeps_its_cells_and_mass() {
-    // Cut at a weak spot, each piece has the part of every cell and of her mass on its side of
-    // the cut — together hers — its own stepper over them, and its own pose.
     let structure = Arc::new(crate::common::flooding::fixture_structure(WEAK_HULL));
     let ends = PieceStructure::span_of(&structure).held();
     let cut = 2.0;
@@ -312,7 +298,6 @@ fn each_piece_keeps_its_cells_and_mass() {
 
     assert!(torn > 0, "the cut face is open to the sea");
 
-    // The barge broken: each piece's cells are its cut's, and its pose its own.
     let spots = [spot("joint", 6.0, 1.0)];
     let broken = barge(&spots, 1e9 * peak(&barge(&spots, 1e9), 6.0) / 1.5);
     let timeline = baked(broken.clone(), sea(true), 600.0).timeline();
@@ -338,9 +323,7 @@ fn each_piece_keeps_its_cells_and_mass() {
 
 #[test]
 fn a_cut_cell_splits_its_water_by_volume() {
-    // One cell from -10 to 10 holding water, a weak spot at -2: cut there level, its aft part
-    // keeps 40% of the water, its fore part 60% — all of it — and trimmed by the head the aft
-    // part keeps what lies aft of the cut at the level.
+    // One cell from -10 to 10, cut at -2: level, 40% of its water aft; by the head, less.
     let mut box_barge = BoxBarge::new(LENGTH, 10.0, 8.0, 4.0, 3.0);
     box_barge.section_length = 2.0;
     box_barge.cell(
@@ -401,7 +384,7 @@ fn a_cut_cell_splits_its_water_by_volume() {
             "at its own level",
         );
 
-        // Its trapped air the same way: by the room each half has over its water.
+        // Trapped air by the room each half has over its water.
         let aft_air = parts[0].state.air[0];
         let fore_air = parts[1].state.air[0];
         within(aft_air + fore_air, trapped, 1e-9, "no air made or lost");
@@ -416,8 +399,7 @@ fn a_cut_cell_splits_its_water_by_volume() {
     }
 }
 
-/// The barge of some spots (barge), the wall between her aft and middle cells, at x -4,
-/// watertight and never giving way of itself, and her first weak spot wrecking it.
+/// A watertight wall at x -4 between aft and middle, wrecked only by her first weak spot.
 fn walled_barge(spots: &[Spot], strength: f64) -> ShipStructure {
     let mut structure = barge(spots, strength);
     structure.walls = vec![ShipWall {
@@ -438,8 +420,6 @@ fn walled_barge(spots: &[Spot], strength: f64) -> ShipStructure {
 
 #[test]
 fn a_wall_the_spot_wrecks_gives_way_as_she_parts_there() {
-    // Her weak spot a third of her length from her bow wrecks the wall aft of it: it stands
-    // while she is whole, and gives way in her aft piece the second she parts there.
     let spots = [spot("joint", 6.0, 1.0)];
     let strength = 1e9 * peak(&walled_barge(&spots, 1e9), 6.0) / 1.5;
     let timeline = baked(walled_barge(&spots, strength), sea(true), 600.0).timeline();
@@ -462,8 +442,6 @@ fn a_wall_the_spot_wrecks_gives_way_as_she_parts_there() {
 
 #[test]
 fn a_parting_elsewhere_leaves_the_wall_standing() {
-    // Parted at the weak spot that names it, the wall's panel has given way in the piece that
-    // has it; parted at another, it stands shut, and nothing gives way.
     let structure = Arc::new(walled_barge(
         &[spot("joint", 6.0, 1.0), spot("other", -12.0, 1.0)],
         1e9,
@@ -517,9 +495,7 @@ fn a_parting_elsewhere_leaves_the_wall_standing() {
 
 #[test]
 fn three_pieces_at_most() {
-    // Four weak spots keeping almost nothing, and hinges quick enough to part before the barge's
-    // pieces go under: she breaks — but into three pieces at most, none shorter than
-    // shortest_piece of her length.
+    // Four near-strengthless spots, hinges quick enough to part before her pieces go under.
     let spots = [
         spot("a", -12.0, 1e-4),
         spot("b", -4.0, 1e-4),
@@ -554,9 +530,6 @@ fn three_pieces_at_most() {
 
 #[test]
 fn a_hinge_that_would_make_one_piece_too_many_holds() {
-    // Three weak spots, the barge hinged at the middle one and overloaded: with another piece
-    // allowed it parts there; already at most_pieces it holds, no threshold left for the bake to
-    // land on; nor does it part where a piece would come out shorter than shortest_piece.
     let spots = [
         spot("a", -10.0, 1.0),
         spot("b", 0.0, 1.0),
@@ -608,9 +581,7 @@ fn a_hinge_that_would_make_one_piece_too_many_holds() {
 
 #[test]
 fn her_pieces_run_aft_to_fore_however_she_broke() {
-    // Parted midships first, then her aft piece at its own weak spot: her leaves in the order the
-    // bake made them are the bow, then the two aft; aft to fore, the stern first — the piece the
-    // whole ship's pose follows, and the one her labels are read off.
+    // The stern first: the whole ship's pose follows it and her labels are read off it.
     let timeline = SinkTimeline::opened(&header(
         &[-1, 0, 0, 1, 1],
         &[-21.0, 2.0, 2.0, 30.0, -21.0, -8.0, -8.0, 2.0],
@@ -638,8 +609,6 @@ fn her_pieces_run_aft_to_fore_however_she_broke() {
 
 #[test]
 fn a_header_refuses_pieces_not_in_pairs() {
-    // Past the whole ship her pieces come two to a break, each pair after the piece it broke,
-    // none broken twice: a header saying otherwise is no timeline.
     let two = [-20.0, 0.0, 0.0, 20.0];
     let four = [-20.0, 0.0, 0.0, 20.0, -20.0, -10.0, -10.0, 0.0];
     assert!(SinkTimeline::opened(&header(&[-1, 0, 0], &two)).is_some());
@@ -664,8 +633,7 @@ fn a_header_refuses_pieces_not_in_pairs() {
     );
 }
 
-/// The header (SinkTimeline.Sections) of a timeline whose pieces broke from some parents,
-/// running as the spans say past the whole ship, a cell per leaf.
+/// SinkTimeline.Sections' header, a cell per leaf.
 fn header(parents: &[i32], spans: &[f64]) -> Vec<u8> {
     let mut timeline = SinkTimeline::default();
     timeline.parents = parents.to_vec();
@@ -687,9 +655,7 @@ fn header(parents: &[i32], spans: &[f64]) -> Vec<u8> {
 
 #[test]
 fn a_broken_timeline_round_trips_its_bytes() {
-    // FORMAT 5 (D11): a pose per piece — her pieces, where each runs and what it broke from,
-    // each leaf's sea, attitude and cells, each event's piece — read back from the bytes as the
-    // bake made them.
+    // FORMAT 5 (D11): a pose per piece.
     let spots = [spot("joint", 6.0, 1.0)];
     let broken = barge(&spots, 1e9 * peak(&barge(&spots, 1e9), 6.0) / 1.5);
     let made = baked(broken, sea(true), 600.0).timeline();
@@ -712,9 +678,7 @@ fn a_broken_timeline_round_trips_its_bytes() {
 
 #[test]
 fn a_piece_left_afloat_is_no_sinking_a_match_plays() {
-    // §5b.1's must-sink rule with breaking: her aft end sealed, her bow holed, she parts
-    // amidships — the bow goes, the aft piece floats on its sealed cell: she has not gone, so a
-    // match draws such a hit again (MustSink.played).
+    // §5b.1: the bow goes, the sealed aft piece floats, so a match draws the hit again.
     let mut box_barge = BoxBarge::new(LENGTH, 10.0, 8.0, 4.0, 3.0);
     box_barge.section_length = 2.0;
     box_barge.cell(
@@ -763,8 +727,6 @@ fn a_piece_left_afloat_is_no_sinking_a_match_plays() {
     );
 }
 
-/// The weak hull's match on her pinned breaks_in_two seed, as a MatchConfig of her
-/// (MatchConfig.from_rules on steamer_weak) has its schedule.
 fn weak_schedule(layout: &Arc<ShipLayout>) -> SinkSchedule {
     data::breaking_schedule(layout)
 }
@@ -779,8 +741,6 @@ fn first_parted(schedule: &SinkSchedule) -> Event {
 
 #[test]
 fn a_tick_s_pose_is_built_once_and_shared() {
-    // A tick's pose is built once and handed out as built: the same pose, its values a fresh
-    // schedule's, before the hit, whole, sinking and broken, asked in a scene's order or later.
     let layout = Arc::new(data::weak());
     let schedule = weak_schedule(&layout);
     let fresh = weak_schedule(&layout);
@@ -816,8 +776,6 @@ fn a_tick_s_pose_is_built_once_and_shared() {
 
 #[test]
 fn a_piece_numbers_its_gone_railings_again_only_when_the_broken_change() {
-    // Once she has broken each piece is honoured with her broken railings, numbered among its own
-    // (Pieces.gone); the numbering is made again only when they change, and Surfaces follow it.
     let layout = Arc::new(data::weak());
     let schedule = Arc::new(weak_schedule(&layout));
     let parted = first_parted(&schedule);
@@ -909,7 +867,7 @@ fn a_piece_numbers_its_gone_railings_again_only_when_the_broken_change() {
     }
 }
 
-/// Whether a ship's Surfaces hold a body crossing a railing at its middle.
+/// Crossing the railing at its middle.
 fn railed(surfaces: &Surfaces, railing: &ShipRailing) -> bool {
     let middle = ((railing.from + railing.to).held() / 2.0).held();
     let across = ((railing.to - railing.from)
@@ -924,7 +882,6 @@ fn railed(surfaces: &Surfaces, railing: &ShipRailing) -> bool {
     surfaces.railed(from, to, railing.platform, &data::rules())
 }
 
-/// That a pose holds another's values, and each piece's its piece's.
 fn assert_poses_equal(pose: &Arc<ShipPose>, expected: &Arc<ShipPose>, label: &str) {
     assert_eq!(
         pose.transform, expected.transform,
@@ -989,20 +946,16 @@ fn assert_poses_equal(pose: &Arc<ShipPose>, expected: &Arc<ShipPose>, label: &st
 
 #[test]
 fn the_weak_hull_breaks_in_two_on_her_pinned_seed() {
-    // §5b.4 layer 3: her match hit on breaks_in_two — after the must-sink rule — parts her once,
-    // and every piece goes; with its holes × 0.9 and × 1.1 the same, so the seed sits far from
-    // the threshold.
+    // §5b.4 layer 3.
     breaks_in("breaks_in_two", 2, Outcome::BrokeInTwo);
 }
 
 #[test]
 fn with_her_second_weak_spot_she_breaks_in_three() {
-    // The same on breaks_in_three: her second weak spot parts too — three pieces, all gone.
     breaks_in("breaks_in_three", 3, Outcome::BrokeInThree);
 }
 
-/// The weak hull's match hit on a pinned seed, baked with its holes × 0.9, × 1, × 1.1: in so
-/// many pieces every time, labelled so, every piece gone.
+/// Its holes × 0.9 and × 1.1 too, so the seed sits far from the threshold.
 fn breaks_in(seed_name: &str, pieces: usize, label: Outcome) {
     let weak = data::fixture_layout(WEAK_HULL);
     let scenario = data::scenario("steamer_open_sea");
@@ -1048,9 +1001,7 @@ fn breaks_in(seed_name: &str, pieces: usize, label: Outcome) {
 
 #[test]
 fn bots_find_no_way_across_the_gap() {
-    // D10: once she has broken, the way a bot finds on a piece of her is that piece's walk graph
-    // alone (BotFloors.Footing): every doorway and stair it leads through stands on the piece's
-    // own stretch, none across the gap to another.
+    // D10: a piece's walk graph alone (BotFloors.Footing).
     let config = Arc::new(data::breaking(2, None));
     let schedule = config.schedule();
     let parted = first_parted(&schedule);
@@ -1076,8 +1027,7 @@ fn bots_find_no_way_across_the_gap() {
     }
 }
 
-/// The weak hull's match on her pinned breaks_in_two seed, as config.schedule() bakes it —
-/// made anew each time here, its sinking baked with it.
+/// Made anew each call, its sinking baked with it.
 fn weak_match() -> Arc<MatchConfig> {
     let mut weak = MatchConfig::from_rules(
         &Arc::new(data::match_rules("default")),
@@ -1092,9 +1042,6 @@ fn weak_match() -> Arc<MatchConfig> {
 
 #[test]
 fn body_belongs_to_the_piece_under_it() {
-    // The weak hull's match, jumped to just before she parts: once she has, every body is on
-    // the piece under it, its points in that piece's space; one in the air past its piece's torn
-    // end, over the other's stretch, is carried there through the world.
     let config = weak_match();
     let timeline = config.schedule().timeline().expect("a physical sinking");
     let parted = events_of(&timeline, EventKind::Parted).swap_remove(0);
@@ -1105,7 +1052,6 @@ fn body_belongs_to_the_piece_under_it() {
         .map(|seat| Some(InputFrame::new(seat, 0, Vec2i::ZERO, 0, 0)))
         .collect();
 
-    // Through the first tick she stands in two pieces.
     while sim.pose().standing.len() < 2 {
         sim.step(&idle);
     }
@@ -1129,7 +1075,7 @@ fn body_belongs_to_the_piece_under_it() {
         }
     }
 
-    // Seat 0 in the air just past the aft piece's torn end, over the fore piece's stretch.
+    // In the air past the aft piece's torn end, over the fore piece.
     let aft = pose.standing[0];
     let fore = pose.standing[1];
     let world = {
@@ -1155,9 +1101,7 @@ fn body_belongs_to_the_piece_under_it() {
 
 #[test]
 fn continuation_is_exact_across_a_break() {
-    // D5: the weak hull's match from a second before she parts to two after, two seats walking
-    // fore and aft and shoving — resumed from a snapshot before, at and after the break, every
-    // resumed match continues to the same snapshot.
+    // D5.
     let config = weak_match();
     let parted = first_parted(&config.schedule());
     let tick = config.schedule().physics_tick(parted.seconds);

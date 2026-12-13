@@ -16,18 +16,15 @@ pub mod whole_matches;
 use std::cell::Cell;
 use std::path::PathBuf;
 
-/// The crate's folder.
 pub fn manifest_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
 thread_local! {
-    /// Whether this thread's test reads the reference's data (`on_reference`).
     static ON_REFERENCE: Cell<bool> = const { Cell::new(false) };
 }
 
-/// The data folder this thread's test reads: the game's (`data/`), or within `on_reference`
-/// the reference's as the Unity port shipped it (ADR 0117).
+/// The game's `data/`, or within `on_reference` the reference's (ADR 0117).
 pub fn data_root() -> PathBuf {
     if ON_REFERENCE.get() {
         reference_root()
@@ -36,14 +33,12 @@ pub fn data_root() -> PathBuf {
     }
 }
 
-/// The Unity port's `Data/` as this repo took it, frozen (ADR 0117): never edited, so the
-/// goldens of `tests/golden/` keep the fleet they were answered on.
+/// The Unity port's `Data/`, frozen so `tests/golden/` keeps its fleet (ADR 0117).
 pub fn reference_root() -> PathBuf {
     manifest_dir().join("tests/fixtures/reference")
 }
 
-/// Runs a test's body with every data helper on this thread reading the reference's data
-/// (ADR 0117): a test held to `tests/golden/` runs in it.
+/// A test held to `tests/golden/` runs in it (ADR 0117).
 pub fn on_reference<T>(body: impl FnOnce() -> T) -> T {
     struct Back(bool);
     impl Drop for Back {
@@ -55,19 +50,16 @@ pub fn on_reference<T>(body: impl FnOnce() -> T) -> T {
     body()
 }
 
-/// Holds a text to `tests/golden/NAME.txt`, the reference's answer, to the byte (C#'s
-/// `Goldens.Check`). On a difference it names the first line that parts, and writes the text
-/// worked out beside the target folder for a diff.
+/// To the byte (C#'s `Goldens.Check`); the text worked out goes to target/ for a diff.
 pub fn check_golden(golden: &str, text: &str) {
     check_text(&manifest_dir().join("tests/golden"), golden, text);
 }
 
-/// Where the bots' own goldens are (ADR 0059): answers that hang on what the bots decide.
+/// The bots' own goldens (ADR 0059).
 pub fn ours_dir() -> PathBuf {
     manifest_dir().join("tests/ours")
 }
 
-/// Whether this run writes the bots' own goldens anew (`REWRITE_OURS=1`) rather than holding to them.
 #[expect(
     clippy::disallowed_methods,
     reason = "the test's, not a match's: it chooses to write or to check"
@@ -76,7 +68,6 @@ pub fn rewriting_ours() -> bool {
     std::env::var("REWRITE_OURS").is_ok_and(|value| value == "1")
 }
 
-/// The lines of `tests/ours/NAME.txt`.
 pub fn ours_lines(golden: &str) -> Vec<String> {
     let path = ours_dir().join(format!("{golden}.txt"));
     std::fs::read_to_string(&path)
@@ -86,15 +77,12 @@ pub fn ours_lines(golden: &str) -> Vec<String> {
         .collect()
 }
 
-/// Writes `tests/ours/NAME.txt` anew, as `REWRITE_OURS=1` asks.
 pub fn write_ours(golden: &str, text: &str) {
     let path = ours_dir().join(format!("{golden}.txt"));
     std::fs::write(&path, text).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     eprintln!("rewrote {}", path.display());
 }
 
-/// Holds a text to `tests/ours/NAME.txt`, one of the bots' own goldens, to the byte; with
-/// `REWRITE_OURS=1` it writes the text there instead.
 pub fn check_ours(golden: &str, text: &str) {
     if rewriting_ours() {
         write_ours(golden, text);
@@ -130,12 +118,11 @@ fn check_text(folder: &std::path::Path, golden: &str, text: &str) {
     }
 }
 
-/// A double's bits in sixteen hexadecimal digits, as the goldens write one.
 pub fn hex(value: f64) -> String {
     format!("{:016x}", value.to_bits())
 }
 
-/// SHA-256 (FIPS 180-4), for the tables a golden holds by their hash.
+/// FIPS 180-4.
 pub fn sha256(message: &[u8]) -> [u8; 32] {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,

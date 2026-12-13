@@ -5,20 +5,17 @@ use sim::snapshot_field::{SnapValue, Snapshot};
 use std::fmt::Write;
 use std::sync::Arc;
 
-/// A double's bits in sixteen hexadecimal digits.
 fn bits(number: f64) -> String {
     format!("{:016x}", number.to_bits())
 }
 
-/// A snapshot record told whole, for a test to compare or hash: its keys in their order,
-/// every number to the bit, an int and a long told apart (C#'s `SnapshotText.Told`).
+/// Keys in order, every number to the bit, an int and a long told apart (C#'s `SnapshotText`).
 pub fn told(record: &Snapshot) -> String {
     let mut text = String::new();
     tell_record(&mut text, record);
     text
 }
 
-/// A snapshot value told whole (C#'s `SnapshotText.Told` of a field).
 pub fn told_value(value: &SnapValue) -> String {
     let mut text = String::new();
     tell(&mut text, value);
@@ -79,25 +76,23 @@ fn tell(text: &mut String, value: &SnapValue) {
     }
 }
 
-/// Whether two snapshots are the same through and through.
 pub fn same(one: &Snapshot, other: &Snapshot) -> bool {
     differs(one, other).is_empty()
 }
 
-/// Where two snapshots first differ, in words; empty where they are the same.
+/// Where they first differ, in words; empty where the same.
 pub fn differs(one: &Snapshot, other: &Snapshot) -> String {
     differs_at(one, other, "")
 }
 
-/// A snapshot with no events: what a match continued from one shows before it steps.
+/// What a match continued from it shows before it steps.
 pub fn without_events(snapshot: &Snapshot) -> Snapshot {
     let mut copy = snapshot.clone();
     copy.insert("events".into(), SnapValue::Records(Arc::new(Vec::new())));
     copy
 }
 
-/// A snapshot copied through and through — its seats, props, bonuses and events each their
-/// own (GDScript's duplicate(true)): one a test may change without touching the match's.
+/// GDScript's duplicate(true): a test may change it without touching the match's.
 pub fn deep(snapshot: &Snapshot) -> Snapshot {
     let mut copy = Snapshot::new();
     for (key, value) in snapshot {
@@ -115,12 +110,11 @@ pub fn deep(snapshot: &Snapshot) -> Snapshot {
     copy
 }
 
-/// A snapshot's seats.
 pub fn seats(snapshot: &Snapshot) -> Arc<Vec<Arc<Snapshot>>> {
     snapshot["seats"].as_records().clone()
 }
 
-/// A snapshot's last tick's events.
+/// The last tick's.
 pub fn events(snapshot: &Snapshot) -> Arc<Vec<Arc<Snapshot>>> {
     snapshot["events"].as_records().clone()
 }

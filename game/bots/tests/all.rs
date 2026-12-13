@@ -1,6 +1,4 @@
-//! Every test file of this folder as one binary (ADR 0071): its few long tests run side by side
-//! instead of one binary after another. A file left out of the list below never runs: the last
-//! test says so.
+//! Every test file of this folder as one binary, so the long tests run side by side (ADR 0071).
 
 #[path = "bake.rs"]
 mod bake;
@@ -15,8 +13,7 @@ mod dump;
 #[path = "parallel.rs"]
 mod parallel;
 
-/// Every `.rs` file of this folder is listed above, and every folder with a `main.rs` is a test
-/// target of Cargo.toml's own: a test file is never left out of the run.
+/// A file left out of the list above would never run.
 #[test]
 fn every_test_file_is_in_a_test_binary() {
     let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");

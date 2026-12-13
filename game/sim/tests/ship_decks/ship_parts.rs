@@ -1,6 +1,4 @@
-//! C#'s ShipPartsTests: the small questions a ship's parts answer themselves. The Godot game
-//! asks them only through Surfaces and the sinking (test_surfaces.gd, test_railings.gd,
-//! test_flood_stepper.gd); these are the Unity port's own, worked by hand from Godot's.
+//! C#'s ShipPartsTests: the Unity port's own, worked by hand from Godot's.
 
 use crate::common::flooding;
 use sim::rect2::Rect2;

@@ -1,6 +1,4 @@
-//! The brawl's scuff marks on her decks: a decal under each bracing seat but the viewer's, in
-//! ship space over its brace arc, on flat dry floor of a whole ship only, shrunk back from walls
-//! and edges. The client makes `picture` once and projects each `decal(seat)` onto the deck.
+//! Scuff decals under bracing seats, on a whole ship's flat dry floor, shrunk back from walls.
 
 use crate::maths::smoothstep_f64;
 use sim::brawl_rules::BrawlRules;
@@ -13,8 +11,6 @@ use sim::surfaces::Surfaces;
 use sim::vec3::Vec3;
 use std::f64::consts::PI;
 
-/// Where a seat stands as drawn: the piece and frame it stands in, its feet in ship space and
-/// its facing.
 #[derive(Clone, Copy, Debug)]
 pub struct Standing {
     pub piece: i32,
@@ -23,47 +19,40 @@ pub struct Standing {
     pub facing: f64,
 }
 
-/// How far the scuffs reach from the middle of the feet at most, in metres, and as shares of
-/// that: where the smudge starts, its darkest ring, and its far edge.
+/// Metres from the feet; the smudge's start, darkest ring and edge below are shares of it.
 pub const SCUFF_REACH: f64 = 0.8;
 pub(crate) const SCUFF_FROM: f64 = 0.3;
 pub(crate) const SCUFF_DEEPEST: f64 = 0.55;
 pub const SCUFF_TO: f64 = 1.0;
-/// The smudge's opacity at its darkest, the skid marks' and the crescent's.
 pub(crate) const SMUDGE_ALPHA: f64 = 0.45;
 pub(crate) const SKID_ALPHA: f64 = 0.7;
 pub(crate) const DUST_ALPHA: f64 = 0.65;
 /// How far in from either end of the arc a band fades out, as a share of the arc.
 pub const FEATHER: f64 = 0.3;
-/// Skid marks across the arc, as shares of it, how wide each is at its widest, in metres, and
-/// between which shares of the reach each runs.
+/// Shares of the arc; their width in metres, their run in shares of the reach.
 pub(crate) const SKIDS: [f64; 5] = [0.18, 0.36, 0.5, 0.64, 0.82];
 pub(crate) const SKID_WIDTH: f64 = 0.035;
 pub(crate) const SKID_FROM: f64 = 0.35;
 pub(crate) const SKID_TO: f64 = 0.85;
-/// The crescent's depth, as a share of the reach; pulled in by as much as `DUST_RAGGED` of the
-/// reach and thinned by as much as `DUST_THIN` between its clumps.
+/// The crescent's depth and raggedness, shares of the reach; its thinning between clumps.
 pub(crate) const DUST_DEPTH: f64 = 0.2;
 pub(crate) const DUST_RAGGED: f64 = 0.05;
 pub(crate) const DUST_THIN: f64 = 0.9;
-/// Reaches tried as the scuffs are fitted; how far a planted body is moved, in metres, or
-/// turned, in radians, before they are fitted again; how near the floor at the scuffs' edge must
-/// lie to the feet's height for the floor to run on.
+/// Reaches tried; metres or radians moved before refitting; the floor's height slack at the edge.
 pub(crate) const FITS: i32 = 4;
 pub(crate) const REFIT_MOVE: f64 = 0.05;
 pub(crate) const REFIT_TURN: f64 = 0.1;
 pub(crate) const FLOOR_STEP: f64 = 0.02;
-/// How many pixels the picture is across: it covers twice the reach, the feet at its middle.
+/// Covering twice the reach, the feet at its middle.
 pub const PICTURE_SIZE: usize = 256;
-/// How deep over and under the feet the decal reaches, in metres.
+/// Over and under the feet, in metres.
 pub const DEPTH: f32 = 0.15;
-/// The scuffs' dark wood dust and the pale torn grain (sRGB bytes).
+/// Dark wood dust and pale torn grain, sRGB.
 pub(crate) const SCUFF: [u8; 3] = [0x2b, 0x1d, 0x14];
 pub(crate) const SCUFF_DUST: [u8; 3] = [0xe9, 0xd3, 0xa8];
-/// How smooth scuffed planks are: dry and matte.
+/// Dry and matte.
 pub const SCUFF_SMOOTHNESS: f32 = 0.15;
 
-/// What a seat's snapshot entry says of its body, as the marks read it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Braced {
     pub bracing: bool,
@@ -73,7 +62,6 @@ pub struct Braced {
 }
 
 impl Braced {
-    /// A seat's entry of a snapshot.
     pub fn of(entry: &Snapshot) -> Braced {
         Braced {
             bracing: entry["bracing"].as_bool(),
@@ -84,8 +72,7 @@ impl Braced {
     }
 }
 
-/// A seat's decal this frame: where it lies in her ship space, the way its picture's up runs
-/// (level, unit), and how far across it is.
+/// In her ship space; `ahead` the picture's up, level and unit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Decal {
     pub at: Vec3,
@@ -103,7 +90,6 @@ pub struct BrawlMarks {
 }
 
 impl BrawlMarks {
-    /// One mark to each seat.
     pub fn new(seats: usize, rules: &BrawlRules) -> BrawlMarks {
         let mut marks = BrawlMarks {
             rules: rules.clone(),
@@ -117,12 +103,10 @@ impl BrawlMarks {
         marks
     }
 
-    /// How many marks there are: one to a seat.
     pub fn count(&self) -> usize {
         self.shown.len()
     }
 
-    /// Whether a seat's mark is shown now.
     pub fn shown(&self, seat: usize) -> bool {
         self.shown[seat]
     }
@@ -132,14 +116,11 @@ impl BrawlMarks {
         self.fits[seat]
     }
 
-    /// A seat's decal, while it is shown.
     pub fn decal(&self, seat: usize) -> Option<Decal> {
         self.decals[seat]
     }
 
-    /// A seat's mark as the snapshots have its body drawn: its entry now, where it stands, and
-    /// whether its eyes are the view's; the whole ship's surfaces, and her pose now. Whether it
-    /// is shown.
+    /// `eyes`: the view looks from this seat, which shows none. Whether it is shown.
     pub fn show(
         &mut self,
         seat: i32,
@@ -184,7 +165,7 @@ impl BrawlMarks {
         true
     }
 
-    /// Every mark gone, to be fitted afresh: a replay sought.
+    /// For a replay sought.
     pub fn clear(&mut self) {
         for seat in 0..self.shown.len() {
             self.shown[seat] = false;
@@ -195,13 +176,11 @@ impl BrawlMarks {
     }
 }
 
-/// Her way ahead at a yaw, level (Unity's `Axes.Ahead`).
+/// Unity's `Axes.Ahead`.
 pub fn ahead(yaw: f64) -> Vec3 {
     Vec3::new(yaw.cos(), 0.0, yaw.sin())
 }
 
-/// Whether the body of a seat's entry, its feet drawn at a point of ship space, scuffs the
-/// floor: bracing, standing on a floor that is not a stair, and out of the sea under the pose.
 pub fn scuffed(entry: &Braced, feet: Vec3, surfaces: &Surfaces, pose: &ShipPose) -> bool {
     entry.bracing
         && !entry.out
@@ -210,9 +189,7 @@ pub fn scuffed(entry: &Braced, feet: Vec3, surfaces: &Surfaces, pose: &ShipPose)
         && !surfaces.wet(feet, pose)
 }
 
-/// The share of `SCUFF_REACH` the scuffs of a body planted at its feet on a surface, facing a
-/// way, reach without running through a wall, over a railing or off the floor's edge: the
-/// furthest of `FITS` tried, and the body's own radius when none will.
+/// The furthest share of `SCUFF_REACH` clear of walls, railings and edges; else the body's radius.
 pub fn fitted(
     feet: Vec3,
     facing: f64,
@@ -241,9 +218,7 @@ pub fn fitted(
     rules.body_radius / SCUFF_REACH
 }
 
-/// The scuffs' picture, a square of pixels a side, row by row: twice the reach across, the feet
-/// at its middle and the facing up it, its brace covering a half arc either side of that, in
-/// radians. Its colour is the dust's, its alpha how thick it lies.
+/// Row by row, twice the reach across, the facing up it; alpha is how thick the dust lies.
 pub fn picture(size: usize, half_arc: f64) -> Vec<[u8; 4]> {
     let mut pixels = Vec::with_capacity(size * size);
     for row in 0..size {
@@ -257,8 +232,7 @@ pub fn picture(size: usize, half_arc: f64) -> Vec<[u8; 4]> {
     pixels
 }
 
-/// The scuffs at a point, in shares of the reach along the body's facing and across it: the
-/// smudge, the skid marks over it and the crescent over them.
+/// In shares of the reach: the smudge, the skid marks over it and the crescent over them.
 pub fn at(along: f64, across: f64, half_arc: f64) -> [u8; 4] {
     let clear = [SCUFF[0], SCUFF[1], SCUFF[2], 0];
     let reach = (along * along + across * across).sqrt();
@@ -303,8 +277,7 @@ pub fn at(along: f64, across: f64, half_arc: f64) -> [u8; 4] {
     [byte(r / a), byte(g / a), byte(b / a), byte(a * 255.0)]
 }
 
-/// How thin the dust lies a share of the way round the arc, 0…1: a few soft clumps of unequal
-/// size, the same every brace.
+/// 0..1 round the arc: a few soft clumps of unequal size, the same every brace.
 pub(crate) fn clump(share: f64) -> f64 {
     let wave = (share * 17.0 + (share * 7.0).sin() * 1.6).sin() * 0.6 + (share * 41.0).sin() * 0.4;
     (0.5 + 0.5 * wave).clamp(0.0, 1.0)
@@ -339,7 +312,7 @@ fn skid(along: f64, across: f64, angle: f64) -> f64 {
     }
 }
 
-/// A colour laid over what is under it at an opacity, kept as premultiplied sums.
+/// Kept as premultiplied sums.
 fn over(rgba: &mut [f64; 4], colour: [u8; 3], alpha: f64) {
     if alpha <= 0.0 {
         return;

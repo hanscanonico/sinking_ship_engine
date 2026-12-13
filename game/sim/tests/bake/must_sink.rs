@@ -1,6 +1,4 @@
-//! MustSinkTests: every match's hit sinks her. The must-sink rule draws, quick-checks, bakes,
-//! draws again and falls back on heavier hits and her sure hit; explicit hits bypass it. Bakes
-//! alone on the steamer, no match played.
+//! MustSinkTests: every match's hit sinks her; explicit hits bypass the rule.
 
 use std::sync::{Arc, OnceLock};
 
@@ -13,22 +11,16 @@ use sim::sinking::{HitDamage, HitMapper, IcebergHit, LevelHull, SeaPhysics, Ship
 use sim::sinking::{SinkStepper, SinkTimeline};
 use sim::{SeedStreams, SimText, SinkScenario, SinkSchedule};
 
-/// The match hits the gate bakes.
 const SEEDS: i64 = 40;
 
-/// The raw census's seeds the quick check is held to: each hit it throws out is baked to show
-/// she floats on it.
 const RAW_SEEDS: i64 = 60;
 
-/// A seed whose first draw the quick check throws out: with one throw allowed the rule goes
-/// straight to the fallback — a rung it takes, or with no rung the sure hit.
+/// Its first draw is thrown out: with one throw allowed the rule goes straight to the fallback.
 const SURE_SEED: i64 = 39;
 
-/// Raw seeds whose first draw the quick check keeps for the list toward its gash she takes on
-/// the way alone: level at the end of the spread, with deck to spare.
+/// Kept for the list toward the gash she takes on the way, though level at the end.
 const LISTING_SEEDS: [i64; 3] = [193, 218, 277];
 
-/// The steamer as the sim loads her, her scenario, the sea and her level hull.
 struct Steamer {
     structure: Arc<ShipStructure>,
     scenario: Arc<SinkScenario>,
@@ -60,7 +52,7 @@ impl Steamer {
         )
     }
 
-    /// A raw draw on a seed and its damage, as the rule draws its first.
+    /// As the rule draws its first.
     fn drawn(&self, seed: i64) -> Arc<HitDamage> {
         let mut stream = SeedStreams::derive(seed, "sink");
         let bands = self.scenario.hit.as_ref().expect("her bands");
@@ -69,20 +61,17 @@ impl Steamer {
     }
 }
 
-/// A light hit: a short slit into the hold's starboard side void alone.
+/// A short slit into the hold's starboard side void alone.
 fn light() -> IcebergHit {
     data::explicit_hit(1, 6.0, 9.0, 0.5, 0.01, 0.4)
 }
 
-/// The steamer's scenario with one throw allowed.
 fn one_throw() -> SinkScenario {
     let mut scenario = data::scenario("steamer_open_sea");
     scenario.quick_redraws = 1;
     scenario
 }
 
-/// SURE_SEED's choice with one throw allowed: its first draw thrown out, a rung of the fallback
-/// taken.
 fn fallen_back() -> Arc<Choice> {
     static FALLEN: OnceLock<Arc<Choice>> = OnceLock::new();
     Arc::clone(FALLEN.get_or_init(|| {
@@ -104,8 +93,7 @@ fn text(value: f64) -> String {
     SimText::round_trip(value)
 }
 
-/// A choice's hit and damage as a client compares them: where, how wide, how hard, and which
-/// doors jam and which ports stand open.
+/// As a client compares them.
 fn struck(choice: &Choice) -> String {
     let hit = choice.hit.as_ref().expect("its hit");
     let damage = choice.damage.as_ref().expect("its damage");
@@ -162,9 +150,7 @@ fn quick_check_throws_out_a_hit_she_floats_on() {
 
 #[test]
 fn quick_check_keeps_a_hit_she_lists_toward_until_she_founders() {
-    // Raw draws whose gash floods her starboard after and engine bilges alone: the rest waits
-    // on its leaks while she lies listed toward the gash, her deck short of its spare. The
-    // quick check keeps them all the same: the bake, not the quick check, finds she floats.
+    // The bake, not the quick check, finds she floats on these.
     let steamer = Steamer::new();
     for seed in LISTING_SEEDS {
         assert!(steamer.founders(&steamer.drawn(seed)), "seed {seed}: kept");
@@ -202,9 +188,7 @@ fn quick_check_never_throws_out_a_hit_the_bake_sinks() {
     assert!(thrown > 0, "the quick check throws hits out");
     assert!(sunk.is_empty(), "and never one the bake sinks: {sunk:?}");
 
-    // A level ship sinks on almost no raw draw, so the census alone would pass a quick check
-    // that threw out every hit: hits the bake is known to sink must pass it too. Her sure hit
-    // and the fixtures' fast, show and late.
+    // Else a quick check throwing out every hit would pass: she sinks on almost no raw draw.
     let sinking = [
         (
             "her sure hit",
@@ -258,8 +242,7 @@ fn redraws_stay_within_their_bound() {
 
 #[test]
 fn fallback_makes_the_last_hit_heavier_until_she_founders() {
-    // The match hits that took a rung, and a seed made to take one: a quick check that keeps
-    // every hit the bake may sink leaves the fallback few to take.
+    // A seed made to take a rung besides: the quick check leaves the fallback few.
     let steamer = Steamer::new();
     let bands = steamer.scenario.hit.as_ref().expect("her bands");
     let mut chosen = match_hits();
@@ -274,8 +257,7 @@ fn fallback_makes_the_last_hit_heavier_until_she_founders() {
 
         found += 1;
 
-        // Its last draw, as drawn, then heavier rung by rung: twice the width each, its reach
-        // one cell further, and only the rung it took passes the quick check.
+        // Only the rung it took passes the quick check.
         let mut stream = SeedStreams::derive(seed, "sink");
         let mut drawn = None;
         for _ in 0..choice.draws {
@@ -401,7 +383,7 @@ fn the_choice_is_pure_in_ship_scenario_and_seed() {
     for seed in [3, 1701] {
         let mut told = Vec::new();
         for _ in 0..2 {
-            // Whatever else drew first, the sinking stream is its own.
+            // Another stream drawn first changes nothing.
             let mut other = SeedStreams::derive(seed, "match");
             other.randf();
             let stream = SeedStreams::derive(seed, "sink");
@@ -426,8 +408,7 @@ fn the_choice_is_pure_in_ship_scenario_and_seed() {
 
 #[test]
 fn a_client_draws_the_host_s_hit_again_from_its_origin() {
-    // The match hits as drawn, then a rule left a fallback's rung, then one left no draw but
-    // the sure hit: each drawn again from its timeline's origin alone, never baked.
+    // Drawn hits, a fallback's rung and the sure hit, each from its timeline's origin alone.
     let steamer = Steamer::new();
     let mut chosen = match_hits();
     let mut seeds: Vec<i64> = (1..=SEEDS).collect();
@@ -472,7 +453,6 @@ fn a_client_draws_the_host_s_hit_again_from_its_origin() {
 
     assert!(rungs > 0, "a fallback's rung among them");
 
-    // A timeline whose origin names a hit this end does not draw is refused.
     let mut forged = SinkTimeline::from_bytes(
         &chosen[0]
             .timeline
@@ -496,8 +476,7 @@ fn a_client_draws_the_host_s_hit_again_from_its_origin() {
 
 #[test]
 fn a_coast_match_hit_brings_her_to_rest_on_the_bottom() {
-    // In a coast's shallow water (SH32) a match's hit sinks her onto the bottom: gone there, or
-    // aground with part of her dry — a wreck the match plays on (Q21).
+    // SH32; aground with part of her dry, a wreck the match plays on (Q21).
     let steamer = Steamer::new();
     let scenario = Arc::new(data::scenario("steamer_coast"));
     let mut aground = 0;
@@ -525,9 +504,7 @@ fn a_coast_match_hit_brings_her_to_rest_on_the_bottom() {
 
 #[test]
 fn a_match_hit_sinks_her_within_its_bound() {
-    // The paced clock fits a sinking into a match within its limits (Q20), so a match draws
-    // again a hit she is still afloat on at sinks_within — seeds whose first hits leave her
-    // settling an hour and three-quarters and more — and every hit stays the physics'.
+    // Q20: these seeds' first hits leave her settling 1 h 45 min and more, so are drawn again.
     let steamer = Steamer::new();
     let bound = steamer.scenario.sinks_within;
     assert_eq!(bound, 5400.0, "an hour and a half");
@@ -547,8 +524,6 @@ fn a_match_hit_sinks_her_within_its_bound() {
 
 #[test]
 fn the_bound_holds_drawn_hits_alone() {
-    // An explicit hit is baked as given, to the bake's cap; and where no drawn hit can sink her
-    // within the bound, her sure hit is baked to the cap too.
     let steamer = Steamer::new();
     let mut scenario = data::scenario("steamer_open_sea");
     scenario.sinks_within = 60.0;
@@ -573,7 +548,7 @@ fn the_bound_holds_drawn_hits_alone() {
 
 #[test]
 fn only_a_hull_gone_or_aground_is_played() {
-    // AHullAfloatUpsideDownAtTheCapIsDrawnAgain's cases of MustSink.Played.
+    // C#'s AHullAfloatUpsideDownAtTheCapIsDrawnAgain.
     assert!(
         !MustSink::played(TimelineEnd::Capped),
         "capped: drawn again"

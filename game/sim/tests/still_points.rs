@@ -1,6 +1,4 @@
-//! StillPointsTests: StillPoints answers for every point what ShipPose and Surfaces answer
-//! (height, wet, height over its water), pose after pose: level, heeled, dry, flooded, with no
-//! cells; and again for a pose read before, or another CellMap.
+//! StillPointsTests: StillPoints answers what ShipPose and Surfaces answer, pose after pose.
 
 use crate::common;
 
@@ -11,8 +9,7 @@ use indexmap::IndexMap;
 use sim::sinking::{CellMap, SeaPhysics};
 use sim::{Basis, ShipLayout, ShipPose, SimMath, StillPoints, Surfaces, Transform3D, Vec3};
 
-/// Points through the steamer and round her, a metre apart along, half a metre up and across:
-/// in her cells, on their floors and ceilings, and out in the sea.
+/// A metre apart along, half a metre up and across: in her cells and out in the sea.
 fn points() -> Vec<Vec3> {
     let mut points = Vec::new();
     for along in 0..44 {
@@ -30,7 +27,7 @@ fn points() -> Vec<Vec3> {
     points
 }
 
-/// A turn with every number of it the 32-bit float a Godot Basis keeps.
+/// As a Godot Basis keeps it: 32-bit floats.
 fn held(turn: Basis) -> Basis {
     Basis::new(turn.row0.held(), turn.row1.held(), turn.row2.held())
 }
@@ -43,8 +40,7 @@ fn turn(x_rad: f64, z_rad: f64) -> Basis {
     )
 }
 
-/// HeldPose.Flooded: her level, the sea so many metres over her main deck, each cell's water
-/// where waters has it (and its pocket's head after it), else on its floor.
+/// HeldPose.Flooded: a cell missing from `waters` has its water on its floor.
 fn flooded(layout: &ShipLayout, sea: f64, waters: &IndexMap<String, Vec<f64>>) -> ShipPose {
     let origin = -sea;
     let mut pose = ShipPose::new(
@@ -70,8 +66,7 @@ fn flooded(layout: &ShipLayout, sea: f64, waters: &IndexMap<String, Vec<f64>>) -
     pose
 }
 
-/// The steamer's cells flooded in turn to their middles and a hand over their floors, the sea
-/// so many metres over her main deck, the pose turned by a heel and a trim about her middle.
+/// Her cells flooded in turn to their middles and a hand over their floors.
 fn pose(layout: &ShipLayout, sea: f64, heel_deg: f64, trim_deg: f64) -> ShipPose {
     let mut waters = IndexMap::new();
     let structure = layout.structure.clone().expect("a structure");
@@ -100,7 +95,6 @@ fn pose(layout: &ShipLayout, sea: f64, heel_deg: f64, trim_deg: f64) -> ShipPose
     pose
 }
 
-/// How many points a StillPoints answers otherwise than a pose and surfaces do, having read the pose.
 fn differing(
     still: &mut StillPoints,
     points: &[Vec3],
@@ -175,8 +169,7 @@ fn a_pose_with_no_cells_has_her_in_the_sea() {
 
 #[test]
 fn another_cell_map_is_looked_through_afresh() {
-    // A piece of her, or another frame, reads its own CellMap: the points' cells are found
-    // again in it, not taken from the last.
+    // A piece of her, or another frame, reads its own CellMap, not the last one's cells.
     let (layout, surfaces) = steamer();
     let points = points();
     let mut still = StillPoints::new(&points);

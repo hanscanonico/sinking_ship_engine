@@ -1,6 +1,4 @@
-//! TitanicOpenDecksTests (from the Godot tests/unit/ai/test_titanic_open_decks.gd): below her main
-//! deck every floor a body walks is a room's (#549), on her and her sisters; and on any deck no
-//! doorway opens onto nothing (#565) nor over an unrailed drop (#570).
+//! TitanicOpenDecksTests (Godot test_titanic_open_decks.gd): #549, #565, #570.
 
 use sim::surfaces::ObstacleBody;
 use sim::surfaces::RailBody;
@@ -20,13 +18,12 @@ use sim::{
 
 const SHIPS: [&str; 3] = ["titanic", "titanic_britannic", "titanic_olympic_1913"];
 
-/// How far past a stair's end or a doorway's gap the floor stepped onto is read.
+/// Metres past a stair's end or a doorway's gap where the floor stepped onto is read.
 const PAST: f64 = 0.02;
 
-/// The points read across each, as shares of its width.
 const ACROSS: [f64; 5] = [0.1, 0.3, 0.5, 0.7, 0.9];
 
-/// The flat deck's lower deck (test data): under the gap in her railing to starboard.
+/// Under the gap in the flat deck's starboard railing (test data).
 const LOWER: f64 = -2.5;
 
 fn rules() -> Arc<BrawlRules> {
@@ -34,7 +31,6 @@ fn rules() -> Arc<BrawlRules> {
     Arc::clone(RULES.get_or_init(|| Arc::new(sinking::rules())))
 }
 
-/// A layout's walk graph over Surfaces of its own.
 fn graph_of(layout: &Arc<ShipLayout>) -> WalkGraph {
     WalkGraph::new(
         Arc::clone(layout),
@@ -45,8 +41,7 @@ fn graph_of(layout: &Arc<ShipLayout>) -> WalkGraph {
 
 type Built = Vec<(Arc<ShipLayout>, WalkGraph)>;
 
-/// Each ship's layout and walk graph, built once for every test, which take them in turn: the
-/// graphs' Surfaces are borrowed to find a room's doors.
+/// Built once, taken in turn: the graphs' Surfaces are borrowed to find a room's doors.
 fn ships() -> MutexGuard<'static, Built> {
     static SHIPS_BUILT: OnceLock<Mutex<Built>> = OnceLock::new();
     SHIPS_BUILT
@@ -117,9 +112,7 @@ fn surfaces_of(layout: ShipLayout) -> (Arc<ShipLayout>, Shared<Surfaces>) {
     (layout, surfaces)
 }
 
-/// A room on the flat deck to its starboard edge, the railing there taken away, and a deck 2.5 m
-/// under it there (test data): its doorway along that edge opens over a drop. Railed across, it
-/// does not; nor with a flight down from under it instead, which a body walks.
+/// Railed across, or with a flight down under it instead, it opens over no drop.
 #[test]
 fn a_doorway_over_an_unrailed_drop_is_found() {
     let built = |railed: bool, flight: bool| {
@@ -170,8 +163,7 @@ fn a_doorway_over_an_unrailed_drop_is_found() {
     }
 }
 
-/// A room on the flat deck to its starboard edge, the railing there taken away (test data): its
-/// doorway along that edge opens onto nothing. With a deck under it there, onto that.
+/// With a deck under it there, it opens onto that.
 #[test]
 fn a_doorway_onto_nothing_is_found() {
     let built = |under: bool| {
@@ -205,9 +197,7 @@ fn a_doorway_onto_nothing_is_found() {
     assert!(found.is_empty(), "a deck under: {found:?}");
 }
 
-/// The flat deck and a deck 2.5 m under it to starboard from z 7, a flight down to it through the
-/// gap in her railing, its foot at z 7, and a room on the lower deck from room_from on: from the
-/// foot the deck is the room's; a quarter or a metre short, the rules find the strip before it.
+/// From a flight's foot the deck is the room's; a quarter or a metre short, the strip is found.
 #[test]
 fn the_rules_bite() {
     let built = |room_from: f64| {
@@ -267,8 +257,7 @@ fn the_rules_bite() {
     assert!(ways[1].contains("a doorway onto the open deck"), "{ways:?}");
 }
 
-/// Every way of a graph's onto an open deck under a layout's main deck: each portal into a zone
-/// no room is, whose platforms stand below her main deck.
+/// Each portal into a zone no room is, whose platforms stand below her main deck.
 fn ways_onto_open_decks(layout: &ShipLayout, graph: &WalkGraph) -> Vec<String> {
     let mut height_of: IndexMap<i32, f64> = IndexMap::new();
     for (platform, data) in layout.platforms.iter().enumerate() {
@@ -298,9 +287,7 @@ fn ways_onto_open_decks(layout: &ShipLayout, graph: &WalkGraph) -> Vec<String> {
     found
 }
 
-/// Every stair's end and every room's doorway below a layout's main deck that opens onto floor
-/// no room holds: where, a hair past it across its width, a body stands clear of every blocker on
-/// a floor the graph puts in no room.
+/// Where, a hair past it, a body stands clear of every blocker on a floor in no room.
 fn opened_onto_open_decks(layout: &ShipLayout, graph: &WalkGraph) -> Vec<String> {
     let surfaces = graph.surfaces();
     let mut found = Vec::new();
@@ -372,13 +359,12 @@ fn opened_onto_open_decks(layout: &ShipLayout, graph: &WalkGraph) -> Vec<String>
     found
 }
 
-/// A hair past a gap's point at a share of its width, the way out, as Godot's 32-bit vector has it.
+/// As Godot's 32-bit vector has it.
 fn past_gap(from: Vec2, to: Vec2, share: f64, way: Vec2, far: f64) -> Vec2 {
     (from.held().lerp(to.held(), share).held() + (way.held() * far).held()).held()
 }
 
-/// Every room's doorway on a layout, on any deck, that opens onto nothing: a hair past its gap,
-/// across its width, no floor within a step of the room's, and no deck or stair under it.
+/// A hair past its gap no floor within a step of the room's, and no deck or stair under it.
 fn opened_onto_nothing(layout: &ShipLayout, surfaces: &Shared<Surfaces>) -> Vec<String> {
     let rules = rules();
     let mut found = Vec::new();
@@ -419,9 +405,7 @@ fn opened_onto_nothing(layout: &ShipLayout, surfaces: &Shared<Surfaces>) -> Vec<
     found
 }
 
-/// Every room's doorway on a layout, on any deck, that opens over a drop of more than a step onto
-/// a deck with nothing across it: no floor a hair past its gap within a step of the room's, a
-/// deck under it there (deck_under), and a body snug in the gap touching no railing or blocker.
+/// A drop of over a step onto a deck, a body snug in the gap touching no railing or blocker.
 fn opened_over_drops(layout: &ShipLayout, surfaces: &Shared<Surfaces>) -> Vec<String> {
     let rules = rules();
     let snug = rules.body_radius * BotFloorWay::SNUG;
@@ -491,8 +475,7 @@ fn opened_over_drops(layout: &ShipLayout, surfaces: &Shared<Surfaces>) -> Vec<St
     found
 }
 
-/// The height of the highest of a layout's decks under a point at or below a height: NaN where
-/// nothing stands under it there, or where a stair of hers stands over every deck there.
+/// NaN where nothing stands under it, or where a stair of hers stands over every deck there.
 fn deck_under(layout: &ShipLayout, point: Vec2, height: f64) -> f64 {
     let mut deck = f64::NEG_INFINITY;
     for platform in &layout.platforms {
@@ -517,7 +500,6 @@ fn deck_under(layout: &ShipLayout, point: Vec2, height: f64) -> f64 {
     }
 }
 
-/// Whether a deck or a stair of a layout stands under a point at or below a height.
 fn stands_under(layout: &ShipLayout, point: Vec2, height: f64) -> bool {
     layout
         .platforms
@@ -529,9 +511,7 @@ fn stands_under(layout: &ShipLayout, point: Vec2, height: f64) -> bool {
             .any(|ramp| ramp.base() <= height && ramp.contains(point.x, point.y))
 }
 
-/// The first point a hair past the line from..to at a height, the way out, where a body stands —
-/// snug, clear of every blocker and railing (BotFloorWay::SNUG) — on a floor of the graph's in no
-/// room; Vec3::INF where there is none.
+/// A body snug (BotFloorWay::SNUG) on a floor in no room; Vec3::INF where there is none.
 fn open_deck_past(
     surfaces: &Shared<Surfaces>,
     graph: &WalkGraph,

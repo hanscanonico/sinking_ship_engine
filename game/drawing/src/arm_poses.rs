@@ -1,6 +1,4 @@
-//! The poses of a seat's own arms, framed for its eye, and the move each stands for. Hands stay
-//! clear of the crosshair, its prompt and the bottom-left readouts. A point is in metres from
-//! the eye (x right, y up, z ahead); `first_person_arms` draws it squashed toward it (SQUASH).
+//! A seat's own arms' poses, in metres from the eye (x right, y up, z ahead), clear of the HUD.
 
 use crate::arm_move::ArmMove;
 use crate::arm_pose::{mirror, normalized, ArmPose};
@@ -9,65 +7,51 @@ use sim::player_state::{PlayerAction, PlayerBody};
 use sim::snapshot_field::{field, Snapshot};
 use std::f32::consts::PI;
 
-/// The share of its size the arms are drawn at, about the eye: a picture the same as at full
-/// size, but no part of them further from the eye than a body's radius.
+/// Drawn shrunk about the eye: the same picture, but no part further than a body's radius.
 pub(crate) const SQUASH: f32 = 0.55;
 
 /// How far under the sea's face a swimmer's hands reach forward, in metres.
 pub(crate) const UNDER_FACE: f32 = 0.22;
 
-/// The most the arms are ever drawn at, a share of their size.
 pub(crate) const LARGEST: f32 = 5.0;
 
-/// Where the middle of the shoulders is held: under the eye and a little ahead of it.
 pub const SHOULDERS: Vec3 = Vec3::new(0.0, -0.26, 0.05);
 
-/// How far either shoulder is from their middle, and an arm's two bones.
 pub(crate) const SHOULDER_HALF: f32 = 0.19;
 pub const UPPER_ARM: f32 = 0.29;
 pub const FOREARM: f32 = 0.26;
 
-/// The way the left elbow hangs from its shoulder: straight down, a little out; the right's is
-/// its mirror.
+/// Straight down, a little out; the right's is its mirror.
 pub(crate) const LEFT_ELBOW: Vec3 = Vec3::new(-0.08, -1.0, -0.05);
 
-/// Seconds a breaststroke takes, and a tread.
 pub(crate) const STROKE_SECONDS: f32 = 1.3;
 pub(crate) const TREAD_SECONDS: f32 = 2.2;
 
-/// How far a hand pumps fore and aft with a stride at a run's pace, and the speed that is. The
-/// swing is drawn as it is, not eased after (a pose comes in by its curve, then holds:
-/// `arm_life::coming`), so it is the swing the hands showed when they trailed it.
+/// Drawn as it is, not eased after (`arm_life::coming`), so the hands show the swing they trailed.
 pub(crate) const SWING_AT_RUN: f32 = 0.045;
 pub(crate) const RUN_PACE: f32 = 5.0;
 
 /// Metres a whole stride covers at a run's pace, a step of each foot.
 pub(crate) const STRIDE_LENGTH: f32 = 3.4;
 
-/// How the arms ride a run, metres from the eye and degrees.
+/// Metres from the eye, and degrees.
 pub(crate) const BOB_AT_RUN: f32 = 0.012;
 pub(crate) const SWAY_AT_RUN: f32 = 0.007;
 pub(crate) const ROLL_AT_RUN: f32 = 1.6;
 
-/// How far the arms rise and fall with a breath standing still, metres, how far they come
-/// forward with it as the chest fills, and its seconds.
+/// Metres up and ahead with a breath standing still, and its seconds.
 pub(crate) const BREATH: f32 = 0.0035;
 pub(crate) const BREATH_AHEAD: f32 = 0.0015;
 pub(crate) const BREATH_SECONDS: f32 = 4.2;
 
-/// Seconds the arms take to fall into a new pace, starting or stopping.
 pub(crate) const PACE_EASE: f32 = 0.18;
 
-/// What the arms never cover, in pixels of the HUD's canvas (1080 high): a box about the
-/// crosshair, its half size; and the readouts at the bottom left, off the canvas' bottom-left
-/// corner (x right of its left edge, y up from its bottom one, negative): x, y, width, height.
+/// Canvas pixels: the crosshair's half box; the readouts' x, y (up from the bottom), width, height.
 pub(crate) const CANVAS_HEIGHT: f32 = 1080.0;
 pub(crate) const CROSSHAIR_CLEAR: Vec2 = Vec2::new(160.0, 110.0);
 pub(crate) const READOUTS_CLEAR: [f32; 4] = [16.0, -232.0, 290.0, 216.0];
 
-/// At rest the fists are up, closed tight, turned palm in so the eye sees the backs of the
-/// knuckles. The two are deliberately not mirrors: the left a little ahead, the right nearer,
-/// higher, turned more and held a shade less tight.
+/// Fists up, palm in, backs of the knuckles seen; deliberately not mirrors.
 fn rest() -> ArmPose {
     ArmPose {
         left_hand: Vec3::new(-0.16, -0.21, 0.41),
@@ -183,9 +167,7 @@ fn hauling() -> ArmPose {
     .normalized()
 }
 
-/// The share of their size the arms are drawn at in a move, inside her or out, with the eye so
-/// high over the sea's face: SQUASH, but a stroke in the open sea as large as brings its hands
-/// reaching forward under the face.
+/// SQUASH, but a stroke in the open sea as large as puts its hands under the sea's face.
 pub(crate) fn size_of(arm_move: ArmMove, inside: bool, over_sea: f32) -> f32 {
     if arm_move != ArmMove::Swim || inside || over_sea <= 0.0 {
         return SQUASH;
@@ -194,9 +176,6 @@ pub(crate) fn size_of(arm_move: ArmMove, inside: bool, over_sea: f32) -> f32 {
     ((over_sea + UNDER_FACE) / -stroke_out().left_hand.y).clamp(SQUASH, LARGEST)
 }
 
-/// The move of a seat's arms for its snapshot entry: in the air spread, in the sea a stroke or,
-/// hauled out of it, a climb; knocked aside in a stagger whatever its hands were doing; a
-/// wind-up, a charge or a shove by its action; a guard while it braces.
 pub fn of(entry: &Snapshot) -> ArmMove {
     // Hanging by a hold, or pulling itself up it, its hands reach up as a climber's (ADR 0106).
     if field(entry, "hang").as_i32() != 0 {
@@ -229,8 +208,7 @@ pub fn of(entry: &Snapshot) -> ArmMove {
     }
 }
 
-/// The pose of a move; a stroke's at a share of the way round it (0 the hands out together, a
-/// half apart).
+/// `stroke`: a share of the way round, 0 the hands out together, a half apart.
 pub fn pose(arm_move: ArmMove, stroke: f32) -> ArmPose {
     match arm_move {
         ArmMove::Spread => spreading(),
@@ -249,8 +227,7 @@ pub fn pose(arm_move: ArmMove, stroke: f32) -> ArmPose {
     }
 }
 
-/// Seconds the arms' size and their soaking take to come in with a move (its pose comes in by
-/// its own curve: `arm_life::coming`).
+/// Seconds the arms' size and soaking take to come in (the pose has its own: `arm_life::coming`).
 pub fn blend(arm_move: ArmMove) -> f32 {
     match arm_move {
         ArmMove::Shove | ArmMove::Stagger => 0.04,
@@ -260,28 +237,23 @@ pub fn blend(arm_move: ArmMove) -> f32 {
     }
 }
 
-/// How much of a run's pace a speed across the deck is, 0 to 1.
 pub fn pace(speed: f32) -> f32 {
     (speed / RUN_PACE).clamp(0.0, 1.0)
 }
 
-/// A pose with its hands pumping at a share of the way through a stride, at a share of a run's
-/// pace: the left forward as the right goes back, each hand rising and coming in toward the
-/// middle as it comes forward. A hand goes back half as far as it comes forward.
+/// The hands pumping, left forward as right goes back, rising and coming in as they come forward.
 pub fn swung(pose: &ArmPose, stride: f32, pace: f32) -> ArmPose {
     let swing = (stride * 2.0 * PI).cos();
     pose.swung(pumped(swing * pace), mirror(pumped(-swing * pace)))
 }
 
-/// Where a left hand pumps to, a share of its whole reach forward (1) or back (-1).
+/// A left hand, `share` forward (1) or back (-1); back goes half as far.
 fn pumped(share: f32) -> Vec3 {
     let reach = SWING_AT_RUN * if share > 0.0 { share } else { 0.5 * share };
     Vec3::new(0.3 * reach.max(0.0), 0.45 * reach, reach)
 }
 
-/// Where the arms ride from their place about the eye at a share of a stride, a share of a
-/// run's pace and so many seconds into their breathing: dipped at each footfall, swayed and
-/// rolled (degrees) toward the foot down; standing still, rising and falling with a breath.
+/// Dipped at each footfall, swayed and rolled (degrees) toward the foot down; still, breathing.
 pub fn ride(stride: f32, pace: f32, breathing: f32) -> (Vec3, f32) {
     let turn = stride * 2.0 * PI;
     let dip = 0.5 - (0.5 * (2.0 * turn).cos());
@@ -294,18 +266,15 @@ pub fn ride(stride: f32, pace: f32, breathing: f32) -> (Vec3, f32) {
     (offset, ROLL_AT_RUN * pace * turn.sin())
 }
 
-/// Whether the arms walk in a move: on the deck, not in the air, the sea or a climb.
 pub fn walks(arm_move: ArmMove) -> bool {
     !matches!(arm_move, ArmMove::Spread | ArmMove::Swim | ArmMove::Climb)
 }
 
-/// A shoulder: the left's or the right's, for a person of the sim's height.
 pub(crate) fn shoulder(left: bool) -> Vec3 {
     SHOULDERS + Vec3::new(if left { -SHOULDER_HALF } else { SHOULDER_HALF }, 0.0, 0.0)
 }
 
-/// Where an elbow comes, of an arm of two bones reaching from a shoulder to a wrist and bending
-/// toward a way: the wrist pulled in to its reach if it is further.
+/// Two-bone reach toward `bend`; a wrist past the arm's reach is pulled in to it.
 pub(crate) fn elbow(shoulder: Vec3, wrist: Vec3, bend: Vec3, upper: f32, fore: f32) -> Vec3 {
     let toward = wrist - shoulder;
     let reach = toward
@@ -318,9 +287,7 @@ pub(crate) fn elbow(shoulder: Vec3, wrist: Vec3, bend: Vec3, upper: f32, fore: f
     shoulder + (along * (upper * cos)) + (aside * (upper * sin))
 }
 
-/// Where a point ahead of the eye is drawn on the HUD's canvas, in its pixels from its top-left
-/// corner, through a horizontal field of view and a window's width over its height; none for a
-/// point not ahead of the eye.
+/// In canvas pixels from its top-left corner; none for a point not ahead of the eye.
 pub fn on_canvas(point: Vec3, horizontal_fov_deg: f32, aspect: f32) -> Option<Vec2> {
     if point.z <= 1e-3 {
         return None;
@@ -335,8 +302,6 @@ pub fn on_canvas(point: Vec3, horizontal_fov_deg: f32, aspect: f32) -> Option<Ve
     ))
 }
 
-/// Whether a spot of the canvas, as wide about as given, is clear of the crosshair's box and
-/// the readouts'.
 pub fn clear(spot: Vec2, aspect: f32, about: f32) -> bool {
     let middle = Vec2::new(CANVAS_HEIGHT * aspect * 0.5, CANVAS_HEIGHT * 0.5);
     let crosshair = (spot.x - middle.x).abs() < CROSSHAIR_CLEAR.x + about
@@ -355,8 +320,8 @@ mod tests {
     use super::*;
     use sim::player_state::PlayerState;
 
-    /// The windows the zones are tried in, and a horizontal field of view (MatchView.HorizontalFov).
     const ASPECTS: [f32; 2] = [16.0 / 9.0, 16.0 / 10.0];
+    /// MatchView.HorizontalFov.
     const FOV: f32 = 90.0;
 
     /// How far about a wrist, a knuckle or a sleeve its flesh or cloth reaches, metres.

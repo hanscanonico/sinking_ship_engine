@@ -1,6 +1,4 @@
-//! What holds a body back in the deck plane (Surfaces.ObstacleContacts), asked the one way by
-//! Movement and Hazards: her walls hold a body a crate pushes as they hold one that walks, so a
-//! crate never puts a body into a wall.
+//! Walls hold a body a crate pushes as one that walks, so a crate never puts a body in a wall.
 
 use crate::brawl_rules::BrawlRules;
 use crate::movement::Movement;
@@ -14,12 +12,10 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// What holds a body back in the deck plane, for Movement and Hazards alike.
 pub struct BodyHold;
 
 impl BodyHold {
-    /// What holds back a player with its feet at a point: on its feet it ducks under whatever it
-    /// has a floor to crawl under; off them it is held by what its height meets.
+    /// On its feet it ducks under what it has a floor to crawl under; off them its height meets.
     pub fn contacts(
         surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,
@@ -56,9 +52,7 @@ impl BodyHold {
         )
     }
 
-    /// Puts a player a crate just pushed back out of whatever holds it there but a crate: a wall,
-    /// a blocker, a deck edge, a shut door. What the wall gives back the crate takes: against a
-    /// body a wall holds, the crate stops as against the wall. A body no wall holds is left as is.
+    /// What the wall gives back the crate takes: on a body a wall holds, it stops as at the wall.
     pub fn walled(
         surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,

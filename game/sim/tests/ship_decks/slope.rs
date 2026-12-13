@@ -1,5 +1,4 @@
-//! C#'s SlopeTests, from the Godot tests/unit/core/test_slope.gd, test for test: a body holds
-//! on a deck leaning less than its grip angle and slides downhill, in ship space, past it.
+//! C#'s SlopeTests, from the Godot tests/unit/core/test_slope.gd, test for test.
 
 use crate::common::{deck, sims};
 use sim::input_frame::InputFrame;
@@ -11,12 +10,11 @@ fn planar(vector: Vec3) -> Vec2 {
     Vec2::new(vector.x, vector.z)
 }
 
-/// The ship-plane downhill, as a unit vector, under a sim's pose now.
+/// A unit vector in the ship plane.
 fn downhill(sim: &MatchSim) -> Vec2 {
     planar(sim.pose().ship_gravity(deck::rules().gravity)).normalized()
 }
 
-/// Seat 0's frame sending nothing but a move.
 fn frame(seat: i32, move_: Vec2) -> InputFrame {
     sims::frame(seat, move_, 0, f64::NAN)
 }
@@ -48,8 +46,7 @@ fn idle_holds_below_grip_angle() {
 fn idle_slides_above_grip_angle() {
     let grip = deck::rules().grip_angle_deg;
 
-    // Past it heeled alone, and past it with trim and heel each below it: the combined slope is
-    // what counts.
+    // Trim and heel each below it can still be past it: the combined slope counts.
     let leans = [
         Vec2::new(0.0, grip + 2.0),
         Vec2::new(grip - 3.0, grip - 3.0),
@@ -80,8 +77,7 @@ fn idle_slides_above_grip_angle() {
 fn staggered_slides_at_any_tilt() {
     let rules = deck::rules();
 
-    // Seat 0 shoves seat 1 toward the bow, across the slope of a deck heeled by less than the
-    // grip angle: an idle body holds there, a staggered one's slide bends downhill.
+    // Heeled under the grip angle: an idle body holds, a staggered one's slide bends downhill.
     for heel in [0.0, 1.0, 5.0, rules.grip_angle_deg - 1.0, -5.0] {
         let mut sim = sims::sim(3, Some(sims::tilted(0.0, heel)), None);
         sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 0.0), 0.0);

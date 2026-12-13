@@ -1,6 +1,4 @@
-//! What a 1912 deckhouse wears on her open decks beyond its trim (ADR 0043): doors, windows,
-//! fire buckets or round ports on a casing's open faces; lamps and benches on every house's
-//! face; skylights and vents on a casing's roof. Nothing where her data stands before it.
+//! A 1912 deckhouse's dressing beyond its trim (ADR 0043), clear of what her data stands there.
 
 use crate::axes;
 use crate::boat_fittings;
@@ -40,9 +38,7 @@ const PARTS: [&str; 12] = [
     vent_fittings::MUSHROOM,
 ];
 
-/// A casing's door: how wide and high its leaf, how high a wall must be to have one, how long an
-/// end face must be for one in its middle, and how long a face along her for one every
-/// DOOR_PITCH; how far either way from where it is wanted it may go to find a clear place.
+/// DOOR_SHIFT: how far either way a door may move to find a clear place.
 pub const DOOR_WIDE: f64 = 0.85;
 pub(crate) const DOOR_HIGH: f64 = 2.0;
 pub(crate) const DOOR_WALL: f64 = 2.25;
@@ -50,36 +46,27 @@ pub(crate) const DOOR_END: f64 = 2.4;
 pub(crate) const DOOR_PITCH: f64 = 9.0;
 pub(crate) const DOOR_SHIFT: f64 = 1.1;
 
-/// How far proud of the wall a shut leaf's back stands: the wooden leaf is modelled behind its
-/// hinge's plane, as it lies in a doorway.
+/// The wooden leaf is modelled behind its hinge's plane, as it lies in a doorway.
 pub(crate) const LEAF_BACK: f32 = 0.055;
 
-/// How far a casing's window keeps from a door's jamb.
 pub(crate) const WINDOW_DOOR_GAP: f64 = 0.3;
 
-/// The blind behind a casing's pane: how far proud of the wall (in front of the pane's glass,
-/// behind its frame), and how far down the glass it is drawn, at the least and the most (each
-/// window's own, by a hash of its place).
+/// In front of the pane's glass, behind its frame; each window's drop by a hash of its place.
 pub(crate) const BLIND_OUT: f32 = 0.0075;
 pub(crate) const BLIND_LEAST: f32 = 0.2;
 pub(crate) const BLIND_MOST: f32 = 0.65;
 
-/// The window frame's glass, across and high (its Dark mesh).
+/// The window frame's Dark mesh.
 pub(crate) const GLASS_WIDE: f32 = 0.55;
 pub(crate) const GLASS_HIGH: f32 = 0.6;
 
-/// A deck lamp on a house's wall: its middle this high over the deck, or LAMP_UNDER_TOP under
-/// the wall's top where that is lower, and none lower than LAMP_LOWEST; one every LAMP_PITCH of
-/// a face at least LAMP_FACE long.
 pub(crate) const LAMP_UP: f64 = 2.2;
 pub(crate) const LAMP_UNDER_TOP: f64 = 0.3;
 pub(crate) const LAMP_LOWEST: f64 = 1.95;
 pub(crate) const LAMP_PITCH: f64 = 5.0;
 pub(crate) const LAMP_FACE: f64 = 2.0;
 
-/// A bench against a face along her length: the model's length and depth, one every
-/// BENCH_PITCH of a face at least BENCH_FACE long, BENCH_END at least from its ends, and the
-/// way kept clear before it for a body to pass (a body's radius is 0.4).
+/// CLEAR_WAY: kept before a bench for a body to pass (its radius is 0.4).
 pub(crate) const BENCH_LONG: f64 = 1.8;
 pub const BENCH_DEEP: f64 = 0.55;
 pub(crate) const BENCH_FACE: f64 = 4.0;
@@ -87,56 +74,46 @@ pub(crate) const BENCH_PITCH: f64 = 6.0;
 pub(crate) const BENCH_END: f64 = 1.2;
 pub const CLEAR_WAY: f64 = 0.9;
 
-/// Fire buckets on a casing's end face at least BUCKETS_FACE long: so far aside of its middle
-/// (its door's), and the rack's height (its half length is `wall_dresser::BUCKETS_HALF`).
+/// The rack's half length is `wall_dresser::BUCKETS_HALF`.
 pub(crate) const BUCKETS_FACE: f64 = 5.0;
 pub(crate) const BUCKETS_ASIDE: f64 = 1.4;
 pub(crate) const BUCKETS_TOP: f64 = 1.35;
 
-/// How far before a face nothing may stand for a window, a door, a lamp, the buckets.
+/// How far before a face nothing may stand.
 pub const WINDOW_BEFORE: f64 = 0.8;
 pub const DOOR_BEFORE: f64 = 1.0;
 pub(crate) const LAMP_BEFORE: f64 = 0.35;
 pub(crate) const BUCKETS_BEFORE: f64 = 0.45;
 
-/// A casing's face too low over its deck for a window (WINDOW_WALL) and at least PORT_WALL high
-/// has round ports, the kit's at their own size (PORT_HALF across the rim): their middles
-/// PORT_UNDER_TOP under its top, PORT_PITCH apart, PORT_END at least from its ends.
+/// Round ports on a casing's face too low for a window (WINDOW_WALL); the kit's at their size.
 pub(crate) const PORT_WALL: f64 = 1.1;
 pub(crate) const PORT_UNDER_TOP: f64 = 0.45;
 pub(crate) const PORT_PITCH: f64 = 1.4;
 pub(crate) const PORT_END: f64 = 0.6;
 pub(crate) const PORT_HALF: f64 = 0.21;
 
-/// How far over the deck her wall stands on a raised roof round it may lie, to be the deck
-/// before its face.
+/// How high a raised roof round her wall may lie and still be the deck before its face.
 pub(crate) const RAISED_MOST: f64 = 1.5;
 
-/// How near a face's ends nothing is set.
 pub(crate) const FACE_END: f64 = 0.4;
 
-/// A roof dressed: its narrower side at least; how far in from its edges and how far clear of
-/// what stands on it anything set on it keeps.
 pub(crate) const ROOF_NARROWEST: f64 = 1.8;
 pub const ROOF_EDGE: f64 = 0.35;
 pub(crate) const ROOF_CLEAR: f64 = 0.3;
 
-/// A roof's skylights: so many bays of the kit's (1 m each) between two ends, one every
-/// SKYLIGHT_PITCH of the roof's length left between its cowls.
+/// Bays of the kit's, 1 m each.
 pub(crate) const SKYLIGHT_BAYS: usize = 2;
 pub(crate) const SKYLIGHT_PITCH: f64 = 7.0;
 
-/// How far from where a skylight is wanted it is looked for, in turn, where something stands
-/// there.
+/// Tried in turn where something stands where a skylight is wanted.
 pub(crate) const SKYLIGHT_SHIFTS: [f64; 7] = [0.0, 1.5, -1.5, 3.0, -3.0, 4.5, -4.5];
 
-/// A roof's cowl vents: at its ends where it is COWL_ROOF long, the kit's cowl at COWL_SCALE of
-/// its size, its mouth to her bow; and a mushroom vent (the kit's size) at each corner.
+/// Cowls at the ends of a roof COWL_ROOF long, mouths to her bow; mushrooms at the corners.
 pub(crate) const COWL_ROOF: f64 = 5.0;
 pub(crate) const COWL_SCALE: f32 = 0.6;
 pub(crate) const MUSHROOM_HALF: f64 = 0.37;
 
-/// What one face of a house is dressed with, each by where along the face it stands.
+/// Each piece by where along the face it stands.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Dressing {
     pub doors: Vec<f64>,
@@ -144,25 +121,20 @@ pub struct Dressing {
     pub lamps: Vec<f64>,
     pub benches: Vec<f64>,
     pub buckets: Vec<f64>,
-    /// Round ports where a casing's face stands too low over its deck for a window.
     pub ports: Vec<f64>,
-    /// The deck before the face, which the pieces stand on and are set over: her deck the wall
-    /// stands on, or a raised roof's round a casing standing up through it.
+    /// Her deck the wall stands on, or a raised roof's round a casing standing up through it.
     pub floor: f64,
-    /// The lamps' and the ports' middles over the floor.
+    /// Over the floor.
     pub lamp_up: f64,
     pub port_up: f64,
 }
 
-/// Whether a wall's faces and roof are a house's to dress: not a boat (BoatFittings draws it),
-/// nor a named piece of her gear (a crane's house, a wheel's stand).
+/// Not a boat (BoatFittings draws it), nor a named piece of her gear (a crane's house).
 pub fn dressed(layout: &ShipLayout, wall: &ShipBlocker) -> bool {
     wall.name.is_empty() && !boat_fittings::is_boat(layout, wall)
 }
 
-/// How one face of a house is dressed, its port lights and windows given, clear of what stands
-/// before it and of the leaves given (each with its height). A casing's face has doors, windows
-/// and fire buckets as well as lamps and benches; a house's with a room behind has her data's.
+/// A casing's face gets doors, windows and buckets too; a house's with a room has her data's.
 pub fn dressing(
     layout: &ShipLayout,
     face: &Face,
@@ -255,8 +227,7 @@ pub fn dressing(
         }
     }
 
-    // A casing's face too low over its deck for a window (one standing up through a raised
-    // roof) has a row of round ports under its top.
+    // A casing standing up through a raised roof: too low for windows.
     if !face.room && (PORT_WALL..house_trim::WINDOW_WALL).contains(&high) {
         let port_up = high - PORT_UNDER_TOP;
         dressing.port_up = port_up;
@@ -301,8 +272,7 @@ pub fn dressing(
         }
     }
 
-    // Benches along her length, against a face with deck enough before it to pass them by;
-    // clear of its doors and its door leaves, under its windows as they come.
+    // Clear of its doors and leaves, under its windows as they come.
     let benched = crate::ship_looks::of(&layout.resource_name).benches;
     if benched && face.along_x && length >= BENCH_FACE {
         let doors: Vec<(f64, f64)> = dressing
@@ -328,8 +298,6 @@ pub fn dressing(
     dressing
 }
 
-/// Where along a face its windows would stand at house_trim's pitch, centred on it, the
-/// outermost no nearer its ends than WINDOW_END.
 fn pitched(face: &Face) -> Vec<f64> {
     let room = face.to - face.from - 2.0 * house_trim::WINDOW_END;
     if room < 0.0 {
@@ -343,26 +311,22 @@ fn pitched(face: &Face) -> Vec<f64> {
         .collect()
 }
 
-/// What stands before a face, out to the farthest anything set on it asks to be clear.
+/// What stands before a face, out to REACH.
 struct Before<'a> {
     face: &'a Face,
-    /// The deck before it (`Dressing::floor`).
     floor: f64,
-    /// The plan and heights of her boxes and cylinders near it, but its own wall.
+    /// All but its own wall.
     solids: Vec<(Rect2, f64, f64)>,
-    /// Her stairs near it: plan, lowest, highest.
+    /// Plan, lowest, highest.
     ramps: Vec<(Rect2, f64, f64)>,
-    /// Her rails and ladders on its deck near it.
     rails: Vec<(Vec2, Vec2)>,
-    /// Her decks at its foot near it.
     decks: Vec<Rect2>,
-    /// Her openings in it: along it from, to; low, high.
+    /// Along it from, to; low, high.
     openings: Vec<[f64; 4]>,
     leaves: Vec<Rect2>,
     indoors: &'a dyn Fn(GVec3) -> bool,
 }
 
-/// The farthest before a face anything set on it asks to be clear.
 const REACH: f64 = BENCH_DEEP + CLEAR_WAY + 0.1;
 
 impl<'a> Before<'a> {
@@ -375,8 +339,7 @@ impl<'a> Before<'a> {
         let foot = face.wall.bottom;
         let near = strip(face, face.from - 0.5, face.to + 0.5, REACH + 0.5);
 
-        // Her deck before its middle: the one its wall stands on, or the highest of a raised
-        // roof's it stands up through.
+        // Its wall's deck, or the highest raised roof it stands up through.
         let middle = (face.from + face.to) * 0.5;
         let out = face.plane + face.side as f64 * 0.3;
         let point = if face.along_x {
@@ -487,9 +450,7 @@ impl<'a> Before<'a> {
         })
     }
 
-    /// Whether a piece over a stretch of the face, between two heights over its foot, may stand
-    /// there with nothing of hers so far before it: her deck under it all, the open air before
-    /// it, none of her boxes, stairs, rails, ladders, leaves or openings in its way.
+    /// Deck under it all, open air before it, nothing of hers within `deep` in its way.
     fn clear(&self, from: f64, to: f64, low: f64, high: f64, deep: f64) -> bool {
         let face = self.face;
         let ahead = strip(face, from, to, deep);
@@ -546,7 +507,6 @@ impl<'a> Before<'a> {
     }
 }
 
-/// The plan of a stretch of a face and so far before it.
 fn strip(face: &Face, from: f64, to: f64, deep: f64) -> Rect2 {
     let near = face.plane;
     let far = face.plane + face.side as f64 * deep;
@@ -558,15 +518,13 @@ fn strip(face: &Face, from: f64, to: f64, deep: f64) -> Rect2 {
     }
 }
 
-/// Whether a line of her plan from a to b crosses a rectangle (sampled finely enough for a
-/// rail or a ladder against a piece's plan).
+/// Sampled, finely enough for a rail or a ladder against a piece's plan.
 fn crosses(area: Rect2, a: Vec2, b: Vec2) -> bool {
     let steps = ((a.distance_to(b) / 0.1).ceil() as usize).max(1);
     (0..=steps).any(|step| area.has_point(a.lerp(b, step as f64 / steps as f64)))
 }
 
-/// What one roof is dressed with: the skylights' middles and the way along them, the cowls' and
-/// the mushroom vents' feet, in her plan; its top.
+/// In her plan.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RoofDressing {
     pub top: f64,
@@ -576,8 +534,7 @@ pub struct RoofDressing {
     pub mushrooms: Vec<Vec2>,
 }
 
-/// How a casing's roof the open air sees is dressed (`house_trim::is_roof`): clear of whatever
-/// of hers stands on it or through it.
+/// For `house_trim::is_roof`'s roofs.
 pub fn roof(
     layout: &ShipLayout,
     wall: &ShipBlocker,
@@ -632,8 +589,7 @@ pub fn roof(
         ..RoofDressing::default()
     };
 
-    // Skylights down its middle, between its ends, each where it is wanted or as near as
-    // it is clear.
+    // Skylights down its middle, each where wanted or as near as it is clear.
     let sky_long = SKYLIGHT_BAYS as f64 * deck_fittings::SKYLIGHT_BOX.x as f64
         + 2.0 * deck_fittings::END_BOX.x as f64;
     let sky_wide = deck_fittings::SKYLIGHT_BOX.y as f64;
@@ -687,7 +643,6 @@ pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
 
-/// Every house of hers on her open decks dressed (`dressing`, `roof`).
 pub fn dress(fittings: &mut Fittings) {
     if !has(fittings.kit()) {
         return;
@@ -719,7 +674,6 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// A face's dressing set down.
 fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: usize) {
     let foot = dressing.floor;
     let outward = if face.along_x {
@@ -864,8 +818,7 @@ fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: us
     }
 }
 
-/// A roof's dressing set down: skylights as DeckFittings lays them, the vents as VentFittings
-/// stands them.
+/// Skylights as DeckFittings lays them, vents as VentFittings stands them.
 fn set_roof(fittings: &mut Fittings, roof: &RoofDressing) {
     let top = roof.top;
     let outward = Vec2::new(roof.along.y, -roof.along.x);

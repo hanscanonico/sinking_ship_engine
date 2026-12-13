@@ -1,6 +1,4 @@
-//! Her holds and lower spaces dressed on their hull sides (tools/models/holds.py): frames,
-//! stringers and stowed cargo, flat on the wall or over a head's height, clear of her stairs.
-//! With no sorting indoors given, nothing is dressed.
+//! Her holds' and lower spaces' hull sides (tools/models/holds.py); none without `indoors`.
 
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::machinery;
@@ -17,23 +15,21 @@ pub(crate) const STRINGER: &str = "hold_stringer";
 pub const RACK: &str = "cargo_rack";
 const PARTS: [&str; 3] = [FRAME, STRINGER, RACK];
 
-/// A hold's frames and stringers apart, a lower space's frames.
 pub const FRAME_SPACING: f64 = 1.1;
 pub(crate) const STRINGER_SPACING: f64 = 0.9;
 pub(crate) const LOWER_SPACING: f64 = 0.6;
 
-/// How far under the deck over it a frame ends, and how far under it a stringer stops at most.
+/// Under the deck over it: where a frame ends, and the least gap over a stringer.
 pub const PLANK: f64 = 0.05;
 pub(crate) const STRINGER_UNDER: f64 = 0.3;
 
-/// A rack: its board's top over the floor, how much room its stowage needs over it, its length,
-/// and how far short of a stair it stops.
+/// The board's top over the floor, room for stowage over it, length, gap short of a stair.
 pub(crate) const RACK_SHELF: f64 = HEADROOM + 0.05;
 pub(crate) const RACK_STOW: f64 = 0.45;
 pub const RACK_LENGTH: f64 = 1.8;
 pub(crate) const RACK_CLEAR: f64 = 0.4;
 
-/// How far up a side a frame's foot is looked for inside her shell.
+/// The step up a side a frame's foot is looked for inside her shell.
 pub(crate) const FOOT_STEP: f64 = 0.2;
 
 #[derive(Clone, Debug)]
@@ -67,7 +63,6 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// Every part her holds' and lower spaces' sides are dressed in, each with its place.
 pub fn placements<'a>(
     layout: &'a ShipLayout,
     kinds: &[RoomKind],
@@ -113,7 +108,7 @@ pub fn placements<'a>(
     placed
 }
 
-/// The height of the deck over a point of a side, over the room's floor; NaN under the sky.
+/// Over the room's floor; NaN under the sky.
 fn over(layout: &ShipLayout, room: &ShipRoom, at: Vec3) -> f64 {
     let deck = machinery::deckhead(layout, Vec2::new(at.x, at.z), room.floor_height);
     if deck.is_nan() {
@@ -170,7 +165,6 @@ fn stringers<'a>(
     side: &Side,
     clear: &[(f64, f64)],
 ) {
-    // Under the lowest of the deck over it along it.
     let mut high = f64::INFINITY;
     for share in [0.0, 0.5, 1.0] {
         let over = over(
@@ -244,8 +238,6 @@ fn racks<'a>(layout: &ShipLayout, placed: &mut Vec<Placed<'a>>, room: &'a ShipRo
     }
 }
 
-/// A part on a side's face at a distance along it and a height over the floor, scaled along its
-/// own axes.
 fn put<'a>(
     placed: &mut Vec<Placed<'a>>,
     room: &'a ShipRoom,

@@ -1,5 +1,4 @@
-//! Her shell as it is drawn, read off the sections her structure is cut in. Pure, in the
-//! sim's own (z, y) section plane: nothing here goes through `axes`.
+//! Her shell as drawn, in the sim's (z, y) section plane: nothing here goes through `axes`.
 
 use crate::sail_rig;
 use sim::ship_layout::ShipLayout;
@@ -10,28 +9,21 @@ use sim::vec2::Vec2;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
-/// Her shell as it is drawn: at each station the line up either side from keel to sheer, and
-/// between stations the loft's breadth. Her ends are drawn as a ship's, not as her data's
-/// pods. Drawing only: the sim's own answer is ShipStructure.HalfBreadth.
+/// Drawing only: the sim's own answer is ShipStructure.HalfBreadth.
 #[derive(Clone, Debug)]
 pub struct HullShape {
-    /// Where along her each station is, aft to fore.
     pub stations: Vec<f64>,
-    /// Per side — 0 starboard, 1 port — and station, the line up it in (z, y), keel to sheer.
+    /// Per side (0 starboard, 1 port) and station, the line up it in (z, y), keel to sheer.
     pub lines: [Vec<Vec<Vec2>>; 2],
-    /// Whether her aft, or fore, end is where her hull parted (a piece's): drawn open, with no
-    /// counter, stem or plating across it, so her rooms show through.
+    /// Her end where her hull parted: drawn open, no counter, stem or plating, her rooms showing.
     pub torn_aft: bool,
     pub torn_fore: bool,
 
-    /// Per side and station the lowest and highest her line reaches: a height further past
-    /// them than BEYOND is not walked up the line.
+    /// A height further past these than BEYOND is not walked up the line.
     lowest: [Vec<f64>; 2],
     highest: [Vec<f64>; 2],
     waterline: f64,
-    /// Whether her decks were given, without which no counter is cut under them (Counter).
     counter: bool,
-    /// Her decks, which her counter rises no higher than (Counter).
     decks: Vec<ShipPlatform>,
     /// Keyed by the station's bits.
     bulwarks: HashMap<u64, f64>,
@@ -40,84 +32,67 @@ pub struct HullShape {
     stem_from: f64,
     stem_to: f64,
     forefoot: f64,
-    /// Where her stern rounds in to her centreline in plan, her paint's `u` at each station of
-    /// the round, aft to fore (PaintU); empty for a stern that does not.
+    /// Her paint's `u` at each station of her stern's round in plan, aft to fore; empty if none.
     round_u: Vec<(f64, f64)>,
 }
 
 /// Two heights, or two breadths, this close are one.
 pub const LEVEL: f64 = 1e-3;
 
-/// How much of the way out to the sheer of the section inboard of it a lifted end
-/// section's side flares, from its widest point up.
+/// Share of the way out to the inboard section's sheer a lifted end section flares.
 pub const FLARE: f64 = 0.25;
 
-/// How many stations her drawn stern rounds in to her centreline by under a counter:
-/// a quarter of a circle in plan, from nothing at her aft end to all of her at her
-/// first section, a station at each step of as much of its turn.
+/// Stations her stern rounds in by under a counter: a quarter circle in plan.
 pub(crate) const ROUND_STEPS: usize = 10;
 
-/// How far past the ends of a line a height is for no step of the line to be asked: far
-/// more than a product of two of its rises rounds to nothing.
+/// Far more than a product of two of a line's rises rounds to nothing.
 const BEYOND: f64 = 1e-9;
 
-/// How far in from each of her ends her waterlines are faired (Faired): FairRun, or
-/// FairShare of her length if that is more.
+/// Her waterlines are faired this far in from each end, or FAIR_SHARE of her length if more.
 pub(crate) const FAIR_RUN: f64 = 4.0;
 pub(crate) const FAIR_SHARE: f64 = 0.1;
 
-/// How far under the deck over it her counter's underside stands at least: the deck's own depth.
+/// Her counter's underside stands at least the deck's own depth under it.
 pub(crate) const DECK_DEPTH: f64 = 0.3;
 
-/// A ship under sail's waist has a bulwark this high over the sheer her data gives it, no
-/// higher than her poop's and forecastle's.
+/// Over her data's sheer, no higher than her poop's and forecastle's.
 pub const SAIL_BULWARK: f64 = 0.9;
 
-/// Her stern's round in plan runs out where her breadth leans out no more than this a metre
-/// along her (RoundsIn).
+/// Her stern's round in plan ends where her breadth leans out no more than this a metre.
 pub(crate) const ROUND_FLAT: f64 = 0.25;
 
-/// A stern her data has narrower at her aft end than this share of her breadth at her counter's
-/// fore end is rounded in plan to her centreline (RoundedInPlan): her data rounds it in already.
+/// A stern narrower than this share of her counter's fore breadth is rounded in plan.
 pub(crate) const PLAN_ROUND: f64 = 0.5;
 
-/// How far in from her transom her counter runs, and how deep her taffrail stands under her
-/// sheer there.
+/// Her counter's run in from her transom, and her taffrail's depth under her sheer there.
 pub(crate) const COUNTER_RUN: f64 = 3.5;
 pub(crate) const TAFFRAIL: f64 = 1.0;
 
-/// How much narrower her counter is at its foot than at her sheer, at her taffrail: it
-/// rounds in under her, the more the lower.
+/// How much narrower her counter is at its foot than at her sheer, at her taffrail.
 pub(crate) const BOWL: f64 = 0.85;
 
-/// How far aft of her stem her bow's forefoot starts, and how its stem sweeps up and forward
-/// (the more, a power over 1).
+/// Her forefoot's start aft of her stem, and her stem's sweep (a power over 1).
 pub(crate) const BOW_RUN: f64 = 3.2;
 pub(crate) const SWEEP: f64 = 1.3;
 
-/// How deep her stem's edge is at her stemhead.
+/// Her stem's edge's depth under her sheer at her stemhead.
 pub(crate) const STEMHEAD: f64 = 0.15;
 
-/// How far apart along her the stations of her lofted ends are, at most.
 pub(crate) const END_STEP: f64 = 0.4;
 
-/// A counter's run is CounterRun on a ship this long or longer, less in proportion on a
-/// shorter one; never less than Overhang of her length.
+/// A counter runs COUNTER_RUN on a ship this long, in proportion if shorter, at least OVERHANG.
 pub const REACH: f64 = 40.0;
 pub(crate) const OVERHANG: f64 = 0.03;
 
-/// How high over her waterline her taffrail stands at least, no higher than her lowest deck
-/// over it.
+/// Her taffrail's least height over her waterline, no higher than her lowest deck over it.
 pub(crate) const CLEARANCE: f64 = 0.5;
 
-/// How steeply her counter's underside rises aft of a deck over it at most: so far up a metre aft.
+/// Her counter's underside rises at most this much a metre aft of a deck over it.
 pub(crate) const RISE: f64 = 2.5;
 
-/// How high up her side, of the way from her counter's underside to her sheer, its rounded
-/// bottom meets her side at her taffrail.
+/// Where its rounded bottom meets her side, as a share of counter underside to sheer.
 pub(crate) const KNEE: f64 = 0.6;
 
-/// How many corners a counter's rounded bottom is drawn in.
 const BILGE: usize = 8;
 
 /// C#'s `Math.Sign`: 0 for 0.
@@ -139,9 +114,7 @@ fn sorted_set(mut values: Vec<f64>) -> Vec<f64> {
 }
 
 impl HullShape {
-    /// Her shell as it is drawn: ends faired, a counter cut under her decks if given, a ship's
-    /// lines under sail if told; `plain`, as her data's sections have her, ends only lifted
-    /// and her counter rounded in plan.
+    /// `plain`: as her data's sections have her, ends only lifted and her counter rounded in plan.
     pub fn new(
         structure: &ShipStructure,
         sail: bool,
@@ -186,14 +159,12 @@ impl HullShape {
                 .collect();
             let counter = lift(&mut lines, way) && !shape.torn_aft;
             for step in 0..(if counter { ROUND_STEPS } else { 1 }) {
-                // A quarter of a circle in plan: nothing at her aft end, all of it at her section.
                 let turn = PI * 0.5 * step as f64 / ROUND_STEPS as f64;
                 let share = if counter { 1.0 - turn.cos() } else { 0.0 };
                 if side == 0 {
                     shape.stations.push(aft_end + (first.x - aft_end) * share);
                 }
 
-                // Its bottom rounded up into her side, the more the further aft (Rounded).
                 let round = if counter && !plain {
                     rounded(
                         &lines[0],
@@ -229,7 +200,7 @@ impl HullShape {
             }
         }
 
-        // Kept once she is shaped, for what she is asked at every point sorted indoors or out.
+        // Kept for what she is asked at every point sorted indoors or out.
         for side in 0..2 {
             let count = shape.lines[side].len();
             shape.lowest[side] = Vec::with_capacity(count);
@@ -249,9 +220,7 @@ impl HullShape {
         shape
     }
 
-    /// Her paint's `u` at each station of her stern's round in plan, aft to fore: measured
-    /// round her sheer, so her stern name is not squeezed to a sliver across her sternpost.
-    /// Empty where her stern does not close.
+    /// Round her sheer, so her stern name is not squeezed to a sliver across her sternpost.
     fn rounds_in(&self) -> Vec<(f64, f64)> {
         if self.torn_aft || self.stations.len() < 2 {
             return Vec::new();
@@ -285,8 +254,7 @@ impl HullShape {
         u
     }
 
-    /// Her paint's `u` at a place along her: her length, but where her stern rounds in to her
-    /// centreline in plan, the length round it from where it runs out (RoundsIn).
+    /// Her length, but round her stern where it rounds in to her centreline in plan (RoundsIn).
     pub fn paint_u(&self, x: f64) -> f64 {
         let round = &self.round_u;
         if round.is_empty() || x >= round[round.len() - 1].0 {
@@ -309,14 +277,12 @@ impl HullShape {
         x
     }
 
-    /// Her paint's `u` where her stern closes on her centreline: where a name across her
-    /// rounded counter is centred; None where it does not close.
+    /// Where a name across her rounded counter is centred; None where her stern does not close.
     pub fn stern_u(&self) -> Option<f64> {
         self.round_u.first().map(|&(_, u)| u)
     }
 
-    /// How far round her sheer in plan from her centreline her stern's round runs, either
-    /// side (RoundsIn); 0 where it does not close.
+    /// Either side, round her sheer in plan; 0 where her stern does not close.
     pub fn round_reach(&self) -> f64 {
         match (self.round_u.first(), self.round_u.last()) {
             (Some(first), Some(last)) => last.1 - first.1,
@@ -324,7 +290,6 @@ impl HullShape {
         }
     }
 
-    /// Her shell as drawn for the layout given: a ship under sail's (SailRig.UnderSail) with her lines.
     pub fn of(layout: &ShipLayout) -> HullShape {
         HullShape::new(
             layout
@@ -337,8 +302,7 @@ impl HullShape {
         )
     }
 
-    /// The outermost a side's line at a station stands at a height (At); NaN without asking
-    /// where the height is past the line's ends.
+    /// NaN without asking where the height is past the line's ends.
     fn line_at(&self, side: usize, station: usize, y: f64, way: i32) -> f64 {
         if y > self.highest[side][station] + BEYOND || y < self.lowest[side][station] - BEYOND {
             return f64::NAN;
@@ -346,8 +310,7 @@ impl HullShape {
         Self::at(&self.lines[side][station], y, way as f64)
     }
 
-    /// Her ends faired: stations every END_STEP near either end on a monotone cubic, so her
-    /// bow and run close in curves, never further out than the two stations about them.
+    /// On a monotone cubic: curves never further out than the two stations about them.
     fn faired(&mut self) {
         let length = self.stations[self.stations.len() - 1] - self.stations[0];
         let run = FAIR_RUN.max(FAIR_SHARE * length);
@@ -370,8 +333,7 @@ impl HullShape {
         }
     }
 
-    /// How high the lowest of her decks stands across her at x, a station's length either
-    /// way; infinity where none does.
+    /// A station's length either way; infinity where none.
     fn deck(&self, x: f64) -> f64 {
         let mut lowest = f64::INFINITY;
         for deck in &self.decks {
@@ -382,13 +344,11 @@ impl HullShape {
         lowest
     }
 
-    /// A ship under sail drawn with a ship's lines: a waist bulwark, a rounded counter and a
-    /// sweeping stem. All inside her data's shell but the bulwark, so her decks, rails and
-    /// rooms stand where they stood.
+    /// Inside her data's shell but the bulwark, so her decks, rails and rooms stay put.
     fn sail(&mut self) {
         let count = self.stations.len();
 
-        // The waist's bulwark: a side lower than her sheer both aft and fore of it.
+        // The waist: a side lower than her sheer both aft and fore of it.
         let tops: Vec<f64> = (0..count).map(|s| top(&self.lines[0][s])).collect();
         for station in 1..count.saturating_sub(1) {
             let mut aft_high = f64::NEG_INFINITY;
@@ -417,7 +377,6 @@ impl HullShape {
 
         self.counter();
 
-        // Her stem, sweeping up and forward from her forefoot.
         if !self.torn_fore {
             let mut last = self.stations.len() - 1;
             let mut start = last;
@@ -447,15 +406,11 @@ impl HullShape {
         }
     }
 
-    /// Her counter, where her stern stands square and whole: her run rising aft to a taffrail
-    /// in place of a flat transom. Inside her data's shell, so her decks, rails and rooms stand
-    /// where they stood (a room under it brought in onto it, MeshBuilder.Fit).
+    /// Inside her data's shell, a room under it brought in onto it (MeshBuilder.Fit).
     fn counter(&mut self) {
         if self.torn_aft || widest(&self.lines[0][0]) <= LEVEL {
             return;
         }
-        // Her run: as long as CounterRun on a ship of Reach or longer, in proportion on a
-        // shorter one, never less than Overhang of her.
         let length = self.stations[self.stations.len() - 1] - self.stations[0];
         let run = (COUNTER_RUN * (length / REACH).min(1.0)).max(OVERHANG * length);
         let mut end = 0;
@@ -470,9 +425,7 @@ impl HullShape {
         let from = self.stations[0];
         let to = self.stations[end];
 
-        // Her taffrail TAFFRAIL under her lowest deck at each station, at least CLEARANCE
-        // over her waterline, and under every deck forward by RISE a metre aft of it, so no
-        // fin stands aft of a deck.
+        // Under every deck forward by RISE a metre aft of it, so no fin stands aft of a deck.
         let mut tops = vec![0.0; end + 1];
         let mut cuts = vec![0.0; end + 1];
         let mut under = f64::INFINITY;
@@ -525,9 +478,7 @@ impl HullShape {
         self.rounded_in_plan(end);
     }
 
-    /// Her counter closed in plan where her data rounds her stern in but stops short of her
-    /// centreline (a Titanic's): on a parabola in ROUND_STEPS stations, inside her data's
-    /// shell. A stern no narrower than PLAN_ROUND of her breadth at `end` is left square.
+    /// Where her data rounds her stern in short of her centreline (a Titanic's): on a parabola.
     fn rounded_in_plan(&mut self, end: usize) {
         if end < 1 || self.stations[1] - self.stations[0] <= LEVEL {
             return;
@@ -558,8 +509,7 @@ impl HullShape {
         }
     }
 
-    /// How high a ship under sail's waist bulwark stands over her data's sheer at a station
-    /// of hers (Sail); 0 for none.
+    /// Over her data's sheer; 0 for none.
     pub(crate) fn bulwark(&self, station: f64) -> f64 {
         self.bulwarks
             .get(&station.to_bits())
@@ -567,18 +517,16 @@ impl HullShape {
             .unwrap_or(0.0)
     }
 
-    /// Whether her stem sweeps up from her forefoot (Sail).
     pub(crate) fn clipper(&self) -> bool {
         self.clipper
     }
 
-    /// Her swept stem's edge's top; NaN for none.
+    /// NaN for none.
     pub(crate) fn stem_head(&self) -> f64 {
         self.stem_head
     }
 
-    /// Where along her her swept stem's edge stands at a height: her forefoot's station under
-    /// it, her stem's over its head; NaN for no swept stem.
+    /// Her forefoot's station under it, her stem's over its head; NaN for no swept stem.
     pub(crate) fn stem_x(&self, y: f64) -> f64 {
         if !self.clipper {
             return f64::NAN;
@@ -587,9 +535,7 @@ impl HullShape {
         self.stem_from + (self.stem_to - self.stem_from) * share.powf(SWEEP)
     }
 
-    /// Stations put in between two of hers, none further apart than EndStep, each with the
-    /// lines blended from the two about it — faired, if told, through the station either
-    /// side of those two as well (Fair). Returns where the second now is.
+    /// Stations put in at most END_STEP apart; returns where `to` now is.
     fn refine(&mut self, from: usize, to: usize, fair: bool) -> usize {
         let stations = self.stations.clone();
         let lines = self.lines.clone();
@@ -600,8 +546,7 @@ impl HullShape {
             let fore = self.stations[station];
             let parts = ((fore - aft) / END_STEP).ceil() as i64;
 
-            // A step in her sheer is drawn halfway between its stations (HullDrawing): faired,
-            // it stays there.
+            // A step in her sheer is drawn halfway between its stations (HullDrawing): kept so.
             if fair
                 && ((top(&self.lines[0][station - 1]) - top(&self.lines[0][station])).abs() > LEVEL
                     || (top(&self.lines[1][station - 1]) - top(&self.lines[1][station])).abs()
@@ -643,7 +588,7 @@ impl HullShape {
         to + added
     }
 
-    /// One side of an outline — side 1 for starboard, -1 for port — from her keel up to her sheer.
+    /// Side 1 for starboard, -1 for port; keel up to sheer.
     pub fn side(outline: &[Vec2], side: f64) -> Vec<Vec2> {
         let count = outline.len();
         let mut points: Vec<Vec2> = Vec::new();
@@ -670,9 +615,7 @@ impl HullShape {
         points
     }
 
-    /// How far out her drawn shell stands at (x, y) on a side (`way` 1 starboard, -1 port);
-    /// NaN past her ends, keel or sheer. At a step in her sheer, the station that reaches y
-    /// holds as far as halfway to the other.
+    /// `way` 1 starboard, -1 port; NaN past her ends, keel or sheer.
     pub fn breadth(&self, x: f64, y: f64, way: i32) -> f64 {
         let stations = &self.stations;
         if x < stations[0] || x > stations[stations.len() - 1] {
@@ -694,8 +637,7 @@ impl HullShape {
         aft_reach + (fore_reach - aft_reach) * share
     }
 
-    /// Whether `breadth` is a number at (x, y), without walking her lines: only each station's
-    /// lowest and highest compared. Her eaves ask it of every point a face is sorted by.
+    /// Whether `breadth` is a number, without walking her lines: her eaves ask it of every point.
     pub fn reaches(&self, x: f64, y: f64, way: i32) -> bool {
         let stations = &self.stations;
         if x < stations[0] || x > stations[stations.len() - 1] {
@@ -711,9 +653,7 @@ impl HullShape {
         self.reaches_between(fore, share, y, way)
     }
 
-    /// Whether a point is in the open air as her shell alone has it (Eaves.OpenAir), x held
-    /// between her ends: over her keel and no side reaching its height, stations searched once
-    /// for both. Asked millions of times on a Titanic.
+    /// Asked millions of times on a Titanic: stations searched once for both (Eaves.OpenAir).
     pub(crate) fn over_keel_clear(&self, x: f64, y: f64, way: i32) -> bool {
         let stations = &self.stations;
         let x = x.clamp(stations[0], stations[stations.len() - 1]);
@@ -733,8 +673,6 @@ impl HullShape {
         !keel.is_nan() && y > keel && !self.reaches_between(fore, share, y, way)
     }
 
-    /// Whether a side of hers stands at a height between the station forward of x and the one
-    /// aft of it, so far from that one (Reaches).
     fn reaches_between(&self, fore: usize, share: f64, y: f64, way: i32) -> bool {
         let side = if way > 0 { 0 } else { 1 };
         let aft_reaches = self.reached(side, fore - 1, y);
@@ -749,23 +687,20 @@ impl HullShape {
         }
     }
 
-    /// Whether a side's line at a station reaches a height: LineAt a number there.
     fn reached(&self, side: usize, station: usize, y: f64) -> bool {
         self.lines[side][station].len() > 1
             && y >= self.lowest[side][station]
             && y <= self.highest[side][station]
     }
 
-    /// The higher of the sheers of the two stations about x — over it she has no side —; NaN
-    /// past her ends.
+    /// The higher of the two stations' sheers about x; NaN past her ends.
     pub fn sheer(&self, x: f64) -> f64 {
         if x < self.stations[0] || x > self.stations[self.stations.len() - 1] {
             return f64::NAN;
         }
         let fore = self.fore(x);
 
-        // Each side's two lines in turn, as they always were: nothing made for it, as every
-        // point of hers in none of her cells asks it (DrawnCellAt).
+        // Read in place: every point of hers in none of her cells asks it (DrawnCellAt).
         let mut top = f64::NEG_INFINITY;
         for side in &self.lines {
             top = top.max(side[fore - 1][side[fore - 1].len() - 1].y);
@@ -774,7 +709,7 @@ impl HullShape {
         top
     }
 
-    /// How high her keel is at x: the foot of her drawn shell there; NaN past her ends.
+    /// NaN past her ends.
     pub fn keel(&self, x: f64) -> f64 {
         let stations = &self.stations;
         if x < stations[0] || x > stations[stations.len() - 1] {
@@ -793,8 +728,7 @@ impl HullShape {
                 }
     }
 
-    /// The station forward of x, of the two about it (from the second on, else the last),
-    /// found by halves: a long ship has hundreds, asked at every point sorted.
+    /// From the second on, by halves: a long ship has hundreds, asked at every point sorted.
     fn fore(&self, x: f64) -> usize {
         let stations = &self.stations;
         let mut low = 1;
@@ -810,7 +744,7 @@ impl HullShape {
         low
     }
 
-    /// The outermost a side's line stands at a height; NaN where it does not reach it.
+    /// NaN where the line does not reach the height.
     pub fn at(line: &[Vec2], y: f64, side: f64) -> f64 {
         let mut outermost = f64::NAN;
         for pair in line.windows(2) {
@@ -833,9 +767,7 @@ impl HullShape {
     }
 }
 
-/// A counter's cut line with its bottom rounded: a quarter of an ellipse from her
-/// centreline at its underside out to where it meets her side so high over it, never
-/// further out than her data's line stands there, then her side on up as it was.
+/// A quarter ellipse, never further out than her data's line stands there.
 fn rounded(cut: &[Vec2], data: &[Vec2], rise: f64) -> Vec<Vec2> {
     let bottom = cut[0].y;
     let knee = bottom + rise;
@@ -865,8 +797,6 @@ fn rounded(cut: &[Vec2], data: &[Vec2], rise: f64) -> Vec<Vec2> {
     points
 }
 
-/// The heights a blend of two lines is read at: from the foot up to the lower top, and every
-/// corner of either between.
 fn blend_heights(one: &[Vec2], other: &[Vec2], foot: f64, top: f64) -> Vec<f64> {
     let mut heights = vec![foot, top];
     for line in [one, other] {
@@ -879,8 +809,6 @@ fn blend_heights(one: &[Vec2], other: &[Vec2], foot: f64, top: f64) -> Vec<f64> 
     sorted_set(heights)
 }
 
-/// The line a share of the way from one line to another, at every height either has a
-/// corner (a line not reaching it at her centreline), from keel up to the lower top.
 fn blend(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
     let side = if widest(one) > LEVEL {
         sign(outermost(one))
@@ -903,9 +831,7 @@ fn blend(one: &[Vec2], other: &[Vec2], share: f64) -> Vec<Vec2> {
     blended
 }
 
-/// The line a share of the way from the second of four lines to the third, as `blend` but
-/// each breadth on a monotone cubic (Fritsch and Carlson) through all four, so her waterlines
-/// fair through her stations, never past the two about it nor in of the straight line.
+/// As `blend`, each breadth on a monotone cubic (Fritsch and Carlson) through all four.
 fn fair_line(four: [&Vec<Vec2>; 4], xs: [f64; 4], share: f64) -> Vec<Vec2> {
     let one = four[1];
     let other = four[2];
@@ -951,16 +877,14 @@ fn fair_line(four: [&Vec<Vec2>; 4], xs: [f64; 4], share: f64) -> Vec<Vec2> {
             + (t3 - 2.0 * t2 + t) * span * m1
             + (-2.0 * t3 + 3.0 * t2) * v[2]
             + (t3 - t2) * span * m2;
-        // Out to her straight loft at least, so nothing that stood within her stands past
-        // her; to the further out of the two at most.
+        // Out to her straight loft at least, so nothing within her stands past her.
         z = v[1].max(v[2]).min((v[1] + (v[2] - v[1]) * share).max(z));
         faired.push(Vec2::new(z * side, y));
     }
     faired
 }
 
-/// A monotone cubic's slope at a station between two of its spans' slopes: none where they
-/// turn, else their harmonic mean.
+/// None where the slopes turn, else their harmonic mean.
 fn tangent(before: f64, after: f64) -> f64 {
     if before * after <= 0.0 {
         0.0
@@ -979,8 +903,6 @@ fn outermost(line: &[Vec2]) -> f64 {
     outermost.x
 }
 
-/// A side's line cut from under a height: from her centreline there, out to where the line
-/// crosses it, and on up.
 fn cut(line: &[Vec2], height: f64) -> Vec<Vec2> {
     let height = height.min(top(line) - LEVEL);
     if height <= line[0].y + LEVEL {
@@ -1002,7 +924,6 @@ fn cut(line: &[Vec2], height: f64) -> Vec<Vec2> {
     points
 }
 
-/// A side's line with a corner put in at a height, so what stands over it is left as it is.
 fn cornered(line: &[Vec2], height: f64) -> Vec<Vec2> {
     for index in 1..line.len() {
         let a = line[index - 1];
@@ -1025,17 +946,13 @@ fn widest(line: &[Vec2]) -> f64 {
     line.iter().fold(0.0, |w: f64, p| w.max(p.x.abs()))
 }
 
-/// Whether a side's line closes over itself onto her centreline: the section of a
-/// counter or of a bow under her forecastle, which her data has as the pod it floats
-/// by and no more.
+/// A counter's or a bow's under her forecastle, which her data has as a pod and no more.
 fn closed(line: &[Vec2]) -> bool {
     let top = line[line.len() - 1];
     line.len() > 2 && top.x.abs() < LEVEL && top.y > line[0].y + LEVEL
 }
 
-/// Draws her ends as a ship has them: closed end sections carried from their widest point
-/// up to the sheer of the first whole section inboard, not a pod past a cut-off hull.
-/// Whether her stern was lifted.
+/// Closed end sections carried up to the next whole section's sheer; true if her stern was.
 fn lift(lines: &mut [Vec<Vec2>], way: f64) -> bool {
     let mut aft = 0;
     while aft < lines.len() && closed(&lines[aft]) {
@@ -1080,7 +997,6 @@ fn lifted(line: &[Vec2], inboard: &[Vec2], way: f64) -> Vec<Vec2> {
     points
 }
 
-/// A side's line a share as far out from her centreline.
 fn narrowed(line: &[Vec2], share: f64) -> Vec<Vec2> {
     line.iter().map(|p| Vec2::new(p.x * share, p.y)).collect()
 }

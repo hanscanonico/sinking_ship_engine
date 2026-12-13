@@ -1,6 +1,4 @@
-//! The sea decides: a bonus aboard is lost when water stands at its spot, when she turns past its
-//! floor, or when its piece of her is gone; a planned bonus comes only to an open spot, read from
-//! the water as it stands now. BelowDecks' holds flood as sims::flooding sinks her.
+//! Bonuses lost to the sea, and spots open only while dry, read from the water as it stands now.
 
 use crate::common;
 
@@ -23,21 +21,16 @@ use sim::vec3::Vec3;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-/// When BelowDecks' hold floods (sims::flooding): its floor level with the sea on this tick,
-/// under it from the next.
+/// Seconds: the hold's floor level with the sea on this tick, under it from the next.
 const FLOODS: f64 = 2.0;
 
-/// Trimmed this far by the stern, BelowDecks' first hold has the sea over its after end and
-/// short of its spot (trimmed).
+/// The first hold's after end under the sea, its spot not.
 const BY_THE_STERN: f64 = -5.0;
 
-/// The weak hull's room (test_breaking) whose bonus spot `broken` keeps: just fore of the cut
-/// she parts at on her pinned seed, in a room astride it.
+/// The weak hull's room astride the cut she parts at on her pinned seed (test_breaking).
 const ASTRIDE: &str = "middle port cabin";
 
-/// Her sinking with every piece of her gone — wholly under the sea and going down — on a tick,
-/// as a physical sinking's timeline tells it: an authored one never has her go
-/// (SinkSchedule.PieceGoneTick).
+/// Every piece gone on a tick: an authored sinking never has her go (SinkSchedule.PieceGoneTick).
 struct GoneAt(i32);
 
 impl SinkScheduleHooks for GoneAt {
@@ -46,7 +39,6 @@ impl SinkScheduleHooks for GoneAt {
     }
 }
 
-/// The ticks events of a kind came on among some.
 fn ticks_of(events: &[SimEvent], kind: EventKind) -> Vec<i32> {
     sims::of(events, kind)
         .iter()
@@ -62,8 +54,6 @@ fn bonus_rules(first: f64, interval: f64) -> BonusRules {
     matches::bonus_rules_of(first, interval, 0.0, None)
 }
 
-/// `make match` tells events of a sim's match with a line for the Double life lost at
-/// BelowDecks' first hold's spot on a tick.
 fn assert_told_lost(sim: &MatchSim, events: &[SimEvent], tick: i32) {
     let mut told = MatchTranscript::new();
     told.bonuses(&sim.config);
@@ -76,8 +66,7 @@ fn assert_told_lost(sim: &MatchSim, events: &[SimEvent], tick: i32) {
     );
 }
 
-/// BelowDecks' hold flooding as sims::flooding has it, FLOODS seconds in, and dry again by
-/// 6.5 s: the sea falling back off its floor from 6 s.
+/// Floods at FLOODS as sims::flooding, the sea falling back off its floor from 6 s to 6.5 s.
 fn ebbing() -> SinkScenario {
     let floors = deck::layout("flat_deck").freeboard + sims::HOLD_FLOOR;
     sims::scenario_of(
@@ -93,8 +82,6 @@ fn ebbing() -> SinkScenario {
     )
 }
 
-/// Calm, trimmed BY_THE_STERN: BelowDecks' first hold has the sea over its after end and short
-/// of its spot, the second hold none.
 fn trimmed() -> SinkScenario {
     sims::scenario_of(
         &[
@@ -105,9 +92,7 @@ fn trimmed() -> SinkScenario {
     )
 }
 
-/// The weak hull's match on her pinned breaks_in_two seed, with `rules` and two bonus spots alone:
-/// ASTRIDE's, and one on her main deck on the cut she parts at; and the first tick she stands in
-/// two pieces.
+/// Two spots alone, ASTRIDE's and one on the cut; with the first tick she stands in two pieces.
 fn broken(rules: BonusRules) -> (Arc<MatchConfig>, i32) {
     let mut config = sinking::breaking(2, Some(Arc::new(rules)));
     let schedule = config.schedule();
@@ -129,7 +114,6 @@ fn broken(rules: BonusRules) -> (Arc<MatchConfig>, i32) {
     (Arc::new(config), parted)
 }
 
-/// The first tick a schedule's match stands in more than one piece of her.
 fn parting(schedule: &SinkSchedule) -> i32 {
     let timeline = schedule.timeline().expect("a physical sinking");
     for told in &timeline.events {
@@ -146,8 +130,7 @@ fn parting(schedule: &SinkSchedule) -> i32 {
     -1
 }
 
-/// The spots bonuses came to, in order, over the first 1.5 s of a match on BelowDecks' two
-/// holds sunk as a sinking has her, seed by seed: the plan's first coming 1 s in.
+/// The spots bonuses came to over the first 1.5 s, across seeds.
 fn landed(sinking: SinkScenario) -> Vec<i32> {
     let mut landed = BTreeSet::new();
     for seed in 1..13 {
@@ -164,8 +147,6 @@ fn landed(sinking: SinkScenario) -> Vec<i32> {
     landed.into_iter().collect()
 }
 
-/// Water standing at its spot takes a bonus aboard on the tick it reaches it, not before: lost
-/// — gone from the snapshot — and the sim says which, and where.
 #[test]
 fn a_bonus_is_lost_once_water_stands_at_its_spot() {
     let mut sim = sims::bonus_sim(
@@ -194,9 +175,7 @@ fn a_bonus_is_lost_once_water_stands_at_its_spot() {
     assert_told_lost(&sim, &events, floods + 1);
 }
 
-/// What a press takes is what the snapshot before it showed (D13): a bonus aboard as a tick
-/// leaves it is there for the next tick's presses, the sea taking it only once they are done —
-/// a press on the tick the water reaches its spot takes it.
+/// What a press takes is what the snapshot before it showed (D13): the sea takes it after.
 #[test]
 fn a_press_on_the_tick_the_sea_reaches_a_bonus_takes_it() {
     let mut sim = sims::bonus_sim(
@@ -225,9 +204,7 @@ fn a_press_on_the_tick_the_sea_reaches_a_bonus_takes_it() {
     );
 }
 
-/// Her decks stop being floors once she turns past brace_holds_to (Faces): a bonus aboard is
-/// lost on the tick the match turns onto her side, and none comes while it stands there — the
-/// hold dry all the while, lifted clear of the sea.
+/// Her decks stop being floors past brace_holds_to (Faces); the hold stays dry all the while.
 #[test]
 fn a_bonus_is_lost_as_she_turns_past_its_floor() {
     let rolling = sims::scenario_of(
@@ -271,8 +248,6 @@ fn a_bonus_is_lost_as_she_turns_past_its_floor() {
     assert_told_lost(&sim, &events, turned);
 }
 
-/// A bonus aboard goes with the piece of her it lies in: lost on the tick that piece is gone,
-/// its hold dry all the same, and none comes to it after.
 #[test]
 fn a_bonus_is_lost_with_the_piece_of_her_it_lies_in() {
     let mut config = sims::config(
@@ -320,9 +295,7 @@ fn a_bonus_is_lost_with_the_piece_of_her_it_lies_in() {
     assert_told_lost(&sim, &events, gone);
 }
 
-/// Her floor torn away between two pieces of her takes a bonus lying on it: on the weak hull, a
-/// Double life at the spot on her main deck on the cut she parts at — clear of the sea under
-/// either piece's pose — is lost on the first tick she stands in two pieces.
+/// The spot on the cut is dry under either piece's pose: only the parting takes it.
 #[test]
 fn a_bonus_is_lost_where_she_parts_under_it() {
     let (config, parted) = broken(bonus_rules(600.0, 45.0));
@@ -350,9 +323,7 @@ fn a_bonus_is_lost_where_she_parts_under_it() {
     );
 }
 
-/// Once she has parted, a spot opens by its room's part on its own piece, in that piece's water: a
-/// Double life planned then comes to her middle port cabin, astride the cut, whose floor reads wet
-/// whole yet dry on its piece; never to the spot on the cut itself.
+/// The cabin's floor reads wet whole yet dry on its piece, in that piece's water.
 #[test]
 fn a_room_astride_her_parting_opens_by_its_part_on_the_spot_s_piece() {
     let (config, parted) = broken(bonus_rules(600.0, 45.0));
@@ -388,9 +359,7 @@ fn a_room_astride_her_parting_opens_by_its_part_on_the_spot_s_piece() {
     assert_eq!(came[0].spot, 0, "to the cabin's spot");
 }
 
-/// A spot is open only while no water stands anywhere on its room's floor: with the sea over the
-/// first hold's after end, every bonus planned comes to the second hold's spot. One already lying
-/// at the first hold's spot stays, the water short of it.
+/// A bonus already lying at the first hold's spot stays, the water short of it.
 #[test]
 fn a_spot_opens_only_while_its_room_s_floor_is_dry() {
     let mut sim = sims::bonus_sim(Some(bonus_rules(600.0, 45.0)), 1, None, Some(trimmed()));
@@ -425,9 +394,7 @@ fn a_spot_opens_only_while_its_room_s_floor_is_dry() {
     assert!(sims::of(&events, EventKind::BonusLost).is_empty());
 }
 
-/// The open check reads the water as it stands now, never as the timeline has it next (D10):
-/// the sea level with the hold's floor on the planned tick and over it on the next, its spot
-/// opens all the same — and the bonus that came is lost a tick later.
+/// The open check reads the water as it stands now, never as the timeline has it next (D10).
 #[test]
 fn a_room_the_sea_floods_on_the_next_tick_still_opens() {
     let mut sim = sims::bonus_sim(
@@ -463,8 +430,6 @@ fn a_room_the_sea_floods_on_the_next_tick_still_opens() {
     );
 }
 
-/// With no room's floor dry, no spot is open: every bonus planned while the sea stands in the
-/// one hold never comes.
 #[test]
 fn no_bonus_comes_while_every_room_is_flooded() {
     let rules = bonus_rules(FLOODS + 1.0, 2.0);
@@ -477,9 +442,6 @@ fn no_bonus_comes_while_every_room_is_flooded() {
     assert!(sim.state.bonuses.is_empty());
 }
 
-/// A lost bonus is gone for good: its spot opens again only for a later planned bonus, and only
-/// while its room is dry — none planned while the sea stands there comes, none comes as it falls
-/// back, and the next planned after comes to it.
 #[test]
 fn a_lost_bonus_s_spot_opens_again_only_for_a_later_planned_one_while_dry() {
     let mut sim = sims::bonus_sim(Some(bonus_rules(1.0, 3.0)), 1, None, Some(ebbing()));

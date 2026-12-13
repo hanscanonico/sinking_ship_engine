@@ -1,6 +1,4 @@
-//! Faces, Pieces.Cut and RoomIndex held to the Godot game's answers on the steamer and freighter.
-//! `tests/golden/faces.txt` is made by script, never by hand: `python tools/cs_goldens.py
-//! ../sinking_ship_unity/sim/Core.Tests/FacesGoldens.cs faces`.
+//! Faces, Pieces.Cut and RoomIndex held to Godot; faces.txt is made by tools/cs_goldens.py only.
 
 use crate::common;
 
@@ -16,14 +14,14 @@ use sim::{
     Transform3D, Vec2, Vec3,
 };
 
-/// How near a number Godot worked in 32-bit vectors is held.
+/// Godot worked these in 32-bit vectors.
 const NEAR: f64 = 2e-7;
 
 fn int(word: &str) -> i32 {
     word.parse().unwrap_or_else(|_| panic!("an int: {word}"))
 }
 
-/// The ships the golden asks about, in the order it first names them.
+/// In the order the golden first names them.
 fn ships(lines: &[String]) -> Vec<String> {
     let mut seen: Vec<String> = Vec::new();
     for line in lines {
@@ -227,8 +225,7 @@ fn her_cut_answers_as_godots() {
 fn cut(layout: &Arc<ShipLayout>, sea: &SeaPhysics, words: &[&str], line: &str) {
     let given = golden_text::numbers(words, 3, 5);
 
-    // Her ends Godot keeps in a 32-bit vector and the sim as it works them out
-    // (PieceStructure.SpanOf): the cut is asked with Godot's.
+    // Godot keeps her ends in f32, the sim as worked out (SpanOf): the cut is asked with Godot's.
     let structure = layout.structure.as_ref().expect("her structure");
     let own = PieceStructure::span_of(structure);
     golden_text::near_all(&[own.x, own.y], &[given[2], given[3]], NEAR, 1.0, line);
@@ -307,7 +304,7 @@ fn add(numbers: &mut Vec<f64>, area: Rect2) {
     numbers.extend([area.position.x, area.position.y, area.size.x, area.size.y]);
 }
 
-/// The SHA-256 of numbers as their little-endian bytes, in lowercase hexadecimal.
+/// Of the numbers' little-endian bytes, lowercase hex.
 fn sha(numbers: &[f64]) -> String {
     let bytes: Vec<u8> = numbers
         .iter()

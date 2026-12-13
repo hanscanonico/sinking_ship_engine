@@ -1,6 +1,4 @@
-//! The cornice where a fine room's walls meet its deckhead: a coved band, fillet and fascia
-//! along every wall rising to the deckhead round a saloon, public room, landing, first-class
-//! corridor or wheelhouse, in the deckhead's paint; it hides the seam. Not along her shell.
+//! The cornice hiding a fine room's wall-to-deckhead seam, in the deckhead's paint.
 
 use crate::axes;
 use crate::deckhead_beams;
@@ -19,18 +17,15 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// How far apart along a wall its height and its backing are looked at.
+/// Metres along a wall between looks at its height and backing.
 pub const STEP: f64 = 0.1;
 
-/// A cornice runs no shorter than this.
 pub(crate) const SHORTEST: f64 = 0.3;
 
-/// How far down the wall a cornice reaches: what of the wall must stand behind it.
+/// What of the wall must stand behind it.
 pub(crate) const DROP: f64 = 0.16;
 
-/// Its profile, from the wall under it round to the deckhead, as (how far out of the wall,
-/// how far over the deckhead's underside): a fillet, a fascia, a step, the cove in four
-/// facets, and a lip on the deckhead. 160 mm down the wall, 165 mm out along the deckhead.
+/// (out of the wall, over the deckhead's underside) from the wall round to the deckhead.
 pub const PROFILE: [GVec2; 10] = [
     GVec2::new(0.0, -0.16),
     GVec2::new(0.02, -0.16),
@@ -44,8 +39,7 @@ pub const PROFILE: [GVec2; 10] = [
     GVec2::new(0.165, 0.0),
 ];
 
-/// One run of cornice along a wall: its ends at the deckhead's underside on the wall's face,
-/// the way into the room from it, its paint.
+/// Its ends at the deckhead's underside on the wall's face.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Run {
     pub from: Vec3,
@@ -55,7 +49,6 @@ pub struct Run {
     pub room: usize,
 }
 
-/// Whether a room of a kind has a cornice.
 pub fn has(kind: RoomKind) -> bool {
     matches!(
         kind,
@@ -67,9 +60,7 @@ pub fn has(kind: RoomKind) -> bool {
     )
 }
 
-/// Every run of cornice of her rooms, room by room in her layout's order; only those of the
-/// rooms in `rooms` (BodyRun's; past her last room ignored), what stands near each found in the
-/// neighbourhood given (one per worker) or made for it.
+/// `rooms` is BodyRun's, past her last ignored; the neighbourhood one per worker, else made.
 pub fn of(
     layout: &Arc<ShipLayout>,
     linings: &mut RoomLining,
@@ -132,9 +123,7 @@ pub fn of(
     runs
 }
 
-/// The stretches of a side under one deckhead of its own room's with a wall behind them up to
-/// it, each with that deckhead's underside. The layout's platforms' indices in her own given,
-/// for what is drawn apart.
+/// Stretches under one deckhead of its room's, walled up to it; `platform_indices` her own.
 fn along(
     layout: &ShipLayout,
     side: &Side,
@@ -193,8 +182,7 @@ fn along(
     }
 }
 
-/// Runs of cornice into a builder, each in its own paint whatever the room's coat would make
-/// of it, never cut at a dado.
+/// In its own paint whatever the room's coat would make of it, never cut at a dado.
 pub fn draw(mesh: &mut MeshBuilder, runs: &[Run]) {
     mesh.keeping_modes(|mesh| {
         mesh.coat = None;

@@ -36,8 +36,7 @@ fn step(sim: &mut MatchSim, frames: &Frames, ticks: i32) -> Vec<SimEvent> {
     sims::step(sim, Some(frames), ticks)
 }
 
-/// Seat 0 at the origin facing the bow, seat 1 in reach in front of it facing back, and any other
-/// seats well clear.
+/// Seat 0 facing the bow, seat 1 in reach facing it, any others well clear.
 fn duel(seats: i32) -> MatchSim {
     let mut sim = sims::sim(seats, None, None);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
@@ -54,7 +53,6 @@ fn duel(seats: i32) -> MatchSim {
     sim
 }
 
-/// Some seats' frames with seat 0's put among them.
 fn with(others: Option<&Frames>, mine: InputFrame) -> Frames {
     let mut frames = others.cloned().unwrap_or_default();
     frames.insert(mine.seat, mine);
@@ -65,8 +63,7 @@ fn landings(events: &[SimEvent]) -> Vec<SimEvent> {
     sims::of(events, EventKind::ShoveLanded)
 }
 
-/// Seat 0 taps a quick shove, the others sending their frames all along; steps through the tick
-/// it lands on, and returns that tick's landings.
+/// Seat 0 taps a quick shove; returns the landings of the tick it lands on.
 fn land(sim: &mut MatchSim, others: Option<&Frames>) -> Vec<SimEvent> {
     step(sim, &with(others, frame(0, Vec2::ZERO, SHOVE)), 1);
     let after = with(others, idle(0));
@@ -197,8 +194,7 @@ fn script(tick: i32) -> Vec<Option<InputFrame>> {
 fn hitstop_survives_snapshot_continuation() {
     let rules = rules();
 
-    // Seat 0 lands a quick shove on seat 1; seat 2, behind seat 1, lands one on it while it is
-    // frozen; seat 3 braces against seat 4's quick shove, a short stop.
+    // 0 shoves 1, 2 shoves frozen 1 from behind; 3 braces against 4's quick shove (a short stop).
     let mut sim = sims::sim(5, None, None);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     sims::place(&mut sim, 1, Vec3::new(apart(), 0.0, 0.0), 180.0);
@@ -274,8 +270,7 @@ fn meters_are_frozen_during_the_stop() {
     let rules = rules();
     let stop = Ticks::from_seconds(rules.hitstop_braced);
 
-    // Seat 1 braces facing the shove, so it spends stamina the whole time; seat 0, low on stamina
-    // and done waiting, would be regaining it.
+    // Seat 1, braced, spends stamina throughout; seat 0, low and done waiting, would regain it.
     let mut sim = duel(2);
     let brace = frame(1, Vec2::ZERO, BRACE);
     let landed = land(&mut sim, Some(&sims::frames(&[brace])));
@@ -318,8 +313,7 @@ fn meters_are_frozen_during_the_stop() {
 fn a_press_during_the_stop_counts_as_it_ends() {
     let stop = Ticks::from_seconds(rules().hitstop_braced);
 
-    // Seat 1, braced, is not staggered: only the stop stands between its press and a windup. Held
-    // through the stop, the press is read the tick the stop is over.
+    // Seat 1, braced, is not staggered: a press held through the stop is read as it ends.
     let mut sim = duel(2);
     let brace = frame(1, Vec2::ZERO, BRACE);
     land(&mut sim, Some(&sims::frames(&[brace])));
@@ -361,8 +355,7 @@ fn a_third_seat_hitting_a_frozen_seat_lands_and_the_longer_stop_wins() {
     let rules = rules();
     let quick = Ticks::from_seconds(rules.hitstop);
 
-    // Seat 2 stands behind seat 1 and taps one tick after seat 0: its shove lands on seat 1 while
-    // seat 0's stop holds it.
+    // Seat 2, behind seat 1, taps a tick after seat 0: it lands while seat 0's stop holds 1.
     let mut sim = duel(3);
     sims::place(&mut sim, 2, Vec3::new(2.0 * apart(), 0.0, 0.0), 180.0);
     step(
@@ -473,8 +466,7 @@ fn a_charged_hit_stops_longer_than_a_quick_one() {
 fn recoil_is_applied_once_when_a_shove_lands_on_two_bodies() {
     let rules = rules();
 
-    // Two bodies 35° either side of the look: outside autoaim, so the shove goes straight ahead,
-    // and inside its cone, so it lands on both.
+    // Bodies 35° either side of the look: past autoaim, inside the cone, so it lands on both.
     let mut sim = sims::sim(3, None, None);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     for (seat, angle) in [(1, 35.0), (2, -35.0)] {

@@ -60,7 +60,7 @@ impl NetLoaders {
             log_interval: reader.read_double("log_interval")?,
             fast: reader.read_bool("fast")?,
             bonuses: reader.read_bool("bonuses")?,
-            // Ours (ADR 0118): the reference's rules have neither, its quick games its one ship.
+            // Ours (ADR 0118): the reference has neither, its quick games on its one ship.
             quick_ships: if value.field("quick_ships").is_some() {
                 reader.read_strings("quick_ships")?
             } else {

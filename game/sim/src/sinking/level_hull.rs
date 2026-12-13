@@ -1,17 +1,13 @@
-//! Her hull held level (heave only): the volume under a level sea at any height, and the height
-//! displacing a given volume. Breadths run straight between outline corners, so the volume is
-//! exactly quadratic there and inverts with one square root, no search.
+//! Her hull held level: breadths linear between corners, so volume is quadratic and inverts by √.
 
 use crate::sim_math::SimMath;
 use crate::sinking::hull_section::HullSection;
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::tilted_box::sort_doubles;
 
-/// Her hull held level (heave only): the volume under a level sea at any height, and the height
-/// displacing a given volume, exactly quadratic between outline corners.
 #[derive(Clone, Debug)]
 pub struct LevelHull {
-    /// Every corner height of every section, ascending; per stretch between two of them, the hull's breadth times length at its foot and how fast that grows per metre up; and the volume under each height.
+    /// Per stretch between corner heights: area at its foot, its growth per metre, volume below.
     heights: Vec<f64>,
     areas: Vec<f64>,
     growth: Vec<f64>,
@@ -68,7 +64,7 @@ impl LevelHull {
         }
     }
 
-    /// The volume under a level sea height up her hull, in m³.
+    /// m³.
     pub fn volume(&self, height: f64) -> f64 {
         if height <= self.heights[0] {
             return 0.0;
@@ -83,7 +79,7 @@ impl LevelHull {
         self.volumes[index] + (self.areas[index] * rise) + (self.growth[index] * rise * rise * 0.5)
     }
 
-    /// The height of a level sea under which she displaces displaced m³; infinite when that is more than her whole hull holds.
+    /// Infinite when more than her whole hull holds.
     pub fn height_of(&self, displaced: f64) -> f64 {
         if displaced <= 0.0 {
             return self.heights[0];
@@ -107,8 +103,7 @@ impl LevelHull {
         let rest = displaced - self.volumes[low];
         let area = self.areas[low];
 
-        // The root of growth/2 · rise² + area · rise = rest, in the form that keeps its
-        // precision where the area is small.
+        // growth/2 · rise² + area · rise = rest, in the form precise where area is small.
         let root = SimMath::sqrt((area * area) + (2.0 * self.growth[low] * rest));
         self.heights[low]
             + if area + root > 0.0 {
@@ -118,7 +113,7 @@ impl LevelHull {
             }
     }
 
-    /// The area of her waterplane under a level sea at height, in m².
+    /// m².
     pub fn waterplane(&self, height: f64) -> f64 {
         if height <= self.heights[0] || height >= self.heights[self.heights.len() - 1] {
             return 0.0;
@@ -128,8 +123,7 @@ impl LevelHull {
         self.areas[index] + (self.growth[index] * (height - self.heights[index]))
     }
 
-    /// Where the sea stands up her once she carries `displaced` m³ of weight, `seconds` after it
-    /// stood at `sea`: level where lift meets weight, else sinking at her broadside drag (est.).
+    /// Where lift meets weight, else sinking at her broadside drag (est.).
     pub fn settled(
         &self,
         sea: f64,
@@ -146,12 +140,10 @@ impl LevelHull {
         sea + (SimMath::sqrt(2.0 * physics.gravity * excess / (physics.sink_drag * plan)) * seconds)
     }
 
-    /// Everything her hull holds, in m³.
     pub fn whole(&self) -> f64 {
         self.volumes[self.volumes.len() - 1]
     }
 
-    /// The height of her keel and of the top of everything enclosed.
     pub fn bottom(&self) -> f64 {
         self.heights[0]
     }
@@ -160,7 +152,6 @@ impl LevelHull {
         self.heights[self.heights.len() - 1]
     }
 
-    /// The stretch of heights a height stands in.
     fn stretch(&self, height: f64) -> usize {
         let mut low = 0;
         let mut high = self.heights.len() - 1;
@@ -177,8 +168,7 @@ impl LevelHull {
     }
 }
 
-/// A section's breadth as a line between each two heights of its outline's corners: the
-/// height, the breadth there and how it grows, three numbers a stretch.
+/// Three numbers a stretch between corner heights: the height, the breadth there, its growth.
 fn breadth_lines(section: &HullSection) -> Vec<f64> {
     let corners: Vec<f64> = section.outline.iter().map(|point| point.y).collect();
     let heights = ascending(&corners);
@@ -201,7 +191,6 @@ fn breadth_lines(section: &HullSection) -> Vec<f64> {
     line
 }
 
-/// The breadth of a section's outline at a height: the inside between its crossings.
 fn breadth(section: &HullSection, height: f64) -> f64 {
     let mut crossings = Vec::new();
     let outline = &section.outline;
@@ -222,7 +211,6 @@ fn breadth(section: &HullSection, height: f64) -> f64 {
     breadth
 }
 
-/// The heights sorted, each once.
 fn ascending(heights: &[f64]) -> Vec<f64> {
     let mut sorted = heights.to_vec();
     sort_doubles(&mut sorted);

@@ -1,6 +1,4 @@
-//! TugFloodingTests (Godot test_tug_flooding.gd), §5b.4 layer 3 (SH36): her casing door open and
-//! shut, and light_hit, each baked at its holes' area × 0.9, 1.0 and 1.1 to the same outcome
-//! (R21); and her sure hit on her coast, aground with her wheelhouse dry.
+//! TugFloodingTests (Godot), §5b.4 layer 3 (SH36): holes × 0.9–1.1, one outcome (R21).
 
 use std::sync::{Arc, OnceLock};
 
@@ -11,12 +9,8 @@ use sim::sinking::SinkTimeline;
 use sim::sinking::{HitMapper, IcebergHit, OutcomeClassifier, SeaPhysics, ShipStructure};
 use sim::{SimMath, SinkScenario, Vec2, Vec3};
 
-/// casing_door: open, she is gone within this many seconds of the hit, and at least SOONER_BY
-/// sooner than with it shut.
 const GONE_WITHIN: f64 = 1200.0;
 const SOONER_BY: f64 = 1800.0;
-
-/// casing_door shut: she survives the hit, or goes no sooner than this after it.
 const SHUT_HOLDS: f64 = 1800.0;
 
 struct Tug {
@@ -36,9 +30,7 @@ fn tug() -> &'static Tug {
 
 #[test]
 fn her_casing_door_left_open_takes_her_down_by_the_stern_in_minutes() {
-    // The gash floods her aft peak until the sea stands on her towing deck. Left open, her
-    // casing door lets that water down into her engine room and she goes by the stern in
-    // minutes; shut, her towing deck awash is all the hit does, and she floats on.
+    // The sea on her towing deck goes down the open casing door into her engine room.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let opened = bake(flooding::hit("tug_casing_door"), scale);
@@ -72,8 +64,7 @@ fn her_casing_door_left_open_takes_her_down_by_the_stern_in_minutes() {
 
 #[test]
 fn her_casing_door_shut_she_survives_or_goes_slowly() {
-    // Validation only: casing_door's hit with every opening shut leaves her afloat, or going
-    // after half an hour (§5b.4, the research's small-boat pair).
+    // Validation only (§5b.4, the research's small-boat pair).
     for scale in MARGINS {
         let timeline = bake(flooding::hit("tug_casing_door_shut"), scale);
         assert!(
@@ -87,8 +78,7 @@ fn her_casing_door_shut_she_survives_or_goes_slowly() {
 
 #[test]
 fn light_hit_ends_afloat() {
-    // Validation only: no match draws it. A scrape along her bow over her waterline, in the
-    // roughest sea her matches draw: it opens her fore peak, and the sea never reaches it.
+    // Validation only: over her waterline, in the roughest sea her matches draw.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let timeline = bake(flooding::hit("tug_light"), scale);
@@ -107,8 +97,6 @@ fn light_hit_ends_afloat() {
 
 #[test]
 fn on_her_coast_her_sure_hit_rests_her_on_the_bottom_her_wheelhouse_dry() {
-    // Her coast is shallow for her draught, and her wheelhouse stands high for her size: her
-    // sure hit sets her down on the bottom with its floor still out of the sea.
     let her = tug();
     let coast = crate::common::sinking::scenario("tug_coast");
     let sure = her.structure.sure_hit.as_ref().expect("her sure hit");
@@ -122,8 +110,7 @@ fn on_her_coast_her_sure_hit_rests_her_on_the_bottom_her_wheelhouse_dry() {
     assert!(dry > 0.0, "her wheelhouse's floor out of the sea");
 }
 
-/// A hit on her, as her open sea maps it in the roughest sea it draws, baked with every hole
-/// of its gash scale times as big, every state the physics stepped through kept.
+/// In the roughest sea her open sea draws, every state kept.
 fn bake(hit: IcebergHit, scale: f64) -> Arc<SinkTimeline> {
     let her = tug();
     let bands = her.scenario.hit.as_ref().expect("her bands");
@@ -133,8 +120,7 @@ fn bake(hit: IcebergHit, scale: f64) -> Arc<SinkTimeline> {
     flooding::uncompacted(&her.structure, scaled, &her.sea, her.scenario.bake_cap)
 }
 
-/// How far the sea stands under the lowest corner of a room's floor at a kept step, in
-/// metres: below 0, the floor is under.
+/// The floor's lowest corner over the sea, in metres: below 0, it is under.
 fn clear_of_sea(timeline: &SinkTimeline, frame: i32, room_name: &str) -> f64 {
     let mut lowest = f64::INFINITY;
     for room in &crate::common::sinking::layout("tug").rooms {

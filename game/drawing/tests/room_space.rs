@@ -1,6 +1,4 @@
-//! RoomSpace's quick answer held to the long way (every room, its floor, area and
-//! RoomWalls.Ceiling over the point, grown by Inside) at every room's edges, middle and roofing
-//! heights, a hair either side of each, and at random points over the whole ship.
+//! RoomSpace's quick answer held to the long way, at every room's edges and at random points.
 
 use crate::common;
 
@@ -12,13 +10,11 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// A hair: far under any measure of hers, far over a double's last place at her size.
+/// Far under any measure of hers, far over a double's last place at her size.
 const HAIR: f64 = 1e-9;
 
-/// How many points over her whole box are tried at random, besides those of her rooms.
 const SCATTERED: usize = 20000;
 
-/// How many threads at the most share a ship's rooms out between them.
 const WORKERS: usize = 8;
 
 fn workers() -> usize {
@@ -40,8 +36,7 @@ fn it_answers_as_every_room_and_its_deckhead_say() {
     for layout in ships() {
         let name = layout.resource_name.clone();
         let workers = workers();
-        // Her rooms shared out in turn between workers, each with its own RoomSpace and
-        // RoomWalls, the random points the last share.
+        // Her rooms dealt out between workers, the random points to the last.
         let results: Vec<(usize, usize, Option<String>)> = std::thread::scope(|scope| {
             let handles: Vec<_> = (0..workers)
                 .map(|worker| {
@@ -61,8 +56,7 @@ fn it_answers_as_every_room_and_its_deckhead_say() {
                         };
                         let mut index = worker;
                         while index < layout.rooms.len() {
-                            // Only a room whose grown area reaches the points tried round this
-                            // one can hold any of them.
+                            // Only a room whose grown area reaches these points can hold one.
                             let reach = layout.rooms[index]
                                 .area
                                 .grow(room_space::INSIDE)
@@ -107,9 +101,7 @@ fn it_answers_as_every_room_and_its_deckhead_say() {
     }
 }
 
-/// The two heights a room's deckhead stands between (RoomSpace.Bounds) hold it over every
-/// corner, side and middle of the boxes her decks' edges cut the room's grown area into,
-/// where the decks over a point change.
+/// Tried at every corner, side and middle of the boxes her decks' edges cut the room into.
 #[test]
 fn a_rooms_deckhead_stands_between_its_bounds() {
     for layout in ships() {
@@ -148,8 +140,7 @@ fn a_rooms_deckhead_stands_between_its_bounds() {
     }
 }
 
-/// The cuts that fall in a side of an area, its ends among them, each once, low to high, and
-/// the middles between them.
+/// The cuts within, each once, low to high, and the middles between them.
 fn within(cuts: Vec<f64>, from: f64, to: f64) -> Vec<f64> {
     let mut kept: Vec<f64> = cuts.into_iter().filter(|&c| c >= from && c <= to).collect();
     kept.sort_by(f64::total_cmp);
@@ -164,8 +155,7 @@ fn within(cuts: Vec<f64>, from: f64, to: f64) -> Vec<f64> {
     points
 }
 
-/// The rule, the long way (ShipSpace.outdoors, negated): some room of hers holds the point
-/// over its floor and under its deckhead.
+/// The long way (ShipSpace.outdoors, negated).
 fn holds(layout: &ShipLayout, rooms: &[usize], walls: &mut RoomWalls, at: Vec3) -> bool {
     let plan = Vec2::new(at.x, at.z);
     rooms.iter().any(|&index| {
@@ -176,8 +166,7 @@ fn holds(layout: &ShipLayout, rooms: &[usize], walls: &mut RoomWalls, at: Vec3) 
     })
 }
 
-/// The points tried round a room: its corners, edges and middle, at the heights where an
-/// answer could turn.
+/// Its corners, edges and middle, at the heights where an answer could turn.
 fn points(layout: &ShipLayout, index: usize, walls: &mut RoomWalls) -> Vec<Vec3> {
     let room = &layout.rooms[index];
     let grown = room.area.grow(room_space::INSIDE);
@@ -215,8 +204,7 @@ fn points(layout: &ShipLayout, index: usize, walls: &mut RoomWalls) -> Vec<Vec3>
     points
 }
 
-/// Points at random over her whole box, rooms or none (a fixed sequence of its own; Unity's
-/// was `System.Random(298)`'s).
+/// A fixed sequence of its own; Unity's was `System.Random(298)`'s.
 fn scatter(layout: &ShipLayout) -> Vec<Vec3> {
     let mut bx = Rect2::new(layout.rooms[0].area.position, Vec2::ZERO);
     let mut low = f64::INFINITY;
@@ -244,13 +232,10 @@ fn scatter(layout: &ShipLayout) -> Vec<Vec3> {
         .collect()
 }
 
-/// A height and a hair either side of it.
 fn around(heights: &mut Vec<f64>, height: f64) {
     heights.extend([height - HAIR, height, height + HAIR]);
 }
 
-/// Along a side of a room's grown area: its ends, a hair outside the low one and inside the
-/// high one, and its middle.
 fn across(from: f64, to: f64) -> [f64; 5] {
     [from - HAIR, from, (from + to) * 0.5, to - HAIR, to]
 }

@@ -1,6 +1,4 @@
-//! What trims a room under its deckhead and along its walls (Unity's `DeckheadTrimTests`): the
-//! beams across it (DeckheadBeams), the cornice at its deckhead (Cornices), and the rail along
-//! its dado — on her shell too, where her shell is the room's wall (MeshBuilder.dado_rail).
+//! Unity's `DeckheadTrimTests`: beams, cornices and the dado rail (MeshBuilder.dado_rail).
 
 use crate::common;
 
@@ -153,8 +151,6 @@ fn a_cornice_runs_along_a_fine_rooms_walls_at_its_deckhead() {
     assert!(found > 0, "round the smoking room");
 }
 
-/// A face of a curved skin the dado crosses is cut along it, its pieces coated under it or
-/// over it, and carries the rail.
 #[test]
 fn a_curved_wall_is_cut_at_its_dado_and_railed() {
     const UNDER: usize = 1;
@@ -191,8 +187,6 @@ fn a_curved_wall_is_cut_at_its_dado_and_railed() {
     );
 }
 
-/// Her shell, where it is a lined room's wall, carries the dado and its rail as a wall of the
-/// room does.
 #[test]
 fn her_shell_is_panelled_to_the_dado_where_it_is_a_rooms_wall() {
     let layout = common::ship("steamer");
@@ -213,8 +207,7 @@ fn her_shell_is_panelled_to_the_dado_where_it_is_a_rooms_wall() {
     let mut shell = 0;
     let mut railed = 0;
     for t in paints[ShipPaint::Panelling.index()].chunks(3) {
-        // Her shell's corners each have their own normal, leaning off her axes: across her
-        // here (Unity's x was her starboard).
+        // Her shell's normals lean off her axes; z is across her (Unity's x).
         let n = Vec3::from(vertices[t[0] as usize].normal);
         let curved = n.z.abs() > 0.05 && n.z.abs() < 0.999 && n.y.abs() < 0.5;
         if !curved {
@@ -241,8 +234,6 @@ fn her_shell_is_panelled_to_the_dado_where_it_is_a_rooms_wall() {
     assert!(railed > 0, "and railed along it");
 }
 
-/// A straight wall of a room with a dado carries a rail along its cut, and a counter's side
-/// the cut crosses does not.
 #[test]
 fn a_wall_carries_its_rail_and_a_counter_none() {
     const RAIL: usize = 3;

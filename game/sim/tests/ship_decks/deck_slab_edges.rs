@@ -1,6 +1,4 @@
-//! C#'s DeckSlabEdgesTests, from the Godot tests/unit/core/test_deck_slab_edges.gd, test for
-//! test: a deck over another is a slab that holds a body back at its edge only; one wholly in
-//! under its area is under the deck, never thrown out to its nearest side through her walls.
+//! C#'s DeckSlabEdgesTests (Godot test_deck_slab_edges.gd), test for test.
 
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
@@ -16,15 +14,13 @@ use sim::ship_prop::ShipProp;
 use sim::surfaces::{Contact, Surfaces};
 use sim::{PropKinds, ShipLayout, Ticks, Vec2, Vec3};
 
-/// The slab over the floor: too high to step onto, lower than a body is tall.
+/// Too high to step onto, lower than a body is tall.
 const HIGH: f64 = 1.0;
 
-/// The slab's area, well inside the floor's.
 fn slab() -> Rect2 {
     Rect2::from_xywh(-4.0, -4.0, 8.0, 8.0)
 }
 
-/// A floor at 0 — when floored — and the slab as a deck HIGH over it: test data.
 fn layout(floored: bool) -> ShipLayout {
     let mut decks = Vec::new();
     if floored {
@@ -48,8 +44,7 @@ fn layout(floored: bool) -> ShipLayout {
     }
 }
 
-/// What holds back a body with its feet at a point on a layout's Surfaces — there already, as
-/// the sim asks of one it moves, unless there is false.
+/// There already, as the sim asks of one it moves, unless `there` is false.
 fn held(layout: &ShipLayout, at: Vec3, there: bool) -> Vec<Contact> {
     let rules = deck::rules();
     let reference = deck::surfaces(&Arc::new(layout.clone()));
@@ -78,7 +73,7 @@ fn near(actual: f64, expected: f64) {
 
 #[test]
 fn a_body_under_a_slab_well_inside_its_area_is_held_by_none_of_its_edges() {
-    // On the floor under the middle of the slab, its head through it: four metres from any edge.
+    // Its head through the slab, four metres from any edge.
     let held = held(&layout(true), Vec3::ZERO, true);
     assert_eq!(
         held.len(),
@@ -103,8 +98,7 @@ fn a_slab_never_moves_a_body_under_it_farther_than_a_body_overlaps_its_edge() {
     let reference = deck::surfaces(&layout);
     let widest = rules.body_radius * 2.0;
 
-    // Wherever it stands under the slab or beside it, and however deep its feet are under the
-    // slab's top: never out to an edge farther off than its own width.
+    // However deep its feet under the slab's top: never out to an edge farther than its width.
     for feet in [0.0, 0.3, HIGH - rules.step_height - 0.01] {
         for step_x in 0..21 {
             for step_z in 0..21 {
@@ -177,12 +171,11 @@ fn a_deck_over_none_still_puts_out_a_body_inside_her_solid_hull() {
     near(held[0].depth, 1.0 + deck::rules().body_radius);
 }
 
-/// The flat deck's roof (roofed): from x -2 to 2 across her beam.
+/// From x -2 to 2 across her beam.
 fn roof_area() -> Rect2 {
     Rect2::from_xywh(-2.0, -4.0, 4.0, 8.0)
 }
 
-/// The flat deck carrying some props, with a roof so many metres over the deck: test data.
 fn roofed(roof: f64, props: Vec<ShipProp>) -> ShipLayout {
     let mut layout = deck::crated(props, None);
     layout.platforms.push(ShipPlatform {
@@ -199,8 +192,7 @@ fn a_body_sunk_through_a_deck_comes_down_under_it_where_it_was() {
     let roof = 2.0;
     let mut sim = sims::sim(1, None, Some(roofed(roof, Vec::new())));
 
-    // Its feet half a metre under the roof's top, its head over it, two metres from the roof's
-    // nearest side: a state a swimmer reading no water over a deck sinks into.
+    // A state a swimmer reading no water over a deck sinks into.
     let start = Vec3::new(0.0, roof - 0.5, 0.0);
     sims::fly(&mut sim, 0, start, Vec3::ZERO);
     for _ in 0..Ticks::from_seconds(1.5) {
@@ -225,8 +217,7 @@ fn a_body_sunk_through_a_deck_comes_down_under_it_where_it_was() {
 
 #[test]
 fn a_body_jumping_up_under_a_deck_comes_down_where_it_jumped() {
-    // A roof a jump reaches: its head stops against it (Movement.Ceilings), its feet then the
-    // nearest float32 to roof less its height — with its height back on, maybe a hair over.
+    // Its head stops (Movement.Ceilings), its feet then on the nearest float32: maybe a hair over.
     for roof in [2.0, 2.1, 2.2, 2.3, 2.4, 2.5] {
         let mut sim = sims::sim(1, None, Some(roofed(roof, Vec::new())));
         sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
@@ -255,8 +246,7 @@ fn a_body_jumping_up_under_a_deck_comes_down_where_it_jumped() {
 
 #[test]
 fn a_chair_afloat_pressed_under_a_deck_stays_under_it() {
-    // The water over the deck rises past the roof: a chair afloat under it is pressed under it
-    // (Hazards.Float), its top at the roof's underside — to the nearest float32, a hair through.
+    // Pressed under it (Hazards.Float), its top at the roof's underside to the nearest float32.
     for roof in [1.2, 1.3, 1.4, 1.5, 1.6] {
         let props = vec![sims::chair(Vec3::new(0.0, 0.0, 0.5), 0.0)];
         let edge = deck::layout("flat_deck").freeboard;

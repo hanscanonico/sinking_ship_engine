@@ -1,6 +1,4 @@
-//! BotBrainTests, from the Godot tests/unit/ai/test_bot_brain.gd: a bot is a player (D10) — it
-//! only sends input frames, plays the same on the same seed, finds its way, keeps off the edges,
-//! braces, charges, rides a lurch and swims out.
+//! From the Godot tests/unit/ai/test_bot_brain.gd: a bot is a player (D10).
 
 use crate::common;
 
@@ -26,7 +24,7 @@ fn profile() -> Arc<BotProfile> {
     bots::bot()
 }
 
-/// The normal profile without its lapses: for what a bot does when it does not slip.
+/// The normal profile without its lapses.
 fn steady() -> Arc<BotProfile> {
     let mut profile = bots::tier("normal");
     profile.mistake_rate = 0.0;
@@ -42,7 +40,7 @@ fn config_of(
     Arc::new(sims::config(seats, sinking, seed, layout))
 }
 
-/// A bots-only match on a config; the runner is the one loop (D13).
+/// The runner is the one loop (D13).
 fn bots_of(config: &Arc<MatchConfig>, profile: &Arc<BotProfile>) -> MatchRunner {
     MatchRunner::new(
         MatchSim::create(config),
@@ -54,7 +52,7 @@ fn kinds(events: &[SimEvent]) -> Vec<EventKind> {
     events.iter().map(|event| event.kind).collect()
 }
 
-/// Seat 0 a bot of a profile, every other seat one of others or standing still.
+/// Seat 0 the bot; every other seat one of `others`, or standing still.
 fn with_bot(
     sim: MatchSim,
     profile: Arc<BotProfile>,
@@ -139,7 +137,6 @@ fn bot_is_deterministic_per_seed() {
     assert_ne!(reseeded.digest.hex(), first.digest.hex());
 }
 
-/// What a seat's brain answers to one view of a sim as it stands.
 fn first_move(sim: &mut MatchSim, seat: i32) -> Vec2 {
     let mut source = BotInputSource::new(seat, profile(), Arc::clone(&sim.config), None);
     let snapshot = sim.snapshot();
@@ -155,8 +152,7 @@ fn first_move(sim: &mut MatchSim, seat: i32) -> Vec2 {
 fn bot_gets_uphill_of_its_target_past_the_grip_angle() {
     let grip = deck::rules().grip_angle_deg;
 
-    // Starboard down, so uphill is toward port (-z). The same bot, the same target and the same
-    // heading roll each time; only the heel and the bot's side change.
+    // Starboard down, so uphill is toward port (-z); only the heel and the bot's side change.
     let mut moves = Vec::new();
     for heeled in [
         Vec2::new(grip - 4.0, 1.0),
@@ -222,8 +218,7 @@ fn bot_keeps_off_a_railing_gap_unless_lined_up() {
 
 #[test]
 fn bot_finds_its_way_up_to_its_target() {
-    // On the steamer, abaft the deckhouse, its only target standing still on the bridge: round
-    // the deckhouse, up to the boat deck, up to the bridge.
+    // Abaft the deckhouse, its target on the bridge: round it, up to the boat deck, up again.
     let layout = deck::layout("steamer");
     let bridge = bots::platform_named(&layout, "bridge");
     let height = layout.platforms[bridge as usize].height;
@@ -244,8 +239,7 @@ fn bot_finds_its_way_up_to_its_target() {
     assert!(reached, "the bot climbed to the bridge");
 }
 
-/// The last tick, of 300 seconds of a runner's sinking, any spot edge_margin inside the deck was
-/// still dry.
+/// The last tick of 300 s any spot edge_margin inside the deck was dry.
 fn last_dry(runner: &MatchRunner, config: &MatchConfig) -> i32 {
     let area = config.ship.platforms[0].area.grow(-profile().edge_margin_m);
     let mut last_dry = -1;
@@ -279,8 +273,7 @@ fn lone_bot_stays_dry_while_it_can() {
     let bot = runner.sim.state.seats[0].clone();
     assert!(bot.is_out(), "the sea takes everyone in the end");
 
-    // The last moment any spot edge_margin inside the deck was still dry — over the whole
-    // sinking, not just while the bot was in.
+    // Over the whole sinking, not just while the bot was in.
     let last_dry = last_dry(&runner, &config);
     assert_eq!(bot.out_cause, Cause::Cold);
     assert!(
@@ -295,9 +288,7 @@ fn lone_bot_stays_dry_while_it_can() {
 
 #[test]
 fn a_lone_bot_stays_out_of_the_sea_from_every_spawn() {
-    // Alone on the steamer as she starts to sink, the shipped normal bot from each spawn makes for
-    // the high ground; within the first minute no floor it can reach floods but the hold's, which
-    // it climbs out of in time.
+    // In the first minute only the hold floods, and the bot climbs out of it in time.
     let layout = deck::layout("steamer");
     let sinking = sinking::fixture_scenario("steamer");
     for spawn in layout.spawns.clone() {
@@ -315,9 +306,7 @@ fn a_lone_bot_stays_out_of_the_sea_from_every_spawn() {
 
 #[test]
 fn a_normal_bots_lapse_never_walks_it_into_the_sea() {
-    // The normal bot lapsing half the time — a second's random walk every other second or so — on
-    // the flat deck as it sinks: its lapses keep off the water and the deck's open ends, so it
-    // holds out as long as a steady one, until the deck runs out.
+    // Lapsing half the time, it holds out as long as a steady bot: lapses keep off the water.
     let mut lapsing = bots::tier("normal");
     lapsing.mistake_rate = 0.5;
     let config = config_of(1, Some(sinking::fixture_scenario("flat")), SEED, None);
@@ -343,9 +332,7 @@ fn flat(a: Vec3, b: Vec3) -> f64 {
 
 #[test]
 fn two_bots_in_the_pocket_by_the_boat_ramp_find_the_way_out() {
-    // The bow going down: two bots in the pocket between the deckhouse's forward wall, the
-    // starboard stair's side and the hatch. The way up to the poop lies straight across the
-    // stair's side; the way out is round.
+    // Hemmed by deckhouse, stair and hatch: the poop lies across the stair, the way out is round.
     let layout = deck::layout("steamer");
     let sinking = sinking::scenario_of(&[[0.0, 2.6, 7.0, -3.0], [30.0, 3.35, 10.0, -5.0]], 0.0);
     let mut sim = MatchSim::create(&config_of(2, Some(sinking), SEED, Some(layout)));
@@ -367,15 +354,13 @@ fn two_bots_in_the_pocket_by_the_boat_ramp_find_the_way_out() {
 
     assert!(got_out, "both got out of the pocket");
 
-    // Up on the poop deck they may fight it out; on the way there, nobody went in.
     assert!(
         !seen.contains(&EventKind::EnteredWater),
         "and neither went into the sea"
     );
 }
 
-/// Every look a seat's brain sends over so many ticks, shown the same view of a sim each time,
-/// with a profile's knobs.
+/// Every look a seat's brain sends, shown the same view each tick.
 fn looks(sim: &mut MatchSim, seat: i32, profile: Arc<BotProfile>, ticks: i32) -> Vec<i32> {
     let mut source = BotInputSource::new(seat, profile, Arc::clone(&sim.config), None);
     let mut looks = Vec::new();
@@ -439,8 +424,7 @@ fn bot_turn_rate_is_capped_by_its_profile() {
     }
 }
 
-/// The normal profile with its reads forced: brace_read and charge_read. It spars no more, as
-/// once the ship founders: a charge is a charge.
+/// Reads forced, and no sparring (as once she founders): a charge is a charge.
 fn reading(brace: f64, charge: f64) -> Arc<BotProfile> {
     let mut profile = bots::tier("normal");
     profile.mistake_rate = 0.0;
@@ -450,7 +434,6 @@ fn reading(brace: f64, charge: f64) -> Arc<BotProfile> {
     Arc::new(profile)
 }
 
-/// A snapshot with seat 0's entry changed so.
 fn with_seat_0(seen: &Snapshot, key: &str, value: SnapValue) -> Arc<Snapshot> {
     let mut copy = snapshots::deep(seen);
     let mut seats = (*snapshots::seats(&copy)).clone();
@@ -465,8 +448,7 @@ fn with_seat_0(seen: &Snapshot, key: &str, value: SnapValue) -> Arc<Snapshot> {
 fn bot_braces_against_a_facing_windup() {
     let rules = deck::rules();
 
-    // Seat 0 winds up a shove that would land on the bot, seat 1, which faces away — its own shove
-    // could not land, so a brace is its answer.
+    // The bot, seat 1, faces away: its own shove could not land, so a brace is its answer.
     let mut sim = sims::sim(2, None, None);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     sims::place(
@@ -483,7 +465,6 @@ fn bot_braces_against_a_facing_windup() {
     assert_eq!(sim.state.seats[0].action, PlayerAction::Windup);
     let winding = sim.snapshot();
 
-    // The same windup turned away from the bot, and the same one thrown and spent.
     let turned = with_seat_0(&winding, "facing", SnapValue::Double(std::f64::consts::PI));
     let spent = with_seat_0(
         &winding,
@@ -500,8 +481,7 @@ fn bot_braces_against_a_facing_windup() {
         answers.insert(*case, source.next_frame(sim.state.tick).expect("a frame"));
     }
 
-    // Read again and again, it stands still and turns, at its turn rate, to look at the shover:
-    // the brace covers where it looks.
+    // The brace covers where it looks: it stands still and turns to the shover.
     let mut reader = BotInputSource::new(1, reading(1.0, 0.0), Arc::clone(&sim.config), None);
     let mut looks = Vec::new();
     for tick in 0..Ticks::RATE {
@@ -534,9 +514,7 @@ fn bot_braces_against_a_facing_windup() {
 fn a_bot_climbing_out_does_not_brace() {
     let rules = deck::rules();
 
-    // Seat 0 winds up a shove that would land on the bot, seat 1, in the forward hold. With the
-    // hold's floor well above the sea the bot braces; with it within the climb margin it keeps
-    // climbing — rooted, it would drown there.
+    // Within the climb margin of the sea it keeps climbing: rooted in a brace, it would drown.
     let bot_at = Vec3::new(9.0, -2.6, -2.0);
     let shover_at = bot_at - Vec3::new((rules.body_radius * 2.0) + 0.3, 0.0, 0.0);
     let cases = ["dry", "climbing"];
@@ -577,7 +555,6 @@ fn a_bot_climbing_out_does_not_brace() {
 fn bot_charges_a_bracing_target() {
     let rules = deck::rules();
 
-    // The bot, seat 0, faces seat 1 in reach; seat 1 braces facing it.
     let mut sim = sims::sim(2, None, None);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     sims::place(
@@ -614,8 +591,7 @@ fn bot_charges_a_bracing_target() {
 
 #[test]
 fn lone_bot_climbs_out_before_its_floor_floods() {
-    // Alone on the steamer as it sinks, from the forward hold — the first room to flood — and from
-    // a cabin aft: the bot is out of the lower deck before the sea reaches the room it started in.
+    // From the forward hold (the first room to flood) and from a cabin aft.
     let layout = deck::layout("steamer");
     let sinking = sinking::fixture_scenario("steamer");
     for start in [Vec3::new(8.0, -2.6, -2.0), Vec3::new(-7.0, -2.6, 2.8)] {
@@ -625,7 +601,6 @@ fn lone_bot_climbs_out_before_its_floor_floods() {
         let mut runner = bots_of(&config, &profile());
         sims::place(&mut runner.sim, 0, start, 0.0);
 
-        // The first tick any corner of that room's floor is under.
         let area = layout.rooms[room as usize].area;
         let corners = [
             area.position,
@@ -682,8 +657,7 @@ fn bot_leaves_the_bridge_on_the_collapse_warning() {
 
 #[test]
 fn bot_avoids_the_low_rail_on_a_lurch_warning() {
-    // Port goes down: a bot by the port rail walks to starboard while the lurch is telegraphed, and
-    // braces through the swing — never jumps.
+    // Port goes down: it walks to starboard in the warning, braces through the swing, never jumps.
     let scenario = sinking::with_events(
         sims::tilted(2.0, 0.0),
         vec![sinking::lurch(2.0, -20.0, 3.0, 1.0)],
@@ -718,7 +692,6 @@ fn bot_avoids_the_low_rail_on_a_lurch_warning() {
     assert!(!sim.state.seats[0].is_out());
 }
 
-/// A seat that presses one way from a tick on, and stands still before it.
 struct Pressing {
     seat: i32,
     from_tick: i32,
@@ -744,7 +717,7 @@ impl InputSource for Pressing {
 
 #[test]
 fn swimming_bot_heads_for_a_climbable_edge() {
-    // Three metres out from the flat deck's side, the deck 0.4 m out of the sea.
+    // Three metres out from her side, the deck 0.4 m out of the sea.
     let config = config_of(2, None, SEED, Some(sims::low_deck(0.4)));
     let mut sim = MatchSim::create(&config);
     sims::place(&mut sim, 1, Vec3::new(-10.0, 0.0, 0.0), 0.0);
@@ -793,9 +766,7 @@ fn swimming_bot_climbs_a_boarding_ladder() {
 
 #[test]
 fn deck_bot_shoves_a_climber_back() {
-    // Seat 0 swims beside the flat deck, 0.4 m out of the sea, and after a second presses in to
-    // climb out; the bot stands on the deck within its guard range. It spars no more, as once the
-    // ship founders: a sparring bot lets a climber up.
+    // No sparring, as once she founders: a sparring bot lets a climber up.
     let config = config_of(2, None, SEED, Some(sims::low_deck(0.4)));
     let mut sim = MatchSim::create(&config);
     sims::swim(&mut sim, 0, Vec3::new(0.0, 0.0, 4.6), 0.0);
@@ -840,9 +811,7 @@ fn deck_bot_shoves_a_climber_back() {
 
 #[test]
 fn lurch_far_from_the_low_side_keeps_place_and_target() {
-    // Port goes down; the bot, five metres from the port side, is after a seat far aft. It carries
-    // on after it through the warning — no walk for the high side — and braces where it stands
-    // through the swing.
+    // Five metres from the low side: no walk for the high side, it braces where it stands.
     let scenario = sinking::with_events(
         sims::tilted(2.0, 0.0),
         vec![sinking::lurch(2.0, -20.0, 3.0, 1.0)],
@@ -890,8 +859,7 @@ fn bracing_bot_lets_go_to_step_back_from_the_edge() {
     let mut layout = deck::layout("flat_deck");
     layout.railings = Vec::new();
 
-    // Seat 1 winds up at the bot, seat 0, from beside it; the bot stands half a metre from an open
-    // edge. Rooted in a brace it would stay there: it steps back instead.
+    // Half a metre from an open edge, rooted in a brace it would stay there: it steps back.
     let mut sim = MatchSim::create(&config_of(2, None, SEED, Some(layout)));
     sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, 3.5), 180.0);
     sims::place(
@@ -917,7 +885,7 @@ fn bracing_bot_lets_go_to_step_back_from_the_edge() {
     assert!(frame.move_vector().y < 0.0, "it steps back from it");
 }
 
-/// A seat that braces every tick, looking astern (toward -x).
+/// Braces every tick, looking astern (toward -x).
 struct Bracing {
     seat: i32,
 }
@@ -936,9 +904,7 @@ impl InputSource for Bracing {
 
 #[test]
 fn bot_never_presses_a_shove_into_its_own_recovery() {
-    // A braced seat takes a tap without flying off, but the bot's view of itself is
-    // reaction_ticks old: no press comes while it is still busy with its last. A full charge ends
-    // the bout, so a charging bot is held to a second press, a tapping one to more.
+    // Its view of itself is reaction_ticks old; a full charge ends the bout, so it presses twice.
     let rules = deck::rules();
     for charge_read in [0.0, 1.0] {
         let mut sim = sims::sim(2, None, None);
@@ -991,9 +957,7 @@ fn bot_never_presses_a_shove_into_its_own_recovery() {
 
 #[test]
 fn swimmer_swims_round_to_a_way_out_it_cannot_reach_straight() {
-    // The sea 1.5 m under the main deck, the forward hold flooded: under the deck's overhang beside
-    // the hold, the hold's side stands across every straight swim to a way out. Round the
-    // overhang's edge, the starboard boarding ladder is one.
+    // By the flooded hold, its side blocks every straight swim out; round it, the ladder.
     let layout = deck::layout("steamer");
     let rules = deck::rules();
     let sinking = sinking::scenario_of(&[[0.0, layout.freeboard - 1.5, 0.0, 0.0]], 0.0);
@@ -1029,8 +993,7 @@ fn swimmer_swims_round_to_a_way_out_it_cannot_reach_straight() {
 
 #[test]
 fn bot_is_not_pinned_in_the_bay_between_the_boat_deck_ramps() {
-    // In the bay forward of the deckhouse, between the hatch and the starboard ramp up to the boat
-    // deck, its target up on the boat deck: it finds the ramp's foot.
+    // In the bay between the hatch and the starboard ramp, its target on the boat deck.
     let layout = deck::layout("steamer");
     let boat_deck = bots::platform_named(&layout, "boat deck");
     let mut sim = sims::sim(2, None, Some(layout));
@@ -1051,9 +1014,7 @@ fn bot_is_not_pinned_in_the_bay_between_the_boat_deck_ramps() {
 
 #[test]
 fn bot_leaving_the_bridge_does_not_dither_at_the_ramp_foot() {
-    // Off the bridge on its collapse warning, down its ramp: from the ramp's foot the bot keeps
-    // going one way. Her level and lifted clear of the sea, so no flooded share narrows its
-    // margin.
+    // Her level and clear of the sea, so no flooded share narrows its margin.
     let layout = deck::layout("steamer");
     let boat_deck = bots::platform_named(&layout, "boat deck");
     let scenario = sinking::with_events(
@@ -1063,8 +1024,7 @@ fn bot_leaving_the_bridge_does_not_dither_at_the_ramp_foot() {
     let mut sim = MatchSim::create(&config_of(2, Some(scenario), SEED, Some(layout)));
     sims::place(&mut sim, 0, Vec3::new(-2.5, 4.7, 0.0), 0.0);
     sims::place(&mut sim, 1, Vec3::new(-17.5, 1.2, -2.5), 0.0);
-    // Going at the seat on her main deck, wherever it stands (bots::goes_at_anyone): the way
-    // there from the ramp's foot is what this is about.
+    // At the seat on her main deck, wherever it stands: the way from the ramp's foot is the test.
     let going = Arc::new(bots::goes_at_anyone((*steady()).clone()));
     let mut runner = with_bot(sim, going, Vec::new());
     while runner.sim.state.seats[0].surface != boat_deck

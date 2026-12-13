@@ -1,28 +1,22 @@
-//! Faces gathered into one mesh, a list of triangles per paint; each face is given the way it
-//! looks, so its winding is worked out here. Every corner carries its place on its paint in
-//! metres, laid along her two nearest axes so a deck's planks run fore and aft, and a tangent.
+//! Faces gathered into one mesh, wound here; uvs in metres along her axes, so planks run fore-aft.
 
 use crate::axes::{BOW, STARBOARD};
 use glam::{Vec2, Vec3, Vec4};
 use std::sync::Arc;
 
-/// Whether a point is indoors: in one of her cells.
 pub type IndoorsFn = Arc<dyn Fn(Vec3) -> bool + Send + Sync>;
-/// The paint a face sorted indoors takes: by the point it looks at, the way it looks, the
-/// paint it was given and the height of its highest corner.
+/// Paint of a face sorted indoors, by (probe point, normal, given paint, highest corner's y).
 pub(crate) type CoatFn = Arc<dyn Fn(Vec3, Vec3, usize, f32) -> usize + Send + Sync>;
-/// The height of the dado rail of the room a point looks into, NaN for none.
+/// The dado rail's height in the room a point looks into, NaN for none.
 pub(crate) type DadoFn = Arc<dyn Fn(Vec3) -> f32 + Send + Sync>;
-/// The paint of the rail a wall cut at its dado carries, by the point the wall looks at and
-/// its paint; `None` for no rail.
+/// The paint of the rail on a wall cut at its dado, by probe point and wall paint.
 pub(crate) type DadoRailFn = Arc<dyn Fn(Vec3, usize) -> Option<usize> + Send + Sync>;
 /// Where a corner is drawn, for a builder that keeps what it draws inside her shell.
 pub(crate) type FitFn = Arc<dyn Fn(Vec3) -> Vec3 + Send + Sync>;
-/// Where a face is cut besides its `FIT_STEP` grid: given its corner and its two edges from
-/// it, it adds the shares of the way along each edge where it is cut.
+/// Cuts besides the `FIT_STEP` grid: given (corner, edge, edge), adds shares along each edge.
 pub(crate) type SeamsFn = Arc<dyn Fn(Vec3, Vec3, Vec3, &mut Vec<f32>, &mut Vec<f32>) + Send + Sync>;
 
-/// One corner as Shoal's `Vertex` lays it out (position, normal, tangent, uv, second uv).
+/// One corner as Shoal's `Vertex` lays it out.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct DrawVertex {
@@ -31,16 +25,14 @@ pub struct DrawVertex {
     /// xyz tangent, w which hand the paint's other axis is on.
     pub tangent: [f32; 4],
     pub uv: [f32; 2],
-    /// Its place on a picture baked for a model (65535 to 1): what is built here has none,
-    /// and reads that picture's top-left corner, (0, 0).
+    /// Its uv on a picture baked for a model (65535 is 1); none here, so the top-left (0, 0).
     pub uv1: [u16; 2],
 }
 
-/// A stretch of her (`MeshBuilder::to_chunks`): where it lies, its corners, and each paint's
-/// triangles over them, the paints in order.
+/// A stretch of her (`MeshBuilder::to_chunks`), its paints in order.
 #[derive(Clone, Debug, Default)]
 pub struct Chunk {
-    /// Its place along her and up her, in stretches.
+    /// Along her and up her, in stretches.
     pub along: i32,
     pub up: i32,
     pub vertices: Vec<DrawVertex>,
@@ -48,15 +40,12 @@ pub struct Chunk {
     pub paints: Vec<(usize, Vec<u32>)>,
 }
 
-/// Which builder a face is painted into.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Target {
     Own,
     Indoor,
 }
 
-/// How a piece of a cut face is drawn: into which builder, its paint, its normal and whether
-/// its corners are wound the other way.
 #[derive(Clone, Copy, Debug)]
 struct Piece {
     into: Target,
@@ -73,8 +62,7 @@ impl Piece {
     }
 }
 
-/// A block of a cut face's pieces drawn as one: its columns `from` to `to`, its rows from
-/// `top` to the row it is closed on.
+/// A block of a cut face's pieces drawn as one: columns `from..to`, rows from `top` down.
 #[derive(Clone, Copy, Debug)]
 struct Run {
     from: usize,
@@ -84,14 +72,13 @@ struct Run {
 }
 
 pub struct MeshBuilder {
-    /// Whether a point is indoors, for a builder that sorts its faces by it: a face looking
-    /// at such a point is painted into `indoor` in place of this builder.
+    /// A face looking at a point this holds is painted into `indoor` instead.
     pub indoors: Option<IndoorsFn>,
     pub indoor: Option<Box<MeshBuilder>>,
     pub coat: Option<CoatFn>,
     pub dado: Option<DadoFn>,
     pub dado_rail: Option<DadoRailFn>,
-    /// While set, every face is this builder's own whatever it looks at: her shell's outside.
+    /// Every face is this builder's own whatever it looks at: her shell's outside.
     pub outdoors: bool,
     pub fit: Option<FitFn>,
     pub seams: Option<SeamsFn>,
@@ -128,8 +115,7 @@ pub(crate) const RAIL_FLOOR: f32 = 0.5;
 /// How far from a skin triangle's middle to its highest corner `looking` probes, as a share.
 const TIP_SHARE: f32 = 0.8;
 
-/// A dado rail's moulding, from the wall under the rail round to the wall over it, as (how
-/// far proud of the wall, how far over the rail's line). 55 mm high, 22 mm proud.
+/// Dado rail moulding, wall under to wall over, as (proud, over its line): 55 by 22 mm.
 pub const RAIL_PROFILE: [Vec2; 6] = [
     Vec2::new(0.0, -0.028),
     Vec2::new(0.016, -0.028),
@@ -140,15 +126,13 @@ pub const RAIL_PROFILE: [Vec2; 6] = [
 ];
 const RAIL_ANCHOR: Vec2 = Vec2::ZERO;
 
-/// A moulding's section: its profile (out of the wall, up it) and the point its facets face
-/// away from.
+/// A moulding's profile (out of the wall, up it), its facets facing away from `anchor`.
 #[derive(Clone, Copy)]
 pub(crate) struct Section<'p> {
     pub profile: &'p [Vec2],
     pub anchor: Vec2,
 }
 
-/// A dado rail's section.
 const RAIL: Section<'static> = Section {
     profile: &RAIL_PROFILE,
     anchor: RAIL_ANCHOR,
@@ -188,8 +172,7 @@ impl MeshBuilder {
         self.triangles.len()
     }
 
-    /// Draws with whatever modes `draw` sets, then puts back the modes the builder had: a mode
-    /// set for one part never leaks into what is drawn after it.
+    /// Puts the modes back after `draw`: a mode set for one part never leaks into the next.
     pub(crate) fn keeping_modes<R>(&mut self, draw: impl FnOnce(&mut MeshBuilder) -> R) -> R {
         let indoors = self.indoors.clone();
         let coat = self.coat.clone();
@@ -209,8 +192,7 @@ impl MeshBuilder {
         drawn
     }
 
-    /// Draws with `outdoors` as given, then puts it back: cheaper than `keeping_modes` for a
-    /// face at a time.
+    /// Cheaper than `keeping_modes` for a face at a time.
     pub(crate) fn with_outdoors<R>(
         &mut self,
         outdoors: bool,
@@ -222,8 +204,7 @@ impl MeshBuilder {
         drawn
     }
 
-    /// Every mode off: nothing sorted indoors, coated, cut or fitted. What a builder drawn
-    /// whole is handed on with.
+    /// Every mode off: what a builder drawn whole is handed on with.
     pub fn clear_modes(&mut self) {
         self.indoors = None;
         self.coat = None;
@@ -246,8 +227,7 @@ impl MeshBuilder {
 
     /// A flat face through four corners in order round it, seen from the side `facing` points to.
     pub fn quad(&mut self, paint: usize, a: Vec3, b: Vec3, c: Vec3, d: Vec3, facing: Vec3) {
-        // A face brought in onto her shell follows it only at its corners: cut it small
-        // enough that her shell is all but straight from one corner to the next.
+        // Fitted only at its corners: cut small enough that her shell is all but straight between.
         let (mut across, mut along) = (1usize, 1usize);
         if self.fit.is_some() {
             across = ((b - a).length().max((c - d).length()) / FIT_STEP)
@@ -286,7 +266,6 @@ impl MeshBuilder {
         }
     }
 
-    /// The face `quad` is drawing, in the pieces its cuts make, each corner fitted.
     fn gridded(&mut self, paint: usize, a: Vec3, b: Vec3, c: Vec3, d: Vec3, facing: Vec3) {
         let wide = self.columns.len();
         let high = self.rows.len();
@@ -305,8 +284,7 @@ impl MeshBuilder {
                 self.moved.push(fitted != corner);
             }
         }
-        // A block of pieces none of whose corners the fit moved, side by side and sorted
-        // alike, is one quad through the block's outer corners, drawn once.
+        // Pieces the fit left unmoved, side by side and sorted alike, are drawn as one quad.
         self.runs.clear();
         for r in 0..high - 1 {
             self.cells.clear();
@@ -372,8 +350,7 @@ impl MeshBuilder {
         self.runs.clear();
     }
 
-    /// Whether the piece of the cut at a grid corner lies in the face's plane, no corner of
-    /// it fitted elsewhere, and how `flat` would draw it.
+    /// The piece at a grid corner as `flat` would draw it, if the fit moved none of its corners.
     fn plain(&self, at: usize, wide: usize, paint: usize, facing: Vec3) -> Option<Piece> {
         if self.moved[at]
             || self.moved[at + 1]
@@ -423,8 +400,7 @@ impl MeshBuilder {
         self.target(p.into).square(p.paint, p.normal, a, b, c, d);
     }
 
-    /// A cut along the dado rail of the room a wall looks into, where the rail crosses it:
-    /// the share of the way from a to d (upward) or from a to b it lies at, NaN for none.
+    /// Cuts the wall at its room's dado: the share a to d (upward) or a to b, NaN for none.
     fn cut_at_dado(
         &mut self,
         a: Vec3,
@@ -475,8 +451,7 @@ impl MeshBuilder {
         share
     }
 
-    /// The dado rail along the cut a share of the way up a wall `quad` drew, where its room's
-    /// lining has a rail and the wall stands a wall's height over it.
+    /// The dado rail along the cut, where the room's lining has one and the wall is high enough.
     fn rail_across(&mut self, paint: usize, q: [Vec3; 4], facing: Vec3, share: f32, upward: bool) {
         let [a, b, c, d] = q;
         let top = max4(a.y, b.y, c.y, d.y);
@@ -502,9 +477,7 @@ impl MeshBuilder {
         }
     }
 
-    /// A moulding run along a wall between two points: its section's profile swept between them,
-    /// each facet facing away from the anchor, its ends fanned shut from the anchor when capped.
-    /// Never cut at a dado itself.
+    /// The section swept from `from` to `to`, facets facing off its anchor; never cut at a dado.
     pub(crate) fn moulding(
         &mut self,
         paint: usize,
@@ -558,7 +531,7 @@ impl MeshBuilder {
         self.dado_rail = rail;
     }
 
-    /// A quad's corners as they are drawn, wound to be seen from the side `facing` points to.
+    /// A quad drawn uncut.
     fn flat(&mut self, paint: usize, a: Vec3, b: Vec3, c: Vec3, d: Vec3, facing: Vec3) {
         let mut normal = (b - a).cross(c - a);
         if normal.length_squared() < 1e-12 {
@@ -578,7 +551,6 @@ impl MeshBuilder {
         self.target(into).square(paint, normal, a, b, c, d);
     }
 
-    /// A triangle, seen from the side `facing` points to.
     pub fn triangle(&mut self, paint: usize, a: Vec3, b: Vec3, c: Vec3, facing: Vec3) {
         let mut normal = (b - a).cross(c - a);
         if normal.length_squared() < 1e-12 {
@@ -595,8 +567,7 @@ impl MeshBuilder {
         self.target(into).add_flat(paint, normal, a, b, c);
     }
 
-    /// A triangle of a curved skin, seen from the side its corners' normals point to: each
-    /// corner with its own normal (`n`) and its own place on the paint (`u`), in metres.
+    /// A curved skin's triangle, wound by its corners' normals; `u` their uvs in metres.
     pub fn curved(&mut self, paint: usize, p: [Vec3; 3], n: [Vec3; 3], u: [Vec2; 3]) {
         let [a, mut b, mut c] = p;
         let [na, mut nb, mut nc] = n;
@@ -625,8 +596,7 @@ impl MeshBuilder {
         self.target(into).add(paint, p, n, u);
     }
 
-    /// Where a triangle of a curved skin is sorted from: its middle, or, where that looks into
-    /// none of her cells, toward its highest corner if that looks into one.
+    /// Sorted from its middle, or toward its top corner where only that looks into her cells.
     fn looking(&self, a: Vec3, b: Vec3, c: Vec3, normal: Vec3) -> Vec3 {
         let middle = (a + b + c) / 3.0;
         let Some(indoors) = &self.indoors else {
@@ -650,9 +620,7 @@ impl MeshBuilder {
         }
     }
 
-    /// A triangle of a curved skin the dado rail of the room it looks into crosses, in the
-    /// pieces under the rail and over it, and the rail along the cut. False, drawing nothing,
-    /// where no rail crosses it.
+    /// Cut at its room's dado, with the rail; false, drawing nothing, where no rail crosses it.
     fn cut_curved(
         &mut self,
         paint: usize,
@@ -711,7 +679,6 @@ impl MeshBuilder {
         self.with_outdoors(false, |mesh| mesh.quad(back, a, b, c, d, -facing));
     }
 
-    /// A triangle seen from both sides, each in its own paint.
     pub fn sheet_triangle(
         &mut self,
         front: usize,
@@ -725,7 +692,6 @@ impl MeshBuilder {
         self.with_outdoors(false, |mesh| mesh.triangle(back, a, b, c, -facing));
     }
 
-    /// A box square to the axes, its top in one paint and the rest in another.
     pub(crate) fn box_topped(&mut self, paint: usize, top_paint: usize, low: Vec3, high: Vec3) {
         let centre = (low + high) * 0.5;
         let half = (high - low) * 0.5;
@@ -740,12 +706,12 @@ impl MeshBuilder {
         );
     }
 
-    /// A box square to the axes, all one paint (Unity's `Box(paint, low, high)`).
+    /// Unity's `Box(paint, low, high)`.
     pub fn cuboid(&mut self, paint: usize, low: Vec3, high: Vec3) {
         self.box_topped(paint, paint, low, high);
     }
 
-    /// A box about a centre, given half its extent along each of its three edges.
+    /// `right`, `up` and `forward` are half its extent along each edge.
     pub(crate) fn block_topped(
         &mut self,
         paint: usize,
@@ -774,7 +740,6 @@ impl MeshBuilder {
         self.block_topped(paint, paint, centre, right, up, forward);
     }
 
-    /// A bar of a square section from one point to another.
     pub fn bar(&mut self, paint: usize, from: Vec3, to: Vec3, thickness: f32) {
         let along = to - from;
         if along.length_squared() < 1e-10 {
@@ -797,8 +762,7 @@ impl MeshBuilder {
         );
     }
 
-    /// A round bar from one point to another, its sides smooth and its ends open: a rail, a
-    /// stanchion, a rung. Sorted indoors or out by its middle.
+    /// A round bar, smooth, its ends open, sorted indoors or out by its middle.
     pub(crate) fn rod(&mut self, paint: usize, from: Vec3, to: Vec3, thickness: f32, sides: usize) {
         let along = to - from;
         let length = along.length();
@@ -844,8 +808,7 @@ impl MeshBuilder {
         }
     }
 
-    /// An upright cylinder, its sides smooth and its top closed unless it is open: always this
-    /// builder's own. Its paint runs round it, a metre to a metre.
+    /// Always this builder's own; its paint runs round it, a metre to a metre.
     pub fn cylinder(
         &mut self,
         paint: usize,
@@ -893,9 +856,7 @@ impl MeshBuilder {
         }
     }
 
-    /// An upright cylinder's sides, drawn with the room it stands in: into `indoor` where most
-    /// of the air round it, at half its height, is indoors; else this builder's own, as
-    /// [`MeshBuilder::cylinder`] always is.
+    /// Its sides into `indoor` where most of the air round its middle is indoors.
     pub fn cylinder_where_it_stands(
         &mut self,
         paint: usize,
@@ -924,7 +885,7 @@ impl MeshBuilder {
         self.points.is_empty()
     }
 
-    /// Adds what another builder of as many paints gathered, as it is.
+    /// `other` must have as many paints.
     pub fn append(&mut self, other: &MeshBuilder) {
         let first = self.points.len() as u32;
         self.points.extend_from_slice(&other.points);
@@ -936,7 +897,6 @@ impl MeshBuilder {
         }
     }
 
-    /// Room made at once for what others hold, to be appended.
     pub(crate) fn reserve(&mut self, others: &[&MeshBuilder]) {
         let points: usize = others.iter().map(|o| o.points.len()).sum();
         self.points.reserve(points);
@@ -953,15 +913,14 @@ impl MeshBuilder {
         }
     }
 
-    /// Each corner's tangent from the `from`th on made again from its point and the tangent it
-    /// has: what a water's flow is carried in (ADR 0055).
+    /// Remakes each corner's tangent from the `from`th on: a water's flow rides in it (ADR 0055).
     pub(crate) fn retangent(&mut self, from: usize, mut tangent: impl FnMut(Vec3, Vec4) -> Vec4) {
         for at in from..self.points.len() {
             self.tangents[at] = tangent(self.points[at], self.tangents[at]);
         }
     }
 
-    /// Corners and triangles gathered.
+    /// (corners, triangles).
     pub fn counts(&self) -> (usize, usize) {
         (
             self.points.len(),
@@ -969,9 +928,7 @@ impl MeshBuilder {
         )
     }
 
-    /// A digest of everything gathered (FNV-1a over every corner's floats and each paint's
-    /// triangles), and how many corners and triangles: what a change made for speed leaves
-    /// as it was.
+    /// FNV-1a over every corner and triangle: what a change made for speed must leave as it was.
     pub fn digest(&self) -> String {
         let mut hash: u64 = 14695981039346656037;
         let mut mix = |bits: u32| {
@@ -1007,7 +964,6 @@ impl MeshBuilder {
         )
     }
 
-    /// Everything gathered as one mesh: its corners, and each paint's triangles over them.
     pub fn to_mesh(&self) -> (Vec<DrawVertex>, Vec<Vec<u32>>) {
         let vertices = (0..self.points.len()).map(|i| self.vertex(i)).collect();
         (vertices, self.triangles.clone())
@@ -1023,9 +979,7 @@ impl MeshBuilder {
         }
     }
 
-    /// What was gathered, cut into meshes of a stretch each (`along` of her length by `deck` of
-    /// her height), so the camera and lights draw only what they see. Stretches along her then up;
-    /// corners in first-use order, each paint's triangles in the order gathered.
+    /// Cut into stretches, along her then up, so the camera and lights draw only what they see.
     pub fn to_chunks(&self, along: f32, deck: f32) -> Vec<Chunk> {
         let paints = self.triangles.len();
         let mut numbered: std::collections::HashMap<(i32, i32), usize> = Default::default();
@@ -1057,7 +1011,6 @@ impl MeshBuilder {
         for (at, &s) in order.iter().enumerate() {
             rank[s] = at;
         }
-        // Each stretch's triangles, paint by paint, in the order gathered.
         let mut lists: Vec<Vec<Vec<usize>>> = vec![vec![Vec::new(); paints]; order.len()];
         for (paint, stretches) in stretch_of.iter().enumerate() {
             for (t, &s) in stretches.iter().enumerate() {
@@ -1111,8 +1064,7 @@ impl MeshBuilder {
         }
     }
 
-    /// The builder a face at a centre with a normal, its highest corner at a height, is
-    /// painted into, and the paint it takes there.
+    /// The builder a face goes into and its paint there; `top` its highest corner's y.
     fn sorted(&self, centre: Vec3, normal: Vec3, top: f32, paint: usize) -> (Target, usize) {
         let probe = centre + normal * PROBE;
         if let Some(indoors) = &self.indoors {
@@ -1132,8 +1084,7 @@ impl MeshBuilder {
         (Target::Own, paint)
     }
 
-    /// The two axes a flat face with this normal is laid out along on its paint: a floor's
-    /// along her and across her, a wall's along it and up.
+    /// A flat face's uv axes: a floor's along her and across, a wall's along it and up.
     fn layout(normal: Vec3) -> (Vec3, Vec3) {
         // Unity's x was starboard (the sim's z), its z her bow (the sim's x).
         let starboard = normal.z.abs();
@@ -1149,15 +1100,14 @@ impl MeshBuilder {
         (along, up)
     }
 
-    /// Three corners of a flat face, already wound, laid out on their paint (`layout`).
+    /// Already wound.
     fn add_flat(&mut self, paint: usize, normal: Vec3, a: Vec3, b: Vec3, c: Vec3) {
         let (along, up) = Self::layout(normal);
         let uv = |p: Vec3| Vec2::new(p.dot(along), p.dot(up));
         self.add(paint, [a, b, c], [normal; 3], [uv(a), uv(b), uv(c)]);
     }
 
-    /// A flat quad, already wound, as `add_flat` lays out a triangle: its two triangles share
-    /// the corners on their diagonal.
+    /// Already wound; its two triangles share the corners on their diagonal.
     fn square(&mut self, paint: usize, normal: Vec3, a: Vec3, b: Vec3, c: Vec3, d: Vec3) {
         let first = self.points.len() as u32;
         self.add_flat(paint, normal, a, b, c);
@@ -1170,8 +1120,7 @@ impl MeshBuilder {
         self.triangles[paint].extend_from_slice(&[first, first + 2, first + 3]);
     }
 
-    /// Three corners as they are: each its normal and its place, the tangent worked out from
-    /// the places.
+    /// Three corners as given, the tangent worked out from their uvs.
     fn add(&mut self, paint: usize, p: [Vec3; 3], n: [Vec3; 3], u: [Vec2; 3]) {
         let one = p[1] - p[0];
         let other = p[2] - p[0];
@@ -1205,8 +1154,7 @@ impl MeshBuilder {
     }
 }
 
-/// A face's cuts along an edge so long, in order, none within `SEAM_NEAR` of the one before
-/// it or of the edge's far end.
+/// Sorts the cuts, dropping any within `SEAM_NEAR` of the one before or of the far end.
 fn tidy(cuts: &mut Vec<f32>, length: f32) {
     cuts.sort_by(f32::total_cmp);
     let near = SEAM_NEAR / length.max(SEAM_NEAR);
@@ -1219,8 +1167,7 @@ fn tidy(cuts: &mut Vec<f32>, length: f32) {
     }
 }
 
-/// A corner's tangent: the way its paint runs, square to its normal, and which hand its
-/// other axis is on.
+/// The way the paint runs, square to the normal; w the hand of its other axis.
 fn tangent(normal: Vec3, along_u: Vec3, along_v: Vec3) -> Vec4 {
     let mut t = along_u - normal * normal.dot(along_u);
     if t.length_squared() < 1e-12 {
@@ -1338,8 +1285,7 @@ mod tests {
             Vec3::new(2.0, 0.0, 0.0),
             Vec3::Y,
         );
-        // 4 x 4 pieces: the three unmoved columns merge into one quad, the last column's
-        // four pieces are drawn one by one.
+        // 4 x 4 pieces: three unmoved columns merge into one quad, the last column's four not.
         assert_eq!(b.counts().1, 2 + 4 * 2);
         assert!(wound_toward(&b, 0, Vec3::Y));
         assert!(b.points.iter().all(|p| p.z <= 1.6 + 1e-6));

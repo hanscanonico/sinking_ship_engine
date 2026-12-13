@@ -1,6 +1,4 @@
-//! Her stairs, each built for one ramp to its own rise, run and width: treads within half a
-//! step of the ramp a body walks, stringers and handrails, all inside the ramp's rectangle.
-//! Also which blockers are a flight's side rails her body leaves out (`is_side_rail`).
+//! Her stairs, each built inside its ramp, treads within half a step of the slope a body walks.
 
 use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings};
@@ -21,29 +19,25 @@ pub(crate) const PLATE_TREAD: &str = "stair_plate_tread";
 pub(crate) const STEP_RISE: f64 = 0.2;
 pub const GOING: f64 = 0.28;
 
-/// A tread model's depth with its nosing, how much of a tread lies under the next, and how
-/// thick it is.
+/// With its nosing; LAP of it lies under the next.
 pub const TREAD_DEEP: f32 = 0.28;
 pub const LAP: f32 = 0.025;
 pub const TREAD_THICK: f32 = 0.04;
 
-/// How deep a stringer model is, plumb, from over the treads' nosings to under them: a plate
-/// of a ship's stair, not a wall down its side.
+/// Plumb, over the nosings to under them: a ship's stair plate, not a wall down its side.
 pub const STRINGER_DEEP: f32 = 0.25;
 
-/// How far in from the stair's edge its treads start, and its stanchions and rails stand.
+/// In from the stair's edge: where its treads start, and its stanchions and rails stand.
 pub(crate) const WEB: f32 = 0.06;
 pub(crate) const POST: f32 = 0.028;
 
-/// How high over the pitch line the two rails run, how far from each end of the run the first
-/// and last stanchions stand, and how far apart at the most.
+/// Rails over the pitch line; end stanchions in from each end of the run, at most so far apart.
 pub(crate) const MID_RAIL: f32 = 0.45;
 pub(crate) const TOP_RAIL: f32 = 0.90;
 pub(crate) const END_POST: f32 = 0.12;
 pub(crate) const POST_SPACING: f32 = 1.1;
 
-/// Her stairs dressed: for each ramp its treads (closed by risers where people live), a
-/// stringer up each side not shared with another ramp of its flight, stanchions and two rails.
+/// Risers only where people live; no stringer on a side shared with another ramp of its flight.
 pub fn dress(fittings: &mut Fittings) {
     let layout = fittings.layout();
     if !fittings.kit().has(TREAD) || !fittings.kit().has(PLATE_TREAD) {
@@ -219,8 +213,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// Whether a ramp's side — its far one across, or its near one — lies along another ramp of
-/// the same flight: one that runs beside it between the same two heights.
+/// Whether a ramp's side lies along another running beside it between the same two heights.
 pub fn shared(layout: &ShipLayout, ramp: &ShipRamp, far: bool) -> bool {
     let along_x = ramp.axis == RampAxis::X;
     let edge = match (along_x, far) {
@@ -268,22 +261,18 @@ pub fn shared(layout: &ShipLayout, ramp: &ShipRamp, far: bool) -> bool {
     false
 }
 
-/// A flight's side rail is no thicker than this, lies this near its ramp's side, and stands
-/// this far over the ramp's slope at its middle at the least and the most.
+/// A side rail's thickness, nearness to its ramp's side, and height over the slope at its middle.
 pub(crate) const RAIL_THICK: f64 = 0.15;
 pub(crate) const RAIL_NEAR: f64 = 0.15;
 pub(crate) const RAIL_OVER_LEAST: f64 = 0.6;
 pub(crate) const RAIL_OVER_MOST: f64 = 1.6;
 
-/// Whether a blocker is one of a flight's side rails: a thin box along a ramp's long side, its
-/// top a rail's height over the slope. The stair's own handrail stands there, so they are not
-/// drawn where her stairs are dressed; with no kit her body draws each as a rail (`SideRail`).
+/// Left out where her stairs are dressed (their handrail stands there); kitless, a `SideRail`.
 pub fn is_side_rail(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     rail_ramp(layout, blocker).is_some()
 }
 
-/// The ramp a flight's side rail (`is_side_rail`) stands beside, and how high its top stands
-/// over the ramp's slope at its middle; None for any other blocker.
+/// And its top's height over the slope at its middle.
 pub fn rail_ramp<'a>(layout: &'a ShipLayout, blocker: &ShipBlocker) -> Option<(&'a ShipRamp, f64)> {
     if blocker.shape != BlockerShape::Box {
         return None;
@@ -321,26 +310,20 @@ pub fn rail_ramp<'a>(layout: &'a ShipLayout, blocker: &ShipBlocker) -> Option<(&
     None
 }
 
-/// How thick a side rail's handrail and its stanchion are, and how far under the stair's slope
-/// the stanchion is footed: on the stringer, not standing on air over the treads' line.
+/// The stanchion is footed SIDE_FOOT under the slope: on the stringer, not on air.
 pub(crate) const SIDE_RAIL_BAR: f32 = 0.04;
 pub(crate) const SIDE_STANCHION: f32 = 0.035;
 pub(crate) const SIDE_FOOT: f32 = 0.1;
 
-/// One step of a flight's side rail, for her body drawn with no kit: a handrail along the
-/// slope, a mid rail and a stanchion, not the solid box the sim holds a body with (drawn so,
-/// every open stair had a white slab taller than a man down its side).
+/// Kitless, not the sim's solid box: drawn so, every open stair had a white slab down its side.
 #[derive(Clone, Copy, Debug)]
 pub struct SideRail {
-    /// The handrail's and the mid rail's ends, at the step's two ends along the ramp.
     pub top: [Vec3; 2],
     pub mid: [Vec3; 2],
-    /// The stanchion's foot and head.
     pub post: [Vec3; 2],
 }
 
 impl SideRail {
-    /// The rail a blocker stands for, if it is a flight's side rail (`rail_ramp`).
     pub fn of(layout: &ShipLayout, blocker: &ShipBlocker) -> Option<SideRail> {
         let (ramp, over) = rail_ramp(layout, blocker)?;
         let area = blocker.area;
@@ -374,7 +357,6 @@ impl SideRail {
         })
     }
 
-    /// Its handrail, mid rail and stanchion as rods, in the paint given.
     pub fn draw(&self, mesh: &mut MeshBuilder, paint: usize) {
         mesh.rod(paint, self.top[0], self.top[1], SIDE_RAIL_BAR, 8);
         mesh.rod(paint, self.mid[0], self.mid[1], SIDE_RAIL_BAR * 0.75, 6);

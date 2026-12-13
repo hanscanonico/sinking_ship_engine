@@ -1,6 +1,4 @@
-//! The air pockets a bot in the water knows of: cells it has seen holding trapped air over water,
-//! each with the spot a swimmer floats in it, kept until it sees one gone. Seen, never foreseen;
-//! nothing here rolls the bot's stream.
+//! The air pockets a swimming bot has seen, kept until it sees one gone; it rolls no stream.
 
 use crate::brawl_rules::BrawlRules;
 use crate::shared::Shared;
@@ -11,13 +9,11 @@ use crate::surfaces::Surfaces;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The air pockets a bot has seen from its eye, nothing between, as the pose its view hands it
-/// shows them.
 pub struct BotPockets {
     surfaces: Shared<Surfaces>,
     rules: Arc<BrawlRules>,
     eye: f64,
-    /// The pockets it knows, in the order it first saw them: their cells, and where in each a swimmer's feet float.
+    /// In the order first seen; `spots`: where in each a swimmer's feet float.
     cells: Vec<i32>,
     spots: Vec<Vec3>,
 }
@@ -33,7 +29,7 @@ impl BotPockets {
         }
     }
 
-    /// Looks round from a swimmer's feet under a pose: each pocket in sight it now knows, where it floats in it as near it as the cell allows; each it knew that it sees gone, it forgets.
+    /// Learns each pocket in sight and forgets each it knew that it sees gone.
     pub fn look(&mut self, feet: Vec3, pose: &Arc<ShipPose>) {
         let eye = feet + (Vec3::UP * self.eye);
         for cell in 0..pose.pockets.len() as i32 {
@@ -66,7 +62,7 @@ impl BotPockets {
         }
     }
 
-    /// The nearest spot of a pocket it knows that a swim of a reach from a point reaches — none it floats in already — or INF.
+    /// The nearest known pocket's spot within reach, not the one it floats in; or INF.
     pub fn nearest(&self, feet: Vec3, reach: f64, pose: &Arc<ShipPose>) -> Vec3 {
         let here = pose.cell_at(self.head(feet));
         let mut best = Vec3::INF;
@@ -82,7 +78,7 @@ impl BotPockets {
         best
     }
 
-    /// Where a body might float in a cell's pocket, as near feet as the cell's box holds it: Vec3.Inf for a cell with no pocket, too narrow for a body, or with no water over its floor to float on — or where that body's head would be out of the pocket's air.
+    /// Where a body floats in a cell's pocket nearest feet; INF if none fits with its head in air.
     fn spot(&self, cell: i32, feet: Vec3, pose: &ShipPose) -> Vec3 {
         if pose.pockets[cell as usize] <= 0.0 {
             return Vec3::INF;
@@ -109,8 +105,7 @@ impl BotPockets {
             return Vec3::INF;
         }
 
-        // Afloat as a crawler would be first: under a crawl space's roof, that is where it
-        // floats; anywhere else it stands taller and floats deeper.
+        // Afloat as a crawler first: under a crawl space's roof it stays so; elsewhere it floats deeper.
         let water = pose.water_height(at);
         at = at.with_y(water - self.rules.swim_depth_of_height(self.rules.crawl_height));
         let height = self.rules.height_at(&self.surfaces.borrow(), at);
@@ -122,7 +117,6 @@ impl BotPockets {
         }
     }
 
-    /// Where the head of a body with its feet at a point is, as tall as it stands there.
     fn head(&self, feet: Vec3) -> Vec3 {
         let height = self.rules.height_at(&self.surfaces.borrow(), feet);
         feet + (Vec3::UP * self.rules.head_height_height(height))

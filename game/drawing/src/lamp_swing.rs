@@ -1,39 +1,32 @@
-//! How her rooms' hanging lamps swing: a damped pendulum pulled toward the down felt where it
-//! hangs (`her_motion`), so a steady list leaves it plumb and a lurch sets it rocking. Stepped
-//! in fixed STEPs, the rest carried over, so the frame rate does not change the swing.
+//! Fixed STEPs, the rest carried over, so the frame rate does not change the swing.
 
 use crate::maths::GRAVITY;
 use glam::{Quat, Vec3};
 
-/// How hard the hang pulls back toward plumb (a pendulum of some 0.38 m), and how fast a swing
-/// dies, per second.
+/// Per second squared: a pendulum of some 0.38 m.
 pub(crate) const STIFFNESS: f32 = 26.0;
 pub const DAMPING: f32 = 1.4;
 
-/// Below this a swing, and how far it hangs off plumb, are still.
 pub(crate) const STILL: f32 = 2e-3;
 
-/// The step it is swung by, in seconds: a frame is stepped in as many as it holds, the rest
-/// carried to the next.
+/// Seconds.
 pub const STEP: f32 = 1.0 / 120.0;
 
-/// The longest a call steps it by, in seconds: a stall does not fling it.
+/// Seconds a call steps it by at most, so a stall does not fling it.
 pub(crate) const LONGEST: f32 = 0.5;
 
-/// How far a lamp is drawn tilted off her deckhead's square at the most, in degrees.
+/// Degrees off her deckhead's square.
 pub(crate) const MOST_TILT: f32 = 14.0;
 
-/// One pendulum: where it hangs and how fast that turns, in the space of the frame it hangs from.
+/// In the space of the frame it hangs from.
 #[derive(Clone, Copy, Debug)]
 pub struct LampSwing {
     hang: Vec3,
     swing: Vec3,
     resting: bool,
     started: bool,
-    /// Seconds given it not yet stepped: less than a STEP.
+    /// Less than a STEP.
     left: f32,
-    /// How hard its hang pulls back toward plumb, per second squared: STIFFNESS, or a
-    /// pendulum's of its length (`on_cord`).
     stiffness: f32,
 }
 
@@ -51,8 +44,7 @@ impl Default for LampSwing {
 }
 
 impl LampSwing {
-    /// One whose pivot is so far over its weight's middle (metres): it swings as a pendulum
-    /// that long, slower the longer it hangs.
+    /// `length` in metres from pivot to its weight's middle.
     pub(crate) fn on_cord(length: f32) -> LampSwing {
         LampSwing {
             stiffness: GRAVITY / length.max(0.05),
@@ -68,21 +60,16 @@ impl LampSwing {
         self.swing
     }
 
-    /// Whether it hangs still: nothing to turn till its down moves.
     pub fn resting(&self) -> bool {
         self.resting
     }
 
-    /// Steps it by so many seconds toward a down — the world's, in the frame it hangs from —;
-    /// false when it rests and has nothing new to show. The first down it is given it hangs at,
-    /// still.
+    /// False when it rests with nothing new to show; it hangs still at the first down given.
     pub fn step(&mut self, down: Vec3, seconds: f32) -> bool {
         self.step_felt(down.normalize_or_zero() * GRAVITY, seconds)
     }
 
-    /// Steps it by so many seconds under what pulls it where it hangs (m/s², in the frame it
-    /// hangs from: `HerMotion::felt`); false when it rests and has nothing new to show. The
-    /// first pull it is given it hangs plumb to, still.
+    /// `felt` in m/s² in the frame it hangs from (`HerMotion::felt`); as `step` otherwise.
     pub fn step_felt(&mut self, felt: Vec3, seconds: f32) -> bool {
         let pull = felt / GRAVITY;
         let down = pull.normalize_or_zero();
@@ -128,8 +115,6 @@ impl LampSwing {
         true
     }
 
-    /// The turn a lamp is drawn with, off the square of the frame it hangs from: from that
-    /// frame's down to its hang, no further than MOST_TILT.
     pub fn turn(&self) -> Quat {
         let turn = Quat::from_rotation_arc(Vec3::NEG_Y, self.hang);
         let (axis, angle) = turn.to_axis_angle();
@@ -145,7 +130,7 @@ impl LampSwing {
         }
     }
 
-    /// Hangs it still again at the next down it is given: a replay sought.
+    /// For a replay sought: hangs still at the next down given.
     pub fn reset(&mut self) {
         self.started = false;
         self.swing = Vec3::ZERO;

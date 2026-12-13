@@ -1,12 +1,10 @@
-//! Meshes as plain data, with no GPU: the vertex layouts, CPU meshes and glTF material factors
-//! that `shoal_asset` bakes and loads and `shoal_render` uploads and draws (it re-exports them).
+//! Meshes as plain data, no GPU: shared by `shoal_asset` and `shoal_render` (which re-exports).
 
 use std::mem::{offset_of, size_of};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3, Vec4};
 
-/// What a vertex attribute holds, as the shaders read it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AttrFormat {
     Float32x2 = 1,
@@ -17,7 +15,6 @@ pub enum AttrFormat {
     Unorm16x2 = 5,
 }
 
-/// One attribute of a vertex layout: its shader location, what it holds and its byte offset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct VertexAttr {
     pub location: u32,
@@ -41,14 +38,12 @@ pub struct Vertex {
     /// xyz tangent, w handedness (glTF convention).
     pub tangent: [f32; 4],
     pub uv: [f32; 2],
-    /// Its place on a picture baked for the mesh (glTF's `TEXCOORD_1`), 65535 to 1: v down,
-    /// (0, 0) the picture's top-left corner, which is where a mesh with none reads it.
+    /// glTF's `TEXCOORD_1`, 65535 to 1, v down; (0, 0), the top-left, for a mesh with none.
     pub uv1: [u16; 2],
 }
 
 impl Vertex {
-    /// The layout as the shaders read it (`shoal_render::VertexLayout` is held to it). `uv1` is
-    /// location 6: a skinned vertex's joints and weights keep 4 and 5.
+    /// `uv1` is location 6: a skinned vertex's joints and weights keep 4 and 5.
     pub const ATTRIBUTES: [VertexAttr; 5] = [
         attr(0, AttrFormat::Float32x3, offset_of!(Vertex, pos)),
         attr(1, AttrFormat::Float32x3, offset_of!(Vertex, normal)),
@@ -58,18 +53,16 @@ impl Vertex {
     ];
     pub const SIZE: usize = size_of::<Vertex>();
 
-    /// A second UV as `uv1` holds it: each of 0 to 1 onto 0 to 65535, kept within them (NaN 0).
+    /// 0 to 1 onto 0 to 65535, clamped; NaN gives 0.
     pub fn uv1_from(uv: [f32; 2]) -> [u16; 2] {
         uv.map(|c| (c.clamp(0.0, 1.0) * 65535.0).round() as u16)
     }
 
-    /// `uv1` as the shaders read it, each of 0 to 1.
     pub fn uv1_f32(&self) -> [f32; 2] {
         self.uv1.map(|c| f32::from(c) / 65535.0)
     }
 }
 
-/// A vertex with four joint weights, for skinned meshes.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable, Default)]
 pub struct SkinnedVertex {
@@ -95,8 +88,7 @@ impl SkinnedVertex {
     pub const SIZE: usize = size_of::<SkinnedVertex>();
 }
 
-/// A glTF metallic-roughness material's factors and UV transform, without its textures: what
-/// the asset cache keeps of a material (`shoal_render::MaterialDesc` is made from it).
+/// Without textures: what the asset cache keeps of a material.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MaterialFactors {
     pub base_color: Vec4,
@@ -136,7 +128,7 @@ pub struct MeshData {
 }
 
 impl MeshData {
-    /// Fill tangents from positions, normals and UVs (per-triangle accumulation, Gram-Schmidt).
+    /// Per-triangle accumulation, then Gram-Schmidt.
     pub fn compute_tangents(&mut self) {
         let n = self.vertices.len();
         let mut tan = vec![Vec3::ZERO; n];
@@ -194,7 +186,7 @@ impl MeshData {
         (self.vertices.len() - 1) as u32
     }
 
-    /// An axis-aligned box centred on the origin; UVs in metres so tiling textures keep scale.
+    /// Centred on the origin; UVs in metres so tiling textures keep scale.
     pub fn cuboid(size: Vec3) -> Self {
         let h = size * 0.5;
         let mut m = MeshData::default();
@@ -222,7 +214,6 @@ impl MeshData {
         m
     }
 
-    /// A UV sphere.
     pub fn sphere(radius: f32, rings: u32, segments: u32) -> Self {
         let mut m = MeshData::default();
         for r in 0..=rings {
@@ -247,7 +238,7 @@ impl MeshData {
         m
     }
 
-    /// A flat square in XZ facing +Y, UVs in units of `uv_size` metres.
+    /// In XZ facing +Y, UVs in units of `uv_size` metres.
     pub fn plane(size: f32, uv_size: f32) -> Self {
         let mut m = MeshData::default();
         let h = size * 0.5;
@@ -308,8 +299,7 @@ mod tests {
         assert_eq!(SkinnedVertex::ATTRIBUTES[5].offset, Vertex::SIZE);
     }
 
-    /// The second UV sits after the first, at location 6; no two attributes share a location
-    /// or overlap, and the skin's keep 4 and 5.
+    /// No two attributes share a location or overlap, and the skin's keep 4 and 5.
     #[test]
     fn the_second_uv_is_location_six_after_the_first() {
         let uv1 = Vertex::ATTRIBUTES[4];

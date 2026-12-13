@@ -1,6 +1,4 @@
-//! Where the sea meets a hull (ADR 0048, 0066): the frame group's bindings 34 to 36
-//! (`sea_contact.wgsl`), the sea's level, cascades and [`HullAfloat`], and its displacement
-//! cascades. Wet plating (`Wet::sea`) reads the live sea there; the sea foams round the hull.
+//! Where the sea meets a hull: frame bindings 34 to 36, `sea_contact.wgsl` (ADR 0048, 0066).
 
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
@@ -8,32 +6,24 @@ use glam::Mat4;
 use crate::ocean::OceanSettings;
 use crate::ocean_spectrum::{CASCADES, PATCHES, SIZE};
 
-/// Stations the hull's plan is given at, evenly from its aft end to its fore end.
+/// Evenly from her aft end to her fore end.
 pub const HULL_STATIONS: usize = 32;
-/// The most moments of the hull's past the sea remembers.
 pub const HULL_PAST: usize = 8;
 
-/// A hull afloat as the sea meets it, given each frame (`Renderer::set_hull_afloat`): one hull
-/// (ADR 0066). Its own space: x along it, y up, z across it, its middle line at z = 0.
+/// One hull (ADR 0066), in her space: x along, y up, z across, middle line at z = 0.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HullAfloat {
-    /// The world to the hull's space, this frame.
     pub to_hull: Mat4,
-    /// Its ends, along x: the stations run evenly between them.
     pub aft: f32,
     pub fore: f32,
-    /// Per station: how far out its side stands at its waterline (0 where it has none), its
-    /// sheer and its keel (its y).
+    /// Per station, at her waterline; 0 where she has none.
     pub half_breadth: [f32; HULL_STATIONS],
     pub sheer: [f32; HULL_STATIONS],
     pub keel: [f32; HULL_STATIONS],
-    /// A world point of the hull now to where it was `span` seconds ago: how it moves through
-    /// the water (settling, heel and trim changing, drift). Identity for none.
+    /// A world point of her now to where it was `span` seconds ago; identity for none.
     pub moved: Mat4,
     pub span: f32,
-    /// Its past, youngest first (at most HULL_PAST, more left out): an age in seconds, and a
-    /// world point of it now to where it stood that long ago. None: wet only where the sea
-    /// stands now.
+    /// Youngest first, at most HULL_PAST: age in seconds, a world point now to where it stood then.
     pub past: Vec<(f32, Mat4)>,
 }
 
@@ -60,8 +50,7 @@ fn packed(values: &[f32; HULL_STATIONS]) -> [[f32; 4]; HULL_STATIONS / 4] {
     out
 }
 
-/// The uniform for a frame: the sea drawn (or none: its mean level 0, nothing read off the
-/// cascades) and the hull afloat in it (or none).
+/// No sea: its mean level 0, nothing read off the cascades.
 pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) -> SeaContactU {
     let (level, drawn, height) = match sea {
         Some(o) => (o.sea_level, 1.0, o.spectrum().significant_height),
@@ -92,14 +81,13 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
     u.keel = packed(&h.keel);
     u.moved = h.moved.to_cols_array_2d();
     for (k, (age, m)) in h.past.iter().take(past).enumerate() {
-        // The world height of the point that long ago: the matrix's second row.
+        // The second row: the world height of the point that long ago.
         u.past_y[k] = m.row(1).into();
         u.past_age[k / 4][k % 4] = age.max(0.0);
     }
     u
 }
 
-/// The uniform's buffer.
 pub(crate) struct SeaContactGpu {
     pub uniform: wgpu::Buffer,
 }
@@ -177,8 +165,6 @@ mod tests {
         assert_eq!(u.to_hull[3][0], 1.0);
     }
 
-    /// The uniform as sea_contact.wgsl lays out its `SeaContact` (naga's layout) and as the
-    /// renderer writes it.
     #[test]
     fn the_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;

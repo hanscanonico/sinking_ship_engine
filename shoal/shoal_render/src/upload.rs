@@ -1,5 +1,4 @@
-//! Uploads of data prepared offline (by `shoal_asset::bake`): meshes from borrowed slices and
-//! textures whose mip chains, block-compressed or not, are already made.
+//! Uploads of data baked offline (`shoal_asset::bake`): meshes, and textures with their mips.
 
 use glam::Vec4;
 use wgpu::util::DeviceExt;
@@ -13,9 +12,7 @@ use crate::{
 /// Every mesh buffer can be written again (`update_mesh`).
 const MESH_USAGE: wgpu::BufferUsages = wgpu::BufferUsages::COPY_DST;
 
-/// What was added to a renderer between [`Renderer::record_added`] and
-/// [`Renderer::take_added`], less what was removed meanwhile: to free together
-/// ([`Renderer::free_added`]), as a ship's dressing is when another is dressed.
+/// Added between `record_added` and `take_added`, to free together as a ship's dressing is.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Added {
     pub meshes: Vec<MeshHandle>,
@@ -23,14 +20,13 @@ pub struct Added {
     pub textures: Vec<TextureHandle>,
 }
 
-/// GPU block-compressed texture formats (4x4 blocks of 16 bytes).
+/// 4x4 blocks of 16 bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BcFormat {
-    /// RGBA, linear data (ORM).
+    /// Linear data (ORM).
     Bc7Unorm,
-    /// RGBA, sRGB colour (base colour).
     Bc7Srgb,
-    /// Two channels (normal map XY); sampling gives (x, y, 0, 1) and the shader rebuilds Z.
+    /// Normal map XY; the shader rebuilds Z.
     Bc5Unorm,
 }
 
@@ -44,9 +40,7 @@ impl BcFormat {
     }
 }
 
-/// A mesh's parts with their levels of detail made (ADR 0051, 0085): the slow half of
-/// [`Renderer::add_mesh_parts`], which [`MeshLevels::of`] does on any thread, leaving the
-/// window's only the upload ([`Renderer::add_mesh_parts_made`]).
+/// [`Renderer::add_mesh_parts`]'s slow half (ADR 0051, 0085), made on any thread.
 #[derive(Debug, PartialEq)]
 pub struct MeshLevels {
     making: lod::Making,
@@ -57,21 +51,17 @@ pub struct MeshLevels {
 }
 
 impl MeshLevels {
-    /// The levels of one set of corners and several index lists over it, as a renderer making
-    /// `making` ([`Renderer::lod_making`]) makes them in [`Renderer::add_mesh_parts`]: each
-    /// part's borders kept. On the calling thread, one part after another.
+    /// As [`Renderer::add_mesh_parts`] makes them, each part's borders kept; on this thread.
     pub fn of(vertices: &[Vertex], parts: &[&[u32]], making: lod::Making) -> MeshLevels {
         levels(vertices, parts, making, true, None)
     }
 
-    /// The levels of a mesh of its own, as [`Renderer::add_mesh_slices`] makes them: its
-    /// borders free, since nothing meets them.
+    /// As [`Renderer::add_mesh_slices`] makes them: borders free, since nothing meets them.
     pub fn of_one(vertices: &[Vertex], indices: &[u32], making: lod::Making) -> MeshLevels {
         levels(vertices, &[indices], making, false, None)
     }
 
-    /// Whether these are the levels a renderer making `making` would make of these corners and
-    /// parts, their borders `locked` or not, as far as their counts tell.
+    /// As far as the counts tell.
     fn fits(
         &self,
         vertices: &[Vertex],
@@ -91,9 +81,7 @@ impl MeshLevels {
     }
 }
 
-/// Each part's sphere and two chains (ADR 0051): the camera's, and the depth-only passes' over
-/// its corners welded by position (none where that is the camera's LOD0 again, or levels are
-/// off). Made side by side on `jobs` when given and there is anything to make.
+/// Each part's sphere and two chains (ADR 0051): the camera's, and depth's over welded corners.
 fn levels(
     vertices: &[Vertex],
     parts: &[&[u32]],
@@ -130,8 +118,7 @@ fn levels(
 }
 
 impl Renderer {
-    /// Whether the device takes BC textures ([`Renderer::add_texture_bc`]); without it, decode
-    /// to RGBA8 and use [`Renderer::add_texture_rgba8_mips`].
+    /// Without it, decode to RGBA8 and use [`Renderer::add_texture_rgba8_mips`].
     pub fn supports_bc(&self) -> bool {
         self.ctx
             .device
@@ -139,8 +126,7 @@ impl Renderer {
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
     }
 
-    /// What is made of a mesh's indices as it is added (ADR 0051): what [`MeshLevels::of`] is
-    /// asked for, to make them as this renderer would.
+    /// What [`MeshLevels::of`] is asked for, to make levels as this renderer would (ADR 0051).
     pub fn lod_making(&self) -> lod::Making {
         lod::Making {
             levels: self.lod_levels,
@@ -148,23 +134,17 @@ impl Renderer {
         }
     }
 
-    /// Upload a mesh from borrowed slices (e.g. straight out of a baked file): into the mesh
-    /// pool (ADR 0047), or buffers of its own when the pool is off or the mesh is empty. Its
-    /// levels of detail are made from it (ADR 0051), their indices after its own.
+    /// Into the mesh pool (ADR 0047), or buffers of its own when the pool is off or it is empty.
     pub fn add_mesh_slices(&mut self, vertices: &[Vertex], indices: &[u32]) -> MeshHandle {
         self.add_parts(vertices, &[indices], false)[0]
     }
 
-    /// Upload one set of corners and several index lists over it (a ship's stretch, a list per
-    /// paint), a handle to each, culled by the corners it uses. Each part's LODs are made side by
-    /// side on the pool (ADR 0051) with its borders kept, since the next stretch meets them.
+    /// A handle per part; each part's borders kept, since the next stretch meets them (ADR 0051).
     pub fn add_mesh_parts(&mut self, vertices: &[Vertex], parts: &[&[u32]]) -> Vec<MeshHandle> {
         self.add_parts(vertices, parts, true)
     }
 
-    /// [`Renderer::add_mesh_parts`] of parts whose levels are made already ([`MeshLevels::of`]
-    /// these very corners and parts): the upload alone. Levels made otherwise than this
-    /// renderer makes them now are made again here.
+    /// Levels made otherwise than this renderer makes them now are made again here.
     pub fn add_mesh_parts_made(
         &mut self,
         vertices: &[Vertex],
@@ -178,9 +158,7 @@ impl Renderer {
         }
     }
 
-    /// [`Renderer::add_mesh_slices`] of a mesh whose levels are made already
-    /// ([`MeshLevels::of_one`] these very corners and indices): the upload alone. Levels made
-    /// otherwise than this renderer makes them now are made again here.
+    /// Levels made otherwise than this renderer makes them now are made again here.
     pub fn add_mesh_slices_made(
         &mut self,
         vertices: &[Vertex],
@@ -194,7 +172,6 @@ impl Renderer {
         }
     }
 
-    /// `add_mesh_parts`, the parts' borders locked in their coarser levels or not.
     fn add_parts(
         &mut self,
         vertices: &[Vertex],
@@ -205,7 +182,6 @@ impl Renderer {
         self.add_levels(vertices, parts, &made)
     }
 
-    /// The parts uploaded with their levels as made.
     fn add_levels(
         &mut self,
         vertices: &[Vertex],
@@ -213,8 +189,7 @@ impl Renderer {
         levels: &MeshLevels,
     ) -> Vec<MeshHandle> {
         let (bounds, made) = (&levels.bounds, &levels.made);
-        // The index list laid out: every part's LOD0, then each part's coarser levels, then
-        // each part's depth chain (where it is not its LOD0 alone); where each level starts.
+        // Every part's LOD0, then each part's coarser levels, then each part's depth chain.
         let mut all: Vec<u32> = Vec::new();
         let mut at: Vec<[[u32; lod::MAX_LEVELS]; 2]> = vec![[[0; lod::MAX_LEVELS]; 2]; parts.len()];
         let lay = |all: &mut Vec<u32>, at: &mut u32, indices: &[u32]| {
@@ -271,8 +246,7 @@ impl Renderer {
         handles
     }
 
-    /// Buffers for `users` meshes over these corners and indices: a place in the pool when it
-    /// is on and they are not empty, else buffers of their own; and the place taken.
+    /// A place in the pool when it is on and they are not empty, else buffers of their own.
     fn mesh_buffers(
         &mut self,
         vertices: &[Vertex],
@@ -320,14 +294,11 @@ impl Renderer {
         )
     }
 
-    /// Rewrite a mesh's corners, indices and bounds: in place while they fit, else into new
-    /// buffers with room to grow (ADR 0016). A part of `add_mesh_parts` takes buffers of its own,
-    /// leaving its fellows. Panics for a mesh removed.
+    /// In place while it fits, else new buffers with room to grow (ADR 0016); panics if removed.
     pub fn update_mesh(&mut self, mesh: MeshHandle, data: &MeshData) {
         self.update_mesh_slices(mesh, &data.vertices, &data.indices);
     }
 
-    /// [`Renderer::update_mesh`] from borrowed slices.
     pub fn update_mesh_slices(&mut self, mesh: MeshHandle, vertices: &[Vertex], indices: &[u32]) {
         let device = &self.ctx.device;
         let queue = &self.ctx.queue;
@@ -347,8 +318,7 @@ impl Renderer {
                 mapped_at_creation: false,
             })
         };
-        // A pooled mesh rewritten leaves its place in the pool (its room is shared, so it gets
-        // buffers of its own just below).
+        // A pooled mesh leaves the pool; its room is shared, so it gets buffers of its own below.
         if let Some((taken, _)) = slot.pooled.take() {
             self.tables.mesh_pool.release(taken);
         }
@@ -380,29 +350,24 @@ impl Renderer {
         slot.depth = slot.chain;
     }
 
-    /// Free a mesh: its buffers go once nothing holds them (the GPU done with its frames, the other
-    /// `add_mesh_parts` parts removed). Its handle goes stale (an item drawing it is skipped, a
-    /// debug panic) and its slot is reused under a new generation. A second removal does nothing.
+    /// Buffers go once nothing holds them; the handle goes stale; a second removal does nothing.
     pub fn remove_mesh(&mut self, mesh: MeshHandle) {
         if let Some(MeshSlot {
             pooled: Some((taken, _)),
             ..
         }) = self.tables.meshes.remove(mesh.key())
         {
-            // Its place in the pool is taken again once its last part goes; the frames already
-            // submitted that drew it are done before anything written there next.
+            // Frames already submitted that drew it finish before anything is written there next.
             self.tables.mesh_pool.release(taken);
         }
     }
 
-    /// Free a material, as [`Renderer::remove_mesh`] frees a mesh. Its textures stay.
+    /// Its textures stay.
     pub fn remove_material(&mut self, material: MaterialHandle) {
         self.tables.materials.remove(material.key());
     }
 
-    /// Free a texture, as [`Renderer::remove_mesh`] frees a mesh: the materials made with it
-    /// keep it until they are removed too; sprites of it are no longer drawn. The renderer's
-    /// own defaults cannot be removed.
+    /// Materials made with it keep it until removed too; the renderer's defaults cannot go.
     pub fn remove_texture(&mut self, texture: TextureHandle) {
         let own = [
             self.tables.default_white,
@@ -418,15 +383,14 @@ impl Renderer {
         }
     }
 
-    /// Starts noting every mesh, material and texture added (a recording already going starts
-    /// again; recordings do not nest).
+    /// A recording already going starts again: recordings do not nest.
     pub fn record_added(&mut self) {
         self.tables.meshes.record();
         self.tables.materials.record();
         self.tables.textures.record();
     }
 
-    /// What was added since [`Renderer::record_added`] and is still held; the recording stops.
+    /// What is still held; the recording stops.
     pub fn take_added(&mut self) -> Added {
         Added {
             meshes: self
@@ -453,7 +417,7 @@ impl Renderer {
         }
     }
 
-    /// Frees all of a recording. What its owner removed itself since is stale and left be.
+    /// What its owner removed itself since is stale and left be.
     pub fn free_added(&mut self, added: &Added) {
         for &mesh in &added.meshes {
             self.remove_mesh(mesh);
@@ -466,8 +430,7 @@ impl Renderer {
         }
     }
 
-    /// How many meshes, materials and textures are held (the renderer's three default textures
-    /// among them): for a game to see what it leaks.
+    /// The three default textures among them: for a game to see what it leaks.
     pub fn held(&self) -> (usize, usize, usize) {
         (
             self.tables.meshes.count(),
@@ -494,8 +457,7 @@ impl Renderer {
             .unwrap_or_else(|| panic!("{material:?} was removed"))
     }
 
-    /// Upload an RGBA8 texture with its mip chain made beforehand: `mips[0]` is
-    /// `width` x `height`, each next level half the size (rounded down, at least 1).
+    /// `mips[0]` is `width` x `height`, each next level half (rounded down, at least 1).
     pub fn add_texture_rgba8_mips(
         &mut self,
         width: u32,
@@ -511,9 +473,7 @@ impl Renderer {
         self.upload_levels(format, width, height, mips, 1, 4)
     }
 
-    /// Upload a block-compressed texture with its mip chain: `mips[i]` holds the 4x4 blocks
-    /// of level i (levels under 4 pixels still take one whole block). `width` and `height`
-    /// must be multiples of 4. Needs [`Renderer::supports_bc`].
+    /// Levels under 4 pixels still take a whole block; needs [`Renderer::supports_bc`].
     pub fn add_texture_bc(
         &mut self,
         format: BcFormat,
@@ -590,7 +550,7 @@ impl Renderer {
         self.add_mesh_slices(&mesh.vertices, &mesh.indices)
     }
 
-    /// Upload an RGBA8 image with a full mip chain made on the CPU (gamma-correct when `srgb`).
+    /// Mips made on the CPU, gamma-correct when `srgb`.
     pub fn add_texture_rgba8(
         &mut self,
         width: u32,
@@ -646,15 +606,12 @@ impl Renderer {
         TextureHandle::of(self.tables.textures.insert(GpuTexture { view }))
     }
 
-    /// A mesh's bounding sphere in its own space: centre (xyz) and radius (w).
-    /// Panics for a mesh removed.
+    /// Centre (xyz) and radius (w), in its own space.
     pub fn mesh_sphere(&self, mesh: MeshHandle) -> Vec4 {
         self.mesh_slot(mesh).bounds
     }
 
-    /// A mesh's levels of detail (ADR 0051), LOD0 first, of the camera's chain or (`depth`) the
-    /// depth-only passes': each one's triangles, the corners they use, and how far it strays
-    /// from LOD0 (metres, in the mesh's own space). Panics for a mesh removed.
+    /// LOD0 first (ADR 0051): triangles, corners used, error from LOD0 (metres, own space).
     pub fn mesh_levels(&self, mesh: MeshHandle, depth: bool) -> Vec<(u32, u32, f32)> {
         let slot = self.mesh_slot(mesh);
         let chain = if depth { &slot.depth } else { &slot.chain };
@@ -684,7 +641,7 @@ fn linear_to_srgb(c: f32) -> u8 {
     (s * 255.0 + 0.5) as u8
 }
 
-/// Box-filtered mip chain; colour channels averaged in linear light when `srgb`.
+/// Box-filtered; colour averaged in linear light when `srgb`.
 fn mip_chain(width: u32, height: u32, rgba: &[u8], srgb: bool) -> Vec<(u32, u32, Vec<u8>)> {
     let lut: Vec<f32> = (0..=255u8).map(srgb_to_linear).collect();
     let mut out = vec![(width, height, rgba.to_vec())];
@@ -736,7 +693,6 @@ mod tests {
         let m = mip_chain(8, 4, &[200; 8 * 4 * 4], true);
         assert_eq!(m.len(), 4);
         assert_eq!((m[3].0, m[3].1), (1, 1));
-        // A flat image stays the same colour at every level.
         assert!(m
             .iter()
             .all(|(_, _, d)| d.iter().all(|&v| (v as i32 - 200).abs() <= 1)));

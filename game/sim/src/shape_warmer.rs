@@ -1,6 +1,4 @@
-//! Builds her shapes into the match's ShapeStock ahead of any reader, so the tick she breaks or
-//! turns does not build tens of thousands of plates in one frame. Nothing depends on it having
-//! run. `Ahead` runs before she is shown; `Rest` into a stock aside, on any thread, during play.
+//! Her shapes built ahead, so a tick she breaks or turns builds no plates; nothing needs it run.
 
 use crate::ai::bot_floors::{BotFloors, FrameKit, WalkKit};
 use crate::ai::bot_input_source::BotInputSource;
@@ -21,16 +19,14 @@ use crate::surfaces::Surfaces;
 use indexmap::{IndexMap, IndexSet};
 use std::sync::Arc;
 
-/// Asked between shapes, whether to end a warm early (C#'s `Func<bool>? stop`).
+/// Asked between shapes (C#'s `Func<bool>? stop`).
 pub type Stop<'a> = Option<&'a dyn Fn() -> bool>;
 
 fn stopped(stop: Stop<'_>) -> bool {
     stop.is_some_and(|stop| stop())
 }
 
-/// The shapes of a match `ahead` left to warm, built into a stock set aside, on any one thread
-/// during play, reading only what never changes once she is made. `take_in` then keeps them in
-/// her stock before her step of tick `by`.
+/// What `ahead` left, built aside on any thread during play; `take_in` before her step of `by`.
 pub struct Rest {
     made: Made,
     bots: bool,
@@ -70,13 +66,12 @@ impl Rest {
         }
     }
 
-    /// The tick her stock must take the rest in before she steps: nothing of it is asked for sooner. Ahead built what the timeline has her ask for before its last tick; a shape first asked for between two of the poses read is met at the second, Stride ticks on at most; and her bots decide a beat ahead.
+    /// Nothing of the rest is asked for sooner, Stride ticks and a bot's beat allowed for.
     pub fn by(&self) -> i32 {
         self.by
     }
 
-    /// Warms the rest into its own stock, once; stop, asked between shapes, ends it early. Returns how many shapes it built.
-    /// C# defaults: stop = null.
+    /// Once; returns how many shapes it built.
     pub fn warm(&self, stop: Stop<'_>) -> i32 {
         let made = &self.made;
         let like = ShapeStock::deck_of(&self.aside, &made.ship, &made.grid);
@@ -106,22 +101,20 @@ impl Rest {
         kit.built
     }
 
-    /// Keeps what Warm built in her stock (ShapeStock.TakeIn), once it is done: on the thread asking her stock, with nothing else reading it. Returns how many shapes it kept.
+    /// On the thread asking her stock, nothing else reading it; returns how many shapes it kept.
     pub fn take_in(&self) -> i32 {
         self.into.take_in(&self.aside)
     }
 }
 
 impl Drop for Rest {
-    /// What it built and her stock never took in is let go of (ShapeStock::let_go): a match
-    /// left before then would else keep it.
+    /// A match left before take_in would else keep what was built (ShapeStock::let_go).
     fn drop(&mut self) {
         self.aside.let_go();
     }
 }
 
-/// How a piece of her stands on a tick the warmer reads: the frame it is turned onto and, while
-/// turned, how far each watertight door of it is shut (none on her decks' frame).
+/// Its frame and, while turned, how far each watertight door is shut.
 #[derive(PartialEq)]
 struct Stood {
     piece: i32,
@@ -129,8 +122,7 @@ struct Stood {
     shut: Vec<f64>,
 }
 
-/// What of a match a warmer builds from, none of it changed once she is made: her layout and
-/// timeline, the brawl rules, the sea and the grid.
+/// None of it changes once she is made.
 #[derive(Clone)]
 struct Made {
     ship: Arc<ShipLayout>,
@@ -140,7 +132,6 @@ struct Made {
     grid: Arc<IndexRules>,
 }
 
-/// What a warmer builds with: her pieces over a stock, and the bots' own when it builds theirs.
 struct Kit {
     schedule: Arc<SinkSchedule>,
     rules: Arc<BrawlRules>,
@@ -148,9 +139,7 @@ struct Kit {
     grid: Arc<IndexRules>,
     pieces: Pieces,
     bots: Option<Pieces>,
-    /// The pieces of her it has met standing.
     stood: IndexSet<i32>,
-    /// How many shapes it built: a piece's, or a frame's.
     pub built: i32,
 }
 
@@ -190,7 +179,7 @@ impl Kit {
         }
     }
 
-    /// What making the match asks for next: with bots, the bots' walk graph of her decks, which they stand on from the first tick; and her data's hash. Into the match's own stock, which it reads (BotInputSource.DecksGraph). False when stop ended it.
+    /// The bots' decks graph (BotInputSource.DecksGraph) and her data hash; false when stopped.
     pub fn for_making(&self, config: &Arc<MatchConfig>, stop: Stop<'_>) -> bool {
         if self.bots.is_some() {
             if stopped(stop) {
@@ -210,7 +199,7 @@ impl Kit {
         true
     }
 
-    /// Reads her timeline to tick to, a pose every Stride ticks and each tick of a stride she stands otherwise after (a brief frame is met too), and builds what it first meets from tick from on: each piece first standing, each frame one turns onto, its doors at rest. False when stop ended it.
+    /// A pose every Stride ticks, and each tick she stands otherwise after; false when stopped.
     pub fn walk(&mut self, from: i32, to: i32, stop: Stop<'_>) -> bool {
         let mut ups: IndexMap<i32, i32> = IndexMap::new();
         ups.insert(0, Up::Deck as i32);
@@ -249,7 +238,7 @@ impl Kit {
         true
     }
 
-    /// How each piece of her stands on a tick, in the pose's order: the frame it is turned onto, after the frames `ups` has her pieces on a tick before (kept up to date), and how far each door of it is shut while it is turned.
+    /// `ups`: each piece's frame on a tick before, kept up to date.
     fn read(&mut self, tick: i32, ups: &mut IndexMap<i32, i32>) -> Option<Vec<Stood>> {
         let keep = self.rules.brace_holds_to;
         let pose = self.schedule.placed_at(tick)?;
@@ -274,7 +263,7 @@ impl Kit {
         Some(stood)
     }
 
-    /// Builds what a tick read is first met with, where `build` (a tick this walk builds from): each piece first standing, and each frame a piece is turned onto with its doors at rest, a frame of its own for each way they stand (a door that fails or jams there has its frame built again: Faces).
+    /// A frame for each way its doors stand; a door failing there rebuilds it (Faces).
     fn meet(&mut self, stood: &[Stood], build: bool, seen: &mut IndexSet<String>) {
         for at in stood {
             if at.piece != 0 && self.stood.insert(at.piece) && build {
@@ -294,7 +283,7 @@ impl Kit {
         }
     }
 
-    /// Builds each piece of hers the timeline was never read standing at — one that stands for less than Stride ticks —, as a whole warm builds every piece of her.
+    /// Pieces standing for less than Stride ticks, never read.
     pub fn unmet(&mut self, stop: Stop<'_>) {
         for piece in 1..self.schedule.piece_count() {
             if stopped(stop) {
@@ -307,8 +296,7 @@ impl Kit {
         }
     }
 
-    /// A piece's shapes (Pieces.Faces), and with bots their faces of it and its decks' walk
-    /// graph, a copy of the one every bot's floors copy (BotFloors::like_in), built here too.
+    /// With bots, also the walk graph every bot's floors copy (BotFloors::like_in).
     fn warm_piece(&mut self, piece: i32) {
         self.pieces.faces(piece);
         self.built += 1;
@@ -337,8 +325,7 @@ impl Kit {
         }
     }
 
-    /// A frame of a piece's with each door so far shut (Faces.StockFrame), and with bots their
-    /// own of it and its walk graph, a copy of the one every bot's floors copy, as for a piece.
+    /// Faces.StockFrame; with bots, also their walk graph, as for a piece.
     fn warm_frame(&mut self, piece: i32, up: i32, shut: &[f64]) {
         self.pieces.faces(piece).borrow().stock_frame(up, shut);
         self.built += 1;
@@ -371,18 +358,14 @@ impl Kit {
     }
 }
 
-/// Builds her shapes into the match's ShapeStock ahead of any reader: what it builds is what a
-/// reader would have built, so nothing the match does depends on it having run.
 pub struct ShapeWarmer;
 
 impl ShapeWarmer {
-    /// How many ticks apart the timeline is read for the frames her pieces turn onto; each tick of a stride she stands otherwise after is read too (Kit::walk).
     pub const STRIDE: i32 = 15;
 
-    /// How many ticks of play, from where a match stands, Ahead warms her shapes for: her first two minutes, long enough for the rest to be warmed after her load before anything of it is asked for.
+    /// Two minutes: long enough for the rest to be warmed before anything of it is asked for.
     pub const AHEAD_TICKS: i32 = 3600;
 
-    /// The kit a warmer of a match builds with, on her stock and faces.
     fn kit_of(sim: &MatchSim, bots: bool) -> Kit {
         let config = &sim.config;
         let made = Made {
@@ -395,8 +378,7 @@ impl ShapeWarmer {
         Kit::new(made, sim.faces.clone(), config.shapes(), bots)
     }
 
-    /// Warms a match's stock whole; stop, asked between shapes, ends it early. Returns how many shapes it built.
-    /// C# defaults: stop = null.
+    /// Returns how many shapes it built.
     pub fn warm(sim: &MatchSim, stop: Stop<'_>) -> i32 {
         if sim.schedule.timeline().is_none() {
             return 0;
@@ -411,8 +393,7 @@ impl ShapeWarmer {
         kit.built
     }
 
-    /// Warms a match's stock for her making and her first `ticks` of play; a replay's match skips
-    /// her bots' shapes and data hash. Returns the rest (Rest); `None` without a physical sinking.
+    /// A replay skips her bots' shapes and data hash; `None` without a physical sinking.
     pub fn ahead(sim: &MatchSim, replayed: bool, ticks: i32) -> Option<Rest> {
         sim.schedule.timeline()?;
         let config = &sim.config;

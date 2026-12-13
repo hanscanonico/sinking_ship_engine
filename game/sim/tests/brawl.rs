@@ -1,6 +1,4 @@
-//! The C# feature tests of the brawl itself, one module a class, each ported from its Godot
-//! tests/unit/core/test_*.gd, test for test: BraceTests, StaminaTests, ChargeTests, ShoveTests
-//! and SteadyTests.
+//! The brawl's C# tests, a module a class, ported test for test from Godot's tests/unit/core.
 
 use crate::common;
 
@@ -10,27 +8,23 @@ use sim::match_sim::MatchSim;
 use sim::sim_event::SimEvent;
 use sim::vec2::Vec2;
 
-/// A seat's frame: a move and buttons, its look kept.
+/// Its look kept.
 fn frame(seat: i32, move_: Vec2, buttons: i32) -> InputFrame {
     sims::frame(seat, move_, buttons, f64::NAN)
 }
 
-/// A seat's frame sending nothing.
 fn idle(seat: i32) -> InputFrame {
     frame(seat, Vec2::ZERO, 0)
 }
 
-/// Steps a match so many ticks with one seat's frame.
 fn step(sim: &mut MatchSim, sent: InputFrame, ticks: i32) -> Vec<SimEvent> {
     sims::step_frame(sim, sent, ticks)
 }
 
-/// Steps a match so many ticks with some seats' frames.
 fn step_all(sim: &mut MatchSim, sent: &[InputFrame], ticks: i32) -> Vec<SimEvent> {
     sims::step(sim, Some(&sims::frames(sent)), ticks)
 }
 
-/// Within a tolerance.
 fn near(actual: f64, expected: f64, within: f64, what: &str) {
     assert!(
         (actual - expected).abs() <= within,
@@ -48,9 +42,7 @@ mod brace {
         frame(seat, move_, InputFrame::BRACE)
     }
 
-    /// Seat 0 at the origin facing the bow taps a quick shove at seat 1, 0.3 m beyond its
-    /// reach's start, facing a way; seat 1 sends a frame every tick. Steps through the shove's
-    /// active window.
+    /// Seat 0 taps a quick shove at seat 1, 0.3 m into its reach, stepped to the active window.
     fn quick_shove_at(target_facing_deg: f64, target_frame: InputFrame) -> MatchSim {
         let rules = matches::rules();
         let mut sim = sims::sim(2, None, None);
@@ -97,7 +89,6 @@ mod brace {
         assert!(!target.is_staggered(), "a front brace is not staggered");
         assert!(target.bracing, "and stays planted");
 
-        // Across the same second, the brace barely moves while the open body slides away.
         sims::step_ticks(&mut open, Ticks::RATE);
         sims::step_ticks(&mut braced, Ticks::RATE);
         let start_x = (rules.body_radius * 2.0) + 0.3;
@@ -112,7 +103,7 @@ mod brace {
     fn brace_from_behind_does_nothing() {
         let rules = matches::rules();
 
-        // Facing away from the shover, and just outside the front arc's edge: both full.
+        // Facing away, and just outside the front arc's edge: both full.
         for facing in [0.0, 180.0 - rules.brace_arc_deg - 5.0] {
             let sim = quick_shove_at(facing, brace(1, Vec2::ZERO));
             let target = &sim.state.seats[1];
@@ -140,7 +131,6 @@ mod brace {
             "and draining",
         );
 
-        // Held until the bar empties, the deck takes it.
         let to_empty = (rules.stamina_max / rules.brace_drain) - seconds;
         step(
             &mut sim,
@@ -171,7 +161,6 @@ mod brace {
         step(&mut sim, brace(0, Vec2::ZERO), Ticks::RATE);
         assert!(!sim.state.seats[0].bracing, "still held, no brace");
 
-        // Let go and press again once some stamina is back: still nothing.
         step(&mut sim, idle(0), Ticks::RATE);
         assert!(sim.state.seats[0].stamina > 0.0);
         step(&mut sim, brace(0, Vec2::ZERO), 1);
@@ -180,7 +169,6 @@ mod brace {
             "exhausted until the bar is full"
         );
 
-        // A full bar ends it.
         let refill = (rules.stamina_max - sim.state.seats[0].stamina) / rules.stamina_regen;
         step(&mut sim, idle(0), Ticks::from_seconds(refill) + 1);
         assert_eq!(sim.state.seats[0].stamina, rules.stamina_max);
@@ -200,7 +188,6 @@ mod brace {
         assert_eq!(player.pos, start, "rooted, whatever the stick says");
         assert_eq!(player.vel, Vec3::ZERO);
 
-        // Walking when it plants, it stops where it stands.
         step(&mut sim, frame(0, Vec2::new(1.0, 0.0), 0), Ticks::RATE);
         step(&mut sim, brace(0, Vec2::new(1.0, 0.0)), 2);
         assert!(sim.state.seats[0].bracing);
@@ -273,7 +260,6 @@ mod stamina {
         let mut high = f64::NEG_INFINITY;
         let buttons = [0, InputFrame::SHOVE, InputFrame::BRACE];
 
-        // Seeded holds of one to eight seconds — braces, charges, rests — for two minutes.
         let mut held = [0, 0];
         let mut until = [0, 0];
         for tick in 0..120 * Ticks::RATE {
@@ -298,7 +284,6 @@ mod stamina {
             }
         }
 
-        // Both ends were reached, and neither was passed.
         assert_eq!(low, 0.0, "it ran dry, and never below");
         assert_eq!(high, rules.stamina_max, "it filled up, and never above");
     }
@@ -322,7 +307,6 @@ mod charge {
         frame(seat, move_, SHOVE)
     }
 
-    /// Seat 0 at the origin facing the bow, seat 1 within reach in front of it, facing back.
     fn duel() -> MatchSim {
         let rules = matches::rules();
         let mut sim = sims::sim(2, None, None);
@@ -336,8 +320,7 @@ mod charge {
         sim
     }
 
-    /// Seat 0 holds shove for so many ticks from the press, then lets go for some ticks
-    /// more; returns seat 0's action on each tick, from the press.
+    /// Seat 0's action on each tick from the press.
     fn held_for(sim: &mut MatchSim, ticks: i32, after: i32) -> Vec<PlayerAction> {
         let mut phases = Vec::new();
         for tick in 0..ticks + after {
@@ -365,13 +348,11 @@ mod charge {
         let rules = matches::rules();
         let windup = Ticks::from_seconds(rules.shove_windup);
 
-        // A one-tick tap, and a tap held past the windup but short of the threshold: both are
-        // quick shoves, thrown at the windup's end or on release, whichever is later.
+        // Short of the threshold, thrown at the windup's end or on release, whichever is later.
         for held in [1, Ticks::from_seconds(rules.charge_threshold) - 1] {
             let mut sim = duel();
             let fired_at = SimMath::max_i32(held, windup);
 
-            // Stepped to the tick it lands on.
             let phases = held_for(&mut sim, held, fired_at - held + 1);
             assert_eq!(
                 index_of(&phases, PlayerAction::Active),
@@ -415,7 +396,6 @@ mod charge {
         );
         assert_eq!(player.charge, threshold);
 
-        // A charging body walks slowly, and the charge tops out at full.
         step(&mut sim, hold(0, Vec2::RIGHT), Ticks::RATE);
         let player = &sim.state.seats[0];
         assert_eq!(
@@ -455,9 +435,7 @@ mod charge {
             "full force",
         );
 
-        // The shortest charge, let go the tick after it starts, sends one ninth of the way
-        // from a quick shove's knockback to a full charge's — and a brace reads it like a
-        // quick shove: only the whole charge breaks one.
+        // The shortest charge sends a ninth of the way to a full one, and breaks no brace.
         let threshold = Ticks::from_seconds(rules.charge_threshold);
         let full = Ticks::from_seconds(rules.charge_full);
         let short_speed = SimMath::lerp(
@@ -507,7 +485,6 @@ mod charge {
         assert_eq!(charger.action, PlayerAction::Idle, "its charge is gone");
         assert_eq!(charger.charge, 0);
 
-        // Letting go now throws nothing, and costs nothing.
         step(&mut sim, idle(1), Ticks::RATE);
         assert!(
             !sim.state.seats[0].is_staggered(),
@@ -543,8 +520,7 @@ mod charge {
             "and paid for"
         );
 
-        // Short of the cost, a hold never becomes a charge: the quick shove goes at the
-        // threshold, for nothing. Just spent, so none comes back while it holds.
+        // Short of the cost, the quick shove goes at the threshold; just spent, none comes back.
         let mut tired = sims::sim(1, None, None);
         sims::place(&mut tired, 0, Vec3::new(-8.0, 0.0, 0.0), 0.0);
         tired.state.seats[0].stamina = rules.charge_cost - 1.0;
@@ -555,7 +531,7 @@ mod charge {
         assert_eq!(index_of(&phases, PlayerAction::Active), threshold);
         assert_eq!(tired.state.seats[0].stamina, rules.charge_cost - 1.0);
 
-        // Exhausted, the same: the cost in hand is not enough until the bar is full.
+        // Exhausted, the cost in hand is not enough until the bar is full.
         let mut exhausted = sims::sim(1, None, None);
         sims::place(&mut exhausted, 0, Vec3::new(-8.0, 0.0, 0.0), 0.0);
         exhausted.state.seats[0].stamina = rules.charge_cost;
@@ -576,8 +552,7 @@ mod charge {
     fn a_landing_stagger_cancels_a_charge() {
         let rules = matches::rules();
 
-        // Charging, it walks off the poop deck onto the main deck below: the hard landing
-        // staggers it and takes the charge, so letting go throws nothing and costs nothing.
+        // Charging, it walks off the poop deck: the hard landing staggers it and takes the charge.
         let mut sim = sims::sim(1, None, Some(deck::layout("steamer")));
         sims::place(&mut sim, 0, Vec3::new(-16.0, 1.2, 0.0), 0.0);
         let mut charging_in_the_air = false;
@@ -619,9 +594,7 @@ mod charge {
         let active = Ticks::from_seconds(rules.shove_active);
         let starboard = Vec2::new(0.0, (rules.body_radius * 2.0) + 0.3).held();
 
-        // Seat 1 stands to starboard, in reach. Seat 0 charges looking at the bow, then, still
-        // holding, looks 20° short of seat 1 — inside the autoaim cone — or keeps looking at
-        // the bow, and lets go.
+        // Seat 0 lets go looking 20° short of seat 1 (inside autoaim) or at the bow.
         for look_deg in [70.0, 0.0] {
             let mut sim = sims::sim(2, None, None);
             sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
@@ -658,7 +631,6 @@ mod charge {
                 );
             }
 
-            // Through the active window the look swings away; the shove stays where it went.
             let away = sims::frame(0, Vec2::ZERO, 0, -90.0);
             for _ in 0..active {
                 step(&mut sim, away, 1);
@@ -692,8 +664,6 @@ mod shove {
         sims::frame(seat, Vec2::ZERO, InputFrame::SHOVE, look_deg)
     }
 
-    /// Seat 0 at the origin facing the bow, seat 1 at a point; seat 0 shoves and the shove's
-    /// active window runs out.
     fn shove_at(target_pos: Vec3) -> MatchSim {
         let mut sim = sims::sim(2, None, None);
         sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
@@ -703,8 +673,7 @@ mod shove {
         sim
     }
 
-    /// Where a body stands at a gap beyond both bodies' edges, an angle off seat 0's facing
-    /// (a Godot Vector3 there, held here as one holds it).
+    /// A gap between the bodies' edges, an angle off seat 0's facing; held as Godot holds it.
     fn at(gap: f64, angle_deg: f64) -> Vec3 {
         let rules = matches::rules();
         let along = (Vec2::from_angle(SimMath::deg_to_rad(angle_deg)).held()
@@ -715,8 +684,6 @@ mod shove {
 
     #[test]
     fn shove_goes_where_you_look() {
-        // The body stands to starboard of the shover, which looks at it or away from it while
-        // walking every which way: the look, not the walk, aims the shove.
         let moves = [
             Vec2::ZERO,
             Vec2::new(1.0, 0.0),
@@ -762,7 +729,6 @@ mod shove {
             );
         }
 
-        // Mid-shove too: the view is free, the shove keeps the facing it started with.
         let mut sim = sims::sim(2, None, None);
         sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
         sims::place(&mut sim, 1, at(0.2, 0.0), 0.0);
@@ -808,7 +774,6 @@ mod shove {
 
         assert_eq!(answers.len(), 2, "both answers came up");
 
-        // Nobody to hit: no.
         let mut alone = sims::sim(1, None, None);
         let snapshot = alone.snapshot();
         assert!(!ShoveResolver::would_hit(
@@ -854,8 +819,7 @@ mod shove {
     fn knockback_follows_shove_direction() {
         let rules = matches::rules();
 
-        // 35° off the shover's facing: outside autoaim, inside the cone, so the facing the
-        // shove started with — not the line between the bodies — is where it sends.
+        // 35° off: outside autoaim, inside the cone, so it sends along the facing, not the line.
         let mut sim = sims::sim(2, None, None);
         sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
         sims::place(&mut sim, 1, at(0.3, 35.0), 180.0);
@@ -878,7 +842,6 @@ mod shove {
             "the shover rocks back",
         );
 
-        // A body that is still staggered when the shove lands takes more.
         let mut combo = sims::sim(2, None, None);
         sims::place(&mut combo, 0, Vec3::ZERO, 0.0);
         sims::place(&mut combo, 1, at(0.3, 0.0), 180.0);
@@ -945,7 +908,6 @@ mod shove {
         );
         assert!(!sim.state.seats[1].is_staggered());
 
-        // Shoved mid-windup, the shove is lost.
         let mut duel = sims::sim(2, None, None);
         sims::place(&mut duel, 0, Vec3::ZERO, 0.0);
         sims::place(&mut duel, 1, at(0.3, 0.0), 180.0);
@@ -973,7 +935,7 @@ mod shove {
             Vec2::new(1.0, 0.0),
         )];
 
-        // Seat 1 is 10 m away in the sim; the candidate says where it was — in reach.
+        // Seat 1 is 10 m away in the sim; the candidate says it was in reach.
         let rewound = Candidate::new(1, at(0.2, 0.0), rules.body_radius, rules.body_height);
         let hits = ShoveResolver::resolve(
             &attempts,
@@ -988,7 +950,6 @@ mod shove {
         assert_eq!(hits[0].target, 1);
         assert_eq!(hits[0].direction, Vec2::new(1.0, 0.0));
 
-        // And the other way round: a live seat in reach that is not a candidate is not hit.
         sims::place(&mut sim, 1, at(0.2, 0.0), 180.0);
         let elsewhere = Candidate::new(
             1,
@@ -1007,9 +968,7 @@ mod shove {
         assert!(hits.is_empty());
     }
 
-    /// Seat 0 shoves seat 1, standing in its reach facing it and winding up a shove of its
-    /// own, last staggered so many seconds ago and last hit so many seconds ago (by default
-    /// then). Returns the sim once seat 0's shove landed.
+    /// Seat 0 shoves seat 1 as it winds up; `hit` NaN means hit when staggered.
     fn shoved_again(since: f64, hit: f64) -> MatchSim {
         let mut sim = sims::sim(2, None, None);
         sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
@@ -1026,8 +985,7 @@ mod shove {
         sim
     }
 
-    /// A body shoved again soon after its stagger has run out is pushed, not staggered
-    /// (#776); once stagger_guard has passed, a shove staggers again.
+    /// #776.
     #[test]
     fn a_shove_soon_after_a_stagger_pushes_but_does_not_stagger() {
         let rules = matches::rules();
@@ -1055,7 +1013,6 @@ mod shove {
         );
         assert_eq!(later.state.seats[1].action, PlayerAction::Idle);
 
-        // The guard runs from the stagger, not from the pushes since.
         let pushed = shoved_again(rules.stagger_guard + 0.1, 0.5);
         assert!(
             pushed.state.seats[1].is_staggered(),
@@ -1063,7 +1020,6 @@ mod shove {
         );
     }
 
-    /// A body never staggered has no guard to keep its feet with: the next shove staggers it.
     #[test]
     fn a_hit_that_did_not_stagger_gives_no_guard() {
         let mut fresh = sims::sim(2, None, None);
@@ -1081,9 +1037,7 @@ mod shove {
     }
 }
 
-/// Steady (#307, #316): every shove a seat that took it takes sends it at its kind's share of
-/// the knockback, before a brace takes its own share off. A crate, a falling funnel and a body
-/// bowling it over send it as they send anyone.
+/// Steady (#307, #316): a shove sends at its share, before a brace takes its own off.
 mod steady {
     use super::*;
     use common::{bots, deck, matches};
@@ -1094,8 +1048,7 @@ mod steady {
     use sim::{FunnelFall, ShipLayout};
     use std::sync::Arc;
 
-    /// A match of so many seats on a layout — the flat deck when none is given — played with
-    /// Steady, seat 0 with one when steady says so.
+    /// Seat 0 Steady when `steady` says so.
     fn sim_of(steady: bool, seats: i32, layout: Option<ShipLayout>) -> MatchSim {
         sims::kind_sim(
             matches::steady(),
@@ -1106,8 +1059,6 @@ mod steady {
         )
     }
 
-    /// Seat 1 at the origin facing the bow, and seat 0 — Steady when steady says so — within
-    /// its reach in front of it, facing a way.
     fn duel(steady: bool, facing_deg: f64) -> MatchSim {
         let rules = matches::rules();
         let mut sim = sim_of(steady, 2, None);
@@ -1121,8 +1072,7 @@ mod steady {
         sim
     }
 
-    /// How fast seat 1's shove sends seat 0 in a sim — a tap, or held to a full charge when
-    /// charged says so — seat 0 sending an answer every tick.
+    /// How fast seat 1's shove sends seat 0.
     fn sent(sim: &mut MatchSim, charged: bool, answer: InputFrame) -> f64 {
         let rules = matches::rules();
         let held = if charged {

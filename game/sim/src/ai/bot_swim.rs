@@ -1,6 +1,4 @@
-//! Where a bot in the sea swims: for the nearest way out it can reach, round through open water
-//! past a wall, else the nearest air pocket it has seen; from a flooded room, by the walk graph's
-//! way to dry ground. Nothing here rolls the bot's stream.
+//! Where a bot in the sea swims; nothing here rolls the bot's stream.
 
 use crate::ai::bot_pockets::BotPockets;
 use crate::ai::bot_profile::BotProfile;
@@ -18,39 +16,34 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Where a bot in the sea swims. In a pocket it climbs onto a dry face there, else waits (the cold
-/// slower) until its meter is down to what the swim on costs plus its lag; a swim longer than its
-/// meter it does not start.
+/// In a pocket it waits till its meter is down to the swim on plus its lag; none past its meter.
 pub struct BotSwim {
-    /// The way out the last look found, and the point it swims through on the way — the open water round a wall, the next portal out of a flooded room, or a pocket; null and INF for none.
     pub way_out: Option<surfaces::Climb>,
+    /// Open water round a wall, the next portal out of a flooded room, or a pocket; INF for none.
     pub via: Vec3,
-    /// Whether the last look found it in a pocket, waiting there.
     pub waiting: bool,
     surfaces: Shared<Surfaces>,
     walk_graph: Shared<WalkGraph>,
     rules: Arc<BrawlRules>,
     eye_height: f64,
     pockets: BotPockets,
-    /// The cold meter a wait in a pocket keeps in hand past the swim's own cost: what drains there between its looks and while its view of itself lags.
+    /// Cold meter kept in hand in a pocket for what drains between looks and while its view lags.
     lag: f64,
-    /// The walk graph's portals to dry ground the last look found, for the swim's length; and the cell of the pocket it has set out from, or -1: once it goes, it goes.
     legs: Vec<walk_graph::Portal>,
+    /// The pocket's cell it set out from, or -1: once it goes, it goes.
     leaving: i32,
-    /// For each point Round tries, the distance its last ask for a way out was made within: a second Round of the same look, further out, asks only past it.
+    /// Per point `round` tries, the reach already asked: a second round asks only past it.
     tried: Vec<f64>,
-    /// The highest over the water the swimmer climbs onto, as the last look had its rules.
     climb_reach: f64,
 }
 
 impl BotSwim {
-    /// Directions probed around the swimmer for open water.
     pub const PROBES: i32 = 8;
 
-    /// How far apart the open-water points a swimmer tries for a way round are, in metres.
+    /// Metres between the open-water points tried for a way round.
     pub const SWIM_LEG: f64 = 1.5;
 
-    /// Well past what single-precision points can round a ring's leg by, in metres.
+    /// Metres, well past what single-precision points can round a ring's leg by.
     pub const RING_SLACK: f64 = 0.001;
 
     pub fn new(
@@ -80,7 +73,7 @@ impl BotSwim {
         }
     }
 
-    /// Where a swimmer swims next, as the last look found it: through Via first; INF when it found nowhere to make for, or waits.
+    /// Through `via` first; INF when it waits or found nowhere.
     pub fn goal(&self) -> Vec3 {
         if self.waiting {
             return Vec3::INF;
@@ -96,9 +89,7 @@ impl BotSwim {
         }
     }
 
-    /// Looks for the way out for a swimmer with `cold` seconds left (spare meters too): one within
-    /// that swim straight across, else via open water a leg off, else a known pocket, else any
-    /// within a whole meter; in a flooded room, the graph's next portal to dry ground.
+    /// Straight, else round, else a pocket, else round within a whole meter, else the graph ashore.
     pub fn find(&mut self, cold: f64, now_pos: Vec3, pose: &Arc<ShipPose>, mine: &Arc<SeatRules>) {
         let cold = cold / mine.sea_cold_rate;
         self.climb_reach = mine.climb_reach;
@@ -158,7 +149,6 @@ impl BotSwim {
             return;
         }
 
-        // What it swims over: the floor or the stair under the sea where it is.
         let sea = Vec3::new(now_pos.x, pose.water_height(now_pos), now_pos.z);
         let bottom = self.surfaces.borrow().landing(sea, Surfaces::NONE);
         let mut graph = self.walk_graph.borrow_mut();
@@ -174,8 +164,7 @@ impl BotSwim {
         let surfaces = self.surfaces.clone();
         let surfaces = surfaces.borrow();
         for ring in 1..4 {
-            // Its legs alone — rounding and all — as long as the best way found, no point of
-            // this ring or past it finds a shorter one.
+            // Its leg alone as long as the best, no point of this ring or past finds a shorter.
             if (Self::SWIM_LEG * ring as f64) - Self::RING_SLACK >= best {
                 break;
             }
@@ -188,7 +177,6 @@ impl BotSwim {
                     continue;
                 }
 
-                // Asked again further out, each point's ways out within the first reach are known to fail.
                 let leg = now_pos.distance_to(point);
                 let probe = (((ring - 1) * Self::PROBES) + index) as usize;
                 let tried = if again { self.tried[probe] } else { 0.0 };

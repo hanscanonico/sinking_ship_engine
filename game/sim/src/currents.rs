@@ -1,6 +1,4 @@
-//! The water moving round her openings: the flow the bake found through each (ShipPose.Flows,
-//! m³/s) drives a current that carries a swimmer, pushes a wader and drifts a prop afloat. One
-//! per piece of her, in that piece's ship space; nothing here is match state.
+//! Currents from the baked flows (ShipPose.Flows, m³/s), one per piece; not match state.
 
 use crate::brawl_rules::BrawlRules;
 use crate::match_config::MatchConfig;
@@ -17,7 +15,7 @@ use crate::vec3::Vec3;
 use indexmap::{IndexMap, IndexSet};
 use std::sync::Arc;
 
-/// Water falling through a hole in a floor onto the deck below (Pours): the hole, the m³ a second through it, how fast it goes through — u0 — and the side under it, a cell or -1 for the sea.
+/// Water falling through a floor's hole; `flow` in m³/s, `speed` u0, `lower` -1 for the sea.
 #[derive(Clone, Debug)]
 pub struct Pour {
     pub opening: ShipOpening,
@@ -26,7 +24,7 @@ pub struct Pour {
     pub lower: i32,
 }
 
-/// One of its openings among a pose's passages (Joined): the opening, its passage's place among them, its first side and its second — a cell, or -1 for the sea.
+/// Sides are a cell, or -1 for the sea.
 #[derive(Clone, Debug)]
 pub struct Joining {
     pub opening: ShipOpening,
@@ -46,7 +44,6 @@ impl Joining {
     }
 }
 
-/// An opening's point nearest a point, and the flat way to it from the point and its length.
 #[derive(Clone, Copy)]
 struct Nearest {
     near: Vec3,
@@ -54,63 +51,58 @@ struct Nearest {
     away: f64,
 }
 
-/// The currents of one piece of her openings, read under that piece's pose. Through an opening
-/// passing Q the water goes at u0 = Q / A_wet, never faster than √(2 g Δh); drawn in upstream as a
-/// sink, thrown out downstream as a jet. Openings are on a grid by their reach (SpatialIndex).
+/// Through an opening the water goes at u0 = Q / A_wet, never faster than √(2 g Δh).
 pub struct Currents {
     rules: Option<Arc<BrawlRules>>,
     gravity: f64,
-    /// The openings that may pour, each once by name; per one its two sides — a cell of the structure, or -1 for the sea — and the way along its axis from its first side to its second, +1 or -1.
     openings: Vec<ShipOpening>,
+    /// Two per opening: a cell, or -1 for the sea.
     sides: Vec<i32>,
+    /// From the first side to the second along the opening's axis, +1 or -1.
     onward: Vec<f64>,
-    /// Per opening, for a hole in a floor water may fall through (FallsThrough): where across her plane its pour may land — the cell under it, x/z — and the farthest it may fall there, that cell's diagonal; an empty rectangle and 0 for any other.
+    /// Where a floor hole's pour may land (the cell under it); empty for any other opening.
     landing: Vec<Rect2>,
     drop: Vec<f64>,
-    /// The passages' names the openings were last matched against (ShipPose.Passages), and, in passage order, those of the openings that are among them, by index, with their passages; and the grid of their reaches, numbered in that order, with each one's reach.
     names: Vec<String>,
     used: Vec<i32>,
     passage: Vec<i32>,
     index: Option<SpatialIndex>,
     reaches: Vec<Rect2>,
-    /// Per used opening, under the pose last asked about: the speed through it — u0; NaN until first asked, 0 for none — and its upstream side, 0 or 1.
     pose: Option<Arc<ShipPose>>,
+    /// u0 per used opening: NaN until first asked, 0 for none.
     speed: Vec<f64>,
     upstream: Vec<u8>,
-    /// The used openings in a floor water may fall through (FallsThrough), and those pouring under the pose last asked about (Pours), and that pose.
     holes: Vec<i32>,
     pours: Vec<Pour>,
     poured: Option<Arc<ShipPose>>,
 }
 
 impl Currents {
-    /// How far over a point its cell is looked for: a wader's feet stand on its floor's top, which belongs to the space over it already, and a crate's underside likewise.
+    /// Feet on a floor's top belong to the space over it already: the cell is looked for this high.
     pub const LIFT: f64 = 0.05;
 
-    /// The shallowest water a sink's speed is spread over, in metres: a film over a floor would draw at any speed, which u0 caps anyway.
+    /// Metres: a film over a floor would draw at any speed.
     pub const SHALLOWEST: f64 = 0.05;
 
-    /// A body nearer an opening than this, in metres, is at it: no way to it but through it.
+    /// Metres.
     pub const AT_IT: f64 = 0.01;
 
-    /// The side of the grid's squares, in current_reach: an opening's reach covers a few.
+    /// In current_reach.
     pub const GRID_SHARE: f64 = 0.5;
 
-    /// The kinds of opening that seep rather than pour: they move no water a body feels.
+    /// They move no water a body feels.
     pub const SEEPS: &'static [ship_opening::OpeningKind] = &[
         ship_opening::OpeningKind::Leak,
         ship_opening::OpeningKind::FloorGaps,
         ship_opening::OpeningKind::Vent,
     ];
 
-    /// The kinds of opening in a floor whose water falls onto the deck below (Pours).
     pub const FALLS_THROUGH: &'static [ship_opening::OpeningKind] = &[
         ship_opening::OpeningKind::Stairwell,
         ship_opening::OpeningKind::Hatch,
     ];
 
-    /// The currents of a structure's openings and `more` (a hit's, its walls' panels), each that
-    /// joins two of its cells or one and the sea, water falling at `gravity` (SeaPhysics).
+    /// `more`: a hit's openings, its walls' panels.
     pub fn new(
         rules: Option<Arc<BrawlRules>>,
         structure: Arc<ShipStructure>,
@@ -194,7 +186,6 @@ impl Currents {
         currents
     }
 
-    /// The currents of a piece of a config's match, under a schedule: null without a structure — no cells, no openings, nothing moves.
     pub fn of_piece(
         config: &Arc<MatchConfig>,
         schedule: &Arc<SinkSchedule>,
@@ -219,7 +210,7 @@ impl Currents {
         ))
     }
 
-    /// Its openings among a pose's passages (ShipPose.Passages), in passage order: per one, the opening, its passage's place among them, its first side, its second — a cell, or -1 for the sea — as the currents match them (WaterFronts).
+    /// In passage order, matched as the currents match them (WaterFronts).
     pub fn joined(&self, passages: &[String]) -> Vec<Joining> {
         let mut at: IndexMap<&str, usize> = IndexMap::new();
         for (index, opening) in self.openings.iter().enumerate() {
@@ -241,7 +232,7 @@ impl Currents {
         found
     }
 
-    /// The current, x/z in ship space, at a point — a body's feet or a crate's underside, in the water — under a pose, this piece's.
+    /// x/z in ship space, at a body's feet or a crate's underside.
     pub fn at(&mut self, pose: &Arc<ShipPose>, point: Vec3) -> Vec2 {
         if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
             return Vec2::ZERO;
@@ -269,8 +260,7 @@ impl Currents {
         for used in found {
             let index = self.used[used as usize] as usize;
 
-            // Only an opening with the point's cell on one side of it moves it (below): asked
-            // first, the rest are passed over before any of their sums.
+            // Asked first: only an opening beside the point's cell moves it.
             if cell != self.sides[index * 2] && cell != self.sides[(index * 2) + 1] {
                 continue;
             }
@@ -292,7 +282,6 @@ impl Currents {
             let up = self.upstream[used as usize] as usize;
             let axis = opening.facing() as usize;
 
-            // The way the water goes through it, and how far past it downstream the point is.
             let onward = if up == 0 {
                 self.onward[index]
             } else {
@@ -326,8 +315,7 @@ impl Currents {
         }
     }
 
-    /// Bounds on the water anywhere in an area under a pose, never asked by the sim: x the fastest
-    /// u0 of a current reaching into it, y the fastest a pour landing in it can hit the deck.
+    /// Not for the sim: x the fastest current u0 into the area, y the fastest pour landing in it.
     pub fn fastest_in(&mut self, pose: &Arc<ShipPose>, area: Rect2) -> Vec2 {
         if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
             return Vec2::ZERO;
@@ -368,7 +356,6 @@ impl Currents {
         Vec2::new(most_x, most_y)
     }
 
-    /// The holes in a floor water falls through under a pose, this piece's: each of FallsThrough passing at least current_least_flow, the water over it standing higher than under it.
     pub fn pours(&mut self, pose: &Arc<ShipPose>) -> Vec<Pour> {
         if let Some(poured) = &self.poured {
             if Arc::ptr_eq(poured, pose) {
@@ -402,9 +389,7 @@ impl Currents {
         self.pours.clone()
     }
 
-    /// How fast the water is drawn in toward an opening at a point upstream of it, on a side
-    /// (-1, the sea): from the sea a hemisphere's sink, else a sink spread over the depth —
-    /// round a hole in a floor, half round a wall's opening — never faster than through it.
+    /// From the sea a hemisphere's sink, else one spread over the depth; never faster than u0.
     fn drawn(
         &self,
         pose: &ShipPose,
@@ -435,9 +420,7 @@ impl Currents {
         toward / away * SimMath::min(speed, through)
     }
 
-    /// How fast the water goes through a passage under a pose, found the first time a point
-    /// near it asks: its flow over its wet area, as far as it is open and under the water
-    /// upstream, never faster than the head across it lets it; 0 for one passing too little.
+    /// Found the first time a point near it asks; 0 for one passing too little.
     fn through(&mut self, pose: &ShipPose, used: i32) -> f64 {
         let at = used as usize;
         if !self.speed[at].is_nan() {
@@ -484,20 +467,15 @@ impl Currents {
         self.speed[at]
     }
 
-    /// Readies the passages a pose has — matched afresh when they are others — and forgets
-    /// every speed found under another pose.
     fn ready_for(&mut self, pose: &Arc<ShipPose>) {
-        // The pose readied last, asked again: its passages are those matched for it (a pose is
-        // never changed), so nothing is to be done — without comparing every name, which a
-        // drawing asking at many points would pay for each time (ADR 0055).
+        // A pose never changes: the same one skips comparing every name (ADR 0055).
         if let Some(kept) = &self.pose {
             if Arc::ptr_eq(kept, pose) {
                 return;
             }
         }
 
-        // C#'s ReferenceEquals on the pose's list: here its names, the same to the letter,
-        // match the same openings.
+        // C#'s ReferenceEquals on the list; equal names match the same openings.
         if pose.passages != self.names {
             self.match_passages(pose.passages.clone());
             self.pose = None;
@@ -513,7 +491,6 @@ impl Currents {
         self.speed.fill(f64::NAN);
     }
 
-    /// The passages' openings that currents run through, each's reach kept on a grid.
     fn match_passages(&mut self, passages: Vec<String>) {
         self.used.clear();
         self.passage.clear();
@@ -576,7 +553,7 @@ impl Currents {
     }
 }
 
-/// The cell a name joins, -1 for the sea or the sky, -2 for none of hers.
+/// -1 for the sea or the sky, -2 for none of hers.
 fn side_of(structure: &ShipStructure, place: &str) -> i32 {
     if place == ShipOpening::SEA || place == ShipOpening::SKY {
         return -1;
@@ -590,14 +567,12 @@ fn side_of(structure: &ShipStructure, place: &str) -> i32 {
     }
 }
 
-/// A cell's middle along an axis.
 fn middle(structure: &ShipStructure, cell: i32, axis: usize) -> f64 {
     let box_ = &structure.cells[cell as usize];
     (box_.low[axis] + box_.high[axis]) * 0.5
 }
 
-/// The jet a wall's opening throws out along its normal, to a point so far out downstream:
-/// none beyond the reach or outside its spread.
+/// Along the wall opening's normal, downstream; none beyond the reach or outside its spread.
 fn jet(
     opening: &ShipOpening,
     axis: usize,
@@ -626,7 +601,6 @@ fn jet(
     normal * speed
 }
 
-/// A side's water: a cell's level, the sea's 0.
 fn level(pose: &ShipPose, side: i32) -> f64 {
     if side == -1 {
         0.0

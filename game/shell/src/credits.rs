@@ -1,29 +1,21 @@
-//! The credits (the Unity game's CreditsText and CreditsMenu): the game's name and its asset
-//! register (`assets/SOURCES.md`) as lines of plain text — headings, paragraphs, list items
-//! and table rows, a link as its words and its address — for the client to set.
+//! The credits as plain lines, from `assets/SOURCES.md` (the Unity game's CreditsText).
 
 use crate::language::Language;
 
-/// The game's name, the credits' first heading.
 pub const NAME: &str = "Last One Dry";
 
-/// What the credits say before the register.
 pub const PREFACE: &str = "A brawl aboard a sinking steamer, made with Shoal, an engine written for it in Rust. Every texture, model, figure, sound and typeface in it, and where it came from:";
 
-/// What a line of the credits is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A heading.
     Heading,
-    /// A paragraph, its lines run together.
     Paragraph,
-    /// A list's item (drawn after a bullet).
+    /// Drawn after a bullet.
     Item,
-    /// A table's row, its cells apart by " · ".
+    /// Its cells apart by " · ".
     Row,
 }
 
-/// The lines of the credits: the name, the preface in the language, then the register's.
 pub fn lines(lang: &Language, register: &str) -> Vec<(Kind, String)> {
     let mut lines = vec![
         (Kind::Heading, NAME.to_string()),
@@ -33,7 +25,7 @@ pub fn lines(lang: &Language, register: &str) -> Vec<(Kind, String)> {
     lines
 }
 
-/// A Markdown register as lines: headings, paragraphs, items, and the rows of its tables without their headers and rules.
+/// The tables' rows without their headers and rules.
 pub fn from(markdown: &str) -> Vec<(Kind, String)> {
     let mut lines = Vec::new();
     let mut paragraph = String::new();
@@ -90,8 +82,7 @@ pub fn from(markdown: &str) -> Vec<(Kind, String)> {
     lines
 }
 
-/// A line's Markdown made plain: a link its words and its address (the address alone where
-/// they are one), no code ticks, no bold.
+/// A link as its words and its address (the address alone where they are one); no ticks, no bold.
 pub fn plain(text: &str) -> String {
     let mut linked = String::with_capacity(text.len());
     let mut rest = text;

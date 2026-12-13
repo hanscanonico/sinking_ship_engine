@@ -1,6 +1,4 @@
-//! The sim's own trigonometry, power and rounding (`ExactMath`, `SimMath`): to the bit against
-//! `tests/golden/exact_math.txt`, within an ulp of this platform's library over seeded numbers,
-//! and at the edges. Only here are the platform's functions called, to measure the sim's against.
+//! The sim's own maths: to the bit against its golden, within an ulp of the platform's.
 
 #![expect(
     clippy::disallowed_methods,
@@ -16,8 +14,7 @@ use sim::{ExactMath, SimMath};
 
 const SAMPLED: usize = 200_000;
 
-/// C#'s `double.NaN`: the quiet NaN with its sign set, as x86-64 makes 0/0. Rust's
-/// `f64::NAN` has it clear, and the table writes an asked NaN's bits.
+/// C#'s `double.NaN` has its sign set, unlike `f64::NAN`, and the table writes its bits.
 const CS_NAN: f64 = f64::from_bits(0xFFF8000000000000);
 
 /// C#'s `double.Epsilon`: the least subnormal, not Rust's `f64::EPSILON`.
@@ -86,7 +83,6 @@ const OF_ONE: [&str; 8] = [
 
 const OF_TWO: [&str; 2] = ["atan2", "pow"];
 
-/// A function of the table's by its name there.
 fn worked(name: &str, a: f64, b: f64) -> f64 {
     match name {
         "sin" => SimMath::sin(a),
@@ -113,12 +109,11 @@ impl Numbers {
         Numbers { state: seed as u64 }
     }
 
-    /// A number within a span either side of nothing.
     fn within(&mut self, span: f64) -> f64 {
         ((((self.next() >> 11) as f64) * (1.0 / 9007199254740992.0) * 2.0) - 1.0) * span
     }
 
-    /// Any finite double: its bits drawn, so every size comes as often.
+    /// Its bits drawn, so every size comes as often.
     fn any(&mut self) -> f64 {
         loop {
             let drawn = f64::from_bits(self.next());
@@ -158,8 +153,7 @@ fn pair(name: &str, numbers: &mut Numbers, i: usize) -> (f64, f64) {
             (a, numbers.within(3.0))
         }
         2 => {
-            // A number near one to a great power, past 2^31 as often as not: fdlibm's
-            // own constants are a hundred units in the last place out here.
+            // Near one to a great power: fdlibm's own constants are 100 ulp out here.
             let a = 1.0 + (numbers.within(1.0) * (if i % 2 == 0 { 1e-6 } else { 3e-10 }));
             (a, numbers.within(if i % 2 == 0 { 1e10 } else { 1e13 }))
         }
@@ -234,7 +228,7 @@ fn every_platform_works_the_table_to_the_bit() {
     common::check_golden("exact_math", &text);
 }
 
-/// A double's place in their order, so two neighbours are one apart.
+/// Two neighbouring doubles are one apart.
 fn place(value: f64) -> i64 {
     let bits = value.to_bits() as i64;
     if bits < 0 {
@@ -244,8 +238,7 @@ fn place(value: f64) -> i64 {
     }
 }
 
-/// How many doubles apart the sim's answer and the platform's are, nothing when both are
-/// NaN: none or one, and more fails.
+/// In doubles, 0 when both are NaN; more than one fails.
 fn apart(name: &str, a: f64, b: f64, platforms: f64) -> u64 {
     let ours = worked(name, a, b);
     if ours.is_nan() || platforms.is_nan() {
@@ -271,7 +264,6 @@ fn apart(name: &str, a: f64, b: f64, platforms: f64) -> u64 {
     apart
 }
 
-/// A function of one number against the platform's, over seeded numbers of every size.
 fn held(name: &str, platforms: fn(f64) -> f64, asked: fn(f64) -> f64) {
     let mut numbers = Numbers::new(name.len());
     let mut off = 0;
@@ -310,9 +302,7 @@ fn the_sine_cosine_and_tangent_are_the_platforms_within_a_unit_in_the_last_place
     held("tan", f64::tan, same_number);
 }
 
-/// The doubles nearest a whole count of quarter turns, where what is left of the angle
-/// is all cancellation, and those nearest a great count, past where π/2 in three parts
-/// is enough (2^20 quarter turns).
+/// All cancellation, and past 2^20 quarter turns, where π/2 in three parts no longer suffices.
 #[test]
 fn the_quarter_turns_are_the_platforms_within_a_unit_in_the_last_place() {
     let mut off = 0;
@@ -360,7 +350,7 @@ fn the_power_is_the_platforms_within_a_unit_in_the_last_place() {
     println!("pow: one ulp from the platform's at {off} of {SAMPLED}, never more");
 }
 
-/// The cast is the test's own, not the sim's: it tells what a 32-bit float is.
+/// The test's own cast, not the sim's: it tells what a 32-bit float is.
 fn as_single(value: f64) -> f64 {
     value as f32 as f64
 }
@@ -413,8 +403,7 @@ fn the_rounding_is_the_runtimes_to_the_bit() {
     }
 }
 
-/// Every awkward place a double rounds to a 32-bit float (a float, the halfway point, a last
-/// place either side), at every exponent through subnormals and overflow, rounds as a cast does.
+/// A float, the halfway point and an ulp either side, at every exponent.
 #[test]
 fn every_floats_edges_round_as_a_cast_rounds_them() {
     let mut numbers = Numbers::new(11);
@@ -434,7 +423,7 @@ fn every_floats_edges_round_as_a_cast_rounds_them() {
     ];
     for exponent in -150..=128 {
         for _ in 0..64 {
-            // A float of that exponent, or a subnormal one under 2^-126.
+            // Subnormal under 2^-126.
             let step = SimMath::power_of_two(SimMath::max_i32(exponent, -126) - 23);
             let whole = SimMath::floor(numbers.within(1.0) * 8388608.0) + 8388608.0;
             let near = if exponent < -126 {
@@ -464,8 +453,7 @@ fn every_floats_edges_round_as_a_cast_rounds_them() {
     }
 }
 
-/// Two to every whole power is what doubling or halving one that many times comes to,
-/// written in its bits or not: down through the subnormals to nothing, up to infinity.
+/// Down through the subnormals to nothing, up to infinity.
 #[test]
 fn the_powers_of_two_are_the_doublings_and_halvings() {
     for exponent in -1100..=1100 {
@@ -491,9 +479,7 @@ fn times_plus(a: f64, b: f64, c: f64) -> f64 {
     (a * b) + c
 }
 
-/// The sim counts on a * b + c being a product rounded and then a sum rounded. A compiler
-/// that fuses the two answers 2^-54 here, and every digest with it. This is the test's own
-/// code, not the sim's: it tells of the compiler it was built by.
+/// A compiler fusing a * b + c answers 2^-54 here, and moves every digest with it.
 #[test]
 fn a_product_is_rounded_before_it_is_added_to() {
     let a = std::hint::black_box(1.0 + 7.450580596923828e-09);

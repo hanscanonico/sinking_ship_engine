@@ -1,6 +1,4 @@
-//! Bots using the passive powers of ADR 0109 (ADR 0111): Brace held through a shove that a
-//! Brace kick makes a kick, a swimmer's Undertow pulling a seat in off her edge, and a sprinting
-//! tackler's hunt running through its mark.
+//! Bots using the passive powers of ADR 0109 (ADR 0111).
 
 use crate::common;
 
@@ -17,7 +15,6 @@ use sim::ticks::Ticks;
 use sim::vec3::Vec3;
 use sim::ShipLayout;
 
-/// The normal tier, making no mistakes and keeping nobody off the water: it fights to the end.
 fn fighter() -> Arc<BotProfile> {
     let mut profile = bots::goes_at_anyone(bots::tier("normal"));
     profile.mistake_rate = 0.0;
@@ -25,7 +22,7 @@ fn fighter() -> Arc<BotProfile> {
     Arc::new(profile)
 }
 
-/// A match of two on a layout with one kind of bonus, the bot (seat 0) holding so many.
+/// The bot is seat 0.
 fn holding(kind: Arc<BonusKind>, copies: usize, layout: ShipLayout) -> MatchSim {
     let rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(vec![kind]));
     let mut sim = sims::bonus_sim(Some(rules), 2, Some(layout), None);
@@ -33,8 +30,7 @@ fn holding(kind: Arc<BonusKind>, copies: usize, layout: ShipLayout) -> MatchSim 
     sim
 }
 
-/// A bot holding Brace kick, at seat 1 in reach on a level deck, holds Brace with every shove it
-/// throws, from its press till it lands: the shove lands as a kick. Without one, a plain shove.
+/// Brace held from the press till it lands makes the shove a kick.
 #[test]
 fn a_bot_holding_brace_kick_kicks() {
     for copies in [1, 0] {
@@ -62,8 +58,6 @@ fn a_bot_holding_brace_kick_kicks() {
     }
 }
 
-/// A swimming bot holding Undertow, under a seat standing at the edge of a deck 0.8 m out of the
-/// sea, pulls it in; without it, it throws nothing from the water.
 #[test]
 fn a_swimming_bot_holding_undertow_pulls_a_seat_in() {
     let rules = matches::rules();
@@ -110,8 +104,7 @@ fn a_swimming_bot_holding_undertow_pulls_a_seat_in() {
     }
 }
 
-/// A bot with two Sprints and Slide tackle hunts at a pace past the tackle's: it runs into its
-/// mark and tackles it before any shove of its own.
+/// Two Sprints put its hunt past the tackle's pace.
 #[test]
 fn a_sprinting_tackler_runs_through_its_mark() {
     let kinds = vec![

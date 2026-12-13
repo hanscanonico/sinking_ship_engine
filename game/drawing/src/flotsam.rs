@@ -1,6 +1,4 @@
-//! Wreckage on the sea: planks, crates, chairs and lifebelts thrown from her, plunging in, then
-//! riding the drawn sea as small damped rigid bodies and drifting off. It flies by the match's
-//! clock and floats by the sea's, in fixed `STEP`s, so it moves the same at any frame rate.
+//! Wreckage thrown from her, riding the drawn sea in fixed `STEP`s: alike at any frame rate.
 
 use crate::fx_cue::Piece;
 use crate::maths::{Draws, GRAVITY};
@@ -9,72 +7,57 @@ use crate::swell::{Swell, MAX_WAVES};
 use glam::{Quat, Vec2, Vec3};
 
 pub const CAP: usize = 18;
-/// Seconds a piece is in the air, at least and at most.
+/// Seconds.
 pub(crate) const FLIGHT_LEAST: f32 = 0.45;
 pub(crate) const FLIGHT_MOST: f32 = 1.6;
-/// Seconds of one step of a piece's motion, flying or afloat.
 pub const STEP: f32 = 1.0 / 120.0;
-/// The most steps afloat one `ride` takes: a longer gap of the sea's clock (a hitch) is jumped.
+/// A longer gap of the sea's clock (a hitch) is jumped.
 pub(crate) const MOST_STEPS: i64 = 60;
-/// How fast it tumbles in the air, and turns on the water as it lands at most, radians a
-/// second.
+/// Radians a second; TURN is the most it turns on the water as it lands.
 pub(crate) const TUMBLE: f32 = 6.0;
 pub const TURN: f32 = 0.25;
-/// Coming down on the sea a piece keeps this share of its speed down, at most PLUNGE_MOST m/s,
-/// and this share of its speed across.
+/// Shares of its speed down (at most PLUNGE_MOST m/s) and across kept as it comes down.
 pub(crate) const ENTRY_DOWN: f32 = 0.45;
 pub(crate) const PLUNGE_MOST: f32 = 3.5;
 pub(crate) const ENTRY_ACROSS: f32 = 0.35;
-/// It comes down tilted as it tumbled, this far at most, in radians.
+/// Radians.
 pub(crate) const TILT_MOST: f32 = 0.7;
-/// Metres a second it drifts away from her through the water, and the wind drives one of full
-/// windage along.
+/// m/s: its drift away from her, and the wind's drive at full windage.
 pub(crate) const AWAY: f32 = 0.1;
 pub(crate) const WIND_DRIFT: f32 = 0.12;
-/// How hard the slope turns a long piece beam-on to the waves, and how fast its turning dies
-/// away, a second.
+/// The slope's pull beam-on to the waves, and the turning's decay a second.
 pub(crate) const YAW_PULL: f32 = 60.0;
 pub(crate) const YAW_DRAG: f32 = 1.2;
-/// Coming down this fast, in m/s, its splash is at full; at least this share of full.
+/// m/s for a full splash; SPLASH_LEAST is the least share of full.
 pub(crate) const SPLASH_FALL: f32 = 7.0;
 pub const SPLASH_LEAST: f32 = 0.2;
-/// A plank (along her bow's way, up, across), a crate, a deck chair and a lifebelt: their sizes,
-/// and how far each stands out of the water.
+/// Along her bow's way, up, across.
 pub const PLANK: Vec3 = Vec3::new(1.1, 0.07, 0.16);
 pub const CRATE_SIDE: f32 = 0.62;
 pub(crate) const CRATE_ABOVE: f32 = 0.14;
 pub(crate) const BATTEN: f32 = 0.06;
 pub(crate) const BELT_RADIUS: f32 = 0.3;
 pub(crate) const BELT_THICK: f32 = 0.075;
-/// How many segments round a lifebelt, and round its tube.
 pub(crate) const BELT_AROUND: usize = 20;
 pub(crate) const BELT_TUBE: usize = 8;
 
-/// How a piece floats.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hull {
-    /// Half its footprint along its length (x) and across it (z), in metres: where it feels
-    /// the sea.
+    /// Half its footprint along (x) and across (z), in metres: where it feels the sea.
     pub half: Vec2,
-    /// How fast it heaves back to its float line, in radians a second (√(g / draft) for a box,
-    /// less the more water it drags with it), and how damped (1 critically).
+    /// Radians a second (√(g / draft) for a box, less with water it drags); damping 1 critical.
     pub heave: f32,
     pub heave_damping: f32,
-    /// How fast it rights itself to the face's slope, and how damped.
     pub tilt: f32,
     pub tilt_damping: f32,
-    /// Seconds the water takes to bring it to the water's own speed.
+    /// Seconds to bring it to the water's own speed.
     pub drag: f32,
-    /// The share of WIND_DRIFT the wind drives it at: what of it stands out to catch it.
+    /// Share of WIND_DRIFT: what of it stands out to catch the wind.
     pub windage: f32,
-    /// How much longer than wide it is (0 round or square): how hard the slope turns it.
     pub long: f32,
-    /// How big its splash is, a crate's 1.
     pub splash: f32,
 }
 
-/// How each piece floats: a plank and a chair light and quick, long, turned by the slope; a
-/// crate deep and slow, wallowing; a lifebelt lightest, riding every ripple.
 pub fn hull(piece: Piece) -> Hull {
     match piece {
         Piece::Plank => Hull {
@@ -133,8 +116,7 @@ pub enum State {
     Afloat,
 }
 
-/// A piece come down on the sea: where (world, on the face), how hard (0…1, by its fall), and
-/// how big a splash its size makes (`Hull::splash`).
+/// `at` on the face; `strength` 0…1 by its fall; `size` from `Hull::splash`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Entry {
     pub at: Vec3,
@@ -142,30 +124,23 @@ pub struct Entry {
     pub size: f32,
 }
 
-/// One piece of wreckage: what it is, where it is drawn and how it is turned.
 #[derive(Clone, Copy, Debug)]
 pub struct Flot {
     pub state: State,
     pub piece: Piece,
     pub at: Vec3,
     pub turn: Quat,
-    /// Where it is and how fast it goes; flying, its turn and tumble axis.
     body: Vec3,
     velocity: Vec3,
     spin: Quat,
     tumble: Vec3,
-    /// Afloat: its heading and turning, its tilt along and across (pitch, roll) and their rates.
     yaw: f32,
     yaw_rate: f32,
     tilt: Vec2,
     tilt_rate: Vec2,
     away: Vec2,
-    /// Seconds out.
     age: f32,
-    /// The face it felt last step: its float line and its slopes along and across.
     felt: Option<(f32, Vec2)>,
-    /// Afloat: the sea's step it has been moved to, and where it stood and how it was turned
-    /// the step before and now.
     stepped: i64,
     was: (Vec3, Quat),
     now: (Vec3, Quat),
@@ -197,12 +172,12 @@ impl Default for Flot {
 }
 
 impl Flot {
-    /// Its tilt along and across it (pitch, roll), in radians.
+    /// Pitch and roll, in radians.
     pub fn tilt(&self) -> Vec2 {
         self.tilt
     }
 
-    /// How fast it is moving, m/s.
+    /// m/s.
     pub fn velocity(&self) -> Vec3 {
         self.velocity
     }
@@ -212,14 +187,11 @@ pub struct Flotsam {
     pieces: [Flot; CAP],
     random: Draws,
     swell: Swell,
-    /// The eye (world x, z), whose distance says which waves are drawn round a piece.
+    /// World x, z: its distance says which waves are drawn round a piece.
     eye: Option<Vec2>,
-    /// The match's seconds flown and the flying steps taken of them; the flying steps taken as
-    /// the sea was last ridden.
     flown: f64,
     flying_steps: i64,
     flying_at_ride: i64,
-    /// The sea's step last ridden to, and its time; none before the first ride.
     ridden: Option<i64>,
     sea_time: f32,
     entries: Vec<Entry>,
@@ -232,7 +204,6 @@ impl Default for Flotsam {
 }
 
 impl Flotsam {
-    /// Its pieces, on a sea with no waves at its mean plane till `set_swell`.
     pub fn new() -> Flotsam {
         Flotsam {
             pieces: [Flot::default(); CAP],
@@ -248,7 +219,6 @@ impl Flotsam {
         }
     }
 
-    /// The sea as drawn: its pieces ride its waves.
     pub fn set_swell(&mut self, swell: Swell) {
         self.swell = swell;
     }
@@ -257,8 +227,7 @@ impl Flotsam {
         &self.swell
     }
 
-    /// Where the eye is this frame (world): far from it a piece rides only the long waves, as
-    /// the ocean draws only those there.
+    /// Far from the eye a piece rides only the long waves, as the ocean draws only those there.
     pub fn see_from(&mut self, eye: Vec3) {
         self.eye = Some(Vec2::new(eye.x, eye.z));
     }
@@ -267,7 +236,6 @@ impl Flotsam {
         &self.pieces
     }
 
-    /// How many pieces are out, flying or afloat.
     pub fn count(&self) -> usize {
         self.pieces
             .iter()
@@ -275,13 +243,11 @@ impl Flotsam {
             .count()
     }
 
-    /// The pieces come down on the sea since last asked, to splash.
     pub fn take_entries(&mut self) -> Vec<Entry> {
         std::mem::take(&mut self.entries)
     }
 
-    /// Throws a piece from a point of the world to come down on the sea at another and drift on
-    /// along a way (world x, z).
+    /// `away` is the way it drifts on (world x, z).
     pub fn throw(&mut self, piece: Piece, from: Vec3, to: Vec3, away: Vec2) {
         let index = self.free();
         let sea = self.face_at(Vec2::new(to.x, to.z), self.sea_time);
@@ -311,7 +277,6 @@ impl Flotsam {
         };
     }
 
-    /// Every piece gone: a replay sought.
     pub fn clear(&mut self) {
         for piece in &mut self.pieces {
             piece.state = State::Idle;
@@ -319,7 +284,6 @@ impl Flotsam {
         self.entries.clear();
     }
 
-    /// Flies every piece in the air on by so many seconds of the match, in steps of STEP.
     pub fn advance(&mut self, seconds: f32) {
         if seconds <= 0.0 {
             return;
@@ -343,9 +307,7 @@ impl Flotsam {
         }
     }
 
-    /// Floats every piece on the sea on to a time of the sea's clock (the ocean's), in steps
-    /// of STEP, and draws each between its last two. A clock gone back starts afresh; one gone
-    /// on by more than MOST_STEPS is jumped to MOST_STEPS before.
+    /// A sea clock gone back starts afresh; one gone on more than MOST_STEPS is jumped.
     pub fn ride(&mut self, sea_time: f32) {
         let steps = sea_time as f64 / STEP as f64;
         let target = (steps + 1e-3).floor() as i64;
@@ -390,7 +352,6 @@ impl Flotsam {
         }
     }
 
-    /// One step of a piece in the air: into the sea once it reaches the face.
     fn fly(&mut self, index: usize) {
         let mut flot = self.pieces[index];
         flot.age += STEP;
@@ -409,7 +370,6 @@ impl Flotsam {
             return;
         }
 
-        // In: plunging on under its float line with what it keeps of its speed.
         let hull = hull(flot.piece);
         let down = -flot.velocity.y;
         let landed = Vec3::new(at.x, sea, at.z);
@@ -439,7 +399,6 @@ impl Flotsam {
         self.pieces[index] = flot;
     }
 
-    /// One step of a piece afloat, to a time of the sea's clock.
     fn float(&self, flot: &mut Flot, time: f32, shares: &[f32; MAX_WAVES]) {
         let hull = hull(flot.piece);
         let (line, slope, flow) = self.feel(flot.body, flot.yaw, &hull, time, shares);
@@ -449,8 +408,7 @@ impl Flotsam {
         };
         flot.felt = Some((line, slope));
 
-        // Heave: a spring to its float line, damped against the face's own rise and fall; out
-        // of the water it only falls.
+        // A spring to its float line, damped against the face's rise; out of water it only falls.
         let spring = -hull.heave * hull.heave * (flot.body.y - line);
         let up = if spring <= -GRAVITY {
             -GRAVITY
@@ -460,7 +418,6 @@ impl Flotsam {
         flot.velocity.y += up * STEP;
         flot.body.y += flot.velocity.y * STEP;
 
-        // Tilt: along it rising with the face's slope along, across it with the slope across.
         let aim = Vec2::new(slope.x.atan(), -slope.y.atan());
         let aim_rate = Vec2::new(
             slope_rate.x / (1.0 + slope.x * slope.x),
@@ -471,13 +428,11 @@ impl Flotsam {
         flot.tilt_rate += righting * STEP;
         flot.tilt += flot.tilt_rate * STEP;
 
-        // Heading: a long piece pulled beam-on to the waves, the slope along it to nothing.
+        // A long piece pulled beam-on to the waves, the slope along it to nothing.
         let pull = YAW_PULL * hull.long * slope.x * slope.y - YAW_DRAG * flot.yaw_rate;
         flot.yaw_rate += pull * STEP;
         flot.yaw += flot.yaw_rate * STEP;
 
-        // Across: brought to the water's speed — the waves' orbits, the wind's drift and its
-        // own away from her.
         let water = flow + self.swell.wind * (WIND_DRIFT * hull.windage) + flot.away * AWAY;
         let keep = (-STEP / hull.drag).exp();
         let across = water + (Vec2::new(flot.velocity.x, flot.velocity.z) - water) * keep;
@@ -489,8 +444,7 @@ impl Flotsam {
         flot.turn = turned(flot.yaw, flot.tilt);
     }
 
-    /// The face under a piece's four corners at a time: their mean height (its float line),
-    /// the slopes along it and across it, and the water's mean speed across (world x, z).
+    /// Its four corners' mean height (float line), slopes along and across, mean flow (x, z).
     fn feel(
         &self,
         at: Vec3,
@@ -522,7 +476,7 @@ impl Flotsam {
         (line, slope, flow)
     }
 
-    /// The face's height over a point at a time, as drawn round it from the eye.
+    /// As drawn round it from the eye.
     fn face_at(&self, at: Vec2, time: f32) -> f32 {
         let shares = self.shares_at(Vec3::new(at.x, 0.0, at.y));
         self.swell.face(at, time, &shares).height
@@ -533,7 +487,6 @@ impl Flotsam {
         self.swell.shares(distance)
     }
 
-    /// A piece not out, or else the one afloat longest.
     fn free(&self) -> usize {
         let mut oldest = 0;
         for (index, flot) in self.pieces.iter().enumerate() {
@@ -550,20 +503,17 @@ impl Flotsam {
         oldest
     }
 
-    /// A share between two, from a small fixed-seed generator (presentation only).
+    /// Fixed-seed: presentation only.
     fn next(&mut self, least: f32, most: f32) -> f32 {
         least + (most - least) * self.random.share()
     }
 }
 
-/// A piece afloat turned: to its heading about the up, then tilted along it (pitch, about its
-/// across) and across it (roll, about its length).
+/// Heading about the up, then pitch about its across, then roll about its length.
 fn turned(yaw: f32, tilt: Vec2) -> Quat {
     Quat::from_rotation_y(yaw) * Quat::from_rotation_z(tilt.x) * Quat::from_rotation_x(tilt.y)
 }
 
-/// A tumbling piece's turn as it comes down: its heading, and its tilt along and across as far
-/// as TILT_MOST.
 fn level_of(spin: Quat) -> (f32, Vec2) {
     let along = spin * Vec3::X;
     let across = spin * Vec3::Z;
@@ -580,13 +530,11 @@ fn level_of(spin: Quat) -> (f32, Vec2) {
     )
 }
 
-/// The four pieces' meshes, as `Piece` numbers them, each one paint (the lifebelt two: its
-/// white and its red bands).
+/// As `Piece` numbers them, one paint each; the lifebelt two, white and red.
 pub fn meshes() -> [MeshBuilder; 4] {
     [plank_mesh(), crate_mesh(), chair_mesh(), belt_mesh()]
 }
 
-/// A loose plank, riding a few centimetres out of the water.
 pub(crate) fn plank_mesh() -> MeshBuilder {
     let mut built = MeshBuilder::new(1);
     let half = PLANK * 0.5;
@@ -598,7 +546,6 @@ pub(crate) fn plank_mesh() -> MeshBuilder {
     built
 }
 
-/// A crate riding low, its lid and a batten round it showing.
 pub(crate) fn crate_mesh() -> MeshBuilder {
     let mut built = MeshBuilder::new(1);
     let half = CRATE_SIDE * 0.5;
@@ -616,8 +563,7 @@ pub(crate) fn crate_mesh() -> MeshBuilder {
     built
 }
 
-/// A deck chair adrift on its back: its seat and back slats in one, its two legs across under
-/// it. Long along x.
+/// Adrift on its back, long along x.
 pub(crate) fn chair_mesh() -> MeshBuilder {
     let mut built = MeshBuilder::new(1);
     built.cuboid(0, Vec3::new(-0.7, -0.03, -0.28), Vec3::new(0.7, 0.03, 0.28));
@@ -626,8 +572,6 @@ pub(crate) fn chair_mesh() -> MeshBuilder {
     built
 }
 
-/// A lifebelt lying flat round the up: a tube `BELT_THICK` round, `BELT_RADIUS` from its middle,
-/// in four bands of its two paints.
 pub(crate) fn belt_mesh() -> MeshBuilder {
     let mut built = MeshBuilder::new(2);
     let point = |around: usize, tube: usize| {

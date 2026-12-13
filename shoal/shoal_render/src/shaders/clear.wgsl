@@ -1,6 +1,4 @@
-// See-through surfaces (ADR 0028) on pbr.wgsl's stages, back to front, premultiplied over the
-// HDR target, depth tested, never written. Water refracts and absorbs the lit pass's copy and
-// writes its whole pixel; glass covers base_color.a, its mirror added on top, not scaled by it.
+// See-through surfaces (ADR 0028), back to front, premultiplied, depth tested, never written.
 
 #import pbr
 #import common
@@ -19,39 +17,32 @@
 // The kinds in Material.see_absorb.w (lib.rs's `Surface::packed`).
 const SEE_WATER: f32 = 2.0;
 
-// Water's index of refraction, and its reflectance head on.
 const WATER_IOR: f32 = 1.333;
 const WATER_F0: f32 = 0.02;
 // The most water a view is taken to cross, metres: past it only the body shows.
 const WATER_DEEPEST: f32 = 30.0;
 // How far the bent view is followed under the face to find what it sees, at most, metres.
 const WATER_BEND_REACH: f32 = 4.0;
-// The most a pixel's murk is blurred over, in pixels.
 const WATER_MURK_PX: f32 = 8.0;
 // How many times the bent view is looked for behind the water, each half as far as the last.
 const BEND_TRIES: u32 = 3u;
-// How many ripples run on it.
 const RIPPLES: u32 = 5u;
 // The scum along its edge, and how much of the pixel it covers at its edge at most.
 const SCUM: vec3<f32> = vec3<f32>(0.42, 0.45, 0.40);
 const SCUM_COVER: f32 = 0.6;
-// How wide across its face the scum lies where a floor comes out of it gently, metres, and the
-// least, in pixels; the most a pixel's change of depth is believed (past it, another surface).
+// Scum width on a gently rising floor (m), its least (px); the most depth step believed (m).
 const SCUM_WIDE: f32 = 0.05;
 const SCUM_PX: f32 = 2.0;
 const EDGE_STEP_MOST: f32 = 0.05;
-// Its edge thins to nothing over this share of the scum's band, never over less than so many
-// pixels: no hard cut where it meets a wall or a floor.
+// The edge thins out over this share of the scum's band, never fewer pixels: no hard cut.
 const EDGE_THIN: f32 = 0.5;
 const EDGE_PX: f32 = 1.5;
-// Its ripples run in groups GROUP times the longest across, each from GROUP_LOW to twice less
-// GROUP_LOW as steep as the mean, their crests bent by GROUP_BEND of a turn at most.
+// Ripple groups: GROUP times the longest across, steepness GROUP_LOW to 2 - GROUP_LOW, crest bend.
 const GROUP: f32 = 2.7;
 const GROUP_LOW: f32 = 0.45;
 const GROUP_BEND: f32 = 0.35;
 
-// The opaque scene at a point of the screen (uv): its point in the world (xyz) and 1, or 0 in w
-// where nothing was drawn (the sky; reverse Z clears to 0, infinitely far).
+// xyz the opaque scene's world point and w 1, or w 0 on the sky (reverse Z clears to 0).
 fn scene_at(uv: vec2<f32>) -> vec4<f32> {
     let size = vec2<i32>(textureDimensions(scene_depth));
     let px = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1));
@@ -64,7 +55,7 @@ fn scene_at(uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(h.xyz / h.w, 1.0);
 }
 
-// Where a point of the world falls on the screen (uv), and whether it is in front of the eye.
+// xy the screen uv, z 1 when in front of the eye.
 fn screen_of(p: vec3<f32>) -> vec3<f32> {
     let c = g.view_proj * vec4<f32>(p, 1.0);
     if (c.w <= 1e-4) {
@@ -74,15 +65,13 @@ fn screen_of(p: vec3<f32>) -> vec3<f32> {
 }
 
 struct Ripples {
-    // The slope of the face (d height / d x, d height / d z).
+    // d height / d x, d height / d z.
     slope: vec2<f32>,
     // The variance of the slopes too fine for the pixel, for the roughness.
     lost: f32,
 };
 
-// Ripples on still water at world `xz`, `t` s in: RIPPLES capillary-gravity waves in drifting
-// groups, the first `longest` m, each next 0.62 as long, 0.85 as steep, turned by the golden
-// angle, about `steep` at most; fading into roughness as a pixel (`foot`) nears a quarter of one.
+// Capillary-gravity waves in drifting groups, each next 0.62 as long, 0.85 as steep, golden-turned.
 fn water_ripples(xz: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> Ripples {
     var r: Ripples;
     r.slope = vec2<f32>(0.0);
@@ -98,13 +87,11 @@ fn water_ripples(xz: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> 
         let wk = 2.0 * PI / len;
         let omega = sqrt(9.81 * wk + 7.4e-5 * wk * wk * wk);
         let keep = 1.0 - smoothstep(0.1, 0.25, foot / len);
-        // Its group: each wave weighs the two noises its own way.
         let share = fract(f32(k) * 0.618 + 0.2);
         let group = mix(ga, gb, share);
         let high = s * (GROUP_LOW + 2.0 * (1.0 - GROUP_LOW) * group);
         let bend = GROUP_BEND * (mix(gb, ga, share) - 0.5) * 2.0;
-        // Counted in turns and kept to the last one, so cos is never asked for an angle of
-        // thousands of radians far along her or late in a match.
+        // In turns, kept to the last one, so cos never gets thousands of radians late in a match.
         let turns = dot(dir, xz) / len - omega / (2.0 * PI) * t + f32(k) * 0.27 + bend;
         r.slope += dir * (high * keep * cos(2.0 * PI * fract(turns)));
         r.lost += 0.5 * high * high * (1.0 - keep);
@@ -114,9 +101,7 @@ fn water_ripples(xz: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> 
     return r;
 }
 
-// The sky (dimmed inside her) and, inside her, her room lit through its openings (`room`,
-// rooms.wgsl) and the room probe along `r`, as a smooth or rough face at `world` mirrors them;
-// `geo` the face's own normal, for what reflects into it.
+// The sky (dimmed inside her), and inside her the room lit through its openings and its probe.
 fn clear_mirrored(world: vec3<f32>, r: vec3<f32>, geo: vec3<f32>, rough: f32, layers: u32, room: RoomLit) -> vec3<f32> {
     let inside = (layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
@@ -130,8 +115,6 @@ fn clear_mirrored(world: vec3<f32>, r: vec3<f32>, geo: vec3<f32>, rough: f32, la
     return env * horizon * horizon;
 }
 
-// The room a see-through face inside her is in, lit through its openings (rooms.wgsl); none in
-// the open air.
 fn clear_room(world: vec3<f32>, geo: vec3<f32>, r: vec3<f32>, inside: bool) -> RoomLit {
     if (inside) {
         return room_lit(world, geo, geo, r);
@@ -139,14 +122,13 @@ fn clear_room(world: vec3<f32>, geo: vec3<f32>, r: vec3<f32>, inside: bool) -> R
     return RoomLit(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
 }
 
-// The sun's light on a face at `world` (geo its own normal) past her shadows and the clouds.
+// Past her shadows and the clouds.
 fn clear_sun(world: vec3<f32>, geo: vec3<f32>, view_z: f32) -> f32 {
     var sh = shadow_factor(world, geo, view_z);
     if (sh > 0.0) { sh *= cloud_sun_shadow(world); }
     return sh;
 }
 
-// GGX glint of the sun on a face of normal `n`, reflectance `f0` head on.
 fn clear_glint(n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, rough: f32) -> vec3<f32> {
     let l = normalize(g.sun_dir.xyz);
     let nl = max(dot(n, l), 0.0);
@@ -157,18 +139,15 @@ fn clear_glint(n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, rough: f32) -> vec3<f3
     return spec * g.sun_color.rgb * nl;
 }
 
-// Fresnel of the view on a rough face (Lagarde's rough Schlick, as the sea's).
+// Lagarde's rough Schlick, as the sea's.
 fn clear_fresnel(f0: f32, nv: f32, rough: f32) -> f32 {
     let a = rough * rough;
     return f0 + (max(1.0 - a, f0) - f0) * pow(saturate(1.0 - nv), 5.0);
 }
 
-// The most steps water's reflection marches across the screen.
 const WATER_MIRROR_STEPS: u32 = 48u;
 
-// What water mirrors on the screen (ADR 0036): its reflection marched through the nearest-depth
-// pyramid and read from the lit pass's colour (rgb, as lit, not pre-exposed), and how far to
-// believe it (a); none off the screen, on the sky or with the transparent reflections off.
+// Water's screen-space reflection (ADR 0036): rgb as lit, not pre-exposed; a how far to believe it.
 fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
     if (ss.clear.x <= 0.0 || capturing()) {
         return vec4<f32>(0.0);
@@ -190,22 +169,17 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(c, met.w * ss.clear.x);
 }
 
-// Flowing water (ADR 0055; lib.rs's `Flow`): a flow map's two copies, each carried downstream
-// for FLOW_PERIOD s then restarted while it weighs nothing, never faster than
-// FLOW_CARRIED_MOST m/s (faster water only chops more), so neither is carried far.
+// Flowing water (ADR 0055): two flow-map copies, each restarted every FLOW_PERIOD s.
 const FLOW_PERIOD: f32 = 1.6;
 const FLOW_CARRIED_MOST: f32 = 2.5;
-// At FLOW_CHOPPY m/s and over, its ripples are half as long as still water's and FLOW_STEEPER
-// times as steep.
+// From FLOW_CHOPPY m/s, ripples half as long as still water's and FLOW_STEEPER times as steep.
 const FLOW_CHOPPY: f32 = 2.0;
 const FLOW_STEEPER: f32 = 3.0;
-// Whitewater: its colour (linear); on a body how wide its patches are and the lace they break
-// into (metres), on a sheet how wide and how long its streaks.
+// Whitewater (linear), its patches and lace on a body and streaks on a sheet, metres.
 const WHITEWATER: vec3<f32> = vec3<f32>(0.80, 0.84, 0.84);
 const FOAM_PATCH: f32 = 1.1;
 const FOAM_LACE: f32 = 0.16;
 const STREAK: vec2<f32> = vec2<f32>(0.09, 1.2);
-// The most of a face whitewater covers, froth's own cover, and the softness of its edges.
 const FOAM_MOST: f32 = 0.7;
 const FROTH_COVER: f32 = 0.62;
 const FOAM_SOFT: f32 = 0.12;
@@ -213,17 +187,14 @@ const FOAM_SOFT: f32 = 0.12;
 const SHEET_BEND_REACH: f32 = 0.5;
 
 struct Face {
-    // Its normal, rippled; the variance of the slopes too fine for the pixel.
     n: vec3<f32>,
     lost: f32,
-    // How much of it whitewater covers (0..1), and how much of it there is (1 but at a sheet's
-    // ragged edges and past a round froth's rim).
+    // keep: how much face there is (1 but at a sheet's ragged edges and past a froth's rim).
     white: f32,
     keep: f32,
 };
 
-// Whitewater's pattern at `p` (metres on its face's axes), in [0, 1]: patches `wide` across
-// broken into lace `lace` across (each scaled per axis, for a sheet's streaks).
+// In [0, 1]: patches `wide` across broken into lace `lace` across, per axis for a sheet's streaks.
 fn foam_noise(p: vec2<f32>, wide: vec2<f32>, lace: vec2<f32>) -> f32 {
     let coarse = cloud_noise(p / wide);
     let fine = 0.6 * cloud_noise(p / lace + vec2<f32>(17.1, 5.3))
@@ -231,8 +202,7 @@ fn foam_noise(p: vec2<f32>, wide: vec2<f32>, lace: vec2<f32>) -> f32 {
     return 0.55 * coarse + 0.45 * fine;
 }
 
-// A water's face at a fragment: rippled, still or as it flows (`see_flow`), and its
-// whitewater. Still water's ripples run on the world's level, as they always have.
+// Still water's ripples run on the world's level, as they always have.
 fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     let shape = mat.see_shape;
     let kind = mat.see_flow.x;
@@ -250,8 +220,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     let froth = kind > 2.5;
     let speed = max(i.tangent.w, 0.0);
 
-    // The axes its pattern lies on: a level face the world's x and z, its flow a vector in
-    // them; a sheet its own, across it and down it, its flow straight down it.
+    // A level face's pattern on the world's x and z; a sheet's across it and down it.
     var across = vec3<f32>(1.0, 0.0, 0.0);
     var along = vec3<f32>(0.0, 0.0, 1.0);
     var flow = vec2<f32>(0.0);
@@ -267,7 +236,6 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     }
     let p = vec2<f32>(dot(i.world, across), dot(i.world, along));
 
-    // The two copies, where each has been carried from, and how much each weighs.
     let carried = flow * min(1.0, FLOW_CARRIED_MOST / max(length(flow), 1e-4));
     let phase0 = fract(t / FLOW_PERIOD);
     let phase1 = fract(t / FLOW_PERIOD + 0.5);
@@ -276,7 +244,6 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     let q0 = p - carried * (phase0 * FLOW_PERIOD);
     let q1 = p - carried * (phase1 * FLOW_PERIOD) + vec2<f32>(0.37, 0.71) * shape.z;
 
-    // Its ripples, choppier the faster it goes.
     let fast = clamp(length(flow) / FLOW_CHOPPY, 0.0, 1.0);
     let len = shape.z * (1.0 - 0.5 * fast);
     let steep = shape.y * (1.0 + (FLOW_STEEPER - 1.0) * fast);
@@ -286,7 +253,6 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     f.n = normalize(geo - across * slope.x - along * slope.y);
     f.lost = r0.lost * w0 + r1.lost * w1;
 
-    // Its whitewater: lacy patches on a body, streaks down a sheet, carried with the ripples.
     let wide = select(vec2<f32>(FOAM_PATCH), STREAK * 3.0, sheet);
     let lace = select(vec2<f32>(FOAM_LACE), STREAK, sheet);
     let s = foam_noise(q0, wide, lace) * w0
@@ -302,8 +268,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     let sharp = smoothstep(1.0 - amount, 1.0 - amount + FOAM_SOFT, s);
     f.white = mix(sharp, amount * 0.6, blur) * step(1e-4, amount);
 
-    // A sheet thins out to ragged edges, its rags falling with it; froth fades short of its
-    // round, raggedly.
+    // A sheet thins out to ragged edges; froth fades raggedly short of its round.
     if (sheet) {
         let edge = min(i.uv.x, 1.0 - i.uv.x);
         f.keep = smoothstep(0.0, 0.06 + 0.2 * s, edge);
@@ -334,8 +299,7 @@ fn froth_out(i: VsOut, face: Face) -> vec4<f32> {
     return vec4<f32>(min(own * pre_exposure(), vec3<f32>(60000.0)) * cover, cover);
 }
 
-// The lit scene at `uv` for the murk's blur; `mid` where what is drawn there stands in front
-// of the water's face (nearer than `face_z`, reverse Z): a hand out of it is not smeared in.
+// `mid` where what is drawn stands in front of the face: a hand out of it is not smeared in.
 fn murk_tap(uv: vec2<f32>, face_z: f32, mid: vec3<f32>) -> vec3<f32> {
     let size = vec2<i32>(textureDimensions(scene_depth));
     let px = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1));
@@ -345,8 +309,7 @@ fn murk_tap(uv: vec2<f32>, face_z: f32, mid: vec3<f32>) -> vec3<f32> {
     return textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb;
 }
 
-// `wx`, `wy`: how far the face's point moves in the world from this pixel to the next across
-// and down.
+// `wx`, `wy`: how far the face's point moves in the world to the next pixel across and down.
 fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> vec4<f32> {
     // Seen from under its face (an eye under water): not drawn, as before.
     if (!front) { discard; }
@@ -358,8 +321,6 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let scatter = mat.see_scatter.rgb;
     let shape = mat.see_shape;
 
-    // Its face: the ripples on the match's clock, carried as it flows, their lost slopes
-    // widening the roughness, and its whitewater.
     let face = water_face(i, geo, foot);
     if (mat.see_flow.x > 2.5) {
         return froth_out(i, face);
@@ -370,14 +331,10 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let still = clamp(mat.params.y, 0.02, 1.0);
     let rough = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
 
-    // What lies behind it straight on, and how much water the view crosses to it: a sheet's
-    // own thickness.
     let uv0 = i.clip.xy * g.screen.zw;
     let straight = scene_at(uv0);
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
-    // The view bent at the face and followed as far as the water it crosses straight on, found
-    // again on the screen; where what lies there stands in front of the water (a leg out of
-    // it) or off the screen, half as far, then a quarter, then straight on.
+    // Where what is behind the bent view stands in front (a leg out of it) or off screen: halve.
     let bent = normalize(mix(-v, refract(-v, n, 1.0 / WATER_IOR), shape.x));
     let far = min(thick0, select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
     var uv = uv0;
@@ -401,8 +358,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     }
     let through = exp(-absorb * thick);
 
-    // What is behind, blurred by the murk over as many metres as the water it crosses scatters
-    // it, seen at its distance (the focal length from view_proj's second row, as pbr.wgsl's).
+    // Murk blur over the metres the water scatters, at its distance (focal length as pbr.wgsl's).
     let focal = length(vec3<f32>(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y));
     let px = min(mat.see_scatter.w * thick * focal * 0.5 * g.screen.y / max(dist + thick, 0.1), WATER_MURK_PX);
     let o = px * g.screen.zw;
@@ -413,13 +369,10 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     bg += murk_tap(uv + vec2<f32>(-0.5 * o.x, o.y), i.clip.z, mid) * 0.15;
     bg += murk_tap(uv + vec2<f32>(0.5 * o.x, -o.y), i.clip.z, mid) * 0.15;
 
-    // Its edge: where the scene straight behind lies within `contact` under its face (a wall,
-    // a leg, a floor coming out of it), a broken line of scum; none on a falling sheet. Over
-    // it, its whitewater.
+    // Scum where the scene behind lies just under its face (a wall, leg, floor); none on a sheet.
     let edged = straight.w > 0.5 && !sheet;
     let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), edged);
-    // How much deeper it gets a pixel on (the next across, the next down), so the scum is a
-    // line SCUM_WIDE wide on a floor that comes out of it gently, not a plate over all of it.
+    // The depth step a pixel on, so a gently rising floor gets a line of scum, not a plate.
     var step_px = 0.0;
     if (edged && under < shape.w + 2.0 * EDGE_STEP_MOST) {
         let sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
@@ -433,11 +386,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let broken = cloud_noise(i.world.xz * 14.0 + vec2<f32>(0.0, g.clock.x * 0.05));
     let scum = SCUM_COVER * edge * (0.4 + 0.6 * broken) * (1.0 - face.white);
     let cover = scum + face.white;
-    // Its edge thinned to nothing where it meets what comes out of it.
     let thin = select(1.0, smoothstep(0.0, max(band * EDGE_THIN, step_px * EDGE_PX), max(under, 0.0)), edged);
 
-    // Its light: the room and sky it mirrors, the sun's and the lamps' glints, and its body
-    // (and the scum and whitewater) lit by the sky's irradiance, the sun and the lamps.
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     let nv = max(dot(n, v), 1e-4);
@@ -455,16 +405,14 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, vec3<f32>(WATER_F0), body, rough, i.layers);
     lit += mat.emissive.rgb;
 
-    // What comes through from behind, already lit, fogged and pre-exposed; the fog in front of
-    // the water lies over the rest. A sheet's ragged edges let what is drawn already show.
+    // What comes through is lit, fogged and pre-exposed already; the fog in front covers the rest.
     let passed = through * (1.0 - fv) * (1.0 - cover);
     let fog = fog_lit(i.world, sky);
     let hidden = 1.0 - dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722));
     let own = lit * (1.0 - fog.a) + fog.rgb * fog.a * hidden;
     let keep = face.keep * thin;
     if (sheet && behind.w < 0.5) {
-        // The sky behind a sheet is not in the copy of the scene: what is drawn behind it shows
-        // through instead, unbent, as through glass.
+        // The sky is not in the scene's copy: what is drawn behind shows through, unbent, as glass.
         let cover = keep * (1.0 - dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722)));
         return vec4<f32>(min(own * pre_exposure(), vec3<f32>(60000.0)) * keep, cover);
     }
@@ -491,15 +439,14 @@ fn glass_out(i: VsOut, front: bool, base: vec4<f32>, aa_rough: f32) -> vec4<f32>
     lit += body * falling * (1.0 - fv);
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, geo, geo, v, vec3<f32>(0.04), body, rough, i.layers);
     lit += mat.emissive.rgb;
-    // How much of what is behind it it hides: its body's cover, and what it mirrors.
+    // Its mirror is added on top of its body's cover, not scaled by it.
     let alpha = 1.0 - (1.0 - cover) * (1.0 - fv);
     let fog = fog_lit(i.world, sky);
     let own = lit * (1.0 - fog.a) + fog.rgb * fog.a * alpha;
     return vec4<f32>(min(own * pre_exposure(), vec3<f32>(60000.0)), alpha);
 }
 
-// What a see-through face writes: its light over the HDR target, and how much of the pixel it
-// covers into the reactive mask that keeps TAA's history short there (ADR 0037).
+// reactive: how much of the pixel it covers, to keep TAA's history short there (ADR 0037).
 struct ClearOut {
     @location(0) color: vec4<f32>,
     @location(1) reactive: vec4<f32>,
@@ -507,8 +454,7 @@ struct ClearOut {
 
 @fragment
 fn fs_clear(i: VsOut, @builtin(front_facing) front: bool) -> ClearOut {
-    // What needs the pixel's neighbours, worked out before any branch: the face's footprint
-    // (metres a pixel, for the ripples), glass's picture and its anti-aliased roughness.
+    // Derivatives before any branch: the footprint (m a pixel), glass's picture and AA roughness.
     let wx = dpdx(i.world);
     let wy = dpdy(i.world);
     let foot = max(length(wx), length(wy));

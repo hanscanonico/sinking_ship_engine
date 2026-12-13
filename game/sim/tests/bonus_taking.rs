@@ -1,6 +1,4 @@
-//! Taking a bonus: a Grab press takes a bonus in reach before any prop, under a prop's conditions
-//! but with the hands full too. It is used up at once: gone from the snapshot and counted among
-//! the seat's bonuses until the seat is out.
+//! Grab takes a bonus in reach before any prop, hands full or not, and uses it up at once.
 
 use crate::common;
 
@@ -18,8 +16,7 @@ use std::sync::Arc;
 
 const GRAB: i32 = InputFrame::GRAB;
 
-/// Where BelowDecks' hold has its spot, and a body standing aft of it, facing it, its edge well
-/// within grab reach of the bonus's.
+/// BelowDecks' hold's spot; `beside` stands aft of it, well within grab reach.
 fn spot() -> Vec3 {
     Vec3::new(-9.5, -2.0, 0.0).held()
 }
@@ -36,8 +33,7 @@ fn idle(seat: i32) -> InputFrame {
     sims::frame(seat, Vec2::ZERO, 0, f64::NAN)
 }
 
-/// So many seats in BelowDecks' hold — a layout's when given — with a Double life lying at its
-/// spot and no plan to bring another, seat 0 beside it facing it.
+/// A Double life at the spot, no plan to bring another, seat 0 beside it facing it.
 fn with_a_bonus(seats: i32, layout: Option<ShipLayout>) -> MatchSim {
     let mut sim = sims::bonus_sim(
         Some(matches::bonus_rules_of(600.0, 45.0, 0.0, None)),
@@ -130,7 +126,6 @@ fn a_grab_needs_the_bonus_in_reach_in_front_and_at_hand_height() {
     }
 }
 
-/// The hands may be full: a seat holding a ring takes a bonus in reach and keeps its ring.
 #[test]
 fn full_hands_take_a_bonus_and_keep_the_prop() {
     let ring = deck::lifebuoy(spot() + Vec3::new(0.0, 0.0, 2.0), -1);
@@ -155,8 +150,7 @@ fn full_hands_take_a_bonus_and_keep_the_prop() {
     assert_eq!(sims::of(&events, EventKind::PropLetGo).len(), 1);
 }
 
-/// A bonus in reach comes before a prop in reach, even a nearer one: one press does what the
-/// trip down was for, and the next takes the prop.
+/// Even a nearer prop: one press does what the trip down was for.
 #[test]
 fn a_bonus_comes_before_a_prop() {
     let ring = deck::lifebuoy(beside() + Vec3::new(0.75, 0.0, -0.2), -1);
@@ -173,8 +167,6 @@ fn a_bonus_comes_before_a_prop() {
     assert_eq!(sim.state.props[0].holder, 0, "then the ring");
 }
 
-/// Two seats pressing Grab at one bonus on one tick: the nearer takes it, the other nothing at
-/// all; of two as near, the lower seat.
 #[test]
 fn the_nearer_brawler_wins_a_tied_bonus_then_the_lower_seat() {
     let mut sim = with_a_bonus(2, None);
@@ -205,7 +197,6 @@ fn the_nearer_brawler_wins_a_tied_bonus_then_the_lower_seat() {
     assert!(even.state.seats[1].bonuses.is_empty(), "the lower seat");
 }
 
-/// Taking a bonus is never a way out of a hit, a swim or a shove.
 #[test]
 fn no_bonus_while_staggered_frozen_in_the_air_swimming_climbing_or_shoving() {
     let whats = [
@@ -240,9 +231,7 @@ fn no_bonus_while_staggered_frozen_in_the_air_swimming_climbing_or_shoving() {
     }
 }
 
-/// A bonus taken adds to those the seat has, replacing none: one of another kind beside them,
-/// and a second of a kind beside the first, kept in their kinds' order whatever order they
-/// were taken in — in the snapshot too.
+/// Kept in their kinds' order, whatever order they were taken in.
 #[test]
 fn a_bonus_taken_adds_to_those_the_seat_has() {
     let kinds = vec![matches::double_life(), Arc::new(matches::plain_kind())];
@@ -274,8 +263,6 @@ fn a_bonus_taken_adds_to_those_the_seat_has() {
     assert!(sim.state.bonuses.is_empty());
 }
 
-/// A seat takes any number of a kind: a press takes one more of a kind it has, however many it
-/// has — a third, and a tenth.
 #[test]
 fn a_seat_takes_any_number_of_a_kind() {
     for held in [2, 9] {
@@ -293,8 +280,7 @@ fn a_seat_takes_any_number_of_a_kind() {
     }
 }
 
-/// Nothing of an out seat's plays on after it: its bonus goes with it. The C# adds a second
-/// kind, never drawn, to the made match's rules; its rules here carry it from the start.
+/// The C# adds the never-drawn second kind to the made match; here the rules carry it.
 #[test]
 fn an_out_seat_loses_its_bonus() {
     let mut rules = matches::bonus_rules_of(600.0, 45.0, 0.0, None);
@@ -314,9 +300,7 @@ fn an_out_seat_loses_its_bonus() {
     assert!(seat_bonuses(&mut sim, 0).is_empty());
 }
 
-/// A bonus comes aboard as its tick ends, every press of that tick done: a press on the tick it
-/// comes takes none — no snapshot has shown it yet — and the next press takes it, as the
-/// snapshot that tick leaves shows it (D13).
+/// A press on the tick it comes takes none: no snapshot has shown it yet (D13).
 #[test]
 fn a_bonus_comes_as_its_tick_ends() {
     let mut sim = sims::bonus_sim(
@@ -347,7 +331,6 @@ fn a_bonus_comes_as_its_tick_ends() {
     );
 }
 
-/// The spot a bonus was taken from is open again: a later planned bonus may come there.
 #[test]
 fn a_taken_bonus_s_spot_opens_again() {
     let mut sim = sims::bonus_sim(
@@ -370,19 +353,16 @@ fn a_taken_bonus_s_spot_opens_again() {
     assert_eq!(sim.state.bonuses.len(), 1);
 }
 
-/// What events say of their one event of a kind: a field of it; -1 with none.
+/// -1 with none.
 fn named(events: &[SimEvent], kind: EventKind, field: impl Fn(&SimEvent) -> i32) -> i32 {
     sims::of(events, kind).first().map_or(-1, field)
 }
 
-/// The HUD's prompt asks GrabReach.WouldPress of the snapshot it draws, the one question the
-/// sim's press asks (D13): what it names — the bonus taken, the ring grabbed or the ring let go
-/// of — is what the next press does, wherever the seat stands and whatever it holds.
+/// The HUD's prompt asks the sim's own question of the snapshot it draws (D13).
 #[test]
 fn the_reach_query_names_what_the_next_press_does() {
     let rules = Arc::new(matches::rules());
 
-    // where, facing, holding the ring, what a press does
     let places = [
         beside(),
         beside(),

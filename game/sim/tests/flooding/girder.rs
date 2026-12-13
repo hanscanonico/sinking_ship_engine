@@ -1,6 +1,4 @@
-//! Her hull as a girder (HullGirder) against the textbook: a central load on an even support
-//! bends it by PL/8, an end load on a trimmed box's lift by 4PL/27 a third along (Rawson &
-//! Tupper), and her ends carry no unmet load.
+//! Her hull as a girder (HullGirder) against the textbook (Rawson & Tupper).
 
 use std::sync::Arc;
 
@@ -10,7 +8,6 @@ use sim::shared::Shared;
 use sim::sim_math::SimMath;
 use sim::sinking::{GirderStrength, HitDamage, HullGirder, SinkBake, SinkStepper};
 
-/// A girder cut into this many stations, and the share its moments come within.
 const STATIONS: usize = 300;
 const WITHIN: f64 = 0.01;
 
@@ -21,7 +18,6 @@ fn within(actual: f64, expected: f64, by: f64, what: &str) {
     );
 }
 
-/// The ends of count even stations along a girder length long.
 fn bounds_of(length: f64, count: usize) -> Vec<f64> {
     let mut bounds = vec![0.0; count + 1];
     for (at, bound) in bounds.iter_mut().enumerate() {
@@ -31,7 +27,7 @@ fn bounds_of(length: f64, count: usize) -> Vec<f64> {
     bounds
 }
 
-/// The place of the moment furthest from none, the first of equals.
+/// The first of equals.
 fn worst_of(moments: &[f64]) -> usize {
     let mut worst = 0;
     for at in 0..moments.len() {
@@ -45,8 +41,7 @@ fn worst_of(moments: &[f64]) -> usize {
 
 #[test]
 fn uniform_box_has_no_bending() {
-    // A box barge, her weight spread along her as evenly as her lift, nothing in her: afloat
-    // and at rest, every station carries no bending at all.
+    // Her weight spread as evenly as her lift.
     let mut barge = BoxBarge::new(40.0, 10.0, 8.0, 4.0, 3.0);
     barge.section_length = 2.0;
     let mut structure = barge.structure();
@@ -70,7 +65,7 @@ fn uniform_box_has_no_bending() {
 
 #[test]
 fn load_amidships_gives_pl_over_8() {
-    // A girder 40 m long held up evenly, P in its middle: PL/8, sagging, at its middle.
+    // Held up evenly, P in its middle: PL/8, sagging, at its middle.
     let length = 40.0;
     let load = 100.0;
     let mut loads = vec![-load / STATIONS as f64; STATIONS];
@@ -98,9 +93,7 @@ fn load_amidships_gives_pl_over_8() {
 
 #[test]
 fn load_at_one_end_gives_4pl_over_27_at_two_thirds() {
-    // P at the after end, held up by a lift (P/L)(4 − 6x/L), x from that end — the lift of a
-    // box trimmed by it, its force and its moment the load's: 4PL/27, hogging, a third of the
-    // way from the loaded end, two-thirds of the way from the other.
+    // P aft on a trimmed box's lift (P/L)(4 − 6x/L): 4PL/27, hogging, a third from the load.
     let length = 40.0;
     let load = 100.0;
     let bounds = bounds_of(length, STATIONS);
@@ -109,7 +102,7 @@ fn load_at_one_end_gives_4pl_over_27_at_two_thirds() {
         let from = (bounds[station] - bounds[0]) / length;
         let to = (bounds[station + 1] - bounds[0]) / length;
 
-        // The lift on the station: (P/L)(4x − 3x²/L) between its ends, x from the end.
+        // (P/L)(4x − 3x²/L) between its ends, x from the end.
         let lift = load * (((4.0 * to) - (3.0 * to * to)) - ((4.0 * from) - (3.0 * from * from)));
         loads[station] = -lift;
     }
@@ -130,9 +123,7 @@ fn load_at_one_end_gives_4pl_over_27_at_two_thirds() {
 
 #[test]
 fn a_load_no_lift_meets_leaves_her_ends_free() {
-    // A load her lift does not meet — she is moving, not at rest — is taken off along her:
-    // spread as evenly as her weight it only moves her as one and bends no station; a lone
-    // load at her bow leaves neither end carrying any.
+    // Moving, not at rest: an unmet load is taken off along her as evenly as her weight.
     let length = 40.0;
     let load = 100.0;
     let bounds = bounds_of(length, STATIONS);

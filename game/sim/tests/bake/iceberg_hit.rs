@@ -1,6 +1,4 @@
-//! IcebergHitTests (Godot tests/unit/core/test_iceberg_hit.gd): the match's hit, drawn first off
-//! the sinking stream, pure in (ship, scenario, seed), its gash an opening per cell it crosses;
-//! held to Godot 4.7.1's draws too (tests/golden/ship_structure.txt: `hit`, `log_even`, `sea`).
+//! IcebergHitTests (Godot test_iceberg_hit.gd), held to Godot's draws (golden/ship_structure.txt).
 
 use indexmap::{IndexMap, IndexSet};
 use std::sync::Arc;
@@ -19,17 +17,14 @@ const SEED: i64 = 1701;
 const SPREAD_SEEDS: i64 = 200;
 const RATE_SEEDS: i64 = 1000;
 
-/// How many standard deviations a count of a binomial's successes may stray from its mean, at
-/// most.
+/// Standard deviations a binomial's count may stray from its mean.
 const DEVIATIONS: f64 = 4.0;
 
-/// Metres the gash's openings may stand off what they are checked against: the floats of a
-/// Vector3.
+/// Metres: the floats of a Godot Vector3.
 const EPSILON: f64 = 0.001;
 
 const SCENARIO: &str = "steamer_open_sea";
 
-/// The steamer, her layout and her open sea's scenario.
 struct Steamer {
     structure: Arc<ShipStructure>,
     layout: ShipLayout,
@@ -44,7 +39,6 @@ fn steamer() -> Steamer {
     }
 }
 
-/// The first hit her match on a seed draws, and what it does to her.
 struct Struck {
     hit: Arc<IcebergHit>,
     damage: Arc<HitDamage>,
@@ -52,7 +46,6 @@ struct Struck {
 }
 
 impl Steamer {
-    /// The steamer's first draw on a seed.
     fn schedule(&self, seed_value: i64) -> Struck {
         let mut stream = SeedStreams::derive(seed_value, "sink");
         let bands = self.sinking.hit.as_ref().expect("her bands");
@@ -76,8 +69,7 @@ impl Steamer {
     }
 }
 
-/// A hit given by hand on the steamer's side from one x to another along her, a depth under
-/// her waterline at both ends — or depth_end at its forward end — 50 mm wide, biting inboard.
+/// 50 mm wide; `depth` under her waterline, or `depth_end` at its forward end.
 fn hit_at(
     side: i32,
     from: f64,
@@ -102,7 +94,7 @@ fn hit(side: i32, from: f64, to: f64, depth: f64, bite: f64) -> IcebergHit {
     hit_at(side, from, to, depth, bite, None)
 }
 
-/// The cells a damage's gash opens, in her cells' order.
+/// In her cells' order.
 fn opened(damage: &HitDamage) -> Vec<String> {
     damage
         .openings
@@ -115,7 +107,6 @@ fn text(value: f64) -> String {
     SimText::round_trip(value)
 }
 
-/// Everything the hit and its damage hold — a first draw's — as one line.
 fn told(hit: &IcebergHit, damage: &HitDamage, hit_tick: i32) -> String {
     let mut told = vec![
         hit_tick.to_string(),
@@ -163,7 +154,6 @@ fn told_struck(struck: &Struck) -> String {
     told(&struck.hit, &struck.damage, struck.hit_tick)
 }
 
-/// Everything a match's schedule holds of its hit and its damage, as one line.
 fn told_schedule(schedule: &SinkSchedule) -> String {
     told(
         &schedule.hit().expect("a hit"),
@@ -212,7 +202,6 @@ fn hit_is_pure_in_ship_scenario_and_seed() {
             "seed {seed_value}'s match"
         );
 
-        // Restoring takes the hit as it was; continuing from a snapshot strikes it alike.
         let struck = sim.schedule.hit().expect("a hit");
         let snapshot = sim.snapshot();
         sim.restore(&snapshot);
@@ -228,7 +217,6 @@ fn hit_is_pure_in_ship_scenario_and_seed() {
         );
     }
 
-    // Without a hit in the scenario, or a ship to strike, nothing is struck.
     let layout = &steamer.layout;
     let unstruck = data::fixture_scenario("steamer");
     for schedule in [
@@ -271,7 +259,7 @@ fn hit_stays_inside_its_bands() {
     );
     let starts_at = steamer.sinking.starts_at;
 
-    // Every stray, one line each: 200 seeds would be thousands of asserts.
+    // Collected, not asserted: 200 seeds would be thousands of asserts.
     let mut strays = Vec::new();
     for seed_value in 1..SPREAD_SEEDS + 1 {
         let schedule = steamer.schedule(seed_value);
@@ -390,7 +378,6 @@ fn both_sides_and_both_ends_are_drawn() {
         }
     }
 
-    // Even odds on 200 seeds: each side well within 70…130.
     assert!((70..=130).contains(&starboard), "starboard {starboard}");
     assert!((70..=130).contains(&port), "port {port}");
     for end in ["aft_peak", "forepeak"] {
@@ -403,20 +390,16 @@ fn gash_opens_only_the_cells_it_crosses() {
     let steamer = steamer();
     let structure = &steamer.structure;
 
-    // Along the starboard side void of the hold, shallow enough in: the void alone.
     assert_eq!(
         opened(&steamer.mapped(hit(1, 6.0, 10.0, 0.3, 0.3))),
         ["hold_wing_s"]
     );
-
-    // The port side is the port side's.
     assert_eq!(
         opened(&steamer.mapped(hit(-1, 6.0, 10.0, 0.3, 0.3))),
         ["hold_wing_p"]
     );
 
-    // Aft, under the cabins' floor: the bilge's starboard half, never the cabins over it nor
-    // the half across the centre girder.
+    // Under the cabins' floor: neither the cabins over it nor the half across the centre girder.
     assert_eq!(
         opened(&steamer.mapped(hit(1, -10.0, -5.0, 1.0, 1.0))),
         ["aft_bilge_s"]
@@ -426,8 +409,7 @@ fn gash_opens_only_the_cells_it_crosses() {
         ["aft_bilge_p"]
     );
 
-    // Across the engine room's after bulkhead: the bilge aft of it, and the stokehold forward
-    // of it, its floor down on her tank top (#74).
+    // Across the engine room's after bulkhead; the stokehold's floor is on her tank top (#74).
     let across = steamer.mapped(hit(1, -6.0, -1.0, 1.0, 1.0));
     assert_eq!(opened(&across), ["aft_bilge_s", "engine_room"]);
     assert!(
@@ -435,7 +417,6 @@ fn gash_opens_only_the_cells_it_crosses() {
         "both its ends stand clear of a wall"
     );
 
-    // Ending just short of the hold's after bulkhead weakens it, and nothing else.
     let short_of = steamer.mapped(hit(1, -1.0, 3.5, 1.0, 1.0));
     assert_eq!(short_of.weakened, ["bulkhead_hold"]);
     for damage in [&across, &short_of] {
@@ -472,8 +453,7 @@ fn gash_opens_only_the_cells_it_crosses() {
 fn a_gash_along_her_middle_opens_the_stokehold_to_the_sea() {
     let steamer = steamer();
 
-    // Along the engine room's run 1 m under her waterline: through her own shell into the
-    // stokehold, a room people walk in, with no wing void between (#74).
+    // No wing void between her shell and the stokehold (#74).
     let middle = steamer.mapped(hit(1, -2.0, 3.0, 1.0, 0.3));
     assert_eq!(opened(&middle), ["engine_room"]);
     assert_eq!(
@@ -482,7 +462,7 @@ fn a_gash_along_her_middle_opens_the_stokehold_to_the_sea() {
         "straight to the sea"
     );
 
-    // Wholly under her tank top: the double bottom's starboard half alone.
+    // Wholly under her tank top.
     let low = steamer.mapped(hit(1, -2.0, 3.0, 1.6, 1.5));
     assert_eq!(opened(&low), ["engine_bilge_s"]);
 }
@@ -491,9 +471,7 @@ fn a_gash_along_her_middle_opens_the_stokehold_to_the_sea() {
 fn shallow_bite_opens_the_wing_not_the_lower_hold() {
     let steamer = steamer();
 
-    // Low along her hold the wing is a wedge between her shell and the hold's wall, too narrow
-    // for a body under its passage (#148): a bite no deeper than it opens the wing alone, and
-    // nowhere anyone can be; a deeper one holes the lower hold behind it too.
+    // Low down the wing is a wedge too narrow for a body under its passage (#148).
     let shallow = steamer.mapped(hit(1, 6.0, 10.0, 0.3, 0.3));
     assert_eq!(opened(&shallow), ["hold_wing_s"]);
     assert!(
@@ -507,7 +485,6 @@ fn shallow_bite_opens_the_wing_not_the_lower_hold() {
         "through the wing"
     );
 
-    // The lower hold's hole is in the wing's inner wall: it opens into the wing, not the sea.
     assert_eq!(
         deep.openings[0].joins[1], "hold_wing_s",
         "the lower hold holed into the wing"
@@ -527,9 +504,7 @@ fn shallow_bite_opens_the_wing_not_the_lower_hold() {
 fn a_gash_along_each_old_void_opens_a_place_people_can_be() {
     let steamer = steamer();
 
-    // Every cell of hers that was a void is a place a body can be (#148): a gash along each,
-    // where gashes run, opens a room in it — over its floor — for someone there to see the sea
-    // come in. The wing's passage stands under her main deck, high in it.
+    // Every old void is a place a body can be (#148); the wing's passage is high, under her deck.
     let gashes = [
         ("aft_peak", hit(1, -17.0, -14.0, 1.6, 0.5)),
         ("aft_bilge_p", hit(-1, -11.0, -6.0, 1.2, 0.5)),
@@ -555,14 +530,12 @@ fn a_gash_along_each_old_void_opens_a_place_people_can_be() {
     }
 }
 
-/// A cell the gash runs through for less than the bands' least run is not holed.
 #[test]
 fn a_sliver_of_a_run_opens_nothing() {
     let steamer = steamer();
     let bands = steamer.sinking.hit.as_ref().expect("her bands");
     assert!(bands.least_run > 0.0, "the bands keep slivers out");
 
-    // Into the stokehold for 5 cm past the hold's after bulkhead.
     let sliver = steamer.mapped(hit(1, 4.0 - 0.05, 10.0, 1.0, 1.0));
     assert!(
         !opened(&sliver).iter().any(|cell| cell == "engine_room"),
@@ -608,7 +581,7 @@ fn jam_and_open_chances_match_their_rates() {
         }
     }
 
-    // Each door on its own; the portholes together, as one binomial's mean and variance.
+    // Each door on its own; the portholes together, as one binomial.
     let rate_seeds = RATE_SEEDS as f64;
     let mut doors = 0;
     let mut ports = 0;
@@ -677,8 +650,7 @@ fn a_hit_is_drawn_as_the_godot_game_draws_it() {
                 let hit = IcebergHit::draw(bands, &mut SeedStreams::derive(seed_value, "sink"));
                 assert_eq!(hit.side, told[3].parse::<i32>().expect("a side"), "{line}");
 
-                // The bands are 32-bit in Godot and here (DataReader), and so is what its
-                // randf_range gives back: Godot's draws, to the last bit.
+                // Bands and randf_range are 32-bit in Godot and here: its draws to the last bit.
                 let drawn = [
                     hit.moment,
                     hit.start_x,
@@ -692,8 +664,7 @@ fn a_hit_is_drawn_as_the_godot_game_draws_it() {
                 for index in 0..drawn.len() {
                     let expected = number(told[at[index]]);
 
-                    // Her width is worked out in doubles and written at full precision; the others
-                    // are 32-bit floats, written as their short text.
+                    // Her width is a double at full precision; the others 32-bit, short text.
                     let expected = if index == 5 {
                         expected
                     } else {
@@ -715,7 +686,7 @@ fn a_hit_is_drawn_as_the_godot_game_draws_it() {
                     if hit.side == 1 { "starboard" } else { "port" }
                 );
             } else if told[0] == "sea" {
-                // `sea problems N cargo P open_well Q`: the data's sea, read as Godot read it.
+                // `sea problems N cargo P open_well Q`.
                 seas += 1;
                 let sea = SeaPhysics::load_default(&flooding::root()).expect("the sea's data");
                 assert_eq!(

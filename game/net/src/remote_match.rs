@@ -1,6 +1,4 @@
-//! A match played from a server (SH12; the Unity port's `RemoteMatch`): this player's
-//! `MatchClient`, over its share of the connection `RoomClient` holds. Each `step` is one beat:
-//! this seat's frames sent, then what the server sent (read off the wire before) taken in.
+//! A match played from a server (SH12; the Unity port's `RemoteMatch`).
 
 use crate::match_client::MatchClient;
 use crate::played_match::PlayedMatch;

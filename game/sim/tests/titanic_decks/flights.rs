@@ -1,6 +1,4 @@
-//! TitanicFlightsTests (from the Godot tests/unit/core/test_titanic_flights.gd): her flights
-//! narrower than a body (#566). A body pressing along every one, down or up, from off its end,
-//! square or to one side, comes off the far end; by ramp 52's seam it goes on down.
+//! TitanicFlightsTests, from the Godot tests/unit/core/test_titanic_flights.gd (#566).
 
 use sim::surfaces::ObstacleBody;
 use std::sync::OnceLock;
@@ -11,19 +9,16 @@ use sim::ship_ramp::RampAxis;
 use sim::sim_math::SimMath;
 use sim::{MatchSim, ShipLayout, Surfaces, Ticks, Vec2, Vec3};
 
-/// How far off a flight's end a body sets out, how far to one side of its middle line, and how
-/// far across its stick presses for each metre along.
+/// Off the flight's end, aside of its middle line; PRESSED_ACROSS per metre along.
 const SET_OUT: f64 = 0.6;
 const ASIDE: [f64; 3] = [-0.2, 0.0, 0.2];
 const PRESSED_ACROSS: [f64; 3] = [-0.05, 0.0, 0.05];
 
-/// Off the far end: its middle this far past the end, its feet at that end's height, within
-/// this many seconds of setting out.
+/// Off the far end: its middle this far past it, its feet at its height, within SECONDS.
 const PAST: f64 = 0.45;
 const SECONDS: f64 = 3.0;
 
-/// Ramp 52's side where the bot stood (#566): pressed south of its middle by the squeeze, just
-/// down from the seam, pressing down the flight.
+/// Where the bot stood by ramp 52 (#566): squeezed south of its middle, just down from the seam.
 fn by_the_seam() -> Vec2 {
     Vec2::new(-46.87, -10.01).held()
 }
@@ -41,22 +36,19 @@ fn layout() -> &'static ShipLayout {
     LAYOUT.get_or_init(|| crate::common::deck::layout("titanic"))
 }
 
-/// A match of one on her as she floats before any hit, with no countdown (C#'s OneTimeSetUp
-/// makes one for the class; each test makes its own here).
+/// Before any hit, no countdown; C#'s OneTimeSetUp shared one per class.
 fn sim() -> MatchSim {
     let mut sinking = sinking::scenario("titanic_open_sea");
     sinking.hit = None;
     sinking.explicit_hit = None;
-    // Unstruck she has no keyframes and a lone seat outlasts her at tick 1 (ADR 0056), where
-    // C#'s battle royale played on: held level, as the calm fixture is.
+    // Unstruck, a lone seat would outlast her at tick 1 (ADR 0056): held level as calm is.
     sinking.keyframes = sims::calm().keyframes;
     let mut config = sims::config(1, Some(sinking), 1, Some(layout().clone()));
     config.countdown_ticks = 0;
     MatchSim::create(&std::sync::Arc::new(config))
 }
 
-/// Seconds a body set at a point, pressing a stick, takes to stand PAST beyond finish along a
-/// way, its feet at that end's height; infinity if not within SECONDS.
+/// Seconds to stand PAST beyond `finish`, feet at its height; infinity if over SECONDS.
 fn through(sim: &mut MatchSim, at: Vec3, stick: Vec2, finish: Vec3, along: Vec2) -> f64 {
     sims::place(sim, 0, at, 0.0);
     let frame = sims::frame(0, stick, 0, SimMath::rad_to_deg(stick.angle()));

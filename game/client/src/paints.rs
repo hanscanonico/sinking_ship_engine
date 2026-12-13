@@ -1,6 +1,4 @@
-//! Her paints as Unity drew them: each `ShipPaint` its `.mat`, a scanned texture set under a tint,
-//! tiled in metres, HDRP's mask remaps baked into the ORM. Plated paints get riveted plate (ADR
-//! 0026); each ship's livery (ADR 0038) is the shell paints' material extension (ADR 0066).
+//! Her paints as Unity's `.mat`s drew them, plated (ADR 0026) and in livery (ADR 0038, 0066).
 
 use drawing::livery::{ShipLivery, Srgb};
 use drawing::ShipPaint;
@@ -14,18 +12,17 @@ use std::path::PathBuf;
 /// A paint's look, as its `.mat` has it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PaintLook {
-    /// The texture set under `assets/textures` its base colour, normal and mask come from.
+    /// A texture set under `assets/textures`.
     pub set: &'static str,
-    /// How many metres wide a tile of the set is laid (`_BaseColorMap`'s `m_Scale` is one over it).
+    /// A tile's width; `_BaseColorMap`'s `m_Scale` is one over it.
     pub metres: f32,
-    /// `_BaseColor`: the tint over the set's colour, sRGB as Unity keeps it.
+    /// `_BaseColor`, sRGB as Unity keeps it.
     pub tint: [f32; 3],
     /// `_NormalScale`.
     pub normal: f32,
-    /// `_SmoothnessRemapMin`, `_SmoothnessRemapMax`. The AO and metallic ranges are 0..1 on
-    /// every paint.
+    /// `_SmoothnessRemapMin`/`Max`; the AO and metallic ranges are 0..1 on every paint.
     pub smoothness: [f32; 2],
-    /// `_DetailAlbedoScale`: how strong the slow blotches are (not drawn: no detail maps yet).
+    /// `_DetailAlbedoScale` (not drawn: no detail maps yet).
     pub blotches: f32,
 }
 
@@ -58,7 +55,7 @@ const HULL_BLOTCHES: f32 = 0.2;
 /// SceneAuthoring.CeilingGloss: the most smoothness her deckheads' paint takes.
 const CEILING_GLOSS: f32 = 0.35;
 
-/// A paint's look (Unity's `Assets/Art/Materials/<Paint>.mat`).
+/// Unity's `Assets/Art/Materials/<Paint>.mat`.
 pub fn look(paint: ShipPaint) -> PaintLook {
     match paint {
         ShipPaint::Deck => surface("deck_planks", 1.4, WHITE, 1.0, 0.9),
@@ -91,35 +88,28 @@ pub fn look(paint: ShipPaint) -> PaintLook {
     }
 }
 
-/// Where `painted_plate`'s straps (her seams) lie in its picture, as shares of it: the middle of
-/// one so far down from its head, the other half a picture under it; and half a strap's width.
-/// Read off its normal map (`the_straps_are_where_the_picture_has_them`).
+/// `painted_plate`'s strap (seam) rows as shares of its picture, off its normal map.
 pub const STRAP_ROW: f32 = 0.212;
 pub const STRAP_HALF: f32 = 0.0183;
 
 /// Riveted plate over one of her paints (ADR 0026): Shoal's, not Unity's.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlateLook {
-    /// How many metres a tile of `painted_plate` is laid: two strakes, its straps her seams.
-    /// Unity's 2.5 m (1.25 m strakes) on her houses and funnels, whose plate was light; her
-    /// shell's strakes were broader (a Titanic's plates 1.8 m by 9 m), so 3.6 m there.
+    /// Metres, two strakes: 2.5 m as Unity's; 3.6 m on her shell (a Titanic's plates 1.8 m by 9 m).
     pub tile: f32,
-    /// A plate's length along its strake, from butt to butt.
+    /// Butt to butt.
     pub length: f32,
-    /// How far apart her frames (or a house's stiffeners) are, riveted through the plate.
+    /// Frame (or a house's stiffener) spacing, riveted through the plate.
     pub frame: f32,
-    /// How strongly the plate is shaped: rivets, dishing, each plate's lean.
     pub relief: f32,
-    /// How weathered: blotches, streaks, grime in the crevices, worn edges.
     pub weather: f32,
-    /// The grime's colour, sRGB: soot and rust on white, dust and rust on black.
+    /// sRGB: soot and rust on white, dust and rust on black.
     pub grime: [f32; 3],
-    /// How far either side of her boot line its scum band reaches (her shell's paints only).
+    /// Reach of the scum band either side of her boot line (her shell's paints only).
     pub tide: f32,
 }
 
-/// Her plated paints' plate (ADR 0026); `None` for the rest. A well-kept ship on her maiden
-/// voyage: clean, but not new-white — the weathering is faint, the plate's shape is not.
+/// A well-kept ship on her maiden voyage: the weathering is faint, the plate's shape is not.
 pub fn plate_look(paint: ShipPaint) -> Option<PlateLook> {
     let plate = |tile, length, frame, weather, grime, tide| PlateLook {
         tile,
@@ -139,14 +129,11 @@ pub fn plate_look(paint: ShipPaint) -> Option<PlateLook> {
     }
 }
 
-/// How many metres a tile of a paint's set is laid: its `.mat`'s, or its plate's.
 pub fn tile(paint: ShipPaint) -> f32 {
     plate_look(paint).map_or(look(paint).metres, |p| p.tile)
 }
 
-/// A paint's plate as Shoal draws it, in metres on her faces: a seam at each strap of the
-/// set's picture (whose rows run down as her `v` runs up, `desc`), a row of rivets half way
-/// from a strap's middle to its edge, heads of 0.3 of its half-width.
+/// A seam at each strap, rivets half way to its edge, heads 0.3 of its half-width; metres.
 pub fn plating(paint: ShipPaint) -> Option<Plating> {
     plate_look(paint).map(|p| Plating {
         strake: 0.5 * p.tile,
@@ -162,7 +149,7 @@ pub fn plating(paint: ShipPaint) -> Option<Plating> {
     })
 }
 
-/// An sRGB value as linear light (Unity's `Mathf.GammaToLinearSpace`).
+/// Unity's `Mathf.GammaToLinearSpace`.
 pub fn linear(srgb: f32) -> f32 {
     if srgb <= 0.04045 {
         srgb / 12.92
@@ -171,9 +158,7 @@ pub fn linear(srgb: f32) -> f32 {
     }
 }
 
-/// A paint's material, textures apart: the tint as linear albedo, factors 1, its normal's
-/// strength, the set tiled `metres` wide (or its plate's [`tile`]). The tiling's scale is
-/// −1/metres: Shoal reads pictures down from their head where Unity's `v` ran up.
+/// The v scale is negative: Shoal reads pictures down from their head where Unity's `v` ran up.
 pub fn desc(paint: ShipPaint) -> MaterialDesc {
     let look = look(paint);
     let [r, g, b] = look.tint.map(linear);
@@ -191,12 +176,11 @@ pub fn desc(paint: ShipPaint) -> MaterialDesc {
     }
 }
 
-/// `assets/textures` ([`crate::asset_path`]).
 pub fn textures_dir() -> PathBuf {
     crate::asset_path("textures")
 }
 
-/// A map of a set (`base_color`, `normal`, `orm`), whichever picture format it was kept in.
+/// Whichever picture format the map was kept in.
 fn map_of(set: &str, map: &str) -> PathBuf {
     let dir = textures_dir().join(set);
     ["jpg", "png"]
@@ -206,9 +190,7 @@ fn map_of(set: &str, map: &str) -> PathBuf {
         .unwrap_or_else(|| dir.join(format!("{map}.png")))
 }
 
-/// The pictures a paint is drawn with: base colour, normal, ORM. Its ORM carries its smoothness
-/// range baked in when that is not 0..1: roughness `1 - lerp(min, max, smoothness)`, which on
-/// the ORM's own roughness `g = 1 - smoothness` is `(1 - max) + (max - min) g`.
+/// The smoothness range baked into the ORM: roughness `g` becomes `(1 - max) + (max - min) g`.
 pub fn sources(paint: ShipPaint) -> [ImageSource; 3] {
     let look = look(paint);
     let mut orm = ImageSource::new(map_of(look.set, "orm"), TexRole::Orm);
@@ -223,7 +205,7 @@ pub fn sources(paint: ShipPaint) -> [ImageSource; 3] {
     ]
 }
 
-/// Every paint's textures read from the asset cache: each distinct picture once.
+/// Each distinct picture once.
 pub struct PaintTextures {
     textures: Vec<BakedTexture>,
     /// Each paint's base colour, normal and ORM, as indices into `textures`.
@@ -231,8 +213,7 @@ pub struct PaintTextures {
 }
 
 impl PaintTextures {
-    /// The paints' textures from `target/asset-cache`, baking first whatever is missing or
-    /// stale (ADR 0003). On any thread.
+    /// Baking first whatever is missing or stale (ADR 0003). On any thread.
     pub fn load() -> Result<PaintTextures, AssetError> {
         let mut distinct: Vec<ImageSource> = Vec::new();
         let of = ShipPaint::ALL
@@ -255,20 +236,19 @@ impl PaintTextures {
         Ok(PaintTextures { textures, of })
     }
 
-    /// How many distinct textures the paints use.
     #[cfg(test)]
     pub fn count(&self) -> usize {
         self.textures.len()
     }
 }
 
-/// The paints' textures on the GPU, each once: kept from ship to ship.
+/// Kept from ship to ship.
 pub struct Uploaded {
     handles: Vec<TextureHandle>,
     of: Vec<[usize; 3]>,
 }
 
-/// The paints' textures uploaded, each once. On the render thread.
+/// On the render thread.
 pub fn upload(r: &mut Renderer, textures: &PaintTextures) -> Uploaded {
     Uploaded {
         handles: textures
@@ -280,8 +260,7 @@ pub fn upload(r: &mut Renderer, textures: &PaintTextures) -> Uploaded {
     }
 }
 
-/// A material made to each paint for a ship, in `ShipPaint`'s order: her livery over them
-/// where she has one (`dressed`). On the render thread.
+/// In `ShipPaint`'s order. On the render thread.
 pub fn ship_materials(
     r: &mut Renderer,
     uploaded: &Uploaded,
@@ -301,25 +280,20 @@ pub fn ship_materials(
         .collect()
 }
 
-/// How her plate's weathering grows with her age (`Scheme::age`): so much at none, and so
-/// much more for each unit of it. A liner new from her builders (0.25) a little under Unity's,
-/// a working ship (1) half as much again, the trawler (1.7) nearly twice.
+/// Weathering by `Scheme::age`: a new liner (0.25) a little under Unity's, a trawler (1.7) twice.
 pub const WEATHER_NEW: f32 = 0.6;
 pub const WEATHER_PER_AGE: f32 = 0.6;
 
-/// Rust's colour on her paint, sRGB.
 pub const RUST: Srgb = [0.54, 0.31, 0.17];
 
-/// A lit room's light through a port of her shell, seen from outside: as her lit panes'
-/// (`lit_panes`), in nits, once the day has gone.
+/// Nits through a port of her shell once the day has gone, as her lit panes'.
 pub fn port_glow() -> Vec3 {
     shoal_render::kelvin(drawing::ship_lamps::KELVIN)
         * drawing::lit_panes::LINING
         * drawing::lit_panes::NITS
 }
 
-/// A paint's material as her livery has it: her type's tint over Unity's, her plate weathered
-/// as she is worn, and on her shell's paints (her topsides and bottom) her livery's block.
+/// Her type's tint over Unity's, her plate weathered as she is worn, her shell in livery.
 pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery>) -> MaterialDesc {
     let Some(livery) = livery else {
         return d;
@@ -350,9 +324,7 @@ fn linear3(srgb: Srgb) -> Vec3 {
     Vec3::from(srgb.map(linear))
 }
 
-/// How much of a lit room's light shows through her ports from outside: as her lit panes
-/// glow (`lit_panes::glow`, none by day), on the share of her cells her lamps light (`lit`,
-/// the pose's: dimmed on her emergency power; all of them where it is empty).
+/// As `lit_panes::glow`, on the share of her cells lit (`lit` empty: all of them).
 pub fn ports_lit(sun_degrees: f32, lit: &[u8]) -> f32 {
     let day = drawing::window_daylight::nits(sun_degrees);
     let dark = drawing::lit_panes::glow(day) / drawing::lit_panes::NITS;
@@ -372,7 +344,7 @@ pub fn ports_lit(sun_degrees: f32, lit: &[u8]) -> f32 {
     dark * share
 }
 
-/// A change of `ports_lit` too small to write her shell's materials again for.
+/// A change of `ports_lit` too small to rewrite her shell's materials for.
 pub const PORTS_SETTLED: f32 = 0.01;
 
 #[cfg(test)]
@@ -440,10 +412,9 @@ mod tests {
         }
     }
 
-    /// The values read off the `.mat` files by hand.
     #[test]
     fn the_looks_are_the_unity_materials() {
-        // (paint, set, _BaseColorMap m_Scale, _BaseColor, _NormalScale, _DetailAlbedoScale)
+        // Off the `.mat`s by hand: set, m_Scale, _BaseColor, _NormalScale, _DetailAlbedoScale.
         let by_hand = [
             (
                 ShipPaint::Deck,
@@ -503,7 +474,6 @@ mod tests {
         let hull = desc(ShipPaint::Hull).base_color;
         assert!((hull.x - 0.031).abs() < 0.001, "{hull}");
         assert!(close(desc(ShipPaint::Deck).base_color.x, 1.0));
-        // The ceiling's paint keeps under 0.35 smoothness: roughness 0.65..1 over its mask's.
         assert_eq!(look(ShipPaint::Ceiling).smoothness, [0.0, 0.35]);
         assert_eq!(
             sources(ShipPaint::Ceiling)[2].remap,
@@ -511,8 +481,6 @@ mod tests {
         );
     }
 
-    /// Her unplated paints are tiled as Unity's; her plated ones carry their plate, its seams
-    /// at the straps of `painted_plate`, its strakes and plates of a riveted ship's sizes.
     #[test]
     fn her_plated_paints_carry_their_plate() {
         for paint in ShipPaint::ALL {
@@ -531,11 +499,9 @@ mod tests {
                 p.frame == 0.0 || (0.6..=1.0).contains(&p.frame),
                 "{paint:?}"
             );
-            // A head of 12 to 25 mm radius, its row inside its strap.
             assert!((0.012..=0.025).contains(&p.rivet), "{paint:?}: {}", p.rivet);
             assert!(p.rows + p.rivet < STRAP_HALF * plate.tile, "{paint:?}");
-            // A seam where a strap's middle is drawn: a picture row of STRAP_ROW or half a
-            // picture on, `v` running up as the picture's rows run down.
+            // A seam on a strap's middle, `v` running up as the picture's rows run down.
             for k in [-2.0f32, 0.0, 3.0] {
                 let v = p.seam + k * p.strake;
                 let row = (-v * d.uv_scale[0]).rem_euclid(1.0);
@@ -551,8 +517,7 @@ mod tests {
         assert_eq!(desc(ShipPaint::House).plating.unwrap().tide, 0.0);
     }
 
-    /// The rows of a normal map, from its head: how far each leans up the picture (its green
-    /// over the middle, the mean of every fourth pixel along it).
+    /// Each row's mean green over the middle, every fourth pixel, from the head.
     fn rows_leaning(path: &std::path::Path) -> Vec<f32> {
         let picture = image::open(path).expect("the picture").to_rgb8();
         let (w, h) = picture.dimensions();
@@ -567,8 +532,7 @@ mod tests {
             .collect()
     }
 
-    /// Each strap of `painted_plate` stands out of it: its top edge leans up the picture, its
-    /// foot down; its middle and half-width are STRAP_ROW and STRAP_HALF.
+    /// A strap's top edge leans up the picture, its foot down.
     #[test]
     fn the_straps_are_where_the_picture_has_them() {
         let lean = rows_leaning(&map_of("painted_plate", "normal"));
@@ -597,9 +561,7 @@ mod tests {
         }
     }
 
-    /// White marine paint sends back about three-quarters of the light and is no mirror: her
-    /// white's picture under its tint averages so (0.81 when measured), its gloss a semi-gloss
-    /// enamel's (roughness about 0.28).
+    /// White marine paint returns about 3/4 of the light (0.81 measured), a semi-gloss enamel.
     #[test]
     fn her_white_is_a_paints_white() {
         let d = desc(ShipPaint::House);
@@ -623,7 +585,7 @@ mod tests {
         assert!((0.2..=0.45).contains(&rough), "{rough}");
     }
 
-    /// `../sinking_ship_unity` beside this checkout (or a worktree of it), if it is there.
+    /// `../sinking_ship_unity` beside this checkout (or a worktree of it).
     fn unity_materials() -> Option<PathBuf> {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
@@ -631,13 +593,11 @@ mod tests {
             .find(|p| p.join("Materials").is_dir())
     }
 
-    /// The text after `key` in a `.mat`.
     fn after<'a>(mat: &'a str, key: &str) -> &'a str {
         let at = mat.find(key).unwrap_or_else(|| panic!("no {key}"));
         &mat[at + key.len()..]
     }
 
-    /// A number in a `.mat` running up to the first of `,}\n`.
     fn number(text: &str) -> f32 {
         let end = text.find([',', '}', '\n']).unwrap_or(text.len());
         text[..end].trim().parse().expect("a number")
@@ -647,14 +607,12 @@ mod tests {
         number(after(mat, &format!("- {name}: ")))
     }
 
-    /// Every paint against its `.mat`, where the Unity repo is beside this one.
     #[test]
     fn every_look_matches_its_mat_file() {
         let Some(art) = unity_materials() else {
             eprintln!("no sinking_ship_unity beside this checkout: skipped");
             return;
         };
-        // Each texture's guid to the set folder it is in.
         let mut sets = std::collections::HashMap::new();
         for folder in std::fs::read_dir(art.join("Textures")).unwrap().flatten() {
             let Ok(files) = std::fs::read_dir(folder.path()) else {
@@ -736,9 +694,6 @@ mod tests {
         }
     }
 
-    /// Each type wears her own: the Titanic's shell carries her livery (her gold line, her
-    /// name), the steamer's funnel is red, the trawler's plate more weathered than the liner's,
-    /// and a paint off her shell takes no livery.
     #[test]
     fn each_ship_is_dressed_in_her_livery() {
         let ship = |name: &str| {
@@ -770,12 +725,10 @@ mod tests {
                 .extension
                 .is_none()
         );
-        // Her black kept, the steamer's funnel red.
         assert_eq!(hull.base_color, desc(ShipPaint::Hull).base_color);
         let steamer = ship("steamer");
         let funnel = dressed(ShipPaint::Funnel, desc(ShipPaint::Funnel), Some(&steamer));
         assert!(funnel.base_color.x > 4.0 * funnel.base_color.y);
-        // Worn as she is.
         let weather = |name: &str| {
             dressed(ShipPaint::Hull, desc(ShipPaint::Hull), Some(&ship(name)))
                 .plating
@@ -784,13 +737,11 @@ mod tests {
         };
         assert!(weather("titanic") < desc(ShipPaint::Hull).plating.unwrap().weather);
         assert!(weather("trawler") > 1.5 * weather("titanic"));
-        // No livery, Unity's paint.
         let plain = dressed(ShipPaint::Hull, desc(ShipPaint::Hull), None);
         assert!(plain.extension.is_none());
         assert_eq!(plain.plating, desc(ShipPaint::Hull).plating);
     }
 
-    /// Her ports glow only once the day goes, on as many of her cells as her lamps light.
     #[test]
     fn her_ports_glow_at_night_as_her_lamps_are_lit() {
         assert_eq!(ports_lit(40.0, &[]), 0.0);
@@ -801,7 +752,6 @@ mod tests {
         assert!(emergency > 0.0 && emergency < 0.5);
     }
 
-    /// Reads (and the first time bakes, which takes a while) every paint's textures.
     #[test]
     #[ignore = "bakes the paints' textures into target/asset-cache"]
     fn the_paints_textures_bake_and_load() {

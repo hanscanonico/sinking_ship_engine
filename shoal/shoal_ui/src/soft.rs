@@ -1,6 +1,4 @@
-//! A CPU stand-in for `ui.wgsl`, slow and exact enough to look at a layout without a GPU:
-//! the same rounded-box coverage, atlas and image sampling, clip, and premultiplied
-//! blending in linear light, written out as sRGB.
+//! A CPU stand-in for `ui.wgsl`, slow but exact enough to look at a layout without a GPU.
 
 use std::collections::HashMap;
 
@@ -27,7 +25,6 @@ fn coverage(p: Vec2, s: [f32; 4]) -> f32 {
     (0.5 - d).clamp(0.0, 1.0)
 }
 
-/// Bilinear, clamped, `get(x, y)` a texel.
 fn bilinear(w: u32, h: u32, u: f32, v: f32, get: impl Fn(u32, u32) -> [f32; 4]) -> [f32; 4] {
     let x = u * w as f32 - 0.5;
     let y = v * h as f32 - 0.5;

@@ -1,25 +1,19 @@
-//! The sea kept off her open decks while they stand clear of it, as the drawn waves top a low
-//! freeboard: each open deck is tiled in lids a hair over its planks, on `LAYER_NO_SEA` alone
-//! (ADR 0004), each shown while its corners stand CLEAR of the sea's mean face.
+//! Lids on `LAYER_NO_SEA` keep the drawn waves off her open decks clear of the sea (ADR 0004).
 
 use crate::axes;
 use crate::waist_lids;
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 
-/// How far over its deck a lid lies, in metres, and how far across a tile is at most.
+/// Metres.
 pub const OVER: f64 = 0.004;
 pub const TILE: f64 = 3.0;
 
-/// How clear of the sea's mean face a tile's lowest corner must stand for its lid to show: its
-/// waves' reach (WaistLids::CLEAR).
+/// The waves' reach over the sea's mean face (WaistLids::CLEAR).
 pub const CLEAR: f32 = waist_lids::CLEAR;
 
-/// How far over a deck the point asked whether a room covers it is.
 const PROBE: f64 = 0.5;
 
-/// The open decks' tiles of a layout, each the corners of its lid in her ship space; none
-/// where a room covers the deck.
 pub fn tiles(layout: &ShipLayout, indoors: Option<&dyn Fn(Vec3) -> bool>) -> Vec<[Vec3; 4]> {
     let mut tiles = Vec::new();
     for platform in &layout.platforms {
@@ -52,9 +46,7 @@ pub fn tiles(layout: &ShipLayout, indoors: Option<&dyn Fn(Vec3) -> bool>) -> Vec
     tiles
 }
 
-/// The square every lid is drawn with: a metre across each way, lying level about its middle,
-/// its corners in a tile's order (along her first, then across), and its two triangles wound
-/// to face up (counter-clockwise seen from over it).
+/// A unit square in a tile's corner order, wound to face up.
 pub fn square() -> ([Vec3; 4], [u32; 6]) {
     let corners = [
         Vec3::new(-0.5, 0.0, -0.5),
@@ -71,8 +63,7 @@ pub fn square() -> ([Vec3; 4], [u32; 6]) {
     (corners, triangles)
 }
 
-/// Where the square (square) is set over a tile and how far it is stretched each way: its
-/// middle, and its scale (along her, 1, across her).
+/// The square's middle and scale over a tile.
 pub fn placed(tile: &[Vec3; 4]) -> (Vec3, Vec3) {
     let low = tile[0].min(tile[2]);
     let high = tile[0].max(tile[2]);
@@ -82,7 +73,6 @@ pub fn placed(tile: &[Vec3; 4]) -> (Vec3, Vec3) {
     )
 }
 
-/// Whether a lid shows: its corners, where her node now stands (to_world), all clear of the sea.
 pub fn shown(tile: &[Vec3; 4], to_world: impl Fn(Vec3) -> Vec3) -> bool {
     let lowest = tile
         .iter()

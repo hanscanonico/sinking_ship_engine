@@ -1,6 +1,4 @@
-//! What the sound reads off the match each frame, as pure functions of a snapshot, her layout
-//! and her poses (nothing here reaches the sim). Points are `sim` vectors in her space or the
-//! world's (y up, the sea at 0); [`cue_of`] takes the cue's world point as the client placed it.
+//! What the sound reads off a snapshot, her layout and her poses; nothing here reaches the sim.
 
 use std::sync::Arc;
 
@@ -18,10 +16,9 @@ use crate::ambience::Surroundings;
 use crate::events::Cue;
 use crate::kit::{CueKind, Ground};
 
-/// How high a seat's eyes are over its feet (MatchView.EyeHeight): the sim's (ADR 0054).
+/// MatchView.EyeHeight: the sim's (ADR 0054).
 pub const EYE_HEIGHT: f64 = sim::eye_clearance::EYE_HEIGHT;
 
-/// A snapshot's records under a key; none where it has none.
 fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
     match snapshot.get(key) {
         Some(SnapValue::Records(records)) => records,
@@ -29,7 +26,7 @@ fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
     }
 }
 
-/// The entry of a seat still in the match: none for no seat (-1), one past the seats, or one out.
+/// None for no seat (-1), one past the seats, or one out.
 fn seat_in(snapshot: &Snapshot, seat: i32) -> Option<&Snapshot> {
     let seats = records(snapshot, "seats");
     if seat < 0 || seat as usize >= seats.len() {
@@ -39,8 +36,7 @@ fn seat_in(snapshot: &Snapshot, seat: i32) -> Option<&Snapshot> {
     (!field(entry, "out").as_bool()).then_some(&**entry)
 }
 
-/// The piece of her the listening seat stands on (MatchAudio.EyePiece): 0 while she is whole,
-/// for a seat that is out, or for no seat's ears.
+/// MatchAudio.EyePiece: 0 while she is whole, for a seat that is out, or for no seat's ears.
 pub fn eye_piece(snapshot: &Snapshot, seat: i32, pose: &ShipPose) -> i32 {
     let Some(entry) = seat_in(snapshot, seat) else {
         return 0;
@@ -53,31 +49,29 @@ pub fn eye_piece(snapshot: &Snapshot, seat: i32, pose: &ShipPose) -> i32 {
     }
 }
 
-/// Whether the listening seat's feet stand in one of her rooms (MatchAudio.Enclosed): never
-/// for a seat that is out, or for no seat's ears.
+/// MatchAudio.Enclosed: the listening seat's feet in one of her rooms.
 pub fn enclosed(rooms: &RoomIndex, snapshot: &Snapshot, seat: i32, step_height: f64) -> bool {
     seat_in(snapshot, seat)
         .is_some_and(|entry| rooms.room_at(field(entry, "pos").as_vec3(), step_height) != -1)
 }
 
-/// A world point in the space of the piece of her a pose is.
 pub fn in_ship(piece_pose: &ShipPose, world: Vec3) -> Vec3 {
     piece_pose.transform.affine_inverse() * world
 }
 
-/// Whether ears at a world point are under the water they are in: their cell's, or the sea's.
+/// Under the water they are in: their cell's, or the sea's.
 pub fn ears_under(piece_pose: &ShipPose, eye: Vec3) -> bool {
     piece_pose.water_level(in_ship(piece_pose, eye)) > eye.y
 }
 
-/// How the water stands round the ears, read once a tick (MatchAudio.ReadSinking).
+/// MatchAudio.ReadSinking, once a tick.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sinking {
     /// How far she settled in the last second, m/s.
     pub sink_rate: f64,
-    /// How fast the water climbs the listener's own cell, m/s; 0 in none or a dry one.
+    /// The listener's own cell, m/s; 0 in none or a dry one.
     pub cell_rise: f64,
-    /// How deep the water stands over the listener's cell's floor, m; `-inf` in none.
+    /// Over the listener's cell's floor, m; `-inf` in none.
     pub cell_depth: f64,
 }
 
@@ -91,9 +85,7 @@ impl Default for Sinking {
     }
 }
 
-/// Her pace, and the listener's own cell — the water climbing it and how deep it stands —
-/// from her whole pose now and a second ago, the piece of her the ears are on and where they
-/// are in that piece's space: once she has parted, the cell of that piece, in its own cells.
+/// Once she has parted, the ears' cell is the cell of their piece, in its own cells.
 pub fn read_sinking(
     whole: &Arc<ShipPose>,
     whole_before: &Arc<ShipPose>,
@@ -125,8 +117,7 @@ pub fn read_sinking(
     out
 }
 
-/// How far the water climbed a cell between two poses, as it stands at its middle
-/// (AmbienceMix.CellRise): 0 while it stands no higher than the cell's lowest corner.
+/// AmbienceMix.CellRise, at its middle: 0 while it stands no higher than its lowest corner.
 pub fn cell_rise(pose: &ShipPose, before: &ShipPose, cell: i32) -> f64 {
     let Some(cells) = pose.cells.as_ref() else {
         return 0.0;
@@ -165,8 +156,6 @@ pub fn cell_rise(pose: &ShipPose, before: &ShipPose, cell: i32) -> f64 {
     climbed - (before.levels[index] - before.world_height(middle))
 }
 
-/// What the beds follow, from the ears' world height, whether they are under and enclosed,
-/// and the water's reading.
 pub fn surroundings(eye_y: f64, under: bool, enclosed: bool, sinking: Sinking) -> Surroundings {
     Surroundings {
         above_sea: (eye_y - EYE_HEIGHT) as f32,
@@ -178,17 +167,15 @@ pub fn surroundings(eye_y: f64, under: bool, enclosed: bool, sinking: Sinking) -
     }
 }
 
-/// A bonus lying aboard: its spot and where it lies in her space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Aboard {
-    /// Its spot's index among her bonus spots; for one loose or afloat, past them all by its
-    /// id (ADR 0105): what keys its hum.
+    /// Among her bonus spots; one loose or afloat is past them all by its id (ADR 0105).
     pub spot: usize,
-    /// Where it lies, her space.
+    /// Her space.
     pub at: Vec3,
 }
 
-/// Every bonus aboard a snapshot, where it lies (CuePlanner.Hums).
+/// CuePlanner.Hums.
 pub fn aboard(snapshot: &Snapshot, layout: &ShipLayout) -> Vec<Aboard> {
     records(snapshot, "bonuses")
         .iter()
@@ -205,8 +192,7 @@ pub fn aboard(snapshot: &Snapshot, layout: &ShipLayout) -> Vec<Aboard> {
         .collect()
 }
 
-/// The up the match takes on a seat's piece of her, as her own axis (Faces.Up); her deck's
-/// up for a snapshot that says none.
+/// Faces.Up of a seat's piece, as her own axis; her deck's for a snapshot that says none.
 fn up_of(snapshot: &Snapshot, entry: &Snapshot) -> Vec3 {
     let up = match snapshot.get("up") {
         Some(SnapValue::Ints(ups)) => ups
@@ -218,9 +204,7 @@ fn up_of(snapshot: &Snapshot, entry: &Snapshot) -> Vec3 {
     Faces::axis(up)
 }
 
-/// The bonus the finder seeks (BonusSeeker.Sought): the one aboard nearest the listening
-/// seat's feet within `bonus::RANGE` on the floor they stand on (`bonus::LEVEL`), and how far
-/// it is; none for no seat or one that is out. The last as near as the nearest, as C#'s `<=`.
+/// BonusSeeker.Sought: of ties, the last wins, as C#'s `<=`.
 pub fn sought(snapshot: &Snapshot, layout: &ShipLayout, seat: i32) -> Option<(Aboard, f64)> {
     let entry = seat_in(snapshot, seat)?;
     let feet = field(entry, "pos").as_vec3();
@@ -240,9 +224,7 @@ pub fn sought(snapshot: &Snapshot, layout: &ShipLayout, seat: i32) -> Option<(Ab
     best
 }
 
-/// A cue of CuePlanner's as one of this crate's, sounding from `world` — its position set in
-/// the world by its piece's pose — where it is positional. `None` for a kind or a ground the
-/// kit does not know by that name (none: the two crates' names are the same).
+/// `world`: its position set in the world by its piece's pose.
 pub fn cue_of(cue: &SoundCue, world: glam::Vec3) -> Option<Cue> {
     Some(Cue {
         kind: CueKind::from_name(cue.kind.name())?,

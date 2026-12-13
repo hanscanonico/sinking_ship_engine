@@ -1,9 +1,5 @@
-//! The renderer's tables of meshes, materials and textures (ADR 0016, 0063): handles are a slot
-//! and its generation, a freed slot reused under a new one; a mesh rewritten every frame is
-//! written in place while it fits. Plain bookkeeping, no device.
+//! Mesh, material and texture tables: generational slots, no device (ADR 0016, 0063).
 
-/// A slot and its generation when its thing was put there: names that thing only, never one
-/// put in the same slot after it was removed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct Key {
     pub(crate) index: u32,
@@ -11,12 +7,11 @@ pub(crate) struct Key {
 }
 
 impl Key {
-    /// The generation no slot ever reaches: a key with it names nothing.
+    /// No slot ever reaches this generation: a key with it names nothing.
     pub(crate) const DETACHED: u32 = u32::MAX;
 }
 
-/// A public handle over a [`Key`]: its fields private, so a game holds only what a renderer
-/// gave it (or [`placeholder`](MeshHandle::placeholder)s, which name nothing).
+/// A public handle over a [`Key`], fields private: a game holds only what a renderer gave it.
 macro_rules! handle {
     ($(#[$doc:meta])* $name:ident) => {
         $(#[$doc])*
@@ -27,8 +22,7 @@ macro_rules! handle {
         }
 
         impl $name {
-            /// A handle no renderer gave and none will take: for tests of code that only
-            /// carries handles. Drawn, it is a stale handle (skipped and counted).
+            /// For tests that only carry handles; drawn, it is skipped as stale.
             pub const fn placeholder(index: u32) -> Self {
                 Self {
                     index,
@@ -36,7 +30,7 @@ macro_rules! handle {
                 }
             }
 
-            /// Its slot's number: unique among the things held at one time, taken again after.
+            /// Unique among the things held at one time; taken again after.
             pub const fn index(self) -> u32 {
                 self.index
             }
@@ -59,11 +53,10 @@ macro_rules! handle {
 }
 pub(crate) use handle;
 
-/// Things by slot: a removed thing leaves its slot free, its generation moved on, and the next
-/// added takes the slot freed last.
+/// Generational slots: the next thing added takes the slot freed last.
 pub(crate) struct Slots<T> {
     items: Vec<Option<T>>,
-    /// Each slot's generation: what its thing's key holds, one more once it is removed.
+    /// One more than its thing's key once removed.
     generations: Vec<u32>,
     free: Vec<u32>,
     held: usize,
@@ -84,7 +77,6 @@ impl<T> Default for Slots<T> {
 }
 
 impl<T> Slots<T> {
-    /// Puts a thing in a free slot, or a new one: its key.
     pub fn insert(&mut self, item: T) -> Key {
         let key = self.place(item);
         if let Some(recorded) = &mut self.recorded {
@@ -113,8 +105,7 @@ impl<T> Slots<T> {
         }
     }
 
-    /// Takes a thing out, freeing its slot; nothing for a key stale or never given. A slot
-    /// whose generations are spent (4 billion removals) is never given again.
+    /// A slot whose generations are spent (4 billion removals) is never given again.
     pub fn remove(&mut self, key: Key) -> Option<T> {
         if !self.live(key) {
             return None;
@@ -132,12 +123,12 @@ impl<T> Slots<T> {
         item
     }
 
-    /// Starts noting the keys given (a recording already going starts again).
+    /// A recording already going starts again.
     pub fn record(&mut self) {
         self.recorded = Some(Vec::new());
     }
 
-    /// The keys given since `record`, and still held: the recording stops.
+    /// The keys given since `record` and still held; the recording stops.
     pub fn take_recorded(&mut self) -> Vec<Key> {
         self.recorded.take().unwrap_or_default()
     }
@@ -156,22 +147,19 @@ impl<T> Slots<T> {
         self.items[key.index as usize].as_mut()
     }
 
-    /// Whether a key names a thing held: not removed, its slot not taken again since.
     pub fn live(&self, key: Key) -> bool {
         self.get(key).is_some()
     }
 
-    /// A slot's generation now: a key of it with another is stale.
     pub fn generation(&self, index: u32) -> Option<u32> {
         self.generations.get(index as usize).copied()
     }
 
-    /// How many things are held.
     pub fn count(&self) -> usize {
         self.held
     }
 
-    /// Each slot's generation and thing, or none where it is free, by slot.
+    /// By slot, `None` where it is free.
     pub fn each(&self) -> impl Iterator<Item = (u32, Option<&T>)> {
         self.generations
             .iter()
@@ -180,8 +168,7 @@ impl<T> Slots<T> {
     }
 }
 
-/// How many corners and indices a mesh's buffers hold, and whether they are shared with other
-/// parts (`add_mesh_parts`), so not the mesh's own to rewrite.
+/// `shared`: buffers shared with other parts (`add_mesh_parts`), not the mesh's own to rewrite.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Room {
     pub vertices: u64,
@@ -189,21 +176,17 @@ pub(crate) struct Room {
     pub shared: bool,
 }
 
-/// What rewriting a mesh takes: for its corners and its indices each, new buffers of so many
-/// (`Some`) or a write into the old (`None`).
+/// Per buffer: new buffers of so many (`Some`) or a write into the old (`None`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Rewrite {
     pub vertices: Option<u64>,
     pub indices: Option<u64>,
 }
 
-/// The least a mesh's buffers are made to hold once it is rewritten.
 pub(crate) const LEAST_ROOM: u64 = 64;
 
 impl Room {
-    /// What rewriting the mesh with so many corners and indices takes: in place where they fit;
-    /// else buffers grown to the next power of two, so a slowly growing mesh does not reallocate
-    /// every frame. A shared part always gets buffers of its own.
+    /// Grown to the next power of two, so a slowly growing mesh does not reallocate every frame.
     pub fn rewrite(&self, vertices: u64, indices: u64) -> Rewrite {
         let grow = |had: u64, need: u64| {
             (self.shared || need > had).then(|| need.max(LEAST_ROOM).next_power_of_two())
@@ -214,7 +197,6 @@ impl Room {
         }
     }
 
-    /// The room after a rewrite.
     pub fn after(&self, rewrite: Rewrite) -> Room {
         Room {
             vertices: rewrite.vertices.unwrap_or(self.vertices),
@@ -257,7 +239,6 @@ mod tests {
         assert_eq!(slots.get(old), None);
         assert!(!slots.live(old));
         assert_eq!(slots.get_mut(old), None);
-        // Removing by the stale key leaves the new holder be.
         assert_eq!(slots.remove(old), None);
         assert_eq!(slots.get(new), Some(&2));
         assert_eq!(slots.generation(new.index), Some(new.generation));
@@ -279,7 +260,6 @@ mod tests {
             generation: 0,
         };
         assert_eq!(slots.remove(never), None);
-        // The slot was freed once, so it is given once.
         assert_eq!(slots.insert(2).index, a.index);
         assert_eq!(slots.insert(3).index, 1);
         let each: Vec<_> = slots.each().map(|(_, s)| s.copied()).collect();
@@ -348,7 +328,6 @@ mod tests {
                 shared: false
             }
         );
-        // Small meshes get room to grow into.
         let tiny = Room {
             vertices: 0,
             indices: 0,

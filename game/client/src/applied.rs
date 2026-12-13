@@ -1,6 +1,4 @@
-//! The settings as the window applies them: the look, the time of day's sun, vsync and the frame
-//! cap, anti-aliasing, indirect light, the preset's light cuts and fog, the render scale. Pure,
-//! so the tests hold the mappings; the volumes are `audio::bus_volumes`, the keys `bindings`.
+//! The settings as the window applies them, pure so the tests hold the mappings.
 
 use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;
@@ -12,15 +10,13 @@ use shoal_render::{
 
 use crate::match_loop::PITCH_LIMIT;
 
-/// How far the free camera may look up or down, radians.
+/// Radians.
 pub const FLY_PITCH_LIMIT: f32 = 1.5;
 
-/// The mouse's look as the settings have it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
-    /// Radians the view turns a mouse count.
+    /// Radians a mouse count.
     pub turn: f64,
-    /// The mouse's up is the view's down.
     pub invert_y: bool,
 }
 
@@ -31,7 +27,6 @@ impl Default for Look {
 }
 
 impl Look {
-    /// The look of the settings.
     pub fn of(settings: &GameSettings) -> Look {
         Look {
             turn: settings.mouse_radians(),
@@ -39,7 +34,7 @@ impl Look {
         }
     }
 
-    /// How far up the view turns for the mouse moved `dy` counts down the screen.
+    /// `dy` counts down the screen.
     fn up(&self, dy: f64) -> f64 {
         let up = -dy * self.turn;
         if self.invert_y {
@@ -49,8 +44,7 @@ impl Look {
         }
     }
 
-    /// The seat's look turned by the mouse moved (`dx` right, `dy` down, counts): its yaw
-    /// (round her up, radians, kept to a turn) and its pitch (kept to [`PITCH_LIMIT`]).
+    /// Mouse counts `dx` right, `dy` down; yaw round her up, kept to a turn.
     pub fn turned(&self, yaw: f64, pitch: f64, (dx, dy): (f64, f64)) -> (f64, f64) {
         (
             (yaw + dx * self.turn).rem_euclid(std::f64::consts::TAU),
@@ -58,7 +52,7 @@ impl Look {
         )
     }
 
-    /// The free camera's yaw and pitch (Shoal's: yaw round +Y from -Z) turned by the mouse.
+    /// Shoal's yaw: round +Y from -Z.
     pub fn flown(&self, yaw: f32, pitch: f32, (dx, dy): (f64, f64)) -> (f32, f32) {
         (
             yaw - (dx * self.turn) as f32,
@@ -67,14 +61,13 @@ impl Look {
     }
 }
 
-/// Vsync, and the frame cap (`None` for none), as the settings have them.
+/// Vsync and the frame cap.
 pub fn pacing(settings: &GameSettings) -> (bool, Option<f64>) {
     let cap = (settings.max_fps > 0).then_some(settings.max_fps as f64);
     (settings.vsync, cap)
 }
 
-/// The anti-aliasing of the settings' graphics preset: TAA (ADR 0037); Shoal keeps FXAA as
-/// its fallback.
+/// TAA (ADR 0037); Shoal keeps FXAA as its fallback.
 pub fn antialias(settings: &GameSettings) -> Antialias {
     if graphics_quality::row(settings.preset()).antialias {
         Antialias::Taa
@@ -83,9 +76,7 @@ pub fn antialias(settings: &GameSettings) -> Antialias {
     }
 }
 
-/// The screen-space indirect light of the settings' graphics preset (ADR 0036): its cost the
-/// preset's, and the parts the preset turns off off (`Ssgi` the bounce, `Ssr` the reflections,
-/// `TransparentSsr` water's, `ContactShadows` the contact shadows). GTAO stays at every preset.
+/// The preset's screen-space indirect light (ADR 0036); GTAO stays at every preset.
 pub fn indirect(settings: &GameSettings) -> IndirectSettings {
     use graphics_quality::{turns_off, Part, Preset};
     let preset = settings.preset();
@@ -103,22 +94,18 @@ pub fn indirect(settings: &GameSettings) -> IndirectSettings {
     }
 }
 
-/// Whether the fog is drawn as a volume (ADR 0035), lit by the shadowed sun, the lamps and her
-/// glow: not where the preset turns `Volumetrics` off, which leaves the height fog (ADR 0063).
+/// Fog as a volume (ADR 0035); without it the height fog is left (ADR 0063).
 pub fn volumetrics(settings: &GameSettings) -> bool {
     use graphics_quality::{turns_off, Part};
     !turns_off(settings.preset(), Part::Volumetrics)
 }
 
-/// The share of the window's size the 3D view is drawn at (ADR 0063): the one picked, else the
-/// preset's (Low's half). The HUD and the menus stay at the window's.
+/// The 3D view's share of the window (ADR 0063); the HUD and menus stay at the window's.
 pub fn render_scale(settings: &GameSettings) -> f32 {
     settings.render_scale()
 }
 
-/// The parts of the look the settings' graphics preset turns off that live in the light:
-/// `Bloom` its glow (to nothing), `VolumetricClouds` the cloud layer (a clear sky; the sky's
-/// and the sea's shaders then skip it). On the light as the sky made it, each frame.
+/// The preset's cuts that live in the light, on the light as the sky made it, each frame.
 pub fn cut(light: &mut Lighting, settings: &GameSettings) {
     use graphics_quality::{turns_off, Part};
     let preset = settings.preset();
@@ -130,20 +117,16 @@ pub fn cut(light: &mut Lighting, settings: &GameSettings) {
     }
 }
 
-/// The parts a preset may turn off that the renderer has no switch for: the fog's volume keeps
-/// no history, so there is no reprojection to turn off.
+/// No switch: the fog's volume keeps no history, so there is no reprojection to turn off.
 #[cfg(test)]
 const UNSWITCHED: [graphics_quality::Part; 1] =
     [graphics_quality::Part::ReprojectionForVolumetrics];
 
-/// The lowest and highest the sun is drawn, in degrees: the night's sun stands far under the
-/// horizon (`dusk::NIGHT_DEG`).
+/// Degrees; the night's sun stands far under the horizon (`dusk::NIGHT_DEG`).
 pub const SUN_LOWEST: f32 = -30.0;
 pub const SUN_HIGHEST: f32 = 89.0;
 
-/// The camera's exposure in a time of day: the night's own range and its hold on its
-/// highlights (`dusk::NIGHT_EXPOSURE`, `NIGHT_HIGHLIGHTS`: ADR 0042, 0095), metered as the
-/// default's otherwise; by day and at dusk Shoal's default.
+/// Shoal's default, but at night its own range and hold on highlights (ADR 0042, 0095).
 pub fn exposure(time: TimeOfDay) -> Exposure {
     match (time, Exposure::default()) {
         (
@@ -170,7 +153,7 @@ pub fn exposure(time: TimeOfDay) -> Exposure {
     }
 }
 
-/// A sky's local exposure (`dusk::Sky::local_exposure`, ADR 0096) as Shoal's light takes it.
+/// ADR 0096.
 pub fn local_exposure(local: Option<[(f32, f32, f32); 2]>) -> Option<LocalExposure> {
     let side = |(share, spare, most)| LocalSide { share, spare, most };
     local.map(|[lift, lower]| LocalExposure {
@@ -179,19 +162,16 @@ pub fn local_exposure(local: Option<[(f32, f32, f32); 2]>) -> Option<LocalExposu
     })
 }
 
-/// The sun of the time of day (`drawing::dusk::sky`), or of `--sun`; nudged by hand.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sun {
-    /// The time of day the settings name.
     pub time: TimeOfDay,
-    /// A height argued on the command line (`--sun DEG`), over the time of day's.
+    /// `--sun DEG`, over the time of day's.
     pub argued: Option<f32>,
     /// Degrees added by hand (`[` and `]`).
     pub nudge: f32,
 }
 
 impl Sun {
-    /// The sun of the time of day, or of the height argued.
     pub fn new(time: TimeOfDay, argued: Option<f32>) -> Sun {
         Sun {
             time,
@@ -200,17 +180,13 @@ impl Sun {
         }
     }
 
-    /// The sun's height and azimuth (Shoal's: degrees from her bow toward starboard) at a tick
-    /// of a sinking that ends at `end_tick` (none: -1), for a ship so long. The dusk's sun goes
-    /// down as her sinking comes on; the afternoon's stands still.
+    /// Azimuth in degrees from her bow toward starboard; `end_tick` -1 for none.
     pub fn at(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (f32, f32) {
         let sky = dusk::sky(self.time, tick, end_tick, length);
         let height = self.argued.unwrap_or(sky.sun_elevation_deg) + self.nudge;
         (height.clamp(SUN_LOWEST, SUN_HIGHEST), sky.sun_azimuth_deg)
     }
 
-    /// Shoal's light for the sun at a tick (see [`Sun::at`]) under the time of day's clouds,
-    /// with the eye's rods as its dark asks, and the sun's height.
     pub fn lighting(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (Lighting, f32) {
         let (height, azimuth) = self.at(tick, end_tick, length);
         let mut light = Lighting::from_sun_elevation(height, azimuth);
@@ -224,8 +200,7 @@ impl Sun {
         (light, height)
     }
 
-    /// Nudges the sun up (or down, for a negative) by so many degrees, kept within the
-    /// heights the sky draws (SUN_LOWEST…SUN_HIGHEST in all).
+    /// Kept within SUN_LOWEST..SUN_HIGHEST in all.
     pub fn nudge_by(&mut self, degrees: f32, tick: i32, end_tick: i32, length: Option<f64>) {
         let base = self.at(tick, end_tick, length).0 - self.nudge;
         self.nudge = (self.nudge + degrees).clamp(SUN_LOWEST - base, SUN_HIGHEST - base);
@@ -266,7 +241,6 @@ mod tests {
         let (_, pitch) = inverted.turned(0.0, 0.0, (0.0, 1e6));
         assert_eq!(pitch, PITCH_LIMIT);
 
-        // The free camera turns alike, in Shoal's frame.
         let (yaw, pitch) = look.flown(0.0, 0.0, (100.0, 50.0));
         assert!((yaw + 10f32.to_radians()).abs() < 1e-6);
         assert!((pitch + 5f32.to_radians()).abs() < 1e-6);
@@ -358,8 +332,6 @@ mod tests {
         assert_eq!((low.bloom_strength, low.cloud_cover), (0.0, 0.0));
     }
 
-    /// Every part a preset governs is mapped (`indirect`, `cut`, `volumetrics`) or said to have
-    /// no switch.
     #[test]
     fn every_governed_part_is_mapped_or_said_unswitched() {
         use graphics_quality::Part;
@@ -410,7 +382,6 @@ mod tests {
             "no end, no gloom"
         );
 
-        // The light follows: the afternoon's sun high and bright, the dusk's low and red.
         let (noon, _) = afternoon.lighting(0, -1, None);
         let (evening, _) = dusk_sun.lighting(0, 9000, None);
         assert!(noon.sun_dir.y > 0.5 && evening.sun_dir.y < 0.1);
@@ -478,8 +449,7 @@ mod tests {
                 (local.lower.share, local.lower.spare, local.lower.most),
                 lower
             );
-            // A lamp-lit hold four stops under grey keeps its dark; a room nine under, seen
-            // from the sunlit deck, is brought within five, and the day eight over lowered.
+            // A hold four stops under keeps its dark; a room nine under is brought within five.
             assert!(local.stops(-4.0) <= 1.0);
             assert!(-9.0 + local.stops(-9.0) >= -5.0 && local.stops(8.0) <= -2.0);
         }

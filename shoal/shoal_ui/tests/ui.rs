@@ -276,7 +276,7 @@ fn a_button_does_not_click_when_released_elsewhere_or_pressed_outside() {
     assert!(r.held && !r.hovered);
     let r = button_frame(&mut ctx, &style, at(300.0, 200.0, false));
     assert!(!r.clicked);
-    // Pressed outside, dragged in, released: no click either.
+    // Pressed outside, dragged in, released.
     button_frame(&mut ctx, &style, at(300.0, 200.0, true));
     let r = button_frame(&mut ctx, &style, at(50.0, 30.0, true));
     assert!(!r.hovered && !r.held);
@@ -423,7 +423,6 @@ fn a_focused_list_takes_up_and_down_until_its_ends() {
     assert_eq!(sel, 1);
     let (_, l) = frame(&mut ctx, &mut sel, nav(ENTER));
     assert_eq!(l.activated, Some(1));
-    // A click picks and activates a row (rows are 28.8 px: y 40 is the second row... after scroll).
     frame(&mut ctx, &mut sel, at(50.0, 5.0, true));
     let (_, l) = frame(&mut ctx, &mut sel, at(50.0, 5.0, false));
     assert!(l.activated.is_some());

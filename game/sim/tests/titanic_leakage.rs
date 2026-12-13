@@ -1,6 +1,4 @@
-//! TitanicLeakageTests (Godot tests/unit/core/test_titanic_leakage.gd): her boundaries that are
-//! not watertight leak through their seams into each cell beside them, each leak's area the
-//! seams' gaps (tools/titanic_leakage.py), never the casing opened.
+//! TitanicLeakageTests (Godot test_titanic_leakage.gd); seam areas from tools/titanic_leakage.py.
 
 use crate::common;
 
@@ -11,8 +9,7 @@ use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
 use std::sync::OnceLock;
 
-/// A leak's area over the face it weeps through: at least a hundred-thousandth of it, at most a
-/// thousandth. Godot keeps the two in a Vector2, as 32-bit floats.
+/// (least, most) of a leak's area over its face, as Godot's 32-bit Vector2.
 fn share() -> Vec2 {
     Vec2::new(1e-5, 1e-3).held()
 }
@@ -56,8 +53,7 @@ fn the_end_wall_two_of_her_houses_share_weeps() {
     }
 }
 
-/// The cells sharing a face standing up with a cell's, by name in her cells' order: each its
-/// face's area.
+/// Cells sharing an upright face with it, in her cells' order, each with the face's area.
 fn beside(name: &str) -> Vec<(String, f64)> {
     let structure = structure();
     let index = structure.cell_named(name) as usize;
@@ -76,8 +72,7 @@ fn beside(name: &str) -> Vec<(String, f64)> {
             let wide = SimMath::min(cell.high[other], it.high[other])
                 - SimMath::max(cell.low[other], it.low[other]);
             if touches && tall > 1e-3 && wide > 1e-3 {
-                // A cell found on both axes keeps its place and takes the later face, as a
-                // Godot Dictionary's key does.
+                // Found on both axes: keeps its place, takes the later face (a Godot Dictionary).
                 let face = (cell.name.clone(), tall * wide);
                 match found.iter().position(|(had, _)| *had == cell.name) {
                     None => found.push(face),

@@ -1,78 +1,61 @@
-//! Sun, sky and fog settings. The sky is a physically based atmosphere (ADR 0035,
-//! `atmosphere.rs`): the sun's light at the sea and the sky's radiance and SH irradiance are all
-//! worked out from the same air.
+//! The sky is a physically based atmosphere (ADR 0035): sun, sky and SH from the same air.
 
 use glam::Vec3;
 
 use crate::atmosphere::Atmosphere;
 
-/// The sun's illuminance outside the atmosphere, lux: HDRP's convention with its physically
-/// based sky, and the Unity version's sun (`drawing::dusk::SUN_LUX`). Through a clear sky at
-/// 38 degrees some 100 000 lux of it reach the sea (ADR 0002).
+/// Outside the atmosphere, lux (HDRP's, and Unity's `SUN_LUX`); ~100 000 reach the sea (ADR 0002).
 pub const SUN_LUX: f32 = 120_000.0;
 
-/// The full moon's illuminance at the sea, lux, for `Lighting::moon_lux`.
+/// At the sea, lux.
 pub const FULL_MOON_LUX: f32 = 0.25;
 
-/// How much of the light falling on it the sea under the horizon sends back diffusely (its
-/// mirror of the sky is the ocean's own): about the open sea's.
+/// The sea's diffuse albedo under the horizon (its mirror of the sky is the ocean's own).
 pub const SEA_ALBEDO: f32 = 0.08;
 
-/// Everything about the light of a scene that is not a mesh.
 #[derive(Clone, Debug)]
 pub struct Lighting {
-    /// Direction towards the sun (normalised on use).
+    /// Towards the sun (normalised on use).
     pub sun_dir: Vec3,
-    /// The sun's light at the sea, lux (linear RGB): `sun_lux` through the atmosphere
-    /// (`Atmosphere::sun_light`), ~100 000 at a clear afternoon's 38 degrees (ADR 0002).
+    /// At the sea, lux (linear RGB): `sun_lux` through `Atmosphere::sun_light` (ADR 0002).
     pub sun_color: Vec3,
-    /// The sun's illuminance outside the atmosphere, lux.
+    /// Outside the atmosphere, lux.
     pub sun_lux: f32,
     pub sun_angular_radius: f32,
-    /// How hazy the air: its aerosols as a share of `atmosphere::HAZE_EARTH`'s (Hillaire's Earth).
+    /// Aerosols as a share of `atmosphere::HAZE_EARTH`'s (Hillaire's Earth).
     pub haze: f32,
-    /// Scales the sky's radiance (1: as the atmosphere gives it).
     pub sky_intensity: f32,
-    /// How much of the sky reaches what is on `LAYER_INSIDE` (Unity: EyeReflection.Sky).
+    /// How much of the sky reaches `LAYER_INSIDE` (Unity: EyeReflection.Sky).
     pub inside_sky: f32,
-    /// How much of the light falling on it the ground/sea below the horizon sends back.
     pub ground_albedo: f32,
-    /// The height fog over the sea, the volumetric fog's medium (ADR 0035): its extinction per
-    /// metre at `fog_base_height`, falling off by e every 1/`fog_height_falloff` metres above it,
-    /// and the most of what is behind it it may hide.
+    /// Extinction per metre at `fog_base_height`, falling by e every 1/`fog_height_falloff` m.
     pub fog_density: f32,
     pub fog_height_falloff: f32,
     pub fog_base_height: f32,
     pub fog_max_opacity: f32,
-    /// How much of the sky the clouds cover: 0 clear, 1 overcast. Stood up and walked through
-    /// in the sky (`common.wgsl: cloud_volume`, ADR 0078), a flat layer in the sea's mirror and
-    /// her panes (`cloud_layer`); they shade the sea.
+    /// 0 clear, 1 overcast: volumes in the sky (ADR 0078), a flat layer in mirrors and panes.
     pub cloud_cover: f32,
-    /// Optical thickness of the layer's thickest clouds: how dark their undersides and shadows.
+    /// Optical thickness of the thickest clouds.
     pub cloud_thickness: f32,
-    /// The height of their bases over the sea, metres.
+    /// Metres over the sea.
     pub cloud_height: f32,
-    /// How fast the wind carries the layer, m/s (it moves with the match clock).
+    /// m/s, moving with the match clock.
     pub cloud_wind: f32,
-    /// Direction towards the moon, and its light when full (lux, FULL_MOON_LUX); its phase is
-    /// where the sun stands. No light by default: the night she sank on had no moon.
+    /// Its phase is where the sun stands.
     pub moon_dir: Vec3,
+    /// Lux when full; none by default: the night she sank on had no moon.
     pub moon_lux: f32,
-    /// How bright the stars and the Milky Way are (1: as they are); they come out as the sun
-    /// goes down.
     pub stars: f32,
-    /// A long glow over the sea: a lit ship's lights as one line from `glow_from` to `glow_to`,
-    /// `glow` lumens (linear rgb) all round, never nearer than `glow_radius` m, lighting fog, sea
-    /// and clouds (ADR 0042). Black by default, costing nothing.
+    /// A lit ship's lights as one line to `glow_to`, lighting fog, sea and clouds (ADR 0042).
     pub glow_from: Vec3,
     pub glow_to: Vec3,
+    /// Lumens (linear rgb); black by default, costing nothing.
     pub glow: Vec3,
+    /// Metres: never lit as nearer than this.
     pub glow_radius: f32,
-    /// How far the eye's rods take over in the dark, 0 none to 1 fully: the Purkinje shift,
-    /// toward blue and grey where the frame is dim (ADR 0042). None by default.
+    /// The Purkinje shift, 0 to 1: toward blue and grey where the frame is dim (ADR 0042).
     pub purkinje: f32,
-    /// Regions far off middle grey exposed part of the way back (ADR 0096): a room seen from
-    /// the sunlit deck, the day seen from a room. None by default, costing nothing.
+    /// ADR 0096: a room seen from the sunlit deck, the day seen from a room.
     pub local_exposure: Option<crate::LocalExposure>,
     pub bloom_strength: f32,
     pub vignette: f32,
@@ -85,7 +68,7 @@ impl Default for Lighting {
 }
 
 impl Lighting {
-    /// A clear day with the sun at `elevation_deg` above the horizon and `azimuth_deg` round from +X.
+    /// A clear day; azimuth round from +X.
     pub fn from_sun_elevation(elevation_deg: f32, azimuth_deg: f32) -> Self {
         let (e, a) = (elevation_deg.to_radians(), azimuth_deg.to_radians());
         let dir = Vec3::new(e.cos() * a.cos(), e.sin(), e.cos() * a.sin());
@@ -129,13 +112,11 @@ impl Lighting {
         }
     }
 
-    /// The air the sky is worked out from: Hillaire's Earth with its aerosols scaled by `haze`.
     pub fn air(&self) -> Atmosphere {
         Atmosphere::EARTH.with_haze(self.haze)
     }
 
-    /// The sun's light at the sea for `sun_dir` and `sun_lux` through `air()`: what
-    /// `from_sun_elevation` sets `sun_color` to, for a light whose sun or air is changed after.
+    /// `sun_color` again, for a light whose sun or air changed after it was made.
     pub fn sun_at_sea(&self) -> Vec3 {
         let elevation = self.sun_dir.normalize_or(Vec3::Y).y.clamp(-1.0, 1.0).asin();
         self.air()

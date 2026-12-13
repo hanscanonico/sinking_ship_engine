@@ -1,5 +1,4 @@
-//! No cell keeps water its box cannot hold while the cell over it has room, however its held
-//! group's solve ends; a squeezed pocket one pipe away must not hold the rest of the group level.
+//! A cell over its box gives it up to the room above, a squeezed pocket beside it or not.
 
 use std::sync::Arc;
 
@@ -13,20 +12,17 @@ use sim::{SimMath, Vec3};
 const STEP_SECONDS: f64 = 5.0;
 const WING_FULL: f64 = 200.0;
 
-/// What the wing holds at the start: three times its box.
+/// Three times its box.
 const WING_START: f64 = 600.0;
 const POCKET_START: f64 = 100.0;
 
-/// A little in the hold, or nothing would hold its head with the wing's.
+/// A little, or nothing would hold its head with the wing's.
 const HOLD_START: f64 = 50.0;
 
-/// The most a full wing holds past its box here: its thin surface of 1 m², over its ceiling
-/// as far as the hold's ceiling stands.
+/// Its thin surface of 1 m² over its ceiling, as far as the hold's ceiling stands.
 const THIN: f64 = 5.0;
 
-/// A wing tank 2 m deep under a hold 5 m deep, each 10 × 10 m, a hole of half their floor
-/// between them; beside both, closed but for a pipe low in its side, a tank whose water stands
-/// over that pipe, so its air is trapped. The barge's sea stands at 0.
+/// The pocket's water stands over the pipe low in its side, trapping its air.
 const WING_LOW: Vec3 = Vec3::new(-5.0, -10.0, -5.0);
 const WING_HIGH: Vec3 = Vec3::new(5.0, -8.0, 5.0);
 const HOLD_LOW: Vec3 = Vec3::new(-5.0, -8.0, -5.0);
@@ -79,8 +75,7 @@ fn sea() -> SeaPhysics {
     sea
 }
 
-/// A stepper whose solve together never closes (C#'s NeverCloses), so every group of held
-/// cells takes the way out it takes on a real ship's kinks.
+/// The solve together never closes (C#'s NeverCloses), as on a real ship's kinks.
 fn stepper() -> SinkStepper {
     let mut barge = BoxBarge::new(1000.0, 1000.0, 40.0, 20.0, 10.0);
     barge.section_length = 100.0;
@@ -114,8 +109,7 @@ fn stepper() -> SinkStepper {
     stepper
 }
 
-/// The state with the wing over its capacity, as a slip leaves it, and the pocket's air
-/// trapped under its water.
+/// The wing over its capacity, as a slip leaves it.
 fn overfilled(stepper: &mut SinkStepper) -> FloodState {
     let mut state = stepper.start();
     state.water[0] = WING_START;

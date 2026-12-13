@@ -1,6 +1,4 @@
-//! A liner's dining saloons, public rooms and staircase landings dressed (tools/models/public.py)
-//! on their lining. Under a head's height everything stands flat on a clear stretch of wall;
-//! what hangs from a deckhead hangs over a head's height. Drawn only.
+//! A liner's dining saloons, public rooms and landings dressed (tools/models/public.py).
 
 use crate::axes;
 use crate::cabin_fittings::PICTURE;
@@ -56,7 +54,7 @@ const PARTS: [&str; 16] = [
     PICTURE,
 ];
 
-/// What a public room is dressed as, by its name (LinerPublic.Style).
+/// LinerPublic.Style.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
     Saloon,
@@ -71,7 +69,7 @@ pub enum Style {
     Third,
 }
 
-/// The first of these a room's name holds, any case, says its Style (LinerPublic.STYLES).
+/// The first a room's name holds, any case, says its Style (LinerPublic.STYLES).
 const STYLES: [(&str, Style); 13] = [
     ("third-class entrance", Style::Third),
     ("third-class smoking", Style::Third),
@@ -88,8 +86,7 @@ const STYLES: [(&str, Style); 13] = [
     ("open space", Style::Third),
 ];
 
-/// The parts as made (tools/models/public.py): each one's reach along its wall either side of
-/// its pivot, and its heights.
+/// As made in tools/models/public.py: reach along the wall either side of the pivot, heights.
 pub const PILASTER_HALF: f64 = 0.15;
 pub const BASE_HEIGHT: f64 = 0.15;
 pub const CAPITAL_HEIGHT: f64 = 0.16;
@@ -117,12 +114,11 @@ pub const CHANDELIER_DROP: f64 = 0.44;
 pub const CHANDELIER_REACH: f64 = 0.55;
 pub const DOME_REACH: f64 = 1.92;
 
-/// A public room's picture is the cabins' drawn this much larger, its middle this high.
+/// Over the cabins' picture.
 pub(crate) const PICTURE_SCALE: f32 = 2.0;
 pub(crate) const PICTURE_HEIGHT: f64 = 1.45;
 
-/// The Godot game's pitches: the first-class saloon's pilasters, the others', the public rooms'
-/// pilasters, sconces, mirrors and baskets.
+/// The Godot game's pitches.
 pub(crate) const FIRST_PITCH: f64 = 3.0;
 pub(crate) const PLAIN_PITCH: f64 = 4.0;
 pub(crate) const PILASTER_PITCH: f64 = 2.5;
@@ -130,17 +126,15 @@ pub(crate) const SCONCE_PITCH: f64 = 3.0;
 pub(crate) const MIRROR_PITCH: f64 = 2.5;
 pub(crate) const BASKET_PITCH: f64 = 3.0;
 
-/// A sideboard stands on an inside wall this long at least; a bookcase's bay is this wide at
-/// most.
+/// The shortest inside wall a sideboard stands on.
 pub(crate) const SIDEBOARD_RUN: f64 = 3.0;
+/// The widest bookcase bay.
 pub(crate) const BAY: f64 = 1.3;
 
-/// The lamps hung in a room of hers, by its index (C3's `LampPlaces.All`).
+/// By room index (C3's `LampPlaces.All`).
 pub type Lamps<'l> = &'l dyn Fn(usize) -> Vec<Hung>;
 
-/// The lamps hung in each room of hers, by its index, as `dress` gives `placements` them: C3's
-/// `lamp_places::all`, of no cells, over her platforms and blockers indexed once first asked
-/// (Unity's `LampIndex`, `LampPlaces.Overhead`).
+/// Of no cells, indexed once first asked (Unity's `LampIndex`, `LampPlaces.Overhead`).
 pub fn hung(layout: &ShipLayout) -> impl Fn(usize) -> Vec<Hung> + '_ {
     let overhead = std::sync::OnceLock::new();
     move |room| {
@@ -167,7 +161,6 @@ pub fn dress(fittings: &mut Fittings) {
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
-        // Her lamps, for her chandeliers and her café's baskets.
         let lamps = hung(layout);
         placements(
             fittings.survey(),
@@ -200,12 +193,10 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// What a public room is dressed as: the first of STYLES its name holds.
 pub fn style_of(room: &ShipRoom) -> Style {
     style_named(&room.name)
 }
 
-/// What a public room of a name, any case, is dressed as.
 pub(crate) fn style_named(name: &str) -> Style {
     let named = name.to_lowercase();
     STYLES
@@ -214,9 +205,7 @@ pub(crate) fn style_named(name: &str) -> Style {
         .map_or(Style::Saloon, |&(_, style)| style)
 }
 
-/// Every part her dining saloons, public rooms and landings are dressed in, each with its place;
-/// a door's leaves lie open over the rectangles given, at their sills; her lamps are those
-/// given, by room (none: no chandelier is hung).
+/// No lamps given, no chandelier hung.
 pub fn placements(
     survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
@@ -233,9 +222,7 @@ pub fn placements(
     publics.work.placed
 }
 
-/// Where along a wall pieces so wide either side stand, pitch apart and centred on it, clear of
-/// its ends by end (LinerPublic._spots, but for what stands before them, which the piece's own
-/// check reads).
+/// LinerPublic._spots, but for what stands before them, which the piece's own check reads.
 fn spots(wall: &Wall, pitch: f64, half: f64, end: f64) -> Vec<f64> {
     let length = wall.length() - (half + end) * 2.0;
     if length < 0.0 {
@@ -247,8 +234,7 @@ fn spots(wall: &Wall, pitch: f64, half: f64, end: f64) -> Vec<f64> {
         .collect()
 }
 
-/// Where along a wall its pilasters stand from end to end about pitch apart — an odd number of
-/// bays between them when told, so a bay is in its middle (LinerDining.pilasters).
+/// Odd: an odd number of bays, so one is in the middle (LinerDining.pilasters).
 fn pilasters(wall: &Wall, pitch: f64, odd: bool) -> Vec<f64> {
     let from = wall.from + PILASTER_HALF;
     let span = wall.length() - PILASTER_HALF * 2.0;
@@ -272,7 +258,6 @@ fn bays(posts: &[f64]) -> Vec<f64> {
         .collect()
 }
 
-/// The middle of the bay between a wall's plain pilasters nearest its middle.
 fn bay_by_middle(wall: &Wall) -> f64 {
     let mut best = wall.middle();
     let mut gap = f64::INFINITY;
@@ -289,14 +274,12 @@ fn score(wall: &Wall) -> f64 {
     wall.length() + if wall.side == 1 { 100.0 } else { 0.0 }
 }
 
-/// Whether a pane stands in a wall.
 fn glazed(wall: &Wall, glass: &[Pane]) -> bool {
     glass.iter().any(|pane| {
         pane.side == wall.side && pane.along >= wall.from - 0.3 && pane.along <= wall.to + 0.3
     })
 }
 
-/// The work of dressing one layout's public rooms: her lamps, and her largest galley.
 struct Publics<'s> {
     work: WallDresser<'s>,
     lamps: Option<Lamps<'s>>,
@@ -349,7 +332,7 @@ impl Publics<'_> {
         }
     }
 
-    /// A dining saloon (LinerDining.build): the first-class one grand, the others plain.
+    /// LinerDining.build.
     fn dining(&mut self, room: usize, glass: &[Pane]) {
         let first = room_kinds::says(&self.layout.rooms[room].name, Says::FirstClass);
         let around = self.walls.of(room);
@@ -400,8 +383,6 @@ impl Publics<'_> {
             return;
         }
 
-        // The plain saloon's own: a hatch nearest the galley, a clock forward, fire buckets on a
-        // side.
         let mut nearest: Option<Wall> = None;
         let mut forward: Option<Wall> = None;
         let mut side: Option<Wall> = None;
@@ -457,7 +438,7 @@ impl Publics<'_> {
         }
     }
 
-    /// A public room or a landing, by its style (LinerPublic.build).
+    /// LinerPublic.build.
     fn public(&mut self, room: usize, glass: &[Pane]) {
         let style = style_of(&self.layout.rooms[room]);
         let around = self.walls.of(room);
@@ -555,8 +536,6 @@ impl Publics<'_> {
         }
     }
 
-    /// The reading and writing room: bookcases on its inside walls, either side of a clock in
-    /// the middle of the longest.
     fn reading(&mut self, room: usize, glass: &[Pane]) {
         let inside: Vec<Wall> = self
             .walls
@@ -594,8 +573,6 @@ impl Publics<'_> {
         }
     }
 
-    /// Third class's rooms: a notice board and a clock on the longest clear wall, fire buckets
-    /// on the next.
     fn third(&mut self, room: usize, glass: &[Pane]) {
         let mut clear: Vec<Wall> = self
             .walls
@@ -646,8 +623,7 @@ impl Publics<'_> {
         }
     }
 
-    /// The carved clock panel on a landing's or an entrance's wall: its longest forward wall,
-    /// else its longest, whose middle has room for it clear of glass, stairs and doors.
+    /// On the longest forward wall, else the longest, with room for it.
     fn panelled_clock(&mut self, room: usize, glass: &[Pane]) {
         let mut walls = self.walls.of(room);
         walls.sort_by(|a, b| score(b).total_cmp(&score(a)));
@@ -673,8 +649,7 @@ impl Publics<'_> {
         }
     }
 
-    /// A chandelier round each lamp hung from her deckhead in a room (LampPlaces), over a head's
-    /// height and clear of her stairs; none within the dome.
+    /// Round each deckhead lamp (LampPlaces) over a head's height, clear of stairs and dome.
     fn chandeliers(&mut self, room: usize, domed: bool) {
         let Some(lamps) = self.lamps else {
             return;
@@ -712,8 +687,6 @@ impl Publics<'_> {
         }
     }
 
-    /// The boat-deck landing's glass dome over its middle, where the room is broad enough and
-    /// high enough for it.
     fn hang_dome(&mut self, room: usize) -> bool {
         let layout = Arc::clone(&self.layout);
         let the_room = &layout.rooms[room];
@@ -745,8 +718,7 @@ impl Publics<'_> {
         true
     }
 
-    /// The café's baskets of green from its deckhead, BASKET_PITCH apart, none by a lamp and
-    /// each over the head of a body standing under it — on the floor or on its furniture.
+    /// Each over the head of a body under it, standing on the floor or on its furniture.
     fn baskets(&mut self, room: usize) {
         let layout = Arc::clone(&self.layout);
         let the_room = &layout.rooms[room];
@@ -809,8 +781,6 @@ impl Publics<'_> {
         }
     }
 
-    /// Bookcases on a wall from one point along it to another, bays no wider than BAY, each
-    /// where nothing stands before it and its deckhead leaves it room.
     fn bookcases(&mut self, wall: &Wall, a: f64, b: f64, glass: &[Pane]) {
         if b - a < 0.6 {
             return;
@@ -837,7 +807,6 @@ impl Publics<'_> {
         }
     }
 
-    /// A sconce on every pitch of a wall, further than keep from each of beside.
     fn sconces(&mut self, wall: &Wall, pitch: f64, beside: &[f64], keep: f64, glass: &[Pane]) {
         for along in spots(wall, pitch, SCONCE_HALF, 0.25) {
             if !beside.iter().any(|&other| (other - along).abs() < keep) {
@@ -858,8 +827,7 @@ impl Publics<'_> {
         }
     }
 
-    /// A pilaster on a wall at a point along it, from its floor to its deckhead: its base, its
-    /// shaft and its capital where told — none where nothing roofs it.
+    /// Floor to deckhead; none where nothing roofs it.
     fn pilaster(&mut self, wall: &Wall, along: f64, glass: &[Pane], capital: bool) -> bool {
         let head = self.head_over(wall, along);
         if head.is_nan()

@@ -1,6 +1,4 @@
-//! The walls of the rooms people sleep in dressed, in the models of tools/models/cabins.py.
-//! Under a head's height everything stands flat on a clear stretch of wall; a slung berth hangs
-//! over a head's height. Drawn only.
+//! Sleeping rooms' walls dressed, in tools/models/cabins.py's models. Drawn only.
 
 use crate::axes;
 use crate::fittings::{Fittings, Kit};
@@ -36,8 +34,7 @@ const PARTS: [&str; 10] = [
     WASHSTAND, LOCKER, CURTAINS, COAT, RACK, PICTURE, FOLDED, CHAIN, POST, BERTH,
 ];
 
-/// Each wall fitting's reach along its wall either side of its pivot, as made
-/// (tools/models/cabins.py): a washstand's towel rail on its right.
+/// Reach either side of the pivot as made (cabins.py): a washstand's towel rail on its right.
 pub const WASH_LEFT: f64 = 0.31;
 pub const WASH_RIGHT: f64 = 0.5;
 pub const LOCKER_HALF: f64 = 0.32;
@@ -47,8 +44,7 @@ pub const RACK_TOP: f64 = 2.27;
 pub const PICTURE_HALF: f64 = 0.15;
 pub(crate) const PICTURE_HEIGHT: f64 = 1.45;
 
-/// A part laid flat on a wall: how far it reaches before and after its pivot along the wall,
-/// and up to what height over the floor.
+/// Reach before and after its pivot along the wall, and top over the floor.
 #[derive(Clone, Copy)]
 struct Flat {
     part: &'static str,
@@ -88,8 +84,7 @@ const FOLDED_FLAT: Flat = Flat {
     top: 1.7,
 };
 
-/// The curtains as made: their inner edges this far either side of their middle, their rod this
-/// far over it and their hems this far under; how far past a window's glass its frame reaches.
+/// The curtains as made, from their middle; FRAME_CLEAR: a window's frame past its glass.
 pub(crate) const CURTAIN_INNER: f64 = 0.2;
 pub(crate) const CURTAIN_ROD: f64 = 0.3;
 pub const CURTAIN_HEM: f64 = 0.3;
@@ -99,30 +94,26 @@ pub(crate) const FRAME_CLEAR: f64 = 0.1;
 pub(crate) const UPPER_BOTTOM: f64 = 1.72;
 pub const POST_SIDE: f64 = 0.05;
 
-/// Where a slung berth's chains meet it, from its middle: along it, out of its wall and over
-/// its foot.
+/// Where a slung berth's chains meet it, from its middle.
 pub(crate) const EYE_ALONG: f64 = 0.9;
 pub(crate) const EYE_OUT: f64 = 0.64;
 pub(crate) const EYE_UP: f64 = 0.4;
 
-/// A slung berth's board stands this far under its deckhead at least, for its chains
-/// (LinerBerths.SLUNG).
+/// Least room under the deckhead for a slung berth's chains (LinerBerths.SLUNG).
 pub(crate) const SLUNG: f64 = 0.5;
 
-/// Berths along a wall (LinerBerths): this far apart, on a stretch this long at least, this
-/// clear of a corner and of a doorway; a washstand and a locker under every FITTED-th.
+/// Berths along a wall (LinerBerths); a washstand and a locker under every FITTED-th.
 pub(crate) const PITCH: f64 = BERTH_LENGTH + 0.3;
 pub(crate) const SHORTEST: f64 = BERTH_LENGTH + 0.1;
 pub const CORNER: f64 = BERTH_WIDTH + 0.05;
 pub(crate) const DOORWAY_CLEAR: f64 = 0.15;
 pub(crate) const FITTED: usize = 3;
 
-/// How far either side of a pane's middle a fitting keeps clear of it, how much wall a folded
-/// berth takes beyond its length.
+/// Clear of a pane's middle either side; wall a folded berth takes beyond its length.
 pub(crate) const GLASS_CLEAR: f64 = 0.45;
 pub(crate) const FOLD_CLEAR: f64 = 0.1;
 
-/// The counts a name's first word gives (CabinDressing.BERTH_COUNTS).
+/// CabinDressing.BERTH_COUNTS.
 const COUNTS: [(&str, i32); 9] = [
     ("single", 1),
     ("one", 1),
@@ -164,7 +155,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// The boxes drawn as upper berths, by index: those ShipDrawing leaves to these models.
+/// The boxes drawn as upper berths: those ShipDrawing leaves to these models.
 pub fn drawn(survey: &Survey) -> Vec<usize> {
     let layout = survey.layout();
     let mut walls = survey.walls();
@@ -178,12 +169,11 @@ pub fn drawn(survey: &Survey) -> Vec<usize> {
     found
 }
 
-/// Whether a room is a traced stateroom, by its name.
 pub fn is_stateroom(room: &ShipRoom) -> bool {
     room_kinds::says(&room.name, Says::Stateroom)
 }
 
-/// How many berths a room's name says it sleeps ("three-berth …"), or 0.
+/// "three-berth …" gives 3; 0 when the name says none.
 pub fn berths_named(room: &ShipRoom) -> i32 {
     let named = room.name.to_lowercase();
     let Some(dash) = named.find("-berth") else {
@@ -199,7 +189,6 @@ pub fn berths_named(room: &ShipRoom) -> i32 {
         .map_or(0, |&(_, count)| count)
 }
 
-/// Whether a blocker is a berth's box: a berth's footprint, BERTH_RISE tall.
 pub(crate) fn is_berth(blocker: &ShipBlocker) -> bool {
     let size = blocker.area.size;
     blocker.shape == BlockerShape::Box
@@ -208,7 +197,6 @@ pub(crate) fn is_berth(blocker: &ShipBlocker) -> bool {
         && (blocker.top - blocker.bottom - BERTH_RISE).abs() < SLIVER
 }
 
-/// A room's berth boxes standing so far over its floor, by index.
 pub fn berths(walls: &mut RoomWalls, room: &ShipRoom, over: f64) -> Vec<usize> {
     let layout = Arc::clone(walls.layout());
     walls
@@ -218,8 +206,7 @@ pub fn berths(walls: &mut RoomWalls, room: &ShipRoom, over: f64) -> Vec<usize> {
         .collect()
 }
 
-/// Every part the rooms people sleep in are dressed in, each with its place; a door's leaves
-/// lie open over the rectangles given, at their sills.
+/// `leaves`: where doors' leaves lie open, at the sills in `leaves_at`.
 pub fn placements(
     survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
@@ -241,7 +228,6 @@ fn longest(open: &[(f64, f64)]) -> (f64, f64) {
     open.first().copied().unwrap_or((0.0, 0.0))
 }
 
-/// The wall and the stretch of it with the most room left, or None.
 fn best(left: &[(Wall, Vec<(f64, f64)>)]) -> Option<(usize, usize)> {
     let mut found = None;
     let mut most = 0.0;
@@ -256,8 +242,7 @@ fn best(left: &[(Wall, Vec<(f64, f64)>)]) -> Option<(usize, usize)> {
     found
 }
 
-/// Where along a wall the pivot of a part reaching so far before and after it stands, within a
-/// stretch: at its start (-1), its end (1) or its middle (0).
+/// A part's pivot within a stretch: at its start (-1), its end (1) or its middle (0).
 fn fit(wall: &Wall, from: f64, to: f64, before: f64, after: f64, at: i32) -> f64 {
     let right = wall.right();
     let sign = if wall.along_x() { right.x } else { right.y };
@@ -273,7 +258,6 @@ fn fit(wall: &Wall, from: f64, to: f64, before: f64, after: f64, at: i32) -> f64
     }
 }
 
-/// The work of dressing one layout's cabins.
 struct Cabins<'s> {
     work: WallDresser<'s>,
 }
@@ -331,7 +315,7 @@ impl Cabins<'_> {
         }
     }
 
-    /// A cabin below her main deck, the number-th (RoomDressing._cabin).
+    /// A cabin below her main deck (RoomDressing._cabin).
     fn cabin(&mut self, room: usize, number: usize, glass: &[Pane]) {
         let around = self.walls.of(room);
         let mut hull = -1;
@@ -424,7 +408,7 @@ impl Cabins<'_> {
         }
     }
 
-    /// A cabin too narrow for furniture, the number-th (CabinDressing.cuddy).
+    /// A cabin too narrow for furniture (CabinDressing.cuddy).
     fn cuddy(&mut self, room: usize, number: usize, glass: &[Pane]) {
         let area = self.layout.rooms[room].area;
         let along_x = area.size.x >= area.size.y;
@@ -478,8 +462,7 @@ impl Cabins<'_> {
         }
     }
 
-    /// A traced stateroom (CabinDressing.stateroom): its uppers on their posts, its other
-    /// berths folded, a washstand and a locker where a wall has room.
+    /// CabinDressing.stateroom.
     fn stateroom(&mut self, room: usize, number: usize, glass: &[Pane]) {
         let layout = Arc::clone(&self.layout);
         let the_room = &layout.rooms[room];
@@ -511,8 +494,7 @@ impl Cabins<'_> {
             left[which].1[at] = (start + BERTH_LENGTH, to);
         }
 
-        // A washstand on the longest stretch left, a locker on the next (the Godot game stands
-        // no locker here).
+        // The Godot game stands no locker here.
         for flat in [WASHSTAND_FLAT, LOCKER_FLAT] {
             let Flat { before, after, .. } = flat;
             let Some((which, at)) = best(&left) else {
@@ -534,8 +516,7 @@ impl Cabins<'_> {
         }
     }
 
-    /// A block of berths (LinerBerths.build): berths slung along its walls, a washstand and a
-    /// locker under every third, curtains at its portholes.
+    /// LinerBerths.build.
     fn block(&mut self, room: usize, glass: &[Pane]) {
         for (number, (wall, from)) in self.spots(room).into_iter().enumerate() {
             self.slung_berth(&wall, from, 1.0);
@@ -548,9 +529,7 @@ impl Cabins<'_> {
         self.curtained(glass);
     }
 
-    /// Where a block of berths hangs its berths (LinerBerths.spots): PITCH apart along each
-    /// stretch of its walls long enough, none over a stair, over furniture or too near its
-    /// deckhead.
+    /// LinerBerths.spots: none over a stair, over furniture or too near the deckhead.
     fn spots(&mut self, room: usize) -> Vec<(Wall, f64)> {
         let mut found = Vec::new();
         let area = self.layout.rooms[room].area;
@@ -598,16 +577,14 @@ impl Cabins<'_> {
         found
     }
 
-    /// Whether a berth slung on a wall with its middle so far along it has its deckhead high
-    /// enough over it.
+    /// Whether the deckhead is high enough over a berth slung there.
     fn hangs(&mut self, wall: &Wall, middle: f64) -> bool {
         let hook = wall.on_plan(middle, wall.half + BERTH_WIDTH * 0.5);
         let layout = Arc::clone(&self.layout);
         self.berth_head(&layout.rooms[wall.room], hook) >= wall.floor + HEADROOM + SLUNG
     }
 
-    /// The underside of a cabin's deckhead over a point (WallDresser::deckhead); a deckhouse
-    /// whose roof is no deck of her data's keeps the headroom of a room no deck covers.
+    /// A deckhouse whose roof is no deck in her data keeps an uncovered room's headroom.
     fn berth_head(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
         let head = self.deckhead(room, at);
         if head.is_nan() {
@@ -617,8 +594,6 @@ impl Cabins<'_> {
         }
     }
 
-    /// Whether something lower than a head stands on a floor under an area: a berth slung there
-    /// would stand over it.
     fn over_furniture(&mut self, area: Rect2, floor: f64) -> bool {
         let layout = Arc::clone(&self.layout);
         self.walls.near(area).into_iter().any(|index| {
@@ -631,8 +606,7 @@ impl Cabins<'_> {
         })
     }
 
-    /// A berth slung over a head's height along a wall, its head so far along it and its foot
-    /// BERTH_LENGTH the way given, a chain from each end up to its deckhead.
+    /// Over a head's height, a chain from each end up to its deckhead.
     fn slung_berth(&mut self, wall: &Wall, head: f64, way: f64) {
         let middle = head + way * BERTH_LENGTH * 0.5;
         if !self.hangs(wall, middle) {
@@ -668,8 +642,7 @@ impl Cabins<'_> {
         }
     }
 
-    /// An upper berth in its box, its back to its wall, on a post at each outer corner down to
-    /// the berth under it or the floor.
+    /// A post at each outer corner down to the berth under it or the floor.
     fn upper_berth(&mut self, room: usize, upper: usize, lowers: &[usize]) {
         let layout = Arc::clone(&self.layout);
         let the_room = &layout.rooms[room];
@@ -722,13 +695,11 @@ impl Cabins<'_> {
         }
     }
 
-    /// A berth folded flat on a wall with its middle so far along it.
     fn folded_berth(&mut self, wall: &Wall, middle: f64) {
         self.flat(FOLDED_FLAT, wall, middle, 0.0);
     }
 
-    /// A luggage rack on a wall about a distance along it, over a head's height, where its
-    /// deckhead leaves it room.
+    /// Over a head's height, where the deckhead leaves it room.
     fn hang_rack(&mut self, wall: &Wall, along: f64) -> bool {
         let at = wall.on_plan(along, wall.half + 0.15);
         let layout = Arc::clone(&self.layout);
@@ -751,9 +722,7 @@ impl Cabins<'_> {
         true
     }
 
-    /// Curtains drawn back from each window, clear of its frame, their rod over it. A porthole
-    /// has none: its deadlight swings up over it, where their rod would run (the Godot game's
-    /// portholes have no deadlight, and hang curtains at every one).
+    /// None at a porthole: its deadlight swings up where the rod would run (unlike Godot's).
     fn curtained(&mut self, glass: &[Pane]) {
         for pane in glass {
             if pane.porthole {
@@ -784,8 +753,7 @@ impl Cabins<'_> {
         }
     }
 
-    /// A part flat on a wall with its pivot so far along it and so high, reaching as `flat` says:
-    /// set down only where nothing stands before it.
+    /// Set down only where nothing stands before it.
     fn flat(&mut self, flat: Flat, wall: &Wall, along: f64, height: f64) -> bool {
         let Flat {
             part,
@@ -793,7 +761,6 @@ impl Cabins<'_> {
             after,
             top,
         } = flat;
-        // Its reach along the wall, by which way its across runs along the side's coordinate.
         let right = wall.right();
         let sign = if wall.along_x() { right.x } else { right.y };
         let a = along - if sign > 0.0 { before } else { after };
@@ -814,8 +781,7 @@ impl Cabins<'_> {
         true
     }
 
-    /// Whether nothing stands before a stretch of a wall from one height over its floor to
-    /// another: no blocker, no stair, no door's leaf.
+    /// No blocker, stair or door's leaf before the stretch between the heights.
     fn free(&mut self, wall: &Wall, a: f64, b: f64, low: f64, high: f64) -> bool {
         let strip = wall.rect(a, b, 0.0, FITTING_OUT);
         if !self
@@ -827,16 +793,14 @@ impl Cabins<'_> {
         !self.leaf_over(strip, wall.floor)
     }
 
-    /// Whether a door's leaf lies open over a pane's place.
+    /// Whether a door's leaf lies open over the pane's place.
     fn behind(&self, floor: f64, centre: Vec3, wide: f64) -> bool {
         let spot = Rect2::new(Vec2::new(centre.x, centre.z), Vec2::ZERO)
             .grow(wide * 0.5 + FRAME_CLEAR + 0.2);
         self.leaf_over(spot, floor)
     }
 
-    /// The stretches along a wall nothing stands before up to a head's height, a fitting's depth
-    /// out — nor any of the boxes given there, nor a pane within GLASS_CLEAR, nor a door's leaf
-    /// (CabinDressing._open_stretch and _clear_stretch) —, longest first.
+    /// Clear stretches up to a head, longest first (CabinDressing._open_stretch, _clear_stretch).
     fn open(&mut self, wall: &Wall, glass: &[Pane], standing: Option<&[usize]>) -> Vec<(f64, f64)> {
         let mut cuts: Vec<(f64, f64)> = Vec::new();
         let strip = wall.rect(wall.from, wall.to, 0.0, FITTING_OUT);
@@ -905,8 +869,7 @@ impl Cabins<'_> {
     }
 }
 
-/// Whether a pane is in a wall under a berth hung from a distance along it, where its
-/// washstand and locker would stand.
+/// Whether a pane is under the berth, where its washstand and locker would stand.
 fn by_glass(wall: &Wall, from: f64, glass: &[Pane]) -> bool {
     glass.iter().any(|pane| {
         pane.side == wall.side

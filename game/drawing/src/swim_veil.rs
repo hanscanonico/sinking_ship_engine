@@ -1,26 +1,20 @@
-//! What the water does to a swimmer's eyes: frost grown in from the edges as its cold meter
-//! empties, and dark closing in as its breath runs out; each a full-screen picture per step of
-//! `LEVELS`, laid under the HUD. The two never read as one: the cold is white, the breath dark.
+//! A swimmer's veils, frost for cold and dark for breath: white and dark never read as one.
 
-/// How many steps each veil is drawn at, and the size its pictures are made at.
 pub const LEVELS: i32 = 24;
 pub const WIDE: usize = 320;
 pub const HIGH: usize = 180;
-/// How far in from an edge the frost reaches on an empty meter, its front's softness, and how
-/// far further it reaches into a corner, in screen heights; how opaque it is at most.
+/// Screen heights, on an empty meter.
 pub const REACH: f32 = 0.3;
 pub const FEATHER: f32 = 0.06;
 pub const CORNER: f32 = 0.12;
 pub const OPACITY: f32 = 0.85;
-/// The breath reads as air, pale until under `BREATH_LOW` of a full one, then gasping.
+/// Share of a full breath under which it reads as gasping rather than air.
 pub const BREATH_LOW: f32 = 0.35;
 pub const AIR: [f32; 3] = [0.78, 0.93, 1.0];
 pub const GASPING: [f32; 3] = [1.0, 0.3, 0.25];
 const FROST_COLOUR: [f32; 3] = [0.74, 0.86, 0.98];
 const RIME_COLOUR: [f32; 3] = [0.96, 0.99, 1.0];
 
-/// How far the frost has come over a seat's eyes, 0…1: the share of its cold meter gone while
-/// it swims; none on its feet or out.
 pub fn cold_gone(swimming: bool, is_out: bool, cold: f64, cold_meter: f64) -> f32 {
     if !swimming || is_out {
         0.0
@@ -29,7 +23,6 @@ pub fn cold_gone(swimming: bool, is_out: bool, cold: f64, cold_meter: f64) -> f3
     }
 }
 
-/// The share of a full breath a seat has left, 0…1; a full one for a seat that is out.
 pub fn breath_left(is_out: bool, breath: f64, breath_meter: f64) -> f32 {
     if is_out {
         1.0
@@ -38,17 +31,15 @@ pub fn breath_left(is_out: bool, breath: f64, breath_meter: f64) -> f32 {
     }
 }
 
-/// The step of a veil that has come so far, 0 for none.
 pub fn step(share: f32) -> i32 {
     ((share * LEVELS as f32).ceil() as i32).clamp(0, LEVELS)
 }
 
-/// The frost's picture at a step: `WIDE` × `HIGH` RGBA, row 0 the top.
+/// `WIDE` × `HIGH` RGBA, row 0 the top.
 pub fn frost(step: i32) -> Vec<[f32; 4]> {
     made(step, frost_at)
 }
 
-/// The dark's picture at a step.
 pub fn dark(step: i32) -> Vec<[f32; 4]> {
     made(step, dark_at)
 }
@@ -69,8 +60,7 @@ fn made(step: i32, at: fn(f32, f32, f32) -> [f32; 4]) -> Vec<[f32; 4]> {
     pixels
 }
 
-/// How far a point of the screen is from its nearest edge, in screen heights, and how far into
-/// a corner it is, 0…1.
+/// Distance to the nearest edge in screen heights, and how far into a corner, 0…1.
 fn edge(u: f32, v: f32) -> (f32, f32) {
     let aspect = WIDE as f32 / HIGH as f32;
     let across = u.min(1.0 - u) * aspect;
@@ -104,8 +94,7 @@ fn dark_at(u: f32, v: f32, gone: f32) -> [f32; 4] {
     [0.0, 0.02, 0.05, shade * (0.6 + 0.37 * gone)]
 }
 
-/// Smooth noise over the plane, 0…1 (in place of Unity's `Mathf.PerlinNoise`): Perlin's
-/// improved gradient noise on his permutation, its −1…1 brought into 0…1.
+/// 0…1, for Unity's `Mathf.PerlinNoise`: Perlin's improved noise on his permutation.
 pub fn perlin(x: f32, y: f32) -> f32 {
     const P: [u8; 256] = [
         151, 160, 137, 91, 90, 15, 131, 13, 201, 95, 96, 53, 194, 233, 7, 225, 140, 36, 103, 30,

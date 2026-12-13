@@ -1,6 +1,4 @@
-//! Where a seat stands as drawn between two snapshots: its piece placed between her two poses,
-//! feet and facing between its two entries (snapped on a change of piece or frame), and its
-//! turn up its frame. A ship-space point is the world's at `piece.turn * feet + piece.at`.
+//! A ship-space point is the world's at `piece.turn * feet + piece.at`.
 
 use crate::axes;
 use glam::{Quat, Vec3};
@@ -12,7 +10,6 @@ use sim::sim_math::SimMath;
 use sim::snapshot_field::{field, Snapshot};
 use sim::vec3::Vec3 as SimVec3;
 
-/// Where a piece of her stands in the world between two poses of it, a share of the way.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PiecePlace {
     pub at: Vec3,
@@ -20,7 +17,7 @@ pub struct PiecePlace {
 }
 
 impl PiecePlace {
-    /// The place of a piece between its pose then and now (`ShipPose::of_piece`).
+    /// As `ShipPose::of_piece`, between two poses.
     pub fn between(then: &ShipPose, now: &ShipPose, alpha: f32) -> PiecePlace {
         PiecePlace {
             at: axes::point(then.transform.origin).lerp(axes::point(now.transform.origin), alpha),
@@ -29,32 +26,28 @@ impl PiecePlace {
         }
     }
 
-    /// A point of the piece's space in the world.
     pub fn world(&self, ship: Vec3) -> Vec3 {
         self.at + (self.turn * ship)
     }
 }
 
-/// A seat as drawn this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SeatPlace {
-    /// The piece of her it stands on, and the frame it stands in there (`Faces::Up`).
+    /// `up` is its frame there (`Faces::Up`).
     pub piece: i32,
     pub up: i32,
 
-    /// Its feet in its piece's space, and its facing (radians from her bow toward starboard,
-    /// in its frame's plane), each between its two entries.
+    /// In its piece's space; facing in radians from her bow toward starboard.
     pub feet: SimVec3,
     pub facing: f64,
 
-    /// Whether it changed piece since the entry before, or frame: drawn where it is now.
+    /// Changed piece, or frame, since the entry before: snapped, not eased.
     pub moved: bool,
     pub turned: bool,
 }
 
 impl SeatPlace {
-    /// A seat between its entry in a snapshot and the next, a share of the way; `offset`
-    /// moves its feet (a correction drawn away, `CorrectionSmoother::offset`).
+    /// `offset` is a correction drawn away (`CorrectionSmoother::offset`).
     pub fn between(
         previous: &Snapshot,
         current: &Snapshot,
@@ -90,26 +83,23 @@ impl SeatPlace {
         }
     }
 
-    /// The turn it stands at in its piece's space: its frame's up its own, its +X the way it
-    /// faces.
+    /// Its frame's up its own, its +X the way it faces.
     pub fn stands(&self) -> Quat {
         stands(self.up, self.facing)
     }
 
-    /// Its feet in its frame (`Faces::to_frame`): what `BrawlRules::height_at` reads.
+    /// What `BrawlRules::height_at` reads.
     pub fn in_frame(&self) -> SimVec3 {
         Faces::to_frame(self.up) * self.feet
     }
 }
 
-/// The turn a body facing so (radians from her bow toward starboard) stands at in a frame of
-/// her (`Faces::Up`), in her space.
+/// `facing` in radians from her bow toward starboard; `up` a `Faces::Up`.
 pub fn stands(up: i32, facing: f64) -> Quat {
     axes::rotation(&(Faces::to_ship(up) * Basis::from_axis_angle(SimVec3::UP, -facing)))
 }
 
-/// How deep the sea stands over a swimmer's feet, as a figure rides it: the water's face over
-/// them on her decks' frame, else the rules' swim depth, held between 0.6 m and a body's height.
+/// The water's face over her deck frame, else the swim depth; held in 0.6 m..body height.
 pub fn sea_over(pose: &ShipPose, up: i32, feet: SimVec3, swim_depth: f64, body_height: f64) -> f32 {
     let sea = if up == Up::Deck as i32 {
         pose.water_height(feet) - feet.y

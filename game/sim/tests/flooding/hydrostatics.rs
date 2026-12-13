@@ -1,5 +1,4 @@
-//! HydrostaticsTests: the box and section cuts against Monte Carlo and exact answers, a box
-//! barge afloat and at rest, a section upside down, and TiltedBox against the cut.
+//! HydrostaticsTests: the cuts against Monte Carlo and exact answers.
 
 use sim::sinking::hydrostatics::{Cut, Sea};
 use sim::sinking::{FloodCell, HullSection, Hydrostatics, TiltedBox};
@@ -147,15 +146,13 @@ fn box_barge_floats_at_its_draught() {
     within(rest.list(), 0.0, EXACT, "no list");
     within(rest.height, -2.0 + draught, EXACT, "at rest at her draught");
 
-    // A box's GM: KB = draught / 2, BM = beam² / (12 draught); listed a little, the wall-sided
-    // lever adds BM / 2 · tan² of the list.
+    // KB = draught / 2, BM = beam² / (12 draught), plus wall-sided BM / 2 · tan² of the list.
     let gm = (draught * 0.5) + (36.0 / (12.0 * draught)) - (-1.0 + 2.0);
     let heel = Hydrostatics::HEEL;
     let expected = gm + (36.0 / (12.0 * draught) * 0.5 * heel * heel);
     let measured = Hydrostatics::metacentric_height(&sections, volume, &weight, &rest);
     within(measured, expected, 1e-6, "GM of a box barge");
 
-    // Weight off the centreline: she lists toward it until her lift stands under it.
     weight[2] = 0.1;
     let listed = Hydrostatics::rest(&sections, volume, &weight);
     assert!(
@@ -182,8 +179,7 @@ fn section_cut_works_upside_down() {
     ];
     let section = section(3.0, 2.0, &house);
 
-    // Upside down, the world's up her down: the sea takes what stands above y = 0.5 on her —
-    // the top of the deckhouse, which now hangs lowest.
+    // Upside down: the sea takes what stands above y = 0.5 on her, the deckhouse's top.
     let inverted = Sea::new(0.0, -1.0, 0.0, -0.5);
     let cut = Hydrostatics::cut_section(&section, &inverted);
     within(cut.volume, 1.0 * 2.0, EXACT, "the house's top half under");
@@ -198,7 +194,6 @@ fn section_cut_works_upside_down() {
     );
     within(cut.plane_y, 0.5, EXACT, "plane y");
 
-    // Deeper, the sea takes the hull's deck and the house: two shapes, one cut.
     let deeper = Hydrostatics::cut_section(&section, &inverted.at_height(0.5));
     within(
         deeper.volume,
@@ -211,7 +206,7 @@ fn section_cut_works_upside_down() {
     within(deeper.y, 0.125, EXACT, "y");
     within(deeper.waterplane, 4.0 * 2.0, EXACT, "waterplane");
 
-    // On her side, starboard up: the sea takes her port side to the centreline.
+    // On her side, starboard up.
     let on_side = Hydrostatics::cut_section(&section, &Sea::new(0.0, 0.0, 1.0, 0.0));
     within(
         on_side.volume,
@@ -224,9 +219,7 @@ fn section_cut_works_upside_down() {
 
 #[test]
 fn tilted_box_water_matches_the_cut_at_random_attitudes() {
-    // A cell's water (TiltedBox) at random attitudes, and near level where its spreads grow
-    // narrow: the volume under a surface and its centre as the box cut by that surface has
-    // them, and the height for that volume back where it was.
+    // Near level too, where its spreads grow narrow.
     let mut rng = SimRng::new(SEED);
     let low = Vec3::new(4.0, -2.5, -3.75);
     let high = Vec3::new(15.0, 0.0, 3.75);
@@ -279,8 +272,7 @@ fn tilted_box_water_matches_the_cut_at_random_attitudes() {
 
 #[test]
 fn tilted_box_height_follows_its_turns() {
-    // The same water asked of one box at one attitude after another, and turned back: at each
-    // the height a box only ever turned there gives it, to the last bit.
+    // To the bit what a box only ever turned there gives.
     let low = Vec3::new(4.0, -2.5, -3.75);
     let high = Vec3::new(15.0, 0.0, 3.75);
     let capacity = 11.0 * 2.5 * 7.5;

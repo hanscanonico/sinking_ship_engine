@@ -1,6 +1,4 @@
-//! A replay played back on the CPU, every tick checked as the soak checks a match (ADR 0054), one
-//! seat followed, its digest checkpoints held to the match played again (ADR 0057); `--dump-at`
-//! prints the match at moments as one JSON document on stdout (`bots::dump`), the rest on stderr.
+//! A replay checked tick by tick on the CPU, as the soak checks a match (ADR 0054, 0057).
 //! ```sh
 //! cargo run --release -p bots --example replay_check -- FILE.replay [--seat 0] [--every 1]
 //! # WHEN as the game's --at (MM:SS[.s] or seconds) or tick:N; repeatable, or A..B every --every
@@ -22,10 +20,9 @@ use sim::ticks::Ticks;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// The build playing the replay again: the version alone (the game adds its commit).
+/// The version alone: the game adds its commit.
 const BUILD: &str = env!("CARGO_PKG_VERSION");
 
-/// Lines of findings at the most.
 const MOST_LINES: i32 = 200;
 
 fn main() {

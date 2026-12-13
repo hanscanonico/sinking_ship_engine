@@ -1,6 +1,4 @@
-//! What her masts carry: a crosstree, the steaming light (not under sail) and a belaying
-//! cleat either side, on each mast her data has. Parts are made for a mast of MADE_FOR radius
-//! and scaled across to any other; the mast itself is drawn with her body.
+//! Parts are made for a mast of MADE_FOR radius and scaled across; the mast is her body's.
 
 use crate::fittings::{stand, stand_scaled, Fittings};
 use crate::sail_rig::{is_mast, under_sail};
@@ -10,20 +8,17 @@ pub(crate) const CROSSTREE: &str = "mast_crosstree";
 pub(crate) const LIGHT: &str = "masthead_light";
 pub(crate) const CLEAT_PART: &str = "mast_cleat";
 
-/// The radius the parts are made for.
 pub const MADE_FOR: f64 = 0.2;
 
 /// A cylinder no taller than this is a ventilator, not a mast.
 pub const VENT_TALLEST: f64 = crate::sail_rig::VENT_TALLEST;
 
-/// The crosstree's foot under the mast's head, as a share of its height.
+/// A share of the mast's height, down from its head.
 pub(crate) const CROSSTREE_DOWN: f64 = 0.22;
 
-/// How far under the crosstree's foot the steaming light's lens is, and its shelf under that.
 pub(crate) const MASTHEAD_UNDER: f64 = 0.4;
 pub(crate) const LENS_UP: f64 = 0.13;
 
-/// How high over the mast's foot its cleats are.
 pub(crate) const CLEAT: f64 = 1.3;
 
 pub fn dress(fittings: &mut Fittings) {
@@ -47,7 +42,6 @@ pub fn dress(fittings: &mut Fittings) {
         let starboard = crate::axes::STARBOARD;
         let up = Vec3::Y;
 
-        // The crosstree's arms athwart her (a part's X), its trestle trees fore and aft.
         let tree = crate::axes::point_of(centre.x, yard, centre.y);
         fittings.add(
             CROSSTREE,
@@ -55,14 +49,12 @@ pub fn dress(fittings: &mut Fittings) {
             false,
         );
 
-        // The steaming light out of the mast's fore face, under the crosstree.
         if steaming {
             let shelf =
                 crate::axes::point_of(centre.x + radius, yard - MASTHEAD_UNDER - LENS_UP, centre.y);
             fittings.add(LIGHT, stand(shelf, starboard, bow, up), false);
         }
 
-        // A cleat on each side of it, standing out athwart.
         for side in [-1.0, 1.0] {
             let face =
                 crate::axes::point_of(centre.x, blocker.bottom + CLEAT, centre.y + side * radius);

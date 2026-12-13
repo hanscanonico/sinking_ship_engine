@@ -1,14 +1,4 @@
-//! WireCodecTests (from the Godot test_wire_codec.gd): input packets that repeat their frames,
-//! snapshots quantized to the stated quanta, the protocol version and the data hash on every
-//! packet, and seats listed by id. A field the codec forgets is told in `pushed`.
-
-// A snapshot's whole numbers are ints here but for the match's seed and its rng's state, so a
-// scrambled int is rolled over an int's range and those two over a long's. The pinned digests
-// hash the numbers a snapshot travels as and the snapshots made of them, as `told` tells them.
-
-// The C#'s own pins cannot hold: our snapshot carries more than the reference's (a seat's hang
-// and scrambling, a bonus's id and where it lies, bonus_ids). Ours are the C# codec's answers
-// on these very snapshots, its tables given those rows (worked out once, beside the C#).
+//! WireCodecTests (from the Godot test_wire_codec.gd); pins are the C# codec's on our snapshots.
 
 use crate::common;
 use indexmap::IndexMap;
@@ -32,21 +22,18 @@ const SEED: i64 = 11;
 /// What a Vector3's single precision may add to a quantum's rounding, at 50 m.
 const VECTOR_ROUNDING: f64 = 4e-6;
 
-/// What `snapshot_bytes_and_what_they_make_are_pinned`'s snapshots come to, and their bytes
-/// under the hash `0123456789abcdef`.
+/// Digests of `snapshot_bytes_and_what_they_make_are_pinned`'s snapshots and bytes.
 const PINNED_PAYLOADS: &str = "95eab6afa8a2ab119cb75e6e34382d0fa9d354ae2e8cfa88192b8e2d7cdb9a0b";
 const PINNED_MADE: &str = "780f29288dd6d338f510372fdf6782ed52e851cf394de849cd18c11947c06b01";
 const PINNED_BYTES: &str = "ecd1a3f4279c36bf099410128dde9b130e5347bb5db8775b050639ba4ed85ac2";
 
-/// The hash of the codec the pinned bytes are put by.
 const PINNED_HASH: &str = "0123456789abcdef";
 
 fn codec(config: &MatchConfig) -> WireCodec {
     WireCodec::new(&config.data_hash())
 }
 
-/// Three seats on the steamer, as the data at a root has her: crates, railings and every seat
-/// field there is.
+/// The steamer: crates, railings and every seat field there is.
 fn config_on(root: &str) -> Arc<MatchConfig> {
     Arc::new(common::config(root, 3, 1, common::layout(root, "steamer")))
 }
@@ -70,8 +57,7 @@ impl Scrambler {
         }
     }
 
-    /// A snapshot of a config's match carrying an event of every shape and two bonuses aboard
-    /// (#310), with every number in it, however deep, replaced by a roll of the same type.
+    /// An event of every shape, two bonuses aboard (#310), every number rolled anew by its type.
     fn scrambled(&mut self, config: &Arc<MatchConfig>) -> Snapshot {
         let mut snapshot = (*MatchSim::create(config).snapshot()).clone();
         let collapse = common::collapse(4.0, "bridge", 3.0);
@@ -152,8 +138,7 @@ impl Scrambler {
     }
 }
 
-/// Every key of what was sent, however deep, as what was received has it: there, and within
-/// half its quantum. Names what is not.
+/// Every key sent, however deep, received within half its quantum; names what is not.
 pub fn within_quantum(sent: &Snapshot, received: &Snapshot, section: &str, path: &str) {
     for (key, value) in sent {
         let at = format!("{path}.{key}");
@@ -242,9 +227,7 @@ fn snapshot_round_trip_within_quantum() {
     );
 }
 
-/// The numbers a codec puts for scrambled snapshots, one after another — props as they were
-/// among them — and the snapshots it makes of them: a faster walk must put and make exactly
-/// these (#563). On the reference's data, as the C# pinned them, its fleet frozen.
+/// A faster walk must put and make exactly these (#563); on the reference's frozen fleet.
 #[test]
 fn snapshot_bytes_and_what_they_make_are_pinned() {
     let config = config_on(&common::reference_root());
@@ -292,8 +275,7 @@ fn snapshot_bytes_and_what_they_make_are_pinned() {
     assert_eq!(bytes_hash, PINNED_BYTES, "the bytes they travel as");
 }
 
-/// Ours: an input packet, the varints and the opening, to the byte, as the C# codec puts them
-/// but for the version (14, ours: CHOICES).
+/// Ours: to the byte as the C# codec puts them, but for the version (14, ours: CHOICES).
 #[test]
 fn the_bytes_are_the_reference_codecs() {
     let codec = WireCodec::new(PINNED_HASH);
@@ -399,8 +381,7 @@ fn a_prop_as_it_was_is_carried_as_the_entry_it_was() {
     }
 }
 
-/// The codec keeps the railings' hits it last put and took (#410): snapshot after snapshot, a
-/// hit or none, the bytes are a new codec's and the hits come back as sent.
+/// The codec keeps the railings' hits it last put and took (#410), yet its bytes are a new one's.
 #[test]
 fn railings_as_they_were_are_carried_as_a_new_codec_carries_them() {
     let config = config();
@@ -576,8 +557,7 @@ fn partial_seat_list_round_trips() {
     within_quantum(&sent, &received, "snapshot", "snapshot");
 }
 
-/// A packet of any bytes after a good opening never breaks the codec: it decodes to a
-/// snapshot or to none, never a panic (R9).
+/// Any bytes after a good opening decode to a snapshot or none, never a panic (R9).
 #[test]
 fn random_bytes_never_break_the_codec() {
     let config = config();

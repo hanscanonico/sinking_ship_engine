@@ -1,6 +1,4 @@
-//! A snapshot's entries compared as GDScript's == compares two dictionaries (the Unity port's
-//! `SnapshotEntries`): the same keys holding equal values — a number, a flag, a vector by its
-//! components, a list item for item — whether or not they are one object.
+//! Snapshot entries compared as GDScript's == compares dictionaries (Unity's `SnapshotEntries`).
 
 use sim::snapshot_field::{SnapValue, Snapshot};
 use std::sync::Arc;
@@ -8,7 +6,7 @@ use std::sync::Arc;
 pub struct SnapshotEntries;
 
 impl SnapshotEntries {
-    /// Two records, `None` C#'s null; one record is the same as itself (C#'s `ReferenceEquals`).
+    /// `None` is C#'s null; a record is the same as itself (C#'s `ReferenceEquals`).
     pub fn same(a: Option<&Snapshot>, b: Option<&Snapshot>) -> bool {
         match (a, b) {
             (Some(a), Some(b)) => {
@@ -30,7 +28,6 @@ impl SnapshotEntries {
         }
     }
 
-    /// Two lists of entries, entry for entry.
     pub fn same_list(
         a: &[Arc<Snapshot>],
         from_a: usize,
@@ -41,7 +38,7 @@ impl SnapshotEntries {
         (0..count).all(|index| Self::same(Some(&a[from_a + index]), Some(&b[from_b + index])))
     }
 
-    /// Two values, `None` C#'s null. Of two numbers, C#'s `Equals`: two NaNs are one.
+    /// Numbers as C#'s `Equals`: two NaNs are one.
     pub fn same_value(a: Option<&SnapValue>, b: Option<&SnapValue>) -> bool {
         let (a, b) = match (a, b) {
             (None, None) => return true,
@@ -76,7 +73,7 @@ impl SnapshotEntries {
         }
     }
 
-    /// Two lists of amounts, number for number, as Godot compares packed arrays.
+    /// As Godot compares packed arrays.
     pub fn same_amounts(a: &[f64], b: &[f64]) -> bool {
         a.len() == b.len() && a.iter().zip(b).all(|(one, other)| one == other)
     }

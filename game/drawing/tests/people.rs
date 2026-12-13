@@ -1,6 +1,4 @@
-//! The people drawn (Unity's FigureTests, ChargeTests and PosePartsTests, the parts that need no
-//! engine): every seat dressed in what its figure has, read from the assets' manifest; each
-//! seat's entry naming its move; a charge's glow and sparks; a whole hull.
+//! The people drawn: Unity's FigureTests, ChargeTests and PosePartsTests, less the engine's.
 
 use drawing::charge_look;
 use drawing::figure_look::{self, FigureLook};
@@ -13,7 +11,7 @@ use sim::transform3d::Transform3D;
 use sim::vec3::Vec3;
 use std::collections::{BTreeSet, HashSet};
 
-/// The meshes of each figure, by its name: what the manifest says its file holds.
+/// As the assets' manifest lists them.
 fn meshes(figure: usize) -> BTreeSet<String> {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/manifest.json");
     let text = std::fs::read_to_string(path).expect("the assets' manifest");

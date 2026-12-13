@@ -1,17 +1,15 @@
-//! FloorClearances finds each platform's clearance from the rest of its cell to the last bit, as
-//! trying every other surface would, on cells crowded with platforms, blockers and ramps.
+//! FloorClearances to the last bit as trying every other surface of the cell would.
 
 use sim::sim_rng::SimRng;
 use sim::{FloorClearances, Rect2, SimMath, SpatialIndex, Vec2};
 
 const SLACK: f64 = 0.000001;
 
-/// A grid of cells so many metres square, in one band, never scanning (C#'s defaults).
+/// One band, never scanning (C#'s defaults).
 fn grid(bounds: Rect2, side: f64) -> SpatialIndex {
     SpatialIndex::new(bounds, side, Vec2::ZERO, f64::INFINITY, f64::INFINITY)
 }
 
-/// The clearances found the long way: every platform against every other surface of its cell.
 fn all_against_all(
     grid: &SpatialIndex,
     tops: &[f64],
@@ -67,8 +65,7 @@ fn each_platform_clears_the_rest_as_trying_them_all() {
     let mut bottoms = Vec::new();
     let mut areas = Vec::new();
     for _ in 0..platforms + ramps + blockers {
-        // Heights on a coarse grid of a few values, so many surfaces share one, and a few off
-        // it.
+        // A coarse grid of heights, so many surfaces share one, and a few off it.
         let coarse = rng.randi_range(0, 12) as f64 * 0.5;
         let top = coarse + if rng.randf() < 0.8 { 0.0 } else { rng.randf() };
         let bottom = top - rng.randf_range(0.2, 3.0);

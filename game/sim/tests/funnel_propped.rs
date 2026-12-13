@@ -1,6 +1,4 @@
-//! FunnelProppedTests, whole: a funnel the sinking fells comes to rest as her layout lays out
-//! what is in its way (FunnelRest) — propped on a deckhouse it holds nobody inside the house
-//! under it, and lying flat it holds a body all along it (#790).
+//! FunnelProppedTests: a felled funnel rests on what is in its way (FunnelRest, #790).
 
 use crate::common;
 
@@ -20,10 +18,10 @@ const FOOT: Vec3 = Vec3::new(-6.0, 0.0, 0.0);
 const RADIUS: f64 = 0.9;
 const HEIGHT: f64 = 5.0;
 
-/// The way it falls: toward her bow, onto the house.
+/// Toward her bow, onto the house.
 const ALONG: Vec2 = Vec2::new(1.0, 0.0);
 
-/// The house's walls' outer faces, how thick they are and how high they stand.
+/// The walls' outer faces.
 fn house() -> Rect2 {
     Rect2::from_xywh(-4.0, -1.5, 3.0, 3.0)
 }
@@ -31,27 +29,24 @@ fn house() -> Rect2 {
 const WALL: f64 = 0.2;
 const WALL_TOP: f64 = 2.2;
 
-/// In the house: its middle, clear of every wall.
 const MIDDLE: Vec3 = Vec3::new(-2.5, 0.0, 0.0);
 
-/// Against its side wall, where the strip's edge left 0.4 m for a body 0.8 m wide.
+/// Where the strip's edge left 0.4 m for a body 0.8 m wide.
 fn by_the_wall() -> Vec3 {
     Vec3::new(-1.7, 0.0, 0.9).held()
 }
 
-/// Beside its foot, forward of where it stood and aft of the house.
+/// Forward of where it stood, aft of the house.
 fn at_its_foot() -> Vec3 {
     Vec3::new(-4.9, 0.0, 0.5).held()
 }
 
-/// TestData.OpenDeck: the flat deck without her railings.
 fn open_deck() -> ShipLayout {
     let mut layout = deck::layout("flat_deck");
     layout.railings = Vec::new();
     layout
 }
 
-/// The flat deck with the funnel standing on it and, where housed, the house in its way.
 fn layout(housed: bool) -> ShipLayout {
     let mut layout = open_deck();
     let funnel = ShipFitting {
@@ -94,7 +89,6 @@ fn layout(housed: bool) -> ShipLayout {
     layout
 }
 
-/// A layout as Surfaces has it with its funnel down, fallen toward the house.
 fn felled(layout: ShipLayout) -> Surfaces {
     let layout = Arc::new(layout);
     let mut surfaces = deck::surfaces(&layout);
@@ -105,7 +99,6 @@ fn felled(layout: ShipLayout) -> Surfaces {
     surfaces
 }
 
-/// What holds back a body of the rules with its feet at a point.
 fn contacts(surfaces: &Surfaces, feet: Vec3, rules: &BrawlRules) -> Vec<Contact> {
     surfaces.obstacle_contacts(
         &ObstacleBody {

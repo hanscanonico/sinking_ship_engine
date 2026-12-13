@@ -1,5 +1,4 @@
-//! A fast 64-bit content hash for cache keys (xxHash64-style rounds, not cryptographic) and a
-//! parallel map on one job pool shared by every load and bake.
+//! Cache keys hash with xxHash64-style rounds: fast, not cryptographic.
 
 use std::sync::OnceLock;
 
@@ -27,7 +26,7 @@ fn avalanche(mut h: u64) -> u64 {
     h ^ (h >> 32)
 }
 
-/// Hash `data` (several GB/s: four independent lanes over 32-byte stripes).
+/// Several GB/s: four independent lanes over 32-byte stripes.
 pub fn hash_bytes(data: &[u8]) -> u64 {
     let (stripes, tail) = data.as_chunks::<32>();
     let mut h = if stripes.is_empty() {
@@ -63,24 +62,22 @@ pub fn hash_bytes(data: &[u8]) -> u64 {
     avalanche(h)
 }
 
-/// Fold `v` into the running key `h` (order matters).
+/// Order matters.
 pub fn combine(h: u64, v: u64) -> u64 {
     avalanche(round(h ^ P3, v))
 }
 
-/// Worker threads to use: every core the OS reports.
 pub fn threads() -> usize {
     std::thread::available_parallelism().map_or(4, |n| n.get())
 }
 
-/// The pool every load and bake maps on: made at the first one, its workers parked between.
+/// Shared by every load and bake; its workers park between them.
 fn pool() -> &'static JobPool {
     static POOL: OnceLock<JobPool> = OnceLock::new();
     POOL.get_or_init(|| JobPool::new(threads()))
 }
 
-/// Map `f` over `items` on all cores, results in input order. Items are handed out one at a
-/// time, so put the most expensive ones first for a good balance.
+/// Items are handed out one at a time: put the most expensive first for a good balance.
 pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     if items.len() <= 1 {
         return items.iter().map(f).collect();

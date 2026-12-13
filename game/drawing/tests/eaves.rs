@@ -1,6 +1,4 @@
-//! What looks out of her is drawn in the open air (ShipDrawing::indoors, Eaves): a cell's box
-//! reaches past its walls to its roof's edge, and a wall's outside face looking into that strip
-//! must not go indoors, black with the sun behind it. Her body and models sort the same way.
+//! A wall's outside face under a cell's eaves must not go indoors, black with the sun behind it.
 
 use crate::common;
 
@@ -21,7 +19,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// How far apart the points a wall is tried at stand, in metres.
+/// Metres between the points a wall is tried at.
 const SPACING: f64 = 0.5;
 const PROBE_F: f64 = PROBE as f64;
 
@@ -46,9 +44,7 @@ fn the_aft_wall_of_her_second_class_house_looks_at_the_open_air() {
     assert!(indoors(axes::point_of(-70.0, 9.5, 0.0)), "in the house");
 }
 
-/// Her A deck's house stands most of a metre in from its cell's side, past which lies her
-/// promenade under her boat deck, open to the sea: the house's outside walls look at it and are
-/// drawn in the open air; inside the house is still indoors.
+/// Her A deck's house stands most of a metre in from its cell's side.
 #[test]
 fn her_promenade_under_her_boat_deck_looks_at_the_open_air() {
     let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
@@ -65,9 +61,7 @@ fn her_promenade_under_her_boat_deck_looks_at_the_open_air() {
     assert!(indoors(axes::point_of(-0.4, 6.9, 8.5)), "in the house");
 }
 
-/// Forward of her lounge her A deck's house steps in to her corridor's wall, five metres inside
-/// her A deck's cell; the promenade before it, which no room holds, is drawn in the open air as
-/// the Godot game draws it; her corridor behind it is indoors.
+/// Forward of her lounge her house steps in five metres inside the cell; as the Godot game draws.
 #[test]
 fn what_no_room_holds_on_her_promenade_is_the_open_air() {
     let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
@@ -95,9 +89,7 @@ fn what_no_room_holds_on_her_promenade_is_the_open_air() {
     }
 }
 
-/// Forward of that her promenade is screened by a windowed wall along her side, and no room
-/// holds it: drawn in the open air, not black on the indoor layer. Her corridor's wall and the
-/// house's beyond the grand staircase look at it; her corridor and the house stay indoors.
+/// Forward of that a windowed wall along her side screens it, and no room holds it.
 #[test]
 fn her_screened_promenade_is_the_open_air() {
     let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
@@ -132,8 +124,7 @@ fn her_screened_promenade_is_the_open_air() {
     }
 }
 
-/// How many points of a ship's walls at the least are tried looking each way, so a change that
-/// left the test asking little would fail it: about half of what each is tried at.
+/// About half of what each is tried at, so a change that left the test asking little fails it.
 fn least(name: &str) -> (usize, usize) {
     match name {
         "barque" => (40, 1500),
@@ -147,10 +138,8 @@ fn least(name: &str) -> (usize, usize) {
     }
 }
 
-/// How many threads at the most share a ship's walls out between them.
 const WORKERS: usize = 8;
 
-/// What one wall was tried at: how many of its points look each way, and where it is drawn wrong.
 #[derive(Default)]
 struct Tried {
     outward: usize,
@@ -158,13 +147,9 @@ struct Tried {
     wrong: Vec<String>,
 }
 
-/// Every wall of every ship, tried every half metre along it and up it: where what stands
-/// before it within Eaves' REACH is the open air (Outside), the face there is drawn in the open
-/// air; where a metre before it is one cell of hers and nothing else, it is drawn indoors.
 #[test]
 fn every_wall_looks_into_what_stands_before_it() {
-    // Every ship of her fleet with cells: Unity's fleet had no flat deck, a test ship of no
-    // structure.
+    // The flat deck is a test ship of no structure.
     for name in common::FLEET.iter().filter(|name| **name != "flat_deck") {
         let name = *name;
         let started = Instant::now();
@@ -178,8 +163,7 @@ fn every_wall_looks_into_what_stands_before_it() {
             })
             .collect();
 
-        // The walls shared out in turn between workers, each with its own sorting and its own
-        // Outside, and their answers read back in the walls' order.
+        // Each worker with its own sorting and Outside; answers read back in the walls' order.
         let workers = std::thread::available_parallelism()
             .map_or(1, |n| n.get())
             .clamp(1, WORKERS);
@@ -236,9 +220,7 @@ fn every_wall_looks_into_what_stands_before_it() {
     }
 }
 
-/// One wall tried every half metre along each face and up it: where what stands before it
-/// within Eaves' REACH is the open air (Outside), the face there must be drawn in the open air;
-/// where a metre before it is one cell of hers and nothing else, indoors.
+/// Open air within Eaves' REACH: drawn outdoors; one cell alone a metre before it: indoors.
 fn try_wall(wall: &ShipBlocker, outside: &Outside, indoors: &dyn Fn(glam::Vec3) -> bool) -> Tried {
     let mut tried = Tried::default();
     let low = wall.area.position;
@@ -301,20 +283,16 @@ fn try_wall(wall: &ShipBlocker, outside: &Outside, indoors: &dyn Fn(glam::Vec3) 
     tried
 }
 
-/// Where the open air is, worked out on its own: a point in no cell and over her sheer for a
-/// hand's breadth on, with no deck or blocker over it; and what a wall sees before it, a step at
-/// a time, as far as it stands clear of her blockers.
+/// Where the open air is, worked out on its own, apart from Eaves.
 struct Outside {
     layout: Arc<ShipLayout>,
     cells: CellMap,
     shell: HullShape,
     rooms: RoomSpace,
-    /// Her blockers and decks, by index, by the square metre of her plan they reach into.
+    /// By the square metre of her plan they reach into.
     blockers: HashMap<(i64, i64), Vec<usize>>,
     platforms: HashMap<(i64, i64), Vec<usize>>,
-    /// Her keel kept for the last place along her it was looked up at, and her breadth each
-    /// side for the last place and height: a wall's points looking athwartships all stand at
-    /// one place along her and one height, and ask her shell once between them.
+    /// Kept for the last place asked: a wall's points athwartships share one place and height.
     keel: Cell<Option<(f64, f64)>>,
     breadth: [Cell<Option<(f64, f64, f64)>>; 2],
 }
@@ -365,8 +343,7 @@ impl Outside {
         }
         Outside {
             layout: Arc::clone(layout),
-            // Her sections as they stand, as her drawing reads them: walking every one of them
-            // for each point was most of a Titanic's asking.
+            // Walking every section for each point was most of a Titanic's asking.
             cells: CellMap::new_standing(Arc::clone(layout.structure.as_ref().unwrap()), true),
             shell: HullShape::of(layout),
             rooms: RoomSpace::new(Arc::clone(layout)),
@@ -381,7 +358,6 @@ impl Outside {
         cover::covered(Some(&self.cells), at)
     }
 
-    /// Whether the open air stands before a point within a reach, no blocker between.
     fn seen(&self, on: Vec3, normal: Vec3, reach: f64) -> bool {
         let mut far = STEP;
         while far <= reach + 1e-9 {
@@ -416,8 +392,7 @@ impl Outside {
         false
     }
 
-    /// Whether all that stands before a point for a reach is one cell of hers, under cover, and
-    /// in her rooms where over her sheer.
+    /// Under cover, and in her rooms where over her sheer.
     fn in_one_cell(&self, on: Vec3, normal: Vec3, reach: f64) -> bool {
         let first = on + (normal * STEP);
         let cell = self.cells.cell_at(first);
@@ -435,8 +410,7 @@ impl Outside {
                 return false;
             }
 
-            // Over her sheer what no room of hers holds is the open air, as the Godot game
-            // sorts it by her rooms: a promenade inside a cell's box.
+            // Over her sheer what no room holds is the open air, as the Godot game sorts it.
             if self.over_sheer(at) && !self.rooms.holds(at) {
                 return false;
             }
@@ -484,7 +458,7 @@ impl Outside {
         }
     }
 
-    /// Whether a point is in one of her blockers, or, asked over, under one.
+    /// Asked `over`, under one too.
     fn in_blocker(&self, at: Vec3, over: bool) -> bool {
         let Some(near) = self.blockers.get(&square(at.x, at.z)) else {
             return false;

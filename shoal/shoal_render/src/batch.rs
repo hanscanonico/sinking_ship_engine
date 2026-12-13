@@ -1,17 +1,15 @@
-//! Batching's parts (ADR 0040, 0044): an item as the passes see it after culling, the batch
-//! order (a radix sort over each item's material and mesh), a pass's batches gathered at their
-//! levels of detail, see-through items back to front, and an instance as the GPU reads it.
+//! Batching's parts (ADR 0040, 0044, 0051).
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
 
 use crate::{cull, lod, DrawItem, MaterialHandle, MeshHandle, SkinnedMeshHandle, Wet};
 
-/// The instance buffer and the draw arguments' buffer (ADR 0047), and how many each holds.
+/// The draw arguments' buffer is ADR 0047's.
 pub(crate) struct Instances {
     pub buffer: wgpu::Buffer,
     pub capacity: u64,
-    /// Each batch's draw arguments this frame, by `Batch::draw`.
+    /// Indexed by `Batch::draw`.
     pub draw_args: wgpu::Buffer,
     pub draw_args_capacity: u64,
 }
@@ -50,9 +48,9 @@ pub(crate) struct Prepared {
     pub(crate) shadow: Vec<Vec<Batch>>,
     pub(crate) faces: Vec<Vec<Batch>>,
     pub(crate) skin: Vec<SkinBatch>,
-    /// The see-through items the eye sees, back to front (ADR 0028).
+    /// Back to front (ADR 0028).
     pub(crate) clear: Vec<Batch>,
-    /// Whether any of them is water, which reads the scene behind it (the colour copy).
+    /// Some of them is water, which reads the scene behind it (the colour copy).
     pub(crate) refracts: bool,
 }
 
@@ -68,10 +66,9 @@ pub(crate) struct Batch {
     pub(crate) material: MaterialHandle,
     pub(crate) start: u32,
     pub(crate) count: u32,
-    /// Its draw's arguments' place in the frame's (`Renderer::draw_args`): a pass's batches
-    /// follow one another there, so a stretch of them is one multi-draw (ADR 0047).
+    /// In `Renderer::draw_args`, a pass's batches in a row: one multi-draw (ADR 0047).
     pub(crate) draw: u32,
-    /// The level of detail its mesh is drawn at (ADR 0051): 0 the mesh as added.
+    /// ADR 0051: 0 the mesh as added.
     pub(crate) lod: u8,
 }
 
@@ -82,30 +79,23 @@ pub(crate) struct InstanceU {
     pub(crate) normal: [[f32; 4]; 4],
 }
 
-/// An instance's bytes in the instance buffer.
 pub(crate) const INSTANCE_SIZE: usize = std::mem::size_of::<InstanceU>();
-/// A draw's arguments in `Renderer::draw_args` (`wgpu::util::DrawIndexedIndirectArgs`).
+/// `wgpu::util::DrawIndexedIndirectArgs`.
 pub(crate) const DRAW_ARGS_SIZE: u64 = 20;
-/// Instances one job of the upload copies.
 pub(crate) const INSTANCES_PER_UPLOAD_JOB: usize = 4096;
-/// A model matrix's bytes: the first half of an instance, all a shadow pass reads of it.
+/// The first half of an instance, all a shadow pass reads of it.
 pub(crate) const MODEL_SIZE: usize = std::mem::size_of::<[[f32; 4]; 4]>();
-/// Items one job of the culling works through.
 pub(crate) const SEEN_PER_JOB: usize = 1024;
 
-/// Bits of an item's mask beside its passes (bit 0 the camera, bit 1 + c shadow cascade c):
-/// whether it casts at all, whether the camera sees it as a see-through item (which no other
-/// pass draws), and whether that is water.
+/// Mask bits beside the passes' (bit 0 the camera, bit 1 + c cascade c).
 pub(crate) const CASTS: u8 = 0x80;
 pub(crate) const SEEN_CLEAR: u8 = 0x20;
 pub(crate) const WATER: u8 = 0x40;
 
-/// A material slot's generation and, while it holds one, whether that material casts a shadow,
-/// is seen through and is water.
+/// A material slot's generation and, while it holds one, (casts, seen through, water).
 pub(crate) type Look = (u32, Option<(bool, bool, bool)>);
 
-/// An item as the passes read it after culling, by its place in the batch order: its bounding
-/// sphere in the world, its mesh and material, and which passes see it.
+/// An item after culling, by its place in the batch order.
 #[derive(Clone, Copy)]
 pub(crate) struct Seen {
     pub(crate) sphere: Vec4,
@@ -114,12 +104,11 @@ pub(crate) struct Seen {
     pub(crate) mask: u8,
     /// Drawn at LOD0 by every pass (a wire, ADR 0025: its corners are its axis's offsets).
     pub(crate) fixed: bool,
-    /// Its mesh or material handle is stale (ADR 0063): seen by no pass, and counted.
+    /// ADR 0063: seen by no pass, and counted.
     pub(crate) stale: bool,
 }
 
 impl Seen {
-    /// Seen by no pass.
     pub(crate) const NONE: Seen = Seen {
         sphere: Vec4::ZERO,
         mesh: MeshHandle::placeholder(0),
@@ -129,9 +118,7 @@ impl Seen {
         stale: false,
     };
 
-    /// Item `it` culled: `bounds` holds each mesh slot's generation and sphere (none for a
-    /// removed or empty mesh), `looks` each material slot's generation and look (casts a
-    /// shadow, is seen through, is water).
+    /// `bounds` holds each mesh slot's generation and sphere (none for a removed or empty mesh).
     pub(crate) fn of(
         it: &DrawItem,
         bounds: &[(u32, Option<Vec4>)],
@@ -184,14 +171,12 @@ impl Seen {
     }
 }
 
-/// The lists `prepare_instances` fills every frame, kept for their memory (ADR 0040).
+/// Kept from frame to frame for their memory (ADR 0040).
 #[derive(Default)]
 pub(crate) struct Scratch {
-    /// Each item by its place in the batch order.
     pub(crate) seen: Vec<Seen>,
     pub(crate) masks: Vec<u8>,
-    /// Each item's model by its place in the batch order, and last frame's (a frame's, not a
-    /// probe face's): the motion's last models when the list is the same.
+    /// By place in the batch order; last frame's are the motion's when the list is the same.
     pub(crate) models: Vec<[[f32; 4]; 4]>,
     pub(crate) last_models: Vec<[[f32; 4]; 4]>,
     /// The camera's pass and each cascade's: their places and batches.
@@ -199,23 +184,19 @@ pub(crate) struct Scratch {
     pub(crate) casters: Vec<u32>,
     /// Last frame's models of the prepass's instances.
     pub(crate) prev: Vec<[[f32; 4]; 4]>,
-    /// Each item's (material << 16 | mesh), in the list's order, and the keys the batch
-    /// order is sorted on (ADR 0044).
+    /// Each item's (material << 16 | mesh), in the list's order (ADR 0044).
     pub(crate) pairs: Vec<u32>,
     pub(crate) sort: SortScratch,
-    /// What batching looks up by handle, refilled each frame.
     pub(crate) lookups: crate::prepare::Lookups,
-    /// The phases of a frame's recording, as `Profile::encode` prints them.
+    /// As `Profile::encode` prints them.
     pub(crate) encode_marks: Vec<(&'static str, f64)>,
-    /// The see-through pass's places and batches, and each cube face's; each light's casters
-    /// within its reach, the faces each light has, and the light of each face.
     pub(crate) clear: (Vec<u32>, Vec<Batch>),
     pub(crate) faces: Vec<(Vec<u32>, Vec<Batch>)>,
+    /// Each light's casters within its reach.
     pub(crate) near: Vec<Vec<u32>>,
     pub(crate) lights_of: Vec<std::ops::Range<usize>>,
     pub(crate) light_of_face: Vec<u32>,
-    /// Every pass's batches in the buffer's order; the lists of `Prepared`, given back by
-    /// `Renderer::recycle`; the skinned items' instances and models.
+    /// Every pass's batches in the buffer's order; `Prepared`'s lists come back by `recycle`.
     pub(crate) lists: Vec<Vec<Batch>>,
     pub(crate) shadow_lists: Vec<Vec<Batch>>,
     pub(crate) face_lists: Vec<Vec<Batch>>,
@@ -224,9 +205,7 @@ pub(crate) struct Scratch {
     pub(crate) skin_models: Vec<[[f32; 4]; 4]>,
 }
 
-/// The item at place `k` of the batch order appended to a pass, drawn at level `lod`: `k` kept
-/// in `slots` for its instance, and the pass's last batch grown when it draws the same mesh,
-/// material and level, else a new one begun.
+/// The pass's last batch grows when it draws the same mesh, material and level.
 pub(crate) fn add_to_batches(
     slots: &mut Vec<u32>,
     batches: &mut Vec<Batch>,
@@ -250,9 +229,7 @@ pub(crate) fn add_to_batches(
     }
 }
 
-/// A pass's items gathered into batches at the levels the pass chose (ADR 0051): LOD0 batched as
-/// it comes, coarser levels held until the mesh or material changes, then batched level by
-/// level. A pass all at LOD0 has the batches it had without levels, in the same order.
+/// LOD0 batched as it comes, coarser levels held till the mesh or material changes (ADR 0051).
 pub(crate) struct Gather {
     held: [Vec<u32>; lod::MAX_LEVELS],
     run: Option<(MeshHandle, MaterialHandle)>,
@@ -269,7 +246,6 @@ impl Gather {
         }
     }
 
-    /// Item `k` drawn at level `level` of the pass's chain.
     pub(crate) fn add(
         &mut self,
         slots: &mut Vec<u32>,
@@ -289,7 +265,6 @@ impl Gather {
         }
     }
 
-    /// The run's coarser levels batched, each after the last.
     pub(crate) fn flush(&mut self, slots: &mut Vec<u32>, batches: &mut Vec<Batch>) {
         let Some((mesh, material)) = self.run.take() else {
             return;
@@ -304,9 +279,7 @@ impl Gather {
     }
 }
 
-/// A list's meshes and materials in order, hashed: the same list hashes the same, and keeps
-/// last frame's batch order. Their generations are mixed in, so a mesh put in a removed one's
-/// slot is not taken for it by the motion (ADR 0037).
+/// Generations mixed in: the motion never takes a mesh for a removed one in its slot (ADR 0037).
 pub(crate) fn list_hash(items: &[DrawItem]) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
     for it in items {
@@ -318,16 +291,15 @@ pub(crate) fn list_hash(items: &[DrawItem]) -> u64 {
     hash
 }
 
-/// What the batch order needs of a new list (ADR 0044), in one pass over its items.
+/// ADR 0044.
 pub(crate) struct ListKeys {
-    /// Whether every handle is under 2^16.
+    /// Every handle is under 2^16.
     pub(crate) narrow: bool,
     /// One more than the highest mesh handle.
     pub(crate) meshes: u32,
 }
 
-/// The list's keys, and each item's (material << 16 | mesh) into `pairs` (its low 16 bits of
-/// each while the handles are not narrow).
+/// Each item's (material << 16 | mesh) into `pairs`, cut to 16 bits each when not narrow.
 pub(crate) fn list_keys(items: &[DrawItem], pairs: &mut Vec<u32>) -> ListKeys {
     pairs.clear();
     let (mut wide, mut meshes) = (0u32, 0u32);
@@ -343,7 +315,6 @@ pub(crate) fn list_keys(items: &[DrawItem], pairs: &mut Vec<u32>) -> ListKeys {
     }
 }
 
-/// The items' batch order: by material then mesh, the item index breaking ties.
 #[cfg(test)]
 pub(crate) fn batch_order(items: &[DrawItem]) -> Vec<u32> {
     let mut pairs = Vec::new();
@@ -353,17 +324,14 @@ pub(crate) fn batch_order(items: &[DrawItem]) -> Vec<u32> {
     order
 }
 
-/// The keys a radix sort moves between, kept from frame to frame: a fresh list of a crowd's
-/// size is mapped and its pages faulted in anew on Windows, which costs as much as the sort.
+/// Kept: on Windows a fresh crowd-sized list's page faults cost as much as the sort.
 #[derive(Default)]
 pub(crate) struct SortScratch {
     pub(crate) keys: Vec<u64>,
     pub(crate) spare: Vec<u64>,
 }
 
-/// The batch order (material, mesh, then index) into `order`: radix-sorted 64-bit keys while
-/// every handle is under 2^16 (ADR 0044), else 128-bit keys compared; the same order either
-/// way.
+/// Radix-sorted 64-bit keys while narrow (ADR 0044), else 128-bit ones compared: the same order.
 pub(crate) fn order_into(
     items: &[DrawItem],
     keys: &ListKeys,
@@ -396,13 +364,10 @@ pub(crate) fn order_into(
     }
 }
 
-/// Bits a pass of [`radix_sort_high`] sorts on, at most: its counts (4,096 of them) stay in
-/// the cache beside a crowd's 64,000 keys.
+/// At most, a pass: its 4,096 counts stay in the cache beside a crowd's 64,000 keys.
 pub(crate) const RADIX_BITS: u32 = 12;
 
-/// `keys`, whose low words already rise along the list, sorted by a stable LSD radix sort on
-/// the high word in passes of at most [`RADIX_BITS`] (one where all share a digit skipped): the
-/// result is `sort_unstable`'s.
+/// Stable LSD on the high word; the low words must already rise, so it ends as `sort_unstable`.
 pub(crate) fn radix_sort_high(keys: &mut Vec<u64>, spare: &mut Vec<u64>) {
     debug_assert!(keys.windows(2).all(|w| (w[0] as u32) < (w[1] as u32)));
     let n = keys.len();
@@ -443,9 +408,7 @@ pub(crate) fn radix_sort_high(keys: &mut Vec<u64>, spare: &mut Vec<u64>) {
     }
 }
 
-/// See-through items (sphere, place `k` in the batch order, whether over other water: froth,
-/// ADR 0055) in drawing order: froth after the rest, each furthest from `eye` first, a tie to
-/// the first in the batch order, so every run draws them alike.
+/// Froth over water last (ADR 0055); ties to the batch order, so every run draws them alike.
 pub(crate) fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32, bool)>) -> Vec<u32> {
     let mut far: Vec<(bool, f32, u32)> = items
         .map(|(sphere, k, over)| (over, sphere.truncate().distance_squared(eye), k))
@@ -454,9 +417,7 @@ pub(crate) fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32, b
     far.into_iter().map(|(_, _, k)| k).collect()
 }
 
-/// An item's normal matrix as its instance carries it: its free column 3 holds the wetness's
-/// amount, the layers, the wetness's height and whether it is a wire; column 0's w (row 3 is
-/// never read) whether it is wet against the sea.
+/// Free column 3: wet amount, layers, wet height, wire; column 0's w: wet against the sea.
 pub(crate) fn instance_normal(
     transform: &Mat4,
     layers: u32,
@@ -476,8 +437,6 @@ pub(crate) fn instance_normal(
 mod tests {
     use super::*;
 
-    /// The batch order is by material, then mesh, then the item's index, whether its keys are
-    /// sorted narrow or wide.
     #[test]
     fn the_batch_order_is_the_same_narrow_or_wide() {
         let item = |mesh: u32, material: u32| {
@@ -491,8 +450,6 @@ mod tests {
         assert_eq!(batch_order(&wide), vec![2, 5, 1, 3, 0, 4]);
     }
 
-    /// The radix sort orders a list as a comparison sort does, whatever bytes its high words
-    /// share (ADR 0044).
     #[test]
     fn the_radix_sort_is_a_comparison_sorts_order() {
         let mut seed = 99u64;
@@ -522,8 +479,7 @@ mod tests {
         }
     }
 
-    /// A crowd's batch order timed, compared and radix-sorted: run with `cargo test --release
-    /// -p shoal_render --lib -- --ignored the_batch_order_is_timed --nocapture`.
+    /// `cargo test --release -p shoal_render --lib -- --ignored batch_order_is_timed --nocapture`
     #[test]
     #[ignore = "a benchmark"]
     fn the_batch_order_is_timed() {
@@ -534,8 +490,7 @@ mod tests {
             seed ^= seed << 17;
             seed
         };
-        // 64,000 items over 300 paints and 20,000 meshes: in runs of a mesh and paint (a
-        // fitting placed again and again) as a ship lists them, then each item its own.
+        // In runs of a mesh and paint (a fitting placed again and again) as a ship lists them.
         for longest in [8, 1] {
             let mut items = Vec::new();
             while items.len() < 64_000 {
@@ -559,7 +514,6 @@ mod tests {
                 ms.sort_by(f64::total_cmp);
                 ms[25]
             };
-            // As it was: the list hashed, then read again for its keys, compared.
             let before = time(&|| {
                 std::hint::black_box(list_hash(&items));
                 std::hint::black_box(before_order(&items));
@@ -584,7 +538,7 @@ mod tests {
         }
     }
 
-    /// The batch order as it was sorted before ADR 0044.
+    /// As it was sorted before ADR 0044.
     fn before_order(items: &[DrawItem]) -> Vec<u32> {
         let mut keys: Vec<u64> = items
             .iter()
@@ -598,8 +552,7 @@ mod tests {
         keys.iter().map(|k| *k as u32).collect()
     }
 
-    /// A shadow pass's instances are written their model alone (ADR 0040): the shader the sun's
-    /// cascades and the lamps' cube faces draw with reads nothing else of an instance.
+    /// ADR 0040: a shadow pass's instances are written their model alone.
     #[test]
     fn the_shadow_passes_read_an_instances_model_alone() {
         let src = include_str!("shaders/shadow.wgsl");
@@ -614,8 +567,7 @@ mod tests {
         assert_eq!(INSTANCE_SIZE, 2 * MODEL_SIZE);
     }
 
-    /// See-through items are drawn furthest first, by their spheres' middles; a tie keeps the
-    /// batch order.
+    /// By their spheres' middles; a tie keeps the batch order.
     #[test]
     fn see_through_items_are_drawn_back_to_front() {
         let eye = Vec3::new(0.0, 1.0, 0.0);

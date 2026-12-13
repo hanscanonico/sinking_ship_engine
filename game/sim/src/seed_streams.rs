@@ -1,21 +1,16 @@
-//! Every seeded stream a match uses (`SeedStreams.cs`), derived from (match seed, key) so
-//! one stream's draws never shift another's (D4): "match" for the spawn shuffle, "sink" for
-//! the sinking, "bonus" for the bonus plan, and a bot's seat number for that bot.
+//! A stream per (match seed, key), so one's draws never shift another's (`SeedStreams.cs`, D4).
 
 use crate::godot_hash::GodotHash;
 use crate::sim_rng::SimRng;
 
-/// The match's seeded streams (C# `SeedStreams`).
 pub struct SeedStreams;
 
 impl SeedStreams {
-    /// The stream of a key.
     pub fn derive(match_seed: i64, key: &str) -> SimRng {
         let text = format!("{match_seed}:{key}");
         SimRng::new(GodotHash::of(&text) as i64)
     }
 
-    /// The stream of a seat (C#'s `Derive(long, int)`).
     pub fn derive_seat(match_seed: i64, seat: i32) -> SimRng {
         Self::derive(match_seed, &seat.to_string())
     }

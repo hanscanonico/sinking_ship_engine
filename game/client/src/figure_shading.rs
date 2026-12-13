@@ -1,6 +1,4 @@
-//! How each material of a figure is lit (ADR 0039), by what it is made of (`matter_of`). Skin
-//! carries how thin it is in its tangent's w (`thin_skin`), hair its strand's way in its tangent
-//! and its nearness to the root in w (`comb`); neither has a normal map to read them otherwise.
+//! How a figure's materials are lit (ADR 0039); skin and hair carry their terms in the tangent.
 
 use drawing::figure_look::{self, Matter};
 use glam::{Vec2, Vec3};
@@ -9,27 +7,25 @@ use shoal_render::{Cloth, Eye, Shading};
 
 use crate::straps::Clothes;
 
-/// The thickness a thinness of 1/e stands for, metres (shading_models.wgsl's SKIN_THIN_METRES).
+/// Metres a thinness of 1/e stands for (shading_models.wgsl's SKIN_THIN_METRES).
 pub const THIN_METRES: f32 = 0.01;
 
-/// How far into a skin part its far face is looked for, metres: past it the skin is thick.
+/// Metres: past it the skin is thick.
 const THIN_REACH: f32 = 0.04;
 
-/// How far inside a corner a thinness ray starts, so it does not meet the corner's own faces.
+/// Metres inside the corner, so the ray does not meet the corner's own faces.
 const THIN_START: f32 = 0.0005;
 
-/// How far over a moustache's top its strands are combed from (under the nose), metres.
+/// Metres over a moustache's top (under the nose).
 const MOUSTACHE_ROOT: f32 = 0.02;
 
-/// The irises in the figures' eye texture (`assets/textures/figure_eyes`): both eyes on it,
-/// measured off its picture.
+/// Measured off `assets/textures/figure_eyes`, both eyes on it.
 pub const EYES: Eye = Eye {
     irises: [Vec2::new(0.706, 0.296), Vec2::new(0.291, 0.708)],
     iris_radius: 0.112,
     limbus: 0.55,
 };
 
-/// How a slot made of a matter is lit.
 pub fn shading_of(matter: Matter) -> Shading {
     match matter {
         Matter::Skin => Shading::Skin,
@@ -44,15 +40,13 @@ pub fn shading_of(matter: Matter) -> Shading {
     }
 }
 
-/// What a part of a figure is made of: its material's, plain where it has none.
 fn matter_of_part(figure: &Figure, part: &FigurePart) -> Matter {
     part.material
         .and_then(|m| figure.materials.get(m))
         .map_or(Matter::Plain, |m| figure_look::matter_of(&m.name))
 }
 
-/// A figure's skin parts given their thinness and its hair parts combed. Returns how many
-/// parts were readied.
+/// Skin given its thinness and hair combed; how many parts were readied.
 pub fn ready(figure: &mut Figure) -> usize {
     let matters: Vec<Matter> = figure
         .parts
@@ -77,8 +71,7 @@ pub fn ready(figure: &mut Figure) -> usize {
     readied
 }
 
-/// Each corner's thinness in its tangent's w: 2 + exp(-thickness / THIN_METRES), the part's
-/// own faces its flesh.
+/// Tangent w = 2 + exp(-thickness / THIN_METRES): no normal map to carry it otherwise.
 pub fn thin_skin(part: &mut FigurePart) {
     let flesh = Clothes::new(&[&*part]);
     let thin: Vec<f32> = part
@@ -103,8 +96,7 @@ pub fn thin_skin(part: &mut FigurePart) {
     }
 }
 
-/// Where a hair part's strands are combed from, by its slot: a moustache from under the nose,
-/// brows from between them, a head of hair from its crown.
+/// A moustache from under the nose, brows from between them, a head of hair from its crown.
 fn root_of(slot: &str, part: &FigurePart) -> Vec3 {
     let (low, high) = part.vertices.iter().fold(
         (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
@@ -121,8 +113,7 @@ fn root_of(slot: &str, part: &FigurePart) -> Vec3 {
     }
 }
 
-/// Each corner's tangent along its strand, combed out from `root` over the surface, and its
-/// tangent's w 2 + how near the root it is (1 at it, 0 at the furthest corner).
+/// Tangent along the strand from `root`; w = 2 + nearness to the root (1 at it, 0 furthest).
 pub fn comb(part: &mut FigurePart, root: Vec3) {
     let furthest = part
         .vertices
@@ -166,8 +157,7 @@ mod tests {
         }
     }
 
-    /// A slab of flesh `thickness` thick: a square 4 cm a side facing +Z at z = 0, over one
-    /// 6 cm a side facing -Z behind it.
+    /// A 4 cm square facing +Z at z = 0, over a 6 cm one facing -Z behind it.
     fn slab(thickness: f32) -> FigurePart {
         let mut vertices = Vec::new();
         for (z, normal, half) in [(0.0, Vec3::Z, 0.02), (-thickness, Vec3::NEG_Z, 0.03)] {
@@ -257,14 +247,12 @@ mod tests {
         assert_eq!(shading_of(Matter::Plain), Shading::Standard);
     }
 
-    /// The thinness is encoded as shading_models.wgsl decodes it.
     #[test]
     fn the_thinness_is_measured_as_the_shader_reads_it() {
         let wgsl = include_str!("../../../shoal/shoal_render/src/shaders/shading_models.wgsl");
         assert!(wgsl.contains(&format!("const SKIN_THIN_METRES: f32 = {THIN_METRES};")));
     }
 
-    /// Every part of the figures' files: each skin and hair part readied, none else touched.
     #[test]
     fn the_figures_skin_and_hair_are_readied() {
         let path = &crate::people::figure_paths()[0];

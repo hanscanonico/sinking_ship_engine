@@ -1,6 +1,4 @@
-//! RestingPropsTests (Godot tests/unit/core/test_resting_props.gd): crates at rest are passed
-//! over, and a match plays the same whether they are or not (MatchSim::never_rest), continued or
-//! reset from a snapshot too. MatchSim's hidden `remade` says which the last Restore made.
+//! RestingPropsTests (Godot test_resting_props.gd): crates at rest passed over play the same.
 
 use crate::common;
 
@@ -29,24 +27,21 @@ use std::sync::Arc;
 
 const SHOVE: i32 = InputFrame::SHOVE;
 
-/// How long a match runs: calm, then flooding, heeling and draining.
+/// Calm, then flooding, heeling and draining.
 const SECONDS: f64 = 26.0;
 
-/// The steamer's watertight door in her engine room's after bulkhead: the x of its wall, and
-/// the floor of its doorway.
+/// The steamer's engine room after door: its wall's x, and its doorway's floor.
 const DOOR_X: f64 = -3.0;
 const DOOR_FLOOR: f64 = -2.6;
 
-/// Where seat 0 stands on the weak hull's fore piece once she has parted, between two crates:
-/// clear of anything else by a metre and more, along z.
+/// On the weak hull's fore piece once parted, clear of all but two crates by a metre along z.
 const BETWEEN: Vec3 = Vec3 {
     x: -1.75,
     y: 0.0,
     z: 0.25,
 };
 
-/// Two laid tables, a chair at each quarter, and two crates on the flat deck, a bridge 2.5 m
-/// over its fore end: she is not gone while it stands out of the water.
+/// The bridge keeps her from being gone while it stands out of the water.
 fn layout() -> ShipLayout {
     let mut props: Vec<ShipProp> = Vec::new();
     for x in [-6.0, 0.0] {
@@ -70,8 +65,7 @@ fn layout() -> ShipLayout {
     layout
 }
 
-/// Calm 8 s; sunk till the deck is 0.65 m under at 14 s, every piece afloat; heeled to starboard
-/// by 20 s, carrying them downhill short of the sea taking any; risen to 0.2 m, all set down.
+/// Sunk with every piece afloat, heeled to carry them downhill, risen to set them all down.
 fn sinking() -> SinkScenario {
     let edge = deck::layout("flat_deck").freeboard;
     sims::scenario_of(
@@ -86,8 +80,6 @@ fn sinking() -> SinkScenario {
     )
 }
 
-/// Each seat's input at a tick: 0 walks through the aft table's chairs, shoving now and then; 1
-/// walks into the fore table and back; 2 shoves the crates; 3 and 4 wait on the bridge.
 fn frames(tick: i32) -> Vec<Option<InputFrame>> {
     let shove = if tick % 45 < 2 { SHOVE } else { 0 };
     let to_and_fro = if (tick / 60) % 2 == 0 { 1.0 } else { -1.0 };
@@ -120,8 +112,7 @@ fn started() -> MatchSim {
     sim
 }
 
-/// Every snapshot of the match, from its start, with crates at rest passed over or —
-/// stepping — every crate stepped every tick.
+/// With `stepping`, every crate stepped every tick rather than those at rest passed over.
 fn played(stepping: bool) -> Vec<Arc<Snapshot>> {
     let mut sim = started();
     sim.never_rest = stepping;
@@ -138,7 +129,6 @@ fn props(snapshot: &Snapshot) -> Arc<Vec<Arc<Snapshot>>> {
     snapshot["props"].as_records().clone()
 }
 
-/// Fails on the first of two runs' snapshots to part.
 fn assert_alike(one: &[Arc<Snapshot>], other: &[Arc<Snapshot>], what: &str) {
     assert_eq!(one.len(), other.len());
     for (tick, (a, b)) in one.iter().zip(other).enumerate() {
@@ -182,9 +172,7 @@ fn passing_over_crates_at_rest_changes_nothing() {
     );
 }
 
-/// The steamer struck by the fast hit, a chair at rest in her engine room's after door's path:
-/// every snapshot from a second before the hit to a second after the door shuts; with
-/// `stepping`, every crate stepped every tick rather than those at rest passed over.
+/// A chair at rest in the path of her engine room's after door, shut by the fast hit.
 fn door_shut_on_a_chair(stepping: bool) -> Vec<Arc<Snapshot>> {
     let mut scenario = sinking::scenario("steamer_open_sea");
     scenario.explicit_hit = Some(Arc::new(sinking::hit("fast")));
@@ -309,8 +297,7 @@ fn stands(sim: &MatchSim) -> PropStands {
     stands
 }
 
-/// Reset again and again, out of order, a used match stands its crates as one made fresh from
-/// the same snapshot does (MatchSim::restore), holds that snapshot to the byte and plays on alike.
+/// It holds that snapshot to the byte too (MatchSim::restore).
 #[test]
 fn a_match_reset_out_of_order_stands_and_plays_as_one_made_fresh() {
     let played = played(false);
@@ -356,9 +343,7 @@ fn a_match_reset_out_of_order_stands_and_plays_as_one_made_fresh() {
     assert!(made > 0, "and crates moved since made again");
 }
 
-/// The weak hull's match a second after she parts: seat 0 between two crates at rest on her fore
-/// piece, crate 2 sent sliding into it. Every snapshot for a second; with `stepping`, every crate
-/// stepped every tick.
+/// A second after she parts, seat 0 between two crates at rest, crate 2 sliding into it.
 fn pushed_into_a_crate_on_a_piece(stepping: bool) -> Vec<Arc<Snapshot>> {
     let match_rules = Arc::new(sinking::match_rules("default"));
     let mut config = MatchConfig::from_rules(
@@ -370,8 +355,7 @@ fn pushed_into_a_crate_on_a_piece(stepping: bool) -> Vec<Arc<Snapshot>> {
     );
     config.countdown_ticks = 0;
 
-    // (Her layout and its props are this config's own, loaded anew, where the Godot test
-    // copies them; here the layout is copied before her sinking is asked for.)
+    // The Godot test copies her layout; here it is copied before her sinking is asked for.
     let rules = Arc::clone(&config.rules);
     let reach = config.ship.props[3].radius + rules.body_radius;
     let props = [2usize, 3];

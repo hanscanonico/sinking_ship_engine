@@ -1,6 +1,4 @@
-//! BotProfile's own checks (its loads are in `data_loaders.rs`): every tier validates, the knobs
-//! that make a bot better move the same way, one out of range is named, the spar margin fades,
-//! and a big ship thinks less often.
+//! BotProfile's own checks; its loads are in `data_loaders.rs`.
 
 use crate::common;
 
@@ -32,8 +30,7 @@ fn tiers_validate_and_every_knob_moves_one_way() {
 
     let (easy, normal, hard) = (&profiles[0], &profiles[1], &profiles[2]);
 
-    // Below decks for a bonus (#315), easy goes only with a large margin over the water and
-    // a short range, normal with a moderate one, and hard deeper, later and farther, keener.
+    // The bonus knobs too (#315): hard goes below deeper, later and farther.
     for knob in [
         "aim_error_deg",
         "edge_margin_m",
@@ -68,7 +65,6 @@ fn tiers_validate_and_every_knob_moves_one_way() {
         );
     }
 
-    // A broken profile says what is wrong with it.
     let mut broken = (*normal.copy()).clone();
     broken.think_period = 0;
     broken.brace_read = 1.5;
@@ -83,7 +79,6 @@ fn tiers_validate_and_every_knob_moves_one_way() {
     );
 }
 
-/// Every name Problems() checks the range of is a knob's, read and set by its name.
 #[test]
 fn every_checked_name_is_a_knob() {
     let normal = tier("normal");
@@ -105,7 +100,6 @@ fn a_name_that_is_no_knob_is_refused() {
     tier("normal").get("think_period");
 }
 
-/// Each knob out of its range is named, alone.
 #[test]
 fn each_knob_out_of_range_is_named() {
     let normal = tier("normal");
@@ -145,9 +139,7 @@ fn each_knob_out_of_range_is_named() {
     );
 }
 
-/// A tier's bonus range is its own on a hull no longer than the steamer's, to the bit, and
-/// grows with her length on a longer one (#340). The C# reads the ships' lengths off their
-/// structures; here the Titanic's length overall stands in for hers.
+/// #340. The C# reads lengths off the structures; here the Titanic's length overall stands in.
 #[test]
 fn the_bonus_range_grows_with_her_hull() {
     let titanic_length = 269.06;
@@ -167,8 +159,7 @@ fn the_bonus_range_grows_with_her_hull() {
     }
 }
 
-/// A bot climbs out of a floor within climb_margin_m of the sea: a bonus margin under it would
-/// send a bot into a room its climb takes it straight back out of.
+/// Under it, a bot would go into a room its climb takes it straight back out of.
 #[test]
 fn a_bonus_margin_is_no_less_than_the_climb_margin() {
     let normal = tier("normal");
@@ -188,8 +179,7 @@ fn a_bonus_margin_is_no_less_than_the_climb_margin() {
     assert!(level.problems().is_empty(), "as deep as its climb lets it");
 }
 
-/// A bot never goes for a bonus of a kind its tier leaves out of bonus_worth, so every tier
-/// values every kind there is (Data/bonuses), and none at less than nothing.
+/// A bot never goes for a kind its tier leaves out of bonus_worth.
 #[test]
 fn every_tier_values_every_kind_of_bonus() {
     let files = DataFiles::new(root());
@@ -225,8 +215,7 @@ fn every_tier_values_every_kind_of_bonus() {
     );
 }
 
-/// The refuge reads what the bot has seen over a window of its own, and marks a zone down by
-/// the water it saw rise there (BotRefuge): neither is ever nothing.
+/// BotRefuge.
 #[test]
 fn the_refuge_reads_a_window_of_what_was_seen() {
     for name in tiers() {
@@ -236,9 +225,6 @@ fn the_refuge_reads_a_window_of_what_was_seen() {
     }
 }
 
-/// A bot spars only while the ship is level: its whole spar margin with every deck dry, less as
-/// they go under, none once spar_until of them are — and none at all for a spar_until of
-/// nothing.
 #[test]
 fn the_spar_margin_fades_as_the_ship_goes_under() {
     for name in tiers() {
@@ -257,7 +243,7 @@ fn the_spar_margin_fades_as_the_ship_goes_under() {
     assert_eq!(never.spar_margin(0.0), 0.0, "spar_until 0: it never spars");
 }
 
-/// Past big_ship_zones a tier thinks every big_ship_think_period, twice its own (#410).
+/// #410.
 #[test]
 fn bots_think_less_often_only_past_the_big_ship_zones() {
     for name in tiers() {
@@ -275,7 +261,6 @@ fn bots_think_less_often_only_past_the_big_ship_zones() {
         assert_eq!(big.think_period, profile.big_ship_think_period, "{name}");
         assert_ne!(profile.think_period, big.think_period, "{name}");
 
-        // The steamer's bots think as ever.
         let ship = "steamer";
         let layout = Arc::new(common::deck::layout(ship));
         let surfaces = Shared::new(common::deck::surfaces(&layout));

@@ -1,12 +1,8 @@
-//! Everything a layout of hers is dressed with that never moves, but her lamps: each family in
-//! turn (`dress`), or side by side and appended in the same order (`dress_beside`, which the
-//! client spreads on `shoal_jobs`). Her rigging is the last family, read off the match's rules.
+//! Everything she is dressed with that never moves, but her lamps.
 
 use crate::fittings::Fittings;
 
-/// A family of her fittings: its name, how it is set down, and whether it keeps clear of her
-/// doors' leaves (Fittings::leaves) — dressed side by side, it is then begun once they are laid
-/// out (door_fittings::lay), and the rest at once.
+/// One that keeps clear of her doors' leaves is begun beside once they are laid out.
 #[derive(Clone, Copy)]
 pub struct Family {
     pub name: &'static str,
@@ -22,7 +18,7 @@ const fn family(name: &'static str, dress: fn(&mut Fittings), keeps: bool) -> Fa
     }
 }
 
-/// Her families after her doors, in the order they are set down, her rigging last.
+/// After her doors, in the order set down; her rigging last, read off the match's rules.
 pub const FAMILIES: [Family; 24] = [
     family("StairFittings", crate::stair_fittings::dress, false),
     family("PortFittings", crate::port_fittings::dress, true),
@@ -53,7 +49,6 @@ pub const FAMILIES: [Family; 24] = [
 /// Unity's families, in its order, that `FAMILIES` does not have yet.
 pub const TO_COME: [&str; 0] = [];
 
-/// Every family of hers set down in turn, her doors first, each told to its placements.
 pub fn dress(fittings: &mut Fittings) {
     fittings.family = "DoorFittings";
     crate::door_fittings::dress(fittings);
@@ -64,15 +59,11 @@ pub fn dress(fittings: &mut Fittings) {
     fittings.family = "";
 }
 
-/// What `dress` sets down, each family into fittings of its own and appended in turn: the same
-/// placements in the same order. `spread` dresses each fittings with its family on whatever
-/// workers it likes ([`in_turn`] on this one), and must have dressed them all when it returns.
+/// What `dress` sets down, in its order; `spread` must have dressed every family on return.
 pub fn dress_beside<'a>(
     fittings: &mut Fittings<'a>,
     spread: impl Fn(&mut [Fittings<'a>], &[Family]),
 ) {
-    // Her doors' leaves laid out, kept here; then each family given fittings of its own: those
-    // that keep clear of the leaves given them, the rest none to read.
     let laid = crate::door_fittings::lay(fittings);
     if let Some(laid) = &laid {
         for (leaf, &at) in laid.leaves.iter().zip(&laid.leaves_at) {
@@ -103,7 +94,7 @@ pub fn dress_beside<'a>(
     }
 }
 
-/// Dresses each fittings with its family in turn: a `spread` for `dress_beside` on one thread.
+/// A `spread` for `dress_beside` on one thread.
 pub fn in_turn(into: &mut [Fittings], families: &[Family]) {
     for (fittings, family) in into.iter_mut().zip(families) {
         (family.dress)(fittings);

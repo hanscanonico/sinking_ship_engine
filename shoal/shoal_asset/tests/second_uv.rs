@@ -1,5 +1,4 @@
-//! A mesh's second UVs (glTF's `TEXCOORD_1`, `Vertex::uv1`) through the direct loads and the
-//! baked cache, on small models made here.
+//! glTF's `TEXCOORD_1` as `Vertex::uv1`, through the direct loads and the baked cache.
 
 use std::path::{Path, PathBuf};
 
@@ -21,14 +20,12 @@ const RAW: BakeOptions = BakeOptions {
     quality: Quality::Fast,
 };
 
-/// A triangle's corners, and its places on a baked picture: inside it, on its edges, and one
-/// off it (a file may stray; it is kept within).
 const POSITIONS: [[f32; 3]; 3] = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+/// Inside the picture, on its edges, and one off it (a file may stray; it is kept within).
 const SECOND: [[f32; 2]; 3] = [[0.25, 0.5], [1.0, 0.0], [1.5, -0.25]];
-/// The same as a file may hold them, as `u16`s that stand for 0 to 1.
+/// `u16`s that stand for 0 to 1.
 const SECOND_U16: [[u16; 2]; 3] = [[12345, 1], [65535, 0], [32768, 65534]];
 
-/// A buffer being put together, with its views and accessors as glTF's JSON lists them.
 #[derive(Default)]
 struct Buffer {
     bytes: Vec<u8>,
@@ -37,8 +34,7 @@ struct Buffer {
 }
 
 impl Buffer {
-    /// An array added, 4-byte aligned; gives its accessor's index. `kind`: the component type,
-    /// the type, whether it is normalized, and the rest of its accessor's JSON.
+    /// 4-byte aligned; `kind` is (component type, type, normalized); gives the accessor's index.
     fn add(&mut self, data: &[u8], count: usize, kind: (u32, &str, bool), more: &str) -> usize {
         while !self.bytes.len().is_multiple_of(4) {
             self.bytes.push(0);
@@ -72,7 +68,7 @@ impl Buffer {
     }
 }
 
-/// A .glb of `json` (its buffer's length filled in here) and `buffer`.
+/// The buffer's length is filled into `json` here.
 fn glb(json: &str, buffer: &Buffer) -> Vec<u8> {
     let mut bin = buffer.bytes.clone();
     while !bin.len().is_multiple_of(4) {
@@ -102,8 +98,7 @@ fn glb(json: &str, buffer: &Buffer) -> Vec<u8> {
     out
 }
 
-/// Three triangles, a node each: `baked` with float second UVs, `packed` with `u16` ones,
-/// `bare` with none.
+/// `baked` with float second UVs, `packed` with `u16` ones, `bare` with none.
 fn model() -> Vec<u8> {
     let mut b = Buffer::default();
     let pos = b.positions();
@@ -126,7 +121,6 @@ fn model() -> Vec<u8> {
     glb(&json, &b)
 }
 
-/// One skinned triangle on one joint, with second UVs.
 fn figure() -> Vec<u8> {
     let mut b = Buffer::default();
     let pos = b.positions();
@@ -142,7 +136,6 @@ fn figure() -> Vec<u8> {
     glb(&json, &b)
 }
 
-/// A node's corners' second UVs, as the vertices hold them.
 fn second_of(model: &Model, node: &str) -> Vec<[u16; 2]> {
     let part = model
         .parts
@@ -152,8 +145,7 @@ fn second_of(model: &Model, node: &str) -> Vec<[u16; 2]> {
     part.mesh.vertices.iter().map(|v| v.uv1).collect()
 }
 
-/// Second UVs come through both direct loads and the baked cache as the same `u16`s: a
-/// float's rounded and kept within the picture, a file's own `u16`s to the bit, none as (0, 0).
+/// A float rounded and kept within the picture, a file's own `u16`s to the bit, none as (0, 0).
 #[test]
 fn second_uvs_come_through_the_loads_and_the_cache() {
     let dir = scratch("second_uv");
@@ -196,7 +188,6 @@ fn second_uvs_come_through_the_loads_and_the_cache() {
     }
 }
 
-/// A figure's skinned corners carry their second UVs too, from the glTF and from the cache.
 #[test]
 fn a_figures_second_uvs_come_through_too() {
     let dir = scratch("second_uv_figure");

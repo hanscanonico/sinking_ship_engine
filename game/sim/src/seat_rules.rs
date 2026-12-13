@@ -1,6 +1,4 @@
-//! The rules as they stand for one seat: the brawl rules, changed by its bonuses (every copy of
-//! a kind adding the whole of what one gives, ADR 0104) and by the prop in its hands. Derived
-//! from what the seat has, never in the snapshot; shared by every seat it stands for: read only.
+//! The brawl rules for one seat, moved by its bonuses (ADR 0104) and held prop; never snapshotted.
 
 use crate::bonus_kind::BonusKind;
 use crate::bonus_rules::BonusRules;
@@ -12,61 +10,44 @@ use crate::sim_math::SimMath;
 use crate::snapshot_field::Snapshot;
 use std::sync::Arc;
 
-/// The rules as they stand for one seat: the brawl rules, changed by its bonuses (every copy of
-/// a kind adding the whole of what one gives) and by the prop in its hands. Derived from what
-/// the seat has, never in the snapshot; shared by every seat it stands for: read only.
+/// Derived from what the seat has; shared by every seat it stands for, so read only.
 #[derive(Clone, Debug)]
 pub struct SeatRules {
-    /// How high a jump lifts its feet above where it left the ground (BrawlRules.JumpHeight).
     pub jump_height: f64,
-    /// The combined deck slope it holds at standing idle, and the tilt past which a face is no floor to it (BrawlRules.GripAngleDeg, BrawlRules.StandLimitDeg).
     pub grip_angle_deg: f64,
     pub stand_limit_deg: f64,
-    /// The share of a shove's knockback it takes, before a brace takes its own share off; 0…1.
+    /// 0…1, before a brace takes its own share off.
     pub knockback_share: f64,
-    /// The highest a ledge may stand above the sea for it to climb onto, and how fast it goes up a ladder, in m/s (BrawlRules.ClimbReach, BrawlRules.LadderSpeed).
     pub climb_reach: f64,
+    /// m/s.
     pub ladder_speed: f64,
-    /// The fastest it walks for what it holds (PropKind.CarryWalk); infinite with empty hands.
+    /// Infinite with empty hands.
     pub walk_cap: f64,
-    /// Whether what it holds lets it brace, and charge a shove: one it may not charge it throws quick, as an exhausted one does.
+    /// A shove it may not charge it throws quick, as an exhausted one does.
     pub may_brace: bool,
     pub may_charge: bool,
-    /// The share of the open water's rate its cold meter drains at in the sea: a held prop's sea_cold_rate where that keeps it afloat, else 1. In a pocket of trapped air the lower of this and pocket_cold_rate drains.
+    /// Share of the open water's drain; in an air pocket the lower of this and pocket_cold_rate.
     pub sea_cold_rate: f64,
-    /// Its paces under its own power — walking, wading, crawling, carrying, swimming, steering in
-    /// the air — and how quickly it reaches and turns them, as a multiple of the brawl rules'
-    /// (Sprint, ADR 0109); 1 for the rules' own.
+    /// Multiple of the brawl rules' paces (Sprint, ADR 0109).
     pub pace: f64,
-    /// How fast it must cross a railing to be tipped over it (BrawlRules.VaultSpeed), raised by
-    /// what its pace adds to a walk: running at a railing under its own power never vaults it.
+    /// Raised by what its pace adds to a walk: running at a railing never vaults it.
     pub vault_speed: f64,
-    /// The share of its closing speed a slide tackle sends a seat on with, and the closing speed
-    /// a tackle takes (Slide tackle); a share of 0, none.
     pub tackle_share: f64,
     pub tackle_from: f64,
-    /// The multiple of its knockback a shove from a braced stance lands with (Brace kick); 1, a
-    /// shove like any.
     pub kick: f64,
-    /// How far over a shove's reach of height its shove from the water reaches up to pull a seat
-    /// standing over it (Undertow), in metres; 0, it throws no shove swimming.
+    /// Metres; 0, it throws no shove swimming.
     pub undertow: f64,
-    /// The multiple of their knockback its shoves land with, the seconds longer they stagger, and
-    /// how many more bonuses they knock loose (Heavy hands).
     pub shove_mult: f64,
     pub shove_stagger: f64,
     pub knocks_loose: i32,
-    /// How many of the nearest bonuses its finders point it to (Finder).
     pub finds: i32,
 }
 
 impl SeatRules {
-    /// The tilt past which a slope means any face at all: where a stack of bonuses stops.
+    /// Where a stack of bonuses stops: past it a slope means any face at all.
     pub const ANY_FACE_DEG: f64 = 90.0;
 
-    /// The rules for a seat holding `held` (or nothing) with `bonuses`, two of a kind listed twice:
-    /// each copy brings the whole of its change, with no ceiling but where the physics needs
-    /// one: a slope past 90° is any face, a shove's share under 0 is none of it.
+    /// Each copy brings its whole change; capped only where the physics needs it.
     pub fn of(
         rules: &Arc<BrawlRules>,
         held: Option<&Arc<PropKind>>,
@@ -88,9 +69,7 @@ impl SeatRules {
         seat
     }
 
-    /// Every reason a seat on these rules cannot be played beside the brawl rules they came from:
-    /// out-of-range shares, slopes or reaches. No speed is bounded: a stack of High jumps may
-    /// throw a body faster than anything else moves (ADR 0104): the fine steps meet it (ADR 0110).
+    /// No speed is bounded: stacked High jumps are met by the fine steps (ADR 0104, 0110).
     pub fn problems(&self, rules: &Arc<BrawlRules>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.knockback_share < 0.0 || self.knockback_share > 1.0 {
@@ -121,8 +100,7 @@ impl SeatRules {
         found
     }
 
-    /// The rules for a seat as a snapshot has it: by the prop it holds there (asked only of
-    /// `holdable` when given) and by its bonuses.
+    /// The held prop asked only of `holdable` when given.
     pub fn in_snapshot(
         snapshot: &Snapshot,
         seat: i32,
@@ -141,7 +119,6 @@ impl SeatRules {
         Self::of(rules, kind.as_ref(), Some(&bonuses))
     }
 
-    /// The rules under the brawl rules for a seat holding held — a kind, or null — and no bonus.
     fn bare(rules: &BrawlRules, held: Option<&Arc<PropKind>>) -> SeatRules {
         let mut seat = SeatRules {
             jump_height: rules.jump_height,
@@ -177,8 +154,7 @@ impl SeatRules {
         seat
     }
 
-    /// Gives the seat what one bonus sets: each rule it sets as far from the brawl rules' own
-    /// as one of it brings it, on top of what the seat has.
+    /// Each rule moved as far from the brawl rules' as one copy brings it, on top of the seat's.
     fn give(&mut self, rules: &BrawlRules, bonus: &BonusKind) {
         if bonus.jump_height > 0.0 {
             self.jump_height += bonus.jump_height - rules.jump_height;
@@ -199,8 +175,7 @@ impl SeatRules {
 
         self.ladder_speed += rules.ladder_speed * (bonus.ladder_speed_mult - 1.0);
 
-        // The powers (ADR 0109): each copy adds its share over the rules' own; a tackle is
-        // taken from the lowest speed any held kind tackles from.
+        // ADR 0109: a tackle is taken from the lowest speed any held kind tackles from.
         self.pace += bonus.pace_mult - 1.0;
         if bonus.gives_tackle() {
             self.tackle_share += bonus.tackle_share;
@@ -215,7 +190,6 @@ impl SeatRules {
         self.finds += bonus.finds;
     }
 
-    /// Whether it slide-tackles: some share, from some speed.
     pub fn tackles(&self) -> bool {
         self.tackle_share > 0.0
     }

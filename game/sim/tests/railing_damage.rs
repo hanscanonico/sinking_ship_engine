@@ -1,6 +1,4 @@
-//! RailingDamageTests (Godot tests/unit/core/test_railing_damage.gd): a vault costs a span
-//! vault_damage, and a span with no hits left is broken, gone from Surfaces. Crates breaking
-//! spans are props.rs'. A match's pose is a schedule's, built as a match builds it.
+//! RailingDamageTests, from the Godot tests/unit/core/test_railing_damage.gd.
 
 use crate::common;
 
@@ -28,12 +26,10 @@ fn starboard_edge() -> f64 {
     deck::layout("flat_deck").platforms[0].area.end().y
 }
 
-/// Where a body's centre stands when it is pressed against the starboard rail.
 fn pinned_z() -> f64 {
     starboard_edge() - matches::rules().body_radius
 }
 
-/// The rail contacts of a body's circle on the deck at a point, as a sim's surfaces have them.
 fn contacts_in(sim: &MatchSim, at: Vec3) -> usize {
     let rules = matches::rules();
     sim.surfaces
@@ -52,8 +48,7 @@ fn contacts_in(sim: &MatchSim, at: Vec3) -> usize {
         .len()
 }
 
-/// The schedule's failed spans and the match's broken ones are one mask (D7, SH6): both gone,
-/// and the others standing.
+/// The schedule's failed spans and the match's broken ones are one mask (D7, SH6).
 #[test]
 fn a_failed_span_and_a_broken_one_are_both_gone() {
     let rules = matches::rules();
@@ -96,9 +91,7 @@ fn a_failed_span_and_a_broken_one_are_both_gone() {
     );
 }
 
-/// The steamer lays a long side's railing as touching spans no longer than
-/// tools/gen_steamer.py's RAIL_SECTION, so a break — a crate, or three vaults — opens a stretch
-/// of a side, never all of it; and touching spans still hold as one rail.
+/// Spans no longer than tools/gen_steamer.py's RAIL_SECTION; touching ones hold as one rail.
 #[test]
 fn a_steamer_span_is_a_stretch_of_a_side() {
     let layout = deck::layout("steamer");
@@ -121,8 +114,7 @@ fn a_steamer_span_is_a_stretch_of_a_side() {
     );
 }
 
-/// Seat 0 throws one quick shove at seat 1, pinned against the starboard rail at RAILED_X,
-/// while seat 2 stands well clear; steps until the vault and returns its tick's events.
+/// Seat 0 quick-shoves seat 1, pinned on the rail; returns the events of the vault's tick.
 fn vault(sim: &mut MatchSim) -> Vec<SimEvent> {
     let rules = matches::rules();
     let target_z = pinned_z();
@@ -145,7 +137,6 @@ fn vault(sim: &mut MatchSim) -> Vec<SimEvent> {
     panic!("seat 1 never vaults");
 }
 
-/// Seat 2 walks to starboard into the span for two seconds.
 fn walk_into_the_span(sim: &mut MatchSim) -> PlayerState {
     sims::step_frame(
         sim,
@@ -230,9 +221,7 @@ fn unbroken_span_still_holds() {
     );
 }
 
-/// broken_railings() is worked out once per change of the hits: a span broken inside a tick or
-/// written in place is in the next answer, a restored match answers as its snapshot, and an
-/// answer already handed out (a copy here, the same list in C#) stays as it was.
+/// Worked out once per change of the hits; an answer handed out (a copy here) stays as it was.
 #[test]
 fn the_broken_railings_follow_every_hit() {
     let rules = matches::rules();

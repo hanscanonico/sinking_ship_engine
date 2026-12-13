@@ -1,6 +1,4 @@
-//! Menu widgets: button, slider, toggle and a selectable list, driven by a plain [`Input`] the
-//! application fills each frame. Focus moves up/down in last frame's draw order; `activate`
-//! presses the focused widget, left/right step a focused slider.
+//! Menu widgets. Focus moves up/down in last frame's draw order.
 
 use std::collections::HashMap;
 use std::ops::RangeInclusive;
@@ -11,7 +9,6 @@ use crate::geom::{Color, Rect};
 use crate::text::{Align, TextStyle, VAlign};
 use crate::ui::Ui;
 
-/// A widget's identity across frames.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Id(pub u64);
 
@@ -29,7 +26,7 @@ impl Id {
         Id(h)
     }
 
-    /// A child id, for widgets made in a loop.
+    /// For widgets made in a loop.
     pub fn with(self, n: u64) -> Id {
         let mut h = self.0 ^ n.wrapping_mul(0x9e37_79b9_7f4a_7c15);
         h ^= h >> 33;
@@ -45,39 +42,34 @@ impl From<&str> for Id {
     }
 }
 
-/// Navigation presses this frame (edges, not held state), from keys or a pad.
+/// Edges this frame, not held state.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Nav {
     pub up: bool,
     pub down: bool,
     pub left: bool,
     pub right: bool,
-    /// Enter / Space / pad A.
     pub activate: bool,
-    /// Escape / pad B: the UI only reports it.
+    /// The UI only reports it.
     pub back: bool,
 }
 
-/// What the application tells the UI each frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Input {
-    /// The pointer in logical pixels; `None` when it is outside the window.
+    /// Logical pixels; `None` outside the window.
     pub mouse: Option<Vec2>,
-    /// The primary button is held.
     pub mouse_down: bool,
     pub nav: Nav,
 }
 
-/// What a widget did this frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Response {
     pub hovered: bool,
-    /// Pressed and still held (the mouse went down on it).
+    /// The mouse went down on it and is still down.
     pub held: bool,
     /// Released over it after being pressed on it, or activated while focused.
     pub clicked: bool,
     pub focused: bool,
-    /// Its value changed (slider, toggle, list).
     pub changed: bool,
 }
 
@@ -86,9 +78,8 @@ pub(crate) struct WidgetMemory {
     prev_down: bool,
     pub(crate) active: Option<Id>,
     pub(crate) focused: Option<Id>,
-    /// The focusable widget under the pointer this frame.
     pub(crate) hovered: Option<Id>,
-    /// Focus visuals are shown after keyboard navigation, hidden after a click.
+    /// Shown after keyboard navigation, hidden after a click.
     pub(crate) show_focus: bool,
     order: Vec<Id>,
     prev_order: Vec<Id>,
@@ -96,16 +87,15 @@ pub(crate) struct WidgetMemory {
     capture: Option<(Id, bool, bool)>,
     pub(crate) nav_captured_by: Option<Id>,
     scroll: HashMap<Id, f32>,
-    /// The texts drawn this frame and the last, with their boxes (for [`crate::UiContext::labels`]).
+    /// For [`crate::UiContext::labels`].
     pub(crate) texts: Vec<(String, Rect)>,
     pub(crate) prev_texts: Vec<(String, Rect)>,
-    /// The rects of the widgets that took the pointer, this frame and the last.
     pub(crate) hits: Vec<Rect>,
     pub(crate) prev_hits: Vec<Rect>,
 }
 
 impl WidgetMemory {
-    /// Frame start: mouse edges, and focus moved by up/down. Returns (pressed, released).
+    /// Returns (pressed, released).
     pub(crate) fn begin(&mut self, input: &Input) -> (bool, bool) {
         let pressed = input.mouse_down && !self.prev_down;
         let released = !input.mouse_down && self.prev_down;
@@ -160,7 +150,6 @@ impl WidgetMemory {
             // Pressed on no widget: until release, nothing else lights up or takes the press.
             self.active = Some(Id::BACKGROUND);
         }
-        // Focus on a widget that was not drawn this frame is lost.
         if let Some(f) = self.focused {
             if !self.order.contains(&f) {
                 self.focused = None;
@@ -168,8 +157,6 @@ impl WidgetMemory {
         }
     }
 }
-
-// ---- styles ----
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ButtonStyle {
@@ -186,7 +173,6 @@ pub struct ButtonStyle {
 }
 
 impl ButtonStyle {
-    /// Plain dark buttons with the text style's colour.
     pub fn new(text: TextStyle) -> Self {
         Self {
             text: text.align(Align::Center),
@@ -290,7 +276,6 @@ impl ListStyle {
     }
 }
 
-/// What a list did: its row response and the row activated (clicked, or Enter on it).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ListResponse {
     pub response: Response,
@@ -298,8 +283,7 @@ pub struct ListResponse {
 }
 
 impl<'a> Ui<'a> {
-    /// Hover, press and click logic for a widget in `rect`; `focusable` puts it in the
-    /// keyboard order.
+    /// `focusable` puts it in the keyboard order.
     pub fn interact(&mut self, id: Id, rect: Rect, focusable: bool) -> Response {
         let clip = self.clip_rect();
         let m = &mut self.ctx.mem;
@@ -336,12 +320,11 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// Whether focus should be drawn (it was moved by keys, not by the mouse).
+    /// Focus moved by keys, not by the mouse.
     pub fn show_focus(&self) -> bool {
         self.ctx.mem.show_focus
     }
 
-    /// A push button with a centred label.
     pub fn button(
         &mut self,
         id: impl Into<Id>,
@@ -375,8 +358,7 @@ impl<'a> Ui<'a> {
         r
     }
 
-    /// A horizontal slider over `rect` setting `value` in `range`, snapped to `step` (0 for
-    /// none). Left/right step it while focused (by a twentieth when `step` is 0).
+    /// `step` 0 snaps to none, and left/right then step by a twentieth.
     pub fn slider(
         &mut self,
         id: impl Into<Id>,
@@ -440,7 +422,6 @@ impl<'a> Ui<'a> {
         r
     }
 
-    /// A checkbox and its label; clicking either (or activating it) flips `value`.
     pub fn toggle(
         &mut self,
         id: impl Into<Id>,
@@ -485,8 +466,7 @@ impl<'a> Ui<'a> {
         r
     }
 
-    /// A list of rows to pick from, clipped to `rect` and scrolled to keep the selection in
-    /// view. While focused, up/down move the selection (and focus leaves past either end).
+    /// Focused, up/down move the selection; focus leaves past either end.
     pub fn list(
         &mut self,
         id: impl Into<Id>,
@@ -517,7 +497,6 @@ impl<'a> Ui<'a> {
             activated = Some(*selected);
         }
 
-        // Scroll so the selection shows.
         let rh = style.row_height;
         let content = rh * n as f32;
         let max_scroll = (content - rect.h).max(0.0);
@@ -531,7 +510,6 @@ impl<'a> Ui<'a> {
         }
         scroll = scroll.clamp(0.0, max_scroll);
 
-        // The row under the mouse.
         let hovered_row = self
             .input
             .mouse
@@ -592,7 +570,6 @@ impl<'a> Ui<'a> {
     }
 }
 
-/// Rects stacked down a column: `next()` gives each row in turn.
 #[derive(Clone, Copy, Debug)]
 pub struct Column {
     pub x: f32,

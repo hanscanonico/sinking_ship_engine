@@ -1,6 +1,4 @@
-//! Water falling and air going free hit the bodies under and beside them: a pour through a hole
-//! in a floor pushes the bodies under it (F = ρ Q v × share), and a pocket's air bursting out of
-//! its vent (AirVents) blows swimmers away. One per piece of her; nothing here is match state.
+//! Pours through her floors and air bursting from her vents push bodies; no match state here.
 
 use crate::air_vents::AirVents;
 use crate::brawl_rules::BrawlRules;
@@ -21,19 +19,19 @@ use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// What a pour does to a body under it (PourOn).
 #[derive(Clone, Debug)]
 pub struct Hit {
-    /// The push, in newtons; how fast its water lands, in m/s; the height it fell, in metres; and the way out of its footprint's middle the body stands, x/z, a unit long (none at the middle).
+    /// Newtons.
     pub force: f64,
+    /// m/s.
     pub speed: f64,
+    /// Metres.
     pub drop: f64,
+    /// Unit x/z out of the footprint's middle; zero at the middle.
     pub out: Vec2,
 }
 
-/// Pours and blasts for one piece of her, read under that piece's pose. A pour lands at
-/// v = √(u0² + 2 g drop) and pushes with F = ρ Q v × share; a blast pushes swimmers within
-/// blast_reach at blast_speed × (1 − r / blast_reach), scaled by the pocket's air.
+/// A pour lands at v = √(u0² + 2 g drop) and pushes with F = ρ Q v × share.
 pub struct Falls {
     rules: Arc<BrawlRules>,
     currents: Shared<Currents>,
@@ -42,26 +40,25 @@ pub struct Falls {
     structure: Arc<ShipStructure>,
     piece: i32,
     vents: Option<AirVents>,
-    /// The pockets of this piece that go free, each once: the tick, the cell, and — found the first time a tick of its blast asks — the opening it goes out by (-1 for none) and how hard it blows, 0…1.
     blast_ticks: Vec<i32>,
     blast_cells: Vec<i32>,
+    /// The opening it goes out by, or -1; found when a tick of its blast first asks.
     blast_ways: Vec<i32>,
+    /// How hard it blows, 0…1.
     blast_scales: Vec<f64>,
     blast_found: Vec<u8>,
     blast_lasts: i32,
-    /// The pose the world's down was last found under, and that down in its ship space.
     downed: Option<Arc<ShipPose>>,
     down: Vec3,
 }
 
 impl Falls {
-    /// How near flat a hole's water must fall for a footprint to be carried: past this the world's down runs too far along her decks for a hole to be over anything.
+    /// Below this, the world's down runs too far along her decks for a hole to be over anything.
     pub const STEEPEST: f64 = 0.2;
 
-    /// How far over a point its cell is looked for (Currents.Lift).
+    /// Currents.Lift.
     pub const LIFT: f64 = 0.05;
 
-    /// The falls of the piece whose structure is given, its holes' water as the currents find it, its pockets' air as the schedule's timeline has it go free — that piece's events — out by the schedule's passages and failing walls, under the rules and a sea.
     pub fn new(
         rules: Arc<BrawlRules>,
         currents: Shared<Currents>,
@@ -92,8 +89,7 @@ impl Falls {
             return falls;
         };
 
-        // Its ways out as InnerWater's draw them: the whole ship's, or once she breaks, the
-        // piece's own (ShipPieces).
+        // As InnerWater draws them: once she breaks, the piece's own (ShipPieces).
         let mut passages = schedule.passages();
         let mut failing = schedule.failing().to_vec();
         if piece != 0 {
@@ -124,7 +120,6 @@ impl Falls {
         falls
     }
 
-    /// The falls of a piece of a config's match, under a schedule, its holes' water as the currents find it: null without currents.
     pub fn of_piece(
         config: &Arc<MatchConfig>,
         schedule: &Arc<SinkSchedule>,
@@ -151,7 +146,7 @@ impl Falls {
         ))
     }
 
-    /// What the water pouring through the holes over it does to a body with its feet at a point, in a circle body_radius round, under a pose: the hardest-hitting pour whose footprint it stands under, or null for none.
+    /// The hardest-hitting pour whose footprint the body's circle stands under.
     pub fn pour_on(&mut self, pose: &Arc<ShipPose>, feet: Vec3) -> Option<Hit> {
         let pours = self.currents.borrow_mut().pours(pose);
         if pours.is_empty() {
@@ -215,7 +210,7 @@ impl Falls {
         found
     }
 
-    /// The push, in m/s, the air going free blows a swimmer at a point with at a tick under a pose: away from the opening it goes out by and up, the sum of every blast under way; none outside them.
+    /// m/s, away from the opening and up: blast_speed × (1 − r / blast_reach) × the air's scale.
     pub fn blast_on(&mut self, pose: &Arc<ShipPose>, tick: i32, point: Vec3) -> Vec3 {
         let mut push = Vec3::ZERO;
         for blast in 0..self.blast_ticks.len() {
@@ -264,12 +259,11 @@ impl Falls {
         push
     }
 
-    /// How many times a pocket of the piece goes free, each a blast (BlastAt, WayOutOf).
     pub fn blasts(&self) -> i32 {
         self.blast_ticks.len() as i32
     }
 
-    /// The tick a blast's pocket goes free at, and its cell.
+    /// The tick and the cell.
     pub fn blast_at(&self, blast: i32) -> Vec2i {
         Vec2i::new(
             self.blast_ticks[blast as usize],
@@ -277,7 +271,6 @@ impl Falls {
         )
     }
 
-    /// The opening a blast's air goes out by (AirVents.WayOut), or null for none.
     pub fn way_out_of(&mut self, blast: i32) -> Option<ShipOpening> {
         if self.blast_found[blast as usize] == 0 {
             self.find(blast as usize);
@@ -297,7 +290,6 @@ impl Falls {
         }
     }
 
-    /// Whether a point lies on the side of an opening away from a cell.
     fn outside(&self, opening: &ShipOpening, cell: i32, point: Vec3) -> bool {
         let axis = opening.facing();
         if axis == -1 {
@@ -312,7 +304,7 @@ impl Falls {
         (point[axis] - opening.centre[axis]) * inward < 0.0
     }
 
-    /// Finds the way a blast's air goes out (AirVents.WayOut) as its pocket goes free, and how hard it blows: the pocket's air the tick before, as the m³ it would fill at the atmosphere's pressure, over blast_full_air.
+    /// Its scale: the pocket's air the tick before, in m³ at one atmosphere, over blast_full_air.
     fn find(&mut self, blast: usize) {
         self.blast_found[blast] = 1;
         let tick = self.blast_ticks[blast];
@@ -346,7 +338,7 @@ impl Falls {
         self.blast_scales[blast] = SimMath::min(air / self.rules.blast_full_air, 1.0);
     }
 
-    /// The world's down in a pose's ship space.
+    /// In the pose's ship space, cached per pose.
     fn down_of(&mut self, pose: &Arc<ShipPose>) -> Vec3 {
         let same = match &self.downed {
             Some(downed) => Arc::ptr_eq(downed, pose),

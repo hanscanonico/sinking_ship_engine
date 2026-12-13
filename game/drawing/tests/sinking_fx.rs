@@ -1,6 +1,4 @@
-//! The sinking's cues (C4): Unity's SeaPlannerTests, CollapsePlannerTests, FailurePlannerTests,
-//! FxPiecesTests and GashTests' planner half. Those that read `DeckWetness`, `WetDecks` (C3)
-//! or `GashFx`'s particle systems (client glue) are left to their packages.
+//! The sinking's cues (C4): Unity's planner tests, less those of `DeckWetness` and `GashFx`.
 
 use crate::sinking_common;
 
@@ -32,7 +30,6 @@ fn of(cues: &[FxCue], kind: Kind) -> Vec<FxCue> {
         .collect()
 }
 
-/// How high a cue's white water may climb, for the kinds that throw it.
 fn rise(cue: &FxCue) -> f64 {
     match cue.what {
         What::Spray { rise }
@@ -45,7 +42,6 @@ fn rise(cue: &FxCue) -> f64 {
     }
 }
 
-/// The stretch of the gash a jet or a boil comes out of.
 fn source(cue: &FxCue) -> usize {
     match cue.what {
         What::Jet { source, .. } | What::Boil { source } => source as usize,
@@ -57,7 +53,7 @@ fn event(kind: EventKind, tick: i32) -> SimEvent {
     SimEvent::new(kind, tick, -1)
 }
 
-/// A funnel that always stands, for the planners' cough (C2's MachineryPlanner's part).
+/// For the planners' cough (C2's MachineryPlanner's part).
 struct Standing(Vec3);
 
 impl MachineryCues for Standing {
@@ -504,12 +500,11 @@ fn spray_rains_over_her_all_through_the_plunge() {
 #[test]
 fn the_spray_thins_as_the_eye_stands_higher_over_the_sea() {
     use drawing::sinking_fx::{rain_reach, RAIN_HIGH, RAIN_LOW};
-    // All of it at the sea and on a deck awash, none on her stern stood up out of the plunge.
+    // None on her stern stood up out of the plunge.
     assert_eq!(rain_reach(-2.0), 1.0);
     assert_eq!(rain_reach(RAIN_LOW), 1.0);
     assert_eq!(rain_reach(RAIN_HIGH), 0.0);
     assert_eq!(rain_reach(30.0), 0.0);
-    // Between, less the higher, with no jump.
     let mut last = 1.0;
     for step in 0..=120 {
         let reach = rain_reach(RAIN_LOW + (RAIN_HIGH - RAIN_LOW) * step as f32 / 120.0);
@@ -573,7 +568,6 @@ fn parted() -> (Arc<sim::match_config::MatchConfig>, Arc<SinkSchedule>) {
     sim("freighter", "1656700529")
 }
 
-/// The first tick she stands in two pieces or more.
 fn parted_tick(schedule: &SinkSchedule) -> i32 {
     let mut tick = schedule.hit_tick();
     while tick <= schedule.end_tick() {

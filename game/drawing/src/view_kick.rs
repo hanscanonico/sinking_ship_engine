@@ -1,32 +1,28 @@
-//! The eyes' share of a hit: a short kick when the seat lands or takes a shove, a brief shake
-//! as the sinking is felt; a decaying turn on top of the camera's, never written into the look,
-//! small against motion sickness. Pitch, yaw, roll in radians (`eye::Eye::kicked` applies it).
+//! A decaying turn on top of the camera's for hits and the sinking, kept small for comfort.
 
 use glam::Vec3;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::snapshot_field::{field, Snapshot};
 
-/// Landing a shove nods the view forward, so many degrees at the peak.
+/// Degrees.
 pub(crate) const LAND_DEG: f32 = 1.2;
 
-/// Taking one tips the view the way the body is sent, at most so many degrees.
+/// Degrees.
 pub(crate) const TAKE_DEG: f32 = 2.5;
 
-/// A kick peaks this soon, then eases out to nothing at KICK_SECONDS.
+/// Seconds.
 pub(crate) const KICK_RISE: f32 = 0.03;
 pub(crate) const KICK_SECONDS: f32 = 0.2;
 
-/// A shake at its strongest, in degrees, and how long it lasts.
+/// Degrees.
 pub(crate) const SHAKE_DEG: f32 = 0.8;
 pub(crate) const SHAKE_SECONDS: f32 = 0.35;
 
-/// The shake's wobble per axis, in hertz — pitch, yaw, roll — and how much of it turns the view
-/// sideways.
+/// Hertz: pitch, yaw, roll.
 pub(crate) const SHAKE_HZ: Vec3 = Vec3::new(13.0, 9.0, 11.0);
 pub(crate) const SHAKE_YAW_SHARE: f32 = 0.4;
 
-/// How strong a shake each part of the sinking gives: a telegraph's, and a collapse's.
 pub(crate) const WARNING_SHAKE: f32 = 0.4;
 pub(crate) const COLLAPSE_SHAKE: f32 = 0.6;
 
@@ -34,7 +30,7 @@ pub(crate) const COLLAPSE_SHAKE: f32 = 0.6;
 pub struct ViewKick {
     comfort: f32,
 
-    /// Pitch, yaw and roll in radians at the running kick's peak.
+    /// Pitch, yaw and roll in radians at its peak.
     kick: Vec3,
     kick_age: f32,
     shake: f32,
@@ -64,13 +60,11 @@ impl ViewKick {
         self.comfort
     }
 
-    /// Scales every kick and shake from now on, one already running too.
+    /// Scales a kick or shake already running too.
     pub fn set_strength(&mut self, value: f32) {
         self.comfort = value.clamp(0.0, 1.0);
     }
 
-    /// Kicks for the shoves the seat looked out of landed or took on a tick, and for a body
-    /// bowling it over, as seen along its look yaw; and shakes for the sinking's events.
     /// Switching seats never kicks.
     pub fn follow(&mut self, snapshot: &Snapshot, events: &[SimEvent], seat: i32, yaw: f64) {
         for sim in events {
@@ -102,7 +96,7 @@ impl ViewKick {
                 && sim.target >= 0
                 && sim.target < count
             {
-                // Sent away from the body that ran into it (a crate, or a seat's Slide tackle).
+                // Sent away from what ran into it (a crate, or a seat's Slide tackle).
                 let pin = field(&seats[seat as usize], "pos").as_vec3();
                 let by = field(&seats[sim.target as usize], "pos").as_vec3();
                 self.take(SimMath::angle_difference(
@@ -113,9 +107,7 @@ impl ViewKick {
         }
     }
 
-    /// The sinking is felt before it is seen: a full shake as the iceberg strikes and a lurch
-    /// swings, a light one as a lurch is telegraphed, something bursts or strains, a lighter one
-    /// as a deck gives way, a funnel lands on a body or her hull parts.
+    /// The sinking is felt before it is seen.
     pub(crate) fn shake_for(&mut self, kind: EventKind) {
         match kind {
             EventKind::ShipLurching
@@ -131,13 +123,11 @@ impl ViewKick {
         }
     }
 
-    /// The shove landed: the view nods forward.
     pub(crate) fn land(&mut self) {
         self.start(Vec3::new(-LAND_DEG.to_radians(), 0.0, 0.0));
     }
 
-    /// Shoved so many radians round from where the eyes look, toward starboard: the view tips
-    /// that way. Sent forward tips the view down; sent to the right rolls it right.
+    /// `sent`: radians from the look toward starboard; the view tips that way.
     pub fn take(&mut self, sent: f64) {
         let tip = TAKE_DEG.to_radians();
         self.start(Vec3::new(
@@ -147,20 +137,18 @@ impl ViewKick {
         ));
     }
 
-    /// Shakes the view, 0…1: a stronger shake never lasts longer.
+    /// 0…1: a stronger shake never lasts longer.
     pub(crate) fn shake(&mut self, strength: f32) {
         self.shake = strength.clamp(0.0, 1.0);
         self.shake_age = 0.0;
     }
 
-    /// Moves the kick and the shake on by so many seconds.
     pub fn advance(&mut self, seconds: f32) {
         self.kick_age += seconds;
         self.shake_age += seconds;
     }
 
-    /// Pitch, yaw and roll in radians: zero once every kick and shake has run out, or with the
-    /// strength at 0.
+    /// Pitch, yaw and roll in radians (`eye::Eye::kicked` applies it).
     pub fn offset(&self) -> Vec3 {
         let mut total = self.kick * envelope(self.kick_age);
         if self.shake_age < SHAKE_SECONDS {
@@ -249,7 +237,6 @@ mod tests {
 
     #[test]
     fn taking_a_shove_tips_the_view_the_way_it_is_sent() {
-        // Shoved from behind, along the look: tipped forward, down.
         let snapshot0 = snapshot(&STILL);
         let mut kick = watching(0, &snapshot0);
         kick.follow(&snapshot0, &[shove(1, 0)], 0, 0.0);
@@ -257,7 +244,7 @@ mod tests {
         assert!((kick.offset().x + TAKE_DEG.to_radians()).abs() < 1e-6);
         assert!(kick.offset().z.abs() < 1e-6);
 
-        // Shoved toward starboard, a quarter turn round from the look: rolled that way.
+        // A quarter turn round from the look: rolled that way.
         let turned = snapshot(&[
             (SimVec3::ZERO, 0.0),
             (SimVec3::ZERO, std::f64::consts::FRAC_PI_2),
@@ -270,7 +257,7 @@ mod tests {
 
     #[test]
     fn being_bowled_over_tips_the_view_the_way_it_is_sent() {
-        // The body that ran into it stands aft of it: it is sent forward.
+        // What ran into it stands aft of it: sent forward.
         let snapshot = snapshot(&[(SimVec3::new(1.0, 0.0, 0.0), 0.0), (SimVec3::ZERO, 0.0)]);
         let mut kick = watching(0, &snapshot);
         let mut bowled = SimEvent::new(EventKind::Bowled, 10, 0);

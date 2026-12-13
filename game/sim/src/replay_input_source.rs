@@ -1,13 +1,10 @@
-//! Plays one seat back from an InputLog.
-//!
-//! Ported from the C# `ReplayInputSource.cs`.
+//! Plays one seat back from an InputLog (`ReplayInputSource.cs`).
 
 use crate::input_frame::InputFrame;
 use crate::input_log::InputLog;
 use crate::input_source::InputSource;
 use std::sync::Arc;
 
-/// Plays one seat back from an InputLog.
 #[derive(Clone, Debug)]
 pub struct ReplayInputSource {
     log: Arc<InputLog>,
@@ -22,7 +19,6 @@ impl ReplayInputSource {
         }
     }
 
-    /// The seat's frame the log holds for a tick (InputLog.Frame).
     pub fn next_frame(&self, tick: i32) -> Option<InputFrame> {
         self.log.frame(tick, self.seat)
     }

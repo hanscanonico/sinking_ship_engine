@@ -1,6 +1,4 @@
-//! Bots and bonuses, each behind its delayed view: below decks for one while its range and margin
-//! hold, a spare Double life as time in the sea, Sure footing's grip on a listing deck, and one
-//! knocked loose waited out or let be (ADR 0113).
+//! Bots and bonuses, each behind its delayed view (ADR 0113).
 
 use crate::common;
 
@@ -20,25 +18,21 @@ use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::surfaces::Surfaces;
 use sim::{InputFrame, MatchSim, ShipLayout, ShipProp, Ticks, Vec2, Vec3};
 
-/// Where on the steamer's main deck a bot sets out from: a walk of 13 m from her cabin corridor's
-/// bonus spot, down the stair aft of her deckhouse, every step of it 0.8 m or more above the sea
-/// while she floats as built.
+/// 13 m from her cabin corridor's spot, every step 0.8 m or more above the sea as built.
 fn main_deck() -> Vec3 {
     Vec3::new(-12.0, 0.0, 3.5)
 }
 
-/// Where the other two seats stand meanwhile, on her main deck well forward of the bot.
 fn aside() -> Vec3 {
     Vec3::new(4.0, 0.0, 4.2)
 }
 
-/// Where on the flat deck a bot stands a metre in from her starboard edge.
+/// A metre in from the flat deck's starboard edge.
 fn edge_by() -> Vec3 {
     Vec3::new(0.0, 0.0, 3.0)
 }
 
-/// The Titanic's bonus spot in a six-berth third-class room on her G deck, aft, 11 m under the
-/// middle of her steering gear room on the poop: where a bot there sets out from.
+/// The Titanic's spot in a G deck third-class room aft, 11 m under her steering gear room.
 fn g_deck_cabin() -> Vec3 {
     Vec3::new(-120.5531, -11.0, -0.7937)
 }
@@ -47,22 +41,16 @@ fn steering_gear() -> Vec3 {
     Vec3::new(-124.9063, 0.0, -0.0625)
 }
 
-/// The Titanic's bonus spot in a two-berth third-class room on her G deck, aft of O, through the
-/// passage that holds the foot of the stair down from F deck and, beside it, the head of the stair
-/// on down to her after hold (#491).
+/// Reached through the passage holding two stairs' heads and feet (#491).
 fn g_deck_two_berth() -> Vec3 {
     Vec3::new(-116.8438, -11.0, 0.0)
 }
 
-/// Where in the Titanic's second-class dining saloon on D deck a bot sets out from for the CO2
-/// evaporator room, two decks down, whose area runs past her cells at her shell.
 fn dining_saloon() -> Vec3 {
     Vec3::new(-70.54295, -3.1875, -8.19375)
 }
 
-/// The Titanic's firemen's passage on her tank top, forward of boiler room 6: its bonus spot, and
-/// a point just aft of the head of the manhole ladder down to No. 3 hold's double bottom, which
-/// opens in the middle of its floor from x 71.76 to 73.76, railed along its sides.
+/// The manhole in this passage's floor runs x 71.76 to 73.76, railed along its sides.
 fn firemens_passage() -> Vec3 {
     Vec3::new(85.6727, -18.1875, 0.2188)
 }
@@ -86,9 +74,6 @@ fn double_life_rules() -> BonusRules {
     matches::bonus_rules_of(600.0, 45.0, 0.0, None)
 }
 
-/// A match of three on the steamer, played with Double life and none of the plan's coming, sunk as
-/// a sinking has her — floating as built when none is given — seats 1 and 2 standing Aside: three
-/// in.
 fn steamer(sinking: Option<SinkScenario>) -> MatchSim {
     let calm = sinking.unwrap_or_else(sims::calm);
     let mut sim = sims::bonus_sim(
@@ -102,9 +87,7 @@ fn steamer(sinking: Option<SinkScenario>) -> MatchSim {
     sim
 }
 
-/// BelowDecks' hold drawn out to 75 m long, from far aft of the flat deck to her fore end, its
-/// bonus spot at its fore end: room enough to stand any tier's range off it. A bot in it has
-/// nowhere to go but the hold, its floor 1 m over the sea while she floats as built.
+/// BelowDecks' hold drawn out to 75 m, its spot at the fore end: room for any tier's range.
 fn long_hold() -> ShipLayout {
     let mut layout = sims::below_decks(1);
     layout.rooms[0].area = Rect2::new(Vec2::new(-60.0, -3.0), Vec2::new(75.0, 6.0));
@@ -114,9 +97,7 @@ fn long_hold() -> ShipLayout {
     layout
 }
 
-/// A match of three on `layout` (LongHold by default) with `rules` (Double life alone by default,
-/// nothing planned), the sea `sink` metres up her, a bonus of the rules' first kind at the hold's
-/// spot and the other seats out of sight and earshot on the deck over it.
+/// The other seats out of sight and earshot on the deck over the hold.
 fn in_the_hold(sink: f64, rules: Option<BonusRules>, layout: Option<ShipLayout>) -> MatchSim {
     let playing = rules.unwrap_or_else(double_life_rules);
     let sea = sinking::scenario_of(&[[0.0, sink, 0.0, 0.0]], 0.0);
@@ -132,16 +113,13 @@ fn in_the_hold(sink: f64, rules: Option<BonusRules>, layout: Option<ShipLayout>)
     sim
 }
 
-/// Bonus rules of Double life, kind 0, and Plain, kind 1 (TestData.PlainKind) — a kind no tier
-/// values — none of the plan's coming.
+/// Double life, kind 0, and Plain, kind 1, which no tier values (TestData.PlainKind).
 fn two_kinds() -> BonusRules {
     let kinds = vec![matches::double_life(), Arc::new(matches::plain_kind())];
     matches::bonus_rules_of(600.0, 45.0, 0.0, Some(kinds))
 }
 
-/// A ship's shipped sinking with no hit: as she floats before any, and so for good — no keyframes
-/// either, so no water in her where keyframes would read the sea. Nothing sinks: a match of one on
-/// it is over at once, and the tests here play three (an_unstruck_match_plays_on).
+/// No hit, so no water in her; a match of one would end at once (an_unstruck_match_plays_on).
 fn unstruck(scenario: &str) -> SinkScenario {
     let mut sinking = sinking::scenario(scenario);
     sinking.hit = None;
@@ -153,7 +131,6 @@ fn going(source: &BotInputSource) -> bool {
     source.brain.does == Intent::TakeBonus
 }
 
-/// A bot shown a sim's snapshot once.
 fn shown(sim: &mut MatchSim, profile: BotProfile) -> BotInputSource {
     let mut source = BotInputSource::new(0, Arc::new(profile), Arc::clone(&sim.config), None);
     let snapshot = sim.snapshot();
@@ -161,7 +138,7 @@ fn shown(sim: &mut MatchSim, profile: BotProfile) -> BotInputSource {
     source
 }
 
-/// Whether a profile's bot, seat 0 of a sim placed at a point, goes for a bonus at its first think.
+/// At its first think.
 fn goes(sim: &mut MatchSim, profile: BotProfile, at: Vec3) -> bool {
     sims::place(sim, 0, at, 0.0);
     let mut source = shown(sim, profile);
@@ -169,7 +146,6 @@ fn goes(sim: &mut MatchSim, profile: BotProfile, at: Vec3) -> bool {
     going(&source)
 }
 
-/// The index of a sim's bonus spot in the room of a name.
 fn spot_in(sim: &MatchSim, room: &str) -> i32 {
     let layout = &sim.config.ship;
     layout
@@ -179,7 +155,6 @@ fn spot_in(sim: &MatchSim, room: &str) -> i32 {
         .map_or(-1, |index| index as i32)
 }
 
-/// The index of a sim's bonus spot at a point.
 fn spot_at(sim: &MatchSim, point: Vec3) -> i32 {
     sim.config
         .ship
@@ -206,9 +181,7 @@ fn has_bonus(sim: &MatchSim) -> bool {
     !sim.state.seats[0].bonuses.is_empty()
 }
 
-/// A bot on the steamer's main deck goes down the stair to her cabin corridor for the Double life
-/// lying there — a room it cannot see into: the feed has told every player — and takes it with a
-/// Grab press, used up at once.
+/// A room it cannot see into: the feed has told every player.
 #[test]
 fn a_bot_goes_below_decks_for_a_bonus_and_takes_it() {
     let mut sim = steamer(None);
@@ -222,9 +195,6 @@ fn a_bot_goes_below_decks_for_a_bonus_and_takes_it() {
     assert!(duel.sim.state.bonuses.is_empty(), "gone from aboard");
 }
 
-/// A bot sets out for a bonus while its floor and every step of its way stand its margin above the
-/// water as it stands then, and gives it up once the water comes within that margin, its room
-/// still dry and the bonus still aboard.
 #[test]
 fn a_bot_gives_a_bonus_up_once_the_water_comes_within_its_margin() {
     let profile = tier("normal");
@@ -232,8 +202,7 @@ fn a_bot_gives_a_bonus_up_once_the_water_comes_within_its_margin() {
     let spot = spot_in(&probe, "cabin corridor");
     let floor = probe.pose().above_water(spot_point(&probe, spot));
 
-    // From 1 s to 1.5 s the sea comes up her to put the corridor's floor, the lowest of the way, a
-    // little within the bot's margin; then it stays.
+    // From 1 s to 1.5 s the sea rises to put the corridor's floor just within the margin.
     let rise = floor - (profile.bonus_margin_m - 0.05);
     let rows = [
         [0.0, 0.0, 0.0, 0.0],
@@ -269,7 +238,6 @@ fn a_bot_gives_a_bonus_up_once_the_water_comes_within_its_margin() {
     );
 }
 
-/// Steps a bot's match up to so many seconds, until it goes for a bonus; whether it did.
 fn sets_out(duel: &mut BotMatch, seconds: f64) -> bool {
     for _ in 0..Ticks::from_seconds(seconds) {
         duel.step();
@@ -281,9 +249,6 @@ fn sets_out(duel: &mut BotMatch, seconds: f64) -> bool {
     false
 }
 
-/// The lowest point of its way counts as the bonus's floor does: from her engine room, a bot leaves
-/// the Double life in her port side passage, 1.6 m up, once the sea puts the lower deck within its
-/// margin; with the lower deck clear, it goes.
 #[test]
 fn a_bot_heeds_the_lowest_point_of_its_way_to_a_bonus() {
     let mut profile = tier("normal");
@@ -307,9 +272,7 @@ fn a_bot_heeds_the_lowest_point_of_its_way_to_a_bonus() {
     }
 }
 
-/// Every room on its way counts by its floor's lowest corner: listed 4° to port, her engine room's
-/// port side is within the margin while its doorways stand clear, and the bot stays; upright, it
-/// goes.
+/// By its floor's lowest corner: listed 4° to port, the engine room's port side is within margin.
 #[test]
 fn a_bot_heeds_the_floor_of_every_room_on_its_way() {
     let mut profile = tier("normal");
@@ -331,9 +294,7 @@ fn a_bot_heeds_the_floor_of_every_room_on_its_way() {
     }
 }
 
-/// A dry room below the sea counts by the water in her, not by the sea outside: before any hit,
-/// each tier in her engine room goes down to the Double life in her stokehold, a metre below the
-/// sea, and takes it without turning back.
+/// It counts by the water in her, not by the sea outside.
 #[test]
 fn a_bot_goes_for_a_bonus_in_a_dry_room_below_the_sea() {
     let engine_room = Vec3::new(-1.675, -2.6, 0.0);
@@ -363,8 +324,7 @@ fn a_bot_goes_for_a_bonus_in_a_dry_room_below_the_sea() {
     assert!(took, "it went down and took it: at {:?}", duel.seat().pos);
 }
 
-/// The unstruck sinking these tests play on keeps a match of three going: their bots act in a
-/// match still running, not one over before they move.
+/// The tests here need their bots to act in a match still running.
 #[test]
 fn an_unstruck_match_plays_on() {
     for mut sim in [steamer(Some(unstruck("steamer_open_sea"))), titanic_dry()] {
@@ -376,8 +336,6 @@ fn an_unstruck_match_plays_on() {
     }
 }
 
-/// A match of three on the Titanic before any hit, played with Double life, none of the plan's
-/// coming.
 fn titanic_dry() -> MatchSim {
     sims::bonus_sim(
         Some(double_life_rules()),
@@ -387,9 +345,7 @@ fn titanic_dry() -> MatchSim {
     )
 }
 
-/// A bot's range grows with her hull (BotProfile.BonusRange): on the Titanic, a normal bot goes
-/// from her steering gear room to a Double life 11 m down on G deck, a 55 m walk past the
-/// steamer's 25 m range, and takes it.
+/// Range grows with her hull (BotProfile.BonusRange): a 55 m walk, past the steamer's 25 m.
 #[test]
 fn a_bot_on_the_titanic_goes_for_a_bonus_far_below_decks() {
     let mut sim = titanic_dry();
@@ -412,9 +368,7 @@ fn a_bot_on_the_titanic_goes_for_a_bonus_far_below_decks() {
     assert!(took, "it went down and took it: at {:?}", duel.seat().pos);
 }
 
-/// On the Titanic's G deck aft of O, the head of the stair down to her after hold stands between
-/// the bot and the passage's door aft: it goes round by the floor and takes the Double life beyond
-/// instead of pacing at the stair's foot.
+/// The head of the stair down to her after hold stands between it and the door.
 #[test]
 fn a_bot_on_the_titanic_goes_round_the_stairs_in_a_passage_for_a_bonus() {
     let mut sim = titanic_dry();
@@ -437,8 +391,6 @@ fn a_bot_on_the_titanic_goes_round_the_stairs_in_a_passage_for_a_bonus() {
     );
 }
 
-/// In the Titanic's firemen's passage a bot walks round the manhole's railed side by the floor
-/// (BotFloorWay) to the Double life forward of it, never down the ladder, and takes it.
 #[test]
 fn a_bot_walks_round_a_manhole_in_its_floor_to_a_bonus() {
     let mut sim = titanic_dry();
@@ -464,8 +416,7 @@ fn a_bot_walks_round_a_manhole_in_its_floor_to_a_bonus() {
     );
 }
 
-/// Seat 0's stick, walking it the way a walk points — its look along it — until it stands so far
-/// along that way; from then on its bot's (C#'s `Walked` source), the other seats idle.
+/// Seat 0 walked along `walk` until `past` along it, then handed to its bot (C#'s `Walked`).
 struct Walked {
     sim: MatchSim,
     bot: BotInputSource,
@@ -514,8 +465,7 @@ impl Walked {
     }
 }
 
-/// A bot walking along the hold 1.2 to 1.5 m to one side of the bonus turns in for it from just
-/// short of abreast and takes it at once, rather than circling it behind its lagging view.
+/// Rather than circling it behind its lagging view.
 #[test]
 fn a_bot_walking_past_a_bonus_turns_in_and_takes_it() {
     let mut layout = long_hold();
@@ -555,9 +505,7 @@ fn a_bot_walking_past_a_bonus_turns_in_and_takes_it() {
     }
 }
 
-/// A room's area runs to the middle of its walls, past her cells at the Titanic's shell: held dry,
-/// her CO2 evaporator room still reads clear of water where a body can stand, and a normal bot in
-/// her second-class dining saloon sets out for the Double life there.
+/// A room's area runs to the middle of its walls, past her cells at the shell.
 #[test]
 fn a_bot_reads_a_room_at_her_shell_by_where_a_body_stands() {
     let mut sim = titanic_dry();
@@ -601,9 +549,6 @@ fn a_bot_reads_a_room_at_her_shell_by_where_a_body_stands() {
     );
 }
 
-/// A room below the sea with water in it still counts by that water: struck, her stokehold takes
-/// the sea in from the first seconds, and with its water over its floor no tier sets out for the
-/// Double life lying there: each still keeps out of rising water.
 #[test]
 fn a_bot_keeps_out_of_a_room_below_the_sea_with_water_in_it() {
     let engine_room = Vec3::new(-1.675, -2.6, 0.0);
@@ -627,8 +572,6 @@ fn a_bot_keeps_out_of_a_room_below_the_sea_with_water_in_it() {
     }
 }
 
-/// A bot sees a bonus only as old as its view, reaction_ticks: one taken since is still aboard to
-/// it, and it goes on for it; once its view shows it gone, it lets it go.
 #[test]
 fn a_bot_sees_a_bonus_only_as_old_as_its_view() {
     let profile = tier("normal");
@@ -667,9 +610,7 @@ fn a_bot_sees_a_bonus_only_as_old_as_its_view() {
     );
 }
 
-/// A Grab press that reaches no bonus lets go of what the hands hold, so a bot holding a lifebuoy
-/// presses only once its view and its reckoning both have the bonus in reach; empty-handed, on its
-/// reckoning alone. Its view has it 1.35 m off, walking in fast enough to be in reach by now.
+/// A Grab press that reaches no bonus lets go of what the hands hold.
 #[test]
 fn a_bot_holding_a_ring_presses_for_a_bonus_only_once_its_view_has_it_in_reach() {
     let ring: ShipProp = deck::lifebuoy(Vec3::new(0.0, sims::HOLD_FLOOR, 0.0), -1);
@@ -693,8 +634,6 @@ fn a_bot_holding_a_ring_presses_for_a_bonus_only_once_its_view_has_it_in_reach()
     }
 }
 
-/// A bot drops its intent once the bonus it went for is gone, even with nothing else to score — a
-/// tier of the test's own that neither wanders, hunts nor lines up: it seeks high ground instead.
 #[test]
 fn a_bot_drops_a_bonus_gone_though_nothing_else_scores() {
     let mut profile = tier("normal");
@@ -716,9 +655,7 @@ fn a_bot_drops_a_bonus_gone_though_nothing_else_scores() {
     assert_eq!(duel.bot.brain.does, Intent::SeekHigh, "gone, it is dropped");
 }
 
-/// A bot going for a bonus keeps going for it through the thinks its view shows it in the air — a
-/// short drop on its way, off a stair's side or a deck's edge — and walks on: the bonus is still
-/// there (#596).
+/// A short drop on its way, off a stair's side or a deck's edge (#596).
 #[test]
 fn a_bot_keeps_its_bonus_through_a_think_that_sees_it_in_the_air() {
     let profile = tier("normal");
@@ -729,7 +666,6 @@ fn a_bot_keeps_its_bonus_through_a_think_that_sees_it_in_the_air() {
     for tick in 0..ticks {
         let mut seen: Snapshot = (*sim.snapshot()).clone();
         if tick > 0 {
-            // From its first think on, its view shows it in the air.
             let mut seats = (*snapshots::seats(&seen)).clone();
             let mut me: Snapshot = (*seats[0]).clone();
             me.insert("state".into(), SnapValue::Int(PlayerBody::Airborne as i32));
@@ -749,8 +685,6 @@ fn a_bot_keeps_its_bonus_through_a_think_that_sees_it_in_the_air() {
     }
 }
 
-/// Each tier goes for a bonus only while the floor it lies on stands the tier's own margin over the
-/// water: a little more, it goes; a little less, it does not.
 #[test]
 fn each_tier_goes_only_while_its_margin_holds() {
     let near = Vec3::new(11.0, sims::HOLD_FLOOR, 0.0);
@@ -774,8 +708,6 @@ fn each_tier_goes_only_while_its_margin_holds() {
     }
 }
 
-/// Each tier goes for a bonus only within its own range: a walk of nine tenths of it, it goes; half
-/// a metre past it, it does not. The hold lifted a metre clear of every margin.
 #[test]
 fn each_tier_goes_only_within_its_range() {
     for name in tiers() {
@@ -803,9 +735,7 @@ fn worth(
     ]
 }
 
-/// A bot's bonuses add up, any number of them, so it goes for one of any kind worth something to
-/// it — beside those it has, one more of a kind it has one of, or three. Its tier here values Plain
-/// at half what it values Double life; the shipped tier, leaving Plain out, never goes for one.
+/// Bonuses add up, so one more of a kind it holds is still worth something.
 #[test]
 fn a_bot_goes_for_one_more_of_a_kind_it_has() {
     let rules = two_kinds();
@@ -813,7 +743,7 @@ fn a_bot_goes_for_one_more_of_a_kind_it_has() {
     profile.bonus_worth = worth(&rules, 1.0, 0.5);
     let near = Vec3::new(11.0, sims::HOLD_FLOOR, 0.0);
 
-    // Its own bonuses, the kind aboard — 0 Double life, 1 Plain — and whether it goes.
+    // Its own bonuses, the kind aboard (0 Double life, 1 Plain), whether it goes.
     let cases: [(&[i32], i32, bool); 7] = [
         (&[], 1, true),
         (&[1], 0, true),
@@ -842,9 +772,6 @@ fn a_bot_goes_for_one_more_of_a_kind_it_has() {
     );
 }
 
-/// A bot weighs a bonus's worth against the walk to it: of a Plain at its feet and a Double life it
-/// values more, it goes for the Double life a short walk off, and for the Plain once the Double
-/// life lies near the end of its range.
 #[test]
 fn a_bot_weighs_a_bonus_against_the_walk_to_it() {
     let rules = two_kinds();
@@ -852,8 +779,7 @@ fn a_bot_weighs_a_bonus_against_the_walk_to_it() {
     profile.bonus_worth = worth(&rules, 1.0, 0.6);
     profile.bonus_range_m = 25.0;
 
-    // How far fore of the bot the Double life lies, and which way it walks: fore, or aft for the
-    // Plain a metre aft of it.
+    // The Double life's distance fore, and its way: fore, or aft for the Plain a metre aft.
     for (off, way) in [(5.0, 1), (24.0, -1)] {
         let mut layout = long_hold();
         let bot_at = Vec3::new(14.0 - off, sims::HOLD_FLOOR, 0.0);
@@ -878,7 +804,6 @@ fn a_bot_weighs_a_bonus_against_the_walk_to_it() {
     }
 }
 
-/// Each Double life a bot has adds a whole meter of cold its swim counts on.
 #[test]
 fn each_spare_meter_counts() {
     let rules = double_life_rules();
@@ -899,9 +824,7 @@ fn each_spare_meter_counts() {
     }
 }
 
-/// A swimmer with Double life swims for a way out it could not reach on its one meter: its spare is
-/// a whole meter more of cold (MatchVerdict.ColdLeft), which its swim counts on; without one,
-/// nothing it could reach in time.
+/// Its spare is a whole meter more of cold (MatchVerdict.ColdLeft).
 #[test]
 fn a_swimmer_with_a_spare_meter_swims_for_a_way_out_only_it_can_reach() {
     let rules = deck::rules();
@@ -928,9 +851,7 @@ fn a_swimmer_with_a_spare_meter_swims_for_a_way_out_only_it_can_reach() {
     }
 }
 
-/// A swimmer with Strong arms swims for a way out only its own reach gets to (#316): a deck edge a
-/// hair under that reach out of the sea — past the brawl rules' — which its swim reads off its
-/// seat's rules; without them, nothing it could climb onto.
+/// Its swim reads the reach off its seat's rules, not the brawl rules (#316).
 #[test]
 fn a_swimmer_with_strong_arms_swims_for_a_way_out_only_it_can_reach() {
     let layout = sims::low_deck(matches::strong_arms().climb_reach - 0.05);
@@ -952,9 +873,7 @@ fn a_swimmer_with_strong_arms_swims_for_a_way_out_only_it_can_reach() {
     }
 }
 
-/// A match of one on the flat deck with its railings taken away (TestData.OpenDeck), lifted clear
-/// of the sea and held at so many degrees of list, starboard down, played with Sure footing: the
-/// bot standing at EdgeBy, with one when sure says so.
+/// The flat deck without railings (TestData.OpenDeck), clear of the sea, listed starboard down.
 fn listing_alone(heel_deg: f64, sure: bool) -> MatchSim {
     let mut open = deck::layout("flat_deck");
     open.railings = Vec::new();
@@ -964,9 +883,7 @@ fn listing_alone(heel_deg: f64, sure: bool) -> MatchSim {
     sim
 }
 
-/// A bot with Sure footing reads its own grip angle (BotFooting.Slides): on a deck listing past
-/// the brawl rules' grip angle and under its kind's, a metre from the low edge, it holds its
-/// ground where a bot without flees up the slope, and catches itself if the deck slides it.
+/// It reads its own grip angle, not the brawl rules' (BotFooting.Slides).
 #[test]
 fn a_sure_footed_bot_holds_its_ground_on_a_deck_it_can_stand_on() {
     let heel = matches::sure_footing().grip_angle_deg - 2.0;
@@ -977,7 +894,6 @@ fn a_sure_footed_bot_holds_its_ground_on_a_deck_it_can_stand_on() {
         let mut duel = BotMatch::new(sim, Arc::new(tier("normal")));
         let mut recovered = false;
 
-        // How far up the slope it got, and how far down it came once out of its margin.
         let mut highest = f64::INFINITY;
         let mut slid_to = f64::NEG_INFINITY;
         for _ in 0..2 * Ticks::RATE {
@@ -1010,9 +926,7 @@ fn a_sure_footed_bot_holds_its_ground_on_a_deck_it_can_stand_on() {
     }
 }
 
-/// A bot with Sure footing on a deck it can walk but not grip keeps walking up out of the slide's
-/// reach rather than stand idle where the deck takes it back over the edge: listed 40°, a metre
-/// from her open low edge, alone, for four seconds.
+/// Standing idle there, the deck would slide it back over the edge.
 #[test]
 fn a_sure_footed_bot_stays_aboard_a_deck_it_can_walk_but_not_grip() {
     let sure_footing = matches::sure_footing();
@@ -1030,8 +944,7 @@ fn a_sure_footed_bot_stays_aboard_a_deck_it_can_walk_but_not_grip() {
     }
 }
 
-/// A swimming bot swims for a bonus afloat within its tier's swim range before it makes for her
-/// (ADR 0105), and presses Grab once a press would take it; past that range, it makes for her.
+/// ADR 0105.
 #[test]
 fn a_swimming_bot_swims_for_a_bonus_afloat_and_takes_it() {
     let profile = tier("normal");
@@ -1077,14 +990,12 @@ fn a_swimming_bot_swims_for_a_bonus_afloat_and_takes_it() {
     assert_ne!(frame.buttons & InputFrame::GRAB, 0, "in reach: a press");
 }
 
-/// Double life, kind 0, and Finder, kind 1, none of the plan's coming.
 fn with_finder() -> BonusRules {
     let kinds = vec![matches::double_life(), matches::bonus_kind_named("finder")];
     matches::bonus_rules_of(600.0, 45.0, 0.0, Some(kinds))
 }
 
-/// Holding a Finder, each tier goes for a bonus half a metre past its own range, which it lets
-/// be without one: a Finder widens it by the tier's finder share (ADR 0111).
+/// A Finder widens the range by the tier's finder share (ADR 0111).
 #[test]
 fn a_bot_holding_a_finder_goes_farther_for_a_bonus() {
     for name in tiers() {
@@ -1104,8 +1015,7 @@ fn a_bot_holding_a_finder_goes_farther_for_a_bonus() {
     }
 }
 
-/// A swimmer holding a Finder swims for a bonus afloat past its tier's swim range (a Double life
-/// held besides, so its cold lasts the swim there).
+/// A Double life held besides, so its cold lasts the swim there.
 #[test]
 fn a_swimmer_holding_a_finder_swims_farther_for_a_bonus_afloat() {
     let profile = tier("normal");
@@ -1137,8 +1047,7 @@ fn a_swimmer_holding_a_finder_swims_farther_for_a_bonus_afloat() {
     }
 }
 
-/// Double life alone, a bonus knocked loose settling a second and the seat it was knocked from
-/// and its shover waiting three (ADR 0113).
+/// A bonus knocked loose settles 1 s; its loser and knocker wait 3 s (ADR 0113).
 fn settling() -> BonusRules {
     BonusRules {
         loose_settle: 1.0,
@@ -1148,8 +1057,6 @@ fn settling() -> BonusRules {
     }
 }
 
-/// In the hold, a Double life knocked loose this tick from `loser` by `knocker`, lying 2 m before
-/// the bot.
 fn knocked_before_it(loser: i32, knocker: i32) -> BotMatch {
     let mut sim = in_the_hold(0.0, Some(settling()), None);
     sim.state.bonuses.clear();
@@ -1164,8 +1071,7 @@ fn knocked_before_it(loser: i32, knocker: i32) -> BotMatch {
     BotMatch::new(sim, Arc::new(tier("normal")))
 }
 
-/// Steps a bot's match until `seconds` have passed or the bot holds a bonus: the tick it took
-/// one, or None; and whether it pressed Grab before `open`.
+/// The tick it took one, and whether it pressed Grab before `open`.
 fn took_by(duel: &mut BotMatch, seconds: f64, open: i32) -> (Option<i32>, bool) {
     let mut early = false;
     let end = duel.sim.state.tick + Ticks::from_seconds(seconds);
@@ -1187,8 +1093,6 @@ fn took_by(duel: &mut BotMatch, seconds: f64, open: i32) -> (Option<i32>, bool) 
     (None, early)
 }
 
-/// A bot goes for a bonus knocked loose by others while it settles, presses no Grab till it has,
-/// and takes it once it has (ADR 0113).
 #[test]
 fn a_bot_closes_in_on_a_bonus_knocked_loose_and_takes_it_once_settled() {
     let mut duel = knocked_before_it(1, 2);
@@ -1204,8 +1108,6 @@ fn a_bot_closes_in_on_a_bonus_knocked_loose_and_takes_it_once_settled() {
     );
 }
 
-/// A bot a bonus was knocked from, or whose shove knocked it loose, lets it lie while its own
-/// wait is far longer than its walk to it, and takes it once that wait is over (ADR 0113).
 #[test]
 fn a_bot_lets_a_bonus_it_lost_or_knocked_loose_lie_out_its_wait() {
     for (loser, knocker) in [(0, 1), (1, 0)] {
@@ -1223,8 +1125,7 @@ fn a_bot_lets_a_bonus_it_lost_or_knocked_loose_lie_out_its_wait() {
     }
 }
 
-/// A bot that gets no nearer a bonus for `bonus_give_up_s` — held back, shoved off it, or with
-/// no way round to it — lets it be for `bonus_forsake_s`, then goes for it again (ADR 0113).
+/// No nearer for `bonus_give_up_s`, it lets it be for `bonus_forsake_s` (ADR 0113).
 #[test]
 fn a_bot_held_off_a_bonus_lets_it_be_a_while() {
     let profile = tier("normal");

@@ -1,6 +1,4 @@
-//! Her lids: her open decks and a ship under sail's waist kept from the drawn sea while clear
-//! of it, and her shell closed over at her sheer; held on each lid's corners and whether it
-//! shows where her node stands.
+//! Her lids: what keeps the drawn sea off her open decks and waist while they are clear of it.
 
 use crate::common;
 
@@ -37,8 +35,7 @@ fn her_open_decks_are_lidded_and_no_room_is() {
     }
 }
 
-/// Every lid is the one square set over its tile and stretched to it (deck_lids::square): its
-/// corners, where it is drawn, are its tile's, and it faces her up.
+/// Every lid is the one square (deck_lids::square) stretched to its tile.
 #[test]
 fn each_lid_is_drawn_over_its_tile_facing_up() {
     let (corners, triangles) = deck_lids::square();
@@ -93,14 +90,12 @@ fn her_waist_is_lidded_while_her_bulwark_stands_over_the_sea() {
     let lids = waist_lids::lids(&shell);
     assert!(lids.len() > 4, "a lid each half over her waist");
 
-    // Afloat as built, her waist's bulwark (her main deck's sheer at 0, the sea's face under
-    // her waterline) stands over the sea: every lid shown.
+    // Her main deck's sheer at 0, the sea's face under her waterline.
     let afloat = Vec3::new(0.0, 1.5, 0.0);
     assert!(lids
         .iter()
         .all(|lid| waist_lids::shown(lid, |p| p + afloat)));
 
-    // Sunk till her bulwark is under the sea: none.
     let sunk = Vec3::new(0.0, -2.0, 0.0);
     assert!(lids.iter().all(|lid| !waist_lids::shown(lid, |p| p + sunk)));
 }
@@ -113,7 +108,6 @@ fn a_steamer_has_none() {
     }
 }
 
-/// Her open faces' deck planks, as triangles.
 fn planks(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[Vec3; 3]> {
     let mut open = MeshBuilder::new(PAINTS);
     ship_drawing::body(layout, &mut open, BodyScope::NO_KIT, None, None, None, None);
@@ -124,7 +118,7 @@ fn planks(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[Vec3; 3
         .collect()
 }
 
-/// The height of a triangle over a point of her plane (x and z), if it lies over it.
+/// The triangle's height over the point's x and z, if it lies over it.
 fn over(point: Vec3, [a, b, c]: [Vec3; 3]) -> Option<f32> {
     let d = ((b.z - c.z) * (a.x - c.x)) + ((c.x - b.x) * (a.z - c.z));
     if d.abs() < 1e-9 {
@@ -141,9 +135,7 @@ fn over(point: Vec3, [a, b, c]: [Vec3; 3]) -> Option<f32> {
     Some((u * a.y) + (v * b.y) + (w * c.y))
 }
 
-/// Over every place a body is put down on her open decks, nothing is drawn facing up within a
-/// body's height that her data does not have there: a lid at her sheer over a low working deck
-/// would cut every brawler on it at the chest.
+/// A lid at her sheer over a low working deck would cut every brawler on it at the chest.
 #[test]
 fn no_deck_is_drawn_over_her_open_decks_at_a_bodys_height() {
     for name in ["trawler", "tug", "steamer"] {
@@ -185,8 +177,7 @@ fn no_deck_is_drawn_over_her_open_decks_at_a_bodys_height() {
     }
 }
 
-/// Her body as the game draws it (her stairs, boats and vents left to the kit), open and indoor
-/// alike: its level faces a metre or more across both ways, as triangles.
+/// Her body's level faces a metre or more across both ways, drawn as the game draws her.
 fn level_sheets(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[Vec3; 3]> {
     let says = KitSays::of(Some(&EveryPart));
     let furnished = says.furnished(layout);
@@ -214,9 +205,7 @@ fn level_sheets(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[V
     sheets
 }
 
-/// No sheet but a deck (a lid at her sheer) lies within a bulwark's height over a deck of hers:
-/// at a barque's forecastle break a lid at her waist's sheer ran across the step, a floor at
-/// chest height over her main deck, through her forecastle's front wall and door.
+/// A barque's waist lid once ran across her forecastle break, chest high over her main deck.
 #[test]
 fn no_lid_is_drawn_within_a_bulwark_over_a_deck() {
     for name in common::FLEET {
@@ -252,9 +241,7 @@ fn no_lid_is_drawn_within_a_bulwark_over_a_deck() {
     }
 }
 
-/// Her forecastle deck ends at its wall short of her next section, and from there to the stem
-/// her lid closes her at her sheer: no slot is left open between them, down into her bow,
-/// black at the foot of the wall.
+/// No black slot down into her bow between her forecastle deck's end and her lid at her sheer.
 #[test]
 fn no_slot_opens_between_her_forecastle_and_her_bow() {
     let layout = common::ship("steamer");

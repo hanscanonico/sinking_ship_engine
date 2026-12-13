@@ -1,6 +1,4 @@
-//! Movement and Hazards held to the Godot game's (`tests/golden/movement.txt`, from the C#
-//! `MovementGoldenTests` by `tools/cs_goldens.py`): forty seeded 60-tick episodes on the heeling
-//! steamer. After a tick within a 32-bit float's rounding (FIRST_NEAR); later, strays to TOLD.
+//! The C# `MovementGoldenTests` (`tests/golden/movement.txt`, by `tools/cs_goldens.py`).
 
 use crate::common;
 
@@ -35,14 +33,13 @@ const TICKS: i32 = 60;
 const APART: i32 = 450;
 const SEED: i64 = 20;
 
-/// How near Godot's a point or a speed is held after one tick, in metres and metres a second.
+/// After one tick, in m and m/s: within a 32-bit float's rounding.
 const FIRST_NEAR: f64 = 2e-6;
 
-/// How near a seat or a prop still with Godot's is to it, after the later ticks.
+/// For a seat or prop still with Godot's, after the later ticks.
 const NEAR: f64 = 2e-5;
 
-/// The ticks of an episode Godot printed, and how many seats and props of all its episodes may
-/// be off Godot's after each.
+/// (printed tick, seats and props of all episodes that may be off Godot's after it).
 const TOLD: [(i32, i32); 4] = [(0, 0), (9, 4), (29, 14), (59, 28)];
 
 type Printed = IndexMap<String, Vec<String>>;
@@ -51,7 +48,7 @@ fn scenario() -> sim::sink_scenario::SinkScenario {
     sims::scenario_of(&[[0.0, 0.0, 0.0, 0.0], [600.0, 2.0, 6.0, 30.0]], 0.0)
 }
 
-/// What Godot printed, a line's words by its kind, episode, tick or seat, and index.
+/// A line's words by its kind, episode, tick or seat, and index.
 fn printed() -> Printed {
     let mut printed = IndexMap::new();
     for line in golden_text::lines("movement") {
@@ -282,9 +279,7 @@ fn run_episode(episode: i32, rng: &mut SimRng, printed: &Printed, tally: &mut Ta
     }
 }
 
-/// Every seat and prop of a state against Godot's after the same tick: one with Godot's (body,
-/// surface, stagger the same, point and speed near) adds its distance to the farthest yet;
-/// another is counted and named. After the first tick, events and broken railings too.
+/// One with Godot's (same body, surface, stagger) adds its distance; another is counted and named.
 fn hold(
     episode: i32,
     at: i32,

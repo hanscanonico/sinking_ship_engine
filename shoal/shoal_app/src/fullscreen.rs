@@ -3,9 +3,7 @@
 use winit::monitor::{MonitorHandle, VideoModeHandle};
 use winit::window::{Fullscreen, Window};
 
-/// The monitor's own mode for `window`: the video mode of the monitor it is on (else the
-/// primary) at that monitor's size, the fastest refresh and deepest colour of those, as
-/// [`exclusive_mode`] picks it. Borderless on that monitor where it lists no mode.
+/// On the monitor it is on (else the primary); borderless there where it lists no mode.
 pub fn exclusive(window: &Window) -> Fullscreen {
     let monitor = window
         .current_monitor()
@@ -16,9 +14,7 @@ pub fn exclusive(window: &Window) -> Fullscreen {
     }
 }
 
-/// A monitor's mode for the whole screen: of its video modes at its size (the desktop's, so
-/// nothing is stretched), the fastest refresh, then the deepest colour; any of its largest
-/// where none is at its size.
+/// At the desktop's size, so nothing is stretched (else its largest), then fastest, deepest.
 pub fn exclusive_mode(monitor: &MonitorHandle) -> Option<VideoModeHandle> {
     let size = monitor.size();
     let modes: Vec<VideoModeHandle> = monitor.video_modes().collect();
@@ -34,7 +30,7 @@ pub fn exclusive_mode(monitor: &MonitorHandle) -> Option<VideoModeHandle> {
     pick(modes, rank)
 }
 
-/// The best of some by a rank: the highest, the first of equals.
+/// The first of equals.
 fn pick<T, K: Ord>(items: impl IntoIterator<Item = T>, rank: impl Fn(&T) -> K) -> Option<T> {
     let mut best: Option<(K, T)> = None;
     for item in items {

@@ -1,5 +1,4 @@
-//! The frame builder: [`UiContext`] keeps what lives between frames (fonts, glyph atlas,
-//! widget memory); [`Ui`] is one frame's drawing, in logical pixels.
+//! [`UiContext`] lives between frames; [`Ui`] is one frame's drawing, in logical pixels.
 
 use glam::Vec2;
 
@@ -10,7 +9,7 @@ use crate::glyphs::{Effect, GlyphCache, GlyphKey, SUBPIXEL_STEPS};
 use crate::text::{self, TextLayout, TextStyle, VAlign};
 use crate::widgets::{Input, WidgetMemory};
 
-/// Default glyph atlas: starts at 1024², doubles up to 4096² before it evicts.
+/// Doubles up to ATLAS_MAX_SIZE before it evicts.
 pub const ATLAS_SIZE: u32 = 1024;
 pub const ATLAS_MAX_SIZE: u32 = 4096;
 
@@ -33,7 +32,7 @@ impl UiContext {
         }
     }
 
-    /// Start a frame `size` physical pixels big at `scale` physical pixels per logical one.
+    /// `size` in physical pixels, `scale` physical pixels per logical one.
     pub fn begin(&mut self, size: [u32; 2], scale: f32, input: Input) -> Ui<'_> {
         self.glyphs.atlas.next_frame();
         let (pressed, released) = self.mem.begin(&input);
@@ -50,17 +49,15 @@ impl UiContext {
         }
     }
 
-    /// Lay text out without drawing it.
     pub fn layout(&mut self, text: &str, style: &TextStyle, max_width: Option<f32>) -> TextLayout {
         text::layout(&mut self.fonts, text, style, max_width)
     }
 
-    /// The size text takes, wrapped to `max_width` when given.
     pub fn measure(&mut self, text: &str, style: &TextStyle, max_width: Option<f32>) -> Vec2 {
         self.layout(text, style, max_width).size()
     }
 
-    /// How many glyph rasterizations (sizes, sub-pixel offsets and effects) are cached.
+    /// Rasterizations: each size, sub-pixel offset and effect counts.
     pub fn cached_glyphs(&self) -> usize {
         self.glyphs.len()
     }
@@ -73,9 +70,7 @@ impl UiContext {
         &mut self.glyphs.atlas
     }
 
-    /// What the last frame said and where to press it, in logical pixels: each text with the
-    /// smallest widget's rect spanning it end to end at mid-height (else its own box) and
-    /// whether one does; a long line merely under a button's middle is not the button's.
+    /// A text's widget spans it end to end: a long line merely under a button is not the button's.
     pub fn labels(&self) -> Vec<Label> {
         // Text a pixel or two wider than its button, from the glyphs' side bearings, is its.
         const SLACK: f32 = 2.0;
@@ -102,23 +97,20 @@ impl UiContext {
             .collect()
     }
 
-    /// Which widget has keyboard focus.
     pub fn focused(&self) -> Option<crate::widgets::Id> {
         self.mem.focused
     }
 
-    /// The focusable widget the pointer was over in the frame last built, if any.
+    /// In the frame last built.
     pub fn hovered(&self) -> Option<crate::widgets::Id> {
         self.mem.hovered
     }
 
-    /// Give keyboard focus to a widget (e.g. the first button when a menu opens).
     pub fn set_focus(&mut self, id: Option<crate::widgets::Id>) {
         self.mem.focused = id;
     }
 }
 
-/// A text the UI drew and where it can be pressed ([`UiContext::labels`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Label {
     pub text: String,
@@ -138,7 +130,6 @@ pub struct Ui<'a> {
 }
 
 impl<'a> Ui<'a> {
-    /// The screen in logical pixels.
     pub fn screen(&self) -> Rect {
         Rect::new(0.0, 0.0, self.size.x, self.size.y)
     }
@@ -159,14 +150,11 @@ impl<'a> Ui<'a> {
         self.ctx
     }
 
-    // ---- layers and clipping ----
-
-    /// Draw into layer `z` from now on; higher layers are drawn over lower ones.
+    /// Higher layers are drawn over lower ones.
     pub fn set_layer(&mut self, z: i32) {
         self.painter.set_layer(z);
     }
 
-    /// Run `f` drawing into layer `z`, then return to the current layer.
     pub fn layer<R>(&mut self, z: i32, f: impl FnOnce(&mut Self) -> R) -> R {
         let old = self.painter.layer();
         self.painter.set_layer(z);
@@ -175,8 +163,7 @@ impl<'a> Ui<'a> {
         r
     }
 
-    /// Clip everything drawn until the matching [`Ui::pop_clip`] to `rect` (within the
-    /// current clip).
+    /// Within the current clip.
     pub fn push_clip(&mut self, rect: Rect) {
         let s = self.scale;
         let c = self.painter.clip;
@@ -202,16 +189,12 @@ impl<'a> Ui<'a> {
         r
     }
 
-    /// The current clip in logical pixels.
     pub fn clip_rect(&self) -> Rect {
         let c = self.painter.clip;
         let s = self.scale;
         Rect::new(c[0] / s, c[1] / s, (c[2] - c[0]) / s, (c[3] - c[1]) / s)
     }
 
-    // ---- shapes ----
-
-    /// A filled rectangle with rounded corners (`radius` 0 for square).
     pub fn rect(&mut self, rect: Rect, color: Color, radius: f32) {
         let s = self.scale;
         self.painter.shape(
@@ -227,7 +210,7 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// A border `width` thick inside `rect`'s edge.
+    /// Inside `rect`'s edge.
     pub fn rect_border(&mut self, rect: Rect, color: Color, radius: f32, width: f32) {
         if width <= 0.0 {
             return;
@@ -246,7 +229,6 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// A box with a fill and a border, as a stylesheet's background and border.
     pub fn panel(
         &mut self,
         rect: Rect,
@@ -267,7 +249,7 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// A circle's outline, `width` thick, centred on `radius`.
+    /// Centred on `radius`.
     pub fn ring(&mut self, center: Vec2, radius: f32, width: f32, color: Color) {
         let outer = radius + width * 0.5;
         self.rect_border(
@@ -278,7 +260,7 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// A line with round caps.
+    /// Round caps.
     pub fn line(&mut self, a: Vec2, b: Vec2, width: f32, color: Color) {
         let s = self.scale;
         let (a, b) = (a * s, b * s);
@@ -299,7 +281,6 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// Joined round-capped segments; `closed` joins the last point to the first.
     pub fn polyline(&mut self, points: &[Vec2], width: f32, color: Color, closed: bool) {
         for w in points.windows(2) {
             self.line(w[0], w[1], width, color);
@@ -309,10 +290,7 @@ impl<'a> Ui<'a> {
         }
     }
 
-    // ---- images ----
-
-    /// An image stretched over `rect`; `uv` is (u0, v0, u1, v1) of the image, `tint`
-    /// multiplies it.
+    /// `uv` is (u0, v0, u1, v1); `tint` multiplies.
     pub fn image(&mut self, rect: Rect, image: ImageId, uv: [f32; 4], tint: Color) {
         self.image_rounded(rect, image, uv, tint, 0.0);
     }
@@ -339,9 +317,7 @@ impl<'a> Ui<'a> {
         );
     }
 
-    /// A nine-slice: the image's corners (`border` = left, top, right, bottom in image
-    /// pixels, drawn `border_scale` logical pixels per image pixel) keep their size, its
-    /// edges stretch one way and its middle both.
+    /// `border` left, top, right, bottom in image pixels; `border_scale` logical per image pixel.
     pub fn nine_slice(
         &mut self,
         rect: Rect,
@@ -373,8 +349,6 @@ impl<'a> Ui<'a> {
         }
     }
 
-    // ---- text ----
-
     pub fn layout(&mut self, text: &str, style: &TextStyle, max_width: Option<f32>) -> TextLayout {
         self.ctx.layout(text, style, max_width)
     }
@@ -383,8 +357,7 @@ impl<'a> Ui<'a> {
         self.ctx.measure(text, style, max_width)
     }
 
-    /// Text with its layout box's top-left at `pos`, unwrapped (lines break at `\n` only).
-    /// Returns the box.
+    /// Unwrapped: lines break at `\n` only.
     pub fn text(&mut self, pos: Vec2, text: &str, style: &TextStyle) -> Rect {
         let lay = self.ctx.layout(text, style, None);
         self.draw_layout(pos, &lay, style);
@@ -393,8 +366,7 @@ impl<'a> Ui<'a> {
         rect
     }
 
-    /// Text wrapped to `rect`'s width, aligned in it by the style (horizontally) and
-    /// `valign`. Returns the layout.
+    /// Wrapped to `rect`'s width; aligned across by the style.
     pub fn text_in(
         &mut self,
         rect: Rect,
@@ -416,8 +388,7 @@ impl<'a> Ui<'a> {
         lay
     }
 
-    /// Draw a layout with its box's top-left at `origin`: shadow, then outline, then fill,
-    /// each pass under the next across the whole string.
+    /// Each pass (shadow, outline, fill) under the next across the whole string.
     pub fn draw_layout(&mut self, origin: Vec2, lay: &TextLayout, style: &TextStyle) {
         let s = self.scale;
         if let Some(sh) = style.shadow {
@@ -497,7 +468,6 @@ impl<'a> Ui<'a> {
         }
     }
 
-    /// End the frame: the draw list for the GPU.
     pub fn finish(self) -> DrawList {
         self.ctx.mem.end(&self.input, self.pressed, self.released);
         self.painter.finish()

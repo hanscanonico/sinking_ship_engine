@@ -1,6 +1,4 @@
-//! Where the walk graph's portals stand, so a route goes only where a body could get through: a
-//! route through anywhere else walks a bot into it for good, so the graph leaves it out. Asked of
-//! Surfaces once, as the graph is built, before any crate or broken railing is honoured.
+//! Where a body gets through, so the walk graph routes no bot into a wall; asked once, at build.
 
 use crate::ai::bot_floor_way::BotFloorWay;
 use crate::brawl_rules::BrawlRules;
@@ -17,31 +15,27 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A doorway is crossed where a snug body stands on its floor a body's depth inside, on the side
-/// it comes from, and walks straight out as deep past the line; a flight where nothing takes a
-/// body off it, no solid stands in its run, and it has the headroom to crawl.
 pub struct WayThrough;
 
 impl WayThrough {
-    /// How far apart along a flight's middle, and across a doorway, a body is tried, in metres.
+    /// Metres between tries along a flight and across a doorway.
     pub const STRIDE: f64 = 0.125;
 
-    /// How far apart across a doorway a body is tried again where no body got through it every Stride: a way through can lie between them (No. 1 hold's join on the orlop, #514).
+    /// Retried where no Stride got through: a way can lie between (No. 1 hold on the orlop, #514).
     pub const FINE: f64 = 0.03125;
 
-    /// How much higher than the flight another flight must stand over a point of it to take a body off it there: two flights meeting end to end at one height do not.
+    /// So two flights meeting end to end at one height do not take a body off each other.
     pub const OVER: f64 = 0.01;
 
-    /// How far a contact's normal may turn against a body's way through a doorway, as a cosine, before it pushes the body back: a jamb's, square across the way, does not.
+    /// Cosine past which a contact pushes back; a jamb, square across the way, does not.
     pub const BACK: f64 = 0.5;
 
-    /// How much of a body's radius round its feet a flight's middle is looked at by for a solid standing in its run (SolidIn), as BotFooting.Walled looks: the sides of a ladder's well a body's width wide stand clear of it.
+    /// Of a body's radius, as BotFooting.Walled: a ladder's well a body wide stands clear.
     pub const INSIDE: f64 = 0.1;
 
-    /// How far on the room's side of a doorway's line a body standing on it is read: the floor there is the room's, not one that begins at the line.
+    /// Read on the room's side of the line: the floor there is the room's, not the next one's.
     pub const HAIR: f64 = 0.001;
 
-    /// Whether a body could walk a layout's ramp from end to end along its middle (FlightFault), its feet standing in nothing anywhere along it (SolidIn).
     pub fn flight(
         surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,
@@ -52,8 +46,7 @@ impl WayThrough {
             && Self::solid_in(surfaces, rules, layout, index) == Vec3::INF
     }
 
-    /// The first point along a ramp's middle, every Stride, where a body's feet would stand inside
-    /// something that holds it back (Surfaces.ObstacleContacts); Vec3.Inf where nothing does.
+    /// The first point along her middle where feet stand in something; Vec3::INF where none.
     pub fn solid_in(
         surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,
@@ -82,7 +75,7 @@ impl WayThrough {
         Vec3::INF
     }
 
-    /// Why no body could walk a layout's ramp from end to end along its middle, or "" when one could: taken off it onto a higher flight between its ends (Surfaces.Under), else, somewhere along it, too little headroom over it even to crawl.
+    /// Why no body could walk the ramp end to end, or "" when one could.
     pub fn flight_fault(
         surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,
@@ -116,7 +109,7 @@ impl WayThrough {
         String::new()
     }
 
-    /// The points along a ramp's middle every Stride, its ends left out, at its height there.
+    /// Every Stride along the middle, its ends left out.
     fn along(ramp: &ShipRamp) -> Vec<Vec3> {
         let along_x = ramp.axis == RampAxis::X;
         let length = if along_x {
@@ -145,9 +138,7 @@ impl WayThrough {
         points
     }
 
-    /// Offsets from a door's middle toward its To end where the portals out of its room's floor
-    /// and back in stand, low to high, tried every Stride then Fine; NaN for a way no body goes,
-    /// only the way out where ways is 1. Surfaces is borrowed per question: begins asks it too.
+    /// Offsets toward To of the ways out and back in, Stride then Fine; NaN where no body goes.
     pub fn crossings(doorway: &Doorway<'_>, low: f64, high: f64, ways: i32) -> Vec<f64> {
         let door = doorway.door;
         let mut offs = vec![0.0; ways as usize];
@@ -165,9 +156,7 @@ impl WayThrough {
         offs
     }
 
-    /// The offset from a door's middle toward its To end where a body could go out the way outward
-    /// from its room's floor: at the middle, then every stride either way within the jambs, low to
-    /// high (Crosses); NaN where nowhere. A stride finer than Stride skips what Stride has tried.
+    /// Middle out, either way within the jambs; NaN where nowhere. A finer stride skips Stride's.
     pub fn doorway(
         doorway: &Doorway<'_>,
         outward: Vec2,
@@ -214,15 +203,12 @@ impl WayThrough {
         f64::NAN
     }
 
-    /// The point on a door's line off from its middle toward its To end, at a floor's height.
     pub fn across(door: &ship_room::Door, off: f64, floor_height: f64) -> Vec3 {
         let at = door.middle() + ((door.to - door.from).normalized() * off);
         Vec3::new(at.x, floor_height, at.y)
     }
 
-    /// Whether a snug body on the floor a body's depth back from a doorway's line walks straight
-    /// out as deep past it, every Stride, feet a step up or down, held by railings as from the
-    /// point before; it starts where begins lets it and ends where the way back would begin.
+    /// A snug body a body's depth back walks straight out as deep past the line, a step up or down.
     fn crosses(
         surfaces: &Shared<Surfaces>,
         rules: &Arc<BrawlRules>,
@@ -237,8 +223,7 @@ impl WayThrough {
         let mut feet = floor_height;
         let mut stood = false;
 
-        // Where it stood the stride before, and on what, once it stands: the railings hold it as
-        // the sim holds a body walking there from that point (#592).
+        // The railings hold it as the sim holds a body walking from the stride before (#592).
         let mut came = Vec2::INF;
         let mut stood_on = Surfaces::NONE;
         for step in -depth..depth + 1 {
@@ -328,17 +313,16 @@ impl WayThrough {
     }
 }
 
-/// A door of a room asked how bodies go through it (Crossings, Doorway): the room's floor at a
-/// height, her Surfaces (borrowed per question), the bodies' rules, and where a way may begin
-/// (None: anywhere).
 #[derive(Clone, Copy)]
 pub struct Doorway<'a> {
+    /// Borrowed per question: `begins` asks it too.
     pub surfaces: &'a Shared<Surfaces>,
     pub rules: &'a Arc<BrawlRules>,
     pub door: &'a ship_room::Door,
     pub floor_height: f64,
+    /// None: anywhere.
     pub begins: Option<Begins<'a>>,
 }
 
-/// Whether a way may begin where a body stands with its feet at a point on a surface, the way out (WalkDoors.Begins). Called with Surfaces borrowed by nobody: it may ask it itself.
+/// WalkDoors.Begins; called with Surfaces unborrowed, so it may ask it itself.
 pub type Begins<'a> = &'a dyn Fn(Vec3, i32, Vec2) -> bool;

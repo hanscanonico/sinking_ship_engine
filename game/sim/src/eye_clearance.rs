@@ -1,6 +1,4 @@
-//! Where a seat's eye stands over its feet, ducked under what is low over it (ADR 0079), and
-//! whether her solids clip it (ADR 0054): one answer for the client's eye, the layout's test,
-//! the soak and the replay checker. The eye meets her as drawn: one within `NEAR` sees through.
+//! A seat's eye ducked under what is low (ADR 0079) and clipped by her solids (ADR 0054).
 
 use crate::rect2::Rect2;
 use crate::ship_blocker::BlockerShape;
@@ -12,57 +10,47 @@ use crate::vec3::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// How high over its feet a seat's eye stands, in metres (Unity's `MatchView.EyeHeight`).
+/// Metres (Unity's `MatchView.EyeHeight`).
 pub const EYE_HEIGHT: f64 = 1.6;
 
-/// The eye's near plane, in metres: what is nearer the camera than this is not drawn, and
-/// what is behind it shows through.
+/// Metres: what is nearer the camera is not drawn, and what is behind it shows through.
 pub const NEAR: f64 = 0.05;
 
-/// How deep under its treads a stair is drawn: its stringers' depth.
+/// Its stringers' depth.
 pub const STAIR_DEPTH: f64 = 0.25;
 
-/// The headroom an eye needs over the feet: its height, and its near plane over it.
 pub const NEEDED: f64 = EYE_HEIGHT + NEAR;
 
-/// How far under what is low over it a ducked eye is kept, past its near plane (ADR 0079).
+/// Past the near plane (ADR 0079).
 pub const DUCK_CLEAR: f64 = 0.05;
 
-/// How near the edge of what is low over it the eye is ducked all the way: the near plane and
-/// a tick's walk, so the way drawn between two ticks is ducked where it passes under the edge.
+/// The near plane and a tick's walk, so the way drawn between two ticks is ducked too.
 pub const DUCK_FULL: f64 = 0.22;
 
-/// How near that edge the eye starts to duck. Under a body's radius: a body a solid holds back
-/// never ducks for it.
+/// Under a body's radius: a body a solid holds back never ducks for it.
 pub const DUCK_REACH: f64 = 0.38;
 
-/// The lowest an eye ducks, and where a crawler's stands over its feet: clear in the lowest
-/// space the sim lets a body into, 0.8 m under a deck drawn 0.2 m deep.
+/// Clear in the lowest space the sim lets a body into, 0.8 m under a deck drawn 0.2 m deep.
 pub const CRAWL_EYE: f64 = 0.5;
 
-/// The lowest a body standing has its eye ducked: under less the sim has it crawl, or holds it
-/// back. What an eye would stand lower under, it does not duck for before it is under it.
+/// What an eye would stand lower under, it does not duck for before it is under it.
 pub const STOOP: f64 = 1.3;
 
-/// How far ahead along its going an eye looks for what it will duck under, in seconds.
+/// Seconds.
 pub const LOOK_AHEAD: f64 = 0.25;
 
-/// The farthest ahead it looks, in metres, however fast it goes.
+/// Metres, however fast it goes.
 pub const LOOKED: f64 = 1.76;
 
-/// A solid of her layout, by its index there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Solid {
-    /// A deck's slab.
     Platform(usize),
-    /// A stair.
     Ramp(usize),
     Blocker(usize),
 }
 
 impl Solid {
-    /// Its kind and index, and a deck's or a blocker's name where it has one: `platform 46
-    /// "cabin floor"`, `ramp 20`, `blocker 3`.
+    /// `platform 46 "cabin floor"`, `ramp 20`, `blocker 3`.
     pub fn name(&self, layout: &ShipLayout) -> String {
         let named = |kind: &str, index: usize, name: &str| {
             if name.is_empty() {
@@ -87,15 +75,13 @@ impl Solid {
     }
 }
 
-/// The lowest solid over a point, and how far its underside is over the point.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Overhead {
     pub solid: Solid,
     pub headroom: f64,
 }
 
-/// A solid an eye is in or within `NEAR` of, and the eye's height over its underside there
-/// (positive where the eye is above it: through its underside) and under its top.
+/// `over_underside` is positive where the eye is through the underside.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Clip {
     pub solid: Solid,
@@ -103,9 +89,7 @@ pub struct Clip {
     pub under_top: f64,
 }
 
-/// A surface of a Surfaces of a layout, by its number there (platforms, then ramps, then
-/// blocker tops, then crates' lids), as a reader names it: `platform 46 "cabin floor"`,
-/// `ramp 20`, `blocker 3 top`, `crate lid 2`.
+/// Surfaces numbers platforms, then ramps, then blocker tops, then crates' lids.
 pub fn surface_name(layout: &ShipLayout, surface: i32) -> String {
     let platforms = layout.platforms.len() as i32;
     let ramps = layout.ramps.len() as i32;
@@ -126,21 +110,16 @@ pub fn surface_name(layout: &ShipLayout, surface: i32) -> String {
     }
 }
 
-/// Where the eye of a body with its feet at a point stands: on its own upright, as high as the
-/// world's up (`up`, unit, in the feet's space) carries it `EYE_HEIGHT`, and no higher than
-/// `height` (`EyeRoom::eye_height`). The client leans the rest off the upright (`eye_hold`).
+/// On its own upright; the client leans the rest off it (`eye_hold`).
 pub fn eye_over(feet: Vec3, up: Vec3, height: f64) -> Vec3 {
     Vec3::new(feet.x, feet.y + rise(up.y, height), feet.z)
 }
 
-/// How far up its body's upright an eye stands: as far as the world's up, `up_y` of it along
-/// the upright, carries it `EYE_HEIGHT`, at most `height`.
 pub fn rise(up_y: f64, height: f64) -> f64 {
     SimMath::min(up_y * EYE_HEIGHT, height)
 }
 
-/// How far along the world's up an eye stands over its feet for that rise: `EYE_HEIGHT`, or
-/// only as far as carries it `height` up its body's upright.
+/// Along the world's up, for that rise.
 pub fn reach(up_y: f64, height: f64) -> f64 {
     if up_y * EYE_HEIGHT <= height {
         EYE_HEIGHT
@@ -149,8 +128,6 @@ pub fn reach(up_y: f64, height: f64) -> f64 {
     }
 }
 
-/// Where an eye settles under `room` (`EyeRoom::eye_height`): as high as that, a crawler's no
-/// higher than `CRAWL_EYE`. The eye follows the body down where the sim makes it crawl.
 pub fn settled(room: f64, crawling: bool) -> f64 {
     if crawling {
         SimMath::min(room, CRAWL_EYE)
@@ -159,7 +136,6 @@ pub fn settled(room: f64, crawling: bool) -> f64 {
     }
 }
 
-/// Every solid of a layout, in its order: decks, stairs, blockers.
 pub fn solids(layout: &ShipLayout) -> impl Iterator<Item = Solid> {
     (0..layout.platforms.len())
         .map(Solid::Platform)
@@ -167,7 +143,7 @@ pub fn solids(layout: &ShipLayout) -> impl Iterator<Item = Solid> {
         .chain((0..layout.blockers.len()).map(Solid::Blocker))
 }
 
-/// A solid's footprint as a rectangle in the ship's x/z plane: a round blocker's square.
+/// A round blocker's is its square.
 pub fn footprint(layout: &ShipLayout, solid: Solid) -> Rect2 {
     match solid {
         Solid::Platform(i) => layout.platforms[i].area,
@@ -186,7 +162,6 @@ pub fn footprint(layout: &ShipLayout, solid: Solid) -> Rect2 {
     }
 }
 
-/// A blocker's top as her layout has it: every one standing whole.
 fn as_laid(_: usize, top: f64) -> f64 {
     top
 }
@@ -196,7 +171,6 @@ fn holds(area: Rect2, x: f64, z: f64) -> bool {
     x >= area.position.x && x <= end.x && z >= area.position.y && z <= end.y
 }
 
-/// Whether a solid's footprint, grown by a margin all round, is over a point.
 fn over(layout: &ShipLayout, solid: Solid, x: f64, z: f64, grow: f64) -> bool {
     match solid {
         Solid::Platform(i) => holds(layout.platforms[i].area.grow(grow), x, z),
@@ -213,7 +187,6 @@ fn over(layout: &ShipLayout, solid: Solid, x: f64, z: f64, grow: f64) -> bool {
     }
 }
 
-/// How far a solid's footprint must be grown to be over a point: 0 within it.
 fn away(layout: &ShipLayout, solid: Solid, x: f64, z: f64) -> f64 {
     if let Solid::Blocker(i) = solid {
         let blocker = &layout.blockers[i];
@@ -229,8 +202,7 @@ fn away(layout: &ShipLayout, solid: Solid, x: f64, z: f64) -> f64 {
     SimMath::max(SimMath::max(dx, dz), 0.0)
 }
 
-/// A solid's underside and top as drawn at the point of it nearest a point: a stair's lowest
-/// and highest within a margin along its run. A blocker's top is `top_of`'s.
+/// Underside and top as drawn; a stair's lowest and highest within `grow` along its run.
 fn drawn(
     layout: &ShipLayout,
     solid: Solid,
@@ -260,8 +232,6 @@ fn drawn(
     }
 }
 
-/// Where a solid stands at a point, grown by a margin all round: its underside and top there, or
-/// `None` where its grown footprint is not over the point. A blocker's top is `top_of`'s.
 fn span(
     layout: &ShipLayout,
     solid: Solid,
@@ -277,15 +247,13 @@ fn span(
     Some((low - grow, high + grow))
 }
 
-/// 0 at 0 or under, 1 at 1 or over, eased between with no corner at either end.
+/// Smoothstep.
 fn eased(t: f64) -> f64 {
     let t = SimMath::clamp(t, 0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
-/// Her solids as the eye meets them, over a layout (hers, a piece's, or a frame's: Faces),
-/// on a grid of square cells so a question looks only at those near its point. Built once a
-/// layout; each cell's solids in layout order.
+/// A layout's solids (hers, a piece's or a frame's: Faces) on a grid, so a question looks near.
 #[derive(Debug)]
 pub struct EyeRoom {
     layout: Arc<ShipLayout>,
@@ -296,7 +264,7 @@ pub struct EyeRoom {
 }
 
 impl EyeRoom {
-    /// The side of a cell, in metres.
+    /// Metres.
     pub const CELL: f64 = 2.0;
 
     pub fn new(layout: Arc<ShipLayout>) -> Self {
@@ -333,7 +301,6 @@ impl EyeRoom {
         &self.layout
     }
 
-    /// The cell a point is in, held to the grid.
     fn cell_of(&self, x: f64, z: f64) -> (usize, usize) {
         let at = |v: f64, from: f64, count: usize| {
             (SimMath::max(((v - from) / Self::CELL).floor(), 0.0) as usize).min(count - 1)
@@ -344,8 +311,7 @@ impl EyeRoom {
         )
     }
 
-    /// The solids whose footprints, grown by `DUCK_REACH`, reach the cell of a point, in layout
-    /// order: every one that may be over it, or round it as near as an eye ducks for.
+    /// Footprints grown by `DUCK_REACH`: all that may be over a point or near enough to duck for.
     pub fn near(&self, x: f64, z: f64) -> &[Solid] {
         if !x.is_finite() || !z.is_finite() {
             return &[];
@@ -354,8 +320,6 @@ impl EyeRoom {
         &self.cells[row * self.columns + column]
     }
 
-    /// The lowest underside of her solids more than `underfoot` over a point (layout space, up y)
-    /// and how far over it that is, `None` with none; the eye has its room at `NEEDED` or more.
     /// A deck's edge within `NEAR` beside the eye is not over it: that is `clipped`'s.
     pub fn headroom(&self, feet: Vec3, underfoot: f64) -> Option<Overhead> {
         let mut lowest: Option<Overhead> = None;
@@ -375,16 +339,12 @@ impl EyeRoom {
         lowest
     }
 
-    /// The first of her solids, in layout order, an eye is in or within `NEAR` of (in her
-    /// layout's space): what the camera would draw from inside, or cut open. `None` where the
-    /// eye is clear of all of them.
+    /// The first solid, in layout order, the eye is in or within `NEAR` of.
     pub fn clipped(&self, eye: Vec3) -> Option<Clip> {
         self.clipped_with(eye, &as_laid)
     }
 
-    /// [`clipped`](Self::clipped) with each blocker standing to the top `top_of` gives it (its
-    /// index, its layout's top): as a pose has her funnels, a fallen one's blocker standing
-    /// only to where it broke off (`Surfaces::blocker_top`, `FallenFunnels::top_of`).
+    /// A fallen funnel's blocker stands only to where it broke off (`FallenFunnels::top_of`).
     pub fn clipped_with(&self, eye: Vec3, top_of: &dyn Fn(usize, f64) -> f64) -> Option<Clip> {
         for &solid in self.near(eye.x, eye.z) {
             let Some((low, high)) = span(&self.layout, solid, eye.x, eye.z, NEAR, top_of) else {
@@ -401,15 +361,11 @@ impl EyeRoom {
         None
     }
 
-    /// How high over its feet an eye may stand (ADR 0079): `EYE_HEIGHT` where it has room, and
-    /// under what is drawn low over the feet, more than `underfoot` up, `NEAR` and `DUCK_CLEAR`
-    /// under its underside; never under `CRAWL_EYE`. Eased in from `DUCK_REACH` off its edge.
+    /// ADR 0079: `NEAR` and `DUCK_CLEAR` under what is low, eased in from `DUCK_REACH` off its edge.
     pub fn eye_height(&self, feet: Vec3, underfoot: f64) -> f64 {
         self.eye_height_with(feet, underfoot, &as_laid)
     }
 
-    /// [`eye_height`](Self::eye_height) with each blocker standing to the top `top_of` gives it,
-    /// as [`clipped_with`](Self::clipped_with) has them.
     pub fn eye_height_with(
         &self,
         feet: Vec3,
@@ -419,8 +375,7 @@ impl EyeRoom {
         self.under(feet, underfoot, top_of, f64::NEG_INFINITY)
     }
 
-    /// The height an eye may stand at under her solids near its feet, those it would stand
-    /// lower than `least` under left out.
+    /// Solids the eye would stand lower than `least` under are left out.
     fn under(
         &self,
         feet: Vec3,
@@ -449,9 +404,7 @@ impl EyeRoom {
         SimMath::max(height, CRAWL_EYE)
     }
 
-    /// The lowest an eye may stand from its feet on along its `going` (metres a second) for
-    /// `LOOK_AHEAD` seconds, `LOOKED` at the most: what the view starts to duck for before it
-    /// is under it. Ahead, only what it stoops under (`STOOP`); sampled `DUCK_FULL` apart.
+    /// `going` in m/s; ahead it ducks only for what it stoops under, sampled `DUCK_FULL` apart.
     pub fn eye_height_ahead(
         &self,
         feet: Vec3,
@@ -474,8 +427,7 @@ impl EyeRoom {
     }
 }
 
-/// The solids of each piece of hers in each frame (`EyeRoom`), kept until its layout changes:
-/// what the eye check and the client's eye both ask every tick.
+/// Kept until a piece's layout changes: the eye check and the client's eye ask every tick.
 #[derive(Debug, Default)]
 pub struct EyeRooms {
     rooms: BTreeMap<(i32, i32), EyeRoom>,
@@ -486,8 +438,6 @@ impl EyeRooms {
         EyeRooms::default()
     }
 
-    /// The solids of a piece in a frame whose layout is `layout`: built at the first asking,
-    /// and again once the layout is another.
     pub fn of(&mut self, piece: i32, up: i32, layout: &Arc<ShipLayout>) -> &EyeRoom {
         let room = self
             .rooms
@@ -585,8 +535,7 @@ mod tests {
 
     #[test]
     fn a_blocker_cut_down_clips_only_to_its_top_as_given() {
-        // A fallen funnel's blocker stands only to where it broke off: an eye in what was its
-        // round is clear of it over that (the soak's freighter and small Titanic, 2026-12-08).
+        // The soak's freighter and small Titanic, 2026-12-08: an eye where a funnel stood.
         let l = room();
         let eye = Vec3::new(8.0, 1.6, 8.0);
         assert_eq!(l.clipped(eye).map(|c| c.solid), Some(Solid::Blocker(0)));
@@ -613,11 +562,9 @@ mod tests {
         assert!(l.clipped(Vec3::new(7.0, 0.6, 0.5)).is_none());
     }
 
-    /// A step's height, as her rules have it.
     const STEP: f64 = 0.35;
 
-    /// A deck at 0 from x 0 to 20, with a deck over it from x 0 to 5 whose top is `top` up,
-    /// and a stair from x 12 to 16 rising from 1.5 to 3.5.
+    /// A deck over x 0 to 5 with its top `top` up; a stair over x 12 to 16 from 1.5 to 3.5.
     fn low(top: f64) -> EyeRoom {
         EyeRoom::new(Arc::new(ShipLayout {
             deck_thickness: 0.2,
@@ -651,7 +598,6 @@ mod tests {
 
     #[test]
     fn an_eye_with_room_to_stand_stands() {
-        // Nothing over it; a deck whose underside leaves it NEEDED and more; and one just under.
         assert_eq!(low(1.75).eye_height(feet(10.0), STEP), EYE_HEIGHT);
         assert_eq!(low(2.0).eye_height(feet(1.0), STEP), EYE_HEIGHT);
         let needed = NEEDED + DUCK_CLEAR + 0.2;
@@ -661,7 +607,7 @@ mod tests {
 
     #[test]
     fn under_a_low_deck_the_eye_ducks_clear_of_its_underside() {
-        // Its underside 1.55 over the feet: the near plane and the margin under that.
+        // Its underside 1.55 over the feet.
         let room = low(1.75);
         let height = room.eye_height(feet(1.0), STEP);
         assert!(
@@ -670,7 +616,6 @@ mod tests {
         );
         let eye = eye_over(feet(1.0), Vec3::UP, height);
         assert!(room.clipped(eye).is_none());
-        // Standing, it would be in the slab.
         let upright = eye_over(feet(1.0), Vec3::UP, EYE_HEIGHT);
         assert_eq!(
             room.clipped(upright).map(|c| c.solid),
@@ -680,8 +625,7 @@ mod tests {
 
     #[test]
     fn in_a_crawl_space_the_eye_follows_the_body_down() {
-        // A metre deep, 0.8 as drawn: the eye may stand under its deck, and a crawler's does
-        // at CRAWL_EYE.
+        // A metre deep, 0.8 as drawn.
         let room = low(1.0);
         let height = room.eye_height(feet(1.0), STEP);
         assert!((height - 0.7).abs() < 1e-9, "{height}");
@@ -722,7 +666,6 @@ mod tests {
         for top in [1.75, 1.0] {
             let room = low(top);
             let under = room.eye_height(feet(4.0), STEP);
-            // Standing until DUCK_REACH off the edge, ducked all the way from DUCK_FULL off it.
             assert_eq!(
                 room.eye_height(feet(5.0 + DUCK_REACH + 0.001), STEP),
                 EYE_HEIGHT
@@ -740,7 +683,6 @@ mod tests {
                     last - height <= steepest * 0.01 + 1e-9,
                     "{top} at {x}: {last} to {height}"
                 );
-                // Wherever its edge is within the near plane, the eye is clear of it.
                 let eye = eye_over(feet(x), Vec3::UP, height);
                 assert!(room.clipped(eye).is_none(), "{top} at {x}");
                 last = height;
@@ -750,7 +692,6 @@ mod tests {
 
     #[test]
     fn what_the_feet_stand_on_or_step_onto_is_not_ducked_for() {
-        // On the upper deck; and beside a deck a step up, its slab at the shins.
         assert_eq!(
             low(1.0).eye_height(Vec3::new(1.0, 1.0, 5.0), STEP),
             EYE_HEIGHT
@@ -781,14 +722,12 @@ mod tests {
                 .map(|c| c.solid),
             Some(Solid::Ramp(0))
         );
-        // Further up its run there is room; and on its treads it is underfoot.
         assert_eq!(room.eye_height(Vec3::new(14.0, 0.0, 0.5), STEP), EYE_HEIGHT);
         assert_eq!(room.eye_height(Vec3::new(14.0, 2.5, 0.5), STEP), EYE_HEIGHT);
     }
 
     #[test]
     fn a_blocker_cut_down_is_ducked_under_only_to_its_bottom() {
-        // A beam overhead from 1.5 up: ducked under, as it stands or cut down to its bottom.
         let mut beamed = layout();
         beamed.blockers[0].bottom = 1.5;
         let room = EyeRoom::new(Arc::new(beamed));
@@ -807,14 +746,12 @@ mod tests {
 
     #[test]
     fn an_eye_leant_by_her_list_ducks_only_as_far_as_it_still_has_to() {
-        // Upright it rises 1.6; listing, the world's up carries it less up its own upright.
         assert_eq!(rise(1.0, EYE_HEIGHT), EYE_HEIGHT);
         assert_eq!(rise(1.0, 1.45), 1.45);
         assert!((rise(0.8, 1.45) - 1.28).abs() < 1e-12);
         assert_eq!(rise(0.95, 1.45), 1.45);
         let eye = eye_over(feet(1.0), Vec3::new(0.6, 0.8, 0.0), 1.45);
         assert!((eye - Vec3::new(1.0, 1.28, 5.0)).length() < 1e-12);
-        // As far along the world's up as carries it that far up its upright.
         for (up_y, height) in [
             (1.0, 1.6),
             (1.0, 1.45),
@@ -838,7 +775,6 @@ mod tests {
         };
         // A metre off the edge, walking in at 5 m/s: it will be under within LOOK_AHEAD.
         assert_eq!(ahead(6.0, -5.0), under);
-        // Standing there, walking away, or too far off yet: nothing to duck for.
         assert_eq!(ahead(6.0, 0.0), EYE_HEIGHT);
         assert_eq!(ahead(6.0, 5.0), EYE_HEIGHT);
         assert_eq!(ahead(7.0, -5.0), EYE_HEIGHT);
@@ -847,8 +783,7 @@ mod tests {
         assert_eq!(ahead(5.0 + LOOKED, -100.0), under);
         assert_eq!(ahead(1.0, 5.0), under);
         assert_eq!(ahead(1.0, f64::NAN), under);
-        // A deck at the chest, or a crawl space: what holds a body back, or has it crawl, is
-        // not ducked for from afar, only once the feet are under its edge.
+        // What holds a body back or has it crawl is ducked for only once the feet are under it.
         for top in [1.0, 1.2, 1.5] {
             let room = low(top);
             let going = Vec3::new(-5.0, 0.0, 0.0);

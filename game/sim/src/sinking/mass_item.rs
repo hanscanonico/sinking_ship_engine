@@ -1,10 +1,8 @@
-//! A share of the ship's weight: how heavy, where its centre is, and the stretch of hull it
-//! bears on. Ship-local metres.
+//! A share of the ship's weight and the stretch of hull it bears on. Ship-local metres.
 
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// A share of the ship's weight: how heavy, where its centre is, and the stretch of hull it bears on. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct MassItem {
     pub name: String,
@@ -16,7 +14,6 @@ pub struct MassItem {
 }
 
 impl Default for MassItem {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         MassItem {
             name: String::new(),
@@ -28,12 +25,10 @@ impl Default for MassItem {
 }
 
 impl MassItem {
-    /// Godot's duplicate(): another MassItem of the same numbers, its lists its own.
     pub fn copy(&self) -> MassItem {
         self.clone()
     }
 
-    /// Every reason this item cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.mass <= 0.0 {

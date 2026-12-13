@@ -1,5 +1,4 @@
-//! The sun's cascaded shadow map: its layers, the uniform and bind group each cascade's pass
-//! draws with, and the comparison sampler the lit passes read it through.
+//! The sun's cascaded shadow map.
 
 use crate::{CASCADES, SHADOW_FORMAT, SHADOW_SIZE};
 
@@ -76,7 +75,7 @@ impl ShadowGpu {
         }
     }
 
-    /// Each cascade's group made again over the instances, when their buffer has grown.
+    /// For when the instance buffer has grown.
     pub fn remake_groups(
         &mut self,
         device: &wgpu::Device,

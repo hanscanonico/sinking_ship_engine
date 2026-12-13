@@ -1,6 +1,4 @@
-//! The local seat's share of a correction online: when the prediction of its body jumps, the
-//! body and eyes are drawn where they were and close on it at a steady pace within the net
-//! rules' correction_time. Presentation only: the sim and the prediction are never nudged.
+//! A prediction's jump closed at a steady pace over correction_time; drawing only, sim untouched.
 
 use sim::vec3::Vec3;
 
@@ -9,7 +7,7 @@ pub struct CorrectionSmoother {
     seconds: f64,
     speed: f64,
 
-    /// How far the body is drawn from its prediction, in the space of the piece it stands on.
+    /// In the space of the piece the body stands on.
     pub offset: Vec3,
 }
 
@@ -22,7 +20,6 @@ impl CorrectionSmoother {
         }
     }
 
-    /// The prediction jumped by so much: drawn away from where the body is drawn now.
     pub fn absorb(&mut self, by: Vec3) {
         if self.seconds <= 0.0 || by == Vec3::ZERO {
             return;
@@ -32,7 +29,6 @@ impl CorrectionSmoother {
         self.speed = self.offset.length() / self.seconds;
     }
 
-    /// So many seconds of drawing: the offset closed on nothing at a steady pace.
     pub fn advance(&mut self, delta: f64) {
         let length = self.offset.length();
         let step = self.speed * delta;

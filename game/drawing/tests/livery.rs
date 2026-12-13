@@ -1,6 +1,4 @@
-//! What she wears from outside (ADR 0038): her Titanic's B and A decks' sides her houses' white
-//! over her black, her gold line under it, her ports in rows where her data has them, her name
-//! on her bow and stern, her draft marks, her bilge keels; and each type its own scheme.
+//! What she wears from outside (ADR 0038).
 
 use crate::common;
 
@@ -12,7 +10,6 @@ use drawing::ship_looks;
 use drawing::{MeshBuilder, ShipPaint};
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 
-/// A paint of the ships' looks, by its name there.
 fn paint(name: &str) -> Srgb {
     ship_looks::all().paints[name]
 }
@@ -27,7 +24,7 @@ const SHIPS: [&str; 7] = [
     "tug",
 ];
 
-/// Her shell's corners of a paint: (place in her space, place on her paint).
+/// (place in her space, place on her paint).
 fn corners_of(name: &str, paint: ShipPaint) -> Vec<([f32; 3], [f32; 2])> {
     let layout = common::load_ship(name);
     let shape = HullShape::of(&layout);
@@ -43,9 +40,7 @@ fn corners_of(name: &str, paint: ShipPaint) -> Vec<([f32; 3], [f32; 2])> {
         .collect()
 }
 
-/// Her shell over her B deck (`white_above`) is white where it stands a deck higher still, laid
-/// out up from her waterline's datum as her houses' walls are; her black stops at it there, and
-/// runs to her sheer where her shell stands lower (her forecastle).
+/// Laid out up from her waterline's datum, as her houses' walls are.
 #[test]
 fn the_titanics_upper_decks_sides_are_white() {
     let layout = common::load_ship("titanic");
@@ -79,7 +74,6 @@ fn the_titanics_upper_decks_sides_are_white() {
     assert!(corners_of("steamer", ShipPaint::House).is_empty());
 }
 
-/// Her flat stern is laid out from TRANSOM_U along `u`, apart from her sides.
 #[test]
 fn her_flat_stern_is_laid_out_apart() {
     let layout = common::load_ship("freighter");
@@ -101,16 +95,13 @@ fn the_titanic_wears_a_white_star_liners_livery() {
     let layout = common::load_ship("titanic");
     let l = ShipLivery::of(&layout);
     let boot = (layout.structure.as_ref().unwrap().waterline_y + BOOT_ABOVE) as f32;
-    // A gold line a little under her B deck.
     let line = l.bands.last().expect("her sheer line");
     assert_eq!(line.colour, paint("gold"));
     let top = layout.white_above as f32 - boot;
     assert!(line.to < top && line.to > top - 0.5, "{line:?}");
     assert!((line.to - line.from - 0.12).abs() < 1e-4);
-    // New: little weathering.
     assert!(l.scheme.age < 0.5);
-    // Her ports in rows where her data has them, drawn far only (the kit's near), each row
-    // over her waterline and under her black's top, the 0.4 m of a Titanic's.
+    // Drawn far only (the kit's near).
     assert!(l.ports.len() >= 3, "{:?}", l.ports);
     for row in &l.ports {
         assert!(!row.near);
@@ -118,12 +109,10 @@ fn the_titanic_wears_a_white_star_liners_livery() {
         assert!(row.pitch > 0.0, "{row:?}");
     }
     assert!((2.0 * l.port_radius - 0.4).abs() < 0.01);
-    // Her name on her bow, her stern's and her port's on her stern.
     let bow = l.bow.as_ref().expect("her name on her bow");
     assert_eq!(bow.words, "TITANIC");
     assert!(bow.at > 90.0 && bow.foot > line.to, "{bow:?}");
     assert!((bow.height - 0.455).abs() < 0.01);
-    // Her anchors' hawse rusts down her bow.
     let hawse = l.hawse.expect("her hawse");
     assert!(hawse[0] > 110.0 && hawse[1] > 0.0, "{hawse:?}");
     let draft = l.draft.expect("her draft marks");
@@ -157,25 +146,19 @@ fn every_ship_wears_her_types_livery() {
         }
         assert!(l.draft.is_some(), "{name}: draft marks");
     }
-    // The working ships are more worn than the liner, the trawler most.
     let age = |n: &str| livery::scheme(n).age;
     assert!(age("titanic") < age("steamer") && age("steamer") < age("tug"));
     assert!(age("tug") < age("trawler"));
-    // Each its own: the barque's bottom copper, the ferry's upper strake white, the tug's
-    // funnel red.
     assert_eq!(livery::scheme("barque").bottom, Some(paint("copper")));
     assert!(livery::scheme("ferry").upper.is_some());
     assert_eq!(livery::scheme("tug").funnel, Some(paint("funnel_red")));
-    // Her stern name fits across a broad stern.
     for name in ["freighter", "titanic", "tug"] {
         let l = ShipLivery::of(&common::load_ship(name));
         assert!(l.stern.is_some(), "{name}: her stern name");
     }
 }
 
-/// Her ports drawn far stand exactly where the kit's models of her data's stand near, side by
-/// side, one for one: every model's middle is a port of a run on its side, and every port of a
-/// run is a model's, so the two are never seen out of step as one gives way to the other.
+/// One for one, so the two are never seen out of step as one gives way to the other.
 #[test]
 fn her_ports_drawn_far_are_her_models_places() {
     for name in ["titanic", "steamer"] {
@@ -185,7 +168,7 @@ fn her_ports_drawn_far_are_her_models_places() {
         let boot = (structure.waterline_y + BOOT_ABOVE) as f32;
         let black = livery::black_top(&layout) as f32;
         let shape = HullShape::of(&layout);
-        // The models' places, each side's: (v, u), `u` as her shell's paint has it there.
+        // Each side's (v, u), `u` as her shell's paint has it there.
         let mut models: [Vec<(f32, f32)>; 2] = [Vec::new(), Vec::new()];
         for opening in &structure.openings {
             let y = opening.centre.y as f32;
@@ -231,8 +214,7 @@ fn her_ports_drawn_far_are_her_models_places() {
     }
 }
 
-/// Her starboard side's plating has a positive hand, her port side's a negative: the side a
-/// run of her ports is laid on is told to Shoal as the hand of the faces it is drawn on.
+/// The side a run of ports is laid on is told to Shoal as the hand of its faces.
 #[test]
 fn her_sides_are_told_apart_by_their_hand() {
     let layout = common::load_ship("titanic");
@@ -257,8 +239,7 @@ fn her_sides_are_told_apart_by_their_hand() {
     assert!(starboard > 100 && port > 100);
 }
 
-/// Ships with no portholes in her data have rows where her lived-in rooms meet her side,
-/// drawn at every distance.
+/// Ships with no portholes in her data, drawn at every distance.
 #[test]
 fn rooms_by_her_side_have_ports() {
     let l = ShipLivery::of(&common::load_ship("tug"));
@@ -266,14 +247,12 @@ fn rooms_by_her_side_have_ports() {
     assert!(l.ports.iter().all(|r| r.near));
 }
 
-/// The block font's words are worked out the same on both sides of the client's glue.
 #[test]
 fn a_stern_line_is_as_wide_as_the_font_letters_it() {
     assert!((livery::lettered_width("LIVERPOOL", 0.7) - 5.3).abs() < 1e-9);
     assert_eq!(livery::lettered_width("", 1.0), 0.0);
 }
 
-/// A bilge keel stands out from her bottom either side along her middle, in her bottom's paint.
 #[test]
 fn she_has_bilge_keels() {
     let layout = common::load_ship("titanic");

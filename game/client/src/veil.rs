@@ -1,16 +1,13 @@
-//! What the water does to a swimmer's eyes (the Unity game's SwimVeil): frost from the screen's
-//! edges as the cold meter empties, and the dark closing in as the breath runs out. Each made
-//! once for each of [`match_hud::VEIL_LEVELS`] steps and laid over the screen under the HUD.
+//! A swimmer's frost and dark over the screen (Unity's SwimVeil), made once per step.
 
 use shell::match_hud;
 use shoal_ui::ImageId;
 
-/// The size the pictures are made at (SwimVeil.Wide, High).
+/// SwimVeil.Wide, High.
 pub const WIDE: u32 = 320;
 pub const HIGH: u32 = 180;
 
-/// How far in from an edge the frost reaches on an empty meter, its front's softness, how
-/// much further it reaches into a corner (screen heights), and how opaque it is.
+/// In screen heights, on an empty meter.
 const REACH: f32 = 0.3;
 const FEATHER: f32 = 0.06;
 const CORNER: f32 = 0.12;
@@ -18,14 +15,14 @@ const OPACITY: f32 = 0.85;
 const FROST: [f32; 3] = [0.74, 0.86, 0.98];
 const RIME: [f32; 3] = [0.96, 0.99, 1.0];
 
-/// The veils' pictures on the UI's GPU, a step's at `[step - 1]`.
+/// A step's at `[step - 1]`.
 pub struct VeilImages {
     pub frost: Vec<ImageId>,
     pub dark: Vec<ImageId>,
 }
 
 impl VeilImages {
-    /// Every step of both veils made and uploaded through `add` (width, height, sRGB RGBA).
+    /// `add` takes width, height and sRGB RGBA.
     pub fn make(mut add: impl FnMut(u32, u32, &[u8]) -> ImageId) -> VeilImages {
         let steps = 1..=match_hud::VEIL_LEVELS;
         VeilImages {
@@ -39,18 +36,17 @@ impl VeilImages {
         }
     }
 
-    /// The frost's picture at a step (1 to the levels), if made.
+    /// `step` from 1.
     pub fn frost(&self, step: i32) -> Option<ImageId> {
         self.frost.get(usize::try_from(step - 1).ok()?).copied()
     }
 
-    /// The dark's picture at a step (1 to the levels), if made.
     pub fn dark(&self, step: i32) -> Option<ImageId> {
         self.dark.get(usize::try_from(step - 1).ok()?).copied()
     }
 }
 
-/// A veil's picture at a step, sRGB RGBA bytes, straight alpha.
+/// sRGB RGBA, straight alpha.
 fn picture(step: i32, at: fn(f32, f32, f32) -> [f32; 4]) -> Vec<u8> {
     let share = step as f32 / match_hud::VEIL_LEVELS as f32;
     let mut out = Vec::with_capacity((WIDE * HIGH * 4) as usize);
@@ -67,8 +63,7 @@ fn picture(step: i32, at: fn(f32, f32, f32) -> [f32; 4]) -> Vec<u8> {
     out
 }
 
-/// How near a point is to the nearest edge (screen heights), and how far into a corner it
-/// is, 0…1 (SwimVeil.Edge).
+/// Distance to the nearest edge in screen heights, and cornered 0…1 (SwimVeil.Edge).
 fn edge(u: f32, v: f32) -> (f32, f32) {
     let aspect = WIDE as f32 / HIGH as f32;
     let across = u.min(1.0 - u) * aspect;
@@ -77,7 +72,7 @@ fn edge(u: f32, v: f32) -> (f32, f32) {
     (across.min(down), cornered)
 }
 
-/// The frost at a point, so far come (SwimVeil.FrostAt).
+/// SwimVeil.FrostAt.
 fn frost_at(u: f32, v: f32, cold: f32) -> [f32; 4] {
     let (edge, cornered) = edge(u, v);
     let reach = (REACH + CORNER * cornered * 0.5) * cold;
@@ -93,7 +88,7 @@ fn frost_at(u: f32, v: f32, cold: f32) -> [f32; 4] {
     ]
 }
 
-/// The dark at a point, so far come (SwimVeil.DarkAt).
+/// SwimVeil.DarkAt.
 fn dark_at(u: f32, v: f32, gone: f32) -> [f32; 4] {
     let (edge, _) = edge(u, v);
     let reach = 0.55 * gone;
@@ -118,7 +113,7 @@ const P: [u8; 256] = [
     128, 195, 78, 66, 215, 61, 156, 180,
 ];
 
-/// Gradient noise in the plane, about 0…1 (as Unity's Mathf.PerlinNoise reads).
+/// About 0…1, as Unity's Mathf.PerlinNoise reads.
 fn perlin(x: f32, y: f32) -> f32 {
     let hash = |i: i32, j: i32| P[(P[(i & 255) as usize] as i32 + (j & 255)) as usize & 255];
     let grad = |h: u8, x: f32, y: f32| match h & 3 {
@@ -156,10 +151,8 @@ mod tests {
     fn the_frost_comes_in_from_the_edges_and_further_into_the_corners() {
         let full = picture(match_hud::VEIL_LEVELS, frost_at);
         let alpha = |x: u32, y: u32| full[((y * WIDE + x) * 4 + 3) as usize];
-        // The middle clear, an edge frosted, a corner the most.
         assert_eq!(alpha(WIDE / 2, HIGH / 2), 0);
         assert!(alpha(WIDE / 2, 2) > 150);
-        // Along the diagonal the frost reaches further than straight in from an edge.
         let inward = (0..HIGH / 2)
             .take_while(|y| alpha(WIDE / 2, *y) > 0)
             .count() as f32;

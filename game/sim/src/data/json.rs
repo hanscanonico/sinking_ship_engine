@@ -1,11 +1,8 @@
-//! The sim's JSON reader: the whole of the grammar, no more, with nothing from a crate. A text
-//! that is not JSON, or an object naming a field twice, is a `DataError` saying where; a
-//! refusal's column counts UTF-16 units, as the Unity port's does.
+//! The grammar, no more, no crate; a field named twice is refused too, its column in UTF-16 units.
 
 use crate::data::data_exception::DataError;
 use crate::data::json_value::{JsonKind, JsonValue};
 
-/// The JSON reader (C# `Json`).
 pub struct Json;
 
 const DEEPEST_NESTING: i32 = 64;
@@ -150,12 +147,10 @@ impl Reader<'_> {
 
     fn read_string(&mut self) -> Result<String, DataError> {
         let mut read = String::new();
-        // The UTF-16 units of \u escapes not yet joined: a surrogate pair written as two
-        // escapes is one character, as C#'s string holds it.
+        // \u units not yet joined: a surrogate pair written as two escapes is one character.
         let mut escaped_units: Vec<u16> = Vec::new();
         self.at += 1;
         loop {
-            // A run of plain characters, copied whole.
             let from = self.at;
             while self.at < self.bytes.len() {
                 let next = self.bytes[self.at];
@@ -186,7 +181,6 @@ impl Reader<'_> {
                 return Err(self.bad(self.at - 1, "a control character inside a string"));
             }
 
-            // A backslash.
             if self.at >= self.bytes.len() {
                 return Err(self.bad(self.at, "the text ends inside a string"));
             }
@@ -279,8 +273,7 @@ impl Reader<'_> {
             }
         }
 
-        // Rust's parse rounds a decimal to the nearest double, as .NET's does since Core 3.0
-        // (tests/golden/data_numbers.txt holds every number of the data to it).
+        // Rounds to nearest as .NET since Core 3.0 (tests/golden/data_numbers.txt holds it).
         let written = &self.text[from..self.at];
         let number: f64 = written
             .parse()
@@ -317,7 +310,7 @@ impl Reader<'_> {
         }
     }
 
-    /// A refusal, with its line and column (counted in UTF-16 units, as C# counts them).
+    /// The column in UTF-16 units, as C# counts them.
     fn bad(&self, at: usize, what: &str) -> DataError {
         let mut line = 1;
         let mut column = 1;
@@ -335,8 +328,7 @@ impl Reader<'_> {
     }
 }
 
-/// Joins the escaped UTF-16 units read so far into the string; a surrogate without its
-/// pair, which a Rust string cannot hold, becomes U+FFFD.
+/// A lone surrogate, which a Rust string cannot hold, becomes U+FFFD.
 fn flush(read: &mut String, units: &mut Vec<u16>) {
     if units.is_empty() {
         return;

@@ -1,5 +1,4 @@
-//! The day through her panes and what her rooms show and mirror (Unity's LitPanesTests,
-//! WindowDaylightTests and EyeReflectionTests).
+//! Unity's LitPanesTests, WindowDaylightTests and EyeReflectionTests.
 
 use crate::common;
 
@@ -145,8 +144,7 @@ fn the_day_through_a_pane_dims_as_the_sun_goes_down() {
     assert!((window_daylight::sun_degrees(forward) - 38.0).abs() < 0.01);
 }
 
-/// The steamer's panes that show the day, as `port_fittings` lays them on her portholes and
-/// windows (its kit is the client's, so laid here from her openings: each facing into a cell).
+/// As `port_fittings` lays them, from her openings directly: its kit is the client's.
 fn panes_of(layout: &ShipLayout) -> Vec<Pane> {
     let structure = layout.structure.clone().unwrap();
     let cells = CellMap::new(structure.clone());

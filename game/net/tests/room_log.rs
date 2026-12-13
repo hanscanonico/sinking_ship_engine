@@ -1,5 +1,4 @@
-//! RoomLogTests (from the Godot test_room_log.gd): what the server's log says of a room, the lines
-//! an operator reads to know who plays, who hosts, and who the bots stand in for.
+//! RoomLogTests (from the Godot test_room_log.gd).
 
 use crate::room_fixtures::RoomFixtures;
 

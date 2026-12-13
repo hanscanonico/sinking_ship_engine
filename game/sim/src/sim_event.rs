@@ -1,5 +1,4 @@
-//! A typed hint of what happened on a tick. Presentation may announce or animate one; it never
-//! infers state from one: the snapshot is the truth.
+//! A hint of what happened on a tick: presentation never infers state from one, the snapshot does.
 
 use crate::player_state;
 use crate::sink_event::EventKind as SinkKind;
@@ -12,7 +11,7 @@ use crate::snapshot_field::SnapValue;
 use crate::snapshot_field::Snapshot;
 use crate::surfaces::Surfaces;
 
-/// What ToDict() carries, one row per key in its order (SnapshotField).
+/// One row per key of ToDict(), in its order (SnapshotField).
 pub(crate) static EVENT_FIELDS: [Row; 16] = [
     Row::new("kind", Kind::Int),
     Row::new("tick", Kind::Int),
@@ -32,7 +31,7 @@ pub(crate) static EVENT_FIELDS: [Row; 16] = [
     Row::new("spot", Kind::Int),
 ];
 
-/// The kinds the physics' events are announced as, by SinkTimeline's kind (Physics).
+/// Indexed by SinkTimeline's kind (Physics).
 const PHYSICS_KINDS: [EventKind; 22] = [
     EventKind::CellFlooding,
     EventKind::CellFull,
@@ -58,7 +57,6 @@ const PHYSICS_KINDS: [EventKind; 22] = [
     EventKind::HullParted,
 ];
 
-/// What happened on a tick: a hint for presentation, never state (the snapshot is the truth).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EventKind {
     #[default]
@@ -68,99 +66,73 @@ pub enum EventKind {
     Fell = 3,
     Landed = 4,
     ShoveLanded = 5,
-    /// A lurch is coming: its warning.
+    /// The warning.
     ShipLurching = 6,
     ShipLurched = 7,
-    /// A platform is about to stop being a surface: its warning.
+    /// The warning.
     PlatformCollapsing = 8,
     PlatformCollapsed = 9,
     RailingBroke = 10,
-    /// Her main deck goes under: the plunge begins, her last minutes.
+    /// Her main deck goes under: her last minutes.
     PlungeBegan = 11,
-    /// A seat started swimming.
     EnteredWater = 12,
-    /// A seat stood up out of the sea.
     ClimbedOut = 13,
     /// A shove sent a climber back into the sea.
     KnockedBackIn = 14,
-    /// A prop ran into a seat.
     PropHit = 15,
-    /// A prop went into the sea, or with what it hung on.
+    /// Into the sea, or with what it hung on.
     PropLost = 16,
-    /// The iceberg strikes; where, the match's SinkSchedule says.
     Holed = 17,
-    /// A cell takes its first water.
     CellFlooding = 18,
     CellFull = 19,
     /// Water first passes an opening over a low wall, or down a stair or hatch.
     WaterSpilling = 20,
-    /// She is wholly under the sea.
     ShipGone = 21,
     /// One side's lifeboats stand too high to lower: a label, never a rule.
     BoatsUseless = 22,
-    /// A cell's air is trapped under its ceiling.
     AirTrapped = 23,
-    /// A pocket's air is let out.
     AirVented = 24,
-    /// An opening or a wall's panel starts to leak.
+    /// An opening or a wall's panel.
     OpeningLeaking = 25,
-    /// An opening or a wall's panel gives way.
     OpeningGaveWay = 26,
-    /// A funnel creaks: the warning of its fall.
+    /// The warning of its fall.
     FunnelStraining = 27,
     FunnelFalling = 28,
-    /// Her generator stops.
     PowerLost = 29,
-    /// Her generator runs again.
     PowerBack = 30,
-    /// She is dark: nothing lights her.
     LightsOut = 31,
-    /// A cell's water reaches its lamps.
     LampsDrowned = 32,
-    /// Her hull creaks, its bending past `stressed_share` of its strength.
+    /// Bending past `stressed_share` of her strength.
     HullStressed = 33,
     /// A falling funnel landed on a body.
     KnockedDown = 34,
-    /// Her hull first touches the bottom.
     Grounded = 35,
-    /// A hinge starts at a weak spot.
     HullHinging = 36,
-    /// Her hull parts at a hinge.
     HullParted = 37,
-    /// Its cell's water lifted a prop off its floor.
     PropAfloat = 38,
     /// A staggered body ran into another and knocked it off its feet.
     Bowled = 39,
     PropGrabbed = 40,
     PropLetGo = 41,
-    /// A landed shove knocked a held prop loose.
     KnockedLoose = 42,
-    /// A bonus came aboard on the plan (BonusPlan).
     BonusCame = 43,
     BonusTaken = 44,
-    /// A seat's Double life spent as its cold meter ran out.
+    /// As its cold meter ran out.
     DoubleLifeSpent = 45,
-    /// A bonus lost to the sea.
     BonusLost = 46,
-    /// A landed shove knocked a bonus out of its seat's hands: it lies loose, or floats.
     BonusKnockedLoose = 47,
-    /// A seat going out dropped a bonus it had where it was.
     BonusDropped = 48,
-    /// A slide tackle knocked a seat over (ADR 0109): `seat` the one tackled, `target` the tackler.
+    /// ADR 0109: `seat` the one tackled, `target` the tackler.
     Tackled = 49,
-    /// A shove from a braced stance landed as a kick (ADR 0109): `seat` the kicker, `target` the
-    /// one kicked.
+    /// A braced stance's shove (ADR 0109): `seat` the kicker, `target` the one kicked.
     Kicked = 50,
-    /// A swimmer's shove reached up and pulled a seat toward the sea (Undertow, ADR 0109): `seat`
-    /// the one pulled, `target` the swimmer.
+    /// Undertow (ADR 0109): `seat` the one pulled toward the sea, `target` the swimmer.
     PulledIn = 51,
 }
 
 impl EventKind {
-    /// How many values it has (C#'s `...Count` beside an enum): one past the last.
     pub const COUNT: i32 = EventKind::PulledIn as i32 + 1;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<EventKind> {
         match value {
             0 => Some(EventKind::SeatOut),
@@ -220,48 +192,37 @@ impl EventKind {
     }
 }
 
-/// A typed hint of what happened on a tick. Presentation may announce or animate one; it never
-/// infers state from one: the snapshot is the truth.
 #[derive(Clone, Debug)]
 pub struct SimEvent {
     pub kind: EventKind,
     pub tick: i32,
-    /// The seat the event is about: who went out, won (-1 a draw), vaulted, fell, shoved, took or
-    /// held a prop or bonus, was knocked down or bowled; -1 for the sinking's own events.
+    /// Who it is about (MatchEnded: the winner, -1 a draw); -1 for the sinking's own events.
     pub seat: i32,
     pub place: i32,
     pub cause: player_state::Cause,
-    /// SeatOut: the seat whose shove last landed on the one going out — or that shoved the crate credited — or -1. KnockedBackIn, KnockedLoose, BonusKnockedLoose: the shover.
+    /// SeatOut: whose shove (or shoved crate) last landed, or -1; the knocking ones: the shover.
     pub credit: i32,
-    /// SeatOut: the crate that last ran into the one going out, or -1. PropHit, PropAfloat, PropLost, PropGrabbed, PropLetGo, KnockedLoose: the prop. RailingBroke: the crate that broke the span, or -1. By its index in the layout's props.
+    /// Index in the layout's props; SeatOut and RailingBroke: the crate that did it, or -1.
     pub prop: i32,
-    /// Landed: the surface it came down on. ClimbedOut: the surface it stands on.
     pub surface: i32,
-    /// Landed: the ticks of stagger the drop cost.
     pub stagger_ticks: i32,
-    /// ShoveLanded, Kicked: the seat the shove hit. Bowled: the seat that ran into it. Tackled:
-    /// the tackler. PulledIn: the swimmer that pulled.
+    /// ShoveLanded, Kicked: the one hit; Bowled: who ran into it; Tackled, PulledIn: the doer.
     pub target: i32,
-    /// ShipLurching, ShipLurched: the heel the lurch swings by, signed as the pose's.
+    /// Signed as the pose's.
     pub heel_deg: f64,
-    /// PlatformCollapsing, PlatformCollapsed: the name of the platforms giving way.
     pub platform: String,
-    /// RailingBroke: the layout's railing, by index.
     pub railing: i32,
-    /// CellFlooding, CellFull, LampsDrowned: the cell, by name. WaterSpilling, OpeningLeaking, OpeningGaveWay: the opening, or the wall's panel. BoatsUseless: the side, port or starboard. FunnelStraining, FunnelFalling, KnockedDown: the funnel. PowerLost, PowerBack: her generator.
+    /// The cell, opening or panel, side, funnel or generator named, as the kind says.
     pub cell: String,
-    /// BonusCame, BonusTaken, DoubleLifeSpent, BonusLost, BonusKnockedLoose, BonusDropped: the bonus's kind, by its index among the bonus rules' kinds (BonusRules.kinds).
+    /// Index among BonusRules.kinds.
     pub bonus: i32,
-    /// BonusCame, BonusTaken, BonusLost: the bonus spot it lies at, by its index in the layout's bonus spots; -1 for one loose or afloat.
+    /// Index in the layout's bonus spots; -1 for one loose or afloat.
     pub spot: i32,
 }
 
 impl SimEvent {
-    /// How many kinds of event there are.
     pub const KIND_COUNT: i32 = EventKind::COUNT;
 
-    /// What ToDict() carries, one row per key in its order (SnapshotField).
-    /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
     pub fn fields() -> &'static [snapshot_field::Row] {
         &EVENT_FIELDS
     }
@@ -287,7 +248,7 @@ impl SimEvent {
         }
     }
 
-    /// C# defaults: byCrate = -1.
+    /// C# default: byCrate = -1.
     pub fn seat_out(
         event_tick: i32,
         out_seat: i32,
@@ -325,28 +286,25 @@ impl SimEvent {
         made
     }
 
-    /// A seat knocked over by another's slide tackle.
     pub fn tackled(event_tick: i32, pin: i32, by: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::Tackled, event_tick, pin);
         made.target = by;
         made
     }
 
-    /// A shove from a braced stance landed as a kick.
     pub fn kicked(event_tick: i32, kicker: i32, hit: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::Kicked, event_tick, kicker);
         made.target = hit;
         made
     }
 
-    /// A seat pulled toward the sea by a swimmer's shove.
     pub fn pulled_in(event_tick: i32, pin: i32, by: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::PulledIn, event_tick, pin);
         made.target = by;
         made
     }
 
-    /// What the sinking announces of an event on a tick: its telegraph starting when telegraph says so, else its happening.
+    /// Its telegraph starting when `telegraph`, else its happening.
     pub fn sinking(event_tick: i32, sink_event: &SinkEvent, telegraph: bool) -> SimEvent {
         let kind = match sink_event.kind {
             SinkKind::Lurch => {
@@ -376,13 +334,11 @@ impl SimEvent {
         announced
     }
 
-    /// The iceberg striking the ship on a tick.
     pub fn holed(event_tick: i32) -> SimEvent {
         SimEvent::new(EventKind::Holed, event_tick, -1)
     }
 
-    /// What the physics announces at a tick: a kind of SinkTimeline's, naming something; a lurch swinging her by a heel.
-    /// C# defaults: heel = 0.0.
+    /// `physics_kind` is SinkTimeline's; C# default: heel = 0.0.
     pub fn physics(event_tick: i32, physics_kind: i32, named: &str, heel: f64) -> SimEvent {
         let mut made = SimEvent::new(PHYSICS_KINDS[physics_kind as usize], event_tick, -1);
         made.cell = named.to_string();
@@ -406,7 +362,7 @@ impl SimEvent {
         made
     }
 
-    /// The match breaking a railing: a vault by a seat, or a crate running into it.
+    /// A vault by a seat, or a crate running into it.
     pub fn railing_broke(event_tick: i32, broken: i32, by: i32, by_crate: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::RailingBroke, event_tick, by);
         made.railing = broken;
@@ -414,7 +370,6 @@ impl SimEvent {
         made
     }
 
-    /// A funnel landing on a seat (Hazards).
     pub fn knocked_down(event_tick: i32, struck_seat: i32, funnel: &str) -> SimEvent {
         let mut made = SimEvent::new(EventKind::KnockedDown, event_tick, struck_seat);
         made.cell = funnel.to_string();
@@ -427,14 +382,12 @@ impl SimEvent {
         made
     }
 
-    /// A seat knocked off its feet by another, a staggered body running into it (Movement).
     pub fn bowled(event_tick: i32, bowled_seat: i32, by: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::Bowled, event_tick, bowled_seat);
         made.target = by;
         made
     }
 
-    /// A crate lifted off its floor by its cell's water (Hazards).
     pub fn prop_afloat(event_tick: i32, crate_: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::PropAfloat, event_tick, -1);
         made.prop = crate_;
@@ -447,21 +400,18 @@ impl SimEvent {
         made
     }
 
-    /// A seat taking a prop in its hands.
     pub fn prop_grabbed(event_tick: i32, taking: i32, taken: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::PropGrabbed, event_tick, taking);
         made.prop = taken;
         made
     }
 
-    /// A seat letting go of the prop it holds.
     pub fn prop_let_go(event_tick: i32, holding: i32, held: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::PropLetGo, event_tick, holding);
         made.prop = held;
         made
     }
 
-    /// A seat's shove knocking a prop out of another's hands.
     pub fn knocked_loose(event_tick: i32, holding: i32, held: i32, by: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::KnockedLoose, event_tick, holding);
         made.prop = held;
@@ -469,7 +419,6 @@ impl SimEvent {
         made
     }
 
-    /// A bonus of a kind coming aboard at a bonus spot.
     pub fn bonus_came(event_tick: i32, kind: i32, at: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::BonusCame, event_tick, -1);
         made.bonus = kind;
@@ -477,7 +426,6 @@ impl SimEvent {
         made
     }
 
-    /// A seat taking the bonus of a kind lying at a bonus spot.
     pub fn bonus_taken(event_tick: i32, taking: i32, kind: i32, at: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::BonusTaken, event_tick, taking);
         made.bonus = kind;
@@ -485,14 +433,12 @@ impl SimEvent {
         made
     }
 
-    /// The bonus of a kind a seat has filling its cold meter again as it ran out in the sea: its Double life spent.
     pub fn double_life_spent(event_tick: i32, spending: i32, kind: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::DoubleLifeSpent, event_tick, spending);
         made.bonus = kind;
         made
     }
 
-    /// The bonus of a kind lying at a bonus spot lost to the sea.
     pub fn bonus_lost(event_tick: i32, kind: i32, at: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::BonusLost, event_tick, -1);
         made.bonus = kind;
@@ -500,7 +446,6 @@ impl SimEvent {
         made
     }
 
-    /// A seat's shove knocking a bonus of a kind out of another's hands.
     pub fn bonus_knocked_loose(event_tick: i32, holding: i32, kind: i32, by: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::BonusKnockedLoose, event_tick, holding);
         made.bonus = kind;
@@ -508,7 +453,6 @@ impl SimEvent {
         made
     }
 
-    /// A seat going out dropping a bonus of a kind it had.
     pub fn bonus_dropped(event_tick: i32, dropping: i32, kind: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::BonusDropped, event_tick, dropping);
         made.bonus = kind;
@@ -542,7 +486,6 @@ impl SimEvent {
         entry
     }
 
-    /// The event an entry — a ToDict() of one, as a snapshot carries it — is, again.
     pub fn from_dict(entry: &Snapshot) -> SimEvent {
         let int = |key: &str| field(entry, key).as_i32();
         let mut made = SimEvent::new(

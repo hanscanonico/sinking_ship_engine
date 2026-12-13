@@ -1,5 +1,4 @@
-//! A liner's dining saloons, public rooms and landings (PublicFittings), held to her data: the
-//! Titanic's rooms each dressed as the Godot game dresses them.
+//! The Titanic's public rooms dressed as the Godot game dresses them.
 
 use crate::common;
 
@@ -17,12 +16,12 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
-    // Her lamps as C3's LampPlaces.All hangs them, as `dress` gives them.
+    // As `dress` gives them (C3's LampPlaces.All).
     let lamps = public::hung(layout);
     public::placements(&Survey::new(layout), sorting, Some(&lamps), None, None)
 }
 
-/// How many of each part the rooms whose names hold a word have.
+/// Parts counted in the rooms whose names hold `word`.
 fn count(layout: &ShipLayout, placed: &[Placed], word: &str) -> BTreeMap<&'static str, usize> {
     let mut counts = BTreeMap::new();
     for each in placed {

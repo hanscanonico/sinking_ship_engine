@@ -1,6 +1,4 @@
-//! A bot seat behind the same door as every other seat: it watches the snapshots through a delayed
-//! BotView and answers its brain's frame, asking the bots' own Surfaces, never the sim's. Each bot
-//! has floors of its own, so bots may think on threads of their own (docs/sim-architecture.md).
+//! A bot seat; its own floors let it think on a thread of its own (docs/sim-architecture.md).
 
 use crate::ai::bot_brain::BotBrain;
 use crate::ai::bot_floors::BotFloors;
@@ -19,22 +17,19 @@ use crate::snapshot_field::Snapshot;
 use crate::surfaces::Surfaces;
 use std::sync::Arc;
 
-/// A bot seat behind the same door as every other seat: it watches the snapshots through a delayed BotView and answers its brain's frame. The view and the brain ask Surfaces of the bots' own, never the sim's — her decks', and those of the faces she turns up (BotFloors).
+/// Its view and brain ask Surfaces of the bots' own, never the sim's (BotFloors).
 pub struct BotInputSource {
     pub brain: BotBrain,
     pub view: BotView,
 }
 
 impl BotInputSource {
-    /// The key of her decks' walk graph (a `Shared<WalkGraph>`) in a match's ShapeStock, which a
-    /// ShapeWarmer builds ahead of the bots.
+    /// Holds a `Shared<WalkGraph>`, built ahead by a ShapeWarmer.
     pub fn decks_walk() -> String {
         ShapeStock::key_up("walk", 0, Up::Deck as i32, &[])
     }
 
-    /// The floors may be shared by one match's bots: they answer only for the pose handed in, so
-    /// sharing shares work, never a decision. Without them the bot builds its own. On a big ship it
-    /// thinks as its profile says for one (BotProfile.ForShip).
+    /// Shared floors answer only for the pose handed in: sharing shares work, never a decision.
     pub fn new(
         seat: i32,
         profile: Arc<BotProfile>,
@@ -61,7 +56,7 @@ impl BotInputSource {
         BotInputSource { brain, view }
     }
 
-    /// The floors a config's bots find their way on, her decks' walk graph first: the one a ShapeWarmer built ahead (ShapeStock), claimed by the first floors made, else a copy of the one built for them all (DecksGraph). Built from the same data either way, it is the same graph.
+    /// The warmed decks' graph claimed by the first floors made, else a copy: the same graph.
     pub fn floors_of(config: &Arc<MatchConfig>) -> Shared<BotFloors> {
         let claimed = config
             .shapes()
@@ -72,20 +67,18 @@ impl BotInputSource {
         Shared::new(BotFloors::new(deck, Arc::clone(config)))
     }
 
-    /// The key of her decks' walk graph as built in a match's ShapeStock: a prototype no bot walks, which each bot's own is copied from (DecksLike). What is kept under it is a `WalkGraph`.
+    /// Holds a `WalkGraph`: the prototype no bot walks, each bot's copied from (`decks_like`).
     pub fn decks_walk_like() -> String {
         ShapeStock::key("walk-like", 0)
     }
 
-    /// Her decks' walk graph for a config's bots, over a Surfaces of their own that shares her decks' in the stock (ShapeStock.DeckOf): a copy of the one built for them all (DecksLike), a small part of building it again (ADR 0010).
+    /// A copy costs a small part of building it again (ADR 0010).
     pub fn decks_graph(config: &Arc<MatchConfig>) -> Shared<WalkGraph> {
         let like = Self::decks_like(config);
         Shared::new(WalkGraph::built_like(&like, Self::decks_surfaces(config)))
     }
 
-    /// Her decks' walk graph as built for a config's bots, kept in its stock: the prototype each
-    /// bot copies, never walked, so read by every copy at once (ADR 0005). Built by the first to
-    /// ask; asked side by side, each builds it and the first kept wins (ShapeStock.Take).
+    /// Never walked, so read by every copy at once (ADR 0005); asked side by side, first kept wins.
     pub fn decks_like(config: &Arc<MatchConfig>) -> Arc<WalkGraph> {
         config.shapes().take(&Self::decks_walk_like(), || {
             WalkGraph::new(
@@ -96,14 +89,13 @@ impl BotInputSource {
         })
     }
 
-    /// A Surfaces of her decks of the bots' own, never honoured, that shares her decks' in the stock (ShapeStock.DeckOf).
+    /// The bots' own, sharing her decks' shapes in the stock (ShapeStock.DeckOf).
     fn decks_surfaces(config: &Arc<MatchConfig>) -> Shared<Surfaces> {
         let deck = ShapeStock::deck_of(&config.shapes(), &config.ship, &config.grid());
         Shared::new(Surfaces::new(Arc::clone(&config.ship), None, Some(&deck)))
     }
 
-    /// One bot source per seat from a first seat to the match's last; none, and no floors made, past it. Each with floors of its own (the module's note).
-    /// C# defaults: firstSeat = 0.
+    /// Each with floors of its own (the module's note); C#'s firstSeat defaults to 0.
     pub fn fill(
         config: &Arc<MatchConfig>,
         profile: &Arc<BotProfile>,
@@ -122,17 +114,14 @@ impl BotInputSource {
         sources
     }
 
-    /// Its brain's frame for a tick (InputSource.NextFrame).
     pub fn next_frame(&mut self, tick: i32) -> Option<InputFrame> {
         Some(self.brain.decide(&mut self.view, tick))
     }
 
-    /// Watches the snapshot through its delayed view (InputSource.Observe).
     pub fn observe(&mut self, snapshot: &Arc<Snapshot>, pose: &Arc<ShipPose>) {
         self.view.push(snapshot, pose);
     }
 
-    /// How many times its brain has searched the walk graph afresh (BotBrain.Replans).
     pub fn replans(&self) -> i32 {
         self.brain.replans()
     }

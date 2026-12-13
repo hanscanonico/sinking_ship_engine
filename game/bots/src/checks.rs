@@ -1,6 +1,4 @@
-//! What must hold of a seat every tick, asked alike by the soak (ADR 0020) and the replay
-//! checker: how far it stands outside her decks, whether a seat on its feet is on its floor, and
-//! whether its eye, ducked as the view ducks it, is in her solids (ADR 0054, 0079). Reads only.
+//! What must hold of a seat every tick, for the soak and the replay checker (ADR 0020, 0054).
 
 use sim::eye_clearance::{self, Clip, EyeRooms};
 use sim::faces::{Faces, Up};
@@ -15,11 +13,10 @@ use sim::vec3::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// Ticks a seat must be off its floor on end before it counts: a shove or a step may leave
-/// feet a tick or two off what they stand on, the next tick's grounding settles them.
+/// On end: a shove or a step may leave feet a tick or two off, the next grounding settles them.
 pub const OFF_FLOOR_TICKS: i32 = 15;
 
-/// Her decks' outline in x/z: every platform's and ramp's area, merged.
+/// In x/z: every platform's and ramp's area, merged.
 pub fn hull_of(layout: &ShipLayout) -> Rect2 {
     let mut hull: Option<Rect2> = None;
     let areas = layout
@@ -33,7 +30,7 @@ pub fn hull_of(layout: &ShipLayout) -> Rect2 {
     hull.unwrap_or_default()
 }
 
-/// How far a point stands outside her decks' outline, in x/z (0 inside it).
+/// In x/z, 0 inside.
 pub fn outside(hull: Rect2, pos: Vec3) -> f64 {
     let end = hull.end();
     let dx = (hull.position.x - pos.x).max(pos.x - end.x).max(0.0);
@@ -41,7 +38,6 @@ pub fn outside(hull: Rect2, pos: Vec3) -> f64 {
     dx.max(dz)
 }
 
-/// The room a seat is in, by name, or `-`.
 pub fn room(config: &MatchConfig, p: &PlayerState) -> String {
     let room = config.ship.room_at(p.pos, 0.5);
     if room >= 0 {
@@ -51,7 +47,6 @@ pub fn room(config: &MatchConfig, p: &PlayerState) -> String {
     }
 }
 
-/// Where a seat is, for a finding: its position, piece, surface and room.
 pub fn place(config: &MatchConfig, p: &PlayerState) -> String {
     format!(
         "pos=({:.2},{:.2},{:.2}) piece={} surface={} room={}",
@@ -64,14 +59,13 @@ pub fn place(config: &MatchConfig, p: &PlayerState) -> String {
     )
 }
 
-/// A match's tick as a clock reads it: minutes, seconds and tenths.
+/// `MM:SS.t`.
 pub fn clock(tick: i32) -> String {
     let s = tick / Ticks::RATE;
     let tenths = (tick % Ticks::RATE) * 10 / Ticks::RATE;
     format!("{:02}:{:02}.{tenths}", s / 60, s % 60)
 }
 
-/// Why a Grounded seat is off its floor, or `None` when it stands on it.
 pub fn off_floor(sim: &MatchSim, p: &PlayerState) -> Option<String> {
     let up = *sim.state.up.get(p.piece as usize)?;
     let faces = sim.pieces.borrow_mut().faces(p.piece);
@@ -104,21 +98,18 @@ pub fn off_floor(sim: &MatchSim, p: &PlayerState) -> Option<String> {
     None
 }
 
-/// A seat's eye in her solids: where, as a place to group by (the frame, what it stands on,
-/// what its eye is in, and whether it crawls there), and the numbers of this time.
+/// A seat's eye in her solids.
 #[derive(Clone, Debug)]
 pub struct EyeHit {
-    /// `ramp 20 -> platform 46 "lower deck"`; ` (crawling)` where the body crawls, `up=N `
-    /// before it in a frame other than her decks'.
+    /// To group by: `up=N ramp 20 -> platform 46 "lower deck" (crawling)`.
     pub place: String,
     pub clip: Clip,
-    /// The eye, in the frame's space.
+    /// In the frame's space.
     pub eye: Vec3,
     pub crawling: bool,
 }
 
 impl EyeHit {
-    /// The eye's place against the solid: how far over its underside, or under its top.
     pub fn depth(&self) -> String {
         if self.clip.over_underside >= 0.0 {
             format!("{:.2} m through its underside", self.clip.over_underside)
@@ -131,19 +122,15 @@ impl EyeHit {
     }
 }
 
-/// The eye check: each seat on its feet has its eye, as high up its body's upright as the view
-/// may put it (`EyeRoom::eye_height`: ducked under what is low over it, ADR 0079), tested
-/// against her solids as drawn, at the tick and along the way from the tick before.
+/// Each eye as high as the view may put it (`EyeRoom::eye_height`, ADR 0079), and on its way.
 #[derive(Default)]
 pub struct EyeCheck {
     rooms: EyeRooms,
-    /// Per seat, its eye the tick before: its piece, its frame, its feet and how far up its
-    /// upright the eye stood over them.
+    /// Per seat, the tick before: piece, frame, feet, and the eye's rise over them.
     last: BTreeMap<i32, (i32, i32, Vec3, f64)>,
 }
 
-/// The farthest an eye is followed from one tick to the next: more is a jump (a seat carried
-/// to another piece, a fall's landing), not a way drawn.
+/// Metres an eye is followed between ticks: more is a jump (carried, a fall), not a way drawn.
 const FOLLOWED: f64 = 1.0;
 
 impl EyeCheck {
@@ -151,9 +138,7 @@ impl EyeCheck {
         EyeCheck::default()
     }
 
-    /// Whether a seat's eye is in her solids, at the tick or on its way there from the tick
-    /// before: `None` for a seat out, off its feet or climbing, and for one whose eye is clear.
-    /// Asked of every seat every tick, so that it knows where each eye was.
+    /// Ask it of every seat every tick, so that it knows where each eye was.
     pub fn check(&mut self, sim: &MatchSim, p: &PlayerState) -> Option<EyeHit> {
         if p.is_out() || p.body != PlayerBody::Grounded || p.is_climbing() {
             self.last.remove(&p.seat);
@@ -187,8 +172,7 @@ impl EyeCheck {
             let over = |feet: Vec3, rise: f64| Vec3::new(feet.x, feet.y + rise, feet.z);
             let now = over(feet, rise);
             let was = self.last.insert(p.seat, (p.piece, up, feet, rise));
-            // Between the ticks, NEAR apart at the most, from the tick before's to this one's,
-            // at the lower of their two heights as the view takes it between them.
+            // From the tick before's, NEAR apart at most, at the lower of their two heights.
             let mut ways = vec![now];
             if let Some((piece, frame, stood, rose)) = was {
                 let way = now.distance_to(over(stood, rose));

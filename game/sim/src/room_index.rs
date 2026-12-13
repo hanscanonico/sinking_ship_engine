@@ -1,23 +1,19 @@
-//! ShipLayout.RoomAt's answers for a layout that does not change, looked up by the metre of x,
-//! for a view asking every frame: the Titanic has 2,268 rooms.
+//! ShipLayout.RoomAt by the metre of x, for a view asking every frame: the Titanic has 2,268 rooms.
 
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// ShipLayout.RoomAt's answers for a layout that does not change, looked up by the metre of x,
-/// for a view asking every frame: the Titanic has 2,268 rooms.
 #[derive(Clone, Debug)]
 pub struct RoomIndex {
     layout: Arc<ShipLayout>,
     from: f64,
-    /// Per stretch of x from _from on, the rooms reaching into it, in order.
     slots: Vec<Vec<i32>>,
 }
 
 impl RoomIndex {
-    /// How wide each stretch of x is, in metres.
+    /// Metres.
     pub const SLOT: f64 = 1.0;
 
     pub fn new(layout: Arc<ShipLayout>) -> Self {
@@ -52,7 +48,7 @@ impl RoomIndex {
         made
     }
 
-    /// The first room of the layout holding a point within a step of its floor (ShipRoom.Holds), or -1 — as ShipLayout.RoomAt.
+    /// As ShipLayout.RoomAt: -1 for none.
     pub fn room_at(&self, ship_point: Vec3, step: f64) -> i32 {
         let slot = self.slot_of(ship_point.x);
         if slot < 0 || slot as usize >= self.slots.len() {
@@ -68,8 +64,7 @@ impl RoomIndex {
         -1
     }
 
-    /// The room a point is in off its floor, as a body afloat: the highest floor no more than a step
-    /// over it, or -1. Only for a point known to be inside her (ShipPose.CellAt).
+    /// The highest floor at most a step over it, or -1; only for a point inside her (ShipPose.CellAt).
     pub fn room_around(&self, ship_point: Vec3, step: f64) -> i32 {
         let slot = self.slot_of(ship_point.x);
         if slot < 0 || slot as usize >= self.slots.len() {

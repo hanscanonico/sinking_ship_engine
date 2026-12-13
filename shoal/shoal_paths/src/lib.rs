@@ -1,6 +1,4 @@
-//! Where a game's files are: beside its executable when shipped with them (same layout:
-//! `data/`, `assets/`, `asset-cache/`), else in the source tree it was built from, since
-//! `CARGO_MANIFEST_DIR`-relative paths point nowhere on another machine.
+//! Beside a shipped executable, since `CARGO_MANIFEST_DIR` points nowhere on another machine.
 //! ```no_run
 //! let models = shoal_paths::find(
 //!     "assets/models",
@@ -11,7 +9,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The folder the running executable is in.
 pub fn exe_dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -23,18 +20,17 @@ pub fn exe_dir() -> Option<&'static Path> {
     .as_deref()
 }
 
-/// The executable's folder when it is a shipped game's: one with an `assets` folder beside it.
+/// The executable's folder when an `assets` folder is beside it.
 pub fn shipped() -> Option<&'static Path> {
     exe_dir().filter(|dir| dir.join("assets").is_dir())
 }
 
-/// `rel` beside the executable when it is there, else `source` (in the tree it was built from).
+/// `rel` beside the executable when it is there, else `source`.
 pub fn find(rel: impl AsRef<Path>, source: impl Into<PathBuf>) -> PathBuf {
     find_from(exe_dir(), rel.as_ref(), source.into())
 }
 
-/// Where a game makes `rel` (a cache): beside the executable of a shipped game ([`shipped`]),
-/// whether it is there yet or not, else `source`.
+/// Beside a [`shipped`] executable whether `rel` is there yet or not, else `source`.
 pub fn made(rel: impl AsRef<Path>, source: impl Into<PathBuf>) -> PathBuf {
     match shipped() {
         Some(dir) => dir.join(rel),

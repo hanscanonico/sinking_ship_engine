@@ -1,6 +1,4 @@
-//! Her railings: every span a top rail and two under it on stanchions; a broken or failed span
-//! what it leaves, one on a collapsed deck nothing. Spans are binned BIN metres along her, a bin
-//! drawn on the piece its middle stands on, and only changed bins built again.
+//! Her railings in bins along her, each on the piece its middle is on; only changed bins rebuilt.
 
 use crate::body;
 use drawing::mesh_builder::IndoorsFn;
@@ -13,27 +11,25 @@ use sim::ship_pose::ShipPose;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-/// How long a bin of her railings is along her, in metres.
+/// Metres.
 const BIN: f32 = 4.0;
 
-/// How a span is drawn.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Span {
     Standing,
-    /// Gone: what it leaves, with the ends still held on a post (`railing_remains::held`).
+    /// The ends still held on a post (`railing_remains::held`).
     Remains(i32),
-    /// On a deck that has collapsed.
+    /// On a collapsed deck.
     Off,
 }
 
 struct Bin {
-    /// Its middle along her (the sim's x).
+    /// The sim's x of its middle.
     x: f32,
     spans: Vec<usize>,
     items: Vec<DrawItem>,
 }
 
-/// Her railings on the GPU, as a pose and the match's hits have them.
 pub struct Railings {
     layout: Arc<ShipLayout>,
     height: f64,
@@ -42,13 +38,13 @@ pub struct Railings {
     bins: Vec<Bin>,
     bin_of: Vec<usize>,
     drawn: Vec<Span>,
-    /// What `drawn` was made from: her spans gone, and her platforms collapsed, by index.
+    /// What `drawn` was made from, by index.
     gone: Vec<usize>,
     collapsed: Vec<usize>,
 }
 
 impl Railings {
-    /// Her railings, every span standing, uploaded in `paints` (`paints::ship_materials`).
+    /// `paints` from `paints::ship_materials`.
     pub fn new(
         r: &mut Renderer,
         layout: &Arc<ShipLayout>,
@@ -95,13 +91,11 @@ impl Railings {
         railings
     }
 
-    /// How many spans she has.
     pub fn count(&self) -> usize {
         self.drawn.len()
     }
 
-    /// Her spans as `pose` and a snapshot's railings' hits (`railing_hp`) have them; None for
-    /// her at rest, before any match. The bins where a span is drawn otherwise are built again.
+    /// `seen` holds the pose and a snapshot's `railing_hp`; None for her at rest before a match.
     pub fn show(
         &mut self,
         r: &mut Renderer,
@@ -165,7 +159,6 @@ impl Railings {
         }
     }
 
-    /// A bin's spans built again as `drawn` has them, its last meshes freed.
     fn build(&mut self, r: &mut Renderer, bin: usize, paints: &[MaterialHandle]) {
         for item in self.bins[bin].items.drain(..) {
             r.remove_mesh(item.mesh);
@@ -189,7 +182,6 @@ impl Railings {
         self.bins[bin].items = body::upload_painted(r, &mesh, Mat4::IDENTITY, paints);
     }
 
-    /// Every bin's items, each placed by `piece` of its middle along her.
     pub fn drawn(&self, piece: impl Fn(f32) -> Mat4, out: &mut Vec<DrawItem>) {
         for bin in &self.bins {
             if bin.items.is_empty() {
@@ -204,7 +196,7 @@ impl Railings {
         }
     }
 
-    /// Frees every mesh it put on the GPU (ADR 0016).
+    /// ADR 0016.
     pub fn free(mut self, r: &mut Renderer) {
         for bin in &mut self.bins {
             for item in bin.items.drain(..) {

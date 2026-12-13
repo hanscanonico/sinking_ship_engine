@@ -1,5 +1,4 @@
-//! The three whole-match goldens: bots' matches on sinking ships, held to `tests/ours/` (ADR
-//! 0059; begun as the C#'s transcripts and digests); `REWRITE_OURS=1` writes them anew.
+//! Bots' whole matches held to `tests/ours/` (ADR 0059); `REWRITE_OURS=1` writes them anew.
 
 use crate::common;
 
@@ -14,15 +13,13 @@ fn golden_for_every_platform() {
     assert!(runner.is_over(), "the golden match ends");
 }
 
-/// C#'s BattleRoyaleDigestsTests.BattleRoyaleDigestsAreUnchanged, its matches played for
-/// survival.
+/// C#'s BattleRoyaleDigestsTests.BattleRoyaleDigestsAreUnchanged, played for survival.
 #[test]
 fn fast_hit_digests_are_unchanged() {
     check_ours("fast_hit_digests", &whole_matches::fast_hit_digests());
 }
 
-/// C#'s SurvivalTranscriptTests: who was in at the plunge, and the transcript for this
-/// platform — no longer saying its goal first: there is only the one.
+/// C#'s SurvivalTranscriptTests, no longer naming its goal first: there is only the one.
 #[test]
 fn the_survival_transcript() {
     let told = whole_matches::survival_1_8();

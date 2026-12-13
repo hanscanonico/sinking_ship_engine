@@ -2,15 +2,11 @@
 
 use glam::Vec3;
 
-/// The ears: where they are and which way they face, in any right-handed world frame
-/// (its right is `forward × up`).
+/// In any right-handed world frame: the ears' right is `forward × up`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Listener {
-    /// Where the ears are.
     pub position: Vec3,
-    /// The way the face points.
     pub forward: Vec3,
-    /// The top of the head.
     pub up: Vec3,
 }
 
@@ -25,12 +21,11 @@ impl Default for Listener {
 }
 
 impl Listener {
-    /// The ears' right, unit length.
     pub fn right(&self) -> Vec3 {
         self.forward.cross(self.up).normalize_or(Vec3::X)
     }
 
-    /// How far a point is, and where it lies across the head: -1 hard left, 1 hard right.
+    /// Distance, and pan across the head: -1 hard left, 1 hard right.
     pub fn locate(&self, at: Vec3) -> (f32, f32) {
         let to = at - self.position;
         let distance = to.length();
@@ -41,21 +36,16 @@ impl Listener {
     }
 }
 
-/// A voice that sounds from a place: full within `near`, falling off as `near / distance`,
-/// silent from `far` (the last eighth of the way to `far` fades linearly to silence, as
-/// the Unity game's custom roll-off curve did).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spatial {
-    /// Where it sounds from, in the listener's world.
     pub position: Vec3,
-    /// Metres within which it plays at its level.
+    /// Metres within which it plays at full level.
     pub near: f32,
-    /// Metres from which it is no longer heard.
+    /// Metres from which it is silent.
     pub far: f32,
 }
 
 impl Spatial {
-    /// A source at a point carrying from `near` to `far` metres.
     pub fn new(position: Vec3, near: f32, far: f32) -> Spatial {
         Spatial {
             position,
@@ -65,7 +55,7 @@ impl Spatial {
     }
 }
 
-/// The gain of a source so far off, by its near and far distances.
+/// `near / distance`, its last eighth to `far` fading linearly, as the Unity game's roll-off.
 pub fn distance_gain(distance: f32, near: f32, far: f32) -> f32 {
     let near = near.max(1e-3);
     let far = far.max(near * 1.0001);
@@ -84,12 +74,10 @@ pub fn distance_gain(distance: f32, near: f32, far: f32) -> f32 {
     }
 }
 
-/// How far across the head a fully lateral source is panned: the far ear still hears some of it.
+/// Pan of a fully lateral source: the far ear still hears some of it.
 pub const SPATIAL_WIDTH: f32 = 0.85;
 
-/// Left and right gains of a voice panned so far (-1 left … 1 right). Positional voices
-/// pan by the constant-power law scaled so the centre is unity; others by the balance
-/// law (centre unity, the far side falling linearly), as a 2D source in Unity.
+/// Constant power (centre unity) for positional voices, else balance law as a 2D Unity source.
 pub fn pan_gains(pan: f32, constant_power: bool) -> (f32, f32) {
     let pan = pan.clamp(-1.0, 1.0);
     if constant_power {
@@ -106,7 +94,7 @@ pub fn pan_gains(pan: f32, constant_power: bool) -> (f32, f32) {
 /// Cutoffs at or above this are no filter at all.
 pub const OPEN_HZ: f32 = 20_000.0;
 
-/// The coefficient of a one-pole low-pass (`y += a (x - y)`) at a cutoff: 1 passes all.
+/// `a` of `y += a (x - y)`: 1 passes all.
 pub fn one_pole_coefficient(cutoff_hz: f32, sample_rate: u32) -> f32 {
     if cutoff_hz >= OPEN_HZ {
         return 1.0;

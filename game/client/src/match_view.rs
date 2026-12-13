@@ -1,6 +1,4 @@
-//! The match as the window sees it: the match being made and the one ticking on its own thread
-//! (ADR 0007), the two ticks a frame draws between, whose eyes it is seen through or whether
-//! the eye flies free, and the local seat's wish written from the keys and the mouse.
+//! The match as the window sees it, ticking on its own thread (ADR 0007).
 
 use crate::applied;
 use crate::bindings::{self, KeyBindings, KeyInput};
@@ -19,54 +17,42 @@ use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
-/// The ghost (`GhostWalk`): her decks walked by a seat out, a watcher or a replay's viewer, by
-/// the keys that walk a seat, with a look of its own. Made at a match's first B and kept, for
-/// the copy of her it walks on.
+/// `GhostWalk`: made at a match's first B and kept, for the copy of her it walks on.
 pub struct Ghost {
     pub walk: GhostWalk,
-    /// Its look, as a seat's wish has it: yaw round her up in the frame it stands in, pitch
-    /// above the horizon.
+    /// Round her up in the frame it stands in.
     pub yaw: f64,
     pub pitch: f64,
-    /// The match's config it was made for.
     config: Arc<MatchConfig>,
 }
 
 pub struct MatchView {
     pub making: Option<Task<MatchLoop>>,
-    /// Where the match being made is recorded to, handed to it once made.
+    /// Handed to the match once made.
     pub recording: Option<Box<match_loop::Recording>>,
-    /// The match on its own thread (ADR 0007), once made.
     pub ticking: Option<Ticking>,
-    /// What this frame draws of it.
     pub game: Option<Shown>,
     /// The tick her lamps were last lit for.
     pub lit: i32,
-    /// How long each of the match's ticks took to step, in milliseconds.
+    /// Milliseconds.
     pub steps: Arc<std::sync::Mutex<Vec<f32>>>,
-    /// Flying a free camera rather than looking from the seat's eyes.
     pub free: bool,
-    /// The free camera is where the keys last flew it, not where a script put it: flown, it
-    /// is kept out of the open sea (ADR 0100).
+    /// Flown by the keys, not put by a script: kept out of the open sea (ADR 0100).
     pub flown: bool,
-    /// The ghost, once B has first been pressed in this match; walking while it is active.
     pub ghost: Option<Ghost>,
-    /// Where last frame was seen from: whether a match was shown, whose eyes (none flying free
-    /// or as the ghost) and whether the ghost's. A change is a cut, which starts the renderer's
-    /// history afresh (ADR 0037).
+    /// Shown, whose eyes, ghost: a change is a cut, starting the renderer's history (ADR 0037).
     pub seen_from: Option<(bool, Option<usize>, bool)>,
     pub alpha: f64,
-    /// The frame the first match was made on, for the frame times at exit (0: none yet).
+    /// For the frame times at exit; 0 none yet.
     pub made_on: Arc<std::sync::atomic::AtomicU64>,
-    /// The replay stepped at once to this tick, in this seat's eyes (`--at MM:SS[.s]`,
-    /// `--seat N`), and whether it stands still there (paused where `--at` is given).
+    /// `--at` tick, `--seat`, and whether it stands still there.
     pub replay_at: Option<(i32, i32, bool)>,
-    /// Times the sim's own pace the match is stepped at (`--speed`).
+    /// `--speed`.
     pub speed: f64,
-    /// The eyes' share of a hit or of her sinking, and the tick it last followed.
     kick: ViewKick,
+    /// The tick `kick` last followed.
     kicked: i32,
-    /// How high over its feet the eye looked through is drawn, eased (ADR 0079).
+    /// ADR 0079.
     duck: view::EyeDuck,
 }
 
@@ -93,8 +79,7 @@ impl MatchView {
         }
     }
 
-    /// Her body's matrix this frame: as her pose lies between ticks, or her waterline on the
-    /// sea's face before her match is made.
+    /// Before her match is made, her waterline on the sea's face.
     pub fn ship_matrix(&self, layout: &ShipLayout) -> Mat4 {
         match &self.game {
             Some(game) => {
@@ -105,7 +90,6 @@ impl MatchView {
         }
     }
 
-    /// Where her drawing stands this frame, her sinking as `sinking` draws it.
     pub fn placed<'a>(
         &'a self,
         layout: &ShipLayout,
@@ -119,8 +103,7 @@ impl MatchView {
         }
     }
 
-    /// The local seat's wish from the keys as bound and the mouse (LocalInputSource): read
-    /// every frame, taken by the seat's source at the next tick.
+    /// LocalInputSource: written every frame, taken by the seat's source at the next tick.
     pub fn wish(&self, input: &Input, look: applied::Look, keys: &KeyBindings) {
         let detached = self.free || self.ghost_walks();
         let Some(game) = &self.game else { return };
@@ -140,30 +123,24 @@ impl MatchView {
         wish.buttons = asked.buttons;
     }
 
-    /// The seat whose eyes the view is in this frame: the local seat's while it is dry, then
-    /// the one the match's `SpectateOrder` picked; none while the eye flies free or the ghost
-    /// walks (every seat is drawn then).
+    /// None while the eye flies free or the ghost walks: every seat is drawn then.
     pub fn eyes(&self) -> Option<usize> {
         let game = self.game.as_ref()?;
         let seat = usize::try_from(game.now.eyes).ok()?;
         (!self.free && !self.ghost_walks() && seat < game.now.seats.len()).then_some(seat)
     }
 
-    /// Whether the view is the ghost's this frame.
     pub fn ghost_walks(&self) -> bool {
         self.ghost.as_ref().is_some_and(|ghost| ghost.walk.active)
     }
 
-    /// Back from the ghost, to a seat's eyes or on to another view.
     fn leave_ghost(&mut self) {
         if let Some(ghost) = &mut self.ghost {
             ghost.walk.keep(false);
         }
     }
 
-    /// Into the ghost (ViewCameras.ToggleGhost), stood where the local seat went out if still on
-    /// her, else at the seat watched, looking along the eye's `forward`; or back to the eyes.
-    /// With nowhere of her to stand it on, the eye flies free.
+    /// ViewCameras.ToggleGhost: where the local seat went out, else the seat watched.
     fn toggle_ghost(&mut self, forward: Vec3) {
         if self.ghost_walks() {
             self.leave_ghost();
@@ -214,9 +191,7 @@ impl MatchView {
         self.free = true;
     }
 
-    /// The ghost walked `dt` seconds on by the keys that walk a seat (a replay's too, which
-    /// holds its seats' keys), its look turned by the mouse as the local seat's is. Walked off
-    /// her, the eye flies free from where it was.
+    /// Walked off her, the eye flies free from where it was.
     pub fn walk_ghost(&mut self, input: &Input, look: applied::Look, keys: &KeyBindings, dt: f64) {
         let Some(game) = &self.game else { return };
         let Some(ghost) = self.ghost.as_mut().filter(|ghost| ghost.walk.active) else {
@@ -250,7 +225,6 @@ impl MatchView {
         }
     }
 
-    /// Whether Tab may free the eye (or bring it back) this frame (`view::may_fly_free`).
     pub fn may_fly_free(&self) -> bool {
         let Some(game) = &self.game else { return true };
         let local = usize::try_from(game.local_seat)
@@ -260,9 +234,7 @@ impl MatchView {
         view::may_fly_free(self.free, local)
     }
 
-    /// The eye, behind the eyes of the seat looked through unless it flies free: the local
-    /// seat's look as the mouse has it, another seat's the way it faces. `dt` seconds after
-    /// the last frame, for its height's ease (`view::EyeDuck`).
+    /// `dt` for its height's ease (`view::EyeDuck`); none while it flies free.
     pub fn follow(&mut self, dt: f64) -> Option<Camera> {
         if let (Some(game), Some(ghost)) = (&self.game, &mut self.ghost) {
             if ghost.walk.active {
@@ -290,8 +262,7 @@ impl MatchView {
         ))
     }
 
-    /// The yaw and pitch a seat's eyes look along this frame: the local seat's as wished, any
-    /// other's its facing.
+    /// The local seat's as wished, any other's its facing.
     fn look_of(&self, game: &Shown, seat: usize) -> (f64, f64) {
         if seat as i32 == game.local_seat {
             let wish = *game.wish();
@@ -304,9 +275,7 @@ impl MatchView {
         }
     }
 
-    /// The view kick this frame, `dt` seconds after the last, at `strength` (the settings'
-    /// view kick): the ticks come since followed for the seat looked through, a tick the
-    /// window skipped too. Pitch, yaw and roll in radians; none for the free eye.
+    /// Pitch, yaw, roll in radians; follows a tick the window skipped too.
     pub fn kick(&mut self, strength: f32, dt: f32) -> Vec3 {
         self.kick.set_strength(strength);
         let seat = self.eyes();
@@ -332,9 +301,7 @@ impl MatchView {
         }
     }
 
-    /// Once the local seat is out (or for a watcher): Q / E step through the dry seats' eyes,
-    /// C lets the eye fly free or brings it back, B walks the ghost or brings the eyes back
-    /// (MatchView's spectating keys). `forward` is where the eye looks now, in the world.
+    /// MatchView's spectating keys, once the local seat is out; `forward` in the world.
     pub fn spectate(&mut self, input: &Input, keys: &KeyBindings, forward: Vec3) {
         let Some(game) = &self.game else { return };
         let me = usize::try_from(game.local_seat)
@@ -373,7 +340,6 @@ impl MatchView {
         }
     }
 
-    /// The match dropped: the one being made, and the one ticking.
     pub fn stop(&mut self) {
         self.making = None;
         self.recording = None;
@@ -386,14 +352,11 @@ impl MatchView {
     }
 }
 
-/// How far over the sea the free eye is kept where her hull does not hold the sea off, and
-/// how fast it is lifted back there, metres and metres a second (ADR 0100).
+/// Metres, and metres a second lifted back, where her hull does not hold the sea off (ADR 0100).
 pub const OVER_SEA: f32 = 0.4;
 pub const LIFT: f32 = 30.0;
 
-/// Where the free eye at `eye` stands after `dt` seconds, kept out of the open sea: within
-/// one of her `dry` boxes it is left alone; elsewhere, under `OVER_SEA` over the sea's height
-/// there (`sea`), it is lifted toward it.
+/// Within one of her `dry` boxes the eye is left alone.
 pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
     let least = sea + OVER_SEA;
     let held = |b: &DryBox| b.to_local.transform_point3(eye).abs().cmple(b.half).all();
@@ -403,8 +366,7 @@ pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
     eye.with_y((eye.y + LIFT * dt.max(0.0)).min(least))
 }
 
-/// The free eye flown by the mouse and the keys (WASD, E up, Q down, Shift faster); whether
-/// the keys moved it.
+/// WASD, E up, Q down, Shift faster; whether the keys moved it.
 pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> bool {
     if input.grabbed {
         (camera.yaw, camera.pitch) = look.flown(camera.yaw, camera.pitch, input.mouse_delta);

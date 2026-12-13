@@ -1,6 +1,4 @@
-//! The walls of the rooms no other family dresses, on a ship whose looks say so (`room_dressing`):
-//! a mess's or a bar's notices and pictures, a bathroom's or a lavatory's mirror, a store's shelves
-//! over a head, a crew's or an officer's cabin's picture and coat. Flat or high, so drawn only.
+//! The walls of the rooms no other family dresses (`room_dressing`); flat or high, so drawn only.
 
 use crate::cabin_fittings::{COAT, PICTURE};
 use crate::fittings::{Fittings, Kit};
@@ -19,23 +17,20 @@ pub use crate::wall_dresser::Placed;
 
 pub const WALL_SHELF: &str = "wall_shelf";
 
-/// A shelf on its brackets as made (tools/models/furnishings.py): its reach either side of its
-/// pivot, how high its tins stand over it.
+/// As made in tools/models/furnishings.py.
 pub const SHELF_HALF: f64 = 0.5;
 pub const SHELF_TOP: f64 = 0.4;
 
-/// The parts a kit must hold for these rooms to be dressed; their shelves only where it holds them.
+/// Shelves are not among them: hung only where the kit holds them.
 const PARTS: [&str; 4] = [MIRROR, PICTURE, COAT, NOTICES];
 
-/// A washroom's mirror: the public rooms' drawn at this scale, its middle at MIRROR_MIDDLE.
+/// The public rooms' mirror, scaled down for a washroom.
 pub(crate) const MIRROR_SCALE: f32 = 0.5;
 pub(crate) const MIRROR_MIDDLE: f64 = 1.6;
 
-/// A shelf's brackets' foot over the floor: its board over a head's height.
+/// Its board over a head's height.
 pub(crate) const SHELF_FOOT: f64 = 1.6;
 
-/// How far apart along a wall the spots tried for a piece stand, how far a piece keeps from a
-/// wall's ends and from another piece on it.
 pub(crate) const PITCH: f64 = 0.4;
 pub(crate) const END_CLEAR: f64 = 0.2;
 pub(crate) const APART: f64 = 0.3;
@@ -44,7 +39,6 @@ pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
 
-/// Whether a layout's rooms are dressed here: her looks say so.
 pub fn dresses(survey: &Survey) -> bool {
     crate::ship_looks::of(&survey.layout().resource_name).room_dressing
 }
@@ -80,8 +74,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// Every part these rooms are dressed in, each with its place, whatever her looks say; a door's
-/// leaves lie open over the rectangles given, at their sills.
+/// Whatever her looks say; a door's leaves lie open over the rectangles given, at their sills.
 pub fn placements(
     survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
@@ -96,20 +89,19 @@ pub fn placements(
     rooms.work.placed
 }
 
-/// What a room is dressed as here, if anything.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Dressed {
-    /// A mess, a bar, a sitting room: a notice board, two pictures and a coat.
+    /// A mess, a bar, a sitting room.
     Mess,
-    /// A bathroom or a lavatory: a mirror and a coat.
+    /// A bathroom or a lavatory.
     Washroom,
-    /// A store, a pantry, a shop: two shelves over a head.
+    /// A store, a pantry, a shop.
     Store,
-    /// A crew's or an officer's cabin: a picture and a coat.
+    /// A crew's or an officer's cabin.
     Cabin,
 }
 
-/// What a room of a kind is dressed as here: none where another family dresses it.
+/// None where another family dresses it.
 pub fn dressed(kind: RoomKind, room: &ShipRoom) -> Option<Dressed> {
     let name = room.name.as_str();
     let says = |what| room_kinds::says(name, what);
@@ -193,8 +185,6 @@ fn shelf() -> WallPart {
     }
 }
 
-/// A stretch of a room's wall a piece of this family's takes: its room, its side, from and to
-/// along it.
 #[derive(Clone, Copy)]
 struct Taken {
     room: usize,
@@ -203,7 +193,6 @@ struct Taken {
     to: f64,
 }
 
-/// The work of dressing one layout's plain rooms, and the stretches of their walls already taken.
 struct PlainRooms<'s> {
     work: WallDresser<'s>,
     taken: Vec<Taken>,
@@ -258,8 +247,7 @@ impl PlainRooms<'_> {
         }
     }
 
-    /// So many of a part on a room's walls, longest first, one of it to a wall: at the first spot
-    /// out from a wall's middle with nothing before it, its deckhead clear and no piece beside it.
+    /// Longest wall first, one to a wall.
     fn hang(&mut self, room: usize, part: WallPart, count: usize, glass: &[Pane]) {
         let mut walls: Vec<Wall> = self.walls.of(room);
         walls.sort_by(|a, b| b.length().total_cmp(&a.length()));
@@ -291,8 +279,7 @@ impl PlainRooms<'_> {
     }
 }
 
-/// The spots along a wall a piece reaching so far either side of its pivot is tried at: its
-/// middle, then PITCH out either way in turn, END_CLEAR from its ends.
+/// The middle first, then out either way in turn.
 fn spots(wall: &Wall, half: f64) -> Vec<f64> {
     let from = wall.from + END_CLEAR + half;
     let to = wall.to - END_CLEAR - half;

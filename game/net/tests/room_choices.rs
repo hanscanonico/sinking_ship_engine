@@ -1,6 +1,4 @@
-//! Ours (ADR 0118 item 3): a private room's host chooses its match, which every member is shown
-//! and BEGIN carries; a quick game plays the server's ships in turn. Both ends make one match,
-//! its config the server's to the data hash; forged choices are refused, the room's left alone.
+//! Ours (ADR 0118 item 3): a room's match as its host chooses it, or a quick game's.
 
 use crate::room_fixtures::{
     default_rules, flat_rules, net, with, Player, RoomFixtures, SERVER_PEER,
@@ -18,7 +16,6 @@ use sim::match_config::MatchConfig;
 use sim::seed_streams::SeedStreams;
 use std::sync::{Arc, Mutex};
 
-/// A player's choices as the offline menu picks them.
 fn picked(ship: &str, scenario: &str, seats: i32) -> MatchChoices {
     let mut choices = MatchChoices::new();
     choices.ship = ship.to_string();
@@ -27,20 +24,17 @@ fn picked(ship: &str, scenario: &str, seats: i32) -> MatchChoices {
     choices
 }
 
-/// The config the server plays a client's room's match by.
 fn served(fixture: &mut RoomFixtures, player: Player) -> Arc<MatchConfig> {
     let room = fixture.room(player);
     Arc::clone(&room.host.as_ref().expect("a match on").runner.sim.config)
 }
 
-/// The choices a client's room shows it.
 fn shown(fixture: &mut RoomFixtures, player: Player) -> RoomChoices {
     let roster = fixture.client(player).roster.clone();
     roster.expect("a client in a room").choices
 }
 
-/// A private room's host picks a ship by her scenario, seats, pace, bonuses, bots and time of
-/// day: every member is shown them, and the match each begins is the server's, to its hash.
+/// The match each member begins is the server's, to its hash.
 #[test]
 fn a_hosts_choices_are_shown_to_the_room_and_played() {
     let mut fixture = RoomFixtures::new();
@@ -107,9 +101,7 @@ fn a_hosts_choices_are_shown_to_the_room_and_played() {
     assert!(fixture.logged("match begins · tug · tug_coast · seed"));
 }
 
-/// Every choice a host may forge is refused (CHOICES), the room's left as it was: no ship of
-/// the fleet, a path for a name, another ship's scenario, seats past hers or fewer than the
-/// players, a bot tier or time of day there is none of, a crowd; one not the host is NOT_HOST.
+/// Forged choices are refused (CHOICES), the room left as it was; one not the host is NOT_HOST.
 #[test]
 fn forged_choices_are_refused() {
     let mut fixture = RoomFixtures::new();
@@ -166,8 +158,7 @@ fn forged_choices_are_refused() {
     assert_eq!(fixture.server.connection_count(), 2, "nobody cut off");
 }
 
-/// A room holds no more players than its match's seats: a JOIN past them, or a watcher's WATCH
-/// to play, is ROOM_FULL; a player who watches frees a seat.
+/// A JOIN past the seats, or a watcher's WATCH to play, is ROOM_FULL; one who watches frees one.
 #[test]
 fn a_room_holds_no_more_players_than_its_seats() {
     let mut fixture = RoomFixtures::new();
@@ -205,8 +196,7 @@ fn a_room_holds_no_more_players_than_its_seats() {
     assert_eq!(fixture.room(players[0]).phase, net::RoomPhase::Playing);
 }
 
-/// A quick game plays the server's ships in turn (`quick_ships`), by its rules, each shown in
-/// the room before it starts; its host may choose none of it. Both ends play one match.
+/// `quick_ships` in turn, each shown before it starts; its host may choose none of it.
 #[test]
 fn quick_games_play_the_servers_ships_in_turn() {
     let rules = with(|rules| {
@@ -265,8 +255,7 @@ fn quick_games_play_the_servers_ships_in_turn() {
     assert_eq!(shown(&mut fixture, player).ship, "tug");
 }
 
-/// The shipped quick ships each take a room's players, as `RoomServer::problems` holds them;
-/// a ship of no fleet's is a problem.
+/// Each quick ship must take a room's players (`RoomServer::problems`), and be of the fleet.
 #[test]
 fn the_shipped_quick_ships_are_played() {
     let shipped = with(|_| {});
@@ -289,8 +278,7 @@ fn the_shipped_quick_ships_are_played() {
     );
 }
 
-/// A BEGIN whose match hash is not the match this client makes of its choices is a match its
-/// data would not play alike: it hangs up with DATA, and begins nothing.
+/// A BEGIN whose hash is not the match this client makes: it hangs up with DATA.
 #[test]
 fn a_begin_of_another_match_hash_is_hung_up_on() {
     let rules = Arc::new(default_rules());

@@ -1,6 +1,4 @@
-//! TitanicStaticTests (Godot tests/unit/core/test_titanic_static.gd): compartments flooded to the
-//! sea's plane and she floated on them, held to the 1912 inquiry at each source's draught. A
-//! compartment: every cell between two bulkheads under their tops, her double bottom kept.
+//! TitanicStaticTests (Godot test_titanic_static.gd): flooded, held to the 1912 inquiry.
 
 use crate::common::{flooding, sinking as data};
 use sim::sinking::hydrostatics::Sea;
@@ -9,7 +7,7 @@ use sim::sinking::{FloodCell, HitMapper, Hydrostatics, SeaPhysics, ShipStructure
 use sim::{ExactMath, SimMath, SimText};
 use std::sync::Arc;
 
-/// Her compartments from her bow, as her bulkheads A–P part her (BOT).
+/// From her bow, as her bulkheads A–P part her (BOT).
 const COMPARTMENTS: [&str; 16] = [
     "forepeak",
     "hold_1",
@@ -31,43 +29,37 @@ const COMPARTMENTS: [&str; 16] = [
 
 const LONG_TON: f64 = 1016.0469;
 
-/// Her displacement at her load waterline, 34 ft 7 in: the inquiry's 52 310 tons.
+/// At her load waterline, 34 ft 7 in: the inquiry's 52 310 tons.
 const LOAD: f64 = 52310.0 * LONG_TON;
 
-/// How near two settlings must come for her to have come to rest, in metres and slopes.
+/// In metres and slopes.
 const SETTLED: f64 = 1e-4;
 const STEPS: i32 = 80;
 
-/// The research's: two adjacent compartments leave half a metre to her bulkhead deck; 0.19° of
-/// trim for each 1 000 long tons she takes in forward, ± 30 %, about a point 176–182 m from her
-/// bow (#395) — read with the night's six damaged compartments open.
+/// The research's (#395).
 const SPARE: f64 = 0.5;
 const TRIM_PER_THOUSAND: f64 = 0.19;
 const TRIM_SHARE: f64 = 0.3;
 const PIVOT_LEAST: f64 = 176.0;
 const PIVOT_MOST: f64 = 182.0;
 
-/// Her bow, where her stem meets her waterline: her forward perpendicular, read off The
-/// Shipbuilder's Plate III as her generator does (tools/gen_titanic.py, X_FP).
+/// Her forward perpendicular, off The Shipbuilder's Plate III (tools/gen_titanic.py, X_FP).
 const BOW: f64 = 129.5;
 
-/// How she floats with some compartments open to the sea.
 struct Floated {
     sea: Option<Sea>,
-    /// The sea she took in, in m³.
+    /// In m³.
     water: f64,
-    /// Whether she came to rest at all.
     rests: bool,
-    /// The least height of a bulkhead's top over the sea: every one of hers, and those at the
-    /// ends of what is flooded.
+    /// The least height of a bulkhead's top over the sea: of all, and of the flooded ends.
     spare: f64,
     spare_ends: f64,
 }
 
-/// The Titanic, her bulkheads from her bow, and the sea she displaces herself.
 struct Titanic {
     structure: Arc<ShipStructure>,
     sea: SeaPhysics,
+    /// From her bow.
     walls: Vec<ShipWall>,
     /// The sea she displaces herself, in m³: the night's, or her load's.
     own: f64,
@@ -80,15 +72,14 @@ fn titanic() -> Titanic {
         .walls
         .iter()
         .filter(|wall| {
-            // She has fifteen bulkheads: a stepped one's stretch off its line (B's, M's,
-            // *_step) is a second piece of it, no sixteenth.
+            // A stepped bulkhead's stretch off its line (*_step) is no sixteenth.
             let piece = wall.name.ends_with("_step") || wall.name.ends_with("_face");
             wall.axis == WallAxis::Across && !piece
         })
         .cloned()
         .collect();
 
-    // From her bow: no two of her bulkheads stand at one x, so the order is total.
+    // No two of her bulkheads stand at one x, so the order is total.
     walls.sort_by(|a, b| b.at.total_cmp(&a.at));
     assert_eq!(
         walls.len(),
@@ -105,14 +96,12 @@ fn titanic() -> Titanic {
 }
 
 impl Titanic {
-    /// Loads her to her load waterline: what she carries more than the night, over her centre of
-    /// mass, so she stays level.
+    /// The added load over her centre of mass, so she stays level.
     fn at_load(&mut self) {
         self.own = LOAD / self.sea.sea_density;
     }
 
-    /// From her bow, a compartment runs from bulkhead index to bulkhead index - 1: its x from
-    /// aft to fore.
+    /// Between bulkheads index and index - 1: [aft x, fore x].
     fn span(&self, index: usize) -> [f64; 2] {
         let aft = if index == self.walls.len() {
             f64::NEG_INFINITY
@@ -127,8 +116,7 @@ impl Titanic {
         [aft, fore]
     }
 
-    /// The cells of some compartments, by index from her bow: every cell between its bulkheads
-    /// under the lower of their tops, her double bottom kept.
+    /// Under the lower of their bulkheads' tops, her double bottom kept.
     fn cells_of(&self, flooded: &[usize]) -> Vec<FloodCell> {
         let mut found = Vec::new();
         for &index in flooded {
@@ -157,8 +145,7 @@ impl Titanic {
         found
     }
 
-    /// Her rest with some compartments open to the sea: their cells filled to its plane, her
-    /// lift found again, until the two agree.
+    /// Cells filled to the sea's plane, her lift found again, until the two agree.
     fn float(&self, flooded: &[usize], given: Option<Vec<FloodCell>>) -> Floated {
         let mut made = Floated {
             sea: None,
@@ -227,8 +214,7 @@ impl Titanic {
         made
     }
 
-    /// Whether she floats with some compartments open: at rest, and the sea under the top of
-    /// every bulkhead closing what is flooded, so none spills into the next.
+    /// At rest, and none spilling over a bulkhead into the next.
     fn floats(&self, flooded: &[usize]) -> bool {
         let made = self.float(flooded, None);
         made.rests && made.spare_ends > 0.0
@@ -252,9 +238,7 @@ fn trim_deg(made: &Floated) -> f64 {
 
 #[test]
 fn any_two_adjacent_compartments_float_with_half_a_metre_to_spare() {
-    // BOT: "so placed that the ship would remain afloat in the event of any two adjoining
-    // compartments being flooded"; Wilding, on his plan at her load waterline: "The lowest case
-    // ... was 2 feet 7 inches".
+    // BOT: afloat with "any two adjoining compartments" flooded; Wilding: "2 feet 7 inches".
     let mut titanic = titanic();
     titanic.at_load();
     for first in 0..COMPARTMENTS.len() - 1 {
@@ -278,9 +262,7 @@ fn any_two_adjacent_compartments_float_with_half_a_metre_to_spare() {
 
 #[test]
 fn the_first_four_float_and_the_first_five_founder() {
-    // BOT: "the ship, even with these four compartments flooded would have remained afloat. But
-    // she could not remain afloat with the four forward compartments and the forward boiler room
-    // (No. 6) also flooded."
+    // BOT: afloat with the four forward compartments, not with No. 6 boiler room too.
     let titanic = titanic();
     let four = [0, 1, 2, 3];
     let five = [0, 1, 2, 3, 4];
@@ -301,8 +283,7 @@ fn the_first_four_float_and_the_first_five_founder() {
 
 #[test]
 fn any_three_of_the_first_four_float() {
-    // Wilding, 20364: "the ship would have floated at the time of the accident if any three of
-    // these forward compartments had been flooded".
+    // Wilding, 20364.
     let titanic = titanic();
     for left_out in 0..4 {
         let three: Vec<usize> = (0..4).filter(|&index| index != left_out).collect();
@@ -312,9 +293,7 @@ fn any_three_of_the_first_four_float() {
 
 #[test]
 fn the_three_compartment_exceptions_founder() {
-    // Built for two (BOT); at the design's load waterline some three adjacent compartments sink
-    // her. Asserted: No. 3 hold with boiler rooms 6 and 5, which "sealed the doom of the ship"
-    // (BOT); the rest are printed, the model's, not a source's.
+    // Only BOT's "sealed the doom of the ship" trio asserted; the rest printed, the model's own.
     let mut titanic = titanic();
     titanic.at_load();
     let mut foundering = Vec::new();
@@ -339,9 +318,7 @@ fn the_three_compartment_exceptions_founder() {
 
 #[test]
 fn trim_per_thousand_tons_forward_about_her_pivot() {
-    // The research's: 0.19° a 1 000 long tons taken in forward, pivoting 176–182 m from her bow
-    // (#395) — read with the six compartments the night opened flooded to the sea (BOT: "the
-    // forepeak, No. 1 hold, No. 2 hold, No. 3 hold, No. 6 boiler room, No. 5 boiler room").
+    // The research's (#395), with the night's six compartments flooded (BOT).
     let titanic = titanic();
     let intact = titanic.float(&[], None);
     let floated = titanic.float(&[0, 1, 2, 3, 4, 5], None);
@@ -378,9 +355,7 @@ fn trim_per_thousand_tons_forward_about_her_pivot() {
 
 #[test]
 fn the_nights_damage_is_the_inquirys() {
-    // BOT: damage "at about 10 feet above the level of the keel", forepeak to No. 5 boiler room
-    // 2 ft from its bulkhead; Wilding: "somewhere about 12 square feet". The total area is the
-    // calibration value, about 9 ft², the foot of the 9–15 TitanicNightTests holds her to.
+    // BOT and Wilding (about 12 ft²); 9 ft² is calibrated, the foot of TitanicNightTests' 9–15.
     let titanic = titanic();
     let structure = &titanic.structure;
     let hit = data::hit("titanic_night");
@@ -422,9 +397,7 @@ fn the_nights_damage_is_the_inquirys() {
 
 #[test]
 fn the_inquirys_counterfactual_bulkhead_to_c_deck_floats_her() {
-    // BOT: with bulkhead F carried to C deck "the ship would have remained afloat" with the six
-    // compartments known damaged flooded (Scarrott, 518): every cell from her bow to F under C
-    // deck, double bottom kept. Without it (above) the first five already founder.
+    // BOT (Scarrott, 518): every cell from her bow to F under C deck, double bottom kept.
     let titanic = titanic();
     let bulkhead_f = &titanic.walls[5];
     let cells: Vec<FloodCell> = titanic
@@ -455,8 +428,7 @@ fn the_inquirys_counterfactual_bulkhead_to_c_deck_floats_her() {
 
 #[test]
 fn her_sisters_carry_their_bulkheads() {
-    // The Shipbuilder, 1914: Britannic's bulkheads raised and her inner skin, the Olympic's added
-    // inner skin. Test-only hulls, played by name as her variants, never in the fleet.
+    // The Shipbuilder, 1914. Test-only hulls, never in the fleet.
     for sister in ["titanic_olympic_1913", "titanic_britannic"] {
         let structure = flooding::fixture_structure(sister);
         assert!(
@@ -473,8 +445,7 @@ fn her_sisters_carry_their_bulkheads() {
                 continue;
             }
 
-            // (A stepped bulkhead's second piece, *_step, and a tunnel's after face, *_face, are
-            // no bulkheads of their own.)
+            // A stepped bulkhead's second piece, or a tunnel's after face.
             if wall.name.ends_with("_step") || wall.name.ends_with("_face") {
                 continue;
             }

@@ -1,6 +1,4 @@
-// A window's glass (ADR 0034, `Window` in lib.rs), opaque on a wall: outside it mirrors the open
-// air; inside it mirrors the room and shows the sky, the sea or the green under it beyond, at the
-// match's light, kept as the eye adapts: to `knee` as it is, over it to `keep` of its stops.
+// A window's glass, opaque on a wall, the view beyond kept as the eye adapts (ADR 0034).
 
 #import common
 #import material
@@ -8,31 +6,26 @@
 // The kind in Material.see_absorb.w (lib.rs's `Surface::packed`).
 const SEE_WINDOW: f32 = 3.0;
 
-// The height of the sea's mean face (the ocean's `sea_level`), and its colours as the ocean's
-// defaults (`OceanSettings`): its deep body and what it scatters near its face.
+// As the ocean's `sea_level` and `OceanSettings` defaults.
 const WINDOW_SEA_LEVEL: f32 = 0.0;
 const WINDOW_SEA_DEEP: vec3<f32> = vec3<f32>(0.008, 0.035, 0.05);
 const WINDOW_SEA_SCATTER: vec3<f32> = vec3<f32>(0.05, 0.32, 0.30);
-// The sea's roughness as the eye sees it far off: its own and its waves too fine to draw.
+// Seen far off: its own roughness and its waves too fine to draw.
 const WINDOW_SEA_ROUGH: f32 = 0.12;
-// How far off the sea is taken at most, metres: past it the horizon's haze.
+// Metres; past it the horizon's haze.
 const WINDOW_SEA_FARTHEST: f32 = 30000.0;
-// Under the sea's face: the share of the sky's light the water sends back near its face, and
-// how fast it dims with depth, per metre.
+// Under the sea's face: share of the sky's light sent back near it, and its dimming per metre.
 const WINDOW_UNDER: f32 = 0.06;
 const WINDOW_UNDER_FADE: f32 = 0.12;
-// How wide the old glass's waves are, metres.
+// Metres.
 const WINDOW_WAVE_LENGTH: f32 = 0.09;
-// What the glass reflects head on.
 const WINDOW_F0: f32 = 0.04;
 
 fn window_kind() -> bool {
     return mat.see_absorb.w > SEE_WINDOW - 0.5;
 }
 
-// The sea's light along `d` (looking down) from `origin`, a point over it: its mirror of the
-// sky and its clouds (Lagarde's rough Schlick, F0 0.02, as the ocean's), its deep body lit by
-// the sky and the sun, and the haze over it on the way from the eye.
+// Lagarde's rough Schlick, F0 0.02, as the ocean's.
 fn window_sea(origin: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     let height = max(origin.y - WINDOW_SEA_LEVEL, 0.05);
     let far = min(height / max(-d.y, 1e-5), WINDOW_SEA_FARTHEST);
@@ -52,9 +45,7 @@ fn window_sea(origin: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     return apply_fog(mix(body, mirrored, fresnel), at);
 }
 
-// What the eye sees along `d` from `origin` in the open air: the sky and its clouds (its sun
-// with them where `sun`) over the horizon, the sea under it; under the sea's face the water's
-// dim green, brighter looking up.
+// Sky over the horizon, sea under it; under the sea's face its dim green, brighter looking up.
 fn window_outside(origin: vec3<f32>, d: vec3<f32>, sun: bool) -> vec3<f32> {
     let deep = WINDOW_SEA_LEVEL - origin.y;
     if (deep > 0.0) {
@@ -71,20 +62,17 @@ fn window_outside(origin: vec3<f32>, d: vec3<f32>, sun: bool) -> vec3<f32> {
     return sky * clouds.a + clouds.rgb;
 }
 
-// What a window's glass at `world` mirrors in the open air along `r`, a face so rough: the open
-// air as it is, blurred toward the sky's irradiance as the face roughens (pbr.wgsl's sky).
+// Blurred toward the sky's irradiance as the face roughens, as pbr.wgsl's sky.
 fn window_mirrored(world: vec3<f32>, r: vec3<f32>, rough: f32) -> vec3<f32> {
     let sharp = window_outside(world, r, false);
     return mix(sharp, sh_irradiance(r) / PI, smoothstep(0.1, 0.8, rough));
 }
 
-// The view through a window's glass at `world` (`v` toward the eye, `n` into the room, `uv` on
-// its paint): what lies beyond, turned by the glass's waves, its salt lit by the day, through
-// `through` less its faces' mirror. Absolute luminance, not yet kept.
+// `n` into the room; absolute luminance, not yet kept.
 fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let through = mat.see_absorb.rgb;
     if (all(through <= vec3<f32>(0.0))) { return vec3<f32>(0.0); }
-    // Two axes along the glass, and the waves of old glass turning the view along them.
+    // The waves of old glass turn the view.
     let along = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.9);
     let e1 = normalize(cross(n, along));
     let e2 = cross(n, e1);
@@ -99,9 +87,7 @@ fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -
     return seen * through * (1.0 - mirrored);
 }
 
-// The view through kept as the adapted eye sees it: pre-exposed luminance kept up to the knee,
-// over it only `keep` of its stops, hue kept; a probe's capture keeps it by the frame's exposure
-// too, so the mirrored window matches. Absolute luminance in and out.
+// Kept to the knee, over it `keep` of its stops; probes too, so mirrored windows match.
 fn window_kept(c: vec3<f32>) -> vec3<f32> {
     let knee = mat.see_scatter.x;
     let keep = mat.see_scatter.y;

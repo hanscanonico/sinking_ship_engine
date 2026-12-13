@@ -1,6 +1,4 @@
-//! Every number in `data/`, read as the sim's JSON reader reads it, is the double the C# sim
-//! reads: per file its path, count and a SHA-256 of their bits, held to
-//! `tests/golden/data_numbers.txt`.
+//! Every number in `data/` is the double the C# sim reads (`tests/golden/data_numbers.txt`).
 
 use crate::common;
 
@@ -8,7 +6,7 @@ use std::path::Path;
 
 use sim::data::{Json, JsonKind, JsonValue};
 
-/// Every `.json` file under a folder, by its path from there with '/' between names.
+/// Paths with '/' between names.
 fn json_files(root: &Path, under: &Path, found: &mut Vec<String>) {
     for entry in std::fs::read_dir(under).expect("a data folder") {
         let path = entry.expect("an entry").path();
@@ -25,8 +23,7 @@ fn json_files(root: &Path, under: &Path, found: &mut Vec<String>) {
     }
 }
 
-/// The matches of C#'s `-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?`, left to right: a run of
-/// digits inside a name is read too, and does no harm.
+/// C#'s `-?[0-9]+(\.[0-9]+)?([eE][+-]?[0-9]+)?`; digits inside a name are read too, harmlessly.
 fn numbers_in(text: &str) -> Vec<&str> {
     let bytes = text.as_bytes();
     let digits_from = |mut at: usize| {
@@ -70,7 +67,7 @@ fn numbers_in(text: &str) -> Vec<&str> {
     found
 }
 
-/// The table (C#'s `DataNumbersTests.Told`).
+/// C#'s `DataNumbersTests.Told`.
 fn told(root: &Path) -> String {
     let mut files = Vec::new();
     json_files(root, root, &mut files);
@@ -103,7 +100,7 @@ fn every_number_of_the_data_is_read_the_same_on_every_runtime() {
     common::check_golden("data_numbers", &text);
 }
 
-/// Every number of a value, depth first.
+/// Depth first.
 fn walk(value: &JsonValue, found: &mut Vec<(f64, String)>) {
     match value.kind {
         JsonKind::Number => found.push((value.number, value.text.clone())),

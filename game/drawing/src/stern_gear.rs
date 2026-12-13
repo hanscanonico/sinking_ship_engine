@@ -1,6 +1,4 @@
-//! Her rudder and propeller under her run, hung on a stern frame (deadwood, sole piece, arch)
-//! so they read as part of her lifted clear of the sea (ADR 0041). Drawn from her drawn shell,
-//! never read for the match; a piece torn at her aft end has none.
+//! Her rudder and propeller on a stern frame, drawn only, never read for the match (ADR 0041).
 
 use crate::axes;
 use crate::fittings::{stand_scaled, Fittings};
@@ -19,16 +17,14 @@ pub const PROPELLER: &str = "propeller";
 /// The draft the gear is drawn for; a deeper ship's is drawn to her draft over it.
 pub(crate) const SCALE_DRAFT: f64 = 2.0;
 
-/// At the steamer's scale: the rudder's chord, its gap to her stern, its thickness, how far its
-/// head stands over her waterline and how far aft of her shell it hangs.
+/// These and the sizes below are at the steamer's scale (`SternGear::scale` 1).
 pub(crate) const RUDDER_CHORD: f64 = 1.1;
 pub(crate) const RUDDER_GAP: f64 = 0.75;
 pub(crate) const RUDDER_THICKNESS: f64 = 0.12;
 pub(crate) const COUNTER_LIFT: f64 = 0.15;
 pub(crate) const HANG: f64 = 0.05;
 
-/// At the steamer's scale: how far a blade reaches past the boss, the boss's radius and a
-/// blade's chord.
+/// Past the boss; `HUB` is the boss's radius.
 pub const BLADE_REACH: f64 = 0.75;
 pub const HUB: f64 = 0.13;
 pub(crate) const BLADE_CHORD: f64 = 0.34;
@@ -36,38 +32,31 @@ pub(crate) const BLADE_CHORD: f64 = 0.34;
 /// A propeller her run leaves room for at less than this scale is not drawn.
 pub(crate) const SCREW_LEAST: f64 = 0.25;
 
-/// How many times larger a propeller her counter leaves room for aft of her sternpost must be
-/// than her run's for it to turn there.
+/// How many times her run's screw one aft of her sternpost must be to turn there instead.
 pub(crate) const RUN_SHORT: f64 = 2.0;
 
 const FIT_STEPS: usize = 24;
 
-/// At the steamer's scale: how far her deadwood stands up into her past her bottom, how thick it
-/// is, and how deep her sole piece is.
+/// How far her deadwood stands up into her past her bottom.
 pub(crate) const INTO: f64 = 0.1;
 pub(crate) const SKEG_THICKNESS: f64 = 0.2;
 pub(crate) const SOLE_DEPTH: f64 = 0.12;
 
-/// How much of the rudder's chord, from its fore edge, stands on her sole piece.
+/// Share of the rudder's chord, from its fore edge, standing on her sole piece.
 pub(crate) const SOLE_UNDER: f64 = 0.3;
 
-/// How far over the top of her screw's sweep her stern frame's arch stands, at the screw's scale.
+/// Over the top of her screw's sweep, at the screw's scale.
 pub(crate) const APERTURE_CLEAR: f64 = 0.1;
 
-/// How far along her paint her rudder and stern frame are laid out from where they hang, so
-/// that nothing her livery lays along her shell by `u` (her ports, her name, her draft marks)
-/// falls on them: her paint's bands, by height, are all they wear.
+/// Far off along her paint's `u`, so her ports, name and draft marks never fall on the gear.
 pub(crate) const RUDDER_U: f32 = -4000.0;
 
-/// How many steps the rudder's section is drawn in across its chord.
 const BLADE_STEPS: usize = 8;
 
-/// The NACA four-digit section's half thickness at its thickest, for a unit thickness ratio's
-/// polynomial (`naca`).
+/// Half thickness of `naca`'s section at its thickest.
 const NACA_MOST: f64 = 0.1;
 
-/// The NACA four-digit section's half thickness at a share of its chord from its fore edge (for
-/// a section of thickness 0.2 of its chord), and its slope along the chord.
+/// NACA four-digit half thickness (0.2 chord section) at share `c` from the fore edge, and slope.
 fn naca(c: f64) -> (f64, f64) {
     let c = c.clamp(1e-4, 1.0);
     let root = c.sqrt();
@@ -80,36 +69,34 @@ fn naca(c: f64) -> (f64, f64) {
 
 #[derive(Clone, Debug)]
 pub struct SternGear {
-    /// Her drawn fittings' scale: her draft over SCALE_DRAFT, never under 1.
+    /// Her draft over SCALE_DRAFT, never under 1.
     pub scale: f64,
 
-    /// The height of the rudder's foot, and its head aft to fore (x, y).
     pub rudder_foot: f64,
+    /// Aft to fore (x, y).
     pub rudder_head: Vec<Vec2>,
 
-    /// The propeller's hub (x, y on her centreline), its scale — 0 for none — and how far
-    /// forward its shaft runs to her shell.
     pub hub_at: Vec2,
+    /// The propeller's scale, 0 for none.
     pub screw: f64,
     pub shaft_to: f64,
 
-    /// Her deadwood's after edge — her sternpost — and where forward it meets her keel; its head
-    /// aft to fore (x, y), up into her bottom, empty for none.
+    /// Her sternpost.
     pub skeg_aft: f64,
     pub skeg_fore: f64,
+    /// Her deadwood's head aft to fore (x, y), empty for none.
     pub skeg: Vec<Vec2>,
 
-    /// Where her sole piece starts aft, under the rudder's heel; it runs forward to her
-    /// sternpost, its top at the rudder's foot.
+    /// Under the rudder's heel; her sole piece runs forward from it to her sternpost.
     pub sole_from: f64,
 
     bottoms: Vec<Vec2>,
     keel: f64,
-    /// Her boot line's height: her bottom's paint's `v` is laid out up from it, as her shell's.
+    /// Her bottom's paint's `v` is laid out up from it, as her shell's.
     boot: f64,
 }
 
-/// Her bottom at each station: the lower of her two sides' keels (x, y).
+/// The lower of her two sides' keels at each station (x, y).
 pub(crate) fn bottoms(shape: &HullShape) -> Vec<Vec2> {
     shape
         .stations
@@ -175,9 +162,7 @@ impl SternGear {
         gear.hang_rudder(fore, chord, head);
         gear.shaft_to = gear.clear_to(gear.hub_at.y + HUB * gear.screw * 0.5);
 
-        // Her deadwood, from her keel aft to her sternpost just forward of the screw (or of the
-        // rudder, with none), and her sole piece aft from its foot under the screw to the
-        // rudder's heel: the stern frame the rudder hangs on and the shaft runs out of.
+        // The stern frame the rudder hangs on and the shaft runs out of.
         gear.skeg_fore = gear.clear_to(gear.rudder_foot);
         gear.skeg_aft = if gear.screw > 0.0 {
             gear.hub_at.x + HUB * 1.5 * gear.screw
@@ -201,9 +186,7 @@ impl SternGear {
         gear
     }
 
-    /// Her gear where her shell is drawn whole at her stern; None for a piece torn there, or a
-    /// ship with no sections to loft. A ship under sail (`sail_rig::under_sail`) turns no screw:
-    /// her rudder hangs on her sternpost, her deadwood run aft to it.
+    /// None for a piece torn at her stern; a ship under sail turns no screw.
     pub fn of(layout: &ShipLayout, shape: Option<&HullShape>) -> Option<SternGear> {
         let structure = layout.structure.as_ref()?;
         let shape = shape.filter(|shape| !shape.torn_aft)?;
@@ -214,15 +197,10 @@ impl SternGear {
         ))
     }
 
-    /// The rudder, a blade between its foot and its head, its stern frame and the propeller's
-    /// shaft: the rudder and the stern frame's arch painted by height as her shell is
-    /// (`by_height`), her deadwood and sole piece, under her boot line, her bottom's paint.
     pub fn draw(&self, mesh: &mut MeshBuilder) {
         let paint = ShipPaint::HullBottom.index();
         self.blade(mesh);
-        // Over the screw's aperture, from the top of its blades' sweep up into her bottom, her
-        // stern frame's arch from the rudder's fore edge to her sternpost: the rudder hangs on
-        // her, not on nothing past an open slot under her counter.
+        // The arch over the screw's aperture, so the rudder hangs on her, not on nothing.
         if self.screw > 0.0 {
             let fore = self.rudder_head[self.rudder_head.len() - 1].x;
             let top = self.sweep_over(self.screw);
@@ -280,7 +258,6 @@ impl SternGear {
         }
     }
 
-    /// The propeller on its hub, its boss tapering aft, at its scale.
     pub fn dress(&self, fittings: &mut Fittings) {
         if self.screw <= 0.0 || !fittings.kit().has(PROPELLER) {
             return;
@@ -301,8 +278,7 @@ impl SternGear {
         );
     }
 
-    /// Her rudder's head from fore aft over chord, at head or up under her bottom wherever that
-    /// stands higher; level with her transom's foot aft of her.
+    /// Its head at `head` or up under her bottom, whichever stands higher.
     fn hang_rudder(&mut self, fore: f64, chord: f64, head: f64) {
         let mut under = vec![Vec2::new(fore - chord, self.bottom_at(fore - chord))];
         under.extend(
@@ -318,8 +294,7 @@ impl SternGear {
             .collect();
     }
 
-    /// The largest scale up to `scale` that fits, found in FIT_STEPS halvings; 0 for none of
-    /// SCREW_LEAST or more.
+    /// Bisected up to `scale`; 0 when under SCREW_LEAST.
     fn largest(&self, fits: impl Fn(&SternGear, f64) -> bool) -> f64 {
         if fits(self, self.scale) {
             return self.scale;
@@ -340,14 +315,11 @@ impl SternGear {
         }
     }
 
-    /// Whether a propeller at screw times the steamer's, turning just forward of post, sweeps
-    /// clear under her run over its boss's length.
+    /// Whether it sweeps clear under her run, just forward of post, over its boss's length.
     fn turns(&self, post: f64, screw: f64) -> bool {
         self.clear_to(self.sweep(screw)) >= post + HUB * 3.5 * screw
     }
 
-    /// The hub of a propeller at screw times the steamer's turning aft of her sternpost, under
-    /// her counter.
     fn aft_of_post(&self, screw: f64) -> Vec2 {
         Vec2::new(
             self.clear_to(self.sweep(screw)) - HUB * 3.5 * screw,
@@ -355,24 +327,20 @@ impl SternGear {
         )
     }
 
-    /// Whether a propeller aft of her sternpost turns clear of her: its blades forward of her
-    /// transom.
+    /// Its blades forward of her transom.
     fn under_counter(&self, screw: f64) -> bool {
         self.aft_of_post(screw).x - BLADE_CHORD * screw > self.bottoms[0].x
     }
 
-    /// The top of the sweep of a propeller's blades at screw times the steamer's.
     fn sweep(&self, screw: f64) -> f64 {
         self.keel + (0.1 + 2.0 * (BLADE_REACH + HUB)) * screw
     }
 
-    /// The top of the screw's aperture in her stern frame: its blades' sweep and APERTURE_CLEAR.
     fn sweep_over(&self, screw: f64) -> f64 {
         self.sweep(screw) + APERTURE_CLEAR * screw
     }
 
-    /// The rudder: a blade from its foot up to `rudder_head`, a NACA four-digit section across
-    /// (RUDDER_THICKNESS at its thickest), shaded as the curve it is, flat at foot and head.
+    /// A NACA four-digit section, shaded as the curve it is, flat at foot and head.
     fn blade(&self, mesh: &mut MeshBuilder) {
         let head = &self.rudder_head;
         if head.len() < 2 {
@@ -399,8 +367,7 @@ impl SternGear {
             }
             head[head.len() - 1].y
         };
-        // Across its chord from its fore edge, closer at the fore edge where it turns fastest:
-        // (along her, its half thickness, the slope of that along the chord).
+        // (x, half thickness, its slope), closer at the fore edge where it turns fastest.
         let section: Vec<(f64, f64, f64)> = (0..=BLADE_STEPS)
             .map(|step| {
                 let c =
@@ -426,7 +393,6 @@ impl SternGear {
                     self.by_height(mesh, &[(a, na), (c, nc), (d, nc), (b, na)]);
                 }
             }
-            // Its foot and its head across, and its after edge.
             for pair in section.windows(2) {
                 let [(x0, h0, _), (x1, h1, _)] = [pair[0], pair[1]];
                 for (y0, y1, up) in [(foot, foot, -1.0), (top_at(x0), top_at(x1), 1.0)] {
@@ -456,9 +422,7 @@ impl SternGear {
         });
     }
 
-    /// A face of the gear (corners in order, each with its normal) painted by height as her
-    /// shell is, cut at her boot line; `u` from RUDDER_U, so her livery's bands run onto it but
-    /// none of her ports, name or draft marks fall on it.
+    /// Painted by height as her shell is, cut at her boot line.
     fn by_height(&self, mesh: &mut MeshBuilder, corners: &[(GVec3, GVec3)]) {
         let boot = self.boot as f32;
         let place = |p: GVec3| glam::Vec2::new(p.x + RUDDER_U, p.y - boot);
@@ -488,13 +452,11 @@ impl SternGear {
         }
     }
 
-    /// How far forward from her transom something under her standing up to top stays clear of
-    /// her: where her bottom first comes down to that height.
     fn clear_to(&self, top: f64) -> f64 {
         clear_to(&self.bottoms, top, false)
     }
 
-    /// Her bottom at x; aft of her transom, her transom's foot.
+    /// Aft of her transom, her transom's foot.
     fn bottom_at(&self, x: f64) -> f64 {
         for pair in self.bottoms.windows(2) {
             let (aft, fore) = (pair[0], pair[1]);
@@ -506,9 +468,7 @@ impl SternGear {
     }
 }
 
-/// How far along her something under her standing up to top stays clear of her: walking
-/// forward from her transom — or aft from her stem, from_stem — to where her bottom first comes
-/// down to that height.
+/// Where her bottom, walked from her transom (or her stem), first comes down to `top`.
 pub(crate) fn clear_to(bottoms: &[Vec2], top: f64, from_stem: bool) -> f64 {
     let count = bottoms.len();
     for step in 1..count {
@@ -525,8 +485,7 @@ pub(crate) fn clear_to(bottoms: &[Vec2], top: f64, from_stem: bool) -> f64 {
     bottoms[if from_stem { 0 } else { count - 1 }].x
 }
 
-/// A plate on her centreline so thick either side, from a foot up to its head aft to fore
-/// (x, y): its two sides and round its outline.
+/// A plate on her centreline, `half` thick either side, from `foot` up to `head` (aft to fore).
 fn slab(
     mesh: &mut MeshBuilder,
     foot: f64,
@@ -553,7 +512,6 @@ fn slab(
         }
     }
 
-    // Round its outline from its foot's after end, up its fore edge and back along its head.
     let mut ring = vec![
         Vec2::new(head[0].x, foot),
         Vec2::new(head[head.len() - 1].x, foot),

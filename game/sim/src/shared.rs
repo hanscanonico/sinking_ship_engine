@@ -1,11 +1,9 @@
-//! A mutable object several owners refer to, as C# references do (docs/sim-architecture.md,
-//! "Shared mutable objects"): borrowed like a `RefCell`, a conflict a panic, but `Send + Sync`.
-//! Never used from two threads at once, so no borrow ever waits.
+//! C#-style shared references: a `RefCell` that is `Send + Sync` (docs/sim-architecture.md).
 
 use std::fmt;
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};
 
-/// A reference to a mutable object that several others keep (C#'s object reference).
+/// Never used from two threads at once, so a borrow never waits: a conflict panics.
 pub struct Shared<T>(Arc<RwLock<T>>);
 
 impl<T> Shared<T> {
@@ -13,7 +11,6 @@ impl<T> Shared<T> {
         Shared(Arc::new(RwLock::new(value)))
     }
 
-    /// Reads it; panics where it is being changed (a borrow conflict, as `RefCell`'s).
     pub fn borrow(&self) -> RwLockReadGuard<'_, T> {
         match self.0.try_read() {
             Ok(guard) => guard,
@@ -22,7 +19,6 @@ impl<T> Shared<T> {
         }
     }
 
-    /// Changes it; panics where it is being read or changed elsewhere.
     pub fn borrow_mut(&self) -> RwLockWriteGuard<'_, T> {
         match self.0.try_write() {
             Ok(guard) => guard,
@@ -31,14 +27,14 @@ impl<T> Shared<T> {
         }
     }
 
-    /// Whether two references are to the same object (C#'s `ReferenceEquals`).
+    /// C#'s `ReferenceEquals`.
     pub fn ptr_eq(a: &Shared<T>, b: &Shared<T>) -> bool {
         Arc::ptr_eq(&a.0, &b.0)
     }
 }
 
 impl<T> Clone for Shared<T> {
-    /// Another reference to the same object, never a copy of it.
+    /// Another reference, never a copy.
     fn clone(&self) -> Self {
         Shared(Arc::clone(&self.0))
     }
@@ -53,9 +49,7 @@ impl<T: fmt::Debug> fmt::Debug for Shared<T> {
     }
 }
 
-/// A test's override of a C# virtual method, kept as a narrow function the overridden
-/// method calls (docs/sim-architecture.md, "Virtual methods"): shared, so the object holding
-/// it stays `Clone`, and `Send + Sync` where `F` is.
+/// A test's override of a C# virtual method (docs/sim-architecture.md, "Virtual methods").
 pub struct Hook<F: ?Sized>(pub Arc<F>);
 
 impl<F: ?Sized> Hook<F> {

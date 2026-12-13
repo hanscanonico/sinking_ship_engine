@@ -1,6 +1,4 @@
-//! A client's seat on the host (D11; the Unity port's `SeatBuffer`): the frames heard from it by
-//! tick, behind the same door as every seat's source. A tick with none is answered `None`, the
-//! seat repeating its last frame; a frame that comes after its tick was stepped is dropped.
+//! A client's seat on the host (D11; the Unity port's `SeatBuffer`); late frames are dropped.
 
 use crate::net_rules::NetRules;
 use indexmap::IndexMap;
@@ -12,12 +10,10 @@ use sim::sim_math::SimMath;
 #[derive(Clone, Debug)]
 pub struct SeatBuffer {
     pub seat: i32,
-    /// The tick of the last frame of this seat's that was applied, or -1: its ack.
+    /// Its ack, or -1.
     pub applied: i32,
-    /// The newest tick a frame has been heard for, or -1.
     pub heard: i32,
-    /// How many ticks before its tick was stepped that newest frame arrived; below zero it came
-    /// late, and was dropped.
+    /// Ticks ahead of need the newest frame came; below zero, late and dropped.
     pub early: i32,
     frames: IndexMap<i32, InputFrame>,
 }
@@ -33,9 +29,7 @@ impl SeatBuffer {
         }
     }
 
-    /// Keeps each frame whose tick is the next to be stepped or later and was not heard before.
-    /// Of a packet only its last `input_redundancy` frames count, and none past what a client may
-    /// predict to: a frame further ahead is not heard of at all.
+    /// Only a packet's last `input_redundancy` frames count, none past the prediction cap.
     pub fn take(&mut self, frames: &[InputFrame], next_tick: i32, net_rules: &NetRules) {
         let horizon = next_tick + net_rules.prediction_cap_ticks();
         let mut newest = -1;

@@ -1,6 +1,4 @@
-//! Your own arms in first person: the sleeves and hands of the seat looked out of, dressed as
-//! its look has them, hung from the eyes by the shoulders and posed from its snapshot entries.
-//! They drive nothing, have no head (NO_HEAD), cast no shadow; the client draws an `ArmsFrame`.
+//! Your own arms in first person: hung from the eyes, headless (NO_HEAD), casting no shadow.
 
 use crate::arm_life::{self, ArmLife};
 use crate::arm_move::ArmMove;
@@ -14,8 +12,7 @@ use sim::brawl_rules::BrawlRules;
 use sim::player_state::PlayerAction;
 use sim::snapshot_field::{field, Snapshot};
 
-/// The eye the arms are shown before: inside her or not, so high over the sea's face, and its
-/// axes in the world (columns: its right, up and forward).
+/// `eye`: world axes as columns (right, up, forward).
 #[derive(Clone, Copy, Debug)]
 pub struct ArmsView {
     pub inside: bool,
@@ -23,52 +20,47 @@ pub struct ArmsView {
     pub eye: Mat3,
 }
 
-/// The share of its size a head is drawn at: none.
+/// A head's scale: none drawn.
 pub const NO_HEAD: f32 = 1e-4;
 
-/// The colour the arms take under the open sea's face: it multiplies each slot's own tint.
+/// Multiplies each slot's tint under the open sea's face.
 pub const UNDER_SEA: Vec4 = Vec4::new(0.25, 0.3, 0.32, 1.0);
 
-/// The arms as drawn this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ArmsFrame {
-    /// The seat whose arms they are: its look (`FigureLook::new(seat)`) dresses them.
     pub seat: i32,
     pub arm_move: ArmMove,
 
-    /// The pose, in the holder's space (the eye's axes, unsquashed).
+    /// In the holder's space (the eye's axes, unsquashed).
     pub pose: ArmPose,
 
-    /// The holder in the eye's axes: ridden and trailing the eye, scaled by the squash.
+    /// In the eye's axes: trailing the eye, scaled by the squash.
     pub holder: Mat4,
     pub squash: f32,
 
-    /// Where each elbow is drawn toward, in the holder's space: left, right.
+    /// Elbow targets in the holder's space: left, right.
     pub hints: [Vec3; 2],
 
-    /// How far the sea's colour lies over the arms, 0 to 1 (`soak`).
+    /// 0 to 1.
     pub soaked: f32,
 
-    /// Whether the eye is inside her: the arms are on her indoor layers and keep the sea off.
+    /// The arms go on her indoor layers and keep the sea off.
     pub inside: bool,
 }
 
 impl ArmsFrame {
-    /// Where the person's root stands in the holder: its shoulders (`shoulders` above its root)
-    /// at `arm_poses::SHOULDERS`. Unscaled by the look's height: the arms are those of a body of
-    /// the sim's size, hung from eyes at 1.6 m.
+    /// Unscaled by the look's height: the sim's body size, hung from eyes at 1.6 m.
     pub fn root(shoulders: Vec3) -> Vec3 {
         arm_poses::SHOULDERS - shoulders
     }
 
-    /// A slot's tint (`FigureLook::tint`) with the sea's colour laid over it so far.
+    /// `tint`: `FigureLook::tint`.
     pub fn soak(&self, tint: Vec4) -> Vec4 {
         let under = Vec4::ONE.lerp(UNDER_SEA, self.soaked.clamp(0.0, 1.0));
         Vec4::new(tint.x * under.x, tint.y * under.y, tint.z * under.z, tint.w)
     }
 }
 
-/// Where an elbow is drawn toward: down from its shoulder, halfway to its wrist.
 pub fn hint(left: bool, wrist: Vec3) -> Vec3 {
     let bend = if left {
         arm_poses::LEFT_ELBOW
@@ -78,7 +70,6 @@ pub fn hint(left: bool, wrist: Vec3) -> Vec3 {
     arm_poses::shoulder(left).lerp(wrist, 0.5) + (bend.normalize() * 0.3)
 }
 
-/// A seat's own arms, eased from frame to frame.
 #[derive(Clone, Debug)]
 pub struct FirstPersonArms {
     rules: Option<BrawlRules>,
@@ -92,11 +83,9 @@ pub struct FirstPersonArms {
     pace: f32,
     breathing: f32,
     life: ArmLife,
-    /// The move whose pose is coming in, what was shown when it began, and seconds since.
     moving: ArmMove,
     from: ArmPose,
     since: f32,
-    /// Her deck's up in the world, under the seat.
     deck_up: Vec3,
     eye_was: Mat3,
     eye_seen: bool,
@@ -105,7 +94,6 @@ pub struct FirstPersonArms {
 }
 
 impl FirstPersonArms {
-    /// None drawn until a seat's are shown; a charge's fill by the rules where given.
     pub fn new(rules: Option<BrawlRules>) -> FirstPersonArms {
         FirstPersonArms {
             rules,
@@ -130,12 +118,11 @@ impl FirstPersonArms {
         }
     }
 
-    /// A shove coming, as the arms show it now: its glow and its sparks, in the holder's space.
+    /// In the holder's space.
     pub fn charge(&self) -> &SeatCharge {
         &self.charge
     }
 
-    /// Whether a seat's arms are drawn now.
     pub fn shown(&self) -> bool {
         self.shown_now
     }
@@ -147,14 +134,12 @@ impl FirstPersonArms {
         self.eye_seen = false;
     }
 
-    /// Her deck's up in the world under the seat whose arms are shown next: what they heave
-    /// with as she heels. Upright until told.
+    /// World up of her deck under the seat: the arms heave with it as she heels.
     pub fn feel_deck(&mut self, up: Vec3) {
         self.deck_up = up;
     }
 
-    /// Shows a seat's arms at the moment a share of the way from one of its snapshot entries to
-    /// the next, so many seconds on from the last frame, before the eye `view` places.
+    /// `alpha` of the way from `then` to `now`; `seconds` since the last frame.
     pub fn show(
         &mut self,
         seat: i32,
@@ -185,8 +170,7 @@ impl FirstPersonArms {
             0.0
         };
 
-        // The pace eases in and out, so a stride starts and dies away rather than snapping; the
-        // stride runs on at the pace's own cadence, a slower step a shorter one.
+        // Eased so a stride starts and dies away rather than snapping.
         let pace = if arm_poses::walks(arm_move) {
             arm_poses::pace(speed)
         } else {
@@ -227,7 +211,6 @@ impl FirstPersonArms {
         let size = arm_poses::size_of(arm_move, inside, over_sea);
         let soaked = if size > arm_poses::SQUASH { 1.0 } else { 0.0 };
         if self.posed {
-            // A new move's pose comes in over what was shown by its own curve, then holds.
             if arm_move != self.moving {
                 self.moving = arm_move;
                 self.from = self.shown;
@@ -272,11 +255,8 @@ impl FirstPersonArms {
         self.frame(seat, arm_move, inside)
     }
 
-    /// Rides the arms on the body under them: trailing the eye as it turns, never further than
-    /// `arm_life::MOST_LAG`, jolted, heaved with her deck, and swayed and breathing as
-    /// `arm_poses::ride` has them.
     fn ride(&mut self, seconds: f32, eye: Mat3) {
-        // The eye's turn since, in its own axes: a turn whatever the axes' handedness.
+        // In the eye's own axes: a turn whatever their handedness.
         let turned = if self.eye_seen && seconds > 0.0 {
             Quat::from_mat3(&(eye.inverse() * self.eye_was)).normalize()
         } else {
@@ -294,8 +274,7 @@ impl FirstPersonArms {
         );
     }
 
-    /// Shows a seat's arms still in a move's pose, a stroke a share of the way round, the eye so
-    /// high over the sea's face: a picture's.
+    /// Still, for a picture.
     pub fn stage(
         &mut self,
         seat: i32,
@@ -318,7 +297,7 @@ impl FirstPersonArms {
         };
         self.posed = true;
 
-        // A charge staged is a full one; the rest show the glow of the shove's part they draw.
+        // A staged charge is full; the rest glow as the part of the shove they draw.
         let action = match arm_move {
             ArmMove::Charge => PlayerAction::Charge,
             ArmMove::Windup => PlayerAction::Windup,

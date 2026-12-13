@@ -1,5 +1,4 @@
-//! TestData.Text and TestData.Hundredths: numbers and vectors as the C# tests' messages write
-//! them (a Godot vector's 32-bit floats, and GDScript's %.2f).
+//! TestData.Text and TestData.Hundredths, as the C# tests' messages write numbers.
 
 use sim::{Rect2, Vec2, Vec3};
 

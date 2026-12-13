@@ -1,5 +1,4 @@
-//! The rest of SinkDataTests, beside data_loaders.rs: a resource written as a file of its own
-//! ({"external": path}) and the small value classes SnapshotField and BonusState.
+//! The rest of SinkDataTests, beside data_loaders.rs.
 
 use sim::bonus_state::BonusState;
 use sim::data::{DataFiles, Json};

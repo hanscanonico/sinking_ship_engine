@@ -1,6 +1,4 @@
-//! WaterFrontsTests: a cell's first water runs out from where it comes in as a gravity current,
-//! its front at dr/dt = Fr^(2/3)·(g·Q/w(r))^(1/3); past the front its floor holds no water
-//! (WetAt false, WaterHeight its floor).
+//! WaterFrontsTests: a cell's first water spreads as a gravity current; past its front, dry.
 
 use crate::common;
 
@@ -12,21 +10,20 @@ use sim::sinking::ship_opening::OpeningKind;
 use sim::sinking::{CellMap, FloodCell, ShipOpening, ShipStructure, SinkTimeline, WaterFronts};
 use sim::{ShipPose, SimMath, Ticks, Transform3D, Vec2, Vec2i, Vec3};
 
-/// The hall's door: how wide, and the m³ a second through it.
+/// m, and m³/s through it.
 const DOOR_WIDE: f64 = 0.9;
 const DOOR_FLOW: f64 = 0.5;
 
-/// How long the hall is, and how wide.
 const HALL_LONG: f64 = 20.0;
 const HALL_WIDE: f64 = 6.0;
 
-/// The hold under the hole, a square this wide, and the m³ a second pouring into it.
+/// A square hold, and m³/s pouring in through the hole.
 const HOLD_WIDE: f64 = 20.0;
 const HOLE_FLOW: f64 = 2.0;
 const FROUDE: f64 = 1.19;
 const GRAVITY: f64 = 9.81;
 
-/// How deep the hall's water stands while it spreads, in metres.
+/// The spreading water's depth, in m.
 const FILM: f64 = 0.05;
 
 fn cell(name: &str, low: Vec3, high: Vec3) -> FloodCell {
@@ -55,8 +52,7 @@ fn opening(
     }
 }
 
-/// A level hall from x = 0 to HALL_LONG, its door at x = 0 from a lobby aft of it whose water
-/// stands high.
+/// Its door at x = 0 from a lobby aft of it whose water stands high.
 fn hall() -> Arc<ShipStructure> {
     let half = HALL_WIDE * 0.5;
     let mut made = ShipStructure::default();
@@ -82,7 +78,6 @@ fn hall() -> Arc<ShipStructure> {
     Arc::new(made)
 }
 
-/// A square hold under a deck, a hatch in the deck's middle pouring into it.
 fn hold() -> Arc<ShipStructure> {
     let half = HOLD_WIDE * 0.5;
     let mut made = ShipStructure::default();
@@ -108,8 +103,7 @@ fn hold() -> Arc<ShipStructure> {
     Arc::new(made)
 }
 
-/// A timeline of some seconds kept a second apart, a flow through its one passage between its
-/// two cells, whose heads stand at the two given.
+/// Kept a second apart; one passage between two cells, their heads at `first` and `second`.
 fn timeline(passage: &str, flow: f64, seconds: i32, first: f64, second: f64) -> Arc<SinkTimeline> {
     let mut made = SinkTimeline::default();
     made.cells = 2;
@@ -141,8 +135,6 @@ fn fronts(
     ))
 }
 
-/// A level pose of a structure some seconds after the hit, its cells' water at world heights,
-/// its fronts as the fronts given have them then.
 fn pose(
     structure: &Arc<ShipStructure>,
     fronts: &Arc<WaterFronts>,
@@ -157,8 +149,7 @@ fn pose(
     pose
 }
 
-/// The first second, to a hundredth, a front reaches a distance out: infinity for never within
-/// a time.
+/// To a hundredth of a second; infinity if not by `until`.
 fn arrival(fronts: &WaterFronts, front: i32, distance: f64, until: f64) -> f64 {
     let mut seconds = 0.0;
     while seconds <= until {
@@ -172,8 +163,7 @@ fn arrival(fronts: &WaterFronts, front: i32, distance: f64, until: f64) -> f64 {
     f64::INFINITY
 }
 
-/// The integral of dr/dt = Fr^(2/3)·(g·Q/w(r))^(1/3), w = max(b, π·r) at most the widest, from
-/// 0 to a distance: the seconds it takes.
+/// Seconds to `distance` of dr/dt = Fr^(2/3)·(g·Q/w(r))^(1/3), w = max(b, π·r) up to `widest`.
 fn integral(flow: f64, least: f64, widest: f64, distance: f64) -> f64 {
     let pull = SimMath::pow(FROUDE, 2.0 / 3.0) * SimMath::pow(GRAVITY, 1.0 / 3.0);
     let mut reach = 0.0;
@@ -314,7 +304,7 @@ fn water_there_at_the_hit_is_everywhere() {
     );
 }
 
-/// The steamer's open sea on seed 1, for two seats, as SameSeedSameFronts' config.
+/// SameSeedSameFronts' config.
 fn steamer_config() -> Arc<MatchConfig> {
     Arc::new(common::sinking::config(
         2,
@@ -324,7 +314,6 @@ fn steamer_config() -> Arc<MatchConfig> {
     ))
 }
 
-/// The first whole second after her hit at which some cell spreads.
 fn first_spreading(config: &MatchConfig) -> i32 {
     let schedule = config.schedule();
     assert!(schedule.water_fronts().is_some(), "her flooding spreads");

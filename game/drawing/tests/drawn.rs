@@ -1,6 +1,4 @@
-//! What the drawing makes of every ship on the CPU, held to `tests/drawn/NAME.txt`: counts, and
-//! digests of places rounded to the millimetre (axes to a thousandth), the same on every OS.
-//! `REWRITE_OURS=1 cargo test -p drawing --test all -- drawn::` writes them anew from the drawing.
+//! Every ship's drawing held to `tests/drawn/NAME.txt` in millimetres; REWRITE_OURS=1 rewrites.
 
 use crate::common;
 
@@ -19,7 +17,7 @@ use sim::sinking::flood_cell::CellKind;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-/// FNV-1a over 64 bits, of integers and text only.
+/// FNV-1a over 64 bits, of integers and text only: the same on every OS.
 struct Digest(u64);
 
 impl Digest {
@@ -67,7 +65,6 @@ fn milli(value: f64) -> i64 {
     }
 }
 
-/// The match's rules her rigging keeps a body clear by.
 fn rules() -> &'static BrawlRules {
     static RULES: std::sync::OnceLock<BrawlRules> = std::sync::OnceLock::new();
     RULES.get_or_init(|| BrawlRules::load_default(&common::data_root()).expect("the rules"))
@@ -108,7 +105,7 @@ fn placement(digest: &mut Digest, placement: &Placement) {
     }
 }
 
-/// Per family (an apart's prefixed with its name): placements, quads, signs and daylit panes.
+/// An apart's family is prefixed with its name.
 #[derive(Default)]
 struct Family {
     placements: usize,
@@ -197,7 +194,7 @@ fn lettered(lettered: &Option<Lettered>) -> String {
     })
 }
 
-/// Her livery: her scheme written out, where it is laid digested.
+/// Her scheme written out, where it is laid digested.
 fn livery(name: &str, out: &mut String) {
     let layout = common::load_ship(name);
     let livery = ShipLivery::of(&layout);
@@ -269,7 +266,6 @@ fn livery(name: &str, out: &mut String) {
     );
 }
 
-/// Her rooms: each one's kind and its lining in every kind of cell, her lamps and her furniture.
 fn rooms(name: &str, out: &mut String) {
     let layout = common::load_ship(name);
     let kinds = room_kinds::of(&layout, None);
@@ -331,7 +327,6 @@ fn rooms(name: &str, out: &mut String) {
     let _ = writeln!(out, "furniture {} {}", told.join(" "), pieces.hex());
 }
 
-/// Her fittings with a kit that has every model, family by family.
 fn fittings(name: &str, out: &mut String) {
     let layout = common::ship(name);
     let kit = EveryPart;
@@ -366,7 +361,6 @@ fn drawn(name: &str) -> String {
         .collect()
 }
 
-/// Every ship of her data drawn as her snapshot has her; rewritten under REWRITE_OURS=1.
 #[test]
 fn every_ship_is_drawn_as_her_snapshot_has_her() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/drawn");

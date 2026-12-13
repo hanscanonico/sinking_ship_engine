@@ -1,6 +1,4 @@
-//! Every bot has floors of its own (ADR 0005), but the walk graph of a piece of her is built once
-//! a match and copied for each (ADR 0010, ADR 0020), never rebuilt by every bot the tick she
-//! parts: on a Titanic of 64 bots that tick took 7 s.
+//! A piece's walk graph is built once and copied per bot: 64 builds took 7 s (ADR 0010, 0020).
 
 use crate::common;
 
@@ -14,7 +12,7 @@ use sim::{Faces, MatchSim, Pieces, ShapeStock, Shared};
 
 const DECK_UP: i32 = Up::Deck as i32;
 
-/// A graph's zones and portals, as text: what two graphs built alike agree on.
+/// What two graphs built alike agree on.
 fn shape(graph: &WalkGraph) -> String {
     format!(
         "{} zones; portals {:?}",

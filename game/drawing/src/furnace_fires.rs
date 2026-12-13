@@ -1,35 +1,28 @@
-//! Her furnaces' fires drawn: each boiler front's glow (its model's Fire finish), a warm spot out
-//! of the front into its stokehold and a smaller wash back onto the front, neither shadowed; they
-//! waver, and dim and go out as the water reaches the grate. Presentation only.
+//! Her boiler fronts' glow and unshadowed lights, dimmed as the water reaches the grate.
 
 use glam::Vec3 as GVec3;
 use sim::vec3::Vec3;
 
-/// A front's light: three furnaces' fire, in lumens, at a coal fire's colour; how wide its cone
-/// is, and how far it reaches.
+/// Three furnaces' fire.
 pub const LUMENS: f32 = 2400.0;
 pub const COLOUR: GVec3 = GVec3::new(1.0, 0.549, 0.235);
 pub const ANGLE: f32 = 130.0;
 pub const RANGE: f32 = 9.0;
 
-/// How bright the slots and ashpits glow at full fire, in nits, and in what colour (Unity's
-/// `Glow`, sRGB: the client takes it to linear).
+/// The slots' and ashpits' glow at full fire; GLOW is sRGB (Unity's `Glow`).
 pub const NITS: f32 = 8.0;
 pub const GLOW: GVec3 = GVec3::new(1.0, 0.3, 0.04);
 
-/// The light a front's fire throws back onto it: in lumens, how far before its mouth and under it
-/// it stands, how wide its cone and how far it reaches.
+/// The light a fire throws back onto its own front.
 pub const WASH_LUMENS: f32 = 450.0;
 pub(crate) const WASH_OUT: f64 = 1.2;
 pub(crate) const WASH_DOWN: f64 = 0.3;
 pub const WASH_ANGLE: f32 = 120.0;
 pub const WASH_RANGE: f32 = 3.0;
 
-/// How far from the eye a fire still wavers and is lit at all: as far as her lamps.
 pub const REACH: f32 = crate::ship_lamps::REACH;
 
-/// A boiler front's fire, as `furnaces` finds it: the middle of its grate and of its mouth,
-/// ship space, and the way out of it, level.
+/// Ship space; `out` is level.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fire {
     pub grate: Vec3,
@@ -37,12 +30,10 @@ pub struct Fire {
     pub out: Vec3,
 }
 
-/// Where the light a fire throws back onto its front stands: before its mouth and a little under it.
 pub fn washes(fire: &Fire) -> Vec3 {
     fire.mouth + (fire.out * WASH_OUT) - Vec3::new(0.0, WASH_DOWN, 0.0)
 }
 
-/// A fire as drawn this frame: whether its lights are on, and how much of its full light it gives.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Drawn {
     pub fire: usize,
@@ -50,7 +41,6 @@ pub struct Drawn {
     pub level: f32,
 }
 
-/// Her fires.
 pub struct FurnaceFires {
     fires: Vec<Fire>,
     burning: Vec<f64>,
@@ -75,20 +65,18 @@ impl FurnaceFires {
         &self.fires
     }
 
-    /// How much of its light a fire gives as last shown.
     pub fn burning(&self, fire: usize) -> f64 {
         self.burning[fire]
     }
 
-    /// Each fire as the pose has its cell's water (`burning`: Furnaces.Burning of its grate).
+    /// `burning`: Furnaces.Burning of its grate.
     pub fn show(&mut self, mut burning: impl FnMut(&Fire) -> f64) {
         for (index, fire) in self.fires.iter().enumerate() {
             self.burning[index] = burning(fire);
         }
     }
 
-    /// Each fire within REACH of the eye (her ship space) drawn as it burns at a moment of the
-    /// match, in seconds (`flame`: Furnaces.Flame); one further off put out. The fires changed.
+    /// Fires past REACH are put out; `flame`: Furnaces.Flame. Returns the fires changed.
     pub fn waver(&mut self, seconds: f64, eye: Vec3, flame: impl Fn(f64) -> f64) -> Vec<Drawn> {
         let mut changed = Vec::new();
         for index in 0..self.fires.len() {

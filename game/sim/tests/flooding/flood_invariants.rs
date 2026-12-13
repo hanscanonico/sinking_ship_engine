@@ -1,6 +1,4 @@
-//! The flooding's invariants (FloodWatch) at every step of whole bakes of the steamer's,
-//! trawler's and tug's sure hits, run as Godot steps them; the watch catches a planted breach;
-//! and the last two tests check the watch on SinkStepper::advance alone, without a bake.
+//! The flooding's invariants (FloodWatch) at every step, run as Godot steps her.
 
 use std::sync::Arc;
 
@@ -16,7 +14,7 @@ use sim::{SeedStreams, Vec3};
 
 const SHIPS: [&str; 3] = ["steamer", "trawler", "tug"];
 
-/// The steps a planted breach is baked for, each showing it at least once.
+/// Each step shows a planted breach at least once.
 const PLANTED_STEPS: i64 = 20;
 
 #[test]
@@ -106,8 +104,7 @@ fn the_watch_sees_water_run_up_its_head() {
 
 #[test]
 fn a_pocket_read_past_its_floor_makes_no_air() {
-    // The ferry's open-sea hit on seed 11: a pocket is left less room than pocket_least, its push
-    // worked at that room; a later step its room grows past it and the unread air is read again.
+    // Seed 11 leaves a pocket under pocket_least, then grows it past again.
     let watch = watched_in("ferry", "open_sea", 11);
     let mut watch = watch.borrow_mut();
     let counts = watch.counts.clone();
@@ -123,9 +120,7 @@ fn a_pocket_read_past_its_floor_makes_no_air() {
 #[test]
 fn a_pocket_leaked_under_its_floor_is_let_go_not_lost() {
     crate::common::on_reference(|| {
-        // The barque's coast hit on seed 21, aground: a pocket of hers leaks down through
-        // pocket_least, and SinkAir counts it gone — 1 m3 that was a loss. (Seed 3's did until a
-        // cell at a sill was held, #632.)
+        // Seed 21 leaks a pocket down through pocket_least: once a loss of 1 m³ (#632).
         let watch = watched_in("barque", "coast", 21);
         let mut watch = watch.borrow_mut();
         let counts = watch.counts.clone();
@@ -139,8 +134,7 @@ fn a_pocket_leaked_under_its_floor_is_let_go_not_lost() {
     });
 }
 
-/// Not C#'s: the tug's sure hit stepped by advance alone, a litre made in each cell given
-/// water, is seen breaking CONSERVED at every step.
+/// Not C#'s: by SinkStepper::advance alone, without a bake.
 #[test]
 fn the_watch_sees_water_made_step_by_step() {
     let mut stepper = making(stepper("tug"));
@@ -156,8 +150,7 @@ fn the_watch_sees_water_made_step_by_step() {
     );
 }
 
-/// Not C#'s: the tug's sure hit stepped by advance alone, every flow turned round, keeps her
-/// water but is seen running up its head; and stepped as it is, she keeps every law.
+/// Not C#'s: by SinkStepper::advance alone, without a bake.
 #[test]
 fn the_watch_sees_water_run_up_its_head_step_by_step() {
     let mut turned = uphill(stepper("tug"));
@@ -198,7 +191,6 @@ fn the_watch_sees_water_run_up_its_head_step_by_step() {
     }
 }
 
-/// A stepper's watch after so many steps it chose (SinkStepper::advance), from the hit.
 fn advanced(stepper: &mut SinkStepper, steps: i64) -> Shared<FloodWatch> {
     let mut state = stepper.start();
     for _ in 0..steps {
@@ -219,8 +211,7 @@ fn damage(ship: &str) -> Arc<HitDamage> {
     Arc::new(damage)
 }
 
-/// A hit's damage as the Godot game holds it (C#'s TestData.DamageAsGodotHolds): its
-/// gashes' rectangles and its trace as 32-bit floats.
+/// Gashes and trace as f32, as Godot holds them (C#'s TestData.DamageAsGodotHolds).
 fn damage_as_godot_holds(mut damage: HitDamage) -> HitDamage {
     for opening in &mut damage.openings {
         opening.centre = as_floats(opening.centre);
@@ -242,7 +233,6 @@ fn as_floats(value: Vec3) -> Vec3 {
     )
 }
 
-/// A ship's sure hit baked by a stepper: to her end, or some steps.
 fn watched(ship: &str, stepper: SinkStepper, steps: i64) -> Shared<FloodWatch> {
     let structure = Arc::new(crate::common::flooding::structure(ship));
     let damage = damage(ship);
@@ -267,8 +257,7 @@ fn stepper(ship: &str) -> SinkStepper {
     )
 }
 
-/// A ship's bake in a setting of a match on a seed's hit — or her sure hit at 0 — watched to
-/// her end.
+/// Seed 0 is her sure hit.
 fn watched_in(ship: &str, setting: &str, seed_value: i64) -> Shared<FloodWatch> {
     let structure: Arc<ShipStructure> = Arc::new(crate::common::flooding::structure(ship));
     let scenario = Arc::new(scenario(&format!("{ship}_{setting}")));
@@ -301,8 +290,7 @@ fn watched_in(ship: &str, setting: &str, seed_value: i64) -> Shared<FloodWatch> 
     watch
 }
 
-/// A stepper that makes a litre of water in each cell it gives any to (C#'s Making, an
-/// override of GiveTo).
+/// A litre made in each cell given water (C#'s Making).
 fn making(mut stepper: SinkStepper) -> SinkStepper {
     stepper.give_to_hook = Some(Hook::new(Arc::new(
         |side: i32, _amount: f64, state: &mut FloodState, _heads: &mut [f64]| {
@@ -314,8 +302,7 @@ fn making(mut stepper: SinkStepper) -> SinkStepper {
     stepper
 }
 
-/// A stepper whose every flow runs the other way: up its head, the water still conserved
-/// (C#'s Uphill, an override of Transfer).
+/// Every flow turned round, the water still conserved (C#'s Uphill).
 fn uphill(mut stepper: SinkStepper) -> SinkStepper {
     stepper.transfer_hook = Some(Hook::new(Arc::new(|_index: i32, amount: f64| -amount)));
     stepper

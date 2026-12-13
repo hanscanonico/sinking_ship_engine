@@ -1,6 +1,4 @@
-//! A house's outside: a casing trimmed as a house is, its roof covered, and a face with no
-//! light of her data's given windows (ADR 0038); dressed beyond its trim (ADR 0043) with a
-//! casing's windows, doors, lamps, fire buckets and benches, a roof's skylights and vents.
+//! A house's outside: its trim (ADR 0038) and its dressing (ADR 0043).
 
 use crate::common;
 
@@ -75,7 +73,6 @@ fn houses_with_no_lights_of_her_data_have_windows() {
     assert!(any > 0);
 }
 
-/// The windows made are dressed as her data's are: a frame each, its pane on each face.
 #[test]
 fn made_windows_are_dressed_as_hers() {
     let layout = Arc::new(common::load_ship("steamer"));
@@ -103,8 +100,7 @@ fn made_windows_are_dressed_as_hers() {
     );
 }
 
-/// What HouseDressing sets down on a ship (ADR 0043), with her doors' leaves laid out first as
-/// ShipFittings lays them.
+/// Her doors' leaves laid out first, as ShipFittings lays them.
 fn dressed(layout: &Arc<ShipLayout>) -> Fittings<'_> {
     let mut fittings = Fittings::new(&EveryPart, layout, Some(indoors(layout)));
     if let Some(laid) = drawing::door_fittings::lay(&fittings) {
@@ -117,9 +113,6 @@ fn dressed(layout: &Arc<ShipLayout>) -> Fittings<'_> {
     fittings
 }
 
-/// Every ship's houses dressed: the Titanics' boat-deck casings with windows, doors, lamps,
-/// fire buckets and benches, their roofs with skylights and vents; the working ships' houses
-/// with lamps and benches where their decks leave room. Told per ship.
 #[test]
 fn her_houses_are_dressed_on_her_open_decks() {
     let mut fleet = Vec::new();
@@ -152,8 +145,7 @@ fn her_houses_are_dressed_on_her_open_decks() {
         of(ship, drawing::deck_fittings::BENCH) >= 10,
         "{ship}'s benches"
     );
-    // The Titanic's casings standing up through her raised roofs have ports; her casings'
-    // roofs skylights and vents.
+    // Her casings standing up through her raised roofs have ports.
     assert!(
         of("titanic", port_fittings::OUTER) >= 30,
         "her casings' ports"
@@ -173,9 +165,6 @@ fn her_houses_are_dressed_on_her_open_decks() {
     );
 }
 
-/// Nothing is set where something of hers stands before it: each window, door and bench has her
-/// deck before it and none of her boxes, a bench CLEAR_WAY too; a casing's windows clear its
-/// doors and fire buckets; a house's face with a room behind has her data's only.
 #[test]
 fn the_dressing_keeps_clear_of_what_stands_before_it() {
     for name in ["titanic", "steamer", "ferry", "freighter", "tug"] {
@@ -234,7 +223,6 @@ fn the_dressing_keeps_clear_of_what_stands_before_it() {
     }
 }
 
-/// Her roofs' pieces stand on her roofs, inside their edges and clear of one another.
 #[test]
 fn a_roofs_pieces_stand_on_it_clear_of_each_other() {
     let layout = common::load_ship("titanic");
@@ -264,7 +252,6 @@ fn a_roofs_pieces_stand_on_it_clear_of_each_other() {
     assert!(roofs >= 8, "{roofs}");
 }
 
-/// The dressing is her data's alone: set down twice, the same.
 #[test]
 fn the_dressing_is_the_same_each_time() {
     let layout = Arc::new(common::load_ship("titanic"));

@@ -1,5 +1,4 @@
-//! The UI on the GPU: one pipeline, the glyph atlas texture, the images, and a vertex and
-//! index buffer refilled each frame. Draws onto the tonemapped output with `LoadOp::Load`.
+//! The UI on the GPU, drawn onto the tonemapped output with `LoadOp::Load`.
 
 use bytemuck::{Pod, Zeroable};
 
@@ -65,7 +64,6 @@ fn buffer(
 }
 
 impl UiRenderer {
-    /// A renderer drawing into targets of `format` (the renderer's output format).
     pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
         let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ui frame"),
@@ -186,7 +184,7 @@ impl UiRenderer {
         self.format
     }
 
-    /// Upload an RGBA8 image (sRGB colour when `srgb`, straight alpha) for `Ui::image`.
+    /// Straight alpha; for `Ui::image`.
     pub fn add_image_rgba8(
         &mut self,
         device: &wgpu::Device,
@@ -217,7 +215,6 @@ impl UiRenderer {
         self.images[id.0 as usize].size
     }
 
-    /// Copy what changed in the glyph atlas, and the frame's vertices and indices.
     pub fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -306,8 +303,7 @@ impl UiRenderer {
         }
     }
 
-    /// Record the draws into an open pass whose target is `list.size` and of this
-    /// renderer's format. Call [`UiRenderer::prepare`] first.
+    /// Into a pass of `list.size` in this renderer's format; [`UiRenderer::prepare`] first.
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, list: &DrawList) {
         let Some((_, frame_group, _)) = &self.atlas else {
             return;
@@ -329,7 +325,7 @@ impl UiRenderer {
         }
     }
 
-    /// Prepare and draw in a pass of its own over `view` (its contents kept).
+    /// In a pass of its own over `view`, its contents kept.
     pub fn render(
         &mut self,
         device: &wgpu::Device,
@@ -458,7 +454,6 @@ fn write_r8(
 mod tests {
     use super::*;
 
-    /// The shader parses and validates, and its inputs are the vertex layout's.
     #[test]
     fn shader_validates_and_matches_the_vertex_layout() {
         let module = naga::front::wgsl::parse_str(include_str!("ui.wgsl")).expect("parse");

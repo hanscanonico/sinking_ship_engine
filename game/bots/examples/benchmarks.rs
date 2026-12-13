@@ -1,6 +1,4 @@
-//! The README's CPU benchmarks (ADR 0001): each case's load and ticks, every seat a bot, on the
-//! game's pool (hardware threads - 2, ADR 0007). Cases `ship:seats` (titanic:8 titanic:64
-//! titanic:128 steamer:8); `--seconds` 120, `--warmup` 5 left out, `--seed` 1701, `--threads`.
+//! The README's CPU benchmarks (ADR 0001), on the game's pool (threads - 2, ADR 0007).
 //! ```sh
 //! cargo run --release -p bots --example benchmarks
 //! cargo run --release -p bots --example benchmarks -- --seconds 60 --warmup 5 titanic:8 steamer:8
@@ -11,8 +9,7 @@ use sim::spread::{SeatSlot, Spread};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-/// A spread that times what it runs: the bots' share of a tick (their frames and what they make
-/// of each snapshot); the rest of the tick is the sim's.
+/// Times the bots' share of a tick; the rest of the tick is the sim's.
 struct Timed {
     inner: bots::JobSpread,
     spent: Mutex<f64>,
@@ -26,7 +23,7 @@ impl Spread for Timed {
     }
 }
 
-/// Median, p99 and worst of some times.
+/// Median, p99 and worst.
 fn quantiles(times: &[f64]) -> (f64, f64, f64) {
     if times.is_empty() {
         return (f64::NAN, f64::NAN, f64::NAN);
@@ -37,7 +34,7 @@ fn quantiles(times: &[f64]) -> (f64, f64, f64) {
     (at(0.5), at(0.99), sorted[sorted.len() - 1])
 }
 
-/// One case's figures, in seconds for the load and milliseconds for the ticks.
+/// Seconds for the load, milliseconds for the ticks.
 struct Case {
     ship: String,
     seats: usize,
@@ -108,7 +105,6 @@ fn run(ship: &str, seats: usize, seed: u64, ticks: i32, warmup: i32, pool: &Arc<
     case
 }
 
-/// The CPU's brand string, as CPUID gives it.
 fn cpu_name() -> String {
     #[cfg(target_arch = "x86_64")]
     {

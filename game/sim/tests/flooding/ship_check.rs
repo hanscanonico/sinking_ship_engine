@@ -1,6 +1,4 @@
-//! ShipCheckTests (Godot test_ship_check.gd), `make ship-check` on every structured ship: intact,
-//! she floats level at her stated waterline (§5b.2); she founders on her sure hit within the
-//! cap of every scenario of hers (§5b.1), onto a coast's bottom (SH32). Tolerances are est.
+//! ShipCheckTests (Godot test_ship_check.gd): §5b.2, §5b.1, SH32. Tolerances are estimates.
 
 use std::sync::Arc;
 
@@ -15,9 +13,7 @@ const DISPLACEMENT: f64 = 0.01;
 const DRAUGHT: f64 = 0.02;
 const LEVEL_DEG: f64 = 0.1;
 
-/// The Titanic on the night's condition (SH34): her displacement in kg, ± 2 %; her mean
-/// draught, ± 0.15 m; her trim, positive bow down, so 0.2° by the stern, ± 0.3°; her GM,
-/// ± 0.15 m.
+/// The night's condition (SH34), in kg; trim positive bow down.
 const NIGHT_DISPLACEMENT: f64 = 49075e3;
 const NIGHT_DRAUGHT: f64 = 9.83;
 const NIGHT_TRIM_DEG: f64 = -0.2;
@@ -55,7 +51,7 @@ fn intact_steamer_floats_level_at_her_waterline() {
         let volume = mass / sea.sea_density;
         let rest = Hydrostatics::rest(&structure.sections, volume, &centre);
 
-        // Her draught amidships, under her origin.
+        // Amidships, under her origin.
         let draught = (rest.height / rest.up_y) - structure.keel_y;
         let trim = SimMath::rad_to_deg(ExactMath::atan(rest.trim()));
         let list = SimMath::rad_to_deg(ExactMath::atan(rest.list()));
@@ -150,8 +146,7 @@ fn she_founders_on_her_sure_hit() {
                 scenario.bake_cap
             );
 
-            // On a coast she founders onto the bottom: gone, or aground with part of her dry —
-            // what a match plays (MustSink.Played, Q21).
+            // On a coast, aground with part of her dry plays too (MustSink.Played, Q21).
             assert!(
                 MustSink::played(timeline.end),
                 "{file} founders on her sure hit in {scenario_file}"
@@ -166,8 +161,7 @@ fn stem(file: &str) -> &str {
     file.strip_suffix(".json").unwrap_or(file)
 }
 
-/// The data files of a folder under data/, by name, in the order of their names: Godot's
-/// DirAccess.get_files_at.
+/// Sorted by name, as Godot's DirAccess.get_files_at.
 fn files(folder: &str) -> Vec<String> {
     let mut found: Vec<String> = std::fs::read_dir(data_root().join(folder))
         .expect(folder)

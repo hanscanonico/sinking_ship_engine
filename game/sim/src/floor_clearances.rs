@@ -1,22 +1,19 @@
-//! Per cell of a Surfaces' grid, its platforms and each one's clearance to every other surface of
-//! the cell less a slack, so Surfaces.Under stands feet on a floor without the rest of its cell.
-//! Found from sorted heights, not all against all: a ship on her side has hundreds over a cell.
+//! From sorted heights, not all against all: a ship on her side has hundreds over a cell.
 
 use crate::sim_math::SimMath;
 use crate::spatial_index::SpatialIndex;
 use std::cmp::Ordering;
 
-/// Per cell of a Surfaces' grid, its platforms and each one's clearance to the cell's other
-/// surfaces, less a slack: what Surfaces.Under reads to stand feet on a floor.
+/// Per cell, each platform's clearance to the cell's other surfaces less a slack (Surfaces.Under).
 #[derive(Clone, Debug)]
 pub struct FloorClearances {
-    /// Per cell, its platforms in the order the cell lists them, and their clearances.
+    /// In the order the cell lists them.
     pub floors: Vec<Vec<i32>>,
     pub clearances: Vec<Vec<f64>>,
 }
 
 impl FloorClearances {
-    /// The clearances over a grid's cells of surfaces standing at their tops — platforms numbered below the first ramp, ramps from there to the first top, each reaching down to its bottom — less a slack.
+    /// Platforms number below the first ramp, ramps up to the first top, each down to its bottom.
     pub fn new(
         grid: &SpatialIndex,
         tops: &[f64],
@@ -70,9 +67,9 @@ impl FloorClearances {
         FloorClearances { floors, clearances }
     }
 
-    /// How far a height — one of the sorted levels, a surface's own — is from the nearest of the others: none when another stands level with it.
+    /// `height` is one of the levels; zero when another stands level with it.
     fn from_the_others(levels: &[f64], height: f64) -> f64 {
-        // Godot's bsearch: the first of the levels not under the height.
+        // Godot's bsearch.
         let mut at = 0;
         let mut end = levels.len();
         while at < end {

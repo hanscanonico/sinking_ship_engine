@@ -1,6 +1,4 @@
-//! Reads the rules a match is played by from their exported JSON (`Data/RulesLoaders.cs`),
-//! one function a class (DataReader): each reads every field the class has in the Godot game
-//! and refuses any other.
+//! A match's rules from JSON (`Data/RulesLoaders.cs`): every field the Godot class has, no other.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -19,7 +17,6 @@ use crate::match_rules::MatchRules;
 use crate::prop_kinds::PropKinds;
 use crate::replay_rules::ReplayRules;
 
-/// The rules' loaders (C# `RulesLoaders`).
 pub struct RulesLoaders;
 
 impl RulesLoaders {
@@ -171,8 +168,7 @@ impl RulesLoaders {
         Ok(made)
     }
 
-    /// A bonus kind written inline or as a file of its own, which it then goes by
-    /// (BonusKind.ResourcePath).
+    /// Inline, or a file of its own that it then goes by (BonusKind.ResourcePath).
     pub fn read_bonus_kind_of(
         value: &JsonValue,
         where_: &str,
@@ -185,8 +181,7 @@ impl RulesLoaders {
         Ok(made)
     }
 
-    /// The bonus rules, each kind written inline or as a file of its own, read from `files`. A
-    /// kind two rules name by its file is a separate kind to each of them, as in the Godot game.
+    /// A kind two rules name by its file is a separate kind to each, as in the Godot game.
     pub fn read_bonus_rules(
         value: &JsonValue,
         where_: &str,
@@ -234,8 +229,7 @@ impl RulesLoaders {
         Ok(made)
     }
 
-    /// The match rules and what they play, each written inline or as a file under the Data folder
-    /// at `data_root`, which the rules keep. A ship read from a file goes by that file's name.
+    /// A ship read from a file goes by that file's name.
     pub fn read_match_rules(
         value: &JsonValue,
         where_: &str,

@@ -1,6 +1,4 @@
-// The nearest-depth pyramid (ADR 0036): mip 0 the prepass's depth as it is, each mip after it
-// the nearest (reverse Z: the largest) depth of the 2x2 cells under it, an odd row or column
-// left over at the edge folded into the last cell.
+// The nearest-depth pyramid (ADR 0036): reverse Z, so each mip keeps the largest of its cells.
 
 @group(0) @binding(33) var depth_src: texture_depth_2d;
 @group(0) @binding(32) var mip_src: texture_2d<f32>;
@@ -19,7 +17,7 @@ fn fs_down(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let q = vec2<i32>(fc.xy);
     let p = q * 2;
     let last = src - 1;
-    // The cells this one covers: two each way, three on the last row or column of an odd mip.
+    // Two cells each way, three on the last row or column of an odd mip.
     let wide = select(1, 2, (src.x & 1) == 1 && q.x == dst.x - 1);
     let tall = select(1, 2, (src.y & 1) == 1 && q.y == dst.y - 1);
     var m = 0.0;

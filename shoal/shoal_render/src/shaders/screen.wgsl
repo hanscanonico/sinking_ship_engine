@@ -1,72 +1,62 @@
-// The screen-space indirect light (ADR 0036): what its passes and the lit pass share. The
-// nearest-depth pyramid (`hiz`), its uniform (`ss`), the sums between a pixel, its depth, the
-// eye's space and the world, and the march of a ray through the pyramid.
+// Screen-space indirect light (ADR 0036): the pyramid, its uniform and the shared sums.
 
 #import common
 
 struct ScreenU {
-    // The last frame's view-projection: where a point of the world stood on its screen.
     prev_view_proj: mat4x4<f32>,
-    // x, y: the tangents of half the field of view across and down; z, w: the projection's
-    // depth terms (a depth d lies w / (d + z) metres in front of the eye).
+    // x, y: half-field tangents across and down; a depth d lies w / (d + z) m ahead.
     lens: vec4<f32>,
-    // The full screen's width and height, then the half screen's.
+    // The full screen's size, then the half screen's.
     size: vec4<f32>,
-    // The last frame's eye (xyz); w 1 when its colour (the history) may be read.
+    // w 1 when the history may be read.
     prev_eye: vec4<f32>,
-    // The pyramid's mips, the history's mips, GTAO's slices and its steps a slice.
+    // Pyramid mips, history mips, GTAO slices and steps a slice.
     counts: vec4<f32>,
-    // SSR's most steps, SSGI's rays a pixel and most steps a ray, contact shadows' steps.
+    // SSR's most steps, SSGI's rays a pixel and steps a ray, contact shadows' steps.
     steps: vec4<f32>,
-    // How strongly each shows (0 off): GTAO, SSR, SSGI, contact shadows.
+    // Strength (0 off): GTAO, SSR, SSGI, contact shadows.
     on: vec4<f32>,
-    // GTAO: its radius (m), the share of it it fades over, the power its result is raised to.
+    // GTAO: radius (m), the share of it faded over, the power its result is raised to.
     ao: vec4<f32>,
-    // SSR: the thickness taken behind a surface (m), its growth a metre off, the roughest face
-    // it reflects on, and the roughness it starts to fade from.
+    // SSR: thickness behind (m), its growth a metre off, roughest face, roughness fade start.
     ssr: vec4<f32>,
-    // SSGI: a ray's reach (m), the thickness taken behind a surface (m), the history's mip its
-    // rays read at the least, and the room probe's irradiance strength.
+    // SSGI: reach (m), thickness behind (m), least history mip, probe irradiance strength.
     gi: vec4<f32>,
-    // Contact shadows: the reach toward the sun (m), toward the lamp (m), the thickness taken
-    // behind a surface (m), the lift off the face a march starts from (m).
+    // Contact shadows: reach to sun (m), to lamp (m), thickness behind (m), start lift (m).
     contact: vec4<f32>,
-    // The lamp contact shadows are cast from (xyz), w 1 when there is one.
+    // w 1 when there is one.
     lamp: vec4<f32>,
-    // How strongly water shows the screen's reflections (x; 0 off).
+    // x: how strongly water shows the screen's reflections (0 off).
     clear: vec4<f32>,
 };
 
 @group(0) @binding(15) var<uniform> ss: ScreenU;
-// The nearest depth (reverse Z: the largest) of each cell, mip 0 the prepass's own.
+// Nearest depth (reverse Z: the largest) of each cell; mip 0 the prepass's own.
 @group(0) @binding(20) var hiz: texture_2d<f32>;
 
-// The prepass's depth at a full-size pixel, held to the screen (0 where nothing was drawn).
+// Held to the screen; 0 where nothing was drawn.
 fn ss_depth(px: vec2<i32>) -> f32 {
     let size = vec2<i32>(ss.size.xy);
     return textureLoad(hiz, clamp(px, vec2<i32>(0), size - 1), 0).r;
 }
 
-// How far in front of the eye (metres along its axis) a reverse-Z depth `d` lies.
+// Metres ahead along the eye's axis of reverse-Z depth `d`.
 fn ss_view_depth(d: f32) -> f32 {
     return ss.lens.w / max(d + ss.lens.z, 1e-7);
 }
 
-// The point of the world at a place of the screen (uv) and depth.
 fn ss_world(uv: vec2<f32>, d: f32) -> vec3<f32> {
     let h = g.inv_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, max(d, 1e-7), 1.0);
     return h.xyz / h.w;
 }
 
-// The point of the eye's space at a place of the screen (uv) and depth, as GTAO counts it:
-// x right, y up, z ahead.
+// As GTAO counts it: x right, y up, z ahead.
 fn ss_view_pos(uv: vec2<f32>, d: f32) -> vec3<f32> {
     let z = ss_view_depth(d);
     return vec3<f32>((uv.x * 2.0 - 1.0) * ss.lens.x * z, (1.0 - uv.y * 2.0) * ss.lens.y * z, z);
 }
 
-// Where a point of the world falls on this frame's screen: uv, depth, and w 1 when it lies in
-// front of the eye.
+// uv, depth, and w 1 when in front of the eye.
 fn ss_project(p: vec3<f32>) -> vec4<f32> {
     let c = g.view_proj * vec4<f32>(p, 1.0);
     if (c.w <= 1e-6) {
@@ -76,8 +66,7 @@ fn ss_project(p: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(n.x * 0.5 + 0.5, 0.5 - n.y * 0.5, n.z, 1.0);
 }
 
-// Where a point of the world fell on the last frame's screen: uv, and z 1 when it lay in front
-// of its eye and on its screen.
+// On the last frame's screen: uv, and z 1 when in front of its eye and on its screen.
 fn ss_prev_uv(p: vec3<f32>) -> vec3<f32> {
     let c = ss.prev_view_proj * vec4<f32>(p, 1.0);
     if (c.w <= 1e-6) {
@@ -88,8 +77,7 @@ fn ss_prev_uv(p: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(uv, select(0.0, 1.0, on));
 }
 
-// The far end of a ray of `reach` metres from `p` along `dir`, cut short where it would come
-// nearer the eye than twice its near plane: on the screen (uv, depth), w 1 when there is one.
+// Cut short nearer the eye than twice its near plane: uv, depth, w 1 when there is one.
 fn ss_segment(p: vec3<f32>, dir: vec3<f32>, reach: f32) -> vec4<f32> {
     let pv = (g.view * vec4<f32>(p, 1.0)).xyz;
     let dv = (g.view * vec4<f32>(dir, 0.0)).xyz;
@@ -103,7 +91,7 @@ fn ss_segment(p: vec3<f32>, dir: vec3<f32>, reach: f32) -> vec4<f32> {
     return ss_project(p + dir * len);
 }
 
-// A unit normal folded onto an octahedron, in 0..1 (two channels of the prepass's normal target).
+// Octahedral, in 0..1: two channels of the prepass's normal target.
 fn oct_encode(n: vec3<f32>) -> vec2<f32> {
     let p = n.xy / (abs(n.x) + abs(n.y) + abs(n.z));
     let s = select(vec2<f32>(-1.0), vec2<f32>(1.0), p >= vec2<f32>(0.0));
@@ -120,9 +108,7 @@ fn oct_decode(e: vec2<f32>) -> vec3<f32> {
     return normalize(n);
 }
 
-// A screen ray from `origin` along `dir` (uv and reverse-Z depth, linear along it; t = 1 the
-// whole of `dir`), marched through the nearest-depth pyramid from mip `first` (FidelityFX SSSR's
-// hierarchical march). xyz where it stopped; w 1 on a surface within `steps` and `reach`, else 0.
+// FidelityFX SSSR's hierarchical march; w 1 on a surface within `steps` and `reach`.
 fn ss_trace(origin: vec3<f32>, dir_in: vec3<f32>, first: i32, steps: u32, reach: f32) -> vec4<f32> {
     let top = max(i32(ss.counts.x) - 1, first);
     let dir = select(dir_in, vec3<f32>(1e-12), abs(dir_in) < vec3<f32>(1e-12));
@@ -171,9 +157,7 @@ fn ss_trace(origin: vec3<f32>, dir_in: vec3<f32>, first: i32, steps: u32, reach:
     return vec4<f32>(pos, 0.0);
 }
 
-// How far to believe a march's stop `hit` (from a ray leaving at `from_uv`): the surface's point
-// (xyz) and a weight (w), 0 off screen, on the sky, in its own pixel or deeper than `thickness`
-// metres behind, fading toward the screen's edges.
+// w 0 off screen, on the sky, in its own pixel or past `thickness` m; fades at the edges.
 fn ss_hit(hit: vec3<f32>, from_uv: vec2<f32>, thickness: f32) -> vec4<f32> {
     if (any(hit.xy < vec2<f32>(0.0)) || any(hit.xy > vec2<f32>(1.0))) {
         return vec4<f32>(0.0);

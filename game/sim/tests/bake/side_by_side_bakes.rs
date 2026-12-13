@@ -1,6 +1,4 @@
-//! The must-sink rule's bakes run side by side (SideBySideBakes) choose what they choose run in
-//! turn (MatchConfig.bake_some), to the bit, at every width; stopped part way, the rule finishes
-//! in turn on the same choice. C#'s SideBySideBakes is ported here, on scoped threads.
+//! Bakes side by side choose to the bit what bake_some does in turn; C#'s SideBySideBakes ported.
 
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::mpsc;
@@ -12,17 +10,16 @@ use sim::shared::Shared;
 use sim::sinking::must_sink::{Bake, Choice, Choosing};
 use sim::{MatchChoices, MatchConfig};
 
-/// How many bakes run at once by default (C#'s SideBySideBakes.Width).
+/// C#'s SideBySideBakes.Width.
 const WIDTH: usize = 3;
 
-/// How many steps a worker takes between looks at whether its bake is still wanted.
+/// Steps between looks at whether its bake is still wanted.
 const SLICE: i64 = 8;
 
-/// How long the caller waits on its workers between looks at whether it is to stop.
+/// The caller's wait between looks at whether it is to stop.
 const LOOK: Duration = Duration::from_millis(20);
 
-/// Bakes a config's sinking, every hit the rule makes baked side by side, till the rule has
-/// chosen or `stop` says to; returns whether it has. `stepped` hears each worker's steps.
+/// Whether the rule has chosen; `stepped` hears each worker's steps.
 fn bake_side_by_side(
     config: &MatchConfig,
     width: usize,
@@ -35,9 +32,7 @@ fn bake_side_by_side(
     }
 }
 
-/// Bakes the rule's hits side by side, so many at once, till it has chosen or stop says to;
-/// whether it has. A bake past the one chosen is left unfinished; one left by a stop is never
-/// handed back.
+/// A bake past the one chosen is left unfinished; one left by a stop is never handed back.
 fn bake_choosing(
     choosing: &Shared<Choosing>,
     width: usize,
@@ -50,7 +45,6 @@ fn bake_choosing(
     )]
     std::thread::scope(|scope| {
         let (ended, back) = mpsc::channel::<(usize, Bake)>();
-        // Each running bake's key and whether it is still wanted.
         let mut running: Vec<(usize, Arc<AtomicBool>)> = Vec::new();
         let mut keys = 0;
         loop {
@@ -103,8 +97,7 @@ fn bake_choosing(
             }
         }
 
-        // Bakes no longer wanted — past the one chosen, or all of them on a stop — end at their
-        // next slice, and the scope sees none left running once this returns.
+        // They end at their next slice; the scope waits for them.
         for (_, wanted) in &running {
             wanted.store(false, Ordering::Release);
         }
@@ -126,8 +119,7 @@ fn bits(text: &mut String, name: &str, value: f64) {
     text.push_str(&format!("{name} {}\n", value.to_bits() as i64));
 }
 
-/// Everything a choice holds, to the bit: its counts, its hit, its damage and its timeline's
-/// every byte.
+/// Everything a choice holds, to the bit.
 fn told(choice: &Choice) -> String {
     let mut text = format!(
         "draws {} thrown {} bakes {} rung {} sure {} received {}\n",

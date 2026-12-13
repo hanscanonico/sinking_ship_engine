@@ -1,8 +1,7 @@
-// Shoal UI: one pipeline for shapes (signed-distance rounded boxes), atlas glyphs and images.
 // Colours arrive as sRGB with straight alpha and are blended in linear light, premultiplied.
 
 struct Globals {
-    // Target size in physical pixels, and 1 when the target encodes sRGB itself.
+    // Physical pixels.
     screen: vec2<f32>,
     srgb_target: f32,
     _pad: f32,
@@ -59,7 +58,6 @@ fn vs(v: VIn) -> VOut {
     return o;
 }
 
-// Signed distance to a box of half size `h` with corners rounded by `r`.
 fn sd_round_box(p: vec2<f32>, h: vec2<f32>, r: f32) -> f32 {
     let q = abs(p) - h + vec2<f32>(r);
     return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
@@ -68,7 +66,7 @@ fn sd_round_box(p: vec2<f32>, h: vec2<f32>, r: f32) -> f32 {
 fn shape_coverage(p: vec2<f32>, s: vec4<f32>) -> f32 {
     var d = sd_round_box(p, s.xy, s.z);
     if (s.w > 0.0) {
-        // A border: inside the shape and outside the shape shrunk by its width.
+        // A border: inside the shape, outside it shrunk by its width.
         d = max(d, -(d + s.w));
     }
     return clamp(0.5 - d, 0.0, 1.0);
@@ -92,7 +90,7 @@ fn fs(in: VOut) -> @location(0) vec4<f32> {
         out = in.color * shape_coverage(in.local, in.shape);
     }
     if (g.srgb_target < 0.5 && out.a > 0.0) {
-        // A target without sRGB encoding: encode here (blending then happens in sRGB space).
+        // No sRGB target: encode here, so blending then happens in sRGB space.
         out = vec4<f32>(linear_to_srgb(out.rgb / out.a) * out.a, out.a);
     }
     return out;

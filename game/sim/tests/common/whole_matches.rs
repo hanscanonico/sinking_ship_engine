@@ -1,5 +1,4 @@
-//! The harness of the three whole-match goldens (`tests/ours/NAME.txt`): every seat a bot, so
-//! they are the bots' own goldens (ADR 0059), held by `tests/whole_matches.rs`.
+//! The whole-match goldens' harness: every seat a bot, so the bots' own goldens (ADR 0059).
 
 use super::matches;
 use sim::data::data_files::DataFiles;
@@ -15,7 +14,6 @@ use std::sync::Arc;
 /// `make match`'s STOP (MatchArgs): no match is capped, the tool stops one still on.
 pub const MAX_TICKS: i32 = 900 * Ticks::RATE;
 
-/// The test fixtures' folder (C#'s `TestData.FixtureRoot`).
 pub fn fixture_root() -> String {
     super::manifest_dir()
         .join("tests/fixtures")
@@ -23,7 +21,6 @@ pub fn fixture_root() -> String {
         .into_owned()
 }
 
-/// A fixture hit (tests/fixtures/sinking/hits/NAME.json), loaded anew (C#'s `TestData.Hit`).
 pub fn hit(name: &str) -> IcebergHit {
     let file = format!("sinking/hits/{name}.json");
     let value = DataFiles::new(fixture_root())
@@ -32,7 +29,7 @@ pub fn hit(name: &str) -> IcebergHit {
     SinkingLoaders::read_iceberg_hit(&value, &file).expect("a fixture hit")
 }
 
-/// The golden match's config: seed 1701 with eight seats (C#'s DeterminismTests.DefaultConfig).
+/// C#'s DeterminismTests.DefaultConfig.
 pub fn golden_config() -> Arc<MatchConfig> {
     Arc::new(MatchConfig::from_rules(
         &matches::match_rules("default"),
@@ -43,16 +40,14 @@ pub fn golden_config() -> Arc<MatchConfig> {
     ))
 }
 
-/// golden_1701_8: the golden match, every seat a bot, played to its end or MAX_TICKS — what
-/// `make match SEED=1701` prints (C#'s DeterminismTests.Play(MaxTicks)), the runner beside.
+/// What `make match SEED=1701` prints (C#'s DeterminismTests.Play(MaxTicks)).
 pub fn golden_1701_8() -> (MatchRunner, String) {
     let mut runner = RunMatch::bots_only(&golden_config());
     let text = RunMatch::transcript(&mut runner, MAX_TICKS, None, None);
     (runner, text)
 }
 
-/// fast_hit_digests: three eight-seat matches on the fast fixture hit, each stopped at its time,
-/// as "seed stop digest" lines (C#'s BattleRoyaleDigestsTests).
+/// "seed stop digest" lines (C#'s BattleRoyaleDigestsTests).
 pub fn fast_hit_digests() -> String {
     const SEATS: i32 = 8;
     let matches_played: [(i64, f64); 3] = [(1, 120.0), (2, 30.0), (3, 30.0)];
@@ -71,7 +66,7 @@ pub fn fast_hit_digests() -> String {
     played.join("\n") + "\n"
 }
 
-/// survival_1_8: seed 1, the fast fixture hit, on the fast clock (C#'s SurvivalTranscriptTests).
+/// C#'s SurvivalTranscriptTests.
 pub fn survival_1_8() -> String {
     let mut args = MatchArgs::parse(&["--seed=1", "--hit=fast", "--fast"]);
     args.choices.fixtures = fixture_root();

@@ -1,6 +1,4 @@
-//! What a smooth face in the eye's room mirrors: one box-projected probe over the eye's room
-//! (ADR 0004), captured on entering and every AGAIN seconds as her lamps go; off out of rooms.
-//! Shoal's probe stores absolute luminance and is not cut indoors: of `multiplier()`, only SEEN.
+//! One box-projected probe over the eye's room (ADR 0004), recaptured every AGAIN seconds.
 
 use crate::axes;
 use glam::Vec3 as GVec3;
@@ -11,26 +9,23 @@ use sim::sinking::cell_map::CellMap;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// How much of the sky a smooth face inside her mirrors (Shoal's `Lighting::inside_sky`).
+/// Shoal's `Lighting::inside_sky`.
 pub const SKY: f32 = 0.0003;
 
-/// Seconds between captures while the eye stays in one room.
 pub const AGAIN: f32 = 4.0;
 
-/// How high over the room's floor the probe sees from: an eye's.
 pub const EYE_HEIGHT: f32 = crate::eye::EYE_HEIGHT;
 
-/// How far in from its walls the probe's reflection fades out, in metres.
+/// Metres in from the walls over which the reflection fades out.
 pub(crate) const BLEND: f32 = 0.25;
 
-/// How far past the room's walls, deckhead and floor the probe's box reaches (Shoal's
-/// `RoomProbe::over`).
+/// Shoal's `RoomProbe::over`.
 pub const OVER: f32 = BLEND + 0.05;
 
-/// How tall a room is taken to be where no cell of hers says.
+/// Where no cell of hers says how tall a room is.
 pub const HEADROOM: f32 = 2.6;
 
-/// The share of the room as the probe saw it that a face reflects.
+/// Shoal's probe stores absolute luminance and is not cut indoors: of `multiplier()`, only SEEN.
 pub const SEEN: f32 = 0.5;
 
 /// How far under a room's floor a point may stand and still be in it.
@@ -41,8 +36,7 @@ pub fn multiplier() -> f32 {
     SEEN / SKY
 }
 
-/// A room's box in her ship space: its area across, its floor to the deckhead of the cell over
-/// its middle, and at least HEADROOM over its floor. (min, max).
+/// Floor to the deckhead of the cell over its middle, at least HEADROOM; (min, max).
 pub fn box_of(room: &ShipRoom, cells: Option<&CellMap>) -> (GVec3, GVec3) {
     let middle = room.area.get_center();
     let floor = room.floor_height;
@@ -64,7 +58,6 @@ pub fn box_of(room: &ShipRoom, cells: Option<&CellMap>) -> (GVec3, GVec3) {
     (low.min(high), low.max(high))
 }
 
-/// Where the probe sees from in a room's box: EYE_HEIGHT over its floor, under its deckhead.
 pub(crate) fn capture_of(min: GVec3, max: GVec3) -> GVec3 {
     let middle = (min + max) * 0.5;
     GVec3::new(
@@ -74,7 +67,7 @@ pub(crate) fn capture_of(min: GVec3, max: GVec3) -> GVec3 {
     )
 }
 
-/// The probe of a room, in her ship space.
+/// Ship space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Captured {
     pub room: usize,
@@ -83,18 +76,13 @@ pub struct Captured {
     pub box_max: GVec3,
 }
 
-/// What the probe asks of the client this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Probe {
-    /// Out of every room: no probe.
     Off,
-    /// As it was.
     Keep,
-    /// Laid over a room (anew, or the same one again) and captured now.
     Capture(Captured),
 }
 
-/// The probe over the eye's room.
 pub struct EyeReflection {
     layout: Arc<ShipLayout>,
     rooms: RoomIndex,
@@ -103,7 +91,6 @@ pub struct EyeReflection {
     found: i32,
     found_box: (GVec3, GVec3),
     rendered: f32,
-    /// How many captures it has asked for.
     pub renders: usize,
 }
 
@@ -121,13 +108,12 @@ impl EyeReflection {
         }
     }
 
-    /// The room the probe lies over, or -1.
+    /// -1 for none.
     pub fn room(&self) -> i32 {
         self.room
     }
 
-    /// Lays the probe over the room the eye stands in (a point of her ship space) — over its
-    /// floor and under its deckhead —, captured as it comes in and every AGAIN seconds after.
+    /// `eye` in her ship space; over the room's deckhead counts as out of it.
     pub fn show(&mut self, eye: Vec3, now: f32) -> Probe {
         let room = self.rooms.room_around(eye, STEP);
         if room >= 0 && room != self.found {

@@ -1,6 +1,4 @@
-//! JumpTests, from the Godot tests/unit/core/test_jump.gd, test for test. The jump (SH4b, D8): a
-//! press from the ground lifts the feet jump_height and gravity brings them down; railings still
-//! hold a jumper, a deck overhead stops one, and a shove still reaches one level enough to touch.
+//! JumpTests (Godot tests/unit/core/test_jump.gd): the jump, SH4b and D8.
 
 use crate::common;
 
@@ -45,12 +43,10 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect2 {
     Rect2::new(Vec2::new(x, y), Vec2::new(w, h))
 }
 
-/// A steamer that never moves, its lower deck dry.
 fn steamer_sim(seats: i32) -> MatchSim {
     sims::sim(seats, Some(sinking::calm()), Some(deck::layout("steamer")))
 }
 
-/// The flat deck with one box blocker on it, from a bottom up to a top.
 fn boxed(area: Rect2, top: f64, bottom: f64) -> ShipLayout {
     let mut layout = deck::layout("flat_deck");
     layout.blockers = vec![ShipBlocker {
@@ -62,8 +58,7 @@ fn boxed(area: Rect2, top: f64, bottom: f64) -> ShipLayout {
     layout
 }
 
-/// The flat deck with a crate 1.2 m high on it, a perch a body on the deck can still shove someone
-/// standing on: x 1…3, z −1…1.
+/// A crate 1.2 m high: a body on the deck can still shove someone standing on it.
 fn crate_sim(seats: i32) -> MatchSim {
     sims::sim(
         seats,
@@ -72,9 +67,7 @@ fn crate_sim(seats: i32) -> MatchSim {
     )
 }
 
-/// Steps a sim, a seat sending a frame every tick and the others repeating theirs, until that seat
-/// is back on the ground; returns the highest its feet went and the ticks it was up, counting the
-/// press.
+/// The highest its feet went and the ticks it was up, counting the press.
 fn fly(sim: &mut MatchSim, seat: i32, frame: InputFrame) -> (f64, i32) {
     let s = seat as usize;
     let mut apex = sim.state.seats[s].pos.y;
@@ -90,7 +83,6 @@ fn fly(sim: &mut MatchSim, seat: i32, frame: InputFrame) -> (f64, i32) {
     (apex, ticks)
 }
 
-/// Steps a seat, already in the air, with an empty frame until it lands.
 fn fly_on(sim: &mut MatchSim, seat: i32) -> (f64, i32) {
     let s = seat as usize;
     let mut apex = sim.state.seats[s].pos.y;
@@ -131,8 +123,7 @@ fn the_rules_refuse_a_jump_over_a_railing() {
 fn a_jump_rises_to_its_height_and_lands() {
     let rules = rules();
 
-    // Level, and tilted past the grip angle: the apex is jump_height in ship space either way,
-    // measured from the deck the feet left.
+    // Level or past the grip angle, the apex is jump_height in ship space over the deck it left.
     for lean in [Vec2::ZERO, Vec2::new(12.0, 8.0)] {
         let mut sim = sims::sim(1, Some(sims::tilted(lean.x, lean.y)), None);
         sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
@@ -188,8 +179,7 @@ fn holding_jump_does_not_hop_again() {
 fn a_jump_does_not_clear_a_railing() {
     let rules = rules();
 
-    // Running at the starboard rail, clear of its gap, and jumping at every distance from it a
-    // run-up can: the feet never top the rail, so it holds every one.
+    // At every distance a run-up can jump from, clear of the rail's gap.
     let edge = deck::layout("flat_deck").platforms[0].area.end().y;
     for ticks_before in 0..12 {
         let mut sim = sims::sim(1, None, None);
@@ -218,9 +208,7 @@ fn a_jump_does_not_clear_a_railing() {
 fn a_jump_reaches_the_hatch_top() {
     let rules = rules();
 
-    // The steamer's hatch (0.8 m high, x 4…8): a walk stops at its side, and so does a jump a
-    // stride short of it, the side holding the body off till its feet clear it; one from further
-    // back lands on top (on the flat deck: a run-up aft of hers passes under her boat deck).
+    // On the flat deck: a run-up aft of the steamer's hatch passes under her boat deck.
     let mut walked = steamer_sim(1);
     sims::place(&mut walked, 0, Vec3::new(2.0, 0.0, 0.0), 0.0);
     sims::step_frame(&mut walked, frame(0, Vec2::RIGHT, 0), Ticks::RATE);
@@ -264,8 +252,7 @@ fn a_jump_reaches_the_hatch_top() {
 fn a_jump_under_a_low_deck_stops_at_the_ceiling() {
     let rules = rules();
 
-    // The wheelhouse: the boat deck at 2.5 m under the bridge at 4.7 m, 2.2 m of headroom; a full
-    // jump would put the head 0.4 m into the bridge.
+    // The wheelhouse's 2.2 m of headroom: a full jump would put the head 0.4 m into the bridge.
     let mut sim = steamer_sim(1);
     sims::place(&mut sim, 0, Vec3::new(-2.5, 2.5, 0.0), 0.0);
     let (apex, _) = fly(&mut sim, 0, idle(0));
@@ -300,8 +287,7 @@ fn a_jump_under_a_low_deck_stops_at_the_ceiling() {
     );
 }
 
-/// A head stopped at a slab's underside stays out of it, its float32 feet rounded either way: a
-/// head a hair inside is a body in the slab, thrown out past its nearest edge, metres off.
+/// A head a hair inside a slab is a body in it, thrown out past its nearest edge, metres off.
 #[test]
 fn a_jump_under_a_slab_lands_where_it_rose() {
     let rules = rules();
@@ -359,8 +345,7 @@ fn a_jump_costs_stamina() {
     assert!(player.stamina_wait > 0, "spending restarts the wait");
     assert!(!player.exhausted);
 
-    // Jump after jump, each pressed as the last lands, until one is refused: about
-    // stamina_max / jump_cost of them, and a few more the regen buys back.
+    // About stamina_max / jump_cost jumps, and a few more the regen buys back.
     let mut jumps = 1;
     while sim.state.seats[0].body == AIRBORNE && jumps < 30 {
         fly_on(&mut sim, 0);
@@ -482,9 +467,7 @@ fn no_jump_while_bracing_charging_or_staggered() {
 fn a_shove_misses_feet_above_its_reach_and_hits_a_low_jumper() {
     let rules = rules();
 
-    // A shove reaches a body whose feet are within body_height of its shover's, up or down
-    // (ShoveResolver.lands). From the deck a jump never leaves that: the jumper is hit. From a
-    // 1.2 m crate it does: the jumper rises out of reach.
+    // A shove reaches feet within body_height of its shover's (ShoveResolver.lands).
     for perch in [0.0, 1.2] {
         let mut sim = if perch > 0.0 {
             crate_sim(2)
@@ -543,8 +526,7 @@ fn a_jumper_shoved_in_the_air_flies_with_full_knockback() {
     sims::place(&mut sim, 0, Vec3::new(-0.6, 0.0, 0.0), 0.0);
     sims::place(&mut sim, 1, Vec3::new(0.6, 0.0, 0.0), 180.0);
 
-    // The jumper steers back toward the shover all the while: a staggered body has no say in the
-    // air.
+    // Steering back toward the shover all the while: a staggered body has no say in the air.
     let back = frame(1, Vec2::LEFT, 0);
     let both = sims::frames(&[idle(0), back]);
     sims::step_frame(&mut sim, frame(1, Vec2::LEFT, JUMP), 1);
@@ -592,9 +574,7 @@ fn a_jumper_shoved_in_the_air_flies_with_full_knockback() {
 fn a_jump_goes_up_the_worlds_up() {
     let rules = rules();
 
-    // A jump rises along the world's up, not the deck's: from rest on a deck past the grip angle
-    // it comes down where it left, while the body beside it slides on downhill; a jump never
-    // carries a body uphill.
+    // Past the grip angle it comes down where it left, while the body beside it slides downhill.
     let mut sim = sims::sim(2, Some(sims::tilted(rules.grip_angle_deg + 8.0, 0.0)), None);
     sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, -2.0), 0.0);
     sims::place(&mut sim, 1, Vec3::new(0.0, 0.0, 2.0), 0.0);
@@ -638,8 +618,7 @@ fn a_jump_landing_does_not_stagger() {
     assert_eq!(landed[0].stagger_ticks, 0, "a jump in place lands clean");
     assert_eq!(sim.state.seats[0].stagger_ticks, 0);
 
-    // Off the hatch, a jump costs what stepping off would: the drop below its take-off. At a walk,
-    // short of the forecastle's ladder ahead, which a run's jump comes down on.
+    // At a walk, short of the forecastle's ladder ahead, which a run's jump comes down on.
     let mut off = steamer_sim(1);
     sims::place(&mut off, 0, Vec3::new(5.0, 0.8, 0.0), 0.0);
     let walk = (Vec2::RIGHT * 0.4).held();
@@ -666,8 +645,6 @@ fn a_jump_landing_does_not_stagger() {
 fn air_control_is_limited() {
     let rules = rules();
 
-    // From a standstill, pushing forward the whole jump steers it a little — never the walk a body
-    // on the deck reaches in the same time.
     let mut sim = sims::sim(2, None, None);
     sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, -2.0), 0.0);
     sims::place(&mut sim, 1, Vec3::new(0.0, 0.0, 2.0), 0.0);
@@ -715,7 +692,6 @@ fn air_control_is_limited() {
     }
 }
 
-/// The frames of the continuation test's three seats on a tick.
 fn script(tick: i32) -> Vec<Option<InputFrame>> {
     let jump = if tick == 0 || tick == Ticks::RATE {
         JUMP
@@ -742,8 +718,6 @@ fn script(tick: i32) -> Vec<Option<InputFrame>> {
     ]
 }
 
-/// Rebuilds a sim from snapshots at a start and steps it a second on, fed the frames of each tick;
-/// fails the test when it leaves the recording.
 fn continues(snapshots: &[Arc<Snapshot>], start: usize, config: &Arc<MatchConfig>) {
     let mut resumed = MatchSim::from_snapshot(&snapshots[start], config);
     let last = (Ticks::RATE as usize).min(snapshots.len() - 1 - start);
@@ -759,9 +733,7 @@ fn continues(snapshots: &[Arc<Snapshot>], start: usize, config: &Arc<MatchConfig
 
 #[test]
 fn a_jump_continues_exactly_from_any_snapshot() {
-    // Seat 0 jumps under the bridge, its head stopped, twice; seat 1 jumps in the saloon's doorway
-    // and comes down against the hatch's side; seat 2 jumps in place. A sim rebuilt from a
-    // snapshot taken rising, at the apex or falling continues as the first did.
+    // Seat 0 under the bridge, seat 1 in the saloon's doorway by the hatch, seat 2 in place.
     let mut sim = steamer_sim(3);
     sims::place(&mut sim, 0, Vec3::new(-2.5, 2.5, 0.0), 0.0);
     sims::place(&mut sim, 1, Vec3::new(2.0, 0.0, 0.0), 0.0);

@@ -1,18 +1,13 @@
-//! How a seat's own hands close: how far each finger curls and swings aside, as muscle values
-//! (-1 to 1 of a joint's range), and the degrees each joint is bent by at a curl. The wrist's
-//! reach itself is the client's two-bone solve (`arm_reach`).
+//! A seat's own hands closing, in muscle values (-1 to 1 of a joint's range) and joint degrees.
 
-/// The finger muscle's value of a finger curled into a fist, and of one held open: long, with a
-/// little of a relaxed hand's curl.
 pub(crate) const CURLED: f32 = -1.0;
+/// Long, with a little of a relaxed hand's curl.
 pub(crate) const OPEN: f32 = 0.5;
 
-/// The thumb's spread muscle in a fist: swung across its front, over the index finger.
+/// Swung across the fist's front, over the index finger.
 pub(crate) const THUMB_TUCKED: f32 = 1.0;
 
-/// Degrees each joint of the four fingers (index to little) is bent by in a fist, knuckle out,
-/// each from the bone before: each joint less than the last, so the finger rolls into the palm,
-/// and each finger a little further, so the fist's front slopes back as a real one does.
+/// Index to little, knuckle out: each joint less, each finger more, so the fist's front slopes.
 pub(crate) const FIST_JOINTS: [[f32; 3]; 4] = [
     [92.0, 90.0, 60.0],
     [94.0, 92.0, 62.0],
@@ -20,34 +15,24 @@ pub(crate) const FIST_JOINTS: [[f32; 3]; 4] = [
     [98.0, 96.0, 66.0],
 ];
 
-/// How late each joint of a finger starts to close, a share of the way to a fist, from its
-/// knuckle out: the knuckle leads and the end joint follows, so a closing hand rolls its
-/// fingers in from the root.
+/// The knuckle leads and the end joint follows, so a closing hand rolls in from the root.
 pub(crate) const CLOSING_LEAD: [f32; 3] = [0.0, 0.1, 0.2];
 
-/// How far each finger swings toward the index in a fist, as a spread muscle (thumb, index,
-/// middle, ring, little): the ring and little fingers come in toward the thumb's root, as a
-/// fist's fingers do.
+/// Thumb to little: the ring and little come in toward the thumb's root, as a fist's do.
 pub(crate) const CONVERGE: [f32; 5] = [0.0, 0.0, 0.0, 0.25, 0.5];
 
-/// The same of an open hand (`OPEN`): long, a little of a relaxed hand's curl.
 pub(crate) const OPEN_JOINTS: [f32; 3] = [10.0, 10.0, 5.0];
 
-/// Degrees the thumb's two outer joints (its knuckle and its end) are bent by in a fist past
-/// the rig's own, onto the fingers' front; an open hand's thumb is the rig's.
+/// The thumb's knuckle and end, past the rig's own; an open hand's thumb is the rig's.
 pub(crate) const THUMB_JOINTS: [f32; 2] = [35.0, 45.0];
 
-/// One finger as a hand so closed and so spread holds it: its three joints' curl (all one
-/// value) and its swing aside, as muscle values.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Finger {
     pub curl: f32,
     pub aside: f32,
 }
 
-/// Each finger of a hand closed so far (0 open, 1 a fist) and spread so far; the thumb swung in
-/// across the fist's front over the index. Spread fans the index and thumb one way, ring and
-/// little the other; closing draws the ring and little in toward the thumb (`CONVERGE`).
+/// Spread fans index and thumb one way, ring and little the other.
 pub fn fingers(fist: f32, spread: f32) -> [Finger; 5] {
     let fist = fist.clamp(0.0, 1.0);
     std::array::from_fn(|finger| {
@@ -69,14 +54,11 @@ pub fn fingers(fist: f32, spread: f32) -> [Finger; 5] {
     })
 }
 
-/// How far from open to a fist a curl muscle is: 0 at `OPEN` (or straighter), 1 at `CURLED`.
 fn closed(curl: f32) -> f32 {
     ((OPEN - curl) / (OPEN - CURLED)).clamp(0.0, 1.0)
 }
 
-/// Degrees each joint of one finger (0 the index to 3 the little) is bent by at a curl muscle:
-/// none at 1 (straight), an open hand's at `OPEN`, the fist at `CURLED`; between, each joint
-/// eased in and out, as late as `CLOSING_LEAD` has it.
+/// None at curl 1 (straight), `OPEN_JOINTS` at `OPEN`, the fist at `CURLED`.
 pub fn closing(finger: usize, curl: f32) -> [f32; 3] {
     if curl >= OPEN {
         let share = ((1.0 - curl) / (1.0 - OPEN)).clamp(0.0, 1.0);
@@ -93,8 +75,6 @@ pub fn closing(finger: usize, curl: f32) -> [f32; 3] {
     }
 }
 
-/// Degrees the thumb's two outer joints are bent by past the rig's own at a curl muscle: none
-/// open, `THUMB_JOINTS` in a fist.
 pub fn thumb_closing(curl: f32) -> [f32; 2] {
     THUMB_JOINTS.map(|joint| joint * closed(curl))
 }
@@ -134,15 +114,13 @@ mod tests {
             "{OPEN_JOINTS:?}"
         );
         for (finger, joints) in FIST_JOINTS.iter().enumerate() {
-            // Each joint bent less than the one before it, each within a real hand's range.
             assert!(joints[0] > joints[1] && joints[1] > joints[2], "{joints:?}");
             assert!((80.0..=100.0).contains(&joints[0]), "{joints:?}");
             assert!((80.0..=105.0).contains(&joints[1]), "{joints:?}");
             assert!((45.0..=80.0).contains(&joints[2]), "{joints:?}");
-            // The whole finger turned back on itself, not round past its palm into a coil.
+            // Turned back on itself, not round past its palm into a coil.
             let fist: f32 = joints.iter().sum();
             assert!((220.0..=270.0).contains(&fist), "{fist}");
-            // Each finger a little further than the one before it, the index least.
             if finger > 0 {
                 let before: f32 = FIST_JOINTS[finger - 1].iter().sum();
                 assert!(fist > before, "{finger}: {fist} {before}");
@@ -152,8 +130,6 @@ mod tests {
 
     #[test]
     fn a_closing_finger_rolls_in_from_its_knuckle() {
-        // Half way to a fist the knuckle is further on its way than the middle joint, and that
-        // than the end; each joint only ever closes, and all get there together.
         let half = closing(1, (OPEN + CURLED) * 0.5);
         let on = |joint: usize| {
             (half[joint] - OPEN_JOINTS[joint]) / (FIST_JOINTS[1][joint] - OPEN_JOINTS[joint])

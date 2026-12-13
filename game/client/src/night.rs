@@ -1,31 +1,27 @@
-//! Her glow over the sea at night (ADR 0042, 0099): her lit ports and lamps seen from without
-//! as one line of light along her length, cut at the sea: `dusk::GLOW_LUMENS` a metre times
-//! her deck beside the Titanic's, the share of her rooms lit and her mains. None by day.
+//! Her lit ports and lamps seen from without at night, as one line of light (ADR 0042, 0099).
 
 use drawing::dusk;
 use glam::{Mat4, Vec3};
 use shoal_render::Lighting;
 use sim::ship_layout::ShipLayout;
 
-/// How far over her decks' mean height her glow's line runs, metres: about her ports' and
-/// windows' middles over their floors.
+/// Metres over her decks' mean height: about her ports' middles over their floors.
 pub const ABOVE_DECK: f32 = 1.2;
 
-/// How high over the sea her glow's line must stand to glow at all, metres.
+/// Metres over the sea her glow's line must stand to glow at all.
 pub const OVER_SEA: f32 = 0.2;
 
-/// Her glow's line in her ship space: its stern and bow ends.
+/// In her ship space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GlowLine {
     pub aft: Vec3,
     pub fore: Vec3,
-    /// The deck a metre of her length carries, square metres.
+    /// Deck area a metre of her length carries, square metres.
     pub floor: f32,
 }
 
 impl GlowLine {
-    /// The line along her decks, their area-weighted mean height plus ABOVE_DECK; None for a
-    /// layout without decks.
+    /// At her decks' area-weighted mean height plus ABOVE_DECK.
     pub fn of(layout: &ShipLayout) -> Option<GlowLine> {
         let mut weight = 0.0;
         let mut height = 0.0;
@@ -48,14 +44,12 @@ impl GlowLine {
         })
     }
 
-    /// How much of the Titanic's light a metre she sends out, all lit: as her deck a metre
-    /// stands to the Titanic's (`dusk::GLOW_FLOOR`), her glass and lamps taken as her floor.
+    /// Her share of the Titanic's light a metre: her deck a metre over `dusk::GLOW_FLOOR`.
     pub fn share(&self) -> f32 {
         (self.floor / dusk::GLOW_FLOOR).min(1.0)
     }
 
-    /// The line in the world, each end on the piece of her it lies on (`piece`, by x along
-    /// her), cut where it goes under the sea; None where all of it is under.
+    /// Each end on the piece of her it lies on (`piece`, by x), cut where it goes under the sea.
     pub fn placed(&self, piece: impl Fn(f32) -> Mat4) -> Option<(Vec3, Vec3)> {
         let a = piece(self.aft.x).transform_point3(self.aft);
         let b = piece(self.fore.x).transform_point3(self.fore);
@@ -68,8 +62,7 @@ impl GlowLine {
     }
 }
 
-/// Sets `light`'s glow to her line's, `lit` the share of her lamps that burn and their mains'
-/// light together: black where she is under or dark.
+/// `lit`: the share of her lamps that burn and their mains' light together.
 pub fn glow(light: &mut Lighting, line: Option<(Vec3, Vec3)>, lit: f32) {
     light.glow = Vec3::ZERO;
     let Some((from, to)) = line else {
@@ -105,7 +98,6 @@ mod tests {
             afloat,
             (line.aft + Vec3::Y * lift, line.fore + Vec3::Y * lift)
         );
-        // Down by the head, her bow under: cut at the sea.
         let down =
             |x: f32| Mat4::from_translation(Vec3::Y * (lift - 60.0 * (x - line.aft.x) / length));
         let (a, b) = line.placed(down).expect("her stern still out");

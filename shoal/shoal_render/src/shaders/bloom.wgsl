@@ -1,6 +1,4 @@
-// Bloom (ADR 0037): 13-tap downsample (Jimenez, CoD:AW), soft threshold first (post.rs's
-// BLOOM_THRESHOLD, none by default), tent upsample blended up by BLOOM_SCATTER (the pipeline's
-// blend constant), so the top level holds the picture's light, blurred, and no more.
+// Bloom (ADR 0037): 13-tap downsample (Jimenez, CoD:AW), tent upsample by BLOOM_SCATTER.
 
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
@@ -11,7 +9,7 @@ struct BloomParams { texel: vec2<f32>, threshold: f32, first: f32 };
 
 fn s(uv: vec2<f32>) -> vec3<f32> { return textureSampleLevel(src, samp, uv, 0.0).rgb; }
 
-/// The brightest a pixel blooms as, in pre-exposed units (1 is white).
+// Pre-exposed (1 is white).
 const BLOOM_CEILING: f32 = 8.0;
 
 fn karis(c: vec3<f32>) -> f32 { return 1.0 / (1.0 + dot(c, vec3<f32>(0.2126, 0.7152, 0.0722))); }
@@ -46,8 +44,7 @@ fn down(i: FullOut) -> @location(0) vec4<f32> {
         let soft = clamp(br - bp.threshold * 0.5, 0.0, bp.threshold) ;
         let w = max(soft * soft / (4.0 * bp.threshold + 1e-4), br - bp.threshold) / max(br, 1e-4);
         col = col * w;
-        // A ceiling on what blooms: a sunlit pane seen from a dark room, pre-exposed to tens of
-        // times white, would otherwise flood a third of the frame.
+        // Else a sunlit pane seen from a dark room floods a third of the frame.
         let over = max(col.r, max(col.g, col.b));
         col = col * min(1.0, BLOOM_CEILING / max(over, 1e-4));
     } else {

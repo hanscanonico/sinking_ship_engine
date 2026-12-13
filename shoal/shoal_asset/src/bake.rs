@@ -1,6 +1,4 @@
-//! The baked asset cache: glTF models, figures and loose pictures turned offline into files that
-//! load with one read each, textures mip-mapped, block-compressed and shared by source hash. A
-//! model whose sources changed is [`AssetError::Stale`]; [`load_or_bake`] rebakes it.
+//! The baked asset cache: models, figures and pictures as files that load in one read each.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -23,16 +21,14 @@ use crate::{
     ModelMaterial,
 };
 
-/// Extension chunk of a figure's skeleton and skinned parts.
 pub const EXT_SKIN: u32 = u32::from_le_bytes(*b"SKIN");
-/// Extension chunk of a figure's animation clips.
 pub const EXT_ANIMATIONS: u32 = u32::from_le_bytes(*b"ANIM");
-/// Extension chunk of a figure's morph targets (only when some part has any).
+/// Written only when some part has morph targets.
 pub const EXT_MORPHS: u32 = u32::from_le_bytes(*b"MRPH");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BakeOptions {
-    /// BC7/BC5 when true, RGBA8 otherwise (both with full mip chains).
+    /// BC7/BC5 when true, RGBA8 otherwise.
     pub compress: bool,
     pub quality: Quality,
 }
@@ -54,7 +50,7 @@ impl BakeOptions {
     }
 }
 
-/// What a texture is for, which decides its format and how its mips are filtered.
+/// Decides a texture's format and how its mips are filtered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TexRole {
     BaseColor = 0,
@@ -94,7 +90,6 @@ impl TexRole {
     }
 }
 
-/// A model's link to a shared texture file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TextureRef {
     pub key: u64,
@@ -104,7 +99,7 @@ pub struct TextureRef {
 #[derive(Clone, Debug)]
 pub struct BakedMaterial {
     pub name: String,
-    /// Factors and UV transform; the texture handles are filled in at upload.
+    /// The texture handles are filled in at upload.
     pub desc: MaterialFactors,
     /// Indices into [`BakedModel::textures`].
     pub base_color: Option<usize>,
@@ -115,7 +110,7 @@ pub struct BakedMaterial {
 
 #[derive(Clone, Debug)]
 pub struct BakedPart {
-    /// The top-level node this part hangs under: the name a game places the model by.
+    /// The top-level node it hangs under: the name a game places the model by.
     pub root_name: String,
     pub node_name: String,
     pub material: Option<usize>,
@@ -124,7 +119,7 @@ pub struct BakedPart {
     pub(crate) indices: Range<usize>,
 }
 
-/// A model read from the cache. Vertex and index arrays are borrowed from the file buffer.
+/// Vertex and index arrays are borrowed from the file buffer.
 #[derive(Debug)]
 pub struct BakedModel {
     /// Hash of the recipe and every source's content.
@@ -147,19 +142,16 @@ impl BakedModel {
         bytemuck::cast_slice(&self.blob.bytes()[part.indices.clone()])
     }
 
-    /// The bytes of extension chunk `tag` ([`EXT_SKIN`], ...), if the baker wrote one.
     pub fn extension(&self, tag: u32) -> Option<&[u8]> {
         let (_, r) = self.extensions.iter().find(|(t, _)| *t == tag)?;
         Some(&self.blob.bytes()[r.clone()])
     }
 
-    /// Size of the cache file.
     pub fn file_bytes(&self) -> usize {
         self.blob.bytes().len()
     }
 }
 
-/// A texture read from the cache: every mip level, ready to copy to the GPU.
 #[derive(Debug)]
 pub struct BakedTexture {
     pub key: u64,
@@ -179,7 +171,7 @@ impl BakedTexture {
         ((self.width >> level).max(1), (self.height >> level).max(1))
     }
 
-    /// Level `level` as stored (BC blocks or RGBA8 pixels).
+    /// As stored: BC blocks or RGBA8 pixels.
     pub fn mip(&self, level: usize) -> &[u8] {
         &self.blob.bytes()[self.mips[level].clone()]
     }
@@ -188,7 +180,7 @@ impl BakedTexture {
         (0..self.mips.len()).map(|i| self.mip(i)).collect()
     }
 
-    /// Level `level` as RGBA8; BC5 normals get Z rebuilt into blue.
+    /// BC5 normals get Z rebuilt into blue.
     pub fn decode_rgba8(&self, level: usize) -> Vec<u8> {
         let (w, h) = self.mip_size(level);
         let mut px = bc::decode(self.format, w, h, self.mip(level));
@@ -207,7 +199,6 @@ impl BakedTexture {
     }
 }
 
-/// Models and the textures they share, loaded from the cache.
 #[derive(Debug, Default)]
 pub struct AssetLibrary {
     /// In the order the glTF paths were given.
@@ -216,7 +207,6 @@ pub struct AssetLibrary {
 }
 
 impl AssetLibrary {
-    /// Bytes read from the cache.
     pub fn file_bytes(&self) -> usize {
         self.models.iter().map(|m| m.file_bytes()).sum::<usize>()
             + self
@@ -227,11 +217,7 @@ impl AssetLibrary {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Paths
-
-/// `asset-cache` beside a shipped game's executable, else `target/asset-cache` of this
-/// workspace (`shoal_paths::made`).
+/// `asset-cache` beside a shipped game's executable, else this workspace's `target/asset-cache`.
 pub fn default_cache_dir() -> PathBuf {
     shoal_paths::made(
         "asset-cache",
@@ -243,8 +229,7 @@ fn canonical(p: &Path) -> PathBuf {
     std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
 }
 
-/// `p` made absolute and its `.` and `..` folded away, without asking the file system (the
-/// cache's folder may not be made yet).
+/// Absolute, `.` and `..` folded, without the file system: the cache's folder may not exist yet.
 fn lexical(p: &Path) -> PathBuf {
     use std::path::Component;
     let mut out = PathBuf::new();
@@ -263,9 +248,7 @@ fn lexical(p: &Path) -> PathBuf {
     out
 }
 
-/// How the cache names a source: its path from the cache's folder, `/`-separated, so a cache
-/// moved along with its sources (a shipped game's) still finds them; its whole path where no
-/// path leads there from the cache (another drive).
+/// Relative to the cache, so a cache moved with its sources finds them; absolute across drives.
 fn source_name(cache_dir: &Path, source: &Path) -> String {
     let (from, to) = (lexical(cache_dir), lexical(source));
     let (from, to): (Vec<_>, Vec<_>) = (from.components().collect(), to.components().collect());
@@ -283,8 +266,7 @@ fn source_name(cache_dir: &Path, source: &Path) -> String {
         .join("/")
 }
 
-/// The model file for `glb`: its stem plus a hash of its path from the cache
-/// (`source_name`), so equal names in different folders do not collide.
+/// Stem plus a hash of its `source_name`, so equal names in different folders do not collide.
 pub fn model_cache_path(cache_dir: &Path, glb: &Path) -> PathBuf {
     let id = hash_bytes(source_name(cache_dir, glb).as_bytes());
     let stem = glb.file_stem().unwrap_or_default().to_string_lossy();
@@ -295,7 +277,6 @@ pub fn texture_cache_path(cache_dir: &Path, key: u64) -> PathBuf {
     cache_dir.join("tex").join(format!("{key:016x}.tex"))
 }
 
-/// Every .glb/.gltf under `root` (recursively), sorted.
 pub fn find_models(root: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![root.to_path_buf()];
@@ -330,9 +311,7 @@ fn io_err(p: &Path) -> impl FnOnce(std::io::Error) -> AssetError + '_ {
     move |e| AssetError::Io(p.display().to_string(), e)
 }
 
-/// Write through a temporary file and a rename, so a reader never sees half a file. The
-/// temporary file is this write's own (process and a count), so two threads writing the same
-/// file race only at the rename.
+/// Through a temp file of this write's own and a rename: no reader sees half a file.
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), AssetError> {
     static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     if let Some(d) = path.parent() {
@@ -363,10 +342,7 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-// ---------------------------------------------------------------------------------------------
-// Loading
-
-/// Check each source against its stamp: size and mtime first, the content hash if they differ.
+/// Size and mtime first, the content hash only if they differ.
 fn check_sources(dir: &Path, sources: &[SourceStamp]) -> Result<(), AssetError> {
     for s in sources {
         let p = dir.join(&s.path);
@@ -382,7 +358,7 @@ fn check_sources(dir: &Path, sources: &[SourceStamp]) -> Result<(), AssetError> 
     Ok(())
 }
 
-/// Load the baked form of `glb`, or [`AssetError::Stale`] if it is missing or out of date.
+/// [`AssetError::Stale`] if missing or out of date.
 pub fn load_baked(glb: &Path, cache_dir: &Path) -> Result<BakedModel, AssetError> {
     let path = model_cache_path(cache_dir, glb);
     let bytes = match std::fs::read(&path) {
@@ -417,7 +393,6 @@ pub fn load_texture(cache_dir: &Path, key: u64) -> Result<BakedTexture, AssetErr
     Ok(t)
 }
 
-/// Load every model in `glbs` and the textures they use, on all cores.
 pub fn load_all(glbs: &[PathBuf], cache_dir: &Path) -> Result<AssetLibrary, AssetError> {
     let models = par_map(glbs, |g| load_baked(g, cache_dir))
         .into_iter()
@@ -453,18 +428,12 @@ pub fn load_or_bake(
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Pictures of their own
-
-/// A picture file baked by itself, for surfaces laid out in code. Keyed as a glTF's texture of
-/// the same file and role would be (an ORM file standing for both occlusion and
-/// metal-roughness), and by its remap, so a model pointing at the same file shares it.
+/// Keyed as a glTF's texture of the same file and role, so a model pointing at it shares it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageSource {
     pub path: PathBuf,
     pub role: TexRole,
-    /// R, G and B each taken from [0, 1] onto `[lo, hi]` as stored, before the mips are made
-    /// (an ORM's occlusion, roughness and metallic ranges, baked in); `None` keeps the picture.
+    /// R, G and B each taken from [0, 1] onto `[lo, hi]` before the mips are made.
     pub remap: Option<[[f32; 2]; 3]>,
 }
 
@@ -477,7 +446,6 @@ impl ImageSource {
         }
     }
 
-    /// The picture with its channels remapped (see [`ImageSource::remap`]).
     pub fn remapped(self, remap: [[f32; 2]; 3]) -> Self {
         Self {
             remap: Some(remap),
@@ -485,7 +453,7 @@ impl ImageSource {
         }
     }
 
-    /// Its texture's key, for a file whose bytes hash to `hash` (as `plan` keys a glTF's).
+    /// As `plan` keys a glTF's texture of the same file.
     fn key(&self, recipe: u64, hash: u64) -> u64 {
         let second = match self.role {
             TexRole::Orm => hash ^ 1,
@@ -501,14 +469,13 @@ impl ImageSource {
     }
 }
 
-/// Where a picture file's stamp is kept: its size, mtime and content hash.
+/// The stamp holds a picture file's size, mtime and content hash.
 fn image_stamp_path(cache_dir: &Path, path: &Path) -> PathBuf {
     let id = hash_bytes(source_name(cache_dir, path).as_bytes());
     cache_dir.join("img").join(format!("{id:016x}.stamp"))
 }
 
-/// A picture file's content hash: its stamp's while its size and mtime hold, else read and
-/// hashed afresh and stamped again (the bytes read given back too).
+/// The stamp's hash while size and mtime hold, else hashed afresh (and the bytes given back).
 fn image_hash(path: &Path, cache_dir: &Path) -> Result<(u64, Option<Vec<u8>>), AssetError> {
     let md = std::fs::metadata(path).map_err(io_err(path))?;
     let mtime = mtime_ns(&md);
@@ -527,13 +494,11 @@ fn image_hash(path: &Path, cache_dir: &Path) -> Result<(u64, Option<Vec<u8>>), A
         .iter()
         .flat_map(|v| v.to_le_bytes())
         .collect();
-    // A stamp only spares the next read: a cache it cannot be written into (a game shipped
-    // into a read-only folder) still loads.
+    // A stamp only spares the next read: a read-only cache (a shipped game's) still loads.
     let _ = write_atomic(&stamp, &out);
     Ok((hash, Some(bytes)))
 }
 
-/// Each of R, G, B taken from [0, 1] onto its `[lo, hi]`.
 fn remap_image(image: &mut Image, remap: [[f32; 2]; 3]) {
     for px in image.rgba.as_chunks_mut::<4>().0 {
         for (c, [lo, hi]) in remap.iter().enumerate() {
@@ -543,9 +508,7 @@ fn remap_image(image: &mut Image, remap: [[f32; 2]; 3]) {
     }
 }
 
-/// Every picture of `sources` from the cache, in their order, baking first (on all cores)
-/// whatever is missing, stale or damaged. A picture unchanged since it was last stamped is not
-/// read at all, only its texture file. The sources should be distinct.
+/// Sources should be distinct; one unchanged since its stamp is not read, only its texture.
 pub fn load_or_bake_images(
     sources: &[ImageSource],
     cache_dir: &Path,
@@ -580,12 +543,7 @@ pub fn load_or_bake_images(
     .collect()
 }
 
-// ---------------------------------------------------------------------------------------------
-// Figures
-
-/// A figure read from the cache: the [`Figure`] `load_figure` gives, but with no decoded
-/// images. Its materials' texture indices point into `textures`, whose keys find the
-/// GPU-ready files in [`FigureLibrary::textures`].
+/// No decoded images: texture keys find the GPU-ready files in [`FigureLibrary::textures`].
 #[derive(Clone, Debug)]
 pub struct BakedFigure {
     pub figure: Figure,
@@ -593,7 +551,7 @@ pub struct BakedFigure {
 }
 
 impl BakedFigure {
-    /// Decode the figure chunks of a baked model (copies the vertex arrays out of the file).
+    /// Copies the vertex arrays out of the file.
     pub fn from_baked(model: &BakedModel) -> Result<Self, AssetError> {
         let (skeleton, clips, parts) = cache::read_figure_chunks(model)?
             .ok_or_else(|| AssetError::Unsupported("no skin: not a figure".into()))?;
@@ -622,18 +580,15 @@ impl BakedFigure {
     }
 }
 
-/// Figures and the textures they share, loaded from the cache.
 #[derive(Debug, Default)]
 pub struct FigureLibrary {
     /// In the order the glTF paths were given.
     pub figures: Vec<BakedFigure>,
     pub textures: HashMap<u64, BakedTexture>,
-    /// Bytes read from the cache.
     pub file_bytes: usize,
 }
 
-/// Load every figure in `glbs` and the textures they use, on all cores; a glTF without a skin
-/// is [`AssetError::Unsupported`].
+/// A glTF without a skin is [`AssetError::Unsupported`].
 pub fn load_figures(glbs: &[PathBuf], cache_dir: &Path) -> Result<FigureLibrary, AssetError> {
     let lib = load_all(glbs, cache_dir)?;
     let file_bytes = lib.file_bytes();
@@ -663,16 +618,12 @@ pub fn load_or_bake_figures(
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Baking
-
 #[derive(Clone, Debug)]
 pub struct ModelReport {
     pub source: PathBuf,
     pub cache_file: PathBuf,
-    /// Nothing to do: the cache already matched the sources.
     pub up_to_date: bool,
-    /// Building and writing the model file (textures are reported apart).
+    /// The model file only; textures are reported apart.
     pub seconds: f64,
     /// The glTF plus every image it references.
     pub source_bytes: u64,
@@ -681,11 +632,10 @@ pub struct ModelReport {
     pub vertices: usize,
     pub triangles: usize,
     pub textures: usize,
-    /// What the figure chunks hold (all zero for a model without a skin, or up to date).
+    /// All zero without a skin, or when up to date.
     pub figure: FigureStats,
 }
 
-/// A baked figure's size, for reports.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FigureStats {
     pub joints: usize,
@@ -710,7 +660,7 @@ pub struct TextureReport {
 #[derive(Clone, Debug, Default)]
 pub struct BakeReport {
     pub models: Vec<ModelReport>,
-    /// Textures baked in this run (shared ones once).
+    /// Baked in this run, shared ones once.
     pub textures: Vec<TextureReport>,
     pub seconds: f64,
     /// Every distinct source file: glTFs and the images they reference.
@@ -719,13 +669,12 @@ pub struct BakeReport {
     pub cache_bytes: u64,
 }
 
-/// One glTF image, before dedup across models.
+/// Before dedup across models.
 enum ImageSrc {
     File { path: PathBuf, rel: String },
     Embedded(Vec<u8>),
 }
 
-/// A distinct image file (or embedded image) with its stamp and bytes.
 struct ImageEntry {
     path: Option<PathBuf>,
     bytes: Vec<u8>,
@@ -875,8 +824,7 @@ fn plan(
         .collect();
 
     let cache_path = model_cache_path(cache_dir, &scan.glb);
-    // Up to date when the file has this key and these exact stamps (stale mtimes would make
-    // every load rehash) and every texture exists.
+    // The stamps must match exactly too: stale mtimes would make every load rehash.
     let up_to_date = std::fs::read(&cache_path)
         .ok()
         .and_then(|b| cache::read_model(Blob::new(b)).ok())
@@ -949,8 +897,7 @@ fn bake_texture(
     })
 }
 
-/// A decoded picture's mip chain made, encoded for its role and written as texture `key`:
-/// its format and its file's size.
+/// Gives its format and its file's size.
 fn write_texture_file(
     key: u64,
     role: TexRole,
@@ -1030,7 +977,6 @@ fn bake_model(scan: &Scan, plan: &Plan, recipe: u64) -> Result<ModelReport, Asse
     })
 }
 
-/// Bake (or confirm up to date) every glTF in `glbs` into `cache_dir`, on all cores.
 pub fn bake_all(
     glbs: &[PathBuf],
     cache_dir: &Path,
@@ -1189,7 +1135,6 @@ pub fn bake_all(
     Ok(report)
 }
 
-/// Bake one glTF.
 pub fn bake(glb: &Path, cache_dir: &Path, options: BakeOptions) -> Result<BakeReport, AssetError> {
     bake_all(&[glb.to_path_buf()], cache_dir, options)
 }

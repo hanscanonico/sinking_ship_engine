@@ -1,6 +1,4 @@
-//! The wire between processes over this machine's loopback (the Unity port's
-//! `WebSocketTransportTests`): ends open, packets go whole and in order, either end closes, and
-//! a hostile client is let go. Its rooms-over-the-socket case is `game/net`'s.
+//! The wire over loopback (Unity's `WebSocketTransportTests`); rooms over it are `game/net`'s.
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -47,7 +45,6 @@ fn client(server: &WebSocketTransport) -> WebSocketTransport {
 
 type Ends<'a, 'b> = &'a mut [&'b mut WebSocketTransport];
 
-/// Polls every end until a test holds, failing past `PATIENCE`.
 fn until(ends: Ends<'_, '_>, what: &str, mut test: impl FnMut(Ends<'_, '_>) -> bool) {
     let start = Instant::now();
     loop {
@@ -62,7 +59,6 @@ fn until(ends: Ends<'_, '_>, what: &str, mut test: impl FnMut(Ends<'_, '_>) -> b
     }
 }
 
-/// Polls every end for so long.
 fn wait(ends: Ends<'_, '_>, most: Duration) {
     let start = Instant::now();
     while start.elapsed() < most {
@@ -73,7 +69,7 @@ fn wait(ends: Ends<'_, '_>, most: Duration) {
     }
 }
 
-/// A server and a client open to each other, and the client's peer number on the server.
+/// And the client's peer number on the server.
 fn pair(limits: Limits) -> (WebSocketTransport, WebSocketTransport, i32) {
     let mut server = server(limits);
     let mut client = client(&server);
@@ -92,7 +88,7 @@ fn pair(limits: Limits) -> (WebSocketTransport, WebSocketTransport, i32) {
     (server, client, opened[0])
 }
 
-/// Receives on the first end until so many packets have come.
+/// On the first end.
 fn gather(ends: Ends<'_, '_>, count: usize) -> Vec<Packet> {
     let mut packets = Vec::new();
     until(ends, &format!("{count} packets"), |ends| {
@@ -321,8 +317,7 @@ fn a_socket_that_never_shakes_hands_is_let_go_unopened() {
     assert!(server.closed().is_empty(), "never opened, never closed");
 }
 
-/// Ours: past `max_connections` a socket is closed as it is accepted, its client told closed,
-/// never opened; one still shaking hands holds its place, and a place let go is taken again.
+/// Ours, not the Unity port's.
 #[test]
 fn connections_past_the_cap_are_closed_at_once() {
     let mut server = server(Limits {
@@ -376,7 +371,7 @@ fn connections_past_the_cap_are_closed_at_once() {
     drop(second);
 }
 
-/// Ours: a socket that never shakes hands holds its place in the cap until its timeout.
+/// Ours, not the Unity port's.
 #[test]
 fn a_silent_socket_holds_its_place_until_its_handshake_timeout() {
     let mut server = server(Limits {
@@ -391,7 +386,6 @@ fn a_silent_socket_holds_its_place_until_its_handshake_timeout() {
         "the dial past the cap told closed",
         |ends| ends[0].closed() == [SERVER_PEER],
     );
-    // Its handshake timeout (0.3 s) over, it is let go and its place freed.
     wait(&mut [&mut server], Duration::from_millis(500));
     let mut late = Vec::new();
     let mut after = client(&server);
@@ -450,7 +444,6 @@ fn sending_to_a_peer_not_open_is_nothing() {
     );
 }
 
-/// The owner's server through its Cloudflare Tunnel, over TLS: the internet, so never in CI.
 #[test]
 #[ignore = "reaches wss://ship.vantage-ledger.com over the internet"]
 fn the_tunnel_is_reached_over_tls() {

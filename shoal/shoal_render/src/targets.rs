@@ -8,31 +8,23 @@ pub(crate) struct Targets {
     pub depth_view: wgpu::TextureView,
     /// 1 where the nearest surface keeps the sea off (`LAYER_NO_SEA`).
     pub sea_mask_view: wgpu::TextureView,
-    /// The prepass's shading normals and roughness, which the screen-space passes read
-    /// (ADR 0036, `screen::NORMAL_FORMAT`).
+    /// Shading normals and roughness for the screen-space passes (ADR 0036).
     pub normal_view: wgpu::TextureView,
-    /// The depth prepass's depth, copied before the lit pass draws the sea into it: what stands
-    /// behind the sea (the foam where it meets her, ADR 0021) and behind water (ADR 0028), which
-    /// a pass cannot read from the attachment it tests against (`copy_depth`).
+    /// Prepass depth copied before the sea: a pass can't read what it tests (ADR 0021, 0028).
     pub scene_depth_view: wgpu::TextureView,
-    /// The HDR target as the lit pass left it (the opaque scene, the sea and the sky), copied
-    /// for water to read what is behind it (`copy_color`, ADR 0028).
+    /// The lit pass's result, for water to read what is behind it (ADR 0028).
     pub scene_color_view: wgpu::TextureView,
-    /// Each pixel's motion since the last frame, in UV, as the depth prepass wrote it
-    /// (`taa::NO_VELOCITY` where it drew nothing): what TAA reprojects by (ADR 0037).
+    /// Motion since last frame in UV, `taa::NO_VELOCITY` where nothing drew (ADR 0037).
     pub velocity_view: wgpu::TextureView,
-    /// How much of each pixel the transparent pass and the sprites cover: where TAA keeps
-    /// little history.
+    /// Cover of the transparent pass and sprites: where TAA keeps little history.
     pub reactive_view: wgpu::TextureView,
 }
 
 impl Targets {
-    /// Copy the prepass depth for the sea and water to read.
     pub fn copy_depth(&self, enc: &mut wgpu::CommandEncoder) {
         copy_whole(enc, &self.depth_view, &self.scene_depth_view);
     }
 
-    /// Copy the lit pass's HDR target for water to read.
     pub fn copy_color(&self, enc: &mut wgpu::CommandEncoder) {
         copy_whole(enc, &self.hdr_view, &self.scene_color_view);
     }
@@ -60,9 +52,7 @@ impl Targets {
         let rt = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         let copy = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING;
         Self {
-            // Copied for water to read (`copy_color`).
             hdr_view: make("hdr", HDR_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
-            // Copied for the sea and water to read (`copy_depth`).
             depth_view: make("depth", DEPTH_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
             sea_mask_view: make("sea mask", crate::SEA_MASK_FORMAT, rt),
             normal_view: make("normals", crate::screen::NORMAL_FORMAT, rt),
@@ -74,18 +64,17 @@ impl Targets {
     }
 }
 
-/// Copy the whole of one view's texture into another's, as large.
 fn copy_whole(enc: &mut wgpu::CommandEncoder, from: &wgpu::TextureView, to: &wgpu::TextureView) {
     let (source, dest) = (from.texture(), to.texture());
     enc.copy_texture_to_texture(source.as_image_copy(), dest.as_image_copy(), source.size());
 }
 
-/// The bloom mip chain at half resolution and down, with a bind group per pass.
+/// The bloom mip chain, from half resolution down.
 pub(crate) struct BloomChain {
     pub mip_views: Vec<wgpu::TextureView>,
-    /// down_groups[i] reads the level above level i (the HDR target for i = 0).
+    /// `[i]` reads level i - 1 (the HDR target for i = 0).
     pub down_groups: Vec<wgpu::BindGroup>,
-    /// up_groups[i] reads level i + 1 to add into level i.
+    /// `[i]` reads level i + 1 to add into level i.
     pub up_groups: Vec<wgpu::BindGroup>,
 }
 
@@ -160,7 +149,6 @@ impl BloomChain {
         let size_of = |level: u32| ((bw >> level).max(1), (bh >> level).max(1));
         let mut down_groups = Vec::new();
         for i in 0..levels {
-            // Texel size of the source being read.
             let (sw, sh) = if i == 0 { (w, h) } else { size_of(i - 1) };
             let src = if i == 0 {
                 &targets.hdr_view

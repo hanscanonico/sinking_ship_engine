@@ -1,13 +1,11 @@
-//! Frames drawn offscreen and read back: stills (averaged under TAA, ADR 0037), benchmark
-//! frames, and the exposure the GPU holds.
+//! Frames drawn offscreen and read back: stills, benchmark frames, the exposure.
 
 use crate::{
     taa, Antialias, Camera, DrawItem, Exposure, FrameStats, Lighting, OverlayTarget, Renderer,
 };
 
 impl Renderer {
-    /// The exposure the GPU holds now: (linear pre-exposure, EV100). Blocks on the GPU; for
-    /// tools, tests and benchmark logs, not the frame loop.
+    /// (linear pre-exposure, EV100). Blocks on the GPU: for tools and tests, not the frame loop.
     pub fn read_exposure(&self) -> (f32, f32) {
         let device = &self.ctx.device;
         let buf = device.create_buffer(&wgpu::BufferDescriptor {
@@ -28,8 +26,7 @@ impl Renderer {
         (v[0], v[1])
     }
 
-    /// Draw a frame into an offscreen target and wait for the GPU, for benchmarks: returns
-    /// the stats, the CPU time spent recording, and the wall time until the GPU finished.
+    /// The stats, the CPU time spent recording, and the wall time until the GPU finished.
     pub fn bench_frame(
         &mut self,
         items: &[DrawItem],
@@ -70,7 +67,7 @@ impl Renderer {
         (stats, cpu, t0.elapsed())
     }
 
-    /// Draw a frame offscreen and read it back as tightly packed RGBA8 (sRGB).
+    /// Tightly packed RGBA8 (sRGB).
     pub fn capture(
         &mut self,
         items: &[DrawItem],
@@ -80,7 +77,7 @@ impl Renderer {
         self.capture_with(items, cam, light, |_| {})
     }
 
-    /// [`Renderer::capture`], with `overlay` drawing over the tonemapped frame before readback.
+    /// `overlay` draws over the tonemapped frame before readback.
     pub fn capture_with(
         &mut self,
         items: &[DrawItem],
@@ -112,9 +109,7 @@ impl Renderer {
             let (cmds, _) = self.encode(items, cam, light, &view);
             self.ctx.queue.submit(cmds);
         }
-        // Under TAA a still is the average of `SHOT_SAMPLES` frames of its instant, each
-        // jittered by the next offset, the exposure held: the same picture on every run, however
-        // many frames came before it (ADR 0037).
+        // Jittered frames averaged, exposure held: the same still whatever came before (ADR 0037).
         let samples = if self.antialias == Antialias::Taa {
             taa::SHOT_SAMPLES
         } else {
@@ -132,7 +127,6 @@ impl Renderer {
         let (mut cmds, stats) = self.encode(items, cam, light, &view);
         self.still = None;
         self.exposure_gpu.hold = false;
-        // The live frames after it start their history afresh.
         self.reset = true;
         let over = self.overlay_commands(&view, overlay);
         let row = (w * 4).div_ceil(256) * 256;

@@ -1,6 +1,4 @@
-//! The keys the player chose over the game's, at most one per action (`shell::keys::ACTIONS`),
-//! heading the action's keys in place of the game's first of its kind, so the arrows still move.
-//! Kept as `key_bindings.json` in the settings folder, by winit's key names.
+//! The player's keys over the game's, one per action, by winit's key names.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -11,18 +9,15 @@ use shell::language::{small, Language};
 use shoal_app::{KeyCode, MouseButton};
 use sim::input_frame::InputFrame;
 
-/// The file the bindings are kept in, in the settings folder.
 pub const FILE_NAME: &str = "key_bindings.json";
 
-/// The longest bindings file read: one players pass round, so read with care.
+/// A file players pass round, so read with care.
 pub const MAX_BYTES: u64 = 4096;
 
-/// A key or a mouse button an action answers to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum KeyInput {
-    /// A key, by its place on the keyboard.
+    /// By its place on the keyboard.
     Key(KeyCode),
-    /// A mouse button.
     Mouse(MouseButton),
 }
 
@@ -31,7 +26,6 @@ impl KeyInput {
         matches!(self, KeyInput::Mouse(_))
     }
 
-    /// Whether it may be bound: a key of [`BINDABLE`], or a mouse button.
     pub fn bindable(self) -> bool {
         match self {
             KeyInput::Key(code) => BINDABLE.contains(&code),
@@ -41,8 +35,7 @@ impl KeyInput {
     }
 }
 
-/// The keys that may be bound. Not Escape (it stops the listening, and is Back), Tab (the free
-/// camera), F12 (quits), nor the system's keys.
+/// Not Escape (stops the listening, is Back), Tab (free camera), F12 (quits), system keys.
 pub const BINDABLE: &[KeyCode] = &[
     KeyCode::KeyA,
     KeyCode::KeyB,
@@ -135,7 +128,7 @@ pub const BINDABLE: &[KeyCode] = &[
     KeyCode::F11,
 ];
 
-/// The actions that act in replays too, where a replay's own keys are heard before them.
+/// Act in replays too, where a replay's own keys are heard first.
 pub const IN_REPLAYS: [&str; 5] = [
     "spectate_previous",
     "spectate_next",
@@ -144,8 +137,7 @@ pub const IN_REPLAYS: [&str; 5] = [
     "spectate_ghost",
 ];
 
-/// The keys a watched replay hears before the switches of view: Space stands it still,
-/// Escape leaves it (the Godot game's replay keys and Esc).
+/// Space stands it still, Escape leaves it (the Godot game's replay keys).
 pub const REPLAY_KEYS: [KeyCode; 2] = [KeyCode::Space, KeyCode::Escape];
 
 const MICE: [MouseButton; 5] = [
@@ -156,8 +148,7 @@ const MICE: [MouseButton; 5] = [
     MouseButton::Forward,
 ];
 
-/// The game's keys and mouse buttons for an action, in the Godot game's project's order;
-/// none for one that is no action of play.
+/// In the Godot game's project's order.
 pub fn defaults_of(action: &str) -> Vec<KeyInput> {
     use KeyInput::{Key, Mouse};
     match action {
@@ -179,42 +170,33 @@ pub fn defaults_of(action: &str) -> Vec<KeyInput> {
     }
 }
 
-/// What the local seat's keys ask for this frame: the move as a screen-relative stick (x
-/// right, y down) and the `InputFrame` buttons held.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Asked {
-    /// The stick, each axis -1, 0 or 1.
+    /// Screen-relative, x right, y down, each -1, 0 or 1.
     pub stick: (f64, f64),
-    /// `InputFrame` button bits.
+    /// `InputFrame` bits.
     pub buttons: i32,
 }
 
-/// The player's keys over the game's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyBindings {
-    /// The action the player rebound, each to its key or mouse button.
     chosen: BTreeMap<String, KeyInput>,
 }
 
 impl KeyBindings {
-    /// The game's keys: nothing chosen.
     pub fn new() -> KeyBindings {
         KeyBindings::default()
     }
 
-    /// Where the bindings are kept in a settings folder.
     pub fn path_in(folder: &Path) -> PathBuf {
         folder.join(FILE_NAME)
     }
 
-    /// Nothing chosen: the game's keys throughout.
     pub fn is_default(&self) -> bool {
         self.chosen.is_empty()
     }
 
-    /// The keys and mouse buttons an action answers to: the player's one first, in place of
-    /// the game's first of its kind (else its first), then the game's others that no other
-    /// action was given.
+    /// The player's in place of the game's first of its kind, so the arrows still move.
     pub fn keys_of(&self, action: &str) -> Vec<KeyInput> {
         let mut keys = Vec::new();
         let mut others = defaults_of(action);
@@ -236,14 +218,12 @@ impl KeyBindings {
         keys
     }
 
-    /// The key or mouse button shown for an action, the hints': the first it answers to.
+    /// The hints': the first it answers to.
     pub fn shown(&self, action: &str) -> Option<KeyInput> {
         self.keys_of(action).first().copied()
     }
 
-    /// Binds a key or mouse button to an action. An action shown with it takes the action's
-    /// old key in exchange; one that only had it as an alternate lets it go. False when it
-    /// cannot be bound, the action is not the settings screen's, or it clashes in replays.
+    /// The action shown with it takes the old key in exchange; one with it as an alternate drops it.
     pub fn bind(&mut self, action: &str, input: KeyInput) -> bool {
         if !input.bindable() || !ACTIONS.contains(&action) || self.clashes_in_replays(action, input)
         {
@@ -253,8 +233,7 @@ impl KeyBindings {
         true
     }
 
-    /// Whether binding `input` to `action`, its exchange included, would leave a switch of
-    /// view ([`IN_REPLAYS`]) on a key a replay hears first ([`REPLAY_KEYS`]), never to act.
+    /// Whether it, its exchange included, leaves a switch of view on a key a replay hears first.
     pub fn clashes_in_replays(&self, action: &str, input: KeyInput) -> bool {
         if !ACTIONS.contains(&action) {
             return false;
@@ -272,7 +251,7 @@ impl KeyBindings {
         })
     }
 
-    /// `input` on `action`, the action shown with it given `action`'s old key.
+    /// The action shown with `input` gets `action`'s old key.
     fn put(&mut self, action: &str, input: KeyInput) {
         let old = self.shown(action);
         if let Some(other) = ACTIONS
@@ -291,7 +270,6 @@ impl KeyBindings {
         self.chosen.insert(action.to_string(), input);
     }
 
-    /// Back to the game's keys for every action.
     pub fn reset(&mut self) {
         self.chosen.clear();
     }
@@ -302,12 +280,10 @@ impl KeyBindings {
             .any(|(other, chosen)| other != action && *chosen == key)
     }
 
-    /// Whether an action is held, `down` saying which keys and buttons are.
     pub fn held(&self, action: &str, down: &dyn Fn(KeyInput) -> bool) -> bool {
         self.keys_of(action).into_iter().any(down)
     }
 
-    /// What the local seat's keys ask for, `down` saying which keys and buttons are held.
     pub fn wish(&self, down: &dyn Fn(KeyInput) -> bool) -> Asked {
         let held = |action| self.held(action, down);
         let axis = |plus: bool, minus: bool| f64::from(u8::from(plus)) - f64::from(u8::from(minus));
@@ -331,8 +307,7 @@ impl KeyBindings {
         }
     }
 
-    /// The hints' words for the keys as bound, in a language: the game's own words
-    /// (`KeyWords::keyboard`) for every action left as it was.
+    /// The game's own words (`KeyWords::keyboard`) for every action left as it was.
     pub fn words(&self, lang: &Language) -> KeyWords {
         let mut words = KeyWords::keyboard(lang);
         for action in ACTIONS {
@@ -358,7 +333,7 @@ impl KeyBindings {
         words
     }
 
-    /// The bindings as the file holds them, in the settings screen's order.
+    /// In the settings screen's order.
     pub fn to_json(&self) -> String {
         let mut map = Map::new();
         for action in ACTIONS {
@@ -375,8 +350,7 @@ impl KeyBindings {
         serde_json::to_string_pretty(&Value::Object(map)).unwrap_or_else(|_| "{}".into())
     }
 
-    /// The bindings a file's text holds: anything that is not a bindable key or mouse button
-    /// for an action of the settings screen, or that another entry already holds, left out.
+    /// Leaves out the unbindable, actions not on the settings screen, and inputs already held.
     pub fn parse(text: &str) -> KeyBindings {
         let mut bindings = KeyBindings::new();
         let Ok(Value::Object(saved)) = serde_json::from_str::<Value>(text) else {
@@ -397,7 +371,7 @@ impl KeyBindings {
         bindings
     }
 
-    /// The bindings saved at a path; the game's for none, or a file over [`MAX_BYTES`].
+    /// The game's for none, or for a file over [`MAX_BYTES`].
     pub fn read(path: &Path) -> KeyBindings {
         let small_enough = std::fs::metadata(path).is_ok_and(|m| m.len() <= MAX_BYTES);
         match std::fs::read_to_string(path) {
@@ -406,13 +380,13 @@ impl KeyBindings {
         }
     }
 
-    /// Writes the bindings to a file, making its folder; whole or not at all.
+    /// Whole or not at all.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         shell::files::write_whole(path, self.to_json().as_bytes())
     }
 }
 
-/// The binding an entry of the file holds — `{"key": NAME}` or `{"mouse": NAME}` — or none.
+/// `{"key": NAME}` or `{"mouse": NAME}`.
 fn input_of(entry: &Value) -> Option<KeyInput> {
     let entry = entry.as_object()?;
     if entry.len() != 1 {
@@ -433,8 +407,7 @@ fn input_of(entry: &Value) -> Option<KeyInput> {
     }
 }
 
-/// A key or mouse button as the hints and the settings screen say it, in a language: the
-/// key's name as the Godot game gives it ("Space", "Shift", "Up"), else what it is marked.
+/// The key's name as the Godot game gives it ("Space", "Shift", "Up"), else what it is marked.
 pub fn word_of(input: KeyInput, lang: &Language) -> String {
     let code = match input {
         KeyInput::Mouse(button) => {

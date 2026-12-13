@@ -1,6 +1,4 @@
-//! The water inside her, her pours and her pockets' air, per piece, made again on a thread of
-//! its own from the levels between two ticks into meshes (`WaterMeshes`) that `WaterGpu`
-//! rewrites (ADR 0016). Its sheets are see-through water (ADR 0028); none casts a shadow.
+//! Her water inside, pours and pockets, meshed off-thread per piece (ADR 0016, ADR 0028).
 
 use super::plan::{SinkingPlan, WaterOf};
 use super::water_look::*;
@@ -19,15 +17,12 @@ use sim::currents::Currents;
 use sim::ticks::Ticks;
 use std::sync::Arc;
 
-/// The most of the match's time a frame's pours are aged by, in seconds (Unity's `MostPoured`):
-/// a replay sought does not burst every bubble at once.
+/// Seconds a frame's pours age at most, so a seek bursts no bubbles at once (Unity's `MostPoured`).
 pub const MOST_POURED: f64 = 0.1;
-/// The light cast up into the pocket the eye is in: its id, clear of her fires' (`gpu`).
+/// Clear of her fires' light ids (`gpu`).
 pub const POCKET_LIGHT_ID: u64 = 1 << 42;
 
-/// How wet an item of her body is (ADR 0048): in the open air soaked up to `hull::REACH` over the
-/// sea's face as drawn, drying over `hull::DRY_SECONDS` where the sea has stood; inside her dry
-/// (her water there is drawn).
+/// Open air soaked up to `hull::REACH` (ADR 0048); inside dry, as her water there is drawn.
 pub fn sea_wet(layers: u32) -> Wet {
     if layers & LAYER_OPEN_AIR != 0 {
         Wet::sea(1.0, drawing::wetness::hull::REACH as f32)
@@ -36,28 +31,24 @@ pub fn sea_wet(layers: u32) -> Wet {
     }
 }
 
-/// The meshes a pour's sheets are drawn in: a fall or froth, inside her or in the open air.
+/// Pour mesh kinds: a fall or froth, plus `OUTDOOR` for the open air.
 pub const POURS: usize = 4;
 pub const FALL: usize = 0;
 pub const FROTH: usize = 1;
-/// Added to `FALL` or `FROTH` for a pour in the open air.
 pub const OUTDOOR: usize = 2;
 
-/// A piece's water and pours, as they keep themselves from frame to frame.
 struct PieceWater {
     water: InnerWater,
     pours: InnerPours,
 }
 
-/// A piece's meshes as last made, in its ship space: its water's sheets a mesh per paint
-/// (`inner_water::PAINTS`), its pours' sheets a mesh per kind (`POURS`).
+/// In its ship space: a sheet mesh per `inner_water::PAINTS`, a pour mesh per `POURS`.
 #[derive(Default)]
 pub struct WaterMeshes {
     pub sheets: Vec<MeshData>,
     pub pours: Vec<MeshData>,
 }
 
-/// One piece's part of a build: its cells' levels drawn and the piece as it stands.
 struct PieceJob {
     index: usize,
     levels: Vec<f64>,
@@ -70,37 +61,33 @@ struct PieceJob {
     seen: sim::Vec3,
 }
 
-/// A frame's water to make: the pieces standing, at the match's seconds, the pours aged by
-/// `poured` (or cleared first, a replay sought back).
 struct Job {
     pieces: Vec<PieceJob>,
     seconds: f64,
     poured: f32,
+    /// A replay sought back.
     clear_pours: bool,
 }
 
-/// What a build made: each piece's meshes, and the pocket the eye is in (its piece, its point
-/// in that piece's ship space, its reach).
 struct Built {
     meshes: Vec<(usize, WaterMeshes)>,
+    /// The eye's pocket: its piece, its point in that piece's ship space, its reach.
     pocket: Option<(usize, sim::Vec3, f64)>,
 }
 
-/// Where her water is made: on a thread of its own (the game: a Titanic's flooded cells take
-/// milliseconds to sheet, too long for a frame), or in turn on the caller's (the tests).
+/// Aside in the game (a Titanic's flooded cells take ms to sheet), in turn in the tests.
 enum Builder {
     InTurn(Vec<Option<PieceWater>>),
     Aside {
         jobs: std::sync::mpsc::Sender<Job>,
         built: std::sync::mpsc::Receiver<Built>,
-        /// A job sent and not yet built: none is sent until it is.
+        /// None is sent until the last is built.
         busy: bool,
     },
 }
 
 impl Builder {
-    /// A thread of its own making the jobs sent it, the newest first: one waiting behind
-    /// another is dropped for it. It ends when the water is dropped.
+    /// The newest job first, one waiting behind it dropped; ends when the water is dropped.
     fn aside(mut pieces: Vec<Option<PieceWater>>) -> Builder {
         let (jobs, inbox) = std::sync::mpsc::channel::<Job>();
         let (outbox, built) = std::sync::mpsc::channel();
@@ -124,7 +111,6 @@ impl Builder {
     }
 }
 
-/// Makes a frame's water: what `SinkingWater::show` did on the window thread before.
 fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
     if job.clear_pours {
         for piece in pieces.iter_mut().flatten() {
@@ -177,29 +163,22 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
     built
 }
 
-/// Her water inside, per piece of her.
 #[derive(Default)]
 pub struct SinkingWater {
     builder: Option<Builder>,
-    /// Per piece, whether it has water of its own (a structure).
+    /// Per piece, whether it has a structure.
     has: Vec<bool>,
-    /// Per piece, its meshes as last made.
     pub meshes: Vec<WaterMeshes>,
-    /// How many builds have come back: the GPU rewrites the meshes when it moves.
+    /// Builds come back: the GPU rewrites the meshes when it moves.
     pub made: u64,
-    /// The pieces drawn this frame and each one's world matrix.
     pub drawn: Vec<(usize, Mat4)>,
-    /// The light cast up into the pocket the eye is in, in the world, and its reach.
+    /// The eye's pocket light in the world, and its reach.
     pub pocket: Option<(Vec3, f32)>,
-    /// The pocket as last built: its piece, its point in that piece's ship space, its reach.
     pocket_in: Option<(usize, sim::Vec3, f64)>,
-    /// The match's seconds last drawn, the pours aged from there.
     poured_at: Option<f64>,
 }
 
 impl SinkingWater {
-    /// Each piece's water as her plan has it: none for a piece without a structure. Made on a
-    /// thread of its own, but in the tests.
     pub fn of(plan: &SinkingPlan) -> SinkingWater {
         let pieces: Vec<Option<PieceWater>> = plan
             .waters
@@ -221,15 +200,13 @@ impl SinkingWater {
         }
     }
 
-    /// Whether a build is wanted and none has come back yet (a shot waits for it).
+    /// A build wanted and none back yet: a shot waits for it.
     #[cfg(feature = "dev")]
     pub fn waiting(&self) -> bool {
         self.made == 0 && self.has.iter().any(|&has| has) && !self.drawn.is_empty()
     }
 
-    /// A frame: each piece standing's water at its cells' levels `alpha` of the way from `then`
-    /// to `now`, on the piece as drawn (`matrices`, by piece), seen from `eye` (world). The
-    /// meshes drawn are the last build's: on its thread, a build or two behind the frame.
+    /// The meshes drawn are the last build's: a build or two behind the frame.
     pub fn show(
         &mut self,
         then: &Seen,
@@ -327,8 +304,7 @@ impl SinkingWater {
         });
     }
 
-    /// The light cast up into the pocket the eye is in, as Shoal's (InnerPours' client glue):
-    /// the sea's colour, on `LAYER_INSIDE`, no shadow.
+    /// The light cast up into the eye's pocket (InnerPours).
     pub fn pocket_light(&self) -> Option<LocalLight> {
         let (position, range) = self.pocket?;
         Some(LocalLight {
@@ -373,8 +349,7 @@ fn piece_water(of: &WaterOf) -> PieceWater {
     }
 }
 
-/// One set of corners and an index list per paint as a mesh per paint, each holding only the
-/// corners its triangles use (renumbered in the order first used). `out` is reused.
+/// A mesh per paint holding only the corners it uses, renumbered; `out` is reused.
 pub fn split(vertices: &[Vertex], parts: &[Vec<u32>], out: &mut Vec<MeshData>) {
     out.resize_with(parts.len(), MeshData::default);
     let mut renumbered = vec![u32::MAX; vertices.len()];
@@ -393,9 +368,7 @@ pub fn split(vertices: &[Vertex], parts: &[Vec<u32>], out: &mut Vec<MeshData>) {
     }
 }
 
-/// A frame's pours as meshes in her ship space, by `FALL`/`FROTH` (+ `OUTDOOR`), a fall bent out
-/// by its throw times the square root of how far down it is, from both faces. Each corner carries
-/// the water's flow there (ADR 0055): down a fall, out from froth's middle.
+/// A fall bent out by its throw times sqrt of its depth; each corner carries the flow (ADR 0055).
 pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
     out.resize_with(POURS, MeshData::default);
     for mesh in out.iter_mut() {
@@ -425,8 +398,7 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
         } else {
             &[1.0]
         };
-        // Kept in its room (a pocket's bubbles lie on the water of the cell over it, and no
-        // further): what reaches past the room's box is cut off.
+        // Cut to its room: a pocket's bubbles lie on the water of the cell over it, no further.
         let room = (sheet.room.size.x < ROOMLESS).then(|| {
             let low = glam_of(sheet.room.position) - Vec3::splat(ROOM_SLACK);
             let high = glam_of(sheet.room.end()) + Vec3::splat(ROOM_SLACK);
@@ -490,9 +462,9 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
     }
 }
 
-/// A pour's room wider than this is everywhere (`pour_plan::ANYWHERE`): nothing to cut.
+/// A room wider than this is everywhere (`pour_plan::ANYWHERE`).
 const ROOMLESS: f64 = 1e8;
-/// How far past its room's box a pour may reach, in metres: froth lies a hair over its water.
+/// Metres: froth lies a hair over its water.
 const ROOM_SLACK: f32 = 0.02;
 
 fn within(v: &Vertex, low: Vec3, high: Vec3) -> bool {
@@ -500,8 +472,7 @@ fn within(v: &Vertex, low: Vec3, high: Vec3) -> bool {
     p.cmpge(low).all() && p.cmple(high).all()
 }
 
-/// A triangle cut to a box: the corners of what is left of it, in order round it (none: all
-/// of it lay outside), each new corner's flow and uv read between the two it lies between.
+/// What is left inside the box, in order round it; new corners' flow and uv read between.
 fn clipped(triangle: &[Vertex; 3], low: Vec3, high: Vec3) -> Vec<Vertex> {
     let mut kept = triangle.to_vec();
     for axis in 0..3 {
@@ -527,7 +498,6 @@ fn clipped(triangle: &[Vertex; 3], low: Vec3, high: Vec3) -> Vec<Vertex> {
     kept
 }
 
-/// The corner a share of the way from one to another.
 fn between(from: &Vertex, to: &Vertex, share: f32) -> Vertex {
     Vertex {
         pos: Vec3::from(from.pos).lerp(Vec3::from(to.pos), share).into(),
@@ -542,13 +512,12 @@ fn between(from: &Vertex, to: &Vertex, share: f32) -> Vertex {
     }
 }
 
-/// Her water's renderer half: a mesh per paint and per pour kind for each piece, made empty
-/// at its first frame and rewritten every frame after; the looks made once.
+/// Per piece, meshes made empty at its first frame and rewritten after each build.
 pub struct WaterGpu {
     sheets: [MaterialHandle; inner_water::PAINTS],
     pours: [MaterialHandle; 2],
     meshes: Vec<Option<(Vec<MeshHandle>, Vec<MeshHandle>)>>,
-    /// The water's builds already rewritten into the meshes (`SinkingWater::made`).
+    /// `SinkingWater::made` as last rewritten.
     uploaded: u64,
 }
 
@@ -574,13 +543,10 @@ impl WaterGpu {
         }
     }
 
-    /// The frame's water rewritten into the renderer and drawn: each piece drawn this frame's
-    /// meshes under its matrix.
     pub fn draw(&mut self, r: &mut Renderer, water: &SinkingWater, out: &mut Vec<DrawItem>) {
         if self.meshes.len() < water.meshes.len() {
             self.meshes.resize_with(water.meshes.len(), || None);
         }
-        // Rewritten when a build has come back since the last frame (or a piece is new).
         let built = water.made != self.uploaded;
         self.uploaded = water.made;
         for &(piece, matrix) in &water.drawn {
@@ -624,7 +590,6 @@ impl WaterGpu {
         }
     }
 
-    /// Frees every mesh and look it made.
     pub fn free(&mut self, r: &mut Renderer) {
         for (sheets, pours) in self.meshes.drain(..).flatten() {
             for mesh in sheets.into_iter().chain(pours) {

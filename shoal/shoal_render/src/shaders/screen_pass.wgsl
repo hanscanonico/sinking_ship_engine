@@ -1,13 +1,11 @@
-// What the screen-space passes (ADR 0036) read beside screen.wgsl: the prepass's normals and
-// roughness, the pass's input, the history's exposure and the pass's own numbers; the history
-// read back into this frame, and the edge-aware blur the passes denoise with.
+// What the screen-space passes (ADR 0036) share beside screen.wgsl: history and edge-aware blur.
 
 #import common
 #import screen
 
-// The prepass's normal target: the shading normal folded (rg), the roughness (b), 1 inside (a).
+// The shading normal folded (rg), the roughness (b), 1 inside (a).
 @group(0) @binding(30) var normal_tex: texture_2d<f32>;
-// The pass's input: the history's colour, or the result of the pass before.
+// The history's colour, or the result of the pass before.
 @group(0) @binding(31) var input_a: texture_2d<f32>;
 @group(0) @binding(34) var linear_samp: sampler;
 // [the pre-exposure the history was drawn with, -, -, -].
@@ -18,26 +16,21 @@ struct PassU {
 };
 @group(0) @binding(36) var<uniform> pass_u: PassU;
 
-// How far, as a share of its distance, a point may lie from what the history holds at its
-// place before the history is taken to show something else there (a cut, an opening).
+// Share of its distance a point may lie off the history before it shows something else.
 const HISTORY_TOLERANCE: f32 = 0.12;
-// The brightest the history is read at, pre-exposed: a sun disc mirrored in a pane is not
-// spread over a floor's reflection.
+// Pre-exposed: a sun disc mirrored in a pane is not spread over a floor's reflection.
 const HISTORY_MOST: f32 = 64.0;
-// How far apart in depth, as a share of the centre's, two taps of a blur may lie and still mix.
+// Share of the centre's depth two blur taps may lie apart and still mix.
 const BLUR_DEPTH: f32 = 0.04;
 
 #import fullscreen
 
-// The shading normal the prepass left at a full-size pixel (world).
 fn ss_normal(px: vec2<i32>) -> vec3<f32> {
     let size = vec2<i32>(ss.size.xy);
     return oct_decode(textureLoad(normal_tex, clamp(px, vec2<i32>(0), size - 1), 0).rg);
 }
 
-// What the last frame showed at the point `at` of the world, as this frame's exposure would
-// show it (rgb), and how far to believe it (a): 0 off its screen or where it held something
-// nearer or further than `at`. `mip` the history's mip (a cone's blur).
+// At this frame's exposure (rgb) and trust (a): 0 off screen or at another depth than `at`.
 fn ss_history(at: vec3<f32>, mip: f32) -> vec4<f32> {
     if (ss.prev_eye.w < 0.5) {
         return vec4<f32>(0.0);
@@ -54,9 +47,7 @@ fn ss_history(at: vec3<f32>, mip: f32) -> vec4<f32> {
     return vec4<f32>(min(h.rgb * ratio, vec3<f32>(HISTORY_MOST)), sure);
 }
 
-// The pass's input (half size) blurred along `dir` over five taps `stride` half pixels apart,
-// each weighed by a Gaussian, by how near its depth lies to the centre's and, with `normals`, by
-// how little its normal turns from the centre's: noise taken out without bleeding over edges.
+// Five half-size taps weighed by Gaussian, depth and (with `normals`) normal: no edge bleeds.
 fn ss_blur(fc: vec4<f32>, dir: vec2<i32>, stride: i32, normals: bool) -> vec4<f32> {
     let q = vec2<i32>(fc.xy);
     let last = vec2<i32>(ss.size.zw) - 1;

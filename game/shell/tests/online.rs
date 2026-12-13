@@ -1,6 +1,4 @@
-//! The online screens' models (ADR 0118): the Unity game's OnlineLinkTests and RoomTextTests,
-//! and the Online screen's and the room screen's own: a link checked as hostile input, a room's
-//! line, its seats, and the host's Start asked once.
+//! The online screens' models (ADR 0118), the Unity game's OnlineLinkTests and RoomTextTests.
 
 use std::path::PathBuf;
 
@@ -382,8 +380,7 @@ fn the_room_lists_every_seat_its_bots_and_its_watchers() {
     assert!(model.start_enabled && model.watch_enabled);
 }
 
-/// The room's match as chosen, a line a choice for everyone; the fields to change it are the
-/// host's of a private room that waits, never a guest's, a quick game's or while it plays.
+/// The fields are the host's of a waiting private room: never a guest's, a quick game's or in play.
 #[test]
 fn the_rooms_choices_are_shown_and_only_its_host_may_change_them() {
     let lang = english();

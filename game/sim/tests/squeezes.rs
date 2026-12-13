@@ -1,6 +1,4 @@
-//! SqueezesTests (Godot test_squeezes.gd): a body goes only where it fits (#591). Pressed into
-//! less room than its width by more than it gives (body_give), it goes back to where its step
-//! began (Movement.Unsqueeze); a gap no narrower than its give lets it through, as 0.75 m flights.
+//! SqueezesTests (Godot test_squeezes.gd): a body goes only where it fits (#591).
 
 use crate::common;
 
@@ -17,23 +15,18 @@ use sim::ship_railing::ShipRailing;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::{BrawlRules, Rect2, ShipLayout, SimMath, SimText, Surfaces, Ticks, Vec2, Vec3};
 
-/// C deck's strip drawn small: east of x 0 the deck a body walks in from; west of it the
-/// strip's floor, its railing along z STRIP from x -4 to 0 beside a stair's well, and a
-/// partition along its other side, z -0.06 to 0, its end JUT east of the railing's.
+/// C deck's strip drawn small: its railing along z STRIP, a partition JUT past its end.
 const STRIP: f64 = 0.72;
 const JUT: f64 = 0.03;
 
-/// E deck's pocket drawn small: a stair up along -z from its foot at z 0, x -1 to 0, over
-/// the deck, and a wall POCKET east of its side.
+/// E deck's pocket drawn small: a wall this far east of a stair's side.
 const POCKET: f64 = 0.595;
 const RISE: f64 = 2.75;
 
-/// Ramp 53's well drawn small: a stair down along x from its head at x 0 to its foot at x 3,
-/// FLIGHT wide between the walls along its sides.
+/// Ramp 53's well drawn small: its width between the walls.
 const FLIGHT: f64 = 0.75;
 
-/// How far into a wall a body held against it may read, in metres: what its position rounds
-/// to, and no more.
+/// Metres a body held against a wall may read into it: what its position rounds to.
 const PRESSED: f64 = 0.001;
 
 #[test]
@@ -89,9 +82,7 @@ fn a_body_never_squeezes_between_a_stairs_side_and_a_wall() {
 
 #[test]
 fn a_body_squeezes_down_a_flight_as_narrow_as_her_narrowest() {
-    // Ramp 53 on her E deck drawn small: 0.75 m between the walls of its well, a body 0.8 m
-    // wide, pressed into both, walks down it from the deck at its head to the deck at its
-    // foot, and back up — as on main, and as her crew did.
+    // 0.75 m between the walls, a body 0.8 m wide: as on main, and as her crew did.
     let rules = deck::rules();
     assert!(
         rules.body_give > (rules.body_radius * 2.0) - FLIGHT,
@@ -117,8 +108,6 @@ fn a_body_squeezes_down_a_flight_as_narrow_as_her_narrowest() {
     assert!(player.pos.x < -rules.body_radius, "off its head");
 }
 
-/// Asserts that seat 0 of a sim is pressed into no blocker and no railing by more than
-/// PRESSED, at naming where.
 fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
     let player = &sim.state.seats[0];
     let surfaces = sim.surfaces.borrow();
@@ -158,13 +147,10 @@ fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
     );
 }
 
-/// A sim of a layout with one seat, calm.
 fn sim(layout: ShipLayout) -> MatchSim {
     MatchSim::create(&Arc::new(sims::config(1, None, 1, Some(layout))))
 }
 
-/// C deck's strip drawn small: platform 0 the deck east of x 0, platform 1 the strip's floor
-/// west of it, out to the railing.
 fn strip_layout() -> ShipLayout {
     let mut made = layout(
         &[
@@ -182,8 +168,6 @@ fn strip_layout() -> ShipLayout {
     made
 }
 
-/// E deck's pocket drawn small: platform 0 the deck, the stair over it from its foot at z 0
-/// up to platform 1 at its head, and the wall.
 fn pocket_layout() -> ShipLayout {
     let mut made = layout(
         &[
@@ -203,8 +187,6 @@ fn pocket_layout() -> ShipLayout {
     made
 }
 
-/// Ramp 53's well drawn small: platform 0 the deck at its head, west of x 0; platform 1 the
-/// deck at its foot, a storey down, east of x 3; and the well's walls.
 fn flight_layout() -> ShipLayout {
     let mut made = layout(
         &[
@@ -234,8 +216,7 @@ fn flight_layout() -> ShipLayout {
     made
 }
 
-/// A layout of the platforms over some areas at some heights, and box blockers over some
-/// walls from the first platform's height up a storey.
+/// Box blockers over the walls from the first platform's height up a storey.
 fn layout(areas: &[Rect2], heights: &[f64], walls: &[Rect2]) -> ShipLayout {
     ShipLayout {
         freeboard: 3.0,

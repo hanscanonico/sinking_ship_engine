@@ -1,10 +1,8 @@
-//! Bake glTF models and skinned figures (any glTF with a skin) into the asset cache.
 //! ```sh
 //! cargo run --release -p shoal_asset --bin bake -- assets
 //! cargo run --release -p shoal_asset --bin bake -- assets/models/deck.glb --cache out --quality fast
 //! ```
-//! Arguments are folders or files; `--cache DIR` (default `target/asset-cache`), `--quality
-//! fast|normal|high` (BC7 effort), `--rgba8` (no block compression).
+//! `--quality fast|normal|high` is the BC7 effort; `--rgba8` skips block compression.
 
 use std::path::PathBuf;
 use std::process::ExitCode;

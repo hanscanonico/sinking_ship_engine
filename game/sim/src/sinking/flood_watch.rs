@@ -1,6 +1,4 @@
-//! The flooding's invariants (conserved, downhill, capacity, fed, Boyle's law for pockets),
-//! checked at every step a WatchedStepper takes. It only reads, so a bake watched is the bake
-//! unwatched, step for step; each breach is counted per invariant, with the worst and where.
+//! It only reads, so a bake watched is the bake unwatched, step for step.
 
 #![expect(
     clippy::needless_range_loop,
@@ -17,7 +15,6 @@ use crate::sinking::tilted_box::TiltedBox;
 use crate::vec2i::Vec2i;
 use indexmap::IndexMap;
 
-/// C# `FloodWatch.Law`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Law {
     #[default]
@@ -31,10 +28,8 @@ pub enum Law {
 }
 
 impl Law {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 7;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Law> {
         match value {
             0 => Some(Law::Conserved),
@@ -49,7 +44,6 @@ impl Law {
     }
 }
 
-/// One breach a step found: its law, its size and its words.
 #[derive(Clone, Debug)]
 struct Breach {
     pub law: Law,
@@ -67,40 +61,35 @@ impl Breach {
     }
 }
 
-/// The flooding's invariants, checked at every step a WatchedStepper takes (see the module).
-/// A stepper is known by the number the watch gave it (`enlist`, `SinkStepper::watch_id`), a
-/// state by its value, `next_step`, `above` and her bending aside (`same`).
+/// A stepper is known by its `enlist` number, a state by its value (`same`).
 #[derive(Clone, Debug)]
 pub struct FloodWatch {
-    /// Whether the step under way is one SinkStepper.Advance chose, and the cells it let go (SinkStepper.Release): WatchedStepper sets both.
+    /// Set by WatchedStepper: a step SinkStepper.Advance chose, and the cells it let go.
     pub advancing: bool,
     pub released: Vec<i32>,
-    /// Steps watched, and of them the ones taken outside advance; and the flows that ran against the step's start but with its end (DOWNHILL).
+    /// `passed_on`: flows against the step's start but with its end (DOWNHILL).
     pub steps: i32,
     pub cut_steps: i32,
     pub passed_on: i32,
-    /// The flows against both that ran into a side the sweep had drawn down first (DOWNHILL).
+    /// Flows against both into a side the sweep had drawn down first (DOWNHILL).
     pub swept: i32,
-    /// Pockets squeezed into less room than pocket_least, their air let go; pockets leaked under pocket_least, let go; and pockets whose room grew past pocket_least from under it, the air its floor left unread read again (BOYLE).
+    /// BOYLE's let-offs around pocket_least: squeezed under it, leaked under it, grown past it.
     pub squeezed: i32,
     pub let_go: i32,
     pub floored: i32,
-    /// Per law: breaches, the worst one's size and the words of the first KeptCount and the worst.
     pub counts: Vec<i32>,
     pub worst: Vec<f64>,
     pub worst_said: Vec<String>,
     pub said: Vec<Vec<String>>,
-    /// Per law, breaches by what breached it — an opening, a cell, a pocket's first cell — in the order each was first found.
+    /// Per law, by opening, cell or pocket's first cell, in the order first found.
     pub tallies: Vec<Vec<(String, i32)>>,
-    /// Per law, breaches in steps tried and not kept: a step SinkStepper.Advance halved, or a landing's guess the bake guessed again (they never become her state).
+    /// Per law, in steps tried and not kept (Advance halved, a landing guessed again).
     pub tried: Vec<i32>,
-    /// Per stepper watched, by its number (SinkStepper's watch id, Enlist: C# keys by the stepper itself), the state each of its steps since it last began one came to and the breaches that step found; and the last state it came to. In the order each stepper, and each step, was first seen.
+    /// By watch id (C# keys by the stepper itself), in the order first seen.
     pending: IndexMap<i32, Vec<(FloodState, Vec<Breach>)>>,
     last_of: IndexMap<i32, FloodState>,
-    /// How many steppers it has given a number (Enlist).
     enlisted: i32,
-    /// Of the step begun (Begun): per opening each side's push at its start, per cell its
-    /// ceiling, the highest push about, per pocket its air before the leak, and what Mark() noted.
+    /// Of the step begun (Begun).
     push: Vec<f64>,
     lift: Vec<f64>,
     ceilings: Vec<f64>,
@@ -109,19 +98,18 @@ pub struct FloodWatch {
     pockets: Vec<i32>,
     air_after_leak: Vec<f64>,
     boyle: Vec<f64>,
-    /// Per pocket begun, by its first cell, the free air its push leaves unread where its cells' heads leave it less room than pocket_least (FloorHides).
+    /// Per pocket by first cell (FloorHides).
     hidden: Vec<f64>,
     marks: Vec<Vec<f64>>,
     least: f64,
     atmosphere: f64,
-    /// The stepper's own: per opening, 1 for a hole in a floor; per cell, its box's thin surface over its ceiling (C# keeps the boxes; only that is read of them, and it holds at any attitude).
+    /// C# keeps the boxes; only their thin surface over the ceiling is read, true at any attitude.
     in_floor: Vec<u8>,
     full_areas: Vec<f64>,
-    /// The last step watched: its stepper's number, the state it came to and its openings' shares. What the C# asks of that stepper later (AtRest) is asked of the stepper the caller hands in.
+    /// What C# asks of that stepper later (AtRest) is asked of the one the caller hands in.
     last_stepper: Option<i32>,
     last: Option<FloodState>,
     last_shares: Vec<f64>,
-    /// The breaches the step under way has found; per cell, 1 where it is held or beside a held cell, and the water the step's solves may slip (Tolerance).
     step_breaches: Vec<Breach>,
     near: Vec<u8>,
     step_slip: f64,
@@ -134,21 +122,18 @@ impl Default for FloodWatch {
 }
 
 impl FloodWatch {
-    /// A number for a stepper it is to watch, its own among those this watch has seen.
     pub fn enlist(&mut self) -> i32 {
         self.enlisted += 1;
         self.enlisted - 1
     }
 
-    /// A breach this small, as a share of the cell's capacity (of a pocket's air), is rounding.
-    /// In a step holding cells, water within SinkStepper.SurplusTolerance per held cell, moved
-    /// by or around a held cell, is the solve's slip, not judged.
+    /// Share of a cell's capacity (a pocket's air) under which a breach is rounding.
     pub const TOLERANCE: f64 = 1e-6;
 
-    /// The water an opening may pass, in m³, under which its way is not judged.
+    /// m³ an opening may pass under which its way is not judged.
     pub const SLIGHT: f64 = 1e-9;
 
-    /// How many breaches of each law are kept word for word.
+    /// Breaches of each law kept word for word.
     pub const KEPT_COUNT: i32 = 8;
 
     pub const NAMES: &'static [&str] = &[
@@ -205,7 +190,7 @@ impl FloodWatch {
         }
     }
 
-    /// The step from a state begun by a stepper, turned to it, its air begun and its wells shipped; its openings in a floor and its cells' boxes.
+    /// After the stepper has turned to the state, begun its air and shipped its wells.
     pub fn begun(
         &mut self,
         stepper: &SinkStepper,
@@ -271,12 +256,11 @@ impl FloodWatch {
         self.hidden = self.floor_hides(stepper, state);
     }
 
-    /// Notes the cells' water as the step stands: before its wells take the sea's, after, and before her pumps lift theirs out.
+    /// Called before the wells take the sea's water, after, and before her pumps lift theirs.
     pub fn mark(&mut self, water: &[f64]) {
         self.marks.push(water.to_vec());
     }
 
-    /// Checks the step of some seconds a stepper took from a state to the next, turned to it, holding some cells, each opening open by its share.
     pub fn stepped(
         &mut self,
         stepper: &SinkStepper,
@@ -426,16 +410,13 @@ impl FloodWatch {
             }
 
             if gain < 0.0 && self.held_after(next, first as i32) <= self.least {
-                // Leaked under pocket_least: SinkAir counts such a pocket gone, its water moving
-                // as though its air were free — the model's floor, not air lost.
+                // SinkAir counts a pocket under pocket_least gone: the model's floor, not air lost.
                 self.let_go += 1;
                 continue;
             }
 
             if gain > 0.0 && self.hidden[first] > 0.0 {
-                // Its room stood under pocket_least at the step's start, its push worked out at
-                // that room (SinkAir): the air the floor's push left unread is read again once
-                // its room grows past it — air it held all along, not air made.
+                // Air the floor's push left unread, read again as its room grows: held, not made.
                 let read_again = SimMath::min(gain, self.hidden[first]);
                 gain -= read_again;
                 if read_again > Self::TOLERANCE * SimMath::max(self.boyle[first], 1.0) {
@@ -459,8 +440,7 @@ impl FloodWatch {
             }
         }
 
-        // The step's breaches, kept by the state it came to (C# adds the list first and fills
-        // it after; it never finds the same state object twice, so every step is an entry).
+        // C# never finds the same state object twice, so every step is an entry.
         let breaches = std::mem::take(&mut self.step_breaches);
         self.pending
             .entry(id)
@@ -468,9 +448,7 @@ impl FloodWatch {
             .push((next.clone(), breaches));
     }
 
-    /// Judges every opening that moved water in the step (DOWNHILL) and gives per cell 1 where
-    /// something higher fed it (FED). A flow is downhill if its side, or what fed that side in
-    /// the step, stood over the other at the step's start or end.
+    /// Downhill: its side, or what fed it in the step, stood over the other at start or end.
     fn downhill(
         &mut self,
         stepper: &SinkStepper,
@@ -491,7 +469,7 @@ impl FloodWatch {
             }
         };
 
-        // Per opening that moved water: from and to, each side's push at the start and the end.
+        // Per opening: from and to, each side's push at the start and the end.
         let mut ends = vec![0.0; count * 4];
         let end_push = self.end_pushes(stepper, next);
         for index in 0..count {
@@ -530,8 +508,7 @@ impl FloodWatch {
             }
         }
 
-        // What feeds each cell in the step, as high as it stood: a wave over its edges, and
-        // every flow judged downhill into it, from as high as its side or what fed that.
+        // How high what feeds each cell stood: a wave over its edges, every downhill flow in.
         let mut feeds = vec![f64::NEG_INFINITY; cells];
         for cell in 0..cells {
             if shipped[cell] > 0.0 {
@@ -539,7 +516,6 @@ impl FloodWatch {
             }
         }
 
-        // What each cell gave away through its openings in the step.
         let mut gave = vec![0.0; cells];
         for index in 0..count {
             let amount = next.moved[index];
@@ -630,8 +606,7 @@ impl FloodWatch {
             if to_side != outside
                 && gave[to_side as usize] - SimMath::abs(amount) >= SimMath::abs(amount)
             {
-                // The sweep's order: the side it came to gave more away elsewhere in the step,
-                // standing lower for the openings swept after that.
+                // The sweep's order: that side gave more away elsewhere, standing lower after.
                 fed[to_side as usize] = 1;
                 self.swept += 1;
                 continue;
@@ -665,8 +640,7 @@ impl FloodWatch {
         fed
     }
 
-    /// Per cell, the push of the pocket begun that holds it at the next state (SinkAir's push);
-    /// 0 for a cell in none, freed, or in a pocket whose air is under pocket_least.
+    /// SinkAir's push; 0 for a cell in no pocket, freed, or in one whose air is under pocket_least.
     fn end_pushes(&self, stepper: &SinkStepper, next: &FloodState) -> Vec<f64> {
         let cells = next.water.len();
         let mut found = vec![0.0; cells];
@@ -701,7 +675,7 @@ impl FloodWatch {
         found
     }
 
-    /// The lift the end's push gives a side's water across an opening to the other: none to a cell of its own pocket, nor for the sea.
+    /// None toward a cell of its own pocket, nor for the sea.
     fn end_lift(&self, end_push: &[f64], side: i32, other: i32) -> f64 {
         if side == SinkStepper::OUTSIDE
             || side as usize >= self.pockets.len()
@@ -719,7 +693,7 @@ impl FloodWatch {
         end_push[side as usize]
     }
 
-    /// The water a flow through an opening between two sides may pass either way as the solve's slip (Tolerance): the step's where a side is held or beside a held cell.
+    /// The step's slip where a side is held or beside a held cell, else Slight.
     fn slip(&self, sides: Vec2i) -> f64 {
         if sides.x != SinkStepper::OUTSIDE && self.near[sides.x as usize] == 1 {
             return SimMath::max(self.step_slip, Self::SLIGHT);
@@ -732,7 +706,7 @@ impl FloodWatch {
         Self::SLIGHT
     }
 
-    /// Marks for the step the cells held and those an opening open by its share joins to one of them, and the slip their solves may leave (Tolerance).
+    /// Held cells move water within SinkStepper.SurplusTolerance each: the solve's slip, not judged.
     fn near_held(&mut self, stepper: &SinkStepper, held: &[i32], shares: &[f64], cells: usize) {
         if self.near.len() != cells {
             self.near = vec![0; cells];
@@ -757,7 +731,6 @@ impl FloodWatch {
         }
     }
 
-    /// Words for every law: one line each, its breaches, its worst and where.
     pub fn report(&mut self, prefix: &str) -> Vec<String> {
         self.close();
         let mut lines = vec![format!(
@@ -793,8 +766,7 @@ impl FloodWatch {
         lines
     }
 
-    /// At rest, the last step watched: every cell joined to the sea through wet open openings,
-    /// its air free, within `keep` metres of the sea. One line per cell that is not, worst first.
+    /// Each cell not joined to the sea, air free, within `keep` m of it after the last step.
     pub fn at_rest(&self, stepper: &SinkStepper, keep: f64) -> Vec<String> {
         let mut lines = Vec::new();
         let (Some(state), Some(_)) = (&self.last, self.last_stepper) else {
@@ -872,12 +844,12 @@ impl FloodWatch {
         lines
     }
 
-    /// The number of the stepper whose step was watched last (C#'s `_lastStepper`), for a caller to hand that stepper to `at_rest`.
+    /// For a caller to hand that stepper to `at_rest`.
     pub fn last_stepper(&self) -> Option<i32> {
         self.last_stepper
     }
 
-    /// Every breach of a law in words: the first KeptCount and the worst.
+    /// The first KeptCount and the worst.
     pub fn breaches(&mut self, law: Law) -> Vec<String> {
         self.close();
         let at = law as usize;
@@ -901,7 +873,7 @@ impl FloodWatch {
         self.step_breaches.push(Breach::new(law, size, words));
     }
 
-    /// Counts the breaches of the step of a stepper that came to a state — kept, as a step now begins from it — and those of its other steps since it last began one as tried. Of the steps that came to a state equal to it, the last is the one kept (C#: the very object).
+    /// The step that came to `state` is kept (the last equal; C#: the very object), others tried.
     fn settle(&mut self, stepper: i32, state: &FloodState) {
         let Some(steps_found) = self.pending.shift_remove(&stepper) else {
             return;
@@ -921,8 +893,7 @@ impl FloodWatch {
         }
     }
 
-    /// Whether a step came to a state, as its every number's bits (a NaN the same as itself),
-    /// but for what is set on it once its step is watched: next_step, above and her bending.
+    /// By bits (NaN equals itself), but for next_step, above and bending, set after watching.
     fn same(came_to: &FloodState, state: &FloodState) -> bool {
         fn bits(a: f64, b: f64) -> bool {
             a.to_bits() == b.to_bits()
@@ -954,7 +925,6 @@ impl FloodWatch {
             && came_to.lit == state.lit
     }
 
-    /// Settles every stepper's last step as kept: the state it ended at.
     pub fn close(&mut self) {
         let steppers: Vec<i32> = self.pending.keys().copied().collect();
         for stepper in steppers {
@@ -983,7 +953,6 @@ impl FloodWatch {
         }
     }
 
-    /// Both sides of an opening in words, from one to the other — its first to its second where forward: each's head and pocket's lift at the step's start, its head at the next state's and whether the step held it.
     fn sides_said(
         &self,
         index: usize,
@@ -1023,8 +992,7 @@ impl FloodWatch {
         }
     }
 
-    /// Per pocket begun, by its first cell, its free air as Boyle's law reads the push a state's
-    /// heads give it (SinkAir), or where not ended, its air before the leak.
+    /// By first cell: free air as Boyle's law reads the heads' push (SinkAir).
     fn pocket_air(
         &self,
         stepper: &SinkStepper,
@@ -1065,7 +1033,6 @@ impl FloodWatch {
         found
     }
 
-    /// Per pocket of a state begun, by its first cell, the free air its push leaves unread:
     /// SinkAir works a push out at no less room than pocket_least, so less room hides air.
     fn floor_hides(&self, stepper: &SinkStepper, state: &FloodState) -> Vec<f64> {
         let mut found = vec![0.0; self.pockets.len()];
@@ -1095,7 +1062,6 @@ impl FloodWatch {
         found
     }
 
-    /// The air a pocket's cells still trapped at the next state hold.
     fn held_after(&self, next: &FloodState, first: i32) -> f64 {
         let mut held = 0.0;
         for cell in 0..self.pockets.len() {
@@ -1107,12 +1073,12 @@ impl FloodWatch {
         held
     }
 
-    /// Whether a cell of a pocket has its air free at the next state: its share of the pocket's air let out, not lost.
+    /// A freed cell's share of the air is let out, not lost.
     fn freed(&self, next: &FloodState, first: i32) -> bool {
         (0..self.pockets.len()).any(|cell| self.pockets[cell] == first && next.air[cell] < 0.0)
     }
 
-    /// Whether a pocket's cells leave it no more room than pocket_least at the next state: SinkAir counts no pocket's room under that (its push is worked out at it at least) and lets go the air of one squeezed into less (SinkAir.Settle).
+    /// SinkAir.Settle lets go the air of a pocket squeezed into pocket_least or less.
     fn is_squeezed(&self, stepper: &SinkStepper, next: &FloodState, first: i32) -> bool {
         let capacity = stepper.capacities();
         let mut room = 0.0;
@@ -1136,12 +1102,12 @@ impl FloodWatch {
         held
     }
 
-    /// A number with so many digits after its point: GDScript's %.3f (C#'s "F" format, here SimText's exact one).
+    /// GDScript's %.3f.
     fn fixed(value: f64, digits: u32) -> String {
         SimText::fixed(value, digits)
     }
 
-    /// A flag as GDScript's %s writes it.
+    /// GDScript's %s.
     fn flag(value: bool) -> &'static str {
         if value {
             "true"
@@ -1150,7 +1116,7 @@ impl FloodWatch {
         }
     }
 
-    /// Godot's get_slice: the piece at an index of a text cut at a divider, or nothing.
+    /// Godot's get_slice.
     fn slice(text: &str, divider: &str, index: usize) -> String {
         text.split(divider).nth(index).unwrap_or("").to_string()
     }

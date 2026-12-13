@@ -1,6 +1,4 @@
-//! What each low box on her open decks is: a hatch's coaming where her data names one or it
-//! stands over a hatch opening; else by its shape a post (POST_SIDE), a bench (LOCKER_TOP,
-//! LOCKER_DEPTH), a seat locker (past BENCH_LONGEST) or a skylight.
+//! What each low box on her open decks is: a hatch over an opening or so named, else by shape.
 
 use crate::axes;
 use glam::Vec3 as GVec3;
@@ -19,7 +17,7 @@ pub enum Piece {
     Post,
 }
 
-/// The name of a box that is a hatch's coaming though no opening of her structure lies under it.
+/// A hatch's coaming though no opening of her structure lies under it.
 pub(crate) const HATCH_NAME: &str = "hatch";
 pub const WALL_MAX: f64 = 0.3;
 pub const POST_SIDE: f64 = 0.7;
@@ -34,17 +32,15 @@ pub(crate) const HATCH_AT: f64 = 0.1;
 /// How far behind a bench's or a locker's long side a box has to stand to be its back.
 pub(crate) const BACK_REACH: f64 = 0.05;
 
-/// A box on an open deck, what it is, and which way its front faces (a unit vector of her plan).
 #[derive(Clone, Debug)]
 pub struct Found<'a> {
     pub blocker: &'a ShipBlocker,
-    /// Its index among her blockers.
     pub index: usize,
     pub piece: Piece,
+    /// A unit vector of her plan.
     pub facing: Vec2,
 }
 
-/// Every box on her open decks and what it is, sorted indoors or out by the sorting given.
 pub fn of<'a>(layout: &'a ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Found<'a>> {
     let mut found = Vec::new();
     let mut furnished: Option<Vec<bool>> = None;
@@ -104,7 +100,6 @@ pub fn of<'a>(layout: &'a ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -
     found
 }
 
-/// What a box on an open deck is: a hatch over one of her hatch openings, else by its shape.
 pub fn piece_of(layout: &ShipLayout, blocker: &ShipBlocker) -> Piece {
     match &layout.structure {
         Some(structure) if blocker.name != HATCH_NAME && !over_a_hatch(structure, blocker) => {}
@@ -124,8 +119,7 @@ pub fn piece_of(layout: &ShipLayout, blocker: &ShipBlocker) -> Piece {
     Piece::Skylight
 }
 
-/// Whether a deck rests on a box's top, over more than a sliver: its top level with the box's,
-/// or its underside, as the Titanic's raised roofs stand on their casings.
+/// Its top or underside level with the box's, as the Titanic's raised roofs on their casings.
 pub fn deck_on(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     layout.platforms.iter().any(|platform| {
         let rests = (platform.height - blocker.top).abs() < 1e-4
@@ -134,7 +128,6 @@ pub fn deck_on(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     })
 }
 
-/// Whether one of her hatch openings lies under a box, in the deck it stands on.
 pub(crate) fn over_a_hatch(structure: &ShipStructure, blocker: &ShipBlocker) -> bool {
     let area = blocker.area.grow(SLIVER);
     structure.openings.iter().any(|opening| {
@@ -144,9 +137,7 @@ pub(crate) fn over_a_hatch(structure: &ShipStructure, blocker: &ShipBlocker) -> 
     })
 }
 
-/// The way a bench's or a locker's back lies, a unit vector of her plan: toward a box standing
-/// as tall as it just behind one of its long sides; else, standing clear, toward her centre
-/// line where it lies along her, or aft where it lies across her.
+/// Toward a box as tall just behind it; else her centre line if along her, aft if across.
 pub(crate) fn back_of(layout: &ShipLayout, blocker: &ShipBlocker) -> Vec2 {
     let area = blocker.area;
     let along_x = area.size.x >= area.size.y;

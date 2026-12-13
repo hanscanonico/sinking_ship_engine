@@ -1,6 +1,4 @@
-//! Her sinking as drawn over the body the client draws whole: her parted pieces, collapsing
-//! decks, falling funnels, water inside (`water`), cues, fires and the iceberg. Two halves for two
-//! threads (ADR 0007): [`SinkingTick`] on the match thread, [`SinkingView`] on the window thread.
+//! Her sinking drawn: [`SinkingTick`] on the match thread, [`SinkingView`] on the window's.
 
 pub mod bodies;
 pub mod gpu;
@@ -30,21 +28,19 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 pub use tick::SinkingTick;
 
-/// A cue of a step, and the piece of her it plays on.
 #[derive(Clone, Debug)]
 pub struct Played {
     pub cue: FxCue,
     pub piece: i32,
 }
 
-/// One step of the match as her sinking shows it.
 #[derive(Clone, Debug)]
 pub struct Step {
     pub tick: i32,
     pub cues: Vec<Played>,
     /// The decks given way by the step (nothing lands on one).
     pub collapsed: Vec<String>,
-    /// How much of its light each fire of the plan gives (`furnaces::burning`).
+    /// Per fire of the plan, how much of its light it gives (`furnaces::burning`).
     pub burning: Arc<Vec<f64>>,
 }
 
@@ -65,8 +61,7 @@ impl Shared {
     }
 }
 
-/// The window thread's half, renderer apart: the plan and the steps taken from the match
-/// thread, played on her as she is drawn (`SinkingScene`).
+/// The window thread's half, renderer apart.
 pub struct SinkingShow {
     config: Arc<MatchConfig>,
     shared: Arc<Shared>,
@@ -76,7 +71,6 @@ pub struct SinkingShow {
 }
 
 impl SinkingShow {
-    /// Her sinking for a match's config; the iceberg drawn from `bergs` where given.
     pub fn new(config: &Arc<MatchConfig>, bergs: Option<Bergs>) -> Self {
         SinkingShow {
             config: Arc::clone(config),
@@ -87,7 +81,7 @@ impl SinkingShow {
         }
     }
 
-    /// The match thread's half, to be told of each step (`MatchLoop::sinking`).
+    /// The match thread's half (`MatchLoop::sinking`).
     pub fn ticker(&self) -> SinkingTick {
         SinkingTick {
             config: Arc::clone(&self.config),
@@ -98,8 +92,7 @@ impl SinkingShow {
         }
     }
 
-    /// A frame: what the match thread published since the last, played on her as drawn
-    /// between two ticks. The plan, the first time it comes.
+    /// Plays what the match thread published since the last frame; the plan, the first time.
     pub fn show(
         &mut self,
         then: &Seen,
@@ -128,9 +121,7 @@ impl SinkingShow {
         fresh
     }
 
-    /// The world matrix of the piece of her standing that an x along her lies on, as drawn
-    /// between two ticks: for what the client hangs on her in her ship space (her fittings,
-    /// her lamps) to go with the piece it is on once she parts.
+    /// The world matrix of the standing piece at x, so her fittings and lamps go with it.
     pub fn matrix_along(&self, then: &Seen, now: &Seen, alpha: f64, x: f32) -> Mat4 {
         let piece = match self.scene.plan() {
             Some(plan) => plan.along(&scene::standing(now), x as f64),
@@ -139,7 +130,6 @@ impl SinkingShow {
         scene::piece_matrix(then, now, piece, alpha)
     }
 
-    /// The piece of her standing that an x along her lies on (`matrix_along`'s), by its number.
     pub fn piece_along(&self, now: &Seen, x: f32) -> i32 {
         match self.scene.plan() {
             Some(plan) => plan.along(&scene::standing(now), x as f64),
@@ -147,26 +137,22 @@ impl SinkingShow {
         }
     }
 
-    /// How many pieces her plan has (her whole ship the first); one before it comes.
+    /// One before the plan comes.
     pub fn piece_count(&self) -> usize {
         self.scene.plan().map_or(1, |plan| plan.pieces().max(1))
     }
 }
 
-/// Her sinking on the window thread: `SinkingShow` and its draw items.
 pub struct SinkingView {
     pub show: SinkingShow,
     gpu: gpu::SinkingGpu,
     building: Option<JoinHandle<Bodies>>,
-    /// The berg of her plan while it is carved and its levels of detail are made, on a thread
-    /// of their own: uploaded once they are.
+    /// Carved and its levels made on a thread of its own, uploaded once done.
     berg: Option<Task<gpu::BergMade>>,
 }
 
 impl SinkingView {
-    /// At load, on the render thread: `paints` her paints' materials in `ShipPaint`'s order (as
-    /// her body was uploaded in), `finishes` the kit's as she was dressed in, the bonuses' models
-    /// drawn in them (none: plain cylinders). The iceberg's models are read here.
+    /// `paints` in `ShipPaint`'s order, as her body was uploaded; no `finishes`: plain cylinders.
     pub fn new(
         r: &mut Renderer,
         config: &Arc<MatchConfig>,
@@ -194,13 +180,11 @@ impl SinkingView {
         }
     }
 
-    /// The match thread's half (`MatchLoop::sinking`), given once the match is made.
     pub fn ticker(&self) -> SinkingTick {
         self.show.ticker()
     }
 
-    /// Whether her pieces' bodies, or the berg, are still being built or uploaded (a shot waits
-    /// for them).
+    /// A shot waits while this holds.
     #[cfg(feature = "dev")]
     pub fn settling(&self) -> bool {
         self.building.is_some()
@@ -209,19 +193,16 @@ impl SinkingView {
             || self.show.scene.water.waiting()
     }
 
-    /// Where her whole ship stands tick by tick (ADR 0048), once her plan has come.
+    /// ADR 0048.
     pub fn track(&self) -> Option<&plan::Track> {
         self.show.scene.plan().map(|plan| &plan.track)
     }
 
-    /// Whether her body is drawn here, piece by piece (`frame` adds it): the client stops
-    /// drawing the body it drew at load once this holds.
+    /// Once this holds, the client stops drawing the body it drew at load.
     pub fn draws_body(&self) -> bool {
         self.gpu.bodies_ready()
     }
 
-    /// A frame: her sinking as drawn `alpha` of the way from `then` to `now`, seen from `eye`; its
-    /// meshes added to `out`, her fires to `lights`, the particles to `sprites`.
     pub fn frame(
         &mut self,
         r: &mut Renderer,
@@ -288,9 +269,7 @@ impl SinkingView {
         }
     }
 
-    /// Frees everything it put on the GPU (ADR 0016): her pieces' bodies, her decks, the rents,
-    /// the debris', the wreckage's, the berg's and her water's meshes and its own looks — not
-    /// her paints, which were given it. Call it before dropping it for another ship's.
+    /// Frees all it put on the GPU but her paints, which were given it (ADR 0016).
     pub fn free(mut self, r: &mut Renderer) {
         if let Some(building) = self.building.take() {
             let _ = building.join();
@@ -298,34 +277,28 @@ impl SinkingView {
         self.gpu.free(r);
     }
 
-    /// The foam lying on the sea this frame, for the ocean to draw.
     pub fn foam(&self) -> &[FoamPatch] {
         &self.show.scene.frame.foam
     }
 
-    /// Swimmers' wakes laid on the sea with the splashes' foam (`SinkingScene::lay_wakes`).
     pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
         self.show.scene.lay_wakes(wakes);
     }
 
-    /// See [`SinkingShow::matrix_along`].
     pub fn matrix_along(&self, then: &Seen, now: &Seen, alpha: f64, x: f32) -> Mat4 {
         self.show.matrix_along(then, now, alpha, x)
     }
 
-    /// See [`SinkingShow::piece_along`].
     pub fn piece_along(&self, now: &Seen, x: f32) -> i32 {
         self.show.piece_along(now, x)
     }
 
-    /// See [`SinkingShow::piece_count`].
     pub fn piece_count(&self) -> usize {
         self.show.piece_count()
     }
 }
 
-/// The ocean's waves as the wreckage afloat rides them (`drawing::swell`): the renderer's own,
-/// copied.
+/// The renderer's waves, copied for the wreckage afloat to ride (`drawing::swell`).
 pub fn swell_of(ocean: &OceanSettings) -> Swell {
     Swell {
         level: ocean.sea_level,
@@ -347,8 +320,7 @@ pub fn swell_of(ocean: &OceanSettings) -> Swell {
     }
 }
 
-/// The eye of a frame: its world point, the way it looks, and the seat looked out of (none
-/// for the free camera).
+/// `seat`: none for the free camera.
 pub fn eye(at: Vec3, looking: Vec3, seat: Option<usize>) -> Eye {
     Eye { at, looking, seat }
 }

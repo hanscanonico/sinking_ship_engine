@@ -1,42 +1,32 @@
-//! One thing the sinking shows, as a sound cue is one the match sounds: what, where in her ship
-//! space (the sim's axes), which way and how hard. Its planners make it from the snapshots and
-//! the schedule; the client plays it as particles on the piece `fx_pieces::of` names.
+//! A particle cue in her ship space, played on the piece `fx_pieces::of` names.
 
 use sim::vec3::Vec3;
 
-/// What a cue shows, with what only that kind carries. The Godot game's kinds not yet played
-/// here (Vent, Smoke, Sift, Well) carry nothing.
+/// Godot's kinds not yet played here (Vent, Smoke, Sift, Well) carry nothing; lengths in metres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum What {
-    /// White water thrown up where the sea meets a deck's edge, `rise` metres at most.
     Spray {
         rise: f64,
     },
-    /// The white water along the line where the sea crosses a deck, for this step.
     Wash,
-    /// Someone (`seat`, or -1) or something going into the sea, thrown `rise` metres up.
+    /// `seat` -1 for something not a body.
     Splash {
         seat: i32,
         rise: f64,
     },
     Vent,
-    /// Steam off a vent or a dying fire, for so many seconds.
     Steam {
         seconds: f64,
     },
-    /// Air boiling up through the sea for so many seconds at full, over a flooding deck or a
-    /// deep gash.
     Bubbles {
         seconds: f64,
     },
-    /// A puff where a falling body (`seat`) comes down: as hard as the ticks of stagger it cost.
     Dust {
         seat: i32,
     },
     Splinters,
-    /// A deck's wreckage falling `radius` to the floor beneath it, `end` its half-extent.
+    /// Falls `radius` to the floor beneath; `end` is its half-extent.
     Chunks,
-    /// A piece of wreckage thrown onto the sea.
     Flotsam {
         wreck: Piece,
     },
@@ -44,50 +34,39 @@ pub enum What {
     Belch,
     Cloud,
     Sift,
-    /// The splinters a funnel's landing throws, as a burst.
     Debris,
-    /// Loose gear sliding `toward` down the deck at `position`, `end` its half-extent, where
-    /// the eye stands on it.
+    /// Slides `toward`; `end` is its half-extent.
     Slide,
     Rain,
-    /// The sheet of white water the iceberg throws up out of a stretch of its gash as it
-    /// strikes, climbing `rise` metres over the sea at most.
     Strike {
         rise: f64,
     },
-    /// Spray mist billowing up off a stretch of the gash, `rise` metres, and drifting off.
     Mist {
         rise: f64,
     },
-    /// Foam lying on the sea along a stretch of the gash for so many seconds, thinning out,
-    /// drifting `toward`.
+    /// Drifts `toward`.
     Froth {
         seconds: f64,
     },
-    /// White water spurting up out of the gash after it struck, `rise` metres at most.
     Spurt {
         rise: f64,
     },
-    /// The sea jetting in through a stretch of the gash numbered `source`, in a sheet along it,
-    /// `rise` metres across the room it opens, falling `drop` on its way; `radius` how thick.
+    /// A sheet along the gash stretch `source`, `rise` across the room; `radius` its thickness.
     Jet {
         rise: f64,
         drop: f64,
         source: i32,
     },
-    /// The sea boiling up on a room's water over the stretch of the gash numbered `source`.
     Boil {
         source: i32,
     },
-    /// A tear of the gash laid in her plating (`GashRents`).
+    /// `GashRents`.
     Rent,
     Well,
-    /// A deck giving way throwing its planks up to rain on the open decks within `radius` round
-    /// it (`DeckDebris`).
+    /// Rains on the open decks within `radius` (`DeckDebris`).
     Planks,
 }
 
-/// Which kind a cue is, with nothing it carries: what a cue's kind is matched against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     Spray,
@@ -164,7 +143,6 @@ impl PartialEq<Kind> for What {
     }
 }
 
-/// Flotsam: a plank, a crate, a deck chair or a lifebelt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Piece {
     #[default]
@@ -190,23 +168,17 @@ impl Piece {
 pub struct FxCue {
     pub what: What,
     pub tick: i32,
-    /// Ship-local: where it happens; for a line or a sheet, one end of it.
+    /// Ship-local; for a line or a sheet, one end, `end` the other (itself for a burst).
     pub position: Vec3,
-    /// Ship-local: a line's or a sheet's other end, or its position again for a burst.
     pub end: Vec3,
-    /// Ship-local and unit: the way it is thrown.
     pub toward: Vec3,
-    /// 0…1; Dust, Splinters: as hard as a landing that cost so many ticks of stagger.
+    /// 0…1; Dust, Splinters: the ticks of stagger the landing cost.
     pub strength: f64,
-    /// Metres it spreads over round its position.
     pub radius: f64,
-    /// Whether it happens on the sea: drawn on the world's sea plane under its position.
     pub on_sea: bool,
-    /// The piece of her it plays on once she has parted (`fx_pieces::of`); -1 for its seat's,
-    /// or else the one its point lies along.
+    /// Her piece once parted (`fx_pieces::of`); -1 for its seat's, or the one its point lies along.
     pub on: i32,
-    /// Thrown inside her: lit by her own lamps alone, with none of the glow spray out under the
-    /// sky keeps, so in a room gone dark it is dark too.
+    /// Lit by her own lamps alone, so dark in a room gone dark.
     pub inside: bool,
 }
 
@@ -230,7 +202,6 @@ impl FxCue {
         self.what.kind()
     }
 
-    /// The seat it happened to (a splash, a landing's dust), or -1.
     pub fn seat(&self) -> i32 {
         match self.what {
             What::Splash { seat, .. } | What::Dust { seat } => seat,

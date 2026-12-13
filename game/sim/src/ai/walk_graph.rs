@@ -1,6 +1,4 @@
-//! The ship as a bot finds its way round it: zones (rooms, then open decks) joined by portals
-//! (doorways and ramps), so a path crosses a wall only through a doorway. A bot routes to a zone,
-//! then steers locally, never into a flooded zone or one giving way unless it swims or wades out.
+//! Zones (rooms, then open decks) joined by portals (doorways, ramps): walls crossed only so.
 
 use crate::ai::walk_door_leaves::WalkDoorLeaves;
 use crate::ai::walk_doors::WalkDoors;
@@ -26,18 +24,17 @@ use indexmap::IndexMap;
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-/// One way from a zone into the next: through a doorway, or along a ramp.
 #[derive(Clone, Debug)]
 pub struct Portal {
     pub from_zone: i32,
     pub to_zone: i32,
-    /// Where it is entered and where it is left: a doorway's middle twice, a ramp's two end points.
+    /// A doorway's middle twice, a ramp's two end points.
     pub entry: Vec3,
     pub exit: Vec3,
-    /// Unit vector in the ship plane, the way through.
+    /// Unit, in the ship plane.
     pub along: Vec2,
     pub half_width: f64,
-    /// The layout's ramp it runs along, or None for a doorway.
+    /// None for a doorway.
     pub ramp: i32,
 }
 
@@ -62,7 +59,7 @@ impl Portal {
     }
 }
 
-/// The zones a search has still to settle, cheapest first, ties to the lower zone: a binary heap of (cost, zone).
+/// Cheapest first, ties to the lower zone.
 #[derive(Clone, Debug, Default)]
 pub struct OpenSet {
     pub costs: Vec<f64>,
@@ -74,7 +71,6 @@ impl OpenSet {
         self.zones.is_empty()
     }
 
-    /// Empties it, for a search to begin again with what room it had.
     pub fn clear(&mut self) {
         self.costs.clear();
         self.zones.clear();
@@ -143,82 +139,71 @@ impl OpenSet {
     }
 }
 
-/// A pose kept to be asked of later (`WalkGraph::lowest_seen`): the pose, and the cells under
-/// her zones' corners in its map. What LowestAboveWater reads of a pose, and no more.
+/// What LowestAboveWater reads of a pose, and no more.
 pub struct LowestSeen {
     pose: Arc<ShipPose>,
     chain: Option<Chain>,
 }
 
-/// The zones and portals a bot routes over, and what it knows of the pose it last read.
 pub struct WalkGraph {
     surfaces: Shared<Surfaces>,
     layout: Arc<ShipLayout>,
-    /// What building it finds and nothing changes after, each list one for the graph and every
-    /// copy of it (`built_like`): a liner's frame has its platforms by the ten thousand.
+    /// Shared with every copy (`built_like`): a liner's frame has platforms by the ten thousand.
     ramps: Arc<Vec<ShipRamp>>,
-    /// Per platform, the zone of the open deck it belongs to.
     decks: Arc<Vec<i32>>,
     zone_count: i32,
     portals: Arc<Vec<Portal>>,
-    /// What a search reads: per zone the portals out of it in found order and the cost of a metre
-    /// walked in it (walk over crawl speed in a crawl space, else 1: costs are metres walked); per
-    /// portal where it leads, its entry and exit, and its length.
+    /// A metre's cost per zone: walk over crawl speed in a crawl space, else 1.
     ways: Arc<WalkWays>,
-    /// Per ramp, the zones at its start and end ends, None where it joins nothing.
+    /// Per ramp, start end then end end; None where it joins nothing.
     ramp_zones: Arc<Vec<Vec<i32>>>,
-    /// Per ramp, its portals toward its start end and toward its end end, or None.
     ramp_portals: Arc<Vec<Vec<i32>>>,
-    /// A body's width: how far before a portal a bot lines up, and past it it aims.
+    /// A body's width: how far before a portal a bot lines up, and past it aims.
     lead: f64,
     body_radius: f64,
     step: f64,
-    /// Per open deck, its platforms; empty for a room.
+    /// Empty for a room.
     zone_platforms: Arc<Vec<Vec<i32>>>,
-    /// Per platform, the rooms standing on it, in layout order: the only ones a body on it can be in.
+    /// In layout order: the only rooms a body on the platform can be in.
     platform_rooms: Arc<Vec<Vec<i32>>>,
-    /// Its doorways, and the halves of doors' depths held as rooms' (ZoneOn).
+    /// With the halves of doors' depths held as rooms' (ZoneOn).
     doors: WalkDoors,
-    /// The pieces its rooms' floors fall into for a body, and how many zones the rooms and their pieces take, the open decks numbered after them.
+    /// Rooms' floors in pieces for a body; the open decks are numbered after them.
     pieces: Shared<WalkPieces>,
     room_zones: i32,
-    /// What the last pose asked about says of each zone and portal, worked out the first time it is asked — 0 not yet, 1 no, 2 yes — so a tick pays for each answer once, however many bots share the graph. A pose is a value: one handed in is never changed afterwards.
+    /// Answers (0 not yet, 1 no, 2 yes) paid once a tick by all bots; a pose is never changed.
     pose_known: Option<Arc<ShipPose>>,
     flooded: Vec<u8>,
     doomed: Vec<u8>,
     portal_wet: Vec<u8>,
-    /// Per platform under that pose, 1 where the water stands over its middle (Surfaces.Flooded): every platform's read at once, the first time one is asked; empty until then.
+    /// 1 where water stands over its middle (Surfaces.Flooded): all read at first ask.
     platform_flooded: Vec<u8>,
-    /// Per portal, whether a watertight door is shut across it (Shut): good for every pose with the
-    /// same doors shut, openings failed and funnels felled as the one it was worked out under.
+    /// Good for every pose with the same doors shut, openings failed and funnels felled.
     portal_shut: Vec<u8>,
-    /// Per way a search may go — by swim * 2 + wade — and per portal, 1 where it may not go through it under the pose known: its far zone doomed, flooded, or the portal shut or wet, as the search's flags say. None until a search of that way asks, once a pose.
+    /// By swim * 2 + wade, per portal: 1 where that search may not go through it (ClosedWays).
     portals_closed: [Option<Arc<Vec<u8>>>; 4],
     shut_doors: IndexMap<String, f64>,
     shut_opened: IndexMap<String, i32>,
     shut_felled: Vec<FunnelFall>,
-    /// Which portals each door's leaf may stand across, so a door sliding forgets only theirs.
+    /// So a door sliding forgets only the portals its leaf may stand across.
     door_leaves: WalkDoorLeaves,
-    /// Per zone under that pose: how high it stands, and its floor's lowest corner; NaN until asked.
+    /// NaN until asked.
     heights: Vec<f64>,
     lowest: Vec<f64>,
-    /// The share of her deck area under water under that pose (FloodedShare); NaN until asked.
+    /// NaN until asked.
     flooded_share: f64,
-    /// The still points the water answers read against each pose: per portal its entry then exit;
-    /// per room its floor's middle; per platform its middle; per zone its floor's corners, from
-    /// zone_corners[zone] to zone_corners[zone + 1].
+    /// Portals' ends, rooms' and platforms' middles, zones' corners (from zone_corners[zone]).
     ends: StillPoints,
     middles: StillPoints,
     centres: StillPoints,
     corners: StillPoints,
     zone_corners: Arc<Vec<i32>>,
-    /// Per platform its deck area (PlatformArea), and their sum in layout order: what FloodedShare weighs, read off the layout once and never per pose.
+    /// Per platform, then their sum in layout order: read off the layout once, never per pose.
     deck_areas: Arc<Vec<f64>>,
     deck_area: f64,
-    /// Whether every zone's _heights and _lowest are known under the pose known.
     heights_known: bool,
     lowest_known: bool,
-    /// The search its own ways search with (Route, WadeOut, WayAshore, HighestReachable), started again for each: none of them hands it out or keeps it past its answer.
+    /// Reused by Route, WadeOut, WayAshore and HighestReachable; none keeps it past its answer.
     own_search: WalkSearch,
 }
 
@@ -244,10 +229,10 @@ fn compare_doubles(a: f64, b: f64) -> Ordering {
 impl WalkGraph {
     pub const NONE: i32 = -1;
 
-    /// How far apart two platforms' edges may be and still meet: the data's rectangles are single precision.
+    /// How far apart edges may be and still meet: the data's rectangles are single precision.
     pub const EDGE: f64 = 0.001;
 
-    /// Past what rounding a sum of Edge and an edge can lose: how much further along x a platform's neighbours are looked for (LinkDecks).
+    /// Past what rounding Edge plus an edge can lose: LinkDecks looks this much further along x.
     pub const SWEEP_SLACK: f64 = 0.000001;
 
     pub fn new(
@@ -319,7 +304,7 @@ impl WalkGraph {
         graph
     }
 
-    /// Per platform, the rooms whose floor stands on it, within a step of its height.
+    /// Rooms whose floor is within a step of the platform's height.
     fn platform_rooms(layout: &ShipLayout, step: f64) -> Vec<Vec<i32>> {
         let mut platform_rooms = Vec::with_capacity(layout.platforms.len());
         for platform in &layout.platforms {
@@ -338,7 +323,6 @@ impl WalkGraph {
         platform_rooms
     }
 
-    /// Each zone's platforms, once the decks are linked, and its pace: a crawl space's slower.
     fn find_zones(&mut self, rules: &BrawlRules) {
         let zones = self.zone_count as usize;
         let mut zone_platforms: Vec<Vec<i32>> = vec![Vec::new(); zones];
@@ -360,7 +344,7 @@ impl WalkGraph {
         }
     }
 
-    /// The portals between zones: her stairs, then her doorways, the pieces glued to her main deck.
+    /// Her stairs, then her doorways, the pieces glued to her main deck.
     fn find_portals(&mut self, rules: &Arc<BrawlRules>) {
         let zones = self.zone_count as usize;
         self.doors.pieces = Some(self.pieces.clone());
@@ -386,7 +370,6 @@ impl WalkGraph {
         }
     }
 
-    /// What is kept per zone and per portal for the answers on the water, and each portal's ends and length.
     fn keep_portals(&mut self) {
         let zones = self.zone_count as usize;
         let count = self.portals.len();
@@ -417,7 +400,6 @@ impl WalkGraph {
         self.ends = StillPoints::new(&ends);
     }
 
-    /// The points of her the answers on the water read (StillPoints): the rooms' middles, the platforms' centres and the zones' corners.
     fn keep_still_points(&mut self) {
         let zones = self.zone_count as usize;
         let middles: Vec<Vec3> = (0..self.room_zones)
@@ -469,9 +451,7 @@ impl WalkGraph {
         self.deck_area = whole;
     }
 
-    /// The graph `new` would build over a Surfaces, copied from one built over another of the same
-    /// shape, never honoured: building reads only what a Surfaces is built with, so they are the
-    /// same graph (ADR 0010), whatever `like` has been asked since.
+    /// Building reads only what a Surfaces is built with, so a copy is the same graph (ADR 0010).
     pub fn built_like(like: &WalkGraph, surfaces: Shared<Surfaces>) -> Self {
         let pieces = Shared::new(like.pieces.borrow().over(surfaces.clone()));
         let mut doors = like.doors.over(surfaces.clone());
@@ -524,9 +504,7 @@ impl WalkGraph {
         }
     }
 
-    /// Finds what its still points read of a cell map (their cells, the cells under its zones'
-    /// corners) before any pose with it is read, for this graph and every copy (`built_like`):
-    /// the first bot to read a frame would find them on its tick (ADR 0084). A ShapeWarmer's.
+    /// A ShapeWarmer's: else the first bot to read a frame finds them on its tick (ADR 0084).
     pub fn read_ahead(&self, map: &Arc<CellMap>) {
         self.ends.locate_ahead(map);
         self.middles.locate_ahead(map);
@@ -534,13 +512,11 @@ impl WalkGraph {
         self.corners.chain_ahead(map);
     }
 
-    /// Whether the cells under its zones' corners are found for a cell map (`read_ahead`, or
-    /// a copy's first reading under it): what a test asks.
     pub fn read_in(&self, map: &Arc<CellMap>) -> bool {
         self.corners.chained_in(map)
     }
 
-    /// The doors it reads as it puts a point in a zone (WalkDoors.FindDepths adds to them as it reads it).
+    /// WalkDoors.FindDepths adds to them as it reads them.
     pub(crate) fn doors(&self) -> &WalkDoors {
         &self.doors
     }
@@ -549,7 +525,7 @@ impl WalkGraph {
         &mut self.doors
     }
 
-    /// The zone of her main deck, the first platform at her datum; the first open deck's on a ship with none.
+    /// The first platform at her datum; with none, the first open deck.
     fn main_deck(&self) -> i32 {
         for (index, platform) in self.layout.platforms.iter().enumerate() {
             if SimMath::is_zero_approx(platform.height) {
@@ -560,7 +536,6 @@ impl WalkGraph {
         self.room_zones
     }
 
-    /// The Surfaces it asks.
     pub fn surfaces(&self) -> Shared<Surfaces> {
         self.surfaces.clone()
     }
@@ -569,12 +544,12 @@ impl WalkGraph {
         self.zone_count
     }
 
-    /// Whether a zone is a room, or a piece of one (WalkPieces) — walled, so it floods from its lowest corner up — rather than an open deck.
+    /// A room or a piece of one (WalkPieces): walled, so it floods from its lowest corner up.
     fn is_room(&self, zone: i32) -> bool {
         zone >= 0 && zone < self.room_zones
     }
 
-    /// The layout's room a zone is, or is a piece of; None for an open deck.
+    /// None for an open deck.
     pub fn room_of(&self, zone: i32) -> i32 {
         if self.is_room(zone) {
             self.pieces.borrow().room_of(zone)
@@ -583,12 +558,11 @@ impl WalkGraph {
         }
     }
 
-    /// The zone of the open deck a platform belongs to.
     pub fn deck_of(&self, platform: i32) -> i32 {
         self.decks[platform as usize]
     }
 
-    /// The deck area of a platform, in m²: none for a floor fitted inside her lines (#148) — her deck area is her decks', so how much of her is under reads as it did before her old voids were places.
+    /// In m²; none for a floor fitted inside her lines (#148), so her share under reads as before.
     pub fn platform_area(&self, platform: i32) -> f64 {
         let deck = &self.layout.platforms[platform as usize];
         if deck.fitted {
@@ -598,7 +572,7 @@ impl WalkGraph {
         }
     }
 
-    /// The share of her deck area under water under a pose: each platform by its area, under once the water stands over its middle — a small platform going under floods little of her. Worked out once per pose, however many bots ask.
+    /// Each platform by its area, under once water stands over its middle; once per pose.
     pub fn flooded_share(&mut self, pose: &Arc<ShipPose>) -> f64 {
         self.know(pose);
         if self.flooded_share.is_nan() {
@@ -615,14 +589,11 @@ impl WalkGraph {
         self.flooded_share
     }
 
-    /// Every portal, in the order they were found.
     pub fn portals(&self) -> &[Portal] {
         &self.portals
     }
 
-    /// The zone a body with its feet at a point on a surface is in: the room holding it, else the
-    /// open deck under it; on a ramp, the zone of the end its feet are nearer in height. None on
-    /// nothing, and on a ramp whose ends' zones are not yet found (WalkDoors.FindDepths).
+    /// On a ramp, its end nearer in height; None there till its ends are found (FindDepths).
     pub fn zone_at(&self, ship_point: Vec3, surface: i32) -> i32 {
         if surface == Surfaces::NONE {
             return Self::NONE;
@@ -657,7 +628,7 @@ impl WalkGraph {
         self.zone_on(footing, Vec2::new(ship_point.x, ship_point.z))
     }
 
-    /// Whether a zone is under the water: a room when the middle of its floor is, an open deck when the middle of every platform of it is.
+    /// A room by its floor's middle, an open deck by every platform's middle.
     pub fn flooded(&mut self, zone: i32, pose: &Arc<ShipPose>) -> bool {
         self.know(pose);
         if self.flooded[zone as usize] == 0 {
@@ -667,7 +638,7 @@ impl WalkGraph {
         self.flooded[zone as usize] == 2
     }
 
-    /// Whether a zone is giving way or gone under a pose: an open deck every platform of which the pose has collapsing or collapsed. A room never is — its floor stays when the deck over it goes.
+    /// Every platform collapsing or gone; never a room: its floor stays when the deck over it goes.
     pub fn doomed(&mut self, zone: i32, pose: &Arc<ShipPose>) -> bool {
         if zone < self.room_zones || (pose.collapsing.is_empty() && pose.collapsed.is_empty()) {
             return false;
@@ -689,7 +660,7 @@ impl WalkGraph {
         self.doomed[at] == 2
     }
 
-    /// Whether legs is a way still to take under a pose: not empty, and no portal on it with an end under water or into a zone flooded or giving way.
+    /// Not empty, no portal wet or into a zone flooded or giving way.
     pub fn open(&mut self, legs: &[Portal], pose: &Arc<ShipPose>) -> bool {
         if legs.is_empty() {
             return false;
@@ -708,7 +679,7 @@ impl WalkGraph {
         true
     }
 
-    /// How high a zone stands in the world under a pose: a room by the middle of its floor, an open deck by the highest middle of its platforms.
+    /// A room by its floor's middle, an open deck by its platforms' highest middle.
     pub fn world_height(&mut self, zone: i32, pose: &Arc<ShipPose>) -> f64 {
         self.know(pose);
         let at = zone as usize;
@@ -728,7 +699,7 @@ impl WalkGraph {
         self.heights[at]
     }
 
-    /// How high the lowest corner of a zone's floor stands above the water it is in under a pose — its cell's, or the sea's — of a room's area, or of every platform of an open deck: a room behind a shut door stays dry as the sea outside rises past its floor, and is seen to flood as its own water rises.
+    /// Over its cell's water, not the sea's: a room behind a shut door stays dry as the sea rises.
     pub fn lowest_above_water(&mut self, zone: i32, pose: &Arc<ShipPose>) -> f64 {
         self.know(pose);
         let at = zone as usize;
@@ -739,7 +710,7 @@ impl WalkGraph {
         self.lowest[at]
     }
 
-    /// How high above its water the floor under a body at a point in a zone stands under a pose, as the water comes for it: a room floods from its lowest corner up, an open deck where the body stands.
+    /// A room floods from its lowest corner up, an open deck where the body stands.
     pub fn floor_height(&mut self, zone: i32, at: Vec3, pose: &Arc<ShipPose>) -> f64 {
         if self.is_room(zone) {
             return self.lowest_above_water(zone, pose);
@@ -748,7 +719,6 @@ impl WalkGraph {
         pose.above_water(at)
     }
 
-    /// A pose kept for `lowest_under`, whatever pose the graph is asked of after it.
     pub fn lowest_seen(&self, pose: &Arc<ShipPose>) -> LowestSeen {
         LowestSeen {
             pose: Arc::clone(pose),
@@ -756,9 +726,7 @@ impl WalkGraph {
         }
     }
 
-    /// LowestAboveWater of a zone under a pose kept (`lowest_seen`), to the bit, the pose the
-    /// graph knows left as it is: a bot asks it of the few zones it weighs, under the pose
-    /// of an earlier look too, where every zone's under every pose it saw was most of a think.
+    /// LowestAboveWater to the bit, the pose known left be: every zone's was most of a think.
     pub fn lowest_under(&self, zone: i32, seen: &LowestSeen) -> f64 {
         let mut lowest = f64::INFINITY;
         let from = self.zone_corners[zone as usize];
@@ -784,7 +752,6 @@ impl WalkGraph {
         lowest
     }
 
-    /// Adds the four corners of an area, a height up, to corners.
     fn add_corners(corners: &mut Vec<Vec3>, area: Rect2, height: f64) {
         let end = area.end();
         let flat = [
@@ -798,9 +765,7 @@ impl WalkGraph {
         }
     }
 
-    /// The portals from a body on a surface at a point to the zone goal, shortest by distance
-    /// walked. Empty when already there, when either end is nowhere, or when every way is flooded
-    /// or wet, unless it may wade (Search).
+    /// Shortest walked; empty when there, nowhere, or every way flooded or wet unless it wades.
     pub fn route(
         &mut self,
         from_pos: Vec3,
@@ -816,9 +781,7 @@ impl WalkGraph {
         legs
     }
 
-    /// The shortest wade from a body on a surface at a point, through portals with an end under
-    /// water, to the nearest zone not flooded whose floor's lowest corner stands clear_by out of
-    /// it: the way out of rooms whose every dry way leads under. Empty when it reaches none.
+    /// Through wet portals to the nearest dry zone clear_by out: when every dry way leads under.
     pub fn wade_out(
         &mut self,
         from_pos: Vec3,
@@ -851,7 +814,6 @@ impl WalkGraph {
         legs
     }
 
-    /// The portals to a goal in what a search found, in order: as Route().
     pub fn route_in(&self, found: &mut WalkSearch, goal: i32) -> Vec<Portal> {
         if goal == Self::NONE {
             return Vec::new();
@@ -863,9 +825,7 @@ impl WalkGraph {
             .collect()
     }
 
-    /// The shortest way from a body on an open deck into the rooms beside it and back out onto
-    /// that deck by another doorway, scored to a point on it: round a wall or stair between them.
-    /// Empty when the body is in a room or on nothing, or no room joins its deck twice.
+    /// Through the rooms beside its deck and out by another doorway: round a wall or stair.
     pub fn detour(
         &mut self,
         from_pos: Vec3,
@@ -960,7 +920,7 @@ impl WalkGraph {
         legs
     }
 
-    /// The zone standing highest in the world (WorldHeight) of those a body on a surface at a point can reach without crossing a flooded one — its own included, unless it is giving way; None when it stands on nothing.
+    /// By WorldHeight, crossing no flooded zone; its own counts unless it is giving way.
     pub fn highest_reachable(
         &mut self,
         from_pos: Vec3,
@@ -974,7 +934,6 @@ impl WalkGraph {
         highest
     }
 
-    /// The highest zone of those a search reaches, as HighestReachable().
     pub fn highest_in(&mut self, found: &mut WalkSearch, pose: &Arc<ShipPose>) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
@@ -1001,7 +960,7 @@ impl WalkGraph {
         best
     }
 
-    /// The portal along the stair of a surface out by its end in a zone, or null when neither of its ends is in that zone: the way off it there.
+    /// Out by the stair's end in the zone; None when neither end is.
     pub fn way_off(&self, ramp_surface: i32, zone: i32) -> Option<Portal> {
         let ramp = (ramp_surface - self.surfaces.borrow().platform_count()) as usize;
         for end in 0..2 {
@@ -1013,9 +972,7 @@ impl WalkGraph {
         None
     }
 
-    /// The shortest swim from a swimmer at a point over a bottom, through flooded zones and portals
-    /// under water, never a zone giving way, to the nearest zone not flooded. Empty when it swims
-    /// over nothing or over a zone not flooded, or reaches none.
+    /// Through flooded zones, never one giving way, to the nearest dry zone.
     pub fn way_ashore(&mut self, from_pos: Vec3, bottom: i32, pose: &Arc<ShipPose>) -> Vec<Portal> {
         let again = std::mem::take(&mut self.own_search);
         let mut found = self.search(from_pos, bottom, pose, true, false, Some(again));
@@ -1041,7 +998,6 @@ impl WalkGraph {
         legs
     }
 
-    /// Where a body on a surface at a point walks next toward the zone goal: one point, or none when there is no portal to go through.
     pub fn steer(
         &mut self,
         from_pos: Vec3,
@@ -1057,9 +1013,7 @@ impl WalkGraph {
         vec![self.toward(&legs[0], from_pos, from_surface)]
     }
 
-    /// Where a body on a surface walks next to go through a leg: just past it when lined up, else a
-    /// body's width further along its axis, so it closes on the axis rather than circling; along
-    /// its own line on a portal much wider than a body (Line): a deck's middle holds her gear.
+    /// A body's width on along its axis, closing rather than circling; wide portals by Line.
     pub fn toward(&self, leg: &Portal, from_pos: Vec3, from_surface: i32) -> Vec3 {
         let along = Vec3::new(leg.along.x, 0.0, leg.along.y);
         let offset = Vec2::new(from_pos.x - leg.entry.x, from_pos.z - leg.entry.z);
@@ -1095,7 +1049,7 @@ impl WalkGraph {
         leg.entry
     }
 
-    /// Whether a body ahead of a leg's stair head and aside of its axis, within the stair's width, walking on toward a line a body's width further along, is lined up by the time it reaches the head: a body's width inside the stair's sides, so its shoulder never clips their ends (#543).
+    /// A body's width inside the stair's sides by its head, so no shoulder clips them (#543).
     fn lines_up_at_head(&self, leg: &Portal, ahead: f64, aside: f64, line: Vec3) -> bool {
         if leg.ramp == Self::NONE || SimMath::abs(aside) >= leg.half_width {
             return false;
@@ -1106,14 +1060,14 @@ impl WalkGraph {
         SimMath::abs(at_head) <= SimMath::max(leg.half_width - self.body_radius, 0.0)
     }
 
-    /// How far off a leg's axis, across it, a body aside of it walks through it: its own line, kept a body's width inside either side — on the axis through a portal two bodies wide or narrower.
+    /// Its own line, a body's width inside either side: a deck's middle holds her gear.
     fn line(&self, leg: &Portal, aside: f64) -> Vec3 {
         let room = SimMath::max(leg.half_width - self.lead, 0.0);
         let side = leg.along.orthogonal() * SimMath::clamp(aside, -room, room);
         Vec3::new(side.x, 0.0, side.y)
     }
 
-    /// The open decks: platforms of one height whose areas meet along an edge share one zone, numbered after the rooms in the order of their first platform.
+    /// Platforms of one height meeting along an edge share a zone, numbered after the rooms.
     fn link_decks(&mut self) {
         let platforms: &[ShipPlatform] = &self.layout.platforms;
         let count = platforms.len();
@@ -1123,9 +1077,7 @@ impl WalkGraph {
         let mut near = vec![0.0; count];
         let mut far = vec![0.0; count];
 
-        // Platforms touch only within Edge along x and at one height: each is tried against those
-        // starting no further than its end, never all against all. A deck's root is the lower of
-        // two joined roots, so its first platform, whatever order its pairs are found in.
+        // Never all against all; a deck's root is the lower of two, so its first platform.
         let mut starts: Vec<Vec2> = Vec::with_capacity(count);
         for (index, platform) in platforms.iter().enumerate() {
             let area = platform.area;
@@ -1140,8 +1092,7 @@ impl WalkGraph {
         let platform_at: Vec<usize> = starts.iter().map(|start| start.y as usize).collect();
         let start_at: Vec<f64> = starts.iter().map(|start| start.x).collect();
 
-        // The places in that order by height, lowest first, each height's in that order: a
-        // run per height, which IsEqualApprox's tolerance about one height spans whole.
+        // A run per height, which IsEqualApprox's tolerance about one height spans whole.
         let mut by_height: Vec<usize> = (0..count).collect();
         by_height.sort_by(|&one, &other| {
             compare_doubles(heights[platform_at[one]], heights[platform_at[other]])
@@ -1173,8 +1124,7 @@ impl WalkGraph {
                 continue;
             }
 
-            // The runs of the heights equal to its own: its own, and the next ones down and up
-            // while they are — the heights it is equal to lie together about its own.
+            // The heights equal to its own lie together about it: the runs down and up.
             let mut lowest = run_of[at];
             let mut highest = lowest;
             while lowest > 0 && SimMath::is_equal_approx(height, height_of_run(lowest - 1)) {
@@ -1241,7 +1191,7 @@ impl WalkGraph {
         self.decks = Arc::new(decks);
     }
 
-    /// A portal each way along every ramp whose two ends join platforms and that a body could walk (WayThrough.Flight).
+    /// Each way along every walkable ramp joining platforms at both ends (WayThrough.Flight).
     fn add_ramps(&mut self, rules: &Arc<BrawlRules>) {
         for ramp in 0..self.ramps.len() {
             let walked =
@@ -1291,9 +1241,7 @@ impl WalkGraph {
         }
     }
 
-    /// The zone a body stepping off a flight's end the way outward stands in: the one a body's
-    /// width on, unless that is in no room while the end is in one (a foot laid just short of its
-    /// room's edge is still in that room, not on an open deck no doorway joins).
+    /// A body's width on, but a foot laid just short of its room's edge is still in that room.
     fn end_zone(&self, platform: i32, end: Vec2, outward: Vec2) -> i32 {
         let zone = self.zone_on(platform, end + (outward * self.lead));
         if self.is_room(zone) {
@@ -1316,7 +1264,7 @@ impl WalkGraph {
         index
     }
 
-    /// The zone at a point (x/z) on a platform: the room holding it there, or the one whose half of a door's depth holds it (WalkDoors.DepthRoom), else the platform's open deck.
+    /// The room holding it, or whose half of a door's depth does (DepthRoom), else the open deck.
     fn zone_on(&self, platform: i32, point: Vec2) -> i32 {
         let height = self.layout.platforms[platform as usize].height;
         let feet = Vec3::new(point.x, height, point.y);
@@ -1340,9 +1288,7 @@ impl WalkGraph {
         Vec3::new(middle.x, data.floor_height, middle.y)
     }
 
-    /// Lazy Dijkstra (WalkSearch) over zones in metres walked from where a body stands, ties to the
-    /// lower zone, never into a doomed zone; a swim may go flooded and wet, a wade through wet
-    /// portals only. `again`, a search nobody reads, is reused and handed back. Empty on nothing.
+    /// Lazy Dijkstra in metres walked; `again`, a search nobody reads, is reused and handed back.
     pub fn search(
         &mut self,
         from_pos: Vec3,
@@ -1416,7 +1362,7 @@ impl WalkGraph {
         found
     }
 
-    /// Per portal, 1 where a search with swim and wade may not go through it under a pose (Search): worked out for every portal at once, once a pose.
+    /// For every portal at once, once a pose.
     fn closed_ways(&mut self, pose: &Arc<ShipPose>, swim: bool, wade: bool) -> Arc<Vec<u8>> {
         self.know(pose);
         let way = (if swim { 2 } else { 0 }) + (if wade { 1 } else { 0 });
@@ -1449,7 +1395,7 @@ impl WalkGraph {
         closed
     }
 
-    /// Works out flooded for every zone under the pose known at once (_flooded): the rooms' middles read together.
+    /// The rooms' middles read together.
     fn flood_every_zone(&mut self, pose: &Arc<ShipPose>) {
         let rooms = self.room_zones;
         let middles = self.middles.wet_all();
@@ -1467,7 +1413,7 @@ impl WalkGraph {
         }
     }
 
-    /// Works out Wet for every portal under the pose known at once: their ends read together.
+    /// Their ends read together.
     fn wet_every_portal(&mut self, pose: &Arc<ShipPose>) {
         let ends = self.ends.wet_all();
         for index in 0..self.portal_wet.len() {
@@ -1484,12 +1430,12 @@ impl WalkGraph {
         }
     }
 
-    /// Whether a zone is flooded or giving way under a pose: never entered.
+    /// Flooded or giving way: never entered.
     fn closed(&mut self, zone: i32, pose: &Arc<ShipPose>) -> bool {
         self.flooded(zone, pose) || self.doomed(zone, pose)
     }
 
-    /// Whether the portal at an index is closed: either end under water, or a doorway a watertight door is shut across (Shut).
+    /// Either end under water, or shut (Shut).
     fn wet(&mut self, index: i32, pose: &Arc<ShipPose>) -> bool {
         self.know(pose);
         let at = index as usize;
@@ -1501,19 +1447,19 @@ impl WalkGraph {
         self.portal_wet[at] == 2
     }
 
-    /// What `shut` keeps for a portal at a pose, and the lines across the portals it reads them on (`door_lines`): for the test holding them to Surfaces.Blocked asked afresh (C#'s reflection on `Shut` and `_doorLeaves`).
+    /// For the test against Surfaces.Blocked (C#'s reflection on `Shut` and `_doorLeaves`).
     #[doc(hidden)]
     pub fn shut_kept(&mut self, index: i32, pose: &Arc<ShipPose>) -> bool {
         self.shut(index, pose)
     }
 
-    /// The door leaves' lines, two a portal (WalkDoorLeaves.Lines): see `shut_kept`.
+    /// Two a portal (WalkDoorLeaves.Lines): see `shut_kept`.
     #[doc(hidden)]
     pub fn door_lines(&self) -> &[Vec3] {
         &self.door_leaves.lines
     }
 
-    /// Whether the portal at an index is a doorway a watertight door is shut across (Surfaces.Blocked) — the routes a shut door changes (§5b.2): not even waded through.
+    /// A watertight door shut across it (Surfaces.Blocked, §5b.2): not even waded through.
     fn shut(&mut self, index: i32, pose: &Arc<ShipPose>) -> bool {
         self.know(pose);
         let at = index as usize;
@@ -1535,7 +1481,6 @@ impl WalkGraph {
         self.portal_shut[at] == 2
     }
 
-    /// Forgets what an earlier pose said, when a pose is another.
     fn know(&mut self, pose: &Arc<ShipPose>) {
         if let Some(known) = &self.pose_known {
             if Arc::ptr_eq(known, pose) {
@@ -1559,8 +1504,7 @@ impl WalkGraph {
         self.centres.read(pose);
         self.corners.read(pose);
 
-        // What stands across a doorway moves only with a door's leaf or a funnel coming down:
-        // a leaf forgets only the portals it may stand across, a funnel every one.
+        // A leaf forgets only the portals it may stand across, a funnel coming down every one.
         let felled = !Self::same_falls(&pose.felled, &self.shut_felled);
         if !Self::same_shares(&pose.doors_shut, &self.shut_doors)
             || !Self::same_states(&pose.opened, &self.shut_opened)
@@ -1574,7 +1518,7 @@ impl WalkGraph {
         }
     }
 
-    /// Whether two poses' doors stand as far shut, name for name: Godot's == of two dictionaries.
+    /// Godot's == of two dictionaries.
     fn same_shares(a: &IndexMap<String, f64>, b: &IndexMap<String, f64>) -> bool {
         if a.len() != b.len() {
             return false;
@@ -1593,8 +1537,7 @@ impl WalkGraph {
             .all(|(key, value)| b.get(key).is_some_and(|other| other == value))
     }
 
-    /// Whether two poses have the same funnels down, in order (Godot's == of two arrays): alike in
-    /// funnel, way down and ticks, which is all the answers kept depend on.
+    /// Godot's == of two arrays: funnel, way down and ticks, all the answers kept depend on.
     fn same_falls(a: &[FunnelFall], b: &[FunnelFall]) -> bool {
         if a.len() != b.len() {
             return false;
@@ -1612,7 +1555,6 @@ impl WalkGraph {
         })
     }
 
-    /// Per platform, 1 where the water stands over its middle under a pose.
     fn platforms_wet(&mut self, pose: &Arc<ShipPose>) -> &[u8] {
         self.know(pose);
         if self.platform_flooded.is_empty() {
@@ -1622,7 +1564,7 @@ impl WalkGraph {
         &self.platform_flooded
     }
 
-    /// Per zone, WorldHeight under a pose: every zone's at once.
+    /// WorldHeight, every zone's at once.
     pub fn heights_all(&mut self, pose: &Arc<ShipPose>) -> &[f64] {
         self.know(pose);
         if !self.heights_known {
@@ -1636,7 +1578,7 @@ impl WalkGraph {
         &self.heights
     }
 
-    /// Per zone, LowestAboveWater under a pose: every zone's at once.
+    /// LowestAboveWater, every zone's at once.
     pub fn lowest_all(&mut self, pose: &Arc<ShipPose>) -> &[f64] {
         self.know(pose);
         if !self.lowest_known {
@@ -1661,7 +1603,6 @@ impl WalkGraph {
             .all(|&platform| self.platform_flooded[platform as usize] == 1)
     }
 
-    /// Whether two platforms stand at one height and their areas meet along an edge.
     fn touch(a: &ShipPlatform, b: &ShipPlatform) -> bool {
         if !SimMath::is_equal_approx(a.height, b.height) {
             return false;

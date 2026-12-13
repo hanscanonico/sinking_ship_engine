@@ -1,56 +1,43 @@
-//! What her faces and her models' parts are painted in (Unity's `ShipPaint`, `Finish`,
-//! `Lining`): one material each, in these orders.
+//! Her paints and her models' finishes (Unity's `ShipPaint`, `Finish`, `Lining`), in order.
 
-/// The paints a ship is drawn in: one material each, in this order. The first of them are what
-/// a face is given as it is drawn; the last are what a face inside her takes from the room it
-/// looks into (RoomLining).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ShipPaint {
-    /// The planks of a weather deck's top.
     Deck,
     /// A deck's underside and her shell's inside: white-painted plate.
     Ceiling,
-    /// Houses, walls and hatches: white-painted plate.
     House,
     /// Her topsides, over the boot line: black.
     Hull,
     /// Her bottom, under the boot line: red oxide.
     HullBottom,
-    /// A funnel: buff.
     Funnel,
-    /// A funnel's top: black.
     FunnelTop,
     /// Ladders, stair stringers, masts and deck gear: dark painted iron.
     Steel,
     /// Stair treads and crates: worn planks.
     Tread,
-    /// Railings: white painted iron.
     Rail,
-    /// The walls and deckhead of a room people live in: white matchboard.
     CabinWall,
-    /// The floor of a room people live in: dark boards.
     CabinFloor,
     /// The sides, bulkheads and deckhead of a hold, a store or a tank: worn steel.
     HoldWall,
-    /// The floor of a hold or a store: worn planks.
     HoldFloor,
-    /// The floor of her engine room and stokehold: chequer plate.
+    /// Engine room and stokehold: chequer plate.
     EngineFloor,
-    /// Dark panelled wood: a cabin's dado, a smoking room's mahogany, a wheelhouse's teak.
+    /// A cabin's dado, a smoking room's mahogany, a wheelhouse's teak.
     Panelling,
-    /// Oak panelling: her grand staircase's landings and her entrances.
+    /// Her grand staircase's landings and her entrances.
     OakPanelling,
-    /// Pine matchboard: third class's berths.
+    /// Third class's berths.
     Pine,
-    /// White glazed tile: a bath's walls, a galley's, a pantry's, a lavatory's.
+    /// A bath's walls, a galley's, a pantry's, a lavatory's.
     WallTile,
-    /// Chequered floor tile: a bath's floor.
     FloorTile,
     /// Red quarry tile: the floor of a room of her service.
     QuarryTile,
-    /// Red carpet: a first-class corridor, dining saloon or public room.
+    /// A first-class corridor, dining saloon or public room.
     Carpet,
-    /// The walls and deckhead of her engine and boiler rooms, shaft tunnel and steering gear.
+    /// Engine and boiler rooms, shaft tunnel and steering gear.
     EngineWall,
     /// A hold's sides, bulkheads and deckhead: rough timber.
     HoldLining,
@@ -96,61 +83,44 @@ impl ShipPaint {
     }
 }
 
-/// The finishes a model's part is drawn in: a part's mesh is named PART.FINISH
-/// (tools/models/kit.py), and the model kit holds one material for each, in this order.
+/// A part's mesh is named PART.FINISH (tools/models/kit.py); the kit holds a material each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Finish {
-    /// Cast and wrought iron under dark paint.
+    /// Iron under dark paint.
     Iron,
     /// Iron under white paint.
     White,
-    /// Polished brass.
     Brass,
-    /// Clear glass.
     Glass,
-    /// Opal glass: a lamp's globe, which glows as bright as its lamp is.
+    /// A lamp's globe, which glows as bright as its lamp is.
     Opal,
     /// A filament lamp's bulb, which glows as bright as its lamp is.
     Glow,
-    /// Varnished hardwood.
     Wood,
-    /// Worn planks.
     Tread,
     /// A pane with the dark behind it.
     Dark,
-    /// Chequer plate.
     Plate,
-    /// Weathered canvas and manila.
     Canvas,
     /// Old ice under a crust of snow.
     Ice,
-    /// White linen.
     Linen,
-    /// Green baize.
     Baize,
-    /// A saloon's plush.
     Upholstery,
-    /// Dark leather.
     Leather,
     /// The dark of a bore with its glass gone.
     Bore,
     /// Broken glass, green at its edges.
     Shard,
-    /// Bright polished steel.
     Bright,
-    /// Coal.
     Coal,
     /// A furnace's fire, which glows of itself.
     Fire,
-    /// Signal red paint.
     Signal,
     /// Yellow deck paint.
     Lane,
-    /// Silvered glass.
     Mirror,
-    /// Navy wool serge.
     Serge,
-    /// A sign's letters in ink.
     Letters,
     /// Blue glazed tile.
     Faience,
@@ -158,22 +128,17 @@ pub enum Finish {
     Celadon,
     /// A pane seen from inside her with the open air behind it. Never a model's own.
     Daylight,
-    /// A notice's letters in signal red. Never a model's own.
+    /// Never a model's own (nor any finish after it).
     RedLetters,
-    /// Tarred hatch tarpaulin. Never a model's own.
     Tarpaulin,
-    /// A laid table's white damask. Never a model's own.
     Damask,
-    /// A pane seen from outside her with a lit room behind it. Never a model's own.
+    /// A pane seen from outside her with a lit room behind it.
     Lamplit,
-    /// A house's pane seen from the open air with no room of her data's behind it: the dark of
-    /// a room, glowing as her lit ports do at night (ADR 0043). Never a model's own.
+    /// A house's pane with no room of her data's behind it, lit at night (ADR 0043).
     Curtained,
-    /// A blind drawn down behind a house's pane, glowing as her lit ports do at night (ADR
-    /// 0043). Never a model's own.
+    /// A blind behind a house's pane, lit at night (ADR 0043).
     Blind,
-    /// A deck lamp's bulb and glass on a house's wall, glowing as her lit ports do at night
-    /// (ADR 0043). Never a model's own.
+    /// A deck lamp on a house's wall, lit at night (ADR 0043).
     DeckLamp,
 }
 
@@ -219,20 +184,18 @@ impl Finish {
         Finish::DeckLamp,
     ];
 
-    /// A finish by the name a model part's mesh carries after its dot (C#'s enum name).
+    /// By the name a model part's mesh carries after its dot (C#'s enum name).
     pub fn named(name: &str) -> Option<Finish> {
         Self::ALL.iter().copied().find(|f| format!("{f:?}") == name)
     }
 }
 
-/// What a room lines its walls, floor and deckhead with: a paint each, and a dado's — the paint
-/// its walls take under the dado rail — where it has one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Lining {
     pub wall: ShipPaint,
     pub floor: ShipPaint,
     pub overhead: ShipPaint,
-    /// The walls' paint under the dado rail; `None` for walls one paint from floor to deckhead.
+    /// The walls' paint under the dado rail; `None` for one paint from floor to deckhead.
     pub dado: Option<ShipPaint>,
 }
 
@@ -251,8 +214,6 @@ impl Lining {
         }
     }
 
-    /// The paint of a face of the room: its floor's, its deckhead's, or its walls' over the
-    /// dado or under it.
     pub fn of(&self, floor: bool, overhead: bool, under_dado: bool) -> ShipPaint {
         if floor {
             return self.floor;

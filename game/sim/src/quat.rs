@@ -1,7 +1,5 @@
-//! A turn of space as four numbers (Godot's Quaternion), a value (`Quat.cs`): read only to
-//! make a `Basis` of (SinkTimeline.Blend).
+//! Godot's Quaternion (`Quat.cs`): read only to make a `Basis` of (SinkTimeline.Blend).
 
-/// A quaternion (C# `Quat`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Quat {
     pub x: f64,

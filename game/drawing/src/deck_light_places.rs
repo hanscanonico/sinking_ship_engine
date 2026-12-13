@@ -1,6 +1,4 @@
-//! Where the lights on her open decks go, by rules on her layout: a caged lamp over every door
-//! onto an open deck, red and green sidelights on each helm's port and starboard walls, a white
-//! stern light on her taffrail. Each is powered from the cell BEHIND it. Drawn only.
+//! Door lamps, sidelights and stern light on her open decks, each powered from the cell behind.
 
 use crate::door_fittings::{self, Doorway};
 use crate::lamp_places;
@@ -21,33 +19,29 @@ pub enum Kind {
     Stern,
 }
 
-/// A light: what it is, where it stands on its face (a lamp's mounting face, a screen's middle
-/// on its wall, a lantern's foot on the rail), the way out of that face (ship space, unit), the
-/// middle of what glows, and the point its power is read at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Light {
     pub kind: Kind,
+    /// A lamp's mounting face, a screen's middle on its wall, a lantern's foot on the rail.
     pub mount: Vec3,
+    /// Unit, ship space.
     pub out: Vec3,
     pub glass: Vec3,
+    /// Where its power is read.
     pub behind: Vec3,
 }
 
-/// The power of a light is read this far behind its face, and this high over the floor there.
+/// Power is read this far behind a light's face, and this high over the floor there.
 pub const BEHIND: f64 = 0.3;
 pub const BEHIND_UP: f64 = 1.0;
 
 /// A door is lit only where the deck before it lies open to the sky this far out from it.
 pub const SKY_OUT: f64 = 1.2;
 
-/// A door lamp's mounting face's middle over the door's head, and how far round it its base
-/// and guard reach on the wall.
 pub(crate) const OVER_HEAD: f64 = 0.17;
 pub const LAMP_RADIUS: f64 = 0.09;
 
-/// A sidelight: its screen board (size and depth), its lantern (size, its middle's height over
-/// the screen's), its cap, its glass on the lantern's face. The stern light is the same lantern
-/// without its board, on a plinth on the rail.
+/// The stern light is the sidelight's lantern without its board, on a plinth on the rail.
 pub(crate) const SCREEN: Vec2 = Vec2::new(0.4, 0.34);
 pub(crate) const SCREEN_DEPTH: f64 = 0.02;
 pub const LANTERN: Vec3 = Vec3::new(0.16, 0.2, 0.06);
@@ -57,18 +51,15 @@ pub const LANTERN_GLASS: Vec3 = Vec3::new(0.11, 0.13, 0.01);
 pub const LANTERN_DEPTH: f64 = SCREEN_DEPTH + LANTERN.z + LANTERN_GLASS.z;
 pub(crate) const STERN_PLINTH: f64 = 0.04;
 
-/// A sidelight's screen's top so far under its wall's head, so far clear of the wall's ends and
-/// of her glass, tried so far at a time aft from as far forward as it can.
 pub(crate) const SIDELIGHT_UNDER: f64 = 0.1;
+/// Clear of the wall's ends and of her glass.
 pub(crate) const SIDELIGHT_MARGIN: f64 = 0.15;
 pub(crate) const SIDELIGHT_STEP: f64 = 0.1;
 
-/// A helm with no wheelhouse aboard: a room on her highest room floor smaller than this, no
-/// narrower than a corridor.
+/// With no wheelhouse aboard, a room under this area (m²) on her highest room floor is a helm.
 pub(crate) const HELM_AREA: f64 = 15.0;
 
-/// A wall is a box no thicker than this and at least so high; one stands along a room's side
-/// within WALL_NEAR of it.
+/// A wall is a box no thicker than this and at least so high, within WALL_NEAR of a room's side.
 pub(crate) const WALL_THICK: f64 = 0.3;
 pub(crate) const WALL_LOWEST: f64 = 1.7;
 pub(crate) const WALL_NEAR: f64 = 0.35;
@@ -78,11 +69,10 @@ const SLIVER: f64 = 0.01;
 /// A deck this near a door's sill is the deck it opens onto.
 pub(crate) const DECK_NEAR: f64 = 0.05;
 
-/// How far out from a door across a covered deck its open side is looked for, a step at a time.
+/// How far out across a covered deck a door's open side is looked for.
 pub(crate) const COVERED_OUT: f64 = 6.0;
 pub(crate) const COVERED_STEP: f64 = 0.25;
 
-/// Every light on a layout's open decks; none for a layout without her cells.
 pub fn all(layout: &ShipLayout, railing_height: f64) -> Vec<Light> {
     let mut found = Vec::new();
     let Some(structure) = layout.structure.clone() else {
@@ -105,8 +95,6 @@ pub fn all(layout: &ShipLayout, railing_height: f64) -> Vec<Light> {
     found
 }
 
-/// Whether a room is a helm: named a wheelhouse or a pilothouse, or, with none aboard, a small
-/// room on her highest room floor.
 pub(crate) fn is_helm(layout: &ShipLayout, room: &ShipRoom) -> bool {
     if room.crawl_space {
         return false;
@@ -137,9 +125,7 @@ fn named(room: &ShipRoom) -> bool {
     crate::room_kinds::says(&room.name, crate::room_kinds::Says::Bridge)
 }
 
-/// A lamp over a doorway with one of her cells on its one side and on its other a deck under the
-/// open sky, or a covered deck that opens out to the sky or the sea (`covered`), on the wall over
-/// its head on the outer face.
+/// Only for a door from her cells out onto a deck open to the sky, or one that opens out to it.
 fn door_lamp(layout: &ShipLayout, cells: &CellMap, doorway: &Doorway, found: &mut Vec<Light>) {
     let middle = (doorway.from + doorway.to) * 0.5;
     let body = doorway.sill + BEHIND_UP;
@@ -182,8 +168,7 @@ fn door_lamp(layout: &ShipLayout, cells: &CellMap, doorway: &Doorway, found: &mu
             return;
         }
 
-        // On the wall over the door, all round its base: OVER_HEAD over its head, or in the
-        // middle of a wall too low for that that still bears it.
+        // Midway up a wall too low for OVER_HEAD that still bears its whole base.
         let top = wall_over(
             layout,
             doorway.point(middle, face - (side * SLIVER), doorway.head + SLIVER),
@@ -209,8 +194,7 @@ fn door_lamp(layout: &ShipLayout, cells: &CellMap, doorway: &Doorway, found: &mu
     }
 }
 
-/// A room's sidelight on its side's wall (-1 port, its least z; 1 starboard): as far forward as
-/// it stands on a wall clear of her glass with the sky behind it.
+/// `side` -1 port (least z), 1 starboard; as far forward as it stands clear of her glass.
 fn sidelight(
     layout: &ShipLayout,
     cells: &CellMap,
@@ -287,8 +271,6 @@ fn sidelight(
     }
 }
 
-/// Whether a screen board at a point of a wall facing a side stands SIDELIGHT_MARGIN clear of
-/// every pane of her glass in that wall.
 pub fn clear_of_glass(structure: &ShipStructure, at: Vec3, _side: f64) -> bool {
     for opening in &structure.openings {
         if (opening.kind != OpeningKind::Window && opening.kind != OpeningKind::Porthole)
@@ -313,9 +295,7 @@ pub fn clear_of_glass(structure: &ShipStructure, at: Vec3, _side: f64) -> bool {
     true
 }
 
-/// The stern light on her taffrail: the railing across her decks' aft end across her middle
-/// line, standing on its rail at her middle line, facing aft, wired from her aftmost cell with
-/// rooms in it.
+/// On the railing across her decks' aft end, at her middle line, facing aft.
 fn stern(layout: &ShipLayout, railing_height: f64, found: &mut Vec<Light>) {
     let end = layout
         .platforms
@@ -341,8 +321,7 @@ fn stern(layout: &ShipLayout, railing_height: f64, found: &mut Vec<Light>) {
                 0.0,
             );
 
-        // Wired from her aftmost cell with rooms in it: the space right under her taffrail is
-        // often a tank or a store with none.
+        // From her aftmost cell with rooms: right under her taffrail is often a tank or store.
         let mut behind = Vec3::new(end + BEHIND, deck - BEHIND, 0.0);
         let mut aft = f64::INFINITY;
         for cell in &layout.structure.as_ref().expect("her cells").cells {
@@ -363,9 +342,6 @@ fn stern(layout: &ShipLayout, railing_height: f64, found: &mut Vec<Light>) {
     }
 }
 
-/// Whether a covered deck before a door opens out, straight on from it within COVERED_OUT, to
-/// the open sky or past its edge to the sea, through none of her cells and no wall at a body's
-/// height.
 pub fn covered(layout: &ShipLayout, cells: &CellMap, from: Vec3, outward: Vec3, deck: f64) -> bool {
     let mut onward = COVERED_STEP;
     while onward <= COVERED_OUT + 1e-9 {
@@ -393,7 +369,6 @@ pub fn covered(layout: &ShipLayout, cells: &CellMap, from: Vec3, outward: Vec3, 
     false
 }
 
-/// Whether any deck of hers stands under a ship point no higher than a deck's height.
 fn over(layout: &ShipLayout, point: Vec3, deck: f64) -> bool {
     layout
         .platforms
@@ -401,7 +376,6 @@ fn over(layout: &ShipLayout, point: Vec3, deck: f64) -> bool {
         .any(|platform| platform.height <= deck + SLIVER && platform.contains(point.x, point.z))
 }
 
-/// Whether no deck stands over a ship point higher than a deck's height.
 pub fn open_to_the_sky(layout: &ShipLayout, point: Vec3, deck: f64) -> bool {
     !layout
         .platforms
@@ -409,15 +383,13 @@ pub fn open_to_the_sky(layout: &ShipLayout, point: Vec3, deck: f64) -> bool {
         .any(|platform| platform.height > deck + SLIVER && platform.contains(point.x, point.z))
 }
 
-/// Whether a deck of hers lies at a point's height under it: a door out onto a deck, not a gap
-/// in the walls along her side with the sea beyond it.
+/// A door out onto a deck, not a gap in the walls along her side with the sea beyond it.
 pub fn deck_before(layout: &ShipLayout, point: Vec3) -> bool {
     layout.platforms.iter().any(|platform| {
         (platform.height - point.y).abs() < DECK_NEAR && platform.contains(point.x, point.z)
     })
 }
 
-/// How high the wall over a point of a doorway's head reaches.
 fn wall_over(layout: &ShipLayout, point: Vec3) -> f64 {
     let mut top = point.y;
     for blocker in &layout.blockers {

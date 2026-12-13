@@ -1,6 +1,4 @@
-//! The open sea (ADR 0033): a JONSWAP spectrum from wind, fetch and swell, summed on the GPU in
-//! three FFT cascades (`ocean_sim`), and the camera-centred grid it displaces. The first
-//! cascade is summed on the CPU too (`OceanSettings::waves`), for what floats on the sea drawn.
+//! The open sea (ADR 0033): GPU FFT cascades (`ocean_sim`) displacing a camera-centred grid.
 
 use std::sync::Arc;
 
@@ -12,41 +10,30 @@ use crate::ocean_spectrum::{
     self as spec, SeaState, Spectrum, CASCADES, PATCHES, SIZE, SLOPE_BINS,
 };
 
-/// The waves the CPU sums: the whole of the first cascade (`ocean_spectrum::SHARED_WAVES`).
 pub const MAX_WAVES: usize = spec::SHARED_WAVES;
 
-/// Wind speed ten metres up, m/s: the wind sea's height grows as its square. 6 m/s is the top
-/// of Beaufort 3 (a gentle breeze, scattered whitecaps).
+/// Ten metres up, m/s; 6 is the top of Beaufort 3 (a gentle breeze, scattered whitecaps).
 pub const WIND_SPEED: f32 = 6.0;
-/// How far the wind has blown over open water, metres: a short fetch makes a younger, shorter,
-/// lower sea; past about 80 km at 6 m/s the sea is fully developed.
+/// Metres; past about 80 km at 6 m/s the sea is fully developed.
 pub const FETCH: f32 = 50_000.0;
-/// The long swell from far off: its significant height (m), wavelength (m) and way off the
-/// wind's (radians).
+/// Metres, metres, radians off the wind's.
 pub const SWELL_HEIGHT: f32 = 0.4;
 pub const SWELL_WAVELENGTH: f32 = 120.0;
 pub const SWELL_ANGLE: f32 = 0.45;
-/// The choppy sideways shift (a Gerstner wave's steepness): sharper crests, flatter troughs.
+/// A Gerstner wave's steepness: sharper crests, flatter troughs.
 pub const CHOPPINESS: f32 = 0.8;
-/// How much foam shows where the surface folds (0…1).
 pub const FOAM: f32 = 0.7;
-/// The surface foams where its Jacobian (how much the choppy shift squeezes it) falls under
-/// `FOAM_BELOW`, whole `FOAM_WIDTH` under that; foam left behind fades to about a third in
-/// `FOAM_FADE` seconds of the sea's clock.
+/// Foam where the Jacobian falls under `FOAM_BELOW`; it fades to a third in `FOAM_FADE` s.
 pub const FOAM_BELOW: f32 = 0.82;
 pub const FOAM_WIDTH: f32 = 0.25;
 pub const FOAM_FADE: f32 = 3.0;
-/// How strongly a thin crest glows with the light through it (HDRP's scattering colour).
+/// HDRP's scattering colour's strength: thin crests glow with the light through them.
 pub const SCATTERING: f32 = 1.0;
-/// The seed the waves are drawn from.
 pub const SEED: u32 = 1912;
 
-/// The most foam patches drawn at once; more are left out.
 pub const MAX_FOAM_PATCHES: usize = 32;
 
-/// A patch of foam riding the sea: a rectangle round `middle` (world x, z), `size.y` long along
-/// unit `along` and `size.x` across, its surface and deep foam `surface` and `deep` strong
-/// (0…1). Its corners are rounded and its rim wanders with the water, fading in.
+/// `size.y` long along unit `along`, `size.x` across, round `middle` (world x, z).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FoamPatch {
     pub middle: Vec2,
@@ -56,13 +43,10 @@ pub struct FoamPatch {
     pub deep: f32,
 }
 
-/// The most dry boxes at once; more are left out. With none given, `LAYER_NO_SEA` alone holds
-/// the sea off wherever it is the nearest surface.
+/// With none given, `LAYER_NO_SEA` alone holds the sea off wherever it is the nearest surface.
 pub const MAX_DRY_BOXES: usize = 16;
 
-/// A box the sea may be held off in (ADR 0017, 0066): where the nearest surface is on
-/// `LAYER_NO_SEA`, the sea is left out only within one of the boxes given. `to_local`: world to
-/// box, middle at origin; `half`: half-extents.
+/// ADR 0017, 0066: under `LAYER_NO_SEA` the sea is left out only within one of these.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DryBox {
     pub to_local: Mat4,
@@ -83,33 +67,31 @@ pub(crate) struct PatchU {
     size_strength: [f32; 4],
 }
 
-/// How the sea looks. Purely visual: the match's water levels come from the sim.
+/// Purely visual: the match's water levels come from the sim.
 #[derive(Clone, Debug)]
 pub struct OceanSettings {
     pub sea_level: f32,
-    /// Direction the wind blows towards, in XZ.
+    /// Toward which the wind blows, in XZ.
     pub wind_dir: Vec2,
-    /// Wind speed ten metres up, m/s.
+    /// Ten metres up, m/s.
     pub wind_speed: f32,
-    /// How far the wind has blown over open water, metres.
+    /// Metres.
     pub fetch: f32,
-    /// The long swell's significant height (m), wavelength (m) and way off the wind's (rad).
+    /// Metres, metres, radians off the wind's.
     pub swell_height: f32,
     pub swell_wavelength: f32,
     pub swell_angle: f32,
-    /// The choppy sideways shift: 0 none, 1 the first cascade's crests about to fold.
+    /// 0 none, 1 the first cascade's crests about to fold.
     pub choppiness: f32,
-    /// The seed the waves are drawn from: the same seed, the same sea.
     pub seed: u32,
     pub deep_color: Vec3,
     pub scatter_color: Vec3,
-    /// How strongly thin crests glow with the light through them.
     pub scattering: f32,
-    /// How much foam shows where the surface folds (0…1).
+    /// 0…1.
     pub foam: f32,
-    /// Roughness of the ripples finer than the finest cascade (a few centimetres).
+    /// Of the ripples finer than the finest cascade (a few centimetres).
     pub roughness: f32,
-    /// Wave height fades out between these distances from the camera (anti-aliasing).
+    /// Metres from the camera wave height fades out over (anti-aliasing).
     pub fade_start: f32,
     pub fade_end: f32,
 }
@@ -142,7 +124,7 @@ impl Default for OceanSettings {
 pub(crate) struct OceanU {
     /// Per cascade: its patch (m), its texel (m), 1 / its patch, 0.
     cascades: [[f32; 4]; CASCADES],
-    /// The slope variance of every wave shorter than `SLOPE_LONGEST / √2^j`, four a vec4.
+    /// `Spectrum::slope_table`, four a vec4.
     slopes: [[f32; 4]; SLOPE_BINS / 4],
     /// xy the way the wind blows, z the sea's significant height, w the scattering's strength.
     wind: [f32; 4],
@@ -150,15 +132,12 @@ pub(crate) struct OceanU {
     shallow: [f32; 4],
     params: [f32; 4],
     patches: [PatchU; MAX_FOAM_PATCHES],
-    /// x: how many patches.
     patch_count: [f32; 4],
     dry_boxes: [DryBoxU; MAX_DRY_BOXES],
-    /// x: how many dry boxes.
     dry_box_count: [f32; 4],
 }
 
-/// One wave of the first cascade, as the CPU sums it: height `amplitude · sin(k dir·x − omega
-/// t + phase)`, shifted sideways `steepness · amplitude · dir · cos(…)` (a Gerstner wave).
+/// Gerstner: shifted sideways `steepness · amplitude · dir · cos(…)` beside its height.
 #[derive(Clone, Copy, Debug)]
 pub struct Wave {
     pub dir: Vec2,
@@ -170,7 +149,6 @@ pub struct Wave {
 }
 
 impl OceanSettings {
-    /// What makes the waves.
     pub fn sea_state(&self) -> SeaState {
         SeaState {
             wind_dir: self.wind_dir,
@@ -183,14 +161,11 @@ impl OceanSettings {
         }
     }
 
-    /// The sea's spectrum, made once for these settings and kept.
     pub fn spectrum(&self) -> Arc<Spectrum> {
         spec::spectrum(&self.sea_state())
     }
 
-    /// The first cascade's waves, largest first: every wave the GPU draws longer than about
-    /// 6 m, exactly. What they leave out (the two shorter cascades) stands
-    /// `Spectrum::unshared_rms` high, about 4.7 cm by default.
+    /// Every wave the GPU draws over ~6 m, exactly; the rest is `Spectrum::unshared_rms`.
     pub fn waves(&self) -> Vec<Wave> {
         self.spectrum()
             .shared
@@ -206,8 +181,7 @@ impl OceanSettings {
             .collect()
     }
 
-    /// Height of the visual sea at `xz` and time `t` (approximate: the first cascade alone,
-    /// without its sideways shift), for floating cameras and spray.
+    /// Approximate: the first cascade alone, without its sideways shift.
     pub fn height_at(&self, xz: Vec2, t: f32) -> f32 {
         self.sea_level
             + self
@@ -272,7 +246,7 @@ impl OceanSettings {
     }
 }
 
-/// A polar grid round the origin: dense near the centre, rings growing geometrically to `radius`.
+/// Dense near the centre, rings growing geometrically to `radius`.
 pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>) {
     let mut radii = vec![0.0f32];
     let mut r = 0.25f32;
@@ -290,7 +264,6 @@ pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>
         }
     }
     let mut idx = Vec::new();
-    // Centre fan.
     for s in 0..segments {
         let a = 1 + s;
         let b = 1 + (s + 1) % segments;
@@ -308,12 +281,9 @@ pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>
     (verts, idx)
 }
 
-/// How far the sea's grid reaches, metres: far enough that the sky shows under its rim for
-/// less than a pixel from any height the eye goes to (the horizon is blended into the sky in
-/// the shader, `HORIZON_BLEND`).
+/// Metres: the sky shows under its rim for under a pixel from any height the eye goes to.
 const GRID_RADIUS: f32 = 100_000.0;
 
-/// The sea's GPU side: its sum (`OceanSim`), pipeline, grid and uniform.
 pub(crate) struct OceanGpu {
     sim: OceanSim,
     pipeline: wgpu::RenderPipeline,
@@ -327,8 +297,7 @@ pub(crate) struct OceanGpu {
 }
 
 impl OceanGpu {
-    /// `scene_depth` is the prepass depth's copy (`Targets::scene_depth_view`): what stands
-    /// behind the sea, for the foam where it meets her.
+    /// `scene_depth` is the prepass depth's copy, for the foam where the sea meets her.
     pub fn new(
         device: &wgpu::Device,
         frame_layout: &wgpu::BindGroupLayout,
@@ -378,8 +347,7 @@ impl OceanGpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        // The cascades tile: repeat. Their mips are chosen in the shader, by the pixel's (or
-        // the grid cell's) reach on the water.
+        // The cascades tile; the shader picks their mips by the pixel's reach on the water.
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("ocean cascades"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -463,8 +431,6 @@ impl OceanGpu {
         }
     }
 
-    /// The sea's settings and what lies on it, for the frame (and its spectrum, uploaded when
-    /// the waves' settings changed).
     pub fn write(
         &self,
         queue: &wgpu::Queue,
@@ -481,8 +447,7 @@ impl OceanGpu {
             .prepare(queue, settings.spectrum(), settings.strengths());
     }
 
-    /// Records the waves' sum at `time` of the sea's clock: once a frame, before the sea is
-    /// drawn.
+    /// Once a frame, before the sea is drawn.
     pub fn simulate(
         &self,
         queue: &wgpu::Queue,
@@ -534,7 +499,6 @@ impl OceanGpu {
         })
     }
 
-    /// Rebind the sea mask and the prepass depth's copy after the screen targets were rebuilt.
     pub fn set_targets(
         &mut self,
         device: &wgpu::Device,
@@ -552,7 +516,7 @@ impl OceanGpu {
         );
     }
 
-    /// The cascades' displacement, every mip (the frame's binding 35, ADR 0048).
+    /// Every mip; the frame's binding 35 (ADR 0048).
     pub fn disp_view(&self) -> &wgpu::TextureView {
         &self.sim.disp_view
     }
@@ -578,7 +542,7 @@ mod tests {
 
     #[test]
     fn the_shared_waves_never_loop() {
-        // The first cascade alone never folds over: the sum of its steepnesses stays under 1.
+        // Never folds over while the sum of its steepnesses stays under 1.
         let o = OceanSettings::default();
         let sum: f32 = o
             .waves()
@@ -602,7 +566,6 @@ mod tests {
             .map(|w| w.amplitude * (w.k * w.dir.dot(at) - w.omega * 9.0 + w.phase).sin())
             .sum();
         assert!((o.height_at(at, 9.0) - 0.3 - sum).abs() < 1e-5);
-        // A calm-to-moderate sea: its waves a few tens of centimetres high.
         assert!(waves[0].amplitude > 0.03 && waves[0].amplitude < 0.5);
     }
 
@@ -618,8 +581,6 @@ mod tests {
         assert_eq!(u.wind[2], s.significant_height);
     }
 
-    /// The sea's uniform as ocean.wgsl lays out its `Ocean` (naga's layout, the module put
-    /// together as the renderer does) and as the renderer writes it.
     #[test]
     fn the_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;
@@ -655,7 +616,6 @@ mod tests {
             assert_eq!(m.name.as_deref(), Some(name));
             assert_eq!(m.offset as usize, offset, "{name}");
         }
-        // The shader's sizes are the spectrum's.
         assert!(src.contains(&format!("const CASCADE_SIZE: f32 = {}.0;", SIZE)));
         assert!(src.contains(&format!(
             "const SLOPE_LONGEST: f32 = {:.1};",

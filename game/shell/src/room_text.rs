@@ -1,6 +1,4 @@
-//! What a room on a server says while its players wait (the Unity game's RoomText): what it
-//! waits for under its code, a quick game's count down, and the seats' names once its match is
-//! on, from its roster (`net::RoomRoster`) alone, in the language in use.
+//! What a room on a server says while its players wait, from its roster (the Unity RoomText).
 
 use drawing::dusk;
 use net::room_choices::{RoomChoices, TIMES};
@@ -10,15 +8,11 @@ use sim::ticks::Ticks;
 use crate::language::Language;
 use crate::menu_text;
 
-/// The title over a room's match as chosen.
 pub const MATCH: &str = "The match";
-/// The words of the line saying the sinking's pace, and the bonuses, for a room's choices.
 pub const STEADY: &str = "Steady sinking";
-/// See [`STEADY`].
 pub const NO_BONUSES: &str = "No bonuses";
 
-/// When a roster's waiting quick game starts, in milliseconds on the clock that heard the
-/// roster at heard_ms; -1 for a room that starts nothing on its own, or whose match is on.
+/// On the clock that heard the roster at `heard_ms`; -1 where nothing starts on its own.
 pub fn quick_ends_ms(roster: Option<&RoomRoster>, heard_ms: i64) -> i64 {
     match roster {
         Some(roster) if roster.quick && !roster.playing => {
@@ -29,7 +23,6 @@ pub fn quick_ends_ms(roster: Option<&RoomRoster>, heard_ms: i64) -> i64 {
     }
 }
 
-/// The whole seconds from now to an end, none once it has passed.
 pub fn seconds_until(ends_ms: i64, now_ms: i64) -> i32 {
     let left = ends_ms - now_ms;
     if left <= 0 {
@@ -39,9 +32,7 @@ pub fn seconds_until(ends_ms: i64, now_ms: i64) -> i32 {
     }
 }
 
-/// What the room waits for: ended when the match it shows as on is the one this player just
-/// saw end, begun when it is this player's next, being made; a quick game's seconds left, or -1
-/// for none.
+/// `ended`: the match shown as on is the one this player just saw end; `seconds_left` -1 for none.
 pub fn status(
     roster: &RoomRoster,
     ended: bool,
@@ -79,14 +70,11 @@ pub fn status(
     said
 }
 
-/// The count of the room's seats held by players, as its list heads it.
 pub fn aboard(players: i32, seats: i32, lang: &Language) -> String {
     crate::f!(lang, "Aboard · %d of %d", players, seats)
 }
 
-/// Every seat's name as the room listed its players who play (seat order, a watcher never a
-/// seat): this player's "You", the seats nobody holds as their bots (OnlineSession.SeatNames).
-/// Every name but those is another player's typing, never translated.
+/// Other players' names are their typing, never translated (OnlineSession.SeatNames).
 pub fn seat_names(lang: &Language, seats: i32, seat: i32, players: &[String]) -> Vec<String> {
     (0..seats.max(0))
         .map(|each| {
@@ -102,8 +90,7 @@ pub fn seat_names(lang: &Language, seats: i32, seat: i32, players: &[String]) ->
         .collect()
 }
 
-/// A room's match as it is chosen, a line a choice (its name, what it is), in the language:
-/// the ship, her scenario where one is chosen, the seats, the bots, the time of day, the rules.
+/// A line a choice: its name, what it is.
 pub fn choices(choices: &RoomChoices, lang: &Language) -> Vec<(String, String)> {
     let mut lines = vec![(lang.t("Ship"), menu_text::shown(lang, &choices.ship))];
     if !choices.scenario.is_empty() {

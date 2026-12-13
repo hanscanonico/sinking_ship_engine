@@ -1,5 +1,4 @@
-//! The sinking package's part of C#'s `TestData` (and the Godot tests' SimFixtures): the
-//! data, fixtures, scenarios, hits and configs its tests load anew.
+//! The sinking package's part of C#'s `TestData` (and the Godot tests' SimFixtures).
 
 #![allow(dead_code, reason = "each test takes its own part of what they share")]
 
@@ -16,25 +15,22 @@ use sim::{BrawlRules, Fleet, MatchConfig, MatchRules, PropKinds, ShipLayout, Sin
 use sim::{IndexRules, Rect2, SeedStreams, SinkKeyframe, SinkScenario, SinkSchedule, Surfaces};
 use sim::{Vec2, Vec3};
 
-/// The Data folder, as a path the loaders take.
 pub fn root() -> String {
     super::data_root().to_string_lossy().into_owned()
 }
 
-/// The Godot tests' fixtures (C#'s `sim/Core.Tests/Fixtures`): `tests/fixtures`.
+/// The Godot tests' fixtures (C#'s `sim/Core.Tests/Fixtures`).
 pub fn fixture_root() -> PathBuf {
     super::manifest_dir().join("tests/fixtures")
 }
 
-/// A fixture hit (tests/fixtures/sinking/hits/NAME), loaded anew.
 pub fn hit(name: &str) -> IcebergHit {
     let file = format!("sinking/hits/{name}.json");
     let value = DataFiles::new(fixture_root()).file(&file).expect(&file);
     SinkingLoaders::read_iceberg_hit(&value, &file).unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// SimFixtures.explicit_hit: the explicit hit on the steamer's side from one x to another
-/// along her, a depth under her waterline, a width as one even slit, biting in.
+/// SimFixtures.explicit_hit: `depth` under her waterline, `width` one even slit.
 pub fn explicit_hit(
     side: i32,
     from: f64,
@@ -55,7 +51,6 @@ pub fn explicit_hit(
     }
 }
 
-/// A fixture scenario (tests/fixtures/sinking/NAME), loaded anew.
 pub fn fixture_scenario(name: &str) -> SinkScenario {
     let file = format!("sinking/{name}.json");
     let files = DataFiles::new(fixture_root());
@@ -64,7 +59,7 @@ pub fn fixture_scenario(name: &str) -> SinkScenario {
         .unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// The fleet of the Data folder, its test-only ships the fixtures'.
+/// Its test-only ships the fixtures'.
 pub fn fleet() -> Fleet {
     Fleet::new(
         &root(),
@@ -72,7 +67,6 @@ pub fn fleet() -> Fleet {
     )
 }
 
-/// A test-only ship's layout (tests/fixtures/ships/NAME), whole and loaded anew.
 pub fn fixture_layout(name: &str) -> ShipLayout {
     let file = format!("ships/{name}.json");
     let value = DataFiles::new(fixture_root()).file(&file).expect(&file);
@@ -83,7 +77,6 @@ pub fn fixture_layout(name: &str) -> ShipLayout {
     layout
 }
 
-/// A ship's layout, whole and loaded anew, her props handed the kinds of the Data folder.
 pub fn layout(name: &str) -> ShipLayout {
     let file = format!("ships/{name}.json");
     let value = DataFiles::new(root()).file(&file).expect(&file);
@@ -94,12 +87,10 @@ pub fn layout(name: &str) -> ShipLayout {
     layout
 }
 
-/// The brawl's rules as the Data folder has them, loaded anew.
 pub fn rules() -> BrawlRules {
     BrawlRules::load_default(&root()).unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// A sinking scenario, loaded anew, by its file's name under Data/sinking.
 pub fn scenario(name: &str) -> SinkScenario {
     let file = format!("sinking/{name}.json");
     let files = DataFiles::new(root());
@@ -108,7 +99,6 @@ pub fn scenario(name: &str) -> SinkScenario {
         .unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// A sinking scenario's hit bands, loaded anew.
 pub fn bands(scenario: &str) -> HitBands {
     let file = format!("sinking/{scenario}.json");
     let value = DataFiles::new(root()).file(&file).expect(&file);
@@ -117,18 +107,16 @@ pub fn bands(scenario: &str) -> HitBands {
         .unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// The sea's constants, loaded anew.
 pub fn sea() -> SeaPhysics {
     SeaPhysics::load_default(&root()).unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// The match rules of a file under Data/match, loaded anew.
 pub fn match_rules(name: &str) -> MatchRules {
     MatchRules::load(&root(), &format!("match/{name}.json"))
         .unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// SimFixtures.scenario: a scenario from rows of at, sink, trim_deg, heel_deg.
+/// SimFixtures.scenario: rows of at, sink, trim_deg, heel_deg.
 pub fn scenario_of(rows: &[[f64; 4]], starts_at: f64) -> SinkScenario {
     SinkScenario {
         starts_at,
@@ -146,8 +134,7 @@ pub fn scenario_of(rows: &[[f64; 4]], starts_at: f64) -> SinkScenario {
     }
 }
 
-/// SimFixtures.calm: a ship that never moves — held so for sims::HELD seconds, so a match on her
-/// plays on with one seat left (every match is played for survival, ADR 0056).
+/// SimFixtures.calm, held for sims::HELD s so a match plays on with one seat left (ADR 0056).
 pub fn calm() -> SinkScenario {
     scenario_of(
         &[[0.0, 0.0, 0.0, 0.0], [super::sims::HELD, 0.0, 0.0, 0.0]],
@@ -155,8 +142,7 @@ pub fn calm() -> SinkScenario {
     )
 }
 
-/// SimFixtures.lurch: a lurch at some seconds swinging the heel by so many degrees and back
-/// over a duration, telegraphed a warning ahead, unjittered (C# defaults 3 s and 1 s).
+/// SimFixtures.lurch, unjittered (C# defaults: duration 3 s, warning 1 s).
 pub fn lurch(at: f64, heel_deg: f64, duration: f64, warning: f64) -> SinkEvent {
     SinkEvent {
         kind: EventKind::Lurch,
@@ -168,8 +154,7 @@ pub fn lurch(at: f64, heel_deg: f64, duration: f64, warning: f64) -> SinkEvent {
     }
 }
 
-/// SimFixtures.collapse: the platforms called a name collapsing at some seconds, telegraphed
-/// a warning ahead, unjittered (C#'s default warning 3 s).
+/// SimFixtures.collapse, unjittered (C#'s default warning 3 s).
 pub fn collapse(at: f64, platform: &str, warning: f64) -> SinkEvent {
     SinkEvent {
         kind: EventKind::Collapse,
@@ -180,14 +165,13 @@ pub fn collapse(at: f64, platform: &str, warning: f64) -> SinkEvent {
     }
 }
 
-/// SimFixtures.with_events: a scenario with some events.
+/// SimFixtures.with_events.
 pub fn with_events(mut scenario: SinkScenario, events: Vec<SinkEvent>) -> SinkScenario {
     scenario.events = events;
     scenario
 }
 
-/// SimFixtures.config: a match on the flat deck, or on a layout when one is given, on a calm
-/// sea unless a sinking is.
+/// SimFixtures.config: the flat deck and a calm sea unless given.
 pub fn config(
     seats: i32,
     sinking: Option<SinkScenario>,
@@ -205,9 +189,7 @@ pub fn config(
     )
 }
 
-/// A scenario held at its last keyframe for sims::HELD seconds, so a match of one on a fixture is
-/// not over before what the test plays has happened (ADR 0056). One the physics sinks is left as
-/// it is.
+/// Held at its last keyframe for sims::HELD s, so a match of one plays on (ADR 0056).
 pub fn held(mut scenario: SinkScenario) -> SinkScenario {
     if scenario.is_physical() {
         return scenario;
@@ -224,13 +206,11 @@ pub fn held(mut scenario: SinkScenario) -> SinkScenario {
     scenario
 }
 
-/// The spatial indexes' cells as the Data folder has them.
 pub fn grid() -> Arc<IndexRules> {
     Arc::new(IndexRules::load_default(&root()).unwrap_or_else(|error| panic!("{error}")))
 }
 
-/// SimFixtures.match_hit: the steamer's match hit on a seed in her open sea, as the must-sink
-/// rule chooses it; worked out once per seed for every test of the binary.
+/// SimFixtures.match_hit: the steamer's, worked out once per seed for the whole binary.
 pub fn match_hit(seed: i64) -> Arc<Choice> {
     static MATCH_HITS: OnceLock<Mutex<IndexMap<i64, Arc<Choice>>>> = OnceLock::new();
     let hits = MATCH_HITS.get_or_init(|| Mutex::new(IndexMap::new()));
@@ -245,9 +225,7 @@ pub fn match_hit(seed: i64) -> Arc<Choice> {
     }))
 }
 
-/// TestData.MatchSchedule: a layout's schedule as a match builds it — on her structure, the
-/// Data folder's sea, a choice when given, her funnels' falls placed — calm unless a sinking
-/// is (C#'s default seed is 1).
+/// TestData.MatchSchedule: as a match builds it, falls placed (C#'s default seed is 1).
 pub fn match_schedule(
     layout: &Arc<ShipLayout>,
     sinking: Option<SinkScenario>,
@@ -267,7 +245,7 @@ pub fn match_schedule(
     schedule
 }
 
-/// SimFixtures.platform_named: the index of a layout's platform by its name.
+/// SimFixtures.platform_named.
 pub fn platform_named(layout: &ShipLayout, platform_name: &str) -> i32 {
     layout
         .platforms
@@ -276,8 +254,7 @@ pub fn platform_named(layout: &ShipLayout, platform_name: &str) -> i32 {
         .map_or(Surfaces::NONE, |index| index as i32)
 }
 
-/// TestData.SurfacePoints: the corners of every surface of a layout — each platform's and
-/// blocker's top, each ramp's end edges — at their heights.
+/// TestData.SurfacePoints: platforms' and blockers' top corners, ramps' end edges.
 pub fn surface_points(layout: &ShipLayout) -> Vec<Vec3> {
     let mut feet = Vec::new();
     let mut heights = Vec::new();
@@ -320,8 +297,7 @@ pub fn surface_points(layout: &ShipLayout) -> Vec<Vec3> {
     points
 }
 
-/// TestData.WeakChoice: the weak hull's (steamer_weak) match hit on a pinned seed in her open
-/// sea, as the must-sink rule chooses it; worked out once per seed for every test of the binary.
+/// TestData.WeakChoice: steamer_weak's, worked out once per seed for the whole binary.
 pub fn weak_choice(seed_name: &str) -> Arc<Choice> {
     static WEAK_CHOICES: OnceLock<Mutex<IndexMap<String, Arc<Choice>>>> = OnceLock::new();
     let choices = WEAK_CHOICES.get_or_init(|| Mutex::new(IndexMap::new()));
@@ -338,9 +314,7 @@ pub fn weak_choice(seed_name: &str) -> Arc<Choice> {
     }))
 }
 
-/// TestData.BreakingSchedule (SimFixtures.breaking's schedule): the weak hull's match on her
-/// pinned breaks_in_two seed, which parts her in two, as a MatchConfig of hers has its schedule
-/// — over a layout of hers.
+/// TestData.BreakingSchedule: steamer_weak on her breaks_in_two seed, which parts her.
 pub fn breaking_schedule(layout: &Arc<ShipLayout>) -> SinkSchedule {
     let scenario = fleet()
         .scenario("steamer_weak")
@@ -354,7 +328,6 @@ pub fn breaking_schedule(layout: &Arc<ShipLayout>) -> SinkSchedule {
     )
 }
 
-/// The weak hull's layout, as the fleet has it.
 pub fn weak() -> ShipLayout {
     fleet()
         .layout("steamer_weak")
@@ -362,8 +335,7 @@ pub fn weak() -> ShipLayout {
         .expect("the weak hull")
 }
 
-/// TestData.Bake (SimFixtures.bake): the bake of an explicit hit on the steamer, its width
-/// scaled.
+/// TestData.Bake (SimFixtures.bake).
 pub fn bake(hit: &IcebergHit, scale: f64) -> sim::sinking::SinkTimeline {
     let mut struck = hit.clone();
     struck.width = hit.width * scale;
@@ -379,7 +351,7 @@ pub fn bake(hit: &IcebergHit, scale: f64) -> sim::sinking::SinkTimeline {
     sim::sinking::SinkTimeline::bake(sim::shared::Shared::new(stepper), &sea, scenario.bake_cap)
 }
 
-/// TestData.PinnedSeed: a pinned seed by its name (tests/fixtures/pinned_seeds.json).
+/// TestData.PinnedSeed.
 pub fn pinned_seed(name: &str) -> i64 {
     let file = "pinned_seeds.json";
     let value = DataFiles::new(fixture_root()).file(file).expect(file);
@@ -392,8 +364,7 @@ pub fn pinned_seed(name: &str) -> i64 {
         .unwrap_or_else(|| panic!("no pinned seed called {name}"))
 }
 
-/// Sims.Breaking: a match of the weak hull on her pinned breaks_in_two seed, which parts her in
-/// two (MatchConfig.FromRules on steamer_weak), with no countdown.
+/// Sims.Breaking: steamer_weak on her breaks_in_two seed, with no countdown.
 pub fn breaking(seats: i32, bonus_rules: Option<Arc<sim::BonusRules>>) -> MatchConfig {
     let rules = Arc::new(match_rules("default"));
     let mut made = MatchConfig::from_rules(
@@ -408,8 +379,7 @@ pub fn breaking(seats: i32, bonus_rules: Option<Arc<sim::BonusRules>>) -> MatchC
     made
 }
 
-/// TestData.AfterParting: the tick some seconds after a schedule's hull first parts; -1 when it
-/// never does.
+/// TestData.AfterParting: -1 when she never parts.
 pub fn after_parting(schedule: &sim::SinkSchedule, seconds: f64) -> i32 {
     let timeline = schedule.timeline().expect("a physical sinking");
     for happened in &timeline.events {

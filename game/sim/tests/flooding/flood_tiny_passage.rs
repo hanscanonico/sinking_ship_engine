@@ -1,6 +1,4 @@
-//! A tiny cell open at both ends between two big rooms, one filling from the sea: water runs on
-//! through it, and on the steps the sweep reaches the way out first it must not stand metres past
-//! its box (the Titanic's tunnel 5 on seed 3).
+//! A tiny cell between two big rooms once stood metres past its box (Titanic's tunnel 5, seed 3).
 
 use std::sync::Arc;
 
@@ -10,15 +8,14 @@ use crate::flood_tiny_cell::gash;
 use sim::sinking::{FloodState, HitDamage, SeaPhysics, SinkStepper};
 use sim::{SimMath, Vec3};
 
-/// The filling room's water at the start: its surface 1.9 m over its floor.
+/// In m³: its surface 1.9 m over its floor.
 const FULL_START: f64 = 700.0;
 const STEPS: i32 = 60;
 
-/// How much past its box the tiny cell may go: the slip of its solve, in m³.
+/// The slip of its solve, in m³.
 const OVER: f64 = 0.2;
 
-/// The room filling, 14 × 10 × 26 m, its floor 8 m under the barge's sea, holed to the sea low
-/// in its side; the tiny cell abaft it, 2.6 × 2.44 × 1.9 m; the dry room abaft that.
+/// From fore to aft: the room filling, the tiny cell, the dry room.
 const FULL_LOW: Vec3 = Vec3::new(0.0, -8.0, -13.0);
 const FULL_HIGH: Vec3 = Vec3::new(14.0, 2.0, 13.0);
 const TINY_LOW: Vec3 = Vec3::new(-2.6, -8.0, 0.0);
@@ -74,8 +71,7 @@ fn water_running_through_a_tiny_cell_is_conserved() {
     );
 }
 
-/// With twice, a second tiny cell abaft the first, the dry room abaft that: the sweep turned
-/// round reaches both ways out before either way in.
+/// Twice: the sweep turned round reaches both ways out before either way in.
 fn stepper(twice: bool) -> SinkStepper {
     let mut barge = BoxBarge::new(1000.0, 1000.0, 40.0, 20.0, 10.0);
     barge.section_length = 100.0;

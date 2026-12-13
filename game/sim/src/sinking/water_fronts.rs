@@ -1,6 +1,4 @@
-//! Where a cell's first water has run to: a thin gravity current from each opening, its front
-//! at u = FrÂ·âˆš(gÂ·h) (Huppert & Simpson 1980), until it covers the cell's floor. A pure function
-//! of the timeline, made lazily once a schedule, never in a snapshot; points are ship x/z.
+//! A gravity current from each opening, u = Fr·√(g·h) (Huppert & Simpson 1980); ship x/z.
 
 use crate::currents::Currents;
 use crate::ship_pose::ShipPose;
@@ -13,7 +11,7 @@ use crate::vec2i::Vec2i;
 use crate::vec4::Vec4;
 use std::sync::Arc;
 
-/// What a front needs to run (Spread), with its pull Fr^(2/3)·g^(1/3).
+/// `pull`: Fr^(2/3)·g^(1/3).
 #[derive(Clone, Debug)]
 struct Spreading {
     pub rect: Vec4,
@@ -25,7 +23,7 @@ struct Spreading {
     pub pull: f64,
 }
 
-/// A front's samples (Run): when it covers the floor, infinity for never.
+/// `done`: when it covers the floor, infinity for never.
 #[derive(Clone, Debug)]
 struct Ran {
     pub times: Vec<f64>,
@@ -33,35 +31,31 @@ struct Ran {
     pub done: f64,
 }
 
-/// Where each cell's first water has run to, per opening's front, under the timeline.
+/// A pure function of the timeline, made lazily once a schedule, never in a snapshot.
 #[derive(Clone, Debug)]
 pub struct WaterFronts {
-    /// Per cell: its first front and how many it has, when the first starts and when one covers its floor — infinity for never — in physics seconds after the hit.
+    /// Per cell; times in physics seconds after the hit, infinity for never.
     first: Vec<i32>,
     count: Vec<i32>,
     starts: Vec<f64>,
     dones: Vec<f64>,
-    /// The cells with fronts, ascending.
     spreading: Vec<i32>,
-    /// Per front: the x/z rectangle it runs out from (low x, low z, high x, high z), and its samples' span in _times and _reaches: from _from[front] to _from[front + 1].
+    /// Per front (low x, low z, high x, high z); samples from[front] to from[front + 1].
     rects: Vec<Vec4>,
     from: Vec<i32>,
     times: Vec<f64>,
     reaches: Vec<f64>,
-    /// Per front, its cell.
     cells: Vec<i32>,
 }
 
 impl WaterFronts {
-    /// How far a front moves between two samples of its reach at most, in metres: its reach between samples is read linearly.
+    /// Metres a front moves between samples at most: reach is read linearly between them.
     pub const STEP: f64 = 0.25;
 
-    /// The least time a sample spans, in physics seconds.
+    /// Physics seconds.
     pub const SHORTEST: f64 = 1.0 / 120.0;
 
-    /// The fronts of a timeline's cells through its openings, spreading at a Froude number under
-    /// a gravity; cells wet at the hit (1 per cell) have none. `rises`, per kept state, is the
-    /// world height a cell's head stands over; none is 0 throughout.
+    /// Cells wet at the hit (1) have none; `rises`, per kept state, the height a head stands over.
     #[expect(
         clippy::too_many_arguments,
         reason = "the C# constructor's parameters one to one"
@@ -106,7 +100,6 @@ impl WaterFronts {
             rises,
         };
 
-        // Per cell, the fronts found for it: rect and samples each, in passage order.
         let mut found: Vec<Vec<(Vec4, Ran)>> = vec![Vec::new(); cell_count];
         for each in &joined {
             for side in 0..2 {
@@ -148,24 +141,23 @@ impl WaterFronts {
         fronts
     }
 
-    /// How far x/z lies from a rectangle (low x, low z, high x, high z).
+    /// `rect`: low x, low z, high x, high z.
     pub fn apart(rect: Vec4, x: f64, z: f64) -> f64 {
         let dx = SimMath::max(SimMath::max(rect.x - x, x - rect.z), 0.0);
         let dz = SimMath::max(SimMath::max(rect.y - z, z - rect.w), 0.0);
         SimMath::sqrt((dx * dx) + (dz * dz))
     }
 
-    /// Whether no cell has a front.
     pub fn is_empty(&self) -> bool {
         self.spreading.is_empty()
     }
 
-    /// The cells with fronts, ascending.
+    /// Ascending.
     pub fn spreading_cells(&self) -> &[i32] {
         &self.spreading
     }
 
-    /// Leaves a cell without fronts: one already holding water as its first front starts — from a leak or a deck's gaps, which start none — is wet everywhere, as before.
+    /// For a cell already wet (leak, deck gaps: no front) as its first front starts: wet all over.
     pub fn drop(&mut self, cell: i32) {
         self.count[cell as usize] = 0;
         self.starts[cell as usize] = f64::INFINITY;
@@ -178,7 +170,7 @@ impl WaterFronts {
         self.spreading.remove(at);
     }
 
-    /// Sets on a pose where the fronts stand so many seconds after the hit (ShipPose.Spreading, ShipPose.Reaches): nothing where no cell is spreading then.
+    /// Sets ShipPose.Spreading and Reaches; nothing where no cell is spreading then.
     pub fn pose(self: &Arc<Self>, pose: &mut ShipPose, seconds: f64) {
         for &cell in &self.spreading {
             let at = cell as usize;
@@ -200,7 +192,7 @@ impl WaterFronts {
         }
     }
 
-    /// How far a front has run so many seconds after the hit: -1 before it starts.
+    /// -1 before it starts.
     pub fn reach_of(&self, front: i32, seconds: f64) -> f64 {
         let mut low = self.from[front as usize] as usize;
         let mut high = self.from[front as usize + 1] as usize - 1;
@@ -230,12 +222,11 @@ impl WaterFronts {
         SimMath::lerp(self.reaches[low], self.reaches[high], weight)
     }
 
-    /// Whether ship x/z of a cell is inside one of its fronts, standing at the reaches (ShipPose.Reaches).
     pub fn within(&self, cell: i32, x: f64, z: f64, reaches: &[f64]) -> bool {
         self.margin(cell, x, z, reaches) >= 0.0
     }
 
-    /// How far inside its nearest front ship x/z of a cell lies, standing at the reaches: below 0 beyond every one — what InnerWater's mask reads.
+    /// Below 0 beyond every front: what InnerWater's mask reads.
     pub fn margin(&self, cell: i32, x: f64, z: f64, reaches: &[f64]) -> f64 {
         let mut best = f64::NEG_INFINITY;
         let at = cell as usize;
@@ -249,18 +240,16 @@ impl WaterFronts {
         best
     }
 
-    /// A cell's fronts: their first number and how many.
+    /// First front and count.
     pub fn of_cell(&self, cell: i32) -> Vec2i {
         Vec2i::new(self.first[cell as usize], self.count[cell as usize])
     }
 
-    /// A front's rectangle (low x, low z, high x, high z).
     pub fn rect_of(&self, front: i32) -> Vec4 {
         self.rects[front as usize]
     }
 
-    /// When a cell's first front starts and when one covers its floor, in physics seconds after
-    /// the hit (infinity for never), each as the nearest f32, as the Godot game hands them out.
+    /// Start and cover, each as the nearest f32, as the Godot game hands them out.
     pub fn span_of(&self, cell: i32) -> Vec2 {
         Vec2::new(
             SimMath::round_to_single(self.starts[cell as usize]),
@@ -269,8 +258,7 @@ impl WaterFronts {
     }
 }
 
-/// What every front of a timeline spreads through: the timeline, her structure, each cell's
-/// place in the timeline's rows (`at`), and the rises per kept state (WaterFronts::new).
+/// `at`: each cell's place in the timeline's rows.
 #[derive(Clone, Copy)]
 struct Flooding<'a> {
     timeline: &'a SinkTimeline,
@@ -279,9 +267,7 @@ struct Flooding<'a> {
     rises: &'a [f64],
 }
 
-/// How a front would spread into a cell through an opening from the cell on its other side
-/// (-1, the sea): per stretch between kept states the flow into it, and the rect it starts
-/// from, its least and most width and the farthest the cell lets it run; none if nothing enters.
+/// `other` -1: the sea. None if nothing enters.
 fn spread(
     flooding: &Flooding<'_>,
     opening: &ShipOpening,
@@ -378,8 +364,6 @@ fn spread(
     })
 }
 
-/// Where a front runs to over the timeline: its reach at each of its samples, from the first
-/// stretch water comes in on, until it has run as far as the cell lets it.
 fn run(timeline: &SinkTimeline, spread: &Spreading) -> Ran {
     let mut ran = Ran {
         times: Vec::new(),
@@ -435,8 +419,7 @@ fn run(timeline: &SinkTimeline, spread: &Spreading) -> Ran {
     ran
 }
 
-/// How fast a front runs having run so far, under an inflow: a gravity current's, its width
-/// round the opening as far as it has come, never under the least or over the widest.
+/// Its width: round the opening as far as it has come, held within least and widest.
 fn speed(reach: f64, flow: f64, spread: &Spreading) -> f64 {
     let wide = SimMath::clamp(spread.round_it * reach, spread.least, spread.widest);
     spread.pull * SimMath::pow(flow / wide, 1.0 / 3.0)

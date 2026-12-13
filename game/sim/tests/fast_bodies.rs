@@ -1,5 +1,4 @@
-//! Bodies at speeds no limit bounds (ADR 0110): however fast a stack of Sprints or High jumps or
-//! a shove sends a body, it never ends up through a wall, a floor, a deck over it or a railing.
+//! Bodies at speeds no limit bounds never pass a wall, floor, deck or railing (ADR 0110).
 
 use crate::common;
 
@@ -22,7 +21,6 @@ fn frame(seat: i32, move_: Vec2, buttons: i32) -> InputFrame {
     sims::frame(seat, move_, buttons, f64::NAN)
 }
 
-/// The flat deck with one wall across it, x `at` to `at + thick`, z −3…3, 3 m high.
 fn walled(at: f64, thick: f64) -> ShipLayout {
     let mut layout = deck::layout("flat_deck");
     layout.blockers = vec![ShipBlocker {
@@ -34,7 +32,6 @@ fn walled(at: f64, thick: f64) -> ShipLayout {
     layout
 }
 
-/// A match on a layout, seat 0 holding `count` of a kind.
 fn stacked(kind: Arc<BonusKind>, count: usize, layout: ShipLayout) -> MatchSim {
     let rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(vec![kind]));
     let mut made = sims::bonus_sim(Some(rules), 1, Some(layout), None);
@@ -42,7 +39,7 @@ fn stacked(kind: Arc<BonusKind>, count: usize, layout: ShipLayout) -> MatchSim {
     made
 }
 
-/// Speeds from a walk to far past anything the rules give, metres a second.
+/// m/s, from a walk to far past anything the rules give.
 const SPEEDS: [f64; 12] = [
     5.0, 11.8, 12.0, 23.5, 24.0, 40.0, 75.0, 120.0, 233.0, 480.0, 1000.0, 3000.0,
 ];
@@ -106,7 +103,6 @@ fn twenty_high_jumps_never_put_a_head_through_a_deck_nor_feet_through_a_floor() 
         assert!(feet >= -2.6 - 1e-6, "feet through the floor: {feet}");
     }
 
-    // On the open deck: up some 13 m and back, onto the deck and not through it, running fore.
     let mut open = stacked(high, 20, deck::layout("flat_deck"));
     sims::place(&mut open, 0, Vec3::new(-12.0, 0.0, 0.0), 0.0);
     sims::step_frame(&mut open, frame(0, Vec2::RIGHT, InputFrame::JUMP), 1);
@@ -124,9 +120,7 @@ fn twenty_high_jumps_never_put_a_head_through_a_deck_nor_feet_through_a_floor() 
 
 #[test]
 fn a_fall_at_any_speed_lands_on_a_top_it_crosses() {
-    // A box 0.8 m high at x 4…14: thrown down at it on a slant that crosses its top over it,
-    // at metres a tick, a body lands on the top (and slides on at its speed), never passing
-    // into or through it.
+    // At metres a tick, on a slant that crosses the top over it.
     let mut layout = deck::layout("flat_deck");
     layout.blockers = vec![ShipBlocker {
         area: Rect2::new(Vec2::new(4.0, -2.0), Vec2::new(10.0, 4.0)),
@@ -166,16 +160,13 @@ fn a_fall_at_any_speed_lands_on_a_top_it_crosses() {
     }
 }
 
-/// The height of the deck a fall first lands on, of the events of a sim's ticks, at a point.
 fn first_landing(sim: &MatchSim, events: &[sim::sim_event::SimEvent], at: Vec3) -> Option<f64> {
     let landed = sims::of(events, EventKind::Landed);
     let first = landed.first()?;
     Some(sim.surfaces.borrow().height_at(first.surface, at))
 }
 
-/// Falls nearly straight down, a tenth of their speed sideways, at speeds from a long fall's
-/// to far past one, and how far over the top their feet start: a hair, and a third of a tick's
-/// drop. They are over the top as their feet cross it and past its edge a tick later.
+/// (speed, feet, inset): over the top as the feet cross it, past its edge a tick later.
 fn steep_falls(top: f64) -> Vec<(f64, f64, f64)> {
     let mut falls = Vec::new();
     for speed in [13.0, 15.0, 20.0, 30.0, 60.0, 120.0] {
@@ -190,8 +181,6 @@ fn steep_falls(top: f64) -> Vec<(f64, f64, f64)> {
 
 #[test]
 fn a_steep_fast_fall_lands_on_a_box_corner_it_crosses() {
-    // The box of the fall above, its corner at x 4, z 2: a body falling past it nearly
-    // straight down, outward over the corner, lands on its top, not on the deck beside it.
     let mut layout = deck::layout("flat_deck");
     layout.blockers = vec![ShipBlocker {
         area: Rect2::new(Vec2::new(4.0, -2.0), Vec2::new(10.0, 4.0)),
@@ -216,8 +205,6 @@ fn a_steep_fast_fall_lands_on_a_box_corner_it_crosses() {
 
 #[test]
 fn a_steep_fast_fall_lands_on_a_thin_decks_edge_it_crosses() {
-    // A deck 2 m over the flat one, its edge at x 0, open beneath: a body falling past the edge
-    // nearly straight down lands on it, never through it onto the deck below.
     let mut layout = deck::layout("flat_deck");
     let mut upper = layout.platforms[0].clone();
     upper.name = "upper".into();
@@ -244,8 +231,7 @@ fn a_steep_fast_fall_lands_on_a_thin_decks_edge_it_crosses() {
 
 #[test]
 fn a_knockback_at_fifteen_to_twenty_metres_a_second_never_passes_a_low_thin_wall() {
-    // A wall 10 cm thick and 0.8 m high at x 3: a body knocked at it, its feet a hair over its
-    // top and sinking, meets it once they are under it, and is never found past it.
+    // Its feet start a hair over the wall's top, sinking.
     let mut layout = walled(3.0, 0.1);
     layout.blockers[0].top = 0.8;
     for speed in [12.5, 15.0, 17.5, 20.0, 23.0] {
@@ -273,8 +259,6 @@ fn a_knockback_at_fifteen_to_twenty_metres_a_second_never_passes_a_low_thin_wall
 
 #[test]
 fn a_knockback_at_fifteen_to_twenty_metres_a_second_into_a_railing_tips_over_it() {
-    // A seat knocked at the flat deck's railing faster than a vault goes over it, into the air
-    // (Vaulted), never through it on its feet.
     for speed in [15.0, 17.5, 20.0] {
         let mut sim = sims::sim(1, None, Some(deck::layout("flat_deck")));
         sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 3.0), 0.0);

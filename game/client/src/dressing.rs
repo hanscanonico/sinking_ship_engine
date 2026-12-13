@@ -1,6 +1,4 @@
-//! Her drawing for a match's ship (`Dressing`), and what lives as long as a ship or seat count is
-//! shown (`Her`): built once for a ship and put aside while the menu shows another. Its CPU half
-//! (`Prepared`) is made on a thread of its own, the GPU half sewn on the window's once it is.
+//! Her drawing, built once a ship: CPU half on a thread, GPU half sewn on the window's.
 
 use crate::match_loop::Shown;
 use crate::{afloat, crash, daylight, deck_lamps, dry, far, fitted, kit, lamps, lit_panes};
@@ -12,8 +10,7 @@ use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 use std::sync::{Arc, OnceLock};
 
-/// Where her drawing stands this frame: her body's matrix, and each piece of her as her
-/// sinking has it between the two ticks shown; before a match, her whole on her waterline.
+/// Before a match, her whole on her waterline.
 pub struct Placed<'a> {
     pub ship: Mat4,
     pub sinking: Option<&'a sinking::SinkingView>,
@@ -22,7 +19,7 @@ pub struct Placed<'a> {
 }
 
 impl Placed<'_> {
-    /// The matrix of the piece of her a point so far along her lies on.
+    /// The piece `x` along her lies on.
     pub fn piece(&self, x: f32) -> Mat4 {
         match (self.sinking, self.game) {
             (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, self.alpha, x),
@@ -31,46 +28,35 @@ impl Placed<'_> {
     }
 }
 
-/// A ship's drawing as `Her::dress` builds it: her name, and what is drawn of her.
 #[derive(Default)]
 pub struct Dressing {
     pub ship: String,
     pub body: Vec<DrawItem>,
-    /// Her fittings, what stands in her rooms left undrawn far from the eye.
     pub fittings: Option<far::FarFittings>,
-    /// Her railings, as the match has broken them and her sinking failed them.
     pub railings: Option<railings::Railings>,
-    /// Her fittings that swing on hinges as she moves: her doors' leaves, her hanging lamps.
     pub swinging: Option<swinging::Swinging>,
     pub lamps: Option<lamps::Lamps>,
     pub daylight: Option<daylight::Daylight>,
-    /// Her panes glowing as her rooms behind them are lit.
     pub lit_panes: Option<lit_panes::LitPanesView>,
-    /// The lights on her open decks.
     pub deck_lamps: Option<deck_lamps::DeckLamps>,
-    /// Her glow's line at night (ADR 0042), in her ship space.
+    /// ADR 0042, in her ship space.
     pub glow_line: Option<night::GlowLine>,
-    /// Her paints' materials, her livery over them (`paints::ship_materials`, ADR 0038).
+    /// Her livery over them (ADR 0038).
     pub paints: Option<Vec<MaterialHandle>>,
-    /// How much a lit room's light shows through her shell's ports as last written
-    /// (`paints::ports_lit`); below zero before any.
+    /// As last written (`paints::ports_lit`); below zero before any.
     pub ports_lit: f32,
-    /// Her houses' panes, blinds and deck lamps' materials, with their glow lit
-    /// (`KitGpu::lit_with_her_ports`, ADR 0043): written as her ports are.
+    /// ADR 0043: written as her ports are.
     pub lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
-    /// The model kit and its finishes' materials as her fittings were made in: the bonuses
-    /// aboard are drawn in them (`kit::Finishes`).
+    /// The bonuses aboard are drawn in the materials her fittings were made in.
     pub finishes: Option<kit::Finishes>,
-    /// What the GPU was given for her (her body and fittings), freed with her.
+    /// Her body and fittings, freed with her.
     pub ship_added: Option<shoal_render::Added>,
-    /// Her hull as the boxes the sea is held off in.
     pub dry: dry::DryHull,
-    /// Her hull's plan at the waterline, as the sea meets it (ADR 0048).
+    /// ADR 0048.
     pub afloat: afloat::HullPlan,
 }
 
 impl Dressing {
-    /// What she holds on the GPU given back.
     pub fn free(self, r: &mut Renderer) {
         if let Some(added) = &self.ship_added {
             r.free_added(added);
@@ -80,8 +66,7 @@ impl Dressing {
         }
     }
 
-    /// Her body, fittings and railings drawn where she stands; `whole` her body as one (not
-    /// drawn by her sinking's pieces). Her fittings are placed on `pool`'s threads (ADR 0044).
+    /// `whole`: her body as one, not her sinking's pieces; fittings placed on `pool` (ADR 0044).
     pub fn drawn(
         &mut self,
         at: &Placed,
@@ -105,8 +90,7 @@ impl Dressing {
         }
     }
 
-    /// Her lit panes and her deck lights drawn, each on the piece of her it stands on; her
-    /// panes as her pose has her rooms lit, or before a match as she rests.
+    /// Before a match, her panes lit as she rests.
     pub fn lit_and_lamps(
         &self,
         at: &Placed,
@@ -126,8 +110,7 @@ impl Dressing {
         }
     }
 
-    /// Her fittings that swing on hinges, swung on to the time drawn and drawn, each on the
-    /// piece of her it stands on.
+    /// Swung on to the time drawn.
     pub fn swing(&mut self, at: &Placed, eye: Vec3, items: &mut Vec<DrawItem>) {
         let Some(swinging) = &mut self.swinging else {
             return;
@@ -174,8 +157,7 @@ impl Dressing {
         }
     }
 
-    /// Her lamps as lights, from where the camera now is, each on the piece of her it hangs
-    /// in; her deck lights with them where `deck` (her mains' share of their light).
+    /// `deck`: her mains' share of her deck lights' light; none, no deck lights.
     pub fn lights(
         &mut self,
         at: &Placed,
@@ -183,7 +165,6 @@ impl Dressing {
         deck: Option<f32>,
     ) -> Vec<shoal_render::LocalLight> {
         let piece = |x: f32| at.piece(x);
-        // A hanging lamp's light where it swings.
         let swinging = &self.swinging;
         let hung = |lamp: usize| swinging.as_ref().and_then(|s| s.lamp(lamp));
         let mut lights = match &mut self.lamps {
@@ -196,8 +177,7 @@ impl Dressing {
         lights
     }
 
-    /// Her rooms lit through their openings this frame (ADR 0045), each on the piece of her it
-    /// is in; none with no match shown.
+    /// ADR 0045; none with no match shown.
     pub fn light_rooms(&self, r: &mut Renderer, at: &Placed, camera: &Camera) {
         let (Some(daylight), Some(game)) = (&self.daylight, at.game) else {
             daylight::none(r);
@@ -207,14 +187,11 @@ impl Dressing {
         r.set_rooms(&rooms, &apertures);
     }
 
-    /// Her hull's boxes the sea is held off in this frame, each on the piece of her it is in.
     pub fn dry_boxes(&self, at: &Placed) -> Vec<shoal_render::DryBox> {
         self.dry.holds(|x| at.piece(x))
     }
 
-    /// Her hull afloat this frame (ADR 0048): where she is drawn, and, in a match, how she moves
-    /// through the sea and where it has stood on her, off her track at the tick drawn. None
-    /// once she has parted (her pieces move apart; the sea's foam round her is her whole hull's).
+    /// ADR 0048; none once she has parted, the sea's foam being her whole hull's.
     pub fn hull_afloat(&self, at: &Placed) -> Option<shoal_render::HullAfloat> {
         match (at.sinking, at.game) {
             (Some(view), Some(game)) => {
@@ -230,8 +207,7 @@ impl Dressing {
         }
     }
 
-    /// Her ports, panes, blinds and deck lamps lit for her lamps, the sun and her mains (ADR 0043);
-    /// her shell's materials written again only past `paints::PORTS_SETTLED`. False with no paints.
+    /// ADR 0043; her shell's materials rewritten only past `paints::PORTS_SETTLED`.
     pub fn light_ports(&mut self, r: &mut Renderer, sun: f32, mains: f32, lit: f32) -> bool {
         let Some(paints) = &self.paints else {
             return false;
@@ -259,7 +235,6 @@ impl Dressing {
         true
     }
 
-    /// Her lamps and deck lights on a tick of her match.
     pub fn light_lamps(&mut self, pose: &sim::ship_pose::ShipPose, seconds: f64) {
         if let Some(lamps) = &mut self.lamps {
             lamps.tick(pose, seconds);
@@ -269,8 +244,7 @@ impl Dressing {
         }
     }
 
-    /// Her drawing built for a config's ship, her paints' materials over `uploaded`.
-    /// Her drawing's GPU half, sewn from what was prepared for her.
+    /// Her paints' materials over `uploaded`.
     fn sewn(r: &mut Renderer, prepared: Prepared, uploaded: &paints::Uploaded) -> Dressing {
         let t = std::time::Instant::now();
         let Prepared {
@@ -290,9 +264,7 @@ impl Dressing {
             ship: config.ship.resource_name.clone(),
             ..Dressing::default()
         };
-        // What is added from here is hers, freed with her (`Dressing::free`): her body,
-        // fittings and their materials and textures, her paints' materials with them (their
-        // textures were uploaded before, and are kept).
+        // Added from here is freed with her; her paints' textures, uploaded before, are kept.
         r.record_added();
         let livery = drawing::livery::ShipLivery::of(&config.ship);
         let paints = paints::ship_materials(r, uploaded, Some(&livery));
@@ -322,8 +294,7 @@ impl Dressing {
         log::info!("her hull held dry in {} boxes", her.dry.count());
         her.afloat = afloat;
         her.ship_added = Some(r.take_added());
-        // Built after what is freed with her (`ship_added`): their bins are built again
-        // as spans break, and freed by `Railings::free`.
+        // After `ship_added`: their bins are rebuilt as spans break, freed by `Railings::free`.
         let railings =
             railings::Railings::new(r, &config.ship, config.rules.railing_height, &paints);
         log::info!("{} railing spans", railings.count());
@@ -337,15 +308,13 @@ impl Dressing {
     }
 }
 
-/// Her drawing's CPU half, made off the window thread: her body cut for its upload, her
-/// fittings gathered, her lamps planned, the day her panes let in, her hull's dry boxes and
-/// her plan afloat.
+/// Her drawing's CPU half, made off the window thread.
 pub(crate) struct Prepared {
     config: Arc<MatchConfig>,
     body: crate::body::Chunked,
     kit: Arc<kit::ModelKit>,
     gathered: fitted::Gathered,
-    /// Her fittings' levels of detail, where the renderer's making was given.
+    /// Empty unless the renderer's making was given.
     levels: kit::Levels,
     lamps: lamps::Lamps,
     daylight: daylight::Daylight,
@@ -356,8 +325,7 @@ pub(crate) struct Prepared {
 }
 
 impl Prepared {
-    /// Her drawing's CPU half for a config, her fittings gathered side by side on `pool`; with
-    /// `making` (the renderer's), her body's and her fittings' levels of detail too (ADR 0085).
+    /// With the renderer's `making`, the levels of detail too (ADR 0085).
     fn of(
         config: Arc<MatchConfig>,
         pool: &JobPool,
@@ -411,49 +379,36 @@ impl Prepared {
     }
 }
 
-/// Her drawing's CPU half being made: what it made, or why it could not.
 type Preparing = Task<Result<Prepared, String>>;
 
-/// How `Her::dress` found her: already worn (kept, or taken back from aside), or being
-/// prepared, to be worn once `Her::sew` finds it ready.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Dressed {
-    /// Her drawing kept as it was: the same ship.
     Kept,
-    /// Another ship worn now, taken back from aside.
+    /// Taken back from aside.
     Changed,
-    /// Being prepared.
+    /// To be worn once `Her::sew` finds it ready.
     Pending,
 }
 
-/// What lives as long as a ship and a seat count are shown, around her drawing: her paints'
-/// textures (uploaded once), the ship dressed and the one put aside, her sinking drawn, the
-/// spray's pictures, and the seats' figures and people.
+/// What lives as long as a ship and a seat count are shown.
 #[derive(Default)]
 pub struct Her {
-    /// The ship and seats her drawing was made for.
+    /// Ship and seats.
     dressed: Option<(String, i32)>,
-    /// The drawing of the ship wanted next, being prepared, and the config it is for.
     pending: Option<(Arc<MatchConfig>, Preparing)>,
-    /// Her paints' textures on the GPU (`paints::upload`), uploaded once.
+    /// Uploaded once.
     uploaded: Option<paints::Uploaded>,
-    /// The ship dressed.
     pub worn: Dressing,
-    /// The ship dressed before her, put aside on the GPU while the menu shows another: picked
-    /// back, she is a swap rather than a build. Freed once a match is made.
+    /// Kept on the GPU while the menu shows another, so picking her back is a swap.
     spare: Option<Dressing>,
-    /// Her sinking drawn: her pieces, wrecks, debris, rents, fires, iceberg, spray.
     pub sinking: Option<sinking::SinkingView>,
-    /// The spray's pictures, and its cards each frame.
     pub spray: Option<spray::Spray>,
     pub figures: Option<view::Figures>,
     pub people: Option<people::People>,
 }
 
 impl Her {
-    /// Her sinking drawn anew, as before any match: her sinking is the match's (its seats'
-    /// too: who stands on which piece), and once her pieces are up it draws her body in the
-    /// whole one's place, so a match's end leaves none of it behind the menu or for the next.
+    /// A match's end must leave none of her sinking behind the menu or for the next.
     pub fn fresh_sinking(&mut self, r: &mut Renderer, config: &Arc<MatchConfig>) {
         let Some(paints) = self.worn.paints.clone() else {
             return;
@@ -465,9 +420,7 @@ impl Her {
         self.sinking = Some(sinking::SinkingView::new(r, config, paints, finishes));
     }
 
-    /// Her drawing for the config, made anew only for another ship or seat count: her ship's
-    /// prepared on a thread of its own and worn once [`Her::sew`] finds it ready. The ship before
-    /// is put aside (`Her::spare`) and taken back rather than built again; the one before it freed.
+    /// Made anew only for another ship or seat count, worn once [`Her::sew`] finds it ready.
     pub fn dress(
         &mut self,
         r: &mut Renderer,
@@ -499,9 +452,7 @@ impl Her {
         Dressed::Pending
     }
 
-    /// Her drawing's CPU half begun for a config, on a thread of its own: `Her::dress` finds
-    /// her being prepared. It asks for no renderer, only the `making` its meshes are given
-    /// (`RendererConfig::lod_making`), so the first ship's is begun as the window is made.
+    /// Needs no renderer, only its `making`, so the first ship's begins as the window is made.
     pub fn prepare_ahead(
         &mut self,
         config: &Arc<MatchConfig>,
@@ -515,7 +466,7 @@ impl Her {
         self.pending = Some((Arc::clone(config), made));
     }
 
-    /// The ship being prepared worn if she is ready: the config she was dressed for, then.
+    /// The config she was dressed for, once worn.
     pub fn sew(&mut self, r: &mut Renderer) -> Option<Arc<MatchConfig>> {
         let prepared = self.pending.as_ref()?.1.take()?;
         let (config, _) = self.pending.take()?;
@@ -539,12 +490,11 @@ impl Her {
         }
     }
 
-    /// Whether a ship is being prepared, to be worn yet.
     pub fn is_pending(&self) -> bool {
         self.pending.is_some()
     }
 
-    /// Her drawing for a config made now, whatever it takes (a shot's).
+    /// Whatever it takes, for a shot.
     #[cfg(feature = "dev")]
     pub fn dress_now(&mut self, r: &mut Renderer, config: &Arc<MatchConfig>, pool: &Arc<JobPool>) {
         if self.dress(r, config, pool) == Dressed::Pending {
@@ -554,7 +504,6 @@ impl Her {
         }
     }
 
-    /// Her paints' textures and the spray's pictures, uploaded the first time.
     fn load_once(&mut self, r: &mut Renderer) {
         if self.uploaded.is_none() {
             let textures = paints::PaintTextures::load()
@@ -568,7 +517,7 @@ impl Her {
         }
     }
 
-    /// Another ship's drawing worn: the one worn put aside, the one aside before it freed.
+    /// The one worn put aside, the one aside before it freed.
     fn put_on(&mut self, r: &mut Renderer, dressing: Dressing) {
         let aside = std::mem::replace(&mut self.worn, dressing);
         let kept = aside.ship_added.is_some().then_some(aside);
@@ -577,9 +526,7 @@ impl Her {
         }
     }
 
-    /// The drawing worn now for a config: her sinking drawn anew for it (planned from its own
-    /// seed and schedule, never the last config's), its seats' figures and people for another
-    /// number of seats.
+    /// Her sinking drawn anew from its own seed and schedule, never the last config's.
     fn wear(&mut self, r: &mut Renderer, config: &Arc<MatchConfig>, how: &str) {
         let made = std::time::Instant::now();
         let wanted = (config.ship.resource_name.clone(), config.seats);
@@ -602,7 +549,7 @@ impl Her {
         }
     }
 
-    /// The ship put aside freed (when a match is made: only the menu goes back and forth).
+    /// When a match is made: only the menu goes back and forth.
     pub fn free_spare(&mut self, r: &mut Renderer) {
         if let Some(spare) = self.spare.take() {
             spare.free(r);
@@ -610,7 +557,6 @@ impl Her {
     }
 }
 
-/// Her lamps, planned from her layout.
 pub(crate) fn plan_lamps(layout: &Arc<ShipLayout>) -> lamps::Lamps {
     let t = std::time::Instant::now();
     let lamps = lamps::Lamps::new(layout);
@@ -618,7 +564,7 @@ pub(crate) fn plan_lamps(layout: &Arc<ShipLayout>) -> lamps::Lamps {
     lamps
 }
 
-/// How high her waterline stands in her own space.
+/// In her own space.
 pub fn waterline(layout: &ShipLayout) -> f32 {
     layout
         .structure
@@ -626,7 +572,7 @@ pub fn waterline(layout: &ShipLayout) -> f32 {
         .map_or(layout.freeboard, |s| s.waterline_y) as f32
 }
 
-/// Her body's draw items, in her own space: the frame places them.
+/// In her own space: the frame places them.
 #[cfg(test)]
 pub(crate) fn ship_items(
     r: &mut Renderer,
@@ -647,27 +593,23 @@ pub(crate) fn ship_items(
     items
 }
 
-/// Her fittings as `fittings` dresses them.
 pub(crate) struct Fittings {
-    /// Those drawn still.
     pub still: Vec<DrawItem>,
-    /// Those that swing on hinges (`fitted::Fitted::hinged`).
     pub hinged: Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
-    /// Her lamps that hang from her deckheads, and their items, to swing (`Lamps::hanging`).
+    /// `Lamps::hanging`.
     hanging: (
         Vec<drawing::lamp_hang::Pendant>,
         Vec<(usize, swinging::LampItem)>,
     ),
-    /// Her panes show the day as the frame's light has it (ADR 0034), and light her rooms by it.
+    /// ADR 0034.
     daylight: daylight::Daylight,
-    /// The materials that glow as her ports are lit (`KitGpu::lit_with_her_ports`).
     lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
     panes: lit_panes::LitPanesView,
-    /// The kit on the GPU, whose finishes' materials draw the bonuses aboard (`KitGpu::finishes`).
+    /// Its finishes' materials draw the bonuses aboard.
     gpu: kit::KitGpu,
 }
 
-/// The model kit, read once for the process (baked into the asset cache the first time).
+/// Read once a process, baked into the asset cache the first time.
 fn model_kit() -> Result<Arc<kit::ModelKit>, String> {
     static KIT: OnceLock<Arc<kit::ModelKit>> = OnceLock::new();
     if let Some(kit) = KIT.get() {
@@ -685,7 +627,6 @@ fn model_kit() -> Result<Arc<kit::ModelKit>, String> {
     Ok(Arc::clone(KIT.get_or_init(|| Arc::new(kit))))
 }
 
-/// Her fittings gathered from the kit, side by side on `pool`.
 fn gather(config: &MatchConfig, kit: &kit::ModelKit, pool: &JobPool) -> fitted::Gathered {
     let t = std::time::Instant::now();
     let gathered = fitted::gather_ship(
@@ -702,7 +643,7 @@ fn gather(config: &MatchConfig, kit: &kit::ModelKit, pool: &JobPool) -> fitted::
     gathered
 }
 
-/// Her fittings dressed from the model kit, all at once (the tests' and the counts').
+/// All at once, for the tests and the counts.
 #[cfg(test)]
 pub(crate) fn fittings(
     r: &mut Renderer,
@@ -716,7 +657,6 @@ pub(crate) fn fittings(
     sew_fittings(r, &kit, &gathered, kit::Levels::default(), lamps, daylight)
 }
 
-/// Her fittings gathered, on the GPU.
 fn sew_fittings(
     r: &mut Renderer,
     kit: &kit::ModelKit,
@@ -751,7 +691,7 @@ fn sew_fittings(
     }
 }
 
-/// Her pose resting on her waterline, before any match: lit throughout, dry.
+/// On her waterline before any match: lit throughout, dry.
 pub fn resting(layout: &ShipLayout) -> sim::ship_pose::ShipPose {
     sim::ship_pose::ShipPose::new(
         0.0,
@@ -779,8 +719,7 @@ pub fn outside_camera(layout: &ShipLayout) -> Camera {
     )
 }
 
-/// Standing in the middle of the first room whose name holds `named`, at eye height, looking
-/// to her bow: a shot of her insides.
+/// Mid the first room whose name holds `named`, at eye height, looking to her bow.
 #[cfg(any(test, feature = "dev"))]
 pub fn room_camera(layout: &ShipLayout, named: &str, ship: Mat4) -> Camera {
     let room = layout
@@ -802,7 +741,6 @@ pub fn room_camera(layout: &ShipLayout, named: &str, ship: Mat4) -> Camera {
 mod tests {
     use super::*;
 
-    /// Her drawing's CPU half is made on a thread of its own, the model kit read once.
     #[test]
     fn her_drawing_is_prepared_off_the_window() {
         let config = bots::config("trawler", 1701, 8);

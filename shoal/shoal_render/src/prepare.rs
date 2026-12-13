@@ -1,6 +1,4 @@
-//! A frame's batching (ADR 0018, 0040, 0044, 0047, 0051): the items culled in batch order,
-//! gathered into each pass's batches at the levels the pass chooses, and their instances and
-//! draw arguments written straight into the queue's staging memory.
+//! A frame's batching (ADR 0018, 0040, 0044, 0047, 0051), written straight into staging memory.
 
 use glam::Vec4;
 
@@ -14,22 +12,18 @@ use crate::{
     Prepared, Renderer, SkinnedItem, Surface, Water, CASCADES, SHADOW_SIZE,
 };
 
-/// What batching looks up by handle, refilled each frame.
+/// Refilled each frame.
 #[derive(Default)]
 pub(crate) struct Lookups {
-    /// Each material slot's generation and (casts a shadow, is seen through, is water).
+    /// Generation and (casts a shadow, is seen through, is water).
     looks: Vec<crate::batch::Look>,
-    /// Each material's whether it lies over other water (froth, ADR 0055): drawn after it.
+    /// Lies over other water (froth, ADR 0055): drawn after it.
     overs: Vec<bool>,
-    /// Each mesh slot's generation and bounding sphere; none for a removed or empty mesh.
+    /// None for a removed or empty mesh.
     bounds: Vec<(u32, Option<Vec4>)>,
-    /// Each mesh's page of the pool (ADR 0047), past them all when it has buffers of its own:
-    /// a depth-only pass's batches are sorted by it first, so a page's draws follow one
-    /// another and are one multi-draw.
+    /// Pool page (ADR 0047), u32::MAX for own buffers: a page's depth draws are one multi-draw.
     pages: Vec<u32>,
-    /// Each mesh's index count, first index and base vertex, for its draws' arguments, and
-    /// where its levels' are in `levels` (ADR 0051: the camera's chain, then the depth chain;
-    /// u32::MAX for a mesh whose every level is its LOD0). Empty without multi-draws.
+    /// Index count, first index, base vertex, index into `levels` (u32::MAX: LOD0 only; ADR 0051).
     ranges: Vec<[u32; 4]>,
     levels: Vec<[[u32; 2]; 2 * lod::MAX_LEVELS]>,
 }
@@ -38,8 +32,7 @@ pub(crate) struct Lookups {
 type PassList = (Vec<u32>, Vec<Batch>);
 
 impl Renderer {
-    /// Sort the items into batches and fill the instance buffer; with `motion` (a frame's, not
-    /// a probe face's), last frame's models beside the instances the depth prepass draws.
+    /// With `motion` (a frame's, not a probe face's), last frame's models for the prepass.
     pub(crate) fn prepare_instances(
         &mut self,
         items: &[DrawItem],
@@ -61,8 +54,7 @@ impl Renderer {
         } else {
             Vec::new()
         };
-        // A stale handle is drawn nowhere and counted (and panics in a debug build: ADR 0016,
-        // 0063); a mesh with nothing in it is drawn nowhere either.
+        // A stale handle is drawn nowhere and counted, and panics in debug (ADR 0016, 0063).
         debug_assert!(
             items.iter().all(|it| self.tables.meshes.live(it.mesh.key())
                 && self.tables.materials.live(it.material.key())),
@@ -70,7 +62,7 @@ impl Renderer {
         );
         let mut lookups = std::mem::take(&mut self.scratch.lookups);
         self.fill_lookups(&mut lookups);
-        // How levels are chosen this frame (ADR 0051): the eye, and each cascade's texel.
+        // ADR 0051.
         let choosing = lod::Choosing {
             settings: self.lod,
             eye: self.view.lod_eye.0,
@@ -83,8 +75,7 @@ impl Renderer {
         let hash = self.sort_items(items);
         let order = std::mem::take(&mut self.order_cache.1);
         mark("sorted");
-        // The lists below are kept from frame to frame: a frame like the last allocates none
-        // of them again (ADR 0040).
+        // Kept from frame to frame: a frame like the last allocates none (ADR 0040).
         let mut scratch = std::mem::take(&mut self.scratch);
         let n = order.len();
         cull_items(
@@ -115,9 +106,7 @@ impl Renderer {
         mark("passes");
         face_batches(&self.jobs, faces, &mut scratch, &lookups.pages);
         mark("faces culled");
-        // The instance buffer: the camera's pass, each cascade's, the see-through items', each
-        // face's, then the skinned. A batch's start, counted from its pass's first instance, is
-        // moved to where that pass begins.
+        // Camera, cascades, see-through, faces, then skinned; batch starts moved to their pass's.
         let mut lists = std::mem::take(&mut scratch.lists);
         lists.clear();
         let mut placed = 0u32;
@@ -141,8 +130,7 @@ impl Renderer {
             .map(|(slots, _)| slots.len() as u32)
             .sum::<u32>();
         self.count_geometry(stats, &lists, &left_out);
-        // Each batch's draw arguments, the lists one after another (ADR 0047): a stretch of a
-        // pass's batches is a stretch of them, one multi-draw.
+        // A stretch of a pass's batches is a stretch of draw arguments, one multi-draw (ADR 0047).
         let mut draw = 0u32;
         for b in lists.iter_mut().flatten() {
             b.draw = draw;
@@ -170,8 +158,7 @@ impl Renderer {
             self.skinned_instances(placed, motion, &mut stats.stale, &mut scratch);
         let total = placed + scratch.skin_instances.len();
         self.grow_instances(total);
-        // Each pass's places in the buffer's order, and whether the camera draws them (with
-        // the normal matrix) or a shadow pass (the model alone).
+        // True for the camera's (with the normal matrix), false for shadow passes (model alone).
         let passes = scratch.passes.iter().enumerate();
         let segments = (passes.map(|(p, (slots, _))| (&slots[..], p == 0)))
             .chain(std::iter::once((&scratch.clear.0[..], true)))
@@ -210,7 +197,6 @@ impl Renderer {
         }
     }
 
-    /// Gives a frame's batch lists back, to be filled again next frame.
     pub(crate) fn recycle(&mut self, prep: Prepared) {
         let s = &mut self.scratch;
         let Prepared {
@@ -237,7 +223,6 @@ impl Renderer {
         s.skin_batches = skin;
     }
 
-    /// What batching looks up by handle this frame, into `l`'s lists.
     fn fill_lookups(&self, l: &mut Lookups) {
         let materials = &self.tables.materials;
         l.looks.clear();
@@ -307,13 +292,11 @@ impl Renderer {
         }));
     }
 
-    /// Batch order: by material then mesh, the item index breaking ties, into the order cache.
-    /// The same items as last frame (her body and fittings, drawn every frame) keep last
-    /// frame's order. Returns the list's hash.
+    /// By material, mesh, index; the same items as last frame (her body) keep last frame's order.
     fn sort_items(&mut self, items: &[DrawItem]) -> u64 {
         let hash = list_hash(items);
         if self.order_cache.0 != hash || self.order_cache.1.len() != items.len() {
-            // A new list: its keys read and radix-sorted (ADR 0044).
+            // Radix-sorted (ADR 0044).
             let s = &mut self.scratch;
             let keys = list_keys(items, &mut s.pairs);
             order_into(items, &keys, &s.pairs, &mut s.sort, &mut self.order_cache.1);
@@ -322,7 +305,6 @@ impl Renderer {
         hash
     }
 
-    /// What each pass draws of the items (ADR 0051): the camera's, each cascade's, the faces'.
     fn count_geometry(
         &self,
         stats: &mut FrameStats,
@@ -366,9 +348,7 @@ impl Renderer {
         }
     }
 
-    /// The skinned items batched after the `placed` instances, the palette offset in the normal
-    /// matrix's unused fourth column. Returns their batches, instances and last frame's models
-    /// (instances left in `scratch.skin_instances`); a stale material's count in `stale_items`.
+    /// The palette offset rides in the normal matrix's unused fourth column.
     fn skinned_instances(
         &mut self,
         placed: usize,
@@ -426,8 +406,7 @@ impl Renderer {
         (skin_batches, skin_prev)
     }
 
-    /// The instance buffer grown to hold `total` instances, and every group that binds it made
-    /// again over the new one.
+    /// Every group binding the instance buffer is made again over the new one.
     fn grow_instances(&mut self, total: usize) {
         let needed = total.max(1) as u64;
         if needed <= self.instances.capacity {
@@ -449,9 +428,7 @@ impl Renderer {
             .remake_groups(device, &self.layouts.shadow, &self.instances.buffer);
     }
 
-    /// Every pass's instances written where the queue stages them, in slices side by side, then
-    /// the skinned. A shadow pass reads an instance's model alone (`shaders/shadow.wgsl`), so
-    /// the normal matrix is worked out only for what the camera draws (ADR 0040).
+    /// Shadow passes read the model alone (shadow.wgsl): normals only for the camera (ADR 0040).
     fn upload_instances<'a>(
         &mut self,
         items: &[DrawItem],
@@ -509,9 +486,7 @@ impl Renderer {
         skinned.copy_from_slice(bytemuck::cast_slice(skin_instances));
     }
 
-    /// Last frame's model of each instance the prepass draws: the model of the item at the
-    /// same place in last frame's batch order, when the list is last frame's (ADR 0037): the
-    /// same list sorts to the same order. `n` is the batch order's length.
+    /// The same list sorts to the same order: last frame's model at the same place (ADR 0037).
     fn write_motion(
         &mut self,
         hash: u64,
@@ -537,8 +512,6 @@ impl Renderer {
         std::mem::swap(&mut scratch.models, &mut scratch.last_models);
     }
 
-    /// Each of the `count` batches' draw arguments into `draw_args` at its `draw`, from each
-    /// mesh's `ranges` and, at a coarser level, its `levels` (ADR 0051).
     fn write_draw_args(
         &mut self,
         lists: &[Vec<Batch>],
@@ -563,7 +536,7 @@ impl Renderer {
         };
         let (args, _) = view.slice(..).into_chunks::<{ DRAW_ARGS_SIZE as usize }>();
         for (out, b) in args.into_iter().zip(lists.iter().flatten()) {
-            // A batch's mesh is held (culling draws nothing of a removed one).
+            // Culling draws nothing of a removed mesh.
             let [mut index_count, mut first_index, base_vertex, at] = ranges
                 .get(b.mesh.index() as usize)
                 .copied()
@@ -583,8 +556,7 @@ impl Renderer {
     }
 }
 
-/// Sorts a depth-only pass's batches by page, then mesh, then level: each batch's page is
-/// looked up once and kept in its `draw` (numbered only once the lists are laid).
+/// The page kept in `draw` meanwhile: draws are numbered only once the lists are laid.
 fn by_buffers(pages: &[u32], batches: &mut [Batch]) {
     for b in batches.iter_mut() {
         b.draw = pages
@@ -595,9 +567,6 @@ fn by_buffers(pages: &[u32], batches: &mut [Batch]) {
     batches.sort_unstable_by_key(|b| (b.draw, b.mesh.index(), b.lod));
 }
 
-/// One parallel pass over the items in batch order: each one's model, bounding sphere and
-/// which passes see it, into `scratch`. What follows reads them by place in the order, front
-/// to back.
 fn cull_items(
     jobs: &shoal_jobs::JobPool,
     items: &[DrawItem],
@@ -627,8 +596,7 @@ fn cull_items(
     });
 }
 
-/// The see-through items the eye sees, back to front (ADR 0028), as one pass's places and
-/// batches; and whether any of them is water.
+/// Back to front (ADR 0028); whether any of them is water.
 fn see_through_batches(
     eye: glam::Vec3,
     seen: &[Seen],
@@ -665,9 +633,7 @@ fn see_through_batches(
     refracts
 }
 
-/// The camera's (bit 0 of an item's mask) and each cascade's (bit 1 + c) batches, each pass a
-/// scan of its own side by side, into `scratch.passes` as places and batches. Returns how many
-/// items each pass left out for being too small (ADR 0051).
+/// Mask bit 0 the camera, 1 + c a cascade; returns each pass's items too small (ADR 0051).
 fn pass_batches(
     jobs: &shoal_jobs::JobPool,
     scratch: &mut Scratch,
@@ -687,7 +653,6 @@ fn pass_batches(
         slots.clear();
         batches.clear();
         let bit = 1u8 << p;
-        // The camera's chain, or the depth-only passes' (ADR 0051).
         let mut gather = Gather::new(if p == 0 { 0 } else { lod::DEPTH });
         for (k, &mask) in masks.iter().enumerate() {
             if mask & bit == 0 {
@@ -707,9 +672,7 @@ fn pass_batches(
             }
         }
         gather.flush(slots, batches);
-        // A shadow pass draws depth only, so its draws may go in any order: by the pool's
-        // page, then by mesh, the parts of one `add_mesh_parts` (sharing buffers) follow one
-        // another and are bound once (ADR 0018, 0047).
+        // Depth only, so any order: by page then mesh, shared buffers bound once (ADR 0018, 0047).
         if p > 0 {
             by_buffers(pages, batches);
         }
@@ -717,9 +680,7 @@ fn pass_batches(
     left_out
 }
 
-/// Cube faces being redrawn this frame: what casts within the light's reach (found once for
-/// the six faces of a light) and in the face's frustum, over the casters only. Each face's
-/// places and batches, into `scratch.faces`.
+/// Casters within a light's reach found once for its six faces, then each face's frustum.
 fn face_batches(
     jobs: &shoal_jobs::JobPool,
     faces: &[lights::FaceJob],

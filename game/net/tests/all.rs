@@ -1,5 +1,4 @@
-//! The net layer's tests, one binary (as the sim's): the Unity port's `sim/Core.Tests` that
-//! pin the codec, the loopback, the host and the predicting client, each in a module of its own.
+//! The net layer's tests in one binary, as the sim's (the Unity port's `sim/Core.Tests`).
 
 mod common;
 mod contact_watch;
@@ -11,7 +10,6 @@ mod served_match;
 mod snapshot_fields;
 mod wire_codec;
 
-// The room layer: its rules and wire, its rooms, the server and a player's client.
 mod baked_sinking;
 mod handshake;
 mod quick_games;

@@ -1,5 +1,4 @@
-//! The player's settings, kept as JSON in a settings folder the client names. A file that is
-//! not settings reads as the default; a setting out of its range is kept to its range.
+//! The player's settings as JSON; a file that is not settings reads as the default.
 
 use std::path::{Path, PathBuf};
 
@@ -9,43 +8,34 @@ use serde_json::{json, Map, Value};
 
 use crate::language;
 
-/// The file the settings are kept in, in the settings folder.
 pub const FILE_NAME: &str = "settings.json";
 
-/// The settings file's version, written as `"version"`. A file without one is of version 0,
-/// read as this one: nothing has been renamed or changed in meaning since.
+/// A file without one is version 0, read as this: nothing renamed or changed in meaning since.
 pub const VERSION: i64 = 1;
 
-/// The field of view's range, degrees.
+/// Degrees.
 pub const FOV_MIN: f32 = 75.0;
-/// See [`FOV_MIN`].
 pub const FOV_MAX: f32 = 110.0;
 
-/// The mouse's range, degrees a pixel.
+/// Degrees a pixel.
 pub const MOUSE_MIN: f32 = 0.01;
-/// See [`MOUSE_MIN`].
 pub const MOUSE_MAX: f32 = 1.0;
 
 /// A graphics setting left to the game.
 pub const AUTOMATIC: i32 = -1;
 
-/// The frame caps on offer; 0 for none.
+/// 0 for none.
 pub const MAX_FPS_CHOICES: [i32; 5] = [0, 60, 120, 144, 240];
 
-/// How the game's window stands.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Window {
-    /// A window on the desktop.
     Windowed = 0,
-    /// The whole screen, borderless.
     #[default]
     Borderless = 1,
-    /// The whole screen, exclusive.
     Exclusive = 2,
 }
 
 impl Window {
-    /// The window by its number; `None` for no such.
     pub fn from_i64(value: i64) -> Option<Window> {
         match value {
             0 => Some(Window::Windowed),
@@ -56,44 +46,33 @@ impl Window {
     }
 }
 
-/// The settings, with the Godot game's defaults.
+/// With the Godot game's defaults.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GameSettings {
-    /// The master volume, 0…1.
+    /// 0…1, as the other volumes.
     pub master: f32,
-    /// The music's volume, 0…1.
     pub music: f32,
-    /// The effects' volume, 0…1.
     pub effects: f32,
-    /// The mouse's turn, degrees a pixel.
     pub mouse_deg_per_pixel: f32,
-    /// The mouse's up is the view's down.
     pub invert_y: bool,
-    /// The field of view, degrees.
     pub fov_deg: f32,
     /// How much a hit kicks the view, 0…1.
     pub view_kick: f32,
-    /// How the window stands.
     pub window: Window,
-    /// Frames wait on the screen.
     pub vsync: bool,
-    /// The frame cap, one of [`MAX_FPS_CHOICES`]; 0 for none.
+    /// One of [`MAX_FPS_CHOICES`]; 0 for none.
     pub max_fps: i32,
-    /// The frame rate's readout is up.
     pub show_fps: bool,
-    /// The graphics preset by its number, or [`AUTOMATIC`].
+    /// The preset by its number, or [`AUTOMATIC`].
     pub quality: i32,
-    /// The render scale, or [`AUTOMATIC`] for the preset's.
+    /// [`AUTOMATIC`] for the preset's.
     pub render_scale: f32,
-    /// The language's code, or "" for the system's.
+    /// "" for the system's.
     pub language: String,
-    /// The time of day's code.
     pub time_of_day: String,
-    /// The display name last played online under (ADR 0120), "" until one has been: kept only
-    /// as typed; the server's rule cleans it before any use (`online_link`).
+    /// Kept as typed; the server's rule cleans it before any use (ADR 0120).
     pub player_name: String,
-    /// The server last played on, as typed on the Online screen (ADR 0120); "" for the server
-    /// rules' default (`online_link::first_server`).
+    /// "" for the server rules' default (`online_link::first_server`).
     pub server_url: String,
 }
 
@@ -122,12 +101,11 @@ impl Default for GameSettings {
 }
 
 impl GameSettings {
-    /// Where the settings are kept in a settings folder.
     pub fn path_in(folder: &Path) -> PathBuf {
         folder.join(FILE_NAME)
     }
 
-    /// The settings a file holds, over the defaults; the defaults for no file or one that is not settings. Kept to their ranges.
+    /// Over the defaults, kept to their ranges.
     pub fn read(path: &Path) -> GameSettings {
         let mut settings = GameSettings::default();
         if let Ok(text) = std::fs::read_to_string(path) {
@@ -188,7 +166,7 @@ impl GameSettings {
         }
     }
 
-    /// The settings as JSON, under the Unity game's names.
+    /// Under the Unity game's names.
     pub fn to_json(&self) -> String {
         let value = json!({
             "version": VERSION,
@@ -213,14 +191,12 @@ impl GameSettings {
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
 
-    /// Keeps the settings to their ranges and writes them to a file, making its folder; whole
-    /// or not at all.
     pub fn save(&mut self, path: &Path) -> std::io::Result<()> {
         self.clamp();
         crate::files::write_whole(path, self.to_json().as_bytes())
     }
 
-    /// Every setting kept to its range; a language not on offer is none, a time of day unknown the afternoon.
+    /// A language not on offer is none, a time of day unknown the afternoon.
     pub fn clamp(&mut self) {
         let unit = |value: f32| {
             if value.is_nan() {
@@ -255,7 +231,6 @@ impl GameSettings {
         }
     }
 
-    /// The graphics preset: the one picked, or the game's own.
     pub fn preset(&self) -> Preset {
         if self.quality == AUTOMATIC {
             graphics_quality::AUTOMATIC
@@ -264,7 +239,6 @@ impl GameSettings {
         }
     }
 
-    /// The render scale: the one picked, else the preset's.
     pub fn render_scale(&self) -> f32 {
         if self.render_scale <= 0.0 {
             graphics_quality::row(self.preset()).render_scale
@@ -273,12 +247,10 @@ impl GameSettings {
         }
     }
 
-    /// The mouse's turn, radians a pixel.
     pub fn mouse_radians(&self) -> f64 {
         self.mouse_deg_per_pixel as f64 * std::f64::consts::PI / 180.0
     }
 
-    /// The time of day picked.
     pub fn time_of_day(&self) -> TimeOfDay {
         dusk::parse(Some(&self.time_of_day)).unwrap_or(TimeOfDay::Afternoon)
     }

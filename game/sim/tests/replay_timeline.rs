@@ -1,6 +1,4 @@
-//! ReplayTimelineTests (Godot tests/unit/core/test_replay_timeline.gd): sought to a tick, a
-//! replay stands exactly where stepping to it stands, steps on with the match's events and
-//! clamps to the replay; its keyframe interval is the data's. Played by bots.
+//! ReplayTimelineTests, from the Godot tests/unit/core/test_replay_timeline.gd; played by bots.
 
 use crate::common;
 
@@ -24,7 +22,7 @@ const PLAYED_SECONDS: i32 = 25;
 /// A tick in the countdown, one in play, and the end.
 const SOUGHT: [i32; 3] = [45, 400, PLAYED_SECONDS * Ticks::RATE];
 
-/// The bots' match on seed 1701 played PLAYED_SECONDS, recorded once for every test.
+/// Recorded once for every test.
 fn recorded() -> (ReplayFile, Arc<MatchRules>) {
     static RECORDED: OnceLock<(ReplayFile, Arc<MatchRules>)> = OnceLock::new();
     RECORDED
@@ -116,8 +114,7 @@ fn sought_back_it_steps_on_with_the_matchs_own_events() {
 
 #[test]
 fn a_log_running_past_the_matchs_end_stops_where_the_match_did() {
-    // A two-seat fast match to its end, its log padded with frames after it ended — a file no
-    // recorder writes, but one a seek must not hang on.
+    // Frames past the end: no recorder writes them, but a seek must not hang on them.
     let rules = matches::match_rules("default");
     let mut chosen = MatchChoices::new();
     chosen.seed_text = "7".into();

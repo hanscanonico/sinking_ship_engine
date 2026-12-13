@@ -1,6 +1,4 @@
-//! What the knockout feed says (the Unity game's FeedText; the Godot game's KnockoutFeed.feed_line
-//! and its bonus lines): a line for a seat going out, for a bonus coming, taken, knocked loose or
-//! dropped (ADR 0105), for a tackle, a kick or a pull (ADR 0112); "You" for the own seat.
+//! What the knockout feed says (the Unity game's FeedText; the Godot KnockoutFeed; ADR 0105, 0112).
 
 use sim::bonus_kind::BonusKind;
 use sim::player_state::Cause;
@@ -8,8 +6,7 @@ use sim::player_state::Cause;
 use crate::f;
 use crate::language::Language;
 
-/// The line for a seat going out by a cause, `credit` the seat whose shove sent it (or -1);
-/// out aboard with no shove, the cold got it. The own seat is said as "You"; -1 for a watcher.
+/// `credit` -1 for no shove (out aboard: the cold got it); `own_seat` -1 for a watcher.
 pub fn out(
     lang: &Language,
     names: &[String],
@@ -64,12 +61,11 @@ pub fn out(
     }
 }
 
-/// A bonus come aboard: its kind's title, and the room its spot lies in, as her layout names it.
+/// `room` as her layout names it.
 pub fn came(lang: &Language, kind: &BonusKind, room: &str) -> String {
     f!(lang, "%s: %s", lang.t(&kind.title), lang.titled(room))
 }
 
-/// A bonus taken by a seat; "You" for the own seat.
 pub fn taken(
     lang: &Language,
     names: &[String],
@@ -85,13 +81,12 @@ pub fn taken(
     }
 }
 
-/// A bonus come loose — on her open decks, spilled, afloat — with no room to name.
+/// On her open decks, spilled, afloat: no room to name.
 pub fn came_loose(lang: &Language, kind: &BonusKind) -> String {
     f!(lang, "%s is up for grabs", lang.t(&kind.title))
 }
 
-/// Who a line between two seats, one doing it `by` to the other `to`, is told as: the own seat
-/// as the one it was done to, as the one that did it, or neither; each case's words its own.
+/// Each case's words are its own, for the translations.
 enum Told<'a> {
     ToYou { by: &'a str },
     ByYou { to: &'a str },
@@ -112,7 +107,6 @@ fn told<'a>(names: &'a [String], to: i32, by: i32, own_seat: i32) -> Told<'a> {
     }
 }
 
-/// A bonus a seat's shove knocked out of another's hands; "You" for the own seat.
 pub fn knocked_loose(
     lang: &Language,
     names: &[String],
@@ -129,7 +123,6 @@ pub fn knocked_loose(
     }
 }
 
-/// A bonus a seat going out dropped; "You" for the own seat.
 pub fn dropped(
     lang: &Language,
     names: &[String],
@@ -145,7 +138,7 @@ pub fn dropped(
     }
 }
 
-/// A slide tackle that knocked `seat` over, `by` the tackler (ADR 0109); "You" for the own seat.
+/// ADR 0109.
 pub fn tackled(lang: &Language, names: &[String], seat: i32, by: i32, own_seat: i32) -> String {
     match told(names, seat, by, own_seat) {
         Told::ToYou { by } => f!(lang, "%s slide-tackled you", by),
@@ -154,8 +147,7 @@ pub fn tackled(lang: &Language, names: &[String], seat: i32, by: i32, own_seat: 
     }
 }
 
-/// A shove from a braced stance that landed as a kick, `kicker`'s on `hit`; "You" for the own
-/// seat.
+/// A shove from a braced stance lands as a kick.
 pub fn kicked(lang: &Language, names: &[String], kicker: i32, hit: i32, own_seat: i32) -> String {
     match told(names, hit, kicker, own_seat) {
         Told::ToYou { by } => f!(lang, "%s kicked you", by),
@@ -164,8 +156,7 @@ pub fn kicked(lang: &Language, names: &[String], kicker: i32, hit: i32, own_seat
     }
 }
 
-/// A swimmer's shove that pulled `seat` toward the sea, `by` the swimmer (Undertow); "You" for
-/// the own seat.
+/// A swimmer's shove (Undertow).
 pub fn pulled_in(lang: &Language, names: &[String], seat: i32, by: i32, own_seat: i32) -> String {
     match told(names, seat, by, own_seat) {
         Told::ToYou { by } => f!(lang, "%s dragged you toward the sea", by),

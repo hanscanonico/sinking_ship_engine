@@ -1,6 +1,4 @@
-//! C#'s ShipLayoutLintTests, from the Godot tests/unit/core/test_ship_layout_lint.gd: §5's
-//! layout lint over every layout under data/ships/ — the shape of a ship, not any one ship's
-//! numbers. A layout is her data's (no baked authoring scene here); C#'s OneTimeSetUp a OnceLock.
+//! ShipLayoutLintTests (Godot tests/unit/core/test_ship_layout_lint.gd): §5's lint, every ship.
 
 use sim::surfaces::ObstacleBody;
 use std::collections::BTreeMap;
@@ -27,20 +25,18 @@ use sim::{
 
 const SHIPS: &str = "ships";
 
-/// §5: doors are openings about 1.1 m wide; none narrower than a metre.
+/// §5: doors are openings about 1.1 m wide.
 const MIN_DOOR: f64 = 1.0;
 
-/// A wall is a box blocker this thin, or thinner (§5: walls are 0.2 m).
+/// §5: walls are 0.2 m.
 const WALL: f64 = 0.2;
 
-/// How far apart the clear width rule looks along a room.
 const HEADROOM_STEP: f64 = 0.25;
 
-/// How near two heights are to be one: a Vec3 holds a point's in single precision.
+/// A Vec3 holds a point's height in single precision.
 const LEVEL: f64 = 0.0001;
 
-/// Every layout under data/ships/, by path in ordinal order, each loaded once: no test here
-/// changes one.
+/// Loaded once: no test here changes one.
 fn layouts() -> &'static [(String, Arc<ShipLayout>)] {
     static LOADED: OnceLock<Vec<(String, Arc<ShipLayout>)>> = OnceLock::new();
     LOADED.get_or_init(|| {
@@ -83,7 +79,7 @@ fn shared_surfaces(layout: &Arc<ShipLayout>) -> Shared<Surfaces> {
     Shared::new(deck::surfaces(layout))
 }
 
-/// The thin box blockers of a layout: its walls, and the lintels over doors.
+/// Its walls, and the lintels over doors.
 fn walls(layout: &ShipLayout) -> Vec<&ShipBlocker> {
     layout
         .blockers
@@ -95,9 +91,7 @@ fn walls(layout: &ShipLayout) -> Vec<&ShipBlocker> {
         .collect()
 }
 
-/// Every room of a layout's narrower than a body (#414), described: its narrowest walkable
-/// span across its short side between its walls' faces, looked across every HEADROOM_STEP along
-/// it; past a side with no wall the span runs on into the room beyond, up to a body's breadth.
+/// Rooms narrower than a body (#414); past a side with no wall, the room beyond counts.
 fn clear_width_problems(layout: &ShipLayout) -> Vec<String> {
     let rules = deck::rules();
     let body = rules.body_radius * 2.0;
@@ -172,9 +166,7 @@ fn clear_width_problems(layout: &ShipLayout) -> Vec<String> {
     found
 }
 
-/// Every reason a bonus spot of a layout's (#308) is not where a bonus can lie, described: each
-/// lies in one of her rooms below her main deck, inside its area at its floor's height, on a
-/// platform there, on no stair or ramp and in no blocker or wall.
+/// A bonus spot (#308) lies on a floor of a room below her main deck, on no stair, in no blocker.
 fn spot_problems(layout: &ShipLayout) -> Vec<String> {
     let step = deck::rules().step_height;
     let surfaces = surfaces_of(layout);
@@ -215,8 +207,7 @@ fn spot_problems(layout: &ShipLayout) -> Vec<String> {
     found
 }
 
-/// Whether a point lies on or under one of a layout's stairs and ramps: inside its plan, from
-/// a step under its foot up to a step over it there.
+/// From a step under its foot up to a step over it.
 fn on_a_stair(layout: &ShipLayout, point: Vec3, step: f64) -> bool {
     layout.ramps.iter().any(|ramp| {
         ramp.contains(point.x, point.z)
@@ -225,8 +216,7 @@ fn on_a_stair(layout: &ShipLayout, point: Vec3, step: f64) -> bool {
     })
 }
 
-/// Whether a point lies in one of a layout's blockers: inside its plan, standing from no higher
-/// than a step over the point to above it — one flush under its floor is under it.
+/// One flush under the point's floor is under it, not in it.
 fn in_a_blocker(layout: &ShipLayout, point: Vec3, step: f64) -> bool {
     let at = Vec2::new(point.x, point.z);
     layout.blockers.iter().any(|blocker| {
@@ -239,7 +229,7 @@ fn in_a_blocker(layout: &ShipLayout, point: Vec3, step: f64) -> bool {
     })
 }
 
-/// Every room of a layout's below her main deck without exactly one bonus spot (#312).
+/// #312.
 fn room_spot_problems(layout: &ShipLayout) -> Vec<String> {
     let mut spots = vec![0; layout.rooms.len()];
     for spot in &layout.bonus_spots {
@@ -312,7 +302,6 @@ fn spawns_stand_on_platforms() {
     }
 }
 
-/// A body set down at a seat stands clear: no blocker, crate or edge holds it back there.
 #[test]
 fn spawns_stand_clear_of_every_blocker() {
     let rules = deck::rules();
@@ -363,8 +352,7 @@ fn no_overlapping_same_height_platforms() {
 
 #[test]
 fn every_room_has_a_door() {
-    // Or a stair up out of it: the steamer's stokehold is left by the stairs to its galleries
-    // (#74). A door is any gap a body gets through, crawling if it must.
+    // Or a stair up out of it, as the stokehold's (#74); a gap a body crawls through counts.
     let rules = deck::rules();
     let mut rooms = 0;
     for (path, layout) in layouts() {
@@ -413,9 +401,7 @@ fn doors_are_at_least_a_metre_wide() {
     }
 }
 
-/// Every floor of a layout's rooms that takes no body: under crawl_height, or under standing and
-/// not a crawl space; and a crawl space with nowhere too low to stand. Looked at every
-/// HEADROOM_STEP, a body's radius in from the walls.
+/// Too low to crawl, too low to stand out of a crawl space, or a crawl space all standing room.
 fn headroom_problems(layout: &ShipLayout) -> Vec<String> {
     let rules = deck::rules();
     let step = rules.step_height;
@@ -480,8 +466,7 @@ fn every_floor_in_a_room_has_headroom_to_stand_or_is_a_crawl_space() {
 
 #[test]
 fn the_headroom_rule_bites() {
-    // The flat deck with a roof over x 0…4 and a room under it — test data. A metre's headroom
-    // is a crawl space's, 0.6 m nobody's; a room in the open is no crawl space.
+    // A metre's headroom is a crawl space's, 0.6 m nobody's; a room in the open is no crawl space.
     let roofed = |roof_height: f64, crawl_space: bool| {
         let mut layout = deck::layout("flat_deck");
         let roof = ShipPlatform {
@@ -524,9 +509,7 @@ fn every_room_is_at_least_a_body_wide() {
 
 #[test]
 fn the_clear_width_rule_bites() {
-    // The flat deck with a strip along her and a room beside it, test data: walled both sides
-    // 0.85 m apart it is 0.65 m clear; open along one side it counts the room beside it; 1.2 m
-    // apart it is wide enough. A closet's sides in a room, or a wall across one, narrow nothing.
+    // Walls 0.85 m apart leave 0.65 m clear; a closet's sides or a wall across narrow nothing.
     let strip = |width: f64, walled_beside: bool| {
         let mut layout = deck::layout("flat_deck");
         let mut sides = vec![0.0, width + 1.2];
@@ -596,8 +579,7 @@ fn every_bonus_spot_lies_on_a_floor_in_a_room_below_her_main_deck() {
     }
 }
 
-/// Every ship has one bonus spot in each room below her main deck (#312), so bonuses come
-/// aboard whichever ship is picked.
+/// #312: so bonuses come aboard whichever ship is picked.
 #[test]
 fn every_room_below_her_main_deck_has_one_bonus_spot() {
     let mut below = 0;
@@ -616,9 +598,6 @@ fn every_room_below_her_main_deck_has_one_bonus_spot() {
 
 #[test]
 fn the_bonus_spot_rule_bites() {
-    // The flat deck with a hold under it, test data: its floor running on aft of it and short of
-    // its fore end, a stair up out of it to port, a wall across it, a girder under it flush with
-    // its floor, and a deckhouse on her main deck. One spot where a bonus can lie, then the rest.
     let spotted = |point: Vec3, room: i32| {
         let mut layout = deck::layout("flat_deck");
         layout.platforms.push(ShipPlatform {
@@ -689,8 +668,7 @@ fn the_bonus_spot_rule_bites() {
     }
 }
 
-/// A room below her main deck has one bonus spot (#312): with none, or with two, the lint fails
-/// it; a room on her main deck needs none. The flat deck with a deckhouse and a hold, test data.
+/// #312: a room on her main deck needs none.
 #[test]
 fn the_one_spot_per_room_rule_bites() {
     let mut layout = deck::layout("flat_deck");
@@ -725,8 +703,7 @@ fn the_one_spot_per_room_rule_bites() {
 
 #[test]
 fn no_wall_crosses_a_stair_or_an_opening() {
-    // Nothing thin and solid stands where a body on a stair would meet it — on the stair, in the
-    // opening over it, or in a body's width before either end.
+    // On the stair, in the opening over it, or in a body's width before either end.
     let rules = deck::rules();
     let lead = rules.body_radius * 2.0;
     for (path, layout) in layouts() {
@@ -751,8 +728,7 @@ fn no_wall_crosses_a_stair_or_an_opening() {
                         continue;
                     }
 
-                    // The heights a body's feet take there: along the stair, or held at the
-                    // height of the end it stands beyond.
+                    // Beyond an end, the feet stand at that end's height.
                     let overlap = intersection(place, wall.area);
                     let one = ramp.height_at(overlap.position.x, overlap.position.y);
                     let other = ramp.height_at(overlap.end().x, overlap.end().y);
@@ -770,7 +746,7 @@ fn no_wall_crosses_a_stair_or_an_opening() {
     }
 }
 
-/// Godot's Rect2.intersection: what two rectangles share, an empty one where they do not meet.
+/// Godot's Rect2.intersection.
 fn intersection(a: Rect2, b: Rect2) -> Rect2 {
     if !a.intersects(b, false) {
         return Rect2::from_xywh(0.0, 0.0, 0.0, 0.0);
@@ -789,7 +765,6 @@ fn intersection(a: Rect2, b: Rect2) -> Rect2 {
     Rect2::new(position, end - position)
 }
 
-/// How far the spans a–b and c–d run together along one line; 0 when they do not share it.
 fn shared(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> f64 {
     let along = (b - a).held().normalized().held();
     let across = Vec2::new(-along.y, along.x);
@@ -809,8 +784,7 @@ fn shared(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> f64 {
 
 #[test]
 fn no_railing_crosses_a_stair_end() {
-    // A stair's end is open onto the deck at its height: no railing on that deck runs across it
-    // (the Titanic's forecastle stairs, railed over at their heads).
+    // As the Titanic's forecastle stairs were, railed over at their heads.
     for (path, layout) in layouts() {
         for (index, ramp) in layout.ramps.iter().enumerate() {
             for end in 0..2 {
@@ -840,8 +814,7 @@ fn no_railing_crosses_a_stair_end() {
     }
 }
 
-/// Every prop of hers (#273) starts where it can: on the deck, on a surface at its height and
-/// held back by nothing; hung, on its span's line between its ends, at its deck's height.
+/// #273.
 #[test]
 fn props_start_on_a_surface_clear_of_blockers_or_on_their_span() {
     let step = deck::rules().step_height;
@@ -886,8 +859,7 @@ fn props_start_on_a_surface_clear_of_blockers_or_on_their_span() {
     }
 }
 
-/// How many ramps join each open deck of a layout — the platforms of one height that touch —
-/// by the deck's zone in a graph.
+/// Ramps per open deck (the platforms of one height that touch), by its zone.
 fn routes(layout: &ShipLayout, surfaces: &Shared<Surfaces>, graph: &WalkGraph) -> Vec<i32> {
     let mut routes = vec![0; graph.zone_count() as usize];
     let surfaces = surfaces.borrow();
@@ -910,9 +882,7 @@ fn graph(layout: &Arc<ShipLayout>, surfaces: &Shared<Surfaces>) -> WalkGraph {
     )
 }
 
-/// Every flight of a layout's a body cannot walk end to end (#360), described: stacked under
-/// another or under a floor too low to crawl under (WayThrough.FlightFault), or one a solid
-/// stands in more than a step over its treads (WayThrough.SolidIn, #541).
+/// #360: WayThrough.FlightFault, and WayThrough.SolidIn (#541).
 fn flight_problems(layout: &ShipLayout) -> Vec<String> {
     let rules = Arc::new(deck::rules());
     let layout = Arc::new(layout.clone());
@@ -938,9 +908,7 @@ fn flight_problems(layout: &ShipLayout) -> Vec<String> {
     found
 }
 
-/// Every room of a layout's with a doorway onto a floor and none a body goes out through, or
-/// none it comes in through, described: a doorway onto a flight, and a flight's end in the room,
-/// are its ways both ways; a doorway onto no floor is not counted.
+/// A flight's end in the room counts as a way; a doorway onto no floor does not.
 fn room_way_problems(layout: &ShipLayout) -> Vec<String> {
     let layout = Arc::new(layout.clone());
     let surfaces = shared_surfaces(&layout);
@@ -1034,7 +1002,7 @@ fn room_way_problems(layout: &ShipLayout) -> Vec<String> {
     found
 }
 
-/// The first platform standing at the main deck's height — the origin's (D6).
+/// The first platform at the origin's height (D6).
 fn main_deck(layout: &ShipLayout) -> i32 {
     layout
         .platforms
@@ -1045,8 +1013,7 @@ fn main_deck(layout: &ShipLayout) -> i32 {
 
 #[test]
 fn every_elevated_platform_has_a_ramp() {
-    // A deck may be several platforms that touch (the main deck round its stair openings): the
-    // deck needs a ramp, not each of its rectangles.
+    // A deck may be several platforms that touch: the deck needs a ramp, not each rectangle.
     for (path, layout) in layouts() {
         let surfaces = shared_surfaces(layout);
         let graph = graph(layout, &surfaces);
@@ -1088,8 +1055,7 @@ fn poop_deck_has_two_routes() {
     assert!(poop_decks > 0, "the steamer has a poop deck");
 }
 
-/// The perches of a layout under a scenario's sinking with fewer than two routes, by name: a
-/// perch is a platform that, at some second of the sinking, is the highest one standing and dry.
+/// A perch is a platform that, at some second of the sinking, is the highest standing and dry.
 fn lone_perches(layout: &ShipLayout, scenario: &SinkScenario) -> Vec<String> {
     let layout = Arc::new(layout.clone());
     let surfaces = shared_surfaces(&layout);
@@ -1127,9 +1093,7 @@ fn lone_perches(layout: &ShipLayout, scenario: &SinkScenario) -> Vec<String> {
 
 #[test]
 fn no_single_route_perch() {
-    // Q6, from SH26: every perch the sinking leaves highest has two ways up — the steamer's
-    // bridge, its two stairs side by side down its forward face; from SH27, by the stern, her
-    // forecastle, its two stairs.
+    // Q6, from SH26 (the bridge) and SH27 (by the stern, the forecastle).
     let layout = deck::layout("steamer");
     let mut scenario = sinking::scenario("steamer_open_sea");
     scenario.explicit_hit = Some(Arc::new(sinking::hit("fast")));
@@ -1158,15 +1122,12 @@ fn no_single_route_perch() {
 
 #[test]
 fn no_sealed_room() {
-    // Every room, and every platform, can be walked to from the main deck: through doorways and
-    // up and down ramps, on a level ship.
     let rules = deck::rules();
     for (path, layout) in layouts() {
         let surfaces = shared_surfaces(layout);
         let mut graph = graph(layout, &surfaces);
 
-        // Level, every cell of hers dry: a deck under her waterline is dry inside her (the
-        // trawler's lower deck, rev 4).
+        // Every cell dry: a deck under her waterline is dry inside her (rev 4).
         let level: Arc<ShipPose> = if layout.structure.is_some() {
             bots::flooded(layout, -layout.freeboard, &IndexMap::new())
         } else {
@@ -1223,8 +1184,6 @@ fn every_flight_is_walked_end_to_end() {
 
 #[test]
 fn the_flight_rule_bites() {
-    // The flat deck with a flight up a metre over x 0…4 — test data — under a roof, or with
-    // another flight stacked over it on up from its head to two metres.
     let built = |roof_height: f64, stacked: bool| {
         let mut layout = deck::layout("flat_deck");
         layout.platforms.push(ShipPlatform {
@@ -1262,8 +1221,7 @@ fn the_flight_rule_bites() {
         vec!["ramp 0 at (0.0, -1.0): stacked under another flight"]
     );
 
-    // And a block across its run over x 1.5…2.5, from the deck up to a metre: more than a step
-    // over the treads there, so a body walks into its face (#541).
+    // A block more than a step over the treads: a body walks into its face (#541).
     let mut blocked = built(3.0, false);
     blocked.blockers = vec![ShipBlocker {
         area: Rect2::from_xywh(1.5, -1.2, 1.0, 2.4),
@@ -1277,9 +1235,7 @@ fn the_flight_rule_bites() {
 
 #[test]
 fn every_room_has_a_doorway_a_body_goes_out_and_in_through() {
-    // The rule bites: the flat deck with a cabin walled round over x -3…0, z -3…0, its one door
-    // to starboard, and a flight down along her outside it, test data: beside the door, its side
-    // fills the door's mouth; a metre further out, a body walks out and back in.
+    // The rule bites: a flight beside the door fills its mouth; a metre further out, it does not.
     let cabin = |flight_at: f64| {
         let mut layout = deck::layout("flat_deck");
         let boxes = [
@@ -1323,18 +1279,15 @@ fn every_room_has_a_doorway_a_body_goes_out_and_in_through() {
     }
 }
 
-/// Two stairs out of one deck whose heads stand nearer than this are one way up (ADR 0117):
-/// a fight at one corks the other.
+/// Stair heads nearer are one way up: a fight at one corks the other (ADR 0117).
 const ONE_WAY: f64 = 3.0;
 
 /// A deck of less floor than this may have one way up (ADR 0117): a store or a passage.
 const SMALL_DECK: f64 = 20.0;
 
-/// Ships left as the reference laid them out (ADR 0117): a deck of theirs needs two stairs up,
-/// side by side or not, as the reference's lint had it.
+/// Held to the reference's lint (ADR 0117): two stairs up, side by side or not.
 const LAID_OUT_BY_THE_REFERENCE: [&str; 1] = ["ships/titanic.json"];
 
-/// The middle of a stair's upper edge, in plan.
 fn stair_head(ramp: &ShipRamp) -> Vec2 {
     let area = ramp.area;
     let climbs_to_end = ramp.end_height > ramp.start_height;
@@ -1346,8 +1299,7 @@ fn stair_head(ramp: &ShipRamp) -> Vec2 {
     }
 }
 
-/// How many ways up the heads of a deck's stairs make: heads nearer than `ONE_WAY`, one to
-/// the next, are one way.
+/// Heads nearer than `ONE_WAY`, one to the next, are one way.
 fn ways_up(heads: &[Vec2]) -> usize {
     let mut way: Vec<usize> = (0..heads.len()).collect();
     fn root(way: &mut [usize], at: usize) -> usize {
@@ -1399,7 +1351,6 @@ fn every_lower_deck_has_two_ways_up() {
         let surfaces = shared_surfaces(layout);
         let graph = graph(layout, &surfaces);
 
-        // Per deck below the main deck, its floor and the heads of the stairs out of it.
         let mut floor: BTreeMap<i32, f64> = BTreeMap::new();
         for (index, platform) in layout.platforms.iter().enumerate() {
             if platform.height < 0.0 {

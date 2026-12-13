@@ -1,6 +1,4 @@
-//! TitanicSaloonsTests (from the Godot tests/unit/core/test_titanic_saloons.gd): her laid saloons,
-//! every dining table with a chair at each quarter facing it, and none of her furniture standing
-//! in anything nor on a seat's start.
+//! TitanicSaloonsTests, from the Godot tests/unit/core/test_titanic_saloons.gd.
 
 use sim::surfaces::ObstacleBody;
 use sim::surfaces::RailBody;

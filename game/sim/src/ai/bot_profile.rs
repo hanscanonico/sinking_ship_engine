@@ -1,5 +1,4 @@
-//! A bot's difficulty and nothing else: its knobs, the weights its intents are scored by, and what
-//! it perceives. The numbers live in Data/bots/*.json, one file per tier.
+//! A bot's difficulty and nothing else; the numbers live in Data/bots/*.json, one per tier.
 
 use crate::bonus_kind::BonusKind;
 use crate::data::bot_loaders::BotLoaders;
@@ -29,129 +28,115 @@ macro_rules! knob_fields {
     };
 }
 
-/// A bot's difficulty — this and nothing else: its knobs, the weights its intents are scored by, and what it perceives. The numbers live in Data/bots/*.json, one file per tier.
 #[derive(Clone, Debug)]
 pub struct BotProfile {
-    /// Where the tier stands among the others, easiest first: the order the menu lists them in.
+    /// Easiest first: the order the menu lists the tiers in.
     pub difficulty: i32,
     /// How many ticks old the snapshot a bot acts on is.
     pub reaction_ticks: i32,
     /// Ticks between thinks: re-scoring its intents and re-choosing its target.
     pub think_period: i32,
-    /// On a ship whose decks' walk graph has more than BigShipZones zones, the ticks between thinks instead (ForShip): a think there costs many times what it does on a small ship. 0 zones for none.
+    /// Past this many walk-graph zones, think every big_ship_think_period (ForShip); 0: never.
     pub big_ship_zones: i32,
     pub big_ship_think_period: i32,
-    /// Each choice of heading is off by up to this many degrees either way.
+    /// Each heading is off by up to this either way.
     pub aim_error_deg: f64,
-    /// The fastest a bot turns its look, so that none turns faster than a person.
+    /// So that none turns faster than a person.
     pub turn_rate_deg: f64,
-    /// The chance, rolled each think, that a bot braces against a facing windup.
+    /// Chance per think to brace against a facing windup.
     pub brace_read: f64,
-    /// The chance, rolled each think, that a bot answers a bracing target with a charge.
+    /// Chance per think to answer a bracing target with a charge.
     pub charge_read: f64,
-    /// How much a bot wants its target between itself and the water before it shoves: the line-up intent's score, against the plain approach's.
+    /// Score for getting the target between itself and the water before it shoves.
     pub lineup_weight: f64,
-    /// The plain approach's score: the bar LineupWeight, times how near its drop the target stands, must clear for the bot to come round it first.
+    /// The plain approach's score: LineupWeight times the drop's nearness must clear it.
     pub hunt_weight: f64,
-    /// The score of making for high ground with nobody to go at: anything beats it, and it beats standing still.
+    /// Making for high ground with nobody to go at: anything beats it, it beats standing still.
     pub wander_weight: f64,
-    /// How far a bot keeps from the waterline and the deck's open edges, in metres.
+    /// Kept from the waterline and the deck's open edges.
     pub edge_margin_m: f64,
-    /// Late in the sinking a bot presses. Times the share of her deck area under water: how much more the hunt and the line-up score, and the share of its edge margin it gives up — the last perches are fought for at their edges, not shared.
+    /// Late, times her deck share under: hunt and line-up gain, edge margin given up.
     pub late_hunt_gain: f64,
     pub late_margin_share: f64,
-    /// While the ship is level a bot spars: no charge, no shove or line-up sending a seat at water,
-    /// an open drop or a railing within SparMargin(). The margin fades as her deck area goes under
-    /// and is gone at spar_until of it.
+    /// While she is level no shove sends a seat within this of water, a drop or a railing.
     pub spar_margin_m: f64,
     pub spar_until: f64,
-    /// Sparring, a bot that has held its shove at one seat this many seconds running — a shove that would send it at a railing, say, backed into a corner — lets that seat be for SparReleaseS and goes at another: it neither stands over it nor lets it go.
+    /// Sparring, a shove held at one seat this long: let it be spar_release_s, go at another.
     pub spar_patience_s: f64,
     pub spar_release_s: f64,
-    /// How much a bot would rather go at whoever stands highest than at whoever stands nearest, 0…1.
+    /// Highest over nearest, 0…1.
     pub king_of_hill_bias: f64,
-    /// How much less KingOfHillBias counts once CrowdSeats or more stand on the highest ground the bot can reach, 0…1: up there is a crowd, not a prize.
+    /// Less KingOfHillBias once crowd_seats stand on the highest ground: a crowd, not a prize.
     pub crowd_taper: f64,
     pub crowd_seats: i32,
-    /// How much a target counts for how far over a shove would put it — the water or an open drop close behind it — 0…1, and the share of that which counts while it braces.
+    /// How far over a shove would put the target, 0…1; braced_exposure's share if it braces.
     pub exposure_weight: f64,
     pub braced_exposure: f64,
-    /// How much less a target counts that another seat stands nearer than the bot, 0…1.
+    /// Less a target that another seat stands nearer than the bot, 0…1.
     pub crowd_aversion: f64,
-    /// Whether a bot holds its shove while a seat other than its victim could land one on it: a shove thrown then leaves its back open.
+    /// Holds its shove while another seat could land one on it: a shove leaves its back open.
     pub minds_its_back: bool,
-    /// How long, in seconds, a bot making for a stair across an open deck goes without headway before it goes round through the rooms beside the deck.
+    /// No headway to a stair across open deck this long: it goes round through the rooms.
     pub detour_after_s: f64,
-    /// Up or down a stair no wider than this, in metres, along its route, a bot walks the stair's middle and keeps off its open sides by that alone (BotStair): the easy tier's wide edge margin and late reckoning would walk it off a ladder's side. 0 for none.
+    /// Stairs no wider walked by their middle (BotStair), not by margins; 0 for none.
     pub narrow_stair_m: f64,
-    /// How often, per second, a bot lapses: for MistakeSeconds it walks a heading of its own stream's choosing, still keeping off the water — and off open drops too, but for the share HeedlessLapses of its lapses, which may take it off an unrailed edge or through a gap in a railing.
+    /// Lapses per second, each mistake_seconds; heedless_lapses of them ignore open drops.
     pub mistake_rate: f64,
     pub mistake_seconds: f64,
     pub heedless_lapses: f64,
-    /// It climbs out for its refuge once its floor is under this many metres above the sea, or,
-    /// past refuge_from, once a portal on its way there lower than its feet is under
-    /// refuge_margin_m.
+    /// It climbs out for its refuge once its floor is under this above the sea.
     pub climb_margin_m: f64,
+    /// Past refuge_from, also once a lower portal on its way there is under this.
     pub refuge_margin_m: f64,
-    /// Its refuge is the highest ground it can reach; past refuge_from, marked down refuge_rise_s
-    /// seconds of the water's rise seen over refuge_window_s. Kept through a lurch, and else unless
-    /// another stands refuge_keep_m higher, so a small heel swinging across does not swap it.
+    /// Past refuge_from, refuge marked down refuge_rise_s of the water's rise seen over this.
     pub refuge_window_s: f64,
     pub refuge_rise_s: f64,
+    /// Kept unless another stands this much higher, so a small heel does not swap it.
     pub refuge_keep_m: f64,
     pub refuge_from: f64,
-    /// Once it and its target stand on its perch — its refuge or the highest ground — how far ahead of the target a bot aims, 0…1: this share of where the target's seen velocity carries it over the bot's reaction time. The last perch is fought for, not circled round.
+    /// Both on its perch: lead the target by this share of its travel over the reaction time.
     pub perch_lead: f64,
-    /// A bot fights over the spot it stands on, once it sees RefugeFrom of the ship under water: going at a target neither in its refuge nor on its highest ground — or at anyone before then — scores this share of what it would, 0…1 — 0 leaves it be.
+    /// Going at a target off its perch (anyone, before refuge_from) scores this share, 0…1.
     pub survival_hunt_scale: f64,
-    /// How near, in metres, a seat in the sea must be for the bot to make it its target and guard the edge against its climbing out.
+    /// A seat in the sea this near is its target: it guards the edge against its climbing out.
     pub guard_range_m: f64,
-    /// Told of a lurch, a bot within this many metres of the side it will put down, or of an unrailed drop that way, walks away from it; any farther, it stays.
+    /// Told of a lurch, within this of the side going down, or a drop that way, it walks off.
     pub ride_margin_m: f64,
-    /// Whether a bot steps out of the path of a crate it sees sliding at it: the easy tier is caught by the cargo.
     pub dodges_cargo: bool,
-    /// Once buoy_from of her deck area is under, a bot with empty hands goes for the nearest
-    /// lifebuoy within buoy_range_m, scored buoy_weight by that share; one that steals charges a
-    /// seat holding one.
+    /// Past this share under, empty hands go for a lifebuoy in buoy_range_m (buoy_weight).
     pub buoy_from: f64,
     pub buoy_weight: f64,
     pub buoy_range_m: f64,
+    /// Charges a seat holding a lifebuoy.
     pub steals: bool,
-    /// A bonus worth more than its own, in range, scores bonus_weight times the gain, less up to
-    /// bonus_walk_share the farther it lies, while its floor and way stand bonus_margin_m above the
-    /// water (never below climb_margin_m). Kinds bonus_worth leaves out are never gone for.
+    /// Times a better bonus's gain, less up to bonus_walk_share the farther it lies.
     pub bonus_weight: f64,
     pub bonus_range_m: f64,
     pub bonus_range_hull_m: f64,
     pub bonus_walk_share: f64,
+    /// Its floor and way must stand this above the water (at least climb_margin_m).
     pub bonus_margin_m: f64,
-    /// In the sea, a bot swims for a bonus afloat within bonus_swim_m that its cold lasts for
-    /// twice over, before it makes for a way out (ADR 0105).
+    /// Swims for a bonus afloat this near that its cold lasts twice over (ADR 0105).
     pub bonus_swim_m: f64,
-    /// Each Finder it holds (BonusKind.finds) widens its bonus range and its swim for one afloat
-    /// by this share of theirs (ADR 0111).
+    /// Each Finder held widens its bonus range and swim by this share (ADR 0111).
     pub finder_range_share: f64,
-    /// A bonus it has gone for bonus_give_up_s without getting nearer by its way there — held
-    /// back, shoved off it, no way round — it lets be for bonus_forsake_s (ADR 0113).
+    /// No nearer by its way this long: it lets that bonus be for bonus_forsake_s (ADR 0113).
     pub bonus_give_up_s: f64,
     pub bonus_forsake_s: f64,
-    /// How much nearer by its way, in metres, a bonus must come for it to be getting nearer; and
-    /// how near the one it lets be another must lie for it to let that be too.
+    /// Nearer by this counts as getting nearer; one within bonus_by_it_m is let be too.
     pub bonus_nearer_m: f64,
     pub bonus_by_it_m: f64,
-    /// How much of a unit walk or hold must run uphill for it to climb (ADR 0106), 0…1: under it,
-    /// it runs across the slope.
+    /// Share of a walk that must run uphill for it to climb, else across the slope (ADR 0106).
     pub climb_across: f64,
-    /// What a bonus of each kind is worth, kind by kind in the file's order: the Godot game's Dictionary of kinds, read through WorthOf.
+    /// In the file's order (Godot's Dictionary, read through WorthOf); kinds left out: never.
     pub bonus_worth: Vec<(Arc<BonusKind>, f64)>,
-    /// How much better another intent or target must score than the bot's current one before it switches: what keeps it from dithering between two.
+    /// How much better another intent or target must score to switch: no dithering.
     pub hysteresis: f64,
-    /// It sees a body with no wall, deck or hull between their eyes, hears one within hearing_m
-    /// through anything, and remembers it memory_seconds; in an unlit cell it sees no farther than
-    /// dark_sight_m.
+    /// Sees through no wall, deck or hull; hears within hearing_m through anything.
     pub eye_height_m: f64,
     pub hearing_m: f64,
     pub memory_seconds: f64,
+    /// How far it sees in an unlit cell.
     pub dark_sight_m: f64,
 }
 
@@ -230,7 +215,7 @@ impl Default for BotProfile {
 impl BotProfile {
     pub const DIRECTORY: &str = "bots";
 
-    /// The knobs that are shares, 0…1, and those that must not be negative: what Problems() checks, each the name of one of the knobs below.
+    /// What Problems() checks: these within 0…1, NON_NEGATIVE's not below 0.
     pub const SHARES: &'static [&str] = &[
         "brace_read",
         "charge_read",
@@ -287,7 +272,7 @@ impl BotProfile {
         "bonus_by_it_m",
     ];
 
-    /// How far from the water, an open drop or a railing a bot keeps the seats it shoves while the share under of her deck area is under water: SparMarginM with every deck dry, down to none once SparUntil are under. Only the sinking takes it away: every match plays to her end (ADR 0056).
+    /// From spar_margin_m all dry to none once spar_until is under (ADR 0056).
     pub fn spar_margin(&self, under: f64) -> f64 {
         if under >= self.spar_until {
             return 0.0;
@@ -296,8 +281,7 @@ impl BotProfile {
         self.spar_margin_m * (1.0 - (under / self.spar_until))
     }
 
-    /// A tier's profile, `bots/TIER.json` under the Data folder; `None` where there is no
-    /// such file.
+    /// `bots/TIER.json` under the Data folder; `None` where there is no such file.
     pub fn for_tier(data_root: &str, tier: &str) -> Result<Option<BotProfile>, DataError> {
         let relative = format!("{}/{tier}.json", Self::DIRECTORY);
         if !Path::new(data_root).join(&relative).is_file() {
@@ -309,8 +293,7 @@ impl BotProfile {
         BotLoaders::read_bot_profile(&value, &relative, Some(&files)).map(Some)
     }
 
-    /// Every tier's name, easiest first, ties by name (a total order: the folder's own
-    /// order is the machine's).
+    /// Easiest first, ties by name: the folder's own order is the machine's.
     pub fn tiers(data_root: &str) -> Result<Vec<String>, DataError> {
         let mut found = Vec::new();
         for name in json_names(&Path::new(data_root).join(Self::DIRECTORY)) {
@@ -323,12 +306,10 @@ impl BotProfile {
         Ok(found.into_iter().map(|(_, name)| name).collect())
     }
 
-    /// A profile as this one is, its own.
     pub fn copy(&self) -> Arc<BotProfile> {
         Arc::new(self.clone())
     }
 
-    /// This profile as a bot plays it on a ship whose decks' walk graph has so many zones: itself, or past BigShipZones a copy thinking every BigShipThinkPeriod.
     pub fn for_ship(self: &Arc<Self>, zones: i32) -> Arc<BotProfile> {
         if self.big_ship_zones <= 0 || zones <= self.big_ship_zones {
             return Arc::clone(self);
@@ -339,22 +320,16 @@ impl BotProfile {
         Arc::new(big)
     }
 
-    /// Its bonus range on a hull so many metres long: bonus_range_m up to bonus_range_hull_m (the
-    /// steamer's, where the ranges were weighed), in proportion beyond, so a bot on the Titanic
-    /// goes as far through her, for her size.
+    /// In proportion past bonus_range_hull_m (the steamer's, where the ranges were weighed).
     pub fn bonus_range(&self, hull_length: f64) -> f64 {
         self.bonus_range_m * SimMath::max(1.0, hull_length / self.bonus_range_hull_m)
     }
 
-    /// How much farther it looks for bonuses holding so many finds (BonusKind.finds): 1 and
-    /// finder_range_share for each.
     pub fn finding(&self, finds: i32) -> f64 {
         1.0 + (self.finder_range_share * finds as f64)
     }
 
-    /// What a bonus of a kind is worth to the tier, 0 for one its table leaves out. A kind read
-    /// from the same file (BonusKind.ResourcePath) is the same kind, as the Godot game keeps a file
-    /// once.
+    /// A kind read from the same file is the same kind, as the Godot game keeps a file once.
     pub fn worth_of(&self, kind: &Arc<BonusKind>) -> f64 {
         for (worth, value) in &self.bonus_worth {
             if Arc::ptr_eq(worth, kind) {
@@ -373,7 +348,7 @@ impl BotProfile {
         0.0
     }
 
-    /// A knob of Shares or NonNegative by its name, as the Godot game's get().
+    /// As the Godot game's get().
     pub fn get(&self, field: &str) -> f64 {
         match self.knob(field) {
             Some(value) => value,
@@ -381,7 +356,7 @@ impl BotProfile {
         }
     }
 
-    /// Sets a knob of Shares or NonNegative by its name, as the Godot game's set().
+    /// As the Godot game's set().
     pub fn set(&mut self, field: &str, value: f64) {
         match self.knob_mut(field) {
             Some(knob) => *knob = value,
@@ -389,7 +364,7 @@ impl BotProfile {
         }
     }
 
-    /// Every reason this profile cannot play; empty when it can. The Godot game reads each knob by its name; here Get does, a name it does not know refused where Godot's says it is no knob.
+    /// Empty when it can play; Get refuses a name it does not know, where Godot says no knob.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.reaction_ticks < 0 {

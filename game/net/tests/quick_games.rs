@@ -1,13 +1,9 @@
-//! QuickGamesTests (from the Godot test_quick_games.gd): no code needed, everyone asking waits in
-//! one room, which starts on its own once its wait is over or it is full, bots on the empty
-//! seats. Over loopbacks, as RoomClients a menu would drive.
+//! QuickGamesTests (from the Godot test_quick_games.gd), over loopbacks.
 
 use crate::room_fixtures::{with, RoomFixtures};
 use net::{ClientState, RoomPhase, ServerRules};
 
-/// Everyone asking is put in one room, no code needed, which starts on its own once its wait is
-/// over (the players seated in the order they asked, bots on the rest), and whoever asks once it
-/// is on finds a new one waiting.
+/// Seated in the order they asked; whoever asks once it is on finds a new one waiting.
 #[test]
 fn a_quick_game_seats_everyone_waiting_together() {
     let mut fixture = RoomFixtures::new();
@@ -77,7 +73,6 @@ fn a_quick_game_seats_everyone_waiting_together() {
     assert!(fixture.client(late).roster.as_ref().unwrap().quick);
 }
 
-/// A quick game that fills starts at once, its wait cut short.
 #[test]
 fn a_full_quick_game_starts_at_once() {
     let mut fixture = RoomFixtures::of(Some(with(|rules| rules.players_per_room = 2)), None);
@@ -97,8 +92,7 @@ fn a_full_quick_game_starts_at_once() {
     assert!(fixture.logged("is a quick game"));
 }
 
-/// A quick game where everyone watches has nobody to play: it waits again rather than start, and
-/// starts once someone plays.
+/// Everyone watching, nobody plays: it waits again rather than start, until someone plays.
 #[test]
 fn a_quick_game_of_watchers_waits_for_a_player() {
     let mut fixture = RoomFixtures::new();

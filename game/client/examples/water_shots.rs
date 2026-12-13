@@ -1,6 +1,4 @@
-//! Her water flowing (ADR 0055) in a room open to the sky, a jet and a pour with froth; `old` as
-//! before it. Each shot twice, `GAP` seconds apart (`_a`, `_b`), to see it move.
-//!
+//! Her water flowing (ADR 0055) in a room, each shot twice `GAP` apart to see it move.
 //! ```sh
 //! cargo run --release -p last_one_dry --example water_shots -- [out_dir [width height]] [old] [fast]
 //! ```
@@ -10,20 +8,19 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use last_one_dry::sinking::water_look::*;
 use shoal_render::*;
 
-/// The water's level and how far its room reaches: x from -LONG to LONG, z from -WIDE to WIDE.
+/// The room runs x from -LONG to LONG, z from -WIDE to WIDE.
 const LEVEL: f32 = 0.6;
 const LONG: f32 = 4.0;
 const WIDE: f32 = 2.5;
 const TALL: f32 = 2.6;
-/// The door the sea is thrown in through: in the end wall at x = -LONG, centred at z = DOOR_Z,
-/// DOOR wide, the sea coming through it at JET m/s.
+/// The door is in the end wall at x = -LONG; the sea comes through it at JET m/s.
 const DOOR_Z: f32 = 0.8;
 const DOOR: f32 = 1.0;
 const JET: f32 = 2.5;
-/// The hatch a pour falls through and lands under, and the water it brings, m³ a second.
+/// POURED in m³ a second.
 const HATCH: Vec2 = Vec2::new(1.5, -0.8);
 const POURED: f64 = 1.5;
-/// How far apart each shot's two frames are, in seconds of the match.
+/// Seconds of the match.
 const GAP: f32 = 0.25;
 
 fn main() {
@@ -82,8 +79,7 @@ fn main() {
         )
     };
 
-    // The room: its floor, its walls but the one the eyes look in from, its deckhead along
-    // the far half with the hatch's side open.
+    // No wall where the eyes look in from; deckhead over the far half, the hatch's side open.
     let mut room = MeshData::default();
     let floor_y = 0.0;
     slab(
@@ -166,7 +162,6 @@ fn main() {
     }
 }
 
-/// A box's six faces into a mesh.
 fn slab(mesh: &mut MeshData, low: Vec3, high: Vec3) {
     let c = |x: f32, y: f32, z: f32| Vec3::new(x, y, z);
     let faces = [
@@ -230,7 +225,7 @@ fn slab(mesh: &mut MeshData, low: Vec3, high: Vec3) {
     }
 }
 
-/// A quad whose corners go round it counter-clockwise seen from `normal`'s side.
+/// `corners` counter-clockwise seen from `normal`'s side.
 fn quad(mesh: &mut MeshData, corners: [Vec3; 4], normal: Vec3, tangent: Vec4) {
     let first = mesh.vertices.len() as u32;
     for (k, p) in corners.iter().enumerate() {
@@ -246,8 +241,7 @@ fn quad(mesh: &mut MeshData, corners: [Vec3; 4], normal: Vec3, tangent: Vec4) {
         .extend_from_slice(&[first, first + 1, first + 2, first, first + 2, first + 3]);
 }
 
-/// The flow over the water at a point of it: the jet thrown in through the door (the sim's jet
-/// through a wall opening), and the pour's spread out from where it lands (`WaterFlow`'s).
+/// The door's jet as the sim throws it, and the pour's spread as `WaterFlow` has it.
 fn flow_at(x: f32, z: f32) -> Vec2 {
     let mut sum = Vec2::ZERO;
     let mut fastest: f32 = 0.0;
@@ -275,8 +269,7 @@ fn flow_at(x: f32, z: f32) -> Vec2 {
     sum.clamp_length_max(fastest)
 }
 
-/// `flow_at` averaged with its neighbours `GRID` away, 1 2 1 each way, as `WaterFlow::grid`
-/// smooths it.
+/// 1 2 1 each way, `GRID` apart, as `WaterFlow::grid` smooths it.
 fn smoothed(x: f32, z: f32) -> Vec2 {
     let d = drawing::water_flow::GRID as f32;
     let mut sum = Vec2::ZERO;
@@ -288,7 +281,7 @@ fn smoothed(x: f32, z: f32) -> Vec2 {
     sum / 16.0
 }
 
-/// The water's face, cut a quarter metre small; still where `old`.
+/// Still where `old`.
 fn sheet(old: bool) -> MeshData {
     let step = 0.25;
     let (columns, rows) = ((2.0 * LONG / step) as usize, (2.0 * WIDE / step) as usize);
@@ -338,9 +331,7 @@ fn sheet(old: bool) -> MeshData {
     mesh
 }
 
-/// The falls and the froth: a sheet falling through the hatch and one edge-on to it crossing it,
-/// the jet's sheet thrown out of the door, and froth where each lands; as `pour_meshes` lays
-/// them, both faces of a fall.
+/// As `pour_meshes` lays them, both faces of a fall.
 fn pours(old: bool) -> (MeshData, MeshData) {
     let (fall_corners, fall_uv, fall_triangles) = inner_pours::fall();
     let (froth_corners, froth_uv, froth_triangles) = inner_pours::froth();

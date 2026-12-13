@@ -1,6 +1,4 @@
-//! SeatRulesTests: the rules as they stand for one seat (SeatRules): with empty hands the brawl
-//! rules', holding a prop its kind's carry costs, with a bonus what it gives; and as a snapshot
-//! shows them.
+//! SeatRulesTests: the rules for one seat, by what it holds and the bonuses it has.
 
 use crate::common;
 
@@ -12,8 +10,7 @@ use sim::prop_kinds::PropKinds;
 use sim::seat_rules::SeatRules;
 use std::sync::Arc;
 
-/// Brawl rules whose numbers here are none of brawl.json's, so that a seat's rules can only
-/// have come from these.
+/// None of brawl.json's numbers, so a seat's rules can only have come from these.
 fn rules() -> Arc<BrawlRules> {
     let mut rules = matches::rules();
     rules.jump_height = 0.8;
@@ -24,8 +21,7 @@ fn rules() -> Arc<BrawlRules> {
     Arc::new(rules)
 }
 
-/// A kind a hand may hold that slows its holder to a walk, lets it brace and charge as said,
-/// and keeps it afloat at a rate of the open water's cold, or not at all for 0.
+/// `rate`: a share of the open water's cold while afloat; 0 for no float.
 fn kind(walk: f64, brace: bool, charge: bool, rate: f64) -> Arc<PropKind> {
     Arc::new(PropKind {
         holdable: true,
@@ -38,8 +34,7 @@ fn kind(walk: f64, brace: bool, charge: bool, rate: f64) -> Arc<PropKind> {
     })
 }
 
-/// A kind of bonus that gives a jump of so many metres, takes a share of a shove's
-/// knockback, climbs out of the sea a reach and up a ladder so many times the rules' pace.
+/// `jump` in m; `share` of a shove's knockback; `ladder` times the rules' pace.
 fn gives(jump: f64, share: f64, reach: f64, ladder: f64) -> Arc<BonusKind> {
     Arc::new(BonusKind {
         jump_height: jump,
@@ -125,8 +120,7 @@ fn a_seat_holding_her_lifebuoy_pays_its_carry_costs() {
     assert!(seat.sea_cold_rate < 1.0, "slower than the open water");
 }
 
-/// Every bonus a seat holds gives the whole of what one gives, added (ADR 0104): two jumps of
-/// 0.6 m over the rules' are 1.2 m over them, whatever kinds they come in.
+/// ADR 0104.
 #[test]
 fn each_further_one_of_a_kind_gives_the_whole_of_it_again() {
     let rules = rules();
@@ -161,8 +155,7 @@ fn each_further_one_of_a_kind_gives_the_whole_of_it_again() {
     near(thrice.jump_height, 2.6, "0.6 m thrice");
 }
 
-/// No ceiling on what a stack gives (Q12), only where the physics needs one: a seat never takes
-/// less than none of a shove, nor grips or stands past any face (90°).
+/// Q12: no less than none of a shove, no grip or stand past 90°.
 #[test]
 fn every_further_one_gives_more_clamped_only_where_the_physics_needs_it() {
     let rules = rules();
@@ -326,8 +319,7 @@ fn a_seats_rules_read_from_a_snapshot_follow_its_bonus() {
     );
 }
 
-/// A seat's rules as a snapshot shows them, for those that read a snapshot — the bots, the
-/// HUD: by the prop it holds there, of those a hand may hold.
+/// For the snapshot's readers: the bots, the HUD.
 #[test]
 fn a_seats_rules_read_from_a_snapshot_follow_what_it_holds() {
     let layout = common::deck::crated(

@@ -9,39 +9,30 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// The margin round a room's box a point is judged in it by (ShipSpace.INSIDE).
+/// ShipSpace.INSIDE.
 pub const INSIDE: f64 = 0.02;
 
-/// The side of the squares her rooms are looked up in, in metres.
+/// Metres.
 const SQUARE: f64 = 2.0;
 
-/// One of her rooms as a point is tried against it.
 #[derive(Clone, Debug)]
 struct Room {
-    /// Its index in her layout.
     of: usize,
-    /// Its area grown by Inside.
     grown: Rect2,
-    /// The lowest a point in it may stand: Inside under its floor.
     floor: f64,
-    /// Inside over the highest its deckhead stands anywhere: a point higher is in it nowhere.
+    /// Over its highest deckhead: a point higher is in it nowhere.
     over: f64,
-    /// Inside over the lowest its deckhead stands anywhere: a point no higher, over its floor
-    /// and in its area, is in it.
+    /// Over its lowest deckhead: a point no higher, over its floor and in its area, is in it.
     under: f64,
-    /// What can be its deckhead (RoomWalls.Roofing), less the decks higher than its deckhead
-    /// stands anywhere; by index into her layout.
+    /// RoomWalls.Roofing, less the decks over its highest deckhead.
     decks: Vec<usize>,
     slabs: Vec<usize>,
 }
 
-/// Her rooms: a point is in one where it stands in its area, over its floor and under its
-/// deckhead, each grown by Inside. Asked millions of times for a Titanic, it works a deckhead out
-/// only between its two Bounds heights, from the few decks and slabs that can be it.
+/// Asked millions of times for a Titanic: a deckhead is worked out only between `bounds`.
 pub struct RoomSpace {
     layout: Arc<ShipLayout>,
     rooms: Vec<Room>,
-    /// Per square of her plan, the rooms whose grown area reaches into it, in her rooms' order.
     squares: PlanGrid<usize>,
 }
 
@@ -56,8 +47,7 @@ impl RoomSpace {
             let mut slabs = Vec::new();
             walls.roofing(of, area, &mut decks, &mut slabs);
             let (lowest, highest) = bounds(&layout, of, area, &decks, &slabs);
-            // A deck higher than the deckhead stands anywhere is never the lowest over a
-            // point: where it roofs one, a lower deck roofs it too.
+            // A deck over the highest deckhead never roofs a point lowest: a lower one does.
             decks.retain(|&deck| layout.platforms[deck].height <= highest);
             squares.file(area, rooms.len());
             rooms.push(Room {
@@ -77,8 +67,7 @@ impl RoomSpace {
         }
     }
 
-    /// Whether a ship point stands in one of her rooms, under its deckhead
-    /// (ShipSpace.outdoors, negated).
+    /// ShipSpace.outdoors, negated.
     pub fn holds(&self, at: Vec3) -> bool {
         let near = self.squares.at(at.x, at.z);
         let plan = Vec2::new(at.x, at.z);
@@ -102,9 +91,7 @@ impl RoomSpace {
     }
 }
 
-/// The lowest and the highest a room's deckhead stands over any point of an area of it, from
-/// what can roof it there. The area is cut into boxes by the decks' edges, so each deck roofs
-/// all of a box's inside or none of it.
+/// Cut into boxes at the decks' edges, so each deck roofs all of a box or none of it.
 pub fn bounds(
     layout: &ShipLayout,
     room: &ShipRoom,
@@ -153,7 +140,6 @@ pub fn bounds(
     (lowest, highest)
 }
 
-/// Where the decks' edges cut a side of an area, its ends included, low to high, each once.
 fn cuts(layout: &ShipLayout, from: f64, to: f64, decks: &[usize], along_x: bool) -> Vec<f64> {
     let mut cuts = vec![from, to];
     for &deck in decks {

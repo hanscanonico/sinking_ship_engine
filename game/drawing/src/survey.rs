@@ -1,6 +1,4 @@
-//! What every family of her fittings reads of one layout, worked out once when first asked
-//! and shared by them all: her rooms' walls and kinds, her shell's shape, the panes in her
-//! rooms' sides.
+//! What every family of her fittings reads of one layout, worked out once and shared.
 
 use crate::hull_shape::HullShape;
 use crate::room_kind::RoomKind;
@@ -30,15 +28,14 @@ impl Survey {
         &self.layout
     }
 
-    /// Her rooms' walls, a copy of one's own to search with.
+    /// A copy of one's own to search with.
     pub fn walls(&self) -> RoomWalls {
         self.walls
             .get_or_init(|| RoomWalls::new(Arc::clone(&self.layout)))
             .clone()
     }
 
-    /// Every room's kind, a narrow room a passage or a cuddy by its doorways (RoomWalls::kinds):
-    /// the one classification her fittings read.
+    /// The one classification her fittings read (RoomWalls::kinds).
     pub fn kinds(&self) -> &[RoomKind] {
         let walls = self
             .walls
@@ -50,7 +47,7 @@ impl Survey {
         walls.worked_out_kinds().unwrap_or_default()
     }
 
-    /// Her shell's shape, on a ship of more than one section; None on one of one or none.
+    /// None on a ship of one section or none.
     pub fn shell(&self) -> Option<&HullShape> {
         self.shell
             .get_or_init(|| {
@@ -60,8 +57,6 @@ impl Survey {
             .as_ref()
     }
 
-    /// The panes of her portholes and windows, each in the room it looks into
-    /// (`wall_dresser::glass`).
     pub fn panes(&self) -> &[Pane] {
         self.panes
             .get_or_init(|| wall_dresser::glass(&self.layout, &mut self.walls()))

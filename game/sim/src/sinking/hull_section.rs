@@ -1,23 +1,17 @@
-//! One cut across the hull: the outline of everything enclosed at X (the hull from keel to
-//! sheer, and the deckhouses on it), standing for the stretch of hull Length long about it.
-//! Ship-local metres.
-
 use crate::sim_math::SimMath;
 use crate::sim_text::SimText;
 use crate::vec2::Vec2;
 
-/// One cut across the hull: the outline of everything enclosed at X — the hull from its keel to its sheer and the deckhouses on it — standing for the stretch of hull Length long about it. Ship-local metres.
+/// A cut across the hull at X, keel to sheer with deckhouses, standing for Length about it.
 #[derive(Clone, Debug)]
 pub struct HullSection {
-    /// Where along the ship it is cut, and the length of hull it stands for, centred on it.
     pub x: f64,
     pub length: f64,
-    /// Closed and counter-clockwise in (z, y) — z to starboard, y up — its last point joining its first.
+    /// Closed and counter-clockwise in (z, y): z to starboard, y up.
     pub outline: Vec<Vec2>,
 }
 
 impl Default for HullSection {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         HullSection {
             x: 0.0,
@@ -28,7 +22,7 @@ impl Default for HullSection {
 }
 
 impl HullSection {
-    /// The z of the outline's outermost point at a height on a side — 1 for starboard, -1 for port: where her shell stands there; NaN where the outline does not reach that height.
+    /// Side 1 starboard, -1 port; NaN where the outline does not reach that height.
     pub fn shell_at(&self, y: f64, side: i32) -> f64 {
         let mut outermost = f64::NEG_INFINITY;
         let count = self.outline.len();
@@ -50,7 +44,6 @@ impl HullSection {
         }
     }
 
-    /// ShellAt() at each of some heights on a side.
     pub fn shells_at(&self, heights: &[f64], side: i32) -> Vec<f64> {
         heights
             .iter()
@@ -58,7 +51,6 @@ impl HullSection {
             .collect()
     }
 
-    /// Every reason this section cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.length <= 0.0 {

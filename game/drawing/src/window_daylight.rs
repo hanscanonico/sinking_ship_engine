@@ -1,6 +1,4 @@
-//! The day let in through her windows and portholes: each daylit pane is a rectangle of light
-//! the size of its glass, facing in, as bright as the sky it sees (`nits`), lighting only her
-//! insides, shadowless; the MOST nearest the eye within REACH, none under water.
+//! Each daylit pane a shadowless rect light the size of its glass, lighting only her insides.
 
 use crate::axes;
 pub use crate::fittings::Pane;
@@ -8,28 +6,25 @@ use glam::Vec3;
 use sim::ship_pose::ShipPose;
 use sim::sinking::cell_map::CellMap;
 
-/// How bright the sky a pane looks out at is, in nits, with the sun high, and how much of it the
-/// glass lets through.
+/// The sky a pane sees with the sun high, in nits.
 pub const DAY_NITS: f32 = 1500.0;
 pub const THROUGH: f32 = 0.8;
 
-/// The sun's height, in degrees, at which the sky is DAY_NITS: the afternoon's (SceneAuthoring).
+/// Degrees: the afternoon's sun (SceneAuthoring).
 pub const HIGH_SUN: f32 = 38.0;
 
-/// How many panes let the day in at once, how far from the eye one still does, and how far into
-/// her room its light reaches.
 pub const MOST: usize = 24;
+/// Metres from the eye.
 pub const REACH: f32 = 14.0;
+/// Metres into her room.
 pub const RANGE: f32 = 6.0;
 
-/// How bright, in nits, the day through a pane is with the sun so many degrees up: DAY_NITS
-/// through the glass at HIGH_SUN, as the sine of its height falls below, none under the horizon.
+/// Falls with the sine of the sun's height under HIGH_SUN, none under the horizon.
 pub fn nits(sun_degrees: f32) -> f32 {
     let share = (sun_degrees.to_radians().sin() / HIGH_SUN.to_radians().sin()).clamp(0.0, 1.0);
     DAY_NITS * THROUGH * share
 }
 
-/// The sun's height over the horizon, in degrees, from the way its light goes.
 pub fn sun_degrees(sun_forward: Vec3) -> f32 {
     (-sun_forward.normalize().y)
         .clamp(-1.0, 1.0)
@@ -37,7 +32,7 @@ pub fn sun_degrees(sun_forward: Vec3) -> f32 {
         .to_degrees()
 }
 
-/// Whether a pane lets the day in under a pose: over the sea, and over its room's water.
+/// Over the sea, and over its room's water.
 pub fn dry(pose: &ShipPose, pane: &Pane) -> bool {
     let glass = axes::to_sim(pane.at);
     let height = pose.world_height(glass);
@@ -51,8 +46,7 @@ pub fn dry(pose: &ShipPose, pane: &Pane) -> bool {
         || pose.levels[cell as usize] < height
 }
 
-/// A pane's light as laid this frame: its glass's middle (ship space), the way into her room,
-/// its glass's size, and how bright it is, in nits.
+/// `at` in ship space, `nits` in nits.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PaneLight {
     pub pane: usize,
@@ -63,7 +57,6 @@ pub struct PaneLight {
     pub nits: f32,
 }
 
-/// Her panes that let the day in.
 pub struct WindowDaylight {
     panes: Vec<Pane>,
 }
@@ -73,12 +66,10 @@ impl WindowDaylight {
         WindowDaylight { panes }
     }
 
-    /// How many panes let the day in.
     pub fn count(&self) -> usize {
         self.panes.len()
     }
 
-    /// How many lights the pool holds: MOST, or as many as she has panes.
     pub fn pool(&self) -> usize {
         MOST.min(self.panes.len())
     }
@@ -87,8 +78,7 @@ impl WindowDaylight {
         &self.panes
     }
 
-    /// The pool laid on the dry panes nearest the eye (a point of her ship space) within REACH,
-    /// each as bright as the day is (`nits`): the lights lit this frame, at most `pool()`.
+    /// The dry panes nearest the eye (ship space) within REACH, at most `pool()`.
     pub fn show(&self, pose: &ShipPose, eye: Vec3, nits: f32) -> Vec<PaneLight> {
         let mut near: Vec<(f32, usize)> = Vec::new();
         if nits > 0.0 {

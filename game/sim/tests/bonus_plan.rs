@@ -1,6 +1,4 @@
-//! The bonus plan: bonuses come aboard on a plan drawn once at the start from a stream of their
-//! own, each at the open spot its pick lands on, with no ceiling on how many lie aboard (ADR 0104).
-//! Here every hold is dry, so a spot is open whenever no bonus lies there.
+//! The bonus plan (ADR 0104); every hold dry, so a spot is open whenever no bonus lies there.
 
 use crate::common;
 
@@ -49,8 +47,7 @@ fn the_first_bonus_comes_aboard_at_its_time() {
     );
 }
 
-/// The ticks bonuses come aboard on over some seconds of a match of rules on so many holds,
-/// nobody taking any, seeded.
+/// Nobody taking any.
 fn came(rules: BonusRules, holds: i32, seconds: f64, seed: i64) -> Vec<i32> {
     let mut config = sims::config(
         1,
@@ -105,7 +102,7 @@ fn each_next_comes_an_interval_on_give_or_take_its_jitter() {
     );
 }
 
-/// No ceiling on how many lie aboard (ADR 0104): every planned bonus comes while a spot is open.
+/// No ceiling on how many lie aboard (ADR 0104).
 #[test]
 fn every_bonus_planned_comes_while_a_spot_is_open() {
     let mut sim = sims::bonus_sim(
@@ -128,7 +125,6 @@ fn every_bonus_planned_comes_while_a_spot_is_open() {
     assert_eq!(came[0].tick, Ticks::from_seconds(7.0), "on its own time");
 }
 
-/// A planned bonus with no spot open — each has a bonus lying at it — never comes.
 #[test]
 fn a_bonus_planned_with_no_spot_open_never_comes() {
     let mut sim = sims::bonus_sim(Some(rules_of(1.0, 2.0, 0.0)), 1, None, None);
@@ -141,8 +137,6 @@ fn a_bonus_planned_with_no_spot_open_never_comes() {
     assert_eq!(sim.state.bonuses.len(), 1);
 }
 
-/// A bonus comes only to a spot no bonus lies at, the one its pick lands on among those: seed
-/// by seed they land on every open spot, never on the one taken.
 #[test]
 fn a_bonus_comes_to_the_open_spot_its_pick_lands_on() {
     let mut landed = BTreeSet::new();
@@ -168,7 +162,6 @@ fn a_bonus_comes_to_the_open_spot_its_pick_lands_on() {
     );
 }
 
-/// No bonus comes to a match without bonuses, nor to a ship with no bonus spots.
 #[test]
 fn no_bonus_comes_without_bonuses_or_spots() {
     let off = sims::config(
@@ -196,8 +189,7 @@ fn no_bonus_comes_without_bonuses_or_spots() {
     );
 }
 
-/// Her sinking on the fast clock quickens the plan with her: a fast match gets as many bonuses
-/// per sinking as a paced one, each at half the time on a clock twice as fast.
+/// As many bonuses per sinking as a paced match, each at half the time on a clock twice as fast.
 #[test]
 fn the_fast_clock_quickens_the_plan() {
     let rules = Arc::new(rules_of(4.0, 10.0, 3.0));
@@ -232,9 +224,7 @@ fn the_fast_clock_quickens_the_plan() {
     );
 }
 
-/// The plan draws from a stream of its own (SeedStreams' "bonus"), so bonuses on leave her
-/// sinking, the match stream and every bot's draws as they are with bonuses off: on the tug,
-/// her drawn hit the same, and a bots-only match on her the same tick by tick.
+/// The plan draws from a stream of its own (SeedStreams' "bonus").
 #[test]
 fn the_plan_moves_no_other_draw() {
     let mut hits = Vec::new();
@@ -243,8 +233,7 @@ fn the_plan_moves_no_other_draw() {
         let mut config =
             MatchConfig::from_rules(&matches::match_rules("default"), 4, TUG_SEATS, "tug", None);
 
-        // (Her layout is this config's own, loaded anew, where the Godot test copies the one it
-        // shares.)
+        // Her layout is this config's own, where the Godot test copies the one it shares.
         let mut ship = (*config.ship).clone();
         ship.bonus_spots = Vec::new();
         config.ship = Arc::new(ship);
@@ -277,10 +266,9 @@ fn the_plan_moves_no_other_draw() {
     );
 }
 
-/// The plan runs until her sinking is over: none comes after it.
 #[test]
 fn no_bonus_is_planned_past_her_sinkings_end() {
-    // Her sinking as given, over at 10 s, not held (sinking::held): its end is what this is about.
+    // Not held (sinking::held): its end is what this is about.
     let mut config = sims::config_over(1, sims::calm_until(10.0), 1, Some(sims::below_decks(9)));
     config.bonus_rules = Some(Arc::new(rules_of(1.0, 2.0, 0.0)));
     let mut sim = MatchSim::create(&Arc::new(config));

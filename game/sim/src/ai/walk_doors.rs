@@ -1,5 +1,4 @@
-//! The walk graph's doorways: per room the gaps in its walls a body fits through, the half of a
-//! door's depth through a bulkhead nearer each room, and the portals through them (WayThrough).
+//! The walk graph's doorways, their depths, and the portals through them (WayThrough).
 
 use crate::ai::walk_graph;
 use crate::ai::walk_graph::WalkGraph;
@@ -18,7 +17,6 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// The walk graph's doorways per room, their depths, and the portals through them.
 pub struct WalkDoors {
     layout: Arc<ShipLayout>,
     surfaces: Shared<Surfaces>,
@@ -26,24 +24,23 @@ pub struct WalkDoors {
     lead: f64,
     radius: f64,
     step: f64,
-    /// Per room, the gaps in its walls wide enough for a body — crawling, crawl height tall, if it must.
+    /// Per room, the gaps a body fits through, crawling if it must.
     doors: Arc<Vec<Vec<ship_room::Door>>>,
-    /// Per room, per door of it, whether a stair stands in front of it, within a body's width out past its line: through these, the zone a doorway gives onto is read where a walk out takes the feet (Feet); through the rest, at the room's floor height, as a walk out on the level does.
+    /// Per door, a stair in front: the zone out is read where the feet walk (`feet`), not level.
     by_stairs: Arc<Vec<Vec<bool>>>,
-    /// Per door between two rooms whose depth is in neither — a door through a bulkhead, each room stopping at its own wall — the half of that depth nearer the room it leads out of, held as that room's: its floor's area, and the room.
+    /// Per bulkhead door, the half of its depth nearer the room it leads out of, held as that room's.
     depth_areas: Arc<Vec<Rect2>>,
     depth_rooms: Arc<Vec<i32>>,
-    /// The pieces the graph reads its rooms' floors in: a doorway leads into the one a body's width inside it stands in.
+    /// A doorway leads into the piece a body's width inside it stands in.
     pub pieces: Option<Shared<WalkPieces>>,
 }
 
 impl WalkDoors {
     pub const NONE: i32 = -1;
 
-    /// What Onto says of a point on a ramp.
     pub const ON_A_RAMP: i32 = -2;
 
-    /// How long along her length, in metres, the stretches are that her stairs are sorted into to find the doors one comes near (ByStairs).
+    /// Metres along her length per stretch her stairs are sorted into (`by_stairs_of`).
     pub const STRETCH: f64 = 4.0;
 
     pub fn new(
@@ -96,7 +93,7 @@ impl WalkDoors {
         }
     }
 
-    /// The same doorways and depths, read over another Surfaces of the same layout and never honoured, as they were found over this one's; its graph hands it its own pieces (WalkGraph::built_like).
+    /// Over another Surfaces of the same layout; its graph hands it its pieces (built_like).
     pub fn over(&self, surfaces: Shared<Surfaces>) -> Self {
         WalkDoors {
             layout: Arc::clone(&self.layout),
@@ -112,7 +109,6 @@ impl WalkDoors {
         }
     }
 
-    /// Whether a door is among those a stair stands in front of (_byStairs): one of the stairs' areas, sorted into the stretches they reach, comes within a body's width out past its line.
     fn by_stairs_of(door: &ship_room::Door, stairs: &IndexMap<i32, Vec<Rect2>>, lead: f64) -> bool {
         let mut past = Rect2::new(door.from, Vec2::ZERO).expand(door.to);
         past = past
@@ -135,14 +131,11 @@ impl WalkDoors {
         false
     }
 
-    /// The stretch (Stretch) along her length an x lies in.
     fn stretch_of(x: f64) -> i32 {
         SimMath::floor_to_int(x / Self::STRETCH)
     }
 
-    /// Holds as each room's (DepthRoom) the half nearer it of every door's depth onto another room,
-    /// before any portal is found, so a body standing there has a way on. Each door is read against
-    /// the depths found before it, so this takes the graph whose doors these are as it adds them.
+    /// Before any portal, so a body there has a way on; each door read against those before it.
     pub fn find_depths(graph: &mut WalkGraph) {
         let rooms = graph.doors().doors.len();
         for room in 0..rooms {
@@ -184,7 +177,7 @@ impl WalkDoors {
         }
     }
 
-    /// The room whose half of a door's depth (FindDepths) holds a point (x/z) on a floor at a height, or None.
+    /// The room whose half of a door's depth (`find_depths`) holds the point, or NONE.
     pub fn depth_room(&self, point: Vec2, height: f64) -> i32 {
         for (index, area) in self.depth_areas.iter().enumerate() {
             let room = self.depth_rooms[index];
@@ -198,9 +191,7 @@ impl WalkDoors {
         Self::NONE
     }
 
-    /// A portal out through each of a room's doors per zone it gives onto (Lanes), and back in from
-    /// an open deck, nearest the door's middle within the lane (WayThrough.Crossings), as wide as
-    /// the lane. A way whose room end stands in no piece (WalkPieces.ZoneIn) is left out.
+    /// Per door and lane, out and back in from an open deck; none whose room end is in no piece.
     pub fn portals(&self, graph: &WalkGraph, rules: &Arc<BrawlRules>) -> Vec<walk_graph::Portal> {
         let mut found = Vec::new();
         let pieces = self.pieces.as_ref().expect("the graph's pieces");
@@ -215,9 +206,7 @@ impl WalkDoors {
                     let high = lane[2];
                     let deck = graph.room_of(other) == Self::NONE;
                     let ways = if deck { 2 } else { 1 };
-                    // A way out may begin anywhere on a floor; on a stair only where its zone (that
-                    // of the end it is nearer in height) is the one it leads out of, as no body
-                    // walks there from the floor the stair cuts.
+                    // On a stair only where its zone is the room's: none walks there from below.
                     let begins = |point: Vec3, surface: i32, outward: Vec2| {
                         if !self.surfaces.borrow().is_ramp(surface) {
                             return true;
@@ -279,9 +268,7 @@ impl WalkDoors {
         found
     }
 
-    /// The zone a door out of a room gives onto a body's width out: read at its middle, then every
-    /// WayThrough.Stride either way within the jambs past points on nothing or a ramp (a wide
-    /// doorway can open beside a stair). None where all are, or where it is the room again.
+    /// Read at its middle, then outward past nothing or a ramp: a wide door can open by a stair.
     fn gives_onto(&self, graph: &WalkGraph, room: i32, door: &ship_room::Door, at: usize) -> i32 {
         let floor_height = self.layout.rooms[room as usize].floor_height;
         let steps = SimMath::floor_to_int(
@@ -304,9 +291,7 @@ impl WalkDoors {
         Self::NONE
     }
 
-    /// A door's lanes: runs of one zone each in what a body's width out stands on, read every
-    /// WayThrough.Stride within the jambs (a ramp or nothing is no zone's, so a stair splits it).
-    /// Per run not the room again, from the From end: its zone, then the offsets its lane spans.
+    /// Per run of one zone outside (a stair splits it), from `from`: its zone, then its offsets.
     fn lanes(&self, graph: &WalkGraph, room: i32, door: &ship_room::Door, at: usize) -> Vec<f64> {
         let floor_height = self.layout.rooms[room as usize].floor_height;
         let steps = SimMath::floor_to_int(
@@ -357,9 +342,7 @@ impl WalkDoors {
         lanes
     }
 
-    /// The zone a body's width out through a door at an offset stands in, else a body's radius
-    /// out: None on nothing, OnARamp on a ramp. In front of a stair the feet walk out a step at a
-    /// time, so a doorway onto a stair's foot leads up it, not onto the deck inside its solid.
+    /// By a stair the feet walk out a step at a time: up it, not onto the deck inside its solid.
     fn onto(
         &self,
         graph: &WalkGraph,
@@ -401,7 +384,7 @@ impl WalkDoors {
         graph.zone_at(outside, surface)
     }
 
-    /// How high the feet of a walk from a point straight to another (x/z) come, a step at a time, as BotFooting.FeetAt walks them: up a stair from its foot, onto it. Where the walk leaves every surface, the height they had there.
+    /// As BotFooting.FeetAt walks them; off every surface, the height they had there.
     fn feet(&self, from: Vec3, to: Vec2) -> f64 {
         let start = Vec2::new(from.x, from.z);
         let samples = SimMath::max_i32(1, SimMath::ceil_to_int(start.distance_to(to) / self.step));

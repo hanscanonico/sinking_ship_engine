@@ -1,7 +1,3 @@
-//! What CuePlanner hears: the sinking alone stepped tick by tick on a freighter that parts and a
-//! trawler whose decks go under, each cue on the piece it happens on, her breaking heard where
-//! she breaks, open decks flooding out loud; and a match played by bots is heard.
-
 use crate::sinking_common;
 
 use drawing::cue_planner::CuePlanner;
@@ -22,15 +18,12 @@ use sim::vec3::Vec3;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-/// A live snapshot holding its tick and nothing aboard.
 fn snapshot(tick: i32) -> Snapshot {
     let mut snapshot = sinking_common::at_tick(tick);
     snapshot.insert("phase".into(), SnapValue::Int(MatchPhase::Live as i32));
     snapshot
 }
 
-/// Every cue her sinking makes from one tick to another, each with the pose of its tick and
-/// the events of that tick.
 fn heard(
     config: &MatchConfig,
     schedule: &Arc<SinkSchedule>,

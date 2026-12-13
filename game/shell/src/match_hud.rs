@@ -1,5 +1,4 @@
-//! The match's HUD as a model: what it shows each tick, worked out from the snapshot, the sim's
-//! schedule and the view the eye is in, for the client to draw.
+//! The match's HUD as a model, from the snapshot, the sim's schedule and the eye's view.
 
 use std::sync::Arc;
 
@@ -22,7 +21,7 @@ use crate::f;
 use crate::hud_text::{self, OutLine, ViewLine, Words};
 use crate::language::Language;
 
-/// How long the sinking's banner stands once its phase begins, in seconds.
+/// Seconds the sinking's banner stands once its phase begins.
 pub const BANNER_SECONDS: f64 = 4.0;
 
 /// Ticks a chip is lit, then dark, blinking.
@@ -31,39 +30,33 @@ pub const BLINK_TICKS: i32 = 6;
 /// The warmth bar turns to freezing under this share of the meter.
 pub const COLD_LOW: f64 = 0.35;
 
-/// The height readout warns under this many metres over the sea.
+/// Metres over the sea.
 pub const LOW_OVER_SEA: f64 = 1.0;
 
 /// What the HUD says while her decks are made and the match waits on them.
 pub const BUILDING: &str = "Her decks are being laid out";
 
-/// How many steps each veil is drawn at (SwimVeil.Levels).
+/// SwimVeil.Levels.
 pub const VEIL_LEVELS: i32 = 24;
 
-/// The breath reads as gasping under this share of a full one (SwimVeil.BreathLow).
+/// A share of a full breath (SwimVeil.BreathLow).
 pub const BREATH_LOW: f32 = 0.35;
 
-/// The dials' and readouts' colours, linear RGBA: the ink behind, the text, a slope too
-/// steep to grip, the crosshair and the crosshair when a shove would land.
+/// Linear RGBA.
 pub mod colours {
-    /// The ink behind a dial.
     pub const INK: [f32; 4] = [0.06, 0.09, 0.13, 0.9];
     /// The text and the hull drawn on a dial.
     pub const TEXT: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
     /// A dial while her slope is too steep to grip.
     pub const STEEP: [f32; 4] = [1.0, 0.72, 0.2, 1.0];
-    /// The crosshair.
     pub const AIM: [f32; 4] = [1.0, 1.0, 1.0, 0.75];
     /// The crosshair while a shove would land.
     pub const AIM_LIT: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
-    /// The breath bar's air.
     pub const AIR: [f32; 4] = [0.78, 0.93, 1.0, 1.0];
-    /// The breath bar gasping.
     pub const GASPING: [f32; 4] = [1.0, 0.3, 0.25, 1.0];
 }
 
-/// The hull the heel's dial turns, as the Godot game draws it, in shares of the dial's
-/// radius, y down: her section seen from astern.
+/// Her section seen from astern, as the Godot game draws it, in shares of the radius, y down.
 pub const SECTION: [[f32; 2]; 5] = [
     [-0.8, 0.0],
     [-0.55, 0.45],
@@ -72,7 +65,7 @@ pub const SECTION: [[f32; 2]; 5] = [
     [-0.8, 0.0],
 ];
 
-/// The hull the trim's dial turns: her profile seen from starboard, her bow to the right.
+/// Her profile seen from starboard, her bow to the right.
 pub const PROFILE: [[f32; 2]; 5] = [
     [-0.8, -0.05],
     [-0.7, 0.3],
@@ -81,7 +74,7 @@ pub const PROFILE: [[f32; 2]; 5] = [
     [-0.8, -0.05],
 ];
 
-/// A point of a dial turned by an angle in degrees, the screen's way round (y down): a positive heel puts her starboard side, on the right, down.
+/// The screen's way round (y down): a positive heel puts her starboard side, on the right, down.
 pub fn turned(point: [f32; 2], angle_deg: f64) -> [f32; 2] {
     let angle = (angle_deg * std::f64::consts::PI / 180.0) as f32;
     let (sin, cos) = angle.sin_cos();
@@ -91,22 +84,17 @@ pub fn turned(point: [f32; 2], angle_deg: f64) -> [f32; 2] {
     ]
 }
 
-/// The view the eye is in, as the client's cameras have it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HudView {
-    /// The seat whose eyes the view is in, or -1 (MatchView.EyeSeatShown).
+    /// Or -1 (MatchView.EyeSeatShown).
     pub eye_seat: i32,
     /// The seat viewed or watched, or -1 (MatchView.Viewed).
     pub viewed: i32,
-    /// The observer camera is up.
     pub observer: bool,
-    /// The free camera is active.
     pub free: bool,
-    /// The free camera follows the seat watched.
     pub following: bool,
-    /// The ghost walks.
     pub ghost: bool,
-    /// A replay is playing: the HUD stays up to its last tick.
+    /// The HUD stays up to the replay's last tick.
     pub replay: bool,
     /// A capture run: no watcher's line.
     pub capture: bool,
@@ -114,67 +102,56 @@ pub struct HudView {
     pub station: bool,
 }
 
-/// The two dials.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dials {
-    /// Her heel, degrees, starboard down positive: the heel dial's turn ([`SECTION`]).
+    /// Starboard down positive.
     pub heel_deg: f64,
-    /// Her trim, degrees, bow down positive: the trim dial's turn ([`PROFILE`]).
+    /// Bow down positive.
     pub trim_deg: f64,
     /// "Heel +3.1°" over "starboard low".
     pub heel_text: String,
-    /// "Trim +1.2°" over "bow low".
     pub trim_text: String,
-    /// Her slope is past what feet grip: the dials in [`colours::STEEP`].
+    /// Her slope is past what feet grip.
     pub steep: bool,
 }
 
-/// A run of one bonus kind held, as a badge (BonusIcons) and its tally.
+/// A run of one bonus kind held (BonusIcons).
 #[derive(Clone, Debug)]
 pub struct Badge {
-    /// The kind.
     pub kind: Arc<BonusKind>,
-    /// How many in a row.
     pub count: i32,
 }
 
-/// The eyes' own readouts: shown while the eyes are a seat's still in.
+/// Shown while the eyes are a seat's still in.
 #[derive(Clone, Debug)]
 pub struct Readouts {
     /// The room or deck the seat is in, or "".
     pub place: String,
     /// "5.0 m above the sea", "In the sea".
     pub height: String,
-    /// Under [`LOW_OVER_SEA`]: the readout warns.
     pub low: bool,
-    /// Stamina, 0…1.
+    /// 0…1.
     pub stamina: f64,
-    /// Out of stamina.
     pub exhausted: bool,
-    /// Warmth, 0…1.
+    /// 0…1.
     pub warmth: f64,
-    /// The meters' names in the language: stamina's and warmth's.
+    /// Stamina's and warmth's.
     pub names: [String; 2],
-    /// Under [`COLD_LOW`].
     pub freezing: bool,
-    /// A shove now would land: the crosshair lit.
     pub crosshair_lit: bool,
-    /// The bonuses held, a badge a run of one kind.
     pub badges: Vec<Badge>,
     /// The spare meters the bonuses held bring, a strip each.
     pub spares: i32,
 }
 
-/// The veils over the eyes (SwimVeil): the cold's frost and the breath's dark.
+/// SwimVeil: the cold's frost and the breath's dark.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Veil {
-    /// The frost's step, 0 for none, to [`VEIL_LEVELS`].
+    /// 0 for none, to [`VEIL_LEVELS`].
     pub frost_step: i32,
-    /// The dark's step, 0 for none, to [`VEIL_LEVELS`].
     pub dark_step: i32,
-    /// The share of a full breath left, 0…1; the bar is up under 1.
+    /// 0…1; the bar is up under 1.
     pub breath: f32,
-    /// Under [`BREATH_LOW`]: the bar in [`colours::GASPING`].
     pub gasping: bool,
 }
 
@@ -189,47 +166,38 @@ impl Default for Veil {
     }
 }
 
-/// What the HUD shows on a tick. A text left empty, or a part `None`, is hidden.
+/// A text left empty, or a part `None`, is hidden.
 #[derive(Clone, Debug)]
 pub struct HudModel {
-    /// The tick it is of.
     pub tick: i32,
-    /// "Seats left 2 / 3".
     pub seats_left: String,
-    /// The match clock, "01:30.0".
+    /// "01:30.0".
     pub clock: String,
-    /// The sinking's phase as a banner while it is fresh.
     pub banner: String,
-    /// The countdown, then "Go!".
     pub countdown: String,
-    /// What the match is played for, up with the countdown.
     pub goal: String,
-    /// The keys, up through the countdown and after (for the seat played).
     pub controls: String,
     /// The line along the bottom once the local seat is out, or for a watcher.
     pub spectating: String,
     /// The spectating line sits over a replay's plate.
     pub over_replay: bool,
-    /// The dials.
     pub dials: Dials,
-    /// The warning chips: a lurch, a deck going.
+    /// A lurch, a deck going.
     pub chips: Vec<String>,
     /// The chips are in their dark half of a blink.
     pub blink: bool,
-    /// The eyes' readouts and crosshair, while the eyes are a seat's still in.
     pub readouts: Option<Readouts>,
-    /// The veils.
     pub veil: Veil,
-    /// The breath bar's name, in the language.
+    /// The breath bar's name.
     pub breath: String,
 }
 
-/// A veil's step for a share come so far (SwimVeil.Step).
+/// SwimVeil.Step.
 pub fn veil_step(share: f32) -> i32 {
     ((share * VEIL_LEVELS as f32).ceil() as i32).clamp(0, VEIL_LEVELS)
 }
 
-/// How far the frost has come over a seat's eyes, 0…1: the share of its cold meter gone while it swims (SwimVeil.ColdGone).
+/// 0…1: the share of its cold meter gone while it swims (SwimVeil.ColdGone).
 pub fn cold_gone(swimming: bool, out: bool, cold: f64, cold_meter: f64) -> f32 {
     if !swimming || out {
         0.0
@@ -238,7 +206,7 @@ pub fn cold_gone(swimming: bool, out: bool, cold: f64, cold_meter: f64) -> f32 {
     }
 }
 
-/// The share of a full breath a seat has left, 0…1; a full one for a seat out (SwimVeil.BreathLeft).
+/// 0…1; a full one for a seat out (SwimVeil.BreathLeft).
 pub fn breath_left(out: bool, breath: f64, breath_meter: f64) -> f32 {
     if out {
         1.0
@@ -247,17 +215,16 @@ pub fn breath_left(out: bool, breath: f64, breath_meter: f64) -> f32 {
     }
 }
 
-/// Whether a pose has her whole: only her first piece standing (PoseParts.Whole).
+/// Only her first piece standing (PoseParts.Whole).
 pub fn whole(pose: &ShipPose) -> bool {
     pose.standing.len() == 1 && pose.standing[0] == 0
 }
 
-/// The sinking's phase as the banner heads it: its first letter up, in the language.
 pub fn heading(lang: &Language, phase: &str) -> String {
     lang.t(&crate::language::capital(phase))
 }
 
-/// The HUD of a match: what it remembers from tick to tick (the place last named, her rooms).
+/// What the HUD remembers from tick to tick: the place last named, her rooms.
 #[derive(Default)]
 pub struct MatchHud {
     rooms: Option<RoomIndex>,
@@ -266,7 +233,6 @@ pub struct MatchHud {
 }
 
 impl MatchHud {
-    /// A new match's HUD.
     pub fn new() -> MatchHud {
         MatchHud {
             rooms: None,
@@ -275,8 +241,7 @@ impl MatchHud {
         }
     }
 
-    /// Whether the HUD is up: a match with a snapshot, no station holding the eye, and the
-    /// match not ended — but a replay keeps it up to its last tick.
+    /// Down once the match has ended, but a replay keeps it up to its last tick.
     pub fn shown(snapshot: &Snapshot, view: &HudView) -> bool {
         !snapshot.is_empty()
             && !view.station
@@ -285,8 +250,7 @@ impl MatchHud {
                     != Some(MatchPhase::Ended))
     }
 
-    /// What the HUD shows of a snapshot: call once a tick (the model only changes with the
-    /// tick), and age the feed ([`crate::knockout_feed::KnockoutFeed::tick`]) every frame.
+    /// Once a tick (the model only changes with it); the feed is aged every frame.
     pub fn model(
         &mut self,
         words: &Words,
@@ -435,7 +399,7 @@ impl MatchHud {
         let own = pose.of_piece(field(seat, "piece").as_i32());
         let feet = field(seat, "pos").as_vec3();
         let seat_id = field(seat, "seat").as_i32();
-        // Whether a shove would land is the whole ship's Surfaces' question: asked while she is whole and the seat on her decks.
+        // The whole ship's Surfaces answer it: asked only while she is whole and the seat aboard.
         let decks = MatchState::up_of(snapshot, seat) == Up::Deck as i32;
         let crosshair_lit = whole(pose)
             && decks
@@ -443,7 +407,7 @@ impl MatchHud {
         let above = own.world_height(feet);
         let swimming = field(seat, "state").as_i32() == PlayerBody::Swimming as i32;
 
-        // The place stays named while a seat crosses a stair or a lid, until it is somewhere else named.
+        // The place stays named while a seat crosses a stair or a lid.
         let rooms = self
             .rooms
             .get_or_insert_with(|| RoomIndex::new(config.ship.clone()));

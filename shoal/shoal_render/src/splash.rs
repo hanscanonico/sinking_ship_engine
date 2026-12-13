@@ -1,18 +1,14 @@
-//! What a window shows before its renderer is made (ADR 0091): a colour, and a picture the
-//! caller draws for the window's size, presented once as soon as the GPU is opened. A
-//! renderer's pipelines take seconds of shader compiling; the window is otherwise blank.
+//! Shown while the renderer's shaders compile, seconds the window would be blank (ADR 0091).
 
 use crate::{fullscreen_pipeline, sampler_entry, texture_entry, GpuContext};
 use std::sync::Arc;
 
-/// A splash's picture for a window of so many pixels across and down; none for the colour
-/// alone. Asked once, on the window's thread, when the window is.
+/// Asked once, on the window's thread, with its width and height.
 pub type SplashDraw = Arc<dyn Fn(u32, u32) -> Option<SplashPicture> + Send + Sync>;
 
-/// A window's first picture: its colour and what is drawn over it.
 #[derive(Clone)]
 pub struct Splash {
-    /// The window's colour, sRGB.
+    /// sRGB.
     pub colour: [u8; 3],
     pub picture: Option<SplashDraw>,
 }
@@ -26,19 +22,17 @@ impl std::fmt::Debug for Splash {
     }
 }
 
-/// A splash's picture: RGBA, sRGB, straight alpha, rows from the top.
+/// RGBA, sRGB, straight alpha, rows from the top.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SplashPicture {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
-    /// Where its top left corner stands in the window, in pixels; none for the window's
-    /// middle. One that would pass the window's edge stands in the middle, shrunk to fit.
+    /// Top left corner in pixels; none, or past the window's edge, for the middle.
     pub at: Option<[u32; 2]>,
 }
 
 impl SplashPicture {
-    /// Whether its bytes are its size's.
     fn whole(&self) -> bool {
         self.width > 0
             && self.height > 0
@@ -46,9 +40,7 @@ impl SplashPicture {
     }
 }
 
-/// Where a picture of `picture` pixels stands in a window of `window`: its left, top, width and
-/// height in whole pixels. At `at` where it fits there whole; else in the middle, at its own
-/// size or shrunk to fit with its shape kept.
+/// Left, top, width, height: at `at` where it fits whole, else in the middle, shrunk to fit.
 pub fn placed(picture: (u32, u32), at: Option<[u32; 2]>, window: (u32, u32)) -> [u32; 4] {
     let window = (window.0.max(1), window.1.max(1));
     let fits = |[x, y]: [u32; 2]| {
@@ -67,7 +59,6 @@ pub fn placed(picture: (u32, u32), at: Option<[u32; 2]>, window: (u32, u32)) -> 
     [(window.0 - w) / 2, (window.1 - h) / 2, w, h]
 }
 
-/// One sRGB byte as the light it stands for, 0 to 1.
 fn linear(byte: u8) -> f64 {
     let c = f64::from(byte) / 255.0;
     if c <= 0.04045 {
@@ -78,9 +69,7 @@ fn linear(byte: u8) -> f64 {
 }
 
 impl Splash {
-    /// Shown in the context's window of `width` by `height` now: its surface configured as the
-    /// renderer will have it, one frame presented. False where there is no window or its
-    /// surface gave no frame; a picture whose bytes are not its size's is left out.
+    /// Configures the surface as the renderer will have it; false where it gave no frame.
     pub fn show(&self, ctx: &GpuContext, width: u32, height: u32) -> bool {
         let Some(surface) = &ctx.surface else {
             return false;
@@ -145,7 +134,6 @@ impl Splash {
     }
 }
 
-/// A splash's picture on the GPU, and the one pipeline that draws it.
 struct Drawn {
     pipeline: wgpu::RenderPipeline,
     group: wgpu::BindGroup,
@@ -238,9 +226,7 @@ mod tests {
     fn a_picture_stands_in_the_windows_middle_at_its_own_size_or_shrunk_to_fit() {
         assert_eq!(placed((400, 100), None, (1600, 900)), [600, 400, 400, 100]);
         assert_eq!(placed((1600, 900), None, (1600, 900)), [0, 0, 1600, 900]);
-        // Too wide: shrunk by its width, its shape kept.
         assert_eq!(placed((800, 200), None, (400, 300)), [0, 100, 400, 100]);
-        // Too tall.
         assert_eq!(placed((100, 600), None, (400, 300)), [175, 0, 50, 300]);
         // Never nothing, never past the window.
         assert_eq!(placed((4000, 1), None, (10, 10)), [0, 4, 10, 1]);
@@ -261,7 +247,6 @@ mod tests {
             placed((400, 100), Some([1200, 800]), (1600, 900)),
             [1200, 800, 400, 100]
         );
-        // Past the edge: in the middle, as one put nowhere.
         assert_eq!(
             placed((400, 100), Some([1201, 0]), (1600, 900)),
             [600, 400, 400, 100]

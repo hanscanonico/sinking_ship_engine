@@ -1,6 +1,4 @@
-//! Tick benchmark: 128 bots each doing ~0.2 ms of A* pathfinding per tick (`--release`):
-//! the median and p99 tick per thread count against a sequential loop, then the cost of an
-//! empty scope and a fork-join round trip, workers warm (spinning) and cold (parked).
+//! Tick benchmark (`--release`): 128 bots each doing ~0.2 ms of A* a tick, per thread count.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -14,7 +12,7 @@ const GRID: usize = 64;
 const WARMUP_TICKS: usize = 20;
 const TICKS: usize = 200;
 
-/// A fixed maze-ish grid: true = wall.
+/// true = wall.
 fn make_grid() -> Vec<bool> {
     let mut walls = vec![false; GRID * GRID];
     let mut s = 0x9e37_79b9_7f4a_7c15u64;
@@ -27,7 +25,6 @@ fn make_grid() -> Vec<bool> {
     walls
 }
 
-/// A* on the 4-connected grid; returns path length (or u32::MAX).
 fn astar(walls: &[bool], start: usize, goal: usize) -> u32 {
     let h = |i: usize| ((i % GRID).abs_diff(goal % GRID) + (i / GRID).abs_diff(goal / GRID)) as u32;
     let mut g = vec![u32::MAX; GRID * GRID];
@@ -66,8 +63,6 @@ fn astar(walls: &[bool], start: usize, goal: usize) -> u32 {
     u32::MAX
 }
 
-/// One bot's thinking for one tick: `searches` A* queries between cells
-/// derived from (bot, tick). Returns a digest of the answers.
 fn think(walls: &[bool], bot: usize, tick: usize, searches: usize) -> u64 {
     let mut digest = 0u64;
     let mut s = ((bot as u64 + 1) * 0x2545_f491_4f6c_dd1d) ^ tick as u64;
@@ -117,7 +112,6 @@ fn main() {
         per_search * 1e6
     );
 
-    // Sequential baseline (no pool at all).
     let mut serial = Vec::new();
     let mut reference = Vec::new();
     for tick in 0..WARMUP_TICKS + TICKS {

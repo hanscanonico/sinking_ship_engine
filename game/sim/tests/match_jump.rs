@@ -1,6 +1,4 @@
-//! MatchJumpTests (Godot tests/unit/core/test_match_jump.gd): a match jumped to a moment of its
-//! sinking (a live snapshot, every seat on footing the sea has not reached) continues exactly
-//! from its own snapshot. Played by bots.
+//! MatchJumpTests, from the Godot tests/unit/core/test_match_jump.gd; played by bots.
 
 use crate::common;
 

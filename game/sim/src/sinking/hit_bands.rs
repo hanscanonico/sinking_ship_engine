@@ -1,35 +1,32 @@
-//! The bands a match's iceberg hit is drawn from: a scenario's, not a ship's (where a gash can
-//! be at all is her hit zone, ShipStructure). Each band is from x to y. Ship-local metres.
+//! A scenario's iceberg-hit bands (her hit zone is ShipStructure's); each x to y, ship metres.
 
 use crate::vec2::Vec2;
 
-/// The bands a match's iceberg hit is drawn from: a scenario's, not a ship's — where on her shell a gash can be at all is her hit zone (ShipStructure). Each band is from x to y. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct HitBands {
     /// Seconds after the scenario's start.
     pub moment: Vec2,
-    /// The chance it strikes her starboard side; the rest of the time, her port side.
+    /// Chance of her starboard side; else port.
     pub starboard: f64,
-    /// Where along her the gash starts, and how far forward it runs from there.
+    /// Where the gash starts, and how far forward it runs.
     pub start_x: Vec2,
     pub length: Vec2,
-    /// How far under her waterline each end of the gash is; below 0, above it.
+    /// Under her waterline at each end; below 0, above it.
     pub depth: Vec2,
-    /// How wide the gash would be as one even slit, in metres: drawn evenly on a log scale, so a pinhole is as likely as a little more than one.
+    /// As one even slit, metres; drawn on a log scale, so a pinhole is as likely as more.
     pub width: Vec2,
-    /// How deep it reaches inboard from her shell, in metres.
+    /// Metres inboard from her shell.
     pub bite: Vec2,
-    /// Each cell's share of the gash is its share of the length times a factor from this band: real damage is uneven.
+    /// Scales each cell's share of the gash: real damage is uneven.
     pub unevenness: Vec2,
-    /// A cell the gash runs through for less than this many metres is not holed: a sliver of a run opens nothing worth the name.
+    /// Metres: a cell run through for less is not holed.
     pub least_run: f64,
-    /// A watertight wall within this many metres of either end of the gash keeps this share of its strength.
+    /// A watertight wall within this many metres of a gash end keeps `weakened_to` of its strength.
     pub weakens_within: f64,
     pub weakened_to: f64,
 }
 
 impl Default for HitBands {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         HitBands {
             moment: Default::default(),
@@ -48,7 +45,6 @@ impl Default for HitBands {
 }
 
 impl HitBands {
-    /// Every reason these bands cannot be drawn from; empty when they can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         for band in [

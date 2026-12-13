@@ -1,6 +1,4 @@
-//! Bits of wreckage on her decks: splinters a deck giving way rains round it and before the eye,
-//! loose gear a lurch sends sliding (a block on a slope, with friction), and a deck's wreckage
-//! falling beneath it. Drawn only, in ship space; at most CAP pieces, the oldest reused.
+//! Splinters, sliding gear and falling planks on her decks. Drawn only, in ship space.
 
 use crate::axes;
 use crate::eye::EYE_HEIGHT;
@@ -19,19 +17,17 @@ use sim::vec3::Vec3;
 use std::collections::HashSet;
 use std::sync::Arc;
 
+/// Pieces out at most, the oldest reused.
 pub const CAP: usize = 24;
 
-/// Pieces a collapse rains round it, and how many of them come down before the eye, this far
-/// ahead of it at least and at most, in metres, spread so far round its way, in radians.
+/// A collapse's rain, some before the eye: metres ahead, radians round its way.
 pub(crate) const RAIN: usize = 12;
 pub const RAIN_ON_EYE: usize = 8;
 pub(crate) const BEFORE_EYE_LEAST: f64 = 2.0;
 pub const BEFORE_EYE_MOST: f64 = 6.0;
 pub(crate) const EYE_SPREAD: f64 = 0.7;
 
-/// A slide: SLIDES pieces starting SLIDE_AHEAD_LEAST..MOST ahead of the eye, needing at least
-/// SLIDE_LEAST of clear deck before what stands in their way, looked for up to SLIDE_REACH in
-/// steps of SLIDE_STEP; its beat SLIDE_SECONDS, a piece sliding SLIDE_MOST_SECONDS at most.
+/// A slide's pieces start ahead of the eye and need SLIDE_LEAST of clear deck, metres.
 pub(crate) const SLIDES: usize = 6;
 pub(crate) const SLIDE_AHEAD_LEAST: f64 = 1.5;
 pub(crate) const SLIDE_AHEAD_MOST: f64 = 7.0;
@@ -41,9 +37,7 @@ pub(crate) const SLIDE_STEP: f64 = 0.25;
 pub const SLIDE_SECONDS: f64 = 1.3;
 pub const SLIDE_MOST_SECONDS: f64 = 4.0;
 
-/// Sliding on wet planks: kinetic friction GRIP_LEAST..MOST, static STICK times that; a lurch's
-/// jolt KICK_LEAST..MOST m/s, KNOCK of the speed kept off what it hits; under STILL m/s it is
-/// still; it turns up to SPIN radians a metre slid.
+/// Wet planks: kinetic grip, static STICK times it; kicks and STILL in m/s, SPIN rad/m.
 pub(crate) const GRIP_LEAST: f64 = 0.3;
 pub(crate) const GRIP_MOST: f64 = 0.45;
 pub(crate) const STICK: f64 = 1.25;
@@ -52,48 +46,42 @@ pub const KICK_MOST: f64 = 1.8;
 pub(crate) const KNOCK: f64 = 0.2;
 pub(crate) const STILL: f64 = 0.02;
 pub(crate) const SPIN: f64 = 0.9;
-/// Seconds a piece come down takes to lie flat from its tumble.
+/// Seconds from tumble to flat.
 pub(crate) const LIE_DOWN: f64 = 0.12;
 
-/// A piece come down before the eye skitters on the way it flew, this far at most, from this
-/// fast, in metres and m/s, until friction stops it.
+/// A piece down before the eye skitters on the way it flew: metres, m/s.
 pub(crate) const SKITTER: f64 = 1.8;
 pub(crate) const SKITTER_SPEED: f64 = 3.0;
 
-/// How high over its start a thrown piece climbs, at least and at most, in metres.
+/// Metres a thrown piece climbs over its start.
 pub(crate) const APEX_LEAST: f64 = 1.2;
 pub(crate) const APEX_MOST: f64 = 3.0;
 
-/// A landing piece keeps this share of its fall speed as it bounces, BOUNCES times, in place
-/// where it was aimed: speed kept across the deck could bounce it off the deck it was aimed at.
+/// Bounces in place: speed kept across the deck could bounce it off the deck it was aimed at.
 pub const BOUNCE: f64 = 0.3;
 pub(crate) const BOUNCES: i32 = 2;
 
-/// A piece comes down only where the deck it lands on reaches this far round it.
+/// A piece comes down only where its deck reaches this far round it.
 pub const FOOTING: f64 = 0.4;
 
-/// Seconds a piece lies still, then takes to shrink away.
+/// Seconds lying still, then shrinking away.
 pub const REST: f64 = 1.8;
 pub const SHRINK: f64 = 0.5;
 
-/// A splinter of plank (ship axes: along her, up, across), and how fast it tumbles in the air,
-/// radians a second.
+/// Ship axes: along her, up, across; TUMBLE in radians a second.
 pub const PIECE: Vec3 = Vec3::new(0.3, 0.05, 0.11);
 pub(crate) const TUMBLE: f64 = 9.0;
 
-/// Tries at finding a clear place for a piece before giving it up.
 pub(crate) const TRIES: usize = 6;
 
-/// A deck's own wreckage falling to the floor beneath it (the Godot game's CHUNKS, there a
-/// particle burst): CHUNK_COUNT planks of CHUNK thrown up off the deck at CHUNK_SPEED least to
-/// most, gone as they reach the floor, at most CHUNK_SECONDS in the air.
+/// A deck's wreckage falling beneath it (the Godot game's CHUNKS, there a particle burst).
 pub(crate) const CHUNK_COUNT: usize = 20;
 pub(crate) const CHUNK: Vec3 = Vec3::new(1.2, 0.1, 0.22);
 pub(crate) const CHUNK_SPEED_LEAST: f64 = 0.4;
 pub(crate) const CHUNK_SPEED_MOST: f64 = 2.0;
 pub const CHUNK_SECONDS: f64 = 1.6;
 
-/// A hair's height, as the layout's decks are compared, in metres.
+/// Metres within which decks' heights compare equal.
 pub const SLIVER: f64 = 0.01;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -105,7 +93,7 @@ enum State {
     Resting,
 }
 
-/// One piece as drawn: where in her ship space (the drawing's axes), its turn, how big (0…1).
+/// In her ship space (the drawing's axes), scale 0…1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Drawn {
     pub at: glam::Vec3,
@@ -116,8 +104,7 @@ pub struct Drawn {
 #[derive(Clone, Copy, Debug, Default)]
 struct Bit {
     state: State,
-    /// Ship-local: where it is, how fast it goes, the deck it comes down on; its turn in the
-    /// drawn ship's space and its tumble axis; seconds in its state; bounces left.
+    /// Ship-local; `turn` is in the drawn ship's space.
     at: Vec3,
     velocity: Vec3,
     floor: f64,
@@ -126,24 +113,20 @@ struct Bit {
     axis: glam::Vec3,
     age: f64,
     bounces: i32,
-    /// Sliding: the way it goes (ship plane, unit), how far it may go that way before what
-    /// stands there, how far it has gone, its speed along the way (back up it below zero), its
-    /// kinetic friction, and how far it turns about the up a metre.
+    /// Ship plane, unit; `room` is how far before what stands there, `speed` below zero back up.
     way: Vec3,
     room: f64,
     gone: f64,
     speed: f64,
     grip: f64,
     spin: f64,
-    /// Its turn as it came down and its heading lying flat; seconds since it came down.
     tilted: Quat,
     flat: Quat,
     lying: f64,
     /// Lying against what stands in its way down the deck: it slips no further.
     pinned: bool,
-    /// Ship plane: the run a piece skitters once down, the way and how far; zero for none.
+    /// Ship plane: the run skittered once down; zero for none.
     skid: Vec3,
-    /// How big it is drawn, and whether it is.
     scale: f32,
     shown: bool,
 }
@@ -162,9 +145,9 @@ struct Chunk {
 pub struct DeckDebris {
     layout: Arc<ShipLayout>,
     cells: Option<CellMap>,
-    /// The decks that have given way: nothing lands or slides on one.
+    /// Decks given way: nothing lands or slides on one.
     gone: HashSet<String>,
-    /// Where she stands: her ship space to the world's, as the node it hangs under is drawn.
+    /// Her ship space to the world's, as the node it hangs under is drawn.
     world: Transform3D,
     bits: [Bit; CAP],
     chunks: [Chunk; CHUNK_COUNT],
@@ -174,7 +157,6 @@ pub struct DeckDebris {
 }
 
 impl DeckDebris {
-    /// Its pieces, landing and sliding on a layout's decks; every piece gone.
     pub fn new(layout: Arc<ShipLayout>) -> DeckDebris {
         let mut debris = DeckDebris {
             cells: None,
@@ -191,7 +173,6 @@ impl DeckDebris {
         debris
     }
 
-    /// Lands and slides pieces on a layout's decks; every piece gone.
     pub fn setup(&mut self, layout: Arc<ShipLayout>) {
         self.cells = layout
             .structure
@@ -201,19 +182,17 @@ impl DeckDebris {
         self.clear();
     }
 
-    /// Where she stands in the world as drawn: her ship space to the world's (Unity's
-    /// parent's transform). A point under the sea there is no place to land.
+    /// Unity's parent's transform; a point under the sea there is no place to land.
     pub fn place(&mut self, ship_to_world: Transform3D) {
         self.world = ship_to_world;
     }
 
-    /// The decks that have given way, as a pose has them: none is landed or slid on.
     pub fn fallen<'a>(&mut self, collapsed: impl IntoIterator<Item = &'a String>) {
         self.gone.clear();
         self.gone.extend(collapsed.into_iter().cloned());
     }
 
-    /// Every piece gone: a replay sought.
+    /// A replay sought.
     pub fn clear(&mut self) {
         for bit in &mut self.bits {
             bit.state = State::Idle;
@@ -228,17 +207,15 @@ impl DeckDebris {
         self.out = 0;
     }
 
-    /// How many pieces are out.
     pub fn count(&self) -> usize {
         self.out
     }
 
-    /// How many of a deck's own planks are falling.
     pub fn falling(&self) -> usize {
         self.chunks.iter().filter(|chunk| chunk.left > 0.0).count()
     }
 
-    /// Where every piece lying still on the planks is, ship-local.
+    /// Ship-local.
     pub fn lying(&self) -> Vec<Vec3> {
         self.bits
             .iter()
@@ -247,7 +224,7 @@ impl DeckDebris {
             .collect()
     }
 
-    /// How big each piece out is drawn, 0…1, ship-local where it is: for its tests.
+    /// For its tests.
     pub fn shown(&self) -> Vec<(Vec3, f32)> {
         self.bits
             .iter()
@@ -256,7 +233,6 @@ impl DeckDebris {
             .collect()
     }
 
-    /// Every splinter drawn: its place in her ship space, its turn and its scale.
     pub fn pieces(&self) -> Vec<Drawn> {
         self.bits
             .iter()
@@ -269,7 +245,6 @@ impl DeckDebris {
             .collect()
     }
 
-    /// Every one of a deck's own planks falling, drawn whole.
     pub fn chunks(&self) -> Vec<Drawn> {
         self.chunks
             .iter()
@@ -282,19 +257,15 @@ impl DeckDebris {
             .collect()
     }
 
-    /// A splinter's mesh: a box of PIECE about its pivot, one paint.
     pub fn piece_mesh() -> MeshBuilder {
         box_mesh(PIECE)
     }
 
-    /// A deck's falling plank's mesh: a box of CHUNK about its pivot, one paint.
     pub fn chunk_mesh() -> MeshBuilder {
         box_mesh(CHUNK)
     }
 
-    /// Bits of a deck giving way at a ship point, rained on the open decks within a reach round
-    /// it and some before an eye at a ship point (`EYE_HEIGHT` over its feet) looking along a way
-    /// (ship plane, unit; x along her, y across); no eye for none. Ship-local throughout.
+    /// Ship-local; `looking` in the ship plane, unit (x along her, y across).
     pub(crate) fn rain_from(
         &mut self,
         from: Vec3,
@@ -341,9 +312,7 @@ impl DeckDebris {
         self.rain_from(from, reach, eye, looking, EYE_HEIGHT as f64);
     }
 
-    /// Loose gear sliding down a way (ship plane, unit) of the deck at a height over an area,
-    /// from ahead of an eye at a ship point looking along a way, SLIDE_REACH at most: the longest
-    /// clear run found, its start in the ship plane (x, y) and length (z), 0 long for none.
+    /// The longest clear run: start in the ship plane (x, y), length (z); 0 long for none.
     pub fn slide(
         &mut self,
         area: Rect2,
@@ -379,7 +348,6 @@ impl DeckDebris {
             bit.lying = LIE_DOWN;
             bit.axis = glam::Vec3::Y;
 
-            // Jolted off down the deck by the lurch.
             self.set_sliding(index, Vec3::new(downhill.x, 0.0, downhill.y), run.z, kick);
             self.draw(index, 1.0);
         }
@@ -387,9 +355,7 @@ impl DeckDebris {
         longest
     }
 
-    /// A deck's own planks falling from it, its middle at a ship point and its half-extent
-    /// along her and across, so far down to the floor beneath: thrown up off it and gone as
-    /// they come down there, where the deck itself lies wrecked.
+    /// Gone as they reach the floor `drop` beneath, where the deck itself lies wrecked.
     pub fn fall(&mut self, top: Vec3, half: Vec3, drop: f64) {
         let gravity = GRAVITY as f64;
         let seconds = SimMath::clamp(
@@ -428,7 +394,6 @@ impl DeckDebris {
         }
     }
 
-    /// Moves every piece on by so many seconds of the match.
     pub fn advance(&mut self, seconds: f32) {
         let delta = seconds as f64;
         if self.out > 0 {
@@ -449,8 +414,7 @@ impl DeckDebris {
         }
     }
 
-    /// A clear run down the deck, SLIDE_REACH long at most, starting ahead of the eye — before
-    /// it first, then further round it; under SLIDE_LEAST long where none was found.
+    /// Looked for before the eye first, then further round it; under SLIDE_LEAST for none.
     fn runway(
         &mut self,
         area: Rect2,
@@ -473,9 +437,7 @@ impl DeckDebris {
         Vec3::ZERO
     }
 
-    /// How far from a ship-plane start along a way a piece may go over the deck at a height
-    /// within an area, in SLIDE_STEPs and so far at most, before something stands in its way:
-    /// negative if it may not lie at the start.
+    /// In SLIDE_STEPs; negative if it may not lie at the start.
     fn reach(&self, start: Vec2, way: Vec2, area: Rect2, height: f64, most: f64) -> f64 {
         let mut reach = 0.0;
         while reach < most && self.clear_at(start + (way * reach), area, height) {
@@ -485,8 +447,6 @@ impl DeckDebris {
         reach - SLIDE_STEP
     }
 
-    /// Sets a piece sliding along a way (ship plane, unit) so fast, with so much room before
-    /// what stands in its way.
     fn set_sliding(&mut self, index: usize, way: Vec3, room: f64, speed: f64) {
         let grip = self.range(GRIP_LEAST, GRIP_MOST);
         let spin = self.range(-SPIN, SPIN);
@@ -502,8 +462,7 @@ impl DeckDebris {
         bit.age = 0.0;
     }
 
-    /// A piece lying where her deck is drawn too steep for it to stay: off down the slope, as far
-    /// as there is clear deck; held for good once what stands in its way holds it.
+    /// Off down a deck too steep to stay on; held for good once what stands in its way holds it.
     fn slip(&mut self, index: usize) {
         let gravity = GRAVITY as f64;
         let basis = self.world.basis;
@@ -531,8 +490,7 @@ impl DeckDebris {
         self.bits[index].grip = grip;
     }
 
-    /// How steeply her deck falls along a way of her ship plane as she is drawn: the sine of
-    /// its slope down that way (below zero up it), and the cosine.
+    /// Sine (below zero uphill) and cosine of her deck's slope along a way, as she is drawn.
     fn slope(&self, way: Vec3) -> (f64, f64) {
         let world = self.world.basis * way;
         let length = world.length();
@@ -544,8 +502,7 @@ impl DeckDebris {
         (sine, (1.0 - sine * sine).sqrt())
     }
 
-    /// Whether a piece may lie at a ship-plane spot on the deck at a height over an area: on
-    /// it, under the open sky, nothing standing there, no step down, and the sea not over it.
+    /// On the area, under open sky, nothing there, no step down, the sea not over it.
     fn clear_at(&self, spot: Vec2, area: Rect2, height: f64) -> bool {
         let room = Rect2::new(spot, Vec2::new(0.0, 0.0)).grow(PIECE.x * 0.5);
         if !area.encloses(room) || !self.clear_of(room, height, height + 0.5) {
@@ -562,8 +519,6 @@ impl DeckDebris {
         !self.under_sea(on) && self.outdoors(on + Vec3::new(0.0, 0.3, 0.0))
     }
 
-    /// Throws a piece from a ship point to come down at another, then skitter on a run (ship
-    /// plane; zero for none).
     fn throw(&mut self, from: Vec3, target: Vec3, skid: Vec3) {
         let gravity = GRAVITY as f64;
         let index = self.free();
@@ -617,7 +572,6 @@ impl DeckDebris {
         self.draw(index, 1.0);
     }
 
-    /// A piece down flat on the planks, skittering on if it came down before the eye.
     fn land(&mut self, index: usize, at: Vec3) {
         let grip = self.range(GRIP_LEAST, GRIP_MOST);
         let bit = &mut self.bits[index];
@@ -639,9 +593,7 @@ impl DeckDebris {
         self.draw(index, 1.0);
     }
 
-    /// A piece sliding on: gravity down her deck's slope along its way, friction against its
-    /// going, held where static friction holds it still; knocked back off what stands at the
-    /// end of its room. In steps of a sixtieth of a second at most, whatever the frame rate.
+    /// In steps of a sixtieth of a second at most, whatever the frame rate.
     fn sliding(&mut self, index: usize, delta: f64) {
         let gravity = GRAVITY as f64;
         let (sine, cosine) = self.slope(self.bits[index].way);
@@ -716,7 +668,6 @@ impl DeckDebris {
         self.draw(index, left.min(1.0) as f32);
     }
 
-    /// A deck's plank falling on, gone once it reaches the floor beneath or its time is up.
     fn plunging(&mut self, index: usize, delta: f64) {
         let gravity = GRAVITY as f64;
         let chunk = &mut self.chunks[index];
@@ -742,9 +693,7 @@ impl DeckDebris {
         bit.shown = true;
     }
 
-    /// The open deck under a ship-plane spot at a height or lower, as a ship point on its
-    /// planks; NaN height when there is none, it is roofed, it ends within FOOTING, or the sea
-    /// is over it.
+    /// NaN height when none, roofed, ending within FOOTING, or under the sea.
     fn open_deck(&self, spot: Vec2, below: f64) -> Vec3 {
         let deck = self.deck_under(spot, below);
         let none = Vec3::new(spot.x, f64::NAN, spot.y);
@@ -768,20 +717,17 @@ impl DeckDebris {
         on
     }
 
-    /// Whether a ship point is under the sea as she is drawn: where `place` stands her.
     fn under_sea(&self, on: Vec3) -> bool {
         ((self.world * on).y as f32) < 0.05
     }
 
-    /// Whether a ship point stands out under the open sky: in none of her cells.
     fn outdoors(&self, point: Vec3) -> bool {
         self.cells
             .as_ref()
             .is_none_or(|cells| cells.cell_at(point) < 0)
     }
 
-    /// The highest deck still standing at or below a height under a ship-plane point
-    /// (ShipSpace.deck_under); NaN when none.
+    /// ShipSpace.deck_under, decks given way left out; NaN when none.
     fn deck_under(&self, point: Vec2, height: f64) -> f64 {
         let reach = height + SLIVER;
         let mut found = f64::NAN;
@@ -798,9 +744,7 @@ impl DeckDebris {
         found
     }
 
-    /// Whether nothing stands in an area of the ship plane between two heights, no ramp
-    /// crosses it, and the deck at the lower runs under all of it (ShipSpace.clear, C#'s private
-    /// `Clear`).
+    /// Nothing there, no ramp, the deck under all of it (ShipSpace.clear, C#'s private `Clear`).
     fn clear_of(&self, area: Rect2, bottom: f64, top: f64) -> bool {
         for blocker in &self.layout.blockers {
             if blocker.top <= bottom + SLIVER || blocker.bottom >= top - SLIVER {
@@ -860,7 +804,7 @@ impl DeckDebris {
         oldest
     }
 
-    /// The next of its own stream, 0…1 (xorshift64*, as `Flotsam`'s).
+    /// 0…1, xorshift64* as `Flotsam`'s.
     fn next(&mut self) -> f64 {
         self.random.share_f64()
     }
@@ -870,14 +814,14 @@ impl DeckDebris {
     }
 }
 
-/// A piece's turn come down: from its tumble to flat on its heading over LIE_DOWN.
+/// From its tumble to flat on its heading over LIE_DOWN, smoothstepped.
 fn lain(bit: &Bit) -> Quat {
     let share = (bit.lying / LIE_DOWN).clamp(0.0, 1.0) as f32;
     bit.tilted
         .slerp(bit.flat, share * share * (3.0 - 2.0 * share))
 }
 
-/// Unity's `Quaternion.AngleAxis`: a turn of so many degrees about an axis.
+/// Unity's `Quaternion.AngleAxis`, in degrees.
 fn angle_axis(degrees: f64, axis: glam::Vec3) -> Quat {
     Quat::from_axis_angle(
         axis.normalize_or(glam::Vec3::Y),
@@ -885,7 +829,7 @@ fn angle_axis(degrees: f64, axis: glam::Vec3) -> Quat {
     )
 }
 
-/// A box of a size given in ship axes, centred on its pivot.
+/// Size in ship axes, centred on its pivot.
 fn box_mesh(size: Vec3) -> MeshBuilder {
     let mut built = MeshBuilder::new(1);
     let half = axes::point(size) * 0.5;

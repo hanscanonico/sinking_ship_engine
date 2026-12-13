@@ -1,6 +1,4 @@
 //! A bot is a player: it reads a BotView and answers an InputFrame, rolling only its own stream.
-//! Every think_period ticks one arbiter picks an intent (the first urgent one whose reason holds,
-//! else the best scored, kept unless beaten by the hysteresis); between thinks it steers to it.
 
 use crate::ai::bot_bonuses::BotBonuses;
 use crate::ai::bot_floor_way::BotFloorWay;
@@ -63,10 +61,10 @@ pub enum Intent {
 }
 
 impl Intent {
-    /// How many values it has (C#'s `...Count` beside an enum).
+    /// C#'s `...Count` beside an enum.
     pub const COUNT: i32 = 12;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    /// As C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Intent> {
         match value {
             0 => Some(Intent::SeekHigh),
@@ -86,7 +84,7 @@ impl Intent {
     }
 }
 
-/// What one tick's intent asks for: a walk, a look, buttons, whether open drops may be ignored — the water never is — and whether no shove may be thrown.
+/// `heedless` ignores open drops, never the water.
 #[derive(Clone, Debug)]
 pub struct Steer {
     pub move_: Vec2,
@@ -96,26 +94,19 @@ pub struct Steer {
     pub hold_fire: bool,
 }
 
-/// One bot's brain. Urgent intents: SwimOut, Flee, ClimbOut, Ride, Recover, Brace, Guard; scored:
-/// SeekHigh, LineUp, Hunt, TakeBuoy, TakeBonus. Every tick it dodges cargo, keeps edge_margin_m off
-/// water and open edges, and shoves; it presses only once its view shows its last press.
+/// Each think: the first urgent intent whose reason holds, else the best scored, with hysteresis.
 pub struct BotBrain {
     pub seat: i32,
-    /// What the bot does, as its last think chose it.
     pub does: Intent,
-    /// The seat it goes at, or -1 for none.
+    /// -1 for none.
     pub target: i32,
     profile: Arc<BotProfile>,
     rules: Arc<BrawlRules>,
-    /// Its way out of a sliding crate's path.
     dodge: CargoDodge,
-    /// Its props, and the lifebuoy it goes for as the last think scored it.
     props: BotProps,
     buoy_score: f64,
-    /// The bonuses aboard and its own, and its score as the last think chose it.
     bonuses: BotBonuses,
     bonus_score: f64,
-    /// The floors of the frame it stands in (BotFloors), and that frame's.
     floors: Shared<BotFloors>,
     up: i32,
     surfaces: Shared<Surfaces>,
@@ -123,84 +114,68 @@ pub struct BotBrain {
     footing: Shared<BotFooting>,
     stair: BotStair,
     floor_way: BotFloorWay,
-    /// Whom it goes at, and the drop behind its target.
     targeting: BotTargeting,
     rng: SimRng,
-    /// The zone its intent makes for, or WalkGraph.None.
     goal: i32,
-    /// The portals to it, as the last think found them; steered along until the next.
     legs: Vec<walk_graph::Portal>,
-    /// Whether it climbs because its floor was about to flood: on until it stands in its goal.
+    /// Its floor was about to flood: on until it stands in its goal.
     climbing: bool,
-    /// Whether its way to where it climbs is a wade (BotRefuge.WadeOut), heedless of water.
+    /// Its way up is a wade (BotRefuge.WadeOut), heedless of water.
     wading: bool,
-    /// The refuge it chose at the last think, or WalkGraph.None, and what chooses it.
     refuge: i32,
     refuges: BotRefuge,
     aim_offset: f64,
     think_in: i32,
     last_buttons: i32,
-    /// The look this brain last sent, or -1 before its first: it turns from there no faster than its profile's turn rate.
+    /// -1 before its first; it turns from there no faster than its turn rate.
     look: i32,
-    /// Whether this think's reads came up: brace against a windup, charge a brace.
     reads_brace: bool,
     reads_charge: bool,
-    /// Ticks this charge has been held for; 0 when not charging.
     charge_held: i32,
     charge_full_ticks: i32,
-    /// The tick of its last shove press, -1 for none.
+    /// -1 for none.
     pressed_at: i32,
-    /// The tick of its last Grab press to catch or let go of a hold (ADR 0106), -1 for none; and
-    /// whether that press let go, Grab then held to scramble on.
+    /// Its last Grab press at a hold (ADR 0106), -1 for none; a let-go then holds Grab to scramble.
     handed_at: i32,
     let_go: bool,
-    /// Which way along a level hold it goes hand over hand hanging off her, looking for room to
-    /// pull up (ADR 0106): 1 along it, -1 back; turned at its end.
+    /// Hand over hand along a level hold for room to pull up (ADR 0106): 1 or -1, turned at its end.
     along_way: f64,
-    /// The tick a shove pressed sparring leaves its windup, -1 for none: its look is held till then.
+    /// When a spar's shove leaves its windup, -1 for none: its look is held till then.
     aims_until: i32,
     windup_ticks: i32,
-    /// The last tick it holds Brace for a kick it threw (Brace kick, ADR 0111), -1 for none; and
-    /// a shove's active ticks, which the hold lasts past the windup.
+    /// The last tick it holds Brace for a Brace kick (ADR 0111), -1 for none.
     kick_until: i32,
     active_ticks: i32,
-    /// A lapse under way: ticks of it left, the heading it walks, and whether it is heedless of open drops.
+    /// Ticks of a lapse left.
     lapse: i32,
     lapse_heading: Vec2,
     lapse_heedless: bool,
-    /// Where it stood at the last think, whether it meant to walk since, and how many thinks running it has meant to and not moved.
+    /// At the last think; `stuck` counts thinks running it meant to walk and did not move.
     stood_at: Vec3,
     walking: bool,
     stuck: i32,
-    /// The tick it set off walking on, this time.
     walked_from: i32,
-    /// Where it saw every seat at the last think, by seat.
     others_at: IndexMap<i32, Vec3>,
-    /// Whether its walking gets it anywhere: jiggling against a wall is no headway.
+    /// Jiggling against a wall is no headway.
     headway: BotHeadway,
-    /// Whether, at the last think, water or an open edge stood within the edge margin plus the walk to the next think: until then, nothing nearer needs looking for.
+    /// An edge within the margin plus the walk to the next think: else none needs looking for.
     edges_near: bool,
-    /// In the sea, where it swims for.
     swim: BotSwim,
     /// Where it stands now, its view being reaction_ticks old.
     reckoning: BotReckoning,
-    /// Where it keeps off the edges from this tick: reckoned by its walks, and past the grip angle by its seen velocity too — the same place on a deck that grips.
+    /// Reckoned by its walks, and past the grip angle by its seen velocity too.
     edge_from: Vec3,
     edge_also: Vec3,
-    /// The tick of its view, from which it steps its walks since nearing a stair (FollowRoute); -1 while it is seen held at its start, where no walk has moved it.
+    /// Its walks near a stair are stepped from here (FollowRoute); -1 while held at its start.
     seen_tick: i32,
-    /// How hard it fights, as the last think found the match: how much it presses, its spar margin.
     pacing: BotPacing,
-    /// How far ahead of its target it aims, as the last think found it: the share of where the target's seen velocity carries it over the bot's reaction time.
+    /// A share of the target's seen travel over the bot's reaction time.
     lead: f64,
-    /// How many times it has searched the walk graph afresh, off the route it had.
     replans: i32,
-    /// Its think's search of the walk graph, searched into again at the next: nothing it is handed to keeps it past the think.
+    /// Reused by each think; nothing keeps it past the think.
     found: WalkSearch,
 }
 
-/// What the bot sees this tick: the view's snapshot, its own entry and its mark's, where it
-/// reckons it stands now, her pose.
 #[derive(Clone, Copy)]
 struct Sight<'a> {
     seen: &'a Snapshot,
@@ -210,8 +185,6 @@ struct Sight<'a> {
     pose: &'a Arc<ShipPose>,
 }
 
-/// What a think reads of the ground where the bot stands (BotBrain::read_ground): the walk graph
-/// searched from there, the share of her under, her highest zone, its refuge, zone and heights.
 struct Ground {
     found: WalkSearch,
     under: f64,
@@ -269,7 +242,7 @@ impl FloorParts {
     }
 }
 
-/// Whether a shove from a point, looking a yaw, lands on the seat an entry describes as it was seen, on surfaces under the rules (BotBrain.Lands).
+/// On the seat as it was seen (BotBrain.Lands).
 fn lands_from(
     rules: &BrawlRules,
     surfaces: &Shared<Surfaces>,
@@ -339,7 +312,6 @@ impl Steer {
 }
 
 impl BotBrain {
-    /// How many intents there are.
     const INTENTS: i32 = 12;
 
     const SCORED: [Intent; 5] = [
@@ -352,8 +324,7 @@ impl BotBrain {
 
     const NO_KEEP: [i32; 0] = [];
 
-    /// rng is this seat's own stream, SeedStreams' (match seed, seat); bonusRules the match's (MatchConfig.BonusRules), null for a match without bonuses.
-    /// C# defaults: bonusRules = null.
+    /// rng is the seat's own SeedStreams stream; bonus rules None without bonuses (C#: null).
     pub fn new(
         bot_seat: i32,
         profile: Arc<BotProfile>,
@@ -458,20 +429,19 @@ impl BotBrain {
         }
     }
 
-    /// How many times it has searched the walk graph afresh because it strayed off the route it had — every one a full search; only counted, never read by its play.
+    /// Full searches after straying off its route; counted, never read by its play.
     pub fn replans(&self) -> i32 {
         self.replans
     }
 
-    /// How much work its next decision looks to be (InputSource::weight): a think, the most;
-    /// a look for its way over the floor; else a step along what it has. Read, never acted on.
+    /// A think weighs most, then a floor look, then a step; read, never acted on.
     pub fn weight(&self) -> u32 {
         let thinks = if self.think_in <= 0 { 2 } else { 0 };
         let looks = u32::from(self.floor_way.looks_next());
         thinks + looks
     }
 
-    /// What it knows of the props aboard: for the tests that read it (C#'s reflection on `_props`).
+    /// For the tests (C#'s reflection on `_props`).
     #[doc(hidden)]
     pub fn props(&self) -> &BotProps {
         &self.props
@@ -567,7 +537,6 @@ impl BotBrain {
         frame
     }
 
-    /// Stands the bot on what its view shows — the footing of the frame up under the view's pose, the seat rules, the floors as a player sees them — and reckons where it is now, and where it keeps the edges from.
     fn stand(&mut self, up: i32, seen: &Snapshot, me: &Snapshot, pose: &Arc<ShipPose>) -> Vec3 {
         self.stand_on(up, Some(pose));
         let seat_rules = self.props.rules(seen);
@@ -576,9 +545,7 @@ impl BotBrain {
         // As a player sees them, for the footing's probes too: broken railings, crates.
         self.floors.borrow_mut().honour(self.up, pose, seen);
 
-        // The route is followed from where its seen velocity carries it (near a stair, its own
-        // walks); edges are kept from where its walks have carried it, which a turn since cannot
-        // hide, and past the grip angle, where it slides whatever it walks, from both.
+        // Edges kept from its walks, which a turn cannot hide; past the grip angle from both.
         let seen_tick = snap::int(seen, "tick");
         let now_pos = self.reckoning.reckon(me);
         self.footing
@@ -595,7 +562,6 @@ impl BotBrain {
         now_pos
     }
 
-    /// Its walk and look this tick: as its intent steers it, unless a lapse takes it; turned aside while it stands still, out of a crate's way, then off the edges.
     fn steer(
         &mut self,
         seen: &Snapshot,
@@ -622,9 +588,7 @@ impl BotBrain {
             });
         }
 
-        // Out of a crate's way, then off the edges: edge-keeping has the last word — wading
-        // out, off the water only in a lapse. Standing still, it dodges none: a crate the slope
-        // pins against it is coming for good, and dodging it held it there (ADR 0059).
+        // Stuck, it dodges none: a crate the slope pins on it stays, dodging held it (ADR 0059).
         if !steer.heedless && self.stuck < 2 {
             self.out_of_cargo(&mut steer, seen, now_pos, pose);
         }
@@ -635,7 +599,6 @@ impl BotBrain {
         steer
     }
 
-    /// The buttons it presses this tick: a grab for what it goes to take, else a charge it holds, else a shove, else what its steer pressed.
     fn buttons(&mut self, sight: &Sight<'_>, steer: &Steer, tick: i32) -> i32 {
         let Sight {
             seen,
@@ -646,8 +609,7 @@ impl BotBrain {
         } = *sight;
         let mut buttons = steer.buttons;
 
-        // A Grab press goes alone: a shove pressed with it would start its windup, and a body
-        // winding up takes nothing.
+        // A Grab press goes alone: a shove with it starts a windup, and a windup takes nothing.
         let mut grab = 0;
         if self.does == Intent::TakeBuoy {
             let surfaces = self.surfaces.borrow();
@@ -697,9 +659,7 @@ impl BotBrain {
         buttons
     }
 
-    /// Whether it holds Grab to scramble (ADR 0106): on its feet with stamina, on a face past its
-    /// stand limit and within the brace's hold, walking up it or across, not down; and on, Grab
-    /// held, once its last press let go of a hold, until its view shows that.
+    /// On a face past its stand limit within the brace's hold, not walking down (ADR 0106).
     fn scrambles(&self, me: &Snapshot, steer: &Steer, pose: &Arc<ShipPose>, tick: i32) -> bool {
         if !self.rules.scramble_and_hang
             || snap::int(me, "state") != PlayerBody::Grounded as i32
@@ -719,9 +679,7 @@ impl BotBrain {
         steer.move_.normalized().dot(uphill) > -self.profile.climb_across
     }
 
-    /// Whether a Grab press now would catch a hold that keeps it from the water or an edge (ADR
-    /// 0106): falling, not from a jump of its own, or sliding at the hold's least speed toward
-    /// danger (Slipping), a railing or an open edge in its reach (HangHolds::find).
+    /// Falling (not its own jump) or slipping at danger, a hold in reach (ADR 0106).
     fn catches(
         &self,
         seen: &Snapshot,
@@ -763,8 +721,7 @@ impl BotBrain {
             return true;
         }
 
-        // Off her, only a hold it could pull itself up from where it would catch it: else it
-        // hangs till its arms run dry and falls all the same.
+        // Off her, only a hold it could pull up from: else it hangs till its arms run dry.
         let at = hold.nearest(Vec2::new(now_pos.x, now_pos.z));
         let hangs = HangHolds::beside(&hold, at, -1.0, self.rules.body_radius);
         let feet = Vec3::new(hangs.x, hold.hands - self.rules.body_height, hangs.y);
@@ -775,8 +732,7 @@ impl BotBrain {
             .is_some()
     }
 
-    /// The buttons of a Grab press to catch a hold or, `letting_go`, let go of one: none for a tick
-    /// first where Grab is held already, so that it is a press.
+    /// Where Grab is held already, none for a tick first, so that it is a press.
     fn hand_press(&mut self, seen: &Snapshot, tick: i32, letting_go: bool) -> i32 {
         if (self.last_buttons & InputFrame::GRAB) != 0 || snap::int(seen, "tick") <= self.handed_at
         {
@@ -790,9 +746,7 @@ impl BotBrain {
         InputFrame::GRAB
     }
 
-    /// Hanging by a hold (ADR 0106): off her, it presses onto the deck to pull itself up, along
-    /// the hold uphill as it goes; on her deck, hand over hand up a hold that climbs, else it lets
-    /// go to scramble on. Pulling itself up, it presses nothing.
+    /// Off her, pulls up onto the deck; on her, up a climbing hold, else lets go (ADR 0106).
     fn hang_on(
         &mut self,
         seen: &Snapshot,
@@ -822,8 +776,7 @@ impl BotBrain {
         let mut move_ = Vec2::ZERO;
         let mut buttons = 0;
         if snap::int(me, "state") == PlayerBody::Airborne as i32 {
-            // Onto her deck, and along the hold: up one that climbs, else on till its end and back,
-            // so that where there is no room to pull up it finds some.
+            // Up a climbing hold, else to its end and back, to find room to pull up.
             let way = if SimMath::abs(climbs) >= self.profile.climb_across {
                 up_along
             } else {
@@ -863,12 +816,12 @@ impl BotBrain {
         )
     }
 
-    /// Its own rules as its view shows them (SeatRules): what it holds and its bonuses' powers.
+    /// As its view shows them: what it holds and its bonuses' powers.
     fn mine(&self) -> Arc<SeatRules> {
         Arc::clone(&self.footing.borrow().seat_rules)
     }
 
-    /// Finds its way on the floors of a footing under a pose (BotFloors) from now: a new walk graph, and all that reads it, with every way it was going dropped.
+    /// A new walk graph and all that reads it, every way it was going dropped.
     fn stand_on(&mut self, up: i32, pose: Option<&Arc<ShipPose>>) {
         let graph = self.floors.borrow_mut().graph(up, pose);
         if up == self.up && Shared::ptr_eq(&graph, &self.walk_graph) {
@@ -894,7 +847,7 @@ impl BotBrain {
         self.wading = false;
     }
 
-    /// In the sea: nothing to press while a climb is under way; else for the way out the last think found (BotSwim), through the open water or the portal on the way to it first, looking where it swims. It presses on into the edge that stops it, which is what starts the climb.
+    /// It presses on into the edge that stops it, which is what starts the climb.
     fn swim_out(
         &mut self,
         seen: &Snapshot,
@@ -904,8 +857,7 @@ impl BotBrain {
         tick: i32,
     ) -> InputFrame {
         if self.think_in <= 0 {
-            // By its own rules: more time to swim, holding a ring that slows the cold, or with a
-            // spare meter unspent.
+            // By its own rules: a ring slows the cold, a spare meter adds time.
             let seat_rules = Arc::clone(&self.footing.borrow().seat_rules);
             self.swim.find(
                 snap::double(me, "cold") + self.bonuses.spare(me),
@@ -970,9 +922,7 @@ impl BotBrain {
         InputFrame::new(self.seat, tick, InputFrame::quantize(wish), 0, self.look)
     }
 
-    /// In the sea holding Undertow (ADR 0111), not climbing and done sparring: at a seat out of
-    /// the water its shove from here reaches up to, turned toward it, a Shove pressed once its
-    /// look would land it; none while its view predates its last press or there is no such seat.
+    /// Undertow (ADR 0111): turns to a seat its shove reaches up to, pressing once it would land.
     fn undertow(
         &mut self,
         seen: &Snapshot,
@@ -1024,7 +974,6 @@ impl BotBrain {
         ))
     }
 
-    /// Rolls this think's heading error, reads and lapse from the bot's own stream — the same draws, in the same order, every think — then picks its target, its intent and the route to the intent's goal.
     fn think(&mut self, view: &mut BotView, me: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) {
         let seen = view.snapshot();
         let seen_tick = snap::int(&seen, "tick");
@@ -1057,7 +1006,7 @@ impl BotBrain {
         self.round_when_stalled(seen_tick, now_pos, my_surface, pose);
     }
 
-    /// This think's draws from the bot's own stream, every think in the same order: its aim's error, its reads of a brace and a charge, and the roll and heading of a lapse.
+    /// The same draws, in the same order, every think.
     fn roll_think(&mut self) {
         let error = self.profile.aim_error_deg;
         self.aim_offset = SimMath::deg_to_rad(self.rng.randf_range(-error, error));
@@ -1076,7 +1025,6 @@ impl BotBrain {
         }
     }
 
-    /// Whether it moved since its last think, walking and not held — stuck counts the thinks it did not — its headway, and where it saw every other seat.
     fn note_headway(&mut self, seen: &Snapshot, me: &Snapshot, my_pos: Vec3, seen_tick: i32) {
         let moved = self.stood_at == Vec3::INF
             || flat(my_pos, self.stood_at) >= self.rules.body_radius * 0.1;
@@ -1101,7 +1049,6 @@ impl BotBrain {
         }
     }
 
-    /// The ground it reads from where it stands: the walk graph searched from there, how much of her is under, her highest zone, its refuge, its zone and floor, and the way out wading.
     fn read_ground(
         &mut self,
         me: &Snapshot,
@@ -1159,7 +1106,6 @@ impl BotBrain {
         }
     }
 
-    /// Its target, and the lifebuoy and bonus worth going for.
     fn take_choices(
         &mut self,
         seen: &Snapshot,
@@ -1193,7 +1139,7 @@ impl BotBrain {
         }
     }
 
-    /// Whether it climbs: until it stands where it was making for — off its feet, it stands nowhere — or, the ship not yet foundering, on a floor a body's height out of the sea's reach; from a floor within its margin of the water, or one going under on the way to its refuge.
+    /// From a floor near the water, until in its goal or, not foundering, a body's height clear.
     fn climb_or_not(
         &mut self,
         ground: &mut Ground,
@@ -1230,7 +1176,6 @@ impl BotBrain {
                     })));
     }
 
-    /// How hard it presses: its lead on a perch shared with its target, its edge margin and pacing as she sinks, whether edges are near, and the drop it lines its target up for.
     fn press(
         &mut self,
         me: &Snapshot,
@@ -1250,8 +1195,7 @@ impl BotBrain {
             self.lead = self.profile.perch_lead;
         }
 
-        // Late in the sinking, with few dry decks left, it presses: closer to the edges, and
-        // keener to go at someone than to keep its ground.
+        // Late in the sinking it presses: closer to the edges, keener to go at someone.
         self.footing.borrow_mut().margin =
             self.profile.edge_margin_m * (1.0 - (self.profile.late_margin_share * ground.under));
         self.pacing.pace(ground.under);
@@ -1282,7 +1226,6 @@ impl BotBrain {
             .find_drop(if lines_up { mark } else { None }, pose);
     }
 
-    /// The zone its intent makes for.
     fn set_goal(&mut self, view: &mut BotView, seen: &Snapshot, ground: &Ground) {
         match self.does {
             Intent::SeekHigh => self.goal = ground.highest,
@@ -1303,7 +1246,7 @@ impl BotBrain {
         }
     }
 
-    /// The route to its goal, kept_goal the one it had: the route it has, while its goal stands and every portal on it is open — two ways of near one length do not swap it from one to the other at every think — else the one found now, or its way out wading.
+    /// Kept while its goal stands and it is open: two ways of near one length do not swap.
     fn route(&mut self, ground: Ground, kept_goal: i32, pose: &Arc<ShipPose>) {
         let Ground {
             mut found,
@@ -1326,7 +1269,7 @@ impl BotBrain {
         }
     }
 
-    /// No headway for a while: on the way to a stair across its deck, nor round by the floor, round through the rooms beside it; else a way round by the floor.
+    /// To a stair across its deck, through the rooms beside it; else round by the floor.
     fn round_when_stalled(
         &mut self,
         seen_tick: i32,
@@ -1358,9 +1301,7 @@ impl BotBrain {
         self.floor_way.round_about();
     }
 
-    /// The arbiter: the first urgent intent whose reason holds, else the best scored, the current
-    /// one kept unless beaten by the hysteresis; with none scoring, SeekHigh. Standing on the
-    /// highest already, it hunts instead, at survival_hunt_scale.
+    /// None scoring, SeekHigh; on the highest already, Hunt at survival_hunt_scale instead.
     fn arbitrate(&mut self, sight: &Sight<'_>, swimmer: i32, highest: i32) -> Intent {
         let Sight {
             seen,
@@ -1430,7 +1371,7 @@ impl BotBrain {
         }
     }
 
-    /// The first of the urgent intents whose reason holds, in order of claim, or none (C#: -1).
+    /// In order of claim; None is the C#'s -1.
     fn urgent(
         &mut self,
         seen: &Snapshot,
@@ -1493,7 +1434,6 @@ impl BotBrain {
         steer
     }
 
-    /// Along the route to its goal; there, at a target that has come up into its zone, or holding, looking at its target.
     fn make_for_goal(
         &mut self,
         steer: &mut Steer,
@@ -1516,7 +1456,7 @@ impl BotBrain {
         }
     }
 
-    /// Where it stands to take what its take intent goes for, then where that lies — the lifebuoy (BotProps) or the bonus (BotBonuses) — as a snapshot has it; empty once that is gone.
+    /// Where it stands to take it, then where it lies; empty once it is gone.
     fn aim(&self, seen: &Snapshot) -> Vec<Vec3> {
         if self.does == Intent::TakeBuoy {
             self.props.aim(seen)
@@ -1525,9 +1465,7 @@ impl BotBrain {
         }
     }
 
-    /// Along the route to what it goes to take, aim; there, to where it stands to take it, at a
-    /// pace reaching it in two view lags (so reckoning does not carry it round it for good),
-    /// looking at it; that gone from its view, hunting.
+    /// At a pace reaching it in two view lags, so reckoning does not carry it round for good.
     fn take(
         &mut self,
         steer: &mut Steer,
@@ -1574,7 +1512,6 @@ impl BotBrain {
         }
     }
 
-    /// Along the route to its target's zone; there, at it.
     fn hunt(
         &mut self,
         steer: &mut Steer,
@@ -1588,7 +1525,7 @@ impl BotBrain {
         }
     }
 
-    /// Round its target, a shove's reach off it, toward the far side from the drop — at most a sixth of a turn round it at a time, so the circle keeps clear of the target and of the drop — holding its shove until the target stands between it and the drop; then at it.
+    /// A sixth of a turn round at a time, keeping clear of target and drop, till lined up.
     fn line_up(
         &mut self,
         steer: &mut Steer,
@@ -1641,7 +1578,7 @@ impl BotBrain {
         steer.hold_fire = true;
     }
 
-    /// Rooted, looking at the seat that could be winding up at it — and holding its own shove while that one is seen winding up — or, with no such seat now, hunting.
+    /// Holds its own shove while the threat is seen winding up; with none now, hunts.
     fn brace(
         &mut self,
         steer: &mut Steer,
@@ -1668,7 +1605,7 @@ impl BotBrain {
             action == PlayerAction::Windup as i32 || action == PlayerAction::Charge as i32;
     }
 
-    /// Uphill, and away from the water or the edge the slope would carry it to.
+    /// Uphill, away from where the slope would carry it.
     fn recover(
         &mut self,
         steer: &mut Steer,
@@ -1701,7 +1638,7 @@ impl BotBrain {
         }
     }
 
-    /// Told of a lurch: away from the side it will put down while that side is within ride_margin_m; else, with the deck swinging, a brace where it stands; else hunting.
+    /// Away from the low side within ride_margin_m; else, the deck swinging, a brace; else hunt.
     fn ride(
         &mut self,
         steer: &mut Steer,
@@ -1739,7 +1676,7 @@ impl BotBrain {
         self.hunt(steer, me, mark, now_pos, pose);
     }
 
-    /// Toward the next point on the route — round by the floor where a walk straight there would not get through (BotFloorWay) — round what stands in the way; false when there is no portal left to go through.
+    /// False when no portal is left to go through.
     fn follow_route(
         &mut self,
         steer: &mut Steer,
@@ -1747,9 +1684,7 @@ impl BotBrain {
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) -> bool {
-        // From where its seen velocity carried it: a doorway is narrower than the reaction lag
-        // would overshoot. Near a stair, from where its walks stepped it (BotStair.Nears), so a
-        // turn at the head counts; off a stair's foot it is off the stair, whatever the view says.
+        // Near a stair, from its stepped walks (BotStair.Nears), so a turn at the head counts.
         let mut now_pos = now_pos;
         let stairs =
             self.seen_tick >= 0 && !self.legs.is_empty() && self.legs[0].ramp != WalkGraph::NONE;
@@ -1781,9 +1716,7 @@ impl BotBrain {
             .toward(now_pos, my_surface, Some(&leg), waypoint);
         let mut wish = Vec2::new(aim.x - now_pos.x, aim.z - now_pos.z).normalized();
 
-        // Down a stair the route does not take is into another zone, whose route is back up
-        // it: on one — as it sees itself or reckons — with the way on back across it, off it
-        // first by its end in the leg's zone.
+        // Off a stair the route does not take first, by its end in the leg's zone.
         let on_stair = self.stair.heading(&leg, seen_surface, self.edge_from);
         if on_stair != Vec2::ZERO {
             // Onto and along a narrow stair's middle, by where its walks have taken it (BotStair).
@@ -1820,7 +1753,7 @@ impl BotBrain {
         true
     }
 
-    /// At a mark — round by the floor where a walk straight at it would not get there (BotFloorWay) — off by this think's heading error, looking at it, keeping to its own zone and surface — the one it reckons it stands on now — and the mark's.
+    /// Off by this think's heading error, keeping to its zone and surface and the mark's.
     fn walk_at(
         &mut self,
         steer: &mut Steer,
@@ -1869,9 +1802,7 @@ impl BotBrain {
             Vec2::new(mark_pos.x - my_pos.x, mark_pos.z - my_pos.z).rotated(self.aim_offset);
     }
 
-    /// Turns a steer's walk away from water and open edges within edge_margin_m, slow enough that a
-    /// late reaction stops inside it, and drops a brace there. A clear walk is only edged sideways;
-    /// one headed at an edge keeps nothing toward any. A heedless walk minds water only.
+    /// Slow enough that a late reaction stops inside edge_margin_m; heedless minds water only.
     fn keep_off_edges(
         &mut self,
         steer: &mut Steer,
@@ -1973,9 +1904,7 @@ impl BotBrain {
         steer.move_ = move_.limit_length(escape_speed / top);
     }
 
-    /// A shove at whoever one would land on, target first: a charge at a bracing one on the read,
-    /// else a tap. None while its view predates its last press, while busy, while a spar would send
-    /// anyone at an edge, or, minding its back, while another seat could land one.
+    /// None while its view predates its last press, while busy, or while a spar forbids it.
     fn shove(
         &mut self,
         seen: &Snapshot,
@@ -2045,7 +1974,7 @@ impl BotBrain {
         InputFrame::SHOVE
     }
 
-    /// A charge under way: held until it is full, then let go — or let go at once once its view, caught up with the press, shows the press went unheeded.
+    /// Held till full, or let go once its view shows the press went unheeded.
     fn hold_charge(&mut self, seen: &Snapshot, me: &Snapshot) -> i32 {
         let unheeded = snap::int(seen, "tick") > self.pressed_at
             && snap::int(me, "action") == PlayerAction::Idle as i32;
@@ -2058,12 +1987,11 @@ impl BotBrain {
         InputFrame::SHOVE
     }
 
-    /// Whether a shove from a point, where the bot looks, lands on the seat an entry describes as it was seen.
     fn lands(&self, from: Vec3, entry: Option<&Snapshot>) -> bool {
         lands_from(&self.rules, &self.surfaces, self.look, from, entry)
     }
 
-    /// Whether another seat within a body's width of touching a point has moved since the last think: a walk it holds back is a crowd, not a wall. One standing as still as the bot is jammed with it, and stepping aside is the way out for both.
+    /// A crowd, not a wall; one as still as the bot is jammed with it: stepping aside frees both.
     fn jostled(&self, seen: &Snapshot, my_pos: Vec3) -> bool {
         snap::records(seen, "seats").iter().any(|entry| {
             let seat = snap::int(entry, "seat");
@@ -2078,7 +2006,7 @@ impl BotBrain {
         })
     }
 
-    /// Whether a lurch gives the bot a reason to ride it: the side it puts down within ride_margin_m, or the deck swinging and stamina to brace with.
+    /// The low side within ride_margin_m, or the deck swinging and stamina to brace with.
     fn rides(&self, me: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) -> bool {
         let lurch = if pose.lurch_warning != 0.0 {
             pose.lurch_warning
@@ -2093,7 +2021,7 @@ impl BotBrain {
             || (pose.lurch != 0.0 && !snap::flag(me, "exhausted"))
     }
 
-    /// Whether walking ride_margin_m — and a body's radius — toward the side a lurch puts down meets the water or a drop, railed or not.
+    /// ride_margin_m plus a body's radius; a drop counts railed or not.
     fn near_low_side(
         &self,
         me: &Snapshot,
@@ -2112,7 +2040,7 @@ impl BotBrain {
         ) < f64::INFINITY
     }
 
-    /// Whether the deck, tilted past the grip angle, would carry the bot toward water or an open edge within its edge margin and its slide's reach (BotFooting.Slipping).
+    /// Past the grip angle toward danger within margin and slide reach (BotFooting.Slipping).
     fn slipping(
         &self,
         me: &Snapshot,
@@ -2130,8 +2058,7 @@ impl BotBrain {
             )
     }
 
-    /// The next point toward the goal: past the portals already gone through, or by a fresh route
-    /// when the bot has strayed, except while it goes round by the floor; None with no portal left.
+    /// A fresh route when it strayed, except while it goes round by the floor.
     fn waypoint(
         &mut self,
         my_pos: Vec3,
@@ -2171,7 +2098,7 @@ impl BotBrain {
         Some(self.walk_graph.borrow().toward(leg, my_pos, my_surface))
     }
 
-    /// Turns a steer's walk out of the path of a crate seen sliding at the bot, and lets go of a brace: rooted, it would be knocked down. Edges are kept after it.
+    /// And lets go of a brace: rooted, it would be knocked down.
     fn out_of_cargo(
         &mut self,
         steer: &mut Steer,
@@ -2194,7 +2121,7 @@ impl BotBrain {
         steer.move_ = dodge;
     }
 
-    /// Turns the look toward a heading by at most the profile's turn rate in one tick; no heading keeps it.
+    /// At most the turn rate a tick; no heading keeps it.
     fn turn_toward(&mut self, heading: Vec2) {
         if heading == Vec2::ZERO {
             return;
@@ -2219,7 +2146,6 @@ impl BotBrain {
         );
     }
 
-    /// The walk graph's zone for the seat an entry describes; WalkGraph.None for none.
     fn zone_of(&self, entry: Option<&Snapshot>) -> i32 {
         match entry {
             None => WalkGraph::NONE,
@@ -2230,7 +2156,6 @@ impl BotBrain {
         }
     }
 
-    /// The piece of her its floors are of now.
     fn piece(&self) -> i32 {
         self.up / Faces::UP_COUNT
     }

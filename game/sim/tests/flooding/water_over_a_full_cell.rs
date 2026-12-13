@@ -1,6 +1,4 @@
-//! WaterOverAFullCellTests (Godot test_water_over_a_full_cell.gd), ShipPose.WaterHeight: where
-//! the cell over a full one — or the sea, over her topmost — stands lower than its ceiling
-//! there, its water tops at that ceiling, never under the very floor asked about.
+//! WaterOverAFullCellTests (Godot test_water_over_a_full_cell.gd): ShipPose.WaterHeight.
 
 use std::sync::Arc;
 
@@ -11,25 +9,22 @@ use sim::ship_platform::ShipPlatform;
 use sim::sinking::{CellMap, FloodCell, ShipStructure};
 use sim::{Basis, Rect2, ShipPose, SimMath, Ticks, Transform3D, Vec3};
 
-/// Her trim, in degrees, down by the stern (-x), and how far she has sunk, in metres.
+/// Down by the stern (-x); SUNK in metres.
 const TRIM_DEG: f64 = 9.0;
 const SUNK: f64 = 6.0;
 
-/// How long and wide her cells are — the flat deck's — and how high each one stands.
+/// The flat deck's.
 const HALF_LONG: f64 = 15.0;
 const HALF_WIDE: f64 = 4.0;
 const TALL: f64 = 2.5;
 
-/// The world height the room's water stands at: over its ceiling aft of x = 9.79, a free
-/// surface under it forward of there.
+/// World height: over the room's ceiling aft of x = 9.79, a free surface forward of there.
 const ROOM_LEVEL: f64 = -2.0;
 
-/// Where the room is full under a deck dry there, and where it has a surface of its own.
 const FULL_X: f64 = 5.0;
 const FREE_X: f64 = 12.0;
 
-/// How far over the room's ceiling the deck's planks lie in the chair's test: clear of a chair
-/// riding water that tops at the ceiling, so it floats free of the slab.
+/// The roof over the room's ceiling, clear of a chair riding water that tops at the ceiling.
 const CLEAR: f64 = 0.7;
 
 fn within(actual: f64, expected: f64, by: f64, what: &str) {
@@ -53,8 +48,7 @@ fn turned(sunk: f64) -> Transform3D {
     Transform3D::new(turned, Vec3::new(0.0, -sunk, 0.0))
 }
 
-/// The trimmed pose of so many cells stacked from the flat deck up, the room first, their
-/// water at world heights, she so many metres down.
+/// Cells stacked from the flat deck up, `levels` at world heights.
 fn pose(count: i32, levels: &[f64], sunk: f64) -> ShipPose {
     let mut structure = ShipStructure::default();
     structure.cells = (0..count)
@@ -67,8 +61,7 @@ fn pose(count: i32, levels: &[f64], sunk: f64) -> ShipPose {
     made
 }
 
-/// The level of a dry cell whose floor is at a height, she SUNK metres down: its floor's
-/// lowest corner in the world, as the physics leaves a cell holding nothing.
+/// Its floor's lowest corner in the world, as the physics leaves a cell holding nothing.
 fn dry(floor_y: f64) -> f64 {
     (turned(SUNK) * Vec3::new(-HALF_LONG, floor_y, 0.0)).y
 }
@@ -138,7 +131,7 @@ fn a_partly_filled_cell_over_a_full_one_gives_its_own_surface_where_it_is_wet() 
 fn a_full_stack_tops_at_the_highest_full_cells_ceiling_under_a_dry_one() {
     let pose_dry = pose(3, &[ROOM_LEVEL, ROOM_LEVEL, dry(2.0 * TALL)], SUNK);
 
-    // Both are full aft of x = -6.0: the second's ceiling is under their water there.
+    // Both are full aft of x = -6.0.
     let at = Vec3::new(-10.0, 0.5, 0.0);
     within(
         pose_dry.water_height(at),

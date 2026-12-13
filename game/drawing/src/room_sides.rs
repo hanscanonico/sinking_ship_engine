@@ -1,6 +1,4 @@
-//! The four sides of a room of hers, as what dresses its walls reads them: the way out through
-//! each, its face, whether her shell is beyond it, and where along it a wall stands behind a
-//! fitting, so nothing is hung in a doorway. Read from her data alone.
+//! A room's four sides as its wall dressing reads them, so nothing hangs in a doorway.
 
 use crate::axes;
 use sim::rect2::Rect2;
@@ -10,40 +8,37 @@ use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
-/// A wall is no thicker than this, and stands this near the room's edge to be its side's.
+/// A wall is no thicker, and stands within NEAR of the room's edge to be its side's.
 pub(crate) const WALL_THICK: f64 = 0.5;
 pub const NEAR: f64 = 0.3;
 
-/// How far apart along a side a wall behind a fitting is looked for.
+/// The pitch along a side at which a wall behind a fitting is looked for.
 pub const STEP: f64 = 0.1;
 
-/// How far past a side the point asked whether it is inside her lies.
+/// Past a side, the point asked whether it is inside her.
 pub(crate) const BEYOND: f64 = 0.6;
 
-/// A stair a body climbs within this, in plan, of a fitting reaches it (EngineRoom.STAIR_REACH).
+/// In plan, from a fitting (EngineRoom.STAIR_REACH).
 pub(crate) const STAIR_REACH: f64 = 0.8;
 
-/// A head's height: under it nothing hangs proud of a wall more than a wall fitting does.
+/// Under it nothing hangs proud of a wall more than a wall fitting does.
 pub const HEADROOM: f64 = 1.85;
 
-/// One side of a room.
 #[derive(Clone, Debug)]
 pub struct Side {
-    /// Its room, by index, and that room's floor.
     pub room: usize,
     pub floor: f64,
-    /// The way out of the room through it, a unit vector of her plan along one of her axes.
+    /// A unit vector of her plan along one of her axes.
     pub outward: Vec2,
-    /// The way along it, the room on its left looking out: Outward turned a quarter.
+    /// Outward turned a quarter: the room on its left looking out.
     pub along: Vec2,
-    /// Along it, from and to, in her plan's coordinate along Along's axis.
+    /// Her plan's coordinate along Along's axis.
     pub from: f64,
     pub to: f64,
-    /// Its face's coordinate along Outward's axis.
+    /// Along Outward's axis.
     pub face: f64,
-    /// Whether her side is beyond it: her shell, or a void inside it that is no room of hers.
+    /// Her shell is beyond it, or a void inside her that is no room of hers.
     pub hull: bool,
-    /// The walls along it, those a fitting may stand against.
     pub walls: Vec<ShipBlocker>,
 }
 
@@ -56,8 +51,7 @@ impl Side {
         (self.from + self.to) * 0.5
     }
 
-    /// The point of her ship space on its face at a distance along it, a height over the
-    /// room's floor, and so far off the face into the room.
+    /// `off` is off the face into the room.
     pub fn at(&self, along: f64, up: f64, off: f64) -> Vec3 {
         let axis = Vec2::new(self.along.x.abs(), self.along.y.abs());
         let across = Vec2::new(self.outward.x.abs(), self.outward.y.abs());
@@ -65,9 +59,7 @@ impl Side {
         Vec3::new(plan.x, self.floor + up, plan.y)
     }
 
-    /// Whether a wall of hers stands behind the face from one distance along it to another,
-    /// from one height over the floor to another: her shell does, all along a side she is
-    /// beyond.
+    /// Her shell backs all of a side she is beyond.
     pub(crate) fn backed(&self, from: f64, to: f64, low: f64, high: f64) -> bool {
         if self.hull {
             return true;
@@ -76,8 +68,7 @@ impl Side {
         for index in 0..=count {
             let at = self.at(from + (to - from) * index as f64 / count as f64, 0.0, 0.0);
             let behind = Vec2::new(at.x, at.z) + self.outward * (STEP * 0.5);
-            // The walls stacked behind the point, one over another, reaching from low to high
-            // without a gap.
+            // Walls stacked behind the point must reach from low to high without a gap.
             let mut reached = self.floor + low;
             let mut grew = true;
             while grew && reached < self.floor + high - 0.01 {
@@ -99,9 +90,7 @@ impl Side {
         true
     }
 
-    /// The stretches of a run along it, each one long at least, clear of every stair a body
-    /// climbing would reach a fitting at a height over the floor from: within StairReach of
-    /// the face in plan, its treads less than a head's height under it.
+    /// Stretches at least `least` long clear of any stair a climber would reach the fitting from.
     pub(crate) fn clear_of_stairs(
         &self,
         layout: &ShipLayout,
@@ -145,9 +134,7 @@ impl Side {
     }
 }
 
-/// Whether a point of her ship space is in a room of hers other than one, standing over its
-/// floor by less than a deck's height. A room is told from another by its name, area and
-/// floor (Unity compared the objects: a neighbourhood's layout holds copies here).
+/// Rooms told apart by name, area and floor: a neighbourhood's layout holds copies here.
 pub(crate) fn in_a_room(layout: &ShipLayout, but: &ShipRoom, at: Vec3) -> bool {
     layout.rooms.iter().any(|room| {
         !same(room, but)
@@ -161,9 +148,7 @@ fn same(one: &ShipRoom, other: &ShipRoom) -> bool {
     one.name == other.name && one.area == other.area && one.floor_height == other.floor_height
 }
 
-/// A room's four sides: aft, forward, port, starboard (ways out of it -x, +x, -z, +z). The
-/// room is one of the layout's, or a copy of one; its index in her own layout given, kept in
-/// each side.
+/// Aft, forward, port, starboard (-x, +x, -z, +z); `of` may be a copy of the layout's room.
 pub fn of(
     layout: &ShipLayout,
     of: &ShipRoom,
@@ -206,8 +191,7 @@ pub fn of(
             walls: Vec::new(),
         };
 
-        // The walls along it, standing through a body's height over its floor; its face is
-        // theirs toward the room.
+        // Walls through a body's height over its floor; its face is theirs toward the room.
         let out = if across_x { way.x } else { way.y };
         let mut face = f64::NAN;
         for blocker in &layout.blockers {
@@ -250,8 +234,7 @@ pub fn of(
         }
 
         if let Some(indoors) = indoors {
-            // Outside her shell, or in no room of hers: a void between her side and the
-            // room's wall is her side's.
+            // A void between her side and the room's wall is her side's.
             let beyond = side.at(side.middle(), 1.2, -BEYOND);
             side.hull = !indoors(axes::point(beyond)) || !in_a_room(layout, of, beyond);
         }

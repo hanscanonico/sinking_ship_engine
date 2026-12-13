@@ -1,6 +1,4 @@
-//! A bot on the stair its route runs along: on one no wider than narrow_stair_m it walks the
-//! middle, which alone keeps it off the open sides: on a ladder the edge margin's probes find a
-//! drop on every side and would turn it any way at all.
+//! A narrow stair walked by its middle: on a ladder the edge probes find a drop on every side.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::walk_graph;
@@ -14,7 +12,6 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Steers a bot along a narrow stair, asked of the Surfaces and walk graph it stands on.
 pub struct BotStair {
     surfaces: Shared<Surfaces>,
     walk_graph: Shared<WalkGraph>,
@@ -23,7 +20,7 @@ pub struct BotStair {
 }
 
 impl BotStair {
-    /// How long a walk short of a stair's end a bot turning onto it follows its route from where its own walks have stepped it (Nears): a second's, room enough to turn and the lag of its view several times over.
+    /// Seconds of walk short of a stair's end (`nears`): room to turn, its view's lag many times.
     pub const TURNING_S: f64 = 1.0;
 
     pub fn new(
@@ -40,9 +37,7 @@ impl BotStair {
         }
     }
 
-    /// The unit walk onto and along a leg's stair no wider than narrow_stair_m, closing on its
-    /// middle over the next two bodies' widths; else zero. Beside the near end, straight onto it a
-    /// body's width: a side is a step up there, and a narrow foot may be crowded (a capstan).
+    /// Straight onto the near end a body's width: a side is a step up there, a foot may be crowded.
     pub fn heading(&self, leg: &walk_graph::Portal, seen_surface: i32, at: Vec3) -> Vec2 {
         if leg.ramp == WalkGraph::NONE || leg.half_width * 2.0 > self.narrow {
             return Vec2::ZERO;
@@ -68,9 +63,7 @@ impl BotStair {
         Vec2::ZERO
     }
 
-    /// Whether a point is within TurningS's walk of the near end of a leg's stair, where a bot
-    /// turns onto it: its view, a lag behind, still shows the walk it turned from, so it follows
-    /// the route from where its steps put it (BotReckoning.BySteps).
+    /// Its lagging view still shows the walk it turned from: follow from its steps (by_steps).
     pub fn nears(&self, leg: &walk_graph::Portal, at: Vec3) -> bool {
         if leg.ramp == WalkGraph::NONE {
             return false;
@@ -80,9 +73,7 @@ impl BotStair {
         off <= self.rules.walk_speed * Self::TURNING_S
     }
 
-    /// Whether a point stands at the head (or the foot, the way the leg runs) of a leg's stair,
-    /// within its width and a body's width of its end (WalkGraph.EndZone): whatever room's floor
-    /// that is, a body there is at the stair and turns onto it.
+    /// Within a body's width of the stair's near end (WalkGraph.EndZone), whatever floor that is.
     pub fn at_head(&self, leg: &walk_graph::Portal, at: Vec3) -> bool {
         if leg.ramp == WalkGraph::NONE {
             return false;
@@ -94,9 +85,7 @@ impl BotStair {
         ahead <= 0.0 && ahead >= -lead && SimMath::abs(offset.cross(leg.along)) <= leg.half_width
     }
 
-    /// Whether the one leg left runs down a stair (up one, its sides drop away at its head) and a
-    /// point stands on it within a step of its foot's floor: the bot is in the zone the stair leads
-    /// to there, the sides a step up, and steps off straight for what it goes to take.
+    /// The last leg runs down a stair and it stands within a step of the foot: it steps off straight.
     pub fn through(&self, legs: &[walk_graph::Portal], at: Vec3) -> bool {
         if legs.len() != 1 || legs[0].ramp == WalkGraph::NONE || legs[0].exit.y >= legs[0].entry.y {
             return false;
@@ -112,7 +101,7 @@ impl BotStair {
         SimMath::abs(at.y - legs[0].exit.y) <= self.rules.step_height
     }
 
-    /// The way along the stair the bot stands on — seen there, mySurface, and still there at a point — when legs run down it off a deck giving way under a pose, else zero: fleeing, the stair's far end is the way off, not an edge to back away from.
+    /// Fleeing a doomed deck by its stair, the far end is the way off, not an edge to back from.
     pub fn ahead(
         &self,
         legs: &[walk_graph::Portal],

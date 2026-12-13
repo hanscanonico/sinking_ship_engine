@@ -1,5 +1,4 @@
-//! Every file of `data/` the sim reads loads through its class's loader, whole, and holds what
-//! the C# loader tests check of the data.
+//! Every file of `data/` loads whole and holds what the C# loader tests check of it.
 
 use crate::common;
 
@@ -14,7 +13,7 @@ fn root() -> String {
     common::data_root().to_string_lossy().into_owned()
 }
 
-/// The names, without `.json`, of a data folder's files, in ordinal order.
+/// Without `.json`, in ordinal order.
 fn names_in(folder: &str) -> Vec<String> {
     let mut found: Vec<String> = std::fs::read_dir(Path::new(&root()).join(folder))
         .expect("a data folder")
@@ -30,9 +29,7 @@ fn file(relative: &str) -> std::sync::Arc<JsonValue> {
     DataFiles::new(root()).file(relative).expect(relative)
 }
 
-/// Per ship: platforms, ramps, blockers, railings, ladders, bonus spots; then her
-/// structure's sections, cells, walls, openings, mass and fittings, none for the one ship
-/// with no structure (ShipDataTests.Ships).
+/// ShipDataTests.Ships: platforms, ramps, blockers, railings, ladders, bonus spots.
 type Counts = [usize; 6];
 
 const SHIPS: &[(&str, Counts, Option<Counts>)] = &[
@@ -250,7 +247,6 @@ fn a_scenario_reads_its_parts_inline_and_from_their_own_files() {
         "its own pacing before the shared one"
     );
 
-    // A file of its own with no folder to read it from is refused, as is one not there.
     let error = SinkingLoaders::read_sink_scenario(&value, "changed", None).unwrap_err();
     assert!(error.message.contains("rules/sink_pacing.json"), "{error}");
     let missing = Json::parse(&replaced(
@@ -262,7 +258,6 @@ fn a_scenario_reads_its_parts_inline_and_from_their_own_files() {
     let error = SinkingLoaders::read_sink_scenario(&missing, "changed", Some(&files)).unwrap_err();
     assert!(error.message.contains("rules/no_such.json"), "{error}");
 
-    // And a field no longer in the data is refused, as every loader refuses one.
     let stale = Json::parse(&replaced(&text, "\"bake_cap\"", "\"baked_cap\"")).unwrap();
     assert!(SinkingLoaders::read_sink_scenario(&stale, "stale", None).is_err());
 }

@@ -1,6 +1,4 @@
-//! Every face of the ship's boxes is a surface: the attitude decides which are floors, and a body
-//! is upright to the world on whichever it stands on. One test room: floor, deck over it, four
-//! walls, a doorway in the starboard one.
+//! Every face of her boxes a surface, the attitude deciding which are floors; one test room.
 
 use crate::common;
 
@@ -22,17 +20,14 @@ use sim::snapshot_field::SnapValue;
 use sim::ticks::Ticks;
 use sim::{Faces, Rect2, Shared, ShipLayout, ShipPose, SimMath, Surfaces, Vec2, Vec3};
 
-/// The room's floor and the deck over it, ship-local.
 const FLOOR: f64 = 0.0;
 const DECK: f64 = 2.5;
 
-/// Where its walls' inner faces stand, and the doorway's half width in the starboard wall, by
-/// the bow's x.
+/// The walls' inner faces; DOOR is the starboard doorway's half width.
 const PORT_FACE: f64 = -2.9;
 const STARBOARD_FACE: f64 = 2.9;
 const DOOR: f64 = 0.55;
 
-/// The watertight door the ship shuts across that doorway, in DooredRoom.
 const WTD: &str = "wtd_room";
 
 const DECK_UP: i32 = Up::Deck as i32;
@@ -42,7 +37,6 @@ const PORT_UP: i32 = Up::Port as i32;
 const BOW_UP: i32 = Up::Bow as i32;
 const STERN_UP: i32 = Up::Stern as i32;
 
-/// The room: platforms at Floor and Deck, 0.2 m walls between them.
 fn room() -> ShipLayout {
     let mut layout = ShipLayout {
         freeboard: 3.0,
@@ -79,7 +73,6 @@ fn room() -> ShipLayout {
     layout
 }
 
-/// The room with a watertight door the ship shuts at the hit, Wtd, in its starboard doorway.
 fn doored_room() -> ShipLayout {
     let mut layout = room();
     let door = ShipOpening {
@@ -96,8 +89,7 @@ fn doored_room() -> ShipLayout {
     layout
 }
 
-/// SimFixtures.tilted: a ship held at a trim and a heel, lifted well clear of the sea so that
-/// only the tilt matters.
+/// Lifted well clear of the sea so that only the tilt matters.
 fn tilted(trim_deg: f64, heel_deg: f64) -> SinkScenario {
     sims::tilted(trim_deg, heel_deg)
 }
@@ -115,8 +107,7 @@ fn faces_of(layout: ShipLayout) -> Faces {
     )
 }
 
-/// TestData.MatchSchedule: a layout's schedule as a match makes it, seeded 1, its funnels'
-/// falls placed.
+/// TestData.MatchSchedule.
 fn match_schedule(layout: &ShipLayout, sinking: SinkScenario) -> SinkSchedule {
     let layout = Arc::new(layout.clone());
     let mut schedule = SinkSchedule::new(
@@ -132,18 +123,15 @@ fn match_schedule(layout: &ShipLayout, sinking: SinkScenario) -> SinkSchedule {
     schedule
 }
 
-/// TestData.MatchPose: a layout's pose at tick 0 as a match has it.
 fn match_pose(layout: &ShipLayout, sinking: SinkScenario) -> Arc<ShipPose> {
     match_schedule(layout, sinking).pose_at(0)
 }
 
-/// A point in ship space as a frame has it, each number as a Godot vector holds it.
 fn in_frame(up: i32, point: Vec3) -> Vec3 {
     (Faces::to_frame(up) * point.held()).held()
 }
 
-/// A match of one seat on the room — or a layout — held at a list — starboard down — and a
-/// trim, its body placed on the floor at a point.
+/// A positive heel is starboard down.
 fn held(heel_deg: f64, at: Vec3, trim_deg: f64, layout: Option<ShipLayout>) -> MatchSim {
     let room = layout.unwrap_or_else(room);
     let mut sim = sims::sim(1, Some(tilted(trim_deg, heel_deg)), Some(room));
@@ -151,7 +139,7 @@ fn held(heel_deg: f64, at: Vec3, trim_deg: f64, layout: Option<ShipLayout>) -> M
     sim
 }
 
-/// A frame moving a seat, looking to her bow.
+/// Looking to her bow.
 fn moving(seat: i32, move_: Vec2) -> InputFrame {
     sims::frame(seat, move_, 0, 0.0)
 }
@@ -171,7 +159,7 @@ fn wall_is_a_floor_past_55_degrees_of_roll() {
         PORT_UP
     );
 
-    // Port up: the starboard wall's inner face is a floor, at its height along port's up.
+    // Port up: the starboard wall's inner face is a floor.
     let walls = faces.surfaces(PORT_UP, None);
     let walls = walls.borrow();
     let above = in_frame(PORT_UP, Vec3::new(-2.0, 1.2, 0.0));
@@ -182,7 +170,6 @@ fn wall_is_a_floor_past_55_degrees_of_roll() {
         "the wall's face"
     );
 
-    // A body on her deck as she lies past it stands on that wall, upright to the world.
     let mut sim = held(60.0, Vec3::new(-2.0, FLOOR, 0.0), 0.0, None);
     sims::step_ticks(&mut sim, 3 * Ticks::RATE);
     let body = &sim.state.seats[0];
@@ -208,7 +195,6 @@ fn door_in_a_floor_is_a_hole() {
     let walls = faces.surfaces(PORT_UP, None);
     let walls = walls.borrow();
 
-    // Feet on the starboard wall's face, beside the doorway and over it.
     let beside = in_frame(PORT_UP, Vec3::new(-2.0, 1.2, STARBOARD_FACE));
     let over = in_frame(PORT_UP, Vec3::new(0.0, 1.2, STARBOARD_FACE));
     let step = deck::rules().step_height;
@@ -223,7 +209,6 @@ fn door_in_a_floor_is_a_hole() {
         "the doorway holds none"
     );
 
-    // A body walking across it falls through, out of the room.
     let mut sim = held(90.0, Vec3::new(-2.0, 1.2, 0.0), 0.0, None);
     sims::step_ticks(&mut sim, 2 * Ticks::RATE);
     assert!(
@@ -311,9 +296,7 @@ fn searches_follow_the_axis_nearest_up() {
     }
 }
 
-/// The room held at a list, its watertight door Wtd shut from the first tick — or given way —
-/// as a sinking's pose has it (SinkSchedule). C#'s subclass overrides Posed and calls the
-/// base's; here the hook asks a schedule of its own, made as the base is.
+/// C#'s subclass calls the base's Posed; here the hook asks a schedule of its own, made alike.
 struct DoorPose {
     base: SinkSchedule,
     door: String,
@@ -356,7 +339,6 @@ fn nobody_walks_between_35_and_55_degrees() {
     let rules = deck::rules();
     let uphill = Vec2::new(0.0, -1.0);
 
-    // Below the stand limit a body walks up the slope; in the band it cannot.
     let mut walking = held(
         rules.stand_limit_deg - 5.0,
         Vec3::new(-2.0, FLOOR, 1.0),
@@ -385,7 +367,6 @@ fn nobody_walks_between_35_and_55_degrees() {
         );
     }
 
-    // Along the slope it moves: along the corner it slides into.
     let mut along = held(45.0, Vec3::new(-4.5, FLOOR, 1.0), 0.0, None);
     sims::step_ticks(&mut along, Ticks::RATE);
     sims::step_frame(&mut along, moving(0, Vec2::new(1.0, 0.0)), Ticks::RATE / 2);
@@ -425,7 +406,6 @@ fn brace_holds_up_to_the_band_top() {
         "it holds there"
     );
 
-    // Its rules holding a brace only to 45°, the same list throws it off.
     let mut softer = held(rules.brace_holds_to - 1.0, start, 0.0, None);
     let snapshot = softer.snapshot();
     let mut less = (*rules.copy()).clone();
@@ -445,7 +425,6 @@ fn brace_holds_up_to_the_band_top() {
     );
     drop(softer);
 
-    // Past the band's top the brace holds nothing: the wall is the floor.
     let mut past = held(rules.brace_holds_to + 1.0, start, 0.0, None);
     sims::step_frame(&mut past, brace, 2 * Ticks::RATE);
     assert_eq!(past.state.up[0], PORT_UP, "the wall is the floor");
@@ -457,8 +436,7 @@ fn brace_holds_up_to_the_band_top() {
 
 #[test]
 fn a_match_continues_exactly_as_she_turns_onto_another_face() {
-    // She rolls from upright over onto her side and beyond: a sim rebuilt from any snapshot on
-    // the way goes on exactly as the match did, the frame it stands in being in the snapshot.
+    // The frame it stands in is in the snapshot.
     let rolling = sinking::scenario_of(
         &[
             [0.0, -10.0, 0.0, 0.0],
@@ -518,9 +496,7 @@ fn a_match_continues_exactly_as_she_turns_onto_another_face() {
 
 #[test]
 fn a_door_that_gave_way_is_open_on_any_face() {
-    // Upside down, the room's watertight door stands across its doorway as the pose has it, as
-    // on her decks (DoorLeaves): a body walking through is stopped by it shut and passes once
-    // it has given way.
+    // As on her decks (DoorLeaves).
     let rules = deck::rules();
     let mut reached = [0.0; 2];
     for gave_way in [false, true] {
@@ -550,9 +526,7 @@ fn a_door_that_gave_way_is_open_on_any_face() {
 
 #[test]
 fn no_jump_off_a_face_the_world_turned_under_it() {
-    // Kept on her decks however far over she goes (capsized_movement off), a body on her floor
-    // rolled 120° takes no take-off and spends no stamina. This config reads its own sea, so the
-    // match's own is turned off.
+    // capsized_movement off keeps it on her decks however far over she goes.
     let config = sims::config(1, Some(tilted(0.0, 120.0)), 1, Some(room()));
     let mut sea = sinking::sea();
     sea.capsized_movement = false;

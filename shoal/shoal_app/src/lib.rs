@@ -1,6 +1,4 @@
-//! Window, input, the fixed-step game loop and frame timing. A [`Game`] is ticked at a fixed rate
-//! and drawn once per display frame with how far the next tick has come, so drawing can
-//! interpolate; vsync and the frame cap ([`FramePacer`]) are set in [`AppConfig`] and [`Ctx`].
+//! Window, input, the fixed-step game loop and frame timing.
 
 mod fixed_step;
 pub mod fullscreen;
@@ -23,7 +21,6 @@ pub use winit::keyboard::KeyCode;
 pub use winit::window::Fullscreen;
 use winit::window::{CursorGrabMode, Window, WindowId};
 
-/// What the loop hands the game each call.
 pub struct Ctx<'a> {
     pub renderer: &'a mut Renderer,
     pub input: &'a Input,
@@ -39,58 +36,48 @@ impl Ctx<'_> {
     pub fn exit(&mut self) {
         *self.exit = true;
     }
-    /// Capture (hide and lock) the mouse for mouse-look, or give it back.
+    /// Hides and locks the mouse for mouse-look, or gives it back.
     pub fn grab_cursor(&mut self, grab: bool) {
         *self.grab = Some(grab);
     }
-    /// Frames wait on the screen's refresh (vsync), or are shown as soon as drawn.
     pub fn set_vsync(&mut self, vsync: bool) {
         self.renderer.set_vsync(vsync);
     }
-    /// Frames at most `max_fps` a second (slept for before a frame that would come early);
-    /// `None` for no cap.
+    /// Slept for before a frame that would come early; `None` for no cap.
     pub fn set_max_fps(&mut self, max_fps: Option<f64>) {
         self.pacer.set_max_fps(max_fps);
     }
 }
 
 pub trait Game {
-    /// Called once, with the renderer ready, before the first tick.
+    /// With the renderer ready, before the first tick.
     fn init(&mut self, ctx: &mut Ctx);
-    /// One fixed step of `dt` seconds.
     fn tick(&mut self, ctx: &mut Ctx, dt: f64);
-    /// Draw. `alpha` in [0, 1) is how far time has gone from the last tick towards the next.
+    /// `alpha` in [0, 1): from the last tick toward the next, for drawing to interpolate.
     fn frame(&mut self, ctx: &mut Ctx, frame_dt: f64, alpha: f64);
-    /// The window gained or lost the focus. Lost, the pointer is already let go and the keys
-    /// cleared; no frame may follow while it is hidden.
+    /// Lost, the pointer is already let go and the keys cleared; no frame follows while hidden.
     fn focus(&mut self, _ctx: &mut Ctx, _focused: bool) {}
 }
 
-/// How the app runs.
 #[derive(Clone, Debug)]
 pub struct AppConfig {
     pub title: String,
     pub width: u32,
     pub height: u32,
     pub tick_hz: f64,
-    /// Quit after this many frames (smoke tests and benchmarks).
+    /// Smoke tests and benchmarks.
     pub max_frames: Option<u64>,
     pub fullscreen: bool,
-    /// Frames wait on the screen's refresh ([`Ctx::set_vsync`] changes it).
     pub vsync: bool,
-    /// Frames at most so many a second; `None` for no cap ([`Ctx::set_max_fps`]).
     pub max_fps: Option<f64>,
-    /// How the GPU is opened, and what the renderer is made with (ADR 0063).
+    /// ADR 0063.
     pub gpu: GpuOptions,
     pub renderer: RendererConfig,
-    /// The pool the renderer culls, batches and records on, which the game may share
-    /// (`Renderer::job_pool`); `None` for one of a thread per core.
+    /// The game may share it (`Renderer::job_pool`); `None` for one of a thread per core.
     pub jobs: Option<Arc<JobPool>>,
-    /// What the window shows from the moment the GPU is opened until the game's first frame,
-    /// while the renderer is made (ADR 0091); `None` leaves it blank.
+    /// Shown while the renderer is made (ADR 0091); `None` leaves it blank.
     pub splash: Option<shoal_render::Splash>,
-    /// Every frame this many seconds long, whatever the wall clock says, and `Ctx::time` the
-    /// frames' sum: a run recorded frame by frame plays back smooth. `None`: the wall's.
+    /// Seconds per frame whatever the wall clock says, so a recorded run plays back smooth.
     pub fixed_frame: Option<f64>,
 }
 
@@ -114,13 +101,12 @@ impl Default for AppConfig {
     }
 }
 
-/// Why a run ended in failure.
 #[derive(Debug)]
 pub enum AppError {
     EventLoop(winit::error::EventLoopError),
     Window(winit::error::OsError),
     Gpu(GpuError),
-    /// The GPU stopped drawing while running: its device lost, or out of memory.
+    /// Its device lost, or out of memory, while running.
     GpuFailed(String),
 }
 
@@ -146,11 +132,10 @@ impl std::error::Error for AppError {
     }
 }
 
-/// Frame-time statistics gathered over a run: the last [`FrameTimes::KEPT`] frames at most.
 #[derive(Clone, Debug, Default)]
 pub struct FrameTimes {
     pub frames: Vec<f32>,
-    /// How many frames before `frames[0]` were let go to keep the memory bounded.
+    /// Frames before `frames[0]` let go to keep the memory bounded.
     pub dropped: usize,
 }
 
@@ -158,7 +143,7 @@ impl FrameTimes {
     /// About five hours at 60 frames a second (4 MiB).
     pub const KEPT: usize = 1 << 20;
 
-    /// One more frame, `ms` long: the oldest half is let go when [`FrameTimes::KEPT`] are held.
+    /// The oldest half is let go when [`FrameTimes::KEPT`] are held.
     pub fn push(&mut self, ms: f32) {
         if self.frames.len() >= Self::KEPT {
             let half = self.frames.len() / 2;
@@ -168,8 +153,7 @@ impl FrameTimes {
         self.frames.push(ms);
     }
 
-    /// The frames from the `first`th of the run on (none if there are not so many; those let
-    /// go are left out).
+    /// From the run's `first`th frame on; those let go are left out.
     pub fn since(&self, first: usize) -> FrameTimes {
         let from = first.saturating_sub(self.dropped);
         FrameTimes {
@@ -178,7 +162,7 @@ impl FrameTimes {
         }
     }
 
-    /// (median, p99, max) in milliseconds.
+    /// (median, p99, max), ms.
     pub fn summary(&self) -> (f32, f32, f32) {
         if self.frames.is_empty() {
             return (0.0, 0.0, 0.0);
@@ -190,7 +174,6 @@ impl FrameTimes {
     }
 }
 
-/// How long the window's thread sleeps between two looks at the renderer being made.
 const MAKING_POLL: Duration = Duration::from_millis(4);
 
 struct App<G: Game> {
@@ -198,8 +181,7 @@ struct App<G: Game> {
     game: G,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
-    /// The renderer being made, on a thread of its own (ADR 0092): seconds of shader
-    /// compiling the window answers through.
+    /// On a thread of its own, so the window answers through the shader compiling (ADR 0092).
     making: Option<std::thread::JoinHandle<Renderer>>,
     input: Input,
     start: Instant,
@@ -210,7 +192,7 @@ struct App<G: Game> {
     initialised: bool,
     times: FrameTimes,
     pacer: FramePacer,
-    /// Minimised (no size) or hidden behind other windows: not drawn, the loop asleep.
+    /// Minimised or occluded: not drawn, the loop asleep.
     minimised: bool,
     occluded: bool,
     error: Option<AppError>,
@@ -270,8 +252,7 @@ impl<G: Game> App<G> {
         }
     }
 
-    /// The renderer taken from the thread that makes it, once made: sized to the window as it
-    /// is by then, the run's clock started. False while it is still being made.
+    /// Sized to the window as it is by then, the run's clock started; false while being made.
     fn take_renderer(&mut self) -> bool {
         if self.renderer.is_some() {
             return true;
@@ -301,7 +282,7 @@ impl<G: Game> App<G> {
         true
     }
 
-    /// After a frame: a surface lost is made again on the window; a failed device ends the run.
+    /// A surface lost is made again on the window; a failed device ends the run.
     fn recover(&mut self) -> Result<(), AppError> {
         let (Some(window), Some(renderer)) = (&self.window, &mut self.renderer) else {
             return Ok(());
@@ -320,7 +301,6 @@ impl<G: Game> App<G> {
         Ok(())
     }
 
-    /// Sleeps the loop while the window cannot be seen, and wakes it when it can.
     fn watch_visibility(&mut self, el: &ActiveEventLoop, ev: &WindowEvent) {
         let was_hidden = self.hidden();
         match ev {
@@ -395,8 +375,7 @@ impl<G: Game> ApplicationHandler for App<G> {
             }
         }
         let jobs = (self.config.jobs.clone()).unwrap_or_else(shoal_render::pool_per_core);
-        // Off the window's thread: the window answers (and is not held unresponsive by the
-        // system) while the pipelines compile. `take_renderer` finds it made.
+        // Off the window's thread, lest the system hold it unresponsive while pipelines compile.
         let config = self.config.renderer.clone();
         let making = std::thread::Builder::new()
             .name("renderer".into())
@@ -432,8 +411,7 @@ impl<G: Game> ApplicationHandler for App<G> {
             }
             WindowEvent::RedrawRequested => {
                 if !self.take_renderer() {
-                    // Still being made: nothing to draw yet, asked again shortly. What was
-                    // pressed meanwhile presses nothing of a menu not yet seen.
+                    // What was pressed meanwhile presses nothing of a menu not yet seen.
                     self.input.end_tick();
                     self.input.end_frame();
                     std::thread::sleep(MAKING_POLL);
@@ -466,8 +444,7 @@ impl<G: Game> ApplicationHandler for App<G> {
     }
 }
 
-/// Run `game` until the window closes. Returns the frame times seen, or why the window or the
-/// GPU could not go on.
+/// Until the window closes; returns the frame times seen.
 pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> {
     let el = EventLoop::new().map_err(AppError::EventLoop)?;
     let pacer = FramePacer::new(config.max_fps);

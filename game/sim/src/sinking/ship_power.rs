@@ -1,7 +1,3 @@
-//! Her lights and pumps: her generator runs while its foot is dry enough and she lists and
-//! trims within what machinery tolerates (with hysteresis), then her emergency power for its
-//! minutes. A cell's lights burn until its water reaches them; her pumps run with the generator.
-
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;
 use crate::sinking::flood_state::FloodState;
@@ -12,7 +8,6 @@ use crate::sinking::ship_structure::ShipStructure;
 use crate::sinking::sink_failures::SinkFailures;
 use std::sync::Arc;
 
-/// What lights her: nothing, her emergency power, or her generator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Power {
     #[default]
@@ -22,10 +17,8 @@ pub enum Power {
 }
 
 impl Power {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 3;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Power> {
         match value {
             0 => Some(Power::Dark),
@@ -36,35 +29,34 @@ impl Power {
     }
 }
 
-/// Her lights and pumps: her generator runs while its foot is dry enough and she lists and
-/// trims within what machinery tolerates, with hysteresis; then emergency power; then dark.
+/// Generator while its foot is dry and her list and trim allowed (hysteresis), emergency, dark.
 #[derive(Clone, Debug)]
 pub struct ShipPower {
     on: bool,
     generator: Option<ShipFitting>,
-    /// The generator's cell; the sines of its list and trim limits, and of each less its margin; the seconds its emergency power lasts.
     cell: i32,
+    /// Sines of the limits; the back_ ones less their margin.
     list: f64,
     trim: f64,
     back_list: f64,
     back_trim: f64,
+    /// Seconds.
     emergency: f64,
-    /// Whether boilers raise her generator's steam; and per one aboard, its cell and its floor's middle, x, y, z.
     steamed: bool,
     boilers: Vec<i32>,
+    /// Per boiler: its floor's middle, x, y, z.
     floors: Vec<f64>,
-    /// Per cell: its lamps' place, x, y, z — NaN for a cell without any — and 1 where her emergency power lights it.
+    /// Per cell: its lamps' x, y, z, NaN for none.
     lamps: Vec<f64>,
     emergency_cells: Vec<u8>,
-    /// Per pump: its cell and the water it lifts a second.
+    /// Per pump: its cell, then the water it lifts a second.
     pumps: Vec<f64>,
 }
 
 impl ShipPower {
-    /// How many gaps Gaps gives.
     pub const GAP_COUNT: i32 = 5;
 
-    /// The power of a structure under the sea's constants: on only with the failures stage.
+    /// On only with the failures stage.
     pub fn new(structure: Arc<ShipStructure>, sea: Arc<SeaPhysics>) -> Self {
         let on = sea.failures;
         let mut made = ShipPower {
@@ -139,12 +131,10 @@ impl ShipPower {
         made
     }
 
-    /// Her generator, or null.
     pub fn generator(&self) -> Option<&ShipFitting> {
         self.generator.as_ref()
     }
 
-    /// A state at the hit: her generator running, her emergency power full, every cell's lamps dry and lit.
     pub fn start(&self, state: &mut FloodState) {
         state.power = Power::Main as i32;
         state.drowned = false;
@@ -153,8 +143,6 @@ impl ShipPower {
         self.light(state);
     }
 
-    /// Follows a state stepped `seconds` to the next: the generator drowned, stopped or running
-    /// again; emergency minutes spent; each cell's lamps out once its water reaches them.
     pub fn follow(&self, state: &FloodState, next: &mut FloodState, seconds: f64) {
         if self.generator.is_none() {
             self.light(next);
@@ -187,8 +175,7 @@ impl ShipPower {
         self.light(next);
     }
 
-    /// How far a state stands from each threshold of her power, under 0 past it, infinity for
-    /// none to come. These gate her pumps, so the bake lands a step on each; lamps do not.
+    /// Under 0 past a threshold; they gate her pumps, so the bake lands a step on each.
     pub fn gaps(&self, state: &FloodState) -> Vec<f64> {
         let mut found = vec![f64::INFINITY; Self::GAP_COUNT as usize];
         if self.generator.is_some() {
@@ -204,7 +191,7 @@ impl ShipPower {
         found
     }
 
-    /// Per cell of a state, how far its water stands under its lamps, in metres: under 0 past them, infinity for a cell without any. Lamps only light her and never move the physics, so no step lands on them: the bake reads these only to place a cell's short inside the step that reached it.
+    /// Metres; lamps never move the physics, so no step lands on them, only shorts are placed.
     pub fn lamp_gaps(&self, state: &FloodState) -> Vec<f64> {
         let mut found = vec![0.0; state.shorted.len()];
         let up = Attitude::up(&state.rotation);
@@ -224,7 +211,6 @@ impl ShipPower {
         found
     }
 
-    /// Her pumps' cells and rates, cell then rate, while her generator runs at a state; none while it does not.
     pub fn pumping(&self, state: &FloodState) -> Vec<f64> {
         if state.power == Power::Main as i32 {
             self.pumps.clone()

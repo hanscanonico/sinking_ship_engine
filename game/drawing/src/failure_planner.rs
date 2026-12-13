@@ -1,6 +1,4 @@
-//! What things giving way show: an opening or panel bursting (white water through it,
-//! splinters), a funnel straining, falling and landing (soot, dust, wreckage, the sea thrown
-//! up). Presentation only; once parted, each as its piece stands, openings read from its cells.
+//! What things giving way show: openings bursting, funnels straining, falling and landing.
 
 use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
@@ -18,15 +16,13 @@ use sim::vec3::Vec3;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// How high a burst through an opening throws its white water, in metres, at the least and at
-/// a head of `BURST_HEAD` or more across it; how hard its splinters fly, as the ticks of
-/// stagger a landing that hard costs.
+/// Metres of white water thrown, at no head and at a head of `BURST_HEAD` or more.
 pub const LEAST_RISE: f64 = 0.6;
 pub const MOST_RISE: f64 = 1.8;
 pub(crate) const BURST_HEAD: f64 = 2.0;
+/// As the ticks of stagger a landing that hard costs.
 pub(crate) const BURST_SPLINTERS: f64 = 16.0;
-/// How far a funnel landing's dust spreads and its wreckage rains round, and how high it
-/// throws the sea up over the side, in metres.
+/// Metres.
 pub const LANDING_DUST: f64 = 2.5;
 pub(crate) const LANDING_DEBRIS: f64 = 4.0;
 pub(crate) const LANDING_SPRAY: f64 = 3.0;
@@ -34,10 +30,9 @@ pub(crate) const LANDING_SPRAY: f64 = 3.0;
 pub struct FailurePlanner {
     structure: Option<Arc<ShipStructure>>,
     schedule: Arc<SinkSchedule>,
-    /// Every opening that can give way, by name: the schedule's failing ones and those shut at
-    /// the hit.
+    /// The schedule's failing openings and those shut at the hit.
     failing: HashMap<String, ShipOpening>,
-    /// The funnel `MachineryPlanner` already has cough as it is torn loose, by name; none for none.
+    /// The funnel `MachineryPlanner` already has cough as it is torn loose.
     covered: Option<String>,
 }
 
@@ -68,7 +63,6 @@ impl FailurePlanner {
         }
     }
 
-    /// The cues of the step from one tick to another, whose events that step raised.
     pub fn plan(&self, from_tick: i32, tick: i32, events: &[SimEvent], cues: &mut Vec<FxCue>) {
         let now = self.schedule.pose_at(tick);
         for told in events {
@@ -103,14 +97,13 @@ impl FailurePlanner {
         }
     }
 
-    /// An opening bursting under a pose: white water thrown out of it into the side whose
-    /// water stands lower — the higher the more head across it — and splinters off it.
+    /// White water thrown into the side whose water stands lower, higher the more head across.
     fn burst(&self, opening: &ShipOpening, pose: &Arc<ShipPose>, tick: i32, cues: &mut Vec<FxCue>) {
         if opening.joins.len() < 2 {
             return;
         }
 
-        // Its two sides as the piece it is on has them: that piece's own cells, by name.
+        // Once parted, its sides are named in its own piece's cells.
         let mut pose = Arc::clone(pose);
         let mut structure = self.structure.clone();
         if !whole(&pose) {
@@ -183,9 +176,7 @@ impl FailurePlanner {
         cues.push(splinters);
     }
 
-    /// A funnel coming down under a pose: dust and soot billowing up along it, wreckage raining
-    /// round where it lands, and — where its top goes over her side, no water of hers or deck
-    /// under it — the sea thrown up there.
+    /// The sea is thrown up only where its top goes over her side.
     fn landing(&self, fall: &FunnelFall, pose: &Arc<ShipPose>, tick: i32, cues: &mut Vec<FxCue>) {
         let foot = fall.fitting.base;
         let way = Vec3::new(fall.along.x, 0.0, fall.along.y);

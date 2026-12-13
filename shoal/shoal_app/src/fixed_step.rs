@@ -1,10 +1,6 @@
-//! The fixed-step clock: the real time between frames in, the game's whole ticks out.
-
-/// The most real time one frame can bring: a stall (a breakpoint, a window dragged) is not
-/// caught up tick by tick.
+/// A stall (a breakpoint, a window dragged) is not caught up tick by tick.
 pub(crate) const MAX_DT: f64 = 0.25;
 
-/// Real time banked toward the next tick at a fixed rate.
 #[derive(Clone, Debug)]
 pub struct FixedStep {
     tick: f64,
@@ -19,12 +15,12 @@ impl FixedStep {
         }
     }
 
-    /// One tick's length, in seconds.
+    /// Seconds.
     pub fn tick(&self) -> f64 {
         self.tick
     }
 
-    /// Banks `dt` seconds; returns how many ticks are due now.
+    /// Returns how many ticks are due now.
     pub fn advance(&mut self, dt: f64) -> u32 {
         self.banked += dt;
         let mut due = 0;
@@ -35,7 +31,7 @@ impl FixedStep {
         due
     }
 
-    /// How far time has gone from the last tick toward the next, in [0, 1).
+    /// From the last tick toward the next, in [0, 1).
     pub fn alpha(&self) -> f64 {
         self.banked / self.tick
     }

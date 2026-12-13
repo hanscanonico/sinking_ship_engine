@@ -1,52 +1,44 @@
-//! Sprites (ADR 0011): lit, matte, transparent cards drawn back to front after the sky and sea,
-//! facing the eye, stretched along a vector or flat to a normal. Lit from behind they pass on
-//! part of the sun, as spray does; `glow` is added after pre-exposure. Premultiplied alpha.
+//! Lit transparent cards drawn back to front after sky and sea, premultiplied (ADR 0011).
 
 use crate::TextureHandle;
 use glam::{Vec3, Vec4};
 
-/// How a sprite's card is laid.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SpriteShape {
-    /// Turned to the eye, then by the sprite's rotation about the line of sight.
     Facing,
-    /// `size` wide along this world vector, its whole length, centred on `at`, turned about it
-    /// to face the eye.
+    /// `size` wide along this world vector, its whole length, turned about it to face the eye.
     Stretched(Vec3),
-    /// Lying flat in the plane whose (unit) normal this is, turned by the rotation about it.
+    /// Flat in the plane of this (unit) normal, turned by the rotation about it.
     Lying(Vec3),
 }
 
-/// One card to draw this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sprite {
-    /// World.
     pub at: Vec3,
     /// Metres across.
     pub size: f32,
     /// Radians.
     pub rotation: f32,
-    /// Linear, straight alpha: multiplies the picture.
+    /// Linear, straight alpha.
     pub colour: Vec4,
-    /// Added on the screen, as a share of white, whatever the exposure; times the coverage.
+    /// Added after pre-exposure, as a share of white, times the coverage.
     pub glow: Vec3,
     pub shape: SpriteShape,
     pub texture: TextureHandle,
-    /// The part of the picture shown: offset (x, y) and size (z, w) in uv.
+    /// Offset (x, y) and size (z, w) in uv.
     pub tile: Vec4,
-    /// Rendering layers (`LAYER_*`): which local lights reach it, and whether the sky does.
+    /// `LAYER_*`: which local lights reach it, and whether the sky does.
     pub layers: u32,
 }
 
 impl Sprite {
-    /// The tile `frame` of a sheet `across` by `down`, read across then down.
+    /// Read across then down.
     pub fn sheet_tile(frame: u32, across: u32, down: u32) -> Vec4 {
         let (w, h) = (1.0 / across.max(1) as f32, 1.0 / down.max(1) as f32);
         let f = frame % (across.max(1) * down.max(1));
         Vec4::new((f % across) as f32 * w, (f / across) as f32 * h, w, h)
     }
 
-    /// The whole picture.
     pub const WHOLE: Vec4 = Vec4::new(0.0, 0.0, 1.0, 1.0);
 }
 
@@ -58,7 +50,7 @@ pub(crate) struct SpriteU {
     colour: [f32; 4],
     glow: [f32; 4],
     tile: [f32; 4],
-    /// shape (0 facing, 1 stretched, 2 lying), layers.
+    /// Shape (0 facing, 1 stretched, 2 lying), layers.
     kind: [u32; 4],
 }
 
@@ -80,7 +72,6 @@ impl SpriteU {
     }
 }
 
-/// A run of sorted sprites sharing a picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Run {
     pub texture: TextureHandle,
@@ -88,7 +79,6 @@ pub(crate) struct Run {
     pub count: u32,
 }
 
-/// The sprites sorted back to front from `eye`, and the runs of them that share a picture.
 pub(crate) fn sorted(sprites: &[Sprite], eye: Vec3, out: &mut Vec<SpriteU>, runs: &mut Vec<Run>) {
     let mut order: Vec<(f32, u32)> = sprites
         .iter()
@@ -96,7 +86,7 @@ pub(crate) fn sorted(sprites: &[Sprite], eye: Vec3, out: &mut Vec<SpriteU>, runs
         .filter(|(_, s)| s.size > 0.0 && s.colour.w > 0.0)
         .map(|(i, s)| (s.at.distance_squared(eye), i as u32))
         .collect();
-    // Far first; ties in the order given, so a frame draws the same every time.
+    // Ties in the order given, so a frame draws the same every time.
     order.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     out.clear();
     runs.clear();
@@ -114,17 +104,15 @@ pub(crate) fn sorted(sprites: &[Sprite], eye: Vec3, out: &mut Vec<SpriteU>, runs
     }
 }
 
-/// The sprites' GPU side: pipeline, instances and a bind group per picture.
 pub(crate) struct SpritesGpu {
     pipeline: wgpu::RenderPipeline,
-    /// The same, writing its cover into the transparent pass's reactive mask too (ADR 0037).
+    /// Also writes its cover into the transparent pass's reactive mask (ADR 0037).
     reactive_pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     buffer: wgpu::Buffer,
     capacity: u64,
-    /// Per texture slot, the handle it was built for, built when first drawn, rebuilt when the
-    /// buffer grows or another texture takes the slot.
+    /// Per texture slot; rebuilt when the buffer grows or another texture takes the slot.
     groups: Vec<Option<(TextureHandle, wgpu::BindGroup)>>,
     pub pending: Vec<Sprite>,
     scratch: Vec<SpriteU>,
@@ -231,9 +219,7 @@ impl SpritesGpu {
         })
     }
 
-    /// Sorts the pending sprites from `eye`, uploads them and makes the groups their pictures
-    /// need. `view_of` finds the renderer's textures by handle (none for a stale one). Returns
-    /// how many sprites have a stale handle: they are not drawn.
+    /// Returns how many sprites have a stale texture handle: they are not drawn.
     pub fn prepare<'v>(
         &mut self,
         device: &wgpu::Device,
@@ -258,7 +244,7 @@ impl SpritesGpu {
             if self.groups.len() <= i {
                 self.groups.resize_with(i + 1, || None);
             }
-            // A picture removed is not drawn (ADR 0016, 0063).
+            // ADR 0016, 0063.
             let Some(view) = view_of(r.texture) else {
                 stale += r.count;
                 continue;
@@ -291,16 +277,13 @@ impl SpritesGpu {
         stale
     }
 
-    /// Forgets the group made for a texture: it was removed, and its slot may be taken by
-    /// another.
     pub fn forget_texture(&mut self, texture: TextureHandle) {
         if let Some(group) = self.groups.get_mut(texture.index() as usize) {
             *group = None;
         }
     }
 
-    /// Draws the prepared sprites into the lit pass, after the sky, or into the transparent
-    /// pass and its reactive mask (`reactive`).
+    /// Into the lit pass after the sky, or into the transparent pass and its reactive mask.
     pub fn draw(
         &self,
         pass: &mut wgpu::RenderPass<'_>,

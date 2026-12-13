@@ -1,6 +1,4 @@
-//! SinkStepper against closed forms: two tanks levelling, tanks filling through an orifice and a
-//! chain, a sill's weir law, water conserved, a pure bake, and a box barge settling to 6.25 m or
-//! resting on a shallow bottom.
+//! SinkStepper against closed forms.
 
 use std::sync::Arc;
 
@@ -72,9 +70,7 @@ fn two_tanks_level_in_100_s() {
 
 #[test]
 fn a_doorway_half_under_levels_without_a_slosh_at_a_30_s_step() {
-    // The lower side's water stands inside the doorway, so its flow has no closed form over
-    // the step (an orifice under it, a weir over it): only the levelling cap keeps a 30 s step
-    // from throwing the water past the level and back (R22).
+    // No closed form here: only the levelling cap keeps a 30 s step from overshooting (R22).
     let tanks = vec![
         cell("big", Vec3::new(0.0, 0.0, 0.0), Vec3::new(10.0, 10.0, 10.0)),
         cell(
@@ -181,8 +177,7 @@ fn tank_fills_from_the_sea_in_the_closed_form_time() {
 
 #[test]
 fn tank_fills_through_a_full_tank_in_the_series_orifice_time() {
-    // The full tank has no surface to rise: the push of the sea passes straight through it
-    // (§5b.1), as through one orifice of the two in series, at the bake's 1 s step.
+    // A full tank has no surface to rise: the sea's push passes straight through it (§5b.1).
     let expected = series_time(&[2.0, 25.0], 4.0, 0.01);
     within(expected, 71.7, 0.05, "the series form");
     let at_a_second = filled_through_full(&[25.0], 6.0, 1.0);
@@ -203,7 +198,6 @@ fn tank_fills_through_a_full_tank_in_the_series_orifice_time() {
 
 #[test]
 fn tank_fills_through_a_chain_of_full_tanks_in_the_series_orifice_time() {
-    // The sea, two full tanks one over the other, and the tank filling over them.
     let expected = series_time(&[2.0, 4.0, 4.0], 4.0, 0.01);
     within(expected, 87.6, 0.05, "the series form");
     let at_a_second = filled_through_full(&[4.0, 4.0], 8.0, 1.0);
@@ -217,8 +211,7 @@ fn tank_fills_through_a_chain_of_full_tanks_in_the_series_orifice_time() {
 
 #[test]
 fn sure_hit_sinks_her_alike_at_a_second_and_a_twentieth() {
-    // The flooding converges at the bake's step: a twentieth of it changes when she is gone by
-    // under a tenth.
+    // Converged at the bake's step: a twentieth of it moves her end by under a tenth.
     let structure = Arc::new(structure("steamer"));
     let scenario = scenario("steamer_open_sea");
     let damage = HitMapper::map_explicit(
@@ -258,7 +251,6 @@ fn spill_over_a_sill_matches_the_weir_law() {
         ),
     ];
 
-    // A wall 2 m high with a 3 m sill-wide gap over it, up to the deck.
     let mut gap = opening(
         "over_the_wall",
         &["upstream", "downstream"],
@@ -341,9 +333,7 @@ fn bake_is_pure_in_its_inputs() {
 
 #[test]
 fn box_barge_with_its_middle_flooded_settles_to_625_m() {
-    // 40 m long, 8 m wide, 10 m deep, floating 5 m deep; the middle 8 m holed at the keel, a
-    // hatch on deck letting its air out: lost buoyancy puts her 5 × 40 / 32 = 6.25 m deep — to
-    // the 10 µm her heave has left in it when she lies still, level, the hole in her middle.
+    // 40 m by 8 m, 5 m deep, middle 8 m holed: lost buoyancy, 5 × 40 / 32 = 6.25 m (to 10 µm).
     let stepper = stepper_of(middle_holed_barge(), sea());
     let timeline = SinkTimeline::bake(Shared::new(stepper), &Arc::new(sea()), 3600.0);
     assert_eq!(
@@ -370,9 +360,7 @@ fn box_barge_with_its_middle_flooded_settles_to_625_m() {
 
 #[test]
 fn box_barge_flooded_over_a_shallow_bottom_rests_on_it() {
-    // The barge over a bottom 5.8 m down, shallower than the 6.25 m she would settle to: she
-    // comes down level, the bottom taking the 115 m³ her lift lost on her twenty keel corners
-    // (800 m³ a metre each, so 7 mm), and she rests aground with her deck dry.
+    // 115 m³ of lift on twenty keel corners at 800 m³ a metre each: 7 mm into the bottom.
     let damage = HitDamage {
         sea_depth: 5.8,
         ..HitDamage::default()
@@ -413,8 +401,7 @@ fn box_barge_flooded_over_a_shallow_bottom_rests_on_it() {
 
 #[test]
 fn a_bottom_out_of_her_reach_changes_nothing() {
-    // A bottom deeper than she ever reaches pushes on nothing: her bake over it is her bake
-    // over no bottom at all, state for state (D4).
+    // State for state as over no bottom at all (D4).
     let mut digests = Vec::new();
     for depth in [f64::INFINITY, 200.0] {
         let damage = HitDamage {
@@ -513,8 +500,6 @@ fn opening(name: &str, joins: &[&str], centre: Vec3, size: Vec3) -> ShipOpening 
     }
 }
 
-/// A box barge's hull: so long and broad, of count sections from her keel to her deck,
-/// floating draught deep.
 #[derive(Clone, Copy)]
 struct Hull {
     length: f64,
@@ -525,7 +510,6 @@ struct Hull {
     count: i32,
 }
 
-/// A box barge of a hull, her cells and openings these.
 fn barge(hull: Hull, cells: Vec<FloodCell>, openings: Vec<ShipOpening>) -> ShipStructure {
     let Hull {
         length,
@@ -594,7 +578,6 @@ fn two_tanks() -> SinkStepper {
     )
 }
 
-/// Her state at the hit with each cell's water standing at a head.
 fn filled(stepper: &mut SinkStepper, heads: &[f64]) -> FloodState {
     let mut state = stepper.start();
     for (cell, &head) in heads.iter().enumerate() {
@@ -605,7 +588,7 @@ fn filled(stepper: &mut SinkStepper, heads: &[f64]) -> FloodState {
     state
 }
 
-/// Steps two tanks until they level, asserting no slosh on the way.
+/// Asserting no slosh on the way.
 fn levelled(stepper: &mut SinkStepper, mut state: FloodState, seconds: f64) -> FloodState {
     let mut difference = 4.0;
     while state.seconds < 1000.0 {
@@ -625,8 +608,7 @@ fn levelled(stepper: &mut SinkStepper, mut state: FloodState, seconds: f64) -> F
     state
 }
 
-/// The seconds a tank over a chain of full ones, holed to each other by holes of these
-/// areas, takes to fill to a sea at a height.
+/// Seconds for a tank over a chain of full ones to fill.
 fn filled_through_full(holes: &[f64], sea_height: f64, seconds: f64) -> f64 {
     let mut tanks = Vec::new();
     let mut openings = vec![opening(
@@ -693,8 +675,7 @@ fn filled_through_full(holes: &[f64], sea_height: f64, seconds: f64) -> f64 {
     state.seconds
 }
 
-/// The seconds a tank 100 m² in plan fills from a head over the sea to another through
-/// orifices of these areas in series.
+/// Seconds a 100 m² tank fills from one head to another through orifices in series.
 fn series_time(areas: &[f64], start: f64, end: f64) -> f64 {
     let mut inverse = 0.0;
     for &each in areas {

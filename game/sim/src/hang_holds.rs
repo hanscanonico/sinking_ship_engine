@@ -1,6 +1,4 @@
-//! What a body hangs by (ADR 0106): a railing of the frame's layout, its hands on the rail's top,
-//! or an open deck edge, its hands on the deck; named by the number a seat keeps
-//! (`PlayerState::hang`): a railing's index plus one, an edge's below zero (`HangHolds::edge`).
+//! What a body hangs by, a railing or an open deck edge (ADR 0106).
 
 use crate::brawl_rules::BrawlRules;
 use crate::geometry2d::Geometry2D;
@@ -10,51 +8,44 @@ use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// A hold as a frame's surfaces have it: a span in the deck plane, the way onto its platform, and
-/// the height a body's hands grip it at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hold {
     pub from: Vec2,
     pub to: Vec2,
     /// Unit vector in the deck plane from the span onto its platform.
     pub onto: Vec2,
+    /// The height the hands grip it at.
     pub hands: f64,
     pub platform: i32,
 }
 
 impl Hold {
-    /// The nearest point of the span to a point, in the deck plane.
     pub fn nearest(&self, point: Vec2) -> Vec2 {
         Geometry2D::get_closest_point_to_segment(point, self.from, self.to)
     }
 
-    /// The span's way, a unit vector from its first end to its last.
     pub fn along(&self) -> Vec2 {
         (self.to - self.from).normalized()
     }
 }
 
-/// What a body hangs by: its holds named, found and read back.
 pub struct HangHolds;
 
 impl HangHolds {
-    /// How far off a hold's line a body hanging by it stands, past its radius: a hair, so the
-    /// railing it holds is not one it is in.
+    /// Past its radius, so the railing it holds is not one it is in.
     pub const CLEAR: f64 = 0.001;
 
-    /// The number a railing is held by.
+    /// A railing's `PlayerState::hang`: its index plus one.
     pub fn railing(index: i32) -> i32 {
         index + 1
     }
 
-    /// The number a platform's side is held by: 0 its least z, 1 its most x, 2 its most z, 3 its
-    /// least x.
+    /// Below zero; side 0 least z, 1 most x, 2 most z, 3 least x.
     pub fn edge(platform: i32, side: i32) -> i32 {
         -1 - ((platform * 4) + side)
     }
 
-    /// The hold a number names, as a frame's surfaces have it now: none for nothing, for a railing
-    /// broken or a platform gone, or for a number the frame has not got.
+    /// None for 0, a broken railing, a gone platform or a number the frame has not got.
     pub fn of(surfaces: &Surfaces, rules: &BrawlRules, hang: i32) -> Option<Hold> {
         if hang > 0 {
             let index = (hang - 1) as usize;
@@ -86,7 +77,6 @@ impl HangHolds {
         None
     }
 
-    /// A platform's side as a hold.
     fn side(surfaces: &Surfaces, platform: i32, side: i32) -> Hold {
         let deck = &surfaces.platforms[platform as usize];
         let area: Rect2 = deck.area;
@@ -107,9 +97,7 @@ impl HangHolds {
         }
     }
 
-    /// The hold a body so tall with its feet at a point catches at a Grab press, or 0: the nearest
-    /// railing or open edge within `hang_reach` of its circle, gripped between its waist and
-    /// `hang_reach` over its head; in the air (`aloft`), only one it is not over the platform of.
+    /// The nearest hold gripped from waist to `hang_reach` overhead, or 0; aloft, none it is over.
     pub fn find(
         surfaces: &Surfaces,
         rules: &BrawlRules,
@@ -178,8 +166,7 @@ impl HangHolds {
         best
     }
 
-    /// Whether a deck edge drops away off its platform by the point of it nearest a point: no
-    /// surface within a step of the deck just past it.
+    /// No surface within a step just past the edge.
     fn open(surfaces: &Surfaces, rules: &BrawlRules, hold: &Hold, point: Vec2) -> bool {
         let past = hold.nearest(point) - (hold.onto * Self::CLEAR * 10.0);
         surfaces.under(
@@ -189,14 +176,12 @@ impl HangHolds {
         ) == Surfaces::NONE
     }
 
-    /// Where a body hanging by a hold stands in the deck plane, by its nearest point: off the
-    /// line on the side `side` (1 onto its platform, -1 off it) by its radius and a hair.
+    /// `side` 1 onto its platform, -1 off it.
     pub fn beside(hold: &Hold, at: Vec2, side: f64, radius: f64) -> Vec2 {
         at + (hold.onto * (side * (radius + Self::CLEAR)))
     }
 
-    /// The point of a hold's span `by` metres along it from a point's nearest point of it, kept
-    /// within its ends.
+    /// Kept within its ends.
     pub fn moved_along(hold: &Hold, point: Vec2, by: f64) -> Vec2 {
         let span = hold.to - hold.from;
         let length = span.length();

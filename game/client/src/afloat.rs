@@ -1,6 +1,4 @@
-//! Her hull afloat as the sea meets it (ADR 0048, `shoal_render::HullAfloat`): her waterline plan,
-//! her way through the water and where she stood lately, read off her track at the tick drawn.
-//! A function of the tick drawn: a shot of a tick is the same however it was reached.
+//! Her hull as the sea meets it, read off her track at the tick drawn alone (ADR 0048).
 
 use crate::sinking::plan::Track;
 use drawing::hull_shape::HullShape;
@@ -11,14 +9,12 @@ use sim::ticks::Ticks;
 
 /// Seconds her motion through the water is taken over.
 pub const MOTION_SPAN: f64 = 2.0;
-/// The ages of her past the sea remembers, seconds, youngest first: as far back as her plating
-/// takes to dry (`drawing::wetness::hull::DRY_SECONDS`).
+/// Seconds, back as far as her plating takes to dry (`drawing::wetness::hull::DRY_SECONDS`).
 pub const PAST_AGES: [f64; HULL_PAST] = [2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 110.0, 150.0];
-/// Heights up her side, as shares of the way from her waterline to her sheer, her breadth is
-/// taken at (the widest): where the sea meets her as she settles.
+/// Shares of waterline to sheer her breadth is taken at (the widest), as she settles.
 const UP_HER: [f64; 3] = [0.0, 0.25, 0.5];
 
-/// Her plan at the waterline, in her ship space; none for a layout without a structure.
+/// Her waterline plan, in her ship space.
 #[derive(Clone, Debug, Default)]
 pub struct HullPlan {
     shape: Option<Shape>,
@@ -79,9 +75,7 @@ impl HullPlan {
         HullPlan { shape: Some(shape) }
     }
 
-    /// Her afloat this frame: drawn at `ship` (her ship space to the world), and, where her
-    /// track and the tick drawn are given, moving and remembered as her track has her (else
-    /// still, and with no past).
+    /// Without a track she is still, with no past.
     pub fn afloat(&self, ship: Mat4, track: Option<(&Track, f64)>) -> Option<HullAfloat> {
         let shape = self.shape.as_ref()?;
         let mut afloat = HullAfloat {

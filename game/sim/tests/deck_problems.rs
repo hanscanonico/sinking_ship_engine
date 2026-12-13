@@ -1,6 +1,4 @@
-//! The deck's data checks (P3): the C# `PropKindsTests`, and what the data's brawl rules and
-//! the ships' props say of themselves. ShipLayout.Problems() on a ship with a structure asks
-//! ShipStructure.Problems(), P2's: those cases wait for it.
+//! The deck's data checks (P3): the C# `PropKindsTests`, the brawl rules and the ships' props.
 
 use crate::common;
 
@@ -13,7 +11,6 @@ fn kinds() -> Arc<PropKinds> {
     Arc::new(PropKinds::load(&deck::root()).expect("the kinds"))
 }
 
-/// The lifebuoy's kind, loaded anew for a test to change.
 fn lifebuoy_kind() -> PropKind {
     kinds()
         .named("lifebuoy")
@@ -22,14 +19,13 @@ fn lifebuoy_kind() -> PropKind {
         .clone()
 }
 
-/// TestData.Crate: a crate as the steamer carries them, its underside at a point.
+/// The steamer's crate, its underside at `at`.
 fn crate_at(at: Vec3) -> ShipProp {
     let mut made = deck::layout("steamer").props[0].clone();
     made.pos = at;
     made
 }
 
-/// TestData.Lifebuoy: a lifebuoy at a point, or hung on a railing span, of its kind's size.
 fn lifebuoy(at: Vec3, railing: i32) -> ShipProp {
     let kinds = kinds();
     let kind = kinds.named("lifebuoy").expect("the lifebuoy");
@@ -91,7 +87,7 @@ fn a_kind_is_checked_for_its_size_and_walk() {
     assert!(!ring.problems().is_empty(), "held, it must still walk");
 }
 
-/// A layout's prop of a kind with a size must be that size, and only a prop that can be held hangs on a railing (ShipProp.Problems).
+/// ShipProp.Problems.
 #[test]
 fn a_prop_must_be_its_kinds_size_and_only_a_held_kind_hangs() {
     let mut ring = lifebuoy(Vec3::ZERO, 0);

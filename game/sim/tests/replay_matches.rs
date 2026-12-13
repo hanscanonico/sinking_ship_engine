@@ -1,6 +1,4 @@
-//! The C# `InputLogTests`, `ReplayFileTests` and `ReplayListingTests` cases that play a match: a
-//! replay file plays the same match again, digest for digest; one whose data changed, or whose
-//! match did not start at tick 0, is refused and its row says why. Played by bots.
+//! The C# InputLogTests, ReplayFileTests and ReplayListingTests cases that play a match.
 
 use crate::common;
 
@@ -23,7 +21,7 @@ const SEED: i64 = 1701;
 const RECORDED_AT: i64 = 1_760_000_000;
 const PLAYED_SECONDS: i32 = 20;
 
-/// The build the tests record and play by: the version alone.
+/// The version alone.
 const BUILD: &str = env!("CARGO_PKG_VERSION");
 
 fn rules() -> Arc<MatchRules> {
@@ -40,7 +38,6 @@ fn config_of(rules: &Arc<MatchRules>) -> MatchConfig {
     MatchConfig::from_rules(rules, SEED, 0, "", None)
 }
 
-/// The match some choices make under rules, every seat a bot, played PLAYED_SECONDS.
 fn played(rules: &Arc<MatchRules>, chosen: Option<MatchChoices>) -> MatchRunner {
     let made = chosen
         .unwrap_or_else(choices)
@@ -51,8 +48,7 @@ fn played(rules: &Arc<MatchRules>, chosen: Option<MatchChoices>) -> MatchRunner 
     played
 }
 
-/// A file's bytes as a build from before bonuses were a match choice (#314) wrote them: every
-/// choice but bonuses, which its choices did not have.
+/// As a build from before bonuses were a match choice (#314) wrote them.
 fn bytes_before_bonuses(file: &ReplayFile) -> Vec<u8> {
     let mut written = ByteCursor::new();
     written.put_bytes(ReplayFile::MAGIC.as_bytes());
@@ -125,8 +121,7 @@ fn a_replay_file_plays_the_same_match_again_from_bytes() {
     assert_eq!(back.winner, -1, "the listing summary");
 }
 
-/// A match played without bonuses (#314) is replayed without them, digest for digest — never
-/// one with bonuses, whose data the log was not played under.
+/// Never with bonuses, whose data the log was not played under (#314).
 #[test]
 fn a_replay_without_bonuses_plays_back_without_them() {
     let rules = rules();
@@ -159,8 +154,6 @@ fn a_replay_without_bonuses_plays_back_without_them() {
     );
 }
 
-/// A replay saved before bonuses were a match choice names none: it loads with bonuses on and
-/// plays as it was recorded.
 #[test]
 fn a_replay_from_before_the_choice_plays_with_bonuses() {
     let rules = rules();
@@ -198,8 +191,7 @@ fn changed_data_or_a_jump_start_is_not_playable() {
     assert!(!jumped.playable(&rules), "a match that started at tick 40");
 }
 
-/// A log keeps the data its hash was made from, so a match's own replay is told playable
-/// without walking her ship again (#645) — and answers just as the hash does.
+/// Told playable without walking her ship again (#645).
 #[test]
 fn a_log_tells_its_own_data_as_its_hash_does() {
     let rules = rules();
@@ -290,7 +282,7 @@ fn a_file_that_cannot_be_played_says_why() {
     );
 }
 
-/// A recorded match kept with its runner's checkpoints (ADR 0057), its bytes read back.
+/// Kept with its runner's checkpoints (ADR 0057), its bytes read back.
 fn recorded_with_checkpoints(rules: &Arc<MatchRules>, seconds: i32) -> (MatchRunner, ReplayFile) {
     let made = choices().config(rules, None).expect("a match");
     let mut played = RunMatch::bots_only(&made);
@@ -300,8 +292,7 @@ fn recorded_with_checkpoints(rules: &Arc<MatchRules>, seconds: i32) -> (MatchRun
     (played, file)
 }
 
-/// The match a file makes, played again to its end, each step held to its checkpoints: the
-/// ticks a divergence was told at.
+/// Each step held to its checkpoints: the ticks a divergence was told at.
 fn played_again(file: &mut ReplayFile, rules: &Arc<MatchRules>) -> (ReplayCheck, Vec<i32>) {
     let config = file.config(rules).expect("its match");
     let mut replay = MatchRunner::new(MatchSim::create(&config), file.replay_sources());
@@ -359,8 +350,7 @@ fn a_tampered_checkpoint_is_told_at_its_tick() {
     );
 }
 
-/// A file of format 1, before the checkpoints: its log's hash leaves out the sea and the grid,
-/// as it did then. It reads, plays, and is unverified.
+/// Its log's hash leaves out the sea and the grid, as it did then.
 #[test]
 fn a_file_of_format_1_still_reads_and_plays_unverified() {
     let rules = rules();
@@ -407,7 +397,7 @@ fn a_file_of_format_1_still_reads_and_plays_unverified() {
     assert!(check.notice().is_some(), "said to be unverified");
 }
 
-/// A log's frames as formats 1 and 2 kept them: a row of seven integers a seat a tick.
+/// As formats 1 and 2 kept them: a row of seven integers a seat a tick.
 fn rows_of(log: &InputLog) -> Vec<u8> {
     let mut rows = Vec::new();
     for tick in log.first_tick..=log.last_tick() {
@@ -433,8 +423,7 @@ fn rows_of(log: &InputLog) -> Vec<u8> {
     rows
 }
 
-/// A crowd's match (ADR 0006) is kept as a replay (ADR 0062): its choices say it is a crowd,
-/// and make it again, digest for digest. Its log is far smaller as runs than as rows.
+/// A crowd (ADR 0006) as a replay (ADR 0062): its log far smaller as runs than as rows.
 #[test]
 fn a_crowds_replay_plays_its_match_again() {
     let rules = rules();
@@ -473,7 +462,7 @@ fn a_crowds_replay_plays_its_match_again() {
     );
 }
 
-/// The sea and the grid are in the data hash (ADR 0057): another number in either is other data.
+/// ADR 0057: another number in either is other data.
 #[test]
 fn the_data_hash_takes_in_the_sea_and_the_grid() {
     let rules = rules();
@@ -510,8 +499,7 @@ fn the_data_hash_takes_in_the_sea_and_the_grid() {
     );
 }
 
-/// Choices read from a corrupt or a hostile file — a path where a name goes, a file that is no
-/// JSON, a ship that does not read — are problems, never a panic, and never a file read.
+/// A path where a name goes, no JSON, a bad ship: never a panic, and never a file read.
 #[test]
 fn hostile_or_corrupt_choices_are_problems() {
     let rules = rules();

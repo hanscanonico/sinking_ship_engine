@@ -1,5 +1,4 @@
-//! Surfaces' working of what holds a body back in the deck plane. Only Surfaces asks it, and
-//! it reads Surfaces' own lists, keeping nothing; a contact is known by its place in the list.
+//! Surfaces' working of what holds a body back in the deck plane; it keeps nothing.
 
 use crate::plane_shapes::PlaneShapes;
 use crate::rect2::Rect2;
@@ -10,11 +9,10 @@ use crate::surfaces::{Contact, ObstacleBody, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// Surfaces' working of what holds a body back in the deck plane (Surfaces.ObstacleContacts).
 pub struct ObstacleContacts;
 
 impl ObstacleContacts {
-    /// Surfaces.ObstacleContacts of a Surfaces, always in a list of its own; `into` is not written to.
+    /// Always a list of its own; `into` is not written to.
     pub fn contacts(
         surfaces: &Surfaces,
         body: &ObstacleBody,
@@ -25,19 +23,18 @@ impl ObstacleContacts {
         PlaneShapes::deepest_per_direction(found)
     }
 
-    /// Whether anything holds the body back at all: Contacts(...).Count != 0, to the last case, with nothing made and asked no further than the first that must.
+    /// `!contacts(..).is_empty()` to the last case, with nothing made.
     pub fn any(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
         gather(surfaces, body, None)
     }
 
-    /// Any, of what moves alone: her crates, her doors' leaves and her funnels lying down.
+    /// Of what moves alone: her crates, her doors' leaves and her funnels lying down.
     pub fn any_moved(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
         moved(surfaces, body, None)
     }
 }
 
-/// What holds the body back, before it is taken one per direction. With none to fill (`any`),
-/// whether anything does: true at the first contact no seam can take out (Unseam).
+/// Without `contacts_found`, true at the first contact no seam can take out (`unseam`).
 fn gather(
     s: &Surfaces,
     body: &ObstacleBody,
@@ -59,9 +56,7 @@ fn gather(
     let first_top = s.first_top;
     let first_ramp = s.first_ramp;
 
-    // Every flat piece that holds the body — a box blocker, a deck — and the contacts with
-    // their corners, each with its corner and its piece, for Unseam: here, by their places
-    // in the contacts found.
+    // Flat pieces holding the body, and the corner contacts by place, for `unseam`.
     let mut flats: Vec<Rect2> = Vec::new();
     let mut cornered: Vec<usize> = Vec::new();
     let mut cornered_at: Vec<Vec2> = Vec::new();
@@ -69,8 +64,6 @@ fn gather(
     let point = Vec2::new(ship_point.x, ship_point.z);
     let feet = ship_point.y;
 
-    // Overlaps' two heights, once: what the body can step onto stands under the first, and
-    // its head is at the second.
     let reach_up = feet + step;
     let head = feet + body_height;
     let reach_in = if crawl_reach < 0.0 {
@@ -230,8 +223,7 @@ fn gather(
     }
 }
 
-/// Gather's last part, what moves: her crates, her doors' leaves and her funnels lying down
-/// that hold the body back, added to the contacts; with none to fill, whether any does.
+/// Her crates, her doors' leaves and her funnels lying down.
 fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<Contact>>) -> bool {
     let radius = body.radius;
     let point = Vec2::new(body.ship_point.x, body.ship_point.z);
@@ -273,7 +265,7 @@ fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<
     }
 }
 
-/// Whether Unseam would leave any of the cornered: one whose corner no other of the flats carries a face of on toward the body.
+/// Whether `unseam` would leave any of the cornered.
 fn stays(flats: &[Rect2], at: &[Vec2], of: &[usize], point: Vec2) -> bool {
     for index in 0..at.len() {
         let mut seam = false;
@@ -292,8 +284,7 @@ fn stays(flats: &[Rect2], at: &[Vec2], of: &[usize], point: Vec2) -> bool {
     false
 }
 
-/// Takes out each contact with a flat's corner where another flat carries that corner's face on
-/// toward the body: two abutting pieces' edges are one edge, and the seam holds nothing back.
+/// Two abutting pieces' edges are one edge: a corner another flat carries on holds nothing back.
 fn unseam(
     found: &mut Vec<Contact>,
     flats: &[Rect2],
@@ -320,8 +311,7 @@ fn unseam(
     });
 }
 
-/// Whether a body with its feet at a height ducks under a surface to crawl: a floor within a
-/// step of its feet a reach in from the surface's edge, with `crawl_height` of headroom under it.
+/// A floor within a step a reach in from the edge, with `crawl_height` of headroom.
 fn crawls_under(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, stair: i32) -> bool {
     let point = Vec2::new(body.ship_point.x, body.ship_point.z);
     let feet = body.ship_point.y;
@@ -354,7 +344,7 @@ fn crawls_under(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, sta
     height >= low - step && underside - height >= crawl_height
 }
 
-/// The ramp a body with its feet at a height and its middle at a point stands on — the highest surface within a step under them, if a ramp — or None.
+/// The highest surface within a step under the feet, if a ramp, else NONE.
 fn stair_under(s: &Surfaces, point: Vec2, feet: f64, step: f64) -> i32 {
     let at = Vec3::new(point.x, feet + step, point.y);
     let stand = s.highest_at_or_below(at, s.first_top, Surfaces::NONE);
@@ -365,7 +355,7 @@ fn stair_under(s: &Surfaces, point: Vec2, feet: f64, step: f64) -> i32 {
     stand
 }
 
-/// The height a stair stands at at a point, carried on level past its ends; off a stair (None), the feet's.
+/// Carried on level past the stair's ends; off a stair, the feet's.
 fn along(s: &Surfaces, stair: i32, at: Vec2, feet: f64) -> f64 {
     if stair == Surfaces::NONE {
         return feet;

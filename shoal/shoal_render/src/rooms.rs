@@ -1,6 +1,4 @@
-//! Daylight in her rooms through their openings and its bounce (ADR 0045), as HDRP's probe
-//! volumes but every frame: openings by Lambert's polygon formula, the bounce as an integrating
-//! sphere (`ρ Φ / (S (1 − ρ))`), both as CPU weights over the GPU's nine sky SH coefficients.
+//! Daylight in her rooms (ADR 0045): openings by Lambert's formula, bounce as integrating sphere.
 
 use crate::lighting::{sh_basis, Lighting};
 use crate::lights::{LightKind, LocalLight};
@@ -9,52 +7,42 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use std::f32::consts::PI;
 
-/// How many rooms and openings a frame lights (the first given; the game hands the rooms
-/// nearest the eye first).
+/// The first given are lit; the game hands the rooms nearest the eye first.
 pub const MAX_ROOMS: usize = 32;
 pub const MAX_APERTURES: usize = 128;
 
-/// The share of the sun falling on an opening that comes into the room (the rest lands on its
-/// reveal, or the opening is in the shade of what stands outside it, which the CPU cannot see).
+/// The rest lands on its reveal, or is shaded by what stands outside, which the CPU cannot see.
 pub const SUN_IN: f32 = 0.6;
-/// How much of the sun the clouds take from what comes in, at full cover.
 pub const SUN_CLOUD_DIM: f32 = 0.6;
-/// The most a lining's albedo is taken as (the sphere's `1 / (1 − ρ)` runs away near 1).
+/// The sphere's `1 / (1 − ρ)` runs away near 1.
 pub const ALBEDO_MOST: f32 = 0.85;
-/// How far past its box a lamp still lights a room, metres (a lamp under the deckhead).
+/// Metres past its box: a lamp under the deckhead.
 pub const LAMP_MARGIN: f32 = 0.3;
 
-/// A room of hers to be lit through its openings: a box in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RoomLight {
-    /// The box's frame in the world: its middle and its axes (a rigid motion).
+    /// A rigid motion: the box's middle and axes.
     pub place: Mat4,
-    /// Half its size along its own axes, metres.
     pub half: Vec3,
-    /// The mean albedo of its lining: walls, floor and deckhead by their areas.
+    /// Walls, floor and deckhead by their areas.
     pub albedo: f32,
 }
 
-/// What an opening looks out on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Beyond {
-    /// The open air: the sky, the sea under the horizon, the sun.
     Open,
-    /// Another of the rooms given (its index): its lining's light.
     Room(usize),
 }
 
-/// An opening of a room: a rectangle from `corner` along `along` and `up` (world, metres),
-/// in or near one of its box's faces.
+/// A rectangle from `corner` along `along` and `up` (world, metres), near one of its box's faces.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Aperture {
-    /// The room it lets light into (an index of the rooms given).
     pub room: usize,
     pub corner: Vec3,
     pub along: Vec3,
     pub up: Vec3,
     pub beyond: Beyond,
-    /// The share of the light it lets through: 1 open, a pane's glass less, 0 shut.
+    /// 1 open, a pane's glass less, 0 shut.
     pub through: f32,
 }
 
@@ -68,8 +56,7 @@ impl Aperture {
     }
 }
 
-/// Light as the lit pass works it out: nine weights over the sky's SH coefficients (`air_sh`)
-/// and a colour of its own.
+/// Nine weights over the sky's SH coefficients (`air_sh`) and a colour of its own.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Lin {
     pub sky: [f32; 9],
@@ -90,7 +77,6 @@ impl Lin {
         out
     }
 
-    /// Its value under the sky's coefficients `sh` (rgb each): what the lit pass works out.
     #[cfg(test)]
     pub fn under(&self, sh: &[Vec3; 9]) -> Vec3 {
         let mut c = self.own;
@@ -113,13 +99,11 @@ impl Lin {
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct RoomU {
-    /// The world to the box's own space (centred), by rows.
+    /// The world to the box's centred space, by rows.
     rows: [[f32; 4]; 3],
-    /// Half its size; w unused.
     half: [f32; 4],
     /// Its first opening and how many.
     span: [u32; 4],
-    /// Its lining's radiosity (`Lin`).
     bounce: [[f32; 4]; 3],
 }
 
@@ -129,7 +113,6 @@ pub(crate) struct ApertureU {
     corner: [f32; 4],
     along: [f32; 4],
     up: [f32; 4],
-    /// Its radiance into the room (`Lin`).
     light: [[f32; 4]; 3],
 }
 
@@ -142,8 +125,7 @@ pub(crate) struct RoomsU {
     apertures: [ApertureU; MAX_APERTURES],
 }
 
-/// The luminous flux a light sends out, lumens (rgb): a point's every way, a spot's over its
-/// cone (its soft edge counted half).
+/// Lumens (rgb); a spot's soft edge counted half.
 fn flux(light: &LocalLight) -> Vec3 {
     let solid = match light.kind {
         LightKind::Point => 4.0 * PI,
@@ -155,23 +137,18 @@ fn flux(light: &LocalLight) -> Vec3 {
     light.color * (light.intensity * solid)
 }
 
-/// How deep inside a box (world to its centred space `to_box`, half size `half`) a point
-/// lies: the least distance to its faces, negative outside; and how high over its floor.
+/// The least distance to its faces (negative outside), and the height over its floor.
 fn depth_in(to_box: &Mat4, half: Vec3, p: Vec3) -> (f32, f32) {
     let q = to_box.transform_point3(p);
     ((half - q.abs()).min_element(), q.y + half.y)
 }
 
-/// How much higher one room's floor under a point is than another's for the point to be in it
-/// (a deck): a box may reach up through the deck over it (its cell's top), into the room above.
+/// A deck: a box may reach up through the deck over it, into the room above.
 const FLOOR_OVER: f32 = 1.0;
-/// How much deeper in a later room a point must lie to be in it, not in the room before (metres):
-/// a lamp on the wall between two lies as deep in each, and float noise must not choose.
+/// Metres: a lamp on the wall between two lies as deep in each, and float noise must not choose.
 const DEPTH_TIE: f32 = 1e-3;
 
-/// Whether a box a point lies `depth` deep in and `over` over its floor is its room before one
-/// it lies `best.0` deep in and `best.1` over: a floor it stands on before one it is under, a
-/// deck higher before a deck lower, else the deeper by DEPTH_TIE. As `rooms.wgsl`'s `room_before`.
+/// A floor stood on, then the higher deck, then the deeper; as `rooms.wgsl`'s `room_before`.
 fn before((depth, over): (f32, f32), best: (f32, f32)) -> bool {
     let on = over >= 0.0;
     if on != (best.1 >= 0.0) {
@@ -183,8 +160,7 @@ fn before((depth, over): (f32, f32), best: (f32, f32)) -> bool {
     depth > best.0 + DEPTH_TIE
 }
 
-/// The room of those given (`to_box` their world to centred space) a point is in, taking each
-/// `margin` past its faces: as the lit pass looks a face's room up.
+/// As the lit pass looks a face's room up.
 fn room_of(to_box: &[Mat4], rooms: &[RoomLight], p: Vec3, margin: f32) -> Option<usize> {
     let mut best: Option<(usize, (f32, f32))> = None;
     for (index, room) in rooms.iter().enumerate() {
@@ -197,9 +173,7 @@ fn room_of(to_box: &[Mat4], rooms: &[RoomLight], p: Vec3, margin: f32) -> Option
     best.map(|(index, _)| index)
 }
 
-/// The rooms' light as the lit pass takes it, under `light` (the sun) with these local lights.
-/// Rooms past MAX_ROOMS and openings past MAX_APERTURES, or naming rooms not given, are left
-/// out; the openings are grouped by room, each room's in the order given.
+/// The openings grouped by room, each room's in the order given; what is past the caps left out.
 pub(crate) fn pack(
     rooms: &[RoomLight],
     apertures: &[Aperture],
@@ -240,7 +214,6 @@ pub(crate) fn pack(
     u
 }
 
-/// Whether an opening lets light through between the first `rooms` rooms (or out of them).
 fn lit(a: &Aperture, rooms: usize) -> bool {
     a.room < rooms
         && a.through > 0.0
@@ -251,8 +224,7 @@ fn lit(a: &Aperture, rooms: usize) -> bool {
         }
 }
 
-/// How many rooms, and how many openings that would let light through, are left out for want
-/// of room in the GPU's tables.
+/// Rooms and lit openings left out for want of room in the GPU's tables.
 pub(crate) fn dropped(rooms: &[RoomLight], apertures: &[Aperture]) -> (u32, u32) {
     let n = rooms.len().min(MAX_ROOMS);
     let wanted = apertures.iter().filter(|a| lit(a, rooms.len())).count();
@@ -261,14 +233,12 @@ pub(crate) fn dropped(rooms: &[RoomLight], apertures: &[Aperture]) -> (u32, u32)
     ((rooms.len() - n) as u32, left as u32)
 }
 
-/// Each room's radiosity and each kept opening's radiance, as `Lin`s.
+/// Each room's radiosity and each kept opening's radiance.
 pub(crate) struct Lins {
     pub rooms: Vec<Lin>,
     pub apertures: Vec<Lin>,
 }
 
-/// The rooms' and openings' light (`Lins`) and the openings kept (those naming rooms given,
-/// open, of some size).
 pub(crate) fn work_out(
     rooms: &[RoomLight],
     apertures: &[Aperture],
@@ -280,12 +250,9 @@ pub(crate) fn work_out(
     let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
     let kept: Vec<Aperture> = apertures.iter().filter(|a| lit(a, n)).copied().collect();
 
-    // Each room's own light coming in: the sky through its openings onto the open air, the
-    // sun through those that face it, its lamps.
     let sun_to = light.sun_dir.normalize_or_zero();
     let sun = light.sun_color * SUN_IN * (1.0 - SUN_CLOUD_DIM * light.cloud_cover.clamp(0.0, 1.0));
     let mut own = vec![Lin::default(); n];
-    // Each opening's way out of its room.
     let out_of: Vec<Vec3> = kept
         .iter()
         .map(|a| {
@@ -316,7 +283,7 @@ pub(crate) fn work_out(
         }
     }
 
-    // The sphere's gain: radiosity per lumen coming in.
+    // Radiosity per lumen coming in.
     let gain: Vec<f32> = rooms
         .iter()
         .map(|r| {
@@ -327,8 +294,7 @@ pub(crate) fn work_out(
         })
         .collect();
     let first: Vec<Lin> = own.iter().zip(&gain).map(|(l, g)| l.scaled(*g)).collect();
-    // One step of the light carried on through the doorways between rooms: a doorway onto a
-    // room sends as much as that room's lining shines.
+    // One bounce through doorways: a doorway sends as much as the room beyond's lining shines.
     let mut carried = own.clone();
     for a in &kept {
         if let Beyond::Room(other) = a.beyond {
@@ -360,12 +326,11 @@ pub(crate) fn work_out(
     )
 }
 
-/// The rooms of the next frames and their openings, kept until replaced.
 pub(crate) struct RoomsGpu {
     pub buffer: wgpu::Buffer,
     pub rooms: Vec<RoomLight>,
     pub apertures: Vec<Aperture>,
-    /// Whether the buffer holds nothing to light (so an empty frame writes it once).
+    /// So an empty frame writes it once.
     empty_written: bool,
 }
 
@@ -376,7 +341,6 @@ impl RoomsGpu {
                 label: Some("rooms"),
                 size: std::mem::size_of::<RoomsU>() as u64,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                // Zeroed: no rooms.
                 mapped_at_creation: false,
             }),
             rooms: Vec::new(),
@@ -385,7 +349,6 @@ impl RoomsGpu {
         }
     }
 
-    /// Write this frame's rooms under `light` with the frame's local lights.
     pub fn write(&mut self, queue: &wgpu::Queue, light: &Lighting, lamps: &[LocalLight]) {
         if self.rooms.is_empty() {
             if !self.empty_written {
@@ -403,8 +366,7 @@ impl RoomsGpu {
     }
 }
 
-/// The sky's irradiance on a face of normal `n` under SH coefficients `sh`, as the shaders'
-/// `sh_irradiance` works it out (without its clamp).
+/// As the shaders' `sh_irradiance`, without its clamp.
 #[cfg(test)]
 fn sh_irradiance(sh: &[Vec3; 9], n: Vec3) -> Vec3 {
     let b = sh_basis(n);
@@ -424,7 +386,6 @@ mod tests {
         }
     }
 
-    /// A sky brighter overhead than at the horizon, in the shaders' basis.
     fn sky() -> [Vec3; 9] {
         let mut sh = [Vec3::ZERO; 9];
         sh[0] = Vec3::new(30_000.0, 32_000.0, 38_000.0);
@@ -436,7 +397,6 @@ mod tests {
         Lighting::from_sun_elevation(38.0, 0.0)
     }
 
-    /// A doorway 1.1 by 2 in the box's x = +2 face, looking out along +x.
     fn door(room: usize, beyond: Beyond) -> Aperture {
         Aperture {
             room,
@@ -606,7 +566,7 @@ mod tests {
             .collect();
         assert_eq!(dropped(&rooms, &given), (0, 10));
         assert_eq!(dropped(&rooms, &given[..4]), (0, 0));
-        // Past MAX_ROOMS, a room and its openings are dropped; a shut opening never counts.
+        // A shut opening never counts.
         let many = vec![room(Vec3::ZERO, Vec3::ONE); MAX_ROOMS + 2];
         let shut = Aperture {
             through: 0.0,
@@ -620,9 +580,7 @@ mod tests {
         assert_eq!(dropped(&many, &doors), (2, 1));
     }
 
-    /// A room under a saloon whose box reaches up through the deck to its cell's top, and the
-    /// saloon over it: a point on the saloon's floor or a lamp in it is the saloon's, one under
-    /// the deck the room's; two rooms side by side on one deck share as before, the deeper.
+    /// The room below's box reaches up through the deck into the saloon.
     #[test]
     fn a_point_is_in_the_room_whose_floor_it_stands_over() {
         let below = room(Vec3::new(0.0, 2.5, 0.0), Vec3::new(3.0, 2.5, 0.6));
@@ -656,8 +614,7 @@ mod tests {
         assert_eq!(at(Vec3::new(0.1, 0.1, 0.0)), Some(1));
     }
 
-    /// A lamp on the wall between two rooms of one deck lies as deep in either: float noise in a
-    /// frame's matrices must not hand its light to one room, then the other (a wall blinking).
+    /// Else float noise hands a wall lamp's light to one room, then the other: a wall blinking.
     #[test]
     fn a_tie_between_rooms_of_one_deck_goes_the_same_way_every_frame() {
         let rooms = [

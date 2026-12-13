@@ -1,6 +1,4 @@
-//! A layout at the Titanic's scale for the spatial index's bench and tests: 270 m by 28 m, nine
-//! decks of nine bays, corridors, rooms, stairs and an open railed top deck with four funnels.
-//! Built the same every time, floated high and level: nothing of her is ever wet.
+//! A layout at the Titanic's scale for the spatial index's bench and tests, never wet.
 
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_platform::ShipPlatform;
@@ -12,7 +10,7 @@ pub const LENGTH: f64 = 270.0;
 pub const BEAM: f64 = 28.0;
 pub const DECKS: i32 = 9;
 
-/// The deck at height 0, her main deck: those under it stand at negative heights.
+/// The deck at height 0.
 pub const MAIN: i32 = 5;
 pub const DECK_SPACING: f64 = 2.8;
 pub const BAYS: i32 = 9;
@@ -21,7 +19,7 @@ pub const CORRIDOR: f64 = 1.0;
 pub const WALL: f64 = 0.2;
 pub const DOOR: f64 = 1.1;
 
-/// A stair's run along her from a bay's aft end, and its stretch across the corridor.
+/// A stair's run along her from a bay's aft end.
 pub const STAIR_FROM: f64 = 2.0;
 pub const STAIR_TO: f64 = 6.0;
 pub const FUNNEL_RADIUS: f64 = 3.0;
@@ -29,7 +27,7 @@ pub const FUNNEL_HEIGHT: f64 = 15.0;
 
 const FUNNELS: [f64; 4] = [-55.0, -25.0, 5.0, 35.0];
 
-/// The layout: platforms, ramps, walls, railings and a spawn in every bay of every deck.
+/// A spawn in every bay of every deck.
 pub fn layout() -> ShipLayout {
     let mut made = ShipLayout {
         freeboard: (DECK_SPACING * MAIN as f64) + 2.0,
@@ -72,7 +70,7 @@ pub fn layout() -> ShipLayout {
     made
 }
 
-/// A sinking that never comes: she floats level for as long as a match runs.
+/// She floats level for as long as a match runs.
 pub fn scenario() -> SinkScenario {
     let mut made = SinkScenario::default();
     made.keyframes.push(SinkKeyframe::default());
@@ -83,8 +81,7 @@ fn height(deck: i32) -> f64 {
     (deck - MAIN) as f64 * DECK_SPACING
 }
 
-/// A bay of a deck: its four platforms around the hole over the stair from the deck under it
-/// — on the bottom deck a fifth over the hole — and the rest as the module says.
+/// Four platforms round the stair's hole; on the bottom deck a fifth over it.
 fn add_bay(made: &mut ShipLayout, deck: i32, bay: i32) {
     let x0 = (-LENGTH * 0.5) + (bay as f64 * LENGTH / BAYS as f64);
     let bay_length = LENGTH / BAYS as f64;
@@ -213,7 +210,6 @@ fn add_bay(made: &mut ShipLayout, deck: i32, bay: i32) {
         .push(Vec3::new(x0 + (bay_length * 0.5), height, CORRIDOR * 0.5).held());
 }
 
-/// A wall over an area from the deck at a height to the deck above.
 fn add_wall(made: &mut ShipLayout, area: Rect2, floor_height: f64) {
     made.blockers.push(ShipBlocker {
         shape: BlockerShape::Box,

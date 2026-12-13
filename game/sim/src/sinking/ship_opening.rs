@@ -1,11 +1,6 @@
-//! A way water or air gets from one cell to another, or to the sea or the sky: a doorway, a
-//! door, a porthole, a window, a stairwell, a hatch, a gap, a leak. A rectangle in ship space,
-//! flat across one axis. Ship-local metres.
-
 use crate::vec3::Vec3;
 
-/// Open joins two cells of one space. Gash (HitMapper), Panel (SinkFailures) and Torn
-/// (PieceStructure) are never in a ship's data: they are made from the hit, walls and breaks.
+/// Gash (HitMapper), Panel (SinkFailures) and Torn (PieceStructure) are made, never in data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum OpeningKind {
     #[default]
@@ -27,10 +22,8 @@ pub enum OpeningKind {
 }
 
 impl OpeningKind {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 15;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<OpeningKind> {
         match value {
             0 => Some(OpeningKind::Door),
@@ -53,7 +46,6 @@ impl OpeningKind {
     }
 }
 
-/// C# `ShipOpening.OpeningStart`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum OpeningStart {
     #[default]
@@ -62,10 +54,8 @@ pub enum OpeningStart {
 }
 
 impl OpeningStart {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 2;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<OpeningStart> {
         match value {
             0 => Some(OpeningStart::Open),
@@ -75,35 +65,33 @@ impl OpeningStart {
     }
 }
 
-/// A way water or air gets from one cell to another, or to the sea or the sky: a doorway, a watertight door, a porthole, a window, a stairwell, a hatch, the gap over a low wall, the gaps in a floor, a small leak. A rectangle in ship space, flat across one axis. Ship-local metres.
+/// Where water or air passes between cells, sea or sky: a rectangle flat across one axis. Metres.
 #[derive(Clone, Debug)]
 pub struct ShipOpening {
     pub name: String,
     pub kind: OpeningKind,
-    /// The two cells it joins, or a cell and Sea or Sky.
+    /// Two cells, or a cell and Sea or Sky.
     pub joins: Vec<String>,
     pub centre: Vec3,
-    /// Its extent along x, y and z: zero along the one axis it is flat across.
+    /// Zero along the one axis it is flat across.
     pub size: Vec3,
-    /// The area water passes through, in m², where the rectangle only says where it is — the gaps in a floor, a leak; 0 takes the rectangle's own.
+    /// m², where the rectangle only says where it is (floor gaps, a leak); 0 takes the rectangle's.
     pub area: f64,
     pub starts: OpeningStart,
-    /// The chance the hit finds it the other way: a porthole left open, a watertight door jammed open.
+    /// The hit finds it the other way: a porthole left open, a watertight door jammed open.
     pub flip_chance: f64,
-    /// Whether the ship shuts it at the hit, and the seconds that takes.
     pub shuts_at_hit: bool,
     pub shut_time: f64,
-    /// Heads of water across it, in metres, at which, shut, it starts to leak and gives way; 0 for never (SinkFailures).
+    /// Metres of head at which, shut, it leaks (and collapses); 0 for never (SinkFailures).
     pub leak_head: f64,
     pub collapse_head: f64,
-    /// What it passes, in m², once it leaks.
+    /// m².
     pub leak_area: f64,
-    /// A hinged door's: the cell it swings open into; empty for none. Water pushing it that way opens it at its leak head; against it, it holds to its collapse head.
+    /// A hinged door's: pushed that way it opens at its leak head, against it holds to collapse.
     pub opens_toward: String,
 }
 
 impl Default for ShipOpening {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ShipOpening {
             name: String::new(),
@@ -125,20 +113,19 @@ impl Default for ShipOpening {
 }
 
 impl ShipOpening {
-    /// How many kinds of opening there are.
     pub const KIND_COUNT: i32 = 15;
 
-    /// What Joins names for the outside of the hull: the sea against its shell, the sky over its decks. Which the outside is at any moment is its height's to say.
+    /// Sea or sky, the outside is whichever its height says at the moment.
     pub const SEA: &str = "sea";
 
     pub const SKY: &str = "sky";
 
-    /// Godot's duplicate(): another ShipOpening of the same numbers, its lists its own.
+    /// Godot's duplicate().
     pub fn copy(&self) -> ShipOpening {
         self.clone()
     }
 
-    /// The axis (0 x, 1 y, 2 z) it is flat across; -1 when it is not flat across one.
+    /// The axis (0 x, 1 y, 2 z) it is flat across; -1 for none.
     pub fn facing(&self) -> i32 {
         let mut flat = -1;
         for axis in 0..3 {
@@ -154,7 +141,6 @@ impl ShipOpening {
         flat
     }
 
-    /// The area water passes through, in m².
     pub fn flow_area(&self) -> f64 {
         if self.area > 0.0 {
             return self.area;
@@ -168,7 +154,6 @@ impl ShipOpening {
         self.size[((across + 1) % 3) as usize] * self.size[((across + 2) % 3) as usize]
     }
 
-    /// Every reason this opening cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         let name = &self.name;
@@ -220,7 +205,6 @@ impl ShipOpening {
         found
     }
 
-    /// Whether, shut, it can leak or give way.
     pub fn can_fail(&self) -> bool {
         self.leak_head > 0.0 || self.collapse_head > 0.0
     }

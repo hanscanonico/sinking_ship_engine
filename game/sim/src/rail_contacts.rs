@@ -1,6 +1,4 @@
-//! Surfaces' working of the railings that hold back a body on its feet. A railing holds a body
-//! on the side it came from, whatever surface it stepped from: one whose span the body's
-//! centre crossed this tick holds it too.
+//! A railing holds a body on the side it came from: one its centre crossed this tick too.
 
 use crate::geometry2d::Geometry2D;
 use crate::plane_shapes::PlaneShapes;
@@ -10,11 +8,10 @@ use crate::surfaces::{Contact, RailBody, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// Surfaces' working of the railings that hold back a body on its feet (Surfaces.RailContacts).
 pub struct RailContacts;
 
 impl RailContacts {
-    /// Into the contacts, every railing that holds back a circle of a radius on its feet on a surface, centred on a point, as Surfaces.RailContacts reads them before taking them one per direction.
+    /// All of them, before Surfaces.RailContacts takes one per direction.
     pub fn standing(
         s: &Surfaces,
         surface: i32,
@@ -35,7 +32,7 @@ impl RailContacts {
         );
     }
 
-    /// Whether any railing holds back that circle standing there: what Standing finds is not none, asked no further than the first.
+    /// Stops at the first.
     pub fn any_standing(
         s: &Surfaces,
         surface: i32,
@@ -47,9 +44,7 @@ impl RailContacts {
         stand(s, surface, ship_point, radius, step, railing_height, None)
     }
 
-    /// Every railing holding back a circle on its feet that walked this tick from `came_from` to a
-    /// point: those of the surface it stood on and the one it stands over now, and any whose span
-    /// its centre crossed. One per direction.
+    /// Those of the surfaces it left and stands over, and any its centre crossed; one per direction.
     pub fn walked(
         s: &Surfaces,
         body: &RailBody,
@@ -89,7 +84,7 @@ impl RailContacts {
     }
 }
 
-/// Standing's working, into contacts; with none to fill, whether one holds it.
+/// With no contacts to fill, whether one holds it.
 fn stand(
     s: &Surfaces,
     surface: i32,
@@ -155,8 +150,7 @@ fn stand(
     false
 }
 
-/// Every railing whose span a centre walking straight from `came_from` to a point crosses, its
-/// deck within reach of the feet: each holds the circle back on the side it came from.
+/// Each railing crossed holds the circle back on the side it came from.
 fn crossed(
     s: &Surfaces,
     came_from: Vec2,

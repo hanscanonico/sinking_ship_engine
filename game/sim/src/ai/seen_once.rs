@@ -1,6 +1,4 @@
-//! What every bot of a match makes alike of a snapshot — its crates and broken railings, its
-//! seats carried into a piece's space, its seats turned into a frame — made once, by the first
-//! bot to ask, and read by the rest (ADR 0089). Each is its inputs' alone: whoever makes it.
+//! What every bot makes alike of a snapshot, made once by the first to ask (ADR 0089).
 
 use crate::faces::Faces;
 use crate::match_config::MatchConfig;
@@ -14,8 +12,6 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// The railings a snapshot has broken and its crates, and the arrays of the snapshot they were
-/// worked out from: the same for every bot that reads those arrays, so read by them all.
 #[derive(Debug)]
 pub struct SeenFacts {
     pub broken: Vec<i32>,
@@ -25,8 +21,7 @@ pub struct SeenFacts {
 }
 
 impl SeenFacts {
-    /// A snapshot's facts, each crate made from its entry, or the crate `earlier` made of the very
-    /// same entry: a laid saloon at rest is made once. A liner has hundreds, every tick.
+    /// A crate `earlier` made of the very same entry is reused: a liner has hundreds a tick.
     pub fn new(seen: &Snapshot, earlier: Option<&SeenFacts>) -> Self {
         let (railing_hp, props_of) = Self::arrays(seen);
         let broken = MatchState::broken_in(&railing_hp);
@@ -50,14 +45,12 @@ impl SeenFacts {
         }
     }
 
-    /// Whether these are a snapshot's: worked out from its own railing and crate arrays.
     pub fn of(&self, seen: &Snapshot) -> bool {
         let railings = matches!(seen.get("railing_hp"), Some(SnapValue::Amounts(hp)) if Arc::ptr_eq(hp, &self.railing_hp));
         let props = matches!(seen.get("props"), Some(SnapValue::Records(props)) if Arc::ptr_eq(props, &self.props_of));
         railings && props
     }
 
-    /// A snapshot's railing and crate arrays, the lists themselves.
     fn arrays(seen: &Snapshot) -> (Arc<Vec<f64>>, Arc<Vec<Arc<Snapshot>>>) {
         let railing_hp = match seen.get("railing_hp") {
             Some(SnapValue::Amounts(hp)) => Arc::clone(hp),
@@ -71,7 +64,7 @@ impl SeenFacts {
     }
 }
 
-/// The arrays a snapshot's facts are of: two keys are one where the lists are the very same.
+/// Keys compare by the lists' addresses, as do SeenFrom's and FramedIn's.
 struct FactsOf(Arc<Vec<f64>>, Arc<Vec<Arc<Snapshot>>>);
 
 impl PartialEq for FactsOf {
@@ -80,7 +73,6 @@ impl PartialEq for FactsOf {
     }
 }
 
-/// A snapshot seen from a piece under a pose: the very same snapshot, pose and piece.
 struct SeenFrom(Arc<Snapshot>, Arc<ShipPose>, i32);
 
 impl PartialEq for SeenFrom {
@@ -89,7 +81,6 @@ impl PartialEq for SeenFrom {
     }
 }
 
-/// A snapshot's seats in a frame: the very same snapshot and frame.
 struct FramedIn(Arc<Snapshot>, i32);
 
 impl PartialEq for FramedIn {
@@ -98,15 +89,12 @@ impl PartialEq for FramedIn {
     }
 }
 
-/// One thing per key, kept while its snapshot's tick is within reach of the latest asked of
-/// (a key holds what it names, so no address comes round again while it is kept). Asked side
-/// by side, one asker makes a key's thing and the rest wait for it.
+/// A key holds what it names, so no address comes round while kept; side by side, others wait.
 struct Once<K, V> {
     kept: Mutex<VecDeque<Kept<K, V>>>,
     made: AtomicU64,
 }
 
-/// A key, the tick of its snapshot, and the place its thing is made in.
 struct Kept<K, V> {
     key: K,
     tick: i32,
@@ -121,9 +109,7 @@ impl<K: PartialEq, V: Clone> Once<K, V> {
         }
     }
 
-    /// A key's thing, made by `make` the first time it is asked for. A new key lets go of
-    /// those whose tick is more than `back` from its own — by ticks, not by how many were
-    /// made since, so that one made again never pushes out one a slower bot has yet to read.
+    /// Let go by ticks, not count: one made again never pushes out one a slower bot has yet to read.
     fn take(&self, key: K, tick: i32, back: i32, room: usize, make: impl FnOnce() -> V) -> V {
         // The list is held to find the key's place, never while its thing is made.
         let place = {
@@ -154,16 +140,15 @@ impl<K: PartialEq, V: Clone> Once<K, V> {
         made.clone()
     }
 
-    /// The thing of the latest key that is made, if any.
     fn latest(&self) -> Option<V> {
         let kept = self.kept.lock().expect("the things made once");
         kept.iter().rev().find_map(|of| of.place.get().cloned())
     }
 }
 
-/// What the bots of one match make once of each snapshot they read, kept in her stock.
+/// Kept in her ShapeStock.
 pub struct SeenOnce {
-    /// The most ticks back any of the bots reads (BotFloors::reads_back): what is kept spans it.
+    /// The most ticks back any bot reads (BotFloors::reads_back): what is kept spans it.
     back: AtomicI32,
     facts: Once<FactsOf, Arc<SeenFacts>>,
     from: Once<SeenFrom, Arc<Snapshot>>,
@@ -171,11 +156,9 @@ pub struct SeenOnce {
 }
 
 impl SeenOnce {
-    /// The key it is kept under in a match's ShapeStock.
     pub const KEY: &str = "seen-once";
 
-    /// How many things of one tick's snapshot are kept at most — for each piece, each frame
-    /// bots stand in — before the oldest is let go of, to be made again if asked.
+    /// Things kept per tick's snapshot (a piece or frame each) before the oldest is let go.
     const AT_ONCE: usize = 16;
 
     fn new() -> Self {
@@ -187,17 +170,14 @@ impl SeenOnce {
         }
     }
 
-    /// A match's, made by the first of her bots' floors to ask.
     pub fn of(config: &MatchConfig) -> Arc<SeenOnce> {
         config.shapes().take(Self::KEY, Self::new)
     }
 
-    /// A bot reads snapshots so many ticks back: each is kept until the slowest has read it.
     pub fn reads_back(&self, ticks: i32) {
         self.back.fetch_max(ticks, Ordering::Relaxed);
     }
 
-    /// A snapshot's broken railings and crates (SeenFacts), by its railing and crate arrays.
     pub fn facts(&self, seen: &Snapshot) -> Arc<SeenFacts> {
         let (railing_hp, props_of) = SeenFacts::arrays(seen);
         let (tick, back, room) = self.reach(seen);
@@ -208,7 +188,6 @@ impl SeenOnce {
             })
     }
 
-    /// A snapshot with every seat's points in a piece's space under a pose (Pieces::seen_from).
     pub fn seen_from(
         &self,
         snapshot: &Arc<Snapshot>,
@@ -222,7 +201,6 @@ impl SeenOnce {
         })
     }
 
-    /// A snapshot with its seats' points in a frame (Faces::framed_snapshot).
     pub fn framed(&self, seen: &Arc<Snapshot>, up: i32) -> Arc<Snapshot> {
         let key = FramedIn(Arc::clone(seen), up);
         let (tick, back, room) = self.reach(seen);
@@ -230,8 +208,6 @@ impl SeenOnce {
             .take(key, tick, back, room, || Faces::framed_snapshot(seen, up))
     }
 
-    /// How many times each was made — facts, seats in a piece's space, seats in a frame — over
-    /// every bot that asked: what a test counts.
     #[doc(hidden)]
     pub fn made(&self) -> (u64, u64, u64) {
         (
@@ -241,8 +217,7 @@ impl SeenOnce {
         )
     }
 
-    /// A snapshot's tick, how many ticks from it a snapshot is kept — as far back as the
-    /// slowest bot reads — and how many things at most.
+    /// Its tick, how many ticks from it things are kept, and how many things at most.
     fn reach(&self, snapshot: &Snapshot) -> (i32, i32, usize) {
         let tick = match snapshot.get("tick") {
             Some(SnapValue::Int(tick)) => *tick,

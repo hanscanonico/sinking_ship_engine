@@ -37,7 +37,6 @@ fn rgba(path: &Path) -> Image {
     }
 }
 
-/// Baking then loading gives the meshes, materials and names `load_gltf` gives.
 #[test]
 fn bake_round_trips_what_load_gltf_reads() {
     let Some(root) = assets() else { return };
@@ -96,7 +95,6 @@ fn bake_round_trips_what_load_gltf_reads() {
     }
 }
 
-/// BC7 and BC5 stay close to real textures, at every quality we ship.
 #[test]
 fn block_compression_keeps_real_textures_close() {
     let Some(root) = assets() else { return };
@@ -127,8 +125,7 @@ fn copy(from: &Path, to: &Path) {
     std::fs::copy(from, to).unwrap();
 }
 
-/// A cache moved along with its sources (a shipped game unpacked anywhere) still loads them
-/// without baking: it names its sources by their path from the cache, not their whole path.
+/// As a shipped game unpacked anywhere: sources are named by their path from the cache.
 #[test]
 fn a_cache_moved_with_its_sources_still_loads() {
     let Some(root) = assets() else { return };
@@ -158,7 +155,6 @@ fn a_cache_moved_with_its_sources_still_loads() {
     assert_eq!(lib.models.len(), 1);
 }
 
-/// A changed source makes the cache stale; a touched but unchanged one does not.
 #[test]
 fn a_changed_source_invalidates_the_cache() {
     let Some(root) = assets() else { return };

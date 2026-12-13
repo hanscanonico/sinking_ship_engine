@@ -1,6 +1,4 @@
-//! A bot and the bonuses as its delayed view shows them: the one it goes for on her decks, at a
-//! spot or loose, the one it swims for afloat, the Grab press that takes it, and the spare cold
-//! meters its own bonuses give it. Nothing here rolls the bot's stream.
+//! A bot and the bonuses as its delayed view shows them; nothing here rolls the bot's stream.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
@@ -26,39 +24,30 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bot's bonuses: it goes for one worth something to it, within its range, whose floor and way
-/// there stand bonus_margin_m above the water as its view has it now, never as the timeline will.
-/// Unlike a lifebuoy, it goes down toward the water for one by design.
+/// Water as its view shows it, never the timeline's; unlike for a ring, it goes down for one.
 #[derive(Clone, Debug)]
 pub struct BotBonuses {
-    /// The bonus it goes for on her decks, by its id (BonusState.id), as the last think chose it; -1 for none.
+    /// BonusState.id; -1 for none.
     pub target: i32,
     seat: i32,
     profile: Arc<BotProfile>,
-    /// How far a walk it goes for a bonus on her hull (BotProfile.BonusRange).
     range: f64,
     rules: Arc<BrawlRules>,
     layout: Arc<ShipLayout>,
-    /// What a Grab press reaches, in a match played with bonuses; null in one without.
     reach: Option<GrabReach>,
-    /// The kinds of the match's bonuses (BonusRules.Kinds): none in a match without bonuses.
     kinds: Vec<Arc<BonusKind>>,
-    /// The props a hand may hold (GrabReach.HoldableOf).
     holdable: Vec<i32>,
-    /// The tick of its last Grab press, or -1.
     pressed_at: i32,
-    /// The bonus it is going for, the shortest way to it it has had and when it last got
-    /// nearer; and the bonuses it lets be, each till a tick (ADR 0113).
+    /// With its shortest way so far, when it last got nearer, and those it lets be (ADR 0113).
     chasing: i32,
     nearest: f64,
     nearer_at: i32,
     forsaken: Vec<(i32, i32)>,
-    /// The way to the bonus the last pick chose, m.
+    /// Metres.
     target_far: f64,
 }
 
 impl BotBonuses {
-    /// The bonuses of a seat's bot in a match on a layout under the rules, played with bonusRules (null for none).
     pub fn new(
         seat: i32,
         profile: Arc<BotProfile>,
@@ -102,9 +91,7 @@ impl BotBonuses {
         }
     }
 
-    /// Picks the bonus to go for at a think among those `found` reaches (choose_among); `going`,
-    /// whether it was going for one, holds its way to that to account: no nearer for a while, it
-    /// lets that one be (ADR 0113). Its score by bonus_weight, or 0 with none.
+    /// `going`: no nearer for a while, it lets that one be (ADR 0113); score or 0.
     pub fn choose(
         &mut self,
         seen: &Snapshot,
@@ -158,9 +145,7 @@ impl BotBonuses {
         best
     }
 
-    /// The bonus worth something to it, in range, its floor and way clear of the water, not one it
-    /// lets be, the best by worth less the farther it lies (always none off her decks); the way to
-    /// the one picked in target_far. Its score by bonus_weight, or 0 with none.
+    /// Best by worth less distance, its way clear of the water; always none off her decks.
     fn choose_among(
         &mut self,
         seen: &Snapshot,
@@ -192,8 +177,7 @@ impl BotBonuses {
                 continue;
             }
 
-            // Every copy gives the whole of what one gives (ADR 0104): one more is worth as
-            // much as the first.
+            // Every copy gives the whole of what one gives (ADR 0104).
             let gain = self.worth(snap::int(entry, "kind"));
             let Some(at) = BonusState::point_of(entry, &self.layout) else {
                 continue;
@@ -234,8 +218,7 @@ impl BotBonuses {
         best
     }
 
-    /// How much farther than its own range it looks for bonuses, by the Finders it holds
-    /// (BotProfile.finding, ADR 0111).
+    /// Range added by the Finders it holds (BotProfile.finding, ADR 0111).
     pub fn finding(&self, me: &Snapshot) -> f64 {
         let finds: i32 = snap::ints(me, "bonuses")
             .iter()
@@ -244,9 +227,7 @@ impl BotBonuses {
         self.profile.finding(finds)
     }
 
-    /// Whether a bonus of a snapshot, knocked loose, opens to it (ADR 0113) longer after it would
-    /// get there, `seconds` off, than a settle: one knocked from it or by it, it lets lie a while
-    /// rather than stand on it; one settling, it closes in on.
+    /// One knocked loose opening a settle after it gets there it lets lie, not stand on (ADR 0113).
     fn waits_long(&self, seen: &Snapshot, entry: &Snapshot, seconds: f64) -> bool {
         let Some(reach) = &self.reach else {
             return false;
@@ -255,8 +236,6 @@ impl BotBonuses {
         self.opens_long_after(opens, snap::int(seen, "tick"), seconds)
     }
 
-    /// Whether a bonus opening on a tick opens past a settle after the bot, `seconds` off on `now`,
-    /// would reach it.
     fn opens_long_after(&self, opens: i32, now: i32, seconds: f64) -> bool {
         let Some(reach) = &self.reach else {
             return false;
@@ -265,7 +244,7 @@ impl BotBonuses {
             && Ticks::to_seconds(opens - now) - seconds > Ticks::to_seconds(reach.waits.settle)
     }
 
-    /// What a bonus of a kind — by its index among the match's bonus kinds, -1 for none — is worth to the bot: its tier's worth for the kind (BotProfile.WorthOf), nothing for one it leaves out.
+    /// `kind`: index among the match's kinds, -1 for none (BotProfile.WorthOf).
     pub fn worth(&self, kind: i32) -> f64 {
         if kind == -1 {
             return 0.0;
@@ -274,13 +253,11 @@ impl BotBonuses {
         self.profile.worth_of(&self.kinds[kind as usize])
     }
 
-    /// Whether the last think chose a bonus to go for.
     pub fn goes(&self) -> bool {
         self.target != -1
     }
 
-    /// The bonus a snapshot has lying on her decks that it goes for, or none: taken, lost, afloat
-    /// or none chosen.
+    /// None when taken, lost, afloat or none chosen.
     pub fn target(&self, seen: &Snapshot) -> Option<Arc<Snapshot>> {
         if self.target == -1 {
             return None;
@@ -292,7 +269,7 @@ impl BotBonuses {
             .cloned()
     }
 
-    /// Where it stands to take the bonus it goes for and where that lies, as a snapshot has it — the one point: it walks onto it — or empty, the bonus gone.
+    /// The one point, as it walks onto it; empty with the bonus gone.
     pub fn aim(&self, seen: &Snapshot) -> Vec<Vec3> {
         let Some(entry) = self.target(seen) else {
             return Vec::new();
@@ -303,9 +280,7 @@ impl BotBonuses {
         }
     }
 
-    /// In the sea: the bonus afloat on its piece worth the most to it within bonus_swim_m, less
-    /// the farther it lies, that its cold lasts the swim to twice over — where it lies and the
-    /// Grab press that takes it now, or 0 — or none, to make for a way out instead.
+    /// Only one its cold lasts the swim to twice over; none: make for a way out instead.
     #[expect(
         clippy::too_many_arguments,
         reason = "a swimmer's whole sight, as grab's"
@@ -378,9 +353,7 @@ impl BotBonuses {
         Some((at, InputFrame::GRAB))
     }
 
-    /// A Grab press on a tick when a press would take the bonus it goes for; None while its view
-    /// predates its last press. Holding a prop, it presses only once a press would take the bonus,
-    /// as a press that reaches none lets go of what the hands hold.
+    /// Holding a prop, only a press that takes the bonus: one reaching none lets go of the prop.
     pub fn grab(
         &mut self,
         seen: &Snapshot,
@@ -425,7 +398,7 @@ impl BotBonuses {
         InputFrame::GRAB
     }
 
-    /// The seconds of cold the spare meters a seat's bonuses give it add while unspent (Double life): a whole cold meter more each, as the sim counts them (MatchVerdict.ColdLeft); none without one.
+    /// Seconds of cold Double life adds unspent: a whole meter each (MatchVerdict.ColdLeft).
     pub fn spare(&self, me: &Snapshot) -> f64 {
         let spares = snap::ints(me, "bonuses")
             .iter()
@@ -434,9 +407,7 @@ impl BotBonuses {
         self.rules.cold_meter * spares as f64
     }
 
-    /// How far above the water in her the floor under a body stands (ShipPose.AboveWaterHeld): a
-    /// room's at its lowest corner, a body's radius in from its walls so the sea outside her shell
-    /// is not read as room water; an open deck's (negative `room_index`) at `at`.
+    /// A body's radius in from a room's walls, so the sea outside her shell is not room water.
     pub fn floor_held(&self, room_index: i32, at: Vec3, pose: &Arc<ShipPose>) -> f64 {
         if room_index < 0 || room_index as usize >= self.layout.rooms.len() {
             return pose.above_water_held(at);
@@ -465,7 +436,7 @@ impl BotBonuses {
         lowest
     }
 
-    /// Whether the way to a bonus in a zone stays above the water by the bonus margin: its room's floor, and every room and portal end along the route to it.
+    /// Its room's floor and every room and portal end on the route, bonus_margin_m above water.
     fn clear(
         &self,
         graph: &WalkGraph,

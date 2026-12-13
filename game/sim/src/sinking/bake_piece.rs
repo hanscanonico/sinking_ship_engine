@@ -1,6 +1,4 @@
-//! One piece of her hull as the bake follows it: its own stepper over its own sections, cells,
-//! mass and openings. Each step brings its events and how far a ceiling, sill or threshold
-//! stands (GapsOf), so the bake lands a step there. A piece that has ended is not stepped again.
+//! One piece of her hull as the bake follows it; one that has ended is not stepped again.
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -20,17 +18,17 @@ use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 use std::sync::Arc;
 
-/// The lurch rule, step by step: a lurch while her list changes faster than `lurch_rate_deg`
-/// a second, warned at its precursor and at least `lurch_warning` seconds ahead. Past 45° of
-/// trim a roll is no lurch.
+/// A lurch while her list turns faster than `lurch_rate_deg` a second; past 45° of trim, none.
 #[derive(Clone, Debug)]
 pub struct Lurches {
     pub events: Vec<sink_timeline::Event>,
     rate: f64,
     warning: f64,
-    /// The second she last lost her stability, -1 for not since the last lurch; and the lurch under way: its first second, and the list it has swung her by, in radians, or -1 for none.
+    /// -1 for not since the last lurch.
     lost_at: f64,
+    /// The lurch under way's first second, -1 for none.
     from: f64,
+    /// Radians.
     swung: f64,
 }
 
@@ -46,7 +44,6 @@ impl Lurches {
         }
     }
 
-    /// Follows the step from one state to the next, some seconds long.
     pub fn follow(&mut self, before: &FloodState, after: &FloodState, seconds: f64) {
         if after.roll_stiffness < 0.0 && before.roll_stiffness >= 0.0 {
             self.lost_at = after.seconds;
@@ -66,7 +63,7 @@ impl Lurches {
         }
     }
 
-    /// Ends the lurch under way, if any, at a state: its warning first, then the lurch, which carries the second it was warned at.
+    /// Its warning first (at least `lurch_warning` ahead), then the lurch.
     pub fn close(&mut self, at: &FloodState) {
         if self.from < 0.0 {
             return;
@@ -100,9 +97,7 @@ impl Lurches {
     }
 }
 
-/// What gives way (SinkFailures), step by step: openings and panels leaking and giving way,
-/// funnels falling (warned at their creak, at least `fall_warning` ahead), her power, her
-/// lamps drowned, and her hull creaking past `stressed_share` of its strength.
+/// The events of what gives way (SinkFailures), step by step.
 #[derive(Clone, Debug)]
 pub struct Failures {
     pub events: Vec<sink_timeline::Event>,
@@ -110,11 +105,10 @@ pub struct Failures {
     funnels: Shared<FunnelStays>,
     power: Shared<ShipPower>,
     generator: String,
-    /// Whether her hull has creaked.
     pub creaked: bool,
     warning: f64,
     stressed: f64,
-    /// Per funnel, the second it last began to creak while standing, or -1 for not now.
+    /// Per funnel, -1 when not creaking now.
     creak_at: Vec<f64>,
 }
 
@@ -142,7 +136,6 @@ impl Failures {
         }
     }
 
-    /// Follows the step from one state to the next.
     pub fn follow(&mut self, before: &FloodState, after: &FloodState) {
         let at = after.seconds;
         let names = self.stepper.borrow().opening_names().to_vec();
@@ -209,7 +202,7 @@ impl Failures {
         }
     }
 
-    /// A cell's lamps shorted in the step: placed where its water reached them within it.
+    /// Each short placed within the step where its water reached the lamps.
     fn shorts(&mut self, before: &FloodState, after: &FloodState) {
         let mut gaps_before: Vec<f64> = Vec::new();
         let mut gaps_after: Vec<f64> = Vec::new();
@@ -242,8 +235,7 @@ impl Failures {
         }
     }
 
-    /// A funnel fell at a state: its creak, warned at the last time it began to creak and never
-    /// less than fall_warning ahead, then its fall.
+    /// Its creak, warned when it began and at least fall_warning ahead, then its fall.
     fn fall(&mut self, funnel: usize, state: &FloodState) {
         let (name, fall_time) = {
             let funnels = self.funnels.borrow();
@@ -270,7 +262,7 @@ impl Failures {
         self.creak_at[funnel] = -1.0;
     }
 
-    /// Adds an event after every one at or before its second.
+    /// After every one at or before its second.
     fn add_event(&mut self, happened: sink_timeline::Event) {
         let mut at = self.events.len();
         while at > 0 && self.events[at - 1].seconds > happened.seconds {
@@ -281,24 +273,22 @@ impl Failures {
     }
 }
 
-/// One piece of her hull as the bake follows it: its own stepper over its own sections, cells,
-/// mass and openings. Each step brings its events and how far a ceiling, sill or threshold
-/// stands (GapsOf), so the bake lands a step there. A piece that has ended is not stepped again.
+/// Its own stepper over its own sections; gaps_of tells the bake where to land a step.
 #[derive(Clone, Debug)]
 pub struct BakePiece {
     pub stepper: Shared<SinkStepper>,
     pub state: FloodState,
-    /// Its place among the pieces (SinkTimeline.Spans): 0 for the whole ship.
+    /// 0 for the whole ship.
     pub id: i32,
     pub end: sink_timeline::TimelineEnd,
-    /// The physics second it was wholly under, or -1 for never.
+    /// -1 for never.
     pub gone_at: f64,
-    /// Its pockets' pressures at its last state kept (SinkStepper.Pressures).
+    /// At its last state kept (SinkStepper.Pressures).
     pub pressures: Vec<f64>,
-    /// The worst its bending came to, a share of its strength — positive hogging — and where.
+    /// The worst, a share of its strength: positive hogging.
     pub bending: f64,
     pub bending_x: f64,
-    /// While a hinge is forming in it (HullBreak): the weak spot's index in her strength, and the second the hinge began; -1 for none.
+    /// The weak spot's index in her strength while a hinge forms; -1 for none.
     pub hinge: i32,
     pub hinged_at: f64,
     sea: Arc<SeaPhysics>,
@@ -307,7 +297,6 @@ pub struct BakePiece {
     wet: Vec<u8>,
     full: Vec<u8>,
     names: Vec<String>,
-    /// Each opening's two sides (SinkStepper.OpeningSides), as they stay.
     sides: Vec<Vec2i>,
     spilled: Vec<u8>,
     doors_move_until: f64,
@@ -316,33 +305,30 @@ pub struct BakePiece {
     lurches: Lurches,
     boats: Vec<ShipFitting>,
     useless: Vec<u8>,
-    /// What gives way, with the failures stage on; and its events (Failures).
     failures: Option<Shared<SinkFailures>>,
     failing: Option<Failures>,
-    /// Per ceiling, sill, opening top and failure threshold, how far under it the water stood at
-    /// the last state; 1 once it was ever under by more than Reached, or once a step landed on it.
+    /// Per ceiling, sill, opening top and failure threshold: water under it at the last state.
     gaps: Vec<f64>,
     under: Vec<u8>,
     landed: Vec<u8>,
 }
 
 impl BakePiece {
-    /// A level this close to a ceiling or a sill, in metres, has reached it: the timeline's millimetre.
+    /// Metres: the timeline's millimetre.
     pub const REACHED: f64 = 1e-3;
 
-    /// Less than this many m³ a second of its water changing anywhere, and no door still moving: the water has stopped coming in — or its pumps lift out what still does — (est.: a litre a second, under 20 t in the bake's whole cap, where sinking her within it takes hundreds).
+    /// m³/s under which the water has stopped (est.: under 20 t over the whole cap).
     pub const STILL: f64 = 1e-3;
 
-    /// Slower than this it lies still: m/s of heave, radians a second of pitch and roll (est.: a millimetre and a twentieth of a degree in a quarter of an hour).
+    /// m/s of heave (est.: a millimetre in a quarter of an hour).
     pub const STILL_RISE: f64 = 1e-6;
 
+    /// Radians a second of pitch and roll.
     pub const STILL_TURN: f64 = 1e-6;
 
-    /// The cosine of 45°.
     pub const SQRT_HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
-    /// The piece of an id the bake follows from a state (at the hit, or as a break left it), its
-    /// gaps from there with `more` of the break's after its own.
+    /// From the hit or as a break left it; `more`, the break's gaps, after its own.
     pub fn new(
         piece_stepper: Shared<SinkStepper>,
         sea: Arc<SeaPhysics>,
@@ -431,7 +417,7 @@ impl BakePiece {
         piece
     }
 
-    /// Takes what a parent — the piece it broke from — had announced, by name, as announced here too: a cell's first water and its being full, water first over a sill, the plunge, the bottom, a side's boats, the hull's creak. A break is no news of those.
+    /// What the piece it broke from announced, by name, stays announced: a break is no news.
     pub fn carry_news(&mut self, parent: &BakePiece) {
         {
             let stepper = self.stepper.borrow();
@@ -478,18 +464,16 @@ impl BakePiece {
         }
     }
 
-    /// Whether it has ended: it is not stepped again.
     pub fn has_ended(&self) -> bool {
         self.end != TimelineEnd::Capped
     }
 
-    /// Its events, in the order they happen — its lurches' and failures' merged in once it has ended or the bake is over (Close).
+    /// Its lurches' and failures' merged in only once closed.
     pub fn events(&self) -> &[sink_timeline::Event] {
         &self.events
     }
 
-    /// How far under each of its ceilings and sills the water of a state stands, the stepper turned
-    /// to its attitude; then `more`, the break's (HullBreak.Gaps).
+    /// Water under each ceiling and sill, the stepper turned to its attitude; then `more`.
     pub fn gaps_of(&self, at: &FloodState, more: Option<&[f64]>) -> Vec<f64> {
         let more = more.unwrap_or(&[]);
         let cells = self.cells as usize;
@@ -547,14 +531,14 @@ impl BakePiece {
         gaps
     }
 
-    /// How high some water short of full leaves a cell, over its average surface at the attitude last turned to; under 0 past full.
+    /// Over its average surface at the attitude last turned to; under 0 past full.
     pub fn room(&self, cell: i32, water: f64) -> f64 {
         let stepper = self.stepper.borrow();
         let full = stepper.capacity_of(cell);
         (full - water) * (stepper.ceiling_of(cell) - stepper.floor_of(cell)) / full
     }
 
-    /// The first ceiling or sill some gaps — its gaps after a step — carry the water past, not yet reached or landed on, as the share of the step that reaches it, then its index; infinity and -1 for none.
+    /// Share of the step and index of the first crossing not yet landed on; infinity, -1 for none.
     pub fn first_crossing(&self, after: &[f64]) -> Vec2 {
         let mut first = -1;
         let mut share = f64::INFINITY;
@@ -577,17 +561,17 @@ impl BakePiece {
         Vec2::new(share, first as f64)
     }
 
-    /// The gap a crossing stood at, before the step.
+    /// Before the step.
     pub fn gap(&self, crossing: i32) -> f64 {
         self.gaps[crossing as usize]
     }
 
-    /// A step is landing on a crossing: none lands there again.
+    /// None lands there again.
     pub fn land(&mut self, crossing: i32) {
         self.landed[crossing as usize] = 1;
     }
 
-    /// Takes some gaps as where the water now stands from each ceiling and sill, and marks each it now stands clearly under: one it then reaches, it reached from below.
+    /// Marks each it stands clearly under: one it then reaches, it reached from below.
     pub fn note(&mut self, gaps: &[f64]) {
         self.gaps = gaps.to_vec();
         self.note_under();
@@ -601,7 +585,7 @@ impl BakePiece {
         }
     }
 
-    /// Carries it to the next state, some seconds after its state, and keeps the events the step brought; whether it ended there.
+    /// Whether it ended there.
     pub fn follow(&mut self, next: &FloodState, seconds: f64) -> bool {
         let before = std::mem::replace(&mut self.state, next.clone());
         let pressures = self.stepper.borrow_mut().pressures(next);
@@ -712,7 +696,7 @@ impl BakePiece {
         self.has_ended()
     }
 
-    /// It is over, by its end or the bake's: still capped and on the bottom, it is aground; its lurch under way ends, and its lurches' and failures' events join its own.
+    /// Still capped and on the bottom, it is aground.
     pub fn close(&mut self) {
         if self.end == TimelineEnd::Capped && self.stepper.borrow().grounded(&self.state) {
             self.end = TimelineEnd::Aground;
@@ -727,7 +711,6 @@ impl BakePiece {
         }
     }
 
-    /// Events found by its lurches or failures, marked as its own.
     fn owned(&self, found: &[sink_timeline::Event]) -> Vec<sink_timeline::Event> {
         found
             .iter()
@@ -745,12 +728,11 @@ impl BakePiece {
         self.events.push(happened);
     }
 
-    /// Whether a side's boats were already useless: its first boat to become so says it.
+    /// Its first boat to become useless says it for the side.
     fn side_useless(&self, side: i32) -> bool {
         (0..self.boats.len()).any(|boat| self.useless[boat] == 1 && self.boats[boat].side == side)
     }
 
-    /// Its name in events: none for the whole ship, else "piece" and its id.
     fn named(&self) -> String {
         if self.id == 0 {
             String::new()
@@ -759,7 +741,7 @@ impl BakePiece {
         }
     }
 
-    /// Adds an event, from the break, after every one at or before its second.
+    /// From the break, after every one at or before its second.
     pub fn add(&mut self, happened: &mut sink_timeline::Event) {
         happened.piece = self.id;
         let mut at = self.events.len();
@@ -770,7 +752,7 @@ impl BakePiece {
         self.events.insert(at, happened.clone());
     }
 
-    /// How much water moved over a step, in all its cells, m³.
+    /// m³.
     fn changed(&self, before: &FloodState, after: &FloodState) -> f64 {
         let mut changed = 0.0;
         for cell in 0..self.cells as usize {
@@ -781,7 +763,6 @@ impl BakePiece {
     }
 }
 
-/// Whether a state lies still: no heave, pitch or roll to speak of, and stable.
 fn lies_still(at: &FloodState) -> bool {
     SimMath::abs(at.heave_rate) < BakePiece::STILL_RISE
         && SimMath::abs(at.pitch_rate) < BakePiece::STILL_TURN
@@ -789,15 +770,12 @@ fn lies_still(at: &FloodState) -> bool {
         && at.roll_stiffness >= 0.0
 }
 
-/// Whether water first over an opening of a kind is news (Spilling): over a low wall, down a
-/// stair or through a hatch.
+/// Whether water first over it is news (Spilling).
 fn spills(kind: OpeningKind) -> bool {
     kind == OpeningKind::OverWall || kind == OpeningKind::Stairwell || kind == OpeningKind::Hatch
 }
 
-/// Whether two lifeboats are the same one: C#'s IndexOf finds the same object, which a piece
-/// cut from her keeps unless it copied it with fewer emergency cells (PieceStructure.Cut);
-/// here the same fitting by all it says.
+/// C#'s IndexOf by reference, here by value (PieceStructure.Cut copies a boat it changes).
 fn same_fitting(first: &ShipFitting, second: &ShipFitting) -> bool {
     first.name == second.name
         && first.kind == second.kind

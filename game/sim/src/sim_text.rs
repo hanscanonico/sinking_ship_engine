@@ -1,10 +1,9 @@
 //! How the sim writes a number into a message, the same on every machine (`SimText.cs`).
 
-/// The sim's number text (C# `SimText`).
 pub struct SimText;
 
 impl SimText {
-    /// A float as GDScript's %s writes it: a whole one with its ".0".
+    /// As GDScript's %s: a whole one with its ".0".
     pub fn num(value: f64) -> String {
         if value.is_nan() {
             return "nan".to_string();
@@ -22,13 +21,12 @@ impl SimText {
         }
     }
 
-    /// A float as GDScript's %.Nf writes it, to so many decimals: exact digits, a tie to the even
-    /// digit as C's printf, the float's own sign (a zero's too); worked in whole numbers.
+    /// As GDScript's %.Nf: exact digits, ties to even as C's printf, a zero's sign kept.
     pub fn fixed(value: f64, decimals: u32) -> String {
         Self::fixed_signed(value, decimals, false)
     }
 
-    /// `fixed`, as %+.Nf writes it where `plus` is set: a plus before a number not negative.
+    /// As %+.Nf where `plus` is set.
     pub fn fixed_signed(value: f64, decimals: u32, plus: bool) -> String {
         let negative = (value.to_bits() as i64) < 0;
         let sign = if negative {
@@ -55,8 +53,7 @@ impl SimText {
             mantissa |= 1u64 << 52;
         }
 
-        // The number is mantissa × 2^(exponent − 1075); scaled by 10^decimals it is a whole
-        // number over a power of two, rounded here to the nearest whole, ties to even.
+        // mantissa × 2^(exponent − 1075) × 10^decimals, rounded to the nearest whole, ties to even.
         let power = exponent - 1075;
         let mut scaled = Whole::from_u64(mantissa);
         for _ in 0..decimals {
@@ -93,9 +90,7 @@ impl SimText {
         format!("{sign}{}.{}", &digits[..point], &digits[point..])
     }
 
-    /// A double as .NET's `ToString("R", CultureInfo.InvariantCulture)` writes it: the shortest
-    /// digits that read back to it, fixed-point within seventeen digits and three leading zeros,
-    /// otherwise `d.dddE+XX`.
+    /// As .NET's `ToString("R", CultureInfo.InvariantCulture)`.
     pub fn round_trip(value: f64) -> String {
         if value.is_nan() {
             return "NaN".to_string();
@@ -111,7 +106,6 @@ impl SimText {
             return format!("{sign}0");
         }
 
-        // Rust's `{:e}` writes the shortest digits that read back, the nearest of them.
         let shortest = format!("{:e}", value.abs());
         let (mantissa, exponent) = shortest
             .split_once('e')
@@ -120,8 +114,7 @@ impl SimText {
         let exponent: i32 = exponent.parse().expect("a whole exponent");
         let scale = exponent + 1;
 
-        // Where the number lies exactly halfway between two of those, Rust takes the greater
-        // and .NET the even one.
+        // Exactly halfway between two shortest texts, Rust takes the greater and .NET the even one.
         if digits.ends_with(['1', '3', '5', '7', '9'])
             && is_halfway_under(value.abs(), &digits, scale)
         {
@@ -167,8 +160,7 @@ impl SimText {
     }
 }
 
-/// Whether a positive double is exactly half a unit of the last digit under the digits
-/// given, `0.d1d2…dn × 10^scale`: whether (2·digits − 1) × 10^(scale − n) / 2 is it.
+/// Whether value is exactly (2·digits − 1) × 10^(scale − n) / 2, digits being `0.d1…dn`.
 fn is_halfway_under(value: f64, digits: &str, scale: i32) -> bool {
     let Ok(whole) = digits.parse::<u64>() else {
         return false;
@@ -206,8 +198,7 @@ fn is_halfway_under(value: f64, digits: &str, scale: i32) -> bool {
     ours.limbs == theirs.limbs
 }
 
-/// A whole number of any size, as 32-bit limbs from the least: what `fixed` needs of
-/// C#'s `BigInteger`.
+/// 32-bit limbs from the least: what `fixed` needs of C#'s `BigInteger`.
 struct Whole {
     limbs: Vec<u32>,
 }
@@ -294,7 +285,6 @@ impl Whole {
         limb < self.limbs.len() && (self.limbs[limb] >> (at % 32)) & 1 != 0
     }
 
-    /// Whether any bit under the given one is set.
     fn any_below(&self, at: u32) -> bool {
         let whole_limbs = (at / 32) as usize;
         if self.limbs.iter().take(whole_limbs).any(|limb| *limb != 0) {

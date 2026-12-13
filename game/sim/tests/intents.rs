@@ -1,6 +1,4 @@
-//! IntentsTests (Godot tests/unit/ai/test_intents.gd): BotBrain's intents (lining a shove up
-//! toward the water, bracing, recovering uphill, keeping a choice, going at the highest), each
-//! stepped through the sim, the bot behind its delayed view.
+//! IntentsTests (Godot tests/unit/ai/test_intents.gd): BotBrain's intents, through the sim.
 
 use crate::common;
 
@@ -29,26 +27,21 @@ use std::sync::Arc;
 
 const SEED: i64 = 1701;
 
-/// A tier's profile, going at any seat it can reach (bots::goes_at_anyone): these are the
-/// intents themselves, written when every bot did, before every match was played for survival
-/// (ADR 0056).
+/// Going at any seat in reach: these intents predate playing for survival (ADR 0056).
 fn tier(name: &str) -> BotProfile {
     bots::goes_at_anyone(bots::tier(name))
 }
 
-/// The flat deck with its railings taken away: every side is an open drop to the sea.
 fn open_deck() -> ShipLayout {
     let mut layout = deck::layout("flat_deck");
     layout.railings = Vec::new();
     layout
 }
 
-/// A match seeded so, on a layout.
 fn seeded(seats: i32, sinking: Option<sim::SinkScenario>, layout: ShipLayout) -> MatchSim {
     MatchSim::create(&Arc::new(sims::config(seats, sinking, SEED, Some(layout))))
 }
 
-/// A bot for a seat of a sim, its floors its own.
 fn source(seat: i32, profile: BotProfile, sim: &MatchSim) -> BotInputSource {
     BotInputSource::new(seat, Arc::new(profile), Arc::clone(&sim.config), None)
 }
@@ -60,13 +53,11 @@ fn shoves(source: &mut BotInputSource, tick: i32) -> bool {
         .is_held(InputFrame::SHOVE)
 }
 
-/// Shows a bot a sim as it stands.
 fn observe(source: &mut BotInputSource, sim: &mut MatchSim) {
     let snapshot = sim.snapshot();
     source.observe(&snapshot, &sim.pose());
 }
 
-/// A snapshot of a sim, copied, at a tick, with some seats moved.
 fn moved(sim: &mut MatchSim, tick: i32, seats: &[(usize, Vec3)]) -> Arc<Snapshot> {
     let mut copy = snapshots::deep(&sim.snapshot());
     copy.insert("tick".into(), SnapValue::Int(tick));
@@ -81,16 +72,13 @@ fn moved(sim: &mut MatchSim, tick: i32, seats: &[(usize, Vec3)]) -> Arc<Snapshot
     Arc::new(copy)
 }
 
-/// A layout's walk graph over Surfaces of its own.
 fn graph(layout: &ShipLayout) -> Shared<WalkGraph> {
     bots::graph_of(&Arc::new(layout.clone()))
 }
 
 #[test]
 fn lineup_puts_the_target_between_bot_and_water() {
-    // The target stands a metre from the starboard edge; the hard bot comes up beside it, along
-    // the edge — a shove from there would only push it along the deck. It spars no more, as
-    // once the ship founders.
+    // From beside a target at the edge, a shove would only push it along the deck.
     let mut sim = seeded(2, None, open_deck());
     sims::place(&mut sim, 0, Vec3::new(-3.0, 0.0, 3.0), 0.0);
     sims::place(&mut sim, 1, Vec3::new(0.0, 0.0, 3.0), 0.0);
@@ -133,8 +121,7 @@ fn lineup_puts_the_target_between_bot_and_water() {
 fn hard_bot_braces_a_charged_shove() {
     let rules = deck::rules();
 
-    // Seat 0 charges a shove at the hard bot, seat 1, square in front of it, and lets it go
-    // before it is full: a brace takes a charge that is not.
+    // Let go before full: a brace takes a charge that is not.
     let mut sim = sims::sim(2, None, None);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     sims::place(
@@ -182,8 +169,7 @@ fn hard_bot_braces_a_charged_shove() {
 
 #[test]
 fn bot_recovers_uphill_near_an_edge() {
-    // Starboard down past the grip angle, the ship lifted clear of the sea, the bot alone a
-    // metre from the open starboard edge: idle, it would slide off.
+    // Past the grip angle and clear of the sea: idle, the bot would slide off.
     let steep = deck::rules().grip_angle_deg + 6.0;
     let mut idle = seeded(1, Some(sims::tilted(0.0, steep)), open_deck());
     sims::place(&mut idle, 0, Vec3::new(0.0, 0.0, 3.0), 0.0);
@@ -200,8 +186,7 @@ fn bot_recovers_uphill_near_an_edge() {
     runner.step();
     assert_eq!(runner.bot.brain.does, Intent::Recover);
 
-    // How far up the slope it got, and how far down it came once out of its margin: idle up
-    // there, the deck slides it back, and it catches itself before its margin (#341).
+    // Idle up there the deck slides it back; it catches itself before its margin (#341).
     let rim = deck::layout("flat_deck").platforms[0].area.end().y - tier("normal").edge_margin_m;
     let mut highest = f64::INFINITY;
     let mut slid_to = f64::NEG_INFINITY;
@@ -228,9 +213,7 @@ fn bot_recovers_uphill_near_an_edge() {
 
 #[test]
 fn hysteresis_prevents_dithering() {
-    // Two seats four metres either side of the bot swap which is nearer by a few centimetres
-    // every few ticks: the bot keeps the one it chose; without hysteresis it turns from one to
-    // the other again and again.
+    // The nearer seat swaps every few ticks: without hysteresis the bot turns again and again.
     let mut without = 0;
     for hysteresis in [tier("normal").hysteresis, 0.0] {
         let mut profile = tier("normal");
@@ -275,9 +258,7 @@ fn hysteresis_prevents_dithering() {
 
 #[test]
 fn intent_hysteresis_holds_between_close_scores() {
-    // The target stands a body's width from the open starboard edge at one think, two at the next:
-    // lining up scores just above going straight, then just below, within the hysteresis. The bot
-    // keeps its intent (without hysteresis it swaps every think); no sparring, no refuge sought.
+    // Lining up scores just above going straight, then just below, within the hysteresis.
     let edge = open_deck().platforms[0].area.end().y;
     let stride = deck::rules().body_radius * 2.0;
     let mut with = -1;
@@ -331,9 +312,7 @@ fn intent_hysteresis_holds_between_close_scores() {
 
 #[test]
 fn a_bot_prefers_the_target_with_the_water_behind_it() {
-    // On the open deck, all at one height: seat 2 a little nearer, in the middle of the deck;
-    // seat 1 a little farther, close by the starboard edge, the sea behind it. Nearness alone
-    // picks seat 2; a hard bot weighs what a shove would do, and picks 1.
+    // Nearness alone picks seat 2; a hard bot weighs what a shove would do, and picks 1.
     let edge = open_deck().platforms[0].area.end().y;
     let weights = [0.0, tier("hard").exposure_weight];
     let mut targets = [0; 2];
@@ -356,8 +335,7 @@ fn a_bot_prefers_the_target_with_the_water_behind_it() {
 
 #[test]
 fn a_bot_does_not_commit_with_a_threat_at_its_back() {
-    // The hard bot looks at seat 1 in reach; seat 2 stands right behind it, facing it. Minding
-    // its back, it holds the shove; with nobody behind it, it throws it.
+    // Minding its back, it holds the shove; with nobody behind it, it throws it.
     let rules = deck::rules();
     let gap = (rules.body_radius * 2.0) + 0.3;
     let behinds = [gap, 20.0];
@@ -385,9 +363,7 @@ fn a_bot_does_not_commit_with_a_threat_at_its_back() {
 
 #[test]
 fn late_in_the_sinking_a_bot_presses_closer_to_the_water() {
-    // Down by the head, the sea over the deck's middle, the target held a metre aft of the
-    // waterline (put back every tick): with its late margin the normal bot comes closer to the
-    // water after it than without.
+    // With its late margin the normal bot comes closer to the water after the target.
     let trim = 5.0;
     let shares = [0.0, tier("normal").late_margin_share];
     let mut nearest = [0.0; 2];
@@ -413,7 +389,7 @@ fn late_in_the_sinking_a_bot_presses_closer_to_the_water() {
             sims::place(&mut runner.sim, 1, target_at, 0.0);
             runner.step();
 
-            // How far up the deck from the sea its feet are, in metres.
+            // Metres up the deck from the sea.
             let above = runner.sim.pose().world_height(runner.seat().pos)
                 / ExactMath::sin(SimMath::deg_to_rad(trim));
             nearest[index] = SimMath::min(nearest[index], above);
@@ -431,8 +407,7 @@ fn late_in_the_sinking_a_bot_presses_closer_to_the_water() {
 
 #[test]
 fn king_of_hill_targets_the_highest_seat() {
-    // On the main deck abreast the boat deck: seat 1 two metres off on the main deck, seat 2 up
-    // on the boat deck, farther — both within earshot.
+    // Seat 2 farther, up on the boat deck: both within earshot.
     let mut targets = std::collections::BTreeMap::new();
     for name in ["easy", "normal", "hard"] {
         let mut sim = sims::sim(3, None, Some(deck::layout("steamer")));
@@ -450,9 +425,7 @@ fn king_of_hill_targets_the_highest_seat() {
     assert_eq!(targets["easy"], 1, "easy goes at whoever stands nearest");
 }
 
-/// Down by the head, the boat deck's stair foot a hand above the sea: a bot that has watched the
-/// water come up forward leaves the bridge for the poop deck while the way aft is dry. A bot that
-/// stays prints "pending" and passes, as in C#.
+/// A bot that stays prints "pending" and passes, as in C#.
 #[test]
 fn a_bot_leaves_an_island_to_be_for_the_last_refuge() {
     let layout = deck::layout("steamer");
@@ -495,9 +468,7 @@ fn a_bot_leaves_an_island_to_be_for_the_last_refuge() {
     }
 
     if !reached {
-        // It made the poop deck only by chasing the seat it shoved off the bridge: alone, or
-        // with that seat held, it stays on the bridge, which rises with her trim and stands
-        // highest throughout. Measured (#275).
+        // It leaves only to chase the seat it shoved off; alone it stays on the bridge (#275).
         eprintln!(
             "pending: #275: the bot leaves the bridge only to chase; at {:?}",
             runner.seat().pos
@@ -508,9 +479,6 @@ fn a_bot_leaves_an_island_to_be_for_the_last_refuge() {
     assert!(reached, "it made the poop deck dry");
 }
 
-/// Settled half a metre, the cabins' floor a hand above the sea: a bot in a starboard cabin climbs
-/// out to its target on the bridge by corridor, aft stair and boat deck stairs, never turning
-/// back down a stair it came up nor stalling at the foot of the next.
 #[test]
 fn a_bot_climbing_out_from_below_decks_never_turns_back_on_a_stair() {
     let layout = deck::layout("steamer");
@@ -525,7 +493,7 @@ fn a_bot_climbing_out_from_below_decks_never_turns_back_on_a_stair() {
     let mut runner = BotMatch::new(sim, Arc::new(tier("normal")));
     let mut passed: Vec<i32> = Vec::new();
 
-    // The floor it first stood on off a stair in each zone it walked into, NaN until then.
+    // Per zone walked into, the floor it first stood on off a stair; NaN until then.
     let mut floors: Vec<f64> = Vec::new();
     let mut climbed = false;
     for _ in 0..40 * Ticks::RATE {
@@ -534,8 +502,7 @@ fn a_bot_climbing_out_from_below_decks_never_turns_back_on_a_stair() {
         let bot = runner.seat();
         let surfaces = runner.sim.surfaces.borrow();
 
-        // On a wall's top flush with the main deck it reads the zone below decks (#558): it
-        // walked into no zone there.
+        // On a wall's top flush with the main deck it reads the zone below decks (#558).
         let on_top = bot.surface >= surfaces.platform_count() && !surfaces.is_ramp(bot.surface);
         let zone = if on_top {
             WalkGraph::NONE
@@ -568,9 +535,7 @@ fn a_bot_climbing_out_from_below_decks_never_turns_back_on_a_stair() {
         runner.seat().pos
     );
 
-    // Down a stair it came up is back onto a floor lower than one it stood on. On the main deck
-    // its way forward may pass through a room there, the saloon, and out again: that is no
-    // stair. (Within 2 cm of this start, half its ways do on main: #567.)
+    // Through the saloon and out again on the main deck is no stair (#567).
     let mut highest = f64::NEG_INFINITY;
     let mut lower = Vec::new();
     for index in 0..passed.len() {
@@ -591,8 +556,6 @@ fn a_bot_climbing_out_from_below_decks_never_turns_back_on_a_stair() {
     );
 }
 
-/// A deck 30 × 20 m with a perch 4 m square on it, 2.2 m up, and a stair 1.4 m wide from the
-/// perch's forward edge down along +x to the deck at x = -1; spawns well clear of both.
 fn perched() -> ShipLayout {
     ShipLayout {
         freeboard: 3.0,
@@ -622,9 +585,6 @@ fn perched() -> ShipLayout {
     }
 }
 
-/// On an even keel, a bot on a perch goes at its target on the deck abaft the perch: down the
-/// stair, off its foot and back round past the stair to it. It never turns back up the stair at
-/// its first step off.
 #[test]
 fn a_bot_off_a_stairs_foot_does_not_turn_back_up_it() {
     let layout = perched();
@@ -650,9 +610,6 @@ fn a_bot_off_a_stairs_foot_does_not_turn_back_up_it() {
     assert!(nearest < 2.0, "it came at its target: {nearest}");
 }
 
-/// Settled half a metre, the ship not yet foundering: a bot that climbs out of the cabins stops
-/// climbing once up on the main deck, three metres out of the sea's reach, and goes after its
-/// target there instead of on up to the bridge.
 #[test]
 fn a_bot_out_of_the_seas_reach_stops_climbing() {
     let layout = deck::layout("steamer");
@@ -683,9 +640,7 @@ fn a_bot_out_of_the_seas_reach_stops_climbing() {
     );
 }
 
-/// On a dry, level ship the cabins' floor stands under a metre above the sea, and so does the
-/// way out of them: that is no way going under. A bot down there with its target on the main
-/// deck goes up after it, never climbing out for the bridge.
+/// The cabins stand under a metre above the sea, yet that is no way going under.
 #[test]
 fn a_bot_below_decks_on_a_dry_ship_does_not_climb_out() {
     let layout = deck::layout("steamer");
@@ -703,9 +658,7 @@ fn a_bot_below_decks_on_a_dry_ship_does_not_climb_out() {
     assert_eq!(runner.bot.brain.target, 1, "it went after its target");
 }
 
-/// In the alley between the hatch and the port stair up to the boat deck, its target on the
-/// bridge: a bot walks along the stair's side to its foot and up — beside a stair is not under
-/// it.
+/// Beside a stair is not under it.
 #[test]
 fn a_bot_beside_a_stair_walks_along_it_to_its_foot() {
     let layout = deck::layout("steamer");
@@ -732,9 +685,6 @@ fn a_bot_beside_a_stair_walks_along_it_to_its_foot() {
     }
 }
 
-/// Settled half a metre: a bot in a starboard cabin, its target in a port one, a third seat on the
-/// bridge. It climbs out once to the main deck, out of the sea's reach, and does not go back down
-/// after its target into rooms the sea is about to take.
 #[test]
 fn a_bot_that_climbed_out_does_not_go_back_down_after_its_target() {
     let layout = deck::layout("steamer");
@@ -763,8 +713,6 @@ fn a_bot_that_climbed_out_does_not_go_back_down_after_its_target() {
     assert!(!back_down, "it never went back down below decks");
 }
 
-/// On a dry, level ship the cabins stand out of the sea's reach: a bot on the main deck that
-/// hears its target in the cabin under it goes down after it and fights it there.
 #[test]
 fn on_a_dry_ship_a_bot_goes_below_decks_after_its_target() {
     let layout = deck::layout("steamer");
@@ -785,9 +733,7 @@ fn on_a_dry_ship_a_bot_goes_below_decks_after_its_target() {
     assert!(nearest < 1.5, "and came at it below decks: {nearest}");
 }
 
-/// Settled half a metre, a bot climbing out of a cabin is knocked off its feet before it is
-/// out: in the air it stands in no zone, which is not where it was making for — it climbs on,
-/// without ever letting go, until it is out of the sea's reach.
+/// In the air it stands in no zone, which is not where it was making for.
 #[test]
 fn a_bot_knocked_off_its_feet_climbing_out_climbs_on() {
     let layout = deck::layout("steamer");
@@ -828,9 +774,7 @@ fn a_bot_knocked_off_its_feet_climbing_out_climbs_on() {
     assert_eq!(let_go, 0, "ticks it was not climbing out on the way");
 }
 
-/// On a level ship, early on, a bot spars: its target three metres from the railing, it holds the
-/// shove that would send it at the rail, and throws the one that sends it along the deck, the
-/// railing clear of every way the sim may turn it — and with no spar margin it throws both.
+/// It holds the shove at the rail, throws the one along the deck; with no spar margin, both.
 #[test]
 fn on_a_level_ship_a_bot_spars() {
     for from_deg in [90.0, 0.0] {
@@ -851,9 +795,7 @@ fn on_a_level_ship_a_bot_spars() {
     }
 }
 
-/// Whether the normal bot, a gap behind its target three metres from the railing — coming from a
-/// bearing, 90 from inboard — throws a shove within a second, with a spar margin, so many seats
-/// in the match — any third well off down the deck — and so many seconds of it gone.
+/// Whether the normal bot behind a target 3 m off the railing shoves within a second.
 fn spar_shoves(spar: f64, from_deg: f64, seats: i32, live_s: f64) -> bool {
     let rules = deck::rules();
     let gap = (rules.body_radius * 2.0) + 0.3;
@@ -886,8 +828,7 @@ fn spar_shoves(spar: f64, from_deg: f64, seats: i32, live_s: f64) -> bool {
     pressed
 }
 
-/// A source's bot sees a sim go live, then so many seconds on — the clock moved, nobody moved:
-/// whether it shoved as it went live.
+/// Whether the bot shoved as the sim went live, the clock moved on, nobody moved.
 fn go_live_for(bot: &mut BotInputSource, sim: &mut MatchSim, live_s: f64) -> bool {
     observe(bot, sim);
     let pressed = shoves(bot, sim.state.tick);
@@ -895,17 +836,14 @@ fn go_live_for(bot: &mut BotInputSource, sim: &mut MatchSim, live_s: f64) -> boo
     pressed
 }
 
-/// Sparring, a bot answers a brace with a tap, never a charge — a charge sends a body over a
-/// railing from metres off; with no spar margin it charges it on its read.
+/// A charge sends a body over a railing from metres off; with no spar margin it charges.
 #[test]
 fn a_sparring_bot_does_not_charge_a_brace() {
     assert_eq!(longest_press(2.5, 3), 1, "sparring: a tap");
     assert!(longest_press(0.0, 3) > 1, "no spar margin: a charge, held");
 }
 
-/// The most ticks running the hard bot holds its shove against a bracing seat facing it, over a
-/// second, with a spar margin and so many seats in the match — any third well off down the
-/// deck.
+/// Most ticks running the hard bot holds its shove at a bracing seat, over a second.
 fn longest_press(spar: f64, seats: i32) -> i32 {
     let rules = deck::rules();
     let gap = (rules.body_radius * 2.0) + 0.3;
@@ -935,9 +873,7 @@ fn longest_press(spar: f64, seats: i32) -> i32 {
     held
 }
 
-/// Sparring, a bot that has held its shove at a cornered seat for spar_patience_s lets it be
-/// for spar_release_s (#776): it goes at another rather than standing over a seat that every
-/// shove would send at a railing.
+/// Held at a cornered seat for spar_patience_s, it lets it be for spar_release_s (#776).
 #[test]
 fn a_sparring_bot_lets_a_cornered_seat_be() {
     let mut profile = tier("normal");
@@ -954,7 +890,7 @@ fn a_sparring_bot_lets_a_cornered_seat_be() {
     });
     let mut sim = seeded(3, None, layout);
 
-    // The flat deck's after starboard corner, railed to starboard and, here, aft.
+    // The after starboard corner, railed to starboard and aft.
     sims::place(&mut sim, 0, Vec3::new(-13.2, 0.0, 2.2), 45.0);
     sims::place(&mut sim, 1, Vec3::new(-14.3, 0.0, 3.3), 0.0);
     sims::place(&mut sim, 2, Vec3::new(4.0, 0.0, -3.0), 0.0);

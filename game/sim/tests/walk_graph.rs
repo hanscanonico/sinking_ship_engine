@@ -1,6 +1,4 @@
-//! WalkGraphTests, from the Godot tests/unit/ai/test_walk_graph.gd: the bots' walk graph: rooms
-//! and open decks are zones, doorways and ramps the portals between them; flooded zones are never
-//! on a route, and a route crosses a wall only through a doorway.
+//! WalkGraphTests (Godot tests/unit/ai/test_walk_graph.gd).
 
 use crate::common;
 
@@ -74,8 +72,7 @@ fn ramp(area: Rect2, axis: RampAxis, start: f64, end: f64) -> ShipRamp {
     }
 }
 
-/// A ground deck with a high platform in the middle, reached two ways: up by the bow through one
-/// mid-height platform, or up by the stern through another.
+/// A high platform reached two ways: by the bow or by the stern, each through a mid-height one.
 fn two_way_layout() -> ShipLayout {
     ShipLayout {
         freeboard: 1.0,
@@ -97,7 +94,6 @@ fn two_way_layout() -> ShipLayout {
     }
 }
 
-/// Seat 0 of a two-seat match on a layout set at a point, seat 1 at another.
 fn two_seats(layout: &Arc<ShipLayout>, start: Vec3, other: Vec3) -> MatchSim {
     let mut sim = sims::sim(2, None, Some((**layout).clone()));
     sims::place(&mut sim, 0, start, 0.0);
@@ -130,8 +126,7 @@ fn path_from_main_deck_to_the_bridge() {
         "already there"
     );
 
-    // Walked in the sim, one steer point at a time from the foredeck, where nothing stands
-    // between it and the first ramp, the route gets a body there.
+    // From the foredeck, where nothing stands between it and the first ramp.
     let mut sim = two_seats(
         &layout,
         Vec3::new(10.5, 0.0, 3.0),
@@ -175,9 +170,7 @@ fn path_from_the_hold_to_the_poop_deck() {
         .count();
     assert_eq!(climbs, 1, "one stair up out of the lower deck");
 
-    // Walked in the sim, the steer points take a body out of the hold, up a stair and onto the
-    // main deck. (On deck, going round the deckhouse is local steering — a bot's, not the
-    // graph's.)
+    // Only to the main deck: going round the deckhouse is a bot's local steering, not the graph's.
     let main_deck = graph.borrow().deck_of(platform_named(&layout, "main deck"));
     let mut sim = two_seats(&layout, start, Vec3::new(-18.0, 1.2, 3.0));
     let (passed, _) = bots::walk(&mut sim, &graph, main_deck, 20.0);
@@ -191,9 +184,7 @@ fn path_from_the_hold_to_the_poop_deck() {
 
 #[test]
 fn a_way_out_of_the_stokehold_and_none_back_into_it_flooded() {
-    // The steamer's stokehold: a body under its galleries finds its way up to them, through a
-    // bulkhead's doorway and up on deck; once its floor is under, no route goes into it, though
-    // its galleries stay dry. Dry inside her, as before the hit.
+    // Dry inside her, as before the hit.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let step = step();
@@ -291,8 +282,6 @@ fn paths_cross_walls_only_through_doors() {
         if portal.ramp == WalkGraph::NONE {
             doorways += 1;
 
-            // A doorway is a gap at least a body wide, and nothing stands across the walk
-            // straight through its middle.
             assert!(portal.half_width * 2.0 >= rules.body_radius * 2.0);
             assert!(
                 !surfaces
@@ -308,9 +297,7 @@ fn paths_cross_walls_only_through_doors() {
 
     assert!(doorways > 0);
 
-    // Rooms sharing a wall and no doorway have no way between them: a lower deck cabin is entered
-    // from the corridor or up a scuttle from the shaft tunnel under it (#148), the aft port one
-    // also by the watertight door from the aft stores (ADR 0117), never through a wall.
+    // Cabins open on the corridor, a scuttle (#148) and the aft stores' door (ADR 0117), no wall.
     let cabins = [
         room(&layout, "aft port cabin"),
         room(&layout, "middle port cabin"),
@@ -343,8 +330,7 @@ fn paths_cross_walls_only_through_doors() {
         }
     }
 
-    // And a walk from the engine room to the saloon goes up the inner stair and through
-    // doorways — the straight line between them crosses walls and decks.
+    // The straight line from the engine room to the saloon crosses walls and decks.
     let engine_room = room(&layout, "engine room");
     let saloon = room(&layout, "saloon");
     let start = Vec3::new(-2.0, -2.6, -3.5).held();
@@ -361,9 +347,7 @@ fn paths_cross_walls_only_through_doors() {
     );
 }
 
-/// A body just short of the head of the steamer's port stair down from the boat deck, within its
-/// width but off its line, walks onto the stair closing on the line; one too far to the side to
-/// line up goes to the head's middle first.
+/// One too far to the side to line up goes to the head's middle first.
 #[test]
 fn a_body_at_a_stairs_head_within_its_width_walks_on_onto_it() {
     let layout = steamer();
@@ -410,8 +394,7 @@ fn path_avoids_a_ramp_whose_foot_is_under() {
     let poop_deck = platform_named(&layout, "poop deck");
     let (surfaces, graph) = graph_over(&layout);
 
-    // Down by the head far enough that the sea stands over the feet of the ramps up to the boat
-    // deck, while the middles of the main deck and the boat deck are dry.
+    // The sea over the feet of the ramps up to the boat deck; both decks' middles dry.
     let by_the_head = pose_of(&layout, rows(&[[0.0, 2.4, 8.0, 0.0]]));
     let main_zone = graph.borrow().deck_of(main_deck);
     let boat_zone = graph.borrow().deck_of(boat_deck);
@@ -456,9 +439,7 @@ fn path_avoids_a_ramp_whose_foot_is_under() {
     );
 }
 
-/// Down by the head the bridge stands highest, but a bot that saw the water rise faster under it
-/// and the decks forward than under the poop deck takes the poop deck for its refuge. Seen
-/// settling evenly, it keeps the highest ground.
+/// Down by the head the bridge stands highest, but the water rises faster under it than aft.
 #[test]
 fn the_refuge_is_marked_down_by_the_water_seen_rising() {
     let layout = steamer();
@@ -519,8 +500,7 @@ fn the_refuge_is_marked_down_by_the_water_seen_rising() {
     );
 }
 
-/// A deck with a perch either side, one height, each up its own stair: the deck leans to neither
-/// by more than its heel, so which perch it rises by is a coin a heel swinging across would flip.
+/// Two perches of one height: which is higher is a coin a heel swinging across would flip.
 fn two_perch_layout() -> ShipLayout {
     ShipLayout {
         freeboard: 3.0,
@@ -537,8 +517,7 @@ fn two_perch_layout() -> ShipLayout {
     }
 }
 
-/// A refuge once made for holds while the heel swings across by a little, and through a lurch
-/// however far: neither is the way she founders.
+/// A lurch however far is not the way she founders.
 #[test]
 fn a_refuge_holds_through_a_heel_swinging_across() {
     let layout = Arc::new(two_perch_layout());
@@ -613,8 +592,7 @@ fn path_avoids_flooded_platforms() {
     );
     let calm = pose_of(&layout, sinking::calm());
 
-    // Down by the head and level otherwise: the bow perch is under at its middle, the stern perch
-    // and the top are not.
+    // Down by the head: the bow perch is under at its middle, the stern perch and the top are not.
     let by_the_head = pose_of(&layout, rows(&[[0.0, 0.0, 10.0, 0.0]]));
     assert!(graph.borrow_mut().flooded(bow_perch, &by_the_head));
     assert!(!graph.borrow_mut().flooded(stern_perch, &by_the_head));
@@ -684,9 +662,7 @@ fn routes_never_end_on_a_deck_giving_way() {
 
 #[test]
 fn route_leads_out_from_under_a_stair() {
-    // Under the inner stair's head in the engine room, where bots used to stand pressing into
-    // it: the steer points take a body out to the stair's side, round to its foot, and up it
-    // into the deckhouse hall.
+    // Under the inner stair's head in the engine room, where bots used to stand pressing into it.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let start = Vec3::new(-0.7, -2.6, -2.0).held();
@@ -700,9 +676,7 @@ fn route_leads_out_from_under_a_stair() {
     assert_eq!(*passed.last().unwrap(), hall, "up in the deckhouse hall");
 }
 
-/// The cheapest way to every zone from a point, by the plainest Dijkstra there is — every zone
-/// looked at for the cheapest each round — over the same portals, rules and pose as the graph's
-/// own search.
+/// The plainest Dijkstra there is, over the same portals, rules and pose as the graph's search.
 fn reference_costs(
     graph: &Shared<WalkGraph>,
     surfaces: &Shared<Surfaces>,
@@ -765,9 +739,7 @@ fn reference_costs(
 
 #[test]
 fn detour_goes_round_through_the_deckhouse() {
-    // From the pocket forward of the deckhouse, the starboard strip lies behind the side of the
-    // stair up to the boat deck: the way round is in at the deckhouse's forward doorway and out at
-    // one on its starboard side — never back out the way it came.
+    // From the pocket forward of the deckhouse the starboard strip lies behind the stair's side.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let calm = pose_of(&layout, sinking::calm());
@@ -807,9 +779,6 @@ fn starts() -> [Vec3; 3] {
 
 #[test]
 fn one_search_finds_the_cheapest_routes_and_the_high_ground() {
-    // One search a think: from it, every route and the highest zone are what a search per
-    // question used to give, and its costs are a plain Dijkstra's — dry, and with the lower deck
-    // flooding.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let flooding = pose_of(&layout, rows(&[[0.0, layout.freeboard - 2.0, 4.0, 0.0]]));
@@ -849,9 +818,6 @@ fn one_search_finds_the_cheapest_routes_and_the_high_ground() {
 
 #[test]
 fn a_search_asked_lazily_answers_as_one_run_to_its_end() {
-    // The think asks a search a few zones' costs and ways, and which zones it reaches: asked in
-    // any order, settling only so far, it answers as one run to its end — and what it reaches is
-    // every zone that run gives a cost.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let flooding = pose_of(&layout, rows(&[[0.0, layout.freeboard - 2.0, 4.0, 0.0]]));
@@ -895,8 +861,6 @@ fn a_search_asked_lazily_answers_as_one_run_to_its_end() {
 
 #[test]
 fn flood_answers_are_worked_out_afresh_for_each_pose() {
-    // The graph keeps what a pose says of its zones for as long as it is asked about that pose:
-    // the next pose is never answered from the last one.
     let layout = Arc::new(two_way_layout());
     let (_surfaces, graph) = graph_over(&layout);
     let bow_perch = graph.borrow().deck_of(platform_named(&layout, "bow perch"));
@@ -919,9 +883,7 @@ fn flood_answers_are_worked_out_afresh_for_each_pose() {
 
 #[test]
 fn no_zones_meet_within_jump_height_so_bots_never_jump() {
-    // A hop would be a portal between two zones whose platforms meet at an edge too high to step
-    // and low enough to jump: the steamer has none — its hatch is a perch inside one zone — so
-    // the graph has no hop to offer, and bots never press jump.
+    // The steamer's hatch is a perch inside one zone, not a hop between two.
     let rules = deck::rules();
     let layout = steamer();
     let (_surfaces, graph) = graph_over(&layout);
@@ -969,8 +931,7 @@ fn no_zones_meet_within_jump_height_so_bots_never_jump() {
     }
 }
 
-/// The steamer with a roof a metre over the floor of her aft port cabin, aft of x −10.4, the
-/// cabin marked a crawl space — test data, no ship has one yet.
+/// Test data: no ship has a crawl space yet.
 fn crawl_cabin_layout() -> ShipLayout {
     let mut layout = deck::layout("steamer");
     layout
@@ -983,9 +944,6 @@ fn crawl_cabin_layout() -> ShipLayout {
 
 #[test]
 fn a_way_out_of_a_crawl_space_to_the_main_deck_and_none_into_it_flooded() {
-    // A body crawling under the cabin's roof finds its way out of the cabin, crawling then
-    // walking, and on up to the main deck — and walks it; once the cabin's floor is under, no
-    // route goes back into it.
     let layout = Arc::new(crawl_cabin_layout());
     let (surfaces, graph) = graph_over(&layout);
     let step = step();
@@ -1044,9 +1002,7 @@ fn a_way_out_of_a_crawl_space_to_the_main_deck_and_none_into_it_flooded() {
 
 #[test]
 fn a_crawl_space_is_costed_at_crawl_speed() {
-    // The flat deck with a room under a roof over x 0…4, open at both ends — test data. A body a
-    // metre in from its aft end is a metre's walk from the deck, or that metre at crawl_speed when
-    // the room is a crawl space: walk_speed / crawl_speed metres walked.
+    // A metre in, crawled: walk_speed / crawl_speed metres walked.
     let rules = deck::rules();
     for crawl_space in [false, true] {
         let mut layout = deck::layout("flat_deck");
@@ -1081,7 +1037,6 @@ fn a_crawl_space_is_costed_at_crawl_speed() {
     }
 }
 
-/// A pose with every watertight door of a layout shut, and given way when asked.
 fn shut_every(layout: &ShipLayout, pose: &mut Arc<ShipPose>, given_way: bool) {
     let pose = Arc::make_mut(pose);
     for door in &layout.structure.as_ref().unwrap().openings {
@@ -1115,9 +1070,7 @@ fn honour(surfaces: &Shared<Surfaces>, pose: &Arc<ShipPose>) {
 
 #[test]
 fn a_wade_goes_through_water_but_never_a_shut_door_or_a_flooded_zone() {
-    // The wade out (BotRefuge) goes through doorways and stair feet under water, never through a
-    // shut watertight door nor into a flooded zone. Dry, it finds what the walk finds; the engine
-    // room a hand under, it reaches past the water that stops the walk.
+    // The wade out, as BotRefuge asks it.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let start = Vec3::new(3.5, -2.6, 2.4).held();
@@ -1166,9 +1119,7 @@ fn a_wade_goes_through_water_but_never_a_shut_door_or_a_flooded_zone() {
 
 #[test]
 fn a_shut_door_given_way_lets_the_walk_through_again() {
-    // The shut doors a graph keeps from pose to pose are worked out again once one gives way
-    // (ShipPose.Opened): the walk goes through it as through an open one, though every door is
-    // still shut as far in the pose.
+    // Given way (ShipPose.Opened), though the pose still has every door shut.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let start = Vec3::new(3.5, -2.6, 2.4).held();
@@ -1202,9 +1153,6 @@ fn a_shut_door_given_way_lets_the_walk_through_again() {
 
 #[test]
 fn each_way_of_searching_keeps_its_own_closed_portals() {
-    // What a search may not go through is worked out once a pose for each way it may go —
-    // walking, wading, swimming: one way searched first changes no answer of another's, nor does a
-    // pose searched before.
     let layout = steamer();
     let mut scenario = sinking::scenario("steamer_open_sea");
     scenario.explicit_hit = Some(Arc::new(sinking::explicit_hit(
@@ -1254,9 +1202,7 @@ fn each_way_of_searching_keeps_its_own_closed_portals() {
     assert!(differ, "the ways part somewhere as she floods");
 }
 
-/// Test data: a cabin on the upper deck (0 m) opening forward onto a box flush with that deck in
-/// a hole; under the hole a stair from the lower deck (−2.5 m) up to the upper deck forward of
-/// it, under the box's middle, the box's footing.
+/// Test data: a cabin opening onto a box flush with its deck, footed on a stair under it.
 fn box_over_a_stair_layout() -> ShipLayout {
     ShipLayout {
         freeboard: 3.0,
@@ -1285,9 +1231,7 @@ fn box_over_a_stair_layout() -> ShipLayout {
 
 #[test]
 fn a_doorway_onto_a_box_top_standing_on_a_stair_reads_the_stairs_end() {
-    // A door's depth is found before any stair's ends (WalkDoors.FindDepths): the box top, whose
-    // footing is the stair, is no zone then. Once they are, a body on it is at the stair's end
-    // nearer its height, the upper deck forward, and the doorway leads there.
+    // A door's depth is found before any stair's ends (WalkDoors.FindDepths): the box is no zone.
     let layout = Arc::new(box_over_a_stair_layout());
     let surfaces = Shared::new(deck::surfaces(&layout));
     let top = Vec3::new(0.8, 0.0, 0.0).held();
@@ -1339,9 +1283,7 @@ fn on_stair(surfaces: &Shared<Surfaces>, stair: i32, x: f64, z: f64) -> Vec3 {
     at.with_y(surfaces.borrow().height_at(stair, at)).held()
 }
 
-/// A body on a stair within a step of its foot is on that floor: its route there sets out from
-/// where it stands, and its route back up takes the stair. Further up, down the stair first;
-/// within a step of its head, through the head, where its sides drop away.
+/// Further up, down the stair first; within a step of its head, through the head.
 #[test]
 fn a_body_on_a_stairs_foot_routes_from_the_floor_there() {
     let layout = Arc::new(two_way_layout());
@@ -1392,9 +1334,7 @@ fn a_body_on_a_stairs_foot_routes_from_the_floor_there() {
     }
 }
 
-/// A bot's last leg down a stair is behind it within a step of the foot (BotStair.Through), and
-/// it goes straight for its goal; its last leg up is not, within a step of the head, where the
-/// sides drop away, and it goes on through the head.
+/// BotStair.Through; up, it goes on through the head, where the sides drop away.
 #[test]
 fn a_bots_last_leg_down_a_stair_is_through_within_a_step_of_its_foot() {
     let layout = Arc::new(two_way_layout());
@@ -1439,9 +1379,7 @@ fn a_bots_last_leg_down_a_stair_is_through_within_a_step_of_its_foot() {
 
 #[test]
 fn a_sliding_door_forgets_only_what_it_can_change() {
-    // A door sliding forgets only the shut answers of the portals its leaf may stand across
-    // (WalkDoorLeaves, #636): over doors shutting at their own paces, one giving way and then not,
-    // every portal answers as Surfaces.Blocked does asked afresh.
+    // WalkDoorLeaves (#636): every portal answers as Surfaces.Blocked does asked afresh.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let doors: Vec<String> = layout

@@ -1,6 +1,4 @@
-//! What moves as she sinks, so is drawn apart from her body mesh, by index in her layout: decks
-//! the schedule collapses (hidden as each collapses) and blockers a funnel stands on
-//! (`FallenFunnels::stands_on`, drawn under its funnel's node). The same at every tick.
+//! What moves as she sinks, drawn apart from her body mesh: collapsing decks, funnels' blockers.
 
 use sim::fallen_funnels::FallenFunnels;
 use sim::ship_blocker::BlockerShape;
@@ -12,13 +10,10 @@ use std::collections::{BTreeMap, HashSet};
 
 #[derive(Clone, Debug, Default)]
 pub struct DrawnApart {
-    /// Her platforms drawn apart, by index.
     pub platforms: HashSet<usize>,
-    /// Her blockers drawn apart, by index.
     pub blockers: HashSet<usize>,
-    /// Per funnel blocker drawn apart, the funnel standing on it.
+    /// Funnel blocker's index to the funnel standing on it.
     pub funnels: BTreeMap<usize, ShipFitting>,
-    /// Per deck drawn apart, its collapse as the schedule has it.
     pub collapses: BTreeMap<usize, Scheduled>,
 }
 

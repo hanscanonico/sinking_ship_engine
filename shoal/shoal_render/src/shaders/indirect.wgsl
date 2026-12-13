@@ -1,6 +1,4 @@
-// The indirect light as the lit pass takes it (ADR 0036): GTAO's visibility and bent normal, the
-// screen's reflections and bounced light (half size, brought up to the pixel by depth), the
-// contact shadows, and the room probe's irradiance.
+// The indirect light as the lit pass takes it: GTAO, SSR, SSGI, contact, probe (ADR 0036).
 
 #import common
 #import probe
@@ -11,34 +9,29 @@
 @group(0) @binding(18) var ssgi_tex: texture_2d<f32>;
 @group(0) @binding(19) var contact_tex: texture_2d<f32>;
 struct ProbeShU {
-    // The room probe's irradiance as nine RGB spherical harmonics (sh_irradiance's basis).
+    // Nine RGB spherical harmonics, sh_irradiance's basis.
     c: array<vec4<f32>, 9>,
 };
 @group(0) @binding(21) var<uniform> probe_sh: ProbeShU;
 
-// How far apart in depth, as a share of the pixel's, a half-size texel may lie and still be
-// brought up to it.
+// Depth gap, as a share of the pixel's, past which a half-size texel is not brought up to it.
 const UPSAMPLE_DEPTH: f32 = 0.05;
-// How far the normal ambient light is looked up along leans from the shading normal toward
-// GTAO's bent normal (its mean unoccluded direction).
+// How far the ambient lookup leans from the shading normal toward GTAO's bent normal.
 const BENT_NORMAL_SHARE: f32 = 0.6;
-// How much of the specular occlusion the bent cone gives is taken.
 const SPECULAR_OCCLUSION: f32 = 1.0;
 
 struct Indirect {
-    // GTAO's visibility, 1 none occluded.
+    // 1 none occluded.
     ao: f32,
-    // The direction the ambient light is looked up along (world).
     bent: vec3<f32>,
-    // The reflection, premultiplied (rgb, pre-exposed by this frame), and how far to believe it.
+    // Premultiplied, pre-exposed rgb; a: how far to believe it.
     ssr: vec4<f32>,
-    // The mean light the bounce rays met (rgb, pre-exposed), and the share of them that met any.
+    // Mean light the bounce rays met (pre-exposed); a: the share of them that met any.
     gi: vec4<f32>,
-    // How much of the sun and of the picked lamp reach the pixel past what touches it.
+    // Sun's and picked lamp's light past what touches the pixel.
     contact: vec2<f32>,
 };
 
-// The screen's indirect light at a pixel (`frag`, its position) whose shading normal is `n`.
 fn screen_indirect(frag: vec2<f32>, n: vec3<f32>) -> Indirect {
     var o: Indirect;
     o.ao = 1.0;
@@ -59,8 +52,7 @@ fn screen_indirect(frag: vec2<f32>, n: vec3<f32>) -> Indirect {
     var ssr = vec4<f32>(0.0);
     var gi = vec4<f32>(0.0);
     var wsum = 0.0;
-    // The four half-size texels round the pixel, bilinear by where they were worked out (each at
-    // its full-size pixel 2q), and cut where their depth is not the pixel's.
+    // Bilinear from each texel's full-size pixel 2q, cut where its depth is not the pixel's.
     for (var k = 0; k < 4; k = k + 1) {
         let o2 = vec2<i32>(k & 1, k >> 1u);
         let q = min(base + o2, last);
@@ -88,8 +80,7 @@ fn screen_indirect(frag: vec2<f32>, n: vec3<f32>) -> Indirect {
     return o;
 }
 
-// Jimenez's multi-bounce fit: what visibility `v` leaves of the ambient light on a face of
-// albedo `a`, once the light its occluders send back is counted.
+// Jimenez's multi-bounce fit: visibility `v` on albedo `a`, the occluders' bounce counted.
 fn gtao_multi_bounce(v: f32, a: vec3<f32>) -> vec3<f32> {
     let x = vec3<f32>(v);
     let ca = 2.0404 * a - 0.3324;
@@ -98,8 +89,7 @@ fn gtao_multi_bounce(v: f32, a: vec3<f32>) -> vec3<f32> {
     return max(x, ((x * ca + cb) * x + cc) * x);
 }
 
-// The solid angle two caps of half angles acos(cos1) and acos(cos2), their axes acos(cos_b)
-// apart, share (HDRP's SphericalCapIntersectionSolidArea, a smooth fit between the limits).
+// Solid angle two caps share: HDRP's SphericalCapIntersectionSolidArea, a smooth fit.
 fn cap_overlap(cos1: f32, cos2: f32, cos_b: f32) -> f32 {
     let r1 = acos(clamp(cos1, -1.0, 1.0));
     let r2 = acos(clamp(cos2, -1.0, 1.0));
@@ -116,9 +106,7 @@ fn cap_overlap(cos1: f32, cos2: f32, cos_b: f32) -> f32 {
     return smoothstep(0.0, 1.0, x) * whole;
 }
 
-// Specular occlusion (Jimenez 2016): the share of the specular lobe's cone (round the mirror
-// direction, as wide as the roughness) inside the visibility cone GTAO leaves round the bent
-// normal (as wide as its visibility).
+// Jimenez 2016: the share of the specular cone inside GTAO's visibility cone round the bent normal.
 fn bent_specular_occlusion(v: vec3<f32>, bent: vec3<f32>, n: vec3<f32>, ao: f32, rough: f32) -> f32 {
     let cos_v = sqrt(clamp(1.0 - ao, 0.0, 1.0));
     let a = max(rough * rough, 0.01);
@@ -127,8 +115,7 @@ fn bent_specular_occlusion(v: vec3<f32>, bent: vec3<f32>, n: vec3<f32>, ao: f32,
     return clamp(cap_overlap(cos_v, cos_s, cos_b) / (2.0 * PI * (1.0 - cos_s)), 0.0, 1.0);
 }
 
-// The room probe's irradiance on a face of normal `n` at `world` (rgb), and how much of it to
-// take (a): its box's fade, as its reflection's; 0 with no probe or outside its box.
+// a: how much to take, its box's fade as its reflection's; 0 with no probe or outside its box.
 fn probe_irradiance(world: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
     if (probe.box_min.w < 0.5 || capturing()) {
         return vec4<f32>(0.0);
@@ -152,9 +139,7 @@ fn probe_irradiance(world: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(max(r, vec3<f32>(0.0)), clamp(edge / probe.capture.w, 0.0, 1.0));
 }
 
-// The ambient light a face sends the eye. Diffuse: the bounce rays' where they met something,
-// else the room's (`room`), the probe's or the sky's irradiance along the bent normal, by GTAO.
-// Specular: the screen's reflection, else `env` under the bent cone. `spec`: split-sum scale.
+// The screen's bounce and reflection where they met something, else irradiance and `env`.
 fn indirect_light(
     s: Indirect, world: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>,
     diffuse_col: vec3<f32>, env: vec3<f32>, spec: vec3<f32>, rough: f32, inside: bool, sky: f32,

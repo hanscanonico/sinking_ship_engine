@@ -1,5 +1,4 @@
-//! The brawl's tuning, authored in seconds, metres and degrees (Data/rules/brawl.json).
-//! Durations are converted to ticks once per match by Ticks; nothing here is read as a clock.
+//! Seconds, metres and degrees (Data/rules/brawl.json); Ticks turns durations to ticks per match.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
@@ -10,216 +9,168 @@ use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The brawl's tuning, authored in seconds, metres and degrees; the numbers live in Data/rules/brawl.json. Durations are converted to ticks once per match by Ticks; nothing here is read as a clock.
 #[derive(Clone, Debug)]
 pub struct BrawlRules {
     pub walk_speed: f64,
     pub ground_accel: f64,
     pub ground_friction: f64,
     pub body_radius: f64,
-    /// How much less room than its width a body takes where walls and railings press it from both
-    /// sides, in metres all told; through a gap narrower still it does not get. Set so a body 0.8 m
-    /// wide takes the Titanic's narrowest flights (0.75 m), as her crew did.
+    /// Room given up between walls, m all told: 0.8 m wide takes the Titanic's 0.75 m flights.
     pub body_give: f64,
-    /// A tick that moves a body further than fast_radii of its radius, any way, falls too, goes
-    /// fine (ADR 0110): cut into steps of at most fine_step of its radius, each meeting what holds it.
+    /// A tick moving a body more radii than this goes fine, in steps of fine_step (ADR 0110).
     pub fast_radii: f64,
     pub fine_step: f64,
     pub body_height: f64,
     pub gravity: f64,
-    /// How much of the speed two bodies meet at they part with, along the line between them, as bodies of one mass do (a fast body hitting another hands over part of its speed); 0 sends them on together, 1 bounces them apart as fast. 0…1.
+    /// Share of the closing speed two bodies part with, as of one mass: 0 together, 1 bounce.
     pub body_restitution: f64,
-    /// A staggered body running into one on its feet this fast or faster bowls it over, staggered
-    /// as by a shove and credited to whatever sent the first (est.). A walk never does.
+    /// A staggered body this fast bowls over one on its feet, credited to its sender (est.).
     pub body_impact_speed: f64,
     pub shove_windup: f64,
     pub shove_active: f64,
     pub shove_recovery: f64,
-    /// How far beyond the two bodies' edges a shove reaches, in metres.
+    /// Metres beyond the two bodies' edges.
     pub shove_reach: f64,
-    /// Half-angle of the cone a shove lands in.
+    /// Half-angle.
     pub shove_cone_deg: f64,
-    /// Half-angle of the cone facing snaps to a target in, at windup start.
+    /// Half-angle facing snaps to a target in, at windup start.
     pub autoaim_cone_deg: f64,
     pub knockback: f64,
-    /// Knockback on a body that is already staggered is multiplied by this.
     pub restagger_mult: f64,
-    /// The speed a shover rocks back at when its shove lands, once however many bodies it lands on.
+    /// Once per landed shove, however many bodies it lands on.
     pub recoil: f64,
     pub stagger: f64,
-    /// Seconds from a shove staggering a body within which another, once that stagger has run out, pushes it but does not stagger it again, nor take the shove it readies: backed into a corner, it gets a moment to shove back. More than stagger.
+    /// After a stagger ends, a shove within this pushes but never restaggers: time to shove back.
     pub stagger_guard: f64,
-    /// How long a landed quick shove freezes its shover and its target.
     pub hitstop: f64,
-    /// A full charge's hit-stop; a charge let go sooner stops between hitstop and this.
     pub hitstop_charged: f64,
-    /// The hit-stop of a shove a front brace takes the edge off: short, a clang.
     pub hitstop_braced: f64,
-    /// Friction while staggered, in m/s².
+    /// m/s².
     pub stagger_friction: f64,
-    /// How far beyond a body's and a prop's edges a Grab press reaches, in metres.
+    /// Metres beyond a body's and a prop's edges.
     pub grab_reach: f64,
-    /// Half-angle of the cone around its facing a Grab press takes a prop in.
     pub grab_cone_deg: f64,
-    /// The combined deck slope a body standing idle holds at; past it, the deck pulls.
     pub grip_angle_deg: f64,
-    /// Friction on an idle body sliding past the grip angle, in m/s².
+    /// m/s².
     pub slide_friction: f64,
-    /// Crossing a railing at this speed or faster tips a body over it.
     pub vault_speed: f64,
-    /// The upward speed a body tips over a railing with.
     pub vault_lift: f64,
-    /// How high a railing stands above its platform.
     pub railing_height: f64,
-    /// A face tilted further than this from level is no floor: between it and the angle where the face beside it becomes one, nobody walks.
+    /// Past it a face is no floor: up to where the face beside it becomes one, nobody walks.
     pub stand_limit_deg: f64,
-    /// In that band a brace holds its body where it is up to this tilt; anyone else slides into the corner (est.).
+    /// In that band a brace holds up to this tilt; anyone else slides into the corner (est.).
     pub brace_holds_to: f64,
-    /// Whether bodies scramble and catch holds at all (ADR 0106): off, the reference's rules, as
-    /// the Unity port's goldens play them; on in every match of ours.
+    /// ADR 0106: off is the reference's rules, as the Unity goldens play them; on in ours.
     pub scramble_and_hang: bool,
-    /// Scrambling (ADR 0106): past the stand limit and up to the brace's hold, a body holding Grab
-    /// goes the way it walks on hands and feet, at scramble_pace_low (m/s) by the stand limit
-    /// easing to scramble_pace_high by the hold, spending scramble_drain a second.
+    /// ADR 0106: m/s, from the stand limit to the brace's hold; drain a second.
     pub scramble_pace_low: f64,
     pub scramble_pace_high: f64,
     pub scramble_drain: f64,
-    /// Hanging (ADR 0106): a body falling, or sliding hang_slide (m/s) or faster, catches a railing
-    /// or open deck edge this far past its edge and over its head at a Grab press, goes hand over
-    /// hand at hang_speed (m/s) and spends hang_drain a second: run dry, it lets go.
+    /// ADR 0106: slide and speed in m/s, reach in m past the edge, drain a second.
     pub hang_slide: f64,
     pub hang_reach: f64,
     pub hang_speed: f64,
     pub hang_drain: f64,
-    /// A body hanging by a hold pulls itself up onto the deck once its stick is pressed at least
-    /// pull_up_press of the way, within pull_up_onto (a cosine) of the way onto it; both 0…1.
+    /// 0…1; pull_up_onto is a cosine.
     pub pull_up_press: f64,
     pub pull_up_onto: f64,
-    /// The share of its dry friction a sole keeps on a wet deck, 0…1: the grip angle and the stand limit hold in water as wet_angle has them (est. 0.6, wet over dry floors in slip-resistance testing, 0.5–0.7).
+    /// Dry friction kept wet, 0…1 (est. 0.6; slip-resistance testing, wet over dry 0.5–0.7).
     pub wet_grip: f64,
-    /// The most a body steps up or down without a ramp; a drop deeper than this is a fall.
     pub step_height: f64,
-    /// Seconds of stagger on landing, per metre fallen.
     pub fall_stagger_per_m: f64,
-    /// How high a jump lifts the feet above where it left the ground, in metres: onto a hatch, never over a railing — but for a seat whose bonus jumps higher (High jump, BonusKind.jump_height).
+    /// Onto a hatch, never over a railing, but for High jump (BonusKind.jump_height).
     pub jump_height: f64,
-    /// The share of ground_accel a jumper steers with in the air; 0…1.
+    /// Share of ground_accel, 0…1.
     pub air_control: f64,
-    /// Stamina a jump spends as it leaves the ground; a jump needs this much to start.
     pub jump_cost: f64,
-    /// How tall a body is in a crawl space — where the headroom over its floor is less than body_height — in metres; a floor with less headroom than this takes no body. Low enough for the steamer's double bottom, about a metre deep, to take a crawler.
+    /// Low enough for the steamer's double bottom, about a metre deep, to take a crawler.
     pub crawl_height: f64,
-    /// A crawler's pace, in m/s: on hands and knees, slower than a swimmer.
+    /// m/s: on hands and knees, slower than a swimmer.
     pub crawl_speed: f64,
-    /// The share of a shove's knockback a brace takes off, when the shove comes into its front arc and is not a full charge; 0…1.
+    /// 0…1, in the front arc, not off a full charge.
     pub brace_reduction: f64,
-    /// Half-angle of a brace's front arc, around its facing.
     pub brace_arc_deg: f64,
-    /// Stamina a brace spends per second.
+    /// Per second.
     pub brace_drain: f64,
-    /// Holding shove this long, from the press, turns it into a charge.
     pub charge_threshold: f64,
-    /// Held this long, from the press, a charge is full.
     pub charge_full: f64,
-    /// A full charge's knockback; a charge released sooner sends between knockback and this.
     pub charged_knockback: f64,
-    /// The most a charging body walks at, in m/s.
     pub charge_walk: f64,
-    /// Stamina a charged shove spends on release; a charge needs this much to start.
     pub charge_cost: f64,
     pub stamina_max: f64,
-    /// Stamina regained per second, once the regen delay has passed.
     pub stamina_regen: f64,
-    /// Seconds after spending before stamina starts to come back.
     pub stamina_regen_delay: f64,
-    /// How fast a swimmer moves, in m/s.
     pub swim_speed: f64,
-    /// How far under the sea a floating swimmer's feet hang: its eye rides just above.
     pub swim_depth: f64,
-    /// How hard the water slows a body that drops into it, in m/s²: a fall in dunks it under before it floats back up.
+    /// m/s²: a fall in dunks it under before it floats back up.
     pub dunk_drag: f64,
-    /// The deepest a fall dunks a body, in metres under where it meets the water, however high it fell from: the water takes at once any speed past what dunk_drag stops within this, as it does from a height. A fall from a low deck stops short of it.
+    /// Deepest a fall dunks, m under where it meets the water: speed past that is lost at once.
     pub dunk_depth: f64,
-    /// The speed the water floats a dunked body back up at, in m/s.
     pub float_speed: f64,
-    /// Water shallower than this over the feet is wading, not swimming.
     pub wade_depth: f64,
-    /// A swimmer finds its feet where the water over the bottom is shallower than this: below wade_depth, so that a body at the waterline does not flicker between the two.
+    /// Below wade_depth, so a body at the waterline does not flicker between the two.
     pub stand_depth: f64,
-    /// The fastest a body wades, in m/s: in a film of water over its floor.
     pub wade_speed: f64,
-    /// The fastest a body wades in water wade_depth deep, in m/s: the cap eases from wade_speed to this as the water over the floor deepens. At most wade_speed.
+    /// At wade_depth: the cap eases to it from wade_speed as the water deepens.
     pub wade_speed_deep: f64,
-    /// Moving water (Currents): an opening passing less than this, in m³ a second, moves nothing a body feels (est. 0.05).
+    /// m³/s (est. 0.05).
     pub current_least_flow: f64,
-    /// How far from an opening its current is felt, in metres (est. 8).
+    /// Metres (est. 8).
     pub current_reach: f64,
-    /// A current slower than this, in m/s, is none (est. 0.1).
+    /// m/s (est. 0.1).
     pub current_least: f64,
-    /// The share of the current a wader's walk is pushed by in water wade_depth deep, less in shallower; 0…1 (est. a half).
+    /// At wade_depth, less in shallower; 0…1 (est. a half).
     pub current_wade_share: f64,
-    /// The depth times the current's speed, in m²/s, that sweeps a wader off its feet into the water: the flood-safety limit for an adult (est. 0.6; Jonkman &amp; Penning-Rowsell 2008, RESCDAM 2000 0.64–1.26, Abt et al. 1989).
+    /// m²/s, adult flood-safety limit (est. 0.6; Jonkman & Penning-Rowsell 2008, RESCDAM 2000).
     pub topple_hv: f64,
-    /// Falling water (Falls): the push, in newtons, of a pour landing on a body that knocks it off its feet — about what makes a standing adult step (est. 350, from crowd-force and hose-reaction figures).
+    /// Newtons, about what makes a standing adult step (est. 350: crowd-force, hose reaction).
     pub pour_topple: f64,
-    /// Air going free (Falls): how long it blows, in seconds (est. 0.6); how far a swimmer is blown
-    /// clear, in metres (est. 3); how fast at the mouth, in m/s (est. 4); and the air, in m³ at the
-    /// atmosphere's pressure, that blows that hard, less blowing less (est. 50).
+    /// Seconds, m, m/s and m³ at atmospheric pressure (est. 0.6, 3, 4, 50).
     pub blast_time: f64,
     pub blast_reach: f64,
     pub blast_speed: f64,
     pub blast_full_air: f64,
-    /// Seconds a full breath holds with a swimmer's head under the water: the cold is the water's on its body, the breath the air it has not got — under a deck with no air over the water, or dunked by a dive or a pour.
+    /// Under a deck with no air over the water, or dunked by a dive or a pour.
     pub breath_meter: f64,
-    /// Seconds of breath regained per second with its head in the air.
     pub breath_regen: f64,
-    /// Seconds of swimming a full cold meter holds.
     pub cold_meter: f64,
-    /// Seconds of the cold meter regained per second out of the sea.
     pub cold_regen: f64,
-    /// The share of the open water's rate the cold meter drains at while a swimmer's head is in trapped air — a pocket under a ceiling, out of the open sea's wind and swell (est. a half: the 8 s meter lasts 16 s there). It never refills while swimming, so every match still ends.
+    /// Out of wind and swell (est. a half); never refills while swimming, so every match ends.
     pub pocket_cold_rate: f64,
-    /// The highest a ledge may stand above the sea for a swimmer to climb onto it.
     pub climb_reach: f64,
-    /// How long a climb out takes.
     pub climb_time: f64,
-    /// How fast a swimmer goes up a ladder, in m/s; a ladder's climb never takes less than climb_time.
+    /// m/s; never quicker than climb_time.
     pub ladder_speed: f64,
-    /// Seconds off the cold meter for a climber shoved back in.
     pub climb_penalty: f64,
-    /// A shove that lands this long or longer before its target goes into the sea is not credited with its going out.
+    /// A shove this long or longer before its target goes into the sea is not credited.
     pub credit_window: f64,
-    /// A brawler's mass in kilograms, what a crate's (ShipProp.mass) is weighed against.
+    /// Kilograms, what ShipProp.mass is weighed against.
     pub body_mass: f64,
-    /// A crate closing on a brawler this fast or faster staggers it and knocks it back; slower, it pushes it.
+    /// Slower, a crate pushes.
     pub crate_impact_speed: f64,
-    /// How much of the closing speed a crate and a brawler it staggers part with; 0…1. A push shares the speed, as with none.
+    /// 0…1. A push shares the speed, as with none.
     pub crate_restitution: f64,
-    /// The least a crate at crate_impact_speed or more sends a brawler at, in m/s: a laden crate bowls a body over as a shove does, however slow it came.
+    /// m/s at least: a laden crate bowls a body over as a shove does, however slow it came.
     pub crate_knockback: f64,
-    /// The share of a crate's knockback a brace takes off when the crate comes into its front arc; 0…1. Cargo is not a person: a braced body is still staggered.
+    /// 0…1. Cargo is not a person: a braced body is still staggered.
     pub crate_brace_reduction: f64,
-    /// The hits a railing span takes before it breaks and holds nothing.
     pub railing_hp: f64,
-    /// A crate crossing a railing span this fast or faster damages it by crate_damage.
     pub railing_break_speed: f64,
-    /// What a vault over a span takes off it.
     pub vault_damage: f64,
-    /// What a crate at railing_break_speed or more takes off a span.
     pub crate_damage: f64,
-    /// How deep a crate the water has lifted off its floor rides in it, in metres: it floats with its underside this far under its cell's water. Below every crate's height (MatchConfig).
+    /// Below every crate's height (MatchConfig).
     pub crate_draft: f64,
-    /// How deep the water over a cargo crate's underside stands as it lifts it off its floor, in metres (PropKind.lift): its own, not wade_depth, so how deep a body wades moves no crate.
+    /// Not wade_depth, so how deep a body wades moves no crate.
     pub crate_lift_depth: f64,
-    /// The share of its planar speed a floating crate keeps from tick to tick; 0…1, above 0. Near 1 the water drags little: a shove or a body's push sends one afloat farther than one standing.
+    /// Planar speed kept a tick, 0…1, above 0.
     pub crate_float_drag: f64,
-    /// The share of the deck-plane pull of gravity — the slope a heel and a trim make — that carries a floating crate toward her low side, as her water runs there: no grip angle holds it, and on an even keel there is none. 0…1, above 0.
+    /// Share of the heel's and trim's pull to her low side, 0…1, above 0: no grip angle holds it.
     pub crate_float_pull: f64,
-    /// How deep the water over a floating crate's floor may stand where nothing roofs it before the sea sweeps it away, in metres: more than crate_lift_depth, which lifts it.
+    /// More than crate_lift_depth.
     pub crate_adrift_depth: f64,
-    /// How far short of the depth that lifted it the water over a floating crate's floor must fall before it is set down again, in metres: one afloat where the water stands at that very depth stays afloat as the water wavers, rather than standing and lifting by turns. Less than crate_lift_depth.
+    /// Less than crate_lift_depth: one afloat stays so as the water wavers.
     pub crate_aground_slack: f64,
-    /// A falling funnel landing on a body (Hazards): the speed it sends it out of the strip it lands across, in m/s, and the seconds it is staggered — knocked down; no brace takes anything off a funnel.
+    /// A funnel landing on a body (Hazards): m/s, seconds; no brace takes anything off.
     pub struck_knockback: f64,
     pub struck_stagger: f64,
 }
@@ -346,18 +297,17 @@ impl Default for BrawlRules {
 impl BrawlRules {
     pub const RULES_PATH: &str = "rules/brawl.json";
 
-    /// The rules in the Data folder at a path.
     pub fn load_default(data_root: &str) -> Result<BrawlRules, DataError> {
         let value = DataFiles::new(data_root).file(Self::RULES_PATH)?;
         RulesLoaders::read_brawl_rules(&value, Self::RULES_PATH)
     }
 
-    /// A copy of the rules, for a match or a test to change without changing the loaded ones.
+    /// For a match or a test to change without changing the loaded ones.
     pub fn copy(&self) -> Arc<BrawlRules> {
         Arc::new(self.clone())
     }
 
-    /// The fastest these rules move anything across her deck — a walk, a vault, a shove's knockback, quick or charged, a crate's: what the online prediction takes another body or a crate to come at, at most (ContactWatch, R7). No bonus gives a speed as fast (BonusKind.Problems).
+    /// The most the online prediction takes a body or crate to come at (ContactWatch, R7).
     pub fn fastest_speed(&self) -> f64 {
         SimMath::max(
             SimMath::max(self.walk_speed, self.vault_speed),
@@ -368,12 +318,12 @@ impl BrawlRules {
         )
     }
 
-    /// Whether a deck tilted so pulls a body standing idle on it harder than slide_friction holds it back. A grip angle must be one where it does, or a body past it would hold all the same — theirs (Problems), and any a bonus gives (BonusKind.Problems).
+    /// A grip angle must be one that pulls, or a body past it would hold all the same.
     pub fn pulls_at(&self, slope_deg: f64) -> bool {
         self.idle_slide(slope_deg) > 0.0
     }
 
-    /// How fast a deck tilted so speeds up a body sliding idle on it, in m/s²: its pull less slide_friction (Movement), none where slide_friction holds it.
+    /// m/s²: the slope's pull less slide_friction, never below 0.
     pub fn idle_slide(&self, slope_deg: f64) -> f64 {
         SimMath::max(
             (self.gravity * SimMath::sin(SimMath::deg_to_rad(slope_deg))) - self.slide_friction,
@@ -381,8 +331,7 @@ impl BrawlRules {
         )
     }
 
-    /// The slope a body holding to an angle on a dry deck holds to with water so deep over its
-    /// floor: the angle's tangent times wet_grip, less the share of its weight the water carries.
+    /// The angle's tangent times wet_grip, less the share of its weight the water carries.
     pub fn wet_angle(&self, angle_deg: f64, depth: f64) -> f64 {
         if depth <= 0.0 {
             return angle_deg;
@@ -394,7 +343,7 @@ impl BrawlRules {
         ))
     }
 
-    /// How far over its feet a swimmer's head is reckoned, for whether it is in trapped air: halfway from the waterline it floats at, swim_depth, to the top of its head — of a body so tall, so a crawler's as much lower as it is (SwimDepthOf).
+    /// Over its feet, for trapped air: halfway from swim_depth to the top of its head.
     pub fn head_height(&self) -> f64 {
         self.head_height_height(self.body_height)
     }
@@ -403,7 +352,6 @@ impl BrawlRules {
         self.shrunk((self.swim_depth + self.body_height) * 0.5, height)
     }
 
-    /// How far under the water a swimmer so tall floats: swim_depth standing, and a crawler as low for its height — its head rides above the water in a space too low to stand in.
     pub fn swim_depth_of(&self) -> f64 {
         self.swim_depth_of_height(self.body_height)
     }
@@ -412,7 +360,6 @@ impl BrawlRules {
         self.shrunk(self.swim_depth, height)
     }
 
-    /// A length of a standing body's, for a body so tall: as much shorter as it is.
     fn shrunk(&self, length: f64, height: f64) -> f64 {
         if height >= self.body_height {
             return length;
@@ -421,12 +368,11 @@ impl BrawlRules {
         length * height / self.body_height
     }
 
-    /// How tall a body with its feet at a point is: crawl_height in a crawl space, where the headroom over its floor is less than body_height — crawling follows from where a body is, never from a button — and body_height anywhere else.
+    /// Crawling follows from where a body is, never from a button.
     pub fn height_at(&self, surfaces: &Surfaces, feet: Vec3) -> f64 {
         self.height_on(surfaces, feet, surfaces.landing(feet, Surfaces::NONE))
     }
 
-    /// HeightAt for a body whose landing — surfaces.Landing(feet) — is ground, found already: the same answer without asking for it twice.
     pub fn height_on(&self, surfaces: &Surfaces, feet: Vec3, ground: i32) -> f64 {
         if self.headroom_on(surfaces, feet, ground) < self.body_height {
             return self.crawl_height;
@@ -435,14 +381,11 @@ impl BrawlRules {
         self.body_height
     }
 
-    /// The headroom over a body with its feet at a point: from its floor (a blocker's top or a
-    /// crate's lid is none of its own) up to the lowest underside more than step_height over its
-    /// feet. Infinite with nothing over it, or nothing under.
+    /// From its floor (not a blocker's top) to the lowest underside over step_height; else infinite.
     pub fn headroom(&self, surfaces: &Surfaces, feet: Vec3) -> f64 {
         self.headroom_on(surfaces, feet, surfaces.landing(feet, Surfaces::NONE))
     }
 
-    /// Headroom for a body whose landing — surfaces.Landing(feet) — is ground, found already.
     pub fn headroom_on(&self, surfaces: &Surfaces, feet: Vec3, ground: i32) -> f64 {
         let mut ground = ground;
         if ground != Surfaces::NONE {
@@ -456,7 +399,6 @@ impl BrawlRules {
         surfaces.ceiling(feet, self.step_height) - surfaces.height_at(ground, feet)
     }
 
-    /// Every reason these numbers cannot run a match; empty when they can. The Godot game reads each field by its name; here each is written beside it.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         let positive = [
@@ -628,15 +570,13 @@ impl BrawlRules {
             );
         }
 
-        // A railing must hold a jumper, so a perch keeps its defence: only the seat that took
-        // High jump, by its kind's jump (BonusKind), gives that up.
+        // A railing holds a jumper so a perch keeps its defence; only High jump gives that up.
         must(
             self.jump_height >= self.railing_height,
             "jump_height must be below railing_height",
         );
 
-        // Compared in ticks, as the sim counts them: a threshold that rounds onto the windup
-        // would make every held tap a charge.
+        // In ticks: a threshold rounding onto the windup would make every held tap a charge.
         let threshold_ticks = Ticks::from_seconds(self.charge_threshold);
         must(
             threshold_ticks <= Ticks::from_seconds(self.shove_windup),
@@ -667,7 +607,6 @@ impl BrawlRules {
             "jump_cost must not exceed stamina_max",
         );
 
-        // A swimmer's head rides above the sea, and wading is shallower than swimming.
         must(
             self.swim_depth >= self.body_height,
             "swim_depth must be below body_height",

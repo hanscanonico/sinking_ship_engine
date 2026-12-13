@@ -1,10 +1,4 @@
-//! A room on a server as its players wait in it (the Unity game's RoomScreen, ADR 0120): its
-//! code, large, who is aboard seat by seat (host, "you", bots in the empty seats, watchers), its
-//! line, its match as chosen (the host's to change), and Start, Watch, Leave room.
-
-// The host's Start asks once per showing (a new roster or a refusal is the server's answer);
-// pressed while the match just ended still lingers, it is asked as the room opens. Every name
-// in it is another player's typing, shown as it is, never translated.
+//! A room on a server as its players wait in it (the Unity game's RoomScreen, ADR 0120).
 
 use net::RoomRoster;
 
@@ -12,87 +6,62 @@ use crate::language::Language;
 use crate::main_menu::MenuInput;
 use crate::room_text;
 
-/// A press on the room screen.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RoomInput {
-    /// Start the match (the host's).
     Start,
-    /// One of the match's choices changed, as on the offline menu (the host's).
     Choose(MenuInput),
-    /// Watch without a seat, or play.
+    /// True: watch without a seat.
     Watch(bool),
-    /// Leave the room.
     Leave,
 }
 
-/// How the session's room stands this frame, as the room screen reads it.
 #[derive(Clone, Copy, Debug)]
 pub struct RoomShown<'a> {
-    /// The room as its roster last came.
     pub roster: &'a RoomRoster,
-    /// Counts the rosters come: a new one is the server's answer.
+    /// Counts the rosters: a new one is the server's answer.
     pub serial: u64,
     /// A refusal heard in the room, in the language; "" for none.
     pub note: &'a str,
-    /// The player came back from the results of the match the room still shows as on.
+    /// Back from the results of the match the room still shows as on.
     pub just_ended: bool,
-    /// This player's next match has begun and is being made.
     pub beginning: bool,
-    /// When the roster came, and now, on the session's clock in milliseconds.
+    /// When the roster came, on the session's clock.
     pub heard_ms: i64,
-    /// See [`RoomShown::heard_ms`].
     pub now_ms: i64,
 }
 
-/// One line of the room's list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomRow {
     /// The seat's number, or "·" for a watcher.
     pub lead: String,
-    /// The player's name as typed, or "A bot takes this seat".
     pub name: String,
-    /// The row is this player's.
     pub you: bool,
-    /// The row is an empty seat's, a bot's to take.
     pub bot: bool,
-    /// Its tags: "gone · a bot plays", "host", "you", "watching", each with whether it is
-    /// drawn as the host's (gold).
+    /// Each with whether it is drawn as the host's (gold).
     pub tags: Vec<(String, bool)>,
 }
 
-/// What the room screen shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomModel {
-    /// "Your room".
     pub title: String,
-    /// The room's code, and what it is for.
     pub code: String,
-    /// See [`RoomModel::code`].
     pub code_hint: String,
-    /// What the room waits for (`room_text::status`).
     pub status: String,
-    /// A refusal heard in the room, "" for none.
     pub note: String,
-    /// "Aboard · n of m".
     pub aboard: String,
     /// Every seat, then every watcher.
     pub rows: Vec<RoomRow>,
-    /// Start's words ("Start", or "Starting…" once asked) and whether it may be pressed.
+    /// "Start", or "Starting…" once asked.
     pub start: String,
-    /// See [`RoomModel::start`].
     pub start_enabled: bool,
-    /// Whether this player watches, and whether that may change now.
     pub watching: bool,
-    /// See [`RoomModel::watching`].
     pub watch_enabled: bool,
-    /// The room's match as chosen, a line a choice (`room_text::choices`).
     pub choices: Vec<(String, String)>,
-    /// Whether this player may change them: a private room's host while it waits.
+    /// A private room's host while it waits.
     pub choosing: bool,
 }
 
-/// The room screen's own state: whether the host's Start has been asked, or waits for the
-/// room to open.
+/// Whether the host's Start has been asked, or waits for the room to open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RoomScreen {
     asked: bool,
@@ -102,13 +71,11 @@ pub struct RoomScreen {
 }
 
 impl RoomScreen {
-    /// A screen not shown yet.
     pub fn new() -> RoomScreen {
         RoomScreen::default()
     }
 
-    /// What the room shows this frame, and whether a Start queued while the last match ended
-    /// is to be asked now (the room has opened).
+    /// The model, and whether a Start queued while the last match ended is to be asked now.
     pub fn show(&mut self, shown: &RoomShown, lang: &Language) -> (RoomModel, bool) {
         let roster = shown.roster;
         let ended = shown.just_ended && roster.playing;
@@ -157,8 +124,7 @@ impl RoomScreen {
         (rows(model, roster, roster.choices.seats, lang), start_now)
     }
 
-    /// Start pressed: whether to ask the server now. Once per showing, the host's alone, never
-    /// while a match is on; while the one just ended still lingers it waits for the room to open.
+    /// Whether to ask now: once per showing; while the match just ended lingers, as the room opens.
     pub fn start(&mut self, roster: &RoomRoster, just_ended: bool) -> bool {
         if !roster.you_host() || self.asked {
             return false;
@@ -176,8 +142,6 @@ impl RoomScreen {
     }
 }
 
-/// The model with every seat of the match a line (the players in seat order, then the bots'),
-/// and after them a line for each who watches.
 fn rows(mut model: RoomModel, roster: &RoomRoster, seats: i32, lang: &Language) -> RoomModel {
     let seated = roster.seated();
     let players = seated.len().min(usize::try_from(seats).unwrap_or(0));

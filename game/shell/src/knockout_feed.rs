@@ -1,5 +1,4 @@
-//! Who went into the sea and which bonuses came aboard or were taken, top right under the dials.
-//! Fed every stepped tick's events, so a hitch never eats one and none is posted twice.
+//! The feed of who went out and which bonuses came; fed every stepped tick's events, none twice.
 
 use sim::bonus_kind::BonusKind;
 use sim::match_sim::MatchSim;
@@ -12,47 +11,41 @@ use sim::surfaces::Surfaces;
 use crate::feed_text;
 use crate::hud_text::Words;
 
-/// The most lines standing at once: a newer one pushes the oldest off.
+/// A newer line pushes the oldest off.
 pub const MAX_LINES: usize = 4;
 
-/// How long a line stands before it is gone, in seconds.
 pub const LINE_SECONDS: f32 = 5.0;
 
-/// The last part of a line's time it fades over, in seconds.
 pub const FADE_SECONDS: f32 = 1.0;
 
 /// How far toward white a bonus's line is written from its kind's mark.
 pub const INK_LIGHTER: f32 = 0.3;
 
-/// How near its surface, in metres, the feet of a seat out are for it to have gone out standing there.
+/// Metres: feet this near a surface went out standing on it.
 pub const STOOD: f64 = 0.02;
 
-/// A line of the feed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FeedLine {
-    /// What it says.
     pub text: String,
-    /// Its colour, linear RGBA; `None` for the feed's own.
+    /// Linear RGBA; `None` for the feed's own.
     pub ink: Option<[f32; 4]>,
-    /// How long it has stood, seconds.
+    /// Seconds.
     pub age: f32,
 }
 
 impl FeedLine {
-    /// How opaque it is: whole until its last second, fading to nothing.
     pub fn opacity(&self) -> f32 {
         ((LINE_SECONDS - self.age) / FADE_SECONDS).clamp(0.0, 1.0)
     }
 }
 
-/// The colour a line about a bonus kind is written in: its mark, lightened.
 pub fn ink(kind: &BonusKind) -> [f32; 4] {
     let mark = [kind.mark.x as f32, kind.mark.y as f32, kind.mark.z as f32];
     let lift = |c: f32| c + (1.0 - c) * INK_LIGHTER;
     [lift(mark[0]), lift(mark[1]), lift(mark[2]), 1.0]
 }
 
-/// A power whose line the feed inks in the colour of the kind that gives it.
+/// Its line is inked in the colour of the kind that gives it.
 #[derive(Clone, Copy)]
 enum Power {
     Tackle,
@@ -61,7 +54,6 @@ enum Power {
 }
 
 impl Power {
-    /// Whether a kind gives it.
     fn of(self, kind: &BonusKind) -> bool {
         match self {
             Power::Tackle => kind.gives_tackle(),
@@ -71,7 +63,6 @@ impl Power {
     }
 }
 
-/// The feed of a match.
 #[derive(Default)]
 pub struct KnockoutFeed {
     lines: Vec<FeedLine>,
@@ -82,7 +73,7 @@ pub struct KnockoutFeed {
 }
 
 impl KnockoutFeed {
-    /// Nothing posted, and nothing to post until [`KnockoutFeed::setup`].
+    /// Nothing to post until [`KnockoutFeed::setup`].
     pub fn new() -> KnockoutFeed {
         KnockoutFeed {
             own_seat: -1,
@@ -90,7 +81,7 @@ impl KnockoutFeed {
         }
     }
 
-    /// A new match: the own seat (the words' local seat) is said as "You"; -1 for a watcher, every seat named as the results do.
+    /// A watcher (-1) has every seat named as the results do.
     pub fn setup(&mut self, words: &Words, seats: i32) {
         let own = words.seats.local;
         let names = (0..seats)
@@ -99,7 +90,6 @@ impl KnockoutFeed {
         self.setup_named(names, own);
     }
 
-    /// A new match of named seats, the own one said as "You".
     pub fn setup_named(&mut self, names: Vec<String>, own_seat: i32) {
         self.names = names;
         self.own_seat = own_seat;
@@ -108,14 +98,12 @@ impl KnockoutFeed {
         self.clear();
     }
 
-    /// The lines standing, oldest first.
+    /// Oldest first.
     pub fn lines(&self) -> &[FeedLine] {
         &self.lines
     }
 
-    /// Posts a line for each seat going out in a tick's events, each bonus come or dropped, and
-    /// each bonus taken or knocked loose, tackle, kick or pull the own seat is in; without its sim,
-    /// no bonus come is posted and no seat is out aboard.
+    /// Without its sim, no bonus come is posted and no seat is out aboard.
     pub fn add(
         &mut self,
         words: &Words,
@@ -164,8 +152,7 @@ impl KnockoutFeed {
                     };
                     self.post(feed_text::came(lang, kind, named), Some(ink(kind)));
                 }
-                // Taken or knocked loose: only those the own seat is in, so two bots passing one
-                // bonus back and forth never fill the feed (ADR 0113).
+                // Only those the own seat is in: two bots trading a bonus never fill it (ADR 0113).
                 EventKind::BonusTaken => {
                     let Some(rules) = &bonus_rules else {
                         continue;
@@ -206,8 +193,7 @@ impl KnockoutFeed {
                         feed_text::dropped(lang, &self.names, event.seat, self.own_seat, kind);
                     self.post(text, Some(ink(kind)));
                 }
-                // The powers' lines (ADR 0109): only those the own seat is in, so a crowd's
-                // kicks and tackles never push its seats going out off the feed (ADR 0112).
+                // Only the own seat's: a crowd's kicks never push its seats out off it (ADR 0112).
                 EventKind::Tackled | EventKind::Kicked | EventKind::PulledIn => {
                     if self.own_seat < 0
                         || (event.seat != self.own_seat && event.target != self.own_seat)
@@ -257,7 +243,6 @@ impl KnockoutFeed {
         }
     }
 
-    /// Ages every line by a frame, dropping each once it has stood its time.
     pub fn tick(&mut self, seconds: f32) {
         for line in &mut self.lines {
             line.age += seconds;
@@ -265,7 +250,6 @@ impl KnockoutFeed {
         self.lines.retain(|line| line.age < LINE_SECONDS);
     }
 
-    /// Every line taken down.
     pub fn clear(&mut self) {
         self.lines.clear();
     }
@@ -281,9 +265,7 @@ impl KnockoutFeed {
         }
     }
 
-    /// Whether a seat out of the match lies inside one of her rooms or stands on one of her
-    /// decks the water came up to: the cold put it out aboard, never overboard (the Godot
-    /// game's SeatRoom.out_aboard).
+    /// Out in one of her rooms or on a deck the water reached: the cold, not the sea (SeatRoom).
     fn out_aboard(&mut self, sim: &MatchSim, snapshot: &Snapshot, seat: i32) -> bool {
         let Some(seats) = snapshot.get("seats") else {
             return false;

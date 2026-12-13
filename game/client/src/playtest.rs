@@ -1,6 +1,4 @@
-//! A match played by a script (`--drive`) or by a bot in the seat (`--autopilot`). A line a
-//! command (`;` parts them, `#` a comment), on the match's clock from its first tick (the
-//! wall's once it is over); on the wall's with `--menu`, and from a `--replay` shown:
+//! Script commands (`;` or a line apart, `#` comments), on the match's clock, else the wall's:
 //!
 //! | command | does |
 //! |---|---|
@@ -50,7 +48,6 @@ use sim::player_state::PlayerBody;
 use std::fmt::Write as _;
 use std::io::Write as _;
 
-/// A frame slower than this is an event of its own in the log.
 pub const SLOW_FRAME_MS: f64 = 50.0;
 /// Seconds of wall clock the run goes on for once the match has ended.
 pub const AFTER_OVER: f64 = 4.0;
@@ -69,55 +66,37 @@ enum Command {
     Every(f64),
     Free(bool),
     Cycle(i32),
-    /// A key tapped for a frame.
     Key(KeyCode),
-    /// A key held down (true) or let go.
     HoldKey(KeyCode, bool),
-    /// The pointer at a place, as fractions of the window across and down, and clicked.
+    /// Fractions of the window across and down.
     Click(f64, f64),
     Point(f64, f64),
-    /// The free eye put somewhere.
     Place(Place),
-    /// The button (or tab, or anything pressable) the UI last drew these words on, clicked.
     Press(String),
-    /// Every word the UI last drew, logged.
     Labels,
-    /// Onto the server: `quick`, `create` or `join CODE`.
+    /// `quick`, `create` or `join CODE`.
     Online(String),
-    /// The script held until the UI draws these words (or the seconds run out); the
-    /// commands after it wait as long as it did.
     Until(String, f64),
-    /// Random hands from now (a seed), or none (`None`).
     Chaos(Option<u64>),
-    /// Random presses and keys from a seed, or none.
     Monkey(Option<u64>),
-    /// The nearest dry seat on the same piece of her chased and shoved (true), or not.
     Fight(bool),
-    /// So many bonuses of a kind, by its name or number, given a seat (the local one if none).
     Give(String, i32, Option<i32>),
-    /// The free eye so many metres before a seat's chest, looking at it.
     Near(i32, f64),
-    /// The local seat's look turned to a seat, or (`None`) the way most others near stand.
     Face(Option<i32>),
     Quit,
-    /// The frames saved (`--record`) from now, into a folder of that name in its own (`""` its
-    /// own), or no longer (`None`).
+    /// A folder's name under `--record`'s (`""` itself), or no longer (`None`).
     Rec(Option<String>),
-    /// The free eye eased over so many seconds to a point, looking at another.
     Glide(f64, [f32; 3], [f32; 3]),
-    /// The free eye kept so far behind and above a seat, or let be (`None`).
     Track(Option<(i32, f64, f64)>),
     Pace(f64),
     Hud(bool),
     Fov(f64),
 }
 
-/// How wide either side of its way `face` counts others, in radians: about what the eye shows
-/// across. It looks as far as the Finder's rows show (`BonusRules::finder_seat_range`).
+/// Radians either side of the way `face` looks: about what the eye shows across.
 const FACE_CONE: f64 = 0.45;
 
-/// The yaw (as a seat's, in its frame) that holds the most of `others` (offsets from the seat,
-/// in its frame) within `range` metres and FACE_CONE of it, the nearer the better among equals.
+/// `others` are offsets in the seat's frame; ties go to the nearer.
 fn facing_most(others: &[sim::Vec3], range: f64) -> Option<f64> {
     let near: Vec<(f64, f64)> = others
         .iter()
@@ -139,8 +118,7 @@ fn facing_most(others: &[sim::Vec3], range: f64) -> Option<f64> {
         })
 }
 
-/// A kind of bonus by a script's name for it: its number, or its title any case with `_` for
-/// its spaces (`heavy_hands`, `Finder`).
+/// Its number, or its title any case with `_` for its spaces (`heavy_hands`, `Finder`).
 fn kind_named(kinds: &[std::sync::Arc<sim::bonus_kind::BonusKind>], name: &str) -> Option<i32> {
     if let Ok(at) = name.parse::<usize>() {
         return (at < kinds.len()).then_some(at as i32);
@@ -160,7 +138,6 @@ struct Step {
     command: Command,
 }
 
-/// A button's bit by its name.
 fn button(name: &str) -> Option<i32> {
     Some(match name {
         "shove" => InputFrame::SHOVE,
@@ -171,8 +148,6 @@ fn button(name: &str) -> Option<i32> {
     })
 }
 
-/// A key by its name: a letter or digit, `f1`…`f12`, `enter`, `escape`, `space`, `tab`,
-/// `backspace`, `up`, `down`, `left`, `right`.
 fn key_code(name: &str) -> Option<KeyCode> {
     use KeyCode::*;
     let name = name.to_ascii_lowercase();
@@ -207,7 +182,6 @@ fn key_code(name: &str) -> Option<KeyCode> {
     })
 }
 
-/// A script's steps in the order they run, or what is wrong with its line.
 fn parse(text: &str) -> Result<Vec<Step>, String> {
     let mut steps = Vec::new();
     let mut at = 0.0f64;
@@ -345,121 +319,98 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
 /// What the window is to do this frame for the playtest.
 #[derive(Default, Debug)]
 pub struct Asked {
-    /// Pictures of this frame to save.
     pub shots: Vec<String>,
-    /// The eye to fly free (`Some(true)`) or follow the seat (`Some(false)`).
     pub free: Option<bool>,
-    /// The free eye put somewhere ([`Place`]).
     pub place: Option<Place>,
-    /// Onto the server, as `online` asked.
     pub online: Option<String>,
     pub quit: bool,
-    /// The frames saved from now (`Some(true)`) or no longer.
     pub record: Option<Option<String>>,
-    /// The free eye eased over so many seconds to a point, looking at another.
     pub glide: Option<(f64, [f32; 3], [f32; 3])>,
-    /// Where the free eye tracking a seat would be this frame (eased there, never cut to).
+    /// Eased there, never cut to.
     pub tracked: Option<Place>,
     pub pace: Option<f64>,
     pub hud: Option<bool>,
-    /// The field of view, degrees.
+    /// Degrees.
     pub fov: Option<f64>,
 }
 
-/// Where `outside` and `camera` put the free eye.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Place {
     /// Off her quarter, the whole of her in view (`--outside`'s).
     Outside,
-    /// At a point, looking at another, in her space (metres; y up from her keel's line).
+    /// Eye and target in her space (metres; y up from her keel's line).
     At([f32; 3], [f32; 3]),
 }
 
-/// How the frame went, for the log.
 pub struct FrameNote<'a> {
     pub fps: f32,
     pub frame_ms: f64,
-    /// The exposure the renderer holds, EV100: asked only when a state is written (it waits
-    /// on the GPU).
+    /// EV100; asked only when a state is written, as it waits on the GPU.
     pub exposure: &'a dyn Fn() -> f32,
-    /// The UI's last frame's words, where each would be pressed (fractions of the window)
-    /// and whether anything is pressable there.
+    /// Words, where each would be pressed (fractions of the window), and whether pressable.
     pub labels: Vec<(String, (f64, f64), bool)>,
 }
 
 pub struct Playtest {
     steps: Vec<Step>,
     next: usize,
-    /// The seat is played by a bot; the script, if any, has only the eye and the log.
+    /// The script, if any, has only the eye and the log.
     pub autopilot: bool,
-    /// Ends the run at so many seconds of match.
+    /// Seconds of match.
     quit_after: Option<f64>,
     log: Box<dyn std::io::Write + Send>,
     every: f64,
     logged_at: f64,
     spin: f64,
-    /// The seat's facing as the match began, the script's looks are from.
+    /// The script's looks are from the seat's facing as the match began.
     facing0: Option<f64>,
-    /// What was last seen, for the events: the seat's body, the feed's lines, the banner, the
-    /// chips, the seats left.
     body: Option<PlayerBody>,
     feed: Vec<String>,
     banner: String,
     chips: Vec<String>,
     left: String,
-    /// When the match was over, and the script's clock then: from there it runs by the wall.
+    /// The script's clock then: from there it runs by the wall.
     over_at: Option<(std::time::Instant, f64)>,
     results_logged: bool,
-    /// The seat played's win told (ADR 0107): the match plays on after it.
+    /// The match plays on after the win is told (ADR 0107).
     won_logged: bool,
     last_tick: i32,
     frames: u64,
     slow: u64,
-    /// A shot is taken this frame.
     shot_taken: bool,
-    /// The seat looked through, last seen.
     eyes: i32,
-    /// The script runs from the menu, by the wall clock until a match is shown.
+    /// By the wall clock until a match is shown.
     menu: bool,
-    /// The script waits for the match shown, and runs by the wall clock from then (a replay
-    /// opened paused, `--replay`).
     wall_from_match: bool,
     started: std::time::Instant,
-    /// The script's clock last frame.
     clock: f64,
-    /// Keys held, keys tapped this frame, the pointer (fractions of the window) and a click
-    /// (where, and whether it went down this frame or lets go).
     held_keys: Vec<KeyCode>,
     taps: Vec<KeyCode>,
     pointer: Option<(f64, f64)>,
+    /// Whether it went down this frame (else it lets go).
     clicking: Option<((f64, f64), bool)>,
-    /// Random hands: the generator's state, and when they next change.
+    /// The generator's state, and when the hands next change.
     chaos: Option<(u64, f64)>,
-    /// The monkey's random state and when it next acts.
     monkey: Option<(u64, f64)>,
-    /// A key has been held (`hold_key`): from then on the keys, through the player's
-    /// bindings, drive the seat, as they do a player's.
+    /// From the first `hold_key`, the keys drive the seat through the player's bindings.
     keyed: bool,
-    /// Held by `until`: the words waited for, since when, for at most how long, and when the
-    /// script meant it to start (what follows is put back by how late they showed).
+    /// Words, since when, at most how long, and when the script meant it to start.
     until: Option<(String, f64, f64, f64)>,
-    /// Fighting: the seat chased last, and the clock the shove was last pressed at.
+    /// The seat chased last, and the clock the shove was last pressed at.
     fight: Option<(i32, f64)>,
-    /// The seat the free eye tracks, and how far behind and above it.
+    /// Seat, metres behind, metres above.
     track: Option<(i32, f64, f64)>,
 }
 
 impl Playtest {
-    /// The script held until the match is shown, then run by the wall clock from there: a
-    /// replay opened paused (`--replay`), whose match clock stands still.
+    /// A replay opened paused (`--replay`): its match clock stands still, so the wall's runs it.
     pub fn timed_from_match_shown(mut self) -> Playtest {
         self.menu = true;
         self.wall_from_match = true;
         self
     }
 
-    /// A playtest from the command line's script (a file's path, or the commands themselves),
-    /// logged to `log` (`-` the standard output).
+    /// `script` is a file's path or the commands themselves; `log` `-` is the standard output.
     pub fn new(
         script: Option<&str>,
         autopilot: bool,
@@ -546,9 +497,7 @@ impl Playtest {
         self.write(&line);
     }
 
-    /// The frame's turn: the commands due put into the seat's wish, the keys and the pointer
-    /// ([`Playtest::input`]), and the match's events logged. With `game` `None` (no match shown)
-    /// the script waits, but with `--menu`, where it runs by the wall clock throughout.
+    /// With no match shown the script waits, unless `--menu` runs it by the wall clock.
     pub fn frame(&mut self, game: Option<&Shown>, dt: f64, note: FrameNote<'_>) -> Asked {
         let mut asked = Asked::default();
         self.frames += 1;
@@ -568,8 +517,7 @@ impl Playtest {
         }
         let wall = since(self.started);
         let in_match = game.map(|g| f64::from(g.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK);
-        // From the menu the script keeps to the wall clock throughout (a pause stops the
-        // match's); else to the match's, and to the wall's past its end, where it stands.
+        // From the menu, the wall's (a pause stops the match's); past the match's end, the wall's.
         let clock = match (in_match, self.over_at) {
             _ if self.menu => wall,
             (Some(_), Some((at, from))) => from + since(at),
@@ -581,8 +529,7 @@ impl Playtest {
         let seconds = in_match.unwrap_or(clock);
         let me = game.and_then(|g| g.now.seats.get(g.local_seat.max(0) as usize).copied());
         if let Some(game) = game {
-            // The first frames draw her load: slow frames count once the match has run a
-            // second. The frame after a shot paid for saving it.
+            // The first second draws her load, and the frame after a shot paid for saving it.
             let shot_before = std::mem::take(&mut self.shot_taken);
             if note.frame_ms > SLOW_FRAME_MS && seconds > 1.0 && !shot_before {
                 self.slow += 1;
@@ -594,7 +541,6 @@ impl Playtest {
             let mut wish = game.wish();
             if self.autopilot {
                 if let Some(me) = me {
-                    // The eye eased round to the way the bot faces.
                     let off = wrap(me.facing - wish.yaw);
                     wish.yaw += off * (dt * 4.0).min(1.0);
                     wish.pitch = -0.12;
@@ -646,8 +592,7 @@ impl Playtest {
                 }
                 Command::Hold(bits) => seat(&mut |w| w.buttons |= bits),
                 Command::Release(bits) => seat(&mut |w| w.buttons &= !bits),
-                // The frame is taken as the commands before it left it: the rest wait for
-                // the next frame.
+                // Taken as the commands before it left the frame: the rest wait for the next.
                 Command::Shot(path) => {
                     asked.shots.push(path);
                     self.shot_taken = true;
@@ -939,7 +884,6 @@ impl Playtest {
                     wish.pitch = 0.0;
                     let near = distance < 1.6;
                     wish.stick = sim::Vec2::new(0.0, if distance > 0.9 { -1.0 } else { 0.0 });
-                    // The shove pressed afresh every half second while near.
                     let mut pressed_at = fight.1;
                     if near && clock - pressed_at > 0.5 {
                         wish.buttons |= InputFrame::SHOVE;
@@ -947,7 +891,6 @@ impl Playtest {
                     } else if clock - pressed_at > 0.15 {
                         wish.buttons &= !InputFrame::SHOVE;
                     }
-                    // Up a step or onto a deck above: a jump.
                     if them.feet.y - me.feet.y > 0.6 && distance < 4.0 {
                         wish.buttons |= InputFrame::JUMP;
                     } else {
@@ -991,14 +934,11 @@ impl Playtest {
         asked
     }
 
-    /// Whether the keys drive the seat: once the script has held one (`hold_key`). Until
-    /// then the seat is the script's commands' or the bot's alone.
     pub fn keyed(&self) -> bool {
         self.keyed
     }
 
-    /// The frame's input as the script has it: the window's own, with the keys the script
-    /// holds or taps and its pointer put in; `None` where the script touches neither.
+    /// The window's input with the script's keys and pointer put in; `None` if it has neither.
     pub fn input(&self, base: &shoal_app::Input, size: (u32, u32)) -> Option<shoal_app::Input> {
         if self.held_keys.is_empty() && self.taps.is_empty() && self.pointer.is_none() {
             return None;
@@ -1021,7 +961,6 @@ impl Playtest {
         Some(input)
     }
 
-    /// The match's events since the last frame.
     fn watch(&mut self, game: &Shown, seconds: f64) {
         let seat = game.local_seat.max(0) as usize;
         if let Some(me) = game.now.seats.get(seat) {
@@ -1096,7 +1035,6 @@ impl Playtest {
     }
 }
 
-/// The state as a log line.
 fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
     let seat = game.local_seat.max(0) as usize;
     let mut line = format!(
@@ -1120,12 +1058,12 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
             wish.yaw.to_degrees(),
             wish.pitch.to_degrees()
         );
-        // The bonuses it holds, by kind (empty for none): when its bands are on its chest.
+        // Bonuses held, by kind: when its bands are on its chest.
         let entries = sim::snapshot_field::field(&game.now.snapshot, "seats").as_records();
         if let Some(entry) = sim::match_state::MatchState::entry_of(entries, seat as i32) {
             let held = sim::snapshot_field::field(&entry, "bonuses").as_ints();
             let _ = write!(line, ",\"bonuses\":{held:?}");
-            // What its hands do on a steep face (ADR 0106): the hold it hangs by, a scramble.
+            // Its hands on a steep face (ADR 0106).
             let hang = sim::snapshot_field::field(&entry, "hang").as_i32();
             let scrambling = sim::snapshot_field::field(&entry, "scrambling").as_bool();
             let _ = write!(line, ",\"hang\":{hang},\"scrambling\":{scrambling}");
@@ -1166,9 +1104,7 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
     line
 }
 
-/// An angle into -π..π.
-/// Where `near` puts the free eye: `metres` before a seat's chest (lower swimming), a little
-/// over it, looking at it; in the world.
+/// In the world.
 fn near_seat(game: &Shown, seat: i32, metres: f64) -> Option<Place> {
     let s = game.now.seats.get(usize::try_from(seat).ok()?)?;
     if s.body == PlayerBody::Out {
@@ -1197,8 +1133,7 @@ fn near_seat(game: &Shown, seat: i32, metres: f64) -> Option<Place> {
     ))
 }
 
-/// A point given from where she floats now (her first piece's place across the sea, not her
-/// height, heading or heel), in the world.
+/// Moved by her first piece's place across the sea only, not her height, heading or heel.
 fn afloat(game: Option<&Shown>, p: [f32; 3]) -> [f32; 3] {
     let Some(game) = game else {
         return p;
@@ -1207,7 +1142,6 @@ fn afloat(game: Option<&Shown>, p: [f32; 3]) -> [f32; 3] {
     [p[0] + at.x as f32, p[1], p[2] + at.z as f32]
 }
 
-/// The free eye `back` metres behind a seat and `up` above its chest, looking just past it.
 fn behind_seat(game: &Shown, seat: i32, back: f64, up: f64) -> Option<Place> {
     let s = game.now.seats.get(usize::try_from(seat).ok()?)?;
     if s.body == PlayerBody::Out {
@@ -1231,7 +1165,7 @@ fn behind_seat(game: &Shown, seat: i32, back: f64, up: f64) -> Option<Place> {
     ))
 }
 
-/// Seconds from `then` to now, by the run's clock (a recorded run's frames', else the wall's).
+/// By the run's clock: a recorded run's frames', else the wall's.
 fn since(then: std::time::Instant) -> f64 {
     crate::record::now()
         .saturating_duration_since(then)
@@ -1243,7 +1177,6 @@ fn wrap(a: f64) -> f64 {
     (a + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI
 }
 
-/// A string as JSON.
 fn json(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -1262,7 +1195,7 @@ fn json(s: &str) -> String {
     out
 }
 
-/// The next of a xorshift64* sequence, 0…1: the same for the same seed.
+/// xorshift64*, 0…1.
 fn random(state: &mut u64) -> f64 {
     *state ^= *state >> 12;
     *state ^= *state << 25;
@@ -1270,8 +1203,7 @@ fn random(state: &mut u64) -> f64 {
     (state.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
 }
 
-/// What the monkey never presses, in any of the game's languages: quitting the game, and
-/// the window's mode (it would take the screen).
+/// Never quit, nor the window's mode (it would take the screen), in any of the languages.
 fn monkey_may_press(label: &str) -> bool {
     let label = label.to_lowercase();
     ![
@@ -1289,8 +1221,7 @@ fn monkey_may_press(label: &str) -> bool {
     .any(|no| label.contains(no))
 }
 
-/// Whether a label holds `words` from a word's start, any case: "reset" is in "Reset to
-/// defaults", "play" is not in "Replays".
+/// From a word's start, any case: "play" is not in "Replays".
 fn matches_words(label: &str, words: &str) -> bool {
     let label = label.to_lowercase();
     let want = words.trim().to_lowercase();
@@ -1303,8 +1234,7 @@ fn matches_words(label: &str, words: &str) -> bool {
         })
 }
 
-/// Where to press for `words` among the UI's labels: a pressable label of exactly those
-/// words (any case), else a pressable one holding them, else any label of them.
+/// A pressable label of exactly those words, else a pressable one holding them, else any.
 fn find_label(labels: &[(String, (f64, f64), bool)], words: &str) -> Option<(f64, f64)> {
     let want = words.trim().to_lowercase();
     let exact = |l: &&(String, (f64, f64), bool)| l.0.to_lowercase() == want;

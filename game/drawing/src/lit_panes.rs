@@ -1,6 +1,4 @@
-//! Her portholes and windows seen from outside, glowing warm as the cell behind them is lit,
-//! dimmed on emergency power, dark once water or the sea is over the lowest pane; the glow comes
-//! up as the day goes (`glow`), and by day shows the room dim behind the sky (`day_glow`).
+//! Her panes from outside: glowing as their cell is lit, dark once water is over the lowest.
 
 use crate::ship_lamps::{EMERGENCY_LUMENS, LUMENS};
 use crate::window_daylight::{DAY_NITS, THROUGH};
@@ -11,47 +9,41 @@ use sim::vec3::Vec3;
 
 pub use crate::port_fittings::{lit_key as key, LIT_PROUD as PROUD};
 
-/// What a lit pane's apart name begins with, the cell's number after it.
+/// An apart name's start, the cell's number after it.
 pub const PREFIX: &str = "lit panes of cell ";
 
-/// How bright a pane with a lit room behind it is, in nits, once the day has gone.
+/// Nits, once the day has gone.
 pub const NITS: f32 = 35.0;
 
-/// What the eye outside sees of a lit room through its glass: her lamps' light off the cream
-/// and timber it is lined with.
+/// Her lamps' light off the cream and timber a room is lined with.
 pub const LINING: GVec3 = GVec3::new(0.95, 0.88, 0.76);
 
-/// How bright the walls of a room are by day against the day through its panes.
+/// A room's walls by day, as a share of the day through its panes.
 pub(crate) const DAY_SHARE: f32 = 0.015;
 
-/// A change of the glow, in nits, small enough not to light the panes again for.
+/// Nits: a smaller change of the glow lights no pane again.
 const SETTLED: f32 = 0.1;
 
-/// Whether an apart name is a cell's lit panes, not a pane's broken look.
+/// Not a pane's broken look.
 pub fn is_lit(name: &str) -> bool {
     name.starts_with(PREFIX)
 }
 
-/// The cell of a lit panes' apart name.
 pub fn cell_of(name: &str) -> Option<i32> {
     name.strip_prefix(PREFIX)?.parse().ok()
 }
 
-/// How bright a lit room's panes glow, in nits, with the day through a pane so bright: NITS once
-/// the sun is down, none in the afternoon's full day.
+/// Nits: NITS once the sun is down, none in the afternoon's full day.
 pub fn glow(day_nits: f32) -> f32 {
     let day = (day_nits / (DAY_NITS * THROUGH)).clamp(0.0, 1.0);
     NITS * (1.0 - day)
 }
 
-/// How bright the walls of a room behind a pane are by the day alone, in nits.
 pub fn day_glow(day_nits: f32) -> f32 {
     DAY_SHARE * day_nits.max(0.0)
 }
 
-/// The light of the walls of a room behind a pane, in nits and its colour: its lamps' glow in
-/// their colour (`filament`, Shoal's `kelvin(KELVIN)`) off its lining, dimmed on her emergency
-/// power and none without power, over the day's off its lining; none where flooded.
+/// `filament` is Shoal's `kelvin(KELVIN)`.
 pub fn light(power: Power, flooded: bool, glow: f32, day: f32, filament: GVec3) -> GVec3 {
     if flooded {
         return GVec3::ZERO;
@@ -66,8 +58,6 @@ pub fn light(power: Power, flooded: bool, glow: f32, day: f32, filament: GVec3) 
     lamps + (LINING * day)
 }
 
-/// The power a cell's panes glow on under a pose: its lamps', and none once its water or the
-/// sea stands at its lowest pane.
 pub fn power_of(pose: &ShipPose, cell: i32, lowest: Vec3) -> Power {
     if flooded(pose, cell, lowest) {
         return Power::Dark;
@@ -80,13 +70,11 @@ pub fn power_of(pose: &ShipPose, cell: i32, lowest: Vec3) -> Power {
     }
 }
 
-/// Whether a cell's lowest pane is under the sea or under the cell's water.
 pub fn flooded(pose: &ShipPose, cell: i32, lowest: Vec3) -> bool {
     let height = pose.world_height(lowest);
     height <= 0.0 || ((cell as usize) < pose.levels.len() && pose.levels[cell as usize] >= height)
 }
 
-/// A group of lit panes as shown: whether it is drawn, and its glow.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shown {
     pub group: usize,
@@ -94,7 +82,6 @@ pub struct Shown {
     pub light: GVec3,
 }
 
-/// Her lit panes, cell by cell.
 pub struct LitPanes {
     cells: Vec<i32>,
     lowest: Vec<Vec3>,
@@ -104,7 +91,7 @@ pub struct LitPanes {
 }
 
 impl LitPanes {
-    /// Over the lit panes' groups, each a cell and its lowest pane (ship space), hidden till shown.
+    /// Each group a cell and its lowest pane (ship space), hidden till shown.
     pub fn new(groups: Vec<(i32, Vec3)>) -> LitPanes {
         let count = groups.len();
         let (cells, lowest) = groups.into_iter().unzip();
@@ -121,7 +108,6 @@ impl LitPanes {
         self.cells.len()
     }
 
-    /// How many are shown lit now.
     pub fn lit(&self) -> usize {
         self.shown
             .iter()
@@ -129,8 +115,7 @@ impl LitPanes {
             .count()
     }
 
-    /// Shows each cell's panes as the pose has the cell lit, as bright as the day lets them show,
-    /// over the day's own light in the room: the groups changed since last shown.
+    /// Only the groups changed since last shown.
     pub fn show(&mut self, pose: &ShipPose, day_nits: f32, filament: GVec3) -> Vec<Shown> {
         let glow = glow(day_nits);
         let day = day_glow(day_nits);
@@ -149,7 +134,7 @@ impl LitPanes {
                 power = Power::Dark;
             }
 
-            // Shown as: its power, or -2 where it is flooded.
+            // Its power, or -2 where it is flooded.
             let state = if flooded { -2 } else { power as i32 };
             if state == self.shown[index] && !again {
                 continue;

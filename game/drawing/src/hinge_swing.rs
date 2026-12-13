@@ -1,23 +1,17 @@
-//! What aboard her turns on a hinge as she moves (a door's leaf, a boat on its falls): a damped
-//! pendulum about an axis in her ship space, pulled by `her_motion`, held by its pins' friction,
-//! stopped by its stops. Fixed steps of the match's clock (STEP); far ones hang still (`hangs`).
+//! A door's leaf or a boat on its falls: a damped pendulum swung by `her_motion` in fixed steps.
 
 use glam::{Mat4, Quat, Vec3};
 
-/// The step it is swung by, in seconds of the match.
+/// Seconds of the match.
 pub const STEP: f32 = 1.0 / 120.0;
 
-/// The most steps a frame takes: a longer gap (a stall, a skip) hangs what swings still
-/// where its pull brings it (`Clock::advance`).
+/// A longer gap (a stall, a skip) hangs what swings still where its pull brings it.
 pub(crate) const MOST_STEPS: u32 = 60;
 
-/// How slow a swing coming off a stop, or turning under a pull its friction holds, stops dead,
-/// in radians a second.
+/// Rad/s under which a swing off a stop, or one its friction holds, stops dead.
 pub(crate) const STILL: f32 = 0.04;
 
-/// How a hinged thing swings: how fast the air and its pins damp a swing (per second), how hard
-/// a pull its pins' friction holds still (rad/s²), and the share of its speed it comes back off a
-/// stop with.
+/// Damping per second, friction in rad/s², bounce the share of speed kept off a stop.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Feel {
     pub damping: f32,
@@ -25,43 +19,35 @@ pub struct Feel {
     pub bounce: f32,
 }
 
-/// A door's leaf: stiff old pins, a dull knock against the wall.
 pub const DOOR: Feel = Feel {
     damping: 0.9,
     friction: 0.35,
     bounce: 0.3,
 };
 
-/// A boat on its falls: free to swing, damped by the air alone, and a soft knock against her
-/// side off its fenders.
 pub const BOAT: Feel = Feel {
     damping: 0.35,
     friction: 0.01,
     bounce: 0.15,
 };
 
-/// A thing on a hinge, in her ship space: the axis it turns about, its weight's middle as it
-/// was set down, how hard it is to turn, and how far either way it turns before it stops.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hinge {
-    /// A point of its axis, and the axis's way (a unit): a turn the right-handed way about it is
-    /// a positive angle.
+    /// A turn the right-handed way about the unit `axis` is a positive angle.
     pub pin: Vec3,
     pub axis: Vec3,
     /// From its axis to its weight's middle, square to the axis, as it was set down.
     pub arm: Vec3,
-    /// Its moment of inertia about its axis over its mass, in m².
+    /// Moment of inertia about its axis over its mass (m²).
     pub gyration: f32,
-    /// How far it turns from where it was set down before it stops, in radians: low ≤ 0 ≤ high.
+    /// Radians from where it was set down: low ≤ 0 ≤ high.
     pub low: f32,
     pub high: f32,
     pub feel: Feel,
 }
 
 impl Hinge {
-    /// A flat leaf hung by one edge on an axis through `pin`: `across` from the pin to its far
-    /// edge, square to the axis. Its weight's middle is halfway out, its gyration a third of its
-    /// width squared (a plate turned about its edge).
+    /// A plate turned about its edge: weight halfway out, gyration a third of its width squared.
     pub fn leaf(pin: Vec3, axis: Vec3, across: Vec3, low: f32, high: f32, feel: Feel) -> Hinge {
         Hinge {
             pin,
@@ -74,7 +60,6 @@ impl Hinge {
         }
     }
 
-    /// A weight hung so far out from its axis (`arm`, square to it), all of it there.
     pub(crate) fn pendulum(
         pin: Vec3,
         axis: Vec3,
@@ -94,25 +79,20 @@ impl Hinge {
         }
     }
 
-    /// The turn of so many radians about its axis.
     pub fn turn(&self, angle: f32) -> Quat {
         Quat::from_axis_angle(self.axis, angle)
     }
 
-    /// Its weight's middle turned so far, in her ship space.
     pub fn middle(&self, angle: f32) -> Vec3 {
         self.pin + self.turn(angle) * self.arm
     }
 
-    /// How fast a pull at its weight's middle (m/s², her ship space) turns it, turned so far,
-    /// rad/s²: the pull's lever about its axis over its inertia.
+    /// Rad/s² from a pull at its weight's middle (m/s²): the pull's lever over its inertia.
     pub fn pull(&self, angle: f32, felt: Vec3) -> f32 {
         self.axis.dot((self.turn(angle) * self.arm).cross(felt)) / self.gyration
     }
 
-    /// Where a pull would bring it to rest: turned till its weight's middle hangs the pull's
-    /// way about its axis, held by its stops; where it was set down when the pull lies along
-    /// its axis.
+    /// Where a pull brings it to rest, held by its stops; 0 when the pull lies along its axis.
     pub fn hangs(&self, felt: Vec3) -> f32 {
         let flat = felt - self.axis * self.axis.dot(felt);
         let out = self.arm.normalize_or_zero();
@@ -124,8 +104,7 @@ impl Hinge {
         if angle >= self.low && angle <= self.high {
             return angle;
         }
-        // Past its stops: it rests against the one nearer the way it is pulled, round the
-        // circle.
+        // Past its stops: it rests against the one nearer round the circle.
         let round = |from: f32| {
             let gap = (angle - from).rem_euclid(std::f32::consts::TAU);
             gap.min(std::f32::consts::TAU - gap)
@@ -137,7 +116,6 @@ impl Hinge {
         }
     }
 
-    /// Its place turned so far: a place set down (her ship space) turned about its axis.
     pub fn turned(&self, angle: f32) -> Mat4 {
         if angle == 0.0 {
             return Mat4::IDENTITY;
@@ -148,7 +126,6 @@ impl Hinge {
     }
 }
 
-/// How far a hinged thing is turned from where it was set down, and how fast it turns.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Swing {
     pub angle: f32,
@@ -156,7 +133,6 @@ pub struct Swing {
 }
 
 impl Swing {
-    /// Hung still where a pull brings it to rest.
     pub fn hanging(hinge: &Hinge, felt: Vec3) -> Swing {
         Swing {
             angle: hinge.hangs(felt),
@@ -164,9 +140,7 @@ impl Swing {
         }
     }
 
-    /// Hung still where it would rest under a pull (at its weight's middle, her ship space): where
-    /// it is if its pins hold it or it is against a stop, else where the pull brings it to rest,
-    /// so a slight list leaves an unswung leaf against its wall, as swinging it would.
+    /// Left where its pins or a stop hold it, so a slight list leaves a leaf as swinging would.
     pub fn settle(&mut self, hinge: &Hinge, felt: Vec3) {
         self.rate = 0.0;
         let pull = hinge.pull(self.angle, felt);
@@ -178,13 +152,10 @@ impl Swing {
         self.angle = hinge.hangs(felt);
     }
 
-    /// Whether it is still.
     pub fn still(&self) -> bool {
         self.rate == 0.0
     }
 
-    /// One STEP under what pulls it: `felt` asked what pulls at a point of her ship space (its
-    /// weight's middle).
     pub fn step(&mut self, hinge: &Hinge, felt: impl Fn(Vec3) -> Vec3) {
         let pull = hinge.pull(self.angle, felt(hinge.middle(self.angle)));
         let feel = hinge.feel;
@@ -196,7 +167,6 @@ impl Swing {
             }
         }
 
-        // Its pins' friction against the way it turns, or the way it is pulled from still.
         let way = if self.rate != 0.0 {
             self.rate.signum()
         } else {
@@ -223,18 +193,15 @@ impl Swing {
     }
 }
 
-/// The match's clock as what swings is stepped by: how many STEPs of it have been taken.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Clock {
     steps: Option<i64>,
 }
 
-/// What a clock's advance asks of what it swings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Advance {
-    /// Step it so many STEPs.
     Steps(u32),
-    /// Hang it still where its pull brings it: the clock started, went back or skipped ahead.
+    /// The clock started, went back or skipped ahead.
     Hang,
 }
 
@@ -243,12 +210,10 @@ impl Clock {
         Clock::default()
     }
 
-    /// The step a time of the match falls in.
     pub(crate) fn step_of(seconds: f64) -> i64 {
         (seconds / STEP as f64 + 1e-6).floor() as i64
     }
 
-    /// Brought on to a time of the match: the steps to take to it.
     pub fn advance(&mut self, seconds: f64) -> Advance {
         let to = Clock::step_of(seconds);
         let from = self.steps.replace(to);
@@ -260,8 +225,7 @@ impl Clock {
         }
     }
 
-    /// The time of the match of a step taken, counted back from where it stands: the one before
-    /// the last `back` steps.
+    /// The time of the step before the last `back` steps.
     pub fn seconds_back(&self, back: u32) -> f64 {
         (self.steps.unwrap_or(0) - back as i64) as f64 * STEP as f64
     }
@@ -273,14 +237,11 @@ mod tests {
 
     const G: f32 = crate::maths::GRAVITY;
 
-    /// A leaf a metre wide on an upright axis, its far edge out along +x, free to turn
-    /// a quarter turn either way.
     fn door(low: f32, high: f32) -> Hinge {
         Hinge::leaf(Vec3::ZERO, Vec3::Y, Vec3::X, low, high, DOOR)
     }
 
-    /// The world's gravity in her frame listed so far about her length (+x) and trimmed so far
-    /// about her beam (+z), degrees.
+    /// Heel about +x and trim about +z, in degrees.
     fn listed(heel: f32, trim: f32) -> Vec3 {
         let turn =
             Quat::from_rotation_z(trim.to_radians()) * Quat::from_rotation_x(heel.to_radians());
@@ -304,7 +265,6 @@ mod tests {
 
     #[test]
     fn a_pendulum_settles_to_her_heel() {
-        // A boat on falls 2 m long under an axis along her length.
         let hinge = Hinge::pendulum(Vec3::ZERO, Vec3::X, Vec3::NEG_Y * 2.0, -1.0, 1.0, BOAT);
         let mut swing = Swing::default();
         let felt = listed(12.0, 0.0);
@@ -362,8 +322,7 @@ mod tests {
 
     #[test]
     fn a_leaf_stops_against_its_frame_with_a_little_bounce() {
-        // Lying open along +x on a wall, the room to +z: a list toward the room swings it off
-        // the wall, the negative way, as far as it may come.
+        // Open along +x on a wall, the room to +z: a list toward the room swings it off, negative.
         let hinge = door(-0.25, 0.0);
         let mut swing = Swing::default();
         let felt = listed(8.0, 0.0);
@@ -394,7 +353,6 @@ mod tests {
     fn its_pins_hold_it_against_a_slight_pull() {
         let hinge = door(-0.3, 0.3);
         let mut swing = Swing::default();
-        // A list of half a degree across the leaf: too slight to turn it on its pins.
         swung(&hinge, &mut swing, listed(0.5, 0.0), 5.0);
         assert_eq!(swing, Swing::default());
         swung(&hinge, &mut swing, listed(4.0, 0.0), 5.0);

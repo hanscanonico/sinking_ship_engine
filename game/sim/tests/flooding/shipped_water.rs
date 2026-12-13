@@ -1,6 +1,4 @@
-//! Green water over an open well's edges (ShippedWater): none in a still sea until the edge is
-//! under, the weir's flow in a wave, freeing ports balancing it, loose water heeling her, and the
-//! sea she is struck in drawn once after the first hit's draws.
+//! Green water over an open well's edges (ShippedWater).
 
 use std::sync::Arc;
 
@@ -18,20 +16,18 @@ use sim::{SeedStreams, SimMath, Vec2, Vec3};
 
 const SEED: i64 = 27;
 
-/// A barge so broad the water in her well barely moves the sea up her. The well: 20 m along
-/// her, 10 m across, its deck 0.25 m under the sea and its edges 0.25 m over it; its freeing
-/// ports' area, in m².
+/// So broad the water in her well barely moves the sea up her.
 const BROAD: f64 = 1000.0;
 const WELL_LENGTH: f64 = 20.0;
 const WELL_BREADTH: f64 = 10.0;
 const WELL_DECK: f64 = -0.25;
 const WELL_EDGE: f64 = 0.25;
+/// The freeing ports' area, m².
 const PORTS: f64 = 16.0;
 
-/// Closed forms within this share.
 const SHARE: f64 = 1e-9;
 
-/// Long enough for her to come to rest, in physics seconds.
+/// Physics seconds.
 const SETTLE: f64 = 3600.0;
 
 fn within(actual: f64, expected: f64, by: f64, what: &str) {
@@ -43,8 +39,6 @@ fn within(actual: f64, expected: f64, by: f64, what: &str) {
 
 #[test]
 fn a_still_sea_ships_nothing_until_the_edge_is_under() {
-    // No waves: the well's edges stand 0.25 m over the sea and nothing comes over them,
-    // however long she floats — as before there was green water.
     let structure = Arc::new(barge_with_well(false));
     let mut damage = HitDamage::default();
     let still = stepped(
@@ -58,7 +52,6 @@ fn a_still_sea_ships_nothing_until_the_edge_is_under() {
     );
     assert_eq!(still.water[0], 0.0, "a still sea: the well stays dry");
 
-    // The same edges under a still sea 0.25 m over them: a weir into the dry well.
     let sea = flows();
     let mut shipped = ShippedWater::new(&structure, 0.0, &sea);
     shipped.begin(&Attitude::level(), 0.0);
@@ -77,7 +70,6 @@ fn a_still_sea_ships_nothing_until_the_edge_is_under() {
         "the edge 0.25 m under: discharge × 2L × √(2g) × 0.25^1.5",
     );
 
-    // A wave: the same dry edges now ship water.
     damage.wave_height = waves_reaching(0.5);
     let seaway = stepped(
         &mut SinkStepper::new(structure, Arc::new(damage), Arc::new(flows())),
@@ -92,9 +84,7 @@ fn a_still_sea_ships_nothing_until_the_edge_is_under() {
 
 #[test]
 fn a_wave_ships_the_weirs_depth_to_the_one_and_a_half_over_an_edge() {
-    // Crest 0.5 m over the still sea, edges 0.25 m over it: q = discharge × L × √(2g) × 0.25^1.5
-    // an edge; pitched, q = discharge × √(2g) × L (u0^2.5 − u1^2.5) / (2.5 (u0 − u1)). Water
-    // over the edge flows both ways, split halfway between the edge and the crest.
+    // Pitched, q = discharge × √(2g) × L (u0^2.5 − u1^2.5) / (2.5 (u0 − u1)) an edge.
     let sea = flows();
     let structure = barge_with_well(false);
     let mut shipped = ShippedWater::new(&structure, waves_reaching(0.5), &sea);
@@ -134,8 +124,7 @@ fn a_wave_ships_the_weirs_depth_to_the_one_and_a_half_over_an_edge() {
 
 #[test]
 fn freeing_ports_hold_the_well_where_shipping_equals_draining() {
-    // The crest ships discharge × 40 × √(2g) × 0.25^1.5 over both 20 m edges and the ports drain
-    // discharge × 16 × √(2g h): they balance at h = (40 / 16)² × 0.25³ = 0.0977 m, under the edges.
+    // 40 × √(2g) × 0.25^1.5 in, 16 × √(2g h) out: h = (40 / 16)² × 0.25³ = 0.0977 m.
     let expected = SimMath::pow(2.0 * WELL_LENGTH / PORTS, 2.0) * SimMath::pow(0.25, 3.0);
     let damage = HitDamage {
         wave_height: waves_reaching(0.5),
@@ -177,9 +166,7 @@ fn freeing_ports_hold_the_well_where_shipping_equals_draining() {
 
 #[test]
 fn water_on_a_wide_deck_heels_her_more_than_in_a_narrow_tank() {
-    // The same 40 m³, its centre at the same height, a ton on her starboard rail: loose on a
-    // deck across her whole 12 m beam it runs to the low side and heels her more than in a tank
-    // 2 m wide — its surface's l b³ / 12 the larger by far (R23).
+    // The same 40 m³ at the same height: the wide surface's l b³ / 12 the larger by far (R23).
     let mut heels = [0.0; 2];
     for (which, wide) in [true, false].into_iter().enumerate() {
         let mut barge = BoxBarge::new(40.0, 12.0, 10.0, 4.0, 3.0);
@@ -238,9 +225,6 @@ fn water_on_a_wide_deck_heels_her_more_than_in_a_narrow_tank() {
 
 #[test]
 fn the_sea_is_drawn_once_after_the_first_hits_draws() {
-    // The trawler's sea: drawn from her scenario's band right after the first hit's draws —
-    // gash, doors, openings — and the same however often the rule redraws; a client draws it
-    // again from the timeline's origin.
     let structure = Arc::new(structure("trawler"));
     let scenario = Arc::new(scenario("trawler_open_sea"));
     let sea = Arc::new(sea());
@@ -281,8 +265,6 @@ fn the_sea_is_drawn_once_after_the_first_hits_draws() {
         "and her sea"
     );
 
-    // An origin whose sea is not the one her stream draws is refused, as is one that leaves
-    // her sea out.
     let mut forged = origin.clone();
     forged[Origin::WaveHeight as usize] = (drawn + 0.25).to_bits() as i64;
     let cut = origin[..Origin::WaveHeight as usize].to_vec();
@@ -305,9 +287,7 @@ fn the_sea_is_drawn_once_after_the_first_hits_draws() {
 
 #[test]
 fn a_still_sea_draws_nothing() {
-    // The steamer's open sea declares no waves: the rule draws nothing for it, her timelines'
-    // origins end at the hit's width as they always did, and her bakes — the golden match's
-    // among them (test_determinism) — are byte for byte what they were.
+    // Her bakes, the golden match's among them (test_determinism), stay byte for byte.
     let still = Arc::new(scenario("steamer_open_sea"));
     assert!(!still.has_waves(), "a still sea");
     let mut stream = SeedStreams::derive(SEED, "sink");

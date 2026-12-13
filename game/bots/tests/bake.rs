@@ -1,10 +1,8 @@
-//! The game's host of the must-sink rule's bakes (`bots::bake`, ADR 0088) chooses the sinking
-//! the rule chooses in turn, to the byte, however many it bakes at once.
+//! `bots::bake` chooses the sinking chosen in turn, to the byte, however wide (ADR 0088).
 
 use sim::sinking::must_sink::MustSink;
 
-/// A match's sinking as chosen in turn (`None`) or with so many bakes at once: its counts and
-/// origin told, and its timeline's every byte.
+/// `width` None: chosen in turn.
 fn chosen(ship: &str, seed: u64, width: Option<usize>) -> (String, Vec<u8>) {
     let config = bots::config(ship, seed, 4);
     if let Some(width) = width {
@@ -51,9 +49,7 @@ fn bakes_side_by_side_choose_the_sinking_chosen_in_turn() {
     }
 }
 
-/// A host told to stop gives the rule up unchosen, and whoever asks her sinking next has it
-/// as chosen in turn; two hosts of one rule (the one ahead of Play, then the match's) bake
-/// it once, the second finding it chosen.
+/// Two hosts of one rule (ahead of Play, then the match's) bake it once.
 #[test]
 fn a_host_stopped_or_joined_by_another_leaves_the_sinking_chosen_in_turn() {
     use std::sync::atomic::AtomicBool;

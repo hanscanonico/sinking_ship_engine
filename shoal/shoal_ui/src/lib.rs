@@ -1,6 +1,4 @@
-//! Shoal's 2D UI: text, panels, images and menu widgets, built immediate-mode each frame and
-//! drawn over the tonemapped frame. Logical pixels, y down; colours sRGB with straight alpha,
-//! blended in linear light. Text is rasterised at its physical size into a glyph [`atlas`].
+//! Immediate-mode 2D UI over the tonemapped frame: logical pixels, y down, straight-alpha sRGB.
 //! ```ignore
 //! let mut fonts = Fonts::new();
 //! let serif = fonts.load("assets/fonts/playfair_display.ttf", Some(700.0))?;
@@ -38,7 +36,7 @@ pub use widgets::{
 
 pub use glam::Vec2;
 
-/// The `assets/fonts` folder: beside a shipped game's executable, else the repository's.
+/// Beside a shipped game's executable, else the repository's.
 pub fn fonts_dir() -> std::path::PathBuf {
     shoal_paths::find(
         "assets/fonts",

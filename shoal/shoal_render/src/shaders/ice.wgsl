@@ -1,6 +1,4 @@
-// Ice laid over a material (ADR 0031, 0049; `Ice` in lib.rs): snow, bare ice, blue creases, a
-// wet band, sparkle and light through it (after Barré-Brisebois and Bouchard, its path read off
-// the sun's shadow map). `mat`'s plate holds its strengths when its first is negative.
+// Ice over a material (ADR 0031, 0049); light through it after Barré-Brisebois and Bouchard.
 
 #import common
 #import material
@@ -9,38 +7,28 @@
 #import plating
 #import shadows
 
-// What a corner's curve rides on in its tangent's w (drawing's `ice_carving::CARRIER`), plus -1
-// (deep crease) to 1 (thin edge). pbr.wgsl's bitangent is scaled by that w: `ice_at` divides
-// it back out.
+// `ice_carving::CARRIER` in tangent w, ±1 crease to edge; pbr.wgsl scales the bitangent by w.
 const ICE_CARRIER: f32 = 2.0;
-// How much of the light each channel loses a metre through ice (linear rgb, per metre): red
-// first, so what comes through is cyan through a thin edge and blue through a thick one.
+// Per metre, red first: cyan through a thin edge, blue through a thick one.
 const ICE_EXTINCTION: vec3<f32> = vec3<f32>(1.6, 0.42, 0.22);
-// Bare glacial ice's albedo, and wet ice's at the sea (linear).
 const ICE_BARE: vec3<f32> = vec3<f32>(0.3, 0.55, 0.68);
 const ICE_WET_TINT: vec3<f32> = vec3<f32>(0.22, 0.44, 0.55);
-// Roughness: snow's, bare ice's (its streaks smoother), wet ice's, and a crease's.
 const ICE_SNOW_ROUGH: f32 = 0.82;
 const ICE_BARE_ROUGH: f32 = 0.32;
 const ICE_WET_ROUGH: f32 = 0.06;
 const ICE_CREASE_ROUGH: f32 = 0.45;
-// Light through it: how far the sun wraps past the terminator (of n.l) and the share let
-// through; the spread over faces turned from the sun; the gathering toward an eye looking at
-// the sun through it, how tight, and how far the normal bends its way out.
+// Light through it: wrap past n.l's terminator, back spread, gathering toward an eye sunward.
 const ICE_WRAP: f32 = 0.4;
 const ICE_WRAP_SHARE: f32 = 0.5;
 const ICE_BACK: f32 = 0.35;
 const ICE_FORWARD: f32 = 1.0;
 const ICE_GATHER: f32 = 6.0;
 const ICE_BEND: f32 = 0.4;
-// The thickness guessed where the shadow map cannot tell (metres): through a thick body and a
-// thin edge; and the share of the sky's light through it from its far side.
+// Metres, guessed where the shadow map cannot tell.
 const ICE_THICK: f32 = 2.0;
 const ICE_THIN: f32 = 0.25;
 const ICE_SKY_THROUGH: f32 = 0.4;
-// Sparkle: the flakes' cells (m), the share holding one, a flake's most lean (of its normal),
-// the half-vector cosines from which one starts to and fully catches the sun, and a caught
-// flake's brightness (F over its lobe's solid angle): about 1 % of the sun's light overall.
+// Cells in metres; the gain is F over the lobe's solid angle, about 1 % of the sun overall.
 const ICE_GLINT_CELL: f32 = 0.02;
 const ICE_GLINT_SHARE: f32 = 0.3;
 const ICE_GLINT_CELL_WIDE: f32 = 0.09;
@@ -49,7 +37,7 @@ const ICE_GLINT_FROM: f32 = 0.994;
 const ICE_GLINT_FULL: f32 = 0.9992;
 const ICE_GLINT_GAIN: f32 = 2.5;
 
-// Value noise with its gradient: (0..1, d/dx, d/dy), smooth between lattice points a unit apart.
+// (0..1, d/dx, d/dy).
 fn ice_noise(p: vec2<f32>) -> vec3<f32> {
     let c = floor(p);
     let f = p - c;
@@ -65,9 +53,7 @@ fn ice_noise(p: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(value, ds * vec2<f32>(b - a + k * s.y, d - a + k * s.x));
 }
 
-// A material's detail at a fragment: its ice, its plating, or nothing. `uv` as the vertex stage
-// passes it, `world` the fragment's place, `normal` its face's own in the world, `carrier` its
-// tangent's w.
+// Ice when `mat.plate.x` is negative, else plating.
 fn detail_at(uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, carrier: f32) -> Plated {
     // Derivatives before any branch.
     let fw = fwidth(uv);
@@ -77,17 +63,14 @@ fn detail_at(uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, carrier: f32) -
     return plating_at(uv, normal, carrier);
 }
 
-// One texel of the sun's shadow map: how far past the nearest surface toward the sun a point at
-// depth `z` lies, metres, in cascade `c`.
+// Metres past the nearest surface toward the sun.
 fn ice_path_tap(c: i32, px: vec2<i32>, z: f32) -> f32 {
     let size = vec2<i32>(textureDimensions(shadow_map));
     let d = textureLoad(shadow_map, clamp(px, vec2<i32>(0), size - 1), c, 0);
     return max(z - d, 0.0) * cascade_depth(c);
 }
 
-// How far the sun's light has run through what stands between `world` and the sun, metres: the
-// shadow map's nearest surface toward the sun, its four texels about the point blended, in the
-// cascade its distance along the view `view_z` falls in. Negative where no cascade holds it.
+// Metres the sun's light has run through to `world`; negative where no cascade holds it.
 fn ice_sun_path(world: vec3<f32>, view_z: f32) -> f32 {
     if (view_z > g.cascade_splits[3] || g.sun_color.w < 0.5) { return -1.0; }
     var c = 3;
@@ -108,9 +91,7 @@ fn ice_sun_path(world: vec3<f32>, view_z: f32) -> f32 {
     return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
 }
 
-// The sparkle of flakes in cells `cell` metres across at `p` (metres on the face), seen through
-// a pixel `foot` across: 0..1, how much of the pixel a flake turned to the half vector `h` fills.
-// `n` the face's normal, `t` and `b` across it.
+// How much of a pixel `foot` across a flake turned to the half vector `h` fills.
 fn ice_glint(p: vec2<f32>, foot: f32, cell: f32, n: vec3<f32>, t: vec3<f32>, b: vec3<f32>, h: vec3<f32>) -> f32 {
     let fade = 1.0 - smoothstep(0.3 * cell, cell, foot);
     if (fade <= 0.0) { return 0.0; }
@@ -122,7 +103,6 @@ fn ice_glint(p: vec2<f32>, foot: f32, cell: f32, n: vec3<f32>, t: vec3<f32>, b: 
     let r2 = plate_rand(c + vec2<i32>(523, -9001));
     let r3 = plate_rand(c + vec2<i32>(12007, 4421));
     let r4 = plate_rand(c + vec2<i32>(-6007, 33331));
-    // A flake in some cells, somewhere in its cell, its mirror leant any way.
     let middle = vec2<f32>(0.25) + 0.5 * vec2<f32>(r0, r1);
     let size = 0.22 + 0.1 * r2;
     let disc = (1.0 - smoothstep(0.6 * size, size, length(f - middle)))
@@ -146,20 +126,17 @@ fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier:
     let sparkle = mat.grime.w;
     let scale = max(abs(mat.uv_xform.xy), vec2<f32>(1e-6));
     let p = (uv - mat.uv_xform.zw) / scale;
-    // How many metres a pixel spans.
+    // Metres a pixel spans.
     let foot = max(max(fw.x / scale.x, fw.y / scale.y), 1e-6);
 
     let c = clamp(carrier - ICE_CARRIER, -1.0, 1.0);
     let crease = smoothstep(0.05, 0.8, -c);
     let edge = smoothstep(0.05, 0.8, c);
-    // Snow lies on what faces up, not down a crease; the rest is bare ice.
     let snow = snowy * smoothstep(0.3, 0.8, n.y) * (1.0 - 0.7 * crease);
-    // Wet up to `band` over the sea, its top edge ragged.
     let rag = plate_noise(p * 0.8) - 0.5;
     let wet = 1.0 - smoothstep(0.35 * band, band, world.y + 0.4 * band * rag);
 
-    // The snow's grain: bumps at three sizes, each faded out as a pixel outgrows it. A bump
-    // a·s·noise(p / s) leans the normal by a·noise'.
+    // Grain at three sizes, each faded as a pixel outgrows it; a·s·noise(p / s) leans by a·noise'.
     let g0 = ice_noise(p / (6.0 * grain) + vec2<f32>(3.1, 7.7));
     let g1 = ice_noise(p / grain);
     let g2 = ice_noise(p / (0.4 * grain) + vec2<f32>(17.0, 5.0));
@@ -170,8 +147,6 @@ fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier:
     let slope = ruffle * (0.2 * k0 * g0.yz + 0.15 * k1 * g1.yz + 0.12 * k2 * g2.yz);
     o.slope = vec2<f32>(slope.x, slope.y / max(abs(carrier), 1e-3));
 
-    // Its albedo: speckled snow; bare ice pale blue-cyan by `glaze`, streaked in its layers;
-    // wet ice darker and bluer at the sea by `wet`. Creases toward `deep` by `blue`.
     let speck = mix(0.5, g1.x, k1);
     let streak = plate_noise(p * vec2<f32>(0.35, 1.6));
     let snow_col = mat.base_color.rgb * (1.0 + 0.1 * (speck - 0.5));
@@ -180,8 +155,7 @@ fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier:
     albedo = mix(albedo, ICE_WET_TINT, wet * wet_dark);
     o.paint = vec4<f32>(albedo, 1.0);
     o.grime = clamp(blue * crease, 0.0, 1.0);
-    // Rough snow (rougher where its grain is too fine to draw), glossy bare ice, its streaks
-    // smoother, nearly a mirror where wet; creases in between.
+    // Snow rougher where its grain is too fine to draw.
     var rough = mix(ICE_BARE_ROUGH * (0.75 + 0.5 * streak), ICE_SNOW_ROUGH, snow);
     rough = mix(rough, ICE_CREASE_ROUGH, crease);
     rough = mix(rough, ICE_WET_ROUGH, wet) + 0.1 * ruffle * (1.0 - k1) * snow;
@@ -194,23 +168,18 @@ fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier:
     let nl = dot(n, l);
     let lit = g.sun_color.rgb * cloud_sun_shadow(world);
 
-    // How far the sun's light has come through it: off the shadow map, else a guess.
     let guess = mix(ICE_THICK, ICE_THIN, edge) * (1.0 + crease);
     let mapped = ice_sun_path(world, view_z);
     let path = select(guess, mapped, mapped >= 0.0);
     let came = exp(-ICE_EXTINCTION * path);
-    // Out of the faces turned from the sun: wrapped past the terminator, spread over the back,
-    // gathered toward an eye that looks at the sun through it.
     let wrap = ICE_WRAP_SHARE * (max((nl + ICE_WRAP) / (1.0 + ICE_WRAP), 0.0) - max(nl, 0.0));
     let back = ICE_BACK * clamp(-nl, 0.0, 1.0);
     let turned = 1.0 - smoothstep(-0.2, 0.2, nl);
     let gather = pow(clamp(dot(v, -normalize(l + ICE_BEND * n)), 0.0, 1.0), ICE_GATHER);
     let sun_through = came * lit * (wrap + back + ICE_FORWARD * gather * turned);
-    // The sky's light from its far side, through as much as is guessed.
     let sky_through = exp(-ICE_EXTINCTION * guess) * sh_irradiance(-n) * ICE_SKY_THROUGH;
     o.glow = through * (sun_through + sky_through) / PI * (1.0 - 0.6 * snow) * (1.0 - 0.5 * wet);
 
-    // Sparkle, two sizes of flake, on snow and bare ice over the wet.
     if (sparkle > 0.0 && nl > 0.0) {
         let h = normalize(v + l);
         let up = select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(n.y) > 0.9);

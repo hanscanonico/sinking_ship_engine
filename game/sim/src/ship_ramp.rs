@@ -1,12 +1,10 @@
-//! A standable rectangle whose height runs linearly along one axis: the stairs between two
-//! platforms. Seen from the side it is a solid wedge.
+//! Stairs: a rectangle whose height runs linearly along one axis, a solid wedge from the side.
 
 use crate::rect2::Rect2;
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// C# `ShipRamp.RampAxis`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RampAxis {
     #[default]
@@ -15,10 +13,8 @@ pub enum RampAxis {
 }
 
 impl RampAxis {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 2;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<RampAxis> {
         match value {
             0 => Some(RampAxis::X),
@@ -28,24 +24,19 @@ impl RampAxis {
     }
 }
 
-/// A standable rectangle whose height runs linearly along one axis: the stairs between two
-/// platforms. Seen from the side it is a solid wedge.
 #[derive(Clone, Debug)]
 pub struct ShipRamp {
-    /// The rectangle in the ship's x/z plane: position is its (x, z) minimum corner.
+    /// Position is its (x, z) minimum corner.
     pub area: Rect2,
-    /// The axis the height runs along.
     pub axis: RampAxis,
-    /// The height at the area's minimum along the axis.
+    /// At the area's minimum along the axis.
     pub start_height: f64,
-    /// The height at the area's maximum along the axis.
     pub end_height: f64,
-    /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it. No rule reads it.
+    /// Inside her lines: her hull is not lofted round it. No rule reads it.
     pub fitted: bool,
 }
 
 impl Default for ShipRamp {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ShipRamp {
             area: Default::default(),
@@ -63,7 +54,7 @@ impl ShipRamp {
         x >= self.area.position.x && x <= end.x && z >= self.area.position.y && z <= end.y
     }
 
-    /// The height above the ship-plane point (x, z), held at the end heights beyond the ends.
+    /// Held at the end heights beyond the ends.
     pub fn height_at(&self, x: f64, z: f64) -> f64 {
         let along_x = self.axis == RampAxis::X;
         let along = if along_x { x } else { z };
@@ -84,12 +75,12 @@ impl ShipRamp {
         )
     }
 
-    /// The lower of the two end heights: where the wedge stands.
+    /// Where the wedge stands.
     pub fn base(&self) -> f64 {
         SimMath::min(self.start_height, self.end_height)
     }
 
-    /// The two corners (x, z) of one end's edge: end 0 is the start, 1 the end.
+    /// End 0 is the start, 1 the end.
     pub fn end_edge(&self, end: i32) -> Vec<Vec2> {
         let low = self.area.position;
         let high = self.area.end();
@@ -102,7 +93,6 @@ impl ShipRamp {
         vec![Vec2::new(low.x, z), Vec2::new(high.x, z)]
     }
 
-    /// The middle of one end's edge, at that end's height.
     pub fn end_point(&self, end: i32) -> Vec3 {
         let edge = self.end_edge(end);
         let middle = (edge[0] + edge[1]) * 0.5;
@@ -114,7 +104,7 @@ impl ShipRamp {
         Vec3::new(middle.x, height, middle.y)
     }
 
-    /// A ramp as this one is, its own: what a piece of her cuts (Pieces.Cut).
+    /// What a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipRamp {
         self.clone()
     }

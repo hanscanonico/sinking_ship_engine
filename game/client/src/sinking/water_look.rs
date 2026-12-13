@@ -1,26 +1,22 @@
-//! Her water's looks inside (ADR 0028, 0055): the water her rooms hold, the sheet a pour falls
-//! in and the froth over both, and the flow a pour's corners carry for the water's shader. Kept
-//! apart from `water` so `examples/water_shots.rs` draws its water as the game does.
+//! Her inside water's looks (ADR 0028, 0055), apart so `examples/water_shots.rs` draws the same.
 
 use glam::{Vec3, Vec4};
 use shoal_render::{Flow, MaterialDesc, Surface, Water};
 
-/// Her water inside: the sea come in through her plating, murky North-Atlantic green-blue
-/// (`Water::MURKY`), its still face as smooth as Unity's (smoothness 0.96); where it flows,
-/// half covered in whitewater at `INNER_FOAM` m/s.
+/// m/s at which her flowing water is half whitewater.
 pub const INNER_FOAM: f32 = 3.0;
 pub const INNER_WATER: Water = Water {
     flow: Flow::Body { foam: INNER_FOAM },
     ..Water::MURKY
 };
+/// Unity's smoothness 0.96.
 pub const INNER_WATER_ROUGHNESS: f32 = 0.04;
-/// How bright her water glows under a pocket, in nits of the sea's light (Unity's
-/// InnerWaterPocket).
+/// Nits of the sea's light (Unity's InnerWaterPocket).
 pub const POCKET_GLOW: f32 = 1.5;
 
-/// A pour's falling sheet: her water `POUR_THICK` metres thick, half whitewater at `POUR_FOAM`
-/// m/s: a fall is streaked white down it as it gathers speed.
+/// Metres.
 pub const POUR_THICK: f32 = 0.05;
+/// m/s at which a fall is half whitewater.
 pub const POUR_FOAM: f32 = 2.5;
 pub const POUR_WATER: Water = Water {
     flow: Flow::Sheet {
@@ -30,12 +26,9 @@ pub const POUR_WATER: Water = Water {
     ..Water::MURKY
 };
 
-/// How fast froth spreads out from the middle of its patch, m/s: a pour's at its weakest and at
-/// its strongest.
+/// m/s out from the patch's middle: a pour's at its weakest and at its strongest.
 pub const FROTH_SPEED: [f32; 2] = [0.4, 1.6];
 
-/// A room's water, shallow or deep alike (how deep it is shows through it), glowing so much
-/// besides (under a pocket).
 pub fn sheet_look(emissive: Vec3) -> MaterialDesc {
     MaterialDesc {
         roughness: INNER_WATER_ROUGHNESS,
@@ -46,8 +39,6 @@ pub fn sheet_look(emissive: Vec3) -> MaterialDesc {
     }
 }
 
-/// Whitewater over her water, broken up and carried as it flows: a spreading front's lip, or a
-/// pour's froth where it lands, fading out short of its round (`round`).
 pub fn froth_look(round: bool) -> MaterialDesc {
     MaterialDesc {
         roughness: 0.9,
@@ -60,7 +51,6 @@ pub fn froth_look(round: bool) -> MaterialDesc {
     }
 }
 
-/// A pour's falling sheet.
 pub fn fall_look() -> MaterialDesc {
     MaterialDesc {
         roughness: INNER_WATER_ROUGHNESS,
@@ -70,8 +60,7 @@ pub fn fall_look() -> MaterialDesc {
     }
 }
 
-/// The flow down a fall at `down` of the way (0 its top, 1 its foot), its sheet placed along
-/// `right`, `up`, `forward`, scaled by `size` and thrown out by `thrown`: as fast as water falls.
+/// `down` 0 at the fall's top, 1 at its foot; as fast as water falls.
 pub fn fall_flow(
     down: f32,
     right: Vec3,
@@ -87,8 +76,7 @@ pub fn fall_flow(
     way.extend(speed)
 }
 
-/// The flow at a corner of a patch of froth (`local`, in its unit square): out from its middle,
-/// none there, as fast as `FROTH_SPEED` for `strength` a third of the way out, none at its round.
+/// `local` in the patch's unit square; none at its middle and round, fastest between.
 pub fn froth_flow(local: Vec3, right: Vec3, forward: Vec3, size: Vec3, strength: f32) -> Vec4 {
     let out = right * (local.x * size.x) + forward * (local.z * size.z);
     let round = (Vec3::new(local.x, 0.0, local.z).length() * 2.0).min(1.0);
@@ -98,5 +86,5 @@ pub fn froth_flow(local: Vec3, right: Vec3, forward: Vec3, size: Vec3, strength:
     out.normalize_or(right).extend(fastest * rising * falling)
 }
 
-/// How far out from its middle to its round froth spreads fastest.
+/// Of the way out from its middle to its round.
 pub const FROTH_FASTEST_OUT: f32 = 0.35;

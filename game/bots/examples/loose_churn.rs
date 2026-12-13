@@ -1,6 +1,4 @@
-//! Bonuses knocked loose, bots only (ADR 0113): knocks a minute, who takes each (shover, victim,
-//! third seat), how long it lay, how often two seats pass one back and forth. `-- [titanic,steamer,
-//! tug] [1..3] [8] [settle=S loser=S knocker=S flight=M]`, the last changing the data's rules.
+//! Loosed bonuses' fate, bots only (ADR 0113): `-- [ships] [1..3] [8] [settle=S loser=S ...]`.
 
 use sim::bonus_rules::BonusRules;
 use sim::match_config::MatchConfig;
@@ -9,7 +7,6 @@ use sim::ticks::Ticks;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// A bonus knocked loose and lying: its kind, the seat it came from, its shover, the tick.
 struct Lying {
     kind: i32,
     victim: i32,
@@ -17,7 +14,6 @@ struct Lying {
     tick: i32,
 }
 
-/// What became of loosed bonuses, summed.
 #[derive(Default, Clone)]
 struct Tally {
     knocks: usize,
@@ -26,17 +22,16 @@ struct Tally {
     by_third: usize,
     gone: usize,
     left: usize,
-    /// Knocks of a kind between the same two seats, either way, within PING_PONG of the last.
+    /// Same kind, same two seats, either way, within PING_PONG of the last.
     ping_pong: usize,
-    /// Knocks of a bonus straight back: from a seat that took a loosed one of the kind within
-    /// PING_PONG, by the other seat of the shove that loosed it.
+    /// Knocked back within PING_PONG by the other seat of the shove that loosed it.
     back: usize,
     /// Seconds each taken one lay.
     waits: Vec<f64>,
     seconds: f64,
 }
 
-/// How soon a knock of the same kind between the same two seats counts as the same churn, in s.
+/// Seconds within which knocks between the same two seats count as one churn.
 const PING_PONG: f64 = 15.0;
 
 impl Tally {
@@ -82,7 +77,6 @@ fn header() -> &'static str {
      |---|---|---|---|---|---|---|---|---|---|---|---|"
 }
 
-/// One bots-only match played to its end: its tally, and per kind.
 fn play(
     ship: &str,
     seed: u64,
@@ -203,7 +197,6 @@ fn play(
     (tally, kinds)
 }
 
-/// A config of the same match, its bonus rules changed by the knobs given.
 fn with_knobs(config: &Arc<MatchConfig>, knobs: &[(String, f64)]) -> Arc<MatchConfig> {
     if knobs.is_empty() {
         return Arc::clone(config);

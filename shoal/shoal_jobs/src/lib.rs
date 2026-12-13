@@ -1,6 +1,4 @@
-//! Work-stealing job system for game ticks, std only: a [`JobPool`] whose workers park when
-//! idle, scoped fork-join ([`JobPool::scope`]) and `par_*` helpers whose results are laid out by
-//! index, identical for 1 or 20 threads. [`Task`] runs work across frames.
+//! Work-stealing jobs, std only; `par_*` results laid out by index, the same for 1 or 20 threads.
 //! ```
 //! use shoal_jobs::JobPool;
 //!

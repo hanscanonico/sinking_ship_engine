@@ -1,29 +1,25 @@
-//! An engine-free particle system: the modules of Unity's `ParticleSystem` that `GashFx` sets
-//! up and no others, as data stepped by the match's clock in steps of at most `STEP`.
-//! Deterministic: each system draws its grains' seeds from its own xorshift64* stream (`Draws`).
+//! The modules of Unity's `ParticleSystem` that `GashFx` uses, seeded per system (`Draws`).
 
 use crate::maths::Draws;
 use glam::{Vec3, Vec4};
 
-/// The longest step `advance` takes at once, in seconds: a longer time is cut into steps no
-/// longer than this, so a grain flies the same arc whatever the frame rate.
+/// Seconds: a grain flies the same arc whatever the frame rate.
 pub const STEP: f32 = 1.0 / 30.0;
 
-/// The rate the limit's damping is given at: Unity's `dampen` is the share of the excess speed
-/// taken off a thirtieth of a second.
+/// Unity's `dampen` is the share of the excess speed taken off a thirtieth of a second.
 pub(crate) const DAMPEN_RATE: f32 = 30.0;
 
-/// A curve over a grain's age, 0…1 (Unity's `AnimationCurve`).
+/// Over a grain's age, 0..1 (Unity's `AnimationCurve`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Curve {
-    /// Its keys, (time, value), in order of time.
+    /// (time, value), in order of time.
     pub keys: Vec<(f32, f32)>,
-    /// Straight between its keys (`AnimationCurve.Linear`) rather than eased (flat tangents).
+    /// `AnimationCurve.Linear`, else eased with flat tangents.
     pub straight: bool,
 }
 
 impl Curve {
-    /// Keys made as `new Keyframe(time, value)` makes them: flat tangents, eased between.
+    /// As `new Keyframe(time, value)` makes them.
     pub(crate) fn eased(keys: &[(f32, f32)]) -> Curve {
         Curve {
             keys: keys.to_vec(),
@@ -31,7 +27,6 @@ impl Curve {
         }
     }
 
-    /// `AnimationCurve.Linear(from, a, to, b)`.
     pub fn linear(from: (f32, f32), to: (f32, f32)) -> Curve {
         Curve {
             keys: vec![from, to],
@@ -39,7 +34,6 @@ impl Curve {
         }
     }
 
-    /// Its value at a time.
     pub fn at(&self, time: f32) -> f32 {
         let keys = &self.keys;
         let Some(&(first_time, first)) = keys.first() else {
@@ -70,8 +64,7 @@ impl Curve {
     }
 }
 
-/// A number a module takes: a constant, or a curve of the grain's age (Unity's `MinMaxCurve`,
-/// the modes `GashFx` uses).
+/// Unity's `MinMaxCurve`, in the modes `GashFx` uses.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Amount {
     Constant(f32),
@@ -87,11 +80,9 @@ impl Amount {
     }
 }
 
-/// A gradient of alpha over a grain's age, its colour keys white (Unity's `Gradient`, blend
-/// mode Blend): straight between keys, holding its ends.
+/// Unity's `Gradient` in Blend mode, its colour keys white.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Gradient {
-    /// (time, alpha), in order of time.
     pub alpha: Vec<(f32, f32)>,
 }
 
@@ -105,16 +96,14 @@ impl Gradient {
     }
 }
 
-/// Limit velocity over lifetime: a speed limit, and the share of the speed over it damped a
-/// thirtieth of a second.
+/// Limit velocity over lifetime.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Limit {
     pub limit: Amount,
     pub dampen: f32,
 }
 
-/// Texture sheet animation: a grid of tiles, across and down, played once over a grain's life
-/// from the first tile to the last (whole sheet, frame over time linear 0…1, one cycle).
+/// Texture sheet animation: played once over a grain's life, whole sheet, linear.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sheet {
     pub across: u32,
@@ -122,7 +111,7 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// The tile a grain shows at an age, 0 to the last, read across then down.
+    /// Read across then down.
     pub fn frame(&self, age: f32) -> u32 {
         let tiles = self.across * self.down;
         let frame = (age.clamp(0.0, 1.0) * tiles as f32).floor() as u32;
@@ -130,35 +119,31 @@ impl Sheet {
     }
 }
 
-/// Where a system's grains are: the world, or the space of a holder it is drawn under (Unity's
-/// `Custom` simulation space), so they move with it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Space {
     World,
+    /// Unity's `Custom` simulation space: the grains move with their holder.
     Held,
 }
 
-/// How a grain is drawn (Unity's `ParticleSystemRenderMode`).
+/// Unity's `ParticleSystemRenderMode`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Drawn {
-    /// A square card turned to the eye.
     Billboard,
-    /// A card stretched along the grain's flight: `size * length_scale + speed * velocity_scale`
-    /// long, its size across.
+    /// `size * length_scale + speed * velocity_scale` long along its flight.
     Stretch {
         velocity_scale: f32,
         length_scale: f32,
     },
-    /// A square card lying flat (Unity's `HorizontalBillboard`).
+    /// Unity's `HorizontalBillboard`.
     Lying,
 }
 
-/// A system's settings: its main module and every other module `GashFx` uses.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub max_particles: usize,
     pub space: Space,
-    /// Metres a second a second straight down (Unity's `gravityModifier` times its 9.81).
+    /// m/s² down (Unity's `gravityModifier` times its 9.81).
     pub gravity: f32,
     pub start_lifetime: f32,
     pub start_size: f32,
@@ -167,20 +152,18 @@ pub struct Settings {
     pub start_colour: Vec4,
     pub size_over_lifetime: Option<Curve>,
     pub colour_over_lifetime: Option<Gradient>,
-    /// Radians a second, random between two constants by each grain's seed.
+    /// Radians a second, between the two by each grain's seed.
     pub rotation_over_lifetime: Option<(f32, f32)>,
-    /// Metres a second a second, world space.
+    /// m/s², world space.
     pub force_over_lifetime: Option<Vec3>,
     pub limit_velocity: Option<Limit>,
     pub sheet: Option<Sheet>,
     pub drawn: Drawn,
-    /// The seed of its own stream, which gives each grain its seed.
     pub seed: u64,
 }
 
 impl Settings {
-    /// A system as Unity's `new GameObject(name, typeof(ParticleSystem))` has one, its start
-    /// speed 0, holding so many grains in the world, drawn so: every other module off.
+    /// As Unity's `new GameObject(name, typeof(ParticleSystem))`, start speed 0.
     pub fn new(max_particles: usize, drawn: Drawn) -> Settings {
         Settings {
             max_particles,
@@ -202,9 +185,7 @@ impl Settings {
     }
 }
 
-/// A grain asked of a system: what Unity's `EmitParams` (or a particle written back after
-/// `Emit`) sets of it — where, how fast, how big and how long —, its turn and seed where it is
-/// given them; what it leaves, the system's settings give it.
+/// Unity's `EmitParams`; what it leaves, the system's settings give.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Grain {
     pub position: Vec3,
@@ -217,8 +198,7 @@ pub struct Grain {
 }
 
 impl Grain {
-    /// A grain asked with no settings of its own: the system's start values (Unity's
-    /// `Emit(count)` before the grains are written back).
+    /// As Unity's `Emit(count)` before the grains are written back.
     pub fn plain(settings: &Settings) -> Grain {
         Grain {
             position: Vec3::ZERO,
@@ -231,7 +211,6 @@ impl Grain {
     }
 }
 
-/// A grain in flight (Unity's `ParticleSystem.Particle`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Particle {
     /// In the system's space.
@@ -247,7 +226,7 @@ pub struct Particle {
 }
 
 impl Particle {
-    /// How far through its life it is, 0 just born to 1 at its end.
+    /// 0 just born, 1 at its end.
     pub fn age(&self) -> f32 {
         if self.start_lifetime <= 0.0 {
             return 1.0;
@@ -256,7 +235,7 @@ impl Particle {
         (1.0 - (self.remaining_lifetime / self.start_lifetime)).clamp(0.0, 1.0)
     }
 
-    /// How big it is drawn now, in metres across: its start size by the size curve.
+    /// Metres across.
     pub fn size(&self, settings: &Settings) -> f32 {
         self.start_size
             * settings
@@ -265,7 +244,6 @@ impl Particle {
                 .map_or(1.0, |curve| curve.at(self.age()))
     }
 
-    /// Its colour now: its start colour by the colour over its lifetime.
     pub fn colour(&self, settings: &Settings) -> Vec4 {
         let alpha = settings
             .colour_over_lifetime
@@ -279,12 +257,11 @@ impl Particle {
         )
     }
 
-    /// The tile of its sheet it shows now, if its system plays one.
     pub fn frame(&self, settings: &Settings) -> Option<u32> {
         settings.sheet.map(|sheet| sheet.frame(self.age()))
     }
 
-    /// Its turn a second, in degrees: between the system's two constants by its own seed.
+    /// Degrees a second.
     fn spin(&self, settings: &Settings) -> f32 {
         settings
             .rotation_over_lifetime
@@ -295,10 +272,10 @@ impl Particle {
     }
 }
 
-/// A particle system: its settings and its grains, oldest first.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ParticleSystem {
     settings: Settings,
+    /// Oldest first.
     particles: Vec<Particle>,
     draws: Draws,
 }
@@ -317,36 +294,30 @@ impl ParticleSystem {
         &self.settings
     }
 
-    /// Its settings to change (a holder's space taken or given up, say).
     pub(crate) fn settings_mut(&mut self) -> &mut Settings {
         &mut self.settings
     }
 
-    /// Its grains in flight, oldest first, in its space.
     pub fn particles(&self) -> &[Particle] {
         &self.particles
     }
 
-    /// Its grains, to be written back (Unity's `GetParticles` and `SetParticles`).
+    /// Unity's `GetParticles` and `SetParticles`.
     pub(crate) fn particles_mut(&mut self) -> &mut [Particle] {
         &mut self.particles
     }
 
-    /// How many grains are up (Unity's `particleCount`).
     pub fn count(&self) -> usize {
         self.particles.len()
     }
 
-    /// How many more it has room for (Unity's `maxParticles - particleCount`).
     pub fn room(&self) -> usize {
         self.settings
             .max_particles
             .saturating_sub(self.particles.len())
     }
 
-    /// Emits grains as asked, in order, as many as it has room for, and says how many it took.
-    /// Each is just born; one given no turn takes the start rotation, and one given no seed a
-    /// seed of the system's own stream.
+    /// As many as it has room for: how many it took.
     pub fn emit(&mut self, grains: &[Grain]) -> usize {
         let taken = grains.len().min(self.room());
         for grain in &grains[..taken] {
@@ -366,13 +337,10 @@ impl ParticleSystem {
         taken
     }
 
-    /// Emits one grain (Unity's `Emit(EmitParams, 1)`); whether there was room for it.
     pub(crate) fn emit_one(&mut self, grain: Grain) -> bool {
         self.emit(std::slice::from_ref(&grain)) == 1
     }
 
-    /// Lets so many seconds go by: each grain ages, falls, is pushed and slowed as its modules
-    /// say, flies on and turns; a grain whose life runs out is gone.
     pub fn advance(&mut self, seconds: f32) {
         if seconds <= 0.0 || self.particles.is_empty() {
             return;
@@ -419,7 +387,6 @@ impl ParticleSystem {
         });
     }
 
-    /// Every grain gone (Unity's `Clear`).
     pub fn clear(&mut self) {
         self.particles.clear();
     }

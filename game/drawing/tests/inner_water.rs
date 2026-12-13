@@ -1,5 +1,4 @@
-//! The water inside her (C4): Unity's CellSloshTests and InnerWaterTests. The test of the
-//! water's materials' alpha is the client's (its paints are baked art).
+//! The water inside her (C4): Unity's CellSloshTests and InnerWaterTests, less the alpha one.
 
 use crate::common;
 use crate::sinking_common;
@@ -18,8 +17,7 @@ use std::sync::Arc;
 const FRAME: f64 = 1.0 / 60.0;
 const TURN: f64 = 0.06;
 
-/// φ, the water's tilt from level, through so many seconds of her angle as time goes, sampled
-/// each frame, from level at rest.
+/// φ, the water's tilt from level, each frame from level at rest.
 fn tilts(angle: impl Fn(f64) -> f64, seconds: f64, omega: f64) -> Vec<f64> {
     let mut tilts = Vec::new();
     let mut against = -angle(0.0);
@@ -100,7 +98,7 @@ fn a_slow_turn_leaves_it_level() {
     assert!(most < TURN * 0.02, "barely off level");
 }
 
-/// The world's up in her, trimmed so many radians bow up.
+/// The world's up in her, trimmed `trim` radians bow up.
 fn up(trim: f64) -> Vec3 {
     Vec3::new(trim.sin(), trim.cos(), 0.0)
 }
@@ -133,7 +131,7 @@ fn her_sheet_tilts_and_stays_in_its_box() {
         "level at rest"
     );
 
-    // She trims TURN bow up in a frame: the water goes with her, sloping up toward her bow.
+    // Trimmed TURN bow up in a frame: the water goes with her, sloping up toward her bow.
     let turned = up(TURN);
     let level = turned.dot(floor) + depth;
     slosh.begin(turned, TURN.sin(), 0.0, 10.0 + FRAME);
@@ -196,7 +194,7 @@ fn a_sheet_runs_to_where_its_water_meets_the_floor() {
         }
     }
 
-    // Trimmed bow up, her water in the cell meets its floor between two of its sheet's stations.
+    // Trimmed bow up, the water meets the cell's floor between two of its sheet's stations.
     let aabb = cells.box_of(cell);
     let strips = (aabb.size.x / inner_water::STEP).ceil().max(1.0);
     let spacing = aabb.size.x / strips;
@@ -261,7 +259,7 @@ fn a_lip_is_a_fronts_water_less_the_water_behind_it() {
     assert_eq!(front_mask::less(&[0.0, 4.0], &[], &mut left), 1);
 }
 
-/// The ship as a pose has her drawn: the world's up in her space, her origin's world height.
+/// The world's up in her space, and her origin's world height.
 fn drawn(pose: &sim::ship_pose::ShipPose) -> (Vec3, f64) {
     (pose.transform.basis.row1, pose.transform.origin.y)
 }
@@ -310,7 +308,7 @@ fn far_water_is_drawn_in_turn_and_kept_between() {
     assert_eq!(kept, expected);
 }
 
-/// How many corners of the water drawn stand under her drawn keel or out past her drawn side.
+/// Corners of the drawn water under her drawn keel or out past her drawn side.
 fn past(water: &mut InnerWater, levels: &[f64], shell: &HullShape) -> usize {
     water.show(
         levels,

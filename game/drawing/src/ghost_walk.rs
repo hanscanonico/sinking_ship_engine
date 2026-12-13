@@ -1,6 +1,4 @@
-//! The ghost: a view a seat out of the match, a watcher or the replay viewer may take, walking
-//! her decks by the sim's Movement on a body, match and Surfaces of its own (`Movement::ghost`:
-//! no water, no sliding, no shoving). Presentation only: never sent, digested or replayed.
+//! The ghost walks her by a Movement of its own: never sent, digested or replayed.
 
 use sim::brawl_rules::BrawlRules;
 use sim::faces::{Faces, Up};
@@ -24,18 +22,16 @@ use sim::vec3::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// The most ticks one frame walks it: a hitch never runs it far on its own.
+/// A frame's most: a hitch never runs it far on its own.
 pub(crate) const MOST_TICKS: i32 = 4;
 
 pub struct GhostWalk {
-    /// Whether the view is the ghost's.
     pub active: bool,
 
-    /// The yaw its look starts at as it starts, in the plane of the face it stands on (radians).
+    /// Radians, in the plane of the face it stands on.
     pub start_yaw: f64,
 
-    /// The frames it last turned between as it walked (`Faces::Up`: from, to), for the client to
-    /// turn its look by, as the local seat's is (LocalInputSource.TurnFace); none when it did not.
+    /// `Faces::Up` from and to, for the client's look to turn by (LocalInputSource.TurnFace).
     pub turned: Option<(i32, i32)>,
 
     config: Arc<MatchConfig>,
@@ -75,20 +71,16 @@ impl GhostWalk {
         }
     }
 
-    /// Whether its ship has been made: once it has first started.
     pub fn made(&self) -> bool {
         self.pieces.is_some()
     }
 
-    /// Its body, in the space of the piece of her it is on, as a snapshot keeps a seat's; none
-    /// before it first starts.
+    /// In its piece's space, as a snapshot keeps a seat's.
     pub fn body(&self) -> Option<&PlayerState> {
         self.state.seats.first()
     }
 
-    /// Stands it at a point (feet in a piece's space) on the highest floor under it as a snapshot
-    /// has her, looking along `ahead`, and makes the view its own. False, the view unchanged, when
-    /// nothing of her is under the point.
+    /// `at` in a piece's space; false, the view unchanged, when nothing of her is under it.
     pub fn start(&mut self, snapshot: &Snapshot, at: Vec3, piece: i32, ahead: Vec3) -> bool {
         if snapshot.is_empty() {
             return false;
@@ -148,19 +140,15 @@ impl GhostWalk {
         true
     }
 
-    /// Back to a seat's eyes, or on to another view.
     pub(crate) fn leave(&mut self) {
         self.active = false;
     }
 
-    /// Off once the view may not be a ghost's: the match over, or the local seat back in it.
     pub fn keep(&mut self, spectating: bool) {
         self.active = self.active && spectating;
     }
 
-    /// Walks it so many seconds on as a snapshot has her, one tick for every
-    /// `Ticks::SECONDS_PER_TICK` of them (at most MOST_TICKS), each by the frame the client's
-    /// look makes for its tick. False once it is off her (`walk`).
+    /// False once it is off her (`walk`).
     pub fn advance(
         &mut self,
         snapshot: &Snapshot,
@@ -186,9 +174,7 @@ impl GhostWalk {
         true
     }
 
-    /// One tick of its walk by a frame, on her as a snapshot has her, stepped as MatchSim steps a
-    /// live seat. False (the view no longer a ghost's) once it is off her: falling with nothing of
-    /// her under it, or on a piece of her gone.
+    /// Stepped as MatchSim steps a live seat; false once it falls off her or her piece is gone.
     pub fn walk(&mut self, snapshot: &Snapshot, frame: &InputFrame) -> bool {
         let tick = field(snapshot, "tick").as_i32();
         let pose = self.schedule.pose_at(tick);
@@ -252,25 +238,22 @@ impl GhostWalk {
         !off
     }
 
-    /// Its feet as drawn now, in the space of its piece: between where the last tick found them
-    /// and where the one before did, as far as its frames have run into the next.
+    /// In its piece's space, between its last two ticks' as far as its frames have run on.
     pub fn feet(&self) -> Vec3 {
         let share = (self.owed / Ticks::SECONDS_PER_TICK).clamp(0.0, 1.0);
         self.from.lerp(self.state.seats[0].pos, share)
     }
 
-    /// The piece of her it stands on.
     pub fn piece(&self) -> i32 {
         self.state.seats[0].piece
     }
 
-    /// The frame it stands in (`Faces::Up`): its piece's.
+    /// `Faces::Up`.
     pub fn up(&self) -> i32 {
         self.state.up[self.piece() as usize]
     }
 
-    /// Its own Surfaces of the frame it stands in on its piece: what its eye is held by
-    /// (`eye_hold`).
+    /// What its eye is held by (`eye_hold`).
     pub fn here(&mut self) -> Shared<Surfaces> {
         let piece = self.piece();
         let movement = self.movement_of(piece);
@@ -278,7 +261,7 @@ impl GhostWalk {
         surfaces
     }
 
-    /// How tall it stands where it is, over a standing body's height: less in a crawl space.
+    /// A share of a standing body's height: less in a crawl space.
     pub fn stature(&mut self) -> f64 {
         let framed = Faces::to_frame(self.up()) * self.state.seats[0].pos;
         let here = self.here();
@@ -286,8 +269,7 @@ impl GhostWalk {
         height / self.rules.body_height
     }
 
-    /// Its own Surfaces, faces and pieces of her, made once as MatchSim makes hers, from the
-    /// match's stock of shapes.
+    /// Made once as MatchSim makes hers, from the match's stock of shapes.
     fn ship(&mut self) -> Shared<Pieces> {
         if let Some(pieces) = &self.pieces {
             return pieces.clone();
@@ -324,8 +306,6 @@ impl GhostWalk {
         pieces
     }
 
-    /// The Movement it walks by on a piece of her, made the first time: a ghost's, with no
-    /// hazards, currents or falls.
     fn movement_of(&mut self, piece: i32) -> Shared<Movement> {
         if let Some(made) = self.movements.get(&piece) {
             return made.clone();
@@ -347,8 +327,7 @@ impl GhostWalk {
         made
     }
 
-    /// Moves its body to the piece under it once the one it stood on has broken, as MatchSim's
-    /// rehome moves a seat; false once that piece is gone, or none of her stands.
+    /// As MatchSim's rehome moves a seat; false once its piece is gone, or none of her stands.
     fn rehome(&mut self, state: &mut MatchState, pose: &ShipPose, tick: i32) -> bool {
         let standing = &pose.standing;
         if standing.is_empty() {
@@ -396,8 +375,6 @@ impl GhostWalk {
         gone == -1 || tick < gone
     }
 
-    /// Its own Surfaces of a piece of her honoured with her pose, the railings broken and the
-    /// crates as a snapshot has them (`Pieces::honour`).
     fn honour(&mut self, snapshot: &Snapshot, pose: &Arc<ShipPose>, piece: i32) {
         let tick = field(snapshot, "tick").as_i32();
         if self.honoured == Some((tick, piece)) {

@@ -1,6 +1,4 @@
-//! Her furnaces' fires held to her data and her sinking: one to each boiler front, burning till
-//! its cell's water is at its grate, wavering, steaming as it goes out; and her machinery and
-//! funnel as she sinks: steam up her engine room's vents, soot from her funnel.
+//! Her furnaces' fires, her engine room's steam and her funnel's soot as she sinks.
 
 use crate::common;
 use crate::sinking_common;

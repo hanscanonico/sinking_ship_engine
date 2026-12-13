@@ -1,12 +1,10 @@
-//! The rents the iceberg tears in her plating (Unity's GashTests' "a rent is pinched" and "a
-//! rent inside her keeps the sea out"; the Godot game's test of BreachFx's rents).
+//! The rents the iceberg tears in her plating (Unity's GashTests; Godot's BreachFx rents test).
 
 use drawing::fx_cue::{FxCue, What};
 use drawing::gash_rents::{self, GashRents};
 use sim::vec3::Vec3;
 
-/// A rent is ragged and pinched to nothing at its ends, its torn plate ringing a smaller hole
-/// and bent out of her side the way it was told to face.
+/// Its torn plate rings a smaller hole.
 #[test]
 fn a_rent_is_pinched_at_its_ends_and_faces_out() {
     let (bottom, top) = gash_rents::tear(0, 1.0);
@@ -76,8 +74,7 @@ fn rent(z: f64, toward: f64, inside: bool) -> FxCue {
     cue
 }
 
-/// A rent inside her is drawn in the sea's excluder too, as her lining is, or the ocean shows
-/// through its hole; one on her hull is not, so the sea covers it once it is under.
+/// Else the ocean shows through its hole; one on her hull is not, so the sea covers it.
 #[test]
 fn a_rent_inside_her_keeps_the_sea_out() {
     let mut rents = GashRents::new();
@@ -92,7 +89,6 @@ fn a_rent_inside_her_keeps_the_sea_out() {
     assert_eq!(rents.torn()[0].x, 1.0, "where it lies along her");
 }
 
-/// At most MOST rents are torn at once, the oldest going again; cleared, none is shown.
 #[test]
 fn the_oldest_rent_goes_once_most_are_torn() {
     let mut rents = GashRents::new();

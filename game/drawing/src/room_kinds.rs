@@ -1,5 +1,4 @@
-//! What each room of a layout is: by its name when that says, else by the machinery standing in
-//! it, else by its shape and where it stands. Whatever dresses a room by its kind asks here.
+//! A room's kind: by its name when that says, else by its machinery, else by shape and place.
 
 use crate::room_kind::RoomKind;
 use crate::room_walls;
@@ -22,9 +21,7 @@ pub const FURNITURE_HEIGHT: f64 = 1.2;
 /// How near its floor a box stands to stand on it.
 pub(crate) const ON_FLOOR: f64 = 0.05;
 
-/// What the first of these words a room's name holds (any case) says it is: "officer" and
-/// "engineer" read as nothing, so officers' quarters are no office and an engineers' mess no
-/// engine room.
+/// First match wins; `named` cuts "officer" and "engineer" first (officers' rooms are no office).
 const WORDS: &[(&str, RoomKind)] = &[
     ("dining", RoomKind::Dining),
     ("staircase", RoomKind::Staircase),
@@ -118,8 +115,7 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("court", RoomKind::Squash),
 ];
 
-/// Every room of a layout's kind, in her rooms' order. A narrow room is a passage where
-/// `doorways` (by room index) counts two or more for it, else a cuddy; with none given, a passage.
+/// A narrow room is a passage with 2+ `doorways`, else a cuddy; with none given, a passage.
 pub fn of(
     layout: &ShipLayout,
     mut doorways: Option<&mut dyn FnMut(usize) -> i32>,
@@ -155,7 +151,6 @@ pub fn of(
         .collect()
 }
 
-/// The kind a room's name alone says, or None where it says none.
 pub fn named(name: &str) -> Option<RoomKind> {
     let named = name
         .to_lowercase()
@@ -167,7 +162,7 @@ pub fn named(name: &str) -> Option<RoomKind> {
         .map(|&(_, kind)| kind)
 }
 
-/// What a room's name says of it past its kind: her rooms' English words read in one place.
+/// What a room's name says past its kind: her rooms' English words read in one place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Says {
     FirstClass,
@@ -200,7 +195,6 @@ pub enum Says {
 }
 
 impl Says {
-    /// The words, any one of which says it.
     fn words(self) -> &'static [&'static str] {
         match self {
             Says::FirstClass => &["first"],
@@ -255,7 +249,6 @@ impl Says {
     }
 }
 
-/// Whether a room's name, any case, says a thing of it.
 pub fn says(name: &str, what: Says) -> bool {
     let named = name.to_lowercase();
     what.words().iter().any(|word| named.contains(word))

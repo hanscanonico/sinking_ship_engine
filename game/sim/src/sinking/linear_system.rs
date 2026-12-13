@@ -1,15 +1,10 @@
-//! A square system of linear equations (SinkStepper's solve together), solved row by row in a
-//! fixed order so the same system gives the same answer to the last bit. f64 +, −, ×, ÷ only.
-
 use crate::SimMath;
 
-/// A square system of linear equations solved (SinkStepper's solve together): row by row in a fixed order, so the same system gives the same answer to the last bit. Only +, −, ×, ÷ on 64-bit floats run here.
+/// Solved in a fixed order, +, −, ×, ÷ only: the same system gives the same answer to the bit.
 pub struct LinearSystem;
 
 impl LinearSystem {
-    /// The x for which the matrix (rows of count) times x is the values: Gauss's elimination,
-    /// largest pivot first. Zero pivots and factors take nothing, so no -0 ever appears; a
-    /// non-finite factor leaves the whole row as it stands.
+    /// Gauss, largest pivot first; zero factors take nothing (no -0), a non-finite one the row.
     pub fn solved(matrix: &[f64], values: &[f64], count: i32) -> Vec<f64> {
         let mut x = vec![0.0; count as usize];
         let mut filled = vec![0; count as usize];
@@ -23,8 +18,7 @@ impl LinearSystem {
         x
     }
 
-    /// Solved() in place, allocating nothing: the matrix and values are consumed, x goes into
-    /// `solution`, and `filled` holds a place per column. SinkStepper asks it thousands of times.
+    /// Solved() allocating nothing (m and v consumed): SinkStepper asks it thousands of times.
     pub fn solve(
         m: &mut [f64],
         v: &mut [f64],
@@ -104,12 +98,10 @@ impl LinearSystem {
         }
     }
 
-    /// The largest of the values whatever its sign, 0 for none: how far a system's surpluses stand from solved.
     pub fn largest(values: &[f64]) -> f64 {
         Self::largest_count(values, values.len() as i32)
     }
 
-    /// Largest() of the first count of the values.
     pub fn largest_count(values: &[f64], count: i32) -> f64 {
         let mut most = 0.0;
         for &value in &values[..count as usize] {

@@ -1,5 +1,3 @@
-// Depth-only pass for one shadow cascade.
-
 #import instances
 @group(0) @binding(0) var<uniform> light_vp: mat4x4<f32>;
 

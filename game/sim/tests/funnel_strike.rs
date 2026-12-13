@@ -1,5 +1,4 @@
-//! A funnel coming down knocks down every body in the strip it lands across, on that tick, as a
-//! crate's impact does: staggered, sent to its own side of the strip, no brace helping.
+//! A falling funnel knocks down every body in its strip on that tick, as a crate's impact does.
 
 use crate::common;
 
@@ -12,8 +11,6 @@ use sim::{FunnelFall, Hazards, MatchSim, Ticks, Vec2, Vec3};
 
 const SEED: i64 = 1701;
 
-/// A funnel 5 m tall and 0.5 m round standing at the flat deck's middle, falling toward her bow
-/// and landing on a tick.
 fn fall(tick: i32) -> FunnelFall {
     let funnel = ShipFitting {
         kind: FittingKind::Funnel,

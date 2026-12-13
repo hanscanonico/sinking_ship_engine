@@ -1,6 +1,4 @@
-//! A match as one player's client plays it, a beat at a time (the Unity port's `PlayedMatch`):
-//! what a scene steps, whether its host is in this process (`LoopbackMatch`) or on a server
-//! (`RemoteMatch`). C#'s abstract class with a `Client` field is a trait reaching its client.
+//! What a scene steps, its host in process or on a server (the Unity port's `PlayedMatch`).
 
 use crate::match_client::MatchClient;
 use sim::sim_event::SimEvent;
@@ -11,6 +9,6 @@ pub trait PlayedMatch {
 
     fn client_mut(&mut self) -> &mut MatchClient;
 
-    /// One beat of the match's 30 Hz; returns the events the client's view reached.
+    /// One beat of the match's 30 Hz; the events the client's view reached.
     fn step(&mut self) -> Vec<SimEvent>;
 }

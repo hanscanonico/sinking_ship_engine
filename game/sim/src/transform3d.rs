@@ -1,12 +1,10 @@
-//! A turn and a move of space (Godot's Transform3D), a value (`Transform3D.cs`): times a
-//! point, the point turned by its basis and moved by its origin.
+//! A turn and a move of space (Godot's Transform3D, `Transform3D.cs`).
 
 use std::ops::Mul;
 
 use crate::basis::Basis;
 use crate::vec3::Vec3;
 
-/// A turn and a move (C# `Transform3D`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Transform3D {
     pub basis: Basis,
@@ -20,14 +18,12 @@ impl Transform3D {
         Transform3D { basis, origin }
     }
 
-    /// Godot's affine_inverse: the way back, whatever its basis is.
     pub fn affine_inverse(&self) -> Transform3D {
         let inverse = self.basis.inverse();
         Transform3D::new(inverse, inverse * -self.origin)
     }
 
-    /// How high a point stands once turned and moved: the y of `self * point`, the same sum
-    /// to the bit, its x and z not worked out. For a reader of heights by the ten thousand.
+    /// The y of `self * point` to the bit, x and z skipped (for heights read by the ten thousand).
     pub fn height_of(&self, point: Vec3) -> f64 {
         self.basis.row1.dot(point) + self.origin.y
     }
@@ -45,7 +41,7 @@ impl Mul<Vec3> for Transform3D {
     }
 }
 
-/// One after another: the second, then the first.
+/// The second, then the first.
 impl Mul<Transform3D> for Transform3D {
     type Output = Transform3D;
 

@@ -1,6 +1,4 @@
-//! TitanicWholeCellsTests (Godot tests/unit/core/test_titanic_whole_cells.gd): a cell her
-//! sections fill but for their outlines' simplifying is whole: a fill at or over SHAPE_WHOLE, at
-//! its four written decimals, is shape 1, so no cell pokes out of her by the fourth decimal.
+//! TitanicWholeCellsTests, from the Godot tests/unit/core/test_titanic_whole_cells.gd.
 
 use crate::common;
 
@@ -36,7 +34,6 @@ fn no_cell_of_hers_is_a_hair_under_whole() {
     }
 }
 
-/// Her deck chair store's box her sections fill but for the fourth decimal: whole.
 #[test]
 fn her_deck_chair_store_is_whole() {
     let mut found = false;

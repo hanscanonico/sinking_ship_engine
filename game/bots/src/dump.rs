@@ -1,6 +1,4 @@
-//! A match's state at a moment as one JSON document, for reading a replay on the CPU
-//! (`replay_check --dump-at`): her pose, the seats left, and per seat its body, place and hands;
-//! with a shadow bot beside each replayed seat, what a bot there thinks. Reads; changes nothing.
+//! A match's moment as one JSON document, with shadow bots' thoughts (`replay_check --dump-at`).
 
 use sim::ai::bot_brain::Intent;
 use sim::ai::bot_input_source::BotInputSource;
@@ -18,8 +16,7 @@ use sim::vec3::Vec3;
 use std::fmt::Write;
 use std::sync::{Arc, Mutex};
 
-/// A moment as a tick: `tick:N`, or a clock as the game's `--at` takes it (`MM:SS[.s]`,
-/// `H:MM:SS` or seconds), rounded to the nearest tick as the game opens a replay there.
+/// `tick:N`, or a clock as the game's `--at` takes it, rounded to the nearest tick as it does.
 pub fn moment(text: &str) -> Result<i32, String> {
     if let Some(n) = text.strip_prefix("tick:") {
         return n
@@ -40,7 +37,7 @@ pub fn moment(text: &str) -> Result<i32, String> {
     Ok((MatchArgs::clock_seconds(text) * Ticks::RATE as f64).round() as i32)
 }
 
-/// The ticks of `WHEN` or `A..B` (every `every` ticks from A, B included when it falls on one).
+/// `WHEN` or `A..B`, every `every` ticks from A; B included when it falls on one.
 pub fn moments(text: &str, every: i32) -> Result<Vec<i32>, String> {
     let Some((from, to)) = text.split_once("..") else {
         return Ok(vec![moment(text)?]);
@@ -54,21 +51,18 @@ pub fn moments(text: &str, every: i32) -> Result<Vec<i32>, String> {
     Ok((from..=to).step_by(every as usize).collect())
 }
 
-/// What a seat's shadow bot thinks, as of the last tick asked.
+/// As of the last tick asked.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Thought {
     pub does: Intent,
     pub target: i32,
-    /// The first tick whose frame the bot would have sent differs from the one played, if any:
-    /// none, and the seat was this bot all along, its thought the one that played.
+    /// None: the seat was this bot all along.
     pub differs_from: Option<i32>,
 }
 
-/// A seat's thought where it has a shadow bot.
 pub type Shadow = Option<Arc<Mutex<Thought>>>;
 
-/// A seat played by its source (a replay's) with a bot beside it fed the same snapshots: what
-/// the bot decides each tick is kept as its thought and set against the frame played, never sent.
+/// A bot beside a replayed seat, fed its snapshots: its frames are kept, never sent.
 pub struct Shadowed {
     played: Box<dyn InputSource>,
     bot: BotInputSource,
@@ -106,8 +100,7 @@ impl InputSource for Shadowed {
     }
 }
 
-/// The given seats' sources each with a shadow bot of the config's tier beside it (the bots
-/// made as `bots::with_seats_on` makes them); per seat, its thought, none for the rest.
+/// The bots made as `bots::with_seats_on` makes them.
 pub fn shadowed(
     config: &Arc<MatchConfig>,
     sources: Vec<Box<dyn InputSource>>,
@@ -150,7 +143,7 @@ pub fn shadowed(
     (sources, thoughts)
 }
 
-/// A number at a fixed precision, the same text on every run; `null` where it is not finite.
+/// Fixed precision, the same text on every run; `null` where not finite.
 fn num(value: f64, places: usize) -> String {
     if value.is_finite() {
         format!("{value:.places$}")
@@ -163,7 +156,6 @@ fn vec3(v: Vec3) -> String {
     format!("[{}, {}, {}]", num(v.x, 3), num(v.y, 3), num(v.z, 3))
 }
 
-/// A JSON string, quoted and escaped.
 pub fn text(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -186,8 +178,7 @@ fn list<T>(items: impl IntoIterator<Item = T>, each: impl Fn(T) -> String) -> St
     format!("[{}]", items.join(", "))
 }
 
-/// The match as it stands (its state's tick, stepped so far): the tick and clock, her pose and
-/// the seats left, then each of `seats` (none: all) on a line of its own, with its thought if kept.
+/// `seats` empty: all, each on a line of its own.
 pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String {
     let state = &sim.state;
     let pose = sim.pose();

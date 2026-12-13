@@ -1,5 +1,4 @@
-//! Each room's lining. What it works out when first asked it keeps, so its questions are
-//! `&mut self`; a builder's closures hold it behind a mutex.
+//! Each room's lining, kept once worked out: a builder's closures hold it behind a mutex.
 
 use crate::paint::{Lining, ShipPaint};
 use crate::public_fittings::{self, Style};
@@ -13,20 +12,18 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// How high over its floor a dado rises: the Godot game's cabin finish's rail.
+/// The Godot game's cabin finish's rail.
 pub const DADO_HEIGHT: f64 = 0.95;
 
-/// How far under a point a floor may lie, and over a deckhead it may be, for the point to be
-/// in the room.
+/// How far a point may stand under its room's floor, or over its deckhead, and be in it.
 pub const REACH: f64 = 0.12;
 
-/// The headroom of a room no deck covers, in metres.
+/// Metres, where no deck covers a room.
 pub(crate) const OPEN_HEAD: f64 = 4.0;
 
-/// A deck lower than this over a room's floor is no deckhead of it.
+/// A deck lower over a room's floor is no deckhead of it.
 pub(crate) const LEAST_HEAD: f64 = 1.0;
 
-/// The ship's own cabin finish: cream matchboard over a dark panelled dado, on boards.
 pub const CABIN: Lining = Lining::new(
     ShipPaint::CabinWall,
     ShipPaint::CabinFloor,
@@ -34,7 +31,6 @@ pub const CABIN: Lining = Lining::new(
     Some(ShipPaint::Panelling),
 );
 
-/// Her machinery's: grey-green plate over chequer plate.
 pub const MACHINERY: Lining = Lining::new(
     ShipPaint::EngineWall,
     ShipPaint::EngineFloor,
@@ -42,7 +38,6 @@ pub const MACHINERY: Lining = Lining::new(
     None,
 );
 
-/// A hold's: rough timber round and over worn planks.
 pub const HOLD: Lining = Lining::new(
     ShipPaint::HoldLining,
     ShipPaint::HoldFloor,
@@ -50,7 +45,7 @@ pub const HOLD: Lining = Lining::new(
     None,
 );
 
-/// A tank's, a store's, a void's: worn steel over worn planks.
+/// A tank's, a store's, a void's.
 pub const BARE: Lining = Lining::new(
     ShipPaint::HoldWall,
     ShipPaint::HoldFloor,
@@ -62,21 +57,18 @@ const fn plain(wall: ShipPaint, floor: ShipPaint, overhead: ShipPaint) -> Lining
     Lining::new(wall, floor, overhead, None)
 }
 
-/// Each room's lining by its kind and name (an engine room's plate, a hold's timber, a public
-/// room's panelling, a bath's tile; else the ship's cream over a dark dado), and the room a point
-/// stands in, so a face is painted in the lining of the room it looks into.
+/// A face is painted in the lining of the room it looks into.
 pub struct RoomLining {
     layout: Arc<ShipLayout>,
     index: RoomIndex,
     kinds: Vec<RoomKind>,
     heads: Vec<f64>,
-    /// Per room and kind of cell, its lining (For), worked out when first asked for: her
-    /// drawing asks it of every face it paints inside her.
+    /// Per room and kind of cell: her drawing asks it of every face it paints inside her.
     linings: Vec<Option<Lining>>,
 }
 
 impl RoomLining {
-    /// Her rooms' linings, a narrow room a passage or a cuddy by its doorways, given.
+    /// Doorways, given, tell a narrow room a passage or a cuddy.
     pub fn new(
         layout: Arc<ShipLayout>,
         doorways: Option<&mut dyn FnMut(usize) -> i32>,
@@ -91,13 +83,11 @@ impl RoomLining {
         }
     }
 
-    /// Every room's kind, in her rooms' order.
     pub fn kinds(&self) -> &[RoomKind] {
         &self.kinds
     }
 
-    /// The room a point of her space stands in — over its floor, under its deckhead —, or -1:
-    /// of the rooms whose area holds it, the one with the highest floor under it.
+    /// Of the rooms holding it under their deckhead, the one with the highest floor; else -1.
     pub fn room_at(&mut self, ship_point: Vec3) -> i32 {
         let room = self.index.room_around(ship_point, REACH);
         if room == -1 || ship_point.y > self.head(room as usize) + REACH {
@@ -106,15 +96,12 @@ impl RoomLining {
         room
     }
 
-    /// The lining of the room a point stands in, in a cell of a kind; the cell's own where it
-    /// is in none.
     pub fn at(&mut self, ship_point: Vec3, cell: CellKind) -> Lining {
         let room = self.room_at(ship_point);
         self.in_room(room, cell)
     }
 
-    /// The lining of one of her rooms (RoomAt) in a cell of a kind; the cell's own for -1, no
-    /// room (Unity's `In`).
+    /// The cell's own for -1, no room (Unity's `In`).
     pub fn in_room(&mut self, room: i32, cell: CellKind) -> Lining {
         if room == -1 {
             return of_cell(cell);
@@ -129,7 +116,7 @@ impl RoomLining {
         made
     }
 
-    /// The lining of one of her rooms, in the cell over the middle of its floor.
+    /// In the cell over the middle of its floor.
     pub(crate) fn of_room(&self, room: usize, cells: &CellMap) -> Lining {
         let of = &self.layout.rooms[room];
         let middle: Vec2 = of.area.get_center();
@@ -142,15 +129,13 @@ impl RoomLining {
         for_room(self.kinds[room], &of.name, kind)
     }
 
-    /// The height of the dado rail of the room a point stands in, in her space; NaN where it
-    /// has no dado.
+    /// NaN where there is no dado.
     pub(crate) fn dado_at(&mut self, ship_point: Vec3, cell: CellKind) -> f64 {
         let room = self.room_at(ship_point);
         self.dado_in(room, cell)
     }
 
-    /// The height of the dado rail of one of her rooms (RoomAt) in a cell of a kind, in her
-    /// space; NaN where it has none, or for -1, no room.
+    /// NaN where there is no dado, or for -1, no room.
     pub(crate) fn dado_in(&mut self, room: i32, cell: CellKind) -> f64 {
         if room == -1 || self.in_room(room, cell).dado.is_none() {
             return f64::NAN;
@@ -158,8 +143,7 @@ impl RoomLining {
         self.layout.rooms[room as usize].floor_height + DADO_HEIGHT
     }
 
-    /// A room's deckhead: the highest, over its corners and its middle, of the lowest deck
-    /// over each at least LeastHead over its floor — or OpenHead over its floor where none is.
+    /// The highest over its corners and middle of the lowest deck at least LEAST_HEAD up.
     fn head(&mut self, index: usize) -> f64 {
         if !self.heads[index].is_nan() {
             return self.heads[index];
@@ -191,9 +175,7 @@ impl RoomLining {
     }
 }
 
-/// What a room of a kind and a name lines itself with, in a cell of a kind. A room of no kind of
-/// its own keeps the ship's cream over a dado where people live, and in her machinery spaces and
-/// holds the cell's (OfCell), so no cream walls stand among boilers.
+/// A room of no kind takes the cell's lining, so no cream walls stand among boilers.
 pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
     use ShipPaint as P;
     match kind {
@@ -216,8 +198,7 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         RoomKind::FirstCorridor => {
             Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::Panelling))
         }
-        // A gymnasium's floor is a chequer of linoleum tiles, not a galley's red quarry
-        // tile: under its two lamps the red stood black down its length.
+        // A gymnasium's quarry tile stood black under its two lamps: linoleum instead.
         RoomKind::Service => plain(
             P::WallTile,
             if room_kinds::says(name, Says::Gymnasium) {
@@ -242,7 +223,6 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
     }
 }
 
-/// A cell's own lining, for a face in no room: by what her structure says the cell is.
 pub(crate) fn of_cell(cell: CellKind) -> Lining {
     match cell {
         CellKind::Accommodation => CABIN,
@@ -251,8 +231,7 @@ pub(crate) fn of_cell(cell: CellKind) -> Lining {
     }
 }
 
-/// A public room's, by what it is dressed as (LinerPublic.STYLES): the panelling the Godot
-/// game draws over its walls, here its lining.
+/// The panelling the Godot game draws over a public room's walls, here its lining.
 fn public(name: &str) -> Lining {
     use ShipPaint as P;
     match public_fittings::style_named(name) {

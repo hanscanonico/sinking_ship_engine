@@ -1,6 +1,4 @@
-//! C#'s ReplayNamesTests and ReplayClockTests: a saved replay is named for when it was
-//! recorded, its ship and its seed, and pruned by that name (R3, #211); the replay clock steps
-//! the timeline as the speed and the frames add up to (R4, #212).
+//! C#'s ReplayNamesTests (R3, #211) and ReplayClockTests (R4, #212).
 
 use sim::byte_cursor::{ByteCursor, Variant};
 use sim::input_log::InputLog;
@@ -172,8 +170,7 @@ fn the_ladder_clamps_at_both_ends() {
     assert_eq!(ReplayClock::new(&[]).speed(), 1.0, "no ladder: one times");
 }
 
-/// A log of no match's config, its header set by hand: the cases below need no MatchConfig
-/// (P2); those that play or check a match are ported with it.
+/// Header set by hand: these cases need no MatchConfig (P2).
 fn bare_log() -> Arc<InputLog> {
     let mut log = InputLog::new(None, 0);
     log.match_seed = 1701;
@@ -282,9 +279,7 @@ fn every_choice_comes_back_including_the_hit() {
     assert_eq!(back.recorded_at, 1_760_000_000);
 }
 
-/// A file from before the battle royale went names the goal its match was played for (ADR
-/// 0056): it reads, its goal let be, and its other choices come back — whether it plays is its
-/// data hash's to say.
+/// From before the battle royale went (ADR 0056); whether it plays is its data hash's to say.
 #[test]
 fn a_file_naming_the_goal_still_reads() {
     let mut chosen = choices();

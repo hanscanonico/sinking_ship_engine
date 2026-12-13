@@ -1,6 +1,4 @@
-//! Which of a WalkGraph's portals each watertight door's leaf can stand across, so a door sliding
-//! forgets only those portals' shut answers (WalkGraph.Shut). Per door a superset: a line no shut
-//! of the door crosses (DoorLeaves.MayCross) is never listed.
+//! The portals each door's leaf may cross, so a door sliding forgets only their shut answers.
 
 use crate::ai::walk_graph;
 use crate::ai::walk_graph::WalkGraph;
@@ -12,20 +10,18 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Per watertight door, the portals its leaf can stand across (a superset).
+/// Per door a superset: a portal no shut of the door crosses (DoorLeaves.MayCross) is left out.
 #[derive(Clone, Debug)]
 pub struct WalkDoorLeaves {
-    /// Per portal, the line WalkGraph.Shut asks Surfaces.Blocked about — from a body's width before its entry to a body's width past its exit —, laid out flat: its start at index * 2, its end at index * 2 + 1.
+    /// The line WalkGraph.Shut asks about per portal: start at index * 2, end at index * 2 + 1.
     pub lines: Arc<Vec<Vec3>>,
     leaves: Shared<DoorLeaves>,
-    /// Per door, the portals its leaf may stand across.
     portals: Arc<Vec<Vec<i32>>>,
     /// Per door, how far shut it stood (DoorLeaves.ShutIn) when the answers kept were asked.
     shut: Vec<f64>,
 }
 
 impl WalkDoorLeaves {
-    /// Lists each of the portals — its line asked about for a body radius wide and step * 2 tall with its feet able to step, as WalkGraph.Shut asks it — under every door whose leaf may stand across it.
     pub fn new(
         leaves: Shared<DoorLeaves>,
         portals: &[walk_graph::Portal],
@@ -69,7 +65,7 @@ impl WalkDoorLeaves {
         }
     }
 
-    /// The same lists over another Surfaces' leaves, of the same layout and never honoured, with no answer yet asked: what `new` makes of them (WalkGraph::built_like).
+    /// The same lists over another Surfaces' leaves of the same layout (WalkGraph::built_like).
     pub fn over(&self, leaves: Shared<DoorLeaves>) -> Self {
         WalkDoorLeaves {
             lines: Arc::clone(&self.lines),
@@ -79,7 +75,7 @@ impl WalkDoorLeaves {
         }
     }
 
-    /// Forgets in shut (per portal, 0 not yet known) the answers of the portals whose door stands otherwise under a pose than when they were asked — every one where every, or where a door stands past what the lists vouch for (0 to 1). Whether it forgot any.
+    /// Zeroes (unknown) the shut answers of portals whose door moved; all past 0..1. Whether any.
     pub fn forget(&mut self, pose: &Arc<ShipPose>, shut: &mut [u8], every: bool) -> bool {
         let mut every = every;
         let mut moved = Vec::new();

@@ -1,6 +1,4 @@
-//! The frame's tail, once the HDR target is drawn: TAA, the exposure meter, bloom, the scene
-//! brought up to the window's size when drawn smaller (ADR 0063), the tonemap with its grade,
-//! and FXAA.
+//! After the HDR target: TAA, exposure, bloom, the upscale (ADR 0063), the tonemap and FXAA.
 
 use crate::frame::PostU;
 use crate::local::LocalGpu;
@@ -10,7 +8,6 @@ use crate::{
     Antialias, Renderer, HDR_FORMAT,
 };
 
-/// Bloom's chain and pipelines, the grade's table, and the tonemap over them.
 pub(crate) struct PostGpu {
     /// `PostU`.
     pub uniform: wgpu::Buffer,
@@ -18,7 +15,7 @@ pub(crate) struct PostGpu {
     bloom_layout: wgpu::BindGroupLayout,
     bloom_down: wgpu::RenderPipeline,
     bloom_up: wgpu::RenderPipeline,
-    /// Local exposure's gather and blur (ADR 0096).
+    /// ADR 0096.
     local: LocalGpu,
     pub grade_lut: post::GradeLut,
     tonemap_pipeline: wgpu::RenderPipeline,
@@ -27,8 +24,7 @@ pub(crate) struct PostGpu {
 }
 
 impl PostGpu {
-    /// The tonemap reads `upscaled` when the scene is brought up to the window's size, else the
-    /// HDR target; bloom always the HDR target, the scene's size `(width, height)`.
+    /// The tonemap reads `upscaled` if any, else the HDR target; bloom always the HDR target.
     pub fn new(
         device: &wgpu::Device,
         output_format: wgpu::TextureFormat,
@@ -148,7 +144,6 @@ impl PostGpu {
         }
     }
 
-    /// Bloom's chain and the tonemap's group made again over the screen's new targets.
     pub fn resize(
         &mut self,
         device: &wgpu::Device,
@@ -187,7 +182,6 @@ impl PostGpu {
     }
 }
 
-// One argument a binding of the tonemap's group: a struct would only rename them.
 #[expect(
     clippy::too_many_arguments,
     reason = "one argument a binding of the tonemap's group"
@@ -240,9 +234,7 @@ fn make_tonemap_bind_group(
 }
 
 impl Renderer {
-    /// TAA, exposure metering, local exposure's blur where `local` (ADR 0096), bloom, the
-    /// tonemap and FXAA to `output`, once the HDR target is drawn. Without `bloom` (a strength
-    /// of 0, which mixes none of it in) its chain is left as it was (ADR 0063).
+    /// Without `bloom` (strength 0, none mixed in) its chain is left as it was (ADR 0063).
     pub(crate) fn encode_tail(
         &mut self,
         enc: &mut wgpu::CommandEncoder,
@@ -259,12 +251,10 @@ impl Renderer {
         }
         self.exposure_gpu
             .meter(&self.ctx.queue, enc, &self.exposure, dt, &self.timer);
-        // The light round each pixel (ADR 0096), from the scene as the meter reads it.
         if local {
             self.post_gpu.local.encode(enc, &self.timer);
         }
 
-        // Bloom: down the chain, then back up adding each level into the one above.
         let levels = if bloom {
             self.post_gpu.bloom.mip_views.len()
         } else {
@@ -315,12 +305,10 @@ impl Renderer {
             pass.draw(0..3, 0..1);
         }
 
-        // The scene drawn smaller brought up to the window's size, for the tonemap to read.
         if let (Some(up), Some(pipe)) = (&self.upscale, &self.upscale_pipe) {
             up.encode(enc, pipe, &self.timer);
         }
 
-        // Tonemap to the output, or to FXAA's target and FXAA from there to the output.
         let fxaa = self.antialias == Antialias::Fxaa;
         let tonemapped = if fxaa { &self.fxaa.ldr_view } else { output };
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {

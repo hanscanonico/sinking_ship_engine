@@ -1,6 +1,4 @@
-//! Furniture among her props: a dining table and a chair are crates of their own kinds, lifted by
-//! water at their own draft, afloat aboard, giving way to a walker, a chair harmless and lidless;
-//! and no shove sends a prop faster than itself.
+//! Tables and chairs: crates of their own kinds, each lifted by water at its own draft.
 
 use crate::common;
 
@@ -77,7 +75,6 @@ fn kind(name: &str) -> Arc<PropKind> {
         .expect("a kind")
 }
 
-/// The sea from the flat deck's edge rising so many metres over it in some seconds, then held.
 fn rising(metres: f64, seconds: f64) -> SinkScenario {
     let edge = deck::layout("flat_deck").freeboard;
     sims::scenario_of(
@@ -86,13 +83,11 @@ fn rising(metres: f64, seconds: f64) -> SinkScenario {
     )
 }
 
-/// The water over a point as a sim's last step had it.
 fn water(sim: &MatchSim, point: Vec3) -> f64 {
     sim.schedule.pose_at(sim.state.tick - 1).water_height(point)
 }
 
-/// The flat deck carrying some props, with a roof so many metres over the deck from x -2 to 2
-/// across her beam — none when it is negative: test data.
+/// A roof `roof` m over the deck from x -2 to 2 across her beam; none when negative.
 fn laid(props: Vec<ShipProp>, roof: f64) -> ShipLayout {
     let mut layout = deck::crated(props, None);
     if roof >= 0.0 {
@@ -111,16 +106,14 @@ fn laid_one(prop: ShipProp) -> ShipLayout {
     laid(vec![prop], -1.0)
 }
 
-/// A match on a layout under a sinking, its one seat standing dry on the roof (laid) so many
-/// metres up, so the match goes on however deep the deck floods.
+/// Its one seat stands on the roof, so the match goes on however deep the deck floods.
 fn kept_dry(sinking: SinkScenario, layout: ShipLayout, roof: f64) -> MatchSim {
     let mut sim = sims::sim(1, Some(sinking), Some(layout));
     sims::place(&mut sim, 0, Vec3::new(1.5, roof, 3.5), 0.0);
     sim
 }
 
-/// How fast a prop of a sim slides at its fastest over so many ticks from seat 0 pressing Shove
-/// for one of them and letting go.
+/// A prop's top slide speed over `ticks`, seat 0 pressing Shove for the first of them.
 fn shoved(sim: &mut MatchSim, prop: usize, ticks: i32) -> f64 {
     let mut fastest: f64 = 0.0;
     for tick in 0..ticks {
@@ -173,9 +166,7 @@ fn a_table_stands_in_the_water_until_it_floats() {
     );
 }
 
-/// The sea over the flat deck risen to a chair's draft in 4 s, wavering 4 mm either side of it
-/// — as a room's water does while she pitches — until so many seconds, then fallen so far under
-/// the draft a second later and back at it a second after.
+/// Water at a chair's draft wavering 4 mm, as a pitching room's does; then down `fall` and back.
 fn wavering(until: f64, fall: f64) -> SinkScenario {
     let edge = deck::layout("flat_deck").freeboard;
     let draft = kind("dining_chair").draft;
@@ -393,18 +384,16 @@ fn a_shove_sends_a_light_prop_no_faster_than_itself() {
     );
 }
 
-/// A Godot Vector2 times a number: each of its floats times the number's float.
+/// Godot's Vector2 times a number, all in 32-bit floats.
 fn times(vector: Vec2, scale: f64) -> Vec2 {
     (vector * SimMath::round_to_single(scale)).held()
 }
 
-/// A Godot Vector2 over a number: each of its floats over the number's float.
 fn over(vector: Vec2, divisor: f64) -> Vec2 {
     (vector / SimMath::round_to_single(divisor)).held()
 }
 
-/// A crate heavier than a body is sent at the shove's speed times the body's mass over the
-/// crate's, in that order, as the goldens hold it to the bit; the Godot test's vectors as 32-bit.
+/// Speed times body mass over crate mass, in that order: the goldens hold it to the bit.
 #[test]
 fn a_laden_crate_is_sent_to_the_bit_as_before_furniture() {
     let mut sim = sims::sim(

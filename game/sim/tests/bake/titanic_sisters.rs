@@ -1,6 +1,4 @@
-//! The Titanic's sisters baked (TitanicOlympicTests, TitanicBritannicTests): the test-only hulls
-//! tools/gen_titanic.py writes, struck by fixture hits. Where the physics parts from the history
-//! they print "pending" and pass, as C#'s do.
+//! The Titanic's sisters baked; where physics parts from history they print "pending", as C#'s.
 
 use std::sync::Arc;
 
@@ -14,14 +12,13 @@ const BRITANNIC: &str = "titanic_britannic";
 const KEA: &str = "titanic_britannic_kea";
 const MINUTE: f64 = 60.0;
 
-/// Britannic with her ports shut lasts at least this long, if she goes at all.
+/// Britannic with her ports shut, if she goes at all.
 const LASTS: f64 = 6.0 * 60.0 * MINUTE;
 
-/// With them open she goes in 40–80 min.
+/// With them open.
 const GOES_FROM: f64 = 40.0 * MINUTE;
 const GOES_UNTIL: f64 = 80.0 * MINUTE;
 
-/// A sister struck by a fixture hit in a scenario, baked.
 fn bake(sister: &str, hit_name: &str, scenario: &SinkScenario) -> Arc<SinkTimeline> {
     let layout = data::fleet()
         .layout(sister)
@@ -44,7 +41,7 @@ fn bake(sister: &str, hit_name: &str, scenario: &SinkScenario) -> Arc<SinkTimeli
     .timeline()
 }
 
-/// The second of a timeline's first event of a kind, or -1.
+/// -1 when none.
 fn first(timeline: &SinkTimeline, kind: EventKind) -> f64 {
     timeline
         .events
@@ -65,7 +62,7 @@ fn told(timeline: &Arc<SinkTimeline>) -> String {
 
 #[test]
 fn the_olympic_refitted_floats_on_the_night_s_damage() {
-    // (Fleet.scenario gives a test-only ship the open sea of the ship she is a variant of.)
+    // Fleet.scenario gives a test-only ship her original's open sea.
     let timeline = bake(
         OLYMPIC,
         "titanic_night",
@@ -74,9 +71,7 @@ fn the_olympic_refitted_floats_on_the_night_s_damage() {
     let told = told(&timeline);
     println!("the Olympic of 1913 on the night's damage: {told}");
     if timeline.end != TimelineEnd::Afloat || first(&timeline, EventKind::Gone) >= 0.0 {
-        // Her bulkheads carried to B deck keep the water forward of boiler room 4, but six
-        // compartments open to the sea up through every deck over them draw her bow under, and
-        // her forecastle and well deck take the rest. Measured.
+        // Measured: six compartments open up through every deck draw her bow under.
         println!("pending: the Olympic founders: {told}");
         return;
     }
@@ -95,8 +90,7 @@ fn the_britannic_with_her_ports_shut_lasts() {
     println!("the Britannic, ports shut: {told}");
     let first_gone = first(&timeline, EventKind::Gone);
     if (0.0..LASTS).contains(&first_gone) {
-        // Five compartments open bring her bow within a couple of metres of the sea; her
-        // forecastle and well deck go under and she follows them. Measured.
+        // Measured: five open bring her bow near the sea; forecastle and well deck go under.
         println!("pending: the Britannic with her ports shut: {told}");
         return;
     }
@@ -119,9 +113,7 @@ fn the_britannic_with_her_ports_open_goes_bow_first_onto_the_bottom() {
     let first_gone = first(&timeline, EventKind::Gone);
     assert!(first_gone >= 0.0, "she goes");
     if !(GOES_FROM..=GOES_UNTIL).contains(&first_gone) {
-        // Her boat deck and A deck as the Titanic's plates draw them (#360), their houses' glass
-        // all along their walls, take her down whole sooner than the research's 40–80 min (55
-        // that morning). Measured.
+        // Measured: her houses' glass (#360) takes her down sooner than the 55 min that morning.
         println!("pending: she goes in 40–80 min: {told}");
     }
 
@@ -139,8 +131,7 @@ fn the_britannic_with_her_ports_open_goes_bow_first_onto_the_bottom() {
         grounded.piece == timeline.parents.len() as i32 - 1
     };
     if !bow_first {
-        // She breaks as she plunges (her girder at boiler rooms 1–2, as the Titanic's), and her
-        // bow goes down free of the bottom; her stern grounds. Measured.
+        // Measured: she breaks at boiler rooms 1–2 as she plunges; her stern grounds first.
         println!(
             "pending: her bow first on the bottom: piece {} grounded first, at {}",
             grounded.piece,

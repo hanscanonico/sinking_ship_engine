@@ -1,20 +1,14 @@
-//! Which way the ship points: a rotation from ship space to the world, nine numbers, never
-//! three angles; she pitches and rolls but never yaws. Only +, -, x, / and square roots run
-//! here, no sine or cosine, and every step keeps the rotation orthonormal.
+//! Her rotation as nine numbers, no yaw, no sine or cosine: + - x / and roots only, kept square.
 
 use crate::sim_math::SimMath;
-/// Which way the ship points: a rotation from ship space to the world, nine numbers, never
-/// three angles; she pitches and rolls but never yaws. Only +, -, x, / and square roots run
-/// here, no sine or cosine, and every step keeps the rotation orthonormal.
 pub struct Attitude;
 
 impl Attitude {
-    /// Upright: ship space is the world's.
     pub fn level() -> Vec<f64> {
         vec![1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
     }
 
-    /// A rotation pitched by an angle in radians about the world's athwartships axis (+z): a positive angle lifts her bow.
+    /// Radians about the world's +z: positive lifts her bow.
     pub fn pitched(rotation: &[f64], angle: f64) -> Vec<f64> {
         let [c, s] = turn(angle);
         let mut made = rotation.to_vec();
@@ -28,7 +22,7 @@ impl Attitude {
         made
     }
 
-    /// A rotation rolled by an angle in radians about her own length (+x): a positive angle puts her starboard side down.
+    /// Radians about her own +x: positive puts her starboard side down.
     pub fn rolled(rotation: &[f64], angle: f64) -> Vec<f64> {
         let [c, s] = turn(angle);
         let mut made = rotation.to_vec();
@@ -42,7 +36,7 @@ impl Attitude {
         made
     }
 
-    /// A rotation squared back up: her length made a unit, her up made a unit at right angles to it, her beam the two's cross product.
+    /// Gram-Schmidt: her length a unit, her up square to it, her beam their cross product.
     pub fn squared(rotation: &[f64]) -> Vec<f64> {
         let mut ax = rotation[0];
         let mut ay = rotation[3];
@@ -75,7 +69,7 @@ impl Attitude {
         ]
     }
 
-    /// How far a rotation is from square: the most any entry of its transpose times itself stands off the identity's.
+    /// The worst entry of RᵀR off the identity.
     pub fn squareness(rotation: &[f64]) -> f64 {
         let mut worst = 0.0;
         for i in 0..3 {
@@ -92,12 +86,11 @@ impl Attitude {
         worst
     }
 
-    /// The world's up in a rotation's ship axes: x, y, z.
+    /// The world's up in her axes.
     pub fn up(rotation: &[f64]) -> Vec<f64> {
         vec![rotation[3], rotation[4], rotation[5]]
     }
 
-    /// Where ship point (x, y, z) stands from her origin along the world's horizontal axes under a rotation: forward (x), and athwartships (z).
     pub fn ahead(rotation: &[f64], x: f64, y: f64, z: f64) -> f64 {
         (rotation[0] * x) + (rotation[1] * y) + (rotation[2] * z)
     }
@@ -106,7 +99,7 @@ impl Attitude {
         (rotation[6] * x) + (rotation[7] * y) + (rotation[8] * z)
     }
 
-    /// The sine of an angle in degrees, within a right angle either way: its power series to the fifteenth power, always the same eight terms in the same order, so a limit in degrees from the data is read inside the bake without a sine.
+    /// Within ±90°: a fixed eight-term series, so the bake reads a limit in degrees without sin.
     pub fn sine_of_degrees(degrees: f64) -> f64 {
         let x = degrees * SimMath::PI / 180.0;
         let mut term = x;
@@ -122,7 +115,7 @@ impl Attitude {
     }
 }
 
-/// The cosine and sine of a small turn, by their series, made a unit pair.
+/// Cosine and sine of a small turn by their series, made a unit pair.
 fn turn(angle: f64) -> [f64; 2] {
     let square = angle * angle;
     let c = 1.0 - (square / 2.0 * (1.0 - (square / 12.0 * (1.0 - (square / 30.0)))));

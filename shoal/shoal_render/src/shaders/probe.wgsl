@@ -1,5 +1,4 @@
-// The room probe (ADR 0036, probe.rs): its capture, its box, and its reflection as the lit
-// passes read it.
+// The room probe (ADR 0036, probe.rs).
 
 #import common
 
@@ -12,8 +11,7 @@ struct ProbeU {
 @group(0) @binding(13) var<uniform> probe: ProbeU;
 @group(0) @binding(14) var probe_sampler: sampler;
 
-// The room probe along reflection `r` from `world`, projected onto its box (rgb), and its
-// weight (a): 0 outside the box or with no probe, rising to 1 within the fade distance.
+// Box-projected (rgb); weight (a) 0 outside the box, rising to 1 within the fade distance.
 fn probe_reflection(world: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4<f32> {
     if (probe.box_min.w < 0.5 || capturing()) { return vec4<f32>(0.0); }
     let lo = world - probe.box_min.xyz;

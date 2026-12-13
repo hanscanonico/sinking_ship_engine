@@ -1,6 +1,4 @@
-//! *Last One Dry*'s shell, engine-free: what the HUD says and shows, what the menus list and
-//! what a choice does, the session round the matches, and the language, as data the client
-//! draws with `shoal_ui` (as with `game/drawing`, this crate decides and the client draws).
+//! The game's shell, engine-free: this crate decides what HUD and menus say, the client draws.
 
 pub mod code_slots;
 pub mod credits;

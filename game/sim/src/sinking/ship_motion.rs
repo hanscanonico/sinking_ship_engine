@@ -1,6 +1,4 @@
-//! How the ship moves as a whole: heave, pitch and roll (never yaw or drift) under her lift, her
-//! weight and her water's, in one implicit step so a long step settles rather than overshoots.
-//! Forces as volumes of sea, moments as volumes times metres; only f64 +, −, ×, ÷ and √ here.
+//! Heave, pitch and roll (never yaw or drift). Forces as sea volumes; only f64 +, −, ×, ÷, √.
 
 #![expect(
     clippy::needless_range_loop,
@@ -17,7 +15,7 @@ use crate::sinking::tilted_box::TiltedBox;
 use crate::vec2::Vec2;
 use std::cmp::Ordering;
 
-/// What LiftUnder gives, by place.
+/// LiftUnder's answer, by place.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Lift {
     #[default]
@@ -35,10 +33,8 @@ pub enum Lift {
 }
 
 impl Lift {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 11;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Lift> {
         match value {
             0 => Some(Lift::Volume),
@@ -57,48 +53,48 @@ impl Lift {
     }
 }
 
-/// How the ship moves as a whole: heave, pitch and roll under her lift, her weight and her
-/// water's (the free-surface effect), in one implicit step so a long step settles.
+/// One implicit step under lift, weight and her water's free surface: a long step settles.
 #[derive(Clone, Debug)]
 pub struct ShipMotion {
     g: f64,
-    /// Per section: where along her and how long; and its outline's points, z then y, from its first point's place in the run of all of them, so many.
     x: Vec<f64>,
     length: Vec<f64>,
+    /// Each section's first point in `points` (z then y) and how many.
     first: Vec<i32>,
     count: Vec<i32>,
     points: Vec<f64>,
-    /// Per section: its whole outline's shoelace sums — twice its area, and its moments in z and y times six — and its outline's convex corners, z then y, from their first's place in the run of all of them, so many: whichever of its points stands highest or lowest along any up is one of these.
+    /// Shoelace sums per section: twice its area, its moments in z and y times six.
     whole: Vec<f64>,
+    /// Convex corners: the highest or lowest point along any up is one of these.
     corner_first: Vec<i32>,
     corner_count: Vec<i32>,
     corners: Vec<f64>,
-    /// Per point of every outline, three to a point in the run of all of them: the shoelace's terms for its edge from the point before it round its outline — twice the area it sweeps, and that times the two points' z and y added — as Lifted works them out where both stand under the sea.
+    /// Three per point: the shoelace terms of its edge from the point before, for Lifted.
     edges: Vec<f64>,
-    /// Per section, its outline's points in stretches of Stretch from its first, the last shorter: the box about each stretch's points, its least and most z then y, four to a stretch from the first's place in the run of all of them. Lifted takes a stretch wholly over or under the sea's line whole.
+    /// A z-then-y box per STRETCH points: Lifted takes a stretch wholly over or under whole.
     stretch_first: Vec<i32>,
     stretches: Vec<f64>,
-    /// Per section, the box about its whole outline: its least and most z then y, four to a section. Lifted leaves a section's corners unasked where the box stands it wholly over or under the sea's line, no higher over it than a section before it stands.
+    /// A z-then-y box per section: lets Lifted skip a section's corners.
     outline_boxes: Vec<f64>,
-    /// Per section, its convex corners in runs of CornerRun from its first, the last shorter: the box about each run's corners, its least and most z then y, four to a run from the first's place in the run of all of them. Lifted tells a section the sea's line cuts by them (Across).
+    /// A z-then-y box per CORNER_RUN corners: tells a section the sea's line cuts (Across).
     corner_run_first: Vec<i32>,
     corner_runs: Vec<f64>,
-    /// Her centre of mass; her weight as a volume of sea; her pitch and roll inertia, with the
-    /// share the water moving with her adds; her damping as a share of critical; her sink drag.
     centre: Vec<f64>,
+    /// Her weight as a volume of sea.
     own: f64,
     pitch_inertia: f64,
     roll_inertia: f64,
+    /// The share of inertia the water moving with her adds.
     added: f64,
+    /// A share of critical.
     damping: Vec<f64>,
     resting: Vec<f64>,
     drag: f64,
     plan: f64,
-    /// Where a section's outline crosses the sea's line, along the line then z and y, while it is cut — more than two only where the line crosses a deckhouse too — and how many numbers of it are in: never more than three for each of its points.
+    /// Along the line, then z and y; more than two only where it crosses a deckhouse too.
     crossings: Vec<f64>,
     crossed: i32,
-    /// The last two LiftUnder() answers, kept with the bits they were asked at: the bake asks
-    /// again of each state it keeps. Worked into in place, so nothing is made as she steps.
+    /// The last two LiftUnder() answers by their asked bits: the bake asks each state again.
     lift_asked: Vec<i64>,
     lift_made: Vec<f64>,
     lift_shares: Vec<f64>,
@@ -107,20 +103,17 @@ pub struct ShipMotion {
     lift_shares_before: Vec<f64>,
     asking: Vec<i64>,
     plane: Vec<f64>,
-    /// Where a cell's water has its centre, as Loaded reads each in turn.
     middle: Vec<f64>,
-    /// The bottom under her, or null where the sea is too deep for her to reach it.
+    /// None where the sea is too deep for her to reach it.
     seabed: Option<Seabed>,
 }
 
 impl ShipMotion {
-    /// How far she is turned to learn how her water's push changes, in radians.
+    /// Radians she is turned to learn how her water's push changes.
     pub const NUDGE: f64 = 1e-3;
 
-    /// Below this a length, an area or a stiffness is none.
     pub const EPSILON: f64 = 1e-12;
 
-    /// How many places LiftUnder gives.
     pub const LIFT_COUNT: i32 = 11;
 
     const LIFT_VOLUME: i32 = (Lift::Volume as i32);
@@ -145,14 +138,11 @@ impl ShipMotion {
 
     const LIFT_ABEAM_ABEAM: i32 = (Lift::AbeamAbeam as i32);
 
-    /// How many points of an outline make a stretch (_stretches).
     const STRETCH: i32 = 8;
 
-    /// How many of a section's convex corners make a run of them (_cornerRuns).
     const CORNER_RUN: i32 = 4;
 
-    /// The motion of a structure under the sea's constants, resting intact with the sea rest up her, level, over a bottom depth under the still sea.
-    /// C# defaults: depth = double.PositiveInfinity.
+    /// Resting intact and level with the sea rest up her; depth infinite for no reachable bottom.
     pub fn new(structure: &ShipStructure, sea: &SeaPhysics, rest: f64, depth: f64) -> Self {
         let g = sea.gravity;
         let mut xs: Vec<f64> = Vec::new();
@@ -359,12 +349,10 @@ impl ShipMotion {
         made
     }
 
-    /// Her centre of mass, x, y, z.
     pub fn centre(&self) -> &[f64] {
         &self.centre
     }
 
-    /// Whether her hull rests on the bottom with her rotation and the sea sea up her.
     pub fn grounded(&self, rotation: &[f64], sea: f64) -> bool {
         match &self.seabed {
             Some(seabed) => seabed.touches(rotation, self.sea_at(rotation, 0.0) - sea),
@@ -372,7 +360,7 @@ impl ShipMotion {
         }
     }
 
-    /// How far the highest point of her outline stands over the sea standing sea up her under a rotation, along the world's up: under it when negative.
+    /// Her outline's highest point over the sea along the world's up; negative under it.
     pub fn highest(&self, rotation: &[f64], sea: f64) -> f64 {
         let ux = rotation[3];
         let uy = rotation[4];
@@ -394,7 +382,7 @@ impl ShipMotion {
         most
     }
 
-    /// The sea's height up her, along the world's up from her origin, with her rotation and her centre of mass rise over the sea.
+    /// Along the world's up from her origin, her centre of mass rise over the sea.
     pub fn sea_at(&self, rotation: &[f64], rise: f64) -> f64 {
         (rotation[3] * self.centre[0])
             + (rotation[4] * self.centre[1])
@@ -402,7 +390,7 @@ impl ShipMotion {
             - rise
     }
 
-    /// Moves next — state's water already moved over seconds — to where she is at the step's end: her rotation, the sea's height up her, her motion's rates and her roll stiffness. The boxes are her cells' water at any attitude, left turned to the new one.
+    /// next's water already moved; the boxes are left turned to her new attitude.
     pub fn move_(
         &mut self,
         state: &FloodState,
@@ -421,8 +409,7 @@ impl ShipMotion {
         let mut stiffness = self.stiffness(rotation, &lift);
         let held = self.held(rotation, &loaded);
 
-        // Her water's part: how its push changes as she pitches and rolls a little and it
-        // runs within its cells.
+        // Her water's part: its push as she pitches and rolls a little and it runs in its cells.
         for column in 1..=2 {
             let nudged = if column == 1 {
                 Attitude::pitched(rotation, Self::NUDGE)
@@ -461,8 +448,7 @@ impl ShipMotion {
             stiffness[index] += ground[GROUND_STIFFNESS + index];
         }
 
-        // (inertia + step × damping + step² × stiffness) × rates after = inertia × rates
-        // before + step × push: the implicit step.
+        // (inertia + dt·damping + dt²·stiffness)·after = inertia·before + dt·push: implicit.
         let mut system = [0.0; 9];
         let mut given = [0.0; 3];
         for row in 0..3 {
@@ -497,7 +483,7 @@ impl ShipMotion {
         }
     }
 
-    /// The rise, pitch and roll that would bring her to rest from a rotation with lift (LiftUnder) and no water of her own, to first order: her push solved against her stiffness.
+    /// Rise, pitch and roll to rest, dry, to first order: her push solved against her stiffness.
     pub fn rest_turn(&self, rotation: &[f64], lift: &[f64]) -> Vec<f64> {
         let mut push = self.pushed(rotation, lift, &[0.0, 0.0, 0.0]);
         for row in 0..3 {
@@ -507,7 +493,7 @@ impl ShipMotion {
         solved(&self.stiffness(rotation, lift), &push).to_vec()
     }
 
-    /// The longest step a state can take without her lost stability running away within it, in seconds, from her roll stiffness: infinite while she is stable.
+    /// Seconds before lost stability runs away within a step; infinite while she is stable.
     pub fn steady_step(&self, state: &FloodState) -> f64 {
         if state.roll_stiffness >= 0.0 {
             return f64::INFINITY;
@@ -516,7 +502,7 @@ impl ShipMotion {
         SimMath::sqrt(0.5 * self.roll_inertia * (1.0 + self.added) / -state.roll_stiffness)
     }
 
-    /// Her water in boxes, each cell's water level with the world under a rotation (each box turned to it here): its volume and its moments about her origin, x, y, z, as volume times metres.
+    /// Volume, then moments about her origin x, y, z; each box turned to the rotation here.
     fn loaded(&mut self, rotation: &[f64], water: &[f64], boxes: &mut [TiltedBox]) -> [f64; 4] {
         let up = Attitude::up(rotation);
         let mut loaded = [0.0, 0.0, 0.0, 0.0];
@@ -544,7 +530,7 @@ impl ShipMotion {
         loaded
     }
 
-    /// The push of her water, loaded (Loaded), under a rotation: its weight down, as a volume of sea, and its moments about her centre of mass the way she pitches — bow up — and rolls — starboard down.
+    /// Weight down, then moments about her centre: pitch bow up, roll starboard down.
     fn held(&self, rotation: &[f64], loaded: &[f64]) -> [f64; 3] {
         let weight = loaded[0];
         let wx = loaded[1] - (weight * self.centre[0]);
@@ -559,15 +545,14 @@ impl ShipMotion {
         ]
     }
 
-    /// The whole push on her under a rotation: lift (LiftUnder) up and her own weight down, as a volume of sea, and the lift's moments about her centre of mass the way she pitches and rolls; held, her water's (Held), added.
+    /// Lift up, her weight down and the lift's moments, plus her water's push (held).
     fn pushed(&self, rotation: &[f64], lift: &[f64], held: &[f64]) -> [f64; 3] {
         let volume = lift[Self::LIFT_VOLUME as usize];
         let bx = lift[Self::LIFT_X as usize] - self.centre[0];
         let by = lift[Self::LIFT_Y as usize] - self.centre[1];
         let bz = lift[Self::LIFT_Z as usize] - self.centre[2];
 
-        // A force up at a point ahead of her centre lifts her bow; abeam to starboard, it
-        // lifts her starboard side.
+        // Lift ahead of her centre raises her bow; abeam to starboard, her starboard side.
         let pitching = volume * Attitude::ahead(rotation, bx, by, bz);
         let heeling = -volume * Attitude::abeam(rotation, bx, by, bz);
         [
@@ -577,8 +562,7 @@ impl ShipMotion {
         ]
     }
 
-    /// Her hull's stiffness: how her lift's push changes as she rises, pitches and rolls, three
-    /// by three, times g, negated, from the volume she displaces and her waterplane's moments.
+    /// Three by three, times g, negated: her lift's push change per rise, pitch and roll.
     fn stiffness(&self, rotation: &[f64], lift: &[f64]) -> [f64; 9] {
         let volume = lift[Self::LIFT_VOLUME as usize];
         let bx = lift[Self::LIFT_X as usize] - self.centre[0];
@@ -615,9 +599,7 @@ impl ShipMotion {
         changes
     }
 
-    /// Her sections under a sea standing `sea` up her, under a rotation (Lift's places): volume
-    /// and centre, her highest point over the sea, and her waterplane's area and moments. Each
-    /// section's share of the volume goes into `by_section` when given (HullGirder).
+    /// By Lift's places; each section's share of the volume into `by_section` (HullGirder).
     pub fn lift_under(
         &mut self,
         rotation: &[f64],
@@ -627,8 +609,7 @@ impl ShipMotion {
         self.lift_kept(rotation, sea, by_section)
     }
 
-    /// LiftUnder() as its memo keeps it, read at once and never written: the answer is a copy,
-    /// the memo is reworked once two others have been asked (Move, HullGirder.Measure).
+    /// Memoised on the last two asked (Move, HullGirder.Measure); the answer is a copy.
     pub fn lift_kept(
         &mut self,
         rotation: &[f64],
@@ -649,7 +630,7 @@ impl ShipMotion {
         if !same_bits(&self.asking, &self.lift_asked)
             && same_bits(&self.asking, &self.lift_asked_before)
         {
-            // The one worked out before the last, asked again: the last now, the last before it.
+            // The one before the last, asked again: swap the two.
             std::mem::swap(&mut self.lift_asked, &mut self.lift_asked_before);
             std::mem::swap(&mut self.lift_made, &mut self.lift_made_before);
             std::mem::swap(&mut self.lift_shares, &mut self.lift_shares_before);
@@ -663,8 +644,7 @@ impl ShipMotion {
             return self.lift_made.clone();
         }
 
-        // Each section's share, kept with the answer whether asked for or not: worked into the
-        // arrays of the one before the last, which is let go.
+        // Shares kept whether asked for or not, in the arrays of the one before the last.
         let asked_count = self.asking.len();
         let lift_count = Self::LIFT_COUNT as usize;
         let mut kept_asked = if self.lift_asked_before.len() == asked_count {
@@ -700,14 +680,13 @@ impl ShipMotion {
         self.lift_made.clone()
     }
 
-    /// LiftUnder() worked out, past its memo, into made, whatever it held: each section's share of the volume into bySection.
+    /// Past the memo, overwriting made and by_section.
     #[expect(
         clippy::needless_late_init,
         reason = "`wholly` set in each branch, as the C# sets it"
     )]
     fn lifted(&mut self, rotation: &[f64], sea: f64, by_section: &mut [f64], made: &mut [f64]) {
-        // Her arrays read once: this runs for every state the bake keeps, over every point
-        // of every section's outline.
+        // Hot: every state the bake keeps, every point of every outline.
         let ShipMotion {
             x: xs,
             length: lengths,
@@ -745,8 +724,7 @@ impl ShipMotion {
             let x = xs[section];
             let level = sea - (ux * x);
 
-            // The box about its outline stands it wholly over or under the sea's line, no
-            // higher than an earlier section: its corners, ordered as rounding keeps them, agree.
+            // Trust the box only below an earlier section's height: its corners then agree.
             let bx = section * 4;
             let box_under = (uz * (if uz >= 0.0 { boxes[bx] } else { boxes[bx + 1] }))
                 + (uy
@@ -780,8 +758,7 @@ impl ShipMotion {
                     level,
                 )
             {
-                // Corners of it wholly over the line and corners wholly under: the line cuts
-                // it, as all its corners would say.
+                // Corner runs both wholly over and wholly under: the line cuts it.
                 by_section[section] = 0.0;
                 wholly = false;
             } else {
@@ -821,8 +798,7 @@ impl ShipMotion {
             let count = counts[section] as usize;
             let edge = from / 2 * 3;
 
-            // The outline's part under the sea's line, walked round once: its area and its
-            // moments, by the shoelace over the points kept and where the line cuts it.
+            // The shoelace over the part under the line, walked round once.
             let mut twice = 0.0;
             let mut sum_z = 0.0;
             let mut sum_y = 0.0;
@@ -841,8 +817,7 @@ impl ShipMotion {
             let mut index: usize = 0;
             while index < count {
                 if index == ends {
-                    // A stretch of the outline begins: wholly over the sea's line (1), under
-                    // it (-1) or across it (0), by the corners of the box about its points.
+                    // A stretch begins: wholly over (1), under (-1) or across (0), by its box.
                     ends = (index + stretch_size).min(count);
                     let z_low = stretches[stretch];
                     let z_high = stretches[stretch + 1];
@@ -863,9 +838,7 @@ impl ShipMotion {
                         0
                     };
                 } else if lies != 0 {
-                    // Past its first point, taken as any: wholly over the line, no edge of it
-                    // crosses the line nor is kept; wholly under, every edge of it is kept
-                    // whole, from the point kept before it (_edges).
+                    // Wholly over, no edge is kept; wholly under, every edge whole (edges).
                     if lies < 0 {
                         while index < ends {
                             let whole = edge + (index * 3);
@@ -892,8 +865,7 @@ impl ShipMotion {
                 let y1 = points[from + (index * 2) + 1];
                 let f1 = (uz * z1) + (uy * y1) - level;
                 if f0 <= 0.0 && f1 <= 0.0 && started {
-                    // An edge wholly under the sea from the point kept last: its own terms,
-                    // as the shoelace below works them out (_edges).
+                    // Wholly under from the point kept last: its precomputed terms (edges).
                     let at = edge + (index * 3);
                     twice += edges[at];
                     sum_z += edges[at + 1];
@@ -1000,8 +972,7 @@ impl ShipMotion {
     }
 }
 
-/// Whether a run of a section's corners stands wholly over the sea's line and another wholly
-/// under it: then the line cuts her, as asking every corner would find.
+/// One corner run wholly over the line and another wholly under: the line cuts the section.
 fn across_line(
     runs: &[f64],
     run_first: i32,
@@ -1042,8 +1013,7 @@ fn across_line(
     false
 }
 
-/// Into `plane`, a section's strips of waterplane under a rotation: their area and first and
-/// second moments about her centre of mass. `across` is the up's square reach in its plane.
+/// Area, first and second moments about her centre into `plane`; `across`, up's square reach.
 #[expect(
     clippy::too_many_arguments,
     reason = "free of ShipMotion so its buffers borrow apart; a hot kernel"
@@ -1065,8 +1035,7 @@ fn strips(
 
     let x = section_x - centre[0];
 
-    // Along her by the section's length, staying on the sea: its world forward and
-    // athwartships reach.
+    // Along her by the section's length, staying on the sea.
     let sweep = -rotation[3] * length / across;
     let sweep_y = sweep * rotation[4];
     let sweep_z = sweep * rotation[5];
@@ -1094,7 +1063,7 @@ fn strips(
     }
 }
 
-/// Sorts crossings (crossed numbers of it) along the sea's line, so that each chord pairs off in turn: an insertion sort, the crossings few.
+/// Along the sea's line so chords pair off in turn; insertion sort, the crossings few.
 fn sort_crossings(crossings: &mut [f64], crossed: usize) {
     let count = crossed / 3;
     for index in 1..count {
@@ -1109,7 +1078,7 @@ fn sort_crossings(crossings: &mut [f64], crossed: usize) {
     }
 }
 
-/// Keeps an outline's shoelace sums in whole: twice its area, and its moments in z and y times six.
+/// Twice its area, and its moments in z and y times six.
 fn shoelace(outline: &[Vec2], whole: &mut Vec<f64>) {
     let mut twice = 0.0;
     let mut sum_z = 0.0;
@@ -1128,7 +1097,7 @@ fn shoelace(outline: &[Vec2], whole: &mut Vec<f64>) {
     whole.push(sum_y);
 }
 
-/// The corners of an outline's convex hull, z then y: a monotone chain, by cross products alone.
+/// Convex hull corners, z then y: a monotone chain, by cross products alone.
 fn convex(outline: &[Vec2]) -> Vec<f64> {
     let mut points: Vec<Vec2> = outline.to_vec();
     points.sort_by(|a, b| compare_points(*a, *b));
@@ -1165,7 +1134,7 @@ fn convex(outline: &[Vec2]) -> Vec<f64> {
     corners
 }
 
-/// Points by z, then by y: a total order, two that compare equal being the same point, so the sort's ties cannot tell.
+/// A total order: equal means the same point, so the sort's ties cannot tell.
 fn compare_points(a: Vec2, b: Vec2) -> Ordering {
     if a.x < b.x || (a.x == b.x && a.y < b.y) {
         return Ordering::Less;
@@ -1178,7 +1147,7 @@ fn compare_points(a: Vec2, b: Vec2) -> Ordering {
     Ordering::Equal
 }
 
-/// A system (three by three, row by row) solved for given: Gaussian elimination in a fixed order.
+/// Three by three, row by row: Gaussian elimination in a fixed order.
 fn solved(system: &[f64], given: &[f64]) -> [f64; 3] {
     let mut a = [0.0; 9];
     a.copy_from_slice(&system[..9]);

@@ -1,5 +1,4 @@
-//! What the drawing's tests share: a ship's layout read from `data/`, as the client reads it
-//! (`game/client/src/main.rs::load_ship`).
+//! A ship's layout read from `data/` as the client reads it (`game/client`'s `load_ship`).
 
 #![allow(dead_code, reason = "each test takes its own part of what they share")]
 
@@ -10,7 +9,6 @@ pub fn data_root() -> String {
     concat!(env!("CARGO_MANIFEST_DIR"), "/../../data").to_owned()
 }
 
-/// A ship's layout from her data, her props handed the data's kinds.
 pub fn load_ship(name: &str) -> ShipLayout {
     let root = data_root();
     let kinds = Arc::new(
@@ -27,12 +25,10 @@ pub fn load_ship(name: &str) -> ShipLayout {
     layout
 }
 
-/// A ship's layout, shared: what the drawing's sortings and linings hold.
 pub fn ship(name: &str) -> Arc<ShipLayout> {
     Arc::new(load_ship(name))
 }
 
-/// Every ship of her data.
 pub const FLEET: [&str; 8] = [
     "barque",
     "ferry",
