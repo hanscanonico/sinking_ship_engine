@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 
 use crate::common;
 
-const REWORKED: [&str; 6] = [
+const REWORKED: [&str; 7] = [
     "bonuses/steady.json",
+    "bonuses/undertow.json",
     "ships/barque.json",
     "ships/freighter.json",
     "ships/steamer.json",

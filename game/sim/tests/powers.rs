@@ -178,6 +178,13 @@ mod the_data {
         );
         near(three(brace_kick()).kick, 1.0 + (3.0 * 0.8), 1e-9, "kicks");
         near(three(undertow()).undertow, 4.5, 1e-9, "undertows");
+        near(
+            three(undertow()).swim_pace,
+            1.0 + (3.0 * 0.35),
+            1e-9,
+            "swims",
+        );
+        near(three(undertow()).pace, 1.0, 1e-9, "walks as before");
         let heavy = three(heavy_hands());
         near(heavy.shove_mult, 1.75, 1e-9, "heavy shoves");
         near(heavy.shove_stagger, 0.75, 1e-9, "heavy staggers");
@@ -541,6 +548,43 @@ mod undertow {
         );
         let (_, events) = pull(vec![0, 0], 2.0);
         assert_eq!(sims::of(&events, EventKind::PulledIn).len(), 1, "two reach");
+    }
+
+    /// Kind 0 Undertow, kind 1 Sprint: a second's swim from rest.
+    fn swum(held: Vec<i32>) -> f64 {
+        let mut sim = powered(
+            vec![undertow(), sprint()],
+            held,
+            1,
+            Some(sims::low_deck(0.5)),
+            None,
+        );
+        sims::swim(&mut sim, 0, Vec3::new(0.0, 0.0, 8.0), 90.0);
+        sims::step_frame(&mut sim, frame(0, Vec2::new(0.0, 1.0), 0), Ticks::RATE);
+        assert_eq!(sim.state.seats[0].body, PlayerBody::Swimming);
+        speed(&sim, 0)
+    }
+
+    #[test]
+    fn an_undertow_holder_swims_faster_on_top_of_a_sprint() {
+        let rules = matches::rules();
+        near(swum(vec![]), rules.swim_speed, 1e-6, "plain");
+        near(swum(vec![0]), rules.swim_speed * 1.35, 1e-6, "one");
+        near(swum(vec![0, 0]), rules.swim_speed * 1.7, 1e-6, "two");
+        near(
+            swum(vec![0, 1]),
+            rules.swim_speed * 1.35 * 1.35,
+            1e-6,
+            "with a sprint",
+        );
+    }
+
+    #[test]
+    fn an_undertow_holder_walks_at_the_plain_pace() {
+        let mut sim = powered(vec![undertow()], vec![0, 0], 1, None, None);
+        sims::place(&mut sim, 0, Vec3::new(-12.0, 0.0, 0.0), 0.0);
+        sims::step_frame(&mut sim, frame(0, Vec2::RIGHT, 0), Ticks::RATE);
+        near(speed(&sim, 0), matches::rules().walk_speed, 1e-9, "walked");
     }
 }
 

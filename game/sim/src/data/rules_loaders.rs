@@ -158,6 +158,7 @@ impl RulesLoaders {
             tackle_from: reader.read_double("tackle_from")?,
             kick_mult: reader.read_double("kick_mult")?,
             undertow_reach: reader.read_double("undertow_reach")?,
+            swim_pace_mult: reader.read_double("swim_pace_mult")?,
             shove_mult: reader.read_double("shove_mult")?,
             shove_stagger: reader.read_double("shove_stagger")?,
             knocks_loose: reader.read_int("knocks_loose")?,

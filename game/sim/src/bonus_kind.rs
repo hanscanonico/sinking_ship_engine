@@ -37,6 +37,8 @@ pub struct BonusKind {
     pub kick_mult: f64,
     /// Metres over a shove's reach a swimmer's shove pulls a seat standing over it into the sea.
     pub undertow_reach: f64,
+    /// Undertow: a swimmer's pace, each copy adding its share over 1, on top of Sprint's.
+    pub swim_pace_mult: f64,
     /// Heavy hands: each copy adds its share over 1.
     pub shove_mult: f64,
     /// Seconds.
@@ -69,6 +71,7 @@ impl Default for BonusKind {
             tackle_from: 0.0,
             kick_mult: 1.0,
             undertow_reach: 0.0,
+            swim_pace_mult: 1.0,
             shove_mult: 1.0,
             shove_stagger: 0.0,
             knocks_loose: 0,
@@ -96,6 +99,7 @@ impl BonusKind {
             || self.gives_tackle()
             || self.gives_kick()
             || self.gives_undertow()
+            || self.swim_pace_mult != 1.0
             || self.shove_mult != 1.0
             || self.shove_stagger > 0.0
             || self.knocks_loose > 0
@@ -141,8 +145,14 @@ impl BonusKind {
         }
 
         // The powers (ADR 0109) move one way only too: faster, harder, farther, never less.
-        if self.pace_mult < 1.0 || self.kick_mult < 1.0 || self.shove_mult < 1.0 {
-            found.push("bonus kind: a pace, a kick and a shove multiple of 1 or more".into());
+        if self.pace_mult < 1.0
+            || self.swim_pace_mult < 1.0
+            || self.kick_mult < 1.0
+            || self.shove_mult < 1.0
+        {
+            found.push(
+                "bonus kind: a pace, a swim pace, a kick and a shove multiple of 1 or more".into(),
+            );
         }
 
         if self.tackle_share < 0.0 || (self.tackle_share > 0.0 && self.tackle_from <= 0.0) {

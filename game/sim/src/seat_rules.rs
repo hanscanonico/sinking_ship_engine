@@ -30,6 +30,8 @@ pub struct SeatRules {
     pub sea_cold_rate: f64,
     /// Multiple of the brawl rules' paces (Sprint, ADR 0109).
     pub pace: f64,
+    /// Multiple of the rules' swim_speed: its pace times Undertow's (ADR 0142).
+    pub swim_pace: f64,
     /// Raised by what its pace adds to a walk: running at a railing never vaults it.
     pub vault_speed: f64,
     pub tackle_share: f64,
@@ -63,6 +65,7 @@ impl SeatRules {
             seat.give(rules, bonus);
         }
 
+        seat.swim_pace *= seat.pace;
         seat.vault_speed = rules.vault_speed + (rules.walk_speed * (seat.pace - 1.0));
         seat.grip_angle_deg = SimMath::min(seat.grip_angle_deg, Self::ANY_FACE_DEG);
         seat.stand_limit_deg = SimMath::min(seat.stand_limit_deg, Self::ANY_FACE_DEG);
@@ -133,6 +136,7 @@ impl SeatRules {
             may_charge: true,
             sea_cold_rate: 1.0,
             pace: 1.0,
+            swim_pace: 1.0,
             vault_speed: rules.vault_speed,
             tackle_share: 0.0,
             tackle_from: f64::INFINITY,
@@ -186,6 +190,7 @@ impl SeatRules {
 
         self.kick += bonus.kick_mult - 1.0;
         self.undertow += bonus.undertow_reach;
+        self.swim_pace += bonus.swim_pace_mult - 1.0;
         self.shove_mult += bonus.shove_mult - 1.0;
         self.shove_stagger += bonus.shove_stagger;
         self.knocks_loose += bonus.knocks_loose;

@@ -327,7 +327,7 @@ impl Movement {
             }
 
             if player.body == PlayerBody::Swimming {
-                self.swim(player, pose_now, pace);
+                self.swim(player, pose_now, rules_by_seat[seat].swim_pace);
                 continue;
             }
 

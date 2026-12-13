@@ -17,6 +17,7 @@
   "tackle_from": 0.0,
   "kick_mult": 1.0,
   "undertow_reach": 1.5,
+  "swim_pace_mult": 1.35,
   "shove_mult": 1.0,
   "shove_stagger": 0.0,
   "knocks_loose": 0,

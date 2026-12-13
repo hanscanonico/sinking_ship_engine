@@ -892,7 +892,7 @@ impl BotBrain {
                 now_pos,
                 self.look,
                 &surfaces,
-                self.rules.swim_speed * self.mine().pace,
+                self.rules.swim_speed * self.mine().swim_pace,
                 tick,
             );
             drop(surfaces);
