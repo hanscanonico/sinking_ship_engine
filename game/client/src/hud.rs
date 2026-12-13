@@ -925,6 +925,28 @@ pub fn draw_wedges(ui: &mut Ui, wedges: &[drawing::seat_marks::Wedge]) {
     }
 }
 
+/// Each buffer's name over it: the grid's tiles, else the one view's.
+pub fn draw_debug_view(ui: &mut Ui, look: &UiLook, view: shoal_render::DebugView) {
+    let style = TextStyle::new(look.sans, 14.0, Color::rgba_f(255, 255, 255, 0.95));
+    let name = |ui: &mut Ui, at: Vec2, text: &str| {
+        let size = ui.measure(text, &style, None);
+        let plate = Rect::new(at.x - 4.0, at.y - 1.0, size.x + 8.0, size.y + 2.0);
+        ui.rect(plate, Color::rgba_f(0, 0, 0, 0.6), 3.0);
+        ui.text(at, text, &style);
+    };
+    if view != shoal_render::DebugView::Grid {
+        name(ui, Vec2::new(10.0, 6.0), view.name());
+        return;
+    }
+    let screen = ui.screen();
+    let n = shoal_render::DebugView::tiles() as usize;
+    let (w, h) = (screen.w / n as f32, screen.h / n as f32);
+    for (k, tile) in shoal_render::DebugView::in_grid().iter().enumerate() {
+        let at = Vec2::new((k % n) as f32 * w + 8.0, (k / n) as f32 * h + 5.0);
+        name(ui, at, tile.name());
+    }
+}
+
 pub fn draw_fps(ui: &mut Ui, look: &UiLook, fps: f32) {
     let style = TextStyle::new(look.sans, 13.0, Color::rgba_f(255, 255, 255, 0.75));
     ui.text(

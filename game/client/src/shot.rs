@@ -17,6 +17,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     let config = crate::dev::renderer_config();
     let mut r = Renderer::with_config(ctx, 1600, 900, pool, &config);
     r.ocean = Some(OceanSettings::default());
+    r.debug_view = args.view.unwrap_or_default();
     let config = Arc::clone(&play.config);
     play.her.dress_now(&mut r, &config, &play.pool);
     play.camera = crate::dressing::outside_camera(&config.ship);
@@ -91,7 +92,12 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     let shown = play.view.game.as_ref();
     let finder = play.finder_seen();
     let (w, h, px, stats) = r.capture_with(&frame.items, &play.camera, &play.light, |target| {
-        overlay.draw(target, shown, finder.as_ref());
+        overlay.draw(
+            target,
+            shown,
+            finder.as_ref(),
+            args.view.unwrap_or_default(),
+        );
     });
     image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8)
         .unwrap_or_else(|why| crash::fatal(&format!("--shot {path}: {why}")));

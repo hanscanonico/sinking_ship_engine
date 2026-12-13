@@ -1,5 +1,6 @@
 //! After the HDR target: TAA, exposure, bloom, the upscale (ADR 0063), the tonemap and FXAA.
 
+use crate::debug_view::{DebugGpu, DebugView, Sources};
 use crate::frame::PostU;
 use crate::local::LocalGpu;
 use crate::targets::{BloomChain, Targets};
@@ -309,6 +310,37 @@ impl Renderer {
             up.encode(enc, pipe, &self.timer);
         }
 
+        if self.debug_view != DebugView::Off {
+            let device = &self.ctx.device;
+            let format = self.output_format;
+            let gpu = self
+                .debug_gpu
+                .get_or_insert_with(|| DebugGpu::new(device, format));
+            let sources = Sources {
+                hdr: &self.targets.hdr_view,
+                hiz: self.screen_gpu.hiz_view(),
+                normals: &self.targets.normal_view,
+                gtao: self.screen_gpu.gtao_view(),
+                ssr: self.screen_gpu.ssr_view(),
+                ssgi: self.screen_gpu.ssgi_view(),
+                contact: self.screen_gpu.contact_view(),
+                velocity: &self.targets.velocity_view,
+                reactive: &self.targets.reactive_view,
+                sea_mask: &self.targets.sea_mask_view,
+                local: self.post_gpu.local.view(),
+                bloom: &self.post_gpu.bloom.mip_views[0],
+                screen: &self.screen_gpu.uniform,
+            };
+            gpu.encode(
+                device,
+                &self.ctx.queue,
+                enc,
+                output,
+                self.debug_view,
+                &sources,
+            );
+            return;
+        }
         let fxaa = self.antialias == Antialias::Fxaa;
         let tonemapped = if fxaa { &self.fxaa.ldr_view } else { output };
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
