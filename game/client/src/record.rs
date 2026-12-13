@@ -88,14 +88,14 @@ impl Recorder {
         }
     }
 
-    /// The folder is emptied of the PNGs an earlier run left there; `None` stops.
+    /// The folder is emptied of the frames an earlier run left there; `None` stops.
     pub fn start(&mut self, name: Option<&str>) {
         self.into = name.map(|name| {
             let dir = self.dir.join(name);
             let _ = std::fs::create_dir_all(&dir);
             for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
                 let path = entry.path();
-                if path.extension().is_some_and(|e| e == "png") {
+                if path.extension().is_some_and(|e| e == "png" || e == "jpg") {
                     let _ = std::fs::remove_file(path);
                 }
             }
@@ -113,7 +113,7 @@ impl Recorder {
         };
         *count += 1;
         self.count += 1;
-        let path = dir.join(format!("{count:06}.png"));
+        let path = dir.join(format!("{count:06}.jpg"));
         if let Some(send) = &self.send {
             let _ = send.send((px, w, h, path));
         }
@@ -141,11 +141,9 @@ fn save(px: &[u8], w: u32, h: u32, path: &std::path::Path) -> Result<(), String>
         .flat_map(|p| [p[0], p[1], p[2]])
         .collect();
     let file = std::fs::File::create(path).map_err(|e| e.to_string())?;
-    let encoder = image::codecs::png::PngEncoder::new_with_quality(
-        std::io::BufWriter::new(file),
-        image::codecs::png::CompressionType::Fast,
-        image::codecs::png::FilterType::Sub,
-    );
+    // JPEG at 95: a tenth of a PNG's size, and no loss the film's own encoding keeps.
+    let encoder =
+        image::codecs::jpeg::JpegEncoder::new_with_quality(std::io::BufWriter::new(file), 95);
     encoder
         .write_image(&rgb, w, h, image::ExtendedColorType::Rgb8)
         .map_err(|e| e.to_string())

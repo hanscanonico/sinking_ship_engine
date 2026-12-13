@@ -29,12 +29,13 @@
 //! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
 //! | `monkey [SEED]` / `monkey off` | random presses of what the UI shows (never Quit, nor the window's mode) and random keys, every 0.3 to 1 s, from a seed: the screens' flow shaken for crashes and dead ends |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
+//! | `put SEAT X Y Z` | a seat dropped at X Y Z of her data (y over the main deck), before she breaks; the match goes unrecorded |
 //! | `give KIND [N] [SEAT]` | N bonuses of a kind (its title, `finder`, `heavy_hands`…, or its number) put in a seat's hands, the local seat's unless said; the replay does not hold them |
 //! | `online quick\|create\|join CODE` | straight onto the server (`--server`, else the release's): a quick game, a room made, or a room joined, under `--name` or the name kept; `--autopilot` plays the seat |
 //! | `quit` | the game ends |
 //! | `rec [NAME]` / `rec off` | with `--record DIR`, each frame saved into DIR (DIR/NAME) from now / no longer |
 //! | `glide S X Y Z TX TY TZ` | the free eye eased over S seconds to X Y Z, looking at TX TY TZ (as `camera` places them) |
-//! | `track SEAT [BACK] [UP]` / `track off` | the free eye kept behind and above a seat (4, 2 m) |
+//! | `track SEAT [BACK] [UP]` / `track off` | the free eye kept behind and above a seat (4, 2 m); a BACK below 0 is before it, looking back at it |
 //! | `pace X` | the match at X times the pace it was started at |
 //! | `hud off` / `hud on` | the HUD, the feed and the menus not drawn / drawn again |
 //! | `fov DEG` | the eye's field of view, top to bottom |
@@ -81,6 +82,7 @@ enum Command {
     Monkey(Option<u64>),
     Fight(bool),
     Give(String, i32, Option<i32>),
+    Put(i32, [f64; 3]),
     Near(i32, f64),
     Face(Option<i32>),
     Quit,
@@ -280,6 +282,7 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                     num(1).map_or(1, |n| n.max(1.0) as i32),
                     num(2).ok().map(|seat| seat as i32),
                 )),
+                "put" => push(Command::Put(num(0)? as i32, [num(1)?, num(2)?, num(3)?])),
                 "near" => push(Command::Near(
                     num(0)? as i32,
                     num(1).unwrap_or(2.0).max(0.3),
@@ -698,6 +701,21 @@ impl Playtest {
                         _ => format!("no kind {name:?} or no seat in this match"),
                     };
                     self.event(seconds, "give", &what);
+                }
+                Command::Put(to, at) => {
+                    let put = crate::match_loop::Put {
+                        seat: to,
+                        at,
+                        due: true,
+                    };
+                    let mut queued = false;
+                    seat(&mut |w| queued = w.put(put));
+                    let what = if queued {
+                        format!("seat {to} to {:.1} {:.1} {:.1}", at[0], at[1], at[2])
+                    } else {
+                        "sixteen puts wait already".to_owned()
+                    };
+                    self.event(seconds, "put", &what);
                 }
                 Command::Near(at, metres) => match game.and_then(|g| near_seat(g, at, metres)) {
                     Some(place) => {
@@ -1159,10 +1177,12 @@ fn behind_seat(game: &Shown, seat: i32, back: f64, up: f64) -> Option<Place> {
     };
     let (at, turn) = crate::view::place(&game.then, &game.now, s.piece, 1.0);
     let world = |p: sim::Vec3| (at + turn * crate::view::dvec(p)).as_vec3().to_array();
-    Some(Place::At(
-        world(point(1.25 + up, -back)),
-        world(point(1.0, 2.0)),
-    ))
+    let look = if back < 0.0 {
+        point(1.0, 0.0)
+    } else {
+        point(1.0, 2.0)
+    };
+    Some(Place::At(world(point(1.25 + up, -back)), world(look)))
 }
 
 /// By the run's clock: a recorded run's frames', else the wall's.
@@ -1272,7 +1292,7 @@ mod tests {
     #[test]
     fn a_film_is_shot_by_the_script() {
         let script = "rec s01; glide 4 1 2 3 0 0 0; track 2; track 1 5 3; track off\n\
-                      pace 3; hud off; hud on; fov 50; rec off; rec";
+                      pace 3; hud off; hud on; fov 50; rec off; rec; put 3 30 -5.9 1";
         let steps = parse(script).expect("a script");
         let commands: Vec<&Command> = steps.iter().map(|s| &s.command).collect();
         assert_eq!(
@@ -1289,6 +1309,7 @@ mod tests {
                 &Command::Fov(50.0),
                 &Command::Rec(None),
                 &Command::Rec(Some(String::new())),
+                &Command::Put(3, [30.0, -5.9, 1.0]),
             ]
         );
         assert!(parse("glide 4 1 2").is_err());

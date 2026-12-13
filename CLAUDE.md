@@ -88,8 +88,10 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
 - Filming (ADR 0121): `--record DIR` gives every frame the same length of the run's own clock
   and steps the match to it, so the frames play back smooth; the script's `rec NAME` / `rec
   off` save them (`DIR/NAME/`), `glide S X Y Z TX TY TZ`, `track SEAT`, `pace X`, `hud off`
-  and `fov DEG` shoot them. `python tools/trailer.py scripts/trailers/NAME.json` cuts a trailer
-  from the shots (Pillow, ffmpeg from imageio-ffmpeg); the shots' scripts are beside it.
+  and `fov DEG` shoot them; `put SEAT X Y Z` stages a seat. A replay films too (`--replay F --at
+  T --record DIR`; time its script by `wait`, slow motion by `--fps 75`). `python
+  tools/trailer.py scripts/trailers/NAME.json` cuts a trailer from the shots (Pillow, ffmpeg
+  from imageio-ffmpeg); the shots' scripts are beside it (`epic/shoot.sh` films the trailer's).
 - Read the log with `python tools/log.py [--log FILE]`: a summary (kinds, banners, body, results,
   slow frames, problems); `--kind feed,banner --seat N --from 1:30 --to 2:00 --grep TEXT` list
   records, `--fields a,b`, `--json`, `--limit N` (50; `--last` the latest).
