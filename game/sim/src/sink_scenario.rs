@@ -1,7 +1,3 @@
-//! One match's sinking, as a value the match carries: the bands its iceberg hit is drawn from,
-//! the sea, the clock and the bake's limits; the physics decides everything after the hit.
-//! Keyframes and events survive only as test fixtures (tests/fixtures/sinking/).
-
 use crate::sim_rng::SimRng;
 use crate::sink_event::SinkEvent;
 use crate::sink_keyframe::SinkKeyframe;
@@ -12,39 +8,31 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// One match's sinking, as a value the match carries: the bands its iceberg hit is drawn from,
-/// the sea, the clock and the bake's limits; the physics decides everything after the hit.
 /// Keyframes and events survive only as test fixtures (tests/fixtures/sinking/).
 #[derive(Clone, Debug)]
 pub struct SinkScenario {
-    /// The ship-local point an authored scenario's trim and heel turn about.
     pub pivot: Vec3,
-    /// Seconds into the match before the ship starts to move; level until then.
     pub starts_at: f64,
-    /// Authored only: in ascending SinkKeyframe.At; once the scenario starts the pose is linear between them, holding the first before it and the last after it.
+    /// Ascending; the pose is linear between them, held before the first and after the last.
     pub keyframes: Vec<SinkKeyframe>,
-    /// Authored only: lurches, collapses, failing railings and the plunge.
     pub events: Vec<SinkEvent>,
-    /// The bands the match's iceberg hit is drawn from; null for none — the flat deck and the authored fixtures.
+    /// None: the flat deck and the authored fixtures.
     pub hit: Option<Arc<HitBands>>,
-    /// A hit given rather than drawn — a test's, a tool's HIT= — which bypasses the must-sink rule; null for a match's own.
+    /// A test's or a tool's HIT=: bypasses the must-sink rule.
     pub explicit_hit: Option<Arc<IcebergHit>>,
-    /// How deep the sea is under her, in metres: deeper than 0 for the physics, whose seabed stands there (Seabed).
+    /// Metres; over 0 for the physics, whose seabed stands there.
     pub sea_depth: f64,
-    /// The band the sea's wave height is drawn from, in metres, once a match (MustSink): what her open wells ship (ShippedWater). Zero for a still sea, which draws nothing.
+    /// Metres, drawn once a match (MustSink) for what her wells ship; zero: still, draws nothing.
     pub wave_height: Vec2,
-    /// How many times quicker than its paced clock the sinking plays: 1, or a fast match's (MatchConfig.quickened) — the whole curve, its limits too.
+    /// Times quicker than the paced clock (MatchConfig.quickened), its limits too.
     pub clock: f64,
-    /// How the sinking is paced in match time: its own, or null for the shared rules/sink_pacing.json.
+    /// None: the shared rules/sink_pacing.json.
     pub pacing: Option<Arc<SinkPacing>>,
-    /// The most simulated seconds a bake runs: past it, a hit still afloat is afloat.
+    /// Simulated seconds: past it, a hit still afloat is afloat.
     pub bake_cap: f64,
-    /// The most physics seconds a drawn hit may take to sink her: the must-sink rule bakes no
-    /// further and draws again, so the paced clock seldom runs past its limits. 0 for the cap.
+    /// Physics seconds past which must-sink draws again, keeping the paced clock in bounds; 0: cap.
     pub sinks_within: f64,
-    /// The must-sink rule's bounds: quick-check redraws, bakes before the fallback, its rungs, the
-    /// dry deck to spare, and the share of a failure's head that lets water through (under 1, as
-    /// the quick check misses the heads the bake passes through).
+    /// `quick_failing` is under 1: the quick check misses the heads the bake passes through.
     pub quick_redraws: i32,
     pub bakes: i32,
     pub rungs: i32,
@@ -53,7 +41,6 @@ pub struct SinkScenario {
 }
 
 impl Default for SinkScenario {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         SinkScenario {
             pivot: Default::default(),
@@ -78,12 +65,11 @@ impl Default for SinkScenario {
 }
 
 impl SinkScenario {
-    /// A copy of the scenario, as the Godot game duplicates one: its numbers its own, its keyframes and events lists of its own of the same ones, its hit's bands, its explicit hit and its pacing the same ones.
+    /// As Godot duplicates one: hit, explicit hit and pacing shared.
     pub fn copy(&self) -> Arc<SinkScenario> {
         Arc::new(self.clone())
     }
 
-    /// How the sinking is paced: its own pacing, or the shared one, read from the Data folder at a path.
     pub fn paced(&self, data_root: &str) -> Arc<SinkPacing> {
         match &self.pacing {
             Some(pacing) => pacing.clone(),
@@ -93,12 +79,11 @@ impl SinkScenario {
         }
     }
 
-    /// Whether a match's sea is drawn: a band of waves, not a still sea.
     pub fn has_waves(&self) -> bool {
         self.wave_height != Vec2::ZERO
     }
 
-    /// The sea's wave height for a match, drawn from the sinking stream when it has waves — nothing drawn, and 0, for a still sea.
+    /// A still sea draws nothing from the stream.
     pub fn draw_wave_height(&self, sink_stream: &mut SimRng) -> f64 {
         if !self.has_waves() {
             return 0.0;
@@ -107,12 +92,10 @@ impl SinkScenario {
         sink_stream.randf_range(self.wave_height.x, self.wave_height.y)
     }
 
-    /// Whether the physics plays this scenario, rather than its keyframes.
     pub fn is_physical(&self) -> bool {
         self.hit.is_some() || self.explicit_hit.is_some()
     }
 
-    /// Every reason this scenario cannot run; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.starts_at < 0.0 {
@@ -123,8 +106,7 @@ impl SinkScenario {
             found.push("sinking: no keyframes and no hit".to_string());
         }
 
-        // A loaded list never holds a null keyframe or event (sim-architecture.md), so the
-        // C#'s "an empty keyframe" and "an empty event" cannot arise.
+        // A loaded list holds no null (sim-architecture.md): C#'s "an empty keyframe" can't arise.
         let mut previous = f64::NEG_INFINITY;
         for keyframe in &self.keyframes {
             if keyframe.at < 0.0 || keyframe.at <= previous {

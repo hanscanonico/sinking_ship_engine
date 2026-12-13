@@ -1,5 +1,4 @@
-//! How a sinking came out: labels read off a finished timeline, possibly several. A label
-//! drives nothing (no rule, bot or scene asks one); the tools print them, the census counts them.
+//! Labels read off a finished timeline; they drive nothing, the tools and the census read them.
 
 use crate::basis::Basis;
 use crate::sim_math::SimMath;
@@ -8,46 +7,39 @@ use crate::sinking::sink_timeline::{EventKind, SinkTimeline, TimelineEnd};
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// How a sinking came out; several can hold at once. After a break every label but BrokeIn*
-/// is read off the piece she was before it and then her aftmost piece.
+/// Several can hold; after a break all but BrokeIn* read the piece before it, then her aftmost.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Outcome {
     #[default]
-    /// The water stopped, or the cap came, with her afloat: she survives.
+    /// The water stopped, or the cap came, with her afloat.
     Afloat = 0,
     /// Gone, trimmed by the head more than she listed.
     ByTheHead = 1,
-    /// Gone, trimmed by the stern more than she listed.
     ByTheStern = 2,
     /// Gone, listed more than she trimmed.
     OntoHerSide = 3,
-    /// Rolled past her beam ends on the way down; never while stood past `ON_END_DEG` of trim.
+    /// Past her beam ends on the way down; never while past `ON_END_DEG` of trim.
     Capsized = 4,
-    /// Listed `HEAVY_LIST_DEG` or more for `HEAVY_LIST_SECONDS` together while afloat.
+    /// `HEAVY_LIST_DEG` or more for `HEAVY_LIST_SECONDS` together while afloat.
     HeavyList = 5,
     /// Gone within `FAST_SECONDS` of physics.
     Fast = 6,
-    /// The port lifeboats past their list limit.
     PortBoatsUseless = 7,
-    /// The starboard lifeboats past their list limit.
     StarboardBoatsUseless = 8,
-    /// Past her beam ends, held up by trapped air still leaking; a match draws such a hit again.
+    /// Held up past her beam ends by leaking trapped air; a match draws such a hit again.
     AfloatUpsideDown = 9,
-    /// Her generator stopped for good (flooded, or tilted past its limits) before she was gone.
+    /// Her generator stopped for good before she was gone.
     LightsOut = 10,
-    /// A funnel came down before she was gone.
     FunnelFell = 11,
-    /// At rest on the bottom with part of her dry: a coast's wreck, which a match plays.
+    /// On the bottom with part of her dry: a coast's wreck, which a match plays.
     Aground = 12,
     BrokeInTwo = 13,
     BrokeInThree = 14,
 }
 
 impl Outcome {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 15;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Outcome> {
         match value {
             0 => Some(Outcome::Afloat),
@@ -70,15 +62,12 @@ impl Outcome {
     }
 }
 
-/// How a sinking came out: labels read off a finished timeline. A label drives nothing; the
-/// tools print them and the census counts them.
 pub struct OutcomeClassifier;
 
 impl OutcomeClassifier {
-    /// How many labels there are.
     pub const OUTCOME_COUNT: i32 = 15;
 
-    /// The census's own marks (est.): a heavy list, and a fast sinking.
+    /// The census's own marks (est.).
     pub const HEAVY_LIST_DEG: f64 = 15.0;
 
     pub const HEAVY_LIST_SECONDS: f64 = 300.0;
@@ -89,7 +78,7 @@ impl OutcomeClassifier {
 
     pub const ON_END_DEG: f64 = 45.0;
 
-    /// Every label a timeline earns, in Outcome's order.
+    /// In Outcome's order.
     pub fn labels(timeline: &Arc<SinkTimeline>) -> Vec<Outcome> {
         let mut found = [false; Self::OUTCOME_COUNT as usize];
         let gone_at = if timeline.is_gone() {
@@ -173,7 +162,7 @@ impl OutcomeClassifier {
             .collect()
     }
 
-    /// Labels as words, in their order: "founders by the head · heavy list".
+    /// "founders by the head · heavy list".
     pub fn told(labels_of: &[Outcome]) -> String {
         labels_of
             .iter()
@@ -182,7 +171,7 @@ impl OutcomeClassifier {
             .join(" · ")
     }
 
-    /// Her trim and heel at a kept state, in degrees (SinkSchedule.LeansOf): her aftmost piece's once she has broken (SinkTimeline.LeafOf).
+    /// Trim and heel in degrees; her aftmost piece's once she has broken.
     pub fn leans_at(timeline: &Arc<SinkTimeline>, frame: i32) -> Vec<f64> {
         let r = timeline.rotation_of(frame, timeline.leaf_of(0));
         let turn = Basis::new(
@@ -194,7 +183,6 @@ impl OutcomeClassifier {
     }
 }
 
-/// Each label's words, as the tools print them.
 const NAMES: [&str; OutcomeClassifier::OUTCOME_COUNT as usize] = [
     "survives",
     "founders by the head",
@@ -213,9 +201,7 @@ const NAMES: [&str; OutcomeClassifier::OUTCOME_COUNT as usize] = [
     "broke in three",
 ];
 
-/// The longest she lists past HeavyListDeg before she is gone, in seconds: each stretch
-/// between kept states counted as far as her heel stays past the mark, read straight between
-/// them.
+/// Seconds, each stretch between kept states read straight across where it crosses the mark.
 fn longest_list(timeline: &SinkTimeline, heels: &[f64], gone_at: f64) -> f64 {
     let mut longest: f64 = 0.0;
     let mut run = 0.0;

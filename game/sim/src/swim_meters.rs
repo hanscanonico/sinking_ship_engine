@@ -1,5 +1,4 @@
-//! The two meters a swimmer runs on, each its own: the cold is the water's on its body, the
-//! breath the air its head has not got. MatchSim counts both each tick.
+//! A swimmer's two meters: the cold (water on its body) and the breath (air its head lacks).
 
 use crate::body_water::BodyWater;
 use crate::brawl_rules::BrawlRules;
@@ -13,12 +12,10 @@ use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The two meters a swimmer runs on: the cold and the breath.
 pub struct SwimMeters;
 
 impl SwimMeters {
-    /// Whether a swimmer, not climbing, has its head (BrawlRules.HeadHeight) below the water over
-    /// it (BodyWater.Height): held down by a deck with no air under it, or dunked by dive or pour.
+    /// Held down by a deck with no air under it, or dunked by dive or pour; never when climbing.
     pub fn head_under(
         player: &PlayerState,
         height: f64,
@@ -34,7 +31,6 @@ impl SwimMeters {
         head < BodyWater::height(surfaces, rules, pose, player.pos)
     }
 
-    /// One tick of the breath of a player, so tall, under rules: running out with its head under the water (HeadUnder), coming back at breath_regen with it in the air — afloat, on its feet or climbing.
     pub fn breathe(
         player: &mut PlayerState,
         height: f64,
@@ -53,7 +49,7 @@ impl SwimMeters {
         }
     }
 
-    /// One tick of the cold on a player, so tall, swimming and not climbing, its seat's rules mine: its meter drains at pocket_cold_rate of the open water's with its head in trapped air, at the sea_cold_rate of a prop it holds that keeps it afloat, the lower of the two where both do.
+    /// Slower with the head in trapped air or holding a floating prop; the lower rate where both.
     pub fn chill(
         player: &mut PlayerState,
         height: f64,
@@ -71,13 +67,13 @@ impl SwimMeters {
         player.cold = SimMath::max(player.cold - (Ticks::SECONDS_PER_TICK * rate), 0.0);
     }
 
-    /// A spare life's (Double life): both of a player's meters full again.
+    /// A spare life's (Double life).
     pub fn refill(player: &mut PlayerState, rules: &Arc<BrawlRules>) {
         player.cold = rules.cold_meter;
         player.breath = rules.breath_meter;
     }
 
-    /// How a player, a meter of its empty in the water, goes out: by the cold when that meter is, drowned when only its breath is.
+    /// Cold when that meter ran out, drowned when only the breath did.
     pub fn cause(player: &PlayerState) -> player_state::Cause {
         if player.cold > 0.0 {
             player_state::Cause::Drowned

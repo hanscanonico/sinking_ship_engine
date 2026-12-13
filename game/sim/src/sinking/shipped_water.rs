@@ -1,6 +1,4 @@
-//! Green water: a seaway's mean effect on an open well whose edge stands low over the sea, each
-//! edge a weir both ways to a sea wave_reach × the wave height over or under its still level.
-//! SinkStepper holds such a well as a stiff cell. Only +, −, ×, ÷ and √ on f64 run here.
+//! Green water: a seaway's mean over a low well edge, each edge a weir both ways to crest/trough.
 
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;
@@ -10,18 +8,17 @@ use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::ship_structure::ShipStructure;
 use crate::sinking::tilted_box::TiltedBox;
 
-/// Green water: a seaway's mean effect on an open well whose edge stands low over the sea,
-/// each edge a weir both ways. SinkStepper holds such a well as a stiff cell.
+/// SinkStepper holds such a well as a stiff cell.
 #[derive(Clone, Debug)]
 pub struct ShippedWater {
-    /// Per cell, its place among the wells, or -1 for a cell the sea comes into only through its openings; per well, its cell, its edges' ends in ship space — six numbers an edge — and lengths, and at the attitude last begun, its edges' ends' heights — two an edge — and the lowest of them.
+    /// -1 for no well; per well, ends are six numbers an edge and heights two.
     well_of: Vec<i32>,
     cells: Vec<i32>,
     ends: Vec<Vec<f64>>,
     lengths: Vec<Vec<f64>>,
     heights: Vec<Vec<f64>>,
     lowest: Vec<f64>,
-    /// How far a crest stands over the still sea, and a trough under it, in metres; discharge × √(2g); and at the step last begun, the crest's and the trough's heights.
+    /// Metres a crest stands over the still sea; `rate` is discharge × √(2g).
     reach: f64,
     rate: f64,
     crest: f64,
@@ -29,14 +26,13 @@ pub struct ShippedWater {
 }
 
 impl ShippedWater {
-    /// A stretch of edge whose depth changes by less than this along it, in metres, is taken at its middle's depth; the level where the flow turns is found to TurnTolerance metres in at most TurnSteps halvings.
+    /// Metres: an edge whose depth changes by less is taken at its middle's depth.
     pub const LEVEL_STRETCH: f64 = 1e-6;
 
     pub const TURN_TOLERANCE: f64 = 1e-6;
 
     pub const TURN_STEPS: i32 = 60;
 
-    /// The green water a structure's open wells ship in a sea of waves waveHeight metres high, under the sea's constants.
     pub fn new(structure: &ShipStructure, wave_height: f64, sea: &SeaPhysics) -> Self {
         let mut made = ShippedWater {
             well_of: vec![0; structure.cells.len()],
@@ -85,7 +81,6 @@ impl ShippedWater {
         made
     }
 
-    /// Turns the wells' edges to a rotation, the sea still at sea: the step about to be taken.
     pub fn begin(&mut self, rotation: &[f64], sea: f64) {
         self.crest = sea + self.reach;
         self.trough = sea - self.reach;
@@ -104,13 +99,13 @@ impl ShippedWater {
         }
     }
 
-    /// Whether a cell, its water at level, is a well its edges may pass water for at the attitude begun: the crest or its own water over an edge's lowest end.
+    /// The crest or its own water over an edge's lowest end.
     pub fn ships(&self, cell: i32, level: f64) -> bool {
         let well = self.well_of[cell as usize];
         well != -1 && SimMath::max(self.crest, level) > self.lowest[well as usize]
     }
 
-    /// The highest a cell's water may be held at: the crest for a well, which nothing comes over past it; negative infinity for any other cell.
+    /// The crest for a well, as nothing comes over past it; else negative infinity.
     pub fn highest(&self, cell: i32) -> f64 {
         if self.well_of[cell as usize] != -1 {
             self.crest
@@ -119,7 +114,7 @@ impl ShippedWater {
         }
     }
 
-    /// The m³ a second a cell takes over its edges, its water at level: positive aboard, 0 for a cell that is no well.
+    /// m³/s over its edges, positive aboard.
     pub fn into(&self, cell: i32, level: f64) -> f64 {
         let well = self.well_of[cell as usize];
         if well == -1 {
@@ -139,9 +134,7 @@ impl ShippedWater {
         self.rate * depth
     }
 
-    /// Gives every well of a state its seconds of green water on the sea's account, before the
-    /// step's openings move theirs: a held well at its solved head, any other at its level,
-    /// stopped where the flow turns. A full well is the sea's own.
+    /// Before openings move theirs; a held well at its solved head, others stop where flow turns.
     pub fn ship(
         &self,
         state: &mut FloodState,
@@ -190,8 +183,7 @@ impl ShippedWater {
         }
     }
 
-    /// ∫ max(0, high − max(edge, low))^1.5 along an edge `length` long rising straight from
-    /// `from` to `to`: the depth^1.5 a weir passes, in closed form (⅖ u^2.5 up to U = high − low).
+    /// ∫ max(0, high − max(edge, low))^1.5 along a straight edge, in closed form.
     pub fn over(from: f64, to: f64, length: f64, high: f64, low: f64) -> f64 {
         let most = high - low;
         if most <= 0.0 {

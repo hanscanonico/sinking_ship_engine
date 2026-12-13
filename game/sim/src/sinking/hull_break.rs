@@ -1,6 +1,4 @@
-//! Breaking, the physics' last stage: at a weak spot whose bending reaches the share of her
-//! strength it keeps, a hinge starts, weakens over hinge_seconds, and if still overloaded parts
-//! the piece in two (PieceStructure). Thresholds are gaps the bake lands on, never draws.
+//! Breaking: an overloaded weak spot hinges, then if still overloaded parts the piece in two.
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -23,24 +21,23 @@ use crate::vec2::Vec2;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// Breaking: at a weak spot whose bending reaches the share of her strength it keeps, a hinge
-/// starts; once run and still overloaded, the piece parts in two (PieceStructure).
+/// Thresholds are gaps the bake lands on, never draws.
 #[derive(Clone, Debug)]
 pub struct HullBreak {
     structure: Arc<ShipStructure>,
     damage: Arc<HitDamage>,
     sea: Arc<SeaPhysics>,
     spots: Vec<WeakSpot>,
-    /// Where her hull starts and ends along her, and the shortest a piece may be, in metres.
+    /// Metres, as is `shortest`.
     ends: Vec2,
     shortest: f64,
 }
 
 impl HullBreak {
-    /// A share this close to 1, or a second this close to its time, has reached it: the bake's millimetre (SinkBake.Reached).
+    /// A share or second this close has reached it: the bake's millimetre (SinkBake.Reached).
     pub const REACHED: f64 = 1e-3;
 
-    /// The breaking of a structure after the hit that did some damage under the sea, or null where she cannot break: the stage off, or no weak spot to part at, or nothing measuring her bending.
+    /// None with the stage off, no weak spot, or nothing measuring her bending.
     pub fn of(
         structure: &Arc<ShipStructure>,
         damage: &Arc<HitDamage>,
@@ -87,32 +84,27 @@ impl HullBreak {
         }
     }
 
-    /// Where her hull starts and ends along her: the whole ship's span.
     pub fn ends(&self) -> Vec2 {
         self.ends
     }
 
-    /// Where along her a weak spot stands.
     pub fn at(&self, spot: i32) -> f64 {
         self.spots[spot as usize].x
     }
 
-    /// How many gaps it adds after each piece's own (BakePiece.GapsOf): one per weak spot of hers, then the hinge's time and its hold.
+    /// Gaps after each piece's own (BakePiece.GapsOf): one a weak spot, the hinge's time, its hold.
     pub fn count(&self) -> i32 {
         self.spots.len() as i32 + 2
     }
 
-    /// How far a piece's state stands from each threshold of the break, per weak spot: bending
-    /// reaching its strength, the hinge's seconds left, bending reaching what the hinge keeps.
-    /// Under 0 past it, infinity for none to come. Measures the state's bending into it.
+    /// Per spot bending to strength, then hinge seconds left, then bending to hinge hold; ∞ for none.
     pub fn gaps(&self, piece: &BakePiece, span: Vec2, at: &FloodState, pieces: i32) -> Vec<f64> {
         let failures = piece
             .stepper
             .borrow()
             .failures()
             .expect("what gives way in her");
-        // C#'s Measure writes the bending into the state it is handed: the bake measures the
-        // state it keeps again as it follows it (BakePiece.Follow), so a copy takes it here.
+        // Measure writes into its state, which the bake measures again (BakePiece.Follow): a copy.
         failures.borrow_mut().measure(&mut at.clone());
         let failing = failures.borrow();
         let girder = failing.girder().expect("her hull as a girder");
@@ -143,8 +135,7 @@ impl HullBreak {
         found
     }
 
-    /// Follows a piece to its state now: starts a hinge at the weak spot first overloaded, or,
-    /// its hinge run and still overloaded, gives the weak spot it parts at; -1 while it holds.
+    /// Starts a hinge at the worst overload, or gives the spot it parts at once run; -1 while it holds.
     pub fn follow(&self, piece: &mut BakePiece, span: Vec2, pieces: i32) -> i32 {
         let seconds = piece.state.seconds;
         let failures = piece
@@ -201,7 +192,7 @@ impl HullBreak {
         }
     }
 
-    /// A piece, spanning a span, parted at the weak spot it hinged at: the piece aft of it, then the piece fore of it, numbered from an id on. The PARTED event goes to the piece; each wall the spot wrecks gives way in the piece that has it, its GAVE_WAY events that piece's, at the parting's second.
+    /// Aft piece then fore; PARTED to the parent, each wrecked wall's GAVE_WAY to the piece with it.
     pub fn split(&self, piece: &mut BakePiece, span: Vec2, aft_id: i32) -> Vec<BakePiece> {
         let spot = &self.spots[piece.hinge as usize];
         let share = {
@@ -270,23 +261,19 @@ impl HullBreak {
         made
     }
 
-    /// Whether a weak spot parts a piece over a span, with so many pieces about: while there
-    /// are fewer than most_pieces, and only where both pieces it would leave are at least the
-    /// shortest.
+    /// Under most_pieces, and only where both pieces left are at least the shortest.
     fn parts(&self, span: Vec2, spot: i32, pieces: i32) -> bool {
         let x = self.spots[spot as usize].x;
         pieces < self.sea.most_pieces && x - span.x >= self.shortest && span.y - x >= self.shortest
     }
 
-    /// The share of what a hinge at a weak spot still keeps that the bending there comes to.
+    /// Bending there as a share of what the hinge still keeps.
     fn hinge_share(&self, girder: &HullGirder, spot: i32) -> f64 {
         let at = &self.spots[spot as usize];
         SimMath::abs(girder.share_at(at.x, at.share * self.sea.hinge_keeps))
     }
 
-    /// The state a piece cut from a parent begins at: the parent's attitude, motion and sea;
-    /// each cell's water and air a share of its parent cell's, as its box holds under the same
-    /// head; its power the parent's if its generator is aboard it, else dark.
+    /// Water and air shared by box under the same head; power the parent's if the generator is aboard.
     fn carried(
         &self,
         parent: &BakePiece,
@@ -399,8 +386,7 @@ impl HullBreak {
         state
     }
 
-    /// The openings of a piece's stepper — its own and its walls' panels — in any of some
-    /// walls, by their index: what a break wrecks.
+    /// Stepper indices of openings and panels in any of the walls.
     fn wrecked(structure: &ShipStructure, stepper: &SinkStepper, walls: &[String]) -> Vec<i32> {
         let mut found = Vec::new();
         if walls.is_empty() {

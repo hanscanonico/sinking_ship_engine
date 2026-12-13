@@ -1,11 +1,6 @@
-//! Something the ship carries that the sinking acts on: her lifeboats (a label and a sight,
-//! never a rule), her funnels, her generator and emergency power, and her pumps.
-//! Ship-local metres.
-
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 
-/// C# `ShipFitting.FittingKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FittingKind {
     #[default]
@@ -16,10 +11,8 @@ pub enum FittingKind {
 }
 
 impl FittingKind {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 4;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<FittingKind> {
         match value {
             0 => Some(FittingKind::Lifeboat),
@@ -31,40 +24,36 @@ impl FittingKind {
     }
 }
 
-/// Something the ship carries that the sinking acts on: a lifeboat (a label and a sight,
-/// never a rule), a funnel, her generator and emergency power, or a pump. Ship-local metres.
+/// A lifeboat (a label and a sight, never a rule), funnel, generator or pump. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct ShipFitting {
     pub kind: FittingKind,
     pub name: String,
-    /// 1 for her starboard side (+z), -1 for her port side.
+    /// 1 starboard (+z), -1 port.
     pub side: i32,
     pub x: f64,
-    /// LIFEBOAT: the list, in degrees, past which the high side's boats are useless. FUNNEL: the list past which its stays let it go; GENERATOR: past which it stops.
+    /// Degrees. LIFEBOAT: high side's boats useless past it; FUNNEL: stays go; GENERATOR: stops.
     pub list_limit_deg: f64,
-    /// FUNNEL, GENERATOR: the trim, in degrees, past which the same.
     pub trim_limit_deg: f64,
-    /// FUNNEL, GENERATOR: where its foot stands.
     pub base: Vec3,
-    /// FUNNEL: how tall it stands over its foot and how wide round it is, its radius, in metres; the seconds it takes to come down once its stays let it go; and the platforms, by name, too light to take it — a roof it lands on gives way under it.
+    /// FUNNEL; `crushes`: platforms too light to take it, a roof it lands on giving way.
     pub height: f64,
     pub radius: f64,
     pub fall_time: f64,
     pub crushes: Vec<String>,
-    /// GENERATOR: the water this deep over its foot drowns it, in metres, for good; the degrees under its limits she must come back to before it runs again; the minutes its emergency power lasts once it stops; and the cells, by name, that power lights.
+    /// GENERATOR: drowned for good by this depth (m) over its foot.
     pub drowns_at: f64,
     pub recovers_deg: f64,
     pub emergency_minutes: f64,
     pub emergency_cells: Vec<String>,
-    /// GENERATOR: the cells, by name, whose boilers raise its steam: it stops for good once none of them aboard stays dry — DrownsAt of water over its floor's middle — and runs as its own limits say when none is named.
+    /// It stops for good once none stays dry; none named: only its own limits stop it.
     pub boiler_cells: Vec<String>,
-    /// GENERATOR, PUMP: the cell it stands in, by name. PUMP: the water it lifts out of it to the sea, in m³ a second, while the generator runs.
+    /// GENERATOR, PUMP. `rate`: m³/s a pump lifts to the sea while the generator runs.
     pub cell: String,
     pub rate: f64,
 }
 
 impl Default for ShipFitting {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ShipFitting {
             kind: Default::default(),
@@ -90,12 +79,11 @@ impl Default for ShipFitting {
 }
 
 impl ShipFitting {
-    /// Godot's duplicate(): another ShipFitting of the same numbers, its lists its own.
+    /// Godot's duplicate().
     pub fn copy(&self) -> ShipFitting {
         self.clone()
     }
 
-    /// Every reason this fitting cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         let name = &self.name;

@@ -1,22 +1,16 @@
-//! How much bending her hull carries along her length: the moment, in N·m, at which a station
-//! gives way hogging (middle up, ends down) and sagging (middle down). HullGirder measures her
-//! bending against it each step; a weak spot past its share starts a hinge (HullBreak). Est.
-
 use crate::sinking::weak_spot::WeakSpot;
 use std::sync::Arc;
 
-/// How much bending her hull carries along her length: the moment, in N·m, at which a station
-/// gives way hogging and sagging. Est. for every ship (a 30 m trawler holds about 66 MN·m).
+/// Bending moment (N·m) at which she gives way hogging and sagging. Est. (30 m trawler: 66 MN·m).
 #[derive(Clone, Debug)]
 pub struct GirderStrength {
     pub hog: f64,
     pub sag: f64,
-    /// Where along her she can break (WeakSpot), aft to fore: none for a hull that cannot.
+    /// Aft to fore; none for a hull that cannot break.
     pub weak: Vec<WeakSpot>,
 }
 
 impl Default for GirderStrength {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         GirderStrength {
             hog: 0.0,
@@ -27,7 +21,7 @@ impl Default for GirderStrength {
 }
 
 impl GirderStrength {
-    /// Godot's duplicate(): another GirderStrength of the same numbers, its lists its own.
+    /// Godot's duplicate().
     pub fn copy(&self) -> Arc<GirderStrength> {
         Arc::new(GirderStrength {
             hog: self.hog,
@@ -36,7 +30,6 @@ impl GirderStrength {
         })
     }
 
-    /// Every reason this strength cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.hog <= 0.0 || self.sag <= 0.0 {
@@ -45,7 +38,6 @@ impl GirderStrength {
 
         let mut aft = f64::NEG_INFINITY;
         for spot in &self.weak {
-            // C#'s null spot cannot be here: a loader refuses a null item.
             if spot.name.is_empty() || spot.share <= 0.0 || spot.share > 1.0 {
                 found.push(
                     "structure: a weak spot needs a name and a share of her strength within 0…1"

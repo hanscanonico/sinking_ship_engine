@@ -1,5 +1,4 @@
-//! A prop of hers where the match starts it, a crate of cargo unless its kind says otherwise:
-//! an upright circle with a height, a mass and a grip. Where it is after that is PropState's.
+//! A prop of hers where the match starts it (an upright circle); after that it is PropState's.
 
 use crate::prop_kind::PropKind;
 use crate::prop_kinds::PropKinds;
@@ -7,33 +6,30 @@ use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A prop of hers where the match starts it, a crate of cargo unless its kind says otherwise:
-/// an upright circle with a height, a mass and a grip. Where it is after that is PropState's.
 #[derive(Clone, Debug)]
 pub struct ShipProp {
-    /// The kinds there are (PropKinds), which whoever loads or makes it gives it: what PropKind.named reads off the Godot game's files. Never in her data.
+    /// Given by whoever loads her, read off the Godot game's files; never in her data.
     pub kinds: Option<Arc<PropKinds>>,
-    /// Its kind (PropKind), by the name of its file under data/props/.
+    /// The name of its file under data/props/.
     pub kind: String,
-    /// The railing span it hangs on at the start, by its index in ShipLayout.railings — a lifebuoy's station; -1 for one that starts on the deck. Hung, its pos is the point of the span it hangs from, at its deck's height.
+    /// Index in ShipLayout.railings it hangs on (a lifebuoy's station), -1 on the deck.
     pub railing: i32,
-    /// Where its underside stands at the start, ship-local.
+    /// Its underside at the start, ship-local.
     pub pos: Vec3,
-    /// The way its front faces, in degrees from her +x toward her +z as a body's facing turns: a chair's toward its table. It slides, gives way and floats without turning.
+    /// Degrees from her +x toward her +z; it slides, gives way and floats without turning.
     pub facing_deg: f64,
     pub radius: f64,
-    /// How high its lid stands above its underside: a body jumps onto it, as onto a hatch.
+    /// Its lid above its underside: a body jumps onto it, as onto a hatch.
     pub height: f64,
-    /// In kilograms, weighed against BrawlRules.body_mass: a shove sends it slower than a body, and it shares its speed with a body it runs into by the two masses.
+    /// In kilograms, weighed against BrawlRules.body_mass.
     pub mass: f64,
     /// The combined deck slope it holds at; past it, the deck pulls it downhill.
     pub grip_angle_deg: f64,
-    /// How fast the deck slows it while it slides, in m/s².
+    /// In m/s², while it slides.
     pub friction: f64,
 }
 
 impl Default for ShipProp {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ShipProp {
             kinds: Default::default(),
@@ -51,12 +47,10 @@ impl Default for ShipProp {
 }
 
 impl ShipProp {
-    /// Its kind; null when there is no such kind.
     pub fn prop_kind(&self) -> Option<Arc<PropKind>> {
         self.kinds.as_ref()?.named(&self.kind)
     }
 
-    /// Every reason this prop cannot be loaded; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         match self.prop_kind() {

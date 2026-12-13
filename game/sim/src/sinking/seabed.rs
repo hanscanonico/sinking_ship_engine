@@ -1,12 +1,8 @@
-//! The bottom under her: a plane the scenario's depth under the still sea, pushing her lowest
-//! hull points back like stiff, critically damped springs and dragging on them by friction.
-//! ShipMotion adds it in its implicit step; its units. Only +, −, ×, ÷ and √ on f64 run here.
-
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;
 use crate::sinking::sea_physics::SeaPhysics;
 
-/// What Press() gives, by place: the push — heave, pitch, roll — then her stiffness and the friction's damping, each three by three, row by row.
+/// Offsets in Press(): push (heave, pitch, roll), then stiffness and damping, 3×3 row by row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Pressed {
     #[default]
@@ -17,10 +13,8 @@ pub enum Pressed {
 }
 
 impl Pressed {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 4;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Pressed> {
         match value {
             0 => Some(Pressed::Push),
@@ -32,27 +26,26 @@ impl Pressed {
     }
 }
 
-/// The bottom under her: a plane the scenario's depth under the still sea, pushing her lowest
-/// hull points back like stiff, critically damped springs and dragging on them by friction.
+/// A plane pushing her lowest points back like stiff, critically damped springs, with friction.
 #[derive(Clone, Debug)]
 pub struct Seabed {
-    /// How far under the still sea the bottom lies, in metres; each contact's push for a metre sunk into it, and the share of it friction can take.
+    /// Metres under the still sea.
     depth: f64,
     spring: f64,
     friction: f64,
-    /// Her contact points from her centre of mass, x, y, z each, and how far the farthest of them stands from it.
+    /// x, y, z each, from her centre of mass.
     points: Vec<f64>,
     reach: f64,
 }
 
 impl Seabed {
-    /// Below this a contact point's speed across the bottom, in m/s, its friction eases off in proportion (est.: a centimetre a second).
+    /// m/s across the bottom under which friction eases off in proportion (est.).
     pub const EASED: f64 = 0.01;
 
-    /// The share of critical damping on the contacts' springs (est.).
+    /// Share of critical damping on the contacts' springs (est.).
     pub const DAMPING: f64 = 1.0;
 
-    /// The bottom a depth under the still sea, under the sea's constants, for a hull of own m³ of sea's weight whose contact points (x, y, z each, ship space) stand about her centre of mass.
+    /// `own`: her weight in m³ of sea.
     pub fn new(depth: f64, own: f64, sea: &SeaPhysics, points: &[f64], centre: &[f64]) -> Self {
         let mut made = Seabed {
             depth,
@@ -74,7 +67,7 @@ impl Seabed {
         made
     }
 
-    /// Whether any of her points reaches into the bottom under a rotation, her centre of mass rise over the still sea.
+    /// `rise`: her centre of mass over the still sea.
     pub fn touches(&self, rotation: &[f64], rise: f64) -> bool {
         if rise - self.reach > -self.depth {
             return false;
@@ -89,8 +82,7 @@ impl Seabed {
         false
     }
 
-    /// The bottom's part of the step (Pressed's places) under a rotation, rise and rates, times
-    /// g: its push, its stiffness (negated, as ShipMotion's) and its friction's damping.
+    /// Times g; stiffness negated, as ShipMotion's.
     pub fn press(&self, rotation: &[f64], rise: f64, rates: &[f64], g: f64) -> Vec<f64> {
         const PUSH: usize = Pressed::Push as usize;
         const STIFFNESS: usize = Pressed::Stiffness as usize;
@@ -134,8 +126,7 @@ impl Seabed {
                 }
             }
 
-            // How it slides across the bottom, forward and athwartships, as she pitches and
-            // rolls; the friction against it is a damping, eased below Eased.
+            // Sliding forward and athwartships as she pitches and rolls; friction as damping.
             forward[0] = 0.0;
             forward[1] = -q_y;
             forward[2] = (a_y * q_z) - (a_z * q_y);
@@ -157,7 +148,7 @@ impl Seabed {
         made
     }
 
-    /// How far point index has sunk into the bottom under a rotation, her centre of mass rise over the still sea: under 0, clear of it.
+    /// Under 0: clear of the bottom.
     fn sunk(&self, rotation: &[f64], rise: f64, index: usize) -> f64 {
         let height = rise
             + (rotation[3] * self.points[index * 3])

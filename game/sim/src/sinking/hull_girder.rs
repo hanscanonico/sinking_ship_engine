@@ -1,6 +1,4 @@
-//! Her hull as a girder: weight and lift mismatched station by station, summed from her stern,
-//! give the shear, then the bending moment (positive hogging) that decides a break against her
-//! strength (GirderStrength). Loads in m³ of sea, moments in m³·m; only f64 +, −, ×, ÷ here.
+//! Her hull as a girder: loads in m³ of sea, moments in m³·m; only f64 +, −, ×, ÷ here.
 
 #![expect(
     clippy::needless_range_loop,
@@ -14,23 +12,21 @@ use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::ship_motion::ShipMotion;
 use crate::sinking::ship_structure::ShipStructure;
 
-/// Her hull as a girder: weight and lift mismatched station by station give the shear, then
-/// the bending moment, positive hogging; its share of her strength decides a break.
+/// Weight and lift mismatched station by station give shear, then moment (positive hogging).
 #[derive(Clone, Debug)]
 pub struct HullGirder {
     motion: Shared<ShipMotion>,
-    /// Her stations' ends, aft to fore — one more than there are stations — and per station her own weight on it, as a volume of sea.
+    /// Her stations' ends, aft to fore: one more than there are stations.
     bounds: Vec<f64>,
     own: Vec<f64>,
-    /// Per cell, the share of its water on each station, its stations from the first it reaches: _first[cell], then _counts[cell] shares from _starts[cell] in _shares.
+    /// Per cell: first station reached, then counts[cell] shares from starts[cell] in shares.
     first: Vec<i32>,
     counts: Vec<i32>,
     starts: Vec<i32>,
     shares: Vec<f64>,
-    /// Her strength hogging and sagging, as volumes of sea times metres.
     hog: f64,
     sag: f64,
-    /// Each section's lift, filled by ShipMotion each time she is measured; and the moment at each station's ends then. What a measure works in — each station's load, the shear at each end — is kept from one to the next, as these are: the bake measures every state.
+    /// Filled by ShipMotion at each measure; the buffers below kept between measures for the bake.
     lift: Vec<f64>,
     moments: Vec<f64>,
     loads: Vec<f64>,
@@ -38,7 +34,6 @@ pub struct HullGirder {
 }
 
 impl HullGirder {
-    /// A structure's hull under the sea's constants, moving as motion moves her.
     pub fn new(structure: &ShipStructure, sea: &SeaPhysics, motion: Shared<ShipMotion>) -> Self {
         let weight = sea.sea_density * sea.gravity;
         let strength = structure
@@ -113,7 +108,6 @@ impl HullGirder {
         }
     }
 
-    /// Measures a state's bending into it: the share of her strength at her worst station, and where along her it is (FloodState.Bending, BendingX).
     pub fn measure(&mut self, state: &mut FloodState) {
         self.motion
             .borrow_mut()
@@ -159,7 +153,7 @@ impl HullGirder {
         state.bending_x = where_;
     }
 
-    /// The bending at x along her at the state last measured, as a share of kept of her strength there — positive hogging (HullBreak): the moment read straight between the ends of the station it falls in.
+    /// Share of kept of her strength at x, last measure: the moment read straight across its station.
     pub fn share_at(&self, x: f64, kept: f64) -> f64 {
         let mut station = 0;
         let last = self.bounds.len() - 2;
@@ -179,9 +173,7 @@ impl HullGirder {
         }
     }
 
-    /// The bending moment at each of bounds under loads (per station, its load past its lift),
-    /// positive hogging. What a girder not at rest leaves at her far end is taken off along her,
-    /// so her ends carry none.
+    /// What a girder not at rest leaves at her far end is taken off along her: her ends carry none.
     pub fn moments(bounds: &[f64], loads: &[f64]) -> Vec<f64> {
         let mut shear = vec![0.0; loads.len() + 1];
         let mut moment = vec![0.0; loads.len() + 1];
@@ -190,7 +182,7 @@ impl HullGirder {
     }
 }
 
-/// Moments() worked in shear and into moment, one more place each than there are loads, whatever they held before.
+/// Shear and moment hold one more place each than loads; overwritten.
 fn moments_into(bounds: &[f64], loads: &[f64], shear: &mut [f64], moment: &mut [f64]) {
     let count = loads.len();
     shear[0] = 0.0;
@@ -212,7 +204,7 @@ fn moments_into(bounds: &[f64], loads: &[f64], shear: &mut [f64], moment: &mut [
     }
 }
 
-/// The share of a load spread evenly from from to to along her (her stations' ends bounds) that each station carries; all of it on the station nearest, where it spreads along none.
+/// Each station's share of a load spread over from..to; all on the nearest if it spans none.
 fn spread(bounds: &[f64], from: f64, to: f64) -> Vec<f64> {
     let count = bounds.len() - 1;
     let mut shares = vec![0.0; count];

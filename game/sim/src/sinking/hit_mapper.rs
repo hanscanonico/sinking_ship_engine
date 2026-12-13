@@ -1,6 +1,4 @@
-//! Maps an iceberg hit onto a ship: one thin opening for each cell the gash crosses, uneven
-//! shares drawn from the bands, the walls by its ends weakened, then jammed doors and openings
-//! left open, drawn in a fixed order. Pure in (hit, ship, bands, stream); f64 +, −, ×, ÷ only.
+//! An iceberg hit onto her: an opening per cell crossed, walls by its ends weakened, then fittings.
 
 use crate::sim_math::SimMath;
 use crate::sim_rng::SimRng;
@@ -13,16 +11,13 @@ use crate::sinking::ship_wall::{ShipWall, WallAxis};
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Maps an iceberg hit onto a ship: one thin opening per cell the gash crosses, the walls by
-/// its ends weakened, jammed doors and openings left open. Pure in (hit, ship, bands, stream).
 pub struct HitMapper;
 
 impl HitMapper {
-    /// A stretch of the gash shorter than this is nothing, in metres.
+    /// Metres: a stretch of the gash shorter is nothing.
     pub const SLIVER: f64 = 1e-6;
 
-    /// What a hit does to a structure, drawing from the sinking stream in a fixed order: each
-    /// crossed cell's unevenness, then the doors that jam, then the openings left open.
+    /// Draws in a fixed order: each crossed cell's unevenness, the doors that jam, those left open.
     pub fn map(
         hit: &Arc<IcebergHit>,
         structure: &Arc<ShipStructure>,
@@ -39,7 +34,7 @@ impl HitMapper {
         Arc::new(damage)
     }
 
-    /// What an explicit hit does to a structure, weakening walls as the bands say: no draw — every cell's share of the gash even — and its own jammed doors and openings left open.
+    /// No draw: every cell's share even, the hit's own jammed doors and openings left open.
     pub fn map_explicit(
         hit: &Arc<IcebergHit>,
         structure: &Arc<ShipStructure>,
@@ -56,15 +51,14 @@ impl HitMapper {
         Arc::new(damage)
     }
 
-    /// Weakens every watertight wall across her within some metres of either of a gash's ends (x, y, z aft then fore). Private in the C# and the Godot game, whose tests call it all the same (C# by reflection): here open to them.
+    /// Private in the C# and Godot, whose tests call it all the same: here open to them.
     #[doc(hidden)]
     pub fn weaken(structure: &ShipStructure, within: f64, ends: &[f64], damage: &mut HitDamage) {
         weaken(structure, within, ends, damage);
     }
 }
 
-/// A hit's damage before its gash: its span within her hit zone, the rest as C#'s
-/// `new HitDamage()` starts one.
+/// Its span within her hit zone, the rest as C#'s `new HitDamage()`.
 fn fresh(hit: &IcebergHit, structure: &ShipStructure, bands: &HitBands) -> HitDamage {
     HitDamage {
         from_x: SimMath::max(hit.start_x, structure.hit_zone_x.x),
@@ -80,7 +74,7 @@ fn fresh(hit: &IcebergHit, structure: &ShipStructure, bands: &HitBands) -> HitDa
     }
 }
 
-/// Walks the gash aft to fore in stretches that each lie in one section and cross no cell's face, opening every cell a stretch's middle lies in within the bite of her shell there. Returns the gash's ends on her shell, x, y and z of each, or nothing where it misses her hull.
+/// Aft to fore in stretches crossing no section end or cell face; the ends' x, y, z, or none.
 fn gash(
     hit: &IcebergHit,
     structure: &ShipStructure,
@@ -119,8 +113,7 @@ fn gash(
     let count = structure.cells.len();
     let mut runs = vec![0.0; count];
 
-    // Per cell, the cell at her shell its hole opens into, or -1 for the sea; and the least and
-    // the most x, y and z of the gash in it.
+    // The cell at her shell each hole opens into, -1 for the sea.
     let mut into = vec![-1i32; count];
     let mut reach = vec![
         [
@@ -224,7 +217,7 @@ fn gash(
     ends
 }
 
-/// One GASH opening of an area from a cell to the sea, over the stretch of shell its reach spans: as long as the gash runs in the cell, as tall as its line climbs there and the slit it is as wide as.
+/// As long as the gash runs in the cell, as tall as it climbs there plus its slit's width.
 fn opening(cell_name: &str, reach: &[f64; 6], area: f64, run: f64) -> ShipOpening {
     ShipOpening {
         name: format!("gash_{cell_name}"),
@@ -241,7 +234,7 @@ fn opening(cell_name: &str, reach: &[f64; 6], area: f64, run: f64) -> ShipOpenin
     }
 }
 
-/// Every watertight wall across her within some metres of either of the gash's ends: its ends lie along her, so a wall along her — a hold's side — runs beside the gash, never past an end of it.
+/// Walls across her only: a wall along her runs beside the gash, never past an end of it.
 fn weaken(structure: &ShipStructure, within: f64, ends: &[f64], damage: &mut HitDamage) {
     if ends.is_empty() {
         return;
@@ -264,7 +257,7 @@ fn weaken(structure: &ShipStructure, within: f64, ends: &[f64], damage: &mut Hit
     }
 }
 
-/// The doors the ship shuts at the hit that will jam open, then the openings that start shut and were left open: one draw for each with a chance of it, in her openings' order.
+/// Doors that jam, then shut openings left open: one draw each with a chance, in her order.
 fn fittings(structure: &ShipStructure, sink_stream: &mut SimRng, damage: &mut HitDamage) {
     for opening in &structure.openings {
         if opening.shuts_at_hit
@@ -287,13 +280,12 @@ fn fittings(structure: &ShipStructure, sink_stream: &mut SimRng, damage: &mut Hi
     }
 }
 
-/// The gash's height at an x: its line, kept within her hit zone.
+/// Kept within her hit zone.
 fn height(hit: &IcebergHit, structure: &ShipStructure, x: f64) -> f64 {
     let y = structure.waterline_y - hit.depth_at(x);
     SimMath::clamp(y, structure.hit_zone_y.x, structure.hit_zone_y.y)
 }
 
-/// Cuts the gash at an x where that falls inside it.
 fn cut(cuts: &mut Vec<f64>, x: f64, damage: &HitDamage) {
     if x > damage.from_x && x < damage.to_x {
         cuts.push(x);
@@ -309,7 +301,6 @@ fn extend(reach: &mut [f64; 6], x: f64, y: f64, z: f64) {
     reach[5] = SimMath::max(reach[5], z);
 }
 
-/// How far a ship point stands from a wall across her, squared.
 fn distance_squared(wall: &ShipWall, x: f64, y: f64, z: f64) -> f64 {
     let off_across = SimMath::max(SimMath::max(wall.span.x - z, z - wall.span.y), 0.0);
     let off_up = SimMath::max(SimMath::max(wall.bottom - y, y - wall.top), 0.0);

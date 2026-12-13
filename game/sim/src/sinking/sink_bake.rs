@@ -1,6 +1,4 @@
-//! The bake: SinkStepper run once from the hit to the end over every piece of her hull, each
-//! step cut short to land on any threshold, so events stand at their own seconds. It runs a
-//! slice at a time (Run); a bake run in slices is the bake run straight through.
+//! The bake: SinkStepper run from the hit to the end over every piece of her hull, into a timeline.
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -21,15 +19,14 @@ use crate::vec2::Vec2;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// The kept numbers per leaf: seas, rotations, heads, waters and pockets, and her lights.
+/// Per leaf: seas, rotations, heads, waters and pockets.
 #[derive(Clone, Debug)]
 struct Leafed {
     pub numbers: Vec<Vec<f64>>,
     pub lits: Vec<u8>,
 }
 
-/// The bake: SinkStepper run from the hit to the end over every piece of her hull, each step
-/// cut short to land on any threshold, into a SinkTimeline. Slices give the same bake.
+/// Each step cut short to land on any threshold; a bake run in slices is the same bake.
 #[derive(Clone, Debug)]
 pub struct SinkBake {
     sea: Arc<SeaPhysics>,
@@ -39,14 +36,15 @@ pub struct SinkBake {
     end: sink_timeline::TimelineEnd,
     gone_at: f64,
     seconds: f64,
-    /// Every piece of her the bake has followed, the whole ship first, each one a break made after the piece it broke from (SinkTimeline.Spans): where along her it runs, from then to, the piece it broke from — -1 for the whole ship — and the second it did.
+    /// The whole ship first, each after the piece it broke from.
     pieces: Vec<BakePiece>,
     spans: Vec<f64>,
+    /// -1 for the whole ship.
     parents: Vec<i32>,
     born: Vec<f64>,
-    /// The pieces she is in now, aft to fore.
+    /// Aft to fore.
     alive: Vec<i32>,
-    /// Every state, the hit's first: its physics second and the pieces she was in then, and per piece of those, in their order, the sea up it, its rotation (nine numbers), and every cell's head, water, pocket's pressure (SinkStepper.Pressures) and what lights it (FloodState.Lit).
+    /// Per state, then per piece alive: sea, rotation (nine numbers), per cell head, water, etc.
     times: Vec<f64>,
     alive_of: Vec<Vec<i32>>,
     seas: Vec<f64>,
@@ -55,30 +53,28 @@ pub struct SinkBake {
     waters: Vec<f64>,
     pockets: Vec<f64>,
     lits: Vec<u8>,
-    /// Every state's water in her, in m³: every cell of every piece she was in then, each counted once (SinkTimeline.Sunk). Read, never written, outside the bake.
+    /// m³ per state, each cell counted once; read-only outside the bake.
     pub water_held: Vec<f64>,
-    /// The openings the whole ship's stepper moves water through, by name, and per state per
-    /// opening the m³ that passed it in the step before, every piece's together.
     pub passages: Vec<String>,
+    /// m³ per state per passage over the step before, every piece's together.
     pub passed: Vec<f64>,
-    /// The same per piece of her that never broke (Leaves), once the bake is over and she broke: made from the above, each state's numbers for a piece being those of the piece it was part of then.
+    /// The above per leaf, once the bake is over and she broke.
     leafed: Option<Leafed>,
-    /// Per piece, worked out once, where each of its openings is in Passages — -1 for one the whole ship has not, a wall torn at a break.
+    /// -1 for an opening the whole ship has not: a wall torn at a break.
     passage_of: Vec<Vec<i32>>,
     timeline: Option<Arc<SinkTimeline>>,
 }
 
 impl SinkBake {
-    /// A level this close to a ceiling or a sill, in metres, has reached it: the timeline's millimetre. A landing its first guess misses is guessed again, by false position, at most LandTries times in all, once per ceiling or sill.
+    /// Metres from a ceiling or sill that count as reaching it: the timeline's millimetre.
     pub const REACHED: f64 = 1e-3;
 
+    /// Guesses by false position at a landing, once per ceiling or sill.
     pub const LAND_TRIES: i32 = 4;
 
-    /// Every step there is: what Run takes to run straight through.
     pub const EVERY_STEP: i64 = 1 << 62;
 
-    /// The bake of a stepper under the sea, to the cap's physics seconds, her hull breaking as a breaking says — never, without it.
-    /// C# defaults: breaking = null.
+    /// cap in physics seconds; no breaking, no break.
     pub fn new(
         stepper: Shared<SinkStepper>,
         sea: Arc<SeaPhysics>,
@@ -136,7 +132,6 @@ impl SinkBake {
         bake
     }
 
-    /// The bake of the hit that did some damage to a structure under the sea, to the cap's physics seconds: her stepper, and her breaking where she can break.
     pub fn of(
         structure: &Arc<ShipStructure>,
         damage: &Arc<HitDamage>,
@@ -152,7 +147,7 @@ impl SinkBake {
         )
     }
 
-    /// Takes up to so many more steps; whether the bake is over.
+    /// Whether the bake is over.
     pub fn run(&mut self, steps: i64) -> bool {
         let mut taken = 0;
         while !self.done && taken < steps {
@@ -167,7 +162,6 @@ impl SinkBake {
         self.done
     }
 
-    /// The steps taken so far, and the physics second reached.
     pub fn steps(&self) -> i32 {
         self.times.len() as i32 - 1
     }
@@ -176,7 +170,7 @@ impl SinkBake {
         self.seconds
     }
 
-    /// The timeline once the bake is over, compacted (SinkTimeline): run straight through when it is not yet.
+    /// Compacted; runs the bake to its end first.
     pub fn timeline(&mut self) -> Arc<SinkTimeline> {
         if self.timeline.is_none() {
             self.run(Self::EVERY_STEP);
@@ -191,13 +185,12 @@ impl SinkBake {
         Arc::clone(self.timeline.as_ref().expect("the timeline made"))
     }
 
-    /// The same bake with every state kept: what the compaction is held to.
+    /// Every state kept: what the compaction is held to.
     pub fn uncompacted(&mut self) -> Arc<SinkTimeline> {
         self.run(Self::EVERY_STEP);
         Arc::new(SinkTimeline::made(self, 0.0, 0.0, 0.0))
     }
 
-    /// What the bake kept, for SinkTimeline to make itself from, per piece that never broke (Leaves): every state's second; and per state, per leaf, the sea up it and its rotation, then per cell of every leaf in turn its head, water, pocket and light; and how many cells the leaves have, all together.
     pub fn times(&self) -> &[f64] {
         &self.times
     }
@@ -242,7 +235,7 @@ impl SinkBake {
         self.leaves().iter().map(|&leaf| self.cells_of(leaf)).sum()
     }
 
-    /// Where each piece runs along her, from then to (SinkTimeline.Spans); the piece each broke from; the second each did; and the pieces that never broke, in that order.
+    /// Per piece, from and to along her (SinkTimeline.Spans).
     pub fn spans(&self) -> &[f64] {
         &self.spans
     }
@@ -261,12 +254,11 @@ impl SinkBake {
             .collect()
     }
 
-    /// How many cells a leaf has.
     pub fn cells_of(&self, leaf: i32) -> i32 {
         self.pieces[leaf as usize].state.water.len() as i32
     }
 
-    /// Its events, every piece's, in the order they happen — where two fall on the same second, the earlier piece's first; how it ends and when she was wholly under, -1 for never; where the sea stands up her at rest with no water in her.
+    /// In order; on the same second, the earlier piece's first.
     pub fn events(&self) -> Vec<sink_timeline::Event> {
         let mut found = Vec::new();
         for piece in &self.pieces {
@@ -288,7 +280,7 @@ impl SinkBake {
         self.pieces[0].stepper.borrow().rest()
     }
 
-    /// The worst her bending came to in any piece, a share of its strength — positive hogging — and where along her (FloodState.Bending): 0 where nobody measured it.
+    /// The worst of any piece (FloodState.Bending); 0 where nobody measured it.
     pub fn bending(&self) -> f64 {
         self.pieces[self.worst_piece()].bending
     }
@@ -297,7 +289,7 @@ impl SinkBake {
         self.pieces[self.worst_piece()].bending_x
     }
 
-    /// The piece whose bending came to the most, the first of any equal.
+    /// The first of any equal.
     fn worst_piece(&self) -> usize {
         let mut worst = 0;
         for piece in 0..self.pieces.len() {
@@ -309,13 +301,11 @@ impl SinkBake {
         worst
     }
 
-    /// How high some water short of full leaves the whole ship's cell, over its average surface at the attitude last turned to; under 0 past full.
+    /// The whole ship's cell; under 0 past full.
     pub fn room(&self, cell: i32, water: f64) -> f64 {
         self.pieces[0].room(cell, water)
     }
 
-    /// One step of every piece still going, kept; then, with breaking on, whatever parts; done
-    /// at the cap or once every piece has ended.
     fn take(&mut self) {
         let stepping: Vec<i32> = self
             .alive
@@ -348,9 +338,7 @@ impl SinkBake {
         }
     }
 
-    /// The bake is over: every piece still going closes, and how she ended is the first of
-    /// capped, afloat, aground any piece ended so, else gone — gone at the last piece's going,
-    /// once every piece has gone.
+    /// Her end is the first of capped, afloat, aground any piece ended so, else gone.
     fn finish(&mut self) {
         for &index in &self.alive {
             let piece = &mut self.pieces[index as usize];
@@ -383,8 +371,7 @@ impl SinkBake {
         };
     }
 
-    /// Each piece going whose hinge has formed parts there into two, aft then fore, which go on
-    /// from its state (HullBreak.Split).
+    /// A piece whose hinge has formed parts there into two, aft then fore (HullBreak.Split).
     fn break_pieces(&mut self) {
         let breaking = self.breaking.take().expect("the break");
         let alive = self.alive.clone();
@@ -443,9 +430,7 @@ impl SinkBake {
         self.breaking = Some(breaking);
     }
 
-    /// The next states of the pieces stepping: each advanced its own step, all cut to the
-    /// shortest; then, where any of them carries its water past a ceiling or a sill, every
-    /// piece's step cut to land on the first such — found in LandTries guesses at most.
+    /// All cut to the shortest step, then to land on the first ceiling or sill any crosses.
     fn next(&mut self, stepping: &[i32]) -> Vec<FloodState> {
         let mut nexts = Vec::with_capacity(stepping.len());
         let mut used = Vec::with_capacity(stepping.len());
@@ -544,8 +529,7 @@ impl SinkBake {
         nexts
     }
 
-    /// A piece's state stepped some seconds, its height above the sea found and its next step
-    /// kept as the step it was cut from had it.
+    /// next_step kept as the step it was cut from had it.
     fn stepped(piece: &BakePiece, seconds: f64, next_step: f64) -> FloodState {
         let mut stepper = piece.stepper.borrow_mut();
         let mut next = stepper.step(&piece.state, seconds);
@@ -554,7 +538,7 @@ impl SinkBake {
         next
     }
 
-    /// The break's gaps of a piece at a state (HullBreak.Gaps); none without breaking.
+    /// HullBreak.Gaps; none without breaking.
     fn more(&self, index: i32, at: &FloodState) -> Vec<f64> {
         let Some(breaking) = &self.breaking else {
             return Vec::new();
@@ -565,8 +549,6 @@ impl SinkBake {
         breaking.gaps(&self.pieces[whole], span, at, self.alive.len() as i32)
     }
 
-    /// Keeps the state every piece alive stands at: the time, what passed each passage over the
-    /// step, and each piece's sea, rotation, heads, water, pockets and lamps.
     fn keep(&mut self, stepping: &[i32]) {
         self.times.push(self.seconds);
         let at = self.passed.len();
@@ -624,7 +606,7 @@ impl SinkBake {
         self.water_held.push(held);
     }
 
-    /// One of the kept numbers — sea, rotation, heads, water, pockets — per leaf piece.
+    /// kind: sea, rotation, heads, water, pockets.
     fn kept(&mut self, kind: usize) -> Vec<f64> {
         if self.pieces.len() == 1 {
             return match kind {
@@ -643,8 +625,7 @@ impl SinkBake {
         self.leafed.as_ref().expect("the states by leaf").numbers[kind].clone()
     }
 
-    /// The kept states read per leaf: at each, every leaf's numbers as the piece then holding
-    /// it had them, its cells found by name in that piece's.
+    /// Each leaf's numbers as the piece then holding it had them, cells found by name.
     fn by_leaf(&self) -> Leafed {
         let mut made = Leafed {
             numbers: vec![Vec::new(); 5],
@@ -690,7 +671,7 @@ impl SinkBake {
         made
     }
 
-    /// Which of the pieces alive holds a leaf: the first whose span takes in the leaf's.
+    /// The first piece alive whose span takes in the leaf's.
     fn holder(&self, alive: &[i32], leaf: i32) -> i32 {
         let leaf = leaf as usize;
         for (at, &piece) in alive.iter().enumerate() {
@@ -705,8 +686,7 @@ impl SinkBake {
         -1
     }
 
-    /// Each of a leaf's cells' place among a piece's, by name (the first of a name), -1 for
-    /// none.
+    /// By name, the first of a name; -1 for none.
     fn cells_in(leaf: &BakePiece, piece: &BakePiece) -> Vec<i32> {
         let mut first: IndexMap<String, i32> = IndexMap::new();
         {
@@ -722,13 +702,13 @@ impl SinkBake {
             .collect()
     }
 
-    /// Whether a boat's side stands high past its list limit under a rotation: its list's sine, read off her rotation — her up's reach athwartships — past the limit's, the boat's side up; or she is past her beam ends either way.
+    /// The boat's side up past its list limit, or she is past her beam ends either way.
     pub fn boats_useless(rotation: &[f64], boat: &ShipFitting) -> bool {
         let leaning = rotation[7] * boat.side as f64;
         -leaning >= Attitude::sine_of_degrees(boat.list_limit_deg) || rotation[8] < 0.0
     }
 
-    /// Two lists of events, each in the order they happen, as one: where two fall on the same second, the first's first.
+    /// On the same second, the first list's first.
     pub fn merged(
         first: &[sink_timeline::Event],
         second: &[sink_timeline::Event],

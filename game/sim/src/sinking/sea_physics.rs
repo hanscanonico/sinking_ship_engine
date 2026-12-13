@@ -1,13 +1,9 @@
-//! The physics' constants, the same for every ship: the sea, the air, how much of each kind of
-//! cell water can fill, the step's limits, and which stages run. The numbers live in
-//! Data/physics/sea.json.
-
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
 use crate::data::sinking_loaders::SinkingLoaders;
 use crate::sinking::flood_cell;
 
-/// The physics' constants, the same for every ship: the sea, the air, how much of each kind of cell water can fill, the step's limits, and the stages of the physics, each switched on by the milestone that builds it. The numbers live in Data/physics/sea.json. SinkStepper reads them.
+/// The physics' constants, the same for every ship.
 #[derive(Clone, Debug)]
 pub struct SeaPhysics {
     /// In m/s², kg/m³ and Pa.
@@ -17,13 +13,13 @@ pub struct SeaPhysics {
     pub air_pressure: f64,
     /// The share of the ideal flow a real opening passes.
     pub discharge: f64,
-    /// A cell filled to its ceiling keeps a thin imaginary surface over it, this share of its floor, so the push of the water behind it passes on.
+    /// Share of a full cell's floor kept as surface, so the push of the water behind passes on.
     pub full_surface: f64,
-    /// How hard a hull going down broadside is dragged by the water: the drag coefficient of her waterplane, est.
+    /// The drag coefficient of her waterplane going down broadside, est.
     pub sink_drag: f64,
-    /// How far under the sea, in metres, the top of a hull that has gone is followed before the bake stops: past where anything of her is seen or stood on.
+    /// Metres under the sea her top is followed after she has gone, past where any of her is seen.
     pub gone_depth: f64,
-    /// The share of a cell water can fill, by FloodCell.CellKind, where the cell states none.
+    /// By FloodCell.CellKind, where the cell states none.
     pub permeability_accommodation: f64,
     pub permeability_machinery: f64,
     pub permeability_cargo: f64,
@@ -31,46 +27,45 @@ pub struct SeaPhysics {
     pub permeability_void: f64,
     pub permeability_bunker: f64,
     pub permeability_open_well: f64,
-    /// Green water over an open well's edge (ShippedWater), est.: the share of the ideal weir flow that comes over, and how far over the still sea a crest stands — and under it a trough — as a share of the wave height.
+    /// Weir share over an open well's edge (ShippedWater), est.; wave_reach a share of wave height.
     pub shipping_discharge: f64,
     pub wave_reach: f64,
-    /// The Froude number of the front of a cell's first water running over its dry floor as a thin gravity current (WaterFronts), est.: Huppert &amp; Simpson's 1.19 for a current much thinner than the space over it.
+    /// A first water front's Froude number (WaterFronts), est.: Huppert & Simpson's 1.19.
     pub spread_froude: f64,
     /// In kg/m³.
     pub steel_density: f64,
-    /// The seabed: this many contacts hold her weight sunk this far into it, in metres, and slide on it against this friction.
+    /// seabed_sink in metres.
     pub seabed_contacts: i32,
     pub seabed_sink: f64,
     pub seabed_friction: f64,
-    /// The step's least and greatest length in seconds, and the most a step may turn or sink her: degrees of list and of trim, metres.
+    /// Seconds; then degrees of list and trim, and metres, a step may turn or sink her.
     pub step_min: f64,
     pub step_max: f64,
     pub step_list_deg: f64,
     pub step_trim_deg: f64,
     pub step_sink: f64,
-    /// A lurch: the list changing faster than this, in degrees a second, warned at least this many seconds ahead.
+    /// Degrees a second; the warning in seconds ahead.
     pub lurch_rate_deg: f64,
     pub lurch_warning: f64,
-    /// The timeline keeps a state only where its neighbours, read between, would miss its water or her height in the sea by more than KeepLevel metres, her attitude by more than KeepTurnDeg degrees, or a pocket's pressure by more than KeepAir metres of sea — or whether a cell holds one at all (est.).
+    /// A state is kept where its neighbours read between miss it by more: metres, degrees (est.).
     pub keep_level: f64,
     pub keep_turn_deg: f64,
+    /// Metres of sea of a pocket's pressure.
     pub keep_air: f64,
-    /// A pocket holding less air than this, in m³ at the atmosphere's pressure, is gone: its cell's water moves as though its air were free (est.).
+    /// m³ at atmospheric pressure: a pocket under it is gone, its water moving freely (est.).
     pub pocket_least: f64,
-    /// Things that give way (est.): creak shares of a funnel's limit and of her strength, a
-    /// funnel's least fall warning in seconds, and lamps' drop under the ceiling in metres.
+    /// Est.: shares of a funnel's limit and her strength, seconds, metres under the ceiling.
     pub creak_share: f64,
     pub fall_warning: f64,
     pub stressed_share: f64,
     pub lamp_drop: f64,
-    /// Breaking (est.): a hinge keeps HingeKeeps of the strength after HingeSeconds; at most
-    /// MostPieces pieces, none shorter than ShortestPiece of her length; decks torn Tear metres.
+    /// Est.: shortest_piece a share of her length, tear in metres.
     pub hinge_keeps: f64,
     pub hinge_seconds: f64,
     pub most_pieces: i32,
     pub shortest_piece: f64,
     pub tear: f64,
-    /// The stages of the physics, each off until its milestone switches it on: bending is measured and reported, and breaks the hull at its weak spots once breaking is on.
+    /// Each stage off until its milestone; bending breaks her only once breaking is on.
     pub flooding: bool,
     pub attitude: bool,
     pub air: bool,
@@ -81,7 +76,6 @@ pub struct SeaPhysics {
 }
 
 impl Default for SeaPhysics {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         SeaPhysics {
             gravity: 0.0,
@@ -138,16 +132,13 @@ impl Default for SeaPhysics {
 }
 
 impl SeaPhysics {
-    /// Where the numbers are, under the Data folder.
     pub const PATH: &str = "physics/sea.json";
 
-    /// The Data folder's sea (`physics/sea.json`).
     pub fn load_default(data_root: &str) -> Result<SeaPhysics, DataError> {
         let value = DataFiles::new(data_root).file(Self::PATH)?;
         SinkingLoaders::read_sea_physics(&value, Self::PATH)
     }
 
-    /// The share of a cell of a kind water can fill.
     pub fn permeability(&self, kind: flood_cell::CellKind) -> f64 {
         let by_kind = [
             self.permeability_accommodation,
@@ -161,7 +152,6 @@ impl SeaPhysics {
         by_kind[kind as usize]
     }
 
-    /// Every reason these constants cannot be read; empty when they can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.gravity <= 0.0

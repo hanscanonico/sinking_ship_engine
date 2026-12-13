@@ -1,6 +1,4 @@
-//! The digest of a match: the snapshot walked through its field tables (SnapshotField), each
-//! field rounded at its kind's quantum. Same seed and input log on the same build and platform
-//! give the same digest. `sha256` is FIPS 180-4 written out: the sim takes no crate for it.
+//! Same seed and input log on the same build and platform give the same digest.
 
 use crate::match_state::MatchState;
 use crate::snapshot_field::field;
@@ -14,15 +12,13 @@ use indexmap::IndexMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-/// The digest as it stood once a tick was stepped: what a replay keeps to tell, played again,
-/// where it stopped making the match it recorded (ADR 0057).
+/// Kept by a replay to tell where, played again, it parts from the match it recorded (ADR 0057).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Checkpoint {
     pub tick: i32,
     pub digest: String,
 }
 
-/// The records of a list last folded in, and their text.
 #[derive(Clone, Debug)]
 struct Told {
     pub were: Arc<Vec<Arc<Snapshot>>>,
@@ -35,26 +31,22 @@ impl Told {
     }
 }
 
-/// The digest of a match, folded in every Rate ticks and at the end.
+/// Folded in every Rate ticks and at the end.
 #[derive(Clone, Debug, Default)]
 pub struct SnapshotDigest {
     hash: String,
-    /// Per list of records, by its key: the records last folded in, and their text.
+    /// By key: lets a fold reuse the text of a list unchanged since the last.
     texts: IndexMap<String, Told>,
-    /// The text a fold hashes.
     text: String,
 }
 
 impl SnapshotDigest {
-    /// How often a runner keeps a checkpoint of the digest: every ten seconds, on a fold.
     pub const CHECKPOINT_TICKS: i32 = 10 * Ticks::RATE;
 
     pub fn new() -> Self {
         SnapshotDigest::default()
     }
 
-    /// Folds a snapshot in when its tick is on the digest's beat, or when final says it is the match's last.
-    /// C# defaults: final = false.
     pub fn add(&mut self, snapshot: &Snapshot, final_: bool) {
         if final_ || field(snapshot, "tick").as_i32() % Ticks::RATE == 0 {
             let mut text = std::mem::take(&mut self.text);
@@ -70,7 +62,7 @@ impl SnapshotDigest {
         &self.hash
     }
 
-    /// A snapshot's digested fields, each at its quantum, as text.
+    /// Each digested field rounded at its kind's quantum.
     pub fn quantized(snapshot: &Snapshot) -> String {
         let mut text = String::new();
         Self::record(
@@ -82,8 +74,6 @@ impl SnapshotDigest {
         text
     }
 
-    /// A record's digested fields in fields' order, as text, onto text; texts the lists of
-    /// records last made text, by key, and where this one's go.
     fn record(
         text: &mut String,
         fields: &[Row],
@@ -106,7 +96,6 @@ impl SnapshotDigest {
         text.push(')');
     }
 
-    /// A record of a list's own text, as Record writes it: what the next fold may take again.
     fn record_text(fields: &[Row], record: &Snapshot) -> String {
         let mut text = String::new();
         Self::record(&mut text, fields, record, &mut IndexMap::new());
@@ -190,7 +179,6 @@ impl SnapshotDigest {
         text.push(']');
     }
 
-    /// A whole number or a name as text, the same on every machine.
     fn plain(text: &mut String, value: &SnapValue) {
         match value {
             SnapValue::Int(whole) => write!(text, "{whole}").expect("text"),
@@ -213,7 +201,7 @@ const ROUND: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
-/// A text's SHA-256 (FIPS 180-4), as sixty-four lowercase hexadecimal digits.
+/// FIPS 180-4 written out: the sim takes no crate for it.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let mut state: [u32; 8] = [
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
@@ -243,7 +231,6 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
     hex
 }
 
-/// One 64-byte block into the state.
 fn compress(state: &mut [u32; 8], block: &[u8]) {
     let mut schedule = [0u32; 64];
     for (index, word) in block.as_chunks::<4>().0.iter().enumerate() {

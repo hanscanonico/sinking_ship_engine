@@ -1,22 +1,17 @@
-//! The laws water passes an opening by, as SinkStepper's step asks them: orifice where both
-//! sides stand over it, weir over a sill, a wall's opening part each, solved over the step in
-//! closed form where it has one. Only +, −, ×, ÷ and √ on f64 run here. Metres, seconds.
-
 use crate::sim_math::SimMath;
 use crate::sinking::sea_physics::SeaPhysics;
 
-/// The laws water passes an opening by: orifice, weir, or a wall's opening part each, solved
-/// over the step in closed form where there is one. Metres, seconds.
+/// Orifice and weir laws, solved over the step in closed form where there is one. Metres, seconds.
 #[derive(Clone, Debug)]
 pub struct OpeningFlow {
     discharge: f64,
-    /// √(2g), and ⅔ × discharge — the weir law's first product — worked out once: each law takes them as it would have worked them, and the solve asks the laws millions of times a bake.
+    /// Worked out once: the solve asks the laws millions of times a bake.
     root_two_g: f64,
     weir_discharge: f64,
 }
 
 impl OpeningFlow {
-    /// Under LevelHead an opening passes water in proportion to the head, not its root (Root). Metres.
+    /// Metres of head under which flow goes as the head, not its root (Root).
     pub const LEVEL_HEAD: f64 = 1e-2;
 
     pub fn new(sea: &SeaPhysics) -> Self {
@@ -29,8 +24,7 @@ impl OpeningFlow {
         }
     }
 
-    /// The water an opening of `area` passes in `seconds` across `difference` of head, by the
-    /// orifice law, solved over the step so it lands on the level and never past it.
+    /// Solved over the step so the head lands on the level and never past it.
     pub fn orifice(&self, area: f64, difference: f64, give: f64, seconds: f64) -> f64 {
         let rate = self.discharge * area * self.root_two_g;
         if give <= 0.0 {
@@ -46,17 +40,16 @@ impl OpeningFlow {
         (difference - left) / give
     }
 
-    /// The square root of the head difference across an opening, but in proportion to it under LevelHead: the root's slope runs to infinity at the level, which no real opening's flow does and no solve for a held head could follow.
+    /// Linear under LevelHead: the root's infinite slope at the level no solve could follow.
     pub fn root(difference: f64) -> f64 {
         if difference >= Self::LEVEL_HEAD {
             return SimMath::sqrt(difference);
         }
 
-        // C#'s static readonly RootLevelHead: √LevelHead, worked out once.
         difference / SimMath::sqrt(Self::LEVEL_HEAD)
     }
 
-    /// The water a sill of width passes in seconds with depth of water over it, the upstream side's head falling give per m³: the weir law, ⅔ × discharge × width × √(2g) × depth^1.5, solved over the step.
+    /// `give`: the upstream head's fall per m³ passed.
     pub fn weir(&self, width: f64, depth: f64, give: f64, seconds: f64) -> f64 {
         let rate = self.weir_discharge * width * self.root_two_g;
         if give <= 0.0 {
@@ -67,7 +60,7 @@ impl OpeningFlow {
         (depth - (1.0 / (inverse_root * inverse_root))) / give
     }
 
-    /// The flow through a wall's opening width wide from bottom to top, the water at high on one side and low on the other, in m³/s: the orifice law where both sides are over it, the weir law summed over the rest of its wet height.
+    /// m³/s: orifice where both sides are over it, weir over the rest of its wet height.
     pub fn wall_flow(&self, width: f64, bottom: f64, top: f64, high: f64, low: f64) -> f64 {
         let rate = self.discharge * width * self.root_two_g;
         let mut flow = 0.0;

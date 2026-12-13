@@ -1,7 +1,3 @@
-//! Things that give way, SinkStepper's failures stage: doors, hatches, windows, portholes and
-//! wall panels leak at one head across them and collapse for good at another; funnels, power
-//! and bending too. Every failure is a threshold on the bake's own state, never a draw.
-
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
@@ -24,26 +20,25 @@ use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Things that give way: shut openings and wall panels leak at one head and collapse for good
-/// at another; with funnels, power and bending, every failure is a threshold, never a draw.
+/// Every failure is a threshold on the bake's own state, never a draw.
 #[derive(Clone, Debug)]
 pub struct SinkFailures {
-    /// Per opening that can fail, in the stepper's order: its index, its shut time, its leak and
-    /// collapse heads (0 for never), its leak share, and a hinged door's side (1, -1, 0).
+    /// Per opening that can fail, in the stepper's order.
     index: Vec<i32>,
     shut_time: Vec<f64>,
+    /// 0 for never.
     leak: Vec<f64>,
     collapse: Vec<f64>,
     leak_share: Vec<f64>,
+    /// A hinged door's side: 1, -1, 0.
     toward: Vec<i32>,
-    /// Per opening that can fail, its first side and its second there: a cell, or the sea.
     first: Vec<i32>,
     second: Vec<i32>,
     structure: Arc<ShipStructure>,
     damage: Arc<HitDamage>,
-    /// Her pockets' pressures: a test puts another air here, as the Godot game's do.
+    /// A test puts another air here, as the Godot game's do.
     air: Shared<SinkAir>,
-    /// The heads across every watched opening at the state last asked of, and that state.
+    /// At across_state, the state last asked of.
     across: Vec<f64>,
     across_state: Option<FloodState>,
     funnels: Shared<FunnelStays>,
@@ -52,13 +47,12 @@ pub struct SinkFailures {
 }
 
 impl SinkFailures {
-    /// Water this close to a threshold, in metres — or a sine, or a second — has reached it: the bake's millimetre (SinkBake.REACHED), so a step it lands there fails it.
+    /// The bake's millimetre (SinkBake.REACHED), so a step landed there fails it.
     pub const REACHED: f64 = 1e-3;
 
-    /// What an opening's failure leaves it (FloodState.Opened): given way.
+    /// FloodState.Opened's value for given way.
     pub const GAVE_WAY: f64 = 1.0;
 
-    /// The failures of a structure after a hit that did damage, under the sea's constants, her pockets' pressures the air's; her bending measured as motion moves her, with the bending stage on and a strength to measure it against.
     pub fn new(
         structure: Arc<ShipStructure>,
         damage: Arc<HitDamage>,
@@ -92,13 +86,12 @@ impl SinkFailures {
         }
     }
 
-    /// Puts another air in the place of her pockets' pressures, as the Godot tests set the
-    /// failures' own `_air` (FalseHeadTests' Squeeze: C# reaches the private field by name).
+    /// As the Godot tests set `_air` (FalseHeadTests' Squeeze reaches the private field by name).
     pub fn put_air(&mut self, air: Shared<SinkAir>) {
         self.air = air;
     }
 
-    /// What of a structure is shut and can fail after the damage, in her data's order: every opening that starts shut, can fail and the hit did not leave open; then every panel of her watertight walls (Panels). A door the ship shuts at the hit is among her openings already (Watch).
+    /// A door she shuts at the hit is not here: it is among her openings already (Watch).
     pub fn shut(structure: &ShipStructure, damage: &HitDamage) -> Vec<ShipOpening> {
         let mut found = Vec::new();
         for opening in &structure.openings {
@@ -112,7 +105,7 @@ impl SinkFailures {
         found
     }
 
-    /// A panel for every pair of cells a watertight wall of a structure parts, where their faces meet on it: shut, leaking and giving way at the wall's heads.
+    /// One per pair of cells a watertight wall parts, where their faces meet on it.
     pub fn panels(structure: &ShipStructure) -> Vec<ShipOpening> {
         let mut made = Vec::new();
         for wall in &structure.walls {
@@ -172,8 +165,7 @@ impl SinkFailures {
         made
     }
 
-    /// Watches an opening (the stepper's `index`): its leak and collapse heads, lowered in a wall
-    /// the hit weakened, and the side a hinged door opens toward.
+    /// `index` is the stepper's; heads are lowered in a wall the hit weakened.
     pub fn watch(&mut self, index: i32, opening: &ShipOpening, sides: Vec2i, shut_time: f64) {
         let kept = Self::kept_share(&self.structure, &self.damage, opening);
         self.index.push(index);
@@ -207,27 +199,24 @@ impl SinkFailures {
         self.toward.push(toward);
     }
 
-    /// Whether the stepper's opening index is one that can fail.
     pub fn watches(&self, index: i32) -> bool {
         self.index.contains(&index)
     }
 
-    /// Fills a state, at the hit, with nothing given way: her funnels standing, her generator running and her lights on, her bending measured.
     pub fn start(&mut self, state: &mut FloodState) {
         self.funnels.borrow().start(state);
         self.power.borrow().start(state);
         self.measure(state);
     }
 
-    /// Measures a state's bending into it (HullGirder), with the bending stage on: the bake asks it of every state it keeps — it moves nothing, so a step tried and not kept never pays for it.
+    /// Only for kept states: it moves nothing, so a step tried and not kept never pays for it.
     pub fn measure(&mut self, state: &mut FloodState) {
         if let Some(girder) = &mut self.girder {
             girder.measure(state);
         }
     }
 
-    /// Fails into the next state whatever its heads and attitude brought to a threshold, and
-    /// lifts out to the sea what her pumps lifted while her generator ran.
+    /// Pumps first, then fails what the next state's heads and attitude brought to a threshold.
     pub fn follow(
         &mut self,
         state: &FloodState,
@@ -255,22 +244,20 @@ impl SinkFailures {
         self.power.borrow().follow(state, next, seconds);
     }
 
-    /// How far under each threshold a state stands, under 0 past it and infinity for none to
-    /// come, so the bake lands a step where each is first passed. Lamps are not among them.
+    /// Under 0 past a threshold, so the bake lands a step where each is first passed; no lamps.
     pub fn gaps(&mut self, state: &FloodState, stepper: &SinkStepper) -> Vec<f64> {
         let mut found = vec![0.0; self.gap_count() as usize];
         self.gaps_into(state, stepper, &mut found, 0);
         found
     }
 
-    /// How many gaps Gaps gives: two per watched opening, then her funnels' and her power's.
     pub fn gap_count(&self) -> i32 {
         (self.index.len() * 2) as i32
             + self.funnels.borrow().fittings().len() as i32
             + ShipPower::GAP_COUNT
     }
 
-    /// Gaps() written into found from its place from on, GapCount() of them: what the bake asks at every step, after a piece's own (BakePiece.GapsOf).
+    /// What the bake asks at every step, after a piece's own (BakePiece.GapsOf).
     pub fn gaps_into(
         &mut self,
         state: &FloodState,
@@ -287,7 +274,6 @@ impl SinkFailures {
         found[put..put + power.len()].copy_from_slice(&power);
     }
 
-    /// Her funnels and her power, for the bake's events.
     pub fn funnels(&self) -> Shared<FunnelStays> {
         self.funnels.clone()
     }
@@ -296,12 +282,11 @@ impl SinkFailures {
         self.power.clone()
     }
 
-    /// Her hull as a girder, or null where nothing measures her bending.
     pub fn girder(&self) -> Option<&HullGirder> {
         self.girder.as_ref()
     }
 
-    /// The share of its heads an opening of a structure keeps after the damage: what the hit left a watertight wall it ended beside, for a panel of it or an opening in it — flat across its axis, on its plane, between two of the cells it parts — and all of them for any other.
+    /// The share of its heads an opening keeps: less only in a wall the hit weakened.
     pub fn kept_share(structure: &ShipStructure, damage: &HitDamage, opening: &ShipOpening) -> f64 {
         for wall in &structure.walls {
             if damage.weakened.contains(&wall.name) && Self::in_wall(wall, opening) {
@@ -312,7 +297,7 @@ impl SinkFailures {
         1.0
     }
 
-    /// Whether an opening is a panel of a wall or an opening in it: flat across its axis, on its plane, between two of the cells it parts.
+    /// Flat across its axis, on its plane, between two of the cells it parts.
     pub fn in_wall(wall: &ShipWall, opening: &ShipOpening) -> bool {
         let axis = if wall.axis == WallAxis::Across { 0 } else { 2 };
         if opening.facing() != axis
@@ -328,7 +313,7 @@ impl SinkFailures {
         for watched in 0..self.index.len() {
             let index = self.index[watched] as usize;
 
-            // What has given way stays so, shut or not: asked first, as the cheaper.
+            // Given way stays so, shut or not: asked first, as the cheaper.
             if next.opened[index] >= Self::GAVE_WAY {
                 continue;
             }
@@ -367,8 +352,7 @@ impl SinkFailures {
         put
     }
 
-    /// C# keeps the answer for the state object it last read (ReferenceEquals); here for the
-    /// state equal to it in every field, which that object always is.
+    /// C# caches by ReferenceEquals; here by equality in every field, which that object always is.
     fn heads_across(&mut self, state: &FloodState, stepper: &SinkStepper) -> Vec<f64> {
         if self.across_state.as_ref() == Some(state) {
             return self.across.clone();
@@ -379,8 +363,7 @@ impl SinkFailures {
             self.across = vec![0.0; self.index.len()];
         }
 
-        // The head each side truly pushes with: the sea's, or a cell's own, capped over its
-        // ceiling at the surface's drive. The stepper's arrays are read once: this runs often.
+        // A full cell's head capped at the surface's drive; arrays read once, as this runs often.
         let heads = &state.heads;
         let ceilings = stepper.ceilings();
         let sills = stepper.sills();

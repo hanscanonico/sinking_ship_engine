@@ -1,7 +1,3 @@
-//! The only door to spatial questions about the ship: standing, landing, holding back, lines of
-//! sight, drops, water. Surfaces are numbered platforms, then ramps, then blocker tops, in
-//! layout order. What still stands is the pose's to say: only Honour() changes a Surfaces.
-
 use crate::brawl_rules::BrawlRules;
 use crate::door_leaves::DoorLeaves;
 use crate::fallen_funnels::FallenFunnels;
@@ -28,21 +24,18 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A body's circle overlapping something that holds it back.
 #[derive(Clone, Debug)]
 pub struct Contact {
     /// Unit vector in the ship plane (x, z), from what was touched toward the body.
     pub normal: Vec2,
-    /// How far the circle reaches into it.
     pub depth: f64,
-    /// The layout's railing it is, by index, or -1 for anything else.
+    /// -1 for anything but a railing.
     pub railing: i32,
-    /// The layout's crate it is, by index — one moves when met hard (Hazards) — or -1.
+    /// A crate moves when met hard (Hazards); -1 for none.
     pub prop: i32,
 }
 
 impl Contact {
-    /// C# defaults: span = -1.
     pub fn new(outward: Vec2, overlap: f64, span: i32) -> Self {
         Contact {
             normal: outward,
@@ -53,9 +46,7 @@ impl Contact {
     }
 }
 
-/// A body asked what holds it back (ObstacleContacts): a circle with its feet at a point, so
-/// tall, stepping so high, met by no crate `except_prop`; it ducks under `crawl_height` a
-/// `crawl_reach` in (-1: its radius), and is `there` already (a slab under it is no edge).
+/// `crawl_reach` -1: its radius; `there`: already there, so a slab under it is no edge.
 #[derive(Clone, Copy, Debug)]
 pub struct ObstacleBody {
     pub ship_point: Vec3,
@@ -68,8 +59,6 @@ pub struct ObstacleBody {
     pub there: bool,
 }
 
-/// A body asked which railings hold it back (RailContacts): a circle of a radius with its feet
-/// at a point on a surface, stepping so high, the railings so high.
 #[derive(Clone, Copy, Debug)]
 pub struct RailBody {
     pub ship_point: Vec3,
@@ -79,7 +68,7 @@ pub struct RailBody {
     pub railing_height: f64,
 }
 
-/// A way out of the sea: where the climb puts a swimmer's feet, standing, on which surface, and where a swimmer swims for to take it — past its hold on a ladder in under a deck that flares out over it, else where it stands (ClimbOut()).
+/// `aim`: where to swim for it; past a ladder's hold under a deck flaring over it, else `stand`.
 #[derive(Clone, Debug)]
 pub struct Climb {
     pub stand: Vec3,
@@ -97,74 +86,64 @@ impl Climb {
     }
 }
 
-/// The only door to spatial questions about the ship; see the module.
+/// The only door to spatial questions about her; only Honour() changes it, as the pose says.
 pub struct Surfaces {
     pub(crate) platforms: Arc<Vec<ShipPlatform>>,
     pub(crate) ramps: Arc<Vec<ShipRamp>>,
     pub(crate) blockers: Arc<Vec<ShipBlocker>>,
     pub(crate) railings: Arc<Vec<ShipRailing>>,
-    /// Per railing, the unit normal pointing onto its platform.
+    /// Unit normals pointing onto the platform.
     pub(crate) rail_normals: Arc<Vec<Vec2>>,
-    /// Per platform, its railings in layout order: a body on a deck meets no other.
+    /// A body on a deck meets no other deck's railings.
     pub(crate) platform_rails: Arc<Vec<Vec<i32>>>,
-    /// The layout: her ladders, and where they hang (ShipLayout.LadderAt).
     pub(crate) layout: Arc<ShipLayout>,
-    /// The grid's cells this was built on: what a frame built from it is built on too (Faces).
+    /// What a frame built from it is built on too (Faces).
     pub(crate) rules: Arc<IndexRules>,
-    /// Where her solid props stand as Honour() was last told (PropKind), on their own grid: Hazards tells it of each crate as it moves.
+    /// As Honour() was last told; Hazards tells it of each crate as it moves.
     pub stands: PropStands,
-    /// How many times a pose honoured has changed her for what stands on her: a funnel come down, a deck or a railing gone. A crate at rest is still at rest only while this does not change (Hazards) — and while no door's leaf has slid by it (Doors).
+    /// Bumped as a pose changes what stands on her: a crate at rest stays so only while it holds.
     pub shapes: i32,
-    /// The watertight doors, as far shut as the last pose honoured has them.
     pub doors: Shared<DoorLeaves>,
-    /// The numbers of the first ramp, the first blocker top and the first crate's lid: every surface before the lids is the ship's own.
+    /// Surfaces are platforms, then ramps, then blocker tops, then crates' lids, in layout order.
     pub(crate) first_ramp: i32,
     pub(crate) first_top: i32,
     pub(crate) first_lid: i32,
-    /// Per ladder, the unit normal pointing onto its platform.
     pub(crate) ladder_normals: Arc<Vec<Vec2>>,
-    /// The rectangle everything of the layout stands in (SpatialIndex.BoundsOf), found once.
     pub(crate) bounds: Rect2,
-    /// The grid of the surfaces, by number, over the layout's bounds; and of the rails, by index.
     pub(crate) grid: SpatialIndex,
     pub(crate) rail_grid: SpatialIndex,
-    /// Per surface, 1 while it is gone: a collapsed platform, and the tops of the blockers standing flush under it — the roof's edge goes with the roof. A crate's lid is gone while its stand is (PropStands.Gone).
+    /// A collapsed platform takes the blocker tops flush under it: the roof's edge goes with it.
     pub(crate) gone: Vec<u8>,
-    /// Per railing, 1 while it has failed, or its platform is gone.
     pub(crate) rail_gone: Vec<u8>,
-    /// What the last pose honoured said, so an unchanged one costs nothing.
+    /// So an unchanged pose costs nothing.
     honoured_collapsed: Vec<String>,
     honoured_broken: Vec<i32>,
-    /// The last pose Honour() was handed, and the railings the match had broken with it.
     honoured_pose: Option<Arc<ShipPose>>,
     honoured_by_match: Vec<i32>,
-    /// Per surface, its area, how low its sides reach and how high it stands: a deck over a lower
-    /// one is a slab, a deck over none the top of the hull, solid all the way down.
+    /// A deck over a lower one is a slab; over none, the hull's top, solid all the way down.
     pub(crate) areas: Arc<Vec<Rect2>>,
     pub(crate) bottoms: Arc<Vec<f64>>,
     pub(crate) tops: Vec<f64>,
-    /// 1 for a level rectangle — a platform, a box's top — whose area and top are all there is to standing on it.
+    /// A level rectangle, whose area and top are all there is to standing on it.
     pub(crate) level_rects: Arc<Vec<u8>>,
-    /// Per cell of the index: its platforms, and for each the nearest the height of any other surface of the cell comes to it — a body on it with a step short of that stands on it and nothing else there, but for a crate.
+    /// A body with a step short of its clearance stands on that floor and nothing else there.
     pub(crate) floors: Arc<Vec<Vec<i32>>>,
     pub(crate) floor_clearances: Arc<Vec<Vec<f64>>>,
-    /// Her funnels, lying where the last pose honoured has them fallen.
     pub(crate) fallen: FallenFunnels,
-    /// Per column of the grid, its level surfaces highest first (LevelColumns), each column read off the layout the first time a landing is asked over it: this Surfaces' and every copy's.
+    /// Read off the layout per column on first ask, shared with every copy.
     levels: Arc<LevelColumns>,
 }
 
 impl Surfaces {
     pub const NONE: i32 = -1;
 
-    /// How much of a floor's clearance Under() leaves unused: a ramp's height between its ends may round past them.
+    /// A ramp's height between its ends may round past them.
     pub const CLEARANCE_SLACK: f64 = 0.000001;
 
     /// ObstacleContacts' stair under the feet before it has been looked for.
     pub const UNASKED: i32 = -2;
 
-    /// A layout's surfaces, on a grid of the rules' cells, or sharing the built shape of another
-    /// Surfaces over that layout (ShapeStock).
+    /// `like`: shares the built shape of another Surfaces over that layout (ShapeStock).
     pub fn new(
         layout: Arc<ShipLayout>,
         grid: Option<Arc<IndexRules>>,
@@ -223,8 +202,7 @@ impl Surfaces {
             level_rects.push(u8::from(!(ramp || round_top)));
         }
 
-        // A fallen funnel's top comes down to its foot, never under the blocker's bottom: its
-        // bands from the bottom to the top it stands to here hold it.
+        // A fallen funnel's top comes down to its foot, never under its bottom: its bands hold it.
         let bounds = SpatialIndex::bounds_of(&layout);
         let heights = SpatialIndex::heights_of(&layout);
         let cell = grid.surface_cell;
@@ -247,8 +225,6 @@ impl Surfaces {
             );
         }
 
-        // Each cell's platforms and their clearances: the distance from a platform's height to
-        // the heights every other surface of the cell stands at, less ClearanceSlack.
         let floors = FloorClearances::new(
             &surface_grid,
             &tops,
@@ -297,7 +273,7 @@ impl Surfaces {
         }
     }
 
-    /// A Surfaces built as another, built over a layout and never honoured since, builds itself (ShapeStock.Share): sharing what nothing changes once it is built, with its own of what a pose or a crate does.
+    /// ShapeStock.Share: `like` must be unhonoured; shares what no pose or crate changes.
     pub(crate) fn shared_like(like: &Surfaces, layout: Arc<ShipLayout>) -> Surfaces {
         let bounds = like.bounds;
         Surfaces {
@@ -336,9 +312,7 @@ impl Surfaces {
         }
     }
 
-    /// Takes a pose's collapsed platforms, failed railings and shut doors, the match's broken
-    /// railings and its crates as the ship's until the next pose; holds nothing else, so a resumed
-    /// match stands on the same ship. `stood`: `props` holds only crates changed since the last.
+    /// Holds nothing else, so a resumed match stands on the same ship; `stood`: only changed crates.
     pub fn honour(
         &mut self,
         pose: &Arc<ShipPose>,
@@ -349,9 +323,7 @@ impl Surfaces {
         let broken = broken.unwrap_or(&[]);
         let props = props.unwrap_or(&[]);
 
-        // A pose is a value, never changed once handed in: the same one with the same broken
-        // spans masks what it last masked. The cargo honours many times a tick. A copy, so a
-        // caller's list edited in place is not the one compared.
+        // A pose never changes once handed in, and the cargo honours many times a tick.
         let same_pose = self
             .honoured_pose
             .as_ref()
@@ -386,7 +358,7 @@ impl Surfaces {
         }
     }
 
-    /// Takes the platforms collapsed and the railings failed as gone, and the railings of a platform gone with it; whether they differ from those it had.
+    /// Whether anything changed.
     fn mask(&mut self, collapsed: &[String], failed: Vec<i32>) -> bool {
         if collapsed == self.honoured_collapsed.as_slice() && failed == self.honoured_broken {
             return false;
@@ -425,7 +397,7 @@ impl Surfaces {
         true
     }
 
-    /// How many surfaces there are, platforms, ramps and blocker tops together; the crates' lids are numbered after them.
+    /// The crates' lids are numbered after these.
     pub fn count(&self) -> i32 {
         (self.platforms.len() + self.ramps.len() + self.blockers.len()) as i32
     }
@@ -442,12 +414,10 @@ impl Surfaces {
         surface >= self.first_top && surface < self.first_lid
     }
 
-    /// The surface number of the layout's ramp at an index.
     pub fn ramp_surface(&self, ramp: i32) -> i32 {
         self.platforms.len() as i32 + ramp
     }
 
-    /// How high a surface stands under a point's x/z.
     pub fn height_at(&self, surface: i32, ship_point: Vec3) -> f64 {
         if surface >= self.first_lid {
             return self.stands.top(surface - self.first_lid);
@@ -462,9 +432,7 @@ impl Surfaces {
                 .height_at(ship_point.x, ship_point.z);
         }
 
-        // Asked of no surface (None, -1) — a body stood by hand over nothing and still called
-        // grounded, in water — the Godot game reads its array from the end, her last platform:
-        // so does this, where a List would throw (WetMatchGoldenTests).
+        // None (-1) reads from the end, her last platform, as Godot does (WetMatchGoldenTests).
         let index = if surface < 0 {
             self.platforms.len() as i32 + surface
         } else {
@@ -473,17 +441,14 @@ impl Surfaces {
         self.platforms[index as usize].height
     }
 
-    /// The surface a body with its feet at a point stands on: the highest within a step of them,
-    /// up or down, never the excepted crate's lid. None when it falls or there is none.
+    /// The highest within a step up or down; None when it falls.
     pub fn under(&self, ship_point: Vec3, step: f64, except_prop: i32) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
         let x = ship_point.x;
         let z = ship_point.z;
 
-        // Contains and HeightAt written out for a level rectangle, and the crates' lids after
-        // the cell's surfaces as WithLids has them: the bots ask this at every step they probe.
-        // Feet level with a floor clear of the rest of its cell stand on it.
+        // Written out for level rectangles: the bots ask this at every step they probe.
         let cell = self.grid.cell_at(Vec2::new(x, z)) as usize;
         let floors = &self.floors[cell];
         for (index, &floor_surface) in floors.iter().enumerate() {
@@ -539,9 +504,7 @@ impl Surfaces {
         self.or_lid(ship_point, step, except_prop, best, best_height)
     }
 
-    /// Under()'s last word: the surface of her own found under a point (None, at minus infinity,
-    /// when none), or the lid of a crate over the point that stands higher within a step of its
-    /// feet — the highest, never the excepted crate's.
+    /// Under()'s last word: a crate's lid higher within a step beats her own surface.
     pub(crate) fn or_lid(
         &self,
         ship_point: Vec3,
@@ -570,8 +533,7 @@ impl Surfaces {
         best
     }
 
-    /// Where a body falling straight down from a point lands: the highest surface under it at or below its height — never the lid of the crate excepted — or None when nothing is: the sea.
-    /// C# defaults: exceptProp = None.
+    /// None: the sea.
     pub fn landing(&self, ship_point: Vec3, except_prop: i32) -> i32 {
         self.highest_at_or_below(
             ship_point,
@@ -580,7 +542,7 @@ impl Surfaces {
         )
     }
 
-    /// How high a head rising from a point may go: the lowest underside over it — a deck's, a ramp's, a blocker's, one still standing — more than a clearance above the feet, or infinity when nothing is. Anything nearer the feet than that is underfoot.
+    /// Lowest underside more than `clearance` over the feet; anything nearer is underfoot.
     pub fn ceiling(&self, ship_point: Vec3, clearance: f64) -> f64 {
         let mut lowest = f64::INFINITY;
         let near = self.at(ship_point, ship_point.y + clearance, f64::INFINITY);
@@ -598,9 +560,7 @@ impl Surfaces {
         lowest
     }
 
-    /// The platform or ramp a body on a surface walks on: a blocker top's is the highest deck
-    /// under its middle at or below that top, else where it would come down (None: the sea); any
-    /// other surface is its own. Tops are read from the layout, never as a point's f32.
+    /// A blocker top's: the highest deck under it (None: the sea). Tops from the layout, not f32.
     pub fn footing(&self, surface: i32) -> i32 {
         if surface >= self.first_lid {
             let prop = surface - self.first_lid;
@@ -658,8 +618,7 @@ impl Surfaces {
         best
     }
 
-    /// The platforms a ramp joins, at its start end then its end end: the one at that end's height
-    /// under its edge's middle, or None when either corner of the edge is over no platform there.
+    /// Start end, then end end; None where either corner of the edge is over no platform.
     pub fn joins(&self, ramp_surface_id: i32) -> Vec<i32> {
         let ramp = &self.ramps[(ramp_surface_id - self.platforms.len() as i32) as usize];
         let mut joined = vec![0; 2];
@@ -683,26 +642,22 @@ impl Surfaces {
         joined
     }
 
-    /// What holds back a circle with its feet at a point: blockers and crates its height overlaps,
-    /// and edges too high to step onto but not clear overhead; a crawler ducks under high enough
-    /// ones. Seams between flat pieces hold nothing. One contact per direction, the deepest.
+    /// Seams between flat pieces hold nothing; one contact per direction, the deepest.
     pub fn obstacle_contacts(&self, body: &ObstacleBody, into: Option<&[Contact]>) -> Vec<Contact> {
         ObstacleContacts::contacts(self, body, into)
     }
 
-    /// Whether anything holds that body back at all, with nothing made: what a bot probing the
-    /// floor asks.
+    /// Nothing made: what a bot probing the floor asks.
     pub fn any_obstacle(&self, body: &ObstacleBody) -> bool {
         ObstacleContacts::any(self, body)
     }
 
-    /// Whether anything of hers that moves holds that body back — a crate, a door's leaf, a
-    /// funnel lying down: all AnyObstacle asks once her decks and blockers hold nothing (FloorPlan).
+    /// Crates, door leaves, fallen funnels: all that is left once decks hold nothing (FloorPlan).
     pub(crate) fn any_moved_obstacle(&self, body: &ObstacleBody) -> bool {
         ObstacleContacts::any_moved(self, body)
     }
 
-    /// Whether any railing holds back a circle of a radius standing on a surface at a point: RailContacts(...).Count != 0 with no cameFrom, asked with nothing made.
+    /// RailContacts with no `came_from`, nothing made.
     pub fn any_rail(
         &self,
         ship_point: Vec3,
@@ -714,9 +669,7 @@ impl Surfaces {
         RailContacts::any_standing(self, surface, ship_point, radius, step, railing_height)
     }
 
-    /// Every railing holding back a circle on its feet on a surface, one per direction: on a
-    /// platform its own; on a stair those whose deck it could step onto; plus any it crossed from
-    /// `came_from` (RailContacts.Walked). A rail holds only along its span. Made in `into` if any.
+    /// On a stair, the rails of decks it could step onto; plus any crossed from `came_from`.
     pub fn rail_contacts(
         &self,
         body: &RailBody,
@@ -749,9 +702,7 @@ impl Surfaces {
         PlaneShapes::deepest_per_direction(contacts)
     }
 
-    /// Every railing that holds back an airborne body (circle at a point, from cameFrom): one
-    /// whose height it overlaps and whose span its circle meets, met from the side it came
-    /// from; one per direction. Made in `into` when given, as ObstacleContacts is.
+    /// Only rails met from the side it came from; one per direction.
     pub fn airborne_rail_contacts(
         &self,
         ship_point: Vec3,
@@ -794,9 +745,7 @@ impl Surfaces {
         PlaneShapes::deepest_per_direction(contacts)
     }
 
-    /// Whether a railing holds back a body walking straight from a point on a surface to another
-    /// (x/z): the surface's own spans, a stair's side rails crossed going away from it, and a
-    /// floor's edge rail crossed going off that floor.
+    /// Its own spans, a stair's side rails crossed going away, a floor's edge rail going off it.
     pub fn railed(
         &self,
         from_point: Vec3,
@@ -864,13 +813,13 @@ impl Surfaces {
         false
     }
 
-    /// Whether a blocker stands across the straight line from a point to another (x/z) at the height of bodies so tall with their feet at either end — what a shove cannot pass through. A blocker stands between them only where it rises into both, so one a body stands on top of never shields it.
+    /// What a shove cannot pass: a blocker counts only if it rises into both bodies.
     pub fn blocked(&self, from_point: Vec3, to_point: Vec3, body_height: f64, step: f64) -> bool {
         let mut hint = Self::NONE;
         self.blocked_hinted(from_point, to_point, body_height, step, &mut hint)
     }
 
-    /// Blocked, trying first a blocker that stood across another line asked of (hint): one that stands across this one is among those it would find along it, and it answers the same, no sooner. The blocker it finds across the line, if any, is the next hint.
+    /// Tries the last blocker found first: the same answer, sooner; the one found is the next hint.
     fn blocked_hinted(
         &self,
         from_point: Vec3,
@@ -904,7 +853,6 @@ impl Surfaces {
         false
     }
 
-    /// Whether a surface is a blocker standing across a line (Blocked) at a body's height from both its ends.
     fn across(
         &self,
         surface: i32,
@@ -936,7 +884,7 @@ impl Surfaces {
         PlaneShapes::segment_meets_rect(start, end, blocker.area)
     }
 
-    /// The stretches of the straight line from a point to another (x/z) that no blocker stands across at the height of a body so tall with its feet at the first's height — the gaps between walls: each a (start, end) in metres from the first point, in order.
+    /// The gaps between walls, as (start, end) metres from the first point, in order.
     pub fn clear_stretches(
         &self,
         from_point: Vec3,
@@ -947,8 +895,7 @@ impl Surfaces {
         let start = Vec2::new(from_point.x, from_point.z);
         let end = Vec2::new(to_point.x, to_point.z);
 
-        // The stretches are Godot's 32-bit vectors: two walls that meet leave no gap between
-        // them only as those round (Vec2.Held).
+        // Godot's 32-bit vectors: walls that meet leave no gap only as those round (Vec2.Held).
         let length = SimMath::round_to_single(start.distance_to(end));
         let mut covered = Vec::new();
 
@@ -995,9 +942,7 @@ impl Surfaces {
         clear
     }
 
-    /// Whether nothing (a blocker, a standing deck or stair, the hull) hides two points from each
-    /// other under a pose: doorways and companionways are seen through, as are crates and
-    /// railings. The one answer to who sees whom, for the bots and the HUD alike.
+    /// Who sees whom, for bots and HUD alike: doorways, crates and railings are seen through.
     pub fn line_of_sight(&self, from_point: Vec3, to_point: Vec3, pose: &ShipPose) -> bool {
         let start = Vec2::new(from_point.x, from_point.z);
         let end = Vec2::new(to_point.x, to_point.z);
@@ -1009,8 +954,7 @@ impl Surfaces {
             return false;
         }
 
-        // Hidden if any surface along the line hides it: one is enough, met in any order, so
-        // the grid's cells are asked straight, with no list gathered (ADR 0015).
+        // One hider is enough, in any order: no list gathered (ADR 0015).
         let reach = Rect2::new(start, Vec2::ZERO).expand(end);
         let hidden = self.grid.any_along(start, end, low, high, |surface| {
             self.hides(surface, from_point, to_point, reach, pose)
@@ -1018,8 +962,6 @@ impl Surfaces {
         !hidden
     }
 
-    /// Whether a surface, met along the line between two eyes (LineOfSight) whose box (x/z) is
-    /// reach, hides one from the other under a pose.
     fn hides(
         &self,
         surface: i32,
@@ -1067,8 +1009,7 @@ impl Surfaces {
         let first = from_point.lerp(to_point, span.x);
         let last = from_point.lerp(to_point, span.y);
         if self.is_ramp(surface) {
-            // A stair is a solid wedge: hidden where the line runs under its slope — at the
-            // first point, then the last.
+            // A stair is a solid wedge: hidden where the line runs under its slope.
             return [first, last]
                 .into_iter()
                 .any(|at| at.y < self.height_at(surface, at) && at.y > self.bottoms[index]);
@@ -1078,7 +1019,7 @@ impl Surfaces {
             && SimMath::max(first.y, last.y) > self.bottoms[index]
     }
 
-    /// Whether walking straight from a point (the feet) toward another's x/z, stepping up or down at most a step at a time, walks off an edge before a wall stops it.
+    /// Whether walking straight toward `to_point`, a step at a time, walks off an edge.
     pub fn drops(&self, from_point: Vec3, to_point: Vec3, step: f64) -> bool {
         let start = Vec2::new(from_point.x, from_point.z);
         let end = Vec2::new(to_point.x, to_point.z);
@@ -1099,8 +1040,7 @@ impl Surfaces {
         false
     }
 
-    /// Below the water a point is in under the pose: its cell's, or the sea's outside her. A cell
-    /// holding no more than CellMap.Dry is dry, so a point on its floor is not wet by a last bit.
+    /// A cell holding no more than CellMap.Dry is dry: its floor is not wet by a last bit.
     pub fn wet(&self, ship_point: Vec3, pose: &ShipPose) -> bool {
         let height = pose.world_height(ship_point);
 
@@ -1112,13 +1052,12 @@ impl Surfaces {
         pose.wet_at(ship_point, height, pose.cell_at(ship_point))
     }
 
-    /// Whether a surface is under the water at its middle.
+    /// At its middle.
     pub fn flooded(&self, surface: i32, pose: &ShipPose) -> bool {
         self.wet(self.centre(surface), pose)
     }
 
-    /// Whether water stands anywhere on the floor over an area (x/z) under a pose: at its lowest
-    /// corner, read in the cell its middle lies in (a room's area reaches its walls' middles).
+    /// Lowest corner, read in the middle's cell (a room's area reaches its walls' middles).
     pub fn floor_wet(&self, area: Rect2, height: f64, pose: &ShipPose) -> bool {
         let end = area.end();
         let mut lowest = Vec3::new(area.position.x, height, area.position.y);
@@ -1139,7 +1078,7 @@ impl Surfaces {
 
         let middle = area.get_center();
 
-        // Held as Godot's Vector3 holds it: a floor at its cell's own floor lies in that cell, not the one under it.
+        // Held as Godot's Vector3: a floor at its cell's own floor lies in it, not the one under.
         pose.wet_at(
             lowest,
             lowest_world,
@@ -1147,12 +1086,12 @@ impl Surfaces {
         )
     }
 
-    /// How high the middle of a surface stands in the world under a pose.
+    /// At its middle.
     pub fn world_height(&self, surface: i32, pose: &ShipPose) -> f64 {
         pose.world_height(self.centre(surface))
     }
 
-    /// The platform still standing whose middle stands highest in the world under a pose; ties go to the lower number.
+    /// Still standing, by its middle; ties to the lower number.
     pub fn highest_platform(&self, pose: &ShipPose) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
@@ -1174,7 +1113,7 @@ impl Surfaces {
         best
     }
 
-    /// Whether every surface still standing is more than a depth under the sea under a pose, all over: the ship is gone.
+    /// Every surface still standing more than `depth` under the sea, all over: she is gone.
     pub fn sunk(&self, pose: &ShipPose, depth: f64) -> bool {
         for surface in 0..self.count() {
             if self.gone[surface as usize] == 1 {
@@ -1201,9 +1140,7 @@ impl Surfaces {
         true
     }
 
-    /// Where a swimmer at a point, pressing toward a unit vector (x/z), gets out of the sea: up a
-    /// ladder in reach, else over an edge within climbReach of the water onto a surface it can
-    /// stand clear on, under stand_depth of the sea. Never up through a ceiling; null when none.
+    /// Up a ladder in reach, else over an edge within `climb_reach`; never through a ceiling.
     pub fn climb_out(
         &self,
         feet: Vec3,
@@ -1263,9 +1200,7 @@ impl Surfaces {
         self.standing(feet, point + (toward * radius * 3.0), top, pose, rules)
     }
 
-    /// The nearest way out of the sea for a swimmer, within a distance and with no wall across the
-    /// swim, that ClimbOut can take; null when none. `tried`: a distance already searched from
-    /// these feet under this pose and failed, so nothing nearer is looked at again.
+    /// `tried`: a distance already searched in vain from these feet, so nothing nearer is redone.
     pub fn nearest_climb(
         &self,
         feet: Vec3,
@@ -1303,8 +1238,7 @@ impl Surfaces {
             .grid
             .near_shared(box_, f64::NEG_INFINITY, f64::INFINITY);
         for &surface in near.iter() {
-            // A level rectangle stands at its top wherever its nearest point lies: out of reach,
-            // it is passed over before that point is looked for — most of hers are.
+            // A level rectangle out of reach is passed over before its nearest point is sought.
             let index = surface as usize;
             let top = self.tops[index] - water;
             if self.gone[index] == 1
@@ -1324,8 +1258,7 @@ impl Surfaces {
             towards.push((at - point).normalized());
         }
 
-        // Nearest first, ties to the first found, so the first a climb takes is the one: in a
-        // ship awash, most of her decks are edges.
+        // Nearest first, ties to the first found: in a ship awash most of her decks are edges.
         let mut order = Vec::new();
         for (index, edge) in edges.iter().enumerate() {
             let distance = point.distance_to(*edge);
@@ -1352,9 +1285,7 @@ impl Surfaces {
         )
     }
 
-    /// The first of some edges, in order, that is a way out with no wall before it. The way out
-    /// is asked first: over her sunken decks hundreds of edges are none, and the wall across the
-    /// swim to each is the dearer to look for. An edge needs both, so either order finds the same.
+    /// Way out asked before the dearer wall: over sunken decks hundreds of edges are none.
     fn first_way_out<W>(
         edges: impl IntoIterator<Item = usize>,
         mut way_out: impl FnMut(usize) -> Option<W>,
@@ -1365,17 +1296,14 @@ impl Surfaces {
             .find_map(|edge| way_out(edge).filter(|_| !walled(edge)))
     }
 
-    /// The highest of the first `surfaces` surfaces under a point at or below its height, ties to
-    /// the lower number. Crates' lids are numbered last, so stopping short of them skips them all.
-    /// Found down the point's column from its height (LevelColumns), as a scan of it finds it.
+    /// Ties to the lower number; lids are numbered last, so `surfaces` short of them skips them.
     pub fn highest_at_or_below(&self, ship_point: Vec3, surfaces: i32, except_prop: i32) -> i32 {
         let over = Vec2::new(ship_point.x, ship_point.z);
         let Some((cell, last)) = self.grid.column_up_to(over, ship_point.y) else {
             return self.highest_scanned(ship_point, surfaces, except_prop);
         };
 
-        // What the grid would hand of the column is each surface in a band up to `last`: of
-        // the level ones, highest first, the first that holds the point is the highest.
+        // Level ones come highest first: the first that holds the point is the highest.
         let column = self.level_column(cell);
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
@@ -1398,8 +1326,7 @@ impl Surfaces {
             break;
         }
 
-        // A stair, or a blocker a funnel stands on: as high as it is here, a height shared
-        // going to the lower number as a scan in number order leaves it.
+        // Stairs and funnel-borne blockers; a shared height goes to the lower number, as a scan.
         for other in column.others.iter() {
             if !holds(other.surface, other.band) {
                 continue;
@@ -1417,7 +1344,6 @@ impl Surfaces {
             return best;
         }
 
-        // The crates' lids, numbered after her own surfaces (WithLids).
         for prop in self
             .stands
             .near(ship_point.x, ship_point.z, 0.0, except_prop)
@@ -1441,9 +1367,7 @@ impl Surfaces {
         best
     }
 
-    /// HighestAtOrBelow by a scan of what the grid hands for the point, every surface of it
-    /// asked: the answer the search down a column is held to, and its own where the grid
-    /// hands every surface of hers (`scan_over`).
+    /// What the column search is held to, and the answer where the grid hands all (`scan_over`).
     pub fn highest_scanned(&self, ship_point: Vec3, surfaces: i32, except_prop: i32) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
@@ -1473,8 +1397,7 @@ impl Surfaces {
         best
     }
 
-    /// A column of the grid as a landing reads it (LevelColumns), read off her layout the
-    /// first time it is asked: every surface over the cell, by the top it was built to.
+    /// Read off her layout the first time it is asked, by the tops surfaces were built to.
     fn level_column(&self, cell: i32) -> &Column {
         self.levels.column(cell, || {
             let mut levels = Vec::new();
@@ -1495,8 +1418,7 @@ impl Surfaces {
         })
     }
 
-    /// The top a surface was built to and put in the grid by: a stair's higher end, a
-    /// blocker's own whatever funnel has come down on it since.
+    /// A blocker's own, whatever funnel has come down on it since.
     fn built_top(&self, surface: i32) -> f64 {
         if surface >= self.first_top {
             return self.blocker_ref(surface).top;
@@ -1510,14 +1432,13 @@ impl Surfaces {
         self.platforms[surface as usize].height
     }
 
-    /// How many columns of the grid a landing has read (LevelColumns): what a test counts.
+    /// What a test counts.
     #[doc(hidden)]
     pub fn level_columns_read(&self) -> usize {
         self.levels.read()
     }
 
-    /// The railing at an index holding a circle at a point back onto its platform's side (or off
-    /// it, when `off`); None when the circle is clear of its span.
+    /// Pushes onto its platform's side (off it when `off`); None when clear of its span.
     pub fn rail_contact(&self, index: i32, point: Vec2, radius: f64, off: bool) -> Option<Contact> {
         let railing = &self.railings[index as usize];
         let offset = point - railing.from;
@@ -1542,19 +1463,16 @@ impl Surfaces {
         Some(Contact::new(normal, radius - inside, index))
     }
 
-    /// Whether a surface is the top of a round blocker — a funnel, a mast: nothing a swimmer climbs onto.
+    /// A funnel or a mast: nothing a swimmer climbs onto.
     pub fn is_round_top(&self, surface: i32) -> bool {
         self.is_blocker_top(surface) && self.blocker_ref(surface).shape != BlockerShape::Box
     }
 
-    /// The top a blocker of her layout (by its index among the blockers) stands to as the last
-    /// pose honoured has it: a fallen funnel's where it broke off (`FallenFunnels::top_of`),
-    /// any other's its own.
+    /// A fallen funnel's where it broke off (`FallenFunnels::top_of`).
     pub fn blocker_top(&self, blocker: usize) -> f64 {
         self.tops[self.first_top as usize + blocker]
     }
 
-    /// The layout it was made of.
     pub fn layout(&self) -> &Arc<ShipLayout> {
         &self.layout
     }
@@ -1563,13 +1481,11 @@ impl Surfaces {
         self.blocker_ref(surface).clone()
     }
 
-    /// BlockerOf, the layout's own.
     pub(crate) fn blocker_ref(&self, surface: i32) -> &ShipBlocker {
         &self.blockers[(surface - self.first_top) as usize]
     }
 
-    /// A swimmer at a point climbing onto a top to stand at a place (x/z): within a step, shallower
-    /// than stand_depth, nothing holding it back, never wedged by a railing; null when it cannot.
+    /// Shallower than stand_depth, nothing holding it back, never wedged by a railing.
     pub(crate) fn standing(
         &self,
         feet: Vec3,
@@ -1614,7 +1530,7 @@ impl Surfaces {
         Some(Climb::new(at, surface))
     }
 
-    /// A point (x/z, at a climb's top) moved off the railings holding a body that stands there (RailContacts), as they would the tick it stands; Vec3.Inf where one still holds it there by more than body_give.
+    /// As railings would move it the tick it stands; Vec3::INF if one still holds past body_give.
     fn off_railings(&self, mut at: Vec3, rules: &BrawlRules) -> Vec3 {
         let step = rules.step_height;
         for moved in 0..2 {
@@ -1644,7 +1560,7 @@ impl Surfaces {
                     return Vec3::INF;
                 }
 
-                // Held as Godot's Vector3 holds it: moved off a railing, it stands clear of it, not a last digit in.
+                // Held as Godot's Vector3: clear of the railing, not a last digit in.
                 at = Vec3::new(
                     at.x + (contact.normal.x * contact.depth),
                     at.y,
@@ -1657,7 +1573,7 @@ impl Surfaces {
         at
     }
 
-    /// The point of a surface nearest a point (x/z) — on a ramp, moved along it to where it meets the water, when it can.
+    /// On a ramp, moved along it to where it meets the water when it can.
     fn waterline_point(&self, surface: i32, point: Vec2, water: f64) -> Vec2 {
         let area = self.area(surface);
         let at = point.clamp(area.position, area.end());
@@ -1674,7 +1590,6 @@ impl Surfaces {
         )
     }
 
-    /// The first platform at a height whose area holds a point (x/z), or None.
     fn platform_at(&self, point: Vec2, height: f64) -> i32 {
         for (index, platform) in self.platforms.iter().enumerate() {
             if SimMath::is_equal_approx(platform.height, height)
@@ -1687,7 +1602,6 @@ impl Surfaces {
         Self::NONE
     }
 
-    /// The surfaces whose areas reach the cell under a point's x/z, in the bands from a bottom up to a top.
     fn at(&self, ship_point: Vec3, bottom: f64, top: f64) -> Arc<Vec<i32>> {
         self.grid.near_shared(
             Rect2::from_xywh(ship_point.x, ship_point.z, 0.0, 0.0),
@@ -1696,7 +1610,7 @@ impl Surfaces {
         )
     }
 
-    /// The surfaces given and after them, in number order, the lid of every crate standing over a point's x/z but the one excepted; the list itself when there is none, as there mostly is not.
+    /// The list itself when no lid is over the point, as mostly none is.
     fn with_lids(&self, near: Arc<Vec<i32>>, ship_point: Vec3, except_prop: i32) -> Arc<Vec<i32>> {
         let mut found: Option<Vec<i32>> = None;
         for prop in self
@@ -1753,7 +1667,7 @@ impl Surfaces {
             && ship_point.z <= end.y
     }
 
-    /// How low a surface reaches: a deck is a slab at its height, a ramp a solid wedge down to its base, a blocker stands on its bottom.
+    /// A deck is a slab at its height, a ramp a solid wedge down to its base.
     fn underside(&self, surface: i32) -> f64 {
         if surface >= self.first_ramp {
             return self.bottoms[surface as usize];
@@ -1762,18 +1676,16 @@ impl Surfaces {
         self.platforms[surface as usize].height
     }
 
-    /// The middle of a surface, at its height there.
     fn centre(&self, surface: i32) -> Vec3 {
         let middle = self.area(surface).get_center();
         let point = Vec3::new(middle.x, 0.0, middle.y);
 
-        // As Godot's Vector3 holds it: a top's height rounds to the 32-bit float nearest it,
-        // which decides the cell a middle lying on a cell's floor is in (Vec3.Held).
+        // Rounded to f32 as Godot holds it: that decides the cell of a middle on a cell's floor.
         point.with_y(self.height_at(surface, point)).held()
     }
 }
 
-/// The unit normal of the segment from a point to another along a platform's edge that points onto the platform.
+/// The edge's unit normal pointing onto the platform.
 fn onto(platforms: &[ShipPlatform], platform: i32, from: Vec2, to: Vec2) -> Vec2 {
     let mut normal = (to - from).normalized().orthogonal();
     if (platforms[platform as usize].area.get_center() - from).dot(normal) < 0.0 {
@@ -1783,7 +1695,7 @@ fn onto(platforms: &[ShipPlatform], platform: i32, from: Vec2, to: Vec2) -> Vec2
     normal
 }
 
-/// A surface's area: a platform's, a ramp's, a box blocker's, a round one's square.
+/// A round blocker's is its square.
 fn area_of(
     platforms: &[ShipPlatform],
     ramps: &[ShipRamp],
@@ -1809,7 +1721,7 @@ fn area_of(
     platforms[surface as usize].area
 }
 
-/// How low a platform's sides reach: a deck over a lower one is a slab at its height, and a deck over none is the top of the hull, solid all the way down.
+/// A deck over a lower one is a slab; over none, the hull's top, solid all the way down.
 fn platform_bottom(platforms: &[ShipPlatform], platform: i32) -> f64 {
     let deck = &platforms[platform as usize];
     if deck.slab {
@@ -1829,8 +1741,6 @@ fn platform_bottom(platforms: &[ShipPlatform], platform: i32) -> f64 {
 mod tests {
     use super::Surfaces;
 
-    /// A swimmer over her sunken decks asks hundreds of edges that are no way out: a wall is
-    /// looked for only before one that is, and the first with none before it is the answer.
     #[test]
     fn a_wall_is_looked_for_only_before_a_way_out() {
         let ways = [None, None, Some("walled"), None, Some("open"), Some("past")];
@@ -1860,7 +1770,6 @@ mod tests {
         );
     }
 
-    /// With no way out at any edge, no wall is looked for at all.
     #[test]
     fn no_wall_is_looked_for_where_nothing_is_a_way_out() {
         let mut looked = 0;

@@ -1,12 +1,9 @@
-//! A box of the ship that holds its own water and its own air: part of a compartment, an
-//! enclosed room above, or a void nobody walks in. Each room lies in exactly one cell.
-//! Ship-local metres.
+//! A box with its own water and air; each room lies in exactly one cell. Ship-local metres.
 
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::ship_opening::ShipOpening;
 use crate::vec3::Vec3;
 
-/// C# `FloodCell.CellKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CellKind {
     #[default]
@@ -20,10 +17,8 @@ pub enum CellKind {
 }
 
 impl CellKind {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 7;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<CellKind> {
         match value {
             0 => Some(CellKind::Accommodation),
@@ -38,30 +33,27 @@ impl CellKind {
     }
 }
 
-/// A box of the ship that holds its own water and its own air: part of a compartment, an enclosed room above, or a void nobody walks in. Each room lies in exactly one cell. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct FloodCell {
     pub name: String,
-    /// The box's least and greatest corners.
     pub low: Vec3,
     pub high: Vec3,
     pub kind: CellKind,
-    /// The share of the box water can fill once furniture, machinery or cargo take their part; below 0, its kind's (SeaPhysics.Permeability).
+    /// Below 0, its kind's (SeaPhysics.Permeability).
     pub permeability: f64,
-    /// The share of the box inside the hull, where the box pokes outside its curve.
+    /// The share of the box inside the hull's curve.
     pub shape: f64,
-    /// The share of the shift across her its water makes as she heels that counts — its centre's way from the box's middle athwartships: 1 for a box water crosses freely, less where cabins, corridors, casings or machinery break it up across (TiltedBox).
+    /// Share of the heel's water shift that counts: less where cabins break it up (TiltedBox).
     pub sideways: f64,
-    /// The ShipRooms inside it, by name.
+    /// ShipRoom names.
     pub rooms: Vec<String>,
-    /// The area its air leaks out through — rivets, seams, vents — in m².
+    /// m² its air leaks out through: rivets, seams, vents.
     pub leak_area: f64,
-    /// An open well's edges the sea can come over (ShippedWater) — a bulwark's top, a cut in it — each a straight stretch given by its two ends, in pairs; none for a cell the sea comes into only through its openings.
+    /// An open well's edges the sea comes over (ShippedWater), in pairs of ends.
     pub shipping_edges: Vec<Vec3>,
 }
 
 impl Default for FloodCell {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         FloodCell {
             name: String::new(),
@@ -79,10 +71,9 @@ impl Default for FloodCell {
 }
 
 impl FloodCell {
-    /// How many kinds of cell there are.
     pub const KIND_COUNT: i32 = 7;
 
-    /// The space inside the hull it holds, in m³: its box less what pokes outside.
+    /// m³ inside the hull.
     pub fn volume(&self) -> f64 {
         (self.high.x - self.low.x)
             * (self.high.y - self.low.y)
@@ -90,7 +81,6 @@ impl FloodCell {
             * self.shape
     }
 
-    /// Its permeability, its kind's from the sea's constants when it states none.
     pub fn permeability_in(&self, sea: &SeaPhysics) -> f64 {
         if self.permeability >= 0.0 {
             self.permeability
@@ -99,12 +89,11 @@ impl FloodCell {
         }
     }
 
-    /// Godot's duplicate(): another FloodCell of the same numbers, its lists its own.
+    /// Godot's duplicate().
     pub fn copy(&self) -> FloodCell {
         self.clone()
     }
 
-    /// Every reason this cell cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         let name = &self.name;
