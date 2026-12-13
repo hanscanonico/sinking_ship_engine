@@ -1,5 +1,4 @@
-//! TiltedBoxGoldenTests: TiltedBox held to what the Godot game's answers, to the last bit —
-//! the three exact boxes as given, and her cells as the sim loads them.
+//! TiltedBoxGoldenTests: TiltedBox held to the Godot game's answers, to the last bit.
 
 use indexmap::IndexMap;
 

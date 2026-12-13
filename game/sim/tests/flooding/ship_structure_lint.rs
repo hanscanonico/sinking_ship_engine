@@ -1,6 +1,4 @@
-//! ShipStructureLintTests (from the Godot tests/unit/core/test_ship_structure_lint.gd): §5b.2's
-//! structure lint, run over every ship under data/ships/ that has a structure — the shape of
-//! the physics' view of a ship, not any one ship's numbers.
+//! ShipStructureLintTests (Godot test_ship_structure_lint.gd): §5b.2's lint over every structure.
 
 use crate::common::flooding::{self, STRUCTURED};
 use crate::common::sinking;
@@ -9,13 +7,12 @@ use sim::sinking::ship_wall::{ShipWall, WallAxis};
 use sim::sinking::{FloodCell, Hydrostatics, ShipStructure};
 use sim::{ShipLayout, SimMath, Vec3};
 
-/// How far apart two faces or a point and a face may stand and still meet, in metres.
+/// Metres apart two faces may stand and still meet.
 const TOUCH: f64 = 0.01;
 
-/// How much the cells' volume may differ from the sections' (est.).
+/// The cells' volume against the sections', as a share (est.).
 const ENCLOSED: f64 = 0.02;
 
-/// How far past an opening a point is out of its cell.
 const STEP_OUT: f64 = 0.05;
 const ALONG_WALL: f64 = 0.5;
 
@@ -177,9 +174,7 @@ fn every_opening_joins_two_cells_or_a_cell_and_the_outside() {
                 continue;
             }
 
-            // Past the rectangle: the sea outside the hull, away from her middle — a box may
-            // stand out of the hull's curve —, or the sky outside every cell, away from its
-            // cell's middle.
+            // Seaward, away from her middle: a box may stand out of the hull's curve.
             let cell = cells[0];
             let mut middle = (cell.low[across] + cell.high[across]) * 0.5;
             if outside[0] == ShipOpening::SEA {
@@ -254,9 +249,7 @@ fn every_wall_top_is_at_or_under_the_deck_above() {
         let layout = sinking::layout(path);
         let structure = layout.structure.as_ref().expect("her structure");
         for wall in &structure.walls {
-            // The deck above: the lowest one over the wall higher than every floor of the cells
-            // it parts — a cell's own, or the highest of its rooms' under the wall's top where a
-            // floor stands inside it (the trawler's compartments, keel to deck).
+            // A room's floor inside a cell counts (the trawler's compartments, keel to deck).
             let mut floors = f64::NEG_INFINITY;
             for cell_name in &wall.cells {
                 let cell = structure.cell_named(cell_name);
@@ -302,9 +295,7 @@ fn every_wall_top_is_at_or_under_the_deck_above() {
 
 #[test]
 fn every_cell_leaks_its_air() {
-    // A pocket loses its air through its cell's rivets and seams, by construction (est. 10⁻³
-    // m² per 1 000 m³, §5b.1): every cell has a leak, none rounded away to nothing, or a pocket
-    // there would hold its air for ever (SH29).
+    // Est. 10⁻³ m² per 1 000 m³ (§5b.1); with none a pocket holds for ever (SH29).
     for path in STRUCTURED {
         let structure = flooding::structure(path);
         for cell in &structure.cells {
@@ -318,14 +309,12 @@ fn every_cell_leaks_its_air() {
     }
 }
 
-/// Whether a ship point stands inside a cell's box, within a margin of it.
 fn in_box(cell: &FloodCell, point: Vec3, margin: f64) -> bool {
     (0..3).all(|axis| {
         point[axis] >= cell.low[axis] - margin && point[axis] <= cell.high[axis] + margin
     })
 }
 
-/// The cells of a structure whose boxes hold a point.
 fn cells_at(structure: &ShipStructure, point: Vec3) -> Vec<&FloodCell> {
     structure
         .cells
@@ -334,14 +323,12 @@ fn cells_at(structure: &ShipStructure, point: Vec3) -> Vec<&FloodCell> {
         .collect()
 }
 
-/// Whether an opening's rectangle lies within a cell's box.
 fn rect_in(opening: &ShipOpening, cell: &FloodCell) -> bool {
     let half = opening.size * 0.5;
     in_box(cell, opening.centre - half, TOUCH) && in_box(cell, opening.centre + half, TOUCH)
 }
 
-/// Whether a ship point stands inside the hull: inside the outline of the section whose
-/// stretch holds its x.
+/// Inside the outline of the section whose stretch holds its x.
 fn in_hull(structure: &ShipStructure, point: Vec3) -> bool {
     for section in &structure.sections {
         if (point.x - section.x).abs() > section.length * 0.5 {
@@ -367,8 +354,7 @@ fn in_hull(structure: &ShipStructure, point: Vec3) -> bool {
     false
 }
 
-/// The floor of a layout's cell under a height: the highest of its rooms' there, or its
-/// box's bottom.
+/// The highest of its rooms' floors under `under`, or its box's bottom.
 fn floor_of(layout: &ShipLayout, index: i32, under: f64) -> f64 {
     let structure = layout.structure.as_ref().expect("her structure");
     let cell = &structure.cells[index as usize];

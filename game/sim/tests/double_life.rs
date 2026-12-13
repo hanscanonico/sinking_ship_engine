@@ -1,6 +1,4 @@
-//! Double life: the cold meter of a seat that has it fills again once when it runs out in the
-//! sea, whatever its drain rate. An unspent spare counts as a full meter more in the last swim;
-//! going down with a piece of her that is gone, it saves nobody.
+//! Double life: the cold meter fills again once when it runs out in the sea.
 
 use crate::common;
 
@@ -20,8 +18,7 @@ fn bonus_rules(first: f64) -> sim::BonusRules {
     matches::bonus_rules_of(first, 45.0, 0.0, None)
 }
 
-/// So many seats on below_decks' hold with Double life and no bonus to come: seat 0 swimming off
-/// her starboard side with so much of its meter left and a Double life, the others on deck.
+/// Seat 0 swimming with a Double life, the others on deck; no bonus to come.
 fn swimming_with_a_spare(cold: f64, seats: i32) -> MatchSim {
     let mut sim = sims::bonus_sim(Some(bonus_rules(600.0)), seats, None, None);
     for seat in 1..seats {
@@ -56,8 +53,7 @@ fn double_life_fills_the_meter_again_once_and_is_spent() {
     assert!(sims::of(&events, EventKind::DoubleLifeSpent).is_empty());
 }
 
-/// The spare drains at whatever rate the meter does: a ring's in its hands, or the trapped air's
-/// its head is in.
+/// A ring's rate or the trapped air's.
 #[test]
 fn the_spare_drains_at_whatever_rate_the_meter_does() {
     let rules = deck::rules();
@@ -124,12 +120,10 @@ fn the_spare_drains_at_whatever_rate_the_meter_does() {
     );
 }
 
-/// The last swim (MatchVerdict.by_the_cold) goes to the most cold left, an unspent spare counting
-/// as a full meter: a low meter with a Double life outlasts a fuller one without, and tied spares
-/// all go out, placed by the cold each had left.
+/// MatchVerdict.by_the_cold; tied spares all go out, placed by the cold each had left.
 #[test]
 fn an_unspent_spare_counts_as_a_full_meter_more_in_the_last_swim() {
-    // Her sinking over from the first tick: past her plunge, a lone seat left has outlasted her.
+    // Past her plunge from the first tick, a lone seat left has outlasted her.
     let rows = [[0.0, 5.0, 0.0, 0.0]];
     let mut duel = sims::config_over(
         2,
@@ -198,9 +192,7 @@ fn an_unspent_spare_counts_as_a_full_meter_more_in_the_last_swim() {
     );
 }
 
-/// Inside a piece of her on the tick it is gone, a seat goes with her: Double life does not save
-/// it, is not spent, and places it no higher than a seat going down beside it on a meter as full,
-/// without one.
+/// Not spent, and it places the seat no higher than one without.
 #[test]
 fn double_life_does_not_help_a_seat_going_down_with_her() {
     let mut config = MatchConfig::from_rules(&matches::match_rules("default"), 2, 4, "", None);
@@ -249,8 +241,7 @@ fn double_life_does_not_help_a_seat_going_down_with_her() {
     );
 }
 
-/// `make match` tells the bonuses (#310): one coming aboard — its kind's title and its spot — who
-/// took it, and a Double life spent.
+/// #310.
 #[test]
 fn the_transcript_tells_a_bonus_coming_taken_and_spent() {
     let mut sim = sims::bonus_sim(Some(bonus_rules(1.0)), 2, None, None);
@@ -283,7 +274,6 @@ fn the_transcript_tells_a_bonus_coming_taken_and_spent() {
     );
 }
 
-/// Without one, the same swimmer goes out as its meter runs out, as it always has.
 #[test]
 fn a_seat_without_double_life_goes_out_as_its_meter_runs_out() {
     let mut sim = swimming_with_a_spare(Ticks::SECONDS_PER_TICK, 2);

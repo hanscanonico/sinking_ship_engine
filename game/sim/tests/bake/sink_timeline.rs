@@ -1,6 +1,4 @@
-//! SinkTimelineTests: the baked timeline, pure in (ship, scenario, seed); its compaction, its
-//! events each warned before it happens, its bytes read back exactly and its digest moved by any
-//! byte. Bakes alone, no match played.
+//! SinkTimelineTests: the baked timeline, its compaction, events, bytes and digest.
 
 use indexmap::IndexSet;
 use std::sync::Arc;
@@ -15,10 +13,9 @@ use sim::{ExactMath, MatchConfig, SeedStreams, SimMath, SinkScenario};
 
 const SEED: i64 = 1701;
 
-/// How far apart, in physics seconds, the compaction is read between the bake's states.
+/// Physics seconds between readings of the compaction.
 const BETWEEN: f64 = 0.5;
 
-/// The steamer as the sim loads her, her open sea's scenario and the shipped sea.
 struct Steamer {
     structure: Arc<ShipStructure>,
     scenario: SinkScenario,
@@ -34,7 +31,6 @@ impl Steamer {
         }
     }
 
-    /// The bake of an explicit hit, under a sea — the shipped physics unless told.
     fn bake(&self, hit: IcebergHit, sea: Option<SeaPhysics>) -> SinkBake {
         let physics = sea.map_or_else(|| Arc::clone(&self.sea), Arc::new);
         let damage = HitMapper::map_explicit(
@@ -51,7 +47,7 @@ fn config(seed: i64) -> MatchConfig {
     MatchConfig::from_rules(&Arc::new(data::match_rules("default")), seed, 0, "", None)
 }
 
-/// The angle in degrees between two unit quaternions, w x y z.
+/// Unit quaternions, w x y z.
 fn degrees_apart(one: &[f64], other: &[f64]) -> f64 {
     let dot: f64 = (0..4).map(|part| one[part] * other[part]).sum();
     let cos = SimMath::min(dot.abs(), 1.0);
@@ -67,8 +63,7 @@ fn micros(seconds: f64) -> i64 {
     SimMath::round_half_away(seconds * SinkTimeline::PER_SECOND) as i64
 }
 
-/// A timeline read at a second of physics, as SinkSchedule reads it between two kept states:
-/// the sea, every cell's head, her rotation, and every cell's pocket.
+/// As SinkSchedule reads it between two kept states.
 struct Reading {
     sea: f64,
     heads: Vec<f64>,
@@ -114,7 +109,7 @@ fn timeline_is_pure_in_ship_scenario_and_seed() {
         .clone()
         .expect("its timeline");
 
-    // Another stream rolled first, and the bake run a few steps a slice: the same bytes.
+    // Another stream rolled first, and the bake run in slices.
     SeedStreams::derive(SEED, "match").randi();
     let sliced = config(SEED);
     let mut slices = 0;
@@ -179,8 +174,7 @@ fn compaction_stays_within_tolerance() {
     let rotations = bake.rotations();
     let cells = bake.cells() as usize;
     for state in 0..times.len() {
-        // At the microsecond the timeline holds it at: a pocket comes or goes on a kept state's
-        // very second.
+        // At its whole microsecond: a pocket comes or goes on a kept state's very second.
         let at = SimMath::round_half_away(times[state] * SinkTimeline::PER_SECOND)
             / SinkTimeline::PER_SECOND;
         let read = Reading::new(&timeline, at);
@@ -188,7 +182,7 @@ fn compaction_stays_within_tolerance() {
         for cell in 0..cells {
             let off = read.heads[cell] - heads[state * cells + cell];
 
-            // Up her, and in the world, where her height in the sea carries it too.
+            // Up her, and in the world, where her height in the sea counts too.
             worst_level = SimMath::max(
                 SimMath::max(worst_level, off.abs()),
                 (off - read.sea + seas[state]).abs(),
@@ -220,7 +214,7 @@ fn compaction_stays_within_tolerance() {
         "every pocket's pressure within keep_air: {worst_air}"
     );
 
-    // Between the states too, against the uncompacted read the same way: no step.
+    // Between the states too, against the uncompacted.
     let mut seconds = 0.0;
     let mut between_level: f64 = 0.0;
     let mut between_turn: f64 = 0.0;
@@ -271,8 +265,7 @@ fn events_keep_their_exact_times() {
             happened.kind
         );
 
-        // A lurch's warning comes before it; a short falls inside its step, never landed on
-        // (#112).
+        // A lurch's warning comes before it; a short falls inside its step (#112).
         if happened.kind == EventKind::Lurching || happened.kind == EventKind::Shorted {
             continue;
         }
@@ -291,8 +284,7 @@ fn events_keep_their_exact_times() {
 
 #[test]
 fn the_step_lands_on_each_ceiling_it_reaches() {
-    // With the failures stage off: a wall's panel giving way just under a ceiling pours in
-    // faster than LAND_TRIES guesses close on (SH31).
+    // Failures off: a panel giving way under a ceiling pours faster than LAND_TRIES close (SH31).
     let steamer = Steamer::new();
     let mut level = data::sea();
     level.attitude = false;
@@ -300,8 +292,7 @@ fn the_step_lands_on_each_ceiling_it_reaches() {
     let mut bake = steamer.bake(data::hit("fast"), Some(level));
     bake.run(SinkBake::EVERY_STEP);
 
-    // Level, each cell's ceiling stays put: how far its water is from full is read off it — a
-    // full cell's head is the push it passes on.
+    // Level, so room is read off the ceiling: a full cell's head is the push it passes on.
     let cells = bake.cells() as usize;
     let waters = bake.waters();
     let times = bake.times().to_vec();
@@ -356,7 +347,7 @@ fn every_warning_comes_before_its_event() {
                 "warned no later than it happens"
             );
             if happened.kind == EventKind::FunnelFalling {
-                // A funnel's fall, at its creak (SH31): never less than fall_warning ahead.
+                // Warned at its creak, at least fall_warning ahead (SH31).
                 falls += 1;
                 assert!(
                     happened.warned
@@ -379,9 +370,7 @@ fn every_warning_comes_before_its_event() {
 
             lurches += 1;
             if happened.warned > 0.0 {
-                // In the whole microseconds the timeline keeps its seconds in: a warning placed
-                // exactly lurch_warning ahead is ahead by it, whatever the floats' last bit says
-                // of its second less one.
+                // In whole microseconds, as kept: the floats' last bit must not decide it.
                 let ahead = micros(steamer.sea.lurch_warning);
                 assert!(
                     micros(happened.warned) <= micros(happened.seconds) - ahead,
@@ -456,7 +445,7 @@ fn bytes_round_trip_exactly() {
         }
     }
 
-    // A page at a time, as a client takes them: out of order, or not as claimed, refused.
+    // A page at a time, as a client takes them.
     let sections = timeline.sections();
     assert!(sections.len() > 2, "more than one page");
     let mut coming = SinkTimeline::opened(&sections[0]).expect("its header");
@@ -487,8 +476,7 @@ fn hash_changes_with_any_byte() {
     let steamer = Steamer::new();
     let bytes = steamer.bake(data::hit("fast"), None).timeline().to_bytes();
     let digest = SinkTimeline::digest_of_bytes(&bytes);
-    // Each byte flipped and the whole hashed again: the bytes shared out between threads, each
-    // flipping its own copy's byte and back (a sum, the same whatever the threads' order).
+    // A count summed over threads, the same whatever their order.
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let share = bytes.len().div_ceil(threads);
     let same: usize = std::thread::scope(|scope| {
@@ -533,9 +521,7 @@ fn hash_changes_with_any_byte() {
 
 #[test]
 fn her_flooding_is_recorded_as_she_takes_it() {
-    // The second she first holds each fortieth of the most water she holds by the time she goes
-    // — her cells fill on as she goes down, past what sank her: rising, each the first state
-    // that holds that much, the last no later than her going.
+    // The second she first holds each fortieth of the most water she holds by the time she goes.
     let steamer = Steamer::new();
     let mut bake = steamer.bake(data::hit("fast"), None);
     let timeline = bake.timeline();
@@ -586,9 +572,7 @@ fn her_flooding_is_recorded_as_she_takes_it() {
 
 #[test]
 fn its_flows_keep_the_water_each_opening_passed() {
-    // Per opening the stepper sweeps, by name, how fast water passed it on average over each
-    // kept stretch: over the stretches together, what the bake found passing it in every step,
-    // to the hundredth of a m³ a second each stretch is kept to.
+    // Average flows per kept stretch, kept to 0.01 m³/s, sum to the bake's every step.
     let steamer = Steamer::new();
     let mut bake = steamer.bake(data::hit("fast"), None);
     let timeline = bake.timeline();

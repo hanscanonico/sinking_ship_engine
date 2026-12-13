@@ -1,6 +1,4 @@
-//! BotFloorsTests, from the Godot tests/unit/ai/test_bot_floors.gd: bots on a ship that turns
-//! over (§5b.3, D10, SH32): their walk graph is rebuilt from the floors of the frame the match
-//! stands in, and they read the snapshot and the pose in it.
+//! BotFloorsTests (Godot test_bot_floors.gd): bots on a ship that turns over (§5b.3, D10, SH32).
 
 use crate::common;
 
@@ -49,7 +47,7 @@ fn the_walk_graph_is_rebuilt_from_the_floors_of_the_moment() {
         "her port-facing faces make zones"
     );
 
-    // A body on the starboard hull wall of her lower deck is in one of them.
+    // On the starboard hull wall of her lower deck.
     let feet = (Faces::to_frame(Up::Port as i32) * Vec3::new(-8.0, -1.0, 4.7).held()).held();
     let surfaces = walls.borrow().surfaces();
     let surface = surfaces
@@ -65,8 +63,6 @@ fn the_walk_graph_is_rebuilt_from_the_floors_of_the_moment() {
 
 #[test]
 fn bots_play_on_her_side() {
-    // She lies on her starboard side from the first tick: the bots fall onto her faces turned up
-    // and go on reading and pressing in that frame.
     let config = steamer(sims::tilted(0.0, 90.0), 3);
     let mut runner = MatchRunner::new(
         MatchSim::create(&config),
@@ -98,9 +94,7 @@ fn bots_play_on_her_side() {
 
 #[test]
 fn a_bot_reads_crates_still_aboard_off_her_decks() {
-    // A match jumped to a moment she lies on her side has its crates where they were stowed until
-    // its first tick breaks them loose (MatchJump, Hazards): the faces she turns up have no crates,
-    // and the bot reading that snapshot thinks on.
+    // Jumped to, her crates stay stowed until the first tick breaks them loose (MatchJump).
     let config = steamer(sims::tilted(0.0, 90.0), 5);
     let tick = config.countdown_ticks + Ticks::RATE;
     let snapshot = MatchJump::snapshot(&config, tick);
@@ -122,9 +116,7 @@ fn a_bot_reads_crates_still_aboard_off_her_decks() {
 
 #[test]
 fn a_bots_frame_has_the_watertight_doors_its_pose_shows() {
-    // Upside down, each of the steamer's watertight doors stands in the bots' frame as the pose
-    // they read has it (D10), as in the match's own: shut, a walk through its doorway is blocked;
-    // given way, or not yet shut, it is open — every surface keeping its number.
+    // As the pose they read has it (D10), as in the match's own frame.
     let config = steamer(sims::tilted(0.0, 180.0), 1);
     let floors = BotInputSource::floors_of(&config);
     let sim = MatchSim::create(&config);
@@ -187,7 +179,6 @@ fn a_bots_frame_has_the_watertight_doors_its_pose_shows() {
     assert!(doors > 0, "she has watertight doors");
 }
 
-/// A snapshot of a match on the steamer at rest, its railing 0 broken.
 fn seen_with_a_railing_broken(config: &Arc<MatchConfig>) -> Snapshot {
     let mut seen = (*MatchSim::create(config).snapshot()).clone();
     let mut hp = seen["railing_hp"].as_amounts().to_vec();
@@ -202,8 +193,7 @@ fn props_of(seen: &Snapshot) -> Arc<Vec<Arc<Snapshot>>> {
 
 #[test]
 fn bots_work_out_a_snapshots_broken_railings_and_crates_once() {
-    // Every bot reading the same delayed snapshot — or a perceived copy of it, sharing its arrays
-    // (BotView) — stands the floors on the same railings and crates, worked out once (#88).
+    // A perceived copy shares the snapshot's arrays (BotView); #88.
     let config = steamer(sims::calm(), 1);
     let floors = BotInputSource::floors_of(&config);
     let seen = seen_with_a_railing_broken(&config);
@@ -228,7 +218,7 @@ fn bots_work_out_a_snapshots_broken_railings_and_crates_once() {
         "not again for the same snapshot"
     );
 
-    // Shared by every bot, so nothing the floors are stood on changes them.
+    // Shared by every bot: standing the floors on them must not change them.
     let kept = floors.borrow_mut().facts_of(&seen);
     assert_eq!(kept.broken, vec![0], "its broken railings as they were");
     for (index, crate_) in kept.props.iter().enumerate() {
@@ -270,7 +260,7 @@ fn another_snapshot_is_worked_out_afresh() {
     );
     assert_eq!(floors.borrow().facts_worked_out(), 2);
 
-    // The same tick, but another snapshot's arrays: a match restored, or a test's.
+    // The same tick, another snapshot's arrays: a match restored, or a test's.
     let other = MatchSim::create(&config).snapshot();
     assert_eq!(
         other["tick"].as_i32(),
@@ -295,9 +285,7 @@ fn another_snapshot_is_worked_out_afresh() {
 
 #[test]
 fn a_hard_easy_lobby_works_out_each_snapshot_once() {
-    // Four hard and four easy bots, alternating, share one BotFloors (tools/arena.gd's hard-easy
-    // lobby): each tick, in seat order, they read snapshots 4 and 12 ticks old, and every snapshot
-    // any of them reads is worked out once, however long apart its readings fall.
+    // tools/arena.gd's hard-easy lobby: snapshots 4 and 12 ticks old.
     let tiers: Vec<&str> = (0..8)
         .map(|seat| if seat % 2 == 0 { "hard" } else { "easy" })
         .collect();
@@ -306,13 +294,11 @@ fn a_hard_easy_lobby_works_out_each_snapshot_once() {
 
 #[test]
 fn a_lobby_of_every_tier_works_out_each_snapshot_once() {
-    // Two hard, two normal and two easy bots, read in turn: 4, 7 and 12 ticks old.
+    // 4, 7 and 12 ticks old.
     assert_each_snapshot_worked_out_once(&["hard", "normal", "easy", "hard", "normal", "easy"]);
 }
 
-/// Bots of some tiers (Data/bots) on one BotFloors read, every tick, the snapshot their reaction
-/// delay back: each distinct snapshot is worked out once, and every bot reading it is handed the
-/// same facts.
+/// Each bot reads the snapshot its reaction delay back.
 fn assert_each_snapshot_worked_out_once(tiers: &[&str]) {
     let config = steamer(sims::calm(), 1);
     let floors = BotInputSource::floors_of(&config);
@@ -358,8 +344,7 @@ fn assert_each_snapshot_worked_out_once(tiers: &[&str]) {
     );
 }
 
-/// The sim's own (#312): asked to fill no seat, every seat from the first asked taken already,
-/// bots make no floors, nor her decks' Surfaces they would stand on.
+/// #312.
 #[test]
 fn bots_filling_no_seat_make_no_floors() {
     let config = steamer(sims::calm(), 1);

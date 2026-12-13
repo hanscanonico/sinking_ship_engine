@@ -1,6 +1,4 @@
-//! Falling water and air going free hit bodies (Falls): water pouring down a hole knocks a body
-//! off its feet or dunks a swimmer and throws it outward; air venting from a pocket blows
-//! swimmers clear.
+//! Falls: water pouring down a hole, and air venting from a pocket, hit bodies.
 
 use crate::common;
 
@@ -24,7 +22,6 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// A rule's field, and what sets it wrong.
 type Spoiled = (&'static str, fn(&mut BrawlRules));
 
 #[test]
@@ -49,16 +46,14 @@ fn the_rules_reject_negative_pour_and_blast_values() {
     }
 }
 
-/// The flat deck's lower room's ceiling, where the upper room's stairwell opens, in metres over
-/// the deck; and the stairwell's footprint, x then z.
+/// Metres over the deck; WELL is the stairwell's footprint, x then z.
 const CEILING: f64 = 2.5;
 const WELL: Vec2 = Vec2 { x: 1.0, y: 2.0 };
 
 /// The tick the hold's air goes free at.
 const VENTS: i32 = 5;
 
-/// A schedule of the test's own: a calm deck's poses (`base`), each with its cells' water and air
-/// at given world heights, flows through named openings, and with venting the hold's air at VENTS.
+/// A calm deck's poses with water and air at given world heights, and flows.
 struct Falling {
     base: SinkSchedule,
     structure: Arc<ShipStructure>,
@@ -120,9 +115,7 @@ fn opening(
     }
 }
 
-/// The flat deck's structure: a room over the deck, CEILING high, with a room over it whose
-/// stairwell, WELL across, opens in its ceiling at the deck's middle; and a hold under the
-/// deck's after half, a hatch in its top at x = −5; the lower room so high.
+/// A room under one whose stairwell opens at the middle, over a hold hatched at x = −5.
 fn structure(ceiling: f64) -> ShipStructure {
     let mut made = ShipStructure::default();
     made.cells = vec![
@@ -161,9 +154,7 @@ fn structure(ceiling: f64) -> ShipStructure {
     made
 }
 
-/// A match of so many seats on the flat deck whose rooms' water stands so deep over their
-/// floors (room, upper, hold), so many m³ a second pouring down the stairwell a ceiling over
-/// the deck — and, with vents, the hold's air going free at VENTS.
+/// `depths` over the floors of (room, upper, hold); `flow` in m³/s down the stairwell.
 fn falls_sim(seats: i32, depths: Vec3, flow: f64, vents: bool, ceiling: f64) -> MatchSim {
     let mut layout = deck::layout("flat_deck");
     let built = Arc::new(structure(ceiling));
@@ -215,7 +206,6 @@ fn falls_sim(seats: i32, depths: Vec3, flow: f64, vents: bool, ceiling: f64) -> 
     MatchSim::create(&Arc::new(config))
 }
 
-/// Every seat of so many pressing nothing.
 fn idle(seats: i32) -> IndexMap<i32, InputFrame> {
     let mut frames = IndexMap::new();
     for seat in 0..seats {
@@ -286,7 +276,7 @@ fn a_pour_under_the_topple_staggers_no_one() {
 
 #[test]
 fn a_body_knocked_down_in_water_deep_enough_to_swim_goes_into_it() {
-    // Half a metre: wadeable on its feet, but too deep to stand back up in (stand_depth).
+    // Wadeable on its feet, but too deep to stand back up in (stand_depth).
     let mut sim = falls_sim(1, Vec3::new(0.5, 1.0, 0.0), 1.0, false, CEILING);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     let events = sims::step(&mut sim, Some(&idle(1)), 1);
@@ -304,7 +294,6 @@ fn a_body_knocked_down_in_water_deep_enough_to_swim_goes_into_it() {
 
 #[test]
 fn a_swimmer_under_a_pour_is_dunked_and_thrown_outward() {
-    // Water 2.4 m deep under a stairwell 4.5 m over the deck: a swimmer rests afloat in it.
     let mut poured = falls_sim(1, Vec3::new(2.4, 1.0, 0.0), 1.0, false, 4.5);
     let mut still = falls_sim(1, Vec3::new(2.4, 1.0, 0.0), 0.0, false, 4.5);
     for sim in [&mut poured, &mut still] {
@@ -328,8 +317,7 @@ fn a_swimmer_under_a_pour_is_dunked_and_thrown_outward() {
 
 #[test]
 fn a_swimmer_by_a_pocket_s_way_out_is_blown_clear_as_its_air_goes_free() {
-    // The room's water 2.4 m deep over the hold, the hold's 5.5 m deep under its 0.5 m of air:
-    // by the hatch, a swimmer diving; one 5 m off; one in the hold, under the hatch.
+    // By the hatch, a swimmer diving; one 5 m off; one in the hold, under the hatch.
     let mut blown = falls_sim(3, Vec3::new(2.4, 0.0, 5.5), 0.0, true, CEILING);
     let mut still = falls_sim(3, Vec3::new(2.4, 0.0, 5.5), 0.0, false, CEILING);
     let places = [

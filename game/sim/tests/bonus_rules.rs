@@ -1,6 +1,4 @@
-//! Bonus kinds and bonus rules are data (data/bonuses/, data/rules/bonuses.json), checked with the
-//! match (MatchConfig::problems). A file read twice is two objects here, so rules are compared by
-//! their numbers (`MatchConfig::describe`).
+//! A file read twice is two objects here, so rules are compared by `MatchConfig::describe`.
 
 use crate::common;
 
@@ -15,7 +13,7 @@ use sim::match_config::MatchConfig;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// How far apart, in RGB, any two kinds' marks stand: far enough to read apart in a fight.
+/// In RGB: far enough to read apart in a fight.
 const MARKS_APART: f64 = 0.3;
 
 fn loaded() -> BonusRules {
@@ -27,12 +25,10 @@ fn loaded() -> BonusRules {
     .unwrap_or_else(|error| panic!("{error}"))
 }
 
-/// The default match on seed 1701.
 fn default_config() -> MatchConfig {
     MatchConfig::from_rules(&matches::match_rules("default"), 1701, 0, "", None)
 }
 
-/// Whether a match plays its bonus rules as one kind of bonus.
 fn plays(config: &mut MatchConfig, kinds: Vec<Arc<BonusKind>>) -> bool {
     config.bonus_rules = Some(Arc::new(matches::bonus_rules_of(
         1.0,
@@ -142,8 +138,7 @@ fn each_kind_gives_its_own_edge_and_leaves_the_rest_as_it_is() {
     );
 }
 
-/// Every copy adds the whole of what one gives (ADR 0104): a kind plays when one of it does and
-/// every rule it sets moves away from the brawl rules' one way only, so any number stays playable.
+/// Copies stack whole (ADR 0104), so every rule a kind sets may move one way only.
 #[test]
 fn a_kind_is_checked_as_any_number_of_it_a_seat_takes() {
     let mut config = default_config();
@@ -253,8 +248,7 @@ fn a_match_is_checked_for_its_bonus_rules_and_kinds() {
     );
 }
 
-/// No speed a kind gives is bounded (ADR 0104, Q14): a jump or a ladder as fast as anything the
-/// rules move plays; bodies thrown that fast are met in fine steps (ADR 0110).
+/// ADR 0104, Q14: bodies thrown that fast are met in fine steps (ADR 0110).
 #[test]
 fn a_kind_may_give_a_speed_past_the_fastest_the_rules_move_anything() {
     let mut config = default_config();
@@ -276,8 +270,7 @@ fn a_kind_may_give_a_speed_past_the_fastest_the_rules_move_anything() {
     }
 }
 
-/// A kind's slopes rise from the brawl rules' — the grip angle no faster than the stand limit,
-/// both clamped at any face for a stack (SeatRules) — past the brace's hold if they will.
+/// Both clamped at any face for a stack (SeatRules), past the brace's hold if they will.
 #[test]
 fn a_kinds_slopes_rise_from_the_brawl_rules_grip_no_faster_than_its_stand() {
     let mut config = default_config();
@@ -285,7 +278,7 @@ fn a_kinds_slopes_rise_from_the_brawl_rules_grip_no_faster_than_its_stand() {
     let hold = rules.brace_holds_to;
     let (grip, stand) = (rules.grip_angle_deg, rules.stand_limit_deg);
 
-    // A grip angle, a stand limit, and whether a kind giving them plays.
+    // (grip angle, stand limit, plays)
     let cases = [
         (22.0, 45.0, true),
         (grip + 10.0, stand + 10.0, true),
@@ -337,8 +330,7 @@ fn a_kind_answers_only_for_the_slopes_it_sets() {
     let hold = steep.brace_holds_to;
     config.rules = Arc::new(steep);
 
-    // A grip angle, a stand limit, and whether a kind giving them plays: a grip angle rising
-    // with no stand limit would pass the stand limit at some count.
+    // A grip angle rising with no stand limit would pass the stand limit at some count.
     for (grip, stand, expected) in [
         (0.0, 0.0, true),
         (22.0, 0.0, false),

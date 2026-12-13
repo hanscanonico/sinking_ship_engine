@@ -1,6 +1,4 @@
-//! Bodies push bodies: their circles separate, a body running into another hands over part of its
-//! speed (body_restitution), and a staggered body at body_impact_speed or more bowls over one on
-//! its feet, credited to whatever sent the first (Godot's test_bodies.gd).
+//! Bodies push bodies (Godot's test_bodies.gd).
 
 use crate::common;
 
@@ -41,8 +39,7 @@ fn the_rules_part_bodies_between_sticking_and_bouncing() {
     );
 }
 
-/// A seat at a point sliding toward the bow at a speed, staggered — as a shove sends a body once
-/// its hit-stop is over.
+/// Staggered, as a shove sends a body once its hit-stop is over.
 fn sliding(sim: &mut MatchSim, seat: i32, pos: Vec3, speed: f64) {
     sims::place(sim, seat, pos, 0.0);
     let player = &mut sim.state.seats[seat as usize];
@@ -189,8 +186,7 @@ fn a_walker_running_into_a_staggered_body_is_only_stopped_by_it() {
     let rules = rules();
     let mut sim = sims::sim(2, None, None);
 
-    // Seat 1 still staggered where it came to rest — from a fall, say — and seat 0 walking into it
-    // at full speed, faster than a bowling.
+    // Seat 1 staggered at rest, seat 0 walking into it faster than a bowling.
     let rest = Vec3::new(-3.0 + (rules.body_radius * 2.0) + 0.3, 0.0, 0.0).held();
     sims::place(&mut sim, 1, rest, 0.0);
     sim.state.seats[1].stagger_ticks = Ticks::from_seconds(rules.stagger);

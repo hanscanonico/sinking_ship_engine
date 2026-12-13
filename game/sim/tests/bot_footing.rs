@@ -1,5 +1,4 @@
-//! BotFootingTests: what a bot's footing finds round it: water, open edges and the trench
-//! between two decks, looked for at the edge margin and further out.
+//! BotFootingTests.
 
 use crate::common;
 
@@ -19,7 +18,6 @@ fn bot() -> BotProfile {
         .expect("normal")
 }
 
-/// Platforms of a layout at a freeboard, over these areas and heights.
 fn decks(areas: &[(Rect2, f64)]) -> ShipLayout {
     let mut layout = ShipLayout {
         freeboard: 3.0,
@@ -36,8 +34,7 @@ fn decks(areas: &[(Rect2, f64)]) -> ShipLayout {
     layout
 }
 
-/// Two decks 20 × 6 m at one height, 0.5 m apart across x = 0…0.5: a trench, with floor
-/// beyond it.
+/// A trench 0.5 m wide, with floor beyond it.
 fn trenched() -> ShipLayout {
     decks(&[
         (Rect2::from_xywh(-20.0, -3.0, 20.0, 6.0), 0.0),
@@ -45,7 +42,6 @@ fn trenched() -> ShipLayout {
     ])
 }
 
-/// A deck 20 × 10 m at the main deck and a well 2 × 2 m 4 m under it.
 fn welled() -> ShipLayout {
     decks(&[
         (Rect2::from_xywh(-10.0, -5.0, 20.0, 10.0), 0.0),
@@ -53,7 +49,6 @@ fn welled() -> ShipLayout {
     ])
 }
 
-/// A layout's Surfaces and its walk graph.
 fn graph_of(layout: ShipLayout) -> (Shared<Surfaces>, Shared<WalkGraph>) {
     let layout = Arc::new(layout);
     let surfaces = Shared::new(deck::surfaces(&layout));
@@ -91,8 +86,7 @@ fn calm(freeboard: f64) -> Arc<ShipPose> {
     schedule(sims::calm(), freeboard).pose_at(0)
 }
 
-/// The share of her deck area under water under a pose, platform by platform, with nothing
-/// cached: what WalkGraph.FloodedShare must answer.
+/// Uncached: what WalkGraph.FloodedShare must answer.
 fn share(graph: &Shared<WalkGraph>, surfaces: &Shared<Surfaces>, pose: &ShipPose) -> f64 {
     let mut flooded = 0.0;
     let mut whole = 0.0;
@@ -150,8 +144,7 @@ fn the_look_further_out_finds_a_trench_with_floor_beyond_it() {
     );
 }
 
-/// A small platform flooded floods little of her: the share under water is of her deck area,
-/// not of her platforms.
+/// The share is of her deck area, not of her platforms.
 #[test]
 fn the_share_flooded_is_of_her_deck_area() {
     let (surfaces, graph) = graph_of(welled());
@@ -162,8 +155,7 @@ fn the_share_flooded_is_of_her_deck_area() {
     assert!((flooded - (4.0 / 204.0)).abs() <= 1e-6, "the well's area");
 }
 
-/// The share is worked out once per pose and shared by every footing on the graph: the cached
-/// answer is the loop's, and a new pose is worked out afresh, never the last one's.
+/// Worked out once per pose for every footing; a new pose afresh, never the last one's.
 #[test]
 fn the_share_flooded_is_worked_out_again_for_a_new_pose() {
     let (surfaces, graph) = graph_of(welled());
@@ -195,8 +187,7 @@ fn the_share_flooded_is_worked_out_again_for_a_new_pose() {
     );
 }
 
-/// A deck in two pieces side by side, the railing along the outer one's edge: a walk from the
-/// inner one out to the side meets that railing, not a drop (#148).
+/// #148.
 #[test]
 fn a_railing_on_the_next_piece_of_deck_stops_the_walk_to_the_edge() {
     let mut layout = decks(&[
@@ -223,8 +214,7 @@ fn a_railing_on_the_next_piece_of_deck_stops_the_walk_to_the_edge() {
     );
 }
 
-/// A bot with Sure footing still gets uphill of its target before it shoves, on a deck listing
-/// past the brawl rules' grip angle and under its own (#341).
+/// Listing past the rules' grip angle but under Sure footing's (#341).
 #[test]
 fn a_sure_footed_bot_gets_uphill_of_its_target_past_the_brawl_rules_grip() {
     let layout = deck::layout("flat_deck");
@@ -260,9 +250,7 @@ fn a_sure_footed_bot_gets_uphill_of_its_target_past_the_brawl_rules_grip() {
     }
 }
 
-/// A bot standing in water grips the deck less, as a body does (#620): on a deck listing under
-/// the grip angle it finds the deck pulling it where the sea stands 0.1 m deep over its floor,
-/// and holding it where the floor is dry.
+/// As a body does (#620).
 #[test]
 fn a_bot_standing_in_water_finds_the_deck_pulling_it() {
     let layout = sims::low_deck(0.4);

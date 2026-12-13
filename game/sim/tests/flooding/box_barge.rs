@@ -1,6 +1,4 @@
-//! Box barges for the physics' textbook checks: sections, weight at a stated height, cells as
-//! boxes, holes to the sea. Ship-local metres, x to the bow, z to starboard, y up, the sea at 0;
-//! every vector held as 32-bit floats, so a barge is Godot's numbers.
+//! Box barges for textbook checks: x to the bow, z to starboard, sea at 0, vectors held as f32.
 
 #![allow(dead_code, reason = "each test takes its own part of what they share")]
 
@@ -15,12 +13,12 @@ pub struct BoxBarge {
     pub beam: f64,
     pub depth: f64,
     pub draught: f64,
-    /// Her centre of mass over her keel, and along her from amidships.
+    /// Over her keel; centre_x from amidships.
     pub centre_height: f64,
     pub centre_x: f64,
-    /// Her sections, each this long at most.
+    /// At most.
     pub section_length: f64,
-    /// How her mass turns (est., the steamer's).
+    /// Est., the steamer's.
     pub roll_radius: f64,
     pub pitch_radius: f64,
     pub cells: Vec<FloodCell>,
@@ -52,8 +50,7 @@ impl BoxBarge {
         -self.draught
     }
 
-    /// A cell from low to high, all of it water's to fill.
-    /// C# defaults: permeability = 1.0.
+    /// C# defaults permeability to 1.0.
     pub fn cell(&mut self, name: &str, low: Vec3, high: Vec3, permeability: f64) -> &mut FloodCell {
         self.cells.push(FloodCell {
             name: name.to_string(),
@@ -65,7 +62,7 @@ impl BoxBarge {
         self.cells.last_mut().expect("the cell just made")
     }
 
-    /// A hole of area m² from a cell to the sea, in her side or her bottom at centre.
+    /// `area` in m².
     pub fn hole(&mut self, cell: &str, centre: Vec3, area: f64, in_bottom: bool) {
         let side = area.sqrt();
         let size = if in_bottom {
@@ -84,7 +81,7 @@ impl BoxBarge {
         });
     }
 
-    /// A vent of area m² from a cell to the sky, a square in its ceiling at centre.
+    /// A square in its ceiling, `area` in m².
     pub fn vent(&mut self, cell: &str, centre: Vec3, area: f64) {
         let side = area.sqrt();
         self.openings.push(ShipOpening {
@@ -98,7 +95,6 @@ impl BoxBarge {
         });
     }
 
-    /// A lifeboat on a side, useless past limit_deg of list.
     pub fn lifeboat(&mut self, side: i32, limit_deg: f64) {
         self.fittings.push(ShipFitting {
             name: format!("lifeboat_{side}"),
@@ -108,7 +104,7 @@ impl BoxBarge {
         });
     }
 
-    /// Her structure, floating level at her draught.
+    /// Floating level at her draught.
     pub fn structure(&self) -> ShipStructure {
         let mut made = ShipStructure::default();
         let count = SimMath::ceil_to_int((self.length / self.section_length) - 1e-9);
@@ -151,25 +147,23 @@ impl BoxBarge {
         made
     }
 
-    /// How deep her keel stands under the sea at x in a state, square to her keel: her draught
-    /// there.
+    /// Square to her keel.
     pub fn draught_at(rotation: &[f64], sea: f64, x: f64, keel_y: f64) -> f64 {
         ((sea - (rotation[3] * x)) / rotation[4]) - keel_y
     }
 
-    /// Her list in a rotation, in degrees, starboard down: read off the rotation, as the HUD
-    /// reads it.
+    /// Degrees, starboard down, read off the rotation as the HUD reads it.
     pub fn heel_deg(rotation: &[f64]) -> f64 {
         ExactMath::atan2(rotation[7], rotation[8]) * 180.0 / SimMath::PI
     }
 
-    /// Her trim in a rotation, in degrees, bow down.
+    /// Degrees, bow down.
     pub fn trim_deg(rotation: &[f64]) -> f64 {
         ExactMath::atan2(-rotation[3], rotation[0]) * 180.0 / SimMath::PI
     }
 }
 
-/// A vector as Godot's Vector2 holds it: each component the nearest 32-bit float.
+/// As Godot's Vector2 holds it, in f32.
 pub fn held2(value: Vec2) -> Vec2 {
     Vec2::new(
         SimMath::round_to_single(value.x),
@@ -177,7 +171,6 @@ pub fn held2(value: Vec2) -> Vec2 {
     )
 }
 
-/// A vector as Godot's Vector3 holds it: each component the nearest 32-bit float.
 pub fn held3(value: Vec3) -> Vec3 {
     Vec3::new(
         SimMath::round_to_single(value.x),

@@ -1,4 +1,4 @@
-//! EliminationTests, from the Godot tests/unit/core/test_elimination.gd, test for test.
+//! EliminationTests (Godot test_elimination.gd), test for test.
 
 use crate::common;
 
@@ -16,7 +16,6 @@ fn overboard(sim: &mut MatchSim, seat: i32, x: f64) {
     sims::place(sim, seat, Vec3::new(x, 0.0, OVERBOARD_Z), 0.0);
 }
 
-/// Steps until a seat is out; returns every exit and verdict on the way.
 fn until_out(sim: &mut MatchSim, seat: usize) -> Vec<SimEvent> {
     let mut events = Vec::new();
     for _ in 0..sims::to_the_cold() {
@@ -30,7 +29,6 @@ fn until_out(sim: &mut MatchSim, seat: usize) -> Vec<SimEvent> {
     events
 }
 
-/// Events without the falls: the seats out and the verdict.
 fn exits(events: Vec<SimEvent>) -> Vec<SimEvent> {
     events
         .into_iter()
@@ -94,8 +92,7 @@ fn standing_as_the_deck_floods_ends_in_the_cold() {
     );
 }
 
-/// The last one dry wins the tick it is left alone (ADR 0107), placed first then; play goes on
-/// until her sinking is over, and tells no more of the match.
+/// ADR 0107: play goes on until her sinking is over.
 #[test]
 fn last_one_dry_wins_as_it_is_left_alone() {
     let mut sim = sims::sim(3, None, None);
@@ -150,9 +147,7 @@ fn same_tick_exits_share_a_place() {
 
 #[test]
 fn shove_credit_outlasts_the_stagger() {
-    // Seat 0 shoves seat 1 toward the starboard edge, through the railing's gap, from far enough
-    // that the stagger ends on the deck and the leftover slide carries it over: still seat 0's
-    // kill.
+    // From far enough that the stagger ends on deck and the leftover slide carries it over.
     let mut sim = sims::sim(2, None, None);
     let gap = sims::rail_gap(deck::layout("flat_deck").platforms[0].area.end().y);
     sims::place(&mut sim, 0, Vec3::new(gap.x, 0.0, 0.2), 90.0);
@@ -205,8 +200,7 @@ fn everyone_out_together_is_a_draw() {
     assert_eq!(last.seat, -1);
 }
 
-/// Seats all swimming in a sea that has closed over the flat deck, with so much cold left on their
-/// meters.
+/// All swimming in a sea closed over the flat deck.
 fn after_the_plunge(colds: &[f64]) -> MatchSim {
     let sunk = sinking::scenario_of(&[[0.0, 5.0, 0.0, 0.0]], 0.0);
     let mut sim = sims::sim_over(colds.len() as i32, sunk, None);
@@ -259,8 +253,6 @@ fn plunge_ties_rank_by_cold_left() {
 fn out_credit_goes_to_last_shover_within_window() {
     let rules = deck::rules();
 
-    // Shoved through the railing's gap, the target swims until the cold takes it: the shove put
-    // it there, so the shover is credited.
     let mut sim = sims::sim(3, None, None);
     let gap = sims::rail_gap(deck::layout("flat_deck").platforms[0].area.end().y);
     sims::place(&mut sim, 0, Vec3::new(gap.x, 0.0, 2.6), 90.0);
@@ -275,8 +267,7 @@ fn out_credit_goes_to_last_shover_within_window() {
         "credited through the swim"
     );
 
-    // Falling overboard, sent by seat 1's shove: credited when it landed less than credit_window
-    // before the fall in, not otherwise.
+    // Credited only when the shove landed less than credit_window before the fall in.
     for landed_at in [0, -Ticks::from_seconds(rules.credit_window)] {
         let mut falling = sims::sim(2, None, None);
         sims::place(&mut falling, 1, Vec3::new(-10.0, 0.0, 0.0), 0.0);
@@ -295,8 +286,7 @@ fn out_credit_goes_to_last_shover_within_window() {
     }
 }
 
-/// Seats out on one tick with as much cold left: the drier places higher, and alone at the top it
-/// has won, out as it is (#856).
+/// Alone at the top it has won, out as it is (#856).
 #[test]
 fn a_tie_on_the_cold_goes_to_the_drier_seat() {
     let mut sim = after_the_plunge(&[2.5, 1.0, 2.5]);
@@ -316,7 +306,6 @@ fn a_tie_on_the_cold_goes_to_the_drier_seat() {
     assert_eq!(again.state.winner(), 2, "the snapshot keeps it");
 }
 
-/// As dry as each other too: the one that landed more shoves.
 #[test]
 fn a_tie_on_the_cold_and_the_swim_goes_to_the_shoves() {
     let mut sim = after_the_plunge(&[2.5, 2.5]);
@@ -327,7 +316,6 @@ fn a_tie_on_the_cold_and_the_swim_goes_to_the_shoves() {
     assert_eq!(sim.state.winner(), 0);
 }
 
-/// A seat's swum ticks are counted as the match goes.
 #[test]
 fn swum_ticks_are_counted() {
     let mut sim = sims::sim(2, None, None);

@@ -1,6 +1,4 @@
-//! Crates afloat: as she heels her water carries a floating crate to her low side, into her rails
-//! or over an open edge; a shove sends one farther, a body may stand on its lid, and all of it is
-//! in the snapshot.
+//! Crates afloat: her water carries one to her low side as she heels.
 
 use crate::common;
 
@@ -32,7 +30,7 @@ const SHOVE: i32 = InputFrame::SHOVE;
 /// Clear of the flat deck's railing gaps on either side.
 const RAILED_X: f64 = -8.0;
 
-/// Where she turns about: her centre of mass, under her deck, as a ship's is.
+/// Where she turns about: her centre of mass, under her deck.
 const UNDER_DECK: f64 = -3.0;
 
 fn rules() -> BrawlRules {
@@ -51,7 +49,7 @@ fn idle() -> InputFrame {
     sims::frame(0, Vec2::ZERO, 0, f64::NAN)
 }
 
-/// The sea from the flat deck's edge rising so many metres over it in some seconds, then held.
+/// Then held.
 fn rising(metres: f64, seconds: f64) -> SinkScenario {
     let edge = flat_deck().freeboard;
     sims::scenario_of(
@@ -60,18 +58,17 @@ fn rising(metres: f64, seconds: f64) -> SinkScenario {
     )
 }
 
-/// The water over a point as a sim's last step had it.
+/// As the last step had it.
 fn water(sim: &MatchSim, point: Vec3) -> f64 {
     sim.schedule.pose_at(sim.state.tick - 1).water_height(point)
 }
 
-/// The flat deck carrying one crate at a point (no roof: no test here gives one).
+/// No roof: no test here gives one.
 fn roofed(at: Vec3) -> ShipLayout {
     deck::crated(vec![deck::crate_at(at)], None)
 }
 
-/// Steps a sim a tick at a time, up to so many, until its crate 0 is in a state; the events of
-/// every tick stepped.
+/// Until crate 0 is in `body`, at most `ticks`.
 fn until(sim: &mut MatchSim, body: PropBody, ticks: i32) -> Vec<SimEvent> {
     let mut events = Vec::new();
     for _ in 0..ticks {
@@ -84,8 +81,7 @@ fn until(sim: &mut MatchSim, body: PropBody, ticks: i32) -> Vec<SimEvent> {
     events
 }
 
-/// Rebuilds a sim from snapshots at a start and steps it up to a second on, fed no frames;
-/// fails the test when it leaves the recorded snapshots.
+/// Rebuilt from a snapshot, a second on it must keep to the recorded ones.
 fn continues(snapshots: &[Arc<Snapshot>], start: usize, config: &Arc<MatchConfig>) {
     let mut resumed = MatchSim::from_snapshot(&snapshots[start], config);
     let last = (Ticks::RATE as usize).min(snapshots.len() - 1 - start);
@@ -99,9 +95,7 @@ fn continues(snapshots: &[Arc<Snapshot>], start: usize, config: &Arc<MatchConfig
     }
 }
 
-/// The sea so many metres over the flat deck from the start, held, while she heels from level
-/// to a heel and trims to a trim between two seconds about a point pivot_y metres over her deck
-/// — under it, her centre of mass, unless given: test data.
+/// About a pivot `pivot_y` over her deck: test data.
 fn heeling(
     metres: f64,
     heel_deg: f64,
@@ -123,8 +117,7 @@ fn heeling(
     made
 }
 
-/// The flat deck carrying one crate at a point, the water so many metres over it and her
-/// heeling 5° to starboard over a second from one second in, about pivot_y over her deck.
+/// Heeling 5° to starboard over a second from one second in.
 fn drifting(at: Vec3, metres: f64, pivot_y: f64) -> MatchSim {
     let mut sim = sims::sim(
         1,
@@ -176,8 +169,7 @@ fn a_floating_crate_drifts_to_the_low_side_as_she_heels_and_the_railing_holds_it
 
 #[test]
 fn a_floating_crate_goes_downhill_whatever_its_height_against_her_turn() {
-    // Over her centre of mass, as on an open deck, and under where she turns, as in a hold:
-    // either way her water carries it down her heel and her trim.
+    // Over her centre of mass (an open deck) and under it (a hold).
     let start = Vec3::ZERO;
     for pivot_y in [UNDER_DECK, 12.0] {
         let scenario = heeling(0.6, 5.0, 1.0, 2.0, pivot_y, 3.0);
@@ -200,7 +192,6 @@ fn a_floating_crate_goes_downhill_whatever_its_height_against_her_turn() {
 
 #[test]
 fn a_floating_crate_holds_its_place_on_an_even_keel() {
-    // Level the whole time while the sea rises over her deck: nothing runs anywhere.
     let sea = flat_deck().freeboard;
     let mut scenario = sims::scenario_of(&[[0.0, sea, 0.0, 0.0], [3.0, sea + 0.8, 0.0, 0.0]], 0.0);
     scenario.pivot = Vec3::new(0.0, UNDER_DECK, 0.0);
@@ -266,8 +257,7 @@ fn a_shove_sends_a_floating_crate_farther_than_a_standing_one() {
     let rules = rules();
     let crate_def = steamer_crate();
 
-    // A quay 0.5 m over the deck aft of x -0.6, as a floating crate's walker had: the shover
-    // stands on it, the crate on the deck — dry, or afloat in 0.6 m of sea.
+    // The shover on a quay 0.5 m up, the crate on the deck, dry or afloat in 0.6 m of sea.
     let mut went = Vec::new();
     for scenario in [sinking::calm(), rising(0.6, 1.0)] {
         let mut layout = roofed(Vec3::ZERO);

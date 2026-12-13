@@ -1,6 +1,4 @@
-//! BotReckoningTests: where a bot reckons its body stands now, from where its view last saw it
-//! and the walks it has sent since (BotReckoning): stepped as the sim steps a body, a railing
-//! holds the reckoned body as it holds the body (#557, #589).
+//! BotReckoningTests: a railing holds the reckoned body as it holds the body (#557, #589).
 
 use crate::common;
 
@@ -22,7 +20,7 @@ fn by_the_manhole() -> Vec3 {
 
 const RAILING_1242_X: f64 = 57.66;
 
-/// The steamer's hatch stair: its head, and its side.
+/// The steamer's hatch stair.
 const HATCH_HEAD: f64 = -12.85;
 const HATCH_SIDE: f64 = 0.55;
 const SEEN_TICK: i32 = 300;
@@ -49,7 +47,7 @@ fn under(graph: &Shared<WalkGraph>, at: Vec3) -> i32 {
     on
 }
 
-/// A reckoning standing on a graph's floors, having sent a walk every tick from SeenTick on.
+/// Having sent `walk` every tick from SEEN_TICK on.
 fn reckoning(graph: &Shared<WalkGraph>, walk: Vec2) -> BotReckoning {
     let rules = Arc::new(deck::rules());
     let profile = bot();
@@ -77,7 +75,6 @@ fn reckoning(graph: &Shared<WalkGraph>, walk: Vec2) -> BotReckoning {
     reckoning
 }
 
-/// A seat as a view saw it: at a point on a surface, at rest, on its feet.
 fn seen(pos: Vec3, surface: i32) -> Snapshot {
     let mut me = IndexMap::new();
     me.insert("pos".to_string(), SnapValue::Vec3(pos));
@@ -108,8 +105,7 @@ fn a_walk_into_the_railing_of_the_floor_beside_it_is_not_carried() {
     for walk in [Vec2::LEFT, Vec2::new(-1.0, 0.2).normalized()] {
         let reckoning = reckoning(&graph, walk);
 
-        // Stepped as the sim steps its body: into the strip, and pushed back out of the
-        // railing once its middle is over the strip, never past it (#557).
+        // Pushed back out once its middle is over the strip, never past the railing (#557).
         let stepped = reckoning.by_steps(&me, SEEN_TICK, by_the_manhole());
         assert!(
             stepped.x > RAILING_1242_X,
@@ -120,7 +116,7 @@ fn a_walk_into_the_railing_of_the_floor_beside_it_is_not_carried() {
             "{walk}: stepped, still on the tank top"
         );
 
-        // Walked at full pace, held the same way (#589).
+        // #589.
         let walked = reckoning.by_walks(&me, SEEN_TICK, by_the_manhole());
         assert!(
             walked.x > RAILING_1242_X,
@@ -129,7 +125,6 @@ fn a_walk_into_the_railing_of_the_floor_beside_it_is_not_carried() {
         assert_eq!(walked.y, TANK_TOP, "{walk}: walked, still on the tank top");
     }
 
-    // Pressing away from the railing, nothing stands across the walk.
     let away = reckoning(&graph, Vec2::RIGHT).by_steps(&me, SEEN_TICK, by_the_manhole());
     assert!(
         away.x > by_the_manhole().x + 0.5,
@@ -154,14 +149,11 @@ fn a_walk_off_a_stairs_side_through_its_railing_is_not_carried() {
         "held by the main deck's railing along the stair's side"
     );
 
-    // Down the stair, nothing stands across the walk.
     let down = reckoning(&graph, Vec2::RIGHT).by_steps(&me, SEEN_TICK, at);
     assert!(down.x > at.x + 0.5, "down the stair: carried on");
 }
 
-/// #589's five cases on ramp 38's head drawn small: by its walks taken at full pace, its body is
-/// held by the railing tick by tick as BySteps holds it. Held, it goes round the end only once
-/// its middle is past it.
+/// #589's five cases: held, it goes round the railing's end only once its middle is past it.
 #[test]
 fn a_walk_held_by_a_railing_is_reckoned_on_the_side_it_came_from() {
     let graph = graph_of(railed_floor());
@@ -205,9 +197,6 @@ fn a_walk_held_by_a_railing_is_reckoned_on_the_side_it_came_from() {
     }
 }
 
-/// The walks a bot has sent since its view's tick are stepped as the sim steps its body, the
-/// railing holding it: running at the railing near its end, held at rest by it, and in front of
-/// its end.
 #[test]
 fn a_body_held_by_a_railing_is_reckoned_where_the_sim_holds_it() {
     let rules = deck::rules();
@@ -254,8 +243,7 @@ fn a_body_held_by_a_railing_is_reckoned_where_the_sim_holds_it() {
     }
 }
 
-/// Where the sim's own body, seen at a point going so, stands after a reaction's worth of
-/// ticks walking so, on a layout's calm match.
+/// The sim's own body after a reaction's worth of ticks.
 fn stepped_body(layout: ShipLayout, pos: Vec3, vel: Vec3, walk: Vec2) -> Vec3 {
     let mut sim = common::sims::sim(1, None, Some(layout));
     common::sims::place(&mut sim, 0, pos, 0.0);
@@ -265,9 +253,7 @@ fn stepped_body(layout: ShipLayout, pos: Vec3, vel: Vec3, walk: Vec2) -> Vec3 {
     sim.state.seats[0].pos
 }
 
-/// Ramp 38's head on the Titanic's D deck, drawn small: the floor west of the stair's well,
-/// railed along the well from its head at z 0 on, and east of the railing the floor a body would
-/// stand on past it.
+/// Ramp 38's head on the Titanic's D deck, drawn small: railed along the well from z 0 on.
 fn railed_floor() -> ShipLayout {
     let mut layout = ShipLayout {
         freeboard: 3.0,

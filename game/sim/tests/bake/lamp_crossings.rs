@@ -1,5 +1,4 @@
-//! LampCrossingsTests: a cell's lamps short inside the step whose water reached them, and a
-//! lamp never changes the bake.
+//! LampCrossingsTests.
 
 use std::sync::Arc;
 
@@ -13,8 +12,7 @@ use sim::sinking::{Attitude, HitDamage, SeaPhysics, ShipFitting, ShipStructure, 
 use sim::sinking::{SinkFailures, SinkStepper, SinkTimeline};
 use sim::{SimText, Vec3};
 
-/// The hold: its lamps hang the sea's lamp_drop under its ceiling, which stands this far over
-/// her waterline.
+/// Over her waterline; its lamps hang the sea's lamp_drop under it.
 const HOLD_CEILING: f64 = 0.5;
 
 #[test]
@@ -49,8 +47,6 @@ fn a_lamp_never_changes_the_bake() {
 
 #[test]
 fn a_lamp_shorts_inside_the_step_that_reached_it() {
-    // The hold's lamps stand lamp_drop under its ceiling's middle: the step before the event
-    // stands under them, the step after at or past them.
     let sea = Arc::new(data::sea());
     let structure = barge(true);
     let mut bake = baked(structure.clone(), &sea);
@@ -88,8 +84,7 @@ fn a_lamp_shorts_inside_the_step_that_reached_it() {
     );
     assert!(gaps[1] <= SinkFailures::REACHED, "at or past them after it");
 
-    // The timeline keeps the state ending that step — at its microsecond — the hold dark from
-    // it.
+    // The timeline keeps the state ending that step, to the microsecond.
     let timeline = bake.timeline();
     let frame = timeline.frame_at(times[after] + 1e-6);
     assert!(
@@ -107,8 +102,7 @@ fn a_lamp_shorts_inside_the_step_that_reached_it() {
         "and lit before it"
     );
 
-    // Kept for the light it changes, not for its fit: however loose the compaction, the state
-    // survives.
+    // Kept for the light it changes, not for its fit.
     let loose = SinkTimeline::made(&mut bake, 1000.0, 180.0, 1000.0);
     let kept = loose.frame_at(times[after] + 1e-6);
     assert!(
@@ -122,8 +116,7 @@ fn a_lamp_shorts_inside_the_step_that_reached_it() {
     );
 }
 
-/// A barge holed in her engine room aft and her hold forward, her generator aft, its emergency
-/// power lighting both for an hour; the hold with lamps — a room in it — or none.
+/// Emergency power lights both cells for an hour; a room in the hold gives it lamps.
 fn barge(lit_hold: bool) -> ShipStructure {
     let mut barge = BoxBarge::new(40.0, 10.0, 8.0, 3.0, 3.0);
     barge.section_length = 2.0;
@@ -176,7 +169,6 @@ fn baked(structure: ShipStructure, sea: &Arc<SeaPhysics>) -> SinkBake {
     bake
 }
 
-/// A bake's events but the SHORTED ones naming a cell, as text.
 fn others(bake: &SinkBake, cell: &str) -> Vec<String> {
     bake.events()
         .iter()

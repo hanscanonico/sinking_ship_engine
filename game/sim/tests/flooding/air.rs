@@ -1,5 +1,4 @@
-//! The air in her cells (SinkAir): a closed tank fills as Boyle has it, a vented one to the sea's
-//! level, a pocket leaks at its rate, a box upside down traps air, and trapped air slows inflow.
+//! The air in her cells (SinkAir).
 
 use std::sync::Arc;
 
@@ -8,8 +7,7 @@ use crate::common::flooding::root;
 use sim::sinking::{FloodState, HitDamage, SeaPhysics, SinkAir, SinkStepper};
 use sim::{SimMath, Vec3};
 
-/// A barge so broad her own water barely moves the sea up her; a tank's floor and ceiling,
-/// and the hole at its floor, in m².
+/// So broad her own water barely moves the sea up her.
 const BROAD: f64 = 1000.0;
 const FLOOR: f64 = -10.0;
 const CEILING: f64 = -5.0;
@@ -45,7 +43,7 @@ fn closed_tank_10_m_down_fills_218_m() {
             state = stepper.step(&state, seconds);
             let fill = state.heads[0] - FLOOR;
 
-            // Down by no more than the solve's own slip over its floor (SinkStepper).
+            // No more than the solve's own slip (SinkStepper).
             let slip = SinkStepper::SURPLUS_TOLERANCE / 100.0;
             assert!(
                 fill >= risen - slip,
@@ -72,7 +70,6 @@ fn closed_tank_10_m_down_fills_218_m() {
 
 #[test]
 fn vented_cell_fills_to_the_sea_level() {
-    // The same tank, reaching 5 m out of the sea, its ceiling's vent clear of it.
     let mut stepper = tank(
         Vec3::new(-5.0, FLOOR, -5.0),
         Vec3::new(5.0, 5.0, 5.0),
@@ -88,8 +85,7 @@ fn vented_cell_fills_to_the_sea_level() {
 
 #[test]
 fn pocket_leaks_at_its_leak_rate() {
-    // A 1 000 m³ tank under the sea to its ceiling, leaking 10⁻³ m²: the research's pocket
-    // that lasts about 2 h (§5b.1).
+    // The research's pocket that lasts about 2 h (§5b.1).
     let leak = 1e-3;
     let mut stepper = tank(
         Vec3::new(-5.0, -10.0, -5.0),
@@ -103,8 +99,7 @@ fn pocket_leaks_at_its_leak_rate() {
     let h = atmosphere();
     let push = stepper.pressures(&state)[0] - h;
 
-    // The orifice law for air: Cd a √(2 Δp / ρ) at its own density, as free air — Δp the
-    // pocket's pressure over the sea's at its ceiling, here at the surface.
+    // Cd a √(2 Δp / ρ) at free air's density, Δp over the sea's at its ceiling.
     let over = push - SimMath::max(state.sea - 0.0, 0.0);
     let law = sea.discharge
         * leak
@@ -132,8 +127,7 @@ fn pocket_leaks_at_its_leak_rate() {
 
 #[test]
 fn upside_down_box_traps_air_under_its_old_floor() {
-    // The same box, its hatch in its ceiling, 5 to 10 m under either way up: upright the air goes
-    // out and the sea fills it; upside down it stays, squeezed, read from world heights alone.
+    // Upside down the air stays, read from world heights alone.
     let mut upright = box_(Vec3::new(-5.0, -10.0, -5.0), Vec3::new(5.0, -5.0, 5.0));
     let start = upright.start();
     let state = run(&mut upright, start, 1.0, 3600.0);
@@ -147,7 +141,7 @@ fn upside_down_box_traps_air_under_its_old_floor() {
     let mut turned = upturned.start();
     turned.rotation = vec![1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0];
 
-    // The sea meets its hatch the moment it is over: a millisecond, then a second a step.
+    // The sea meets its hatch the moment it is over.
     let first = upturned.step(&turned, 1e-3);
     turned = run(&mut upturned, first, 1.0, 3600.0);
     assert!(turned.air[0] >= 0.0, "upside down: trapped");
@@ -161,9 +155,7 @@ fn upside_down_box_traps_air_under_its_old_floor() {
 
 #[test]
 fn trapped_air_slows_the_inflow() {
-    // With its water 1 m over its floor, the sea comes into the vented tank by the 9 m head
-    // across its hole, and into the closed one by what its squeezed air leaves of it: the
-    // orifice law, the pocket's pressure taken off the push.
+    // The orifice law, the closed tank's pocket pressure taken off the 9 m head.
     let sea = sea();
     let h = atmosphere();
     let mut rates = [0.0; 2];
@@ -218,8 +210,7 @@ fn atmosphere() -> f64 {
     sea.air_pressure / (sea.sea_density * sea.gravity)
 }
 
-/// A tank from low to high, holed at its floor, leaking some area, vented at its ceiling or
-/// not.
+/// Holed at its floor.
 fn tank(low: Vec3, high: Vec3, leak: f64, vented: bool) -> SinkStepper {
     let mut barge = BoxBarge::new(BROAD, BROAD, 40.0, 20.0, 10.0);
     barge.section_length = 100.0;
@@ -251,7 +242,7 @@ fn run(stepper: &mut SinkStepper, mut state: FloodState, seconds: f64, span: f64
     state
 }
 
-/// A box from low to high, a hatch in its ceiling.
+/// A hatch in its ceiling.
 fn box_(low: Vec3, high: Vec3) -> SinkStepper {
     let mut barge = BoxBarge::new(BROAD, BROAD, 40.0, 20.0, 10.0);
     barge.section_length = 100.0;

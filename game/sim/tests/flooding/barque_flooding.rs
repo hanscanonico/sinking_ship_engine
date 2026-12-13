@@ -1,6 +1,4 @@
-//! BarqueFloodingTests (Godot test_barque_flooding.gd), §5b.4 layer 3 (SH37): the knockdown with
-//! her companionways open and shut, and light_hit, each baked at its holes' area × 0.9, 1.0
-//! and 1.1 to the same outcome (R21). Outcomes are labels and bands, never exact times.
+//! BarqueFloodingTests (Godot test_barque_flooding.gd), §5b.4 layer 3 (SH37), held to R21 bands.
 
 use std::sync::{Arc, OnceLock};
 
@@ -11,13 +9,11 @@ use sim::sinking::SinkTimeline;
 use sim::sinking::{HitMapper, IcebergHit, OutcomeClassifier, SeaPhysics, ShipStructure};
 use sim::{SimMath, SinkScenario};
 
-/// knockdown: open, she is laid past her beam ends within this many seconds of the hit, and at
-/// least SOONER_BY sooner than with them shut.
+/// Seconds after the hit.
 const CAPSIZES_WITHIN: f64 = 600.0;
 const SOONER_BY: f64 = 3600.0;
 
-/// knockdown shut: she lies over between these lists, in degrees, from HANGS_FROM to
-/// HANGS_UNTIL seconds after the hit, neither righted nor over.
+/// Degrees, and seconds after the hit.
 const HANGS_LIST_LEAST: f64 = 20.0;
 const HANGS_LIST_MOST: f64 = 60.0;
 const HANGS_FROM: f64 = 300.0;
@@ -40,9 +36,7 @@ fn barque() -> &'static Barque {
 
 #[test]
 fn her_companionways_left_open_lay_her_over() {
-    // The gash floods her starboard side tank and heels her far, until the sea stands at her
-    // companionways. Left open, it pours down onto her 'tween deck and lays her on her side in
-    // minutes; shut, she lies over on her tank's water and holds there.
+    // Her flooded side tank heels her until the sea stands at her companionways.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let opened = bake(flooding::hit("barque_knockdown"), scale);
@@ -67,8 +61,7 @@ fn her_companionways_left_open_lay_her_over() {
 
 #[test]
 fn her_companionways_shut_she_lies_over_and_holds() {
-    // Validation only: knockdown's hit with every opening shut heels her far over on her
-    // flooded tank, and she lies there, neither righted nor laid over, a quarter of an hour.
+    // Validation only.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let lists = lists_within(
@@ -87,8 +80,7 @@ fn her_companionways_shut_she_lies_over_and_holds() {
 
 #[test]
 fn light_hit_ends_afloat() {
-    // Validation only: no match draws it. A scrape along her bow over her waterline, in the
-    // roughest sea her matches draw: it opens her fore peak, and the sea never reaches it.
+    // Validation only, no match draws it: a scrape over her waterline, in her roughest sea.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let timeline = bake(flooding::hit("barque_light"), scale);
@@ -105,8 +97,7 @@ fn light_hit_ends_afloat() {
     }
 }
 
-/// A hit on her, as her open sea maps it, baked with every hole of its gash scale times as
-/// big, every state the physics stepped through kept.
+/// Every hole scaled, every state the physics stepped through kept.
 fn bake(hit: IcebergHit, scale: f64) -> Arc<SinkTimeline> {
     let her = barque();
     let bands = her.scenario.hit.as_ref().expect("her bands");
@@ -116,7 +107,7 @@ fn bake(hit: IcebergHit, scale: f64) -> Arc<SinkTimeline> {
     flooding::uncompacted(&her.structure, scaled, &her.sea, her.scenario.bake_cap)
 }
 
-/// Her least and her most list, in degrees, from one second to another.
+/// Least and most list, degrees.
 fn lists_within(timeline: &Arc<SinkTimeline>, from: f64, until: f64) -> [f64; 2] {
     let mut lists = [f64::INFINITY, f64::NEG_INFINITY];
     for frame in 0..timeline.count() {

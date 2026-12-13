@@ -1,6 +1,4 @@
-//! Crawling: a body crawls, without a button, wherever the headroom over its floor is under
-//! body_height and at least crawl_height, at crawl_speed and never jumping; a floor with less
-//! headroom takes no body.
+//! Crawling, without a button, where headroom is under body_height and at least crawl_height.
 
 use crate::common;
 
@@ -24,7 +22,7 @@ fn roof(name: &str, area: Rect2, height: f64) -> ShipPlatform {
     }
 }
 
-/// The flat deck with a roof over x 0…4 at a height.
+/// A roof over x 0…4: test data, no ship has a space this low yet.
 fn roofed_layout(height: f64) -> ShipLayout {
     let mut layout = deck::layout("flat_deck");
     layout.platforms.push(roof(
@@ -116,8 +114,6 @@ fn planar_speed(player: &PlayerState) -> f64 {
     SimMath::round_to_single(Vec2::new(player.vel.x, player.vel.z).held().length())
 }
 
-/// The flat deck with a roof so high over it from x 0 to 4, across her beam: test data, no ship
-/// has a space this low yet.
 fn roofed_sim(seats: i32, height: f64) -> MatchSim {
     sims::sim(seats, None, Some(roofed_layout(height)))
 }
@@ -226,9 +222,7 @@ fn a_crawler_cannot_jump() {
 
 #[test]
 fn a_crawler_in_a_flooding_crawl_space_swims_and_breathes_in_its_pocket() {
-    // Test data: the steamer's aft port cabin roofed a metre over its floor, flooded 0.8 m deep
-    // with its air trapped. A crawler there floats with its head in the trapped air, its meter
-    // draining at the pocket's rate.
+    // Test data: her aft port cabin roofed 1 m up, flooded 0.8 m deep, its air trapped.
     let rules = deck::rules();
     let floor_y = -2.6;
     let roof_y = floor_y + 1.0;
@@ -278,9 +272,7 @@ fn a_crawler_in_a_flooding_crawl_space_swims_and_breathes_in_its_pocket() {
 
 #[test]
 fn the_roof_parts_a_crawler_from_those_on_it_and_a_shove_beside_it_lands() {
-    // Seat 1 stands on the roof just over seat 0, crawling under it: the roof keeps them apart,
-    // and seat 1's shove down through it misses. Seat 2, standing clear of the roof's edge, shoves
-    // seat 0 as it would anyone: a crawler is shoved as it always was.
+    // Seat 1 on the roof over crawling seat 0 misses; seat 2, clear of the roof, lands.
     let mut sim = roofed_sim(3, 1.0);
     sims::place(&mut sim, 0, Vec3::new(1.0, 0.0, 0.0), 180.0);
     sims::place(&mut sim, 1, Vec3::new(1.0, 1.0, 0.3), -90.0);

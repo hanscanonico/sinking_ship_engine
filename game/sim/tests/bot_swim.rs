@@ -1,5 +1,4 @@
-//! Where a bot in the sea swims (BotSwim), how it counts its fresh searches, and how one trapped
-//! below deck wades out.
+//! Where a bot in the sea swims (BotSwim).
 
 use crate::common;
 
@@ -16,9 +15,7 @@ use sim::{MatchSim, Ticks, Vec3};
 
 const SEED: i64 = 1701;
 
-/// Settled by the head, the lower deck under the sea: a bot shoved down the aft stair into the
-/// flooded corridor swims back up it before the cold takes it, by the walk graph's way, no climb
-/// out being within a swim.
+/// By the walk graph's way, no climb out being within a swim.
 #[test]
 fn a_swimmer_in_a_flooded_corridor_swims_out_up_the_stair() {
     let layout = deck::layout("steamer");
@@ -56,9 +53,7 @@ fn a_swimmer_in_a_flooded_corridor_swims_out_up_the_stair() {
     assert!(dry, "it stood on the main deck: at {:?}", duel.seat().pos);
 }
 
-/// The sea 2.4 m over her main deck, the deckhouse's rooms flooded to their pockets: a bot afloat
-/// in the saloon waits until its meter is down to what the swim to the boat deck costs, then
-/// ducks out under the lintel and climbs onto dry footing.
+/// It waits until its meter is down to what the swim to the boat deck costs.
 #[test]
 fn bot_waits_in_a_pocket_then_swims_on() {
     let layout = deck::layout("steamer");
@@ -69,8 +64,7 @@ fn bot_waits_in_a_pocket_then_swims_on() {
         rooms.insert(room, vec![2.25, 0.15]);
     }
 
-    // The engine room, open to the main deck by the inner stair, full to the sea's level; so with
-    // the lower deck's cells open to it through the bulkheads' open watertight doors.
+    // Open to the main deck by the inner stair and to each other by open watertight doors.
     for room in ["engine_room", "aft_cabins", "hold"] {
         rooms.insert(room, vec![2.4]);
     }
@@ -125,8 +119,7 @@ fn bot_waits_in_a_pocket_then_swims_on() {
 
 #[test]
 fn a_bot_put_off_its_route_searches_a_fresh_one() {
-    // Abaft the deckhouse, its target on the bridge: on its way, its route stands; set down where
-    // the route does not go, it searches the walk graph afresh — and counts it.
+    // Set down where its route does not go, it searches afresh, and counts it.
     let layout = deck::layout("steamer");
     let bridge = deck::platform_named(&layout, "bridge");
     let bridge_height = layout.platforms[bridge as usize].height;
@@ -152,9 +145,7 @@ fn a_bot_put_off_its_route_searches_a_fresh_one() {
     );
 }
 
-/// Settled a metre and trimmed bow up, the engine room's floor a hand under the sea: a bot by the
-/// hold's bulkhead wades through into the dry hold and climbs out to the main deck (seed 21's
-/// seat 7).
+/// Seed 21's seat 7.
 #[test]
 fn a_bot_trapped_below_deck_wades_out() {
     let layout = deck::layout("steamer");

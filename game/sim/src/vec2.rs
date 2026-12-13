@@ -1,4 +1,4 @@
-//! A plane vector of the sim: two doubles, a value (`Vec2.cs`).
+//! A plane vector of the sim (`Vec2.cs`).
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -7,7 +7,6 @@ use std::ops::{Add, Div, Index, Mul, Neg, Sub};
 use crate::sim_math::SimMath;
 use crate::sim_text::SimText;
 
-/// A plane vector of the sim (C# `Vec2`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vec2 {
     pub x: f64,
@@ -29,7 +28,6 @@ impl Vec2 {
         Vec2 { x, y }
     }
 
-    /// The unit vector at an angle in radians from the x axis toward y.
     pub fn from_angle(angle: f64) -> Vec2 {
         Vec2::new(SimMath::cos(angle), SimMath::sin(angle))
     }
@@ -42,7 +40,6 @@ impl Vec2 {
         SimMath::sqrt(self.length_squared())
     }
 
-    /// This vector, shortened to at most the given length (C#'s default is 1).
     pub fn limit_length(self, max_length: f64) -> Vec2 {
         let length = self.length();
         if length > 0.0 && max_length < length {
@@ -60,7 +57,7 @@ impl Vec2 {
         SimMath::sqrt(((self.x - to.x) * (self.x - to.x)) + ((self.y - to.y) * (self.y - to.y)))
     }
 
-    /// Godot's normalized: this vector at length one, itself where it has none.
+    /// Godot's normalized: the zero vector stays itself.
     pub fn normalized(self) -> Vec2 {
         let mut l = (self.x * self.x) + (self.y * self.y);
         if l != 0.0 {
@@ -71,7 +68,7 @@ impl Vec2 {
         self
     }
 
-    /// Godot's move_toward: this vector moved toward another by delta, never past it.
+    /// Godot's move_toward: never past `to`.
     pub fn move_toward(self, to: Vec2, delta: f64) -> Vec2 {
         let vd = to - self;
         let len = vd.length();
@@ -82,32 +79,26 @@ impl Vec2 {
         }
     }
 
-    /// Godot's angle: the angle from +x to this vector, atan2(y, x).
     pub fn angle(self) -> f64 {
         SimMath::atan2(self.y, self.x)
     }
 
-    /// Godot's angle_to: the signed angle from this vector to another.
     pub fn angle_to(self, to: Vec2) -> f64 {
         SimMath::atan2((self.x * to.y) - (self.y * to.x), self.dot(to))
     }
 
-    /// Godot's is_zero_approx: both components within its epsilon of zero.
     pub fn is_zero_approx(self) -> bool {
         SimMath::is_zero_approx(self.x) && SimMath::is_zero_approx(self.y)
     }
 
-    /// Godot's orthogonal: (y, -x).
     pub fn orthogonal(self) -> Vec2 {
         Vec2::new(self.y, -self.x)
     }
 
-    /// Godot's Vector2.cross: the z of the two as 3D vectors' cross product.
     pub fn cross(self, other: Vec2) -> f64 {
         (self.x * other.y) - (self.y * other.x)
     }
 
-    /// Godot's Vector2.floor.
     pub fn floor(self) -> Vec2 {
         Vec2::new(SimMath::floor(self.x), SimMath::floor(self.y))
     }
@@ -116,7 +107,7 @@ impl Vec2 {
         ((self.x - to.x) * (self.x - to.x)) + ((self.y - to.y) * (self.y - to.y))
     }
 
-    /// Godot's Vector2.rotated: turned by an angle, in radians.
+    /// Turned by `by`, in radians.
     pub fn rotated(self, by: f64) -> Vec2 {
         let sine = SimMath::sin(by);
         let cosine = SimMath::cos(by);
@@ -126,7 +117,6 @@ impl Vec2 {
         )
     }
 
-    /// Each component held between two vectors' own.
     pub fn clamp(self, min: Vec2, max: Vec2) -> Vec2 {
         Vec2::new(
             SimMath::clamp(self.x, min.x, max.x),
@@ -134,7 +124,6 @@ impl Vec2 {
         )
     }
 
-    /// Godot's lerp: each component from + (to - from) * weight.
     pub fn lerp(self, to: Vec2, weight: f64) -> Vec2 {
         Vec2::new(
             SimMath::lerp(self.x, to.x, weight),
@@ -146,7 +135,7 @@ impl Vec2 {
         SimMath::is_equal_approx(self.x, other.x) && SimMath::is_equal_approx(self.y, other.y)
     }
 
-    /// This vector with one component another, by its axis: 0 x, any other y.
+    /// Axis 0 is x, any other y.
     pub fn with(self, axis: usize, value: f64) -> Vec2 {
         if axis == 0 {
             Vec2::new(value, self.y)
@@ -155,7 +144,7 @@ impl Vec2 {
         }
     }
 
-    /// Godot's order of two vectors: by x, then by y (C#'s `Compare`, -1/0/1 as an ordering).
+    /// Godot's order: by x, then by y (C#'s `Compare`).
     pub fn compare(a: Vec2, b: Vec2) -> Ordering {
         if a.x == b.x {
             return if a.y < b.y {
@@ -174,9 +163,7 @@ impl Vec2 {
         }
     }
 
-    /// This vector as a Godot vector holds it: each number the 32-bit float nearest it.
-    /// For the few places a rounding of Godot's decides something of the ship's own shape
-    /// — which deck a wall's top is walked as — never a body's place (docs/porting.md).
+    /// Rounded to f32 as Godot holds it: only for her own shape, never a body's (docs/porting.md).
     pub fn held(self) -> Vec2 {
         Vec2::new(
             SimMath::round_to_single(self.x),
@@ -185,7 +172,7 @@ impl Vec2 {
     }
 }
 
-/// A component by its axis, 0 for x and any other for y.
+/// Axis 0 is x, any other y.
 impl Index<usize> for Vec2 {
     type Output = f64;
 
@@ -246,7 +233,7 @@ impl Div<f64> for Vec2 {
     }
 }
 
-/// As C#'s `ToString`: "(x, y)", each number as .NET's "R" writes it.
+/// As C#'s `ToString`: each number as .NET's "R" writes it.
 impl fmt::Display for Vec2 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(

@@ -1,6 +1,4 @@
-//! Her decks' plans (FloorPlans, ADR 0082) say of a square only what Surfaces says of it: over
-//! every square of every deck of every ship of the data, as a match first stands her and as a
-//! late pose leaves her — decks gone, railings failed, funnels down, doors shut.
+//! Her decks' plans (FloorPlans, ADR 0082) say of a square only what Surfaces says of it.
 
 use crate::common;
 
@@ -17,10 +15,10 @@ use sim::{
     Vec3,
 };
 
-/// The fleet's liner: a test of her own, for the size of her.
+/// A test of her own, for the size of her.
 const LINERS: [&str; 1] = ["titanic"];
 
-/// Every ship of the data's fleet, the test-only ones too.
+/// The test-only ones too.
 fn ships() -> Vec<String> {
     let folder = common::data_root().join("ships");
     let mut names: Vec<String> = std::fs::read_dir(&folder)
@@ -33,7 +31,6 @@ fn ships() -> Vec<String> {
     names
 }
 
-/// The body BotFloorWay's squares are asked for.
 fn body(rules: &BrawlRules) -> PlanBody {
     PlanBody {
         radius: rules.body_radius * BotFloorWay::SNUG,
@@ -43,8 +40,7 @@ fn body(rules: &BrawlRules) -> PlanBody {
     }
 }
 
-/// BotFloorWay's Stands, asked of Surfaces alone, of a body keeping to no stair: on a deck — on
-/// a stair's own surface a plan never answers — with no obstacle and no railing holding it.
+/// BotFloorWay's Stands, of Surfaces alone; a plan never answers on a stair's own surface.
 fn stands(surfaces: &Surfaces, rules: &BrawlRules, point: Vec3) -> bool {
     let surface = surfaces.under(point, rules.step_height, Surfaces::NONE);
     if surface == Surfaces::NONE || surfaces.is_ramp(surface) {
@@ -73,8 +69,6 @@ fn stands(surfaces: &Surfaces, rules: &BrawlRules, point: Vec3) -> bool {
         )
 }
 
-/// What the sweep of a ship counted: the squares her plans answered, those of them a body
-/// stands on, and — where every square was asked of Surfaces too — all a body stands on.
 #[derive(Default)]
 struct Swept {
     answered: i64,
@@ -82,8 +76,6 @@ struct Swept {
     stood: i64,
 }
 
-/// Every square of every deck of hers, of Cell's side and of Finer's, with the feet level with
-/// the deck, a step over it and a step under: where her plans answer, Surfaces says the same.
 /// `all`: Surfaces is asked of the squares no plan answers too, to count where a body stands.
 fn sweep(layout: &ShipLayout, surfaces: &Surfaces, rules: &BrawlRules, all: bool) -> Swept {
     let mut swept = Swept::default();
@@ -136,7 +128,6 @@ fn sweep(layout: &ShipLayout, surfaces: &Surfaces, rules: &BrawlRules, all: bool
     swept
 }
 
-/// A ship as a match first stands her: her crates where they start, nothing gone.
 fn whole(name: &str) -> (Arc<ShipLayout>, Surfaces) {
     let layout = Arc::new(deck::layout(name));
     let pose = Arc::new(ShipPose::new(0.0, 0.0, 0.0, Transform3D::IDENTITY));
@@ -150,9 +141,7 @@ fn whole(name: &str) -> (Arc<ShipLayout>, Surfaces) {
     (layout, surfaces)
 }
 
-/// A ship as a late pose leaves her: every third deck by name collapsed, a railing in three
-/// failed and one in five broken by the match, her funnels down toward her bow, every door
-/// shut — the odd ones half way — and her crates where they started.
+/// As a late pose leaves her: decks gone, railings failed, funnels down, doors shut.
 fn wrecked(name: &str) -> (Arc<ShipLayout>, Surfaces) {
     let layout = Arc::new(deck::layout(name));
     let mut pose = ShipPose::new(0.0, 0.0, 0.0, Transform3D::IDENTITY);
@@ -209,7 +198,6 @@ fn a_plan_answers_as_surfaces_over_every_square_of_the_smaller_ships() {
         let (layout, surfaces) = whole(&name);
         let swept = sweep(&layout, &surfaces, &rules, true);
 
-        // Not for nothing: the plans answer for most of where a body stands on her decks.
         assert!(
             swept.standing * 10 >= swept.stood * 7,
             "{name}: her plans answered {} of the {} squares a body stands on",
@@ -240,8 +228,6 @@ fn a_plan_answers_as_surfaces_of_a_ship_wrecked() {
     }
 }
 
-/// The flat deck with two doors standing alone on it, no wall round them: one across her
-/// length, one along it, each a metre wide and two high.
 fn doored() -> ShipLayout {
     let mut layout = deck::layout("flat_deck");
     let door = |name: &str, centre: Vec3, size: Vec3| ShipOpening {
@@ -264,9 +250,7 @@ fn doored() -> ShipLayout {
     layout
 }
 
-/// Her doors open, shutting and shut hold a body only in their doorways, which a plan leaves to
-/// Surfaces; a leaf further out than its doorway — as no sinking has one — is asked at each
-/// square.
+/// A plan leaves doorways to Surfaces; a leaf out past its doorway is asked at each square.
 #[test]
 fn a_plan_answers_as_surfaces_round_a_doors_leaf_wherever_it_stands() {
     let rules = deck::rules();
@@ -287,8 +271,7 @@ fn a_plan_answers_as_surfaces_round_a_doors_leaf_wherever_it_stands() {
     }
 }
 
-/// Crates stood all over her decks, where no layout stands them: on a square's middle, between
-/// squares, at a deck's edge, one on another, a low one beside a higher.
+/// Crates where no layout stands them.
 #[test]
 fn a_plan_answers_as_surfaces_among_crates_stood_anywhere() {
     let rules = deck::rules();
@@ -310,8 +293,7 @@ fn a_plan_answers_as_surfaces_among_crates_stood_anywhere() {
                     crates.push(deck::crate_at(Vec3::new(at.x + 0.1, lid, at.y).held()));
                 }
 
-                // A low one a body steps onto, and beside it one too high to step onto from
-                // the deck, not from the low one's lid.
+                // Beside a low one, one too high to step onto from the deck, not from its lid.
                 if across == 0.26 {
                     let mut low = deck::crate_at(Vec3::new(at.x + 1.3, platform.height, at.y));
                     low.height = rules.step_height - 0.05;

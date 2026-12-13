@@ -1,5 +1,4 @@
-//! Work package P2 (docs/port-plan.md): the bake — the must-sink rule, SinkBake, SinkTimeline
-//! and her breaking — one module per C# test class. BoxBarge is P1's (tests/flooding).
+//! Work package P2 (docs/port-plan.md): the bake, one module per C# test class.
 
 #[path = "../common/mod.rs"]
 mod common;

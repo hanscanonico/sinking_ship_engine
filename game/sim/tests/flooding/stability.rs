@@ -1,6 +1,4 @@
-//! The ship's motion against closed forms on box barges: a slack tank's GM, the wall-sided
-//! righting arm, negative stability falling to the loll angle, a rotation square through a full
-//! roll, and a capsize never snapping back.
+//! The ship's motion against closed forms on box barges.
 
 use std::sync::Arc;
 
@@ -14,10 +12,9 @@ use sim::{ExactMath, SimMath, SimRng, Vec3};
 
 const SEED: i64 = 27;
 
-/// Draughts within 2% (the plan's band).
+/// The plan's band.
 const DRAUGHT_SHARE: f64 = 0.02;
 
-/// Lever arms and angles within these.
 const LEVER: f64 = 1e-3;
 const LOLL_DEG: f64 = 0.5;
 
@@ -33,8 +30,7 @@ fn within(actual: f64, expected: f64, by: f64, what: &str) {
 
 #[test]
 fn wall_sided_righting_arm() {
-    // 40 by 10 by 6 m, 3 m deep, her weight 3.78 m over her keel: GM 0.5 m, BM 2.78 m.
-    // Wall-sided, until her deck edge dips at 31°: GZ = sin φ (GM + BM tan² φ / 2).
+    // GM 0.5 m, BM 2.78 m; until her deck edge dips at 31°, GZ = sin φ (GM + BM tan² φ / 2).
     let barge = BoxBarge::new(40.0, 10.0, 6.0, 3.0, 3.78);
     let structure = barge.structure();
     let sea = sea();
@@ -46,7 +42,6 @@ fn wall_sided_righting_arm() {
     for degrees in [5.0, 10.0, 15.0, 20.0, 25.0] {
         let rotation = Attitude::rolled(&Attitude::level(), degrees * SimMath::PI / 180.0);
 
-        // The sea where she displaces her own weight at this list.
         let mut low = -10.0;
         let mut high = 10.0;
         for _ in 0..80 {
@@ -74,8 +69,6 @@ fn wall_sided_righting_arm() {
 
 #[test]
 fn rotation_stays_square_through_a_full_roll() {
-    // Rolled right round in steps of a third of a degree with a pitch along the way, the
-    // rotation is square to 10⁻¹² at every step and back where it started.
     let mut rotation = Attitude::level();
     let steps = 1080;
     let mut worst: f64 = 0.0;
@@ -106,8 +99,7 @@ fn rotation_stays_square_through_a_full_roll() {
 
     assert_eq!(rotation[6], 0.0, "her bow never swings off its heading");
 
-    // Each turn leaves her a hair off square, as rounding does; squaring brings her back:
-    // skewed far past what rounding ever leaves, she is square again in one call.
+    // Skewed far past what rounding ever leaves, square again in one call.
     let mut skewed = Attitude::rolled(&Attitude::pitched(&Attitude::level(), 0.2), 0.3);
     skewed[1] += 1e-6;
     skewed[4] *= 1.0 + 1e-6;
@@ -121,8 +113,7 @@ fn rotation_stays_square_through_a_full_roll() {
 
 #[test]
 fn bow_room_flooded_trims_the_barge_to_741_and_370_m() {
-    // 20 by 12 by 10 m, 5 m deep, her weight 4 m over her keel, the 1.5 m bow room holed at the
-    // keel and vented: wall-sided equilibrium puts her bow 7.39 m and stern 3.70 m deep.
+    // Wall-sided equilibrium with the 1.5 m bow room holed at the keel and vented.
     let mut barge = BoxBarge::new(20.0, 12.0, 10.0, 5.0, 4.0);
     barge.section_length = 0.5;
     barge.cell(
@@ -153,8 +144,7 @@ fn bow_room_flooded_trims_the_barge_to_741_and_370_m() {
 
 #[test]
 fn free_surface_loss_matches_its_formula() {
-    // The same 160 m³ of water 2 m deep in a 10 by 8 m tank, free in one barge and full in the
-    // other: her GM differs by l b³ / 12 / V (Rawson & Tupper).
+    // 160 m³ in a 10 by 8 m tank, slack then full: GM differs by l b³ / 12 / V (Rawson & Tupper).
     let mut gms = Vec::new();
     for tall in [4.0, 2.0] {
         let mut barge = BoxBarge::new(40.0, 12.0, 10.0, 4.0, 3.0);
@@ -189,9 +179,7 @@ fn free_surface_loss_matches_its_formula() {
 
 #[test]
 fn negative_stability_falls_to_the_loll_angle_on_the_seeded_side() {
-    // 40 by 10 by 6 m, 3 m deep, her weight 4.5 m over her keel: GM -0.22 m. Upright she is
-    // unstable; nudged either way she lolls to tan φ = √(-2 GM / BM), 21.7°, on that side — the
-    // side a seeded stream picks first, then the other.
+    // GM -0.22 m: nudged, she lolls to tan φ = √(-2 GM / BM), 21.7°, on that side.
     let mut rng = SimRng::new(0);
     rng.set_seed(SEED);
     let bm = 10.0 * 10.0 / (12.0 * 3.0);
@@ -222,9 +210,7 @@ fn negative_stability_falls_to_the_loll_angle_on_the_seeded_side() {
 
 #[test]
 fn a_capsize_keeps_its_history() {
-    // 40 by 10 by 6 m, 3 m deep, weight 6 m over her keel: past her deck edge she turns over. At
-    // a long step as at a short one the roll goes on a few degrees a step, never jumping, and past
-    // her beam ends never comes back: she rests far over, alike at both.
+    // Her weight 6 m over her keel turns her over, at a long step as at a short one.
     let mut rests = Vec::new();
     for seconds in [0.05, 10.0] {
         let mut sea = sea();
@@ -271,8 +257,7 @@ fn a_capsize_keeps_its_history() {
     within(rests[0], rests[1], 1.0, "alike at a long step");
 }
 
-/// A barge stepped from a state as the bake steps her until she lies still or SETTLE has
-/// passed, every state kept in kept when it is given.
+/// As the bake steps her, until she lies still or SETTLE has passed.
 fn settled(
     stepper: &mut SinkStepper,
     mut state: FloodState,

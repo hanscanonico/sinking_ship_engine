@@ -1,5 +1,4 @@
-//! The breath: a swimmer's runs out with its head under water and comes back in the air; the cold
-//! is the water's on its body. A seat whose breath runs out drowns.
+//! The breath runs out with the head under water; the cold is the water's on the body.
 
 use crate::common;
 
@@ -12,9 +11,7 @@ use sim::player_state::{Cause, PlayerBody, PlayerState};
 use sim::sim_math::SimMath;
 use sim::{MatchSim, Ticks, Vec3};
 
-/// The steamer held with her forward hold flooded to the deck over it, and the 'tween deck over
-/// that so full — 1 for none of its air left: seat 1 on deck, seat 0 swimming in the hold, under
-/// the 'tween deck.
+/// `over`: how full the 'tween deck is, 1 for no air left; seat 0 swims in the hold under it.
 fn in_the_flooded_hold(over: Vec<f64>) -> MatchSim {
     let steamer = deck::layout("steamer");
     let mut config = sims::config(2, None, 1, Some(steamer.clone()));
@@ -35,8 +32,7 @@ fn in_the_flooded_hold(over: Vec<f64>) -> MatchSim {
     sim
 }
 
-/// Seat 0 of InTheFloodedHold, the hold full to the 'tween deck's planks: come to rest with its
-/// head against them, no air over it.
+/// At rest with its head against the 'tween deck's planks, no air over it.
 fn held_under() -> MatchSim {
     let mut sim = in_the_flooded_hold(vec![1.0]);
     sims::swim(&mut sim, 0, Vec3::new(9.0, 0.0, 0.0), 0.0);

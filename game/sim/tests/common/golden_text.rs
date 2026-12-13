@@ -1,14 +1,11 @@
-//! C#'s `GoldenText`: reads what a tools/godot_goldens script printed — words and numbers a
-//! space apart, a number as its 64 bits in sixteen hexadecimal digits — and holds numbers to
-//! it, to the bit or within a share.
+//! C#'s `GoldenText`: reads what a tools/godot_goldens script printed.
 
 use std::path::Path;
 
 use super::manifest_dir;
 use sim::sim_math::SimMath;
 
-/// The lines of `tests/golden/NAME.txt` (a C# `*Goldens.cs` table moved by
-/// `tools/cs_goldens.py`).
+/// A C# `*Goldens.cs` table moved by `tools/cs_goldens.py`.
 pub fn lines(golden: &str) -> Vec<String> {
     let path = manifest_dir()
         .join("tests/golden")
@@ -24,12 +21,11 @@ fn read_lines(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// A line's words, a space apart.
 pub fn words(line: &str) -> Vec<&str> {
     line.split(' ').collect()
 }
 
-/// A number as its 64 bits in sixteen hexadecimal digits.
+/// Its 64 bits in sixteen hexadecimal digits.
 pub fn number(word: &str) -> f64 {
     assert_eq!(
         word.len(),
@@ -39,20 +35,19 @@ pub fn number(word: &str) -> f64 {
     f64::from_bits(u64::from_str_radix(word, 16).unwrap())
 }
 
-/// A number printed as the 32 bits a Godot vector holds it as.
+/// The 32 bits a Godot vector holds.
 pub fn single(word: &str) -> f64 {
     assert_eq!(word.len(), 8, "{word}");
     f32::from_bits(u32::from_str_radix(word, 16).expect(word)) as f64
 }
 
-/// So many numbers of a line's words, from one on.
 pub fn numbers(words: &[&str], from: usize, count: usize) -> Vec<f64> {
     (0..count)
         .map(|index| number(words[from + index]))
         .collect()
 }
 
-/// The same 64-bit float to the last bit, or both not a number.
+/// To the last bit, or both NaN.
 pub fn same(actual: f64, expected: f64, what: &str) {
     if expected.is_nan() || actual.is_nan() {
         assert!(
@@ -76,8 +71,7 @@ pub fn same_all(actual: &[f64], expected: &[f64], what: &str) {
     }
 }
 
-/// Within a share of the expected number's size, and of the scale given at the least: what a
-/// difference of a 32-bit float's last digit in the inputs leaves.
+/// What a 32-bit float's last digit off in the inputs leaves, of `scale` at least.
 pub fn near(actual: f64, expected: f64, share: f64, scale: f64, what: &str) {
     if expected.is_infinite() || expected.is_nan() {
         same(actual, expected, what);

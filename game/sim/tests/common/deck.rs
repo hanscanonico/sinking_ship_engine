@@ -1,5 +1,4 @@
-//! What the deck's tests share (P3): the parts of `TestData` that load a ship and her
-//! surfaces from the data, and the C# tests' `GoldenText` (`golden_text`), re-exported here.
+//! The deck's tests' share of C#'s `TestData` (P3), and `golden_text` re-exported.
 
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -19,22 +18,19 @@ use super::data_root;
 )]
 pub use super::golden_text::{near, near_all, number, numbers, same, same_all, single, words};
 
-/// The data folder, as the loaders take it.
 pub fn root() -> String {
     data_root().to_string_lossy().into_owned()
 }
 
-/// TestData.Rules: the brawl's rules as the data has them, loaded anew.
 pub fn rules() -> BrawlRules {
     BrawlRules::load_default(&root()).expect("the brawl's rules")
 }
 
-/// TestData.Grid: the spatial indexes' cells as the data has them.
 pub fn grid() -> Arc<IndexRules> {
     Arc::new(IndexRules::load_default(&root()).expect("the grid"))
 }
 
-/// TestData.Layout: a ship's layout, whole and loaded anew, her props handed the data's kinds.
+/// Loaded anew, her props handed the data's kinds.
 pub fn layout(name: &str) -> ShipLayout {
     let kinds = Arc::new(PropKinds::load(&root()).expect("the kinds"));
     let relative = format!("ships/{name}.json");
@@ -45,12 +41,10 @@ pub fn layout(name: &str) -> ShipLayout {
     layout
 }
 
-/// TestData.Surfaces: a ship's Surfaces over a layout, on the data's grid.
 pub fn surfaces(layout: &Arc<ShipLayout>) -> Surfaces {
     Surfaces::new(Arc::clone(layout), Some(grid()), None)
 }
 
-/// TestData.PlatformNamed: the first platform of a name, or Surfaces::NONE.
 pub fn platform_named(layout: &ShipLayout, platform_name: &str) -> i32 {
     layout
         .platforms
@@ -59,7 +53,7 @@ pub fn platform_named(layout: &ShipLayout, platform_name: &str) -> i32 {
         .map_or(Surfaces::NONE, |index| index as i32)
 }
 
-/// TestData.NameOf: a surface's platform's name, or "" for any other surface.
+/// "" for a surface that is no platform.
 pub fn name_of(layout: &ShipLayout, surface: i32) -> String {
     if surface < 0 || surface as usize >= layout.platforms.len() {
         return String::new();
@@ -68,8 +62,7 @@ pub fn name_of(layout: &ShipLayout, surface: i32) -> String {
     layout.platforms[surface as usize].name.clone()
 }
 
-/// TestData.MatchHit: the steamer's match hit of a seed in her open sea, as the must-sink rule
-/// chooses it; worked out once a seed for every test that reads it.
+/// The steamer's hit in her open sea, worked out once a seed for every test.
 pub fn match_hit(seed: i64) -> Arc<Choice> {
     static HITS: OnceLock<Mutex<IndexMap<i64, Arc<Choice>>>> = OnceLock::new();
     let hits = HITS.get_or_init(|| Mutex::new(IndexMap::new()));
@@ -85,8 +78,7 @@ pub fn match_hit(seed: i64) -> Arc<Choice> {
     Arc::clone(chosen)
 }
 
-/// TestData.MatchSchedule: the schedule a match of a seed makes of a layout and a sinking —
-/// calm, when none is given — its funnels' falls placed on her decks.
+/// Calm when no sinking is given; her funnels' falls placed.
 pub fn match_schedule(
     layout: &ShipLayout,
     sinking: Option<SinkScenario>,
@@ -106,13 +98,11 @@ pub fn match_schedule(
     schedule
 }
 
-/// TestData.MatchPose: the pose such a match starts in.
 pub fn match_pose(layout: &ShipLayout, sinking: Option<SinkScenario>) -> Arc<ShipPose> {
     match_schedule(layout, sinking, 1, None).pose_at(0)
 }
 
-/// TestData.MatchSurfaces: a layout's Surfaces as a match makes them and honours them at a
-/// pose: every prop stood where it starts, no railing broken.
+/// Every prop where it starts, no railing broken.
 pub fn match_surfaces(layout: &Arc<ShipLayout>, pose: &Arc<ShipPose>) -> Surfaces {
     let mut made = surfaces(layout);
     made.honour(
@@ -124,14 +114,13 @@ pub fn match_surfaces(layout: &Arc<ShipLayout>, pose: &Arc<ShipPose>) -> Surface
     made
 }
 
-/// TestData.Crate: a crate as the steamer carries them, its underside at a point.
+/// The steamer's crate, its underside at `at`.
 pub fn crate_at(at: Vec3) -> ShipProp {
     let mut made = layout("steamer").props[0].clone();
     made.pos = at;
     made
 }
 
-/// TestData.Lifebuoy: a ring as the data's kind makes one, hung on a railing's span or none.
 pub fn lifebuoy(at: Vec3, railing: i32) -> ShipProp {
     let kinds = Arc::new(PropKinds::new(&root()));
     let kind = kinds.named("lifebuoy").expect("the lifebuoy kind");
@@ -149,7 +138,6 @@ pub fn lifebuoy(at: Vec3, railing: i32) -> ShipProp {
     }
 }
 
-/// TestData.Crated: the flat deck — or a layout — carrying some crates.
 pub fn crated(crates: Vec<ShipProp>, layout: Option<ShipLayout>) -> ShipLayout {
     let mut loaded = layout.unwrap_or_else(|| self::layout("flat_deck"));
     loaded.props = crates;
