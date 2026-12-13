@@ -71,7 +71,6 @@ fn a_copy_is_the_graph_built_over_its_surfaces() {
         "barque",
         "ferry",
         "freighter",
-        "small_titanic",
         "steamer",
         "titanic",
         "trawler",

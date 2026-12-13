@@ -139,17 +139,17 @@ fn a_wall_or_her_gear_is_never_furniture() {
 }
 
 #[test]
-fn the_small_titanics_mess_tables() {
-    let layout = common::load_ship("small_titanic");
+fn the_titanics_mess_tables() {
+    let layout = common::load_ship("titanic");
     let mut counts: BTreeMap<FurnitureKind, usize> = BTreeMap::new();
     for piece in room_furniture::of(&layout) {
         *counts.entry(piece.kind).or_insert(0) += 1;
     }
-    println!("small_titanic: {counts:?}");
+    println!("titanic: {counts:?}");
     // Her third-class dining saloons' long tables and her crew's are mess tables.
     assert_eq!(
         counts.get(&FurnitureKind::MessTable).copied().unwrap_or(0),
-        40
+        56
     );
 }
 
@@ -206,7 +206,7 @@ fn the_steamers_stokehold_has_an_engine() {
 /// (Unity's HerFittingsDressedOnAWorkerAreThoseDressedHere).
 #[test]
 fn her_fittings_dressed_beside_are_those_dressed_in_turn() {
-    for name in ["steamer", "ferry", "small_titanic", "barque"] {
+    for name in ["steamer", "ferry", "barque"] {
         let layout = common::ship(name);
         let kit = EveryPart;
         let mut here = Fittings::new(&kit, &layout, indoors(&layout)).with_rules(rules());

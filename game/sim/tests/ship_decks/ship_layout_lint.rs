@@ -1332,7 +1332,7 @@ const SMALL_DECK: f64 = 20.0;
 
 /// Ships left as the reference laid them out (ADR 0117): a deck of theirs needs two stairs up,
 /// side by side or not, as the reference's lint had it.
-const LAID_OUT_BY_THE_REFERENCE: [&str; 2] = ["ships/titanic.json", "ships/small_titanic.json"];
+const LAID_OUT_BY_THE_REFERENCE: [&str; 1] = ["ships/titanic.json"];
 
 /// The middle of a stair's upper edge, in plan.
 fn stair_head(ramp: &ShipRamp) -> Vec2 {

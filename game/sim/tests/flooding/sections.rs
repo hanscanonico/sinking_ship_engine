@@ -6,14 +6,7 @@ use sim::sinking::{HullSection, ShipStructure};
 use sim::vec2::Vec2;
 use sim::SimMath;
 
-const SHIPS: [&str; 6] = [
-    "titanic",
-    "small_titanic",
-    "steamer",
-    "trawler",
-    "tug",
-    "barque",
-];
+const SHIPS: [&str; 5] = ["titanic", "steamer", "trawler", "tug", "barque"];
 
 fn next_up(value: f64) -> f64 {
     stepped(value, 1)

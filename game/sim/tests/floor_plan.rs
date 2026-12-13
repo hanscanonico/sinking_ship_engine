@@ -17,8 +17,8 @@ use sim::{
     Vec3,
 };
 
-/// The fleet's two liners: each a test of her own, for the size of her.
-const LINERS: [&str; 2] = ["small_titanic", "titanic"];
+/// The fleet's liner: a test of her own, for the size of her.
+const LINERS: [&str; 1] = ["titanic"];
 
 /// Every ship of the data's fleet, the test-only ones too.
 fn ships() -> Vec<String> {
@@ -217,13 +217,6 @@ fn a_plan_answers_as_surfaces_over_every_square_of_the_smaller_ships() {
             swept.stood
         );
     }
-}
-
-#[test]
-fn a_plan_answers_as_surfaces_over_every_square_of_the_small_titanic() {
-    let (layout, surfaces) = whole("small_titanic");
-    let swept = sweep(&layout, &surfaces, &deck::rules(), false);
-    assert!(swept.standing > 0, "her plans answered nowhere");
 }
 
 #[test]

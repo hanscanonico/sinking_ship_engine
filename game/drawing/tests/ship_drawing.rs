@@ -678,7 +678,7 @@ fn a_funnel_under_a_roof_is_drawn_with_its_room() {
         }
     }
     assert!(
-        roofed.contains(&"small_titanic"),
-        "her funnels stand in her officers' quarters: {roofed:?}"
+        roofed.contains(&"steamer"),
+        "the steamer's funnel stands in a room: {roofed:?}"
     );
 }

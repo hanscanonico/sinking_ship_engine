@@ -65,7 +65,6 @@ fn a_ship_is_named_and_struck_in_her_own_sea() {
             "barque",
             "ferry",
             "freighter",
-            "small_titanic",
             "steamer",
             "titanic",
             "trawler",

@@ -138,14 +138,7 @@ fn the_long_way(structure: &ShipStructure, ship_point: Vec3) -> i32 {
     CellMap::NONE
 }
 
-const SHIPS: [&str; 6] = [
-    "titanic",
-    "small_titanic",
-    "steamer",
-    "trawler",
-    "tug",
-    "barque",
-];
+const SHIPS: [&str; 5] = ["titanic", "steamer", "trawler", "tug", "barque"];
 const SCATTERED: i32 = 600;
 
 #[test]

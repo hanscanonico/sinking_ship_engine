@@ -50,15 +50,7 @@ fn of(counts: &BTreeMap<(Stowage, &'static str), usize>, stowage: Stowage, part:
 #[test]
 fn her_working_spaces_are_stowed() {
     let mut told = Vec::new();
-    for name in [
-        "trawler",
-        "steamer",
-        "barque",
-        "ferry",
-        "tug",
-        "small_titanic",
-        "freighter",
-    ] {
+    for name in ["trawler", "steamer", "barque", "ferry", "tug", "freighter"] {
         let counts = tally(name);
         let total: usize = counts.values().sum();
         println!("{name}: {total} pieces {counts:?}");
@@ -101,10 +93,9 @@ fn her_working_spaces_are_stowed() {
         of(ferry, Stowage::Cars, hold_dressing::CHAIN) >= 10,
         "the ferry's lashing chains"
     );
-    let small = get("small_titanic");
     assert!(
-        of(small, Stowage::Coal, hold_dressing::HEAP) > 0,
-        "the small Titanic's bunkers"
+        of(&tally("titanic"), Stowage::Coal, hold_dressing::HEAP) > 0,
+        "the Titanic's bunkers"
     );
     // The freighter's middle hold, opened as a room of hers (ADR 0117), holds her cargo.
     assert!(
@@ -117,15 +108,7 @@ fn her_working_spaces_are_stowed() {
 /// floors, her doorways and her rails: the middle of each piece's foot kept out of them.
 #[test]
 fn every_piece_keeps_clear_of_her_ways() {
-    for name in [
-        "trawler",
-        "steamer",
-        "barque",
-        "ferry",
-        "tug",
-        "small_titanic",
-        "freighter",
-    ] {
+    for name in ["trawler", "steamer", "barque", "ferry", "tug", "freighter"] {
         let layout = common::ship(name);
         for piece in pieces(&layout) {
             let room = &layout.rooms[piece.room];

@@ -7,7 +7,7 @@ use crate::language::Language;
 /// The most digits the seed field takes: every such number is a seed (MatchChoices).
 pub const SEED_DIGITS: usize = 18;
 
-/// A name out of the data as a list shows it: in words, each first letter up ("Small Titanic"), or translated ("Petit Titanic").
+/// A name out of the data as a list shows it: in words, each first letter up ("Flat Deck"), or translated ("Cargo").
 pub fn shown(lang: &Language, named: &str) -> String {
     lang.titled(named)
 }

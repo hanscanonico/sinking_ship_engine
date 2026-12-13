@@ -23,7 +23,6 @@ fn her_stations_run_aft_to_forward() {
         "barque",
         "ferry",
         "freighter",
-        "small_titanic",
         "steamer",
         "titanic",
         "trawler",
@@ -168,7 +167,7 @@ fn top(shape: &HullShape, station: usize) -> f64 {
 
 /// The Titanic's counter closes round in plan onto her sternpost (ADR 0041), her breadth from
 /// nothing at her end out to her data's last section's, steepest at her end; a stern her data
-/// keeps square (the freighter's, the small Titanic's) is left square.
+/// keeps square (the freighter's) is left square.
 #[test]
 fn the_titanics_counter_closes_round_in_plan() {
     let widest = |shape: &HullShape, station: usize| {
@@ -204,11 +203,10 @@ fn the_titanics_counter_closes_round_in_plan() {
     assert!(at < shape.stations[0] - 2.0, "{at}");
     assert!(shape.round_reach() > 8.0, "{}", shape.round_reach());
 
-    for name in ["freighter", "small_titanic"] {
-        let layout = common::load_ship(name);
-        let shape = HullShape::of(&layout);
-        assert!(widest(&shape, 0) > 1.0, "{name}: square across");
-        assert!(shape.stern_u().is_none(), "{name}");
-        assert_eq!(shape.paint_u(shape.stations[0]), shape.stations[0]);
-    }
+    let name = "freighter";
+    let layout = common::load_ship(name);
+    let shape = HullShape::of(&layout);
+    assert!(widest(&shape, 0) > 1.0, "{name}: square across");
+    assert!(shape.stern_u().is_none(), "{name}");
+    assert_eq!(shape.paint_u(shape.stations[0]), shape.stations[0]);
 }

@@ -15,7 +15,6 @@ fn her_boot_line_is_v_0_on_every_ship() {
         "barque",
         "ferry",
         "freighter",
-        "small_titanic",
         "steamer",
         "titanic",
         "trawler",

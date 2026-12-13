@@ -275,16 +275,14 @@ fn bots_think_less_often_only_past_the_big_ship_zones() {
         assert_eq!(big.think_period, profile.big_ship_think_period, "{name}");
         assert_ne!(profile.think_period, big.think_period, "{name}");
 
-        // The steamer's and the Small Titanic's bots think as ever.
-        for ship in ["steamer", "small_titanic"] {
-            let layout = Arc::new(common::deck::layout(ship));
-            let surfaces = Shared::new(common::deck::surfaces(&layout));
-            let zones =
-                WalkGraph::new(layout, surfaces, Arc::new(common::deck::rules())).zone_count();
-            assert!(
-                Arc::ptr_eq(&profile.for_ship(zones), &profile),
-                "{name} on {ship}'s {zones} zones"
-            );
-        }
+        // The steamer's bots think as ever.
+        let ship = "steamer";
+        let layout = Arc::new(common::deck::layout(ship));
+        let surfaces = Shared::new(common::deck::surfaces(&layout));
+        let zones = WalkGraph::new(layout, surfaces, Arc::new(common::deck::rules())).zone_count();
+        assert!(
+            Arc::ptr_eq(&profile.for_ship(zones), &profile),
+            "{name} on {ship}'s {zones} zones"
+        );
     }
 }

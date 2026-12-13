@@ -317,7 +317,6 @@ mod tests {
             "barque",
             "ferry",
             "freighter",
-            "small_titanic",
             "steamer",
             "titanic",
             "trawler",

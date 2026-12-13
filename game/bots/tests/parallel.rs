@@ -31,7 +31,7 @@ fn bots_side_by_side_play_the_match_they_play_in_turn() {
 fn every_ship_plays_the_same_in_turn_and_side_by_side() {
     let ticks = 30 * 40;
     let fleet = sim::fleet::Fleet::new(&bots::data_root(), None).names();
-    assert!(fleet.len() >= 8, "the fleet: {fleet:?}");
+    assert!(fleet.len() >= 7, "the fleet: {fleet:?}");
     for ship in &fleet {
         let in_order = play_on(ship, 4, None, ticks);
         assert_eq!(play_on(ship, 4, Some(3), ticks), in_order, "{ship}");

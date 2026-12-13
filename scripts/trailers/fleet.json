@@ -64,7 +64,7 @@
       "card": "words",
       "seconds": 2.5,
       "lines": [
-        "Eight ships.",
+        "Seven ships.",
         "Every one goes down."
       ],
       "fade_in": 0.6
@@ -143,21 +143,6 @@
         "Ferry",
         "Up to 10 aboard"
       ]
-    },
-    {
-      "shot": "trailers-out/fleet/small_titanic_a",
-      "from": 2.0,
-      "to": 6.0,
-      "dissolve": 0.6,
-      "text": [
-        "Small Titanic",
-        "Up to 16 aboard"
-      ]
-    },
-    {
-      "shot": "trailers-out/fleet/small_titanic_b",
-      "from": 8.0,
-      "to": 13.5
     },
     {
       "shot": "trailers-out/fleet/titanic_a",

@@ -101,9 +101,6 @@ msgstr "cubierta plana"
 msgid "freighter"
 msgstr "carguero"
 
-msgid "small titanic"
-msgstr "Titanic pequeño"
-
 msgid "steamer"
 msgstr "vapor"
 
