@@ -11,6 +11,7 @@ use std::sync::Arc;
 pub mod bake;
 pub mod checks;
 pub mod dump;
+pub mod watch;
 
 /// A seat to a job, the heaviest first: a seat about to think costs many walking (ADR 0015).
 pub struct JobSpread(pub Arc<JobPool>);

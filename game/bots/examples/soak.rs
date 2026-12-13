@@ -24,7 +24,8 @@
 //! soft: stuck eye_in_solid (ADR 0054). Exits 1 on a hard finding, or CHANGED unless --accept.
 //! ```
 
-use bots::checks::{self, EyeCheck, OFF_FLOOR_TICKS};
+use bots::checks;
+use bots::watch::{EyePlace, Severity, Watcher, What};
 use sim::ai::bot_brain::Intent;
 use sim::ai::bot_input_source::BotInputSource;
 use sim::faces::Faces;
@@ -34,10 +35,7 @@ use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
 use sim::match_runner::MatchRunner;
 use sim::match_setup::{MatchSetup, Warm};
-use sim::match_sim::MatchSim;
-use sim::match_state::MatchPhase;
 use sim::player_state::PlayerBody;
-use sim::rect2::Rect2;
 use sim::replayed::{ReplayedMatch, Verdict};
 use sim::ship_pose::ShipPose;
 use sim::snapshot_digest::Checkpoint;
@@ -491,16 +489,6 @@ struct Outcome {
     replay_s: f64,
 }
 
-/// Where a seat's eye was in her solids; `deepest` through an underside.
-#[derive(Clone)]
-struct EyePlace {
-    ticks: u64,
-    first_tick: i32,
-    first_seat: i32,
-    deepest: f64,
-    detail: String,
-}
-
 /// Bytes its thread held; the bots free the step's snapshots, so their share can go below nought.
 #[derive(Clone, Copy, Default)]
 struct Memory {
@@ -588,14 +576,9 @@ impl Outcome {
     }
 }
 
-/// Per seat, carried from tick to tick.
+/// Per seat, the stuck window carried from tick to tick.
 #[derive(Clone)]
 struct Watch {
-    was_out: bool,
-    out_tick: i32,
-    /// Ticks on end; `off_why` the first one's reason.
-    off_floor: i32,
-    off_why: String,
     /// Where the seat stood when the stuck window opened.
     anchor: Vec2,
     anchor_piece: i32,
@@ -610,10 +593,6 @@ struct Watch {
 impl Watch {
     fn new() -> Self {
         Watch {
-            was_out: false,
-            out_tick: -1,
-            off_floor: 0,
-            off_why: String::new(),
             anchor: Vec2::new(f64::NAN, f64::NAN),
             anchor_piece: -1,
             since: 0,
@@ -643,15 +622,11 @@ fn slope_of(pose: &Arc<ShipPose>, piece: i32, up: i32) -> f64 {
 }
 
 struct Checker {
-    hull: Rect2,
+    watcher: Watcher,
     stuck_ticks: i32,
     stuck_metres: f64,
     max_ticks: i32,
     watch: Vec<Watch>,
-    left: i32,
-    eye: EyeCheck,
-    /// Tick, winner and every seat's place as the win was told, held through the epilogue (0107).
-    won: Option<(i32, i32, Vec<i32>)>,
 }
 
 fn intent_name(i: usize) -> String {
@@ -661,227 +636,44 @@ fn intent_name(i: usize) -> String {
 impl Checker {
     fn new(config: &MatchConfig, stuck_seconds: f64, stuck_metres: f64, max_ticks: i32) -> Self {
         Checker {
-            hull: checks::hull_of(&config.ship),
+            watcher: Watcher::new(config),
             stuck_ticks: (stuck_seconds * Ticks::RATE as f64).round() as i32,
             stuck_metres,
             max_ticks,
             watch: vec![Watch::new(); config.seats as usize],
-            left: config.seats,
-            eye: EyeCheck::new(),
-            won: None,
         }
     }
 
-    fn check(
-        &mut self,
-        runner: &MatchRunner,
-        seen: &[Seen],
-        out: &mut Findings,
-        eyes: &mut BTreeMap<String, EyePlace>,
-    ) {
+    fn check(&mut self, runner: &MatchRunner, seen: &[Seen], out: &mut Findings) {
         let sim = &runner.sim;
         let state = &sim.state;
         let tick = state.tick - 1; // the tick just stepped
-        let live = state.phase != MatchPhase::Countdown;
+        for f in self.watcher.watch(sim) {
+            // The eye in her solids: once a match a place, every tick counted by place.
+            if let What::EyeInSolid {
+                first_here: false, ..
+            } = f.what
+            {
+                continue;
+            }
+            out.add(Finding {
+                kind: f.kind().name(),
+                hard: f.severity() == Severity::Hard,
+                tick: f.tick,
+                seat: f.seat,
+                detail: f.detail(),
+            });
+        }
+
         let pose = sim.pose();
         let rules = &sim.config.rules;
-        let mut add = |kind, hard, seat: i32, detail: String| {
-            out.add(Finding {
-                kind,
-                hard,
-                tick,
-                seat,
-                detail,
-            });
-        };
-
-        let left = state.remaining();
-        if left > self.left {
-            add(
-                "knockouts",
-                true,
-                -1,
-                format!("seats left went up, {} to {left}", self.left),
-            );
-        }
-        self.left = left;
-        if live && !sim.is_over() {
-            // A lone seat of two or more has won and plays on; nobody left ends it (ADR 0107).
-            if left == 0 {
-                add(
-                    "knockouts",
-                    true,
-                    -1,
-                    format!("match goes on with {left} seats left"),
-                );
-            }
-            if left == 1 && state.seats.len() > 1 && state.winner() < 0 {
-                add(
-                    "knockouts",
-                    true,
-                    -1,
-                    "one seat left in and the match not won".to_owned(),
-                );
-            }
-        }
-        self.epilogue(sim, &mut add);
-        if sim.is_over() {
-            let winner = state.winner();
-            if winner >= 0 {
-                let w = &state.seats[winner as usize];
-                if w.is_out() && left > 0 {
-                    add(
-                        "knockouts",
-                        true,
-                        winner,
-                        "the winner is out while another is in".to_owned(),
-                    );
-                }
-            }
-            if left == 1 && (winner < 0 || state.seats[winner as usize].is_out()) {
-                add(
-                    "knockouts",
-                    true,
-                    winner,
-                    format!("one seat left but the winner is {winner}"),
-                );
-            }
-        }
-
         for (i, p) in state.seats.iter().enumerate() {
+            if !self.watcher.in_play(sim, p) {
+                continue;
+            }
             let w = &mut self.watch[i];
             let seat = p.seat;
-            let finite = [p.pos.x, p.pos.y, p.pos.z, p.vel.x, p.vel.y, p.vel.z]
-                .iter()
-                .all(|v| v.is_finite());
-            if !finite {
-                add(
-                    "non_finite",
-                    true,
-                    seat,
-                    format!("pos={:?} vel={:?} body={:?}", p.pos, p.vel, p.body),
-                );
-            }
-
-            // An out seat stays out, its tick and place as they were.
-            if p.is_out() {
-                if !w.was_out {
-                    w.was_out = true;
-                    w.out_tick = p.out_tick;
-                    if p.out_tick < 0
-                        || p.out_tick > tick
-                        || p.place < 1
-                        || p.place > state.seats.len() as i32
-                    {
-                        add(
-                            "knockouts",
-                            true,
-                            seat,
-                            format!("out with out_tick={} place={}", p.out_tick, p.place),
-                        );
-                    }
-                } else if p.out_tick != w.out_tick {
-                    add(
-                        "knockouts",
-                        true,
-                        seat,
-                        format!("out_tick moved from {} to {}", w.out_tick, p.out_tick),
-                    );
-                    w.out_tick = p.out_tick;
-                }
-                continue;
-            }
-            if w.was_out {
-                add("knockouts", true, seat, "came back from out".to_owned());
-                w.was_out = false;
-            }
-            if !finite || !live {
-                continue;
-            }
-
-            let outside = checks::outside(self.hull, p.pos);
-            if outside > 1000.0 || p.pos.y.abs() > 500.0 {
-                add(
-                    "left_world",
-                    true,
-                    seat,
-                    format!("{:?} {}", p.body, checks::place(&sim.config, p)),
-                );
-                continue;
-            }
-
             let grounded = p.body == PlayerBody::Grounded;
-            if grounded && outside > 1.0 {
-                add(
-                    "outside_hull",
-                    true,
-                    seat,
-                    format!(
-                        "{outside:.2} m outside her decks, {}",
-                        checks::place(&sim.config, p)
-                    ),
-                );
-            }
-
-            let off = if grounded && !p.is_climbing() {
-                checks::off_floor(sim, p)
-            } else {
-                None
-            };
-            match off {
-                Some(why) => {
-                    if w.off_floor == 0 {
-                        w.off_why = why;
-                    }
-                    w.off_floor += 1;
-                    if w.off_floor == OFF_FLOOR_TICKS {
-                        let why = std::mem::take(&mut w.off_why);
-                        add(
-                            "off_floor",
-                            true,
-                            seat,
-                            format!(
-                                "{why}, for {OFF_FLOOR_TICKS} ticks; {}",
-                                checks::place(&sim.config, p)
-                            ),
-                        );
-                    }
-                }
-                None => w.off_floor = 0,
-            }
-
-            // The eye in her solids: once a match a place, and every tick counted by place.
-            if let Some(hit) = self.eye.check(sim, p) {
-                let detail = format!(
-                    "{}, {}; eye=({:.2},{:.2},{:.2}) {}",
-                    hit.place,
-                    hit.depth(),
-                    hit.eye.x,
-                    hit.eye.y,
-                    hit.eye.z,
-                    checks::place(&sim.config, p)
-                );
-                let deep = hit.clip.over_underside;
-                match eyes.get_mut(&hit.place) {
-                    Some(e) => {
-                        e.ticks += 1;
-                        e.deepest = e.deepest.max(deep);
-                    }
-                    None => {
-                        add("eye_in_solid", false, seat, detail.clone());
-                        eyes.insert(
-                            hit.place.clone(),
-                            EyePlace {
-                                ticks: 1,
-                                first_tick: tick,
-                                first_seat: seat,
-                                deepest: deep,
-                                detail,
-                            },
-                        );
-                    }
-                }
-            }
 
             // Stuck: grounded, asking to walk, going nowhere.
             let at = Vec2::new(p.pos.x, p.pos.z);
@@ -917,11 +709,12 @@ impl Checker {
                         .map(|(i, n)| format!("{}:{}", intent_name(*i), n))
                         .collect::<Vec<_>>()
                         .join(",");
-                    add(
-                        "stuck",
-                        false,
+                    out.add(Finding {
+                        kind: "stuck",
+                        hard: false,
+                        tick,
                         seat,
-                        format!(
+                        detail: format!(
                             "moved {moved:.2} m in {:.0} s, asked to walk {}% of it; does={:?} target={} intents=[{intents}]; {:?} {}",
                             span as f64 / Ticks::RATE as f64,
                             w.asked * 100 / span.max(1),
@@ -930,49 +723,9 @@ impl Checker {
                             p.body,
                             checks::place(&sim.config, p)
                         ),
-                    );
+                    });
                 }
                 w.reopen(at, p.piece, tick);
-            }
-        }
-    }
-
-    /// Once won, the result stays as told while play goes on to the winner out or her end (0107).
-    fn epilogue(&mut self, sim: &MatchSim, add: &mut impl FnMut(&'static str, bool, i32, String)) {
-        let state = &sim.state;
-        let tick = state.tick - 1;
-        let places: Vec<i32> = state.seats.iter().map(|p| p.place).collect();
-        let winner = state.winner();
-        let Some((won_at, won_by, placed)) = &self.won else {
-            if winner >= 0 {
-                self.won = Some((tick, winner, places));
-            }
-            return;
-        };
-        if winner != *won_by
-            || places.iter().zip(placed).any(|(now, then)| {
-                // A seat out in the epilogue is placed only as the win placed it.
-                now != then && *then != 0
-            })
-        {
-            add(
-                "epilogue",
-                true,
-                *won_by,
-                format!(
-                    "the result won at tick {won_at} changed: winner {winner}, places {places:?}"
-                ),
-            );
-        }
-        if sim.is_over() && !state.seats[*won_by as usize].is_out() {
-            let end = sim.schedule.end_tick();
-            if tick < end {
-                add(
-                    "epilogue",
-                    true,
-                    *won_by,
-                    format!("over at tick {tick} with the winner in, before her end at {end}"),
-                );
             }
         }
     }
@@ -1124,6 +877,8 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
     let started = Instant::now();
     let before = live_bytes();
     let mut memory = Memory::default();
+    // Out here, so a panicking match still tells where its eyes went.
+    let mut checking: Option<Checker> = None;
     let result = panic::catch_unwind(AssertUnwindSafe(|| {
         let config = bots::config(ship, seed, seats);
         let seen = Arc::new(Mutex::new(vec![Seen::default(); seats]));
@@ -1151,7 +906,12 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
             None if end > 0 => end + GRACE_S * Ticks::RATE,
             None => 1800 * Ticks::RATE,
         };
-        let mut checker = Checker::new(&config, o.stuck_seconds, o.stuck_metres, max_ticks);
+        let checker = checking.insert(Checker::new(
+            &config,
+            o.stuck_seconds,
+            o.stuck_metres,
+            max_ticks,
+        ));
         while !runner.is_over() && runner.tick() < max_ticks {
             let tick = runner.tick();
             stepping.store(tick, Ordering::Relaxed);
@@ -1198,7 +958,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
             if let Some((from, to)) = o.trace {
                 trace(&runner, &seen, from, to, &o.trace_seats);
             }
-            checker.check(&runner, &seen, &mut outcome.findings, &mut outcome.eyes);
+            checker.check(&runner, &seen, &mut outcome.findings);
         }
         checker.finish(&runner, &mut outcome.findings);
         outcome.ticks = runner.tick();
@@ -1224,6 +984,9 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
             outcome.replay_s = replayed.elapsed().as_secs_f64();
         }
     }));
+    if let Some(checker) = checking.take() {
+        outcome.eyes = checker.watcher.eye_places().clone();
+    }
     outcome.wall_s = started.elapsed().as_secs_f64();
     // Everything the match made is dropped by now but the outcome's own few strings.
     memory.kept = live_bytes() - before;
