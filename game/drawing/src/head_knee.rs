@@ -1,6 +1,4 @@
-//! A ship under sail's head: the knee forward of her swept stem under her bowsprit, from under
-//! her waterline to her stemhead, reaching out more the higher it stands, curled in a fiddle
-//! scroll at its head. A slab in her plating's paint, fitted to `HullShape::stem_x`.
+//! A clipper's head: the knee forward of her stem, curled in a fiddle scroll at its top.
 
 use crate::axes;
 use crate::hull_shape::HullShape;
@@ -10,20 +8,18 @@ use glam::Vec3;
 use sim::vec2::Vec2;
 use std::f64::consts::PI;
 
-/// How far forward of her stem the knee reaches at her stemhead, and how far at its foot.
+/// Forward of her stem, at her stemhead and at its foot.
 pub const REACH: f64 = 0.9;
 pub(crate) const FOOT_REACH: f64 = 0.12;
 
-/// How far under her waterline its foot is, how thick it is, and how wide its scroll curls
-/// under her stemhead.
+/// Its foot's depth under her waterline.
 pub const UNDER: f64 = 0.4;
 pub(crate) const THICKNESS: f64 = 0.4;
 pub(crate) const CURL: f64 = 0.3;
 
 const STEPS: usize = 14;
 
-/// Its outline in her ship space (x, y) on her centreline: up its after edge on her stem,
-/// round its scroll and down its fore edge; empty for none.
+/// Ship space (x, y): up its after edge on her stem, round its scroll, down its fore edge.
 pub fn outline(shape: &HullShape, waterline: f64) -> Vec<Vec2> {
     let mut outline = Vec::new();
     if !shape.clipper() {
@@ -48,8 +44,7 @@ pub fn outline(shape: &HullShape, waterline: f64) -> Vec<Vec2> {
         ));
     }
 
-    // The scroll: from its after edge's top over and down onto its fore edge, curled under her
-    // stemhead, never standing over her sheer.
+    // Curled under her stemhead, never standing over her sheer.
     let tip = fore[fore.len() - 1];
     let radius = CURL * 0.5;
     let centre = head - radius;
@@ -61,14 +56,13 @@ pub fn outline(shape: &HullShape, waterline: f64) -> Vec<Vec2> {
         ));
     }
 
-    // Down its fore edge from under the scroll.
     let last = fore.len() - 1;
     fore[last] = Vec2::new(tip.x, centre);
     outline.extend(fore.iter().rev());
     outline
 }
 
-/// Where along her its fore edge stands at a height; NaN past its foot or head.
+/// NaN past its foot or head.
 pub(crate) fn fore_at(shape: &HullShape, waterline: f64, y: f64) -> f64 {
     let foot = waterline - UNDER;
     if !shape.clipper() || y < foot || y > shape.stem_head() {
@@ -90,7 +84,6 @@ pub fn draw(mesh: &mut MeshBuilder, shape: &HullShape, waterline: f64) {
     let side = axes::point_of(0.0, 0.0, half as f64);
     let facing = side.normalize();
 
-    // Its two faces, strip by strip from its after edge to its fore edge.
     let up = STEPS + 1;
     let count = outline.len();
     for step in 0..up - 1 {
@@ -116,7 +109,6 @@ pub fn draw(mesh: &mut MeshBuilder, shape: &HullShape, waterline: f64) {
         );
     }
 
-    // The scroll's faces, fanned from its middle.
     let mut middle = Vec3::ZERO;
     let mut at = up - 1;
     while at <= up + 7 && at < count {
@@ -148,7 +140,7 @@ pub fn draw(mesh: &mut MeshBuilder, shape: &HullShape, waterline: f64) {
         at += 1;
     }
 
-    // Round its edge, but where it lies on her stem.
+    // Not along her stem, where it lies flush.
     for at in up - 1..count - 1 {
         let a = point(outline[at]);
         let b = point(outline[at + 1]);

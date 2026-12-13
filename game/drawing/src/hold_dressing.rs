@@ -1,6 +1,4 @@
-//! Her working spaces stowed (ADR 0046): cargo set along the walls of holds, stores, bunkers,
-//! lockers, car decks and crew quarters by their kind and name, clear of doorways, stairs and
-//! props, the middle left to the sim's bodies. Kit pieces; choices hashed, no wall clock.
+//! Her working spaces stowed along their walls, the middle left to the sim's bodies (ADR 0046).
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
@@ -32,28 +30,22 @@ const PARTS: [&str; 8] = [CRATE, SACK, COIL, CHAIN, BUNDLE, STANCHION, BOARD, HE
 pub(crate) const CRATE_SIZE: GVec3 = GVec3::new(0.7, 0.7, 0.6);
 pub(crate) const SACK_SIZE: GVec3 = GVec3::new(0.26, 0.25, 0.46);
 pub(crate) const BUNDLE_SIZE: GVec3 = GVec3::new(1.0, 0.34, 0.28);
-/// A heap's model: across, out, and up over its foot (the growler's waterline).
+/// Its up is over its foot, the growler's waterline.
 pub(crate) const HEAP_SIZE: GVec3 = GVec3::new(2.4, 1.78, 0.6);
-/// A board's thickness, the model's (its face 1 by 1).
 pub(crate) const BOARD_THICK: f32 = 0.02;
 pub(crate) const STANCHION_SIZE: GVec3 = GVec3::new(0.1, 0.06, 1.0);
 
-/// How far off a side's face a stow's back stands, and off her shell (clear of her frames and
-/// stringers, `hold_fittings`).
+/// SHELL_OFF keeps clear of her frames and stringers (`hold_fittings`).
 pub(crate) const WALL_OFF: f64 = 0.04;
 pub(crate) const SHELL_OFF: f64 = 0.12;
 
-/// How far from a side's ends a stow keeps; how far apart along a side a stow is looked for.
 pub(crate) const SIDE_END: f64 = 0.05;
 pub const STEP: f64 = 0.1;
 
-/// How far before a doorway (or a side with no wall) nothing stands, and how far either side of
-/// it along the side.
+/// Before a doorway, or a side with no wall behind it.
 pub(crate) const DOORWAY_CLEAR: f64 = 1.3;
 pub(crate) const DOORWAY_ASIDE: f64 = 0.4;
 
-/// How far from a stair (in plan) and a hatch in the floor nothing stands; from a rail or a
-/// ladder; from one of the match's props (past its radius).
 pub const STAIR_CLEAR: f64 = 0.6;
 /// A stair whose foot stands this far over a room's floor or more is over its deckhead.
 pub const STAIR_OVER: f64 = 2.0;
@@ -61,57 +53,44 @@ pub(crate) const HOLE_CLEAR: f64 = 0.4;
 pub(crate) const RAIL_CLEAR: f64 = 0.25;
 pub(crate) const PROP_CLEAR: f64 = 0.4;
 
-/// How far under her deckhead the top of a stow keeps at least.
 pub(crate) const UNDER_DECKHEAD: f64 = 0.1;
 
-/// A fish hold's pounds: a bay between two stanchions, its depth off the side, its boards' top
-/// over the floor in POUND_BOARDS boards; the ice in it filled to between the least and the most
-/// of its boards' height.
 pub(crate) const BAY: f64 = 1.25;
 pub(crate) const POUND_DEEP: f64 = 0.7;
 pub(crate) const POUND_HIGH: f64 = 0.95;
 pub(crate) const POUND_BOARDS: usize = 3;
+/// Fractions of the pound boards' height.
 pub(crate) const ICE_LEAST: f64 = 0.45;
 pub(crate) const ICE_MOST: f64 = 0.82;
 
-/// A fish box: along the side, out from it, high.
+/// Along the side, out from it, high.
 pub(crate) const FISH_BOX: GVec3 = GVec3::new(0.6, 0.4, 0.24);
-/// The most boxes in a stack, and the highest a stack stands.
 pub(crate) const BOXES_MOST: usize = 6;
 pub(crate) const STACK_HIGHEST: f64 = 1.5;
 
-/// A cargo stow's slot along a side, its depth, and the gap left between two.
 pub(crate) const CARGO_SLOT: f64 = 1.5;
 pub(crate) const CARGO_DEEP: f64 = 0.8;
 pub(crate) const CARGO_GAP: f64 = 0.3;
-/// The highest a cargo stow stands.
 pub(crate) const CARGO_HIGH: f64 = 1.85;
 
-/// A coal heap: its slot and depth, and its height at the least and the most.
 pub(crate) const COAL_SLOT: f64 = 2.0;
 pub(crate) const COAL_DEEP: f64 = 1.1;
 pub(crate) const COAL_LEAST: f64 = 0.45;
 pub(crate) const COAL_MOST: f64 = 0.9;
 
-/// A sail locker's stow of bundles: its slot, depth, and how long a bundle.
 pub(crate) const SAIL_SLOT: f64 = 2.6;
 pub(crate) const SAIL_DEEP: f64 = 0.75;
 pub(crate) const SAIL_LONG: f32 = 2.4;
 
-/// A car deck's stow at the foot of a side: its slot, its depth (inside the lashing points), the
-/// gap between two.
 pub(crate) const CAR_SLOT: f64 = 2.4;
 pub(crate) const CAR_DEEP: f64 = 0.3;
 pub(crate) const CAR_GAP: f64 = 2.2;
-/// A wheel chock: along, out, high.
 pub(crate) const CHOCK: GVec3 = GVec3::new(0.32, 0.22, 0.14);
 
-/// A sea chest: along, out, high; its slot and the gap between two.
 pub const CHEST: GVec3 = GVec3::new(0.85, 0.45, 0.42);
 pub(crate) const CHEST_SLOT: f64 = 0.95;
 pub(crate) const CHEST_GAP: f64 = 0.35;
 
-/// What a working space of hers holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Stowage {
     Fish,
@@ -124,7 +103,6 @@ pub enum Stowage {
     Chests,
 }
 
-/// What a room holds, by its kind and its name; None for a room left as it is.
 pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<Stowage> {
     if room.crawl_space {
         return None;
@@ -157,8 +135,7 @@ pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<S
     }
 }
 
-/// A piece set down: its part, place and coats, the room it stows, and the height under which
-/// it is cut (NaN for none: a heap is cut at the floor).
+/// `cut_under` is NaN for none; a heap is cut at the floor.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Piece {
     pub part: &'static str,
@@ -172,7 +149,6 @@ pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
 
-/// Every working space of hers stowed.
 pub fn dress(fittings: &mut Fittings) {
     if !has(fittings.kit()) {
         return;
@@ -205,8 +181,7 @@ pub fn dress(fittings: &mut Fittings) {
     });
 }
 
-/// Every piece her working spaces are stowed with, room by room in her rooms' order; her doors'
-/// leaves lie open over the rectangles given, at their sills.
+/// Room by room in her rooms' order; her doors' leaves lie open over `leaves`, at their sills.
 pub fn placements(
     survey: &crate::survey::Survey,
     indoors: &dyn Fn(GVec3) -> bool,
@@ -224,8 +199,7 @@ pub fn placements(
     if stowed.is_empty() {
         return pieces;
     }
-    // What CabinFittings stands on the floors of the rooms chests go in (washstands, lockers),
-    // kept clear of.
+    // Her washstands and lockers on the chests' floors, kept clear of.
     let cabin: Vec<(usize, Vec2)> = if stowed.iter().any(|&(_, s)| s == Stowage::Chests) {
         crate::cabin_fittings::placements(
             survey,
@@ -258,7 +232,6 @@ pub fn placements(
     pieces
 }
 
-/// A room being stowed: what of hers stands in it, and what has been stowed so far.
 struct Stow<'a> {
     layout: &'a ShipLayout,
     room: &'a ShipRoom,
@@ -308,8 +281,7 @@ impl<'a> Stow<'a> {
             .filter(|r| {
                 let low = r.start_height.min(r.end_height);
                 let high = r.start_height.max(r.end_height);
-                // A flight up from this floor or down through it, in the room (not one over
-                // its deckhead, nor one behind its walls).
+                // Up from or down through this floor, not over its deckhead nor behind walls.
                 low < floor + STAIR_OVER
                     && high > floor - 0.1
                     && r.area.intersects(room.area, false)
@@ -382,8 +354,6 @@ impl<'a> Stow<'a> {
         stow
     }
 
-    /// Before every stretch of a side no wall stands behind from the floor to a head's height (a
-    /// doorway, or a side open to the next room), the plan nothing stands on.
     fn doorways(&self) -> Vec<Rect2> {
         let mut gaps = Vec::new();
         for side in &self.sides {
@@ -413,13 +383,11 @@ impl<'a> Stow<'a> {
         gaps
     }
 
-    /// Whether a stow may stand over a plan of hers up to a height over the floor.
     fn clear(&self, area: Rect2, high: f64) -> bool {
         self.why_not(area, high).is_none()
     }
 
-    /// Why a stow may not stand over a plan of hers up to a height over the floor (what of hers
-    /// is in its way), or None.
+    /// The name of what of hers is in the way, or None.
     fn why_not(&self, area: Rect2, high: f64) -> Option<&'static str> {
         if !self.room.area.grow(0.05).encloses(area) {
             return Some("room");
@@ -478,7 +446,6 @@ impl<'a> Stow<'a> {
         {
             return Some("prop");
         }
-        // Under her deckhead all over it.
         for &p in &points[..5] {
             let deck = machinery::deckhead(self.layout, p, self.floor);
             if deck.is_nan() || deck - self.floor < high + UNDER_DECKHEAD {
@@ -496,7 +463,7 @@ impl<'a> Stow<'a> {
         None
     }
 
-    /// How high her deckhead stands over the floor at a point of her plan (NaN under the sky).
+    /// NaN under the sky.
     fn headroom(&self, at: Vec2) -> f64 {
         machinery::deckhead(self.layout, at, self.floor) - self.floor
     }
@@ -591,7 +558,6 @@ impl<'a> Stow<'a> {
         }
     }
 
-    /// A side walked for `slots`, each clear given a stow of `fill`'s.
     fn row(
         &mut self,
         side: &Side,
@@ -631,7 +597,6 @@ impl<'a> Stow<'a> {
         }
     }
 
-    /// A fish hold's side along her: pounds bay by bay, each run of them closed at its ends.
     fn pounds(&mut self, side: &Side, number: usize, pieces: &mut Vec<Piece>) {
         let off = if side.hull { SHELL_OFF } else { WALL_OFF };
         let mut from = side.from + SIDE_END;
@@ -655,7 +620,6 @@ impl<'a> Stow<'a> {
             }
             posts.push(b);
             let seed = fnv1a(&[room as u64, number as u64, count as u64, 7]);
-            // Its boards stacked along its front, between the stanchions.
             let board_high = (POUND_HIGH - 0.02 * (POUND_BOARDS - 1) as f64) / POUND_BOARDS as f64;
             for level in 0..POUND_BOARDS {
                 let up = level as f64 * (board_high + 0.02);
@@ -669,13 +633,11 @@ impl<'a> Stow<'a> {
                     0.04,
                 ));
             }
-            // What is in it.
             let inner_from = a + 0.06;
             let inner_to = b - 0.06;
             let headroom = self.headroom(side.plan_at((a + b) * 0.5, off + POUND_DEEP * 0.5));
             match seed % 10 {
                 0 | 1 => {
-                    // Fish boxes stacked in the pound.
                     let columns = 2;
                     let long = (inner_to - inner_from) / columns as f64;
                     for column in 0..columns {
@@ -721,7 +683,6 @@ impl<'a> Stow<'a> {
             if headroom.is_nan() {
                 continue;
             }
-            // The stanchion, floor to deckhead, its face flush with the boards'.
             let middle = point(side, at, front - 0.06, 0.0);
             let (across, inward) = frame(side);
             pieces.push(Piece {
@@ -737,7 +698,6 @@ impl<'a> Stow<'a> {
                 room,
                 cut_under: f32::NAN,
             });
-            // A board across the pound at it, from the side to its front.
             let start = point(side, at, off, 0.0);
             let scale = GVec3::new(
                 POUND_DEEP as f32 - 0.06,
@@ -755,7 +715,6 @@ impl<'a> Stow<'a> {
         }
     }
 
-    /// A fish hold's end: stacks of fish boxes two deep, or coiled warps, or a heap of net.
     fn fish_end(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
         let room = self.index;
         let middle = (slot.from + slot.to) * 0.5;
@@ -924,7 +883,6 @@ impl<'a> Stow<'a> {
 
     fn cars(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
         let (across, inward) = frame(&slot.side);
-        // Two lashing chains laid along the foot of the side.
         for (count, off) in [0.08, 0.2].into_iter().enumerate() {
             let start = slot.side_start(slot.from + 0.1 + 0.15 * count as f64);
             let at = point(&slot.side, start, slot.off + off, 0.0);
@@ -938,7 +896,6 @@ impl<'a> Stow<'a> {
                 cut_under: f32::NAN,
             });
         }
-        // A stack of wheel chocks at its end.
         let middle = slot.to - 0.35;
         let levels = 1 + seed as usize % 3;
         for level in 0..levels {
@@ -985,11 +942,8 @@ impl<'a> Stow<'a> {
     }
 }
 
-/// What fills a slot: the room, the slot, its seed, the pieces it adds to.
 type Fill<'a> = fn(&Stow<'a>, &Slot, u32, &mut Vec<Piece>);
 
-/// The slots a side is walked for: so long and deep, each clear up to so high, so far apart at
-/// least.
 #[derive(Clone, Copy)]
 struct Slots {
     long: f64,
@@ -998,7 +952,7 @@ struct Slots {
     gap: f64,
 }
 
-/// A spot along a side of a room: its middle so far along the side, its back so far off it.
+/// Its middle so far along the side, its back so far off it.
 #[derive(Clone, Copy)]
 struct Spot<'s> {
     side: &'s Side,
@@ -1007,7 +961,6 @@ struct Spot<'s> {
     off: f64,
 }
 
-/// A slot along a side a stow fills.
 #[derive(Clone, Debug)]
 struct Slot {
     side: Side,
@@ -1023,7 +976,6 @@ impl Slot {
         (self.from + self.to) * 0.5
     }
 
-    /// Its first or last half along the side.
     fn half(&self, first: bool) -> Slot {
         let middle = self.middle();
         let (from, to) = if first == (self.side.sign() > 0.0) {
@@ -1038,7 +990,7 @@ impl Slot {
         }
     }
 
-    /// Where along the side a piece laid along it from here starts, its along the side's.
+    /// Where a piece laid along the side from here starts, in the side's along.
     fn side_start(&self, at: f64) -> f64 {
         if self.side.sign() > 0.0 {
             at
@@ -1054,7 +1006,7 @@ trait SideWays {
 }
 
 impl SideWays for Side {
-    /// Whether the side's along runs up its axis (1) or down it (-1).
+    /// 1 if the side's along runs up its axis, -1 down it.
     fn sign(&self) -> f64 {
         if self.along.x + self.along.y > 0.0 {
             1.0
@@ -1069,20 +1021,17 @@ impl SideWays for Side {
     }
 }
 
-/// A side's way along it and its way into the room, in her ship space.
+/// Along the side and into the room, in her ship space.
 fn frame(side: &Side) -> (GVec3, GVec3) {
     let across = way(side.along);
     let inward = way(Vec2::new(-side.outward.x, -side.outward.y));
     (across, inward)
 }
 
-/// A point of her ship space by a side: so far along it, so far off its face, so high over the
-/// floor.
 fn point(side: &Side, along: f64, off: f64, up: f64) -> GVec3 {
     axes::point(side.at(along, up, off))
 }
 
-/// The plan of a stretch of a side, from one distance off its face to another.
 fn plan(side: &Side, from: f64, to: f64, near: f64, far: f64) -> Rect2 {
     let a = side.plan_at(from, near);
     let b = side.plan_at(to, far);
@@ -1094,8 +1043,6 @@ fn plan(side: &Side, from: f64, to: f64, near: f64, far: f64) -> Rect2 {
     )
 }
 
-/// A board standing on its edge along a side, from one distance along it to another, its face
-/// so far off the side, its foot so high, so high and so thick.
 fn board(
     side: &Side,
     room: usize,
@@ -1123,8 +1070,7 @@ fn board(
     }
 }
 
-/// A heap (ice, coal, net) about a spot so long and deep, its back the spot's off the side, so
-/// high over the floor; cut at the floor, turned end for end by the seed.
+/// Cut at the floor, turned end for end by the seed.
 fn heap(
     spot: Spot,
     long: f64,
@@ -1157,8 +1103,7 @@ fn heap(
     }
 }
 
-/// A stack of fish boxes so many high (under the deckhead and STACK_HIGHEST) at a spot, its
-/// back the spot's off the side; each box a little turned and shifted by the seed.
+/// Under the deckhead and STACK_HIGHEST; each box a little turned and shifted by the seed.
 fn boxes(spot: Spot, levels: usize, headroom: f64, seed: u32, pieces: &mut Vec<Piece>) {
     let Spot {
         side,
@@ -1197,7 +1142,6 @@ fn boxes(spot: Spot, levels: usize, headroom: f64, seed: u32, pieces: &mut Vec<P
     }
 }
 
-/// Coils of rope laid one on another at a spot.
 fn coils(spot: Spot, count: usize, seed: u32, finish: Finish, pieces: &mut Vec<Piece>) {
     let Spot {
         side,
@@ -1221,8 +1165,6 @@ fn coils(spot: Spot, count: usize, seed: u32, finish: Finish, pieces: &mut Vec<P
     }
 }
 
-/// Crates on dunnage two along, one to three high each (under the deckhead), in their own paint
-/// or another's (a bale's canvas, a trunk's leather).
 fn crates(slot: &Slot, room: usize, seed: u32, painted: Option<Finish>, pieces: &mut Vec<Piece>) {
     let side = &slot.side;
     let (across, inward) = frame(side);
@@ -1231,7 +1173,6 @@ fn crates(slot: &Slot, room: usize, seed: u32, painted: Option<Finish>, pieces: 
     let dunnage = painted.is_none();
     let lift = if dunnage { 0.05 } else { 0.0 };
     if dunnage {
-        // Two boards across under the stow.
         for end in [0.2, long - 0.35] {
             let start = slot.side_start(slot.from + end);
             let at = point(side, start, slot.off, 0.0);
@@ -1281,7 +1222,6 @@ fn crates(slot: &Slot, room: usize, seed: u32, painted: Option<Finish>, pieces: 
     }
 }
 
-/// Rows of sacks along a side, two deep, a few lying on them.
 fn sacks(slot: &Slot, room: usize, seed: u32, pieces: &mut Vec<Piece>) {
     let side = &slot.side;
     let (across, inward) = frame(side);
@@ -1309,7 +1249,6 @@ fn sacks(slot: &Slot, room: usize, seed: u32, pieces: &mut Vec<Piece>) {
     }
 }
 
-/// A stow under a tarred tarpaulin.
 fn tarpaulin(slot: &Slot, room: usize, seed: u32, pieces: &mut Vec<Piece>) {
     let side = &slot.side;
     let (across, inward) = frame(side);
@@ -1329,24 +1268,21 @@ fn tarpaulin(slot: &Slot, room: usize, seed: u32, pieces: &mut Vec<Piece>) {
     });
 }
 
-/// A way turned about the up by so many radians.
+/// `turn` in radians about the up.
 fn rotate(way: GVec3, turn: f32) -> GVec3 {
     let (sin, cos) = turn.sin_cos();
     GVec3::new(way.x * cos - way.z * sin, way.y, way.x * sin + way.z * cos).normalize()
 }
 
-/// A number between -most and most from a seed's bits.
 fn jitter(seed: u32, most: f32) -> f32 {
     ((seed % 2001) as f32 / 1000.0 - 1.0) * most
 }
 
-/// Whether a line of her plan from a to b crosses a rectangle.
 fn crosses(area: Rect2, a: Vec2, b: Vec2) -> bool {
     let steps = ((a.distance_to(b) / 0.1).ceil() as usize).max(1);
     (0..=steps).any(|step| area.has_point(a.lerp(b, step as f64 / steps as f64)))
 }
 
-/// How far a point lies from a rectangle (0 inside it).
 fn distance(area: Rect2, at: Vec2) -> f64 {
     let dx = (area.position.x - at.x).max(at.x - area.end().x).max(0.0);
     let dy = (area.position.y - at.y).max(at.y - area.end().y).max(0.0);

@@ -1,6 +1,4 @@
-//! The rents the iceberg tore in her plating along the gash: a dark hole, ragged and pinched at
-//! its ends, ringed by a torn steel lip (`LIP`) over the faintly lit sea (`HOLE`), so a dark room
-//! still shows the wound. One small mesh each in her ship space, made once as it is torn.
+//! The iceberg's rents along the gash: one small mesh each, made once as it is torn.
 
 use crate::axes;
 use crate::fx_cue::FxCue;
@@ -9,54 +7,45 @@ use glam::Vec2 as UvVec;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
-/// How many rents are drawn at once, at most.
 pub const MOST: usize = 24;
 
-/// The lip is this much bigger than the hole it rings, and the hole stands this far off it, in
-/// metres, so the lip never hides it.
+/// LIFT keeps the hole this far off the lip, in metres, so the lip never hides it.
 pub const LIP: f64 = 1.3;
 pub const LIFT: f64 = 0.02;
 
-/// How many points round each of a rent's torn edges.
 pub const TEARS: i32 = 30;
 
-/// The hole's dark sea and the lip's bare steel (the Godot game's, sRGB), and how brightly
-/// each lights itself, in nits.
+/// The Godot game's, sRGB; the glows in nits.
 pub const HOLE_SEA: [f32; 3] = [0.051, 0.133, 0.161];
 pub const BARE_STEEL: [f32; 3] = [0.3, 0.29, 0.28];
 pub const LIP_GLOW: f32 = 0.08;
 pub const HOLE_GLOW: f32 = 0.8;
 
-/// How smooth the sea behind the hole is: wet, catching the light of the room.
+/// Wet, catching the room's light.
 pub const HOLE_SMOOTHNESS: f32 = 0.9;
 
-/// A rent's two paints: her torn plate (Unity's submesh 0) and the dark sea behind the hole and
-/// in the sprung rivets' holes (submesh 1).
+/// Unity's submeshes: torn plate, then the dark sea behind the hole and sprung rivets.
 pub const PLATE: usize = 0;
 pub const HOLE: usize = 1;
 pub const PAINTS: usize = 2;
 
-/// How far a petal stands out at its tip, at least and at most, as a share of the rent's
-/// height there; a rent on her hull, OUTWARD of that.
+/// Shares of the rent's height at the petal's tip; a rent on her hull bends OUTWARD of that.
 pub(crate) const PETAL_LEAST: f64 = 0.12;
 pub(crate) const PETAL_MOST: f64 = 0.32;
 pub(crate) const OUTWARD: f64 = 0.3;
 
-/// How far each petal's lip curls over past its tip, at least and at most, in metres; how
-/// thick her plate is.
+/// Metres.
 pub(crate) const CURL_LEAST: f64 = 0.015;
 pub(crate) const CURL_MOST: f64 = 0.05;
 pub(crate) const PLATE_THICKNESS: f64 = 0.014;
 
-/// Her rivets along a tear's foot: how far apart, how far out from the torn edge, how big, how
-/// proud; about one in SPRUNG is sprung.
+/// Metres; about one in SPRUNG is sprung.
 pub(crate) const RIVET_SPAN: f64 = 0.075;
 pub(crate) const RIVET_OUT: f64 = 0.035;
 pub(crate) const RIVET_RADIUS: f64 = 0.011;
 pub(crate) const RIVET_HEAD: f64 = 0.008;
 pub(crate) const SPRUNG: f64 = 3.0;
 
-/// Where a rent is torn, as its cue tells it: what its plating is shaped from ([`shape`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tear {
     pub from: Vec3,
@@ -67,28 +56,21 @@ pub struct Tear {
 }
 
 impl Tear {
-    /// Its plate and its hole, in her ship space (the drawing's axes): some 15,000 triangles,
-    /// a few milliseconds to shape, so on any thread but the window's.
+    /// Some 15,000 triangles, a few milliseconds: so on any thread but the window's.
     pub fn mesh(&self) -> MeshBuilder {
         shape(self.from, self.to, self.half, self.toward, self.inside)
     }
 }
 
-/// One rent laid in her plating.
 pub struct Rent {
-    /// Where it is torn: its plating is shaped from this where it is uploaded.
     pub tear: Tear,
-    /// Where it lies along her, as torn.
     pub x: f64,
-    /// Inside her, on a room's lining; else on her hull.
     pub inside: bool,
-    /// Whether it is drawn: torn and not cleared since.
     pub shown: bool,
 }
 
 impl Rent {
-    /// Inside her it is in the sea's excluder, as her lining is; on her hull the sea covers it
-    /// once it is under.
+    /// Inside, in the sea's excluder as her lining is; on her hull the sea covers it once under.
     pub fn kept_from_sea(&self) -> bool {
         self.inside
     }
@@ -105,18 +87,15 @@ impl GashRents {
         GashRents::default()
     }
 
-    /// How many rents are torn in her.
     pub fn count(&self) -> usize {
         self.laid.min(MOST)
     }
 
-    /// Every rent slot, each where it lies along her, as torn, and what draws it.
     pub fn torn(&self) -> &[Rent] {
         &self.torn
     }
 
-    /// Lays the rent a cue tells of in her plating, there from now on: the oldest goes once
-    /// MOST are torn. The slot it went into, whose mesh is new.
+    /// The oldest goes once MOST are torn; returns the slot, whose mesh is new.
     pub fn lay(&mut self, cue: &FxCue) -> usize {
         let tear = Tear {
             from: cue.position,
@@ -142,7 +121,7 @@ impl GashRents {
         index
     }
 
-    /// Nothing torn: a replay sought back past the strike tears them again.
+    /// A replay sought back past the strike tears them again.
     pub fn clear(&mut self) {
         for rent in &mut self.torn {
             rent.shown = false;
@@ -152,9 +131,7 @@ impl GashRents {
     }
 }
 
-/// A rent from a to b in her ship space (the sim's axes), `half` tall either side, facing
-/// `toward`: torn plate (`PLATE`) in curled petals with a row of rivets, some sprung, over the
-/// sea (`HOLE`); bent in inside her, only OUTWARD on her hull. Every face is drawn both ways.
+/// In the sim's axes; bent in inside her, only OUTWARD on her hull; every face both ways.
 pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBuilder {
     let mut along = b - a;
     let up = Vec3::new(0.0, half * 2.0, 0.0);
@@ -167,7 +144,6 @@ pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBui
     let mut torn = Plating::new(centre, along, up, facing, along.length(), half);
     let bent = if inside { 1.0 } else { OUTWARD };
 
-    // The petals of each edge, top and bottom: so many tears each, bent each its own.
     for edge in 0..2 {
         let mut from = 0;
         let mut petal = 0;
@@ -190,13 +166,11 @@ pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBui
     torn.mesh
 }
 
-/// A number in [0, 1) from another, the same every time.
 fn hash(index: i32) -> f64 {
     crate::maths::unit(1, index as i64)
 }
 
-/// A rent's mesh as it is built, from points in a rent a unit long and a unit tall and how far
-/// out of her side, in metres.
+/// From points in a rent a unit long and a unit tall, out of her side in metres.
 struct Plating {
     centre: Vec3,
     along: Vec3,
@@ -220,7 +194,7 @@ impl Plating {
         }
     }
 
-    /// A point of the rent: (along, up) in the unit rent, out of her side in metres.
+    /// (along, up) in the unit rent, out of her side in metres.
     fn at(&self, place: Vec2, outward: f64) -> glam::Vec3 {
         axes::point(
             self.centre
@@ -230,7 +204,7 @@ impl Plating {
         )
     }
 
-    /// Its place on the paint, in metres.
+    /// In metres.
     fn uv(&self, place: Vec2, outward: f64) -> UvVec {
         UvVec::new(
             (place.x * self.length) as f32,
@@ -238,9 +212,7 @@ impl Plating {
         )
     }
 
-    /// A petal of torn plate along one edge, from its foot at the lip's tear to its tip at the
-    /// hole's, bent out a share of the rent's height and its lip curled over: a skin each side,
-    /// PLATE_THICKNESS apart, closed at its curled edge and torn ends.
+    /// A skin each side, PLATE_THICKNESS apart, closed at its curled edge and torn ends.
     fn petal(&mut self, from: i32, to: i32, top: bool, bend: f64, curl: f64) {
         let columns = (to - from + 1) as usize;
         let mut place = vec![[Vec2::new(0.0, 0.0); 4]; columns];
@@ -261,7 +233,6 @@ impl Plating {
             place[column][2] = tip;
             outward[column][2] = out0;
 
-            // The lip curled over its tip: back toward its foot, and further out.
             let back = curl * pinch / (self.half * 2.0);
             place[column][3] = Vec2::new(tip.x, tip.y + if top { back } else { -back });
             outward[column][3] = out0 + (curl * pinch * 1.4);
@@ -280,7 +251,6 @@ impl Plating {
                 );
             }
 
-            // The plate's edge along its curled lip.
             self.quad(
                 [
                     (place[column][3], outward[column][3]),
@@ -295,7 +265,6 @@ impl Plating {
             );
         }
 
-        // Its torn ends: the plate's thickness along each, from its foot to its lip.
         for column in [0, columns - 1] {
             for row in 0..3 {
                 self.quad(
@@ -317,8 +286,7 @@ impl Plating {
         }
     }
 
-    /// A four-cornered face of her plate, both ways, each corner a place and how far out it
-    /// stands; with under, its plate's other skin too, PLATE_THICKNESS in.
+    /// Both ways; with `under`, its plate's other skin too, PLATE_THICKNESS in.
     fn quad(&mut self, corners: [(Vec2, f64); 4], under: bool) {
         let [(a, oa), (b, ob), (c, oc), (d, od)] = corners;
         self.face(PLATE, [(a, oa), (b, ob), (c, oc)]);
@@ -333,7 +301,7 @@ impl Plating {
         }
     }
 
-    /// A triangle drawn both ways, each its own flat normal; its corners as `quad`'s.
+    /// Drawn both ways, each its own flat normal.
     fn face(&mut self, layer: usize, corners: [(Vec2, f64); 3]) {
         let [(a, oa), (b, ob), (c, oc)] = corners;
         let pa = self.at(a, oa);
@@ -352,9 +320,7 @@ impl Plating {
             .curved(layer, [pa, pc, pb], [-normal; 3], [ua, uc, ub]);
     }
 
-    /// The rivets along each tear's foot, RIVET_OUT beyond it on her side and RIVET_SPAN apart:
-    /// a low head each, but about one in SPRUNG sprung — gone, its hole left dark, or half drawn
-    /// out of it, standing proud on its shank.
+    /// A sprung one gone, its hole left dark, or half drawn out, proud on its shank.
     fn rivets(&mut self) {
         let span = RIVET_SPAN / self.length;
         let count = (1.0 / span).floor() as i32;
@@ -394,8 +360,6 @@ impl Plating {
         }
     }
 
-    /// A rivet's head, a low cone of six sides, its top so proud; drawn half out, its shank
-    /// under it.
     fn head(&mut self, at: Vec2, proud: f64) {
         let across = RIVET_RADIUS / self.length;
         let tall = RIVET_RADIUS / (self.half * 2.0);
@@ -425,7 +389,6 @@ impl Plating {
         }
     }
 
-    /// A sprung rivet's hole: a dark disc of six sides on her side.
     fn disc(&mut self, at: Vec2, radius: f64) {
         let across = radius / self.length;
         let tall = radius / (self.half * 2.0);
@@ -449,7 +412,6 @@ impl Plating {
         }
     }
 
-    /// The dark sea behind the hole, filling the hole's tear from end to end.
     fn hole(&mut self) {
         for index in 0..TEARS {
             let (a0, a1) = tear(index, 1.0);
@@ -460,9 +422,7 @@ impl Plating {
     }
 }
 
-/// The index-th of TEARS + 1 points along a rent's bottom and top edges, grown times its size,
-/// as (along, up) in a unit rent: ragged, the same every time. The lip's edge is torn on its
-/// own, so lip and hole never run as one sawtooth.
+/// The lip's edge is torn on its own, so lip and hole never run as one sawtooth.
 pub fn tear(index: i32, grown: f64) -> (Vec2, Vec2) {
     let i = index as f64;
     let along = i / TEARS as f64;
@@ -486,7 +446,6 @@ pub fn tear(index: i32, grown: f64) -> (Vec2, Vec2) {
     )
 }
 
-/// A sharp notch torn into an edge at about one point in six, else nothing.
 fn notch(index: i32) -> f64 {
     if hash(index) > 0.83 {
         0.1

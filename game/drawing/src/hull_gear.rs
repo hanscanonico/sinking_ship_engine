@@ -1,6 +1,4 @@
-//! Her bower anchors (`dress`), keel bar and bilge keels (`draw`, ADR 0038), fitted to her
-//! drawn shell; never read for the match. A piece torn at her fore end has no anchors, one
-//! torn at either end no keel bar or bilge keels.
+//! Her bower anchors, keel bar and bilge keels, fitted to her drawn shell (ADR 0038).
 
 use crate::axes;
 use crate::fittings::{cross, stand_scaled, Fittings};
@@ -16,27 +14,24 @@ use sim::vec3::Vec3;
 
 pub const ANCHOR: &str = "stowed_anchor";
 
-/// At the steamer's scale: how far under her sheer the hawse stands, its radius, and the keel
-/// bar's breadth and depth.
+/// Sizes here are at the steamer's scale, scaled up with her draft.
 pub(crate) const HAWSE_DOWN: f64 = 1.6;
 pub const HAWSE_RADIUS: f64 = 0.16;
 
-/// How many of her foremost sections a hawse is looked for at the aft end of.
+/// Her foremost sections a hawse is looked for in.
 pub(crate) const HAWSE_SECTIONS: usize = 8;
 pub(crate) const BAR_BREADTH: f64 = 0.16;
 pub(crate) const BAR_DEPTH: f64 = 0.12;
 
-/// Her bilge keels, at the steamer's scale: how far each stands out from her plating (a
-/// Titanic's, at her scale, 0.64 m), what share of her length along her middle they run, and
-/// what share of that they taper in over at either end.
+/// Out from her plating (a Titanic's, at her scale, 0.64 m).
 pub(crate) const BILGE_DEPTH: f64 = 0.13;
+/// Shares of her length run along her middle, and of that tapered at either end.
 pub(crate) const BILGE_SHARE: f64 = 0.4;
 pub(crate) const BILGE_TAPER: f64 = 0.15;
 
-/// Where her bilge turns: her side's line there leans this far from flat (radians, 45°).
+/// Her side's lean from flat where her bilge turns (radians).
 const BILGE_TURN: f64 = std::f64::consts::FRAC_PI_4;
 
-/// How far either way along her and up her her plating's lie is read.
 const STEP: f64 = 0.1;
 
 /// Two heights this close are one.
@@ -59,13 +54,11 @@ impl<'s> HullGear<'s> {
         }
     }
 
-    /// Her gear, for a layout with sections to loft; None for one without.
     pub fn of(layout: &'s ShipLayout, shape: Option<&'s HullShape>) -> Option<HullGear<'s>> {
         Some(HullGear::new(layout.structure.as_deref()?, shape?))
     }
 
-    /// The keel bar, a box of her bottom's paint under her keel, where she is whole at both
-    /// ends.
+    /// The keel bar and bilge keels, only where she is whole at both ends.
     pub fn draw(&self, mesh: &mut MeshBuilder) {
         if self.shape.torn_aft || self.shape.torn_fore {
             return;
@@ -83,9 +76,6 @@ impl<'s> HullGear<'s> {
         self.bilge_keels(mesh);
     }
 
-    /// A bilge keel either side: a fin of her bottom's paint standing out square from the
-    /// turn of her bilge at each station along the middle BILGE_SHARE of her, tapering in at
-    /// its ends, seen from both its faces.
     pub fn bilge_keels(&self, mesh: &mut MeshBuilder) {
         let stations = &self.shape.stations;
         let (Some(&aft), Some(&fore)) = (stations.first(), stations.last()) else {
@@ -126,8 +116,7 @@ impl<'s> HullGear<'s> {
         }
     }
 
-    /// Her hawse pipe on her bow: where along her and how high (her space), and its radius;
-    /// None where she has none (`dress`'s rule).
+    /// (x, y, radius) in her space.
     pub fn hawse(&self) -> Option<(f64, f64, f64)> {
         if self.shape.torn_fore {
             return None;
@@ -138,9 +127,7 @@ impl<'s> HullGear<'s> {
         })
     }
 
-    /// Where the hawse stands on a side (`way` 1 starboard, -1 port): along her, how high, and
-    /// her breadth there; HAWSE_DOWN under her sheer, on the foremost of her HAWSE_SECTIONS
-    /// foremost sections with room for it. None where none has.
+    /// (x, y, breadth) for `way` 1 starboard, -1 port: the foremost section with room for it.
     fn hawse_at(&self, way: i32) -> Option<(f64, f64, f64)> {
         let radius = HAWSE_RADIUS * self.scale;
         let low = self.structure.waterline_y + 2.0 * radius;
@@ -171,8 +158,6 @@ impl<'s> HullGear<'s> {
         None
     }
 
-    /// An anchor housed in a hawse either side of her bow, where her bow has room for one over
-    /// her waterline.
     pub fn dress(&self, fittings: &mut Fittings) {
         if self.shape.torn_fore || !fittings.kit().has(ANCHOR) {
             return;
@@ -182,8 +167,7 @@ impl<'s> HullGear<'s> {
                 continue;
             };
 
-            // The way her plating faces there, from how her breadth changes along her and up
-            // her.
+            // Her plating's facing, from how her breadth changes along her and up her.
             let along = slope(
                 self.shape.breadth(x + STEP, y, way),
                 self.shape.breadth(x - STEP, y, way),
@@ -205,9 +189,7 @@ impl<'s> HullGear<'s> {
     }
 }
 
-/// The turn of her bilge on a side's line (in (z, y); `side` 0 starboard, 1 port): the first
-/// corner leaning more than BILGE_TURN from flat, and the way out from her plating there;
-/// None for a line with no such turn under its sheer.
+/// The first corner of a (z, y) line leaning past BILGE_TURN, and the way out of her there.
 fn bilge(line: &[Vec2], side: usize) -> Option<(Vec2, Vec2)> {
     let way = if side == 0 { 1.0 } else { -1.0 };
     let leans = |a: Vec2, b: Vec2| (b.y - a.y).atan2((b.x - a.x) * way);
@@ -221,7 +203,6 @@ fn bilge(line: &[Vec2], side: usize) -> Option<(Vec2, Vec2)> {
     if length < 1e-9 {
         return None;
     }
-    // Square to the line, out of her: away from her centreline and down.
     let mut out = Vec2::new(run.y, -run.x) * (1.0 / length);
     if out.x * way < 0.0 {
         out = out * -1.0;
@@ -229,8 +210,7 @@ fn bilge(line: &[Vec2], side: usize) -> Option<(Vec2, Vec2)> {
     Some((line[at], out))
 }
 
-/// How fast her breadth grows over twice STEP, from the breadth ahead of a point (or over it)
-/// and behind it (or under it); 0 where either is past her.
+/// 0 where either breadth is past her (NaN).
 fn slope(ahead: f64, behind: f64) -> f64 {
     if ahead.is_nan() || behind.is_nan() {
         0.0
@@ -239,8 +219,7 @@ fn slope(ahead: f64, behind: f64) -> f64 {
     }
 }
 
-/// Her stern's gear and her hull's (SternGear, HullGear), on a ship of more than one section
-/// (Unity's `ShipFittings.HullGears`).
+/// On a ship of more than one section (Unity's `ShipFittings.HullGears`).
 pub fn dress(fittings: &mut Fittings) {
     let layout = fittings.layout();
     let Some(structure) = layout.structure.as_ref() else {

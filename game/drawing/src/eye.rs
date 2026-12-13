@@ -1,6 +1,4 @@
-//! The eye a match is drawn from: a seat's, over its feet along the world's up with the horizon
-//! level as her deck tilts, held off walls (`eye_hold`) and kicked by hits (`view_kick`); or a
-//! detached view's (`view_cameras`). Plain data the client makes a `Camera` of.
+//! The eye a match is drawn from, its horizon level as her deck tilts; plain data for a `Camera`.
 
 use crate::eye_hold;
 use crate::seat_place::PiecePlace;
@@ -10,35 +8,32 @@ use sim::ship_pose::ShipPose;
 use sim::surfaces::Surfaces;
 use sim::vec3::Vec3 as SimVec3;
 
-/// How high over its feet a seat's eye stands, in metres: the sim's (ADR 0054).
+/// Metres over its feet: the sim's (ADR 0054).
 pub const EYE_HEIGHT: f32 = sim::eye_clearance::EYE_HEIGHT as f32;
 
-/// The field of view a station's picture is taken through, horizontally, in degrees.
+/// Horizontal, in degrees.
 pub const HORIZONTAL_FOV: f32 = 90.0;
 
-/// The eye's near plane, in metres: the sim's, which its eye check reckons with (ADR 0054).
+/// Metres: the sim's, which its eye check reckons with (ADR 0054).
 pub const NEAR: f32 = sim::eye_clearance::NEAR as f32;
 
-/// An eye in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
     pub position: Vec3,
-    /// The way it looks, and its up: unit, square to each other.
+    /// Unit, square to `up`.
     pub forward: Vec3,
     pub up: Vec3,
-    /// Its vertical field of view, in radians.
+    /// Radians.
     pub fov_y: f32,
 }
 
-/// Unity's `Camera.HorizontalToVerticalFieldOfView`: radians from degrees across a window of so
-/// wide over high.
+/// Unity's `Camera.HorizontalToVerticalFieldOfView`: radians from degrees.
 pub fn vertical_fov(horizontal_deg: f32, aspect: f32) -> f32 {
     2.0 * ((horizontal_deg.to_radians() * 0.5).tan() / aspect).atan()
 }
 
 impl Eye {
-    /// An eye at a place looking along a yaw (radians from her bow toward starboard, about the
-    /// world's up) and a pitch above the horizon.
+    /// `yaw` in radians from her bow toward starboard about the world's up; `pitch` over level.
     pub fn level(position: Vec3, yaw: f32, pitch: f32, fov_y: f32) -> Eye {
         let level = Vec3::new(yaw.cos(), 0.0, yaw.sin());
         Eye {
@@ -49,25 +44,20 @@ impl Eye {
         }
     }
 
-    /// Its right, in the world.
     pub fn right(&self) -> Vec3 {
         self.forward.cross(self.up)
     }
 
-    /// The eye's own axes in the world, as Unity's camera had them (x right, y up, z ahead):
-    /// columns its right, its up and its forward. What `first_person_arms` rides on and what a
-    /// point of `arm_pose` is in.
+    /// As Unity's camera had them (x right, y up, z ahead): what `arm_pose` points are in.
     pub fn view_axes(&self) -> Mat3 {
         Mat3::from_cols(self.right(), self.up, self.forward)
     }
 
-    /// A point of the eye's own axes (x right, y up, z ahead) in the world.
     pub fn from_view(&self, point: Vec3) -> Vec3 {
         self.position + self.view_axes() * point
     }
 
-    /// The eye turned by a kick (`ViewKick::offset`: pitch, yaw and roll in radians, turned as
-    /// the Godot game's camera is, about its own right, up and back, yaw first).
+    /// Turned as the Godot game's camera is, about its own right, up and back, yaw first.
     pub fn kicked(&self, offset: Vec3) -> Eye {
         if offset == Vec3::ZERO {
             return *self;
@@ -82,8 +72,7 @@ impl Eye {
         }
     }
 
-    /// Shoal's camera's yaw (radians round +Y, 0 looking down -Z) and pitch (radians above
-    /// the horizon) for the way it looks; its roll, from a kick, is not in them.
+    /// Shoal's camera's: yaw round +Y, 0 down -Z; a kick's roll is not in them.
     pub fn yaw_pitch(&self) -> (f32, f32) {
         (
             (-self.forward.x).atan2(-self.forward.z),
@@ -92,9 +81,7 @@ impl Eye {
     }
 }
 
-/// Where a seat's eye stands: over its feet (in its piece's space, placed in the world) in a
-/// frame of hers, along a yaw in that frame's floors and a pitch above the horizon, held off a
-/// wall when surfaces and pose are given (`eye_hold`). The eye in the world and in piece space.
+/// Held off a wall when `here` is given (`eye_hold`); the eye in the world and in piece space.
 pub fn look(
     piece: &PiecePlace,
     up: i32,
@@ -109,7 +96,6 @@ pub fn look(
     let heading = ahead.z.atan2(ahead.x);
     let mut eye = piece.world(crate::axes::point(feet)) + (Vec3::Y * EYE_HEIGHT);
     if let Some((surfaces, pose)) = here {
-        // In the frame the seat stands in: its feet, and the eye it would have.
         let to_frame = Faces::to_frame(up);
         let wanted = to_frame * crate::axes::to_sim(piece.turn.inverse() * (eye - piece.at));
         let held = eye_hold::held(surfaces, pose, to_frame * feet, wanted);
@@ -120,8 +106,7 @@ pub fn look(
     (Eye::level(eye, heading, pitch as f32, fov_y), in_piece)
 }
 
-/// Whether an eye stands inside a body standing at a place along an up — so near its axis and
-/// within its height — that it would fill the view with its inside: a body not drawn.
+/// So near its axis it would fill the view with its inside: a body not drawn.
 pub fn inside_body(eye: Vec3, middle: Vec3, along: Vec3, radius: f32, height: f32) -> bool {
     let offset = eye - middle;
     let up = offset.dot(along);

@@ -1,68 +1,55 @@
-//! How much of a seat's figure is drawn this frame, and whether it is posed anew: whole meshes
-//! near, thinned ones (PART_LOD1) far, none out of view (unless its shadow may fall in) or a few
-//! pixels tall; thinned ones posed every few frames. HOLD keeps it from flickering at a line.
+//! A seat's figure's level of detail by its height on screen, held either side of a line.
 
 use crate::seat_figure::FAR_AT;
 use glam::Vec3;
 
-/// How tall a figure is taken to stand, as a share of its own scale (`LODGroup.size`), and
-/// how high its middle is over its feet (`LODGroup.localReferencePoint`).
+/// Shares of its own scale (`LODGroup.size`, `LODGroup.localReferencePoint`).
 pub const SIZE: f32 = 1.7;
 pub const MIDDLE: f32 = 0.85;
 
-/// How far a figure reaches from its middle, whatever way it lies: a swimmer lies along the
-/// sea, a crawler along the floor (Unity's bounds, a cube of 2.6 m).
+/// Whatever way it lies, swimming or crawling (Unity's bounds, a cube of 2.6 m).
 pub const REACH: f32 = 1.3;
 
-/// The share of the window's height under which a figure is not drawn at all: a few pixels.
+/// Shares of the window's height: GONE_AT a few pixels.
 pub(crate) const GONE_AT: f32 = 0.005;
 
-/// The share of the window's height under which a thinned figure is posed only every
-/// `DISTANT_EVERY` frames rather than `FAR_EVERY`.
 pub(crate) const DISTANT_AT: f32 = 0.06;
 
-/// How far either side of a line a figure's detail holds: a share of the line.
+/// A share of the line either side of it, so the detail does not flicker there.
 pub const HOLD: f32 = 0.1;
 
 /// Metres within which a figure out of the view is still drawn, thinned, for its shadow.
 pub(crate) const SHADOW_KEEP: f32 = 6.0;
 
-/// Every how many frames a figure drawn thinned is posed anew: in the view, far, and further.
 pub(crate) const FAR_EVERY: u64 = 2;
 pub(crate) const DISTANT_EVERY: u64 = 4;
 
-/// What of a figure is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Detail {
     /// Nothing, and it is not posed.
     #[default]
     Gone,
 
-    /// Out of the view but near: thinned, for its shadow.
     Shadow,
 
-    /// In the view, thinned, posed every DISTANT_EVERY frames.
     Distant,
 
-    /// In the view, thinned (PART_LOD1).
+    /// Thinned (PART_LOD1).
     Far,
 
-    /// In the view, whole.
     Near,
 }
 
 impl Detail {
-    /// Whether it is drawn at all.
     pub fn drawn(self) -> bool {
         self != Detail::Gone
     }
 
-    /// Whether it is drawn in its thinned meshes.
     pub fn thinned(self) -> bool {
         matches!(self, Detail::Shadow | Detail::Distant | Detail::Far)
     }
 
-    /// Every how many frames it is posed anew: 0 for never.
+    /// 0 for never.
     pub fn every(self) -> u64 {
         match self {
             Detail::Gone => 0,
@@ -72,30 +59,24 @@ impl Detail {
         }
     }
 
-    /// Whether a seat's figure drawn at this detail is posed anew on a frame: every frame near,
-    /// else every so many, the seats taking their turns on different frames so as many are
-    /// posed on each. One that was not drawn the frame before is posed whatever the frame.
+    /// Seats take turns on different frames, so as many are posed on each.
     pub fn poses(self, seat: usize, frame: u64, was: Detail) -> bool {
         let every = self.every();
         every != 0 && (!was.drawn() || (frame + seat as u64).is_multiple_of(every))
     }
 }
 
-/// The eye a crowd is drawn for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
     pub position: Vec3,
     pub forward: Vec3,
-    /// `tan` of half the vertical field of view.
     tan_half: f32,
-    /// The cosine and sine of the half-angle of a cone round `forward` holding the whole view.
     cone_cos: f32,
     cone_sin: f32,
 }
 
 impl Eye {
-    /// The eye at a place, looking a way, with a vertical field of view (radians) through a
-    /// window so wide over its height.
+    /// `fov_y` in radians; `aspect` width over height.
     pub fn new(position: Vec3, forward: Vec3, fov_y: f32, aspect: f32) -> Eye {
         let tan_half = (fov_y * 0.5).tan().max(1e-4);
         let corner = tan_half * (1.0 + (aspect.max(1e-3) * aspect.max(1e-3))).sqrt();
@@ -109,15 +90,12 @@ impl Eye {
         }
     }
 
-    /// The share of the window's height a figure so tall (its scale), its middle at a place,
-    /// stands (Unity's LOD screen-relative height).
+    /// Unity's LOD screen-relative height.
     pub fn share(&self, middle: Vec3, scale: f32) -> f32 {
         let distance = (middle - self.position).length().max(1e-3);
         (SIZE * scale) / (2.0 * distance * self.tan_half)
     }
 
-    /// Whether any of a ball (its middle, its radius) can be in the view: a cone round the way
-    /// the eye looks wide enough to hold the window's corners, widened by the ball.
     pub(crate) fn sees(&self, middle: Vec3, radius: f32) -> bool {
         let to = middle - self.position;
         let distance = to.length();
@@ -134,8 +112,7 @@ impl Eye {
     }
 }
 
-/// A share of the window's height compared with a line, held a little either side of it: above
-/// it the higher detail when it was at it, else only above the line raised by HOLD.
+/// Lowered by HOLD when it was over, else raised by it.
 fn over(share: f32, line: f32, was_over: bool) -> bool {
     if was_over {
         share > line * (1.0 - HOLD)
@@ -144,8 +121,6 @@ fn over(share: f32, line: f32, was_over: bool) -> bool {
     }
 }
 
-/// What a figure is drawn at now, its middle at a place, so tall (its scale), drawn at `was`
-/// the frame before.
 pub fn detail(eye: &Eye, middle: Vec3, scale: f32, was: Detail) -> Detail {
     if !eye.sees(middle, REACH * scale.max(0.01)) {
         let near = (middle - eye.position).length() <= SHADOW_KEEP;
@@ -166,8 +141,6 @@ pub fn detail(eye: &Eye, middle: Vec3, scale: f32, was: Detail) -> Detail {
     }
 }
 
-/// How far off a figure of the sim's height stands at a share of the window's height, through
-/// a vertical field of view (radians): where each line falls, for the eye of a reader.
 pub fn distance_at(share: f32, fov_y: f32) -> f32 {
     SIZE / (2.0 * share * (fov_y * 0.5).tan())
 }
@@ -208,14 +181,12 @@ mod tests {
     fn the_detail_holds_either_side_of_its_line() {
         let eye = eye();
         let line = distance_at(FAR_AT, 70f32.to_radians());
-        // Just past the line: a whole figure stays whole, a thinned one stays thinned.
         let past = ahead(line * 1.05);
         assert_eq!(detail(&eye, past, 1.0, Detail::Near), Detail::Near);
         assert_eq!(detail(&eye, past, 1.0, Detail::Far), Detail::Far);
         let short = ahead(line * 0.95);
         assert_eq!(detail(&eye, short, 1.0, Detail::Near), Detail::Near);
         assert_eq!(detail(&eye, short, 1.0, Detail::Far), Detail::Far);
-        // Well past either side, it changes.
         assert_eq!(
             detail(&eye, ahead(line * 1.2), 1.0, Detail::Near),
             Detail::Far
@@ -250,11 +221,9 @@ mod tests {
             detail(&eye, Vec3::new(0.0, 0.0, 3.0), 1.0, Detail::Near),
             Detail::Shadow
         );
-        // Beside the view's edge, its reach still in it: drawn.
         let edge = Vec3::new(10.0 * 1.3, 0.0, -10.0);
         assert!(eye.sees(edge, REACH));
         assert!(!eye.sees(Vec3::new(10.0 * 3.0, 0.0, -10.0), REACH));
-        // Standing in it, whatever way the eye looks.
         assert!(eye.sees(Vec3::new(0.5, 0.0, 0.5), REACH));
     }
 

@@ -1,6 +1,4 @@
-//! The steel gratings of her machinery's galleries (the Godot game lays none): a machinery deck
-//! standing over another, reached by a stair from it, is laid with floor_grating panels of
-//! about a metre, flush with the deck. Nothing a body stands on moves.
+//! Her machinery galleries' gratings (the Godot game lays none), flush: nothing stood on moves.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, Fittings};
@@ -14,15 +12,12 @@ use sim::vec2::Vec2;
 
 pub(crate) const GRATING: &str = "floor_grating";
 
-/// A gallery stands at least this far over the floor of the machinery space under it.
+/// Least height of a gallery over the machinery space's floor under it.
 pub const OVER: f64 = 1.0;
 
-/// A panel is laid about this big, and none narrower than LEAST.
 pub const PANEL: f64 = 1.0;
 pub const LEAST: f64 = 0.3;
 
-/// A panel laid: where, and the room (by index) it is in; its footprint in her plan, and the
-/// height of the deck it lies on.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
     pub place: Mat4,
@@ -49,7 +44,6 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// Every panel of grating her galleries are laid with.
 pub fn placements(
     layout: &ShipLayout,
     kinds: &[RoomKind],
@@ -87,8 +81,7 @@ pub fn placements(
     placed
 }
 
-/// Whether a stair comes up from a room's floor to a height, inside it: a gallery's, open over
-/// the room.
+/// A stair up from the room's floor to the height, inside it: a gallery open over the room.
 fn ladder(layout: &ShipLayout, room: &ShipRoom, height: f64) -> bool {
     layout.ramps.iter().any(|ramp| {
         let low = ramp.start_height.min(ramp.end_height);

@@ -1,6 +1,4 @@
-//! The models that dress one layout of hers, placed by code from that layout alone, each a
-//! [`Placement`] in her ship space (the sim's axes). Drawn only: the match reads none of it.
-//! The client gathers them into meshes from the baked models (ADR 0003).
+//! Her fittings, placed by code from her layout alone: drawn only, the match reads none (ADR 0003).
 
 use crate::hinge_swing::Hinge;
 use crate::paint::Finish;
@@ -12,44 +10,37 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// How far in front of a part's place the point asked whether it is indoors lies.
+/// How far in front of a part's place its indoors probe lies (m).
 pub const PROBE: f32 = 0.05;
 
-/// Her stretches: a mesh to each so far along her length and so high (Unity's `Along`, `Deck`).
+/// Her stretches, a mesh each, so far along her and so high (Unity's `Along`, `Deck`).
 pub(crate) const ALONG: f32 = 6.0;
 pub(crate) const DECK: f32 = 2.6;
 
-/// How far off a room's floor a placement's probe may be to stand in it (`Placement::room`).
+/// How far off a room's floor a placement's probe may be to stand in it (m).
 pub(crate) const ROOM_STEP: f64 = 1.5;
 
-/// The models the placing reads: whether a model has a part (Unity's `ModelKit.Has`). The
-/// client implements it over the baked models (ADR 0003), each glTF node `PART` with its
-/// meshes `PART.FINISH`.
+/// Whether a model has a part (Unity's `ModelKit.Has`); the client's is the baked models.
 pub trait Kit: Sync {
-    /// Whether any model has a part of this name.
     fn has(&self, part: &str) -> bool;
 
-    /// The letters her signs are set in (Unity's `ModelKit.Letters`, C1's `SignFont`): None
-    /// where none are baked, and her doorways and her notices go unsigned.
+    /// Unity's `ModelKit.Letters`: None where none are baked, and her signs go unsigned.
     fn letters(&self) -> Option<&crate::sign_font::SignFont> {
         None
     }
 
-    /// A room's name as the language played titles it on a sign (C6's `Language.Titled`): the
-    /// name as her data has it, unless the client says otherwise.
+    /// C6's `Language.Titled`.
     fn titled(&self, name: &str) -> String {
         name.to_owned()
     }
 
-    /// Words as the language played says them (C6's `Language.T`): the English given, unless
-    /// the client says otherwise.
+    /// C6's `Language.T`.
     fn said(&self, words: &str) -> String {
         words.to_owned()
     }
 }
 
-/// A kit that has every part: what a plan of her fittings is worked out with when no models
-/// are loaded (and the tests).
+/// What her plan is worked out with when no models are loaded (and the tests).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EveryPart;
 
@@ -59,7 +50,6 @@ impl Kit for EveryPart {
     }
 }
 
-/// A kit that has none: nothing is set down but what needs no model.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NoParts;
 
@@ -69,12 +59,10 @@ impl Kit for NoParts {
     }
 }
 
-/// Whether a point of her ship space is in one of her cells (Unity's `ShipDrawing.Indoors`,
-/// C1's): shared by what is set down apart, so it must be callable from any worker.
+/// Unity's `ShipDrawing.Indoors`, called from any worker.
 pub type Indoors<'a> = Arc<dyn Fn(Vec3) -> bool + Send + Sync + 'a>;
 
-/// The parts big enough for their shadow to be seen: a stair's treads and stringers, a
-/// door's leaf. A rim, a hinge, a rail or a lamp's guard casts none.
+/// Parts big enough for their shadow to be seen; a rim, hinge, rail or lamp guard casts none.
 pub(crate) const CASTING: &[&str] = &[
     "stair_tread",
     "stair_plate_tread",
@@ -133,23 +121,18 @@ pub(crate) const CASTING: &[&str] = &[
     "dresser",
 ];
 
-/// Whether a part casts a shadow (`CASTING`).
 pub fn casts(part: &str) -> bool {
     CASTING.contains(&part)
 }
 
-/// The parts drawn as wires (ADR 0025): modelled along +X from the pivot, their paint in units
-/// of their own space. The client shares one mesh among them, and the renderer keeps each at
-/// least about a pixel thick (`shoal_render::DrawItem::wire`).
+/// Parts drawn as wires (ADR 0025): modelled along +X from the pivot, kept a pixel thick.
 pub(crate) const WIRES: &[&str] = &[crate::rig_fittings::ROPE, crate::rig_fittings::WIRE];
 
-/// Whether a part is drawn as a wire (`WIRES`).
 pub fn is_wire(part: &str) -> bool {
     WIRES.contains(&part)
 }
 
-/// Which way a part is drawn: inside her, on the layer her lamps light (and kept out of the
-/// sea, `LAYER_NO_SEA`), or in the open air.
+/// Inside is the layer her lamps light, kept out of the sea (`LAYER_NO_SEA`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Layer {
     OpenAir,
@@ -166,9 +149,7 @@ impl Layer {
     }
 }
 
-/// A part's finishes as told: its meshes in one finish, or its paint (White, Wood, Tread), its
-/// covering (Upholstery) and its pane (Dark) each in another if given, and any finish recoated
-/// as told: a hatch's canvas tarred, a mess table's cloth scrubbed deal.
+/// Painted takes White, Wood and Tread; covered takes Upholstery; glazed takes Dark.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Coats {
     pub but: Option<Finish>,
@@ -208,7 +189,6 @@ impl Coats {
         }
     }
 
-    /// What a mesh of the model in a finish is drawn in, or None where it is not drawn.
     pub fn finish_of(&self, model: Finish) -> Option<Finish> {
         if Some(model) == self.but || self.only.is_some_and(|only| only != model) {
             return None;
@@ -231,40 +211,28 @@ impl Coats {
         Some(finish)
     }
 
-    /// Whether the mesh is drawn as glass, casting no shadow and kept with the glass.
     pub fn is_glass(finish: Finish) -> bool {
         finish == Finish::Glass || finish == Finish::Shard
     }
 }
 
-/// A part set down for good.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Placement {
-    /// The model's part (glTF node `PART`).
     pub part: Cow<'static, str>,
-    /// Its place in her ship space: the part's own space to hers.
+    /// The part's own space to her ship space.
     pub place: Mat4,
-    /// Whether it is inside her (`Layer::Inside`) or in the open air.
     pub inside: bool,
-    /// Whether it casts a shadow (`CASTING`); its glass never does.
+    /// Its glass never casts, whatever this says.
     pub casts: bool,
-    /// Whether it is drawn as a wire (`WIRES`).
     pub wire: bool,
     pub coats: Coats,
-    /// Cut off under the first height and over the second, in her ship space (NaN for no cut):
-    /// a stair's stringer ends on the floor it stands on and at the deck it reaches.
+    /// NaN for no cut: a stair's stringer ends on its floor and at the deck it reaches.
     pub cut_under: f32,
     pub cut_over: f32,
-    /// Whether each corner of it is brought in onto her drawn shell where it stands past it
-    /// (Unity's `Fittings.Fit` set to `ShipDrawing.Fitted`, C1's): her machinery where her
-    /// data's boxes reach past her plating (MachineryFittings). The client applies it per corner.
+    /// Corners brought onto her drawn shell where they stand past it (Unity's `Fittings.Fit`).
     pub fit_to_shell: bool,
-    /// The point it was sorted indoors or out by: its place where told outright.
     pub probe: Vec3,
-    /// The family that set it down (`ShipFittings`), or "" outside one.
     pub family: &'static str,
-    /// The hinge it swings on as she moves (`hinge_swing`: a door's leaf), drawn turned about
-    /// it by the client; None for a part that stands still on her.
     pub hinge: Option<Hinge>,
 }
 
@@ -273,12 +241,10 @@ impl Placement {
         Layer::of(self.inside)
     }
 
-    /// Where its pivot lies in her ship space.
     pub fn at(&self) -> Vec3 {
         self.place.w_axis.truncate()
     }
 
-    /// Its scale along each of its own axes.
     pub fn scale(&self) -> Vec3 {
         Vec3::new(
             self.place.x_axis.truncate().length(),
@@ -287,13 +253,11 @@ impl Placement {
         )
     }
 
-    /// Whether it is drawn mirrored: its triangles wound the other way.
     pub fn mirrored(&self) -> bool {
         self.place.determinant() < 0.0
     }
 
-    /// Whether it is drawn to a size its model does not have, or cut: its faces laid out on
-    /// their paint again (Unity's `Fittings.Stretched`).
+    /// Its faces laid out on their paint again (Unity's `Fittings.Stretched`).
     pub fn stretched(&self) -> bool {
         let scale = self.scale();
         let largest = scale.max_element();
@@ -301,21 +265,18 @@ impl Placement {
         !self.cut_under.is_nan() || !self.cut_over.is_nan() || largest > smallest * 1.001
     }
 
-    /// The stretch of her it is gathered with: so many `ALONG` along her length, `DECK` up.
     pub fn stretch(&self) -> (i32, i32) {
         let at = self.at();
         ((at.x / ALONG).floor() as i32, (at.y / DECK).floor() as i32)
     }
 
-    /// The room of hers it stands in (`ShipLayout::room_at` of its probe), or -1.
+    /// -1 for none.
     pub fn room(&self, layout: &ShipLayout) -> i32 {
         layout.room_at(crate::axes::to_sim(self.probe), ROOM_STEP)
     }
 }
 
-/// A flat quad of a finish's own picture, its corners in her ship space in order round it, each
-/// with its place on that picture: a sign's letter. Casts no shadow; the client winds it so it
-/// faces `normal`.
+/// A flat quad of a finish's own picture (a sign's letter); the client winds it to face `normal`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Quad {
     pub corners: [Vec3; 4],
@@ -326,9 +287,7 @@ pub struct Quad {
     pub family: &'static str,
 }
 
-/// A line of lettering to be set in quads by C1's `Lettering.Line` with the kit's letters:
-/// its words, the middle of the line, the way along it and the way its face looks, its
-/// letters' height (em), and its finish.
+/// A line set in quads by C1's `Lettering.Line` with the kit's letters; `em` is letter height.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sign {
     pub words: String,
@@ -341,9 +300,7 @@ pub struct Sign {
     pub family: &'static str,
 }
 
-/// A pane of hers that shows the day from inside her (Finish::Daylight): where its glass is,
-/// the way into her room from it, and how wide and high its glass is (Unity's
-/// `WindowDaylight.Pane`, C3's).
+/// A pane that shows the day from inside her (Unity's `WindowDaylight.Pane`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pane {
     pub at: Vec3,
@@ -352,9 +309,7 @@ pub struct Pane {
     pub high: f32,
 }
 
-/// A place for a part by the axes it was modelled along (tools/models/kit.py): its across
-/// (Blender's +X), its way out of its wall (-Y) and its up (+Z), scaled along each. The three
-/// need not be a turn of the model's own: a part set down mirrored is drawn mirrored.
+/// A place by the part's modelled axes (tools/models/kit.py); a mirrored set is drawn mirrored.
 pub fn stand_scaled(at: Vec3, across: Vec3, outward: Vec3, up: Vec3, scale: Vec3) -> Mat4 {
     // glTF's axes are Blender's (x, z, -y): across, up, outward.
     Mat4::from_cols(
@@ -369,20 +324,17 @@ pub fn stand(at: Vec3, across: Vec3, outward: Vec3, up: Vec3) -> Mat4 {
     stand_scaled(at, across, outward, up, Vec3::ONE)
 }
 
-/// Unity's `Vector3.Cross` of two ways, as the sim's axes have it: Unity's axes are the
-/// sim's mirrored, so its cross is the negative of the sim's.
+/// Unity's `Vector3.Cross`: its axes are the sim's mirrored, so its cross is the negative.
 pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
     b.cross(a)
 }
 
-/// A way of her plan (x along her, y across to starboard) as a level way of her ship space:
-/// the families' `Way`.
+/// A plan way (x along her, y to starboard) as a level way of her ship space.
 pub fn way(plan: sim::vec2::Vec2) -> Vec3 {
     Vec3::new(plan.x as f32, 0.0, plan.y as f32)
 }
 
-/// A part turned to stand out of its face the way given, its up the way given squared to it
-/// (Unity's `Quaternion.LookRotation(-outward, up)` as a part's turn), unscaled.
+/// Unity's `Quaternion.LookRotation(-outward, up)` as a part's turn, unscaled.
 pub fn facing(at: Vec3, outward: Vec3, up: Vec3) -> Mat4 {
     let outward = outward.normalize();
     let across = up.cross(outward).normalize();
@@ -390,43 +342,33 @@ pub fn facing(at: Vec3, outward: Vec3, up: Vec3) -> Mat4 {
     stand(at, across, outward, up)
 }
 
-/// The fittings of a layout of hers: what each family set down into them.
 pub struct Fittings<'a> {
     kit: &'a dyn Kit,
     layout: &'a Arc<ShipLayout>,
     indoors: Option<Indoors<'a>>,
-    /// The match's rules her rigging keeps a body clear by (RigFittings): None, and she is not
-    /// rigged.
+    /// None, and she is not rigged (RigFittings).
     rules: Option<&'a BrawlRules>,
-    /// What every family reads of her layout, shared by fittings beside these and apart.
     survey: Arc<crate::survey::Survey>,
-    /// The family what is set down now is told to (ShipFittings).
     pub family: &'static str,
     pub placements: Vec<Placement>,
     pub quads: Vec<Quad>,
     pub signs: Vec<Sign>,
-    /// What is set down apart, by name: each gathered on its own and hung hidden (`apart`).
     apart: BTreeMap<String, Fittings<'a>>,
     leaves: Vec<Rect2>,
     leaves_at: Vec<f64>,
-    /// How many of its leaves it was given to keep clear of (`beside`), not set down in it.
+    /// Leaves given by `beside` to keep clear of, not set down here.
     leaves_given: usize,
-    /// Whether its leaves were not laid out when it was made (`beside_unlaid`), and are not to be read.
     leaves_unlaid: bool,
-    /// Each pane of hers that shows the day from inside her (Finish::Daylight).
     pub daylit: Vec<Pane>,
-    /// While set, what is set down is cut off under the first height and over the second, in
-    /// her ship space. NaN for no cut.
+    /// NaN for no cut.
     pub cut_under: f32,
     pub cut_over: f32,
-    /// While set, what is set down is brought in onto her drawn shell (`Placement::fit_to_shell`).
     pub fit_to_shell: bool,
     counts: BTreeMap<Cow<'static, str>, usize>,
 }
 
 impl<'a> Fittings<'a> {
-    /// The fittings of a layout of hers, sorting indoors or out by the sorting given (none:
-    /// all outdoors).
+    /// With no `indoors`, all is outdoors.
     pub fn new(
         kit: &'a dyn Kit,
         layout: &'a Arc<ShipLayout>,
@@ -459,8 +401,7 @@ impl<'a> Fittings<'a> {
         self.layout
     }
 
-    /// Sets down with whatever cuts and fitting `set` gives, then puts back those it had: a
-    /// cut made for one part never reaches the next.
+    /// Puts the cuts back after `set`: a cut made for one part never reaches the next.
     pub(crate) fn keeping_cuts<R>(&mut self, set: impl FnOnce(&mut Self) -> R) -> R {
         let (under, over, fit) = (self.cut_under, self.cut_over, self.fit_to_shell);
         let set_down = set(self);
@@ -468,12 +409,10 @@ impl<'a> Fittings<'a> {
         set_down
     }
 
-    /// Her layout, shared: what her rooms' walls hold (RoomWalls).
     pub fn shared(&self) -> &'a Arc<ShipLayout> {
         self.layout
     }
 
-    /// What every family reads of her layout, worked out once (Survey).
     pub fn survey(&self) -> &Arc<crate::survey::Survey> {
         &self.survey
     }
@@ -486,21 +425,17 @@ impl<'a> Fittings<'a> {
         self.indoors.clone()
     }
 
-    /// These fittings, told the match's rules her rigging keeps a body clear by (RigFittings,
-    /// which Unity handed them apart): fittings beside these and apart are told them too.
+    /// Fittings beside these and apart are told them too.
     pub fn with_rules(mut self, rules: &'a BrawlRules) -> Self {
         self.rules = Some(rules);
         self
     }
 
-    /// The match's rules these fittings were told (`with_rules`); None for none.
     pub fn rules(&self) -> Option<&'a BrawlRules> {
         self.rules
     }
 
-    /// Empty fittings of the same layout and kit, for a family dressed on a worker of its own and
-    /// appended here after (`append`); given the leaves set down here so far to keep clear of,
-    /// which `append` does not take again.
+    /// For a family dressed on its own worker and `append`ed after; clear of the leaves so far.
     pub fn beside(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
         let mut beside = Fittings::new(self.kit, self.layout, indoors);
         beside.rules = self.rules;
@@ -511,17 +446,14 @@ impl<'a> Fittings<'a> {
         beside
     }
 
-    /// The same, for a family that keeps clear of no leaf, begun before her doors' leaves are
-    /// laid out (DoorFittings::lay): asking for its leaves panics, so a family that comes to
-    /// keep clear of them is not dressed blind of them (ShipFittings).
+    /// Begun before her doors' leaves are laid out: reading them panics, so none dresses blind.
     pub(crate) fn beside_unlaid(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
         let mut beside = self.beside(indoors);
         beside.leaves_unlaid = true;
         beside
     }
 
-    /// What is set down under a name, gathered on its own, for its owner to show: a pane's
-    /// broken look (BrokenGlass).
+    /// Gathered on its own for its owner to show: a pane's broken look (BrokenGlass).
     pub fn apart(&mut self, name: &str) -> &mut Fittings<'a> {
         if !self.apart.contains_key(name) {
             let mut apart = Fittings::new(self.kit, self.layout, self.indoors.clone());
@@ -535,14 +467,11 @@ impl<'a> Fittings<'a> {
         apart
     }
 
-    /// What is set down apart, by name.
     pub fn aparts(&self) -> &BTreeMap<String, Fittings<'a>> {
         &self.apart
     }
 
-    /// What other fittings of the same layout set down, appended after these as if set down here
-    /// in turn. Of its leaves only those set down there are taken, not those it was given to keep
-    /// clear of (`beside`).
+    /// Of its leaves only those set down there are taken, not those given by `beside`.
     pub fn append(&mut self, other: Fittings<'a>) {
         let Fittings {
             placements,
@@ -575,8 +504,7 @@ impl<'a> Fittings<'a> {
         }
     }
 
-    /// Where a door's leaf lies open against a wall, each a rectangle of her plan and the
-    /// height of its sill: what stands on a wall there is behind a door (PortFittings).
+    /// Where door leaves lie open on a wall: what stands there is behind a door (PortFittings).
     pub fn leaves(&self) -> &[Rect2] {
         assert!(
             !self.leaves_unlaid,
@@ -593,23 +521,19 @@ impl<'a> Fittings<'a> {
         &self.leaves_at
     }
 
-    /// Her doors' leaves laid out where they lie open (DoorFittings).
     pub fn add_leaf(&mut self, leaf: Rect2, at: f64) {
         self.leaves.push(leaf);
         self.leaves_at.push(at);
     }
 
-    /// Whether a point of her ship space is in one of her cells.
     pub fn inside(&self, point: Vec3) -> bool {
         self.indoors.as_ref().is_some_and(|indoors| indoors(point))
     }
 
-    /// How many of each part were set down.
     pub fn counts(&self) -> &BTreeMap<Cow<'static, str>, usize> {
         &self.counts
     }
 
-    /// How many were set down of each family, here and apart.
     pub fn by_family(&self) -> BTreeMap<&'static str, usize> {
         let mut by = BTreeMap::new();
         self.count_families(&mut by);
@@ -625,7 +549,6 @@ impl<'a> Fittings<'a> {
         }
     }
 
-    /// What was set down, in a line: how many of each part.
     pub fn told(&self) -> String {
         let mut told = String::from("models: ");
         for (part, count) in &self.counts {
@@ -635,8 +558,6 @@ impl<'a> Fittings<'a> {
         told
     }
 
-    /// A part set down for good, but its meshes of one finish if told: sorted indoors or out by
-    /// the point given.
     pub(crate) fn add_probed(
         &mut self,
         part: impl Into<Cow<'static, str>>,
@@ -657,12 +578,10 @@ impl<'a> Fittings<'a> {
         );
     }
 
-    /// A part set down for good, indoors or out as told.
     pub fn add(&mut self, part: impl Into<Cow<'static, str>>, place: Mat4, inside: bool) {
         self.place(part.into(), place, inside, Coats::default(), None);
     }
 
-    /// A part set down for good, indoors or out as told, its finishes as told (`Coats`).
     pub(crate) fn add_coated(
         &mut self,
         part: impl Into<Cow<'static, str>>,
@@ -704,8 +623,6 @@ impl<'a> Fittings<'a> {
         true
     }
 
-    /// A part set down to swing on a hinge as she moves (`Placement::hinge`), indoors or out as
-    /// told, its finishes as told.
     pub(crate) fn add_hinged(
         &mut self,
         part: impl Into<Cow<'static, str>>,
@@ -721,7 +638,6 @@ impl<'a> Fittings<'a> {
         }
     }
 
-    /// A flat quad of a finish's own picture (`Quad`).
     pub(crate) fn add_quad(
         &mut self,
         corners: [Vec3; 4],
@@ -740,8 +656,7 @@ impl<'a> Fittings<'a> {
         });
     }
 
-    /// A line of lettering (`Sign`), for the client to set with the kit's letters: of the family
-    /// being set down, whatever the sign's own says.
+    /// Of the family being set down, whatever the sign's own says.
     pub fn add_sign(&mut self, sign: Sign) {
         self.signs.push(Sign {
             family: self.family,
@@ -749,9 +664,7 @@ impl<'a> Fittings<'a> {
         });
     }
 
-    /// A digest of everything set down so far — every placement in order, what is set down
-    /// apart under each name, the leaves and the panes kept: what dressing them on workers
-    /// leaves as it was (FittingsTests).
+    /// What dressing them on workers must leave as it was (FittingsTests).
     pub fn digest(&self) -> String {
         let mut hash = crate::mesh_share::Hasher::default();
         self.mix(&mut hash);
@@ -848,9 +761,7 @@ impl<'a> Fittings<'a> {
     }
 }
 
-/// A corner of a part's piece as gathered: where it lies in her ship space, its normal, its
-/// tangent (w the bitangent's hand), its place on its paint, and its place on the picture
-/// baked for its model (0 to 1 across it, its wear's; the top-left corner for none).
+/// `baked` is 0 to 1 across the model's baked picture (top-left for none); tangent w is hand.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Corner {
     pub point: Vec3,
@@ -860,8 +771,7 @@ pub struct Corner {
     pub baked: Vec2,
 }
 
-/// How a piece of a stretched part is set down: placed, cut under `under` and over `over` (NaN
-/// for none), and its corners fitted where `fit` says.
+/// `under` and `over` are NaN for no cut.
 #[derive(Clone, Copy)]
 pub struct Stretch<'a> {
     pub place: Mat4,
@@ -871,7 +781,6 @@ pub struct Stretch<'a> {
 }
 
 impl Stretch<'_> {
-    /// Placed, uncut and unfitted.
     pub fn at(place: Mat4) -> Self {
         Stretch {
             place,
@@ -882,9 +791,7 @@ impl Stretch<'_> {
     }
 }
 
-/// A piece of a `Placement::stretched` part scaled along its own axes, each face laid out again
-/// along its two nearest axes, a metre to a unit (kit.py's box_uv), each corner where it was on
-/// its baked picture (`baked`; none: at (0, 0)). Gives the triangles appended, wound as modelled.
+/// Faces laid out again a metre to a unit (kit.py's box_uv); gives the triangles appended.
 pub fn stretched(
     points: &[Vec3],
     normals: &[Vec3],
@@ -928,8 +835,7 @@ pub fn stretched(
             2
         };
 
-        // The model's own layout (kit.py) in Blender's axes, which are (x, z, -y) of these:
-        // across a wall and up it, or across and out for a face that looks up or down.
+        // kit.py's layout in Blender's axes, (x, z, -y) of these: across and up, or across and out.
         let u = if axis == 0 { 2 } else { 0 };
         let v = if axis == 1 { 2 } else { 1 };
         let mut along_u = Vec3::ZERO;
@@ -940,7 +846,6 @@ pub fn stretched(
         let other = place.transform_vector3(along_v).normalize();
         face.clear();
         for turn in 0..3 {
-            // a, then b and c, or c and b where mirrored.
             let corner = if turn == 0 {
                 a
             } else if (turn == 1) == mirrored {
@@ -988,8 +893,7 @@ pub fn stretched(
     drawn
 }
 
-/// What of a flat face lies on the side of a height a way (1 over it, -1 under it) points to
-/// (Unity's `Fittings.Cut`): `face` is left holding it, `spare` used on the way.
+/// Unity's `Fittings.Cut`: `way` 1 keeps what is over `height`, -1 under; `spare` is scratch.
 pub fn cut(face: &mut Vec<Corner>, spare: &mut Vec<Corner>, height: f32, way: f32) {
     spare.clear();
     for index in 0..face.len() {
@@ -1053,15 +957,13 @@ mod tests {
 
     #[test]
     fn unity_cross_is_the_sims_mirrored() {
-        // Unity: Cross(forward, up) = left... as ways: bow x up is port in Unity's frame.
         let port = cross(crate::axes::BOW, Vec3::Y);
         assert_eq!(port, -crate::axes::STARBOARD);
     }
 
     #[test]
     fn a_stretched_face_is_laid_out_in_metres_and_cut() {
-        // A unit square standing in the part's across and up, facing out (+Z), drawn 3 m wide
-        // and 2 m high, and cut over 1.5 m.
+        // A unit square facing +Z, drawn 3 m wide and 2 m high, and cut over 1.5 m.
         let points = [
             Vec3::new(0.0, 0.0, 0.0),
             Vec3::new(1.0, 0.0, 0.0),
@@ -1069,7 +971,6 @@ mod tests {
             Vec3::new(0.0, 1.0, 0.0),
         ];
         let normals = [Vec3::Z; 4];
-        // Its place on a baked picture: a quarter of it, the model's up running down it.
         let baked = points.map(|p| Vec2::new(0.5 + 0.25 * p.x, 0.75 - 0.25 * p.y));
         let corners = [0, 1, 2, 0, 2, 3];
         let place = Mat4::from_scale(Vec3::new(3.0, 2.0, 1.0));
@@ -1098,14 +999,12 @@ mod tests {
             );
             assert!((corner.place.y - corner.point.y).abs() < 1e-5);
             assert_eq!(corner.normal, Vec3::Z);
-            // Stretched and cut, each corner is still where it was on the baked picture.
             let on_model = Vec2::new(corner.point.x / 3.0, corner.point.y / 2.0);
             let there = Vec2::new(0.5 + 0.25 * on_model.x, 0.75 - 0.25 * on_model.y);
             assert!((corner.baked - there).length() < 1e-5, "{corner:?}");
         }
         assert!(into.iter().any(|c| (c.point.y - 1.5).abs() < 1e-5));
 
-        // Mirrored, each triangle is wound the other way.
         let mut mirrored = Vec::new();
         let mut wound = Vec::new();
         stretched(

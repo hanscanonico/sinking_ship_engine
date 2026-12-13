@@ -1,6 +1,4 @@
-//! The open deck at one of her ends, whole: the platform open to the sky reaching furthest
-//! toward her bow or stern, with every piece of the same deck joined to it edge to edge (her
-//! generators cut decks round openings). Her ground tackle and mooring gear lie on it.
+//! The open deck at one of her ends, its pieces joined (her generators cut decks round openings).
 
 use crate::axes;
 use glam::Vec3;
@@ -12,24 +10,20 @@ use sim::vec2::Vec2;
 
 pub const SLIVER: f64 = 0.01;
 
-/// How far under the deck a stair stands and is no matter to what lies on it: one going down
-/// to the deck beneath.
+/// A stair this far under the deck goes down to the deck beneath: no matter to what lies on it.
 pub(crate) const STAIR_UNDER: f64 = 0.5;
 
 #[derive(Clone, Debug)]
 pub(crate) struct EndDeck {
     pub height: f64,
-    /// Its pieces, by index in her layout's platforms, the end's first.
+    /// By index in her layout's platforms, the end's first.
     pub pieces: Vec<usize>,
-    /// The box of her plan its pieces stand in together.
     pub spread: Rect2,
     areas: Vec<Rect2>,
 }
 
 impl EndDeck {
-    /// The open deck at the end of her `toward` points to (1 her bow, -1 her stern), by the cells
-    /// `indoors` says are hers; None when no platform is open to the sky. A platform with a deck
-    /// over its middle is no open deck.
+    /// `toward` 1 her bow, -1 her stern; a platform with a deck over its middle is no open deck.
     pub fn of(
         layout: &ShipLayout,
         indoors: Option<&dyn Fn(Vec3) -> bool>,
@@ -93,8 +87,7 @@ impl EndDeck {
         })
     }
 
-    /// How far to port and to starboard (least z, greatest z) its pieces reach at x; None where
-    /// none stands there.
+    /// Least z (port) and greatest z (starboard) its pieces reach at x.
     pub fn across(&self, x: f64) -> Option<(f64, f64)> {
         let mut reach: Option<(f64, f64)> = None;
         for area in &self.areas {
@@ -111,15 +104,13 @@ impl EndDeck {
         reach
     }
 
-    /// Whether a point of her plan stands over one of its pieces (ShipPlatform.contains).
     pub fn holds(&self, layout: &ShipLayout, point: Vec2) -> bool {
         self.pieces
             .iter()
             .any(|&piece| layout.platforms[piece].contains(point.x, point.y))
     }
 
-    /// Whether an area of her plan lies wholly on its pieces with nothing of hers standing on it
-    /// up to top over the deck: no blocker, and no stair at the deck there or over it.
+    /// Wholly on its pieces, with no blocker nor stair on it up to `top` over the deck.
     pub fn bare(&self, layout: &ShipLayout, area: Rect2, top: f64) -> bool {
         let corners = [
             area.position,
@@ -176,7 +167,6 @@ impl EndDeck {
     }
 }
 
-/// Whether a deck of hers stands over the middle of a platform.
 pub fn roofed(layout: &ShipLayout, platform: &ShipPlatform) -> bool {
     let middle = platform.area.get_center();
     layout

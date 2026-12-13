@@ -1,19 +1,15 @@
-//! How her frame moves, as what hangs aboard feels it: the world's gravity less her own
-//! acceleration at a point, in ship space, read off her last three poses tick by tick so frame
-//! count never changes it. Jumps are capped (MOST_SHOVE, MOST_SPIN_RATE); long gaps restart it.
+//! Gravity less her own acceleration, read off her last three poses so frame count never moves it.
 
 use crate::maths::GRAVITY;
 use glam::{Quat, Vec3};
 
-/// The most of her own acceleration a thing aboard is shoved by, m/s², and the most her turn
-/// speeds up or slows, rad/s².
+/// The shove in m/s², the spin rate in rad/s²: what a jump is capped to.
 pub(crate) const MOST_SHOVE: f32 = 3.0;
 pub(crate) const MOST_SPIN_RATE: f32 = 0.8;
 
-/// Ticks further apart than this, in seconds of the match, are not one motion.
+/// Seconds of the match: ticks further apart are not one motion.
 pub(crate) const LONGEST_GAP: f64 = 0.5;
 
-/// Her frame at a tick: when, how it is turned, and where its origin is, in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Sample {
     seconds: f64,
@@ -21,12 +17,11 @@ struct Sample {
     at: Vec3,
 }
 
-/// One frame of hers (her whole ship's, or a piece's once she parts) and how it moves.
+/// One frame of hers: her whole ship's, or a piece's once she parts.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HerMotion {
     samples: Vec<Sample>,
-    /// How fast she turns (rad/s about the way given), how fast that changes, and how fast her
-    /// origin speeds up, in the world, as the last ticks have it.
+    /// In the world: rad/s about the way given.
     spin: Vec3,
     spin_rate: Vec3,
     shove: Vec3,
@@ -37,13 +32,12 @@ impl HerMotion {
         HerMotion::default()
     }
 
-    /// Forgets how she moved: a seek, or her frame changed.
+    /// For a seek, or her frame changed.
     pub fn clear(&mut self) {
         *self = HerMotion::default();
     }
 
-    /// Her frame at a tick of the match: its turn and its origin in the world. The same tick
-    /// again is taken as it is now.
+    /// The same tick again replaces the last.
     pub fn tick(&mut self, seconds: f64, turn: Quat, at: Vec3) {
         if let Some(last) = self.samples.last() {
             if seconds == last.seconds {
@@ -79,12 +73,10 @@ impl HerMotion {
         }
     }
 
-    /// How fast she turns, rad/s, in the world.
     pub fn spin(&self) -> Vec3 {
         self.spin
     }
 
-    /// How fast her turn speeds up, rad/s², and her origin, m/s², in the world.
     pub fn spin_rate(&self) -> Vec3 {
         self.spin_rate
     }
@@ -93,8 +85,7 @@ impl HerMotion {
         self.shove
     }
 
-    /// Her turn at a time of the match, between her last two ticks (held at either end); None
-    /// before her first.
+    /// Between her last two ticks, held at either end; None before her first.
     pub fn turn_at(&self, seconds: f64) -> Option<Quat> {
         let n = self.samples.len();
         match n {
@@ -108,8 +99,7 @@ impl HerMotion {
         }
     }
 
-    /// What pulls a thing aboard at a point of her ship space, m/s², in her ship space, her
-    /// turned as given: the world's gravity less her acceleration there.
+    /// m/s² at a point of her ship space, in her ship space.
     pub fn felt(&self, turn: Quat, point: Vec3) -> Vec3 {
         let out = turn * point;
         let moving = self.shove + self.spin_rate.cross(out) + self.spin.cross(self.spin.cross(out));
@@ -117,8 +107,7 @@ impl HerMotion {
     }
 }
 
-/// How fast her turn goes from one tick to the next, rad/s about the way given, in the world:
-/// the short way round.
+/// Rad/s about the way given, in the world, the short way round.
 fn spin(from: &Sample, to: &Sample) -> Vec3 {
     let mut between = to.turn * from.turn.inverse();
     if between.w < 0.0 {
@@ -167,7 +156,6 @@ mod tests {
     #[test]
     fn a_roll_speeding_up_shoves_what_hangs_high_over_it() {
         let mut motion = HerMotion::new();
-        // Her roll about her length speeding up at 0.2 rad/s².
         for tick in 0..4 {
             let t = tick as f64 * TICK;
             let angle = 0.5 * 0.2 * (t * t) as f32;

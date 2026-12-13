@@ -1,27 +1,23 @@
-//! A faint, cool, shadowless light at the eye, so a room whose lamps have failed still reads:
-//! up as the eye's cell loses power (EMERGENCY_SHARE on emergency power), UNDER_SHARE under
-//! water. Client: a `LocalLight` on `LAYER_INSIDE`, radius ~0.5 m so its specular stays soft.
+//! A faint shadowless light at the eye, so a room whose lamps have failed still reads.
 
 use glam::Vec3;
 use sim::sinking::ship_power::Power;
 
-/// How bright the fill is at its fullest, in lumens, and how far it reaches.
+/// Lumens at its fullest; RANGE in metres.
 pub const LUMENS: f32 = 200.0;
 pub const RANGE: f32 = 6.5;
 
-/// Its share on her emergency power, whose dim red lamps still light the room some.
+/// Her emergency power's dim red lamps still light the room some.
 pub(crate) const EMERGENCY_SHARE: f32 = 0.5;
 
-/// How much of it is lent under the water.
 pub(crate) const UNDER_SHARE: f32 = 0.35;
 
-/// How many seconds a whole share takes to come up or go down.
+/// Seconds a whole share takes to come up or go down.
 pub const FADE: f32 = 0.8;
 
-/// The cool grey of the fill (the Godot game's ArtPalette.EYE_FILL, #a9b6c8).
+/// The Godot game's ArtPalette.EYE_FILL, #a9b6c8.
 pub const COLOUR: Vec3 = Vec3::new(0.663, 0.714, 0.784);
 
-/// How much of its light the fill lends an eye whose cell is lit so.
 pub fn share(lit: Power) -> f32 {
     match lit {
         Power::Dark => 1.0,
@@ -30,8 +26,7 @@ pub fn share(lit: Power) -> f32 {
     }
 }
 
-/// A share stepped so many seconds toward another, a whole share taking FADE seconds (Unity's
-/// `Mathf.MoveTowards`).
+/// Unity's `Mathf.MoveTowards`, a whole share taking FADE seconds.
 pub fn faded(from: f32, to: f32, seconds: f32) -> f32 {
     let delta = seconds / FADE;
     if (to - from).abs() <= delta {
@@ -41,20 +36,18 @@ pub fn faded(from: f32, to: f32, seconds: f32) -> f32 {
     }
 }
 
-/// How many lumens the fill burns at a share: eased (Unity's `Mathf.SmoothStep`).
+/// Eased (Unity's `Mathf.SmoothStep`).
 pub(crate) fn lumens_at(share: f32) -> f32 {
     let t = share.clamp(0.0, 1.0);
     LUMENS * (-2.0 * t * t * t + 3.0 * t * t)
 }
 
-/// The fill at the eye.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EyeFill {
     share: f32,
 }
 
 impl EyeFill {
-    /// Its share now.
     pub fn shown(&self) -> f32 {
         self.share
     }
@@ -67,7 +60,6 @@ impl EyeFill {
         lumens_at(self.share)
     }
 
-    /// Steps the fill so many seconds toward what an eye in a cell lit so is lent.
     pub fn show(&mut self, lit: Power, seconds: f32, under_water: bool) {
         let target = share(lit) * if under_water { UNDER_SHARE } else { 1.0 };
         if self.share != target {

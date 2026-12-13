@@ -1,6 +1,4 @@
-//! What a funnel carries, drawn into her standing part's mesh so it falls with her: a rim,
-//! the whistle's steam pipe up her fore face, the waste steam pipe up her after face, clamps.
-//! A funnel of BIG_FROM round or more takes them twice the size. Drawn only.
+//! A funnel's rim, pipes and clamps, drawn into her standing part's mesh so they fall with her.
 
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;
@@ -8,11 +6,10 @@ use crate::paint::ShipPaint;
 use sim::ship_blocker::ShipBlocker;
 use sim::vec3::Vec3;
 
-/// How far proud of her side her rim stands, and how deep under her top it is.
 pub(crate) const RIM_OUT: f32 = 0.04;
 pub(crate) const RIM_DEEP: f32 = 0.12;
 
-/// A pipe's radius, and how far its axis stands out of her side.
+/// PIPE_OUT is its axis's distance out of her side.
 pub const PIPE: f32 = 0.06;
 pub(crate) const PIPE_OUT: f32 = 0.16;
 pub(crate) const WHISTLE_AT: f32 = 0.7;
@@ -24,7 +21,7 @@ pub(crate) const BIG_FROM: f64 = 3.3;
 
 const PIPE_SIDES: usize = 10;
 
-/// Her fittings on her standing part, from foot to top, in her ship space.
+/// In her ship space.
 pub fn dress(mesh: &mut MeshBuilder, blocker: &ShipBlocker, foot: f64, top: f32) {
     let scale = if blocker.radius >= BIG_FROM { 2.0 } else { 1.0 };
     let radius = blocker.radius as f32;
@@ -33,7 +30,6 @@ pub fn dress(mesh: &mut MeshBuilder, blocker: &ShipBlocker, foot: f64, top: f32)
     let out = PIPE_OUT * scale;
     let pipe = PIPE * scale;
 
-    // The rim.
     mesh.cylinder(
         ShipPaint::FunnelTop.index(),
         axes::point_of(centre.x, (top - RIM_DEEP) as f64, centre.y),
@@ -43,8 +39,7 @@ pub fn dress(mesh: &mut MeshBuilder, blocker: &ShipBlocker, foot: f64, top: f32)
         false,
     );
 
-    // The steam pipe up her fore face to the whistle, the waste pipe up her after face over her
-    // top.
+    // The whistle's steam pipe up her fore face, the waste pipe up her after face over her top.
     let whistle = bottom + (top - bottom) * WHISTLE_AT;
     let fore = centre.x + (radius + out) as f64;
     let aft = centre.x - (radius + out) as f64;
@@ -80,7 +75,6 @@ pub fn dress(mesh: &mut MeshBuilder, blocker: &ShipBlocker, foot: f64, top: f32)
         false,
     );
 
-    // The clamps, a band from her face round each pipe.
     let spacing = CLAMP_SPACING * scale;
     let mut height = bottom + spacing * 0.5;
     while height < top - RIM_DEEP - spacing * 0.25 {
@@ -120,7 +114,6 @@ fn clamp(mesh: &mut MeshBuilder, face: f64, way: f64, height: f32, z: f64, reach
     mesh.cuboid(ShipPaint::Steel.index(), a.min(b), a.max(b));
 }
 
-/// A steam whistle on top of its pipe: a valve body, and three bells of falling height.
 fn whistle_at(mesh: &mut MeshBuilder, at: Vec3, scale: f32) {
     mesh.cylinder(
         ShipPaint::Steel.index(),

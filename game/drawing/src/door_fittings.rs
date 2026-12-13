@@ -1,6 +1,4 @@
-//! Her doors, from her layout alone: a frame round each doorway and a leaf lying open against
-//! the wall, swinging on its pins as she lists (`hinge`); a watertight leaf slides (`slide`).
-//! Nothing here closes or widens a way: no leaf stands where a body's centre can come.
+//! Her door frames and open leaves; no leaf stands where a body's centre can come.
 
 use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings};
@@ -22,33 +20,26 @@ use std::collections::HashMap;
 pub const WIDE: f32 = 1.1;
 pub const HIGH: f32 = 2.1;
 
-/// A steel leaf's hinge pin: how far proud of the wall and outside the jamb; a wooden leaf's:
-/// how far proud.
 pub(crate) const PIN_OUT: f32 = 0.085;
 pub(crate) const PIN_ASIDE: f32 = 0.045;
 pub(crate) const WOOD_PIN_OUT: f32 = 0.012;
 
-/// How long a piece of the steel frame's run is, how far its corner piece reaches along each
-/// leg, and how wide its band is.
 pub const BAR: f32 = 0.15;
 pub const CORNER: f32 = 0.26;
 pub const BAND: f32 = 0.06;
 
-/// How far a leaf stands open, in degrees, and how far off the wall its far edge then comes at the most.
 pub(crate) const OPEN_DEG: f32 = 176.0;
 pub(crate) const LEAF_OFF: f64 = 0.2;
 
-/// How far off its wall a leaf's far edge comes at the most as it swings with her (`hinge`):
-/// short of where a body's centre comes (the rules' body radius, 0.4).
+/// Short of where a body's centre comes (the rules' body radius, 0.4).
 pub(crate) const SWING_OFF: f64 = 0.3;
 
-/// A wall is a box no thicker than this, a doorway a gap in it between these widths and at least so high.
 pub(crate) const WALL_THICK: f64 = 0.3;
 pub(crate) const NARROWEST: f64 = 0.55;
 pub(crate) const WIDEST: f64 = 1.6;
 pub const LOWEST: f64 = 1.7;
 
-/// The highest door: a doorway higher has a board over its door.
+/// A doorway higher has a board over its door.
 pub(crate) const TALLEST: f64 = 2.2;
 
 const NEAR: f64 = 0.011;
@@ -63,16 +54,15 @@ pub enum Kind {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Doorway {
-    /// Whether its wall runs along the sim's x, the doorway flat across z; else along z.
     pub along_x: bool,
-    /// Its two jambs along the wall, the wall's two faces across it, its sill and its head.
+    /// Jambs along the wall; `low` and `high` are the wall's faces across it.
     pub from: f64,
     pub to: f64,
     pub low: f64,
     pub high: f64,
     pub sill: f64,
     pub head: f64,
-    /// How far the wall runs unbroken before its first jamb and after its second.
+    /// Unbroken wall before the first jamb and after the second.
     pub before: f64,
     pub after: f64,
     pub kind: Kind,
@@ -83,7 +73,6 @@ impl Doorway {
         self.to - self.from
     }
 
-    /// A point of ship space on the wall's line: so far along it, so far across, so high.
     pub fn point(&self, along: f64, across: f64, height: f64) -> Vec3 {
         if self.along_x {
             Vec3::new(along, height, across)
@@ -93,7 +82,6 @@ impl Doorway {
     }
 }
 
-/// Every doorway of a layout, each with the kind of door it is dressed as.
 pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
     let mut found = Vec::new();
     let cells = layout.structure.clone().map(CellMap::new);
@@ -103,8 +91,7 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
         .filter(|b| b.shape == BlockerShape::Box && b.area.size.x.min(b.area.size.y) <= WALL_THICK)
         .collect();
 
-    // The walls by the line they stand on, so a wall's fellows are looked for among those of
-    // its line alone: a large ship has thousands of walls.
+    // Filed by line: a large ship has thousands of walls.
     let lines = Lines::new(&walls);
     for (first_index, first) in walls.iter().enumerate() {
         if first.top - first.bottom < LOWEST {
@@ -117,7 +104,6 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
             let fellows = lines.of(&walls, first, along_x);
             let mut second: Option<&ShipBlocker> = None;
             for &(index, other) in &fellows {
-                // The next wall of the same line standing on the same floor.
                 if index == first_index
                     || other.top - other.bottom < LOWEST
                     || !same_line(first, other, along_x)
@@ -165,7 +151,7 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
                 continue;
             }
 
-            // Its head: the wall over the gap. A gap open to the deckhead is a passage.
+            // A gap open to the deckhead is a passage.
             let mut head = f64::INFINITY;
             for &(_, over) in &fellows {
                 if same_line(first, over, along_x)
@@ -187,25 +173,18 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
     found
 }
 
-/// Her doorways and their leaves laid out before any is set down (`lay`): what `dress_run` sets
-/// down a run at a time on workers side by side, and what PortFittings and her rooms' fittings
-/// keep clear of (Fittings::leaves).
+/// Laid out before any is set down, so `dress_run` can set runs down on workers side by side.
 #[derive(Clone, Debug, Default)]
 pub struct Laid {
     pub doorways: Vec<Doorway>,
-    /// Each doorway's leaf: the face it lies against (0 its low face, 1 its high), and whether
-    /// at its From jamb; -1 for no leaf.
+    /// The face (0 low, 1 high) and whether at the From jamb; -1 for no leaf.
     pub faces: Vec<i32>,
     pub at_from: Vec<bool>,
-    /// Where each leaf lies open, a rectangle of her plan, and the height of its sill, in her
-    /// doorways' order.
     pub leaves: Vec<Rect2>,
     pub leaves_at: Vec<f64>,
 }
 
-/// Her doorways laid out, each leaf on the first face and the first jamb with the wall to carry
-/// it and clear of every leaf laid before it, in her doorways' order: None where the kit has no
-/// frames, and nothing is dressed.
+/// None where the kit has no frames.
 pub fn lay(fittings: &Fittings) -> Option<Laid> {
     let layout = fittings.layout();
     let kit = fittings.kit();
@@ -229,8 +208,6 @@ pub fn lay(fittings: &Fittings) -> Option<Laid> {
     Some(laid)
 }
 
-/// Every doorway's frame, and its leaf where it has the wall to lie open on; where every leaf
-/// lies kept (Fittings::leaves).
 pub fn dress(fittings: &mut Fittings) {
     let Some(laid) = lay(fittings) else {
         return;
@@ -241,9 +218,7 @@ pub fn dress(fittings: &mut Fittings) {
     dress_run(fittings, &laid, 0, laid.doorways.len());
 }
 
-/// The doorways laid out (`lay`) from the first given up to the end given set down, in turn:
-/// each one's frame, and its leaf where one was laid — but not where they lie
-/// (Fittings::leaves), which whoever laid them out keeps.
+/// Not where the leaves lie (Fittings::leaves): whoever laid them out keeps that.
 pub(crate) fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end: usize) {
     for at in first..end {
         let doorway = &laid.doorways[at];
@@ -332,9 +307,7 @@ pub(crate) fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end:
     }
 }
 
-/// Where a watertight door's sliding leaf is drawn as far shut as told: its leading edge so far
-/// across its doorway from the jamb it slides from, the rest of it back in the wall
-/// (DoorLeaves.Leaf's box is what of it shows), scaled to the doorway. Its place in her ship space.
+/// The rest of the leaf back in the wall (DoorLeaves.Leaf's box is what shows); ship space.
 pub fn slide(door: &ShipOpening, shut: f64) -> glam::Mat4 {
     let axis = door.facing();
     let along = if axis == 0 { 2 } else { 0 };
@@ -345,8 +318,7 @@ pub fn slide(door: &ShipOpening, shut: f64) -> glam::Mat4 {
     );
     lead = lead.with(1, door.centre.y - door.size.y * 0.5);
     let runs = axes::point(Vec3::new(0.0, 0.0, 0.0).with(along, 1.0));
-    // Unity's LookRotation(Cross(up, runs), up): the leaf's back (+z) that way, so it stands
-    // out the other.
+    // Unity's LookRotation(Cross(up, runs), up): the leaf's back (+z) that way.
     let outward = -crate::fittings::cross(GVec3::Y, runs);
     let across = GVec3::Y.cross(outward);
     stand_scaled(
@@ -434,7 +406,7 @@ fn steel(
     );
 }
 
-/// The wooden frame and sill: `ways` is from, to, along, outward and up, as `steel`'s.
+/// `ways` as `steel`'s.
 pub(crate) fn wooden(
     fittings: &mut Fittings,
     ways: [GVec3; 5],
@@ -483,9 +455,7 @@ pub(crate) fn wooden(
     );
 }
 
-/// Where a doorway's leaf lies open against the wall: on the first face and jamb with wall to
-/// carry it, a floor under it and nothing where it lies. A steel door opens onto the weather
-/// where it can; where none fits, the doorway has no leaf.
+/// A steel door opens onto the weather where it can; where none fits, no leaf.
 fn lay_leaf(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &Standing) {
     let doorway = laid.doorways[at].clone();
     let layout = fittings.layout();
@@ -552,7 +522,6 @@ fn lay_leaf(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &Standing
     }
 }
 
-/// A doorway's leaf set down open where it was laid: against the face given, at the jamb given.
 fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at_from: bool) {
     let wood = doorway.kind == Kind::Wood;
     let width = doorway.width();
@@ -602,9 +571,7 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
     }
 }
 
-/// The hinge a leaf lying open swings on (`hinge_swing`): upright through its pin, its far edge
-/// swinging at most SWING_OFF off the wall. `along` runs from its jamb into the doorway,
-/// `outward` off the wall's face into the room it lies in.
+/// `along`: from its jamb into the doorway; `outward`: off the wall into the leaf's room.
 pub fn hinge(pin: GVec3, along: GVec3, outward: GVec3, width: f64, wood: bool) -> Hinge {
     let swung = OPEN_DEG.to_radians();
     let across = along * swung.cos() + outward * swung.sin();
@@ -625,8 +592,7 @@ pub fn hinge(pin: GVec3, along: GVec3, outward: GVec3, width: f64, wood: bool) -
     )
 }
 
-/// Whether a leaf may lie over a rectangle of a floor: floor under all of it, and nothing
-/// standing in it — nor, unless told it may, a window behind it.
+/// Floor under all of it, nothing standing in it, and no window behind unless allowed.
 fn clear(
     layout: &ShipLayout,
     standing: &Standing,
@@ -676,9 +642,7 @@ fn clear(
     true
 }
 
-/// Her blockers filed under every square of her plan their plans reach into, edges and all:
-/// whether any stands where a leaf would lie (`clear`) is asked of those filed where it lies
-/// alone.
+/// Her blockers filed by plan square, edges and all, so `clear` asks only those where it lies.
 struct Standing<'a> {
     filed: PlanGrid<(&'a ShipBlocker, Rect2)>,
 }
@@ -695,8 +659,7 @@ impl<'a> Standing<'a> {
         Self { filed }
     }
 
-    /// Whether a blocker standing from under a sill's height to over its foot stands in a
-    /// rectangle of her plan.
+    /// Only blockers spanning from under the sill's height to over its foot.
     fn any(&self, lies: Rect2, sill: f64) -> bool {
         for held in self.filed.over(lies) {
             for (blocker, stands) in held {
@@ -739,7 +702,6 @@ fn kind_of(layout: &ShipLayout, cells: Option<&CellMap>, doorway: &Doorway) -> K
     Kind::Wood
 }
 
-/// Whether a deck stands at a height under a point.
 pub(crate) fn floored(layout: &ShipLayout, point: Vec2, height: f64) -> bool {
     layout
         .platforms
@@ -771,8 +733,7 @@ fn end(wall: &ShipBlocker, along_x: bool) -> f64 {
     }
 }
 
-/// Walls sorted by the line they would stand on, in steps of NEAR across it: a step and the
-/// next hold every wall of a wall's line (`same_line`), in the order the walls came.
+/// Filed in steps of NEAR across: a step and the next hold every wall of a line (`same_line`).
 struct Lines {
     by_step: [HashMap<i64, Vec<usize>>; 2],
 }
@@ -791,7 +752,6 @@ impl Lines {
         Self { by_step }
     }
 
-    /// The walls that may share a wall's line, along X or Z, in their order, with their indices.
     fn of<'w>(
         &self,
         walls: &[&'w ShipBlocker],
@@ -839,9 +799,7 @@ mod tests {
     use super::*;
     use crate::hinge_swing::{Swing, STEP};
 
-    /// A wooden leaf 0.8 m wide hung at the origin, its doorway along +x from its jamb, lying
-    /// open on a wall whose face is WOOD_PIN_OUT behind its pin, the room toward +z: the hinge,
-    /// and its far edge as set down.
+    /// A 0.8 m wooden leaf at the origin, doorway along +x, room toward +z; hinge and far edge.
     fn leaf() -> (Hinge, GVec3) {
         let pin = GVec3::ZERO;
         let hinge = hinge(pin, GVec3::X, GVec3::Z, 0.8, true);

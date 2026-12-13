@@ -1,6 +1,4 @@
-//! The sinking's particles as seen: white water and spray out of the gash, the sea jetting in,
-//! foam, steam, soot, dust and splashes, and rain, grit and runnels round a first-person eye.
-//! Its random numbers are its own seeded stream; it goes by the match's clock (`advance`).
+//! The sinking's particles, on a seeded stream of their own and the match's clock (`advance`).
 
 use crate::axes;
 use crate::fx_cue::{FxCue, What};
@@ -14,35 +12,29 @@ use crate::sprites::{spread, wind, FoamPatch, Sprite, SpriteLook, SMOKE_FRAMES, 
 use glam::{Affine3A, Vec2, Vec3, Vec4};
 use sim::ticks::Ticks;
 
-/// The most sheets, mists and stretches of foam one strike has (GashPlanner).
+/// Per strike (GashPlanner).
 pub const STRIKES: usize = 8;
 pub const MISTS: usize = 6;
 pub const FROTHS: usize = 3;
 
-/// Grains of white water a sheet throws, and a spurt; billows of mist a stretch throws.
 pub const SHEET_GRAINS: usize = 160;
 pub(crate) const SPURT_GRAINS: usize = 50;
 pub(crate) const MIST_GRAINS: usize = 28;
 
-/// A drop of white water across, at least and at most, in metres.
+/// Metres.
 pub(crate) const LEAST_DROP: f32 = 0.16;
 pub const MOST_DROP: f32 = 0.42;
 
-/// How big a burst's drop is drawn, as a share of the clump LEAST_DROP and MOST_DROP measure:
-/// drawn whole, a burst hung in the air as grey balls and, far off, as specks.
+/// Drawn whole, a burst hangs in the air as grey balls and, far off, as specks.
 pub const DROP_DRAWN: f32 = 0.4;
-/// How deep under the sea and across a sheet a drop starts.
 pub const SHEET_DEPTH: f32 = 0.3;
 
-/// A drop at its top is STRUCK_SLOWED of its size, at its end STRUCK_FALLEN: the Godot game's
-/// struck curve, STRUCK_TOP of its life up.
+/// The Godot game's struck curve.
 pub(crate) const STRUCK_TOP: f32 = 0.45;
 pub(crate) const STRUCK_SLOWED: f32 = 0.55;
 pub(crate) const STRUCK_FALLEN: f32 = 0.3;
 
-/// A billow of mist across, in metres; how long one lives, in seconds; how far over the sea and
-/// across the gash it starts; how much of its life it climbs before it stops and drifts; and
-/// how hard the wind and its own weight take it then, in m/s².
+/// Metres, seconds, shares of its life; the drift and sink in m/s².
 pub(crate) const MIST_PUFF: f32 = 1.9;
 pub(crate) const MIST_LIFE: f32 = 3.6;
 pub(crate) const MIST_FROM: f32 = 0.3;
@@ -51,16 +43,10 @@ pub(crate) const MIST_STOPS: f32 = 0.5;
 pub(crate) const MIST_DRIFT: f32 = 1.2;
 pub(crate) const MIST_SINK: f32 = 0.2;
 
-/// Foam lies on the sea along a stretch of the gash, FROTH_BREADTH across at full and
-/// FROTH_REACH more at its ends, pushed FROTH_DRIFT a second off her side as it lies; over a
-/// boil, its radius round. How white it is is how thick, thinning as its time runs down.
 pub(crate) const FROTH_BREADTH: f32 = 3.0;
 pub(crate) const FROTH_REACH: f32 = 1.0;
 pub(crate) const FROTH_DRIFT: f32 = 0.25;
 
-/// Over the foam the sea churns white: soft puffs CHURN_LIFT over the sea, CHURN_RATE a second
-/// over a patch at its thickest, each CHURN_PUFF across, rising CHURN_RISE a second for
-/// CHURN_LIFE seconds.
 pub(crate) const CHURN_LIFT: f32 = 0.35;
 pub(crate) const CHURN_RATE: f32 = 26.0;
 pub(crate) const CHURN_PUFF: f32 = 0.9;
@@ -68,66 +54,52 @@ pub(crate) const CHURN_RISE: f32 = 0.25;
 pub(crate) const CHURN_LIFE: f32 = 1.8;
 pub(crate) const CHURN_OPACITY: f32 = 0.22;
 
-/// The most patches of foam at once: the stretches and the boils of one strike, and decks
-/// going under.
+/// The stretches and boils of one strike, and decks going under.
 pub(crate) const PATCHES: usize = FROTHS + gash_planner::BOILS_ALONG as usize + 8;
 
-/// Grains of the sea jetting in through a metre of the gash, a beat, at full.
+/// Per metre of the gash, a beat, at full.
 pub(crate) const JET_GRAINS: f32 = 220.0;
 
-/// A jet's drop drawn as a streak: so many seconds of its flight long, JET_WIDTH of a sheet's
-/// drop across.
+/// Seconds of its flight long, and a share of a sheet's drop across.
 pub(crate) const JET_STREAK: f32 = 0.06;
 pub(crate) const JET_WIDTH: f32 = 0.35;
 
-/// How near the eyes no puff of the wash is thrown, in metres.
+/// Metres.
 pub(crate) const WASH_CLEAR: f32 = 4.0;
 
-/// Grains of spray where a waterline meets a deck's edge, and of a splash, at full.
 pub(crate) const SPRAY_GRAINS: f32 = 70.0;
 pub(crate) const SPLASH_GRAINS: f32 = 50.0;
 
-/// A piece of wreckage coming down on the sea (`splash`) throws ENTRY_GRAINS at full, a crate's
-/// size, ENTRY_RISE_LEAST to ENTRY_RISE_MOST metres up as it comes down harder.
+/// For a crate's size; rising metres, more as it comes down harder.
 pub(crate) const ENTRY_GRAINS: f32 = 26.0;
 pub(crate) const ENTRY_RISE_LEAST: f32 = 0.35;
 pub(crate) const ENTRY_RISE_MOST: f32 = 1.1;
 
-/// Where a body or a piece comes down on the sea a patch of foam lies, thinning, wider and longer
-/// from LEAST to MOST as it came down harder. No churn over them: they are small.
+/// No churn over splash foam: it is small.
 pub(crate) const SPLASH_FOAM_LEAST: f32 = 1.2;
 pub(crate) const SPLASH_FOAM_MOST: f32 = 2.6;
 pub(crate) const SPLASH_FOAM_SECONDS_LEAST: f32 = 2.5;
 pub(crate) const SPLASH_FOAM_SECONDS_MOST: f32 = 5.0;
-/// The most splash patches lying at once, apart from the gash's own PATCHES.
+/// Apart from the gash's own PATCHES.
 pub const SPLASHES_LYING: usize = 8;
 
-/// Of SPLASHES_LYING, at most WAKES_LYING are swimmers' wakes (`wake`); a splash coming down
-/// with every place taken takes the furthest wake's.
 pub const WAKES_LYING: usize = 5;
 
-/// The wash along a waterline: puffs WASH_PUFF across, WASH_LIFT over the sea, WASH_RATE a
-/// second for each metre of it at full, living WASH_LIFE seconds and drifting up the deck
-/// WASH_DRIFT a second.
 pub(crate) const WASH_PUFF: f32 = 1.3;
 pub(crate) const WASH_LIFT: f32 = 0.25;
 pub(crate) const WASH_RATE: f32 = 12.0;
 pub(crate) const WASH_LIFE: f32 = 1.8;
 pub(crate) const WASH_DRIFT: f32 = 0.4;
 
-/// How strong each kind shows: its material's alpha.
 pub(crate) const WATER_OPACITY: f32 = 0.95;
 pub(crate) const MIST_OPACITY: f32 = 0.14;
 
-/// Near the eye, white water is thrown as specks, never a blob in its face: a grain within
-/// HUSHED metres is SPECK of its size, coming up to all of it over HUSH_EASE more.
+/// Near the eye white water is drawn as specks, never a blob in its face (metres, share).
 pub(crate) const HUSHED: f32 = 8.0;
 pub(crate) const HUSH_EASE: f32 = 2.0;
 pub(crate) const SPECK: f32 = 0.3;
 
-/// The plunge's spray raining before a first-person eye: streaks out of a RAIN_BOX (across, up,
-/// ahead) RAIN_AHEAD before the eye, RAIN_OVER over it and RAIN_UPWIND upwind, falling along the
-/// wind and RAIN_FALL down it at RAIN_SPEED; RAIN_RATE a second at its worst.
+/// The plunge's spray before a first-person eye; RAIN_BOX is (across, up, ahead).
 pub(crate) const RAIN_AHEAD: f32 = 13.0;
 pub(crate) const RAIN_OVER: f32 = 4.0;
 pub(crate) const RAIN_UPWIND: f32 = 4.0;
@@ -138,9 +110,7 @@ pub(crate) const RAIN_RATE: f32 = 120.0;
 pub(crate) const RAIN_DROP: f32 = 0.06;
 pub(crate) const RAIN_STREAK: f32 = 0.1;
 
-/// A collapse's grit blowing past the eye from behind: DRIFT_RATE specks a second for
-/// DRIFT_SECONDS out of a DRIFT_BOX (away from the collapse, up, across) DRIFT_BEHIND behind and
-/// DRIFT_OVER over the eye, flung on at DRIFT_SPEED; shrinking within GRIT_CLEAR of the eye.
+/// A collapse's grit past the eye; DRIFT_BOX is (away from the collapse, up, across).
 pub(crate) const DRIFT_BEHIND: f32 = 1.0;
 pub(crate) const DRIFT_OVER: f32 = 1.8;
 pub(crate) const DRIFT_BOX: Vec3 = Vec3::new(1.0, 0.4, 3.0);
@@ -152,12 +122,10 @@ pub(crate) const DRIFT_FALL: f32 = 1.2;
 pub const GRIT_SPECK: f32 = 0.2;
 pub const GRIT_CLEAR: f32 = 3.0;
 
-/// The grit's colour: splintered wood and soot, darker than a landing's dust (Unity's, sRGB).
+/// Splintered wood and soot, darker than a landing's dust (Unity's, sRGB).
 pub(crate) const GRIT_COLOUR: Vec4 = Vec4::new(0.32, 0.26, 0.2, 0.9);
 
-/// Runnels of water down the planks before the eye as she lurches: RUNNEL_RATE streaks a
-/// second, each RUNNEL (across, along), from the first RUNNEL_START of the run, RUNNEL_HALF
-/// either side of its line, down the rest of it within RUNNEL_LIFE.
+/// RUNNEL is (across, along); START and HALF are shares of the run.
 pub(crate) const RUNNEL: Vec2 = Vec2::new(0.18, 0.9);
 pub(crate) const RUNNEL_RATE: f32 = 40.0;
 pub const RUNNEL_LIFE: f32 = 1.4;
@@ -165,18 +133,15 @@ pub(crate) const RUNNEL_START: f32 = 0.25;
 pub(crate) const RUNNEL_HALF: f32 = 0.25;
 pub(crate) const RUNNEL_OPACITY: f32 = 0.45;
 
-/// A runnel's colour: grey water sheeting over dark planks (Unity's, sRGB).
+/// Grey water sheeting over dark planks (Unity's, sRGB).
 pub(crate) const RUNNEL_COLOUR: Vec4 = Vec4::new(0.6, 0.66, 0.7, RUNNEL_OPACITY);
 
-/// Spray inside her: the sea's grey-green rather than lit white, the drops INSIDE_OPACITY strong
-/// at most and the mist and churn INSIDE_MIST (Unity's, sRGB).
+/// Spray inside her: the sea's grey-green rather than lit white (Unity's, sRGB).
 pub(crate) const INSIDE_COLOUR: Vec3 = Vec3::new(0.66, 0.74, 0.74);
 pub const INSIDE_OPACITY: f32 = 0.55;
 pub(crate) const INSIDE_MIST: f32 = 0.14;
 
-/// A landing's dust (the Godot game's LandingDust): DUST_GRAINS puffs, DUST_PUFF across, flung
-/// out over the deck at up to DUST_SPREAD metres a second and DUST_PER_STAGGER more for every
-/// tick of stagger the drop cost, lasting DUST_LIFE. A railing's splinters fly the same, brown.
+/// The Godot game's LandingDust; DUST_PER_STAGGER m/s more per tick of stagger the drop cost.
 pub(crate) const DUST_GRAINS: usize = 14;
 pub(crate) const DUST_PUFF: f32 = 0.16;
 pub(crate) const DUST_SPREAD: f32 = 1.2;
@@ -186,9 +151,7 @@ pub(crate) const DUST_COLOUR: Vec4 = Vec4::new(0.78, 0.74, 0.66, 0.55);
 pub(crate) const SPLINTER_COLOUR: Vec4 = Vec4::new(0.42, 0.28, 0.17, 0.95);
 pub(crate) const SPLINTER_SIZE: f32 = 0.05;
 
-/// Steam: STEAM_RATE puffs a second at full, STEAM_PUFF across, rising STEAM_RISE m/s and
-/// swelling STEAM_GROWN times over STEAM_LIFE seconds, a quick white burst. A belch: SOOT_PUFFS
-/// puffs at once, SOOT_PUFF across, rising SOOT_RISE m/s, swelling SOOT_GROWN over SOOT_LIFE.
+/// Puffs a second, metres across, m/s, times swollen, seconds; a belch's puffs come at once.
 pub(crate) const STEAM_RATE: f32 = 22.0;
 pub(crate) const STEAM_PUFF: f32 = 1.3;
 pub(crate) const STEAM_RISE: f32 = 3.5;
@@ -202,29 +165,23 @@ pub(crate) const SOOT_LIFE: f32 = 5.0;
 pub(crate) const SOOT_GROWN: f32 = 3.0;
 pub(crate) const SOOT_OPACITY: f32 = 0.3;
 
-/// Steam inside her, off a boiler front as its fire goes out, in puffs STEAM_INSIDE the size of
-/// the open air's and rising as much slower: under 1.6 m, under a stokehold's height.
+/// Inside steam's size and rise against the open air's: it stays under a stokehold's height.
 pub(crate) const STEAM_INSIDE: f32 = 0.27;
 
-/// Dust and soot billowing up where something heavy comes down (FailurePlanner): CLOUD_PUFFS of
-/// dust thrown out low across a circle so wide and rising slowly, and as many of soot among them.
 pub(crate) const CLOUD_PUFFS: usize = 36;
 pub(crate) const CLOUD_RISE: f32 = 1.2;
 
-/// Wreckage thrown up where something heavy lands (FailurePlanner): DEBRIS_PIECES splinters
-/// flung up and out, falling back.
 pub(crate) const DEBRIS_PIECES: usize = 40;
 
-/// How much bigger a wisp of mist or churn is at its end than at its fullest.
 pub(crate) const MIST_SPREAD: f32 = 1.3;
 
-/// Mist's cool grey (sRGB).
+/// sRGB.
 pub(crate) const MIST_COLOUR: Vec3 = Vec3::new(0.86, 0.9, 0.92);
 
-/// The spray's and the drops' own colour (their materials', sRGB).
+/// sRGB.
 pub(crate) const SPRAY_COLOUR: Vec3 = Vec3::new(0.93, 0.96, 0.98);
 
-/// Its particle systems, by the names Unity's had.
+/// By the names Unity's had.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum System {
     Water,
@@ -263,7 +220,6 @@ impl System {
         System::MistInside,
     ];
 
-    /// Unity's name for it.
     pub fn name(self) -> &'static str {
         match self {
             System::Water => "Water",
@@ -284,7 +240,6 @@ impl System {
         }
     }
 
-    /// How its grains are drawn.
     pub fn look(self) -> SpriteLook {
         match self {
             System::Water | System::WaterInside => SpriteLook::Water,
@@ -301,7 +256,7 @@ impl System {
         }
     }
 
-    /// Whether it is one of the copies thrown inside her (`Unglowing`).
+    /// Unity's `Unglowing` copies.
     pub fn inside(self) -> bool {
         matches!(
             self,
@@ -309,7 +264,7 @@ impl System {
         )
     }
 
-    /// Its material's colour (sRGB) with its strength as alpha.
+    /// sRGB, strength as alpha.
     pub fn tint(self) -> Vec4 {
         let spray = |alpha: f32| SPRAY_COLOUR.extend(alpha);
         match self {
@@ -329,7 +284,7 @@ impl System {
         }
     }
 
-    /// Its settings as `GashFx.Make` set Unity's, its own stream seeded from a seed.
+    /// As Unity's `GashFx.Make` set them.
     pub fn settings(self, seed: u64) -> Settings {
         let made = match self {
             System::WaterInside => System::Water.settings(seed),
@@ -348,8 +303,7 @@ impl System {
                 water
             }
             System::Stream => {
-                // Thin streaks along their flight, not round drops: a cloud of round drops hung
-                // in the air and never read as the sea jetting in.
+                // Streaks: round drops hung in the air and never read as the sea jetting in.
                 let mut stream = Settings::new(
                     8000,
                     Drawn::Stretch {
@@ -365,7 +319,6 @@ impl System {
             }
             System::Mist => {
                 let mut mist = Settings::new(MISTS * MIST_GRAINS * 2, Drawn::Billboard);
-                // Spray mist, not cotton: each wisp swells as it spreads and thins away.
                 mist.size_over_lifetime = Some(Curve::eased(&[
                     (0.0, 0.35),
                     (MIST_STOPS, 1.0),
@@ -439,8 +392,7 @@ impl System {
                 drift
             }
             System::Runnels => {
-                // Wet patches of the spray's picture lying flat on the planks, sliding down the
-                // way they run. Never stretched: a stretched grain is drawn as a hard white dart.
+                // Never stretched: a stretched grain is drawn as a hard white dart.
                 let mut runnels = Settings::new(256, Drawn::Lying);
                 faded(&mut runnels);
                 runnels
@@ -455,15 +407,14 @@ impl System {
     }
 }
 
-/// Thinning away over its life, as smoke and steam do (Unity's `Faded`).
+/// Unity's `Faded`.
 fn faded(settings: &mut Settings) {
     settings.colour_over_lifetime = Some(Gradient {
         alpha: vec![(0.0, 0.0), (0.08, 1.0), (0.5, 0.6), (1.0, 0.0)],
     });
 }
 
-/// Mist rather than cotton: each wisp fades in fast and thins out over the rest of its life,
-/// turning slowly as it goes (Unity's `Misty`; its cool grey and glow are its look's).
+/// Mist rather than cotton (Unity's `Misty`; its cool grey and glow are its look's).
 fn misty(settings: &mut Settings) {
     settings.colour_over_lifetime = Some(Gradient {
         alpha: vec![(0.0, 0.0), (0.1, 1.0), (0.55, 0.45), (1.0, 0.0)],
@@ -471,8 +422,7 @@ fn misty(settings: &mut Settings) {
     settings.rotation_over_lifetime = Some((-0.4, 0.4));
 }
 
-/// A puff that thins away as it ages, drawn as the frames of the puffs' sheet, each fainter than
-/// the last (Unity's `Thinned`, with the puffs' material given, as the game always gave it).
+/// Unity's `Thinned`: the puffs' sheet, each frame fainter than the last.
 fn thinned(settings: &mut Settings) {
     settings.sheet = Some(Sheet {
         across: SMOKE_FRAMES,
@@ -480,7 +430,7 @@ fn thinned(settings: &mut Settings) {
     });
 }
 
-/// Carried downwind, as her funnel's smoke is, at so many metres a second a second.
+/// Downwind as her funnel's smoke is; `strength` in m/s².
 fn drifting(settings: &mut Settings, strength: f32) {
     settings.force_over_lifetime = Some(wind() * strength);
     settings.limit_velocity = Some(Limit {
@@ -489,8 +439,7 @@ fn drifting(settings: &mut Settings, strength: f32) {
     });
 }
 
-/// A system of small things in one flat colour, not glowing, thinning away and slowing as they
-/// spread (Unity's `Tinted`).
+/// Unity's `Tinted`.
 fn tinted(most: usize) -> Settings {
     let mut settings = Settings::new(most, Drawn::Billboard);
     faded(&mut settings);
@@ -501,25 +450,23 @@ fn tinted(most: usize) -> Settings {
     settings
 }
 
-/// Where a cue throws the sea, in the world: along a stretch from `at` to `to`, toward a way,
-/// so hard (0…1).
+/// World space.
 #[derive(Clone, Copy, Debug)]
 struct Thrown {
     at: Vec3,
     to: Vec3,
     toward: Vec3,
+    /// 0…1.
     strength: f32,
 }
 
-/// A node runnels are held by (a deck's), by the client's own number for it, and where it
-/// stands now (its space to the world).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Holder {
+    /// The client's own number for it.
     pub id: u64,
     pub to_world: Affine3A,
 }
 
-/// Steam coming up out of a vent, or off the sea where her funnel went under, for a while.
 #[derive(Clone, Copy, Debug)]
 struct Plume {
     at: Vec3,
@@ -530,7 +477,6 @@ struct Plume {
     inside: bool,
 }
 
-/// The foam lying: each patch, the way it drifts, how thick, and its seconds in all and left.
 #[derive(Clone, Copy, Debug)]
 struct Laying {
     patch: FoamPatch,
@@ -539,9 +485,9 @@ struct Laying {
     seconds: f32,
     left: f32,
     owed: f32,
-    /// Left where something came down on the sea: counted apart, and never churning.
+    /// Counted apart, and never churning.
     splash: bool,
-    /// A swimmer's wake (a splash too), and how far from the eye it was laid.
+    /// A swimmer's wake (a splash too), by how far from the eye it was laid.
     wake: Option<f32>,
 }
 
@@ -551,13 +497,10 @@ pub struct GashFx {
     systems: Vec<ParticleSystem>,
     laying: Vec<Laying>,
     random: Draws,
-    /// The height of the drawn sea's face under a point of the world, or none for its mean plane.
+    /// The drawn sea's face under a world point; none for its mean plane.
     sea_at: Option<SeaAt>,
-    /// The wash's puffs owed and not yet thrown, a share of one.
     wash_owed: f32,
-    /// Where the eye is as a cue is played, or none.
     eye: Option<Vec3>,
-    /// Whether the cue playing is thrown inside her.
     inside: bool,
     plumes: Vec<Plume>,
     rain_eye: Vec3,
@@ -577,7 +520,7 @@ pub struct GashFx {
     runnel_owed: f32,
     runnel_on: Option<u64>,
     runnel_to_world: Affine3A,
-    /// The planks' up in the runnels' space.
+    /// The planks' up, in the runnels' space.
     runnel_lie: Vec3,
     grains: Vec<Grain>,
     grains_too: Vec<Grain>,
@@ -585,8 +528,6 @@ pub struct GashFx {
 }
 
 impl GashFx {
-    /// Its particle systems, its stream seeded from a seed, riding the sea's face as `sea_at`
-    /// has it, or its mean plane.
     pub fn new(seed: u64, sea_at: Option<SeaAt>) -> GashFx {
         GashFx {
             systems: System::ALL
@@ -624,46 +565,38 @@ impl GashFx {
         }
     }
 
-    /// One of its systems.
     pub fn system(&self, which: System) -> &ParticleSystem {
         &self.systems[which as usize]
     }
 
-    /// One of its systems, to change (its tests fill one).
     pub fn system_mut(&mut self, which: System) -> &mut ParticleSystem {
         &mut self.systems[which as usize]
     }
 
-    /// How many grains have been worked out and asked of the systems together: a jet asks no
-    /// more than its system has room for (Unity's `Asked`).
+    /// A jet asks no more than its system has room for (Unity's `Asked`).
     pub fn asked(&self) -> usize {
         self.asked
     }
 
-    /// How many grains are up, of every kind.
     pub fn grains(&self) -> usize {
         self.systems.iter().map(ParticleSystem::count).sum()
     }
 
-    /// How many patches of foam lie on the sea.
     pub fn lying(&self) -> usize {
         self.laying.len()
     }
 
-    /// Whether runnels are streaming.
     pub fn streams(&self) -> bool {
         self.runnel_left > 0.0
     }
 
-    /// Plays a cue on a piece of her drawn at a transform (ship space, the drawing's axes, to
-    /// the world), seen from an eye (world) where there is one.
+    /// `ship` is her piece's transform, ship space in the drawing's axes to the world.
     pub fn play(&mut self, cue: &FxCue, ship: &Affine3A, eye: Option<Vec3>) {
         self.eye = eye;
         self.inside = cue.inside;
         let mut at = world(cue.position, cue.on_sea, ship);
         let mut to = world(cue.end, cue.on_sea, ship);
 
-        // What happens on the sea happens on its face as drawn, on the wave there.
         if cue.on_sea {
             at.y = self.sea(at);
             to.y = self.sea(to);
@@ -687,7 +620,6 @@ impl GashFx {
                 self.burst(thrown, rise as f32, SPURT_GRAINS, 22.0);
             }
             What::Spray { rise } => {
-                // A burst at a point, or a sheet along a line: as many more grains as it is long.
                 let sprayed = round_to_int(
                     SPRAY_GRAINS * lerp(0.5, 1.0, strength) * (1.0 + (at.distance(to) / 3.0)),
                 );
@@ -753,7 +685,7 @@ impl GashFx {
         }
     }
 
-    /// Nothing going and nothing asked for: a replay sought.
+    /// For a replay sought.
     pub fn clear(&mut self) {
         self.laying.clear();
         for system in &mut self.systems {
@@ -769,9 +701,7 @@ impl GashFx {
         self.runnel_owed = 0.0;
     }
 
-    /// Lets so many seconds of the match go by: its grains fly that long and the foam owed for
-    /// it is laid. They go by the match's clock: still while it stands still, faster as a
-    /// replay runs faster.
+    /// Match seconds: still while the match stands still, faster as a replay runs faster.
     pub fn advance(&mut self, seconds: f32) {
         if seconds <= 0.0 {
             return;
@@ -823,8 +753,7 @@ impl GashFx {
         }
     }
 
-    /// The plunge's spray raining before an eye at a point, looking along a way (world), so
-    /// strong (0…1), for so many seconds more.
+    /// World space; `strength` 0…1.
     pub fn rain(&mut self, eye: Vec3, looking: Vec3, strength: f32, seconds: f32) {
         self.rain_eye = eye;
         let level = Vec3::new(looking.x, 0.0, looking.z);
@@ -837,17 +766,13 @@ impl GashFx {
         self.rain_left = self.rain_left.max(seconds);
     }
 
-    /// The grit of a deck giving way at a point of the world blowing on past an eye at another,
-    /// the way from it to the eye, for DRIFT_SECONDS.
     pub fn drift(&mut self, from: Vec3, eye: Vec3) {
         self.drift_eye = eye;
         self.drift_away = level(eye - from);
         self.drift_left = DRIFT_SECONDS;
     }
 
-    /// Water streaming down a deck from a world point along a way down it (unit, in the deck's
-    /// plane) for so many seconds more; given what the deck hangs under, in its space, so the
-    /// runnels stay on the planks however she moves.
+    /// Held by the deck's node (`on`) so the runnels stay on the planks however she moves.
     pub fn runnels(
         &mut self,
         start: Vec3,
@@ -888,12 +813,10 @@ impl GashFx {
         self.runnel_left = self.runnel_left.max(seconds);
     }
 
-    /// Where the node the runnels are held by stands now (its space to the world).
     pub fn hold_runnels(&mut self, to_world: Affine3A) {
         self.runnel_to_world = to_world;
     }
 
-    /// What to draw now: a sprite a grain, every system in turn, oldest grain first.
     pub fn sprites(&self, out: &mut Vec<Sprite>) {
         for &which in &System::ALL {
             let system = self.system(which);
@@ -923,14 +846,12 @@ impl GashFx {
         }
     }
 
-    /// The patches of foam lying on the sea now: the gash's and her decks', then the splashes'.
     pub fn foam(&self, out: &mut Vec<FoamPatch>) {
         out.extend(self.laying.iter().filter(|l| !l.splash).map(|l| l.patch));
         out.extend(self.laying.iter().filter(|l| l.splash).map(|l| l.patch));
     }
 
-    /// Something come down on the sea at a world point on its face, so hard (0…1) and so big
-    /// (a crate's 1): a splash of its size thrown up there, and a patch of foam left lying.
+    /// `strength` 0…1; `size` 1 for a crate.
     pub fn splash(&mut self, at: Vec3, strength: f32, size: f32) {
         self.inside = false;
         let grains = round_to_int(ENTRY_GRAINS * lerp(0.4, 1.0, strength) * size);
@@ -949,8 +870,7 @@ impl GashFx {
         self.ring(at, strength, size * 0.6);
     }
 
-    /// The grains asked of a system emitted together, each given what it was asked with; a
-    /// system full emits fewer, as it would one at a time.
+    /// A system full emits fewer, as it would one at a time.
     fn emitted(&mut self, into: System, too: bool) {
         let grains = if too {
             std::mem::take(&mut self.grains_too)
@@ -968,9 +888,7 @@ impl GashFx {
         }
     }
 
-    /// A patch of foam laid on the sea for a cue: its middle, the way along it, how big across
-    /// and along, the way it drifts off, and how strong and how many seconds it lies; none
-    /// when every patch lies.
+    /// `size` is (across, along); `lies` is (strength, seconds).
     fn lay(&mut self, middle: Vec3, along: Vec3, size: Vec2, off: Vec3, lies: (f32, f64)) {
         let (strength, seconds) = lies;
         let lying = self.laying.iter().filter(|lay| !lay.splash).count();
@@ -1000,8 +918,7 @@ impl GashFx {
         self.laying.push(lay);
     }
 
-    /// The foam left where something came down on the sea, so hard (0…1), so big (a body's
-    /// 1): round it, still, thinning away; none when SPLASHES_LYING lie.
+    /// `size` 1 for a body; it takes a wake's place when SPLASHES_LYING lie.
     fn ring(&mut self, at: Vec3, strength: f32, size: f32) {
         if self.splashes_lying() >= SPLASHES_LYING {
             match self.furthest_wake() {
@@ -1039,9 +956,7 @@ impl GashFx {
         self.laying.push(lay);
     }
 
-    /// A patch of a swimmer's wake laid on the sea (`people_fx::Wake`): still, thinning away,
-    /// never churning. It takes a place of SPLASHES_LYING, at most WAKES_LYING of them; with
-    /// none left it takes the furthest wake's from the eye if it lies nearer, else none.
+    /// With no place left it takes the furthest wake's, if it lies nearer the eye.
     pub fn wake(&mut self, wake: &Wake) {
         if self.wakes_lying() >= WAKES_LYING || self.splashes_lying() >= SPLASHES_LYING {
             let Some(index) = self.furthest_wake() else {
@@ -1076,17 +991,15 @@ impl GashFx {
         self.laying.push(lay);
     }
 
-    /// How many of the patches lying are swimmers' wakes.
     pub fn wakes_lying(&self) -> usize {
         self.laying.iter().filter(|lay| lay.wake.is_some()).count()
     }
 
-    /// How many of the patches lying were left where something came down, the wakes with them.
+    /// Wakes included.
     pub fn splashes_lying(&self) -> usize {
         self.laying.iter().filter(|lay| lay.splash).count()
     }
 
-    /// The wake lying furthest from the eye; the first laid of those as far.
     fn furthest_wake(&self) -> Option<usize> {
         let mut furthest: Option<(usize, f32)> = None;
         for (index, lay) in self.laying.iter().enumerate() {
@@ -1099,7 +1012,6 @@ impl GashFx {
         furthest.map(|(index, _)| index)
     }
 
-    /// A puff of churned white somewhere over a patch, rising a little and drifting off with it.
     fn churn(&mut self, lay: &Laying) {
         let patch = &lay.patch;
         let right = patch.across * (((self.next() * 2.0) - 1.0) * patch.size.x * 0.5);
@@ -1120,16 +1032,13 @@ impl GashFx {
         });
     }
 
-    /// The white water along a line where the sea crosses a deck, for a step: puffs of churned
-    /// white on the sea along it, WASH_RATE a second for each metre at full, drifting up the
-    /// deck as the sea climbs it.
     fn wash(&mut self, at: Vec3, to: Vec3, uphill: Vec3, strength: f32) {
         self.wash_owed += at.distance(to) * WASH_RATE * strength / Ticks::RATE as f32;
         while self.wash_owed >= 1.0 {
             self.wash_owed -= 1.0;
             let on = at.lerp(to, self.next());
 
-            // A puff of white water is a thing seen off: none in the eyes' face.
+            // A thing seen off: none in the eyes' face.
             if self.eye.is_some_and(|eye| on.distance(eye) < WASH_CLEAR) {
                 continue;
             }
@@ -1151,9 +1060,7 @@ impl GashFx {
         }
     }
 
-    /// The sea jetting in through a stretch of the gash for a beat: a sheet of drops along it,
-    /// so thick, thrown level across the room as far as its speed carries it falling so far,
-    /// and a veil of spray over where it lands.
+    /// For a beat: thrown level, to land `reach` across the room having fallen `fall`.
     fn jet(&mut self, thrown: Thrown, reach: f32, fall: f32, thick: f32) {
         let Thrown {
             at,
@@ -1171,9 +1078,7 @@ impl GashFx {
             System::Stream
         };
 
-        // Only as many grains as its system has room for, drawn from a stream of its own
-        // seeded with one draw of the effects': what they draw after it is the same however
-        // many of its grains the system takes.
+        // A stream of its own, so what is drawn after is the same however many grains fit.
         let mut own = Draws::new(self.random.next_u64());
         let room = grains.min(self.system(into).room());
         let size = lerp(LEAST_DROP, MOST_DROP, strength) * JET_WIDTH;
@@ -1205,7 +1110,6 @@ impl GashFx {
         }
     }
 
-    /// The sea boiling up on a room's water along a stretch of the gash, for a beat.
     fn seethe(&mut self, at: Vec3, to: Vec3, strength: f32) {
         let puffs = 1 + round_to_int(3.0 * strength);
         for _ in 0..puffs {
@@ -1215,7 +1119,6 @@ impl GashFx {
         }
     }
 
-    /// A cough of soot out of her funnel's top.
     fn belch(&mut self, top: Vec3, strength: f32) {
         let puffs = round_to_int(SOOT_PUFFS * lerp(0.5, 1.0, strength));
         for _ in 0..puffs {
@@ -1237,7 +1140,6 @@ impl GashFx {
         self.emitted(System::Soot, false);
     }
 
-    /// Dust and soot billowing up where something heavy comes down.
     fn cloud(&mut self, at: Vec3, radius: f32) {
         for _ in 0..CLOUD_PUFFS {
             let mut spot = Vec2::new((self.next() * 2.0) - 1.0, (self.next() * 2.0) - 1.0);
@@ -1263,7 +1165,6 @@ impl GashFx {
             };
             self.grains.push(grain);
 
-            // The soot shaken out of the funnel and off her decks: what reads in full sun.
             grain.velocity = (outward * (radius * 0.35))
                 + (Vec3::Y * (CLOUD_RISE * lerp(0.8, 1.8, self.next())));
             grain.size = SOOT_PUFF * 1.4 * lerp(0.6, 1.1, self.next()) * self.shown(position);
@@ -1275,8 +1176,6 @@ impl GashFx {
         self.emitted(System::Soot, true);
     }
 
-    /// Wreckage thrown up where something heavy lands, raining down round it across a circle so
-    /// wide: DEBRIS_PIECES splinters flung up and out, falling back.
     fn rained(&mut self, at: Vec3, radius: f32) {
         for _ in 0..DEBRIS_PIECES {
             let way = self.spread(Vec3::Y, 60.0);
@@ -1363,8 +1262,7 @@ impl GashFx {
             self.emitted(System::Drift, false);
         }
 
-        // The grit drawn GRIT_SPECK across, smaller nearer the eye than GRIT_CLEAR and nothing
-        // at half of it: a speck passes the eye, never a blot over it.
+        // Shrunk near the eye: a speck passes the eye, never a blot over it.
         let eye = self.drift_eye;
         for speck in self.systems[System::Drift as usize].particles_mut() {
             speck.start_size =
@@ -1382,7 +1280,6 @@ impl GashFx {
         self.runnel_owed += spent * RUNNEL_RATE;
         let spring = self.runnel_length * RUNNEL_START;
 
-        // Down the rest of the run within a streak's life, and no further.
         let speed = (self.runnel_length - spring) / RUNNEL_LIFE;
         let (up, down) = (self.runnel_up, self.runnel_down);
         let across = down.cross(up).normalize_or_zero();
@@ -1414,7 +1311,6 @@ impl GashFx {
         self.emitted(System::Runnels, false);
     }
 
-    /// A puff of steam off a plume.
     fn steamed(&mut self, plume: &Plume) {
         let full = (plume.left / plume.seconds.max(0.01))
             .clamp(0.0, 1.0)
@@ -1448,7 +1344,6 @@ impl GashFx {
         });
     }
 
-    /// A puff of churned white at a point of the world, so big, moving so.
     fn churned(&mut self, at: Vec3, velocity: Vec3, size: f32) {
         let size = size * lerp(0.6, 1.0, self.next());
         let life = WASH_LIFE * lerp(0.7, 1.0, self.next());
@@ -1468,7 +1363,7 @@ impl GashFx {
         });
     }
 
-    /// Grains thrown up along a stretch: so high, so many, so widely spread.
+    /// `spread` in degrees.
     fn burst(&mut self, thrown: Thrown, rise: f32, grains: usize, spread: f32) {
         let Thrown {
             at,
@@ -1509,8 +1404,7 @@ impl GashFx {
     fn billow(&mut self, at: Vec3, to: Vec3, toward: Vec3, strength: f32, rise: f32) {
         let puff = MIST_PUFF * lerp(0.75, 1.05, strength);
 
-        // Its billows' middles slow to a stop a billow short of its top: a climb of so much
-        // over MIST_STOPS of its life, slowing evenly.
+        // Slowing evenly to a stop a billow short of its top, MIST_STOPS of its life in.
         let climb = (rise - MIST_FROM - puff).max(0.5);
         let speed = 2.0 * climb / (MIST_STOPS * MIST_LIFE);
         let along = to - at;
@@ -1541,8 +1435,7 @@ impl GashFx {
         self.emitted(into, false);
     }
 
-    /// A burst of dust, or of splinters, flung out low over the deck from a point: as hard as a
-    /// drop costing so many ticks of stagger.
+    /// As hard as a drop costing `stagger` ticks of stagger.
     fn kicked(&mut self, into: System, at: Vec3, stagger: f32, size: f32) {
         let fastest = DUST_SPREAD + (DUST_PER_STAGGER * stagger);
         for _ in 0..DUST_GRAINS {
@@ -1565,8 +1458,6 @@ impl GashFx {
         self.emitted(into, false);
     }
 
-    /// How much of its size a grain at a point is drawn at: SPECK of it near the eye, all of it
-    /// past HUSHED and HUSH_EASE.
     fn shown(&self, at: Vec3) -> f32 {
         match self.eye {
             None => 1.0,
@@ -1574,7 +1465,6 @@ impl GashFx {
         }
     }
 
-    /// The drawn sea's face under a point of the world.
     fn sea(&self, at: Vec3) -> f32 {
         self.sea_at.as_ref().map_or(0.0, |sea| sea(at))
     }
@@ -1595,21 +1485,20 @@ impl GashFx {
     }
 }
 
-/// A patch as white as it is thick: its strength, thinning as the root of its time left.
 fn thin(lay: &mut Laying) {
     let thick = lay.strength * (lay.left / lay.seconds).clamp(0.0, 1.0).sqrt();
     lay.patch.surface = thick;
     lay.patch.deep = thick * 0.8;
 }
 
-/// The share of GRIT_SPECK a speck so far from the eye is drawn at, by its own seed.
+/// Of GRIT_SPECK: nothing at half GRIT_CLEAR from the eye, whole past it.
 pub fn speck_share(distance: f32, seed: u32) -> f32 {
     let near = ((distance - (GRIT_CLEAR * 0.5)) / (GRIT_CLEAR * 0.5)).clamp(0.0, 1.0);
     let own = lerp(0.6, 1.0, (seed % 1000) as f32 / 1000.0);
     own * near * near * (3.0 - (2.0 * near))
 }
 
-/// A ship point in the world; one on the sea, on the sea's plane under it.
+/// One on the sea goes on the sea's plane under it.
 pub fn world(local: sim::vec3::Vec3, on_sea: bool, ship: &Affine3A) -> Vec3 {
     let mut world = ship.transform_point3(axes::point(local));
     if on_sea {
@@ -1619,7 +1508,7 @@ pub fn world(local: sim::vec3::Vec3, on_sea: bool, ship: &Affine3A) -> Vec3 {
     world
 }
 
-/// A way laid level, unit; along her bow's way when it has no level part.
+/// Unit; her bow's way when it has no level part.
 pub fn level(way: Vec3) -> Vec3 {
     let level = Vec3::new(way.x, 0.0, way.z);
     if level.length_squared() > 1e-6 {
@@ -1629,7 +1518,7 @@ pub fn level(way: Vec3) -> Vec3 {
     }
 }
 
-/// Unity's `Mathf.RoundToInt`: halves to even; never below none.
+/// Unity's `Mathf.RoundToInt`: halves to even.
 fn round_to_int(value: f32) -> usize {
     value.round_ties_even().max(0.0) as usize
 }

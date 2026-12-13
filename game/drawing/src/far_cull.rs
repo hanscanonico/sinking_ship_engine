@@ -1,12 +1,8 @@
-//! What stands in her rooms before their walls (fittings, lamps but what glows) is left undrawn
-//! past METRES from the eye; her walls, deckheads and plating always draw, so nothing opens up.
-//! It names groups drawn anew: a lamp's shadow cast while they were undrawn lacks them.
+//! Her rooms' contents culled past METRES; walls, deckheads and plating always draw.
 
 use glam::Vec3;
 
-/// How far from the eye, in metres, to the nearest of a thing's bounds, it is still drawn:
-/// further than her longest room is long, so no room loses what stands in it while the eye is in
-/// it.
+/// Longer than her longest room, so the eye's room never loses what stands in it.
 pub const METRES: f32 = 60.0;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -15,7 +11,6 @@ pub struct FarCull {
     off: Vec<bool>,
     culled: usize,
 
-    /// Whether it culls at all: off puts every group back.
     pub on: bool,
 }
 
@@ -35,7 +30,7 @@ impl FarCull {
         FarCull::default()
     }
 
-    /// Holds a group drawn within a box (its corners, in its piece's space): its index.
+    /// Box corners in its piece's space.
     pub fn hold(&mut self, low: Vec3, high: Vec3) -> usize {
         self.held
             .push(((low + high) * 0.5, (high - low).length() * 0.5));
@@ -43,30 +38,24 @@ impl FarCull {
         self.held.len() - 1
     }
 
-    /// How many groups it holds.
     pub fn count(&self) -> usize {
         self.held.len()
     }
 
-    /// How many groups are left undrawn now.
     pub fn culled(&self) -> usize {
         self.culled
     }
 
-    /// Whether a group is left undrawn now.
     pub fn is_off(&self, group: usize) -> bool {
         self.off[group]
     }
 
-    /// A group's middle in its piece's space and its radius: the box round it, in the world,
-    /// is a cube of twice its radius about that middle placed by the piece.
+    /// Middle in its piece's space and radius: its world box is a cube of twice the radius.
     pub fn group(&self, group: usize) -> (Vec3, f32) {
         self.held[group]
     }
 
-    /// Each group drawn or not by how far the eye (in the piece's space) is from it; groups drawn
-    /// anew go into `shown` (not those undrawn: past METRES no shadowing lamp reaches them).
-    /// Whether any group was drawn or left undrawn anew.
+    /// Groups drawn anew go into `shown`: a lamp's shadow cast while they were culled lacks them.
     pub fn show(&mut self, here: Vec3, mut shown: Option<&mut Vec<usize>>) -> bool {
         let mut culled = 0;
         let mut changed = false;

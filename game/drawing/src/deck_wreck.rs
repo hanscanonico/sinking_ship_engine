@@ -1,6 +1,4 @@
-//! A deck the schedule collapses, drawn to break as it lands: whole, a rim and three jagged
-//! shards; falling, torn plank ends on the walls; landed, the shards tipped together within a
-//! plank of the floor beneath, so a body there treads on wreckage. Her ship space, sim axes.
+//! A collapsing deck drawn as a rim and three jagged shards; her ship space, sim axes.
 
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;
@@ -15,48 +13,41 @@ use sim::transform3d::Transform3D;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
-/// The rim over the walls; how far the shards keep in along x from the after wall and from the
-/// forward one, and how far apart they draw along z.
+/// SLIDE: the shards' keep-in along x from the after and forward walls; GAP: apart along z.
 pub const RIM: f64 = 0.2;
 pub(crate) const SLIDE: Vec2 = Vec2::new(0.01, 0.15);
 pub const GAP: f64 = 0.07;
 
-/// The jagged breaks: a tooth every TOOTH along them, standing out up to JAGGED.
 pub(crate) const TOOTH: f64 = 0.22;
 pub(crate) const JAGGED: f64 = 0.07;
 
-/// How far each shard tips up across the ship (after, forward port, forward starboard), and
-/// how far the forward ones clear the after one as they ride up onto it.
+/// Each shard's tip across the ship: after, forward port, forward starboard.
 pub(crate) const TIPS: Vec3 = Vec3::new(0.03, 0.015, 0.015);
 pub(crate) const RIDE_CLEAR: f64 = 0.01;
 
-/// Splinters off a break: one every SPLINTER apart or so, up to SPLINTER_REACH out; a torn end
-/// on a wall's top droops up to DROOP.
 pub(crate) const SPLINTER: f64 = 0.22;
 pub(crate) const SPLINTER_REACH: f64 = 0.18;
 pub(crate) const DROOP: f64 = 0.25;
 
-/// How far into the fall (0…1) the shards begin to come apart.
+/// Share of the fall.
 pub const BREAK_AT: f64 = 0.5;
 
-/// How deep a deck is drawn: its planks and the plating under them.
 pub const PLANK: f64 = ship_drawing::DECK_THICKNESS as f64;
 
-/// StructureView's: a fallen deck comes to rest this far above the floor beneath it, and tips
-/// by up to this much (radians) about her length on its way down.
+/// StructureView's; WRECK_TILT in radians, about her length.
 pub(crate) const WRECK_LIFT: f64 = 0.18;
 pub(crate) const WRECK_TILT: f64 = 0.25;
 
 pub struct DeckWreck {
     platform: ShipPlatform,
     inner: Rect2,
-    /// Its shards' outlines in her ship plane: after, forward port, forward starboard.
+    /// Her ship plane: after, forward port, forward starboard.
     pub outlines: Vec<Vec<Vec2>>,
     break_lines: Vec<Vec<Vec<Vec2>>>,
-    /// Where each shard comes to rest, in the falling deck's frame (`wrecked`).
+    /// In the falling deck's frame (`wrecked`).
     pub rests: Vec<Transform3D>,
     middles: Vec<Vec2>,
-    /// Whether it is big enough to break up; too small, it falls whole.
+    /// Too small, it falls whole.
     pub breaks: bool,
 }
 
@@ -116,13 +107,11 @@ impl DeckWreck {
         wreck
     }
 
-    /// How far apart (0…1) the shards have come by a share of the way down.
     pub fn apart(fallen: f64) -> f64 {
         let share = SimMath::clamp((fallen - BREAK_AT) / (1.0 - BREAK_AT), 0.0, 1.0);
         share * share * (3.0 - (2.0 * share))
     }
 
-    /// The rim, as four strips round the shards: planks over the plating, as a deck is drawn.
     pub fn draw_rim(&self, mesh: &mut MeshBuilder) {
         let area = self.platform.area;
         if !self.breaks {
@@ -171,9 +160,7 @@ impl DeckWreck {
         }
     }
 
-    /// One shard: planks on top, the plating under, its edges plating but those on its breaks —
-    /// fresh wood —, and the splinters standing out of those, which lie inside the shard beside
-    /// it till they come apart.
+    /// Edges on its breaks are fresh wood; their splinters lie inside the next shard till apart.
     pub fn draw_shard(&self, mesh: &mut MeshBuilder, index: usize) {
         let outline = &self.outlines[index];
         let top = self.platform.height;
@@ -222,7 +209,6 @@ impl DeckWreck {
         self.splinters(mesh, index);
     }
 
-    /// Loose planks lying on the shards as they come to rest.
     pub fn draw_loose(&self, mesh: &mut MeshBuilder) {
         let top = self.platform.height;
         let turns = [0.5, -0.9, 1.9];
@@ -247,8 +233,7 @@ impl DeckWreck {
         }
     }
 
-    /// Torn plank ends round the walls' tops the deck tore away from, jutting in over the room,
-    /// uneven — all under the deck's height, which the rules no longer have.
+    /// All under the deck's height, which the rules no longer have.
     pub fn draw_torn(&self, mesh: &mut MeshBuilder) {
         let area = self.platform.area;
         let edge = area.grow(-RIM);
@@ -309,8 +294,7 @@ impl DeckWreck {
         }
     }
 
-    /// Splinters standing out of a shard's edges along its breaks: thin fresh plank ends,
-    /// uneven, in the planking's depth, none reaching out of where the shards lie.
+    /// None reaching out of where the shards lie.
     fn splinters(&self, mesh: &mut MeshBuilder, index: usize) {
         let outline = &self.outlines[index];
         let within = Rect2::from_xywh(
@@ -362,9 +346,7 @@ impl DeckWreck {
         }
     }
 
-    /// Where a shard (after, forward port, forward starboard) comes to rest in the falling
-    /// deck's frame: the after one flat on the floor, tipped up to starboard; each forward one
-    /// tipped up outboard, ridden up over the after one, whose forward edge stands at a reach.
+    /// The after shard tips up to starboard; each forward one outboard, ridden up over it.
     fn rest(&mut self, index: usize, outline: &[Vec2], reach: f64) -> Transform3D {
         let mut low = outline[0];
         let mut high = outline[0];
@@ -406,9 +388,7 @@ impl DeckWreck {
     }
 }
 
-/// StructureView's: a deck as far (0…1) down as it has fallen, in her ship space: dropped,
-/// faster as it goes, to WRECK_LIFT above the floor beneath it, tipping about its middle
-/// along her length on the way and level again as it lands.
+/// StructureView's: dropped, faster as it goes, tipping on the way and level as it lands.
 pub fn wrecked(platform: &ShipPlatform, floor_height: f64, fallen: f64) -> Transform3D {
     let middle = platform.area.get_center();
     let pivot = Vec3::new(middle.x, platform.height, middle.y);
@@ -420,8 +400,7 @@ pub fn wrecked(platform: &ShipPlatform, floor_height: f64, fallen: f64) -> Trans
     Transform3D::new(tilt, pivot - (tilt * pivot) - Vec3::new(0.0, drop, 0.0))
 }
 
-/// StructureView's: the height of the highest deck under a deck's middle and lower than it —
-/// where it lands if it gives way — or its own height when none is.
+/// StructureView's: the highest deck under its middle, or its own height when none is.
 pub fn floor_beneath(layout: &ShipLayout, platform: &ShipPlatform) -> f64 {
     let middle = platform.area.get_center();
     let mut beneath = f64::NEG_INFINITY;
@@ -438,7 +417,7 @@ pub fn floor_beneath(layout: &ShipLayout, platform: &ShipPlatform) -> f64 {
     }
 }
 
-/// How a torn plank end is drawn: its paint, the most it droops (radians), how wide it is.
+/// Droop in radians.
 #[derive(Clone, Copy)]
 struct Torn {
     paint: ShipPaint,
@@ -446,9 +425,7 @@ struct Torn {
     width: f64,
 }
 
-/// A torn plank end from the middle of its root jutting so far along a way, turned and
-/// drooping by its count: under its root, never over it — and none whose tip would stand out
-/// of an area of her ship plane.
+/// Droops under its root, never over it; none whose tip would leave the area.
 fn jut(
     mesh: &mut MeshBuilder,
     root: Vec3,
@@ -483,7 +460,6 @@ fn jut(
     turned(mesh, place, size, paint);
 }
 
-/// A box of a size along its own axes, placed in her ship space.
 fn turned(mesh: &mut MeshBuilder, place: Transform3D, size: Vec3, paint: ShipPaint) {
     mesh.block(
         paint.index(),
@@ -494,8 +470,6 @@ fn turned(mesh: &mut MeshBuilder, place: Transform3D, size: Vec3, paint: ShipPai
     );
 }
 
-/// The break across the ship, from the inner area's port edge to its starboard through its
-/// middle: jagged, a point every TOOTH.
 fn across(inner: Rect2) -> Vec<Vec2> {
     let middle = inner.position.x + (inner.size.x * 0.5);
     let mut count = 2.max((inner.size.y / TOOTH).ceil() as i32);
@@ -518,8 +492,7 @@ fn across(inner: Rect2) -> Vec<Vec2> {
         .collect()
 }
 
-/// The break along the ship forward of the one across, from a point on it to the inner area's
-/// forward edge.
+/// From a point on the break across to the inner area's forward edge.
 fn along(inner: Rect2, from: Vec2) -> Vec<Vec2> {
     let end = inner.position.x + inner.size.x;
     let count = 2.max(((end - from.x) / TOOTH).ceil() as i32);
@@ -538,7 +511,7 @@ fn along(inner: Rect2, from: Vec2) -> Vec<Vec2> {
         .collect()
 }
 
-/// A fixed jag (-1…1) for a tooth: alternating, uneven.
+/// -1…1, alternating.
 pub(crate) fn jag(index: i32) -> f64 {
     let sign = if index % 2 == 0 { 1.0 } else { -1.0 };
     sign * (0.45 + (0.55 * crate::maths::unit(2, index as i64)))
@@ -548,7 +521,6 @@ fn moved(by: Vec3) -> Transform3D {
     Transform3D::new(Basis::IDENTITY, by)
 }
 
-/// A turn about a pivot.
 fn about(pivot: Vec3, turn: Transform3D) -> Transform3D {
     moved(pivot) * turn * moved(pivot * -1.0)
 }
@@ -566,14 +538,14 @@ fn middle(outline: &[Vec2]) -> Vec2 {
     sum / outline.len() as f64
 }
 
-/// Whether an edge lies on one of the breaks: both its ends are points of one.
+/// Both its ends are points of one break.
 fn on_breaks(a: Vec2, b: Vec2, breaks: &[Vec<Vec2>]) -> bool {
     breaks
         .iter()
         .any(|line| line.contains(&a) && line.contains(&b))
 }
 
-/// A simple polygon cut into triangles by its ears, as indices into it.
+/// Ear clipping of a simple polygon.
 pub fn triangulate(outline: &[Vec2]) -> Vec<(usize, usize, usize)> {
     let mut triangles = Vec::new();
     let mut left: Vec<usize> = (0..outline.len()).collect();

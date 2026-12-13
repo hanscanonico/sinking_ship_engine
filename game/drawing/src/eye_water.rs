@@ -1,35 +1,26 @@
-//! The view from under a flooded cell's water inside her: while the eye is under that water's
-//! level, a murk lit as the cell is, light filtered green, the surface seen from below. Its
-//! exposure floor (`exposure_least`) stops the eye opening wide on the dark, here and at sea.
+//! The view from under a flooded cell's water inside her: murk, green filter, an exposure floor.
 
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_power::Power;
 
-/// What the murk is lit to, in nits (linear RGB), by what lights the eye's cell: lamplight
-/// scattered in water that has come in through her hold, a dim red on her emergency power, and
-/// on nothing only what the eye's own fill lends the water before it.
+/// In nits (linear RGB), by what lights the eye's cell.
 pub(crate) const MAIN_MURK: [f32; 3] = [2.4, 7.0, 6.4];
 pub(crate) const EMERGENCY_MURK: [f32; 3] = [3.6, 2.0, 1.6];
 pub(crate) const DARK_MURK: [f32; 3] = [0.75, 2.1, 1.95];
-/// The light through the water, filtered and dulled toward a grey green.
 pub const FILTER: [f32; 3] = [0.74, 0.86, 0.8];
 pub const SATURATION: f32 = -45.0;
-/// How far the eye opens at most under the water, as the least exposure (EV100): in her cells,
-/// and under the sea.
+/// Least exposure (EV100) under water, so the eye never opens wide on the dark.
 pub const CELL_EXPOSURE: f32 = 4.6;
 pub const SEA_EXPOSURE: f32 = 9.4;
 
-/// What the look under the water is set to this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
-    /// 1 while the eye is under her water or the sea, else 0.
     pub weight: f32,
-    /// Whether the murk and the filter are on: under a cell's water, not under the sea's (whose
-    /// own look is the sea renderer's).
+    /// Off under the sea, whose own look is the sea renderer's.
     pub fog: bool,
     pub filter: bool,
     pub murk: [f32; 3],
-    /// The least exposure, EV100.
+    /// EV100.
     pub exposure_least: f32,
 }
 
@@ -44,18 +35,14 @@ impl EyeWater {
         EyeWater::default()
     }
 
-    /// Whether the eye is under the water of a cell of hers now.
     pub fn under(&self) -> bool {
         self.under
     }
 
-    /// Whether the eye is under the sea now, out of every cell of hers.
     pub fn under_sea(&self) -> bool {
         self.under_sea
     }
 
-    /// The look under the water, or none, for an eye under its cell's water or not, in a cell
-    /// lit so; or under the sea, where only its exposure holds.
     pub fn show(&mut self, under: bool, lit: Power, under_sea: bool) -> Look {
         self.under = under;
         self.under_sea = under_sea && !under;
@@ -73,8 +60,7 @@ impl EyeWater {
     }
 }
 
-/// Whether an eye at a world height is under the water of its cell, by the levels a pose has
-/// for her cells (`ShipPose::levels`): none in no cell, or a cell the pose has no level for.
+/// By the levels a pose has for her cells (`ShipPose::levels`).
 pub fn under_cell(cell: i32, height: f64, levels: &[f64]) -> bool {
     cell != CellMap::NONE
         && cell >= 0
@@ -82,7 +68,6 @@ pub fn under_cell(cell: i32, height: f64, levels: &[f64]) -> bool {
         && height < levels[cell as usize]
 }
 
-/// The murk's colour, in nits, of water in a cell lit so.
 pub fn murk(lit: Power) -> [f32; 3] {
     match lit {
         Power::Main => MAIN_MURK,
