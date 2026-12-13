@@ -1,6 +1,4 @@
-//! TitanicShellTopTests (from the Godot tests/unit/core/test_titanic_shell_top.gd): her side
-//! stands to A deck over her house only as far forward as its corners (#582), and no railing along
-//! her bridge deck's or her shelter deck's side stands inside her shell (#580, #598).
+//! TitanicShellTopTests, from the Godot test_titanic_shell_top.gd (#580, #582, #598).
 
 use crate::common::{deck, sinking};
 use crate::text::hundredths;
@@ -139,8 +137,7 @@ fn a_railing_inside_her_shell_is_found() {
     );
 }
 
-/// Each railing along her side — along her, within ALONG_SIDE of her shell at its deck — that
-/// her shell stands at or outboard of half way up it, at any section's middle along it.
+/// Side railings her shell stands at or outboard of half way up, at any section's middle.
 fn railed_inside(
     platforms: &[ShipPlatform],
     railings: &[ShipRailing],

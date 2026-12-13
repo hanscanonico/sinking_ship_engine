@@ -1,6 +1,4 @@
-//! The C# `MatchStatsTests` that play a match (the others are in `spectate.rs`): MatchStats
-//! reads the events and nothing else (D5): the results screen's numbers must be the same
-//! whether a sim is still around or not. The played match is the bots'.
+//! The C# `MatchStatsTests` that play a match (the others are in `spectate.rs`).
 
 use crate::common;
 
@@ -25,8 +23,7 @@ fn seat_out(tick: i32, seat: i32, place: i32, cause: Cause, by: i32) -> SimEvent
 
 #[test]
 fn knockout_credit_uses_the_event_field() {
-    // Seat 1 landed the last shove on seat 2, but the exit credits seat 0: the credit is the
-    // sim's call, carried on the event, never re-derived here.
+    // The credit is the sim's call, carried on the event, never re-derived here.
     let mut stats = MatchStats::new(3, 0);
     stats.add(&[
         SimEvent::shove_landed(10, 0, 2),
@@ -143,8 +140,7 @@ fn stats_come_from_events_only() {
     let order: Vec<i32> = told.standings().iter().map(|line| line.seat).collect();
     assert_eq!(order, vec![1, 0, 2], "standings run best place first");
 
-    // A played match's stats fed live equal those rebuilt from its events alone and agree with
-    // the final snapshot, untouched by the sim's live fields. The fast hit ends it in minutes.
+    // The fast hit ends it in minutes.
     let mut config = MatchConfig::from_rules(&matches::match_rules("default"), 1701, 6, "", None);
     let mut struck = (*config.scenario.copy()).clone();
     struck.explicit_hit = Some(Arc::new(sinking::hit("fast")));

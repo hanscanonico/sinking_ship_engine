@@ -1,6 +1,4 @@
-//! WayThroughTests (Godot tests/unit/ai/test_way_through.gd): the walk graph's portals are only
-//! where a body gets through (WayThrough): not under a stacked flight, through a solid, across a
-//! stair's railing or a flight's side; a doorway onto a stair's foot gives onto the stair.
+//! WayThroughTests (Godot tests/unit/ai/test_way_through.gd).
 
 use crate::common;
 
@@ -32,7 +30,7 @@ const ORLOP_FORWARD: f64 = -12.9375;
 const TANK_TOP: f64 = -18.1875;
 const DOUBLE_BOTTOM: f64 = -19.8125;
 
-/// The stacked well's decks (stacked_well), and its flights.
+/// stacked_well's decks and flights.
 const TWEEN: f64 = 2.5;
 const TOP: f64 = 5.0;
 const UNDER: i32 = 0;
@@ -47,8 +45,7 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect2 {
     Rect2::new(Vec2::new(x, y), Vec2::new(w, h))
 }
 
-/// The join between the orlop's cargo hold forward of B and its starboard after piece, along the
-/// well of the hold ladder up from No. 2 hold's tank top; a point in each clear of it.
+/// On the orlop's hold join forward of B, by No. 2 hold's ladder well; then a point each side.
 fn beside_the_stair() -> Vec3 {
     p(94.09, ORLOP_FORWARD, 3.0)
 }
@@ -84,8 +81,7 @@ fn off_the_flights() -> Vec<Vec3> {
     ]
 }
 
-/// Rooms' edges a solid stands flush against, once read as doorways onto it through a hair's gap
-/// (#514).
+/// Once read as doorways onto a solid through a hair's gap (#514).
 fn against_solids() -> Vec<Vec3> {
     vec![
         p(-27.7109, E_DECK, -3.156),
@@ -95,8 +91,7 @@ fn against_solids() -> Vec<Vec3> {
     ]
 }
 
-/// The third-class women's lavatory on D deck either side of P's line, and its W.C.s standing over
-/// that line (#514): their join inside the W.C.s; and its stretch outside them, to port.
+/// The third-class women's lavatory on D deck, its W.C.s over P's line (#514).
 fn inside_the_wcs() -> Vec3 {
     p(-118.9688, D_AFT_P, 8.48)
 }
@@ -105,8 +100,7 @@ fn beside_the_wcs() -> Vec3 {
     p(-118.9688, D_AFT_P, 5.8)
 }
 
-/// The after second-class entrance's doorway to port on B deck, over the head of its stair down to
-/// C deck and across the railing along the stair's side; and its doorway to starboard.
+/// The after second-class entrance's port doorway on B deck, over its stair's railed head.
 fn onto_the_railed_hole() -> Vec3 {
     p(-90.375, B_DECK, -2.875)
 }
@@ -115,7 +109,7 @@ fn the_way_to_starboard() -> Vec3 {
     p(-90.375, B_DECK, 3.0)
 }
 
-/// The T.R.S. on D deck forward of B: its doorway aft, into the passage.
+/// The T.R.S. on D deck forward of B: its doorway aft.
 fn out_of_the_trs() -> Vec3 {
     p(98.875, -1.25, -2.5)
 }
@@ -129,8 +123,7 @@ fn aft_of_c() -> Vec<Vec3> {
     ]
 }
 
-/// Points on the middles of the ladders down from D deck to E deck aft of C, to port and to
-/// starboard: in the port one's run stood a solid up to D deck (#537, #541).
+/// D to E deck aft of C: in the port ladder's run stood a solid up to D deck (#537, #541).
 fn port_ladder() -> Vec2 {
     Vec2::new(80.0, -4.9).held()
 }
@@ -139,8 +132,7 @@ fn starboard_ladder() -> Vec2 {
     Vec2::new(80.0, 6.375).held()
 }
 
-/// In the passage by the cross passage's ladder down to F deck, the four-berth room and the men's
-/// lavatory.
+/// By the cross passage's ladder down to F deck.
 fn by_the_ladder() -> Vec3 {
     p(73.5, E_DECK, -4.4)
 }
@@ -153,8 +145,7 @@ fn in_the_lavatory() -> Vec3 {
     p(83.5, E_DECK, -8.8)
 }
 
-/// Doorways a stair runs under or through, each with a point on its line, one in the zone its way
-/// out of a room would begin in, and one in the zone it would lead into (#551).
+/// The doorway's middle, then a point where its way would begin and one where it leads (#551).
 fn stairs_through_doorways() -> Vec<[Vec3; 3]> {
     vec![
         [
@@ -185,17 +176,17 @@ fn stairs_through_doorways() -> Vec<[Vec3; 3]> {
     ]
 }
 
-/// In F deck's passage aft of C to starboard, along the railing of the stair's well (#551).
+/// In F deck's passage aft of C to starboard (#551).
 fn along_the_well() -> Vec3 {
     p(79.0, F_DECK, -3.7)
 }
 
-/// The middle of the orlop's cargo hold's doorway into the firemen's spiral trunk (#551).
+/// The orlop hold's doorway into the firemen's spiral trunk (#551).
 fn between_the_ladder_wells() -> Vec3 {
     p(99.3125, ORLOP_FORWARD, 0.1875)
 }
 
-/// Her, her Surfaces and walk graph, and her held dry and level (C#'s OneTimeSetUp).
+/// C#'s OneTimeSetUp.
 struct Titanic {
     layout: Arc<ShipLayout>,
     surfaces: Shared<Surfaces>,
@@ -238,7 +229,6 @@ impl Titanic {
             .count()
     }
 
-    /// The doorway of hers whose middle stands at a point, or None.
     fn door_at(&self, at: Vec3) -> Option<Door> {
         for room in &self.layout.rooms {
             let doors = room.doors(
@@ -260,7 +250,6 @@ impl Titanic {
         doorway(&self.surfaces, &self.rules, door, floor, way, true)
     }
 
-    /// A match of two on her held dry, seat 1 at her middle.
     fn sim(&self) -> MatchSim {
         let mut sim = sims::sim(2, None, Some((*self.layout).clone()));
         sims::place(&mut sim, 1, Vec3::ZERO, 0.0);
@@ -268,8 +257,7 @@ impl Titanic {
         sim
     }
 
-    /// Whether the body in a sim's seat 0, steered along the graph's way to a goal, stands in it
-    /// off any stair within so many seconds.
+    /// Seat 0, steered along the graph's way, stands in the goal off any stair in time.
     fn walks(&self, sim: &mut MatchSim, goal: i32, seconds: f64) -> bool {
         for _ in 0..Ticks::from_seconds(seconds) {
             let (pos, surface) = {
@@ -293,7 +281,6 @@ impl Titanic {
         false
     }
 
-    /// The ramp of hers whose area holds a point over E deck, or None.
     fn ladder(&self, point: Vec2) -> i32 {
         self.layout
             .ramps
@@ -343,7 +330,6 @@ fn platform(named: &str, area: Rect2, height: f64) -> ShipPlatform {
     }
 }
 
-/// A wall over an area, from the deck at 0 up 2.5 m.
 fn wall(area: Rect2) -> ShipBlocker {
     ShipBlocker {
         area,
@@ -352,7 +338,6 @@ fn wall(area: Rect2) -> ShipBlocker {
     }
 }
 
-/// A flight along x over an area from one height to another.
 fn flight(area: Rect2, start: f64, end: f64) -> ShipRamp {
     ShipRamp {
         area,
@@ -371,7 +356,6 @@ fn room_over(named: &str, area: Rect2) -> ShipRoom {
     }
 }
 
-/// Whether a graph has a way along a ramp.
 fn along(graph: &Shared<WalkGraph>, ramp: i32) -> bool {
     graph
         .borrow()
@@ -392,7 +376,6 @@ fn layout_of(platforms: Vec<ShipPlatform>) -> ShipLayout {
     }
 }
 
-/// A test layout's Surfaces and walk graph, and the rules.
 fn made(layout: ShipLayout) -> (Arc<ShipLayout>, Shared<Surfaces>, Shared<WalkGraph>) {
     let layout = Arc::new(layout);
     let (surfaces, graph) = bots::graph_over(&layout);
@@ -403,9 +386,7 @@ fn rules() -> Arc<BrawlRules> {
     Arc::new(deck::rules())
 }
 
-/// Test data: a hold, a tween deck and a landing. In one well of the tween deck (x -2…4) UNDER
-/// rises forward from the hold to the tween deck and OVER_IT on aft to the landing, its wedge
-/// over the first's; aft (x -10…-4) ANOTHER_WAY rises aft from the hold to the tween deck.
+/// Test data: OVER_IT climbs on from UNDER's head, its wedge over UNDER's; ANOTHER_WAY aft.
 fn stacked_well() -> ShipLayout {
     let mut layout = layout_of(vec![
         platform("hold", rect(-12.0, -4.0, 24.0, 8.0), 0.0),
@@ -534,9 +515,7 @@ fn a_rooms_edge_a_solid_stands_flush_against_is_walled() {
     }
 }
 
-/// The join of the third-class women's lavatory's two rooms on P's line runs on inside the W.C.s
-/// standing over the line: walled there, its stretch to port of them lets a body through both ways
-/// (#514).
+/// Its stretch to port of the W.C.s lets a body through both ways (#514).
 #[test]
 fn the_womens_lavatorys_join_inside_its_wcs_is_walled() {
     let her = Titanic::new();
@@ -598,9 +577,7 @@ fn a_body_at_rest_walks_into_e_decks_rooms_aft_of_c_and_back_out() {
     }
 }
 
-/// The after second-class entrance's port doorway on B deck opens over its stair's head across
-/// the railing: no body walks through it and the graph has no portal there. The starboard one
-/// lets a body through both ways, and the deck to port is reached round by another.
+/// The starboard one lets a body through both ways; the deck to port is reached round by it.
 #[test]
 fn a_doorway_over_a_railed_stairs_head_lets_no_body_through() {
     let her = Titanic::new();
@@ -657,8 +634,7 @@ fn a_doorway_over_a_railed_stairs_head_lets_no_body_through() {
     }
 }
 
-/// A portal's room end is the piece a body walking in through the doorway first stands in: into
-/// the T.R.S. aft, the solid under the stair's head pushes it onto the floor by the doorway.
+/// A portal's room end is the piece a body walking in through the doorway first stands in.
 #[test]
 fn a_way_in_pushed_aside_by_a_stairs_solid_ends_beside_it() {
     let her = Titanic::new();
@@ -669,9 +645,7 @@ fn a_way_in_pushed_aside_by_a_stairs_solid_ends_beside_it() {
     );
 }
 
-/// A way through a doorway begins where a body stands in the zone it leaves. Where a stair runs
-/// under or through the doorway, a body there stands on the stair, in the zone of the end nearer
-/// its height: the graph has no portal there.
+/// On a stair through a doorway, a body is in the zone of the end nearer its height.
 #[test]
 fn no_doorways_way_through_begins_on_a_stair_out_of_another_zone() {
     let her = Titanic::new();
@@ -694,9 +668,7 @@ fn no_doorways_way_through_begins_on_a_stair_out_of_another_zone() {
     }
 }
 
-/// The orlop's cargo hold opens into the firemen's spiral trunk across the wells of its two
-/// ladders up from the tank top; between their railings the hold's floor is narrower than a body:
-/// no body walks out of the hold through the doorway (#551).
+/// Between the wells' railings the hold's floor is narrower than a body (#551).
 #[test]
 fn no_body_walks_out_of_the_orlop_hold_between_its_ladder_wells() {
     let her = Titanic::new();
@@ -710,9 +682,6 @@ fn no_body_walks_out_of_the_orlop_hold_between_its_ladder_wells() {
 
 #[test]
 fn a_body_along_a_stairs_well_on_f_deck_aft_of_c_walks_round_it_to_port() {
-    // From the passage to starboard of the well of the stair down to the orlop, its railing along
-    // the passage's side, into the passage west of it: along the passage aft of C to port, never
-    // across the well.
     let her = Titanic::new();
     let mut sim = her.sim();
     sims::place(&mut sim, 0, along_the_well(), 0.0);
@@ -773,9 +742,7 @@ fn her_other_ships_lose_no_portal() {
 
 #[test]
 fn a_flight_under_a_deck_too_low_to_crawl_under_is_no_way() {
-    // A deck at 0, x -6…6, a landing a metre up forward of x 4, and a flight up to it over x 0…4 —
-    // test data — under a roof: 0.6 m over the flight's head is too low for anybody, 2 m over it is
-    // not.
+    // A roof 0.6 m over the flight's head is too low for anybody, 2 m is not.
     let rules = rules();
     for roof in [1.6, 3.0] {
         let mut layout = layout_of(vec![
@@ -797,9 +764,7 @@ fn a_flight_under_a_deck_too_low_to_crawl_under_is_no_way() {
 
 #[test]
 fn a_flight_a_solid_stands_in_is_no_way() {
-    // A deck at 0, x -6…4, a landing a metre up forward of x 4, and a flight up to it over x 0…4 —
-    // test data — with, and without, a block standing across the flight's run over x 1.5…2.5, from
-    // the deck up to the landing's height (#537, #541).
+    // #537, #541.
     let rules = rules();
     for solid in [false, true] {
         let mut layout = layout_of(vec![
@@ -832,8 +797,7 @@ fn a_flight_a_solid_stands_in_is_no_way() {
     }
 }
 
-/// Her ladders down from D deck to E deck aft of C, to port and to starboard, have no solid
-/// standing in their runs, so the graph has a way along each (#537, #541).
+/// No solid stands in their runs (#537, #541).
 #[test]
 fn her_ladders_down_to_e_deck_aft_of_c_are_ways() {
     let her = Titanic::new();
@@ -856,8 +820,7 @@ fn her_ladders_down_to_e_deck_aft_of_c_are_ways() {
     }
 }
 
-/// Whether the body in a sim's seat 0, walking along x one way at rest from where it stands,
-/// stands off any stair on a deck's height past an x within so many seconds.
+/// Seat 0, walking along x from rest, stands off any stair at a deck's height past an x in time.
 fn walks_along(sim: &mut MatchSim, toward: f64, past: f64, deck: f64, seconds: f64) -> bool {
     for _ in 0..Ticks::from_seconds(seconds) {
         let (pos, surface) = {
@@ -879,8 +842,7 @@ fn walks_along(sim: &mut MatchSim, toward: f64, past: f64, deck: f64, seconds: f
     false
 }
 
-/// A body at rest walks up her ladder from E deck to D deck aft of C to port along its middle, and
-/// from rest on that open space down it into the cross passage (#541).
+/// #541.
 #[test]
 fn a_body_walks_up_and_down_her_port_ladder_to_d_deck_aft_of_c() {
     let her = Titanic::new();
@@ -916,9 +878,7 @@ fn a_body_walks_up_and_down_her_port_ladder_to_d_deck_aft_of_c() {
 
 #[test]
 fn a_doorway_onto_a_stairs_foot_gives_onto_the_stair() {
-    // Test data: a cabin walled but for its forward side, on a deck running on under a steep
-    // flight up from the doorway, as wide as it, to a landing 2 m up. The doorway gives onto no
-    // zone, and the cabin's way out is up the flight.
+    // A flight as wide as the doorway rises from it: the doorway gives onto no zone.
     let rules = rules();
     let mut layout = layout_of(vec![
         platform("deck", rect(-6.0, -4.0, 8.4, 8.0), 0.0),
@@ -956,9 +916,7 @@ fn a_doorway_onto_a_stairs_foot_gives_onto_the_stair() {
 
 #[test]
 fn a_wide_doorway_whose_middle_gives_onto_a_stair_gives_onto_the_deck_beside_it() {
-    // A cabin, x -4…0 and z -4…0, walled but for its forward side, 4 m wide, on a deck — test data.
-    // A flight rises forward from 0.4 m off the doorway's middle, a metre wide, to a landing. A way
-    // out onto the deck stands, as wide as it is, either side of the flight, never across it.
+    // A doorway 4 m wide, a flight a metre wide rising from 0.4 m off its middle.
     let rules = rules();
     let mut layout = layout_of(vec![
         platform("deck", rect(-6.0, -6.0, 10.4, 12.0), 0.0),
@@ -1013,9 +971,7 @@ fn a_wide_doorway_whose_middle_gives_onto_a_stair_gives_onto_the_deck_beside_it(
 
 #[test]
 fn a_flights_foot_short_of_its_rooms_edge_ends_in_the_room() {
-    // A hall, x -4…4, walled all round on a floor at 0 that runs on 0.4 m past its forward wall,
-    // and a deck 2 m up aft of it — test data. A flight down from the deck into the hall ends 0.44 m
-    // short of the hall's forward edge. The flight is the only way in.
+    // The hall's floor runs 0.4 m past its forward wall; the flight is the only way in.
     let rules = rules();
     let mut layout = layout_of(vec![
         platform("deck", rect(-10.0, -4.0, 6.0, 8.0), 2.0),

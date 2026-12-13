@@ -1,5 +1,4 @@
-//! C#'s `TestData.Text` and `TestData.Hundredths`: numbers as GDScript's `%s` and `%.2f` write
-//! them, for the messages the lints compare whole.
+//! C#'s `TestData.Text` and `TestData.Hundredths`, for the messages the lints compare whole.
 
 use sim::rect2::Rect2;
 use sim::surfaces::Contact;

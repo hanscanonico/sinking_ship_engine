@@ -1,6 +1,4 @@
-//! MatchSim in the water on the trawler held to the Godot game's (`tests/golden/wet_match.txt`,
-//! by `tools/cs_goldens.py`): scripted brawls as she goes under, then a buoy, a bonus and a swim.
-//! Starts to the bit; after a tick within 32-bit rounding; later, strays to the C#'s count.
+//! MatchSim in the water held to Godot's (`tests/golden/wet_match.txt`, `tools/cs_goldens.py`).
 
 use crate::common;
 
@@ -29,17 +27,14 @@ const STEP: i32 = 400;
 const RING: usize = 2;
 const LOOKS: [i32; 2] = [16384, 49152];
 
-/// How near Godot's a point, a speed or a meter is held after one tick.
+/// After one tick: 32-bit rounding.
 const FIRST_NEAR: f64 = 2e-6;
 
-/// How near a seat or a prop still with Godot's is to it, after the later ticks.
 const NEAR: f64 = 1e-4;
 
-/// The ticks of a brawl Godot printed, and how many seats and props of all the brawls may be
-/// off Godot's after each.
+/// Ticks Godot printed, and how many seats and props of all brawls may be off after each.
 const TOLD: [(i32, i32); 5] = [(0, 0), (9, 7), (29, 9), (59, 8), (119, 9)];
 
-/// How many of the brawls may tell another run of events than Godot's over their ticks.
 const EVENT_STRAYS: i32 = 1;
 
 fn scenario() -> sim::sink_scenario::SinkScenario {
@@ -56,7 +51,6 @@ fn numbers(words: &[String], from: usize, count: usize) -> Vec<f64> {
         .collect()
 }
 
-/// What Godot printed of a run: its events in order, and its other lines by kind and place.
 #[derive(Default)]
 struct Printed {
     events: Vec<String>,
@@ -86,7 +80,6 @@ fn read() -> IndexMap<String, Printed> {
     runs
 }
 
-/// The tallies of one printed tick over every run that has it.
 #[derive(Default)]
 struct Tally {
     strays: i32,
@@ -203,8 +196,6 @@ fn wet_brawls_play_as_godots() {
     });
 }
 
-/// A seat by the ring hung on her forecastle's port rail pressing Grab, one beside it, and two
-/// in the sea off that side.
 fn buoy(rng: &mut SimRng, printed: &Printed) {
     let layout = common::deck::layout("trawler");
     let ring = layout.props[RING].pos;
@@ -237,8 +228,6 @@ fn buoy(rng: &mut SimRng, printed: &Printed) {
     );
 }
 
-/// A seat pressing Grab by a Double life brought aboard at the first of her bonus spots a body
-/// stands clear beside, and one in the sea with a second of cold left.
 fn bonus(rng: &mut SimRng, printed: &Printed) {
     let layout = common::deck::layout("trawler");
     let spots = layout.bonus_spots.clone();
@@ -304,7 +293,6 @@ fn bonus(rng: &mut SimRng, printed: &Printed) {
     );
 }
 
-/// Four seats in the sea round her, one to four seconds of cold left.
 fn swim(rng: &mut SimRng, printed: &Printed) {
     let mut sim = sims::sim(
         4,
@@ -338,7 +326,6 @@ fn swim(rng: &mut SimRng, printed: &Printed) {
     );
 }
 
-/// Every seat of a scene starts where Godot's did, on the deck it did, looking as it did.
 fn spawned(sim: &MatchSim, named: &str, printed: &Printed) {
     for player in &sim.state.seats {
         let spawn = &printed.lines[&format!("spawn {}", player.seat)];
@@ -355,8 +342,6 @@ fn spawned(sim: &MatchSim, named: &str, printed: &Printed) {
     }
 }
 
-/// What Godot's script played of a scene: its name, so many ticks from a start, the ticks it
-/// told the seats and props at, the first tick's buttons, and what it printed.
 #[derive(Clone, Copy)]
 struct Script<'a> {
     named: &'a str,
@@ -367,8 +352,7 @@ struct Script<'a> {
     printed: &'a Printed,
 }
 
-/// Plays a scene from its start and holds it to Godot's: its events the same, every one, and no more than so
-/// many of its seats and props off Godot's over the ticks told.
+/// Its events the same, every one; no more than `strays` seats and props off Godot's.
 fn scene(sim: &mut MatchSim, script: &Script<'_>, rng: &mut SimRng, strays: i32) {
     let Script {
         named,
@@ -406,9 +390,7 @@ fn scene(sim: &mut MatchSim, script: &Script<'_>, rng: &mut SimRng, strays: i32)
     assert!(off <= strays, "{named}: {}", strayed.join("; "));
 }
 
-/// A scene's events and Godot's, as far as Godot's went: Godot played the battle royale, which
-/// ends a match once one seat is left, where every match here is played for survival (ADR 0056)
-/// and plays on. Where Godot gave a verdict, the events up to its tick, the verdict none of them.
+/// Godot ended a match at one seat left; ours play on, for survival (ADR 0056).
 fn until_godots_verdict(ours: &[String], godots: &[String]) -> (Vec<String>, Vec<String>) {
     let tick = |line: &String| int(golden_text::words(line)[2]);
     let verdict = godots
@@ -433,9 +415,7 @@ fn until_godots_verdict(ours: &[String], godots: &[String]) -> (Vec<String>, Vec
     }
 }
 
-/// Steps a sim so many ticks, its seats handed the stream's frames as Godot's script draws them
-/// (on the first tick, `first`'s seats those buttons and no stick, the draws taken all the same);
-/// events as the script prints them, seats and props held to Godot's after the ticks `told`.
+/// First tick: `first`'s buttons and no stick, the draws taken all the same.
 fn play(
     sim: &mut MatchSim,
     script: &Script<'_>,
@@ -558,8 +538,7 @@ fn play(
     events
 }
 
-/// Every seat and prop of a state against Godot's after the same tick: one with Godot's adds
-/// how far off it is to the farthest yet; another is counted, and named.
+/// One with Godot's adds how far off it is to the farthest yet; another is counted, and named.
 fn hold(
     named: &str,
     at: i32,
@@ -661,12 +640,10 @@ fn farthest(actual: Vec3, expected: &[f64]) -> f64 {
     )
 }
 
-/// How many events two runs tell the same, in order, before one differs.
 fn same_until(one: &[String], other: &[String]) -> usize {
     one.iter().zip(other).take_while(|(a, b)| a == b).count()
 }
 
-/// The events of one tick of a run.
 fn of(events: &[String], at: i32) -> Vec<String> {
     events
         .iter()
@@ -675,7 +652,6 @@ fn of(events: &[String], at: i32) -> Vec<String> {
         .collect()
 }
 
-/// The kinds of the events of a run.
 fn kinds(events: &[String]) -> Vec<i32> {
     events
         .iter()

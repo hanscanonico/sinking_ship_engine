@@ -1,6 +1,4 @@
-//! TitanicLowHullTests (from the Godot tests/unit/core/test_titanic_low_hull.gd): her low hull off
-//! her plates (#395): Plate V's tank top reads her side, Fig. 22 draws her bilge under it, and
-//! the reading holds her displacement to the inquiry's.
+//! TitanicLowHullTests, from the Godot test_titanic_low_hull.gd (#395).
 
 use std::sync::OnceLock;
 
@@ -10,8 +8,7 @@ use sim::Vec2;
 
 const FT: f64 = 0.3048;
 
-/// Her keel and tank top, as her generator lays them; the tank top's plan is true this far over
-/// its floor.
+/// As her generator lays them; the tank top's plan is true TANK_TOP_CUT over its floor.
 const KEEL: f64 = -19.8125;
 const TANK_TOP: f64 = KEEL + (5.25 * FT);
 const TANK_TOP_CUT: f64 = 3.75;
@@ -27,8 +24,7 @@ const MIDSHIP_AT_TANK_TOP: f64 = 12.9;
 const LOAD_VOLUME: f64 = 53149e3 / 1025.0;
 const LOAD_SHARE: f64 = 0.015;
 
-/// Each space's x and half breadth off the tank top's trace (tools/titanic_plates/tanktop.py), a
-/// room's middle, both sides' mean. Godot keeps each in a Vector2, as 32-bit floats.
+/// (x, half breadth) per space (titanic_plates/tanktop.py), sides averaged, as 32-bit.
 fn tank_top_trace() -> [(&'static str, Vec2); 6] {
     [
         ("shaft tunnel, O to N", Vec2::new(-98.9, 5.56).held()),

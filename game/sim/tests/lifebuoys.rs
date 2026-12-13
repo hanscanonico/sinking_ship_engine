@@ -1,6 +1,4 @@
-//! LifebuoysTests (Godot tests/unit/core/test_lifebuoys.gd): hung on her side railings, taken by
-//! Grab, carried at a cost, knocked loose only by a charged shove; in the sea a slower cold drain,
-//! never none. One lost never comes back.
+//! LifebuoysTests, from the Godot tests/unit/core/test_lifebuoys.gd.
 
 use crate::common;
 
@@ -30,7 +28,7 @@ const GRAB: i32 = InputFrame::GRAB;
 const SHOVE: i32 = InputFrame::SHOVE;
 const BRACE: i32 = InputFrame::BRACE;
 
-/// The flat deck's port railing span aft of its gap, and where along it a ring hangs.
+/// The flat deck's port railing span aft of its gap.
 const SPAN: i32 = 0;
 const STATION: Vec3 = Vec3::new(-6.0, 0.0, -4.0);
 
@@ -46,7 +44,6 @@ fn near(got: Vec3, expected: Vec3, tolerance: f64, what: &str) {
     within(got.z, expected.z, tolerance, what);
 }
 
-/// The flat deck — its one platform called "deck" — with a ring hung at STATION on SPAN.
 fn hung_deck() -> ShipLayout {
     let mut layout = deck::crated(vec![deck::lifebuoy(STATION, SPAN)], None);
     let mut platform = layout.platforms[0].copy();
@@ -137,7 +134,6 @@ fn a_hung_ring_goes_into_the_sea_with_its_span() {
     );
 }
 
-/// So many seats on the flat deck, seat 0 holding a ring taken at the start.
 fn carrying(seats: i32) -> MatchSim {
     let mut sim = sims::sim(
         seats,
@@ -206,8 +202,7 @@ fn carrying_a_ring_bars_the_brace_and_the_charge_but_keeps_the_quick_shove() {
     );
 }
 
-/// Seat 1 shoves seat 0, who holds a ring and stands in front of it, with so many ticks of the
-/// shove held; returns the tick's events of the shove landing on.
+/// Seat 1 shoves ring-holding seat 0, held `ticks`; returns the events of the tick it lands.
 fn shoved_for(sim: &mut MatchSim, ticks: i32) -> Vec<SimEvent> {
     sims::place(sim, 1, Vec3::new(-1.5, 0.0, 0.0), 0.0);
     let mut events = Vec::new();
@@ -265,8 +260,6 @@ fn a_quick_shove_never_knocks_a_ring_loose() {
     assert!(sims::of(&events, EventKind::KnockedLoose).is_empty());
 }
 
-/// Seat 0 swimming off the flat deck's starboard side, a freeboard out of the sea, at z with a
-/// ring in its hands.
 fn afloat_with_a_ring(freeboard: f64, z: f64) -> MatchSim {
     let layout = deck::crated(
         vec![deck::lifebuoy(Vec3::new(0.0, 0.0, 0.0), -1)],
@@ -382,8 +375,7 @@ fn plan(tick: i32) -> IndexMap<i32, InputFrame> {
     ])
 }
 
-/// A match resumed from its own snapshot (D5) — mid-carry, a ring knocked loose, a ring in the
-/// sea — plays on as the match it was taken from: the same snapshot every tick.
+/// D5: mid-carry, a ring knocked loose, a ring in the sea; the same snapshot every tick.
 #[test]
 fn a_match_with_rings_in_play_continues_from_its_snapshot() {
     let props = vec![
@@ -428,7 +420,7 @@ fn a_match_with_rings_in_play_continues_from_its_snapshot() {
     }
 }
 
-/// `make match` tells a ring's hands (#273): taken, knocked loose by whom, let go.
+/// `make match` (#273).
 #[test]
 fn the_transcript_tells_who_took_a_ring_and_who_knocked_it_loose() {
     let rules = matches::rules();
@@ -452,8 +444,7 @@ fn the_transcript_tells_who_took_a_ring_and_who_knocked_it_loose() {
     assert!(text.contains("seat 1 lets go of prop 0"), "{text}");
 }
 
-/// A ring loose on a deck the water rises over floats as a crate does, but rides in the water
-/// no deeper than half its own height: crate_draft is deeper than a ring is tall.
+/// Rides no deeper than half its height: crate_draft is deeper than a ring is tall.
 #[test]
 fn a_loose_ring_floats_at_the_water_on_a_flooding_deck() {
     let rules = matches::rules();
@@ -480,8 +471,7 @@ fn a_loose_ring_floats_at_the_water_on_a_flooding_deck() {
     assert!(rules.crate_draft < 1.0);
 }
 
-/// The last swim (MatchVerdict.ByTheCold) goes to the most cold left: with every deck under,
-/// two swimmers on meters alike, the one holding a ring — its cold coming slower — wins it.
+/// MatchVerdict.ByTheCold: with meters alike, the ring's slower cold drain wins it.
 #[test]
 fn holding_a_ring_to_the_end_wins_the_last_swim() {
     let layout = deck::crated(vec![deck::lifebuoy(Vec3::ZERO, -1)], None);

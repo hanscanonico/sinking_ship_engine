@@ -1,6 +1,4 @@
-//! TitanicHatchesTests (from the Godot tests/unit/core/test_titanic_hatches.gd): her forward
-//! cargo hatches shut where her plates draw them (#399): shut covers of loose boards (#503), No.
-//! 1 trunked from G deck up to its cover (#513), and the Britannic's 'tweens keeping their ports.
+//! TitanicHatchesTests, from the Godot test_titanic_hatches.gd (#399, #503, #513).
 
 use std::sync::{Arc, OnceLock};
 
@@ -36,11 +34,10 @@ const COVERS: [(&str, [&str; 2]); 4] = [
         ["no_1_hatch_trunk", "hold_1_d"],
     ),
     ("cover_no_2_hatch", ["hold_2_tween", "d_deck_forward"]),
-    // (No. 3's 'tween runs aft under her flat D deck: the space under her stepped D deck over it.)
+    // No. 3's 'tween runs aft under her flat D deck, under her stepped D deck's space.
     ("cover_bunker_hatch", ["hold_3_upper", "d_deck_forward"]),
 ];
 
-/// Each trunk, the hold under it.
 const TRUNKS: [(&str, &str); 1] = [("no_1_hatch_trunk", "hold_1")];
 
 /// The open hatchways her generator once laid there (est.).
@@ -263,8 +260,7 @@ fn the_pieces_of_a_tween_round_a_trunk_open_their_ports_with_it() {
 
 #[test]
 fn a_cover_below_decks_floats_off_from_below_and_holds_from_above() {
-    // Half a metre of head on each of her covers' heads, from each side: the water under its
-    // boards floats them off; the same water over them only weeps through.
+    // Water under the boards floats them off; the same head over them only weeps through.
     let cover = opening(structure(), "cover_no_2_hatch").expect("No. 2's cover laid");
     let mut below = SinkBake::new(
         stacked(cover, 2.0 + SMALL_HEAD, true),
@@ -291,9 +287,7 @@ fn a_cover_below_decks_floats_off_from_below_and_holds_from_above() {
     assert_eq!(event(&above, EventKind::GaveWay), -1.0, "and holds");
 }
 
-/// Two tanks one over the other in a broad barge, the sea standing sea_over_floor over the
-/// lower's floor, a cover with a cover's heads between them: the lower holed to the sea at its
-/// floor when from_below, else the upper at its own.
+/// Two tanks parted by the cover; the lower holed to the sea when `from_below`, else the upper.
 fn stacked(cover: &ShipOpening, sea_over_floor: f64, from_below: bool) -> Shared<SinkStepper> {
     let mut barge = BoxBarge::new(1000.0, 1000.0, 40.0, sea_over_floor, 10.0);
     barge.section_length = 250.0;

@@ -1,5 +1,4 @@
-//! SharedPosesTests: a pose holds what its tick alone makes, whatever was asked before, on the
-//! weak hull's breaking match. Rust poses hold their own values, so only what they say is held.
+//! SharedPosesTests; Rust poses hold their own values, so only what they say is held.
 
 use crate::common;
 
@@ -10,8 +9,7 @@ use std::sync::Arc;
 use common::sinking as data;
 use sim::{ShipLayout, ShipPose, SinkSchedule, Ticks};
 
-/// Every tick from just before her hit through her first minute, then every seventh to past
-/// her end.
+/// Every tick through her first minute, then every seventh to past her end.
 fn walk(schedule: &SinkSchedule) -> Vec<i32> {
     let mut ticks = Vec::new();
     let hit = schedule.hit_tick();
@@ -24,8 +22,7 @@ fn walk(schedule: &SinkSchedule) -> Vec<i32> {
     ticks
 }
 
-/// What a pose holds of what it may share, to the bit and in its order: its flows, what has
-/// failed, its doors' shares shut, and its pieces' own.
+/// What a pose may share, to the bit and in order.
 fn held(pose: &ShipPose) -> String {
     let mut text = String::new();
     for flow in &pose.flows {
@@ -56,9 +53,7 @@ fn weak() -> Arc<ShipLayout> {
 
 #[test]
 fn a_pose_holds_what_its_tick_alone_makes_whatever_was_asked_before() {
-    // Asked tick by tick and then from her end back, every pose holds the same to the bit as
-    // one asked alone of a schedule of its own; and a pose kept from early on — her doors still
-    // swinging, nothing failed — still holds what it was handed.
+    // Forward then back, each pose is bit-equal to one asked alone of a schedule of its own.
     let layout = weak();
     let forward = data::breaking_schedule(&layout);
     let ticks = walk(&forward);
@@ -115,9 +110,7 @@ fn a_pose_holds_what_its_tick_alone_makes_whatever_was_asked_before() {
 
 #[test]
 fn a_pose_holds_her_doors_and_failures_as_they_change() {
-    // APoseSharesWhatHoldsTheSameAndMakesAfreshWhatChanged, its values: her doors swinging,
-    // each tick's differ; once all are shut they stay so to her end; what has failed is kept
-    // until more gives way.
+    // APoseSharesWhatHoldsTheSameAndMakesAfreshWhatChanged, its values.
     let layout = weak();
     let schedule = data::breaking_schedule(&layout);
     let hit = schedule.hit_tick();

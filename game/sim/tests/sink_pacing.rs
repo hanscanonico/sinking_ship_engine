@@ -1,6 +1,4 @@
-//! SinkPacingTests: the paced clock, physics seconds to match seconds by how far she has
-//! flooded. Expected numbers worked by hand from the default data: 900 s, phases at 0.3 and 0.8,
-//! shares 25 / 50 / 25, the plunge the last 0.05 for 20 s at least, 0.15×…6×.
+//! SinkPacingTests; expected numbers worked by hand from the default data.
 
 use crate::common;
 
@@ -10,8 +8,7 @@ fn pacing() -> SinkPacing {
     SinkPacing::load_default(&common::data_root().to_string_lossy()).expect("the pacing")
 }
 
-/// The physics seconds she first holds each fortieth of her water, flooding evenly over some
-/// seconds: the k-th at k/40 of them.
+/// Flooding evenly: she first holds the k-th fortieth of her water at k/40 of `seconds`.
 fn even(seconds: f64) -> Vec<f64> {
     let steps = SinkTimeline::SUNK_STEPS;
     (1..steps + 1)

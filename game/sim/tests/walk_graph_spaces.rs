@@ -1,6 +1,4 @@
-//! WalkGraphSpacesTests and WalkGraphTrawlerSpacesTests: from every space in the steamer's and
-//! the trawler's old voids the walk graph finds a way up on deck and a body walks it, down and
-//! back up; a space whose floor is under takes no route in.
+//! WalkGraphSpacesTests and WalkGraphTrawlerSpacesTests: her old voids' ways up on deck.
 
 use crate::common;
 
@@ -13,7 +11,7 @@ use sim::ai::WalkGraph;
 use sim::sim_math::SimMath;
 use sim::{Shared, ShipLayout, Surfaces, Ticks, Vec2, Vec3};
 
-/// The steamer's spaces by name, and a point on each one's floor clear of its stairs and hatches.
+/// A point on each floor clear of its stairs and hatches.
 fn steamer_spaces() -> Vec<(&'static str, Vec3)> {
     vec![
         ("port double bottom", Vec3::new(3.0, -5.3125, -1.5)),
@@ -31,7 +29,6 @@ fn steamer_spaces() -> Vec<(&'static str, Vec3)> {
     ]
 }
 
-/// The trawler's spaces by name, and a point on each one's floor.
 fn trawler_spaces() -> Vec<(&'static str, Vec3)> {
     vec![
         ("engine room double bottom", Vec3::new(-9.0, -3.5, 0.0)),
@@ -66,7 +63,7 @@ fn under(graph: &Shared<WalkGraph>, at: Vec3) -> i32 {
     on
 }
 
-/// From every space a way up to a deck, level and dry inside her.
+/// Level and dry inside her.
 fn every_space_has_a_way_up(layout: ShipLayout, spaces: &[(&str, Vec3)], deck_name: &str) {
     let layout = Arc::new(layout);
     let graph = graph_of(&layout);
@@ -94,8 +91,6 @@ fn every_space_has_a_way_up(layout: ShipLayout, spaces: &[(&str, Vec3)], deck_na
     }
 }
 
-/// Seat 0 of a layout's calm two-seat match, held dry, set at a point (seat 1 at another), walked
-/// by the graph toward a deck for so many seconds.
 fn walked(
     layout: &Arc<ShipLayout>,
     graph: &Shared<WalkGraph>,
@@ -118,8 +113,6 @@ fn every_old_void_has_a_way_up_to_the_main_deck() {
 
 #[test]
 fn a_body_crawls_out_of_the_double_bottom_and_none_goes_into_it_flooded() {
-    // Out from under her tank top on hands and knees, up through a manhole, and on up through
-    // her stokehold to her main deck.
     let layout = Arc::new(deck::layout("steamer"));
     let graph = graph_of(&layout);
     let double_bottom = room(&layout, "port double bottom");
@@ -167,8 +160,7 @@ fn a_body_crawls_out_of_the_double_bottom_and_none_goes_into_it_flooded() {
     );
 }
 
-/// How much of her is under (BotFooting.FloodedShare) reads as it did before: a floor fitted in
-/// her old voids, under her waterline, is no part of her deck area.
+/// Her flooded share reads as before (BotFooting.FloodedShare).
 #[test]
 fn her_deck_area_is_her_decks_not_the_floors_fitted_in_her_voids() {
     let layout = Arc::new(deck::layout("steamer"));
@@ -187,9 +179,7 @@ fn her_deck_area_is_her_decks_not_the_floors_fitted_in_her_voids() {
     assert!(fitted > 0, "she has floors fitted in her old voids");
 }
 
-/// Seat 0 of the calm, dry steamer, set down on the deck 0.6 m short of a point and walked
-/// straight on through to another and so far past it, for up to four seconds: whether it came
-/// to stand there off the stair at that point's height, and whether it crawled.
+/// Set 0.6 m short of a point, walked past another: whether it stood there, and crawled.
 fn walk_stair(layout: &Arc<ShipLayout>, from: Vec3, to: Vec3, beyond: f64) -> (bool, bool) {
     let rules = deck::rules();
     let heading = Vec2::new(to.x - from.x, to.z - from.z)
@@ -220,9 +210,7 @@ fn walk_stair(layout: &Arc<ShipLayout>, from: Vec3, to: Vec3, beyond: f64) -> (b
     (false, crawled)
 }
 
-/// Past a hatch's far edge the deck is too low to stand under: going down, a body ducks under it
-/// as its stair goes on into a crawl space; coming up, it steps off a ladder's 45° pitch onto the
-/// deck at its head, or onto a bulkhead's top flush with that deck.
+/// Past a hatch's far edge the deck is too low to stand under: a body ducks under it.
 #[test]
 fn a_body_walks_down_every_stair_into_her_old_voids_and_back_up() {
     let layout = Arc::new(deck::layout("steamer"));
@@ -266,8 +254,6 @@ fn every_old_void_of_the_trawler_has_a_way_up_to_the_working_deck() {
 
 #[test]
 fn a_body_crawls_out_of_the_trawlers_double_bottom_and_none_goes_into_it_flooded() {
-    // Out from under the fish hold's floor on hands and knees, up through a manhole, and on up
-    // through her engine room and galley to her working deck.
     let layout = Arc::new(trawler());
     let graph = graph_of(&layout);
     let double_bottom = room(&layout, "fish hold double bottom");
@@ -310,8 +296,7 @@ fn a_body_crawls_out_of_the_trawlers_double_bottom_and_none_goes_into_it_flooded
     );
 }
 
-/// From its forward end, where the engine room's manhole comes down, past that stair's side
-/// clear of the double bottom's wall and up it or the steering gear's, on up to her working deck.
+/// Past the manhole stair's side, clear of the double bottom's wall, up either stair.
 #[test]
 fn a_body_crawls_out_of_the_engine_room_double_bottom_from_its_forward_end() {
     let layout = Arc::new(trawler());

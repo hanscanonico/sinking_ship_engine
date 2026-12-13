@@ -1,6 +1,4 @@
-//! Surfaces held to the Godot game's at seeded points over each ship: what is counted or chosen
-//! the same, a height or ceiling to the bit, what Godot works in 32-bit vectors to Near. Its file
-//! `tests/golden/surfaces.txt` is the C# `SurfacesGoldens` lines, by script, never by hand:
+//! `tests/golden/surfaces.txt` is the C# `SurfacesGoldens` lines, by script:
 //! ```sh
 //! sed -n 's/^ *"\(.*\)",$/\1/p' SurfacesGoldens.cs > surfaces.txt
 //! ```
@@ -15,8 +13,7 @@ use common::deck;
 use sim::surfaces::Contact;
 use sim::{Basis, BrawlRules, ShipPose, SimMath, Surfaces, Transform3D, Vec2, Vec3};
 
-/// How near a number Godot worked in 32-bit vectors is held: this share of its size, and of a
-/// metre at the least.
+/// For Godot's 32-bit vectors: this share of a number's size, and of a metre at the least.
 const NEAR: f64 = 2e-7;
 
 fn lines() -> Vec<String> {
@@ -247,7 +244,7 @@ fn point(surfaces: &Surfaces, pose: &ShipPose, rules: &BrawlRules, words: &[&str
     assert_eq!(next, words.len(), "{line}");
 }
 
-/// Some contacts against a line's from a word on: the word after them.
+/// Returns the index of the word after them.
 fn contacts(contacts: &[Contact], words: &[&str], from: usize, what: &str) -> usize {
     assert_eq!(contacts.len() as i32, int(words[from]), "{what}");
     let mut next = from + 1;

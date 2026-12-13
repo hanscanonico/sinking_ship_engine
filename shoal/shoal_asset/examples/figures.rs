@@ -1,6 +1,4 @@
-//! Capture figures playing different clips:
-//! `cargo run --release -p shoal_asset --example figures -- assets/figures/person.glb out.png [t]`
-//! `--cache` loads the figure from the baked cache, baked first when stale.
+//! `cargo run --release -p shoal_asset --example figures -- FIGURE.glb out.png [t] [--cache]`
 
 use std::time::Instant;
 

@@ -1,6 +1,4 @@
-//! WadingTests, from the Godot tests/unit/core/test_wading.gd, test for test. Wading graded by
-//! depth: a walk on a wet floor is capped at wade_speed in a film of water, easing to
-//! wade_speed_deep as the water over the floor deepens to wade_depth.
+//! WadingTests, from the Godot tests/unit/core/test_wading.gd, test for test.
 
 use crate::common;
 
@@ -32,8 +30,7 @@ fn the_rules_hold_a_deep_wade_no_faster_than_a_shallow_one() {
     );
 }
 
-/// The planar speed of a lone walker after a second walking toward the bow on the flat deck
-/// standing 0.4 out of the sea, flooded so deep, under some rules.
+/// Planar speed after a second's walk toward the bow, the deck 0.4 m out of the sea.
 fn wade(rules: &BrawlRules, depth: f64) -> f64 {
     let flooded = sinking::scenario_of(&[[0.0, 0.4 + depth, 0.0, 0.0]], 0.0);
     let mut config = sims::config(1, Some(flooded), 1, Some(sims::low_deck(0.4)));
@@ -68,7 +65,7 @@ fn deeper_water_drags_a_wade_harder() {
     );
 }
 
-/// The drag on the legs grows with depth (#616): knee-deep, a walk runs at about 60% of a dry one.
+/// #616: knee-deep, a walk runs at about 60% of a dry one.
 #[test]
 fn the_shipped_wade_is_slower_deep_than_in_a_film() {
     let rules = deck::rules();
@@ -83,8 +80,7 @@ fn the_shipped_wade_is_slower_deep_than_in_a_film() {
     assert!((deep - eased).abs() <= 0.0001);
 }
 
-/// Shin-deep water is a wade, not a swim (#800): a body standing in 0.45 m of water over its floor
-/// stays on its feet for longer than a cold meter lasts, and loses no warmth.
+/// #800: shin-deep water is a wade, not a swim.
 #[test]
 fn a_body_stands_in_shin_deep_water_without_the_cold() {
     let rules = deck::rules();
@@ -103,9 +99,7 @@ fn a_body_stands_in_shin_deep_water_without_the_cold() {
     assert_eq!(wader.cold, rules.cold_meter, "wading is not swimming");
 }
 
-/// Where a heeled deck runs down into the sea, a swimmer walking up out of it stands once and stays
-/// standing (#777): it finds its feet only where the water is stand_depth deep or less, so the
-/// first step up the slope never puts it back in.
+/// #777: feet found only at stand_depth or less, so the next step never puts it back in.
 #[test]
 fn a_swimmer_walking_up_a_heeled_deck_out_of_the_sea_stays_out() {
     let rules = deck::rules();
@@ -151,9 +145,7 @@ fn a_swimmer_walking_up_a_heeled_deck_out_of_the_sea_stays_out() {
     assert_eq!(sim.state.seats[0].body, PlayerBody::Grounded);
 }
 
-/// A swimmer climbing out of the sea onto a deck awash finds its feet only where the water is
-/// shallower than stand_depth, as one floating over a floor does (#777): never in water a hair
-/// under wade_depth, which the next rise or the next step would swim it in.
+/// #777: never in water a hair under wade_depth, which the next rise would swim it in.
 #[test]
 fn a_swimmer_climbs_out_only_where_the_water_is_stand_depth_shallow() {
     let rules = deck::rules();

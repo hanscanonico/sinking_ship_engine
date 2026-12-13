@@ -1,6 +1,4 @@
-//! TitanicLaddersTests (from the Godot tests/unit/core/test_titanic_ladders.gd): her boarding
-//! ladders (SH5), one down her side each side of both wells, and a swimmer climbs back aboard up
-//! one. Its bot test (ASwimmingBotFindsTheLadderAlongHerSide) is bot behaviour, left out.
+//! TitanicLaddersTests (Godot test_titanic_ladders.gd, SH5), its bot test left out.
 
 use std::sync::OnceLock;
 
@@ -21,7 +19,7 @@ fn layout() -> &'static ShipLayout {
     })
 }
 
-/// Her ladder up to a well on her port side (z < 0) when port, else on her starboard side.
+/// Port is z < 0.
 fn ladder(well: &str, port: bool) -> Option<&'static ShipLadder> {
     let layout = layout();
     layout.ladders.iter().find(|ladder| {
@@ -58,8 +56,7 @@ fn each_well_deck_has_a_ladder_down_either_side() {
 
 #[test]
 fn a_swimmer_climbs_back_aboard_up_a_ladder() {
-    // Over the after well deck's port rail, where a body shoved over her side comes down, ten
-    // metres under the deck: up the ladder, before the cold takes it.
+    // Where a body shoved over the after well's port rail comes down, ten metres under the deck.
     let rules = sinking::rules();
     let ladder = ladder("after well deck", true).expect("the ladder");
     let mut sim = sims::sim(2, Some(sinking::calm()), Some(layout().clone()));

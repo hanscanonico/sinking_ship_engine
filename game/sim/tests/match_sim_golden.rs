@@ -1,6 +1,4 @@
-//! MatchSim held to the Godot game's (`tests/golden/match_sim.txt`, from the C#
-//! `MatchSimGoldenTests` by `tools/cs_goldens.py`): scripted seats, steamer brawls, the default
-//! match. After a tick within a 32-bit float's rounding; later, strays to the C#'s count.
+//! MatchSim held to Godot's (`tests/golden/match_sim.txt`, C# `MatchSimGoldenTests`).
 
 use crate::common;
 
@@ -29,23 +27,20 @@ const MATCH_TICKS: i32 = 750;
 const MATCH_EVERY: i32 = 150;
 const LOOKS: [i32; 2] = [16384, 49152];
 
-/// How near Godot's a point, a speed or a meter is held after one tick.
+/// After one tick: a 32-bit float's rounding.
 const FIRST_NEAR: f64 = 2e-6;
 
-/// How near a seat or a prop still with Godot's is to it, after the later ticks.
 const NEAR: f64 = 1e-4;
 
-/// The ticks of a brawl Godot printed, and how many seats and props of all the brawls may be
-/// off Godot's after each.
+/// Ticks Godot printed, and how many seats and props of all brawls may be off after each.
 const TOLD: [(i32, i32); 5] = [(0, 0), (9, 7), (29, 9), (59, 13), (89, 22)];
 
-/// How many of the brawls may tell another run of events than Godot's over their ninety ticks.
 const EVENT_STRAYS: i32 = 2;
 
-/// How many seats and props of the match may be off Godot's at its last checkpoint.
+/// At the match's last checkpoint.
 const MATCH_STRAYS: i32 = 3;
 
-/// How many of the match's events, from its last, may come after the first that is not Godot's.
+/// How many of the match's last events may come after the first that is not Godot's.
 const MATCH_EVENTS_SHORT: usize = 8;
 
 fn scenario() -> sim::sink_scenario::SinkScenario {
@@ -62,7 +57,6 @@ fn numbers(words: &[String], from: usize, count: usize) -> Vec<f64> {
         .collect()
 }
 
-/// What Godot printed of a run: its events in order, and its other lines by kind and place.
 #[derive(Default)]
 struct Printed {
     events: Vec<String>,
@@ -96,7 +90,6 @@ fn read(told: &mut Vec<String>) -> IndexMap<String, Printed> {
     runs
 }
 
-/// The tallies of one printed tick over every run that has it.
 #[derive(Default)]
 struct Tally {
     strays: i32,
@@ -207,8 +200,7 @@ fn matches_play_as_godots() {
     });
 }
 
-/// The default match on SEED as MatchSim::create makes it, played MATCH_TICKS ticks, on the
-/// reference's rules and bonus supply (ADR 0104 and 0106 changed the data's).
+/// On the reference's rules and bonus supply (ADR 0104 and 0106 changed the data's).
 fn the_match(rng: &mut SimRng, printed: &Printed, told: &[String]) {
     let mut reference = (*matches::match_rules("default")).clone();
     reference.rules = Some(Arc::new(matches::reference_rules()));
@@ -280,8 +272,6 @@ fn the_match(rng: &mut SimRng, printed: &Printed, told: &[String]) {
     assert!(last.strays <= MATCH_STRAYS, "{}", last.strayed.join("; "));
 }
 
-/// What Godot's script played of a brawl: its name, so many ticks from a start, the seats'
-/// looks it began with, and what it printed.
 #[derive(Clone, Copy)]
 struct Script<'a> {
     named: &'a str,
@@ -291,9 +281,6 @@ struct Script<'a> {
     printed: &'a Printed,
 }
 
-/// Steps a sim so many ticks from a start, its seats handed the frames the stream draws as
-/// Godot's script draws them; its events as Godot's script prints them, its seats and props
-/// held to Godot's after the ticks it printed.
 fn play(
     sim: &mut MatchSim,
     script: &Script<'_>,
@@ -419,8 +406,7 @@ fn play(
     events
 }
 
-/// Every seat and prop of a state against Godot's after the same tick: one with Godot's adds
-/// how far off it is to the farthest yet; another is counted, and named.
+/// One with Godot's adds how far off it is to the farthest yet; another is counted, and named.
 fn hold(
     named: &str,
     at: i32,
@@ -518,12 +504,10 @@ fn farthest(actual: Vec3, expected: &[f64]) -> f64 {
     )
 }
 
-/// How many events two runs tell the same, in order, before one differs.
 fn same_until(one: &[String], other: &[String]) -> usize {
     one.iter().zip(other).take_while(|(a, b)| a == b).count()
 }
 
-/// The events of one tick of a run.
 fn of(events: &[String], at: i32) -> Vec<String> {
     events
         .iter()
@@ -532,7 +516,7 @@ fn of(events: &[String], at: i32) -> Vec<String> {
         .collect()
 }
 
-/// The events of a run the sinking announces: those of no seat and no prop.
+/// Those of no seat and no prop.
 fn sinking(events: &[String]) -> Vec<String> {
     events
         .iter()

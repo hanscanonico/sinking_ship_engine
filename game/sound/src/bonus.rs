@@ -1,5 +1,4 @@
-//! The bonuses aboard as heard: each hums where it lies (MatchAudio.KeepHumming), and the
-//! finder pings from the one nearest the listener (BonusSeeker, MatchAudio.KeepSeeking).
+//! Each bonus aboard hums (MatchAudio.KeepHumming); the finder pings (BonusSeeker).
 
 use std::collections::HashMap;
 
@@ -11,8 +10,7 @@ use crate::mix::db_to_gain;
 
 /// Metres from the listener's feet to the bonus past which nothing pings.
 pub const RANGE: f64 = 30.0;
-/// Metres over or under the listener's feet, along her up, past which a bonus is on another
-/// floor and nothing pings: over a jump (0.9), under a deck over another (a body, 1.7, and more).
+/// Metres along her up: over a jump (0.9), under a deck over another (a body, 1.7, and more).
 pub const LEVEL: f64 = 1.5;
 /// Within this many metres the ping comes at its quickest and highest.
 pub const CLOSE: f64 = 1.5;
@@ -25,34 +23,28 @@ pub const LOWEST: f64 = 1.0;
 /// …and within `CLOSE`.
 pub const HIGHEST: f64 = 1.3;
 
-/// The finder's pace (the Unity game's BonusSeeker): a metal detector's ping, faster and a
-/// little higher the closer the bonus.
+/// The Unity game's BonusSeeker: a metal detector's ping, faster and higher the closer.
 #[derive(Clone, Debug, Default)]
 pub struct BonusSeeker {
-    /// Seconds until the next ping, kept while nothing is sought so a train coming back
-    /// carries on rather than bursting.
+    /// Kept while nothing is sought, so a train coming back carries on rather than bursting.
     until: f64,
 }
 
 impl BonusSeeker {
-    /// How near so many metres is: 0 at `RANGE` and beyond, 1 within `CLOSE`.
+    /// 0 at `RANGE` and beyond, 1 within `CLOSE`.
     pub fn closeness(distance: f64) -> f64 {
         ((RANGE - distance) / (RANGE - CLOSE)).clamp(0.0, 1.0)
     }
 
-    /// Seconds between pings with the bonus so many metres off.
     pub fn interval(distance: f64) -> f64 {
         SLOWEST + (QUICKEST - SLOWEST) * BonusSeeker::closeness(distance)
     }
 
-    /// The ping's pitch with the bonus so many metres off.
     pub fn pitch(distance: f64) -> f64 {
         LOWEST + (HIGHEST - LOWEST) * BonusSeeker::closeness(distance)
     }
 
-    /// Whether a ping sounds this frame, `delta` seconds on, the bonus `distance` metres off
-    /// (infinity for none: nothing pings and the wait left is kept). The wait is never
-    /// longer than the interval now, so a train quickens at once as the bonus nears.
+    /// The wait never outlasts the interval now, so a train quickens at once as the bonus nears.
     pub fn ping(&mut self, delta: f64, distance: f64) -> bool {
         if distance > RANGE {
             return false;
@@ -70,13 +62,11 @@ impl BonusSeeker {
     }
 }
 
-/// A bonus aboard: something that tells it from the others while it lies there (its spot)
-/// and where it is, world space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BonusAboard {
-    /// Its spot's index (CuePlanner keyed hums by position; a spot is the same thing).
+    /// CuePlanner keyed hums by position; a spot is the same thing.
     pub spot: usize,
-    /// Where it lies now, on the piece of her it lies along.
+    /// World space, on the piece of her it lies along.
     pub at: Vec3,
 }
 
@@ -89,17 +79,15 @@ pub struct BonusSounds {
 }
 
 impl BonusSounds {
-    /// None humming.
     pub fn new() -> BonusSounds {
         BonusSounds::default()
     }
 
-    /// Bonuses humming now.
     pub fn humming(&self) -> usize {
         self.hums.len()
     }
 
-    /// Keeps a hum at every bonus aboard and moves it with her; ends those taken.
+    /// Moves each hum with her; ends those taken.
     pub fn keep_humming(
         &mut self,
         ctl: &mut Controller,
@@ -138,8 +126,7 @@ impl BonusSounds {
         });
     }
 
-    /// Pings from the bonus sought — the one nearest the listener's feet within `RANGE`
-    /// (`at`, `distance` from the feet) or `None` — `delta` seconds on.
+    /// `sought`: the nearest bonus within `RANGE` and its distance from the listener's feet.
     pub fn keep_seeking(
         &mut self,
         ctl: &mut Controller,
@@ -179,7 +166,6 @@ impl BonusSounds {
         true
     }
 
-    /// Silences every hum and the ping.
     pub fn stop(&mut self, ctl: &mut Controller) {
         #[expect(clippy::iter_over_hash_type, reason = "every hum stops, in any order")]
         for (_, voice) in self.hums.drain() {

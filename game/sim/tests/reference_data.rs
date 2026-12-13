@@ -1,12 +1,9 @@
-//! The reference's data, frozen in `tests/fixtures/reference` (ADR 0117), is the game's but for
-//! the ships the game reworked or dropped: the goldens of `tests/golden/` read it, so a change
-//! to any other file of `data/` still shows in them.
+//! The frozen reference data (ADR 0117) must match `data/` but for reworked or dropped ships.
 
 use std::path::{Path, PathBuf};
 
 use crate::common;
 
-/// The ships whose layout the game changed from the reference's (ADR 0117).
 const REWORKED: [&str; 4] = [
     "ships/barque.json",
     "ships/freighter.json",
@@ -14,17 +11,15 @@ const REWORKED: [&str; 4] = [
     "ships/trawler.json",
 ];
 
-/// The ships the game dropped from her fleet, kept in the reference for its goldens (ADR 0122).
+/// Kept in the reference for its goldens (ADR 0122).
 const DROPPED: [&str; 2] = [
     "ships/small_titanic.json",
     "sinking/small_titanic_open_sea.json",
 ];
 
-/// What no golden of the sim reads, so the game's own: the online play's rules (ADR 0118) and
-/// the translations.
+/// Read by no sim golden, so the game's own (online play: ADR 0118).
 const UNREAD: [&str; 2] = ["net/", "locale/"];
 
-/// Every file under a folder, by its path from there with `/`, in order.
 fn files(root: &Path) -> Vec<String> {
     fn walk(root: &Path, at: &Path, found: &mut Vec<String>) {
         for entry in std::fs::read_dir(at).unwrap_or_else(|e| panic!("{}: {e}", at.display())) {

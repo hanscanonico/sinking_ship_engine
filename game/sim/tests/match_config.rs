@@ -1,6 +1,4 @@
-//! MatchConfigTests: a match from the rules alone, its problems, data hash and pace. A file loaded
-//! twice is two ships, so configs that share a ship are made from one MatchRules; whether a
-//! config's ship is a file's is asked by her name and numbers (MatchConfig::describe).
+//! MatchConfigTests; a file loaded twice is two ships, so sharing ones use one MatchRules.
 
 use crate::common;
 
@@ -21,14 +19,12 @@ fn rules() -> Arc<MatchRules> {
     Arc::new(data::match_rules("default"))
 }
 
-/// The default match on a seed, on the data's fast clock.
 fn fast(rules: &Arc<MatchRules>, seed: i64) -> MatchConfig {
     let mut config = MatchConfig::from_rules(rules, seed, 0, "", None);
     config.scenario = MatchConfig::quickened(Some(&config.scenario), rules.fast_clock).unwrap();
     config
 }
 
-/// The steamer's match on a seed, fast when asked, struck by the fast fixture hit.
 fn hit_fast(rules: &Arc<MatchRules>, seed: i64, quick: bool) -> MatchConfig {
     let mut config = MatchConfig::from_rules(rules, seed, 0, "", None);
     let mut struck = SinkScenario::clone(&config.scenario);
@@ -214,8 +210,7 @@ fn fast_mode_leaves_the_loaded_scenario_untouched() {
 
 #[test]
 fn a_copy_of_her_scenario_describes_as_hers_and_another_pace_does_not() {
-    // The part of ACopyOfHerScenarioSharesHerSinkingAndAnotherPaceDoesNot that needs no bake:
-    // no sinking under way to take, so nothing is shared, whatever the scenario.
+    // ACopyOfHerScenarioSharesHerSinkingAndAnotherPaceDoesNot's part that needs no bake.
     let match_rules = rules();
     let played = hit_fast(&match_rules, 1701, true);
     let mut again = hit_fast(&match_rules, 1701, true);
@@ -243,8 +238,7 @@ fn a_copy_of_her_scenario_describes_as_hers_and_another_pace_does_not() {
     );
 }
 
-/// A lifebuoy (#273) at a point, of its kind's size, as the ships carry them, its kinds those
-/// given (TestData.Lifebuoy).
+/// As the ships carry them (#273, TestData.Lifebuoy).
 fn lifebuoy(kinds: &Arc<PropKinds>, at: Vec3) -> ShipProp {
     let kind = kinds.named("lifebuoy").unwrap();
     ShipProp {
@@ -292,8 +286,7 @@ fn a_prop_kinds_numbers_are_in_the_data_hash() {
 
 #[test]
 fn the_data_hash_kept_ahead_is_kept_while_the_config_holds_its_data() {
-    // ARunnersLogTakesTheDataHashKeptAhead without the log (P4's InputLog) and without the
-    // number changed in place, which an `Arc`'s data cannot be.
+    // ARunnersLogTakesTheDataHashKeptAhead, without the log or a number changed in place.
     let mut config = data::config(1, None, 1701, None);
     let worked = config.data_hash();
     config.keep_data_hash();
@@ -362,8 +355,7 @@ fn seat_count_bounds() {
     );
 }
 
-/// The `problems()` lines of AShipIsNamedAndStruckInHerOwnSea and
-/// TheWeakHullPlaysByNameAndIsNeverInTheFleet.
+/// From AShipIsNamedAndStruckInHerOwnSea and TheWeakHullPlaysByNameAndIsNeverInTheFleet.
 #[test]
 fn a_named_ship_and_the_weak_hull_have_no_problems() {
     let match_rules = rules();
@@ -489,13 +481,12 @@ fn the_fast_clock_must_quicken_her() {
     assert_eq!(slow.problems(), vec!["match: fast_clock must be over 1"]);
 }
 
-/// A SinkSchedule of a tool's own, as a timer subclasses it (FrameMeter): one overriding
-/// nothing.
+/// A tool's own, as a timer subclasses it (FrameMeter), overriding nothing.
 struct OwnSchedule;
 
 impl SinkScheduleHooks for OwnSchedule {}
 
-/// A Maker of OwnSchedule, which counts the schedules it built.
+/// Counts the schedules it built.
 fn own(built: Arc<AtomicUsize>) -> Maker {
     Arc::new(
         move |scenario, freeboard, stream, structure, sea, chosen, data_root| {
@@ -564,9 +555,7 @@ fn a_schedule_already_built_is_never_replaced() {
     assert!(Arc::ptr_eq(&config.schedule(), &built));
 }
 
-/// The sim's own (#312): her data's hash kept ahead (keep_data_hash), as a warmer keeps it, is
-/// the one a runner's log is made with while the config holds the same data, and her ship is
-/// not walked again for it; held to other data, the log takes that data's.
+/// The sim's own (#312): her ship is not walked again; held to other data, it takes theirs.
 #[test]
 fn a_runners_log_takes_the_data_hash_kept_ahead() {
     let mut config = data::config(1, None, 1701, Some(sims::below_decks(1)));
@@ -579,8 +568,7 @@ fn a_runners_log_takes_the_data_hash_kept_ahead() {
         "as worked out"
     );
 
-    // C# then changes those rules in place; the kept hash holds its own handle to the rules
-    // (data_fields), so here it still answers while the config holds the same rules.
+    // C# changes the rules in place; here the kept hash holds its own handle (data_fields).
     assert_eq!(config.kept_data_hash(), kept, "kept");
     assert_eq!(InputLog::new(Some(&config), 0).data_hash, kept, "the log's");
 
@@ -618,8 +606,7 @@ fn a_fast_match_is_deterministic() {
     );
 }
 
-/// The sea, the grid and the pacing a config reads from its Data folder are read as it is made
-/// and their faults are its problems: never a panic on the first ask, on the match's thread.
+/// Never a panic on the first ask, on the match's thread.
 #[test]
 fn bad_sea_grid_or_pacing_data_are_problems_when_the_config_is_made() {
     let rules = rules();

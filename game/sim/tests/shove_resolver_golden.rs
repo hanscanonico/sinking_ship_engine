@@ -1,6 +1,4 @@
-//! ShoveResolver held to the Godot game's: crowds on each ship, shoves bent by Autoaim and
-//! resolved at once; who hits whom the same, a bent facing to Near. Its file
-//! `tests/golden/shove_resolver.txt` is C#'s `ShoveResolverGoldens` lines, by script, not hand:
+//! `tests/golden/shove_resolver.txt` is C#'s `ShoveResolverGoldens` lines, by script:
 //! ```sh
 //! sed -n 's/^ *"\(.*\)",$/\1/p' ShoveResolverGoldens.cs > shove_resolver.txt
 //! ```

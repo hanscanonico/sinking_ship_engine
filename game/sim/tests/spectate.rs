@@ -1,6 +1,4 @@
-//! SpectateTests and the MatchStatsTests that play no match: SpectateOrder picks whose eyes the
-//! view is in, reading who is dry from the snapshot and who is doing best from MatchStats, which
-//! counts only events. The rest of MatchStatsTests are in `match_stats.rs`.
+//! SpectateTests and the MatchStatsTests that play no match (the rest: `match_stats.rs`).
 
 use indexmap::IndexMap;
 use sim::match_stats::MatchStats;
@@ -18,7 +16,6 @@ fn seat_out(tick: i32, seat: i32, place: i32, cause: Cause, by: i32) -> SimEvent
     SimEvent::seat_out(tick, seat, place, cause, by, -1)
 }
 
-/// A snapshot of so many seats with some already in the sea.
 fn snapshot(seats: i32, gone: &[i32]) -> Snapshot {
     let entries: Vec<Arc<Snapshot>> = (0..seats)
         .map(|seat| {
@@ -121,8 +118,7 @@ fn a_replay_cycles_every_seat_out_or_not() {
     assert_eq!(SpectateOrder::every(2, 1, 1), 0, "one seat only");
 }
 
-/// A watcher has no seat of its own (-1): it starts in the best-placed dry seat's eyes and
-/// keeps to them as the standings change, until that seat is out or Q / E moves it.
+/// A watcher (seat -1) keeps to its seat as standings change, until it is out or Q / E moves.
 #[test]
 fn a_watcher_keeps_to_the_seat_it_is_in() {
     let stats = Shared::new(MatchStats::new(4, 0));

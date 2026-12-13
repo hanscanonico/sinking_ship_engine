@@ -1,5 +1,4 @@
-//! The C# `MovementTests` (ported from the Godot tests/unit/core/test_movement.gd, test for
-//! test).
+//! The C# `MovementTests`, from the Godot tests/unit/core/test_movement.gd, test for test.
 
 use crate::common;
 
@@ -114,7 +113,7 @@ fn walking_off_the_deck_falls_into_the_sea() {
     assert_eq!(events[1].seat, 0);
 }
 
-/// The steamer's bridge, a deck standing over her boat deck with no railing round it.
+/// It stands over her boat deck with no railing round it.
 fn steamer_bridge(layout: &ShipLayout) -> Rect2 {
     layout.platforms[deck::platform_named(layout, "bridge") as usize].area
 }
@@ -123,8 +122,6 @@ fn height_of(layout: &ShipLayout, name: &str) -> f64 {
     layout.platforms[deck::platform_named(layout, name) as usize].height
 }
 
-/// A body falling past the steamer's bridge's aft edge, flying forward into it: held off the edge
-/// from outside every tick, never let in over it and pushed back out, and down to the boat deck.
 #[test]
 fn a_body_falling_into_a_deck_edge_is_held_off_it() {
     let rules = matches::rules();
@@ -159,9 +156,7 @@ fn a_body_falling_into_a_deck_edge_is_held_off_it() {
     );
 }
 
-/// A body dropping straight down past the steamer's bridge's aft edge, its middle off it and
-/// its circle over it, its feet a little under the deck: pushed out of the edge, only ever away
-/// from the deck, down to the boat deck (#472).
+/// Its middle off the bridge's edge, its circle over it, its feet a little under the deck (#472).
 #[test]
 fn a_body_dropping_past_a_deck_edge_moves_only_away_from_it() {
     let rules = matches::rules();

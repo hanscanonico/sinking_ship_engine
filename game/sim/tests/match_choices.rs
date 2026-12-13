@@ -1,6 +1,4 @@
-//! MatchChoicesTests (Godot tests/unit/core/test_match_choices.gd): what a player picks before a
-//! match, answering for itself against the rules: its problems and the config it makes, its
-//! ship, scenario or hit held to the same file read anew (`MatchConfig::describe`).
+//! MatchChoicesTests, from the Godot tests/unit/core/test_match_choices.gd.
 
 use crate::common;
 
@@ -34,14 +32,12 @@ fn steamer_sea() -> String {
     )
 }
 
-/// The command line's choices: flags as `make match` passes them.
 fn cli(flags: &[&str]) -> MatchChoices {
     let mut args = MatchArgs::parse(flags);
     args.choices.fixtures = sinking::fixture_root().to_string_lossy().into_owned();
     RunMatch::choices(&args)
 }
 
-/// The menu's choices, as its Play hands them on: every picker set.
 fn menu(ship: &str, seats: i32, seed_text: &str, fast: bool, tier: &str) -> MatchChoices {
     let mut choices = MatchChoices::new();
     choices.ship = ship.into();
@@ -56,7 +52,6 @@ fn menu_of(ship: &str, seats: i32, seed_text: &str) -> MatchChoices {
     menu(ship, seats, seed_text, false, "normal")
 }
 
-/// Choices with Bonuses unticked: the plain brawl.
 fn plain(mut choices: MatchChoices) -> MatchChoices {
     choices.bonuses = false;
     choices
@@ -66,7 +61,7 @@ fn rules(name: &str) -> Arc<MatchRules> {
     matches::match_rules(name)
 }
 
-/// What a case expects of one field of a config (C#'s `object?`, by its Godot path).
+/// One expected config field (C#'s `object?`, by its Godot path).
 enum Field {
     Seed(i64),
     Seats(i32),
@@ -84,8 +79,7 @@ fn described<T: Describe>(value: &T) -> String {
     MatchConfig::describe(value)
 }
 
-/// Whether a config's field is what was expected: equal numbers and names, or data that
-/// describes the same.
+/// Data counts as alike when it describes the same.
 fn alike(config: &MatchConfig, field: &Field) -> bool {
     match field {
         Field::Seed(seed) => config.match_seed == *seed,
@@ -458,8 +452,7 @@ fn the_same_choices_make_the_same_match() {
     );
 }
 
-/// The data hash covers the bonus rules and their kinds whenever bonuses are on (#314); off,
-/// the match plays none of them and hashes as one did before bonuses came.
+/// #314: off, a match hashes as one did before bonuses came.
 #[test]
 fn the_data_hash_covers_the_bonuses_when_they_are_on() {
     let standard = rules("default");
@@ -501,8 +494,7 @@ fn the_data_hash_covers_the_bonuses_when_they_are_on() {
     );
 }
 
-/// Bonuses are a choice, on by default (#314): off, a match has none at all; on, they come as
-/// its rules bring them, here three holds' worth.
+/// On by default (#314).
 #[test]
 fn with_bonuses_off_no_bonus_ever_comes() {
     let mut below = rules("default").copy();
@@ -526,8 +518,6 @@ fn with_bonuses_off_no_bonus_ever_comes() {
     }
 }
 
-/// Only watching is a choice like any other: its match has nobody playing it, bots on every
-/// seat, and is otherwise the match playing it would be.
 #[test]
 fn watching_plays_nobody_on_the_same_match() {
     let standard = rules("default");

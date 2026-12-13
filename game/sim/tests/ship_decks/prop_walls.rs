@@ -1,6 +1,4 @@
-//! C#'s PropWallsTests, from the Godot tests/unit/core/test_prop_walls.gd, test for test: a
-//! body a crate runs into or presses on is held by her walls as a walking or shoved one is, and
-//! the crate stops against it as against the wall, given no speed by what the wall holds back.
+//! C#'s PropWallsTests, from the Godot tests/unit/core/test_prop_walls.gd, test for test.
 
 use crate::common::{deck, sims};
 use sim::match_sim::MatchSim;
@@ -31,9 +29,7 @@ fn wall(area: Rect2) -> ShipBlocker {
     }
 }
 
-/// The flat deck with the wall across it — and, cornered, a second wall making a corner — one
-/// crate at a point, trimmed slope_deg down toward the wall and heeled heel_deg along it, and
-/// seat 0 standing against the wall's near face at seat_z.
+/// Trimmed `slope_deg` down toward the wall, heeled `heel_deg` along it; seat 0 against it.
 fn against_the_wall(
     crate_at: Vec3,
     slope_deg: f64,
@@ -64,9 +60,7 @@ fn against_the_wall(
     sim
 }
 
-/// Steps a sim so many ticks, seat 0 idle, asserting after each that the seat is on the wall's
-/// near side and no further into it than TOLERANCE — and, cornered, the same of the second
-/// wall. Returns the events.
+/// Asserts each tick that seat 0 is no further into the wall (or both) than TOLERANCE.
 fn held_through(sim: &mut MatchSim, ticks: i32, cornered: bool) -> Vec<SimEvent> {
     let radius = deck::rules().body_radius;
     let nearest = WALL_X - radius;
@@ -193,8 +187,7 @@ fn a_crate_still_pushes_a_body_along_a_wall() {
     let reach = rules.body_radius + crate_radius();
     let at = WALL_X - rules.body_radius;
 
-    // The crate behind the seat along the wall, her heel leaning it on, the seat's side touching
-    // the wall all the way.
+    // The crate behind the seat along the wall, her heel leaning it on.
     let mut sim = against_the_wall(Vec3::new(at, 0.0, -1.0 - reach), 0.0, 12.0, -1.0, false);
     held_through(&mut sim, 2 * Ticks::RATE, false);
     assert!(
@@ -207,9 +200,7 @@ fn a_crate_still_pushes_a_body_along_a_wall() {
     );
 }
 
-/// What the wall takes of a body's speed is no speed of the crate's: the seat is sent as a
-/// shove sends it — staggered, its speed held through the hit-stop — along the wall toward the
-/// side the crate leans on it from, and into the wall.
+/// What the wall takes of a body's speed is no speed of the crate's.
 #[test]
 fn a_body_sent_along_the_wall_at_the_crate_pressing_it_throws_no_crate() {
     let rules = deck::rules();

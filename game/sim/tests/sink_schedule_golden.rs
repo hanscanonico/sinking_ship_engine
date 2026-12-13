@@ -1,6 +1,4 @@
-//! SinkScheduleGoldenTests: SinkSchedule and what reads its poses, held to Godot's over a baked
-//! timeline (`golden/sink_schedule.txt`, by `tools/cs_goldens.py`): bits until her hull parts but
-//! a pose's 32-bit numbers (`within`), then only her pieces; water fronts on whole hulls only.
+//! SinkScheduleGoldenTests, held to Godot's `golden/sink_schedule.txt` until her hull parts.
 
 use crate::common;
 
@@ -17,12 +15,10 @@ use sim::sinking::{HitDamage, HullBreak, SinkBake, SinkStepper};
 use sim::{AirVents, BrawlRules, Currents, Faces, SeedStreams, ShipLayout, ShipPose, Surfaces};
 use sim::{SinkSchedule, Vec3};
 
-/// How near two openings' tops stand, in metres, for either to be the way a cell's air goes
-/// out.
+/// Metres within which two openings' tops tie for the way a cell's air goes out.
 const TIED: f64 = 1e-5;
 
-/// How near a number of a pose is held to Godot's, by what it is: a share of its size, of 1
-/// at least.
+/// A share of the number's size, of 1 at least.
 fn within(kind: &str) -> f64 {
     match kind {
         "leans" => 1e-6,
@@ -73,13 +69,12 @@ runs! {
     titanic_open_sea_1701_answers_as_godots, "titanic_open_sea:1701";
 }
 
-/// A run's ship, her schedule handed Godot's choice, and what reads its poses.
 struct Ran {
     rules: Arc<BrawlRules>,
     layout: Arc<ShipLayout>,
     schedule: SinkSchedule,
     timeline: Arc<SinkTimeline>,
-    /// The tick her bake stops being Godot's: where she first hinges or parts.
+    /// Where she first hinges or parts: her bake stops being Godot's.
     parts: i32,
 }
 
@@ -122,7 +117,6 @@ impl Ran {
         }
     }
 
-    /// The lines of the golden of this run.
     fn lines(run: &str) -> Vec<String> {
         golden_text::lines("sink_schedule")
             .into_iter()
@@ -134,7 +128,7 @@ impl Ran {
     }
 }
 
-/// The tick a line asks about: the third word of every line that holds a pose.
+/// The third word of every line that holds a pose.
 fn tick_of(said: &[&str]) -> i32 {
     let kind = said[0];
     if said.len() > 2 && !["piece", "placed", "events", "front", "run"].contains(&kind) {
@@ -244,8 +238,7 @@ fn the_schedule_answers_as_godots(run: &str) {
                 }
             }
             "front" => {
-                // Where a cell's first water runs is made from the whole timeline: a hull that
-                // parts has other fronts than Godot's from the start.
+                // A hull that parts has other water fronts than Godot's from the start.
                 if parts == i32::MAX {
                     let fronts = schedule.water_fronts().expect("its fronts");
                     let cell = int(said[2]);
@@ -406,8 +399,7 @@ fn the_schedule_answers_as_godots(run: &str) {
     }
 }
 
-/// The rule's choice as Godot's schedule holds it: its hit, its damage as Godot holds it and
-/// that damage baked on the ship as Godot steps her (sink_bake_golden.rs).
+/// Its damage as Godot holds it, baked as Godot steps her (sink_bake_golden.rs).
 fn godots_choice(
     ship: &str,
     structure: &Arc<sim::sinking::ShipStructure>,
@@ -442,7 +434,7 @@ fn godots_choice(
     })
 }
 
-/// Her damage as Godot holds it: each gash's centre and size, and the trace, as 32-bit floats.
+/// Each gash's centre and size, and the trace, as 32-bit floats.
 fn damage_as_godot_holds(damage: &Arc<HitDamage>) -> Arc<HitDamage> {
     let mut held = (**damage).clone();
     for opening in &mut held.openings {
@@ -465,8 +457,7 @@ fn as_floats(value: Vec3) -> Vec3 {
     )
 }
 
-/// The second a hinge first forms in her hull, or she first parts: from where her bake is no
-/// longer Godot's (sink_bake_golden.rs' "broke").
+/// Where her bake stops being Godot's (sink_bake_golden.rs' "broke").
 fn first_parting(timeline: &SinkTimeline) -> f64 {
     let mut first = f64::INFINITY;
     for &born in timeline.born.iter().skip(1) {
@@ -503,8 +494,7 @@ fn hold_pose(
     tally.hold("slope", pose.slope_deg(), expected[17], line);
     tally.hold("water", pose.highest_water(), expected[18], line);
 
-    // Her paced clock is made from how far she has flooded over the whole timeline: a hull
-    // that parts later paces her a last digit apart from the start.
+    // A hull that parts later paces her clock a last digit apart from the start.
     if schedule.piece_count() == 1 {
         same(schedule.physics_at(tick), expected[19], line);
     } else {
@@ -529,7 +519,7 @@ fn joined(values: &[i32]) -> String {
         .join(",")
 }
 
-/// A pose's sink and leans and its transform against fifteen numbers of a line.
+/// Sink, leans and transform against fifteen numbers of a line.
 fn hold_place(tally: &mut Tally, pose: &ShipPose, expected: &[f64], line: &str) {
     let turn = pose.transform.basis;
     let origin = pose.transform.origin;
@@ -582,7 +572,6 @@ fn hold_doors(pose: &ShipPose, said: &[&str], line: &str) {
     assert_eq!(pose.opened.len(), opened, "{line}");
 }
 
-/// The water at a point of a line under a pose.
 fn hold_water(
     tally: &mut Tally,
     pose: &Arc<ShipPose>,
@@ -638,9 +627,7 @@ fn hold_water(
     }
 }
 
-/// The way a cell's air goes out against Godot's: the same opening, or one whose top stands
-/// as high to within TIED — the first of those as high goes, and which are as high is the last
-/// digit of a 32-bit transform there. 1 where it is another.
+/// A tie within TIED counts: which tie is a 32-bit transform's last digit. 1 where another.
 fn hold_way_out(
     vents: &AirVents,
     cell: i32,
@@ -663,7 +650,7 @@ fn hold_way_out(
     1
 }
 
-/// The numbers of a line from a word on, none where it says "-".
+/// None where it says "-".
 fn rest(said: &[&str], from: usize) -> Vec<f64> {
     if said[from] == "-" {
         Vec::new()
@@ -725,7 +712,7 @@ fn sha(bytes: &[u8]) -> String {
         .collect()
 }
 
-/// The worst a number of each kind stood from Godot's, as a share of its size, of 1 at least.
+/// As a share of each number's size, of 1 at least.
 #[derive(Default)]
 struct Tally {
     worst: BTreeMap<String, f64>,

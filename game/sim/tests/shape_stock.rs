@@ -1,6 +1,4 @@
-//! ShapeStockTests (Godot tests/unit/core/test_shape_stock.gd): what every reader of a match
-//! builds of her alike is built once and shared, each still on its own Surfaces; a ShapeWarmer
-//! foresees her where PoseAt has her. On the weak hull, built as MatchSim builds it.
+//! ShapeStockTests (Godot test_shape_stock.gd), on the weak hull built as MatchSim builds it.
 
 use crate::common;
 
@@ -24,7 +22,6 @@ use sim::{
 
 const DECK_UP: i32 = Up::Deck as i32;
 
-/// What the Godot suite reads of a match of the weak hull: her layout, schedule, faces and stock.
 struct Match {
     ship: Arc<ShipLayout>,
     rules: Arc<BrawlRules>,
@@ -73,7 +70,6 @@ impl Match {
     }
 }
 
-/// The heights under a grid of points over a ship's Surfaces' piece, as a body would ask.
 fn heights(surfaces: &Surfaces, layout: &ShipLayout) -> Vec<f64> {
     let bounds = SpatialIndex::bounds_of(layout);
     let mut found = Vec::new();
@@ -124,8 +120,7 @@ fn a_second_reader_of_a_piece_shares_the_firsts_shape_and_stands_apart() {
         heights(&fresh, &layout),
         "answers as one built afresh"
     );
-    // The C# then writes into one's private Gone and Tops by reflection and reads the other's:
-    // here each Surfaces owns its `gone` and `tops` (Surfaces::shared_like), as the types say.
+    // The C# writes Gone and Tops by reflection here; each Surfaces owns its own in Rust.
 }
 
 #[test]
@@ -193,7 +188,6 @@ fn placed_at_places_her_and_her_pieces_as_pose_at_does() {
     }
 }
 
-/// Bots in every seat of a match, as the game fills one.
 fn runner(sim: MatchSim) -> MatchRunner {
     let config = Arc::clone(&sim.config);
     let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
@@ -203,9 +197,7 @@ fn runner(sim: MatchSim) -> MatchRunner {
     MatchRunner::new(sim, sources)
 }
 
-/// A match whose shapes a ShapeWarmer built ahead is the match played without: digest for
-/// digest past her parting, with her pieces' shapes and the bots' floors waiting in the stock
-/// before she parts.
+/// Digest for digest past her parting.
 #[test]
 fn a_warmed_match_plays_as_a_cold_one() {
     let made = |warm: bool| {
@@ -241,9 +233,7 @@ fn a_warmed_match_plays_as_a_cold_one() {
     assert!(cold.tick() >= until, "played past her parting");
 }
 
-/// A match warmed in two parts (ShapeWarmer::ahead, then its Rest) on other threads, taken in
-/// mid-match or once she has parted, plays as a cold one, digest for digest past her parting.
-// Threads are this test's point; the sim itself never spawns one.
+/// Warmed on other threads, taken in mid-match or once she has parted.
 #[expect(
     clippy::disallowed_methods,
     reason = "threads are this test's point; the sim itself never spawns one"
@@ -328,8 +318,7 @@ fn a_match_warmed_in_two_parts_plays_as_a_cold_one_and_a_whole_one() {
     assert!(late.is_none(), "the late rest taken in");
 }
 
-/// Every Faces of a piece from one stock (each bot has its own) reads her cells in a frame
-/// through one map, framed once (ADR 0084).
+/// From one stock (each bot has its own), framed once (ADR 0084).
 #[test]
 fn every_faces_of_a_piece_reads_her_cells_in_a_frame_through_one_map() {
     let found = Match::new();
@@ -358,8 +347,7 @@ fn frame_of(key: &str, name: &str) -> Option<(i32, i32)> {
     Some((piece, up))
 }
 
-/// A frame built ahead has her cells under its floors' corners found (WalkGraph::read_ahead):
-/// no bot finds them on the tick it first reads the water there (ADR 0084).
+/// No bot finds them on the tick it first reads the water there (ADR 0084).
 #[test]
 fn a_warmed_frame_has_her_cells_under_its_floors_found() {
     let config = Arc::new(sinking::breaking(4, None));
@@ -388,8 +376,7 @@ fn a_warmed_frame_has_her_cells_under_its_floors_found() {
     assert!(frames > 0, "a frame she turns onto");
 }
 
-/// The frames a match's pieces stand turned onto with their doors at rest, tick by tick of her
-/// sinking, that a ShapeWarmer left unbuilt, and how many ticks she stood turned on one.
+/// Frames a ShapeWarmer left unbuilt, and how many ticks she stood turned on one.
 fn frames_left_unbuilt(config: MatchConfig) -> (Vec<String>, i32) {
     let config = Arc::new(config);
     let sim = MatchSim::create(&config);
@@ -437,9 +424,7 @@ fn frames_left_unbuilt(config: MatchConfig) -> (Vec<String>, i32) {
     (left, turned)
 }
 
-/// Every frame a piece of hers stands turned onto with its doors at rest, on any tick of her
-/// sinking, is built ahead: one held for less than the warmer's stride too (ADR 0084). The
-/// reference's small liner (ADR 0122) at seed 1 holds two for a few ticks (doors failing).
+/// Even one held under the warmer's stride (ADR 0084); the small liner holds two at seed 1.
 #[test]
 fn a_warm_builds_every_frame_she_turns_onto_however_briefly() {
     let liner = crate::common::on_reference(|| {
@@ -453,8 +438,7 @@ fn a_warm_builds_every_frame_she_turns_onto_however_briefly() {
     }
 }
 
-/// A match let go of lets go of her shapes: a kit built ahead that no bot claimed holds faces
-/// that hold her stock, and would keep it and all it holds for good (ShapeStock::let_go).
+/// An unclaimed kit's faces hold her stock and would keep it for good (ShapeStock::let_go).
 #[test]
 fn a_match_let_go_of_lets_go_of_her_shapes() {
     let config = Arc::new(sinking::breaking(4, None));
@@ -467,7 +451,6 @@ fn a_match_let_go_of_lets_go_of_her_shapes() {
     assert!(shapes.upgrade().is_none(), "her stock, kept");
 }
 
-/// The kinds of shape kept under a key: its own, or each of an offered kit's.
 fn kind_of(stock: &ShapeStock, key: &str) -> String {
     let kept = stock
         .kept(key)
@@ -528,8 +511,7 @@ fn a_warm_in_two_parts_leaves_the_stock_as_a_whole_warm_does() {
             );
             assert!(!ahead.contains(&walk_key(1)), "first part to tick {ticks}");
 
-            // The bots' faces of her second piece, built aside: taken in, what they build is
-            // kept in her stock, as a whole warm's are.
+            // Taken in, what the bots' faces build is kept in her stock, as a whole warm's are.
             let kit = config
                 .shapes()
                 .take(&walk_key(1), || -> WalkKit { panic!("no floors") });
@@ -570,7 +552,7 @@ fn a_match_jumped_past_her_parting_is_warmed_for_it_ahead() {
     assert!(rest.by() > jumped + ShapeWarmer::AHEAD_TICKS - (3 * ShapeWarmer::STRIDE));
 }
 
-/// A shape of its own, told apart by pointer.
+/// Told apart by pointer.
 fn thing() -> Stocked {
     Arc::new(0_u8)
 }
@@ -633,9 +615,7 @@ fn a_warmer_keeps_her_data_hash() {
     ShapeWarmer::warm(&MatchSim::create(&config), None);
     assert_eq!(config.kept_data_hash(), hash, "kept as warmed");
 
-    // C# then changes the very BonusRules the config holds, which the kept hash does not see.
-    // Here the config's data are Arcs nobody changes: new rules are a new Arc, which the kept
-    // hash does not hold (MatchConfig.Holds), so it is walked again.
+    // C# mutates the held rules; here new rules are a new Arc the kept hash does not hold.
     let mut changed = Arc::try_unwrap(config)
         .ok()
         .expect("the config held by the test alone");

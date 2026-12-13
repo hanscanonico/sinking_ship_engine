@@ -1,6 +1,4 @@
-//! C#'s StairRailingsTests, from the Godot tests/unit/core/test_stair_railings.gd, test for
-//! test: a railing holds back a body on a stair beside it, not only one on its own deck (#552),
-//! so a body near a stair's head never walks out through the floor's railing along its side.
+//! C#'s StairRailingsTests (Godot test_stair_railings.gd), test for test (#552).
 
 use std::sync::{Arc, OnceLock};
 
@@ -17,14 +15,12 @@ use sim::{ShipLayout, SimMath, Ticks, Vec2, Vec3};
 
 const F_DECK: f64 = -8.5625;
 
-/// The steamer's after hatch: a stair 1.1 m wide down from the main deck, its head at x -12.85,
-/// between railings along both sides of its well; the main deck a step over it to x -12.42.
+/// The steamer's after hatch, railed both sides; the main deck a step over it to x -12.42.
 const HATCH_HEAD: f64 = -12.85;
 const HATCH_SIDE: f64 = 0.55;
 const HATCH_FOOT: f64 = -9.65;
 
-/// Ramp 70's head on the Titanic's F deck aft of C, and the railing along its starboard side
-/// there, which belongs to the floor beside its well.
+/// F deck aft of C; the starboard railing belongs to the floor beside the well.
 const RAMP70_HEAD: Vec3 = Vec3::new(78.0, F_DECK, -5.0);
 const RAMP70_STARBOARD: f64 = -4.5;
 const RAMP70_RAIL_END: f64 = 79.1875;
@@ -42,8 +38,7 @@ fn walking(move_: Vec2) -> sim::InputFrame {
 fn a_body_walking_off_a_stairs_side_by_its_head_is_held_by_the_floors_railing() {
     let rules = deck::rules();
 
-    // Two within a step of the deck's height, and one just past it, where the deck's edge held
-    // the body already.
+    // The last just past a step, where the deck's edge held the body already.
     for along in [0.05, 0.25, 0.45] {
         for side in [1.0, -1.0] {
             let mut sim = sims::sim(1, None, Some(deck::layout("steamer")));
@@ -79,9 +74,7 @@ fn a_body_walking_off_a_stairs_side_by_its_head_is_held_by_the_floors_railing() 
 
 #[test]
 fn a_body_walks_off_a_railed_stair_at_its_head_and_foot() {
-    // Up the hatch from halfway down and off its head onto the main deck, then from the deck
-    // just forward of it down and off its foot onto the deck below: on its middle, and hugging
-    // its side.
+    // On its middle, and hugging its side.
     let rules = deck::rules();
     for aside in [0.0, HATCH_SIDE - rules.body_radius - 0.02] {
         let mut sim = sims::sim(1, None, Some(deck::layout("steamer")));
@@ -126,7 +119,7 @@ fn a_body_walks_off_a_railed_stair_at_its_head_and_foot() {
     }
 }
 
-/// Walks seat 0 of a sim a way for a second; how far aside it went while on a stair.
+/// How far aside seat 0 went while on a stair, walked a second.
 fn walk(sim: &mut MatchSim, way: Vec2) -> f64 {
     let aside = sim.state.seats[0].pos.z;
     let mut turned = 0.0;
@@ -146,8 +139,7 @@ fn walk(sim: &mut MatchSim, way: Vec2) -> f64 {
 
 #[test]
 fn a_body_running_across_ramp70s_head_stays_out_of_the_floor_beside_its_well() {
-    // From F deck forward of the head and to port of the stair's line, a run diagonally across
-    // the head: it meets the railing along the stair's starboard side, and goes on down beside it.
+    // Diagonally across the head, it meets the starboard railing and goes on down beside it.
     let rules = deck::rules();
     let mut sim = sims::sim(1, None, Some(titanic().clone()));
     let start = (RAMP70_HEAD + Vec3::new(-0.6, 0.0, -0.6).held()).held();
@@ -189,9 +181,7 @@ fn a_body_running_across_ramp70s_head_stays_out_of_the_floor_beside_its_well() {
 
 #[test]
 fn a_body_stepping_past_a_stairs_side_railing_from_beside_its_head_is_held() {
-    // The Titanic's B deck, at the after second-class entrance's port doorway (#592), drawn
-    // small (doorway): from the floor beside the stair's head, walking out at full speed and at
-    // half, the railing along the stair's side holds the body on the stair's side of it.
+    // B deck's after second-class port doorway (#592), drawn small: full speed and half.
     for start in [Vec3::new(-0.0938, 0.0, 0.6125), Vec3::new(-0.2, 0.0, 1.0)] {
         for pace in [1.0, 0.5] {
             let config = sinking::config(1, None, 1, Some(doorway()));
@@ -217,9 +207,7 @@ fn a_body_stepping_past_a_stairs_side_railing_from_beside_its_head_is_held() {
     }
 }
 
-/// B deck's port doorway by ramp 16's head, drawn small with the railing's line along z 0: the
-/// deck south of the railing, the floor west of the stair's head, the stair down through its
-/// well to the floor at its foot, the railing along its south side, and the doorway's jambs.
+/// By ramp 16's head, drawn small with the railing's line along z 0.
 fn doorway() -> ShipLayout {
     let areas = [
         Rect2::from_xywh(0.0, -3.0, 3.3, 3.0),
@@ -268,7 +256,7 @@ fn doorway() -> ShipLayout {
     }
 }
 
-/// Sets seat 0 of a sim down on the steamer's after hatch at a point's x/z, its feet on the stair.
+/// On the steamer's after hatch at a point's x/z, its feet on the stair.
 fn on_stair(sim: &mut MatchSim, at: Vec3) -> Vec3 {
     let at = at.held();
     let head = Vec3::new(HATCH_HEAD + 0.05, 0.0, 0.0).held();

@@ -1,6 +1,4 @@
-//! TitanicCollisionBulkheadTests (Godot test_titanic_collision_bulkhead.gd): bulkhead A stands
-//! whole; rooms forward of it under F deck have no floor of hers, and the rooms it opened onto on
-//! G deck and the orlops are walled: a body pressing forward stays aft of A.
+//! TitanicCollisionBulkheadTests, from the Godot test_titanic_collision_bulkhead.gd.
 
 use crate::common;
 
@@ -35,8 +33,7 @@ fn titanic() -> (ShipLayout, MatchSim) {
     let mut given = sinking::scenario("titanic_open_sea");
     given.hit = None;
     given.explicit_hit = None;
-    // Unstruck she has no keyframes and a lone seat outlasts her at tick 1 (ADR 0056), where
-    // C#'s battle royale played on: held level, as the calm fixture is.
+    // Unstruck, a lone seat would outlast her at tick 1 (ADR 0056): held level as calm is.
     given.keyframes = sims::calm().keyframes;
     let mut config = sims::config(1, Some(given), 1, Some(layout.clone()));
     config.countdown_ticks = 0;
@@ -44,7 +41,6 @@ fn titanic() -> (ShipLayout, MatchSim) {
     (layout, sim)
 }
 
-/// The room of a name whose forward side stands on A.
 fn room_on_a<'a>(layout: &'a ShipLayout, room_name: &str) -> Option<&'a ShipRoom> {
     layout.rooms.iter().find(|room| {
         room.name == room_name && SimMath::is_equal_approx(room.area.end().x, BULKHEAD_A)

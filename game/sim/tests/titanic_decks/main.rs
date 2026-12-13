@@ -1,6 +1,4 @@
-//! Work package P3 (docs/port-plan.md): the Titanic's decks as her generator lays them, one
-//! module per C# test class (TitanicAftSheerTests, ...). BoxBarge is P1's (tests/flooding).
-//! TitanicStairHeadsTests is left out whole: bots' walks onto her stairs, bot behaviour.
+//! Work package P3 (docs/port-plan.md); TitanicStairHeadsTests, all bot walks, left out.
 
 #[path = "../common/mod.rs"]
 mod common;

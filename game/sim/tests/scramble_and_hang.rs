@@ -1,5 +1,4 @@
-//! Scrambling up a face too steep to stand on, and catching railings and deck edges (ADR 0106),
-//! on the flat deck: one platform 30 m by 8 m, railed along both long sides but for a gap.
+//! Scrambling up steep faces and catching railings and deck edges (ADR 0106), on the flat deck.
 
 use crate::common;
 
@@ -19,7 +18,6 @@ fn frame(seat: i32, move_: Vec2, buttons: i32) -> InputFrame {
     sims::frame(seat, move_, buttons, f64::NAN)
 }
 
-/// Two seats on the flat deck held at a trim and a heel.
 fn tilted(trim_deg: f64, heel_deg: f64) -> MatchSim {
     sims::sim(
         2,
@@ -28,13 +26,12 @@ fn tilted(trim_deg: f64, heel_deg: f64) -> MatchSim {
     )
 }
 
-/// Up the deck under a sim's pose, a unit vector in the deck plane.
+/// A unit vector in the deck plane.
 fn uphill(sim: &MatchSim) -> Vec2 {
     let gravity = sim.pose().ship_gravity(sim.config.rules.gravity);
     -Vec2::new(gravity.x, gravity.z).normalized()
 }
 
-/// How far seat 0 goes along a way in the deck plane over some ticks of one frame.
 fn gone(sim: &mut MatchSim, way: Vec2, input: InputFrame, ticks: i32) -> f64 {
     let from = sim.state.seats[0].pos;
     sims::step_frame(sim, input, ticks);
@@ -42,7 +39,7 @@ fn gone(sim: &mut MatchSim, way: Vec2, input: InputFrame, ticks: i32) -> f64 {
     Vec2::new(moved.x, moved.z).dot(way)
 }
 
-/// The scramble's pace the rules give at a slope on a dry deck.
+/// On a dry deck.
 fn pace_at(slope: f64) -> f64 {
     let rules = matches::rules();
     let steep = (slope - rules.stand_limit_deg) / (rules.brace_holds_to - rules.stand_limit_deg);
@@ -60,8 +57,6 @@ fn the_shipped_numbers_scramble_slower_the_steeper_and_hang_slower_than_a_walk()
     assert!(!slower.problems().is_empty(), "a steeper face is no faster");
 }
 
-/// Holding Grab, a seat makes headway up a face past its stand limit, slower the steeper; at the
-/// same slope a seat walking up without it slides down.
 #[test]
 fn a_seat_holding_grab_scrambles_up_a_face_slower_the_steeper_it_is() {
     let mut paces = Vec::new();
@@ -91,7 +86,6 @@ fn a_seat_holding_grab_scrambles_up_a_face_slower_the_steeper_it_is() {
     assert!(paces[0] > paces[1] && paces[1] > paces[2], "{paces:?}");
 }
 
-/// Across and down the face, Grab held, it goes at the scramble's pace too, held from sliding.
 #[test]
 fn a_scramble_goes_across_and_down_the_face_at_its_pace() {
     let heel = 45.0;
@@ -118,7 +112,6 @@ fn a_scramble_goes_across_and_down_the_face_at_its_pace() {
     assert!((downward - pace_at(heel)).abs() < 0.02, "down: {downward}");
 }
 
-/// A scramble spends stamina; with none, Grab held, the seat slides as it would without it.
 #[test]
 fn a_scramble_spends_stamina_and_with_none_left_slides() {
     let rules = matches::rules();
@@ -141,8 +134,7 @@ fn a_scramble_spends_stamina_and_with_none_left_slides() {
     assert!(!dry.state.seats[0].scrambling);
 }
 
-/// In water the band runs lower, as the stand limit does: at 30° a seat 0.25 m deep scrambles
-/// up the face it could not walk up, and at 38° it is past the wet brace's hold and slides.
+/// 0.25 m deep: at 30° it scrambles up, at 38° it is past the wet brace's hold and slides.
 #[test]
 fn water_on_the_deck_lowers_the_faces_a_seat_scrambles_up() {
     const FREEBOARD: f64 = 0.4;
@@ -177,8 +169,7 @@ fn water_on_the_deck_lowers_the_faces_a_seat_scrambles_up() {
     }
 }
 
-/// Trimmed down by the bow or the stern, the flat deck's side railings run down the slope: a
-/// seat sliding beside one catches it at a Grab press and stops.
+/// Trimmed 40°, her side railings run down the slope.
 fn sliding_by_a_railing() -> (MatchSim, Vec2) {
     let mut sim = tilted(40.0, 0.0);
     sims::place(&mut sim, 0, Vec3::new(-6.0, 0.0, 3.3), 0.0);
@@ -256,7 +247,7 @@ fn a_seat_standing_on_a_level_deck_catches_nothing() {
     assert!(!sim.state.seats[0].is_hanging());
 }
 
-/// A seat falling past the starboard rail, off a level deck 3 m out of the sea.
+/// Past the starboard rail, off a level deck 3 m out of the sea.
 fn falling_past(x: f64, feet: f64) -> MatchSim {
     let mut sim = tilted(0.0, 0.0);
     sims::fly(
@@ -380,8 +371,6 @@ fn a_shove_knocks_a_hanging_seat_off() {
     assert!(!sim.state.seats[0].is_hanging(), "knocked off its rail");
 }
 
-/// On her deck, hand over hand along a rail that runs to her open end stops with the body on
-/// her deck: it does not take the seat over the edge.
 #[test]
 fn hand_over_hand_on_her_deck_stops_at_her_edge() {
     let rules = matches::rules();
@@ -401,8 +390,6 @@ fn hand_over_hand_on_her_deck_stops_at_her_edge() {
     );
 }
 
-/// Arms run dry catch nothing: an exhausted seat falling past a rail, Grab pressed, falls on,
-/// as it would let go of any hold the tick it caught it.
 #[test]
 fn an_exhausted_seat_catches_nothing() {
     let mut sim = falling_past(8.0, -0.2);

@@ -1,6 +1,4 @@
-//! WatertightDoorsTests (Godot tests/unit/core/test_watertight_doors.gd): the doors slide shut at
-//! the hit over their shut time on her paced clock, a jammed one stays open, and a shutting door
-//! pushes anyone in its gap to the side their centre is on, then holds them as a wall does.
+//! WatertightDoorsTests, from the Godot tests/unit/core/test_watertight_doors.gd.
 
 use crate::common;
 
@@ -15,7 +13,6 @@ use sim::{MatchSim, Ticks, Vec2, Vec3};
 /// The doorway in the engine room's after bulkhead: x of its wall.
 const WALL_X: f64 = -3.0;
 
-/// A steamer match of so many seats struck by the fast hit, with doors jammed open.
 fn sim_of(seats: i32, jammed: &[&str]) -> MatchSim {
     let mut scenario = sinking::scenario("steamer_open_sea");
     let mut hit = sinking::hit("fast");
@@ -90,8 +87,7 @@ fn a_shutting_door_pushes_a_body_to_the_side_its_centre_is_on() {
         let ticks = sim.schedule.physics_tick(20.0) - hit + 1;
         sims::step_ticks(&mut sim, ticks);
 
-        // Pushed out of the leaf's path to its own side — and, the deck trimming as she floods
-        // (SH27), free to slide on along it.
+        // Pushed to its own side; free to slide on as the deck trims (SH27).
         assert!(
             (sim.state.seats[0].pos.x - WALL_X) * side >= rules.body_radius - 0.02,
             "side {side}: out of its way"

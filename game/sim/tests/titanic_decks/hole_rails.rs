@@ -1,6 +1,4 @@
-//! TitanicHoleRailsTests (from the Godot tests/unit/core/test_titanic_hole_rails.gd): the holes
-//! her flights leave in her decks are railed round (#486, #489), along each side and across the
-//! closed end, by a railing or a wall; the points tried along an edge are Godot's 32-bit ones.
+//! TitanicHoleRailsTests, from the Godot test_titanic_hole_rails.gd (#486, #489).
 
 use std::sync::OnceLock;
 
@@ -14,8 +12,7 @@ use sim::{ShipLayout, ShipPlatform, ShipRamp, Vec2};
 /// The least a flight climbs to leave a hole a body falls into: what a body steps up.
 const FLIGHT_RISE: f64 = 0.35;
 
-/// How far apart along an edge it is tried, how far in from the edge's corners, and how far
-/// either side of it.
+/// Tried STEP apart along an edge, INSET from its corners, OFF either side of it.
 const STEP: f64 = 0.25;
 const INSET: f64 = 0.1;
 const OFF: f64 = 0.05;
@@ -35,7 +32,6 @@ fn layout() -> &'static ShipLayout {
     })
 }
 
-/// The platforms of hers at a height.
 fn decks(height: f64) -> Vec<&'static ShipPlatform> {
     layout()
         .platforms
@@ -44,12 +40,10 @@ fn decks(height: f64) -> Vec<&'static ShipPlatform> {
         .collect()
 }
 
-/// Whether one of some decks holds a ship-plane point.
 fn deck_at(decks: &[&ShipPlatform], at: Vec2) -> bool {
     decks.iter().any(|platform| platform.area.has_point(at))
 }
 
-/// Whether a railing on a deck at a height runs through a point, along x when along_x, else z.
 fn railed(height: f64, at: Vec2, along_x: bool) -> bool {
     let layout = layout();
     for railing in &layout.railings {
@@ -81,14 +75,12 @@ fn railed(height: f64, at: Vec2, along_x: bool) -> bool {
     false
 }
 
-/// Whether a flight up from a deck at a height has its foot over a point.
 fn foot_of_a_flight(height: f64, at: Vec2) -> bool {
     layout().ramps.iter().any(|ramp| {
         SimMath::abs(ramp.base() - height) < SLACK && ramp.area.grow(SLACK).has_point(at)
     })
 }
 
-/// Whether a wall standing on a deck at a height lines the edge at a point.
 fn walled(height: f64, at: Vec2) -> bool {
     layout().blockers.iter().any(|blocker| {
         blocker.shape == BlockerShape::Box
@@ -98,8 +90,7 @@ fn walled(height: f64, at: Vec2) -> bool {
     })
 }
 
-/// Where along a ramp its hole's closed end lies: the edge of the deck in some decks whole over
-/// its foot, if it has one, else its low end.
+/// The edge of a deck whole over the ramp's foot, if there is one, else its low end.
 fn closed_end(ramp: &ShipRamp, decks: &[&ShipPlatform]) -> f64 {
     let along = if ramp.axis == RampAxis::X { 0 } else { 1 };
     let across = 1 - along;
@@ -140,8 +131,7 @@ fn closed_end(ramp: &ShipRamp, decks: &[&ShipPlatform]) -> f64 {
     closed
 }
 
-/// The first point of each edge of a ramp's hole where her deck stands outside it and not
-/// inside it, and no railing runs nor wall stands: "x, z at height" each.
+/// Per edge, the first point with deck outside only and no rail or wall: "x, z at height".
 fn unrailed(ramp: &ShipRamp) -> Vec<String> {
     let mut found = Vec::new();
     let top = SimMath::max(ramp.start_height, ramp.end_height);
@@ -222,7 +212,7 @@ fn unrailed(ramp: &ShipRamp) -> Vec<String> {
     found
 }
 
-/// Godot's Vector2.lerp: each step of it rounded to a 32-bit float, as it works there.
+/// Godot's Vector2.lerp, each step rounded to a 32-bit float.
 fn lerp(a: Vec2, b: Vec2, weight: f64) -> Vec2 {
     let held = SimMath::round_to_single(weight);
     let single = SimMath::round_to_single;

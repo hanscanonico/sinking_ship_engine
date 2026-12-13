@@ -1,6 +1,4 @@
-//! TitanicForecastleHeadTests (from the Godot tests/unit/core/test_titanic_forecastle_head.gd):
-//! her forecastle head (#469) runs on to her stem along her side as Plate IV draws it, never
-//! past her shell, and her shell there is the plate's side.
+//! TitanicForecastleHeadTests, from the Godot test_titanic_forecastle_head.gd (#469).
 
 use std::sync::{Arc, OnceLock};
 
@@ -15,8 +13,7 @@ const HEAD: f64 = 4.9375;
 /// A body's step (data/rules/brawl.tres), how far off the deck its feet may stand.
 const STEP: f64 = 0.35;
 
-/// Plate IV's half breadths of her forecastle head at stations along her (x, half breadth), off
-/// her side's line (tools/titanic_plates/forecastle.py's SIDE). Godot keeps each as 32-bit floats.
+/// Plate IV's (x, half breadth) stations (titanic_plates/forecastle.py's SIDE), as 32-bit.
 fn plate() -> [Vec2; 5] {
     [
         Vec2::new(113.91, 8.16).held(),
@@ -62,8 +59,7 @@ fn stem() -> f64 {
     last.x + (last.length * 0.5)
 }
 
-/// Whether a body's feet at x, z stand on her forecastle head's deck, or on gear standing a
-/// step high on it, its footing that deck.
+/// Gear a step high on the deck counts as the deck.
 fn on_head(x: f64, z: f64) -> bool {
     let surfaces = &her().surfaces;
     let point = Vec3::new(x, HEAD, z).held();

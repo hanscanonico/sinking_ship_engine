@@ -1,6 +1,4 @@
-//! TitanicWaysTests.cs: FlushTopsTests (a wall's top flush with the deck over it, #558),
-//! TitanicStallLanesTests (lanes on the Titanic a bot stalled in, #501, #505) and
-//! TitanicWaysDownTests (ways down through the Titanic a body walks, #501).
+//! TitanicWaysTests.cs: flush tops (#558), stall lanes (#501, #505), ways down (#501).
 
 use crate::common;
 
@@ -30,7 +28,7 @@ fn limit_length(vector: Vec3, length: f64) -> Vec3 {
     vector.held()
 }
 
-/// A quarter metre from a point toward an aim, over the floor (C#'s FloorSteps.Toward).
+/// C#'s FloorSteps.Toward: a quarter metre toward an aim, over the floor.
 fn step_toward(at: Vec3, aim: Vec3) -> Vec3 {
     let flat = Vec2::new(aim.x - at.x, aim.z - at.z).held();
     (at + limit_length(Vec3::new(flat.x, 0.0, flat.y), 0.25)).held()
@@ -67,13 +65,12 @@ const DECK: f64 = 0.0;
 const LOWER: f64 = -2.6;
 const PASSAGE: f64 = -1.0;
 
-/// The awning over the deck, lower than a body is tall.
+/// Lower than a body is tall.
 const AWNING: f64 = 1.5;
 
-/// A floor at a height no float32 holds, which one rounds down (2.29999995), and a box on it.
+/// No float32 holds it: one rounds it down (2.29999995).
 const RAISED: f64 = 2.3;
 
-/// On the wall's bare top, by the passage; and on the deck beside it.
 fn on_the_wall() -> Vec3 {
     Vec3::new(0.0, DECK, 2.0)
 }
@@ -82,9 +79,7 @@ fn on_the_deck() -> Vec3 {
     Vec3::new(-0.5, DECK, 2.0)
 }
 
-/// Test data: a deck at 0 m under an awning, aft of z 1 only to port of the wall; a passage a
-/// metre lower to starboard aft; a lower deck under all; and the wall from the lower deck up to
-/// the deck, x −0.1 to 0.1, z −3 to 3.
+/// A deck under an awning, a passage a metre lower, a lower deck, a wall up to the deck.
 fn flush_layout() -> ShipLayout {
     ShipLayout {
         freeboard: 3.0,
@@ -178,9 +173,7 @@ fn a_box_stands_on_a_floor_a_float32_rounds_under() {
     );
 }
 
-/// A step's riser stands half under the edge of the floor it climbs to, its top flush with that
-/// floor: past the edge a body on it is over the floor below, which it stands on, not on the one
-/// above.
+/// Past the edge, a body on a riser flush with the floor above stands on the one below.
 #[test]
 fn a_steps_riser_top_past_the_floor_it_climbs_to_is_the_floor_below() {
     let layout = Arc::new(ShipLayout {
@@ -216,7 +209,6 @@ const B_DECK: f64 = 2.75;
 const D_AFT: f64 = -2.1875;
 const G_DECK: f64 = -11.0;
 
-/// B deck's open after end, starboard and port of her middle, walked along her after rail.
 fn past_the_ladder_feet() -> [Vec3; 3] {
     [
         Vec3::new(-90.0, B_DECK, 5.3).held(),
@@ -225,18 +217,15 @@ fn past_the_ladder_feet() -> [Vec3; 3] {
     ]
 }
 
-/// How far along her after rail the walk gets: past the ladder's foot, z ±6.06 … ±7.06.
+/// Past the ladder's foot, z ±6.06 … ±7.06.
 const BEYOND_THE_FOOT: f64 = 7.4;
 
-/// G deck: the passage aft of K, and the passage along the casing past its mouth.
 fn in_the_passage() -> Vec3 {
     Vec3::new(-43.0, G_DECK, -12.4).held()
 }
 
 const ALONG_THE_CASING: f64 = -9.5;
 
-/// D deck aft of P: the passage's lanes starboard and port of the trunk, from its after side, and
-/// how far forward past its forward side, x -122.47, the walk gets.
 fn abaft_the_trunk() -> [Vec3; 2] {
     [
         Vec3::new(-126.75, D_AFT, -0.99).held(),
@@ -246,7 +235,6 @@ fn abaft_the_trunk() -> [Vec3; 2] {
 
 const FORWARD_OF_THE_TRUNK: f64 = -122.3;
 
-/// C deck: by the doorway into the second-class entrance aft, and a target beyond it.
 fn by_the_doorway() -> Vec3 {
     Vec3::new(-90.4, 0.0, -7.93).held()
 }
@@ -255,11 +243,10 @@ fn past_the_doorway() -> Vec3 {
     Vec3::new(-89.0, 0.0, -7.375).held()
 }
 
-/// A body this thin touches only what a body walks into (test_bot_floor_way).
+/// Touches only what a body walks into (test_bot_floor_way).
 const FEET: f64 = 0.05;
 
-/// Where a body placed at a point on her, held dry and level, stands after walking along a move
-/// for so many seconds.
+/// Where a body stands after walking a move so many seconds, her held dry and level.
 fn walked(layout: &Arc<ShipLayout>, from: Vec3, move_: Vec2, seconds: f64) -> Vec3 {
     let mut sim = sims::sim(2, None, Some((**layout).clone()));
     sims::place(&mut sim, 0, from, 0.0);
@@ -343,14 +330,12 @@ fn a_bot_finds_its_way_round_past_a_doorway_a_body_just_fits() {
 
 // TitanicWaysDownTests
 
-/// D deck aft of bulkhead N, stepped up to her sheer there.
 const D_DECK_AFT: f64 = -2.9375;
 const E_DECK: f64 = -5.9375;
 const F_DECK: f64 = -8.5625;
 const DOUBLE_BOTTOM: f64 = -19.8125;
 
-/// A point in each lane of the after second-class stairway's well: D deck's flight down to E comes
-/// down to port, E deck's down to F to starboard, F deck's down to G to port.
+/// D's flight down to E comes down to port, E's to F to starboard, F's to G to port.
 fn d_flight() -> Vec2 {
     Vec2::new(-92.5, -1.8).held()
 }
@@ -363,8 +348,6 @@ fn f_flight() -> Vec2 {
     Vec2::new(-91.0, -1.8).held()
 }
 
-/// On D deck in the after second-class entrance, aft of the stairway's well, and on G deck in its
-/// entrance.
 fn on_d_deck() -> Vec3 {
     Vec3::new(-94.0, D_DECK_AFT, 0.15625)
 }
@@ -373,10 +356,9 @@ fn on_g_deck() -> Vec3 {
     Vec3::new(-89.0, G_DECK, -1.0)
 }
 
-/// How far off a flight's end a body stands on the deck there.
 const OFF_THE_END: f64 = 0.45;
 
-/// Her, her Surfaces and her walk graph (C#'s OneTimeSetUp).
+/// C#'s OneTimeSetUp.
 struct WaysDown {
     layout: Arc<ShipLayout>,
     surfaces: Shared<Surfaces>,
@@ -423,7 +405,6 @@ impl WaysDown {
         self.graph.borrow().zone_at(at, on)
     }
 
-    /// The portal along a ramp from its high end, or None.
     fn down(&self, ramp: i32) -> Option<Portal> {
         self.graph
             .borrow()
@@ -433,8 +414,7 @@ impl WaysDown {
             .cloned()
     }
 
-    /// Walks toward a leg from a point by the floor as a bot follows it, a quarter metre a look:
-    /// whether it comes within half a metre of the leg's entry.
+    /// As a bot follows it, a quarter metre a look: within half a metre of the leg's entry.
     fn walks_to(&self, leg: &Portal, from: Vec3) -> bool {
         let mut way = BotFloorWay::new(self.graph.clone(), rules(), 1);
         let mut at = from;
@@ -454,7 +434,6 @@ impl WaysDown {
     }
 }
 
-/// Where a body stands on the deck off a ramp's high end, or its low end.
 fn off(ramp: &ShipRamp, high: bool) -> Vec3 {
     let end = if (ramp.end_height > ramp.start_height) == high {
         1

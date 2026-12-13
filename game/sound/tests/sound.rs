@@ -1,5 +1,4 @@
-//! The match as heard, held to the Unity game's SoundTests and to what its MatchAudio,
-//! CuePlanner, SoundBank and MusicPlayer do.
+//! The match as heard, held to the Unity game's SoundTests, MatchAudio and CuePlanner.
 
 use std::path::PathBuf;
 
@@ -169,8 +168,7 @@ fn the_kit_carries_soundbanks_numbers() {
     assert_eq!(kit.ui.db, -10.0);
 }
 
-/// Every sound decodes (hound for WAV, lewton for Ogg Vorbis) — skipped for files that are
-/// still Git LFS pointers (a checkout without `git lfs pull`).
+/// Skips files still Git LFS pointers (a checkout without `git lfs pull`).
 #[test]
 fn every_sound_decodes() {
     let kit = kit();
@@ -537,7 +535,7 @@ fn a_cue_becomes_a_placed_or_in_head_voice() {
     };
     let v = player.voice(&kit, &soft).unwrap();
     assert!((v.level_db - (fall - 6.0206)).abs() <= kit.mix.level_give_db + 1e-3);
-    // The stings' far is raised to 1.5 × near, as Voice.Carry did — but they play in the head anyway.
+    // The stings' far is raised to 1.5 × near, as Voice.Carry did, though they play in the head.
     let sting = player
         .voice(
             &kit,
