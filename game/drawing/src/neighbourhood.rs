@@ -4,12 +4,10 @@ use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
-/// How long a slice of her is, along her.
+/// Metres along her.
 pub(crate) const SLICE: f64 = 2.0;
 
-/// Her layout sorted along her into slices Slice long, so what stands within reach of a room
-/// is found among the few in its slices, not a liner's thousands. One thread's: the layout it
-/// answers with is its own, filled afresh at each question (Near).
+/// One thread's: Near refills its own layout at each question.
 pub struct Neighbourhood {
     layout: Arc<ShipLayout>,
     aft: f64,
@@ -17,14 +15,11 @@ pub struct Neighbourhood {
     ramps: Vec<Vec<usize>>,
     blockers: Vec<Vec<usize>>,
     rooms: Vec<Vec<usize>>,
-    /// The layout Near answers with: its own, kept from one question to the next.
     near: ShipLayout,
-    /// What of hers each of its platforms, ramps, blockers and rooms is, by index in her
-    /// layout: Unity's answer held her own objects, compared by reference.
+    /// Indices in her layout: Unity's answer held her own objects, compared by reference.
     near_indices: NearIndices,
 }
 
-/// The indices in her layout of what the last Near found, in its order.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct NearIndices {
     pub platforms: Vec<usize>,
@@ -85,14 +80,11 @@ impl Neighbourhood {
         made
     }
 
-    /// A layout of what of hers stands within a reach of an area of her plan, in her own
-    /// order, her structure hers: the neighbourhood's own, emptied and filled afresh at the
-    /// next question, so read before the next is asked.
+    /// In her own order; refilled at the next question, so read it before asking again.
     pub fn near(&mut self, area: Rect2, reach: f64) -> &ShipLayout {
         self.near_with_indices(area, reach).0
     }
 
-    /// Near's layout, and the index in her layout of each thing it holds.
     pub(crate) fn near_with_indices(
         &mut self,
         area: Rect2,
@@ -174,7 +166,6 @@ fn sort(slices: &mut [Vec<usize>], index: usize, span: (usize, usize)) {
     }
 }
 
-/// Each index in the slices from one to another once, in order.
 fn found(slices: &[Vec<usize>], first: usize, last: usize) -> Vec<usize> {
     if last <= first {
         return slices[first].clone();

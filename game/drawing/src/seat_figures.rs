@@ -1,6 +1,4 @@
-//! The seats as people: one figure a seat, stood between two snapshots (`seat_place`), posed
-//! from its entry alone, dressed by its look, with a shove and bonuses drawn on it; and figures
-//! staged for the capture sweep. Each frame: `show`, then `charge` once posed, or `hide`.
+//! The seats as people. Each frame: `show`, then `charge` once posed, or `hide`.
 
 use crate::charge_look;
 use crate::figure_look::{self, FigureLook};
@@ -18,9 +16,7 @@ use sim::snapshot_field::{field, Snapshot};
 use sim::ticks::Ticks;
 use sim::vec3::Vec3 as SimVec3;
 
-/// A figure stood for a picture: where in ship space, facing where, in what move and how far
-/// through it; holding a charge so full (none under 0), going at a share of a charge's walk;
-/// wearing the bonuses of those kinds.
+/// A figure stood for a picture, in ship space.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Staged {
     pub feet: SimVec3,
@@ -28,7 +24,9 @@ pub struct Staged {
     pub figure_move: FigureMove,
     pub share: f32,
     pub look: i32,
+    /// None under 0.
     pub charge: f32,
+    /// A share of a charge's walk.
     pub moving: f32,
     pub bonuses: Vec<i32>,
 }
@@ -53,7 +51,6 @@ impl Staged {
         }
     }
 
-    /// The action its seat would be in: a charge held, else the shove's part its move draws.
     pub fn action(&self) -> PlayerAction {
         if self.charge >= 0.0 {
             PlayerAction::Charge
@@ -67,11 +64,10 @@ impl Staged {
     }
 }
 
-/// Where the client found a posed figure's parts, in its holder's space (a standing body's
-/// axes, `SeatCharge`): its fists and shoulders (sparks stream off them), its chest (lines run
-/// back past it), its hips and neck (bands hang between them), and the way it faces.
+/// In its holder's space (a standing body's axes, `SeatCharge`), as the client found them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PosedParts {
+    /// Fists and shoulders: sparks stream off them.
     pub points: Vec<Vec3>,
     pub chest: Option<Vec3>,
     pub hips: Vec3,
@@ -79,7 +75,6 @@ pub struct PosedParts {
     pub ahead: Vec3,
 }
 
-/// One seat's figure as it is drawn now.
 #[derive(Clone, Debug)]
 pub struct Person {
     pub look: FigureLook,
@@ -87,7 +82,7 @@ pub struct Person {
     pub charge: SeatCharge,
     pub shown: bool,
     sway: Sway,
-    /// The tick the last shove it was seen taking landed on; `i32::MIN` until it is seen.
+    /// The tick of the last shove seen landing; `i32::MIN` until one is seen.
     hit_at: i32,
     look_at: i32,
     action: PlayerAction,
@@ -117,25 +112,23 @@ impl Person {
         }
     }
 
-    /// Its bands, posed as the client found its parts: each a transform of
-    /// `seat_charge::band_mesh` in its holder's space.
+    /// Each a transform of `seat_charge::band_mesh` in its holder's space.
     pub fn bands(&self, parts: &PosedParts) -> Vec<Mat4> {
         self.charge
             .hang(parts.hips, parts.neck, parts.ahead, self.look.height)
     }
 }
 
-/// Where a figure stands: its feet at a place (in its piece's space or the world's), turned as
-/// it stands, crawling in a crawl space or not, the sea's face that far over a swimmer's feet.
 #[derive(Clone, Copy, Debug)]
 pub struct Footing {
+    /// In its piece's space or the world's.
     pub feet: Vec3,
     pub stands: Quat,
     pub crawling: bool,
+    /// The sea's face over a swimmer's feet.
     pub sea: f32,
 }
 
-/// Every seat's figure, and the staged ones.
 #[derive(Clone, Debug)]
 pub struct SeatFigures {
     clips: Vec<FigureClips>,
@@ -147,8 +140,7 @@ pub struct SeatFigures {
 }
 
 impl SeatFigures {
-    /// A figure for each of so many seats; `clips` holds each figure of
-    /// `figure_look::FIGURES`'s clips, in that order.
+    /// `clips` holds each of `figure_look::FIGURES`'s clips, in that order.
     pub fn new(clips: Vec<FigureClips>, seats: usize, rules: BrawlRules) -> SeatFigures {
         assert!(!clips.is_empty(), "no figure's clips");
         let people = (0..seats)
@@ -164,17 +156,15 @@ impl SeatFigures {
         }
     }
 
-    /// A seat's figure, as it was last drawn.
     pub fn seat(&self, seat: usize) -> &Person {
         &self.seats[seat]
     }
 
-    /// The staged figures, as last staged.
     pub fn staged(&self) -> &[Person] {
         &self.staged
     }
 
-    /// Draws a seat's figure, or not: one that is out, or the one looked out of, is not.
+    /// For a seat that is out, or the one looked out of.
     pub fn hide(&mut self, seat: usize) {
         let person = &mut self.seats[seat];
         person.shown = false;
@@ -184,8 +174,7 @@ impl SeatFigures {
         person.hit_at = i32::MIN;
     }
 
-    /// A seat's figure where `footing` has it, in the move its entry has; stood up in the world,
-    /// looking about by what is round it.
+    /// Stood up in the world, looking about by what is round it.
     pub fn show(
         &mut self,
         seat: usize,
@@ -204,7 +193,7 @@ impl SeatFigures {
         let speed = ((velocity.x * velocity.x) + (velocity.z * velocity.z)).sqrt() as f32;
         let mut figure_move = figure_moves::of(entry, speed as f64, crawling);
 
-        // A body that comes down on its feet gives at the knees for a moment before it stands or goes on.
+        // Come down on its feet, it gives at the knees a moment before it stands or goes on.
         let aloft = figure_move == FigureMove::Jump || figure_move == FigureMove::Fall;
         if self.aloft[seat] && !aloft && figure_move == FigureMove::Idle {
             self.landed[seat] = 0.0;
@@ -230,8 +219,7 @@ impl SeatFigures {
             .figure
             .show(feet, stands, figure_move, speed, sea, seconds);
 
-        // A body held in a hit-stop is drawn going as the knock it holds back will send it: its
-        // lean and its recoil start on the tick the shove lands.
+        // In a hit-stop, drawn going as the held knock will send it: the recoil starts on landing.
         let held = field(entry, "hitstop").as_i32() > 0;
         let going = crate::axes::point(if held {
             field(entry, "held_vel").as_vec3()
@@ -280,8 +268,7 @@ impl SeatFigures {
         frame
     }
 
-    /// The shove coming on a seat shown this frame, once its skeleton is posed: its hands'
-    /// glow, its sparks and lines (`SeatCharge`). Its bands are `Person::bands`.
+    /// Once its skeleton is posed; its bands are `Person::bands`.
     pub fn charge(&mut self, seat: usize, parts: &PosedParts) {
         let person = &mut self.seats[seat];
         person.charge.show(
@@ -297,9 +284,7 @@ impl SeatFigures {
         );
     }
 
-    /// Stands figures for a picture at places of hers, each a still of a move, in her ship space
-    /// (none clears the stage); `within` says whether a point of hers is inside her. Each figure's
-    /// frame, and whether it stands inside.
+    /// None clears the stage; each figure's frame, and whether it stands inside her.
     pub fn stage(
         &mut self,
         staged: &[Staged],
@@ -347,7 +332,6 @@ impl SeatFigures {
         frames
     }
 
-    /// The shove coming on a staged figure, once its skeleton is posed.
     pub fn charge_staged(&mut self, at: usize, parts: &PosedParts) {
         let person = &mut self.staged[at];
         person.charge.show(
@@ -364,7 +348,7 @@ impl SeatFigures {
     }
 }
 
-/// A look by its seat: any seat a round on is the same person.
+/// Any seat a round on is the same person.
 fn figure_look_index(look: i32) -> i32 {
     look.rem_euclid(figure_look::ROUND)
 }
@@ -445,7 +429,6 @@ mod tests {
     fn on_her_heeled_deck_a_figure_stands_up_in_the_world() {
         let mut figures = SeatFigures::new(vec![clips(); 7], 1, rules());
         let seat = PlayerState::new(0);
-        // She lies 25° over: the world's up, in her space, 25° off her deck's.
         let up = Quat::from_rotation_x(25f32.to_radians()) * Vec3::Y;
         let around = Around {
             up,
@@ -491,13 +474,12 @@ mod tests {
                 1.0 / 60.0,
             )
         };
-        // Shown first with a shove taken before: nothing thrown.
+        // A shove taken before it was first shown throws nothing.
         for _ in 0..6 {
             let frame = show(&mut figures, &seat);
             assert_eq!(frame.bend.spine, Quat::IDENTITY);
         }
 
-        // A shove lands, held in its hit-stop: thrown the way the knock it holds back goes.
         seat.last_hit_at = 90;
         seat.hitstop = 3;
         seat.held_vel = sim::vec3::Vec3::new(-8.0, 0.0, 0.0);

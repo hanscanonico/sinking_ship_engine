@@ -1,6 +1,4 @@
-//! Her machinery and her funnel as she sinks: steam out of a machinery room's skylights as it
-//! floods, soot from her funnel as she plunges, steam where it meets the sea, a puff as a
-//! boiler's fire goes out. Presentation only; `SinkingFx::new` takes a boxed one.
+//! Steam and soot from her machinery and funnel as she sinks. Presentation only.
 
 use crate::cover;
 use crate::furnace_fires::Fire;
@@ -24,50 +22,42 @@ use sim::vec3::Vec3;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-/// Steam from a machinery room: as the sea first reaches its floor, and as it drowns the
-/// machine, in seconds at full.
+/// Seconds at full: as the sea first reaches a room's floor, and as it drowns the machine.
 pub(crate) const STEAM_FIRST: f64 = 4.0;
 pub(crate) const STEAM_DROWNED: f64 = 6.0;
 
-/// The funnel belches as its top comes down to this height over the sea, in metres.
+/// Metres over the sea of the funnel's top when it belches.
 pub(crate) const FUNNEL_DIP: f64 = 6.0;
 
-/// How many vents a machinery room breathes through, at most.
 pub(crate) const VENTS: usize = 2;
 
-/// The puff of steam out of a boiler front as its fire goes out: for how many seconds, how hard.
+/// Seconds of steam as a boiler's fire goes out.
 pub const FIRE_OUT: f64 = 2.5;
 pub(crate) const FIRE_OUT_STRENGTH: f64 = 0.5;
 
-/// Where a machinery room's machine is taken to stand to when no box of her data stands in it,
-/// over its floor, in metres.
+/// Metres over the floor, where no box of her data stands in the room.
 pub(crate) const MACHINE_HEIGHT: f64 = 1.5;
 
 pub struct MachineryPlanner {
     schedule: Arc<SinkSchedule>,
 
-    /// Her funnel's top, the last of them, ship space; and the fitting it is, to know when it
-    /// falls. None for none.
+    /// The last funnel's top, ship space.
     funnel: Option<Vec3>,
     funnel_fitting: Option<ShipFitting>,
 
-    /// The machinery rooms' floor corners then machine tops, five points a room, read wet
-    /// together.
+    /// Four floor corners then the machine's top, a room.
     points: Option<StillPoints>,
 
-    /// Per machinery room, the x along her of its middle; and per piece of her, the same points
-    /// read under its own cells (a piece's pose numbers its cells its own way).
+    /// A piece's pose numbers its cells its own way, so each piece reads its own points.
     middles: Vec<f64>,
     pieces: BTreeMap<i32, StillPoints>,
 
-    /// Per machinery room, the vents its steam comes up through, ship space.
     vents: Vec<Vec<Vec3>>,
 
-    /// What each point read under the pose at `tick`; -1 before any.
+    /// Under the pose at `tick`; -1 before any.
     wet: Vec<u8>,
     tick: i32,
 
-    /// Her boiler fronts' fires, whose going out steams.
     fires: Vec<Fire>,
 }
 
@@ -169,12 +159,10 @@ impl MachineryPlanner {
         }
     }
 
-    /// How many boiler fronts' fires she has.
     pub fn fires(&self) -> usize {
         self.fires.len()
     }
 
-    /// How many machinery rooms she has, and the vents of one.
     pub fn rooms(&self) -> usize {
         self.vents.len()
     }
@@ -183,25 +171,21 @@ impl MachineryPlanner {
         &self.vents[room]
     }
 
-    /// Her funnel's top, ship space; None where she has none.
     pub fn funnel(&self) -> Option<Vec3> {
         self.funnel
     }
 
-    /// The funnel whose machinery steams and which coughs as it is torn loose (FailurePlanner
-    /// leaves it be then); None for none.
+    /// It coughs as it is torn loose, so FailurePlanner leaves it be then.
     pub fn funnel_fitting(&self) -> Option<&ShipFitting> {
         self.funnel_fitting.as_ref()
     }
 
-    /// Whether a fitting is her funnel's.
     fn is_funnel(&self, fitting: &ShipFitting) -> bool {
         self.funnel_fitting
             .as_ref()
             .is_some_and(|funnel| funnel.kind == fitting.kind && funnel.name == fitting.name)
     }
 
-    /// The cues of the step from one tick to another, whose events that step raised.
     pub fn plan(&mut self, from_tick: i32, tick: i32, events: &[SimEvent], cues: &mut Vec<FxCue>) {
         let now = self.schedule.pose_at(tick);
         let then = self.schedule.pose_at(from_tick);
@@ -230,8 +214,6 @@ impl MachineryPlanner {
         }
     }
 
-    /// Whether her funnel stands under a pose at a tick: she has one, and it has not begun to
-    /// fall.
     pub fn standing(&self, pose: &ShipPose, tick: i32) -> bool {
         if self.funnel.is_none() {
             return false;
@@ -288,8 +270,7 @@ impl MachineryPlanner {
         self.tick = tick;
     }
 
-    /// What each point reads under a pose: once she has parted, each room's as the piece its
-    /// middle lies on stands.
+    /// Once she has parted, each room's as the piece its middle lies on stands.
     fn read(&mut self, pose: &Arc<ShipPose>) -> Vec<u8> {
         let points = self.points.as_mut().expect("her machinery's points");
         if whole(pose) {
@@ -316,7 +297,6 @@ impl MachineryPlanner {
         wet
     }
 
-    /// A puff of steam out of each boiler front whose fire the water has put out in the step.
     fn fires_out(
         &self,
         then: &Arc<ShipPose>,
@@ -337,7 +317,6 @@ impl MachineryPlanner {
         }
     }
 
-    /// The funnel belches as its top comes down near the sea, and hisses as it goes under.
     fn funnel_going(
         &self,
         then: &Arc<ShipPose>,
@@ -395,8 +374,7 @@ fn steam(vents: &[Vec3], seconds: f64, strength: f64, tick: i32, cues: &mut Vec<
     }
 }
 
-/// The top of the machine standing in a room: the tallest box of her data standing on its floor
-/// inside it, or MACHINE_HEIGHT over its floor.
+/// The tallest box of her data on the room's floor, else MACHINE_HEIGHT over it.
 fn machine(layout: &ShipLayout, room: &ShipRoom) -> Vec3 {
     let middle = room.area.get_center();
     let mut machine = Vec3::new(middle.x, room.floor_height + MACHINE_HEIGHT, middle.y);
@@ -426,7 +404,7 @@ fn machine(layout: &ShipLayout, room: &ShipRoom) -> Vec3 {
     machine
 }
 
-/// The highest deck standing over a point of her plane above a height: NaN for none.
+/// NaN for none.
 fn deck_over(layout: &ShipLayout, at: Vec2, above: f64) -> f64 {
     let mut deck = f64::NAN;
     for platform in &layout.platforms {

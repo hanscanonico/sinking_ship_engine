@@ -1,6 +1,4 @@
-//! Whether she is still in one piece at a pose. A hull that will break keeps a pose per piece
-//! all match long, so ask which pieces she stands in at the tick (`ShipPose::standing`), never
-//! whether she has pieces.
+//! A breaking hull keeps a pose per piece all match: ask `ShipPose::standing`, not for pieces.
 
 use sim::ship_pose::ShipPose;
 

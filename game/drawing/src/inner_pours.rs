@@ -1,6 +1,4 @@
-//! The water pouring through her openings as drawn, from `PourPlan` and `PocketPlan`: falling
-//! sheets, froth where they land, bursts of air, bubbles over leaking pockets, the sea's light
-//! in the eye's pocket. Each frame's `Pours` is placed unit meshes, transparent, no depth write.
+//! The water pouring through her openings as drawn: transparent unit meshes, no depth write.
 
 use crate::maths::GRAVITY_F64 as GRAVITY;
 use crate::pocket_plan::{self, Bubbles, PocketPlan};
@@ -11,32 +9,26 @@ use sim::ship_pose::ShipPose;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// How many bursts of air break the water at once at most, and how long one takes, in seconds.
 pub(crate) const BURSTS: usize = 4;
 pub(crate) const BURST_SECONDS: f32 = 2.2;
-/// How many rows a fall is cut into down its fall, so it can arc.
+/// Down its fall, so it can arc.
 pub const ROWS: usize = 10;
-/// How far a fall's bounds reach round it.
 pub const REACH: f32 = 6.0;
-/// The sea's light in a pocket: its colour (linear RGB) and lumens.
+/// Linear RGB.
 pub const POCKET_COLOUR: [f32; 3] = [0.42, 0.78, 0.82];
 pub const POCKET_LUMENS: f32 = 160.0;
 
-/// Which unit mesh a placed sheet is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
-    /// `fall()`: upright in its x and y, its top edge v 0, facing -z.
     Fall,
-    /// `froth()`: flat in its x and z, facing up.
     Patch,
 }
 
-/// One sheet placed this frame, in her ship space: its unit mesh, where and how it is turned
-/// (its local x, y, z as `right`, `up`, `forward`) and scaled, and what its material is told.
+/// In her ship space; local x, y, z as `right`, `up`, `forward`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placed {
     pub shape: Shape,
-    /// The opening it pours from, or -1 for a burst or a pocket's bubbles.
+    /// -1 for a burst or a pocket's bubbles.
     pub opening: i32,
     pub at: Vec3,
     pub right: Vec3,
@@ -49,16 +41,15 @@ pub struct Placed {
     pub strength: f32,
     /// A fall's arc out along its local z; a round jet's crossing along x.
     pub thrown: Vec3,
-    /// A burst's age, 0…1; -1 for none.
+    /// 0…1; -1 for none.
     pub burst: f32,
     /// Fragments outside it are discarded.
     pub room: Aabb,
-    /// Drawn in the open air, not on `LAYER_INSIDE`.
+    /// Not on `LAYER_INSIDE`.
     pub outdoor: bool,
 }
 
-/// A frame's pours: the sheets placed, and where each pour bringing a known flow lands on her
-/// water, for its spread (`WaterFlow`, ADR 0055).
+/// Landings feed the water's spread (`WaterFlow`, ADR 0055).
 #[derive(Clone, Debug, Default)]
 pub struct Pours {
     pub placed: Vec<Placed>,
@@ -96,18 +87,15 @@ impl InnerPours {
         &self.plan
     }
 
-    /// The frame last shown.
     pub fn pours(&self) -> &Pours {
         &self.frame
     }
 
-    /// Whether an opening poured in the frame last shown.
     pub fn pouring(&self, index: usize) -> bool {
         self.pouring[index]
     }
 
-    /// Draws her pours a share of the way between two poses: the cells' water at the world
-    /// heights levels has, on the ship as drawn, a frame's seconds on from the last.
+    /// Levels are the cells' water at world heights.
     pub fn show(
         &mut self,
         levels: &[f64],
@@ -161,8 +149,6 @@ impl InnerPours {
         &self.frame
     }
 
-    /// Ages the bursts of air on the water by a frame, each gone once broken, and keeps each on
-    /// its water.
     fn age(&mut self, levels: &[f64], up: Vec3, rise: f64, seconds: f32) {
         for slot in self.bursts.iter_mut() {
             let Some((blown, age)) = slot.as_mut() else {
@@ -193,29 +179,27 @@ impl InnerPours {
         }
     }
 
-    /// The light cast up into the pocket a point of hers is in, as last shown (`PocketPlan::lit`):
-    /// where it hangs and how far it reaches; none anywhere else.
+    /// Where the sea's light hangs in the eye's pocket and how far it reaches (`PocketPlan::lit`).
     pub fn light_pocket(&self, eye: Vec3) -> Option<(Vec3, f64)> {
         let pockets = self.pockets.as_ref()?;
         let (pose, levels, up, rise) = self.drawn.as_ref()?;
         pockets.lit(pose, levels, *up, *rise, eye)
     }
 
-    /// Forgets the bursts going: a replay sought.
+    /// For a replay sought.
     pub fn clear(&mut self) {
         self.bursts = [None; BURSTS];
     }
 }
 
-/// How fast water that has fallen so far comes down, in m/s, at the least `LANDS_LEAST`.
+/// m/s.
 pub fn falling_speed(fall: f64) -> f64 {
     (2.0 * GRAVITY * fall.max(0.0)).sqrt().max(LANDS_LEAST)
 }
 
-/// The slowest a pour comes down where it lands, in m/s.
+/// m/s.
 pub(crate) const LANDS_LEAST: f64 = 0.5;
 
-/// Hangs opening index's pour, its crossing and its landing as the sheet has them.
 fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
     if sheet.flow > 0.0 && sheet.lands_in != SEA {
         frame.landings.push(Landing {
@@ -300,8 +284,6 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
     });
 }
 
-/// A patch laid flat on the water (its up the world's), so wide each way: a burst's or a
-/// pocket's bubbles, no opening's.
 fn flat(
     at: Vec3,
     up: Vec3,
@@ -339,8 +321,7 @@ fn flat(
     }
 }
 
-/// The local x of a turn whose z looks along `forward` with its y as near `up` as may be
-/// (Unity's `LookRotation`), as a proper turn in the sim's right-handed axes: up × forward.
+/// Unity's `LookRotation` x, in the sim's right-handed axes: up × forward.
 fn lookat_right(forward: Vec3, up: Vec3) -> Vec3 {
     let right = up.cross(forward);
     if right.length_squared() > 1e-12 {
@@ -350,8 +331,7 @@ fn lookat_right(forward: Vec3, up: Vec3) -> Vec3 {
     }
 }
 
-/// A pour's sheet: a unit square upright in its x and y, its top edge v 0, cut into `ROWS` down
-/// its fall so it can arc; its corners (x, y, z), uvs and triangles, facing -z.
+/// A unit square upright in x and y, its top edge v 0, facing -z.
 pub fn fall() -> (Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<u32>) {
     let mut corners = Vec::with_capacity((ROWS + 1) * 2);
     let mut uv = Vec::with_capacity(corners.capacity());
@@ -380,12 +360,10 @@ pub fn fall() -> (Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<u32>) {
     (corners, uv, triangles)
 }
 
-/// How many pieces each way a patch of froth is cut into, so the spread its corners carry
-/// (ADR 0055) is drawn round and not as a square's: odd, so no corner lies at its middle.
+/// So the spread (ADR 0055) draws round; odd, so no corner lies at the middle.
 pub const FROTH_PIECES: usize = 5;
 
-/// A patch of froth cut `FROTH_PIECES` each way: a unit square flat in its x and z, facing up,
-/// its uv 0…1 across it; its corners, uvs and triangles.
+/// A unit square flat in x and z, facing up.
 pub fn froth() -> (Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<u32>) {
     let side = FROTH_PIECES + 1;
     let mut corners = Vec::with_capacity(side * side);

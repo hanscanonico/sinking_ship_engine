@@ -1,6 +1,4 @@
-//! What her machinery spaces hold: each machinery box on an engine room's floor is an engine,
-//! condenser, pump or dynamo by its size and shape, with boilers set in its forward bulkhead; a
-//! liner's boiler room's boxes are double-ended Scotch boilers, a turbine room's largest a turbine.
+//! A liner's boiler room's boxes are double-ended Scotch boilers, a turbine room's largest one.
 
 use crate::room_furniture;
 use crate::room_kind::RoomKind;
@@ -25,29 +23,27 @@ pub enum Piece {
 /// A box taller than this on a room's floor is machinery (ShipSpace.FURNITURE_HEIGHT).
 pub const FURNITURE_HEIGHT: f64 = 1.2;
 
-/// An engine: at least this long, and this broad, else smaller machinery.
+/// Shorter or narrower is smaller machinery.
 pub(crate) const ENGINE_LENGTH: f64 = 2.0;
 pub(crate) const ENGINE_BREADTH: f64 = 1.4;
 
-/// A box of smaller machinery this many times as long as it is broad, or more, is a condenser.
+/// Smaller machinery this many times as long as broad, or more, is a condenser.
 pub(crate) const CONDENSER_SHAPE: f64 = 2.5;
 
 /// A boiler's end is fired where the aisle before it is wider than this.
 pub(crate) const AISLE_LEAST: f64 = 1.0;
 
-/// The boiler fronts set in a bulkhead, their radii, largest first (EngineRoom.BOILER_FRONTS).
+/// Radii, largest first (EngineRoom.BOILER_FRONTS).
 pub const FRONTS: [f64; 4] = [1.0, 0.85, 0.65, 0.5];
 
-/// Boilers stand along a bulkhead this far apart at least past their breadth, and keep this
-/// clear of its ends.
+/// Apart past their breadth at least; BOILER_ENDS clear of the bulkhead's ends.
 pub(crate) const BOILER_GAP: f64 = 0.6;
 pub(crate) const BOILER_ENDS: f64 = 0.2;
 
-/// How deep a deck and its beams are under its height, over a boiler set in a bulkhead.
+/// A deck and its beams under its height, over a boiler set in a bulkhead.
 pub const BEAMS: f64 = 0.2;
 
-/// A machinery box (its index among her blockers), the room it stands in, and what it is; a
-/// boiler's ends that are fired (ways of her plan).
+/// `fired`: a boiler's fired ends, as ways of her plan.
 #[derive(Clone, Debug)]
 pub struct Found<'a> {
     pub blocker: &'a ShipBlocker,
@@ -57,8 +53,7 @@ pub struct Found<'a> {
     pub fired: Vec<Vec2>,
 }
 
-/// A boiler set in a bulkhead: the side it is set in (its index among the space's sides), how
-/// far along it its middle stands, and its front's radius.
+/// `side` indexes the space's sides; `along` is its middle's place along it.
 #[derive(Clone, Debug)]
 pub struct SetIn {
     pub side: usize,
@@ -66,7 +61,6 @@ pub struct SetIn {
     pub radius: f64,
 }
 
-/// A machinery space of hers and what is in it.
 #[derive(Clone, Debug)]
 pub struct Space<'a> {
     pub room: &'a ShipRoom,
@@ -77,7 +71,6 @@ pub struct Space<'a> {
     pub sides: Vec<Side>,
 }
 
-/// Every machinery space of a layout, in her rooms' order, with what is in it.
 pub fn of<'a>(layout: &'a ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Space<'a>> {
     let mut spaces = Vec::new();
     let kinds = crate::room_kinds::of(layout, None);
@@ -148,7 +141,7 @@ pub fn of<'a>(layout: &'a ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -
     spaces
 }
 
-/// The boxes drawn as her machinery, by index: what ShipDrawing leaves to these models.
+/// Blocker indices ShipDrawing leaves to these models.
 pub fn drawn(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<usize> {
     of(layout, indoors)
         .iter()
@@ -156,7 +149,6 @@ pub fn drawn(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Ve
         .collect()
 }
 
-/// What smaller or larger machinery a box is, by its shape.
 pub fn piece_of(machine: &ShipBlocker) -> Piece {
     let size = machine.area.size;
     let longer = size.x.max(size.y);
@@ -171,8 +163,7 @@ pub fn piece_of(machine: &ShipBlocker) -> Piece {
     }
 }
 
-/// Whether a box is the size of another, each way within a tenth: a twin engine of the room's
-/// largest machine.
+/// Each way within a tenth: a twin engine of the room's largest machine.
 pub fn alike(machine: &ShipBlocker, other: &ShipBlocker) -> bool {
     let a = machine.area.size;
     let b = other.area.size;
@@ -184,14 +175,13 @@ pub fn alike(machine: &ShipBlocker, other: &ShipBlocker) -> bool {
         && ((machine.top - machine.bottom) - tall).abs() <= 0.1 * tall
 }
 
-/// How many cylinders' bays an engine is drawn in along its length: as near square each as
-/// they come.
+/// Cylinders' bays along its length, each as near square as they come.
 pub(crate) fn bays(machine: &ShipBlocker) -> i32 {
     let size = machine.area.size;
     ((size.x.max(size.y) / size.x.min(size.y)).round() as i32).max(1)
 }
 
-/// The largest boiler front no larger than a radius, or NaN where even the least is.
+/// NaN where even the least front is too large.
 pub(crate) fn front_for(room_for: f64) -> f64 {
     FRONTS
         .iter()
@@ -200,8 +190,7 @@ pub(crate) fn front_for(room_for: f64) -> f64 {
         .unwrap_or(f64::NAN)
 }
 
-/// The height of the lowest deck over a point of her plan, over a floor, a gallery's among them
-/// (ShipSpace.ceiling); NaN under the sky.
+/// ShipSpace.ceiling, a gallery's floor among the decks; NaN under the sky.
 pub fn deckhead(layout: &ShipLayout, point: Vec2, floor: f64) -> f64 {
     let mut lowest = f64::NAN;
     for platform in &layout.platforms {
@@ -233,8 +222,7 @@ fn machines_in(layout: &ShipLayout, room: &ShipRoom, taken: &mut [bool]) -> Vec<
     found
 }
 
-/// A boiler's fired ends: along her, each with an aisle wider than AISLE_LEAST before it to the
-/// room's side or the next machine.
+/// Each end with an aisle wider than AISLE_LEAST before it, to the room's side or next machine.
 fn fire(layout: &ShipLayout, boiler: &mut Found, room: &ShipRoom, machines: &[usize]) {
     let area = boiler.blocker.area;
     let along_x = area.size.x >= area.size.y;
@@ -277,8 +265,7 @@ fn fire(layout: &ShipLayout, boiler: &mut Found, room: &ShipRoom, machines: &[us
     }
 }
 
-/// The boilers set in a room's forward bulkhead (EngineRoom.boilers): only where machinery
-/// stands in it.
+/// In the forward bulkhead (EngineRoom.boilers), only where machinery stands in the room.
 fn set_in_bulkhead(layout: &ShipLayout, space: &mut Space, machines: &[usize]) {
     if machines.is_empty() {
         return;

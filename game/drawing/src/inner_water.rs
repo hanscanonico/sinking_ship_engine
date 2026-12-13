@@ -1,6 +1,4 @@
-//! The water inside her, from the sim alone: per cell one sheet level with the world at the
-//! pose's height, cut to the cell's box and her shell, spreading only as far as its fronts have
-//! run, sloshing as she turns, carrying the flow in its tangents (ADR 0055); `LAYER_NO_SEA`.
+//! Per cell one level sheet, cut to her shell, spread as far as its fronts ran (ADR 0055).
 
 use crate::axes::point_of;
 use crate::cell_slosh::CellSlosh;
@@ -17,40 +15,32 @@ use sim::vec3::Vec3;
 use sim::vec4::Vec4;
 use std::sync::Arc;
 
-/// How long a strip of a cell's sheet is, along her.
+/// Strip lengths along her, in metres: a still cell's and a spreading one's.
 pub const STEP: f64 = 0.5;
-/// How long a strip of a spreading cell's sheet is, along her.
 pub const FINE: f64 = 0.125;
-/// How near along her a sheet's end is found to where its water meets the floor or ceiling.
 pub(crate) const WATERLINE: f64 = 0.005;
-/// How far inside her shell a sheet stops.
 pub(crate) const INSET: f64 = 0.03;
-/// A cell with no more water than this over the lowest of its floor is in the shallow paint.
+/// Metres over the lowest of its floor.
 pub(crate) const SHALLOW: f64 = 0.4;
-/// How wide the lip of white water at a spreading front is, and how far over its water it lies.
+/// White water at a spreading front: its width and its lift over the water.
 pub const LIP: f64 = 0.3;
 pub(crate) const LIP_LIFT: f64 = 0.004;
-/// The least a spreading cell's water stands over the corner of its floor that lies lowest.
 pub const CLEAR: f64 = 0.008;
-/// The paints of the sheets, in order: shallow, deep, a front's lip, under a pocket.
+/// Shallow, deep, a front's lip, under a pocket.
 pub const PAINTS: usize = 4;
 pub const LIP_PAINT: usize = 2;
 pub(crate) const POCKET_PAINT: usize = 3;
-/// How near the eye a cell's water is drawn again every frame; one further off is drawn again
-/// one frame in `EVERY`, in turn with the rest, and kept as it was drawn between.
+/// Water further than `NEAR` from the eye is redrawn one frame in `EVERY`, kept between.
 pub const NEAR: f64 = 30.0;
 pub const EVERY: usize = 6;
-/// The longest edge of a piece of a flowing cell's sheet, in metres: its flow is read at each
-/// corner and drawn straight between.
+/// Metres: flow is read at each corner and drawn straight between.
 pub(crate) const FLOW_STEP: f64 = 0.5;
-/// A flow slower than this, in m/s, is drawn as none.
+/// m/s.
 pub(crate) const FLOW_LEAST: f64 = 1e-3;
-/// A cell's flow grid is made afresh one build in `FLOW_EVERY`, in turn with the rest, and kept
-/// between: its flow changes as slowly as her water's levels do.
+/// Flow changes as slowly as her levels do, so its grid is remade one build in this.
 pub(crate) const FLOW_EVERY: usize = 8;
 
-/// The moment her water's fronts are drawn at: `alpha` on from her pose before to her pose now
-/// (none: no fronts).
+/// `alpha` from her pose then to now; no pose, no fronts.
 #[derive(Clone, Copy)]
 pub struct Fronts<'a> {
     pub now: Option<&'a ShipPose>,
@@ -74,11 +64,10 @@ pub struct InnerWater {
     behind: Vec<f64>,
     before: Vec<f64>,
     after: Vec<f64>,
-    /// Her shell as it is drawn, which her water is held inside of too.
+    /// Her shell as drawn, which her water keeps inside too.
     shell: Option<Arc<HullShape>>,
-    /// How her water flows, if it is told; per cell, its flow grid as last made (none: still)
-    /// and whether one has been; and whether the cell being drawn flows.
     flow: Option<WaterFlow>,
+    /// Per cell, as last made; none: still.
     grids: Vec<Option<FlowGrid>>,
     gridded: Vec<bool>,
     flowing: bool,
@@ -113,25 +102,21 @@ impl InnerWater {
         }
     }
 
-    /// Its water flowing as `flow` has it (ADR 0055).
     pub fn with_flow(mut self, flow: WaterFlow) -> InnerWater {
         self.flow = Some(flow);
         self
     }
 
-    /// How its water flows, to be set under each frame's pose before `show`.
+    /// Set under each frame's pose before `show`.
     pub fn flow_mut(&mut self) -> Option<&mut WaterFlow> {
         self.flow.as_mut()
     }
 
-    /// Her water as last shown.
     pub fn mesh(&self) -> &MeshBuilder {
         &self.all
     }
 
-    /// Draws every cell's water at its world height on the ship as drawn (`up` in her ship space,
-    /// `rise` her origin's height), its fronts as `fronts` has them. Seconds NaN: level. A cell
-    /// further than `NEAR` from the eye is redrawn one frame in `EVERY`.
+    /// `up` in her ship space, `rise` her origin's height; seconds NaN: no slosh.
     pub fn show(
         &mut self,
         levels: &[f64],
@@ -211,8 +196,7 @@ impl InnerWater {
         &self.all
     }
 
-    /// Writes into each corner of a cell's sheet the flow there (ADR 0055): its way across her
-    /// in the tangent, its speed in `w`; none where the cell's water is still.
+    /// The flow at each corner (ADR 0055): its way in the tangent, its speed in `w`.
     fn carry(&mut self, builder: &mut MeshBuilder, cell: usize) {
         let still = |tangent: Tangent| {
             if tangent.truncate().length_squared() > 1e-12 {
@@ -242,7 +226,6 @@ impl InnerWater {
         });
     }
 
-    /// How many pieces a flowing cell's face this wide is cut into across: one where it is still.
     fn pieces(&self, wide: f64) -> usize {
         if self.flowing {
             ((wide / FLOW_STEP).ceil() as usize).max(1)
@@ -251,7 +234,6 @@ impl InnerWater {
         }
     }
 
-    /// Whether a cell's box lies further than `NEAR` from a point of her ship space.
     fn far(&self, cell: usize, eye: Vec3) -> bool {
         let aabb = self.cells.box_of(cell as i32);
         let end = aabb.end();
@@ -261,8 +243,6 @@ impl InnerWater {
         x * x + y * y + z * z > NEAR * NEAR
     }
 
-    /// One cell's sheet: strips along her, each from where the water meets one side of the cell
-    /// to the other.
     fn sheet(&self, builder: &mut MeshBuilder, cell: usize, level: f64, up: Vec3, pocket: bool) {
         let aabb = self.cells.box_of(cell as i32);
         if level <= lowest(aabb, aabb.position.y + CellMap::DRY, up)
@@ -316,7 +296,7 @@ impl InnerWater {
             if joined {
                 join((before_port, before_starboard), now);
             } else if strip > 0 {
-                // And begins between them: drawn from where it does.
+                // Its water begins between them: drawn from where it does.
                 if let Some((end, span)) = self.waterline(aabb, level, up, bow, before_bow) {
                     join(ends(end, span), now);
                 }
@@ -328,9 +308,7 @@ impl InnerWater {
         }
     }
 
-    /// The station nearest `dry` (where the cell's water spans nothing) at which it still spans
-    /// something, looked for from `wet` (where it does), and its span there; none within
-    /// `WATERLINE` of `wet`.
+    /// Bisects from `wet` toward `dry` for the last station still wet; none within `WATERLINE`.
     fn waterline(
         &self,
         aabb: Aabb,
@@ -355,8 +333,6 @@ impl InnerWater {
         found.filter(|_| (wet - start).abs() > WATERLINE)
     }
 
-    /// A spreading cell's sheet, only where its fronts have run, never closer than `CLEAR` over
-    /// the lowest of its floor, and over its edge a front's lip.
     fn masked(
         &mut self,
         builder: &mut MeshBuilder,
@@ -376,9 +352,7 @@ impl InnerWater {
         self.layer(builder, aabb, level, up, LIP_PAINT, LIP);
     }
 
-    /// One layer of a spreading cell's sheet, the water (lip 0) or its fronts' lip (`LIP_LIFT`
-    /// over it): strips along her, joined to the station before where both have as many spans,
-    /// squared off at the strip's middle where they part or join.
+    /// Where spans part or join between stations, the strip is squared off at its middle.
     fn layer(
         &mut self,
         builder: &mut MeshBuilder,
@@ -437,9 +411,7 @@ impl InnerWater {
         self.middle = middle_spans;
     }
 
-    /// The spans across her at a station that are wet and inside one of the cell's fronts (with
-    /// a lip, only the last of that width before a front's edge), as pairs (port, starboard)
-    /// into spans: how many.
+    /// Wet spans inside the fronts (with a lip, only its last width), as (port, starboard) pairs.
     fn cut(
         &mut self,
         aabb: Aabb,
@@ -468,8 +440,6 @@ impl InnerWater {
         count
     }
 
-    /// The fronts' spans at a station, each held back by so much, cut to the wet span between
-    /// port and starboard.
     fn within(
         &mut self,
         bow: f64,
@@ -492,9 +462,7 @@ impl InnerWater {
         spans.len() / 2
     }
 
-    /// Where across her a cell's water spans at a station along her, between floor, ceiling and
-    /// shell: (port, starboard, rest, slope), its local height being rest + slope·z; none where
-    /// it spans nothing.
+    /// (port, starboard, rest, slope), its height being rest + slope·z.
     fn across(&self, aabb: Aabb, level: f64, up: Vec3, bow: f64) -> Option<(f64, f64, f64, f64)> {
         let floor = aabb.position.y + CellMap::DRY;
         let ceiling = aabb.end().y;
@@ -524,7 +492,7 @@ impl InnerWater {
             starboard = starboard.min(shell_starboard - INSET);
         }
 
-        // Inside her shell as drawn too, which brings her ends in onto a ship's lines.
+        // Her shell as drawn brings her ends in onto a ship's lines.
         if let Some(shell) = &self.shell {
             let keel = shell.keel(bow);
             if !keel.is_nan() && height < keel {
@@ -546,8 +514,7 @@ impl InnerWater {
     }
 }
 
-/// A quad of a cell's water on its level, from one station's span across her (bow, port,
-/// starboard) to another's, cut into so many pieces across.
+/// `from` and `to`: (bow, port, starboard).
 fn strip_quad(
     builder: &mut MeshBuilder,
     paint: usize,
@@ -571,9 +538,7 @@ fn strip_quad(
     );
 }
 
-/// A flat quad (its corners in order round it, the first two one station's span across her
-/// and the last two the next's, ending where it began) cut into so many pieces across her, each
-/// a quad of its own.
+/// Corners in order round it: `a b` one station's span, `c d` the next's.
 fn cut(
     builder: &mut MeshBuilder,
     paint: usize,
@@ -600,15 +565,12 @@ fn cut(
     }
 }
 
-/// The point of the water's level over ship (bow, starboard).
 fn on_level(level: f64, up: Vec3, bow: f64, starboard: f64) -> glam::Vec3 {
     let rest = (level - up.x * bow) / up.y;
     let slope = -up.z / up.y;
     point_of(bow, rest + slope * starboard, starboard)
 }
 
-/// Which paint a cell's water is in: shallow while it stands less than `SHALLOW` over the corner
-/// of its floor that lies lowest, deep past it.
 fn paint_of(aabb: Aabb, level: f64, up: Vec3) -> usize {
     if level - lowest(aabb, aabb.position.y + CellMap::DRY, up) < SHALLOW {
         0
@@ -617,15 +579,13 @@ fn paint_of(aabb: Aabb, level: f64, up: Vec3) -> usize {
     }
 }
 
-/// How high over her origin, along the world's up, the corner of a cell's floor that lies lowest
-/// stands.
+/// Over her origin, along the world's up.
 pub fn lowest(aabb: Aabb, floor: f64, up: Vec3) -> f64 {
     corners(aabb, floor, up)
         .into_iter()
         .fold(f64::INFINITY, f64::min)
 }
 
-/// How high over her origin the corner of a cell's ceiling that lies highest stands.
 pub fn highest(aabb: Aabb, ceiling: f64, up: Vec3) -> f64 {
     corners(aabb, ceiling, up)
         .into_iter()

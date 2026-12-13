@@ -1,103 +1,86 @@
-//! The berg's and growlers' smooth models carved once at load into faceted ice (ADR 0031):
-//! fracture planes, crevasses, a wave notch, roughness; nothing moved toward her past its shape.
-//! Deterministic; tuning numbers are shares of the height, so every berg is carved alike.
+//! The berg's and growlers' smooth models carved once at load into faceted ice (ADR 0031).
 
 use crate::mesh_builder::DrawVertex;
 use sim::sim_rng::SimRng;
 use sim::vec3::Vec3;
 use std::collections::{BTreeMap, HashMap};
 
-/// A corner's tangent w is this plus its curve, −1 (crack, crease, vein) to 1 (sharp edge),
-/// for ice.wgsl's `ICE_CARRIER`; `uv` is metres on the nearest axis plane.
+/// A corner's tangent w is this plus its curve, −1 (crack) to 1 (sharp edge): ice.wgsl's.
 pub const CARRIER: f32 = 2.0;
 
-/// How finely faces are cut: their longest edge where seen, as a share of the height, on a berg
-/// and on a growler; within `SEA_BAND` of the sea half that. Faces deeper than `SEEN_DEPTH` (a
-/// share of the height) under the sea are left as modelled.
+/// Longest edge seen, as a share of the height; half that within `SEA_BAND` of the sea.
 pub(crate) const BERG_EDGE: f64 = 0.022;
 pub(crate) const GROWLER_EDGE: f64 = 0.05;
 pub(crate) const SEA_BAND: f64 = 0.06;
+/// Faces deeper than this share of the height under the sea are left as modelled.
 pub(crate) const SEEN_DEPTH: f64 = 0.25;
-/// The most faces a berg and a growler are cut into, and the share of that left for the ridges
-/// the fracture planes split along.
 pub const BERG_TRIANGLES: usize = 54_000;
 pub const GROWLER_TRIANGLES: usize = 2_400;
+/// Share of the faces' budget left for the ridges the fracture planes split along.
 pub(crate) const CUT_ROOM: f64 = 0.12;
 
-/// Fracture planes on a berg and a growler: how many; the deepest under its point (share of the
-/// height); its lean off the surface; how deep (in cuts' depths) and how far from its point
-/// (share of the height) what it lays flat may lie.
 pub(crate) const BERG_CUTS: usize = 56;
 pub(crate) const GROWLER_CUTS: usize = 14;
+/// The deepest a plane lies under its point, a share of the height.
 pub(crate) const CUT_DEPTH: f64 = 0.05;
 pub(crate) const CUT_LEAN: f64 = 0.3;
+/// What a plane lays flat lies at most this many cuts' depths deep, `CUT_REACH` heights away.
 pub(crate) const CUT_MOST: f64 = 2.5;
 pub(crate) const CUT_REACH: f64 = 0.35;
-/// The least cosine between a plane and the surface it lays flat: a plane meeting the surface
-/// steeper than that would squash or fold its faces, and is put aside.
+/// The least cosine between a plane and the surface it lays flat; steeper would fold faces.
 pub(crate) const CUT_STEEPEST: f64 = 0.6;
-/// How many times a plane too deep or too wide is tried at half its depth before it is put
-/// aside.
 pub(crate) const CUT_TRIES: usize = 4;
-/// An edge crossing a plane this near (a share of its length) the corner short of it has that
-/// corner laid on the plane, and one crossing this near the corner beyond is left to that
-/// corner's being laid on it: no sliver is split off along a ridge.
+/// Crossing a plane this near a corner (share of the edge), the corner is laid on it: no sliver.
 pub(crate) const CROSS_SNAP: f64 = 0.2;
 /// What stands within this share of the height of the spur's blade is left as the planner has it.
 pub const KEEP: f64 = 0.12;
 
-/// Crevasses cut down from a berg's top: how many; how deep into it (a share of its height);
-/// how wide, in faces' edges; how far down they run at least and at most, as shares of its
-/// height over the sea; and how long each is at most, a share of its height.
+/// Crevasses down from a berg's top; depth and length are shares of its height.
 pub(crate) const CRACKS: usize = 5;
 pub(crate) const CRACK_DEPTH: f64 = 0.035;
+/// In faces' edges.
 pub(crate) const CRACK_WIDTH: f64 = 3.5;
+/// How far down they run, as shares of its height over the sea.
 pub(crate) const CRACK_RUN_LEAST: f64 = 0.25;
 pub(crate) const CRACK_RUN_MOST: f64 = 0.8;
 pub(crate) const CRACK_LENGTH: f64 = 0.6;
 
-/// The wave notch at the waterline: depth (share of the height over the sea, at most
-/// `NOTCH_MOST` m and `NOTCH_STEEP` half-heights so it never folds); half-height (share, up to
-/// `NOTCH_HALF` m); how far over the sea its deepest lies, in half-heights.
+/// The wave notch's depth: a share of the height over the sea.
 pub(crate) const NOTCH: f64 = 0.06;
+/// At most this deep (m), and `NOTCH_STEEP` half-heights so it never folds.
 pub(crate) const NOTCH_MOST: f64 = 1.2;
 pub(crate) const NOTCH_STEEP: f64 = 0.8;
+/// Its half-height: a share of the height, up to `NOTCH_HALF` m.
 pub(crate) const NOTCH_SHARE: f64 = 0.03;
 pub(crate) const NOTCH_HALF: f64 = 0.9;
+/// How far over the sea its deepest lies, in half-heights.
 pub(crate) const NOTCH_UP: f64 = 0.3;
 
-/// How many times the normals the points are carved along, and the facets roughness keeps off,
-/// are spread over their neighbours.
+/// Times the normals carved along, and the facets roughness keeps off, are spread out.
 pub(crate) const SOFTEN: usize = 6;
 /// The most a point is carved in, as a share of the radius its normals turn round there.
 pub(crate) const BEND: f64 = 0.25;
 
-/// The faces roughened: how deep at most and how wide its bumps, as shares of the height.
+/// Roughness: its depth at most and its bumps' width, as shares of the height.
 pub(crate) const ROUGH: f64 = 0.012;
 pub(crate) const ROUGH_SIZE: f64 = 0.09;
 
-/// Veins of clear blue ice (meltwater frozen in old crevasses) running through a berg: how
-/// many, how wide in faces' edges, how long at most (a share of its height), and how blue
-/// (toward −1).
+/// Veins of clear blue ice (old crevasses' meltwater): width in edges, length in heights.
 pub(crate) const VEINS: usize = 3;
 pub(crate) const VEIN_WIDTH: f64 = 1.4;
 pub(crate) const VEIN_LENGTH: f64 = 0.7;
 pub(crate) const VEIN_BLUE: f64 = 0.6;
 
-/// A corner's curve: the sine its neighbours stand above (a crease) or below (an edge) its plane
-/// at which it is −1 or 1. How blue a crevasse and a freshly cut facet are; how much bluer a
-/// growler is all over (worn glassy by the waves).
+/// The sine its neighbours stand above or below a corner's plane at which its curve is ±1.
 pub(crate) const CURVE_FULL: f64 = 0.3;
 pub(crate) const CRACK_BLUE: f64 = 0.9;
 pub(crate) const FRESH_BLUE: f64 = 0.05;
+/// A growler is bluer all over, worn glassy by the waves.
 pub(crate) const GROWLER_BLUE: f64 = 0.2;
 
-/// Faces meeting at more than this are drawn with a sharp edge between them.
 pub(crate) const CREASE_DEG: f64 = 25.0;
 
-/// The paint's strengths (shoal_render's `Ice`): snow grain (m) and relief; crack blue, glaze;
-/// wet band over the sea (m) and its darkening; light through; snow on what faces up; deep blue
-/// and snow white (linear).
+/// The paint's strengths (shoal_render's `Ice`); grain and band in metres, colours linear.
 pub const ICE_GRAIN: f32 = 0.05;
 pub const ICE_RELIEF: f32 = 1.0;
 pub const ICE_BLUE: f32 = 0.85;
@@ -108,32 +91,28 @@ pub const ICE_THROUGH: f32 = 0.6;
 pub const ICE_SNOW: f32 = 1.0;
 pub const ICE_DEEP: [f32; 3] = [0.03, 0.22, 0.45];
 pub const ICE_WHITE: [f32; 3] = [0.84, 0.87, 0.9];
-/// Its roughness where neither snow nor glazed (the paint moves it each way from here).
+/// Where neither snow nor glazed; the paint moves it each way from here.
 pub const ICE_ROUGHNESS: f32 = 0.5;
 /// How much its flakes sparkle in the sun (ADR 0049).
 pub const ICE_SPARKLE: f32 = 1.0;
-/// A growler's own (ADR 0049): it stands a metre or two out of the sea, washed by the swell, so
-/// its wet band is lower (metres) and little snow lies on it.
+/// A growler stands low, washed by the swell: a lower wet band, little snow (ADR 0049).
 pub const GROWLER_BAND: f32 = 0.35;
 pub const GROWLER_SNOW: f32 = 0.3;
 
-/// What to carve, and where.
 #[derive(Clone, Copy, Debug)]
 pub struct Carving {
     /// The sea's height in the model's frame.
     pub sea: f64,
-    /// Its height, foot to top, and over the sea, in metres.
+    /// Foot to top, in metres; `above` over the sea.
     pub height: f64,
     pub above: f64,
     /// Where its spur's blade stands along +z (at x = 0), left uncarved; none for a growler.
     pub blade: Option<f64>,
-    /// A growler: cut more coarsely, fewer planes, no crevasses or veins, bluer.
+    /// Cut more coarsely, fewer planes, no crevasses or veins, bluer.
     pub growler: bool,
 }
 
-/// A model's faces (three corners each, wound so `(b − a) × (c − a)` faces out), each corner's
-/// normal, carved as `carving` says with a stream of random numbers: its drawn corners, three a
-/// face, and their order.
+/// Faces wound so `(b − a) × (c − a)` faces out; drawn corners three a face, and their order.
 pub fn carve(
     corners: &[Vec3],
     normals: &[Vec3],
@@ -151,17 +130,14 @@ pub fn carve(
     mesh.drawn(&curve)
 }
 
-/// A fracture plane: a point it was struck at, the way it faces out of the ice, and how far
-/// under that point it lies.
+/// A fracture plane struck at `at`, facing out of the ice, lying `depth` under that point.
 struct Plane {
     at: Vec3,
     facing: Vec3,
     depth: f64,
 }
 
-/// What a fracture plane may not do: lay flat anything within `keep` of the spur's blade, bring
-/// anything over the sea further toward her than its `front`, lie deeper than `deepest` under
-/// the surface or further than `furthest` from its point, or cut faces past the `budget`.
+/// What a fracture plane may not lay flat, bring nearer her than `front`, or cut past `budget`.
 struct Guard {
     blade: Option<f64>,
     keep: f64,
@@ -173,7 +149,6 @@ struct Guard {
 }
 
 impl Guard {
-    /// Whether a point may be moved from `from` to `to`.
     fn allows(&self, from: Vec3, to: Vec3) -> bool {
         let Some(reach) = self.blade else {
             return true;
@@ -184,8 +159,7 @@ impl Guard {
     }
 }
 
-/// Each point's neighbours, two a face it is a corner of, packed: point i's from `starts[i]` to
-/// `starts[i + 1]` in `next`; and those faces, one a pair, in `faces`.
+/// Point i's neighbours, two a face, are `next[starts[i]..starts[i + 1]]`; its faces one a pair.
 struct Around {
     starts: Vec<u32>,
     next: Vec<u32>,
@@ -202,8 +176,7 @@ impl Around {
     }
 }
 
-/// Which points a fracture plane being tried has found beyond it, and which it lays on it from
-/// short of it: marked with the try's number, so nothing is cleared between tries.
+/// Marked with the try's number, so nothing is cleared between tries.
 #[derive(Default)]
 struct Marks {
     at: u32,
@@ -212,7 +185,6 @@ struct Marks {
 }
 
 impl Marks {
-    /// A new try, over so many points.
     fn next(&mut self, points: usize) {
         self.at += 1;
         self.beyond.resize(points, 0);
@@ -236,7 +208,6 @@ impl Marks {
     }
 }
 
-/// A mesh's corners shared between its faces: each point, its normal and its faces.
 struct Welded {
     points: Vec<Vec3>,
     normals: Vec<Vec3>,
@@ -244,8 +215,7 @@ struct Welded {
 }
 
 impl Welded {
-    /// Corners within a tenth of a millimetre of one another are one; faces left with no area
-    /// (drawn out to the spur's blade, two corners on it) are dropped.
+    /// Corners within 0.1 mm are one; faces left with no area (on the spur's blade) are dropped.
     fn new(corners: &[Vec3], normals: &[Vec3]) -> Welded {
         let mut at: BTreeMap<[i64; 3], u32> = BTreeMap::new();
         let mut points = Vec::new();
@@ -283,22 +253,18 @@ impl Welded {
         }
     }
 
-    /// Cuts every face seen finer, splitting its edges longer than the carving's at their
-    /// middles; an edge split is split for both its faces, so no crack opens between them.
-    /// Longest edges first, as many as the budget (less `CUT_ROOM`) holds.
+    /// An edge is split for both its faces, so no crack opens; longest first, to the budget.
     fn refine(&mut self, carving: &Carving) {
         let (share, most) = if carving.growler {
             (GROWLER_EDGE, GROWLER_TRIANGLES)
         } else {
             (BERG_EDGE, BERG_TRIANGLES)
         };
-        // What is left of the budget is for the ridges the fracture planes split along.
         let budget = (most as f64 * (1.0 - CUT_ROOM)) as usize;
         let far = share * carving.height;
         let band = SEA_BAND * carving.height;
         let deep = carving.sea - SEEN_DEPTH * carving.height;
         for _pass in 0..8 {
-            // Each edge and how many faces share it.
             let mut sides: Vec<(u32, u32)> = self
                 .faces
                 .iter()
@@ -349,8 +315,6 @@ impl Welded {
         }
     }
 
-    /// A face split at the points given on those of its edges that are: into two, three or
-    /// four (or itself, whole).
     fn pieces(&self, [a, b, c]: [u32; 3], middles: &HashMap<(u32, u32), u32>) -> Vec<[u32; 3]> {
         let m = |p: u32, q: u32| middles.get(&edge(p, q)).copied();
         // Turned so the split edges come first, the winding kept.
@@ -390,9 +354,7 @@ impl Welded {
         }
     }
 
-    /// Fracture planes: what lies beyond each, joined to its point, is laid flat on it, so facets
-    /// meet the surface at straight ridges. A plane that would reach the spur's blade, come nearer
-    /// her or break its limits is put aside. Per point, 1 on a facet, else 0.
+    /// What lies beyond each plane is laid flat on it, meeting the surface at straight ridges.
     fn slice(&mut self, carving: &Carving, rng: &mut SimRng) -> Vec<f64> {
         let h = carving.height;
         let (count, budget) = if carving.growler {
@@ -425,7 +387,6 @@ impl Welded {
             let at = (a + b + c) / 3.0;
             let facing = unit(unit((b - a).cross(c - a)) + random_unit(rng) * CUT_LEAN);
             let mut depth = rng.randf_range(0.25, 1.0) * CUT_DEPTH * h;
-            // Too deep or too wide, it is tried shallower before it is put aside.
             for _ in 0..CUT_TRIES {
                 let plane = Plane { at, facing, depth };
                 if self.slice_one(&plane, face, &guard, &around, &mut fresh, &mut marks) {
@@ -441,7 +402,6 @@ impl Welded {
         fresh
     }
 
-    /// One plane sliced through it from a face (`slice`); whether it was.
     fn slice_one(
         &mut self,
         plane: &Plane,
@@ -487,8 +447,7 @@ impl Welded {
                 }
             }
         }
-        // What it lays flat must be one patch without a hole (its points less its edges plus its
-        // faces is 1): a ring round a hollow laid flat would leave the hollow a dish in it.
+        // One patch without a hole (points - edges + faces = 1), or a hollow is left a dish.
         let mut touched: Vec<u32> = cap
             .iter()
             .flat_map(|&i| around.faces_of(i))
@@ -513,9 +472,7 @@ impl Welded {
         if cap.len() as i64 - sides.len() as i64 + faces != 1 {
             return false;
         }
-        // Where its edges cross the plane: a point just short of it is laid on it, an edge
-        // crossing near its middle split there, one crossing next to the corner beyond left to
-        // that corner's being laid flat; so no sliver of a face is left along the ridge.
+        // Crossings near a corner snap to it, the rest split: no sliver left along the ridge.
         let mut snapped = Vec::new();
         for &a in &cap {
             for &b in around.of(a) {
@@ -586,8 +543,7 @@ impl Welded {
         true
     }
 
-    /// Each face seen (its middle over `SEEN_DEPTH`'s share of the cuts' height under the sea),
-    /// with the sum of the areas of those up to it.
+    /// Each face seen, with the sum of the areas of those up to it.
     fn seen(&self, carving: &Carving) -> Vec<(usize, f64)> {
         let mut sum = 0.0;
         self.faces
@@ -616,7 +572,6 @@ impl Welded {
             .fold(f64::NEG_INFINITY, |m, p| m.max(p.z))
     }
 
-    /// Each point's neighbours along its faces' edges.
     fn around(&self) -> Around {
         let mut starts = vec![0u32; self.points.len() + 1];
         for face in &self.faces {
@@ -647,9 +602,7 @@ impl Welded {
         }
     }
 
-    /// Every point carved in along its normal: down its crevasses, into the notch at the sea
-    /// and roughened off its facets (`fresh`, which `slice` leaves flat). How deep each lies in
-    /// a crevasse (0…1).
+    /// Crevasses, the notch and roughness off the facets; how deep each point is in a crevasse.
     fn carve(&mut self, carving: &Carving, fresh: &[f64], rng: &mut SimRng) -> Vec<f64> {
         let h = carving.height;
         let (least, most) = self.bounds();
@@ -658,7 +611,6 @@ impl Welded {
         } else {
             BERG_EDGE
         } * h;
-        // Crevasses: upright planes through it, down from its top.
         let mut cracks = Vec::new();
         if !carving.growler {
             for _ in 0..CRACKS {
@@ -691,8 +643,7 @@ impl Welded {
         let notch_at = carving.sea + NOTCH_UP * half;
         let rough_seed = rng.randi();
         let keep = KEEP * h;
-        // Carved along its normals spread over their neighbours, so neighbours move together
-        // and no face folds over; roughened only away from its facets, fading in round them.
+        // Normals spread over neighbours, so they move together and no face folds over.
         let around = self.around();
         let mut soft = self.normals.clone();
         let mut flat = fresh.to_vec();
@@ -746,9 +697,7 @@ impl Welded {
             inwards[i] = inward;
         }
 
-        // Never carved in further than `BEND` of the radius its normals turn round there: carved
-        // in past it, an offset surface folds over itself (as round a crevasse's end at a
-        // summit); the most spread over neighbours, so it changes gently from point to point.
+        // Past `BEND`, an offset surface folds over itself (as round a crevasse's end).
         let mut most: Vec<f64> = (0..self.points.len() as u32)
             .map(|i| {
                 let (p, n) = (self.points[i as usize], soft[i as usize]);
@@ -780,8 +729,7 @@ impl Welded {
         cracked
     }
 
-    /// Each point's curve, −1 (deep in a crease, a crevasse or a vein) to 1 (a sharp edge): how
-    /// far its neighbours stand above or below its plane, spread a little over its neighbours.
+    /// −1 (a crease, crevasse or vein) to 1 (a sharp edge), from its neighbours against its plane.
     fn curves(
         &self,
         carving: &Carving,
@@ -870,7 +818,6 @@ impl Welded {
         curve
     }
 
-    /// Each point's normal from its faces about it, each by its area.
     fn face_normals_at_points(&self) -> Vec<Vec3> {
         let mut sums = vec![Vec3::ZERO; self.points.len()];
         for &[a, b, c] in &self.faces {
@@ -893,8 +840,7 @@ impl Welded {
             .fold((Vec3::INF, -Vec3::INF), |(l, m), &p| (l.min(p), m.max(p)))
     }
 
-    /// The faces drawn: three corners each, each corner's normal its face's and those about it
-    /// meeting it at less than `CREASE_DEG`, laid out on the axis plane its face lies nearest.
+    /// A corner's normal from faces meeting it within `CREASE_DEG`; uv on the nearest axis plane.
     fn drawn(&self, curve: &[f64]) -> (Vec<DrawVertex>, Vec<u32>) {
         let crease = CREASE_DEG.to_radians().cos();
         let flats: Vec<Vec3> = self
@@ -975,7 +921,7 @@ fn smooth(from: f64, to: f64, x: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// A direction picked evenly over the sphere.
+/// Even over the sphere.
 fn random_unit(rng: &mut SimRng) -> Vec3 {
     let y = rng.randf_range(-1.0, 1.0);
     let turn = rng.randf_range(0.0, std::f64::consts::TAU);
@@ -983,7 +929,6 @@ fn random_unit(rng: &mut SimRng) -> Vec3 {
     Vec3::new(across * turn.cos(), y, across * turn.sin())
 }
 
-/// 0…1 at a lattice point.
 fn lattice(x: i64, y: i64, z: i64, seed: u32) -> f64 {
     let mut h = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
         ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
@@ -997,7 +942,7 @@ fn lattice(x: i64, y: i64, z: i64, seed: u32) -> f64 {
     (h >> 11) as f64 / (1u64 << 53) as f64
 }
 
-/// Value noise, 0…1, smooth between lattice points a unit apart.
+/// 0…1, smooth between lattice points a unit apart.
 fn value_noise(p: Vec3, seed: u32) -> f64 {
     let c = [p.x.floor(), p.y.floor(), p.z.floor()];
     let f = [p.x - c[0], p.y - c[1], p.z - c[2]].map(|t| t * t * (3.0 - 2.0 * t));

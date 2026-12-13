@@ -1,6 +1,4 @@
-//! What she is anchored and moored by, on the open deck at her ends: her anchor cable link by
-//! link, bitts and coiled lines. None of it is in her blockers, so it lies under a step on bare
-//! deck, clear of every blocker, stair, the cable, and CLEAR_OF seat starts. Drawn only.
+//! Not in her blockers, so it lies under a step on bare deck, clear of all else. Drawn only.
 
 use crate::axes;
 use crate::end_deck::{self, EndDeck};
@@ -17,8 +15,7 @@ pub const CHAIN: &str = "chain_cable";
 
 const PARTS: [&str; 4] = [BITTS, COIL, PIPE, CHAIN];
 
-/// The bitts' and the coil's boxes over all about their pivots, in her plan: along her (x) and
-/// across her.
+/// About the pivot, in her plan: x along her.
 pub fn bitts_box() -> Rect2 {
     Rect2::from_xywh(-0.42, -0.15, 0.84, 0.3)
 }
@@ -28,49 +25,43 @@ pub fn coil_box() -> Rect2 {
 }
 pub const COIL_TALL: f64 = 0.14;
 
-/// How far in from the deck's end a pair of bitts stands, and in from her side; tried
-/// BITTS_STEP further in each time, BITTS_TRIES times.
+/// From the deck's end and her side; tried BITTS_STEP further in, BITTS_TRIES times.
 pub(crate) const BITTS_FROM_END: f64 = 1.6;
 pub(crate) const BITTS_IN: f64 = 0.3;
 pub(crate) const BITTS_STEP: f64 = 0.4;
 pub(crate) const BITTS_TRIES: i32 = 11;
 
-/// How much further from the end, and in from her side, a pair's coil lies.
+/// Further from the end, and in from her side, than its bitts.
 pub(crate) const COIL_ALONG: f64 = 1.0;
 pub(crate) const COIL_IN: f64 = 0.5;
 
-/// How near where a seat starts, or a boarding ladder comes aboard, none of it lies.
+/// From where a seat starts, or a boarding ladder comes aboard.
 pub(crate) const CLEAR_OF: f64 = 1.0;
 
-/// The model's fathom of cable, and its pipe's flange: a hawse pipe's, a spurling pipe's
-/// smaller.
+/// The model's fathom of cable; a hawse pipe's flange, a spurling pipe's smaller.
 pub const FATHOM: f64 = 1.0;
 pub const HAWSE_RADIUS: f64 = 0.2;
 pub(crate) const SPURLING_RADIUS: f64 = 0.13;
 pub const PIPE_RISE: f64 = 0.07;
 
-/// How far either side of its line, and how high, a cable's links reach (mooring.py's links: on
-/// edge, the stud between).
+/// mooring.py's links: on edge, the stud between.
 pub const CHAIN_HALF: f64 = 0.11;
 pub const CHAIN_TALL: f64 = 0.22;
 
-/// The least a fore deck takes ground tackle on, along her and across her; how far round the
-/// cable the deck has to be bare.
+/// The least fore deck for ground tackle; LAID bare round the cable.
 pub(crate) const TACKLE_LONG: f64 = 5.0;
 pub(crate) const TACKLE_WIDE: f64 = 4.0;
 pub(crate) const LAID: f64 = 0.2;
 
-/// How far short of the deck's end a hawse pipe stands; how much of the deck a cable holder's
-/// hawse pipe keeps outboard of it; how far from the end a spurling pipe may stand, the
-/// furthest first.
+/// HAWSE_SIDE of deck kept outboard of a cable holder's pipe; SPURLING_IN furthest first.
 pub(crate) const HAWSE_IN: f64 = 0.8;
 pub(crate) const HAWSE_SIDE: f64 = 2.15;
 pub(crate) const SPURLING_IN: [f64; 5] = [3.6, 3.0, 2.4, 1.8, 1.2];
 
-/// Her data's name for a cable holder, whose cable is led to its hawse pipe.
+/// Her data's name; its cable is led to its hawse pipe.
 pub const CABLE_HOLDER: &str = "cable holder";
 
-/// One part set down: which and where; what it covers of her plan, and how high over its deck.
+/// `height` over its deck.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
     pub part: &'static str,
@@ -100,8 +91,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// Everything placed on her end decks, the ground tackle first, sorting indoors or out by the
-/// sorting given (C1's `ShipDrawing::indoors`).
+/// The ground tackle first; `indoors` is `ShipDrawing::indoors`.
 pub fn placements(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Placed> {
     let mut placed = Vec::new();
     let mut kept = Vec::new();
@@ -179,8 +169,7 @@ fn tackle(
     }
 }
 
-/// How far forward the deck's pieces carry her line along through a point, each HAWSE_SIDE
-/// outboard of it.
+/// How far forward pieces with HAWSE_SIDE outboard of the point carry her line.
 fn reach(layout: &ShipLayout, deck: &EndDeck, from: Vec2) -> f64 {
     let mut reach = from.x;
     let mut carried = true;
@@ -207,8 +196,7 @@ fn reach(layout: &ShipLayout, deck: &EndDeck, from: Vec2) -> f64 {
     reach
 }
 
-/// Whether a cable between two points of her plan, and the pipes at its ends, lies all along on
-/// the deck, outdoors and bare.
+/// The cable and its pipes lie all along on the deck, outdoors and bare.
 fn lies(
     layout: &ShipLayout,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
@@ -248,8 +236,7 @@ fn pipe_at(placed: &mut Vec<Placed>, at: Vec2, deck: f64, radius: f64) {
     });
 }
 
-/// A cable laid on the deck between two points of her plan, a fathom at a time, the last drawn
-/// short.
+/// A fathom at a time, the last drawn short.
 fn cable(placed: &mut Vec<Placed>, from: Vec2, to: Vec2, deck: f64) {
     let length = from.distance_to(to);
     if length <= 1e-6 {
@@ -345,8 +332,7 @@ fn moorings(
     }
 }
 
-/// Her side's line on a side along a pair of bitts at x: the furthest in the deck reaches over
-/// its length; NaN where it does not.
+/// The furthest in her side's line comes along the bitts at x; NaN where the deck does not reach.
 fn edge(deck: &EndDeck, x: f64, side: f64) -> f64 {
     let (Some(fore), Some(aft)) = (
         deck.across(x + bitts_box().end().x),
@@ -398,7 +384,7 @@ fn fits(
     })
 }
 
-/// A box about a pivot moved to a point of her plan, turned half round where toward is aft.
+/// Turned half round where toward is aft.
 fn moved(the_box: Rect2, at: Vec2, toward: f64) -> Rect2 {
     let turned = if toward > 0.0 {
         the_box

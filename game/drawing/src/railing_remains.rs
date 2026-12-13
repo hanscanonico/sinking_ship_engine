@@ -1,6 +1,4 @@
-//! What a broken railing span leaves: drooping rail stubs, or snapped posts, and a bent
-//! stanchion. Nothing reaches more than STUB into the span or inboard of its line, so nothing
-//! seems to bar the gap the rules leave open. A caller asking of many spans files once (`held_in`).
+//! Nothing reaches over STUB into the span or inboard, so nothing seems to bar the open gap.
 
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;
@@ -14,24 +12,22 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::HashSet;
 
-/// How far into the span a stub reaches, at most, and at most this share of it.
+/// Metres, and at most STUB_SHARE of the span.
 pub(crate) const STUB: f64 = 0.35;
 pub(crate) const STUB_SHARE: f64 = 0.2;
 
-/// How far the top rail's stub droops, and a middle rail's end hangs, from level, in radians;
-/// how long the upper and the lower middle rail's ends hang.
+/// Radians from level (DROOP, HANG); hang lengths in metres.
 pub(crate) const DROOP: f64 = 0.35;
 pub(crate) const HANG: f64 = 1.1;
 pub(crate) const HANG_LENGTH: f64 = 0.45;
 pub(crate) const LOW_HANG_LENGTH: f64 = 0.3;
 
-/// A post's stump, and the bent stanchion: how far it leans out past upright, and the share of
-/// the railing's height left of it.
+/// BENT_LEAN in radians past upright; BENT_SHARE of the railing's height.
 pub(crate) const STUMP: f64 = 0.28;
 pub(crate) const BENT_LEAN: f64 = 0.95;
 pub(crate) const BENT_SHARE: f64 = 0.8;
 
-/// The shreds torn at a broken end: how many, how long, how thick, how far they fan, in radians.
+/// SHRED_FAN in radians.
 pub(crate) const SHREDS: usize = 3;
 pub const SHRED: f64 = 0.1;
 pub(crate) const SHRED_THICKNESS: f32 = 0.012;
@@ -43,13 +39,12 @@ pub const SLIVER: f64 = 1e-4;
 /// Her railings by the metre square each end lies in.
 pub type Filed = PlanGrid<usize>;
 
-/// Which ends of a railing span — bit 0 its from, bit 1 its to — hang on a post still
-/// standing: another span at the same height, none of those gone, ends there too.
+/// Bit 0 its from, bit 1 its to: held where another standing span at its height ends there.
 pub fn held(layout: &ShipLayout, index: usize, gone: &HashSet<usize>) -> i32 {
     held_in(layout, &filed(layout), index, gone)
 }
 
-/// The same (held), her railings' ends filed once (filed).
+/// For a caller asking of many spans: files her railings' ends once.
 pub fn held_in(layout: &ShipLayout, filed: &Filed, index: usize, gone: &HashSet<usize>) -> i32 {
     let railing = &layout.railings[index];
     let height = layout.platforms[railing.platform as usize].height;
@@ -77,7 +72,6 @@ pub fn held_in(layout: &ShipLayout, filed: &Filed, index: usize, gone: &HashSet<
     ends
 }
 
-/// Her railings by the metre square each end lies in.
 pub fn filed(layout: &ShipLayout) -> Filed {
     let mut filed: Filed = PlanGrid::new(1.0);
     for (index, railing) in layout.railings.iter().enumerate() {
@@ -96,8 +90,7 @@ fn square(point: Vec2) -> (i32, i32) {
     (point.x.floor() as i32, point.y.floor() as i32)
 }
 
-/// The way out over the side from a railing span, in her ship plane: away from the middle of
-/// the deck it stands on.
+/// Away from the middle of the deck it stands on.
 pub fn outward(layout: &ShipLayout, railing: &ShipRailing) -> Vec2 {
     let along = (railing.to - railing.from).normalized();
     let mut outward = along.orthogonal();
@@ -114,13 +107,11 @@ pub fn outward(layout: &ShipLayout, railing: &ShipRailing) -> Vec2 {
     outward
 }
 
-/// How far into its span a railing's remains reach from either end.
 pub fn reach(railing: &ShipRailing) -> f64 {
     STUB.min((railing.to - railing.from).length() * STUB_SHARE)
 }
 
-/// The remains of a railing span into a mesh, its ends held as held has them, as high as the
-/// rules have a railing stand.
+/// `held` is the bits `held()` gives.
 pub fn draw(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
@@ -173,8 +164,6 @@ fn rod(mesh: &mut MeshBuilder, from: Vec3, to: Vec3, thickness: f32, sides: usiz
     );
 }
 
-/// The top rail's stub drooping from the post at a foot into the span, torn at its tip, and
-/// the middle rails' ends hanging out over the side.
 fn stubs(
     mesh: &mut MeshBuilder,
     foot: Vec3,
@@ -218,14 +207,12 @@ fn stubs(
     );
 }
 
-/// A post snapped off at a foot, torn at its top.
 fn snapped(mesh: &mut MeshBuilder, foot: Vec3, into: Vec3, twist: f64) {
     let top = foot + (Vec3::UP * (STUMP * (1.0 + (twist * 0.2))));
     rod(mesh, foot, top, ship_drawing::RAIL_THICKNESS * 0.8, 8);
     torn(mesh, top, (Vec3::UP + (into * 0.3)).normalized(), twist);
 }
 
-/// A stanchion standing at a base bent out over the side.
 fn bent(mesh: &mut MeshBuilder, foot: Vec3, outward: Vec3, height: f64) {
     let knee = foot + (Vec3::UP * 0.12);
     let lean = ((Vec3::UP * BENT_LEAN.cos()) + (outward * BENT_LEAN.sin())).normalized();
@@ -240,7 +227,6 @@ fn bent(mesh: &mut MeshBuilder, foot: Vec3, outward: Vec3, height: f64) {
     );
 }
 
-/// Shreds of iron fanning out of a broken end at a tip along a way.
 fn torn(mesh: &mut MeshBuilder, tip: Vec3, direction: Vec3, twist: f64) {
     let mut side = direction.cross(Vec3::UP);
     if side.length_squared() < 0.01 {

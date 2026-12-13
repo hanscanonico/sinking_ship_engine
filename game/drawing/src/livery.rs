@@ -1,6 +1,4 @@
-//! What she wears from outside (ADR 0038): her type's paint scheme and where her livery lays
-//! bands, ports, name, draft marks and rust, in her shell's paint space (`v` metres up from her
-//! boot line, `u` metres along her: `HullShape::paint_u`). Drawing only.
+//! Her outside paint (ADR 0038), in paint space: `v` up from her boot line, `u` along her.
 
 use crate::hull_drawing::{BOOT_ABOVE, TRANSOM_U};
 use crate::hull_gear::HullGear;
@@ -9,10 +7,9 @@ use crate::room_kind::RoomKind;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 
-/// A colour as sRGB, 0..1.
+/// sRGB, 0..1.
 pub type Srgb = [f32; 3];
 
-/// Paint by height: a band from `from` to `to` up her shell's `v`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Band {
     pub from: f32,
@@ -20,9 +17,7 @@ pub struct Band {
     pub colour: Srgb,
 }
 
-/// A run of ports or scuppers: middles `v` up, `pitch` apart from half a pitch past `from` to
-/// `to`. `near`: drawn at every distance (no model stands in near). `side`: starboard only
-/// (1), port only (-1), or both (0).
+/// Ports from half a pitch past `from`; `near`: drawn at every distance; `side`: 1, -1 or 0 both.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
     pub v: f32,
@@ -34,7 +29,6 @@ pub struct Row {
 }
 
 impl Row {
-    /// The middles of its ports along her, as her livery's block counts them.
     pub fn middles(&self) -> Vec<f32> {
         let first = self.from + 0.5 * self.pitch;
         let count = ((self.to - first) / self.pitch + 1e-3).floor() as i32 + 1;
@@ -44,8 +38,6 @@ impl Row {
     }
 }
 
-/// A line of lettering on her: its words, its middle along her, its capitals' foot up her and
-/// their height.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Lettered {
     pub words: String,
@@ -54,8 +46,7 @@ pub struct Lettered {
     pub height: f32,
 }
 
-/// Her draft marks: a Roman numeral a foot apart up from her keel, at `fore` and `aft` along her,
-/// up to `top`.
+/// Roman numerals a foot apart up from her keel.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Draft {
     pub fore: f32,
@@ -64,8 +55,7 @@ pub struct Draft {
     pub top: f32,
 }
 
-/// A ship type's paint and wear: tints over Unity's paints where they differ (None keeps it),
-/// her lines of paint, how worn she is, and her name.
+/// Tints over Unity's paints where they differ (None keeps it).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scheme {
     pub hull: Option<Srgb>,
@@ -73,80 +63,69 @@ pub struct Scheme {
     pub house: Option<Srgb>,
     pub funnel: Option<Srgb>,
     pub funnel_top: Option<Srgb>,
-    /// Her sheer line: its colour, how wide, and how far its top stands under her black's top.
+    /// Colour, width, and how far its top stands under her black's top.
     pub sheer_line: Option<(Srgb, f32, f32)>,
-    /// A band of another paint from her boot line up so far (a boot-topping).
+    /// A boot-topping: up so far from her boot line.
     pub boot_top: Option<(Srgb, f32)>,
-    /// Her upper strake's paint from so high over her waterline up.
+    /// From so high over her waterline up.
     pub upper: Option<(Srgb, f32)>,
     /// 0 new paint, 1 a working ship's, 2 rust-streaked.
     pub age: f32,
-    /// Her name on her bow, on her stern and her port of registry under it.
     pub bow: &'static str,
     pub stern: &'static str,
     pub port_of: &'static str,
     pub lettering: Srgb,
 }
 
-/// A draft mark's white.
 pub const DRAFT_WHITE: Srgb = [0.9, 0.9, 0.86];
 
-/// Each type's scheme, by her data's name: her entry in `data/ships.json` (`ship_looks`).
+/// From `data/ships.json` (`ship_looks`).
 pub fn scheme(name: &str) -> Scheme {
     crate::ship_looks::of(name).scheme
 }
 
-/// How high a liner's name stands for her length (a Titanic's 0.46 m), and the least and most.
+/// A name's height per metre of her length (a Titanic's 0.46 m), and the least and most.
 pub(crate) const NAME_PER_LENGTH: f64 = 0.0017;
 pub(crate) const NAME_LEAST: f64 = 0.28;
 pub(crate) const NAME_MOST: f64 = 0.46;
-/// How far aft of her stem her name's middle stands, in her length.
+/// In her length.
 pub(crate) const NAME_FROM_STEM: f64 = 0.045;
-/// How far under her sheer her name's capitals' top stands, in their height, and at least.
+/// Capitals' top under her sheer, in their height, and at least in metres.
 pub(crate) const NAME_UNDER_SHEER: f64 = 2.0;
 pub(crate) const NAME_UNDER_LEAST: f64 = 0.35;
-/// How far clear of her flat stern's edges her stern name keeps.
 pub(crate) const TRANSOM_CLEAR: f64 = 0.3;
-/// Lettering this near her waterline is not drawn.
 pub(crate) const OVER_WATER: f64 = 0.5;
 
-/// A port of the kit's: its glass and its rim, so the rows drawn far match the models near.
+/// As the kit's port, so the rows drawn far match the models near.
 pub(crate) const PORT_RADIUS: f32 = 0.2;
 pub(crate) const PORT_RIM: f32 = 0.045;
-/// Rows of ports drawn where she has rooms behind her side but no portholes of her data:
-/// their middles over the room's floor, how far apart, and how near her side a room must
-/// come (her breadth there less this) to have them.
+/// Ports for rooms with none of her data: up over the floor, apart, and side reach.
 pub(crate) const PORT_UP: f64 = 1.35;
 pub(crate) const PORT_PITCH: f32 = 2.2;
 pub(crate) const SIDE_REACH: f64 = 1.2;
-/// A row of ports this near her boot line, or her black's top, is not drawn.
 pub const PORT_CLEAR: f64 = 0.6;
-/// Two rows of ports worked out from her rooms this near in height are one.
 pub(crate) const ROW_MERGE: f64 = 0.3;
-/// How many runs of ports her livery holds (the client's livery block).
+/// The client's livery block holds this many.
 pub const ROWS: usize = 40;
-/// A port of her data this near where its run's pitch puts the next is the next of that run.
 pub(crate) const RUN_SNAP: f64 = 0.002;
 
-/// Her scuppers: how far under her black's top, how far apart, and how far in from her ends.
+/// Under her black's top, apart, and in from her ends.
 pub(crate) const SCUPPER_DOWN: f64 = 0.12;
 pub(crate) const SCUPPER_PITCH: f32 = 4.5;
 pub(crate) const SCUPPER_IN: f64 = 3.0;
 
-/// Draft marks: from where her breadth at her waterline is this, up to this over it.
+/// From where her waterline breadth is this, up to this over it.
 pub(crate) const DRAFT_BREADTH: f64 = 0.4;
 pub(crate) const DRAFT_ABOVE: f64 = 1.6;
 
-/// What she wears from outside.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShipLivery {
     pub scheme: Scheme,
-    /// Her bands over her shell, in order.
     pub bands: Vec<Band>,
     pub ports: Vec<Row>,
     pub port_radius: f32,
     pub port_rim: f32,
-    /// Her hawse: along her, up her shell, its radius.
+    /// Along her, up her shell, radius.
     pub hawse: Option<[f32; 3]>,
     pub scuppers: Option<Row>,
     pub bow: Option<Lettered>,
@@ -156,7 +135,7 @@ pub struct ShipLivery {
 }
 
 impl ShipLivery {
-    /// Her livery, from her layout (a whole ship's: her pieces wear hers).
+    /// A whole ship's layout: her pieces wear hers.
     pub fn of(layout: &ShipLayout) -> ShipLivery {
         let scheme = scheme(&layout.resource_name);
         let mut livery = ShipLivery {
@@ -184,7 +163,7 @@ impl ShipLivery {
         let v = |y: f64| (y - boot) as f32;
         let black = black_top(layout);
 
-        // Her bands, laid in order: boot-topping, upper strake, sheer line over both.
+        // In order: the sheer line lies over both.
         if let Some((colour, up)) = scheme.boot_top {
             livery.bands.push(Band {
                 from: 0.0,
@@ -237,13 +216,12 @@ impl ShipLivery {
     }
 }
 
-/// How wide a line of the block font is lettered (as livery.wgsl letters it).
+/// As livery.wgsl letters the block font.
 pub fn lettered_width(words: &str, height: f64) -> f64 {
     (words.chars().count() as f64 * 6.0 - 1.0).max(0.0) * height / 7.0
 }
 
-/// The top of her black: her `white_above` where she has one, else her main sheer — the
-/// height her sections' tops stand at over most of her length.
+/// Her `white_above`, else the section top that runs longest along her.
 pub fn black_top(layout: &ShipLayout) -> f64 {
     if layout.white_above.is_finite() {
         return layout.white_above;
@@ -277,7 +255,6 @@ pub fn black_top(layout: &ShipLayout) -> f64 {
         .0
 }
 
-/// The top of her section's line at a place along her.
 fn top_at(layout: &ShipLayout, x: f64) -> Option<f64> {
     let structure = layout.structure.as_deref()?;
     let section = structure
@@ -293,7 +270,6 @@ fn top_at(layout: &ShipLayout, x: f64) -> Option<f64> {
     )
 }
 
-/// Her name on her bow, either side.
 fn bow_name(
     layout: &ShipLayout,
     words: &str,
@@ -315,9 +291,7 @@ fn bow_name(
     })
 }
 
-/// Her name and her port across her stern, as high as fits: on her flat stern (TRANSOM_U) or
-/// round her counter, centred on her sternpost (`HullShape::stern_u`, ADR 0041). None where her
-/// stern is too narrow for it.
+/// On her flat stern or round her counter, centred on her sternpost (ADR 0041); as high as fits.
 fn stern_names(
     shape: &HullShape,
     scheme: &Scheme,
@@ -339,7 +313,6 @@ fn stern_names(
         };
         foot > waterline + OVER_WATER && room
     };
-    // From a liner's height down to two-thirds of it, the first that fits.
     let mut height = cap;
     let least = cap * 0.66;
     while height >= least {
@@ -367,12 +340,10 @@ fn stern_names(
     (None, None)
 }
 
-/// livery.wgsl's PORT_LINE and PORT_LINE_UNDER: her port's capitals as a share of her
-/// stern name's height, their foot under the name's in its height.
+/// livery.wgsl's: her port's capitals and their foot under her name, in the name's height.
 pub(crate) const PORT_LINE: f32 = 0.6;
 pub(crate) const PORT_LINE_UNDER: f32 = 1.1;
 
-/// Her draft marks, fore and aft where her breadth at her waterline is DRAFT_BREADTH.
 fn draft(shape: &HullShape, keel: f64, waterline: f64, boot: f64) -> Option<Draft> {
     let broad = |x: f64| {
         let b = shape.breadth(x, waterline, 1);
@@ -388,7 +359,6 @@ fn draft(shape: &HullShape, keel: f64, waterline: f64, boot: f64) -> Option<Draf
     })
 }
 
-/// Whether a room of a kind has ports in her side: where people live, eat and work.
 fn lived_in(kind: RoomKind) -> bool {
     matches!(
         kind,
@@ -405,13 +375,11 @@ fn lived_in(kind: RoomKind) -> bool {
     )
 }
 
-/// Her ports on her black as runs: her data's portholes where their models stand, drawn only
-/// far off; else PORT_PITCH apart at each height her lived-in rooms meet her side. Clear of
-/// her boot line and her black's top; the longest ROWS, in order up and along her.
+/// Her data's portholes (drawn only far: their models stand near), else rows by her rooms.
 fn port_rows(layout: &ShipLayout, shape: &HullShape, boot: f64, black: f64) -> Vec<Row> {
     let structure = layout.structure.as_deref().expect("a structure");
     let clear = |y: f64| y >= boot + PORT_CLEAR && y <= black - PORT_CLEAR;
-    // Her data's ports, port side's and starboard's: (height, along her).
+    // (height, along her), port side then starboard.
     let mut sides: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
     for opening in &structure.openings {
         if opening.kind != OpeningKind::Porthole
@@ -421,7 +389,6 @@ fn port_rows(layout: &ShipLayout, shape: &HullShape, boot: f64, black: f64) -> V
         {
             continue;
         }
-        // Along her paint: round her stern where it rounds in, as her shell is laid out.
         let side = usize::from(opening.centre.z > 0.0);
         for port in crate::house_trim::ports(opening) {
             sides[side].push((opening.centre.y, shape.paint_u(port.centre.x)));
@@ -460,13 +427,11 @@ fn port_rows(layout: &ShipLayout, shape: &HullShape, boot: f64, black: f64) -> V
     rows
 }
 
-/// A run of her data's ports: its height, its first's middle along her, its pitch, how many.
+/// Height, first middle along her, pitch, count.
 type Run = (f64, f64, f64, usize);
 
-/// Two runs whose every number is this close are one.
 const SAME_RUN: f64 = 1e-4;
 
-/// A run of her data's ports as her livery holds it, its height over her boot line.
 fn run_row(run: &Run, boot: f64, side: i32) -> Row {
     let &(y, first, pitch, count) = run;
     Row {
@@ -479,9 +444,7 @@ fn run_row(run: &Run, boot: f64, side: i32) -> Row {
     }
 }
 
-/// A side's ports (height, along her) as evenly spaced runs: a run takes the next port within
-/// RUN_SNAP of its pitch, a lone port's second sets its pitch (else PORT_PITCH); a port on
-/// another's place is that one.
+/// A lone port's second sets its run's pitch; a port on another's place is that one.
 fn runs_of(mut ports: Vec<(f64, f64)>) -> Vec<Run> {
     ports.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
     let apart = 2.0 * PORT_RADIUS as f64;
@@ -506,15 +469,13 @@ fn runs_of(mut ports: Vec<(f64, f64)>) -> Vec<Run> {
     runs
 }
 
-/// Rows of ports where she has no portholes of her data: one along each height her lived-in
-/// rooms come to her side at, PORT_PITCH apart from end to end of the rooms there.
 fn rooms_rows(
     layout: &ShipLayout,
     shape: &HullShape,
     boot: f64,
     clear: &dyn Fn(f64) -> bool,
 ) -> Vec<Row> {
-    // Each row: its height, its first port's middle and its last's furthest.
+    // Height, first port's middle, last's furthest.
     let mut rows: Vec<(f64, f64, f64)> = Vec::new();
     let kinds = crate::room_kinds::of(layout, None);
     for (room, kind) in layout.rooms.iter().zip(kinds) {

@@ -1,6 +1,4 @@
-//! Her hanging lamps as they hang and swing with her: a globe on its cord, a chandelier on its
-//! stem, each a pendulum about its mount pulled by what is felt there (`her_motion`), lit where
-//! the swing has its bulb. Wall and flush fittings don't swing; none tilts past MOST_SWING.
+//! Her hanging lamps, each a pendulum about its mount pulled by what is felt there.
 
 use crate::axes;
 use crate::lamp_places::GLOBE_DROP;
@@ -9,54 +7,46 @@ use crate::rig_fittings;
 use crate::ship_lamps::Lamp;
 use glam::{Mat4, Quat, Vec3};
 
-/// How far a hanging lamp is drawn swung off plumb to her deckhead at the most, in degrees.
+/// Degrees off plumb to her deckhead.
 pub(crate) const MOST_SWING: f32 = 60.0;
 
-/// How far under its mount a chandelier's light is, among its bulbs, and its weight's middle.
+/// Under its mount: a chandelier's light, among its bulbs, and its weight's middle.
 pub const CHANDELIER_LIGHT: f32 = 0.2;
 pub(crate) const CHANDELIER_WEIGHT: f32 = 0.25;
 
-/// How thick a globe's cord is drawn, and the part it is drawn as (made LINE_MADE thick).
+/// The part is made LINE_MADE thick.
 pub(crate) const CORD: f32 = 0.012;
 pub const CORD_PART: &str = rig_fittings::WIRE;
 
-/// A cord shorter than this is none: the gallery is screwed to the deckhead.
+/// Shorter is none: the gallery is screwed to the deckhead.
 pub(crate) const LEAST_CORD: f32 = 0.01;
 
-/// How near a chandelier's mount stands to a lamp's for it to be that lamp's fitting, metres.
+/// Metres between a chandelier's mount and the lamp it is the fitting of.
 pub(crate) const SAME_MOUNT: f32 = 0.05;
 
-/// What a hanging lamp is drawn as.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fitting {
-    /// The opal globe in its gallery (`lamp_fittings::GLOBE`), its mounting face at the foot
-    /// of its cord.
+    /// Its mounting face at the foot of its cord.
     Globe,
-    /// A chandelier, at its place as she was dressed with it.
     Chandelier(Mat4),
-    /// The caged well-glass fitting (`lamp_fittings::CAGED`) at its place on a wall or flat to
-    /// a deckhead (`lamp_fittings::caged_place`): it does not swing.
+    /// On a wall or flat to a deckhead: it does not swing.
     Caged(Mat4),
 }
 
-/// A lamp hung from her deckhead to swing, in her ship space as it hangs plumb to her deckhead.
+/// In her ship space as it hangs plumb to her deckhead.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pendant {
-    /// Her lamp it is (its index among ShipLamps'), if it is one.
+    /// Its index among ShipLamps'.
     pub lamp: Option<usize>,
     pub fitting: Fitting,
-    /// Where it hangs from, under her deckhead.
     pub pivot: Vec3,
-    /// Where its light is.
     pub light: Vec3,
-    /// How long its cord is, from the pivot down to its gallery: 0 for none.
+    /// From the pivot down to its gallery: 0 for none.
     pub cord: f32,
-    /// How far under the pivot its weight's middle hangs: how long a pendulum it swings as.
+    /// Under the pivot to its weight's middle: the pendulum's length.
     pub length: f32,
 }
 
-/// A lamp's globe hung on its cord, where its fitting is a globe under a deckhead; None where
-/// it is a caged fitting, on a wall or none.
 pub fn globe(index: usize, lamp: &Lamp) -> Option<Pendant> {
     let hung = &lamp.hung;
     if !hung.globe || !hung.fitted || hung.out.y > -0.9 {
@@ -80,9 +70,7 @@ pub fn globe(index: usize, lamp: &Lamp) -> Option<Pendant> {
     })
 }
 
-/// A lamp's caged fitting where its fitting is one (no globe), still on her, its light where
-/// ShipLamps lights it; None for a globe or no fitting. Drawn with the hanging lamps so its
-/// bulb glows as its lamp is lit; it never swings (`Pendant::swings`).
+/// Drawn with the hanging lamps so its bulb glows as its lamp is lit; it never swings.
 pub fn caged(index: usize, lamp: &Lamp) -> Option<Pendant> {
     let hung = &lamp.hung;
     if hung.globe || !hung.fitted {
@@ -100,7 +88,6 @@ pub fn caged(index: usize, lamp: &Lamp) -> Option<Pendant> {
     })
 }
 
-/// A chandelier hung at its place, the lamp it is the fitting of given.
 pub fn chandelier(place: Mat4, lamp: Option<usize>) -> Pendant {
     let pivot = place.w_axis.truncate();
     Pendant {
@@ -113,8 +100,7 @@ pub fn chandelier(place: Mat4, lamp: Option<usize>) -> Pendant {
     }
 }
 
-/// Her hanging lamps: each chandelier with the lamp whose mount it hangs at (the first), then
-/// each other lamp of hers that is a globe under a deckhead, in her lamps' order.
+/// The chandeliers, each with the first lamp at its mount, then the other globes.
 pub fn pendants(lamps: &[Lamp], chandeliers: &[Mat4]) -> Vec<Pendant> {
     let mut taken = vec![false; lamps.len()];
     let mut out = Vec::new();
@@ -138,8 +124,7 @@ pub fn pendants(lamps: &[Lamp], chandeliers: &[Mat4]) -> Vec<Pendant> {
     out
 }
 
-/// The turn a hanging lamp is drawn with off plumb to her deckhead, hanging so (a direction of
-/// her ship space): no further than MOST_SWING.
+/// Off plumb to her deckhead toward `hang` (her ship space), no further than MOST_SWING.
 pub fn turn(hang: Vec3) -> Quat {
     let hang = hang.normalize_or_zero();
     if hang == Vec3::ZERO {
@@ -160,8 +145,6 @@ pub fn turn(hang: Vec3) -> Quat {
 }
 
 impl Pendant {
-    /// A pendulum for it, hanging as long as it does.
-    /// Whether it swings: a caged fitting stands still on her.
     pub fn swings(&self) -> bool {
         !matches!(self.fitting, Fitting::Caged(_))
     }
@@ -170,27 +153,24 @@ impl Pendant {
         LampSwing::on_cord(self.length)
     }
 
-    /// Its swing hung still and plumb to what pulls it (m/s², her ship space): what is not
-    /// swung hangs so.
+    /// Felt in m/s², her ship space.
     pub fn hang_still(&self, swing: &mut LampSwing, felt: Vec3) {
         swing.reset();
         swing.step_felt(felt, 0.0);
     }
 
-    /// Its place turned so about its pivot: a place set down (her ship space) as it swings.
+    /// About its pivot, to set down in her ship space as it swings.
     pub fn turned(&self, turn: Quat) -> Mat4 {
         Mat4::from_translation(self.pivot)
             * Mat4::from_quat(turn)
             * Mat4::from_translation(-self.pivot)
     }
 
-    /// Where its light is, turned so.
     pub fn light_at(&self, turn: Quat) -> Vec3 {
         self.pivot + turn * (self.light - self.pivot)
     }
 
-    /// Its fitting's place hanging plumb to her deckhead: a globe's mounting face at the foot of
-    /// its cord, a chandelier where she was dressed with it.
+    /// Hanging plumb to her deckhead.
     pub fn fitting(&self) -> Mat4 {
         match self.fitting {
             Fitting::Globe => Mat4::from_translation(self.light + Vec3::Y * GLOBE_DROP as f32),
@@ -198,8 +178,7 @@ impl Pendant {
         }
     }
 
-    /// Its cord's place hanging plumb, for CORD_PART (made along +X, LINE_MADE thick): from
-    /// the pivot down to its gallery. None where it has none.
+    /// For CORD_PART, made along +X and LINE_MADE thick.
     pub fn cord(&self) -> Option<Mat4> {
         if self.cord <= 0.0 {
             return None;
@@ -223,8 +202,6 @@ mod tests {
     use sim::rect2::Rect2;
     use sim::vec2::Vec2;
 
-    /// A cabin's lamp: its globe's mount under a deckhead so high over a floor at 0, lit
-    /// ShipLamps' HEIGHT over the floor.
     fn cabin(deckhead: f64) -> Lamp {
         let mount = sim::Vec3::new(4.0, deckhead, 1.0);
         Lamp {
@@ -264,7 +241,6 @@ mod tests {
         assert!((pendant.light - Vec3::new(4.0, 2.12, 1.0)).length() < 1e-5);
         assert!((pendant.cord - (2.7 - 2.12 - GLOBE_DROP as f32)).abs() < 1e-5);
         assert!((pendant.length - 0.58).abs() < 1e-5);
-        // Its gallery at the cord's foot, its globe's middle at the light.
         let face = pendant.fitting().transform_point3(Vec3::ZERO);
         assert!((face.y - (2.12 + GLOBE_DROP as f32)).abs() < 1e-5);
         let cord = pendant.cord().expect("a cord");
@@ -312,7 +288,6 @@ mod tests {
             .transform_point3(Vec3::NEG_Y * GLOBE_DROP as f32);
         let drawn = pendant.turned(swung).transform_point3(bulb);
         assert!((drawn - pendant.light_at(swung)).length() < 1e-5);
-        // As far from its pivot as ever, out the way it hangs.
         let off = pendant.light_at(swung) - pendant.pivot;
         assert!((off.length() - pendant.length).abs() < 1e-5);
         assert!((off.normalize() - listed(20.0) * Vec3::NEG_Y).length() < 1e-4);
@@ -322,7 +297,6 @@ mod tests {
     fn at_rest_it_hangs_plumb_to_her_heel() {
         let pendant = globe(0, &cabin(2.9)).expect("a globe");
         let heel = listed(12.0);
-        // The world's down in her ship space, listed so.
         let felt = heel.inverse() * Vec3::NEG_Y * GRAVITY;
         let mut swing = pendant.swing();
         pendant.hang_still(&mut swing, felt);
@@ -331,7 +305,6 @@ mod tests {
         let off = light - pivot;
         assert!(off.x.abs() < 1e-4 && off.z.abs() < 1e-4, "plumb: {off}");
         assert!(off.y < 0.0);
-        // And stays so, stepped still.
         for _ in 0..240 {
             swing.step_felt(felt, crate::lamp_swing::STEP);
         }

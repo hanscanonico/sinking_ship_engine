@@ -1,6 +1,4 @@
-//! The life in the water and the cold air round the people (ADR 0030): swimmers' wakes, spray
-//! and foam, and breath vapour in the cold. Drawn only, varied by seat; only the nearest
-//! SWIMMERS and BREATHERS show, so a crowd of 128 stays cheap.
+//! Swimmers' wakes and spray, breath in the cold: the nearest few only, kept cheap (ADR 0030).
 
 use crate::axes;
 use crate::figure_move::FigureMove;
@@ -17,30 +15,24 @@ use sim::brawl_rules::BrawlRules;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::snapshot_field::{field, Snapshot};
 
-/// Only the SWIMMERS nearest the eye within WATER_RANGE metres throw water and lay foam; only
-/// the BREATHERS nearest within BREATH_RANGE breathe where it shows.
+/// The nearest SWIMMERS within WATER_RANGE m throw water; BREATHERS within BREATH_RANGE breathe.
 pub const WATER_RANGE: f32 = 35.0;
 pub(crate) const SWIMMERS: usize = 8;
 pub const BREATH_RANGE: f32 = 15.0;
 pub(crate) const BREATHERS: usize = 12;
 
-/// The most grains each system holds: the strokes' spray, the breath in the open air and inside
-/// her, and the eye's own breath.
 pub(crate) const SPRAY_MOST: usize = 240;
 pub(crate) const BREATH_MOST: usize = 72;
 pub(crate) const BREATH_INSIDE_MOST: usize = 36;
 pub(crate) const OWN_BREATH_MOST: usize = 12;
 
-/// The longest step taken at once, in seconds: a stall is not a flurry.
+/// In seconds: a stall is not a flurry.
 pub const LONGEST_STEP: f32 = 0.25;
 
-/// A swimmer's speed at full stroke, m/s (the rules' `swim_speed`): its share of it is how hard
-/// it swims.
+/// The rules' `swim_speed`, m/s: a swimmer's share of it is how hard it swims.
 pub(crate) const SWIM_SPEED: f32 = 2.2;
 
-/// A swimmer lays a patch of wake every WAKE_SPACING metres it swims: WAKE_BREADTH across and
-/// WAKE_LENGTH along its way, its middle WAKE_BEHIND behind its collar, WAKE_LEAST to WAKE_MOST
-/// strong and lying WAKE_SECONDS_LEAST to WAKE_SECONDS_MOST as it swims harder.
+/// A wake patch every WAKE_SPACING m swum (m, strength 0…1, s), stronger the harder it swims.
 pub(crate) const WAKE_SPACING: f32 = 1.5;
 pub(crate) const WAKE_BREADTH: f32 = 0.9;
 pub(crate) const WAKE_LENGTH: f32 = 2.2;
@@ -50,20 +42,16 @@ pub(crate) const WAKE_MOST: f32 = 0.55;
 pub(crate) const WAKE_SECONDS_LEAST: f32 = 1.6;
 pub(crate) const WAKE_SECONDS_MOST: f32 = 2.8;
 
-/// The most ground a swimmer is taken to cover between two frames, in metres: more is a seat put
-/// somewhere else, not swum.
+/// Metres between two frames past which a seat was put elsewhere, not swum.
 pub(crate) const MOST_SWUM: f32 = 3.0;
 
-/// A treader stirs a round patch TREAD_RING across round its shoulders every TREAD_EVERY
-/// seconds of the match, TREAD_FOAM strong, lying TREAD_SECONDS.
+/// A treader's ring round its shoulders, every TREAD_EVERY seconds of the match's clock.
 pub(crate) const TREAD_RING: f32 = 1.5;
 pub(crate) const TREAD_EVERY: f32 = 1.6;
 pub(crate) const TREAD_FOAM: f32 = 0.3;
 pub(crate) const TREAD_SECONDS: f32 = 2.4;
 
-/// Each hand coming down on a stroke throws STROKE_GRAINS drops at full speed (fewer slower), a
-/// treader's sculling hand TREAD_GRAINS; thrown STROKE_RISE_LEAST to STROKE_RISE_MOST up as it
-/// swims harder, within STROKE_SPREAD degrees of straight up, each STROKE_DROP across.
+/// Drops per hand coming down at full speed (fewer slower); rises in m, spread in degrees.
 pub(crate) const STROKE_GRAINS: f32 = 6.0;
 pub(crate) const TREAD_GRAINS: f32 = 1.0;
 pub(crate) const STROKE_RISE_LEAST: f32 = 0.15;
@@ -71,9 +59,7 @@ pub(crate) const STROKE_RISE_MOST: f32 = 0.35;
 pub(crate) const STROKE_SPREAD: f32 = 35.0;
 pub(crate) const STROKE_DROP: f32 = 0.07;
 
-/// A swimmer struggles under STRUGGLE_WARMTH of its warmth, for KNOCKED_IN seconds after coming
-/// into the water and SHOVED after a shove afloat: each stroke throws up to STRUGGLE_GRAINS more,
-/// STRUGGLE_RISE higher, STRUGGLE_SPREAD degrees wider, its foam up to STRUGGLE_FOAM stronger.
+/// Struggling: under STRUGGLE_WARMTH, KNOCKED_IN s after going in, SHOVED s after a shove.
 pub(crate) const STRUGGLE_WARMTH: f32 = 0.35;
 pub(crate) const KNOCKED_IN: f32 = 2.5;
 pub(crate) const SHOVED: f32 = 1.5;
@@ -82,9 +68,7 @@ pub(crate) const STRUGGLE_RISE: f32 = 0.45;
 pub(crate) const STRUGGLE_SPREAD: f32 = 25.0;
 pub(crate) const STRUGGLE_FOAM: f32 = 0.25;
 
-/// A breath every BREATH_CALM seconds standing about, every BREATH_HARD at the hardest (running,
-/// fighting, swimming, spent); each figure is OWN_PACE quicker or slower of its own, and SHIVER
-/// quicker chilled through; never quicker than BREATH_FASTEST nor slower than BREATH_SLOWEST.
+/// Seconds a breath, calm to hardest; OWN_PACE each figure's own, SHIVER chilled through.
 pub(crate) const BREATH_CALM: f32 = 3.6;
 pub(crate) const BREATH_HARD: f32 = 1.4;
 pub(crate) const OWN_PACE: f32 = 0.12;
@@ -92,12 +76,10 @@ pub(crate) const SHIVER: f32 = 0.8;
 pub(crate) const BREATH_FASTEST: f32 = 1.1;
 pub(crate) const BREATH_SLOWEST: f32 = 4.2;
 
-/// How long a figure takes to lose its breath, or get it back, in seconds.
+/// Seconds to lose a breath or get it back.
 pub(crate) const WINDED_SECONDS: f32 = 1.2;
 
-/// A breath out: BREATH_GRAINS puffs over EXHALE s, each BREATH_PUFF growing BREATH_SPREAD times,
-/// blown BREATH_OUT m/s ahead, carried with CARRIED of the body's going, slowed to BREATH_SLOW,
-/// drifting BREATH_DRIFT downwind and rising BREATH_RISE m/s², gone in BREATH_LIFE seconds.
+/// A breath out: puffs over EXHALE s; sizes in m, speeds in m/s, rise in m/s², life in s.
 pub(crate) const BREATH_GRAINS: f32 = 3.0;
 pub(crate) const EXHALE: f32 = 0.4;
 pub(crate) const BREATH_PUFF: f32 = 0.16;
@@ -109,22 +91,19 @@ pub(crate) const BREATH_DRIFT: f32 = 0.35;
 pub(crate) const BREATH_RISE: f32 = 0.06;
 pub(crate) const BREATH_LIFE: f32 = 1.5;
 
-/// The vapour's grey (sRGB), and how strong it shows in the open air and inside her, where it is
-/// less cold.
+/// sRGB; fainter inside her, where it is less cold.
 pub(crate) const BREATH_COLOUR: Vec3 = Vec3::new(0.9, 0.92, 0.94);
 pub(crate) const BREATH_OPACITY: f32 = 0.2;
 pub(crate) const BREATH_INSIDE: f32 = 0.1;
 
-/// The mouth: MOUTH_AHEAD before the head bone and MOUTH_UP over it, as the head is turned.
+/// The mouth's offset from the head bone, turned with the head.
 pub(crate) const MOUTH_AHEAD: f32 = 0.11;
 pub(crate) const MOUTH_UP: f32 = 0.04;
 
 /// How cold it is inside her, of the open air's 1.
 pub(crate) const INSIDE_CHILL: f32 = 0.5;
 
-/// The eye's own breath: only standing still where it is OWN_COLD cold or more (the open air,
-/// or chilled through), a puff OWN_PUFF across OWN_AHEAD before the eye and OWN_BELOW under
-/// it, low in the view and never over it, OWN_OPACITY strong, gone in OWN_LIFE seconds.
+/// The eye's own breath, standing still OWN_COLD cold or more: low in the view, never over it.
 pub(crate) const OWN_COLD: f32 = 0.8;
 pub(crate) const OWN_PUFF: f32 = 0.09;
 pub(crate) const OWN_AHEAD: f32 = 0.45;
@@ -132,22 +111,20 @@ pub(crate) const OWN_BELOW: f32 = 0.2;
 pub(crate) const OWN_OPACITY: f32 = 0.07;
 pub(crate) const OWN_LIFE: f32 = 1.1;
 
-/// What a seat's entry says of it, for its water and its breath.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct State {
     /// Across the deck or the sea, m/s.
     pub speed: f32,
     pub swimming: bool,
-    /// Its warmth, the share of its cold meter left: 1 warm, 0 frozen.
+    /// The share of its cold meter left: 1 warm, 0 frozen.
     pub warmth: f32,
-    /// How hard it is going, 0…1: running, fighting, climbing, swimming, spent (`exertion`).
+    /// How hard it is going, 0…1 (`exertion`).
     pub hard: f32,
     /// The tick the last shove on it landed (`last_hit_at`).
     pub hit_at: i32,
 }
 
 impl State {
-    /// A seat's state as its entry has it, by the match's rules.
     pub fn of(entry: &Snapshot, rules: &BrawlRules) -> State {
         let velocity = field(entry, "vel").as_vec3();
         let speed = ((velocity.x * velocity.x) + (velocity.z * velocity.z)).sqrt() as f32;
@@ -180,7 +157,6 @@ impl State {
         }
     }
 
-    /// A body standing still, warm and at rest, never shoved.
     pub fn resting() -> State {
         State {
             speed: 0.0,
@@ -192,9 +168,6 @@ impl State {
     }
 }
 
-/// How hard a body is going, 0…1: on its feet its speed's share of a run up to 0.7, swimming
-/// 0.45 and up to 0.9 at full stroke; fighting (a shove wound up, loosed, or taken) at least
-/// 0.85, climbing 0.8, spent (exhausted, or under a quarter of its stamina) all out.
 pub(crate) fn exertion(
     speed: f32,
     walk_speed: f32,
@@ -220,9 +193,7 @@ pub(crate) fn exertion(
     hard.clamp(0.0, 1.0)
 }
 
-/// Seconds between two breaths of a figure going so hard (0…1), its own share of the pace
-/// (0…1, from its seat), chilled so far through (0…1): bounded by BREATH_FASTEST and
-/// BREATH_SLOWEST.
+/// Seconds between breaths; `hard`, `own` (its seat's share of the pace) and `chilled` 0…1.
 pub(crate) fn breath_period(hard: f32, own: f32, chilled: f32) -> f32 {
     let pace = lerp(BREATH_CALM, BREATH_HARD, hard);
     let own = 1.0 + (OWN_PACE * ((own.clamp(0.0, 1.0) * 2.0) - 1.0));
@@ -230,8 +201,7 @@ pub(crate) fn breath_period(hard: f32, own: f32, chilled: f32) -> f32 {
     (pace * own * shiver).clamp(BREATH_FASTEST, BREATH_SLOWEST)
 }
 
-/// How hard a swimmer struggles, 0…1: chilled under STRUGGLE_WARMTH, so many seconds after it
-/// came into the water, so many after a shove landed on it there.
+/// How hard a swimmer struggles, 0…1: chilled, just in the water, or just shoved.
 pub(crate) fn struggle(warmth: f32, afloat_for: f32, shoved: f32) -> f32 {
     let cold = ((STRUGGLE_WARMTH - warmth) / STRUGGLE_WARMTH).clamp(0.0, 1.0);
     let fresh = (1.0 - (afloat_for / KNOCKED_IN)).clamp(0.0, 1.0);
@@ -239,9 +209,7 @@ pub(crate) fn struggle(warmth: f32, afloat_for: f32, shoved: f32) -> f32 {
     cold.max(fresh).max(knocked)
 }
 
-/// Where in a clip (0 to under 1) a hand comes down into the sea, from its heights over the
-/// waterline at even shares of the clip: the steepest pass down through it, else where it sinks
-/// fastest; a hand that never moves strokes at the start.
+/// Where in its clip (0..1) a hand enters the sea, from its heights at even shares of the clip.
 pub fn beat(heights: &[f32]) -> f32 {
     let count = heights.len();
     if count < 2 {
@@ -271,8 +239,7 @@ pub fn beat(heights: &[f32]) -> f32 {
         .map_or(0.0, |(_, share)| share.rem_euclid(1.0))
 }
 
-/// Whether a clip going on from one share of it to another (wrapping round, never more than
-/// half of it a frame) passed a beat: past it, or onto it.
+/// Whether a clip going `from` to `to` (wrapping) passed `beat`; over half a clip is a jump.
 pub fn crossed(from: f32, to: f32, beat: f32) -> bool {
     let gone = (to - from).rem_euclid(1.0);
     if gone <= 0.0 || gone > 0.5 {
@@ -282,8 +249,7 @@ pub fn crossed(from: f32, to: f32, beat: f32) -> bool {
     ahead > 0.0 && ahead <= gone
 }
 
-/// A head's mouth, in a figure's own space (its rest facing +Z): the head bone's place and its
-/// turn from its rest; the mouth's point and the way it breathes out.
+/// The mouth and the way it breathes, in the figure's own space (rest facing +Z).
 pub fn mouth(head: Vec3, turn: Quat) -> (Vec3, Vec3) {
     let ahead = turn * Vec3::Z;
     (
@@ -292,45 +258,42 @@ pub fn mouth(head: Vec3, turn: Quat) -> (Vec3, Vec3) {
     )
 }
 
-/// A figure drawn this frame, as its water and breath need it: all in the world.
+/// A figure drawn this frame, all in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
     pub seat: usize,
-    /// How far it stands from the eye, metres.
+    /// From the eye, metres.
     pub distance: f32,
-    /// Whether it stands inside her.
     pub inside: bool,
-    /// The move it is drawn in, how far through that move's clip, and where in it each hand's
-    /// stroke comes down (`beat`; left, right).
     pub figure_move: FigureMove,
     pub phase: f32,
+    /// Where in the clip each hand's stroke comes down (`beat`; left, right).
     pub beats: [f32; 2],
-    /// Its collar (a swimmer's is at the sea's face), its hands, its mouth and the way it faces.
+    /// A swimmer's is at the sea's face.
     pub collar: Vec3,
     pub hands: [Vec3; 2],
     pub mouth: Vec3,
     pub breathes: Vec3,
-    /// Its going, m/s.
+    /// m/s.
     pub velocity: Vec3,
     pub state: State,
 }
 
 impl Body {
-    /// Whether it swims or treads water in the open sea: what throws water here.
+    /// Swimming or treading in the open sea: what throws water here.
     pub fn afloat(&self) -> bool {
         self.state.swimming
             && !self.inside
             && matches!(self.figure_move, FigureMove::Swim | FigureMove::Tread)
     }
 
-    /// The height of the sea's face at it, a swimmer's.
+    /// The sea's face at it: right for a swimmer only.
     pub fn surface(&self) -> f32 {
         self.collar.y + SWIM_LINE
     }
 }
 
-/// The eye's own seat: where the eye is and the way it looks (world), whether it is inside her,
-/// and its state.
+/// The eye's own seat, in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Own {
     pub eye: Vec3,
@@ -339,9 +302,7 @@ pub struct Own {
     pub state: State,
 }
 
-/// A patch of a swimmer's wake to lay on the sea (`GashFx::wake`): its middle (world), its way
-/// along (level), how big across (x) and along (y), how strong (0…1), how long it lies, and how
-/// far from the eye it is.
+/// A wake patch for `GashFx::wake`: `size` across (x) and along (y), `strength` 0…1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wake {
     pub at: Vec3,
@@ -352,11 +313,9 @@ pub struct Wake {
     pub distance: f32,
 }
 
-/// One seat's breath and water as kept from frame to frame.
 #[derive(Clone, Copy, Debug)]
 struct Kept {
     seen: bool,
-    /// Its own share of the pace, 0…1, from its seat.
     own: f32,
     breath: Breath,
     afloat: bool,
@@ -370,8 +329,7 @@ struct Kept {
     ring: f32,
 }
 
-/// A breathing: how far through the breath it is (0…1), the breath out's seconds left, the puffs
-/// owed and not yet blown (a share of one), and how hard it is going as followed.
+/// How far through the breath (0…1), the breath out's seconds left, puffs owed, hardness followed.
 #[derive(Clone, Copy, Debug, Default)]
 struct Breath {
     at: f32,
@@ -381,7 +339,7 @@ struct Breath {
 }
 
 impl Breath {
-    /// Goes on so many seconds going so hard (0…1), chilled so far: the puffs to blow now.
+    /// The puffs to blow now.
     fn go(&mut self, seconds: f32, hard: f32, own: f32, chilled: f32) -> usize {
         self.hard += (hard - self.hard) * (1.0 - (-seconds / WINDED_SECONDS).exp());
         self.at += seconds / breath_period(self.hard, own, chilled);
@@ -422,7 +380,7 @@ impl Kept {
         }
     }
 
-    /// Out of the water, or not drawn: its strokes and its wake start again when it swims.
+    /// Out of the water, or not drawn: its strokes and wake start afresh when it swims.
     fn ashore(&mut self) {
         self.afloat = false;
         self.phase = None;
@@ -431,7 +389,6 @@ impl Kept {
     }
 }
 
-/// Which systems it holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Held {
     Spray,
@@ -447,7 +404,6 @@ const HELD: [Held; 4] = [
     Held::OwnBreath,
 ];
 
-/// The water and breath round the people (see the module header).
 pub struct PeopleFx {
     systems: Vec<ParticleSystem>,
     kept: Vec<Kept>,
@@ -464,12 +420,11 @@ pub struct PeopleFx {
     laid: usize,
 }
 
-/// A body chosen to throw water, and to breathe.
+/// Bits of `chosen`.
 const WATER: u8 = 1;
 const BREATHES: u8 = 2;
 
 impl PeopleFx {
-    /// Nothing going; its streams seeded from a seed.
     pub fn new(seed: u64) -> PeopleFx {
         PeopleFx {
             systems: HELD
@@ -492,12 +447,12 @@ impl PeopleFx {
         }
     }
 
-    /// The patches of wake laid this step, nearest swimmers first, for `GashFx::wake`.
+    /// Laid this step, nearest swimmers first.
     pub fn wakes(&self) -> &[Wake] {
         &self.wakes
     }
 
-    /// How many grains are up: spray, breath (in the open and inside together), the eye's own.
+    /// Grains up: spray, breath (outside and inside together), the eye's own.
     pub fn counts(&self) -> (usize, usize, usize) {
         (
             self.system(Held::Spray).count(),
@@ -506,12 +461,11 @@ impl PeopleFx {
         )
     }
 
-    /// How many swimmers threw water and how many figures breathed where it shows this step.
     pub fn chosen(&self) -> (usize, usize) {
         (self.swimmers, self.breathers)
     }
 
-    /// How many drops of spray, puffs of breath and patches of wake have been asked for in all.
+    /// Drops, puffs and wake patches asked for in all.
     pub fn made(&self) -> (usize, usize, usize) {
         (self.sprayed, self.puffed, self.laid)
     }
@@ -527,8 +481,7 @@ impl PeopleFx {
         self.wakes.clear();
     }
 
-    /// A frame: the figures drawn near the eye and the eye's own seat, the figures' seconds gone
-    /// by (their clips' and their breath's) and the match's (a treader's rings').
+    /// `seconds` drives clips and breath, `match_seconds` a treader's rings.
     pub fn step(&mut self, bodies: &[Body], own: Option<&Own>, seconds: f32, match_seconds: f32) {
         let seconds = seconds.clamp(0.0, LONGEST_STEP);
         let match_seconds = match_seconds.clamp(0.0, LONGEST_STEP);
@@ -553,7 +506,6 @@ impl PeopleFx {
             }
         }
 
-        // The nearest swimmers throw water, the nearest figures breathe.
         self.chosen.clear();
         self.chosen.resize(bodies.len(), 0);
         self.swimmers = self.choose(bodies, WATER, WATER_RANGE, SWIMMERS, Body::afloat);
@@ -570,7 +522,6 @@ impl PeopleFx {
         }
     }
 
-    /// Marks the bodies so chosen: the nearest `most` within `range` for which `takes` holds.
     fn choose(
         &mut self,
         bodies: &[Body],
@@ -596,7 +547,7 @@ impl PeopleFx {
         self.picked.len()
     }
 
-    /// A body's time in the water, its strokes, its wake and its ring: thrown only if chosen.
+    /// Kept up for every body; thrown only if chosen.
     fn water(&mut self, body: &Body, chosen: bool, seconds: f32, match_seconds: f32) {
         let afloat = body.afloat();
         let kept = &mut self.kept[body.seat];
@@ -622,7 +573,6 @@ impl PeopleFx {
         kept.afloat = true;
         let struggle = struggle(body.state.warmth, kept.afloat_for, kept.shoved);
 
-        // The strokes: each hand on its beat of the clip, as the clip passes it.
         let mut strokes = [false; 2];
         if let (Some(from), true) = (kept.phase, kept.figure_move == body.figure_move) {
             for (hand, stroke) in strokes.iter_mut().enumerate() {
@@ -632,7 +582,6 @@ impl PeopleFx {
         kept.phase = Some(body.phase);
         kept.figure_move = body.figure_move;
 
-        // The ground swum since the last frame, and the way.
         let xz = Vec2::new(body.collar.x, body.collar.z);
         let swum = kept.last.map_or(Vec2::ZERO, |last| xz - last);
         kept.last = Some(xz);
@@ -700,8 +649,6 @@ impl PeopleFx {
         }
     }
 
-    /// The drops a hand throws coming down on a stroke: more and higher the harder it swims, and
-    /// the harder it struggles.
     fn stroke(&mut self, body: &Body, hand: usize, struggle: f32) {
         let swimming = body.figure_move == FigureMove::Swim;
         let share = (body.state.speed / SWIM_SPEED).clamp(0.0, 1.2);
@@ -741,8 +688,7 @@ impl PeopleFx {
         }
     }
 
-    /// A body's breath goes on; a breath out is blown from its mouth if chosen, and not under
-    /// the sea.
+    /// Kept up for every body; blown only if chosen.
     fn breathe(&mut self, body: &Body, chosen: bool, seconds: f32) {
         let afloat = body.afloat();
         let kept = &mut self.kept[body.seat];
@@ -782,7 +728,6 @@ impl PeopleFx {
         }
     }
 
-    /// The eye's own breath: a faint puff low before the eye, standing still in the cold.
     fn breathe_own(&mut self, own: &Own, seconds: f32) {
         let state = own.state;
         let puffs = self.own.go(seconds, state.hard, 0.5, 1.0 - state.warmth);
@@ -813,7 +758,6 @@ impl PeopleFx {
         }
     }
 
-    /// What to draw now: a sprite a grain, the spray, then the breath.
     pub fn sprites(&self, out: &mut Vec<Sprite>) {
         for held in HELD {
             let system = self.system(held);
@@ -866,7 +810,6 @@ impl PeopleFx {
     }
 }
 
-/// Each system's settings, its own stream seeded from a seed.
 fn settings(held: Held, seed: u64) -> Settings {
     let mut made = match held {
         // The sinking's own drops, falling as they do.
@@ -914,7 +857,6 @@ fn settings(held: Held, seed: u64) -> Settings {
 mod tests {
     use super::*;
 
-    /// A swimmer in the open at a place, going along +X so fast, its clip a stroke a second.
     fn swimmer(seat: usize, x: f32, speed: f32, phase: f32) -> Body {
         let figure_move = if speed >= figure_moves::SWIM_FROM as f32 {
             FigureMove::Swim
@@ -947,7 +889,6 @@ mod tests {
         }
     }
 
-    /// A figure standing on her deck so far from the eye, going so hard.
     fn stander(seat: usize, distance: f32, hard: f32) -> Body {
         let at = Vec3::new(distance, 1.0, 0.0);
         Body {
@@ -969,8 +910,7 @@ mod tests {
         }
     }
 
-    /// Plays a scene for so many seconds at a frame rate: each body made by `at` from the
-    /// seconds gone; the made counts at the end, and the most grains seen up at once.
+    /// Also returns the most grains seen up at once.
     fn play(
         seconds: f32,
         rate: f32,
@@ -990,7 +930,6 @@ mod tests {
         (fx, most)
     }
 
-    /// A swimmer swimming along at a speed, its stroke a second.
     fn swim(speed: f32) -> impl FnMut(f32) -> Vec<Body> {
         move |t| vec![swimmer(0, speed * t, speed, t.fract())]
     }
@@ -1166,8 +1105,7 @@ mod tests {
         assert!(a.2.abs_diff(b.2) <= 2, "wakes {a:?} {b:?}");
     }
 
-    /// The worst a crowd asks of it: 128 figures within reach, half of them struggling in the
-    /// sea, all breathing hard. Run with `--ignored --nocapture`.
+    /// The worst crowd: 128 in reach, half struggling in the sea. `--ignored --nocapture`.
     #[test]
     #[ignore]
     fn crowd_fx_bench() {

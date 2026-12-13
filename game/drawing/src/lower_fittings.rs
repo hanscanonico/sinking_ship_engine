@@ -1,6 +1,4 @@
-//! What her lower spaces are for, on the boxes standing on their floors (tools/models/holds.py):
-//! her shaft's run, her steering engine, chain lockers and tanks. Each part is scaled along its
-//! axes to the box it dresses: the box is what a body is held off.
+//! Each part is scaled to the box it dresses, the box being what a body is held off.
 
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::room_furniture;
@@ -19,14 +17,14 @@ pub const BIN: &str = "chain_bin";
 pub(crate) const TANK: &str = "tank_body";
 const PARTS: [&str; 6] = [SHAFT, PLUMMER, COUPLING, STEERING, BIN, TANK];
 
-/// The box each part is made to: long (its X), deep (its Y) and high (tools/models/holds.py).
+/// Long (its X), deep (its Y) and high, as tools/models/holds.py makes them.
 pub const SHAFT_BOX: GVec3 = GVec3::new(1.0, 0.45, 0.85);
 pub const PLUMMER_BOX: GVec3 = GVec3::new(0.35, 0.45, 0.85);
 pub const STEERING_BOX: GVec3 = GVec3::new(0.8, 1.6, 1.25);
 pub const BIN_BOX: GVec3 = GVec3::new(2.6, 0.45, 3.0);
 pub const TANK_BOX: GVec3 = GVec3::new(2.0, 2.0, 1.5);
 
-/// The shaft's axis this far under its box's top; its plummer blocks and couplings apart.
+/// Under the box's top.
 pub(crate) const SHAFT_AXIS: f64 = 0.22;
 pub(crate) const PLUMMER_SPACING: f64 = 2.4;
 pub(crate) const COUPLING_SPACING: f64 = 4.0;
@@ -56,13 +54,11 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// The boxes drawn as what her lower spaces hold, by index: what ShipDrawing leaves to these models.
+/// Blocker indices ShipDrawing leaves to these models.
 pub fn drawn(layout: &ShipLayout, kinds: &[RoomKind]) -> Vec<usize> {
     boxes(layout, kinds).iter().map(|b| b.3).collect()
 }
 
-/// Every box her lower spaces hold that these models draw, with its room, the room's kind, and
-/// its index among her blockers.
 pub fn boxes<'a>(
     layout: &'a ShipLayout,
     kinds: &[RoomKind],
@@ -99,7 +95,6 @@ pub fn boxes<'a>(
     found
 }
 
-/// Every part her lower spaces' boxes are drawn in, each with its place.
 pub fn placements<'a>(layout: &'a ShipLayout, kinds: &[RoomKind]) -> Vec<Placed<'a>> {
     let mut placed = Vec::new();
     for (room, kind, held, _) in boxes(layout, kinds) {

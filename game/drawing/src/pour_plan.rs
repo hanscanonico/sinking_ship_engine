@@ -1,6 +1,4 @@
-//! Where water pours through an opening inside her, and how hard: a sheet from where it leaves
-//! the higher side to where it meets the lower, thrown out by the head over it, and froth where
-//! it lands. Never through the gash, a deck's gaps or a leak. Presentation only, in ship space.
+//! Water pouring through her openings, drawn as sheets and froth; presentation only, ship space.
 
 use crate::shell_lining;
 use sim::aabb::Aabb;
@@ -14,41 +12,30 @@ use std::sync::Arc;
 
 /// How far under its highest corner a pour's side may stand and still be drawn over its bottom.
 pub const SHOWS: f64 = 0.02;
-/// The least difference across an opening that pours, in metres, and the fall at which a pour
-/// is a solid sheet where the pose has no flow through it.
+/// The least difference across an opening that pours, m; also the fall of a solid sheet.
 pub const POURS: f64 = 0.03;
 pub(crate) const FLOOD: f64 = 1.0;
-/// The water through an opening, in m³ a second per metre of its width, at which its pour is a
-/// solid sheet; and the least strength one is drawn at.
+/// m³ a second per metre of width at which a pour is a solid sheet.
 pub const FLOW_FULL: f64 = 2.0;
 pub const THINNEST: f64 = 0.15;
-/// How far into the lower side a pour hangs off its opening, clear of the wall; for an opening
-/// in her shell, `OFF_SHELL` — or `OFF_WALL` off the face of the lining her data has inside.
 pub const OFF_WALL: f64 = 0.12;
 pub const OFF_SHELL: f64 = 0.4;
-/// The furthest a pour is thrown out from its opening as it falls, in metres.
 pub const MOST_THROW: f64 = 1.6;
 /// How much of its width a leaking opening's trickle is.
 pub const TRICKLE: f64 = 0.12;
-/// The froth where a pour lands: how far out along its fall it spreads, at the least and at a
-/// full flood; how much wider than the pour; how far over the water.
 pub(crate) const LANDING_LEAST: f64 = 0.5;
 pub(crate) const LANDING_MOST: f64 = 1.1;
 pub(crate) const LANDING_WIDER: f64 = 0.4;
 pub const FROTH_LIFT: f64 = 0.015;
-/// The air a cell blows out through an opening as its water reaches the top: a burst this wide,
-/// standing this far into the side it comes out of.
 pub(crate) const BURST_WIDTH: f64 = 1.4;
 pub(crate) const BURST_IN: f64 = 0.4;
 /// How far under both poses' heights an opening's middle may stand on the ship drawn between them.
 pub(crate) const TICK_SLACK: f64 = 0.05;
-/// The cell a side of an opening has for the sea or the sky.
+/// The sea or the sky, as a side's cell.
 pub const SEA: i32 = -1;
-/// The room of a pour that falls into the sea: everywhere.
 pub const ANYWHERE: Aabb = Aabb::new(Vec3::new(-1e9, -1e9, -1e9), Vec3::new(2e9, 2e9, 2e9));
 
-/// What crosses a pour: nothing, a second sheet across a hole in a deck, or one edge-on to a
-/// round jet's.
+/// A second sheet across a pour: through a hole in a deck, or edge-on for a round jet.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Crossing {
     #[default]
@@ -57,8 +44,6 @@ pub enum Crossing {
     Round,
 }
 
-/// A pour as drawn at a moment, in her ship space: a sheet `width` along `across` by `tall`
-/// down the world's down, its froth at `lands`, all kept in `room`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Sheet {
     pub middle: Vec3,
@@ -70,7 +55,6 @@ pub struct Sheet {
     pub tall: f64,
     /// Metres out along `normal` by its foot.
     pub thrown: f64,
-    /// `THINNEST`…1.
     pub strength: f64,
     pub outdoor: bool,
     pub crossing: Crossing,
@@ -81,13 +65,10 @@ pub struct Sheet {
     pub room: Aabb,
     /// The water it brings, m³ a second (none known: -1), for its spread (ADR 0055).
     pub flow: f64,
-    /// The cell it lands in, `SEA` for the sea.
     pub lands_in: i32,
 }
 
-/// Air blown out of a cell through an opening as its water reaches the top, or a pocket's as it
-/// goes free (`PocketPlan`): the cell whose water it breaks — `SEA` for the sea's —, the point
-/// of hers it breaks the water over, where that water stands in the world, and how wide.
+/// Air out of a cell as its water reaches an opening's top, or out of a freed pocket.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Burst {
     pub cell: i32,
@@ -124,8 +105,7 @@ pub struct PourPlan {
     wet: Vec<usize>,
     wet_then: Option<Arc<ShipPose>>,
     wet_now: Option<Arc<ShipPose>>,
-    /// The passages the poses last had flows for (by where their list lies), and per opening
-    /// where its flow lies among them, -1 for none.
+    /// The poses' passage list last seen (by address), and each opening's place in it (-1: none).
     flow_names: Option<(usize, usize)>,
     flow_at: Vec<i32>,
     up: Vec3,
@@ -133,9 +113,7 @@ pub struct PourPlan {
 }
 
 impl PourPlan {
-    /// The pours through the openings water can pass after the hit and, once each gives way,
-    /// those shut until it fails; with her layout, a pour in from the sea hangs off the lining
-    /// of the room inside (`shell_lining`).
+    /// With her layout, a pour in from the sea hangs off the room's lining (`shell_lining`).
     pub fn new(
         structure: Arc<ShipStructure>,
         passages: &[ShipOpening],
@@ -213,34 +191,28 @@ impl PourPlan {
         plan
     }
 
-    /// The openings, by index: the passages', then those shut until they fail.
+    /// The passages', then those shut until they fail.
     pub fn openings(&self) -> &[ShipOpening] {
         &self.openings
     }
 
-    /// The openings whose pours may show between the two poses last found for, by index.
     pub fn wet(&self) -> &[usize] {
         &self.wet
     }
 
-    /// How far into her a pour in from the sea through an opening hangs off it.
     pub fn off_shell_of(&self, index: usize) -> f64 {
         self.off_shell[index]
     }
 
-    /// The box a pour falling into side 0 or 1 of an opening is kept in.
     pub fn room(&self, index: usize, side: usize) -> Aabb {
         self.rooms[index * 2 + side]
     }
 
-    /// The cell on side 0 or 1 of an opening, `SEA` for the sea or the sky.
     pub fn side(&self, index: usize, side: usize) -> i32 {
         self.sides[index * 2 + side]
     }
 
-    /// The openings whose pours may show between two poses, worked out once per pair (a tick),
-    /// and the air those that do not pour blew out since last told, into bursts, at the world
-    /// heights `levels` has. Asked again of the same two poses, it does nothing.
+    /// Once per pair of poses (a tick): asked again of the same two, it does nothing.
     pub fn find(
         &mut self,
         then: &Arc<ShipPose>,
@@ -323,9 +295,7 @@ impl PourPlan {
         }
     }
 
-    /// The pour through an opening found wet, at the moment drawn (cells at the world heights
-    /// `levels` has, the sea at 0): its sheet where it pours, and the air blown out of a side
-    /// whose water has just reached its top, into bursts.
+    /// `levels` are the cells' world heights; the sea stands at 0.
     pub fn plan(
         &mut self,
         index: usize,
@@ -380,7 +350,6 @@ impl PourPlan {
             (second, first)
         };
 
-        // The floor of the lower side under the opening, as high as it stands in the world.
         let under = Vec3::new(
             opening.centre.x,
             self.floors[index * 2 + low],
@@ -404,8 +373,7 @@ impl PourPlan {
         let mut across;
         let mut normal;
         if axis == 1 {
-            // A hole in a deck: water falls through it from over the hole, if the higher side
-            // is over it, down the hole's longer way.
+            // A hole in a deck pours only if the higher side is over it.
             if !self.over(side_high, opening.centre.y) {
                 return None;
             }
@@ -447,8 +415,7 @@ impl PourPlan {
 
         let tall = from - to;
 
-        // Through a wall it leaves at the speed the head over it drives and arcs on into the
-        // lower side as it falls: thrown 2 √(head × fall) out.
+        // Torricelli's jet through a wall lands 2 √(head × fall) out.
         let mut thrown = 0.0;
         if axis != 1 {
             let head = (head_high - (from + bottom.max(head_low)) * 0.5).max(0.0);
@@ -459,7 +426,6 @@ impl PourPlan {
         across = self.flat(across);
         normal = self.flat(normal);
 
-        // Level with the world, across and out from the opening square to each other.
         normal = (normal - across * normal.dot(across)).normalized();
         let mut sheet = Sheet {
             middle: self.at_height(centre, (from + to) * 0.5),
@@ -485,7 +451,6 @@ impl PourPlan {
             sheet.cross_width = short_side;
             sheet.landing_along = short_side + LANDING_WIDER;
         } else if opening.kind == OpeningKind::Porthole {
-            // A round jet: a second sheet edge-on to the first, arcing out the same way.
             sheet.crossing = Crossing::Round;
             sheet.cross_width = width;
         }
@@ -493,23 +458,19 @@ impl PourPlan {
         Some(sheet)
     }
 
-    /// The world height a point of hers stands at on the ship as drawn.
     pub fn height(&self, point: Vec3) -> f64 {
         self.up.dot(point) + self.rise
     }
 
-    /// A point of hers moved along the world's up to a world height on the ship as drawn.
     pub(crate) fn at_height(&self, point: Vec3, height: f64) -> Vec3 {
         point + self.up * (height - self.height(point))
     }
 
-    /// The lowest and highest world heights a box of hers reaches on the ship as drawn.
     pub fn reach(&self, aabb: Aabb) -> Vec2 {
         reach(aabb, self.up, self.rise)
     }
 
-    /// The air out of an opening on the water of each side whose water has just reached the
-    /// opening's top since last told: bubbles breaking its surface beside the opening.
+    /// A burst on each side whose water has reached the opening's top since last told.
     fn blow(
         &mut self,
         index: usize,
@@ -539,7 +500,7 @@ impl PourPlan {
         }
     }
 
-    /// The water passing an opening under a pose, in m³ a second, or -1 where it has none.
+    /// m³ a second, or -1 where the pose has none.
     fn flow_of(&mut self, index: usize, pose: &ShipPose) -> f64 {
         if pose.flows.is_empty() {
             return -1.0;
@@ -568,8 +529,7 @@ impl PourPlan {
         }
     }
 
-    /// A cell's water's world height under a pose — its floor's, dry, for a pose that keeps no
-    /// cells —; the sea's 0.
+    /// A pose that keeps no cells has them dry, at their floors.
     fn level_of(&self, pose: &ShipPose, cell: i32) -> f64 {
         if cell == SEA {
             return 0.0;
@@ -581,12 +541,10 @@ impl PourPlan {
         }
     }
 
-    /// Whether a side — the sea for `SEA` — stands over a height of hers.
     fn over(&self, side: i32, at: f64) -> bool {
         side == SEA || self.structure.cells[side as usize].low.y >= at - 0.01
     }
 
-    /// The middle of a side along an axis; far out for the sea.
     fn middle_of(&self, side: i32, axis: usize) -> f64 {
         if side == SEA {
             return 1e3;
@@ -596,14 +554,11 @@ impl PourPlan {
         (cell.low[axis] + cell.high[axis]) * 0.5
     }
 
-    /// A direction of hers laid level with the world, a unit long.
     fn flat(&self, direction: Vec3) -> Vec3 {
         (direction - self.up * direction.dot(self.up)).normalized()
     }
 }
 
-/// Whether an opening is ever drawn pouring: never the gash, a deck's gaps or a leak, nor a
-/// space's open top.
 pub fn drawn(opening: &ShipOpening) -> bool {
     let kind = opening.kind;
     kind != OpeningKind::Gash
@@ -612,14 +567,12 @@ pub fn drawn(opening: &ShipOpening) -> bool {
         && !open_top(opening)
 }
 
-/// Whether an opening is a space's open top — a working deck between bulwarks, open to the sky.
-/// The sea comes aboard such a well over its edges, never down through its sky.
+/// A well open to the sky: the sea comes aboard over its edges, never down through its sky.
 pub fn open_top(opening: &ShipOpening) -> bool {
     opening.kind == OpeningKind::Open && opening.joins.iter().any(|j| j == ShipOpening::SKY)
 }
 
-/// The box a pour falling into a side of an opening is drawn in, ship space: the cell's own and
-/// the opening's span — to its faces and no further —; everywhere for the sea.
+/// The cell's box grown to the opening's span; everywhere for the sea.
 pub fn room_of(structure: &ShipStructure, cell: i32, span: Aabb) -> Aabb {
     if cell == SEA {
         return ANYWHERE;
@@ -634,9 +587,7 @@ pub fn room_of(structure: &ShipStructure, cell: i32, span: Aabb) -> Aabb {
     Aabb::new(from, to - from)
 }
 
-/// How hard a pour is drawn pouring, `THINNEST`…1: from the water passing its opening in m³ a
-/// second over the opening's width; where the pose has none (flow below 0), from the height its
-/// water falls.
+/// `THINNEST`…1, from the flow per width; from the fall where the pose has no flow (below 0).
 pub fn strength(drop: f64, flow: f64, width: f64) -> f64 {
     if flow < 0.0 {
         return clamp(drop / FLOOD, THINNEST, 1.0);
@@ -645,8 +596,6 @@ pub fn strength(drop: f64, flow: f64, width: f64) -> f64 {
     clamp(flow / (width.max(0.1) * FLOW_FULL), THINNEST, 1.0)
 }
 
-/// How wide an opening's water pours: across a wall, its width along it; through a deck, its
-/// longer side.
 pub fn width_of(opening: &ShipOpening) -> f64 {
     let axis = opening.facing();
     if axis == 1 {
@@ -656,8 +605,7 @@ pub fn width_of(opening: &ShipOpening) -> f64 {
     opening.size[if axis == 0 { 2 } else { 0 }]
 }
 
-/// The lowest and highest world heights a box of hers reaches on the ship as drawn — the
-/// world's up in her axes and her origin's world height (CellSurface.reach).
+/// A box's lowest and highest world heights, from the world's up in her axes (CellSurface.reach).
 pub fn reach(aabb: Aabb, up: Vec3, rise: f64) -> Vec2 {
     let (mut low, mut high) = (rise, rise);
     let end = aabb.end();

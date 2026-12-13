@@ -1,25 +1,20 @@
-//! A shove coming and a bonus worn, drawn on one person: hands glowing, sparks off the fists,
-//! speed lines, a band round the chest per bonus; its own seeded particles. A person's holder
-//! has a body's axes (ahead +X, up +Y, right +Z); a seat's own arms' holder has the eye's.
+//! A shove's glow, sparks and speed lines, and bonus bands; held in a body's or the eye's axes.
 
 use crate::charge_look::{self, Band};
 use crate::maths::{lerp_colour, linear, Draws};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::player_state::PlayerAction;
 
-/// A charge's ember and its white-hot core (the Godot game's ArtPalette.CHARGE and CHARGE_CORE).
+/// The Godot game's ArtPalette.CHARGE and CHARGE_CORE.
 pub(crate) const HOT: Vec4 = Vec4::new(1.0, 0.416, 0.078, 1.0);
 pub(crate) const CORE: Vec4 = Vec4::new(1.0, 0.94, 0.76, 1.0);
 
-/// How bright glowing hands, sparks and speed lines are on the screen at their fullest, before
-/// tonemapping, whatever the exposure.
+/// On the screen before tonemapping, whatever the exposure.
 pub const HANDS_BRIGHT: f32 = 3.0;
 pub const SPARKS_BRIGHT: f32 = 4.0;
 pub(crate) const LINES_BRIGHT: f32 = 1.2;
 
-/// A spark: how many stream off each point a second at an empty charge and a full one, the
-/// share of them flying at an empty one, how far up and back each flies a second, in metres,
-/// give or take, and how wide it is.
+/// Sparks a second off each point, at an empty charge and a full one.
 pub(crate) const SPARKS_PER_SECOND: f32 = 22.0;
 pub(crate) const SPARKS_PER_SECOND_FULL: f32 = 41.0;
 pub(crate) const SPARKS_FROM: f32 = 0.3;
@@ -27,17 +22,13 @@ pub(crate) const SPARK_RISE: f32 = 0.6;
 pub(crate) const SPARK_BACK: f32 = 0.36;
 pub(crate) const SPARK_WIDTH: f32 = 0.022;
 
-/// A spark's streak as a share of the Godot game's, and of that before a seat's own eye.
+/// Shares of the Godot game's streak; the own one before a seat's own eye.
 pub(crate) const STREAK: f32 = 0.5;
 pub(crate) const OWN_STREAK: f32 = 0.25;
 
-/// A spark's life, in seconds, at an empty charge and a full one.
 pub(crate) const SPARK_LIFE: f32 = 0.55;
 pub(crate) const SPARK_LIFE_FULL: f32 = 0.3;
 
-/// A speed line: how many a second, how far behind the chest each starts, how fast it runs
-/// back, m/s, and its life; how long it is at a charge's full walk; how wide; and how far under
-/// and over the chest, and to each side, they run.
 pub(crate) const LINES_PER_SECOND: f32 = 13.0;
 pub(crate) const LINE_FROM: f32 = 0.3;
 pub(crate) const LINE_SPEED: f32 = 2.0;
@@ -48,9 +39,7 @@ pub(crate) const LINE_LOW: f32 = -0.85;
 pub(crate) const LINE_HIGH: f32 = 0.2;
 pub(crate) const LINE_SIDE: f32 = 0.35;
 
-/// A bonus's band: its share of the way up the spine from hips to neck, metres ahead of the
-/// spine, each next band BAND_STEP lower; its half-widths, thickness and depth (m); its glow in
-/// nits for full white.
+/// Its share up the spine from hips to neck; the next BAND_STEP lower. BAND_GLOW in nits.
 pub(crate) const BAND_AT: f32 = 0.66;
 pub(crate) const BAND_AHEAD: f32 = 0.05;
 pub(crate) const BAND_STEP: f32 = 0.15;
@@ -59,18 +48,16 @@ pub(crate) const BAND_FRONT: f32 = 0.155;
 pub(crate) const BAND_THICK: f32 = 0.016;
 pub(crate) const BAND_DEEP: f32 = 0.055;
 pub const BAND_GLOW: f32 = 40.0;
-/// Many kinds worn: the lowest share up the spine a band may sit at, and how much of the room
-/// between two bands' middles one may fill, so every kind shows apart (ADR 0112).
+/// With many kinds worn, so every kind still shows apart (ADR 0112).
 pub(crate) const BAND_LOWEST: f32 = 0.08;
 pub(crate) const BAND_FILL: f32 = 0.85;
 const BAND_SEGMENTS: usize = 40;
 
-/// The most sparks and lines in the air at once.
 pub(crate) const MOST_SPARKS: usize = 400;
 pub(crate) const MOST_OWN_SPARKS: usize = 200;
 pub(crate) const MOST_LINES: usize = 40;
 
-/// One spark or speed line in the air, in its holder's space.
+/// In its holder's space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Particle {
     pub position: Vec3,
@@ -81,27 +68,21 @@ pub struct Particle {
 }
 
 impl Particle {
-    /// How wide it is drawn now, by its curve over its life (a spark's `shrinking`, a line's
-    /// `swelling`).
     pub fn size(&self, curve: &[(f32, f32)]) -> f32 {
         self.start_size * curve_at(curve, (self.age / self.life).clamp(0.0, 1.0))
     }
 
-    /// How long its streak is drawn, along its velocity: a stretched billboard's length, as
-    /// Unity's `velocityScale` stretched it.
+    /// A stretched billboard's length, as Unity's `velocityScale` stretched it.
     pub fn streak(&self, velocity_scale: f32) -> f32 {
         self.velocity.length() * velocity_scale
     }
 }
 
-/// A spark shrinks to nothing over its life: it burns out.
 pub const SHRINKING: [(f32, f32); 3] = [(0.0, 0.3), (0.08, 1.0), (1.0, 0.0)];
 
-/// A speed line swells in and thins out again as it runs back.
 pub const SWELLING: [(f32, f32); 3] = [(0.0, 0.0), (0.5, 1.0), (1.0, 0.0)];
 
-/// A curve of keys at a time, as Unity's `AnimationCurve` of keys made with flat tangents eases
-/// between them.
+/// As Unity's `AnimationCurve` eases between keys made with flat tangents.
 pub(crate) fn curve_at(keys: &[(f32, f32)], time: f32) -> f32 {
     if time <= keys[0].0 {
         return keys[0].1;
@@ -119,17 +100,16 @@ pub(crate) fn curve_at(keys: &[(f32, f32)], time: f32) -> f32 {
     keys[keys.len() - 1].1
 }
 
-/// A seat as its charge is drawn: its action, a charge held so many ticks, how full the charge
-/// is (0…1), and going at a share of a charge's walk.
 #[derive(Clone, Copy, Debug)]
 pub struct Charging {
     pub action: PlayerAction,
+    /// Ticks held.
     pub charge: i32,
     pub fill: f32,
+    /// A share of a charge's walk.
     pub moving: f32,
 }
 
-/// The charge drawn on one person.
 #[derive(Clone, Debug)]
 pub struct SeatCharge {
     own: bool,
@@ -144,21 +124,20 @@ pub struct SeatCharge {
     flowing: bool,
     worn: Vec<Band>,
 
-    /// The sparks and the lines in the air, in the holder's space.
     pub sparks: Vec<Particle>,
     pub lines: Vec<Particle>,
 
-    /// How long the sparks' and the lines' streaks are drawn for their speed (`Particle::streak`).
+    /// For `Particle::streak`.
     pub sparks_scale: f32,
     pub lines_scale: f32,
 
-    /// The emissive colours (linear) the sparks and the lines are drawn in now.
+    /// Emissive, linear.
     pub sparks_colour: Vec4,
     pub lines_colour: Vec4,
 }
 
 impl SeatCharge {
-    /// The charge of one person — or, `own`, of a seat's own arms — its random stream seeded.
+    /// `own`: a seat's own arms, under its eye.
     pub fn new(own: bool, seed: i32) -> SeatCharge {
         SeatCharge {
             own,
@@ -183,8 +162,7 @@ impl SeatCharge {
         }
     }
 
-    /// How much of the skin's own colour its glow is given off through: all of it on a seat's
-    /// own arms, under its eye, none on a person seen across a room.
+    /// How much of the skin's own colour its glow is given off through: all on its own arms.
     pub fn through_skin(&self) -> f32 {
         if self.own {
             1.0
@@ -193,19 +171,17 @@ impl SeatCharge {
         }
     }
 
-    /// How brightly the hands glow now, 0…1 of their fullest.
     pub fn hands_glow(&self) -> f32 {
         self.glow.max(0.0)
     }
 
-    /// The emissive colour (linear) of the skin's slots now: warm white going toward a charge's
-    /// ember as it fills, so bright.
+    /// Linear: warm white going toward a charge's ember as it fills.
     pub fn hands_emissive(&self) -> Vec4 {
         linear(lerp_colour(CORE, HOT, 0.25 + (0.5 * self.heat.max(0.0))))
             * (HANDS_BRIGHT * self.hands_glow())
     }
 
-    /// The bands worn now, in order down the chest: each its kind and copies.
+    /// In order down the chest.
     pub fn bands(&self) -> &[Band] {
         &self.worn
     }
@@ -214,9 +190,7 @@ impl SeatCharge {
         self.random.share()
     }
 
-    /// Shows a seat charging as `charging` says, so many seconds after the last frame: the hands'
-    /// glow (a share on its own arms), sparks off `points` (fists; shoulders too but on its own
-    /// arms) and lines behind `chest`.
+    /// Sparks off `points` (fists; shoulders too but on its own arms), lines behind `chest`.
     pub fn show(&mut self, charging: Charging, seconds: f32, points: &[Vec3], chest: Option<Vec3>) {
         let Charging {
             action,
@@ -263,7 +237,6 @@ impl SeatCharge {
         self.flowing = sparks || !self.sparks.is_empty() || !self.lines.is_empty();
     }
 
-    /// Draws none of it: a person not drawn, its hands cold and nothing in the air.
     pub fn hide(&mut self) {
         self.glow = 0.0;
         self.heat = 0.0;
@@ -273,9 +246,6 @@ impl SeatCharge {
         self.action = PlayerAction::Idle;
     }
 
-    /// Wears a band round the chest for each kind of bonus a seat has, deeper for its copies
-    /// (`charge_look::bands`); the bands of kinds no longer held come off. Their colours are
-    /// their kinds' marks (`band_colours`).
     pub fn wear(&mut self, held: impl IntoIterator<Item = i32>) {
         self.worn = charge_look::bands(held);
     }
@@ -292,7 +262,6 @@ impl SeatCharge {
             return;
         }
 
-        // Sparks: a share of them at an empty charge, all at a full one, faster and longer.
         let share = SPARKS_FROM + (1.0 - SPARKS_FROM) * fill;
         let half = if self.own { 0.5 } else { 1.0 };
         let rate = (SPARKS_PER_SECOND + (SPARKS_PER_SECOND_FULL - SPARKS_PER_SECOND) * fill)
@@ -314,8 +283,7 @@ impl SeatCharge {
             let lift = 0.7 + (0.6 * self.random());
             let lateral = self.random() - 0.5;
             let flight = if self.own {
-                // Off a seat's own fists: up and out to its side, a little ahead, never back
-                // through its eye. The eye's axes: right +X, up +Y, ahead +Z.
+                // Never back through its eye (right +X, up +Y, ahead +Z).
                 let outward = if at.x >= 0.0 { 1.0 } else { -1.0 };
                 (Vec3::Y * SPARK_RISE * 2.0 * lift)
                     + (Vec3::X * outward * SPARK_BACK * (0.4 + lateral + 0.5))
@@ -339,8 +307,7 @@ impl SeatCharge {
             }
         }
 
-        // Its streak's length, half the Godot game's — a mote, not a bolt —, longer as the charge
-        // fills; and shorter still before the eye.
+        // Half the Godot game's streak: a mote, not a bolt.
         let streak = if self.own { OWN_STREAK } else { STREAK };
         self.sparks_scale = streak * (0.03 + (0.04 * fill)) / (0.4 * speed);
         self.sparks_colour =
@@ -374,9 +341,7 @@ impl SeatCharge {
             linear(lerp_colour(CORE, HOT, 0.4) * (LINES_BRIGHT * moving * (0.4 + (0.6 * fill))));
     }
 
-    /// Hangs each band worn round the body as posed now: up the hips-to-neck line as far as a
-    /// chest is (`band_rows`), square to it and facing `ahead`, so it stays round the chest of a
-    /// body bent, crawling or swimming. Transforms of `band_mesh` in the points' space.
+    /// Square to the hips-to-neck line, so a band stays round a bent, crawling or swimming chest.
     pub fn hang(&self, hips: Vec3, neck: Vec3, ahead: Vec3, scale: f32) -> Vec<Mat4> {
         let up = neck - hips;
         if self.worn.is_empty() || up.length_squared() < 1e-6 {
@@ -409,15 +374,12 @@ impl SeatCharge {
     }
 }
 
-/// Where each band sits up a spine `spine` long (a share of hips to neck), and how deep it is
-/// drawn (times BAND_DEEP) for its `depths`: BAND_STEP apart where they fit, as Unity's; closer
-/// to BAND_LOWEST for more; past that all thinner alike, so none touch and copies still show.
+/// BAND_STEP apart as Unity's where they fit, closer, then all thinner alike so none touch.
 pub fn band_rows(depths: &[f32], spine: f32) -> Vec<(f32, f32)> {
     let Some(&first) = depths.first() else {
         return Vec::new();
     };
 
-    // The room each pair of neighbours needs between their middles, in metres.
     let needs: Vec<f32> = depths
         .windows(2)
         .map(|pair| (pair[0] + pair[1]) * 0.5 * BAND_DEEP / BAND_FILL)
@@ -448,22 +410,19 @@ pub fn band_rows(depths: &[f32], spine: f32) -> Vec<(f32, f32)> {
     rows
 }
 
-/// The colour a band of a bonus kind's mark is drawn in, and the emissive colour it gives off.
+/// The colour and the emissive colour.
 pub fn band_colours(mark: sim::vec4::Vec4) -> (Vec4, Vec4) {
     let colour = Vec4::new(mark.x as f32, mark.y as f32, mark.z as f32, 1.0);
     (colour, linear(colour) * BAND_GLOW)
 }
 
-/// A band: a flat ring round the up axis, elliptical — so wide across (x) and front to back (z)
-/// at its outside, so thick inward and so deep —, its middle at the origin. Points, normals and
-/// triangles wound counter-clockwise seen from outside.
+/// A flat elliptical ring round the up axis; triangles counter-clockwise seen from outside.
 pub fn band_mesh() -> (Vec<Vec3>, Vec<Vec3>, Vec<u32>) {
     let mut points = Vec::new();
     let mut normals = Vec::new();
     let mut faces = Vec::new();
 
-    // Four faces round the section: outside, top, inside, bottom; each its own corners, so its
-    // edges are sharp.
+    // Each face its own corners, so its edges are sharp.
     for side in 0..4 {
         let first = points.len() as u32;
         for around in 0..=BAND_SEGMENTS {

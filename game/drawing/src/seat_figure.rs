@@ -1,6 +1,4 @@
-//! One seat, drawn: the person of the kit dressed as its look has it, stood where it is put,
-//! posed by a mixer of its clips, their weights eased by springs (`figure_spring`), summing to
-//! one. No clip moves it (the sim owns where a body is); no sea-excluder copy (ADR 0004).
+//! One seat's figure, posed by a spring-eased mix of its clips; the sim owns where it is.
 
 use crate::figure_look::FigureLook;
 use crate::figure_move::FigureMove;
@@ -9,47 +7,38 @@ use crate::figure_spring::{self, Spring};
 use crate::figure_sway::Bend;
 use glam::{Mat4, Quat, Vec3};
 
-/// The ground a stride of the library's walk and of its run covers, in metres, as the
-/// library's own figure walks them: a figure's are these carried over by the two humanoids'
-/// scales (LIBRARY_SCALES) and its look's height.
+/// Metres a stride of the library's own figure covers; scaled by LIBRARY_SCALES and height.
 pub(crate) const WALK_STRIDE: f32 = 1.2;
 pub(crate) const RUN_STRIDE: f32 = 4.2;
 
-/// Seconds the library's walk and run take a stride in.
 pub(crate) const WALK_SECONDS: f32 = 1.3333;
 pub(crate) const RUN_SECONDS: f32 = 0.9333;
 
 /// A walk is never played slower than this share of its own pace: under it the feet would hang.
 pub(crate) const SLOWEST_WALK: f32 = 0.6;
 
-/// How far under the sea's face a swimmer's collar rides: the sea at its collar, its head and
-/// the tops of its shoulders out.
+/// How far under the sea's face a swimmer's collar rides, its shoulders' tops out.
 pub(crate) const SWIM_LINE: f32 = 0.03;
 
-/// Degrees a second a figure turns at, at most, toward the way the sim has it facing: standing,
-/// a person turns on the spot in about half a second; going, at once.
+/// Degrees a second: standing, a person turns on the spot in about half a second.
 pub(crate) const TURN_STANDING: f32 = 360.0;
 pub(crate) const TURN_GOING: f32 = 900.0;
 
-/// The share of the window's height a figure stands under when it is drawn in its thinned
-/// meshes (PART_LOD1): about seven metres off.
+/// The window-height share under which a figure takes its PART_LOD1 meshes: about 7 m off.
 pub(crate) const FAR_AT: f32 = 0.22;
 
 /// A clip weighed in under this is not drawn (nor sampled): a spring's tail, a hair of a pose.
 pub(crate) const LEAST_WEIGHT: f32 = 0.01;
 
-/// How far a treader rises and sinks with each kick of its tread, in metres of its height.
+/// In shares of its height.
 pub(crate) const TREAD_BOB: f32 = 0.025;
 
-/// How tall the library's figure stands against each figure of `figure_look::FIGURES`
-/// (Unity's `FigureKit.libraryScales`, from the two humanoids' scales): its strides are that
-/// much longer than this one's.
+/// The library's figure against each of `figure_look::FIGURES` (Unity's `FigureKit.libraryScales`).
 pub(crate) const LIBRARY_SCALES: [f32; 7] = [
     1.0618004, 1.0875026, 1.0637131, 1.067432, 1.0635875, 1.0862017, 1.0893475,
 ];
 
-/// The baked figure's turn into a standing body's frame: it faces +Z at rest (ADR 0003), and a
-/// body facing nowhere faces her bow, +X.
+/// The baked figure faces +Z at rest (ADR 0003); a body facing nowhere faces her bow, +X.
 pub(crate) fn model_turn() -> Quat {
     Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
 }
@@ -87,7 +76,7 @@ pub fn angle_between(a: Quat, b: Quat) -> f32 {
     }
 }
 
-/// Unity's `Quaternion.RotateTowards`: at most so many degrees from one turn toward another.
+/// Unity's `Quaternion.RotateTowards`.
 pub(crate) fn rotate_towards(from: Quat, to: Quat, max_degrees: f32) -> Quat {
     let angle = angle_between(from, to);
     if angle == 0.0 {
@@ -99,8 +88,7 @@ pub(crate) fn rotate_towards(from: Quat, to: Quat, max_degrees: f32) -> Quat {
     from.slerp(to, share).normalize()
 }
 
-/// One clip of the figure as it is drawn this frame: sample it at `time` seconds and blend it
-/// in at `weight` (the weights of a frame sum to one).
+/// The weights of a frame sum to one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ClipPlay {
     pub clip: FigureMove,
@@ -108,11 +96,9 @@ pub struct ClipPlay {
     pub weight: f32,
 }
 
-/// A figure as drawn this frame: its root (in its feet's space: the rest frame turned to face
-/// its way and scaled to its height), the clips to blend, whether its skirt hangs as a
-/// swimmer's, and what `figure_sway` bends into its pose over the clips.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FigureFrame {
+    /// The rest frame turned its way and scaled to its height, in its feet's space.
     pub transform: Mat4,
     pub clips: Vec<ClipPlay>,
     pub figure_move: FigureMove,
@@ -120,16 +106,13 @@ pub struct FigureFrame {
     pub bend: Bend,
 }
 
-/// What of a baked figure the mixer needs, read once off its file: each move's clip length
-/// (`None` where it has none), and how high its neck stands over its root amid the afloat
-/// moves' clips (Tread, Swim), in the file's metres: what rides a swimmer's collar at the sea.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FigureClips {
     pub lengths: [Option<f32>; FigureMove::COUNT],
+    /// The neck over the root amid the afloat clips, in the file's metres.
     pub collars: [f32; FigureMove::COUNT],
 }
 
-/// One seat's figure: its clips' mixer and the turn it stands at.
 #[derive(Clone, Debug)]
 pub struct SeatFigure {
     height: f32,
@@ -149,7 +132,6 @@ pub struct SeatFigure {
 }
 
 impl SeatFigure {
-    /// A figure of a look, of its figure's clips.
     pub fn new(look: &FigureLook, clips: &FigureClips) -> SeatFigure {
         // The library's figure is taller: its strides cover less ground on this one.
         let library = LIBRARY_SCALES
@@ -186,22 +168,18 @@ impl SeatFigure {
         figure
     }
 
-    /// The turn it stands at now: toward the way it is told to face, at most so fast.
     pub fn turn(&self) -> Quat {
         self.turn
     }
 
-    /// Its height, in metres.
     pub fn height(&self) -> f32 {
         self.height
     }
 
-    /// The move it was last shown in.
     pub fn figure_move(&self) -> FigureMove {
         self.figure_move
     }
 
-    /// The ground a stride of its walk or its run covers on this figure, in metres.
     pub fn stride_of(&self, figure_move: FigureMove) -> f32 {
         if figure_move == FigureMove::Run {
             self.run_stride
@@ -210,13 +188,11 @@ impl SeatFigure {
         }
     }
 
-    /// How high its collar stands over its origin as it treads water or swims, in metres.
     pub fn collar(&self, figure_move: FigureMove) -> f32 {
         self.collar[figure_move as usize]
     }
 
-    /// How far through a move's clip it is drawn now, 0 to under 1 (none for a move it has no
-    /// clip of): what a swimmer's strokes are timed by (`people_fx`).
+    /// 0 to under 1: what a swimmer's strokes are timed by (`people_fx`).
     pub fn phase(&self, figure_move: FigureMove) -> f32 {
         let at = figure_move as usize;
         if !self.has[at] || self.lengths[at] <= 0.0 {
@@ -225,12 +201,11 @@ impl SeatFigure {
         (self.times[at] / self.lengths[at]).rem_euclid(1.0)
     }
 
-    /// Whether it was drawn last; a figure hidden and shown again turns at once.
     pub fn shown(&self) -> bool {
         self.shown
     }
 
-    /// Whether it is drawn at all: a seat that is out, or the one looked out of, is not.
+    /// A figure hidden and shown again turns at once.
     pub(crate) fn set_shown(&mut self, shown: bool) {
         if shown != self.shown {
             self.shown = shown;
@@ -238,9 +213,7 @@ impl SeatFigure {
         }
     }
 
-    /// Stands it with its feet at a place, turned as given (+X the way it faces), and moves it on
-    /// a frame: the move told comes in, its clips going by the ground covered at a speed across
-    /// the deck, m/s. A swimmer rides with the sea's face that far over its feet.
+    /// `stands` has +X the way it faces; `speed` across the deck in m/s; `sea` over its feet.
     pub fn show(
         &mut self,
         feet: Vec3,
@@ -286,8 +259,7 @@ impl SeatFigure {
             sum += self.weights[at].value.clamp(0.0, 1.0);
         }
 
-        // The strides: a walk's and a run's at one place in their step, as far on as the ground
-        // covered — each stride as long as the mix of theirs as it is shown.
+        // Walk and run share one place in their step, as far on as the ground covered.
         let pace = self.pace(share, speed, sum);
         self.stride = repeat(self.stride + (pace * seconds), 1.0);
         for at in 0..FigureMove::COUNT {
@@ -316,8 +288,7 @@ impl SeatFigure {
         self.frame(feet, self.turn, sea, sum)
     }
 
-    /// Stands it as `show` does, in one move's pose at a share of the way through its clip,
-    /// with nothing brought in or gone on: a still, for a picture.
+    /// A still at a share of one move's clip, nothing eased: for a picture.
     pub fn pose(
         &mut self,
         feet: Vec3,
@@ -345,13 +316,11 @@ impl SeatFigure {
         self.frame(feet, stands, sea, sum)
     }
 
-    /// The weight a clip is drawn at now, before the frame's are made to sum to one.
+    /// Before the frame's are made to sum to one.
     fn weight(&self, at: usize) -> f32 {
         self.weights[at].value.clamp(0.0, 1.0)
     }
 
-    /// The weight a clip is drawn at of weights summing to `sum`: none where it would be under
-    /// `LEAST_WEIGHT` of them.
     fn drawn(&self, at: usize, sum: f32) -> f32 {
         let weight = self.weight(at);
         if self.has[at] && weight >= LEAST_WEIGHT * sum {
@@ -361,8 +330,7 @@ impl SeatFigure {
         }
     }
 
-    /// The weight each clip is wanted at for a move, and the run's share of a walk and a run
-    /// wanted on its feet (none off them).
+    /// Returns the run's share of a walk and a run wanted on its feet.
     fn want(&mut self, figure_move: FigureMove, speed: f32) -> f32 {
         self.wanted = [0.0; FigureMove::COUNT];
         let walk_at = FigureMove::Walk as usize;
@@ -384,16 +352,13 @@ impl SeatFigure {
             return 0.0;
         }
 
-        // Between a walk's pace and a run's, both at once.
         let share = inverse_lerp(walk, run, speed);
         self.wanted[walk_at] = 1.0 - share;
         self.wanted[run_at] = share;
         share
     }
 
-    /// How many strides a second the feet take at a speed: each stride as long as the mix of a
-    /// walk's and a run's as they are drawn now, of weights summing to `sum` (the wanted
-    /// `share` where neither is yet).
+    /// Strides a second, each as long as the walk and run mix as drawn (`share` if neither is).
     fn pace(&self, share: f32, speed: f32, sum: f32) -> f32 {
         let walk_at = FigureMove::Walk as usize;
         let run_at = FigureMove::Run as usize;
@@ -401,8 +366,7 @@ impl SeatFigure {
             return 0.0;
         }
 
-        // Stopping, a stride is held where it is as the walk goes out: no feet stepping on a
-        // body gone still.
+        // Stopping holds the stride: no feet stepping on a body gone still.
         if self.wanted[walk_at] + self.wanted[run_at] <= 0.0 {
             return 0.0;
         }
@@ -419,7 +383,6 @@ impl SeatFigure {
     fn frame(&self, feet: Vec3, stands: Quat, sea: f32, sum: f32) -> FigureFrame {
         let afloat = matches!(self.figure_move, FigureMove::Swim | FigureMove::Tread);
         let at = if afloat {
-            // A treader rises with each kick of its tread, as far as it treads.
             let tread = FigureMove::Tread as usize;
             let kick = if self.has[tread] && self.lengths[tread] > 0.0 {
                 let round = self.times[tread] / self.lengths[tread];
@@ -470,7 +433,7 @@ impl SeatFigure {
     }
 }
 
-/// Where a once-played move's clip is held: a stagger at its recoil, the rest at their end.
+/// A stagger is held at its recoil, the rest at their end.
 fn hold(figure_move: FigureMove, length: f32) -> f32 {
     if figure_move == FigureMove::Stagger {
         length * 0.45
@@ -483,7 +446,7 @@ fn hold(figure_move: FigureMove, length: f32) -> f32 {
 pub(crate) mod tests {
     use super::*;
 
-    /// The person's clips, as `assets/manifest.json` has them.
+    /// As `assets/manifest.json` has them.
     pub fn clips() -> FigureClips {
         let mut lengths = [Some(1.0); FigureMove::COUNT];
         lengths[FigureMove::Idle as usize] = Some(4.8);
@@ -526,7 +489,6 @@ pub(crate) mod tests {
         assert!((weight(FigureMove::Run) - 0.5).abs() < 1e-3);
         assert!(weight(FigureMove::Idle) < 1e-3);
 
-        // A second at the walk's pace covers a stride's share of the clip, walk and run in step.
         let mut figure = SeatFigure::new(&look, &clips());
         let start = figure.stride;
         figure.show(Vec3::ZERO, Quat::IDENTITY, FigureMove::Idle, walk, 0.0, 0.5);
@@ -552,7 +514,6 @@ pub(crate) mod tests {
         let blend = figure_moves::blend(FigureMove::Fall);
         let mut last = 0.0;
         let mut frames = Vec::new();
-        // Into a fall, and told a swim half-way through: each taken up from where it stands.
         for frame in 0..40 {
             let told = if frame < 6 {
                 FigureMove::Fall
@@ -596,7 +557,7 @@ pub(crate) mod tests {
             );
         }
 
-        // Breaking into a run: the mix lags the speed, and the feet go by the mix as drawn.
+        // The mix lags the speed, and the feet go by the mix as drawn.
         for _ in 0..30 {
             let start = figure.stride;
             let step = 1.0 / 60.0;
@@ -685,7 +646,7 @@ pub(crate) mod tests {
     fn the_baked_figure_faces_the_way_its_body_does() {
         let look = FigureLook::new(0);
         let mut figure = SeatFigure::new(&look, &clips());
-        // Facing a quarter turn toward starboard, as the sim turns a yaw: about up by its minus.
+        // A quarter turn to starboard, as the sim turns a yaw: about up by its minus.
         let stands = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
         let frame = figure.pose(Vec3::ZERO, stands, FigureMove::Idle, 0.0, 0.0);
         let ahead = frame.transform.transform_vector3(Vec3::Z).normalize();

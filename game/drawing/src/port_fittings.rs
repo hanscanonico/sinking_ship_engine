@@ -1,6 +1,4 @@
-//! Her portholes and deckhouse windows, as fittings on a surface: no hole is cut. A breakable
-//! pane's broken look is set down apart for BrokenGlass (`breaks`), and a lit pane apart for
-//! LitPanes (`lit_key`). A house's face with no light in her data gets windows too (ADR 0038).
+//! Fittings on a surface, no hole cut; a house's face with no light gets windows (ADR 0038).
 
 use crate::axes;
 use crate::fittings::{cross, stand_scaled, Coats, Fittings, Pane};
@@ -22,33 +20,33 @@ pub const OUTER: &str = "porthole_outer";
 pub(crate) const INNER: &str = "porthole_inner";
 pub const WINDOW: &str = "window_frame";
 
-/// Each fitting's pane broken: set over it at its place (tools/models/ports.py).
+/// Set over the whole pane at its place (tools/models/ports.py).
 pub(crate) const OUTER_BROKEN: &str = "porthole_outer_broken";
 pub(crate) const INNER_BROKEN: &str = "porthole_inner_broken";
 pub(crate) const WINDOW_BROKEN: &str = "window_broken";
 
-/// The glass the porthole models have, and the window the frame was made for.
+/// The porthole models' glass; WIDE and HIGH the window the frame was made for.
 pub(crate) const GLASS: f32 = 0.32;
 pub const WIDE: f32 = 0.55;
 pub const HIGH: f32 = 0.60;
 
-/// How far off its surface a fitting's back stands, so the two are never one face.
+/// Off its surface, so the two are never one face.
 pub(crate) const PROUD: f32 = 0.003;
 
-/// How far from an opening's plane the wall it is in may stand, and how thick it may be.
+/// How far from an opening's plane the wall it is in may stand.
 pub const REACH: f64 = 0.26;
 pub(crate) const WALL_THICK: f64 = 0.3;
 const STEP: f64 = 0.05;
 
-/// How far proud of its dark pane a lit pane stands (Unity's `LitPanes.Proud`, C3's).
+/// Unity's `LitPanes.Proud`.
 pub const LIT_PROUD: f32 = 0.002;
 
-/// What a cell's lit panes are set down apart under (Unity's `LitPanes.Key`, C3's).
+/// Unity's `LitPanes.Key`.
 pub fn lit_key(cell: i32) -> String {
     format!("lit panes of cell {cell:04}")
 }
 
-/// Whether the sinking can break an opening's pane (Unity's `BrokenGlass.Breaks`).
+/// Unity's `BrokenGlass.Breaks`.
 pub fn breaks(opening: &ShipOpening) -> bool {
     crate::broken_glass::breaks(opening)
 }
@@ -98,8 +96,7 @@ pub fn dress(fittings: &mut Fittings) {
     house_windows(fittings, &structure, &cells);
 }
 
-/// The windows of each house's face her data sets no light in (`house_trim::windows`, ADR
-/// 0038), dressed as hers are.
+/// `house_trim::windows`, ADR 0038.
 fn house_windows(fittings: &mut Fittings, structure: &ShipStructure, cells: &CellMap) {
     let Some(indoors) = fittings.indoors() else {
         return;
@@ -132,8 +129,6 @@ fn house_windows(fittings: &mut Fittings, structure: &ShipStructure, cells: &Cel
     }
 }
 
-/// A porthole through her side: its rim on her shell, turned as her plating lies there, and
-/// the port inside.
 fn on_her_side(
     fittings: &mut Fittings,
     shell: &HullShape,
@@ -169,8 +164,7 @@ fn on_her_side(
     fittings.add(OUTER, outer, false);
     broken(fittings, opening, OUTER_BROKEN, outer, false);
 
-    // Inside: on the wall that lines her side there, where it stands clear of her plating; else
-    // on her plating's own inside.
+    // Inside: on the lining wall where clear of her plating, else on her plating's inside.
     let lined = wall.map_or(f64::INFINITY, |w| {
         w.area.position.y.abs().min(w.area.end().y.abs())
     });
@@ -219,7 +213,6 @@ fn on_her_side(
     }
 }
 
-/// A window, or a porthole, in a wall: on each face of it that no door's leaf lies over.
 fn on_a_wall(
     fittings: &mut Fittings,
     cells: &CellMap,
@@ -253,15 +246,14 @@ fn on_a_wall(
         let across = cross(outward, GVec3::Y);
         let inside = indoors[which];
 
-        // Seen from inside her with the open air on the wall's other face, the pane shows the day.
+        // From inside with the open air beyond, the pane shows the day.
         let glazed = if inside && !indoors[1 - which] {
             Some(Finish::Daylight)
         } else {
             None
         };
 
-        // Seen from the open air with a room inside her on the wall's other face, it glows as
-        // that room is lit.
+        // From the open air with a room beyond, it glows as that room is lit.
         let lamplit = !inside && indoors[1 - which];
         let room = face(opening, wall, along_x, 1 - which, 0.2);
         if glazed.is_some() {
@@ -322,8 +314,7 @@ fn on_a_wall(
     }
 }
 
-/// The middle of an opening on one face of its wall (0 the lower, 1 the upper), or so far off
-/// that face out of the wall.
+/// `which` 0 the lower face, 1 the upper; `off` out of the wall.
 fn face(opening: &ShipOpening, wall: &ShipBlocker, along_x: bool, which: usize, off: f64) -> Vec3 {
     let centre = opening.centre;
     let mut face = match (along_x, which) {
@@ -340,7 +331,7 @@ fn face(opening: &ShipOpening, wall: &ShipBlocker, along_x: bool, which: usize, 
     }
 }
 
-/// A fitting's pane broken, set down apart under its opening's name where the sinking can break it.
+/// Set down apart under its opening's name, for BrokenGlass.
 fn broken(
     fittings: &mut Fittings,
     opening: &ShipOpening,
@@ -353,9 +344,7 @@ fn broken(
     }
 }
 
-/// A pane seen from the open air with a room of hers behind it, at a ship point in that room:
-/// its pane alone again, a hair proud of the dark one, glowing (Finish::Lamplit), set down apart
-/// with the rest of that room's cell's (`lit_key`) for LitPanes to light as the cell is lit.
+/// The pane again, a hair proud, set apart under its cell's `lit_key` for LitPanes to light.
 fn lit(
     fittings: &mut Fittings,
     cells: &CellMap,
@@ -381,7 +370,7 @@ fn lit(
     );
 }
 
-/// Whether a point just off a wall is where a door's leaf lies open against it.
+/// Where a door's leaf lies open against the wall.
 fn behind(fittings: &Fittings, point: Vec3) -> bool {
     let leaves = fittings.leaves();
     let at = fittings.leaves_at();
@@ -395,8 +384,7 @@ fn behind(fittings: &Fittings, point: Vec3) -> bool {
     })
 }
 
-/// The wall an opening is in: a box no thicker than a wall, within reach of the opening's
-/// plane, that stands behind the whole of its rectangle.
+/// A box no thicker than a wall, within REACH of the opening's plane, behind all of it.
 fn wall<'l>(
     layout: &'l ShipLayout,
     opening: &ShipOpening,

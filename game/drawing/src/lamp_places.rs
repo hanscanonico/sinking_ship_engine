@@ -1,6 +1,4 @@
-//! Where a room's lamp hangs and on what, from her layout alone: under the deckhead over its
-//! middle (a globe where people live, a caged fitting elsewhere), else on its nearest wall. Ship
-//! space, the sim's doubles: what is placed here is held to the C# to the bit.
+//! Where a room's lamp hangs, from her layout alone; held to the C# to the bit.
 
 use crate::room_kind::RoomKind;
 use crate::ship_drawing::DECK_THICKNESS;
@@ -14,51 +12,43 @@ use sim::spatial_index::SpatialIndex;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
-/// How far under its base on the deckhead the middle of the globe hangs.
+/// Under the globe's base on the deckhead to its middle.
 pub(crate) const GLOBE_DROP: f64 = 0.159;
 
-/// How far out of its mounting face the middle of the caged fitting's lamp is.
+/// Out of its mounting face to the middle of the caged fitting's lamp.
 pub const LAMP_OUT: f64 = 0.115;
 
-/// The radius of the opal globe, and of the caged fitting's bulb: what glows.
 pub const GLOBE_RADIUS: f64 = 0.085;
 pub(crate) const BULB_RADIUS: f64 = 0.030;
 
-/// A deckhead is one a lamp hangs from when it is at least this far over the floor, and within
-/// reach when no further.
+/// A lamp hangs from a deckhead at least HEADROOM over the floor, within reach up to REACH.
 pub const HEADROOM: f64 = 1.7;
 pub const REACH: f64 = 3.2;
 
-/// How high over the floor a lamp on a wall is, how much wall it needs to each side of it, and
-/// how thick a wall may be.
+/// A wall lamp's height, the wall it needs to each side, and the thickest wall it takes.
 pub const ON_WALL: f64 = 2.0;
 pub(crate) const WALL_CLEAR: f64 = 0.12;
 pub(crate) const WALL_THICK: f64 = 0.5;
 
 const SHARES: [f64; 5] = [0.0, 0.5, -0.5, 0.8, -0.8];
 
-/// Where a lamp of no fitting hangs over its room's floor: ShipLamps' old height.
+/// A lamp of no fitting over its room's floor: ShipLamps' old height.
 pub const BARE: f64 = 2.12;
 
-/// A lamp hung (Unity's `LampPlaces.Hung`).
+/// Unity's `LampPlaces.Hung`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hung {
-    /// The middle of what glows: where the light is.
     pub light: Vec3,
-    /// The middle of the fitting's mounting face, and the way out of it toward the light.
     pub mount: Vec3,
     pub out: Vec3,
-    /// Whether it is the opal globe, and whether there is a fitting at all.
     pub globe: bool,
     pub fitted: bool,
-    /// How many filament lamps it carries — a great room's electrolier more than one —, and how
-    /// far it must light: 0 for a lamp's own reach (`ship_lamps::reaching`).
     pub bulbs: i32,
+    /// 0 for a lamp's own reach (`ship_lamps::reaching`).
     pub reach: f64,
 }
 
 impl Hung {
-    /// A lamp of one bulb lighting a lamp's own reach.
     pub fn new(light: Vec3, mount: Vec3, out: Vec3, globe: bool, fitted: bool) -> Hung {
         Hung {
             light,
@@ -71,7 +61,6 @@ impl Hung {
         }
     }
 
-    /// The same lamp with so many bulbs, lighting so far.
     pub(crate) fn carrying(&self, bulbs: i32, reach: f64) -> Hung {
         Hung {
             bulbs,
@@ -80,7 +69,6 @@ impl Hung {
         }
     }
 
-    /// The radius of what glows.
     pub fn radius(&self) -> f64 {
         if self.globe {
             GLOBE_RADIUS
@@ -90,9 +78,7 @@ impl Hung {
     }
 }
 
-/// A room is lit by one lamp for every so many metres of it each way, so no corner of the
-/// square each lights is further from it, along the floor, than a lamp lights
-/// (`ship_lamps::RANGE`): a cabin or a corridor has the one, a liner's saloon a score.
+/// One lamp per this many metres each way, so no corner is past `ship_lamps::RANGE`.
 pub const SPACING: f64 = 8.0;
 
 /// Where in its square a lamp may hang, as shares of the square from its middle: the middle first.
@@ -116,15 +102,13 @@ const WITHIN: [(f64, f64); 17] = [
     (-0.45, -0.45),
 ];
 
-/// A great room's lamps are electroliers of as many bulbs as give its square LIGHTING lumens a
-/// square metre, reaching MARGIN times its far corner, more if hung over `ship_lamps::HEIGHT`
-/// (by the square of how much higher); never more than MOST_BULBS, nor further than REACH_MOST.
+/// Lumens a square metre under a great room's electrolier.
 pub const LIGHTING: f64 = 90.0;
 pub const MOST_BULBS: i32 = 16;
 pub(crate) const MARGIN: f64 = 1.4;
 pub const REACH_MOST: f64 = 12.0;
 
-/// Whether a room of a kind is a great room, lit by electroliers.
+/// A great room is lit by electroliers.
 pub fn great(kind: RoomKind) -> bool {
     matches!(
         kind,
@@ -137,7 +121,6 @@ pub fn great(kind: RoomKind) -> bool {
     )
 }
 
-/// How many bulbs a great room's lamp carries over a square of its floor so large, hung so high over it.
 pub fn bulbs(square: Vec2, drop: f64) -> i32 {
     let over = f64::max(1.0, drop / crate::ship_lamps::HEIGHT);
     let bulbs = square.x * square.y * LIGHTING / crate::ship_lamps::LUMENS as f64 * over * over;
@@ -145,7 +128,6 @@ pub fn bulbs(square: Vec2, drop: f64) -> i32 {
     (bulbs.round_ties_even() as i32).clamp(1, MOST_BULBS)
 }
 
-/// How far a great room's lamp must light, hung so high over the middle of a square of its floor so large.
 pub fn reaching(square: Vec2, drop: f64) -> f64 {
     let far = ((square.x * square.x * 0.25) + (square.y * square.y * 0.25) + (drop * drop)).sqrt();
     f64::max(
@@ -154,7 +136,6 @@ pub fn reaching(square: Vec2, drop: f64) -> f64 {
     )
 }
 
-/// Every lamp of a room of a kind (`all`), a great room's each an electrolier lighting its square.
 pub fn all_of_kind(
     layout: &ShipLayout,
     room: &ShipRoom,
@@ -179,13 +160,11 @@ pub fn all_of_kind(
     lamps
 }
 
-/// How many lamps a room has along a side of it so long.
 pub fn along(length: f64) -> i32 {
     i32::max(1, (length / SPACING).ceil() as i32)
 }
 
-/// Every lamp of a room: the one of `of` where one is enough; else one over each square of a
-/// grid laid over it, under its deckhead there, or the one of `of` where no square has one.
+/// One over each square of a grid laid over her, else the one of `of`.
 pub fn all(
     layout: &ShipLayout,
     room: &ShipRoom,
@@ -203,8 +182,7 @@ pub fn all(
     let floor = room.floor_height;
     for i in 0..across {
         for j in 0..down {
-            // The square's middle, else the first of a few points about it under a deckhead
-            // within reach; else under the first deckhead there is, however high (as `of`).
+            // The first point under a deckhead within reach, else the first deckhead at all.
             let square = Vec2::new(
                 room.area.size.x / across as f64,
                 room.area.size.y / down as f64,
@@ -266,7 +244,6 @@ fn lived(layout: &ShipLayout, cells: Option<&CellMap>, point: Vec3) -> bool {
             == CellKind::Accommodation
 }
 
-/// A room's one lamp.
 pub fn of(
     layout: &ShipLayout,
     room: &ShipRoom,
@@ -299,19 +276,17 @@ fn under(middle: Vec2, deckhead: f64, globe: bool) -> Hung {
     Hung::new(mount + (Vec3::DOWN * drop), mount, Vec3::DOWN, globe, true)
 }
 
-/// A layout's platforms and box blockers indexed over her plane, so `deckhead` and `wall` look
-/// only near a point; each handed back in the order a full scan meets them, so the answer is the
-/// scan's to the bit. Made for one layout.
+/// Handed back in a full scan's order, so the answer is the scan's to the bit.
 pub struct Overhead {
     platforms: SpatialIndex,
     blockers: SpatialIndex,
 }
 
 impl Overhead {
-    /// How many metres square a cell of the index is: a cabin or two.
+    /// Metres: a cabin or two.
     pub const CELL: f64 = 4.0;
 
-    /// How far past a wall's reach (WALL_CLEAR) the blockers about a point are asked for.
+    /// Past WALL_CLEAR, the blockers about a point asked for.
     pub(crate) const SLACK: f64 = 0.01;
 
     pub fn new(layout: &ShipLayout) -> Overhead {
@@ -336,7 +311,6 @@ impl Overhead {
         }
     }
 
-    /// The platforms that may stand over a point, by number, ascending.
     pub(crate) fn platforms_over(&self, point: Vec2) -> Vec<i32> {
         self.platforms.near(
             Rect2::new(point, Vec2::ZERO),
@@ -345,15 +319,12 @@ impl Overhead {
         )
     }
 
-    /// The box blockers that may reach a box, by number, ascending.
     pub(crate) fn blockers_near(&self, area: Rect2) -> Vec<i32> {
         self.blockers.near(area, f64::NEG_INFINITY, f64::INFINITY)
     }
 }
 
-/// The underside of the lowest deck or roof over a point that leaves headroom over a floor — a
-/// platform's, DECK_THICKNESS under its height as it is drawn, or a blocker's that stands over
-/// the point —, or NaN where the point is open to the sky.
+/// The lowest underside over a point leaving headroom over a floor; NaN where open to the sky.
 pub fn deckhead(layout: &ShipLayout, point: Vec2, floor: f64, overhead: Option<&Overhead>) -> f64 {
     let mut lowest = f64::NAN;
     let near = overhead.map(|o| o.platforms_over(point));
@@ -385,9 +356,7 @@ pub fn deckhead(layout: &ShipLayout, point: Vec2, floor: f64, overhead: Option<&
     lowest
 }
 
-/// The nearest of a room's four sides that has a wall where a lamp would hang — a box blocker
-/// standing through that height at the side's middle, with room for the fitting to each side
-/// —: the point on its face toward the room, and the way into the room.
+/// The nearest side's wall a lamp hangs on: the point on its face, and the way into the room.
 pub fn wall(
     layout: &ShipLayout,
     room: &ShipRoom,
@@ -405,7 +374,6 @@ pub fn wall(
     // Stable, as C#'s insertion sort of so few is.
     ways.sort_by(|a, b| away(*a, half).total_cmp(&away(*b, half)));
     for way in ways {
-        // The side's middle first, then a quarter and most of the way to each end of it.
         let runs = Vec2::new(way.y.abs(), way.x.abs());
         let length = if way.x.abs() > 0.0 { half.y } else { half.x };
         for share in SHARES {
@@ -457,7 +425,6 @@ pub fn wall(
                     continue;
                 }
 
-                // Its face toward the room: the one the way out of the room comes to first.
                 let face = if (if along_x { way.y } else { way.x }) > 0.0 {
                     low
                 } else {

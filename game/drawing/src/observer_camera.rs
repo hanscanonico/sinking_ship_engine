@@ -1,17 +1,14 @@
-//! The observer camera, a QA tool (--observer, no menu): fixed yaw across her beam, never
-//! rolling, so her deck visibly tilts; it follows the seat watched and the wheel zooms it.
-//! World space on the sim's axes; yaw from her bow toward starboard, pitch above the horizon.
+//! QA tool (--observer): fixed yaw across her beam, never rolling, so her deck visibly tilts.
 
 use sim::rect2::Rect2;
 use sim::vec3::Vec3;
 use std::f64::consts::PI;
 
-/// A hull longer than this many times the rig's distance is framed whole, from this share of
-/// her length away.
+/// Hulls over this many rig distances long are framed whole, a share of her length away.
 pub(crate) const LONG_HULL: f64 = 3.0;
 pub(crate) const LONG_HULL_DISTANCE: f64 = 0.8;
 
-/// A wheel notch's zoom, as a share of the distance, and the nearest it comes, in metres.
+/// A wheel notch, as a share of the distance; NEAREST in metres.
 pub(crate) const ZOOM_STEP: f64 = 0.88;
 pub(crate) const NEAREST: f64 = 2.0;
 
@@ -28,13 +25,13 @@ pub struct ObserverCamera {
     pub pitch_deg: f64,
     pub distance: f64,
 
-    /// How quickly the rig closes on its target, per second.
+    /// Per second.
     pub follow_rate: f64,
 
-    /// Whether the rig watches the middle of her decks rather than the target it is handed.
+    /// Watches the middle of her decks rather than the target it is handed.
     pub whole_ship: bool,
 
-    /// The point the rig turns about, in the world, and how far off it the camera stands now.
+    /// World space; `off` is the camera's distance from it now.
     pub target: Vec3,
     pub off: f64,
 
@@ -66,7 +63,7 @@ impl ObserverCamera {
         }
     }
 
-    /// Its look: across her beam toward the other side, from her bow toward starboard.
+    /// From her bow toward starboard.
     pub fn yaw(&self) -> f64 {
         match self.side {
             Beam::Starboard => -PI * 0.5,
@@ -74,12 +71,11 @@ impl ObserverCamera {
         }
     }
 
-    /// Its look above the horizon: down at the deck.
+    /// Above the horizon.
     pub fn pitch(&self) -> f64 {
         -self.pitch_deg * PI / 180.0
     }
 
-    /// Where the camera is, in the world: off the side it watches from, up and back along its look.
     pub fn eye(&self) -> Vec3 {
         let down = self.pitch_deg * PI / 180.0;
         let away = if self.side == Beam::Starboard {
@@ -90,8 +86,7 @@ impl ObserverCamera {
         self.target + Vec3::new(0.0, self.off * down.sin(), away * self.off * down.cos())
     }
 
-    /// Snaps to a target, to be followed inside a box of her deck (ship-plane x along her, y
-    /// across, the world's x and z).
+    /// `bounds` on the ship plane: x along her, y across (the world's x and z).
     pub fn reset(&mut self, target: Vec3, bounds: Rect2) {
         self.bounds = bounds;
         let long_hull = bounds.size.x > self.distance * LONG_HULL;
@@ -105,7 +100,6 @@ impl ObserverCamera {
         self.target = self.aim(target);
     }
 
-    /// Closes on a target at its follow rate over so many seconds.
     pub fn follow(&mut self, target: Vec3, delta: f64) {
         let aimed = self.aim(target);
         self.target = self
@@ -113,15 +107,13 @@ impl ObserverCamera {
             .lerp(aimed, (self.follow_rate * delta).clamp(0.0, 1.0));
     }
 
-    /// Brings the camera so many notches in (positive) or out, between NEAREST and where reset
-    /// put it.
+    /// Positive notches zoom in.
     pub(crate) fn zoom(&mut self, notches: f64) {
         self.off = (self.off * ZOOM_STEP.powf(notches))
             .min(self.opened)
             .max(NEAREST);
     }
 
-    /// Which side a name says — starboard or port, any case —; none for neither.
     pub fn side_named(name: &str) -> Option<Beam> {
         match name.trim().to_lowercase().as_str() {
             "starboard" => Some(Beam::Starboard),
@@ -130,8 +122,7 @@ impl ObserverCamera {
         }
     }
 
-    /// A target held inside the bounds; while it watches the whole ship, their middle as it
-    /// opened, and nearer the target the nearer it is zoomed, on it at NEAREST.
+    /// Watching the whole ship: its middle as opened, easing onto the target by NEAREST.
     fn aim(&self, target: Vec3) -> Vec3 {
         let end = self.bounds.end();
         let held = Vec3::new(
