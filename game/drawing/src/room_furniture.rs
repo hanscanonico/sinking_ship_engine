@@ -1,6 +1,6 @@
 //! Which of her boxes are a room's furniture, and what each is, from her layout alone: a box
 //! thicker than a wall, no gear, hatch cover or pool, on the floor of a room not made of its own
-//! boxes (an engine room, a hold), no taller than FURNITURE_HEIGHT; drawn as its shape says.
+//! boxes (an engine room, a hold), no taller than FURNITURE_HEIGHT; drawn as named, else by shape.
 
 use crate::furniture_kind::FurnitureKind;
 use crate::public_fittings::{self, Style};
@@ -49,6 +49,9 @@ pub(crate) const HATCH_AT: f64 = 0.1;
 /// side stands back to it.
 pub(crate) const SEAT_REACH: f64 = 1.6;
 pub(crate) const BACK_REACH: f64 = 0.25;
+
+/// Sides this near alike are as near a piece's back as each other (`out_of_its_wall`).
+pub(crate) const WALL_TIE: f64 = 0.05;
 
 /// An unnamed room narrower than `room_kinds::CORRIDOR` is a passage; one below her main deck
 /// this big a hold.
@@ -109,9 +112,10 @@ pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
         let mut pieces = Vec::new();
         for &index in &boxes {
             let blocker = &layout.blockers[index];
+            let named = FurnitureKind::named(&blocker.name);
             if taken[index]
                 || blocker.top - blocker.bottom > FURNITURE_HEIGHT
-                || !blocker.name.is_empty()
+                || (named.is_none() && !blocker.name.is_empty())
                 || !stands(blocker, room)
                 || is_hatch_cover(layout, blocker)
                 || (use_ == Use::Bath && blocker.area.size.x.min(blocker.area.size.y) >= POOL_WIDTH)
@@ -124,7 +128,7 @@ pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
                 index,
                 room,
                 room_index,
-                kind: kind_of(blocker, room, use_ == Use::Dining),
+                kind: named.unwrap_or_else(|| kind_of(blocker, room, use_ == Use::Dining)),
                 facing: Vec2::new(0.0, 0.0),
             });
         }
@@ -266,6 +270,9 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
         let behind = side_off(sides, middle - across * half, -across);
         return if ahead >= behind { across } else { -across };
     }
+    if piece.kind.against_a_wall() {
+        return out_of_its_wall(piece);
+    }
     if piece.kind != FurnitureKind::Settee && piece.kind != FurnitureKind::Armchair {
         return across;
     }
@@ -320,6 +327,38 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
         }
     }
     away
+}
+
+/// The way out of a piece that stands against a wall: out of its room's side nearest its back;
+/// of sides as near within WALL_TIE, the way that makes it as deep as its model was made.
+fn out_of_its_wall(piece: &Piece) -> Vec2 {
+    let area = piece.blocker.area;
+    let middle = area.get_center();
+    let made = crate::furniture_fittings::made(piece.kind).y as f64;
+    let ways = [
+        Vec2::new(1.0, 0.0),
+        Vec2::new(-1.0, 0.0),
+        Vec2::new(0.0, 1.0),
+        Vec2::new(0.0, -1.0),
+    ];
+    let off = |way: Vec2| {
+        let back = middle - way * (way.dot(area.size).abs() * 0.5);
+        side_off(piece.room.area, back, -way)
+    };
+    let nearest = ways
+        .iter()
+        .map(|&way| off(way))
+        .fold(f64::INFINITY, f64::min);
+    let mut best = ways[0];
+    let mut misfit = f64::INFINITY;
+    for way in ways {
+        let depth = way.dot(area.size).abs();
+        if off(way) <= nearest + WALL_TIE && (depth - made).abs() < misfit {
+            misfit = (depth - made).abs();
+            best = way;
+        }
+    }
+    best
 }
 
 /// How far a point stands from a rectangle's edge the way a unit vector points.

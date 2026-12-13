@@ -27,6 +27,14 @@ pub const RANGE: &str = "range_bay";
 pub const CRATE: &str = "stores_crate";
 pub(crate) const APPARATUS: &str = "apparatus";
 pub const BERTH: &str = "berth";
+pub const WATER_CLOSET: &str = "water_closet";
+pub const BATHTUB: &str = "bathtub";
+pub const WASH_BASIN: &str = "wash_basin";
+pub const LINEN_SHELVES: &str = "linen_shelves";
+pub const BAKE_OVEN: &str = "bake_oven";
+
+/// The parts a kit must hold for her furniture to be drawn at all; the washrooms', the linen
+/// rooms' and the bakery's (tools/models/furnishings.py) only where it holds them.
 const PARTS: [&str; 15] = [
     CLOTH, BARE, LEG, CARD_TABLE, DESK, MESS, SEAT, BENCH_END, SETTEE, ARMCHAIR, COUNTER, RANGE,
     CRATE, APPARATUS, BERTH,
@@ -44,6 +52,11 @@ pub const COUNTER_BOX: GVec3 = GVec3::new(1.0, 0.7, 1.0);
 pub const RANGE_BOX: GVec3 = GVec3::new(1.2, 1.2, 0.9);
 pub const CRATE_BOX: GVec3 = GVec3::new(0.7, 0.7, 0.6);
 pub const APPARATUS_BOX: GVec3 = GVec3::new(1.5, 0.7, 1.0);
+pub const WATER_CLOSET_BOX: GVec3 = GVec3::new(0.5, 0.7, 1.0);
+pub const BATHTUB_BOX: GVec3 = GVec3::new(1.7, 0.75, 0.6);
+pub const WASH_BASIN_BOX: GVec3 = GVec3::new(0.6, 0.5, 1.0);
+pub const LINEN_SHELVES_BOX: GVec3 = GVec3::new(1.0, 0.5, 1.15);
+pub const BAKE_OVEN_BOX: GVec3 = GVec3::new(1.6, 1.2, 1.2);
 pub const BERTH_BOX: GVec3 = GVec3::new(
     room_furniture::BERTH_LENGTH as f32,
     room_furniture::BERTH_WIDTH as f32,
@@ -91,11 +104,37 @@ pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
 
+/// The box a kind's model is made to (`*_BOX`), or one bay of it for a piece drawn in bays.
+pub fn made(kind: FurnitureKind) -> GVec3 {
+    match kind {
+        FurnitureKind::Table => CLOTH_BOX,
+        FurnitureKind::CardTable => CARD_TABLE_BOX,
+        FurnitureKind::WritingDesk => DESK_BOX,
+        FurnitureKind::MessTable => MESS_BOX,
+        FurnitureKind::Bench => SEAT_BOX,
+        FurnitureKind::Settee => SETTEE_BOX,
+        FurnitureKind::Armchair => ARMCHAIR_BOX,
+        FurnitureKind::Counter => COUNTER_BOX,
+        FurnitureKind::Range => RANGE_BOX,
+        FurnitureKind::Apparatus => APPARATUS_BOX,
+        FurnitureKind::Stores => CRATE_BOX,
+        FurnitureKind::Berth => BERTH_BOX,
+        FurnitureKind::WaterCloset => WATER_CLOSET_BOX,
+        FurnitureKind::Bathtub => BATHTUB_BOX,
+        FurnitureKind::WashBasin => WASH_BASIN_BOX,
+        FurnitureKind::LinenShelves => LINEN_SHELVES_BOX,
+        FurnitureKind::BakeOven => BAKE_OVEN_BOX,
+    }
+}
+
 pub fn dress(fittings: &mut Fittings) {
     if !has(fittings.kit()) {
         return;
     }
     for placed in placements(fittings.layout()) {
+        if !fittings.kit().has(placed.part) {
+            continue;
+        }
         let middle = placed.piece.blocker.area.get_center();
         let probe = crate::axes::point_of(middle.x, placed.piece.blocker.bottom + 0.3, middle.y);
         let inside = fittings.inside(probe);
@@ -212,12 +251,24 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
         }
         FurnitureKind::Settee => put(placed, SETTEE, middle, foot, whole, SETTEE_BOX),
         FurnitureKind::Armchair => put(placed, ARMCHAIR, middle, foot, whole, ARMCHAIR_BOX),
-        FurnitureKind::Counter | FurnitureKind::Range => {
+        FurnitureKind::WaterCloset => {
+            put(placed, WATER_CLOSET, middle, foot, whole, WATER_CLOSET_BOX);
+        }
+        FurnitureKind::Bathtub => put(placed, BATHTUB, middle, foot, whole, BATHTUB_BOX),
+        FurnitureKind::WashBasin => put(placed, WASH_BASIN, middle, foot, whole, WASH_BASIN_BOX),
+        FurnitureKind::BakeOven => put(placed, BAKE_OVEN, middle, foot, whole, BAKE_OVEN_BOX),
+        FurnitureKind::Counter | FurnitureKind::Range | FurnitureKind::LinenShelves => {
             let (part, made, count) = if piece.kind == FurnitureKind::Counter {
                 (
                     COUNTER,
                     COUNTER_BOX,
                     ((length / COUNTER_BOX.x).round() as i32).max(1),
+                )
+            } else if piece.kind == FurnitureKind::LinenShelves {
+                (
+                    LINEN_SHELVES,
+                    LINEN_SHELVES_BOX,
+                    ((length / LINEN_SHELVES_BOX.x).round() as i32).max(1),
                 )
             } else {
                 (

@@ -1,6 +1,6 @@
 # 0065 — Each ship's own looks in a data file
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09), revised by 0123 (`room_dressing`)
 
 ## Context
 

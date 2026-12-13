@@ -84,6 +84,8 @@ mod public_fittings;
 mod rigging;
 #[path = "room_daylight.rs"]
 mod room_daylight;
+#[path = "room_dressing.rs"]
+mod room_dressing;
 #[path = "room_lining.rs"]
 mod room_lining;
 #[path = "room_space.rs"]

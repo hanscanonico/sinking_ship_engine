@@ -51,6 +51,23 @@ fn a_rooms_name_says_what_it_is() {
 #[test]
 fn a_name_that_says_nothing_leaves_it_to_the_shape() {
     assert_eq!(room_kinds::named("deckhouse cabin 1"), None);
+    assert_eq!(room_kinds::named("aft port cabin"), None);
+}
+
+#[test]
+fn someones_cabin_is_a_cabin_and_several_cabins_berths() {
+    for name in [
+        "chief officer's cabin",
+        "fifth officer's cabin",
+        "pilot's cabin",
+        "stewards' cabin",
+    ] {
+        assert_eq!(room_kinds::named(name), Some(RoomKind::Cabin), "{name}");
+    }
+    assert_eq!(
+        room_kinds::named("officers' cabins"),
+        Some(RoomKind::Berths)
+    );
 }
 
 #[test]

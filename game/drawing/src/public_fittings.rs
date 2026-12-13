@@ -97,6 +97,8 @@ pub const SCONCE_HALF: f64 = 0.16;
 pub(crate) const SCONCE_HEIGHT: f64 = 1.7;
 pub const MIRROR_HALF: f64 = 0.49;
 pub const MIRROR_HEIGHT: f64 = 1.55;
+/// How low a public room's mirror reaches over the floor: nothing stands before it above this.
+pub const MIRROR_LOW: f64 = 0.85;
 pub const MIRROR_TOP: f64 = 2.31;
 pub const BAY_WIDTH: f64 = 1.0;
 pub const BOOKCASE_TOP: f64 = 2.35;
@@ -507,7 +509,7 @@ impl Publics<'_> {
                                 part: MIRROR,
                                 height: MIRROR_HEIGHT,
                                 half: MIRROR_HALF,
-                                low: 0.85,
+                                low: MIRROR_LOW,
                                 high: MIRROR_TOP,
                                 scale: GVec3::ONE,
                             },
@@ -537,7 +539,7 @@ impl Publics<'_> {
                                 part: MIRROR,
                                 height: MIRROR_HEIGHT,
                                 half: MIRROR_HALF,
-                                low: 0.85,
+                                low: MIRROR_LOW,
                                 high: MIRROR_TOP,
                                 scale: GVec3::ONE,
                             },
