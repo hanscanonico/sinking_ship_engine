@@ -1,10 +1,11 @@
-//! The frozen reference data (ADR 0117) must match `data/` but for reworked or dropped ships.
+//! The frozen reference data (ADR 0117) must match `data/` but for what it reworked or dropped.
 
 use std::path::{Path, PathBuf};
 
 use crate::common;
 
-const REWORKED: [&str; 5] = [
+const REWORKED: [&str; 6] = [
+    "bonuses/steady.json",
     "ships/barque.json",
     "ships/freighter.json",
     "ships/steamer.json",

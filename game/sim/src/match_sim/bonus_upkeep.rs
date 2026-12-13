@@ -403,7 +403,7 @@ impl MatchSim {
         open
     }
 
-    /// Up to knocked_loose, `more` for Heavy hands; `way` in its piece's frame (BonusesLoosed).
+    /// Knocked_loose, + `more` (Heavy hands), - Steady's keeps_held; `way` in its piece's frame.
     pub(super) fn knock_loose(
         &mut self,
         seat: i32,
@@ -417,7 +417,7 @@ impl MatchSim {
             return;
         };
         let s = seat as usize;
-        let count = rules.knocked_loose + more;
+        let count = rules.knocked_loose + more - self.rules_by_seat[s].keeps_held;
         if count <= 0 || self.state.seats[s].bonuses.is_empty() {
             return;
         }

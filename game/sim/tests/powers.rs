@@ -547,15 +547,15 @@ mod undertow {
 mod heavy_hands {
     use super::*;
 
-    /// Seat 1 holds three Steadys; `loose` is what the rules knock loose a shove.
+    /// Seat 1 holds three Steadys keeping nothing held; `loose` is what the rules knock loose a shove.
     fn shoved(held: Vec<i32>, loose: i32) -> (MatchSim, f64) {
         let rules = matches::rules();
-        let mut bonus_rules = matches::bonus_rules_of(
-            600.0,
-            45.0,
-            0.0,
-            Some(vec![heavy_hands(), matches::steady()]),
-        );
+        let only_its_share = Arc::new(BonusKind {
+            keeps_held: 0,
+            ..(*matches::steady()).clone()
+        });
+        let mut bonus_rules =
+            matches::bonus_rules_of(600.0, 45.0, 0.0, Some(vec![heavy_hands(), only_its_share]));
         bonus_rules.knocked_loose = loose;
         let mut sim = sims::bonus_sim(Some(bonus_rules), 2, Some(deck::layout("flat_deck")), None);
         sim.state.seats[0].bonuses = held;
@@ -606,5 +606,60 @@ mod heavy_hands {
             0,
             "the rules' one and two more"
         );
+    }
+}
+
+mod steady_keeps_held {
+    use super::*;
+
+    /// Seat 0, with `heavy` Heavy hands, shoves seat 1 holding `steadys` Steadys and two Finders.
+    fn left_after(heavy: usize, steadys: usize) -> usize {
+        let rules = matches::rules();
+        let mut bonus_rules = matches::bonus_rules_of(
+            600.0,
+            45.0,
+            0.0,
+            Some(vec![heavy_hands(), matches::steady(), finder()]),
+        );
+        bonus_rules.knocked_loose = 1;
+        let mut sim = sims::bonus_sim(Some(bonus_rules), 2, Some(deck::layout("flat_deck")), None);
+        sim.state.seats[0].bonuses = vec![0; heavy];
+        sim.state.seats[1].bonuses = [vec![1; steadys], vec![2, 2]].concat();
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(
+            &mut sim,
+            1,
+            Vec3::new((rules.body_radius * 2.0) + 0.3, 0.0, 0.0),
+            0.0,
+        );
+        step2(&mut sim, frame(0, Vec2::ZERO, SHOVE), idle(1), 1);
+        step2(
+            &mut sim,
+            idle(0),
+            idle(1),
+            Ticks::from_seconds(rules.shove_windup),
+        );
+        assert!(
+            sim.state.seats[1].stagger_ticks > 0,
+            "the shove landed unbraced"
+        );
+        sim.state.seats[1].bonuses.len()
+    }
+
+    #[test]
+    fn each_steady_keeps_one_a_shove_would_knock_loose() {
+        assert_eq!(left_after(0, 0), 1, "the rules knock one loose");
+        assert_eq!(left_after(0, 1), 3, "one Steady keeps it");
+        assert_eq!(left_after(1, 1), 2, "Heavy hands' one more gets through");
+        assert_eq!(left_after(1, 2), 4, "two Steadys keep both");
+        assert_eq!(left_after(2, 1), 1, "never more than a shove knocks loose");
+    }
+
+    #[test]
+    fn copies_add_up() {
+        let rules = Arc::new(matches::rules());
+        let three = SeatRules::of(&rules, None, Some(&vec![matches::steady(); 3][..]));
+        assert_eq!(three.keeps_held, 3);
+        assert!(matches::steady().sets_a_rule());
     }
 }

@@ -161,6 +161,7 @@ impl RulesLoaders {
             shove_mult: reader.read_double("shove_mult")?,
             shove_stagger: reader.read_double("shove_stagger")?,
             knocks_loose: reader.read_int("knocks_loose")?,
+            keeps_held: reader.read_int("keeps_held")?,
             finds: reader.read_int("finds")?,
             ..BonusKind::default()
         };
