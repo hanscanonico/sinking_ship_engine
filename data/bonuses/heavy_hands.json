@@ -20,5 +20,6 @@
   "shove_mult": 1.25,
   "shove_stagger": 0.25,
   "knocks_loose": 1,
+  "keeps_held": 0,
   "finds": 0
 }

@@ -1158,6 +1158,7 @@ describe_fields!(crate::bonus_kind::BonusKind {
     ",Height=" => height,
     ",Icon=" => icon,
     ",JumpHeight=" => jump_height,
+    ",KeepsHeld=" => keeps_held,
     ",KickMult=" => kick_mult,
     ",KnockbackShare=" => knockback_share,
     ",KnocksLoose=" => knocks_loose,
