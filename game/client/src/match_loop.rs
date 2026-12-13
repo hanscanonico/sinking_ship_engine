@@ -26,7 +26,8 @@ use sim::match_sim::MatchSim;
 use sim::match_state::{MatchPhase, MatchState};
 use sim::match_stats::MatchStats;
 use sim::player_state::{PlayerBody, PlayerState};
-use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
+use sim::replay_file::ReplayFile;
+use sim::replayed::{ReplayedMatch, Verdict};
 use sim::shape_warmer::Rest;
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
@@ -277,9 +278,10 @@ impl Remote {
     }
 }
 
-/// A runner here (played, watched, a replay), or a server (ADR 0120).
+/// A runner here (played, watched), a replay held to its checkpoints, or a server (ADR 0120).
 pub enum Stepper {
     Here(Box<MatchRunner>),
+    Replay(Box<ReplayedMatch>),
     Online(Box<Remote>),
 }
 
@@ -287,6 +289,7 @@ impl Stepper {
     fn shows(&self) -> Shows<'_> {
         match self {
             Stepper::Here(runner) => Shows::of(runner),
+            Stepper::Replay(replayed) => Shows::of(replayed.runner()),
             Stepper::Online(remote) => remote.shows(),
         }
     }
@@ -294,13 +297,22 @@ impl Stepper {
     fn step(&mut self) -> Vec<SimEvent> {
         match self {
             Stepper::Here(runner) => runner.step(),
+            Stepper::Replay(replayed) => {
+                let stepped = replayed.step();
+                if let Some(tick) = stepped.diverged {
+                    eprintln!("replay: diverged at tick {tick}");
+                }
+                stepped.events
+            }
             Stepper::Online(remote) => remote.step(),
         }
     }
 
+    /// A replay's log used up as well.
     fn is_over(&self) -> bool {
         match self {
             Stepper::Here(runner) => runner.is_over(),
+            Stepper::Replay(replayed) => replayed.done(),
             Stepper::Online(remote) => remote.played.client().is_over(),
         }
     }
@@ -308,6 +320,7 @@ impl Stepper {
     fn here(&self) -> Option<&MatchRunner> {
         match self {
             Stepper::Here(runner) => Some(runner),
+            Stepper::Replay(replayed) => Some(replayed.runner()),
             Stepper::Online(_) => None,
         }
     }
@@ -316,7 +329,7 @@ impl Stepper {
     fn here_mut(&mut self) -> Option<&mut MatchRunner> {
         match self {
             Stepper::Here(runner) => Some(runner),
-            Stepper::Online(_) => None,
+            Stepper::Replay(_) | Stepper::Online(_) => None,
         }
     }
 }
@@ -658,10 +671,6 @@ pub struct MatchLoop {
     pub recording: Option<Recording>,
     /// Once tried; `None` inside where it could not be.
     recorded: Option<Option<Arc<ReplayFile>>>,
-    /// One past a replay's log's last tick.
-    replay_end: Option<i32>,
-    /// Held to the replay as it plays (ADR 0057).
-    check: Option<ReplayCheck>,
     /// Decided and not the played seat's win, or the winner's results asked for (ADR 0107).
     finished: bool,
     /// Skip to result (ADR 0108): her sinking's drawing and the sounds not told of its ticks.
@@ -749,15 +758,13 @@ impl MatchLoop {
         (self.shell.lang.code().to_string(), self.shell.keys.clone())
     }
 
-    /// Every seat fed from `replay`'s log (`match_start` makes it).
-    pub(crate) fn replay(runner: MatchRunner, replay: &ReplayFile) -> Self {
-        let log = replay.log.as_ref().expect("a replay's log");
-        let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
-        let mut shell = Shell::replay(&runner.sim.config, watched);
-        let (hud, eyes) = shell.view(Shows::of(&runner), 0, Detached::default());
+    /// Every seat fed from its log (`match_start` makes it); `watched` as the match was.
+    pub(crate) fn replay(replayed: ReplayedMatch, watched: bool) -> Self {
+        let mut shell = Shell::replay(&replayed.sim().config, watched);
+        let (hud, eyes) = shell.view(Shows::of(replayed.runner()), 0, Detached::default());
         let mut eye = EyeHeights::default();
         let now = seen(
-            Shows::of(&runner),
+            Shows::of(replayed.runner()),
             hud,
             Arc::default(),
             Ending::default(),
@@ -766,7 +773,7 @@ impl MatchLoop {
         );
         MatchLoop {
             shell,
-            stepper: Stepper::Here(Box::new(runner)),
+            stepper: Stepper::Replay(Box::new(replayed)),
             eye,
             kind: Kind::Replay,
             local_seat: -1,
@@ -777,8 +784,6 @@ impl MatchLoop {
             sinking: None,
             recording: None,
             recorded: None,
-            replay_end: Some(log.last_tick() + 1),
-            check: Some(ReplayCheck::of(replay, &build_id())),
             finished: false,
             quiet: false,
             warming: None,
@@ -813,11 +818,7 @@ impl MatchLoop {
 
     /// Over, decided and not played on (ADR 0107), or a replay's log used up.
     pub fn done(&self) -> bool {
-        self.stepper.is_over()
-            || self.finished
-            || self
-                .replay_end
-                .is_some_and(|end| self.stepper.shows().state.tick >= end)
+        self.stepper.is_over() || self.finished
     }
 
     fn is_decided(&self) -> bool {
@@ -1006,8 +1007,6 @@ impl MatchLoop {
             sinking: None,
             recording: None,
             recorded: None,
-            replay_end: None,
-            check: None,
             finished: false,
             quiet: false,
             warming: None,
@@ -1072,15 +1071,15 @@ impl MatchLoop {
     }
 
     /// In the prompt's place: diverged, from then on, or too old to check, its first 5 s.
-    fn replay_notice(&mut self) -> Option<String> {
-        let check = self.check.as_mut()?;
-        let runner = self.stepper.here()?;
-        if let Some(tick) = check.check_runner(runner) {
-            eprintln!("replay: diverged at tick {tick}");
-        }
-        match check.verdict() {
-            Verdict::Diverged(_) => check.notice(),
-            Verdict::Unverified if runner.tick() < 5 * sim::ticks::Ticks::RATE => check.notice(),
+    fn replay_notice(&self) -> Option<String> {
+        let Stepper::Replay(replayed) = &self.stepper else {
+            return None;
+        };
+        match replayed.verdict() {
+            Verdict::Diverged(_) => replayed.notice(),
+            Verdict::Unverified if replayed.tick() < 5 * sim::ticks::Ticks::RATE => {
+                replayed.notice()
+            }
             _ => None,
         }
     }

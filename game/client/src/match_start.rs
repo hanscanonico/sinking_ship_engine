@@ -12,7 +12,7 @@ use shell::{KeyWords, Language};
 use shoal_jobs::{JobPool, Task};
 use sim::match_config::MatchConfig;
 use sim::match_setup::{self, MatchSetup, Warm};
-use sim::replay_file::ReplayFile;
+use sim::replayed::Replay;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -100,8 +100,7 @@ pub enum Order {
     },
     /// No `at`: from its start, in seat 0's eyes.
     Replay {
-        config: Arc<MatchConfig>,
-        file: Arc<ReplayFile>,
+        replay: Replay,
         at: Option<At>,
     },
     Online(Box<Online>),
@@ -118,7 +117,8 @@ pub struct Online {
 impl Order {
     pub fn config(&self) -> &Arc<MatchConfig> {
         match self {
-            Order::Played { config, .. } | Order::Replay { config, .. } => config,
+            Order::Played { config, .. } => config,
+            Order::Replay { replay, .. } => replay.config(),
             Order::Online(online) => &online.played.client.config,
         }
     }
@@ -234,12 +234,13 @@ fn make(order: Order, pool: &Arc<JobPool>, by_bot: bool) -> MatchLoop {
             game.recording = recording.map(|r| *r).filter(|_| game.kind().records());
             game
         }
-        Order::Replay { config, file, .. } => {
-            choose_sinking(&config);
+        Order::Replay { replay, .. } => {
+            choose_sinking(replay.config());
             let made = Instant::now();
-            let ready = MatchSetup::given(file.replay_sources()).make(&config);
-            let mut game = MatchLoop::replay(ready.runner, &file);
-            game.warming = Warming::of(ready.rest, made);
+            let (replayed, rest) = replay.play(Warm::Ahead);
+            let watched = replay.file().choices.as_ref().is_some_and(|c| c.watch);
+            let mut game = MatchLoop::replay(replayed, watched);
+            game.warming = Warming::of(rest, made);
             game
         }
         Order::Online(online) => {
@@ -505,7 +506,7 @@ mod tests {
         let store = folder("at");
         let (rules, choices, config) = tug();
         let order = Order::Played {
-            config: Arc::clone(&config),
+            config,
             seat: -1,
             session: None,
             recording: Some(Box::new(Recording {
@@ -548,9 +549,13 @@ mod tests {
             .iter()
             .any(|e| matches!(e, Effect::Control(Control::Pause(true)))));
         assert!(flow.replay_paused(), "standing still there");
+        let replay = Replay::open(
+            (*file).clone(),
+            flow.rules(),
+            &crate::match_loop::build_id(),
+        );
         let order = Order::Replay {
-            config,
-            file,
+            replay: replay.expect("today's"),
             at: None,
         };
         let made = made_here(order);

@@ -34,6 +34,7 @@ use sim::match_rules::MatchRules;
 use sim::match_setup::MatchSetup;
 use sim::replay_file::ReplayFile;
 use sim::replay_rules::ReplayRules;
+use sim::replayed::Replay;
 
 use drawing::dusk::{self, TimeOfDay};
 use net::room_choices::RoomChoices;
@@ -43,7 +44,7 @@ use shell::online_menu::{OnlineAction, OnlineInput, OnlineMenu};
 use shell::room_screen::{RoomInput, RoomModel, RoomScreen, RoomShown};
 
 use crate::bindings::{KeyBindings, KeyInput};
-use crate::match_loop::{Control, Ending, Recording};
+use crate::match_loop::{build_id, Control, Ending, Recording};
 use crate::match_start::{At, Order};
 use crate::online::{Phase, SessionAsk, SessionShown};
 
@@ -1270,21 +1271,18 @@ impl Flow {
         let mut file = (*replay).clone();
         // Over the ships read already, as a match played is (`Flow::here`).
         file.choices = file.choices.as_ref().map(|choices| self.here(choices));
-        if !file.playable(&self.rules) {
-            return Vec::new();
-        }
-        let Some(mut config) = file.config(&self.rules) else {
+        let Ok(mut opened) = Replay::open(file, &self.rules, &build_id()) else {
             return Vec::new();
         };
         // From the results it is the match just played: its sinking is not baked again.
-        if let (Some(played), Some(mine)) = (&self.config, Arc::get_mut(&mut config)) {
-            mine.share_sinking(Some(played));
+        if let Some(played) = &self.config {
+            opened.share_sinking(played);
         }
         self.watching = Some((Arc::clone(&replay), from));
         self.replay_paused = false;
         self.replay_starts_paused = at.is_some_and(|at| at.paused);
         self.replay_pace = 0;
-        self.config = Some(Arc::clone(&config));
+        self.config = Some(Arc::clone(opened.config()));
         let mut effects = Vec::new();
         match from {
             WatchedFrom::List => {
@@ -1296,11 +1294,7 @@ impl Flow {
                 effects.push(Effect::Control(Control::Hold(true)));
             }
         }
-        effects.push(Effect::StartMatch(Order::Replay {
-            config,
-            file: replay,
-            at,
-        }));
+        effects.push(Effect::StartMatch(Order::Replay { replay: opened, at }));
         effects
     }
 
@@ -2277,8 +2271,8 @@ mod tests {
         effects
             .iter()
             .find_map(|effect| match effect {
-                Effect::StartMatch(Order::Replay { config, file, .. }) => {
-                    Some((Arc::clone(config), Arc::clone(file)))
+                Effect::StartMatch(Order::Replay { replay, .. }) => {
+                    Some((Arc::clone(replay.config()), Arc::clone(replay.file())))
                 }
                 _ => None,
             })
@@ -2351,7 +2345,10 @@ mod tests {
         flow.update(now, None);
         let effects = flow.press(Press::Results(ResultsPress::WatchReplay));
         let (replay_config, replay) = watched(&effects);
-        assert!(Arc::ptr_eq(&replay, &kept));
+        assert!(Arc::ptr_eq(
+            replay.log.as_ref().unwrap(),
+            kept.log.as_ref().unwrap()
+        ));
         assert_eq!(replay_config.match_seed, 1701);
         assert!(
             replay_config.same_sinking(Some(&config)),

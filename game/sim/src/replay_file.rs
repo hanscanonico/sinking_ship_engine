@@ -7,7 +7,7 @@ use crate::match_choices::MatchChoices;
 use crate::match_config::MatchConfig;
 use crate::match_rules::MatchRules;
 use crate::match_runner::MatchRunner;
-use crate::match_transcript::MatchTranscript;
+use crate::replayed::Unplayable;
 use crate::snapshot_digest::Checkpoint;
 use std::sync::Arc;
 
@@ -105,16 +105,23 @@ impl ReplayFile {
 
     /// Refuses changed data, or a match started mid-way.
     pub fn playable(&mut self, match_rules: &Arc<MatchRules>) -> bool {
-        match &self.log {
-            Some(log) if self.choices.is_some() && log.first_tick == 0 => {}
-            _ => return false,
+        self.made(match_rules).is_ok()
+    }
+
+    /// The config of the match its log was played under, else why there is none.
+    pub fn made(&mut self, match_rules: &Arc<MatchRules>) -> Result<Arc<MatchConfig>, Unplayable> {
+        let log = self.log.clone().ok_or(Unplayable::Unreadable)?;
+        if self.choices.is_none() {
+            return Err(Unplayable::Unreadable);
         }
 
-        let log = Arc::clone(self.log.as_ref().expect("a log"));
-        match self.config(match_rules) {
-            Some(made) => log.matches(&made),
-            None => false,
+        if log.first_tick != 0 {
+            return Err(Unplayable::Midway);
         }
+
+        self.config(match_rules)
+            .filter(|made| log.matches(made))
+            .ok_or(Unplayable::Changed)
     }
 
     pub fn replay_sources(&self) -> Vec<Box<dyn InputSource>> {
@@ -225,98 +232,5 @@ impl ReplayFile {
         }
 
         Some(file)
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Verdict {
-    /// No checkpoints (format 1): nothing to hold it to.
-    Unverified,
-    /// Every checkpoint passed so far, some still ahead.
-    Holding,
-    Verified,
-    /// The tick of the first checkpoint that differed: it went wrong in the ten seconds before.
-    Diverged(i32),
-}
-
-#[derive(Clone, Debug)]
-pub struct ReplayCheck {
-    checkpoints: Vec<Checkpoint>,
-    recorded_by: String,
-    played_by: String,
-    next: usize,
-    diverged: Option<i32>,
-}
-
-impl ReplayCheck {
-    pub fn of(file: &ReplayFile, build: &str) -> ReplayCheck {
-        ReplayCheck {
-            checkpoints: file.checkpoints.clone(),
-            recorded_by: file.build.clone(),
-            played_by: build.to_string(),
-            next: 0,
-            diverged: None,
-        }
-    }
-
-    /// The diverging tick, once, at the first differing digest; one stepped past is skipped.
-    pub fn check(&mut self, tick: i32, digest: &str) -> Option<i32> {
-        while self
-            .checkpoints
-            .get(self.next)
-            .is_some_and(|checkpoint| checkpoint.tick < tick)
-        {
-            self.next += 1;
-        }
-
-        let checkpoint = self.checkpoints.get(self.next)?;
-        if checkpoint.tick != tick {
-            return None;
-        }
-
-        self.next += 1;
-        if checkpoint.digest == digest || self.diverged.is_some() {
-            return None;
-        }
-
-        self.diverged = Some(tick);
-        self.diverged
-    }
-
-    pub fn check_runner(&mut self, runner: &MatchRunner) -> Option<i32> {
-        self.check(runner.tick(), runner.digest.hex())
-    }
-
-    pub fn verdict(&self) -> Verdict {
-        match self.diverged {
-            Some(tick) => Verdict::Diverged(tick),
-            None if self.checkpoints.is_empty() => Verdict::Unverified,
-            None if self.next >= self.checkpoints.len() => Verdict::Verified,
-            None => Verdict::Holding,
-        }
-    }
-
-    /// Where the builds differ: likely why it diverged.
-    pub fn builds(&self) -> String {
-        if self.recorded_by == self.played_by || self.recorded_by.is_empty() {
-            return String::new();
-        }
-
-        format!(
-            " (recorded by {}, played by {})",
-            self.recorded_by, self.played_by
-        )
-    }
-
-    pub fn notice(&self) -> Option<String> {
-        match self.verdict() {
-            Verdict::Diverged(tick) => Some(format!(
-                "This replay diverged at {}: it no longer plays the match recorded{}",
-                MatchTranscript::clock(tick),
-                self.builds()
-            )),
-            Verdict::Unverified => Some("An older replay: what it shows is unverified".into()),
-            Verdict::Holding | Verdict::Verified => None,
-        }
     }
 }

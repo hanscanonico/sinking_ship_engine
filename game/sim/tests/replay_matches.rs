@@ -12,9 +12,10 @@ use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
-use sim::match_sim::MatchSim;
-use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
+use sim::match_setup::Warm;
+use sim::replay_file::ReplayFile;
 use sim::replay_listing::ReplayListing;
+use sim::replayed::{Replay, ReplayedMatch, Verdict};
 use sim::ticks::Ticks;
 
 const SEED: i64 = 1701;
@@ -85,13 +86,16 @@ fn a_match_replayed_from_its_log_is_the_same_match() {
     let mut played = RunMatch::bots_only(&config);
     played.run(30 * Ticks::RATE);
     let log = Arc::new(played.input_log.clone());
-    let mut replay = MatchRunner::new(MatchSim::create(&config), log.replay_sources());
-    replay.run(30 * Ticks::RATE);
-    assert_eq!(
-        replay.digest.hex(),
-        played.digest.hex(),
-        "digest for digest"
-    );
+    let mut replay = ReplayedMatch::of_log(&log, &config, played.stood());
+    assert_eq!(replay.play_out(), Verdict::Verified, "digest for digest");
+}
+
+/// Opened and played to its end: its digest.
+fn replayed_digest(file: &ReplayFile, rules: &Arc<MatchRules>) -> String {
+    let replay = Replay::open(file.clone(), rules, BUILD).expect("playable as recorded");
+    let (mut replayed, _) = replay.play(Warm::Cold);
+    replayed.play_out();
+    replayed.digest().to_string()
 }
 
 #[test]
@@ -99,13 +103,9 @@ fn a_replay_file_plays_the_same_match_again_from_bytes() {
     let rules = rules();
     let played = played(&rules, None);
     let file = ReplayFile::record(&choices(), &played.input_log, RECORDED_AT, &rules);
-    let mut back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
-    assert!(back.playable(&rules), "playable as recorded");
-    let config = back.config(&rules).expect("its match");
-    let mut replay = MatchRunner::new(MatchSim::create(&config), back.replay_sources());
-    replay.run(PLAYED_SECONDS * Ticks::RATE);
+    let back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
     assert_eq!(
-        replay.digest.hex(),
+        replayed_digest(&back, &rules),
         played.digest.hex(),
         "digest for digest"
     );
@@ -134,16 +134,13 @@ fn a_replay_without_bonuses_plays_back_without_them() {
         !back.choices.as_ref().unwrap().bonuses,
         "the choice recorded"
     );
-    assert!(back.playable(&rules), "playable as recorded");
     let config = back.config(&rules).expect("its match");
     assert!(
         config.bonus_rules.is_none(),
         "no bonus rules: none ever comes"
     );
-    let mut replay = MatchRunner::new(MatchSim::create(&config), back.replay_sources());
-    replay.run(PLAYED_SECONDS * Ticks::RATE);
     assert_eq!(
-        replay.digest.hex(),
+        replayed_digest(&back, &rules),
         played.digest.hex(),
         "digest for digest"
     );
@@ -293,17 +290,16 @@ fn recorded_with_checkpoints(rules: &Arc<MatchRules>, seconds: i32) -> (MatchRun
 }
 
 /// Each step held to its checkpoints: the ticks a divergence was told at.
-fn played_again(file: &mut ReplayFile, rules: &Arc<MatchRules>) -> (ReplayCheck, Vec<i32>) {
-    let config = file.config(rules).expect("its match");
-    let mut replay = MatchRunner::new(MatchSim::create(&config), file.replay_sources());
-    let mut check = ReplayCheck::of(file, BUILD);
+fn played_again(file: &ReplayFile, rules: &Arc<MatchRules>) -> (ReplayedMatch, Vec<i32>) {
+    let replay = Replay::open(file.clone(), rules, BUILD).expect("playable as recorded");
+    let (mut replayed, _) = replay.play(Warm::Cold);
     let mut told = Vec::new();
-    while !replay.is_over() && replay.tick() < file.ticks {
-        replay.step();
-        told.extend(check.check_runner(&replay));
+    while !replayed.done() {
+        told.extend(replayed.step().diverged);
     }
 
-    (check, told)
+    assert_eq!(replayed.tick(), file.ticks, "to its recorded end");
+    (replayed, told)
 }
 
 #[test]
@@ -326,7 +322,7 @@ fn a_file_keeps_its_build_and_checkpoints_through_bytes_and_holds_to_them() {
     assert_eq!(back.build, BUILD, "the build handed in");
     assert_eq!(back.checkpoints, file.checkpoints);
     assert!(back.playable(&rules), "playable as recorded");
-    let (check, told) = played_again(&mut back, &rules);
+    let (check, told) = played_again(&back, &rules);
     assert!(told.is_empty(), "no divergence: {told:?}");
     assert_eq!(check.verdict(), Verdict::Verified);
     assert_eq!(check.notice(), None);
@@ -338,8 +334,8 @@ fn a_tampered_checkpoint_is_told_at_its_tick() {
     let (_, mut file) = recorded_with_checkpoints(&rules, 25);
     file.checkpoints[1].digest = "0".repeat(64);
     file.build = "0.0.9+abc".into();
-    let mut back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
-    let (check, told) = played_again(&mut back, &rules);
+    let back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
+    let (check, told) = played_again(&back, &rules);
     assert_eq!(told, [600], "told once, at the checkpoint that differs");
     assert_eq!(check.verdict(), Verdict::Diverged(600));
     let notice = check.notice().expect("a notice");
@@ -391,7 +387,7 @@ fn a_file_of_format_1_still_reads_and_plays_unverified() {
     assert_eq!((back.format, back.build.as_str()), (1, ""));
     assert!(back.checkpoints.is_empty());
     assert!(back.playable(&rules), "held to the hash of its day");
-    let (check, told) = played_again(&mut back, &rules);
+    let (check, told) = played_again(&back, &rules);
     assert!(told.is_empty());
     assert_eq!(check.verdict(), Verdict::Unverified);
     assert!(check.notice().is_some(), "said to be unverified");
@@ -450,7 +446,7 @@ fn a_crowds_replay_plays_its_match_again() {
     let mut back = ReplayFile::from_bytes(&bytes, "").expect("the bytes read back");
     assert!(back.choices.as_ref().unwrap().crowd);
     assert!(back.playable(&rules), "a crowd's replay is playable");
-    let (check, told) = played_again(&mut back, &rules);
+    let (check, told) = played_again(&back, &rules);
     assert!(told.is_empty(), "no divergence: {told:?}");
     assert_eq!(check.verdict(), Verdict::Verified);
 

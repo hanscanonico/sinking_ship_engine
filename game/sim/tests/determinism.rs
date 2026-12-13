@@ -12,6 +12,7 @@ use sim::match_args::RunMatch;
 use sim::match_setup::{MatchSetup, Warm};
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::rect2::Rect2;
+use sim::replayed::{ReplayedMatch, Verdict};
 use sim::ship_platform::ShipPlatform;
 use sim::sim_event::EventKind;
 use sim::sim_math::SimMath;
@@ -135,14 +136,13 @@ fn replay_from_log_matches_digest() {
     let config = Arc::clone(&played.sim.config);
     assert!(played.input_log.matches(&config));
     let log = Arc::new(played.input_log.clone());
-    let mut replay = MatchRunner::new(MatchSim::create(&config), log.replay_sources());
-    while !replay.is_over() && replay.tick() <= played.input_log.last_tick() {
-        replay.step();
-    }
-
+    let mut replay = ReplayedMatch::of_log(&log, &config, played.stood());
+    assert_eq!(replay.play_out(), Verdict::Verified, "its tick and digest");
     assert_eq!(replay.tick(), played.tick());
-    assert_eq!(replay.digest.hex(), played.digest.hex());
-    assert_eq!(snapshots::differs(&replay.snapshot, &played.snapshot), "");
+    assert_eq!(
+        snapshots::differs(&replay.runner().snapshot, &played.snapshot),
+        ""
+    );
 
     let mut changed =
         MatchConfig::from_rules(&matches::match_rules("default"), GOLDEN_SEED, 8, "", None);
@@ -162,11 +162,11 @@ fn snapshot_continuation_is_exact() {
     let config = Arc::clone(&played.sim.config);
     let log = Arc::new(played.input_log.clone());
 
-    let mut replay = MatchRunner::new(MatchSim::create(&config), log.replay_sources());
-    let mut kept = vec![Arc::clone(&replay.snapshot)];
-    while !replay.is_over() && replay.tick() < played.tick() {
+    let mut replay = ReplayedMatch::of_log(&log, &config, played.stood());
+    let mut kept = vec![Arc::clone(&replay.runner().snapshot)];
+    while !replay.done() {
         replay.step();
-        kept.push(Arc::clone(&replay.snapshot));
+        kept.push(Arc::clone(&replay.runner().snapshot));
     }
 
     // Also each first in flight: a fall can be shorter than the stride, and differs by platform.

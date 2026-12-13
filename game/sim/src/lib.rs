@@ -69,6 +69,7 @@ pub mod replay_listing;
 pub mod replay_names;
 pub mod replay_rules;
 pub mod replay_timeline;
+pub mod replayed;
 pub mod room_index;
 pub mod seat_rules;
 pub mod seed_streams;
