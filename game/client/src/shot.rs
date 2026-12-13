@@ -1,6 +1,4 @@
-//! A still of the game drawn without a window (`--shot PATH`, ADR 0058's dev build only): her
-//! dressed at rest or her match stepped on this thread to `--ticks`, seen from outside, a room,
-//! near a seat or a seat's eyes, and saved to a file. `tools/looks.py` takes its shots so.
+//! `--shot PATH` (ADR 0058, dev only): a still drawn without a window, as `tools/looks.py` takes.
 
 use crate::args::Args;
 use crate::match_loop::{Between, MatchLoop, Shown};
@@ -10,7 +8,6 @@ use glam::Vec3;
 use shoal_render::{Camera, OceanSettings, Renderer};
 use std::sync::Arc;
 
-/// Draws the shot `args` ask for into `path`.
 pub fn shoot(mut play: Play, args: &Args, path: &str) {
     let ctx = shoal_render::GpuContext::with_options(None, crate::dev::gpu_options())
         .unwrap_or_else(|e| crate::crash::fatal(&format!("--shot: {e}")));
@@ -25,8 +22,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
         step_to(&mut play, args, ticks);
     }
     if play.time_argued.is_some() {
-        // The time of day's sky, her lit panes, her deck lights, her ports, and at night
-        // her glow and the night's exposure (the shots without `--time` keep their 20°).
+        // Only with `--time`: the shots without it keep their 20°.
         play.light_sky(0.0);
         play.light_ports(&mut r);
         play.light_night(&mut r);
@@ -35,7 +31,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     place_eye(&mut play, args);
     let (mut drawn, mut lit) = (Vec::new(), Vec::new());
     if let (Some(view), Some(game)) = (&mut play.her.sinking, &play.view.game) {
-        // Her pieces' bodies are built beside the shot: wait for them (half a minute at most).
+        // Her pieces' bodies are built beside the shot: wait for them, half a minute at most.
         let eye = sinking::eye(play.camera.position, play.camera.forward(), None);
         let waited = std::time::Instant::now();
         let mut grains = Vec::new();
@@ -78,7 +74,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     items.extend(drawn);
     let mut lights = play.lights();
     lights.extend(lit);
-    // A still's eye fill as it stands, faded in whole.
+    // A still's eye fill faded in whole.
     lights.extend(play.eye_fill(drawing::eye_fill::FADE));
     log_counts(&play);
     r.set_lights(&lights);
@@ -106,7 +102,6 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     println!("{path}: {stats:?}");
 }
 
-/// Her match made and stepped on this thread to `ticks` (or its end), shown at its last tick.
 fn step_to(play: &mut Play, args: &Args, ticks: i32) {
     let seat = i32::try_from(args.seat.unwrap_or(0)).unwrap_or(i32::MAX);
     let mut game = MatchLoop::begin(Arc::clone(&play.config), Arc::clone(&play.pool), seat)
@@ -129,7 +124,6 @@ fn step_to(play: &mut Play, args: &Args, ticks: i32) {
     play.light_lamps();
 }
 
-/// The eye `--near SEAT` or `--room NAME` asks for, over the seat's or the outside one.
 fn place_eye(play: &mut Play, args: &Args) {
     if let (Some(seat), Some(game)) = (args.near, &play.view.game) {
         let shown = game
@@ -151,7 +145,6 @@ fn place_eye(play: &mut Play, args: &Args) {
     }
 }
 
-/// Her fittings' and her swinging things' counts as the shot sees them.
 fn log_counts(play: &Play) {
     if let Some(fittings) = &play.her.worn.fittings {
         let (cells, off) = fittings.counts();
@@ -165,7 +158,6 @@ fn log_counts(play: &Play) {
     }
 }
 
-/// Her sinking's sprites by look (`SPRAY_DEBUG`): how many, their size and their alpha.
 fn log_grains(grains: &[drawing::sprites::Sprite]) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     let mut looks = std::collections::BTreeMap::new();

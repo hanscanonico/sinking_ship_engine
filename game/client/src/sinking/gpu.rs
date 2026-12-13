@@ -1,6 +1,4 @@
-//! The thin GPU side of her sinking: what `scene` and `bodies` work out, uploaded once, as it
-//! comes or every frame, and a `Frame` made into draw items and lights. Layers as ADR 0004:
-//! what looks into her on `LAYER_INSIDE | LAYER_NO_SEA`; her fires light only inside her.
+//! The GPU side of her sinking: `scene` and `bodies` uploaded, a `Frame` drawn (layers: ADR 0004).
 
 use super::bodies::{Bodies, DeckMeshes};
 use super::ice_look::ice_look;
@@ -24,37 +22,32 @@ use std::sync::Arc;
 /// Her furnaces' lights' ids, clear of her lamps' (`lamps`) and her panes' (`daylight`).
 pub const FIRST_FIRE_ID: u64 = 1 << 41;
 
-/// How bright a warned deck blinks, in nits, and in what colour (StructureView's Flash).
+/// A warned deck's blink colour and its glow in nits (StructureView's Flash).
 pub const FLASH: Vec3 = Vec3::new(1.0, 0.2, 0.1);
 pub const FLASH_GLOW: f32 = 40.0;
 
-/// A small mesh of a builder's paints, each paint a part, and the material each part is drawn in.
 type Parts = Vec<(MeshHandle, MaterialHandle)>;
 
-/// A rent laid, its plating being shaped and its levels of detail made on a thread of their own.
 struct RentMaking {
     slot: usize,
     layers: u32,
     task: Task<RentMade>,
 }
 
-/// A rent's corners, each paint's triangles over them (the paints with any), and their levels.
 struct RentMade {
     vertices: Vec<drawing::DrawVertex>,
     kept: Vec<(usize, Vec<u32>)>,
     levels: MeshLevels,
 }
 
-/// A berg carved, with the levels of detail of its mesh and of each growler's (none for an
-/// empty one), made off the window's thread (ADR 0085).
+/// A berg carved with its meshes' levels (none for an empty growler), made off-thread (ADR 0085).
 pub struct BergMade {
     berg: Arc<drawing::iceberg::Iceberg>,
     levels: Vec<Option<MeshLevels>>,
 }
 
 impl BergMade {
-    /// Waits for `berg`'s carving and makes its meshes' levels, as a renderer making `making`
-    /// does: for a thread of its own.
+    /// Blocks on `berg`'s carving: for a thread of its own.
     pub fn of(berg: Arc<drawing::iceberg::Iceberg>, making: LodMaking) -> Self {
         let levels = |(vertices, indices): (&[drawing::DrawVertex], &[u32])| {
             (!indices.is_empty())
@@ -68,7 +61,7 @@ impl BergMade {
     }
 }
 
-/// A collapsing deck's items, each in her ship space (the frame places them).
+/// A collapsing deck's items, in her ship space (the frame places them).
 struct DeckItems {
     rim: Vec<DrawItem>,
     shards: Vec<Vec<DrawItem>>,
@@ -76,7 +69,6 @@ struct DeckItems {
     torn: Vec<DrawItem>,
 }
 
-/// Every mesh of funnels uploaded (casing, standing).
 fn funnels_meshes(funnels: &[(Vec<DrawItem>, Vec<DrawItem>)]) -> Vec<shoal_render::MeshHandle> {
     let items = funnels
         .iter()
@@ -84,7 +76,6 @@ fn funnels_meshes(funnels: &[(Vec<DrawItem>, Vec<DrawItem>)]) -> Vec<shoal_rende
     items.map(|item| item.mesh).collect()
 }
 
-/// Every mesh of a deck uploaded.
 fn deck_meshes(deck: &DeckItems) -> Vec<shoal_render::MeshHandle> {
     let items = deck
         .rim
@@ -95,8 +86,7 @@ fn deck_meshes(deck: &DeckItems) -> Vec<shoal_render::MeshHandle> {
     items.map(|item| item.mesh).collect()
 }
 
-/// About how many bytes of a body's corners and triangles go up in a frame: a hull's
-/// upload, tens of megabytes, spread over frames instead of stalling one.
+/// Bytes of a body uploaded per frame: a hull's tens of megabytes spread instead of stalling one.
 pub const UPLOAD_BUDGET: usize = 6 << 20;
 
 pub struct SinkingGpu {
@@ -105,52 +95,35 @@ pub struct SinkingGpu {
     splinter: Parts,
     chunk: Parts,
     flotsam: [Parts; 4],
-    /// A lifebuoy of hers (`loose_view::ring_mesh`), in its two paints; nothing for a ship
-    /// with none.
     ring: Parts,
-    /// Per kind of the match's bonuses, its look (`bonus_looks`); and the meshes uploaded for
-    /// them, its own to free.
     bonuses: Vec<BonusLook>,
     bonus_meshes: Vec<MeshHandle>,
-    /// A watertight door's leaf: a unit box in her steel paint (Unity's StructureView, where the
-    /// kit has no sliding leaf of its own).
+    /// A watertight door's leaf: a unit box (Unity's StructureView; the kit has no sliding leaf).
     leaf: Parts,
     lip: MaterialHandle,
     hole: MaterialHandle,
-    /// Per rent slot, its parts and the layers it is drawn on.
     rents: Vec<Option<(Parts, u32)>>,
-    /// Rents laid whose levels of detail are being made, oldest first: each is uploaded, in
-    /// that order, once it is done (ADR 0085).
+    /// Oldest first: uploaded in that order once done (ADR 0085).
     rents_making: std::collections::VecDeque<RentMaking>,
-    /// Per piece of her, its body's items once uploaded (in her ship space).
     bodies: Vec<Option<Vec<DrawItem>>>,
     decks: Vec<DeckItems>,
-    /// Per falling funnel, its casing's items and its standing part's (in her ship space).
     funnels: Vec<(Vec<DrawItem>, Vec<DrawItem>)>,
-    /// Meshes of a half-uploaded piece of bodies since replaced, freed at the next upload.
+    /// Meshes of a half-uploaded piece since replaced, freed at the next upload.
     stale: Vec<shoal_render::MeshHandle>,
-    /// The bodies worked out, waiting to be uploaded a piece at a time.
     waiting: Option<Bodies>,
-    /// The piece being uploaded, a few of its stretches a frame.
     piece_up: Option<(usize, body::Uploading)>,
-    /// The waiting bodies' funnels and decks uploaded so far, one a frame: `funnels` and
-    /// `decks` once every one is.
+    /// One a frame; they become `funnels` and `decks` once every one is up.
     funnels_up: Vec<(Vec<DrawItem>, Vec<DrawItem>)>,
     decks_up: Vec<DeckItems>,
-    /// The berg's paint and its growlers' (`ice_look`).
     ice: MaterialHandle,
     growler_ice: MaterialHandle,
     berg: Option<(Parts, Vec<Parts>)>,
-    /// Her water inside, her pours (`water`).
     pub water: WaterGpu,
-    /// The looks of the debris and the wreckage, its own to free.
     own: Vec<MaterialHandle>,
 }
 
 impl SinkingGpu {
-    /// The meshes and looks that need nothing of her plan: `paints` her paints' materials in
-    /// `ShipPaint`'s order, `ring` her lifebuoys' size, `kinds` the match's bonus kinds and
-    /// `finishes` the kit their models are drawn from, in her dressing's materials.
+    /// `paints` in `ShipPaint`'s order; `finishes` the kit bonus models are drawn from.
     pub fn new(
         r: &mut Renderer,
         paints: Vec<MaterialHandle>,
@@ -229,8 +202,7 @@ impl SinkingGpu {
         let ring = ring.map_or_else(Vec::new, |(radius, tube)| {
             upload(r, &ring_builder(radius, tube), &[ring_white, ring_band])
         });
-        // A bonus is its kind's mark, lit from within (Unity's LooseView: the mark as its base,
-        // the mark in linear times BONUS_GLOW as its light).
+        // A bonus is its kind's mark, lit from within by BONUS_GLOW (Unity's LooseView).
         let bonus_coats: Vec<MaterialHandle> = kinds
             .iter()
             .map(|kind| {
@@ -286,7 +258,7 @@ impl SinkingGpu {
         }
     }
 
-    /// Frees every mesh and look it made (not her paints, which it was given).
+    /// Not her paints, which it was given.
     pub fn free(&mut self, r: &mut Renderer) {
         let mut meshes: Vec<MeshHandle> = Vec::new();
         let parts = |meshes: &mut Vec<MeshHandle>, parts: &Parts| {
@@ -345,14 +317,11 @@ impl SinkingGpu {
         self.water.free(r);
     }
 
-    /// Her pieces' bodies and decks worked out: uploaded from the next frame on, a piece a frame.
+    /// Uploaded from the next frame on, a piece a frame.
     pub fn take_bodies(&mut self, bodies: Bodies) {
         if let Some((_, up)) = self.piece_up.take() {
-            // A piece of the last bodies half uploaded: its stretches' meshes freed with
-            // the frame's others (gpu's `free` at the end).
             self.stale.extend(up.items.iter().map(|item| item.mesh));
         }
-        // Funnels and decks of the last bodies half uploaded: freed likewise.
         self.stale
             .extend(funnels_meshes(&std::mem::take(&mut self.funnels_up)));
         let decks = std::mem::take(&mut self.decks_up);
@@ -361,7 +330,6 @@ impl SinkingGpu {
         self.waiting = Some(bodies);
     }
 
-    /// Whether every piece of her body is uploaded, so hers is drawn here.
     pub fn bodies_ready(&self) -> bool {
         self.waiting.is_none()
             && self.piece_up.is_none()
@@ -369,7 +337,6 @@ impl SinkingGpu {
             && self.bodies.iter().all(Option::is_some)
     }
 
-    /// The berg and its growlers' meshes, uploaded with their levels as made.
     pub fn take_iceberg(&mut self, r: &mut Renderer, made: &BergMade) {
         let parts = |r: &mut Renderer,
                      (vertices, indices): (&[drawing::DrawVertex], &[u32]),
@@ -399,15 +366,12 @@ impl SinkingGpu {
         self.berg = Some((main, growlers));
     }
 
-    /// Whether built bodies, decks or rents wait to be uploaded.
     #[cfg(feature = "dev")]
     pub fn uploading(&self) -> bool {
         self.waiting.is_some() || self.piece_up.is_some() || !self.rents_making.is_empty()
     }
 
-    /// Uploads a share of what waits: some stretches of a piece of her body (about
-    /// [`UPLOAD_BUDGET`] bytes), or, once every piece is up, one of her funnels, then one of her
-    /// collapsing decks, each in its place.
+    /// About [`UPLOAD_BUDGET`] of a body piece; once all are up, one funnel, then one deck.
     pub fn upload_some(&mut self, r: &mut Renderer) {
         for mesh in self.stale.drain(..) {
             r.remove_mesh(mesh);
@@ -451,7 +415,6 @@ impl SinkingGpu {
             self.waiting = Some(waiting);
             return;
         }
-        // Every one up: they take the place of the last bodies', whose meshes go.
         let funnels = std::mem::replace(&mut self.funnels, std::mem::take(&mut self.funnels_up));
         let decks = std::mem::replace(&mut self.decks, std::mem::take(&mut self.decks_up));
         self.stale.extend(funnels_meshes(&funnels));
@@ -473,9 +436,7 @@ impl SinkingGpu {
         }
     }
 
-    /// The rents torn since the last frame begun on their way up, and those whose plating is
-    /// shaped and its levels of detail made uploaded: a rent shows a few frames after it is
-    /// torn, and no frame waits on it (some 25 ms a rent of the Titanic's; ADR 0085).
+    /// A rent shows a few frames after torn; no frame waits on it (~25 ms on Titanic; ADR 0085).
     pub fn lay_rents(&mut self, r: &mut Renderer, rents: &gash_rents::GashRents, laid: &[usize]) {
         for &slot in laid {
             let Some(rent) = rents.torn().get(slot) else {
@@ -523,7 +484,7 @@ impl SinkingGpu {
             if self.rents.len() <= slot {
                 self.rents.resize_with(slot + 1, || None);
             }
-            // The rent laid again in its slot: its old meshes go (ADR 0016).
+            // A slot laid again drops its old meshes (ADR 0016).
             if let Some((old, _)) = self.rents[slot].take() {
                 for (mesh, _) in old {
                     r.remove_mesh(mesh);
@@ -547,8 +508,6 @@ impl SinkingGpu {
         }
     }
 
-    /// A frame's draw items and lights. `pieces` draws her body piece by piece (once
-    /// `bodies_ready`).
     pub fn items(&self, frame: &Frame, out: &mut Vec<DrawItem>, lights: &mut Vec<LocalLight>) {
         if self.bodies_ready() {
             for &(piece, matrix) in &frame.pieces {
@@ -639,8 +598,7 @@ impl SinkingGpu {
     }
 }
 
-/// Her fires as Shoal's spots (FurnaceFires' client glue): the fire's out of its mouth, the wash
-/// back onto its front, each on `LAYER_INSIDE`, no shadow.
+/// Her fires as spots (FurnaceFires): one out of the mouth, a wash back onto its front.
 pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
     use drawing::furnace_fires::*;
     frame.fires.iter().flat_map(|fire| {
@@ -681,19 +639,15 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
     })
 }
 
-/// How many sides a bonus's cylinder is drawn with.
 const BONUS_SIDES: usize = 24;
 
-/// A kind of bonus as drawn: its pieces, a mesh and a material each, and where they stand from
-/// the bonus's foot (`loose_view::bonus_fit`, or `cylinder_fit` for the plain cylinder).
 struct BonusLook {
     parts: Parts,
+    /// From the bonus's foot (`loose_view::bonus_fit` or `cylinder_fit`).
     fit: Mat4,
 }
 
-/// Each kind's look: its icon's part (`loose_view::bonus_part`) in her dressing's finishes, its
-/// Glow pieces in the kind's coat; else the plain cylinder in its coat. With the meshes uploaded
-/// for them, a part's once however many kinds draw it.
+/// The icon's kit part, its Glow in the kind's coat, else a plain cylinder; a part uploaded once.
 fn bonus_looks(
     r: &mut Renderer,
     kinds: &[Arc<BonusKind>],
@@ -749,9 +703,7 @@ fn bonus_looks(
 pub const RING_WHITE: [f32; 3] = [0.86, 0.85, 0.8];
 pub const RING_BAND: [f32; 3] = [0.7, 0.1, 0.07];
 
-/// Her lifebuoys' size, from the first of her layout's props that is one (Unity's
-/// `LooseView`: a ring of the prop's radius less its height, its tube the height); `None` for
-/// a ship with none.
+/// Ring radius is the prop's radius less its height, the tube its height (Unity's `LooseView`).
 pub fn ring_size(layout: &sim::ship_layout::ShipLayout) -> Option<(f32, f32)> {
     layout
         .props
@@ -760,7 +712,6 @@ pub fn ring_size(layout: &sim::ship_layout::ShipLayout) -> Option<(f32, f32)> {
         .map(|prop| ((prop.radius - prop.height) as f32, prop.height as f32))
 }
 
-/// `loose_view::ring_mesh` as a builder of its two paints, each corner with its own normal.
 fn ring_builder(radius: f32, tube: f32) -> MeshBuilder {
     let (points, normals, bands) = drawing::loose_view::ring_mesh(radius, tube);
     let mut built = MeshBuilder::new(2);
@@ -787,8 +738,6 @@ fn flotsam_index(piece: Piece) -> usize {
     }
 }
 
-/// A small builder uploaded as one set of corners with a part per paint, each part in the
-/// material of its paint; nothing for nothing drawn.
 fn upload(r: &mut Renderer, built: &MeshBuilder, materials: &[MaterialHandle]) -> Parts {
     let (vertices, triangles) = built.to_mesh();
     if vertices.is_empty() {

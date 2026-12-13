@@ -1,39 +1,32 @@
-//! A working man's braces made anew on the clothes under them, once per figure (ADR 0032): the
-//! file's own braces float off the cloth and cut through the body, so each strap is cast again
-//! along `dress.py`'s path and laid [`LIFT`] off the outermost clothes, in their own skin.
+//! Braces cast anew on the clothes under them: the file's float off the cloth (ADR 0032).
 
 use glam::{Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
 use shoal_render::SkinnedVertex;
 use std::collections::HashMap;
 
-/// The part made anew, and its thinned mesh, made here too.
 pub const BRACES: &str = "Braces";
 pub const FAR_BRACES: &str = "Braces_LOD1";
 
-/// The parts braces are worn over: the hand's shirt and trousers, the front closing the
-/// shirt's neck and the band round it.
+/// The parts braces are worn over.
 pub const UNDER: [&str; 3] = ["Hand", "HandFront", "HandBand"];
 
-/// How far a strap's corner stands off the clothes, metres: about a strap's thickness.
+/// Metres off the clothes: about a strap's thickness.
 pub const LIFT: f32 = 0.0025;
 
-/// The same for the far figure's braces, whose shirt is thinned too.
+/// More for the far figure, whose shirt is thinned too.
 pub const FAR_LIFT: f32 = 0.004;
 
-/// How many times each quad of a near strap is split in four: a 3 cm by 34 mm quad into
-/// sixteen of 8 mm.
+/// Each split quarters a near quad: 3 cm by 34 mm into sixteen of 8 mm after two.
 pub const SPLITS: usize = 2;
 
-/// How far below the trousers' top a strap's end reaches, metres: over the waistband.
+/// Metres below the trousers' top a strap reaches: over the waistband.
 pub const LAP: f32 = 0.015;
 
-/// How far under the line between its laid neighbours a split corner follows the clothes down
-/// into a fold, metres; over a deeper drop it is left on the line, as a taut strap bridges it.
+/// Metres a split corner follows a fold down; over a deeper drop a taut strap bridges it.
 pub const DIP: f32 = 0.006;
 
-/// The path `dress.py` cast the braces along, in the figure's own space (+Y up, +Z ahead, +X its
-/// left), metres: up the front from the waist to the chest, over the shoulder, down the back.
+/// `dress.py`'s path, figure space (+Y up, +Z ahead, +X left), metres: front, shoulder, back.
 pub const WAIST: f32 = 1.045;
 pub const CHEST: f32 = 1.30;
 const FRONT_X: f32 = 0.070;
@@ -42,36 +35,31 @@ const SHOULDER_X: f32 = 0.092;
 const SHOULDER_OUT: f32 = 0.004;
 const BACK_IN: f32 = 0.062;
 
-/// How many steps the path takes over the shoulder, a half turn.
+/// Steps over the shoulder, a half turn.
 const OVER: usize = 18;
 
-/// How wide a strap is, metres.
 pub const WIDTH: f32 = 0.034;
 
-/// How far apart a strap's rows are up its front and down its back at most, metres.
+/// Most spacing of a strap's rows, metres.
 pub const ROW: f32 = 0.03;
 
-/// How far either way across from a strap's end the trousers' top under it is looked for.
+/// How far across from a strap's end the trousers' top under it is looked for.
 const WAIST_REACH: f32 = 0.025;
 
-/// How far a middle of the path may stand from the last for each step of it since, metres: a
-/// row or a step over the shoulder is 3 cm.
+/// Most a middle may stand from the last per step since, metres: a step is 3 cm.
 const MOST_STEP: f32 = 0.045;
 
-/// How far from the figure the path's rays start, metres.
 const FAR_OFF: f32 = 1.0;
 
-/// How far either side of a corner, along its normal, the clothes under it are looked for.
+/// How far either side of a corner, along its normal, the clothes are looked for.
 const REACH: f32 = 0.045;
 
-/// The side of the cells the clothes' triangles are sorted into, metres.
 const CELL: f32 = 0.02;
 
-/// What the trousers' materials are named after their outfit's ("Hand.Trousers").
+/// Trousers' materials end so ("Hand.Trousers").
 const TROUSERS: &str = ".Trousers";
 
-/// Makes a figure's braces anew on the clothes under them, near and far: whether it had
-/// braces and clothes to make them on.
+/// Whether the figure had braces and clothes to make them on.
 pub fn lay_braces(figure: &mut Figure) -> bool {
     let Some(braces) = figure.parts.iter().position(|p| p.name == BRACES) else {
         return false;
@@ -132,15 +120,13 @@ pub fn lay_braces(figure: &mut Figure) -> bool {
     true
 }
 
-/// The middle of a strap: where it meets the clothes, and their normal there.
 #[derive(Clone, Copy, Debug)]
 struct Middle {
     at: Vec3,
     normal: Vec3,
 }
 
-/// Both straps cast onto the clothes along `dress.py`'s path, as rows of two corners and their
-/// quads: each corner made like `like`, its normal the clothes', its cloth laid out in metres.
+/// Rows of two corners and their quads, each corner like `like`, its cloth laid out in metres.
 pub fn straps(
     clothes: &Clothes,
     waist: &[Vec3],
@@ -182,11 +168,9 @@ pub fn straps(
     (vertices, indices)
 }
 
-/// The middles of one strap (side: -1 its right, 1 its left), from the waistband in front over
-/// the shoulder to the one behind: each the outermost clothes a ray from outside meets, or none.
+/// One strap's middles (side -1 its right, 1 its left), front waistband to back.
 fn path(clothes: &Clothes, waist: &[Vec3], side: f32) -> Vec<Middle> {
-    // A ray that slipped past the clothes' edges to some piece of them deep within comes back
-    // further from the path's last middle than its steps since could carry it: passed over.
+    // A ray that slipped past the clothes to a piece deep within lands too far: passed over.
     let mut kept: Vec<Middle> = Vec::new();
     let mut steps = 1.0;
     for hit in rays(clothes, waist, side) {
@@ -204,11 +188,8 @@ fn path(clothes: &Clothes, waist: &[Vec3], side: f32) -> Vec<Middle> {
     kept
 }
 
-/// What each ray along the path met, in order.
 fn rays(clothes: &Clothes, waist: &[Vec3], side: f32) -> Vec<Option<(Middle, Found)>> {
-    // The first of the clothes the ray meets, seen from outside; a ray that meets them first
-    // from within came in through a gap (where the shirt is open under its front, or between
-    // its front and the band at its neck) and is passed over.
+    // A ray meeting the clothes first from within came in through a gap at the neck: passed over.
     let cast = |from: Vec3, to: Vec3| -> Option<(Middle, Found)> {
         let way = (to - from).normalize();
         let found = clothes.cast(from, way, from.distance(to) * 2.0, None)?;
@@ -258,7 +239,6 @@ fn rays(clothes: &Clothes, waist: &[Vec3], side: f32) -> Vec<Option<(Middle, Fou
     middles
 }
 
-/// One corner of the clothes: where it is, its normal and its skin.
 #[derive(Clone, Copy, Debug)]
 struct Corner {
     pos: Vec3,
@@ -267,15 +247,14 @@ struct Corner {
     weights: [f32; 4],
 }
 
-/// Where on the clothes a point was found: the triangle and the point's share of each of its
-/// corners.
+/// A point on the clothes, by triangle and barycentric shares.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Found {
     pub triangle: usize,
     pub shares: [f32; 3],
 }
 
-/// The clothes a strap is laid on, as one soup of triangles sorted into cells.
+/// One soup of triangles sorted into cells.
 pub struct Clothes {
     corners: Vec<Corner>,
     triangles: Vec<[u32; 3]>,
@@ -288,8 +267,7 @@ fn cell_of(p: Vec3) -> [i32; 3] {
 }
 
 impl Clothes {
-    /// The parts' corners and triangles as they stand (in the bind pose, or posed when the
-    /// parts given are).
+    /// As the parts stand: in the bind pose, or posed when they are.
     pub fn new(parts: &[&FigurePart]) -> Clothes {
         let mut corners = Vec::new();
         let mut triangles = Vec::new();
@@ -332,7 +310,6 @@ impl Clothes {
         self.triangles[triangle].map(|i| self.corners[i as usize])
     }
 
-    /// The triangles in the cells a box between two points touches, each once.
     fn near(&self, low: Vec3, high: Vec3) -> Vec<u32> {
         let (low, high) = (cell_of(low), cell_of(high));
         let mut found = Vec::new();
@@ -350,9 +327,7 @@ impl Clothes {
         found
     }
 
-    /// The first of the clothes met going from a point along a way, within a length: of those
-    /// seen from outside (their normal there against the way) when `outside` is so, of those
-    /// seen from within when it is not, of any when it is none.
+    /// `outside`: only faces seen from outside if true, from within if false, any if none.
     pub fn cast(&self, from: Vec3, way: Vec3, length: f32, outside: Option<bool>) -> Option<Found> {
         let to = from + way * length;
         let mut best: Option<(f32, Found)> = None;
@@ -376,13 +351,10 @@ impl Clothes {
         best.map(|(_, found)| found)
     }
 
-    /// Whether a found point of the clothes is seen from outside going along a way: their
-    /// normal there against it.
     pub fn outside(&self, found: &Found, way: Vec3) -> bool {
         self.point(found).1.dot(way) < 0.0
     }
 
-    /// The point of the clothes nearest a point, looked for within a few cells of it.
     pub fn nearest(&self, p: Vec3) -> Option<(Found, f32)> {
         for reach in 1..=4 {
             let round = Vec3::splat(CELL * reach as f32);
@@ -410,8 +382,7 @@ impl Clothes {
         None
     }
 
-    /// Where a found point is, and the clothes' normal there (its corners' blended, or its
-    /// triangle's where those cancel).
+    /// Position and normal: the corners' blended, or the face's where those cancel.
     pub fn point(&self, found: &Found) -> (Vec3, Vec3) {
         let corners = self.corners_of(found.triangle);
         let [s0, s1, s2] = found.shares;
@@ -424,9 +395,7 @@ impl Clothes {
         (pos, normal)
     }
 
-    /// The clothes' skin at a found point: its corners' joints, each weighed by the corner's
-    /// weight for it and the point's share of the corner, the four heaviest kept and made to
-    /// sum to one.
+    /// Corners' joints weighed by weight and share, the four heaviest kept, made to sum to one.
     pub fn skin(&self, found: &Found) -> ([u32; 4], [f32; 4]) {
         let mut sum: Vec<(u32, f32)> = Vec::with_capacity(12);
         for (corner, share) in self.corners_of(found.triangle).iter().zip(found.shares) {
@@ -458,8 +427,7 @@ impl Clothes {
     }
 }
 
-/// Where a ray from a point along a way meets a triangle, either face: how far along, and the
-/// point's shares of the second and third corners (Möller and Trumbore's).
+/// Either face: distance along, second and third corners' shares (Möller and Trumbore's).
 fn ray_triangle(from: Vec3, way: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32, f32, f32)> {
     let (ab, ac) = (b - a, c - a);
     let p = way.cross(ac);
@@ -482,8 +450,7 @@ fn ray_triangle(from: Vec3, way: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Option<(f32
     Some((ac.dot(q) * inverse, u, v))
 }
 
-/// The shares of a triangle's corners of its point nearest a point (Ericson's
-/// closest point on a triangle).
+/// Ericson's closest point on a triangle, as corner shares.
 fn closest_shares(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> [f32; 3] {
     let (ab, ac, ap) = (b - a, c - a, p - a);
     let (d1, d2) = (ab.dot(ap), ac.dot(ap));
@@ -520,9 +487,7 @@ fn closest_shares(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> [f32; 3] {
     [1.0 - v - w, v, w]
 }
 
-/// A strap's corners laid on the clothes: each cast along its own normal onto the outermost
-/// of them (or, where none is met, the nearest), put a lift off them along their normal there,
-/// with that normal and their skin at that point. A corner with no clothes near is left be.
+/// Each corner cast along its normal onto the outermost clothes, else the nearest, lifted off.
 pub fn lay(vertices: &[SkinnedVertex], clothes: &Clothes, lift: f32) -> Vec<SkinnedVertex> {
     vertices
         .iter()
@@ -533,8 +498,7 @@ pub fn lay(vertices: &[SkinnedVertex], clothes: &Clothes, lift: f32) -> Vec<Skin
         .collect()
 }
 
-/// The corners a split made, settled onto the clothes as a taut strap lies: down into a fold at
-/// most [`DIP`] deep, out of cloth standing over the line, and left on it over a deeper step.
+/// As a taut strap lies: into a fold at most [`DIP`] deep, left on the line over a deeper one.
 pub fn settle(vertices: &mut [SkinnedVertex], clothes: &Clothes, lift: f32) {
     for vertex in vertices {
         let Some(found) = under(vertex, clothes) else {
@@ -555,8 +519,7 @@ pub fn settle(vertices: &mut [SkinnedVertex], clothes: &Clothes, lift: f32) {
     }
 }
 
-/// Where the clothes are under a strap's corner: cast along its own normal onto the outermost
-/// of them within [`REACH`] either side of it, or else the point of them nearest it.
+/// Cast along its normal within [`REACH`] onto the outermost clothes, else the nearest point.
 fn under(vertex: &SkinnedVertex, clothes: &Clothes) -> Option<Found> {
     let at = Vec3::from(vertex.base.pos);
     let out = Vec3::from(vertex.base.normal).normalize_or(Vec3::Z);
@@ -565,8 +528,7 @@ fn under(vertex: &SkinnedVertex, clothes: &Clothes) -> Option<Found> {
         .or_else(|| clothes.nearest(at).map(|(found, _)| found))
 }
 
-/// A strap's corner put a lift off the clothes at a point of them, along their normal there
-/// (turned to the corner's side), with that normal and their skin.
+/// Along the clothes' normal there, turned to the corner's side.
 fn laid_on(vertex: &SkinnedVertex, clothes: &Clothes, found: &Found, lift: f32) -> SkinnedVertex {
     let out = Vec3::from(vertex.base.normal);
     let (on, mut normal) = clothes.point(found);
@@ -586,8 +548,7 @@ fn laid_on(vertex: &SkinnedVertex, clothes: &Clothes, found: &Found, lift: f32) 
     laid
 }
 
-/// A mesh's triangles each wound to face the way its corners' normals do, out of the clothes,
-/// so that none is a back face to the eye outside.
+/// Each triangle wound the way its corners' normals face, so none is a back face from outside.
 pub fn outward(vertices: &[SkinnedVertex], indices: &[u32]) -> Vec<u32> {
     let at = |i: u32| &vertices[i as usize].base;
     indices
@@ -606,7 +567,7 @@ pub fn outward(vertices: &[SkinnedVertex], indices: &[u32]) -> Vec<u32> {
         .collect()
 }
 
-/// A mesh with each triangle split in four at its sides' middles, each middle made once.
+/// Each triangle split in four at its sides' middles.
 pub fn split(vertices: &[SkinnedVertex], indices: &[u32]) -> (Vec<SkinnedVertex>, Vec<u32>) {
     let mut out = vertices.to_vec();
     let mut middles: HashMap<(u32, u32), u32> = HashMap::new();
@@ -652,8 +613,7 @@ mod tests {
     use shoal_asset::figure::load_figure;
     use std::sync::OnceLock;
 
-    /// The men's figures, by their files' names: as the file has them, and with their braces
-    /// laid. Each loaded once.
+    /// The men's figures by file name: as filed, and with braces laid.
     fn men() -> &'static [(String, Figure, Figure)] {
         static MEN: OnceLock<Vec<(String, Figure, Figure)>> = OnceLock::new();
         MEN.get_or_init(|| {
@@ -689,7 +649,7 @@ mod tests {
             .collect()
     }
 
-    /// A part's corners moved by a palette, as the skinned shader moves them.
+    /// As the skinned shader moves them.
     fn posed(part: &FigurePart, palette: &[Mat4]) -> FigurePart {
         let mut out = part.clone();
         for v in &mut out.vertices {
@@ -707,16 +667,13 @@ mod tests {
         out
     }
 
-    /// How a strap's points stand on the clothes: the middle, the 95th hundredth and the most
-    /// of how far each is off them, and the most of the clothes over any (cast out along its
-    /// normal: cloth come through the strap), metres.
+    /// Metres off the clothes (middle, 95th hundredth, most), and the most cloth come through.
     #[derive(Clone, Copy, Debug)]
     struct Stand {
         middle: f32,
         most_of_95: f32,
         most: f32,
         through: f32,
-        /// How many points have cloth over them, and where the deepest is.
         covered: usize,
         deepest: Vec3,
     }
@@ -745,7 +702,7 @@ mod tests {
         for &(p, normal) in points {
             let (_, distance) = clothes.nearest(p).expect("clothes near the strap");
             offs.push(distance);
-            // Any of the clothes over the point (seen from it, their inside), out to a centimetre.
+            // Any clothes over the point (their inside), out to a centimetre.
             if let Some(found) = clothes.cast(p, normal.normalize_or(Vec3::Y), 0.01, Some(false)) {
                 let (on, _) = clothes.point(&found);
                 if on.distance(p) > 0.001 {
@@ -768,7 +725,6 @@ mod tests {
         }
     }
 
-    /// A strap's corners, and the middle of each of its triangles, with their normals.
     fn corners(strap: &FigurePart) -> Vec<(Vec3, Vec3)> {
         strap
             .vertices
@@ -847,8 +803,7 @@ mod tests {
                     assert!(was.most_of_95 > 0.012, "{name} {clip}{arms}: {was}");
                     assert!(now.middle <= LIFT + 0.0005, "{name} {clip}{arms}: {now}");
                     assert!(now.most_of_95 <= 0.004, "{name} {clip}{arms}: {now}");
-                    // A few corners at the straps' outer edges, where the shirt bunches as the
-                    // arms come forward, have it come over them.
+                    // The shirt bunches over a few outer corners as the arms come forward.
                     assert!(now.covered * 50 <= count, "{name} {clip}{arms}: {now}");
                     assert!(now.through <= 0.012, "{name} {clip}{arms}: {now}");
                 }
@@ -897,7 +852,6 @@ mod tests {
         }
     }
 
-    /// The longest side of any triangle of a mesh, metres.
     fn longest(strap: &FigurePart) -> f32 {
         strap
             .indices
@@ -933,8 +887,7 @@ mod tests {
             assert_eq!(near.material, was.material, "{name}");
             assert_eq!(far.material, was.material, "{name}");
             assert_eq!(near.indices.len(), far.indices.len() * 16, "{name}");
-            // Each strap a row at a time, none run through the body from its back to its
-            // shoulder: no side longer than a quad's diagonal over a ray or two passed over.
+            // None through the body: no side over a quad's diagonal across a ray or two passed.
             assert!(
                 longest(far) < 0.12,
                 "{name}: a side {} m long",
@@ -950,7 +903,6 @@ mod tests {
                     assert!((sum - 1.0).abs() < 1e-4, "{name}: weights sum to {sum}");
                     assert!(v.base.pos.iter().all(|x| x.is_finite()));
                 }
-                // Every triangle faces out of the body, as the clothes under it do.
                 for t in strap.indices.as_chunks::<3>().0 {
                     let [a, b, c] =
                         [0, 1, 2].map(|k| Vec3::from(strap.vertices[t[k] as usize].base.pos));

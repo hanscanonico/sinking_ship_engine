@@ -1,6 +1,4 @@
-//! The results once the match has ended, the out plate and the win's plate before it, drawn
-//! from the shell's models in the menus' look (ADR 0098), their tables in the HUD's sans. The
-//! buttons answer a [`ResultsPress`] for [`shell::match_results::ResultsScreen`].
+//! The results, the out plate and the win's plate, in the menus' look (ADR 0098).
 
 use shell::language::Arg;
 use shell::match_results::{OutModel, ResultsModel, ResultsPress, Row, WinModel};
@@ -9,32 +7,27 @@ use shoal_ui::{Align, ButtonStyle, Color, Id, Rect, TextStyle, Ui, VAlign, Vec2}
 
 use crate::ui_look::{UiLook, GOLD, LOCAL, MUTED, PAPER, PLATE, SAND};
 
-/// How the results' buttons stand this frame (MatchResults.Update's `SetEnabled`).
+/// MatchResults.Update's `SetEnabled`.
 #[derive(Clone, Debug, Default)]
 pub struct ResultsView {
-    /// "Seed 1701" ([`seed_line`]).
     pub seed: String,
     /// The press guard has passed ([`shell::match_results::ResultsScreen::ready`]).
     pub ready: bool,
     /// The next match's sinking is being worked out: no Play again.
     pub baking: bool,
-    /// A replay of the match can be watched.
     pub replay_playable: bool,
-    /// The match was a server's (ADR 0120): Play again is Back to room, Menu leaves the room.
+    /// A server's match (ADR 0120): Play again is Back to room, Menu leaves the room.
     pub online: bool,
 }
 
-/// The seed's line under the fate, in the language.
 pub fn seed_line(lang: &Language, seed: u64) -> String {
     lang.f("Seed %d", &[Arg::from(seed as i64)])
 }
 
-/// The results' buttons' labels, in the language.
 fn label(lang: &Language, english: &str) -> String {
     lang.t(english)
 }
 
-/// The id of a results button (for `UiContext::set_focus`).
 pub fn button_id(press: ResultsPress) -> Id {
     Id::new(match press {
         ResultsPress::Again => "results.again",
@@ -48,7 +41,6 @@ pub fn button_id(press: ResultsPress) -> Id {
     })
 }
 
-/// The id of an out plate button.
 pub fn out_button_id(press: ResultsPress) -> Id {
     Id::new(match press {
         ResultsPress::Pause => "out.watch",
@@ -58,7 +50,6 @@ pub fn out_button_id(press: ResultsPress) -> Id {
     })
 }
 
-/// The id of a win's plate button.
 pub fn win_button_id(press: ResultsPress) -> Id {
     Id::new(match press {
         ResultsPress::Results => "won.results",
@@ -66,29 +57,22 @@ pub fn win_button_id(press: ResultsPress) -> Id {
     })
 }
 
-/// How the out plate stands this frame.
 #[derive(Clone, Debug, Default)]
 pub struct OutView {
-    /// The press guard has passed.
     pub ready: bool,
     /// The next match's sinking is being worked out: no Rematch.
     pub baking: bool,
-    /// How far the match has got while it is skipped to its result (ADR 0108), in the
-    /// language; none while it plays at its pace.
+    /// How far a skip to the result has got (ADR 0108); none while it plays at its pace.
     pub skipped: Option<String>,
-    /// The match is a server's (ADR 0120): no skip, no rematch, and Menu leaves the room.
+    /// A server's match (ADR 0120): no skip, no rematch, and Menu leaves the room.
     pub online: bool,
 }
 
 const SCRIM: Color = Color::rgba(4, 8, 12, 140);
-/// The plates' gold rim, and their corners' radius: the menus'.
 const RIM: f32 = 2.0;
 const CORNER: f32 = 4.0;
-/// The size of a button's words.
 const BUTTON: f32 = 20.0;
 
-/// A button of a plate's row: the menus', the row's first in boot red, one that cannot be
-/// pressed now greyed.
 fn button_style(look: &UiLook, enabled: bool, first: bool) -> ButtonStyle {
     if !enabled {
         look.button_off(BUTTON)
@@ -102,7 +86,6 @@ fn button_style(look: &UiLook, enabled: bool, first: bool) -> ButtonStyle {
     }
 }
 
-/// A plate's title, her fate's line under it, and its small words (the seed, the hint).
 fn title_style(look: &UiLook, size: f32) -> TextStyle {
     TextStyle::new(look.serif_bold, size, PAPER).align(Align::Center)
 }
@@ -115,14 +98,14 @@ fn small_style(look: &UiLook, size: f32) -> TextStyle {
     TextStyle::new(look.serif, size, PAPER.fade(0.65)).align(Align::Center)
 }
 
-/// A table's column widths: the second the seat's name.
+/// The second column is the seat's name.
 fn widths(columns: usize, cell: f32, name: f32) -> Vec<f32> {
     (0..columns)
         .map(|at| if at == 1 { name } else { cell })
         .collect()
 }
 
-/// A table's height: its heading row and a row a seat (`.row` 3 px above and below).
+/// `.row` has 3 px above and below.
 fn table_height(ui: &mut Ui, look: &UiLook, rows: usize) -> f32 {
     let heading = ui
         .measure("Place", &TextStyle::new(look.sans, 16.0, MUTED), None)
@@ -133,7 +116,6 @@ fn table_height(ui: &mut Ui, look: &UiLook, rows: usize) -> f32 {
     heading + 6.0 + rows as f32 * (cell + 6.0)
 }
 
-/// A table at its top-left: headings, then its rows, the local one in gold.
 fn table(
     ui: &mut Ui,
     look: &UiLook,
@@ -162,9 +144,7 @@ fn table(
     y - at.y
 }
 
-/// The results over a scrim: the title, the table and the session's beside it, her fate
-/// and the seed, the buttons and the keys' hint (`MatchResults.uxml`). Returns the button
-/// pressed this frame, if it may be.
+/// `MatchResults.uxml`.
 pub fn draw_results(
     ui: &mut Ui,
     look: &UiLook,
@@ -332,9 +312,7 @@ pub fn draw_results(
     pressed
 }
 
-/// The out plate, centred with no scrim while the match goes on: how the seat went, "The
-/// match goes on" (or how far a skip has got), the hint and Keep watching / Skip to result /
-/// Rematch / Menu (ADR 0108). Returns the button pressed.
+/// While the match goes on (ADR 0108).
 pub fn draw_out_plate(
     ui: &mut Ui,
     look: &UiLook,
@@ -348,7 +326,6 @@ pub fn draw_out_plate(
         None => lang.t("The match goes on"),
     };
     let presses: Vec<(ResultsPress, &str, bool)> = if view.online {
-        // A server's match is neither skipped nor played again from here.
         vec![
             (ResultsPress::Pause, "Keep watching", ready),
             (ResultsPress::Menu, "Leave room", ready),
@@ -376,8 +353,7 @@ pub fn draw_out_plate(
     )
 }
 
-/// The win's plate (ADR 0107), as the out plate is drawn: "You won", that nothing from here
-/// changes it, the hint and Continue / Results. Returns the button pressed.
+/// ADR 0107.
 pub fn draw_win_plate(
     ui: &mut Ui,
     look: &UiLook,
@@ -400,8 +376,6 @@ pub fn draw_win_plate(
     )
 }
 
-/// A plate over the match with no scrim: its title, its italic line, its hint, then a row of
-/// buttons, the first in boot red. Returns the button pressed.
 fn plate(
     ui: &mut Ui,
     look: &UiLook,

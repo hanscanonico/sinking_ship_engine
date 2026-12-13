@@ -1,6 +1,4 @@
-//! Her body piece by piece, each without the decks that collapse (`DrawnApart`), and those decks
-//! drawn apart to break up as they land (`DeckWreck`). Pure arithmetic over her plan: worked out
-//! off the window thread, uploaded on it (`gpu`).
+//! Her body by pieces and her collapsing decks apart, worked out off the window thread.
 
 use super::plan::SinkingPlan;
 use drawing::bodywork::{Bodywork, Spread};
@@ -11,17 +9,14 @@ use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
-/// One piece of her body: its number and its faces (an indoor builder in it).
 pub struct PieceBody {
     pub piece: i32,
-    /// Its faces as built (the tests read them; what is drawn is `chunked`).
+    /// The tests read it; what is drawn is `chunked`.
     pub built: MeshBuilder,
-    /// Its faces cut into the stretches they are uploaded in, here off the window thread.
     pub chunked: crate::body::Chunked,
 }
 
-/// A collapsing deck's meshes, in her ship space: the deck's node holds the rim, the shards
-/// and the loose planks; the torn ends hang on her.
+/// In her ship space; the torn ends hang on her, the rest on the deck's node.
 pub struct DeckMeshes {
     pub rim: MeshBuilder,
     pub shards: Vec<MeshBuilder>,
@@ -29,18 +24,15 @@ pub struct DeckMeshes {
     pub torn: Option<MeshBuilder>,
 }
 
-/// A falling funnel's meshes, in her ship space (StructureView's): its casing below where it
-/// breaks off, standing on her; and the funnel over that, buff and black and dressed
-/// (`FunnelDressing`), which turns as it falls.
+/// In her ship space (StructureView's): the casing stays on her, the funnel over it falls.
 pub struct FunnelMeshes {
     pub casing: Option<MeshBuilder>,
     pub standing: MeshBuilder,
 }
 
-/// How many sides a falling funnel is drawn with (StructureView's FunnelSides).
+/// StructureView's FunnelSides.
 pub const FUNNEL_SIDES: usize = 32;
 
-/// Every piece of her body and every deck and funnel drawn apart.
 pub struct Bodies {
     pub pieces: Vec<PieceBody>,
     pub decks: Vec<DeckMeshes>,
@@ -48,17 +40,14 @@ pub struct Bodies {
 }
 
 impl Bodies {
-    /// Her plan's bodies, each piece's runs shared out by the spreader; with `making` (the
-    /// renderer's), each piece's levels of detail too, so its upload is the upload alone
-    /// (ADR 0085).
+    /// With `making`, the levels of detail too, so the upload is the upload alone (ADR 0085).
     pub fn of(
         plan: &SinkingPlan,
         spread: Spread,
         making: Option<shoal_render::LodMaking>,
     ) -> Bodies {
         let mut frame = None;
-        // Each piece leaves to the kit what the whole of her does (`body::says`): her fittings
-        // go down with the pieces they stand on.
+        // Each piece leaves to the kit what the whole of her does: fittings sink with their piece.
         let says = crate::body::says();
         let pieces = plan
             .layouts
@@ -130,9 +119,7 @@ impl Bodies {
     }
 }
 
-/// A funnel standing on a blocker drawn apart, broken off at `foot` (StructureView's). Its
-/// casing, under the roof it rises out of, is drawn with the room round it (`frame` her
-/// body's, to sort it by; none: in the open air).
+/// The casing is sorted with the room round it by `frame`; none: in the open air.
 pub fn funnel_meshes(
     layout: &Arc<ShipLayout>,
     frame: Option<&BodyFrame>,
@@ -154,7 +141,7 @@ pub fn funnel_meshes(
     });
     let mut standing = MeshBuilder::new(ship_drawing::PAINTS);
     if top > foot_at {
-        // Buff to her black top, the fifth of her height her drawing gives a funnel.
+        // Buff up to the black top her drawing gives a funnel.
         let band = foot_at.max(bottom + (top - bottom) * (1.0 - ship_drawing::FUNNEL_TOP));
         if band > foot_at {
             let funnel = ShipPaint::Funnel.index();
@@ -174,14 +161,13 @@ pub fn funnel_meshes(
     FunnelMeshes { casing, standing }
 }
 
-/// A builder with nothing set to sort what is drawn into it after (`Bodywork::builder`).
+/// As `Bodywork::builder`.
 fn bare(mut mesh: MeshBuilder) -> MeshBuilder {
     mesh.clear_modes();
     mesh
 }
 
-/// Works run on half the machine's threads, this one among them: her bodies are worked out
-/// while the match and the bots run on the rest.
+/// Half the threads: the match and the bots run on the rest.
 pub fn half_threads(count: usize, work: &(dyn Fn(usize) + Sync)) {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let width = (std::thread::available_parallelism().map_or(2, |n| n.get()) / 2)

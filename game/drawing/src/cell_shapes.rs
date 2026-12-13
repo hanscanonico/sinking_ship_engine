@@ -1,20 +1,16 @@
-//! The shapes the cell overlay draws, worked out in the world before they are seen: boxes,
-//! faces cut at a water level or the near plane, dashed edges, where each name stands. Pure,
-//! so the tests hold them. Axes: x her bow, z starboard.
+//! The cell overlay's shapes, worked out pure so the tests hold them. Axes: x her bow, z starboard.
 
 use glam::{Vec2, Vec3};
 use sim::sinking::flood_cell::FloodCell;
 use sim::vec3::Vec3 as SimVec3;
 use std::collections::HashMap;
 
-/// Cells narrower than this along her, side by side on one deck, stand their names above and
-/// below their middles in turn, by this share of their height; two faces nearer than Touch meet.
+/// Narrow cells side by side on a deck stagger their names by STAGGER of their height.
 pub const NARROW: f64 = 4.0;
 pub const STAGGER: f64 = 0.25;
 pub const TOUCH: f64 = 0.01;
 
-/// The corners of a box, by the bits of their index: 1 high along the first axis, 2 the
-/// second, 4 the third.
+/// By the bits of the index: 1 high along x, 2 along y, 4 along z.
 pub fn corners(low: Vec3, high: Vec3) -> [Vec3; 8] {
     std::array::from_fn(|index| {
         Vec3::new(
@@ -25,7 +21,6 @@ pub fn corners(low: Vec3, high: Vec3) -> [Vec3; 8] {
     })
 }
 
-/// The six faces of a box, each its four corners round, by Corners' indices.
 pub const FACES: [[usize; 4]; 6] = [
     [0, 2, 6, 4],
     [1, 3, 7, 5],
@@ -35,7 +30,6 @@ pub const FACES: [[usize; 4]; 6] = [
     [4, 5, 7, 6],
 ];
 
-/// The twelve edges of a box, end to end, by Corners' indices.
 pub const EDGES: [[usize; 2]; 12] = [
     [0, 1],
     [2, 3],
@@ -51,13 +45,11 @@ pub const EDGES: [[usize; 2]; 12] = [
     [3, 7],
 ];
 
-/// A face's corners as points.
 pub fn face(corners: &[Vec3; 8], face: usize) -> Vec<Vec3> {
     FACES[face].iter().map(|&c| corners[c]).collect()
 }
 
-/// A convex polygon cut to the side of a plane its points' distances say are kept — a
-/// distance of nought or more kept —, in order; empty where none of it is.
+/// A convex polygon cut to where `distance` is nought or more.
 pub fn clip(polygon: &[Vec3], distance: impl Fn(Vec3) -> f32) -> Vec<Vec3> {
     let mut kept = Vec::with_capacity(polygon.len() + 2);
     for index in 0..polygon.len() {
@@ -75,18 +67,15 @@ pub fn clip(polygon: &[Vec3], distance: impl Fn(Vec3) -> f32) -> Vec<Vec3> {
     kept
 }
 
-/// A polygon cut to what lies at or under a world height.
 pub fn under(polygon: &[Vec3], level: f32) -> Vec<Vec3> {
     clip(polygon, |point| level - point.y)
 }
 
-/// A polygon cut to what lies at or over a world height.
 pub fn over(polygon: &[Vec3], level: f32) -> Vec<Vec3> {
     clip(polygon, |point| point.y - level)
 }
 
-/// The sheet a world height makes across a box however it leans: where the level crosses
-/// its edges, round its middle; empty where it misses the box.
+/// Where a world height crosses a box's edges however it leans, round its middle.
 pub fn sheet(corners: &[Vec3; 8], level: f32) -> Vec<Vec3> {
     let mut points = Vec::new();
     for edge in EDGES {
@@ -108,7 +97,6 @@ pub fn sheet(corners: &[Vec3; 8], level: f32) -> Vec<Vec3> {
     points
 }
 
-/// The lowest and highest world height of a box's corners.
 pub fn reach(corners: &[Vec3; 8]) -> Vec2 {
     let mut low = f32::INFINITY;
     let mut high = f32::NEG_INFINITY;
@@ -119,8 +107,7 @@ pub fn reach(corners: &[Vec3; 8]) -> Vec2 {
     Vec2::new(low, high)
 }
 
-/// An edge cut into dashes so long, so far apart, a dash at each end: each dash's two ends as
-/// shares of the way along.
+/// A dash at each end; each dash's ends as shares of the way along.
 pub fn dashes(length: f32, dash: f32, gap: f32) -> Vec<Vec2> {
     // C#'s Mathf.RoundToInt rounds a half to even.
     let count = (((length + gap) / (dash + gap)).round_ties_even() as i32).max(1);
@@ -133,9 +120,7 @@ pub fn dashes(length: f32, dash: f32, gap: f32) -> Vec<Vec2> {
         .collect()
 }
 
-/// Per cell, where its name stands in her ship space: its middle, but names of cells over one
-/// stretch of her are spread so none stands over another, and narrow cells side by side on one
-/// deck take turns standing theirs low and high.
+/// Names over one stretch spread so none stands over another; narrow neighbours take turns.
 pub fn name_spots(cells: &[FloodCell]) -> Vec<SimVec3> {
     let mut stretches: HashMap<(u64, u64), Vec<usize>> = HashMap::new();
     for (index, cell) in cells.iter().enumerate() {
@@ -184,8 +169,7 @@ pub fn name_spots(cells: &[FloodCell]) -> Vec<SimVec3> {
     spots
 }
 
-/// The cell narrower than Narrow beside one on its deck — aft of it, or fore —, when it is
-/// narrow too; None for none.
+/// None unless the cell itself is narrow too.
 fn narrow_beside(cells: &[FloodCell], cell: &FloodCell, aft: bool) -> Option<usize> {
     if cell.high.x - cell.low.x >= NARROW {
         return None;

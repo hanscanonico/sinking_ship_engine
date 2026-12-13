@@ -1,6 +1,4 @@
-//! A run recorded frame by frame (`--record DIR`, dev only): each frame the same length of the
-//! run's clock ([`now`], else the wall's), the match stepped to it first, so the frames play
-//! back smooth. A playtest's `rec` / `rec off` say which are saved (`000001.png`…).
+//! `--record DIR` (ADR 0121): every frame one length of the run's own clock, so they play smooth.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 #[cfg(feature = "dev")]
@@ -10,7 +8,6 @@ use std::sync::OnceLock;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// The run's clock when recording: from when, and how many nanoseconds of frames since.
 struct Virtual {
     base: Instant,
     nanos: AtomicU64,
@@ -19,7 +16,6 @@ struct Virtual {
 static VIRTUAL: OnceLock<Virtual> = OnceLock::new();
 
 #[cfg(feature = "dev")]
-/// From now on the run's clock is the frames' (`set` moves it), not the wall's.
 pub fn virtual_clock() {
     VIRTUAL.get_or_init(|| Virtual {
         base: Instant::now(),
@@ -27,12 +23,11 @@ pub fn virtual_clock() {
     });
 }
 
-/// Whether the run's clock is the frames'.
 pub fn is_virtual() -> bool {
     VIRTUAL.get().is_some()
 }
 
-/// The frames' clock put at so many seconds of the run (a frame's `Ctx::time`).
+/// A frame's `Ctx::time`, in seconds.
 pub fn set(seconds: f64) {
     if let Some(v) = VIRTUAL.get() {
         v.nanos
@@ -40,7 +35,7 @@ pub fn set(seconds: f64) {
     }
 }
 
-/// Now, by the run's clock: the frames' when recording, else the wall's.
+/// The frames' clock when recording, else the wall's.
 pub fn now() -> Instant {
     match VIRTUAL.get() {
         Some(v) => v.base + Duration::from_nanos(v.nanos.load(Ordering::SeqCst)),
@@ -49,20 +44,17 @@ pub fn now() -> Instant {
 }
 
 #[cfg(feature = "dev")]
-/// How many frames may wait to be saved before the window waits for them.
+/// Frames waiting to be saved before the window waits for them.
 const QUEUED: usize = 6;
 
 #[cfg(feature = "dev")]
-/// A frame's pixels, its size and the file it goes to.
 type Frame = (Vec<u8>, u32, u32, std::path::PathBuf);
 
 #[cfg(feature = "dev")]
-/// The frames saved, into a folder, by a few threads.
 pub struct Recorder {
     dir: std::path::PathBuf,
-    /// The folder saved into now (`rec NAME`), and how many frames went in; `None` off.
+    /// The folder of `rec NAME` and its frames so far; `None` off.
     into: Option<(std::path::PathBuf, u64)>,
-    /// Frames saved in all.
     count: u64,
     send: Option<SyncSender<Frame>>,
     threads: Vec<std::thread::JoinHandle<()>>,
@@ -70,7 +62,6 @@ pub struct Recorder {
 
 #[cfg(feature = "dev")]
 impl Recorder {
-    /// Frames saved into `dir` (or folders in it), once a playtest's script says `rec`.
     pub fn new(dir: &str) -> Recorder {
         let (send, take) = sync_channel::<Frame>(QUEUED);
         let take = Arc::new(Mutex::new(take));
@@ -97,8 +88,7 @@ impl Recorder {
         }
     }
 
-    /// Frames saved from now into the folder `name` of its own (its own for `""`), emptied of
-    /// the frames a run before left there; `None`, no longer.
+    /// The folder is emptied of the PNGs an earlier run left there; `None` stops.
     pub fn start(&mut self, name: Option<&str>) {
         self.into = name.map(|name| {
             let dir = self.dir.join(name);
@@ -113,12 +103,10 @@ impl Recorder {
         });
     }
 
-    /// Frames are being saved.
     pub fn on(&self) -> bool {
         self.into.is_some()
     }
 
-    /// A frame drawn while recording, handed to the threads that save it.
     pub fn take(&mut self, px: Vec<u8>, w: u32, h: u32) {
         let Some((dir, count)) = &mut self.into else {
             return;
@@ -134,7 +122,6 @@ impl Recorder {
 
 #[cfg(feature = "dev")]
 impl Drop for Recorder {
-    /// The frames left to save, saved before the run ends.
     fn drop(&mut self) {
         self.send = None;
         for thread in self.threads.drain(..) {
@@ -145,7 +132,6 @@ impl Drop for Recorder {
 }
 
 #[cfg(feature = "dev")]
-/// A frame saved as a PNG, its alpha dropped, quickly compressed.
 fn save(px: &[u8], w: u32, h: u32, path: &std::path::Path) -> Result<(), String> {
     use image::ImageEncoder;
     let rgb: Vec<u8> = px

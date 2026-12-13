@@ -1,5 +1,4 @@
-//! Her sinking as the window would draw it, on the CPU: the sinking alone stepped tick by tick
-//! through the match thread's half and shown a frame a tick, and a bot match played with it.
+//! Her sinking as the window would draw it, on the CPU: alone tick by tick, and in a bot match.
 
 use super::scene::{Eye, Frame};
 use super::*;
@@ -11,7 +10,6 @@ use sim::sink_schedule::SinkSchedule;
 use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::ticks::Ticks;
 
-/// A match as `bots::config` makes one, her sinking on the fast clock where asked.
 fn config(ship: &str, seed: u64, fast: bool) -> Arc<MatchConfig> {
     let mut args = vec![
         format!("--ship={ship}"),
@@ -34,7 +32,7 @@ fn first_tick(schedule: &SinkSchedule, kind: EventKind) -> i32 {
         .unwrap_or(-1)
 }
 
-/// What a tick of her sinking alone shows: her pose, no seat aboard.
+/// Her pose, no seat aboard.
 fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
     let mut snapshot = Snapshot::new();
     snapshot.insert("tick".into(), SnapValue::Int(tick));
@@ -61,7 +59,7 @@ fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
     }
 }
 
-/// Her sinking alone, stepped on the match thread's half and shown on the window's.
+/// Stepped on the match thread's half, shown on the window's.
 struct Alone {
     schedule: Arc<SinkSchedule>,
     tick: SinkingTick,
@@ -84,7 +82,6 @@ impl Alone {
         }
     }
 
-    /// One tick on, shown at its newer tick from an eye.
     fn step(&mut self, eye: Eye) -> &Frame {
         let tick = self.now.tick + 1;
         let next = seen(&self.schedule, tick);
@@ -100,7 +97,6 @@ impl Alone {
     }
 }
 
-/// An eye off her quarter, looking at her.
 fn off_her() -> Eye {
     Eye {
         at: Vec3::new(-40.0, 15.0, 40.0),
@@ -109,7 +105,6 @@ fn off_her() -> Eye {
     }
 }
 
-/// Steps her alone from one tick to another, a frame a tick, handing each frame to `look`.
 fn through(alone: &mut Alone, to: i32, eye: Eye, mut look: impl FnMut(i32, &Frame)) {
     while alone.now.tick < to {
         let tick = alone.now.tick + 1;
@@ -118,7 +113,6 @@ fn through(alone: &mut Alone, to: i32, eye: Eye, mut look: impl FnMut(i32, &Fram
     }
 }
 
-/// An eye standing at a ship point of her whole ship as drawn now.
 fn at_point(alone: &Alone, point: sim::Vec3) -> Eye {
     let ship = scene::piece_matrix(&alone.then, &alone.now, 0, 1.0);
     Eye {
@@ -418,8 +412,7 @@ fn a_step_taken_before_its_tick_is_drawn_clears_nothing() {
     let (grains, ..) = alone.show.scene.counts();
     assert!(grains > 0);
 
-    // The match thread steps on and its cues are taken while the frame still draws the tick
-    // before, at its start (ADR 0007): held there, not sought back.
+    // Cues are taken while the frame still draws the tick before (ADR 0007): held, not sought.
     let (then, now) = (alone.then.clone(), alone.now.clone());
     let next = seen(&alone.schedule, now.tick + 1);
     let events = alone.schedule.events_at(next.tick);
@@ -430,7 +423,6 @@ fn a_step_taken_before_its_tick_is_drawn_clears_nothing() {
     assert!(alone.show.scene.rents.count() > 0, "her rents kept");
 }
 
-/// Each mesh's indices name its own corners, and every corner is a point.
 fn sound(mesh: &shoal_render::MeshData) -> bool {
     mesh.indices.len().is_multiple_of(3)
         && mesh
@@ -568,7 +560,6 @@ fn a_pour_is_bent_out_by_its_throw_and_drawn_from_both_faces() {
     assert!(out[water::FALL + water::OUTDOOR].indices.is_empty());
 }
 
-/// The first fall of a funnel her schedule has.
 fn first_fall(schedule: &SinkSchedule) -> Option<sim::funnel_fall::FunnelFall> {
     schedule.pose_at(schedule.end_tick()).falls.first().cloned()
 }
@@ -748,8 +739,7 @@ fn wreckage_thrown_from_her_rides_the_swell_drawn_and_splashes_in() {
 
 #[test]
 fn her_track_is_her_pose_and_tells_how_she_settles() {
-    // The Titanic down by the head (the looks' sinking shot's tick): her track off her schedule
-    // agrees with her pose at its places, and her bow pushes down into the sea.
+    // The Titanic at the looks' sinking shot's tick, down by the head.
     let config = config("titanic", 1, false);
     let schedule = config.schedule();
     let clock = std::time::Instant::now();
@@ -780,8 +770,7 @@ fn her_track_is_her_pose_and_tells_how_she_settles() {
         track.places.len()
     );
     assert!(bow.y < 0.0, "her bow goes down: {bow}");
-    // How fast her ends go down over her sinking, a minute at a time (the foam's CHURN_FULL is
-    // tuned to them).
+    // The foam's CHURN_FULL is tuned to how fast her ends go down, a minute at a time.
     let plan = crate::afloat::HullPlan::of(&config.ship);
     let speeds: Vec<String> = (1..=schedule.end_tick() / 1800)
         .map(|minute| {
@@ -835,9 +824,7 @@ fn her_watertight_doors_slide_shut_after_the_hit() {
     );
 }
 
-/// A seat on a trawler's working deck stands in one of her cells (it holds her water) under
-/// the open sky: its figure and the arms are lit by the day, not as her inside is, where they
-/// went black. In her other cells they are lit as her inside.
+/// A trawler's working deck is one of her cells under the sky: lit by day there, not black.
 #[test]
 fn a_seat_in_an_open_well_is_lit_by_the_open_sky() {
     use sim::sinking::flood_cell::CellKind;

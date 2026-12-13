@@ -1,10 +1,4 @@
-//! A player's connection to a server (the Unity game's OnlineSession, ADR 0120): a `RoomClient`
-//! over a WebSocket, polled once a frame on the window's thread whatever screen is up, until the
-//! player leaves or the connection ends. The flow reads it each frame as a [`SessionShown`].
-
-// Its match's sinking is baked on a thread of its own (`RoomClient::bake_on_thread`; a test's
-// loopback bakes it whole in its poll); once baked, the match is handed out once (`take_begun`)
-// to make the `MatchLoop` the match thread steps, the server's snapshots routed by this poll.
+//! A player's connection to a server, polled once a frame (Unity's OnlineSession, ADR 0120).
 
 use std::sync::{Arc, Mutex};
 
@@ -18,29 +12,23 @@ use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 
-/// A match begun less than this long after the last is not taken up (OnlineSession's
-/// MinBuildGapMs): a second BEGIN on the heels of the first is the server's mistake.
+/// A second BEGIN this soon after the last is the server's mistake (OnlineSession's MinBuildGapMs).
 pub const MIN_BUILD_GAP_MS: i64 = 1000;
 
-/// A connection ending this long after this game's frames stalled past the server's
-/// silence_timeout is told as that stall (OnlineSession's AwayGraceMs): Away.
+/// A drop this soon after a stall past silence_timeout is Away (OnlineSession's AwayGraceMs).
 pub const AWAY_GRACE_MS: i64 = 3000;
 
-/// What ended a session, or what a room refused, as the player is told it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Note {
-    /// A refusal, by `net::Refusal`'s number.
+    /// By `net::Refusal`'s number.
     Refused(i32),
-    /// The connection was never made.
     NoConnection,
-    /// The connection was made, then lost.
     Lost,
     /// The server let this game go after it stalled.
     Away,
 }
 
 impl Note {
-    /// The sentence the player reads, in the language.
     pub fn said(self, lang: &Language) -> String {
         match self {
             Note::Refused(reason) => online_link::refusal(lang, reason),
@@ -51,52 +39,38 @@ impl Note {
     }
 }
 
-/// Where a session stands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Phase {
-    /// Dialling the server, or waiting for its welcome.
     Connecting,
-    /// Welcomed, the link's ask sent: no room yet.
     Lobby,
-    /// In a room, waiting.
     Room,
-    /// A match has begun: its sinking is being baked here.
     Baking,
-    /// The match is baked, waiting to be taken (`OnlineSession::take_begun`), for this seat
-    /// (-1: watched).
+    /// Baked, waiting for `take_begun`, for this seat (-1: watched).
     Begun(i32),
-    /// Its match is being made or played here.
     Playing,
-    /// Over: why (nothing, when the player left), and a room to rejoin ("" for none).
     Ended {
-        /// Why, or nothing for a session left.
+        /// None when the player left.
         note: Option<Note>,
-        /// The room dropped from, while another player still holds it.
+        /// The room dropped from while another player still holds it ("" for none).
         rejoin: String,
     },
 }
 
-/// How a session stands this frame, as the flow reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionShown {
-    /// Where it stands.
     pub phase: Phase,
-    /// The room, as its roster last came.
     pub roster: Option<RoomRoster>,
     /// Counts the rosters come.
     pub serial: u64,
-    /// A refusal heard in the room.
     pub note: Option<Note>,
-    /// When the roster came, and now, on the session's clock in milliseconds.
+    /// When the roster came, on the session's clock in ms.
     pub heard_ms: i64,
-    /// See [`SessionShown::heard_ms`].
     pub now_ms: i64,
-    /// The player came back from the results of the match the room still shows as on.
+    /// Back from the results of the match the room still shows as on.
     pub just_ended: bool,
 }
 
 impl SessionShown {
-    /// A session over before it began, for a note.
     pub fn ended(note: Note) -> SessionShown {
         SessionShown {
             phase: Phase::Ended {
@@ -113,42 +87,32 @@ impl SessionShown {
     }
 }
 
-/// A match begun, handed out once to be played.
 pub struct Begun {
-    /// The match, its sinking baked.
     pub config: Arc<MatchConfig>,
-    /// The seat played here, -1 for one watched.
+    /// -1 for a match watched.
     pub seat: i32,
-    /// Every seat's name as the room listed its players (`room_text::seat_names`'s players).
     pub players: Vec<String>,
-    /// The time of day its host chose (`net::room_choices::TIMES`), as every member draws it.
+    /// The host's choice (`net::room_choices::TIMES`), as every member draws it.
     pub time: String,
 }
 
-/// What a press asks of the session.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SessionAsk {
-    /// The host's Start.
     Start,
-    /// The host's choices for the room's match, the time of day it is drawn in among them.
     Choose(RoomChoices),
     /// Watch without a seat, or play.
     Watch(bool),
-    /// Back to the room from a match's results.
     BackToRoom,
-    /// Leave the room, and the server.
     Leave,
 }
 
-/// One connection to a server, from its dial to its end.
 pub struct OnlineSession {
     client: RoomClient,
-    /// The socket polled each frame; none over a test's loopback (the test steps it).
+    /// None over a test's loopback (the test steps it).
     socket: Option<Arc<Mutex<WebSocketTransport>>>,
     link: OnlineLink,
     welcomed: bool,
-    /// The server's silence_timeout in milliseconds; when the last poll was, and when one came
-    /// that long or longer after it (this game stalled), on the caller's clock.
+    /// The server's silence_timeout; `stalled_ms` is a poll that long after the last.
     silence_ms: i64,
     polled_ms: Option<i64>,
     stalled_ms: Option<i64>,
@@ -164,9 +128,7 @@ pub struct OnlineSession {
 }
 
 impl OnlineSession {
-    /// A session dialling the link's server: the match and net rules are the server's own data,
-    /// its `silence_timeout` in seconds; its sinkings bake on a thread of their own. Why not,
-    /// where this game's data does not read.
+    /// The rules are the server's own data, `silence_timeout` in seconds.
     pub fn dial(
         link: OnlineLink,
         rules: Arc<MatchRules>,
@@ -187,8 +149,7 @@ impl OnlineSession {
         Ok(session)
     }
 
-    /// A session over a wire already connected (a test's loopback, stepped by the test), its
-    /// sinkings baked whole in its poll, on the caller's thread.
+    /// Over a wire already connected (a test's loopback); sinkings baked whole in its poll.
     pub fn over(
         wire: Arc<Mutex<dyn Transport + Send>>,
         link: OnlineLink,
@@ -217,14 +178,12 @@ impl OnlineSession {
         })
     }
 
-    /// Once a frame, at `now_ms` on a clock of the caller's: what has come read and acted on.
     pub fn poll(&mut self, now_ms: i64) {
         self.now_ms = now_ms;
         if self.ended.is_some() {
             return;
         }
-        // A poll as long as the server's silence after the last: this game stalled (a load, a
-        // machine too busy), and the server may let it go for it.
+        // This game stalled (a load, a busy machine): the server may let it go for it.
         if self.welcomed
             && self
                 .polled_ms
@@ -299,8 +258,7 @@ impl OnlineSession {
                 });
             }
             ClientEvent::Closed(reason) => {
-                // Away only where this game stalled just before (OnlineSession's OnClosed):
-                // else a TIMEOUT is its own refusal, and a drop is Lost.
+                // TIMEOUT is Away only after a stall here, else a refusal (OnlineSession.OnClosed).
                 let dropped = reason < 0 || reason == Refusal::Timeout as i32;
                 let away = self
                     .stalled_ms
@@ -316,8 +274,7 @@ impl OnlineSession {
         }
     }
 
-    /// The session over: why, and the room to rejoin where the connection `dropped` from one
-    /// another player still holds; hung up, its socket shut.
+    /// Offers the room back only where it `dropped` from one another player still holds.
     fn end(&mut self, note: Option<Note>, dropped: bool) {
         let rejoin = self
             .client
@@ -337,7 +294,6 @@ impl OnlineSession {
         }
     }
 
-    /// A press on the room screen, the results' Back to room, or a leave.
     pub fn ask(&mut self, ask: SessionAsk) {
         if self.ended.is_some() {
             return;
@@ -355,27 +311,23 @@ impl OnlineSession {
             }
             SessionAsk::Leave => {
                 self.client.leave_room();
-                // Leaving says nothing: the player chose it.
                 self.end(None, false);
             }
         }
     }
 
-    /// The match begun and baked, once: to be played at once (`OnlineSession::play`), as the
-    /// server lets a seat go that sends nothing for its load_timeout.
+    /// Play it at once: the server lets a seat go that sends nothing for its load_timeout.
     pub fn take_begun(&mut self) -> Option<Begun> {
         let begun = self.begun.take()?;
         self.playing = true;
         Some(begun)
     }
 
-    /// The match taken played from now on with a source's frames for its seat (none for a
-    /// match watched): the `RemoteMatch` to step, the server's snapshots routed to it.
+    /// `source` is none for a match watched.
     pub fn play(&mut self, source: Option<Box<dyn InputSource>>) -> RemoteMatch {
         self.client.play(source)
     }
 
-    /// How the session stands this frame.
     pub fn shown(&self) -> SessionShown {
         let phase = if let Some((note, rejoin)) = &self.ended {
             Phase::Ended {
@@ -408,7 +360,6 @@ impl OnlineSession {
 }
 
 impl Drop for OnlineSession {
-    /// A session dropped hangs up, its socket shut.
     fn drop(&mut self) {
         if self.ended.is_none() {
             self.end(None, false);
@@ -416,7 +367,7 @@ impl Drop for OnlineSession {
     }
 }
 
-/// Whether a player besides this one, and no bot, is in the room: there is a room to go back to.
+/// Another human in the room: there is a room to go back to.
 fn others_aboard(roster: &RoomRoster) -> bool {
     let you = usize::try_from(roster.you).ok();
     roster
@@ -428,8 +379,7 @@ fn others_aboard(roster: &RoomRoster) -> bool {
 
 #[cfg(test)]
 mod tests {
-    // The Unity game's OnlineSessionTests: sessions over loopbacks to a `RoomServer` in this
-    // process, on the flat deck (a few seats, no countdown), stepped beat by beat.
+    // Unity's OnlineSessionTests: loopbacks to an in-process `RoomServer`, on the flat deck.
 
     use super::*;
     use crate::match_loop::{LocalInputSource, MatchLoop, Remote, Wish};
@@ -448,8 +398,7 @@ mod tests {
         bots::data_root()
     }
 
-    /// The default match's rules on the flat deck: four seats, no countdown, the sim's
-    /// fixture sinking (net's `flat_rules`).
+    /// As net's `flat_rules`: the sim's fixture sinking.
     fn flat_rules() -> MatchRules {
         let root = root();
         let mut flat = MatchRules::load(&root, MatchRules::DEFAULT_PATH)
@@ -523,7 +472,6 @@ mod tests {
             }
         }
 
-        /// A session of a player, connected, asking as the Online screen would.
         fn connect(&mut self, name: &str, ask: Ask) -> OnlineSession {
             let peer = SERVER_PEER + 1 + self.ends.len() as i32;
             let end = LoopbackTransport::new(
@@ -551,7 +499,6 @@ mod tests {
             .expect("the session")
         }
 
-        /// So many beats: every session polled, the server stepped, every match here stepped.
         fn beat(
             &mut self,
             count: i32,
@@ -575,14 +522,13 @@ mod tests {
             }
         }
 
-        /// Parts a player from the server, as a process killed would be.
+        /// As a process killed would be.
         fn cut(&mut self, at: usize) {
             let server = net::shared_source::held(&self.server_end);
             LoopbackTransport::unlink(&server, &net::shared_source::held(&self.ends[at]));
         }
     }
 
-    /// Ada creates a room, Bea joins it by its code.
     fn room_of_two(fixture: &mut Fixture) -> (OnlineSession, OnlineSession) {
         let mut ada = fixture.connect("Ada", Ask::Create);
         fixture.beat(3, &mut [&mut ada], &mut []);
@@ -662,8 +608,6 @@ mod tests {
         assert_eq!(ada.shown().phase, Phase::Room, "Ada's room goes on");
     }
 
-    /// A drop just after this game stalled past the server's silence is told as the stall
-    /// (Away), its room offered back; a drop without a stall is Lost (above).
     #[test]
     fn a_drop_after_this_game_stalled_is_said_as_the_stall() {
         let mut fixture = Fixture::new();
@@ -686,9 +630,6 @@ mod tests {
         );
     }
 
-    /// The host's choices reach the room (every member's roster says them), a choice the
-    /// server does not take is the room's note, and the match begun is the chosen one, drawn
-    /// in the chosen time of day.
     #[test]
     fn the_hosts_choices_make_the_rooms_match() {
         let mut fixture = Fixture::new();
@@ -734,8 +675,6 @@ mod tests {
         assert!(begun.config.bonus_rules.is_none(), "no bonuses");
     }
 
-    /// The host's Start: each player's match handed out once, at its seat, its seats named;
-    /// then played, its view drives what a match played here shows (HUD, seats, ending).
     #[test]
     fn the_hosts_start_hands_each_player_its_match_once_and_it_plays() {
         let mut fixture = Fixture::new();

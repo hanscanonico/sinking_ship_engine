@@ -1,5 +1,4 @@
-//! The game in its window (`shoal_app::Game`): the flow's screens over her drawing (`Her`)
-//! and the match seen (`MatchView`), heard, lit by the time of day, a frame at a time.
+//! The game in its window (`shoal_app::Game`): the flow's screens over her and the match.
 
 use crate::bindings::KeyBindings;
 use crate::dev::{Dev, Driven};
@@ -15,27 +14,20 @@ use sim::ai::bot_profile::BotProfile;
 use sim::match_config::MatchConfig;
 use std::sync::Arc;
 
-/// The eye fill's light's id: apart from her lamps' (`2 * lamp`), her deck lamps' (from
-/// `1 << 36`) and a pocket's (`1 << 42`).
+/// Apart from her lamps' (`2 * lamp`), deck lamps' (from `1 << 36`) and a pocket's (`1 << 42`).
 const EYE_FILL_LIGHT_ID: u64 = 1 << 44;
 
-/// How the run was asked to start, and what it keeps to whatever the settings say.
 pub struct Start {
-    /// Straight into a match of the config given, past the menu (`--play`).
+    /// `--play`: straight into a match, past the menu.
     pub play_now: bool,
-    /// What the run starts with, as the flow made before the window gave it: a replay
-    /// (`--replay FILE`), the match argued, or the menu's ship. Performed once, in `init`.
+    /// A replay, the match argued or the menu's ship, made before the window; done in `init`.
     pub first: Vec<flow::Effect>,
-    /// A run timed, grabbed or driven (`--frames`, `--grab`, a playtest): kept in a window, its
-    /// frames neither waiting on the screen nor capped, whatever the settings say.
+    /// `--frames`, `--grab`, a playtest: windowed, frames neither synced nor capped.
     pub scripted: bool,
-    /// Where the settings and the key bindings are kept: the player's own folder, but
-    /// `--settings DIR`, and a playtest's own (`playtest-out/settings`) so a script never
-    /// changes the player's.
+    /// A playtest's own (`playtest-out/settings`), so a script never changes the player's.
     pub settings_folder: std::path::PathBuf,
 }
 
-/// The frames shown, counted.
 #[derive(Default)]
 pub struct Counted {
     pub hud_timer: f64,
@@ -43,7 +35,6 @@ pub struct Counted {
     pub frames: u32,
     /// Frames shown in the last second.
     pub fps: f32,
-    /// Frames shown since the start.
     pub shown: u64,
 }
 
@@ -52,71 +43,59 @@ pub struct Play {
     pub pool: Arc<JobPool>,
     pub camera: Camera,
     pub light: Lighting,
-    /// Her drawing, her sinking's and the seats'.
     pub her: Her,
-    /// The match made, ticking and shown.
     pub view: MatchView,
-    /// Last frame's items, cleared: kept for their memory, so a frame's list of some 40,000
-    /// items is not allocated afresh (ADR 0040).
+    /// Last frame's items, kept for their memory: some 40,000 a frame (ADR 0040).
     pub drawn: Vec<DrawItem>,
-    /// Whether her lit panes, her deck lights and the night's glow and exposure are shown: every
-    /// frame of the window; a shot's only with `--time` argued, so the looks' others stand.
+    /// Lit panes, deck lights, night glow: a shot's only with `--time`, so the looks' stand.
     pub lit_shown: bool,
     /// The share of their light her mains give this frame (`drawing::dusk::mains`).
     pub mains: f32,
-    /// The time of day argued (`--time=`), over the settings'.
+    /// `--time=`, over the settings'.
     pub time_argued: Option<drawing::dusk::TimeOfDay>,
     pub overlay: Option<overlay::Overlay>,
-    /// The match heard: its cues, the sea, the wind, its tune (window thread's half).
+    /// The window thread's half of the match's sound.
     pub audio: Option<audio::Audio>,
-    /// The sinking baked ahead of Play, as the flow last asked (`Effect::BakeAhead`).
+    /// As the flow last asked (`Effect::BakeAhead`).
     pub ahead: Option<crate::match_loop::BakeAhead>,
     /// The sun's height this frame, degrees.
     pub sun: f32,
-    /// The sun of the settings' time of day (or `--sun`), nudged with `[` and `]`.
+    /// Nudged with `[` and `]`.
     pub sky: applied::Sun,
     pub counted: Counted,
-    /// The game's flow: menu, match, pause, results (`flow.rs`).
     pub flow: Option<flow::Flow>,
     pub start: Start,
-    /// The faint light the eye lends a room whose lamps have failed.
     pub eye_fill: drawing::eye_fill::EyeFill,
-    /// The developer's tools: a playtest, a frame grabbed (ADR 0058).
+    /// ADR 0058.
     pub dev: Dev,
-    /// The flow last asked for the pointer to be taken: taken again as the focus comes back.
+    /// Taken again as the focus comes back.
     pub grab_asked: bool,
-    /// The connection to a server, polled each frame whatever screen is up (ADR 0120).
+    /// Polled each frame whatever screen is up (ADR 0120).
     pub session: Option<crate::online::OnlineSession>,
-    /// The time of day of the online match shown, its room's: over the settings' and `--time`
-    /// until it ends.
+    /// The online match's room's, over the settings' and `--time` until it ends.
     pub room_time: Option<drawing::dusk::TimeOfDay>,
-    /// The bots' profiles by tier, read once, for a playtest's bot in an online seat.
+    /// Read once, for a playtest's bot in an online seat.
     pub bot_profiles: std::collections::HashMap<String, Option<Arc<BotProfile>>>,
 }
 
 impl Play {
-    /// Her body's matrix this frame.
     pub fn ship_matrix(&self) -> glam::Mat4 {
         self.view.ship_matrix(&self.config.ship)
     }
 
-    /// The settings' look (the mouse's turn, invert-Y).
     fn look(&self) -> applied::Look {
         self.flow
             .as_ref()
             .map_or_else(applied::Look::default, |f| applied::Look::of(f.settings()))
     }
 
-    /// The eye, behind the eyes of the seat looked through unless it flies free, `dt` seconds
-    /// after the last frame.
     pub fn follow(&mut self, dt: f64) {
         if let Some(camera) = self.view.follow(dt) {
             self.camera = camera;
         }
     }
 
-    /// The eye kicked by a hit or her sinking as the settings' view kick has it, `dt`
-    /// seconds on. Its pitch and yaw only: Shoal's camera has no roll.
+    /// Pitch and yaw only: Shoal's camera has no roll.
     fn kick(&mut self, dt: f32) {
         let strength = self.flow.as_ref().map_or(1.0, |f| f.settings().view_kick);
         let offset = self.view.kick(strength, dt);
@@ -134,8 +113,7 @@ impl Play {
         (self.camera.yaw, self.camera.pitch) = eye.kicked(offset).yaw_pitch();
     }
 
-    /// What is drawn this frame, from the camera as it stands; her fittings placed on `pool`'s
-    /// threads (the renderer's, idle while the frame is made: ADR 0044).
+    /// Her fittings placed on `pool`'s threads: the renderer's, idle meanwhile (ADR 0044).
     pub fn scene(&mut self, pool: Option<&JobPool>) -> Vec<DrawItem> {
         let mut items = std::mem::take(&mut self.drawn);
         items.clear();
@@ -158,7 +136,6 @@ impl Play {
         items
     }
 
-    /// Her lamps as lights this frame, from where the camera now is.
     pub fn lights(&mut self) -> Vec<shoal_render::LocalLight> {
         let her = &mut self.her;
         let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
@@ -166,9 +143,7 @@ impl Play {
         her.worn.lights(&at, &self.camera, deck)
     }
 
-    /// The faint light the eye lends a room whose lamps have failed (`drawing::eye_fill`), stepped
-    /// `seconds` toward what its cell's power asks; none with no match shown or while out. Without
-    /// it a room under her waterline goes black once her generator drowns.
+    /// Without it a room under her waterline goes black once her generator drowns.
     pub fn eye_fill(&mut self, seconds: f32) -> Option<shoal_render::LocalLight> {
         use sim::sinking::ship_power::Power;
         let Some(game) = &self.view.game else {
@@ -200,7 +175,7 @@ impl Play {
         })
     }
 
-    /// Her rooms lit through their openings this frame (ADR 0045).
+    /// ADR 0045.
     pub fn light_rooms(&self, r: &mut Renderer) {
         let at = self
             .view
@@ -208,7 +183,7 @@ impl Play {
         self.her.worn.light_rooms(r, &at, &self.camera);
     }
 
-    /// Her hull's boxes the sea is held off in, and her hull afloat (ADR 0048), this frame.
+    /// ADR 0048.
     pub fn hold_the_sea(&self, r: &mut Renderer) {
         let at = self
             .view
@@ -217,7 +192,6 @@ impl Play {
         r.set_hull_afloat(self.her.worn.hull_afloat(&at));
     }
 
-    /// The people this frame, posed into the renderer's skinned items.
     pub fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
         let hidden = self.view.eyes();
         if let (Some(game), Some(people)) = (&self.view.game, &mut self.her.people) {
@@ -235,8 +209,7 @@ impl Play {
         }
     }
 
-    /// The sun of the time of day at the tick shown (nudged so many degrees): the light, and
-    /// the sun's height her panes are lit by.
+    /// `nudge` in degrees.
     pub fn light_sky(&mut self, nudge: f32) {
         let (tick, end) = self
             .view
@@ -257,7 +230,6 @@ impl Play {
         }
     }
 
-    /// How much of their light her ports show: as her lamps are lit and the day has gone.
     fn ports_lit(&self) -> f32 {
         paints::ports_lit(
             self.sun,
@@ -268,7 +240,7 @@ impl Play {
         ) * self.mains
     }
 
-    /// Her shell's ports, her houses' panes, blinds and deck lamps lit (ADR 0043).
+    /// Ports, panes, blinds and deck lamps (ADR 0043).
     pub fn light_ports(&mut self, r: &mut Renderer) {
         let lit = self.ports_lit();
         if self.her.worn.light_ports(r, self.sun, self.mains, lit) {
@@ -276,8 +248,7 @@ impl Play {
         }
     }
 
-    /// What the Finder of the seat looked through shows this frame (ADR 0112), the bonuses as
-    /// her sinking drew them; none flying free or holding none.
+    /// The bonuses as her sinking drew them (ADR 0112).
     pub fn finder_seen(&self) -> Option<crate::finder::FinderSeen> {
         let game = self.view.game.as_ref()?;
         let drawn = self
@@ -288,7 +259,6 @@ impl Play {
         crate::finder::seen(game, self.view.alpha, self.view.eyes(), drawn, &self.camera)
     }
 
-    /// Her lamps on a tick of her match.
     pub fn light_lamps(&mut self) {
         if let Some(game) = &self.view.game {
             let seconds = game.now.tick as f64 * sim::ticks::Ticks::SECONDS_PER_TICK;
@@ -296,9 +266,7 @@ impl Play {
         }
     }
 
-    /// The night's exposure and her glow over the sea (ADR 0042): the time of day's exposure
-    /// range, and at night her glow's line lit by the share of her rooms her lamps light and
-    /// her mains; none by day.
+    /// The night's exposure and her glow over the sea (ADR 0042).
     pub fn light_night(&mut self, r: &mut Renderer) {
         r.exposure = applied::exposure(self.sky.time);
         if self.sky.time != drawing::dusk::TimeOfDay::Night {
@@ -313,8 +281,6 @@ impl Play {
         night::glow(&mut self.light, line, lit);
     }
 
-    /// Her drawing for the config (`Her::dress`): the eye put back outside her when she is
-    /// dressed anew.
     pub fn dress(&mut self, r: &mut Renderer, config: Arc<MatchConfig>) {
         match self.her.dress(r, &config, &self.pool) {
             Dressed::Kept => self.config = config,
@@ -323,21 +289,17 @@ impl Play {
         }
     }
 
-    /// Her drawing for `config` worn: what is drawn and the eye outside her are hers.
     fn wear(&mut self, config: Arc<MatchConfig>) {
         self.camera = outside_camera(&config.ship);
         self.config = config;
     }
 
-    /// Her drawing prepared off the window, worn as soon as it is ready.
     fn sew(&mut self, r: &mut Renderer) {
         if let Some(config) = self.her.sew(r) {
             self.wear(config);
         }
     }
 
-    /// The match made, if it is: handed her sinking's ticker, its hearing, its words and its
-    /// recording, and set ticking.
     fn take_made(&mut self, ctx: &mut Ctx) {
         // A match made waits for her drawing: it is drawn from its first tick.
         if self.her.is_pending() {
@@ -365,7 +327,6 @@ impl Play {
             if let Some(audio) = &self.audio {
                 game.hearing = audio.hearing();
             }
-            // The HUD and the feed in the menu's language, with the player's keys.
             if let Some(flow) = &self.flow {
                 game.speak(flow.lang().clone(), flow.keys().clone());
             }
@@ -404,16 +365,15 @@ impl Play {
         self.perform(ctx, effects);
     }
 
-    /// The match ticking: dropped if its thread died, else what this frame draws of it.
     fn take_shown(&mut self, ctx: &mut Ctx) {
         if let Some(failed) = self.view.ticking.as_ref().and_then(Ticking::failed) {
-            // The match thread died: back to the menu, which says so (the report is written).
+            // The match thread died: back to the menu, which says so.
             self.view.ticking = None;
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.failed(&failed));
             self.perform(ctx, effects);
         }
         if let Some(ticking) = &mut self.view.ticking {
-            // The language or the keys changed in the settings: the match's HUD follows.
+            // The settings' language or keys may have changed: the match's HUD follows.
             if let Some(flow) = &self.flow {
                 ticking.speak(flow.lang(), flow.keys());
             }
@@ -428,8 +388,6 @@ impl Play {
         }
     }
 
-    /// The keys and the mouse this frame: the eye freed or brought back, the local seat's
-    /// wish, the spectating keys, the free eye flown, the sun nudged.
     fn steer(&mut self, ctx: &mut Ctx, input: &Input, dt: f64, was_free: bool, placed: bool) {
         let nudge = self.dev_keys(ctx, input);
         let game = self.view.game.is_some();
@@ -470,8 +428,7 @@ impl Play {
         self.light_sky(nudge * 10.0 * dt as f32);
     }
 
-    /// The flown eye kept out of the open sea (ADR 0100): over its waves there, but within her
-    /// hull's boxes, where the sea is held off and her rooms under her waterline are.
+    /// Over the open sea's waves, but free within her hull's dry boxes (ADR 0100).
     fn keep_over_sea(&mut self, r: &Renderer, time: f32, dt: f32) {
         let Some(ocean) = &r.ocean else {
             return;
@@ -485,9 +442,7 @@ impl Play {
         self.camera.position = match_view::over_sea(eye, sea, &dry, dt);
     }
 
-    /// The focus lost (Alt-Tab, a click elsewhere), the match plays on (ADR 0074): the seat
-    /// lets go of its keys at once, as no frame may come to read them while the window is
-    /// hidden. The focus back, the pointer the flow last asked for is taken again.
+    /// Unfocused, the seat lets go at once: no frame may come to read the keys (ADR 0074).
     fn focus_changed(&mut self, ctx: &mut Ctx, focused: bool) {
         if focused {
             if self.grab_asked {
@@ -502,7 +457,6 @@ impl Play {
         }
     }
 
-    /// The session's frame: what came read, and the flow told.
     fn poll_session(&mut self, ctx: &mut Ctx) {
         let Some(session) = &mut self.session else {
             return;
@@ -513,8 +467,7 @@ impl Play {
         self.perform(ctx, effects);
     }
 
-    /// No session could be made (this game's data does not read): the Online screen says the
-    /// server was not reached, and it is logged why.
+    /// This game's data does not read: the Online screen says the server was not reached.
     fn cannot_dial(&mut self, ctx: &mut Ctx, why: &str) {
         log::warn!("online: no session: {why}");
         let shown = crate::online::SessionShown::ended(crate::online::Note::NoConnection);
@@ -522,8 +475,7 @@ impl Play {
         self.perform(ctx, effects);
     }
 
-    /// The server's match begun made into the match stepped here: the local seat played from
-    /// the keys (or by a playtest's bot), every other seat as the server sends it.
+    /// The local seat from the keys (or a playtest's bot), every other as the server sends it.
     fn play_online(&mut self, ctx: &mut Ctx) {
         let autopilot = self.autopilot();
         let (Some(session), Some(flow)) = (&mut self.session, &self.flow) else {
@@ -567,8 +519,7 @@ impl Play {
         let names = shell::room_text::seat_names(flow.lang(), config.seats, seat, &begun.players);
         let correction = flow.net_rules().map_or(0.1, |n| n.correction_time);
         self.ahead = None;
-        // Drawn in the time of day its host chose, as every member draws it; the player's own
-        // comes back with the match's end.
+        // In its host's time of day, as every member draws it; the player's own after the match.
         self.room_time = drawing::dusk::parse(Some(&begun.time));
         if let Some(time) = self.room_time {
             self.sky.time = time;
@@ -583,7 +534,6 @@ impl Play {
         self.view.making = Some(MatchLoop::begin_online(played, wish, names, correction));
     }
 
-    /// Does what the flow asks of the window.
     pub(crate) fn perform(&mut self, ctx: &mut Ctx, effects: Vec<flow::Effect>) {
         use flow::Effect;
         for effect in effects {
@@ -738,12 +688,11 @@ impl Play {
         }
     }
 
-    /// The frame's time line, with `PROFILE=1`: each part's share of the frame, and the GPU's.
+    /// With `PROFILE=1`.
     fn profile(&self, r: &Renderer, parts: &[std::time::Duration; 7]) {
         let [drawn_at, heard_at, lit_at, sunk_at, scened, posed, all] = *parts;
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
-        // The render split (ADR 0050): waiting for the window's target is the GPU (or the
-        // swap chain) behind; recording and submitting are the CPU's.
+        // ADR 0050: waiting on the target is the GPU (or swap chain) behind; the rest the CPU's.
         let render = all - posed;
         let t = r.timings();
         let rest = render.saturating_sub(t.acquired_in + t.encoded_in + t.submitted_in);
@@ -777,16 +726,12 @@ impl Play {
 impl Game for Play {
     fn init(&mut self, ctx: &mut Ctx) {
         ctx.renderer.ocean = Some(OceanSettings::default());
-        // The flow was made before the window, and with it what the run starts with.
         let start = std::mem::take(&mut self.start.first);
-        // One output for the game, its kit decoding while the menu shows; none for a run
-        // recorded frame by frame, whose clock is not the speakers'.
+        // None for a run recorded frame by frame, whose clock is not the speakers'.
         if !crate::record::is_virtual() {
             self.audio = Some(audio::Audio::new());
         }
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
-        // The window as the settings have it (borderless full screen unless told), but a scripted
-        // run's.
         let window = !self.start.scripted;
         self.perform(ctx, vec![flow::Effect::ApplySettings { window }]);
         self.perform(ctx, start);
@@ -795,7 +740,7 @@ impl Game for Play {
         }
     }
 
-    /// The match steps on its own thread (ADR 0007): nothing to do at the window's ticks.
+    /// The match steps on its own thread (ADR 0007).
     fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {}
 
     fn focus(&mut self, ctx: &mut Ctx, focused: bool) {
@@ -839,8 +784,7 @@ impl Game for Play {
         }
         if let (Some(railings), Some(paints)) = (&mut self.her.worn.railings, &self.her.worn.paints)
         {
-            // Her spans as the tick shown has them: those the match has broken by its hits,
-            // those her sinking has failed, those on decks collapsed.
+            // Spans broken by hits, failed by her sinking or on decks collapsed.
             let seen = self.view.game.as_ref().map(|game| {
                 let hp = match game.now.snapshot.get("railing_hp") {
                     Some(sim::snapshot_field::SnapValue::Amounts(hp)) => hp.as_slice(),
@@ -878,8 +822,7 @@ impl Game for Play {
         lights.extend(self.eye_fill(dt as f32));
         let lit_at = clock.elapsed();
         let r = &mut *ctx.renderer;
-        // A cut (into or out of a match, to another seat's eyes, into or out of the free eye, or
-        // a playtest's placing): TAA's history and the motion start afresh rather than smear.
+        // A cut: TAA's history and the motion start afresh rather than smear.
         let from = (self.view.game.is_some(), eyes, self.view.ghost_walks());
         if placed || self.view.seen_from != Some(from) {
             r.reset_history();
@@ -913,7 +856,7 @@ impl Game for Play {
         r.set_lights(&lights);
         self.light_rooms(r);
         self.pose_people(r, ctx.time as f32);
-        // The people's spray and breath drawn with her grains; their wakes lie from the next frame.
+        // Their wakes lie from the next frame.
         if let Some(people) = &self.her.people {
             people.grains(&mut grains);
             if let Some(view) = &mut self.her.sinking {

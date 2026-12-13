@@ -1,6 +1,4 @@
-//! What is drawn over the frame (the shell's screens on `shoal_ui`): the flow's screens over the
-//! HUD and the knockout feed. It only draws the models and gives back what was pressed, as the
-//! flow's [`Press`]es; built on the CPU ([`Overlay::build`]), its renderer made on first draw.
+//! The flow's screens, HUD and feed over the frame; it draws models and gives back [`Press`]es.
 
 use crate::bindings::KeyInput;
 use crate::flow::{Flow, Press, ReplayPress, State, WatchedFrom};
@@ -15,31 +13,22 @@ use shoal_render::OverlayTarget;
 use shoal_ui::{DrawList, Id, Nav, UiContext, UiRenderer, Vec2};
 use sound::ui::UiEvent;
 
-/// What the keys and the pointer said this frame, as the screens hear them.
 #[derive(Clone, Debug, Default)]
 pub struct Heard {
     /// The pointer in physical pixels; `None` while it is the look's or outside the window.
     pub mouse: Option<(f64, f64)>,
-    /// The primary button is held.
     pub mouse_down: bool,
-    /// Arrows, Enter, Escape.
     pub nav: Nav,
-    /// Text typed (the seed's field).
     pub typed: Typed,
-    /// The pause key (Escape) was pressed.
     pub escape: bool,
-    /// The again key (R) was pressed.
     pub again: bool,
-    /// The quit key (Q) was pressed.
     pub quit: bool,
-    /// The primary button is held with the pointer free: a click on the world takes it.
+    /// The primary button held with the pointer free: a click on the world takes it.
     pub click: bool,
-    /// Space was pressed: a replay's pause.
     pub space: bool,
-    /// The mouse wheel turned this frame (lines, up positive): a list's scroll.
+    /// Lines, up positive.
     pub wheel: f32,
-    /// The keys and mouse buttons pressed this frame: a key's row waiting binds the first
-    /// that may be bound, and the pause answers to its key as bound.
+    /// A key's row waiting binds the first that may be bound; the pause hears its bound key.
     pub pressed: Vec<KeyInput>,
 }
 
@@ -53,7 +42,6 @@ const BUTTONS: [shoal_app::MouseButton; 5] = [
 ];
 
 impl Heard {
-    /// What the window's input says this frame.
     pub fn of(input: &shoal_app::Input) -> Heard {
         let pressed = |keys: &[KeyCode]| keys.iter().any(|k| input.pressed(*k));
         let left = input.mouse(shoal_app::MouseButton::Left);
@@ -94,21 +82,17 @@ impl Heard {
     }
 }
 
-/// What a frame's overlay is drawn from.
 pub struct View<'a> {
-    /// The game's flow; `None` draws the match's HUD and feed alone (a shot).
+    /// `None` draws the match's HUD and feed alone (a shot).
     pub flow: Option<&'a Flow>,
-    /// The match shown, if any.
     pub shown: Option<&'a Shown>,
-    /// The keys and the pointer.
     pub heard: &'a Heard,
-    /// The frame rate, for the readout where the settings show it.
     pub fps: Option<f32>,
-    /// What the Finder of the seat looked through shows (ADR 0112), if it holds one.
+    /// The Finder of the seat looked through (ADR 0112), if it holds one.
     pub finder: Option<&'a crate::finder::FinderSeen>,
 }
 
-/// Which screen holds the focus, so a newly opened one gives it to its first button.
+/// Which screen is up, so a newly opened one gives the focus to its first button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Up {
     Menu,
@@ -131,19 +115,17 @@ pub struct Overlay {
     veils: Option<crate::veil::VeilImages>,
     up: Option<Up>,
     credits_scroll: f32,
-    /// The screen's size in the UI's logical pixels at the last frame.
+    /// In the UI's logical pixels, at the last frame.
     screen: (f32, f32),
     replays_scroll: f32,
     /// The control under the pointer and the one focused, at the last frame.
     pointed: (Option<Id>, Option<Id>),
-    /// The menus' sounds the last frame built asked for (UiSounds): a control pointed at or
-    /// reached with the keys, a control pressed.
+    /// The menus' sounds the last frame asked for (UiSounds).
     pub sounds: Vec<UiEvent>,
 }
 
 impl Overlay {
-    /// The last frame's words and where to press each, as fractions of the window across
-    /// and down: what a playtest's `press` looks through.
+    /// Each word and where to press it, as fractions of the window: for a playtest's `press`.
     #[cfg(feature = "dev")]
     pub fn labels(&self) -> Vec<(String, (f64, f64), bool)> {
         let (w, h) = self.screen;
@@ -181,7 +163,7 @@ impl Overlay {
         }
     }
 
-    /// The HUD and the feed of a match shown, over the frame, and no screen (a shot).
+    /// The HUD and feed alone, no screen (a shot).
     #[cfg(feature = "dev")]
     pub fn draw(
         &mut self,
@@ -200,8 +182,7 @@ impl Overlay {
         self.screens(target, &view);
     }
 
-    /// The flow's screens over the HUD and the feed, over the frame; returns what was
-    /// pressed, for `Flow::press`.
+    /// Returns what was pressed, for `Flow::press`.
     pub fn screens(&mut self, target: &mut OverlayTarget, view: &View) -> Vec<Press> {
         let gpu = self
             .gpu
@@ -226,8 +207,7 @@ impl Overlay {
         presses
     }
 
-    /// The overlay of a frame `size` physical pixels big, built on the CPU, and what was
-    /// pressed on it.
+    /// Built on the CPU, for a frame `size` physical pixels big.
     pub fn build(&mut self, size: [u32; 2], view: &View) -> (DrawList, Vec<Press>) {
         let scale = ui_look::ui_scale(size);
         let heard = view.heard;
@@ -260,8 +240,7 @@ impl Overlay {
                 self.replays_scroll = 0.0;
             }
         }
-        // While a key's row waits, the key or click heard is the row's, not the screen's:
-        // only Back (Escape) still reaches it, to stop the wait.
+        // While a key's row waits, what is heard is the row's; only Back reaches the screen.
         let listening = view.flow.is_some_and(|flow| {
             matches!(flow.state(), State::Settings { .. })
                 && flow.settings_menu().rebinding.is_some()
@@ -288,7 +267,6 @@ impl Overlay {
         // The presses of keys, not of the screens' controls: they make no click.
         let mut keyed = Vec::new();
 
-        // The match's HUD and feed, under every screen of it.
         if let Some(shown) = view.shown {
             if view.flow.is_none_or(Flow::in_match) {
                 let mut boxes = match &shown.now.hud {
@@ -298,7 +276,7 @@ impl Overlay {
                 hud::draw_feed(&mut ui, look, &shown.now.feed);
                 boxes.push(hud::feed_area(&mut ui, look));
                 boxes.extend(hud::draw_prompt(&mut ui, look, &shown.now.prompt));
-                // The Finder's marks over the world, clear of every box the HUD drew (ADR 0112).
+                // The Finder's marks, clear of every box the HUD drew (ADR 0112).
                 if let Some(finder) = view.finder {
                     let size = glam::Vec2::new(screen.w, screen.h);
                     let keep: Vec<_> = boxes
@@ -524,8 +502,7 @@ impl Overlay {
     }
 }
 
-/// Whether a control's press clicks, as UiSounds did for a button clicked and a toggle or a
-/// list changed: not a slider dragged, a seed typed, nor a key's row hearing its key.
+/// As UiSounds: no click for a slider dragged, a seed typed, nor a key's row hearing its key.
 fn clicks(press: &Press) -> bool {
     !matches!(
         press,
@@ -547,7 +524,6 @@ fn keys(heard: &Heard, presses: &mut Vec<Press>) {
     }
 }
 
-/// The screen holding the focus in a flow's state.
 fn screen_up(flow: &Flow) -> Option<Up> {
     match flow.state() {
         State::Menu | State::Making { rematch: false } => Some(Up::Menu),
@@ -576,7 +552,6 @@ mod tests {
 
     const SIZE: [u32; 2] = [1600, 900];
 
-    /// A flow over settings of its own, in a folder named for the test.
     fn flow(test: &str) -> (Flow, PathBuf) {
         let folder = std::env::temp_dir().join(format!(
             "last_one_dry-overlay-{test}-{}",
@@ -607,8 +582,6 @@ mod tests {
         )
     }
 
-    /// The menu's sounds: none as it opens, a tick for a control reached with the keys or
-    /// pointed at, a click for one pressed, and none for the pause key.
     #[cfg(feature = "dev")]
     #[test]
     fn the_menus_ask_for_their_sounds() {
@@ -700,7 +673,6 @@ mod tests {
         let (_, presses) = build(&mut overlay, &flow, &escape);
         assert_eq!(presses, [Press::Pause(PauseChoice::Resume)]);
 
-        // The settings over the pause, and Back.
         flow.press(Press::Pause(PauseChoice::Settings));
         let (list, _) = build(&mut overlay, &flow, &quiet);
         assert!(!list.vertices.is_empty(), "the settings are drawn");
@@ -709,8 +681,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The out plate's Skip to result clicked, as a playtest clicks it: the flow told, the
-    /// match asked to skip (ADR 0108), and the plate saying so.
+    /// ADR 0108.
     #[cfg(feature = "dev")]
     #[test]
     fn the_out_plates_skip_is_clicked_through() {
@@ -756,8 +727,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The Finder's arrows to bonuses off the screen's lower left, where the readouts' plate
-    /// stands (ADR 0112): drawn, and none of their distances inside any box the HUD drew.
+    /// Bonuses off the lower left, where the readouts' plate stands (ADR 0112).
     #[cfg(feature = "dev")]
     #[test]
     fn the_finders_arrows_keep_clear_of_the_huds_boxes() {
@@ -837,7 +807,6 @@ mod tests {
             .collect();
         assert_eq!(far.len(), 3, "an arrow each, with its distance");
 
-        // The boxes the HUD draws on the same screen.
         let (mut ctx, look) = UiLook::context().expect("the fonts");
         let mut ui = ctx.begin(SIZE, ui_look::ui_scale(SIZE), shoal_ui::Input::default());
         let mut boxes = hud::draw_hud(&mut ui, &look, &model, None);
@@ -851,9 +820,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// Skip to result as the window has it (ADR 0108): the tug's seat out, its match on its
-    /// thread, the flow fed its endings, the plate's Skip clicked over the match shown and the
-    /// effects done to the match thread: the results come within seconds, not at its pace.
+    /// As the window has it, the match on its thread (ADR 0108): results in seconds.
     #[cfg(feature = "dev")]
     #[test]
     fn a_match_skipped_from_its_plate_reaches_its_results() {
@@ -970,8 +937,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The Replays screen: opened on its newest row's Watch, Enter watches it; the replay's
-    /// plate over its HUD hears Space and Escape; Escape on the list is Back.
     #[test]
     fn the_replays_list_and_a_replays_plate_are_drawn_and_heard() {
         use crate::match_loop::{MatchLoop, Recording, Shown};
@@ -1083,7 +1048,6 @@ mod tests {
         flow.press(Press::Replay(ReplayPress::Leave));
         assert_eq!(flow.state(), State::Replays);
 
-        // Escape on the list is Back.
         let (_, presses) = build(&mut overlay, &flow, &escape);
         assert_eq!(presses, [Press::Replays(ReplaysChoice::Back)]);
         let _ = std::fs::remove_dir_all(&folder);

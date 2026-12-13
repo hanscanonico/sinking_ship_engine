@@ -1,6 +1,4 @@
-//! The match drawn between its ticks: her body placed as her pose lies between the last two
-//! ticks' poses, and the eye the local seat looks from. It reads what the ticks showed, nothing
-//! live.
+//! The match drawn between its ticks, from what the ticks showed, nothing live.
 
 use crate::match_loop::{self, Seen};
 use drawing::MeshBuilder;
@@ -10,11 +8,9 @@ use sim::player_state::PlayerBody;
 use sim::transform3d::Transform3D;
 use sim::{Basis, Faces};
 
-/// How high a seat's eyes are over its feet where they have the room (MatchView.EyeHeight):
-/// the sim's, which the soak's eye check and the layout's headroom test hold her to (ADR 0054).
+/// MatchView.EyeHeight: the sim's, which the soak and the headroom test hold her to (ADR 0054).
 pub const EYE_HEIGHT: f64 = sim::eye_clearance::EYE_HEIGHT;
 
-/// A transform of hers (ship space to the world) as glam's double-precision parts.
 pub fn parts(t: &Transform3D) -> (DVec3, DQuat) {
     (
         dvec(t.origin),
@@ -30,7 +26,7 @@ fn dmat(b: &Basis) -> DMat3 {
     DMat3::from_cols(dvec(b.x()), dvec(b.y()), dvec(b.z()))
 }
 
-/// A piece of her placed between two ticks (MatchView.Place): where it is and how it is turned.
+/// MatchView.Place.
 pub fn place(then: &Seen, now: &Seen, piece: i32, alpha: f64) -> (DVec3, DQuat) {
     let (a_at, a_turn) = parts(&then.pose.of_piece(piece).transform);
     let (b_at, b_turn) = parts(&now.pose.of_piece(piece).transform);
@@ -41,16 +37,14 @@ pub fn matrix(at: DVec3, turn: DQuat) -> Mat4 {
     Mat4::from_rotation_translation(turn.as_quat(), at.as_vec3())
 }
 
-/// The up of the floors a seat stands on, in the world between two ticks: her deck's as she
-/// heels and trims, or its frame's where it stands on what was a wall.
+/// The world up of a seat's floor: her deck's, or its frame's where it stands on what was a wall.
 pub fn deck_up(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> Vec3 {
     let shown = &now.seats[seat];
     let (_, turn) = place(then, now, shown.piece, alpha);
     (turn * dvec(Faces::to_ship(shown.up) * sim::Vec3::new(0.0, 1.0, 0.0))).as_vec3()
 }
 
-/// A seat's feet and facing between two ticks, in its piece's ship space: drawn where it
-/// was and is, unless it changed piece or frame, when it is drawn where it is now.
+/// In its piece's ship space; where it is now alone once it changed piece or frame.
 pub fn seat_between(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> (DVec3, f64) {
     let (a, b) = (&then.seats[seat], &now.seats[seat]);
     if a.piece != b.piece || a.up != b.up {
@@ -61,14 +55,11 @@ pub fn seat_between(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> (DVec3,
     (feet, a.facing + turn * alpha)
 }
 
-/// How long the eye takes to go most of the way down to where it ducks, and most of the way
-/// back up, in seconds: its ease's time constants (ADR 0079).
+/// The eye's ease down and back up: time constants in seconds (ADR 0079).
 pub const DUCK_TIME: f64 = 0.07;
 pub const RISE_TIME: f64 = 0.15;
 
-/// How high over its feet the eye of a seat may stand between two ticks, and how high it
-/// wants to (`Seen::eye_room`, `Seen::eye_wanted`). The lower of the two ticks' rooms: the way
-/// between them is ducked for whichever end is lower, as the eye check tests it.
+/// The room and the wish between two ticks: the lower room, as the eye check tests the way.
 pub fn eye_heights(then: &Seen, now: &Seen, seat: usize) -> (f64, f64) {
     if now.eyes != seat as i32 {
         return (EYE_HEIGHT, EYE_HEIGHT);
@@ -83,17 +74,15 @@ pub fn eye_heights(then: &Seen, now: &Seen, seat: usize) -> (f64, f64) {
     (room, now.eye_wanted.min(room))
 }
 
-/// The height of the eye over its feet as it is drawn (ADR 0079): eased in time toward where
-/// it wants to stand, and never over what it may: it goes under a deck's edge ducked already.
+/// Eased toward its wish but never over its room, so it reaches a deck's edge ducked (ADR 0079).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EyeDuck {
-    /// The seat it was last drawn for, and how high: none before the first frame, or flying.
+    /// None before the first frame, or flying.
     drawn: Option<(usize, f64)>,
 }
 
 impl EyeDuck {
-    /// The height to draw a seat's eye at, `dt` seconds after the last frame: where it wants
-    /// to stand at once in a seat's first frame, else eased there, and at most `room`.
+    /// A seat's first frame stands where it wants at once.
     pub fn step(&mut self, seat: usize, room: f64, wanted: f64, dt: f64) -> f64 {
         let goal = wanted.min(room);
         let height = match self.drawn {
@@ -109,9 +98,7 @@ impl EyeDuck {
     }
 }
 
-/// The eye of the local seat (MatchView.Look): `height` over its feet (`EYE_HEIGHT`, or ducked:
-/// `EyeDuck`) as the world's up carries it, looking the way its wish turns it, across the
-/// frame it stands in.
+/// MatchView.Look.
 pub fn eye(
     then: &Seen,
     now: &Seen,
@@ -139,8 +126,7 @@ pub fn eye(
     )
 }
 
-/// The ghost's eye (MatchView.Look over GhostWalk.Feet): `EYE_HEIGHT` over its feet on its
-/// piece as drawn now, held this side of a wall by its own surfaces, looking along its own look.
+/// MatchView.Look over GhostWalk.Feet, held this side of a wall by its own surfaces.
 pub fn ghost_eye(
     then: &Seen,
     now: &Seen,
@@ -169,8 +155,7 @@ pub fn ghost_eye(
     looking_from(placed, dvec(feet), up, (yaw, pitch), EYE_HEIGHT, hold)
 }
 
-/// An eye `height` over feet in the frame `up` of a piece placed at `(at, turn)`, as the world's
-/// up carries it, `hold` of its lean off the body's upright kept (`Seen::eye_hold`).
+/// Raised along the world's up; `hold` of its lean off the body's upright kept (`Seen::eye_hold`).
 fn looking_from(
     (at, turn): (DVec3, DQuat),
     feet: DVec3,
@@ -184,7 +169,6 @@ fn looking_from(
     let reach = sim::eye_clearance::reach(body_up.y, height);
     let mut eye = at + turn * feet + DVec3::Y * reach;
     if hold < 1.0 {
-        // Held this side of a wall: back toward its body's upright.
         let rise = (eye - (at + turn * feet)).dot(body_up);
         let upright = at + turn * feet + body_up * rise;
         eye = upright + (eye - upright) * hold;
@@ -196,15 +180,12 @@ fn looking_from(
     camera
 }
 
-/// Whether Tab may take the eye out of a seat's eyes to fly free: not while the player has a dry
-/// seat here, which would be left standing still till it drowned. A watcher or a seat out may,
-/// and a free eye may always come back. `local` is the body of the seat played here, if any.
+/// Never off a dry seat of one's own, which would stand still till it drowned.
 pub fn may_fly_free(free: bool, local: Option<PlayerBody>) -> bool {
     free || local.is_none_or(|body| body == PlayerBody::Out)
 }
 
-/// The stand-in figures: a body and a nose to show which way it faces, a paint for each
-/// seat.
+/// Stand-ins: a body and a nose to show which way it faces.
 pub struct Figures {
     body: MeshHandle,
     nose: MeshHandle,
@@ -245,7 +226,7 @@ impl Figures {
         }
     }
 
-    /// Every seat still in the match but `hidden` (the one whose eyes the view looks from).
+    /// `hidden`: the seat whose eyes the view looks from.
     pub fn items(
         &self,
         then: &Seen,
@@ -303,7 +284,6 @@ mod tests {
         assert!(may_fly_free(false, None), "a watcher, or a replay");
     }
 
-    /// A duck stepped `frames` times over `seconds` toward a height it wants, with room to stand.
     fn stepped(mut duck: EyeDuck, wanted: f64, seconds: f64, frames: usize) -> f64 {
         let mut height = 0.0;
         for _ in 0..frames {
@@ -312,7 +292,6 @@ mod tests {
         height
     }
 
-    /// A duck standing at a height.
     fn standing(height: f64) -> EyeDuck {
         let mut duck = EyeDuck::default();
         duck.step(0, EYE_HEIGHT, height, 0.0);
@@ -369,8 +348,7 @@ mod tests {
         assert!(low < 1.2 && low > 0.5, "{low}");
     }
 
-    /// A tick's view of one seat on a piece of her as she floats level, the eyes in a seat,
-    /// with so much room for its eye.
+    /// One seat on a piece of her floating level.
     fn seen(eyes: i32, piece: i32, room: f64, wanted: f64) -> Seen {
         Seen {
             tick: 0,
@@ -427,8 +405,7 @@ mod tests {
             let over = camera.position - feet;
             assert!((over - Vec3::Y * height as f32).length() < 1e-5, "{over}");
         }
-        // Heeled 30 degrees, the world's up carries it less up its own upright: standing it
-        // is 1.39 up it already, and ducks only for less room than that.
+        // Heeled 30 degrees, standing is 1.39 up its upright already: it ducks only below that.
         let mut heeled = stood;
         let heel = Basis::from_axis_angle(sim::Vec3::RIGHT, 30f64.to_radians());
         heeled.pose = Arc::new(ShipPose::new(

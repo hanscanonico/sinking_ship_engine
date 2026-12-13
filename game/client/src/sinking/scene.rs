@@ -1,6 +1,4 @@
-//! Her sinking as a frame shows it, on the CPU: the published steps played on the piece of her
-//! each is on, flown on to the frame's match time, out as data (`Frame`) that `gpu` draws. Time
-//! is the match's but for the wreckage afloat (the sea's); a time back by more than `SEEK` seeks.
+//! Her sinking on the CPU, by the match's clock (the wreckage afloat by the sea's), for `gpu`.
 
 use super::plan::SinkingPlan;
 use super::water::SinkingWater;
@@ -27,23 +25,20 @@ use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
 use std::sync::Arc;
 
-/// A collapsing deck blinks this many ticks on and off while warned, and takes FALL_SECONDS to
-/// fall (StructureView's).
+/// Ticks a warned deck blinks on and off (StructureView's).
 pub const BLINK_TICKS: i32 = 6;
 pub const FALL_SECONDS: f64 = 0.5;
 
-/// How far a funnel leans as it creaks, in degrees, how hard and how often it shudders, and the
-/// seconds the lean takes to come on (StructureView's).
+/// A creaking funnel's lean and shudder, degrees, and the lean's seconds (StructureView's).
 pub const LEAN_DEG: f64 = 3.0;
 pub const SHUDDER_DEG: f64 = 0.5;
 pub const SHUDDER_HZ: f64 = 5.0;
 pub const LEANING: f64 = 1.0;
 
-/// A frame's time of the match back from the last by more than this, in seconds, is a seek.
+/// Seconds back from the last frame's match time that make a seek.
 pub const SEEK: f64 = 1.0;
 
-/// Where the eye is this frame: its world point, the way it looks, and the seat whose eyes they
-/// are (none for a free camera or a station off her).
+/// `seat`: none for a free camera or a station off her.
 #[derive(Clone, Copy, Debug)]
 pub struct Eye {
     pub at: Vec3,
@@ -54,85 +49,65 @@ pub struct Eye {
 /// A collapsing deck as drawn this frame (StructureView's `ShowDecks` and `Break`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeckShown {
-    /// Its number in the plan's decks.
     pub deck: usize,
-    /// Its node: her piece's world matrix times where the fall has it in her ship space.
+    /// Her piece's world matrix times where the fall has it in her ship space.
     pub node: Mat4,
     /// Her piece's world matrix, which its torn ends hang under.
     pub piece: Mat4,
-    /// Whether its rim stands on the walls (before it falls; a deck that does not break up is
-    /// all rim), its torn ends show, and its loose planks lie on it.
+    /// Rim on the walls until it falls; a deck that does not break up is all rim.
     pub rim: bool,
     pub torn: bool,
     pub loose: bool,
-    /// Each shard's place under the node, coming apart as it lands.
+    /// Under the node, coming apart as it lands.
     pub shards: Vec<Mat4>,
-    /// Blinking while warned.
     pub lit: bool,
 }
 
-/// A falling funnel as drawn this frame (StructureView's `ShowFunnels`): its casing under her
-/// piece's world matrix, the funnel over it under the piece's times its turn about its rim.
+/// StructureView's `ShowFunnels`: casing under her piece, funnel under it turned about its rim.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FunnelShown {
-    /// Its number in the plan's funnels.
     pub funnel: usize,
     pub piece: Mat4,
     pub standing: Mat4,
 }
 
-/// A fire's lights this frame (FurnaceFires' client glue): world points and ways.
+/// FurnaceFires' client glue, in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FireShown {
     pub fire: usize,
     pub level: f32,
-    /// The fire's spot, out of its mouth along `out`.
     pub mouth: Vec3,
     pub out: Vec3,
-    /// The wash thrown back onto its front from before it, along `-out`.
+    /// Thrown back onto its front from before it, along `-out`.
     pub wash: Vec3,
 }
 
-/// What a frame draws of her sinking.
 #[derive(Default)]
 pub struct Frame {
-    /// The match's time drawn, in ticks (a fraction between two).
+    /// In ticks, a fraction between two.
     pub tick: f64,
-    /// The pieces of her standing, each drawn once under its world matrix: her whole ship
-    /// alone while she is whole.
+    /// Her whole ship alone while she is whole.
     pub pieces: Vec<(i32, Mat4)>,
-    /// The decks that collapse, as far down as they have come.
     pub decks: Vec<DeckShown>,
-    /// Her funnels that fall, as far over as they have come.
     pub funnels: Vec<FunnelShown>,
-    /// The splinters on her decks and her decks' falling planks, in the world (each mesh's
-    /// matrix: place, turn and scale).
+    /// The splinters on her decks and her decks' falling planks: place, turn and scale.
     pub splinters: Vec<Mat4>,
     pub chunks: Vec<Mat4>,
-    /// Each rent shown: its slot in `GashRents`, and the world matrix of the piece it is in.
+    /// Slot in `GashRents`, and the matrix of the piece it is in.
     pub rents: Vec<(usize, Mat4)>,
-    /// The wreckage afloat: what each is, and its world matrix.
     pub flotsam: Vec<(Piece, Mat4)>,
-    /// Her lifebuoys (`loose_view::rings`): each one's world matrix, and whether it is inside
-    /// one of her cells (drawn indoors, the sea kept off it).
+    /// Inside one of her cells: drawn indoors, the sea kept off it.
     pub rings: Vec<(Mat4, bool)>,
-    /// The bonuses aboard (`loose_view::bonuses`): each one's world matrix (its foot, on the
-    /// deck at its spot; its kind's look fits its model on it), its kind, and whether it is
-    /// inside one of her cells.
+    /// Matrix at its foot, its kind, and whether inside one of her cells.
     pub bonuses: Vec<(Mat4, usize, bool)>,
-    /// Her watertight doors' leaves as far across their doorways as they are shut: each a unit
-    /// box's world matrix, and whether it is inside one of her cells.
+    /// A unit box's matrix per leaf, as far across as shut, and whether inside a cell.
     pub leaves: Vec<(Mat4, bool)>,
-    /// Her furnaces' fires lit near the eye.
     pub fires: Vec<FireShown>,
-    /// The particles (`GashFx::sprites`) and the foam lying on the sea (`GashFx::foam`).
     pub sprites: Vec<Sprite>,
     pub foam: Vec<FoamPatch>,
-    /// The berg in the world, and each growler in the world.
     pub iceberg: Option<(Mat4, Vec<Mat4>)>,
 }
 
-/// Her sinking's moving parts, played and flown by the match's clock.
 pub struct SinkingScene {
     plan: Option<Arc<SinkingPlan>>,
     fx: GashFx,
@@ -140,28 +115,22 @@ pub struct SinkingScene {
     /// Rent slots laid since `take_laid`, whose meshes are new.
     laid: Vec<usize>,
     flotsam: Flotsam,
-    /// The time the ocean is drawn at this frame, by its own clock.
+    /// The ocean's own clock.
     sea_time: f32,
-    /// Per piece of her, its debris, and its cells (whether a point is under cover).
     debris: Vec<DeckDebris>,
     cells: Vec<Option<CellMap>>,
     wrecks: Vec<DeckWreck>,
     fires: FurnaceFires,
-    /// Each fire's light as last wavered: on, and how much.
     lit_fires: Vec<(bool, f32)>,
-    /// The piece the runnels stream on.
     runnels_on: Option<i32>,
-    /// The match's time flown to, in seconds; below nothing before the first frame.
+    /// Seconds; below nothing before the first frame.
     at: f64,
-    /// The newest tick played.
     played: i32,
     pub frame: Frame,
-    /// Her water inside, her pours and her pockets' air, per piece (`water`).
     pub water: SinkingWater,
 }
 
 impl SinkingScene {
-    /// Nothing going yet; the particles' stream seeded from the match's.
     pub fn new(seed: u64) -> Self {
         SinkingScene {
             plan: None,
@@ -183,8 +152,6 @@ impl SinkingScene {
         }
     }
 
-    /// Her plan, once the match thread has read it: her debris per piece, her decks' wrecks and
-    /// her fires made of it.
     pub fn set_plan(&mut self, plan: Arc<SinkingPlan>) {
         self.debris = plan
             .layouts
@@ -216,13 +183,11 @@ impl SinkingScene {
         self.plan.as_ref()
     }
 
-    /// The decks' wrecks, in the plan's order.
     pub fn wrecks(&self) -> &[DeckWreck] {
         &self.wrecks
     }
 
-    /// The sea as the ocean draws it this frame: its waves, and the time it is drawn at. The
-    /// wreckage afloat rides it.
+    /// The sea as the ocean draws it this frame, for the wreckage afloat to ride.
     pub fn set_sea(&mut self, swell: Option<Swell>, time: f32) {
         if let Some(swell) = swell {
             if self.flotsam.swell() != &swell {
@@ -232,20 +197,19 @@ impl SinkingScene {
         self.sea_time = time;
     }
 
-    /// Swimmers' wakes laid on the sea with the splashes' foam (`GashFx::wake`); they show
-    /// from the next frame.
+    /// They show from the next frame.
     pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
         for wake in wakes {
             self.fx.wake(wake);
         }
     }
 
-    /// The rent slots laid since last asked: their meshes are to be uploaded again.
+    /// Their meshes are to be uploaded again.
     pub fn take_laid(&mut self) -> Vec<usize> {
         std::mem::take(&mut self.laid)
     }
 
-    /// How many grains are up, splinters out, wreckage afloat.
+    /// Grains up, splinters out, wreckage afloat.
     pub fn counts(&self) -> (usize, usize, usize) {
         (
             self.fx.grains(),
@@ -254,7 +218,7 @@ impl SinkingScene {
         )
     }
 
-    /// Forgets what is going: a replay sought.
+    /// A replay sought.
     pub fn clear(&mut self) {
         self.fx.clear();
         self.flotsam.clear();
@@ -265,9 +229,7 @@ impl SinkingScene {
         self.runnels_on = None;
     }
 
-    /// A frame: the steps published since the last played on her as drawn between two ticks
-    /// (`alpha` of the way from `then` to `now`), seen from an eye; what to draw left in
-    /// `frame`.
+    /// The steps since the last played, drawn `alpha` of the way from `then` to `now`.
     pub fn show(&mut self, steps: &[Step], then: &Seen, now: &Seen, alpha: f64, eye: Eye) {
         let count = self.plan.as_ref().map_or(1, |plan| plan.pieces());
         let matrices: Vec<Mat4> = (0..count as i32)
@@ -277,7 +239,6 @@ impl SinkingScene {
         let tick = then.tick as f64 + alpha * (now.tick - then.tick) as f64;
         let seconds = tick * Ticks::SECONDS_PER_TICK;
 
-        // Each piece's debris where its piece is drawn, nothing landing on a deck gone.
         for (piece, debris) in self.debris.iter_mut().enumerate() {
             debris.place(transform_of(matrices[piece]));
             debris.fallen(now.pose.collapsed.iter());
@@ -302,7 +263,6 @@ impl SinkingScene {
             }
         }
         self.to(seconds);
-        // The wreckage afloat on to the sea's time, and a splash where each piece came down.
         self.flotsam.see_from(eye.at);
         self.flotsam.ride(self.sea_time);
         for entry in self.flotsam.take_entries() {
@@ -318,8 +278,7 @@ impl SinkingScene {
             .show(then, now, alpha, &standing, &matrices, eye.at);
     }
 
-    /// Her lifebuoys as drawn between two ticks: hung, held or lying loose, each under the piece
-    /// it hangs on. A ring held by the seat whose eyes these are turns with the eye's own look.
+    /// A ring held by the seat whose eyes these are turns with the eye's own look.
     pub fn place_rings(
         &mut self,
         config: &MatchConfig,
@@ -377,9 +336,7 @@ impl SinkingScene {
         }
     }
 
-    /// The bonuses as the tick shows them (Unity's `LooseView.ShowBonuses`): each its kind's
-    /// model where it lies — its spot, loose on a deck, afloat — under its piece of her, indoors
-    /// where one of that piece's cells covers it.
+    /// Unity's `LooseView.ShowBonuses`.
     pub fn place_bonuses(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
         self.frame.bonuses.clear();
         let Some(rules) = &config.bonus_rules else {
@@ -417,9 +374,7 @@ impl SinkingScene {
         }
     }
 
-    /// Her watertight doors' leaves: each as far across its doorway as the poses have it shut, a
-    /// slab `LEAF_THICKNESS` thick from its jamb, under the piece its doorway lies along. None
-    /// shut at all, or burst, is not drawn.
+    /// A leaf not shut at all, or burst, is not drawn.
     pub fn place_leaves(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
         use sim::door_leaves::DoorLeaves;
         self.frame.leaves.clear();
@@ -466,11 +421,9 @@ impl SinkingScene {
         }
     }
 
-    /// The eye in the space of the piece it looks from, and whether it is out on an open deck
-    /// there (Unity's `EyeOutOnDeck`: a seat's eyes, under no cover, over a deck).
+    /// Out on deck as Unity's `EyeOutOnDeck`: a seat's eyes, under no cover, over a deck.
     fn eye_on(&self, eye: &Eye, now: &Seen, standing: &[i32], matrices: &[Mat4]) -> Seen_ {
-        // A pose can show her parted before her plan has come (a replay's first frames), and
-        // then only her whole ship is placed: a piece past those is looked from as piece 0.
+        // A replay's first frames can show her parted before her plan: an unplaced piece is 0.
         let placed = |piece: &i32| *piece >= 0 && (*piece as usize) < matrices.len();
         let piece = eye
             .seat
@@ -508,7 +461,7 @@ impl SinkingScene {
         }
     }
 
-    /// A cue played on the piece of her it is on (Unity's `SinkingFx.Step`'s loop).
+    /// Unity's `SinkingFx.Step`'s loop.
     fn play(
         &mut self,
         played: &Played,
@@ -558,9 +511,7 @@ impl SinkingScene {
         }
     }
 
-    /// A cue played on her decks (Unity's `SinkingFx.OnDecks`): a collapse's planks raining
-    /// round it and before the eye when it is near; its wreckage falling; loose gear sliding
-    /// down the deck the eye stands on, and water streaming down the run it leaves.
+    /// Unity's `SinkingFx.OnDecks`.
     fn on_decks(
         &mut self,
         played: &Played,
@@ -575,7 +526,6 @@ impl SinkingScene {
             return;
         };
         debris.fallen(collapsed.iter());
-        // The eye in this piece's space, as its debris hangs.
         let to_ship = ship.inverse();
         let eye_in = to_sim(to_ship.transform_point3(eye.at));
         let ahead = to_ship.transform_vector3(eye.looking);
@@ -638,8 +588,7 @@ impl SinkingScene {
         }
     }
 
-    /// Everything going flown on to a time of the match; a time back from theirs by more than
-    /// SEEK is a seek, and one back by less is held where it is.
+    /// Back by more than SEEK is a seek; back by less is held where it is.
     fn to(&mut self, seconds: f64) {
         let by = seconds - self.at;
         if self.at < 0.0 || by < -SEEK {
@@ -660,7 +609,6 @@ impl SinkingScene {
         }
     }
 
-    /// What the frame draws, into `frame`.
     fn draw(&mut self, standing: &[i32], matrices: &[Mat4], tick: f64, now: &Seen, seen: &Seen_) {
         let frame = &mut self.frame;
         frame.tick = tick;
@@ -781,7 +729,6 @@ impl SinkingScene {
                 });
             }
 
-            // Her fires waver near the eye, in the space of the piece the eye looks from.
             let changed = self.fires.waver(
                 tick * Ticks::SECONDS_PER_TICK,
                 seen.in_ship,
@@ -823,7 +770,7 @@ impl SinkingScene {
     }
 }
 
-/// The eye as a frame sees it from the piece it looks from.
+/// The eye in the space of the piece it looks from.
 struct Seen_ {
     #[expect(dead_code, reason = "read when debugging the eye")]
     piece: i32,
@@ -832,10 +779,10 @@ struct Seen_ {
     out_on_deck: bool,
 }
 
-/// The pieces of her standing at a tick, aft to fore: her whole ship while she is whole.
-/// How thick a watertight door's leaf is drawn, in metres (Unity's `StructureView.LeafThickness`).
+/// Metres (Unity's `StructureView.LeafThickness`).
 pub const LEAF_THICKNESS: f64 = 0.06;
 
+/// Aft to fore; her whole ship while she is whole.
 pub fn standing(seen: &Seen) -> Vec<i32> {
     if seen.pose.pieces.is_empty() || seen.pose.standing.is_empty() {
         vec![0]
@@ -844,8 +791,7 @@ pub fn standing(seen: &Seen) -> Vec<i32> {
     }
 }
 
-/// A piece of her placed between two ticks, as a world matrix (`view::place`): her whole
-/// ship's for a piece neither tick has.
+/// Her whole ship's for a piece either tick lacks.
 pub fn piece_matrix(then: &Seen, now: &Seen, piece: i32, alpha: f64) -> Mat4 {
     let has = |seen: &Seen| piece == 0 || (piece as usize) <= seen.pose.pieces.len();
     let piece = if has(then) && has(now) { piece } else { 0 };
@@ -853,8 +799,7 @@ pub fn piece_matrix(then: &Seen, now: &Seen, piece: i32, alpha: f64) -> Mat4 {
     view::matrix(at, turn)
 }
 
-/// Whether a point of a layout's space stands over one of its decks, within the headroom a
-/// body has there (Unity's `MatchView.OnDeck`).
+/// Over one of its decks within a body's headroom (Unity's `MatchView.OnDeck`).
 fn on_deck(layout: &sim::ship_layout::ShipLayout, point: sim::Vec3) -> bool {
     const HEADROOM: f64 = 4.0;
     layout.platforms.iter().any(|platform| {
@@ -874,8 +819,7 @@ fn to_sim(v: Vec3) -> sim::Vec3 {
     sim::Vec3::new(v.x as f64, v.y as f64, v.z as f64)
 }
 
-/// Where a falling funnel is turned at a fractional tick, in her ship space: leaning `LEAN_DEG`
-/// and shuddering, then over, faster as it goes, to `rest` degrees about its rim at its foot.
+/// Leaning and shuddering, then over, faster as it goes, to `rest` degrees about its rim.
 pub fn funnel_turned(fall: &FunnelFall, tick: f64, rest: f64, foot: f64) -> Mat4 {
     let seconds = (tick - fall.warned_at as f64) * Ticks::SECONDS_PER_TICK;
     let mut degrees = 0.0;
@@ -895,7 +839,6 @@ pub fn funnel_turned(fall: &FunnelFall, tick: f64, rest: f64, foot: f64) -> Mat4
     glam::DMat4::from_rotation_translation(turn, rim - turn * rim).as_mat4()
 }
 
-/// A transform of her ship space as a matrix.
 pub fn mat4_of(t: &Transform3D) -> Mat4 {
     let cols = [t.basis.x(), t.basis.y(), t.basis.z()];
     let turn = DMat3::from_cols(
@@ -913,7 +856,7 @@ pub fn mat4_of(t: &Transform3D) -> Mat4 {
     .as_mat4()
 }
 
-/// A rigid world matrix as a transform of her ship space to the world's.
+/// For a rigid matrix only.
 pub fn transform_of(m: Mat4) -> Transform3D {
     let (_, turn, at) = m.to_scale_rotation_translation();
     let turn = DMat3::from_quat(turn.as_dquat().normalize());

@@ -1,6 +1,4 @@
-//! The seats as people (C5's SeatFigures, its client glue): the baked figures of `assets/figures`
-//! dressed, posed (`figure_sway`) and drawn skinned, thinned with distance (`figure_detail`); the
-//! seat looked out of draws only its arms. Braces ADR 0032, shading ADR 0039, wakes ADR 0030.
+//! The seats as people (C5's SeatFigures). Braces ADR 0032, shading ADR 0039, wakes ADR 0030.
 
 use crate::arms::Arms;
 use crate::figure_shading;
@@ -39,29 +37,27 @@ use sim::surfaces::Surfaces;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
-/// How high a figure's collar stands over its feet where its file has no neck to read it off.
+/// Metres over the feet, for a figure whose file has no neck.
 const COLLAR: f32 = 1.45;
 
-/// The longest step a frame is taken to be, seconds: a stall is not a leap.
+/// Seconds: a stall is not a leap.
 const LONGEST_STEP: f32 = 0.25;
 
-/// How high over its feet a seat's head is looked at by the others, metres.
+/// Metres over its feet a seat's head is looked at by the others.
 const HEAD: f32 = 1.6;
 
-/// How far over its head's joint a figure's crown is, along its head, metres.
+/// Metres over the head's joint, along the head.
 const CROWN: f32 = 0.2;
 
-/// Metres a second a figure stood back from a wall comes forward again once nothing holds it.
+/// Metres a second a figure stood back from a wall comes forward once nothing holds it.
 const BACK_EASE: f32 = 2.0;
 
-/// How many shares of a Swim or Tread clip a hand's height is read at, for its stroke's beat.
 const BEAT_SAMPLES: usize = 48;
 
-/// How far apart a figure's hands are taken to be where its file has none to read, metres.
+/// Metres, for a figure whose file has no hands.
 const SHOULDERS: f32 = 0.35;
 
-/// A figure's parts its breath, strokes and charge streaks come from, in its own space as last
-/// posed: collar, head and its turn, hands, upper arms, chest and hips.
+/// In the figure's own space as last posed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Marks {
     neck: Vec3,
@@ -73,7 +69,7 @@ struct Marks {
     hips: Vec3,
 }
 
-/// A posed figure's marks, from each node's place in it; any it lacks guessed from its neck.
+/// Any mark the figure lacks is guessed from its neck.
 fn marks_of(globals: &[Mat4], bones: &Bones, rest_head: Quat) -> Marks {
     let at = |node: Option<usize>| {
         node.and_then(|n| globals.get(n))
@@ -103,9 +99,7 @@ fn marks_of(globals: &[Mat4], bones: &Bones, rest_head: Quat) -> Marks {
     }
 }
 
-/// Where each hand's stroke falls in a figure's Swim and Tread clips (`people_fx::beat`), as
-/// shares of the clip. A figure without the clip, its neck or its hands strokes left at the
-/// start and right halfway.
+/// Shares of the Swim and Tread clips (`people_fx::beat`); left at 0, right at 0.5 if unknown.
 fn beats_of(figure: &Figure, bones: &Bones) -> [[f32; 2]; 2] {
     let mut beats = [[0.0, 0.5]; 2];
     let (Some(neck), [Some(left), Some(right)]) = (bones.neck, bones.hands) else {
@@ -144,7 +138,6 @@ fn beats_of(figure: &Figure, bones: &Bones) -> [[f32; 2]; 2] {
     beats
 }
 
-/// What of a figure's file the mixer needs: each move's clip's length, and its collar.
 fn clips_of(figure: &Figure) -> FigureClips {
     let neck = figure
         .skeleton
@@ -170,7 +163,6 @@ fn clips_of(figure: &Figure) -> FigureClips {
     FigureClips { lengths, collars }
 }
 
-/// The figures and their textures as the asset cache has them, baked first where it has not.
 fn figure_library() -> FigureLibrary {
     let read = load_or_bake_figures(
         &figure_paths(),
@@ -181,9 +173,7 @@ fn figure_library() -> FigureLibrary {
         .0
 }
 
-/// The people's figures readied (their braces laid, their skin thinned, their hair combed),
-/// once for the process: every match's people are made of them, each readied on a thread of
-/// its own. Another asker waits for the first. Their textures are not kept.
+/// Once for the process, every match's people made of them; textures not kept.
 pub fn readied_figures() -> Arc<Vec<Figure>> {
     static FIGURES: OnceLock<Arc<Vec<Figure>>> = OnceLock::new();
     Arc::clone(FIGURES.get_or_init(|| {
@@ -210,8 +200,7 @@ pub fn readied_figures() -> Arc<Vec<Figure>> {
     }))
 }
 
-/// The people's figures begun on a thread of their own, ahead of the first match's people
-/// (`People::new`), which waits for what is left of them.
+/// Begun ahead of the first match's `People::new`, which waits for what is left.
 pub fn ready_figures_ahead() {
     let spawned = std::thread::Builder::new()
         .name("the people's figures".into())
@@ -221,8 +210,7 @@ pub fn ready_figures_ahead() {
     }
 }
 
-/// The figures' files, `assets/figures` ([`crate::asset_path`]), in `figure_look::FIGURES`'s
-/// order.
+/// In `figure_look::FIGURES`'s order.
 pub fn figure_paths() -> Vec<std::path::PathBuf> {
     let root = crate::asset_path("figures");
     figure_look::FIGURES
@@ -231,7 +219,6 @@ pub fn figure_paths() -> Vec<std::path::PathBuf> {
         .collect()
 }
 
-/// The layers a figure is drawn on: her indoor ones inside her, kept from the sea.
 pub fn layers(inside: bool) -> u32 {
     if inside {
         LAYER_INSIDE | LAYER_NO_SEA
@@ -240,36 +227,30 @@ pub fn layers(inside: bool) -> u32 {
     }
 }
 
-/// One seat as it stands this frame.
 #[derive(Clone, Debug)]
 pub struct Stand {
     pub seat: usize,
-    /// The piece of hers it stands on, placed in the world.
     pub piece: Mat4,
-    /// Its feet in the piece's space, and its turn there (`seat_place::stands`).
+    /// In the piece's space (`seat_place::stands`).
     pub feet: Vec3,
     pub stands: Quat,
     pub entry: Arc<Snapshot>,
-    /// How deep the sea stands over a swimmer's feet (`seat_place::sea_over`), its swell
-    /// with it in the open.
+    /// Over a swimmer's feet (`seat_place::sea_over`), swell and all in the open.
     pub sea: f32,
     pub inside: bool,
-    /// The world's up in the piece's space.
+    /// In the piece's space.
     pub up: Vec3,
-    /// Whether her walls hold its head back (`Walls`): on its feet, on her decks, on her
-    /// first piece.
+    /// On its feet, on her decks, on her first piece: her walls hold its head back.
     pub held: bool,
 }
 
-/// Her walls as the figures' heads are held off them: the whole ship's surfaces, on her
-/// decks' frame, under her pose.
+/// The whole ship's surfaces, on her decks' frame, under her pose.
 pub struct Walls<'a> {
     pub surfaces: &'a Surfaces,
     pub pose: &'a ShipPose,
 }
 
-/// A seat as the others see it: where its head is in the world, and whether a shove of its is
-/// coming (winding up, charged, or loosed). The seat looked out of is one, though not drawn.
+/// The seat looked out of is one, though not drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Head {
     pub seat: usize,
@@ -277,8 +258,7 @@ pub struct Head {
     pub shoving: bool,
 }
 
-/// The bones of a figure its sway bends (`figure_sway::Bend`), by node: its spine's, parents
-/// first; its neck and head; its upper arms and thighs, left and right. Any it lacks is left be.
+/// Nodes, left before right, spine parents first; any a figure lacks is left be.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Bones {
     spine: Vec<usize>,
@@ -286,15 +266,11 @@ pub struct Bones {
     head: Option<usize>,
     arms: [Option<usize>; 2],
     legs: [Option<usize>; 2],
-    /// Its hands, left and right: where a swimmer's strokes splash.
     hands: [Option<usize>; 2],
-    /// A woman's skirt (`skirt_hang`): each of its bones and the bone at its hem, round her
-    /// from her front, and her legs, the left's thigh, calf and foot, then the right's; none
-    /// on a figure without them.
     skirt: Option<Skirt>,
 }
 
-/// A skirt's bones, each with its hem's, and the legs it hangs round (`Bones::skirt`).
+/// Each bone with its hem's, round her from her front; then thigh, calf, foot left and right.
 type Skirt = (Vec<(usize, usize)>, [usize; 6]);
 
 impl Bones {
@@ -320,8 +296,7 @@ impl Bones {
     }
 }
 
-/// A figure's skirt as Unity's `SkirtHang.Of` finds it: `skirt_00` on, each with its hem bone,
-/// at least three, and both legs' thigh, calf and foot.
+/// As Unity's `SkirtHang.Of`: `skirt_00` on, each with its hem, at least three, and both legs.
 fn skirt_of(node: &dyn Fn(&str) -> Option<usize>) -> Option<Skirt> {
     use drawing::skirt_hang::{HEM, PREFIX};
     let mut bones = Vec::new();
@@ -337,7 +312,6 @@ fn skirt_of(node: &dyn Fn(&str) -> Option<usize>) -> Option<Skirt> {
     (bones.len() >= 3).then_some((bones, legs))
 }
 
-/// A seat's figure as drawn this frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placed {
     pub seat: usize,
@@ -347,52 +321,41 @@ pub struct Placed {
     pub inside: bool,
 }
 
-/// The seats' figures, posed on the CPU each frame: no GPU in it.
+/// Posed on the CPU each frame: no GPU in it.
 pub struct Crowd {
-    /// Shared with the process's readied figures (`readied_figures`): never a copy a match.
+    /// Shared with `readied_figures`: never a copy a match.
     figures: Arc<Vec<Figure>>,
     bones: Vec<Bones>,
     looks: Vec<FigureLook>,
     seats: SeatFigures,
-    /// Each seat's parts of its figure, by index: whole (near) and thinned (far).
     near: Vec<Vec<usize>>,
     far: Vec<Vec<usize>>,
     details: Vec<Detail>,
-    /// Each seat's last pose, as its joints' palette.
     palettes: Vec<Vec<Mat4>>,
     frame: u64,
     standing: Vec<bool>,
     placed: Vec<Placed>,
     palette: Vec<Mat4>,
     posed: usize,
-    /// Each seat's head this frame, by seat, and those with a shove coming.
     heads: Vec<Option<Vec3>>,
     shoving: Vec<(usize, Vec3)>,
     rules: BrawlRules,
-    /// Each figure's head bone's turn at rest, and its strokes' beats (`beats_of`).
     rest_heads: Vec<Quat>,
     beats: Vec<[[f32; 2]; 2]>,
-    /// Each seat's marks as last posed.
     marks: Vec<Option<Marks>>,
-    /// How far each seat's figure stands back from a wall its head would pass, in its piece's
-    /// space (`Crowd::back`).
+    /// In the piece's space (`Crowd::back`).
     backed: Vec<Vec3>,
-    /// Each seat's holder this frame (world): its feet, its ahead +X, up +Y, its right +Z;
-    /// what its charge's sparks and lines fly in (`seat_charge`).
+    /// World: feet, ahead +X, up +Y, right +Z; what its charge flies in (`seat_charge`).
     holders: Vec<Mat4>,
-    /// Each seat's bands this frame (world): one round its chest for each kind of bonus it
-    /// holds, in the order of `SeatCharge::bands`.
+    /// World, in the order of `SeatCharge::bands`.
     bands: Vec<Vec<Mat4>>,
-    /// The figures drawn near the eye this frame, for their water and breath.
     bodies: Vec<Body>,
 }
 
-/// How far over the deck a scuff lies, metres: clear of the planks' own depth.
+/// Metres: clear of the planks' own depth.
 const SCUFF_LIFT: f32 = 0.01;
 
-/// The turn a card lying in the plane of `normal` is given for its picture's top to run toward
-/// `top` (in that plane): as the renderer lays a lying card (its x along normal × z, its y
-/// along normal × x, both turned by the rotation; the picture's top row toward its +y).
+/// As the renderer lays a lying card: x along normal × z, y along normal × x, its top at +y.
 fn lying_turn(normal: Vec3, top: Vec3) -> f32 {
     let mut t = normal.cross(Vec3::Z);
     if t.length_squared() < 1e-6 {
@@ -403,7 +366,7 @@ fn lying_turn(normal: Vec3, top: Vec3) -> f32 {
     (-top.dot(t)).atan2(top.dot(b))
 }
 
-/// The band's mesh (`seat_charge::band_mesh`), every point on the one joint that places it.
+/// Every point on the one joint that places it.
 fn band_mesh(r: &mut Renderer) -> SkinnedMeshHandle {
     let (points, normals, faces) = drawing::seat_charge::band_mesh();
     let vertices: Vec<SkinnedVertex> = points
@@ -424,9 +387,7 @@ fn band_mesh(r: &mut Renderer) -> SkinnedMeshHandle {
     r.add_skinned_mesh(&vertices, &faces)
 }
 
-/// A charge's sparks and speed lines, flying in the space of a holder (world), as sprites:
-/// each a streak along its flight, glowing in its colour (its emissive colour a share of white
-/// on the screen: a spark at its hottest a little under white).
+/// Colours as shares of white on the screen: a spark at its hottest a little under white.
 pub fn charge_sprites(
     charge: &drawing::seat_charge::SeatCharge,
     holder: Mat4,
@@ -475,9 +436,7 @@ pub fn charge_sprites(
     }
 }
 
-/// The parts of a figure a look wears near (its whole meshes) and far: each thinned mesh
-/// (PART_LOD1) of a part it wears, and each part it wears that has none as it is — a cap, a
-/// hat (SeatFigure's LODGroup). The braces' thinned mesh is made at load (`straps`).
+/// Far: each part's PART_LOD1, else the part itself, a cap say (SeatFigure's LODGroup).
 pub(crate) fn worn_parts(figure: &Figure, look: &FigureLook) -> (Vec<usize>, Vec<usize>) {
     let names: Vec<&str> = figure.parts.iter().map(|p| p.name.as_str()).collect();
     let mut near = Vec::new();
@@ -571,12 +530,10 @@ impl Crowd {
         &self.looks[seat]
     }
 
-    /// Which of the figures a seat is.
     pub fn figure_of(&self, seat: usize) -> usize {
         self.looks[seat].figure.min(self.figures.len() - 1)
     }
 
-    /// A seat's parts drawn at a detail, as indices into its figure's parts.
     pub fn parts(&self, seat: usize, detail: Detail) -> &[usize] {
         if detail.thinned() {
             &self.far[seat]
@@ -585,7 +542,6 @@ impl Crowd {
         }
     }
 
-    /// The figures drawn this frame, and the palette their offsets index.
     pub fn placed(&self) -> &[Placed] {
         &self.placed
     }
@@ -594,17 +550,16 @@ impl Crowd {
         &self.palette
     }
 
-    /// The figures drawn near the eye this frame, as their water and breath need them.
+    /// Only the figures near the eye, for their water and breath.
     pub fn bodies(&self) -> &[Body] {
         &self.bodies
     }
 
-    /// How many figures were posed anew this frame.
+    /// Posed anew this frame.
     pub fn posed(&self) -> usize {
         self.posed
     }
 
-    /// How many triangles the figures drawn this frame are.
     pub fn triangles(&self) -> usize {
         self.placed
             .iter()
@@ -618,17 +573,13 @@ impl Crowd {
             .sum()
     }
 
-    /// Stands each seat given (every other is not drawn), moves its figure on so many seconds,
-    /// and poses those the eye sees (every one at its whole detail without one); each looks
-    /// about among the heads given (`Head`): [`Crowd::pose_on`] on this thread alone.
+    /// [`Crowd::pose_on`] on this thread alone.
     #[cfg(test)]
     pub fn pose(&mut self, stands: &[Stand], heads: &[Head], eye: Option<&Eye>, seconds: f32) {
         self.pose_on(stands, heads, eye, seconds, None, None);
     }
 
-    /// How far a seat's figure, stood by a transform in its piece, stands back this frame to
-    /// keep its crown as last posed this side of her walls (`eye_hold::crown_held`): at once
-    /// when held, coming forward again at BACK_EASE.
+    /// Its crown kept this side of her walls (`eye_hold::crown_held`) at once, eased back after.
     fn back(&mut self, stand: &Stand, figure: Mat4, walls: Option<&Walls>, seconds: f32) -> Vec3 {
         let wanted = match (walls, self.marks[stand.seat]) {
             (Some(walls), Some(marks)) if stand.held => {
@@ -655,9 +606,7 @@ impl Crowd {
         back
     }
 
-    /// Stands each seat given (every other is not drawn), moves its figure on so many seconds and
-    /// poses those the eye sees. With a `pool`, figures are posed side by side on it (ADR 0044):
-    /// each pose is its own, so the crowd is posed the same either way.
+    /// Seats not given are not drawn; a `pool` poses side by side, to the same result (ADR 0044).
     pub fn pose_on(
         &mut self,
         stands: &[Stand],
@@ -693,8 +642,6 @@ impl Crowd {
             }
         }
 
-        // Each seat stood and moved on, in order: its figure's frame, its place and its detail,
-        // and whether it is posed anew.
         let mut shown = Vec::with_capacity(stands.len());
         let mut due = Vec::new();
         for (k, stand) in stands.iter().enumerate() {
@@ -733,7 +680,6 @@ impl Crowd {
             shown.push((k, frame, transform, detail, piece));
         }
 
-        // The figures due a pose, each into its own palette and marks.
         self.posed = due.len();
         let pose_one = |&d: &usize| {
             let (k, frame, transform, _, _) = &shown[d];
@@ -771,8 +717,6 @@ impl Crowd {
             self.marks[seat] = Some(marks);
         }
 
-        // Each figure drawn, in order: its palette laid in the crowd's, and near the eye its
-        // water and its breath.
         for (k, frame, transform, detail, piece) in shown {
             let stand = &stands[k];
             let seat = stand.seat;
@@ -786,8 +730,7 @@ impl Crowd {
                 inside: stand.inside,
             });
 
-            // Its charge, stepped as its figure was shown: its fists and shoulders, its chest,
-            // hips and neck in its holder's space.
+            // Its charge's parts in its holder's space.
             let holder = piece * Mat4::from_rotation_translation(stand.stands, stand.feet);
             self.holders[seat] = holder;
             if let Some(marks) = self.marks[seat] {
@@ -848,8 +791,7 @@ impl Crowd {
         }
     }
 
-    /// The sparks off the fists and shoulders of each figure drawn with a charge held, and the
-    /// speed lines running back past it once it walks (Unity's `SeatCharge`).
+    /// Unity's `SeatCharge`.
     pub fn charge_grains(&self, out: &mut Vec<Sprite>) {
         for placed in &self.placed {
             let charge = &self.seats.seat(placed.seat).charge;
@@ -857,8 +799,7 @@ impl Crowd {
         }
     }
 
-    /// The bands round a drawn seat's chest this frame (world), each with the kind of bonus it
-    /// shows.
+    /// World, each with the kind of bonus it shows.
     pub fn bands(&self, seat: usize) -> impl Iterator<Item = (Mat4, i32)> + '_ {
         let worn = self.seats.seat(seat).charge.bands();
         self.bands[seat]
@@ -867,8 +808,7 @@ impl Crowd {
             .zip(worn.iter().map(|band| band.kind))
     }
 
-    /// What is round a seat as it stands, in its piece's space: the world's up there, where who
-    /// shoved it last stands, and the nearest shove coming within its reach.
+    /// In its piece's space.
     fn around(&self, stand: &Stand) -> Around {
         let feet = stand.piece.transform_point3(stand.feet);
         let eyes = feet + (Vec3::Y * HEAD);
@@ -899,34 +839,25 @@ impl Crowd {
     }
 }
 
-/// The seats as people on the GPU: each seat's dress and face, and its figure drawn as the
-/// crowd poses it.
 pub struct People {
     crowd: Crowd,
     gpu: Vec<GpuFigure>,
-    /// Each seat's material for each part of its figure.
     dress: Vec<Vec<MaterialHandle>>,
-    /// Each seat's mesh for each part of its figure where its face moves it.
+    /// Only where its face moves the part.
     faces: Vec<Vec<Option<SkinnedMeshHandle>>>,
     rules: BrawlRules,
     arms: Arms,
     clock: Option<f32>,
-    /// Whether to print what the crowd drew once a second or so (`PROFILE=1`).
+    /// `PROFILE=1`.
     profile: bool,
     items: Vec<SkinnedItem>,
     palette: Vec<Mat4>,
-    /// The water and breath round the figures, and the match's time it last went on to.
     fx: PeopleFx,
     match_clock: Option<f64>,
-    /// The band worn round the chest for a bonus held (`seat_charge::band_mesh`), one joint
-    /// of the palette placing it; and its coat for each kind of bonus, made as first worn.
     band: SkinnedMeshHandle,
     band_coats: HashMap<i32, MaterialHandle>,
-    /// Each seat's scuffs on the deck while it braces (`brawl_marks`), over the people's own
-    /// copy of her surfaces made from the match's config (the sim's are its own thread's), and
-    /// this frame's as cards lying on her decks.
     marks: BrawlMarks,
-    /// Made off the frame (a Titanic's takes some 30 ms), none shown till it is.
+    /// Our own copy of her surfaces (the sim's are its thread's), made off the frame (~30 ms).
     ground: Option<(Arc<MatchConfig>, shoal_jobs::Task<Surfaces>)>,
     surfaces: Option<Surfaces>,
     scuffs: Vec<Sprite>,
@@ -936,7 +867,7 @@ impl People {
     pub fn new(r: &mut Renderer, seats: usize, rules: BrawlRules) -> Self {
         let made = std::time::Instant::now();
         let figures = readied_figures();
-        // Their textures read again for the upload, and the figures uploaded as readied.
+        // The readied figures drop their textures: read again for the upload.
         let mut library = figure_library();
         for (baked, readied) in library.figures.iter_mut().zip(figures.iter()) {
             baked.figure = readied.clone();
@@ -987,7 +918,6 @@ impl People {
         }
     }
 
-    /// The spray and breath round the figures this frame, as the sinking's grains are drawn.
     pub fn grains(&self, out: &mut Vec<Sprite>) {
         self.fx.sprites(out);
         self.crowd.charge_grains(out);
@@ -995,14 +925,12 @@ impl People {
         out.extend_from_slice(&self.scuffs);
     }
 
-    /// The patches of the swimmers' wakes laid this frame, for the sea's foam (`GashFx::wake`).
+    /// For the sea's foam (`GashFx::wake`).
     pub fn wakes(&self) -> &[Wake] {
         self.fx.wakes()
     }
 
-    /// Every seat still in the match but `hidden`, posed for this frame at a clock (seconds), into
-    /// Shoal's skinned items. With a camera the crowd is thinned for it and `hidden` draws its own
-    /// arms; without one every seat is drawn whole.
+    /// With a camera, `hidden` draws only its arms and the crowd is thinned; without, all whole.
     pub fn draw_seen(
         &mut self,
         r: &mut Renderer,
@@ -1123,8 +1051,7 @@ impl People {
         r.set_skinned(&self.items, &self.palette);
     }
 
-    /// The people's own surfaces of the match shown, made off the frame when a new one is: none
-    /// (no scuffs, no head held off a wall) till they are.
+    /// No scuffs and no head held off a wall till the surfaces are made.
     fn ground(&mut self, now: &Seen) {
         let Some(config) = &now.config else {
             return;
@@ -1160,9 +1087,7 @@ impl People {
         }
     }
 
-    /// Each seat bracing on her deck scuffs the planks round its feet over its brace's arc
-    /// (Unity's `BrawlMarks`): a card lying on the deck a hair over it, its picture's top toward
-    /// the seat's back; none on the seat whose eyes the view is in.
+    /// Unity's `BrawlMarks`: a card lying on the deck, its top toward the seat's back.
     fn scuff(&mut self, then: &Seen, now: &Seen, alpha: f64, hidden: Option<usize>) {
         self.scuffs.clear();
         let Some(surfaces) = &self.surfaces else {
@@ -1219,9 +1144,7 @@ impl People {
         }
     }
 
-    /// A band round each drawn figure's chest for each kind of bonus it holds, glowing in the
-    /// kind's colour (Unity's `SeatCharge.Wear`): each its own joint of the palette, laid after
-    /// the figures', casting no shadow.
+    /// Unity's `SeatCharge.Wear`: each band its own joint of the palette, after the figures'.
     fn wear_bands(&mut self, r: &mut Renderer, now: &Seen) {
         let Some(kinds) = now.bonuses.as_deref().map(|rules| &rules.kinds) else {
             return;
@@ -1236,8 +1159,7 @@ impl People {
                     r.add_material(&shoal_render::MaterialDesc {
                         base_color: drawing::maths::linear(colour),
                         roughness: 0.4,
-                        // As bright as a bonus lying aboard is drawn (`BONUS_GLOW`): Unity's
-                        // BAND_GLOW blows out to white on Shoal's exposure, as the bonus did.
+                        // As a loose bonus: Unity's BAND_GLOW blows out on Shoal's exposure.
                         emissive: glow.truncate()
                             * (drawing::loose_view::BONUS_GLOW / drawing::seat_charge::BAND_GLOW),
                         casts_shadow: false,
@@ -1257,9 +1179,7 @@ impl People {
         }
     }
 
-    /// The water and breath round the figures posed, and the eye's own seat's breath, gone on
-    /// so many seconds of the figures' clock and as far as the match has come since the last
-    /// frame (none paused; a seek back starts it afresh).
+    /// Goes on as far as the match came (none paused); a seek back starts it afresh.
     fn stir(
         &mut self,
         then: &Seen,
@@ -1298,23 +1218,18 @@ impl People {
     }
 }
 
-/// Whether a seat's feet stand inside her, between two ticks.
 fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
     let (feet, _) = view::seat_between(then, now, seat, alpha);
     let pose = now.pose.of_piece(now.seats[seat].piece);
     covered(&pose, sim::Vec3::new(feet.x, feet.y, feet.z))
 }
 
-/// Whether a point of a piece of her is under cover, and so lit as her inside is (by her lamps,
-/// the sky barely): in one of her cells, but not an open well's (a trawler's working deck, a
-/// tug's towing deck), whose cell holds her water under the open sky (`drawing::cover`).
+/// Lit as her inside is, by her lamps (`drawing::cover`).
 pub(crate) fn covered(pose: &sim::ship_pose::ShipPose, at: sim::Vec3) -> bool {
     !pose.levels.is_empty() && drawing::cover::covered(pose.cells.as_deref(), at)
 }
 
-/// Every seat still in the match but `hidden`, as it stands between two ticks, and every head,
-/// `hidden`'s too; a swimmer in the open rides the swell. A body the eye stands inside is not
-/// stood either: it would fill the view with its inside.
+/// Heads include `hidden`'s; a body the eye is inside is not stood: it would fill the view.
 fn stands(
     between: Between,
     rules: &BrawlRules,
@@ -1395,9 +1310,7 @@ fn stands(
     (stands, heads)
 }
 
-/// How far over its mean level the sea's swell stands at a place (world x, z) at a clock: the
-/// waves as the sea is drawn with them (`OceanSettings::height_at`, their list made once a
-/// frame rather than at each place).
+/// `OceanSettings::height_at` with the waves' list made once a frame, not at each place.
 pub fn swell(waves: &[Wave], xz: Vec2, clock: f32) -> f32 {
     waves
         .iter()
@@ -1405,9 +1318,7 @@ pub fn swell(waves: &[Wave], xz: Vec2, clock: f32) -> f32 {
         .sum()
 }
 
-/// A pose bent as a figure's sway has it (`figure_sway::Bend`): each turn, in the figure's own
-/// space, put through at its bone — its back's shared down its spine, its head's between its
-/// neck and its head — so all under the bone turns with it, about it.
+/// Turns in the figure's own space: the back's shared down the spine, the head's with the neck.
 pub fn bend_into(skeleton: &Skeleton, bones: &Bones, bend: &Bend, pose: &mut [Trs]) {
     if *bend == Bend::default() {
         return;
@@ -1449,8 +1360,7 @@ pub fn bend_into(skeleton: &Skeleton, bones: &Bones, bend: &Bend, pose: &mut [Tr
     }
 }
 
-/// A woman's skirt hung from her hips as cloth hangs (Unity's `SkirtHang.Hang`): each bone
-/// turned so its hem hangs down the world on her feet, down her legs afloat.
+/// Unity's `SkirtHang.Hang`: hems down the world on her feet, down her legs afloat.
 fn hang_skirt(
     skeleton: &Skeleton,
     bones: &Bones,
@@ -1482,7 +1392,7 @@ fn hang_skirt(
     }
 }
 
-/// Turns a node of a pose, and all under it, about itself by a turn in the figure's own space.
+/// `by` is in the figure's own space; all under the node turns with it.
 fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Quat) {
     if by == Quat::IDENTITY {
         return;
@@ -1496,8 +1406,7 @@ fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Quat) {
     pose[node].r = (over.inverse() * by * over * pose[node].r).normalize();
 }
 
-/// The kit's skins (`FigureLook::skin`'s six: a man's young, grown and old, then a woman's),
-/// each its texture set's base colour uploaded once.
+/// `FigureLook::skin`'s six: a man's young, grown and old, then a woman's.
 struct Skins {
     by_set: HashMap<String, shoal_render::TextureHandle>,
 }
@@ -1533,7 +1442,6 @@ impl Skins {
     }
 }
 
-/// A skin set's base colour, whichever picture format it was kept in.
 fn skin_map(dir: &std::path::Path) -> std::path::PathBuf {
     ["jpg", "png"]
         .iter()
@@ -1542,7 +1450,6 @@ fn skin_map(dir: &std::path::Path) -> std::path::PathBuf {
         .unwrap_or_else(|| dir.join("base_color.jpg"))
 }
 
-/// The skin set a skin slot is drawn in for a look: its own of the slot's sets.
 pub fn skin_set<'a>(sets: &'a [String], look: &FigureLook) -> Option<&'a str> {
     if sets.is_empty() {
         return None;
@@ -1551,14 +1458,10 @@ pub fn skin_set<'a>(sets: &'a [String], look: &FigureLook) -> Option<&'a str> {
     Some(sets[at].as_str())
 }
 
-/// What a material of a figure is made into for a look: its figure and index, its skin set
-/// and its tint's bits (its shading is its slot's, so the index's). Seats alike share it, and
-/// so are drawn together.
+/// Figure, material index (so shading), skin set, tint bits: seats alike share, drawn together.
 type Dressing = (usize, usize, Option<String>, [u32; 4]);
 
-/// A seat's materials for its figure's parts, in its colours: its skin slot in its own skin, a
-/// tinted slot's base colour times the look's tint (gamma, as Unity's, so made linear), lit as
-/// its slot's matter is. Each made once for every seat dressed alike.
+/// Tints are gamma, as Unity's, so made linear.
 fn dress(
     r: &mut Renderer,
     look: &FigureLook,
@@ -1610,8 +1513,7 @@ fn dress(
         .collect()
 }
 
-/// A part's corners with a look's face on them: each of its blend shapes moved in at the weight
-/// the face takes it (`FigureLook::face`); none for a part the face leaves as it is.
+/// None for a part the face (`FigureLook::face`) leaves as it is.
 pub fn faced(
     part: &shoal_asset::figure::FigurePart,
     look: &FigureLook,
@@ -1643,7 +1545,7 @@ pub fn faced(
     Some(vertices)
 }
 
-/// A seat's faced meshes, each baked once for every seat with that figure and face.
+/// Each baked once for every seat with that figure and face.
 fn faces(
     r: &mut Renderer,
     crowd: &Crowd,
@@ -1681,7 +1583,6 @@ fn faces(
         .collect()
 }
 
-/// The figure's pose of the clips given, each sampled at its time and weighed in.
 pub fn blend(
     figure: &Figure,
     clips: &[drawing::seat_figure::ClipPlay],
@@ -1710,7 +1611,7 @@ pub fn blend(
     }
 }
 
-/// Each node's place in the figure from a pose of every node, parents first.
+/// Nodes come parents first.
 pub fn globals_into(skeleton: &Skeleton, pose: &[Trs], globals: &mut Vec<Mat4>) {
     globals.clear();
     for (node, trs) in pose.iter().enumerate() {
@@ -1723,7 +1624,7 @@ pub fn globals_into(skeleton: &Skeleton, pose: &[Trs], globals: &mut Vec<Mat4>) 
     }
 }
 
-/// The joints' palette of a pose (`Skeleton::palette`, its scratch kept between calls).
+/// `Skeleton::palette` with its scratch kept between calls.
 pub fn palette_into(
     skeleton: &Skeleton,
     pose: &[Trs],
@@ -1748,8 +1649,7 @@ pub(crate) mod tests {
     use shoal_render::{SkinnedVertex, Vertex};
     use sim::player_state::PlayerState;
 
-    /// A figure of a root, hips and a head, the clips of every move nodding its head, and a
-    /// body (with its thinned body) and a cap.
+    /// Root, hips and a nodding head; a body, its LOD1, a cap and a bowler.
     pub fn small_figure() -> Figure {
         let rest = vec![
             Trs::default(),
@@ -1820,7 +1720,7 @@ pub(crate) mod tests {
         BrawlRules::default()
     }
 
-    /// Seats in a row ahead of the eye (down -Z), the first `behind` of them behind it.
+    /// Ahead of the eye down -Z, the first `behind` of them behind it.
     fn row(seats: usize, behind: usize) -> Vec<Stand> {
         let entry = Arc::new(PlayerState::new(0).to_dict());
         (0..seats)
@@ -1854,9 +1754,7 @@ pub(crate) mod tests {
         )
     }
 
-    /// A figure whose head, as last posed, leans through the trawler's wheelhouse wall (its
-    /// after wall at x -8) is stood back from it at once, its holder with it; let go (in the
-    /// air), it comes forward again at BACK_EASE; and nothing moves it without her surfaces.
+    /// The trawler's wheelhouse's after wall is at x -8.
     #[test]
     fn a_figure_whose_head_would_pass_a_wall_stands_back_from_it() {
         let args = sim::match_args::MatchArgs::parse(&[
@@ -1920,8 +1818,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_lying_card_is_turned_for_its_pictures_top_to_run_the_way_asked() {
-        // As sprites.wgsl lays a lying card: its corner (0, 1/2), the top of its picture,
-        // turned by the rotation into the plane's t and b.
+        // As sprites.wgsl lays a lying card: corner (0, 1/2), its top, turned into t and b.
         let laid = |normal: Vec3, rotation: f32| {
             let mut t = normal.cross(Vec3::Z);
             if t.length_squared() < 1e-6 {
@@ -2210,8 +2107,7 @@ pub(crate) mod tests {
         assert!(skin_set(&[], &FigureLook::new(0)).is_none());
     }
 
-    /// The process's figures are readied once, each on a thread of its own, as they are one
-    /// after another: every part's corners and triangles, to the byte.
+    /// Readied side by side, to the byte as in turn.
     #[test]
     fn the_figures_are_readied_once_as_they_are_in_turn() {
         let readied = readied_figures();
@@ -2239,7 +2135,7 @@ pub(crate) mod tests {
         assert_eq!(figures, figure_look::FIGURES.len());
     }
 
-    /// The figures' posing on 128 seats, measured: run with `--ignored --nocapture`.
+    /// Run with `--ignored --nocapture`.
     #[test]
     #[ignore]
     fn crowd_posing_bench() {

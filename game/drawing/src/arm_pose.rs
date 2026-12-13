@@ -1,6 +1,4 @@
-//! Where the two hands of a seat's own arms are, as its eye has them: each wrist in metres from
-//! the eye (x right, y up, z ahead: `eye + right * x + up * y + forward * z`), the way its
-//! fingers point and its palm faces, how far it is closed (0 open, 1 a fist) and spread.
+//! A seat's own hands in metres from its eye (x right, y up, z ahead); fist 0 open, 1 closed.
 
 use glam::Vec3;
 
@@ -17,7 +15,7 @@ pub struct ArmPose {
     pub spread: f32,
 }
 
-/// Unity's `Vector3.normalized`: none for a vector too short to have a way.
+/// Unity's `Vector3.normalized`: zero for a vector too short to have a way.
 pub fn normalized(v: Vec3) -> Vec3 {
     let length = v.length();
     if length > 1e-5 {
@@ -27,7 +25,7 @@ pub fn normalized(v: Vec3) -> Vec3 {
     }
 }
 
-/// Unity's `Vector3.Slerp`: the way turned and the length eased, a share of the way.
+/// Unity's `Vector3.Slerp`: the way turned and the length eased.
 pub fn slerp(from: Vec3, to: Vec3, share: f32) -> Vec3 {
     let share = share.clamp(0.0, 1.0);
     let (from_length, to_length) = (from.length(), to.length());
@@ -52,7 +50,7 @@ pub fn slerp(from: Vec3, to: Vec3, share: f32) -> Vec3 {
 }
 
 impl ArmPose {
-    /// The pose with its fingers' and palms' ways made unit (Unity's constructor).
+    /// As Unity's constructor does.
     pub fn normalized(self) -> ArmPose {
         ArmPose {
             left_fingers: normalized(self.left_fingers),
@@ -63,8 +61,6 @@ impl ArmPose {
         }
     }
 
-    /// A pose mirrored left for right across the middle of the view: the right hand's numbers
-    /// from the left's.
     pub fn mirrored(
         left_hand: Vec3,
         left_fingers: Vec3,
@@ -86,8 +82,6 @@ impl ArmPose {
         .normalized()
     }
 
-    /// The way from one pose to another, a share of it: what is drawn while one move gives way
-    /// to the next.
     pub fn lerp(from: &ArmPose, to: &ArmPose, share: f32) -> ArmPose {
         let s = share.clamp(0.0, 1.0);
         ArmPose {
@@ -104,9 +98,7 @@ impl ArmPose {
         .normalized()
     }
 
-    /// The way from one pose to another a share of it, the share free to pass 1 for the hands'
-    /// places (a strike reaching past its pose before it settles on it); their ways, their
-    /// closing and their spread go no further than the pose.
+    /// The hands' places may overshoot past 1 (a strike reaching past its pose); the rest clamps.
     pub fn toward(from: &ArmPose, to: &ArmPose, share: f32) -> ArmPose {
         let held = ArmPose::lerp(from, to, share);
         ArmPose {
@@ -116,7 +108,6 @@ impl ArmPose {
         }
     }
 
-    /// The same pose with both hands moved by so much each, as a stride swings them.
     pub fn swung(&self, left: Vec3, right: Vec3) -> ArmPose {
         ArmPose {
             left_hand: self.left_hand + left,
@@ -126,7 +117,6 @@ impl ArmPose {
     }
 }
 
-/// A left-hand vector as the right hand's: x across the middle of the view.
 pub fn mirror(left: Vec3) -> Vec3 {
     Vec3::new(-left.x, left.y, left.z)
 }
