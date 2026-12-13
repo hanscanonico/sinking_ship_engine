@@ -63,6 +63,7 @@ fittings::Fittings::told — tooling: Diagnostic line. Unity calls it only to De
 flotsam::Flot::tilt — tooling: Rust-only test accessor (Unity's Flotsam has none). The client draws flot.turn, which already holds the tilt.
 flotsam::Flot::velocity — tooling: Rust-only test accessor. The client draws flot.at and flot.turn only, as Unity's Flotsam needs no read-out.
 furnace_fires::FurnaceFires::burning — tooling: Parity accessor for Unity's FurnaceFires.Burning(int), which nothing calls (tests use static Furnaces.Burning).
+furnishing::refurnished — tooling: Rust-only (ADR 0134). The furnish example writes her data with it; the game reads the boxes from her data.
 fx_cue::FxCue::describe — tooling: Test/diagnostic text. Unity's FxCue.Describe is used only in GashTests, MachineryPlannerTests and SeaPlannerTests assert messages.
 gash_fx::GashFx::asked — tooling: Test accessor. Unity's GashFx.Asked is read only by GashTests.
 gash_fx::GashFx::lying — tooling: Test accessor. Unity's GashFx.Lying is read only by GashTests.
