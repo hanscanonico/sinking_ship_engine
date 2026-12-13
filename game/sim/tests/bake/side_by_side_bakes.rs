@@ -115,6 +115,13 @@ fn config(ship: &str, seed: &str) -> Arc<MatchConfig> {
         .expect("a match")
 }
 
+/// As bake_some chooses it in turn, once for the binary.
+fn alone(ship: &str, seed: &str) -> Arc<Choice> {
+    let mut config = Arc::into_inner(config(ship, seed)).expect("its only holder");
+    data::baked_once(&mut config);
+    config.sinking().expect("a sinking")
+}
+
 fn bits(text: &mut String, name: &str, value: f64) {
     text.push_str(&format!("{name} {}\n", value.to_bits() as i64));
 }
@@ -165,30 +172,38 @@ fn told(choice: &Choice) -> String {
 }
 
 fn side_by_side_chooses_what_one_after_another_does(ship: &str, seed: &str, bakes: i32) {
-    let alone = config(ship, seed).sinking().expect("a sinking");
+    let alone = alone(ship, seed);
     assert_eq!(
         alone.bakes, bakes,
         "the rule bakes as many hits one after another"
     );
-    let told_alone = told(&alone);
-    let bytes = alone.timeline.as_ref().expect("its timeline").to_bytes();
-    for width in [1, 2, WIDTH, 5] {
-        let config = config(ship, seed);
-        assert!(
-            bake_side_by_side(&config, width, None, None),
-            "chosen, {width} at once"
-        );
-        let beside = config.sinking().expect("a sinking");
-        assert_eq!(
-            told(&beside),
-            told_alone,
-            "the same choice, {width} at once"
-        );
-        assert!(
-            beside.timeline.as_ref().expect("its timeline").to_bytes() == bytes,
-            "every state kept, byte for byte, {width} at once"
-        );
-    }
+    let told_alone = &told(&alone);
+    let bytes = &alone.timeline.as_ref().expect("its timeline").to_bytes();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "each width's match baked beside the others"
+    )]
+    std::thread::scope(|scope| {
+        for width in [1, 2, WIDTH, 5] {
+            scope.spawn(move || {
+                let config = config(ship, seed);
+                assert!(
+                    bake_side_by_side(&config, width, None, None),
+                    "chosen, {width} at once"
+                );
+                let beside = config.sinking().expect("a sinking");
+                assert_eq!(
+                    told(&beside),
+                    *told_alone,
+                    "the same choice, {width} at once"
+                );
+                assert!(
+                    beside.timeline.as_ref().expect("its timeline").to_bytes() == *bytes,
+                    "every state kept, byte for byte, {width} at once"
+                );
+            });
+        }
+    });
 }
 
 #[test]
@@ -213,7 +228,7 @@ fn side_by_side_chooses_what_one_after_another_does_titanic_2() {
 
 #[test]
 fn stopped_part_way_it_finishes_on_the_same_choice() {
-    let alone = config("titanic", "1701").sinking().expect("a sinking");
+    let alone = alone("titanic", "1701");
     let config = config("titanic", "1701");
     let steps = AtomicI64::new(0);
     let made = bake_side_by_side(

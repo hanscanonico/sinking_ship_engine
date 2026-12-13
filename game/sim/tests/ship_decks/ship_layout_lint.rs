@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 use indexmap::IndexMap;
 
 use crate::common::{bots, data_root, deck, sinking};
-use crate::told::{hundredths, text2, text3, text_rect};
+use crate::ship_decks::told::{hundredths, text2, text3, text_rect};
 use sim::ai::way_through::{Doorway, WayThrough};
 use sim::ai::WalkGraph;
 use sim::plane_shapes::PlaneShapes;

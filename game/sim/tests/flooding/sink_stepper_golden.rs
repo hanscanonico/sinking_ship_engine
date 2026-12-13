@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use crate::box_barge::BoxBarge;
 use crate::common::flooding::{self, root, structure_as_godot_steps};
 use crate::common::golden_text::{self, near, near_all, number, numbers, same, same_all, words};
 use crate::common::sha256;
+use crate::flooding::box_barge::BoxBarge;
 use sim::sim_math::SimMath;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::ship_fitting::FittingKind;
