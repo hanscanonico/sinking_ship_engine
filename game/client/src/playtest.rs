@@ -42,12 +42,14 @@
 //!
 //! A key, a click and a shot each end their frame's commands: the rest run on the next.
 
+use crate::clock::Clock;
 use crate::match_loop::{Shown, PITCH_LIMIT};
 use shoal_app::KeyCode;
 use sim::input_frame::InputFrame;
 use sim::player_state::PlayerBody;
 use std::fmt::Write as _;
 use std::io::Write as _;
+use std::sync::Arc;
 
 pub const SLOW_FRAME_MS: f64 = 50.0;
 /// Seconds of wall clock the run goes on for once the match has ended.
@@ -387,6 +389,8 @@ pub struct Playtest {
     wall_from_match: bool,
     started: std::time::Instant,
     clock: f64,
+    /// The wall's, or a recorded run's frames'.
+    run_clock: Arc<dyn Clock>,
     held_keys: Vec<KeyCode>,
     taps: Vec<KeyCode>,
     pointer: Option<(f64, f64)>,
@@ -420,6 +424,7 @@ impl Playtest {
         menu: bool,
         log: &str,
         quit_after: Option<f64>,
+        run_clock: Arc<dyn Clock>,
     ) -> Result<Playtest, String> {
         let text = match script {
             Some(s) if std::path::Path::new(s).is_file() => {
@@ -470,8 +475,9 @@ impl Playtest {
             eyes: i32::MIN,
             menu,
             wall_from_match: false,
-            started: crate::record::now(),
+            started: run_clock.now(),
             clock: 0.0,
+            run_clock,
             held_keys: Vec::new(),
             taps: Vec::new(),
             pointer: None,
@@ -483,6 +489,13 @@ impl Playtest {
             until: None,
             keyed: false,
         })
+    }
+
+    fn since(&self, then: std::time::Instant) -> f64 {
+        self.run_clock
+            .now()
+            .saturating_duration_since(then)
+            .as_secs_f64()
     }
 
     fn write(&mut self, line: &str) {
@@ -516,14 +529,14 @@ impl Playtest {
                 return asked;
             }
             self.wall_from_match = false;
-            self.started = crate::record::now();
+            self.started = self.run_clock.now();
         }
-        let wall = since(self.started);
+        let wall = self.since(self.started);
         let in_match = game.map(|g| f64::from(g.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK);
         // From the menu, the wall's (a pause stops the match's); past the match's end, the wall's.
         let clock = match (in_match, self.over_at) {
             _ if self.menu => wall,
-            (Some(_), Some((at, from))) => from + since(at),
+            (Some(_), Some((at, from))) => from + self.since(at),
             (Some(m), None) => m,
             (None, _) => return asked,
         }
@@ -938,7 +951,7 @@ impl Playtest {
             }
         }
         if let Some((at, _)) = self.over_at {
-            if since(at) >= AFTER_OVER && !self.menu {
+            if self.since(at) >= AFTER_OVER && !self.menu {
                 asked.quit = true;
             }
         }
@@ -1039,7 +1052,7 @@ impl Playtest {
             self.event(seconds, "won", "the seat played won; the match plays on");
         }
         if ending.over && self.over_at.is_none() {
-            self.over_at = Some((crate::record::now(), self.clock));
+            self.over_at = Some((self.run_clock.now(), self.clock));
             self.event(seconds, "over", "the match is over");
         }
         if let (Some(results), false) = (&ending.results, self.results_logged) {
@@ -1183,13 +1196,6 @@ fn behind_seat(game: &Shown, seat: i32, back: f64, up: f64) -> Option<Place> {
         point(1.0, 2.0)
     };
     Some(Place::At(world(point(1.25 + up, -back)), world(look)))
-}
-
-/// By the run's clock: a recorded run's frames', else the wall's.
-fn since(then: std::time::Instant) -> f64 {
-    crate::record::now()
-        .saturating_duration_since(then)
-        .as_secs_f64()
 }
 
 fn wrap(a: f64) -> f64 {

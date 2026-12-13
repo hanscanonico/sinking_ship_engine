@@ -1,6 +1,6 @@
 # 0127 — One match start in the client: an order in, a match ready to run out
 
-Status: accepted (2026-12-13)
+Status: accepted (2026-12-13); revised by 0132
 
 ## Context
 
