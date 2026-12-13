@@ -8,6 +8,7 @@ mod capture;
 mod config;
 mod contact;
 mod cull;
+mod debug_view;
 mod exposure;
 mod frame;
 mod frame_group;
@@ -55,6 +56,7 @@ pub use antialias::Antialias;
 pub use atmosphere::Atmosphere;
 pub use camera::Camera;
 pub use config::RendererConfig;
+pub use debug_view::DebugView;
 pub use exposure::{ev100_to_exposure, Exposure, Highlights, EXPOSURE_CENTRE_WEIGHT};
 pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
 pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
@@ -425,6 +427,9 @@ pub struct Renderer {
     pub exposure: Exposure,
     /// Read every frame: TAA by default, FXAA the fallback.
     pub antialias: Antialias,
+    /// Read every frame: a buffer shown in the frame's place.
+    pub debug_view: DebugView,
+    debug_gpu: Option<debug_view::DebugGpu>,
     /// The fog's volume (ADR 0035); off, the height fog lit by sun and sky alone (ADR 0063).
     pub volumetrics: bool,
     fxaa: antialias::Fxaa,
@@ -669,6 +674,8 @@ impl Renderer {
             probe_sh,
             exposure: Exposure::default(),
             antialias: Antialias::default(),
+            debug_view: DebugView::Off,
+            debug_gpu: None,
             volumetrics: true,
             fxaa,
             taa,

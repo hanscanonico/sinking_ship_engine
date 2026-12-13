@@ -39,6 +39,7 @@
 //! | `pace X` | the match at X times the pace it was started at |
 //! | `hud off` / `hud on` | the HUD, the feed and the menus not drawn / drawn again |
 //! | `fov DEG` | the eye's field of view, top to bottom |
+//! | `view NAME` | a buffer the frame is drawn from shown in its place (`depth`, `normals`, `grid`…; `off` the frame), as F3 cycles them (ADR 0136) |
 //!
 //! A key, a click and a shot each end their frame's commands: the rest run on the next.
 
@@ -95,6 +96,7 @@ enum Command {
     Pace(f64),
     Hud(bool),
     Fov(f64),
+    View(shoal_render::DebugView),
 }
 
 /// Radians either side of the way `face` looks: about what the eye shows across.
@@ -312,6 +314,13 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 "pace" => push(Command::Pace(num(0)?.clamp(0.05, 50.0))),
                 "hud" => push(Command::Hud(rest.first().copied() != Some("off"))),
                 "fov" => push(Command::Fov(num(0)?.clamp(10.0, 120.0))),
+                "view" => push(Command::View(
+                    rest.first()
+                        .and_then(|name| shoal_render::DebugView::parse(name))
+                        .ok_or_else(|| {
+                            bad(&format!("one of {}", shoal_render::DebugView::names()))
+                        })?,
+                )),
                 _ => return Err(bad("no such command")),
             }
         }
@@ -337,6 +346,7 @@ pub struct Asked {
     pub hud: Option<bool>,
     /// Degrees.
     pub fov: Option<f64>,
+    pub view: Option<shoal_render::DebugView>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -816,6 +826,7 @@ impl Playtest {
                 Command::Pace(pace) => asked.pace = Some(pace),
                 Command::Hud(on) => asked.hud = Some(on),
                 Command::Fov(deg) => asked.fov = Some(deg),
+                Command::View(view) => asked.view = Some(view),
             }
         }
         if let (Some((seat, back, up)), Some(game)) = (self.track, game) {
@@ -1298,7 +1309,7 @@ mod tests {
     #[test]
     fn a_film_is_shot_by_the_script() {
         let script = "rec s01; glide 4 1 2 3 0 0 0; track 2; track 1 5 3; track off\n\
-                      pace 3; hud off; hud on; fov 50; rec off; rec; put 3 30 -5.9 1";
+                      pace 3; hud off; hud on; fov 50; view grid; view off; rec off; rec; put 3 30 -5.9 1";
         let steps = parse(script).expect("a script");
         let commands: Vec<&Command> = steps.iter().map(|s| &s.command).collect();
         assert_eq!(
@@ -1313,6 +1324,8 @@ mod tests {
                 &Command::Hud(false),
                 &Command::Hud(true),
                 &Command::Fov(50.0),
+                &Command::View(shoal_render::DebugView::Grid),
+                &Command::View(shoal_render::DebugView::Off),
                 &Command::Rec(None),
                 &Command::Rec(Some(String::new())),
                 &Command::Put(3, [30.0, -5.9, 1.0]),
@@ -1320,6 +1333,9 @@ mod tests {
         );
         assert!(parse("glide 4 1 2").is_err());
         assert!(parse("pace fast").is_err());
+        assert!(parse("view sideways")
+            .unwrap_err()
+            .contains("one of off, scene"));
     }
 
     #[test]

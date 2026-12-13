@@ -53,6 +53,9 @@ pub struct Dev {
     pub track_look: Option<glam::Vec3>,
     /// The HUD, the feed and the menus not drawn (`hud off`).
     pub hud_off: bool,
+    /// `--view`, `view NAME` and F3's (ADR 0136).
+    #[cfg(feature = "dev")]
+    pub view: shoal_render::DebugView,
 }
 
 /// The free eye's eye and target eased, from a moment of the run's clock.
@@ -192,6 +195,9 @@ impl Play {
         if let Some(on) = asked.hud {
             self.dev.hud_off = !on;
         }
+        if let Some(view) = asked.view {
+            self.dev.view = view;
+        }
         if let Some(deg) = asked.fov {
             self.camera.fov_y = (deg as f32).to_radians();
         }
@@ -250,8 +256,8 @@ impl Play {
         self.dev.playtest.as_ref().is_some_and(|p| p.autopilot)
     }
 
-    /// F12 quits; `]` and `[` move the sun (-1 to 1) unless the player bound them.
-    pub fn dev_keys(&self, ctx: &mut Ctx, input: &Input) -> f32 {
+    /// F12 quits; F3 the next debug view, `]` and `[` move the sun (-1 to 1) unless bound.
+    pub fn dev_keys(&mut self, ctx: &mut Ctx, input: &Input) -> f32 {
         use crate::bindings::{KeyBindings, KeyInput};
         use shoal_app::KeyCode;
         if input.pressed(KeyCode::F12) {
@@ -265,6 +271,11 @@ impl Play {
                 .any(|action| keys.keys_of(action).contains(&KeyInput::Key(code)))
         };
         let held = |code: KeyCode| input.key(code) && !bound(code);
+        if input.pressed(KeyCode::F3) && !bound(KeyCode::F3) {
+            self.dev.view = self.dev.view.next();
+            log::info!("debug view: {}", self.dev.view.name());
+        }
+        ctx.renderer.debug_view = self.dev.view;
         f32::from(u8::from(held(KeyCode::BracketRight)))
             - f32::from(u8::from(held(KeyCode::BracketLeft)))
     }
@@ -298,7 +309,7 @@ impl Play {
         false
     }
 
-    pub fn dev_keys(&self, _ctx: &mut Ctx, _input: &Input) -> f32 {
+    pub fn dev_keys(&mut self, _ctx: &mut Ctx, _input: &Input) -> f32 {
         0.0
     }
 

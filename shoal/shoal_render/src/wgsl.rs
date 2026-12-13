@@ -10,6 +10,7 @@ const FILES: &[(&str, &str)] = &[
     ("common", include_str!("shaders/common.wgsl")),
     ("contact", include_str!("shaders/contact.wgsl")),
     ("cube_face", include_str!("shaders/cube_face.wgsl")),
+    ("debug_view", include_str!("shaders/debug_view.wgsl")),
     ("exposure", include_str!("shaders/exposure.wgsl")),
     ("fog_volume", include_str!("shaders/fog_volume.wgsl")),
     ("fullscreen", include_str!("shaders/fullscreen.wgsl")),
