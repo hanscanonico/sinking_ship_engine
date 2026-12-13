@@ -380,13 +380,13 @@ impl Pieces {
     fn walked_of(&self, piece: i32) -> Vec2 {
         let span = self.schedule.span_of(piece);
         let low = span.x
-            + if span.x > self.ends.x + Self::SLIVER {
+            + if PieceStructure::cuts(span.x, self.ends) {
                 self.tear
             } else {
                 f64::NEG_INFINITY
             };
         let high = span.y
-            - if span.y < self.ends.y - Self::SLIVER {
+            - if PieceStructure::cuts(span.y, self.ends) {
                 self.tear
             } else {
                 f64::NEG_INFINITY
@@ -470,12 +470,12 @@ impl Pieces {
         rails: &mut Vec<i32>,
         exact: bool,
     ) -> Arc<ShipLayout> {
-        let low = if span.x > ends.x + Self::SLIVER {
+        let low = if PieceStructure::cuts(span.x, ends) {
             span.x + tear
         } else {
             f64::NEG_INFINITY
         };
-        let high = if span.y < ends.y - Self::SLIVER {
+        let high = if PieceStructure::cuts(span.y, ends) {
             span.y - tear
         } else {
             f64::INFINITY

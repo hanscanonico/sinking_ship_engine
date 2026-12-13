@@ -10,6 +10,7 @@ use drawing::hull_shape::HullShape;
 use drawing::paint::ShipPaint;
 use drawing::ship_drawing;
 use drawing::stern_gear::SternGear;
+use sim::sinking::piece_structure::PieceStructure;
 
 /// Her rudder is a streamlined blade, not a box (ADR 0041), and over her screw's aperture her
 /// stern frame closes up into her bottom, so the rudder hangs on her, not past an open slot.
@@ -160,6 +161,50 @@ fn her_rudder_hangs_on_a_frame_down_to_her_keel() {
             x += 0.1;
         }
     }
+}
+
+/// Once she breaks, her aft piece keeps her stern whole: rudder and screw where hers are.
+#[test]
+fn her_aft_piece_keeps_her_stern_gear() {
+    let (config, schedule) = crate::sinking_common::sim("titanic", "1701");
+    let layout = &config.ship;
+    assert!(schedule.piece_count() > 1, "the Titanic breaks");
+    let whole = SternGear::of(layout, Some(&HullShape::of(layout))).expect("her stern gear");
+    let ends = PieceStructure::span_of(layout.structure.as_ref().expect("her structure"));
+    let mut aft = None;
+    for piece in 1..schedule.piece_count() {
+        let span = schedule.span_of(piece);
+        if PieceStructure::cuts(span.x, ends) {
+            continue;
+        }
+        let part = sim::pieces::Pieces::cut(
+            layout,
+            Some(&schedule.structure_of(piece)),
+            span,
+            ends,
+            config.sea().tear,
+            &mut Vec::new(),
+            true,
+        );
+        let shape = HullShape::of(&part);
+        assert!(!shape.torn_aft, "piece {piece}: torn at her stern");
+        let gear = SternGear::of(&part, Some(&shape)).expect("the aft piece's stern gear");
+        assert!(
+            (gear.screw - whole.screw).abs() < 1e-3,
+            "piece {piece}: her screw"
+        );
+        assert!(
+            (gear.hub_at - whole.hub_at).length() < 1e-2,
+            "piece {piece}: her screw's hub"
+        );
+        let fore = |gear: &SternGear| gear.rudder_head[gear.rudder_head.len() - 1].x;
+        assert!(
+            (fore(&gear) - fore(&whole)).abs() < 1e-2,
+            "piece {piece}: her rudder"
+        );
+        aft = Some(piece);
+    }
+    assert!(aft.is_some(), "a piece runs to her stern");
 }
 
 /// A steamer turns a screw and a barque under sail none; her anchors hang either side of her
