@@ -160,6 +160,8 @@ struct Hall {
     bakes: usize,
     /// The bakes of rooms closed mid-bake.
     orphans: Vec<Baking>,
+    /// Rooms of a heavy ship baking or playing, as counted by the START now asked.
+    heavy_rooms: usize,
 }
 
 pub struct RoomServer {
@@ -209,6 +211,7 @@ impl RoomServer {
                 bake: default_bake(),
                 bakes: 0,
                 orphans: Vec::new(),
+                heavy_rooms: 0,
             },
             rooms: IndexMap::new(),
         })
@@ -698,6 +701,10 @@ impl RoomServer {
 
     fn start_match(&mut self, peer: i32) {
         let Self { hall, rooms } = self;
+        hall.heavy_rooms = rooms
+            .values()
+            .filter(|room| room.heavy && room.phase != RoomPhase::Waiting)
+            .count();
         let Some(at) = hall
             .connection(peer)
             .room
@@ -1186,6 +1193,18 @@ impl Hall {
                 return false;
             }
         };
+        let heavy = self.rules.heavy_ships.contains(&config.ship.resource_name);
+        let most_heavy = usize::try_from(self.rules.max_heavy_rooms).unwrap_or(0);
+        if heavy && self.heavy_rooms >= most_heavy {
+            let line = format!(
+                "room {}: {} heavy rooms on already",
+                at.code, self.heavy_rooms
+            );
+            self.say(line);
+            return false;
+        }
+
+        at.heavy = heavy;
         if config.choosing().is_none() {
             self.count_build(by);
             at.starts_at = -1;

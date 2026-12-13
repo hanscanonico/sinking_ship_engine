@@ -255,6 +255,49 @@ fn quick_games_play_the_servers_ships_in_turn() {
     assert_eq!(shown(&mut fixture, player).ship, "tug");
 }
 
+/// Past max_heavy_rooms a heavy ship's START is BUSY, until one ends; other ships go.
+#[test]
+fn heavy_rooms_past_their_most_are_busy() {
+    let rules = with(|rules| {
+        rules.heavy_ships = vec!["tug".to_string()];
+        rules.max_heavy_rooms = 1;
+    });
+    let mut fixture = RoomFixtures::of(Some(rules), None);
+    let [first, second, third] = [0, 1, 2].map(|_| fixture.room_of(1)[0]);
+    for (player, ship) in [(first, "tug"), (second, "tug"), (third, "steamer")] {
+        fixture
+            .client(player)
+            .choose(&picked(ship, "", 2), "afternoon");
+    }
+    fixture.beat(1);
+    fixture.client(first).start_match();
+    fixture.beat(1);
+    assert_eq!(fixture.room(first).phase, net::RoomPhase::Playing);
+
+    let mark = fixture.mark(second);
+    fixture.client(second).start_match();
+    fixture.beat(1);
+    assert_eq!(fixture.refusals(second, mark), vec![Refusal::Busy as i32]);
+    assert!(fixture.logged("1 heavy rooms on already"));
+
+    let mark = fixture.mark(third);
+    fixture.client(third).start_match();
+    fixture.beat(1);
+    assert!(
+        fixture.refusals(third, mark).is_empty(),
+        "a steamer is not heavy"
+    );
+
+    fixture.client(first).leave_room();
+    // A second on, so starts_per_second is no reason.
+    fixture.beat(30);
+    let mark = fixture.mark(second);
+    fixture.client(second).start_match();
+    fixture.beat(1);
+    assert!(fixture.refusals(second, mark).is_empty());
+    assert_eq!(fixture.room(second).phase, net::RoomPhase::Playing);
+}
+
 /// Each quick ship must take a room's players (`RoomServer::problems`), and be of the fleet.
 #[test]
 fn the_shipped_quick_ships_are_played() {

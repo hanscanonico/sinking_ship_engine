@@ -11,8 +11,8 @@ game ──wss──▶ Cloudflare ──tunnel──▶ cloudflared ──▶ p
 
 | Service | What it is |
 |---|---|
-| `server` | `last_one_dry_server` (`game/server`), run as `--bind=0.0.0.0` by a non-root user in a distroless image with no shell, its root filesystem read-only, capped at 2 CPUs and 512 MB. Published on no port, on a network with no way out: only the proxy reaches it. |
-| `proxy` | nginx in front of it: `/ws` is upgraded to the server, `/healthz` answers `ok`, anything else is a 404. It keys every client on the `CF-Connecting-IP` header the tunnel forwards (trusted from `cloudflared`'s address alone) and holds each address to **4 game connections at once** and **one new one every 10 s (6 at a go)**. The server only ever sees the proxy, so this is the per-address limit (R9); the server's own caps (`data/net/server.json`) hold the whole. Published on `127.0.0.1:8131`, for checks from the host. |
+| `server` | `last_one_dry_server` (`game/server`), run as `--bind=0.0.0.0` by a non-root user in a distroless image with no shell, its root filesystem read-only, capped at 2 CPUs and 1.5 GB (ADR 0129). Published on no port, on a network with no way out: only the proxy reaches it. |
+| `proxy` | nginx in front of it: `/ws` is upgraded to the server, `/healthz` answers `ok`, anything else is a 404. It keys every client on the `CF-Connecting-IP` header the tunnel forwards (trusted from `cloudflared`'s address alone) and holds each address to **8 game connections at once** (a room's worth) and **one new one every 10 s (8 at a go)**. The server only ever sees the proxy, so this is the per-address limit (R9); the server's own caps (`data/net/server.json`) hold the whole. Published on `127.0.0.1:8131`, for checks from the host. |
 | `cloudflared` | The tunnel (`cloudflare/cloudflared`, pinned by digest as the Godot stack's), reading its token from `deploy/.env`, at `10.247.48.6` on the `edge` network: outside the range Docker hands out by itself, so no other container takes it. |
 
 Why a proxy, where the server could be published itself: without it every connection reaches
@@ -56,7 +56,7 @@ watch for:
 - the `10.247.48.0/29` subnet of the `edge` network colliding with another network on the host
   (`docker network ls`; change it, its `ip_range`, `gateway`, `cloudflared`'s address and
   `set_real_ip_from` in `proxy.conf` together), and the per-address limits holding through the
-  tunnel (`docker compose -f deploy/compose.yml logs proxy` shows no addresses: open a fifth
+  tunnel (`docker compose -f deploy/compose.yml logs proxy` shows no addresses: open a ninth
   `/ws` at once from one machine through `shoal.vantage-ledger.com` and see it answered 429);
 - the server's threads within its `pids` limit (`docker stats` shows its PIDs) at a full
   server: a thread a socket.

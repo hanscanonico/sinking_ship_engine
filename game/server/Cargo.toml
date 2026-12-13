@@ -19,5 +19,9 @@ shoal_paths = { path = "../../shoal/shoal_paths" }
 # Ctrl+C, and SIGTERM as `docker stop` sends it, stop the server cleanly.
 ctrlc = { version = "3", features = ["termination"] }
 
+# glibc's arenas, a thread a socket, kept 750 MB of 16 closed rooms in a 512 MB container.
+[target.'cfg(target_os = "linux")'.dependencies]
+mimalloc = { version = "0.1", default-features = false }
+
 [lints]
 workspace = true
