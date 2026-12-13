@@ -19,6 +19,8 @@ const UPSAMPLE_DEPTH: f32 = 0.05;
 // How far the ambient lookup leans from the shading normal toward GTAO's bent normal.
 const BENT_NORMAL_SHARE: f32 = 0.6;
 const SPECULAR_OCCLUSION: f32 = 1.0;
+// GGX alpha: a mirror's lobe against GTAO's noisy half-size cone flips pixel by pixel, black.
+const OCCLUDED_LOBE_LEAST: f32 = 0.25;
 
 struct Indirect {
     // 1 none occluded.
@@ -109,7 +111,7 @@ fn cap_overlap(cos1: f32, cos2: f32, cos_b: f32) -> f32 {
 // Jimenez 2016: the share of the specular cone inside GTAO's visibility cone round the bent normal.
 fn bent_specular_occlusion(v: vec3<f32>, bent: vec3<f32>, n: vec3<f32>, ao: f32, rough: f32) -> f32 {
     let cos_v = sqrt(clamp(1.0 - ao, 0.0, 1.0));
-    let a = max(rough * rough, 0.01);
+    let a = max(rough * rough, OCCLUDED_LOBE_LEAST);
     let cos_s = exp2(-3.32193 * a * a);
     let cos_b = dot(bent, reflect(-v, n));
     return clamp(cap_overlap(cos_v, cos_s, cos_b) / (2.0 * PI * (1.0 - cos_s)), 0.0, 1.0);

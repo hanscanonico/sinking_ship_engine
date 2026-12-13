@@ -854,3 +854,46 @@ fn a_seat_in_an_open_well_is_lit_by_the_open_sky() {
         );
     }
 }
+
+#[test]
+fn her_waterline_plan_is_never_shallower_than_her_hull() {
+    for ship in [
+        "titanic",
+        "steamer",
+        "trawler",
+        "barque",
+        "ferry",
+        "freighter",
+    ] {
+        let config = config(ship, 1, true);
+        let shell = drawing::hull_shape::HullShape::of(&config.ship);
+        let a = crate::afloat::HullPlan::of(&config.ship)
+            .afloat(glam::Mat4::IDENTITY, None)
+            .expect("her plan");
+        // As sea_contact.wgsl's hull_section reads it.
+        let read = |values: &[f32; shoal_render::HULL_STATIONS], x: f64| {
+            let last = (shoal_render::HULL_STATIONS - 1) as f64;
+            let s = ((x - a.aft as f64) / (a.fore - a.aft) as f64).clamp(0.0, 1.0) * last;
+            let i = (s.floor() as usize).min(shoal_render::HULL_STATIONS - 2);
+            let f = s - i as f64;
+            values[i] as f64 + (values[i + 1] - values[i]) as f64 * f
+        };
+        for &x in &shell.stations {
+            let (keel, sheer) = (shell.keel(x), shell.sheer(x));
+            if keel.is_finite() {
+                assert!(
+                    read(&a.keel, x) <= keel + 1e-3,
+                    "{ship} at {x:.2}: keel {:.2} over her {keel:.2}",
+                    read(&a.keel, x)
+                );
+            }
+            if sheer.is_finite() {
+                assert!(
+                    read(&a.sheer, x) >= sheer - 1e-3,
+                    "{ship} at {x:.2}: sheer {:.2} under her {sheer:.2}",
+                    read(&a.sheer, x)
+                );
+            }
+        }
+    }
+}
