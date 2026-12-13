@@ -43,7 +43,7 @@ use shell::online_menu::{OnlineAction, OnlineInput, OnlineMenu};
 use shell::room_screen::{RoomInput, RoomModel, RoomScreen, RoomShown};
 
 use crate::bindings::{KeyBindings, KeyInput};
-use crate::match_loop::{Ending, Recording};
+use crate::match_loop::{Control, Ending, Recording};
 use crate::match_start::{At, Order};
 use crate::online::{Phase, SessionAsk, SessionShown};
 
@@ -192,15 +192,8 @@ pub enum Effect {
     StartMatch(Order),
     /// The one being made, and the one ticking.
     StopMatch,
-    PauseMatch(bool),
-    /// A replay's.
-    PaceMatch(f64),
-    /// To its result unseen, as fast as it goes (ADR 0108).
-    SkipMatch(bool),
-    /// The winner's results asked for (ADR 0107).
-    FinishMatch,
-    /// `Wish::held`.
-    HoldInput(bool),
+    /// To the one ticking, whose kind refuses what it may not have (ADR 0132).
+    Control(Control),
     GrabCursor(bool),
     /// The look, the sun, the FPS readout; the window's mode and vsync too where `window`.
     ApplySettings {
@@ -897,7 +890,10 @@ impl Flow {
         }
         if self.screen.won_up() && !was_won && self.state == State::Playing {
             // The win's plate has the pointer, the seat standing; the match plays on.
-            effects.extend([Effect::HoldInput(true), Effect::GrabCursor(false)]);
+            effects.extend([
+                Effect::Control(Control::Hold(true)),
+                Effect::GrabCursor(false),
+            ]);
         }
         if ending.over && matches!(self.state, State::Playing | State::Paused) {
             self.results = ending.results.clone();
@@ -909,8 +905,8 @@ impl Flow {
                 self.ahead_due = Some(now + AHEAD_SETTLES);
             }
             effects.extend([
-                Effect::PauseMatch(false),
-                Effect::HoldInput(true),
+                Effect::Control(Control::Pause(false)),
+                Effect::Control(Control::Hold(true)),
                 Effect::GrabCursor(false),
             ]);
         }
@@ -942,15 +938,15 @@ impl Flow {
             self.state = State::Replaying;
             self.replay_paused = std::mem::take(&mut self.replay_starts_paused);
             return vec![
-                Effect::PauseMatch(self.replay_paused),
-                Effect::HoldInput(true),
+                Effect::Control(Control::Pause(self.replay_paused)),
+                Effect::Control(Control::Hold(true)),
                 Effect::GrabCursor(false),
             ];
         }
         self.state = State::Playing;
         vec![
-            Effect::PauseMatch(false),
-            Effect::HoldInput(false),
+            Effect::Control(Control::Pause(false)),
+            Effect::Control(Control::Hold(false)),
             Effect::GrabCursor(true),
         ]
     }
@@ -971,8 +967,8 @@ impl Flow {
         self.room_model = None;
         self.state = State::Playing;
         vec![
-            Effect::PauseMatch(false),
-            Effect::HoldInput(self.online.is_some_and(|seat| seat < 0)),
+            Effect::Control(Control::Pause(false)),
+            Effect::Control(Control::Hold(self.online.is_some_and(|seat| seat < 0))),
             Effect::GrabCursor(true),
         ]
     }
@@ -1046,11 +1042,11 @@ impl Flow {
             }
             (State::Replaying, Press::Replay(ReplayPress::Pause)) => {
                 self.replay_paused = !self.replay_paused;
-                vec![Effect::PauseMatch(self.replay_paused)]
+                vec![Effect::Control(Control::Pause(self.replay_paused))]
             }
             (State::Replaying, Press::Replay(ReplayPress::Pace)) => {
                 self.replay_pace = (self.replay_pace + 1) % REPLAY_PACES.len();
-                vec![Effect::PaceMatch(self.replay_pace())]
+                vec![Effect::Control(Control::Pace(self.replay_pace()))]
             }
             (State::Replaying, Press::Replay(ReplayPress::Leave)) => {
                 let from = self.watching.take().map(|(_, from)| from);
@@ -1087,16 +1083,22 @@ impl Flow {
                 if self.screen.won() {
                     // Played on past the win, Esc brings its plate back for the results.
                     self.screen.reopen_win(self.now);
-                    return vec![Effect::HoldInput(true), Effect::GrabCursor(false)];
+                    return vec![
+                        Effect::Control(Control::Hold(true)),
+                        Effect::GrabCursor(false),
+                    ];
                 }
                 self.state = State::Paused;
                 if self.online.is_some() {
                     // A server's match goes on under its pause: the seat only stands.
-                    return vec![Effect::HoldInput(true), Effect::GrabCursor(false)];
+                    return vec![
+                        Effect::Control(Control::Hold(true)),
+                        Effect::GrabCursor(false),
+                    ];
                 }
                 vec![
-                    Effect::PauseMatch(true),
-                    Effect::HoldInput(true),
+                    Effect::Control(Control::Pause(true)),
+                    Effect::Control(Control::Hold(true)),
                     Effect::GrabCursor(false),
                 ]
             }
@@ -1107,7 +1109,7 @@ impl Flow {
                 PauseAction::Resume if self.online.is_some() => {
                     self.state = State::Playing;
                     vec![
-                        Effect::HoldInput(self.online.is_some_and(|seat| seat < 0)),
+                        Effect::Control(Control::Hold(self.online.is_some_and(|seat| seat < 0))),
                         Effect::GrabCursor(true),
                     ]
                 }
@@ -1115,8 +1117,8 @@ impl Flow {
                 PauseAction::Resume => {
                     self.state = State::Playing;
                     vec![
-                        Effect::PauseMatch(false),
-                        Effect::HoldInput(false),
+                        Effect::Control(Control::Pause(false)),
+                        Effect::Control(Control::Hold(false)),
                         Effect::GrabCursor(true),
                     ]
                 }
@@ -1209,9 +1211,12 @@ impl Flow {
                 Some(ResultsAction::Quit) => vec![Effect::Quit],
                 Some(ResultsAction::Watch) => vec![Effect::GrabCursor(true)],
                 Some(ResultsAction::Continue) => {
-                    vec![Effect::HoldInput(false), Effect::GrabCursor(true)]
+                    vec![
+                        Effect::Control(Control::Hold(false)),
+                        Effect::GrabCursor(true),
+                    ]
                 }
-                Some(ResultsAction::Results) => vec![Effect::FinishMatch],
+                Some(ResultsAction::Results) => vec![Effect::Control(Control::Finish)],
                 _ => Vec::new(),
             };
         }
@@ -1224,18 +1229,24 @@ impl Flow {
             Some(ResultsAction::Quit) => vec![Effect::Quit],
             Some(ResultsAction::Watch) if self.skipping => {
                 self.skipping = false;
-                vec![Effect::SkipMatch(false), Effect::GrabCursor(true)]
+                vec![
+                    Effect::Control(Control::Skip(false)),
+                    Effect::GrabCursor(true),
+                ]
             }
             Some(ResultsAction::Watch) => vec![Effect::GrabCursor(true)],
             Some(ResultsAction::Skip) => {
                 self.skipping = true;
-                vec![Effect::SkipMatch(true)]
+                vec![Effect::Control(Control::Skip(true))]
             }
             Some(ResultsAction::Continue) => {
-                vec![Effect::HoldInput(false), Effect::GrabCursor(true)]
+                vec![
+                    Effect::Control(Control::Hold(false)),
+                    Effect::GrabCursor(true),
+                ]
             }
             // The results come with the ending that says nothing more is stepped.
-            Some(ResultsAction::Results) => vec![Effect::FinishMatch],
+            Some(ResultsAction::Results) => vec![Effect::Control(Control::Finish)],
             Some(ResultsAction::WatchReplay) => match self.replay.clone() {
                 Some(replay) => self.watch(replay, WatchedFrom::Results, None),
                 None => Vec::new(),
@@ -1282,7 +1293,7 @@ impl Flow {
             }
             WatchedFrom::Results => {
                 self.state = State::Making { rematch: true };
-                effects.push(Effect::HoldInput(true));
+                effects.push(Effect::Control(Control::Hold(true)));
             }
         }
         effects.push(Effect::StartMatch(Order::Replay {
@@ -1363,7 +1374,7 @@ impl Flow {
         let mut effects = Vec::new();
         if rematch {
             // The match shown goes on behind the results or the out plate: its seat stands.
-            effects.push(Effect::HoldInput(true));
+            effects.push(Effect::Control(Control::Hold(true)));
         }
         effects.push(Effect::StartMatch(Order::Played {
             config,
@@ -1513,6 +1524,12 @@ mod tests {
 
     fn has(effects: &[Effect], wanted: fn(&Effect) -> bool) -> bool {
         effects.iter().any(wanted)
+    }
+
+    fn asks(effects: &[Effect], wanted: Control) -> bool {
+        effects
+            .iter()
+            .any(|e| matches!(e, Effect::Control(control) if *control == wanted))
     }
 
     fn started(effects: &[Effect]) -> (Arc<MatchConfig>, i32) {
@@ -1686,7 +1703,7 @@ mod tests {
         assert_eq!(flow.state(), State::Playing);
         assert!(!flow.menu().baking);
         assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(true))));
-        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(false))));
+        assert!(asks(&effects, Control::Hold(false)));
         let going = Ending::default();
         now += 1.0;
         assert!(flow.update(now, Some(&going)).is_empty());
@@ -1695,8 +1712,8 @@ mod tests {
         let effects = flow.press(Press::PauseKey);
         assert_eq!(flow.state(), State::Paused);
         assert!(flow.paused());
-        assert!(has(&effects, |e| matches!(e, Effect::PauseMatch(true))));
-        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(true))));
+        assert!(asks(&effects, Control::Pause(true)));
+        assert!(asks(&effects, Control::Hold(true)));
         assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
         assert!(
             flow.press(Press::PauseKey).is_empty(),
@@ -1704,7 +1721,7 @@ mod tests {
         );
         let effects = flow.press(Press::Pause(PauseChoice::Resume));
         assert_eq!(flow.state(), State::Playing);
-        assert!(has(&effects, |e| matches!(e, Effect::PauseMatch(false))));
+        assert!(asks(&effects, Control::Pause(false)));
         assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(true))));
 
         // The match over: the results, the pointer free, the seat held.
@@ -1714,7 +1731,7 @@ mod tests {
         assert!(flow.results_screen().shown());
         assert!(flow.results().is_some());
         assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
-        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(true))));
+        assert!(asks(&effects, Control::Hold(true)));
         assert!(
             flow.press(Press::Results(ResultsPress::Again)).is_empty(),
             "the press guard holds a press mashed as the results come up"
@@ -1819,13 +1836,13 @@ mod tests {
         );
         flow.update(1.0 + PRESS_GUARD, Some(&out));
         let effects = flow.press(Press::Results(ResultsPress::Skip));
-        assert!(has(&effects, |e| matches!(e, Effect::SkipMatch(true))));
+        assert!(asks(&effects, Control::Skip(true)));
         assert!(
             flow.skipping() && flow.results_screen().out_up(),
             "up as it skips"
         );
         let effects = flow.press(Press::Results(ResultsPress::Pause));
-        assert!(has(&effects, |e| matches!(e, Effect::SkipMatch(false))));
+        assert!(asks(&effects, Control::Skip(false)));
         assert!(!flow.skipping() && !flow.results_screen().out_up());
 
         // A fresh match's plate, skipped to its results.
@@ -1863,7 +1880,7 @@ mod tests {
         };
         let effects = flow.update(1.0, Some(&won));
         assert!(flow.results_screen().won_up() && flow.win().is_some());
-        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(true))));
+        assert!(asks(&effects, Control::Hold(true)));
         assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
         assert!(
             flow.press(Press::Click).is_empty(),
@@ -1876,7 +1893,7 @@ mod tests {
         let mut now = 1.0 + PRESS_GUARD;
         flow.update(now, Some(&won));
         let effects = flow.press(Press::Results(ResultsPress::Continue));
-        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(false))));
+        assert!(asks(&effects, Control::Hold(false)));
         assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(true))));
         assert!(!flow.results_screen().won_up() && flow.results_screen().won());
         now += 5.0;
@@ -1887,11 +1904,11 @@ mod tests {
         // Esc brings it back, not the pause; R is its Results.
         let effects = flow.press(Press::PauseKey);
         assert!(flow.results_screen().won_up() && flow.state() == State::Playing);
-        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(true))));
+        assert!(asks(&effects, Control::Hold(true)));
         now += PRESS_GUARD;
         flow.update(now, Some(&won));
         let effects = flow.press(Press::Results(ResultsPress::Again));
-        assert!(has(&effects, |e| matches!(e, Effect::FinishMatch)));
+        assert!(asks(&effects, Control::Finish));
         assert_eq!(flow.state(), State::Playing, "until the match has stopped");
         let stopped = Ending {
             over: true,
@@ -2398,17 +2415,17 @@ mod tests {
         assert!(flow.update(now, Some(&ended)).is_empty());
         assert_eq!(flow.state(), State::Replaying);
         let effects = flow.press(Press::Replay(ReplayPress::Pause));
-        assert!(has(&effects, |e| matches!(e, Effect::PauseMatch(true))));
+        assert!(asks(&effects, Control::Pause(true)));
         assert!(flow.replay_paused());
         let effects = flow.press(Press::Replay(ReplayPress::Pause));
-        assert!(has(&effects, |e| matches!(e, Effect::PauseMatch(false))));
+        assert!(asks(&effects, Control::Pause(false)));
 
         // Its pace: twice, four times, and its own again.
         assert_eq!(flow.replay_pace(), 1.0);
         for pace in [2.0, 4.0, 1.0, 2.0] {
             let effects = flow.press(Press::Replay(ReplayPress::Pace));
             let asked = effects.iter().find_map(|e| match e {
-                Effect::PaceMatch(asked) => Some(*asked),
+                Effect::Control(Control::Pace(asked)) => Some(*asked),
                 _ => None,
             });
             assert_eq!(asked, Some(pace));
@@ -2657,12 +2674,13 @@ mod tests {
         let made = flow.made(Ok(()));
         assert_eq!(flow.state(), State::Playing);
         assert!(flow.is_online());
-        assert!(!has(&made, |e| matches!(e, Effect::PauseMatch(true))));
+        assert!(!asks(&made, Control::Pause(true)));
 
         // Esc: the overlay, the match going on under it.
         let paused = flow.press(Press::PauseKey);
         assert_eq!(flow.state(), State::Paused);
-        assert!(!has(&paused, |e| matches!(e, Effect::PauseMatch(_))));
+        let pauses = |e: &Effect| matches!(e, Effect::Control(Control::Pause(_)));
+        assert!(!has(&paused, pauses));
         assert_eq!(flow.pause_model().title, "Still playing");
         assert_eq!(flow.pause_model().leave, "Leave match");
         assert!(
@@ -2671,7 +2689,7 @@ mod tests {
         );
         let resumed = flow.press(Press::Pause(PauseChoice::Resume));
         assert_eq!(flow.state(), State::Playing);
-        assert!(!has(&resumed, |e| matches!(e, Effect::PauseMatch(_))));
+        assert!(!has(&resumed, pauses));
 
         let over = Ending {
             over: true,

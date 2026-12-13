@@ -546,6 +546,7 @@ fn screen_up(flow: &Flow) -> Option<Up> {
 mod tests {
     use super::*;
     use crate::flow::{Effect, Setup};
+    use crate::match_loop::Control;
     use shell::main_menu::MenuInput;
     use shell::pause_menu::PauseChoice;
     use std::path::PathBuf;
@@ -667,7 +668,7 @@ mod tests {
         let effects = flow.press(Press::PauseKey);
         assert!(effects
             .iter()
-            .any(|e| matches!(e, Effect::PauseMatch(true))));
+            .any(|e| matches!(e, Effect::Control(Control::Pause(true)))));
         let (list, _) = build(&mut overlay, &flow, &quiet);
         assert!(!list.vertices.is_empty(), "the pause is drawn");
         let (_, presses) = build(&mut overlay, &flow, &escape);
@@ -722,7 +723,9 @@ mod tests {
         let (_, presses) = build(&mut overlay, &flow, &over);
         assert_eq!(presses, [Press::Results(ResultsPress::Skip)]);
         let effects = flow.press(presses[0].clone());
-        assert!(effects.iter().any(|e| matches!(e, Effect::SkipMatch(true))));
+        assert!(effects
+            .iter()
+            .any(|e| matches!(e, Effect::Control(Control::Skip(true)))));
         assert!(flow.skipping());
         let _ = std::fs::remove_dir_all(folder);
     }
@@ -810,13 +813,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// As the window has it, the match on its thread (ADR 0108): results in seconds.
+    /// As the window has it, the match on its thread (ADR 0108), its frames on a clock of their own.
     #[cfg(feature = "dev")]
     #[test]
     fn a_match_skipped_from_its_plate_reaches_its_results() {
+        use crate::clock::Frames;
         use crate::match_start;
         use shell::match_results::PRESS_GUARD;
-        use std::time::{Duration, Instant};
         let (mut flow, folder) = flow("skipped");
         let tug = flow
             .menu()
@@ -834,13 +837,16 @@ mod tests {
             assert!(!made.game.done(), "the seat goes out before the end");
             made.game.step();
         }
-        let ticking = made.start();
+        let frames = Frames::new();
+        let ticking = made.start(frames.clone());
         let mut overlay = Overlay::new();
-        let started = Instant::now();
+        let mut drawn = 0;
         let mut frame = |flow: &mut Flow, heard: &Heard| {
+            drawn += 1;
+            let time = f64::from(drawn) / 30.0;
+            frames.set(time);
             let shown = ticking.shown();
-            let now = 100.0 + started.elapsed().as_secs_f64();
-            flow.update(now, Some(&shown.now.ending));
+            flow.update(100.0 + time, Some(&shown.now.ending));
             let (_, presses) = overlay.build(
                 SIZE,
                 &View {
@@ -853,32 +859,31 @@ mod tests {
             );
             for press in presses {
                 for effect in flow.press(press) {
-                    match effect {
-                        Effect::SkipMatch(skipping) => ticking.skip(skipping),
-                        Effect::FinishMatch => ticking.finish(),
-                        Effect::PauseMatch(paused) => ticking.pause(paused),
-                        _ => {}
+                    // As `Play::perform` hands them on; the rest are the window's.
+                    if let Effect::Control(control) = effect {
+                        ticking.control(control);
                     }
                 }
             }
-            (shown.now.tick, overlay.labels())
+            (shown.now.tick, overlay.labels(), drawn)
         };
         let quiet = Heard::default();
         let mut at = None;
-        while started.elapsed() < Duration::from_secs(5) && at.is_none() {
-            let (_, labels) = frame(&mut flow, &quiet);
+        while at.is_none() {
+            let (_, labels, drawn) = frame(&mut flow, &quiet);
+            assert!(drawn < 150, "Skip to result offered within five seconds");
             at = labels
                 .iter()
                 .find(|(word, _, pressable)| word == "Skip to result" && *pressable)
                 .map(|(_, at, _)| *at);
-            std::thread::sleep(Duration::from_millis(10));
         }
         let at = at.expect("Skip to result offered");
         // Its press guard out, on the window's clock.
-        std::thread::sleep(Duration::from_secs_f64(PRESS_GUARD + 0.1));
-        frame(&mut flow, &quiet);
+        for _ in 0..((PRESS_GUARD + 0.1) * 30.0).ceil() as i32 {
+            frame(&mut flow, &quiet);
+        }
         let mouse = Some((at.0 * SIZE[0] as f64, at.1 * SIZE[1] as f64));
-        let (from, _) = frame(
+        let (from, ..) = frame(
             &mut flow,
             &Heard {
                 mouse,
@@ -895,20 +900,15 @@ mod tests {
             },
         );
         assert!(flow.skipping(), "the click is Skip's");
-        let mut seen = from;
-        while started.elapsed() < Duration::from_secs(60) && flow.state() != State::Results {
-            seen = frame(&mut flow, &quiet).0;
-            std::thread::sleep(Duration::from_millis(10));
+        let (mut seen, mut drawn) = (from, 0);
+        // The frames come as fast as they are drawn; the skip runs on whatever their clock says.
+        while flow.state() != State::Results && drawn < 1_000_000 {
+            (seen, _, drawn) = frame(&mut flow, &quiet);
         }
         assert_eq!(
             flow.state(),
             State::Results,
             "skipped from {from} to {seen}"
-        );
-        assert!(
-            started.elapsed() < Duration::from_secs(30),
-            "{from} to {seen} in {:?}",
-            started.elapsed()
         );
         drop(ticking);
         crate::match_loop::finish_leaving();

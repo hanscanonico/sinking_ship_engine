@@ -43,6 +43,9 @@ pub struct Dev {
     /// `--record DIR`; saves while a playtest's `rec` has it on.
     #[cfg(feature = "dev")]
     pub recorder: Option<crate::record::Recorder>,
+    /// The run's clock where `--record` has it the frames' (ADR 0121): set at each.
+    #[cfg(feature = "dev")]
+    pub frames: Option<std::sync::Arc<crate::clock::Frames>>,
     #[cfg(feature = "dev")]
     pub glide: Option<Glide>,
     /// Where the free eye tracking a seat looks, eased as the eye is.
@@ -85,11 +88,20 @@ impl Dev {
             recorder.take(px, w, h);
         }
     }
+
+    /// A frame's `Ctx::time`, in seconds.
+    pub fn frame_at(&self, seconds: f64) {
+        if let Some(frames) = &self.frames {
+            frames.set(seconds);
+        }
+    }
 }
 
 #[cfg(not(feature = "dev"))]
 impl Dev {
     pub fn grabs(&self, _shown: u64, _shots: &mut Vec<String>) {}
+
+    pub fn frame_at(&self, _seconds: f64) {}
 
     pub fn recording(&self) -> bool {
         false
@@ -173,10 +185,9 @@ impl Play {
             }
         }
         if let (Some(pace), Some(ticking)) = (asked.pace, &self.view.ticking) {
-            if !ticking.kind().may_pace() {
+            if !ticking.control(crate::match_loop::Control::Pace(pace)) {
                 log::warn!("pace: an online match is 1x");
             }
-            ticking.set_pace(pace);
         }
         if let Some(on) = asked.hud {
             self.dev.hud_off = !on;
