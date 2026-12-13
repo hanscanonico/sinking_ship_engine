@@ -1,7 +1,8 @@
 //! `--shot PATH` (ADR 0058, dev only): a still drawn without a window, as `tools/looks.py` takes.
 
 use crate::args::Args;
-use crate::match_loop::{Between, MatchLoop, Shown};
+use crate::match_loop::{Between, Shown};
+use crate::match_start::{Hookup, MatchStart, Order};
 use crate::play::Play;
 use crate::{crash, sinking, spray, view};
 use glam::Vec3;
@@ -103,13 +104,20 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
 }
 
 fn step_to(play: &mut Play, args: &Args, ticks: i32) {
-    let seat = i32::try_from(args.seat.unwrap_or(0)).unwrap_or(i32::MAX);
-    let mut game = MatchLoop::begin(Arc::clone(&play.config), Arc::clone(&play.pool), seat)
-        .wait()
-        .unwrap_or_else(|why| crash::fatal(&format!("the match: {why}")));
-    if let Some(sinking) = &play.her.sinking {
-        game.sinking = Some(sinking.ticker());
-    }
+    let order = Order::Played {
+        config: Arc::clone(&play.config),
+        seat: i32::try_from(args.seat.unwrap_or(0)).unwrap_or(i32::MAX),
+        session: None,
+        recording: None,
+    };
+    let hookup = Hookup {
+        sinking: play.her.sinking.as_ref().map(sinking::SinkingView::ticker),
+        ..Hookup::default()
+    };
+    let mut game = MatchStart::begin(order, &play.pool, false)
+        .wait(hookup)
+        .unwrap_or_else(|why| crash::fatal(&format!("the match: {why}")))
+        .game;
     while game.now.tick < ticks && !game.done() {
         game.step();
     }

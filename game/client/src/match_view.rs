@@ -3,14 +3,14 @@
 use crate::applied;
 use crate::bindings::{self, KeyBindings, KeyInput};
 use crate::dressing::{waterline, Placed};
-use crate::match_loop::{self, MatchLoop, Shown, Ticking};
+use crate::match_loop::{self, Shown, Ticking};
+use crate::match_start::MatchStart;
 use crate::{sinking, view};
 use drawing::ghost_walk::GhostWalk;
 use drawing::view_cameras::ViewCameras;
 use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
 use shoal_app::{Input, KeyCode};
-use shoal_jobs::Task;
 use shoal_render::{Camera, DryBox};
 use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
@@ -27,9 +27,7 @@ pub struct Ghost {
 }
 
 pub struct MatchView {
-    pub making: Option<Task<MatchLoop>>,
-    /// Handed to the match once made.
-    pub recording: Option<Box<match_loop::Recording>>,
+    pub starting: Option<MatchStart>,
     pub ticking: Option<Ticking>,
     pub game: Option<Shown>,
     /// The tick her lamps were last lit for.
@@ -45,10 +43,6 @@ pub struct MatchView {
     pub alpha: f64,
     /// For the frame times at exit; 0 none yet.
     pub made_on: Arc<std::sync::atomic::AtomicU64>,
-    /// `--at` tick, `--seat`, and whether it stands still there.
-    pub replay_at: Option<(i32, i32, bool)>,
-    /// `--speed`.
-    pub speed: f64,
     kick: ViewKick,
     /// The tick `kick` last followed.
     kicked: i32,
@@ -57,10 +51,9 @@ pub struct MatchView {
 }
 
 impl MatchView {
-    pub fn new(replay_at: Option<(i32, i32, bool)>, speed: f64) -> Self {
+    pub fn new() -> Self {
         MatchView {
-            making: None,
-            recording: None,
+            starting: None,
             ticking: None,
             game: None,
             lit: -1,
@@ -71,8 +64,6 @@ impl MatchView {
             seen_from: None,
             alpha: 0.0,
             made_on: Arc::default(),
-            replay_at,
-            speed,
             kick: ViewKick::default(),
             kicked: -1,
             duck: view::EyeDuck::default(),
@@ -341,8 +332,7 @@ impl MatchView {
     }
 
     pub fn stop(&mut self) {
-        self.making = None;
-        self.recording = None;
+        self.starting = None;
         self.ticking = None;
         self.game = None;
         self.ghost = None;
