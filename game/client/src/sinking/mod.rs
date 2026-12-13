@@ -10,7 +10,7 @@ pub mod water;
 pub mod water_look;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::match_loop::{Between, Seen};
 use bodies::Bodies;
@@ -141,6 +141,11 @@ impl SinkingShow {
     pub fn piece_count(&self) -> usize {
         self.scene.plan().map_or(1, |plan| plan.pieces().max(1))
     }
+
+    /// ADR 0048.
+    pub fn track(&self) -> Option<&plan::Track> {
+        self.scene.plan().map(|plan| &plan.track)
+    }
 }
 
 pub struct SinkingView {
@@ -191,11 +196,6 @@ impl SinkingView {
             || self.berg.is_some()
             || self.gpu.uploading()
             || self.show.scene.water.waiting()
-    }
-
-    /// ADR 0048.
-    pub fn track(&self) -> Option<&plan::Track> {
-        self.show.scene.plan().map(|plan| &plan.track)
     }
 
     /// Once this holds, the client stops drawing the body it drew at load.
@@ -283,18 +283,6 @@ impl SinkingView {
 
     pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
         self.show.scene.lay_wakes(wakes);
-    }
-
-    pub fn matrix_along(&self, then: &Seen, now: &Seen, alpha: f64, x: f32) -> Mat4 {
-        self.show.matrix_along(then, now, alpha, x)
-    }
-
-    pub fn piece_along(&self, now: &Seen, x: f32) -> i32 {
-        self.show.piece_along(now, x)
-    }
-
-    pub fn piece_count(&self) -> usize {
-        self.show.piece_count()
     }
 }
 

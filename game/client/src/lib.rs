@@ -18,6 +18,7 @@ mod fitted;
 mod flow;
 #[cfg(feature = "dev")]
 mod gpu_lock;
+mod her_frame;
 mod her_lights;
 pub mod hud;
 mod kit;

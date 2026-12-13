@@ -1,6 +1,7 @@
 //! `--shot PATH` (ADR 0058, dev only): a still drawn without a window, as `tools/looks.py` takes.
 
 use crate::args::Args;
+use crate::her_frame::{self, Moment};
 use crate::match_loop::{Between, MatchLoop, Shown};
 use crate::play::Play;
 use crate::{crash, sinking, spray, view};
@@ -70,16 +71,10 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
             view.draws_body()
         );
     }
-    // A still's eye fill faded in whole.
-    let (mut items, mut her) = play.scene(None, drawing::eye_fill::FADE);
-    items.extend(drawn);
-    let mut lights = std::mem::take(&mut her.lights);
-    lights.extend(lit);
-    lights.extend(her.eye_fill);
-    log_counts(&play);
-    r.set_lights(&lights);
-    crate::her_lights::apply(&mut r, &her, &mut play.light);
-    play.hold_the_sea(&mut r);
+    let mut frame = play.her_frame(Moment::Still, None);
+    frame.items.extend(drawn);
+    play.her.worn.log_counts();
+    her_frame::apply(&mut r, &frame, &lit, &mut play.light);
     let seconds = play
         .view
         .game
@@ -94,7 +89,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     let mut overlay = crate::overlay::Overlay::new();
     let shown = play.view.game.as_ref();
     let finder = play.finder_seen();
-    let (w, h, px, stats) = r.capture_with(&items, &play.camera, &play.light, |target| {
+    let (w, h, px, stats) = r.capture_with(&frame.items, &play.camera, &play.light, |target| {
         overlay.draw(target, shown, finder.as_ref());
     });
     image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8)
@@ -142,21 +137,6 @@ fn place_eye(play: &mut Play, args: &Args) {
     }
     if let Some(named) = &args.room {
         play.camera = crate::dressing::room_camera(&play.config.ship, named, play.ship_matrix());
-    }
-}
-
-fn log_counts(play: &Play) {
-    if let Some(fittings) = &play.her.worn.fittings {
-        let (cells, off) = fittings.counts();
-        log::info!("fittings: {off} of {cells} cells of her rooms undrawn, far off");
-    }
-    if let Some(swinging) = &play.her.worn.swinging {
-        let (hung, near) = swinging.counts();
-        log::info!("swinging: {hung} things on hinges, {near} of them near enough to swing");
-    }
-    if let Some(lights) = &play.her.worn.lights {
-        let (hung, near) = lights.swung();
-        log::info!("swinging: {hung} lamps hanging, {near} of them near enough to swing");
     }
 }
 

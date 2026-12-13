@@ -10,7 +10,7 @@ use sim::sink_schedule::SinkSchedule;
 use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::ticks::Ticks;
 
-fn config(ship: &str, seed: u64, fast: bool) -> Arc<MatchConfig> {
+pub(crate) fn config(ship: &str, seed: u64, fast: bool) -> Arc<MatchConfig> {
     let mut args = vec![
         format!("--ship={ship}"),
         format!("--seed={seed}"),
@@ -26,14 +26,14 @@ fn config(ship: &str, seed: u64, fast: bool) -> Arc<MatchConfig> {
         .unwrap_or_else(|| panic!("no match: {}", problems.join("; ")))
 }
 
-fn first_tick(schedule: &SinkSchedule, kind: EventKind) -> i32 {
+pub(crate) fn first_tick(schedule: &SinkSchedule, kind: EventKind) -> i32 {
     (schedule.hit_tick().max(0)..=schedule.end_tick())
         .find(|&tick| schedule.events_at(tick).iter().any(|e| e.kind == kind))
         .unwrap_or(-1)
 }
 
 /// Her pose, no seat aboard.
-fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
+pub(crate) fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
     let mut snapshot = Snapshot::new();
     snapshot.insert("tick".into(), SnapValue::Int(tick));
     snapshot.insert("seats".into(), SnapValue::Records(Arc::new(Vec::new())));

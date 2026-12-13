@@ -291,16 +291,26 @@ pub(crate) mod tests {
         deck: Vec<drawing::deck_light_places::Light>,
     }
 
-    /// Her lamps' globes 10, 11, 12 by power, other parts 9; her shell 30, 31.
     fn her(name: &str) -> Her {
         let config = bots::config(name, 1, 4);
         let deck = drawing::deck_light_places::all(&config.ship, config.rules.railing_height);
         let on_deck = drawing::axes::point(deck[deck.len() / 2].glass) + Vec3::new(0.5, 0.0, 0.5);
         let layout = Arc::clone(&config.ship);
+        Her {
+            lights: lights_of(&config),
+            layout,
+            on_deck,
+            deck,
+        }
+    }
+
+    /// Her lamps' globes 10, 11, 12 by power, other parts 9; her shell 30, 31.
+    pub(crate) fn lights_of(config: &sim::match_config::MatchConfig) -> HerLights {
+        let layout = &config.ship;
         let kit = crate::kit::ModelKit::read(&crate::kit::models_dir()).expect("the models");
         let gathered =
-            crate::fitted::gather_ship(&layout, &kit, None, drawing::ship_fittings::in_turn);
-        let planned = Planned::of(&layout, gathered.panes);
+            crate::fitted::gather_ship(layout, &kit, None, drawing::ship_fittings::in_turn);
+        let planned = Planned::of(layout, gathered.panes);
         let pendants = lamp_hang::pendants(planned.lamps.planned(), &[]);
         let items = (0..pendants.len())
             .map(|index| {
@@ -311,19 +321,12 @@ pub(crate) mod tests {
             .collect();
         let hanging = Hanging::new(pendants, items);
         let deck = DeckLamps::new(
-            &layout,
+            layout,
             config.rules.railing_height,
             DeckLooks::placeholder(),
         );
         let ports = Ports::new([at(30), at(31)], vec![(at(32), Vec3::ONE)]);
-        let lights = HerLights::new(planned, hanging, Panes::placeholder(), deck, ports, &layout);
-        let placed = drawing::deck_light_places::all(&layout, config.rules.railing_height);
-        Her {
-            layout,
-            lights,
-            on_deck,
-            deck: placed,
-        }
+        HerLights::new(planned, hanging, Panes::placeholder(), deck, ports, layout)
     }
 
     fn resting_ship(layout: &ShipLayout) -> Mat4 {
