@@ -1,0 +1,14 @@
+# The epic trailer's shots: NAME, the replay's moment it opens at (paused), its frames a second
+# (75 played at 30 is slow motion: a replay keeps its own pace), and its script, which starts a
+# second after AT (shoot.sh's `wait 1; key space`); in a replay, time it by `wait`, never `at`.
+# Each line is filmed by shoot.sh from titanic_16.replay (16 bots, seed 1292866393, dusk).
+open     0:16   30  fov 55; camera 160 6 -70 40 12 0; rec open; glide 7 110 10 -45 0 14 0; wait 7; rec off; quit
+break    9:50   30  fov 60; camera 0 18 120 -10 6 0; wait 3; rec break; glide 22 -30 22 95 -20 6 0; wait 22; rec off; quit
+poop     10:33  30  fov 60; track 7 7 3; wait 1; rec poop; wait 7; rec off; quit
+brawl    14:13  30  fov 60; track 7 -8 1; wait 3; rec brawl; wait 7; rec off; quit
+rising   14:55  30  fov 60; wait 2; near 3 22; rec rising; wait 7; rec off; quit
+flying   15:19  75  fov 60; track 0 6 3; wait 3; rec flying; wait 6; rec off; quit
+sliding  15:22  30  fov 60; wait 3; near 7 22; rec sliding; wait 7; rec off; quit
+edge     16:02  75  fov 60; track 3 -7 1.2; wait 3; rec edge; wait 6; rec off; quit
+swallow  16:03  30  fov 60; track 5 -8 1; wait 3; rec swallow; wait 10; rec off; quit
+last     16:19  30  fov 55; wait 1; near 0 12; rec last; wait 7; rec off; quit
