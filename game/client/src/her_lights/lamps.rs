@@ -107,6 +107,7 @@ impl Lamps {
                 radius: lamp.radius,
                 shadow,
                 layers: LAYER_INSIDE,
+                bounces: true,
             });
             if lamp.has_down && self.lamps.down_on(index) {
                 lights.push(LocalLight {
@@ -123,6 +124,7 @@ impl Lamps {
                     radius: lamp.radius,
                     shadow,
                     layers: LAYER_INSIDE,
+                    bounces: true,
                 });
             }
         }

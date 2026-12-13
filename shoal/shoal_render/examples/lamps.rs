@@ -165,6 +165,7 @@ fn main() {
                 version: 0,
             }),
             layers: LAYER_INSIDE,
+            bounces: true,
         });
         items.push(DrawItem::new(globe, glow, Mat4::from_translation(pos)));
     }

@@ -427,6 +427,8 @@ pub struct Renderer {
     pub exposure: Exposure,
     /// Read every frame: TAA by default, FXAA the fallback.
     pub antialias: Antialias,
+    /// A recorded run's seconds a frame: its exposure adapts over them, not metered afresh each.
+    pub fixed_frame: Option<f32>,
     /// Read every frame: a buffer shown in the frame's place.
     pub debug_view: DebugView,
     debug_gpu: Option<debug_view::DebugGpu>,
@@ -674,6 +676,7 @@ impl Renderer {
             probe_sh,
             exposure: Exposure::default(),
             antialias: Antialias::default(),
+            fixed_frame: None,
             debug_view: DebugView::Off,
             debug_gpu: None,
             volumetrics: true,

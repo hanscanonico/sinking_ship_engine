@@ -6,6 +6,8 @@ use sim::sinking::ship_power::Power;
 /// Lumens at its fullest; RANGE in metres.
 pub const LUMENS: f32 = 200.0;
 pub const RANGE: f32 = 6.5;
+/// Metres it lights evenly: a bulb's 0.5 made a jamb passing the eye flare 9 times a doorway.
+pub const RADIUS: f32 = 1.5;
 
 /// Her emergency power's dim red lamps still light the room some.
 pub(crate) const EMERGENCY_SHARE: f32 = 0.5;

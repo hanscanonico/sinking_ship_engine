@@ -272,6 +272,7 @@ impl<G: Game> App<G> {
             .join()
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
         renderer.set_vsync(self.config.vsync);
+        renderer.fixed_frame = self.config.fixed_frame.map(|s| s as f32);
         if let Some(window) = &self.window {
             let size = window.inner_size();
             renderer.resize(size.width, size.height);

@@ -157,7 +157,7 @@ pub enum WatchedFrom {
     Results,
 }
 
-/// The match asked for, then shown, as one value (ADR 0142): its kind says what it may do.
+/// The match asked for, then shown, as one value (ADR 0144): its kind says what it may do.
 #[derive(Clone, Debug)]
 enum OnMatch {
     /// From the menu or `--play`; a seat of -1 watches.

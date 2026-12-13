@@ -618,6 +618,7 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
                 radius: 0.3,
                 shadow: None,
                 layers: LAYER_INSIDE,
+                bounces: true,
             },
             LocalLight {
                 id: crate::her_lights::ids::fire(fire.fire, true),
@@ -630,6 +631,7 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
                 radius: 0.2,
                 shadow: None,
                 layers: LAYER_INSIDE,
+                bounces: true,
             },
         ]
     })

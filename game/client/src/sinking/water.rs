@@ -316,6 +316,7 @@ impl SinkingWater {
             radius: 0.5,
             shadow: None,
             layers: LAYER_INSIDE,
+            bounces: true,
         })
     }
 }

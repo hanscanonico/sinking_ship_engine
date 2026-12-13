@@ -58,6 +58,8 @@ pub struct LocalLight {
     pub shadow: Option<LightShadow>,
     /// `LAYER_*` bits it lights (a ship's lamp: `LAYER_INSIDE`).
     pub layers: u32,
+    /// Into the bounce of the room it stands in (ADR 0045); not one carried with the eye.
+    pub bounces: bool,
 }
 
 /// Candela of an isotropic source of `lumens` (a bare bulb; also HDRP's spot convention).

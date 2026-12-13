@@ -400,6 +400,7 @@ mod tests {
             radius: 0.1,
             shadow: None,
             layers: LAYER_INSIDE,
+            bounces: true,
         };
         let lit = |moment| HerFrame {
             items: Vec::new(),

@@ -1,6 +1,6 @@
 # 0120 — Online play in the client: one session across the screens, the server's match stepped as ours
 
-Status: accepted (2026-12-12); amended 2026-12-12 twice; revised by 0142 (item 5: its rules asked of `Kind`)
+Status: accepted (2026-12-12); amended 2026-12-12 twice; revised by 0144 (item 5: its rules asked of `Kind`)
 
 ## Context
 

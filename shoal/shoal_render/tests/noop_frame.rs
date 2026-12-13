@@ -118,6 +118,7 @@ fn a_frame_is_recorded_against_every_layout() {
         radius: 0.05,
         shadow: None,
         layers: LAYER_OPEN_AIR,
+        bounces: true,
     }]);
     let cam = Camera {
         position: Vec3::new(0.0, 3.0, 0.0),
@@ -268,6 +269,7 @@ fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
                 version: 0,
             }),
             layers: LAYER_OPEN_AIR,
+            bounces: true,
         }]);
         r.set_room_probe(Some(RoomProbe {
             capture: Vec3::new(0.0, 1.6, -6.0),
@@ -579,6 +581,7 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
                 version: 0,
             }),
             layers: LAYER_INSIDE,
+            bounces: true,
         })
         .collect();
     let light = Lighting::from_sun_elevation(35.0, 60.0);
