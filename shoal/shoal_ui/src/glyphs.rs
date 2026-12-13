@@ -1,5 +1,4 @@
-//! Glyph rasterization into the atlas, with the CPU-made variants text effects need:
-//! blurred (soft shadows) and dilated (outlines).
+//! Glyphs rasterized into the atlas, blurred (soft shadows) or dilated (outlines) on the CPU.
 
 use std::collections::HashMap;
 
@@ -11,13 +10,13 @@ use crate::font::{FontId, Fonts};
 /// Horizontal sub-pixel positions a glyph is rasterized at.
 pub const SUBPIXEL_STEPS: u8 = 4;
 
-/// What is done to a glyph's coverage after rasterizing it. Radii in 1/4 physical pixels.
+/// Radii in 1/4 physical pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Effect {
     None,
-    /// A Gaussian blur of CSS's blur radius (σ = radius / 2).
+    /// CSS's blur radius (σ = radius / 2).
     Blur(u16),
-    /// Grown by this distance, anti-aliased: an outline drawn under the glyph.
+    /// An outline drawn under the glyph.
     Dilate(u16),
 }
 
@@ -48,11 +47,10 @@ pub struct GlyphKey {
     pub effect: Effect,
 }
 
-/// A rasterized glyph: its slot in the atlas, and where its top-left corner sits relative to
-/// the pen (whole physical pixels; x from the pen's whole pixel, y from the baseline).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CachedGlyph {
     pub slot: Option<Slot>,
+    /// Top-left in whole physical pixels: x from the pen's whole pixel, y from the baseline.
     pub offset: (i32, i32),
 }
 
@@ -77,7 +75,7 @@ impl GlyphCache {
         self.map.is_empty()
     }
 
-    /// The glyph in the atlas, rasterized now if it was not; `None` when the atlas is full.
+    /// Rasterized now if it was not; `None` when the atlas is full.
     pub fn get(&mut self, fonts: &Fonts, key: GlyphKey) -> Option<CachedGlyph> {
         if let Some(c) = self.map.get(&key) {
             if let Some(s) = c.slot {
@@ -104,7 +102,7 @@ impl GlyphCache {
     }
 }
 
-/// Rasterize a glyph with its effect: (width, height, offset, coverage).
+/// (width, height, offset, coverage).
 pub fn rasterize(fonts: &Fonts, key: &GlyphKey) -> (u32, u32, (i32, i32), Vec<u8>) {
     let face = fonts.face(key.font);
     let size = key.size as f32 / 16.0;
@@ -163,7 +161,6 @@ fn padded(src: &[f32], w: usize, h: usize, pad: usize) -> (usize, usize, Vec<f32
     (pw, ph, out)
 }
 
-/// Separable Gaussian blur.
 pub fn gaussian(src: &[f32], w: usize, h: usize, sigma: f32) -> Vec<f32> {
     if sigma <= 0.0 {
         return src.to_vec();
@@ -195,8 +192,7 @@ pub fn gaussian(src: &[f32], w: usize, h: usize, sigma: f32) -> Vec<f32> {
     pass(&tmp, false)
 }
 
-/// Grow the shape by `r` pixels: each pixel takes the strongest coverage within `r`, fading
-/// over the last pixel so the new edge stays anti-aliased.
+/// Fades over the last pixel so the new edge stays anti-aliased.
 pub fn dilate(src: &[f32], w: usize, h: usize, r: f32) -> Vec<f32> {
     let ri = r.ceil() as i32 + 1;
     let mut out = vec![0f32; w * h];

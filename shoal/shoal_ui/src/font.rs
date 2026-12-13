@@ -1,12 +1,11 @@
-//! Fonts: TrueType/OpenType faces (variable ones pinned to a weight), their metrics and
-//! pair kerning from GPOS (falling back to the old `kern` table).
+//! TrueType/OpenType faces, their metrics and GPOS pair kerning (else the old `kern` table).
 
 use std::collections::HashMap;
 use std::path::Path;
 
 use ab_glyph::{Font as _, FontVec, GlyphId, VariableFont};
 
-/// A font registered with [`Fonts`]: one face at one weight.
+/// One face at one weight.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FontId(pub u16);
 
@@ -27,18 +26,16 @@ impl std::fmt::Display for FontError {
 
 impl std::error::Error for FontError {}
 
-/// Vertical metrics at a size, in the same unit as the size (logical pixels).
+/// In the size's unit (logical pixels).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LineMetrics {
-    /// Baseline to the top of the tallest glyphs (positive).
     pub ascent: f32,
-    /// Baseline to the bottom of the lowest descenders (negative).
+    /// Negative.
     pub descent: f32,
     pub line_gap: f32,
 }
 
 impl LineMetrics {
-    /// The distance between two baselines at a line height of 1.
     pub fn line_height(&self) -> f32 {
         self.ascent - self.descent + self.line_gap
     }
@@ -54,7 +51,6 @@ pub(crate) struct Face {
 }
 
 impl Face {
-    /// Kerning between two glyphs in font units.
     fn kern_units(&mut self, a: GlyphId, b: GlyphId) -> f32 {
         if let Some(&k) = self.kern_cache.get(&(a.0, b.0)) {
             return k;
@@ -81,13 +77,12 @@ impl Face {
         a
     }
 
-    /// The ab_glyph scale that makes the em `size` pixels (ab_glyph scales by ascent - descent).
+    /// The em `size` pixels: ab_glyph scales by ascent - descent.
     pub(crate) fn px_scale(&self, size: f32) -> ab_glyph::PxScale {
         ab_glyph::PxScale::from(size * self.font.height_unscaled() / self.units_per_em)
     }
 }
 
-/// Every font the UI can draw with.
 #[derive(Default)]
 pub struct Fonts {
     pub(crate) faces: Vec<Face>,
@@ -98,8 +93,7 @@ impl Fonts {
         Self::default()
     }
 
-    /// Register a font from its bytes. `weight` pins a variable font's `wght` axis
-    /// (400 regular, 700 bold); it is ignored by a font without one.
+    /// `weight` pins a variable font's `wght` axis (400 regular, 700 bold).
     pub fn add(&mut self, bytes: Vec<u8>, weight: Option<f32>) -> Result<FontId, FontError> {
         let mut font =
             FontVec::try_from_vec(bytes).map_err(|e| FontError::Invalid(e.to_string()))?;
@@ -135,7 +129,6 @@ impl Fonts {
         Ok(FontId(self.faces.len() as u16 - 1))
     }
 
-    /// Register a font file (see [`Fonts::add`]).
     pub fn load(
         &mut self,
         path: impl AsRef<Path>,
@@ -158,7 +151,6 @@ impl Fonts {
         self.faces.is_empty()
     }
 
-    /// The font's full name from its `name` table.
     pub fn name(&self, id: FontId) -> &str {
         &self.faces[id.0 as usize].name
     }
@@ -181,21 +173,19 @@ impl Fonts {
         self.face(id).font.glyph_id(c).0
     }
 
-    /// The horizontal advance of a glyph at `size`.
     pub fn advance(&mut self, id: FontId, glyph: u16, size: f32) -> f32 {
         let f = &mut self.faces[id.0 as usize];
         f.advance_units(GlyphId(glyph)) * size / f.units_per_em
     }
 
-    /// The pair kerning between two glyphs at `size` (negative pulls them together).
+    /// Negative pulls the pair together.
     pub fn kern(&mut self, id: FontId, a: u16, b: u16, size: f32) -> f32 {
         let f = &mut self.faces[id.0 as usize];
         f.kern_units(GlyphId(a), GlyphId(b)) * size / f.units_per_em
     }
 }
 
-/// The x-advance adjustment of the first glyph of a pair, from GPOS `kern` lookups
-/// (pair adjustment, formats 1 and 2). Device and variation tables are ignored.
+/// Pair adjustment formats 1 and 2 only; device and variation tables ignored.
 fn gpos_pair_kern(face: &ttf_parser::Face, a: u16, b: u16) -> Option<i16> {
     use ttf_parser::gpos::{PairAdjustment, PositioningSubtable};
     let gpos = face.tables().gpos?;

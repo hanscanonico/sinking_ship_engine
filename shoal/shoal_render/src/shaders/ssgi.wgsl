@@ -1,22 +1,17 @@
-// Screen-space global illumination at half size (ADR 0036): a few cosine rays a pixel marched
-// from the pyramid's mip 1, read from the history at the cone's mip. Writes the mean met (rgb,
-// pre-exposed by this frame) and the share that met something (a); the lit pass takes the rest.
+// SSGI at half size (ADR 0036): mean met in rgb, the share that met something in a.
 
 #import common
 #import screen
 #import screen_pass
 
-// The tangent of the half angle of the cone one ray stands for.
+// Tangent of the cone's half angle.
 const GI_CONE: f32 = 0.5;
-// How far off its face a ray sets out, metres, and that much more a metre away.
+// Metres.
 const GI_LIFT: f32 = 0.02;
 const GI_LIFT_PER_M: f32 = 0.004;
-// The brightest a ray may bring back, pre-exposed (1 is about white): a lamp's glass, a speck
-// hundreds of times that which few rays meet, blotched what stood round it; its light on them
-// is the lamp's own (`local_light_radiance`).
+// Else a lamp's glass blotches what stands round it; their lamp light is direct anyway.
 const GI_BRIGHTEST: f32 = 4.0;
 
-// A direction about `n`, cosine-distributed, from two numbers in 0..1.
 fn cosine_dir(n: vec3<f32>, xi: vec2<f32>) -> vec3<f32> {
     // Duff et al.'s basis about n, without a branch but on the sign.
     let s = select(-1.0, 1.0, n.z >= 0.0);

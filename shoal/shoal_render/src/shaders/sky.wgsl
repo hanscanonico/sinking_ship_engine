@@ -24,8 +24,7 @@ fn fs(i: SkyOut) -> @location(0) vec4<f32> {
     if (dir.y > -0.01) {
         col += sun_disk(dir) + moon_disk(dir) + night_stars(dir, cloud_pixel());
     }
-    // The clouds in front of the sky, its sun, moon and stars: as the air step walked them for
-    // the screen; a room probe's faces, which that view is not of, see the flat layer.
+    // The air step walked the clouds for the screen only: a probe's faces see the flat layer.
     let uv = i.ndc * vec2<f32>(0.5, -0.5) + 0.5;
     var clouds: vec4<f32>;
     if (capturing()) {

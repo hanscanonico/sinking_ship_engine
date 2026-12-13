@@ -1,5 +1,4 @@
-// What a window shows before its renderer is made (ADR 0091): a picture, drawn over the
-// window's colour through a viewport of the picture's own place.
+// What a window shows before its renderer is made (ADR 0091).
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;

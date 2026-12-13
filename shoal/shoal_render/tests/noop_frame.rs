@@ -1,17 +1,13 @@
-//! The renderer made and a frame recorded on wgpu's noop backend: no GPU is opened and nothing
-//! is drawn, but wgpu checks every bind group, pipeline and pass against its layouts as it would
-//! on a GPU, so a binding the shaders and the layouts disagree on fails here, on the CPU.
+//! Frames recorded on wgpu's noop backend: a binding the layouts disagree on fails on the CPU.
 
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::*;
 
-/// A context on the noop backend, with the limits and features the real device asks for.
 fn noop_context() -> GpuContext {
     noop_context_with(false)
 }
 
-/// A context on the noop backend; with `timestamps`, given the GPU timing's features too (as
-/// `SHOAL_PROFILE=gpu` asks of a GPU, ADR 0050).
+/// `timestamps`: the GPU timing's features too (ADR 0050).
 fn noop_context_with(timestamps: bool) -> GpuContext {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
@@ -47,7 +43,6 @@ fn noop_context_with(timestamps: bool) -> GpuContext {
     }
 }
 
-/// The pool the renderer works on: the machine's threads, as a game's frame pool.
 fn frame_pool() -> std::sync::Arc<JobPool> {
     shoal_render::pool_per_core()
 }
@@ -69,7 +64,7 @@ fn a_frame_is_recorded_against_every_layout() {
         surface: Surface::Window(Window::default()),
         ..Default::default()
     });
-    // Plate, written again after it was made; a block given with no extension is dropped.
+    // A block given with no extension is dropped.
     let mut hull_desc = MaterialDesc {
         plating: Some(Plating {
             strake: 1.8,
@@ -144,9 +139,7 @@ fn a_frame_is_recorded_against_every_layout() {
     }
 }
 
-/// The scene drawn at a share of the window's size and brought up to it (ADR 0063): the frames
-/// and the captures are the window's size whatever the scale, with TAA, FXAA and none, across a
-/// resize, and back at 1 the scene is the window's own again.
+/// ADR 0063: with TAA, FXAA and none, across a resize, and back at scale 1.
 #[test]
 fn a_scene_drawn_smaller_is_shown_at_the_windows_size() {
     let config = RendererConfig {
@@ -185,8 +178,7 @@ fn a_scene_drawn_smaller_is_shown_at_the_windows_size() {
     r.capture(&items, &cam, &light);
 }
 
-/// A scene drawn at a share of an odd window's size makes nothing again frame to frame: its
-/// targets and the frame's group are made once for a size and a scale, whatever the rounding.
+/// Whatever the rounding of an odd size.
 #[test]
 fn a_scaled_scene_is_not_made_again_every_frame() {
     let mut r = Renderer::new(noop_context(), 1601, 899, frame_pool());
@@ -213,9 +205,7 @@ fn a_scaled_scene_is_not_made_again_every_frame() {
     }
 }
 
-/// The Low preset's switches (ADR 0063): the fog without its volume, water without the screen's
-/// reflections, bloom at 0 without its passes; a frame of each is recorded against its layouts,
-/// and turned on again the next frame is as before.
+/// The Low preset's switches (ADR 0063): fog volume, water's screen reflections, bloom.
 #[test]
 fn the_dear_parts_switch_off_and_on() {
     let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
@@ -242,9 +232,7 @@ fn the_dear_parts_switch_off_and_on() {
     }
 }
 
-/// The GPU timed (ADR 0050): every timestamp write is checked by wgpu over frames with every
-/// pass, the runs cut finely so passes split (the noop stamps read 0). A device without the
-/// features times nothing and draws the same.
+/// ADR 0050; the runs cut finely so passes split (the noop stamps read 0).
 #[test]
 fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
     for timestamps in [true, false] {
@@ -322,8 +310,7 @@ fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
     }
 }
 
-/// Levels made off the renderer (ADR 0085) are the levels it makes itself; levels made otherwise
-/// than it makes them are made again as they are added.
+/// ADR 0085; levels made otherwise than the renderer makes them are made again.
 #[test]
 fn levels_made_beforehand_are_the_renderers_own() {
     let mut r = Renderer::new(noop_context(), 160, 90, frame_pool());
@@ -352,8 +339,7 @@ fn levels_made_beforehand_are_the_renderers_own() {
     let whole = r.add_mesh_parts_made(&ball.vertices, &parts[..1], &wrong);
     assert_eq!(r.mesh_levels(whole[0], false), r.mesh_levels(own[0], false));
 
-    // A mesh of its own, its borders free: its levels made beforehand are the renderer's too,
-    // and a part's (its borders kept) are made again for it.
+    // A mesh of its own: free-border levels match; a part's (borders kept) are made again.
     let patch = &ball.indices[..96];
     let own = r.add_mesh_slices(&ball.vertices, patch);
     let free = shoal_render::MeshLevels::of_one(&ball.vertices, patch, r.lod_making());
@@ -367,8 +353,7 @@ fn levels_made_beforehand_are_the_renderers_own() {
     }
 }
 
-/// Meshes in the pool (ADR 0047) drawn, rewritten and freed, every frame drawn as multi-draws and
-/// one by one: wgpu checks each draw's buffers, ranges and arguments against what is bound.
+/// ADR 0047; wgpu checks each draw's buffers, ranges and arguments against what is bound.
 #[test]
 fn pooled_meshes_are_drawn_rewritten_and_freed() {
     let mut r = Renderer::new(noop_context(), 160, 90, frame_pool());
@@ -414,8 +399,7 @@ fn pooled_meshes_are_drawn_rewritten_and_freed() {
         item(stretch[2], pane, 3.0),
     ];
     draw(&mut r, &items);
-    // A pooled mesh rewritten takes buffers of its own; one freed leaves its place to the next;
-    // an empty one filled; a part freed while its fellows draw on.
+    // Rewritten, freed, refilled, and a part freed while its fellows draw on.
     r.update_mesh(b, &ball);
     r.remove_mesh(a);
     let c = r.add_mesh(&cube);
@@ -432,9 +416,7 @@ fn pooled_meshes_are_drawn_rewritten_and_freed() {
     draw(&mut r, &[item(d, paint, 0.0)]);
 }
 
-/// Levels of detail (ADR 0051): far items are drawn coarser by the camera and the cascades, the
-/// same either as multi-draws or one by one; with the choice off every pass draws LOD0, and the
-/// camera exactly what it drew without levels at all.
+/// ADR 0051; with the choice off every pass draws LOD0, the camera as without levels.
 #[test]
 fn far_items_are_drawn_at_coarser_levels() {
     let ball = MeshData::sphere(0.5, 32, 64);
@@ -501,9 +483,7 @@ fn far_items_are_drawn_at_coarser_levels() {
     assert!(shadows(&chosen) < shadows(&held));
 }
 
-/// A crowded match's frame on the CPU, wgpu's checks included: ~41,000 items rocking, 200 lamps,
-/// the eye walking. Run in release with `--ignored --nocapture`; `SHOAL_PROFILE=1` adds phases
-/// (ADR 0040), `SHOAL_BENCH_WAYS=all` the batches one by one and unpooled (ADR 0047).
+/// Run in release with `--ignored --nocapture`; `SHOAL_BENCH_WAYS=all` adds the other ways.
 #[test]
 #[ignore = "a benchmark"]
 fn a_crowded_frame_is_timed() {
@@ -514,8 +494,7 @@ fn a_crowded_frame_is_timed() {
     }
 }
 
-/// The crowded frame timed with its meshes in the pool or not, its batches as multi-draws or
-/// not, in parallel and (with `serial`) on one thread.
+/// With `serial`, timed on one thread too.
 fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     // `SHOAL_PROFILE` and the rest as a developer's build reads them (ADR 0063).
     let config = RendererConfig::from_env();
@@ -606,11 +585,10 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     let frames = 240;
     let mut items = Vec::with_capacity(her.len());
     let mut frame = |r: &mut Renderer, k: usize| {
-        // She rocks: every item moves a little every frame, as on a ship at sea.
+        // She rocks: every item moves a little every frame.
         let ship = Mat4::from_rotation_z(0.02 * (k as f32 * 0.05).sin());
         items.clear();
-        // Every eighth frame a cell of her rooms goes undrawn, far off (as `far.rs` leaves
-        // them): the list is not last frame's, and its batch order is sorted afresh.
+        // Every eighth frame a cell goes undrawn: a new list, its batches sorted afresh.
         let shown = if k.is_multiple_of(8) {
             her.len() - 120
         } else {
@@ -627,10 +605,8 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
         let x = -100.0 + (k % 120) as f32 * 1.6;
         let cam = Camera::look_at(Vec3::new(x, 4.6, 0.0), Vec3::new(x + 10.0, 3.0, 3.0));
         let (stats, cpu, wall) = r.bench_frame(&items, &cam, &light);
-        // The noop backend's staging memory is a fresh zeroed allocation, where D3D12 hands
-        // out placed memory: the frame and its batching are given without it.
+        // Staging apart: noop's is fresh zeroed memory, where D3D12 hands out placed memory.
         let staged = r.timings().staged_in.as_secs_f64() * 1e3;
-        // Each phase of the batching on its own, the staging apart from "staged".
         let mut phases = Vec::new();
         let mut from = 0.0;
         for &(name, at) in &r.timings().prepare_marks {
@@ -638,8 +614,7 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
             phases.push((name, if name == "staged" { ms - staged } else { ms }));
             from = at;
         }
-        // The passes recorded (the encoders finished), and the submission (wgpu's checks of
-        // the command buffers' resources; on noop nothing waits for a GPU).
+        // Submission is wgpu's checks of the command buffers; on noop nothing waits for a GPU.
         let prepared = r.timings().prepared_in.as_secs_f64() * 1e3;
         let cpu = cpu.as_secs_f64() * 1e3;
         let recorded = cpu - prepared;
@@ -652,9 +627,7 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
             (recorded, submitted, r.timings().recorded_draws),
         )
     };
-    // `SHOAL_BENCH_TICK=ms`: a match's tick beside the frames, as in the game, all its bots'
-    // threads busy so many ms every 33 ms; `SHOAL_BENCH_TICK_PRIORITY=background` lowers them
-    // as the game does (ADR 0044).
+    // `SHOAL_BENCH_TICK=ms`: a match's tick beside, busy that long every 33 ms (ADR 0044).
     let _tick = std::env::var("SHOAL_BENCH_TICK")
         .ok()
         .and_then(|ms| ms.parse::<f64>().ok())
@@ -733,9 +706,7 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     }
 }
 
-/// A match's tick emulated beside the bench's frames: a pool of all threads but two (the
-/// game's bots' pool), every one of them busy for so many ms every 33 ms, on a thread of its
-/// own (the match's), until dropped.
+/// A match's tick: all threads but two busy so many ms every 33 ms, until dropped.
 struct TickLoad {
     stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
@@ -795,8 +766,7 @@ impl Drop for TickLoad {
     }
 }
 
-/// A resize remakes every target and the bind groups over them: frames after it record at the
-/// new size against every layout; a size of zero (a minimised window) is ignored.
+/// A size of zero (a minimised window) is ignored.
 #[test]
 fn a_resized_renderer_records_at_its_new_size() {
     let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
@@ -823,8 +793,6 @@ fn a_resized_renderer_records_at_its_new_size() {
     }
 }
 
-/// A device lost is kept as the renderer's failure, to end the run cleanly, not met later as a
-/// panic.
 #[test]
 fn a_lost_device_is_a_failure_not_a_panic() {
     let r = Renderer::new(noop_context(), 64, 64, frame_pool());
@@ -835,7 +803,6 @@ fn a_lost_device_is_a_failure_not_a_panic() {
     assert!(why.contains("lost"), "{why}");
 }
 
-/// What is given past the GPU's tables is counted in the frame's stats, not lost unseen.
 #[test]
 fn what_the_tables_cannot_hold_is_counted() {
     let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
@@ -869,9 +836,7 @@ fn what_the_tables_cannot_hold_is_counted() {
     assert_eq!(stats.dropped, Dropped::default());
 }
 
-/// A handle kept after its mesh or texture was removed is stale (ADR 0063): with its slot taken
-/// again it names nothing, removing by it frees nothing, and drawing with it is skipped and
-/// counted in the frame's stats (a panic in a debug build).
+/// ADR 0063: drawing with a stale handle is skipped and counted (a panic in a debug build).
 #[test]
 fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
     let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
@@ -922,9 +887,7 @@ fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
     }
 }
 
-/// A renderer made with a material extension (ADR 0066): a plated material carrying a block is
-/// drawn with it, its block written again, taken away and given back; one with none binds the
-/// renderer's zeros, and a block longer than the extension's is cut.
+/// ADR 0066; one with no block binds the renderer's zeros, a block too long is cut.
 #[test]
 fn a_material_extension_is_drawn_with_its_blocks() {
     let config = RendererConfig {
@@ -985,9 +948,6 @@ fn a_material_extension_is_drawn_with_its_blocks() {
     }
 }
 
-/// A material with baked wear (`Wear`) is drawn with its picture, on a mesh with second UVs and
-/// one without; its values are written again, its picture taken away, given back and changed
-/// for another. The pictures removed, the renderer's own three textures are what is left.
 #[test]
 fn a_worn_material_is_drawn_with_its_picture() {
     let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());

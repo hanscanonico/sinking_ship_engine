@@ -1,15 +1,13 @@
-// Automatic exposure: a histogram of log2 luminance over the (pre-exposed) HDR target, then
-// one workgroup averages the middle of it, aims at middle grey and adapts the stored EV100.
+// Automatic exposure: a log2 luminance histogram of the pre-exposed HDR target, aimed at grey.
 
 struct MeterParams {
-    a: vec4<f32>,   // x = min log2 luminance, y = log2 range, z = dt (s), w = snap (1 = adapt at once)
+    a: vec4<f32>,   // x min log2 luminance, y log2 range, z dt (s), w snap (1 = adapt at once)
     b: vec4<f32>,   // x = min EV100, y = max EV100, z = compensation (EV), w = speed up (1/s)
-    c: vec4<f32>,   // x = speed down (1/s), y = low percentile, z = high percentile, w = centre weight
-    d: vec4<f32>,   // x = the highlights' share of the frame (0 = not held), y = stops over grey they are held to, z = the most stopped down for them
+    c: vec4<f32>,   // x speed down (1/s), y low percentile, z high percentile, w centre weight
+    d: vec4<f32>,   // x highlights' share (0 off), y their stops over grey, z most stopped down
 };
 
-// How many times a pixel counts: 1 at the frame's corners, 1 + the centre weight in its middle,
-// falling off over an ellipse the frame's shape (exposure.rs's `centre_weight`).
+// 1 at the corners, 1 + the centre weight in the middle (exposure.rs's `centre_weight`).
 fn centre_weight(uv: vec2<f32>) -> u32 {
     let d = (uv - 0.5) * 2.0;
     let fall = clamp(1.0 - dot(d, d) * 0.5, 0.0, 1.0);
@@ -47,8 +45,7 @@ fn build(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocatio
 
 var<workgroup> counts: array<u32, 256>;
 
-// The log2 luminance a share of the counted pixels lies under: the place within the bin the
-// share falls in, by how far into its count (exposure.rs's `under_share`).
+// The log2 luminance a share of the counted pixels lies under (exposure.rs's `under_share`).
 fn under_share(total: f32, share: f32) -> f32 {
     let at = total * share;
     var seen = 0.0;
@@ -80,7 +77,6 @@ fn average(@builtin(local_invocation_index) li: u32) {
         var weight = 0.0;
         for (var i = 1u; i < 256u; i = i + 1u) {
             let n = f32(counts[i]);
-            // The part of this bin inside [lo, hi].
             let take = max(0.0, min(seen + n, hi) - max(seen, lo));
             seen += n;
             if (take > 0.0) {
@@ -91,9 +87,7 @@ fn average(@builtin(local_invocation_index) li: u32) {
         }
         if (weight > 0.0) {
             let avg_log = sum / weight;
-            // EV100 that puts the average at middle grey (K = 12.5); stopped down, by so much
-            // at most, toward the one that puts the highlights their stops over it
-            // (exposure.rs's `aimed_ev`).
+            // Middle grey at K = 12.5, stopped down for the highlights (exposure.rs's `aimed_ev`).
             var aim = avg_log + log2(100.0 / 12.5) - mp.b.z;
             if (mp.d.x > 0.0) {
                 let held = under_share(total, mp.d.x) + log2(100.0 / 12.5) - mp.d.y;

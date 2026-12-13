@@ -1,61 +1,54 @@
-// The day in her rooms through their openings, and each room's own bounce (ADR 0045, rooms.rs):
-// for a face inside a room's box, the light its openings send (Lambert's polygon formula) and the
-// lining's radiosity, in place of the sky's dimmed irradiance; and the same as a rough mirror's.
+// Daylight through her rooms' openings, and each room's bounce (ADR 0045, rooms.rs).
 
 #import common
 
 struct RoomU {
-    // The world to the box's own space (centred), by rows.
+    // World to the box's own space (centred), by rows.
     rows: array<vec4<f32>, 3>,
     half: vec4<f32>,
-    // Its first opening, how many.
+    // First opening, how many.
     span: vec4<u32>,
-    // Its lining's radiosity: nine weights over air_sh, a colour of its own.
+    // Nine weights over air_sh, a colour of its own.
     bounce: array<vec4<f32>, 3>,
 };
 struct ApertureU {
     corner: vec4<f32>,
     along: vec4<f32>,
     up: vec4<f32>,
-    // Its radiance into the room, as the room's bounce is given.
+    // Radiance into the room, given as the bounce is.
     light: array<vec4<f32>, 3>,
 };
 struct RoomsU {
-    // How many rooms, how many openings.
+    // Rooms, openings.
     head: vec4<u32>,
     room: array<RoomU, 32>,
     aperture: array<ApertureU, 128>,
 };
 @group(0) @binding(33) var<uniform> rooms: RoomsU;
 
-// How far past its box a room still lights a face, and over how far in from there its light
-// fades up from none (metres); how far off its face a point is looked for in a room (so a wall
-// is in the room it faces).
+// Metres: reach past the box, fade-in width, how far off its face a point is looked for.
 const ROOM_MARGIN: f32 = 0.3;
 const ROOM_FADE: f32 = 0.2;
 const ROOM_PUSH: f32 = 0.1;
-// A room whose floor is this much higher under a point than another's is the one it is in
-// (rooms.rs's FLOOR_OVER): a box may reach up through the deck over it.
+// rooms.rs's FLOOR_OVER: a box may reach up through the deck over it.
 const ROOM_OVER: f32 = 1.0;
-// How much deeper a later room must hold a point to take it (rooms.rs's DEPTH_TIE).
+// rooms.rs's DEPTH_TIE.
 const ROOM_TIE: f32 = 0.001;
-// How much more of the bounce a deckhead gets than a floor (the floor takes the light that
-// comes in, the deckhead sees the floor): radiosity times 1 - BOUNCE_LEAN n.up.
+// A deckhead sees the lit floor: radiosity times 1 - BOUNCE_LEAN n.up.
 const BOUNCE_LEAN: f32 = 0.3;
-// Strengths, for tuning: the light straight through the openings, and the bounce.
+// Strengths for tuning: through the openings, and the bounce.
 const ROOM_DAYLIGHT: f32 = 1.0;
 const ROOM_BOUNCE: f32 = 0.5;
 
 struct RoomLit {
-    // The irradiance on the face (diffuse), and the light a rough mirror of it sees along its
-    // reflection (radiance).
+    // Irradiance on the face, and the radiance a rough mirror of it sees.
     irr: vec3<f32>,
     env: vec3<f32>,
-    // How much of it to take: 0 in no room, rising to 1 within ROOM_FADE of its box's margin.
+    // 0 in no room, rising to 1 within ROOM_FADE of its box's margin.
     w: f32,
 };
 
-// Light given as nine weights over the sky's SH coefficients and a colour of its own.
+// Nine weights over the sky's SH coefficients and a colour of its own.
 fn room_radiance(b0: vec4<f32>, b1: vec4<f32>, b2: vec4<f32>) -> vec3<f32> {
     var c = b2.yzw;
     c += air_sh[0].rgb * b0.x + air_sh[1].rgb * b0.y + air_sh[2].rgb * b0.z + air_sh[3].rgb * b0.w;
@@ -64,8 +57,7 @@ fn room_radiance(b0: vec4<f32>, b1: vec4<f32>, b2: vec4<f32>) -> vec3<f32> {
     return max(c, vec3<f32>(0.0));
 }
 
-// One edge of a polygon seen from a point (unit directions to its two ends): the edge's angle
-// along the normal of the plane through it and the point (Hill and Heitz's fit of θ / sin θ).
+// An edge's angle along its plane's normal (Hill and Heitz's fit of θ / sin θ).
 fn room_edge(v1: vec3<f32>, v2: vec3<f32>) -> vec3<f32> {
     let x = dot(v1, v2);
     let y = abs(x);
@@ -76,9 +68,7 @@ fn room_edge(v1: vec3<f32>, v2: vec3<f32>) -> vec3<f32> {
     return cross(v1, v2) * ts;
 }
 
-// A rectangle's vector irradiance at `p` per unit radiance: a face of normal n there gets
-// dot(f, n) of the rectangle's radiance (Lambert's formula; a rectangle partly under the face's
-// horizon is taken whole). Zero from behind the rectangle's side the room is on.
+// Lambert's formula per unit radiance: a face of normal n gets dot(f, n); zero from behind.
 fn room_rect(p: vec3<f32>, corner: vec3<f32>, along: vec3<f32>, up: vec3<f32>, centre: vec3<f32>) -> vec3<f32> {
     let middle = corner + 0.5 * (along + up);
     let to = middle - p;
@@ -103,9 +93,7 @@ fn room_rect(p: vec3<f32>, corner: vec3<f32>, along: vec3<f32>, up: vec3<f32>, c
     return f;
 }
 
-// Whether a box a point lies `e` deep in and `h` over its floor is its room before one it lies
-// `best` deep in and `best_h` over: a floor it stands on over one it is under, a deck higher
-// over a deck lower, else the deeper by ROOM_TIE (rooms.rs's `before`).
+// rooms.rs's `before`: a floor stood on, then the higher floor, else deeper by ROOM_TIE.
 fn room_before(e: f32, h: f32, best: f32, best_h: f32) -> bool {
     let on = h >= 0.0;
     if (on != (best_h >= 0.0)) {
@@ -117,9 +105,7 @@ fn room_before(e: f32, h: f32, best: f32, best_h: f32) -> bool {
     return e > best + ROOM_TIE;
 }
 
-// A face inside her at `world` (`geo` its own normal, `n` the normal its ambient light is
-// looked up along, `r` its reflection) in the room it faces: what its openings and its lining
-// send it.
+// `geo` its own normal, `n` the ambient lookup normal, `r` its reflection.
 fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> RoomLit {
     var o: RoomLit;
     o.irr = vec3<f32>(0.0);
@@ -129,9 +115,7 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
     if (count == 0u) {
         return o;
     }
-    // The room it is in, looked for a little off its face: of the boxes holding it, the one
-    // whose floor it stands over a deck higher than the others' (rooms.rs's `room_of`), else
-    // the one it lies deepest in.
+    // Looked for a little off its face, as rooms.rs's `room_of` does.
     let p = vec4<f32>(world + geo * ROOM_PUSH, 1.0);
     var best = -1.0;
     var best_h = 0.0;
@@ -178,8 +162,7 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
         env += l * (max(dot(f, r), 0.0) / PI);
     }
     o.irr = irr;
-    // A rough mirror's light along r: the lining's radiosity and the openings' irradiance on a
-    // face looking that way over π.
+    // A rough mirror's light along r: what a face looking that way gets, over π.
     o.env = env;
     return o;
 }

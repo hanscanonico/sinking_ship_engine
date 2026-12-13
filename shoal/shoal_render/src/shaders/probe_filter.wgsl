@@ -1,5 +1,4 @@
-// Room probe filtering: box-downsample the captured cube's mips, then GGX-prefilter each
-// roughness level from them (filtered importance sampling, Karis 2013 / Colbert 2007).
+// GGX prefilter by filtered importance sampling (Karis 2013 / Colbert 2007).
 
 struct FilterU {
     face: f32,
@@ -37,8 +36,7 @@ fn sane(c: vec3<f32>) -> vec3<f32> {
     return clamp(m, vec3<f32>(0.0), vec3<f32>(60000.0));
 }
 
-// One mip down: the source view is the level above, so a bilinear tap at the texel's
-// direction averages its 2x2 children.
+// The source view is the level above: one bilinear tap averages the 2x2 children.
 @fragment
 fn fs_down(i: VsOut) -> @location(0) vec4<f32> {
     let d = face_dir(u32(p.face), i.uv);
@@ -62,7 +60,6 @@ fn fs_ggx(i: VsOut) -> @location(0) vec4<f32> {
     let up = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.y) < 0.999);
     let tx = normalize(cross(up, n));
     let ty = cross(n, tx);
-    // Solid angle of one source texel at mip 0.
     let sa_texel = 4.0 * PI / (6.0 * p.src_size * p.src_size);
     let count = 64u;
     var sum = vec3<f32>(0.0);

@@ -1,23 +1,17 @@
-//! Screen-space reflections (ADR 0036): at half size, marched through the nearest-depth pyramid
-//! and read from the history at the mip of the roughness cone; the lit pass lays it over the
-//! probe, sky or window view, faded at the screen's edges, on misses and on rough faces.
+//! Screen-space reflections at half size (ADR 0036), over the probe, sky or window view.
 
 use crate::screen::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
 
-/// How much of the reflection shows, 0 to 1.
 pub const SSR_STRENGTH: f32 = 1.0;
-/// How far behind a surface a ray may pass and still be taken to meet it, metres...
+/// Metres behind a surface a ray may pass and still meet it.
 pub const SSR_THICKNESS: f32 = 0.15;
-/// ...and that much more for each metre the surface lies from the eye.
 pub const SSR_THICKNESS_PER_M: f32 = 0.015;
-/// The roughest face it reflects on; rougher keep the probe's or sky's alone. One mirror ray
-/// stands for the whole lobe, so rougher faces (her plank floors, 0.35 to 0.5) streaked.
+/// One mirror ray stands for the whole lobe: rougher faces (her plank floors) streaked.
 pub const SSR_MAX_ROUGHNESS: f32 = 0.35;
-/// The roughness it starts to fade from toward `SSR_MAX_ROUGHNESS`.
 pub const SSR_FADE_FROM: f32 = 0.2;
 
-/// The reflection premultiplied by its weight (rgb, pre-exposed) and the weight (a).
+/// Premultiplied by its weight (rgb, pre-exposed), the weight in a.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 pub(crate) struct Pipes {
@@ -35,7 +29,7 @@ impl Pipes {
     }
 }
 
-/// Its half-size targets: traced into `b`, filtered into `a`.
+/// Traced into `b`, filtered into `a`.
 pub(crate) struct Ssr {
     a: wgpu::TextureView,
     b: wgpu::TextureView,

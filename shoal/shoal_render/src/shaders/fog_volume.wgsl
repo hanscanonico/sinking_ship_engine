@@ -1,6 +1,4 @@
-// The fog over the eye's frustum (ADR 0035): the height fog lit by the sun past the cascades and
-// clouds, the sky, the open air's lamps and a lit ship's glow (ADR 0042), put into froxels
-// (`inject`), then summed from the eye (`integrate`). Pre-exposed: nits overflow a half float.
+// Froxel height fog (ADR 0035), pre-exposed: nits overflow a half float.
 
 #import common
 #import lights
@@ -10,25 +8,23 @@
 @group(1) @binding(1) var fog_scatter: texture_3d<f32>;
 @group(1) @binding(2) var fog_out: texture_storage_3d<rgba16float, write>;
 
-// How far a froxel's sample is moved across it, a share of its width. The scatter is fixed on
-// the screen, not in time, so a still frame stays still; the tent in `integrate` smooths it.
+// Fixed on the screen, not in time, so a still frame stays still; `integrate`'s tent smooths it.
 const FOG_JITTER_XY: f32 = 0.5;
-// The open air's lamps (LAYER_OPEN_AIR) light the fog; those inside her do not reach it.
+// LAYER_OPEN_AIR: lamps inside her do not reach the fog.
 const FOG_LAMP_LAYERS: u32 = 1u;
 
-// The fog's extinction per metre at `p`.
+// Extinction per metre.
 fn fog_density(p: vec3<f32>) -> f32 {
     let above = max(p.y - g.fog.z, -20.0);
     return g.fog.x * exp(-g.fog.y * above);
 }
 
-// Interleaved gradient noise (Jimenez): an even scatter in [0, 1) over a grid.
+// Interleaved gradient noise (Jimenez).
 fn fog_noise(p: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
 }
 
-// How much of the sun reaches `p`, `z` deep in view, past the sun's shadow cascades: one
-// comparison tap (four texels filtered); all of it beyond them.
+// One comparison tap; all of the sun beyond the cascades.
 fn fog_sun_shadow(p: vec3<f32>, z: f32) -> f32 {
     if (z > g.cascade_splits[3]) { return 1.0; }
     var cascade = 3;
@@ -45,9 +41,6 @@ fn fog_sun_shadow(p: vec3<f32>, z: f32) -> f32 {
     return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, cascade, ndc.z);
 }
 
-// The lamps' light scattered toward the eye (along `to_eye`) at `p`, `z` deep in view under
-// pixel `frag`: the open air's lamps of its light cluster, each by its windowed inverse square,
-// its cone and its cube shadow, through the fog's phase.
 fn fog_lamps(frag: vec2<f32>, z: f32, p: vec3<f32>, to_eye: vec3<f32>) -> vec3<f32> {
     if (z > lgrid.depth.y) { return vec3<f32>(0.0); }
     let tx = min(u32(frag.x / lgrid.tile.x), lgrid.grid.x - 1u);
@@ -84,8 +77,7 @@ fn fog_lamps(frag: vec2<f32>, z: f32, p: vec3<f32>, to_eye: vec3<f32>) -> vec3<f
     return col;
 }
 
-// A froxel's fog: its extinction (a) and the light it scatters toward the eye per metre (rgb,
-// pre-exposed), at one sample scattered within it.
+// Extinction (a) and light scattered toward the eye per metre (rgb), at one jittered sample.
 @compute @workgroup_size(4, 4, 4)
 fn inject(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(fog_scatter_out);
@@ -115,11 +107,10 @@ fn inject(@builtin(global_invocation_id) id: vec3<u32>) {
         let phase = cloud_hg(dot(sun, ray.xyz), air.fog_light.x);
         light += g.sun_color.rgb * (shade * exp(-tau) * phase * air.fog_light.z);
     }
-    // The sky from every side: its mean radiance (the SH's first band).
+    // The sky's mean radiance, the SH's first band.
     light += air_sh[0].rgb * (0.282095 / PI);
     light += fog_lamps(uv * g.screen.xy, z, p, to_eye) * air.fog_light.w;
-    // The long glow of a lit ship (ADR 0042): its light along it, through the phase toward its
-    // nearest point.
+    // A lit ship's glow (ADR 0042), through the phase toward its nearest point.
     if (glow_on()) {
         let toward = normalize(glow_nearest(p) - p + vec3<f32>(0.0, 1e-4, 0.0));
         let phase = cloud_hg(dot(toward, ray.xyz), air.fog_light.x);
@@ -129,9 +120,7 @@ fn inject(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(fog_scatter_out, id, vec4<f32>(light * (scatter * pre_exposure()), density));
 }
 
-// A column of froxels summed from the eye, each slice tent-filtered over its 3 x 3 neighbours
-// and integrated over its own extinction along the ray: texel s holds light and transmittance
-// to its far side. The fog hides no more than `g.fog.w`.
+// Texel s: light and transmittance to its far side, tent-filtered 3 x 3; hides at most `g.fog.w`.
 @compute @workgroup_size(8, 8, 1)
 fn integrate(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(fog_out);
@@ -162,9 +151,7 @@ fn integrate(@builtin(global_invocation_id) id: vec3<u32>) {
     }
 }
 
-// The fog without its volume (`Renderer::volumetrics` off, ADR 0063): each column summed in one
-// pass from a sample at each slice's middle, lit by the unshadowed sun and the sky alone, into
-// the volume `integrate` would have written, so what reads it is unchanged.
+// `Renderer::volumetrics` off (ADR 0063): unshadowed sun and sky, into `integrate`'s volume.
 @compute @workgroup_size(8, 8, 1)
 fn flat(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(fog_out);

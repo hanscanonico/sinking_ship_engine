@@ -1,21 +1,16 @@
-// FXAA 3.11 (Timothy Lottes), the PC quality path at preset 15, over the tonemapped frame.
-// The frame is read from an sRGB target, so it arrives linear and edges blend in linear light;
-// luma is worked out here, perceptually (the square root of linear luma, near enough gamma 2).
+// FXAA 3.11 (Lottes), PC quality preset 15; read from an sRGB view, so edges blend linear.
 
 @group(0) @binding(0) var ldr: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
 
 #import fullscreen
 
-// The share of the local contrast's maximum an edge needs to be filtered (0.125: high quality).
 const EDGE_THRESHOLD: f32 = 0.125;
-// Below this contrast nothing is filtered, so dark scenes are left alone (0.0625: high quality).
 const EDGE_THRESHOLD_MIN: f32 = 0.0625;
-// How much single-pixel detail is softened (0.75: the default).
 const SUBPIX: f32 = 0.75;
-// The search along an edge: the first step, then each next one, in pixels (preset 15).
 const SEARCH_STEPS: u32 = 8u;
 
+// Perceptual: the square root of linear luma, near enough gamma 2.
 fn luma(c: vec3<f32>) -> f32 {
     return sqrt(dot(c, vec3<f32>(0.299, 0.587, 0.114)));
 }

@@ -1,5 +1,3 @@
-// Skinned depth-only pass for one shadow cascade.
-
 #import instances
 @group(0) @binding(0) var<uniform> light_vp: mat4x4<f32>;
 @group(1) @binding(0) var<storage, read> palette: array<mat4x4<f32>>;

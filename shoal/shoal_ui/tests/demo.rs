@@ -1,5 +1,4 @@
-//! The demo's menu and HUD, built on the CPU: one draw each (two with the image), everything
-//! on screen, and the menu answering the mouse and the keys.
+//! The demo's menu and HUD, built on the CPU.
 
 #[path = "../examples/hud/layout.rs"]
 mod layout;

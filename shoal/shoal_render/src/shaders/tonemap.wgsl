@@ -1,5 +1,4 @@
-// HDR to display: exposure, bloom mixed in, the rods' blue shift in the dark, the vignette, AgX's tone curve, the grade (post.rs,
-// ADR 0037), AgX's display transform, film grain and dither; then the sRGB target encodes.
+// HDR to display (ADR 0037): exposure, bloom, Purkinje, vignette, AgX, grade, grain, dither.
 
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var bloom: texture_2d<f32>;
@@ -9,29 +8,26 @@ struct Post {
     bloom_strength: f32,
     vignette: f32,
     frame: f32,
-    grain: f32,     // film grain, a share of the pixel's light
-    graded: f32,    // 1 to read the grade's table, 0 for none
+    grain: f32,     // a share of the pixel's light
+    graded: f32,
     lut_size: f32,
     purkinje: f32,  // how far the rods take over where the frame is dim, 0 to 1
-    // Local exposure (ADR 0096), for a region darker than middle grey and for one brighter:
-    // the share of its stops past its spare it is moved back by, the spare, the most.
-    local_lift: vec4<f32>,  // w = 1 for on
+    // ADR 0096: (share of the stops past the spare moved back, spare, most, w = on).
+    local_lift: vec4<f32>,
     local_lower: vec4<f32>,
 };
 @group(0) @binding(3) var<uniform> post: Post;
 @group(0) @binding(4) var grade_lut: texture_3d<f32>;
-// [linear pre-exposure, EV100, -, -] (ADR 0002): what the frame's light was multiplied by.
+// [linear pre-exposure, EV100, -, -] (ADR 0002).
 @group(0) @binding(5) var<storage, read> exposure_state: array<f32, 4>;
-// The stops (log2) of the light round each texel, pre-exposed (local.wgsl, ADR 0096).
+// Pre-exposed stops (log2) of the light round each texel (local.wgsl, ADR 0096).
 @group(0) @binding(6) var local_tex: texture_2d<f32>;
 
-// Middle grey in stops, and how far apart in stops a pixel and a texel's surroundings are
-// before the texel counts as the other side of an edge.
+// Middle grey, and the stops apart past which a texel counts as across an edge.
 const LOCAL_MIDDLE: f32 = -2.474;
 const LOCAL_EDGE: f32 = 2.0;
 
-// The stops a pixel of light `c` is moved by (ADR 0096, `LocalExposure::stops`): its
-// surroundings read from the four texels round it, those on its own side of an edge first.
+// Mirrors `LocalExposure::stops`: the texels on the pixel's own side of an edge weigh most.
 fn local_stops(uv: vec2<f32>, c: vec3<f32>) -> f32 {
     let size = vec2<i32>(textureDimensions(local_tex));
     let at = uv * vec2<f32>(size) - 0.5;
@@ -56,14 +52,11 @@ fn local_stops(uv: vec2<f32>, c: vec3<f32>) -> f32 {
     return select(moved, -moved, around > 0.0);
 }
 
-// The Purkinje shift (ADR 0042): cones alone over MESOPIC_TOP nits, rods alone under
-// MESOPIC_FOOT, blended on a log scale between; the rods' light is the scotopic luminance
-// (Larson, Rushmeier and Piatko 1997), white kept as bright, seen in PURKINJE_TINT.
+// Purkinje (ADR 0042): rods by log nits between the two, scotopic per Larson et al. 1997.
 const MESOPIC_TOP: f32 = 3.0;
 const MESOPIC_FOOT: f32 = 0.001;
 const PURKINJE_TINT: vec3<f32> = vec3<f32>(0.72, 0.86, 1.0);
-// The scotopic luminance of white (D65) over its photopic.
-const SCOTOPIC_WHITE: f32 = 2.57;
+const SCOTOPIC_WHITE: f32 = 2.57; // D65's scotopic luminance over its photopic
 
 fn purkinje(c: vec3<f32>) -> vec3<f32> {
     let pre = max(exposure_state[0], 1e-30);
@@ -78,7 +71,7 @@ fn purkinje(c: vec3<f32>) -> vec3<f32> {
     return mix(c, tint * (scotopic * pre), rods);
 }
 
-// A hash of a pixel and a frame, in [0, 1).
+// In [0, 1).
 fn hash3(p: vec3<u32>) -> f32 {
     var h = p.x * 1664525u + p.y * 1013904223u + p.z * 2654435769u;
     h = (h ^ (h >> 16u)) * 2246822519u;
@@ -121,12 +114,12 @@ fn fs(i: FullOut) -> @location(0) vec4<f32> {
     var c = textureSampleLevel(hdr, samp, i.uv, 0.0).rgb;
     var glare = textureSampleLevel(bloom, samp, i.uv, 0.0).rgb;
     if (post.local_lift.w > 0.5) {
-        // A region lowered takes its glare down with it; one lifted leaves its glare as it is.
+        // A region lowered takes its glare down with it; one lifted does not.
         let gain = exp2(local_stops(i.uv, c));
         c *= gain;
         glare *= min(gain, 1.0);
     }
-    // Bloom moves light rather than adding it: the blurred picture mixed in by its strength.
+    // Bloom moves light rather than adding it.
     c = mix(c, glare, post.bloom_strength);
     if (post.purkinje > 0.0) {
         c = purkinje(c);
@@ -142,11 +135,11 @@ fn fs(i: FullOut) -> @location(0) vec4<f32> {
         a = textureSampleLevel(grade_lut, samp, at, 0.0).rgb;
     }
     var o = agx_eotf(a);
-    // Film grain: a pixel's light scattered by a share, more in the mid-tones than at black.
+    // Grain, more in the mid-tones than at black.
     let px = vec2<u32>(i.clip.xy);
     let fg = hash3(vec3<u32>(px, u32(post.frame) + 7919u)) * 2.0 - 1.0;
     o *= 1.0 + fg * post.grain * (1.0 - 0.5 * sqrt(clamp(dot(o, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0, 1.0)));
-    // Tiny dither against banding.
+    // Dither against banding.
     let n = hash3(vec3<u32>(px, u32(post.frame)));
     o += (n - 0.5) / 255.0;
     return vec4<f32>(o, 1.0);

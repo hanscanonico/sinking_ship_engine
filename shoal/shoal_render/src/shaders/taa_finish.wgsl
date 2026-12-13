@@ -1,5 +1,4 @@
-// The finishing pass (taa.rs, ADR 0037): sharpening, and the motion blur and depth of field
-// when asked for.
+// TAA's finishing pass (taa.rs, ADR 0037).
 
 #import taa_common
 
@@ -15,7 +14,6 @@ fn resolved_at(px: vec2<i32>) -> vec3<f32> {
     return textureLoad(resolved_tex, clamp(px, vec2<i32>(0), size - 1), 0).rgb;
 }
 
-// A pixel's motion as the resolve has it, for the motion blur.
 fn finish_motion(px: vec2<i32>) -> vec2<f32> {
     let v = textureLoad(f_velocity_tex, px, 0).xy;
     let d = textureLoad(f_depth_tex, px, 0);
@@ -30,12 +28,11 @@ fn finish_motion(px: vec2<i32>) -> vec2<f32> {
     return (was.xy / was.w - now.xy / now.w) * vec2<f32>(0.5, -0.5);
 }
 
-// Metres from the eye of a reverse-Z infinite depth.
+// Metres, from a reverse-Z infinite depth.
 fn eye_distance(d: f32) -> f32 {
     return ft.flags.w / max(d, 1e-7);
 }
 
-// How many pixels across a point at depth `d` is blurred out of focus.
 fn blur_px(d: f32) -> f32 {
     let z = eye_distance(d);
     let focus = ft.finish.z;
@@ -47,8 +44,7 @@ fn finish(i: FullOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(i.clip.xy);
     let c = compress(resolved_at(px));
 
-    // Contrast-adaptive sharpening (Lottes, AMD FidelityFX CAS) on the cross round the pixel:
-    // a negative lobe, weaker where the neighbourhood already spans much of the range.
+    // Contrast-adaptive sharpening (Lottes, AMD FidelityFX CAS) on the cross round the pixel.
     let a = compress(resolved_at(px + vec2<i32>(0, -1)));
     let b = compress(resolved_at(px + vec2<i32>(-1, 0)));
     let d = compress(resolved_at(px + vec2<i32>(1, 0)));
@@ -61,8 +57,7 @@ fn finish(i: FullOut) -> @location(0) vec4<f32> {
     var col = expand(select(c, sharp, ft.finish.x > 0.0));
     let size = vec2<i32>(ft.screen.xy);
 
-    // Depth of field: a disc of the picture as wide as the pixel is out of focus, each tap
-    // counted as far as it is blurred over this pixel (so a sharp near edge keeps its line).
+    // Depth of field: each tap counted as far as it blurs over this pixel, so sharp edges hold.
     if (ft.finish.z > 0.0) {
         let depth = textureLoad(f_depth_tex, px, 0);
         let r = blur_px(depth);
@@ -83,7 +78,6 @@ fn finish(i: FullOut) -> @location(0) vec4<f32> {
         }
     }
 
-    // Motion blur: the picture along the pixel's motion over the shutter, centred on it.
     if (ft.finish.y > 0.0) {
         let v = finish_motion(px) * ft.screen.xy * ft.finish.y;
         let len = length(v);

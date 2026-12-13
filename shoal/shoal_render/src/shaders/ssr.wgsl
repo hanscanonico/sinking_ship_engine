@@ -1,18 +1,14 @@
-// Screen-space reflections at half size (ADR 0036): the view mirrored in the shading normal,
-// marched (screen.wgsl's ss_trace) and read from last frame's colour at the roughness cone's
-// mip. Writes the reflection premultiplied by its weight (rgb) and the weight (a).
+// Half-size SSR (ADR 0036) from last frame's colour at the cone's mip; rgb premultiplied by a.
 
 #import common
 #import screen
 #import screen_pass
 
-// The tangent of the half angle of the cone a face of GGX alpha a spreads a mirror over, a share
-// of a.
+// The cone's half-angle tangent as a share of GGX alpha.
 const SSR_CONE: f32 = 0.9;
-// The ray's first segment, metres: only its direction on the screen matters.
+// Metres: only its direction on the screen matters.
 const SSR_SEGMENT: f32 = 1.0;
-// Below this roughness the filter keeps a pixel as it is, but where its neighbours' weights
-// differ by more than the first of these: there it is smoothed, wholly by the second.
+// Below this roughness the filter keeps a pixel unless its neighbours' weights differ (SSR_EDGE).
 const SSR_SHARP: f32 = 0.1;
 const SSR_EDGE: vec2<f32> = vec2<f32>(0.25, 0.75);
 
@@ -51,7 +47,7 @@ fn fs_ssr(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     if (dot(ss_normal(vec2<i32>(hit.xy * ss.size.xy)), r) > 0.0) {
         return vec4<f32>(0.0);
     }
-    // The cone's width where it meets the surface, in the history's full-size pixels there.
+    // The cone's width at the hit, in the history's full-size pixels.
     let a = rough * rough;
     let travelled = distance(world, met.xyz);
     let pixel_m = 2.0 * ss.lens.y * ss_view_depth(ss_depth(vec2<i32>(hit.xy * ss.size.xy))) / ss.size.y;
@@ -63,9 +59,7 @@ fn fs_ssr(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(seen.rgb * w, w);
 }
 
-// The traced reflection smoothed over a 3x3 of half pixels, one apart or two as the face is
-// rougher, by depth and normal: a rough face's half-size steps and the history's misses blurred
-// together; a smooth one's kept sharp, but along the ragged edge of what its rays met.
+// 3x3 by depth and normal: rough faces blurred, smooth ones sharp but on their rays' ragged edge.
 @fragment
 fn fs_ssr_filter(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let q = vec2<i32>(fc.xy);
@@ -81,7 +75,7 @@ fn fs_ssr_filter(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let last = vec2<i32>(ss.size.zw) - 1;
     var sum = vec4<f32>(0.0);
     var wsum = 0.0;
-    // The least and the most its own face's neighbours believe their reflections.
+    // Least and most weight among its own face's neighbours.
     var span = vec2<f32>(c.a);
     for (var y = -1; y <= 1; y = y + 1) {
         for (var x = -1; x <= 1; x = x + 1) {

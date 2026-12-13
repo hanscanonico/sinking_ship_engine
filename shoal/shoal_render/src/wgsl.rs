@@ -1,10 +1,7 @@
-//! The shaders' files and how a module is put together from them (ADR 0061). A file names
-//! each file it uses on a line of its own, `#import name`; that file's text (its own imports
-//! put in the same way) goes where the line stands, the first time only.
+//! Shader modules from `#import name` lines, each file put in the first time only (ADR 0061).
 
 use std::fmt;
 
-/// Every file in `shaders/`, by the name an import gives it.
 const FILES: &[(&str, &str)] = &[
     ("atmosphere", include_str!("shaders/atmosphere.wgsl")),
     ("bloom", include_str!("shaders/bloom.wgsl")),
@@ -66,16 +63,14 @@ const FILES: &[(&str, &str)] = &[
     ("window", include_str!("shaders/window.wgsl")),
 ];
 
-/// The file a renderer made with a material extension puts the extension's in place of
-/// (`extension_file`, ADR 0066).
+/// Replaced by a material extension's file (`extension_file`, ADR 0066).
 pub(crate) const EXTENSION: &str = "material_extension";
 
-/// Why a module could not be put together.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum ImportError {
     /// `by` imports `name`, which is no file.
     Missing { name: String, by: Option<String> },
-    /// A file imports itself through the others: the chain, from it back to it.
+    /// The chain, from the file back to it.
     Circular(Vec<String>),
 }
 
@@ -95,12 +90,10 @@ impl fmt::Display for ImportError {
 
 impl std::error::Error for ImportError {}
 
-/// The name a line imports, if it is an import.
 pub(crate) fn import_of(line: &str) -> Option<&str> {
     line.trim_start().strip_prefix("#import ").map(str::trim)
 }
 
-/// The text of the file `name`.
 pub(crate) fn file(name: &str) -> Option<&'static str> {
     FILES
         .iter()
@@ -108,18 +101,15 @@ pub(crate) fn file(name: &str) -> Option<&'static str> {
         .map(|(_, text)| *text)
 }
 
-/// The names of every file.
 #[cfg(test)]
 pub(crate) fn names() -> impl Iterator<Item = &'static str> {
     FILES.iter().map(|(n, _)| *n)
 }
 
-/// The module whose root is the file `name`, its imports put in.
 pub(crate) fn compose(name: &str) -> Result<String, ImportError> {
     compose_from(name, file)
 }
 
-/// As `compose`, the files read through `files`.
 pub(crate) fn compose_from<'a>(
     name: &str,
     files: impl Fn(&str) -> Option<&'a str>,
@@ -171,8 +161,7 @@ impl<'a, F: Fn(&str) -> Option<&'a str>> Put<'_, F> {
     }
 }
 
-/// The material extension's file: its blocks' binding, sized as it says, then its WGSL (ADR 0066).
-/// None: the default file, which binds one vec4 and lays nothing.
+/// Its block bound at its size, then its WGSL; `None` the default, one vec4 (ADR 0066).
 pub(crate) fn extension_file(extension: Option<&crate::MaterialExtension>) -> String {
     match extension {
         None => file(EXTENSION).expect("the default extension").to_string(),
@@ -186,7 +175,7 @@ pub(crate) fn extension_file(extension: Option<&crate::MaterialExtension>) -> St
     }
 }
 
-/// As `source`, `extension` (an `extension_file`) read in place of the default extension's file.
+/// `extension` is an `extension_file`.
 pub(crate) fn source_with(name: &str, extension: &str) -> String {
     compose_from(name, |n| {
         if n == EXTENSION {
@@ -198,8 +187,7 @@ pub(crate) fn source_with(name: &str, extension: &str) -> String {
     .unwrap_or_else(|e| panic!("shader `{name}`: {e}"))
 }
 
-/// The module whose root is the file `name`; a file missing or imported in a circle is a bug
-/// in the shaders, which the tests below catch.
+/// Panics on a bad import: a bug in the shaders, which the tests below catch.
 pub(crate) fn source(name: &str) -> String {
     compose(name).unwrap_or_else(|e| panic!("shader `{name}`: {e}"))
 }
@@ -253,8 +241,7 @@ mod tests {
             .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(src)))
     }
 
-    /// Every file, as the root of a module, resolves, parses and validates: each names all it
-    /// uses, and the modules the renderer makes are among these.
+    /// The modules the renderer makes are among these.
     #[test]
     fn every_file_resolves_and_validates() {
         for name in names() {
@@ -282,8 +269,6 @@ mod tests {
         assert_eq!(on_disk, listed);
     }
 
-    /// A caller's material extension is put in the modules that lay plating, which then
-    /// validate, its block bound at its size and its hook called; the default lays nothing.
     #[test]
     fn a_material_extension_is_put_in_where_plating_is_laid() {
         let extension = crate::MaterialExtension {
@@ -312,7 +297,6 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32,                   
         assert!(source("plating").contains("if (mat.extension.x > 0.0) {"));
     }
 
-    /// The names a module declares at its top level.
     fn declared(m: &naga::Module) -> BTreeSet<String> {
         let mut out = BTreeSet::new();
         out.extend(m.functions.iter().filter_map(|(_, f)| f.name.clone()));
@@ -328,7 +312,7 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32,                   
         out
     }
 
-    /// A file's own text: its comments and imports left out.
+    /// Comments and imports left out.
     fn own_words(text: &str) -> BTreeSet<String> {
         let mut words = BTreeSet::new();
         for line in text.lines().filter(|l| import_of(l).is_none()) {
@@ -342,12 +326,10 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32,                   
         words
     }
 
-    /// Imports that stand where their text has always stood in the module, for the files after
-    /// them: pbr.wgsl's sun cascades, which its lamps and shadows read.
+    /// Imports placed for the files after them: pbr.wgsl's sun cascades, read by lamps and shadows.
     const PLACED: &[(&str, &str)] = &[("pbr", "shadow_map")];
 
-    /// Every import is used: the importing file names something the imported one declares
-    /// itself (not through its own imports), or the imported file brings stages.
+    /// Used: names something the import declares itself, not through its imports, or brings stages.
     #[test]
     fn no_import_is_unused() {
         let mut unused = Vec::new();

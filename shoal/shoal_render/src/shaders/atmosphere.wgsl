@@ -1,6 +1,4 @@
-// The atmosphere's tables, the sky's irradiance and the aerial perspective (ADR 0035), after
-// Hillaire (2020). Kilometres, in the planet's frame (its centre under the eye); the sky tables
-// hold light over `air.sun.w` (sky_scale), so half floats hold noon and deep twilight alike.
+// Atmosphere after Hillaire 2020 (ADR 0035): km, planet frame; light over `air.sun.w` for f16.
 
 #import common
 
@@ -10,15 +8,13 @@
 @group(1) @binding(2) var<storage, read_write> air_sh_out: array<vec4<f32>, 9>;
 @group(1) @binding(3) var air_depth: texture_depth_2d;
 
-// Steps along a ray: the transmittance table's, a direction of the multiple scattering's, the
-// sky view's, and the aerial perspective's within a slice.
+// Steps along a ray; the aerial perspective's within a slice.
 const T_STEPS: i32 = 40;
 const MS_STEPS: i32 = 20;
 const SKY_STEPS: i32 = 32;
 const AERIAL_STEPS: i32 = 2;
 
-// What the air holds at a height: its scattering (Rayleigh's and Mie's apart, for their phases)
-// and its extinction, per km.
+// Per km; Rayleigh's and Mie's apart, for their phases.
 struct Medium {
     rayleigh: vec3<f32>,
     mie: f32,
@@ -51,7 +47,6 @@ fn mie_phase(c: f32) -> f32 {
         / ((2.0 + k2) * pow(max(1.0 + k2 - 2.0 * k * c, 1e-4), 1.5));
 }
 
-// The multiple-scattering table at radius `r` with the sun at cosine `mu_s` to the zenith.
 fn multi_at(r: f32, mu_s: f32) -> vec3<f32> {
     let u = clamp(mu_s * 0.5 + 0.5, 0.0, 1.0);
     let v = clamp((r - air.planet.x) / (air.planet.y - air.planet.x), 0.0, 1.0);
@@ -59,7 +54,7 @@ fn multi_at(r: f32, mu_s: f32) -> vec3<f32> {
     return textureSampleLevel(air_multi, air_sampler, uv, 0.0).rgb;
 }
 
-// The share of the sun's light that reaches `p` (planet frame): none in the planet's shadow.
+// None in the planet's shadow.
 fn sun_seen_at(p: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
     let r = length(p);
     let mu = dot(p, sun) / r;
@@ -67,22 +62,18 @@ fn sun_seen_at(p: vec3<f32>, sun: vec3<f32>) -> vec3<f32> {
     return air_t(r, mu);
 }
 
-// Where a ray from `r` at `mu` ends: the ground it meets, else where it leaves the air.
 fn ray_end(r: f32, mu: f32) -> f32 {
     let ground = air_ground_hit(r, mu);
     if (ground >= 0.0) { return ground; }
     return max(air_sphere_far(r, mu, air.planet.y), 0.0);
 }
 
-// The light gathered along a ray and its transmittance so far.
 struct Gathered {
     light: vec3<f32>,
     through: vec3<f32>,
 };
 
-// The light scattered toward the eye along `dir` from `origin` between `t0` and `t1` (km) over
-// `so_far`: single scattering past the planet's shadow and the multiple-scattering table, each
-// step integrated over its own extinction (Hillaire's). `crowd` crowds steps toward `t0`.
+// Each step integrated over its own extinction (Hillaire's); `crowd` crowds steps toward `t0`.
 fn gather(origin: vec3<f32>, dir: vec3<f32>, sun: vec3<f32>, t0: f32, t1: f32, steps: i32, crowd: bool, so_far: Gathered) -> Gathered {
     var out = so_far;
     let light_in = air.sun.rgb / air.sun.w;
@@ -112,8 +103,7 @@ fn gather(origin: vec3<f32>, dir: vec3<f32>, sun: vec3<f32>, t0: f32, t1: f32, s
     return out;
 }
 
-// The transmittance table: a texel a ray (r, mu) by Bruneton's mapping, its optical depth to the
-// top of the air added up in steps crowded toward its start.
+// A texel a ray (r, mu) by Bruneton's mapping.
 @compute @workgroup_size(8, 8, 1)
 fn transmittance(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(air_out);
@@ -148,9 +138,7 @@ fn transmittance(@builtin(global_invocation_id) id: vec3<u32>) {
 var<workgroup> ms_light: array<vec3<f32>, 64>;
 var<workgroup> ms_transfer: array<vec3<f32>, 64>;
 
-// The multiple-scattering table (Hillaire's section 5.5): a workgroup a texel (sun cosine,
-// height), a thread one of 64 directions; their mean of the once-scattered light and the share
-// passed on, summed as a geometric series, is what every further order adds.
+// Hillaire's section 5.5: a workgroup a texel, a thread one of 64 directions, a geometric series.
 @compute @workgroup_size(64, 1, 1)
 fn multi_scattering(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let size = textureDimensions(air_out);
@@ -159,7 +147,7 @@ fn multi_scattering(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocat
     let height = clamp(air_texel_to_unit(uv.y, f32(size.y)), 0.0, 1.0);
     let r = air.planet.x + max(height * (air.planet.y - air.planet.x), 0.001);
     let sun = vec3<f32>(sqrt(max(1.0 - mu_s * mu_s, 0.0)), mu_s, 0.0);
-    // Direction `li`: eight bands of equal area by eight round.
+    // Eight bands of equal area by eight round.
     let cos_t = 1.0 - 2.0 * (f32(li / 8u) + 0.5) / 8.0;
     let phi = 2.0 * PI * (f32(li % 8u) + 0.5) / 8.0;
     let sin_t = sqrt(max(1.0 - cos_t * cos_t, 0.0));
@@ -202,9 +190,7 @@ fn multi_scattering(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocat
     }
 }
 
-// The sky-view table: a texel a look from the eye (Hillaire's mapping, common.wgsl's
-// air_sky_uv), the sun at its height in the plane x-y, the light gathered along the look to the
-// sea or to space.
+// Hillaire's mapping (common.wgsl's air_sky_uv), the sun at its height in the plane x-y.
 @compute @workgroup_size(8, 8, 1)
 fn sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(air_out);
@@ -240,15 +226,12 @@ fn sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(air_out, vec2<i32>(id.xy), vec4<f32>(seen.light, 1.0));
 }
 
-// The clouds' view (ADR 0078): a texel a look through the screen at its place, the clouds
-// walked along it (`cloud_volume`); their light over `air.sun.w`, as the sky tables hold theirs.
+// The clouds' view (ADR 0078); their light over `air.sun.w`, as the sky tables hold theirs.
 @compute @workgroup_size(8, 8, 1)
 fn clouds(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(air_out);
     if (id.x >= size.x || id.y >= size.y) { return; }
-    // The screen's pixels that read this texel, filtered: its own and half its neighbours'. No
-    // walk where the prepass drew over them all (reverse-Z: the sky is depth 0); at most six a
-    // side are looked at, so on a screen much larger than the view a lone pixel may be missed.
+    // Skipped where the prepass covers its pixels; six a side looked at: a lone one may be missed.
     let screen = vec2<f32>(textureDimensions(air_depth));
     let scale = screen / vec2<f32>(size);
     let first = vec2<i32>(floor((vec2<f32>(id.xy) - 0.5) * scale));
@@ -272,7 +255,7 @@ fn clouds(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(air_out, vec2<i32>(id.xy), vec4<f32>(seen.rgb / air.sun.w, seen.a));
 }
 
-// The real SH basis, bands 0 to 2, in the order sh_irradiance reads it.
+// In the order sh_irradiance reads it.
 fn sh_basis(n: vec3<f32>) -> array<f32, 9> {
     return array<f32, 9>(
         0.282095,
@@ -297,9 +280,7 @@ fn sh_band(c: u32) -> f32 {
 var<workgroup> sh_sums: array<vec4<f32>, 576>;
 var<workgroup> sh_up: array<vec3<f32>, 64>;
 
-// The sky's irradiance as nine cosine-convolved SH: 512 equal-area directions (16 by 32), 8 a
-// thread, of the sky-view table and the night's glow; under the horizon the sea's diffuse light
-// (`air_ground`), added once the sky's light on it is known.
+// 512 equal-area directions, 8 a thread; the sea's light below added once the sky's is known.
 @compute @workgroup_size(64, 1, 1)
 fn sky_sh(@builtin(local_invocation_index) li: u32) {
     var acc: array<vec4<f32>, 9>;
@@ -342,9 +323,7 @@ fn sky_sh(@builtin(local_invocation_index) li: u32) {
     }
 }
 
-// The aerial perspective: a thread a column of the frustum (its ray through the screen), its
-// slices at view depths growing on the square to `air.volume.z`; each texel the light the air
-// scatters toward the eye from the eye to the slice's far side, and its mean transmittance.
+// A thread a frustum column, slices growing on the square to `air.volume.z`.
 @compute @workgroup_size(8, 8, 1)
 fn aerial(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(air_out3);

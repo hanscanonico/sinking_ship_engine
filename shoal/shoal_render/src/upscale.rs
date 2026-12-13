@@ -1,14 +1,10 @@
-//! The scene drawn at a share of the window's size, brought up to it (ADR 0063): one fullscreen
-//! pass from the HDR target to one of the window's size, after bloom and before the tonemap,
-//! which reads it in the HDR target's place. At a scale of 1 there is no such pass.
+//! The scene drawn smaller brought up to the window, after bloom, before the tonemap (ADR 0063).
 
 use crate::{fullscreen_pipeline, sampler_entry, texture_entry, HDR_FORMAT};
 
-/// The least render scale a renderer takes: under it the scene is too few pixels to read.
+/// Under it the scene is too few pixels to read.
 pub const LEAST_RENDER_SCALE: f32 = 0.25;
 
-/// The scene's size for a window of `output` at `scale` (held to `LEAST_RENDER_SCALE` ..= 1):
-/// the window's own at 1.
 pub(crate) fn scene_size(output: (u32, u32), scale: f32) -> (u32, u32) {
     let scale = held(scale);
     if scale >= 1.0 {
@@ -18,7 +14,6 @@ pub(crate) fn scene_size(output: (u32, u32), scale: f32) -> (u32, u32) {
     (shrink(output.0), shrink(output.1))
 }
 
-/// A render scale held to what a renderer takes; 1 for one not a number.
 pub(crate) fn held(scale: f32) -> f32 {
     if scale.is_nan() {
         1.0
@@ -27,7 +22,7 @@ pub(crate) fn held(scale: f32) -> f32 {
     }
 }
 
-/// The pass's pipeline, made the first time the scene is drawn smaller.
+/// Made the first time the scene is drawn smaller.
 pub(crate) struct UpscalePipe {
     layout: wgpu::BindGroupLayout,
     pipeline: wgpu::RenderPipeline,
@@ -53,7 +48,6 @@ impl UpscalePipe {
     }
 }
 
-/// The window-sized HDR picture the scene is brought up into, and what reads the scene.
 pub(crate) struct Upscale {
     pub view: wgpu::TextureView,
     group: wgpu::BindGroup,
@@ -102,7 +96,6 @@ impl Upscale {
         Upscale { view, group }
     }
 
-    /// The scene brought up into `view`.
     pub fn encode(
         &self,
         enc: &mut wgpu::CommandEncoder,

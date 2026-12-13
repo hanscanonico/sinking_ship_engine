@@ -1,24 +1,19 @@
-//! Screen-space global illumination (ADR 0036): one diffuse bounce at half size, a few cosine
-//! rays a pixel marched through the depth pyramid and read from the history (which holds last
-//! frame's bounce, so light bounces on); the sky's or probe's irradiance takes the misses.
+//! SSGI at half size (ADR 0036): the history holds last frame's bounce, so light bounces on.
 
 use crate::screen::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
 
-/// How much of the bounce shows, 0 to 1.
 pub const GI_STRENGTH: f32 = 1.0;
-/// How far a ray reaches, metres.
+/// Metres.
 pub const GI_REACH: f32 = 4.0;
-/// How far behind a surface a ray may pass and still be taken to meet it, metres.
+/// Metres behind a surface a ray may pass and still meet it.
 pub const GI_THICKNESS: f32 = 0.5;
-/// The history's mip a ray reads at the least (its 4x4 cells: stable, cheap).
+/// Its 4x4 cells: stable, cheap.
 pub const GI_FIRST_MIP: f32 = 2.0;
-/// How strongly the room probe's irradiance lights what is inside its room, 0 to 1.
 pub const PROBE_IRRADIANCE: f32 = 1.0;
-/// The most blurs a quality may ask for.
 pub(crate) const MAX_BLURS: u32 = 4;
 
-/// The mean light the rays met (rgb, pre-exposed) and the share that met something (a).
+/// Mean light met (rgb, pre-exposed), the share that met something in a.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 pub(crate) struct Pipes {
@@ -36,13 +31,12 @@ impl Pipes {
     }
 }
 
-/// Its half-size targets: traced into `a`, then blurred `a` to `b` and back, across then down,
-/// a half pixel apart and then two.
+/// Traced into `a`, then blurred `a` to `b` and back, across then down.
 pub(crate) struct Ssgi {
     a: wgpu::TextureView,
     b: wgpu::TextureView,
     trace: wgpu::BindGroup,
-    /// Each blur's group, in order: the even ones read `a`, the odd ones `b`.
+    /// The even ones read `a`, the odd ones `b`.
     blurs: Vec<wgpu::BindGroup>,
 }
 

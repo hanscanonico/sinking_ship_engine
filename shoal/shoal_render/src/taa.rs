@@ -1,6 +1,4 @@
-//! Temporal anti-aliasing (ADR 0037): Halton (2, 3) jitter, prepass motion vectors, the last
-//! frame reprojected, clipped in YCoCg and blended a tenth new, then CAS sharpening, motion blur
-//! and depth of field. The sea and see-through surfaces keep less history (a reactive mask).
+//! TAA (ADR 0037): Halton jitter, motion vectors, YCoCg clipping, then CAS, motion blur and DoF.
 
 use bytemuck::{Pod, Zeroable};
 #[cfg(test)]
@@ -13,39 +11,35 @@ pub const TAA_SAMPLES: u32 = 8;
 /// Jittered frames averaged into a still.
 pub const SHOT_SAMPLES: u32 = 16;
 
-/// How much of the history a still pixel keeps each frame: the new frame brings the rest.
+/// History a still pixel keeps each frame.
 pub const TAA_KEEP: f32 = 0.9;
 
-/// How much history a sea pixel keeps: the sea moves under its own waves, which the camera's
-/// reprojection does not follow.
+/// Lower: the sea moves under its own waves, which the reprojection does not follow.
 pub const TAA_SEA_KEEP: f32 = 0.6;
 
-/// How much of a fully reactive pixel's history (a sprite, glass, water drawn over) is dropped.
+/// History dropped from a fully reactive pixel (a sprite, glass, water drawn over).
 pub const TAA_REACTIVE: f32 = 0.8;
 
-/// The history a pixel keeps when it moves `TAA_MOTION_PX` pixels or more a frame: a moving
-/// pixel's history is resampled between pixels and blurs, so it keeps less.
+/// Kept at `TAA_MOTION_PX` a frame or more: resampled between pixels, history blurs.
 pub const TAA_MOVING_KEEP: f32 = 0.8;
 pub const TAA_MOTION_PX: f32 = 8.0;
 
-/// How many standard deviations of the neighbourhood's colour the history is clipped to.
+/// Standard deviations of the neighbourhood's colour the history is clipped to.
 pub const TAA_CLIP_SIGMA: f32 = 1.25;
 
-/// Contrast-adaptive sharpening after the resolve, 0 none to 1 its strongest.
+/// Contrast-adaptive sharpening, 0 none to 1 strongest.
 pub const SHARPEN: f32 = 0.35;
 
-/// What a velocity texel holds where the prepass drew nothing (the sky, the sea): the resolve
-/// works the camera's motion out from the depth there instead.
+/// Where the prepass drew nothing: the resolve works the camera's motion out from depth.
 pub const NO_VELOCITY: f32 = 30000.0;
 
-/// The velocity target's format: the motion of each pixel since the last frame, in UV units
-/// (where it was minus where it is).
+/// Motion since the last frame in UV: where it was minus where it is.
 pub const VELOCITY_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 
-/// The reactive mask's format: how much of each pixel the see-through pass and sprites cover.
+/// How much of each pixel the see-through pass and sprites cover.
 pub const REACTIVE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
-/// The radical inverse of `index` in `base`: the Halton sequence's `index`th value, in [0, 1).
+/// The radical inverse of `index` in `base`, in [0, 1).
 pub fn halton(mut index: u32, base: u32) -> f32 {
     let mut f = 1.0f32;
     let mut r = 0.0f32;
@@ -57,85 +51,71 @@ pub fn halton(mut index: u32, base: u32) -> f32 {
     r
 }
 
-/// The jitter of sample `index` in pixels, x right and y down, within half a pixel of the
-/// pixel's middle: Halton (2, 3) from its first point (index 0 takes Halton's index 1).
+/// In pixels, x right, y down; index 0 takes Halton's index 1.
 pub fn jitter(index: u32) -> Vec2 {
     Vec2::new(halton(index + 1, 2) - 0.5, halton(index + 1, 3) - 0.5)
 }
 
-/// The jitter of sample `index` of a live frame: the sequence repeats every `TAA_SAMPLES`.
 pub fn frame_jitter(frame: u64) -> Vec2 {
     jitter((frame % TAA_SAMPLES as u64) as u32)
 }
 
-/// A pixel jitter `px` (x right, y down) on a `w` x `h` target as an offset in NDC (y up).
+/// `px` x right, y down; NDC y up.
 pub fn jitter_ndc(px: Vec2, w: u32, h: u32) -> Vec2 {
     Vec2::new(2.0 * px.x / w as f32, -2.0 * px.y / h as f32)
 }
 
-/// A view-projection `vp` jittered by `ndc`: every point it projects lands `ndc` further on
-/// in NDC (its clip x and y moved by `ndc` times its clip w).
+/// Clip x and y moved by `ndc` times clip w.
 pub fn jittered(vp: Mat4, ndc: Vec2) -> Mat4 {
     Mat4::from_cols(Vec4::X, Vec4::Y, Vec4::Z, Vec4::new(ndc.x, ndc.y, 0.0, 1.0)) * vp
 }
 
-/// A clip-space point's place on the target in UV (x right, y down, 0 to 1).
+/// UV: x right, y down, 0 to 1.
 #[cfg(test)]
 pub fn clip_to_uv(clip: Vec4) -> Vec2 {
     let ndc = clip.truncate().truncate() / clip.w;
     Vec2::new(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5)
 }
 
-/// The velocity of a world point, both views unjittered: where it was (`prev_world` through
-/// `prev_vp`) minus where it is (`world` through `vp`), in UV; as `motion.wgsl` and `taa.wgsl`
-/// work it out.
+/// Where it was minus where it is, in UV, both views unjittered, as `motion.wgsl` does it.
 #[cfg(test)]
 pub fn velocity_uv(vp: Mat4, prev_vp: Mat4, world: Vec3, prev_world: Vec3) -> Vec2 {
     clip_to_uv(prev_vp * prev_world.extend(1.0)) - clip_to_uv(vp * world.extend(1.0))
 }
 
-/// The resolve's and the finishing pass's parameters, as `taa.wgsl` reads them.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct TaaU {
-    /// This frame's jittered inverse view-projection: a pixel's world place from its depth.
+    /// Jittered.
     pub inv_view_proj: [[f32; 4]; 4],
-    /// This frame's and last frame's view-projections, unjittered.
+    /// Unjittered, as is the previous.
     pub view_proj: [[f32; 4]; 4],
     pub prev_view_proj: [[f32; 4]; 4],
-    /// xy this frame's jitter in pixels (x right, y down); z the still's sample plus one (0 a
-    /// live frame); w 1 to drop the history.
+    /// xy jitter px (y down); z the still's sample + 1 (0 live); w 1 drops the history.
     pub jitter: [f32; 4],
     /// Width, height and their inverses.
     pub screen: [f32; 4],
     /// x history kept, y a sea pixel's, z the reactive drop, w a moving pixel's.
     pub blend: [f32; 4],
-    /// x sharpening, y motion blur's shutter (a share of the frame's motion, 0 off), z the
-    /// focus distance in metres (0 no depth of field), w the widest blur of out of focus, px.
+    /// x sharpen, y shutter (0 off), z focus m (0 no DoF), w widest out-of-focus blur px.
     pub finish: [f32; 4],
-    /// x 1 when the sea is drawn, y the clip's sigma, z the motion (px) of least history, w the
-    /// near plane (m).
+    /// x 1 with the sea, y clip sigma, z motion (px) of least history, w near plane (m).
     pub flags: [f32; 4],
 }
 
-/// The finishing pass's optional effects (ADR 0037): motion blur and depth of field are off
-/// unless set.
+/// Motion blur and depth of field are off unless set (ADR 0037).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PostFx {
-    /// Contrast-adaptive sharpening after TAA, 0 none to 1 strongest.
     pub sharpen: f32,
-    /// Camera motion blur: the shutter as a share of the frame's motion (0.5 a 180 degree
-    /// shutter); 0 off. TAA only.
+    /// Shutter as a share of the frame's motion (0.5 a 180 degree shutter); 0 off; TAA only.
     pub motion_blur: f32,
-    /// Depth of field: focused this many metres from the eye, the furthest out of focus blurred
-    /// over `dof_blur_px` pixels; `None` off. TAA only.
+    /// Metres from the eye; the furthest out of focus blurred `dof_blur_px`; TAA only.
     pub focus: Option<f32>,
     pub dof_blur_px: f32,
-    /// Film grain in the tonemap, a share of the pixel's light.
+    /// In the tonemap, a share of the pixel's light.
     pub grain: f32,
 }
 
-/// Film grain's amount by default: barely there.
 pub const GRAIN: f32 = 0.025;
 
 impl Default for PostFx {
@@ -150,7 +130,6 @@ impl Default for PostFx {
     }
 }
 
-/// What the resolve and finishing passes need of a frame.
 pub(crate) struct TaaFrame {
     pub inv_view_proj: Mat4,
     pub view_proj: Mat4,
@@ -163,26 +142,22 @@ pub(crate) struct TaaFrame {
     pub near: f32,
 }
 
-/// Two history targets read and written in turn, the resolve and finishing pipelines, and
-/// their bind groups, rebuilt with the screen-sized targets they read.
 pub(crate) struct Taa {
     resolve_layout: wgpu::BindGroupLayout,
     finish_layout: wgpu::BindGroupLayout,
     resolve: wgpu::RenderPipeline,
     finish: wgpu::RenderPipeline,
     params: wgpu::Buffer,
-    /// The resolve's groups by the history it writes: group i reads the other one.
+    /// By the history it writes: group i reads the other one.
     resolve_groups: [wgpu::BindGroup; 2],
-    /// The finishing pass's groups: group i reads history i.
+    /// Group i reads history i.
     finish_groups: [wgpu::BindGroup; 2],
     history: [wgpu::TextureView; 2],
-    /// Which history the next resolve writes.
     next: usize,
-    /// Whether the history holds a frame (false after a resize, a cut or a switch to TAA).
+    /// False after a resize, a cut or a switch to TAA.
     pub valid: bool,
 }
 
-/// The screen-sized targets the resolve and finishing passes read.
 pub(crate) struct TaaInputs<'a> {
     pub color: &'a wgpu::TextureView,
     pub depth: &'a wgpu::TextureView,
@@ -288,7 +263,6 @@ impl Taa {
         }
     }
 
-    /// The history targets and the groups at a new size, or over new targets.
     pub fn resize(&mut self, device: &wgpu::Device, inputs: &TaaInputs, w: u32, h: u32) {
         (self.history, self.resolve_groups, self.finish_groups) = Self::targets(
             device,
@@ -367,14 +341,12 @@ impl Taa {
                 ],
             })
         };
-        // Writing history 0 reads history 1, and the other way round; the finishing pass reads
-        // what the resolve wrote.
+        // Writing history 0 reads history 1, and the other way round.
         let resolve_groups = [resolve_group(&history[1]), resolve_group(&history[0])];
         let finish_groups = [finish_group(&history[0]), finish_group(&history[1])];
         (history, resolve_groups, finish_groups)
     }
 
-    /// The frame's parameters, written before its tail is submitted.
     pub fn write(&self, queue: &wgpu::Queue, f: &TaaFrame, fx: &PostFx, size: (u32, u32)) {
         let (w, h) = (size.0 as f32, size.1 as f32);
         let u = TaaU {
@@ -405,7 +377,6 @@ impl Taa {
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&u));
     }
 
-    /// The resolve into the next history, then the finishing pass from it into `hdr`.
     pub fn encode(
         &mut self,
         enc: &mut wgpu::CommandEncoder,
@@ -492,13 +463,11 @@ mod tests {
             mean.length() < 0.07,
             "the samples lean to one side: {mean:?}"
         );
-        // No two of a run of samples alike.
         for a in 0..SHOT_SAMPLES {
             for b in 0..a {
                 assert!(jitter(a).distance(jitter(b)) > 1e-3);
             }
         }
-        // The same frame always gets the same offset, and the live sequence repeats.
         assert_eq!(frame_jitter(3), frame_jitter(3 + TAA_SAMPLES as u64));
     }
 
@@ -517,7 +486,6 @@ mod tests {
             let a = clip_to_uv(vp * p.extend(1.0)) * Vec2::new(w as f32, h as f32);
             let b = clip_to_uv(jvp * p.extend(1.0)) * Vec2::new(w as f32, h as f32);
             assert!((b - a - px).length() < 1e-3, "{p}: moved {:?}", b - a);
-            // Depth does not move.
             let (ca, cb) = (vp * p.extend(1.0), jvp * p.extend(1.0));
             assert!((ca.z / ca.w - cb.z / cb.w).abs() < 1e-6);
         }
@@ -533,9 +501,7 @@ mod tests {
 
     #[test]
     fn a_camera_stepping_right_moves_the_world_left_on_the_screen() {
-        // The eye 2 m from a point straight ahead steps 0.1 m to its right: the point moves to
-        // the left of the screen's middle by atan(0.05) over the half field of view's tangent
-        // (half the screen is 0.5 in UV).
+        // 0.1 m right at 2 m: left by 0.05 over the half field's tangent (half the screen 0.5).
         let aspect = 16.0 / 9.0;
         let was = Camera::look_at(Vec3::new(0.0, 1.0, 0.0), Vec3::new(0.0, 1.0, -2.0));
         let mut now = was;
@@ -560,8 +526,7 @@ mod tests {
 
     #[test]
     fn the_jitter_does_not_enter_the_motion() {
-        // Motion is between unjittered projections: two frames of a still scene, each jittered
-        // differently, have none.
+        // Motion is between unjittered projections.
         let cam = Camera::default();
         let vp = cam.proj(16.0 / 9.0) * cam.view();
         let p = Vec3::new(0.3, 1.2, -4.0);
@@ -573,7 +538,6 @@ mod tests {
 
     #[test]
     fn the_parameters_are_laid_out_as_the_shaders_read_them() {
-        // Three matrices and five vec4s.
         assert_eq!(std::mem::size_of::<TaaU>(), 3 * 64 + 5 * 16);
         let wgsl = include_str!("shaders/taa_common.wgsl");
         let start = wgsl.find("struct Taa {").expect("Taa in taa_common.wgsl");
