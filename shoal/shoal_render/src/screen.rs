@@ -955,6 +955,7 @@ mod tests {
             radius: 0.05,
             shadow: None,
             layers: 1,
+            bounces: true,
         }
     }
 

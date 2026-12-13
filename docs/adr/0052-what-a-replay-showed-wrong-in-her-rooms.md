@@ -1,6 +1,6 @@
 # 0052 — What a replay showed wrong in her rooms
 
-Status: accepted (2026-12-07)
+Status: accepted (2026-12-07); revised by 0138
 
 ## Context
 

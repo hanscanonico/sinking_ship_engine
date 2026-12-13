@@ -120,6 +120,7 @@ fn main() {
         radius: 0.05,
         shadow: None,
         layers: LAYER_INSIDE,
+        bounces: true,
     };
     r.set_lights(&[lamp]);
     let room = RoomLight {

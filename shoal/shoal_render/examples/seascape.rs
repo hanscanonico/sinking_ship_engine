@@ -160,6 +160,7 @@ fn main() {
             radius: 0.05,
             shadow: None,
             layers: LAYER_OPEN_AIR,
+            bounces: true,
         })
         .collect();
     r.set_lights(&lamps);

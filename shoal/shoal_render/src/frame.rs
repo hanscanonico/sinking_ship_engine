@@ -373,10 +373,11 @@ impl Renderer {
         self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
         mark("globals");
         let now = std::time::Instant::now();
-        let dt = self
-            .last_frame
-            .map(|t| (now - t).as_secs_f32().min(0.25))
-            .unwrap_or(1.0 / 60.0);
+        let dt = self.fixed_frame.unwrap_or_else(|| {
+            self.last_frame
+                .map(|t| (now - t).as_secs_f32().min(0.25))
+                .unwrap_or(1.0 / 60.0)
+        });
         self.last_frame = Some(now);
         let mut stats = FrameStats::default();
         let aspect = self.width as f32 / self.height as f32;

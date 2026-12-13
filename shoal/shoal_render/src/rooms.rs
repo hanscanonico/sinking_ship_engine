@@ -277,7 +277,10 @@ pub(crate) fn work_out(
         }
         room.own += sun * (area * out.dot(sun_to).max(0.0));
     }
-    for lamp in lamps.iter().filter(|l| l.layers & LAYER_INSIDE != 0) {
+    for lamp in lamps
+        .iter()
+        .filter(|l| l.bounces && l.layers & LAYER_INSIDE != 0)
+    {
         if let Some(index) = room_of(&to_box, rooms, lamp.position, LAMP_MARGIN) {
             own[index].own += flux(lamp);
         }
@@ -484,6 +487,7 @@ mod tests {
             radius: 0.05,
             shadow: None,
             layers: LAYER_INSIDE,
+            bounces: true,
         };
         let dark = [Vec3::ZERO; 9];
         let (lins, _) = work_out(&rooms, &[], &[lamp], &noon());
@@ -495,6 +499,13 @@ mod tests {
             ..lamp
         };
         let (lins, _) = work_out(&rooms, &[], &[open], &noon());
+        assert_eq!(lins.rooms[0].under(&dark), Vec3::ZERO);
+        // Nor one carried with the eye, or each box it crossed into would light up.
+        let carried = LocalLight {
+            bounces: false,
+            ..lamp
+        };
+        let (lins, _) = work_out(&rooms, &[], &[carried], &noon());
         assert_eq!(lins.rooms[0].under(&dark), Vec3::ZERO);
     }
 

@@ -230,9 +230,11 @@ impl HerLights {
             color: drawing::eye_fill::COLOUR,
             intensity: lumens_to_candela(self.eye_fill.lumens()),
             range: drawing::eye_fill::RANGE,
-            radius: 0.5,
+            radius: drawing::eye_fill::RADIUS,
             shadow: None,
             layers: LAYER_INSIDE,
+            // Lent to the box the eye stands in, it jumped to the next as the eye crossed.
+            bounces: false,
         })
     }
 }
@@ -498,5 +500,21 @@ pub(crate) mod tests {
             off.cmple(room.half + Vec3::splat(0.1)).all()
         });
         assert!(eye_room, "the eye's own room among them");
+    }
+
+    #[test]
+    fn the_eyes_fill_lights_round_the_eye_and_no_room_besides() {
+        let mut her = her("titanic");
+        let lamp = her.lights.lamps.planned()[her.lights.lamps.count() / 2].place;
+        let eye = Vec3::new(lamp.x as f32, lamp.y as f32 - 1.0, lamp.z as f32);
+        let mut dark = crate::dressing::resting(&her.layout);
+        let structure = Arc::clone(her.layout.structure.as_ref().expect("her structure"));
+        let cells = structure.cells.len();
+        dark.levels = vec![-100.0; cells];
+        dark.lit = vec![Power::Dark as u8; cells];
+        dark.cells = Some(Arc::new(sim::sinking::cell_map::CellMap::new(structure)));
+        let (lit, _) = frame(&mut her, eye, 0.0, true, Some(&dark));
+        let fill = lit.eye_fill.expect("her power gone, the eye's fill");
+        assert!(fill.intensity > 0.0 && !fill.bounces);
     }
 }

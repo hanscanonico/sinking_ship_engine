@@ -83,6 +83,7 @@ fn main() {
                 version: 0,
             }),
             layers: LAYER_INSIDE,
+            bounces: true,
         })
         .collect();
     r.set_lights(&lights);

@@ -109,6 +109,7 @@ fn main() {
                 version: 0,
             }),
             layers: LAYER_INSIDE,
+            bounces: true,
         })
         .collect();
     r.set_light_shadow_limits(32, 30.0, 72);

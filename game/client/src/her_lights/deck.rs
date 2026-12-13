@@ -264,6 +264,7 @@ impl DeckLamps {
             radius: deck_lights::radius(light.kind),
             shadow: None,
             layers: LAYER_OPEN_AIR,
+            bounces: true,
         }
     }
 }
