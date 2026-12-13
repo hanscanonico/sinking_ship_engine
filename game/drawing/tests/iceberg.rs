@@ -234,9 +234,12 @@ fn nothing_of_it_over_the_sea_cuts_into_her() {
             .fold(f64::NEG_INFINITY, |m, s| m.max(s.x + s.length * 0.5));
         for side in [1, -1] {
             let p = planner(&layout, side, SEED, f64::INFINITY);
+            let mut over: Vec<Vec3> = p.shape().iter().copied().filter(|c| c.y >= 0.0).collect();
+            over.sort_by_key(|c| [c.x, c.y, c.z].map(f64::to_bits));
+            over.dedup();
             for tick in (0..p.scrape_end + 600).step_by(20) {
                 let pose = p.pose_at(tick as f64);
-                for &corner in p.shape().iter().filter(|c| c.y >= 0.0) {
+                for &corner in &over {
                     let at = pose * corner;
                     if at.x < aft || at.x > fore {
                         continue;

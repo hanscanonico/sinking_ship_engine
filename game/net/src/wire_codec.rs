@@ -12,6 +12,7 @@ use sim::snapshot_digest::sha256_hex;
 use sim::snapshot_field::{Kind as FieldKind, Row, SnapValue, Snapshot, SnapshotField};
 use sim::vec2i::Vec2i;
 use sim::vec3::Vec3;
+use std::collections::VecDeque;
 use std::sync::{Arc, LazyLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -275,6 +276,73 @@ struct Kept {
     amount_numbers: Vec<i64>,
 }
 
+/// Snapshots' bodies by tick, newest last: what a later one is told against.
+#[derive(Clone, Default)]
+struct Bodies(VecDeque<(i32, Arc<Vec<i64>>)>);
+
+impl Bodies {
+    fn at(&self, tick: i32) -> Option<&Arc<Vec<i64>>> {
+        self.0
+            .iter()
+            .rev()
+            .find(|(at, _)| *at == tick)
+            .map(|(_, body)| body)
+    }
+
+    fn keep(&mut self, tick: i32, body: Arc<Vec<i64>>) {
+        self.0.retain(|(at, _)| *at != tick);
+        self.0.push_back((tick, body));
+        while self.0.len() > WireCodec::BODIES_HELD {
+            self.0.pop_front();
+        }
+    }
+}
+
+fn tick_of(snapshot: &Snapshot) -> i32 {
+    match snapshot.get("tick") {
+        Some(SnapValue::Int(tick)) => *tick,
+        _ => -1,
+    }
+}
+
+/// A bit a chunk, set where any number differs from `kept`'s, then those chunks' numbers.
+fn put_changes(output: &mut Writer, body: &[i64], kept: &[i64]) {
+    let size = WireCodec::DELTA_CHUNK;
+    let changed: Vec<bool> = body
+        .chunks(size)
+        .zip(kept.chunks(size))
+        .map(|(now, then)| now != then)
+        .collect();
+    for bits in changed.chunks(8) {
+        let byte = bits
+            .iter()
+            .enumerate()
+            .fold(0, |byte, (at, set)| byte | (i32::from(*set) << at));
+        output.put_u8(byte);
+    }
+
+    for (chunk, numbers) in body.chunks(size).enumerate() {
+        if changed[chunk] {
+            for number in numbers {
+                output.put_int(*number);
+            }
+        }
+    }
+}
+
+fn take_changes(reader: &mut Reader, kept: &[i64], numbers: &mut Vec<i64>) {
+    let size = WireCodec::DELTA_CHUNK;
+    let chunks = kept.len().div_ceil(size);
+    let mask: Vec<i32> = (0..chunks.div_ceil(8)).map(|_| reader.byte()).collect();
+    for (chunk, then) in kept.chunks(size).enumerate() {
+        if mask[chunk / 8] >> (chunk % 8) & 1 == 1 {
+            numbers.extend((0..then.len()).map(|_| reader.integer()));
+        } else {
+            numbers.extend_from_slice(then);
+        }
+    }
+}
+
 /// One per match; a clone is shared, as C# shares one in one process (`LoopbackMatch`).
 #[derive(Clone)]
 pub struct WireCodec {
@@ -283,11 +351,19 @@ pub struct WireCodec {
     hash: Vec<u8>,
     sent_props: Kept,
     taken_props: Kept,
+    sent: Bodies,
+    taken: Bodies,
 }
 
 impl WireCodec {
-    /// 14 added CHOICES; 13 the reference's, whose codec holds the number's history.
-    pub const PROTOCOL_VERSION: i32 = 14;
+    /// 15 sent what changed since a held snapshot (ADR 0130); 14 CHOICES; 13 the reference's.
+    pub const PROTOCOL_VERSION: i32 = 15;
+
+    /// A second of snapshots: a client further behind is sent the whole of the next.
+    pub const BODIES_HELD: usize = 32;
+
+    /// Numbers a bit of a changed snapshot's mask stands for.
+    pub const DELTA_CHUNK: usize = 8;
 
     /// Bump by hand when sim, bots or net would play the same data differently: in every hash.
     pub const SIM_BUILD: i32 = 12;
@@ -314,6 +390,8 @@ impl WireCodec {
             hash: Self::hex_decode_units(opening),
             sent_props: Kept::default(),
             taken_props: Kept::default(),
+            sent: Bodies::default(),
+            taken: Bodies::default(),
         }
     }
 
@@ -380,10 +458,15 @@ impl WireCodec {
         }
     }
 
-    /// Consecutive ticks, oldest first, so a lost packet costs nothing while a later one comes.
     pub fn encode_inputs(&self, frames: &[InputFrame]) -> Vec<u8> {
+        self.encode_inputs_holding(frames, -1)
+    }
+
+    /// Consecutive ticks, oldest first, so a lost packet costs nothing; `held`, its newest snapshot.
+    pub fn encode_inputs_holding(&self, frames: &[InputFrame], held: i32) -> Vec<u8> {
         let mut output = self.header(Kind::Input);
         output.put_int(frames.last().map_or(0, |frame| i64::from(frame.tick)));
+        output.put_int(i64::from(held));
         output.put_u8(frames.len() as i32);
         for frame in frames {
             let most = InputFrame::AXIS_MAX;
@@ -403,6 +486,7 @@ impl WireCodec {
             return frames;
         };
         let newest = reader.integer();
+        let _held = reader.integer();
         let count = reader.byte();
         // C#'s unchecked long arithmetic, wrapping as it does on a forged tick.
         let oldest = newest.wrapping_sub(i64::from(count)).wrapping_add(1);
@@ -426,7 +510,26 @@ impl WireCodec {
         frames
     }
 
-    /// Any seats it lists; each field at its kind's quantum (SnapshotField).
+    /// The tick of the newest snapshot this end decoded and still holds; -1 for none.
+    pub fn newest_taken(&self) -> i32 {
+        self.taken.0.back().map_or(-1, |(tick, _)| *tick)
+    }
+
+    /// An input packet's `held`; -1 for none, or a packet not of this match.
+    pub fn held_of(&self, bytes: &[u8]) -> i32 {
+        let Some(mut reader) = self.open(bytes, Kind::Input) else {
+            return -1;
+        };
+        reader.integer();
+        let held = reader.integer();
+        if reader.ok && in_int(held) {
+            held as i32
+        } else {
+            -1
+        }
+    }
+
+    /// Any seats it lists; each field at its kind's quantum (SnapshotField); all of it.
     pub fn encode_snapshot(
         &mut self,
         snapshot: &Snapshot,
@@ -434,10 +537,19 @@ impl WireCodec {
         heard: i32,
         early: i32,
     ) -> Vec<u8> {
+        self.encode_snapshot_from(snapshot, ack, heard, early, -1)
+    }
+
+    /// What changed since the snapshot of tick `held` its client holds, or all of it.
+    pub fn encode_snapshot_from(
+        &mut self,
+        snapshot: &Snapshot,
+        ack: i32,
+        heard: i32,
+        early: i32,
+        held: i32,
+    ) -> Vec<u8> {
         let mut values = Values::new(Vec::new());
-        values.put(i64::from(ack));
-        values.put(i64::from(heard));
-        values.put(i64::from(early));
         put_record(
             &mut values,
             snapshot,
@@ -445,27 +557,59 @@ impl WireCodec {
             Some(&mut self.sent_props),
             &mut self.pushed,
         );
+        let body = values.ints;
+        let tick = tick_of(snapshot);
+        let base = self
+            .sent
+            .at(held)
+            .filter(|kept| held >= 0 && held != tick && kept.len() == body.len())
+            .cloned();
         let mut output = self.header(Kind::Snapshot);
-        output.put_u32(values.ints.len() as i64);
-        for number in &values.ints {
-            output.put_int(*number);
+        output.put_int(if base.is_some() { i64::from(held) } else { -1 });
+        output.put_u32(3 + body.len() as i64);
+        for number in [ack, heard, early] {
+            output.put_int(i64::from(number));
         }
 
+        match &base {
+            Some(kept) => put_changes(&mut output, &body, kept),
+            None => {
+                for number in &body {
+                    output.put_int(*number);
+                }
+            }
+        }
+
+        self.sent.keep(tick, Arc::new(body));
         output.into_data()
     }
 
+    /// Its ack, heard and early, then its body; None for a packet whose base this end lacks.
     pub fn snapshot_numbers(&self, bytes: &[u8]) -> Option<Vec<i64>> {
         let mut reader = self.open(bytes, Kind::Snapshot)?;
+        let base = reader.integer();
         let count = reader.u32();
-        if !reader.ok || count > Self::MOST_BYTES / 8 {
+        if !reader.ok || !in_int(base) || !(3..=Self::MOST_BYTES / 8).contains(&count) {
             return None;
         }
 
-        let mut numbers = Vec::with_capacity(count as usize);
-        let mut index = 0;
-        while index < count && reader.ok {
+        let count = count as usize;
+        let mut numbers = Vec::with_capacity(count);
+        for _ in 0..3 {
             numbers.push(reader.integer());
-            index += 1;
+        }
+
+        if base < 0 {
+            while numbers.len() < count && reader.ok {
+                numbers.push(reader.integer());
+            }
+        } else {
+            let kept = self.taken.at(base as i32)?;
+            if kept.len() != count - 3 {
+                return None;
+            }
+
+            take_changes(&mut reader, kept, &mut numbers);
         }
 
         reader.finished().then_some(numbers)
@@ -473,6 +617,7 @@ impl WireCodec {
 
     pub fn decode_snapshot(&mut self, bytes: &[u8]) -> Option<SnapshotPacket> {
         let numbers = self.snapshot_numbers(bytes)?;
+        let body = Arc::new(numbers[3..].to_vec());
         let mut values = Values::new(numbers);
         let ack = values.take();
         let heard = values.take();
@@ -482,6 +627,7 @@ impl WireCodec {
             return None;
         }
 
+        self.taken.keep(tick_of(&snapshot), body);
         Some(SnapshotPacket::new(
             Arc::new(snapshot),
             ack as i32,

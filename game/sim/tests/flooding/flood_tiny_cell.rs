@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use crate::box_barge::BoxBarge;
 use crate::common::flooding::root;
+use crate::flooding::box_barge::BoxBarge;
 use sim::sinking::ship_opening::OpeningKind;
 use sim::sinking::{FloodState, HitDamage, SeaPhysics, ShipOpening, SinkStepper};
 use sim::{SimMath, Vec3};

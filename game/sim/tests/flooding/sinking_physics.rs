@@ -1,8 +1,8 @@
 //! Her physics held to Godot's answers to the last bit (`tests/golden/sinking_physics.txt`).
 
-use crate::box_barge::BoxBarge;
 use crate::common::flooding::{sea, structure};
 use crate::common::golden_text::{lines, number, numbers, same, same_all, words};
+use crate::flooding::box_barge::BoxBarge;
 use sim::shared::Shared;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::{

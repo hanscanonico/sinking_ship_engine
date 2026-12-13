@@ -177,6 +177,8 @@ pub struct Room {
     pub since: i32,
     /// Per tick: bots, sim and snapshots, for the server's log.
     pub step_usec: Vec<i64>,
+    /// Its last match was of `ServerRules::heavy_ships`: counted while the room is not waiting.
+    pub heavy: bool,
     seats: IndexMap<i32, Arc<Mutex<ClientSeat>>>,
     microseconds: Microseconds,
 }
@@ -201,6 +203,7 @@ impl Room {
             baking: None,
             begun: -1,
             loaded: false,
+            heavy: false,
             since: beat,
             step_usec: Vec::new(),
             seats: IndexMap::new(),

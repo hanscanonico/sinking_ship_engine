@@ -440,7 +440,9 @@ impl MatchClient {
 
         frames.reverse();
         if !frames.is_empty() {
-            let bytes = self.codec.encode_inputs(&frames);
+            let bytes = self
+                .codec
+                .encode_inputs_holding(&frames, self.codec.newest_taken());
             self.wire.send(self.host, &bytes);
         }
     }

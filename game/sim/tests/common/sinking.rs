@@ -376,7 +376,40 @@ pub fn breaking(seats: i32, bonus_rules: Option<Arc<sim::BonusRules>>) -> MatchC
     );
     made.countdown_ticks = 0;
     made.bonus_rules = bonus_rules;
+    baked_once(&mut made);
     made
+}
+
+/// Her sinking baked by the first config of her data, ship, seed and scenario, then taken.
+pub fn baked_once(config: &mut MatchConfig) {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    static CHOSEN: OnceLock<Mutex<IndexMap<u64, Arc<Choice>>>> = OnceLock::new();
+    if !config.scenario.is_physical() || config.ship.structure.is_none() {
+        return;
+    }
+
+    let mut key = DefaultHasher::new();
+    (&config.data_root, config.match_seed).hash(&mut key);
+    MatchConfig::describe(&*config.ship).hash(&mut key);
+    MatchConfig::describe(&*config.scenario).hash(&mut key);
+    let key = key.finish();
+    let chosen = CHOSEN.get_or_init(Default::default);
+    let kept = chosen
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(&key)
+        .cloned();
+    match kept {
+        Some(kept) => assert!(config.take_sinking(kept), "nothing under way yet"),
+        None => {
+            if let Some(baked) = config.sinking() {
+                chosen
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .insert(key, baked);
+            }
+        }
+    }
 }
 
 /// TestData.AfterParting: -1 when she never parts.

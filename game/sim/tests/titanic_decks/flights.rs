@@ -4,7 +4,7 @@ use sim::surfaces::ObstacleBody;
 use std::sync::OnceLock;
 
 use crate::common::{sims, sinking};
-use crate::text;
+use crate::titanic_decks::text;
 use sim::ship_ramp::RampAxis;
 use sim::sim_math::SimMath;
 use sim::{MatchSim, ShipLayout, Surfaces, Ticks, Vec2, Vec3};
