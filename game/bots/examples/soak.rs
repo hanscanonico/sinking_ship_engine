@@ -38,7 +38,9 @@ use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
 use sim::player_state::PlayerBody;
 use sim::rect2::Rect2;
+use sim::replayed::{ReplayedMatch, Verdict};
 use sim::ship_pose::ShipPose;
+use sim::snapshot_digest::Checkpoint;
 use sim::snapshot_field::Snapshot;
 use sim::spread::{SeatSlot, Spread};
 use sim::ticks::Ticks;
@@ -1259,18 +1261,16 @@ fn replays(
     ticks: i32,
     digest: &str,
 ) -> Option<String> {
-    let mut replay = MatchSetup::given(log.replay_sources())
-        .warm(Warm::Cold)
-        .make(config)
-        .runner;
-    while !replay.is_over() && replay.tick() < ticks {
-        replay.step();
-    }
-    (replay.tick() != ticks || replay.digest.hex() != digest).then(|| {
+    let stood = Checkpoint {
+        tick: ticks,
+        digest: digest.to_owned(),
+    };
+    let mut replay = ReplayedMatch::of_log(log, config, stood);
+    (replay.play_out() != Verdict::Verified).then(|| {
         format!(
             "replayed from its log to tick {} digest {}, played to tick {ticks} digest {digest}",
             replay.tick(),
-            replay.digest.hex()
+            replay.digest()
         )
     })
 }

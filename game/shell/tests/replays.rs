@@ -10,9 +10,9 @@ use sim::match_args::RunMatch;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
+use sim::match_setup::Warm;
 use sim::replay_listing::ReplayListing;
-use sim::replay_rules::ReplayRules;
-use sim::replay_timeline::ReplayTimeline;
+use sim::replayed::{Replay, Verdict};
 
 const PLAYED: i32 = 120;
 
@@ -79,22 +79,22 @@ fn a_match_is_kept_and_plays_back_to_the_same_snapshot() {
         .to_string_lossy()
         .starts_with("2026-12-06_12-00-00_"));
 
-    let mut read = store.load(&path).expect("read back");
+    let read = store.load(&path).expect("read back");
     assert_eq!(read.match_seed, 1701);
-    let config = read.config(&rules).expect("its match");
-    let replay_rules =
-        Arc::new(ReplayRules::load_default(&rules.data_root).expect("the replay rules"));
-    let mut timeline = ReplayTimeline::new(&read, replay_rules, config);
-    while !timeline.at_end() {
-        timeline.step();
-    }
+    let replay = Replay::open(read, &rules, BUILD).expect("its match");
+    let (mut replayed, _) = replay.play(Warm::Cold);
     assert_eq!(
-        timeline.tick(),
+        replayed.play_out(),
+        Verdict::Verified,
+        "held to its checkpoints"
+    );
+    assert_eq!(
+        replayed.tick(),
         runner.tick(),
         "played to where the match stood"
     );
     assert_eq!(
-        timeline.runner().digest.hex(),
+        replayed.digest(),
         runner.digest.hex(),
         "the same match, tick for tick"
     );

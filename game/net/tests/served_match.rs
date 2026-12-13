@@ -11,10 +11,9 @@ use sim::input_frame::InputFrame;
 use sim::input_source::{IdleSource, InputSource};
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_config::MatchConfig;
-use sim::match_runner::MatchRunner;
 use sim::match_setup::{MatchSetup, Warm};
-use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
+use sim::replayed::{ReplayedMatch, Verdict};
 use sim::seed_streams::SeedStreams;
 use sim::snapshot_field::{field, Snapshot};
 use sim::ticks::Ticks;
@@ -193,17 +192,11 @@ fn a_served_match_reaches_every_client_and_replays_from_the_hosts_log() {
     }
 
     let log = Arc::new(host.runner.input_log.clone());
-    let mut replayed = MatchRunner::new(MatchSim::create(&config), log.replay_sources());
-    replayed.run(host.tick() + 1);
+    let mut replayed = ReplayedMatch::of_log(&log, &config, host.runner.stood());
     assert_eq!(
-        replayed.tick(),
-        host.tick(),
-        "the log replays to the same end"
-    );
-    assert_eq!(
-        replayed.digest.hex(),
-        host.runner.digest.hex(),
-        "the host's match is the one its input log replays"
+        replayed.play_out(),
+        Verdict::Verified,
+        "the host's match is the one its input log replays, to the same end"
     );
     eprintln!(
         "served match: {} ticks, {beats} beats in {:.2} s, replayed by {:.2} s",

@@ -73,8 +73,8 @@ index): `MatchSim.grabbing`, `Hazards.loose/unhung/stepped/stirring` are `Vec<i3
   `Arc<ShipPose>`, built once, never changed after (C#: "a value nobody changes").
 - `ShipLayout`, `ShipStructure`, `SinkScenario`: `Arc`, owned by the config, read by all.
 - `MatchSim` owns `MatchState` (its players, props, events) and its parts; `MatchRunner` owns
-  the `MatchSim`, the `InputLog` and the `Vec<Box<dyn InputSource>>`. `ReplayTimeline` owns
-  its runner and reaches the sim and sources through it.
+  the `MatchSim`, the `InputLog` and the `Vec<Box<dyn InputSource>>`. A `ReplayedMatch`
+  (ADR 0137) owns its runner, its check and its keyframes; `ReplayTimeline` owns one.
 - Bots: `BotInputSource` owns its `BotBrain` and `BotView`; the view keeps
   `Arc<Snapshot>`s and the `Arc<ShipPose>` it was handed (`InputSource::observe`).
 - `ShapeStock` (shared through the config) is a `Mutex` over `Arc<dyn Any + Send + Sync>`

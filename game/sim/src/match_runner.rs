@@ -47,12 +47,12 @@ impl MatchRunner {
         runner
     }
 
-    /// As C#'s `new MatchRunner(sim, sources)` on the same ones (ReplayTimeline.Seek).
-    pub(crate) fn restart(&mut self) {
+    /// At a state it stepped through, the digest as it stood there (C# restarts it: ADR 0137).
+    pub(crate) fn resume(&mut self, at: &Snapshot, digest: SnapshotDigest) {
+        self.sim.restore(at);
         self.input_log = InputLog::new(Some(&self.sim.config), self.sim.state.tick);
         self.snapshot = self.sim.snapshot();
-        self.digest = SnapshotDigest::new();
-        self.digest.add(&self.snapshot, self.sim.is_over());
+        self.digest = digest;
         self.checkpoints.clear();
         self.show();
     }
@@ -109,13 +109,18 @@ impl MatchRunner {
     pub fn checkpoints(&self) -> Vec<Checkpoint> {
         let mut kept = self.checkpoints.clone();
         if kept.last().is_none_or(|last| last.tick != self.tick()) {
-            kept.push(Checkpoint {
-                tick: self.tick(),
-                digest: self.digest.hex().to_string(),
-            });
+            kept.push(self.stood());
         }
 
         kept
+    }
+
+    /// Where the digest stands now: what its log alone is held to (`ReplayedMatch::of_log`).
+    pub fn stood(&self) -> Checkpoint {
+        Checkpoint {
+            tick: self.tick(),
+            digest: self.digest.hex().to_string(),
+        }
     }
 
     pub fn run(&mut self, max_ticks: i32) -> Vec<SimEvent> {

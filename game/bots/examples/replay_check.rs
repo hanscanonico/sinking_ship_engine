@@ -11,11 +11,11 @@ use bots::checks::{self, clock, EyeCheck, OFF_FLOOR_TICKS};
 use bots::dump;
 use shoal_jobs::JobPool;
 use sim::match_rules::MatchRules;
-use sim::match_runner::MatchRunner;
 use sim::match_setup::{MatchSetup, Warm};
 use sim::match_state::MatchPhase;
 use sim::player_state::PlayerBody;
-use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
+use sim::replay_file::ReplayFile;
+use sim::replayed::{Replay, ReplayedMatch, Verdict};
 use sim::ticks::Ticks;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -62,34 +62,37 @@ fn main() {
     };
 
     let bytes = std::fs::read(path).expect("the replay read");
-    let mut replay = ReplayFile::from_bytes(&bytes, "").expect("a replay");
+    let file = ReplayFile::from_bytes(&bytes, "").expect("a replay");
     let rules = Arc::new(MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).unwrap());
-    let playable = replay.playable(&rules);
+    let opened = Replay::open(file.clone(), &rules, BUILD);
     say!(
         "{}: ship={} seed={} seats={} ticks={} ({}) winner={} ended={} playable={}",
         path,
-        replay.ship,
-        replay.match_seed,
-        replay.seats,
-        replay.ticks,
-        clock(replay.ticks),
-        replay.winner,
-        replay.ended,
-        playable
+        file.ship,
+        file.match_seed,
+        file.seats,
+        file.ticks,
+        clock(file.ticks),
+        file.winner,
+        file.ended,
+        opened.is_ok()
     );
     say!(
         "format {}: recorded by {}, played by {}; {} checkpoints",
-        replay.format,
-        if replay.build.is_empty() {
+        file.format,
+        if file.build.is_empty() {
             "an unknown build"
         } else {
-            &replay.build
+            &file.build
         },
         BUILD,
-        replay.checkpoints.len()
+        file.checkpoints.len()
     );
-    let mut verify = ReplayCheck::of(&replay, BUILD);
-    let config = replay.config(&rules).expect("its config");
+    let replay = opened.unwrap_or_else(|why| {
+        say!("not played: {}", why.reason());
+        std::process::exit(1)
+    });
+    let config = Arc::clone(replay.config());
     let shadows = dumping && !args.iter().any(|a| a == "--no-bots");
     let (setup, thoughts) = if shadows {
         #[expect(clippy::redundant_clone, reason = "`dumped` is read again below")]
@@ -99,31 +102,31 @@ fn main() {
             dumped.clone()
         };
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        let (setup, thoughts) = dump::shadowed(replay.replay_sources(), &seats);
+        let (setup, thoughts) = dump::shadowed(replay.sources(), &seats);
         let pool = Arc::new(JobPool::new(threads));
         (setup.spread(bots::spread(Some(&pool))), thoughts)
     } else {
-        (MatchSetup::given(replay.replay_sources()), Vec::new())
+        (MatchSetup::given(replay.sources()), Vec::new())
     };
-    let mut runner = setup.warm(Warm::Cold).make(&config).runner;
+    let (mut replayed, _) = replay.play_on(setup.warm(Warm::Cold));
     // Dumping, played on to the first checkpoint at or past the last moment: it vouches for it.
     let end = match targets.last() {
-        Some(&last) => replay
+        Some(&last) => file
             .checkpoints
             .iter()
             .map(|c| c.tick)
             .find(|&t| t >= last)
             .unwrap_or(last)
-            .min(replay.ticks),
-        None => replay.ticks,
+            .min(replayed.end()),
+        None => replayed.end(),
     };
     let mut moments = Vec::new();
-    let mut take_moment = |runner: &MatchRunner| {
-        if targets.binary_search(&runner.tick()).is_ok() {
-            moments.push(dump::moment_json(&runner.sim, &dumped, &thoughts));
+    let mut take_moment = |replayed: &ReplayedMatch| {
+        if targets.binary_search(&replayed.tick()).is_ok() {
+            moments.push(dump::moment_json(replayed.sim(), &dumped, &thoughts));
         }
     };
-    take_moment(&runner);
+    take_moment(&replayed);
 
     let hull = checks::hull_of(&config.ship);
     say!("decks' outline: {:?} .. {:?}", hull.position, hull.end());
@@ -137,16 +140,16 @@ fn main() {
     // Per seat, the place its eye is in now; by place, seat-ticks, the first time and seat.
     let mut eye_in: Vec<Option<String>> = vec![None; seats];
     let mut eye_places: BTreeMap<String, (u64, i32, i32)> = BTreeMap::new();
-    while !runner.is_over() && runner.tick() < end {
-        runner.step();
-        take_moment(&runner);
-        if let Some(tick) = verify.check_runner(&runner) {
+    while !replayed.done() && replayed.tick() < end {
+        let diverged = replayed.step().diverged;
+        take_moment(&replayed);
+        if let Some(tick) = diverged {
             say!(
                 "!! {} diverged: the digest is not the one recorded (it went wrong within the 10 s before)",
                 clock(tick)
             );
         }
-        let sim = &runner.sim;
+        let sim = replayed.sim();
         let tick = sim.state.tick - 1;
         let live = sim.state.phase != MatchPhase::Countdown;
         let pose = sim.pose();
@@ -257,27 +260,29 @@ fn main() {
     }
     say!(
         "ended at {} over={} winner={}",
-        clock(runner.tick()),
-        runner.is_over(),
-        runner.sim.state.winner()
+        clock(replayed.tick()),
+        replayed.runner().is_over(),
+        replayed.sim().state.winner()
     );
-    match verify.verdict() {
+    match replayed.verdict() {
         Verdict::Verified => say!("verified: every checkpoint's digest as recorded"),
-        Verdict::Diverged(tick) => say!("diverged at {}{}", clock(tick), verify.builds()),
+        Verdict::Diverged(tick) => say!("diverged at {}{}", clock(tick), replayed.builds()),
         Verdict::Unverified => say!("unverified: a file with no checkpoints (format 1)"),
         Verdict::Holding => say!("unfinished: checkpoints past where the replay stopped"),
     }
     if dumping {
-        let digests = match verify.verdict() {
+        let digests = match replayed.verdict() {
             Verdict::Verified | Verdict::Holding => {
-                format!("as recorded to {}", clock(runner.tick()))
+                format!("as recorded to {}", clock(replayed.tick()))
             }
-            Verdict::Diverged(tick) => format!("diverged at {}{}", clock(tick), verify.builds()),
+            Verdict::Diverged(tick) => {
+                format!("diverged at {}{}", clock(tick), replayed.builds())
+            }
             Verdict::Unverified => "unverified (format 1)".to_owned(),
         };
         let missed: Vec<String> = targets
             .iter()
-            .filter(|&&t| t > runner.tick())
+            .filter(|&&t| t > replayed.tick())
             .map(|t| t.to_string())
             .collect();
         println!(
@@ -285,13 +290,13 @@ fn main() {
              \"length\": {}, \"rate\": {}, \"recorded_by\": {}, \"digests\": {}, \"bots\": {}, \
              \"not_reached\": [{}],\n\"moments\": [\n{}\n]}}",
             dump::text(path),
-            dump::text(&replay.ship),
-            replay.match_seed,
-            replay.seats,
-            replay.ticks,
-            dump::text(&clock(replay.ticks)),
+            dump::text(&file.ship),
+            file.match_seed,
+            file.seats,
+            file.ticks,
+            dump::text(&clock(file.ticks)),
             Ticks::RATE,
-            dump::text(&replay.build),
+            dump::text(&file.build),
             dump::text(&digests),
             dump::text(if shadows { "shadowed" } else { "off" }),
             missed.join(", "),
