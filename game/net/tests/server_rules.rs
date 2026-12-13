@@ -117,6 +117,27 @@ fn bad_server_rules_are_told() {
     }
 }
 
+#[test]
+fn heavy_ships_are_bounded_and_never_quick() {
+    let shipped = ServerRules::load_default(&common::data_root()).unwrap();
+    assert_eq!(shipped.heavy_ships, vec!["titanic".to_string()]);
+    assert_eq!(shipped.max_heavy_rooms, 2);
+    let unbounded = rules_with(|changed| {
+        changed.heavy_ships = vec!["titanic".to_string()];
+        changed.max_heavy_rooms = 0;
+    });
+    assert!(names(&unbounded.problems(), "max_heavy_rooms"));
+    let quick = rules_with(|changed| {
+        changed.heavy_ships = vec!["steamer".to_string()];
+        changed.max_heavy_rooms = 1;
+        changed.quick_ships = vec!["steamer".to_string()];
+    });
+    assert!(names(
+        &quick.problems(),
+        "no quick_ships may be heavy_ships"
+    ));
+}
+
 /// NamesAreBounded: "Ada\n" trimmed here, but refused by the codec (printable ASCII only).
 #[test]
 fn names_are_bounded() {
