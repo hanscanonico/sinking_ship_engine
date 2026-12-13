@@ -1,5 +1,4 @@
-//! A bot's way over the floor to its next portal (BotFloorWay), on the Titanic's G deck and
-//! forecastle; and a room's floor in the pieces a body walks between (WalkPieces).
+//! BotFloorWay on the Titanic's G deck and forecastle; WalkPieces.
 
 use crate::common;
 
@@ -20,35 +19,30 @@ const FORECASTLE: f64 = 4.3125;
 const D_DECK: f64 = -1.25;
 const B_DECK: f64 = 2.75;
 
-/// The fore side of her foremast, standing on her centreline forward of the windlass.
 const FOREMAST_FORE_SIDE: f64 = 95.875;
 
-/// How far round its feet a walk's step is looked at for what stands on her deck: a way round is
-/// walked straight as far as a body Lean of its radius round gets, and between the points a
-/// straight walk is looked at, a step may graze what that body would slide along.
+/// Not the body's radius: a way round may graze what a body would slide along.
 const FEET: f64 = 0.05;
 
 fn held(x: f64, y: f64, z: f64) -> Vec3 {
     Vec3::new(x, y, z).held()
 }
 
-/// In the passage, just off the foot of the stair down from F deck.
+/// Off the foot of the stair down from F deck.
 fn stair_foot() -> Vec3 {
     held(-110.6, G_DECK, 0.3)
 }
 
-/// In the passage to the two-berth room, past its door aft.
+/// Past the two-berth room's door aft.
 fn past_the_door() -> Vec3 {
     held(-117.5, G_DECK, 1.2)
 }
 
-/// In the passage, aft of both stairs, a body's width in front of that door.
 fn before_the_door() -> Vec3 {
     held(-115.0, G_DECK, 1.2)
 }
 
-/// On her forecastle, a body's width in from the head of the ladder up from her forward well to
-/// port, and by the head of the starboard ladder.
+/// The ladders up from her forward well.
 fn port_ladder_head() -> Vec3 {
     held(92.4, FORECASTLE, -4.86)
 }
@@ -57,8 +51,6 @@ fn starboard_ladder_head() -> Vec3 {
     held(95.0, FORECASTLE, 6.0)
 }
 
-/// On her forecastle abaft No. 1 hatch's port corner, beside the steam winch; inside the hatch's
-/// coaming; and on her head, up the step forward.
 fn by_no1_hatch() -> Vec3 {
     held(103.2, FORECASTLE, -1.8)
 }
@@ -71,8 +63,7 @@ fn on_her_head() -> Vec3 {
     held(113.0, 4.9375, 5.0)
 }
 
-/// D deck's third-class open space forward of B: just off the foot of the ladder down from the
-/// third-class ladderway on C deck; and past the open space's 8 m join aft, behind the ladder.
+/// D deck's third-class open space, off the ladder down from C deck; then past its 8 m join aft.
 fn ladder_foot() -> Vec3 {
     held(97.2, D_DECK, -5.9)
 }
@@ -81,8 +72,7 @@ fn behind_the_ladder() -> Vec3 {
     held(90.5, D_DECK, -6.75)
 }
 
-/// B deck's second-class entrance aft, beside the head of the stair down to C deck, where a walk
-/// straight at the head runs across the railing along the stair's starboard side.
+/// Where a walk straight at the stair's head runs across its starboard railing.
 fn beside_the_stair_head() -> [Vec3; 4] {
     [
         held(-90.3, B_DECK, -0.6),
@@ -92,12 +82,10 @@ fn beside_the_stair_head() -> [Vec3; 4] {
     ]
 }
 
-/// Off the stair's foot, on C deck.
 fn off_the_stair_foot() -> Vec3 {
     held(-86.6, 0.0, -2.1)
 }
 
-/// A ship, her walk graph, and the rules they were made by.
 struct Ship {
     layout: Arc<ShipLayout>,
     graph: Shared<WalkGraph>,
@@ -146,7 +134,6 @@ impl Ship {
         self.graph.borrow().toward(leg, at, surface)
     }
 
-    /// The portal from the zone at a point into the zone at another, or none.
     fn portal(&self, from: Vec3, into: Vec3) -> Option<Portal> {
         let out_of = self.zone(from);
         let to = self.zone(into);
@@ -158,8 +145,7 @@ impl Ship {
             .cloned()
     }
 
-    /// Walks a leg from a point by a way the way a bot follows it, at most so many looks, a
-    /// quarter metre toward each aim: every point it walks through, each with the surface under it.
+    /// As a bot follows it, a quarter metre a look.
     fn walk(
         &self,
         way: &mut BotFloorWay,
@@ -183,8 +169,7 @@ impl Ship {
         stood
     }
 
-    /// Walks a way at a point in the zone another stands in, the way a bot walks at its target
-    /// there, at most so many looks, a quarter metre toward each aim: every point it walks through.
+    /// As a bot walks at a target in its own zone, a quarter metre a look.
     fn walk_at(&self, way: &mut BotFloorWay, from: Vec3, to: Vec3, looks: i32) -> Vec<Vec3> {
         let mut at = from;
         let mut stood = Vec::new();
@@ -223,7 +208,6 @@ fn move_toward(from: Vec3, to: Vec3, delta: f64) -> Vec3 {
     }
 }
 
-/// A quarter metre from a point toward an aim, over the floor.
 fn stepped(at: Vec3, aim: Vec3) -> Vec3 {
     let flat = Vec2::new(aim.x - at.x, aim.z - at.z).held();
     (at + limit_length(Vec3::new(flat.x, 0.0, flat.y), 0.25)).held()
@@ -233,9 +217,7 @@ fn flat(at: Vec3, to: Vec3) -> f64 {
     Vec2::new(at.x - to.x, at.z - to.z).held().length()
 }
 
-/// From the foot of the stair it came down, the door aft's point is behind that stair, and a walk
-/// straight at it runs onto the stair on down; its way round leads along the passage's far side of
-/// the stair it came down and up to the door, every step on her G deck's floor.
+/// A walk straight at the door would run onto the stair on down.
 #[test]
 fn a_bot_goes_round_the_stairs_in_the_passage_to_its_door() {
     let ship = titanic();
@@ -260,9 +242,7 @@ fn a_bot_goes_round_the_stairs_in_the_passage_to_its_door() {
     );
 }
 
-/// Off the foot of a ladder, a bot's route goes through an 8 m join behind it whose point
-/// (WalkGraph.Toward) stays a body's width ahead along its line: it goes round the ladder on her
-/// D deck's floor to the join.
+/// The join's point (WalkGraph.Toward) stays a body's width ahead along its line.
 #[test]
 fn a_bot_goes_round_the_ladder_it_came_down_to_a_wide_join_behind_it() {
     let ship = titanic();
@@ -296,7 +276,6 @@ fn a_bot_goes_round_the_ladder_it_came_down_to_a_wide_join_behind_it() {
     assert!(through, "through the join, at {at}");
 }
 
-/// Where a walk straight at the route's point holds, it is the point the bot walks to.
 #[test]
 fn a_bot_walks_straight_where_it_can() {
     let ship = titanic();
@@ -317,8 +296,7 @@ fn a_bot_walks_straight_where_it_can() {
     );
 }
 
-/// On her forecastle, a seat by the starboard ladder's head stands behind the steam windlass: the
-/// way round goes forward of the windlass and round her foremast, never into her deck gear.
+/// The target stands behind the steam windlass: round forward of it and her foremast.
 #[test]
 fn a_bot_goes_round_the_windlass_to_its_target_on_her_forecastle() {
     let ship = titanic();
@@ -356,9 +334,7 @@ fn a_bot_goes_round_the_windlass_to_its_target_on_her_forecastle() {
     );
 }
 
-/// A way round to inside No. 1 hatch's coaming, where no body stands: no square round it stands,
-/// so no search could end there, and none is made. One that gives the way to the square it came
-/// nearest (shortBy) still looks.
+/// Inside No. 1 hatch's coaming; one asking for the nearest square (shortBy) still looks.
 #[test]
 fn no_way_is_searched_for_to_where_no_body_stands() {
     let ship = titanic();
@@ -380,9 +356,7 @@ fn no_way_is_searched_for_to_where_no_body_stands() {
     );
 }
 
-/// A look from where no body could stand — inside No. 1 hatch's coaming — finds no way round and
-/// walks at the route's point; the next, from where it stands, still finds the way round the
-/// hatch to the step up onto her head (#497).
+/// #497.
 #[test]
 fn a_look_from_where_no_body_stands_leaves_the_leg_its_ways_round() {
     let ship = titanic();
@@ -407,9 +381,7 @@ fn a_look_from_where_no_body_stands_leaves_the_leg_its_ways_round() {
     assert!(way.holds(Some(&leg), by_no1_hatch()), "on its way round");
 }
 
-/// Beside the head of B deck's stair aft, a walk straight at the head runs across the railing
-/// along the stair's side: the bot walks at a point of a way round by the floor instead, and not
-/// across a railing (#550, #555).
+/// #550, #555.
 #[test]
 fn a_bot_beside_a_stairs_head_never_walks_across_its_railing() {
     let ship = titanic();
@@ -429,9 +401,7 @@ fn a_bot_beside_a_stairs_head_never_walks_across_its_railing() {
     }
 }
 
-/// On the steamer's main deck aft, a bot's route goes up the bridge's starboard stair, its way
-/// round back through the saloon: from further than Narrow off the stair's foot none is found and
-/// it walks on; nearing the foot it looks again and goes round.
+/// Further than Narrow off the stair's foot none is found; nearing it, round by the saloon.
 #[test]
 fn a_bot_looks_again_for_a_way_round_once_near_its_legs_end() {
     let ship = ship_of(deck::layout("steamer"));
@@ -455,7 +425,6 @@ fn a_bot_looks_again_for_a_way_round_once_near_its_legs_end() {
         "walks on forward from aft"
     );
 
-    // Walked on at its aim, half a metre a look, it turns back aft before the stair's foot.
     let mut at = aft;
     let mut aim = to;
     for _ in 0..40 {
@@ -480,10 +449,9 @@ fn a_bot_looks_again_for_a_way_round_once_near_its_legs_end() {
 
 const E_DECK: f64 = -5.9375;
 
-/// The steamer's aft stores: between her wells, and by the foot of a stair down into them.
 const STEAMER_STORES: f64 = -3.1;
 
-/// HeldPose.Flooded with no water: her level and dry, her main deck at her freeboard.
+/// HeldPose.Flooded with no water.
 fn dry(layout: &ShipLayout) -> Arc<ShipPose> {
     let origin = layout.freeboard;
     let mut pose = ShipPose::new(
@@ -503,7 +471,7 @@ fn dry(layout: &ShipLayout) -> Arc<ShipPose> {
     Arc::new(pose)
 }
 
-/// TestData.FixtureLayout: a test-only ship's layout, loaded anew.
+/// TestData.FixtureLayout.
 fn fixture_layout(name: &str) -> ShipLayout {
     let kinds = Arc::new(PropKinds::load(&deck::root()).expect("the kinds"));
     let file = format!("ships/{name}.json");
@@ -513,7 +481,6 @@ fn fixture_layout(name: &str) -> ShipLayout {
     layout
 }
 
-/// The room of a layout whose floor a point stands on.
 fn room(layout: &ShipLayout, rules: &BrawlRules, at: Vec3) -> i32 {
     layout
         .rooms
@@ -525,7 +492,7 @@ fn room(layout: &ShipLayout, rules: &BrawlRules, at: Vec3) -> i32 {
         .map_or(WalkGraph::NONE, |room| room as i32)
 }
 
-/// Whether a route from a graph's main deck reaches a zone, her held dry and level.
+/// From her main deck, her held dry and level.
 fn reached(ship: &Ship, zone: i32) -> bool {
     let level = dry(&ship.layout);
     for platform in &ship.layout.platforms {
@@ -588,8 +555,7 @@ fn room_of_point(ship: &Ship, at: Vec3) -> i32 {
     room(&ship.layout, &ship.rules, at)
 }
 
-/// Every piece of a room on the Titanic and on her sisters is one a route from her main deck
-/// reaches: her layout leaves no pocket to put back into its room (#531).
+/// Every piece is one a route from her main deck reaches (#531).
 #[test]
 fn no_piece_of_the_titanic_or_her_sisters_is_put_back() {
     let ships = [
@@ -624,8 +590,7 @@ fn no_piece_of_the_titanic_or_her_sisters_is_put_back() {
     }
 }
 
-/// On the reference's steamer, whose aft stores two railed hatches side by side cut in pieces;
-/// the reworked one has a single hatch there (ADR 0117).
+/// The reference's steamer: ours has a single hatch in her aft stores (ADR 0117).
 #[test]
 fn a_room_cut_between_railed_wells_is_held_whole() {
     crate::common::on_reference(|| {

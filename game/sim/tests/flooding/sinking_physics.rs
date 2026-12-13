@@ -1,5 +1,4 @@
-//! ShipMotion, Seabed, Attitude, LevelHull, HullGirder, OpeningFlow and ShippedWater held to the
-//! Godot game's answers to the last bit (`tests/golden/sinking_physics.txt`).
+//! Her physics held to Godot's answers to the last bit (`tests/golden/sinking_physics.txt`).
 
 use crate::box_barge::BoxBarge;
 use crate::common::flooding::{sea, structure};
@@ -127,9 +126,7 @@ fn the_trawler_as_loaded_answers_to_the_last_bit() {
     });
 }
 
-/// The golden script's box barge: 40 m by 10 m by 6 m at 3 m of draught, cut in 2 m sections,
-/// the four amidships with a deckhouse; three cells below and an open well on her deck; every
-/// corner a number a 32-bit float holds exactly.
+/// The golden script's; every corner a number a 32-bit float holds exactly.
 fn barge() -> ShipStructure {
     let mut barge = BoxBarge::new(40.0, 10.0, 6.0, 3.0, 3.75);
     barge.section_length = 2.0;
@@ -180,7 +177,6 @@ fn barge() -> ShipStructure {
     structure
 }
 
-/// One hull asked everything the script asked of it, line by line.
 struct Asked {
     ship: String,
     structure: ShipStructure,
@@ -208,7 +204,7 @@ impl Asked {
         }
     }
 
-    /// Holds her to every line of hers; how many there were.
+    /// How many lines there were.
     fn run(&mut self) -> i32 {
         let mut read = 0;
         for line in lines(GOLDEN) {
@@ -301,8 +297,7 @@ impl Asked {
         let rest = hull.height_of(own);
         let depth = self.structure.waterline_y - self.structure.keel_y + 1.0;
 
-        // C# keeps her scales (a length, a volume, an area) for the reader only: every answer
-        // here is held to the bit. Her masses, her waterline and her keel are 64-bit floats in Godot too.
+        // C#'s scales are for the reader only; her masses and heights are 64-bit in Godot too.
         same(own, given[0], &format!("{line}: own"));
         same(depth, given[2], &format!("{line}: depth"));
         same(rest, given[1], &format!("{line}: rest"));
@@ -331,7 +326,6 @@ impl Asked {
             &format!("{line}: waterplane"),
         );
 
-        // The height of her own volume there, as the script asked it.
         same(
             hull.height_of(hull.volume(given[0])),
             given[3],
@@ -384,7 +378,7 @@ impl Asked {
             &format!("{line}: sea at"),
         );
 
-        // Asked again, the memo's answer; bare, the same.
+        // Asked again, the memo's answer.
         same_all(
             &motion.lift_under(rotation, sea, None),
             &lift,
@@ -491,7 +485,6 @@ impl Asked {
         );
     }
 
-    /// Her cells' boxes, turned level.
     fn shipping_line(
         &mut self,
         line: &str,
@@ -564,7 +557,7 @@ impl Asked {
     }
 }
 
-/// Each cell's water: its capacity times the fill of its place, three by three.
+/// Fills given three by three.
 fn water(boxes: &[TiltedBox], given: &[f64], fills: usize) -> Vec<f64> {
     boxes
         .iter()

@@ -1,5 +1,4 @@
-//! A deck awash is a floor to a swimmer coming in over its edge from the sea: it floats onto the
-//! deck and never under it, though the water keeps rising (Godot's test_awash_deck_edge.gd).
+//! A deck awash is a floor to a swimmer coming over its edge (Godot's test_awash_deck_edge.gd).
 
 use crate::common;
 
@@ -22,17 +21,14 @@ const TOWARD_PORT: Vec2 = Vec2 { x: 0.0, y: -1.0 };
 /// The flat deck's starboard edge, and the tug's towing deck's.
 const EDGE_Z: f64 = 4.0;
 
-/// Where the tug's starboard ladder stands along her (x -10 to -9), her towing deck there a
-/// slab from z -4 to 4 over her engine room, whose side wall stands inboard at z 2.6 to 2.8.
+/// The tug's starboard ladder; her engine room's side wall stands inboard at z 2.6 to 2.8.
 const LADDER_X: f64 = -9.5;
 
-/// How far over the deck the sea stands as a test begins, and how fast it rises, m/s: the
-/// tug's own, 57 s into seed 3's fast sinking.
+/// The tug's own, 57 s into seed 3's fast sinking; RISING in m/s.
 const AWASH: f64 = 0.6;
 const RISING: f64 = 0.15;
 
-/// A sinking of a layout's held level, the sea RISING from AWASH over her main deck, the cells
-/// named in flooded filled to it: test data, as bots::held_schedule is.
+/// Held level, the sea rising from AWASH over her main deck, `flooded` filled to it.
 struct RisingSea {
     layout: ShipLayout,
     flooded: Vec<String>,
@@ -66,7 +62,7 @@ fn rising_sea(layout: &ShipLayout, flooded: &[&str]) -> SinkSchedule {
     }))
 }
 
-/// The tug, two seats, her sea RisingSea's over her towing deck, seat 1 standing high and dry.
+/// Seat 1 standing high and dry.
 fn tug_sim() -> (ShipLayout, MatchSim) {
     let tug = deck::layout("tug");
     let mut sim = sims::sim(2, None, Some(tug.clone()));
@@ -77,9 +73,7 @@ fn tug_sim() -> (ShipLayout, MatchSim) {
     (tug, sim)
 }
 
-/// Steps a sim 3 s, seat 0 pressing `press`, a swimmer at the edge of a deck at height 0: each tick
-/// it is in the sea beside the deck or on it, never under it, and it ends on the deck. `place`
-/// names the case.
+/// 3 s for seat 0 swimming at the edge of a deck at height 0.
 fn boards(sim: &mut MatchSim, press: Vec2, place: &str) {
     let rules = matches::rules();
     sim.state.seats[0].cold = 100.0;
@@ -112,8 +106,6 @@ fn boards(sim: &mut MatchSim, press: Vec2, place: &str) {
 
 #[test]
 fn a_swimmer_steering_into_an_awash_deck_s_edge_comes_onto_the_deck() {
-    // The flat deck as the top of a solid hull, and as a slab over a hold: the sea over it and
-    // rising, a swimmer at the surface beside it steers into its edge.
     let layouts = [
         ("a solid hull", deck::layout("flat_deck")),
         ("a slab", sims::below_decks(1)),
@@ -130,9 +122,7 @@ fn a_swimmer_steering_into_an_awash_deck_s_edge_comes_onto_the_deck() {
     }
 }
 
-/// The tug 57 s into seed 3's fast sinking, level: the sea 0.6 m over her towing deck and rising,
-/// a swimmer at her starboard ladder pressing in. Nothing of hers stands between the sea and the
-/// space under that deck's edge.
+/// Nothing of hers stands between the sea and the space under that deck's edge.
 #[test]
 fn a_swimmer_at_the_tug_s_awash_towing_deck_comes_aboard() {
     let rules = matches::rules();
@@ -153,9 +143,7 @@ fn a_swimmer_at_the_tug_s_awash_towing_deck_comes_aboard() {
     assert_eq!(on, towing, "on her towing deck");
 }
 
-/// What #792 took out stays out: a swimmer deep under the tug's towing deck, or sunk half
-/// through it, is thrown to none of its edges — no farther in a tick than it swims — with the
-/// sea rising over the deck as above.
+/// What #792 took out stays out.
 #[test]
 fn a_swimmer_under_or_sunk_through_the_awash_deck_is_not_thrown_sideways() {
     let rules = matches::rules();

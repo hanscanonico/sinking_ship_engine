@@ -1,5 +1,4 @@
-//! ShipStructure's index over her sections answers as the scan does, on every ship and on sections
-//! out of order, overlapping or changed; a section answered is a copy, known by its X and length.
+//! ShipStructure's index over her sections answers as the scan does.
 
 use crate::common::flooding;
 use sim::sinking::{HullSection, ShipStructure};

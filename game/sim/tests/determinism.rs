@@ -1,5 +1,4 @@
-//! Same seed and same input log give the same digest, and a sim rebuilt from a snapshot continues
-//! exactly. The golden transcript is `whole_matches.rs`' golden_for_every_platform.
+//! The golden transcript itself is `whole_matches.rs`' golden_for_every_platform.
 
 use crate::common;
 
@@ -19,14 +18,12 @@ use sim::sim_math::SimMath;
 use sim::snapshot_field::Snapshot;
 use sim::{InputFrame, MatchConfig, MatchRunner, MatchSim, MatchState, Ticks, Vec2, Vec3};
 
-/// The golden match's opening — past the hit, into the flooding — where the checks that play it
-/// again stop: twice in process, its replay, its continuation.
+/// Past the hit, into the flooding.
 const CHECKED_TICKS: i32 = 100 * Ticks::RATE;
 const RESUME_EVERY: i32 = 7;
 const GOLDEN_SEED: i64 = 1701;
 
-/// The golden match, every seat a bot as `make match` seats them, stopped at CHECKED_TICKS, and its
-/// transcript (C#'s `Play()`; each test plays its own, as a runner is not shared across threads).
+/// C#'s `Play()`; each test plays its own, as a runner is not shared across threads.
 fn opened() -> (MatchRunner, String) {
     let mut runner = RunMatch::bots_only(&whole_matches::golden_config());
     let text = RunMatch::transcript(&mut runner, CHECKED_TICKS, None, None);
@@ -39,8 +36,7 @@ fn row(log: &InputLog, tick: i32, seats: i32) -> Vec<Option<InputFrame>> {
     (0..seats).map(|seat| log.frame(tick, seat)).collect()
 }
 
-/// Rebuilds a sim from some snapshots at a start and steps it up to a second on, fed frames_at
-/// for each tick, failing the test when it leaves the recorded snapshots.
+/// Rebuilt at `start`, stepped up to a second on against the recorded snapshots.
 fn continues(
     snapshots_: &[Arc<Snapshot>],
     start: usize,
@@ -68,7 +64,6 @@ fn continues(
     }
 }
 
-/// Marks what is in flight; true when any of it is.
 fn note(in_flight: &[(&str, bool)], covered: &mut IndexMap<String, bool>) -> bool {
     let mut seen = false;
     for (field, value) in in_flight {
@@ -94,7 +89,7 @@ fn all_covered(covered: &IndexMap<String, bool>, told: &str) {
     }
 }
 
-/// Marks what the snapshot has in flight; true when that is something not seen before.
+/// True when something in flight was not seen before.
 fn note_coverage(snapshot: &Snapshot, covered: &mut IndexMap<String, bool>) -> bool {
     let mut seen = Vec::new();
     for entry in snapshots::seats(snapshot).iter() {
@@ -160,14 +155,13 @@ fn replay_from_log_matches_digest() {
     );
 }
 
-/// C#'s [Category("Slow")]: every seventh tick of the golden opening, rebuilt and continued.
+/// C#'s [Category("Slow")].
 #[test]
 fn snapshot_continuation_is_exact() {
     let (played, _) = opened();
     let config = Arc::clone(&played.sim.config);
     let log = Arc::new(played.input_log.clone());
 
-    // Re-run the match from its log, keeping every snapshot.
     let mut replay = MatchRunner::new(MatchSim::create(&config), log.replay_sources());
     let mut kept = vec![Arc::clone(&replay.snapshot)];
     while !replay.is_over() && replay.tick() < played.tick() {
@@ -175,9 +169,7 @@ fn snapshot_continuation_is_exact() {
         kept.push(Arc::clone(&replay.snapshot));
     }
 
-    // From every RESUME_EVERY-th snapshot, and from the first snapshot with each shove, stagger
-    // and fall in flight — a fall can be shorter than the stride, and where it lands differs by
-    // platform — a sim rebuilt from it must step to the same next second.
+    // Also each first in flight: a fall can be shorter than the stride, and differs by platform.
     let seats = config.seats;
     let golden_frames = |tick: i32| row(&log, tick, seats);
     let mut covered = covered_of(&["shove", "stagger", "airborne"]);
@@ -189,9 +181,7 @@ fn snapshot_continuation_is_exact() {
         continues(&kept, start, &config, &golden_frames);
     }
 
-    // On some platforms the golden match has no fall in flight at any tick, so two walks stand in
-    // for one: off the flat deck through its railing's gap into the sea, and off the steamer's poop
-    // deck down onto its main deck.
+    // On some platforms the golden match has no fall at all, so two walks off an edge stand in.
     let mut into_the_sea = sims::sim(2, None, None);
     sims::place(&mut into_the_sea, 1, Vec3::new(-10.0, 0.0, 0.0), 0.0);
     let gap = sims::rail_gap(deck::layout("flat_deck").platforms[0].area.end().y);
@@ -229,9 +219,7 @@ fn snapshot_continuation_is_exact() {
     all_covered(&covered, "the match resumes from a");
 }
 
-/// The golden match may hold no brace or charge, so a scripted duel carries them: braces, a charge
-/// breaking one, stamina spent and waited for, a seat braced until exhausted. A sim rebuilt from
-/// any of it must continue.
+/// The golden match may hold no brace or charge.
 #[test]
 fn continuation_through_brace_charge_and_stamina() {
     let rules = deck::rules();
@@ -302,9 +290,7 @@ fn continuation_through_brace_charge_and_stamina() {
     all_covered(&covered, "the duel resumes from a");
 }
 
-/// A scripted scene carries the sea, which the golden match may never reach: swimming, climbing
-/// out, a shove back in during hit-stop, a drop and dunk, a lurch and a roof collapsing under a
-/// seat. A sim rebuilt from any of it must continue.
+/// The golden match may never reach the sea.
 #[test]
 fn continuation_through_swimming_and_climbing() {
     let mut layout = sims::low_deck(0.4);
@@ -388,8 +374,7 @@ fn continuation_through_swimming_and_climbing() {
     all_covered(&covered, "the scene resumes from a");
 }
 
-/// Whether a bonus is lost to the sea (#311) within the second after a start of some snapshots:
-/// the stretch a continuation from it plays through (Continues).
+/// Lost to the sea (#311) within the second a continuation from `start` plays.
 fn lost_within(kept: &[Arc<Snapshot>], start: usize) -> bool {
     let last = (start + Ticks::RATE as usize).min(kept.len() - 1);
     (start + 1..=last).any(|at| {
@@ -399,9 +384,6 @@ fn lost_within(kept: &[Arc<Snapshot>], start: usize) -> bool {
     })
 }
 
-/// A scripted scene carries bonuses: taken from a jittered plan, lost to the flooding sea, and a
-/// Double life spent by a swimmer on the last of its cold. A sim rebuilt from any of it must
-/// continue.
 #[test]
 fn continuation_with_bonuses_in_play() {
     let mut made = sims::config(
@@ -462,8 +444,7 @@ fn continuation_with_bonuses_in_play() {
     all_covered(&covered, "the scene resumes from a bonus");
 }
 
-/// What a seat's bonus gives it is worked out from the snapshot, never kept beside it (SeatRules):
-/// High jump, Steady and Strong arms each used, and a sim rebuilt from any tick continues exactly.
+/// A bonus's edge is worked out from the snapshot, never kept beside it (SeatRules).
 #[test]
 fn continuation_with_each_kinds_edge_in_play() {
     let low = sims::low_deck(matches::strong_arms().climb_reach - 0.05);
@@ -538,9 +519,6 @@ fn continuation_with_each_kinds_edge_in_play() {
     }
 }
 
-/// Sure footing's slopes come from the snapshot too: the flat deck lists from under its grip angle
-/// to under its stand limit while a seat with it and one without stand, then walk up the slope. A
-/// sim rebuilt from any tick of it continues exactly.
 #[test]
 fn continuation_with_sure_footing_in_play() {
     let sure_footing = matches::sure_footing();
@@ -592,8 +570,7 @@ fn continuation_with_sure_footing_in_play() {
     }
 }
 
-/// A sim restored to a snapshot after running well past it (MatchSim.Restore), the bridge down
-/// and railings broken that the snapshot has whole, goes on exactly as the match did from there.
+/// MatchSim.Restore must mend the bridge and railings the snapshot has whole.
 #[test]
 fn restore_on_a_used_sim_continues_exactly() {
     let sinking = sinking::with_events(
@@ -668,8 +645,7 @@ fn restore_on_a_used_sim_continues_exactly() {
     assert_eq!(differ, "", "every continuation is the match's");
 }
 
-/// InputFrameTests.ButtonsAreHeldState: holding shove is one press; let go, and the held shove is
-/// thrown and recovered from before the next press.
+/// InputFrameTests.ButtonsAreHeldState.
 #[test]
 fn buttons_are_held_state() {
     let mut sim = sims::sim(1, None, None);
@@ -686,7 +662,6 @@ fn buttons_are_held_state() {
 
     assert_eq!(starts, 1, "holding shove is one press");
 
-    // Let go, and the held shove is thrown and recovered from before the next press.
     sims::step_frame(&mut sim, sims::frame(0, Vec2::ZERO, 0, f64::NAN), 20);
     sims::step_frame(&mut sim, shove, 1);
     assert_eq!(

@@ -1,6 +1,4 @@
-//! Bots and lifebuoys, through their delayed view: a bot goes for a ring once enough of her is
-//! under water, a hard one charges a seat holding one and takes it as it falls, and a swimmer
-//! holding one plans for its slower cold.
+//! Bots and lifebuoys, through their delayed view.
 
 use crate::common;
 
@@ -17,7 +15,7 @@ use sim::{InputFrame, MatchSim, ShipProp, Ticks, Vec2, Vec3};
 
 const SEED: i64 = 1701;
 
-/// The flat deck's port railing span aft of its gap, and where along it a ring hangs.
+/// The flat deck's port railing span aft of its gap.
 const SPAN: i32 = 0;
 
 fn station() -> Vec3 {
@@ -30,8 +28,7 @@ fn tier(name: &str) -> Arc<BotProfile> {
     Arc::new(profile)
 }
 
-/// The flat deck down by the head with the sea over its middle — every deck it has, under — and
-/// its aft end, where the rings are, still dry.
+/// By the head, the sea over her middle, her aft end with the rings still dry.
 fn going_under() -> SinkScenario {
     let trim = 5.0;
     sinking::scenario_of(
@@ -45,7 +42,6 @@ fn going_under() -> SinkScenario {
     )
 }
 
-/// A match of so many seats on the flat deck carrying some props, under a sinking.
 fn sim_of(seats: i32, props: Vec<ShipProp>, sinking: SinkScenario) -> MatchSim {
     MatchSim::create(&Arc::new(sims::config(
         seats,
@@ -60,7 +56,6 @@ fn move_of(frame: Option<InputFrame>) -> Vec2 {
     Vec2::new(move_.x as f64, move_.y as f64)
 }
 
-/// A bot shown a sim's snapshot once.
 fn shown(sim: &mut MatchSim, profile: Arc<BotProfile>) -> BotInputSource {
     let mut source = BotInputSource::new(0, profile, Arc::clone(&sim.config), None);
     let snapshot = sim.snapshot();
@@ -155,8 +150,6 @@ fn a_swimmer_with_a_ring_swims_for_a_way_out_only_it_can_reach() {
     }
 }
 
-/// A bot sees a ring where its view, reaction_ticks old, has it: one taken off its span since is
-/// still there to it.
 #[test]
 fn a_bot_sees_a_ring_only_as_old_as_its_view() {
     let profile = tier("normal");
@@ -186,8 +179,7 @@ fn a_bot_sees_a_ring_only_as_old_as_its_view() {
     );
 }
 
-/// A ring cannot run into a bot in this slice (#273): a bot that dodges cargo walks on through a
-/// sliding ring's path.
+/// A ring cannot run into a bot in this slice (#273).
 #[test]
 fn a_bot_does_not_dodge_a_sliding_ring() {
     let mut walks = Vec::new();
@@ -207,8 +199,7 @@ fn a_bot_does_not_dodge_a_sliding_ring() {
     assert_eq!(walks[1], walks[0], "a ring sliding at it changes nothing");
 }
 
-/// A hard bot charges a holder for the ring only once it would go for one: on a dry ship it leaves
-/// a holder its ring.
+/// Only once it would go for a ring itself.
 #[test]
 fn a_hard_bot_does_not_charge_for_a_ring_on_a_dry_ship() {
     let mut sim = sim_of(
@@ -232,8 +223,7 @@ fn a_hard_bot_does_not_charge_for_a_ring_on_a_dry_ship() {
     );
 }
 
-/// Going for a ring with a seat in its shove's reach, a bot presses Grab alone: a shove pressed
-/// with it would start its windup and leave the press to nothing.
+/// A shove pressed with Grab would start its windup and leave the press to nothing.
 #[test]
 fn a_bot_reaching_a_ring_presses_grab_and_not_shove() {
     let mut sim = sim_of(
@@ -250,8 +240,6 @@ fn a_bot_reaching_a_ring_presses_grab_and_not_shove() {
     assert!(!frame.is_held(InputFrame::SHOVE), "and not Shove with it");
 }
 
-/// A bot never goes down toward the water for a ring: one a deck or more below where it stands,
-/// nearer the sea, it leaves where it hangs.
 #[test]
 fn a_bot_does_not_go_down_a_deck_for_a_ring() {
     let layout = deck::layout("steamer");

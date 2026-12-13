@@ -1,5 +1,4 @@
-//! LinearSystemTests and LinearSystemGoldenTests: LinearSystem against the dense elimination it
-//! stands in for, to the last bit (D4), and against what the Godot game answers.
+//! LinearSystem against the dense elimination it stands in for, to the bit (D4), and Godot's.
 
 use crate::common::golden_text::{self, same, same_all};
 use sim::sinking::LinearSystem;
@@ -8,7 +7,7 @@ use sim::{SimMath, SimRng};
 const SEED: i64 = 31;
 const SYSTEMS: i32 = 40;
 
-/// The most cells a solve together holds, and the share of a row's entries that are set.
+/// The most cells a solve together holds.
 const LARGEST: i32 = 60;
 const FILLED: f64 = 0.1;
 
@@ -79,8 +78,7 @@ fn systems_solve_as_godots_to_the_last_bit() {
     assert_eq!(solved, 13, "the lines were read");
 }
 
-/// The matrix (rows of count) times x is the values, as SinkStepper solved it before
-/// LinearSystem: every row taken from every other, whole.
+/// As SinkStepper solved it before LinearSystem: every row taken from every other, whole.
 fn dense(matrix: &[f64], values: &[f64], count: i32) -> Vec<f64> {
     let count = count as usize;
     let mut m = matrix.to_vec();
@@ -134,9 +132,7 @@ fn dense(matrix: &[f64], values: &[f64], count: i32) -> Vec<f64> {
     x
 }
 
-/// A system of count rows like a solve together's slopes: a strong diagonal, a few entries
-/// either side, every other +0 — or with weak its diagonal often 0, so pivots run out and rows
-/// swap.
+/// Like a solve together's slopes; `weak` zeroes the diagonal often, so rows swap.
 fn sparse(rng: &mut SimRng, count: i32, weak: bool) -> Vec<f64> {
     let count = count as usize;
     let mut matrix = vec![0.0; count * count];

@@ -1,6 +1,4 @@
-//! A tiny cell joined by a wide hole to a big room filling from the sea, as the Titanic's tunnels
-//! by their boiler rooms: it follows the room's level, without swinging each step or running past
-//! its box into metres of head.
+//! A tiny cell open wide to a big room filling, as the Titanic's tunnels by their boiler rooms.
 
 use std::sync::Arc;
 
@@ -10,19 +8,16 @@ use sim::sinking::ship_opening::OpeningKind;
 use sim::sinking::{FloodState, HitDamage, SeaPhysics, ShipOpening, SinkStepper};
 use sim::{SimMath, Vec3};
 
-/// The room's water at the start: its surface 1.9 m over its floor.
+/// In m³: its surface 1.9 m over its floor.
 const BIG_START: f64 = 700.0;
 const STEPS: i32 = 80;
 
-/// How far a held tiny cell may stand from the room, how much past its box it may go, and how
-/// much its water may move in a step, the room rising a few cm: the slips of the solve, in
-/// metres and m³.
+/// The slips of the solve, in metres and m³.
 const LEVEL: f64 = 0.1;
 const OVER: f64 = 0.2;
 const SWING: f64 = 1.0;
 
-/// The big room, 14 × 26 m, its floor 8 m under the barge's sea, holed to the sea low in its
-/// side and vented; the tiny cell abaft it, 2.6 × 1.9 × 2.44 m, its whole after end open.
+/// The tiny cell abaft the big room, open to it across its whole end.
 const BIG_LOW: Vec3 = Vec3::new(0.0, -8.0, -13.0);
 const BIG_HIGH: Vec3 = Vec3::new(14.0, 2.0, 13.0);
 const TINY_LOW: Vec3 = Vec3::new(-2.6, -8.0, 0.0);

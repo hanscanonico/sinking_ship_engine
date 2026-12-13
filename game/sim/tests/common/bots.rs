@@ -1,5 +1,4 @@
-//! P5's test helpers: C#'s `HeldPose` (a sinking held at one pose) and `GraphWalks` (a room by
-//! its name, and a body walked by the walk graph alone).
+//! P5's test helpers: C#'s `HeldPose` and `GraphWalks`.
 
 use super::{deck, sims, sinking};
 use indexmap::IndexMap;
@@ -17,7 +16,6 @@ use sim::transform3d::Transform3D;
 use sim::{Shared, ShipLayout, ShipPose, SinkSchedule, Ticks, Vec2, Vec3};
 use std::sync::Arc;
 
-/// C#'s `HeldPose`: a schedule whose every tick is one pose.
 struct Held(ShipPose);
 
 impl SinkScheduleHooks for Held {
@@ -26,7 +24,6 @@ impl SinkScheduleHooks for Held {
     }
 }
 
-/// A schedule held at a pose (C#'s `new HeldPose(pose)`).
 pub fn held_schedule(pose: &ShipPose) -> SinkSchedule {
     SinkSchedule::new(
         Arc::new(sims::calm()),
@@ -40,7 +37,6 @@ pub fn held_schedule(pose: &ShipPose) -> SinkSchedule {
     .with_hooks(Arc::new(Held(pose.clone())))
 }
 
-/// A match's sinking held at a pose, its surfaces honouring it (C#'s `HeldPose.Hold`).
 pub fn hold(match_sim: &mut MatchSim, pose: &Arc<ShipPose>) {
     match_sim.schedule = Arc::new(held_schedule(pose));
     match_sim
@@ -49,9 +45,7 @@ pub fn hold(match_sim: &mut MatchSim, pose: &Arc<ShipPose>) {
         .honour(pose, None, None, false);
 }
 
-/// A layout level, sunk until the sea stands `sea` metres over her main deck: each cell named in
-/// `waters` holds water to the ship-local height first given and, with a second, a pocket whose
-/// air stands that many metres of sea over the atmosphere's; every other cell is dry.
+/// `waters`: a cell's ship-local water height, then any pocket's air in metres of sea over 1 atm.
 pub fn flooded(layout: &ShipLayout, sea: f64, waters: &IndexMap<&str, Vec<f64>>) -> Arc<ShipPose> {
     let origin = -sea;
     let mut pose = ShipPose::new(
@@ -84,7 +78,6 @@ pub fn flooded(layout: &ShipLayout, sea: f64, waters: &IndexMap<&str, Vec<f64>>)
     Arc::new(pose)
 }
 
-/// A layout's room by its name, or WalkGraph.None.
 pub fn room(layout: &ShipLayout, room_name: &str) -> i32 {
     layout
         .rooms
@@ -93,7 +86,6 @@ pub fn room(layout: &ShipLayout, room_name: &str) -> i32 {
         .map_or(WalkGraph::NONE, |index| index as i32)
 }
 
-/// A layout's platform by its name (C#'s `TestData.PlatformNamed`).
 pub fn platform_named(layout: &ShipLayout, name: &str) -> i32 {
     layout
         .platforms
@@ -102,12 +94,10 @@ pub fn platform_named(layout: &ShipLayout, name: &str) -> i32 {
         .unwrap_or_else(|| panic!("no platform {name}")) as i32
 }
 
-/// A layout level and dry, as the physics has her before the hit.
 pub fn dry(layout: &ShipLayout) -> Arc<ShipPose> {
     flooded(layout, -layout.freeboard, &IndexMap::new())
 }
 
-/// A layout's walk graph over Surfaces of its own.
 pub fn graph_of(layout: &Arc<ShipLayout>) -> Shared<WalkGraph> {
     let surfaces = Shared::new(deck::surfaces(layout));
     Shared::new(WalkGraph::new(
@@ -117,9 +107,7 @@ pub fn graph_of(layout: &Arc<ShipLayout>) -> Shared<WalkGraph> {
     ))
 }
 
-/// Seat 0 of a sim walks a graph's steer points toward a goal for up to so many seconds, or
-/// until it stands in that zone off any ramp; returns the zones it passed through, in order,
-/// and whether it crawled on the way.
+/// Seat 0 steered by the graph alone: the zones it passed through, and whether it crawled.
 pub fn walk(
     match_sim: &mut MatchSim,
     graph: &Shared<WalkGraph>,
@@ -156,35 +144,28 @@ pub fn walk(
     (passed, crawled)
 }
 
-/// A bot at seat 0 and every other seat idle, stepped as MatchRunner steps them (asked in seat
-/// order, then shown each snapshot and the pose at it): here so that a test can read the bot and
-/// change the sim between ticks, as the C# reads its source and the sim the runner holds.
+/// MatchRunner's stepping, kept open so a test can read the bot and change the sim between ticks.
 pub struct BotMatch {
     pub sim: MatchSim,
     pub bot: sim::ai::BotInputSource,
 }
 
 impl BotMatch {
-    /// C#'s `new MatchRunner(sim, { bot, new InputSource(), ... })`: the bot is shown the first
-    /// snapshot.
     pub fn new(sim: MatchSim, profile: Arc<BotProfile>) -> Self {
         let bot = sim::ai::BotInputSource::new(0, profile, Arc::clone(&sim.config), None);
         Self::of(sim, bot)
     }
 
-    /// The same, of a bot made already (floors of its own, a brain set beforehand).
     pub fn of(mut sim: MatchSim, mut bot: sim::ai::BotInputSource) -> Self {
         let snapshot = sim.snapshot();
         bot.observe(&snapshot, &sim.pose());
         BotMatch { sim, bot }
     }
 
-    /// MatchRunner.Step.
     pub fn step(&mut self) {
         self.step_events();
     }
 
-    /// MatchRunner.Step, with the tick's events.
     pub fn step_events(&mut self) -> Vec<sim::SimEvent> {
         if self.sim.is_over() {
             return Vec::new();
@@ -199,19 +180,17 @@ impl BotMatch {
         events
     }
 
-    /// The bot's seat.
     pub fn seat(&self) -> &sim::PlayerState {
         &self.sim.state.seats[0]
     }
 
-    /// MatchRunner.Run.
     pub fn run(&mut self, ticks: i32) {
         for _ in 0..ticks {
             self.step();
         }
     }
 
-    /// Steps up to so many seconds, until done says so; whether it did.
+    /// Whether `done` said so within the seconds.
     pub fn until(&mut self, seconds: f64, mut done: impl FnMut(&MatchSim) -> bool) -> bool {
         for _ in 0..Ticks::from_seconds(seconds) {
             self.step();
@@ -224,22 +203,19 @@ impl BotMatch {
     }
 }
 
-/// TestData.Bot(tier): a tier's profile, loaded anew.
 pub fn tier(name: &str) -> BotProfile {
     BotProfile::for_tier(&deck::root(), name)
         .unwrap()
         .unwrap_or_else(|| panic!("the {name} bot"))
 }
 
-/// A profile that goes at any seat it can reach, wherever it stands (survival_hunt_scale 1,
-/// wander_weight 0): for tests of how a bot gets to a seat, not whether it would (ADR 0056).
+/// For tests of how a bot gets to a seat, not whether it would (ADR 0056).
 pub fn goes_at_anyone(mut profile: BotProfile) -> BotProfile {
     profile.survival_hunt_scale = 1.0;
     profile.wander_weight = 0.0;
     profile
 }
 
-/// TestData.Bot: the normal bot's profile, loaded anew.
 pub fn bot() -> Arc<BotProfile> {
     Arc::new(
         BotProfile::for_tier(&deck::root(), "normal")
@@ -248,8 +224,7 @@ pub fn bot() -> Arc<BotProfile> {
     )
 }
 
-/// The schedule of a layout's sinking as the walk graph's tests make one: seeded 1, no structure
-/// of hers (C#'s `WalkGraphTests.Schedule`).
+/// C#'s `WalkGraphTests.Schedule`: no structure of hers.
 pub fn schedule_of(layout: &ShipLayout, scenario: SinkScenario) -> SinkSchedule {
     SinkSchedule::new(
         Arc::new(scenario),
@@ -262,12 +237,11 @@ pub fn schedule_of(layout: &ShipLayout, scenario: SinkScenario) -> SinkSchedule 
     )
 }
 
-/// The pose of such a schedule at its first tick.
 pub fn pose_of(layout: &ShipLayout, scenario: SinkScenario) -> Arc<ShipPose> {
     schedule_of(layout, scenario).pose_at(0)
 }
 
-/// A layout's walk graph over Surfaces the test keeps too (the C# tests hand both one Surfaces).
+/// The C# tests hand the graph and themselves one Surfaces.
 pub fn graph_over(layout: &Arc<ShipLayout>) -> (Shared<Surfaces>, Shared<WalkGraph>) {
     let surfaces = Shared::new(deck::surfaces(layout));
     let graph = Shared::new(WalkGraph::new(
@@ -278,12 +252,11 @@ pub fn graph_over(layout: &Arc<ShipLayout>) -> (Shared<Surfaces>, Shared<WalkGra
     (surfaces, graph)
 }
 
-/// The zones a route arrives in, in order.
 pub fn zones_on(route: &[Portal]) -> Vec<i32> {
     route.iter().map(|leg| leg.to_zone).collect()
 }
 
-/// Two lists of portals the same, leg for leg (C# compares the graph's own objects).
+/// C# compares the graph's own objects; here their debug text.
 pub fn same_legs(one: &[Portal], other: &[Portal]) -> bool {
     format!("{one:?}") == format!("{other:?}")
 }

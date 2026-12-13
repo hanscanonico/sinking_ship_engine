@@ -1,6 +1,4 @@
-//! CellMapTests and CellsUnderTests: the map's slots, bands and shell shortcut find the cell
-//! the long way does, and CellsUnder walks down as CellAt does. HerCellsHoldAnEyeNoRoomFloorDoes
-//! waits for P3's RoomIndex.
+//! CellMapTests and CellsUnderTests; HerCellsHoldAnEyeNoRoomFloorDoes waits for P3's RoomIndex.
 
 use std::sync::Arc;
 

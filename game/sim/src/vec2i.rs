@@ -1,10 +1,9 @@
-//! A plane vector of whole numbers: a value (`Vec2i.cs`).
+//! A plane vector of whole numbers (`Vec2i.cs`).
 
 use std::fmt;
 
 use crate::vec2::Vec2;
 
-/// A plane vector of whole numbers (C# `Vec2i`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Vec2i {
     pub x: i32,
@@ -27,7 +26,6 @@ impl Vec2i {
     }
 }
 
-/// As C#'s `ToString`: "(x, y)".
 impl fmt::Display for Vec2i {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "({}, {})", self.x, self.y)

@@ -1,6 +1,4 @@
-//! C#'s `Sims` and the parts of `TestData` it reads (SimFixtures in the Godot tests): small
-//! matches made, placed and stepped by hand, for the tests of MatchSim and what it steps.
-//! Every match is seeded 1 unless said.
+//! C#'s `Sims` and the `TestData` it reads (Godot SimFixtures); seeded 1 unless said.
 
 use super::{deck, matches};
 use indexmap::IndexMap;
@@ -30,16 +28,13 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// A frame's look that keeps the seat's last one (C#'s `Sims.KeepLook`).
 pub const KEEP_LOOK: i32 = -1;
 
-/// SimFixtures.HOLD_AFT, HOLD_LENGTH and HOLD_FLOOR: where BelowDecks' holds start aft, how
-/// long each is, and how far under the main deck their floors stand.
 pub const HOLD_AFT: f64 = -12.0;
 pub const HOLD_LENGTH: f64 = 5.0;
 pub const HOLD_FLOOR: f64 = -2.0;
 
-/// SimFixtures.scenario: a scenario from rows of at, sink, trim_deg, heel_deg.
+/// Rows of at, sink, trim_deg, heel_deg.
 pub fn scenario_of(rows: &[[f64; 4]], starts_at: f64) -> SinkScenario {
     SinkScenario {
         starts_at,
@@ -57,18 +52,13 @@ pub fn scenario_of(rows: &[[f64; 4]], starts_at: f64) -> SinkScenario {
     }
 }
 
-/// SimFixtures.calm: a ship that never moves — held so for HELD seconds, so a match on her plays
-/// on with one seat left (every match is played for survival, ADR 0056).
 pub fn calm() -> SinkScenario {
     scenario_of(&[[0.0, 0.0, 0.0, 0.0], [HELD, 0.0, 0.0, 0.0]], 0.0)
 }
 
-/// How long the fixtures that hold her still hold her: a sinking over sooner would end a match
-/// of one seat then.
+/// A sinking over sooner would end a match of one seat then (survival, ADR 0056).
 pub const HELD: f64 = 3600.0;
 
-/// SimFixtures.config: a match on the flat deck, or on a layout when one is given, on a calm
-/// sea unless a sinking is (C#'s `TestData.Config`).
 pub fn config(
     seats: i32,
     sinking: Option<SinkScenario>,
@@ -86,9 +76,7 @@ pub fn config(
     )
 }
 
-/// SimFixtures.below_decks: the flat deck with some holds under it (#307) — rooms below her
-/// main deck, HOLD_FLOOR down, side by side aft to fore from the deck's after end, HOLD_LENGTH
-/// long and a gap apart, each its own floor and one bonus spot in its middle.
+/// The flat deck with holds under it (#307), aft to fore, a metre apart, a spot in each.
 pub fn below_decks(holds: i32) -> ShipLayout {
     let mut layout = deck::layout("flat_deck");
     // C# keeps the deck's platforms and adds the holds', but replaces its rooms and spots.
@@ -120,7 +108,6 @@ pub fn below_decks(holds: i32) -> ShipLayout {
     layout
 }
 
-/// SimFixtures.hold_spot: where BelowDecks' hold has its bonus spot, the middle of its floor.
 pub fn hold_spot(index: i32) -> Vec3 {
     Vec3::new(
         HOLD_AFT + (index as f64 * (HOLD_LENGTH + 1.0)) + (HOLD_LENGTH * 0.5),
@@ -129,13 +116,11 @@ pub fn hold_spot(index: i32) -> Vec3 {
     )
 }
 
-/// A match of so many seats, seeded 1.
 pub fn sim(seats: i32, sinking: Option<SinkScenario>, layout: Option<ShipLayout>) -> MatchSim {
     MatchSim::create(&Arc::new(config(seats, sinking, 1, layout)))
 }
 
-/// A match on a sinking as it is given, not held (sinking::held): over at its last keyframe — a
-/// scene after her plunge, where a lone seat left has outlasted her at once.
+/// The sinking not held (sinking::held): over at its last keyframe, a lone seat outlasts her.
 pub fn config_over(
     seats: i32,
     sinking: SinkScenario,
@@ -147,17 +132,15 @@ pub fn config_over(
     made
 }
 
-/// config_over's match, seeded 1.
 pub fn sim_over(seats: i32, sinking: SinkScenario, layout: Option<ShipLayout>) -> MatchSim {
     MatchSim::create(&Arc::new(config_over(seats, sinking, 1, layout)))
 }
 
-/// A sea that stays calm until so many seconds in.
 pub fn calm_until(seconds: f64) -> SinkScenario {
     scenario_of(&[[0.0, 0.0, 0.0, 0.0], [seconds, 0.0, 0.0, 0.0]], 0.0)
 }
 
-/// A sea that floods BelowDecks' holds at so many seconds, a metre over their floors a second on.
+/// The holds' floors reached at `floods`, a metre under a second on.
 pub fn flooding(floods: f64) -> SinkScenario {
     let floors = deck::layout("flat_deck").freeboard + HOLD_FLOOR;
     scenario_of(
@@ -171,7 +154,6 @@ pub fn flooding(floods: f64) -> SinkScenario {
     )
 }
 
-/// A ship held at a trim and a heel, for HELD seconds.
 pub fn tilted(trim_deg: f64, heel_deg: f64) -> SinkScenario {
     scenario_of(
         &[
@@ -182,7 +164,7 @@ pub fn tilted(trim_deg: f64, heel_deg: f64) -> SinkScenario {
     )
 }
 
-/// The middle of the flat deck's gap in its railing along an edge.
+/// The middle of the flat deck's railing gap along an edge.
 pub fn rail_gap(edge_z: f64) -> Vec2 {
     let mut ends = Vec::new();
     for railing in &deck::layout("flat_deck").railings {
@@ -196,7 +178,6 @@ pub fn rail_gap(edge_z: f64) -> Vec2 {
     Vec2::new((ends[1] + ends[2]) * 0.5, edge_z)
 }
 
-/// Beside a hold's bonus spot, aft of it.
 pub fn by_hold_spot(index: i32) -> Vec3 {
     hold_spot(index) - Vec3::new(0.9, 0.0, 0.0)
 }
@@ -227,8 +208,7 @@ fn furniture(kind_name: &str, at: Vec3, mass: f64, grip_deg: f64, friction: f64)
     }
 }
 
-/// A match with bonus rules, on BelowDecks' one hold unless a layout is given, calm for ten
-/// minutes unless a sinking is.
+/// On one hold below decks and calm for ten minutes, unless given otherwise.
 pub fn bonus_sim(
     rules: Option<BonusRules>,
     seats: i32,
@@ -245,7 +225,7 @@ pub fn bonus_sim(
     MatchSim::create(&Arc::new(made))
 }
 
-/// A match of one kind of bonus, seat 0 holding one when taken.
+/// Seat 0 holding one when taken.
 pub fn kind_sim(
     kind: Arc<sim::bonus_kind::BonusKind>,
     taken: bool,
@@ -262,7 +242,7 @@ pub fn kind_sim(
     made
 }
 
-/// A bonus of a kind lying at a spot, brought by no plan.
+/// Brought by no plan.
 pub fn bring_aboard(match_sim: &mut MatchSim, spot: i32, kind: i32) {
     let mut bonus = BonusState::new(-1, kind, spot);
     bonus.id = match_sim.state.next_bonus_id();
@@ -270,7 +250,6 @@ pub fn bring_aboard(match_sim: &mut MatchSim, spot: i32, kind: i32) {
     match_sim.state.bonuses.push(bonus);
 }
 
-/// Stands a seat at a point on whatever surface is under it, at rest, facing so.
 pub fn place(match_sim: &mut MatchSim, seat: i32, pos: Vec3, facing_deg: f64) {
     let step = match_sim.config.rules.step_height;
     let surface = {
@@ -289,7 +268,6 @@ pub fn place(match_sim: &mut MatchSim, seat: i32, pos: Vec3, facing_deg: f64) {
     player.surface = surface;
 }
 
-/// Puts a prop in a seat's hands.
 pub fn hand(match_sim: &mut MatchSim, seat: i32, prop: i32) {
     let pos = match_sim.state.seats[seat as usize].pos;
     let held = &mut match_sim.state.props[prop as usize];
@@ -300,7 +278,7 @@ pub fn hand(match_sim: &mut MatchSim, seat: i32, prop: i32) {
     held.surface = Surfaces::NONE;
 }
 
-/// Where a seat is sent along the deck: its velocity, or the one held while it is frozen.
+/// Its velocity, or the one held while it is frozen.
 pub fn sent(player: &PlayerState) -> Vec2 {
     let moving = if player.is_frozen() {
         player.held_vel
@@ -310,7 +288,6 @@ pub fn sent(player: &PlayerState) -> Vec2 {
     Vec2::new(moving.x, moving.z)
 }
 
-/// Puts a seat in the sea at a point, swimming at its depth.
 pub fn swim(match_sim: &mut MatchSim, seat: i32, pos: Vec3, facing_deg: f64) {
     place(match_sim, seat, pos, facing_deg);
     let sea = match_sim.pose().water_height(pos);
@@ -321,7 +298,6 @@ pub fn swim(match_sim: &mut MatchSim, seat: i32, pos: Vec3, facing_deg: f64) {
     player.surface = Surfaces::NONE;
 }
 
-/// Throws a seat from a point at a velocity.
 pub fn fly(match_sim: &mut MatchSim, seat: i32, pos: Vec3, vel: Vec3) {
     place(match_sim, seat, pos, 0.0);
     let player = &mut match_sim.state.seats[seat as usize];
@@ -331,7 +307,6 @@ pub fn fly(match_sim: &mut MatchSim, seat: i32, pos: Vec3, vel: Vec3) {
     player.fall_from = pos.y;
 }
 
-/// The flat deck at a freeboard.
 pub fn low_deck(freeboard: f64) -> ShipLayout {
     let mut layout = deck::layout("flat_deck");
     layout.freeboard = freeboard;
@@ -344,7 +319,7 @@ pub fn to_the_cold() -> i32 {
     Ticks::from_seconds(rules.cold_meter + 6.0)
 }
 
-/// A seat's frame: a move, buttons, and a look in degrees, or the seat's last look for NaN.
+/// A look of NaN keeps the seat's last.
 pub fn frame(seat: i32, move_: Vec2, buttons: i32, look_deg: f64) -> InputFrame {
     let look = if look_deg.is_nan() {
         KEEP_LOOK
@@ -354,7 +329,6 @@ pub fn frame(seat: i32, move_: Vec2, buttons: i32, look_deg: f64) -> InputFrame 
     InputFrame::new(seat, 0, InputFrame::quantize(move_), buttons, look)
 }
 
-/// Frames by their seat.
 pub fn frames(frames: &[InputFrame]) -> IndexMap<i32, InputFrame> {
     let mut by_seat = IndexMap::new();
     for frame in frames {
@@ -364,8 +338,7 @@ pub fn frames(frames: &[InputFrame]) -> IndexMap<i32, InputFrame> {
     by_seat
 }
 
-/// Steps a match so many ticks, the seats given frames sending them every tick, the rest
-/// none; a frame keeping its look sends the seat's last.
+/// The given frames sent every tick, the other seats none.
 pub fn step(
     match_sim: &mut MatchSim,
     frames: Option<&IndexMap<i32, InputFrame>>,
@@ -392,22 +365,18 @@ pub fn step(
     events
 }
 
-/// Steps a match so many ticks with one seat's frame.
 pub fn step_frame(match_sim: &mut MatchSim, frame: InputFrame, ticks: i32) -> Vec<SimEvent> {
     step(match_sim, Some(&frames(&[frame])), ticks)
 }
 
-/// Steps a match so many ticks, no seat sending a frame.
 pub fn step_ticks(match_sim: &mut MatchSim, ticks: i32) -> Vec<SimEvent> {
     step(match_sim, None, ticks)
 }
 
-/// The events of a kind, in their order.
 pub fn of(events: &[SimEvent], kind: EventKind) -> Vec<SimEvent> {
     events.iter().filter(|e| e.kind == kind).cloned().collect()
 }
 
-/// A source per seat that sends nothing.
 pub fn still(seats: i32) -> Vec<Box<dyn InputSource>> {
     (0..seats)
         .map(|_| Box::new(IdleSource) as Box<dyn InputSource>)

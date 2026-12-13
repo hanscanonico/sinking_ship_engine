@@ -1,6 +1,4 @@
-//! What a bot perceives: the snapshot reaction_ticks old, the bodies its eyes see through no wall,
-//! those within earshot through anything, where it last saw the rest, and the pose now; never the
-//! schedule's future, which no field of `BotView` can reach.
+//! What a bot perceives; never the schedule's future, which no field of `BotView` can reach.
 
 use crate::common;
 
@@ -27,10 +25,10 @@ use sim::{
 
 const SEED: i64 = 1701;
 
-/// A seed whose iceberg strikes the steamer early: 13.3 s in.
+/// The steamer's iceberg strikes 13.3 s in.
 const EARLY_HIT_SEED: i64 = 37;
 
-/// Eyes and hearing are a person's: the first-person camera's eye, six metres.
+/// A person's: the first-person camera's eye height, and six metres of hearing.
 const EYE: f64 = 1.6;
 const HEARING: f64 = 6.0;
 
@@ -38,8 +36,7 @@ fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect2 {
     Rect2::new(Vec2::new(x, y), Vec2::new(w, h))
 }
 
-/// A deck 30 × 12 m with a wall 2.5 m tall along x = 0, from side to side but for a doorway 1.1 m
-/// wide across z = 4.45.
+/// A wall along x = 0 but for a doorway across z = 4.45.
 fn walled() -> ShipLayout {
     ShipLayout {
         freeboard: 3.0,
@@ -64,7 +61,6 @@ fn walled_sim(seats: i32) -> MatchSim {
     MatchSim::create(&Arc::new(sims::config(seats, None, SEED, Some(walled()))))
 }
 
-/// Seat 0's view of a sim, shown its snapshot once.
 fn view_of(sim: &mut MatchSim) -> BotView {
     view_with(sim, bot())
 }
@@ -98,7 +94,6 @@ fn pos_of(entry: &Snapshot) -> Vec3 {
     }
 }
 
-/// The first tick two logs part on, below a tick, or None.
 fn parted(logs: &[InputLog], until: i32, seats: i32) -> Option<(i32, i32)> {
     for tick in logs[0].first_tick..until {
         for seat in 0..seats {
@@ -140,8 +135,7 @@ fn view_lags_by_reaction_ticks() {
 
 #[test]
 fn view_has_no_future_schedule() {
-    // Two steamer matches on one seed, one with a lurch telegraphed at 25 s: until the telegraph,
-    // bots that cannot read the schedule's future play them alike.
+    // One with a lurch telegraphed at 25 s: until then, bots play both alike.
     let calm = sinking::fixture_scenario("steamer");
     let mut lurching = calm.clone();
     lurching.events.push(sinking::lurch(25.0, -20.0, 3.0, 1.0));
@@ -176,8 +170,7 @@ fn view_has_no_future_schedule() {
 
 #[test]
 fn view_shows_no_hit_before_it_happens() {
-    // Two steamer matches on one seed, one struck by the iceberg early: until it strikes, bots
-    // play them alike, and a bot sees the strike only once its delayed snapshot reaches that tick.
+    // A bot sees the strike only once its delayed snapshot reaches that tick.
     let mut struck = sinking::scenario("steamer_open_sea");
     let bands = struck.hit.clone().expect("her hit's bands");
     struck.explicit_hit = Some(Arc::new(IcebergHit::draw(
@@ -201,7 +194,7 @@ fn view_shows_no_hit_before_it_happens() {
         BotInputSource::fill(&config, &bot(), 0),
     );
 
-    // Seat 0's view, shown what the runner shows it (C# reads the bot's own).
+    // Shown what the runner shows it (C# reads the bot's own).
     let mut watcher = BotInputSource::new(0, bot(), Arc::clone(&config), None);
     watcher.observe(&runner.snapshot, &runner.sim.pose());
     let struck_at = runner.sim.schedule.hit_tick();
@@ -220,7 +213,6 @@ fn view_shows_no_hit_before_it_happens() {
         }
     }
 
-    // The snapshot after the hit's tick carries it; the view is delay ticks behind.
     assert_eq!(
         seen_at,
         struck_at + 1 + delay,
@@ -255,7 +247,6 @@ fn view_hides_bodies_behind_walls() {
     let mut sim = walled_sim(4);
     sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, -3.0), 0.0);
 
-    // Behind the wall, out of earshot; on its own side; through the doorway.
     sims::place(&mut sim, 1, Vec3::new(8.0, 0.0, -3.0), 0.0);
     sims::place(&mut sim, 2, Vec3::new(-8.0, 0.0, 5.0), 0.0);
     sims::place(&mut sim, 3, Vec3::new(8.0, 0.0, 4.45), 0.0);
@@ -272,7 +263,6 @@ fn view_hides_bodies_behind_walls() {
         "the wall hides seat 1, and seat 3 now"
     );
 
-    // The same three with no wall: every one.
     let mut open = MatchSim::create(&Arc::new(sims::config(4, None, SEED, None)));
     for seat in 0..4 {
         open.state.seats[seat].pos = sim.state.seats[seat].pos;
@@ -361,8 +351,7 @@ fn view_remembers_last_seen_for_three_seconds() {
 
 #[test]
 fn view_in_the_dark_sees_no_farther_than_its_dark_sight() {
-    // The whole deck one cell nothing lights (SH31): a bot sees a body no farther than its dark
-    // sight — past it and past its hearing, not at all — and lit, as far as its eyes go.
+    // The whole deck one cell nothing lights (SH31).
     let mut profile = (*bot()).clone();
     profile.hearing_m = 1.0;
     profile.dark_sight_m = 4.0;
@@ -406,8 +395,7 @@ fn view_in_the_dark_sees_no_farther_than_its_dark_sight() {
     );
 }
 
-/// The cached entry by seat is the one a scan of the perceived snapshot finds, push after push —
-/// never the previous snapshot's.
+/// Never the previous snapshot's.
 #[test]
 fn entry_is_the_perceived_snapshots() {
     let delay = bot().reaction_ticks;
@@ -450,8 +438,6 @@ fn entry_is_the_perceived_snapshots() {
     );
 }
 
-/// A seat that is out, or is in no snapshot, is told so without its view perceiving anyone;
-/// its brain then asks nothing more of the view, and plays nothing.
 #[test]
 fn a_seat_that_is_out_is_known_without_perceiving() {
     let mut sim = walled_sim(2);
@@ -489,8 +475,7 @@ fn a_seat_that_is_out_is_known_without_perceiving() {
     assert!(same_frame(frame, nothing));
 }
 
-/// The piece and frame the bot stood on are its entry's in the delayed snapshot of the latest
-/// push, not of the push before.
+/// The latest push's delayed snapshot, not the one before.
 #[test]
 fn footing_follows_each_push() {
     let delay = bot().reaction_ticks;

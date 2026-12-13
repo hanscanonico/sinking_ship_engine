@@ -1,6 +1,4 @@
-//! SinkStepper and what it steps with held to the Godot game's stepper on the same hull and hit:
-//! the barge and the ships to the last bit, each state chained into a digest; the ships as loaded
-//! within LoadedShare.
+//! SinkStepper held to Godot's to the last bit, chained into a digest; as loaded, within shares.
 
 use std::sync::Arc;
 
@@ -19,16 +17,13 @@ use sim::sinking::{
 };
 use sim::{Vec2, Vec3};
 
-/// The share a real ship's state may differ by as the sim loads her, of each number's size or
-/// of its scale on her, while what has given way in her is what has in Godot's.
+/// Of each number's size or scale on her, as loaded; what gave way must match exactly.
 const LOADED_SHARE: f64 = 1e-4;
 
-/// The share of the second Godot's ship is gone that the ship as the sim loads her may be gone
-/// sooner or later by.
+/// Of Godot's second she is gone.
 const GONE_SHARE: f64 = 1e-4;
 
-/// The share of her length a lamp's gap may differ by where every other number is Godot's to
-/// the last bit: a 32-bit float's rounding of the middle of a cell.
+/// Of her length: Godot's f32 rounding of a cell's middle.
 const LAMP_SHARE: f64 = 1e-7;
 
 fn goldens() -> Vec<String> {
@@ -434,7 +429,7 @@ impl Flood {
         }
     }
 
-    /// The hit the script built for a run and printed: its gash and damage lines.
+    /// From the gash and damage lines the script printed.
     pub fn damage_of(run: &str) -> HitDamage {
         let mut damage = HitDamage::default();
         for line in goldens() {
@@ -467,7 +462,6 @@ impl Flood {
         damage
     }
 
-    /// Steps the run and holds it to every line of its own.
     pub fn run(&mut self) {
         let mut stepper = SinkStepper::new(
             self.structure.clone(),
@@ -561,15 +555,13 @@ impl Flood {
         );
     }
 
-    /// Notes the second a state is first gone: wholly under by the sea's gone depth.
     fn gone(&mut self, state: &FloodState) {
         if self.gone_at < 0.0 && state.above < -self.sea.gone_depth {
             self.gone_at = state.seconds;
         }
     }
 
-    /// As loaded, where Godot's run ended gone: stepped on until she is gone here too, and how
-    /// far apart the two seconds are, as a share of Godot's.
+    /// As loaded, stepped on until she is gone here too.
     fn ended(
         &mut self,
         mut state: FloodState,
@@ -817,8 +809,7 @@ impl Flood {
         );
         same_all(&gaps, &listed(parts[1]), &format!("{what}: gaps"));
 
-        // A cell's lamps hang at its middle, which Godot works out in 32-bit floats (a vector's
-        // sum) and the sim in doubles: a float's last digit apart along her.
+        // A cell's lamps hang at its middle, which Godot sums in f32 and the sim in f64.
         near_all(
             &lamp_gaps,
             &listed(parts[2]),
@@ -895,7 +886,7 @@ fn listed(part: &str) -> Vec<f64> {
     numbers(&words, 0, words.len())
 }
 
-/// The running digest with a state taken in, as the script chains it.
+/// As the script chains it.
 fn chained(digest: &[u8], state: &FloodState) -> Vec<u8> {
     let mut bytes = digest.to_vec();
     for number in numbers_of(state) {

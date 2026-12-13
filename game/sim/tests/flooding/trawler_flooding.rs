@@ -1,6 +1,4 @@
-//! TrawlerFloodingTests (Godot test_trawler_flooding.gd), §5b.4 layer 3 (SH30): open_hatch and
-//! capsize_inverted's match hits, light_hit and everything_shut, each baked at its holes' area
-//! × 0.9, 1.0 and 1.1 to the same outcome (R21). Outcomes are labels and bands.
+//! TrawlerFloodingTests (Godot), §5b.4 layer 3 (SH30): holes × 0.9–1.1, one outcome (R21).
 
 use std::sync::{Arc, OnceLock};
 
@@ -13,16 +11,9 @@ use sim::sinking::SinkTimeline;
 use sim::sinking::{HitDamage, HitMapper, OutcomeClassifier, SeaPhysics, ShipStructure};
 use sim::{SeedStreams, SimMath, SinkScenario};
 
-/// open_hatch: she goes at least this many seconds sooner than with her hatch shut.
 const SOONER_BY: f64 = 60.0;
-
-/// everything_shut: she survives the hit, or goes no sooner than this after it.
 const SHUT_HOLDS: f64 = 1800.0;
-
-/// capsize_inverted: she rolls past this, in degrees.
 const ROLLS_PAST: f64 = 150.0;
-
-/// capsize_inverted: she floats upside down at least this many seconds on end.
 const FLOATS_INVERTED: f64 = 60.0;
 
 struct Trawler {
@@ -42,9 +33,7 @@ fn trawler() -> &'static Trawler {
 
 #[test]
 fn open_hatch_takes_her_down_by_the_head_and_sooner() {
-    // Her fish hatch left open: the hold under it fills from the well, and its weight forward
-    // takes her down by the head, sooner than the same hit with only the hatch shut, which lays
-    // her on her side or capsizes her: she founders rather than capsizes.
+    // The hold under it fills from the well; shut, the same hit lays her over instead.
     let her = trawler();
     let choice = match_hit("open_hatch");
     let damage = choice.damage.as_ref().expect("its damage");
@@ -82,9 +71,7 @@ fn open_hatch_takes_her_down_by_the_head_and_sooner() {
 
 #[test]
 fn everything_shut_she_survives_or_goes_slowly() {
-    // Validation only: open_hatch's hit with every opening shut — her hatch battened, her
-    // portholes shut and her watertight door shut at the hit — in the same sea leaves her
-    // afloat, or going after half an hour (§5b.4, the research's small-boat pair).
+    // Validation only: open_hatch's hit, all shut (§5b.4, the research's small-boat pair).
     let her = trawler();
     let choice = match_hit("open_hatch");
     let mut shut = (**choice.hit.as_ref().expect("its hit")).clone();
@@ -106,8 +93,7 @@ fn everything_shut_she_survives_or_goes_slowly() {
 
 #[test]
 fn light_hit_ends_afloat() {
-    // Validation only: no match draws it. A scrape along her fo'c'sle over her waterline, in
-    // the roughest sea her matches draw: it opens her, and the sea never reaches it.
+    // Validation only: over her waterline, in the roughest sea her matches draw.
     let her = trawler();
     let bands = her.scenario.hit.as_ref().expect("her bands");
     let hit = Arc::new(flooding::hit("trawler_light"));
@@ -131,9 +117,7 @@ fn light_hit_ends_afloat() {
 
 #[test]
 fn capsize_inverted_floats_upside_down_then_goes() {
-    // Holed in her port hold wing and her stores, a fo'c'sle porthole left open: she rolls
-    // past 150° in under a minute, floats upside down on the air kept in her for 1½–3½ min on
-    // end, measured, until it leaks and she goes under within the bake's cap (SH32).
+    // Floats on her trapped air 1½–3½ min (measured) until it leaks (SH32).
     let choice = match_hit("capsize_inverted");
     for scale in MARGINS {
         let timeline = bake(choice.damage.as_ref().expect("its damage"), scale);
@@ -152,15 +136,13 @@ fn capsize_inverted_floats_upside_down_then_goes() {
     }
 }
 
-/// A pinned seed's match hit on her, as the must-sink rule chooses it.
 fn match_hit(seed_name: &str) -> Arc<Choice> {
     let her = trawler();
     let stream = SeedStreams::derive(pinned_seed(seed_name), "sink");
     MustSink::choose(&her.structure, &her.scenario, &stream, &her.sea)
 }
 
-/// A damage baked with every hole of its gash scale times as big, every state the physics
-/// stepped through kept.
+/// Every state kept.
 fn bake(damage: &HitDamage, scale: f64) -> Arc<SinkTimeline> {
     let her = trawler();
     let mut scaled = flooding::scaled(damage, scale);
@@ -168,7 +150,6 @@ fn bake(damage: &HitDamage, scale: f64) -> Arc<SinkTimeline> {
     flooding::uncompacted(&her.structure, scaled, &her.sea, her.scenario.bake_cap)
 }
 
-/// A damage with an opening shut as her data has it, not left open.
 fn with_shut(damage: &HitDamage, opening_name: &str) -> HitDamage {
     let mut left_open = damage.left_open.clone();
     if let Some(at) = left_open.iter().position(|name| name == opening_name) {
@@ -186,9 +167,7 @@ fn with_shut(damage: &HitDamage, opening_name: &str) -> HitDamage {
     }
 }
 
-/// The longest a timeline floats upside down on end before she is gone, in seconds, and the
-/// most she rolls meanwhile, in degrees: past her beam ends and not stood on end, as
-/// OutcomeClassifier reads a capsize.
+/// [longest upside down on end (s), most roll (°)], a capsize as OutcomeClassifier reads it.
 fn inverted(timeline: &Arc<SinkTimeline>) -> [f64; 2] {
     let gone = if timeline.is_gone() {
         timeline.gone_at

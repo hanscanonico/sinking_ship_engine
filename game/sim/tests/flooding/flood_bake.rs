@@ -1,5 +1,4 @@
-//! Whole bakes held to the physics, a test per Godot one-test file (test_flood_released.gd and
-//! its siblings), each named for its file.
+//! A test per Godot one-test file (test_flood_released.gd and its siblings).
 
 use std::sync::Arc;
 
@@ -22,21 +21,17 @@ use sim::sinking::{
 };
 use sim::{SeedStreams, SimText, Vec3};
 
-/// test_flood_released: how far a flow through a cell let go may run against its head, in metres.
+/// How far a flow may run against its head, in metres.
 const AGAINST: f64 = 0.1;
 
-/// test_flood_step_sill: how far apart her end at step_max and at a quarter of it may stand,
-/// as a share of the finer one's.
+/// As a share of the finer step's end.
 const APART: f64 = 0.05;
 
-/// test_flood_step_bounds and test_flood_step_shipped: the match hits the step is checked on,
-/// and the water under nothing a cell may hold: rounding's, in m³.
 const MATCH_SEEDS: i64 = 20;
+/// Rounding's, in m³.
 const NOTHING: f64 = 1e-6;
 
-// test_flood_full_well: a barge so broad the water in her well barely moves the sea up her.
-// The well: 20 m along her, 10 m across, its deck 0.6 m under the sea and its edges 0.1 m
-// under it, full; its freeing ports at its deck; waves cresting 0.25 m over the sea.
+/// So broad the water in her well barely moves the sea up her.
 const BROAD: f64 = 1000.0;
 const WELL_LENGTH: f64 = 20.0;
 const WELL_BREADTH: f64 = 10.0;
@@ -46,9 +41,7 @@ const PORTS: f64 = 16.0;
 const CREST: f64 = 0.25;
 const STEP_SECONDS: f64 = 5.0;
 
-/// test_flood_released.gd. Cells held together whose solve does not close: solved alone in turn
-/// until they creep to their heads, then by Newton's method, the group closes instead of running
-/// its water 52 m up its head (the small Titanic, seed 1: the reference's, ADR 0122).
+/// test_flood_released.gd: once ran 52 m up its head (the small Titanic, seed 1; ADR 0122).
 #[test]
 fn a_stiff_group_let_go_runs_no_water_up_its_head() {
     let (structure, scenario) = crate::common::on_reference(|| {
@@ -84,9 +77,7 @@ fn a_stiff_group_let_go_runs_no_water_up_its_head() {
     );
 }
 
-/// test_flood_step_sill.gd. A cell whose surface hovers at a sill it spills over is held at the
-/// sill, its head solved with every opening at once, so the trawler's end no longer hangs on the
-/// step (seed 1 rolled her over at 885 s at a 1.25 s step, yet listed her to 1593 s at 5 s).
+/// test_flood_step_sill.gd: seed 1 once rolled her at 885 s at a 1.25 s step, 1593 s at 5 s.
 #[test]
 fn a_cell_hovering_at_a_sill_leaves_her_end_to_the_physics() {
     let step_max = sea().step_max;
@@ -103,9 +94,7 @@ fn a_cell_hovering_at_a_sill_leaves_her_end_to_the_physics() {
     );
 }
 
-/// test_flood_full_well.gd. A full open well whose edges stand under the still sea is the sea's
-/// own: nothing ships over its edges in its head's solve either, or it drains under the sea it
-/// stands open to (the tug's towing deck, seed 1).
+/// test_flood_full_well.gd: the tug's towing deck, seed 1, drained under the sea.
 #[test]
 fn a_full_well_under_the_sea_stays_full() {
     let mut stepper = well_stepper();
@@ -126,7 +115,7 @@ fn a_full_well_under_the_sea_stays_full() {
     let mut watch = watch.borrow_mut();
     watch.close();
 
-    // A step taken outside advance is a cut one, its breaches counted apart.
+    // A step outside advance is a cut one, its breaches counted apart.
     let law = Law::DownhillCut;
     let count = watch.counts[law as usize];
     assert_eq!(
@@ -137,13 +126,9 @@ fn a_full_well_under_the_sea_stays_full() {
     );
 }
 
-/// test_flood_step_bounds.gd. §5b.4 layer 1: the bake held to the longest step the physics
-/// takes still makes no water of nothing.
+/// test_flood_step_bounds.gd, §5b.4 layer 1: a missed stiff solve falls back to the capped sweep.
 #[test]
 fn no_cell_gives_more_than_it_holds_at_the_longest_step() {
-    // The stiff cells' solve can miss at a long step: its cells then go back to the capped
-    // sweep, and a held cell never gives more than it holds — on twenty match hits held to the
-    // longest step the physics takes, no cell's water ever goes under nothing.
     let structure = Arc::new(structure("steamer"));
     let scenario = scenario("steamer_open_sea");
     let longest = Arc::new(held_at(sea().step_max));
@@ -176,12 +161,10 @@ fn no_cell_gives_more_than_it_holds_at_the_longest_step() {
     );
 }
 
-/// test_flood_step_shipped.gd. §5b.4 layer 1: the step the physics chooses sinks her as the
-/// bake held to a second does.
+/// test_flood_step_shipped.gd, §5b.4 layer 1.
 #[test]
 fn the_shipped_step_sinks_her_as_a_second_does() {
-    // At step_max, on twenty match hits she is gone within a tenth of the 1 s bake's time. The
-    // failures stage is off: a give-way threshold a lingering list hovers at converges at no step.
+    // Failures off: a give-way threshold a lingering list hovers at converges at no step.
     let structure = Arc::new(structure("steamer"));
     let scenario = Arc::new(scenario("steamer_open_sea"));
     let mut chosen = sea();
@@ -217,12 +200,9 @@ fn the_shipped_step_sinks_her_as_a_second_does() {
     );
 }
 
-/// test_boats_useless.gd. A side's lifeboats go useless as news once: on the ferry and the
-/// Titanic the timeline says it once, on the Godot tests' pinned "heavy_list" seed, 130.
+/// test_boats_useless.gd: a second boat a side, as the ferry and the Titanic hang several.
 #[test]
 fn a_side_with_two_boats_is_announced_useless_once() {
-    // heavy_list with a second boat hung on each side, as the ferry and the Titanic hang
-    // several: her high side's boats go useless together, and the timeline says so once.
     const HEAVY_LIST: i64 = 130;
     let mut structure: ShipStructure = structure("steamer");
     let sea = Arc::new(sea());
@@ -255,7 +235,7 @@ fn a_side_with_two_boats_is_announced_useless_once() {
     }
 }
 
-/// A match's hit on the steamer in her open sea on a seed (C#'s TestData.MatchHit).
+/// C#'s TestData.MatchHit.
 fn match_hit(seed: i64) -> Arc<Choice> {
     MustSink::choose(
         &Arc::new(structure("steamer")),
@@ -265,13 +245,11 @@ fn match_hit(seed: i64) -> Arc<Choice> {
     )
 }
 
-/// The damage a choice made, as a value to change.
 fn chosen_damage(choice: &Choice) -> HitDamage {
     (**choice.damage.as_ref().expect("a damage")).clone()
 }
 
-/// The trawler's open-sea bake of a match on a seed's hit, its step no longer than step_max:
-/// when she is gone.
+/// The trawler's open-sea bake.
 fn gone_at(seed_value: i64, step_max: f64) -> f64 {
     let structure = Arc::new(structure("trawler"));
     let scenario = Arc::new(scenario("trawler_open_sea"));

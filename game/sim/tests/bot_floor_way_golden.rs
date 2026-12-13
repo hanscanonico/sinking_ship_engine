@@ -1,6 +1,4 @@
-//! The bots' ways round over the floor on three ships, 250 seeded walks each, square for square,
-//! held to `tests/ours/bot_floor_way.txt`: the bots' answers are ours (ADR 0059), and
-//! `REWRITE_OURS=1` writes it anew.
+//! The bots' floor ways, held to their own golden (ADR 0059; `REWRITE_OURS=1` rewrites it).
 
 use crate::common;
 
@@ -15,7 +13,7 @@ const WAYS: i32 = 250;
 const REACH: f64 = 5.0;
 const TRIES: i32 = 8;
 
-/// How near the point walked to, which Godot keeps in a 32-bit vector, is held, in metres.
+/// Metres: Godot keeps the point walked to in a 32-bit vector.
 const NEAR: f64 = 5e-6;
 
 fn lines() -> Vec<String> {
@@ -39,7 +37,6 @@ fn every_ship_of_the_golden_is_held() {
     assert_eq!(ships().len(), 3);
 }
 
-/// One test per ship would be the C#'s; one walks them all, naming the ship that parts.
 #[test]
 fn floor_ways_are_godots() {
     if common::rewriting_ours() {
@@ -79,7 +76,7 @@ fn floor_ways_are_godots_on(ship: &str) {
     }
 }
 
-/// What tools/godot_goldens/floor_way.gd prints of a ship, as this sim answers it.
+/// What tools/godot_goldens/floor_way.gd prints, as this sim answers it.
 fn told(ship: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let rules = Arc::new(deck::rules());
@@ -140,7 +137,7 @@ fn told(ship: &str) -> Vec<String> {
     lines
 }
 
-/// A point on one of a layout's platforms, at its height, on a grid of 1/32 m, as a Vector3 holds it.
+/// On a grid of 1/32 m, as a Vector3 holds it.
 fn spot(layout: &ShipLayout, rng: &mut SimRng) -> Vec3 {
     let platform =
         &layout.platforms[rng.randi_range(0, layout.platforms.len() as i32 - 1) as usize];
@@ -155,7 +152,6 @@ fn point(point: Vec3) -> String {
     format!("{} {} {}", float(point.x), float(point.y), float(point.z))
 }
 
-/// The 32 bits of a number as a vector of Godot's holds it.
 fn float(value: f64) -> String {
     format!("{:08x}", (value as f32).to_bits())
 }
@@ -167,7 +163,6 @@ fn sha(text: &str) -> String {
         .collect()
 }
 
-/// The way round a bot thinks with stays a value it may send to a worker.
 #[test]
 fn a_floor_way_is_send() {
     fn send<T: Send>() {}

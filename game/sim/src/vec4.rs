@@ -1,7 +1,5 @@
-//! Four numbers (Godot's Vector4), a value (`Vec4.cs`): a rectangle of the ship plane by
-//! its corners, low x, low z, high x, high z (WaterFronts), or a colour.
+//! Godot's Vector4 (`Vec4.cs`): a colour, or a rectangle as low x, low z, high x, high z.
 
-/// Four numbers (C# `Vec4`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vec4 {
     pub x: f64,

@@ -1,6 +1,4 @@
-//! Moving water moves things (Currents): the flow through an opening draws water in upstream and
-//! throws a jet downstream; a swimmer swims relative to the water, a wader is pushed and swept off
-//! its feet once depth times speed reaches topple_hv, and a prop afloat drifts.
+//! Moving water moves things (Currents): a wader is swept off once depth × speed hits topple_hv.
 
 use crate::common;
 
@@ -23,7 +21,7 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// A rule's field, what sets it wrong, and the problem told of it.
+/// A rule's field, what sets it wrong, the problem told.
 type Spoiled = (&'static str, fn(&mut BrawlRules), &'static str);
 
 #[test]
@@ -64,13 +62,11 @@ fn the_rules_reject_a_negative_reach_share_or_topple_limit() {
     }
 }
 
-/// The doorway between the flat deck's after and fore halves (structure), in metres.
+/// Metres.
 const DOOR_WIDE: f64 = 1.0;
 const DOOR_TALL: f64 = 2.0;
 
-/// A schedule of the test's own: her poses as a calm deck's (`base`, a schedule built alike
-/// without these hooks), every one with a structure's cells' water at some levels (world
-/// heights) and some flows through the openings named.
+/// A calm deck's poses (`base`) with set water levels (world heights) and flows.
 struct Flowing {
     base: SinkSchedule,
     cells: Arc<CellMap>,
@@ -116,9 +112,7 @@ fn opening(
     }
 }
 
-/// The flat deck's structure: two halves joined by a doorway at x = 0, a hold under the after half
-/// with a gash to the sea to port and, to starboard, a door its data names to the sky, under the
-/// sea here as her decks' are in the plunge.
+/// Its door "to the sky" lies under the sea here, as her decks' do in the plunge.
 fn structure() -> ShipStructure {
     let mut made = ShipStructure::default();
     made.cells = vec![
@@ -156,9 +150,7 @@ fn structure() -> ShipStructure {
     made
 }
 
-/// A match of so many seats on the flat deck — with some props aboard — whose cells stand so
-/// deep over their floors (aft, fore, hold), door, gash and sky m³ a second passing their
-/// openings.
+/// Depths over floors (aft, fore, hold); flows through door, gash and sky in m³/s.
 fn flow_sim(
     seats: i32,
     depths: Vec3,
@@ -207,22 +199,20 @@ fn idle(seat: i32) -> sim::input_frame::InputFrame {
     sims::frame(seat, Vec2::ZERO, 0, f64::NAN)
 }
 
-/// Where a seat has got to, x/z, after a second of pressing nothing.
+/// x/z after a second of pressing nothing.
 fn drift(sim: &mut MatchSim, seat: i32) -> Vec2 {
     sims::step_frame(sim, idle(seat), Ticks::RATE);
     let player = &sim.state.seats[seat as usize];
     Vec2::new(player.pos.x, player.pos.z).held()
 }
 
-/// Puts a seat afloat at a point over her deck: on it, where the water there is shallower than
-/// a swimmer floats.
+/// On her deck where the water is shallower than a swimmer floats.
 fn swim(sim: &mut MatchSim, seat: i32, pos: Vec3) {
     sims::swim(sim, seat, pos, 0.0);
     let player = &mut sim.state.seats[seat as usize];
     player.pos = player.pos.with_y(SimMath::max(player.pos.y, pos.y)).held();
 }
 
-/// Whether some events have a seat going into the water.
 fn entered_water(events: &[SimEvent], seat: i32) -> bool {
     events
         .iter()

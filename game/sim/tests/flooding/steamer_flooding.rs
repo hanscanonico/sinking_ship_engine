@@ -1,6 +1,4 @@
-//! SteamerFloodingTests (Godot test_steamer_flooding.gd), §5b.4 layer 3: her pinned seeds' match
-//! hits and the explicit hits, each baked at its holes' area × 0.9, 1.0 and 1.1 to the same
-//! outcome, so the seeds sit far from every threshold (R21). Labels and bands, never times.
+//! SteamerFloodingTests (test_steamer_flooding.gd): holes × 0.9 to 1.1, same outcome (R21).
 
 use std::f64::consts::PI;
 use std::sync::{Arc, OnceLock};
@@ -19,14 +17,13 @@ use sim::sinking::{HitDamage, HitMapper, IcebergHit, OutcomeClassifier, SeaPhysi
 use sim::sinking::{ShipStructure, SinkBake, SinkTimeline};
 use sim::{ExactMath, FunnelFall, SeedStreams, SimMath, SinkScenario, Vec3};
 
-/// Water this far over a floor, in metres, is water.
+/// Metres over a floor that count as water.
 const WET: f64 = 0.01;
 
-/// on_her_side: at rest, part of her stands at least this far over the sea, in metres.
+/// Metres.
 const DRY_FOOTING: f64 = 1.0;
 
-/// fwd_pocket: her last minute, in seconds before she is gone, when what holds the pocket may
-/// give way.
+/// Seconds before she is gone, when what holds the pocket may give way.
 const LAST_MINUTE: f64 = 60.0;
 
 struct Steamer {
@@ -79,8 +76,7 @@ fn two_compartments_and_open_ports_ends_gone() {
 
 #[test]
 fn bow_down_slow_trims_her_by_the_head_before_the_end() {
-    // A long gash forward: the bow settles and the water spills aft over the low walls, a long
-    // middle, then a fast end — by the head, over 10° before she goes, never listing 7°.
+    // A long gash forward: the water spills aft over the low walls, a long middle, a fast end.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let timeline = pinned("bow_down_slow", scale);
@@ -95,8 +91,6 @@ fn bow_down_slow_trims_her_by_the_head_before_the_end() {
 
 #[test]
 fn stern_down_trims_her_by_the_stern_before_the_end() {
-    // Holed aft: her after compartments fill and she goes down by the stern, over 10° before
-    // she goes.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let timeline = pinned("stern_down", scale);
@@ -109,9 +103,7 @@ fn stern_down_trims_her_by_the_stern_before_the_end() {
 
 #[test]
 fn heavy_list_holds_15_degrees_for_5_minutes_afloat() {
-    // A gash along her side: her water all on one side, she lies over 15° or more for 5 minutes
-    // and longer while afloat — about 8½ minutes, measured — the boats on her high side useless
-    // and those on her low side not, until she goes 30–34 min on.
+    // Measured: about 8½ min over 15°, gone 30 to 34 min on.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let timeline = pinned("heavy_list", scale);
@@ -175,9 +167,7 @@ fn light_hit_ends_afloat() {
 
 #[test]
 fn stokehold_holed_floods_the_engine_room_first_from_its_floor_up() {
-    // Holed along her middle, 1 m under her waterline, into the stokehold (#74): of the cells
-    // people walk in, the engine room's floods first, its water standing on the stokehold's
-    // floor while its galleries, at the lower deck's height, are still dry.
+    // #74: its galleries stand at the lower deck's height, over the stokehold's floor.
     let structure = &steamer().structure;
     let damage = damage(crate::common::sinking::hit("stokehold"));
     assert_eq!(damage.openings.len(), 1, "the one gash, into the stokehold");
@@ -226,9 +216,7 @@ fn stokehold_holed_floods_the_engine_room_first_from_its_floor_up() {
 
 #[test]
 fn open_porthole_floods_its_cabin_once_under() {
-    // The forward compartments holed and the door aft of the engine room jammed open: the
-    // after cabins take water through the door. With a cabin's porthole left open too, nothing
-    // changes until the sea reaches the porthole; from then the cabin floods through it too.
+    // The door aft of the engine room jammed open, so the after cabins flood either way.
     let port = opening("port_aft_cabins_s3");
     for scale in MARGINS {
         let what = flooding::times(scale);
@@ -275,9 +263,6 @@ fn open_porthole_floods_its_cabin_once_under() {
 
 #[test]
 fn shut_watertight_door_holds() {
-    // The hold and the forepeak holed: she settles by the head until the engine room's floor
-    // is under the sea. Behind its shut door it takes no water until the hold's water tops the
-    // low wall between them; the door jammed open, it floods long before.
     let structure = &steamer().structure;
     let engine = &structure.cells[structure.cell_named("engine_room") as usize];
     let floor_middle = Vec3::new((engine.low.x + engine.high.x) * 0.5, engine.low.y, 0.0);
@@ -323,8 +308,7 @@ fn water_spills_over_the_low_hold_wall() {
         let spilled = flooding::first(&timeline, EventKind::Spilling, "over_bulkhead_hold_to_hold");
         assert!(spilled > 0.0, "{what}: water passes over it");
 
-        // The step lands where one side's water reaches the top (SinkBake), higher than the
-        // other's: a weir, not a doorway.
+        // A weir, not a doorway: one side's water at its top, higher than the other's.
         let frame = timeline.frame_at(spilled);
         let hold = head(&timeline, frame, "hold");
         let engine = head(&timeline, frame, "engine_room");
@@ -369,9 +353,7 @@ fn water_runs_down_a_stairwell() {
 
 #[test]
 fn fwd_pocket_traps_the_air_under_the_forecastle_till_her_last_minute() {
-    // Down by the head, her hold full to its top: the air under the forecastle is trapped
-    // (SH29) long before she goes and holds — losing only what its seams leak — until her last
-    // minute, when its doors and the collision bulkhead give way under the plunge (SH31).
+    // Trapped (SH29), then lost as its doors and the collision bulkhead give way (SH31).
     let top = steamer().structure.cell_named("hold_fwd_top");
     for scale in MARGINS {
         let timeline = pinned("fwd_pocket", scale);
@@ -403,8 +385,7 @@ fn fwd_pocket_traps_the_air_under_the_forecastle_till_her_last_minute() {
 
 #[test]
 fn door_gives_way_bursts_a_watertight_door_before_she_goes() {
-    // The water behind a shut watertight door climbs to its collapse head: it weeps first,
-    // then bursts — once — before she is gone (SH31).
+    // SH31.
     for scale in MARGINS {
         let timeline = pinned("door_gives_way", scale);
         let what = flooding::times(scale);
@@ -422,8 +403,7 @@ fn door_gives_way_bursts_a_watertight_door_before_she_goes() {
 
 #[test]
 fn funnel_on_the_bridge_falls_forward_onto_the_wheelhouse_roof() {
-    // Down by the head past her funnel's stays' 15° of trim, it falls toward her bow — onto
-    // the wheelhouse roof, the bridge, which collapses under it — before she goes.
+    // Past her funnel stays' 15° of trim.
     let layout = Arc::new(crate::common::deck::layout("steamer"));
     let mut surfaces = crate::common::deck::surfaces(&layout);
     let funnel = fitting(FittingKind::Funnel);
@@ -450,9 +430,7 @@ fn funnel_on_the_bridge_falls_forward_onto_the_wheelhouse_roof() {
 
 #[test]
 fn lights_out_early_puts_her_dark_and_afloat() {
-    // Her generator stops in the first half of her bake and the engine room goes dark at once,
-    // the saloon dim on emergency power; it runs again once she is back within its margin, and
-    // once the emergency minutes are spent nothing lights her, afloat to the bake's end (SH31).
+    // The generator runs again within its margin; spent emergency minutes leave her dark (SH31).
     let structure = &steamer().structure;
     let engine = structure.cell_named("engine_room");
     let saloon = structure.cell_named("saloon");
@@ -516,9 +494,7 @@ fn lights_out_early_puts_her_dark_and_afloat() {
 
 #[test]
 fn on_her_side_comes_to_rest_aground_with_part_of_her_dry() {
-    // On her coast, 6 m of water under her (SH32): holed in her after peak and her starboard
-    // after bilge, she settles by the stern onto the bottom and comes to rest there upright,
-    // her highest corner nearly 7 m out of the water — a wreck with dry footing (Q21).
+    // 6 m of water under her (SH32): a wreck with dry footing (Q21).
     let her = steamer();
     let coast = Arc::new(crate::common::sinking::scenario("steamer_coast"));
     let stream = SeedStreams::derive(pinned_seed("on_her_side"), "sink");
@@ -539,8 +515,7 @@ fn on_her_side_comes_to_rest_aground_with_part_of_her_dry() {
     }
 }
 
-/// A damage baked with every hole of its gash scale times as big, every state the physics
-/// stepped through kept: two bakes alike up to a moment keep their steps alike up to it.
+/// Every step kept, so two bakes alike up to a moment keep their steps alike up to it.
 fn bake(damage: &HitDamage, scale: f64) -> Arc<SinkTimeline> {
     let her = steamer();
     let mut scaled = flooding::scaled(damage, scale);
@@ -548,15 +523,13 @@ fn bake(damage: &HitDamage, scale: f64) -> Arc<SinkTimeline> {
     flooding::uncompacted(&her.structure, scaled, &her.sea, her.scenario.bake_cap)
 }
 
-/// An explicit hit on the steamer, mapped as a tool's HIT= maps it.
+/// Mapped as a tool's HIT= maps it.
 fn damage(hit: IcebergHit) -> HitDamage {
     let her = steamer();
     let bands = her.scenario.hit.as_ref().expect("her bands");
     (*HitMapper::map_explicit(&Arc::new(hit), &her.structure, bands)).clone()
 }
 
-/// SimFixtures.explicit_hit 1 m deep, 5 cm wide, biting 1.5 m, with the doors jammed and the
-/// openings left open.
 fn explicit(side: i32, from: f64, to: f64, jammed: &[&str], left_open: &[&str]) -> IcebergHit {
     let mut hit = explicit_hit(side, from, to, 1.0, 0.05, 1.5);
     hit.jammed = jammed.iter().map(|name| name.to_string()).collect();
@@ -569,7 +542,7 @@ fn head(timeline: &SinkTimeline, frame: i32, cell_name: &str) -> f64 {
     timeline.heads[((frame * timeline.cells) + cell) as usize]
 }
 
-/// How deep a cell's water stands over its lowest corner at a kept step.
+/// Over the cell's lowest corner.
 fn depth(timeline: &SinkTimeline, frame: i32, cell_name: &str) -> f64 {
     let structure = &steamer().structure;
     let cell = &structure.cells[structure.cell_named(cell_name) as usize];
@@ -587,7 +560,6 @@ fn opening(opening_name: &str) -> &'static ShipOpening {
         .unwrap_or_else(|| panic!("{opening_name}"))
 }
 
-/// Her last fitting of a kind.
 fn fitting(kind: FittingKind) -> &'static ShipFitting {
     steamer()
         .structure
@@ -598,13 +570,12 @@ fn fitting(kind: FittingKind) -> &'static ShipFitting {
         .expect("her fitting")
 }
 
-/// A pinned seed's match hit — after the must-sink rule — baked with its holes scaled.
 fn pinned(seed_name: &str, scale: f64) -> Arc<SinkTimeline> {
     let choice = match_hit(pinned_seed(seed_name));
     bake(choice.damage.as_ref().expect("its damage"), scale)
 }
 
-/// C#'s Math.Sign, as a double.
+/// C#'s Math.Sign: 0 for 0, unlike f64::signum.
 fn sign(value: f64) -> f64 {
     if value > 0.0 {
         1.0
@@ -615,22 +586,21 @@ fn sign(value: f64) -> f64 {
     }
 }
 
-/// A timeline's list at a kept step, in degrees: starboard down, as the HUD reads it.
+/// Degrees, starboard down, as the HUD reads it.
 fn heel(timeline: &SinkTimeline, frame: i32) -> f64 {
     let r = &timeline.rotations;
     let at = frame as usize * 9;
     ExactMath::atan2(r[at + 7], r[at + 8]) * 180.0 / PI
 }
 
-/// A timeline's trim at a kept step, in degrees: bow down, as the HUD reads it.
+/// Degrees, bow down, as the HUD reads it.
 fn trim(timeline: &SinkTimeline, frame: i32) -> f64 {
     let r = &timeline.rotations;
     let at = frame as usize * 9;
     ExactMath::atan2(-r[at + 3], r[at]) * 180.0 / PI
 }
 
-/// The most a timeline trims her either way before she is gone — by the head positive (x),
-/// by the stern (y) — and the most it lists her before her deck goes under (z).
+/// Most trim by the head (x), by the stern (y) till gone; most list till her deck is under (z).
 fn leans(timeline: &SinkTimeline) -> Vec3 {
     let gone = timeline.frame_at(timeline.gone_at);
     let plunge = timeline.frame_at(flooding::first(timeline, EventKind::Plunging, ""));
@@ -648,8 +618,7 @@ fn leans(timeline: &SinkTimeline) -> Vec3 {
     Vec3::new(head, stern, list)
 }
 
-/// The second water first tops the hold's after wall into the engine room, from the hold or a
-/// side void; infinite for never.
+/// From the hold or a side void; infinite for never.
 fn over_the_wall(timeline: &SinkTimeline) -> f64 {
     let mut first = f64::INFINITY;
     for happened in &timeline.events {
@@ -661,7 +630,6 @@ fn over_the_wall(timeline: &SinkTimeline) -> f64 {
     first
 }
 
-/// Every event of a kind before she is gone, its name's prefix as given.
 fn before_gone<'a>(timeline: &'a SinkTimeline, kind: EventKind, prefix: &str) -> Vec<&'a Event> {
     timeline
         .events
@@ -674,7 +642,7 @@ fn before_gone<'a>(timeline: &'a SinkTimeline, kind: EventKind, prefix: &str) ->
         .collect()
 }
 
-/// How high her highest cell corner stands over the sea at a kept step, in metres.
+/// Her highest cell corner over the sea, in metres.
 fn freeboard(timeline: &SinkTimeline, frame: i32) -> f64 {
     let mut highest = f64::NEG_INFINITY;
     for cell in &steamer().structure.cells {

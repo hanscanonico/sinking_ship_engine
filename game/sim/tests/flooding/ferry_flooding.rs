@@ -1,6 +1,4 @@
-//! FerryFloodingTests (Godot test_ferry_flooding.gd), §5b.4 layer 3 (SH35): the open car deck's
-//! capsize with her bow door open and shut, and light_hit, each baked at its holes' area × 0.9,
-//! 1.0 and 1.1 to the same outcome (R21). Outcomes are labels and bands, never exact times.
+//! FerryFloodingTests (Godot test_ferry_flooding.gd, §5b.4, SH35); bands, never times (R21).
 
 use std::sync::{Arc, OnceLock};
 
@@ -11,12 +9,11 @@ use sim::sinking::SinkTimeline;
 use sim::sinking::{HitMapper, IcebergHit, OutcomeClassifier, SeaPhysics, ShipStructure};
 use sim::SinkScenario;
 
-/// bow_door: open, she rolls past her beam ends within this many seconds of the hit, and at
-/// least SOONER_BY sooner than with it shut.
+/// bow_door open: past her beam ends this soon after the hit, SOONER_BY sooner than shut.
 const CAPSIZES_WITHIN: f64 = 1200.0;
 const SOONER_BY: f64 = 3600.0;
 
-/// bow_door shut: she survives the hit, or goes no sooner than this after it.
+/// bow_door shut: she survives, or goes no sooner than this.
 const SHUT_HOLDS: f64 = 1800.0;
 
 struct Ferry {
@@ -36,9 +33,7 @@ fn ferry() -> &'static Ferry {
 
 #[test]
 fn her_bow_door_left_open_rolls_her_over() {
-    // The gash floods her starboard wing tanks forward until her bow door is under. Left open,
-    // the sea pours onto her car deck, runs to her low side and rolls her over in minutes;
-    // shut, its seals weep and she holds for hours before the same water takes her over.
+    // Open, the sea runs over her car deck to her low side; shut, its seals weep for hours.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let opened = bake(flooding::hit("ferry_bow_door"), scale);
@@ -63,8 +58,7 @@ fn her_bow_door_left_open_rolls_her_over() {
 
 #[test]
 fn her_bow_door_shut_she_survives_or_goes_slowly() {
-    // Validation only: bow_door's hit with every opening shut leaves her afloat, or going
-    // after half an hour (§5b.4, the research's small-boat pair).
+    // Validation only (§5b.4, the research's small-boat pair).
     for scale in MARGINS {
         let timeline = bake(flooding::hit("ferry_bow_door_shut"), scale);
         assert!(
@@ -78,8 +72,7 @@ fn her_bow_door_shut_she_survives_or_goes_slowly() {
 
 #[test]
 fn light_hit_ends_afloat() {
-    // Validation only: no match draws it. A scrape along her bow over her waterline, in the
-    // roughest sea her matches draw: it opens her fore peak, and the sea never reaches it.
+    // Validation only: no match draws it.
     for scale in MARGINS {
         let what = flooding::times(scale);
         let timeline = bake(flooding::hit("ferry_light"), scale);
@@ -96,8 +89,7 @@ fn light_hit_ends_afloat() {
     }
 }
 
-/// A hit on her, as her open sea maps it, baked with every hole of its gash scale times as
-/// big, every state the physics stepped through kept.
+/// Every hole `scale` times as big, every stepped state kept.
 fn bake(hit: IcebergHit, scale: f64) -> Arc<SinkTimeline> {
     let her = ferry();
     let bands = her.scenario.hit.as_ref().expect("her bands");

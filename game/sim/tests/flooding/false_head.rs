@@ -1,5 +1,4 @@
-//! A wall gives way to the water's true push (SinkFailures): a cell's head over its ceiling reads
-//! metres from a slip of a few m³, true only where a surface in her stands that high to drive it.
+//! A head over a ceiling is true only where a surface in her stands that high (SinkFailures).
 
 use std::sync::Arc;
 
@@ -14,20 +13,19 @@ use sim::Vec3;
 
 const COLLAPSE_HEAD: f64 = 3.0;
 
-/// Three tanks over the barge's sea, which stands at 0: "tall" beside "wet" beside "dry", a
-/// shut door between wet and dry, up from their floor. Each tank 10 × 10 m.
+/// Tanks of 10 × 10 m over a sea at 0: tall, wet, dry, a shut door between wet and dry.
 const FLOOR: f64 = 1.0;
 const CEILING: f64 = 3.0;
 const TALL_CEILING: f64 = 12.0;
 
-/// A slip of wet's: 5 m³ over its 200, on its 1 m² of thin surface.
+/// 5 m³ over its 200, on its 1 m² of thin surface.
 const WET: f64 = 205.0;
 
-/// A room higher up her, dry: its floor over wet's ceiling and the door's collapse head.
+/// Over wet's ceiling and the door's collapse head.
 const LOFT_FLOOR: f64 = 6.0;
 const LOFT_CEILING: f64 = 8.0;
 
-/// A pocket squeezed past anything that drives it: wet's air reading PUSH m of sea.
+/// Metres of sea in wet's air, past anything that drives it.
 const PUSH: f64 = 50.0;
 
 #[test]
@@ -153,8 +151,7 @@ fn stepper() -> SinkStepper {
     )
 }
 
-/// Puts a squeezed pocket in the place of the failures' air, as the Godot test sets the
-/// failures' own _air (SinkFailures::put_air; C# reaches the private field by its name).
+/// As the Godot test sets the failures' own _air (SinkFailures::put_air).
 fn squeeze(stepper: &SinkStepper) {
     let mut pocket = SinkAir::new(&SeaPhysics::load_default(&root()).expect("the sea"));
     pocket.lift_hook = Some(Hook::new(Arc::new(
@@ -173,7 +170,6 @@ fn squeeze(stepper: &SinkStepper) {
         .put_air(Shared::new(pocket));
 }
 
-/// Whether the door has given way at a state, its heads worked out from its water.
 fn bursts(stepper: &mut SinkStepper, state: &mut FloodState) -> bool {
     for cell in 0..state.water.len() {
         state.heads[cell] = stepper.head(cell as i32, state.water[cell]);

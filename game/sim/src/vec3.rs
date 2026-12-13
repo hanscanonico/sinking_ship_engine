@@ -1,5 +1,4 @@
-//! A space vector of the sim: three doubles, a value (`Vec3.cs`). Ship space has x toward
-//! the bow, y up and z to starboard.
+//! A space vector of the sim (`Vec3.cs`); in ship space x is toward the bow, y up, z starboard.
 
 use std::fmt;
 use std::ops::{Add, Div, Index, Mul, Neg, Sub};
@@ -7,7 +6,6 @@ use std::ops::{Add, Div, Index, Mul, Neg, Sub};
 use crate::sim_math::SimMath;
 use crate::sim_text::SimText;
 
-/// A space vector of the sim (C# `Vec3`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vec3 {
     pub x: f64,
@@ -21,10 +19,9 @@ impl Vec3 {
     pub const DOWN: Vec3 = Vec3::new(0.0, -1.0, 0.0);
     pub const RIGHT: Vec3 = Vec3::new(1.0, 0.0, 0.0);
 
-    /// Godot's FORWARD: toward -z.
+    /// Godot's FORWARD, not her bow.
     pub const FORWARD: Vec3 = Vec3::new(0.0, 0.0, -1.0);
 
-    /// Godot's BACK: +z.
     pub const BACK: Vec3 = Vec3::new(0.0, 0.0, 1.0);
 
     pub const INF: Vec3 = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
@@ -37,7 +34,6 @@ impl Vec3 {
         (self.x * other.x) + (self.y * other.y) + (self.z * other.z)
     }
 
-    /// The lesser of each component.
     pub fn min(self, other: Vec3) -> Vec3 {
         Vec3::new(
             SimMath::min(self.x, other.x),
@@ -46,7 +42,6 @@ impl Vec3 {
         )
     }
 
-    /// The greater of each component.
     pub fn max(self, other: Vec3) -> Vec3 {
         Vec3::new(
             SimMath::max(self.x, other.x),
@@ -55,22 +50,18 @@ impl Vec3 {
         )
     }
 
-    /// This vector at another x.
     pub fn with_x(self, x: f64) -> Vec3 {
         Vec3::new(x, self.y, self.z)
     }
 
-    /// This vector at another height.
     pub fn with_y(self, y: f64) -> Vec3 {
         Vec3::new(self.x, y, self.z)
     }
 
-    /// This vector at another z.
     pub fn with_z(self, z: f64) -> Vec3 {
         Vec3::new(self.x, self.y, z)
     }
 
-    /// Godot's lerp: each component from + (to - from) * weight.
     pub fn lerp(self, to: Vec3, weight: f64) -> Vec3 {
         Vec3::new(
             SimMath::lerp(self.x, to.x, weight),
@@ -103,7 +94,7 @@ impl Vec3 {
         (to - self).length_squared()
     }
 
-    /// Godot's normalized: this vector at length one, none where it has none.
+    /// Godot's normalized: the zero vector stays itself.
     pub fn normalized(self) -> Vec3 {
         let length_sq = self.length_squared();
         if length_sq == 0.0 {
@@ -114,12 +105,10 @@ impl Vec3 {
         Vec3::new(self.x / length, self.y / length, self.z / length)
     }
 
-    /// Godot's angle_to: the angle to another vector, in radians.
     pub fn angle_to(self, to: Vec3) -> f64 {
         SimMath::atan2(self.cross(to).length(), self.dot(to))
     }
 
-    /// Each component held between two vectors' own.
     pub fn clamp(self, min: Vec3, max: Vec3) -> Vec3 {
         Vec3::new(
             SimMath::clamp(self.x, min.x, max.x),
@@ -128,7 +117,7 @@ impl Vec3 {
         )
     }
 
-    /// This vector with one component another, by its axis: 0 x, 1 y, any other z.
+    /// Axis 0 is x, 1 y, any other z.
     pub fn with(self, axis: usize, value: f64) -> Vec3 {
         match axis {
             0 => Vec3::new(value, self.y, self.z),
@@ -137,9 +126,7 @@ impl Vec3 {
         }
     }
 
-    /// This vector as a Godot vector holds it: each number the 32-bit float nearest it.
-    /// For the few places a rounding of Godot's decides something of the ship's own shape
-    /// — which deck a wall's top is walked as — never a body's place (docs/porting.md).
+    /// Rounded to f32 as Godot holds it: only for her own shape, never a body's (docs/porting.md).
     pub fn held(self) -> Vec3 {
         Vec3::new(
             SimMath::round_to_single(self.x),
@@ -149,7 +136,7 @@ impl Vec3 {
     }
 }
 
-/// The component along an axis: 0 x, 1 y, 2 z; any other panics, as C# throws.
+/// Any axis but 0, 1, 2 panics, as C# throws.
 impl Index<usize> for Vec3 {
     type Output = f64;
 
@@ -203,7 +190,7 @@ impl Mul<Vec3> for f64 {
     }
 }
 
-/// Component by component, as Godot multiplies two vectors.
+/// Component by component, as Godot does.
 impl Mul<Vec3> for Vec3 {
     type Output = Vec3;
 
@@ -220,7 +207,7 @@ impl Div<f64> for Vec3 {
     }
 }
 
-/// As C#'s `ToString`: "(x, y, z)", each number as .NET's "R" writes it.
+/// As C#'s `ToString`: each number as .NET's "R" writes it.
 impl fmt::Display for Vec3 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(

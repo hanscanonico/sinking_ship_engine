@@ -1,6 +1,4 @@
-//! FateLineTests and BoatsUselessTests: the results' fate line (MatchTranscript.FateLine) —
-//! the ship's name, how her sinking ends and how much of it the match played, all read off the
-//! baked sinking (D7) — and a side's boats told useless once by the bake.
+//! FateLineTests and BoatsUselessTests; the fate line is read off the baked sinking (D7).
 
 use crate::common;
 
@@ -16,7 +14,7 @@ use sim::{MatchTranscript, SinkSchedule};
 
 const SEED: i64 = 1701;
 
-/// The steamer's sinking on SEED, as her match bakes it: once for the whole binary.
+/// Baked once for the whole binary.
 fn steamer() -> Arc<SinkSchedule> {
     static SCHEDULE: OnceLock<Arc<SinkSchedule>> = OnceLock::new();
     Arc::clone(SCHEDULE.get_or_init(|| {
@@ -93,8 +91,7 @@ fn the_line_reads_the_baked_sinking() {
         "half of it played halfway from the hit to her going"
     );
 
-    // The share is the match's time, not the physics': her paced clock (Q20) has run well past
-    // half her physics by then, drawing her end out.
+    // The match's time, not the physics': her paced clock (Q20) draws her end out.
     let physics = schedule.physics_at(midway) / timeline.gone_at;
     assert!(
         physics > 0.6,
@@ -117,8 +114,7 @@ fn a_match_without_a_sinking_tells_no_fate() {
 
 #[test]
 fn a_side_with_two_boats_is_announced_useless_once() {
-    // heavy_list with a second boat hung on each side, as the ferry and the Titanic hang
-    // several: her high side's boats go useless together, and the timeline says so once.
+    // A second boat a side, as the ferry and the Titanic hang several.
     let mut structure = common::flooding::structure("steamer");
     let sea = Arc::new(data::sea());
     let scenario = data::scenario("steamer_open_sea");

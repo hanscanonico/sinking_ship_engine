@@ -1,6 +1,4 @@
-//! Cargo keeps its momentum: crates trade speed by their masses (crate_restitution from
-//! crate_impact_speed up, together below it), a staggered body sends a crate sliding, credited to
-//! its shove, and a body on its feet leans on a crate as on a wall.
+//! Cargo keeps its momentum: crates trade speed by their masses.
 
 use crate::common;
 
@@ -16,8 +14,7 @@ fn idle(seat: i32) -> InputFrame {
     sims::frame(seat, Vec2::ZERO, 0, f64::NAN)
 }
 
-/// The flat deck on an even keel carrying a crate at each of some points, with so many seats
-/// standing well clear astern.
+/// The seats stand well clear astern.
 fn crates(seats: i32, at: &[Vec3]) -> MatchSim {
     let props = at.iter().map(|point| deck::crate_at(*point)).collect();
     let mut sim = sims::sim(seats, None, Some(deck::crated(props, None)));
@@ -33,8 +30,7 @@ fn crates(seats: i32, at: &[Vec3]) -> MatchSim {
     sim
 }
 
-/// Two crates on the deck toward the bow, the second two centimetres past the first's side — met
-/// within the tick's move — the first sliding into it at a speed.
+/// The second 2 cm past the first's side, so they meet within the tick's move.
 fn crate_into_crate(speed: f64) -> MatchSim {
     let touch = crate_prop().radius * 2.0;
     let mut sim = crates(
@@ -55,13 +51,13 @@ fn a_crate_running_into_another_hands_it_its_speed() {
     let mut sim = crate_into_crate(speed);
     sims::step_ticks(&mut sim, 1);
 
-    // The deck's friction takes its share before the move: the speed they meet at.
+    // The deck's friction takes its share before the move.
     let meeting = speed - (crate_prop().friction * Ticks::SECONDS_PER_TICK);
     assert!(meeting >= rules.crate_impact_speed, "an impact");
     let runner = sim.state.props[0].vel;
     let struck = sim.state.props[1].vel;
 
-    // The two crates weigh the same: what one loses, the other gains.
+    // They weigh the same: what one loses, the other gains.
     assert!(
         (runner.x + struck.x - meeting).abs() <= 0.0001,
         "the speed is shared, never lost"
@@ -127,7 +123,6 @@ fn a_flying_body_slams_a_crate_into_a_slide() {
     body.vel = Vec3::new(speed, 0.0, 0.0).held();
     body.stagger_ticks = Ticks::from_seconds(rules.stagger);
 
-    // Seat 1's shove sent it, a tick ago.
     body.last_hit_by = 1;
     body.last_hit_at = 0;
     sims::step_ticks(&mut sim, 1);
@@ -137,7 +132,7 @@ fn a_flying_body_slams_a_crate_into_a_slide() {
     let total = mass + rules.body_mass;
     let sent = (1.0 + rules.crate_restitution) * rules.body_mass / total * meeting;
 
-    // The cargo steps after the bodies: the deck's friction has had its share of the tick.
+    // The cargo steps after the bodies, so friction has had its share of the tick.
     let crate_vel = sim.state.props[0].vel;
     let slid = crate_vel.x + (crate_prop().friction * dt);
     assert!(

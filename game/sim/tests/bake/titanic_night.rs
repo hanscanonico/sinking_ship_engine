@@ -1,6 +1,4 @@
-//! TitanicNightTests (Godot tests/unit/core/test_titanic_night.gd): the Titanic baked once on the
-//! 1912 inquiry's damage, read against the night's timeline; what her data can't meet is pending.
-//! Times: physics seconds after the hit; list positive to starboard, trim bow down.
+//! TitanicNightTests (Godot test_titanic_night.gd): list + to starboard, trim + bow down.
 
 use std::sync::{Arc, OnceLock};
 
@@ -14,12 +12,10 @@ use sim::{MatchTranscript, SimMath, SimText, SinkScenario, Vec3};
 const LONG_TON: f64 = 1016.0469;
 const MINUTE: f64 = 60.0;
 
-/// 16 000 long tons aboard 40 minutes after the hit, ± 25 %.
 const ABOARD_AT: f64 = 40.0 * MINUTE;
 const ABOARD: f64 = 16000.0;
 const ABOARD_SHARE: f64 = 0.25;
 
-/// Her trim 0.3–1.5° 15 minutes in, 8–12° at 155.
 const EARLY_TRIM_AT: f64 = 15.0 * MINUTE;
 const EARLY_TRIM_LEAST: f64 = 0.3;
 const EARLY_TRIM_MOST: f64 = 1.5;
@@ -27,33 +23,24 @@ const LATE_TRIM_AT: f64 = 155.0 * MINUTE;
 const LATE_TRIM_LEAST: f64 = 8.0;
 const LATE_TRIM_MOST: f64 = 12.0;
 
-/// Her trim rising slower from an hour in to an hour forty than from a quarter hour in to an
-/// hour — and the late acceleration, from her forecastle going under to the break, ten times
-/// that.
 const SETTLING_FROM: f64 = 60.0 * MINUTE;
 const SETTLING_UNTIL: f64 = 100.0 * MINUTE;
 const ACCELERATION: f64 = 10.0;
 
-/// The plateau itself (§5b.4, layer 2): her trim rising at most 1.5° an hour from T+60 to
-/// T+125, her forecastle clear of the sea all that while; and no water in boiler rooms 1–3
-/// (their stokeholds, over a cubic metre) before T+100.
+/// §5b.4, layer 2.
 const PLATEAU_FROM: f64 = 60.0 * MINUTE;
 const PLATEAU_UNTIL: f64 = 125.0 * MINUTE;
 const PLATEAU_MOST: f64 = 1.5 / (60.0 * MINUTE);
 const DRY_UNTIL: f64 = 100.0 * MINUTE;
 const DRY: f64 = 1.0;
 
-/// A starboard list early, within her first quarter hour; a port list of 5–15° late, from an
-/// hour and a half in to the break.
 const EARLY_LIST_UNTIL: f64 = 15.0 * MINUTE;
 const STARBOARD: f64 = 0.5;
 const LATE_LIST_FROM: f64 = 90.0 * MINUTE;
 const PORT_LIST_MOST: f64 = -15.0;
 const PORT_LIST_LEAST: f64 = -5.0;
 
-/// Her forecastle head under at T+145 ± 8 min; the break at T+157 ± 10 min, at 8–23° of trim
-/// (10–17° the target), 130–160 m from her bow; her lights until it, ± 2 min; her stern afloat
-/// 1–5 min more; she is gone at 160 ± 30 min.
+/// Break trim 8–23°, 10–17° the target.
 const FORECASTLE_FROM: f64 = 137.0 * MINUTE;
 const FORECASTLE_UNTIL: f64 = 153.0 * MINUTE;
 const BREAK_FROM: f64 = 147.0 * MINUTE;
@@ -68,24 +55,22 @@ const STERN_AFTER_MOST: f64 = 5.0 * MINUTE;
 const GONE_FROM: f64 = 130.0 * MINUTE;
 const GONE_UNTIL: f64 = 190.0 * MINUTE;
 
-/// Her stem's head, where her forecastle deck meets her stem: the forecastle head's fore top
-/// edge on her centre line, and her bow there.
+/// Its fore top edge is her stem's head, and her bow.
 const STEM: &str = "forecastle_head";
 
-/// The hole's area from about 9 to about 15 square feet (Wilding's 12 between).
 const SQUARE_FOOT: f64 = 0.3048 * 0.3048;
 
 const DRY_ROOMS: [&str; 3] = ["boiler_room_1", "boiler_room_2", "boiler_room_3"];
+/// Square feet, Wilding's 12 between.
 const AREAS: [f64; 3] = [9.0, 12.0, 15.0];
 
-/// The night baked once: her structure, sea, scenario, damage and timeline; the water aboard at
-/// ABOARD_AT (m³) and the second it was measured; her bake to DRY_UNTIL, every state kept.
 struct Night {
     structure: Arc<ShipStructure>,
     sea: Arc<SeaPhysics>,
     scenario: SinkScenario,
     damage: Arc<HitDamage>,
     timeline: Arc<SinkTimeline>,
+    /// In m³, at ABOARD_AT's first state.
     aboard: f64,
     aboard_at: f64,
     early_times: Vec<f64>,
@@ -109,9 +94,7 @@ fn night() -> &'static Night {
         let damage = Arc::new(damage);
         let timeline = SinkBake::of(&structure, &damage, &sea, scenario.bake_cap).timeline();
 
-        // The water aboard is the bake's own (SinkBake.Waters), read at its first state from
-        // ABOARD_AT on; its states to DRY_UNTIL kept for her stokeholds: whole then, as she is
-        // until she breaks, so their cells are hers in her order.
+        // Every state to DRY_UNTIL kept: whole then, so its cells are hers in her order.
         let mut early = SinkBake::of(&structure, &damage, &sea, DRY_UNTIL);
         while !early.run(1) && early.seconds() < ABOARD_AT {}
         let waters = early.waters();
@@ -135,7 +118,7 @@ fn night() -> &'static Night {
 }
 
 impl Night {
-    /// Her trim and list at a physics second, before she breaks.
+    /// [trim, list], before she breaks.
     fn leans(&self, seconds: f64) -> Vec<f64> {
         OutcomeClassifier::leans_at(&self.timeline, self.timeline.frame_at(seconds))
     }
@@ -147,7 +130,7 @@ impl Night {
             .find(|happened| happened.kind == kind)
     }
 
-    /// The second her stem's head first stands under the sea, or -1.
+    /// Or -1.
     fn forecastle_under(&self) -> f64 {
         let cell = &self.structure.cells[self.structure.cell_named(STEM) as usize];
         let stem = Vec3::new(cell.high.x, cell.high.y, 0.0);
@@ -165,7 +148,7 @@ impl Night {
     }
 }
 
-/// The second of a timeline's first event of a kind, or -1.
+/// Or -1.
 fn first(timeline: &SinkTimeline, kind: EventKind) -> f64 {
     timeline
         .events
@@ -201,9 +184,7 @@ fn the_water_aboard_forty_minutes_in() {
     );
     println!("{told}");
     if (tons - ABOARD).abs() > ABOARD * ABOARD_SHARE {
-        // Her hole is at the bottom of the research's band so that she lasts the night as long
-        // as she can (SheIsGone…); a hole that takes in 16 000 tons by T+40 sinks her within the
-        // hour and a half. Measured.
+        // Her hole sits low in the research's band so she lasts the night. Measured.
         println!("pending: {told}, not 16 000 ± 25 %");
         return;
     }
@@ -238,8 +219,7 @@ fn her_trim_from_a_degree_to_the_plateau_and_the_plunge() {
     );
     let trim = night.leans(hinge.seconds)[0];
     if late <= settling * ACCELERATION && (trim < BREAK_TRIM_LEAST || trim > BREAK_TRIM_MOST) {
-        // The owner's ruling (2026-11-03): pending while her break's trim misses its band; #399
-        // restores it.
+        // The owner's ruling (2026-11-03): pending while the break's trim misses; #399 restores it.
         println!(
             "pending: the late acceleration (#399): {}°/min, not over {}°/min, her break at {}° \
              of trim",
@@ -271,7 +251,7 @@ fn her_trim_from_a_degree_to_the_plateau_and_the_plunge() {
     );
     let at155 = night.leans(LATE_TRIM_AT)[0];
     if night.timeline.pieces_at(LATE_TRIM_AT).len() > 1 || at155 < LATE_TRIM_LEAST {
-        // She breaks before T+155 (SheBreaksWhereAndWhenSheDid), at under 8°.
+        // She breaks before T+155 (she_breaks_where_and_when_she_did), at under 8°.
         println!(
             "pending: 8–12° at {}: she broke at {}, at {}°",
             clock(LATE_TRIM_AT),
@@ -289,8 +269,6 @@ fn her_trim_from_a_degree_to_the_plateau_and_the_plunge() {
 
 #[test]
 fn boiler_rooms_1_to_3_dry_for_a_hundred_minutes() {
-    // The most water each stokehold held before T+100, read off every state of her whole bake
-    // to then (SinkBake.Waters).
     let night = night();
     let times = &night.early_times;
     let waters = &night.early_waters;
@@ -366,8 +344,7 @@ fn she_lists_to_starboard_early_and_to_port_late() {
         "a starboard list in her first quarter hour: {starboard}"
     );
     if port > PORT_LIST_LEAST || port < PORT_LIST_MOST {
-        // Her cells are drawn in to her shell (R23), so the water forward spreads across her and
-        // little of it stands to one side. Measured.
+        // Her cells span her shell (R23), so water forward spreads across her, little to one side.
         println!(
             "pending: a port list of 5–15° late: at most {}°",
             signed(port)
@@ -427,9 +404,7 @@ fn she_breaks_where_and_when_she_did() {
         clock(hinge.seconds)
     );
     if !(BREAK_TRIM_LEAST..=BREAK_TRIM_MOST).contains(&trim) {
-        // Her girder gives at its share as her bow plunges, between about 7° and 14° of trim as
-        // the water aft of it stands then: a few hundredths of a square metre of hole move it
-        // across 8° (R21). Measured.
+        // It gives at 7–14°: a few hundredths of a m² of hole move it across 8° (R21).
         println!("pending: the break at {}° of trim, not 8–23°", f(trim, 1));
         return;
     }
@@ -498,8 +473,6 @@ fn her_stern_floats_a_few_minutes_more_and_she_is_gone() {
 
 #[test]
 fn a_bigger_hole_shortens_her_life() {
-    // Her life to the first of her gone — whole, or her bow once she has broken — on holes of 9,
-    // 12 and 15 square feet in the night's place: each one shorter.
     let night = night();
     let hit = data::hit("titanic_night");
     let area = night.damage.area();

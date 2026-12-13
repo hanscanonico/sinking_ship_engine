@@ -1,5 +1,4 @@
-//! Bonus spots: where a bonus can come aboard, a point on a floor in a room below her main deck,
-//! named by her layout (Godot's test_bonus_spots.gd).
+//! Bonus spots, one in each room below her main deck (Godot's test_bonus_spots.gd).
 
 use crate::common;
 
@@ -16,9 +15,7 @@ fn a_layout_with_no_bonus_spots_loads_as_before() {
     assert!(flat.problems(1).is_empty());
 }
 
-/// Every ship of the fleet has her bonus spots, written by her generator (#312): one in each room
-/// below her main deck, as the layout lint holds, so many of them ship by ship — so a bonus comes
-/// aboard whichever ship is picked.
+/// Written by her generator (#312), as the layout lint holds.
 #[test]
 fn every_ship_of_the_fleet_has_her_bonus_spots() {
     let ships = [
@@ -40,8 +37,7 @@ fn every_ship_of_the_fleet_has_her_bonus_spots() {
     }
 }
 
-/// A spot names its room by its index among hers, as a railing names its platform: one that is
-/// not hers, or none at all, is a problem.
+/// By index among hers, as a railing names its platform.
 #[test]
 fn a_bonus_spot_names_one_of_her_rooms() {
     let mut layout = deck::layout("flat_deck");

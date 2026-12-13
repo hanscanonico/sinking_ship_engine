@@ -1,6 +1,4 @@
-//! FailuresTests (Godot tests/unit/core/test_failures.gd): things that give way (SinkFailures):
-//! collapses, her generator, pumps and mains, weakened and shut doors, a falling funnel, her
-//! lights; on box barges broad and deep enough that their tanks' water barely lifts the sea.
+//! FailuresTests (Godot test_failures.gd), on barges so broad their tanks barely lift the sea.
 
 use std::sync::Arc;
 
@@ -21,20 +19,15 @@ use sim::sinking::{SinkFailures, SinkStepper, SinkTimeline};
 use sim::{ExactMath, Rect2, ShipLayout, ShipPlatform, SimMath, SimRng, SinkSchedule};
 use sim::{Vec2, Vec3};
 
-/// The door between the two tanks: from the tanks' floor, 2 m tall and 1 m wide; it weeps
-/// 0.005 m² at 1 m across it and gives way at 3 m.
 const LEAK_HEAD: f64 = 1.0;
 const COLLAPSE_HEAD: f64 = 3.0;
 
-/// The tanks' floor.
 const FLOOR: f64 = -20.0;
 
-/// Heads across a door within this of its marks once the bake lands on them — the timeline's
-/// millimetre, and its rounding — in metres.
+/// Metres: the timeline's millimetre, and its rounding.
 const LANDED: f64 = 3e-3;
 
-/// The trim the trimming barge's funnel is stayed to, in degrees: a few compartments flooded
-/// forward pass it.
+/// Degrees: a few compartments flooded forward pass it.
 const TRIM_LIMIT: f64 = 2.0;
 
 fn within(actual: f64, expected: f64, by: f64, what: &str) {
@@ -50,8 +43,6 @@ fn run(bake: &mut SinkBake) {
 
 #[test]
 fn door_leaks_then_collapses_at_its_heads() {
-    // The wet tank fills toward 5 m: the door weeps once 1 m stands across it and gives way at
-    // 3 m — the bake landing a step on each.
     let mut bake = SinkBake::new(tanks(5.0, "", COLLAPSE_HEAD), flows(), 7200.0, None);
     run(&mut bake);
     let leaks = when(&bake, EventKind::Leaking, "door");
@@ -90,7 +81,6 @@ fn door_leaks_then_collapses_at_its_heads() {
 
 #[test]
 fn a_door_that_never_gives_way_still_leaks_at_its_head() {
-    // No collapse head: 5 m stand across it in the end, yet it only weeps from 1 m.
     let mut bake = SinkBake::new(tanks(5.0, "", 0.0), flows(), 7200.0, None);
     run(&mut bake);
     let leaks = when(&bake, EventKind::Leaking, "door");
@@ -110,9 +100,7 @@ fn a_door_that_never_gives_way_still_leaks_at_its_head() {
 
 #[test]
 fn hinged_door_opens_with_the_flow_and_holds_against_it() {
-    // Two metres stand across the same door, between its two heads: swinging open into the dry
-    // tank, the flow opens it at its leak head; swinging into the wet one, the flow presses it
-    // shut — it weeps, and holds.
+    // 2 m across it, between its two heads.
     let mut with_flow = SinkBake::new(tanks(2.0, "dry", COLLAPSE_HEAD), flows(), 7200.0, None);
     run(&mut with_flow);
     let opened = when(&with_flow, EventKind::GaveWay, "door");
@@ -138,8 +126,6 @@ fn hinged_door_opens_with_the_flow_and_holds_against_it() {
 
 #[test]
 fn a_collapse_is_one_way() {
-    // Once given way the door stays open: the tanks come level through it, nothing stands
-    // across it any more, and it is still open — and it gives way once.
     let stepper = tanks(5.0, "", COLLAPSE_HEAD);
     let mut stepper = stepper.borrow_mut();
     let mut state = stepper.start();
@@ -179,9 +165,6 @@ fn a_collapse_is_one_way() {
 
 #[test]
 fn funnel_falls_along_world_down() {
-    // Holed forward she goes down by the head: once her trim passes its stays' 2° the funnel
-    // falls — toward her bow, the way the world's down runs along her deck then: no other way in
-    // her deck's plane drops faster.
     let structure = Arc::new(trimming_barge(-4.0, TRIM_LIMIT));
     let sea = sea();
     let stepper = SinkStepper::new(structure, Arc::new(HitDamage::default()), Arc::clone(&sea));
@@ -213,7 +196,6 @@ fn funnel_falls_along_world_down() {
         "a way, in her deck's plane",
     );
 
-    // How fast a way in her deck's plane drops along the world's up: the fall's the most.
     let drop = |way: Vec2| (rotation[3] * way.x) + (rotation[5] * way.y);
     for turn in [-0.2, 0.2] {
         let other = Vec2::new(
@@ -231,9 +213,6 @@ fn funnel_falls_along_world_down() {
 
 #[test]
 fn funnel_on_the_wheelhouse_collapses_its_roof() {
-    // The same fall placed on her decks: the roof forward of the funnel, under its strip, is
-    // telegraphed from its creak and collapses on the tick it lands; a funnel standing aft of
-    // nothing in its way crushes nothing.
     let mut outcomes: IndexMap<i32, Vec<String>> = IndexMap::new();
     for funnel_x in [-4.0, 4.0] {
         let structure = Arc::new(trimming_barge(funnel_x, TRIM_LIMIT));
@@ -290,8 +269,7 @@ fn platform(platform_name: &str, area: Rect2, height: f64) -> ShipPlatform {
     }
 }
 
-/// The schedule of a structure's sinking from no hit at all — holed as her data has her — on a
-/// layout's decks.
+/// From no hit at all: holed as her data has her.
 fn schedule(structure: Arc<ShipStructure>, layout: &Arc<ShipLayout>) -> SinkSchedule {
     let sea = sea();
     let damage = Arc::new(HitDamage::default());
@@ -326,9 +304,6 @@ fn schedule(structure: Arc<ShipStructure>, layout: &Arc<ShipLayout>) -> SinkSche
 
 #[test]
 fn generator_cell_flooding_puts_the_lights_out() {
-    // The room floods from its floor: as 0.5 m stands over the generator's foot it stops and
-    // the room goes dark — or, with a minute of emergency power, dim for that minute and dark
-    // after it.
     let sea = sea();
     for minutes in [0.0, 1.0] {
         let what = format!("{minutes} min");
@@ -384,12 +359,11 @@ fn generator_cell_flooding_puts_the_lights_out() {
     }
 }
 
-/// A rotation listed some degrees from level.
 fn listed(list_deg: f64) -> Vec<f64> {
     Attitude::rolled(&Attitude::level(), list_deg * SimMath::PI / 180.0)
 }
 
-/// A state with her one room dry, its water far under its floor at any list.
+/// Her water far under her floor at any list.
 fn dry_state(cells: usize) -> FloodState {
     FloodState {
         heads: vec![-100.0; cells],
@@ -399,8 +373,7 @@ fn dry_state(cells: usize) -> FloodState {
 
 #[test]
 fn power_has_hysteresis() {
-    // Past 25° of list her generator stops; at 23°, within its limit but not its 3° margin, it
-    // stays stopped; at 21° it runs again.
+    // Limit 25°, recovers 3° back from it.
     let structure = Arc::new(powered_barge(30.0, false, false));
     let power = ShipPower::new(structure, sea());
     let mut state = dry_state(1);
@@ -425,8 +398,6 @@ fn power_has_hysteresis() {
 
 #[test]
 fn pumps_run_only_on_main_power() {
-    // Her pump lifts its rate while her generator runs; stopped by a list, it lifts nothing —
-    // not on her emergency power, nor once that is spent.
     for minutes in [30.0, 0.0] {
         let structure = Arc::new(pumped(powered_barge(minutes, false, false), 0.05));
         let power = ShipPower::new(Arc::clone(&structure), sea());
@@ -452,9 +423,7 @@ fn pumps_run_only_on_main_power() {
 
 #[test]
 fn a_pump_beats_a_hole_while_its_generator_runs() {
-    // A hole a pump lifts faster than it lets water in — 0.05 m² under 3 m of sea, about
-    // 0.23 m³ a second, against 0.5 — never floods the generator: its lights stay on; without
-    // the pump the room floods and drowns it.
+    // 0.05 m² under 3 m of sea lets in about 0.23 m³/s, against the pump's 0.5.
     let sea = sea();
     let stepper = SinkStepper::new(
         Arc::new(pumped(powered_barge(0.0, false, false), 0.5)),
@@ -523,9 +492,7 @@ fn a_door_in_a_face_the_gash_ends_beside_is_weakened() {
 
 #[test]
 fn her_mains_stop_once_no_boiler_room_stays_dry() {
-    // Her generator's steam from her stokehold: with it dry, or her water under the generator's
-    // 0.5 m over its floor, her mains run; with 0.6 m over it they stop and her emergency power
-    // takes over. A generator naming no boiler room runs as before.
+    // The generator drowns at 0.5 m; the last names no boiler room.
     let mut powers = Vec::new();
     let steamed = [true, true, false];
     let over = [0.4, 0.6, 0.6];
@@ -555,7 +522,7 @@ fn sea() -> Arc<SeaPhysics> {
     Arc::new(data::sea())
 }
 
-/// The sea's constants with only water moving: she stays level, her cells' air free.
+/// Only water moving: she stays level, her cells' air free.
 fn flows() -> Arc<SeaPhysics> {
     let mut flows = data::sea();
     flows.attitude = false;
@@ -563,9 +530,7 @@ fn flows() -> Arc<SeaPhysics> {
     Arc::new(flows)
 }
 
-/// Two tanks side by side in a broad barge, the first holed to the sea at its floor and filling
-/// toward sea_over_floor over it, the second dry behind a shut door that swings open into
-/// opens_toward — none for a door that slides — and gives way at collapse_head, never at 0.
+/// `opens_toward` empty for a sliding door; `collapse_head` 0 for never.
 fn tanks(sea_over_floor: f64, opens_toward: &str, collapse_head: f64) -> Shared<SinkStepper> {
     let mut barge = BoxBarge::new(1000.0, 1000.0, 40.0, sea_over_floor, 10.0);
     barge.section_length = 250.0;
@@ -597,7 +562,7 @@ fn tanks(sea_over_floor: f64, opens_toward: &str, collapse_head: f64) -> Shared<
     });
     let mut structure = barge.structure();
 
-    // Her keel 20 m under the tanks' floor: the sea stands sea_over_floor over it.
+    // Her keel moved to the tanks' floor.
     for section in &mut structure.sections {
         for point in &mut section.outline {
             *point = *point + Vec2::new(0.0, FLOOR - barge.keel());
@@ -615,9 +580,6 @@ fn tanks(sea_over_floor: f64, opens_toward: &str, collapse_head: f64) -> Shared<
     ))
 }
 
-/// A barge whose generator room is holed: its generator drowned once 0.5 m stands over its
-/// foot, its emergency power lighting the room for minutes; with a dry stokehold aft of it when
-/// stokehold, its boilers raising the generator's steam when steamed.
 fn powered_barge(minutes: f64, stokehold: bool, steamed: bool) -> ShipStructure {
     let mut barge = BoxBarge::new(40.0, 10.0, 8.0, 3.0, 3.0);
     barge.section_length = 2.0;
@@ -661,7 +623,7 @@ fn powered_barge(minutes: f64, stokehold: bool, steamed: bool) -> ShipStructure 
     barge.structure()
 }
 
-/// A structure with a pump in its generator's room lifting rate m³ a second.
+/// `rate` in m³ a second.
 fn pumped(mut structure: ShipStructure, rate: f64) -> ShipStructure {
     structure.fittings.push(ShipFitting {
         kind: FittingKind::Pump,
@@ -673,8 +635,7 @@ fn pumped(mut structure: ShipStructure, rate: f64) -> ShipStructure {
     structure
 }
 
-/// A bulkhead and the stretch of it in a bunker's face, 2.5 m aft of its line, a door in that
-/// stretch.
+/// A bulkhead and its stretch in a bunker's face 2.5 m aft, a door in that stretch.
 fn faced_bulkhead() -> (ShipStructure, ShipOpening) {
     let wall = |name: &str, at: f64, cells: [&str; 2]| ShipWall {
         name: name.to_string(),
@@ -700,9 +661,7 @@ fn faced_bulkhead() -> (ShipStructure, ShipOpening) {
     (structure, door)
 }
 
-/// The damage of a gash whose aft end is at end_x on her starboard shell, its walls within a
-/// metre of either end weakened to half (HitMapper.Weaken, private in C# as in the Godot game,
-/// whose test calls it all the same).
+/// HitMapper.Weaken is private in C# and Godot; the Godot test calls it all the same.
 fn gash_ending_at(structure: &ShipStructure, end_x: f64) -> HitDamage {
     let mut damage = HitDamage {
         weakened_to: 0.5,
@@ -713,8 +672,7 @@ fn gash_ending_at(structure: &ShipStructure, end_x: f64) -> HitDamage {
     damage
 }
 
-/// The first second, in a bake run to its end, an event of a kind names a thing — a state's
-/// own second, as the bake has it; -1 for none.
+/// -1 for none.
 fn when(bake: &SinkBake, kind: EventKind, named: &str) -> f64 {
     bake.events()
         .iter()
@@ -722,8 +680,7 @@ fn when(bake: &SinkBake, kind: EventKind, named: &str) -> f64 {
         .map_or(-1.0, |happened| happened.seconds)
 }
 
-/// The head of water across the door in a bake's state at a second: the wet tank's over the
-/// dry one's, each no lower than the door's sill.
+/// Each tank's head no lower than the door's sill.
 fn across_at(bake: &mut SinkBake, seconds: f64) -> f64 {
     let state = bake
         .times()
@@ -734,9 +691,7 @@ fn across_at(bake: &mut SinkBake, seconds: f64) -> f64 {
     SimMath::max(heads[state * 2], FLOOR) - SimMath::max(heads[(state * 2) + 1], FLOOR)
 }
 
-/// A barge 40 m long holed in a room across her forward of amidships, a funnel on her deck
-/// funnel_x along her stayed to trim_deg of trim, and — over her deck, forward of the funnel —
-/// a roof too light for it.
+/// Holed forward of amidships; the funnel crushes a roof the layout may put forward of it.
 fn trimming_barge(funnel_x: f64, trim_deg: f64) -> ShipStructure {
     let mut barge = BoxBarge::new(40.0, 10.0, 8.0, 3.0, 3.5);
     barge.section_length = 1.0;
