@@ -29,6 +29,7 @@ mod livery;
 mod lod_counts;
 mod logs;
 pub mod match_loop;
+mod match_start;
 mod match_view;
 mod menu_view;
 pub mod menus;
@@ -145,8 +146,8 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     start.first = if let Some(path) = &args.replay {
         let bytes = std::fs::read(path)
             .unwrap_or_else(|why| crash::fatal(&format!("--replay {}: {why}", path.display())));
-        // Standing still once made where a moment was argued (`--at`).
-        flow.watch_file(&bytes, args.at.is_some())
+        let at = match_start::At::argued(args.at, args.seat);
+        flow.watch_file(&bytes, at)
             .unwrap_or_else(|why| crash::fatal(&format!("--replay: {why}")))
     } else if start.play_now {
         let config = config_argued(args, Some(&flow));
@@ -257,6 +258,7 @@ pub fn run() {
             }
         }),
         first: Vec::new(),
+        speed: args.speed.unwrap_or(1.0),
     };
     // The flow first, so the first ship is prepared while the window is made; a shot has none.
     let made = std::time::Instant::now();
@@ -279,15 +281,7 @@ pub fn run() {
             ..Lighting::from_sun_elevation(sun, 200.0)
         },
         her,
-        view: match_view::MatchView::new(
-            args.replay.as_ref().map(|_| {
-                let seconds = args.at.unwrap_or(0.0);
-                let tick = (seconds * sim::ticks::Ticks::RATE as f64).round() as i32;
-                let seat = i32::try_from(args.seat.unwrap_or(0)).unwrap_or(i32::MAX);
-                (tick, seat, args.at.is_some())
-            }),
-            args.speed.unwrap_or(1.0),
-        ),
+        view: match_view::MatchView::new(),
         drawn: Vec::new(),
         lit_shown: false,
         mains: 1.0,

@@ -1,6 +1,7 @@
 //! The one thing that steps the match at 30 Hz: here, recorded (ADR 0019), or a server's (0120).
 
 use crate::crash::Caught;
+use crate::match_start::Kind;
 use drawing::correction_smoother::CorrectionSmoother;
 use drawing::seat_marks::{self, Prompt};
 use net::{PlayedMatch, RemoteMatch};
@@ -10,7 +11,6 @@ use shell::match_results::{self, OutModel, ResultsModel, WinModel};
 use shell::replays::{ReplayStore, Stamp};
 use shell::session::SessionTally;
 use shell::{KeyWords, Language, Seats, Words};
-use shoal_jobs::{JobPool, Task};
 use sim::eye_clearance::{self, EyeRooms};
 use sim::faces::Faces;
 use sim::grab_reach::GrabReach;
@@ -20,7 +20,7 @@ use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
-use sim::match_setup::{MatchSetup, Ready, Warm};
+use sim::match_setup::MatchSetup;
 use sim::match_sim::MatchSim;
 use sim::match_state::{MatchPhase, MatchState};
 use sim::match_stats::MatchStats;
@@ -620,7 +620,8 @@ pub struct MatchLoop {
     stepper: Stepper,
     shell: Shell,
     eye: EyeHeights,
-    /// -1 where every seat is a bot's (watched).
+    kind: Kind,
+    /// -1 where every seat is a bot's (watched, a replay).
     pub local_seat: i32,
     pub wish: Arc<Mutex<Wish>>,
     pub then: Seen,
@@ -633,7 +634,7 @@ pub struct MatchLoop {
     pub recording: Option<Recording>,
     /// Once tried; `None` inside where it could not be.
     recorded: Option<Option<Arc<ReplayFile>>>,
-    /// One past its log's last tick; none for a match played or watched.
+    /// One past a replay's log's last tick.
     replay_end: Option<i32>,
     /// Held to the replay as it plays (ADR 0057).
     check: Option<ReplayCheck>,
@@ -713,75 +714,6 @@ impl Drop for Warming {
     }
 }
 
-/// The must-sink rule's bakes side by side (ADR 0088): in turn, a big ship's start waits longest.
-fn choose_sinking(config: &MatchConfig) {
-    let Some(rule) = config.choosing() else {
-        return;
-    };
-    let ahead = rule.borrow().is_done();
-    let width = bake_width();
-    let began = std::time::Instant::now();
-    // A sinking still baking ahead (`BakeAhead`) is waited for here: one host at a time.
-    let beside = bots::bake::sinking_beside(config, width);
-    // Where a thread could not be had, the rest is baked here, in turn.
-    let bakes = config.sinking().map_or(0, |choice| choice.bakes);
-    let how = match (ahead, beside) {
-        (true, _) => "baked ahead",
-        (false, true) => "at once",
-        (false, false) => "at once, then in turn",
-    };
-    log::info!(
-        "her sinking chosen in {:.0} ms: {bakes} bakes, up to {width} {how}",
-        began.elapsed().as_secs_f64() * 1e3
-    );
-}
-
-fn bake_width() -> usize {
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    (threads / 2).clamp(1, 4)
-}
-
-/// Baked ahead of Play (ADR 0088): the match of the same choices shares its rule, or waits for it.
-pub struct BakeAhead {
-    config: Arc<MatchConfig>,
-    stop: Arc<AtomicBool>,
-}
-
-impl BakeAhead {
-    /// None where no thread can be had: her match bakes it.
-    pub fn begin(config: Arc<MatchConfig>) -> Option<BakeAhead> {
-        let stop = Arc::new(AtomicBool::new(false));
-        let (baked, until) = (Arc::clone(&config), Arc::clone(&stop));
-        let spawned = std::thread::Builder::new()
-            .name("sinking ahead".into())
-            .spawn(move || {
-                let began = std::time::Instant::now();
-                if bots::bake::sinking_beside_until(&baked, bake_width(), &until) {
-                    log::info!(
-                        "her sinking baked ahead in {:.0} ms ({}, seed {})",
-                        began.elapsed().as_secs_f64() * 1e3,
-                        baked.ship.resource_name,
-                        baked.match_seed
-                    );
-                }
-            });
-        spawned.ok().map(|_| BakeAhead { config, stop })
-    }
-
-    /// Bakes on where the match begun is of its sinking: that match waits for it.
-    pub fn leave_to(mut self, config: &MatchConfig) {
-        if config.same_sinking(Some(&self.config)) {
-            self.stop = Arc::default();
-        }
-    }
-}
-
-impl Drop for BakeAhead {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
-    }
-}
-
 impl MatchLoop {
     /// English and the default keys until told.
     pub fn speak(&mut self, lang: Language, keys: KeyWords) {
@@ -793,75 +725,11 @@ impl MatchLoop {
         (self.shell.lang.code().to_string(), self.shell.keys.clone())
     }
 
-    /// Made on a task of its own while the window draws her.
-    #[cfg(feature = "dev")]
-    pub fn begin(config: Arc<MatchConfig>, pool: Arc<JobPool>, local_seat: i32) -> Task<Self> {
-        Self::begin_in(config, pool, local_seat, None)
-    }
-
-    /// A local seat of -1 plays nobody here: every seat a bot (the menu's Watch).
-    #[cfg(any(test, feature = "dev"))]
-    pub fn begin_in(
-        config: Arc<MatchConfig>,
-        pool: Arc<JobPool>,
-        local_seat: i32,
-        session: Option<Arc<Mutex<SessionTally>>>,
-    ) -> Task<Self> {
-        Self::begin_played(config, pool, local_seat, session, false)
-    }
-
-    /// `by_bot`: a playtest's autopilot, still the seat the eye, HUD and results are for.
-    pub fn begin_played(
-        config: Arc<MatchConfig>,
-        pool: Arc<JobPool>,
-        local_seat: i32,
-        session: Option<Arc<Mutex<SessionTally>>>,
-        by_bot: bool,
-    ) -> Task<Self> {
-        Task::spawn("match", move || {
-            let wish = Arc::new(Mutex::new(Wish::default()));
-            let mut setup = MatchSetup::bots().spread(bots::spread(Some(&pool)));
-            if local_seat >= 0 && !by_bot {
-                let local = LocalInputSource::new(local_seat, Arc::clone(&wish));
-                setup = setup.seat(local_seat, Box::new(local));
-            }
-            choose_sinking(&config);
-            let made = std::time::Instant::now();
-            let Ready { runner, rest } = setup.make(&config);
-            let mut game = MatchLoop::of(runner, local_seat, wish, session);
-            game.warming = Warming::of(rest, made);
-            game
-        })
-    }
-
-    pub fn begin_replay(config: Arc<MatchConfig>, replay: Arc<ReplayFile>) -> Task<Self> {
-        Task::spawn("match", move || MatchLoop::replaying(&config, &replay))
-    }
-
-    /// ADR 0120; its frames are whatever `RoomClient::play` was handed.
-    pub fn begin_online(
-        played: RemoteMatch,
-        wish: Arc<Mutex<Wish>>,
-        names: Vec<String>,
-        correction_time: f64,
-    ) -> Task<Self> {
-        Task::spawn("match", move || {
-            let made = std::time::Instant::now();
-            let warming = Warming::of(Warm::Ahead.shapes_of(&played.client.sim, true), made);
-            let mut game = MatchLoop::online(Remote::new(played, correction_time), wish, names);
-            game.warming = warming;
-            game
-        })
-    }
-
-    pub fn replaying(config: &Arc<MatchConfig>, replay: &ReplayFile) -> Self {
+    /// Every seat fed from `replay`'s log (`match_start` makes it).
+    pub(crate) fn replay(runner: MatchRunner, replay: &ReplayFile) -> Self {
         let log = replay.log.as_ref().expect("a replay's log");
-        choose_sinking(config);
-        let made = std::time::Instant::now();
-        let Ready { runner, rest } = MatchSetup::given(replay.replay_sources()).make(config);
-        let warming = Warming::of(rest, made);
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
-        let mut shell = Shell::replay(config, watched);
+        let mut shell = Shell::replay(&runner.sim.config, watched);
         let (hud, eyes) = shell.view(Shows::of(&runner), 0, Detached::default());
         let mut eye = EyeHeights::default();
         let now = seen(
@@ -876,6 +744,7 @@ impl MatchLoop {
             shell,
             stepper: Stepper::Here(Box::new(runner)),
             eye,
+            kind: Kind::Replay,
             local_seat: -1,
             wish: Arc::new(Mutex::new(Wish::default())),
             then: now.clone(),
@@ -888,12 +757,16 @@ impl MatchLoop {
             check: Some(ReplayCheck::of(replay, &build_id())),
             finished: false,
             quiet: false,
-            warming,
+            warming: None,
         }
     }
 
-    pub fn is_replay(&self) -> bool {
-        self.replay_end.is_some()
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
+    fn is_replay(&self) -> bool {
+        self.kind == Kind::Replay
     }
 
     /// Every tick stepped, so she shows there what watching to it shows (`--replay --at`).
@@ -927,10 +800,6 @@ impl MatchLoop {
         self.stepper.shows().state.decided()
     }
 
-    pub fn is_online(&self) -> bool {
-        self.stepper.here().is_none()
-    }
-
     #[cfg(test)]
     pub fn runner(&self) -> &MatchRunner {
         self.stepper
@@ -960,8 +829,7 @@ impl MatchLoop {
         if let Some(done) = &self.recorded {
             return done.clone();
         }
-        let recording = self.recording.as_ref()?;
-        // Online, never yet (ADR 0120): the other seats' frames never reach this client.
+        let recording = self.recording.as_ref().filter(|_| self.kind.records())?;
         let runner = self.stepper.here()?;
         let log = &runner.input_log;
         if log.last_tick() < log.first_tick {
@@ -994,12 +862,12 @@ impl MatchLoop {
     #[cfg(feature = "dev")]
     fn take_gifts(&mut self) {
         let gifts = std::mem::take(&mut self.wish.lock().unwrap_or_else(|e| e.into_inner()).gifts);
+        if self.is_replay() {
+            return;
+        }
         let Some(runner) = self.stepper.here_mut() else {
             return;
         };
-        if self.replay_end.is_some() {
-            return;
-        }
         let kinds = runner
             .sim
             .config
@@ -1039,11 +907,12 @@ impl MatchLoop {
         session: Option<Arc<Mutex<SessionTally>>>,
     ) -> Self {
         let shell = Shell::new(&Arc::clone(&runner.sim.config), local_seat, session);
-        Self::stepped(Stepper::Here(Box::new(runner)), shell, local_seat, wish)
+        let stepper = Stepper::Here(Box::new(runner));
+        Self::stepped(stepper, Kind::of_seat(local_seat), shell, local_seat, wish)
     }
 
     /// ADR 0120: seats named as the room listed them; nothing counted or recorded.
-    pub fn online(remote: Remote, wish: Arc<Mutex<Wish>>, names: Vec<String>) -> Self {
+    pub(crate) fn online(remote: Remote, wish: Arc<Mutex<Wish>>, names: Vec<String>) -> Self {
         let client = remote.played.client();
         let seat = client.seat;
         let seats = Seats {
@@ -1052,10 +921,17 @@ impl MatchLoop {
             online: true,
         };
         let shell = Shell::named(&Arc::clone(&client.config), seats, seat, None, false);
-        Self::stepped(Stepper::Online(Box::new(remote)), shell, seat, wish)
+        let stepper = Stepper::Online(Box::new(remote));
+        Self::stepped(stepper, Kind::Online, shell, seat, wish)
     }
 
-    fn stepped(stepper: Stepper, shell: Shell, local_seat: i32, wish: Arc<Mutex<Wish>>) -> Self {
+    fn stepped(
+        stepper: Stepper,
+        kind: Kind,
+        shell: Shell,
+        local_seat: i32,
+        wish: Arc<Mutex<Wish>>,
+    ) -> Self {
         let mut eye = EyeHeights::default();
         let now = seen(
             stepper.shows(),
@@ -1072,6 +948,7 @@ impl MatchLoop {
             shell,
             stepper,
             eye,
+            kind,
             local_seat,
             wish,
             then: now.clone(),
@@ -1339,6 +1216,7 @@ struct Published {
 pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,
+    kind: Kind,
     local_seat: i32,
     /// Times the sim's own pace, before a replay's `pace`.
     speed: f64,
@@ -1391,7 +1269,7 @@ impl Ticking {
         }));
         let due_from = crate::record::now();
         let due = Arc::new(AtomicU64::new(0));
-        let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
+        let (wish, kind, local_seat) = (Arc::clone(&game.wish), game.kind, game.local_seat);
         let told = game.spoken();
         let words = Arc::new(Mutex::new(None));
         let stop = Arc::new(AtomicBool::new(false));
@@ -1444,6 +1322,7 @@ impl Ticking {
         Ticking {
             published,
             wish,
+            kind,
             local_seat,
             speed,
             due,
@@ -1504,7 +1383,14 @@ impl Ticking {
             .clone()
     }
 
+    pub fn kind(&self) -> Kind {
+        self.kind
+    }
+
     pub fn pause(&self, paused: bool) {
+        if !self.kind.may_pause() {
+            return;
+        }
         self.still.store(false, Ordering::SeqCst);
         self.paused.store(paused, Ordering::SeqCst);
     }
@@ -1516,12 +1402,18 @@ impl Ticking {
 
     /// Times the pace it was started at, from its next tick (ADR 0101).
     pub fn set_pace(&self, pace: f64) {
+        if !self.kind.may_pace() {
+            return;
+        }
         self.pace
             .store(pace.clamp(0.05, 50.0).to_bits(), Ordering::Relaxed);
     }
 
     /// Skip to result (ADR 0108): as fast as the CPU goes, unseen and unheard.
     pub fn skip(&self, skipping: bool) {
+        if !self.kind.may_skip() {
+            return;
+        }
         self.ahead.skip.store(skipping, Ordering::SeqCst);
     }
 
@@ -1636,6 +1528,8 @@ impl Drop for Ticking {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use shoal_jobs::JobPool;
+    use sim::match_setup::Warm;
     use std::time::{Duration, Instant};
 
     struct Breaks {

@@ -732,24 +732,14 @@ mod tests {
     #[test]
     fn the_finders_arrows_keep_clear_of_the_huds_boxes() {
         use crate::finder::FinderSeen;
-        use crate::match_loop::{MatchLoop, Shown};
+        use crate::match_loop::Shown;
+        use crate::match_start;
         use drawing::finder_marks::Lying;
         let (mut flow, folder) = flow("finder");
-        let effects = flow.press(Press::Menu(MenuInput::Play));
-        let (config, local_seat) = effects
-            .iter()
-            .find_map(|e| match e {
-                Effect::StartMatch {
-                    config, local_seat, ..
-                } => Some((std::sync::Arc::clone(config), *local_seat)),
-                _ => None,
-            })
-            .expect("a match asked for");
-        let bonuses = config.bonus_rules.clone().expect("bonuses");
-        let pool = std::sync::Arc::new(shoal_jobs::JobPool::new(2));
-        let mut game = MatchLoop::begin_in(config, pool, local_seat, None)
-            .wait()
-            .expect("the match made");
+        let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
+        let local_seat = order.local_seat();
+        let bonuses = order.config().bonus_rules.clone().expect("bonuses");
+        let mut game = match_start::made_here(order).game;
         for _ in 0..3 {
             game.step();
         }
@@ -824,7 +814,7 @@ mod tests {
     #[cfg(feature = "dev")]
     #[test]
     fn a_match_skipped_from_its_plate_reaches_its_results() {
-        use crate::match_loop::{MatchLoop, Ticking};
+        use crate::match_start;
         use shell::match_results::PRESS_GUARD;
         use std::time::{Duration, Instant};
         let (mut flow, folder) = flow("skipped");
@@ -836,27 +826,15 @@ mod tests {
             .position(|name| name.to_lowercase().contains("tug"))
             .expect("the tug");
         flow.press(Press::Menu(MenuInput::Ship(tug)));
-        let effects = flow.press(Press::Menu(MenuInput::Play));
-        let (config, local_seat) = effects
-            .iter()
-            .find_map(|e| match e {
-                Effect::StartMatch {
-                    config, local_seat, ..
-                } => Some((std::sync::Arc::clone(config), *local_seat)),
-                _ => None,
-            })
-            .expect("a match asked for");
-        let pool = std::sync::Arc::new(shoal_jobs::JobPool::new(2));
-        let mut game = MatchLoop::begin_in(config, pool, local_seat, None)
-            .wait()
-            .expect("the match made");
+        let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
+        let mut made = match_start::made_here(order);
         flow.made(Ok(()));
         // The seat played stands still: stepped here until it is out.
-        while !game.now.ending.out_due {
-            assert!(!game.done(), "the seat goes out before the end");
-            game.step();
+        while !made.game.now.ending.out_due {
+            assert!(!made.game.done(), "the seat goes out before the end");
+            made.game.step();
         }
-        let ticking = Ticking::start_at(game, std::sync::Arc::default(), 1.0);
+        let ticking = made.start();
         let mut overlay = Overlay::new();
         let started = Instant::now();
         let mut frame = |flow: &mut Flow, heard: &Heard| {
@@ -939,7 +917,8 @@ mod tests {
 
     #[test]
     fn the_replays_list_and_a_replays_plate_are_drawn_and_heard() {
-        use crate::match_loop::{MatchLoop, Recording, Shown};
+        use crate::match_loop::{Recording, Shown};
+        use crate::match_start::{self, Order};
         use shell::replays::ReplaysChoice;
         use sim::match_choices::MatchChoices;
 
@@ -989,16 +968,19 @@ mod tests {
         choices.ship = "tug".into();
         choices.watch = true;
         let config = crate::flow::config_of(flow.rules(), &choices).expect("the tug");
-        let pool = std::sync::Arc::new(shoal_jobs::JobPool::new(2));
-        let mut game = MatchLoop::begin_in(config, pool, -1, None)
-            .wait()
-            .expect("the match made");
-        game.recording = Some(Recording {
+        let recording = Recording {
             choices,
             rules: std::sync::Arc::clone(flow.rules()),
             store: flow.replay_store().clone(),
             keep_newest: 20,
-        });
+        };
+        let order = Order::Played {
+            config,
+            seat: -1,
+            session: None,
+            recording: Some(Box::new(recording)),
+        };
+        let mut game = match_start::made_here(order).game;
         for _ in 0..30 {
             game.step();
         }
@@ -1009,17 +991,8 @@ mod tests {
         build(&mut overlay, &flow, &quiet);
         let (_, presses) = build(&mut overlay, &flow, &enter);
         assert_eq!(presses, [Press::Replays(ReplaysChoice::Watch(0))]);
-        let effects = flow.press(presses[0].clone());
-        let (config, replay) = effects
-            .iter()
-            .find_map(|e| match e {
-                Effect::WatchReplay { config, replay } => {
-                    Some((std::sync::Arc::clone(config), std::sync::Arc::clone(replay)))
-                }
-                _ => None,
-            })
-            .expect("a replay asked for");
-        let mut game = MatchLoop::replaying(&config, &replay);
+        let order = match_start::asked(flow.press(presses[0].clone()));
+        let mut game = match_start::made_here(order).game;
         game.step();
         flow.made(Ok(()));
         assert_eq!(flow.state(), State::Replaying);

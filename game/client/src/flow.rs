@@ -44,6 +44,7 @@ use shell::room_screen::{RoomInput, RoomModel, RoomScreen, RoomShown};
 
 use crate::bindings::{KeyBindings, KeyInput};
 use crate::match_loop::{Ending, Recording};
+use crate::match_start::{At, Order};
 use crate::online::{Phase, SessionAsk, SessionShown};
 
 /// In the settings folder.
@@ -186,23 +187,9 @@ pub enum Press {
     Room(RoomInput),
 }
 
-#[derive(Clone)]
 pub enum Effect {
-    /// `MatchLoop::begin_in`; a match shown already stays on screen until this one is made.
-    StartMatch {
-        config: Arc<MatchConfig>,
-        /// -1: watched, every seat a bot.
-        local_seat: i32,
-        /// Begun already.
-        session: Option<Arc<Mutex<SessionTally>>>,
-        /// None for `--play`.
-        recording: Option<Box<Recording>>,
-    },
-    /// `MatchLoop::begin_replay`; a match shown already stays on screen until this one is made.
-    WatchReplay {
-        config: Arc<MatchConfig>,
-        replay: Arc<ReplayFile>,
-    },
+    /// `MatchStart`; a match shown already stays on screen until this one is made.
+    StartMatch(Order),
     /// The one being made, and the one ticking.
     StopMatch,
     PauseMatch(bool),
@@ -237,9 +224,8 @@ impl Effect {
     /// The match whose ship the window draws for this effect, if any.
     pub fn shown(&self) -> Option<&Arc<MatchConfig>> {
         match self {
-            Effect::StartMatch { config, .. }
-            | Effect::WatchReplay { config, .. }
-            | Effect::ShowShip(config) => Some(config),
+            Effect::StartMatch(order) => Some(order.config()),
+            Effect::ShowShip(config) => Some(config),
             _ => None,
         }
     }
@@ -1041,7 +1027,7 @@ impl Flow {
             (State::Replays, Press::Replays(choice)) => {
                 match self.replays.choose(&self.store, choice) {
                     Some(ReplaysAction::Watch(path)) => match self.store.load(&path) {
-                        Some(file) => self.watch(Arc::new(file), WatchedFrom::List),
+                        Some(file) => self.watch(Arc::new(file), WatchedFrom::List, None),
                         None => {
                             self.relist();
                             Vec::new()
@@ -1251,7 +1237,7 @@ impl Flow {
             // The results come with the ending that says nothing more is stepped.
             Some(ResultsAction::Results) => vec![Effect::FinishMatch],
             Some(ResultsAction::WatchReplay) => match self.replay.clone() {
-                Some(replay) => self.watch(replay, WatchedFrom::Results),
+                Some(replay) => self.watch(replay, WatchedFrom::Results, None),
                 None => Vec::new(),
             },
             None => Vec::new(),
@@ -1269,7 +1255,7 @@ impl Flow {
     }
 
     /// From the results, they stay up while it is made; none where it no longer makes its match.
-    fn watch(&mut self, replay: Arc<ReplayFile>, from: WatchedFrom) -> Vec<Effect> {
+    fn watch(&mut self, replay: Arc<ReplayFile>, from: WatchedFrom, at: Option<At>) -> Vec<Effect> {
         let mut file = (*replay).clone();
         // Over the ships read already, as a match played is (`Flow::here`).
         file.choices = file.choices.as_ref().map(|choices| self.here(choices));
@@ -1285,6 +1271,7 @@ impl Flow {
         }
         self.watching = Some((Arc::clone(&replay), from));
         self.replay_paused = false;
+        self.replay_starts_paused = at.is_some_and(|at| at.paused);
         self.replay_pace = 0;
         self.config = Some(Arc::clone(&config));
         let mut effects = Vec::new();
@@ -1298,18 +1285,21 @@ impl Flow {
                 effects.push(Effect::HoldInput(true));
             }
         }
-        effects.push(Effect::WatchReplay { config, replay });
+        effects.push(Effect::StartMatch(Order::Replay {
+            config,
+            file: replay,
+            at,
+        }));
         effects
     }
 
     /// `--replay FILE`, as if chosen on the list (leaving it shows the list).
-    pub fn watch_file(&mut self, bytes: &[u8], paused: bool) -> Result<Vec<Effect>, String> {
+    pub fn watch_file(&mut self, bytes: &[u8], at: At) -> Result<Vec<Effect>, String> {
         let replay = ReplayFile::from_bytes(bytes, "").ok_or("not a replay this game reads")?;
-        let effects = self.watch(Arc::new(replay), WatchedFrom::List);
+        let effects = self.watch(Arc::new(replay), WatchedFrom::List, Some(at));
         if effects.is_empty() {
             return Err("its match can no longer be made from today's data".into());
         }
-        self.replay_starts_paused = paused;
         Ok(effects)
     }
 
@@ -1323,12 +1313,12 @@ impl Flow {
         self.watching = None;
         self.state = State::Making { rematch: false };
         self.menu.set_baking(&self.lang, true);
-        vec![Effect::StartMatch {
+        vec![Effect::StartMatch(Order::Played {
             config,
-            local_seat: 0,
+            seat: 0,
             session: self.session.clone(),
             recording: None,
-        }]
+        })]
     }
 
     fn play(&mut self, choices: MatchChoices, rematch: bool) -> Vec<Effect> {
@@ -1375,12 +1365,12 @@ impl Flow {
             // The match shown goes on behind the results or the out plate: its seat stands.
             effects.push(Effect::HoldInput(true));
         }
-        effects.push(Effect::StartMatch {
+        effects.push(Effect::StartMatch(Order::Played {
             config,
-            local_seat,
+            seat: local_seat,
             session: self.session.clone(),
             recording: Some(Box::new(recording)),
-        });
+        }));
         effects
     }
 
@@ -1529,9 +1519,7 @@ mod tests {
         effects
             .iter()
             .find_map(|effect| match effect {
-                Effect::StartMatch {
-                    config, local_seat, ..
-                } => Some((Arc::clone(config), *local_seat)),
+                Effect::StartMatch(order) => Some((Arc::clone(order.config()), order.local_seat())),
                 _ => None,
             })
             .expect("a match started")
@@ -2051,29 +2039,16 @@ mod tests {
         flow.press(Press::Menu(MenuInput::Ship(tug)));
         flow.press(Press::Menu(MenuInput::Fast(true)));
         flow.press(Press::Menu(MenuInput::Seed("1701".into())));
-        let effects = flow.press(Press::Menu(MenuInput::Play));
-        let (config, local_seat, session) = effects
-            .into_iter()
-            .find_map(|effect| match effect {
-                Effect::StartMatch {
-                    config,
-                    local_seat,
-                    session,
-                    ..
-                } => Some((config, local_seat, session)),
-                _ => None,
-            })
-            .expect("a match asked for");
+        let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
+        let Order::Played {
+            config, session, ..
+        } = &order
+        else {
+            panic!("a match played");
+        };
+        let (config, session) = (Arc::clone(config), session.clone());
         assert_eq!(config.match_seed, 1701, "the seed typed");
-        let pool = Arc::new(shoal_jobs::JobPool::new(2));
-        let mut game = crate::match_loop::MatchLoop::begin_in(
-            Arc::clone(&config),
-            pool,
-            local_seat,
-            session.clone(),
-        )
-        .wait()
-        .expect("the match made");
+        let mut game = match_start::made_here(order).game;
         flow.made(Ok(()));
         // The seat played stands still (no wish): it goes out, and the out plate is offered.
         let mut out_offered = false;
@@ -2281,27 +2256,12 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    fn asked(effects: Vec<Effect>) -> (Arc<MatchConfig>, i32, Option<Recording>) {
-        effects
-            .into_iter()
-            .find_map(|effect| match effect {
-                Effect::StartMatch {
-                    config,
-                    local_seat,
-                    recording,
-                    ..
-                } => Some((config, local_seat, recording.map(|r| *r))),
-                _ => None,
-            })
-            .expect("a match asked for")
-    }
-
     fn watched(effects: &[Effect]) -> (Arc<MatchConfig>, Arc<ReplayFile>) {
         effects
             .iter()
             .find_map(|effect| match effect {
-                Effect::WatchReplay { config, replay } => {
-                    Some((Arc::clone(config), Arc::clone(replay)))
+                Effect::StartMatch(Order::Replay { config, file, .. }) => {
+                    Some((Arc::clone(config), Arc::clone(file)))
                 }
                 _ => None,
             })
@@ -2309,8 +2269,8 @@ mod tests {
     }
 
     /// Stepped on this thread as the match thread steps it.
-    fn replayed(config: &Arc<MatchConfig>, replay: &ReplayFile) -> MatchLoop {
-        let mut game = MatchLoop::replaying(config, replay);
+    fn replayed(effects: Vec<Effect>) -> MatchLoop {
+        let mut game = match_start::made_here(match_start::asked(effects)).game;
         while !game.done() {
             game.step();
         }
@@ -2318,6 +2278,7 @@ mod tests {
     }
 
     use crate::match_loop::MatchLoop;
+    use crate::match_start::{self, Kind};
 
     /// Watched again from its log to the same end, tick for tick.
     #[test]
@@ -2328,15 +2289,19 @@ mod tests {
         flow.press(Press::Menu(MenuInput::Ship(tug)));
         flow.press(Press::Menu(MenuInput::Fast(true)));
         flow.press(Press::Menu(MenuInput::Seed("1701".into())));
-        let (config, local_seat, recording) = asked(flow.press(Press::Menu(MenuInput::Play)));
-        let recording = recording.expect("a match played is recorded");
+        let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
+        let Order::Played {
+            config, recording, ..
+        } = &order
+        else {
+            panic!("a match played");
+        };
+        let recording = recording.as_ref().expect("a match played is recorded");
         assert_eq!(recording.store.folder, folder.join(REPLAYS_FOLDER));
         assert_eq!(recording.keep_newest, 20, "the replay data's newest kept");
-        let pool = Arc::new(shoal_jobs::JobPool::new(2));
-        let mut game = MatchLoop::begin_in(Arc::clone(&config), pool, local_seat, None)
-            .wait()
-            .expect("the match made");
-        game.recording = Some(recording);
+        let config = Arc::clone(config);
+        let mut game = match_start::made_here(order).game;
+        assert_eq!(game.kind(), Kind::Played);
         flow.made(Ok(()));
         let mut now = 0.0;
         while !game.done() && game.now.tick < 30 * 60 * 20 {
@@ -2383,8 +2348,8 @@ mod tests {
         );
 
         // Its eyes start in seat 0's, and step round every seat, out or not.
-        let mut again = MatchLoop::replaying(&replay_config, &replay);
-        assert!(again.is_replay() && again.local_seat < 0);
+        let mut again = match_start::made_here(match_start::asked(effects)).game;
+        assert!(again.kind() == Kind::Replay && again.local_seat < 0);
         assert_eq!(again.now.eyes, 0);
         let seats = replay_config.seats;
         again.wish.lock().unwrap().cycle = -1;
@@ -2472,11 +2437,11 @@ mod tests {
 
         // Watch: the menu bakes it; Esc goes back to the list.
         let effects = flow.press(Press::Replays(ReplaysChoice::Watch(0)));
-        let (listed_config, listed) = watched(&effects);
+        let (_, listed) = watched(&effects);
         assert_eq!(listed.match_seed, 1701);
         assert_eq!(flow.state(), State::Making { rematch: false });
         assert!(flow.menu().baking);
-        let game = replayed(&listed_config, &listed);
+        let game = replayed(effects);
         assert_eq!(
             game.runner().digest.hex(),
             digest,
@@ -2506,13 +2471,10 @@ mod tests {
         let steamer = ship_named(&flow, "steamer");
         flow.press(Press::Menu(MenuInput::Ship(steamer)));
         flow.press(Press::Menu(MenuInput::Seed("42".into())));
-        let (config, local_seat, recording) = asked(flow.press(Press::Menu(MenuInput::Watch)));
-        assert_eq!(local_seat, -1, "watched");
-        let pool = Arc::new(shoal_jobs::JobPool::new(2));
-        let mut game = MatchLoop::begin_in(config, pool, local_seat, None)
-            .wait()
-            .expect("the match made");
-        game.recording = recording;
+        let order = match_start::asked(flow.press(Press::Menu(MenuInput::Watch)));
+        assert_eq!(order.local_seat(), -1, "watched");
+        let mut game = match_start::made_here(order).game;
+        assert_eq!(game.kind(), Kind::Watched);
         flow.made(Ok(()));
         for _ in 0..300 {
             game.step();
@@ -2533,9 +2495,9 @@ mod tests {
             rows[0].head
         );
         let effects = flow.press(Press::Replays(ReplaysChoice::Watch(0)));
-        let (config, replay) = watched(&effects);
+        let (_, replay) = watched(&effects);
         assert!(replay.choices.as_ref().unwrap().watch);
-        let game = replayed(&config, &replay);
+        let game = replayed(effects);
         assert!(game.done() && !game.runner().is_over(), "to its log's end");
         assert_eq!(game.runner().tick(), left_at);
         assert_eq!(
@@ -2550,22 +2512,25 @@ mod tests {
     fn the_replays_kept_are_the_newest_so_many() {
         let folder = temp_folder("kept");
         let flow = flow(&folder);
-        let pool = Arc::new(shoal_jobs::JobPool::new(2));
         let mut saved = Vec::new();
         for seed in ["1", "2", "3"] {
             let mut choices = MatchChoices::new().with_seed(seed);
             choices.ship = "tug".into();
             choices.watch = true;
             let config = config_of(flow.rules(), &choices).expect("the tug");
-            let mut game = MatchLoop::begin_in(config, Arc::clone(&pool), -1, None)
-                .wait()
-                .expect("the match made");
-            game.recording = Some(Recording {
+            let recording = Recording {
                 choices,
                 rules: Arc::clone(flow.rules()),
                 store: flow.replay_store().clone(),
                 keep_newest: 2,
-            });
+            };
+            let order = Order::Played {
+                config,
+                seat: -1,
+                session: None,
+                recording: Some(Box::new(recording)),
+            };
+            let mut game = match_start::made_here(order).game;
             for _ in 0..30 {
                 game.step();
             }

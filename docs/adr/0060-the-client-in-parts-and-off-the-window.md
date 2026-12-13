@@ -1,6 +1,6 @@
 # 0060 — The client in parts, and its slow work off the window
 
-Status: accepted (2026-12-09); revised by 0063, 0067, 0084, 0090
+Status: accepted (2026-12-09); revised by 0063, 0067, 0084, 0090, 0127
 
 ## Context
 

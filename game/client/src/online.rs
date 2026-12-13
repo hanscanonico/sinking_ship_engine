@@ -382,7 +382,8 @@ mod tests {
     // Unity's OnlineSessionTests: loopbacks to an in-process `RoomServer`, on the flat deck.
 
     use super::*;
-    use crate::match_loop::{LocalInputSource, MatchLoop, Remote, Wish};
+    use crate::match_loop::{LocalInputSource, MatchLoop, Wish};
+    use crate::match_start::{Hookup, Kind, MatchStart, Online, Order};
     use net::{LoopbackTransport, NetClock, NetConditions, RoomServer, SeededDraws, ServerRules};
     use shell::room_text;
     use sim::data::{DataFiles, ShipLoaders, SinkingLoaders};
@@ -708,14 +709,31 @@ mod tests {
             assert_eq!(session.shown().phase, Phase::Playing);
             let wish = Arc::new(Mutex::new(Wish::default()));
             let keys = LocalInputSource::new(match_begun.seat, Arc::clone(&wish));
-            let played = session.play(Some(Box::new(keys)));
-            games.push(MatchLoop::online(Remote::new(played, 0.1), wish, names));
+            let online = Online {
+                played: session.play(Some(Box::new(keys))),
+                wish,
+                names,
+                correction_time: 0.1,
+            };
+            let pool = Arc::new(shoal_jobs::JobPool::new(2));
+            // A playtest's `--speed 3`, as the window hands it.
+            let hookup = Hookup {
+                speed: 3.0,
+                ..Hookup::default()
+            };
+            let made = MatchStart::begin(Order::Online(Box::new(online)), &pool, false)
+                .wait(hookup)
+                .expect("the match made");
+            assert_eq!(made.speed(), 1.0, "a server's match at its own pace");
+            assert!(!made.eye_free(), "in its seat's eyes");
+            let kind = made.game.kind();
+            assert!(kind == Kind::Online && !kind.may_pause() && !kind.may_pace());
+            games.push(made.game);
         }
         assert!(ada.take_begun().is_none(), "handed out once");
         let first = games[0].now.tick;
         fixture.beat(90, &mut [&mut ada, &mut bea], &mut games);
         for game in &mut games {
-            assert!(game.is_online());
             assert!(game.now.tick > first + 30, "stepped: {}", game.now.tick);
             assert_eq!(game.now.seats.len(), 4);
             assert!(game.now.hud.is_some(), "the HUD, as offline");
