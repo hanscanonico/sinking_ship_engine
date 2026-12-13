@@ -4,7 +4,8 @@ use crate::bindings::KeyBindings;
 use crate::dev::{Dev, Driven};
 use crate::dressing::{outside_camera, Dressed, Her};
 use crate::her_frame::{self, Asked, HerFrame, Moment};
-use crate::match_loop::{Between, MatchLoop, Ticking};
+use crate::match_loop::{Between, Ticking};
+use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
 use crate::{applied, audio, flow, menu_view, overlay, sinking, spray};
 use glam::Vec3;
@@ -24,6 +25,8 @@ pub struct Start {
     pub scripted: bool,
     /// A playtest's own (`playtest-out/settings`), so a script never changes the player's.
     pub settings_folder: std::path::PathBuf,
+    /// `--speed`, for every match made.
+    pub speed: f64,
 }
 
 #[derive(Default)]
@@ -55,7 +58,7 @@ pub struct Play {
     /// The window thread's half of the match's sound.
     pub audio: Option<audio::Audio>,
     /// As the flow last asked (`Effect::BakeAhead`).
-    pub ahead: Option<crate::match_loop::BakeAhead>,
+    pub ahead: Option<match_start::BakeAhead>,
     /// The sun's height this frame, degrees.
     pub sun: f32,
     /// Nudged with `[` and `]`.
@@ -214,65 +217,51 @@ impl Play {
         }
     }
 
+    /// Dressed, heard, and the match made for it (`match_start`).
+    fn start(&mut self, ctx: &mut Ctx, order: Order) {
+        // A sinking baked ahead goes on only where it is this match's.
+        if let Some(ahead) = self.ahead.take() {
+            ahead.leave_to(order.config());
+        }
+        let config = Arc::clone(order.config());
+        self.dress(ctx.renderer, Arc::clone(&config));
+        if let Some(audio) = &mut self.audio {
+            audio.begin_match(&config, order.local_seat().max(0));
+        }
+        let by_bot = self.autopilot();
+        self.view.starting = Some(MatchStart::begin(order, &self.pool, by_bot));
+    }
+
     fn take_made(&mut self, ctx: &mut Ctx) {
         // A match made waits for her drawing: it is drawn from its first tick.
         if self.her.is_pending() {
             return;
         }
-        let Some(made) = self.view.making.as_ref().and_then(|task| task.take()) else {
+        let Some(starting) = &mut self.view.starting else {
             return;
         };
-        self.view.making = None;
+        let (her, audio, flow) = (&self.her, &self.audio, &self.flow);
+        let hookup = || Hookup {
+            sinking: her.sinking.as_ref().map(sinking::SinkingView::ticker),
+            hearing: audio.as_ref().and_then(audio::Audio::hearing),
+            words: flow.as_ref().map(|f| (f.lang().clone(), f.keys().clone())),
+            speed: self.start.speed,
+            steps: Arc::clone(&self.view.steps),
+        };
+        let Some(made) = starting.poll(hookup) else {
+            return;
+        };
+        self.view.starting = None;
         self.her.free_spare(ctx.renderer);
-        let result = made.map(|mut game| {
-            if let Some(sinking) = &self.her.sinking {
-                game.sinking = Some(sinking.ticker());
-            }
-            // `--replay --at`: stepped there before it is heard, so no sound is owed.
-            if let Some((tick, seat, _)) = self.view.replay_at.take() {
-                let skipping = std::time::Instant::now();
-                game.skip_to(tick, seat);
-                log::info!(
-                    "replay: at tick {} in seat {seat}'s eyes, stepped in {:.1} s",
-                    game.now.tick,
-                    skipping.elapsed().as_secs_f64()
-                );
-            }
-            if let Some(audio) = &self.audio {
-                game.hearing = audio.hearing();
-            }
-            if let Some(flow) = &self.flow {
-                game.speak(flow.lang().clone(), flow.keys().clone());
-            }
-            game.recording = self.view.recording.take().map(|r| *r);
-            log::info!(
-                "{} made: {} seats, you at seat {}, {:.2} s since start",
-                if game.is_replay() { "replay" } else { "match" },
-                game.now.seats.len(),
-                game.local_seat,
-                crate::STARTED
-                    .get()
-                    .map_or(0.0, |t| t.elapsed().as_secs_f64())
-            );
-            // A watcher's eye flies free; a replay's is in a seat's eyes.
-            self.view.free = game.local_seat < 0 && !game.is_replay();
+        let result = made.map(|made| {
+            self.view.free = made.eye_free();
             let _ = self.view.made_on.compare_exchange(
                 0,
                 self.counted.shown.max(1),
                 std::sync::atomic::Ordering::Relaxed,
                 std::sync::atomic::Ordering::Relaxed,
             );
-            let steps = Arc::clone(&self.view.steps);
-            let speed = match game.is_online() {
-                // A server's match runs at its own pace (ADR 0118 item 6): `--speed` waits.
-                true if self.view.speed != 1.0 => {
-                    static SAID: std::sync::Once = std::sync::Once::new();
-                    SAID.call_once(|| log::info!("online: --speed is ignored, the match is 1x"));
-                    1.0
-                }
-                _ => self.view.speed,
-            };
-            self.view.ticking = Some(Ticking::start_at(game, steps, speed));
+            self.view.ticking = Some(made.start());
             self.view.lit = -1;
         });
         let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
@@ -429,65 +418,30 @@ impl Play {
                 Arc::clone(&wish),
             )))
         };
-        let played = session.play(source);
-        let names = shell::room_text::seat_names(flow.lang(), config.seats, seat, &begun.players);
-        let correction = flow.net_rules().map_or(0.1, |n| n.correction_time);
-        self.ahead = None;
+        let online = match_start::Online {
+            played: session.play(source),
+            names: shell::room_text::seat_names(flow.lang(), config.seats, seat, &begun.players),
+            correction_time: flow.net_rules().map_or(0.1, |n| n.correction_time),
+            wish,
+        };
         // In its host's time of day, as every member draws it; the player's own after the match.
         self.room_time = drawing::dusk::parse(Some(&begun.time));
         if let Some(time) = self.room_time {
             self.sky.time = time;
         }
-        self.dress(ctx.renderer, Arc::clone(&config));
+        self.start(ctx, Order::Online(Box::new(online)));
         self.light_sky(0.0);
-        if let Some(audio) = &mut self.audio {
-            audio.begin_match(&config, seat.max(0));
-        }
-        // An online match is never recorded (`MatchLoop::record`).
-        self.view.recording = None;
-        self.view.making = Some(MatchLoop::begin_online(played, wish, names, correction));
     }
 
     pub(crate) fn perform(&mut self, ctx: &mut Ctx, effects: Vec<flow::Effect>) {
         use flow::Effect;
         for effect in effects {
             match effect {
-                Effect::StartMatch {
-                    config,
-                    local_seat,
-                    session,
-                    recording,
-                } => {
-                    // A sinking baked ahead goes on only where it is this match's.
-                    if let Some(ahead) = self.ahead.take() {
-                        ahead.leave_to(&config);
-                    }
-                    self.dress(ctx.renderer, Arc::clone(&config));
-                    if let Some(audio) = &mut self.audio {
-                        audio.begin_match(&config, local_seat.max(0));
-                    }
-                    self.view.recording = recording;
-                    self.view.making = Some(MatchLoop::begin_played(
-                        config,
-                        Arc::clone(&self.pool),
-                        local_seat,
-                        session,
-                        self.autopilot(),
-                    ));
-                }
+                Effect::StartMatch(order) => self.start(ctx, order),
                 Effect::BakeAhead(config) => {
                     // The one before gives up as it is dropped.
                     self.ahead = None;
-                    self.ahead = crate::match_loop::BakeAhead::begin(config);
-                }
-                Effect::WatchReplay { config, replay } => {
-                    self.ahead = None;
-                    self.dress(ctx.renderer, Arc::clone(&config));
-                    if let Some(audio) = &mut self.audio {
-                        audio.begin_match(&config, 0);
-                    }
-                    self.view.recording = None;
-                    self.view.making = Some(MatchLoop::begin_replay(config, replay));
+                    self.ahead = match_start::BakeAhead::begin(config);
                 }
                 Effect::StopMatch => {
                     self.view.stop();
@@ -563,7 +517,7 @@ impl Play {
                 }
                 Effect::ShowShip(config) => {
                     // Behind the menu only: a match made or being made keeps its own.
-                    if self.view.game.is_none() && self.view.making.is_none() {
+                    if self.view.game.is_none() && self.view.starting.is_none() {
                         self.dress(ctx.renderer, config);
                     }
                 }

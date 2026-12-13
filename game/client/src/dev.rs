@@ -173,12 +173,10 @@ impl Play {
             }
         }
         if let (Some(pace), Some(ticking)) = (asked.pace, &self.view.ticking) {
-            if self.flow.as_ref().is_some_and(|flow| flow.is_online()) {
-                // A server's match runs at its own pace (ADR 0118 item 6), as `--speed` does.
+            if !ticking.kind().may_pace() {
                 log::warn!("pace: an online match is 1x");
-            } else {
-                ticking.set_pace(pace);
             }
+            ticking.set_pace(pace);
         }
         if let Some(on) = asked.hud {
             self.dev.hud_off = !on;
