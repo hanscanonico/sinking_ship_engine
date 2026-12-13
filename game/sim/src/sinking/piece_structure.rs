@@ -23,6 +23,9 @@ impl PieceStructure {
     /// Metres: a stretch shorter is none.
     pub const SLIVER: f64 = 1e-6;
 
+    /// Twice the timeline's rounding of a span's ends (`SinkTimeline::PER_METRE`).
+    pub const ROUNDED: f64 = 1e-3;
+
     /// Every end that is not one of hers is torn.
     pub fn cut(structure: &Arc<ShipStructure>, from: f64, to: f64) -> Arc<ShipStructure> {
         let ends = Self::span_of(structure);
@@ -62,7 +65,7 @@ impl PieceStructure {
         }
 
         for at in [from, to] {
-            if at > ends.x + Self::SLIVER && at < ends.y - Self::SLIVER {
+            if Self::cuts(at, ends) {
                 let torn = torn(&piece, at);
                 piece.openings.extend(torn);
             }
@@ -146,6 +149,11 @@ impl PieceStructure {
         let first = &structure.sections[0];
         let last = &structure.sections[structure.sections.len() - 1];
         Vec2::new(first.x - (first.length * 0.5), last.x + (last.length * 0.5))
+    }
+
+    /// Whether a piece's end is a cut, not her stern or stem: one within ROUNDED of hers is hers.
+    pub fn cuts(at: f64, ends: Vec2) -> bool {
+        at > ends.x + Self::ROUNDED && at < ends.y - Self::ROUNDED
     }
 
     /// Per cell of a piece, the index in her structure of the cell it is (part of).
