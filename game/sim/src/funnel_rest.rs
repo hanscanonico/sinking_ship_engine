@@ -1,6 +1,4 @@
-//! How a felled funnel comes to rest on her: where it breaks off, and how far over it goes before
-//! its underside meets a wall's top, a roof or a deck. One answer for FallenFunnels and the art
-//! that draws it. Ship-local metres.
+//! One answer for FallenFunnels and the art that draws it. Ship-local metres.
 
 use crate::fallen_funnels::FallenFunnels;
 use crate::funnel_fall::FunnelFall;
@@ -14,19 +12,18 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// How a felled funnel comes to rest on her, for FallenFunnels and the art that draws it.
 pub struct FunnelRest;
 
 impl FunnelRest {
-    /// How far over, in degrees, it lies with nothing in its way: flat on its deck.
+    /// Degrees: flat on its deck, with nothing in its way.
     pub const DOWN_DEG: f64 = 90.0;
 
-    /// How far apart, in metres, its path is sampled for what it lands on, and how far over a top must stand above its foot to hold it.
+    /// Metres between samples of its path, and how far over its foot a top must stand to hold it.
     pub const SAMPLE: f64 = 0.1;
 
     pub const CLEAR: f64 = 0.02;
 
-    /// How high a fitting's funnel breaks off as it falls on a layout: at its foot, or where it rises out of a roof or a deck it stands through — a deck over its foot that holds it as it goes over, never one it falls into.
+    /// At its foot, or where it rises out of a deck that holds it as it goes over.
     pub fn breaks_at(layout: &ShipLayout, fitting: &ShipFitting) -> f64 {
         let foot = fitting.base.y;
         let top = foot + fitting.height;
@@ -42,9 +39,7 @@ impl FunnelRest {
         pierced
     }
 
-    /// How far over, in degrees, a fall's funnel comes to rest, broken off at `foot`: tipped over
-    /// the rim there until its underside meets a blocker's top or a deck in its path (its width
-    /// wide); DownDeg, flat, when nothing is in its way.
+    /// Degrees, tipped over the rim until its underside meets a blocker's top or a deck.
     pub fn resting(layout: &Arc<ShipLayout>, fall: &FunnelFall, foot: f64) -> f64 {
         let fitting = &fall.fitting;
         let length = fitting.base.y + fitting.height - foot;
@@ -62,8 +57,7 @@ impl FunnelRest {
         for at in 1..count {
             let reach = length * at as f64 / count as f64;
 
-            // How high the tip stands as it first reaches this far: anything wholly over that
-            // it passes under.
+            // The tip's height as it first reaches this far: it passes under anything over that.
             let tip = SimMath::sqrt((length * length) - (reach * reach));
             let meets = SimMath::asin(reach / length);
             if meets >= best {
@@ -92,7 +86,7 @@ impl FunnelRest {
         SimMath::rad_to_deg(best)
     }
 
-    /// The point it tips over of a fall's funnel broken off so high: its rim there on the side it falls.
+    /// On the side it falls.
     pub fn rim(fall: &FunnelFall, foot: f64) -> Vec3 {
         let fitting = &fall.fitting;
         let along = Vec2::new(fitting.base.x, fitting.base.z) + (fall.along * fitting.radius);
@@ -100,8 +94,7 @@ impl FunnelRest {
     }
 }
 
-/// What of a layout stands over a height within an area: a blocker — none the funnel stands
-/// on — or a platform, each in the layout's order, blockers first.
+/// In the layout's order, blockers first; none the funnel stands on.
 enum Over<'a> {
     Blocker(&'a ShipBlocker),
     Platform(&'a ShipPlatform),
@@ -139,7 +132,7 @@ fn over<'a>(
     found
 }
 
-/// The heights, bottom then top, each thing found stands over a point between.
+/// Bottom then top.
 fn spans_at(found: &[Over<'_>], point: Vec2) -> Vec<Vec2> {
     let mut spans = Vec::new();
     for thing in found {

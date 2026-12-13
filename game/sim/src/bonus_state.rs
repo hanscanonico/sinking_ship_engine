@@ -1,6 +1,4 @@
-//! A bonus lying in the match: which of the plan's bonuses it is (BonusPlan), its kind and where
-//! it lies until taken or lost to the sea — at a spot of her rooms, loose at a point on a piece
-//! of her, or afloat (ADR 0105). Every field is in the snapshot.
+//! A bonus lying at a spot, loose on a piece of her, or afloat (ADR 0105).
 
 use crate::bonus_rules::BonusRules;
 use crate::ship_layout::ShipLayout;
@@ -13,7 +11,7 @@ use crate::snapshot_field::Snapshot;
 use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 
-/// What ToDict() carries, one row per key in its order (SnapshotField).
+/// What ToDict() carries, in its order (SnapshotField).
 pub(crate) static BONUS_FIELDS: [Row; 10] = [
     Row::new("planned", Kind::Int),
     Row::new("kind", Kind::Int),
@@ -27,42 +25,34 @@ pub(crate) static BONUS_FIELDS: [Row; 10] = [
     Row::new("knocker", Kind::Int),
 ];
 
-/// A bonus lying in the match: which of the plan's bonuses it is (BonusPlan), its kind and where
-/// it lies. At a spot it never moves; loose on a deck it lies where it fell; afloat it rides the
-/// water and drifts with it. Every field is in the snapshot.
 #[derive(Clone, Debug)]
 pub struct BonusState {
-    /// Its index in the match's bonus plan; -1 for one put aboard by hand, or come loose.
+    /// Index in the bonus plan; -1 for one put aboard by hand, or come loose.
     pub planned: i32,
-    /// Its kind, by its index in the bonus rules' kinds (BonusRules.kinds).
+    /// Index in BonusRules.kinds.
     pub kind: i32,
-    /// Where it lies, by its index in ShipLayout.bonus_spots; -1 for one loose at `pos`.
+    /// Index in ShipLayout.bonus_spots; -1 for one loose at `pos`.
     pub spot: i32,
-    /// What tells it from every other bonus of the match (MatchState.bonus_ids): what a bot
-    /// goes for; -1 for one put aboard by hand without one.
+    /// MatchState.bonus_ids, what a bot goes for; -1 for one put aboard by hand without one.
     pub id: i32,
-    /// The piece of her it lies on, or floats by (Pieces), and where, in her space (ship-local,
-    /// on her decks' frame): its foot. At a spot, the spot's point.
+    /// The piece it lies on or floats by (Pieces).
     pub piece: i32,
+    /// Ship-local, its foot; at a spot, the spot's point.
     pub pos: Vec3,
-    /// Riding the water rather than lying on a floor: what a swimmer reaches.
+    /// What a swimmer reaches.
     pub afloat: bool,
-    /// The tick a shove's knock landed it loose, the seat it was knocked from and the shover:
-    /// whose waits it keeps (ADR 0113); -1 for each, for one that came any other way.
+    /// Tick, seat and shover of the knock that loosed it, for their waits (ADR 0113); else -1.
     pub loosed: i32,
     pub loser: i32,
     pub knocker: i32,
 }
 
 impl BonusState {
-    /// What ToDict() carries, one row per key in its order (SnapshotField).
-    /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
     pub fn fields() -> &'static [snapshot_field::Row] {
         &BONUS_FIELDS
     }
 
-    /// A bonus at a spot, on the whole ship (piece 0), with no id.
-    /// C# defaults: planIndex = -1, kindIndex = 0, spotIndex = 0.
+    /// On the whole ship (piece 0), with no id.
     pub fn new(plan_index: i32, kind_index: i32, spot_index: i32) -> Self {
         BonusState {
             planned: plan_index,
@@ -78,7 +68,6 @@ impl BonusState {
         }
     }
 
-    /// A bonus loose at a point of a piece of her, lying there or afloat.
     pub fn loose(kind: i32, id: i32, piece: i32, pos: Vec3, afloat: bool) -> Self {
         BonusState {
             planned: -1,
@@ -94,8 +83,7 @@ impl BonusState {
         }
     }
 
-    /// The first tick a seat may take it: knocked loose on `loosed`, once the settle and that
-    /// seat's own wait are over (ADR 0113); any tick for one come any other way.
+    /// The first tick a seat may take it, past the settle and its own wait (ADR 0113).
     pub fn open_to(&self, seat: i32, waits: &LooseWaits) -> i32 {
         if self.loosed < 0 {
             return i32::MIN;
@@ -112,13 +100,11 @@ impl BonusState {
         self.loosed + wait
     }
 
-    /// Where it lies in her space: its spot's point, or its own.
     pub fn point(&self, layout: &ShipLayout) -> Vec3 {
         Self::point_at(self.spot, self.pos, layout)
     }
 
-    /// Where the bonus of a snapshot's entry lies in her space (Point): for a reader of the
-    /// snapshot — a view, a sound, a bot. None for a spot she has not.
+    /// For a snapshot's reader; None for a spot she has not.
     pub fn point_of(entry: &Snapshot, layout: &ShipLayout) -> Option<Vec3> {
         let spot = field(entry, "spot").as_i32();
         if spot < 0 {
@@ -167,8 +153,7 @@ impl BonusState {
     }
 }
 
-/// How long, in ticks, a bonus knocked loose lies before anyone may take it, and before the seat it
-/// was knocked from and its shover may (BonusRules.loose_settle, loser_waits, knocker_waits).
+/// Ticks before a knocked-loose bonus may be taken (BonusRules.loose_settle and the waits).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LooseWaits {
     pub settle: i32,
@@ -177,7 +162,6 @@ pub struct LooseWaits {
 }
 
 impl LooseWaits {
-    /// The waits of a match's bonus rules; none without.
     pub fn of(rules: Option<&BonusRules>) -> LooseWaits {
         rules.map_or_else(LooseWaits::default, |rules| LooseWaits {
             settle: Ticks::from_seconds(rules.loose_settle),

@@ -1,5 +1,4 @@
-//! How a match is set up (Data/match/*.json): seats, the bot fill, the countdown, and which rules,
-//! ship, scenario and bonuses it plays by default; the seat counts it takes are its ship's.
+//! The menu's default match (Data/match/*.json); the seat counts it takes are its ship's.
 
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
@@ -10,7 +9,6 @@ use crate::ship_layout::ShipLayout;
 use crate::sink_scenario::SinkScenario;
 use std::sync::Arc;
 
-/// How a match is set up (Data/match/*.json): seats, the bot fill, the countdown, and which rules, ship and sinking scenario it plays, and how bonuses come aboard — the menu's default; the seat counts a match takes are its ship's (ShipLayout).
 #[derive(Clone, Debug)]
 pub struct MatchRules {
     pub seats: i32,
@@ -18,21 +16,20 @@ pub struct MatchRules {
     pub humans: i32,
     /// A BotProfile under Data/bots/, by file name.
     pub bot_tier: String,
-    /// Seconds the sim stays frozen before the brawl starts.
+    /// Seconds frozen before the brawl starts.
     pub countdown: f64,
     pub rules: Option<Arc<BrawlRules>>,
     pub ship: Option<Arc<ShipLayout>>,
     pub sinking: Option<Arc<SinkScenario>>,
-    /// The scenario clock a fast match plays at: her paced clock that many times quicker, its limits too — the same sinking played sooner.
+    /// A fast match's sinking: her paced clock, limits too, this many times quicker.
     pub fast_clock: f64,
-    /// How bonuses come aboard, the match config's to check (MatchConfig.Problems); null for matches without bonuses.
+    /// Checked by MatchConfig.Problems; `None` for matches without bonuses.
     pub bonus_rules: Option<Arc<BonusRules>>,
-    /// The Data folder these were loaded from, which a match made of them reads the rest of its data in (MatchConfig.DataRoot): no number of the match's. The Godot game's data is its project's, wherever it is asked.
+    /// Where a match made of these reads the rest of its data (MatchConfig.DataRoot); no number.
     pub data_root: String,
 }
 
 impl Default for MatchRules {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         MatchRules {
             seats: 0,
@@ -50,18 +47,15 @@ impl Default for MatchRules {
 }
 
 impl MatchRules {
-    /// The default match, under the Data folder.
     pub const DEFAULT_PATH: &str = "match/default.json";
 
-    /// A match's rules from a file under the Data folder, each resource it names read anew
-    /// (docs/porting.md: two loads are two ships).
-    /// C# defaults: relative = DefaultPath.
+    /// Each resource it names read anew (docs/porting.md: two loads are two ships).
     pub fn load(data_root: &str, relative: &str) -> Result<MatchRules, DataError> {
         let value = DataFiles::new(data_root).file(relative)?;
         RulesLoaders::read_match_rules(&value, relative, data_root)
     }
 
-    /// The rules as these are, their own (C# `MemberwiseClone`: what they name is shared).
+    /// C#'s `MemberwiseClone`: what they name is shared.
     pub fn copy(&self) -> MatchRules {
         self.clone()
     }

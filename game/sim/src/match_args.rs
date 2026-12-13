@@ -1,6 +1,4 @@
-//! The arguments a headless match takes and the engine-free part of running one, for the tests
-//! and the game's headless runner. --seed, --seats, --ship, --scenario, --hit, --fast, --bonuses
-//! are the match choices; --stop=MM:SS (or --seconds) stops a run; --data, --fixtures are folders.
+//! A headless match's arguments and the engine-free part of running one.
 
 use crate::ai::bot_input_source::BotInputSource;
 use crate::ai::bot_profile::BotProfile;
@@ -12,18 +10,14 @@ use crate::match_sim::MatchSim;
 use crate::match_transcript::MatchTranscript;
 use std::sync::Arc;
 
-/// The arguments a headless match takes (C#'s `SinkingShip.Match.MatchArgs`).
 #[derive(Clone, Debug)]
 pub struct MatchArgs {
-    /// The match choices --ship, --seats, --seed, --fast, --bonuses, --scenario and --hit made.
     pub choices: MatchChoices,
-    /// Whether --fast or --fast=0 chose the pace, rather than leaving it to who plays.
+    /// Whether --fast chose the pace, rather than leaving it to who plays.
     pub pace_given: bool,
-    /// How much match time a headless run may take before it stops, unfinished (STOP=, --seconds).
+    /// Match time before a run stops unfinished (--stop, --seconds).
     pub seconds: f64,
-    /// The Data folder the match plays from (--data).
     pub data: String,
-    /// The arguments nothing here reads, each as it was given.
     pub unknown: Vec<String>,
 }
 
@@ -40,7 +34,7 @@ impl Default for MatchArgs {
 }
 
 impl MatchArgs {
-    /// The seconds a text says: mm:ss, h:mm:ss or plain seconds.
+    /// mm:ss, h:mm:ss or plain seconds.
     pub fn clock_seconds(text: &str) -> f64 {
         let mut seconds = 0.0;
         for part in text.split(':') {
@@ -80,7 +74,7 @@ impl MatchArgs {
         parsed
     }
 
-    /// A text's whole number as the Godot engine reads one: its digits, whatever stands between them, up to the first point, with its sign; 0 for none.
+    /// As Godot reads one: every digit up to the first point, whatever lies between; 0 for none.
     pub fn to_int(text: &str) -> i32 {
         let mut number: i64 = 0;
         let mut negative = false;
@@ -105,7 +99,7 @@ impl MatchArgs {
         (if negative { -number } else { number }) as i32
     }
 
-    /// A text's number, read as far as it is one; 0 for none.
+    /// Read as far as it is a number; 0 for none.
     pub fn to_float(text: &str) -> f64 {
         let mut number = String::new();
         let mut point = false;
@@ -121,20 +115,16 @@ impl MatchArgs {
             number.push(glyph);
         }
 
-        // .NET's NumberStyles.Float reads "5." and ".5" as Rust does, and refuses "", "-" and
-        // "." as Rust does.
+        // .NET's NumberStyles.Float takes "5." and ".5", and refuses "", "-" and ".", as Rust does.
         number.parse::<f64>().unwrap_or(0.0)
     }
 }
 
-/// The engine-free part of the headless match tool (C#'s `SinkingShip.Match.RunMatch`).
 pub struct RunMatch;
 
 impl RunMatch {
-    /// The seed a headless match plays when none is given.
     pub const DEFAULT_SEED: i64 = 1701;
 
-    /// The choices the arguments made, seeded DefaultSeed when they named no seed.
     pub fn choices(args: &MatchArgs) -> MatchChoices {
         let chosen = &args.choices;
         if !chosen.seed_text.is_empty() {
@@ -144,9 +134,7 @@ impl RunMatch {
         }
     }
 
-    /// The match the arguments make from their Data folder's default match, or none, with
-    /// every reason why in problems. (C# throws where the match data does not load; here
-    /// that is a problem too.)
+    /// None with every reason in problems; match data that fails to load is one (C# throws).
     pub fn chosen_config(args: &MatchArgs, problems: &mut Vec<String>) -> Option<Arc<MatchConfig>> {
         let mut chosen = Self::choices(args);
         let match_rules = match MatchRules::load(&args.data, MatchRules::DEFAULT_PATH) {
@@ -168,12 +156,10 @@ impl RunMatch {
         None
     }
 
-    /// A runner of a config's match, every seat a bot of its tier.
     pub fn bots_only(config: &Arc<MatchConfig>) -> MatchRunner {
         Self::bots_only_sim(MatchSim::create(config))
     }
 
-    /// A runner of a sim's match, every seat a bot of its config's tier.
     pub fn bots_only_sim(sim: MatchSim) -> MatchRunner {
         let config = Arc::clone(&sim.config);
         let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
@@ -183,9 +169,7 @@ impl RunMatch {
         MatchRunner::new(sim, sources)
     }
 
-    /// A runner's match stepped to its end or to maxTicks, as a transcript in the Godot game's
-    /// format; each tick's trace line (Traced) appended to trace when one is given, and
-    /// before_step called before every step.
+    /// In the Godot game's format.
     pub fn transcript(
         runner: &mut MatchRunner,
         max_ticks: i32,
@@ -211,7 +195,6 @@ impl RunMatch {
         told.text()
     }
 
-    /// A tick's trace line: the tick, the running digest's first sixteen digits, and every seat's frame.
     pub fn traced(runner: &MatchRunner) -> String {
         let mut line = String::new();
         line.push_str(&runner.tick().to_string());

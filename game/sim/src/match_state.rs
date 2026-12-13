@@ -1,6 +1,3 @@
-//! Everything about a match that changes as it is played. MatchSim mutates it; `to_dict` is
-//! the snapshot's state.
-
 use crate::bonus_state::BonusState;
 use crate::bonus_state::BONUS_FIELDS;
 use crate::faces::Up;
@@ -20,7 +17,6 @@ use crate::snapshot_field::SnapValue;
 use crate::snapshot_field::Snapshot;
 use std::sync::Arc;
 
-/// C# `MatchState.MatchPhase`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum MatchPhase {
     #[default]
@@ -30,10 +26,8 @@ pub enum MatchPhase {
 }
 
 impl MatchPhase {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 3;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<MatchPhase> {
         match value {
             0 => Some(MatchPhase::Countdown),
@@ -44,38 +38,33 @@ impl MatchPhase {
     }
 }
 
-/// Everything about a match that changes as it is played. MatchSim mutates it; ToDict() is the snapshot's state.
+/// Everything about a match that changes as it is played; `to_dict` is the snapshot's state.
 #[derive(Clone, Debug)]
 pub struct MatchState {
     /// The next tick to be stepped.
     pub tick: i32,
     pub phase: MatchPhase,
     pub match_seed: i64,
-    /// The match stream (spawn shuffle). Its state is part of the snapshot.
+    /// The spawn shuffle's stream; part of the snapshot.
     pub rng: SimRng,
-    /// Indexed by seat id, ascending.
     pub seats: Vec<PlayerState>,
-    /// The ship's loose cargo, indexed as ShipLayout.Props.
+    /// Indexed as ShipLayout.Props.
     pub props: Vec<PropState>,
-    /// The bonuses lying in the match — at spots, loose, afloat — in the order they came.
     pub bonuses: Vec<BonusState>,
-    /// The id the next bonus to come gets (BonusState.id): one more for each.
     pub bonus_ids: i32,
-    /// Per railing of the layout, the hits it has left; a span at 0 is broken.
+    /// Hits left per railing; 0 is broken.
     pub railing_hp: Vec<f64>,
-    /// Per piece of her (Pieces; the whole ship alone while she does not break), which of its axes the match stands on there as up (Faces.Up): whose faces are floors, and the frame the facing, look and move of every seat on it are in; -1 for a piece she has not broken into yet.
+    /// Per piece, its axis up (Faces.Up), the frame its seats are in; -1 not broken off yet.
     pub up: Vec<i32>,
-    /// The last stepped tick's events: hints for presentation, not state.
+    /// Hints for presentation, not state.
     pub events: Vec<SimEvent>,
-    /// BrokenRailings()'s last answer, and the hits it was worked out from: RailingHp is written in place by whoever hits a span, so the cache is kept by the hits it read.
+    /// Keyed by the hits read: RailingHp is written in place by whoever hits a span.
     broken: Vec<i32>,
     broken_from: Vec<f64>,
-    /// The railings' hits as the last snapshot handed them out, handed out again while unchanged: a
-    /// liner has over a thousand railings and a snapshot is made every tick. Never edited.
+    /// Shared while unchanged: a liner has over a thousand railings, snapshotted every tick.
     hp_shown: Option<Arc<Vec<f64>>>,
 }
 
-/// What ToDict() carries, one row per key in its order (SnapshotField).
 static MATCH_FIELDS: [Row; 12] = [
     Row::new("v", Kind::Int).undigested("the snapshot format's version, not match state"),
     Row::new("tick", Kind::Int),
@@ -100,7 +89,7 @@ impl Default for MatchState {
 }
 
 impl MatchState {
-    /// C#'s `new MatchState()`: its rng a stand-in until the match sets its own (C#: null).
+    /// The rng a stand-in until the match sets its own (C#: null).
     pub fn new() -> Self {
         MatchState {
             tick: 0,
@@ -120,13 +109,10 @@ impl MatchState {
         }
     }
 
-    /// What ToDict() carries, one row per key in its order (SnapshotField).
-    /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
     pub fn fields() -> &'static [snapshot_field::Row] {
         &MATCH_FIELDS
     }
 
-    /// A fresh id for a bonus coming now (BonusState.id).
     pub fn next_bonus_id(&mut self) -> i32 {
         self.bonus_ids += 1;
         self.bonus_ids - 1
@@ -143,9 +129,7 @@ impl MatchState {
         count
     }
 
-    /// The winner once the match is won or over (MatchVerdict.place, ADR 0107): the one seat
-    /// placed first alone, out or not; -1 while playing, for a top place shared, and when the one
-    /// seat of a match of one went out.
+    /// -1 while playing, for a shared first place, or a match of one gone out (ADR 0107).
     pub fn winner(&self) -> i32 {
         let mut first = -1;
         for player in &self.seats {
@@ -166,17 +150,16 @@ impl MatchState {
         }
     }
 
-    /// Whether the match has its result: won, or over (ADR 0107). Play may go on after it.
+    /// Play may go on after it (ADR 0107).
     pub fn decided(&self) -> bool {
         self.phase == MatchPhase::Ended || self.winner() != -1
     }
 
-    /// The frame the seat of an entry — a seat of a snapshot — stands in: its piece's (Faces.Up).
     pub fn up_of(snapshot: &Snapshot, entry: &Snapshot) -> i32 {
         field(snapshot, "up").as_ints()[field(entry, "piece").as_i32() as usize]
     }
 
-    /// The entry of a seat among seats — a snapshot's, listed by id and maybe only some of them — or none: null, where the Godot game hands back an empty dictionary.
+    /// None where the Godot game hands back an empty dictionary.
     pub fn entry_of(seats: &[Arc<Snapshot>], seat: i32) -> Option<Arc<Snapshot>> {
         seats
             .iter()
@@ -184,7 +167,7 @@ impl MatchState {
             .cloned()
     }
 
-    /// The railings, by index, that the match has broken: worked out again only when RailingHp has changed since. Shared with every caller, so read it, never edit it.
+    /// Worked out again only when RailingHp has changed since.
     pub fn broken_railings(&mut self) -> Vec<i32> {
         if !Self::same(&self.railing_hp, &self.broken_from) {
             self.broken = Self::broken_in(&self.railing_hp);
@@ -194,7 +177,7 @@ impl MatchState {
         self.broken.clone()
     }
 
-    /// Whether two lists of hits are the same, number for number, as Godot compares packed arrays.
+    /// As Godot compares packed arrays.
     fn same(a: &[f64], b: &[f64]) -> bool {
         if a.len() != b.len() {
             return false;
@@ -203,7 +186,6 @@ impl MatchState {
         a.iter().zip(b).all(|(x, y)| x == y)
     }
 
-    /// The railings' hits for a snapshot: the last one's while none has changed to the bit (_hpShown).
     fn hp_shown(&mut self) -> Arc<Vec<f64>> {
         let stale = match &self.hp_shown {
             None => true,
@@ -216,7 +198,6 @@ impl MatchState {
         self.hp_shown.clone().expect("shown")
     }
 
-    /// Whether two lists of hits are the same bit for bit: what a snapshot shares.
     fn same_bits(a: &[f64], b: &[f64]) -> bool {
         if a.len() != b.len() {
             return false;
@@ -225,7 +206,6 @@ impl MatchState {
         a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
     }
 
-    /// The railings, by index, broken in hp — a snapshot's "railing_hp".
     pub fn broken_in(hp: &[f64]) -> Vec<i32> {
         let mut broken = Vec::new();
         for (index, hits) in hp.iter().enumerate() {
@@ -237,8 +217,6 @@ impl MatchState {
         broken
     }
 
-    /// The snapshot's state. Each list is made as long as it will be at once: a liner's crates are
-    /// hundreds, and a snapshot is made every tick.
     pub fn to_dict(&mut self, version: i32) -> Snapshot {
         let seat_entries: Vec<Arc<Snapshot>> = self
             .seats
@@ -280,8 +258,7 @@ impl MatchState {
         snapshot
     }
 
-    /// The state a snapshot holds again, without the last tick's events (a report, not state). The
-    /// crates of `kept` the snapshot has as they stand are its own again; those made anew go in `made`.
+    /// Crates of `kept` still as they stand are reused; those made anew go in `made`.
     pub fn from_dict(
         snapshot: &Snapshot,
         kept: Option<&[PropState]>,

@@ -1,6 +1,4 @@
-//! The pieces a room's floor falls into for a body: a room is one zone only while a body could
-//! walk its floor from any of its ways to any other (a boiler block across a stokehold cuts it in
-//! two). Asked of Surfaces once, as the graph is built, before any crate or railing moves.
+//! A room is one zone only while a body can walk between all its ways (a boiler block splits it).
 
 use crate::ai::bot_floor_way::BotFloorWay;
 use crate::ai::walk_graph;
@@ -17,17 +15,18 @@ use indexmap::IndexMap;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// A room's grid: the side of its squares, its origin and width and depth in squares, and per square its piece — its zone, once the room is split — or -1.
 #[derive(Clone, Debug)]
 struct Grid {
     pub side: f64,
     pub origin: Vec2,
+    /// Width and depth in squares.
     pub width: i32,
     pub depth: i32,
+    /// Per square its piece (its zone, once the room is split), or -1.
     pub pieces: Vec<i32>,
 }
 
-/// A way into a room: a point and the way in from it, none (zero) off a flight's end.
+/// `inward` is zero off a flight's end.
 #[derive(Clone, Debug)]
 struct Way {
     pub from: Vec2,
@@ -40,9 +39,7 @@ impl Way {
     }
 }
 
-/// Each room's pieces: BotFloorWay's squares a snug body stands on, touching eight ways, never
-/// across a corner. The piece its first way lands in keeps the room's index; each other piece a
-/// way lands in is a zone after the rooms. Split over Cell, a room is read again over Fine.
+/// Squares a snug body stands on, eight-connected, never across a corner; first way keeps the room.
 pub struct WalkPieces {
     layout: Arc<ShipLayout>,
     surfaces: Shared<Surfaces>,
@@ -51,28 +48,24 @@ pub struct WalkPieces {
     lead: f64,
     /// The first zone after the rooms: the pieces' zones are numbered from it.
     first: i32,
-    /// Per piece zone, from _first on, the room it is a piece of.
+    /// Per piece zone from `first` on, the room it is a piece of.
     rooms: Arc<Vec<i32>>,
-    /// Per room split, its grid, in the rooms' order.
     grid_of: Arc<BTreeMap<i32, Grid>>,
 }
 
 impl WalkPieces {
-    /// The side of a square a room's floor is first read over: BotFloorWay's.
     pub const CELL: f64 = BotFloorWay::CELL;
 
-    /// The side of a square a room the first read splits is read over again.
+    /// A room the CELL read splits is read again over this.
     pub const FINE: f64 = BotFloorWay::CELL * 0.5;
 
-    /// How far from a point its piece is looked for, when no body could stand at it: a body against a wall stands nearer it than a square's middle a body could stand on.
+    /// A body against a wall stands nearer it than any square's middle a body could stand on.
     pub const REACH: f64 = 0.75;
 
-    /// What a square a body stands on stands on (Stands): a floor, or a stair's end.
     pub const ON_FLOOR: i32 = 1;
 
     pub const ON_STAIR: i32 = 2;
 
-    /// The pieces of every room of a layout whose ways land in more than one.
     pub fn new(
         layout: Arc<ShipLayout>,
         surfaces: Shared<Surfaces>,
@@ -107,8 +100,7 @@ impl WalkPieces {
                 continue;
             }
 
-            // The piece of the first way keeps the room; each other piece a way lands in is a
-            // zone of its own, in the order its first way comes; the rest are the room's.
+            // The first way's piece keeps the room; other landed pieces get zones; the rest are the room's.
             let mut zone_of: IndexMap<i32, i32> = IndexMap::new();
             for &piece in &landed {
                 if zone_of.is_empty() {
@@ -133,7 +125,7 @@ impl WalkPieces {
         pieces
     }
 
-    /// The same pieces, read over another Surfaces of the same layout and never honoured, as they were read over this one's — glued as this one was (WalkGraph::built_like).
+    /// The same pieces, glued alike, over another Surfaces of the layout (WalkGraph::built_like).
     pub fn over(&self, surfaces: Shared<Surfaces>) -> Self {
         WalkPieces {
             layout: Arc::clone(&self.layout),
@@ -152,7 +144,6 @@ impl WalkPieces {
         self.rooms.len() as i32
     }
 
-    /// The room a zone is a piece of: itself for a room's own index.
     pub fn room_of(&self, zone: i32) -> i32 {
         if zone < self.first {
             return zone;
@@ -161,7 +152,7 @@ impl WalkPieces {
         self.rooms[(zone - self.first) as usize]
     }
 
-    /// The zone of the piece of a room a body at a point (x/z) stands in: the room's own where it is not split, or no square near the point is one a body stands on.
+    /// The room's own where it is not split, or no square near the point is one a body stands on.
     pub fn zone(&self, room: i32, point: Vec2) -> i32 {
         let Some(grid) = self.grid_of.get(&room) else {
             return room;
@@ -175,9 +166,7 @@ impl WalkPieces {
         }
     }
 
-    /// The zone of the piece a body walking in from a point on a room's edge first stands in
-    /// (WalkedIn), else is pushed aside onto (WalkedBeside): the room's own where it is not split;
-    /// -1 where it is and the body stands in none.
+    /// The room's own where it is not split; -1 where it is and the body stands in no piece.
     pub fn zone_in(&self, room: i32, from: Vec2, inward: Vec2) -> i32 {
         let Some(grid) = self.grid_of.get(&room) else {
             return room;
@@ -191,9 +180,7 @@ impl WalkPieces {
         }
     }
 
-    /// Puts back into its room's own zone each piece of a split room that no route from start
-    /// reaches, moving its portals' and ramps' ends there: a sealed pocket is the layout's to open
-    /// (NoSealedRoom). True when any piece was put back.
+    /// Pieces no route from start reaches go back to the room: a sealed pocket is the layout's to open.
     pub fn glue(
         &mut self,
         portals: &mut [walk_graph::Portal],
@@ -204,11 +191,7 @@ impl WalkPieces {
         let mut glued = false;
         loop {
             let reached = Self::reached(portals, start, zone_count);
-
-            // Per piece put back, the room it goes back into.
             let mut back: IndexMap<i32, i32> = IndexMap::new();
-
-            // Per room still split, the pieces of it still apart from its own zone.
             let mut whole_rooms = Vec::new();
             let mut whole_pieces = Vec::new();
             for (&room, grid) in self.grid_of.iter() {
@@ -268,7 +251,6 @@ impl WalkPieces {
         }
     }
 
-    /// Per zone of zoneCount, 1 where a route from start along the portals reaches it.
     fn reached(portals: &[walk_graph::Portal], start: i32, zone_count: i32) -> Vec<u8> {
         let mut out_of: Vec<Vec<i32>> = vec![Vec::new(); zone_count as usize];
         for portal in portals {
@@ -290,9 +272,7 @@ impl WalkPieces {
         reached
     }
 
-    /// The pieces of a room over squares of a side, on BotFloorWay's grid: per square its piece,
-    /// -1 where no body stands. A piece wholly on a stair is none: a body on a stair is in the zone
-    /// of the end it is nearer (WalkGraph.ZoneAt).
+    /// A piece wholly on a stair is none: a body there is in its nearer end's zone (WalkGraph.ZoneAt).
     fn read(&self, room: i32, side: f64) -> Grid {
         let data = &self.layout.rooms[room as usize];
         let area = data.area;
@@ -368,7 +348,7 @@ impl WalkPieces {
         }
     }
 
-    /// The pieces the ways land in over a grid, each once, in the order of the first way to land in it: through a doorway, where a body walking in from its middle first stands (WalkedIn); off a flight's end, the piece at the point a body's width on past it, or the nearest within Reach (PieceAt).
+    /// Each once, in the order of the first way to land in it.
     fn landings(&self, grid: &Grid, ways: &[Way]) -> Vec<i32> {
         let mut landed = Vec::new();
         for way in ways {
@@ -386,9 +366,7 @@ impl WalkPieces {
         landed
     }
 
-    /// The piece a body walking in from a point first stands in, read every half square along its
-    /// middle up to a body's width in; -1 for none. Not the nearest piece a body's width in, which
-    /// can lie past a wall (Titanic's grand staircase, C deck: a partition 0.72 m in from a door).
+    /// Not the nearest piece, which can lie past a wall (Titanic's C deck: a partition 0.72 m in).
     fn walked_in(&self, grid: &Grid, from: Vec2, inward: Vec2) -> i32 {
         let side = grid.side;
         let step = side * 0.5;
@@ -410,9 +388,7 @@ impl WalkPieces {
         -1
     }
 
-    /// The piece of the nearest square within a body's radius of a walk in from a point, nearest
-    /// the doorway first, up to a body's width in: where a body on no square is pushed. -1 for
-    /// none. Every square stands a radius clear of walls, so none this near is past one.
+    /// Where a body on no square is pushed; squares stand a radius clear of walls, so none is past one.
     fn walked_beside(&self, grid: &Grid, from: Vec2, inward: Vec2) -> i32 {
         let step = grid.side * 0.5;
         let mut along = step * 0.5;
@@ -428,8 +404,6 @@ impl WalkPieces {
         -1
     }
 
-    /// The piece of a grid at a point, or the nearest one within so far of it; -1 where none is.
-    /// C# defaults: within = Reach.
     fn piece_at(grid: &Grid, point: Vec2, within: f64) -> i32 {
         let side = grid.side;
         let origin = grid.origin;
@@ -463,7 +437,7 @@ impl WalkPieces {
         best
     }
 
-    /// The ways into a room, each a point and the way in from it: the middle of each doorway a body fits, in through it; and a body's width on past each end of a flight that lands on its floor in it, with none (zero).
+    /// Each doorway a body fits, from its middle; and each flight end landing on its floor.
     fn ways(&self, room: i32, ends: &[Vec3]) -> Vec<Way> {
         let mut ways = Vec::new();
         let data = &self.layout.rooms[room as usize];
@@ -490,7 +464,7 @@ impl WalkPieces {
         ways
     }
 
-    /// Where a body stands stepping off each end of each flight, a body's width on past it.
+    /// A body's width on past each end of each flight.
     fn flight_ends(&self) -> Vec<Vec3> {
         let mut ends = Vec::new();
         for ramp in &self.layout.ramps {
@@ -505,7 +479,6 @@ impl WalkPieces {
         ends
     }
 
-    /// Per square of the grid from an origin, so many squares wide and deep, each side across, where its middle lies in an area and a body could stand with its feet there at a height, what it stands on (Stands), else 0.
     fn stands_grid(
         &self,
         origin: Vec2,
@@ -531,9 +504,7 @@ impl WalkPieces {
         stands
     }
 
-    /// What a body with its feet at a point would stand on: OnFloor within a step of its height,
-    /// OnStair on a stair's end; 0 on neither or where held back (BotFloorWay.Stands), on a stair
-    /// by the floor's railings along its sides by its head too (Surfaces.RailContacts).
+    /// 0 where held back (BotFloorWay.Stands), on a stair by its railings too (Surfaces.RailContacts).
     fn stands(&self, surfaces: &Surfaces, point: Vec3) -> i32 {
         let rules = &self.rules;
         let surface = surfaces.under(point, rules.step_height, Surfaces::NONE);

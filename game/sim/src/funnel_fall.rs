@@ -1,6 +1,4 @@
-//! One funnel's fall as a match plays it: the physics lets it go (SinkTimeline's FunnelFalling)
-//! and the schedule places its creak, fall and landing on the match's ticks. It lands across a
-//! strip as long as it stood tall; match data, never in a snapshot. Ship-local metres.
+//! Lands across a strip as long as it stood tall; match data, never in a snapshot. Ship metres.
 
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
@@ -10,21 +8,19 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// One funnel's fall on the match's ticks: its creak from its warning, its fall from when its
-/// stays let go, landing a fall's time later across a strip as long as it stood tall.
 #[derive(Clone, Debug)]
 pub struct FunnelFall {
     pub fitting: ShipFitting,
-    /// The way it falls, in her deck's plane, x then z: a unit.
+    /// A unit in her deck's plane, x then z.
     pub along: Vec2,
-    /// The ticks its creak begins, its fall begins and it lands.
+    /// Its creak begins.
     pub warned_at: i32,
     pub falls_at: i32,
     pub lands_at: i32,
 }
 
 impl FunnelFall {
-    /// How far apart, in metres, the strip is sampled along it as Surfaces is asked what lies under it: under the narrowest railing's reach.
+    /// Metres between samples of the strip: under the narrowest railing's reach.
     pub const SAMPLE: f64 = 0.1;
 
     pub fn new(
@@ -43,7 +39,7 @@ impl FunnelFall {
         }
     }
 
-    /// How far it has fallen at a tick — fractional, as a view reads between ticks — 0 standing, 1 landed.
+    /// 0 standing, 1 landed; the tick fractional, as a view reads between ticks.
     pub fn fallen(&self, tick: f64) -> f64 {
         if tick <= self.falls_at as f64 {
             return 0.0;
@@ -60,7 +56,7 @@ impl FunnelFall {
         )
     }
 
-    /// Whether a body of a radius, its feet at a point, stands in the strip it lands across: its circle over the strip, its feet within the funnel's reach under its foot — from the deck it stands on down to as far below as it stands tall.
+    /// Feet within its reach: from the deck it stands on down as far as it stands tall.
     pub fn covers(&self, feet: Vec3, radius: f64) -> bool {
         let base = self.fitting.base;
         if feet.y > base.y + self.fitting.radius || feet.y < base.y - self.fitting.height {
@@ -75,7 +71,7 @@ impl FunnelFall {
             && aside <= self.fitting.radius + radius
     }
 
-    /// The platforms of a layout it crushes as it lands, each once: those of the fitting's crushes that are, as the surfaces answer, the highest surface under its strip somewhere along it, from as high as its top stands.
+    /// Its crushes that are the highest surface under its strip somewhere, each once.
     pub fn lands_on(&self, layout: &Arc<ShipLayout>, surfaces: &mut Surfaces) -> Vec<String> {
         let mut crushed: Vec<String> = Vec::new();
         if self.fitting.crushes.is_empty() {
@@ -102,7 +98,7 @@ impl FunnelFall {
         crushed
     }
 
-    /// The railings it breaks as it lands, in ascending order: each whose span, standing so high on its deck within the funnel's reach under its foot, the strip crosses coming from its foot, as the surfaces meet a falling body's circle.
+    /// Ascending; each railing within its reach the strip crosses from its foot, as a body's circle.
     pub fn crosses(&self, surfaces: &mut Surfaces, railing_height: f64) -> Vec<i32> {
         let mut broken: Vec<i32> = Vec::new();
         let base = self.fitting.base;

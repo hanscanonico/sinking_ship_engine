@@ -1,5 +1,4 @@
-//! Every kind of prop there is, by name, each loaded the first time it is asked for. An object
-//! handed to a ship's props as she loads, as the sim keeps no static state.
+//! Handed to a ship's props as she loads, as the sim keeps no static state.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
@@ -9,27 +8,23 @@ use indexmap::IndexMap;
 use std::path::Path;
 use std::sync::Arc;
 
-/// Every kind of prop there is (PropKind), by name: the files under Data/props.
+/// The files under Data/props, by name.
 #[derive(Clone, Debug)]
 pub struct PropKinds {
     data_root: String,
-    /// Every kind of the folder by its name, read when the kinds are made: the C# reads each
-    /// on first asking, a cache a bot's thread could not share (docs/sim-architecture.md).
+    /// All read up front: C#'s read on first asking is a cache a bot's thread could not share.
     loaded: IndexMap<String, Arc<PropKind>>,
 }
 
 impl PropKinds {
-    /// Where the Godot game keeps them: what a prop's problem names.
+    /// What a prop's problem names.
     pub const GODOT_DIRECTORY: &str = "res://data/props";
 
-    /// The kinds of the Data folder at a path, every one of them read now: a panic on a file
-    /// that is not a kind (the data's tests hold every file to its loader; `load` answers the
-    /// refusal instead).
+    /// Panics on a file that is not a kind; `load` answers the refusal instead.
     pub fn new(data_root: &str) -> Self {
         PropKinds::load(data_root).unwrap_or_else(|error| panic!("{error}"))
     }
 
-    /// The kinds of the Data folder at a path, or why one of its files is not a kind.
     pub fn load(data_root: &str) -> Result<Self, DataError> {
         let files = DataFiles::new(data_root);
         let mut loaded = IndexMap::new();
@@ -46,12 +41,11 @@ impl PropKinds {
         })
     }
 
-    /// The kind of a name, or `None` where the folder has no file of it.
     pub fn named(&self, kind_name: &str) -> Option<Arc<PropKind>> {
         self.loaded.get(kind_name).cloned()
     }
 
-    /// Every kind's name, by its file's, in the order of their characters' numbers.
+    /// In ordinal order.
     pub fn names(&self) -> Vec<String> {
         Self::names_in(&self.data_root)
     }
@@ -61,8 +55,7 @@ impl PropKinds {
     }
 }
 
-/// The names, without their ending, of a folder's `.json` files, by their characters'
-/// numbers (C#'s `StringComparer.Ordinal`); none where there is no such folder.
+/// Sorted as C#'s `StringComparer.Ordinal`; none where there is no such folder.
 pub(crate) fn json_names(directory: &Path) -> Vec<String> {
     let mut found = Vec::new();
     if let Ok(entries) = std::fs::read_dir(directory) {

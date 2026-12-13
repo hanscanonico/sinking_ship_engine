@@ -1,12 +1,9 @@
-//! Godot's String.hash() (`GodotHash.cs`): the 32-bit hash the Godot game seeds its
-//! streams with, kept so the same match seed deals the same match here.
+//! Godot's String.hash() (`GodotHash.cs`), so the same match seed deals the same match here.
 
-/// Godot's string hash (C# `GodotHash`).
 pub struct GodotHash;
 
 impl GodotHash {
-    /// djb2 over the text's code points (C# walks UTF-16 and joins each surrogate pair into
-    /// its code point, which is what a Rust `char` already is).
+    /// djb2 over code points: C# joins UTF-16 surrogate pairs, which a Rust `char` already is.
     pub fn of(text: &str) -> u32 {
         let mut hash = 5381u32;
         for point in text.chars() {

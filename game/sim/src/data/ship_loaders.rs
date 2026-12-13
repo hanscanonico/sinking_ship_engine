@@ -1,5 +1,4 @@
-//! Reads the parts of a ship's layout from their exported JSON: one function a class, reading
-//! every field the class has in the Godot game and refusing any other (DataReader).
+//! A ship layout's classes from JSON: every field the Godot class has, and no other.
 
 use std::sync::Arc;
 
@@ -19,7 +18,6 @@ use crate::ship_railing::ShipRailing;
 use crate::ship_ramp::{RampAxis, ShipRamp};
 use crate::ship_room::ShipRoom;
 
-/// The ship's loaders (C# `ShipLoaders`).
 pub struct ShipLoaders;
 
 impl ShipLoaders {
@@ -108,8 +106,7 @@ impl ShipLoaders {
         Ok(spot)
     }
 
-    /// A ship's layout, whole: every part of her, her rooms, her props (each handed `kinds` when
-    /// given) and her structure, `None` on a ship the physics does not float.
+    /// Her structure is `None` on a ship the physics does not float.
     pub fn read_ship_layout(
         value: &JsonValue,
         where_: &str,

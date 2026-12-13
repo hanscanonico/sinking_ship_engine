@@ -1,14 +1,10 @@
-//! Every dry zone reachable from one place and the cheapest way to each. Lazy: a Dijkstra settles
-//! zones only until the one asked for, ties to the lower zone, so an answer is the same whenever
-//! it is asked. Searching again (Reset) keeps the arrays: on a liner they are thousands long.
+//! A lazy Dijkstra, ties to the lower zone, so an answer is the same whenever it is asked.
 
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The graph a search walks, laid out flat (the arrays C#'s `WalkSearch.Walk` is handed): per
-/// zone its portals out and its pace, per portal where it leads, is entered and left, and its
-/// length. Built once with the graph, never changed after.
+/// The arrays C#'s `WalkSearch.Walk` is handed: per zone and per portal; never changed.
 #[derive(Clone, Debug, Default)]
 pub struct WalkWays {
     pub out: Vec<Vec<i32>>,
@@ -19,30 +15,23 @@ pub struct WalkWays {
     pub pace: Vec<f64>,
 }
 
-/// What one WalkGraph search finds, for RouteIn and HighestIn to read as often as they like. It
-/// shares the graph's WalkWays and blocked portals by Arc, without copying, so it stays `Send`.
+/// Shares the graph's ways and closed portals by Arc, without copying, so it stays `Send`.
 #[derive(Clone, Debug)]
 pub struct WalkSearch {
-    /// Per zone, the distance walked to reach it, or INF; final once the zone is settled.
+    /// INF where unreached; final once the zone is settled.
     cost: Vec<f64>,
-    /// Per zone, the portal it was reached through, or None where the search started.
     came_by: Vec<i32>,
-    /// Per zone, the zone that portal was entered from, or None.
     came_from: Vec<i32>,
     arrived: Vec<Vec3>,
-    /// Per zone, 1 once settled.
     done: Vec<u8>,
-    /// The zones still to settle, a binary heap of (cost, zone): cheapest first, ties to the lower zone.
+    /// A binary heap of (cost, zone): cheapest first, ties to the lower zone.
     heap_costs: Vec<f64>,
     heap_zones: Vec<i32>,
-    /// The zones the search starts from; per zone, 1 where it reaches, once asked (Reached), and the zones its walk over the open portals has still to go on from.
     seeds: Vec<i32>,
     reach: Vec<u8>,
     asked: bool,
     queue: Vec<i32>,
-    /// Per portal, 1 where this search may not go through it.
     closed: Arc<Vec<u8>>,
-    /// Per zone its portals out and its pace; per portal where it leads, is entered and left, its length.
     ways: Arc<WalkWays>,
 }
 
@@ -55,8 +44,6 @@ impl Default for WalkSearch {
 impl WalkSearch {
     pub const NONE: i32 = -1;
 
-    /// A search over so many zones with nothing reached: one standing on nothing, until Walk() and Reach() give it where it starts.
-    /// C# defaults: zones = 0.
     pub fn new(zones: i32) -> Self {
         let zones = zones as usize;
         WalkSearch {
@@ -76,8 +63,7 @@ impl WalkSearch {
         }
     }
 
-    /// Starts it again over so many zones with nothing reached, keeping its arrays where they are
-    /// the size, until Walk() and Reach() say where it starts. Only for a search nobody reads.
+    /// Keeps the arrays, thousands long on a liner; only for a search nobody reads.
     pub fn reset(&mut self, zones: i32) {
         let zones = zones as usize;
         if self.cost.len() != zones {
@@ -100,14 +86,12 @@ impl WalkSearch {
         self.asked = false;
     }
 
-    /// Gives it the graph it walks: per zone its portals out and its pace, per portal where it leads, is entered and left, its length (`ways`), and whether it is closed.
     pub fn walk(&mut self, ways: &Arc<WalkWays>, closed: &Arc<Vec<u8>>) {
         self.ways = Arc::clone(ways);
         self.closed = Arc::clone(closed);
     }
 
-    /// Starts it in a zone, a cost walked to a point — through a portal or None — unless it starts there cheaper already.
-    /// C# defaults: portal = None.
+    /// Unless it starts there cheaper already.
     pub fn reach(&mut self, zone: i32, cost: f64, at: Vec3, portal: i32) {
         let index = zone as usize;
         if cost >= self.cost[index] {
@@ -121,17 +105,15 @@ impl WalkSearch {
         self.push(cost, zone);
     }
 
-    /// Whether it stands on nothing: it reaches no zone.
     pub fn is_empty(&self) -> bool {
         self.cost.is_empty()
     }
 
-    /// Whether it reaches a zone.
     pub fn reaches(&mut self, zone: i32) -> bool {
         zone >= 0 && (zone as usize) < self.cost.len() && self.reached()[zone as usize] == 1
     }
 
-    /// Per zone, 1 where it reaches: every zone a portal not closed leads on to from where it starts — those a search run to its end gives a cost. Its own array, until it is Reset.
+    /// Those a search run to its end gives a cost, found without settling.
     pub fn reached(&mut self) -> &[u8] {
         if self.asked {
             return &self.reach;
@@ -171,8 +153,7 @@ impl WalkSearch {
         &self.reach
     }
 
-    /// The distance walked to a zone — INF where it does not reach it, or where that is more than within: its settling stops there.
-    /// C# defaults: within = double.PositiveInfinity.
+    /// INF past `within`, where its settling stops.
     pub fn cost_to(&mut self, zone: i32, within: f64) -> f64 {
         if !self.reaches(zone) {
             return f64::INFINITY;
@@ -187,20 +168,17 @@ impl WalkSearch {
         }
     }
 
-    /// Per zone, the distance walked to it, or INF: every zone settled.
     pub fn costs(&mut self) -> &[f64] {
         self.settle(Self::NONE, f64::INFINITY);
         &self.cost
     }
 
-    /// The portals, by index, of the cheapest way to a zone, in order; empty where it does not reach it or starts there.
     pub fn way_to(&mut self, zone: i32) -> Vec<i32> {
         let mut legs = Vec::new();
         self.way_into(zone, &mut legs);
         legs
     }
 
-    /// WayTo() into a list of the caller's, emptied first.
     pub fn way_into(&mut self, zone: i32, legs: &mut Vec<i32>) {
         legs.clear();
         if self.cost_to(zone, f64::INFINITY) == f64::INFINITY {
@@ -219,9 +197,7 @@ impl WalkSearch {
         legs.reverse();
     }
 
-    /// How far apart two points are as Godot's 32-bit vectors measure it, each step rounded to f32.
-    /// Ties between ways come down to a float's last digit: in doubles, 21 of 2,700 seeded routes
-    /// took the other of two such ways (WalkGraphGoldenTests).
+    /// In f32 as Godot measures: in doubles 21 of 2,700 routes took the other tied way.
     pub fn apart(a: Vec3, b: Vec3) -> f64 {
         let single = SimMath::round_to_single;
         let x = single(single(b.x) - single(a.x));
@@ -252,7 +228,7 @@ impl WalkSearch {
         self.heap_zones[up] = zone;
     }
 
-    /// Settles zones, cheapest first, until a goal is — every zone for None — or the cheapest left costs more than within.
+    /// Until `goal` is settled (every zone for NONE) or the cheapest left costs more than `within`.
     fn settle(&mut self, goal: i32, within: f64) {
         let ways = Arc::clone(&self.ways);
         let closed = Arc::clone(&self.closed);
@@ -339,8 +315,7 @@ mod tests {
     use crate::vec3::Vec3;
     use std::sync::Arc;
 
-    /// Four zones in a row along x, a metre apart, each joined to the next both ways by a
-    /// doorway at the half metre between them; and a long way round from 0 straight to 3.
+    /// Four zones a metre apart, doorways between, and a long way round from 0 straight to 3.
     fn row() -> Arc<WalkWays> {
         let mut ways = WalkWays {
             out: vec![Vec::new(); 4],

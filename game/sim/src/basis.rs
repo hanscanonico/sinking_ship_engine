@@ -1,5 +1,4 @@
-//! A turn of space (Godot's Basis): three rows, a value (`Basis.cs`). Times a vector, each
-//! row's dot with it.
+//! Godot's Basis by its three rows (`Basis.cs`): times a vector, each row's dot with it.
 
 use std::fmt;
 use std::ops::Mul;
@@ -8,7 +7,6 @@ use crate::quat::Quat;
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 
-/// A turn of space by its rows (C# `Basis`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Basis {
     pub row0: Vec3,
@@ -29,7 +27,7 @@ impl Basis {
         Basis { row0, row1, row2 }
     }
 
-    /// The turn by an angle in radians about an axis of length one.
+    /// Radians, about a unit axis.
     pub fn from_axis_angle(axis: Vec3, angle: f64) -> Basis {
         let axis_sq = Vec3::new(axis.x * axis.x, axis.y * axis.y, axis.z * axis.z);
         let cosine = SimMath::cos(angle);
@@ -62,7 +60,7 @@ impl Basis {
         )
     }
 
-    /// The turn a quaternion is (Godot's Basis(Quaternion)).
+    /// Godot's Basis(Quaternion).
     pub fn from_quat(q: Quat) -> Basis {
         let d = (q.x * q.x) + (q.y * q.y) + (q.z * q.z) + (q.w * q.w);
         let s = 2.0 / d;
@@ -85,22 +83,20 @@ impl Basis {
         )
     }
 
-    /// Its first column: where it takes x (Godot's basis.x).
+    /// A column, where it takes x, as Godot's basis.x.
     pub fn x(&self) -> Vec3 {
         Vec3::new(self.row0.x, self.row1.x, self.row2.x)
     }
 
-    /// Its second column: where it takes y (Godot's basis.y).
     pub fn y(&self) -> Vec3 {
         Vec3::new(self.row0.y, self.row1.y, self.row2.y)
     }
 
-    /// Its third column: where it takes z (Godot's basis.z).
     pub fn z(&self) -> Vec3 {
         Vec3::new(self.row0.z, self.row1.z, self.row2.z)
     }
 
-    /// Godot's inverse: by its cofactors, whatever it is.
+    /// Godot's, by cofactors, whatever it is.
     pub fn inverse(&self) -> Basis {
         let co0 = self.cofactor(1, 1, 2, 2);
         let co1 = self.cofactor(1, 2, 2, 0);
@@ -139,7 +135,7 @@ impl Basis {
             - (self.row(row1)[col2] * self.row(row2)[col1])
     }
 
-    /// Rows for columns: the turn back, for a basis that only turns.
+    /// The turn back, for a basis that only turns.
     pub fn transposed(&self) -> Basis {
         Basis::new(
             Vec3::new(self.row0.x, self.row1.x, self.row2.x),
@@ -161,7 +157,7 @@ impl Mul<Vec3> for Basis {
     }
 }
 
-/// One turn after another: the second, then the first.
+/// The second, then the first.
 impl Mul<Basis> for Basis {
     type Output = Basis;
 
@@ -189,7 +185,7 @@ mod tests {
     use crate::sim_math::SimMath;
     use crate::vec3::Vec3;
 
-    /// Godot's vectors hold 32-bit floats, so what passed through one is held to a float's precision.
+    /// Godot's vectors hold 32-bit floats.
     const FLOAT: f64 = 2e-6;
 
     fn near(found: Vec3, expected: Vec3) {

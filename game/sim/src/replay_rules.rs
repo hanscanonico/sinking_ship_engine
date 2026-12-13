@@ -1,24 +1,19 @@
-//! How a replay is played back (data/match/replay.json). No match reads these, so a match's
-//! data hash leaves them out: a replay stays playable whatever they become.
+//! No match reads these, so the data hash leaves them out: a replay outlives any change to them.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
 use crate::data::rules_loaders::RulesLoaders;
 
-/// How a replay is played back (data/match/replay.json). No match reads these, so a match's
-/// data hash leaves them out: a replay stays playable whatever they become.
 #[derive(Clone, Debug)]
 pub struct ReplayRules {
-    /// Ticks between the snapshots a timeline keeps to seek from (ReplayTimeline). Fewer ticks seek faster and keep more: a snapshot every 60 ticks of an 8-seat match is about a kilobyte a second of match.
+    /// Fewer seek faster and keep more: every 60 ticks of 8 seats is about 1 KB a match second.
     pub keyframe_every: i32,
-    /// How many saved replays are kept: the newest so many, the rest pruned as one is saved (ReplayRecorder).
     pub keep_newest: i32,
-    /// The speeds a replay is watched at, slowest first, as multiples of match time (ReplayClock); the viewer starts at 1×.
+    /// Slowest first, as multiples of match time; the viewer starts at 1×.
     pub speeds: Vec<f64>,
 }
 
 impl Default for ReplayRules {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ReplayRules {
             keyframe_every: 60,
@@ -29,10 +24,8 @@ impl Default for ReplayRules {
 }
 
 impl ReplayRules {
-    /// The replay rules, under the Data folder.
     pub const DEFAULT_PATH: &str = "match/replay.json";
 
-    /// The Data folder's replay rules (`match/replay.json`).
     pub fn load_default(data_root: &str) -> Result<ReplayRules, DataError> {
         let value = DataFiles::new(data_root).file(Self::DEFAULT_PATH)?;
         RulesLoaders::read_replay_rules(&value, Self::DEFAULT_PATH)

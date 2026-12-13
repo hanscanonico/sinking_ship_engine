@@ -1,40 +1,35 @@
-//! One seat's request for one tick, the only door into the sim. Quantized when created (`move_`
-//! a whole-number ship-plane vector up to `AXIS_MAX`, `look_yaw` in `YAW_STEPS` a turn) so an
-//! offline match and the same match over a wire see identical inputs. Buttons are held state.
+//! The only door into the sim, quantized so a match offline and over a wire sees the same inputs.
 
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 
-/// One seat's input for one tick (C# `InputFrame`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct InputFrame {
     pub seat: i32,
     pub tick: i32,
-    /// C#'s `Move` (`move` is a Rust keyword).
+    /// Whole-number ship-plane axes up to `AXIS_MAX`.
     pub move_: Vec2i,
+    /// `YAW_STEPS` a turn.
     pub look_yaw: i32,
     pub buttons: i32,
 }
 
 impl InputFrame {
-    /// Held; a tap or a charge is the sim's call, from how many ticks it is held.
+    /// Held state: a tap or a charge is the sim's call, from how many ticks it is held.
     pub const SHOVE: i32 = 1;
 
-    /// Held; the seat braces for as long as it is.
     pub const BRACE: i32 = 2;
 
-    /// Held; a jump is the sim's call, on the tick it is pressed.
     pub const JUMP: i32 = 4;
 
-    /// Held; a press takes the nearest prop in reach that can be held, or lets go of the one held.
+    /// A press takes the nearest prop in reach that can be held, or lets go of the one held.
     pub const GRAB: i32 = 8;
 
     pub const AXIS_MAX: i32 = 127;
 
     pub const YAW_STEPS: i32 = 65536;
 
-    /// A frame (C#'s defaults: buttons 0, look yaw 0).
     pub const fn new(seat: i32, tick: i32, move_: Vec2i, buttons: i32, look_yaw: i32) -> Self {
         InputFrame {
             seat,
@@ -45,7 +40,7 @@ impl InputFrame {
         }
     }
 
-    /// A ship-plane vector of length 0…1 (longer is clamped) as whole-number axes.
+    /// Longer than 1 is clamped.
     pub fn quantize(direction: Vec2) -> Vec2i {
         let unit = direction.limit_length(1.0);
         Self::clamp_axes(Vec2i::new(
@@ -54,8 +49,7 @@ impl InputFrame {
         ))
     }
 
-    /// Shortens a whole-number vector, one step at a time on its longer axis, until its
-    /// length is at most `AXIS_MAX`: the same answer on every platform.
+    /// Step by step on the longer axis, in whole numbers: the same answer on every platform.
     pub fn clamp_axes(axes: Vec2i) -> Vec2i {
         let mut x = SimMath::clamp_i32(axes.x, -Self::AXIS_MAX, Self::AXIS_MAX);
         let mut y = SimMath::clamp_i32(axes.y, -Self::AXIS_MAX, Self::AXIS_MAX);
@@ -70,7 +64,7 @@ impl InputFrame {
         Vec2i::new(x, y)
     }
 
-    /// A ship-plane angle in radians (from the bow toward starboard) as a look yaw.
+    /// Radians from the bow toward starboard.
     pub fn quantize_yaw(angle: f64) -> i32 {
         SimMath::pos_mod(
             SimMath::round_to_int(angle / SimMath::TAU * Self::YAW_STEPS as f64),
@@ -78,7 +72,7 @@ impl InputFrame {
         )
     }
 
-    /// A look yaw as a ship-plane angle in radians, within -π…π.
+    /// Radians, within -π…π.
     pub fn yaw_angle(yaw: i32) -> f64 {
         let mut steps = SimMath::pos_mod(yaw, Self::YAW_STEPS);
         if steps * 2 >= Self::YAW_STEPS {
@@ -88,15 +82,13 @@ impl InputFrame {
         steps as f64 * SimMath::TAU / Self::YAW_STEPS as f64
     }
 
-    /// The one place a stick becomes a ship-plane move. The stick is screen-relative (x right,
-    /// y down) and `yaw` already quantized, so both ends of a wire turn it alike.
+    /// Stick x right, y down; `yaw` already quantized, so both ends of a wire turn it alike.
     pub fn from_screen(stick: Vec2, yaw: i32) -> Vec2i {
         let ahead = Vec2::from_angle(Self::yaw_angle(yaw));
         let right = Vec2::new(-ahead.y, ahead.x);
         Self::quantize((right * stick.x) - (ahead * stick.y))
     }
 
-    /// The move as a ship-plane vector of length 0…1.
     pub fn move_vector(&self) -> Vec2 {
         self.move_.to_vec2() / Self::AXIS_MAX as f64
     }
@@ -105,8 +97,7 @@ impl InputFrame {
         (self.buttons & button) != 0
     }
 
-    /// The frame the sim acts on: axes clamped, the look wrapped into one turn, nothing
-    /// trusted (a frame is a request).
+    /// Nothing trusted: a frame is a request.
     pub fn validated(&self, for_seat: i32, for_tick: i32) -> InputFrame {
         InputFrame::new(
             for_seat,

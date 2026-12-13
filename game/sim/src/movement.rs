@@ -1,5 +1,3 @@
-//! How bodies move, one tick's steps as MatchSim calls them: walking, friction and gravity,
-//! the move met by blockers, railings and other bodies, what each stands on, and swimming.
 //! A tick moves bodies in the frame of whichever of her faces are floors (Faces), per piece.
 
 use crate::body_headroom::BodyHeadroom;
@@ -35,8 +33,7 @@ use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The bodies one step of a move moves, by seat index into the match's, and where each (by
-/// seat) had its feet and stood in the deck plane before the tick's move.
+/// Indices into the match's seats; `feet_before` and `came_from` by seat, before the tick's move.
 #[derive(Clone, Copy)]
 struct Moving<'a> {
     live: &'a [usize],
@@ -44,58 +41,47 @@ struct Moving<'a> {
     came_from: &'a [Vec2],
 }
 
-/// How bodies move, one tick's steps as MatchSim calls them: walking, friction and gravity,
-/// the move met by blockers, railings and other bodies, what each stands on, and swimming.
-/// A tick moves bodies in the frame of whichever of her faces are floors (Faces), per piece.
 pub struct Movement {
     rules: Arc<BrawlRules>,
     hazards: Option<Shared<Hazards>>,
     faces: Shared<Faces>,
     grid: Arc<IndexRules>,
-    /// The piece of her whose bodies it moves: 0, the whole ship, until she breaks.
+    /// 0, the whole ship, until she breaks.
     piece: i32,
-    /// The Surfaces of the frame the tick stands in.
     surfaces: Shared<Surfaces>,
-    /// The bodies of the piece on a grid of the frame the tick stands in (SpatialIndex), each numbered by its place in the list last put on it; and that frame.
+    /// Numbered by place in the list last put on it, in frame `crowd_up`.
     crowd: SpatialIndex,
     crowd_up: i32,
     climb_ticks: i32,
     stagger_ticks: i32,
     credit_window_ticks: i32,
-    /// The currents of the piece (Currents), or null for none; the piece's own pose the tick stands under, and the frame it stands in (Face).
     currents: Option<Shared<Currents>>,
     piece_pose: Option<Arc<ShipPose>>,
     up: i32,
-    /// Per seat, the current forces found where it was this tick, x/z in the tick's frame: none for a body out of the water, in the air, climbing or frozen.
+    /// Per seat, x/z in the tick's frame: none out of the water, in the air, climbing or frozen.
     flowing: Vec<Vec2>,
-    /// The pours and blasts of the piece (Falls), or null for none; the tick it stands at; and per seat, 1 where a pour knocked it off its feet this tick.
     falls: Option<Shared<Falls>>,
     tick: i32,
+    /// Per seat, 1 where a pour knocked it off its feet this tick.
     knocked: Vec<u8>,
-    /// Per seat, its rules as the tick's forces read them (SeatRules): what its pace adds to the
-    /// speed that vaults it over a railing, and its slide tackle.
     seat_rules: Vec<Arc<SeatRules>>,
-    /// Whether the bodies it moves are a ghost's (GhostWalk): set once, as it is made.
+    /// A ghost's bodies (GhostWalk): set once, as it is made.
     pub ghost: bool,
 }
 
 impl Movement {
-    /// How many times a tick's contacts are resolved, at most: one pass can leave a body pushed two
-    /// ways inside a wall or through a gap narrower than itself; four settle a body wedged between
-    /// two walls and another body. They stop as soon as nothing moves.
+    /// Four settle a body wedged between two walls and another body; one can leave it in a wall.
     pub const CONTACT_PASSES: i32 = 4;
 
-    /// How far one pass of Bodies may push a body before the pairs taken from the grid at its start
-    /// may miss one; past it the pass scans every pair left instead.
+    /// Past this push in one pass, the grid's pairs may miss one: the pass scans every pair left.
     pub const CROWD_DRIFT: f64 = 0.1;
 
-    /// How far over its feet a body in the air steps (Blockers): nothing but a hair, so a deck it stood on — its height a 64-bit float, its feet a 32-bit one in the Godot game — is under it.
+    /// A hair, so a deck stood on (64-bit height, 32-bit feet in Godot) is under an airborne body.
     pub const AIR_STEP: f64 = 0.001;
 
-    /// A little more than a float32's relative step (2^-23): taken off a value, at least one float32 step down from it (Ceilings).
+    /// A little more than a float32's relative step (2^-23) (Ceilings).
     pub const FLOAT32STEP: f64 = 1.2e-7;
 
-    /// C# defaults: piece = 0, currents = null, falls = null.
     pub fn new(
         rules: Arc<BrawlRules>,
         faces: Shared<Faces>,
@@ -134,9 +120,7 @@ impl Movement {
         }
     }
 
-    /// Stands a state's match on the faces of its piece that are floors under a pose for a tick,
-    /// every seat's points turned into the frame Faces finds up (a body standing as it turns loses
-    /// its footing). Returns the pose as that frame reads it.
+    /// Seats turned into the frame Faces finds up lose their footing; returns the pose so framed.
     pub fn face(
         &mut self,
         state: &mut MatchState,
@@ -192,7 +176,7 @@ impl Movement {
         framed
     }
 
-    /// The points of every seat on its piece back from the tick's frame into the piece's space, as a snapshot keeps them.
+    /// Back into the piece's space, as a snapshot keeps them.
     pub fn unface(&self, state: &mut MatchState) {
         let up = state.up[self.piece as usize];
         if up == Up::Deck as i32 {
@@ -206,17 +190,14 @@ impl Movement {
         }
     }
 
-    /// The Surfaces of the frame the tick stands in: what every rule of the tick asks.
     pub fn surfaces(&self) -> Shared<Surfaces> {
         self.surfaces.clone()
     }
 
-    /// How tall a player is where it is now, in the frame the tick stands in (BrawlRules.HeightAt): crawl_height in a crawl space, body_height anywhere else.
     pub fn height_of(&self, player: &PlayerState) -> f64 {
         self.rules.height_at(&self.surfaces.borrow(), player.pos)
     }
 
-    /// A grid for bodies over the layout of a frame, of the data's cells.
     fn crowd_in(faces: &Shared<Faces>, grid: &IndexRules, up: i32) -> SpatialIndex {
         let layout = faces.borrow_mut().layout(up);
         let bounds = SpatialIndex::bounds_of(&layout);
@@ -229,8 +210,7 @@ impl Movement {
         )
     }
 
-    /// The seats of `live` (indices into `state.seats`) whose circles a body at any of the points
-    /// could reach across `reach`, in seat order, some a little farther: who a shove could land on.
+    /// Who a shove from the points could land on, in seat order, some a little farther.
     pub fn around(
         &mut self,
         state: &MatchState,
@@ -262,7 +242,6 @@ impl Movement {
         found
     }
 
-    /// Puts bodies on the grid, each the square its circle fits in, numbered by its place in the list.
     fn gather<'a>(&mut self, bodies: impl Iterator<Item = &'a PlayerState>) {
         self.crowd.clear();
         let half = Vec2::ONE * self.rules.body_radius;
@@ -277,7 +256,7 @@ impl Movement {
         }
     }
 
-    /// A player in a frame new to it, its Pos the middle of its body: upright again about that middle, its feet on the highest face within half its height under it, or hanging that far under it. What it stood on is gone from under it, so a body standing comes down from there, and a climber lets go.
+    /// Upright about its middle, on the face within half its height under; a climber lets go.
     fn reseat(&self, player: &mut PlayerState, tick: i32, events: &mut Vec<SimEvent>) {
         let middle = player.pos;
         player.pos = player
@@ -308,9 +287,7 @@ impl Movement {
         }
     }
 
-    /// Walking, friction and gravity as velocity, each body by its seat's rules: slopes past a
-    /// stand limit, wading, currents and pours. A body in a hit-stop feels none of it. `live` are
-    /// seats: indices into `state.seats`.
+    /// A body in a hit-stop feels none of it.
     pub fn forces(
         &mut self,
         state: &mut MatchState,
@@ -365,7 +342,7 @@ impl Movement {
 
             let mine = &rules_by_seat[seat];
             let mut planar = Vec2::new(player.vel.x, player.vel.z);
-            // Every pace of its own, and how fast it reaches and turns it, at its pace (Sprint).
+            // At its pace (Sprint).
             let mut wish = player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64
                 * self.rules.walk_speed
                 * pace;
@@ -395,14 +372,11 @@ impl Movement {
             }
 
             wish = wish.limit_length(mine.walk_cap * pace);
-            // A brace is rooted: the deck past the grip angle does not pull it. Standing in
-            // water, a body grips less (BrawlRules.WetAngle). A ghost is never pulled: it
-            // stands and walks on any slope as on a level deck.
+            // A brace is rooted; a ghost walks any slope as a level deck.
             let grip = self.rules.wet_angle(mine.grip_angle_deg, depth);
             let pulled = !self.ghost && slope > grip && !(player.bracing && holds);
             if player.is_staggered() {
-                // Knocked down under a pour, the water washes it out from under it, as it throws
-                // a swimmer (Swim): never left lying in the cascade for as long as it falls.
+                // Knocked down by a pour, it is washed out, never left lying in the cascade.
                 let mut washed = Vec2::ZERO;
                 if self.knocked[seat] == 1 {
                     let poured = poured
@@ -439,8 +413,7 @@ impl Movement {
                     self.rules.ground_friction
                 };
                 planar = planar.move_toward(wish + push, rate * dt);
-                // The shove is spent once the body moves as its own input says; until then
-                // a slide that outlasts the stagger is still the shover's.
+                // Until it moves as its input says, a slide outlasting the stagger is the shover's.
                 if planar == wish + push {
                     player.forget_hit();
                 }
@@ -450,9 +423,7 @@ impl Movement {
         }
     }
 
-    /// The pace a player holding Grab scrambles at on a face tilted `slope` past its stand limit
-    /// `stand` (ADR 0106): scramble_pace_low there to scramble_pace_high at the brace's hold, both
-    /// as wet as the floor; none past the hold, nor with no stamina.
+    /// ADR 0106: none past the brace's hold, nor with no stamina.
     fn scramble_pace(
         &self,
         player: &PlayerState,
@@ -482,7 +453,7 @@ impl Movement {
         ))
     }
 
-    /// A body's velocity on a floor in the band, slid on down downhill — this tick's pull — against slide_friction, and turned across the slope toward the share of wish that runs along it: it walks along the corner it slides into, never up away from it.
+    /// It walks along the corner it slides into, never up away from it.
     fn slid(&self, planar: Vec2, wish: Vec2, downhill: Vec2, pace: f64) -> Vec2 {
         let dt = Ticks::SECONDS_PER_TICK;
         let down = downhill.normalized();
@@ -498,20 +469,20 @@ impl Movement {
         across + (down * sliding)
     }
 
-    /// The speed a jump so high leaves the ground at, gravity pulling fall down the frame it rises in: the take-off whose apex, stepped tick by tick as Forces and Move step it, is that height — v² − g·dt·v − 2·g·h = 0.
+    /// The apex stepped tick by tick is `height`: v² − g·dt·v − 2·g·h = 0.
     pub fn take_off(fall: f64, height: f64) -> f64 {
         let drop = fall * Ticks::SECONDS_PER_TICK;
         (drop + SimMath::sqrt((drop * drop) + (8.0 * fall * height))) * 0.5
     }
 
-    /// Whether a player may leave the ground in a jump under a pose: on its feet, gravity pulling down the frame, and standing — a crawler never jumps.
+    /// A crawler never jumps.
     pub fn can_leap(&self, player: &PlayerState, pose_now: &Arc<ShipPose>) -> bool {
         player.body == PlayerBody::Grounded
             && pose_now.ship_gravity(self.rules.gravity).y < 0.0
             && self.height_of(player) >= self.rules.body_height
     }
 
-    /// A player leaves the ground in a jump so high under a pose: the take-off speed up the frame whose apex is that height (TakeOff); along the world's up, gravity's own way back, it carries the share across the face that goes with it.
+    /// Along the world's up, gravity's way back, with the share across the face that goes with it.
     pub fn leap(&self, player: &mut PlayerState, pose_now: &Arc<ShipPose>, height: f64) {
         let gravity = pose_now.ship_gravity(self.rules.gravity);
         let rise = Self::take_off(-gravity.y, height);
@@ -528,7 +499,7 @@ impl Movement {
         player.jumped = true;
     }
 
-    /// A jumper steers toward its input at air_control of ground_accel, and keeps its speed when it gives none; a fall, a vault or a jumper staggered by a shove flies where it was sent. Both at its pace.
+    /// Only a jumper steers: a fall, a vault or a staggered jumper flies where it was sent.
     fn steer_in_air(&self, player: &mut PlayerState, pace: f64) {
         if !player.jumped || player.is_staggered() || player.last_move == Vec2i::ZERO {
             return;
@@ -542,8 +513,6 @@ impl Movement {
         player.vel = Vec3::new(planar.x, player.vel.y, planar.y);
     }
 
-    /// The seats of live that move as bodies do: all but the climbers and those hanging by a hold
-    /// (indices into the state's seats).
     fn moving_seats(state: &MatchState, live: &[i32]) -> Vec<usize> {
         let mut moving = Vec::new();
         for &seat in live {
@@ -556,9 +525,7 @@ impl Movement {
         moving
     }
 
-    /// Integration, then contacts (blockers, railings, bodies), pass after pass until nothing moves:
-    /// a crowd may end pressed together, never inside a wall. Returns each seat's feet height
-    /// before it moved (in a fast tick, before its last step: ADR 0110); `live_seats` are seats.
+    /// Returns feet heights before the move (a fast tick's last step: ADR 0110); never in a wall.
     pub fn move_(
         &mut self,
         state: &mut MatchState,
@@ -571,9 +538,7 @@ impl Movement {
         let count = state.seats.len();
         let mut feet_before = vec![0.0; count];
         let mut came_from = vec![Vec2::ZERO; count];
-        // A body crossing more than its radius in one move could pass a thin wall's middle and be
-        // pushed out of its far side, so the move is cut into equal steps of at most the fastest
-        // body's radius; at walking and single-shove speeds it is one step.
+        // Steps of at most a radius, or a body could pass a thin wall's middle and out its far side.
         let mut steps = 1;
         let mut fastest: f64 = 0.0;
         for &index in &live {
@@ -585,9 +550,7 @@ impl Movement {
             fastest = SimMath::max(fastest, player.vel.length() * Ticks::SECONDS_PER_TICK);
         }
 
-        // A move past fast_radii of a radius, any way, falls too, could cross a thin wall's top,
-        // a deck's edge or a box's corner inside one tick: each step is fine_step of a radius and
-        // meets walls at its own feet, stops a head and lands as a tick does (ADR 0110).
+        // Fast, falls too, it could cross a wall's top or a deck's edge in a tick (ADR 0110).
         let radius = self.rules.body_radius;
         let fine = fastest > radius * self.rules.fast_radii;
         if fine {
@@ -600,9 +563,7 @@ impl Movement {
             Vec::new()
         };
         let dt = Ticks::SECONDS_PER_TICK / steps as f64;
-        // Where each body last met no blocker, and no railing: nothing that holds a body
-        // moves while bodies do, and a railing only breaks, so a body still there meets
-        // nothing again and is not asked. By seat: C#'s dictionaries keyed by seat.
+        // Walls hold still and railings only break: a body still where it met none is not asked.
         let mut clear_of_blockers: Vec<Option<Vec3>> = vec![None; count];
         let mut clear_of_railings: Vec<Option<Vec3>> = vec![None; count];
         let mut stepped_from = vec![Vec3::ZERO; live.len()];
@@ -615,8 +576,7 @@ impl Movement {
                 }
 
                 if player.body == PlayerBody::Airborne || player.body == PlayerBody::Swimming {
-                    // A body in the air, or swimming, moves in Godot's 32-bit vectors (`held`): a fall ending
-                    // level with a deck lands on the tick the floats say (MatchSimGoldens, the swimming tests).
+                    // Godot's 32-bit vectors: a fall lands on the tick the floats say (goldens).
                     player.pos =
                         (player.pos + (player.vel * SimMath::round_to_single(dt)).held()).held();
                 } else {
@@ -674,13 +634,11 @@ impl Movement {
         feet_before
     }
 
-    /// Whether a player still stands where clear last found it held by nothing.
     fn still_at(clear: &[Option<Vec3>], player: &PlayerState) -> bool {
         clear[player.seat as usize] == Some(player.pos)
     }
 
-    /// A player squeezed where its step's contacts left it (into less room than its width by more
-    /// than `body_give`) goes back to where its step began and stops; unless it began squeezed too.
+    /// Squeezed past `body_give`: back to its step's start and stopped, unless squeezed there too.
     fn unsqueeze(
         &self,
         player: &mut PlayerState,
@@ -701,8 +659,7 @@ impl Movement {
         player.vel = Vec3::new(0.0, player.vel.y, 0.0);
     }
 
-    /// Whether a player with its centre at a point is squeezed: blockers and railings (but one it
-    /// vaults) leave it less room than its width by more than `body_give`.
+    /// Railings it vaults are no squeeze.
     fn squeezed(
         &self,
         player: &PlayerState,
@@ -739,9 +696,7 @@ impl Movement {
         false
     }
 
-    /// A rising body stops with its head against the lowest underside over it, looked for from
-    /// where its feet stood before the move. Feet that round up into the underside, as Godot's
-    /// float32 can, go down a float32 step until the head is clear (MatchSimGoldens).
+    /// Feet rounding up into the underside, as float32 can, step down till clear (MatchSimGoldens).
     fn ceilings(&self, seats: &mut [PlayerState], live: &[usize], feet_before: &[f64]) {
         for &seat in live {
             let player = &mut seats[seat];
@@ -773,9 +728,7 @@ impl Movement {
         }
     }
 
-    /// Whatever stops a body (blocker, wall, deck edge too high to step onto) pushes it back out in
-    /// the deck plane, met at the feet's height before this tick's move. Crates hold like walls
-    /// unless slammed into or giving way. True when it moved anyone.
+    /// Met at the feet's height before this tick's move. True when it moved anyone.
     fn blockers(
         &self,
         state: &mut MatchState,
@@ -823,7 +776,6 @@ impl Movement {
         moved
     }
 
-    /// Hazards.Slams for the player at a seat of the state.
     fn slams(&self, state: &mut MatchState, seat: usize, contact: &Contact, tick: i32) -> bool {
         self.hazards
             .as_ref()
@@ -832,7 +784,6 @@ impl Movement {
             .slams(state, seat as i32, contact, tick)
     }
 
-    /// Hazards.Gives for the player at a seat of the state.
     fn gives(&self, state: &mut MatchState, seat: usize, contact: &Contact) -> bool {
         self.hazards
             .as_ref()
@@ -841,7 +792,6 @@ impl Movement {
             .gives(state, seat as i32, contact)
     }
 
-    /// What holds back a player with its feet at a point — its height before this tick's move — as Blockers meets it.
     fn held_by(&self, player: &PlayerState, feet: Vec3, pose_now: &Arc<ShipPose>) -> Vec<Contact> {
         let mut surfaces = self.surfaces.borrow_mut();
         let mut swim_step = 0.0;
@@ -853,9 +803,7 @@ impl Movement {
         BodyHold::contacts(&surfaces, &self.rules, player, feet, swim_step)
     }
 
-    /// A railing stops a grounded body crossing it slower than `vault_speed` and tips one at or over
-    /// it into the air, damaging the span; it holds a body on the side it came from. A vaulter is
-    /// never pulled back. True when it moved anyone.
+    /// A vaulter is never pulled back. True when it moved anyone.
     fn railings(
         &self,
         state: &mut MatchState,
@@ -915,8 +863,7 @@ impl Movement {
                         };
                         hazards.damage(state, blow, pose_now, tick, events);
                     }
-                    // In the air it meets other railings than on its feet: where it stood clear
-                    // before is no answer for it now.
+                    // In the air it meets other railings than on its feet.
                     clear[by as usize] = None;
                     break;
                 }
@@ -929,15 +876,14 @@ impl Movement {
         moved
     }
 
-    /// The speed into a railing that tips a seat over it: the brawl rules' vault_speed raised by
-    /// what its pace adds to a walk (SeatRules.vault_speed), so its own run never vaults it.
+    /// Raised by its pace (SeatRules.vault_speed), so its own run never vaults it.
     fn vault_of(&self, seat: i32) -> f64 {
         self.seat_rules
             .get(seat as usize)
             .map_or(self.rules.vault_speed, |mine| mine.vault_speed)
     }
 
-    /// The railings that hold back a player with its centre at a point, come from cameFrom (x/z) this tick, as Railings meets them: none for a swimmer.
+    /// None for a swimmer.
     fn railed_by(&self, player: &PlayerState, at: Vec3, came_from: Vec2) -> Vec<Contact> {
         if player.body == PlayerBody::Airborne {
             let height = self.height_of(player);
@@ -968,7 +914,7 @@ impl Movement {
         Vec::new()
     }
 
-    /// Bodies whose heights overlap push each other apart, pair by pair in seat order, each moving half the overlap, and part as they meet (Part): the pairs the grid finds near enough (Pairs), and every pair left once a body has been pushed CrowdDrift. True when it moved anyone.
+    /// In seat order; every pair left once a body is pushed CROWD_DRIFT. True when it moved anyone.
     fn bodies(
         &mut self,
         seats: &mut [PlayerState],
@@ -1005,7 +951,7 @@ impl Movement {
         moved
     }
 
-    /// Every pair of live whose squares, one grown by four drifts, share a cell of the grid, as (first, second) by place in the list, first before second, in seat order.
+    /// Flat (first, second) places in `live`, first before second; squares grown by four drifts.
     fn pairs(&mut self, seats: &[PlayerState], live: &[usize]) -> Vec<usize> {
         self.gather(live.iter().map(|&seat| &seats[seat]));
         let mut pairs = Vec::new();
@@ -1028,7 +974,7 @@ impl Movement {
         pairs
     }
 
-    /// Pushes two bodies apart, each half the overlap, when their heights overlap — the higher one's feet under the lower one's head, a crawler's as low as it is — and their circles do, and parts them (Part); how far each moved, or 0.
+    /// How far each moved, or 0; a crawler's head is as low as it is.
     fn push_apart(
         &self,
         seats: &mut [PlayerState],
@@ -1075,7 +1021,6 @@ impl Movement {
         (reach - distance) * 0.5
     }
 
-    /// Two distinct seats of a list, both to change.
     fn pair_mut(
         seats: &mut [PlayerState],
         a: usize,
@@ -1091,9 +1036,7 @@ impl Movement {
         }
     }
 
-    /// Two bodies touching along a normal part as bodies of one mass do, with `body_restitution`.
-    /// A staggered one meeting a standing one at `body_impact_speed` or more bowls it over; a body
-    /// in a hit-stop parts with nobody until the stop ends.
+    /// As of one mass; a body in a hit-stop parts with nobody until the stop ends.
     fn part(
         &self,
         a: &mut PlayerState,
@@ -1133,9 +1076,7 @@ impl Movement {
         }
     }
 
-    /// A seat off the water running or sliding into another at its tackle speed or more (Slide
-    /// tackle, ADR 0109): the other, unless braced against it, knocked over and sent on along it at
-    /// the tackler's share of that speed, the tackler's credit. True when so.
+    /// Slide tackle (ADR 0109): never from the water, nor on one braced against it.
     fn tackle(
         &self,
         by: &PlayerState,
@@ -1168,7 +1109,7 @@ impl Movement {
         true
     }
 
-    /// A pin bowled over by a body, which ran into it along a direction: staggered as by a shove — unless it braces against it, a front brace rooting it — and the shove or the crate that sent that body, within credit_window, is what put it there — never the pin's own.
+    /// Credited to what sent the body, within credit_window, never the pin's own shove.
     fn bowl(
         &self,
         pin: &mut PlayerState,
@@ -1197,10 +1138,8 @@ impl Movement {
         pin.last_hit_at = tick;
     }
 
-    /// Moves a player out of a contact in the deck plane and takes the velocity into it.
     fn hold(player: &mut PlayerState, contact: &Contact) {
-        // Held as Godot's Vector3 holds it: the point moved out of a wall stands just touching
-        // it, and where that is a deck's seam the float's last digit says which deck is under it.
+        // Held as Godot's Vector3: on a deck's seam, the last digit says which deck is under it.
         player.pos = (player.pos
             + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * contact.depth))
             .held();
@@ -1212,8 +1151,7 @@ impl Movement {
         }
     }
 
-    /// What each body stands on: a grounded body follows its surface within `step_height`, a
-    /// falling one lands staggered by the drop. A swimmer's height is the water's. `live` are seats.
+    /// A falling body lands staggered by the drop; a swimmer's height is the water's.
     pub fn ground(
         &self,
         state: &mut MatchState,
@@ -1239,9 +1177,7 @@ impl Movement {
                     continue;
                 }
 
-                // Held as a Godot Vector3 holds it: a body standing on a deck 2.6 m down
-                // stands at the 32-bit float nearest it, as where it was put, and never
-                // moves by standing (test_surfaces: three bodies one over another).
+                // Held as Godot's Vector3, so standing never moves it (test_surfaces).
                 player.pos = player
                     .pos
                     .with_y(surfaces.height_at(surface, player.pos))
@@ -1286,9 +1222,7 @@ impl Movement {
         }
     }
 
-    /// A swimmer moves at `swim_speed` relative to the water, carried by currents, pours and air
-    /// going free, and drifts while staggered. A body falling in is slowed within `dunk_depth` and
-    /// floats back to rest; a climber hangs where its climb has it.
+    /// Relative to the water; a body falling in is slowed within `dunk_depth`, then floats up.
     fn swim(&mut self, player: &mut PlayerState, pose_now: &Arc<ShipPose>, pace: f64) {
         if player.is_climbing() {
             return;
@@ -1360,7 +1294,7 @@ impl Movement {
         player.vel = Vec3::new(planar.x, rise, planar.y).held();
     }
 
-    /// Where a swimmer's feet rest at a point's x/z, coming from feetBefore's height and swimming a heading: swim_depth under the water it is in — its cell's, so it surfaces in a pocket — or a crawler's, in a crawl space (BrawlRules.SwimDepthOf); or on the bottom there when that is higher.
+    /// Under its own cell's water, so it surfaces in a pocket; or on the bottom when higher.
     fn rest_at(
         &self,
         surfaces: &mut Surfaces,
@@ -1380,7 +1314,6 @@ impl Movement {
         )
     }
 
-    /// The way a swimmer presses, x/z, a unit vector — none while it presses none or is staggered.
     fn heading(player: &PlayerState) -> Vec2 {
         if player.is_staggered() {
             return Vec2::ZERO;
@@ -1389,8 +1322,7 @@ impl Movement {
         player.last_move.to_vec2().normalized()
     }
 
-    /// The height of the sea's bottom under a swimmer: the surface it would come down on, within a
-    /// swimmer's step, when that is under the sea; minus infinity otherwise.
+    /// Minus infinity where what it would come down on is not under the sea.
     fn bottom(&self, surfaces: &mut Surfaces, feet: Vec3, feet_before: f64, sea: f64) -> f64 {
         let mut from = Vec3::new(feet.x, SimMath::max(feet.y, feet_before), feet.z);
         from = from.with_y(from.y + self.swim_step(surfaces, from, sea));
@@ -1407,8 +1339,7 @@ impl Movement {
         }
     }
 
-    /// How far up a swimmer steps: as high as `stand_depth` under the sea, never so high its head
-    /// meets a deck over it, and `step_height` at the least.
+    /// Up to `stand_depth` under the sea, its head clear of the deck over it; `step_height` at least.
     fn swim_step(&self, surfaces: &mut Surfaces, feet: Vec3, sea: f64) -> f64 {
         let height = self.rules.height_at(surfaces, feet);
         let clearance = height - self.rules.step_height;
@@ -1419,7 +1350,7 @@ impl Movement {
         )
     }
 
-    /// Whether a player, not swimming, is in the sea: in the air, its feet under it over a bottom wade_depth deep or more — it lands on a shallower one; on a surface, wade_depth under it or more.
+    /// In the air over a bottom shallower than wade_depth, it lands instead.
     pub fn in_the_sea(&self, player: &PlayerState, pose_now: &Arc<ShipPose>) -> bool {
         if player.body == PlayerBody::Airborne {
             let mut surfaces = self.surfaces.borrow_mut();
@@ -1432,18 +1363,16 @@ impl Movement {
         self.sea_over(player.surface, player.pos, pose_now) >= self.rules.wade_depth
     }
 
-    /// How deep the sea stands over a surface under a point's x/z.
     pub fn sea_over(&self, surface: i32, feet: Vec3, pose_now: &Arc<ShipPose>) -> f64 {
         pose_now.water_height(feet) - self.surfaces.borrow().height_at(surface, feet)
     }
 
-    /// The fastest a body wades in water so deep over its surface: wade_speed in a film of water, easing to wade_speed_deep as the water deepens to wade_depth.
     fn wade_speed(&self, depth: f64) -> f64 {
         let deep = SimMath::clamp(depth / self.rules.wade_depth, 0.0, 1.0);
         SimMath::lerp(self.rules.wade_speed, self.rules.wade_speed_deep, deep)
     }
 
-    /// The current at a player's point under the piece's pose (Currents), x/z in the tick's frame: none without currents.
+    /// x/z in the tick's frame.
     fn current(&self, pos: Vec3) -> Vec2 {
         let (Some(currents), Some(piece_pose)) = (&self.currents, &self.piece_pose) else {
             return Vec2::ZERO;
@@ -1458,8 +1387,7 @@ impl Movement {
         Vec2::new(turned.x, turned.z)
     }
 
-    /// Whether a player in water so deep is swept off its feet: depth times the current's speed
-    /// reaches `topple_hv`, or a pour knocked it down in `stand_depth` or more.
+    /// Depth times current reaches `topple_hv`, or a pour knocked it down in `stand_depth` or more.
     pub fn swept(&self, player: &PlayerState, depth: f64) -> bool {
         let seat = player.seat as usize;
         if depth <= 0.0 || seat >= self.flowing.len() {
@@ -1473,7 +1401,7 @@ impl Movement {
         depth * self.flowing[seat].length() >= self.rules.topple_hv
     }
 
-    /// The pour landing on a player's point under the piece's pose (Falls.PourOn), its way out of the footprint in the tick's frame; null for none.
+    /// Its way out turned into the tick's frame.
     fn pour(&self, pos: Vec3) -> Option<Hit> {
         let (Some(falls), Some(piece_pose)) = (&self.falls, &self.piece_pose) else {
             return None;
@@ -1492,7 +1420,7 @@ impl Movement {
         hit
     }
 
-    /// The air going free's push on a player's point under the piece's pose (Falls.BlastOn), in the tick's frame.
+    /// In the tick's frame.
     fn blast(&self, pos: Vec3) -> Vec3 {
         let (Some(falls), Some(piece_pose)) = (&self.falls, &self.piece_pose) else {
             return Vec3::ZERO;
@@ -1506,9 +1434,7 @@ impl Movement {
         Faces::to_frame(self.up) * push
     }
 
-    /// After the move: on the bottom if it went under it, at rest if it rose or sank gently to it,
-    /// in its own water (BodyWater). Over water far under it, it falls; rising past where it floats,
-    /// it stops with its head under the deck over it.
+    /// In its own water (BodyWater); rising past where it floats, its head stops under the deck.
     pub fn come_to_rest(
         &self,
         player: &mut PlayerState,
@@ -1528,8 +1454,7 @@ impl Movement {
         let rest = SimMath::min(afloat, headroom);
         let mut rise = player.vel.y;
         if player.pos.y < bottom {
-            // Held as a Godot Vector3: feet at the double's height of a room's floor lay a hair lower,
-            // in the cell under it, and read that cell's water (the swimming tests).
+            // Held, or feet at a floor's double height read the cell under's water (swimming tests).
             player.pos = player.pos.with_y(bottom).held();
             rise = SimMath::max(rise, 0.0);
         }
@@ -1543,8 +1468,7 @@ impl Movement {
             && player.pos.y <= rest
             && player.pos.y >= rest - (speed * dt);
         if risen || settled {
-            // Held, as its bottom above and its move (Move): where it rests is a height
-            // its next tick's rise is measured from to the last digit.
+            // Held: the next tick's rise is measured from here to the last digit.
             player.pos = player.pos.with_y(rest).held();
             rise = 0.0;
         } else if rise > 0.0 {
@@ -1566,7 +1490,7 @@ impl Movement {
         player.vel = player.vel.with_y(rise).held();
     }
 
-    /// A swimmer whose feet, come from feetBefore's height, are out of the water over a floor of hers (BodyWater.DryFloor) is in the sea no more: it stands on that floor within a step of it, and falls to it from higher, as any body in the air. True when so.
+    /// Out of the water over her floor: stands within a step of it, falls to it from higher.
     pub fn leaves_water(
         &self,
         player: &mut PlayerState,
@@ -1596,7 +1520,7 @@ impl Movement {
         true
     }
 
-    /// A swimmer pressing toward a way out that Surfaces finds (ClimbOut) within its climb reach starts up it: climb_time, or longer up a ladder at its ladder speed — both its rules', mine (SeatRules).
+    /// climb_time, or longer up a ladder at its seat's ladder speed.
     pub fn start_climb(
         &self,
         player: &mut PlayerState,
@@ -1628,8 +1552,7 @@ impl Movement {
         player.jumped = false;
     }
 
-    /// A climb rises an equal share of the rest of the way each tick, outside her shell, and steps
-    /// over at `walk_speed`; where the deck is gone the climber lets go, back into the sea.
+    /// Outside her shell; where the deck is gone the climber lets go, back into the sea.
     pub fn climb(&self, player: &mut PlayerState, tick: i32, events: &mut Vec<SimEvent>) {
         let ground =
             self.surfaces
@@ -1670,8 +1593,7 @@ impl Movement {
         }
     }
 
-    /// Whether a player slides or falls so that a Grab press catches a hold in reach (ADR 0106): in
-    /// the air but for a jump still rising; on its feet, unbraced, past its stand limit, sliding.
+    /// ADR 0106: in the air but for a jump still rising, or sliding unbraced past its stand limit.
     pub fn loose(
         &self,
         player: &PlayerState,
@@ -1696,9 +1618,7 @@ impl Movement {
         }
     }
 
-    /// A Grab press by a player sliding or falling (Loose) catches the hold nearest in reach
-    /// (HangHolds::find): in the air it hangs off it, its hands on it; on its feet it holds on
-    /// from where it stands. Whatever it was doing stops. True when it caught one.
+    /// In the air it hangs off the hold; on its feet it holds on from where it stands.
     pub fn catch(
         &self,
         player: &mut PlayerState,
@@ -1747,7 +1667,6 @@ impl Movement {
         true
     }
 
-    /// A player lets go of what it hangs by: in the air, it falls from where it hung.
     pub fn let_go(player: &mut PlayerState) {
         player.hang = 0;
         player.climb_left = 0;
@@ -1757,8 +1676,7 @@ impl Movement {
         }
     }
 
-    /// A player hanging off a hold starts to pull itself up onto its platform, where a swimmer's
-    /// climb could stand it past the hold (Surfaces::standing): climb_time. True when it starts.
+    /// Where a swimmer's climb could stand it past the hold (Surfaces::standing).
     pub fn pull_up(&self, player: &mut PlayerState, pose_now: &Arc<ShipPose>) -> bool {
         if !player.is_hanging() || player.is_climbing() || player.body != PlayerBody::Airborne {
             return false;
@@ -1780,9 +1698,7 @@ impl Movement {
         true
     }
 
-    /// Every hanger of `live` (seats) by its hold (ADR 0106): letting go where its hold is gone,
-    /// pulling itself up while it does or as it presses onto the platform, else hand over hand
-    /// along the hold as its walk runs along it, at hang_speed, its feet where they hang.
+    /// ADR 0106: hand over hand as its walk runs along the hold, or up as it presses onto it.
     pub fn hang(
         &self,
         state: &mut MatchState,
@@ -1860,9 +1776,7 @@ impl Movement {
         }
     }
 
-    /// A pull up a hold rises an equal share of the rest of the way each tick and steps over at
-    /// `walk_speed`, as a climb out of the sea does; it lands on the deck where it ends, and lets
-    /// go where that deck is gone.
+    /// As a climb out of the sea does; lets go where the deck is gone.
     fn pulled(&self, player: &mut PlayerState, tick: i32, events: &mut Vec<SimEvent>) {
         let ground =
             self.surfaces
@@ -1901,7 +1815,7 @@ impl Movement {
         events.push(SimEvent::landed(tick, player.seat, ground, 0));
     }
 
-    /// Out of the sea, standing on a surface: the shove or the crate that put it there no longer counts.
+    /// The shove or crate that put it in the sea no longer counts.
     pub fn stand(
         &self,
         player: &mut PlayerState,

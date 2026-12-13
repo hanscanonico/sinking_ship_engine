@@ -1,5 +1,4 @@
-//! One prop of hers as the match has it: a crate of cargo, a lifebuoy, and so on. Every field is in
-//! the snapshot; what the prop is (kind, size, mass, grip) is the layout's ShipProp at its index.
+//! A prop as the match has it; what it is (kind, size, mass, grip) is the layout's ShipProp.
 
 use crate::ship_layout::ShipLayout;
 use crate::snapshot_field;
@@ -12,28 +11,23 @@ use crate::surfaces::Surfaces;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Where a prop's body is. Appended only, so the values keep their numbers in snapshots. Hung or
-/// held, it is not in the world: no surface, no blocker, nothing a shove lands on.
+/// Appended only: snapshots keep the numbers. Hung or held, it is out of the world.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PropBody {
     #[default]
     Grounded = 0,
     Airborne = 1,
-    /// Gone into the sea, for the rest of the match.
     Lost = 2,
-    /// Lifted off its floor by its cell's water, riding on it (Hazards).
+    /// Lifted off its floor by its cell's water (Hazards).
     Floating = 3,
-    /// On the railing span its layout entry names, until a Grab press takes it or the span goes.
+    /// On its layout entry's railing span, until a Grab press takes it or the span goes.
     Hung = 4,
-    /// In its holder's hands.
     Held = 5,
 }
 
 impl PropBody {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 6;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<PropBody> {
         match value {
             0 => Some(PropBody::Grounded),
@@ -47,26 +41,21 @@ impl PropBody {
     }
 }
 
-/// One prop of hers as the match has it: a crate of cargo, a lifebuoy, … Every field is in the snapshot: what the prop is — its kind, size, mass and grip — is the layout's ShipProp at the same index.
 #[derive(Clone, Debug)]
 pub struct PropState {
-    /// Its index in ShipLayout.Props.
+    /// Index in ShipLayout.Props.
     pub prop: i32,
     /// Ship-local; y is its underside's height.
     pub pos: Vec3,
     pub vel: Vec3,
     pub body: PropBody,
-    /// What it stands on — afloat, the floor under it.
+    /// Afloat, the floor under it.
     pub surface: i32,
-    /// The seat whose shove last sent it, or -1.
     pub shoved_by: i32,
-    /// The tick that shove landed on, or -1.
     pub shoved_at: i32,
-    /// The seat holding it, or -1: the one truth of who holds what — what a seat holds is asked of the props, never kept on the seat. Held, its pos rides at its holder's feet.
+    /// The one truth of who holds what: never kept on the seat. Held, pos rides at its feet.
     pub holder: i32,
-    /// The entry ToDict() last made (or FromDict() made it of), handed out again while every field
-    /// is as it was: a crate at rest is the very same object from snapshot to snapshot, which
-    /// readers and the WireCodec pass over. A snapshot's entries are never edited once made.
+    /// Handed out again while no field changed, so readers and the WireCodec skip a resting crate.
     entry: Arc<Snapshot>,
     made_body: i32,
     made_pos: Vec3,
@@ -77,7 +66,7 @@ pub struct PropState {
     made_holder: i32,
 }
 
-/// What ToDict() carries, one row per key in its order (SnapshotField).
+/// What ToDict() carries, in its order (SnapshotField).
 pub(crate) static PROP_FIELDS: [Row; 8] = [
     Row::new("prop", Kind::Int),
     Row::new("body", Kind::Int).keyed("state"),
@@ -90,13 +79,10 @@ pub(crate) static PROP_FIELDS: [Row; 8] = [
 ];
 
 impl PropState {
-    /// What ToDict() carries, one row per key in its order (SnapshotField).
-    /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
     pub fn fields() -> &'static [snapshot_field::Row] {
         &PROP_FIELDS
     }
 
-    /// C# defaults: index = 0.
     pub fn new(index: i32) -> Self {
         PropState {
             prop: index,
@@ -122,20 +108,19 @@ impl PropState {
         self.body == PropBody::Lost
     }
 
-    /// Whether it is loose in the world — standing, falling or afloat — rather than hung, held or lost: what the cargo step moves and Surfaces may stand.
+    /// What the cargo step moves and Surfaces may stand.
     pub fn is_loose(&self) -> bool {
         self.body == PropBody::Grounded
             || self.body == PropBody::Airborne
             || self.body == PropBody::Floating
     }
 
-    /// Whether a Grab press may take a prop standing so: lying on a deck, afloat at hand, or hung on its span (GrabReach) — never one in the air, held or lost.
+    /// Whether a Grab press may take a prop standing so (GrabReach).
     pub fn within_grasp(state: PropBody) -> bool {
         state == PropBody::Grounded || state == PropBody::Floating || state == PropBody::Hung
     }
 
-    /// The prop a seat holds in a snapshot — a ToDict() of a match's — or -1: asked only of holdable (GrabReach.holdable_of), the props a hand may hold, when given.
-    /// C# defaults: holdable = null.
+    /// Or -1; asks only `holdable` (GrabReach.holdable_of) when given.
     pub fn held_in(snapshot: &Snapshot, seat: i32, holdable: Option<&[i32]>) -> i32 {
         let entries = field(snapshot, "props").as_records();
         if let Some(holdable) = holdable.filter(|holdable| !holdable.is_empty()) {
@@ -157,7 +142,6 @@ impl PropState {
         -1
     }
 
-    /// Every prop of a layout where it starts: at rest on the deck, or hung on the railing its entry names.
     pub fn from_layout(layout: &Arc<ShipLayout>) -> Vec<PropState> {
         let mut props = Vec::new();
         for (index, prop) in layout.props.iter().enumerate() {
@@ -173,7 +157,7 @@ impl PropState {
         props
     }
 
-    /// The crates a snapshot holds of some indices, each at its index, every other null: the few a question asks of, never made of the many.
+    /// Only the indices asked are made, each at its index; the rest stay None.
     pub fn some_of(snapshot: &Snapshot, indices: &[i32]) -> Vec<Option<PropState>> {
         let entries = field(snapshot, "props").as_records();
         let mut props: Vec<Option<PropState>> = vec![None; entries.len()];
@@ -184,8 +168,7 @@ impl PropState {
         props
     }
 
-    /// The crates a snapshot holds: each of `kept` whose entry is current (`current_entry`) is the
-    /// snapshot's own; every other is made anew and put in `made` too. `kept` stays unchanged.
+    /// A `kept` crate whose entry is the snapshot's is reused; the rest are made, into `made`.
     pub fn from_snapshot(
         snapshot: &Snapshot,
         kept: Option<&[PropState]>,
@@ -233,7 +216,7 @@ impl PropState {
         self.entry.clone()
     }
 
-    /// The crate an entry holds, which hands that very entry out while it stays so.
+    /// Keeps the entry, handed out again by ToDict() while the crate stays so.
     pub fn from_dict(entry: &Arc<Snapshot>) -> PropState {
         let int = |key: &str| field(entry, key).as_i32();
         let mut crate_ = PropState::new(int("prop"));
@@ -248,7 +231,6 @@ impl PropState {
         crate_
     }
 
-    /// The entry ToDict() hands out as the crate stands now, where it is the kept one.
     fn current_entry(&self) -> Option<&Arc<Snapshot>> {
         if self.made_body == self.body as i32
             && self.made_pos == self.pos
@@ -264,7 +246,6 @@ impl PropState {
         }
     }
 
-    /// An entry, of this crate as it stands, the one ToDict() hands out while it does.
     fn keep(&mut self, entry: Arc<Snapshot>) {
         self.entry = entry;
         self.made_body = self.body as i32;

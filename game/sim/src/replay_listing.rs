@@ -1,5 +1,4 @@
-//! What a list of saved replays says of each one, read off the file's summary, and why one can
-//! no longer be played. The menu only lays the words out, and dates them itself.
+//! The menu only lays these words out, and dates them itself.
 
 use crate::match_rules::MatchRules;
 use crate::match_transcript::MatchTranscript;
@@ -7,8 +6,6 @@ use crate::replay_file::ReplayFile;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// What a list of saved replays says of each one, read off the file's summary, and why one can
-/// no longer be played. The menu only lays the words out, and dates them itself.
 pub struct ReplayListing;
 
 impl ReplayListing {
@@ -18,8 +15,7 @@ impl ReplayListing {
 
     pub const UNREADABLE: &str = "not a replay the game can read";
 
-    /// The words for a file: its ship, seed, seats, length as a clock and who won, and — when reason says why it cannot be played — that reason, else "".
-    /// C# defaults: reason = "".
+    /// `reason` is "" for a file that can be played.
     pub fn row(file: &ReplayFile, reason: &str) -> IndexMap<String, String> {
         let watched = file.choices.as_ref().expect("a replay's choices").watch;
         let mut row = IndexMap::new();
@@ -38,8 +34,7 @@ impl ReplayListing {
         row
     }
 
-    /// Who won: the local seat is "you" (never in a match only watched), the rest bots by number;
-    /// the sea when nobody was dry; nobody yet when it was left before its end.
+    /// The local seat is "you", never in a match only watched; the sea when nobody was dry.
     pub fn winner_text(winner: i32, ended: bool, watched: bool) -> String {
         if !ended {
             return "Left unfinished".to_string();
@@ -57,7 +52,7 @@ impl ReplayListing {
         }
     }
 
-    /// The number the bot on a seat goes by, as the match named it: its seat after the local one, and in a match only watched Bot 1 on from the first seat. 0 for the local seat, which is no bot.
+    /// As the match named it: Bot 1 the seat after the local one (or seat 0 when watched).
     pub fn bot_number(seat: i32, watched: bool) -> i32 {
         if watched {
             seat + 1
@@ -66,7 +61,7 @@ impl ReplayListing {
         }
     }
 
-    /// The words for so many seats, the count still to be put in.
+    /// The count still to be put in.
     pub fn seats_text(seats: i32) -> String {
         if seats == 1 {
             "%d seat".to_string()
@@ -75,7 +70,7 @@ impl ReplayListing {
         }
     }
 
-    /// Why a file cannot be played under the match rules, or "" when it can.
+    /// "" when it can be played.
     pub fn reason(file: Option<&mut ReplayFile>, match_rules: &Arc<MatchRules>) -> String {
         let Some(file) = file else {
             return Self::UNREADABLE.to_string();
@@ -98,7 +93,7 @@ impl ReplayListing {
         String::new()
     }
 
-    /// A ship's name as a title, as the Godot engine capitalizes one: each word between underscores its own, its first letter a capital.
+    /// As Godot capitalizes: each word between underscores its own, its first letter a capital.
     fn capitalized(name: &str) -> String {
         let mut text = String::with_capacity(name.len());
         let mut first = true;
@@ -110,8 +105,7 @@ impl ReplayListing {
             }
 
             if first {
-                // C#'s char.ToUpperInvariant: one char for one, as Rust's to_uppercase is
-                // for every letter a ship's name holds.
+                // As C#'s ToUpperInvariant for every letter a ship's name holds: one char for one.
                 text.extend(glyph.to_uppercase());
             } else {
                 text.push(glyph);

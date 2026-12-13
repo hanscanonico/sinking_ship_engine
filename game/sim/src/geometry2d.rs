@@ -1,14 +1,11 @@
-//! The two questions of Godot's Geometry2D the sim asks, by its own formulas
-//! (`Geometry2D.cs`).
+//! Godot's Geometry2D, by its own formulas, as far as the sim asks it (`Geometry2D.cs`).
 
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 
-/// Godot's Geometry2D, as far as the sim asks it (C# `Geometry2D`).
 pub struct Geometry2D;
 
 impl Geometry2D {
-    /// The point of the segment from a to b nearest a point.
     pub fn get_closest_point_to_segment(point: Vec2, a: Vec2, b: Vec2) -> Vec2 {
         let p = point - a;
         let n = b - a;
@@ -29,8 +26,7 @@ impl Geometry2D {
         a + (n * d)
     }
 
-    /// Whether two segments cross (Godot's segment_intersects_segment, asked only whether
-    /// it gives a point): never two that are parallel or lie along one line.
+    /// Never true of two parallel or colinear segments, as in Godot.
     pub fn segment_intersects_segment(from_a: Vec2, to_a: Vec2, from_b: Vec2, to_b: Vec2) -> bool {
         let b = to_a - from_a;
         let mut c = from_b - from_a;

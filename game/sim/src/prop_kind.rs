@@ -1,49 +1,41 @@
-//! What a kind of prop is, the same for every prop of the kind: whether it can be grabbed and
-//! what holding it costs, whether it is solid, how it meets bodies and the water. One file per
-//! kind, data/props/NAME.json; one prop's form is its layout entry's (ShipProp).
+//! One kind of prop, data/props/NAME.json; one prop's form is its layout entry's (ShipProp).
 
 use crate::brawl_rules::BrawlRules;
 use crate::sim_math::SimMath;
 use std::sync::Arc;
 
-/// What a kind of prop is, the same for every prop of the kind: whether it can be grabbed and
-/// what holding it costs, whether it is solid, how it meets bodies and the water. One file per
-/// kind, data/props/NAME.json; one prop's form is its layout entry's (ShipProp).
 #[derive(Clone, Debug)]
 pub struct PropKind {
-    /// Whether a Grab press may take it.
     pub holdable: bool,
-    /// Whether it holds bodies back, its lid is a surface, a shove lands on it, it runs into bodies and it damages railings, as cargo does (Hazards); one that is not, bodies walk through, and it meets only her walls, blockers, railings and solid props.
+    /// Holds bodies back, bears shoves, hurts railings, as cargo (Hazards); else walked through.
     pub solid: bool,
-    /// Whether a solid one's top is a surface a body stands and lands on, as a crate's lid is; one with none — a chair, its top a back rail — holds bodies back all the same.
+    /// A top bodies stand on, as a crate's; a chair has none yet holds bodies back all the same.
     pub lid: bool,
-    /// The size every prop of the kind is (ShipProp.radius, ShipProp.height) — its model stays inside it; 0 for a kind whose props are each their own size, as cargo is.
+    /// Every prop of the kind this size; 0 where each has its own, as cargo.
     pub radius: f64,
     pub height: f64,
-    /// Water over its underside that lifts it, and its draft afloat, in metres; 0 for the rules'
-    /// cargo values. Furniture rides low, its top near the water.
+    /// Metres, both to lift it and afloat; 0 for the rules' cargo values.
     pub draft: f64,
-    /// Whether it floats anywhere in her water, pressed under the ceiling, lost only to the open sea
-    /// or with nothing under it, never as cargo is when its top meets the ceiling.
+    /// Floats anywhere aboard, pressed under the ceiling, where cargo meeting it would not.
     pub floats_aboard: bool,
-    /// Whether a body moving into it pushes it before it rather than leaning on it as on a wall: the two share the speed into it by their masses — furniture, not laden cargo.
+    /// A body shares its speed with it by mass rather than leaning on it: furniture, not cargo.
     pub gives_way: bool,
-    /// Whether, running into a body however fast, it only pushes it, by the two masses, never staggering it, and crossing a railing never damages it: too light to hurt anyone.
+    /// Only pushes a body it runs into, never staggers it, and never damages a railing.
     pub harmless: bool,
-    /// The fastest a body holding it walks, in m/s.
+    /// m/s.
     pub carry_walk: f64,
-    /// Whether a body holding it may brace, and charge a shove: one that may not throws its shove quick, as an exhausted one does.
+    /// One that may not throws its shove quick, as an exhausted body does.
     pub carry_brace: bool,
     pub carry_charge: bool,
-    /// Whether a landed charged shove knocks it out of its holder's hands, at its feet.
+    /// A landed charged shove knocks it to its holder's feet.
     pub loose_on_charge: bool,
-    /// Whether it keeps its holder afloat in the sea, and the share of the open water's rate the holder's cold meter drains at while it does: above 0, so every match still ends. In a pocket of trapped air the lower of this and pocket_cold_rate drains.
+    /// Keeps its holder afloat in the sea.
     pub afloat: bool,
+    /// Share of the open water's cold rate while afloat by it: above 0, so every match still ends.
     pub sea_cold_rate: f64,
 }
 
 impl Default for PropKind {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         PropKind {
             holdable: false,
@@ -68,7 +60,7 @@ impl Default for PropKind {
 impl PropKind {
     pub const DIRECTORY: &str = "props";
 
-    /// How deep the water over the underside of one of this kind lifts it: its draft, or for cargo's the rules' crate_lift_depth.
+    /// Water over its underside that lifts it.
     pub fn lift(&self, rules: &Arc<BrawlRules>) -> f64 {
         if self.draft > 0.0 {
             self.draft
@@ -77,7 +69,7 @@ impl PropKind {
         }
     }
 
-    /// How deep the underside of one of this kind so tall rides under the water afloat: its draft, or cargo's — the rules' crate_draft, or half its height.
+    /// Its underside's depth afloat.
     pub fn ride(&self, rules: &Arc<BrawlRules>, tall: f64) -> f64 {
         if self.draft > 0.0 {
             self.draft
@@ -86,7 +78,6 @@ impl PropKind {
         }
     }
 
-    /// Every reason this kind cannot be played; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.radius < 0.0 || self.height < 0.0 || (self.radius == 0.0) != (self.height == 0.0) {

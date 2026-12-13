@@ -1,6 +1,4 @@
-//! The sim's own sine, cosine, tangent, arc functions and power: the same bits on every platform,
-//! never asking the platform's C library, never a fused multiply-add (docs/porting.md). FreeBSD
-//! msun's (fdlibm's) algorithms, each within one ulp; `tests/exact_math.rs` holds them to the bit.
+//! fdlibm's trig and pow: same bits everywhere, no libm, no fused multiply-add (docs/porting.md).
 
 // fdlibm's notice: Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Developed
 // at SunSoft, a Sun Microsystems, Inc. business. Permission to use, copy, modify, and distribute
@@ -9,9 +7,6 @@
 // And k_tan.c's: Copyright 2004 Sun Microsystems, Inc. All Rights Reserved. Permission to use,
 // copy, modify, and distribute this software is freely granted, provided that this notice is
 // preserved.
-
-// fdlibm's constants as written, and its loops and late assignments as C# keeps them, so
-// the two read line for line.
 #![expect(
     clippy::excessive_precision,
     clippy::approx_constant,
@@ -23,7 +18,7 @@
 
 use crate::sim_math::SimMath;
 
-/// The sim's own trigonometry and power (C# `ExactMath`).
+/// C# `ExactMath`.
 pub struct ExactMath;
 
 const TWO24: f64 = 16777216.0;
@@ -79,7 +74,7 @@ const PI_OVER_2_B_TAIL: f64 = 2.02226624879595063154e-21; // 0x3BA3198A2E037073
 const PI_OVER_2_C: f64 = 2.02226624871116645580e-21; // 0x3BA3198A2E000000
 const PI_OVER_2_C_TAIL: f64 = 8.47842766036889956997e-32; // 0x397B839A252049C1
 
-/// 1.5 × 2^52: adding and taking it away rounds to the nearest whole number, a half to the even one.
+/// 1.5 × 2^52: adding and taking it away rounds to the nearest whole, a half to even.
 const ROUNDER: f64 = 6755399441055744.0;
 
 // s_atan.c
@@ -144,9 +139,7 @@ const CP_HIGH: f64 = 9.61796700954437255859e-01; // 0x3FEEC709E0000000
 const CP_LOW: f64 = -7.02846165095275826516e-09; // 0xBE3E2FE0145B01F5
 const INV_LN2: f64 = 1.44269504088896338700e+00; // 0x3FF71547652B82FE
 
-// 1/ln 2 in two parts, the first of twenty-one bits, the second 1/ln 2 less the first, rounded.
-// Not fdlibm's: its first part has twenty-four bits, more than the product below has room for,
-// which puts a power of a number near one past 2^31 a hundred ulps out.
+// High part of 21 bits, not fdlibm's 24, which put a power near one past 2^31 a hundred ulps out.
 const INV_LN2_HIGH: f64 = 1.44269466400146484375e+00; // 0x3FF7154700000000
 const INV_LN2_LOW: f64 = 3.76887498563609911454e-07; // 0x3E994AE0BF85DDF4
 
@@ -381,7 +374,7 @@ impl ExactMath {
         }
     }
 
-    /// The arc sine; of a number past one either way, NaN.
+    /// NaN past one either way.
     pub fn asin(x: f64) -> f64 {
         let hx = high(x);
         let ix = hx & 0x7fffffff;
@@ -435,8 +428,7 @@ impl ExactMath {
         }
     }
 
-    /// A number to a power, as C99's pow has every case: anything to the power nothing
-    /// is one, one to any power is one, a negative number to a power not whole is NaN.
+    /// Every case as C99's pow: x^0 and 1^y are one, a negative to a power not whole is NaN.
     pub fn pow(x: f64, y: f64) -> f64 {
         let hx = high(x);
         let lx = low(x);
@@ -568,8 +560,7 @@ impl ExactMath {
                 };
             }
 
-            // x within 2^-20 of one: its logarithm from x − x²/2 + x³/3 − x⁴/4. t has
-            // thirty-two bits at most, so its product with INV_LN2_HIGH is exact.
+            // x within 2^-20 of one, log by series; t has ≤ 32 bits, so t × INV_LN2_HIGH is exact.
             t = ax - 1.0;
             let wl = (t * t) * (0.5 - (t * (0.3333333333333333333333 - (t * 0.25))));
             u = INV_LN2_HIGH * t;
@@ -786,8 +777,7 @@ fn kernel_tan(x: f64, y: f64, iy: i32) -> f64 {
     t + (a * (s + (t * v)))
 }
 
-/// An angle past π/4 as a count of quarter turns and what is left of it within π/4,
-/// in two parts: the count's last three bits and its sign are given.
+/// Quarter turns (only last three bits and sign kept) and the rest within π/4, in two parts.
 fn rem_pi_over_2(x: f64) -> (i32, f64, f64) {
     let hx = high(x);
     let ix = hx & 0x7fffffff;
@@ -843,8 +833,7 @@ fn rem_pi_over_2(x: f64) -> (i32, f64, f64) {
     (turns, ty0, ty1)
 }
 
-/// Payne and Hanek's reduction: x, as nx numbers of twenty-four bits scaled by 2^e0,
-/// times as much of 2/π as its size asks, the whole quarter turns dropped.
+/// Payne and Hanek's reduction: x as nx 24-bit parts scaled by 2^e0, times enough of 2/π.
 fn kernel_rem_pi_over_2(x: &[f64], nx: usize, e0: i32) -> (i32, f64, f64) {
     const JK: i32 = 4;
     let mut iq = [0i32; 20];

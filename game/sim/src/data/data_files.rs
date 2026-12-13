@@ -1,5 +1,4 @@
-//! The data folder as the loaders read it: each file's JSON by its path under the folder, parsed
-//! once; resolves a resource written as a file of its own, `{"external": "rules/brawl.json"}`.
+//! Each file parsed once; resolves a resource of its own file, `{"external": "rules/brawl.json"}`.
 
 use indexmap::IndexMap;
 use std::cell::RefCell;
@@ -12,8 +11,7 @@ use crate::data::json_value::{JsonKind, JsonValue};
 
 const EXTERNAL_FIELD: &str = "external";
 
-/// The files of a data folder, each parsed once (C# `DataFiles`). Read through `&self`,
-/// so a loader and the loaders it calls can share one.
+/// Read through `&self`, so a loader and the loaders it calls can share one.
 #[derive(Debug)]
 pub struct DataFiles {
     root: PathBuf,
@@ -22,7 +20,6 @@ pub struct DataFiles {
 }
 
 impl DataFiles {
-    /// The files of the data folder at a path.
     pub fn new(root: impl Into<PathBuf>) -> Self {
         DataFiles {
             root: root.into(),
@@ -30,8 +27,7 @@ impl DataFiles {
         }
     }
 
-    /// The path under the data folder an object refers to, or `None` where it is a
-    /// resource written inline.
+    /// `None` for a resource written inline.
     pub fn external_path(value: &JsonValue) -> Option<&str> {
         if value.kind != JsonKind::Object || value.fields.len() != 1 {
             return None;
@@ -43,9 +39,7 @@ impl DataFiles {
         }
     }
 
-    /// A resource read by its class's loader: the object itself where it is inline, the
-    /// file it names where it is `{"external": path}`. A reference with no files to read it
-    /// from is a `DataError`.
+    /// Inline, or the file `{"external": path}` names: an error with no files to read it from.
     pub fn read<T>(
         value: &JsonValue,
         where_: &str,
@@ -66,7 +60,6 @@ impl DataFiles {
         read(&file, path)
     }
 
-    /// A file's JSON, by its path under the folder.
     pub fn file(&self, relative: &str) -> Result<Arc<JsonValue>, DataError> {
         if let Some(value) = self.parsed.borrow().get(relative) {
             return Ok(Arc::clone(value));

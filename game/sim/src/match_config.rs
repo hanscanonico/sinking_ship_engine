@@ -1,6 +1,4 @@
-//! The typed statement of one match, the only way a match starts: seed, seat count, the rules,
-//! ship and scenario it plays, who fills the seats, and a hash of that data so a replay refuses
-//! changed numbers. The sim keeps no static state, so the Data folder it plays from is kept here.
+//! A match's typed statement; the sim keeps no static state, so its Data folder is kept here.
 
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
@@ -26,15 +24,12 @@ use crate::ticks::Ticks;
 use std::sync::Arc;
 use std::sync::{Mutex, OnceLock};
 
-/// Its DataHash worked out ahead (KeepDataHash), with the fields it is a function of.
 #[derive(Clone, Debug)]
 struct Hashed {
     pub fields: DataFields,
     pub hash: String,
 }
-/// What DataHash is a function of (DataFields): the rules, ship, scenario, bonus rules, sea and
-/// grid as the instances themselves, and the countdown. C#'s `object?[]` of six, less the goal,
-/// with the sea and the grid (ADR 0057).
+/// C#'s `object?[]` of six, less the goal, with the sea and the grid (ADR 0057).
 #[derive(Clone, Debug)]
 pub struct DataFields {
     pub rules: Arc<BrawlRules>,
@@ -46,8 +41,7 @@ pub struct DataFields {
     pub grid: Option<Arc<IndexRules>>,
 }
 
-/// What a config reads from its Data folder, read as it is made so bad data is one of its
-/// problems rather than a panic on the match's thread: each the data, or why it did not read.
+/// Read when made: bad data becomes one of its problems, not a panic on the match's thread.
 struct Loaded {
     sea: Result<Arc<SeaPhysics>, String>,
     grid: Result<Arc<IndexRules>, String>,
@@ -71,11 +65,8 @@ impl Loaded {
     }
 }
 
-/// A value's saved numbers as text, what DataHash hashes: `{Name=value,...}` over the public
-/// fields in ordinal order of their C# names (Unsaved ones left out), a double as its 16 hex
-/// bits. No golden holds a hash of it, so it need only be the same on every machine.
+/// `{Name=value,...}` in C# ordinal name order, f64 as hex bits; need only match across machines.
 pub trait Describe {
-    /// Appends the value's text.
     fn describe_into(&self, text: &mut String);
 }
 
@@ -88,8 +79,7 @@ impl Hashed {
     }
 }
 
-/// A match's stock as its config keeps it: let go of as the config is dropped
-/// (ShapeStock::let_go), so no shape left in it keeps it.
+/// Lets go of the stock as the config drops, so no shape left in it keeps it alive.
 struct Shapes(Arc<ShapeStock>);
 
 impl Drop for Shapes {
@@ -98,9 +88,7 @@ impl Drop for Shapes {
     }
 }
 
-/// The typed statement of one match. Changed while a match is set up, then shared as
-/// `Arc<MatchConfig>`: what it works out on first asking sits behind a `OnceLock` (the kept hash
-/// a `Mutex`), so every getter takes `&self` and it stays `Send + Sync`.
+/// Shared as `Arc<MatchConfig>`: lazy parts sit behind `OnceLock`/`Mutex`, so getters take `&self`.
 pub struct MatchConfig {
     pub match_seed: i64,
     pub seats: i32,
@@ -108,41 +96,32 @@ pub struct MatchConfig {
     pub ship: Arc<ShipLayout>,
     pub scenario: Arc<SinkScenario>,
     pub countdown_ticks: i32,
-    /// Seats 0…humans-1 are played locally; the rest are bots of bot_tier. An online client's counts every seat: the server plays the bots (RoomClient).
+    /// Seats below this play locally, the rest are bots; online, it counts every seat (RoomClient).
     pub humans: i32,
     /// A BotProfile under Data/bots/, by file name.
     pub bot_tier: String,
-    /// How bonuses come aboard: the match data's bonus rules, or `None` for a match without bonuses.
     pub bonus_rules: Option<Arc<BonusRules>>,
-    /// The Data folder the match reads its sea, its grid and its pacing from.
     pub data_root: String,
-    /// Its sinking, baked once from the ship, the scenario and the seed (Schedule()): match data every MatchSim of this match shares, so a sim resumed from a snapshot never bakes it again.
+    /// Baked once, shared by every MatchSim of the match: a resumed snapshot never bakes again.
     schedule: OnceLock<Arc<SinkSchedule>>,
-    /// Her shapes as every reader of the match builds them (Shapes()).
     shapes: OnceLock<Shapes>,
-    /// The must-sink rule's bakes under way (Choosing), the very one another config took when it shares this one's sinking (ShareSinking, SameSinking: `Shared::ptr_eq`).
+    /// Shared with a config of the same sinking (ShareSinking), compared by `Shared::ptr_eq`.
     choosing: OnceLock<Shared<must_sink::Choosing>>,
-    /// Its sinking received from the host (ReceiveSinking).
     received: Option<Arc<must_sink::Choice>>,
     loaded: Loaded,
     sea: OnceLock<Arc<SeaPhysics>>,
     grid: OnceLock<Arc<IndexRules>>,
     kinds: OnceLock<Arc<PropKinds>>,
-    /// Its DataHash worked out ahead (KeepDataHash), or `None`.
     hashed: Mutex<Option<Hashed>>,
 }
 
 impl MatchConfig {
-    /// The goal as the data hash says it (DataHash): survival's number, from when there were
-    /// two (ADR 0056).
+    /// Survival's number, from when there were two goals (ADR 0056).
     const SURVIVAL_GOAL: &str = ",1";
 
-    /// The rule a match ends by, as the data hash says it: won the tick one seat is left in
-    /// (ADR 0107). A log recorded before it, when a lone seat played on to her end for its win,
-    /// is refused as made with other data rather than played to another result.
+    /// Won when one seat is left (ADR 0107): an older log is refused, not played to another result.
     const WON_AT_ONE_LEFT: &str = ",won at one left";
 
-    /// C# defaults: countdown = 0.
     pub fn new(
         data_root: &str,
         seed_value: i64,
@@ -175,8 +154,7 @@ impl MatchConfig {
         }
     }
 
-    /// A match from data alone, for a tool or a test. A positive `seat_count` overrides the data's;
-    /// a non-blank `ship_name` names the fleet's ship it is played on, in her open sea.
+    /// A positive `seat_count` overrides the data's; a non-blank `ship_name` picks the fleet's ship.
     pub fn from_rules(
         match_rules: &Arc<MatchRules>,
         seed_value: i64,
@@ -231,8 +209,7 @@ impl MatchConfig {
         config
     }
 
-    /// A copy of a scenario played that many times quicker, its limits too: the same sinking,
-    /// sooner in match time, never shared with a normal match's.
+    /// The same sinking sooner in match time, limits too; never shared with a normal match's.
     pub fn quickened(
         scenario: Option<&Arc<SinkScenario>>,
         clock: f64,
@@ -247,8 +224,7 @@ impl MatchConfig {
         Some(Arc::new(quick))
     }
 
-    /// The sea's physics of its Data folder, read as the config was made; a sea that did not
-    /// read is one of its problems, and asking for it then panics.
+    /// Panics if the sea did not read (then one of its problems).
     pub fn sea(&self) -> Arc<SeaPhysics> {
         Arc::clone(self.sea.get_or_init(|| {
             Arc::clone(
@@ -260,7 +236,7 @@ impl MatchConfig {
         }))
     }
 
-    /// Its sea as given or read, `None` where it did not read: what the data hash describes.
+    /// `None` where it did not read: what the data hash describes.
     fn sea_if_any(&self) -> Option<Arc<SeaPhysics>> {
         match self.sea.get() {
             Some(given) => Some(Arc::clone(given)),
@@ -268,7 +244,6 @@ impl MatchConfig {
         }
     }
 
-    /// Its grid as given or read, `None` where it did not read.
     fn grid_if_any(&self) -> Option<Arc<IndexRules>> {
         match self.grid.get() {
             Some(given) => Some(Arc::clone(given)),
@@ -276,8 +251,7 @@ impl MatchConfig {
         }
     }
 
-    /// The pacing its sinking plays at: the scenario's own, or the Data folder's as read when
-    /// the config was made (SinkScenario.Paced).
+    /// The scenario's own, else the Data folder's (SinkScenario.Paced).
     pub fn pacing(&self) -> Result<Arc<SinkPacing>, String> {
         match &self.scenario.pacing {
             Some(own) => Ok(Arc::clone(own)),
@@ -285,8 +259,7 @@ impl MatchConfig {
         }
     }
 
-    /// Gives the config a sea of its own before anything asks for it: what C# does by changing
-    /// the one `Sea()` hands out (a test turning capsized_movement off). Panics once asked.
+    /// What C# does by changing the one `Sea()` hands out (a test turning capsized_movement off).
     pub fn give_sea(&self, sea: SeaPhysics) {
         assert!(
             self.sea.set(Arc::new(sea)).is_ok(),
@@ -294,8 +267,6 @@ impl MatchConfig {
         );
     }
 
-    /// Gives the config a grid of its own before anything asks for it: what C# does by changing
-    /// the one `Grid()` hands out (a test scanning every surface). Panics once asked.
     pub fn give_grid(&self, grid: IndexRules) {
         assert!(
             self.grid.set(Arc::new(grid)).is_ok(),
@@ -303,8 +274,7 @@ impl MatchConfig {
         );
     }
 
-    /// The spatial index's cells of its Data folder, read as the config was made; a grid that
-    /// did not read is one of its problems, and asking for it then panics.
+    /// Panics if the grid did not read (then one of its problems).
     pub fn grid(&self) -> Arc<IndexRules> {
         Arc::clone(self.grid.get_or_init(|| {
             Arc::clone(
@@ -316,7 +286,7 @@ impl MatchConfig {
         }))
     }
 
-    /// Where the kinds of her props are read: her props' own, as she was loaded, or the Data folder's for a ship made by hand with none.
+    /// Her props' own kinds, or the Data folder's for a ship made by hand with none.
     pub fn kinds(&self) -> Arc<PropKinds> {
         for prop in &self.ship.props {
             if let Some(kinds) = &prop.kinds {
@@ -330,19 +300,16 @@ impl MatchConfig {
         )
     }
 
-    /// The match's sinking (SinkSchedule.ForMatch), built on first asking.
     pub fn schedule(&self) -> Arc<SinkSchedule> {
         if let Some(schedule) = self.schedule.get() {
             return Arc::clone(schedule);
         }
 
-        // Built with no lock held (the build asks this config for its sinking), then kept
-        // unless another asker kept one first — as C#, which builds on one thread.
+        // Built with no lock held (the build asks this config for its sinking); first kept wins.
         let built = Arc::new(SinkSchedule::for_match(self, None));
         Arc::clone(self.schedule.get_or_init(|| built))
     }
 
-    /// The shapes of her every reader of the match builds alike (ShapeStock), kept once.
     pub fn shapes(&self) -> Arc<ShapeStock> {
         let kept = self
             .shapes
@@ -350,7 +317,7 @@ impl MatchConfig {
         Arc::clone(&kept.0)
     }
 
-    /// The match's sinking built as a kind, a SinkSchedule of a tool's own (SinkSchedule.ForMatch), before anything has asked for it; `None`, and the one built left as it is, once something has.
+    /// A tool's own kind of schedule; `None` once something has already built one.
     pub fn schedule_as(&self, kind: sink_schedule::Maker) -> Option<Arc<SinkSchedule>> {
         if self.schedule.get().is_some() {
             return None;
@@ -363,7 +330,7 @@ impl MatchConfig {
         }
     }
 
-    /// How its hit was chosen and baked: received from the host, or the must-sink rule run to its end — straight through, or on from where BakeSome left it; `None` for a match the physics does not sink.
+    /// Received from the host, or the must-sink rule run to its end; `None` if she does not sink.
     pub fn sinking(&self) -> Option<Arc<must_sink::Choice>> {
         if let Some(received) = &self.received {
             return Some(Arc::clone(received));
@@ -375,7 +342,7 @@ impl MatchConfig {
             .and_then(|choosing| choosing.borrow().choice())
     }
 
-    /// Runs the must-sink rule's bakes on by up to so many steps, one after another, so a scene can spread them across frames; whether they are over — at once for a match with nothing to bake.
+    /// Up to `steps` bake steps, to spread them across frames; whether the bakes are over.
     pub fn bake_some(&self, steps: i64) -> bool {
         match self.choosing() {
             None => true,
@@ -383,7 +350,7 @@ impl MatchConfig {
         }
     }
 
-    /// The must-sink rule her sinking is chosen by, begun at the first ask, for a host to run its bakes where it will (MustSink.Choosing.Next); `None` for a match with nothing to bake: her sinking received, no structure, or a scenario that is not physical.
+    /// `None` with nothing to bake: her sinking received, no structure, or a scenario not physical.
     pub fn choosing(&self) -> Option<Shared<must_sink::Choosing>> {
         if self.received.is_some() || !self.scenario.is_physical() {
             return None;
@@ -406,7 +373,6 @@ impl MatchConfig {
         )
     }
 
-    /// The steps its bakes have taken so far, for a scene's progress.
     pub fn bake_steps(&self) -> i64 {
         match self.choosing.get() {
             Some(choosing) => choosing.borrow().steps(),
@@ -414,7 +380,7 @@ impl MatchConfig {
         }
     }
 
-    /// Takes another's sinking, baked or under way, when it is this match's too — the same ship, scenario and seed make the same sinking — and none is under way here; whether it took it.
+    /// The same ship, scenario and seed make the same sinking; taken only if none is under way here.
     pub fn share_sinking(&mut self, other: Option<&MatchConfig>) -> bool {
         let Some(other) = other else {
             return false;
@@ -439,7 +405,7 @@ impl MatchConfig {
         self.choosing.get().is_some() || self.received.is_some()
     }
 
-    /// Whether another bakes the very sinking this does, under way or made: one took it from the other (ShareSinking), or it is this one; never before its bakes begin.
+    /// One took it from the other (ShareSinking); never true before its bakes begin.
     pub fn same_sinking(&self, other: Option<&MatchConfig>) -> bool {
         match (other, self.choosing.get()) {
             (Some(other), Some(mine)) => other
@@ -450,7 +416,7 @@ impl MatchConfig {
         }
     }
 
-    /// Plays a timeline, the host's, with the hit it was baked from drawn again here (MustSink.Replay) — never baked here; false, and nothing taken, when this end cannot draw that hit.
+    /// The host's timeline, its hit drawn again here, never baked; false when this end cannot draw it.
     pub fn receive_sinking(&mut self, timeline: &Arc<SinkTimeline>) -> bool {
         let sink_stream = SeedStreams::derive(self.match_seed, "sink");
         let structure = self
@@ -467,7 +433,6 @@ impl MatchConfig {
         }
     }
 
-    /// Every reason this match cannot start; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.seats < 1 {
@@ -507,8 +472,7 @@ impl MatchConfig {
         found
     }
 
-    /// Why the sea, the grid or the pacing it reads from its Data folder cannot serve: each
-    /// read as the config was made, the sea and the pacing asked only of a sinking physics plays.
+    /// The sea and the pacing are asked only of a sinking physics plays.
     fn data_problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         match self.grid_if_any() {
@@ -535,22 +499,18 @@ impl MatchConfig {
         found
     }
 
-    /// A hash of every number the match loaded, the goal it plays for (ADR 0056) and the rule it
-    /// ends by (ADR 0107), the sea and the grid (ADR 0057). The sim's own hash, not the Godot
-    /// game's.
+    /// With the goal (ADR 0056), the end rule (ADR 0107), sea and grid (ADR 0057); not Godot's hash.
     pub fn data_hash(&self) -> String {
         self.hash_of(true)
     }
 
-    /// The data hash as input logs of format 1 kept it, without the sea and the grid: what a
-    /// replay recorded before them is held to (InputLog.Matches).
+    /// As format-1 input logs kept it, without the sea and the grid (InputLog.Matches).
     pub fn data_hash_before_sea(&self) -> String {
         self.hash_of(false)
     }
 
     fn hash_of(&self, with_sea: bool) -> String {
-        // C# describes a list of these: `[rules,ship,scenario,countdown,[kinds…](,bonus)(,goal)]`,
-        // then here the rule it ends by (ADR 0107), the sea and the grid.
+        // C#: `[rules,ship,scenario,countdown,[kinds…](,bonus)(,goal)]`, then end rule, sea, grid.
         let mut text = String::from("[");
         self.rules.describe_into(&mut text);
         text.push(',');
@@ -584,7 +544,7 @@ impl MatchConfig {
         hex
     }
 
-    /// Works out DataHash ahead and keeps it, with the fields it is a function of (DataFields), for the runner the match is made with later (KeptDataHash). Kept already for the data it holds, it is kept as it is.
+    /// For the runner made later (KeptDataHash); already kept for the data it holds, left as it is.
     pub fn keep_data_hash(&self) {
         let kept = self.hashed.lock().expect("the kept hash").clone();
         if let Some(kept) = kept {
@@ -598,7 +558,7 @@ impl MatchConfig {
         *self.hashed.lock().expect("the kept hash") = Some(Hashed::new(fields, &hash));
     }
 
-    /// DataHash: the one kept ahead (KeepDataHash) while this config holds the very data it was worked out from (Holds), else worked out now.
+    /// The one kept ahead while this config holds the data it came from (Holds), else worked out now.
     pub fn kept_data_hash(&self) -> String {
         let kept = self.hashed.lock().expect("the kept hash").clone();
         match kept {
@@ -607,7 +567,6 @@ impl MatchConfig {
         }
     }
 
-    /// What DataHash is a function of, kept as they are now (Holds).
     pub fn data_fields(&self) -> DataFields {
         DataFields {
             rules: Arc::clone(&self.rules),
@@ -620,8 +579,7 @@ impl MatchConfig {
         }
     }
 
-    /// Whether this config holds the very data `fields` kept, without walking her ship: the same
-    /// rules, ship and bonus rules (`Arc::ptr_eq`), countdown, and an equal scenario, sea and grid.
+    /// Without walking her ship: rules, ship, bonus rules by pointer; scenario, sea, grid by value.
     pub fn holds(&self, fields: &DataFields) -> bool {
         fn same<T>(mine: &Option<Arc<T>>, theirs: &Option<Arc<T>>) -> bool {
             match (mine, theirs) {
@@ -645,14 +603,14 @@ impl MatchConfig {
                 || Self::describe(&*self.scenario) == Self::describe(&*fields.scenario))
     }
 
-    /// A value's saved numbers, as text (Describe): what DataHash hashes and what tells two scenarios of the same numbers as one.
+    /// What DataHash hashes, and what tells two scenarios of the same numbers as one.
     pub fn describe(value: &dyn Describe) -> String {
         let mut text = String::new();
         value.describe_into(&mut text);
         text
     }
 
-    /// Every kind of prop her layout carries, once each, in the order of their names — by their characters' numbers, the same on every machine (Rust's `str` order is UTF-8's, C#'s ordinal UTF-16's: the same for names within the BMP's first part, as every kind's is).
+    /// Sorted by `str` (UTF-8) order: C#'s ordinal UTF-16 order too, for every kind's BMP name.
     fn prop_kinds_of(&self) -> Vec<Option<Arc<PropKind>>> {
         let mut names: Vec<&str> = Vec::new();
         for prop in &self.ship.props {
@@ -667,7 +625,7 @@ impl MatchConfig {
     }
 }
 
-/// SHA-256 (FIPS 180-4): C#'s `SHA256`, for DataHash and the timeline's digests.
+/// SHA-256 (FIPS 180-4), C#'s `SHA256`.
 pub(crate) fn sha256(message: &[u8]) -> [u8; 32] {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
@@ -742,11 +700,10 @@ pub(crate) fn sha256(message: &[u8]) -> [u8; 32] {
     digest
 }
 
-// The walk's values (C#'s `Describe(object, …)` switch): a number, a flag, a text, a list,
-// a value that may be none, and a shared one as what it points at.
+// The walk's values (C#'s `Describe(object, …)` switch).
 
 impl Describe for f64 {
-    /// Its bits, sixteen hex digits: the same text on every runtime.
+    /// Its bits as hex: the same text on every runtime.
     fn describe_into(&self, text: &mut String) {
         text.push_str(&format!("{:016x}", self.to_bits()));
     }
@@ -814,9 +771,7 @@ impl<T: Describe + ?Sized> Describe for Arc<T> {
     }
 }
 
-/// A data class's walk: its saved fields in the ordinal order of their C# names, each with its
-/// `Name=` text. The struct is taken apart whole, so a field neither walked nor listed `unhashed`
-/// does not compile. Used where a struct keeps a private cache, in its own module.
+/// Destructures whole, so a field neither walked nor listed `unhashed` does not compile.
 macro_rules! describe_fields {
     ($($type:ident)::+ { $($label:literal => $field:ident),* $(,)? } $(unhashed: $($skip:ident),+)?) => {
         impl $crate::match_config::Describe for $($type)::+ {
@@ -835,7 +790,7 @@ macro_rules! describe_fields {
 
 pub(crate) use describe_fields;
 
-/// An enum's walk: its number (C#'s `Convert.ToInt64`).
+/// An enum as its number (C#'s `Convert.ToInt64`).
 macro_rules! describe_enums {
     ($($type:ty),* $(,)?) => {
         $(
@@ -848,8 +803,7 @@ macro_rules! describe_enums {
     };
 }
 
-// Written by a script from the C# sources and the Rust structs: every class the data hash's walk
-// reaches, each one's public fields but [Unsaved] ones, in ordinal order of their names.
+// Generated from the C# sources: saved public fields in ordinal order of their C# names.
 
 describe_fields!(crate::brawl_rules::BrawlRules {
     "AirControl=" => air_control,

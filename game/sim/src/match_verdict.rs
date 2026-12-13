@@ -1,6 +1,4 @@
-//! How the sea settles a match and places its seats: the match is won the tick one seat is left
-//! in, and over with nobody left (ADR 0107). Play goes on after a win until the winner is out or
-//! her sinking is over, and nothing in it changes the result. A seat is its index into `seats`.
+//! Won the tick one seat is left in, over with none; play after it changes nothing (ADR 0107).
 
 use crate::match_state::{MatchPhase, MatchState};
 use crate::player_state::{PlayerBody, PlayerState};
@@ -8,12 +6,11 @@ use crate::ship_pose::ShipPose;
 use crate::sim_event::SimEvent;
 use crate::sinking::cell_map::CellMap;
 
-/// How the sea settles a match and places its seats (the module's docs, ADR 0107). A seat out is
-/// its index into `MatchState::seats`.
+/// A seat is its index into `MatchState::seats`.
 pub struct MatchVerdict;
 
 impl MatchVerdict {
-    /// The seats of live — the seats on one piece of her (Pieces): every seat, while she does not break — who go out with that piece on a tick: on the tick it is gone (goneTick), whoever is still inside it, in seat order, as poseNow has its cells — the frame the tick stands in on it. By seat number.
+    /// Of `live` (one piece's seats), those still inside it the tick it is gone, as poseNow has it.
     pub fn gone_with(
         live: &[&PlayerState],
         pose_now: &ShipPose,
@@ -30,9 +27,7 @@ impl MatchVerdict {
         going
     }
 
-    /// The seats of `left` the sea puts out once nothing but the cold can change (all swim, every
-    /// surface of her is `wade_depth` under): all but the one alone with the most cold left. On a
-    /// wreck that keeps dry footing nothing else ends a match. By seat number.
+    /// Once all swim and all of her is `wade_depth` under: all but the one with the most cold left.
     pub fn by_the_cold(
         left: &[&PlayerState],
         sunk: &mut dyn FnMut() -> bool,
@@ -76,7 +71,7 @@ impl MatchVerdict {
         going
     }
 
-    /// The cold a player has left, in seconds: its meter's, and each unspent spare meter its bonuses give it (Double life) a full meter more — spares each seat's, by seat, none when empty.
+    /// Seconds; each unspent spare meter (Double life) a full meter more. `spares` by seat.
     pub fn cold_left(player: &PlayerState, spares: &[f64]) -> f64 {
         player.cold
             + if !spares.is_empty() {
@@ -86,7 +81,7 @@ impl MatchVerdict {
             }
     }
 
-    /// Whether one places above other, both out on one tick: more cold left (ColdLeft, spares); as much, the drier — fewer ticks swum all match, the game being to be the last one dry; as dry, more shoves landed. Alike in all three, neither does, and they share a place.
+    /// More cold left; then fewer ticks swum (the last one dry); then more shoves; else a tie.
     pub fn outlasts(one: &PlayerState, other: &PlayerState, spares: &[f64]) -> bool {
         let cold = Self::cold_left(one, spares) - Self::cold_left(other, spares);
         if cold != 0.0 {
@@ -100,9 +95,7 @@ impl MatchVerdict {
         one.shoves > other.shoves
     }
 
-    /// Places a tick's exits into events, seats out together sharing a place unless one outlasts
-    /// the other. One seat left in of two or more has won: placed first, told, and play goes on
-    /// until it is out or `over_tick` comes, nothing changed (ADR 0107; one seat alone plays on).
+    /// Seats out together share a place unless one outlasts the other; one seat alone plays on.
     pub fn place(
         state: &mut MatchState,
         exits: &[i32],

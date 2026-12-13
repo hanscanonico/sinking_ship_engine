@@ -1,5 +1,4 @@
-//! Reads the bots' rules from their exported JSON (`Data/BotLoaders.cs`, DataReader): every
-//! field a tier's profile has in the Godot game, and no other.
+//! A tier's profile from JSON (`Data/BotLoaders.cs`): every field the Godot one has, no other.
 
 use std::sync::Arc;
 
@@ -10,13 +9,10 @@ use crate::data::data_reader::DataReader;
 use crate::data::json_value::{JsonKind, JsonValue};
 use crate::data::rules_loaders::RulesLoaders;
 
-/// The bots' loaders (C# `BotLoaders`).
 pub struct BotLoaders;
 
 impl BotLoaders {
-    /// A tier's profile, each kind its bonus_worth names written inline or as a file of its
-    /// own, read from the files when it is one.
-    /// C# defaults: files = null.
+    /// A bonus_worth kind may be a file of its own, read from `files`.
     pub fn read_bot_profile(
         value: &JsonValue,
         where_: &str,
@@ -98,8 +94,7 @@ impl BotLoaders {
 
             let kind = &pair.items[0];
             if kind.kind == JsonKind::Null {
-                // C# keeps a null kind (`null!`) for Problems() to tell; the sim's lists hold
-                // no None (docs/sim-architecture.md), and no exported tier names one.
+                // C# keeps it for Problems(); the sim's lists hold no None, and no tier names one.
                 return Err(DataError::new(format!("{at}: names no kind")));
             }
 
