@@ -1,41 +1,33 @@
-//! A room code's slots (the Unity game's CodeSlots): four letters of the code's alphabet,
-//! typed, erased, turned with the keys or a pad, or pasted: the Online screen's room code
-//! (`online_menu`, ADR 0120).
+//! A room code's four slots, as RoomCodec.CodeLength (the Unity game's CodeSlots; ADR 0120).
 
-/// How many letters a room code has (RoomCodec.CodeLength).
 pub const CODE_LENGTH: usize = 4;
 
-/// The letters a room code is made of: no I and no O, which nobody reads apart (RoomCodec.CodeLetters).
+/// No I and no O, which nobody reads apart (RoomCodec.CodeLetters).
 pub const CODE_LETTERS: &str = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 
-/// The slots, each a letter or empty.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CodeSlots {
     letters: [Option<char>; CODE_LENGTH],
 }
 
 impl CodeSlots {
-    /// Every slot empty.
     pub fn new() -> CodeSlots {
         CodeSlots::default()
     }
 
-    /// How many slots.
     pub fn count(&self) -> usize {
         CODE_LENGTH
     }
 
-    /// A slot's letter, or `None` while empty.
     pub fn get(&self, index: usize) -> Option<char> {
         self.letters[index]
     }
 
-    /// The code the slots spell, the empty ones left out.
+    /// The empty slots left out.
     pub fn code(&self) -> String {
         self.letters.iter().flatten().collect()
     }
 
-    /// Fills the slots with a text's code letters ([`letters`]), the rest emptied.
     pub fn set(&mut self, typed: &str) {
         let letters: Vec<char> = letters(typed).chars().collect();
         for (index, slot) in self.letters.iter_mut().enumerate() {
@@ -43,8 +35,7 @@ impl CodeSlots {
         }
     }
 
-    /// A letter typed into a slot: the slot after takes the focus, or the same where the letter
-    /// is no code letter (an I); -1 where it is no letter at all.
+    /// The slot to focus after: the same for no code letter (an I); -1 for no letter at all.
     pub fn type_letter(&mut self, index: usize, typed: char) -> i32 {
         let upper = typed.to_ascii_uppercase();
         if !upper.is_ascii_uppercase() {
@@ -57,7 +48,7 @@ impl CodeSlots {
         index as i32 + 1
     }
 
-    /// Backspace in a slot: empties it, or the one before where it is empty; the slot that has the focus after.
+    /// Empties the slot, or the one before where it is empty; returns the slot focused after.
     pub fn erase(&mut self, index: usize) -> usize {
         let at = if self.letters[index].is_some() || index == 0 {
             index
@@ -68,7 +59,7 @@ impl CodeSlots {
         at
     }
 
-    /// Turns a slot round the code letters by a step: an empty one up to the first, down to the last.
+    /// An empty slot turns up to the first letter, down to the last.
     pub fn turn(&mut self, index: usize, step: i32) {
         let letters: Vec<char> = CODE_LETTERS.chars().collect();
         let count = letters.len() as i32;
@@ -83,7 +74,6 @@ impl CodeSlots {
     }
 }
 
-/// A text's code letters, upper-cased, the rest left out, no more than [`CODE_LENGTH`].
 pub fn letters(typed: &str) -> String {
     typed
         .to_uppercase()

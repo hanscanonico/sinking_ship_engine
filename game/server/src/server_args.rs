@@ -1,28 +1,20 @@
-//! What the server is told (the Unity port's `ServerArgs`, the Godot game's `--server` flags):
-//! `--data=DIR --port=N --bind=ADDRESS --matches=N --seed=N`, each also as `--key VALUE`.
-
-// --port and --bind are ServerRules' unless given; the server quits once --matches matches have
-// finished (never at 0); --seed makes every match's seed repeat, never the room codes. Anything
-// else is a problem, and the server does not start.
+//! The server's switches (the Unity port's `ServerArgs`); --seed never seeds the room codes.
 
 use sim::match_choices::MatchChoices;
 
-/// The line `--help` prints.
 pub const USAGE: &str =
     "usage: last_one_dry_server [--data=DIR] [--port=N] [--bind=ADDRESS] [--matches=N] [--seed=N]";
 
 #[derive(Clone, Debug)]
 pub struct ServerArgs {
-    /// The data root: the one beside the executable, else this checkout's, unless given.
     pub data: String,
     /// 0 and "" when not given: ServerRules' port and address.
     pub port: i32,
     pub bind_address: String,
-    /// Matches the server finishes before it quits; 0 for no end.
+    /// 0 for no end.
     pub matches: i32,
-    /// The seed as typed, through MatchChoices' rule; "" for none.
+    /// Only its seed is read; "" for none.
     pub choices: MatchChoices,
-    /// Whether `--help` was asked for: the usage printed, nothing served.
     pub help: bool,
     pub problems: Vec<String>,
 }
@@ -41,8 +33,7 @@ impl Default for ServerArgs {
     }
 }
 
-/// The data folder beside the executable (a shipped server's, the image's), else this
-/// checkout's.
+/// Beside the executable (a shipped server's, the image's), else this checkout's.
 pub fn default_data() -> String {
     shoal_paths::find("data", concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"))
         .to_string_lossy()
@@ -50,8 +41,6 @@ pub fn default_data() -> String {
 }
 
 impl ServerArgs {
-    /// The switches given, in order: each a problem when it is none of the server's or its
-    /// value is no such value.
     pub fn parse<S: AsRef<str>>(args: &[S]) -> ServerArgs {
         let mut parsed = ServerArgs::default();
         let mut rest = args.iter().map(AsRef::as_ref);
@@ -82,7 +71,7 @@ impl ServerArgs {
         parsed
     }
 
-    /// A whole number from least to most, written in digits alone; else a problem, and 0.
+    /// Digits alone, no sign; else a problem, and 0.
     fn number(&mut self, key: &str, value: &str, least: i32, most: i32) -> i32 {
         let digits = !value.is_empty() && value.chars().all(|digit| digit.is_ascii_digit());
         match value.parse::<i32>() {

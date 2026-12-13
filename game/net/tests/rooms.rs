@@ -1,10 +1,4 @@
-//! RoomsTests (from the Godot test_rooms.gd): four-letter codes, unique, read in any case and
-//! drawn apart from the match seeds; the host starts the match and bots take the empty seats
-//! (D10); a player who goes leaves their seat to a bot; a full room refuses a join.
-
-// A match sinks at the pace the server says, and has bonuses as it says, its players' too; and a
-// finished match is let go, its room waiting for its host again. Over loopbacks, as RoomClients
-// a menu would drive.
+//! RoomsTests (from the Godot test_rooms.gd; D10), over loopbacks.
 
 use crate::common::{self, scenario_of};
 use crate::room_fixtures::{flat_rules, with, Made, RoomFixtures, LETTERS_SEED, SEED, SERVER_PEER};
@@ -23,7 +17,6 @@ use std::sync::Arc;
 /// Long enough for every bot to have walked or shoved, the countdown behind them.
 const ACTING_BEATS: i32 = 8 * Ticks::RATE;
 
-/// Draws that cannot draw.
 struct Failing;
 
 impl Draws for Failing {
@@ -36,7 +29,7 @@ impl Draws for Failing {
     }
 }
 
-/// Draws whose first seed cannot be drawn, and every one after it can.
+/// The first seed cannot be drawn, every one after it can.
 struct FailingOnce(bool);
 
 impl Draws for FailingOnce {
@@ -55,7 +48,6 @@ struct Zeros;
 
 impl Draws for Zeros {}
 
-/// A walk to starboard on every tick.
 pub struct Walking;
 
 impl InputSource for Walking {
@@ -70,26 +62,23 @@ impl InputSource for Walking {
     }
 }
 
-/// A seat's last input in a room's match.
 pub fn last_input(room: &Room, seat: usize) -> Vec<i32> {
     let host = room.host.as_ref().expect("a match on");
     let seats = common::seats(&host.runner.snapshot);
     field(&seats[seat], "last_input").as_ints().to_vec()
 }
 
-/// A seat's place in a room's match.
 fn pos_z(room: &Room, seat: usize) -> f64 {
     let host = room.host.as_ref().expect("a match on");
     common::pos(&common::seats(&host.runner.snapshot)[seat]).z
 }
 
-/// Whether a seat of a room's match pressed or moved on the tick just stepped.
+/// Pressed or moved on the tick just stepped.
 fn acted(room: &Room, seat: usize) -> bool {
     let last = last_input(room, seat);
     last[0] != 0 || last[1] != 0 || last[3] != 0
 }
 
-/// The seats of a room's match that act at least once over so many beats.
 fn acting(fixture: &mut RoomFixtures, code: &str, beats: i32) -> BTreeSet<usize> {
     let mut acting = BTreeSet::new();
     for _ in 0..beats {
@@ -171,8 +160,7 @@ fn room_codes_are_unique_and_case_insensitive() {
     assert_eq!(fixture.server.room_of(&first).unwrap().members.len(), 3);
 }
 
-/// The codes of three rooms made and started one after another, and their matches' seeds, on a
-/// server drawing seeds from one seed and letters from another.
+/// Three rooms in turn, on a server drawing seeds from one seed and letters from another.
 fn codes_and_seeds(seeds_seed: i64, letters_seed: i64) -> (Vec<String>, Vec<i64>) {
     let rules = with(|rules| rules.starts_per_second = 3);
     let mut fixture = RoomFixtures::of(Some(rules), Some(flat_rules(None)));
@@ -192,8 +180,7 @@ fn codes_and_seeds(seeds_seed: i64, letters_seed: i64) -> (Vec<String>, Vec<i64>
     (codes, seeds)
 }
 
-/// A player is shown every match's seed (BEGIN): were codes drawn from the same generator, a few
-/// seeds seen would tell every code to come. Codes follow the letters alone; seeds, the seeds.
+/// BEGIN shows each seed: drawn from one generator, a few seeds would tell every code to come.
 #[test]
 fn room_codes_follow_their_own_draws_alone() {
     let told = codes_and_seeds(SEED, LETTERS_SEED);
@@ -215,8 +202,7 @@ fn room_codes_follow_their_own_draws_alone() {
     }
 }
 
-/// Draws that always come up the same: the second room's code is never free, and the server
-/// gives it up rather than drawing forever.
+/// Draws ever the same: the second code is never free, and the server gives up, not loops.
 #[test]
 fn a_code_never_free_is_given_up() {
     let mut fixture = RoomFixtures::made(Made {
@@ -241,7 +227,7 @@ fn a_code_never_free_is_given_up() {
     assert!(fixture.logged("no free room code"));
 }
 
-/// Draws that cannot draw (secure draws without their bytes) make no room at all.
+/// Secure draws without their bytes make no room at all.
 #[test]
 fn no_room_without_a_code_drawn() {
     let mut fixture = RoomFixtures::made(Made {
@@ -275,8 +261,7 @@ fn no_match_without_a_seed_drawn() {
     assert_eq!(fixture.client(host).state, ClientState::Room);
 }
 
-/// A START whose seed could not be drawn built nothing, so it costs the host none of its
-/// start_cooldown: the next START, once a seed comes, begins the match.
+/// A START whose seed failed built nothing, so it costs no start_cooldown.
 #[test]
 fn a_seed_not_drawn_costs_no_cooldown() {
     let mut fixture = RoomFixtures::made(Made {
@@ -450,8 +435,7 @@ fn a_numbered_name_fits_the_longest_name() {
     assert_eq!(room.free_name("Cal", 16), "Cal", "a free name stays itself");
 }
 
-/// A roster the server sent before it read the leave is the room's last word to a member gone:
-/// the client that left stays out, and a BEGIN on its way plays nothing for it.
+/// A roster sent before the leave was read: the leaver stays out, a BEGIN on its way plays nothing.
 #[test]
 fn a_room_left_stays_left() {
     let mut fixture = RoomFixtures::new();
@@ -588,8 +572,7 @@ fn a_joined_match_cannot_be_joined() {
     assert_eq!(fixture.refusals(late, mark), vec![Refusal::Playing as i32]);
 }
 
-/// The match reaches the client as the scene would play it: its own seat moves on its frames,
-/// through the room's share of the wire.
+/// Its own seat moves on its frames, through the room's share of the wire.
 #[test]
 fn a_client_plays_its_seat_through_the_room() {
     let mut fixture = RoomFixtures::of(None, Some(flat_rules(None)));
@@ -620,8 +603,7 @@ fn a_client_plays_its_seat_through_the_room() {
     assert!((seen - there).abs() <= 0.5, "the client sees it there");
 }
 
-/// The sim's own (#312): a client plays no bot, the server playing its bots (D11), so its match
-/// counts every seat as played, and nothing is built ahead for bots it never runs (ShapeWarmer).
+/// #312: the server plays the bots (D11), so the client builds nothing ahead for them.
 #[test]
 fn a_clients_match_counts_every_seat_played() {
     let mut fixture = RoomFixtures::of(
@@ -651,8 +633,7 @@ fn a_clients_match_counts_every_seat_played() {
     );
 }
 
-/// The server says the pace (paced as shipped, as a player's local match, or fast) and its
-/// player builds the match from what BEGIN said: both ends play the one match.
+/// The player builds the match from BEGIN's pace, never its own: both play one match.
 #[test]
 fn a_room_sinks_at_the_servers_pace() {
     let shipped = net::ServerRules::load_default(&common::data_root()).unwrap();
@@ -709,7 +690,7 @@ fn a_room_sinks_at_the_servers_pace() {
     }
 }
 
-/// Whether two of a match's shares are the very one, or both none (C#'s `Is.SameAs`).
+/// C#'s `Is.SameAs`: the very one, or both none.
 fn same<T>(one: &Option<Arc<T>>, other: &Option<Arc<T>>) -> bool {
     match (one, other) {
         (Some(one), Some(other)) => Arc::ptr_eq(one, other),
@@ -718,8 +699,7 @@ fn same<T>(one: &Option<Arc<T>>, other: &Option<Arc<T>>) -> bool {
     }
 }
 
-/// The server says whether its rooms have bonuses (#314), BEGIN carrying it beside the pace: its
-/// player builds the match from what BEGIN said, never its own default, so both play one match.
+/// Bonuses as BEGIN says (#314), never the player's own default: both play one match.
 #[test]
 fn a_room_has_bonuses_as_the_server_says() {
     let shipped = net::ServerRules::load_default(&common::data_root()).unwrap();
@@ -815,8 +795,7 @@ fn an_idle_room_is_closed() {
     assert!(client.roster.is_none());
 }
 
-/// A match on the flat deck sunk deep at once: every deck under and everyone swimming, the sea
-/// settles it whatever the seed.
+/// Sunk deep at once, everyone swimming: the sea settles it whatever the seed.
 #[test]
 fn a_finished_match_is_let_go() {
     let sunk = scenario_of(&[[0.0, 0.0, 0.0, 0.0], [1.0, 10.0, 0.0, 0.0]]);
@@ -860,8 +839,7 @@ fn a_finished_match_is_let_go() {
     assert_eq!(client.state, ClientState::Room);
 }
 
-/// A member who watches takes no seat (GLOSSARY: Watch): the players take the first seats in the
-/// order they joined, bots behind them, and the watcher is told the match with no seat.
+/// A watcher takes no seat (GLOSSARY: Watch): players first, in join order, bots behind them.
 #[test]
 fn a_watcher_takes_no_seat() {
     let mut fixture = RoomFixtures::new();
@@ -901,8 +879,7 @@ fn a_watcher_takes_no_seat() {
     );
 }
 
-/// A watcher who goes mid-match had no seat to hand a bot: it leaves the roster at once, and
-/// each of the others still finds itself in it.
+/// A watcher who goes had no seat to hand a bot: it leaves the roster at once.
 #[test]
 fn a_watcher_who_goes_leaves_the_roster() {
     let mut fixture = RoomFixtures::new();
@@ -929,8 +906,7 @@ fn a_watcher_who_goes_leaves_the_roster() {
     }
 }
 
-/// A match needs a player: with everyone in the room watching, START is refused, and once the
-/// match is on nobody changes whether they watch.
+/// START is refused with everyone watching; once on, nobody changes whether they watch.
 #[test]
 fn only_watchers_cannot_start() {
     let mut fixture = RoomFixtures::new();
@@ -965,8 +941,7 @@ fn only_watchers_cannot_start() {
     );
 }
 
-/// A watcher's client follows the match the player plays, and nothing it sends (frames claiming
-/// the player's seat or the one it would have had) reaches a seat.
+/// Nothing a watcher sends reaches a seat, whichever it claims.
 #[test]
 fn a_watcher_sees_the_match_and_plays_no_seat() {
     let mut fixture = RoomFixtures::of(None, Some(flat_rules(None)));
@@ -1011,8 +986,7 @@ fn a_watcher_sees_the_match_and_plays_no_seat() {
     assert_eq!(fixture.server.connection_count(), 2, "nobody was cut off");
 }
 
-/// A room whose step panics is closed, its members told ROOM_CLOSED, and the server's other
-/// matches play on.
+/// A room whose step panics is closed (ROOM_CLOSED); the other matches play on.
 #[test]
 fn a_room_that_panics_is_closed_and_the_others_play_on() {
     let mut fixture = RoomFixtures::new();

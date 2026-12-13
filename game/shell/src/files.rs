@@ -1,18 +1,15 @@
-//! The player's files written whole or not at all (ADR 0058): a crash or a full disk midway
-//! leaves the file as it was, never half of the new one.
+//! The player's files written whole or not at all, never half (ADR 0058).
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-/// The file beside `path` its new bytes are written to first.
 fn temp_beside(path: &Path) -> PathBuf {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".{}.tmp", std::process::id()));
     path.with_file_name(name)
 }
 
-/// Writes `bytes` to `path`, making its folder: into a file beside it, flushed to the disk,
-/// then renamed over it.
+/// Written to a file beside it, flushed to the disk, then renamed over it.
 pub fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(folder) = path.parent().filter(|f| !f.as_os_str().is_empty()) {
         std::fs::create_dir_all(folder)?;

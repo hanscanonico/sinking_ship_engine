@@ -1,6 +1,4 @@
-//! HostTests (from the Godot test_host.gd): the authority (D11). A client's seat on the host is
-//! a buffer of its frames by tick; a missing frame repeats the seat's last, a late one is dropped
-//! and never rewound, and each snapshot acks the last frame applied.
+//! HostTests (from the Godot test_host.gd): the authority (D11).
 
 use crate::common::{self, seats};
 use net::{
@@ -21,7 +19,6 @@ use std::sync::Arc;
 const HOST_PEER: i32 = 0;
 const CLIENT_PEER: i32 = 1;
 
-/// A host, the client's end of its wire, the codec they speak and the rules it keeps.
 struct Hosted {
     host: MatchHost,
     client_end: LoopbackTransport,
@@ -29,8 +26,7 @@ struct Hosted {
     rules: NetRules,
 }
 
-/// A host of some seats on the flat deck, seat 0 the client's and the rest standing still, over
-/// a wire that does not lie; by the rules given or the shipped ones.
+/// Seat 0 the client's, the rest idle, over an honest wire.
 fn hosted(seats: i32, rules: Option<NetRules>) -> Hosted {
     let config = Arc::new(common::match_config(seats, None, 1, None));
     let rules = rules.unwrap_or_else(common::net_rules);
@@ -72,7 +68,6 @@ impl Hosted {
         self.client_end.send(HOST_PEER, &bytes);
     }
 
-    /// Every snapshot the client has been sent since the last call, decoded.
     fn received(&mut self) -> Vec<SnapshotPacket> {
         let packets = self.client_end.receive();
         packets

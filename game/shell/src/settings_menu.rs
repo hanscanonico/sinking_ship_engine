@@ -1,5 +1,4 @@
-//! The settings screen as a model: four pages of controls over [`GameSettings`], what each shows
-//! and what a change does. The client draws them, applies the settings and binds the keys.
+//! The settings screen as a model: four pages of controls over [`GameSettings`].
 
 use drawing::dusk;
 use drawing::graphics_quality;
@@ -8,153 +7,102 @@ use crate::game_settings::{GameSettings, Window, MAX_FPS_CHOICES};
 use crate::keys::ACTIONS;
 use crate::language::{self, Language};
 
-/// The pages, in order, as `--settings=` names them.
+/// As `--settings=` names them.
 pub const PAGES: [&str; 4] = ["sound", "controls", "keys", "graphics"];
 
-/// The pages' tabs, in English.
 pub const PAGE_TITLES: [&str; 4] = ["Sound", "Controls", "Keys", "Graphics"];
 
-/// The window modes as the list says them, in English, in [`Window`]'s order.
+/// In [`Window`]'s order.
 pub const WINDOWS: [&str; 3] = ["Windowed", "Borderless fullscreen", "Exclusive fullscreen"];
 
-/// A setting the screen shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Setting {
-    /// The master volume.
     Master,
-    /// The music's volume.
     Music,
-    /// The effects' volume.
     Effects,
-    /// The mouse's turn.
     Mouse,
-    /// The mouse's up is the view's down.
     InvertY,
-    /// The field of view.
     Fov,
-    /// How much a hit kicks the view.
     ViewKick,
-    /// The window's mode.
     Window,
-    /// VSync.
     Vsync,
-    /// The frame cap.
     MaxFps,
-    /// The frame rate's readout.
     ShowFps,
-    /// The graphics preset.
     Quality,
-    /// The render scale.
     RenderScale,
-    /// The time of day.
     TimeOfDay,
-    /// The language.
     Language,
 }
 
-/// What a control is and shows.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Control {
-    /// A slider: its range, its value, and the value as its label says it ("80%", "0,12°").
     Slider {
-        /// The setting.
         setting: Setting,
-        /// Its name, in the language.
         name: String,
-        /// The slider's low end.
         low: f32,
-        /// The slider's high end.
         high: f32,
-        /// Its value.
         value: f32,
-        /// The value as said.
+        /// As its label says it ("80%", "0,12°").
         said: String,
     },
-    /// A toggle.
     Toggle {
-        /// The setting.
         setting: Setting,
-        /// Its name, in the language.
         name: String,
-        /// On.
         on: bool,
     },
-    /// A list to pick one of.
     List {
-        /// The setting.
         setting: Setting,
-        /// Its name, in the language.
         name: String,
-        /// The entries, in the language.
         shown: Vec<String>,
-        /// The one picked.
         index: usize,
         /// A line under it: the preset's summary.
         hint: String,
     },
-    /// A key's row: the action's title and the key bound, or that it waits for one.
     Key {
-        /// The action.
         action: String,
-        /// Its title, in the language.
         title: String,
         /// The key as bound, or "Press a key…", or "Replay's key" when refused.
         said: String,
     },
 }
 
-/// A change made on the screen.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingsInput {
-    /// A page's tab.
     Page(usize),
-    /// A slider moved.
     Slider(Setting, f32),
-    /// A toggle flipped.
     Toggle(Setting, bool),
-    /// A list's entry picked.
     List(Setting, usize),
     /// A key's row pressed: it waits for a key.
     Listen(String),
-    /// The waiting row heard a key: bound, or refused as clashing with a replay's.
+    /// Refused unbound when it clashes with a replay's key.
     Heard {
-        /// It was bound.
         bound: bool,
-        /// It clashes with a replay's key.
         clashes: bool,
     },
-    /// The keys' reset.
     ResetKeys,
-    /// The settings' reset (all but the language).
+    /// All but the language.
     Defaults,
     /// Back, Escape or Start.
     Back,
 }
 
-/// What a change asks of the game.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingsAction {
-    /// The settings changed: apply them (volume, vsync); the window too where it changed.
+    /// Apply them (volume, vsync); the window too where it changed.
     Apply {
-        /// The window's mode changed.
         window: bool,
     },
-    /// Speak another language from now on.
     UseLanguage(String),
     /// Bind the next key or button heard to an action.
     Listen(String),
-    /// Stop waiting for a key.
     StopListening,
-    /// Put the keys back to the game's.
     ResetKeys,
     /// Save the settings and the keys, and close.
     Close,
 }
 
-/// The screen's state: the page up, and the key row waiting.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SettingsMenu {
-    /// The page up.
     pub page: usize,
     /// The action whose row waits for a key, if any.
     pub rebinding: Option<String>,
@@ -167,7 +115,6 @@ fn percent(value: f32) -> String {
 }
 
 impl SettingsMenu {
-    /// The screen opened on a page (clamped to the pages there are).
     pub fn open(page: usize) -> SettingsMenu {
         SettingsMenu {
             page: page.min(PAGES.len() - 1),
@@ -175,12 +122,11 @@ impl SettingsMenu {
         }
     }
 
-    /// The page `--settings=` names, if any.
     pub fn argued(name: &str) -> Option<usize> {
         PAGES.iter().position(|page| *page == name)
     }
 
-    /// The page up's controls, then the language's, as the settings stand. `key_word` names an action's key as bound.
+    /// The page up's controls, then the language's.
     pub fn controls(
         &self,
         lang: &Language,
@@ -360,7 +306,7 @@ impl SettingsMenu {
         controls
     }
 
-    /// A change: the settings changed as it says, kept to their ranges, and what it asks of the game.
+    /// The settings changed as it says, kept to their ranges, and what it asks of the game.
     pub fn input(
         &mut self,
         settings: &mut GameSettings,
@@ -454,7 +400,7 @@ impl SettingsMenu {
                 Some(SettingsAction::ResetKeys)
             }
             SettingsInput::Defaults => {
-                // The language stays as it was chosen: a reset of the look and the sound does not unsay the menu.
+                // A reset of the look and the sound does not unsay the menu's language.
                 *settings = GameSettings {
                     language: settings.language.clone(),
                     ..GameSettings::default()

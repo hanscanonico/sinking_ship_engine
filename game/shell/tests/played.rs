@@ -1,5 +1,4 @@
-//! A played match through the HUD, the feed and the results: the steamer, seed 1701, eight
-//! bots, played to its end with every tick's events fed in as the client will.
+//! A whole bots' match fed through the HUD, the feed and the results, as the client feeds them.
 
 use shell::knockout_feed::KnockoutFeed;
 use shell::match_hud::{HudView, MatchHud};

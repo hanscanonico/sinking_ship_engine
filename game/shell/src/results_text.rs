@@ -1,6 +1,4 @@
-//! What the results say once the match has ended (the Unity game's ResultsText; the Godot
-//! game's EndOverlay), from MatchStats and so from the events alone: the local seat's
-//! verdict, or for a watcher who won; then a row a seat.
+//! What the results say, from the events alone (the Unity ResultsText; the Godot EndOverlay).
 
 use std::sync::Arc;
 
@@ -17,11 +15,10 @@ use crate::keys::KeyWords;
 
 pub use crate::language::titled_english as titled;
 
-/// The table's headings, in English: a seat's time in is the score.
+/// In English: a seat's time in is the score.
 pub const HEADINGS: [&str; 5] = ["Place", "Seat", "Survived", "Shoves landed", "Knock-outs"];
 
 impl Words<'_> {
-    /// The table's headings in the language: [`HEADINGS`].
     pub fn headed(&self) -> Vec<String> {
         HEADINGS
             .iter()
@@ -29,7 +26,7 @@ impl Words<'_> {
             .collect()
     }
 
-    /// The results' hint line: the keyboard's R or a pad's Start plays again and Q quits; on a pad only what plays again.
+    /// On a pad only what plays again.
     pub fn results_hint(&self) -> String {
         hint_on(
             self,
@@ -40,7 +37,6 @@ impl Words<'_> {
         )
     }
 
-    /// The out plate's hint line: Esc watches on and R plays again; on a pad only what watches.
     pub fn out_hint(&self) -> String {
         hint_on(
             self,
@@ -51,8 +47,6 @@ impl Words<'_> {
         )
     }
 
-    /// The win's plate's hint line: Esc plays on and R goes to the results; on a pad only what
-    /// plays on.
     pub fn win_hint(&self) -> String {
         hint_on(
             self,
@@ -63,8 +57,7 @@ impl Words<'_> {
         )
     }
 
-    /// The line over the match once its win's plate is closed: that it is won, and the key
-    /// that brings the plate back for its results (ADR 0107).
+    /// Over the match once its win's plate is closed, with the key that brings it back (ADR 0107).
     pub fn won_line(&self) -> String {
         let key = if self.keys.pad {
             format!("{} — {}", self.keys.word("pause"), self.lang.t("results"))
@@ -74,8 +67,7 @@ impl Words<'_> {
         format!("{}   ·   {key}", self.lang.t("You won"))
     }
 
-    /// The results' title: how long the local seat lasted and its place, or for a watcher (-1)
-    /// who lasted longest — every match is played for survival (ADR 0056).
+    /// For a watcher (-1), who lasted longest: every match is played for survival (ADR 0056).
     pub fn title(&self, stats: &MatchStats, local_seat: i32) -> String {
         if local_seat < 0 {
             return self.watched(stats);
@@ -84,7 +76,6 @@ impl Words<'_> {
         self.survived(mine.dry_ticks, mine.place, mine.out_cause)
     }
 
-    /// The title for a watcher: who lasted longest and how long.
     pub fn watched(&self, stats: &MatchStats) -> String {
         let mut first = Vec::new();
         let mut lasted = 0;
@@ -102,7 +93,6 @@ impl Words<'_> {
         )
     }
 
-    /// A seat's survival as its title says it, and " — sunk with her" after it where it went down inside her.
     pub fn survived(&self, ticks: i32, place: i32, cause: Cause) -> String {
         let title = f!(
             self.lang,
@@ -117,7 +107,6 @@ impl Words<'_> {
         }
     }
 
-    /// A seat's row: its place, its name, its time dry, shoves landed and knock-outs.
     pub fn row(&self, line: &SeatStats, watched: bool) -> [String; 5] {
         [
             self.ordinal(line.place),
@@ -128,8 +117,7 @@ impl Words<'_> {
         ]
     }
 
-    /// The fate line under the table: her name, how her sinking ends and how much of it was
-    /// played; "" while her sinking has no timeline.
+    /// "" while her sinking has no timeline.
     pub fn fate(&self, ship_name: &str, schedule: &Arc<SinkSchedule>, tick: i32) -> String {
         let Some(timeline) = schedule.timeline() else {
             return String::new();

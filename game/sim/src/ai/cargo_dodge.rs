@@ -1,6 +1,4 @@
-//! The way out of the path of a solid crate a bot sees sliding at it, square to the path toward the
-//! bot's side. Crates are seen as old as the view, carried on by speed and slope; one behind a wall
-//! is not coming (ADR 0059). Nothing here remembers a tick or rolls the bot's stream.
+//! Out of a sliding crate's path; it remembers no tick, rolls no stream (ADR 0059).
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
@@ -16,14 +14,11 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The dodge for one bot's profile: from the nearest crate ahead, within what it slides in the
-/// bot's reaction and stopping time plus the edge margin, passing within a body's radius plus that
-/// margin. It knows nothing of edges: the brain keeps them after it.
+/// Blind to edges: the brain keeps them after it.
 #[derive(Clone, Debug)]
 pub struct CargoDodge {
     profile: Arc<BotProfile>,
     rules: Arc<BrawlRules>,
-    /// The layout's cargo: each crate's grip, against the deck's slope; and the crates worth stepping out of the way of, by index.
     cargo: Vec<ShipProp>,
     dodged: Vec<i32>,
 }
@@ -47,7 +42,7 @@ impl CargoDodge {
         }
     }
 
-    /// The unit walk out of the path of the nearest crate in a snapshot coming at a bot reckoned at a point, under a pose, on its surfaces; zero for none, and always for a tier that does not dodge cargo.
+    /// The unit walk out of the nearest oncoming crate's path; zero for none.
     pub fn way_out(
         &self,
         seen: &Snapshot,

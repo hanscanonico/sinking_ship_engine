@@ -1,10 +1,4 @@
-//! Ours (ADR 0118), for the reference's TimelineStreamTests: each player bakes the match's
-//! sinking itself, as the offline game does, and plays it only when its timeline's digest is the
-//! one BEGIN carried; the server bakes its own off the beat, and its match waits for the players.
-
-// The reference streams the server's timeline to clients that never bake; here no timeline
-// travels, so what its tests held the stream to is held to the bake: the server's sinking to
-// the byte, a wrong digest refused, and her pose the server's however late in the match.
+//! Ours (ADR 0118) for TimelineStreamTests: no timeline travels, each player bakes its own.
 
 use crate::common;
 use crate::room_fixtures::{default_rules, with, Made, Player, RoomFixtures};
@@ -21,7 +15,6 @@ use sim::ticks::Ticks;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 
-/// The match a client began since a mark, if it has.
 fn began(fixture: &mut RoomFixtures, player: Player, mark: usize) -> Option<Arc<MatchConfig>> {
     fixture
         .begun(player, mark)
@@ -29,8 +22,7 @@ fn began(fixture: &mut RoomFixtures, player: Player, mark: usize) -> Option<Arc<
         .map(|(config, _)| Arc::clone(config))
 }
 
-/// Has a fixture's server bake off the beat, each bake held until the sender returned sends
-/// (or is dropped): a starting room stays so for as many beats as a test likes.
+/// Each bake held until the sender returned sends or drops: a room starting as long as needed.
 fn hold_bakes(fixture: &mut RoomFixtures) -> Sender<()> {
     let (release, held) = mpsc::channel::<()>();
     let held = Mutex::new(held);
@@ -45,20 +37,17 @@ fn hold_bakes(fixture: &mut RoomFixtures) -> Sender<()> {
     release
 }
 
-/// Lets every held bake go and waits for them on the next beat.
 fn release(fixture: &mut RoomFixtures, release: Sender<()>) {
     drop(release);
     fixture.server.bake_on_the_beat(true);
     fixture.beat(1);
 }
 
-/// The server's sinking of a client's room.
 fn served(fixture: &mut RoomFixtures, player: Player) -> Arc<SinkSchedule> {
     let room = fixture.room(player);
     Arc::clone(&room.host.as_ref().expect("a match on").runner.sim.schedule)
 }
 
-/// The default match's rules on a ship of the fleet, in her open sea, seated as she may be.
 fn rules_on(ship: &str) -> MatchRules {
     let root = common::data_root();
     let fleet = Fleet::new(&root, None);
@@ -70,7 +59,7 @@ fn rules_on(ship: &str) -> MatchRules {
     rules
 }
 
-/// Two schedules alike: her pose and water on every so many ticks of her sinking, and its own.
+/// Her pose and water on every so many ticks of her sinking.
 fn assert_same_sinking(mine: &SinkSchedule, theirs: &SinkSchedule, from: i32) {
     assert_eq!(
         mine.hit_tick(),
@@ -137,8 +126,7 @@ fn client_bakes_the_hosts_sinking() {
     assert!(at >= Ticks::RATE / 2, "and the match plays on: tick {at}");
 }
 
-/// MismatchedTimelineIsRefused: a sinking baked to another digest than BEGIN's is refused, and
-/// the client hangs up; untouched, the same match is played.
+/// MismatchedTimelineIsRefused: a bake of another digest than BEGIN's, and the client hangs up.
 #[test]
 fn a_sinking_baked_to_another_digest_is_refused() {
     let mut spoiling = RoomFixtures::made(Made {
@@ -172,8 +160,7 @@ fn a_sinking_baked_to_another_digest_is_refused() {
     );
 }
 
-/// The server bakes a match's sinking off the beat: the room starts meanwhile, its players as
-/// they wait and BEGIN not yet sent, and every other room steps on.
+/// Meanwhile the room is starting, BEGIN not yet sent, and every other room steps on.
 #[test]
 fn a_room_starts_while_its_sinking_bakes_off_the_beat() {
     let mut fixture = RoomFixtures::new();
@@ -213,8 +200,7 @@ fn a_room_starts_while_its_sinking_bakes_off_the_beat() {
     assert_eq!(fixture.server.bake_count(), 0);
 }
 
-/// A player leaving a starting room, or hanging up, is struck off as from a waiting one: the
-/// match begins without them, the rest told.
+/// Struck off as from a waiting room: the match begins without them, the rest told.
 #[test]
 fn a_starting_room_loses_those_who_go() {
     let mut fixture = RoomFixtures::new();
@@ -291,8 +277,7 @@ fn a_starting_room_left_to_watchers_waits_again() {
     assert!(!client.roster.as_ref().unwrap().playing);
 }
 
-/// No more than max_bakes at once, those of rooms closed mid-bake among them: a START past it
-/// is told BUSY, and taken once one is over.
+/// Bakes of rooms closed mid-bake count to max_bakes; a START past it is BUSY until one ends.
 #[test]
 fn bakes_past_max_bakes_are_busy() {
     let rules = with(|changed| changed.max_bakes = 1);
@@ -366,8 +351,7 @@ fn a_bake_that_panics_closes_its_room_alone() {
     assert_eq!(tick(&mut fixture), before + 2, "the other room steps on");
 }
 
-/// A seated player answering pings but sending no frame holds its match for load_timeout, no
-/// longer: then it is let go, its seat a bot's, and the match steps.
+/// Pings answered but no frame sent holds the match load_timeout, then the seat is a bot's.
 #[test]
 fn a_player_that_never_loads_is_let_go_at_load_timeout() {
     let mut fixture = RoomFixtures::new();
@@ -392,8 +376,7 @@ fn a_player_that_never_loads_is_let_go_at_load_timeout() {
     );
 }
 
-/// A client that bakes slowly, a few steps a poll, as a scene spreads its bake over frames: the
-/// match waits for it, and it plays from the countdown's first tick.
+/// The match waits for a slow baker, which plays from the countdown's first tick.
 #[test]
 fn a_slow_baker_plays_from_the_first_tick() {
     let mut fixture = RoomFixtures::new();
@@ -437,8 +420,7 @@ fn a_slow_baker_plays_from_the_first_tick() {
     );
 }
 
-/// Over the real data of a ship whose sinking runs to several pages, fast: the client's
-/// prediction holds her pose as the server has it past where the reference's first page ended.
+/// Her pose the server's past where the reference's first timeline page ended.
 #[test]
 fn her_pose_is_the_servers_late_in_the_match() {
     let rules = with(|changed| changed.fast = true);
@@ -481,8 +463,7 @@ fn her_pose_is_the_servers_late_in_the_match() {
     );
 }
 
-/// A client baking on a thread of its own (the game's, ADR 0120): `poll` never waits on it, the
-/// match begins once it is baked and plays; a bake that panics refuses the match, not the game.
+/// A bake on a thread (ADR 0120): `poll` never waits; a panic refuses the match, not the game.
 #[test]
 fn a_bake_on_its_own_thread_begins_the_match_or_refuses_it() {
     let mut fixture = RoomFixtures::new();

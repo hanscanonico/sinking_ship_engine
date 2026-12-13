@@ -1,6 +1,4 @@
-//! A bot's way over the floor to its route's next portal, or its target in its own zone: straight
-//! while a walk the next Look metres holds, else the shortest way over a grid of Cell squares a
-//! body stands on (Finer where Cell's finds none), walked as far as it holds straight.
+//! A bot's way over the floor: straight while Look holds, else over a grid of Cell squares.
 
 use crate::ai::floor_plan::{FloorPlan, FloorPlans, PlanBody};
 use crate::ai::walk_graph;
@@ -15,8 +13,6 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// One look for a way (LookFor): the bot's feet at a point on a surface of her deck, the leg it
-/// is on, the point it walks at and where its head leads, and the stairs it keeps to.
 #[derive(Clone, Copy)]
 struct Look<'a> {
     deck: &'a Surfaces,
@@ -28,38 +24,29 @@ struct Look<'a> {
     keep: &'a [i32],
 }
 
-/// Finds and keeps a bot's way round by the floor, looking once a think. Beyond Narrow a search
-/// settles at most Most squares and walks to the one nearest the end, kept to the bot's zone,
-/// then looks again; a bot making no headway asks for a way round anyway (RoundAbout).
+/// Beyond Narrow a search walks to the settled square nearest the end, then looks again.
 pub struct BotFloorWay {
     walk_graph: Shared<WalkGraph>,
     surfaces: Shared<Surfaces>,
     rules: Arc<BrawlRules>,
-    /// What a square holds, and what a walk straight is looked along by (Snug, Lean).
     snug: f64,
     lean: f64,
-    /// Ticks between its looks: the bot's think period.
     every: i32,
-    /// Ticks to its next look, and where it walks till then: Vec3.Inf for the point its route gives.
+    /// Ticks to its next look; Vec3.Inf walks at the point its route gives.
     wait: i32,
     aim: Vec3,
-    /// The way round found last, from where it stood to the portal or target, its leg (None for the
-    /// target in its own zone) and how many more looks that leg allows; where it was looked for to,
-    /// and whether it stops short of there (Find).
+    /// The way round found last; its leg is None for the target in its own zone.
     way: Vec<Vec3>,
     way_leg: Option<walk_graph::Portal>,
     finds: i32,
     way_to: Vec3,
     short: bool,
-    /// Whether the bot, making no headway, has asked for a way round since its last search (RoundAbout): it looks for one though a walk straight holds.
+    /// RoundAbout since its last search: it looks for a way though a walk straight holds.
     asked: bool,
-    /// Whether a search over Cell's squares found no way round along this leg from further than Narrow off its end, where it does not look over Finer's: it looks again only once within Narrow of it (#567).
+    /// Cell's found none from beyond Narrow: it looks again only within Narrow (#567).
     beyond: bool,
-    /// How many squares its last search settled.
     settled: i32,
-    /// Per-square search state, kept and grown from search to search so a search allocates none: a
-    /// square holds this search's data only while its mark is the search's own (Fresh), else reads
-    /// as unasked. Likewise the open squares.
+    /// Kept across searches so none allocates; a square's data counts only under its mark (Fresh).
     marks: Vec<i32>,
     stands: Vec<u8>,
     cost: Vec<f64>,
@@ -68,13 +55,11 @@ pub struct BotFloorWay {
     off: Vec<f64>,
     search: i32,
     open: Open,
-    /// Her decks' plans: where a square is asked of first (FloorPlans, ADR 0082).
+    /// Asked of a square first (ADR 0082).
     plans: FloorPlans,
 }
 
-/// The squares a search has reached, the least weight first and of equals the lowest square, as
-/// walk_graph's OpenSet orders zones: a binary heap of keys, a weight's bits over its square's
-/// number — a weight is never under nothing, so its bits order as it does.
+/// Keys are a weight's bits over its square: a weight is never negative, so its bits order as it.
 #[derive(Default)]
 struct Open {
     heap: Vec<u128>,
@@ -140,9 +125,7 @@ impl Open {
     }
 }
 
-/// The grid a search runs over (Find): its first square's corner, its width and height in
-/// squares, and a square's side; whether its squares are Finer's, and its first square's column
-/// and row on her decks' plans, where its squares are theirs (FloorPlan.Lattice).
+/// Its plan column and row are set where its squares are the plans' (FloorPlan.Lattice).
 #[derive(Clone, Copy)]
 struct Grid {
     origin: Vec2,
@@ -154,7 +137,7 @@ struct Grid {
 }
 
 impl Grid {
-    /// A square's middle, as Godot's 32-bit vectors hold it: on the plans' lattice, the plan's own, the same to the bit with nothing rounded (FloorPlan.Lattice).
+    /// As Godot's 32-bit vectors hold it; on the lattice, the plan's own, to the bit.
     fn middle(&self, cell: i32) -> Vec2 {
         let x = cell % self.width;
         let z = cell / self.width;
@@ -168,7 +151,7 @@ impl Grid {
         self.held_middle(x, z)
     }
 
-    /// Middle, worked as Godot works it: each sum and product rounded to a 32-bit float.
+    /// Each sum and product rounded to a 32-bit float, as Godot works it.
     fn held_middle(&self, x: i32, z: i32) -> Vec2 {
         let at = Vec2::new(x as f64, z as f64);
         (self.origin + ((at + Vec2::new(0.5, 0.5)) * self.side).held()).held()
@@ -181,37 +164,36 @@ impl Grid {
 }
 
 impl BotFloorWay {
-    /// The side of a square of the floor a way round is found over, in metres.
+    /// Metres.
     pub const CELL: f64 = 0.25;
 
-    /// How far along a walk straight at its point the bot looks before it trusts it, in metres.
+    /// How far along a walk straight the bot looks before it trusts it, in metres.
     pub const LOOK: f64 = 2.0;
 
-    /// How far round the box of the bot and the portal a way round is looked for, in metres.
+    /// How far round the box of the bot and the portal a way is looked for, in metres.
     pub const MARGIN: f64 = 6.0;
 
-    /// The most squares a search for a way round settles before it gives up.
     pub const MOST: i32 = 4096;
 
-    /// The side of a square, as a part of Cell, a way round none was found for over Cell's squares is looked for again over, as far round: a doorway the #360 rule's 0.9 m clear leaves a body's middle a lane narrower than Cell, which no square's middle need fall in.
+    /// Of Cell, where it found none: the #360 rule's 0.9 m doorway leaves a lane narrower than Cell.
     pub const FINER: f64 = 0.5;
 
-    /// How near its end a way none was found to over Cell's squares must be for it to look again over Finer's: a doorway's clear width is what keeps a near end from a body, and a search over a far one's floor finer still settles too many squares to find it.
+    /// Finer only this near the end: on a far one's floor it settles too many squares to find it.
     pub const NARROW: f64 = Self::MARGIN;
 
-    /// How near the way round it found the bot keeps to it: further off, it looks again — and how far its target may move off the end of a way round to it before that way is for where the target stood.
+    /// Further off its way, it looks again; the target moved this far off its end, likewise.
     pub const NEAR: f64 = 1.0;
 
-    /// A body's radius by this is what a square holds: a doorway a body's width wide still lets one through.
+    /// Of a body's radius, what a square holds: a doorway a body's width still lets one through.
     pub const SNUG: f64 = 0.95;
 
-    /// A body's radius by this is what a walk straight is looked along by, a step of twice it at a time: the jamb of a doorway it lines up on (WalkGraph.Toward) stands in no walk's way, a stair's side or a wall does.
+    /// Of a body's radius, a walk straight's: a doorway's jamb it lines up on blocks no walk.
     pub const LEAN: f64 = 0.5;
 
-    /// The most ways round it looks for along one leg — or one walk at its target in its own zone — once off the last it found.
+    /// The most ways it looks for along one leg once off the last it found.
     pub const FINDS: i32 = 4;
 
-    /// The eight steps off a square, row by row: how many squares across and down, and which of the four squares beside it — over, before, after, under — the step is onto, or passes between.
+    /// Across, down, and which two of the four squares beside it (over, before, after, under).
     const WAYS: [(i32, i32, usize, usize); 8] = [
         (-1, -1, 0, 1),
         (0, -1, 0, 0),
@@ -223,10 +205,10 @@ impl BotFloorWay {
         (1, 1, 3, 2),
     ];
 
-    /// How many squares either side of the goal's Ends looks over: more than the square and a half it asks of, for the rounding.
+    /// More than the square and a half Ends asks of, for the rounding.
     const AROUND: i32 = 3;
 
-    /// The squares ahead along the way that it tries to walk straight to, furthest first.
+    /// Squares ahead it tries to walk straight to, furthest first.
     pub const AHEAD: &'static [i32] = &[12, 8, 4, 2, 1];
 
     pub fn new(walk_graph: Shared<WalkGraph>, rules: Arc<BrawlRules>, think_period: i32) -> Self {
@@ -268,20 +250,16 @@ impl BotFloorWay {
         }
     }
 
-    /// How many squares its last search settled.
     pub fn settled(&self) -> i32 {
         self.settled
     }
 
-    /// Whether its next Toward() looks afresh, rather than walk at what it found: what may
-    /// search the floor's squares.
+    /// Whether its next Toward() looks afresh: what may search the floor's squares.
     pub fn looks_next(&self) -> bool {
         self.wait <= 0
     }
 
-    /// Where a body at a point on a surface walks to go on along a leg toward `to` (or to `to` in
-    /// its own zone, with no leg): `to` while a walk straight holds or it is off its feet, else the
-    /// furthest point of the way round it could walk straight to; on the leg's own stair, `to`.
+    /// `to` while a walk straight holds, off its feet or on the leg's stair; else along the way.
     pub fn toward(
         &mut self,
         from: Vec3,
@@ -330,7 +308,7 @@ impl BotFloorWay {
         }
     }
 
-    /// The bot makes no headway (BotBrain): at its next look it looks for a way round afresh, whatever it found or did not find before along this leg, and though a walk straight holds as far as it looks.
+    /// No headway (BotBrain): its next look searches afresh, though a walk straight holds.
     pub fn round_about(&mut self) {
         self.asked = true;
         self.beyond = false;
@@ -339,12 +317,12 @@ impl BotFloorWay {
         self.wait = 0;
     }
 
-    /// Whether a body at a point is on the way round it holds for a leg, within Near of a point of it: through whatever zones that way takes it, it is still on its leg.
+    /// Within Near of its way round: through whatever zones, it is still on its leg.
     pub fn holds(&self, leg: Option<&walk_graph::Portal>, from: Vec3) -> bool {
         leg.is_some() && Self::same_leg(self.way_leg.as_ref(), leg) && self.nearest(from) != -1
     }
 
-    /// The C#'s ReferenceEquals of two legs, null or a portal of the graph: the same portal.
+    /// The C#'s ReferenceEquals of two legs.
     fn same_leg(one: Option<&walk_graph::Portal>, other: Option<&walk_graph::Portal>) -> bool {
         match (one, other) {
             (None, None) => true,
@@ -361,9 +339,7 @@ impl BotFloorWay {
         }
     }
 
-    /// One look (Toward): Vec3.Inf to walk at `to`, else the point to walk to. A walk straight is
-    /// taken unless it Leaves (beyond Narrow) or RoundAbout asks; a way short of `to` is looked for
-    /// again at its end; none found ends the leg's looks, unless off the floor or beyond Narrow.
+    /// Vec3.Inf to walk at `to`; none found ends the leg's looks, unless off floor or beyond Narrow.
     fn look_for(
         &mut self,
         deck: &Surfaces,
@@ -420,7 +396,7 @@ impl BotFloorWay {
         self.way[SimMath::min_i32(near + 1, last) as usize]
     }
 
-    /// Looks for a way round for LookFor, which holds none the bot is on, and keeps it (_way): whether it found one.
+    /// Whether it found a way round, kept in `way`.
     fn seek(&mut self, look: &Look<'_>) -> bool {
         let Look {
             deck,
@@ -453,8 +429,7 @@ impl BotFloorWay {
         self.asked = false;
         self.way = self.toward_end(look, end, false, narrow);
         if self.way.is_empty() {
-            // Over Finer's squares: a doorway's lane on the way to a far end too, as the
-            // 0.94 m doorways in the after wall of the Titanic's C deck promenade.
+            // A far end's doorway lane too: the Titanic's 0.94 m doorways aft of C deck promenade.
             self.way = self.toward_end(look, end, true, narrow);
         }
 
@@ -462,8 +437,7 @@ impl BotFloorWay {
         self.short = !self.way.is_empty() && self.way[self.way.len() - 1] != end;
         let ends = self.way.is_empty() && self.stands(deck, from, surface, keep, self.snug);
         if ends && !narrow {
-            // A doorway's lane may fall between Cell's squares: none found over them says
-            // nothing of the leg till Finer's are looked over too, within Narrow.
+            // A doorway's lane may fall between Cell's squares: Finer's decide, within Narrow.
             self.beyond = true;
         } else {
             self.finds = if ends { 0 } else { self.finds - 1 };
@@ -472,7 +446,7 @@ impl BotFloorWay {
         !self.way.is_empty()
     }
 
-    /// Whether a walk straight from a point at to holds, as far as Look (Walks), and walked on to heads (Heads), as far as Look, never steps onto a stair not of keep (Strays): off a stair's foot or head a walk is taken up or down it, into a zone whose route is back the way it came.
+    /// Never onto a stair not of keep (Strays): up or down it leads where the route comes back.
     fn holds_straight(
         &self,
         deck: &Surfaces,
@@ -488,7 +462,7 @@ impl BotFloorWay {
         heads == to || !self.strays(deck, from, heads, keep, Self::LOOK)
     }
 
-    /// The way round from a look's point to an end (Find, fine): the whole of it to an end within Narrow (narrow); to one further off, as much of it as the search found and the bot's zone holds (InItsZone).
+    /// Beyond Narrow, only as much as the search found and the bot's zone holds (InItsZone).
     fn toward_end(&mut self, look: &Look<'_>, end: Vec3, fine: bool, narrow: bool) -> Vec<Vec3> {
         let Look {
             deck,
@@ -506,9 +480,7 @@ impl BotFloorWay {
         way
     }
 
-    /// Whether a walk straight from a point on a surface at heads, up to Look (feet carried as
-    /// Strays carries them), steps out of its zone into another than the leg leads into: from
-    /// there its route is another.
+    /// Into another zone than the leg leads into, within Look: from there its route is another.
     fn leaves(
         &self,
         deck: &Surfaces,
@@ -547,7 +519,7 @@ impl BotFloorWay {
         false
     }
 
-    /// As much of a way, one that stops short of its end (Find), as lies in the zone a body at a point on a surface stands in: none of it once that leaves it less than Look nearer the end than it stands.
+    /// None of it once what lies in its zone leaves it less than Look nearer the end.
     fn in_its_zone(
         &self,
         deck: &Surfaces,
@@ -577,9 +549,7 @@ impl BotFloorWay {
         kept
     }
 
-    /// Where a body at a point walking at `to`, the walk graph's point for a leg, heads: in front
-    /// of the leg's way through, along its own line to where that crosses it (WalkGraph.Line); else
-    /// `to` itself, and `to` once it lies further.
+    /// In front of the leg's way through, along its line to where it crosses it (WalkGraph.Line).
     fn heads(&self, from: Vec3, leg: Option<&walk_graph::Portal>, to: Vec3) -> Vec3 {
         let Some(leg) = leg else {
             return to;
@@ -601,7 +571,7 @@ impl BotFloorWay {
         }
     }
 
-    /// The index of the point of the way round held that lies nearest a point, within Near of it; -1 when none does, or none is held.
+    /// Within Near; -1 when none.
     fn nearest(&self, from: Vec3) -> i32 {
         let mut best = -1;
         let mut best_distance = Self::NEAR;
@@ -616,7 +586,7 @@ impl BotFloorWay {
         best
     }
 
-    /// Whether a body could walk straight from a point at to, as far as reach metres of it: its feet carried along it a step at a time — up and down a stair on keep — every one where a body Lean of its radius round could stand (Stands).
+    /// Feet carried a step at a time (up and down a stair of keep), each where Lean could stand.
     fn walks(&self, deck: &Surfaces, from: Vec3, to: Vec3, keep: &[i32], reach: f64) -> bool {
         let flat = Vec2::new(to.x - from.x, to.z - from.z);
         let length = SimMath::min(flat.length(), reach);
@@ -642,7 +612,7 @@ impl BotFloorWay {
         true
     }
 
-    /// Whether a walk straight from a point at to, as far as reach metres of it, its feet carried along it a step at a time as Walks carries them, steps onto a stair not of keep before it leaves every surface.
+    /// Onto a stair not of keep before it leaves every surface, feet carried as Walks does.
     fn strays(&self, deck: &Surfaces, from: Vec3, to: Vec3, keep: &[i32], reach: f64) -> bool {
         let flat = Vec2::new(to.x - from.x, to.z - from.z);
         let length = SimMath::min(flat.length(), reach);
@@ -667,7 +637,7 @@ impl BotFloorWay {
         false
     }
 
-    /// Whether a body radius round could stand with its feet at a point on a surface: a floor, not a stair but one of keep, and nothing there holding it back, as the sim holds a body on its feet — no blocker, stair side or deck edge too high to step onto, crate or railing.
+    /// On a floor or a stair of keep, held back by nothing, as the sim holds a body on its feet.
     fn stands(
         &self,
         deck: &Surfaces,
@@ -704,9 +674,7 @@ impl BotFloorWay {
         )
     }
 
-    /// The shortest way by the floor from a point to an end over the squares (Cell, or Finer when
-    /// fine) a body stands on, eight ways; empty if it settles Most first or can't end (Ends), but
-    /// with short_by, to the settled square nearest the end. In Godot's 32-bit floats (Apart).
+    /// Empty past Most or if it can't end, but short_by takes the nearest settled; 32-bit (Apart).
     pub fn find(
         &mut self,
         from: Vec3,
@@ -720,7 +688,6 @@ impl BotFloorWay {
         self.find_on(&deck, from, end, keep, fine, short_by)
     }
 
-    /// Find, asked of the surfaces borrowed for the look.
     fn find_on(
         &mut self,
         deck: &Surfaces,
@@ -760,15 +727,13 @@ impl BotFloorWay {
         let first = grid.cell_of(start);
         self.plans.begin(deck);
 
-        // Per square: 0 not yet asked, 1 a body stands there, 2 it does not; the cost to it, the
-        // square it was reached from, and whether it is settled (Fresh).
+        // Stands per square: 0 not yet asked, 1 a body stands there, 2 it does not.
         self.begin(cells);
         self.fresh(first);
         self.stands[first as usize] = 1;
         self.cost[first as usize] = 0.0;
         if short_by <= 0.0 && !self.ends(deck, first, &grid, goal, from.y, keep) {
-            // No square round the end that the search could settle: it would settle every
-            // one it can reach and give no way, as long a search as there is.
+            // Else it would settle every square it reaches and give no way: the longest search.
             self.settled = 0;
             return Vec::new();
         }
@@ -801,8 +766,7 @@ impl BotFloorWay {
                 nearest_off = off;
             }
 
-            // The four squares beside it a body stands on, asked where not yet: a step is onto
-            // one of them, or corner to corner between two of them — never across a corner.
+            // A step is onto one of the four beside it, or between two: never across a corner.
             let x = cell % width;
             let z = cell / width;
             let beside = [
@@ -858,8 +822,7 @@ impl BotFloorWay {
         way
     }
 
-    /// Whether a search from a first square could ever end (Find): it or another square a body
-    /// stands on lies within a square and a half of the goal; with none, it settles all it reaches.
+    /// A standing square within a square and a half of the goal; with none, it settles all.
     fn ends(
         &mut self,
         deck: &Surfaces,
@@ -896,7 +859,7 @@ impl BotFloorWay {
         false
     }
 
-    /// Whether a body could stand on a square of the grid from an origin, so many squares wide, each side across, with its feet at a height (Stands): asked once, then read from stands.
+    /// Asked once, then read from `stands`.
     fn square(&mut self, deck: &Surfaces, cell: i32, grid: &Grid, feet: f64, keep: &[i32]) -> bool {
         self.fresh(cell);
         if self.stands[cell as usize] == 0 {
@@ -910,8 +873,7 @@ impl BotFloorWay {
         self.stands[cell as usize] == 1
     }
 
-    /// Square's answer, asked: read off her decks' plans where one has the square plain, else
-    /// asked of Surfaces as Stands asks it — the same answer either way (ADR 0082).
+    /// Off her plans where plain, else of Surfaces: the same answer either way (ADR 0082).
     fn asks(&mut self, deck: &Surfaces, cell: i32, grid: &Grid, feet: f64, keep: &[i32]) -> bool {
         if let Some((column, row)) = grid.lattice {
             let square = (column + (cell % grid.width), row + (cell / grid.width));
@@ -927,7 +889,7 @@ impl BotFloorWay {
         self.stands(deck, point, surface, keep, self.snug)
     }
 
-    /// Starts a search over so many squares (Find): room for them all, and a mark of its own that no square holds yet.
+    /// Room for every square, and a mark of its own that no square holds yet.
     fn begin(&mut self, cells: i32) {
         let cells = cells as usize;
         if self.marks.len() < cells {
@@ -948,7 +910,7 @@ impl BotFloorWay {
         self.search += 1;
     }
 
-    /// A square as this search first finds it, the first time it is asked of: not yet asked whether a body stands there, unreached and unsettled.
+    /// Unasked, unreached and unsettled, the first time this search asks of it.
     fn fresh(&mut self, cell: i32) {
         let at = cell as usize;
         if self.marks[at] != self.search {
@@ -961,7 +923,7 @@ impl BotFloorWay {
         }
     }
 
-    /// How far a square's middle is from the goal (Apart), worked once a search: a square is weighed as often as a neighbour of it settles.
+    /// Once a search: a square is weighed as often as a neighbour of it settles.
     fn off_of(&mut self, cell: i32, grid: &Grid, goal: Vec2) -> f64 {
         let mut off = self.off[cell as usize];
         if off.is_nan() {
@@ -976,12 +938,12 @@ impl BotFloorWay {
         Vec2::new(a.x - b.x, a.z - b.z).length()
     }
 
-    /// The length of a step to a square corner to corner, in squares, as a 32-bit vector's length gives it.
+    /// In squares, as a 32-bit vector's length gives it.
     fn diagonal() -> f64 {
         SimMath::round_to_single(SimMath::sqrt(2.0))
     }
 
-    /// How far apart two points of the grid are as Godot's 32-bit vectors measure it: each difference, square, sum and the root rounded to a 32-bit float as it is worked out.
+    /// As Godot's 32-bit vectors measure it: every step rounded to a 32-bit float.
     fn apart(a: Vec2, b: Vec2) -> f64 {
         let x = Self::single(a.x - b.x);
         let y = Self::single(a.y - b.y);
@@ -989,7 +951,7 @@ impl BotFloorWay {
         Self::single(SimMath::sqrt(squares))
     }
 
-    /// SimMath.RoundToSingle by the processor's own cast: the 32-bit float nearest a number, a tie to even, past the greatest infinite. The same float to the bit (`a_cast_rounds_as_round_to_single`), far sooner: a search weighs every square it reaches.
+    /// SimMath.RoundToSingle by a cast, to the bit (`a_cast_rounds_as_round_to_single`), far sooner.
     fn single(value: f64) -> f64 {
         f64::from(value as f32)
     }
@@ -1003,7 +965,7 @@ mod tests {
     use crate::sim_math::SimMath;
     use crate::vec2::Vec2;
 
-    /// Numbers to try, the same every run: a linear congruential generator's.
+    /// A linear congruential generator: the same every run.
     struct Numbers(u64);
 
     impl Numbers {
@@ -1015,13 +977,11 @@ mod tests {
             self.0 ^ (self.0 >> 29)
         }
 
-        /// A number from a low to a high.
         fn between(&mut self, low: f64, high: f64) -> f64 {
             low + ((high - low) * ((self.next() >> 11) as f64 / (1u64 << 53) as f64))
         }
     }
 
-    /// The cast and RoundToSingle make the same float of a number, to the bit.
     fn single(value: f64) {
         assert_eq!(
             BotFloorWay::single(value).to_bits(),
@@ -1041,8 +1001,7 @@ mod tests {
                 single(any);
             }
 
-            // A float, the float after it, and the doubles half way between and a step either
-            // side of there: a tie goes to even, the rest to the nearer.
+            // Two floats and the doubles at and a step off half way: a tie to even, else nearer.
             let float = f32::from_bits(numbers.next() as u32);
             if float.is_finite() {
                 let after = f32::from_bits(float.to_bits() + 1);
@@ -1089,8 +1048,7 @@ mod tests {
                 BotFloorWay::CELL
             };
 
-            // As Find makes its grid, round a bot anywhere on a ship of any size the lattice
-            // reaches over, and now and then past it.
+            // As Find makes its grid, anywhere the lattice reaches, and now and then past it.
             let reach = if round % 50 == 49 { 20_000.0 } else { 3_500.0 };
             let corner = Vec2::new(
                 numbers.between(-reach, reach),

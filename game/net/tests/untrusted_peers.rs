@@ -1,10 +1,4 @@
-//! UntrustedPeersTests (from the Godot test_untrusted_peers.gd), the server's and the client's
-//! part (the codec's alone is `room_codec`): every byte a client sends is hostile input (SH12,
-//! R9), refused without a panic and its connection closed.
-
-// Garbage, a packet cut short, one too big, one of a server's kind, a flood, a bad name, a guessed
-// code too many, a silence, a client that stops reading. Rooms and connections are capped, the
-// matches built budgeted, and a client's input reaches its own seat alone.
+//! UntrustedPeersTests (from the Godot test_untrusted_peers.gd): every byte is hostile (SH12, R9).
 
 use crate::room_fixtures::{default_rules, flat_rules, net, with, RoomFixtures, SERVER_PEER};
 use crate::rooms::last_input;
@@ -25,13 +19,11 @@ use std::sync::{Arc, Mutex};
 
 type End = Arc<Mutex<LoopbackTransport>>;
 
-/// A walk to starboard on a tick, claiming to be a seat's.
 fn walk(seat: i32, tick: i32) -> InputFrame {
     InputFrame::new(seat, tick, Vec2i::new(0, InputFrame::AXIS_MAX), 0, 0)
 }
 
-/// Sends bytes as a fresh end's first words (after a HELLO, when hello) and returns the end once
-/// the server has had them.
+/// A fresh end's first words (after a HELLO when `hello`), once the server has had them.
 fn send_raw(fixture: &mut RoomFixtures, bytes: &[u8], hello: bool) -> End {
     let end = fixture.raw_end();
     if hello {
@@ -43,7 +35,6 @@ fn send_raw(fixture: &mut RoomFixtures, bytes: &[u8], hello: bool) -> End {
     end
 }
 
-/// Asserts the server refused an end for a reason and then let it go.
 fn assert_turned_away(fixture: &mut RoomFixtures, end: &End, reason: Refusal) {
     let name = RoomCodec::REFUSAL_NAMES[reason as usize];
     assert_eq!(fixture.refusal(end), reason as i64, "refused for {name}");
@@ -193,8 +184,7 @@ fn room_attempts_are_capped() {
     assert_eq!(client.close_reason, Refusal::Attempts as i32);
 }
 
-/// Attempts come back one an attempt_refill, so a player going from room to room is not cut
-/// off; a burst past room_attempts still is.
+/// One attempt back an attempt_refill: room to room is not cut off, a burst past room_attempts is.
 #[test]
 fn room_attempts_come_back_with_time() {
     let mut fixture = RoomFixtures::of(Some(with(|rules| rules.attempt_refill = 1.0)), None);
@@ -223,8 +213,7 @@ fn room_attempts_come_back_with_time() {
     assert_eq!(client.close_reason, Refusal::Attempts as i32);
 }
 
-/// Building a match stalls every room: the server builds starts_per_second at most, one
-/// connection waits start_cooldown between two, and a START past either is refused BUSY.
+/// Building a match stalls every room, hence starts_per_second and start_cooldown; past, BUSY.
 #[test]
 fn match_builds_are_budgeted() {
     let rules = with(|rules| {
@@ -302,9 +291,7 @@ fn a_silent_connection_times_out() {
     assert_turned_away(&mut fixture, &end, Refusal::Timeout);
 }
 
-/// A client gone without closing its socket sends neither inputs nor pongs: once its match was
-/// up, past silence_timeout its seat is a bot's and its connection closed, however long
-/// load_timeout is. A player who only answers pings is still there.
+/// Gone without closing: past silence_timeout its seat is a bot's, however long load_timeout is.
 #[test]
 fn a_silent_player_is_given_up() {
     let rules = with(|rules| {
@@ -338,9 +325,7 @@ fn a_silent_player_is_given_up() {
     assert_eq!(fixture.server.connection_count(), 1);
 }
 
-/// A client's match may take a while to load, its scene built in one frame longer than
-/// silence_timeout on a loaded machine: until its first input its silence is held to
-/// load_timeout instead, counted from the match's start, not from the last pong before it.
+/// A scene may build longer than silence_timeout: until its first input, load_timeout holds.
 #[test]
 fn a_player_loading_the_match_is_not_given_up() {
     let rules = with(|rules| {
@@ -372,7 +357,7 @@ fn a_player_loading_the_match_is_not_given_up() {
     assert!(fixture.logged("went silent loading its match"));
 }
 
-/// The stamp of a PING an end has been sent, or -1 when none came.
+/// -1 when no PING came.
 fn ping_stamp(fixture: &RoomFixtures, end: &End) -> i64 {
     let mut stamp = -1;
     for packet in held(end).receive() {
@@ -386,8 +371,7 @@ fn ping_stamp(fixture: &RoomFixtures, end: &End) -> i64 {
     stamp
 }
 
-/// A ping's stamp travels as a u32: once the server's count passes 2^32 the stamps wrap, and a
-/// pong carrying one still answers its ping, so the server goes on pinging.
+/// Stamps travel as a u32: past 2^32 they wrap, and a pong still answers its ping.
 #[test]
 fn ping_stamps_wrap_with_the_wire() {
     let mut fixture = RoomFixtures::new();
@@ -417,8 +401,7 @@ fn ping_stamps_wrap_with_the_wire() {
     );
 }
 
-/// A ping lost on the way (or its pong) is sent again once it has been out twice ping_interval:
-/// a player who answers every ping that reaches them is never silent.
+/// A lost ping or pong is sent again after twice ping_interval: one who answers is never silent.
 #[test]
 fn a_lost_ping_is_sent_again() {
     let mut fixture = RoomFixtures::new();
@@ -515,8 +498,7 @@ fn rooms_and_connections_are_capped() {
     assert_eq!(fixture.server.connection_count(), 2);
 }
 
-/// A peer past max_connections is told the server is full and let go once it has read it,
-/// nothing of it kept after; past as many again waiting to be, it is let go at once, untold.
+/// Past max_connections: told full, let go once read; past as many again, let go untold.
 #[test]
 fn a_full_server_says_so() {
     let mut fixture = RoomFixtures::of(Some(with(|rules| rules.max_connections = 1)), None);
@@ -545,7 +527,7 @@ fn a_full_server_says_so() {
     assert_eq!(fixture.server.connection_count(), 1);
 }
 
-/// A peer that opens and closes before the server looks is never a connection, and holds no place.
+/// Opened and closed before the server looks: never a connection, holding no place.
 #[test]
 fn a_peer_gone_before_it_is_seen_is_no_connection() {
     let mut fixture = RoomFixtures::new();
@@ -555,8 +537,7 @@ fn a_peer_gone_before_it_is_seen_is_no_connection() {
     assert_eq!(fixture.server.connection_count(), 0);
 }
 
-/// A client's frames reach its own seat whatever seat they claim; frames from a client in no
-/// match reach none.
+/// Frames reach the sender's own seat whatever they claim; from a client in no match, none.
 #[test]
 fn inputs_reach_only_their_own_seat() {
     let mut fixture = RoomFixtures::of(None, Some(flat_rules(None)));
@@ -590,7 +571,7 @@ fn inputs_reach_only_their_own_seat() {
     );
 }
 
-/// Two ends linked outside any fixture: a server's, to send by hand, and a client's.
+/// Linked outside any fixture: a server's end to send by hand, and a client's.
 fn bare_ends() -> (LoopbackTransport, LoopbackTransport) {
     let server_end = LoopbackTransport::new(
         SERVER_PEER,
@@ -608,8 +589,7 @@ fn bare_ends() -> (LoopbackTransport, LoopbackTransport) {
     (server_end, client_end)
 }
 
-/// The client's part (the codec's is `room_codec`): a roster naming a player it does not list or
-/// holding no room's code, and a BEGIN past its seats, leave a client as it was.
+/// The client's part (the codec's is `room_codec`): impossible rosters and BEGINs change nothing.
 #[test]
 fn a_client_reads_impossible_server_packets_as_nothing() {
     let rules = Arc::new(default_rules());
@@ -639,7 +619,6 @@ fn a_client_reads_impossible_server_packets_as_nothing() {
     assert!(client.roster.is_none());
 }
 
-/// The match rules' own match of so many seats, as BEGIN carries its choices.
 fn seated(seats: i32) -> net::RoomChoices {
     net::RoomChoices {
         seats,
@@ -647,8 +626,7 @@ fn seated(seats: i32) -> net::RoomChoices {
     }
 }
 
-/// A BEGIN of more seats than this client's ship has is a match its data cannot play: it hangs
-/// up with DATA at once, rather than leave the server waiting on its load.
+/// Hung up with DATA at once, rather than leave the server waiting on its load.
 #[test]
 fn a_begin_past_the_ships_seats_is_hung_up_on() {
     let rules = Arc::new(default_rules());
@@ -680,8 +658,7 @@ fn a_begin_past_the_ships_seats_is_hung_up_on() {
     assert!(server_end.closed().contains(&2), "the server hears it go");
 }
 
-/// A watcher sends no input to end its loading: held to load_timeout from its match's start, it
-/// is held to silence_timeout after, answering pings all the while; silent past it, it is let go.
+/// A watcher sends no input: held to load_timeout from the start, then to silence_timeout.
 #[test]
 fn a_watcher_is_held_to_the_silence_once_loaded() {
     let rules = with(|rules| {

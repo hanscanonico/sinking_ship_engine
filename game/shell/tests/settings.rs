@@ -1,5 +1,3 @@
-//! The settings screen's model: what each page shows, and what a change does.
-
 use shell::game_settings::{GameSettings, Window};
 use shell::settings_menu::{self, Control, Setting, SettingsAction, SettingsInput, SettingsMenu};
 use shell::Language;

@@ -1,6 +1,4 @@
-//! SecureDrawsTests (from the Godot test_secure_draws.gd): a server's room codes come from
-//! `SecureDraws` (SH12, R9): every number below a count comes up and none past it, a u32 spans
-//! all 32 bits, and a generator that gives fewer bytes than asked draws nothing.
+//! SecureDrawsTests (from the Godot test_secure_draws.gd): the room codes' draws (SH12, R9).
 
 use net::{Draws, RoomCodec, SecureDraws};
 use std::collections::BTreeSet;

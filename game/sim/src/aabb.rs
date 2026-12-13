@@ -1,10 +1,9 @@
-//! A box along the axes (Godot's AABB): its least corner and its size, a value (`Aabb.cs`).
+//! A box along the axes, as Godot's AABB: its least corner and its size (`Aabb.cs`).
 
 use std::fmt;
 
 use crate::vec3::Vec3;
 
-/// A box along the axes (C# `Aabb`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Aabb {
     pub position: Vec3,
@@ -16,17 +15,14 @@ impl Aabb {
         Aabb { position, size }
     }
 
-    /// Its greatest corner: its position plus its size.
     pub fn end(&self) -> Vec3 {
         self.position + self.size
     }
 
-    /// Its middle: its position plus half its size.
     pub fn get_center(&self) -> Vec3 {
         self.position + (self.size * 0.5)
     }
 
-    /// The least box round this one and another.
     pub fn merge(&self, other: Aabb) -> Aabb {
         let beg1 = self.position;
         let beg2 = other.position;
@@ -46,7 +42,7 @@ impl Aabb {
     }
 }
 
-/// As C#'s `ToString`: "[P: (x, y, z), S: (x, y, z)]".
+/// As C#'s `ToString`.
 impl fmt::Display for Aabb {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "[P: {}, S: {}]", self.position, self.size)

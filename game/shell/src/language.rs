@@ -1,35 +1,31 @@
-//! The language the game speaks: English as the code writes it, or a catalogue under
-//! `data/locale`. The English text is the key ([`Language::t`], [`f!`](crate::f)); a value, not
-//! a static, so changing the language is making a new one and tests never share one.
+//! The language spoken: a value, not a static, so tests never share one; English is the key.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use crate::po_catalog::PoCatalog;
 
-/// The language the code is written in: the one with no catalogue.
+/// The one with no catalogue.
 pub const SOURCE: &str = "en";
 
-/// The context a noun is asked for under when a sentence needs its article with it: "the lifebuoy" is "la bouée".
+/// For a noun a sentence needs with its article: "the lifebuoy" is "la bouée".
 pub const WITH_ARTICLE_CONTEXT: &str = "the";
 
-/// The context a key's name is asked for under ("Space" is "Espace").
+/// "Space" is "Espace".
 pub const KEY_CONTEXT: &str = "key";
 
-/// The languages on offer, by code, each under its own name, in the order the settings list them.
+/// Each under its own name, in the order the settings list them.
 pub const NAMES: [(&str, &str); 3] = [("en", "English"), ("fr", "Français"), ("es", "Español")];
 
-/// The codes on offer, in the settings' order.
 pub fn codes() -> Vec<&'static str> {
     NAMES.iter().map(|(code, _)| *code).collect()
 }
 
-/// Whether a code is one of the languages on offer.
 pub fn offered(code: &str) -> bool {
     NAMES.iter().any(|(offered, _)| *offered == code)
 }
 
-/// The language on offer a code names — as a system or a player gives it, `fr_CA` or `es-MX` — else [`SOURCE`].
+/// `fr_CA` or `es-MX` as a system gives it; else [`SOURCE`].
 pub fn pick(wanted: &str) -> String {
     let replaced = wanted.replace('-', "_");
     let code = replaced
@@ -45,7 +41,7 @@ pub fn pick(wanted: &str) -> String {
     }
 }
 
-/// The language a run speaks: the command line's when it named one, else the player's saved choice, else the system's.
+/// The command line's, else the player's saved choice, else the system's.
 pub fn chosen(run: &str, saved: &str, system: &str) -> String {
     if !run.is_empty() {
         return pick(run);
@@ -53,7 +49,7 @@ pub fn chosen(run: &str, saved: &str, system: &str) -> String {
     pick(if !saved.is_empty() { saved } else { system })
 }
 
-/// Where a language's catalogues lie under a data folder: the Godot game's, then the ports' own.
+/// The Godot game's, then the ports' own.
 pub fn catalog_paths(data_root: &Path, code: &str) -> [PathBuf; 2] {
     let folder = data_root.join("locale");
     [
@@ -62,7 +58,7 @@ pub fn catalog_paths(data_root: &Path, code: &str) -> [PathBuf; 2] {
     ]
 }
 
-/// A language's catalogue, read from a data folder: the Godot game's with the ports' words over it; empty for [`SOURCE`].
+/// The ports' words over the Godot game's; empty for [`SOURCE`].
 pub fn load_catalog(data_root: &Path, code: &str) -> PoCatalog {
     let mut catalog = PoCatalog::new();
     if code == SOURCE {
@@ -76,15 +72,13 @@ pub fn load_catalog(data_root: &Path, code: &str) -> PoCatalog {
     catalog
 }
 
-/// One argument of a pattern ([`Language::format`]): Godot's `%s`, `%d` and `%.Nf` take any.
+/// Godot's `%s`, `%d` and `%.Nf` take any.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Arg {
-    /// Text, standing as it is whatever the placeholder.
+    /// Stands as it is whatever the placeholder.
     Text(String),
-    /// A whole number.
     Whole(i64),
-    /// A number: to so many places under `%.Nf` (with the language's mark), cut to a whole
-    /// under `%d`, as it is under `%s`.
+    /// Cut to a whole under `%d`; under `%.Nf` with the language's decimal mark.
     Number(f64),
 }
 
@@ -130,7 +124,7 @@ impl From<f64> for Arg {
     }
 }
 
-/// A pattern in a language, filled in: `f!(lang, "Seats left %d / %d", left, all)`.
+/// `f!(lang, "Seats left %d / %d", left, all)`.
 #[macro_export]
 macro_rules! f {
     ($lang:expr, $pattern:expr $(, $arg:expr)* $(,)?) => {
@@ -138,7 +132,6 @@ macro_rules! f {
     };
 }
 
-/// A language in use: its code and its catalogue.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Language {
     code: String,
@@ -146,7 +139,6 @@ pub struct Language {
 }
 
 impl Language {
-    /// English, as the code writes it: nothing looked up.
     pub fn english() -> Language {
         Language {
             code: SOURCE.to_string(),
@@ -154,21 +146,19 @@ impl Language {
         }
     }
 
-    /// A language as [`pick`] reads its code, its catalogue read from a data folder (Unity's `Language.Use`).
+    /// Unity's `Language.Use`.
     pub fn load(code: &str, data_root: &Path) -> Language {
         let picked = pick(code);
         let catalog = load_catalog(data_root, &picked);
         Language::with_catalog(&picked, catalog)
     }
 
-    /// A language from a catalogue given (a test's).
     pub fn with_catalog(code: &str, catalog: PoCatalog) -> Language {
         let code = pick(code);
         let catalog = (code != SOURCE).then_some(catalog);
         Language { code, catalog }
     }
 
-    /// The code of the language: "en", "fr" or "es".
     pub fn code(&self) -> &str {
         if self.code.is_empty() {
             SOURCE
@@ -181,12 +171,12 @@ impl Language {
         self.code() == SOURCE
     }
 
-    /// A text in the language; itself where no catalogue has it.
+    /// Itself where no catalogue has it.
     pub fn t(&self, text: &str) -> String {
         self.t_in(text, "")
     }
 
-    /// A text in the language under a context where the catalogues tell two uses of it apart; itself where no catalogue has it.
+    /// `context` tells two uses of one text apart.
     pub fn t_in(&self, text: &str, context: &str) -> String {
         match &self.catalog {
             Some(catalog) if !text.is_empty() => {
@@ -196,14 +186,11 @@ impl Language {
         }
     }
 
-    /// A pattern in the language, filled in ([`Language::format`]).
     pub fn f(&self, pattern: &str, args: &[Arg]) -> String {
         self.format(&self.t(pattern), args)
     }
 
-    /// A pattern of Godot's filled in, its arguments in order: `%s` any (a number written as
-    /// the language writes it), `%d` a whole number, `%.Nf` a number to N places (a text
-    /// given for one stands as it is), `%%` a percent sign.
+    /// Godot's: `%s` any, `%d` a whole, `%.Nf` N places (a text stands as it is), `%%` a percent.
     pub fn format(&self, pattern: &str, args: &[Arg]) -> String {
         let chars: Vec<char> = pattern.chars().collect();
         let mut text = String::with_capacity(pattern.len() + 16);
@@ -274,17 +261,17 @@ impl Language {
         }
     }
 
-    /// A key's name as the language says it: "Space", "Espace", "Espacio"; a letter as it is.
+    /// "Space", "Espace", "Espacio"; a letter as it is.
     pub fn key(&self, name: &str) -> String {
         self.t_in(name, KEY_CONTEXT)
     }
 
-    /// A noun with its article, for a sentence that takes one ("grab the %s"): the catalogue's own, else the noun, English supplying "the".
+    /// For "grab the %s": the catalogue's own, else the noun, English supplying "the".
     pub fn with_article(&self, noun: &str) -> String {
         self.t_in(noun, WITH_ARTICLE_CONTEXT)
     }
 
-    /// A number to so many places, with its sign when signed, as the language writes it: 2.5 in English, 2,5 in French and Spanish.
+    /// 2.5 in English, 2,5 in French and Spanish.
     pub fn decimal(&self, value: f64, places: usize, signed: bool) -> String {
         let mut written = format!("{value:.places$}");
         if signed && value >= 0.0 && !written.starts_with('-') {
@@ -293,7 +280,7 @@ impl Language {
         self.marked(&written)
     }
 
-    /// A number written with a point, with the language's decimal mark instead.
+    /// The point replaced by the language's decimal mark.
     pub fn marked(&self, number: &str) -> String {
         if self.is_source() {
             number.to_string()
@@ -302,7 +289,7 @@ impl Language {
         }
     }
 
-    /// A place as a ranking says it: 1st, 2nd, 3rd; 1er, 2e; 1.º, 2.º.
+    /// 1st, 2nd, 3rd; 1er, 2e; 1.º, 2.º.
     pub fn ordinal(&self, place: i32) -> String {
         match self.code() {
             "fr" => {
@@ -329,9 +316,7 @@ impl Language {
         format!("{place}{suffix}")
     }
 
-    /// A name out of the data — a ship, a room, a deck, a tier — as a heading: in English
-    /// each word's first letter up ([`titled_english`]); in another language its
-    /// translation, the first letter a capital. Underscores are spaces.
+    /// A data name as a heading: [`titled_english`], or translated with a capital first.
     pub fn titled(&self, words: &str) -> String {
         let spaced = words.replace('_', " ");
         let said = self.named(&spaced);
@@ -341,9 +326,7 @@ impl Language {
         capital(&said)
     }
 
-    /// A name out of the data in the words of the language, its letters as they stand: the
-    /// catalogue's whole, else put together from its parts between commas ("grand
-    /// staircase, B deck"), and English unless every part is known.
+    /// Else from its parts between commas ("grand staircase, B deck"), English unless all known.
     pub fn named(&self, words: &str) -> String {
         let whole = self.t(words);
         if whole != words || !words.contains(", ") {
@@ -361,7 +344,6 @@ impl Language {
     }
 }
 
-/// A text with its first letter a capital, as a line of its own starts.
 pub fn capital(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {
@@ -370,7 +352,7 @@ pub fn capital(text: &str) -> String {
     }
 }
 
-/// A text with its first letter small, as a word inside a line: "Left click" in "F / left click shove".
+/// As a word inside a line: "Left click" in "F / left click shove".
 pub fn small(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {
@@ -379,14 +361,12 @@ pub fn small(text: &str) -> String {
     }
 }
 
-/// The small words a heading keeps small but as its first: "Aft of O", not the Godot game's "Aft Of O".
+/// Kept small but as a heading's first: "Aft of O", not the Godot game's "Aft Of O".
 pub const SMALL_WORDS: [&str; 13] = [
     "a", "an", "and", "at", "by", "for", "in", "of", "on", "or", "the", "to", "with",
 ];
 
-/// A name as a heading in English (the Unity game's ResultsText.Titled): each word's first
-/// letter up (the Godot game's `String.capitalize`), but a small word's ([`SMALL_WORDS`])
-/// after the first.
+/// Each word's first letter up but [`SMALL_WORDS`] after the first (Unity ResultsText.Titled).
 pub fn titled_english(name: &str) -> String {
     let spaced = name.replace('_', " ");
     spaced

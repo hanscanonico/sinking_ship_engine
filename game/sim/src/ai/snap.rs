@@ -1,6 +1,4 @@
-//! A snapshot record's values as the bots read them: the C#'s casts of a
-//! `Dictionary<string, object>`'s values (`(int)me["surface"]`, `(Vec3)me["pos"]`, ...). A key
-//! missing, or holding another shape, is the C#'s cast failing: a panic naming the key.
+//! The C#'s casts of a snapshot record's values; a key missing or misshapen panics, naming it.
 
 use crate::snapshot_field::{SnapValue, Snapshot};
 use crate::vec3::Vec3;
@@ -16,7 +14,6 @@ fn wrong(key: &str, found: &SnapValue) -> ! {
     panic!("a snapshot record's {key} is {found:?}")
 }
 
-/// `(int)record[key]`.
 pub(crate) fn int(record: &Snapshot, key: &str) -> i32 {
     match value(record, key) {
         SnapValue::Int(found) => *found,
@@ -24,7 +21,6 @@ pub(crate) fn int(record: &Snapshot, key: &str) -> i32 {
     }
 }
 
-/// `(bool)record[key]`.
 pub(crate) fn flag(record: &Snapshot, key: &str) -> bool {
     match value(record, key) {
         SnapValue::Bool(found) => *found,
@@ -32,7 +28,6 @@ pub(crate) fn flag(record: &Snapshot, key: &str) -> bool {
     }
 }
 
-/// `(double)record[key]`.
 pub(crate) fn double(record: &Snapshot, key: &str) -> f64 {
     match value(record, key) {
         SnapValue::Double(found) => *found,
@@ -40,7 +35,6 @@ pub(crate) fn double(record: &Snapshot, key: &str) -> f64 {
     }
 }
 
-/// `(Vec3)record[key]`.
 pub(crate) fn vec3(record: &Snapshot, key: &str) -> Vec3 {
     match value(record, key) {
         SnapValue::Vec3(found) => *found,
@@ -48,8 +42,7 @@ pub(crate) fn vec3(record: &Snapshot, key: &str) -> Vec3 {
     }
 }
 
-/// The surface a seat's record stands on, where it stands on the piece of her a bot's floors are
-/// of; `Surfaces::NONE` on another piece, whose surfaces are numbered in that piece's frame.
+/// `Surfaces::NONE` on another piece than the bot's floors': its surfaces are in its own frame.
 pub(crate) fn surface_on(record: &Snapshot, piece: i32) -> i32 {
     if int(record, "piece") == piece {
         int(record, "surface")
@@ -58,7 +51,6 @@ pub(crate) fn surface_on(record: &Snapshot, piece: i32) -> i32 {
     }
 }
 
-/// `(List<int>)record[key]`.
 pub(crate) fn ints<'a>(record: &'a Snapshot, key: &str) -> &'a Arc<Vec<i32>> {
     match value(record, key) {
         SnapValue::Ints(found) => found,
@@ -66,7 +58,6 @@ pub(crate) fn ints<'a>(record: &'a Snapshot, key: &str) -> &'a Arc<Vec<i32>> {
     }
 }
 
-/// `(List<Dictionary<string, object>>)record[key]`.
 pub(crate) fn records<'a>(record: &'a Snapshot, key: &str) -> &'a Arc<Vec<Arc<Snapshot>>> {
     match value(record, key) {
         SnapValue::Records(found) => found,

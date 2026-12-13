@@ -13,25 +13,22 @@ fn key(context: &str, id: &str) -> String {
     key
 }
 
-/// Each msgstr by its msgid and its msgctxt, the English text being the key. An empty msgstr
-/// (the header among them) is no entry, so the English stands; a plural keeps `msgstr[0]`.
+/// An empty msgstr (the header too) is no entry, so the English stands; a plural keeps `msgstr[0]`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PoCatalog {
     entries: IndexMap<String, String>,
 }
 
 impl PoCatalog {
-    /// An empty catalog: everything stays English.
     pub fn new() -> PoCatalog {
         PoCatalog::default()
     }
 
-    /// How many entries have a translation.
     pub fn count(&self) -> usize {
         self.entries.len()
     }
 
-    /// The (context, msgid) of every entry with a translation, in the order read.
+    /// (context, msgid), in the order read.
     pub fn keys(&self) -> impl Iterator<Item = (&str, &str)> {
         self.entries.keys().map(|key| {
             let cut = key.find(SEPARATOR).unwrap_or(0);
@@ -39,19 +36,18 @@ impl PoCatalog {
         })
     }
 
-    /// The translation of a msgid under a context ("" for none), or `None` where the catalog has none.
+    /// `context` "" for none.
     pub fn find(&self, id: &str, context: &str) -> Option<&str> {
         self.entries.get(&key(context, id)).map(String::as_str)
     }
 
-    /// Adds every entry of another catalog, over any of this one's under the same key.
+    /// The other's entries win.
     pub fn merge(&mut self, other: PoCatalog) {
         for (key, said) in other.entries {
             self.entries.insert(key, said);
         }
     }
 
-    /// The catalog a .po file's text holds.
     pub fn parse(text: &str) -> PoCatalog {
         #[derive(Clone, Copy, PartialEq)]
         enum Running {
@@ -139,7 +135,6 @@ impl PoCatalog {
     }
 }
 
-/// A quoted string of a .po line, its escapes read.
 fn unquoted(quoted: &str) -> String {
     let chars: Vec<char> = quoted.chars().collect();
     if chars.len() < 2 || chars[0] != '"' || chars[chars.len() - 1] != '"' {

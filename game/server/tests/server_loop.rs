@@ -1,6 +1,4 @@
-//! ServerLoopTests (the Unity port's, from the Godot test_server_loop.gd): how the server is
-//! wired (SH12, R9). Room codes ever from the system's CSPRNG, match seeds too unless --seed;
-//! each log line flushed; args not a server's refused; a match served over sockets, then it quits.
+//! ServerLoopTests (the Unity port's, from the Godot test_server_loop.gd; SH12, R9).
 
 use net::shared_source::held;
 use net::{ClientEvent, ClientState, NetRules, RoomClient, ServerRules, Transport, WireCodec};
@@ -24,7 +22,6 @@ fn parsed(args: &[&str]) -> ServerArgs {
     ServerArgs::parse(args)
 }
 
-/// A log that keeps what is written to it, and what it held at each flush.
 #[derive(Clone, Default)]
 struct FlushedLog {
     text: Arc<Mutex<String>>,
@@ -54,7 +51,6 @@ impl Write for FlushedLog {
     }
 }
 
-/// The rules as they pass, but for a port the system picks.
 fn ephemeral(rules: ServerRules) -> ServerRules {
     let mut copy = rules.copy();
     copy.port = 0;
@@ -186,8 +182,7 @@ fn the_log_is_flushed_line_by_line() {
     );
 }
 
-/// The default match's rules on the flat deck, four seats, no countdown, sunk at once: a
-/// match the bots play to its end in a few seconds.
+/// Sunk at once, no countdown: the bots end it in a few seconds.
 fn flat_sunk() -> MatchRules {
     let root = data_root();
     let mut flat = MatchRules::load(&root, MatchRules::DEFAULT_PATH)
@@ -213,7 +208,6 @@ fn flat_sunk() -> MatchRules {
     flat
 }
 
-/// A client's end of the socket and its `RoomClient`.
 struct Client {
     end: Arc<Mutex<WebSocketTransport>>,
     rooms: RoomClient,
@@ -247,8 +241,7 @@ impl Client {
     }
 }
 
-/// Beats of a thirtieth of a second, as fast as they run, every client polled before and after
-/// each, until a test holds; failing past so many seconds of the machine's.
+/// Beats of a thirtieth of a second, as fast as they run, until a test holds or time is out.
 fn beats(
     served: &mut Option<&mut ServerLoop>,
     clients: &mut [&mut Client],
@@ -274,9 +267,7 @@ fn beats(
     }
 }
 
-/// A server told to serve one match, a player and a watcher over real sockets: a room made,
-/// the match begun for both, played by the bots to its end on the flat deck sunk at once, and
-/// the server quits, every connection closed.
+/// One match served to a player and a watcher over real sockets, then every connection closed.
 #[test]
 fn it_serves_a_match_to_its_end_and_quits() {
     let flat = Arc::new(flat_sunk());

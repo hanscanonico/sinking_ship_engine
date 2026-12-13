@@ -1,6 +1,4 @@
-//! Where a bot stands now: its view shows it reaction_ticks ago, so it reckons on by its seen
-//! velocity or, on its feet, by the walks it has sent since, which it knows. Nothing here rolls the
-//! bot's stream.
+//! Where a bot stands now, its view being reaction_ticks old; it rolls no stream.
 
 use crate::ai::bot_footing::BotFooting;
 use crate::ai::bot_profile::BotProfile;
@@ -18,16 +16,15 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Where a bot stands now, asked of the footing and Surfaces of the floors it stands on (StandOn).
 pub struct BotReckoning {
     rules: Arc<BrawlRules>,
     reaction_ticks: i32,
     footing: Option<Shared<BotFooting>>,
     surfaces: Option<Shared<Surfaces>>,
-    /// The walks it has sent and the ticks it sent them on, for as long as its view lags: what it pressed and has yet to see itself do. A tick of -1 is none.
+    /// The walks sent that its lagging view has yet to show; a tick of -1 is none.
     sent_moves: Vec<Vec2>,
     sent_ticks: Vec<i32>,
-    /// The railings that hold it at a tick it steps (Walked), found into this list tick after tick: read before the next is asked.
+    /// The railings holding it at a step (`walked`), refilled each tick: read before the next.
     held: Vec<surfaces::Contact>,
 }
 
@@ -45,20 +42,18 @@ impl BotReckoning {
         }
     }
 
-    /// It stands on floors a footing reads, and their surfaces, from now.
     pub fn stand_on(&mut self, footing: Shared<BotFooting>, surfaces: Shared<Surfaces>) {
         self.footing = Some(footing);
         self.surfaces = Some(surfaces);
     }
 
-    /// Keeps the walk a frame sends, on its tick: one it has yet to see itself make.
     pub fn sent(&mut self, frame: InputFrame) {
         let at = (frame.tick as usize) % self.sent_moves.len();
         self.sent_moves[at] = frame.move_vector();
         self.sent_ticks[at] = frame.tick;
     }
 
-    /// Where the bot stands now, from where its view shows it: carried on by the velocity it was seen at. Its feet have risen or sunk with the walk, up a stair or onto the next deck.
+    /// Carried on by its seen velocity, its feet risen or sunk with the walk (a stair, a deck).
     pub fn reckon(&self, me: &Snapshot) -> Vec3 {
         let seen_pos = Self::vec3_of(me, "pos");
         let my_vel = Self::vec3_of(me, "vel");
@@ -72,16 +67,12 @@ impl BotReckoning {
         now_pos
     }
 
-    /// Where the bot stands now, on its feet, by the walks sent since its view's tick, each at full
-    /// pace on its tick, held by every railing it meets (as by_steps is); position only. Otherwise,
-    /// or with a wall across the walk, `reckoned`, by its seen velocity.
+    /// On its feet, the walks sent since at full pace, held by railings; else `reckoned`.
     pub fn by_walks(&self, me: &Snapshot, seen_tick: i32, reckoned: Vec3) -> Vec3 {
         self.stepped(me, seen_tick, reckoned, false)
     }
 
-    /// As by_walks, but stepped as its feet take the walks (ground_accel, ground_friction), held by
-    /// railings as the sim holds a body (Surfaces.RailContacts), on the side it came from, round a
-    /// railing's end only once past it. Otherwise, or with a wall across the walk, `reckoned`.
+    /// As by_walks, eased as its feet take them (ground_accel, ground_friction), as the sim does.
     pub fn by_steps(&self, me: &Snapshot, seen_tick: i32, reckoned: Vec3) -> Vec3 {
         self.stepped(me, seen_tick, reckoned, true)
     }
@@ -107,7 +98,6 @@ impl BotReckoning {
         at
     }
 
-    /// Where the walks sent since its view's tick take it from where `me` was seen, at a pace.
     fn walked(
         &self,
         surfaces: &Surfaces,
@@ -185,7 +175,7 @@ impl BotReckoning {
         walk * self.own_pace()
     }
 
-    /// Its paces' multiple by its own rules (SeatRules.pace: Sprint).
+    /// SeatRules.pace (Sprint).
     fn own_pace(&self) -> f64 {
         self.footing
             .as_ref()

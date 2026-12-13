@@ -1,7 +1,5 @@
-//! The language and what the HUD, the dials, the results and the menu say: the Unity game's
-//! LanguageTests, HudTextTests, DialTextTests, ResultsTextTests and MenuTextTests.
+//! The Unity game's LanguageTests, HudTextTests, DialTextTests, ResultsTextTests, MenuTextTests.
 
-// The Unity tests' 3.14 is a heel, not pi.
 #![expect(
     clippy::approx_constant,
     reason = "the Unity tests' 3.14 is a heel, not pi"
@@ -29,7 +27,6 @@ fn spanish() -> Language {
     Language::load("es", &data_root())
 }
 
-/// Says something in a language with the default keys, seat 0 played here.
 fn say<R>(lang: &Language, said: impl FnOnce(&Words) -> R) -> R {
     let keys = KeyWords::keyboard(lang);
     let seats = Seats::offline();
@@ -315,8 +312,7 @@ fn both_languages_say_the_same_texts_and_the_ports_own_are_its_own() {
     }
 }
 
-/// The literals a Rust source asks a language for: `.t("…")`, `.t_in("…", "…")` and
-/// `f!(lang, "…")` (rustfmt's line breaks read as spaces).
+/// The literals of `.t`, `.t_in` and `f!` calls (rustfmt's line breaks read as spaces).
 fn asked(source: &str, asked: &mut Vec<(String, String)>) {
     let flat: String = source.split_whitespace().collect::<Vec<_>>().join(" ");
     let literal_at = |from: usize| -> Option<(String, usize)> {

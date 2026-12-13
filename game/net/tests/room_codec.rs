@@ -1,6 +1,4 @@
-//! The room protocol's packets (SH12), from the Unity port's UntrustedPeersTests (its codec's
-//! cases: forged and impossible packets are nothing; the rest are `untrusted_peers`) and our own
-//! round trips, in the codec of the default match's `RoomServer::data_hash`.
+//! The room packets (SH12): UntrustedPeersTests' codec cases (the rest in `untrusted_peers`).
 
 use net::room_codec::Message;
 use net::room_roster::Player;
@@ -25,7 +23,6 @@ fn one_player() -> RoomRoster {
     }
 }
 
-/// A room's choices: the barque's, of so many seats, at a pace, bonuses on or off.
 fn chosen(seats: i32, fast: bool, bonuses: bool) -> RoomChoices {
     RoomChoices {
         ship: "barque".to_string(),
@@ -42,7 +39,7 @@ fn chosen(seats: i32, fast: bool, bonuses: bool) -> RoomChoices {
 /// A match hash as BEGIN carries it: its first `HASH_BYTES`, hex.
 const HASH: &str = "0123456789abcdef";
 
-/// The place of a BEGIN's byte of flags (fast, bonuses, crowd): before its hash and digest.
+/// BEGIN's byte of flags (fast, bonuses, crowd) lies before its hash and digest.
 fn flags_of(begin: &[u8]) -> usize {
     begin.len() - RoomCodec::DIGEST_BYTES - WireCodec::HASH_BYTES - 1
 }
@@ -51,8 +48,6 @@ fn decoded(codec: &RoomCodec, bytes: &[u8]) -> Message {
     codec.decode(bytes).expect("a message")
 }
 
-/// Seeded noise behind a header of this protocol and match, of every kind: each is a message
-/// or nothing, and nothing panics.
 #[test]
 fn random_packets_never_break_the_codecs() {
     let mut codec = default_codec();
@@ -78,8 +73,7 @@ fn random_packets_never_break_the_codecs() {
     assert!(read > 0, "some noise happens to read");
 }
 
-/// A roster past its players or of a code no room has, a BEGIN past its seats, of none, of a
-/// flag there is none of or of a crowd, are nothing (the client's side is RoomClient's).
+/// Impossible rosters and BEGINs are nothing (the client's side is RoomClient's).
 #[test]
 fn a_client_reads_impossible_server_packets_as_nothing() {
     let codec = default_codec();
@@ -145,8 +139,7 @@ fn a_client_reads_impossible_server_packets_as_nothing() {
     }
 }
 
-/// Watching on the wire (#611): WATCH carries the sender's word, a roster marks who watches,
-/// and a BEGIN gives a watcher no seat; a WATCH saying neither is nothing.
+/// Watching on the wire (#611): a BEGIN gives a watcher no seat; a WATCH saying neither is nothing.
 #[test]
 fn watching_round_trips() {
     let codec = default_codec();
@@ -181,8 +174,7 @@ fn watching_round_trips() {
     );
 }
 
-/// Quick games on the wire: QUICK carries nothing, and a roster says whether its room is a
-/// quick game and how long it waits yet; a wait on a room that is none is nothing.
+/// A wait on a room that is no quick game is nothing.
 #[test]
 fn a_quick_games_roster_comes_through() {
     let codec = default_codec();
@@ -211,8 +203,7 @@ fn a_quick_games_roster_comes_through() {
     );
 }
 
-/// ShortUnknownAndServerOnlyPacketsAreTurnedAway's packets, as the codec reads them: one cut
-/// short, one a byte too long, one of no kind and a JOIN of a byte past ASCII are nothing.
+/// ShortUnknownAndServerOnlyPacketsAreTurnedAway's packets, as the codec reads them.
 #[test]
 fn short_long_kindless_and_unprintable_packets_are_nothing() {
     let codec = default_codec();
@@ -252,7 +243,6 @@ fn another_version_or_match_is_nothing() {
     assert_eq!(other.decode(&hello), None, "another match's data");
 }
 
-/// Ours: every message the protocol has, through and back.
 #[test]
 fn every_message_round_trips() {
     let codec = default_codec();
@@ -349,8 +339,6 @@ fn every_message_round_trips() {
     );
 }
 
-/// Ours: CHOICES of a name longer than `RoomChoices::NAME_LENGTH`, unprintable, of a flag
-/// there is none of, or cut short, is nothing.
 #[test]
 fn forged_choices_are_nothing() {
     let codec = default_codec();
@@ -400,7 +388,7 @@ fn refusals_are_named_and_end_what_they_end() {
     assert!(!RoomCodec::ends_connection(Refusal::Busy as i64));
 }
 
-/// RoomCodesAreUniqueAndCaseInsensitive's typing, as the codec reads it: any case, trimmed.
+/// RoomCodesAreUniqueAndCaseInsensitive's typing, as the codec reads it.
 #[test]
 fn a_code_is_read_in_any_case() {
     for typed in ["abcd", " Abcd ", "ABCD", "\tabCD\n"] {

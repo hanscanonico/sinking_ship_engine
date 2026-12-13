@@ -1,6 +1,4 @@
-//! ADR 0118 item 14, ours: a match of the game's data served by a `MatchHost` to several
-//! `MatchClient`s over lying loopbacks, played to its end; each client's view reaches the host's
-//! verdict, and the host's digest is the one its own input log replays to.
+//! ADR 0118 item 14, ours: a match served to several clients over lying loopbacks.
 
 use crate::common::{self, Scripted};
 use net::{
@@ -35,7 +33,6 @@ const LAG: &str = "latency:60,jitter:10,loss:3";
 /// The most beats the test plays: past it the match has not ended, which fails it.
 const MOST_BEATS: i32 = 20000;
 
-/// A match of the game's data as `make match` makes one: a ship, a seed, so many seats.
 fn config(ship: &str, seed: i64, seats: i32) -> Arc<MatchConfig> {
     let args = MatchArgs::parse(&[
         format!("--ship={ship}"),
@@ -56,7 +53,6 @@ fn bots(config: &Arc<MatchConfig>) -> Vec<Box<dyn InputSource>> {
     BotInputSource::fill(config, &Arc::new(profile), 0)
 }
 
-/// A player who wanders the deck, turning, and shoves now and then: the third client's.
 struct Wanderer(Scripted);
 
 impl InputSource for Wanderer {
@@ -69,7 +65,7 @@ impl InputSource for Wanderer {
     }
 }
 
-/// One end of a wire, its lies drawn from the match's stream of its own.
+/// Its lies drawn from a stream of the match's own.
 fn end(
     peer: i32,
     config: &MatchConfig,
@@ -84,7 +80,6 @@ fn int(snapshot: &Snapshot, key: &str) -> i32 {
     field(snapshot, key).as_i32()
 }
 
-/// What a snapshot says the match came to: its tick, and each seat's place and whether it is out.
 fn verdict(snapshot: &Snapshot) -> String {
     let seats: Vec<String> = common::seats(snapshot)
         .iter()
@@ -107,8 +102,7 @@ fn a_served_match_reaches_every_client_and_replays_from_the_hosts_log() {
     let net_rules = NetRules::load_default(&common::data_root()).expect("the net rules");
     let conditions = NetConditions::parse(LAG).expect("a lag");
     let clock = NetClock::new();
-    // The host's sources as a room makes them: a client's seat a ClientSeat over its buffer, a
-    // bot behind it; every other seat a bot.
+    // As a room makes them: a client's seat a ClientSeat over its buffer, a bot behind it.
     let host_end = end(HOST_PEER, &config, conditions, &clock);
     let mut sources = bots(&config);
     let mut buffers = Vec::new();

@@ -1,6 +1,4 @@
-//! LoopbackTests (from the Godot test_loopback.gd): the fake wire (SH11), a loopback that loses
-//! and delays packets as NetConditions say, from its own seeded stream, and the --net-sim flag
-//! that names them; and every event of a bots' match crossing a lossy wire to a watcher.
+//! LoopbackTests (from the Godot test_loopback.gd): the fake wire (SH11).
 
 use crate::common;
 use net::{LoopbackMatch, LoopbackTransport, NetClock, NetConditions, NetRules, Transport};
@@ -22,8 +20,7 @@ const CLOCK_STEP: f64 = 0.001;
 const SEND_EVERY: usize = 33;
 const PACKETS: usize = 2000;
 
-/// Sends PACKETS packets one way across a pair seeded from a seed under conditions; returns,
-/// per packet by its number, how long it took, or -1 when it never came.
+/// Per packet by its number, how long it took, or -1 when it never came.
 fn run(seed_value: i64, conditions: NetConditions) -> Vec<f64> {
     let clock = NetClock::new();
     let mut sender = LoopbackTransport::new(
@@ -122,8 +119,7 @@ fn net_sim_flag_parses() {
     }
 }
 
-/// Ours: what a loopback says of its links — an end opened, closed by either side, and what
-/// was on its way when it closed still arriving.
+/// Ours: what was on its way when either side closed still arrives.
 #[test]
 fn ends_open_close_and_deliver_what_was_sent() {
     let clock = NetClock::new();
@@ -154,8 +150,7 @@ fn ends_open_close_and_deliver_what_was_sent() {
     assert!(host.closed().is_empty(), "a link closed once is closed");
 }
 
-/// Every event the host raises reaches a watching client's view, in order, over the lying wire:
-/// each snapshot repeats the last few snapshots' events.
+/// Each snapshot repeats the last few snapshots' events, so none is lost on the lying wire.
 #[test]
 fn every_event_crosses_a_lossy_wire() {
     let root = common::data_root();

@@ -1,16 +1,13 @@
-//! How hard a bot fights, as its last think found the match: early, the ship level, it spars, the
-//! margin fading as her deck goes under; late it presses by late_hunt_gain. Only the sinking paces
-//! it: every match plays to her end (ADR 0056).
+//! How hard a bot fights: it spars early, presses late; only the sinking paces it (ADR 0056).
 
 use crate::ai::bot_profile::BotProfile;
 use std::sync::Arc;
 
-/// How hard a bot fights, as its last think found the match: early on it spars, by a margin that fades as her deck area goes under and is a shove's whole carry more while it lasts; late in the sinking it presses. Only the sinking paces it (ADR 0056).
 #[derive(Clone, Debug)]
 pub struct BotPacing {
-    /// What the hunt and line-up scores are multiplied by: 1 with every deck dry, more the more are under.
+    /// The hunt and line-up scores' factor: 1 with every deck dry, more the more are under.
     pub pressing: f64,
-    /// How far from the water, an open drop or a railing it keeps whoever it shoves; none once it fights to the death.
+    /// How far from the water, a drop or a railing it keeps whoever it shoves; 0: to the death.
     pub spar: f64,
     profile: Arc<BotProfile>,
     /// How far a shove carries an unbraced body on a level deck (BotTargeting.Carry).
@@ -18,7 +15,6 @@ pub struct BotPacing {
 }
 
 impl BotPacing {
-    /// carry is how far a shove carries an unbraced body on a level deck.
     pub fn new(profile: Arc<BotProfile>, carry: f64) -> Self {
         BotPacing {
             pressing: 1.0,
@@ -28,7 +24,7 @@ impl BotPacing {
         }
     }
 
-    /// Paces the bot with the share under of her deck area under water.
+    /// `under`: the share of her deck area under water.
     pub fn pace(&mut self, under: f64) {
         self.pressing = 1.0 + (self.profile.late_hunt_gain * under);
         let margin = self.profile.spar_margin(under);

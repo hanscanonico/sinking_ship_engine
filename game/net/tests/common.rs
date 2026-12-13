@@ -1,5 +1,4 @@
-//! What the net tests share: the C# `TestData` parts they read, over the game's data or, for
-//! a test held to a number the reference pinned, its data as frozen (ADR 0117).
+//! The C# `TestData` parts the net tests share, on our data or the frozen reference (ADR 0117).
 
 #![allow(dead_code, reason = "each test takes its own part of what they share")]
 
@@ -36,7 +35,6 @@ fn manifest_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The game's data folder.
 pub fn data_root() -> String {
     manifest_dir()
         .join("../../data")
@@ -52,7 +50,7 @@ pub fn reference_root() -> String {
         .into_owned()
 }
 
-/// TestData.Layout: a ship's layout, whole and loaded anew, her props handed the data's kinds.
+/// TestData.Layout: loaded anew, her props handed the data's kinds.
 pub fn layout(root: &str, name: &str) -> ShipLayout {
     let kinds = Arc::new(PropKinds::load(root).expect("the kinds"));
     let relative = format!("ships/{name}.json");
@@ -63,7 +61,7 @@ pub fn layout(root: &str, name: &str) -> ShipLayout {
     layout
 }
 
-/// TestData.Calm: a ship that never moves.
+/// TestData.Calm.
 pub fn calm() -> SinkScenario {
     SinkScenario {
         keyframes: vec![SinkKeyframe::default()],
@@ -71,12 +69,11 @@ pub fn calm() -> SinkScenario {
     }
 }
 
-/// TestData.Config: a match on a layout on a calm sea, as the data at a root has it.
+/// TestData.Config.
 pub fn config(root: &str, seats: i32, seed: i64, layout: ShipLayout) -> MatchConfig {
     config_with(root, seats, seed, layout, rules(root))
 }
 
-/// TestData.Config with the brawl's rules given.
 pub fn config_with(
     root: &str,
     seats: i32,
@@ -95,12 +92,12 @@ pub fn config_with(
     )
 }
 
-/// TestData.Rules: the brawl's rules, loaded anew.
+/// TestData.Rules.
 pub fn rules(root: &str) -> BrawlRules {
     BrawlRules::load_default(root).expect("the brawl's rules")
 }
 
-/// TestData.Collapse: the platforms of a name collapsing at some seconds, a warning ahead.
+/// TestData.Collapse.
 pub fn collapse(at: f64, platform: &str, warning: f64) -> SinkEvent {
     SinkEvent {
         kind: EventKind::Collapse,
@@ -111,15 +108,13 @@ pub fn collapse(at: f64, platform: &str, warning: f64) -> SinkEvent {
     }
 }
 
-/// A snapshot record told whole: its keys in their order, every number to the bit, an int
-/// and a long told apart (C#'s `SnapshotText.Told`).
+/// C#'s `SnapshotText.Told`: every number to the bit, an int and a long told apart.
 pub fn told(record: &Snapshot) -> String {
     let mut text = String::new();
     tell_record(&mut text, record);
     text
 }
 
-/// A snapshot value told whole, as `told` tells a record's.
 pub fn told_value(value: &SnapValue) -> String {
     let mut text = String::new();
     tell(&mut text, value);
@@ -178,11 +173,10 @@ fn tell(text: &mut String, value: &SnapValue) {
     }
 }
 
-/// How long the fixtures that hold her still hold her (the sim's tests' `sims::HELD`): a sinking
-/// over sooner would end the match then (ADR 0056).
+/// Seconds, as `sims::HELD`: a sinking over sooner would end the match then (ADR 0056).
 pub const HELD: f64 = 3600.0;
 
-/// TestData.ScenarioOf: a scenario from rows of at, sink, trim_deg, heel_deg.
+/// TestData.ScenarioOf: rows of at, sink, trim_deg, heel_deg.
 pub fn scenario_of(rows: &[[f64; 4]]) -> SinkScenario {
     SinkScenario {
         keyframes: rows
@@ -199,8 +193,7 @@ pub fn scenario_of(rows: &[[f64; 4]]) -> SinkScenario {
     }
 }
 
-/// A scenario held at its last keyframe for HELD seconds (the sim's tests' `sinking::held`): a
-/// match on it is not over before what the test plays has happened (ADR 0056).
+/// As `sinking::held`: not over before what the test plays has happened (ADR 0056).
 pub fn held(mut scenario: SinkScenario) -> SinkScenario {
     if let Some(last) = scenario.keyframes.last() {
         if last.at < HELD {
@@ -213,8 +206,7 @@ pub fn held(mut scenario: SinkScenario) -> SinkScenario {
     scenario
 }
 
-/// TestData.Config as the prediction's tests make it: a match on the game's data, on the flat
-/// deck or a layout, on a calm sea or a sinking — held, as the sim's tests hold theirs.
+/// TestData.Config as the prediction's tests make it, held as the sim's tests hold theirs.
 pub fn match_config(
     seats: i32,
     sinking: Option<SinkScenario>,
@@ -235,12 +227,11 @@ pub fn match_config(
     )
 }
 
-/// The game's net rules, loaded anew.
 pub fn net_rules() -> NetRules {
     NetRules::load_default(&data_root()).expect("the net rules")
 }
 
-/// Sims.Place: stands a seat at a point on whatever surface is under it, at rest, facing 0.
+/// Sims.Place: at rest on whatever surface is under the point, facing 0.
 pub fn place(match_sim: &mut MatchSim, seat: i32, pos: Vec3) {
     let step = match_sim.config.rules.step_height;
     let surface = match_sim
@@ -256,7 +247,7 @@ pub fn place(match_sim: &mut MatchSim, seat: i32, pos: Vec3) {
     player.surface = surface;
 }
 
-/// Sims.Swim: puts a seat in the sea at a point, swimming at its depth.
+/// Sims.Swim.
 pub fn swim(match_sim: &mut MatchSim, seat: i32, pos: Vec3) {
     place(match_sim, seat, pos);
     let sea = match_sim.pose().water_height(pos);
@@ -267,14 +258,14 @@ pub fn swim(match_sim: &mut MatchSim, seat: i32, pos: Vec3) {
     player.surface = Surfaces::NONE;
 }
 
-/// Sims.LowDeck: the flat deck at a freeboard.
+/// Sims.LowDeck.
 pub fn low_deck(freeboard: f64) -> ShipLayout {
     let mut made = layout(&data_root(), "flat_deck");
     made.freeboard = freeboard;
     made
 }
 
-/// Sims.Tilted: a ship held at a trim and a heel.
+/// Sims.Tilted.
 pub fn tilted(trim_deg: f64, heel_deg: f64) -> SinkScenario {
     scenario_of(&[
         [0.0, -10.0, trim_deg, heel_deg],
@@ -282,27 +273,26 @@ pub fn tilted(trim_deg: f64, heel_deg: f64) -> SinkScenario {
     ])
 }
 
-/// Sims.CalmUntil: a sea that stays calm until so many seconds in.
+/// Sims.CalmUntil.
 pub fn calm_until(seconds: f64) -> SinkScenario {
     scenario_of(&[[0.0, 0.0, 0.0, 0.0], [seconds, 0.0, 0.0, 0.0]])
 }
 
-/// TestData.Crate: a crate as the steamer carries them, its underside at a point.
+/// TestData.Crate: its underside at the point.
 pub fn crate_at(at: Vec3) -> ShipProp {
     let mut made = layout(&data_root(), "steamer").props[0].clone();
     made.pos = at;
     made
 }
 
-/// TestData.Crated: the flat deck carrying some crates.
+/// TestData.Crated.
 pub fn crated(crates: Vec<ShipProp>) -> ShipLayout {
     let mut made = layout(&data_root(), "flat_deck");
     made.props = crates;
     made
 }
 
-/// TestData.BelowDecks(1): the flat deck with a hold under it aft, its floor 2 m down, its
-/// bonus spot in its middle.
+/// TestData.BelowDecks(1): a hold aft, its floor 2 m down, its bonus spot in its middle.
 pub fn below_decks() -> ShipLayout {
     let mut made = layout(&data_root(), "flat_deck");
     made.rooms.clear();
@@ -345,7 +335,6 @@ pub fn bonus_rules_of(first: f64) -> BonusRules {
     }
 }
 
-/// A seat that walks along its stick while it is set, looking along its look, its buttons held.
 #[derive(Clone, Debug, Default)]
 pub struct Scripted {
     pub seat: i32,
@@ -362,7 +351,6 @@ impl InputSource for Scripted {
     }
 }
 
-/// A scripted seat a test steers while a match holds it: the share to steer, and the source.
 pub fn scripted(seat: i32) -> (Arc<Mutex<Scripted>>, Box<dyn InputSource>) {
     let (shared, door) = SharedSource::of(Scripted {
         seat,
@@ -371,17 +359,14 @@ pub fn scripted(seat: i32) -> (Arc<Mutex<Scripted>>, Box<dyn InputSource>) {
     (shared, Box::new(door))
 }
 
-/// A shared object, locked.
 pub fn lock<T>(shared: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     shared.lock().expect("a share")
 }
 
-/// A snapshot's seats.
 pub fn seats(snapshot: &Snapshot) -> &Arc<Vec<Arc<Snapshot>>> {
     sim::snapshot_field::field(snapshot, "seats").as_records()
 }
 
-/// A record's place.
 pub fn pos(entry: &Snapshot) -> Vec3 {
     sim::snapshot_field::field(entry, "pos").as_vec3()
 }
