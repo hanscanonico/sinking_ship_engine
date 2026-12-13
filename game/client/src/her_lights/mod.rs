@@ -159,7 +159,7 @@ impl HerLights {
     }
 
     /// Hanging lamps, and those swung now.
-    #[cfg(any(test, feature = "dev"))]
+    #[cfg(feature = "dev")]
     pub fn swung(&self) -> (usize, usize) {
         self.hanging.counts()
     }
