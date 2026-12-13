@@ -82,7 +82,7 @@ pub struct Baking {
 }
 
 impl Baking {
-    /// `warmed`: her sim made after, her shapes warmed whole, off the beat too (ADR 0125).
+    /// `warmed`: her sim made after, her shapes warmed whole, off the beat too (ADR 0131).
     pub fn begin(
         code: &str,
         config: &Arc<MatchConfig>,
