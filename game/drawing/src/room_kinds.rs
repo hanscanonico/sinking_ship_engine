@@ -36,6 +36,8 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("printer's room", RoomKind::Service),
     ("'s room", RoomKind::Cabin),
     ("s' room", RoomKind::Cabin),
+    ("'s cabin", RoomKind::Cabin),
+    ("s' cabin", RoomKind::Cabin),
     ("third-class room", RoomKind::Cabin),
     ("hospital", RoomKind::Berths),
     ("'s mess", RoomKind::Saloon),
@@ -194,6 +196,7 @@ pub enum Says {
     Turbine,
     Wheelhouse,
     Bridge,
+    Washing,
 }
 
 impl Says {
@@ -246,6 +249,8 @@ impl Says {
             Says::Turbine => &["turbine"],
             Says::Wheelhouse => &["wheelhouse"],
             Says::Bridge => &["wheelhouse", "pilothouse"],
+            // Where her people wash: dressed as a washroom (`room_dressing`).
+            Says::Washing => &["lavatory", "w.c.", "wash place"],
         }
     }
 }

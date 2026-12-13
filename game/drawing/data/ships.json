@@ -63,7 +63,8 @@
       "port_of": "LIVERPOOL",
       "lettering": "gold",
       "benches": true,
-      "liner": true
+      "liner": true,
+      "room_dressing": true
     },
     "trawler": {
       "age": 1.7,

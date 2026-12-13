@@ -25,7 +25,7 @@ pub use crate::wall_dresser::Placed;
 pub const WASHSTAND: &str = "washstand";
 pub const LOCKER: &str = "locker";
 pub(crate) const CURTAINS: &str = "curtains";
-pub(crate) const COAT: &str = "coat";
+pub const COAT: &str = "coat";
 pub const RACK: &str = "luggage_rack";
 pub const PICTURE: &str = "picture";
 pub const FOLDED: &str = "folded_berth";

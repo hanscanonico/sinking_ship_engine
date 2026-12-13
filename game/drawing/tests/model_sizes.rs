@@ -7,8 +7,9 @@ use drawing::{
     door_fittings as door, engine_gratings, furniture_fittings as furniture, gear_fittings as gear,
     hold_fittings as hold, lower_fittings as lower, machinery_fittings as machinery,
     mast_fittings as mast, mooring_fittings as mooring, port_fittings as port,
-    public_fittings as public, rig_fittings as rig, sail_rig as sail, service_fittings as service,
-    stair_fittings as stair, steam_lines, vent_fittings as vent, wall_dresser,
+    public_fittings as public, rig_fittings as rig, room_dressing, sail_rig as sail,
+    service_fittings as service, stair_fittings as stair, steam_lines, vent_fittings as vent,
+    wall_dresser,
 };
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
@@ -558,6 +559,63 @@ fn rows() -> Vec<Row> {
         Equal
     );
     boxed!(rows, furniture::RANGE_BOX, "furniture", "range_bay", Equal);
+    rows.push(row!(
+        room_dressing::SHELF_HALF,
+        "furnishings",
+        "wall_shelf",
+        Half,
+        Equal
+    ));
+    rows.push(row!(
+        room_dressing::SHELF_TOP,
+        "furnishings",
+        "wall_shelf",
+        Top,
+        Equal
+    ));
+    // tools/models/furnishings.py: each made to its box, the oven its doors' handles proud of it.
+    boxed!(
+        rows,
+        furniture::WATER_CLOSET_BOX,
+        "furnishings",
+        "water_closet",
+        Equal
+    );
+    boxed!(
+        rows,
+        furniture::BATHTUB_BOX,
+        "furnishings",
+        "bathtub",
+        Equal
+    );
+    boxed!(
+        rows,
+        furniture::WASH_BASIN_BOX,
+        "furnishings",
+        "wash_basin",
+        Equal
+    );
+    boxed!(
+        rows,
+        furniture::LINEN_SHELVES_BOX,
+        "furnishings",
+        "linen_shelves",
+        Equal
+    );
+    rows.push(row!(
+        furniture::BAKE_OVEN_BOX.x,
+        "furnishings",
+        "bake_oven",
+        Long,
+        Equal
+    ));
+    rows.push(row!(
+        furniture::BAKE_OVEN_BOX.z,
+        "furnishings",
+        "bake_oven",
+        Top,
+        Equal
+    ));
     boxed!(
         rows,
         furniture::CRATE_BOX,
