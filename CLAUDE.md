@@ -26,8 +26,8 @@ line to the index.
   trap, a reference. Never one that restates a name or the code below it, never one on an
   obvious field, variant or function; good names first. Most items need none, and no item needs
   a doc comment for its own sake (no `missing_docs`). An `unsafe` block keeps its `// SAFETY:`
-  line. The hooks hold the comment lines you add or change to one line now; CI holds every block
-  to one line once the old ones are cut.
+  line; a licence's `Copyright` notice stays whole. CI and both hooks hold every comment to one
+  line, comments parted only by blank lines counted as one.
 
 ## Commands
 
@@ -46,8 +46,8 @@ CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check
 above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks
 on; in two jobs per system side by side, the game's crates and the rest), the quick soak
 (`cargo run --profile ci -p bots --example soak -- --quick`),
-`python tools/check_gltf.py`, `python tools/comment_blocks.py` (no comment block over 3
-lines, until it goes to 1: ADR 0124; tables, fences and `SAFETY` exempt), `python tools/test_looks.py` (Pillow) and
+`python tools/check_gltf.py`, `python tools/comment_blocks.py` (no comment over one line, ADR
+0124; tables, fences, `SAFETY` and licence notices exempt), `python tools/test_looks.py` (Pillow) and
 `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`; beside it, `python tools/lint.py
 --strict` (ADR 0075: ruff on `tools/`, typos, actionlint, shellcheck, PSScriptAnalyzer, the
 Markdown's links, no `shoal/*` crate depending on a `game/*` one, cargo-machete), Miri on
@@ -137,13 +137,13 @@ cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,
 the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt and staged
-.rs and .wgsl files to the comment check, a new comment to one line), the pinned toolchain with rust-analyzer (for Claude Code's
+.rs and .wgsl files to the comment check, as CI holds them), the pinned toolchain with rust-analyzer (for Claude Code's
 `rust-analyzer-lsp` plugin, enabled in `.claude/settings.json`: an LSP tool and diagnostics
 after each edit), Pillow (`tools/requirements.txt`) and the
 asset cache's bake. In Claude Code, `.claude/settings.json` runs `tools/hooks/claude_after_edit.py`
 after each Edit or Write, and after each shell command on the .rs and .wgsl files it changed
-(ADR 0119): a .rs file put through rustfmt in place, and a comment block over 3 lines, or a
-comment over 1 line on the lines changed since HEAD (ADR 0124), reported back at once. Before each shell command, Edit or Write
+(ADR 0119): a .rs file put through rustfmt in place, and a comment over one line (ADR 0124)
+reported back at once. Before each shell command, Edit or Write
 it runs `tools/hooks/claude_main_checkout_guard.py`: in the main checkout it refuses a file
 written, a branch made or switched to, a commit, rebase or cherry-pick (ADR 0115; a command
 holding `MAIN_CHECKOUT_OK=1` passes, for what the owner asked to have done there).

@@ -20,22 +20,22 @@ a doc comment on every public item.
    unit, a trap, a reference. None restates a name or the code under it; no item gets a doc
    comment for its own sake. `CLAUDE.md` says so under Rules.
 2. `missing_docs` is dropped from `shell`, `sound`, `shoal_audio`, `shoal_jobs` and `shoal_net`.
-3. The hooks hold new comments to one line now: `comment_blocks.py --new-max 1` holds a block
-   touching a line added or changed since HEAD to one line, comments parted only by blank lines
-   counted as one block (`claude_after_edit.py` against the working tree, the pre-commit hook
-   against what is staged). Old blocks elsewhere in a file stay held to three, so a fix in a
-   file does not demand its whole cleanup.
-4. The old comments are cut to one line or removed, crate by crate, code untouched (checked
-   by comparing each file with its comments stripped). Once none is left over one line,
-   `comment_blocks.py` holds every block to one line, blank lines parting none, and `--new-max`
-   goes.
-5. Still exempt: `SAFETY:` comments (clippy's `undocumented_unsafe_blocks`), `# Safety` doc
-   sections, fenced code in doc comments (doctests) and doc tables.
+3. While the old comments were cut, the hooks held only the comments on lines changed since HEAD
+   to one line (`comment_blocks.py --new-max 1`, gone since), CI the rest to three.
+4. The old comments were cut to one line or removed, code untouched: each file compared with its
+   comments stripped, the one difference a trailing comma rustfmt put back on a variant in
+   `net/src/room_client.rs`. Comment lines went from 29,512 to 13,860 (0.11 of the code lines to
+   0.05). Since, `comment_blocks.py` holds every block to one line, comments parted only by
+   blank lines counted as one, in CI, the pre-commit hook and `claude_after_edit.py`.
+5. Exempt: `SAFETY:` comments (clippy's `undocumented_unsafe_blocks`), a licence's `Copyright`
+   notice (fdlibm's in `exact_math.rs` asks to be kept word for word), `# Safety` doc sections,
+   fenced code in doc comments (doctests) and doc tables.
 
 ## Consequences
 
 - Rustdoc pages show far less prose; what a public item does is read from its name, its
   types and its code.
 - A comment line wider than 100 columns counts as two, so a one-line comment fits in 100.
-- Until step 4 ends, a session touching an old multi-line block must cut it to one line.
-- The cleanup touches most files once; branches open meanwhile meet conflicts in comments only.
+- rustfmt keeps a short enum's variants on one line each only while all carry a doc comment, so
+  a few one-line docs stay to keep it so (`atlas.rs`, `wgsl.rs`, `drawing_reached.rs`).
+- Branches open during the cleanup meet conflicts in comments only.
