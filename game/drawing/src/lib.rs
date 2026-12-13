@@ -65,6 +65,7 @@ pub mod front_mask;
 pub mod funnel_dressing;
 pub mod furnace_fires;
 pub mod furnaces;
+pub mod furnishing;
 pub mod furniture_fittings;
 pub mod furniture_kind;
 pub mod fx_cue;

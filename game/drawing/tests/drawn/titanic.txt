@@ -9,13 +9,13 @@ rooms 2304 Bath 160 Berths 87 Boiler 6 Cabin 944 Dining 21 Engine 4 FirstCorrido
 rooms linings 76c2c7863d26fcd0
 lamps 2838 14c1b8cb745e7503
 deck lights 32 b8bb3fbf1cf29c2a
-furniture Apparatus 2 Armchair 245 Berth 1121 CardTable 15 Counter 1 MessTable 56 Range 7 Settee 101 Table 78 WritingDesk 16 1a2f5048cf604223
+furniture Apparatus 2 Armchair 245 BakeOven 4 Bathtub 55 Bench 26 Berth 1153 CardTable 15 Counter 3 LinenShelves 16 MessTable 69 Range 7 Settee 101 Table 78 WashBasin 161 WaterCloset 153 WritingDesk 61 7628b6b5d029b98d
 fittings BoatFittings placements 60 quads 0 signs 0 panes 0 418562e2c06a6043
 fittings CabinFittings placements 4235 quads 0 signs 0 panes 0 3cd5261b45a201e1
 fittings CorridorFittings placements 6478 quads 0 signs 0 panes 0 dd8a1f21d951e845
 fittings DeckFittings placements 202 quads 0 signs 0 panes 0 3b6f27b6e53a8341
 fittings DoorFittings placements 33919 quads 0 signs 0 panes 0 8be5d1539aedc217
-fittings FurnitureFittings placements 1975 quads 0 signs 0 panes 0 513e7621b4f28057
+fittings FurnitureFittings placements 2554 quads 0 signs 0 panes 0 575835a35fafcc5c
 fittings GearFittings placements 77 quads 0 signs 0 panes 0 f7cb141badde3ac8
 fittings HoldDressing placements 613 quads 0 signs 0 panes 0 114e71a0ef31d376
 fittings HoldFittings placements 2068 quads 0 signs 0 panes 0 8514c26df7f91ad7
@@ -28,7 +28,7 @@ fittings MooringFittings placements 28 quads 0 signs 0 panes 0 f2cce57690dfc399
 fittings PortFittings placements 2100 quads 0 signs 0 panes 0 22cdc631226ff52f
 fittings PublicFittings placements 799 quads 0 signs 0 panes 0 70a4380cda854ad2
 fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
-fittings RoomDressing placements 855 quads 0 signs 0 panes 0 1ca9a4f536608a85
+fittings RoomDressing placements 842 quads 0 signs 0 panes 0 3680019d383299fa
 fittings ServiceFittings placements 534 quads 0 signs 0 panes 0 1e5964d5ab465ed2
 fittings StairFittings placements 5460 quads 0 signs 0 panes 0 723ec487ce724250
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2

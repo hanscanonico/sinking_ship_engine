@@ -325,6 +325,16 @@ impl RoomWalls {
             .room_around(Vec3::new(past.x, of.floor_height + 1.0, past.y), 0.12)
     }
 
+    /// Whether a body could pass the gap: no wall stands across the way, whatever lies past it.
+    pub(crate) fn opens(&mut self, room: usize, side: usize, gap: (f64, f64)) -> bool {
+        let layout = Arc::clone(&self.filing.layout);
+        let of = &layout.rooms[room];
+        let middle = (gap.0 + gap.1) * 0.5;
+        let here = on_side(of, side, middle, PAST);
+        let past = on_side(of, side, middle, -PAST);
+        !self.walled_between(here, past, of.floor_height, of.floor_height + FULL_WALL)
+    }
+
     pub fn doorways(&mut self, room: usize) -> i32 {
         let mut count = 0;
         for side in 0..4 {

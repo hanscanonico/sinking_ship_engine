@@ -201,10 +201,12 @@ fn the_titanics_mess_tables() {
     let layout = common::load_ship("titanic");
     let mut counts: BTreeMap<FurnitureKind, usize> = BTreeMap::new();
     for piece in room_furniture::of(&layout) {
-        *counts.entry(piece.kind).or_insert(0) += 1;
+        if piece.blocker.name.is_empty() {
+            *counts.entry(piece.kind).or_insert(0) += 1;
+        }
     }
     println!("titanic: {counts:?}");
-    // Her third-class dining saloons' long tables and her crew's are mess tables.
+    // Her third-class dining saloons' long tables and her crew's, as the reference laid them.
     assert_eq!(
         counts.get(&FurnitureKind::MessTable).copied().unwrap_or(0),
         56

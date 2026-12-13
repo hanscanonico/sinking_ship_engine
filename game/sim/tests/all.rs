@@ -199,6 +199,8 @@ mod survival;
 mod swimming;
 #[path = "titanic_collision_bulkhead.rs"]
 mod titanic_collision_bulkhead;
+#[path = "titanic_furnished.rs"]
+mod titanic_furnished;
 #[path = "titanic_leakage.rs"]
 mod titanic_leakage;
 #[path = "titanic_ways.rs"]
