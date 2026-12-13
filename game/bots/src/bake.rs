@@ -1,5 +1,4 @@
-//! Her sinking chosen with the must-sink rule's bakes side by side (ADR 0088): a host of the
-//! rule's (`sim::sinking::must_sink::Choosing`), which starts no thread of its own.
+//! Hosts the must-sink rule's bakes side by side; the rule starts no thread itself (ADR 0088).
 
 use sim::match_config::MatchConfig;
 use sim::sinking::must_sink::Bake;
@@ -7,25 +6,20 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
-/// How many steps a bake takes between looks at whether it is still wanted.
+/// Steps a bake takes between looks at whether it is still wanted.
 const SLICE: i64 = 8;
 
-/// How long the host waits on its bakes between looks at whether it is to stop.
 const LOOK: Duration = Duration::from_millis(20);
 
-/// One host bakes at a time: a match whose sinking is being baked ahead waits for that host
-/// to end, then finds it chosen, where two hosts of one rule would bake its hits twice.
+/// One host at a time, or two hosts of one rule would bake its hits twice.
 static HOST: Mutex<()> = Mutex::new(());
 
-/// A match's sinking chosen as `MatchConfig::sinking` chooses it in turn, to the bit, up to
-/// `width` of the rule's bakes at once on threads of their own; one past the chosen is let
-/// go part way. False where a thread could not be had: the next to ask bakes the rest in turn.
+/// False where a thread could not be had: the next to ask bakes the rest in turn.
 pub fn sinking_beside(config: &MatchConfig, width: usize) -> bool {
     sinking_beside_until(config, width, &AtomicBool::new(false))
 }
 
-/// [`sinking_beside`] given up once `stop` is set, its bakes let go part way: false then. A
-/// rule left so is finished in turn by whoever asks its sinking, from its hits' first steps.
+/// A rule given up on `stop` is finished in turn by whoever asks its sinking next.
 pub fn sinking_beside_until(config: &MatchConfig, width: usize, stop: &AtomicBool) -> bool {
     let Some(choosing) = config.choosing() else {
         return true;
@@ -33,7 +27,6 @@ pub fn sinking_beside_until(config: &MatchConfig, width: usize, stop: &AtomicBoo
     let _host = HOST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     std::thread::scope(|scope| {
         let (ended, back) = mpsc::channel::<(usize, Bake)>();
-        // Each running bake's key and whether it is still wanted.
         let mut running: Vec<(usize, Arc<AtomicBool>)> = Vec::new();
         let mut keys = 0;
         'baking: while !choosing.borrow().is_done() && !stop.load(Ordering::Acquire) {

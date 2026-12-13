@@ -1,13 +1,10 @@
-//! The game's command line, read strictly (ADR 0058): every flag known, its value after it or
-//! after `=`, typed; anything else an error naming it, with the [`usage`]. The developer's
-//! flags exist only in a build with `dev`.
+//! The game's command line, read strictly: anything unknown is an error (ADR 0058).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use drawing::dusk::TimeOfDay;
 
-/// How many values a flag takes.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Takes {
     Nothing,
@@ -15,8 +12,6 @@ enum Takes {
     Two,
 }
 
-/// A flag: its name, what it takes (as the usage names it), whether only a dev build knows it,
-/// and what it does.
 struct Flag {
     name: &'static str,
     takes: Takes,
@@ -229,12 +224,10 @@ const FLAGS: &[Flag] = &[
     flag("--size", One, "WxH", true, "the window's size (1600x900)"),
 ];
 
-/// The flags this build knows.
 fn known() -> impl Iterator<Item = &'static Flag> {
     FLAGS.iter().filter(|f| cfg!(feature = "dev") || !f.dev)
 }
 
-/// How the game is started, as the usage says it.
 pub fn usage() -> String {
     let mut text = String::from("last_one_dry [FLAGS]\n\n");
     for flag in known() {
@@ -245,7 +238,6 @@ pub fn usage() -> String {
     text
 }
 
-/// The command line, read.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Args {
     pub help: bool,
@@ -257,7 +249,7 @@ pub struct Args {
     pub time: Option<TimeOfDay>,
     pub sun: Option<f32>,
     pub replay: Option<PathBuf>,
-    /// `--at`, in seconds.
+    /// Seconds.
     pub at: Option<f64>,
     pub seat: Option<usize>,
     pub settings: Option<PathBuf>,
@@ -281,11 +273,9 @@ pub struct Args {
     pub start_at: Option<i32>,
     pub record: Option<String>,
     pub fps: Option<f64>,
-    /// The window's width and height.
     pub size: Option<(u32, u32)>,
 }
 
-/// A value read as a type, or why not.
 fn read<T: std::str::FromStr>(name: &str, value: &str, what: &str) -> Result<T, String> {
     value
         .trim()
@@ -305,7 +295,7 @@ fn clock(value: &str) -> Result<f64, String> {
 }
 
 impl Args {
-    /// The arguments after the program's name.
+    /// `args` without the program's name.
     pub fn parse<S: AsRef<str>>(args: &[S]) -> Result<Args, String> {
         let mut given: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
         let mut at = 0;
@@ -434,7 +424,6 @@ impl Args {
         Ok(parsed)
     }
 
-    /// A playtest drives the run (`--drive`, `--autopilot`).
     pub fn playtest(&self) -> bool {
         self.drive.is_some() || self.autopilot
     }

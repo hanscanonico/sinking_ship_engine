@@ -1,6 +1,4 @@
-//! Her fittings (C2's `Fittings`) as draw items in her ship space. What can share a mesh is an
-//! instanced item of it: as modelled, stretched uncut, a wire (ADR 0025), a hinged leaf (apart, to
-//! swing). The rest is baked per stretch of her and way of drawing, kept by what it holds.
+//! Her fittings as draw items: shared meshes instanced (ADR 0025), the rest baked per stretch.
 
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
 use drawing::fittings::{self, Coats, Corner, Fittings, Placement, Quad, Stretch};
@@ -21,25 +19,23 @@ use sim::ship_layout::ShipLayout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-/// How long and how high a stretch of her baked fittings is, in metres: her body's.
+/// Metres, as her body's stretches.
 pub const STRETCH_ALONG: f32 = 16.0;
 pub const STRETCH_UP: f32 = 6.0;
 
-/// How far off its own size a placement's even scale may be and still share its piece's mesh.
+/// How far off its own size an even scale may be and still share its piece's mesh.
 pub const SCALE_KEPT: f32 = 1e-3;
 
-/// How many triangles a shape must spare the card, drawn shared rather than baked once for each
-/// placement of it, to be worth a mesh and a draw call of its own: a boiler's front shared by
-/// her 24 boilers of a size is, a frame bar of a length found twice is not.
+/// Triangles sharing must spare to earn a mesh and a draw call: 24 boilers' fronts do.
 pub const SHARE_SAVING: usize = 1000;
 
 /// How far from square a placement's axes may be and its shape still be shared.
 const SQUARE: f32 = 1e-4;
 
-/// A brought-in point onto her shell (`ship_drawing::fitted`), shared by the gathering.
+/// `ship_drawing::fitted`.
 pub type Fit<'a> = &'a (dyn Fn(Vec3) -> Vec3 + Sync);
 
-/// The layers an item inside her or in the open air is drawn on (ADR 0004).
+/// ADR 0004.
 pub fn layers(inside: bool) -> u32 {
     if inside {
         LAYER_INSIDE | LAYER_NO_SEA
@@ -48,7 +44,6 @@ pub fn layers(inside: bool) -> u32 {
     }
 }
 
-/// A piece drawn with a shared mesh where it was placed.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Instance {
     pub mesh: MeshKey,
@@ -56,13 +51,12 @@ pub struct Instance {
     pub casts: bool,
     pub inside: bool,
     pub place: Mat4,
-    /// Drawn as a wire (`fittings::WIRES`).
+    /// `fittings::WIRES`.
     pub wire: bool,
-    /// The hinge it swings on, drawn turned about it (`Placement::hinge`).
     pub hinge: Option<Hinge>,
 }
 
-/// A stretch of her baked fittings and the way it is drawn (Unity's gathering key).
+/// Unity's gathering key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ChunkKey {
     pub inside: bool,
@@ -84,7 +78,7 @@ impl ChunkKey {
     }
 }
 
-/// Corners in her ship space, and their triangles by finish.
+/// In her ship space, triangles by finish.
 #[derive(Clone, Debug, Default)]
 pub struct Chunk {
     pub vertices: Vec<Vertex>,
@@ -103,7 +97,7 @@ impl PartialEq for Chunk {
 }
 
 impl Chunk {
-    /// Corners appended, and triangles over them numbered from the first.
+    /// `triangles` numbered from the first corner appended.
     fn append(&mut self, finish: Finish, corners: impl Iterator<Item = Vertex>, triangles: &[u32]) {
         let first = self.vertices.len() as u32;
         self.vertices.extend(corners);
@@ -119,8 +113,7 @@ impl Chunk {
         self.finishes.values().map(|t| t.len() / 3).sum()
     }
 
-    /// What it holds, told apart (Unity's `Gathered.Key`): every number of its corners in
-    /// order, then each finish's triangles.
+    /// Unity's `Gathered.Key`.
     pub fn share_key(&self) -> Key {
         let mut hash = Hasher::default();
         for v in &self.vertices {
@@ -142,7 +135,7 @@ impl Chunk {
     }
 }
 
-/// A shape's piece laid out at its size: its corners and triangles in the part's own space.
+/// A piece laid out at a size, in the part's own space.
 #[derive(Clone, Debug, Default)]
 pub struct Shape {
     pub vertices: Vec<Vertex>,
@@ -155,42 +148,35 @@ impl PartialEq for Shape {
     }
 }
 
-/// Her fittings gathered on the CPU, ready to upload (`upload`): made on any thread.
+/// Made on any thread, then `upload`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Gathered {
     pub instances: Vec<Instance>,
-    /// The shapes the instances draw, each laid out once.
     pub shapes: BTreeMap<ShapeKey, Shape>,
     pub chunks: BTreeMap<ChunkKey, Chunk>,
-    /// What is set down apart, by name, gathered on its own.
     pub aparts: BTreeMap<String, Gathered>,
-    /// Parts placed that no model has, and how many times (none when placed with this kit,
-    /// which places only what it has).
+    /// Parts placed that no model has, and how many times.
     pub missing: BTreeMap<String, usize>,
-    /// How many placements were drawn as modelled, at a shape's size, baked, and as wires; and
-    /// quads.
     pub plain: usize,
     pub shaped: usize,
     pub baked: usize,
     pub wires: usize,
     pub quads: usize,
-    /// Her panes that show the day from inside her (WindowDaylight's), when gathered from a
-    /// whole ship.
+    /// WindowDaylight's, when gathered from a whole ship.
     pub panes: Vec<drawing::fittings::Pane>,
-    /// Her chandeliers' places, when gathered from a whole ship: they hang from her deckheads
-    /// to swing (`lamp_hang`), not drawn still.
+    /// They swing from her deckheads (`lamp_hang`), not drawn still.
     pub chandeliers: Vec<Mat4>,
 }
 
-/// What one gathering holds, counted: here and apart.
+/// Here and apart.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
     pub placements: usize,
     pub instances: usize,
-    /// Triangles drawn by the instances, and held once on the card by their shapes.
     pub instanced_triangles: usize,
+    /// Held once on the card.
     pub shape_triangles: usize,
-    /// Baked meshes' items (a stretch's finish each), and their triangles.
+    /// A stretch's finish each.
     pub chunk_items: usize,
     pub baked_triangles: usize,
 }
@@ -237,22 +223,18 @@ fn vertex(corner: &Corner) -> Vertex {
     }
 }
 
-/// How a placement is drawn.
 #[derive(Clone, Copy, Debug)]
 enum Form {
     /// As modelled: its pieces' own meshes.
     Plain,
-    /// At a size its model does not have, uncut and unfitted where it matters: a shape of that
-    /// size (its scale's bits, the first negative where mirrored), turned and moved rigidly.
+    /// A shape of its size (scale's bits, the first negative if mirrored), placed rigidly.
     Shaped([u32; 3], Mat4),
     /// Its corners placed one by one into her stretches.
     Baked,
-    /// A wire's: its pieces' own meshes, stretched by its place as it is.
+    /// Its pieces' own meshes, stretched by its place as it is.
     Wire,
 }
 
-/// Whether a placement's cut takes anything off it: whether any corner of it stands under its
-/// cut's floor or over its top.
 fn cut_bites(part: &Part, p: &Placement) -> bool {
     if p.cut_under.is_nan() && p.cut_over.is_nan() {
         return false;
@@ -263,7 +245,6 @@ fn cut_bites(part: &Part, p: &Placement) -> bool {
     })
 }
 
-/// Whether bringing a placement in onto her shell moves any corner of it.
 fn fit_bites(part: &Part, p: &Placement, fit: Option<Fit>) -> bool {
     let Some(fit) = fit.filter(|_| p.fit_to_shell) else {
         return false;
@@ -314,9 +295,7 @@ fn form(part: &Part, p: &Placement, fit: Option<Fit>) -> Form {
     )
 }
 
-/// What fittings set down gathered: each placement's pieces in its finishes, shared or baked, her
-/// quads baked, the apart ones apart. `fit` brings a corner in onto her shell for the placements
-/// that ask (`Placement::fit_to_shell`); none, and they are drawn where set down.
+/// `fit` brings in onto her shell the placements that ask (`Placement::fit_to_shell`).
 pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered {
     let mut out = Gathered::default();
 
@@ -511,9 +490,7 @@ fn gather_quad(out: &mut Gathered, quad: &Quad) {
         .append(quad.finish, corners, &triangles);
 }
 
-/// Her fittings drawn: items in her ship space (the frame multiplies each by her pose), what
-/// is set down apart by name, hidden until its owner shows it, and what swings on a hinge, each
-/// item with its hinge (drawn by `swinging`).
+/// In her ship space; aparts hidden until their owner shows them, the hinged drawn by `swinging`.
 #[derive(Clone, Debug, Default)]
 pub struct Fitted {
     pub items: Vec<DrawItem>,
@@ -521,9 +498,7 @@ pub struct Fitted {
     pub hinged: Vec<(Hinge, DrawItem)>,
 }
 
-/// What was gathered put on the GPU: each instance an item of its piece's or shape's shared
-/// mesh, each stretch's baked mesh uploaded once (or shared with an alike one already made)
-/// with an item to each finish. On the render thread.
+/// On the render thread; a stretch's mesh shared with an alike one already made.
 pub fn upload(r: &mut Renderer, gpu: &mut KitGpu, kit: &ModelKit, gathered: &Gathered) -> Fitted {
     let mut items = Vec::with_capacity(gathered.instances.len() + gathered.chunks.len() * 4);
     let mut hinged = Vec::new();
@@ -544,8 +519,7 @@ pub fn upload(r: &mut Renderer, gpu: &mut KitGpu, kit: &ModelKit, gathered: &Gat
     }
 }
 
-/// What an apart gathered, and what it set down apart in turn: Unity hung those under it, shown
-/// with it.
+/// Unity hung an apart's own aparts under it, shown with it.
 fn upload_with_aparts(
     r: &mut Renderer,
     gpu: &mut KitGpu,
@@ -611,9 +585,7 @@ fn upload_into(
     }
 }
 
-/// The levels of detail of everything a gathering uploads (its own and what it sets down
-/// apart), as a renderer making `making` makes them: side by side on `pool`, off the window's
-/// thread, where an upload makes them one after another (ADR 0085).
+/// Made side by side on `pool`, off the window's thread, not one by one in upload (ADR 0085).
 pub fn levels(
     gathered: &Gathered,
     kit: &ModelKit,
@@ -681,8 +653,7 @@ pub fn levels(
     levels
 }
 
-/// A `spread` for `ship_fittings::dress_beside` on a job pool: each family dressed into its
-/// own fittings on a worker of its own (Unity's `ShipFittings.OnAWorker`).
+/// Each family on a worker of its own (Unity's `ShipFittings.OnAWorker`).
 pub fn spread_on<'a>(pool: &JobPool) -> impl Fn(&mut [Fittings<'a>], &[Family]) + '_ {
     move |into, families| {
         pool.scope(|s| {
@@ -694,13 +665,12 @@ pub fn spread_on<'a>(pool: &JobPool) -> impl Fn(&mut [Fittings<'a>], &[Family]) 
     }
 }
 
-/// Her shell as drawn, for the fittings brought in onto it; none for a ship with no structure.
+/// None for a ship with no structure.
 pub fn shell_of(layout: &ShipLayout) -> Option<HullShape> {
     layout.structure.as_ref().map(|_| HullShape::of(layout))
 }
 
-/// Her whole set of fittings dressed with the kit, her boats hung from their davits, and
-/// gathered: the CPU's half of dressing her (then [`upload`] on the render thread), for any thread.
+/// The CPU's half of dressing her, on any thread; then [`upload`].
 pub fn gather_ship<'a>(
     layout: &'a Arc<ShipLayout>,
     kit: &'a ModelKit,
@@ -749,8 +719,7 @@ mod tests {
         Arc::clone(&bots::config(name, 1, 4).ship)
     }
 
-    /// Every part her families place when every part is there to place, that the kit has not:
-    /// how many times each, here and apart.
+    /// Parts her families place, given every part, that the kit has not, here and apart.
     fn missing(kit: &ModelKit, layout: &Arc<ShipLayout>) -> (usize, BTreeMap<String, usize>) {
         fn count(kit: &ModelKit, f: &Fittings, n: &mut usize, out: &mut BTreeMap<String, usize>) {
             for p in &f.placements {
@@ -786,8 +755,7 @@ mod tests {
             }
             assert!(placed > 100, "{name} dressed");
         }
-        // The parts her families place that assets/models does not have yet, with how many
-        // times the steamer and the Titanic place them between them: each drawn as nothing.
+        // Placed by the steamer and the Titanic, not yet in assets/models: drawn as nothing.
         let expected: BTreeMap<String, usize> = MISSING
             .iter()
             .map(|&(part, n)| (part.to_owned(), n))
@@ -798,8 +766,6 @@ mod tests {
     /// See `every_part_placed_is_in_the_kit_or_listed_missing`.
     const MISSING: &[(&str, usize)] = &[];
 
-    /// A placement as modelled shares its piece's mesh, mirrored a mirrored one; stretched, a
-    /// shape's where the shape is used enough; scaled evenly, cut or seldom stretched, baked.
     #[test]
     fn placements_share_what_they_can_and_bake_the_rest() {
         let kit = kit();
@@ -893,13 +859,11 @@ mod tests {
             assert!((Vec2::from(v.uv) - c.place).length() < 1e-5);
             assert_eq!(v.uv1, Vertex::uv1_from(c.baked.into()));
         }
-        // Gathered again, the same.
         assert_eq!(gather(&kit, &fittings, None), g);
     }
 
     use glam::Vec2;
 
-    /// A shape mirrored draws as the mirrored placement's corners would, facing the same way.
     #[test]
     fn a_mirrored_shape_faces_as_its_placement() {
         let kit = kit();
@@ -966,8 +930,6 @@ mod tests {
         }
     }
 
-    /// The steamer's fittings gather to the same items every time: so many as modelled, at a
-    /// shape's size and baked; so many instances and triangles.
     #[test]
     fn the_steamers_fittings_gather_to_a_stable_count() {
         let kit = kit();
@@ -989,13 +951,11 @@ mod tests {
         assert_eq!(c, STEAMER, "the steamer's fittings gathered");
         let again = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
         assert_eq!(again, g, "gathered alike");
-        // Spread on a pool, the same.
         let pool = JobPool::new(4);
         assert_eq!(gather_ship(&layout, &kit, None, spread_on(&pool)), g);
     }
 
-    /// The levels made ahead of her upload (ADR 0085) are those of every mesh it asks for, here
-    /// and apart, and of no other; made alike on a pool of any size.
+    /// ADR 0085.
     #[test]
     fn levels_are_made_ahead_for_every_mesh_her_upload_asks() {
         fn asked(g: &Gathered, meshes: &mut BTreeSet<MeshKey>, chunks: &mut Vec<Key>) {
@@ -1034,8 +994,6 @@ mod tests {
         assert_eq!(levels(&g, &kit, making, &JobPool::new(1)), made);
     }
 
-    /// Her rigging's ropes and wires, each piece of each line, are drawn as wires: instances of
-    /// their part's own mesh stretched by their place, none baked; nothing else is a wire.
     #[test]
     fn her_rigging_is_drawn_as_wires() {
         let kit = kit();
@@ -1066,8 +1024,6 @@ mod tests {
         }
     }
 
-    /// Her doors' leaves swing on their hinges: every one an instance of a shared mesh with
-    /// its hinge, none baked, and the leaves of all her doors drawn with few meshes between them.
     #[test]
     fn her_leaves_come_back_hinged_and_share_their_meshes() {
         let kit = kit();
@@ -1092,8 +1048,7 @@ mod tests {
                 .filter(|i| i.hinge.is_some() && leaves.contains(&part_of(i)))
                 .collect();
             assert!(!hinged.is_empty(), "{name}'s doors swing");
-            // Every leaf of hers swings but the doors her casings' faces are dressed with
-            // (ADR 0043), shut in walls no body goes through.
+            // But her casings' doors (ADR 0043), shut in walls no body goes through.
             let mut shut = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
             drawing::house_dressing::dress(&mut shut);
             let pieces = kit
@@ -1120,8 +1075,7 @@ mod tests {
                     .all(|i| leaves.contains(&part_of(i)) || boats.contains(&part_of(i))),
                 "{name}: her leaves and her hung boats alone swing"
             );
-            // The shapes shared anyway (a size of leaf used often) and the leaf's own pieces,
-            // drawn at every other size: never a mesh to each door.
+            // Shapes for sizes used often, the leaf's own pieces otherwise: never a mesh a door.
             let meshes: std::collections::BTreeSet<MeshKey> =
                 hinged.iter().map(|i| i.mesh).collect();
             let pieces = meshes
@@ -1145,9 +1099,7 @@ mod tests {
         }
     }
 
-    /// With the window her deckhouse's face without a light of her data's has (ADR 0038), and
-    /// her houses' deck lamps and benches (ADR 0043), and her holds and stores stowed (ADR 0046:
-    /// 123 placements, 68 instances, 7 baked chunk items), as reworked (ADR 0117).
+    /// ADR 0038, 0043, 0046, as reworked (ADR 0117).
     const STEAMER: Counts = Counts {
         placements: 2440,
         instances: 2216,
@@ -1157,9 +1109,7 @@ mod tests {
         baked_triangles: 64_948,
     };
 
-    /// The Titanic's whole set gathered, timed (run with --release --nocapture), with what the
-    /// frame pays for her items each frame on the CPU: her pose laid on each, and the
-    /// renderer's own work for each (its normal matrix, its sort key).
+    /// Timed: run with --release --nocapture.
     #[test]
     fn the_titanics_gather_is_timed() {
         let started = Instant::now();
@@ -1190,8 +1140,7 @@ mod tests {
         batches.sort_unstable();
         batches.dedup();
 
-        // A frame's CPU work on her instances: the pose laid on, then what prepare_instances
-        // does for each (a normal matrix, a sort key), on one thread.
+        // A frame's CPU work: the pose laid on, then prepare_instances' normal and sort key.
         let pose = Mat4::from_rotation_z(0.01) * Mat4::from_translation(Vec3::new(1.0, -9.0, 0.5));
         let started = Instant::now();
         let posed: Vec<Mat4> = g.instances.iter().map(|i| pose * i.place).collect();

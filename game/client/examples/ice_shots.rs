@@ -1,6 +1,4 @@
-//! The berg's and a growler's ice alone over the sea, carved and painted as a match does (ADR 0031,
-//! 0042, 0049). For the GPU: on WARP its pipelines take minutes and a shot may never finish.
-//!
+//! The berg's and a growler's ice alone over the sea (ADR 0031, 0042, 0049); WARP may never end.
 //! ```sh
 //! cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [only=terms,berg] [ev=14.5]
 //! ```
@@ -9,7 +7,7 @@ use glam::{Mat4, Vec3};
 use last_one_dry::sinking::ice_look;
 use shoal_render::*;
 
-/// A part of the file's corners and normals, three a face, in its own frame.
+/// Corners and normals, three a face, in its own frame.
 fn part(model: &shoal_asset::Model, name: &str) -> (Vec<sim::Vec3>, Vec<sim::Vec3>) {
     let mut corners = Vec::new();
     let mut normals = Vec::new();
@@ -96,8 +94,7 @@ fn main() {
     );
     r.ocean = Some(OceanSettings::default());
     r.time = 10.0;
-    // By day a fixed exposure, a bright day's (`ev=` sets another), so the ice is seen as it
-    // stands against the sea and the sky rather than as a meter makes of a frame mostly sea.
+    // A fixed exposure, not metered: a frame mostly sea would meter the ice wrong.
     let ev = args
         .iter()
         .find_map(|a| a.strip_prefix("ev=")?.parse().ok())
@@ -161,9 +158,7 @@ fn main() {
             &against,
         ),
     ];
-    // `terms`: one growler in five paints side by side, to tell the ice's terms apart: as drawn,
-    // without its light through (`through` 0), without its sparkle, without either, and its
-    // material's plain white without the ice.
+    // Drawn, without light through, without sparkle, without either, plain white.
     if wanted("terms") {
         let base = ice_look::ice_look(true);
         let with = |f: &dyn Fn(&mut shoal_render::Ice)| {

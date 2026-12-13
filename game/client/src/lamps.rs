@@ -1,6 +1,4 @@
-//! Her lamps as Shoal lights (C3's ShipLamps): one under every room's deckhead, lighting inside her
-//! only, nearest the eye shadowed; those that hang are drawn and swung with her (`swinging`). At
-//! a night's end her mains fail (ADR 0042) and every lamp gives that share of its light.
+//! Her lamps as Shoal lights (C3's ShipLamps), inside her only, at her mains' share (ADR 0042).
 
 use crate::kit::{KitGpu, ModelKit, PieceKey};
 use crate::swinging::LampItem;
@@ -19,17 +17,14 @@ use sim::sinking::ship_power::Power;
 use std::f32::consts::PI;
 use std::sync::Arc;
 
-/// How far, in metres, a hanging lamp's light swings off where its kept shadow was drawn from
-/// before that shadow is drawn again, and how many are drawn again so a frame, the furthest
-/// swung first.
+/// Metres a hanging lamp swings off its kept shadow's eye before that shadow is drawn again.
 pub const SWAY_REDRAW: f32 = 0.02;
 pub const SWAYED_A_FRAME: usize = 2;
 
 /// Under this share of her mains' light a lamp's glass glows as on her emergency power.
 pub const MAINS_DIM: f32 = 0.4;
 
-/// The power a lamp's glass is shown on under her mains at `mains` of their light: its own, no
-/// more than her emergency's while they sag under MAINS_DIM, none once they are out.
+/// No more than her emergency's while her mains sag under MAINS_DIM, none once they are out.
 pub fn mains_power(power: Power, mains: f32) -> Power {
     if mains <= 0.0 {
         Power::Dark
@@ -42,11 +37,10 @@ pub fn mains_power(power: Power, mains: f32) -> Power {
 
 pub struct Lamps {
     lamps: ShipLamps,
-    /// Per lamp, where its light was (in the space of the piece it hangs on) when its kept
-    /// shadow was last drawn, and that shadow's version.
+    /// Per lamp, its light's place in its piece's space when its kept shadow was last drawn.
     drawn_from: Vec<Vec3>,
     drawn_version: Vec<u64>,
-    /// The share of their light her mains give (1 but at the end of a night's sinking).
+    /// 1 but at the end of a night's sinking.
     mains: f32,
 }
 
@@ -58,16 +52,14 @@ fn glam(v: sim::Vec3) -> Vec3 {
     Vec3::new(v.x as f32, v.y as f32, v.z as f32)
 }
 
-/// How bright a lamp's opal glass glows lit by so many lumens, in nits: its candelas over the
-/// disc of its globe.
+/// Nits: candelas over the disc of its globe.
 pub fn glow_nits(lumens: f32) -> f32 {
     let radius = GLOBE_RADIUS as f32;
     lumens / (4.0 * PI) / (PI * radius * radius)
 }
 
 impl Lamps {
-    /// Her lamps, planned from her layout (no fittings: each lit HEIGHT over its floor, a
-    /// hanging globe there on its cord).
+    /// Planned without fittings: each a hanging globe HEIGHT over its floor.
     pub fn new(layout: &Arc<ShipLayout>) -> Self {
         let planned = ship_lamps::plan(layout, false);
         let lamps = ShipLamps::new(Arc::clone(layout), planned, false);
@@ -84,25 +76,21 @@ impl Lamps {
         self.lamps.count()
     }
 
-    /// The power a lamp is shown on now, flickering as it fails, and as her mains give:
-    /// `Power`'s number.
+    /// `Power`'s number, flickering as it fails.
     pub fn glow(&self, index: usize) -> usize {
         mains_power(self.lamps.power(index), self.mains) as usize
     }
 
-    /// The share of their light her mains give now (`drawing::dusk::mains`).
+    /// From `drawing::dusk::mains`.
     pub fn set_mains(&mut self, mains: f32) {
         self.mains = mains.clamp(0.0, 1.0);
     }
 
-    /// A tick of her match: which lamps her power still lights.
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
         self.lamps.show(pose, Some(seconds));
     }
 
-    /// Her lamps that hang to swing (`lamp_hang::pendants`) and their items, drawn with the kit;
-    /// what glows of each is its opal, lit as its lamp is. None casts a shadow: each hangs about a
-    /// light. On the render thread.
+    /// None casts a shadow: each hangs about a light. On the render thread.
     pub fn hanging(
         &self,
         r: &mut Renderer,
@@ -198,9 +186,7 @@ impl Lamps {
         (pendants, items)
     }
 
-    /// Her lamps this frame as lights in the world, those near the eye shadowed: `ship` her matrix
-    /// as a whole, `piece` that of the piece of her at an x along her (a lamp's once she parts),
-    /// `hung` a hanging lamp's light as it swings, in that piece's space (`Swinging::lamp`).
+    /// `hung`: a hanging lamp's light as it swings, in its piece's space (`Swinging::lamp`).
     pub fn lights(
         &mut self,
         ship: Mat4,
@@ -272,9 +258,7 @@ impl Lamps {
         lights
     }
 
-    /// Draws again the kept shadows of the lit lamps swung furthest off where theirs were drawn
-    /// from, SWAY_REDRAW at least, SWAYED_A_FRAME of them; notes where each newly drawn one was
-    /// drawn from.
+    /// Redraws the SWAYED_A_FRAME shadows swung furthest, SWAY_REDRAW at least.
     fn sway(&mut self, lit: &[(usize, Vec3, Quat, Mat4)]) {
         let mut swayed: Vec<(f32, usize, Vec3)> = Vec::new();
         for &(index, local, _, _) in lit {
@@ -309,7 +293,6 @@ mod tests {
         Arc::clone(&bots::config("titanic", 1, 4).ship)
     }
 
-    /// Her globes and her chandeliers hang, each chandelier the fitting of a lamp of hers.
     #[test]
     fn her_hanging_lamps_are_her_globes_and_her_chandeliers() {
         let kit = crate::kit::ModelKit::read(&crate::kit::models_dir()).expect("the models");
@@ -348,7 +331,6 @@ mod tests {
         }
     }
 
-    /// The eye standing in a room of hers, looking along her.
     fn camera_at(eye: Vec3) -> Camera {
         Camera {
             position: eye,

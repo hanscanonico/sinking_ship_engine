@@ -1,6 +1,4 @@
-//! The Finder's marks gathered for a frame (ADR 0112): the bonuses where they are drawn, the
-//! other seats' heads and what they hold, and the eye, for the overlay to lay on its screen
-//! (`drawing::finder_marks`). Only for the seat whose eyes the view is in.
+//! The Finder's marks gathered for a frame, for the seat the view is in (ADR 0112).
 
 use crate::match_loop::Shown;
 use crate::view;
@@ -11,10 +9,9 @@ use sim::bonus_rules::BonusRules;
 use sim::snapshot_field::field;
 use std::sync::Arc;
 
-/// How high over a seat's feet its head is drawn, as the people have it.
+/// Metres over a seat's feet, as the people's heads are drawn.
 const HEAD: f32 = 1.6;
 
-/// What the Finder of the seat looked through needs this frame, before the screen's size.
 pub struct FinderSeen {
     pub camera: Camera,
     pub eyes: i32,
@@ -25,7 +22,7 @@ pub struct FinderSeen {
 }
 
 impl FinderSeen {
-    /// Its marks on a screen of a size, in the UI's pixels.
+    /// `size` in the UI's pixels.
     pub fn marks(&self, size: Vec2) -> FinderMarks {
         let camera = drawing::cell_overlay::OverlayCamera {
             view: self.camera.view(),
@@ -45,8 +42,7 @@ impl FinderSeen {
     }
 }
 
-/// What the Finder shows from `eyes` (none flying free) through a camera, the bonuses as her
-/// sinking drew them (`Frame::bonuses`); none without bonuses or for a seat holding no Finder.
+/// `eyes` None flying free; bonuses as her sinking drew them (`Frame::bonuses`).
 pub fn seen(
     shown: &Shown,
     alpha: f64,

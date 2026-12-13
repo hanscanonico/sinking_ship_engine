@@ -1,6 +1,4 @@
-//! The soak (ADR 0020): bots-only matches played to their end, every tick checked. A match plays
-//! the same on any thread count (ADR 0005), so a finding's repro is its ship, seed and seats; each
-//! match's digest is held to `soak_baseline.txt` (ADR 0059). This header is `--help`.
+//! Bots-only matches played out, every tick checked (ADR 0020); a repro is ship, seed and seats.
 //! ```sh
 //! cargo run --release -p bots --example soak -- --quick
 //! cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64
@@ -57,40 +55,31 @@ use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Instant;
 
-// ---------------------------------------------------------------------------------------------
-// Options
-
 struct Options {
     ships: Vec<String>,
     seeds: Vec<u64>,
     seats: Vec<usize>,
-    /// The cap; `None` for her sinking's end and `GRACE_S` more.
+    /// `None` for her sinking's end and `GRACE_S` more.
     max_seconds: Option<u32>,
     threads: usize,
-    /// The memory the matches playing at once may hold between them (`memory_mb` each).
+    /// Between the matches playing at once (`memory_mb` each).
     memory_mb: u64,
     out: PathBuf,
     stuck_seconds: f64,
     stuck_metres: f64,
-    /// `--trace FROM..TO`: every tick between, a line per seat of `trace_seats` (all if empty).
+    /// A line per seat of `trace_seats` (all if empty) each tick between.
     trace: Option<(i32, i32)>,
     trace_seats: Vec<i32>,
-    /// Whether each match is played again from its log (`--no-replay` skips it).
     replay: bool,
-    /// Whether her shapes are built ahead of each match, as the game builds them (`--cold`
-    /// leaves them to their first readers): ADR 0084.
+    /// Her shapes built ahead, as the game builds them (ADR 0084); `--cold` clears it.
     warm: bool,
-    /// Whether this run's digests are written into the baseline (`--accept`).
     accept: bool,
 }
 
-/// Seconds a match may run past her sinking's end before it is called unended: once she is
-/// gone the sea settles the seats left by the cold.
+/// Seconds past her sinking's end: once she is gone the cold settles the seats left.
 const GRACE_S: i32 = 300;
 
-/// What a match holds at its most, in MB, roughly (measured, ADRs 0020 and 0084): her shapes,
-/// built ahead for every way she breaks and tumbles, and each bot's own walk graphs of her. A
-/// liner's crowd holds 2 GB by her end; most ships' matches tens of MB.
+/// Measured MB at a match's most (ADRs 0020, 0084): a liner's crowd 2 GB, most ships tens of MB.
 fn memory_mb(ship: &str, seats: usize) -> u64 {
     let (ship_mb, bot_mb) = match ship {
         "titanic" => (750, 25),
@@ -99,13 +88,12 @@ fn memory_mb(ship: &str, seats: usize) -> u64 {
     ship_mb + bot_mb * seats as u64
 }
 
-/// The matches taken so far, and the memory those playing are thought to hold.
 struct Board {
     taken: Vec<bool>,
     held_mb: u64,
 }
 
-/// The fleet a match may name (`data/ships` less its test-only ships, such as flat_deck).
+/// `data/ships` less its test-only ships, such as flat_deck.
 fn every_ship() -> Vec<String> {
     sim::fleet::Fleet::new(&bots::data_root(), None).names()
 }
@@ -215,15 +203,11 @@ fn options() -> Options {
     o
 }
 
-// ---------------------------------------------------------------------------------------------
-// A bot whose choices the soak can read: what it does, and whether its last frame asked to walk.
-
 #[derive(Clone, Copy, Default)]
 struct Seen {
     does: Intent,
     target: i32,
     walking: bool,
-    /// Its last frame's move and buttons, for `--trace`.
     stick: (i32, i32),
     buttons: i32,
 }
@@ -259,9 +243,7 @@ impl InputSource for Probe {
     }
 }
 
-/// The seats in turn, as `InOrder`, timed: the bots' share of a tick — their frames (the
-/// runner's first round of a step) and what they make of the snapshot (its second) — and the
-/// slowest seat of it.
+/// The seats in turn, as `InOrder`, timed: `frames` the step's first round, `shown` its second.
 #[derive(Clone, Copy, Default)]
 struct Spent {
     rounds: u32,
@@ -269,7 +251,6 @@ struct Spent {
     shown: f64,
     slowest: f64,
     seat: i32,
-    /// The bytes the bots came to hold more of, asked for their frames and shown the snapshot.
     frames_grew: i64,
     shown_grew: i64,
 }
@@ -306,11 +287,7 @@ impl Spread for Timed {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// A thread's own time: what it ran, not what it waited. Beside other matches and other builds a
-// thread loses its core 10 to 30 ms at a time, which by the wall is a slow tick of no one's.
-
-/// The cycles the calling thread has run, where the system counts them (Windows).
+/// Its own time, not the wall's: beside other builds a thread loses its core 10 to 30 ms at once.
 #[cfg(windows)]
 fn thread_cycles() -> Option<u64> {
     #[link(name = "kernel32")]
@@ -319,15 +296,14 @@ fn thread_cycles() -> Option<u64> {
         fn QueryThreadCycleTime(thread: *mut std::ffi::c_void, cycles: *mut u64) -> i32;
     }
     let mut cycles = 0;
-    // SAFETY: `GetCurrentThread` takes nothing and returns the calling thread's
-    // pseudo-handle, always valid on that thread and never closed.
+    // SAFETY: takes nothing; its pseudo-handle is always valid on this thread and never closed.
     let thread = unsafe { GetCurrentThread() };
     // SAFETY: `QueryThreadCycleTime` writes one `u64` through a pointer to a live one.
     let counted = unsafe { QueryThreadCycleTime(thread, &mut cycles) };
     (counted != 0).then_some(cycles)
 }
 
-/// The nanoseconds the calling thread has run, standing for its cycles (Linux).
+/// Nanoseconds standing for cycles.
 #[cfg(target_os = "linux")]
 fn thread_cycles() -> Option<u64> {
     #[repr(C)]
@@ -344,8 +320,7 @@ fn thread_cycles() -> Option<u64> {
         seconds: 0,
         nanos: 0,
     };
-    // SAFETY: `clock_gettime` writes one `timespec` (two 64-bit fields on the 64-bit Linux
-    // this is built for) through a pointer to a live one.
+    // SAFETY: writes one `timespec` (two 64-bit fields on 64-bit Linux) through a live pointer.
     let failed = unsafe { clock_gettime(THREAD_CPU, &mut time) };
     (failed == 0).then(|| time.seconds as u64 * 1_000_000_000 + time.nanos as u64)
 }
@@ -355,8 +330,7 @@ fn thread_cycles() -> Option<u64> {
     None
 }
 
-/// How many cycles a thread runs in a millisecond: the most of a few short spins, since one
-/// the system broke into counts fewer. Found once, before the matches start.
+/// The most of a few short spins, since one the system broke into counts fewer.
 fn cycles_per_ms() -> f64 {
     static RATE: OnceLock<f64> = OnceLock::new();
     *RATE.get_or_init(|| {
@@ -375,7 +349,6 @@ fn cycles_per_ms() -> f64 {
     })
 }
 
-/// A stopwatch on the calling thread.
 struct Ran {
     cycles: Option<u64>,
     wall: Instant,
@@ -389,8 +362,7 @@ impl Ran {
         }
     }
 
-    /// The milliseconds since `start`: what the thread ran of them (all, where the system
-    /// does not count it), and the wall's.
+    /// What the thread ran (the wall's where the system does not count it), and the wall's.
     fn ms(&self) -> (f64, f64) {
         let wall = self.wall.elapsed().as_secs_f64() * 1e3;
         let ran = match (self.cycles, thread_cycles()) {
@@ -401,10 +373,7 @@ impl Ran {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// Memory: the bytes each thread holds, as the allocator counts them. A match lives and dies on
-// the thread that plays it (its seats asked in turn), so its thread's count is the match's.
-
+/// Bytes held per thread: a match lives and dies on one thread, so its count is the match's.
 struct Counting;
 
 thread_local! {
@@ -415,13 +384,11 @@ fn count(bytes: i64) {
     let _ = LIVE.try_with(|live| live.set(live.get() + bytes));
 }
 
-/// The bytes this thread has allocated and not freed.
 fn live_bytes() -> i64 {
     LIVE.try_with(|live| live.get()).unwrap_or(0)
 }
 
-// SAFETY: every call is passed on to the system allocator as it came; the count is a side
-// note that never allocates.
+// SAFETY: every call passed on to the system allocator as it came; counting never allocates.
 unsafe impl std::alloc::GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
         // SAFETY: the caller's layout, passed on unchanged.
@@ -460,8 +427,7 @@ unsafe impl std::alloc::GlobalAlloc for Counting {
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
 
-/// `RunMatch::bots_only`, each bot behind a probe: the same bots, made the same way (her decks'
-/// walk graph built once and copied, ADR 0010), so the match is the one `bots::bots_only` plays.
+/// Bots made as `bots::bots_only` makes them (ADR 0010), each behind a probe: the same match.
 fn probed_runner(
     config: &Arc<MatchConfig>,
     seen: &Arc<Mutex<Vec<Seen>>>,
@@ -469,7 +435,7 @@ fn probed_runner(
 ) -> MatchRunner {
     let sim = MatchSim::create(config);
     if warm {
-        // As the game does off its ticks (ShapeWarmer, ADR 0060): a match plays the same without.
+        // As the game does off its ticks (ADR 0060): a match plays the same without.
         ShapeWarmer::warm(&sim, None);
     }
 
@@ -496,9 +462,6 @@ fn probed_runner(
         .collect();
     MatchRunner::new(sim, sources)
 }
-
-// ---------------------------------------------------------------------------------------------
-// Findings
 
 #[derive(Clone)]
 struct Finding {
@@ -538,7 +501,7 @@ impl Findings {
 struct Outcome {
     ship: String,
     seed: u64,
-    /// The seats asked for, and those played (fewer on a ship that takes fewer).
+    /// `seats` played can be fewer, on a ship that takes fewer.
     asked: usize,
     seats: usize,
     skipped: Option<String>,
@@ -553,18 +516,17 @@ struct Outcome {
     wall_s: f64,
     tick_ms: (f64, f64, f64),
     worst: Vec<Slow>,
-    /// When her sinking is over, in seconds of match (-1 for never).
+    /// -1 for never.
     sunk_s: i32,
     memory: Memory,
-    /// The eye in her solids, by place (`EyeHit::place`).
+    /// By `EyeHit::place`.
     eyes: BTreeMap<String, EyePlace>,
-    /// The input log's bytes as a replay keeps them (ADR 0062), and the seconds its replay took.
+    /// As a replay keeps the input log (ADR 0062).
     log_bytes: usize,
     replay_s: f64,
 }
 
-/// A place where a seat's eye was in her solids during a match: seat-ticks there, the first
-/// time and seat, and the deepest the eye went through an underside.
+/// Where a seat's eye was in her solids; `deepest` through an underside.
 #[derive(Clone)]
 struct EyePlace {
     ticks: u64,
@@ -574,9 +536,7 @@ struct EyePlace {
     detail: String,
 }
 
-/// A match's memory, in bytes its thread held: loaded, at most, at its end; what its ticks added
-/// by part (the bots free the step's snapshots, so their share goes below nought); and what was
-/// still held once it was dropped (a leak, but for the outcome's own strings).
+/// Bytes its thread held; the bots free the step's snapshots, so their share can go below nought.
 #[derive(Clone, Copy, Default)]
 struct Memory {
     loaded: i64,
@@ -588,8 +548,7 @@ struct Memory {
     kept: i64,
 }
 
-/// More than this still held on a match's thread once it is dropped is a leak: what the
-/// outcome keeps (its findings' and slow ticks' few strings) is well under a megabyte.
+/// Held once a match is dropped, a leak: the outcome's own few strings are well under a MB.
 const LEAK_BYTES: i64 = 4 << 20;
 
 fn mb(bytes: i64) -> f64 {
@@ -620,11 +579,9 @@ impl Memory {
     }
 }
 
-/// The slowest ticks a match keeps.
 const WORST_KEPT: usize = 3;
 
-/// A slow tick: what its thread ran (`Ran`) and the wall's time, the bots' share of it (their
-/// frames, and what they made of the snapshot), its slowest seat, and the events it made.
+/// `ms` what its thread ran (`Ran`), `wall_ms` the wall's.
 #[derive(Clone)]
 struct Slow {
     tick: i32,
@@ -653,7 +610,6 @@ impl Slow {
     }
 }
 
-/// The cap as the options give it.
 fn cap_text(o: &Options) -> String {
     match o.max_seconds {
         Some(s) => format!("{s} s"),
@@ -667,25 +623,21 @@ impl Outcome {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// The checks
-
-/// Per seat, what the checks carry from tick to tick.
+/// Per seat, carried from tick to tick.
 #[derive(Clone)]
 struct Watch {
     was_out: bool,
     out_tick: i32,
-    /// Off-floor ticks on end, and the reason the first of them gave.
+    /// Ticks on end; `off_why` the first one's reason.
     off_floor: i32,
     off_why: String,
-    /// The stuck detector: where the seat stood when the window opened, and on what piece.
+    /// Where the seat stood when the stuck window opened.
     anchor: Vec2,
     anchor_piece: i32,
     since: i32,
     asked: i32,
     grounded: i32,
-    /// Ticks on a floor steeper than a body grips (SeatRules' grip angle, less in water): it
-    /// slides, and past its stand limit walks only along the corner it slid into (Movement).
+    /// Ticks steeper than a body grips (SeatRules): it slides, then walks only along its corner.
     steep: i32,
     intents: [i32; Intent::COUNT as usize],
 }
@@ -718,8 +670,7 @@ impl Watch {
     }
 }
 
-/// The slope, in degrees, of the floors a seat on a piece stands on in its frame (Faces): the
-/// pose's, as the frame reads it (Faces.Framed).
+/// Degrees, of the floors a seat stands on in its frame, as Faces.Framed reads the pose.
 fn slope_of(pose: &Arc<ShipPose>, piece: i32, up: i32) -> f64 {
     let pose = pose.of_piece(piece);
     let framed = pose.transform * Transform3D::new(Faces::to_ship(up), Vec3::ZERO);
@@ -734,8 +685,7 @@ struct Checker {
     watch: Vec<Watch>,
     left: i32,
     eye: EyeCheck,
-    /// The win as it was told (ADR 0107): its tick, its winner and every seat's place then, held
-    /// through the epilogue.
+    /// Tick, winner and every seat's place as the win was told, held through the epilogue (0107).
     won: Option<(i32, i32, Vec<i32>)>,
 }
 
@@ -757,7 +707,6 @@ impl Checker {
         }
     }
 
-    /// Checks the match as a tick has left it.
     fn check(
         &mut self,
         runner: &MatchRunner,
@@ -781,7 +730,6 @@ impl Checker {
             });
         };
 
-        // Knockouts.
         let left = state.remaining();
         if left > self.left {
             add(
@@ -910,7 +858,6 @@ impl Checker {
                 );
             }
 
-            // Off its floor, for OFF_FLOOR_TICKS on end.
             let off = if grounded && !p.is_climbing() {
                 checks::off_floor(sim, p)
             } else {
@@ -990,8 +937,7 @@ impl Checker {
             w.intents[s.does as usize] += 1;
             let span = tick - w.since;
             if span >= self.stuck_ticks {
-                // Stuck is asking to walk most of the window, on its feet most of it, on a
-                // floor it grips most of it: on one steeper the slope may pin it, as it should.
+                // Most of the window asking, on its feet, on a floor it grips: steeper may pin it.
                 if w.asked * 2 > span && w.grounded * 2 > span && w.steep * 2 <= span {
                     let mut intents: Vec<(usize, i32)> = w
                         .intents
@@ -1026,8 +972,7 @@ impl Checker {
         }
     }
 
-    /// The win and its epilogue (ADR 0107): once won, the winner and every place stay as they
-    /// were told, and play goes on until the winner is out or her sinking is over.
+    /// Once won, the result stays as told while play goes on to the winner out or her end (0107).
     fn epilogue(&mut self, sim: &MatchSim, add: &mut impl FnMut(&'static str, bool, i32, String)) {
         let state = &sim.state;
         let tick = state.tick - 1;
@@ -1084,9 +1029,6 @@ impl Checker {
     }
 }
 
-// ---------------------------------------------------------------------------------------------
-// One match
-
 thread_local! {
     /// The last panic's message and place on this thread, as the hook saw it.
     static PANIC: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -1102,7 +1044,6 @@ fn quantiles(times: &[f64]) -> (f64, f64, f64) {
     (at(0.5), at(0.99), sorted[sorted.len() - 1])
 }
 
-/// `--trace`: a line per seat traced of the tick just stepped, when it is in the span.
 fn trace(runner: &MatchRunner, seen: &[Seen], from: i32, to: i32, seats: &[i32]) {
     let state = &runner.sim.state;
     let tick = state.tick - 1;
@@ -1152,8 +1093,7 @@ fn trace(runner: &MatchRunner, seen: &[Seen], from: i32, to: i32, seats: &[i32])
     }
 }
 
-/// The seats a ship's match of so many is played with, or why she takes none: under Crowd
-/// mode's fewest, a ship that takes fewer plays her most (a tug's 6 for 8).
+/// Under Crowd mode's fewest, a ship that takes fewer plays her most (a tug's 6 for 8).
 fn takes(ship: &str, seats: usize) -> Result<usize, String> {
     let own = bots::config(ship, 1, 0);
     let (least, most) = (own.ship.min_seats as usize, own.ship.max_seats as usize);
@@ -1337,8 +1277,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
     outcome
 }
 
-/// Plays a match again from its log, every seat fed what it sent: why it is not the match
-/// played, to the tick and digest it ended on, or `None` when it is.
+/// Every seat fed what it sent; `None` when it ends on the same tick and digest.
 fn replays(
     config: &Arc<MatchConfig>,
     log: &Arc<InputLog>,
@@ -1358,15 +1297,12 @@ fn replays(
     })
 }
 
-// ---------------------------------------------------------------------------------------------
-// The digest baseline
-
-/// The baseline's file: committed beside the crate, whatever folder the soak is run from.
+/// Beside the crate, whatever folder the soak is run from.
 fn baseline_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("soak_baseline.txt")
 }
 
-/// The baseline's digests by ship, seed and seats: a line each, `ship seed seats ticks digest`.
+/// A line each: `ship seed seats ticks digest`.
 fn read_baseline() -> BTreeMap<(String, u64, usize), String> {
     let text = std::fs::read_to_string(baseline_path()).unwrap_or_default();
     text.lines()
@@ -1382,12 +1318,11 @@ fn read_baseline() -> BTreeMap<(String, u64, usize), String> {
         .collect()
 }
 
-/// What a played match is held to in the baseline: its ticks and digest.
 fn played_as(m: &Outcome) -> String {
     format!("{} {}", m.ticks, m.digest)
 }
 
-/// Each played match against the baseline: the changed ones' lines, and how many were held.
+/// The changed matches' lines, and how many were held.
 fn compare_baseline(outcomes: &[Outcome]) -> (Vec<String>, usize) {
     let baseline = read_baseline();
     let mut changed = Vec::new();
@@ -1404,7 +1339,7 @@ fn compare_baseline(outcomes: &[Outcome]) -> (Vec<String>, usize) {
     (changed, held)
 }
 
-/// Writes this run's digests into the baseline, keeping the lines of matches it did not play.
+/// Keeps the lines of matches this run did not play.
 fn accept_baseline(outcomes: &[Outcome]) {
     let mut baseline = read_baseline();
     for m in outcomes
@@ -1421,9 +1356,6 @@ fn accept_baseline(outcomes: &[Outcome]) {
     }
     std::fs::write(baseline_path(), text).expect("the soak's baseline");
 }
-
-// ---------------------------------------------------------------------------------------------
-// The report
 
 fn json_text(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
@@ -1556,7 +1488,6 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
         if panics + hard == 0 { "PASS" } else { "FAIL" }
     );
 
-    // Per ship and seats.
     let mut groups: BTreeMap<(String, usize), Vec<&Outcome>> = BTreeMap::new();
     for m in outcomes {
         groups.entry((m.ship.clone(), m.asked)).or_default().push(m);
@@ -1746,8 +1677,6 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
     r
 }
 
-// ---------------------------------------------------------------------------------------------
-
 fn main() {
     let o = options();
     // A panic is recorded for its match's outcome, not printed over the progress.
@@ -1762,7 +1691,6 @@ fn main() {
             .location()
             .map(|l| format!(" ({}:{})", l.file(), l.line()))
             .unwrap_or_default();
-        // RUST_BACKTRACE set: the panic's stack too, to follow a finding.
         if std::env::var_os("RUST_BACKTRACE").is_some() {
             eprintln!(
                 "panic: {message}{at}\n{}",
@@ -1780,8 +1708,7 @@ fn main() {
             }
         }
     }
-    // The heaviest first, so the last to finish is not a liner's crowd started late; the
-    // report is in the jobs' own order.
+    // The heaviest first, so the last to finish is not a liner's crowd started late.
     let weight = |(ship, _, seats): &(String, u64, usize)| {
         let big = if ship.contains("titanic") { 8 } else { 1 };
         std::cmp::Reverse(big * seats)
@@ -1809,8 +1736,7 @@ fn main() {
     std::thread::scope(|scope| {
         for _ in 0..o.threads.min(jobs.len()) {
             scope.spawn(|| loop {
-                // The heaviest match not yet taken whose memory fits the budget beside those
-                // playing (or any, when none is): crowds on a liner hold gigabytes each.
+                // The heaviest that fits the memory beside those playing (any, when none is).
                 let (job, need) = {
                     let mut board = board.lock().unwrap();
                     loop {

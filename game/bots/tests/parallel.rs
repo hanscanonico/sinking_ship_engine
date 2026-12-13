@@ -24,9 +24,7 @@ fn bots_side_by_side_play_the_match_they_play_in_turn() {
     }
 }
 
-/// Every ship of the fleet, a few seats, past the countdown and, on most, her hit: the
-/// bots' floors, sight lines and searches on each of her decks give one match in turn and on
-/// a pool of three.
+/// Past the countdown and, on most, her hit.
 #[test]
 fn every_ship_plays_the_same_in_turn_and_side_by_side() {
     let ticks = 30 * 40;

@@ -1,6 +1,4 @@
-//! The game round the matches: which screen is up and what a press asks of the window. [`Flow`]
-//! is pure: [`Press`]es in, [`Effect`]s out for `play.rs`; every match recorded (ADR 0019).
-//!
+//! The screens round the matches, pure: [`Press`]es in, [`Effect`]s out; all recorded (ADR 0019).
 //! ```text
 //!   Menu ──Play──▶ Making ──made──▶ Playing ──Esc──▶ Paused ──Resume──▶ Playing
 //!    ▲  ╲                            │  ▲                │
@@ -47,20 +45,16 @@ use crate::bindings::{KeyBindings, KeyInput};
 use crate::match_loop::{Ending, Recording};
 use crate::online::{Phase, SessionAsk, SessionShown};
 
-/// The folder the replays are kept in, in the settings folder.
+/// In the settings folder.
 pub const REPLAYS_FOLDER: &str = "replays";
 
-/// Seconds a ship picked on the menu stands picked before she is dressed behind it: stepping
-/// through the fleet dresses only the ship stopped on, not each one stepped over.
+/// Seconds a pick stands before she is dressed: stepping the fleet dresses only the one stopped on.
 pub const SHIP_SETTLES: f64 = 0.25;
 
-/// Seconds the menu's choices stand before the sinking of the match they make is baked ahead
-/// of Play (ADR 0088): a ship stepped over or a seed half typed bakes nothing.
+/// Seconds the choices stand before their sinking is baked ahead of Play (ADR 0088).
 pub const AHEAD_SETTLES: f64 = 0.6;
 
-/// How far the player's clock stands from UTC, in seconds (a replay's name and its row are
-/// in the player's own time): the system's time zone on Windows, with its daylight saving
-/// when in force; UTC elsewhere.
+/// For replays' names, in the player's own time; UTC off Windows.
 pub fn utc_offset_seconds() -> i64 {
     #[cfg(windows)]
     {
@@ -90,8 +84,7 @@ pub fn utc_offset_seconds() -> i64 {
             daylight_date: SystemTime { fields: [0; 8] },
             daylight_bias: 0,
         };
-        // SAFETY: the struct is laid out as Windows' TIME_ZONE_INFORMATION, which the call
-        // only fills in.
+        // SAFETY: laid out as Windows' TIME_ZONE_INFORMATION, which the call only fills in.
         let zone = unsafe { GetTimeZoneInformation(&mut info) };
         let bias = match zone {
             1 => info.bias + info.standard_bias,
@@ -108,8 +101,6 @@ pub fn utc_offset_seconds() -> i64 {
     }
 }
 
-/// The folder the settings are kept in: `%APPDATA%/LastOneDry` (or `$XDG_CONFIG_HOME`, or
-/// `~/.config`, `/LastOneDry`), else a `saves/` folder beside the game's executable.
 pub fn settings_folder() -> PathBuf {
     let per_user = std::env::var_os("APPDATA")
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
@@ -125,168 +116,124 @@ pub fn settings_folder() -> PathBuf {
     }
 }
 
-/// `assets/SOURCES.md` ([`crate::asset_path`]): the credits' register.
 pub fn credits_register() -> PathBuf {
     crate::asset_path("SOURCES.md")
 }
 
-/// Which screen is up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
-    /// The main menu.
     Menu,
-    /// The credits in the menu plate's place.
     Credits,
-    /// The settings, over the menu or the pause.
     Settings {
-        /// What they are over, and go back to.
         under: Under,
     },
-    /// A match being made on its task. From the menu, the menu shows it baking (Play held);
-    /// a rematch keeps the last match's results up, their hint saying so.
+    /// A match being made on its task; a rematch keeps the last results up.
     Making {
         /// Made from the results (or the out plate): the session carries on.
         rematch: bool,
     },
-    /// The match played (or watched).
+    /// Played or watched.
     Playing,
-    /// The match paused: it stands still under the pause.
     Paused,
-    /// The match over: its results.
     Results,
-    /// The replays kept, in the menu plate's place.
     Replays,
-    /// A replay watched: nobody plays, its HUD up to its last tick.
     Replaying,
-    /// The Online screen in the menu plate's place: a name, Quick game, Create, Join (ADR 0120).
+    /// ADR 0120.
     Online,
-    /// A room on a server, waiting for its match.
+    /// On a server, waiting for its match.
     Room,
-    /// The room's match being made here, the room still up: played once made.
+    /// The room's match being made here, the room still up.
     Joining,
 }
 
-/// Where a replay watched was chosen, and where leaving it goes back to.
+/// Where leaving a replay goes back to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum WatchedFrom {
-    /// The Replays screen: back to its list.
     List,
-    /// The results of the match just ended (Watch replay): back to the menu.
+    /// Watch replay on the results: back to the menu.
     Results,
 }
 
 pub use crate::menus::ReplayPress;
 
-/// The paces a replay may be watched at, times its own: its plate's button steps through
-/// them and back to the first (ADR 0101).
+/// Times its own pace; the plate's button steps through them (ADR 0101).
 pub const REPLAY_PACES: [f64; 3] = [1.0, 2.0, 4.0];
 
-/// What the settings are opened over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Under {
-    /// The main menu.
     Menu,
-    /// The pause.
     Pause,
 }
 
-/// A press heard this frame: the shell's screens' inputs as the overlay returns them, and
-/// the keys that are not the UI's.
+/// The screens' inputs as the overlay returns them, and the keys that are not the UI's.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Press {
-    /// The main menu: a field changed or a button.
     Menu(MenuInput),
-    /// The settings: a change, or Back.
     Settings(SettingsInput),
-    /// The pause's buttons (Back is Resume).
     Pause(PauseChoice),
-    /// The results' or the out plate's buttons and keys (R, Q, Esc on the plate).
     Results(ResultsPress),
-    /// The credits' Back.
     CreditsBack,
-    /// The replays' list: a row's Watch or Delete, or Back.
     Replays(ReplaysChoice),
-    /// A replay's keys and buttons.
     Replay(ReplayPress),
-    /// The pause key (Esc, or the window losing its focus), heard while the match is played.
+    /// Esc, or the window losing its focus, while the match is played.
     PauseKey,
-    /// A click on the world while the pointer is free: take it for the look.
+    /// On the world while the pointer is free: take it for the look.
     Click,
-    /// A key or mouse button pressed while a key's row of the settings waits for one.
+    /// While a key's row of the settings waits for one.
     Bind(KeyInput),
-    /// The Online screen: a field changed or a button.
     Online(OnlineInput),
-    /// The room screen's buttons.
     Room(RoomInput),
 }
 
-/// What the window does for the flow.
 #[derive(Clone)]
 pub enum Effect {
-    /// Begin making a match (`MatchLoop::begin_in`) of a config with the local player at a
-    /// seat (-1: watched, every seat a bot), counted in a session's tally. A match shown
-    /// already is kept on screen until this one is made, then replaced.
+    /// `MatchLoop::begin_in`; a match shown already stays on screen until this one is made.
     StartMatch {
-        /// The match.
         config: Arc<MatchConfig>,
-        /// The seat played here, or -1.
+        /// -1: watched, every seat a bot.
         local_seat: i32,
-        /// The session it is counted in (begun already).
+        /// Begun already.
         session: Option<Arc<Mutex<SessionTally>>>,
-        /// Where its replay is recorded to (`MatchLoop::recording`); none for `--play`.
+        /// None for `--play`.
         recording: Option<Box<Recording>>,
     },
-    /// Begin making a replay's match (`MatchLoop::begin_replay`): every seat fed from its
-    /// log. A match shown already is kept on screen until this one is made, then replaced.
+    /// `MatchLoop::begin_replay`; a match shown already stays on screen until this one is made.
     WatchReplay {
-        /// The match its choices make.
         config: Arc<MatchConfig>,
-        /// The replay.
         replay: Arc<ReplayFile>,
     },
-    /// Drop the match: the one being made, and the one ticking.
+    /// The one being made, and the one ticking.
     StopMatch,
-    /// Stand the match still (`Ticking::pause`) or let it go on.
     PauseMatch(bool),
-    /// Step the match at so many times its own pace (`Ticking::set_pace`): a replay's.
+    /// A replay's.
     PaceMatch(f64),
-    /// Step the match to its result unseen, as fast as it goes, or back at its pace
-    /// (`Ticking::skip`, ADR 0108).
+    /// To its result unseen, as fast as it goes (ADR 0108).
     SkipMatch(bool),
-    /// Step the match no further: the winner's results asked for (`Ticking::finish`, ADR 0107).
+    /// The winner's results asked for (ADR 0107).
     FinishMatch,
-    /// Hold the local seat still (`Ticking::hold`, `Wish::held`) or give it back.
+    /// `Wish::held`.
     HoldInput(bool),
-    /// Take the pointer for the look, or give it back.
     GrabCursor(bool),
-    /// The settings changed (`Flow::settings`): apply them — the look, the sun, the FPS
-    /// readout; the window's mode and vsync too where `window`.
+    /// The look, the sun, the FPS readout; the window's mode and vsync too where `window`.
     ApplySettings {
-        /// The window's mode may have changed.
         window: bool,
     },
-    /// Draw this ship behind the menu (the menu's ship changed, or the menu came back over
-    /// another): her config as the menu's choices make it.
+    /// Behind the menu.
     ShowShip(Arc<MatchConfig>),
-    /// Bake this match's sinking ahead of Play, off the window's thread, in place of any baked
-    /// ahead before (ADR 0088): the match Play makes of the same choices shares it.
+    /// Off the window's thread (ADR 0088): the match Play makes of the same choices shares it.
     BakeAhead(Arc<MatchConfig>),
-    /// Dial a server as the link says (`OnlineSession::dial`), in place of any session.
+    /// In place of any session.
     Connect(shell::online_link::OnlineLink),
-    /// Ask the session something: Start, Watch, Back to room, Leave.
     Session(SessionAsk),
-    /// Drop the session (hung up already, or to be).
+    /// Hung up already, or to be.
     HangUp,
-    /// Make the match the session has begun (`OnlineSession::take_begun`), played from the
-    /// window's keys at its seat, or by a playtest's bot.
+    /// `OnlineSession::take_begun`.
     PlayOnline,
-    /// Quit the game.
     Quit,
 }
 
 impl Effect {
-    /// The match whose ship the window draws for this effect: a match's, a replay's, the
-    /// menu's. None of the others draws one.
+    /// The match whose ship the window draws for this effect, if any.
     pub fn shown(&self) -> Option<&Arc<MatchConfig>> {
         match self {
             Effect::StartMatch { config, .. }
@@ -297,23 +244,18 @@ impl Effect {
     }
 }
 
-/// Where the flow finds its data and keeps its settings.
 #[derive(Clone, Debug)]
 pub struct Setup {
-    /// The game's data folder (`bots::data_root()`).
     pub data_root: PathBuf,
-    /// The folder the settings are kept in ([`settings_folder`]).
     pub settings_folder: PathBuf,
-    /// The credits' register ([`credits_register`]); none read is an empty register.
+    /// None read is an empty register.
     pub credits: PathBuf,
-    /// Where the seeds drawn for blank-seed matches start (a clock's reading: never the sim's).
+    /// Where blank-seed matches' seeds start: a clock's reading, never the sim's.
     pub seed: u64,
-    /// The system's language ([`system_language`]): what the game speaks until the player
-    /// picks one.
+    /// Spoken until the player picks one.
     pub system_language: String,
 }
 
-/// The game round the matches: the screen up and the shell's models behind it.
 pub struct Flow {
     state: State,
     data_root: PathBuf,
@@ -330,69 +272,54 @@ pub struct Flow {
     session: Option<Arc<Mutex<SessionTally>>>,
     credits_path: PathBuf,
     credits: Vec<(Kind, String)>,
-    /// The choices last played, for a rematch.
+    /// For a rematch.
     last: Option<MatchChoices>,
-    /// The match being made or played.
     config: Option<Arc<MatchConfig>>,
     out: Option<Arc<OutModel>>,
-    /// The win's plate of the seat played, once it has won (ADR 0107).
+    /// ADR 0107.
     win: Option<Arc<WinModel>>,
-    /// The match is stepped to its result unseen (Skip to result, ADR 0108).
+    /// ADR 0108.
     skipping: bool,
     results: Option<Arc<ResultsModel>>,
-    /// The seed drawer's state (xorshift).
+    /// Xorshift.
     seeds: u64,
-    /// The time of the frame, in seconds: the results' press guard is read against it.
+    /// Seconds; the results' press guard is read against it.
     now: f64,
-    /// When the ship picked last on the menu is to be shown behind it ([`SHIP_SETTLES`]).
     ship_due: Option<f64>,
-    /// The ships and scenarios read so far, in a blank choices' keeping: every match is made
-    /// over them (`Flow::here`), so a ship is read once and two matches of the same choices
-    /// play the very same ship, as sharing a sinking asks (`MatchConfig::share_sinking`).
+    /// Every match is made over it, so two of the same choices share one ship and her sinking.
     fleet: MatchChoices,
-    /// The match whose sinking is baked ahead of Play (ADR 0088), and when the next is looked
-    /// for ([`AHEAD_SETTLES`]).
+    /// ADR 0088.
     ahead: Option<Arc<MatchConfig>>,
     ahead_due: Option<f64>,
-    /// The replays kept beside the settings, and how many of the newest.
     store: ReplayStore,
     keep_newest: i32,
-    /// The replays' list as last listed.
     replays: ReplaysMenu,
-    /// The replay of the match last ended, as its ending handed it in.
+    /// Of the match last ended.
     replay: Option<Arc<ReplayFile>>,
-    /// The replay being made or watched, and where it was chosen.
     watching: Option<(Arc<ReplayFile>, WatchedFrom)>,
-    /// The replay watched stands still.
     replay_paused: bool,
-    /// Which of [`REPLAY_PACES`] the replay watched is stepped at.
+    /// Into [`REPLAY_PACES`].
     replay_pace: usize,
-    /// The replay being made stands still once made (`--replay --at`).
+    /// `--replay --at`.
     replay_starts_paused: bool,
-    /// The server's rules (the names it takes) and the net rules (ADR 0120), read once; the net
-    /// rules `None` where the online data does not read, and the Online screen says so.
     server_rules: ServerRules,
+    /// None where the online data does not read (ADR 0120); the Online screen says so.
     net_rules: Option<NetRules>,
-    /// The Online screen, the room screen and what the room last showed.
     online_menu: OnlineMenu,
     room: RoomScreen,
     room_model: Option<RoomModel>,
-    /// The host's choices on the room screen, as the offline menu's fields, and the roster's
-    /// serial and note they were last made to agree with.
     room_menu: Option<MainMenu>,
+    /// The roster's serial and note the host's choices were last made to agree with.
     room_menu_mark: Option<(u64, String)>,
-    /// The room's roster as the session last had it, and whether its match just ended here.
+    /// And whether its match just ended here.
     roster: Option<(net::RoomRoster, bool)>,
-    /// The match made or played is a server's, at this seat (-1: watched).
+    /// A server's match, at this seat (-1: watched).
     online: Option<i32>,
-    /// A playtest's host starts its room's match once so many play in it (`--start-at`).
+    /// `--start-at`: a playtest's host starts once so many play.
     auto_start: Option<i32>,
 }
 
 impl Flow {
-    /// The flow at the main menu: the match rules read, the settings read from their folder
-    /// (the defaults where there are none), the language they name, the menu over the data's
-    /// match.
     pub fn new(setup: Setup) -> Result<Flow, String> {
         let root = setup.data_root.to_string_lossy().into_owned();
         let rules =
@@ -403,7 +330,7 @@ impl Flow {
         let bindings_path = KeyBindings::path_in(&setup.settings_folder);
         let bindings = KeyBindings::read(&bindings_path);
         let keys = bindings.words(&lang);
-        // The ships the menu reads to list them are the fleet's kept ones (`Flow::fleet`).
+        // The ships the menu reads to list them are the fleet's kept ones.
         let fleet = MatchChoices::new();
         let menu = MainMenu::new(&setup.data_root, &rules, &fleet, settings.time_of_day());
         let session = setup.data_root.join(POINTS_FILE).exists().then(|| {
@@ -480,38 +407,31 @@ impl Flow {
         })
     }
 
-    /// The screen up.
     pub fn state(&self) -> State {
         self.state
     }
 
-    /// The language the screens speak.
     pub fn lang(&self) -> &Language {
         &self.lang
     }
 
-    /// The keys as the hints name them.
     pub fn keys(&self) -> &KeyWords {
         &self.keys
     }
 
-    /// The main menu's fields.
     pub fn menu(&self) -> &MainMenu {
         &self.menu
     }
 
-    /// The settings as they stand.
     pub fn settings(&self) -> &GameSettings {
         &self.settings
     }
 
-    /// The keys the local seat plays with, as the player bound them.
     pub fn bindings(&self) -> &KeyBindings {
         &self.bindings
     }
 
-    /// The ship the menu offers, to draw behind it: her config as the menu's choices stand
-    /// (a seed of 1 where none is typed); nothing where they make no match.
+    /// To draw behind the menu; a seed of 1 where none is typed.
     pub fn menu_ship(&self) -> Vec<Effect> {
         let mut choices = self.menu.picked(false);
         if choices.seed_text.trim().is_empty() {
@@ -522,13 +442,11 @@ impl Flow {
             .unwrap_or_default()
     }
 
-    /// The match choices make under the flow's rules ([`config_of`]), over the ships it has
-    /// read already.
     pub fn config_over(&self, choices: &MatchChoices) -> Result<Arc<MatchConfig>, String> {
         config_of(&self.rules, &self.here(choices))
     }
 
-    /// Choices made over the ships the flow has read already (`Flow::fleet`).
+    /// Over the ships read already (`Flow::fleet`).
     fn here(&self, choices: &MatchChoices) -> MatchChoices {
         let mut here = self.fleet.with_seed("");
         for (field, value) in choices.fields() {
@@ -538,9 +456,7 @@ impl Flow {
         here
     }
 
-    /// The match Play would make now, its sinking to be baked ahead (ADR 0088): of the menu's
-    /// choices, or behind the results of the last played (Play again), with the seed typed or
-    /// the next to be drawn. Nothing where its sinking is the one baked ahead already.
+    /// The match Play (or Play again) would make now, its sinking baked ahead (ADR 0088).
     fn bake_ahead(&mut self) -> Vec<Effect> {
         let choices = match (self.state, &self.last) {
             (State::Menu, _) => self.menu.picked(false),
@@ -569,109 +485,94 @@ impl Flow {
         vec![Effect::BakeAhead(config)]
     }
 
-    /// The settings screen's page and the key row waiting.
     pub fn settings_menu(&self) -> &SettingsMenu {
         &self.settings_menu
     }
 
-    /// The results screen: which of the results and the out plate is up, and since when.
     pub fn results_screen(&self) -> &ResultsScreen {
         &self.screen
     }
 
-    /// The results of the match over, once it is.
     pub fn results(&self) -> Option<&Arc<ResultsModel>> {
         self.results.as_ref()
     }
 
-    /// The out plate of the seat played, once it is out.
     pub fn out(&self) -> Option<&Arc<OutModel>> {
         self.out.as_ref()
     }
 
-    /// The win's plate of the seat played, once it has won (ADR 0107).
     pub fn win(&self) -> Option<&Arc<WinModel>> {
         self.win.as_ref()
     }
 
-    /// Whether the match is being stepped to its result unseen (ADR 0108).
     pub fn skipping(&self) -> bool {
         self.skipping
     }
 
-    /// The match being made or played.
     pub fn config(&self) -> Option<&Arc<MatchConfig>> {
         self.config.as_ref()
     }
 
-    /// The credits' lines, read as they were opened.
+    /// As read when they were opened.
     pub fn credits(&self) -> &[(Kind, String)] {
         &self.credits
     }
 
-    /// The replays' list, as listed when it was opened or last changed.
     pub fn replays(&self) -> &ReplaysMenu {
         &self.replays
     }
 
-    /// Where the replays are kept.
     #[cfg(test)]
     pub fn replay_store(&self) -> &ReplayStore {
         &self.store
     }
 
-    /// The replay watched (or being made to be), once its match is asked for.
+    /// Once its match is asked for.
     pub fn watching(&self) -> Option<&Arc<ReplayFile>> {
         self.watching.as_ref().map(|(replay, _)| replay)
     }
 
-    /// Where the replay watched was chosen: where leaving it goes back to.
     pub fn watched_from(&self) -> Option<WatchedFrom> {
         self.watching.as_ref().map(|(_, from)| *from)
     }
 
-    /// The replay watched stands still.
     pub fn replay_paused(&self) -> bool {
         self.replay_paused
     }
 
-    /// How many times its own pace the replay watched is stepped at.
     pub fn replay_pace(&self) -> f64 {
         REPLAY_PACES[self.replay_pace]
     }
 
-    /// The match just ended can be watched again: its replay was recorded and kept.
+    /// The match just ended was recorded and kept.
     pub fn replay_playable(&self) -> bool {
         self.replay.is_some()
     }
 
-    /// The match rules the menu's choices answer to (a server's must be the same).
+    /// A server's must be the same.
     pub fn rules(&self) -> &Arc<MatchRules> {
         &self.rules
     }
 
-    /// The game's data folder.
     pub fn data_root(&self) -> &Path {
         &self.data_root
     }
 
-    /// The frame's time, in seconds, as [`Flow::update`] last had it.
+    /// Seconds, as [`Flow::update`] last had it.
     pub fn now(&self) -> f64 {
         self.now
     }
 
-    /// The next match is being made.
     pub fn baking(&self) -> bool {
         matches!(self.state, State::Making { .. })
     }
 
-    /// Whether the pause is up (the pause's own `shown`: paused, out of the menu).
     #[cfg(test)]
     pub fn paused(&self) -> bool {
         pause_menu::shown(self.state == State::Paused, false, false)
     }
 
-    /// The pause's words: online, the overlay that pauses nothing.
+    /// Online, the overlay that pauses nothing.
     pub fn pause_model(&self) -> pause_menu::PauseModel {
         if let Some(seat) = self.online {
             let seats = shell::Seats {
@@ -685,51 +586,45 @@ impl Flow {
         pause_menu::model(&shell::Words::new(&self.lang, &self.keys, &seats))
     }
 
-    /// The Online screen's fields.
     pub fn online_menu(&self) -> &OnlineMenu {
         &self.online_menu
     }
 
-    /// The room as it shows this frame, while its screen is up.
     pub fn room_model(&self) -> Option<&RoomModel> {
         self.room_model.as_ref()
     }
 
-    /// The room's choices as the host changes them, while the room screen lets them.
+    /// While the room screen lets the host change them.
     pub fn room_menu(&self) -> Option<&MainMenu> {
         self.room_menu
             .as_ref()
             .filter(|_| self.room_model.as_ref().is_some_and(|m| m.choosing))
     }
 
-    /// The server's rules, as the Online screen holds names to them.
     pub fn server_rules(&self) -> &ServerRules {
         &self.server_rules
     }
 
-    /// The match made, played or ended is a server's (ADR 0120): no pause, no skip, no replay.
+    /// A server's match (ADR 0120): no pause, no skip, no replay.
     pub fn is_online(&self) -> bool {
         self.online.is_some()
     }
 
-    /// The net rules every online match is played to; `None` where they do not read.
     pub fn net_rules(&self) -> Option<&NetRules> {
         self.net_rules.as_ref()
     }
 
-    /// Plays on the server at this address from now on (`--server URL`): a problem the Online
-    /// screen says where it is none.
+    /// `--server URL`.
     pub fn set_server(&mut self, url: &str) {
         self.online_menu.server = url.to_string();
     }
 
-    /// A playtest's host starts its room's match once so many play in it (`--start-at N`).
+    /// `--start-at N`.
     pub fn auto_start(&mut self, players: i32) {
         self.auto_start = Some(players.max(1));
     }
 
-    /// Straight onto a server (`--online`, a playtest's `online`): the Online screen opened
-    /// and its choice made, under a name (the one kept where none).
+    /// `--online`, a playtest's `online`; the name kept where `name` is none.
     pub fn go_online(&mut self, ask: Ask, name: Option<&str>) -> Vec<Effect> {
         self.open_online("", "");
         if let Some(name) = name {
@@ -746,7 +641,7 @@ impl Flow {
         self.press(Press::Online(input))
     }
 
-    /// Whether a match is on screen (made and drawn): playing, paused, over, or its settings.
+    /// Made and drawn.
     pub fn in_match(&self) -> bool {
         matches!(
             self.state,
@@ -761,8 +656,7 @@ impl Flow {
         )
     }
 
-    /// Once a frame while a session is up (after [`Flow::update`]): the room shown, its match
-    /// begun taken up, or the session's end said on the Online screen.
+    /// Once a frame while a session is up, after [`Flow::update`].
     pub fn session(&mut self, shown: &SessionShown) -> Vec<Effect> {
         self.roster = shown.roster.clone().map(|r| (r, shown.just_ended));
         let on_line = self.on_line();
@@ -824,20 +718,17 @@ impl Flow {
         effects
     }
 
-    /// Whether the screen up is one of a session's: the Online screen while it connects, the
-    /// room, or a server's match.
+    /// Whether the screen up is one of a session's.
     fn on_line(&self) -> bool {
         matches!(self.state, State::Online | State::Room | State::Joining)
             || (self.online.is_some() && (self.in_match() || self.state == State::Results))
     }
 
-    /// Whether a match the server begins is taken up now: not while one is played here.
+    /// Not while one is played here.
     fn taking_matches(&self) -> bool {
         matches!(self.state, State::Online | State::Room | State::Results)
     }
 
-    /// The Online screen, saying a note (and offering a room to rejoin): the match shown, if
-    /// any, dropped.
     fn onto_online_screen(&mut self, note: &str, rejoin: &str) -> Vec<Effect> {
         let mut effects = Vec::new();
         if self.config.is_some() || self.in_match() || self.state == State::Joining {
@@ -847,8 +738,7 @@ impl Flow {
         effects
     }
 
-    /// The host's fields made the room's choices again where the server has answered (a new
-    /// roster, or a refusal) with others than they hold: what the room plays is what shows.
+    /// Where the server answered with other choices than the host's fields hold: what plays shows.
     fn agree_room_menu(&mut self, choices: &RoomChoices, mark: (u64, String)) {
         if self.room_menu.is_some() && self.room_menu_mark.as_ref() == Some(&mark) {
             return;
@@ -878,14 +768,13 @@ impl Flow {
         self.online_menu.open(note, rejoin);
     }
 
-    /// Leaves the room and the server, for the Online screen.
     fn leave(&mut self) -> Vec<Effect> {
         let mut effects = vec![Effect::Session(SessionAsk::Leave)];
         effects.extend(self.onto_online_screen("", ""));
         effects
     }
 
-    /// From a server's match's results back to its room: the match dropped, the session on.
+    /// The match dropped, the session on.
     fn back_to_room(&mut self) -> Vec<Effect> {
         let mut effects = vec![Effect::Session(SessionAsk::BackToRoom)];
         effects.extend(self.back_to_menu());
@@ -945,7 +834,6 @@ impl Flow {
         }
     }
 
-    /// A field of the host's choices changed: the room asked to play them, where they changed.
     /// Only the match's own fields count (no seed, Play or Watch here).
     fn choose(&mut self, input: MenuInput) -> Vec<Effect> {
         use MenuInput::{Bonuses, Fast, Seats, Ship, Tier, Time};
@@ -969,9 +857,7 @@ impl Flow {
         vec![Effect::Session(SessionAsk::Choose(after))]
     }
 
-    /// Once a frame, at the frame's time in seconds, with how the match shown stands towards
-    /// its end (none out of a match): the out plate up as the seat goes out, the results as
-    /// the match is over.
+    /// Once a frame, `now` in seconds; `ending` is none out of a match.
     pub fn update(&mut self, now: f64, ending: Option<&Ending>) -> Vec<Effect> {
         self.now = now;
         let mut effects = Vec::new();
@@ -1023,7 +909,7 @@ impl Flow {
             effects.push(Effect::GrabCursor(false));
         }
         if self.screen.won_up() && !was_won && self.state == State::Playing {
-            // The win's plate has the pointer, the seat standing, while the match plays on.
+            // The win's plate has the pointer, the seat standing; the match plays on.
             effects.extend([Effect::HoldInput(true), Effect::GrabCursor(false)]);
         }
         if ending.over && matches!(self.state, State::Playing | State::Paused) {
@@ -1044,8 +930,7 @@ impl Flow {
         effects
     }
 
-    /// The match asked for is made (or failed to be): played from now on. A match made for
-    /// nothing (the flow has left for the menu) is stopped.
+    /// A match made for nothing (the flow has left for the menu) is stopped.
     pub fn made(&mut self, made: Result<(), String>) -> Vec<Effect> {
         if self.state == State::Joining {
             return self.joined(made);
@@ -1083,8 +968,7 @@ impl Flow {
         ]
     }
 
-    /// A server's match made (ADR 0120): played, nothing paused; one that could not be leaves
-    /// the room, saying why.
+    /// A server's match (ADR 0120); one that could not be made leaves the room, saying why.
     fn joined(&mut self, made: Result<(), String>) -> Vec<Effect> {
         if let Err(why) = made {
             let mut effects = self.leave();
@@ -1106,8 +990,7 @@ impl Flow {
         ]
     }
 
-    /// The match thread died (a panic in a tick, its report written): the match is dropped and
-    /// the menu says so. Nothing out of a match.
+    /// The match thread died on a panic, its report written: back to the menu, saying so.
     pub fn failed(&mut self, caught: &crate::crash::Caught) -> Vec<Effect> {
         if !self.in_match() && self.state != State::Joining {
             return Vec::new();
@@ -1133,7 +1016,6 @@ impl Flow {
         effects
     }
 
-    /// A press heard this frame: what it asks of the window.
     pub fn press(&mut self, press: Press) -> Vec<Effect> {
         match (self.state, press) {
             (State::Menu, Press::Menu(input)) => {
@@ -1375,7 +1257,6 @@ impl Flow {
         }
     }
 
-    /// The replays' list read again from the store.
     fn relist(&mut self) {
         self.replays = ReplaysMenu::list(
             &self.lang,
@@ -1386,8 +1267,7 @@ impl Flow {
         );
     }
 
-    /// Watches a replay, its match made from its choices and played from its log; from the
-    /// results, they stay up while it is made. One that no longer makes its match is not watched.
+    /// From the results, they stay up while it is made; none where it no longer makes its match.
     fn watch(&mut self, replay: Arc<ReplayFile>, from: WatchedFrom) -> Vec<Effect> {
         let mut file = (*replay).clone();
         // Over the ships read already, as a match played is (`Flow::here`).
@@ -1421,9 +1301,7 @@ impl Flow {
         effects
     }
 
-    /// Straight into a replay read from a file (`--replay FILE`), as if chosen on the list
-    /// (leaving it shows the list), standing still once made where `paused`. Why not, where
-    /// the file is no replay or no longer makes its match.
+    /// `--replay FILE`, as if chosen on the list (leaving it shows the list).
     pub fn watch_file(&mut self, bytes: &[u8], paused: bool) -> Result<Vec<Effect>, String> {
         let replay = ReplayFile::from_bytes(bytes, "").ok_or("not a replay this game reads")?;
         let effects = self.watch(Arc::new(replay), WatchedFrom::List);
@@ -1434,9 +1312,7 @@ impl Flow {
         Ok(effects)
     }
 
-    /// Plays choices: a blank seed drawn fresh, the session begun, the match asked for.
-    /// Straight into a match of a config made already, the local player at seat 0 (`--play`): no
-    /// choices kept for Again.
+    /// `--play`: seat 0, no choices kept for Again.
     pub fn play_config(&mut self, config: Arc<MatchConfig>) -> Vec<Effect> {
         if let Some(session) = &self.session {
             let mut tally = session.lock().unwrap_or_else(|e| e.into_inner());
@@ -1540,7 +1416,7 @@ impl Flow {
         }
     }
 
-    /// Saves the keys: no file written for the game's own where there was none.
+    /// No file written for the game's own keys where there was none.
     fn save_bindings(&self) {
         if self.bindings.is_default() && !self.bindings_path.exists() {
             return;
@@ -1553,19 +1429,18 @@ impl Flow {
         }
     }
 
-    /// A seed for a blank-seed match (xorshift64*): drawn here, where a clock may be read.
+    /// Xorshift64*, drawn here where a clock may be read, never in the sim.
     fn draw_seed(&mut self) -> u32 {
         let (seed, state) = self.seed_after();
         self.seeds = state;
         seed
     }
 
-    /// The seed the next blank-seed match will draw, not drawn yet: what is baked ahead for.
+    /// Not drawn yet: what is baked ahead for.
     fn next_seed(&self) -> u32 {
         self.seed_after().0
     }
 
-    /// The next seed and the drawer's state once it is drawn.
     fn seed_after(&self) -> (u32, u64) {
         let mut x = self.seeds;
         x ^= x >> 12;
@@ -1576,15 +1451,13 @@ impl Flow {
     }
 }
 
-/// The language the settings name, else the system's (`shell::language::chosen`): one on
-/// offer, else English.
+/// The settings', else the system's, else English.
 fn language_of(settings: &GameSettings, system: &str, data_root: &Path) -> Language {
     let code = shell::language::chosen("", &settings.language, system);
     Language::load(&code, data_root)
 }
 
-/// The system's language as a code (`fr-FR`), or "" where it says none: the user's locale
-/// on Windows, `LC_ALL`, `LC_MESSAGES` or `LANG` elsewhere.
+/// As a code (`fr-FR`), or "" where the system says none.
 pub fn system_language() -> String {
     #[cfg(windows)]
     {
@@ -1608,9 +1481,7 @@ pub fn system_language() -> String {
     }
 }
 
-/// The match choices make: their config under the rules, or a crowd's (ADR 0006) where they
-/// ask for more seats than any ship of her data takes — her match at her own most seats,
-/// then crowded.
+/// Past her own most seats, her match at those crowded (ADR 0006).
 pub fn config_of(
     rules: &Arc<MatchRules>,
     choices: &MatchChoices,
@@ -1645,7 +1516,6 @@ pub fn config_of(
     Ok(config)
 }
 
-/// The room's choices as the offline menu's fields stand, the time of day among them.
 fn room_choices_of(menu: &MainMenu) -> RoomChoices {
     RoomChoices {
         time: dusk::code(menu.time).to_string(),
@@ -1659,7 +1529,6 @@ mod tests {
     use shell::match_results::PRESS_GUARD;
     use shell::settings_menu::Setting;
 
-    /// A settings folder of a test's own, emptied.
     fn temp_folder(name: &str) -> PathBuf {
         let folder =
             std::env::temp_dir().join(format!("last_one_dry-flow-{name}-{}", std::process::id()));
@@ -1682,7 +1551,6 @@ mod tests {
         effects.iter().any(wanted)
     }
 
-    /// The config a press asked for, and its seat.
     fn started(effects: &[Effect]) -> (Arc<MatchConfig>, i32) {
         effects
             .iter()
@@ -1712,7 +1580,6 @@ mod tests {
         }
     }
 
-    /// The match whose sinking the effects ask to be baked ahead, if any.
     fn ahead(effects: &[Effect]) -> Option<Arc<MatchConfig>> {
         effects.iter().find_map(|effect| match effect {
             Effect::BakeAhead(config) => Some(Arc::clone(config)),
@@ -1720,8 +1587,7 @@ mod tests {
         })
     }
 
-    /// A ship the menu read to list her is the very one her matches are made of: the menu's
-    /// ship shown, the match argued and the match Play makes read no file again (ADR 0090).
+    /// ADR 0090.
     #[test]
     fn a_ship_the_menu_listed_is_the_one_her_matches_are_made_of() {
         let folder = temp_folder("fleet");
@@ -1754,9 +1620,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(folder);
     }
 
-    /// The sinking of the match Play would make is baked ahead once the menu's choices have
-    /// stood a while, and behind the results Play again's (ADR 0088): the match then made
-    /// shares its rule. What never touches her sinking bakes nothing anew.
+    /// ADR 0088: what never touches her sinking bakes nothing anew.
     #[test]
     fn the_sinking_of_the_match_play_makes_is_baked_ahead() {
         let folder = temp_folder("ahead");
@@ -1971,8 +1835,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The out plate's Skip to result (ADR 0108): the match stepped unseen, the plate staying
-    /// up for how far it has got; Keep watching goes back to its pace, and the results end it.
+    /// ADR 0108.
     #[test]
     fn the_out_plate_skips_to_the_result() {
         let folder = temp_folder("skip");
@@ -2018,9 +1881,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The win's plate (ADR 0107): up as the seat played wins, the seat held and the pointer
-    /// freed; Continue plays on, Esc brings it back, Results (or R) stops the match, and the
-    /// results come with the ending that says it stopped.
+    /// ADR 0107.
     #[test]
     fn the_win_plate_offers_continue_and_results() {
         let folder = temp_folder("won");
@@ -2161,7 +2022,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// `main`'s match of `--ship --seed --seats` is made here now, as `bots::config` made it.
+    /// `main`'s match of `--ship --seed --seats`.
     #[test]
     fn the_command_lines_match_is_the_one_bots_config_made() {
         let folder = temp_folder("argued");
@@ -2201,8 +2062,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// A bot match on the tug, asked for by the flow, made and stepped as the match thread
-    /// steps it to its end: its results made there, in `Seen`, and up on the flow.
+    /// Stepped as the match thread steps it: its results made there, in `Seen`.
     #[test]
     fn a_played_match_ends_in_its_results_through_the_match_thread() {
         let folder = temp_folder("played");
@@ -2276,7 +2136,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The ship a ShowShip among effects asks for.
     fn shown(effects: &[Effect]) -> Option<Arc<MatchConfig>> {
         effects.iter().find_map(|effect| match effect {
             Effect::ShowShip(config) => Some(Arc::clone(config)),
@@ -2328,8 +2187,7 @@ mod tests {
         } else {
             ship_named(&flow, "tug")
         };
-        // Stepped over on the way (picked, then another picked before she settles): never
-        // shown; the one stopped on shown once she has stood SHIP_SETTLES.
+        // Stepped over before she settles: never shown; the one stopped on, after SHIP_SETTLES.
         let passed = ship_named(&flow, "barque");
         assert!(shown(&flow.press(Press::Menu(MenuInput::Ship(passed)))).is_none());
         assert!(shown(&flow.update(0.1, None)).is_none());
@@ -2449,7 +2307,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The match and the recording a StartMatch among effects asks for.
     fn asked(effects: Vec<Effect>) -> (Arc<MatchConfig>, i32, Option<Recording>) {
         effects
             .into_iter()
@@ -2465,7 +2322,6 @@ mod tests {
             .expect("a match asked for")
     }
 
-    /// The replay a WatchReplay among effects asks for, and the match it is made on.
     fn watched(effects: &[Effect]) -> (Arc<MatchConfig>, Arc<ReplayFile>) {
         effects
             .iter()
@@ -2478,7 +2334,7 @@ mod tests {
             .expect("a replay asked for")
     }
 
-    /// A replay stepped to its end on this thread, as the match thread steps it.
+    /// Stepped on this thread as the match thread steps it.
     fn replayed(config: &Arc<MatchConfig>, replay: &ReplayFile) -> MatchLoop {
         let mut game = MatchLoop::replaying(config, replay);
         while !game.done() {
@@ -2489,8 +2345,7 @@ mod tests {
 
     use crate::match_loop::MatchLoop;
 
-    /// A match played on the tug to its end: recorded, offered on the results and watched again
-    /// from its log to the same end, tick for tick; then the menu's Replays: Watch, Esc, Delete, Back.
+    /// Watched again from its log to the same end, tick for tick.
     #[test]
     fn a_match_played_is_kept_and_its_replay_plays_it_again() {
         let folder = temp_folder("replayed");
@@ -2670,8 +2525,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// A watched match left a few hundred ticks in is kept as it stood, unfinished, and its
-    /// replay plays to where it was left, the same match.
     #[test]
     fn a_match_left_early_is_kept_and_replays_to_where_it_stood() {
         let folder = temp_folder("left");
@@ -2719,7 +2572,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The replays kept are the newest so many: the oldest pruned as one more is saved.
     #[test]
     fn the_replays_kept_are_the_newest_so_many() {
         let folder = temp_folder("kept");
@@ -2754,7 +2606,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// How a session stands, for the online flow's tests: in a room this player hosts.
+    /// In a room this player hosts.
     fn in_room(phase: Phase) -> SessionShown {
         use net::room_roster::Player;
         SessionShown {
@@ -2807,8 +2659,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The server typed on the Online screen is played on and kept for the next run; without
-    /// its online data the game says so there and dials nothing, offline as before.
     #[test]
     fn the_server_typed_is_kept_and_online_needs_its_data() {
         let folder = temp_folder("online-server");
@@ -2839,7 +2689,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// A room, its match begun and played without a pause, its results back to the room.
     #[test]
     fn an_online_match_goes_from_the_room_and_back_to_it() {
         let folder = temp_folder("online-room");
@@ -2905,8 +2754,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
-    /// The host changes the room's match on the offline menu's fields, each change asked of
-    /// the server; a refusal puts the fields back as the room plays; a guest has none.
     #[test]
     fn a_hosts_choices_are_asked_of_the_room_and_a_guest_only_reads_them() {
         let folder = temp_folder("online-choices");

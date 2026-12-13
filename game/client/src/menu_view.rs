@@ -1,14 +1,11 @@
-//! The ship behind the main menu (the Unity game's MainMenu.Update): seen from a camera
-//! drifting slowly about her quarter, framed in the room right of the menu's plate
-//! (`shell::main_menu::eye_over`).
+//! The ship behind the main menu, seen from a drifting camera (Unity's MainMenu.Update).
 
 use glam::{Mat4, Vec3};
 use shell::main_menu;
 use shoal_render::Camera;
 use sim::ship_layout::ShipLayout;
 
-/// The menu's camera over her, `ship` her body's matrix (her own space to the world), at a
-/// time in seconds (the drift's), for a vertical field of view (radians) and an aspect.
+/// `fov_y` in radians.
 pub fn camera(layout: &ShipLayout, ship: Mat4, seconds: f32, fov_y: f32, aspect: f32) -> Camera {
     let (middle, length) = main_menu::frame(layout);
     let at = ship.transform_point3(Vec3::new(middle.x as f32, middle.y as f32, middle.z as f32));
@@ -39,8 +36,6 @@ mod tests {
             .unwrap_or_else(|| panic!("{name} in the fleet"))
     }
 
-    /// Her middle seen right of the screen's middle (in the room right of the plate), whole
-    /// in view, from above the sea; the camera drifts with time.
     #[test]
     fn she_stands_right_of_the_plate_in_view() {
         for name in ["tug", "titanic"] {

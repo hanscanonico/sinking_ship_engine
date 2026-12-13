@@ -1,6 +1,4 @@
-//! Her indoor fittings left undrawn far from the eye (`drawing::far_cull`): binned into cells of
-//! CELL metres in her space, which the eye says are drawn each frame; her body and the open air's
-//! always drawn. Her rigging's lines are kept apart: one parted with her (`runs`) is gone.
+//! Her indoor fittings left undrawn far from the eye, binned in cells (`drawing::far_cull`).
 
 use drawing::far_cull::FarCull;
 use glam::{Mat4, Vec3};
@@ -8,17 +6,16 @@ use shoal_jobs::JobPool;
 use shoal_render::{DrawItem, Renderer, LAYER_INSIDE, LAYER_OPEN_AIR};
 use std::collections::BTreeMap;
 
-/// How big a cell of her rooms is, metres: well under FarCull's reach, so a cell goes whole.
+/// Metres: well under FarCull's reach, so a cell goes whole.
 pub const CELL: f32 = 12.0;
 
-/// Items placed by one job of a pool: some tens of microseconds' work.
+/// Some tens of microseconds' work.
 const PLACED_PER_JOB: usize = 4096;
 
-/// A cell's items, each one's middle along her, and the box round them.
+/// Items, each one's middle along her, and the box round them.
 type Cell = (Vec<DrawItem>, Vec<f32>, Vec3, Vec3);
 
-/// A bin or cell as drawn: its items, each one's middle along her (x), and how far along her
-/// they run, aft to fore. Her pieces are stretches along her: both ends on one, all are.
+/// Her pieces are stretches along her: both ends of `along` on one, all items are.
 struct Bin {
     along: (f32, f32),
     xs: Vec<f32>,
@@ -34,26 +31,23 @@ impl Bin {
     }
 }
 
-/// Her fittings in her own space, binned for culling.
+/// In her own space.
 pub struct FarFittings {
-    /// Always drawn: what stands in the open air, binned by her length (x) alone.
+    /// Always drawn: what stands in the open air, binned by x alone.
     kept: Vec<Bin>,
-    /// Each cell, held by `cull` in the same order.
+    /// Held by `cull` in the same order.
     cells: Vec<Bin>,
     cull: FarCull,
-    /// Her rigging's lines' pieces (`DrawItem::wire`), always drawn while whole: each with how
-    /// far along her (x) its whole line's two ends stand (`runs`).
+    /// Drawn while whole, with how far along her their whole line's ends stand (`runs`).
     lines: Vec<(f32, f32, DrawItem)>,
-    /// This frame's bins and cells drawn (by their index among the bins, then the cells), the
-    /// matrix each is placed by (or, one cut by her parting, where its items' own start in
-    /// `each`), and where each starts among the items placed; kept from frame to frame.
+    /// This frame's: index, matrix, or where a parted bin's own start in `each`; kept for reuse.
     shown: Vec<(usize, Mat4, Option<usize>)>,
     starts: Vec<usize>,
     each: Vec<Mat4>,
 }
 
 impl FarFittings {
-    /// Bins `items` (in her space); `sphere` gives a mesh's bounding sphere (centre, radius).
+    /// `sphere`: an item's bounding sphere (centre, radius).
     pub fn new(items: Vec<DrawItem>, sphere: impl Fn(&DrawItem) -> (Vec3, f32)) -> Self {
         let mut open: BTreeMap<i32, (Vec<DrawItem>, Vec<f32>)> = BTreeMap::new();
         let mut binned: BTreeMap<(i32, i32, i32), Cell> = BTreeMap::new();
@@ -98,8 +92,7 @@ impl FarFittings {
         }
     }
 
-    /// Bins her fittings with the renderer's mesh bounds; her lines, modelled along +X, kept
-    /// with their ends.
+    /// Her lines are modelled along +X.
     pub fn of(r: &Renderer, items: Vec<DrawItem>) -> Self {
         let (lines, items): (Vec<DrawItem>, Vec<DrawItem>) =
             items.into_iter().partition(|item| item.wire);
@@ -128,15 +121,12 @@ impl FarFittings {
         .with_lines(lines.collect())
     }
 
-    /// With her rigging's lines' pieces: each with how far along her its line's ends stand.
     pub fn with_lines(mut self, lines: Vec<(f32, f32, DrawItem)>) -> Self {
         self.lines = lines;
         self
     }
 
-    /// What is drawn from `eye` (world) with her at `ship`, placed in the world into `out`, each
-    /// item under `piece(x)`, the matrix of her piece at its `x` (a cell's under one, unless she
-    /// parts within it). With a pool, the items are placed on its threads (ADR 0044).
+    /// `eye` in the world; each item under `piece(x)`; placed on the pool if given (ADR 0044).
     pub fn drawn(
         &mut self,
         ship: Mat4,
@@ -146,8 +136,6 @@ impl FarFittings {
         pool: Option<&JobPool>,
     ) {
         self.cull.show(ship.inverse().transform_point3(eye), None);
-        // Each bin and cell drawn, with the matrix it is placed by, and where it starts among
-        // the items placed.
         self.shown.clear();
         self.starts.clear();
         self.each.clear();
@@ -177,7 +165,6 @@ impl FarFittings {
                 &cells[k].items
             }
         };
-        // The items at places `range` of those placed this frame.
         let placed = |range: std::ops::Range<usize>| {
             let first = starts.partition_point(|&start| start <= range.start) - 1;
             let skip = range.start - starts[first];
@@ -215,20 +202,18 @@ impl FarFittings {
         }
     }
 
-    /// Cells held, and how many are undrawn now.
+    /// Cells held, and how many are undrawn.
     #[cfg(any(test, feature = "dev"))]
     pub fn counts(&self) -> (usize, usize) {
         (self.cull.count(), self.cull.culled())
     }
 }
 
-/// How near a piece of a line begins where the one before it ends, metres, and how nearly the
-/// same way it runs (the cosine between them: a hanging line bends little from piece to piece).
+/// Metres between joined pieces; SAME_WAY a cosine: a hanging line bends little piece to piece.
 const JOINED: f32 = 0.1;
 const SAME_WAY: f32 = 0.95;
 
-/// How far along her (x, from and to) the whole line of each piece runs, from the pieces' ends
-/// (first, other) in her space: pieces joined end to beginning, running the same way, are one.
+/// Each piece's whole line's x span: pieces joined end to start, running the same way, are one.
 pub fn runs(ends: &[(Vec3, Vec3)]) -> Vec<(f32, f32)> {
     let mut line: Vec<usize> = (0..ends.len()).collect();
     let of = |line: &[usize], mut at: usize| {
@@ -312,8 +297,7 @@ mod tests {
 
     #[test]
     fn a_cell_cut_by_her_parting_has_its_fittings_on_either_piece() {
-        // A room's cell (0 to 12 m) and the open air's bin over it, cut at x 7.5: enough items
-        // for the pool to place them in jobs, a job's first in the midst of a cell.
+        // Cut at x 7.5, with enough items that a pool job starts in the midst of a cell.
         let xs: Vec<f32> = (0..6000).map(|k| k as f32 * 0.002).collect();
         let inside = xs.iter().map(|&x| item(x, LAYER_INSIDE));
         let open = xs.iter().map(|&x| item(x, LAYER_OPEN_AIR));
@@ -395,8 +379,7 @@ mod tests {
         assert_eq!(out[0].transform.w_axis.x, 0.0, "placed by her: 200 - 200");
     }
 
-    /// A ship's worth of fittings: rooms along 270 m of her on six decks, and what stands in
-    /// the open air, `n` items in all.
+    /// Rooms along 270 m of her on six decks, and the open air's.
     fn her_fittings(n: usize) -> FarFittings {
         let mut seed = 5u64;
         let mut rnd = move || {
@@ -429,7 +412,6 @@ mod tests {
         far(items)
     }
 
-    /// The pieces she has parted into, by her x.
     fn parted(x: f32) -> Mat4 {
         Mat4::from_rotation_z(x * 1e-3) * Mat4::from_translation(Vec3::Y * x.signum())
     }
@@ -465,8 +447,7 @@ mod tests {
         }
     }
 
-    /// Her fittings placed for a frame, on one thread and on a pool: run with `cargo test
-    /// --release -p last_one_dry -- --ignored her_fittings_placed_are_timed --nocapture`.
+    /// Run with `--release -- --ignored her_fittings_placed_are_timed --nocapture`.
     #[test]
     #[ignore = "a benchmark"]
     fn her_fittings_placed_are_timed() {

@@ -1,6 +1,4 @@
-//! Last One Dry: the game, drawn by Shoal. The flags are `args.rs`'s (`--help`); `PROFILE=1`
-//! logs the frame's parts once a second. A build without `dev` (the one shipped, ADR 0058) has
-//! no console, no playtests, no shots and no sun keys. The window's part is `play.rs`'s.
+//! Last One Dry, drawn by Shoal; the shipped build has no `dev` (ADR 0058).
 
 mod afloat;
 mod applied;
@@ -64,10 +62,10 @@ use shoal_render::Lighting;
 use sim::match_config::MatchConfig;
 use std::sync::Arc;
 
-/// When the process started (`main`'s first line): the cold load is timed from it.
+/// The cold load is timed from it.
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
-/// `assets/<rel>`: beside a shipped game's executable, else this checkout's (`shoal_paths`).
+/// Beside a shipped game's executable, else this checkout's.
 pub fn asset_path(rel: &str) -> std::path::PathBuf {
     shoal_paths::find(
         std::path::Path::new("assets").join(rel),
@@ -77,8 +75,7 @@ pub fn asset_path(rel: &str) -> std::path::PathBuf {
     )
 }
 
-/// Everything the game reads from the asset cache, baked first where it is missing or stale
-/// (`--bake`): no window, no GPU. A release is packed with its cache made this way.
+/// `--bake`, no window: a release is packed with its cache made this way.
 fn bake() {
     let t = std::time::Instant::now();
     kit::ModelKit::load(&kit::models_dir())
@@ -98,9 +95,7 @@ fn bake() {
     );
 }
 
-/// The match the command line asks for (`--ship`, `--seed`, `--seats`) under the data's match
-/// rules, as the menu makes one; eight seats unless told, or as many as a smaller ship takes.
-/// Over the ships a flow has read where there is one, so she is not read again.
+/// Over the flow's ships where there is one, so she is not read again.
 fn config_argued(args: &args::Args, flow: Option<&flow::Flow>) -> Arc<MatchConfig> {
     let ship = args.ship.as_deref().unwrap_or("titanic");
     let seed = args.seed.unwrap_or(1701);
@@ -131,8 +126,7 @@ fn config_argued(args: &args::Args, flow: Option<&flow::Flow>) -> Arc<MatchConfi
     config_of(seats)
 }
 
-/// The game's flow, made before the window is, and what the run starts with (`Start::first`):
-/// straight into a replay or the match argued, or the menu over the ship it offers.
+/// Made before the window is.
 fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -172,7 +166,6 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     flow
 }
 
-/// The command line read, or the run ended with what is wrong and the usage.
 fn args_read() -> args::Args {
     let given: Vec<String> = std::env::args().skip(1).collect();
     log::info!("arguments: {given:?}");
@@ -190,7 +183,6 @@ fn args_read() -> args::Args {
     args
 }
 
-/// The match played by a script or a bot in the seat, if the command line asks for one.
 #[cfg(feature = "dev")]
 fn playtest_argued(args: &args::Args) -> Option<playtest::Playtest> {
     args.playtest().then(|| {
@@ -210,7 +202,6 @@ fn playtest_argued(args: &args::Args) -> Option<playtest::Playtest> {
     })
 }
 
-/// The game, as `main` runs it.
 pub fn run() {
     STARTED.get_or_init(std::time::Instant::now);
     let player_folder = flow::settings_folder();
@@ -239,8 +230,7 @@ pub fn run() {
     // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
     let sun = args.sun.unwrap_or(20.0);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    // The bots think on half the threads, at the frame's own priority (ADR 0044): on all but two,
-    // a tick mid-frame held the frame's jobs back; below it, their ticks' p99 went from 13 to 32 ms.
+    // Half the threads at the frame's priority: more held frames back, lower slowed ticks (ADR 0044).
     let bots = (threads / 2).max(1);
     let pool = Arc::new(JobPool::with_priority(bots, Priority::Normal));
     // Readied while the window and its renderer are made: half a second no match waits for.
@@ -268,9 +258,7 @@ pub fn run() {
         }),
         first: Vec::new(),
     };
-    // The flow before the window, so the first ship shown is known and prepared while the
-    // window and its renderer are made (her drawing's CPU half asks for neither); a shot has
-    // no flow, and dresses the ship argued itself.
+    // The flow first, so the first ship is prepared while the window is made; a shot has none.
     let made = std::time::Instant::now();
     let shot = cfg!(feature = "dev") && args.shot.is_some();
     let flow = (!shot).then(|| flow_begun(&args, &mut start));
@@ -334,8 +322,7 @@ pub fn run() {
     if let Some(path) = &args.shot {
         return shot::shoot(play, &args, path);
     }
-    // The window as the settings have it from the start, the wordmark on it while the renderer
-    // is made (ADR 0091); a scripted run's stays a window, as `ApplySettings` leaves it.
+    // As the settings have it from the start, the wordmark on it meanwhile (ADR 0091).
     let (fullscreen, splash) = play.flow.as_ref().map_or((false, None), |flow| {
         let windowed = flow.settings().window == shell::game_settings::Window::Windowed;
         let fullscreen = !windowed && !play.start.scripted;
@@ -349,9 +336,7 @@ pub fn run() {
             max_frames: args.frames,
             gpu: dev::gpu_options(),
             renderer: dev::renderer_config(),
-            // One pool for the frame: the renderer's, her fittings', the figures' poses (ADR
-            // 0044, 0063), on the threads the bots' (`play.pool`) leaves: of a thread a core
-            // beside theirs, one now and then held a frame's job a time slice (ADR 0086).
+            // On the threads the bots leave: sharing a core held frame jobs back (ADR 0044, 0086).
             jobs: Some(Arc::new(JobPool::new((threads - bots).max(1)))),
             fullscreen,
             splash,
@@ -365,8 +350,7 @@ pub fn run() {
     .unwrap_or_else(|e| crash::fatal(&e.to_string()));
     let (med, p99, max) = times.summary();
     println!("frames: median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms");
-    // The match's frames alone: from a second after it was made, its load and first frames
-    // (her pieces' bodies uploaded, the shadows' first fill) left out.
+    // From a second after the match was made: its load and first frames left out.
     let made = made_on.load(std::sync::atomic::Ordering::Relaxed) as usize;
     if made > 0 {
         let playing = times.since(made + 60);
@@ -379,8 +363,6 @@ pub fn run() {
         if std::env::var_os("SHOAL_PROFILE")
             .is_some_and(|v| v.to_string_lossy().split(',').any(|w| w.trim() == "passes"))
         {
-            // One frame in 60 is recorded a pass at a time, on one thread: more than one in a
-            // hundred frames is slow by that alone (ADR 0044).
             println!(
                 "  (SHOAL_PROFILE=passes records every 60th frame's passes one by one: the p99 is \
                  theirs; time the frames without it)"

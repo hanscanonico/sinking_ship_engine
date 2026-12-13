@@ -1,6 +1,4 @@
-//! The day let into her rooms through their openings, and their light bounced round them
-//! (ADR 0045, `drawing::room_daylight`): each frame the rooms nearest the eye and their openings
-//! are set in the world on their piece of her (`Renderer::set_rooms`). A pane is one opening.
+//! Daylight let into the rooms nearest the eye and bounced round them (ADR 0045).
 
 use drawing::fittings::Pane;
 use drawing::room_daylight::RoomDaylight;
@@ -21,13 +19,11 @@ impl Daylight {
         }
     }
 
-    /// How many rooms and openings she has.
     pub fn count(&self) -> (usize, usize) {
         (self.rooms.boxes().len(), self.rooms.openings().len())
     }
 
-    /// This frame's rooms and openings, `ship` her matrix as drawn, `piece` the matrix of the
-    /// piece of her at a length along her.
+    /// `piece`: the matrix of the piece of her at a length along her.
     pub fn lights(
         &self,
         pose: &ShipPose,
@@ -68,7 +64,6 @@ impl Daylight {
     }
 }
 
-/// None: no rooms lit (no match shown).
 pub fn none(r: &mut Renderer) {
     r.set_rooms(&[], &[]);
 }

@@ -1,6 +1,4 @@
-//! Her lit panes (C3's LitPanes): one group to a cell, drawn while the pose has its cell lit and
-//! hidden once water reaches its lowest pane, each pane on the piece of her it stands on; three
-//! materials, one to a power (ADR 0042). Also her panes' broken looks (`BrokenGlass`).
+//! Her lit panes (C3's LitPanes), a group to a cell, a material to a power (ADR 0042).
 
 use crate::fitted::Gathered;
 use drawing::broken_glass::BrokenGlass;
@@ -12,11 +10,10 @@ use sim::sinking::ship_power::Power;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-/// A change of a glow, in nits, too small to write the panes' materials again for.
+/// Nits: a glow change too small to write the panes' materials again for.
 pub const SETTLED: f32 = 0.05;
 
-/// One cell's lit panes: their items in her ship space, each with its middle along her (x), the
-/// cell, the lowest pane's place, and how far along her the items' middles run (from, to).
+/// Items in her ship space, each with its middle's x; `along` how far those middles run.
 struct Group {
     items: Vec<(f32, DrawItem)>,
     cell: i32,
@@ -40,7 +37,7 @@ impl Group {
     }
 }
 
-/// A pane's broken look: its items in her ship space, and the lowest of them's place.
+/// In her ship space.
 struct Broken {
     items: Vec<DrawItem>,
     lowest: Vec3,
@@ -48,18 +45,16 @@ struct Broken {
 
 pub struct LitPanesView {
     groups: Vec<Group>,
-    /// Her panes' broken looks by their openings' names, and which the pose last drawn broke.
+    /// By their openings' names.
     broken: BTreeMap<String, Broken>,
     glass: RefCell<BrokenGlass>,
     /// Her generator's, her emergency's and the day's alone, in `Power`'s order backwards.
     materials: [MaterialHandle; 3],
     base: MaterialDesc,
-    /// The glows last written, in the materials' order; none before the first.
     written: Option<[Vec3; 3]>,
 }
 
-/// The lowest point of what a gathering places (its instances' places, its baked corners), in
-/// her ship space; and of what it set down apart in turn.
+/// In her ship space: instances, baked corners, and what it set down apart in turn.
 fn lowest(gathered: &Gathered) -> Option<Vec3> {
     let placed = gathered
         .instances
@@ -77,8 +72,7 @@ fn lowest(gathered: &Gathered) -> Option<Vec3> {
 }
 
 impl LitPanesView {
-    /// Her lit panes from what her fittings set down apart (`fitted::Fitted::aparts`, uploaded)
-    /// and what gathered them, drawn in `lamplit` (the kit's Finish::Lamplit) made three ways.
+    /// `aparts` from `fitted::Fitted::aparts`; `lamplit` the kit's Finish::Lamplit.
     pub fn new(
         r: &mut Renderer,
         aparts: &BTreeMap<String, Vec<DrawItem>>,
@@ -139,8 +133,7 @@ impl LitPanesView {
         self.groups.len()
     }
 
-    /// Lights the panes' materials for a sun so high (degrees) and her mains at `mains` of their
-    /// light (1 but at the end of a night's sinking), when their glow has changed.
+    /// `mains`: 1 but at the end of a night's sinking.
     pub fn light(&mut self, r: &mut Renderer, sun_degrees: f32, mains: f32) {
         let day = drawing::window_daylight::nits(sun_degrees);
         let glow = lit_panes::glow(day) * mains.clamp(0.0, 1.0);
@@ -167,10 +160,8 @@ impl LitPanesView {
         }
     }
 
-    /// Her lit panes drawn under a pose, each on the piece of her it stands on (`piece`, by x
-    /// along her), in its group's power's glow; none flooded, and none glowing nothing.
+    /// None flooded, and none glowing nothing.
     pub fn drawn(&self, pose: &ShipPose, piece: impl Fn(f32) -> Mat4, items: &mut Vec<DrawItem>) {
-        // Her panes given way, broken, on the piece of her each stands on.
         let mut glass = self.glass.borrow_mut();
         glass.show(pose);
         for (name, broken) in &self.broken {
@@ -216,7 +207,7 @@ mod tests {
     use super::*;
     use shoal_render::MeshHandle;
 
-    /// Her panes with no lit room behind them, one porthole that can break at x 4 by name.
+    /// No lit room behind; one porthole that can break, at x 4.
     fn view() -> LitPanesView {
         let item = DrawItem::new(
             MeshHandle::placeholder(3),

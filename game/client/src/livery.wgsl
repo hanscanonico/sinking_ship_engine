@@ -1,58 +1,50 @@
-// Her livery over her shell's plated paint (ADR 0038, 0066): the renderer's material extension,
-// on plating's paint in metres: bands, ports, her name and draft marks, rust, salt and grime,
-// each edge filtered by the pixel's footprint. `mat_ext` is her block (livery.rs's `block`).
+// Her livery over her plated paint, in metres (ADR 0038, 0066); `mat_ext` is livery.rs's `block`.
 
 #import common
 #import material
 #import plated
 
-// A port's brass and its glass (linear), and how rough each is.
+// Linear colours.
 const PORT_BRASS: vec3<f32> = vec3<f32>(0.71, 0.34, 0.064);
 const PORT_GLASS: vec3<f32> = vec3<f32>(0.012, 0.016, 0.02);
 const PORT_BRASS_ROUGH: f32 = 0.3;
 const PORT_GLASS_ROUGH: f32 = 0.05;
-// How many of her ports have a lit room behind them, when her lamps are lit.
 const PORT_LIT_SHARE: f32 = 0.7;
-// How many runs of ports a livery holds, where in it they start, and how many times its count a
-// run's side is packed over it (livery.rs's ROWS, RUNS_AT, RUN_SIDE).
+// livery.rs's ROWS, RUNS_AT, RUN_SIDE.
 const LIVERY_RUNS: u32 = 40u;
 const LIVERY_RUNS_AT: u32 = 16u;
 const RUN_SIDE: f32 = 4096.0;
-// A run the kit dresses near is faded in as a pixel grows from so many metres to so many.
+// A run the kit dresses near fades in as a pixel grows across these metres.
 const PORT_FAR_FROM: f32 = 0.04;
 const PORT_FAR_TO: f32 = 0.08;
-// Rust under a port: how strong, and how long its run (metres, times her age and a share).
+// Run in metres, times her age and a share.
 const PORT_RUST: f32 = 0.55;
 const PORT_RUST_RUN: f32 = 1.3;
-// Rust under her hawse: how strong, how wide (in its radius), how long a run.
+// Width in the hawse's radius.
 const HAWSE_RUST: f32 = 0.8;
 const HAWSE_RUST_WIDE: f32 = 0.7;
 const HAWSE_RUST_RUN: f32 = 2.5;
-// Rust under a scupper: how strong, how wide a streak, how long a run.
 const SCUPPER_RUST: f32 = 0.6;
 const SCUPPER_WIDE: f32 = 0.07;
 const SCUPPER_RUN: f32 = 1.6;
-// Salt dried in blotches on her topsides, whitening dark paint: how much, and its colour.
 const SALT: f32 = 0.22;
 const SALT_TINT: vec3<f32> = vec3<f32>(0.33, 0.33, 0.31);
-// The share of her topsides salt blotches cover, on average: what they settle to far off.
+// Mean cover of the salt blotches: what they settle to far off.
 const SALT_MEAN: f32 = 0.3;
-// Grime toward her waterline: how much, and how far either side of her boot line it reaches.
+// Metres either side of her boot line.
 const WATERLINE_GRIME: f32 = 0.35;
 const WATERLINE_REACH: f32 = 1.4;
-// Each plate its own tone, more so as she ages.
 const PLATE_TONE: f32 = 0.12;
-// Where a letter's smoothed cells are cut: a little under half, so diagonals hold together.
+// A little under half, so diagonals hold together.
 const LETTER_EDGE: f32 = 0.45;
-// The port of registry's line: its height, and its foot under the name's, in the name's height.
+// In the name's height.
 const PORT_LINE: f32 = 0.6;
 const PORT_LINE_UNDER: f32 = 1.1;
-// Draft marks: a foot apart, six inches high.
+// A foot apart, six inches high.
 const DRAFT_FOOT: f32 = 0.3048;
 const DRAFT_HIGH: f32 = 0.1524;
 
-// The block font (livery.rs's GLYPHS): a space, then A–Z and 0–9, each its first four rows
-// and its last three, five bits a row, the leftmost column lowest.
+// livery.rs's GLYPHS: first four rows, then last three, five bits a row, left column lowest.
 const LIVERY_GLYPHS = array<vec2<u32>, 37>(
     vec2<u32>(0x0u, 0x0u),
     vec2<u32>(0xfc62eu, 0x4631u),
@@ -93,13 +85,13 @@ const LIVERY_GLYPHS = array<vec2<u32>, 37>(
     vec2<u32>(0xf462eu, 0x1910u),
 );
 
-// The Roman numerals' units, 1 to 9, as codes six bits apart (I 9, V 22, X 24), and how many.
+// Roman units 1 to 9 as codes six bits apart (I 9, V 22, X 24).
 const ROMAN_UNITS = array<u32, 10>(
     0u, 9u, 585u, 37449u, 1417u, 22u, 598u, 37462u, 2396758u, 1545u,
 );
 const ROMAN_LENGTHS = array<u32, 10>(0u, 1u, 2u, 3u, 2u, 1u, 2u, 3u, 4u, 2u);
 
-// Whether a cell of a glyph is inked: column 0..4 from the left, row 0..6 from the top.
+// Column 0..4 from the left, row 0..6 from the top.
 fn glyph_cell(code: u32, column: i32, row: i32) -> f32 {
     if (code == 0u || code > 36u || column < 0 || column > 4 || row < 0 || row > 6) {
         return 0.0;
@@ -110,13 +102,12 @@ fn glyph_cell(code: u32, column: i32, row: i32) -> f32 {
     return f32((bits >> at) & 1u);
 }
 
-// The code of a line's character `i` (four to a word, six bits each).
+// Four characters to a word, six bits each.
 fn letter_code(words: vec4<u32>, i: u32) -> u32 {
     return (words[i / 4u] >> (6u * (i % 4u))) & 63u;
 }
 
-// Whether a cell of a line of letters is inked: x cells along it from its start (six to a
-// character), y cells down from its capitals' top.
+// Six cells to a character; y down from the capitals' top.
 fn line_cell(words: vec4<u32>, count: u32, x: i32, y: i32) -> f32 {
     if (x < 0 || y < 0 || y > 6) {
         return 0.0;
@@ -128,9 +119,7 @@ fn line_cell(words: vec4<u32>, count: u32, x: i32, y: i32) -> f32 {
     return glyph_cell(letter_code(words, letter), x - i32(letter) * 6, y);
 }
 
-// How much of a pixel a line of letters inks: `along` metres from its start, `up` over its foot,
-// capitals `high` tall; its cells smoothed and cut a little under half (round strokes, whole
-// diagonals), fading to the smoothed cells' share as a pixel outgrows a cell.
+// Cells smoothed and cut under half, fading to their mean as a pixel outgrows a cell.
 fn lettered(words: vec4<u32>, count: u32, along: f32, up: f32, high: f32, foot: f32) -> f32 {
     let cell = high / 7.0;
     let wide = (f32(count) * 6.0 - 1.0) * cell;
@@ -151,16 +140,13 @@ fn lettered(words: vec4<u32>, count: u32, along: f32, up: f32, high: f32, foot: 
     return mix(sharp, ink * 0.8, smoothstep(0.5 * cell, 2.0 * cell, foot));
 }
 
-// A line of letters from the uniform: words, its middle along u, the foot of its capitals,
-// their height, how many; `hand` the way it reads along u.
 fn lettered_at(p: vec2<f32>, foot: f32, hand: f32, words: vec4<f32>, at: f32, low: f32, high: f32, count: f32) -> f32 {
     let wide = (count * 6.0 - 1.0) * high / 7.0;
     let along = hand * (p.x - at) + 0.5 * wide;
     return lettered(vec4<u32>(words), u32(count), along, p.y - low, high, foot);
 }
 
-// A character's code put into a line's words at `i`. Each word is chosen by a select, not
-// written at a computed index: D3D's FXC cannot write a vector at one inside a loop.
+// Words chosen by select: D3D's FXC cannot write a vector at a computed index inside a loop.
 fn with_code(words: vec4<u32>, i: u32, code: u32) -> vec4<u32> {
     let bits = code << (6u * (i % 4u));
     let word = i / 4u;
@@ -172,8 +158,7 @@ fn with_code(words: vec4<u32>, i: u32, code: u32) -> vec4<u32> {
     );
 }
 
-// The draft mark a column at `u` shows at a fragment: the Roman numeral of each foot over her
-// keel, centred on the column, its foot on the foot's line, up to `top`.
+// The Roman numeral of each foot over her keel, centred on the column at `u`, up to `top`.
 fn draft_mark(p: vec2<f32>, foot: f32, hand: f32, u: f32, keel: f32, top: f32) -> f32 {
     let over = p.y - keel;
     if (p.y > top || over < DRAFT_FOOT - 0.05) {
@@ -200,8 +185,6 @@ fn draft_mark(p: vec2<f32>, foot: f32, hand: f32, u: f32, keel: f32, top: f32) -
     return lettered(words, count, along, up, DRAFT_HIGH, foot);
 }
 
-// Streaks a hand wide run down under a point: `du` across from its middle, `below` how far
-// under its foot, `wide` how wide, `run` how long it runs on.
 fn livery_streak(du: f32, below: f32, wide: f32, run: f32, fwu: f32) -> f32 {
     if (below <= 0.0 || run <= 0.0) {
         return 0.0;
@@ -209,15 +192,12 @@ fn livery_streak(du: f32, below: f32, wide: f32, run: f32, fwu: f32) -> f32 {
     return plate_line(du, wide, fwu) * smoothstep(0.0, 0.04, below) * exp(-below / run);
 }
 
-// The livery over the plate at `p` (metres on the paint), `fw` metres a pixel along u and v,
-// `hand` the way u runs as seen from outside (the tangent's handedness), `upright` how upright
-// the face is, `own` the plate's own random share.
+// `fw` metres a pixel; `hand` the tangent's handedness seen from outside; `own` the plate's share.
 fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o: ptr<function, Plated>) {
     let foot = max(max(fw.x, fw.y), 1e-5);
     let age = mat_ext[1].z;
     let side = select(-1.0, 1.0, hand >= 0.0);
 
-    // Bands of paint, a later one over an earlier, their edges a pixel soft.
     var tint = mat.base_color.rgb;
     for (var k = 0u; k < 3u; k = k + 1u) {
         let range = select(mat_ext[0].zw, mat_ext[0].xy, k == 0u);
@@ -228,8 +208,6 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
         }
     }
 
-    // Each plate its own tone, and salt dried in blotches on her topsides: soft-edged, and
-    // settling to their mean as a pixel grows toward a blotch's cell.
     (*o).tone *= 1.0 + age * PLATE_TONE * (own - 0.5);
     let blotch = mix(
         smoothstep(0.5, 0.85, plate_noise(p * vec2<f32>(0.35, 0.9) + vec2<f32>(71.0, 13.0))),
@@ -239,11 +217,9 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
     let salt = clamp(age * SALT * blotch * smoothstep(0.3, 3.0, p.y) * upright, 0.0, 1.0);
     tint = mix(tint, SALT_TINT, salt);
     (*o).rough += 0.15 * salt;
-    // Grime either side of her boot line.
     let tide = 1.0 - smoothstep(0.0, WATERLINE_REACH, abs(p.y));
     (*o).grime += age * WATERLINE_GRIME * tide * (0.5 + 0.5 * plate_noise(p * vec2<f32>(0.6, 3.0)));
 
-    // Her name, her port and her draft marks.
     let lettering = mat_ext[14].rgb;
     var ink = lettered_at(p, foot, side, mat_ext[8], mat_ext[11].x, mat_ext[11].y, mat_ext[11].z, mat_ext[11].w);
     ink = max(ink, lettered_at(p, foot, side, mat_ext[9], mat_ext[12].x, mat_ext[12].y, mat_ext[12].z, mat_ext[12].w));
@@ -258,7 +234,6 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
         tint = mix(tint, mat_ext[15].rgb, mark);
     }
 
-    // Rust: under her ports, her hawse and her scuppers.
     var rust = 0.0;
     let hawse_r = mat_ext[15].w;
     if (hawse_r > 0.0) {
@@ -276,7 +251,6 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
         rust = max(rust, SCUPPER_RUST * min(age, 1.0) * livery_streak(p.x - mid, scup.x - p.y, SCUPPER_WIDE, run, fw.x));
     }
 
-    // Her ports.
     let r = mat_ext[2].w;
     let rim = mat_ext[3].w;
     var brass = 0.0;
@@ -287,8 +261,7 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
         let far = smoothstep(0.35 * r, 1.5 * r, foot);
         let reach = PORT_RUST_RUN * (age + 0.2) * 3.0;
         let face_side = select(2.0, 1.0, hand >= 0.0);
-        // Its runs in order up `v`: none past the first empty one, nor past the first standing
-        // wholly over the fragment and the rust its ports run down.
+        // Runs in order up `v`: stop at the first empty one or wholly over us and our rust.
         for (var k = 0u; k < LIVERY_RUNS; k = k + 1u) {
             let ports = mat_ext[LIVERY_RUNS_AT + k];
             let pitch = abs(ports.z);
@@ -301,7 +274,7 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
             if (dv > r + 2.0 * fw.y || (run_side != 0.0 && run_side != face_side)) {
                 continue;
             }
-            // The nearest of its ports, each exactly where a model of her data's stands.
+            // Each port exactly where a model of her data's stands.
             let i = clamp(round((p.x - ports.y) / pitch), 0.0, count - 1.0);
             let mid = ports.y + i * pitch;
             let du = p.x - mid;
@@ -321,8 +294,7 @@ fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own:
             glass = max(glass, pane);
             let on = select(0.0, 1.0, plate_rand(id) < PORT_LIT_SHARE);
             lit = max(lit, pane * mix(on, PORT_LIT_SHARE, far));
-            // Rust run down from its foot, each its own length; none under a row drawn far only
-            // while its models stand near, nor on a new ship's.
+            // `shown` keeps rust off a row drawn far only while its models stand near.
             let run = PORT_RUST_RUN * age * (0.2 + 0.8 * plate_rand(id + vec2<i32>(3, 5)));
             let strength = PORT_RUST * min(age, 1.0) * (0.3 + 0.7 * plate_rand(id + vec2<i32>(9, 1)));
             let wander = (plate_rand(id + vec2<i32>(4, 4)) - 0.5) * 0.4 * r;

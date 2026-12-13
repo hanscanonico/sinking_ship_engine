@@ -1,21 +1,18 @@
-//! What the game says as it runs (ADR 0058): the `log` macros, into this run's file in the
-//! settings folder's `logs/` (the newest [`KEPT`] runs' kept), and on stderr in a dev build.
-//! The engine's dependencies (wgpu, naga, winit) speak only from `warn`.
+//! The `log` macros into this run's file in the settings' `logs/`, and stderr in dev (ADR 0058).
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Instant;
 
-/// The runs whose logs are kept, this one's among them.
+/// Runs whose logs are kept, this one's among them.
 pub const KEPT: usize = 5;
-/// The folder the logs are kept in, in the settings folder.
 pub const FOLDER: &str = "logs";
-/// How a log's name starts and ends: `last_one_dry-2026-12-09_14-05-03-1234.log`.
+/// As in `last_one_dry-2026-12-09_14-05-03-1234.log`.
 const PREFIX: &str = "last_one_dry-";
 const SUFFIX: &str = ".log";
 
-/// The crates whose `info` is the game's own story.
+/// Crates whose `info` is logged; the rest (wgpu, naga, winit) only from `warn`.
 const OURS: [&str; 7] = [
     "last_one_dry",
     "shell",
@@ -72,7 +69,6 @@ impl log::Log for FileLog {
     fn flush(&self) {}
 }
 
-/// A log's name for a run started at this local time, by this process.
 fn name_of(at: shell::replays::Stamp, pid: u32) -> String {
     format!(
         "{PREFIX}{:04}-{:02}-{:02}_{:02}-{:02}-{:02}-{pid}{SUFFIX}",
@@ -80,7 +76,7 @@ fn name_of(at: shell::replays::Stamp, pid: u32) -> String {
     )
 }
 
-/// The logs in a folder past the newest `keep`, deleted (their names sort by when).
+/// Logs past the newest `keep` deleted (their names sort by when).
 pub fn prune(folder: &Path, keep: usize) {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return;
@@ -100,8 +96,7 @@ pub fn prune(folder: &Path, keep: usize) {
     }
 }
 
-/// Starts the log: a new file in `settings/logs` (none where it cannot be made: the log goes
-/// on, to stderr alone), stderr too where `echo`. Returns the file's path.
+/// Where the file cannot be made, the log goes on to stderr alone.
 pub fn start(settings: &Path, echo: bool) -> Option<PathBuf> {
     let folder = settings.join(FOLDER);
     let file = std::fs::create_dir_all(&folder).ok().and_then(|()| {

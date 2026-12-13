@@ -1,6 +1,4 @@
-//! What her passes draw of the dressed Titanic, counted on wgpu's noop backend from a few eyes,
-//! with levels of detail and without (ADR 0051; `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS` and
-//! `SHOAL_LOD_CULL_TEXELS` as in the game). A measure, not a check:
+//! The dressed Titanic's draws counted on wgpu's noop backend, with LOD and without (ADR 0051).
 //! ```sh
 //! cargo test --release -p last_one_dry lod_counts -- --ignored --nocapture
 //! ```
@@ -14,8 +12,7 @@ use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry, RendererCo
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 
-/// A renderer on the noop backend, `width` by `height`, with the device the game asks for and
-/// her livery its material extension.
+/// With the device the game asks for and her livery as its material extension.
 pub(crate) fn noop_renderer(width: u32, height: u32) -> Renderer {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
@@ -50,8 +47,7 @@ pub(crate) fn noop_renderer(width: u32, height: u32) -> Renderer {
     Renderer::with_config(ctx, width, height, shoal_render::pool_per_core(), &config)
 }
 
-/// Her items as the game draws them at rest, dressed into `r`: her body's, and her fittings (far
-/// off culled per eye) with those on hinges.
+/// Her items as the game draws them at rest.
 struct Dressed {
     body: Vec<DrawItem>,
     fittings: far::FarFittings,
@@ -79,7 +75,7 @@ fn dress(r: &mut Renderer, config: &MatchConfig) -> Dressed {
 }
 
 impl Dressed {
-    /// What is drawn from `eye`, as `Play::scene` lays it out at rest.
+    /// As `Play::scene` lays it out at rest.
     fn items(&mut self, eye: Vec3) -> Vec<DrawItem> {
         let ship = self.ship;
         let mut items: Vec<DrawItem> = self
@@ -99,8 +95,7 @@ impl Dressed {
     }
 }
 
-/// On the platform named like `named`, a fifth of the way from her stern, at eye height, looking
-/// to her bow and a little down: as a seat on deck sees her.
+/// As a seat on deck sees her, a fifth of the way from her stern, looking to her bow.
 fn deck_camera(layout: &ShipLayout, named: &str, ship: Mat4) -> Camera {
     let deck = layout
         .platforms
@@ -135,12 +130,10 @@ fn total(s: &FrameStats) -> (u64, u64) {
     (t, v)
 }
 
-/// A mesh's levels as `Renderer::mesh_levels` gives them: triangles, corners, error.
+/// Triangles, corners, error.
 type Levels = Vec<(u32, u32, f32)>;
 
-/// The meshes `items` draw, by the triangles all their instances take at LOD0: the heaviest with
-/// their two chains (triangles, corners, error in mm), and what the whole comes to at each level
-/// of each chain (as a share of LOD0's triangles and corners).
+/// Heaviest first, by the triangles all their instances take at LOD0.
 fn meshes_by_weight(r: &Renderer, items: &[DrawItem]) {
     let mut count: std::collections::BTreeMap<shoal_render::MeshHandle, u64> = Default::default();
     for it in items {
@@ -186,8 +179,7 @@ fn meshes_by_weight(r: &Renderer, items: &[DrawItem]) {
             .collect();
         println!("  the whole in the {name} chain: {}", each.join(", "));
     }
-    // The indices these meshes keep, each once: LOD0, and every level of both chains (a depth
-    // chain that is the camera's LOD0 again is not laid out twice).
+    // A depth chain that is the camera's LOD0 again is not laid out twice.
     let (mut lod0, mut all) = (0u64, 0u64);
     for r in &rows {
         lod0 += u64::from(r.2[0].0);
@@ -269,9 +261,7 @@ fn lod_counts() {
         for (name, cam) in eyes {
             let items = her.items(cam.position);
             r.bench_frame(&items, &cam, &light);
-            // The median of some frames: the whole frame on the CPU, its batching, and the
-            // passes' scan (where each item's level is chosen). With levels, frames choosing
-            // them and frames not (every item at LOD0) alternate on the same renderer.
+            // With levels, frames choosing them and frames at LOD0 alternate on one renderer.
             let chosen = r.lod;
             let ways: &[LodSettings] = if levels {
                 &[LodSettings::OFF, chosen]

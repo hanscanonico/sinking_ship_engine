@@ -1,6 +1,4 @@
-//! Your own arms in first person: the seat looked out of is not drawn (`people`), but its sleeves
-//! and hands are, posed where `drawing::first_person_arms` puts them. The pose is in Unity's
-//! left-handed eye axes; its points are mirrored across x (`MIRROR`) into the figure's space.
+//! Your own arms in first person; the pose's Unity left-handed axes mirrored across x (`MIRROR`).
 
 use crate::people::{self, globals_into, palette_into, Crowd};
 use drawing::arm_reach;
@@ -13,36 +11,31 @@ use sim::brawl_rules::BrawlRules;
 use sim::snapshot_field::Snapshot;
 use std::collections::HashMap;
 
-/// The mirror across x between the pose's axes (Unity's) and the figure's.
+/// Between the pose's axes (Unity's) and the figure's.
 const MIRROR: Vec3 = Vec3::new(-1.0, 1.0, 1.0);
 
 /// Degrees a finger swings aside at a spread muscle of 1.
 const SPREAD: f32 = 10.0;
 
-/// How far out from the palm the thumb lies over the fingers in a fist, a share of the index
-/// finger's length: the two's thickness, the thumb's middle on the fingers' backs.
+/// Out from the palm in a fist, in the index finger's length: the two's thickness.
 const THUMB_OVER: f32 = 0.2;
 
-/// What the arms are shown from this frame.
 pub struct Own<'a> {
     pub seat: usize,
     pub then: &'a Snapshot,
     pub now: &'a Snapshot,
     pub alpha: f32,
-    /// Whether the eye is inside her.
     pub inside: bool,
     pub seconds: f32,
-    /// How high the eye is over the sea's face.
     pub over_sea: f32,
-    /// The up of the floors the seat stands on, in the world (`view::deck_up`): what the arms
-    /// heave with as she heels.
+    /// `view::deck_up`: what the arms heave with as she heels.
     pub deck_up: Vec3,
     pub camera: &'a Camera,
-    /// The seat's dress: a material for each part of its figure.
+    /// A material for each part of its figure.
     pub dress: &'a [MaterialHandle],
 }
 
-/// The eye's axes in the world: its right, up and forward.
+/// Right, up and forward.
 pub fn eye_axes(camera: &Camera) -> Mat3 {
     let forward = camera.forward();
     let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
@@ -50,29 +43,25 @@ pub fn eye_axes(camera: &Camera) -> Mat3 {
     Mat3::from_cols(right, up, forward)
 }
 
-/// A transform of the pose's axes as it is in the figure's.
 fn mirrored(m: Mat4) -> Mat4 {
     let mirror = Mat4::from_scale(MIRROR);
     mirror * m * mirror
 }
 
-/// One arm of the figure, by its nodes.
 #[derive(Clone, Debug, PartialEq)]
 struct Side {
     upper: usize,
     fore: usize,
     hand: usize,
-    /// The four fingers' joints, each finger from its knuckle, in `arms_job::FINGERS`' order
-    /// (index, middle, ring, little), and the thumb's.
+    /// Each from its knuckle, in `arms_job::FINGERS`' order (index, middle, ring, little).
     fingers: [[usize; 3]; 4],
     thumb: [usize; 3],
-    /// The way the hand's fingers point and its palm faces, in its own bone.
+    /// In the hand's own bone.
     own_fingers: Vec3,
     own_palm: Vec3,
 }
 
-/// A figure's skeleton made ready for its arms: its standing pose (the clip `Idle` at its
-/// start, its head at nothing) and its two arms.
+/// Its standing pose is the clip `Idle` at its start, its head at nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Rig {
     pub figure: usize,
@@ -82,17 +71,14 @@ pub struct Rig {
     shoulders: Vec3,
 }
 
-/// A node's place in the figure.
 fn place(globals: &[Mat4], node: usize) -> Vec3 {
     globals[node].w_axis.truncate()
 }
 
-/// The share of a finger's middle bone its end bone is long: the rig has a joint at the end
-/// bone's root and none at its tip.
+/// In the middle bone's length: the rig has a joint at the end bone's root, none at its tip.
 const END_BONE: f32 = 0.8;
 
-/// Where a finger's tip is (its three joints from its knuckle): past its last joint, the way
-/// that joint's bone points (its +y, toward a child), an end bone's length.
+/// Past its last joint, along that bone's +y, an end bone's length.
 fn tip(globals: &[Mat4], joints: &[usize; 3]) -> Vec3 {
     let end = place(globals, joints[2]);
     let length = (end - place(globals, joints[1])).length() * END_BONE;
@@ -103,8 +89,7 @@ fn rotation(m: &Mat4) -> Quat {
     m.to_scale_rotation_translation().1
 }
 
-/// Turns a node in the figure's space by a turn (its global turn put through it), its children
-/// with it, and makes every node's place again.
+/// In the figure's space, its children with it.
 fn turn(skeleton: &Skeleton, pose: &mut [Trs], globals: &mut Vec<Mat4>, node: usize, by: Quat) {
     let global = by * rotation(&globals[node]);
     let parent = skeleton.parents[node].map_or(Quat::IDENTITY, |p| rotation(&globals[p]));
@@ -112,7 +97,6 @@ fn turn(skeleton: &Skeleton, pose: &mut [Trs], globals: &mut Vec<Mat4>, node: us
     globals_into(skeleton, pose, globals);
 }
 
-/// Puts a node's global turn at a turn.
 fn set_turn(skeleton: &Skeleton, pose: &mut [Trs], globals: &mut Vec<Mat4>, node: usize, to: Quat) {
     let parent = skeleton.parents[node].map_or(Quat::IDENTITY, |p| rotation(&globals[p]));
     pose[node].r = (parent.inverse() * to).normalize();
@@ -120,7 +104,7 @@ fn set_turn(skeleton: &Skeleton, pose: &mut [Trs], globals: &mut Vec<Mat4>, node
 }
 
 impl Rig {
-    /// The rig of a figure (`which` of the crowd's); none for one without two arms.
+    /// None for a figure without two arms.
     pub fn new(figure: &Figure, which: usize) -> Option<Rig> {
         let skeleton = &figure.skeleton;
         let node = |name: String| skeleton.names.iter().position(|n| *n == name);
@@ -150,8 +134,7 @@ impl Rig {
                 finger("ring")?,
                 finger("pinky")?,
             ];
-            // The fingers' way from the wrist and the palm across the knuckles: Unity's left-handed
-            // `fingers × across` for the right hand is the left hand's here, in right-handed axes.
+            // Unity's left-handed right-hand `fingers × across` is the left hand's here.
             let along = at(fingers[1][0]) - at(hand);
             let across = at(fingers[0][0]) - at(fingers[3][0]);
             let palm = along.cross(across) * if left { 1.0 } else { -1.0 };
@@ -176,17 +159,17 @@ impl Rig {
         })
     }
 
-    /// Where the figure's root stands in the pose's axes mirrored (`ArmsFrame::root`).
+    /// In the pose's axes mirrored (`ArmsFrame::root`).
     fn root(&self) -> Vec3 {
         arm_poses_shoulders() * MIRROR - self.shoulders
     }
 
-    /// A point of the holder's space (the pose's) in the figure's.
+    /// From the holder's space (the pose's).
     pub fn to_figure(&self, point: Vec3) -> Vec3 {
         point * MIRROR - self.root()
     }
 
-    /// The figure's root in the world, for an eye at a place with its axes (`eye_axes`).
+    /// `axes` as `eye_axes` gives them.
     pub fn placed(&self, frame: &ArmsFrame, eye: Vec3, axes: Mat3) -> Mat4 {
         let world = Mat4::from_cols(
             (-axes.x_axis).extend(0.0),
@@ -197,7 +180,6 @@ impl Rig {
         world * mirrored(frame.holder) * Mat4::from_translation(self.root())
     }
 
-    /// The figure posed for a frame of the arms: every node's turn, into `pose`.
     pub fn pose(
         &self,
         figure: &Figure,
@@ -244,9 +226,7 @@ impl Rig {
         }
     }
 
-    /// Closes a hand (its bone turned already) so far, its fingers spread so far, each joint as
-    /// far as its muscle and the finger have it (`arms_job::closing`); the thumb swung across the
-    /// closed index and middle fingers as far as the hand is closed.
+    /// Its bone turned already; each joint as `arms_job::closing` has it.
     fn close(
         &self,
         skeleton: &Skeleton,
@@ -256,8 +236,7 @@ impl Rig {
         fist: f32,
         spread: f32,
     ) {
-        // The hand's own ways as its bone now has them, not the pose's: what the fingers
-        // bend from.
+        // The fingers bend from the hand's ways as its bone now has them, not the pose's.
         let turned = rotation(&globals[side.hand]);
         let along = turned * side.own_fingers;
         let palm = turned * side.own_palm;
@@ -269,14 +248,12 @@ impl Rig {
             let aside =
                 Quat::from_axis_angle(palm, (aside_sign * muscle.aside * SPREAD).to_radians());
             turn(skeleton, pose, globals, joints[0], aside);
-            // Its plane: its own way and the palm's; its line straight in it, along the hand.
             let way = place(globals, joints[1]) - place(globals, joints[0]);
             let Some(bend) = way.cross(palm).try_normalize() else {
                 continue;
             };
             let straight = palm.cross(bend);
-            // Each bone set at its angle from that line (the joints' bends summed), whatever
-            // the rig's own rest curls it by.
+            // Each bone set at its summed angle from straight, whatever the rig's rest curls it.
             let mut wanted = 0.0;
             for (j, close) in arms_job::closing(finger, muscle.curl)
                 .into_iter()
@@ -295,9 +272,7 @@ impl Rig {
             }
         }
 
-        // Where the thumb's tip lies in a fist: over the middle bones of the index and middle
-        // fingers, out from the palm past the farthest of them (their middle joints in a fist,
-        // their tips on the way to one) by the two's thickness.
+        // The thumb's tip in a fist: over the index and middle fingers' middle bones, past them.
         let index = &side.fingers[0];
         let middle =
             |joints: &[usize; 3]| (place(globals, joints[1]) + place(globals, joints[2])) * 0.5;
@@ -338,22 +313,19 @@ impl Rig {
     }
 }
 
-/// Where the pose holds the middle of the shoulders (`arm_poses::SHOULDERS`).
 fn arm_poses_shoulders() -> Vec3 {
     drawing::arm_poses::SHOULDERS
 }
 
-/// A seat's own arms, from frame to frame.
 pub struct Arms {
     arms: FirstPersonArms,
     rig: Option<Rig>,
-    /// Each seat's arms' parts and their materials, dry and under the sea, made once.
+    /// Dry and under the sea, made once.
     dressed: HashMap<usize, [Vec<(usize, MaterialHandle)>; 2]>,
     pose: Vec<Trs>,
     globals: Vec<Mat4>,
     joints: Vec<Mat4>,
-    /// The holder in the world as last shown, and whether inside her: where its charge's
-    /// sparks fly (`seat_charge`, own); none while hidden.
+    /// The holder in the world and whether inside her, for its charge's sparks; none hidden.
     held: Option<(Mat4, bool)>,
 }
 
@@ -375,16 +347,13 @@ impl Arms {
         self.held = None;
     }
 
-    /// The sparks off its fists while a charge is held, flying away from the eye (Unity's
-    /// `SeatCharge`, own), as the crowd's are drawn.
+    /// Unity's `SeatCharge`, own: sparks off its fists, flying away from the eye.
     pub fn grains(&self, out: &mut Vec<drawing::sprites::Sprite>) {
         if let Some((holder, inside)) = self.held {
             people::charge_sprites(self.arms.charge(), holder, inside, out);
         }
     }
 
-    /// A seat's arms this frame, posed and placed before the eye: its parts into `items`, its
-    /// joints onto `palette`.
     pub fn show(
         &mut self,
         r: &mut Renderer,
@@ -478,8 +447,7 @@ mod tests {
     use shoal_asset::figure::{Channel, Clip, Track};
     use sim::player_state::{PlayerAction, PlayerBody, PlayerState};
 
-    /// A figure of a root, hips, a chest, a neck and head, and two arms of the sim's size with
-    /// a hand of five fingers each, hanging at its sides, its palms in: its left at +X.
+    /// Arms of the sim's size hanging at its sides, palms in, its left at +X.
     fn humanoid() -> Figure {
         let mut names = Vec::new();
         let mut parents = Vec::new();
@@ -569,7 +537,7 @@ mod tests {
         state.to_dict()
     }
 
-    /// The arms shown for a seat in a state, settled over a second.
+    /// Settled over a second.
     fn settled(state: &PlayerState) -> ArmsFrame {
         let entry = entry(state);
         let mut arms = FirstPersonArms::new(None);
@@ -617,7 +585,7 @@ mod tests {
             .unwrap()
     }
 
-    /// Each wrist where the pose puts it, as near as the arm reaches.
+    /// As near as the arm reaches.
     fn assert_reached(figure: &Figure, rig: &Rig, frame: &ArmsFrame) {
         let globals = posed(figure, rig, frame);
         for (name, wrist) in [
@@ -764,9 +732,7 @@ mod tests {
         assert!(Rig::new(&crate::people::tests::small_figure(), 0).is_none());
     }
 
-    // The real figures' hands (`assets/figures`, each as the crowd loads it), closed and open.
-
-    /// Every figure the arms are drawn on, by its file's name, loaded once.
+    /// `assets/figures`, each as the crowd loads it, loaded once.
     fn real_figures() -> &'static [(String, Figure)] {
         static FIGURES: std::sync::OnceLock<Vec<(String, Figure)>> = std::sync::OnceLock::new();
         FIGURES.get_or_init(|| {
@@ -782,8 +748,7 @@ mod tests {
         })
     }
 
-    /// A hand's own axes as it is posed: its bone's place, the way its fingers point (f), the
-    /// side its palm faces (p) and across it (k = f × p).
+    /// Its fingers' way (f), its palm's (p) and across it (k = f × p), as posed.
     struct Hand {
         at: Vec3,
         f: Vec3,
@@ -804,16 +769,14 @@ mod tests {
             }
         }
 
-        /// A point in the hand's axes: (along f, along p, along k).
+        /// (along f, along p, along k).
         fn local(&self, point: Vec3) -> Vec3 {
             let v = point - self.at;
             Vec3::new(v.dot(self.f), v.dot(self.p), v.dot(self.k))
         }
     }
 
-    /// Each hand of a figure posed at rest closed so far and spread so far: for each side
-    /// (left, right) its four fingers and its thumb (index first, the thumb last), each as its
-    /// three joints and its tip, in the hand's axes.
+    /// Per side (left, right), index first and thumb last: three joints and a tip, hand's axes.
     fn hands(figure: &Figure, rig: &Rig, fist: f32, spread: f32) -> [[[Vec3; 4]; 5]; 2] {
         let mut frame = settled(&PlayerState::new(0));
         frame.pose.left_fist = fist;
@@ -839,19 +802,17 @@ mod tests {
         })
     }
 
-    /// A finger's length, knuckle to tip.
+    /// Knuckle to tip.
     fn length(points: &[Vec3; 4]) -> f32 {
         points.windows(2).map(|w| (w[1] - w[0]).length()).sum()
     }
 
-    /// How far a point is from a bone, its two ends.
     fn from_bone(point: Vec3, a: Vec3, b: Vec3) -> f32 {
         let t = ((point - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
         (point - (a + (b - a) * t)).length()
     }
 
-    /// How far the thumb's tip is from the middle bones of the index and middle fingers, the
-    /// nearer.
+    /// The thumb's tip from the nearer of the index's and middle finger's middle bones.
     fn over(fingers: &[[Vec3; 4]; 5]) -> f32 {
         let thumb = fingers[4][3];
         (0..2)
@@ -862,9 +823,7 @@ mod tests {
     const NAMES: [&str; 5] = ["index", "middle", "ring", "pinky", "thumb"];
     const SIDES: [&str; 2] = ["left", "right"];
 
-    /// The fingertips of every figure's hands at a fist of 0, 0.5 and 1, in mm in the hand's axes
-    /// (f along the fingers, p out of the palm, k across), and each bone's way in degrees from f
-    /// toward p. To see: `cargo test -p last_one_dry fingertips -- --nocapture`.
+    /// To see: `cargo test -p last_one_dry fingertips -- --nocapture`.
     #[test]
     fn fingertips_at_each_fist_printed() {
         for (name, figure) in real_figures() {
@@ -908,8 +867,7 @@ mod tests {
 
     #[test]
     fn the_palm_is_the_side_a_real_hand_curls_toward() {
-        // At rest (the clip `Idle`), a hand's fingers curl a little toward its palm and its
-        // thumb stands out on the palm's side: the palm the rig reads off the knuckles is there.
+        // At rest the fingers curl toward the palm the rig reads off the knuckles: it is there.
         for (name, figure) in real_figures() {
             let rig = Rig::new(figure, 0).expect("two arms");
             let mut globals = Vec::new();
@@ -989,9 +947,7 @@ mod tests {
                         what(finger)
                     );
                 }
-                // The thumb across the front of the index and middle fingers' middle bones: out
-                // past them from the palm, between their knuckles and their end joints, and
-                // over them across the hand, not inside the palm nor on its back.
+                // The thumb across the front of the index and middle fingers' middle bones.
                 let thumb = fist[s][4][3];
                 let (index, middle) = (fist[s][0], fist[s][1]);
                 let front = (index[1].y + middle[1].y) * 0.5;
@@ -1028,8 +984,7 @@ mod tests {
 
     #[test]
     fn a_real_hand_closing_keeps_its_fingers_apart() {
-        // On the way to a fist (the arms at rest hold 0.8) no fingertip passes another across
-        // the hand and the thumb comes over without going through the fingers.
+        // On the way to a fist (at rest 0.8) no fingertip passes another, nor the thumb them.
         for (name, figure) in real_figures() {
             let rig = Rig::new(figure, 0).expect("two arms");
             for fist in [0.25, 0.5, 0.65, 0.8, 0.9] {
@@ -1092,9 +1047,7 @@ mod tests {
 
     #[test]
     fn a_real_fist_at_rest_sits_on_its_wrist_as_a_real_one_does() {
-        // Each fist at rest a little bent back at the wrist and down toward its little finger,
-        // never curled in toward its palm; its palm turned from the eye, so the eye sees the
-        // backs of its knuckles; and the two hands not set alike.
+        // Fists at rest bent back at the wrist, palms from the eye, the two not set alike.
         let camera = Camera {
             position: Vec3::ZERO,
             yaw: 0.4,
