@@ -1,5 +1,4 @@
-//! The walls of her plain rooms dressed (RoomDressing): only on a ship whose looks say so, only
-//! in rooms no other family dresses, one piece to a wall, the same every time.
+//! The walls of her plain rooms dressed (RoomDressing).
 
 use crate::common;
 

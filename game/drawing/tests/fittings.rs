@@ -146,8 +146,7 @@ fn a_box_named_for_a_piece_is_that_piece_its_back_to_its_wall() {
         ..ShipRoom::default()
     });
     layout.blockers.extend([
-        // A bath along the wall at z 0, a closet against the wall at x 3 deeper than it is wide,
-        // a basin against the wall at z 2.5, and a box no name makes anything but a table.
+        // The closet is deeper than it is wide; the unnamed box can only be a table.
         boxed(Rect2::from_xywh(0.6, 0.0, 1.7, 0.75), 0.6, "bathtub"),
         boxed(Rect2::from_xywh(2.3, 1.0, 0.7, 0.5), 1.0, "water_closet"),
         boxed(Rect2::from_xywh(0.4, 2.0, 0.6, 0.5), 1.0, "wash_basin"),
