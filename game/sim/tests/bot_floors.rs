@@ -9,13 +9,14 @@ use common::{deck, sims, snapshots};
 use indexmap::{IndexMap, IndexSet};
 use sim::ai::{BotInputSource, BotProfile, BotView, WalkGraph};
 use sim::faces::{Faces, Up};
+use sim::match_setup::{MatchSetup, Warm};
 use sim::player_state::PlayerBody;
 use sim::sink_scenario::SinkScenario;
 use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::vec2i::Vec2i;
 use sim::{
-    MatchConfig, MatchJump, MatchRunner, MatchSim, PropState, ShapeStock, Shared, ShipPose,
-    Surfaces, Ticks, Vec3,
+    MatchConfig, MatchJump, MatchSim, PropState, ShapeStock, Shared, ShipPose, Surfaces, Ticks,
+    Vec3,
 };
 
 fn steamer(sinking: SinkScenario, seed: i64) -> Arc<MatchConfig> {
@@ -64,10 +65,11 @@ fn the_walk_graph_is_rebuilt_from_the_floors_of_the_moment() {
 #[test]
 fn bots_play_on_her_side() {
     let config = steamer(sims::tilted(0.0, 90.0), 3);
-    let mut runner = MatchRunner::new(
-        MatchSim::create(&config),
-        BotInputSource::fill(&config, &bot(), 0),
-    );
+    let mut runner = MatchSetup::bots()
+        .profile(bot())
+        .warm(Warm::Cold)
+        .make(&config)
+        .runner;
     let mut moved = false;
     for _ in 0..6 * Ticks::RATE {
         runner.step();

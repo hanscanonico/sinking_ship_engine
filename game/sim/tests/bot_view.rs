@@ -10,6 +10,7 @@ use common::{deck, sims, sinking};
 use indexmap::IndexMap;
 use sim::ai::{BotFloors, BotInputSource, BotProfile, BotView};
 use sim::faces::Up;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::seed_streams::SeedStreams;
 use sim::sim_event::EventKind;
 use sim::sinking::cell_map::CellMap;
@@ -19,8 +20,8 @@ use sim::sinking::ship_power::Power;
 use sim::sinking::ship_structure::ShipStructure;
 use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::{
-    InputFrame, InputLog, MatchRunner, MatchSim, Rect2, ShipBlocker, ShipLayout, ShipPlatform,
-    ShipPose, Ticks, Vec2, Vec3,
+    InputFrame, InputLog, MatchSim, Rect2, ShipBlocker, ShipLayout, ShipPlatform, ShipPose, Ticks,
+    Vec2, Vec3,
 };
 
 const SEED: i64 = 1701;
@@ -147,10 +148,11 @@ fn view_has_no_future_schedule() {
             SEED,
             Some(deck::layout("steamer")),
         ));
-        let mut runner = MatchRunner::new(
-            MatchSim::create(&config),
-            BotInputSource::fill(&config, &bot(), 0),
-        );
+        let mut runner = MatchSetup::bots()
+            .profile(bot())
+            .warm(Warm::Cold)
+            .make(&config)
+            .runner;
         runner.run(Ticks::from_seconds(23.0));
         let mut source = BotInputSource::new(0, bot(), Arc::clone(&config), None);
         source.observe(&runner.snapshot, &runner.sim.pose());
@@ -189,10 +191,11 @@ fn view_shows_no_hit_before_it_happens() {
         EARLY_HIT_SEED,
         Some(deck::layout("steamer")),
     ));
-    let mut runner = MatchRunner::new(
-        MatchSim::create(&config),
-        BotInputSource::fill(&config, &bot(), 0),
-    );
+    let mut runner = MatchSetup::bots()
+        .profile(bot())
+        .warm(Warm::Cold)
+        .make(&config)
+        .runner;
 
     // Shown what the runner shows it (C# reads the bot's own).
     let mut watcher = BotInputSource::new(0, bot(), Arc::clone(&config), None);
@@ -226,10 +229,11 @@ fn view_shows_no_hit_before_it_happens() {
         EARLY_HIT_SEED,
         Some(deck::layout("steamer")),
     ));
-    let mut runner = MatchRunner::new(
-        MatchSim::create(&config),
-        BotInputSource::fill(&config, &bot(), 0),
-    );
+    let mut runner = MatchSetup::bots()
+        .profile(bot())
+        .warm(Warm::Cold)
+        .make(&config)
+        .runner;
     runner.run(struck_at);
     assert!(
         !runner.sim.is_over() && runner.tick() == struck_at,

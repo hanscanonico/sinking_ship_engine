@@ -9,6 +9,7 @@ use common::{deck, sims, sinking, snapshots};
 use sim::ai::bot_brain::Intent;
 use sim::ai::{BotInputSource, BotProfile};
 use sim::input_source::InputSource;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::player_state::{Cause, PlayerAction, PlayerBody};
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
@@ -42,10 +43,11 @@ fn config_of(
 
 /// The runner is the one loop (D13).
 fn bots_of(config: &Arc<MatchConfig>, profile: &Arc<BotProfile>) -> MatchRunner {
-    MatchRunner::new(
-        MatchSim::create(config),
-        BotInputSource::fill(config, profile, 0),
-    )
+    MatchSetup::bots()
+        .profile(Arc::clone(profile))
+        .warm(Warm::Cold)
+        .make(config)
+        .runner
 }
 
 fn kinds(events: &[SimEvent]) -> Vec<EventKind> {

@@ -1,6 +1,6 @@
 # 0084 — A frame's first readers: its lists shared whole, her cells read ahead, the soak warmed as the game is
 
-Status: accepted (2026-12-11); revised by 0087
+Status: accepted (2026-12-11); revised by 0087 and 0125 (item 6: the soak warms ahead, the rest at once)
 
 ## Context
 

@@ -12,7 +12,7 @@ use bots::dump;
 use shoal_jobs::JobPool;
 use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
-use sim::match_sim::MatchSim;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::match_state::MatchPhase;
 use sim::player_state::PlayerBody;
 use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
@@ -91,22 +91,21 @@ fn main() {
     let mut verify = ReplayCheck::of(&replay, BUILD);
     let config = replay.config(&rules).expect("its config");
     let shadows = dumping && !args.iter().any(|a| a == "--no-bots");
-    let (sources, thoughts) = if shadows {
+    let (setup, thoughts) = if shadows {
         #[expect(clippy::redundant_clone, reason = "`dumped` is read again below")]
         let seats: Vec<i32> = if dumped.is_empty() {
             (0..config.seats).collect()
         } else {
             dumped.clone()
         };
-        dump::shadowed(&config, replay.replay_sources(), &seats)
-    } else {
-        (replay.replay_sources(), Vec::new())
-    };
-    let mut runner = MatchRunner::new(MatchSim::create(&config), sources);
-    if shadows {
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        runner.set_spread(Arc::new(bots::JobSpread(Arc::new(JobPool::new(threads)))));
-    }
+        let (setup, thoughts) = dump::shadowed(replay.replay_sources(), &seats);
+        let pool = Arc::new(JobPool::new(threads));
+        (setup.spread(bots::spread(Some(&pool))), thoughts)
+    } else {
+        (MatchSetup::given(replay.replay_sources()), Vec::new())
+    };
+    let mut runner = setup.warm(Warm::Cold).make(&config).runner;
     // Dumping, played on to the first checkpoint at or past the last moment: it vouches for it.
     let end = match targets.last() {
         Some(&last) => replay

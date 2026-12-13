@@ -12,13 +12,15 @@ use crate::shared_transport::SharedTransport;
 use crate::wire_codec::WireCodec;
 use indexmap::IndexMap;
 use shoal_net::Transport;
-use sim::input_source::{IdleSource, InputSource};
+use sim::ai::bot_profile::BotProfile;
 use sim::match_config::MatchConfig;
-use sim::match_runner::MatchRunner;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::match_sim::MatchSim;
 use sim::match_transcript::MatchTranscript;
 use sim::sim_event::SimEvent;
+use sim::spread::{InOrder, SeatSlot, Spread};
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -73,21 +75,32 @@ pub fn default_bake() -> Bake {
 /// A room closed mid-bake hands it to its server, which counts it against max_bakes till done.
 pub struct Baking {
     pub config: Arc<MatchConfig>,
-    thread: Option<JoinHandle<()>>,
+    thread: Option<JoinHandle<Option<MatchSim>>>,
     /// False when it panicked.
     baked: Option<bool>,
+    sim: Option<MatchSim>,
 }
 
 impl Baking {
-    pub fn begin(code: &str, config: &Arc<MatchConfig>, bake: &Bake) -> std::io::Result<Baking> {
+    /// `warmed`: her sim made after, her shapes warmed whole, off the beat too (ADR 0125).
+    pub fn begin(
+        code: &str,
+        config: &Arc<MatchConfig>,
+        bake: &Bake,
+        warmed: bool,
+    ) -> std::io::Result<Baking> {
         let (baked, bake) = (Arc::clone(config), Arc::clone(bake));
         let thread = std::thread::Builder::new()
             .name(format!("bake {code}"))
-            .spawn(move || bake(&baked))?;
+            .spawn(move || {
+                bake(&baked);
+                warmed.then(|| Room::warmed(&baked))
+            })?;
         Ok(Baking {
             config: Arc::clone(config),
             thread: Some(thread),
             baked: None,
+            sim: None,
         })
     }
 
@@ -98,10 +111,47 @@ impl Baking {
     /// False when it panicked (its room's alone).
     pub fn wait(&mut self) -> bool {
         if let Some(thread) = self.thread.take() {
-            self.baked = Some(thread.join().is_ok());
+            let joined = thread.join();
+            self.baked = Some(joined.is_ok());
+            self.sim = joined.ok().flatten();
         }
 
         self.baked.unwrap_or(false)
+    }
+
+    /// Once waited for, a `warmed` bake's.
+    pub fn take_sim(&mut self) -> Option<MatchSim> {
+        self.sim.take()
+    }
+}
+
+/// The bots' floors made on threads of their own, gathered by seat; each tick's seats in turn.
+pub struct SideBySide;
+
+impl Spread for SideBySide {
+    fn each(&self, seats: &mut [SeatSlot], work: &(dyn Fn(&mut SeatSlot) + Sync)) {
+        InOrder.each(seats, work);
+    }
+
+    fn each_of(&self, count: usize, work: &(dyn Fn(usize) + Sync)) {
+        let next = AtomicUsize::new(0);
+        let take = || loop {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            if at >= count {
+                break;
+            }
+            work(at);
+        };
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(count));
+        std::thread::scope(|scope| {
+            for _ in 1..threads {
+                // A thread not had leaves its share to the others.
+                let _ = std::thread::Builder::new()
+                    .name("bots' floors".into())
+                    .spawn_scoped(scope, take);
+            }
+            take();
+        });
     }
 }
 
@@ -233,34 +283,49 @@ impl Room {
         self.members.iter().filter(|each| !each.watching).count() as i32
     }
 
-    /// Players seated in the order they joined, bots after; her timeline's digest for BEGIN.
+    /// Her sim made and her shapes warmed whole before BEGIN, as a server has no thread to give.
+    pub fn warmed(config: &Arc<MatchConfig>) -> MatchSim {
+        let sim = MatchSim::create(config);
+        Warm::Whole.shapes_of(&sim, true);
+        sim
+    }
+
+    /// Players seated in the order they joined, every seat a bot to hand over to; her digest.
     pub fn start(
         &mut self,
-        config: &Arc<MatchConfig>,
+        sim: MatchSim,
+        profile: Arc<BotProfile>,
         net_rules: &NetRules,
-        bots: Vec<Box<dyn InputSource>>,
         beat: i32,
         codec: Option<WireCodec>,
     ) -> String {
-        let mut sources = bots;
-        self.seats.clear();
-        let mut index = 0;
+        let config = Arc::clone(&sim.config);
+        let mut played = 0;
         for player in &mut self.members {
             player.seat = -1;
-            if player.watching {
-                continue;
+            if !player.watching {
+                player.seat = played;
+                played += 1;
             }
-
-            player.seat = index;
-            let bot = std::mem::replace(&mut sources[index as usize], Box::new(IdleSource));
-            let buffer = Arc::new(Mutex::new(SeatBuffer::new(index)));
-            let (seat, door) = SharedSource::of(ClientSeat::new(buffer, bot));
-            self.seats.insert(index, seat);
-            sources[index as usize] = Box::new(door);
-            index += 1;
         }
 
-        let runner = MatchRunner::new(MatchSim::create(config), sources);
+        let mut seats = IndexMap::new();
+        let runner = MatchSetup::bots()
+            .profile(profile)
+            .wrap(|seat, bot| {
+                if seat >= played {
+                    return Box::new(bot);
+                }
+                let buffer = Arc::new(Mutex::new(SeatBuffer::new(seat)));
+                let (shared, door) = SharedSource::of(ClientSeat::new(buffer, Box::new(bot)));
+                seats.insert(seat, shared);
+                Box::new(door)
+            })
+            .warm(Warm::Cold)
+            .spread(Arc::new(SideBySide))
+            .make_on(sim)
+            .runner;
+        self.seats = seats;
         let wire: Box<dyn Transport + Send> = Box::new(Arc::clone(&self.wire));
         let mut host = MatchHost::new(runner, wire, net_rules.clone(), codec);
         for player in &self.members {
@@ -279,7 +344,7 @@ impl Room {
         self.step_usec.clear();
         let mut transcript = MatchTranscript::new();
         transcript.hit(&host.runner.sim.schedule);
-        transcript.bonuses(config);
+        transcript.bonuses(&config);
         let digest = host
             .runner
             .sim

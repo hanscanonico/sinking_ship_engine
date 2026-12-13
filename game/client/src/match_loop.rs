@@ -20,12 +20,13 @@ use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
+use sim::match_setup::{MatchSetup, Ready, Warm};
 use sim::match_sim::MatchSim;
 use sim::match_state::{MatchPhase, MatchState};
 use sim::match_stats::MatchStats;
 use sim::player_state::{PlayerBody, PlayerState};
 use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
-use sim::shape_warmer::{Rest, ShapeWarmer};
+use sim::shape_warmer::Rest;
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::SimEvent;
@@ -651,13 +652,12 @@ pub struct Warming {
 }
 
 impl Warming {
-    /// Her first minutes built now, before anything reads her stock; None if not physical.
-    pub fn ahead(sim: &MatchSim, replayed: bool) -> Option<Warming> {
-        let started = std::time::Instant::now();
-        let rest = ShapeWarmer::ahead(sim, replayed, ShapeWarmer::AHEAD_TICKS)?;
+    /// `Warm::Ahead`'s rest, from her match's making; `made` when that began.
+    pub fn of(rest: Option<Rest>, made: std::time::Instant) -> Option<Warming> {
+        let rest = rest?;
         log::info!(
-            "shapes: her first minutes warmed in {:.0} ms, the rest by tick {}",
-            started.elapsed().as_secs_f64() * 1e3,
+            "shapes: her first minutes warmed, her match made in {:.0} ms, the rest by tick {}",
+            made.elapsed().as_secs_f64() * 1e3,
             rest.by()
         );
         Some(Warming {
@@ -820,17 +820,16 @@ impl MatchLoop {
     ) -> Task<Self> {
         Task::spawn("match", move || {
             let wish = Arc::new(Mutex::new(Wish::default()));
-            let mut played: Vec<(i32, Box<dyn InputSource>)> = Vec::new();
+            let mut setup = MatchSetup::bots().spread(bots::spread(Some(&pool)));
             if local_seat >= 0 && !by_bot {
                 let local = LocalInputSource::new(local_seat, Arc::clone(&wish));
-                played.push((local_seat, Box::new(local)));
+                setup = setup.seat(local_seat, Box::new(local));
             }
             choose_sinking(&config);
-            let sim = MatchSim::create(&config);
-            let warming = Warming::ahead(&sim, false);
-            let runner = bots::with_seats_on(sim, &pool, played);
+            let made = std::time::Instant::now();
+            let Ready { runner, rest } = setup.make(&config);
             let mut game = MatchLoop::of(runner, local_seat, wish, session);
-            game.warming = warming;
+            game.warming = Warming::of(rest, made);
             game
         })
     }
@@ -847,7 +846,8 @@ impl MatchLoop {
         correction_time: f64,
     ) -> Task<Self> {
         Task::spawn("match", move || {
-            let warming = Warming::ahead(&played.client.sim, false);
+            let made = std::time::Instant::now();
+            let warming = Warming::of(Warm::Ahead.shapes_of(&played.client.sim, true), made);
             let mut game = MatchLoop::online(Remote::new(played, correction_time), wish, names);
             game.warming = warming;
             game
@@ -857,9 +857,9 @@ impl MatchLoop {
     pub fn replaying(config: &Arc<MatchConfig>, replay: &ReplayFile) -> Self {
         let log = replay.log.as_ref().expect("a replay's log");
         choose_sinking(config);
-        let sim = MatchSim::create(config);
-        let warming = Warming::ahead(&sim, true);
-        let runner = MatchRunner::new(sim, replay.replay_sources());
+        let made = std::time::Instant::now();
+        let Ready { runner, rest } = MatchSetup::given(replay.replay_sources()).make(config);
+        let warming = Warming::of(rest, made);
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
         let mut shell = Shell::replay(config, watched);
         let (hud, eyes) = shell.view(Shows::of(&runner), 0, Detached::default());
@@ -969,8 +969,7 @@ impl MatchLoop {
         }
         let at = shell::replays::unix_now();
         let started = std::time::Instant::now();
-        let mut choices = recording.choices.clone();
-        choices.crowd = choices.seats >= sim::crowd::FEWEST;
+        let choices = MatchSetup::chosen(&recording.choices);
         let mut file = ReplayStore::record(&choices, runner, &recording.rules, at, &build_id());
         let kept = file.playable(&recording.rules).then(|| {
             let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
@@ -1668,7 +1667,13 @@ mod tests {
         choices.watch = true;
         let config = crate::flow::config_of(&rules, &choices).expect("the tug's match");
         let pool = Arc::new(JobPool::new(2));
-        let runner = bots::with_seats(&config, &pool, seated);
+        let mut setup = MatchSetup::bots()
+            .warm(Warm::Cold)
+            .spread(bots::spread(Some(&pool)));
+        for (seat, source) in seated {
+            setup = setup.seat(seat, source);
+        }
+        let runner = setup.make(&config).runner;
         let mut game = MatchLoop::of(runner, -1, Arc::default(), None);
         game.recording = Some(Recording {
             choices,

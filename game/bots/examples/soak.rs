@@ -27,18 +27,17 @@
 use bots::checks::{self, EyeCheck, OFF_FLOOR_TICKS};
 use sim::ai::bot_brain::Intent;
 use sim::ai::bot_input_source::BotInputSource;
-use sim::ai::bot_profile::BotProfile;
 use sim::faces::Faces;
 use sim::input_frame::InputFrame;
 use sim::input_log::InputLog;
 use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
 use sim::match_runner::MatchRunner;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
 use sim::player_state::PlayerBody;
 use sim::rect2::Rect2;
-use sim::shape_warmer::ShapeWarmer;
 use sim::ship_pose::ShipPose;
 use sim::snapshot_field::Snapshot;
 use sim::spread::{SeatSlot, Spread};
@@ -426,42 +425,6 @@ unsafe impl std::alloc::GlobalAlloc for Counting {
 
 #[global_allocator]
 static ALLOCATOR: Counting = Counting;
-
-/// Bots made as `bots::bots_only` makes them (ADR 0010), each behind a probe: the same match.
-fn probed_runner(
-    config: &Arc<MatchConfig>,
-    seen: &Arc<Mutex<Vec<Seen>>>,
-    warm: bool,
-) -> MatchRunner {
-    let sim = MatchSim::create(config);
-    if warm {
-        // As the game does off its ticks (ADR 0060): a match plays the same without.
-        ShapeWarmer::warm(&sim, None);
-    }
-
-    let profile = Arc::new(
-        BotProfile::for_tier(&config.data_root, &config.bot_tier)
-            .expect("the bot profiles")
-            .expect("the match's bot tier"),
-    );
-    BotInputSource::decks_like(config);
-    let sources = (0..config.seats)
-        .map(|seat| {
-            let bot = BotInputSource::new(
-                seat,
-                Arc::clone(&profile),
-                Arc::clone(config),
-                Some(BotInputSource::floors_of(config)),
-            );
-            Box::new(Probe {
-                bot,
-                seat: seat as usize,
-                seen: Arc::clone(seen),
-            }) as Box<dyn InputSource>
-        })
-        .collect();
-    MatchRunner::new(sim, sources)
-}
 
 #[derive(Clone)]
 struct Finding {
@@ -1162,9 +1125,21 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
     let result = panic::catch_unwind(AssertUnwindSafe(|| {
         let config = bots::config(ship, seed, seats);
         let seen = Arc::new(Mutex::new(vec![Seen::default(); seats]));
-        let mut runner = probed_runner(&config, &seen, o.warm);
+        let probed = Arc::clone(&seen);
         let timed = Arc::new(Timed::default());
-        runner.set_spread(timed.clone());
+        let mut runner = MatchSetup::bots()
+            .wrap(|seat, bot| {
+                Box::new(Probe {
+                    bot,
+                    seat: seat as usize,
+                    seen: Arc::clone(&probed),
+                })
+            })
+            // Built on this thread, which counts a match's memory.
+            .warm(if o.warm { Warm::Whole } else { Warm::Cold })
+            .spread(timed.clone())
+            .make(&config)
+            .runner;
         outcome.load_s = started.elapsed().as_secs_f64();
         memory.loaded = live_bytes() - before;
         let end = runner.sim.schedule.end_tick();
@@ -1284,7 +1259,10 @@ fn replays(
     ticks: i32,
     digest: &str,
 ) -> Option<String> {
-    let mut replay = MatchRunner::new(MatchSim::create(config), log.replay_sources());
+    let mut replay = MatchSetup::given(log.replay_sources())
+        .warm(Warm::Cold)
+        .make(config)
+        .runner;
     while !replay.is_over() && replay.tick() < ticks {
         replay.step();
     }

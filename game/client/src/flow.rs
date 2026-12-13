@@ -31,6 +31,7 @@ use shell::{GameSettings, KeyWords, Language};
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
+use sim::match_setup::MatchSetup;
 use sim::replay_file::ReplayFile;
 use sim::replay_rules::ReplayRules;
 
@@ -1481,39 +1482,12 @@ pub fn system_language() -> String {
     }
 }
 
-/// Past her own most seats, her match at those crowded (ADR 0006).
+/// Its problems a line each, as the menu shows them.
 pub fn config_of(
     rules: &Arc<MatchRules>,
     choices: &MatchChoices,
 ) -> Result<Arc<MatchConfig>, String> {
-    let mut chosen = choices.clone();
-    let seats = chosen.seats;
-    let crowd = seats >= sim::crowd::FEWEST;
-    if crowd {
-        chosen.seats = 0;
-    }
-    let problems = chosen.problems(rules);
-    if !problems.is_empty() {
-        return Err(problems.join("\n"));
-    }
-    let mut config = chosen
-        .config(rules, None)
-        .ok_or_else(|| "no match of these choices".to_string())?;
-    if crowd {
-        chosen.seats = config.ship.max_seats;
-        let own = chosen
-            .config(rules, None)
-            .ok_or_else(|| "no match of these choices".to_string())?;
-        config = Arc::new(
-            sim::crowd::crowd_config(&own, seats)
-                .ok_or_else(|| format!("no crowd of {seats} on {}", chosen.ship))?,
-        );
-    }
-    let problems = config.problems();
-    if !problems.is_empty() {
-        return Err(problems.join("\n"));
-    }
-    Ok(config)
+    MatchSetup::config(rules, choices).map_err(|problems| problems.join("\n"))
 }
 
 fn room_choices_of(menu: &MainMenu) -> RoomChoices {

@@ -383,7 +383,7 @@ impl RoomClient {
         self.config = None;
         if self.on_thread {
             let config = Arc::new(config);
-            match Baking::begin("client", &config, &self.bake) {
+            match Baking::begin("client", &config, &self.bake, false) {
                 Ok(baking) => {
                     self.threaded = Some(baking);
                     return;

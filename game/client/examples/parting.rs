@@ -7,7 +7,7 @@ use last_one_dry::match_loop::{MatchLoop, Warming};
 use shoal_jobs::JobPool;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_config::MatchConfig;
-use sim::match_sim::MatchSim;
+use sim::match_setup::{MatchSetup, Ready, Warm};
 use sim::sinking::sink_timeline::EventKind;
 use std::sync::Arc;
 use std::time::Instant;
@@ -62,15 +62,12 @@ fn played(
     until: i32,
 ) -> (f64, Vec<(i32, f64)>) {
     let made = Instant::now();
-    let sim = MatchSim::create(config);
-    let warming = if warm {
-        Warming::ahead(&sim, false)
-    } else {
-        None
-    };
-    let runner = bots::with_seats_on(sim, pool, Vec::new());
+    let Ready { runner, rest } = MatchSetup::bots()
+        .warm(if warm { Warm::Ahead } else { Warm::Cold })
+        .spread(bots::spread(Some(pool)))
+        .make(config);
     let mut game = MatchLoop::of(runner, -1, Arc::default(), None);
-    game.warming = warming;
+    game.warming = Warming::of(rest, made);
     let made = made.elapsed().as_secs_f64();
     let mut ticks = Vec::new();
     while game.now.tick < until && !game.done() {
