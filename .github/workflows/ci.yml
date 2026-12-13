@@ -32,17 +32,27 @@ jobs:
       # The art (glb, png, audio: ~220 MB in Git LFS) is read by tests (the iceberg's kit):
       # fetched once and cached by the list of LFS objects, so LFS bandwidth is spent only
       # when the art changes. The sim reads none of it, nor plays a sound.
+      # Caches are saved from main only, one LFS copy for both systems (ADR 0135): a pull
+      # request reads main's and leaves none of its own in the 10 GB store.
       - if: matrix.part != 'sim'
         run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .lfs-assets-id
         shell: bash
       - if: matrix.part != 'sim'
-        uses: actions/cache@v4
+        id: lfs
+        uses: actions/cache/restore@v4
         with:
           path: .git/lfs
           key: lfs-${{ hashFiles('.lfs-assets-id') }}
           restore-keys: lfs-
+          enableCrossOsArchive: true
       - if: matrix.part != 'sim'
         run: git lfs pull
+      - if: github.ref == 'refs/heads/main' && matrix.part != 'sim' && steps.lfs.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .git/lfs
+          key: ${{ steps.lfs.outputs.cache-primary-key }}
+          enableCrossOsArchive: true
       # Tried again: a runner's package lists come up short now and then ("Unable to locate").
       - if: runner.os == 'Linux' && matrix.part != 'sim'
         run: |
@@ -57,13 +67,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.part }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # The baked art (target/asset-cache, ~280 MB), which rust-cache's cleanup leaves out: the
       # client's tests bake it cold otherwise (a minute and more). The bake checks what it
-      # finds against its sources, so an older copy only means less baked. After rust-cache:
-      # post steps run in reverse, so this one saves before rust-cache empties the folder.
+      # finds against its sources, so an older copy only means less baked. Saved after the
+      # tests, before rust-cache's post step empties the folder.
       # Only the engine's half reads it (shoal_asset's and the client's tests).
       - if: matrix.part == 'engine'
-        uses: actions/cache@v4
+        id: asset-cache
+        uses: actions/cache/restore@v4
         with:
           path: target/asset-cache
           key: asset-cache-${{ runner.os }}-${{ hashFiles('.lfs-assets-id', 'shoal/shoal_asset/src/**', 'game/client/src/**') }}
@@ -106,6 +118,11 @@ jobs:
       # Built in a step of its own, so the build's time and the tests' are told apart.
       - run: cargo test ${{ matrix.packages }} --profile ci --no-run
       - run: cargo test ${{ matrix.packages }} --profile ci
+      - if: github.ref == 'refs/heads/main' && matrix.part == 'engine' && steps.asset-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: target/asset-cache
+          key: ${{ steps.asset-cache.outputs.cache-primary-key }}
       # Bots-only matches played to their end, every tick checked (ADR 0020): ~10 s.
       - if: matrix.part == 'game'
         run: cargo run --profile ci -p bots --example soak -- --quick
