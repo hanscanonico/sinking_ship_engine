@@ -1,8 +1,8 @@
 //! Her drawing, built once a ship: CPU half on a thread, GPU half sewn on the window's.
 
 use crate::match_loop::Shown;
-use crate::{afloat, crash, daylight, deck_lamps, dry, far, fitted, kit, lamps, lit_panes};
-use crate::{night, paints, people, railings, sinking, spray, swinging, view};
+use crate::{afloat, crash, dry, far, fitted, her_lights, kit};
+use crate::{paints, people, railings, sinking, spray, swinging, view};
 use glam::{Mat4, Vec3};
 use shoal_jobs::{JobPool, Task};
 use shoal_render::{Camera, DrawItem, MaterialHandle, Renderer};
@@ -18,12 +18,47 @@ pub struct Placed<'a> {
     pub alpha: f64,
 }
 
-impl Placed<'_> {
+impl<'a> Placed<'a> {
     /// The piece `x` along her lies on.
     pub fn piece(&self, x: f32) -> Mat4 {
         match (self.sinking, self.game) {
             (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, self.alpha, x),
             _ => self.ship,
+        }
+    }
+
+    /// As what swings aboard feels her, her pieces at the time drawn.
+    pub fn rolling(&self, eye: Vec3) -> swinging::Rolling<'a> {
+        let ship = self.ship;
+        match (self.sinking, self.game) {
+            (Some(view), Some(game)) => {
+                let (then, now) = (&game.then, &game.now);
+                let count = view.piece_count();
+                let at_tick: Vec<Mat4> = (0..count as i32)
+                    .map(|piece| sinking::scene::piece_matrix(now, now, piece, 1.0))
+                    .collect();
+                let seconds = |tick: f64| tick * sim::ticks::Ticks::SECONDS_PER_TICK;
+                let pieces: Vec<Mat4> = (0..count as i32)
+                    .map(|piece| sinking::scene::piece_matrix(then, now, piece, self.alpha))
+                    .collect();
+                let tick = then.tick as f64 + self.alpha * (now.tick - then.tick) as f64;
+                swinging::Rolling {
+                    told: Some((now.tick, seconds(now.tick as f64), at_tick)),
+                    seconds: Some(seconds(tick)),
+                    ship,
+                    pieces,
+                    piece_of: Box::new(move |x| view.piece_along(now, x).max(0) as usize),
+                    eye,
+                }
+            }
+            _ => swinging::Rolling {
+                told: None,
+                seconds: None,
+                ship,
+                pieces: vec![ship],
+                piece_of: Box::new(|_| 0),
+                eye,
+            },
         }
     }
 }
@@ -35,18 +70,9 @@ pub struct Dressing {
     pub fittings: Option<far::FarFittings>,
     pub railings: Option<railings::Railings>,
     pub swinging: Option<swinging::Swinging>,
-    pub lamps: Option<lamps::Lamps>,
-    pub daylight: Option<daylight::Daylight>,
-    pub lit_panes: Option<lit_panes::LitPanesView>,
-    pub deck_lamps: Option<deck_lamps::DeckLamps>,
-    /// ADR 0042, in her ship space.
-    pub glow_line: Option<night::GlowLine>,
+    pub lights: Option<her_lights::HerLights>,
     /// Her livery over them (ADR 0038).
     pub paints: Option<Vec<MaterialHandle>>,
-    /// As last written (`paints::ports_lit`); below zero before any.
-    pub ports_lit: f32,
-    /// ADR 0043: written as her ports are.
-    pub lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
     /// The bonuses aboard are drawn in the materials her fittings were made in.
     pub finishes: Option<kit::Finishes>,
     /// Her body and fittings, freed with her.
@@ -90,101 +116,19 @@ impl Dressing {
         }
     }
 
-    /// Before a match, her panes lit as she rests.
-    pub fn lit_and_lamps(
-        &self,
-        at: &Placed,
-        layout: &ShipLayout,
-        mains: f32,
-        items: &mut Vec<DrawItem>,
-    ) {
-        let piece = |x: f32| at.piece(x);
-        if let Some(lamps) = &self.deck_lamps {
-            lamps.drawn(piece, mains, items);
-        }
-        if let Some(panes) = &self.lit_panes {
-            match at.game {
-                Some(game) => panes.drawn(&game.now.pose, piece, items),
-                None => panes.drawn(&resting(layout), piece, items),
-            }
+    /// Her hinged things swung on to the time drawn.
+    pub fn swing(&mut self, rolling: &swinging::Rolling, items: &mut Vec<DrawItem>) {
+        if let Some(swinging) = &mut self.swinging {
+            swinging.drawn(rolling, items);
         }
     }
 
-    /// Swung on to the time drawn.
-    pub fn swing(&mut self, at: &Placed, eye: Vec3, items: &mut Vec<DrawItem>) {
-        let Some(swinging) = &mut self.swinging else {
-            return;
-        };
-        let lamps = &self.lamps;
-        let glow = |lamp: usize| lamps.as_ref().map_or(0, |lamps| lamps.glow(lamp));
-        let ship = at.ship;
-        match (at.sinking, at.game) {
-            (Some(view), Some(game)) => {
-                let (then, now) = (&game.then, &game.now);
-                let count = view.piece_count();
-                let at_tick: Vec<Mat4> = (0..count as i32)
-                    .map(|piece| sinking::scene::piece_matrix(now, now, piece, 1.0))
-                    .collect();
-                let seconds = |tick: f64| tick * sim::ticks::Ticks::SECONDS_PER_TICK;
-                swinging.tick(now.tick, seconds(now.tick as f64), &at_tick);
-                let pieces: Vec<Mat4> = (0..count as i32)
-                    .map(|piece| sinking::scene::piece_matrix(then, now, piece, at.alpha))
-                    .collect();
-                let tick = then.tick as f64 + at.alpha * (now.tick - then.tick) as f64;
-                swinging.drawn(
-                    &swinging::Her {
-                        seconds: Some(seconds(tick)),
-                        ship,
-                        pieces: &pieces,
-                        piece_of: &|x| view.piece_along(now, x).max(0) as usize,
-                        eye,
-                        glow: &glow,
-                    },
-                    items,
-                );
-            }
-            _ => swinging.drawn(
-                &swinging::Her {
-                    seconds: None,
-                    ship,
-                    pieces: &[ship],
-                    piece_of: &|_| 0,
-                    eye,
-                    glow: &glow,
-                },
-                items,
-            ),
+    /// Her lamps' fittings, deck lamps and panes into `items`; none before she is sewn.
+    pub fn light(&mut self, now: &her_lights::Now, items: &mut Vec<DrawItem>) -> her_lights::Lit {
+        match &mut self.lights {
+            Some(lights) => lights.frame(now, items),
+            None => her_lights::Lit::default(),
         }
-    }
-
-    /// `deck`: her mains' share of her deck lights' light; none, no deck lights.
-    pub fn lights(
-        &mut self,
-        at: &Placed,
-        camera: &Camera,
-        deck: Option<f32>,
-    ) -> Vec<shoal_render::LocalLight> {
-        let piece = |x: f32| at.piece(x);
-        let swinging = &self.swinging;
-        let hung = |lamp: usize| swinging.as_ref().and_then(|s| s.lamp(lamp));
-        let mut lights = match &mut self.lamps {
-            Some(lamps) => lamps.lights(at.ship, piece, camera, hung),
-            None => Vec::new(),
-        };
-        if let (Some(lamps), Some(mains)) = (&self.deck_lamps, deck) {
-            lights.extend(lamps.lights(piece, camera, mains));
-        }
-        lights
-    }
-
-    /// ADR 0045; none with no match shown.
-    pub fn light_rooms(&self, r: &mut Renderer, at: &Placed, camera: &Camera) {
-        let (Some(daylight), Some(game)) = (&self.daylight, at.game) else {
-            daylight::none(r);
-            return;
-        };
-        let (rooms, apertures) = daylight.lights(&game.now.pose, at.ship, |x| at.piece(x), camera);
-        r.set_rooms(&rooms, &apertures);
     }
 
     pub fn dry_boxes(&self, at: &Placed) -> Vec<shoal_render::DryBox> {
@@ -207,43 +151,6 @@ impl Dressing {
         }
     }
 
-    /// ADR 0043; her shell's materials rewritten only past `paints::PORTS_SETTLED`.
-    pub fn light_ports(&mut self, r: &mut Renderer, sun: f32, mains: f32, lit: f32) -> bool {
-        let Some(paints) = &self.paints else {
-            return false;
-        };
-        if let Some(panes) = &mut self.lit_panes {
-            panes.light(r, sun, mains);
-        }
-        if (lit - self.ports_lit).abs() < paints::PORTS_SETTLED {
-            return true;
-        }
-        self.ports_lit = lit;
-        for paint in [drawing::ShipPaint::Hull, drawing::ShipPaint::HullBottom] {
-            let material = paints[paint.index()];
-            let mut desc = r.material_desc(material).clone();
-            if let Some(block) = desc.extension.as_mut() {
-                crate::livery::light(block, lit);
-                r.update_material(material, &desc);
-            }
-        }
-        for &(material, glow) in &self.lit_with_her_ports {
-            let mut desc = r.material_desc(material).clone();
-            desc.emissive = glow * lit;
-            r.update_material(material, &desc);
-        }
-        true
-    }
-
-    pub fn light_lamps(&mut self, pose: &sim::ship_pose::ShipPose, seconds: f64) {
-        if let Some(lamps) = &mut self.lamps {
-            lamps.tick(pose, seconds);
-        }
-        if let Some(deck) = &mut self.deck_lamps {
-            deck.tick(pose, seconds);
-        }
-    }
-
     /// Her paints' materials over `uploaded`.
     fn sewn(r: &mut Renderer, prepared: Prepared, uploaded: &paints::Uploaded) -> Dressing {
         let t = std::time::Instant::now();
@@ -253,11 +160,9 @@ impl Dressing {
             kit,
             gathered,
             levels,
-            lamps,
-            daylight,
+            lights,
             dry,
             afloat,
-            glow_line,
             took,
         } = prepared;
         let mut her = Dressing {
@@ -269,27 +174,27 @@ impl Dressing {
         let livery = drawing::livery::ShipLivery::of(&config.ship);
         let paints = paints::ship_materials(r, uploaded, Some(&livery));
         her.paints = Some(paints.clone());
-        her.ports_lit = -1.0;
         her.body = crate::body::upload_chunked(r, &body, Mat4::IDENTITY, &paints);
-        let dressed = sew_fittings(r, &kit, &gathered, levels, &lamps, daylight);
-        her.lit_with_her_ports = dressed.lit_with_her_ports;
+        let dressed = sew_fittings(r, &kit, &gathered, levels, &lights);
         her.finishes = Some(dressed.gpu.finishes(Arc::clone(&kit)));
         her.fittings = Some(far::FarFittings::of(r, dressed.still));
-        log::info!(
-            "{} cells' panes glow as they are lit",
-            dressed.panes.count()
+        let looks = her_lights::DeckLooks::sew(r);
+        let deck = her_lights::DeckLamps::new(&config.ship, config.rules.railing_height, looks);
+        let shell = [drawing::ShipPaint::Hull, drawing::ShipPaint::HullBottom]
+            .map(|paint| paints[paint.index()]);
+        let ports = her_lights::Ports::new(shell, dressed.lit_with_her_ports);
+        let lights = her_lights::HerLights::new(
+            lights,
+            dressed.hanging,
+            dressed.panes,
+            deck,
+            ports,
+            &config.ship,
         );
-        her.lit_panes = Some(dressed.panes);
-        let mut deck = deck_lamps::DeckLamps::new(r, &config.ship, config.rules.railing_height);
-        // Lit as she rests, before any match.
-        deck.tick(&resting(&config.ship), 0.0);
-        log::info!("{} lights on her open decks", deck.count());
-        her.deck_lamps = Some(deck);
-        her.glow_line = glow_line;
-        let (pendants, hung) = dressed.hanging;
-        her.swinging = Some(swinging::Swinging::new(dressed.hinged).with_lamps(pendants, hung));
-        her.daylight = Some(dressed.daylight);
-        her.lamps = Some(lamps);
+        let (_, _, deck, panes) = lights.counts();
+        log::info!("{panes} cells' panes glow as they are lit, {deck} lights on her open decks");
+        her.lights = Some(lights);
+        her.swinging = Some(swinging::Swinging::new(dressed.hinged));
         her.dry = dry;
         log::info!("her hull held dry in {} boxes", her.dry.count());
         her.afloat = afloat;
@@ -316,11 +221,9 @@ pub(crate) struct Prepared {
     gathered: fitted::Gathered,
     /// Empty unless the renderer's making was given.
     levels: kit::Levels,
-    lamps: lamps::Lamps,
-    daylight: daylight::Daylight,
+    lights: her_lights::Planned,
     dry: dry::DryHull,
     afloat: afloat::HullPlan,
-    glow_line: Option<night::GlowLine>,
     took: std::time::Duration,
 }
 
@@ -347,7 +250,6 @@ impl Prepared {
             layout.resource_name,
             t.elapsed()
         );
-        let lamps = plan_lamps(layout);
         let kit = model_kit()?;
         let gathered = gather(&config, &kit, pool);
         let levels = making.map_or_else(kit::Levels::default, |making| {
@@ -360,19 +262,15 @@ impl Prepared {
             );
             levels
         });
-        let daylight = daylight::Daylight::new(layout, gathered.panes.clone());
-        let (rooms, openings) = daylight.count();
-        log::info!("{rooms} rooms let the day in by {openings} openings");
+        let lights = her_lights::Planned::of(layout, gathered.panes.clone());
         Ok(Prepared {
             body,
             kit,
             gathered,
             levels,
-            lamps,
-            daylight,
+            lights,
             dry: dry::DryHull::of(layout),
             afloat: afloat::HullPlan::of(layout),
-            glow_line: night::GlowLine::of(layout),
             took: t.elapsed(),
             config,
         })
@@ -557,13 +455,6 @@ impl Her {
     }
 }
 
-pub(crate) fn plan_lamps(layout: &Arc<ShipLayout>) -> lamps::Lamps {
-    let t = std::time::Instant::now();
-    let lamps = lamps::Lamps::new(layout);
-    log::info!("{} lamps planned in {:?}", lamps.count(), t.elapsed());
-    lamps
-}
-
 /// In her own space.
 pub fn waterline(layout: &ShipLayout) -> f32 {
     layout
@@ -596,15 +487,9 @@ pub(crate) fn ship_items(
 pub(crate) struct Fittings {
     pub still: Vec<DrawItem>,
     pub hinged: Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
-    /// `Lamps::hanging`.
-    hanging: (
-        Vec<drawing::lamp_hang::Pendant>,
-        Vec<(usize, swinging::LampItem)>,
-    ),
-    /// ADR 0034.
-    daylight: daylight::Daylight,
+    hanging: her_lights::Hanging,
     lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
-    panes: lit_panes::LitPanesView,
+    panes: her_lights::Panes,
     /// Its finishes' materials draw the bonuses aboard.
     gpu: kit::KitGpu,
 }
@@ -645,16 +530,11 @@ fn gather(config: &MatchConfig, kit: &kit::ModelKit, pool: &JobPool) -> fitted::
 
 /// All at once, for the tests and the counts.
 #[cfg(test)]
-pub(crate) fn fittings(
-    r: &mut Renderer,
-    config: &MatchConfig,
-    pool: &JobPool,
-    lamps: &lamps::Lamps,
-) -> Fittings {
+pub(crate) fn fittings(r: &mut Renderer, config: &MatchConfig, pool: &JobPool) -> Fittings {
     let kit = model_kit().unwrap_or_else(|why| crash::fatal(&why));
     let gathered = gather(config, &kit, pool);
-    let daylight = daylight::Daylight::new(&config.ship, gathered.panes.clone());
-    sew_fittings(r, &kit, &gathered, kit::Levels::default(), lamps, daylight)
+    let lights = her_lights::Planned::of(&config.ship, gathered.panes.clone());
+    sew_fittings(r, &kit, &gathered, kit::Levels::default(), &lights)
 }
 
 fn sew_fittings(
@@ -662,29 +542,27 @@ fn sew_fittings(
     kit: &kit::ModelKit,
     gathered: &fitted::Gathered,
     levels: kit::Levels,
-    lamps: &lamps::Lamps,
-    daylight: daylight::Daylight,
+    lights: &her_lights::Planned,
 ) -> Fittings {
     let t = std::time::Instant::now();
     let mut gpu = kit::KitGpu::new(r, kit);
     gpu.made = levels;
     let fitted = fitted::upload(r, &mut gpu, kit, gathered);
-    let hanging = lamps.hanging(r, &mut gpu, kit, &gathered.chandeliers);
+    let hanging = lights.hanging(r, &mut gpu, kit, &gathered.chandeliers);
     log::info!(
         "fittings: {} meshes, {} sets apart, {} items swinging, {} lamps hanging, uploaded in {:?}",
         gpu.meshes(),
         fitted.aparts.len(),
         fitted.hinged.len(),
-        hanging.0.len(),
+        hanging.len(),
         t.elapsed()
     );
     let lamplit = gpu.material(drawing::paint::Finish::Lamplit, false);
-    let panes = lit_panes::LitPanesView::new(r, &fitted.aparts, gathered, lamplit);
+    let panes = her_lights::Panes::sew(r, &fitted.aparts, gathered, lamplit);
     Fittings {
         still: fitted.items,
         hinged: fitted.hinged,
         hanging,
-        daylight,
         lit_with_her_ports: gpu.lit_with_her_ports(),
         panes,
         gpu,
@@ -752,7 +630,7 @@ mod tests {
         let prepared = made.wait().expect("no panic").expect("prepared");
         assert_eq!(prepared.config.ship.resource_name, "trawler");
         assert!(!prepared.gathered.instances.is_empty(), "her fittings");
-        assert!(prepared.lamps.count() > 0, "her lamps");
+        assert!(prepared.lights.lamp_count() > 0, "her lamps");
         let again = model_kit().expect("the kit");
         assert!(Arc::ptr_eq(&prepared.kit, &again), "read once");
     }

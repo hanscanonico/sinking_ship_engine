@@ -365,24 +365,6 @@ pub const GLASS_SHOWS: f32 = 0.08;
 pub const CURTAINED: [f32; 3] = [0.028, 0.022, 0.016];
 pub const BLIND: [f32; 3] = [0.36, 0.3, 0.21];
 
-/// Against a lit port of her shell (`paints::port_glow`).
-pub const CURTAINED_GLOW: f32 = 0.35;
-pub const BLIND_GLOW: f32 = 0.9;
-
-/// A filament lamp in a well glass, lit.
-pub const DECK_LAMP_NITS: f32 = 2500.0;
-
-/// Glow lit (linear RGB, nits); emission is `paints::ports_lit` times it (ADR 0043).
-pub fn lit_with_her_ports() -> [(Finish, Vec3); 3] {
-    let port = crate::paints::port_glow();
-    let filament = shoal_render::kelvin(drawing::ship_lamps::KELVIN);
-    [
-        (Finish::Curtained, port * CURTAINED_GLOW),
-        (Finish::Blind, port * BLIND_GLOW),
-        (Finish::DeckLamp, filament * DECK_LAMP_NITS),
-    ]
-}
-
 /// Unity's `Assets/Art/Materials`: linear base colour, metallic, roughness, emission in nits.
 fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
     const NONE: [f32; 3] = [0.0; 3];
@@ -716,7 +698,7 @@ impl KitGpu {
     }
 
     pub fn lit_with_her_ports(&self) -> Vec<(MaterialHandle, Vec3)> {
-        lit_with_her_ports()
+        crate::her_lights::with_her_ports()
             .into_iter()
             .flat_map(|(finish, glow)| {
                 [false, true].map(|casts| (self.material(finish, casts), glow))
@@ -1055,7 +1037,7 @@ mod tests {
             .see_through());
         assert!(finish_desc(&kit, Finish::Glass, false).base_color.x < 0.1);
         // Dark till her ports are lit, and warm lit.
-        for (finish, glow) in lit_with_her_ports() {
+        for (finish, glow) in crate::her_lights::with_her_ports() {
             assert_eq!(finish_desc(&kit, finish, false).emissive, Vec3::ZERO);
             assert!(glow.x > glow.z && glow.z > 0.0, "{finish:?}");
         }

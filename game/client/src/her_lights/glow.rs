@@ -1,5 +1,6 @@
 //! Her lit ports and lamps seen from without at night, as one line of light (ADR 0042, 0099).
 
+use super::photometry;
 use drawing::dusk;
 use glam::{Mat4, Vec3};
 use shoal_render::Lighting;
@@ -62,21 +63,42 @@ impl GlowLine {
     }
 }
 
-/// `lit`: the share of her lamps that burn and their mains' light together.
-pub fn glow(light: &mut Lighting, line: Option<(Vec3, Vec3)>, lit: f32) {
-    light.glow = Vec3::ZERO;
-    let Some((from, to)) = line else {
-        return;
-    };
-    let length = from.distance(to);
-    if lit <= 0.0 || length <= 0.0 {
-        return;
+/// Her long glow at night, in the world: no line once it is under the sea or her lamps are out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glow {
+    pub line: Option<(Vec3, Vec3)>,
+    pub lumens: Vec3,
+}
+
+impl Glow {
+    /// `lit`: the share of her lamps that burn and their mains' light together.
+    pub fn of(line: Option<(Vec3, Vec3)>, lit: f32) -> Glow {
+        let dark = Glow {
+            line: None,
+            lumens: Vec3::ZERO,
+        };
+        let Some((from, to)) = line else {
+            return dark;
+        };
+        let length = from.distance(to);
+        if lit <= 0.0 || length <= 0.0 {
+            return dark;
+        }
+        Glow {
+            line: Some((from, to)),
+            lumens: photometry::lined() * (dusk::GLOW_LUMENS * length * lit),
+        }
     }
-    let colour = shoal_render::kelvin(drawing::ship_lamps::KELVIN) * drawing::lit_panes::LINING;
-    light.glow_from = from;
-    light.glow_to = to;
-    light.glow_radius = dusk::GLOW_REACH;
-    light.glow = colour * (dusk::GLOW_LUMENS * length * lit);
+
+    pub fn lights(&self, light: &mut Lighting) {
+        light.glow = Vec3::ZERO;
+        if let Some((from, to)) = self.line {
+            light.glow_from = from;
+            light.glow_to = to;
+            light.glow_radius = dusk::GLOW_REACH;
+            light.glow = self.lumens;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -112,10 +134,11 @@ mod tests {
         assert!((0.05..0.12).contains(&tug.share()), "{}", tug.share());
 
         let mut light = Lighting::default();
-        glow(&mut light, Some(afloat), 1.0);
+        Glow::of(Some(afloat), 1.0).lights(&mut light);
         let lumens = light.glow.x.max(light.glow.y).max(light.glow.z);
         assert!(lumens > dusk::GLOW_LUMENS * length * 0.5, "{lumens}");
-        glow(&mut light, Some(afloat), 0.0);
+        assert_eq!(light.glow_from, afloat.0);
+        Glow::of(Some(afloat), 0.0).lights(&mut light);
         assert_eq!(light.glow, Vec3::ZERO, "dark once her lamps are out");
     }
 }

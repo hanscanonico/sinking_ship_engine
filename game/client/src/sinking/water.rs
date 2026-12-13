@@ -19,8 +19,6 @@ use std::sync::Arc;
 
 /// Seconds a frame's pours age at most, so a seek bursts no bubbles at once (Unity's `MostPoured`).
 pub const MOST_POURED: f64 = 0.1;
-/// Clear of her fires' light ids (`gpu`).
-pub const POCKET_LIGHT_ID: u64 = 1 << 42;
 
 /// Open air soaked up to `hull::REACH` (ADR 0048); inside dry, as her water there is drawn.
 pub fn sea_wet(layers: u32) -> Wet {
@@ -308,7 +306,7 @@ impl SinkingWater {
     pub fn pocket_light(&self) -> Option<LocalLight> {
         let (position, range) = self.pocket?;
         Some(LocalLight {
-            id: POCKET_LIGHT_ID,
+            id: crate::her_lights::ids::pocket(),
             kind: LightKind::Point,
             position,
             direction: Vec3::NEG_Y,

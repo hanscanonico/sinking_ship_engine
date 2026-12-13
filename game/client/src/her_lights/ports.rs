@@ -1,0 +1,115 @@
+//! What glows as her ports are lit (ADR 0043): her shell's livery and the finishes behind ports.
+
+use super::{photometry, Emission};
+use drawing::paint::Finish;
+use glam::Vec3;
+use shoal_render::MaterialHandle;
+use sim::sinking::ship_power::Power;
+
+/// A change of `ports_lit` too small to rewrite her shell's materials for.
+pub const PORTS_SETTLED: f32 = 0.01;
+
+/// Against a lit port of her shell (`photometry::port_glow`).
+pub const CURTAINED_GLOW: f32 = 0.35;
+pub const BLIND_GLOW: f32 = 0.9;
+
+/// A filament lamp in a well glass, lit.
+pub const DECK_LAMP_NITS: f32 = 2500.0;
+
+/// Glow lit (linear RGB, nits); emission is `ports_lit` times it.
+pub fn with_her_ports() -> [(Finish, Vec3); 3] {
+    let port = photometry::port_glow();
+    let filament = photometry::lamp_colour();
+    [
+        (Finish::Curtained, port * CURTAINED_GLOW),
+        (Finish::Blind, port * BLIND_GLOW),
+        (Finish::DeckLamp, filament * DECK_LAMP_NITS),
+    ]
+}
+
+/// As `lit_panes::glow`, on the share of her cells lit (`lit` empty: all of them).
+pub fn ports_lit(sun_degrees: f32, lit: &[u8]) -> f32 {
+    let day = drawing::window_daylight::nits(sun_degrees);
+    let dark = drawing::lit_panes::glow(day) / drawing::lit_panes::NITS;
+    let share = if lit.is_empty() {
+        1.0
+    } else {
+        let emergency = photometry::emergency_share();
+        lit.iter()
+            .map(|&power| match Power::from_i32(power as i32) {
+                Some(Power::Main) => 1.0,
+                Some(Power::Emergency) => emergency,
+                _ => 0.0,
+            })
+            .sum::<f32>()
+            / lit.len() as f32
+    };
+    dark * share
+}
+
+pub struct Ports {
+    /// Her shell's paints, `ShipPaint::Hull` and `HullBottom`: their livery block is lit.
+    shell: [MaterialHandle; 2],
+    /// `KitGpu::lit_with_her_ports`.
+    behind: Vec<(MaterialHandle, Vec3)>,
+    /// Below zero before any.
+    written: f32,
+}
+
+impl Ports {
+    pub fn new(shell: [MaterialHandle; 2], behind: Vec<(MaterialHandle, Vec3)>) -> Ports {
+        Ports {
+            shell,
+            behind,
+            written: -1.0,
+        }
+    }
+
+    /// Written again only past PORTS_SETTLED.
+    pub fn lit(&mut self, lit: f32) -> Vec<Emission> {
+        if (lit - self.written).abs() < PORTS_SETTLED {
+            return Vec::new();
+        }
+        self.written = lit;
+        let shell = self.shell.iter().map(|&paint| Emission::Ports(paint, lit));
+        let behind = self
+            .behind
+            .iter()
+            .map(|&(material, glow)| Emission::Glow(material, glow * lit));
+        shell.chain(behind).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn her_ports_glow_at_night_as_her_lamps_are_lit() {
+        assert_eq!(ports_lit(40.0, &[]), 0.0);
+        let night = ports_lit(-20.0, &[]);
+        assert!((night - 1.0).abs() < 1e-6, "{night}");
+        assert!((ports_lit(-20.0, &[2, 0]) - 0.5).abs() < 1e-6);
+        let emergency = ports_lit(-20.0, &[1]);
+        assert!(emergency > 0.0 && emergency < 0.5);
+    }
+
+    #[test]
+    fn what_glows_behind_her_ports_is_dark_by_day_and_warm_lit() {
+        for (finish, glow) in with_her_ports() {
+            assert!(glow.x > glow.z && glow.z > 0.0, "{finish:?}");
+        }
+        let mut ports = Ports::new(
+            [
+                MaterialHandle::placeholder(1),
+                MaterialHandle::placeholder(2),
+            ],
+            vec![(MaterialHandle::placeholder(3), Vec3::ONE)],
+        );
+        let lit = ports.lit(0.0);
+        assert_eq!(lit.len(), 3, "written at once, dark");
+        assert!(matches!(lit[2], Emission::Glow(_, glow) if glow == Vec3::ZERO));
+        assert!(ports.lit(0.005).is_empty(), "settled");
+        assert!(matches!(ports.lit(1.0)[0], Emission::Ports(_, 1.0)));
+    }
+}

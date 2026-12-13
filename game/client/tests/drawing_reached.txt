@@ -99,8 +99,8 @@ sound_cue::SoundCue::describe — tooling: log/diagnostic line (Unity's AudioCue
 # Dead: superseded; candidates for deletion
 
 cue_planner::CuePlanner::hums — dead: Unity's MatchAudio.cs:312 uses it; replaced by client/src/audio.rs (readings::aboard) plus sound/src/bonus.rs (KeepHumming port)
-deck_lights::DeckLights::glow_nits — dead: Unity works this out inline in DeckLights.Show; the client has its own copy, `glass_nits` in client/src/deck_lamps.rs
-deck_lights::door_hung — dead: Unity's DeckLights.cs:78 hangs the door lamp's fitting; client/src/deck_lamps.rs deliberately draws only a glass globe (GLASS_RADIUS)
+deck_lights::DeckLights::glow_nits — dead: Unity works this out inline in DeckLights.Show; the client has its own copy, `photometry::nits` in client/src/her_lights
+deck_lights::door_hung — dead: Unity's DeckLights.cs:78 hangs the door lamp's fitting; client/src/her_lights/deck.rs deliberately draws only a glass globe (GLASS_RADIUS)
 dusk::chosen — dead: Unity's SkyClock.cs:40 calls it; client play.rs does `time_argued(args).unwrap_or(settings.time_of_day())` instead (no capture branch)
 eye::Eye::from_view — dead: Plays the role of Unity's eyes.transform.TransformPoint; the client never builds an Eye and places the arms itself (client/src/arms.rs `camera.position + axes*held`)
 eye::look — dead: Port of Unity's MatchView.Look; replaced by client/src/view.rs `eye()` (its own EYE_HEIGHT, eye hold via Seen::eye_hold from match_loop)
