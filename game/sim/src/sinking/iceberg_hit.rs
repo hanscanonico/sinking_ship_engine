@@ -1,6 +1,4 @@
-//! The iceberg scraping one side of her, once a match: when, where the gash runs, how deep under
-//! her waterline, how wide and how far it bites. Drawn first from the sinking stream, so a pure
-//! function of (scenario, seed); an explicit hit is data. Ship-local metres.
+//! Drawn first from the sinking stream, so a pure function of (scenario, seed); explicit is data.
 
 use crate::sim_math::SimMath;
 use crate::sim_rng::SimRng;
@@ -8,8 +6,6 @@ use crate::sinking::hit_bands::HitBands;
 use crate::vec2::Vec2;
 use std::sync::Arc;
 
-/// The iceberg scraping one side of her, once a match: when, where the gash runs, how deep,
-/// how wide and how far it bites. Drawn or explicit (data). Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct IcebergHit {
     /// Seconds after the scenario's start.
@@ -25,13 +21,12 @@ pub struct IcebergHit {
     pub width: f64,
     /// Metres inboard from her shell.
     pub bite: f64,
-    /// An explicit hit's watertight doors that jam open and openings that were left open, by name; a drawn hit's are drawn (HitMapper).
+    /// An explicit hit's, by name; a drawn hit's are drawn (HitMapper).
     pub jammed: Vec<String>,
     pub left_open: Vec<String>,
 }
 
 impl Default for IcebergHit {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         IcebergHit {
             moment: 0.0,
@@ -49,12 +44,10 @@ impl Default for IcebergHit {
 }
 
 impl IcebergHit {
-    /// The stream's bits that make the width's place on its log scale.
     pub const WIDTH_BITS: i32 = 32;
 
-    /// A hit drawn from some bands off the sinking stream, in a fixed order: moment, side, start, length, the depth at the start then at the end, width, bite.
     pub fn draw(bands: &Arc<HitBands>, sink_stream: &mut SimRng) -> IcebergHit {
-        // One after another, in C#'s order: each draw is the stream's next.
+        // In C#'s order, fixed: each draw is the stream's next.
         let moment = sink_stream.randf_range(bands.moment.x, bands.moment.y);
         let side = if sink_stream.randf() < bands.starboard {
             1
@@ -80,8 +73,7 @@ impl IcebergHit {
         }
     }
 
-    /// The value at `bits` (a binary fraction u) on a log-even scale over the band: x · (y/x)^u,
-    /// built from repeated square roots so every platform rounds it alike.
+    /// x · (y/x)^u, u the binary fraction `bits`, by square roots so every platform rounds alike.
     pub fn log_even(band: Vec2, bits: i64) -> f64 {
         let mut value = band.x;
         let mut root = band.y / band.x;
@@ -95,7 +87,7 @@ impl IcebergHit {
         value
     }
 
-    /// Godot's duplicate(): another IcebergHit of the same numbers, its lists its own.
+    /// Godot's duplicate().
     pub fn copy(&self) -> Arc<IcebergHit> {
         Arc::new(self.clone())
     }

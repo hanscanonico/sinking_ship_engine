@@ -1,17 +1,12 @@
-//! A named room in ship space: an annotation over its platforms and walls, read by the lint,
-//! the bots, the HUD and the greybox. One rule reads it: a bonus comes to its spot only while
-//! its floor is dry.
-
 use crate::rect2::Rect2;
 use crate::sim_math::SimMath;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// A gap in a room's walls along one of its sides: a doorway, open, never closed.
+/// A gap in a room's walls along one of its sides: open, never closed.
 #[derive(Clone, Debug)]
 pub struct Door {
-    /// The gap's two ends in the ship's x/z plane, along the room's side.
     pub from: Vec2,
     pub to: Vec2,
     /// Unit vector in the ship plane, out of the room.
@@ -36,22 +31,18 @@ impl Door {
     }
 }
 
-/// A named room in ship space: an annotation over its platforms and walls, read by the lint,
-/// the bots, the HUD and the greybox. One rule reads it: a bonus comes to its spot only while
-/// its floor is dry.
+/// An annotation over platforms and walls; the one rule reading it: a bonus comes only while dry.
 #[derive(Clone, Debug)]
 pub struct ShipRoom {
     pub name: String,
-    /// The floor in the ship's x/z plane, out to the middle of its walls: position is its (x, z) minimum corner.
+    /// Out to the middle of its walls, in the ship's x/z plane.
     pub area: Rect2,
-    /// The height of the deck it stands on.
     pub floor_height: f64,
-    /// A crawl space: somewhere on its floor the headroom is enough to crawl, not to stand (BrawlRules.crawl_height). The lint holds every other room's floor to standing headroom; a body crawls wherever the headroom is that low, marked or not.
+    /// Exempts it from the lint's standing headroom; bodies crawl wherever it is low, marked or not.
     pub crawl_space: bool,
 }
 
 impl Default for ShipRoom {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ShipRoom {
             name: String::new(),
@@ -63,12 +54,11 @@ impl Default for ShipRoom {
 }
 
 impl ShipRoom {
-    /// A room as this one is, its own: what a piece of her cuts (Pieces.Cut).
+    /// What a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipRoom {
         self.clone()
     }
 
-    /// Whether feet at a point stand in this room: inside its area, within a step of its floor.
     pub fn holds(&self, ship_point: Vec3, step: f64) -> bool {
         let end = self.area.end();
         SimMath::abs(ship_point.y - self.floor_height) <= step
@@ -78,7 +68,6 @@ impl ShipRoom {
             && ship_point.z <= end.y
     }
 
-    /// Every gap in the walls along this room's four sides for a body so tall standing on its floor — what stands where, the surfaces answer.
     pub fn doors(&self, surfaces: &mut Surfaces, body_height: f64, step: f64) -> Vec<Door> {
         let mut found = Vec::new();
         let low = self.area.position;

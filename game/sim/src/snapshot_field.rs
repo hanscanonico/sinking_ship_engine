@@ -1,13 +1,11 @@
-//! How a snapshot record's fields are persisted: one Row per key its ToDict() gives, in order.
-//! Every field is in the digest at its kind's quantum (the finest a value of that kind is told
-//! apart; 0 for exact) unless its row says Digest is false and why.
+//! One Row per key a record's ToDict() gives, in order; all digested unless a row says why not.
 
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// Lengths and Speeds are Vec3s; Amounts a double[] and Ints a list of ints; Name a string; Records a list of the row's Fields records.
+/// Lengths and Speeds are Vec3s; Amounts a double[]; Records a list of the row's Fields records.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Kind {
     #[default]
@@ -26,10 +24,8 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 12;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Kind> {
         match value {
             0 => Some(Kind::Int),
@@ -49,24 +45,20 @@ impl Kind {
     }
 }
 
-/// One row of a record's Fields. Tables are `static`s, so a row holds `'static` references and
-/// is made by `const fn`s: `Row::new(name, kind)`, then `.keyed`, `.nested`, `.undigested`.
+/// Tables are `static`s, so rows are made by `const fn`s: `Row::new`, then `.keyed` and so on.
 #[derive(Clone, Copy, Debug)]
 pub struct Row {
-    /// The variable's name.
     pub name: &'static str,
     pub kind: Kind,
-    /// The snapshot's key where it is not the variable's name; `None` where it is.
+    /// The snapshot's key where it is not the variable's name.
     pub key: Option<&'static str>,
-    /// A Records row's nested record's table.
+    /// A Records row's nested table.
     pub fields: Option<&'static [Row]>,
-    /// Whether the digest folds the field in, and why not where it does not.
     pub digest: bool,
     pub why: &'static str,
 }
 
 impl Row {
-    /// C# defaults: key = null, fields = null, digest = true, why = "".
     pub const fn new(name: &'static str, kind: Kind) -> Row {
         Row {
             name,
@@ -78,7 +70,6 @@ impl Row {
         }
     }
 
-    /// The row with the snapshot's key where it is not the variable's name.
     pub const fn keyed(self, key: &'static str) -> Row {
         Row {
             key: Some(key),
@@ -86,7 +77,6 @@ impl Row {
         }
     }
 
-    /// The row with its nested record's table (a Records row).
     pub const fn nested(self, fields: &'static [Row]) -> Row {
         Row {
             fields: Some(fields),
@@ -94,7 +84,6 @@ impl Row {
         }
     }
 
-    /// The row left out of the digest, and why.
     pub const fn undigested(self, why: &'static str) -> Row {
         Row {
             digest: false,
@@ -104,11 +93,9 @@ impl Row {
     }
 }
 
-/// How a snapshot record's fields are persisted: the quanta and their undoing, per value shape.
 pub struct SnapshotField;
 
 impl SnapshotField {
-    /// How many kinds of field there are.
     pub const KIND_COUNT: i32 = 12;
 
     /// 1 mm.
@@ -126,7 +113,7 @@ impl SnapshotField {
     /// Stamina, cold and breath seconds and a railing's hits left.
     pub const AMOUNT_QUANTUM: f64 = 0.001;
 
-    /// The finest a field of a kind is told apart; 0 for one kept exactly.
+    /// The finest a field of a kind is told apart in the digest; 0 for exact.
     pub fn quantum(kind: Kind) -> f64 {
         match kind {
             Kind::Length | Kind::Lengths => Self::LENGTH_QUANTUM,
@@ -138,12 +125,11 @@ impl SnapshotField {
         }
     }
 
-    /// Whether a field of a kind is kept at a quantum, as whole quanta (Quanta), rather than exactly.
     pub fn quantized(kind: Kind) -> bool {
         Self::quantum(kind) > 0.0
     }
 
-    /// How many quanta a field of a quantized kind comes to: 1 for a number, 3 for a vector, -1 for a list of amounts, whose own length says.
+    /// -1: a list of amounts, whose own length says.
     pub fn quanta_count(kind: Kind) -> i32 {
         match kind {
             Kind::Lengths | Kind::Speeds => 3,
@@ -152,13 +138,12 @@ impl SnapshotField {
         }
     }
 
-    /// A number, a field of a quantized kind, as whole quanta — what the digest folds in and the wire carries.
+    /// What the digest folds in and the wire carries.
     pub fn quanta(kind: Kind, value: f64) -> Vec<i64> {
         let unit = Self::quantum(kind);
         vec![SimMath::round_to_long(value / unit)]
     }
 
-    /// A vector, a field of a quantized kind, as whole quanta: its x, y and z.
     pub fn quanta_vec3(kind: Kind, value: Vec3) -> Vec<i64> {
         let unit = Self::quantum(kind);
         vec![
@@ -168,7 +153,6 @@ impl SnapshotField {
         ]
     }
 
-    /// A list of amounts, a field of a quantized kind, as whole quanta: each amount.
     pub fn quanta_double(kind: Kind, value: &[f64]) -> Vec<i64> {
         let unit = Self::quantum(kind);
         value
@@ -177,13 +161,11 @@ impl SnapshotField {
             .collect()
     }
 
-    /// The number of a quantized kind that whole quanta make: Quanta, undone.
     pub fn from_quanta(kind: Kind, whole: &[i64]) -> f64 {
         let unit = Self::quantum(kind);
         whole[0] as f64 * unit
     }
 
-    /// The vector of a quantized kind that whole quanta make: Quanta, undone.
     pub fn vector_from_quanta(kind: Kind, whole: &[i64]) -> Vec3 {
         let unit = Self::quantum(kind);
         Vec3::new(
@@ -193,52 +175,41 @@ impl SnapshotField {
         )
     }
 
-    /// The amounts of a quantized kind that whole quanta make: Quanta, undone.
     pub fn amounts_from_quanta(kind: Kind, whole: &[i64]) -> Vec<f64> {
         let unit = Self::quantum(kind);
         whole.iter().map(|quanta| *quanta as f64 * unit).collect()
     }
 
-    /// The snapshot key of a row: its Key, else its variable's name.
     pub fn key_of(row: &Row) -> String {
         row.key.unwrap_or(row.name).to_string()
     }
 
-    /// Whether the digest folds in a row's field.
     pub fn digested(row: &Row) -> bool {
         row.digest
     }
 }
 
-/// A snapshot record, its keys in its `Fields` order (docs/porting.md). Shared as
-/// `Arc<Snapshot>` once made: `Arc::ptr_eq` stands for C#'s `ReferenceEquals` on one.
+/// Keys in `Fields` order (docs/porting.md); `Arc::ptr_eq` on one stands for `ReferenceEquals`.
 pub type Snapshot = IndexMap<String, SnapValue>;
 
-/// One value of a snapshot (C#'s boxed `object`), one variant a shape the C# puts there.
+/// C#'s boxed `object`, one variant per shape the C# puts there.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SnapValue {
-    /// A whole number, an enum's number or a tick (C# `int`).
     Int(i32),
-    /// The match's seed and its rng's state (C# `long`).
+    /// The match's seed and its rng's state.
     Long(i64),
     Bool(bool),
-    /// A number kept as it is (C# `double`): an angle, an amount, a length.
     Double(f64),
-    /// A point or a speed (C# `Vec3`).
     Vec3(Vec3),
-    /// Amounts (C# `double[]`); shared, as C# shares the array (BotFloors' `ReferenceEquals`).
+    /// Shared, as C# shares the array (BotFloors' `ReferenceEquals`).
     Amounts(Arc<Vec<f64>>),
-    /// Ints (C# `List<int>`).
     Ints(Arc<Vec<i32>>),
-    /// A name (C# `string`).
     Name(String),
-    /// Records (C# `List<Dictionary<string, object>>`), each shared.
     Records(Arc<Vec<Arc<Snapshot>>>),
 }
 
 impl SnapValue {
-    /// The value as C#'s `(int)` cast of a boxed field: panics where it is not one, as C#
-    /// throws.
+    /// C#'s `(int)` cast of a boxed field: panics where it is not one, as C# throws.
     pub fn as_i32(&self) -> i32 {
         match self {
             SnapValue::Int(value) => *value,
@@ -246,7 +217,6 @@ impl SnapValue {
         }
     }
 
-    /// The value as C#'s `(long)` cast.
     pub fn as_i64(&self) -> i64 {
         match self {
             SnapValue::Long(value) => *value,
@@ -254,7 +224,6 @@ impl SnapValue {
         }
     }
 
-    /// The value as C#'s `(bool)` cast.
     pub fn as_bool(&self) -> bool {
         match self {
             SnapValue::Bool(value) => *value,
@@ -262,7 +231,6 @@ impl SnapValue {
         }
     }
 
-    /// The value as C#'s `(double)` cast.
     pub fn as_f64(&self) -> f64 {
         match self {
             SnapValue::Double(value) => *value,
@@ -270,7 +238,6 @@ impl SnapValue {
         }
     }
 
-    /// The value as C#'s `(Vec3)` cast.
     pub fn as_vec3(&self) -> Vec3 {
         match self {
             SnapValue::Vec3(value) => *value,
@@ -278,7 +245,7 @@ impl SnapValue {
         }
     }
 
-    /// The value as C#'s `(double[])` cast: the shared array itself.
+    /// The shared array itself.
     pub fn as_amounts(&self) -> &Arc<Vec<f64>> {
         match self {
             SnapValue::Amounts(value) => value,
@@ -286,7 +253,6 @@ impl SnapValue {
         }
     }
 
-    /// The value as C#'s `(List<int>)` cast.
     pub fn as_ints(&self) -> &Arc<Vec<i32>> {
         match self {
             SnapValue::Ints(value) => value,
@@ -294,7 +260,6 @@ impl SnapValue {
         }
     }
 
-    /// The value as C#'s `(string)` cast.
     pub fn as_name(&self) -> &str {
         match self {
             SnapValue::Name(value) => value,
@@ -302,7 +267,6 @@ impl SnapValue {
         }
     }
 
-    /// The value as C#'s `(List<Dictionary<string, object>>)` cast.
     pub fn as_records(&self) -> &Arc<Vec<Arc<Snapshot>>> {
         match self {
             SnapValue::Records(value) => value,
@@ -311,8 +275,7 @@ impl SnapValue {
     }
 }
 
-/// A record's field by its key, as C#'s `record[key]`: panics where it has none, as C#
-/// throws a KeyNotFoundException.
+/// C#'s `record[key]`: panics where it has none, as C# throws.
 pub fn field<'a>(record: &'a Snapshot, key: &str) -> &'a SnapValue {
     match record.get(key) {
         Some(value) => value,

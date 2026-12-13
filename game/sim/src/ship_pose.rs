@@ -1,5 +1,4 @@
-//! Where the ship stands in the world at one tick, and the water in and around her. The sea is
-//! the world plane y = 0; each cell's water is level in the world at its own height.
+//! Her pose at a tick: the sea is world y = 0; each cell's water level in the world at its height.
 
 use crate::basis::Basis;
 use crate::funnel_fall::FunnelFall;
@@ -13,55 +12,48 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::{Arc, OnceLock};
 
-/// Where the ship stands in the world at one tick, and the water in and around her. A value:
-/// nothing changes a pose once SinkSchedule hands it out, so a reader wanting other values
-/// makes a pose of its own.
+/// Nothing changes a pose once SinkSchedule hands it out: a reader wanting others makes its own.
 #[derive(Clone)]
 pub struct ShipPose {
     pub sink: f64,
     pub trim_deg: f64,
     pub heel_deg: f64,
     pub transform: Transform3D,
-    /// Per cell of Cells, in her cells' order, the world height its water stands at — over its ceiling once it is full, as the push of the water behind it does. Empty for a ship without cells or an authored fixture: inside her the water is then the sea's.
+    /// World height per cell, over its ceiling when full; empty for no cells: inside is the sea's.
     pub levels: Vec<f64>,
-    /// Per cell, as Levels is, the pressure of the air trapped in it — its pocket (SinkAir) — in metres of sea over nothing, or 0 where its air is free. Empty where Levels is.
+    /// Trapped air's pressure per cell (SinkAir), metres of sea; 0 where its air is free.
     pub pockets: Vec<f64>,
     pub cells: Option<Arc<CellMap>>,
-    /// Per cell, as Levels is, what lights it (ShipPower.Power): 2 her generator, 1 her emergency power, 0 nothing — dark. Empty where Levels is: lit throughout, as before the physics.
+    /// ShipPower.Power per cell: 2 generator, 1 emergency, 0 dark; empty: lit throughout.
     pub lit: Vec<u8>,
-    /// How fast water passes each opening at this tick, m³/s either way, in the order of these
-    /// names; empty before the hit. The timeline's, so never in a snapshot or the digest.
+    /// m³/s per opening named; the timeline's, so never in a snapshot or the digest.
     pub passages: Vec<String>,
     pub flows: Vec<f64>,
-    /// The watertight doors the ship is shutting or has shut, by name: how far shut, 0…1. A door not here stands open.
+    /// How far shut, 0…1; a door not here stands open.
     pub doors_shut: IndexMap<String, f64>,
-    /// What has failed (SinkFailures), by name — an opening, or a watertight wall's panel: 1 leaking, 2 given way, for good. One not here holds as it was built.
+    /// SinkFailures: 1 leaking, 2 given way, for good; one not here holds as built.
     pub opened: IndexMap<String, i32>,
-    /// Her funnels' falls (FunnelFall) by this tick: those warned of — creaking, falling or down — never one still to come; and of them those that have landed, lying where they fell (FallenFunnels).
+    /// Those warned of, never one still to come; `felled` those landed (FallenFunnels).
     pub falls: Vec<FunnelFall>,
     pub felled: Vec<FunnelFall>,
-    /// What an authored fixture's events have done by this tick, and what they telegraph now — derived from (scenario, tick) like the rest of the pose, never stored. The platforms, by name, that have collapsed: no longer surfaces.
+    /// An authored fixture's, derived from (scenario, tick), never stored: no longer surfaces.
     pub collapsed: Vec<String>,
-    /// The platforms, by name, whose collapse is telegraphed now: standing, not for long.
+    /// Standing, not for long.
     pub collapsing: Vec<String>,
-    /// The layout's railings, by index, that have failed.
     pub broken_railings: Vec<i32>,
-    /// The heel the lurch telegraphed now will swing by, signed as HeelDeg; 0 for none.
+    /// Signed as HeelDeg; 0 for none.
     pub lurch_warning: f64,
-    /// The heel the lurch under way swings by at its height, signed; 0 for none. Its part of the swing is already in HeelDeg.
+    /// Signed; 0 for none. Its part of the swing is already in HeelDeg.
     pub lurch: f64,
-    /// A hull that breaks: the poses of the pieces after the first, `pieces[p - 1]` piece p's;
-    /// piece 0's is this pose itself (`of_piece`). Empty while she is whole.
+    /// `pieces[p - 1]` is piece p's; piece 0's is this pose itself. Empty while she is whole.
     pub pieces: Vec<Arc<ShipPose>>,
     pub standing: Vec<i32>,
-    /// Where each cell's first water has run to (WaterFronts); `None` while no cell is spreading.
-    /// The timeline's, never in a snapshot or the digest.
+    /// None while no cell is spreading; the timeline's, never in a snapshot or the digest.
     pub fronts: Option<Arc<WaterFronts>>,
     pub spreading: Vec<u8>,
     pub spread_cells: Vec<i32>,
     pub reaches: Vec<f64>,
     pub front_frame: Basis,
-    /// The highest water, worked out on first asking (HighestWater).
     highest: OnceLock<f64>,
 }
 
@@ -103,8 +95,6 @@ impl ShipPose {
         }
     }
 
-    /// The pose of a piece of her: this one, while she is whole — and for her first piece,
-    /// which this pose is (`pieces`).
     pub fn of_piece(self: &Arc<Self>, piece: i32) -> Arc<ShipPose> {
         if self.pieces.is_empty() || piece == 0 {
             Arc::clone(self)
@@ -113,8 +103,6 @@ impl ShipPose {
         }
     }
 
-    /// Hands every piece's pose what is the whole ship's at this tick, numbered as her layout
-    /// numbers it: what has failed and fallen, the doors shut, the collapses and the lurch.
     pub fn share_with_pieces(&mut self) {
         let mut pieces = std::mem::take(&mut self.pieces);
         for shared in &mut pieces {
@@ -137,7 +125,6 @@ impl ShipPose {
         self.pieces = pieces;
     }
 
-    /// Hands a pose of a reader's own, made from this one, where the fronts stand.
     pub fn share_fronts(&self, made: &mut ShipPose) {
         made.fronts = self.fronts.clone();
         made.spreading = self.spreading.clone();
@@ -146,7 +133,7 @@ impl ShipPose {
         made.front_frame = self.front_frame;
     }
 
-    /// Whether the water of a cell has run to a point's x/z: true but while the cell is spreading and the point lies beyond every one of its fronts (WaterFronts).
+    /// False only while the cell spreads and the point lies beyond every front (WaterFronts).
     pub fn reached(&self, cell: i32, ship_point: Vec3) -> bool {
         if self.spreading.is_empty() || self.spreading[cell as usize] == 0 {
             return true;
@@ -163,7 +150,6 @@ impl ShipPose {
         (self.transform * ship_point).y
     }
 
-    /// The cell a point lies in, or CellMap.None outside her — or for a pose that keeps no cells.
     pub fn cell_at(&self, ship_point: Vec3) -> i32 {
         if self.levels.is_empty() {
             return CellMap::NONE;
@@ -172,9 +158,7 @@ impl ShipPose {
         self.map().cell_at(ship_point)
     }
 
-    /// The highest any water in or around her stands in the world: no point over it is wet.
-    /// Worked out on first asking and kept, as the levels never change once the pose is
-    /// handed out.
+    /// No point over it is wet.
     pub fn highest_water(&self) -> f64 {
         *self.highest.get_or_init(|| {
             let mut highest = 0.0;
@@ -186,7 +170,7 @@ impl ShipPose {
         })
     }
 
-    /// Whether a point is in trapped air: over the water of a cell whose air is a pocket (a head there is in a pocket, and the cold comes slower). The helper behind Surfaces' answers on the water, as WaterLevel is.
+    /// Over the water of a pocketed cell: a head there gets the cold slower.
     pub fn in_pocket(&self, ship_point: Vec3) -> bool {
         let cell = self.cell_at(ship_point);
         if cell == CellMap::NONE || self.pockets.is_empty() || self.pockets[cell as usize] <= 0.0 {
@@ -196,7 +180,7 @@ impl ShipPose {
         self.world_height(ship_point) > self.levels[cell as usize]
     }
 
-    /// What lights a point (ShipPower.Power): its cell's lamps' power, or — outside her, on her open decks — the sky's, as her generator's.
+    /// Outside her the sky lights it, as her generator would.
     pub fn lit_at(&self, ship_point: Vec3) -> i32 {
         let cell = self.cell_at(ship_point);
         if cell == CellMap::NONE || self.lit.is_empty() {
@@ -206,7 +190,6 @@ impl ShipPose {
         self.lit[cell as usize] as i32
     }
 
-    /// The world height of the water a point is in: its cell's, or the sea's.
     pub fn water_level(&self, ship_point: Vec3) -> f64 {
         let cell = self.cell_at(ship_point);
         if cell == CellMap::NONE {
@@ -216,15 +199,11 @@ impl ShipPose {
         }
     }
 
-    /// The ship-local height of the water a point is in, over its x/z: its cell's (the floor where
-    /// its first water has not reached), the cell's above when full, or the sea's outside her. It
-    /// tops at a full cell's ceiling where the water above stands lower.
+    /// Ship-local; a full cell walks up to the one above, never under a full cell's ceiling.
     pub fn water_height(&self, ship_point: Vec3) -> f64 {
         let mut at = ship_point;
         let mut cell = self.cell_at(at);
 
-        // The ceiling of the last full cell walked up through: -INF before any, which
-        // leaves every answer as it is.
         let mut full_to = f64::NEG_INFINITY;
         while cell != CellMap::NONE {
             let cells = self.map();
@@ -247,7 +226,7 @@ impl ShipPose {
         SimMath::max(self.height_of(0.0, ship_point), full_to)
     }
 
-    /// The ship-local height over a point's x/z of water standing at a world height — a cell's from Levels, or the sea's 0.
+    /// Ship-local height over its x/z of water standing at a world level.
     pub fn height_of(&self, level: f64, ship_point: Vec3) -> f64 {
         let basis = self.transform.basis;
         let x = ship_point.x;
@@ -255,7 +234,7 @@ impl ShipPose {
         -((basis.x().y * x) + (basis.z().y * z) + self.transform.origin.y - level) / basis.y().y
     }
 
-    /// How far a point stands above the water under it, in world metres — its cell's, or, while that cell holds none, the water of the cell under its floor, and so on down to the sea outside her; below 0, under water. What a body sees coming for the floor it stands on.
+    /// World metres over the first wet cell down, else the sea; below 0, under water.
     pub fn above_water(&self, ship_point: Vec3) -> f64 {
         let mut under = ship_point;
         let mut cell = self.cell_at(under);
@@ -273,8 +252,7 @@ impl ShipPose {
         self.world_height(ship_point)
     }
 
-    /// How far a point stands above the water in her now, in world metres: its cell's, else the
-    /// first wet cell's under it, infinity while all are dry; outside her, the sea's. For bots.
+    /// For bots: as AboveWater, but infinity inside her while all under it are dry.
     pub fn above_water_held(&self, ship_point: Vec3) -> f64 {
         let mut under = ship_point;
         let mut cell = self.cell_at(under);
@@ -296,7 +274,7 @@ impl ShipPose {
         f64::INFINITY
     }
 
-    /// AboveWater() of a point so high up in the world (WorldHeight), every height it reads found already (StillPoints): the cells under it down to the sea are cellsDown from one place to another (CellMap.CellsUnder), and the points of their floors under it as this pose sets them in the world floorsUp.
+    /// AboveWater with every height found already (StillPoints): cells_down[from..to], floors_up.
     pub fn above_water_seen(
         &self,
         height: f64,
@@ -319,8 +297,7 @@ impl ShipPose {
         height
     }
 
-    /// Whether a point at a world height in a cell of this pose's CellMap is below the water there;
-    /// a dry cell (CellMap.Dry) wets nothing. Surfaces.Wet's helper, height and cell found already.
+    /// Surfaces.Wet's helper, height and cell found already; a dry cell wets nothing.
     pub fn wet_at(&self, ship_point: Vec3, height: f64, map_cell: i32) -> bool {
         if height >= self.highest_water() {
             return false;
@@ -349,22 +326,21 @@ impl ShipPose {
         level > self.world_height(floor) + CellMap::DRY && self.reached(cell, ship_point)
     }
 
-    /// The world's downward pull of a strength, in ship space: its x/z part is the deck's downhill, whichever way the ship leans.
+    /// In ship space: its x/z part is the deck's downhill.
     pub fn ship_gravity(&self, strength: f64) -> Vec3 {
         self.transform.basis.inverse() * Vec3::new(0.0, -strength, 0.0)
     }
 
-    /// The way, in the ship plane, a heel puts the deck down: toward starboard (+z) for a positive one.
+    /// Starboard (+z) for a positive heel.
     pub fn low_side(heel: f64) -> Vec2 {
         Vec2::new(0.0, SimMath::sign(heel))
     }
 
-    /// The deck's combined slope, trim and heel together, in degrees.
+    /// Trim and heel together.
     pub fn slope_deg(&self) -> f64 {
         SimMath::rad_to_deg(Vec3::UP.angle_to(self.transform.basis * Vec3::UP))
     }
 
-    /// The cells of a pose that keeps levels (C#'s `Cells!`).
     fn map(&self) -> &CellMap {
         self.cells
             .as_deref()

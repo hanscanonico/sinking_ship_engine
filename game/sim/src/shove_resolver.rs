@@ -1,6 +1,3 @@
-//! Who a shove hits. It reads bodies as data, never the live seats, so a caller may hand it
-//! positions from any moment (rewound for lag compensation) without the rule changing.
-
 use crate::brawl_rules::BrawlRules;
 use crate::sim_math::SimMath;
 use crate::snapshot_field::{SnapValue, Snapshot};
@@ -9,7 +6,6 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A body a shove could land on, as of the moment being resolved.
 #[derive(Clone, Debug)]
 pub struct Candidate {
     pub seat: i32,
@@ -29,7 +25,6 @@ impl Candidate {
     }
 }
 
-/// A shove in its active window: who throws it, from where, and which way.
 #[derive(Clone, Debug)]
 pub struct Attempt {
     pub seat: i32,
@@ -37,8 +32,7 @@ pub struct Attempt {
     pub radius: f64,
     /// Unit vector in the ship plane (x, z).
     pub direction: Vec2,
-    /// How much higher than a body's height over the shover's feet it reaches a target's feet:
-    /// a swimmer's Undertow (ADR 0109); 0 for any other shove.
+    /// Extra reach up over a body's height: a swimmer's Undertow (ADR 0109), else 0.
     pub reach_up: f64,
 }
 
@@ -58,19 +52,16 @@ impl Attempt {
         }
     }
 
-    /// The attempt reaching `up` metres higher over its feet (Undertow).
     pub fn reaching_up(mut self, up: f64) -> Self {
         self.reach_up = up;
         self
     }
 }
 
-/// C# `ShoveResolver.Hit`.
 #[derive(Clone, Debug)]
 pub struct Hit {
     pub shover: i32,
     pub target: i32,
-    /// The shove's direction, which is where the target is sent.
     pub direction: Vec2,
 }
 
@@ -84,12 +75,11 @@ impl Hit {
     }
 }
 
-/// Who a shove hits. It reads bodies as data, never the live seats, so a caller may hand it
-/// positions from any moment (rewound for lag compensation) without the rule changing.
+/// Reads bodies as data, never live seats, so they may come rewound (lag compensation).
 pub struct ShoveResolver;
 
 impl ShoveResolver {
-    /// Every hit of every attempt, all against the same candidates: simultaneous shoves all land. Ordered by attempt, then by candidate. The surfaces are the ship's, and step the rules' step_height.
+    /// All against the same candidates, so simultaneous shoves all land; by attempt, then candidate.
     pub fn resolve(
         attempts: &[Attempt],
         candidates: &[Candidate],
@@ -114,7 +104,7 @@ impl ShoveResolver {
         hits
     }
 
-    /// True when a target is within reach beyond both bodies' edges, inside the half-angle coneDeg of the attempt's direction, level enough with the shover to touch, and no blocker stands between them.
+    /// Reach counts beyond both bodies' edges; the cone is a half-angle; no blocker between.
     pub fn lands(
         attempt: &Attempt,
         target: &Candidate,
@@ -152,7 +142,7 @@ impl ShoveResolver {
         SimMath::abs(direction.angle_to(offset)) <= SimMath::deg_to_rad(cone_deg)
     }
 
-    /// The facing a shove starting now should take: toward the nearest candidate a shove could reach inside the half-angle coneDeg of a facing, or the facing unchanged when there is none. Ties go to the lower seat.
+    /// Toward the nearest reachable candidate in the cone, else unchanged; ties to the lower seat.
     pub fn autoaim(
         shover: &Candidate,
         facing: f64,
@@ -173,8 +163,7 @@ impl ShoveResolver {
         )
     }
 
-    /// Autoaim for a shove reaching `up` metres higher over its thrower's feet (Undertow); the
-    /// reach and the cone as a pair.
+    /// Autoaim for a shove reaching `up` metres higher (Undertow).
     pub fn autoaim_up(
         shover: &Candidate,
         up: f64,
@@ -216,7 +205,7 @@ impl ShoveResolver {
         best_facing
     }
 
-    /// Whether a shove a seat threw now, in a snapshot, would land on anyone: bent and resolved as the sim does both, against the bodies the snapshot holds. The one answer the first-person crosshair asks.
+    /// Bent and resolved as the sim does both: what the first-person crosshair asks.
     pub fn would_hit(
         snapshot: &Snapshot,
         seat: i32,

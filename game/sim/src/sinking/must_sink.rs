@@ -1,6 +1,4 @@
-//! Every match's hit sinks her: hits drawn from the sinking stream are quick-checked and baked
-//! until one sinks her, then a heavier fallback, then her sure hit. Every draw comes before the
-//! accepted bake, so the sinking stays pure in (ship, scenario, seed). An explicit hit is as given.
+//! Every draw comes before the accepted bake, so the sinking stays pure in (ship, scenario, seed).
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -27,7 +25,7 @@ use crate::sinking::sink_timeline::SinkTimeline;
 use crate::sinking::sink_timeline::TimelineEnd;
 use std::sync::Arc;
 
-/// Where a timeline's origin (SinkTimeline.Origin) keeps each count of its Choice, and the hit's moment, start and width and the sea's wave height, each as a 64-bit float's bits — a still sea's origin ends at the width, so it reads as it did before there were waves.
+/// Places in SinkTimeline.Origin, floats as bits; a still sea's ends at Width, as before waves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Origin {
     #[default]
@@ -43,10 +41,8 @@ pub enum Origin {
 }
 
 impl Origin {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 9;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Origin> {
         match value {
             0 => Some(Origin::Draws),
@@ -63,24 +59,23 @@ impl Origin {
     }
 }
 
-/// What was chosen, and how it was come by.
 #[derive(Clone, Debug, Default)]
 pub struct Choice {
     pub hit: Option<Arc<IcebergHit>>,
     pub damage: Option<Arc<HitDamage>>,
     pub timeline: Option<Arc<SinkTimeline>>,
-    /// Hits drawn, those the quick check threw out, and bakes made, the accepted one's among them.
     pub draws: i32,
+    /// By the quick check.
     pub thrown: i32,
+    /// The accepted one's among them.
     pub bakes: i32,
-    /// The fallback's rung that was baked, 0 for none; and whether the sure hit was.
+    /// 0 for none.
     pub rung: i32,
     pub sure: bool,
-    /// Whether it came baked from the host (Replay): drawn again here, never baked.
+    /// Baked by the host (Replay): drawn again here, never baked.
     pub received: bool,
 }
 
-/// Where the rule's next bake comes from: a given hit, draws, the fallback's rungs, the sure hit; or none is left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 enum Source {
     #[default]
@@ -91,9 +86,7 @@ enum Source {
     Out = 4,
 }
 
-/// The must-sink rule's bakes, one after another or side by side: each is started before the
-/// one before it has ended, and weighed in the rule's order once handed back (Baked). Every
-/// way gives the same draws, bakes and choice, to the bit. One thread asks the rule at a time.
+/// Bakes run in turn or side by side give the same choice to the bit; one thread asks at a time.
 #[derive(Clone, Debug)]
 pub struct Choosing {
     structure: Arc<ShipStructure>,
@@ -104,8 +97,7 @@ pub struct Choosing {
     hull: Arc<LevelHull>,
     motion: Option<Shared<ShipMotion>>,
     source: Source,
-    /// The rule as it stands were every bake so far to leave her afloat: hits drawn, thrown out
-    /// and baked; the last drawn and its damage; the fallback's rung and hit; whether it baked.
+    /// As it stands were every bake so far to leave her afloat.
     draws: i32,
     thrown: i32,
     baked: i32,
@@ -114,21 +106,20 @@ pub struct Choosing {
     rung: i32,
     weighted: Option<Arc<IcebergHit>>,
     rung_baked: bool,
-    /// The sea's wave height, drawn after the first hit's draws: every hit's damage is struck in it.
+    /// Drawn after the first hit's draws: every hit's damage is struck in it.
     wave_height: f64,
-    /// Its bakes made so far, in its order, and how many of them it has weighed; whether one handed back is one it takes, so that none after it is made; the one Work() runs; what it chose, once it has.
     bakes: Vec<Bake>,
     weighed: i32,
+    /// One handed back is taken, so none after it is made.
     taking: bool,
-    /// The bake Work is running, by its place among the bakes.
     working: Option<usize>,
     chosen: Option<Arc<Choice>>,
-    /// The steps its bakes have taken so far: Work's, and those of the bakes handed back.
+    /// Work's, and those of the bakes handed back.
     steps: i64,
 }
 
 impl Choosing {
-    /// The rule for a structure under a scenario, drawing from the sinking stream — none for an explicit hit — with the sea's physics.
+    /// No stream for an explicit hit.
     pub fn new(
         structure: Arc<ShipStructure>,
         scenario: Arc<SinkScenario>,
@@ -181,7 +172,7 @@ impl Choosing {
         }
     }
 
-    /// Goes on for up to so many of its bakes' steps, one bake after another — first any made before and not handed back, from where it was left; whether it is done.
+    /// First any bake made and not handed back, from where it was left; whether it is done.
     pub fn work(&mut self, steps: i64) -> bool {
         let mut left = steps;
         while self.chosen.is_none() && left > 0 {
@@ -218,17 +209,15 @@ impl Choosing {
         self.chosen.is_some()
     }
 
-    /// The steps its bakes have taken so far.
     pub fn steps(&self) -> i64 {
         self.steps
     }
 
-    /// What it chose, once done; null before.
     pub fn choice(&self) -> Option<Arc<Choice>> {
         self.chosen.clone()
     }
 
-    /// The rule's next bake, to be run to its end and handed back (Baked): the next hit it bakes were every bake before it to leave her afloat. Null once it has chosen, once a bake handed back is one it takes — it never takes one after that —, or once its last bake is made.
+    /// To be run to its end and handed back (Baked); none once chosen, taking, or out of bakes.
     #[expect(
         clippy::should_implement_trait,
         reason = "C#'s Choosing.Next: one bake handed out, no iterator"
@@ -237,7 +226,7 @@ impl Choosing {
         self.next_at().map(|at| self.bakes[at].clone())
     }
 
-    /// A bake Next() made, run to its end, handed back in any order: weighed once every bake before it has been — the first played, or the last, chosen. One not over is left for Work() to run on from where it stands.
+    /// In any order: weighed once every bake before it has been; one not over is left to Work().
     pub fn baked(&mut self, bake: Bake) {
         if self.chosen.is_some() || bake.back || !bake.is_done() {
             return;
@@ -257,7 +246,6 @@ impl Choosing {
         self.weigh(at);
     }
 
-    /// The next bake to run, as Next finds it, by its place among the bakes.
     fn next_at(&mut self) -> Option<usize> {
         while self.chosen.is_none() && !self.taking {
             match self.source {
@@ -286,14 +274,12 @@ impl Choosing {
         None
     }
 
-    /// The first bake made and not yet back, from the first not yet weighed on.
+    /// From the first not yet weighed on.
     fn unfinished(&self) -> Option<usize> {
         (self.weighed as usize..self.bakes.len()).find(|&at| !self.bakes[at].back)
     }
 
-    /// A bake is back: taken when it is the last or her sinking can be played, else dropped;
-    /// the first in order of making not yet weighed that is taken, all before it back and not
-    /// taken, is chosen.
+    /// Taken if last or played; the first taken, all before it back and dropped, is chosen.
     fn weigh(&mut self, at: usize) {
         let bake = &mut self.bakes[at];
         bake.back = true;
@@ -317,7 +303,7 @@ impl Choosing {
         }
     }
 
-    /// The scenario's own hit, baked to its cap: the last.
+    /// Baked to the cap, taken whatever it leaves.
     fn given_bake(&mut self) -> usize {
         let hit = self
             .scenario
@@ -335,8 +321,7 @@ impl Choosing {
         self.made(given, cap, true)
     }
 
-    /// A hit drawn from the bands, baked within the bound when it founders quickly enough to
-    /// be worth it; thrown otherwise. Enough of either goes on to the rungs.
+    /// Baked within the bound if it founders quickly enough, thrown if not; enough goes to rungs.
     fn draw(&mut self) -> Option<usize> {
         let stream = self.stream.as_mut().expect("the sink stream");
         let hit = Arc::new(IcebergHit::draw(&self.bands, stream));
@@ -389,15 +374,13 @@ impl Choosing {
         None
     }
 
-    /// On to the rungs, from the last hit drawn.
     fn onto_rungs(&mut self) {
         self.weighted = self.last_hit.clone();
         self.rung = 0;
         self.source = Source::Rungs;
     }
 
-    /// The next rung's heavier hit that founders quickly enough, baked within the bound; on to
-    /// the sure hit after it, or once none does.
+    /// The next heavier hit that founders quickly enough; then, or failing that, the sure hit.
     fn next_rung(&mut self) -> Option<usize> {
         while self.rung < self.scenario.rungs {
             self.rung += 1;
@@ -451,7 +434,7 @@ impl Choosing {
         None
     }
 
-    /// Her sure hit, at the last drawn hit's moment, baked to the cap: the last.
+    /// At the last drawn hit's moment, baked to the cap.
     fn sure_bake(&mut self) -> usize {
         let mut hit = self
             .structure
@@ -475,7 +458,6 @@ impl Choosing {
         self.made(sure, cap, true)
     }
 
-    /// A bake of a choice to a cap, on the scenario's sea depth, kept among the bakes.
     fn made(&mut self, mut choice: Choice, cap: f64, last: bool) -> usize {
         let damage = choice.damage.as_mut().expect("the choice's damage");
         Arc::make_mut(damage).sea_depth = self.scenario.sea_depth;
@@ -491,7 +473,7 @@ impl Choosing {
         self.bakes.len() - 1
     }
 
-    /// How long a drawn hit's bake runs: as long as she must sink within, or the cap.
+    /// As long as she must sink within, or the cap.
     fn bound(&self) -> f64 {
         let within = self.scenario.sinks_within;
         if within > 0.0 {
@@ -501,7 +483,6 @@ impl Choosing {
         }
     }
 
-    /// The bake taken is chosen: its choice, with its timeline and where it came from.
     fn finish(&mut self, at: usize) {
         let bake = &mut self.bakes[at];
         let mut chosen = (*bake.choice).clone();
@@ -515,21 +496,20 @@ impl Choosing {
     }
 }
 
-/// One of the must-sink rule's bakes (Choosing.Next): a hit's sinking, made at its first step and run to its end wherever its caller runs it — a slice of steps at a time, on one thread at a time —, and what the rule chooses if it takes it.
+/// Made at its first step, run a slice at a time wherever its caller runs it, one thread at once.
 #[derive(Clone, Debug)]
 pub struct Bake {
     structure: Arc<ShipStructure>,
     sea: Arc<SeaPhysics>,
     cap: f64,
     bake: Option<SinkBake>,
-    /// What the rule chooses if it takes this bake: its hit, its damage, how it came by them.
     pub(crate) choice: Arc<Choice>,
-    /// Whether the rule takes it whatever it leaves: the sure hit, or a given one.
+    /// Taken whatever it leaves: the sure hit, or a given one.
     pub(crate) last: bool,
-    /// Whether it is back with the rule, run to its end — handed back (Choosing.Baked) or ended under Work() —, and whether the rule takes it if every bake before it leaves her afloat: played, or the last.
+    /// Run to its end and handed back (Choosing.Baked) or ended under Work().
     pub(crate) back: bool,
     pub(crate) taken: bool,
-    /// Its place among the bakes its Choosing made: how a copy Next handed out finds it again (Baked).
+    /// How a copy Next handed out finds its place again (Baked).
     pub(crate) id: i32,
 }
 
@@ -554,7 +534,7 @@ impl Bake {
         }
     }
 
-    /// Runs it on by up to so many steps, made at the first; whether it is over.
+    /// Whether it is over.
     pub fn run(&mut self, steps: i64) -> bool {
         let bake = self.bake.get_or_insert_with(|| {
             SinkBake::of(
@@ -572,22 +552,21 @@ impl Bake {
         self.bake.as_ref().is_some_and(|bake| bake.is_done())
     }
 
-    /// The steps it has taken so far.
     pub fn steps(&self) -> i32 {
         self.bake.as_ref().map_or(0, |bake| bake.steps())
     }
 
-    /// How it ended: to be asked once it has.
+    /// Once it has ended.
     pub fn end(&self) -> sink_timeline::TimelineEnd {
         self.bake.as_ref().expect("a bake run").end()
     }
 
-    /// Its timeline, compacted: to be asked once it has ended.
+    /// Compacted, once it has ended.
     pub fn timeline(&mut self) -> Arc<SinkTimeline> {
         self.bake.as_mut().expect("a bake run").timeline()
     }
 
-    /// Lets its states go: the rule needs nothing more of a bake that left her afloat.
+    /// The rule needs nothing more of a bake that left her afloat.
     #[expect(
         clippy::should_implement_trait,
         reason = "C#'s Bake.Drop: its states let go, the bake kept"
@@ -597,12 +576,12 @@ impl Bake {
     }
 }
 
-/// One way water can pass (Ways): its two sides, its least and greatest corners, the depth of water over its foot it passes under, and whether it is a leak.
 #[derive(Clone, Debug)]
 struct Way {
     pub first: i32,
     pub second: i32,
     pub corners: Vec<f64>,
+    /// The depth of water over its foot it passes under.
     pub under: f64,
     pub leak: bool,
 }
@@ -619,12 +598,11 @@ impl Way {
     }
 }
 
-/// Every match's hit sinks her: hits are drawn, quick-checked and baked until one sinks her,
-/// then a heavier fallback, then her sure hit. Every draw comes before the accepted bake.
+/// Hits drawn, quick-checked and baked until one sinks her, then heavier ones, then a sure hit.
 pub struct MustSink;
 
 impl MustSink {
-    /// The hit a structure's match under a scenario plays, drawn from the sinking stream, with the sea's physics: Choosing run straight through.
+    /// Choosing run straight through.
     pub fn choose(
         structure: &Arc<ShipStructure>,
         scenario: &Arc<SinkScenario>,
@@ -641,12 +619,12 @@ impl MustSink {
         choosing.choice().expect("a choice")
     }
 
-    /// Whether a match plays a bake that ends some way: she is gone within the cap, or — a coast scenario's wreck — rests on the bottom with part of her dry, where the match goes on until one seat is left. Afloat — upright, or upside down on air still leaking at the cap — it draws again.
+    /// Gone within the cap, or aground part dry (a coast wreck); still afloat, it draws again.
     pub fn played(end: sink_timeline::TimelineEnd) -> bool {
         end == TimelineEnd::Gone || end == TimelineEnd::Aground
     }
 
-    /// A scenario's explicit hit on a structure, baked as given under the sea: past the rule, so it may leave her afloat.
+    /// Past the rule, so it may leave her afloat.
     pub fn given(
         structure: &Arc<ShipStructure>,
         scenario: &Arc<SinkScenario>,
@@ -662,8 +640,7 @@ impl MustSink {
         choosing.choice().expect("a choice")
     }
 
-    /// The Choice a host's timeline was baked from, drawn again from the sinking stream but never
-    /// baked or quick-checked. None when the hit drawn is not the one the origin names.
+    /// Drawn again, never baked or checked; None when the hit drawn is not the origin's.
     pub fn replay(
         structure: &Arc<ShipStructure>,
         scenario: &Arc<SinkScenario>,
@@ -748,7 +725,6 @@ impl MustSink {
         Some(Arc::new(choice))
     }
 
-    /// A choice's counts, its hit's moment, start and width and its sea's wave height, as a timeline's origin keeps them.
     pub fn origin_of(choice: &Arc<Choice>) -> Vec<i64> {
         let mut origin = vec![
             choice.draws as i64,
@@ -761,8 +737,6 @@ impl MustSink {
         origin
     }
 
-    /// A choice's hit to the bit: its moment, its start and its width, and the waves' height
-    /// when there are any.
     fn hit_bits(choice: &Choice) -> Vec<i64> {
         let hit = choice.hit.as_ref().expect("the choice's hit");
         let mut numbers = vec![
@@ -778,9 +752,7 @@ impl MustSink {
         numbers
     }
 
-    /// The quick check, without the bake: whether she founders with every cell the gash opens
-    /// flooded, and each cell those overflow into in turn: no sea level holds her, her dry deck
-    /// runs short, or she is unstable, at any state the flooding passes through.
+    /// The quick check: the gash's cells flooded, then each they overflow into, without a bake.
     pub fn founders(
         structure: &Arc<ShipStructure>,
         damage: &Arc<HitDamage>,
@@ -864,8 +836,7 @@ impl MustSink {
         false
     }
 
-    /// Whether, at a level and a tilt, she is short of what must stay dry: a corner of her main
-    /// deck less than spare over the sea, the sea within spare of it, or no stability left.
+    /// A main-deck corner under `spare` over the sea, the sea within spare, or no stability left.
     fn short(
         structure: &ShipStructure,
         sea: &SeaPhysics,
@@ -905,13 +876,11 @@ impl MustSink {
         Self::stability(structure, sea, flooded, level) <= 0.0
     }
 
-    /// Her own mass's volume of sea.
     fn own(structure: &ShipStructure, sea: &SeaPhysics) -> f64 {
         structure.total_mass() / sea.sea_density
     }
 
-    /// How far the lowest corner of a box (low x, y, z, then high) stands over the sea at a
-    /// level, turned by a tilt — its rise, its pitch and its roll slopes — about her centre.
+    /// The box's lowest corner over the sea; tilt is rise, pitch and roll slopes about her centre.
     fn clearance(corners: &[f64], tilt: &[f64], motion: Option<&ShipMotion>, level: f64) -> f64 {
         let Some(motion) = motion else {
             return corners[1] - level;
@@ -928,8 +897,7 @@ impl MustSink {
         lowest + tilt[0] - level
     }
 
-    /// How she would settle at a level with her flooded cells' water in her: her lift upright
-    /// less that water and its free surface, turned to rest (ShipMotion.RestTurn).
+    /// Her upright lift less the water and its free surface, turned to rest (ShipMotion.RestTurn).
     fn tilt(
         structure: &ShipStructure,
         sea: &SeaPhysics,
@@ -988,9 +956,7 @@ impl MustSink {
         motion.rest_turn(&upright, &lift)
     }
 
-    /// The ways water can go between her cells and the sea: every opening of hers and the
-    /// damage's — her walls' panels too with failing on — open, or shut with the head it gives
-    /// way (or leaks) under times failing; one shut that never gives way is no way.
+    /// A shut one passes under its failing head times `failing`; one that never gives is no way.
     fn ways(structure: &ShipStructure, damage: &HitDamage, failing: f64) -> Vec<Way> {
         let mut ways = Vec::new();
         let mut openings = structure.openings.clone();
@@ -1056,8 +1022,7 @@ impl MustSink {
         ways
     }
 
-    /// The level she floats at upright with her flooded cells' water in her, found by halving;
-    /// infinity where even her top under leaves her short.
+    /// Upright, by halving; infinity where even her top under leaves her short.
     fn level(
         structure: &ShipStructure,
         sea: &SeaPhysics,
@@ -1083,7 +1048,6 @@ impl MustSink {
         high
     }
 
-    /// What she pushes aside at a height over her own volume and her flooded cells' water.
     fn spare(
         structure: &ShipStructure,
         sea: &SeaPhysics,
@@ -1102,15 +1066,13 @@ impl MustSink {
         spare
     }
 
-    /// The water a cell open to the sea holds with the sea at a height.
     fn water(cell: &FloodCell, sea: &SeaPhysics, height: f64) -> f64 {
         let depth = SimMath::clamp(height - cell.low.y, 0.0, cell.high.y - cell.low.y);
         let plan = (cell.high.x - cell.low.x) * (cell.high.z - cell.low.z);
         plan * cell.permeability_in(sea) * cell.shape * depth
     }
 
-    /// Her metacentric height upright at a height with her flooded cells' water in her, less
-    /// their free surfaces'.
+    /// Upright metacentric height, less the flooded cells' free surfaces.
     fn stability(structure: &ShipStructure, sea: &SeaPhysics, flooded: &[u8], height: f64) -> f64 {
         let mut displaced = structure.total_mass() / sea.sea_density;
         let mut centre = structure.mass_centre();
@@ -1154,7 +1116,7 @@ impl MustSink {
         upright - (loose / displaced)
     }
 
-    /// A hit one rung heavier: twice its equivalent width, and run on over the next cell along her past one end — forward on an odd rung, aft on an even one, and the other way once that end is at her hit zone's — so that the rungs spread the gash out from where it struck.
+    /// Twice as wide and a cell longer, forward on odd rungs and aft on even, within her hit zone.
     pub fn heavier(
         hit: &Arc<IcebergHit>,
         structure: &Arc<ShipStructure>,
@@ -1192,7 +1154,7 @@ impl MustSink {
         Arc::new(made)
     }
 
-    /// The nth end past x, each more than a sliver past the one before; infinity for none.
+    /// Each more than a sliver past the one before; infinity for none.
     fn past(ends: &[f64], x: f64, nth: i32) -> f64 {
         let mut found = 0;
         let mut last = x;
@@ -1209,8 +1171,7 @@ impl MustSink {
         f64::INFINITY
     }
 
-    /// The nth end before x, each more than a sliver before the one after; minus infinity for
-    /// none.
+    /// Each more than a sliver before the one after; minus infinity for none.
     fn before(ends: &[f64], x: f64, nth: i32) -> f64 {
         let mut found = 0;
         let mut last = x;

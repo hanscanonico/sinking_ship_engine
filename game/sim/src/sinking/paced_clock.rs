@@ -1,14 +1,9 @@
-//! A sinking's paced clock (SinkPacing.ClockOf): physics seconds after the hit to match seconds
-//! and back, straight between knots, one to one before the first. Only +, −, × and ÷, so it is
-//! built the same from the same timeline on the host and on a client.
-
-/// Physics seconds to match seconds and back (C# `PacedClock`).
+/// Physics seconds to match seconds and back; +, −, ×, ÷ only, so host and client agree.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PacedClock {
-    /// Per knot, its physics second and its match second, both rising; the pace — physics
-    /// seconds per match second — from the last on.
     physics: Vec<f64>,
     match_: Vec<f64>,
+    /// Physics seconds per match second past the last knot.
     last_pace: f64,
 }
 
@@ -19,7 +14,6 @@ impl Default for PacedClock {
 }
 
 impl PacedClock {
-    /// The clock that plays the physics as it is: one to one.
     pub fn even() -> PacedClock {
         PacedClock {
             physics: vec![0.0],
@@ -28,8 +22,7 @@ impl PacedClock {
         }
     }
 
-    /// Adds a knot so many physics seconds after the last, played at a pace — physics
-    /// seconds per match second — and keeps that pace as the last.
+    /// `pace`: physics seconds per match second, kept past this knot.
     pub fn add(&mut self, physics_seconds: f64, pace: f64) {
         let physics = self.physics[self.physics.len() - 1] + physics_seconds;
         self.physics.push(physics);
@@ -38,19 +31,16 @@ impl PacedClock {
         self.last_pace = pace;
     }
 
-    /// The match second some seconds of physics after the hit are played at.
     pub fn match_of(&self, seconds: f64) -> f64 {
         read(seconds, &self.physics, &self.match_, 1.0 / self.last_pace)
     }
 
-    /// The physics second the match stands at some seconds after the hit.
     pub fn physics_of(&self, seconds: f64) -> f64 {
         read(seconds, &self.match_, &self.physics, self.last_pace)
     }
 }
 
-/// A second on the from knots, read on the to knots: straight between the two either
-/// side, one to one before the first, on at past after the last.
+/// Straight between knots, one to one before the first, at `past` after the last.
 fn read(at: f64, from: &[f64], to: &[f64], past: f64) -> f64 {
     let last = from.len() - 1;
     if at <= from[0] {

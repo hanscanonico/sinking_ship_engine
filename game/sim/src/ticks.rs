@@ -1,13 +1,11 @@
-//! The sim's only clock (D2, `Ticks.cs`): a duration is a count of ticks at a fixed 30 Hz.
-//! Data is authored in seconds and converted here, once per match. Rate is code, not
-//! tuning: changing it moves every timing, the wire format and the goldens.
+//! The sim's only clock (D2, `Ticks.cs`): data in seconds, converted to 30 Hz ticks per match.
 
 use crate::sim_math::SimMath;
 
-/// The tick clock (C# `Ticks`).
 pub struct Ticks;
 
 impl Ticks {
+    // Code, not tuning: changing it moves every timing, the wire format and the goldens.
     pub const RATE: i32 = 30;
 
     pub const SECONDS_PER_TICK: f64 = 1.0 / Self::RATE as f64;

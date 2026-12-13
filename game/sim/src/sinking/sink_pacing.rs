@@ -1,14 +1,9 @@
-//! How a sinking is paced in match time: the physics untouched, its seconds played faster or
-//! slower by how far she has flooded, within Slowest and Fastest. The numbers live in
-//! rules/sink_pacing.json; a scenario may carry its own.
-
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
 use crate::data::sinking_loaders::SinkingLoaders;
 use crate::sim_math::SimMath;
 use crate::sinking::paced_clock::PacedClock;
 
-/// Where a share of her flooding stands: the opening, the middle, the end before the plunge, and the plunge.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Phase {
     #[default]
@@ -19,10 +14,8 @@ pub enum Phase {
 }
 
 impl Phase {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 4;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Phase> {
         match value {
             0 => Some(Phase::Opening),
@@ -34,28 +27,26 @@ impl Phase {
     }
 }
 
-/// How a sinking is paced in match time: the physics untouched, its seconds played faster or
-/// slower by how far she has flooded, within Slowest and Fastest times the physics.
+/// The physics untouched, its seconds played faster or slower by how far she has flooded.
 #[derive(Clone, Debug)]
 pub struct SinkPacing {
     /// Match seconds from the hit to her going, the clock at 1.
     pub length: f64,
-    /// Where her flooding share leaves the opening, the middle, and starts the plunge.
+    /// Flooding shares.
     pub opening_until: f64,
     pub middle_until: f64,
     pub plunge_from: f64,
-    /// The shares of the length the opening and the middle take; the end takes the rest.
+    /// Shares of the length; the end takes the rest.
     pub opening_share: f64,
     pub middle_share: f64,
-    /// The plunge's least match seconds.
+    /// Match seconds.
     pub plunge_least: f64,
-    /// Physics seconds per match second, at least and at most.
+    /// Physics seconds per match second.
     pub slowest: f64,
     pub fastest: f64,
 }
 
 impl Default for SinkPacing {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         SinkPacing {
             length: 0.0,
@@ -74,14 +65,13 @@ impl Default for SinkPacing {
 impl SinkPacing {
     pub const PATH: &str = "rules/sink_pacing.json";
 
-    /// The shared pacing in the Data folder at a path.
+    /// The shared pacing; a scenario may carry its own.
     pub fn load_default(data_root: &str) -> Result<SinkPacing, DataError> {
         let value = DataFiles::new(data_root).file(Self::PATH)?;
         SinkingLoaders::read_sink_pacing(&value, Self::PATH)
     }
 
-    /// The paced clock of a sinking given when she first holds each SunkSteps-th of her water
-    /// (-1 for never): each step its phase's share of the length, held within Slowest…Fastest.
+    /// `sunk`: when she first holds each SunkSteps-th of her water, -1 for never.
     pub fn clock_of(&self, sunk: &[f64]) -> PacedClock {
         let mut clock = PacedClock::even();
         let steps = sunk.len() as i32;
@@ -128,12 +118,11 @@ impl SinkPacing {
         clock
     }
 
-    /// The share of the length the end, the plunge with it, takes: what the opening and the middle leave.
+    /// The plunge's included.
     pub fn end_share(&self) -> f64 {
         1.0 - self.opening_share - self.middle_share
     }
 
-    /// The phase a flooding share stands in.
     fn phase_of(&self, share: f64) -> Phase {
         if share < self.opening_until {
             return Phase::Opening;
@@ -150,7 +139,6 @@ impl SinkPacing {
         }
     }
 
-    /// Every reason this pacing cannot pace a sinking; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.length <= 0.0 {

@@ -1,7 +1,4 @@
-//! One point on a sinking's timeline. Signed, so no end or side is assumed: positive trim is
-//! bow down, positive heel is starboard down.
-
-/// One point on a sinking's timeline. Signed, so no end or side is assumed: positive trim is bow down, positive heel is starboard down.
+/// Signed, so no end or side is assumed: positive trim is bow down, positive heel starboard down.
 #[derive(Clone, Debug)]
 pub struct SinkKeyframe {
     /// Seconds after the scenario's start.
@@ -10,12 +7,11 @@ pub struct SinkKeyframe {
     pub sink: f64,
     pub trim_deg: f64,
     pub heel_deg: f64,
-    /// The name of the phase that begins here, for the HUD's banner; empty carries the one before on.
+    /// The phase beginning here, for the HUD's banner; empty carries the one before on.
     pub phase: String,
 }
 
 impl Default for SinkKeyframe {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         SinkKeyframe {
             at: 0.0,

@@ -1,12 +1,10 @@
-//! How a hull floats when nothing moves: a section or box cut by the sea's plane at any
-//! attitude (volume, centre, waterplane), the sea height for a displacement, and the attitude
-//! of balance. Only +, −, ×, ÷ and √ on f64 run here: no sine or cosine.
+//! How a hull floats when nothing moves. Only +, −, ×, ÷ and √ on f64: no sine or cosine.
 
 use crate::sim_math::SimMath;
 use crate::sinking::hull_section::HullSection;
 use crate::sinking::tilted_box::sort_doubles;
 
-/// The sea in ship space: a ship point p is under it where up · p &lt; Height, up being the world's up in the ship's axes, a unit vector.
+/// In ship space: p is under it where up · p < height, up the world's up as a unit vector.
 #[derive(Clone, Debug)]
 pub struct Sea {
     pub up_x: f64,
@@ -16,7 +14,7 @@ pub struct Sea {
 }
 
 impl Sea {
-    /// The world's up along (x, y, z) in the ship's axes — any length — and the sea so far up it from her origin.
+    /// (x, y, z) the world's up in her axes, any length.
     pub fn new(x: f64, y: f64, z: f64, at: f64) -> Self {
         let length = SimMath::sqrt((x * x) + (y * y) + (z * z));
         Sea {
@@ -27,28 +25,27 @@ impl Sea {
         }
     }
 
-    /// How far under the sea ship point (x, y, z) stands; negative above it.
+    /// Negative above the sea.
     pub fn depth(&self, x: f64, y: f64, z: f64) -> f64 {
         self.height - ((self.up_x * x) + (self.up_y * y) + (self.up_z * z))
     }
 
-    /// Her trim: the slope her length makes with the sea, positive bow down.
+    /// A slope, positive bow down.
     pub fn trim(&self) -> f64 {
         -self.up_x / self.up_y
     }
 
-    /// Her list: the slope her beam makes with the sea, positive starboard down.
+    /// A slope, positive starboard down.
     pub fn list(&self) -> f64 {
         -self.up_z / self.up_y
     }
 
-    /// The same attitude with the sea so far up from her origin.
     pub fn at_height(&self, at: f64) -> Sea {
         Sea::new(self.up_x, self.up_y, self.up_z, at)
     }
 }
 
-/// What lies under the sea: its volume and centre, and the waterplane — its area, which the volume grows by per metre the sea rises, and its centre. Ship space.
+/// What lies under the sea, ship space; waterplane is the volume's growth per metre the sea rises.
 #[derive(Clone, Debug, Default)]
 pub struct Cut {
     pub volume: f64,
@@ -62,7 +59,6 @@ pub struct Cut {
 }
 
 impl Cut {
-    /// Takes another in with this: volumes and areas added, centres weighed.
     pub fn add(&mut self, other: &Cut) {
         let volume_sum = self.volume + other.volume;
         if volume_sum > Hydrostatics::EPSILON {
@@ -86,37 +82,36 @@ impl Cut {
     }
 }
 
-/// How a hull floats when nothing moves: sections and boxes cut by the sea's plane at any
-/// attitude, the sea height for a displacement, and the attitude of balance (strip method).
+/// Strip method.
 pub struct Hydrostatics;
 
 impl Hydrostatics {
-    /// How near a solved height comes to the volume asked of it, in m³; how near a rest brings her lift over her weight, in metres; and the most steps either takes.
+    /// m³.
     pub const VOLUME_TOLERANCE: f64 = 1e-9;
 
+    /// Metres.
     pub const LEVER_TOLERANCE: f64 = 1e-9;
 
     pub const SOLVE_STEPS: i32 = 60;
 
-    /// The slope a rest's slopes are nudged by to learn how her lever turns with them, and the extra list her stability is measured at.
+    /// The slope nudge that learns how her lever turns with her slopes.
     pub const NUDGE: f64 = 1e-6;
 
+    /// The extra list her stability is measured at.
     pub const HEEL: f64 = 0.01;
 
-    /// Below this a length or an area is nothing.
     pub const EPSILON: f64 = 1e-12;
 
-    /// The level sea standing at a height in ship space.
     pub fn level(at: f64) -> Sea {
         Sea::new(0.0, 1.0, 0.0, at)
     }
 
-    /// The sea over a ship trimmed and listed — each a slope, positive bow down and starboard down — standing so far up from her origin.
+    /// Slopes, positive bow down and starboard down.
     pub fn inclined(trim: f64, list: f64, at: f64) -> Sea {
         Sea::new(-trim, 1.0, -list, at)
     }
 
-    /// A section under the sea: its outline cut by the sea's line at its x, times its length.
+    /// Its outline cut by the sea's line at its x, times its length.
     pub fn cut_section(section: &HullSection, sea: &Sea) -> Cut {
         let mut cut = Cut::default();
         let outline = &section.outline;
@@ -174,7 +169,6 @@ impl Hydrostatics {
         cut
     }
 
-    /// Every section of some under the sea, together.
     pub fn cut_hull(sections: &[HullSection], sea: &Sea) -> Cut {
         let mut cut = Cut::default();
         for section in sections {
@@ -184,7 +178,7 @@ impl Hydrostatics {
         cut
     }
 
-    /// The box from (x0, y0, z0) to (x1, y1, z1) under the sea: each face clipped to the sea, the volume summed in tetrahedra from a point on the sea's plane, so the cut face adds nothing to it.
+    /// Tetrahedra from a point on the sea's plane over each clipped face: the cut face adds none.
     pub fn cut_box(x0: f64, x1: f64, y0: f64, y1: f64, z0: f64, z1: f64, sea: &Sea) -> Cut {
         let faces: [[f64; 12]; 6] = [
             [x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0],
@@ -195,7 +189,6 @@ impl Hydrostatics {
             [x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1],
         ];
 
-        // The box's middle dropped onto the sea's plane.
         let off = sea.depth((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
         let apex = [
             ((x0 + x1) * 0.5) + (sea.up_x * off),
@@ -210,7 +203,7 @@ impl Hydrostatics {
         for face in &faces {
             kept.clear();
 
-            // Where the face leaves the sea, then where it comes back under it.
+            // Where the face leaves the sea, then where it comes back.
             let mut edge = [0.0; 6];
             let mut crossed = 0;
             for corner in 0..4 {
@@ -278,7 +271,7 @@ impl Hydrostatics {
         cut
     }
 
-    /// The sea at a sea's attitude, at the height where some sections displace a volume: the draught at which her lift is her weight. A volume more than the hull holds leaves the sea over all of her.
+    /// The height where she displaces volume; more than her hull holds puts the sea over her.
     pub fn float_at(sections: &[HullSection], sea: &Sea, volume: f64) -> Sea {
         let mut low = f64::INFINITY;
         let mut high = f64::NEG_INFINITY;
@@ -319,7 +312,7 @@ impl Hydrostatics {
         sea.at_height(at)
     }
 
-    /// How far her lift under the sea — a cut's centre — stands from the vertical through her weight's centre (x, y, z), resolved along her length and across her beam, level: 0, 0 at rest. Across, positive is to starboard, so on a list to starboard a positive lever rights her.
+    /// Lift off the vertical through her weight, along and across (+ starboard): 0, 0 at rest.
     pub fn lever(cut: &Cut, centre: &[f64], sea: &Sea) -> Vec<f64> {
         let dx = cut.x - centre[0];
         let dy = cut.y - centre[1];
@@ -331,7 +324,7 @@ impl Hydrostatics {
         ]
     }
 
-    /// Where some sections rest displacing a volume with their weight's centre (x, y, z): the trim and list at which her lift stands straight over her weight, near upright, and the sea's height there.
+    /// The trim and list nearest upright where her lift stands straight over her weight.
     pub fn rest(sections: &[HullSection], volume: f64, centre: &[f64]) -> Sea {
         let mut trim = 0.0;
         let mut list = 0.0;
@@ -363,7 +356,7 @@ impl Hydrostatics {
         sea
     }
 
-    /// Her metacentric height (GM) at a rest, in metres: how far her lift's lever grows per unit of list, listed a little further to starboard — positive when a list rights itself.
+    /// GM in metres, from a little more list to starboard: positive when a list rights itself.
     pub fn metacentric_height(
         sections: &[HullSection],
         volume: f64,
@@ -383,7 +376,6 @@ impl Hydrostatics {
         (listed[1] - at_rest[1]) * SimMath::sqrt(1.0 + (Self::HEEL * Self::HEEL)) / Self::HEEL
     }
 
-    /// The cut's waterplane: the chord of the sea's line across the section, and its middle.
     fn waterline(
         cut: &mut Cut,
         section: &HullSection,
@@ -420,7 +412,6 @@ impl Hydrostatics {
         cut.plane_y = (sea.up_y * base) + (sea.up_z * middle / across);
     }
 
-    /// Her lever at a trim and list, floated to the volume.
     fn lever_at(
         sections: &[HullSection],
         volume: f64,
@@ -433,7 +424,7 @@ impl Hydrostatics {
     }
 }
 
-/// Six times the volume of the tetrahedron from the apex to three points, over six.
+/// Signed volume of the tetrahedron from the apex to three points.
 fn tetrahedron(apex: &[f64; 3], points: &[f64], a: usize, b: usize, c: usize) -> f64 {
     let ax = points[a] - apex[0];
     let ay = points[a + 1] - apex[1];
@@ -449,7 +440,7 @@ fn tetrahedron(apex: &[f64; 3], points: &[f64], a: usize, b: usize, c: usize) ->
         / 6.0
 }
 
-/// The area of the triangle from the apex to two points, as it faces the sea's up.
+/// The triangle's area as it faces the sea's up.
 fn facing_area(apex: &[f64; 3], points: &[f64], a: usize, b: usize, sea: &Sea) -> f64 {
     let ax = points[a] - apex[0];
     let ay = points[a + 1] - apex[1];

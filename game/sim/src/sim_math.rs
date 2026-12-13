@@ -1,6 +1,4 @@
-//! The sim's only door to std's float maths: `sqrt`, `floor`, `ceil` and `abs`, which IEEE 754
-//! gives one answer each on every platform. Everything else is worked from those (ExactMath):
-//! platforms' C libraries disagree. Add no other call to std's float maths.
+//! The only door to std's float maths: just sqrt, floor, ceil, abs, exact by IEEE 754 everywhere.
 
 use crate::exact_math::ExactMath;
 
@@ -10,7 +8,6 @@ pub struct SimMath;
 /// 2^52: a double this size or over is whole.
 const WHOLE: f64 = 4503599627370496.0;
 
-/// A double's 52 bits of fraction, and the leading one a normal double does not store.
 const FRACTION_BITS: i64 = (1i64 << 52) - 1;
 
 const HIDDEN_BIT: i64 = 1i64 << 52;
@@ -23,7 +20,6 @@ impl SimMath {
     /// Godot's CMP_EPSILON.
     pub const EPSILON: f64 = 0.00001;
 
-    /// Rounds to the nearest whole number, a half going away from zero.
     #[expect(
         clippy::neg_cmp_op_on_partial_ord,
         reason = "a NaN goes the way C#'s comparison sends it"
@@ -46,7 +42,6 @@ impl SimMath {
         }
     }
 
-    /// Rounds to the nearest whole number, a half going to the even one.
     #[expect(
         clippy::neg_cmp_op_on_partial_ord,
         reason = "a NaN goes the way C#'s comparison sends it"
@@ -75,13 +70,11 @@ impl SimMath {
         Self::round_half_away(value) as i32
     }
 
-    /// Godot's roundi, whole: a 64-bit one.
     pub fn round_to_long(value: f64) -> i64 {
         Self::round_half_away(value) as i64
     }
 
-    /// The 32-bit float nearest a number, a tie to even, as a cast rounds it; worked on the
-    /// double's bits as whole numbers so every runtime agrees. Past the greatest float, infinite.
+    /// As a cast to f32 rounds, worked on the double's bits as integers so every runtime agrees.
     pub fn round_to_single(value: f64) -> f64 {
         let bits = value.to_bits() as i64;
         let biased = ((bits >> 52) & 0x7FF) as i32;
@@ -92,10 +85,9 @@ impl SimMath {
         let negative = bits & i64::MIN;
         let mut exponent = biased - 1023;
 
-        // The significand as a whole number of the double's last place, its leading one written in.
         let significand = (bits & FRACTION_BITS) | (if biased == 0 { 0 } else { HIDDEN_BIT });
 
-        // How many of its low bits fall below the float's last place: 29 for a normal float, more under 2^-126.
+        // Bits below the float's last place: 29 for a normal float, more under 2^-126.
         let below = if exponent < -126 {
             29 + (-126 - exponent)
         } else {
@@ -140,7 +132,7 @@ impl SimMath {
         value.sqrt()
     }
 
-    /// The sim's own (`ExactMath`), as cos, tan, atan, atan2, asin and pow are: the same bits everywhere.
+    /// ExactMath's, as the other transcendentals here: libm differs between platforms.
     pub fn sin(angle: f64) -> f64 {
         ExactMath::sin(angle)
     }
@@ -149,7 +141,6 @@ impl SimMath {
         ExactMath::cos(angle)
     }
 
-    /// An angle read off a rotation, for a label or a pose.
     pub fn atan2(y: f64, x: f64) -> f64 {
         ExactMath::atan2(y, x)
     }
@@ -169,22 +160,18 @@ impl SimMath {
         }
     }
 
-    /// A cube root of a flow, a share to a power.
     pub fn pow(value: f64, power: f64) -> f64 {
         ExactMath::pow(value, power)
     }
 
-    /// Godot's deg_to_rad.
     pub fn deg_to_rad(degrees: f64) -> f64 {
         degrees * (Self::PI / 180.0)
     }
 
-    /// Godot's rad_to_deg.
     pub fn rad_to_deg(radians: f64) -> f64 {
         radians * (180.0 / Self::PI)
     }
 
-    /// Godot's signf: 1, -1 or 0.
     pub fn sign(value: f64) -> f64 {
         if value > 0.0 {
             1.0
@@ -195,13 +182,11 @@ impl SimMath {
         }
     }
 
-    /// Godot's is_zero_approx: nearer nothing than a hundred-thousandth.
     pub fn is_zero_approx(value: f64) -> bool {
         value.abs() < Self::EPSILON
     }
 
-    /// Two to a whole power, exact: a normal double's written straight in its bits, as the
-    /// halvings and doublings would come to; past them, worked out by those.
+    /// Exact: written in the bits where normal, else by halvings and doublings.
     pub fn power_of_two(exponent: i32) -> f64 {
         if (-1022..=1023).contains(&exponent) {
             return f64::from_bits(((exponent + 1023) as u64) << 52);
@@ -233,12 +218,10 @@ impl SimMath {
         remainder
     }
 
-    /// The least whole number not under the value (Godot's ceili).
     pub fn ceil_to_int(value: f64) -> i32 {
         value.ceil() as i32
     }
 
-    /// The greatest whole number not over the value (Godot's floori).
     pub fn floor_to_int(value: f64) -> i32 {
         value.floor() as i32
     }
@@ -251,18 +234,17 @@ impl SimMath {
         value.floor()
     }
 
-    /// Godot's fmod: the remainder with the sign of the dividend (C#'s and Rust's `%`).
+    /// The sign of the dividend.
     pub fn fmod(value: f64, divisor: f64) -> f64 {
         value % divisor
     }
 
-    /// Godot's angle_difference: the shortest turn from one angle to another.
+    /// The shortest turn.
     pub fn angle_difference(from: f64, to: f64) -> f64 {
         let difference = Self::fmod(to - from, Self::TAU);
         Self::fmod(2.0 * difference, Self::TAU) - difference
     }
 
-    /// Godot's lerp_angle: a weight of the shortest turn from one angle to another.
     pub fn lerp_angle(from: f64, to: f64, weight: f64) -> f64 {
         from + (Self::angle_difference(from, to) * weight)
     }
@@ -285,7 +267,6 @@ impl SimMath {
         }
     }
 
-    /// C#'s `SimMath.Min(int, int)`.
     pub fn min_i32(a: i32, b: i32) -> i32 {
         if a < b {
             a
@@ -294,7 +275,6 @@ impl SimMath {
         }
     }
 
-    /// C#'s `SimMath.Max(int, int)`.
     pub fn max_i32(a: i32, b: i32) -> i32 {
         if a > b {
             a
@@ -303,12 +283,10 @@ impl SimMath {
         }
     }
 
-    /// Godot's lerpf: from + (to - from) * weight.
     pub fn lerp(from: f64, to: f64, weight: f64) -> f64 {
         from + ((to - from) * weight)
     }
 
-    /// Godot's clampf.
     pub fn clamp(value: f64, min: f64, max: f64) -> f64 {
         if value < min {
             min
@@ -319,8 +297,7 @@ impl SimMath {
         }
     }
 
-    /// Godot's is_equal_approx for two floats: equal, or within a hundred-thousandth
-    /// of the first's size, and of one at the least.
+    /// Godot's: within EPSILON of the first's size, and of one at the least.
     pub fn is_equal_approx(a: f64, b: f64) -> bool {
         if a == b {
             return true;
@@ -334,7 +311,6 @@ impl SimMath {
         (a - b).abs() < tolerance
     }
 
-    /// C#'s `SimMath.Clamp(int, int, int)`.
     pub fn clamp_i32(value: i32, min: i32, max: i32) -> i32 {
         if value < min {
             min
@@ -345,7 +321,7 @@ impl SimMath {
         }
     }
 
-    /// C#'s `SimMath.Abs(int)`: unchecked, so the least int is itself.
+    /// Unchecked, as C#'s: the least int is itself.
     pub fn abs_i32(value: i32) -> i32 {
         if value < 0 {
             value.wrapping_neg()
@@ -354,7 +330,6 @@ impl SimMath {
         }
     }
 
-    /// C#'s `SimMath.Sign(int)`.
     pub fn sign_i32(value: i32) -> i32 {
         if value > 0 {
             1
@@ -365,7 +340,6 @@ impl SimMath {
         }
     }
 
-    /// Godot's move_toward: from, moved toward to by delta and never past it.
     pub fn move_toward(from: f64, to: f64, delta: f64) -> f64 {
         if (to - from).abs() <= delta {
             to

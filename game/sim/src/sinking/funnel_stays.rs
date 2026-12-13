@@ -1,6 +1,4 @@
-//! Her funnels' stays: a funnel stands while her list and trim are within what its stays hold
-//! and the sea is under its foot, then falls for good toward her low side, creaking first.
-//! Only +, −, ×, ÷ and √ on f64 run here: the same bits on every platform.
+//! Her funnels' stays: each holds to its list and trim limits, then falls toward her low side.
 
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;
@@ -13,8 +11,7 @@ use crate::sinking::sink_failures::SinkFailures;
 use crate::vec2::Vec2;
 use std::sync::Arc;
 
-/// Her funnels' stays: a funnel stands while her list and trim are within what its stays hold
-/// and the sea is under its foot, then falls for good toward her low side, creaking first.
+/// Only +, −, ×, ÷ and √ on f64 run here: the same bits on every platform.
 #[derive(Clone, Debug)]
 pub struct FunnelStays {
     funnels: Vec<ShipFitting>,
@@ -26,7 +23,6 @@ pub struct FunnelStays {
 }
 
 impl FunnelStays {
-    /// The funnels of a structure, creaking as the sea's constants say.
     pub fn new(structure: Arc<ShipStructure>, sea: Arc<SeaPhysics>) -> Self {
         let mut made = FunnelStays {
             funnels: Vec::new(),
@@ -56,17 +52,15 @@ impl FunnelStays {
         made
     }
 
-    /// Her funnels, in her fittings' order.
+    /// In her fittings' order.
     pub fn fittings(&self) -> &[ShipFitting] {
         &self.funnels
     }
 
-    /// Every funnel of a state standing, at the hit.
     pub fn start(&self, state: &mut FloodState) {
         state.fallen = vec![0; self.funnels.len()];
     }
 
-    /// Lets go, in the next state, every funnel it has brought to a limit.
     pub fn follow(&self, next: &mut FloodState) {
         for funnel in 0..self.funnels.len() {
             if next.fallen[funnel] == 0 && self.gap(next, funnel) <= SinkFailures::REACHED {
@@ -75,7 +69,7 @@ impl FunnelStays {
         }
     }
 
-    /// Per funnel, how far a state stands from letting it go — the nearest of its list, its trim, as sines, and the sea under its foot, in metres — under 0 past it.
+    /// Nearest of list and trim (sines) and sea under its foot (metres); under 0 past it.
     pub fn gaps(&self, state: &FloodState) -> Vec<f64> {
         let mut found = vec![0.0; self.funnels.len()];
         for (funnel, gap) in found.iter_mut().enumerate() {
@@ -85,7 +79,7 @@ impl FunnelStays {
         found
     }
 
-    /// Whether a funnel, standing, creaks at a state: she lists or trims creak_share of the way to its limit.
+    /// She lists or trims creak_share of the way to its limit.
     pub fn strained(&self, state: &FloodState, funnel: i32) -> bool {
         let funnel = funnel as usize;
         let rotation = &state.rotation;
@@ -93,7 +87,7 @@ impl FunnelStays {
         listed || SimMath::abs(rotation[3]) >= self.creak_trim[funnel] || rotation[4] <= 0.0
     }
 
-    /// The way a funnel falls at a state: the world's down as it stands in her deck's plane, x then z, a unit — toward her bow when she is down by the head; toward her bow too where she stands so level it has none.
+    /// World down in her deck's plane, x then z, a unit; toward her bow when level.
     pub fn toward(state: &FloodState) -> Vec2 {
         let x = -state.rotation[3];
         let z = -state.rotation[5];
@@ -112,7 +106,7 @@ impl FunnelStays {
             + (rotation[4] * foundation.y)
             + (rotation[5] * foundation.z);
 
-        // Her list and trim as sines: past her beam ends or on end, past them all.
+        // Past her beam ends or on end, past them all.
         let tilted = SimMath::min(
             self.list[funnel] - SimMath::abs(rotation[7]),
             self.trim[funnel] - SimMath::abs(rotation[3]),

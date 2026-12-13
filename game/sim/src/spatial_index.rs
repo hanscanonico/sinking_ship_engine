@@ -1,6 +1,4 @@
-//! A uniform grid in ship space (x, z), each cell cut again into height bands. Near() answers
-//! in ascending item number, each once: the order a scan of every item meets them in, so a
-//! caller using it in place of the whole list decides as it did. Lists are shared as `Arc`s.
+//! Near() answers in ascending item number, each once, so it decides as a scan of every item did.
 
 use crate::floor_clearances::cs_compare;
 use crate::rect2::Rect2;
@@ -12,48 +10,41 @@ use crate::vec2i::Vec2i;
 use indexmap::IndexMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-/// A uniform grid of ship-plane cells, each cut into height bands; see the module.
+/// A uniform grid in ship space (x, z), each cell cut again into height bands.
 #[derive(Debug)]
 pub struct SpatialIndex {
     origin: Vec2,
     side: f64,
     size: Vec2i,
-    /// The height the lowest band starts at, a band's height, and how many there are.
     low: f64,
     band: f64,
     bands: i32,
     scan_over: f64,
-    /// Its cells' lists: one set for every grid sharing them (`sharing`), copied by the first
-    /// of them anything more goes into or is cleared from.
+    /// Shared by every grid `sharing` them, copied by the first written to.
     lists: Arc<Lists>,
-    /// Every item in, in ascending number.
     all: Arc<Vec<i32>>,
-    /// What Near() keeps from one question to the next: a cache, so behind a lock, which lets
-    /// a query be `&self` as C#'s is a plain call (docs/sim-architecture.md, Caches).
+    /// Behind a lock so a query is `&self` (docs/sim-architecture.md, Caches).
     kept: Mutex<Kept>,
     last: i32,
 }
 
-/// A grid's lists of items, cell by cell.
 #[derive(Clone, Debug, Default)]
 struct Lists {
-    /// Per cell of the plane, every item over it; and per band of each, band after band, the items reaching into it — with one band, the plane's cells themselves (`cells` is then empty, and `columns` read for it).
+    /// Per plane cell; `cells` per band of each, empty with one band (`columns` read for it).
     columns: Vec<Arc<Vec<i32>>>,
     cells: Vec<Arc<Vec<i32>>>,
-    /// The cells of each holding anything, so that Clear() empties only those.
+    /// So that Clear() empties only those.
     filled_columns: Vec<i32>,
     filled: Vec<i32>,
 }
 
-/// What Near() keeps from one question to the next.
 #[derive(Debug, Default)]
 struct Kept {
-    /// The items of each block of cells Near() has gathered, by its corner cells and its bands, until anything goes in or is cleared.
+    /// By corner cells and bands, until anything goes in or is cleared.
     blocks: IndexMap<(i32, i32, i32, i32), Arc<Vec<i32>>>,
 }
 
-/// What a Near() question reaches: every item, or a block of cells — its corner cells, its
-/// bands (both 0 when it reads the plane's columns) and its key among the kept blocks.
+/// Bands both 0 when it reads the plane's columns.
 enum Reach<'a> {
     All,
     Cells {
@@ -63,12 +54,12 @@ enum Reach<'a> {
         first: i32,
         last: i32,
         block: (i32, i32, i32, i32),
-        /// Whether the cells are the plane's columns: every band reached, or only one there.
+        /// The plane's columns: every band reached, or only one there.
         whole: bool,
     },
 }
 
-/// A grid of the same cells as this one, with its blocks kept as this one's are now.
+/// Its blocks kept as this one's are now.
 impl Clone for SpatialIndex {
     fn clone(&self) -> Self {
         let mut made = self.sharing();
@@ -80,19 +71,18 @@ impl Clone for SpatialIndex {
 }
 
 impl SpatialIndex {
-    /// The most blocks Near() keeps once gathered: a body's reach or a swimmer's search asked again finds its block kept, but sight lines, seldom asked twice, would pile up without end — past this many it forgets them all and starts again.
+    /// Sight lines, seldom asked twice, would pile up: past this many all are forgotten.
     pub const KEPT_BLOCKS: i32 = 1024;
 
-    /// How far past its ends Near() takes a query's heights: a caller's own sums of heights may round a hair past them.
+    /// A caller's own sums of heights may round a hair past a query's ends.
     pub const ROUNDING: f64 = 0.000001;
 
-    /// How many cells long the stretches of a line Along() asks Near() of are at most, and how far each stretch's box reaches past it: well past what rounding moves a point of the line by.
     pub const STRETCH_CELLS: f64 = 2.0;
 
+    /// Well past what rounding moves a point of the line by.
     pub const STRETCH_SLACK: f64 = 0.001;
 
-    /// A grid over bounds (x/z) of `side`-metre cells, cut into `band`-metre bands from the
-    /// heights' low (x) to high (y); a query reaching more than `scan_over` cells gets every item.
+    /// A query reaching more than `scan_over` cells gets every item.
     pub fn new(bounds: Rect2, side: f64, heights: Vec2, band: f64, scan_over: f64) -> Self {
         let size = Vec2i::new(
             SimMath::floor_to_int(bounds.size.x / side) + 1,
@@ -128,9 +118,7 @@ impl SpatialIndex {
         }
     }
 
-    /// A grid holding what this one holds, its cells' lists the very same (a liner's frame has
-    /// them by the hundred thousand, and every bot a grid of it), with its own Near() blocks, so
-    /// each may be asked on a thread of its own (ShapeStock).
+    /// The same lists (a liner's run to 100,000s), its own Near() blocks, for a thread of its own.
     pub fn sharing(&self) -> SpatialIndex {
         SpatialIndex {
             origin: self.origin,
@@ -147,10 +135,9 @@ impl SpatialIndex {
         }
     }
 
-    /// The rectangle (x/z) every platform, ramp and blocker of a layout stands in — a cylinder by its square.
+    /// A cylinder by its square.
     pub fn bounds_of(layout: &ShipLayout) -> Rect2 {
-        // Merged one by one in this order, the first with itself, as a list of them all was:
-        // a frame's layout has them by the hundred thousand, and no list is kept of them.
+        // Merged one by one, the first with itself, as a list of them all was, without the list.
         let mut bounds: Option<Rect2> = None;
         let mut reach = |area: Rect2| bounds = Some(bounds.unwrap_or(area).merge(area));
         for platform in &layout.platforms {
@@ -176,7 +163,7 @@ impl SpatialIndex {
         bounds.unwrap_or(Rect2::from_xywh(0.0, 0.0, 0.0, 0.0))
     }
 
-    /// The lowest (x) and highest (y) any platform, ramp end or blocker of a layout stands.
+    /// Lowest in x, highest in y.
     pub fn heights_of(layout: &ShipLayout) -> Vec2 {
         let mut heights = Vec::new();
         for platform in &layout.platforms {
@@ -201,8 +188,7 @@ impl SpatialIndex {
         Vec2::new(heights[0], heights[heights.len() - 1])
     }
 
-    /// Puts an item, numbered above every item already in, into every cell its area (x/z) reaches, in every band from a bottom up to a top.
-    /// C# defaults: bottom = double.NegativeInfinity, top = double.PositiveInfinity.
+    /// Numbered above every item already in; C#'s bottom and top default to ∓infinity.
     pub fn insert(&mut self, item: i32, area: Rect2, bottom: f64, top: f64) {
         assert!(item > self.last, "items go in in ascending number");
         self.last = item;
@@ -245,7 +231,6 @@ impl SpatialIndex {
         }
     }
 
-    /// Takes every item out.
     pub fn clear(&mut self) {
         let lists = Arc::make_mut(&mut self.lists);
         for &cell in &lists.filled_columns {
@@ -263,13 +248,11 @@ impl SpatialIndex {
         self.last = -1;
     }
 
-    /// The items whose areas reach the cells a box (x/z) touches, in the bands from a bottom up to
-    /// a top, in ascending number, each once. It may be a cell's own list: never added to.
     pub fn near(&self, box_: Rect2, bottom: f64, top: f64) -> Vec<i32> {
         self.near_shared(box_, bottom, top).to_vec()
     }
 
-    /// Near(), the list itself: a cell's own, a block kept or every item.
+    /// A cell's own list, a block kept or every item: never add to it.
     pub fn near_shared(&self, box_: Rect2, bottom: f64, top: f64) -> Arc<Vec<i32>> {
         let Reach::Cells {
             cells,
@@ -288,8 +271,7 @@ impl SpatialIndex {
             return Arc::clone(&cells[cell as usize]);
         }
 
-        // The kept blocks are a cache shared across readers: a question finding it busy gathers
-        // its block itself rather than wait. A block is the same whoever gathers it.
+        // Busy, gather it rather than wait: a block is the same whoever gathers it.
         if let Some(kept) = self.kept_if_free() {
             if let Some(found) = kept.blocks.get(&block) {
                 return Arc::clone(found);
@@ -318,9 +300,6 @@ impl SpatialIndex {
         found
     }
 
-    /// The cells and bands a box (x/z) from a bottom up to a top reaches, as Near() reads them:
-    /// every item, past scan_over cells; else a block of cells, of the plane's columns where
-    /// every band is reached.
     fn reach(&self, box_: Rect2, bottom: f64, top: f64) -> Reach<'_> {
         let low = self.cell_of(box_.position);
         let high = self.cell_of(box_.end());
@@ -361,9 +340,7 @@ impl SpatialIndex {
         }
     }
 
-    /// What Near() reads for a point (x/z) from the lowest band up to a height: its column's
-    /// cell and the last band read of it, `i32::MAX` where the column's own list is read; none
-    /// where every item is (`scan_over`). With `first_band`, Near()'s list without gathering it.
+    /// Column and last band (`i32::MAX`: the column's own list); with `first_band`, no gathering.
     pub fn column_up_to(&self, point: Vec2, top: f64) -> Option<(i32, i32)> {
         let Reach::Cells {
             low, last, whole, ..
@@ -375,8 +352,7 @@ impl SpatialIndex {
         Some((column, if whole { i32::MAX } else { last }))
     }
 
-    /// The lowest band an item put in from a bottom up to a top stands in: the first whose
-    /// list holds it; `i32::MAX` for one in no band, which only a column's own list holds.
+    /// `i32::MAX` for one in no band, which only a column's own list holds.
     pub fn first_band(&self, bottom: f64, top: f64) -> i32 {
         let first = self.band_of(bottom);
         if first > self.band_of(top) {
@@ -386,9 +362,7 @@ impl SpatialIndex {
         first
     }
 
-    /// Whether any item Near() would hand for a box answers yes, asked straight from the cells'
-    /// lists, an item over several cells once per cell: only for questions whose answer is the
-    /// same whatever the order and repetition of the items (ADR 0015).
+    /// Items may repeat, unordered: only for answers indifferent to both (ADR 0015).
     pub fn any_near(
         &self,
         box_: Rect2,
@@ -421,9 +395,7 @@ impl SpatialIndex {
         false
     }
 
-    /// Along(), asked as AnyNear() is: whether any item that may reach the line answers yes,
-    /// stretch by stretch as Along() gathers them, the first yes the answer. For a question
-    /// any one item answers (a line of sight), it is Along()'s answer without its lists.
+    /// Along() without its lists, for a question any one item answers (a line of sight).
     pub fn any_along(
         &self,
         start: Vec2,
@@ -457,7 +429,6 @@ impl SpatialIndex {
         false
     }
 
-    /// What Near() keeps, if no other thread is reading it now.
     fn kept_if_free(&self) -> Option<MutexGuard<'_, Kept>> {
         match self.kept.try_lock() {
             Ok(kept) => Some(kept),
@@ -466,20 +437,17 @@ impl SpatialIndex {
         }
     }
 
-    /// What Near() keeps, locked for one question: a lock never held across another.
+    /// Never held across another question.
     fn kept(&self) -> MutexGuard<'_, Kept> {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The items whose areas may reach the line from a start to an end (x/z), between a bottom and
-    /// a top: Near() of each StretchCells-long stretch in turn, an item over two stretches twice,
-    /// so a long line is never handed every item. Every item meeting the line is among them.
+    /// Near() stretch by stretch, an item over two twice, so a long line never gets every item.
     pub fn along(&self, start: Vec2, end: Vec2, bottom: f64, top: f64) -> Vec<i32> {
         self.along_shared(start, end, bottom, top).to_vec()
     }
 
-    /// Along(), gathered into the caller's list: here every answer is a list of its own and
-    /// `into` is not written to.
+    /// `into` is never written to: every answer here is a list of its own.
     pub fn along_into(
         &self,
         start: Vec2,
@@ -491,7 +459,6 @@ impl SpatialIndex {
         self.along(start, end, bottom, top)
     }
 
-    /// Along(), the list itself where it is one of Near()'s.
     pub fn along_shared(&self, start: Vec2, end: Vec2, bottom: f64, top: f64) -> Arc<Vec<i32>> {
         let stretches =
             SimMath::ceil_to_int(start.distance_to(end) / (self.side * Self::STRETCH_CELLS));
@@ -516,28 +483,26 @@ impl SpatialIndex {
         Arc::new(found)
     }
 
-    /// How many cells there are in the plane: rows of the grid, each from its low-x end.
+    /// Rows of the grid, each from its low-x end.
     pub fn cell_count(&self) -> i32 {
         self.lists.columns.len() as i32
     }
 
-    /// The cell of the plane holding a point (x/z), by number.
     pub fn cell_at(&self, point: Vec2) -> i32 {
         let at = self.cell_of(point);
         (at.y * self.size.x) + at.x
     }
 
-    /// The items over a cell of the plane, every band's, in the order they went in. Never added to.
+    /// Every band's, in the order they went in.
     pub fn in_cell(&self, cell: i32) -> Vec<i32> {
         self.in_cell_list(cell).to_vec()
     }
 
-    /// InCell(), the cell's own list.
     pub fn in_cell_list(&self, cell: i32) -> &[i32] {
         &self.lists.columns[cell as usize]
     }
 
-    /// The column and row of the cell holding a point (x/z), the nearest one for a point off the grid.
+    /// The nearest cell for a point off the grid.
     fn cell_of(&self, point: Vec2) -> Vec2i {
         let at = (point - self.origin) / self.side;
         Vec2i::new(
@@ -546,7 +511,7 @@ impl SpatialIndex {
         )
     }
 
-    /// A number's whole part held from 0 to a most: Godot's clampi(floori()), held before it is made a whole number so that one too great for 32 bits is the most all the same.
+    /// Godot's clampi(floori()), clamped first so a value past 32 bits still gives `most`.
     fn held(value: f64, most: i32) -> i32 {
         if value.is_nan() || value <= 0.0 {
             return 0;
@@ -559,7 +524,7 @@ impl SpatialIndex {
         }
     }
 
-    /// The band holding a height, the nearest one for a height above or below them all.
+    /// The nearest band for a height above or below them all.
     fn band_of(&self, height: f64) -> i32 {
         if self.bands == 1 {
             return 0;
@@ -580,8 +545,7 @@ mod tests {
     use crate::vec2::Vec2;
     use std::sync::Arc;
 
-    /// A copy holds the grid's lists whole, not cell by cell, until one of the two is written:
-    /// every bot's Surfaces copies a frame's grid, a liner's of 100,000 cells and more (ADR 0084).
+    /// Every bot's Surfaces copies a frame's grid, a liner's of 100,000 cells and more (ADR 0084).
     #[test]
     fn a_copy_shares_its_lists_until_one_is_written() {
         let all = Rect2::from_xywh(0.0, 0.0, 40.0, 20.0);

@@ -1,13 +1,10 @@
-//! The sim's random numbers (`SimRng.cs`): PCG32, draw for draw what Godot's
-//! RandomNumberGenerator gives for the same seed, so a stream derived as the Godot game
-//! derives it deals the same spawns, hits and bonuses. State is the whole generator.
+//! PCG32 (`SimRng.cs`), draw for draw what Godot's RandomNumberGenerator gives for a seed.
 
 use crate::sim_math::SimMath;
 
 const MULTIPLIER: u64 = 6364136223846793005;
 const INCREMENT: u64 = (1442695040888963407u64 << 1) | 1;
 
-/// A PCG32 stream (C# `SimRng`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SimRng {
     state: u64,
@@ -31,7 +28,7 @@ impl SimRng {
         self.seed as i64
     }
 
-    /// Seeds the stream as Godot's `seed = …` does.
+    /// As Godot's `seed = …`.
     pub fn set_seed(&mut self, value: i64) {
         self.seed = value as u64;
         self.state = 0;
@@ -48,7 +45,6 @@ impl SimRng {
         self.state = value as u64;
     }
 
-    /// The next 32 bits.
     pub fn randi(&mut self) -> u32 {
         let old = self.state;
         self.state = old.wrapping_mul(MULTIPLIER).wrapping_add(INCREMENT);
@@ -57,32 +53,28 @@ impl SimRng {
         xorshifted.rotate_right(rot)
     }
 
-    /// A number in 0…1, the value Godot's randf answers (a 32-bit float there, held
-    /// exactly here). Two draws.
+    /// Godot's randf (a 32-bit float there, held exactly here); two draws.
     pub fn randf(&mut self) -> f64 {
         let exponent_source = self.randi();
         if exponent_source == 0 {
             return 0.0;
         }
 
-        // Godot: ldexp((float)(rand() | 0x80000001), -32 - clz(exponentSource)). The cast keeps 24
-        // bits, rounding to nearest (the set low bit rules out a tie); done in whole numbers.
+        // Godot's (float) cast of rand() | 0x80000001: 24 bits rounded to nearest, never a tie.
         let mantissa_source = self.randi() | 0x80000001;
         let mantissa = (mantissa_source >> 8) + u32::from((mantissa_source & 0xFF) > 0x80);
         let shift = 8 - 32 - exponent_source.leading_zeros() as i32;
         mantissa as f64 * SimMath::power_of_two(shift)
     }
 
-    /// A number in from…to, as Godot's randf_range: one `randf`, scaled. Godot takes both
-    /// ends as 32-bit floats and scales in them — the difference, the product and the sum
-    /// each rounded to one — so the answer is a 32-bit float's, held exactly here.
+    /// Godot's randf_range: each step rounded to a 32-bit float, as Godot scales in them.
     pub fn randf_range(&mut self, from: f64, to: f64) -> f64 {
         let least = SimMath::round_to_single(from);
         let span = SimMath::round_to_single(SimMath::round_to_single(to) - least);
         SimMath::round_to_single(SimMath::round_to_single(self.randf() * span) + least)
     }
 
-    /// A whole number in from…to, both ends included, in either order.
+    /// Both ends included, in either order.
     pub fn randi_range(&mut self, from: i32, to: i32) -> i32 {
         if from == to {
             return from;
@@ -126,8 +118,7 @@ mod tests {
         final_state: i64,
     }
 
-    /// What Godot 4.7.1's RandomNumberGenerator printed for the same calls in the same
-    /// order (SimRngTests.DrawsWhatGodotDraws).
+    /// What Godot 4.7.1 printed for the same calls (SimRngTests.DrawsWhatGodotDraws).
     const STREAMS: [Stream; 5] = [
         Stream {
             seed: 0,
@@ -219,7 +210,7 @@ mod tests {
                 );
             }
 
-            // Godot scales in 32-bit floats and printed the shortest text that reads back as its answer.
+            // Godot printed the shortest text that reads back as its 32-bit float.
             assert_eq!(
                 rng.randf_range(-2.5, 7.25),
                 stream.float_range_a as f32 as f64
@@ -232,7 +223,7 @@ mod tests {
         }
     }
 
-    /// The cast is the test's own, not the sim's: it tells what a 32-bit float is.
+    /// The test's own cast, never the sim's.
     fn as_single(value: f64) -> f64 {
         value as f32 as f64
     }

@@ -1,22 +1,18 @@
-//! One scheduled event of an authored sinking, a test fixture's: when it happens, how long it
-//! is telegraphed, and what it does.
+//! One scheduled event of an authored sinking, a test fixture's.
 
-/// Lurch: the heel swings out by HeelDeg and back over Duration. Collapse: a platform stops
-/// being a surface. RailingFail: a railing stops holding. Plunge: marks the keyframes only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EventKind {
     #[default]
     Lurch = 0,
     Collapse = 1,
     RailingFail = 2,
+    /// Marks the keyframes only.
     Plunge = 3,
 }
 
 impl EventKind {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 4;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<EventKind> {
         match value {
             0 => Some(EventKind::Lurch),
@@ -28,27 +24,24 @@ impl EventKind {
     }
 }
 
-/// One scheduled event of an authored sinking, a test fixture's: when it happens, how long it
-/// is telegraphed, and what it does.
 #[derive(Clone, Debug)]
 pub struct SinkEvent {
     pub kind: EventKind,
     /// Seconds after the scenario's start.
     pub at: f64,
-    /// Lurch, Collapse: seconds it is telegraphed before it happens. Nothing else is.
+    /// Lurch, Collapse: seconds telegraphed before it happens.
     pub warning: f64,
-    /// Lurch: the heel added at the height of the swing, signed — positive puts starboard down.
+    /// Lurch: added at the height of the swing; positive puts starboard down.
     pub heel_deg: f64,
-    /// Lurch: seconds the swing takes, out and back.
+    /// Lurch: seconds out and back.
     pub duration: f64,
     /// Collapse: the name of the platforms that give way.
     pub platform: String,
-    /// RailingFail: the railing that fails, by its index in ShipLayout.railings.
+    /// RailingFail: index in ShipLayout.railings.
     pub railing: i32,
 }
 
 impl Default for SinkEvent {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         SinkEvent {
             kind: Default::default(),
@@ -63,10 +56,8 @@ impl Default for SinkEvent {
 }
 
 impl SinkEvent {
-    /// How many kinds of event there are.
     pub const KIND_COUNT: i32 = 4;
 
-    /// Every reason this event cannot run; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.at < 0.0 || self.warning < 0.0 {

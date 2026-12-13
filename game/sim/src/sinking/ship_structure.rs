@@ -1,7 +1,3 @@
-//! The physics' view of a ship: the same hull as its ShipLayout, in its ship-local metres, as
-//! sections, cells, watertight walls, openings, mass and fittings. Generated with the layout;
-//! the sinking physics reads it (SinkStepper).
-
 use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
 use crate::sinking::girder_strength::GirderStrength;
@@ -16,7 +12,7 @@ use crate::vec3::Vec3;
 use std::sync::Arc;
 use std::sync::Mutex;
 
-/// What SectionEnds() keeps: the index, and the sections, x and length it was built from. Never changed once built, so a reader on another thread sees a whole one.
+/// Never changed once built, so a reader on another thread sees a whole one.
 #[derive(Clone, Debug)]
 struct Ends {
     pub sorted: bool,
@@ -56,10 +52,8 @@ impl Ends {
         }
     }
 
-    /// Whether these are still the sections, each where and as long as it was.
     pub fn stands(&self, sections: &[HullSection]) -> bool {
-        // C# holds her sections by reference; here a section stands while its numbers and
-        // outline are the same.
+        // C# holds sections by reference; here one stands while its numbers and outline do.
         if sections.len() != self.sections.len() {
             return false;
         }
@@ -77,45 +71,40 @@ impl Ends {
     }
 }
 
-/// The physics' view of a ship: the same hull as its ShipLayout, in its ship-local metres, as
-/// sections, cells, watertight walls, openings, mass and fittings.
+/// The physics' view of her hull, generated with the layout, in ship-local metres.
 #[derive(Debug)]
 pub struct ShipStructure {
-    /// Where the intact ship floats, level, and the bottom of her hull.
     pub waterline_y: f64,
     pub keel_y: f64,
     /// Aft to fore, each standing for its own stretch of the hull.
     pub sections: Vec<HullSection>,
-    /// How far a section's shell, taken at its middle and held all along it, may stand off her lines anywhere along it: her generator cuts them finer where she tapers until each keeps to it. 0 for a hull not cut to one.
+    /// How far a section's held shell may stand off her lines; 0 for a hull not cut to one.
     pub section_tolerance: f64,
     pub cells: Vec<FloodCell>,
     pub walls: Vec<ShipWall>,
     pub openings: Vec<ShipOpening>,
     pub mass: Vec<MassItem>,
-    /// How her mass is spread for turning: radii of gyration about her length (a roll) and across her (a pitch), in metres.
+    /// Radii of gyration, metres.
     pub roll_radius: f64,
     pub pitch_radius: f64,
-    /// The water that moves with her, as a share of her mass, adding to her inertia.
+    /// Entrained water, as a share of her mass.
     pub added_mass: f64,
-    /// How fast a heave, a roll and a pitch die away, as shares of critical damping.
+    /// Shares of critical damping.
     pub heave_damping: f64,
     pub roll_damping: f64,
     pub pitch_damping: f64,
-    /// What she carries that the sinking acts on: her lifeboats, her funnels, her generator and her pumps.
     pub fittings: Vec<ShipFitting>,
-    /// How much bending her hull carries; null for a hull nobody measures.
+    /// None: a hull nobody measures.
     pub strength: Option<Arc<GirderStrength>>,
-    /// Where along her (x) and up her shell (y) an iceberg's gash can be at all.
     pub hit_zone_x: Vec2,
     pub hit_zone_y: Vec2,
-    /// The must-sink rule's last rung: a hit, with every watertight door and porthole shut, that the Godot game's `make ship-check` proves sinks her within the bake's cap.
+    /// Must-sink's last rung, all doors shut: Godot's `make ship-check` proves it sinks her.
     pub sure_hit: Option<Arc<IcebergHit>>,
-    /// SectionAt()'s index over her sections (SectionEnds()); null until first asked.
+    /// None until first asked.
     ends: Mutex<Option<Arc<Ends>>>,
 }
 
 impl Default for ShipStructure {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ShipStructure {
             waterline_y: 0.0,
@@ -143,7 +132,7 @@ impl Default for ShipStructure {
 }
 
 impl Clone for ShipStructure {
-    /// Every field cloned but the index over her sections, which the clone makes again.
+    /// The section index is made again, not cloned.
     fn clone(&self) -> Self {
         ShipStructure {
             waterline_y: self.waterline_y,
@@ -174,7 +163,6 @@ impl ShipStructure {
     /// How far inside a body's radius of her shell OffHull() leaves a climber be.
     pub const HULL_SLACK: f64 = 0.001;
 
-    /// The index of the cell of a name, or -1.
     pub fn cell_named(&self, cell_name: &str) -> i32 {
         self.cells
             .iter()
@@ -182,7 +170,7 @@ impl ShipStructure {
             .map_or(-1, |index| index as i32)
     }
 
-    /// The section standing for the hull at an x, or null past her ends: the first in order whose stretch, its after end in and its fore end out, holds x.
+    /// The first whose stretch (after end in, fore end out) holds x; none past her ends.
     pub fn section_at(&self, x: f64) -> Option<HullSection> {
         match self.section_ends() {
             None => self.section_at_by_scan(x),
@@ -190,8 +178,7 @@ impl ShipStructure {
         }
     }
 
-    /// SectionAt()'s answers for as long as nothing changes her sections, its index taken once
-    /// rather than per call: CellMap asks it of millions of points.
+    /// Its index taken once, not per call: CellMap asks it of millions of points.
     pub fn sections_as_they_stand(&self) -> Arc<dyn Fn(f64) -> Option<HullSection> + Send + Sync> {
         match self.section_ends() {
             None => {
@@ -202,8 +189,7 @@ impl ShipStructure {
         }
     }
 
-    /// Her sections as they stand now, by reference: SectionAt()'s answers with no lock taken
-    /// and no copy per call, for a CellMap read from as many threads as bots think on.
+    /// No lock and no copy per call: a CellMap is read from as many threads as bots think on.
     pub fn standing_sections(&self) -> StandingSections {
         StandingSections {
             ends: self.section_ends(),
@@ -211,12 +197,11 @@ impl ShipStructure {
         }
     }
 
-    /// SectionAt() by walking every section in order: its answer, for any x and any sections.
+    /// For any sections, sorted or not.
     pub fn section_at_by_scan(&self, x: f64) -> Option<HullSection> {
         by_scan(&self.sections, x)
     }
 
-    /// Her length overall, in metres: from her first section's after end to her last's fore end; 0 for a hull with no sections.
     pub fn length(&self) -> f64 {
         let count = self.sections.len();
         if count == 0 {
@@ -227,8 +212,7 @@ impl ShipStructure {
         last.x + (last.length * 0.5) - (self.sections[0].x - (self.sections[0].length * 0.5))
     }
 
-    /// Her shell's half breadth at (x, y) on the side `way` points to (1 starboard, -1 port),
-    /// between the sections either side of x; 0 past her ends or above her shell.
+    /// `way` 1 starboard, -1 port; 0 past her ends or above her shell.
     pub fn half_breadth(&self, x: f64, y: f64, way: i32) -> f64 {
         let count = self.sections.len();
         if count == 0 {
@@ -249,7 +233,7 @@ impl ShipStructure {
         self.breadth_at(index as usize, x, y, way)
     }
 
-    /// HalfBreadth() by walking her sections in order to the first whose middle is not aft of x: its answer, for any x and any sections.
+    /// For any sections, sorted or not.
     pub fn half_breadth_by_scan(&self, x: f64, y: f64, way: i32) -> f64 {
         let count = self.sections.len();
         if count == 0 {
@@ -274,8 +258,7 @@ impl ShipStructure {
         0.0
     }
 
-    /// Where a climber up her side has moved its feet to, kept a body's radius outboard of her
-    /// shell so it hangs outside her flare; one already inside her shell keeps where it moved.
+    /// Keeps a climber a radius outboard, outside her flare; one already inside keeps its move.
     pub fn off_hull(&self, before: Vec3, after: Vec3, radius: f64) -> Vec3 {
         let way = if after.z >= 0.0 { 1 } else { -1 };
         if SimMath::abs(before.z) < self.half_breadth(before.x, before.y, way) {
@@ -290,7 +273,7 @@ impl ShipStructure {
         after
     }
 
-    /// Her whole weight, in kilograms.
+    /// Kilograms.
     pub fn total_mass(&self) -> f64 {
         let mut total = 0.0;
         for item in &self.mass {
@@ -300,7 +283,6 @@ impl ShipStructure {
         total
     }
 
-    /// Her centre of mass: x, y, z.
     pub fn mass_centre(&self) -> Vec<f64> {
         let mut moment = vec![0.0; 3];
         for item in &self.mass {
@@ -317,7 +299,6 @@ impl ShipStructure {
         moment
     }
 
-    /// Every reason this structure cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.keel_y >= self.waterline_y {
@@ -420,8 +401,7 @@ impl ShipStructure {
         found
     }
 
-    /// Her sections' ends, worked out again whenever her sections have changed; none where
-    /// they do not run aft to fore.
+    /// Worked out again whenever her sections change; none where they do not run aft to fore.
     fn section_ends(&self) -> Option<Arc<Ends>> {
         let mut kept = self.ends.lock().unwrap();
         let ends = match kept.as_ref() {
@@ -518,7 +498,6 @@ impl ShipStructure {
     }
 }
 
-/// A structure's sections as they stood when taken (ShipStructure::standing_sections).
 #[derive(Debug, Clone)]
 pub struct StandingSections {
     ends: Option<Arc<Ends>>,
@@ -526,7 +505,7 @@ pub struct StandingSections {
 }
 
 impl StandingSections {
-    /// The section standing for the hull at an x, or none past her ends: SectionAt()'s answer.
+    /// SectionAt()'s answer.
     pub fn at(&self, x: f64) -> Option<&HullSection> {
         match &self.ends {
             Some(ends) => held_ref(ends, x),
@@ -538,14 +517,11 @@ impl StandingSections {
     }
 }
 
-/// The section that holds x by her ends: both run aft to fore, so the sections whose fore end
-/// is past x are a tail of them, and its first is the only one that can hold x before any
-/// other does.
 fn held(ends: &Ends, x: f64) -> Option<HullSection> {
     held_ref(ends, x).cloned()
 }
 
-/// Held(), the section itself rather than a copy of it.
+/// Ends run aft to fore, so the first section whose fore end is past x is the only candidate.
 #[expect(
     clippy::neg_cmp_op_on_partial_ord,
     reason = "a NaN goes the way C#'s comparison sends it"
@@ -590,7 +566,7 @@ fn reach(section: &HullSection, y: f64, way: i32) -> f64 {
     }
 }
 
-// Its data hash's walk (MatchConfig.Describe), here where its cache can be named.
+// Its data hash's walk (MatchConfig.Describe), here where its private cache can be named.
 crate::match_config::describe_fields!(crate::sinking::ship_structure::ShipStructure {
     "AddedMass=" => added_mass,
     ",Cells=" => cells,

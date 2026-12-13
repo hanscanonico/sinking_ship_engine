@@ -1,6 +1,3 @@
-//! The openings water can pass in her, as SinkStepper reads them: compiled once from her
-//! structure and the hit, her openings' order then the gash's. Ship-local metres.
-
 use crate::sim_math::SimMath;
 use crate::sinking::hit_damage::HitDamage;
 use crate::sinking::ship_opening::ShipOpening;
@@ -10,11 +7,9 @@ use crate::sinking::sink_failures::SinkFailures;
 use crate::sinking::sink_stepper::SinkStepper;
 use crate::vec2i::Vec2i;
 
-/// The openings water can pass in her, as SinkStepper reads them: compiled once from her structure and the hit, in her openings' order then the gash's, each added to her air (SinkAir) and, once it can fail, watched by her failures (SinkFailures). Ship- local metres.
+/// Compiled once from her structure and the hit: her openings' order, then the gash's.
 #[derive(Clone, Debug, Default)]
 pub struct SinkOpenings {
-    /// Per opening: name, kind, sides (a floor hole's first side is under it), whether it is a
-    /// floor hole, middle, half extents, area, and shut time (0 stays, under 0 shut until fails).
     pub names: Vec<String>,
     pub kinds: Vec<i32>,
     pub first: Vec<i32>,
@@ -23,12 +18,12 @@ pub struct SinkOpenings {
     pub middle: Vec<f64>,
     pub half: Vec<f64>,
     pub flow_area: Vec<f64>,
+    /// 0 stays open; under 0 shut until it fails.
     pub shut_time: Vec<f64>,
 }
 
 impl SinkOpenings {
-    /// Adds an opening of a structure to the openings water can pass and to the air, watched by
-    /// the failures (None without that stage) once it can fail.
+    /// `failures` is None without that stage.
     pub fn add(
         &mut self,
         structure: &ShipStructure,
@@ -97,8 +92,7 @@ impl SinkOpenings {
         }
     }
 
-    /// How open, 0…1, an opening is `seconds` after the hit, given its shut time, and never less
-    /// than a failure has `opened` it. The schedule's doors and the physics read this one answer.
+    /// 0…1, never under `opened`; the schedule's doors and the physics both read this one answer.
     pub fn open_share(shut_time: f64, seconds: f64, opened: f64) -> f64 {
         if shut_time < 0.0 {
             return opened;
@@ -115,7 +109,7 @@ impl SinkOpenings {
     }
 }
 
-/// Which way along its axis the opening's first side lies from it: 1 past its plane, -1 short of it.
+/// 1 when the first side lies past the opening's plane, -1 short of it.
 fn side(structure: &ShipStructure, sides: &[i32], axis: usize, opening: &ShipOpening) -> f64 {
     let plane = opening.centre[axis];
     if sides[0] != SinkStepper::OUTSIDE {
@@ -135,7 +129,6 @@ fn side(structure: &ShipStructure, sides: &[i32], axis: usize, opening: &ShipOpe
     }
 }
 
-/// Whether a side is a cell whose middle stands below a height.
 fn under(structure: &ShipStructure, side: i32, height: f64) -> bool {
     if side == SinkStepper::OUTSIDE {
         return false;

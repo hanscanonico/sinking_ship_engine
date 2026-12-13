@@ -1,26 +1,22 @@
-//! A flat, standable rectangle in ship space: x toward the bow, z to starboard, at a height
-//! above the main deck.
+//! A flat standable rectangle in ship space (x to the bow, z to starboard) over the main deck.
 
 use crate::rect2::Rect2;
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 
-/// A flat, standable rectangle in ship space: x toward the bow, z to starboard, at a height above the main deck.
 #[derive(Clone, Debug)]
 pub struct ShipPlatform {
-    /// What the deck is called, for people reading the data and the tests, and what a scenario's collapse names it by.
     pub name: String,
-    /// The rectangle in the ship's x/z plane: position is its (x, z) minimum corner.
+    /// Position is its (x, z) minimum corner.
     pub area: Rect2,
     pub height: f64,
-    /// A slab, its underside at its height whatever stands under it: a face of the ship turned to a floor (Faces), whose solid is a blocker of its own. Else a deck over none is the top of the hull, solid all the way down (Surfaces).
+    /// Underside at its height, solid of its own; else a deck over none is solid to the keel.
     pub slab: bool,
-    /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it. No rule reads it; bots leave it out of her deck area (WalkGraph).
+    /// Inside her lines: her hull is not lofted round it; bots leave it out (WalkGraph).
     pub fitted: bool,
 }
 
 impl Default for ShipPlatform {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         ShipPlatform {
             name: String::new(),
@@ -41,7 +37,7 @@ impl ShipPlatform {
         x >= self.area.position.x && x <= end.x && z >= self.area.position.y && z <= end.y
     }
 
-    /// Whether the segment from one point to another (x/z) lies along one of this platform's four edges, to within float precision: an edge's end is its corner plus its size, which single precision does not always land exactly.
+    /// Approximate: corner plus size does not always land exactly in single precision.
     pub fn edge_holds(&self, from: Vec2, to: Vec2) -> bool {
         let reach = self.area.grow(Self::EDGE);
         if !reach.has_point(from) || !reach.has_point(to) {
@@ -64,7 +60,7 @@ impl ShipPlatform {
         false
     }
 
-    /// A platform as this one is, its own: what a piece of her cuts (Pieces.Cut).
+    /// What a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipPlatform {
         self.clone()
     }

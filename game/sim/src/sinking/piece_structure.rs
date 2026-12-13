@@ -1,6 +1,4 @@
-//! A piece of a broken hull as the physics sees it: her structure cut to the stretch the piece
-//! spans, in her ship-local metres, each cut face a huge TORN opening to the sea. Pure in
-//! (structure, from, to), so the bake and the schedule cut her alike.
+//! Pure in (structure, from, to), so the bake and the schedule cut her alike.
 
 use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
@@ -18,15 +16,14 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A piece of a broken hull as the physics sees it: her structure cut to the stretch the
-/// piece spans, each cut face a TORN opening to the sea. Pure in (structure, from, to).
+/// Her structure cut to a piece's stretch, each cut face a huge TORN opening to the sea.
 pub struct PieceStructure;
 
 impl PieceStructure {
-    /// A stretch shorter than this, in metres, is none.
+    /// Metres: a stretch shorter is none.
     pub const SLIVER: f64 = 1e-6;
 
-    /// A structure cut to the stretch from one x to another along her: every end that is not one of hers is torn.
+    /// Every end that is not one of hers is torn.
     pub fn cut(structure: &Arc<ShipStructure>, from: f64, to: f64) -> Arc<ShipStructure> {
         let ends = Self::span_of(structure);
         let mut piece = ShipStructure::default();
@@ -118,7 +115,7 @@ impl PieceStructure {
         Arc::new(piece)
     }
 
-    /// What a hit's damage did to the piece of her from one x to another: its gash's part there, and the rest of what the hit found as it was.
+    /// The gash's part on the piece; the rest of what the hit found as it was.
     pub fn damaged(
         damage: &Arc<HitDamage>,
         piece: &Arc<ShipStructure>,
@@ -144,7 +141,7 @@ impl PieceStructure {
         })
     }
 
-    /// Where her hull starts and ends along her: the aft end of her first section and the fore end of her last.
+    /// Her first section's aft end to her last's fore end.
     pub fn span_of(structure: &Arc<ShipStructure>) -> Vec2 {
         let first = &structure.sections[0];
         let last = &structure.sections[structure.sections.len() - 1];
@@ -160,7 +157,7 @@ impl PieceStructure {
             .collect()
     }
 
-    /// An opening as the piece from one x to another has it, or null where it has none of it: both its places must be on the piece; flat across her length, it must stand inside the stretch, never on a cut; along her, its part inside the stretch, with that share of its area.
+    /// Both places on the piece; across her, inside and off any cut; along her, its share inside.
     pub fn clipped(
         opening: &ShipOpening,
         piece: &Arc<ShipStructure>,
@@ -203,7 +200,7 @@ fn clip(opening: &ShipOpening, piece: &ShipStructure, from: f64, to: f64) -> Opt
     Some(made)
 }
 
-/// A cell cut to the stretch, its shipping edges with it; none where it lies outside.
+/// Its shipping edges cut with it.
 fn cut_cell(cell: &FloodCell, from: f64, to: f64) -> Option<FloodCell> {
     let low = SimMath::max(cell.low.x, from);
     let high = SimMath::min(cell.high.x, to);
@@ -229,7 +226,7 @@ fn cut_cell(cell: &FloodCell, from: f64, to: f64) -> Option<FloodCell> {
     Some(made)
 }
 
-/// The part of a segment within a stretch of x: both ends, or none.
+/// Both ends, or none.
 fn segment(a: Vec3, b: Vec3, from: f64, to: f64) -> Vec<Vec3> {
     if a.x == b.x {
         return if a.x >= from && a.x <= to {
@@ -250,8 +247,7 @@ fn segment(a: Vec3, b: Vec3, from: f64, to: f64) -> Vec<Vec3> {
     vec![first, last]
 }
 
-/// A wall as the piece keeps it: across her, only one standing inside the stretch; along her,
-/// cut to it; none that parts fewer than two of the piece's cells.
+/// Across her, only one inside the stretch; along her, cut to it; none parting under two cells.
 fn cut_wall(wall: &ShipWall, piece: &ShipStructure, from: f64, to: f64) -> Option<ShipWall> {
     let mut made = wall.clone();
     made.cells = present(&wall.cells, piece);
@@ -271,7 +267,6 @@ fn cut_wall(wall: &ShipWall, piece: &ShipStructure, from: f64, to: f64) -> Optio
     (made.span.y - made.span.x > PieceStructure::SLIVER).then_some(made)
 }
 
-/// The names of a list the piece has a cell of, in order.
 fn present(names: &[String], piece: &ShipStructure) -> Vec<String> {
     names
         .iter()
@@ -280,7 +275,6 @@ fn present(names: &[String], piece: &ShipStructure) -> Vec<String> {
         .collect()
 }
 
-/// A TORN opening to the sea over the face of each of a piece's cells a cut at an x opens.
 fn torn(piece: &ShipStructure, at: f64) -> Vec<ShipOpening> {
     let mut made = Vec::new();
     for cell in &piece.cells {
@@ -306,7 +300,7 @@ fn torn(piece: &ShipStructure, at: f64) -> Vec<ShipOpening> {
     made
 }
 
-/// A mass item's share bearing on the stretch, spread evenly along it; none outside it.
+/// Its share bearing on the stretch, spread evenly along it.
 fn cut_mass(item: &MassItem, from: f64, to: f64) -> Option<MassItem> {
     let low = item.along.x;
     let high = item.along.y;
@@ -327,8 +321,7 @@ fn cut_mass(item: &MassItem, from: f64, to: f64) -> Option<MassItem> {
     Some(made)
 }
 
-/// Where along her a fitting stands: a lifeboat's x, a funnel's or a generator's foot, else
-/// the middle of the cell it is in.
+/// A lifeboat's x, a funnel's or generator's foot, else the middle of its cell.
 fn place_of(fitting: &ShipFitting, structure: &ShipStructure) -> f64 {
     match fitting.kind {
         FittingKind::Lifeboat => return fitting.x,

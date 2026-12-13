@@ -1,6 +1,4 @@
-//! Which of a ship's cells a ship point lies in: inside the cell's box (low corner included,
-//! high one not, so a deck's top belongs to the space over it) and inside her hull there.
-//! A point in no cell is in the sea. Ship-local metres, or a face's frame (Faces).
+//! A point's cell: box high corner excluded (a deck's top is the space over it); none is the sea.
 
 use crate::aabb::Aabb;
 use crate::basis::Basis;
@@ -13,33 +11,26 @@ use crate::vec3::Vec3;
 use std::cmp::Ordering;
 use std::sync::{Arc, OnceLock};
 
-/// Which of a ship's cells a ship point lies in: inside the cell's box (high corner excluded)
-/// and inside her hull there. A point in no cell is in the sea. Ship-local metres.
 pub struct CellMap {
     low: Vec<Vec3>,
     high: Vec<Vec3>,
     bounds: Aabb,
     slots: Vec<Vec<i32>>,
-    /// Each slot's cells again by the band of Slot up her the point stands in: those of the slot whose boxes reach into the band, a hair over, in the same order — what CellAt tries, so a point is tried against the cells of its deck, not of every deck.
+    /// Each slot's cells again by band up her (CellAt): a point tries its deck's, not every deck's.
     bands: Vec<Vec<Vec<i32>>>,
-    /// Each slot's cells again by the slot across her (z) a point stands in, slot after slot: those whose boxes reach into it, a hair over, in the same order — what CellsUnder tries. Made the first time a chain is asked (`squares`).
+    /// Each slot's cells again across her (CellsUnder), made at the first chain asked.
     squares: OnceLock<Squares>,
-    /// Per cell, 1 where its box pokes outside her hull, so a point in it is checked against her shell — but for one no further out to port or starboard than her shell stands anywhere along the box, which is inside it for sure.
+    /// 1 where the box pokes outside her hull; the inside_* within which it surely is not.
     poking: Vec<u8>,
     inside_port: Vec<f64>,
     inside_starboard: Vec<f64>,
     structure: Arc<ShipStructure>,
-    /// From the frame's points to ship-local ones, and whether it is any other than hers.
     to_ship: Basis,
     framed: bool,
-    /// Her sections as they stood when these were made (ShipStructure.SectionsAsTheyStand).
-    /// They always stand: the map holds her behind an `Arc` nothing can change her through,
-    /// so no lock is taken per call, which every bot's thread would queue on.
+    /// Behind an immutable `Arc` they always stand, so no lock per call for every bot to queue on.
     sections: StandingSections,
 }
 
-/// A map's slots cut again across her (CellMap's `squares`): how many across, and per slot along
-/// and across, slot after slot, its cells.
 struct Squares {
     across: i32,
     cells: Vec<Vec<i32>>,
@@ -48,38 +39,33 @@ struct Squares {
 impl CellMap {
     pub const NONE: i32 = -1;
 
-    /// Water this shallow over a cell's floor, in metres, is none: the cell is dry.
+    /// Metres of water over a cell's floor that count as dry.
     pub const DRY: f64 = 0.01;
 
-    /// How long a slot along her is, in metres: a point is tried only against the cells whose boxes reach into its slot, in her cells' order, past a box round them all.
+    /// Metres: a point is tried only against the cells reaching into its slot.
     pub const SLOT: f64 = 1.0;
 
-    /// How far past a band a box is counted into it: more than a subtraction rounds by.
+    /// More than a subtraction rounds by.
     const BAND_SLACK: f64 = 0.01;
 
-    /// The structure whose cells these are.
     pub fn structure(&self) -> Arc<ShipStructure> {
         self.structure.clone()
     }
 
-    /// Whether two maps answer alike: one, or made of one structure for one frame, all a map is
-    /// made of (new_to_ship) — as two bots' Faces frame her cells each.
+    /// One structure for one frame is all a map is made of, as two bots' Faces frame her each.
     pub fn same(a: &Arc<CellMap>, b: &Arc<CellMap>) -> bool {
         Arc::ptr_eq(a, b) || (Arc::ptr_eq(&a.structure, &b.structure) && a.to_ship == b.to_ship)
     }
 
-    /// A structure's cells, read in her own frame.
     pub fn new(structure: Arc<ShipStructure>) -> Self {
         Self::new_to_ship(structure, Basis::IDENTITY)
     }
 
-    /// A structure's cells, read in her own frame. Every map's sections stand now (the field's
-    /// note), so `standing` changes nothing.
+    /// Every map's sections stand now, so `standing` changes nothing.
     pub fn new_standing(structure: Arc<ShipStructure>, _standing: bool) -> Self {
         Self::new_to_ship(structure, Basis::IDENTITY)
     }
 
-    /// A structure's cells, read in the frame a basis takes to ship space.
     pub fn new_to_ship(structure: Arc<ShipStructure>, to_ship: Basis) -> Self {
         let mut made = CellMap {
             low: Vec::new(),
@@ -149,12 +135,10 @@ impl CellMap {
         made
     }
 
-    /// How many cells there are.
     pub fn count(&self) -> i32 {
         self.low.len() as i32
     }
 
-    /// The index of the cell a ship point lies in, or None outside every one.
     pub fn cell_at(&self, ship_point: Vec3) -> i32 {
         let from = self.bounds.position;
         let to = self.bounds.end();
@@ -213,17 +197,14 @@ impl CellMap {
         Self::NONE
     }
 
-    /// The cells ShipPose.above_water looks down through from a ship point, in order: the one it
-    /// lies in, the one under its floor, and so on down to the sea. Geometry alone, so a point
-    /// that never moves in her has them found once; each is the one CellAt finds there.
+    /// Down to the sea, for ShipPose.above_water; geometry alone, so a still point finds them once.
     pub fn cells_under(&self, ship_point: Vec3) -> Vec<i32> {
         let mut chain = Vec::new();
         self.cells_under_into(ship_point, &mut Vec::new(), &mut chain);
         chain
     }
 
-    /// CellsUnder(), its cells added to a chain: for a caller that asks of points by the hundred
-    /// thousand (StillPoints), which keeps one list of them all and lends `column` to each.
+    /// For StillPoints, asking by the hundred thousand: one chain for all, `column` lent to each.
     pub fn cells_under_into(&self, ship_point: Vec3, column: &mut Vec<i32>, chain: &mut Vec<i32>) {
         let from = self.bounds.position;
         let to = self.bounds.end();
@@ -312,9 +293,7 @@ impl CellMap {
         }
     }
 
-    /// Each slot's cells by the slot across her (the field's note), made once. A slot along her
-    /// holds every cell of her breadth and depth there: a chain tried against them all, point
-    /// after point, was most of a frame's first reading (ADR 0084).
+    /// Trying a whole slot's cells, point after point, was most of a first frame (ADR 0084).
     fn squares(&self) -> &Squares {
         self.squares.get_or_init(|| {
             let from = self.bounds.position.z;
@@ -341,7 +320,6 @@ impl CellMap {
         })
     }
 
-    /// The height of a cell's floor, and of its ceiling.
     pub fn floor_of(&self, cell: i32) -> f64 {
         self.low[cell as usize].y
     }
@@ -350,20 +328,16 @@ impl CellMap {
         self.high[cell as usize].y
     }
 
-    /// These cells framed with a basis taking the frame's points to ship space.
     pub fn framed(&self, to_ship: Basis) -> Arc<CellMap> {
         Arc::new(CellMap::new_to_ship(self.structure.clone(), to_ship))
     }
 
-    /// A cell's box.
     pub fn box_of(&self, cell: i32) -> Aabb {
         let at = cell as usize;
         Aabb::new(self.low[at], self.high[at] - self.low[at])
     }
 
-    /// How far out from her centreline a point of the cell is surely inside her on a side,
-    /// infinite for a cell that does not poke out, -infinite where the hull leaves it
-    /// somewhere.
+    /// ∞ for a cell that does not poke out, -∞ where the hull leaves it somewhere.
     fn surely_inside(&self, cell: &FloodCell, side: i32) -> f64 {
         if cell.shape >= 1.0 {
             return f64::INFINITY;

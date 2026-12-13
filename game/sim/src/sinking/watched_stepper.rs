@@ -1,5 +1,4 @@
-//! SinkStepper with every step it takes handed to its watch (FloodWatch). It reads, never
-//! writes: a bake of it is the bake of a SinkStepper, step for step.
+//! SinkStepper with every step handed to its watch (FloodWatch); it bakes the same, step for step.
 
 use crate::shared::Shared;
 use crate::sinking::flood_state::FloodState;
@@ -10,13 +9,10 @@ use crate::sinking::ship_structure::ShipStructure;
 use crate::sinking::sink_stepper::SinkStepper;
 use std::sync::Arc;
 
-/// SinkStepper with every step it takes handed to its watch (FloodWatch). Not a type
-/// of its own here: a SinkStepper made by `WatchedStepper::new` has a watch, which its
-/// Advance, Step, Release and Sweep tell as C#'s overrides do.
+/// Not a type of its own: a SinkStepper with a watch tells it what C#'s overrides did.
 pub struct WatchedStepper;
 
 impl WatchedStepper {
-    /// A stepper over a structure's damage at sea, watched by a watch of its own.
     #[expect(
         clippy::new_ret_no_self,
         reason = "C#'s subclass constructor: the stepper it makes"
@@ -31,18 +27,14 @@ impl WatchedStepper {
         stepper
     }
 
-    /// The override of SinkStepper::advance: Advancing set over the step. The base does it
-    /// where the stepper has a watch.
     pub fn advance(stepper: &mut SinkStepper, state: &FloodState) -> FloodState {
         stepper.advance(state)
     }
 
-    /// The override of SinkStepper::step: Released begun, and the step handed to the watch (FloodWatch.Stepped). The base does it where the stepper has a watch.
     pub fn step(stepper: &mut SinkStepper, state: &FloodState, seconds: f64) -> FloodState {
         stepper.step(state, seconds)
     }
 
-    /// The override of SinkStepper::release: the group let go, told to the watch. The base does it where the stepper has a watch.
     pub fn release(
         stepper: &mut SinkStepper,
         group: &[i32],
@@ -54,7 +46,7 @@ impl WatchedStepper {
         stepper.release(group, state, heads, sea, seconds);
     }
 
-    /// The override of SinkStepper::sweep: the held cells noted, the watch begun (FloodWatch.Begun) and the water marked before and after. The base does it where the stepper has a watch; it leaves its heads in `heads` (C# returns them).
+    /// Leaves its heads in `heads` (C# returns them).
     pub fn sweep(
         stepper: &mut SinkStepper,
         state: &FloodState,

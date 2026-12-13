@@ -1,6 +1,4 @@
-//! The one physics of the sinking: a FloodState and a step of seconds give the next, from her
-//! structure, the hit and the sea's constants. Only the bake calls it; the sea is an account, so
-//! water is never made or lost. Ship-local metres, seconds; only +, −, ×, ÷ and √ on f64.
+//! Only +, −, ×, ÷ and √ on f64; the sea is an account, so water is never made or lost.
 
 use crate::shared::{Hook, Shared};
 use crate::sim_math::SimMath;
@@ -26,43 +24,35 @@ use crate::sinking::tilted_box::TiltedBox;
 use crate::vec2i::Vec2i;
 use std::sync::Arc;
 
-/// What a test's override of SinkStepper.GiveTo does after the base's: given the side, the
-/// amount, the state and the heads.
+/// A test's override of SinkStepper.GiveTo, run after the base's.
 pub type GiveToHook = dyn Fn(i32, f64, &mut FloodState, &mut [f64]) + Send + Sync;
 
-/// What a test's override of SinkStepper.Transfer answers, given the opening and the base's
-/// answer.
+/// A test's override of SinkStepper.Transfer, given the base's answer.
 pub type TransferHook = dyn Fn(i32, f64) -> f64 + Send + Sync;
 
-/// What a test's override of SinkStepper.SolveTogether answers in the base's place, given the
-/// held cells, the state, the heads, the sea and the step's seconds (FloodOverCapacityTests'
-/// NeverCloses).
+/// A test's override of SinkStepper.SolveTogether (FloodOverCapacityTests' NeverCloses).
 pub type SolveTogetherHook =
     dyn Fn(&[i32], &FloodState, &mut [f64], f64, f64) -> bool + Send + Sync;
 
-/// The one physics of the sinking: a FloodState and a step of seconds give the next. Only the
-/// bake calls it; the sea is an account, so water is never made or lost.
+/// The one physics of the sinking: a FloodState and a step of seconds give the next.
 #[derive(Clone, Debug)]
 pub struct SinkStepper {
     sea: Arc<SeaPhysics>,
     hull: Arc<LevelHull>,
-    /// Her own weight as a volume of sea, the sea's height up her at rest with no water in her, and her waterplane there: what a hull going down drags through the water.
+    /// Volume of sea; rest and plan (her waterplane there) set the drag of a hull going down.
     own_volume: f64,
     rest: f64,
     plan: f64,
-    /// Her motion, with the attitude stage on; null without it.
     motion: Option<Shared<ShipMotion>>,
-    /// Per cell: its water at any attitude, and at the attitude last turned to its floor and ceiling — its lowest and highest corner — and how much water raises its level a metre, on average up it, while it has a surface.
     cell_names: Vec<String>,
     boxes: Vec<TiltedBox>,
+    /// At the attitude last turned to; area: m³ per metre of level, on average up the cell.
     floor: Vec<f64>,
     ceiling: Vec<f64>,
     area: Vec<f64>,
     capacity: Vec<f64>,
-    /// The rotation her cells and openings were last turned to.
     turned: Vec<f64>,
-    /// Per opening, as SinkOpenings compiled them, and at the attitude last turned to its bottom,
-    /// top and width (a wall's) or area (a floor's).
+    /// Per opening, as SinkOpenings compiled them; size is a wall's width or a floor's area.
     names: Vec<String>,
     kinds: Vec<i32>,
     first: Vec<i32>,
@@ -75,37 +65,29 @@ pub struct SinkStepper {
     top: Vec<f64>,
     size: Vec<f64>,
     shut_time: Vec<f64>,
-    /// Per cell, the openings that touch it, by index; and, within a step, 1 where it is a stiff cell whose head is held, as the sea's is, at the height solved for the step. And per cell every opening with it for a side, open or shut, by index: what Touch sorts each time an opening gives way.
     touching: Vec<Vec<i32>>,
+    /// Within a step: a stiff cell whose head is held, as the sea's, at the height solved for.
     held: Vec<u8>,
+    /// Every opening with the cell for a side, open or shut: what Touch sorts as one gives way.
     sided: Vec<Vec<i32>>,
-    /// Her lifeboats, in her fittings' order.
     lifeboats: Vec<ShipFitting>,
-    /// Her cells' air.
     air: Shared<SinkAir>,
-    /// What the sea brings over her open wells' edges (ShippedWater).
     shipped: ShippedWater,
-    /// Its watch (WatchedStepper, FloodWatch), told every step it takes; `None` when not
-    /// watched. Pieces she breaks into share it.
+    /// Told every step it takes (WatchedStepper); pieces she breaks into share it.
     watch: Option<Shared<FloodWatch>>,
-    /// The stepper's number to its watch, which keeps what it saw of each stepper by it
-    /// (C# keys by the stepper object itself).
+    /// C# keys its watch by the stepper object itself.
     watch_id: i32,
-    /// The held cells of the step under way, as its sweep found them (WatchedStepper's own).
+    /// As the step's sweep found them (WatchedStepper's own).
     held_cells: Vec<i32>,
-    /// Test hooks (docs/sim-architecture.md): what a test's override of
-    /// GiveTo does after the base's (FloodInvariantsTests' Making), and what its override of
-    /// Transfer makes of the base's answer (FloodInvariantsTests' Uphill). `None` in the sim.
+    /// Test hooks, `None` in the sim (docs/sim-architecture.md): FloodInvariantsTests' Making.
     pub give_to_hook: Option<Hook<GiveToHook>>,
+    /// FloodInvariantsTests' Uphill.
     pub transfer_hook: Option<Hook<TransferHook>>,
-    /// What a test's override of SolveTogether answers instead of the base
-    /// (FloodOverCapacityTests' NeverCloses). `None` in the sim.
     pub solve_together_hook: Option<Hook<SolveTogetherHook>>,
-    /// What gives way, with the failures stage on; and how far each opening's failure has opened it in the step begun (FloodState.Opened).
     failures: Option<Shared<SinkFailures>>,
+    /// Per opening, how far its failure has opened it in the step begun (FloodState.Opened).
     opened: Vec<f64>,
-    /// Within a solve together, per opening, the last two flows asked and the heads they were
-    /// asked at: asked again at the same heads, a flow is reused to the last bit (Transfer).
+    /// Within a solve together, per opening: the last two flows, reused at the same heads.
     flows: Vec<f64>,
     flow_from: Vec<f64>,
     flow_to: Vec<f64>,
@@ -113,8 +95,7 @@ pub struct SinkStepper {
     flow_last: Vec<u8>,
     solves: i32,
     solving: i32,
-    /// What a solve together (Newton) works in, kept between solves to allocate nothing; nothing
-    /// a solve finds is kept in them past it.
+    /// Newton's scratch, kept to allocate nothing; nothing in it outlives a solve.
     slopes: Vec<f64>,
     surplus: Vec<f64>,
     tried: Vec<f64>,
@@ -123,40 +104,36 @@ pub struct SinkStepper {
     filled: Vec<i32>,
     started: Vec<f64>,
     rows: Vec<i32>,
-    /// Within a solve together, per opening, its flows at the standing, tried and nudged heads,
-    /// so a flow both its sides ask in one pass is worked out once.
+    /// So a flow both its sides ask in one pass is worked out once.
     at_standing: Vec<f64>,
     at_tried: Vec<f64>,
     at_nudged: Vec<f64>,
     flow_pass: Vec<i32>,
     pass: i32,
-    /// In the step under way: each opening's share open (ShareOut) and the second it was worked out for; 1 for each cell whose water a pocket holds (SinkAir.Holding); and 1 for each cell whose push hangs on its own head alone (SinkAir.Alone).
+    /// ShareOut, at shares_at; holding is SinkAir.Holding's, alone SinkAir.Alone's.
     shares: Vec<f64>,
     shares_at: f64,
     holding: Vec<u8>,
     alone: Vec<u8>,
     g: f64,
     discharge: f64,
-    /// What a step works in, kept from one to the next: the heads a held cell's openings pass at and the order the sweep takes the openings in (Sweep), and two cells' floors and ceilings as their common level is sought (Levelling).
+    /// A step's scratch: Sweep's heads and order, Levelling's breaks.
     solved: Vec<f64>,
     order: Vec<i32>,
     breaks: Vec<f64>,
-    /// The laws an opening passes water by.
     law: OpeningFlow,
 }
 
 impl SinkStepper {
-    /// The other side of an opening to the sea or the sky: the water outside her.
+    /// The other side of an opening to the sea or the sky.
     pub const OUTSIDE: i32 = -1;
 
-    /// The head, in metres, that makes a cell stiff (HoldStiff): one its wet openings would
-    /// over- or under-fill within the step, or one near a sill it spills over.
+    /// Metres (HoldStiff): what the wet openings would over- or under-fill within the step.
     pub const STIFF_HEAD: f64 = 1.0;
 
     pub const STILL_HEAD: f64 = 5e-3;
 
-    /// How closely held heads are solved: within SurplusTolerance m³, a slip that stays in the
-    /// cell's own water, never lost.
+    /// m³: a slip that stays in the cell's own water, never lost.
     pub const SURPLUS_TOLERANCE: f64 = 1e-2;
 
     pub const NEWTON_TRIES: i32 = 25;
@@ -171,10 +148,9 @@ impl SinkStepper {
 
     pub const REACH: f64 = 1e-3;
 
-    /// How many times cells held together whose solve stalls are solved alone in turn.
+    /// Rounds of solving alone in turn the cells whose solve together stalls.
     pub const IN_TURN: i32 = 20;
 
-    /// The physics of a structure after a hit that did damage — its gash, the doors it jammed and the openings it found left open — under the sea's constants.
     pub fn new(
         structure: Arc<ShipStructure>,
         damage: Arc<HitDamage>,
@@ -358,7 +334,6 @@ impl SinkStepper {
         made
     }
 
-    /// Her state at the hit: no water in her, level, the sea where she rests.
     pub fn start(&mut self) -> FloodState {
         self.turn(&Attitude::level());
         let mut state = FloodState {
@@ -379,8 +354,7 @@ impl SinkStepper {
         state
     }
 
-    /// The state after `state` once the physics has taken the step it chooses, halved while it
-    /// turns or sinks her more than a step may. A test hook: docs/sim-architecture.md.
+    /// Its own step, halved while it turns or sinks her more than a step may; a test hook.
     pub fn advance(&mut self, state: &FloodState) -> FloodState {
         if let Some(watch) = &self.watch {
             watch.borrow_mut().advancing = true;
@@ -412,7 +386,7 @@ impl SinkStepper {
         next
     }
 
-    /// How far the highest point of a state's hull stands over the sea, along the world's up: under it when negative.
+    /// Her highest point over the sea; negative when under.
     pub fn above(&self, state: &FloodState) -> f64 {
         match &self.motion {
             None => self.hull.top() - state.sea,
@@ -420,7 +394,6 @@ impl SinkStepper {
         }
     }
 
-    /// The state seconds of physics after a state.
     /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
     pub fn step(&mut self, state: &FloodState, seconds: f64) -> FloodState {
         if let Some(watch) = &self.watch {
@@ -452,8 +425,7 @@ impl SinkStepper {
         for &cell in &held {
             let cell = cell as usize;
 
-            // A full cell keeps the head it was held at — the push it passes on, where the
-            // next step's solve starts — any other stands where its water does.
+            // A full cell keeps its held head: the push it passes on, the next solve's start.
             if next.water[cell] < self.capacity[cell] || heads[cell] < self.ceiling[cell] {
                 heads[cell] = self.boxes[cell].height(next.water[cell]);
             } else {
@@ -510,8 +482,7 @@ impl SinkStepper {
         next
     }
 
-    /// Sweeps the openings in a fixed order turning round every step, each passing what it would
-    /// at the heads standing, capped. Gives the heads. A test hook: docs/sim-architecture.md.
+    /// A fixed order reversed every step, each opening passing what it would, capped; a test hook.
     pub fn sweep(
         &mut self,
         state: &FloodState,
@@ -599,8 +570,7 @@ impl SinkStepper {
                 Some(heads),
             );
 
-            // A held cell gives no more than it holds once all else that can has passed in (caps may
-            // keep some back): short, its flow waits until every flow waiting has, since one passed.
+            // A held cell gives no more than it holds: short, its flow waits behind the others.
             let giver = if amount > 0.0 { first } else { second };
             if giver != Self::OUTSIDE && by_held {
                 let holds = SimMath::max(next.water[giver as usize], 0.0);
@@ -630,7 +600,6 @@ impl SinkStepper {
         }
     }
 
-    /// Gives a side — a cell, or the sea's account — an amount in m³ of a state's water, keeping its head in heads unless the step holds it.
     /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
     pub fn give_to(&mut self, side: i32, amount: f64, state: &mut FloodState, heads: &mut [f64]) {
         self.give_to_base(side, amount, state, heads);
@@ -652,8 +621,7 @@ impl SinkStepper {
         }
     }
 
-    /// Lets go of a group whose solve together did not close, for the capped sweep; a cell of
-    /// squeezed air is solved alone instead. A test hook: docs/sim-architecture.md.
+    /// For the capped sweep; a cell of squeezed air is solved alone instead. A test hook.
     pub fn release(
         &mut self,
         group: &[i32],
@@ -684,9 +652,7 @@ impl SinkStepper {
         }
     }
 
-    /// Solves the held cells' heads together by Newton's method, so cells joined wide move as
-    /// one; where it stalls, solves them in turn. Whether every surplus came within tolerance.
-    /// A test hook: docs/sim-architecture.md.
+    /// Newton, so cells joined wide move as one; stalled, in turn. A test hook.
     pub fn solve_together(
         &mut self,
         held: &[i32],
@@ -723,27 +689,27 @@ impl SinkStepper {
         solved
     }
 
-    /// How high the water of a cell holding water m³ stands: from its floor up while it has a surface; once it is full, over its ceiling as though it had a thin surface there of full_surface of its own, so the push of the water behind it passes on.
+    /// Full, over the ceiling on a thin full_surface, so the push of the water behind passes on.
     pub fn head(&self, cell: i32, water: f64) -> f64 {
-        // The box's caches are its own to fill; its answers hang on its attitude alone.
+        // A clone: its answers hang on its attitude alone, its caches are its own.
         self.boxes[cell as usize].clone().height(water)
     }
 
-    /// The water a cell holds with its head at a height, in m³.
     pub fn volume_at(&self, cell: i32, height: f64) -> f64 {
         self.boxes[cell as usize].clone().volume(height)
     }
 
-    /// The sea's height up her at rest with no water in her, and the top of everything enclosed: wholly under once the sea stands over it.
+    /// The sea's height up her at rest with no water in her.
     pub fn rest(&self) -> f64 {
         self.rest
     }
 
+    /// Wholly under once the sea stands over it.
     pub fn top(&self) -> f64 {
         self.hull.top()
     }
 
-    /// Its number to its watch (FloodWatch.Enlist).
+    /// FloodWatch.Enlist's.
     pub fn watch_id(&self) -> i32 {
         self.watch_id
     }
@@ -760,7 +726,7 @@ impl SinkStepper {
         self.ceiling[cell as usize]
     }
 
-    /// Every cell's floor, ceiling (FloorOf, CeilingOf) and capacity, and every opening's sill (SillOf), by index, at the attitude it stands turned to: what a loop over them all reads (SinkFailures, BakePiece.gaps_of).
+    /// These four for loops over them all (SinkFailures, BakePiece.gaps_of).
     pub fn floors(&self) -> &[f64] {
         &self.floor
     }
@@ -777,12 +743,11 @@ impl SinkStepper {
         &self.bottom
     }
 
-    /// The water a cell holds full, at any attitude, in m³.
     pub fn capacity_of(&self, cell: i32) -> f64 {
         self.capacity[cell as usize]
     }
 
-    /// Every cell's pocket's pressure at a state, in metres of sea over nothing, or 0 for a cell holding none (SinkAir.Pressures).
+    /// Metres of sea over nothing, 0 for a cell with no pocket (SinkAir.Pressures).
     pub fn pressures(&mut self, state: &FloodState) -> Vec<f64> {
         self.turn(&state.rotation);
         let mut air = self.air.borrow_mut();
@@ -792,30 +757,27 @@ impl SinkStepper {
         air.pressures(state)
     }
 
-    /// The highest top of a cell's openings at the attitude last turned to: once its water passes it, its air is trapped (SinkAir.HighestTop).
+    /// Once its water passes it, its air is trapped (SinkAir.HighestTop).
     pub fn highest_top(&self, cell: i32) -> f64 {
         self.air.borrow().highest_top(cell)
     }
 
-    /// What gives way in her, or null without the failures stage.
     pub fn failures(&self) -> Option<Shared<SinkFailures>> {
         self.failures.clone()
     }
 
-    /// Its watch (C#'s WatchedStepper.Watch), or none for a stepper not watched.
+    /// C#'s WatchedStepper.Watch.
     pub fn watch(&self) -> Option<Shared<FloodWatch>> {
         self.watch.clone()
     }
 
-    /// Hands every step it takes from now on to a watch, which gives it a number of its own
-    /// (FloodWatch.Enlist): what WatchedStepper's constructor and a break's pieces (HullBreak,
-    /// which share their parent's watch) do.
+    /// As WatchedStepper's constructor and a break's pieces (HullBreak) do.
     pub fn set_watch(&mut self, watch: Shared<FloodWatch>) {
         self.watch_id = watch.borrow_mut().enlist();
         self.watch = Some(watch);
     }
 
-    /// Whether a state's hull rests on the bottom (Seabed); never without the attitude stage.
+    /// On the bottom (Seabed); never without the attitude stage.
     pub fn grounded(&self, state: &FloodState) -> bool {
         match &self.motion {
             Some(motion) => motion.borrow_mut().grounded(&state.rotation, state.sea),
@@ -823,7 +785,7 @@ impl SinkStepper {
         }
     }
 
-    /// The physics second the last door the ship shuts is shut.
+    /// The physics second the last door she shuts is shut.
     pub fn last_door(&self) -> f64 {
         let mut last = 0.0;
         for &shut_time in &self.shut_time {
@@ -833,12 +795,11 @@ impl SinkStepper {
         last
     }
 
-    /// Her lifeboats, in her fittings' order.
     pub fn lifeboats(&self) -> &[ShipFitting] {
         &self.lifeboats
     }
 
-    /// The openings water can pass, in the order the stepper sweeps them, by name.
+    /// In the order the stepper sweeps them.
     pub fn opening_names(&self) -> &[String] {
         &self.names
     }
@@ -847,18 +808,17 @@ impl SinkStepper {
         ship_opening::OpeningKind::from_i32(self.kinds[index as usize]).expect("an opening's kind")
     }
 
-    /// An opening's two sides, each a cell or Outside, and its sill: its bottom's height at the attitude last turned to.
+    /// Each a cell or OUTSIDE.
     pub fn opening_sides(&self, index: i32) -> Vec2i {
         Vec2i::new(self.first[index as usize], self.second[index as usize])
     }
 
+    /// Its bottom's height at the attitude last turned to.
     pub fn sill_of(&self, index: i32) -> f64 {
         self.bottom[index as usize]
     }
 
-    /// The water an opening passes over the step, positive from its first side to its second,
-    /// a trapped pocket's pressure counted; never more than levels the two sides. Reused within
-    /// a solve together at the same heads. A test hook: docs/sim-architecture.md.
+    /// First side to second, pockets counted, never past level; reused at the same heads.
     pub fn transfer(
         &mut self,
         index: i32,
@@ -960,8 +920,7 @@ impl SinkStepper {
         let high = SimMath::max(first_head, second_head);
         let low = SimMath::min(first_head, second_head);
 
-        // How much each side's head moves per m³ it gives or takes while it has a surface:
-        // the sea's never moves, nor a held full cell's within its step.
+        // Head per m³ given: the sea's never moves, nor a held cell's within its step.
         let up_held = up == Self::OUTSIDE || self.held[up as usize] == 1;
         let down_held = down == Self::OUTSIDE || self.held[down as usize] == 1;
         let give = if up_held {
@@ -1012,7 +971,7 @@ impl SinkStepper {
             let mut most = self.levelling(up, down, heads, sea, bottom, lifted);
             if let Some(following) = following {
                 if up_held {
-                    // Past its box, no higher than the held side's push where the sweep brought it.
+                    // Past its box, no higher than the held side's push as the sweep left it.
                     let down = down as usize;
                     let room = self.capacity[down] - self.boxes[down].volume(following[down]);
                     most = SimMath::min(
@@ -1106,8 +1065,7 @@ impl SinkStepper {
         }
     }
 
-    /// C# keeps the state's own array (and SinkAir the stepper's touching): here copies,
-    /// the air's touching set again with the stepper's.
+    /// C# shares the state's array and the air's touching; here copies, the air's set again.
     fn touch(&mut self, opened: &[f64]) {
         self.opened = opened.to_vec();
         let mut touching = Vec::new();
@@ -1420,9 +1378,7 @@ impl SinkStepper {
                 ) - surplus[column])
                     / Self::NUDGE;
                 if self.alone[cell] == 0 {
-                    // Its pocket's pressure, which another cell shares (SinkAir.Alone), moves the
-                    // water at every opening the pocket's cells touch: every surplus it reaches
-                    // (SinkAir.Reached) by nudging — any other stands as it was, to the last bit.
+                    // A shared pocket moves every surplus it reaches (SinkAir.Reached): nudge each.
                     let reached = self.air.borrow().reached(cell as i32);
                     for row in 0..count {
                         if row == column || reached[held[row] as usize] == 0 {
@@ -1458,8 +1414,7 @@ impl SinkStepper {
                         continue;
                     }
 
-                    // Only what passes between the two moves the other's surplus: as the
-                    // surpluses found it, nudged and standing.
+                    // Only what passes between the two moves the other's surplus.
                     let nudged = nudged_flows[index];
                     let before = standing[index];
                     let into_other = if self.second[index] == other {
@@ -1503,8 +1458,7 @@ impl SinkStepper {
                 );
                 let tried_worst = LinearSystem::largest_count(tried, count as i32);
                 if tried_worst < worst {
-                    // The surpluses tried, and their flows, are those it stands at now, and the
-                    // last ones' places the next try's.
+                    // The tried become the standing; the old buffers, the next try's.
                     std::mem::swap(surplus, tried);
                     std::mem::swap(standing, tried_flows);
                     worst = tried_worst;
@@ -1618,8 +1572,7 @@ impl SinkStepper {
             return start;
         }
 
-        // First as far as its slope there says the surplus runs out, then out from where it
-        // stood, further each time, until the surplus turns.
+        // First where its slope says the surplus runs out, then further each time until it turns.
         let rising = at_start > 0.0;
         let end = if rising { high } else { low };
         let slope = (self.surplus_of(
@@ -1831,7 +1784,7 @@ impl SinkStepper {
     }
 }
 
-/// The scratch Newton works in, out of the stepper while it calls back into it.
+/// Taken out of the stepper while Newton calls back into it.
 struct NewtonBuffers {
     standing: Vec<f64>,
     tried_flows: Vec<f64>,
@@ -1845,7 +1798,6 @@ struct NewtonBuffers {
     started: Vec<f64>,
 }
 
-/// Two different boxes of a list, each to change.
 fn two_of(boxes: &mut [TiltedBox], a: usize, b: usize) -> (&mut TiltedBox, &mut TiltedBox) {
     if a < b {
         let (low, high) = boxes.split_at_mut(b);

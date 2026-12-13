@@ -1,6 +1,4 @@
-//! One cell's water at any attitude: its box cut by a surface level with the world, exact from
-//! the box's eight corners. Heights run along the world's up from her origin, as the sea's;
-//! ship-local metres. Only +, âˆ’, Ã—, Ã· and square roots on 64-bit floats, for determinism.
+//! Only + − × ÷ and square roots on 64-bit floats, for determinism; heights along the world's up.
 
 use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
@@ -8,21 +6,17 @@ use crate::sinking::sea_physics::SeaPhysics;
 use crate::vec3::Vec3;
 use std::cmp::Ordering;
 
-/// One cell's water at any attitude: its box cut by a surface level with the world.
+/// One cell's water at any attitude: its box cut by a level surface, exact from its corners.
 #[derive(Clone, Debug)]
 pub struct TiltedBox {
-    /// The box's least corner and its extent, x, y, z.
     low: [f64; 3],
     size: [f64; 3],
-    /// The water it holds full, in mÂ³, and the thin surface over its ceiling once it is full,
-    /// in mÂ² per metre of head.
+    /// m³; full_area in m² per metre of head over the ceiling.
     capacity: f64,
     full_area: f64,
-    /// The share of its water's shift across her, athwartships, that counts (FloodCell.Sideways).
+    /// FloodCell.Sideways.
     sideways: f64,
-    /// At the attitude it was last turned to: whether each axis runs up (1) or down (0) along
-    /// the world's up, its lowest and highest corner, the axes widest first (a â‰¥ b â‰¥ c), how
-    /// many count, and how far the dropped ones shift the share.
+    /// At the last attitude turned to; a, b, c the widths widest first.
     rising: [u8; 3],
     widths: [f64; 3],
     bottom: f64,
@@ -33,11 +27,9 @@ pub struct TiltedBox {
     c: f64,
     counted: i32,
     shift: f64,
-    /// The rate the share rises at, as ShareRising last found it.
+    /// As ShareRising last found it.
     slope: f64,
-    /// The up it was last turned to; and the water last asked its height of at it, and that
-    /// height: asked again, the same (Height). And the volume under the last two heights asked
-    /// at it, each with its height (Volume).
+    /// Caches, at this up: Height's last answer, Volume's last two.
     up: [f64; 3],
     asked: f64,
     answer: f64,
@@ -48,19 +40,17 @@ pub struct TiltedBox {
 }
 
 impl TiltedBox {
-    /// All three spreads are counted while the middle one times the narrowest's square is at least NarrowThree of the widest's cube; else two while the middle one's square is at least NarrowTwo of the widest's; else one — so each sum below keeps its digits.
+    /// Three spreads count while b·c² ≥ this·a³ (two while b² ≥ NARROW_TWO·a²): sums keep digits.
     pub const NARROW_THREE: f64 = 1e-9;
 
-    /// See NARROW_THREE.
     pub const NARROW_TWO: f64 = 1e-8;
 
-    /// How near the solved height comes, as a share of the box's height along the up, and the most steps it takes.
+    /// A share of the box's height along the up.
     pub const TOLERANCE: f64 = 1e-12;
 
-    /// See TOLERANCE.
     pub const SOLVE_STEPS: i32 = 60;
 
-    /// The box from low to high holding capacity m³ of water, with fullArea of surface over its ceiling once full, its water's shift across her counted at sideways of itself; turned level.
+    /// Turned level.
     pub fn new(low: Vec3, high: Vec3, capacity: f64, full_area: f64, sideways: f64) -> Self {
         let mut made = TiltedBox {
             low: [0.0; 3],
@@ -96,7 +86,6 @@ impl TiltedBox {
         made
     }
 
-    /// A cell's box under the sea's constants: the water its permeability and shape leave room for, the thin surface over its ceiling once full, and its sideways share.
     pub fn of(cell: &FloodCell, sea: &SeaPhysics) -> TiltedBox {
         let plan = (cell.high.x - cell.low.x) * (cell.high.z - cell.low.z);
         let area = plan * cell.permeability_in(sea) * cell.shape;
@@ -110,9 +99,9 @@ impl TiltedBox {
         )
     }
 
-    /// Turns the box to the attitude where the world's up is (upX, upY, upZ) in the ship's axes, a unit vector.
+    /// The world's up as a unit vector in the ship's axes.
     pub fn turn(&mut self, up_x: f64, up_y: f64, up_z: f64) {
-        // Turned there already: as it stands, to the last bit — a 0 to the same side of 0.
+        // Turned there already, to the last bit: a 0 on the same side of 0.
         if up_x == self.up[0]
             && up_y == self.up[1]
             && up_z == self.up[2]
@@ -177,32 +166,27 @@ impl TiltedBox {
         }
     }
 
-    /// The height of its lowest corner.
     pub fn bottom(&self) -> f64 {
         self.bottom
     }
 
-    /// The height of its highest corner.
     pub fn top(&self) -> f64 {
         self.top
     }
 
-    /// The water it holds full, in m³.
     pub fn capacity(&self) -> f64 {
         self.capacity
     }
 
-    /// The surface over its ceiling once full, in m² per metre of head.
     pub fn full_area(&self) -> f64 {
         self.full_area
     }
 
-    /// The share of its water's shift across her that counts (FloodCell.Sideways).
     pub fn sideways(&self) -> f64 {
         self.sideways
     }
 
-    /// The water under a surface at a height, in m³: over its ceiling, its capacity and the thin surface's.
+    /// m³; over the ceiling, the capacity and the thin surface's.
     pub fn volume(&mut self, height: f64) -> f64 {
         if height <= self.bottom {
             return 0.0;
@@ -228,7 +212,7 @@ impl TiltedBox {
         self.volume
     }
 
-    /// The height its surface stands at holding water m³: worked out again only for other water, or once it has turned.
+    /// Worked out again only for other water, or once it has turned.
     pub fn height(&mut self, water: f64) -> f64 {
         if water != self.asked {
             self.asked = water;
@@ -238,7 +222,6 @@ impl TiltedBox {
         self.answer
     }
 
-    /// The height its surface stands at holding water m³, worked out.
     fn height_worked(&mut self, water: f64) -> f64 {
         if water <= 0.0 {
             return self.bottom;
@@ -255,8 +238,7 @@ impl TiltedBox {
         }
 
         if self.counted == 2 {
-            // Two spreads: a square rise over the first b, straight up to a, a square fill to
-            // a + b — each solved back with one root.
+            // Square rise over b, straight to a, square fill to a + b: each solved by one root.
             let t = if share * 2.0 * a <= b {
                 SimMath::sqrt(2.0 * a * b * share)
             } else if share <= 1.0 - (b / (2.0 * a)) {
@@ -308,15 +290,14 @@ impl TiltedBox {
         self.bottom + at
     }
 
-    /// Where the water under a height has its centre (x, y, z), to first order across a spread
-    /// too narrow to count; a full box's is its middle; athwartships, at its sideways share.
+    /// To first order across a spread too narrow to count; athwartships at its sideways share.
     pub fn centre(&self, height: f64) -> Vec<f64> {
         let mut found = vec![0.0; 3];
         self.centre_into(height, &mut found);
         found
     }
 
-    /// Centre() written into found, x, y, z: what her motion asks of every cell's water three times a step (ShipMotion.Loaded).
+    /// Asked of every cell three times a step (ShipMotion.Loaded): no allocation.
     pub fn centre_into(&self, height: f64, found: &mut [f64]) {
         let mut along = [0.5, 0.5, 0.5];
         let t = height - self.bottom - self.shift;
@@ -359,7 +340,7 @@ impl TiltedBox {
         }
     }
 
-    /// The share of the box under t over its lowest corner, less the shift.
+    /// `t` over the lowest corner, less the shift.
     fn share(&self, t: f64) -> f64 {
         if t <= 0.0 {
             return 0.0;
@@ -396,7 +377,7 @@ impl TiltedBox {
         cube / (6.0 * a * b * c)
     }
 
-    /// How fast the share rises with t, two spreads counted.
+    /// d share / dt, two spreads counted.
     fn rise(&self, t: f64) -> f64 {
         let mut flat = if t > 0.0 { t } else { 0.0 };
         let mut past = t - self.a;
@@ -408,7 +389,7 @@ impl TiltedBox {
         flat / (self.a * self.b)
     }
 
-    /// How fast the share rises with t, three spreads counted, kept in slope, and the share under it (Share): both worked from the same corners, each to the last bit as its own would be — a term that is not there taken away as 0 is none, as neither sum is ever -0.
+    /// Share and slope from the same corners, each bit-equal to its own (neither sum is ever -0).
     fn share_rising(&mut self, t: f64) -> f64 {
         let a = self.a;
         let b = self.b;
@@ -443,7 +424,7 @@ impl TiltedBox {
         }
     }
 
-    /// Into along, where the water's centre lies along the two counted spreads under t: each corner's triangle, added or taken away, by its area and its moment.
+    /// Each corner's triangle, added or taken away, by its area and moment.
     fn spread(&self, along: &mut [f64; 3], t: f64) {
         let mut area = 0.0;
         let mut moment_a = 0.0;
@@ -468,7 +449,7 @@ impl TiltedBox {
         along[self.order[1]] = moment_b / (area * self.b);
     }
 
-    /// Into along, where the water's centre lies along the three spreads under t: each corner's simplex, added or taken away, by its volume and moment.
+    /// Each corner's simplex, added or taken away, by its volume and moment.
     fn spreads(&self, along: &mut [f64; 3], t: f64) {
         let mut volume = 0.0;
         let mut moment_a = 0.0;
@@ -504,8 +485,7 @@ impl TiltedBox {
         along[self.order[2]] = moment_c / (volume * self.c);
     }
 
-    /// The one level at which boxes a and b together hold `total` mÂ³: bracketed between the two
-    /// floor/ceiling breaks either side of it, then found by false position, its stale end halved.
+    /// Bracketed by the floor/ceiling breaks, then false position with its stale end halved.
     pub fn common_level(
         a: &mut TiltedBox,
         b: &mut TiltedBox,
@@ -532,7 +512,6 @@ impl TiltedBox {
         below + ((total - held) / (a.full_area() + b.full_area()))
     }
 
-    /// The level between low holding lowHeld and high holding highHeld at which boxes a and b hold total.
     fn between(
         a: &mut TiltedBox,
         b: &mut TiltedBox,
@@ -576,8 +555,7 @@ impl TiltedBox {
     }
 }
 
-/// C#'s `Array.Sort` of a few doubles: an insertion sort (what it does under 16 items), so
-/// stable, with NaN first and -0 as 0.
+/// As C#'s `Array.Sort` of under 16 doubles (insertion, so stable): NaN first, -0 as 0.
 pub(crate) fn sort_doubles(values: &mut [f64]) {
     values.sort_by(|a, b| match a.partial_cmp(b) {
         Some(order) => order,
