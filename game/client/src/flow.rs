@@ -18,7 +18,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use shell::credits::{self, Kind};
+use shell::credits;
 use shell::main_menu::{MainMenu, MenuAction, MenuInput};
 use shell::match_results::{
     OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen, WinModel,
@@ -45,7 +45,7 @@ use shell::room_screen::{RoomInput, RoomModel, RoomScreen, RoomShown};
 
 use crate::bindings::{KeyBindings, KeyInput};
 use crate::match_loop::{build_id, Control, Ending, Recording};
-use crate::match_start::{At, Order};
+use crate::match_start::{At, Kind, Order};
 use crate::online::{Phase, SessionAsk, SessionShown};
 
 /// In the settings folder.
@@ -157,6 +157,51 @@ pub enum WatchedFrom {
     Results,
 }
 
+/// The match asked for, then shown, as one value (ADR 0142): its kind says what it may do.
+#[derive(Clone, Debug)]
+enum OnMatch {
+    /// From the menu or `--play`; a seat of -1 watches.
+    Here {
+        seat: i32,
+    },
+    Replay(Watching),
+    /// A server's (ADR 0120), at this seat, -1 watched.
+    Online {
+        seat: i32,
+    },
+}
+
+#[derive(Clone, Debug)]
+struct Watching {
+    file: Arc<ReplayFile>,
+    from: WatchedFrom,
+    paused: bool,
+    /// Into [`REPLAY_PACES`].
+    pace: usize,
+}
+
+impl OnMatch {
+    fn kind(&self) -> Kind {
+        match self {
+            OnMatch::Here { seat } => Kind::of_seat(*seat),
+            OnMatch::Replay(_) => Kind::Replay,
+            OnMatch::Online { .. } => Kind::Online,
+        }
+    }
+
+    /// -1 for a replay, every seat its log's.
+    fn seat(&self) -> i32 {
+        match self {
+            OnMatch::Here { seat } | OnMatch::Online { seat } => *seat,
+            OnMatch::Replay(_) => -1,
+        }
+    }
+
+    fn holds_seat(&self) -> bool {
+        self.kind().holds_seat(self.seat())
+    }
+}
+
 pub use crate::menus::ReplayPress;
 
 /// Times its own pace; the plate's button steps through them (ADR 0101).
@@ -252,7 +297,7 @@ pub struct Flow {
     screen: ResultsScreen,
     session: Option<Arc<Mutex<SessionTally>>>,
     credits_path: PathBuf,
-    credits: Vec<(Kind, String)>,
+    credits: Vec<(credits::Kind, String)>,
     /// For a rematch.
     last: Option<MatchChoices>,
     config: Option<Arc<MatchConfig>>,
@@ -277,12 +322,7 @@ pub struct Flow {
     replays: ReplaysMenu,
     /// Of the match last ended.
     replay: Option<Arc<ReplayFile>>,
-    watching: Option<(Arc<ReplayFile>, WatchedFrom)>,
-    replay_paused: bool,
-    /// Into [`REPLAY_PACES`].
-    replay_pace: usize,
-    /// `--replay --at`.
-    replay_starts_paused: bool,
+    on: Option<OnMatch>,
     server_rules: ServerRules,
     /// None where the online data does not read (ADR 0120); the Online screen says so.
     net_rules: Option<NetRules>,
@@ -294,8 +334,6 @@ pub struct Flow {
     room_menu_mark: Option<(u64, String)>,
     /// And whether its match just ended here.
     roster: Option<(net::RoomRoster, bool)>,
-    /// A server's match, at this seat (-1: watched).
-    online: Option<i32>,
     /// `--start-at`: a playtest's host starts once so many play.
     auto_start: Option<i32>,
 }
@@ -345,7 +383,6 @@ impl Flow {
             room_menu: None,
             room_menu_mark: None,
             roster: None,
-            online: None,
             auto_start: None,
             store: ReplayStore::new(setup.settings_folder.join(REPLAYS_FOLDER)),
             keep_newest,
@@ -354,10 +391,7 @@ impl Flow {
                 empty: String::new(),
             },
             replay: None,
-            watching: None,
-            replay_paused: false,
-            replay_pace: 0,
-            replay_starts_paused: false,
+            on: None,
             state: State::Menu,
             data_root: setup.data_root,
             rules,
@@ -441,7 +475,9 @@ impl Flow {
     fn bake_ahead(&mut self) -> Vec<Effect> {
         let choices = match (self.state, &self.last) {
             (State::Menu, _) => self.menu.picked(false),
-            (State::Results, Some(last)) if self.online.is_none() => last.with_seed(""),
+            (State::Results, Some(last)) if self.kind().is_some_and(Kind::rematches) => {
+                last.with_seed("")
+            }
             _ => return Vec::new(),
         };
         let choices = if choices.seed_text.trim().is_empty() {
@@ -495,7 +531,7 @@ impl Flow {
     }
 
     /// As read when they were opened.
-    pub fn credits(&self) -> &[(Kind, String)] {
+    pub fn credits(&self) -> &[(credits::Kind, String)] {
         &self.credits
     }
 
@@ -508,21 +544,40 @@ impl Flow {
         &self.store
     }
 
+    /// Asked for or shown; none out of a match.
+    fn kind(&self) -> Option<Kind> {
+        self.on.as_ref().map(OnMatch::kind)
+    }
+
+    fn watched(&self) -> Option<&Watching> {
+        match &self.on {
+            Some(OnMatch::Replay(watching)) => Some(watching),
+            _ => None,
+        }
+    }
+
+    fn watched_mut(&mut self) -> Option<&mut Watching> {
+        match &mut self.on {
+            Some(OnMatch::Replay(watching)) => Some(watching),
+            _ => None,
+        }
+    }
+
     /// Once its match is asked for.
     pub fn watching(&self) -> Option<&Arc<ReplayFile>> {
-        self.watching.as_ref().map(|(replay, _)| replay)
+        self.watched().map(|watching| &watching.file)
     }
 
     pub fn watched_from(&self) -> Option<WatchedFrom> {
-        self.watching.as_ref().map(|(_, from)| *from)
+        self.watched().map(|watching| watching.from)
     }
 
     pub fn replay_paused(&self) -> bool {
-        self.replay_paused
+        self.watched().is_some_and(|watching| watching.paused)
     }
 
     pub fn replay_pace(&self) -> f64 {
-        REPLAY_PACES[self.replay_pace]
+        REPLAY_PACES[self.watched().map_or(0, |watching| watching.pace)]
     }
 
     /// The match just ended was recorded and kept.
@@ -555,9 +610,9 @@ impl Flow {
 
     /// Online, the overlay that pauses nothing.
     pub fn pause_model(&self) -> pause_menu::PauseModel {
-        if let Some(seat) = self.online {
+        if let Some(on) = self.on.as_ref().filter(|on| !on.kind().pauses_the_match()) {
             let seats = shell::Seats {
-                local: seat,
+                local: on.seat(),
                 names: None,
                 online: true,
             };
@@ -588,7 +643,7 @@ impl Flow {
 
     /// A server's match (ADR 0120): no pause, no skip, no replay.
     pub fn is_online(&self) -> bool {
-        self.online.is_some()
+        self.kind().is_some_and(Kind::in_a_room)
     }
 
     pub fn net_rules(&self) -> Option<&NetRules> {
@@ -657,7 +712,7 @@ impl Flow {
                     effects.extend(self.back_to_menu());
                 }
                 self.state = State::Joining;
-                self.online = Some(*seat);
+                self.on = Some(OnMatch::Online { seat: *seat });
                 effects.push(Effect::PlayOnline);
                 return effects;
             }
@@ -702,7 +757,7 @@ impl Flow {
     /// Whether the screen up is one of a session's.
     fn on_line(&self) -> bool {
         matches!(self.state, State::Online | State::Room | State::Joining)
-            || (self.online.is_some() && (self.in_match() || self.state == State::Results))
+            || (self.is_online() && (self.in_match() || self.state == State::Results))
     }
 
     /// Not while one is played here.
@@ -712,7 +767,7 @@ impl Flow {
 
     fn onto_online_screen(&mut self, note: &str, rejoin: &str) -> Vec<Effect> {
         let mut effects = Vec::new();
-        if self.config.is_some() || self.in_match() || self.state == State::Joining {
+        if self.on.is_some() || self.config.is_some() || self.in_match() {
             effects = self.back_to_menu();
         }
         self.open_online(note, rejoin);
@@ -737,7 +792,7 @@ impl Flow {
 
     fn open_online(&mut self, note: &str, rejoin: &str) {
         self.state = State::Online;
-        self.online = None;
+        self.on = None;
         self.room_model = None;
         self.room_menu = None;
         self.room_menu_mark = None;
@@ -867,8 +922,8 @@ impl Flow {
             return effects;
         }
         let was_out = self.screen.out_up();
-        let ending = &if self.online.is_some() {
-            // Nothing is skipped online: the out plate offers no skip, the results no replay.
+        let ending = &if !self.kind().is_some_and(Kind::records) {
+            // Nothing recorded here: the out plate offers no skip, the results no replay.
             Ending {
                 replay: None,
                 ..ending.clone()
@@ -901,7 +956,7 @@ impl Flow {
             self.replay = ending.replay.clone();
             self.skipping = false;
             self.state = State::Results;
-            if self.online.is_none() {
+            if self.kind().is_some_and(Kind::rematches) {
                 // Play again's match, of the next seed drawn: its sinking baked behind the results.
                 self.ahead_due = Some(now + AHEAD_SETTLES);
             }
@@ -934,12 +989,11 @@ impl Flow {
         self.skipping = false;
         self.results = None;
         self.menu.set_baking(&self.lang, false);
-        if self.watching.is_some() {
+        if let Some(paused) = self.watched().map(|watching| watching.paused) {
             // Nobody plays a replay: the pointer stays free for its plate.
             self.state = State::Replaying;
-            self.replay_paused = std::mem::take(&mut self.replay_starts_paused);
             return vec![
-                Effect::Control(Control::Pause(self.replay_paused)),
+                Effect::Control(Control::Pause(paused)),
                 Effect::Control(Control::Hold(true)),
                 Effect::GrabCursor(false),
             ];
@@ -969,9 +1023,22 @@ impl Flow {
         self.state = State::Playing;
         vec![
             Effect::Control(Control::Pause(false)),
-            Effect::Control(Control::Hold(self.online.is_some_and(|seat| seat < 0))),
+            Effect::Control(Control::Hold(self.holds_seat())),
             Effect::GrabCursor(true),
         ]
+    }
+
+    fn holds_seat(&self) -> bool {
+        self.on.as_ref().is_some_and(OnMatch::holds_seat)
+    }
+
+    /// The pause menu's pause, asked only of a match it stops.
+    fn pause_asked(&self, paused: bool) -> Vec<Effect> {
+        if self.kind().is_some_and(Kind::pauses_the_match) {
+            vec![Effect::Control(Control::Pause(paused))]
+        } else {
+            Vec::new()
+        }
     }
 
     /// The match thread died on a panic, its report written: back to the menu, saying so.
@@ -979,7 +1046,7 @@ impl Flow {
         if !self.in_match() && self.state != State::Joining {
             return Vec::new();
         }
-        let online = self.online.is_some() || self.state == State::Joining;
+        let online = self.is_online();
         let mut effects = self.back_to_menu();
         if online {
             effects.insert(0, Effect::Session(SessionAsk::Leave));
@@ -1041,18 +1108,22 @@ impl Flow {
                     None => Vec::new(),
                 }
             }
-            (State::Replaying, Press::Replay(ReplayPress::Pause)) => {
-                self.replay_paused = !self.replay_paused;
-                vec![Effect::Control(Control::Pause(self.replay_paused))]
-            }
-            (State::Replaying, Press::Replay(ReplayPress::Pace)) => {
-                self.replay_pace = (self.replay_pace + 1) % REPLAY_PACES.len();
-                vec![Effect::Control(Control::Pace(self.replay_pace()))]
-            }
+            (State::Replaying, Press::Replay(ReplayPress::Pause)) => match self.watched_mut() {
+                Some(watching) => {
+                    watching.paused = !watching.paused;
+                    vec![Effect::Control(Control::Pause(watching.paused))]
+                }
+                None => Vec::new(),
+            },
+            (State::Replaying, Press::Replay(ReplayPress::Pace)) => match self.watched_mut() {
+                Some(watching) => {
+                    watching.pace = (watching.pace + 1) % REPLAY_PACES.len();
+                    vec![Effect::Control(Control::Pace(REPLAY_PACES[watching.pace]))]
+                }
+                None => Vec::new(),
+            },
             (State::Replaying, Press::Replay(ReplayPress::Leave)) => {
-                let from = self.watching.take().map(|(_, from)| from);
-                self.replay_paused = false;
-                self.replay_pace = 0;
+                let from = self.watched_from();
                 let mut effects = self.back_to_menu();
                 if from == Some(WatchedFrom::List) {
                     self.relist();
@@ -1090,39 +1161,28 @@ impl Flow {
                     ];
                 }
                 self.state = State::Paused;
-                if self.online.is_some() {
-                    // A server's match goes on under its pause: the seat only stands.
-                    return vec![
-                        Effect::Control(Control::Hold(true)),
-                        Effect::GrabCursor(false),
-                    ];
-                }
-                vec![
-                    Effect::Control(Control::Pause(true)),
+                // A server's match goes on under its pause: the seat only stands.
+                let mut effects = self.pause_asked(true);
+                effects.extend([
                     Effect::Control(Control::Hold(true)),
                     Effect::GrabCursor(false),
-                ]
+                ]);
+                effects
             }
             (State::Playing, Press::Click) if !self.screen.out_up() && !self.screen.won_up() => {
                 vec![Effect::GrabCursor(true)]
             }
             (State::Paused, Press::Pause(choice)) => match pause_menu::choose(choice) {
-                PauseAction::Resume if self.online.is_some() => {
-                    self.state = State::Playing;
-                    vec![
-                        Effect::Control(Control::Hold(self.online.is_some_and(|seat| seat < 0))),
-                        Effect::GrabCursor(true),
-                    ]
-                }
-                PauseAction::ToMenu if self.online.is_some() => self.leave(),
                 PauseAction::Resume => {
                     self.state = State::Playing;
-                    vec![
-                        Effect::Control(Control::Pause(false)),
-                        Effect::Control(Control::Hold(false)),
+                    let mut effects = self.pause_asked(false);
+                    effects.extend([
+                        Effect::Control(Control::Hold(self.holds_seat())),
                         Effect::GrabCursor(true),
-                    ]
+                    ]);
+                    effects
                 }
+                PauseAction::ToMenu if self.is_online() => self.leave(),
                 PauseAction::ToMenu => self.back_to_menu(),
                 PauseAction::OpenSettings => {
                     self.open_settings(Under::Pause);
@@ -1204,7 +1264,7 @@ impl Flow {
     fn results_press(&mut self, press: ResultsPress) -> Vec<Effect> {
         let baking = self.baking();
         let playable = self.replay_playable() && !baking;
-        if self.online.is_some() {
+        if self.is_online() {
             // Online, Again is Back to room and Menu leaves the room; nothing is skipped.
             return match self.screen.press(self.now, press, false, false) {
                 Some(ResultsAction::Again) if self.state == State::Results => self.back_to_room(),
@@ -1278,10 +1338,13 @@ impl Flow {
         if let Some(played) = &self.config {
             opened.share_sinking(played);
         }
-        self.watching = Some((Arc::clone(&replay), from));
-        self.replay_paused = false;
-        self.replay_starts_paused = at.is_some_and(|at| at.paused);
-        self.replay_pace = 0;
+        self.on = Some(OnMatch::Replay(Watching {
+            file: Arc::clone(&replay),
+            from,
+            // `--replay --at`: standing still once made.
+            paused: at.is_some_and(|at| at.paused),
+            pace: 0,
+        }));
         self.config = Some(Arc::clone(opened.config()));
         let mut effects = Vec::new();
         match from {
@@ -1315,7 +1378,7 @@ impl Flow {
             tally.begin(config.seats, false);
         }
         self.config = Some(Arc::clone(&config));
-        self.watching = None;
+        self.on = Some(OnMatch::Here { seat: 0 });
         self.state = State::Making { rematch: false };
         self.menu.set_baking(&self.lang, true);
         vec![Effect::StartMatch(Order::Played {
@@ -1360,7 +1423,7 @@ impl Flow {
         };
         self.last = Some(choices);
         self.config = Some(Arc::clone(&config));
-        self.watching = None;
+        self.on = Some(OnMatch::Here { seat: local_seat });
         self.state = State::Making { rematch };
         if !rematch {
             self.menu.set_baking(&self.lang, true);
@@ -1381,11 +1444,8 @@ impl Flow {
 
     fn back_to_menu(&mut self) -> Vec<Effect> {
         self.state = State::Menu;
-        self.online = None;
+        self.on = None;
         self.room_model = None;
-        self.watching = None;
-        self.replay_paused = false;
-        self.replay_pace = 0;
         self.screen = ResultsScreen::new();
         self.out = None;
         self.win = None;
