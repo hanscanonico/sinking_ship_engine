@@ -41,8 +41,9 @@ impl Kind {
     /// What a running match of this kind may be asked (ADR 0132).
     pub fn allows(self, control: &Control) -> bool {
         match control {
-            // Online nothing stands still (ADR 0120), and a server's keeps its own pace.
-            Control::Pause(_) | Control::Pace(_) => self != Kind::Online,
+            Control::Pause(_) => self.pauses_the_match(),
+            // A server's keeps its own pace.
+            Control::Pace(_) => self != Kind::Online,
             // A replay ends at its log, a server's match is not stepped here (ADR 0108).
             Control::Skip(_) => matches!(self, Kind::Played | Kind::Watched),
             Control::Finish | Control::Hold(_) | Control::Speak(_) => true,
@@ -66,6 +67,26 @@ impl Kind {
     /// A watcher's eye flies free; a replay's is in a seat's eyes.
     pub fn eye_starts_free(self, local_seat: i32) -> bool {
         local_seat < 0 && self != Kind::Replay
+    }
+
+    /// Esc stops it under the pause menu; online nothing stands still (ADR 0120).
+    pub fn pauses_the_match(self) -> bool {
+        self != Kind::Online
+    }
+
+    /// Its screens are a server's room's: leaving it leaves the room, Again goes back to it.
+    pub fn in_a_room(self) -> bool {
+        self == Kind::Online
+    }
+
+    /// Play again makes the same choices' next match here, its sinking baked behind the results.
+    pub fn rematches(self) -> bool {
+        matches!(self, Kind::Played | Kind::Watched)
+    }
+
+    /// The seat stands even as the pause menu resumes: a server's watcher plays none.
+    pub fn holds_seat(self, local_seat: i32) -> bool {
+        self == Kind::Online && local_seat < 0
     }
 }
 
@@ -430,6 +451,29 @@ mod tests {
         }
         assert_eq!(Kind::of_seat(-1), Kind::Watched);
         assert_eq!(Kind::of_seat(0), Kind::Played);
+    }
+
+    #[test]
+    fn what_each_kind_has_the_screens_do() {
+        // Kind, Esc pauses it, in a room, rematches, its replay offered, an unseated eye held.
+        let table = [
+            (Kind::Played, true, false, true, true, false),
+            (Kind::Watched, true, false, true, true, false),
+            (Kind::Replay, true, false, false, false, false),
+            (Kind::Online, false, true, false, false, true),
+        ];
+        for (kind, pauses, room, rematches, replay, held) in table {
+            let may = (
+                kind.pauses_the_match(),
+                kind.in_a_room(),
+                kind.rematches(),
+                kind.records(),
+                kind.holds_seat(-1),
+            );
+            assert_eq!(may, (pauses, room, rematches, replay, held), "{kind:?}");
+            assert!(!kind.holds_seat(0), "{kind:?}: a seat played is let go");
+            assert_eq!(kind.allows(&Control::Pause(true)), pauses, "{kind:?}");
+        }
     }
 
     #[test]
