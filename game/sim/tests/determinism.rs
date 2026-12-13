@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use common::{bots, deck, matches, sims, sinking, snapshots, whole_matches};
 use indexmap::IndexMap;
-use sim::ai::BotInputSource;
 use sim::input_log::InputLog;
 use sim::match_args::RunMatch;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::rect2::Rect2;
 use sim::ship_platform::ShipPlatform;
@@ -583,10 +583,11 @@ fn restore_on_a_used_sim_continues_exactly() {
         GOLDEN_SEED,
         Some(deck::layout("steamer")),
     ));
-    let mut runner = MatchRunner::new(
-        MatchSim::create(&config),
-        BotInputSource::fill(&config, &bots::bot(), 0),
-    );
+    let mut runner = MatchSetup::bots()
+        .profile(bots::bot())
+        .warm(Warm::Cold)
+        .make(&config)
+        .runner;
     let mut truth: BTreeMap<i32, Arc<Snapshot>> = BTreeMap::new();
     truth.insert(runner.tick(), Arc::clone(&runner.snapshot));
     let broken_at = 4 * Ticks::RATE;

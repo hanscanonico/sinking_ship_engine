@@ -10,12 +10,11 @@ use crate::shared_source::held;
 use crate::wire_codec::{Kind, Mismatch, WireCodec};
 use indexmap::IndexMap;
 use shoal_net::{Packet, Transport};
-use sim::ai::bot_input_source::BotInputSource;
 use sim::ai::bot_profile::BotProfile;
 use sim::fleet::Fleet;
 use sim::match_choices::MatchChoices;
-use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
+use sim::match_sim::MatchSim;
 use sim::sim_text::SimText;
 use sim::snapshot_digest::sha256_hex;
 use sim::ticks::Ticks;
@@ -1208,7 +1207,7 @@ impl Hall {
         if config.choosing().is_none() {
             self.count_build(by);
             at.starts_at = -1;
-            self.go(at, &config);
+            self.go(at, Room::warmed(&config));
             return true;
         }
 
@@ -1217,7 +1216,7 @@ impl Hall {
             return false;
         }
 
-        match Baking::begin(&at.code, &config, &self.bake) {
+        match Baking::begin(&at.code, &config, &self.bake, true) {
             Ok(baking) => at.baking = Some(baking),
             Err(error) => {
                 self.say(format!("room {}: no thread to bake on: {error}", at.code));
@@ -1248,7 +1247,7 @@ impl Hall {
             return false;
         };
         let baked = baking.wait();
-        let config = Arc::clone(&baking.config);
+        let sim = baking.take_sim();
         starting.baking = None;
         self.bakes -= 1;
         if !baked {
@@ -1256,7 +1255,7 @@ impl Hall {
         }
 
         if starting.has_players() {
-            self.go(starting, &config);
+            self.go(starting, sim.expect("a server's bake warms her sim"));
             return false;
         }
 
@@ -1267,18 +1266,18 @@ impl Hall {
         false
     }
 
-    fn go(&mut self, at: &mut Room, config: &Arc<MatchConfig>) {
+    fn go(&mut self, at: &mut Room, sim: MatchSim) {
+        let config = &Arc::clone(&sim.config);
         let (fast, bonuses) = (at.choices.fast, at.choices.bonuses);
         let profile = self
             .offer
             .profile(&config.bot_tier)
             .expect("the match's bot profile (RoomOffer::check)");
-        let bots = BotInputSource::fill(config, &profile, 0);
         // Each player bakes the sinking too, checked against this digest (ADR 0118).
         let digest = at.start(
-            config,
+            sim,
+            profile,
             &self.net,
-            bots,
             self.beat,
             Some(self.codec.wire.clone()),
         );

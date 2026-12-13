@@ -3,8 +3,7 @@
 use bots::dump::{self, moment, moments};
 use shoal_jobs::JobPool;
 use sim::input_source::IdleSource;
-use sim::match_runner::MatchRunner;
-use sim::match_sim::MatchSim;
+use sim::match_setup::{MatchSetup, Warm};
 use std::sync::Arc;
 
 #[test]
@@ -26,13 +25,18 @@ fn shadow_bots_think_what_the_bots_played() {
     let ticks = 30 * 30;
     let config = bots::config("tug", 1701, 4);
     let pool = Arc::new(JobPool::new(2));
-    let mut played = bots::with_seats(&config, &pool, vec![(0, Box::new(IdleSource))]);
+    let mut played = MatchSetup::bots()
+        .seat(0, Box::new(IdleSource))
+        .warm(Warm::Cold)
+        .spread(bots::spread(Some(&pool)))
+        .make(&config)
+        .runner;
     played.run(ticks);
     let log = Arc::new(played.input_log.clone());
 
     let seats: Vec<i32> = (0..config.seats).collect();
-    let (sources, thoughts) = dump::shadowed(&config, log.replay_sources(), &seats);
-    let mut again = MatchRunner::new(MatchSim::create(&config), sources);
+    let (shadowed, thoughts) = dump::shadowed(log.replay_sources(), &seats);
+    let mut again = shadowed.warm(Warm::Cold).make(&config).runner;
     again.run(ticks);
     assert_eq!(again.digest.hex(), played.digest.hex());
 

@@ -44,6 +44,7 @@ pub mod match_config;
 pub mod match_jump;
 pub mod match_rules;
 pub mod match_runner;
+pub mod match_setup;
 pub mod match_sim;
 pub mod match_state;
 pub mod match_stats;

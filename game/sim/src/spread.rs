@@ -25,6 +25,11 @@ impl SeatSlot {
 /// Runs work on every seat, each at most once and each by itself.
 pub trait Spread: Send + Sync {
     fn each(&self, seats: &mut [SeatSlot], work: &(dyn Fn(&mut SeatSlot) + Sync));
+
+    /// Work on every index under `count`, each once; its caller gathers by index (`MatchSetup`).
+    fn each_of(&self, count: usize, work: &(dyn Fn(usize) + Sync)) {
+        (0..count).for_each(work);
+    }
 }
 
 /// The C# sim's way, and the default.

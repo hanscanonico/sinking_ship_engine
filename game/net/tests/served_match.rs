@@ -12,6 +12,7 @@ use sim::input_source::{IdleSource, InputSource};
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_config::MatchConfig;
 use sim::match_runner::MatchRunner;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
 use sim::seed_streams::SeedStreams;
@@ -104,15 +105,20 @@ fn a_served_match_reaches_every_client_and_replays_from_the_hosts_log() {
     let clock = NetClock::new();
     // As a room makes them: a client's seat a ClientSeat over its buffer, a bot behind it.
     let host_end = end(HOST_PEER, &config, conditions, &clock);
-    let mut sources = bots(&config);
     let mut buffers = Vec::new();
-    for seat in 0..CLIENTS {
-        let buffer = Arc::new(Mutex::new(SeatBuffer::new(seat)));
-        let bot = std::mem::replace(&mut sources[seat as usize], Box::new(IdleSource));
-        let (_, door) = SharedSource::of(ClientSeat::new(Arc::clone(&buffer), bot));
-        sources[seat as usize] = Box::new(door);
-        buffers.push(buffer);
-    }
+    let runner = MatchSetup::bots()
+        .wrap(|seat, bot| {
+            if seat >= CLIENTS {
+                return Box::new(bot);
+            }
+            let buffer = Arc::new(Mutex::new(SeatBuffer::new(seat)));
+            let (_, door) = SharedSource::of(ClientSeat::new(Arc::clone(&buffer), Box::new(bot)));
+            buffers.push(buffer);
+            Box::new(door)
+        })
+        .warm(Warm::Cold)
+        .make(&config)
+        .runner;
 
     let client_ends: Vec<LoopbackTransport> = (0..CLIENTS)
         .map(|seat| {
@@ -121,7 +127,6 @@ fn a_served_match_reaches_every_client_and_replays_from_the_hosts_log() {
             client_end
         })
         .collect();
-    let runner = MatchRunner::new(MatchSim::create(&config), sources);
     let mut host = MatchHost::new(runner, Box::new(host_end), net_rules.clone(), None);
     let mut clients = Vec::new();
     let mut players = bots(&config);

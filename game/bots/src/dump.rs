@@ -2,11 +2,10 @@
 
 use sim::ai::bot_brain::Intent;
 use sim::ai::bot_input_source::BotInputSource;
-use sim::ai::bot_profile::BotProfile;
 use sim::input_frame::InputFrame;
 use sim::input_source::InputSource;
 use sim::match_args::MatchArgs;
-use sim::match_config::MatchConfig;
+use sim::match_setup::MatchSetup;
 use sim::match_sim::MatchSim;
 use sim::prop_state::PropBody;
 use sim::ship_pose::ShipPose;
@@ -100,47 +99,42 @@ impl InputSource for Shadowed {
     }
 }
 
-/// The bots made as `bots::with_seats_on` makes them.
+/// Every seat its replayed source, beside it a bot shadowing each seat in `seats`.
 pub fn shadowed(
-    config: &Arc<MatchConfig>,
     sources: Vec<Box<dyn InputSource>>,
     seats: &[i32],
-) -> (Vec<Box<dyn InputSource>>, Vec<Shadow>) {
-    let profile = Arc::new(
-        BotProfile::for_tier(&config.data_root, &config.bot_tier)
-            .expect("the bot profiles")
-            .expect("the match's bot tier"),
-    );
-    if !seats.is_empty() {
-        BotInputSource::decks_like(config);
-    }
-    let mut thoughts = Vec::new();
-    let sources = sources
-        .into_iter()
-        .enumerate()
-        .map(|(seat, played)| {
-            let seat = seat as i32;
-            if !seats.contains(&seat) {
-                thoughts.push(None);
-                return played;
-            }
-            let thought = Arc::new(Mutex::new(Thought {
-                target: -1,
-                ..Thought::default()
-            }));
-            thoughts.push(Some(Arc::clone(&thought)));
-            let floors = BotInputSource::floors_of(config);
-            let bot =
-                BotInputSource::new(seat, Arc::clone(&profile), Arc::clone(config), Some(floors));
-            Box::new(Shadowed {
-                played,
-                bot,
-                last_played: None,
-                thought,
-            }) as Box<dyn InputSource>
+) -> (MatchSetup<'static>, Vec<Shadow>) {
+    let thoughts: Vec<Shadow> = (0..sources.len() as i32)
+        .map(|seat| {
+            seats.contains(&seat).then(|| {
+                Arc::new(Mutex::new(Thought {
+                    target: -1,
+                    ..Thought::default()
+                }))
+            })
         })
         .collect();
-    (sources, thoughts)
+    let mut setup = MatchSetup::bots();
+    let mut shadowed = Vec::new();
+    for (seat, played) in (0..).zip(sources) {
+        if seats.contains(&seat) {
+            shadowed.push(Some(played));
+        } else {
+            shadowed.push(None);
+            setup = setup.seat(seat, played);
+        }
+    }
+    let kept = thoughts.clone();
+    let setup = setup.wrap(move |seat, bot| {
+        let at = seat as usize;
+        Box::new(Shadowed {
+            played: shadowed[at].take().expect("a replayed seat"),
+            bot,
+            last_played: None,
+            thought: Arc::clone(kept[at].as_ref().expect("a shadow's thought")),
+        })
+    });
+    (setup, thoughts)
 }
 
 /// Fixed precision, the same text on every run; `null` where not finite.

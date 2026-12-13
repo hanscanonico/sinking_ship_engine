@@ -1,6 +1,6 @@
 # 0118 — Online play: the reference's server-authoritative net layer, ported
 
-Status: accepted (2026-12-12; the owner's decisions of a grilling session the same day); amended twice 2026-12-12; revised by 0120 (item 9: an online match is not recorded yet); revised by 0129 (the container's memory, the proxy's limit per address); revised by 0130 (snapshots told against one the client holds)
+Status: accepted (2026-12-12; the owner's decisions of a grilling session the same day); amended twice 2026-12-12; revised by 0120 (item 9: an online match is not recorded yet); revised by 0129 (the container's memory, the proxy's limit per address); revised by 0130 (snapshots told against one the client holds); revised by 0131 (the server warms her shapes, its bots made side by side)
 
 ## Context
 

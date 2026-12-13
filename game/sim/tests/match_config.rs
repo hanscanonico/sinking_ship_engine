@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 use common::sinking as data;
 use common::{matches, sims};
-use sim::ai::{BotInputSource, BotProfile};
+use sim::match_args::RunMatch;
 use sim::sink_schedule::{Maker, SinkScheduleHooks};
 use sim::sinking::IcebergHit;
 use sim::{
-    Fleet, InputLog, MatchConfig, MatchRules, MatchRunner, MatchSim, PropKinds, ShipProp,
-    SinkScenario, SinkSchedule, Ticks, Vec3,
+    Fleet, InputLog, MatchConfig, MatchRules, PropKinds, ShipProp, SinkScenario, SinkSchedule,
+    Ticks, Vec3,
 };
 
 fn rules() -> Arc<MatchRules> {
@@ -610,13 +610,7 @@ fn a_fast_match_is_deterministic() {
     let mut digests = Vec::new();
     for _ in 0..2 {
         let config = Arc::new(hit_fast(&match_rules, 1701, true));
-        let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
-            .expect("its tier loads")
-            .expect("its tier");
-        let mut runner = MatchRunner::new(
-            MatchSim::create(&config),
-            BotInputSource::fill(&config, &Arc::new(profile), 0),
-        );
+        let mut runner = RunMatch::bots_only(&config);
         runner.run(Ticks::from_seconds(40.0));
         digests.push(runner.digest.hex().to_string());
     }

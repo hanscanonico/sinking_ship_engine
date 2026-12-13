@@ -7,6 +7,7 @@ use sim::fleet::Fleet;
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
+use sim::match_setup::MatchSetup;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -106,21 +107,8 @@ impl RoomChoices {
             return Err(format!("no time of day called {}", self.time));
         }
 
-        let mut made = self.choices(over, match_seed);
-        let problems = made.problems(match_rules);
-        if !problems.is_empty() {
-            return Err(problems.join("; "));
-        }
-
-        let config = made
-            .config(match_rules, None)
-            .ok_or_else(|| "no match of these choices".to_string())?;
-        let problems = config.problems();
-        if !problems.is_empty() {
-            return Err(problems.join("; "));
-        }
-
-        Ok(config)
+        MatchSetup::config(match_rules, &self.choices(over, match_seed))
+            .map_err(|problems| problems.join("; "))
     }
 }
 

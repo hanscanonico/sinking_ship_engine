@@ -5,12 +5,10 @@ use crate::common;
 use std::sync::Arc;
 
 use common::{matches, snapshots};
-use sim::ai::bot_input_source::BotInputSource;
-use sim::ai::bot_profile::BotProfile;
 use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
 use sim::match_jump::MatchJump;
-use sim::match_runner::MatchRunner;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
 use sim::snapshot_field::field;
@@ -69,11 +67,7 @@ fn a_jumped_match_continues_exactly() {
     let config = config();
     let tick = config.schedule().physics_tick(PHYS);
     let jumped = MatchSim::from_snapshot(&MatchJump::snapshot(&config, tick), &config);
-    let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
-        .expect("the bot profiles")
-        .expect("the match's tier");
-    let bots = BotInputSource::fill(&config, &Arc::new(profile), 0);
-    let mut played = MatchRunner::new(jumped, bots);
+    let mut played = MatchSetup::bots().warm(Warm::Cold).make_on(jumped).runner;
     let start = played.sim.snapshot();
     played.run(Ticks::RATE * 3);
     let midway = played.sim.snapshot();

@@ -1,12 +1,10 @@
 //! A headless match's arguments and the engine-free part of running one.
 
-use crate::ai::bot_input_source::BotInputSource;
-use crate::ai::bot_profile::BotProfile;
 use crate::match_choices::MatchChoices;
 use crate::match_config::MatchConfig;
 use crate::match_rules::MatchRules;
 use crate::match_runner::MatchRunner;
-use crate::match_sim::MatchSim;
+use crate::match_setup::{MatchSetup, Warm};
 use crate::match_transcript::MatchTranscript;
 use std::sync::Arc;
 
@@ -136,37 +134,21 @@ impl RunMatch {
 
     /// None with every reason in problems; match data that fails to load is one (C# throws).
     pub fn chosen_config(args: &MatchArgs, problems: &mut Vec<String>) -> Option<Arc<MatchConfig>> {
-        let mut chosen = Self::choices(args);
-        let match_rules = match MatchRules::load(&args.data, MatchRules::DEFAULT_PATH) {
-            Ok(rules) => Arc::new(rules),
-            Err(error) => {
-                problems.push(error.to_string());
-                return None;
-            }
-        };
-        problems.extend(chosen.problems(&match_rules));
-        if problems.is_empty() {
-            let config = chosen.config(&match_rules, None).expect("a match");
-            problems.extend(config.problems());
-            if problems.is_empty() {
-                return Some(config);
+        let made = MatchRules::load(&args.data, MatchRules::DEFAULT_PATH)
+            .map_err(|error| vec![error.to_string()])
+            .and_then(|rules| MatchSetup::config(&Arc::new(rules), &Self::choices(args)));
+        match made {
+            Ok(config) => Some(config),
+            Err(found) => {
+                problems.extend(found);
+                None
             }
         }
-
-        None
     }
 
+    /// Cold and in turn, as the goldens play.
     pub fn bots_only(config: &Arc<MatchConfig>) -> MatchRunner {
-        Self::bots_only_sim(MatchSim::create(config))
-    }
-
-    pub fn bots_only_sim(sim: MatchSim) -> MatchRunner {
-        let config = Arc::clone(&sim.config);
-        let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
-            .expect("the bot profiles")
-            .expect("the match's bot tier");
-        let sources = BotInputSource::fill(&config, &Arc::new(profile), 0);
-        MatchRunner::new(sim, sources)
+        MatchSetup::bots().warm(Warm::Cold).make(config).runner
     }
 
     /// In the Godot game's format.

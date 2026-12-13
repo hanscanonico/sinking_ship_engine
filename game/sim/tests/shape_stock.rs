@@ -8,10 +8,10 @@ use std::sync::{Arc, OnceLock};
 use common::{deck, matches, sinking};
 use sim::ai::bot_floors::{FrameKit, WalkKit};
 use sim::ai::bot_input_source::BotInputSource;
-use sim::ai::bot_profile::BotProfile;
 use sim::ai::walk_graph::WalkGraph;
 use sim::faces::Up;
 use sim::match_jump::MatchJump;
+use sim::match_setup::{MatchSetup, Warm};
 use sim::shape_stock::Stocked;
 use sim::shape_warmer::Rest;
 use sim::sinking::cell_map::CellMap;
@@ -189,12 +189,7 @@ fn placed_at_places_her_and_her_pieces_as_pose_at_does() {
 }
 
 fn runner(sim: MatchSim) -> MatchRunner {
-    let config = Arc::clone(&sim.config);
-    let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
-        .expect("the bots' profile")
-        .expect("a profile of her tier");
-    let sources = BotInputSource::fill(&config, &Arc::new(profile), 0);
-    MatchRunner::new(sim, sources)
+    MatchSetup::bots().warm(Warm::Cold).make_on(sim).runner
 }
 
 /// Digest for digest past her parting.

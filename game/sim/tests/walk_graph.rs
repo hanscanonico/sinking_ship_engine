@@ -10,15 +10,16 @@ use common::bots::{
 use common::{deck, sims, sinking};
 use indexmap::IndexMap;
 use sim::ai::walk_graph::Portal;
-use sim::ai::{BotInputSource, BotRefuge, BotStair, WalkGraph};
+use sim::ai::{BotRefuge, BotStair, WalkGraph};
+use sim::match_setup::{MatchSetup, Warm};
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_ramp::RampAxis;
 use sim::ship_room::ShipRoom;
 use sim::sim_math::SimMath;
 use sim::sim_rng::SimRng;
 use sim::{
-    InputFrame, MatchRunner, MatchSim, Rect2, Shared, ShipLayout, ShipPlatform, ShipPose, ShipRamp,
-    Surfaces, Ticks, Vec2, Vec3,
+    InputFrame, MatchSim, Rect2, Shared, ShipLayout, ShipPlatform, ShipPose, ShipRamp, Surfaces,
+    Ticks, Vec2, Vec3,
 };
 
 const INF: f64 = f64::INFINITY;
@@ -915,10 +916,11 @@ fn no_zones_meet_within_jump_height_so_bots_never_jump() {
         1701,
         Some((*layout).clone()),
     ));
-    let mut runner = MatchRunner::new(
-        MatchSim::create(&config),
-        BotInputSource::fill(&config, &bot(), 0),
-    );
+    let mut runner = MatchSetup::bots()
+        .profile(bot())
+        .warm(Warm::Cold)
+        .make(&config)
+        .runner;
     runner.run(20 * Ticks::RATE);
     for tick in runner.input_log.first_tick..runner.input_log.last_tick() + 1 {
         for seat in 0..config.seats {
