@@ -1,6 +1,4 @@
-//! Which of her boxes are a room's furniture, and what each is, from her layout alone: a box
-//! thicker than a wall, no gear, hatch cover or pool, on the floor of a room not made of its own
-//! boxes (an engine room, a hold), no taller than FURNITURE_HEIGHT; drawn as named, else by shape.
+//! Which of her boxes are a room's furniture, and what each is, from her layout alone.
 
 use crate::furniture_kind::FurnitureKind;
 use crate::public_fittings::{self, Style};
@@ -13,16 +11,15 @@ use sim::ship_room::ShipRoom;
 use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
 
-/// A box no thicker than this either way is a wall.
+/// A box no thicker either way is a wall.
 pub const WALL_MAX: f64 = 0.3;
 
-/// A box taller than this on a room's floor is machinery, not furniture.
+/// A box taller on a room's floor is machinery, not furniture.
 pub const FURNITURE_HEIGHT: f64 = 1.2;
 
-/// How near a box's foot is to a room's floor to stand on it.
 pub(crate) const ON_FLOOR: f64 = 0.05;
 
-/// Heights are read within this: a deck's height in single precision is a hair off its own.
+/// A deck's height in single precision is a hair off its own.
 pub const SLIVER: f64 = 0.01;
 pub(crate) const BENCH_TOP: f64 = 0.5;
 pub(crate) const ARMCHAIR_SIDE: f64 = 0.9;
@@ -31,45 +28,38 @@ pub(crate) const COUNTER_TOP: f64 = 0.9;
 pub(crate) const RANGE_DEPTH: f64 = 1.0;
 pub(crate) const APPARATUS_LENGTH: f64 = 2.0;
 
-/// A berth's box: its footprint and its height (RoomDressing.BERTH, CabinDressing.BERTH_RISE).
+/// RoomDressing.BERTH, CabinDressing.BERTH_RISE.
 pub(crate) const BERTH_LENGTH: f64 = 1.9;
 pub(crate) const BERTH_WIDTH: f64 = 0.7;
 pub(crate) const BERTH_RISE: f64 = 0.44;
 
-/// A table at least this many times as long as it is wide is a mess table's.
+/// A table at least this many times as long as wide is a mess table.
 pub const LONG: f64 = 2.0;
 
 /// A box in a bath this wide or wider is its pool.
 pub(crate) const POOL_WIDTH: f64 = 2.0;
 
-/// How near the deck a box stands on a hatch opening lies, to be its cover.
+/// How near the deck a box on a hatch opening lies, to be its cover.
 pub(crate) const HATCH_AT: f64 = 0.1;
 
-/// A seat faces the nearest table within this of its middle; a settee this near its room's
-/// side stands back to it.
+/// A seat faces a table within SEAT_REACH; a settee within BACK_REACH of a side backs onto it.
 pub(crate) const SEAT_REACH: f64 = 1.6;
 pub(crate) const BACK_REACH: f64 = 0.25;
 
-/// Sides this near alike are as near a piece's back as each other (`out_of_its_wall`).
+/// Sides this near alike are as near a piece's back as each other.
 pub(crate) const WALL_TIE: f64 = 0.05;
 
-/// An unnamed room narrower than `room_kinds::CORRIDOR` is a passage; one below her main deck
-/// this big a hold.
+/// An unnamed room below her main deck this big is a hold.
 pub(crate) const HOLD_AREA: f64 = 40.0;
 
-/// One piece of furniture: its box, the room it stands in, what it is, and the way it faces in
-/// her plan.
 #[derive(Clone, Debug)]
 pub struct Piece<'a> {
     pub blocker: &'a ShipBlocker,
-    /// Its box's index among her blockers.
     pub index: usize,
     pub room: &'a ShipRoom,
-    /// Its room's index among her rooms.
     pub room_index: usize,
     pub kind: FurnitureKind,
-    /// The way out of its front, a unit vector of her plan (x, z): a seat's, a desk's; along one
-    /// of the box's axes.
+    /// Out of its front, a unit vector of her plan (x, z) along one of the box's axes.
     pub facing: Vec2,
 }
 
@@ -81,9 +71,7 @@ enum Use {
     Bath,
 }
 
-/// What a room of a kind its name says does with the boxes on its floor (RoomDressing.NAMED):
-/// keeps them as its own (an engine room, a hold, the shaft tunnel, a locker), lays a dining
-/// saloon's mess tables, keeps a bath's pool, or furnishes them.
+/// RoomDressing.NAMED.
 fn use_for(kind: RoomKind) -> Use {
     match kind {
         RoomKind::Engine | RoomKind::Hold | RoomKind::Shaft | RoomKind::Locker => Use::Own,
@@ -93,7 +81,6 @@ fn use_for(kind: RoomKind) -> Use {
     }
 }
 
-/// Every piece of furniture of a layout, room by room in her rooms' order.
 pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
     let boxes: Vec<usize> = layout
         .blockers
@@ -141,13 +128,11 @@ pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
     found
 }
 
-/// Whether a blocker is a wall: a box no thicker than WALL_MAX either way.
 pub fn is_wall(blocker: &ShipBlocker) -> bool {
     blocker.shape == BlockerShape::Box && blocker.area.size.x.min(blocker.area.size.y) <= WALL_MAX
 }
 
-/// What a box of a room is, by its height and its footprint, and a table by its room (in a
-/// dining saloon when dining).
+/// By its height and footprint, and a table by its room.
 pub(crate) fn kind_of(blocker: &ShipBlocker, room: &ShipRoom, dining: bool) -> FurnitureKind {
     let height = blocker.top - blocker.bottom;
     let size = blocker.area.size;
@@ -193,7 +178,6 @@ pub(crate) fn kind_of(blocker: &ShipBlocker, room: &ShipRoom, dining: bool) -> F
     }
 }
 
-/// Whether a box stands on a room's floor with its middle inside it.
 fn stands(blocker: &ShipBlocker, room: &ShipRoom) -> bool {
     (blocker.bottom - room.floor_height).abs() < ON_FLOOR
         && room.area.has_point(blocker.area.get_center())
@@ -204,8 +188,7 @@ fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
         return use_for(kind);
     }
 
-    // A room her data names for none of them: an engine room by its machinery, a hold by its
-    // size below her main deck.
+    // Unnamed: an engine room by its machinery, a hold by its size below her main deck.
     for &index in boxes {
         let blocker = &layout.blockers[index];
         if blocker.top - blocker.bottom > FURNITURE_HEIGHT && stands(blocker, room) {
@@ -223,12 +206,11 @@ fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
     }
 }
 
-/// Whether a room's seats are in leather: a smoking room's (FurnitureDressing._coverings).
+/// FurnitureDressing._coverings.
 pub(crate) fn leathered(room: &ShipRoom) -> bool {
     public_fittings::style_named(&room.name) == Style::Smoking
 }
 
-/// Whether a box stands over one of her structure's hatch openings, at its deck: the hatch's cover.
 fn is_hatch_cover(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let Some(structure) = &layout.structure else {
         return false;
@@ -251,9 +233,7 @@ fn is_table(kind: FurnitureKind) -> bool {
     )
 }
 
-/// The way a piece faces: a settee its back to a side within BACK_REACH, a seat toward a table
-/// within SEAT_REACH, else away from the nearest side; a writing desk out of its roomier long
-/// side, anything else across its length.
+/// A seat toward a table, else away from the nearest side; a desk out of its roomier long side.
 fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     let area = piece.blocker.area;
     let sides = piece.room.area;
@@ -329,8 +309,7 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     away
 }
 
-/// The way out of a piece that stands against a wall: out of its room's side nearest its back;
-/// of sides as near within WALL_TIE, the way that makes it as deep as its model was made.
+/// Out of the side nearest its back; of sides tied within WALL_TIE, the depth its model was made.
 fn out_of_its_wall(piece: &Piece) -> Vec2 {
     let area = piece.blocker.area;
     let middle = area.get_center();
@@ -361,7 +340,6 @@ fn out_of_its_wall(piece: &Piece) -> Vec2 {
     best
 }
 
-/// How far a point stands from a rectangle's edge the way a unit vector points.
 fn side_off(sides: Rect2, point: Vec2, outward: Vec2) -> f64 {
     if outward.x > 0.0 {
         return sides.end().x - point.x;

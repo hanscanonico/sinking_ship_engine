@@ -1,6 +1,4 @@
-//! The air of her pockets in the water inside her: bubbles over each pocket that leaks, a burst
-//! where one goes free, and the sea's light up into the pocket an eye is in. Walks only the
-//! cells holding air in the pose drawn or the last. Presentation only, in her ship space.
+//! Walks only the cells holding air in the pose drawn or the last; presentation only.
 
 use crate::pour_plan::{self, Burst, ANYWHERE, FROTH_LIFT};
 use sim::aabb::Aabb;
@@ -12,23 +10,18 @@ use sim::sinking::ship_structure::ShipStructure;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// A pocket leaking its air: bubbles popping on the water over its cell's top, this wide; so
-/// many pockets at once at most; how hard they boil.
+/// Bubbles' width in metres; LEAKS pockets at once at most.
 pub(crate) const LEAK: f64 = 1.2;
 pub const LEAKS: usize = 6;
 pub(crate) const LEAK_STRENGTH: f64 = 0.45;
-/// A pocket gone with at least `VENTS` metres of air over its water went free — blown out, a
-/// burst `VENT_BURST` wide — rather than leaking or being squeezed away.
+/// Metres of air over its water a gone pocket had to have gone free, not leaked or squeezed.
 pub(crate) const VENTS: f64 = 0.1;
 pub const VENT_BURST: f64 = 2.4;
-/// The light cast up into a pocket round an eye there: its reach as a share of the cell's
-/// longer side, at least and at most.
+/// The light's reach as a share of the cell's longer side, held in REACH_LEAST..REACH_MOST.
 pub(crate) const SPAN: f64 = 0.8;
 pub const REACH_LEAST: f64 = 3.0;
 pub const REACH_MOST: f64 = 8.0;
 
-/// Bubbles over a leaking pocket: the pocket's cell, the point of hers they break the water at,
-/// the room they are kept in, and whether they lie on the open sea.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bubbles {
     pub cell: i32,
@@ -41,7 +34,7 @@ pub struct PocketPlan {
     structure: Arc<ShipStructure>,
     vents: AirVents,
     ways: Vec<ShipOpening>,
-    /// Per cell, how much air stood over its water when last drawn, -1 for none.
+    /// Metres of air over its water when last drawn, -1 for none.
     airs: Vec<f64>,
     held_of: Option<Arc<ShipPose>>,
     held: Vec<i32>,
@@ -50,8 +43,6 @@ pub struct PocketPlan {
 }
 
 impl PocketPlan {
-    /// The pockets of a structure, which go out by the ways `AirVents` has through the passages
-    /// and, once given way, those shut until they fail.
     pub fn new(
         structure: Arc<ShipStructure>,
         passages: Vec<ShipOpening>,
@@ -71,14 +62,12 @@ impl PocketPlan {
         }
     }
 
-    /// The cells holding a pocket's air in the pose last found for, ascending.
+    /// Ascending, in the pose last found for.
     pub fn held(&self) -> &[i32] {
         &self.held
     }
 
-    /// The pockets of a pose drawn at the world heights `levels` has: bubbles over each that
-    /// leaks into water over the middle of its top (at most `LEAKS`), into `leaks`; a burst at
-    /// the way out of each gone free since last drawn, into `vents`.
+    /// `vents` gets a burst for each pocket gone free since last drawn.
     pub fn find(
         &mut self,
         pose: &Arc<ShipPose>,
@@ -150,9 +139,7 @@ impl PocketPlan {
         self.last_held.clone_from(&self.held);
     }
 
-    /// The light cast up into the pocket a point of hers is in, under a pose: where it hangs, on
-    /// the water amid the cell's floor, and how far it reaches; none where the point is in no
-    /// pocket's cell.
+    /// The sea's light up into the eye's pocket: where it hangs on the water, and its reach.
     pub fn lit(
         &self,
         pose: &ShipPose,
@@ -181,9 +168,7 @@ impl PocketPlan {
         Some((at, longer.clamp(REACH_LEAST, REACH_MOST)))
     }
 
-    /// Bursts a cell's pocket's air out as it goes free: on the water at the top of the opening
-    /// it goes out by, over whichever side's water stands higher there, clear of the wall or the
-    /// shell the opening is in.
+    /// On the higher side's water at its way out, clear of the wall or shell it is in.
     fn vent(&self, cell: usize, levels: &[f64], pose: &Arc<ShipPose>, vents: &mut Vec<Burst>) {
         let best = self.vents.way_out(cell as i32, pose);
         if best == -1 || cell >= levels.len() {
@@ -222,8 +207,7 @@ impl PocketPlan {
     }
 }
 
-/// The cells a frame walks, ascending, into walk: those held in the pose it draws and those
-/// held in the last, each ascending (the Godot game's pocket_walk).
+/// Merges two ascending lists into one, each cell once (the Godot game's pocket_walk).
 pub fn walk(held: &[i32], last_held: &[i32], walk: &mut Vec<i32>) {
     walk.clear();
     let (mut at, mut last) = (0, 0);

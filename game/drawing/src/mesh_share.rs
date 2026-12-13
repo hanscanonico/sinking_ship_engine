@@ -1,11 +1,7 @@
-//! The meshes her fittings were gathered into, kept by what they hold: a piece of her whose
-//! stretch holds what the whole ship's held draws the whole ship's mesh again, not a copy, so a
-//! Titanic's halves don't hold her fittings on the card twice.
+//! Meshes kept by content, so a Titanic's halves don't hold her fittings on the card twice.
 
 use std::collections::HashMap;
 
-/// What a mesh holds, told apart: two hashes of every number it was made of, laid down in
-/// order, and its count of corners and of indices.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Key {
     pub first: u64,
@@ -14,7 +10,6 @@ pub struct Key {
     pub indices: usize,
 }
 
-/// Hashes a run of numbers in order, two ways at once.
 #[derive(Clone, Copy, Debug)]
 pub struct Hasher {
     first: u64,
@@ -57,10 +52,9 @@ impl Hasher {
     }
 }
 
-/// Meshes made, by what they hold: `T` is whatever the client keeps for one (its handles).
+/// `T` is whatever the client keeps for one mesh (its handles).
 pub struct MeshShare<T: Clone> {
     made: HashMap<Key, T>,
-    /// How many times a mesh was drawn again rather than made, and its corners so spared.
     pub shared: usize,
     pub shared_corners: usize,
 }
@@ -76,7 +70,6 @@ impl<T: Clone> Default for MeshShare<T> {
 }
 
 impl<T: Clone> MeshShare<T> {
-    /// The mesh made for what a key tells, if one was.
     pub fn get(&mut self, key: &Key) -> Option<T> {
         let made = self.made.get(key)?.clone();
         self.shared += 1;

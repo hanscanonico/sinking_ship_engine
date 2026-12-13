@@ -1,6 +1,4 @@
-//! How far inside an opening in her side the room behind it begins: the innermost wall behind
-//! the whole opening (the steamer's engine room is lined 1.1 m in). A porthole's jet hangs off
-//! that face (PourPlan), so it is seen from the room, not poured behind its lining.
+//! A porthole's jet hangs off the innermost lining behind it (PourPlan), seen from the room.
 
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
@@ -9,12 +7,9 @@ use sim::sinking::ship_opening::ShipOpening;
 /// The furthest in from an opening's plane a wall may stand and still line her side there.
 pub const MOST: f64 = 1.6;
 
-/// The thickest a wall may be.
 pub(crate) const THICKEST: f64 = 0.3;
 
-/// How far in from the plane of an opening in a wall across her (facing along z), toward
-/// a point of hers inside, the innermost lining's face toward that point stands: 0 where
-/// no wall lines her there.
+/// Depth of the innermost lining face behind a z-facing opening, toward `inward`; 0 if none.
 pub fn depth(layout: &ShipLayout, opening: &ShipOpening, inward: f64) -> f64 {
     if opening.facing() != 2 || inward == 0.0 {
         return 0.0;
@@ -38,8 +33,6 @@ pub fn depth(layout: &ShipLayout, opening: &ShipOpening, inward: f64) -> f64 {
         {
             continue;
         }
-        // Its two faces, in from the plane toward the inside: the one further in is toward
-        // the room.
         let near = (area.position.y - plane) * sign;
         let far = (area.end().y - plane) * sign;
         let face = near.max(far);

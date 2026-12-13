@@ -1,6 +1,4 @@
-//! A liner's baths, squash court, service rooms and any ship's wheelhouse dressed
-//! (tools/models/service.py). Under a head's height everything stands flat on a clear stretch
-//! of wall but the pool, in its own box; what hangs overhead hangs over a head's height.
+//! Baths, squash court, service rooms and wheelhouse dressed (tools/models/service.py).
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
@@ -68,17 +66,14 @@ const PARTS: [&str; 24] = [
     public::MIRROR,
 ];
 
-/// A box on a bath's floor this broad both ways is its pool; its rim's width; how far under its
-/// rim its water stands.
+/// A box on a bath's floor this broad both ways is its pool.
 pub(crate) const POOL_WIDTH: f64 = 2.0;
 pub const RIM: f64 = 0.3;
 pub(crate) const WATER_DOWN: f64 = 0.035;
 
-/// The longest bay of tile, of dado or of frieze along a wall (LinerBath.BAY).
+/// LinerBath.BAY.
 pub(crate) const BAY: f64 = 1.2;
 
-/// The Turkish bath's dado's height, its niches' half width and top, how far apart they stand;
-/// its frieze's foot and depth.
 pub const DADO_HEIGHT: f64 = 1.0;
 pub const NICHE_HALF: f64 = 0.29;
 pub const NICHE_TOP: f64 = 1.9;
@@ -88,8 +83,7 @@ pub const FRIEZE_DEPTH: f64 = 0.32;
 pub const LANTERN_DROP: f64 = 0.62;
 pub const LANTERN_REACH: f64 = 0.22;
 
-/// A squash court's lines by the height of their tops (LinerSquash): the tin's, the service
-/// line's, the front wall's out line and the back wall's; how broad.
+/// Squash lines' tops (LinerSquash).
 pub(crate) const TIN: f64 = 0.48;
 pub(crate) const SERVICE: f64 = 1.78;
 pub const FRONT_OUT: f64 = 4.57;
@@ -97,25 +91,20 @@ pub(crate) const BACK_OUT: f64 = 2.13;
 pub const LINE_BROAD: f64 = 0.05;
 pub const FASCIA_DEEP: f64 = 0.35;
 
-/// A galley's rack: how far its pans hang under its bar, its bay; a dresser's half width and its
-/// top.
+/// Pans' drop under the rack's bar.
 pub const RACK_DROP: f64 = 0.34;
 pub(crate) const RACK_BAY: f64 = 1.5;
 pub const DRESSER_HALF: f64 = 0.72;
 pub const DRESSER_TOP: f64 = 1.8;
 
-/// A bay of wall bars, how many at most; a pigeonhole bay's width; a mail sack's spacing and top.
 pub const BAR_BAY: f64 = 0.62;
 pub(crate) const BAR_BAYS: usize = 4;
-
-/// How far wall bars keep off a pane's edge (LinerService._wall_bars' own margin).
+/// LinerService._wall_bars' own margin off a pane.
 pub(crate) const BAR_GLASS: f64 = 0.03;
 pub const HOLE_BAY: f64 = 0.98;
 pub(crate) const SACK_SPACING: f64 = 0.55;
 pub const SACK_TOP: f64 = 0.46;
 
-/// The wheel's stand's half width and its top, the chart case's half width and top; a voice
-/// pipe's mouth's height.
 pub const WHEEL_HALF: f64 = 0.77;
 pub const WHEEL_TOP: f64 = 1.48;
 pub const CASE_HALF: f64 = 0.52;
@@ -136,7 +125,6 @@ pub fn dress(fittings: &mut Fittings) {
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
-        // Her lamps, for the Turkish bath's lanterns.
         let lamps = public::hung(layout);
         placements(
             fittings.survey(),
@@ -154,7 +142,7 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// The boxes drawn as a bath's pool, by index: those ShipDrawing leaves to these models.
+/// The boxes ShipDrawing leaves to these models.
 pub fn drawn(survey: &Survey) -> Vec<usize> {
     let layout = survey.layout();
     let mut walls = survey.walls();
@@ -168,7 +156,6 @@ pub fn drawn(survey: &Survey) -> Vec<usize> {
     found
 }
 
-/// A bath's pools, by index: the boxes on its floor broad both ways.
 pub(crate) fn pools(walls: &mut RoomWalls, room: &ShipRoom) -> Vec<usize> {
     let layout = Arc::clone(walls.layout());
     walls
@@ -181,7 +168,6 @@ pub(crate) fn pools(walls: &mut RoomWalls, room: &ShipRoom) -> Vec<usize> {
         .collect()
 }
 
-/// Whether a room of service is an office, by its name.
 pub(crate) fn is_office(room: &ShipRoom) -> bool {
     room_kinds::says(
         &room.name.to_lowercase().replace("officer", ""),
@@ -189,9 +175,7 @@ pub(crate) fn is_office(room: &ShipRoom) -> bool {
     )
 }
 
-/// Every part these rooms are dressed in, each with its place; a door's leaves lie open over
-/// the rectangles given, at their sills; her lamps are those given, by room (none: no lantern
-/// is hung).
+/// Doors' leaves lie open over `leaves`, at `leaves_at`; no lamps, no lanterns.
 pub fn placements(
     survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
@@ -207,7 +191,6 @@ pub fn placements(
     work.work.placed
 }
 
-/// A wall cut into bays no longer than BAY, end to end.
 fn bays(wall: &Wall) -> Vec<(f64, f64)> {
     spans(wall.from, wall.to)
 }
@@ -224,7 +207,6 @@ fn spans(from: f64, to: f64) -> Vec<(f64, f64)> {
         .collect()
 }
 
-/// The work of dressing one layout's rooms of service: her lamps.
 struct Work<'s> {
     work: WallDresser<'s>,
     lamps: Option<Lamps<'s>>,
@@ -288,8 +270,6 @@ impl Work<'_> {
         }
     }
 
-    /// The swimming bath: its pools, a blue course of tile round its walls and a clock on its
-    /// longest wall clear at its middle.
     fn swimming(&mut self, room: usize, glass: &[Pane]) {
         let layout = Arc::clone(&self.layout);
         for pool in pools(&mut self.walls, &layout.rooms[room]) {
@@ -337,8 +317,6 @@ impl Work<'_> {
         }
     }
 
-    /// A pool in its box: its sides, its rim, its water and its steps' handles at its after end,
-    /// all inside the box.
     fn pool(&mut self, room: usize, pool: usize) {
         let the_box = self.layout.blockers[pool].clone();
         let area = the_box.area;
@@ -368,7 +346,7 @@ impl Work<'_> {
                 Some(pool),
             );
 
-            // The rim: the long strips the pool's whole length, the short between them.
+            // The long strips run the pool's whole length, the short between them.
             let strip = if along_x { area.size.x } else { inner.size.y };
             let rim = middle + outward * (half - RIM * 0.5);
             self.put(
@@ -409,8 +387,6 @@ impl Work<'_> {
         );
     }
 
-    /// The Turkish bath: a dado and a frieze along every wall a bay at a time, niches on its
-    /// inside walls, a lantern round each lamp.
     fn turkish(&mut self, room: usize, glass: &[Pane]) {
         for wall in self.walls.of(room) {
             for (a, b) in bays(&wall) {
@@ -502,9 +478,7 @@ impl Work<'_> {
         }
     }
 
-    /// A squash court's lines: the tin, service and out lines across its front wall (the end wall
-    /// with the most room over it), the out line round its sides and back wall under the
-    /// gallery, and the gallery's front over the court.
+    /// Its front wall is the end wall with the most room over it.
     fn squash(&mut self, room: usize) {
         let walls = self.walls.of(room);
         let mut front: Option<Wall> = None;
@@ -594,8 +568,7 @@ impl Work<'_> {
         }
     }
 
-    /// A red line along a wall from one point to another, its top so high over the floor at
-    /// each, a bay at a time — none of a bay the deckhead stands too low over.
+    /// Its top `from_top` over the floor at `a` to `to_top` at `b`; no bay under a low deckhead.
     fn stripe(&mut self, wall: &Wall, a: f64, b: f64, from_top: f64, to_top: f64) {
         for (from, to) in spans(a, b) {
             let top_from = SimMath::lerp(from_top, to_top, (from - a) / (b - a));
@@ -618,9 +591,7 @@ impl Work<'_> {
         }
     }
 
-    /// A galley (LinerService._galley): a blue course of tile, racks of pans over every full
-    /// wall, a dresser on the widest clear stretch of each inside wall, fire buckets on the
-    /// longest wall.
+    /// LinerService._galley.
     fn galley(&mut self, room: usize, glass: &[Pane]) {
         let around = self.walls.of(room);
         let mut buckets: Option<Wall> = None;
@@ -669,8 +640,6 @@ impl Work<'_> {
         }
     }
 
-    /// Racks of pans along a wall from one point to another over a head's height, a bay at a
-    /// time, none by a stair or where the deckhead leaves no room.
     fn pan_racks(&mut self, wall: &Wall, from: f64, to: f64) {
         if to - from < RACK_BAY * 0.5 {
             return;
@@ -703,9 +672,7 @@ impl Work<'_> {
         }
     }
 
-    /// A gymnasium (LinerService._gymnasium): wall bars on the long wall with the most glass, a
-    /// tall mirror on the other's widest stretch, a notice board, a plaque and a clock on its
-    /// next.
+    /// LinerService._gymnasium: wall bars on the long wall with the most glass.
     fn gymnasium(&mut self, room: usize, glass: &[Pane]) {
         let area = self.layout.rooms[room].area;
         let along = if area.size.x >= area.size.y { 0 } else { 1 };
@@ -720,8 +687,7 @@ impl Work<'_> {
         };
         for wall in self.walls.of(room) {
             if wall.side == bars {
-                // Bay after bay along each stretch clear of its glass (LinerService._wall_bars),
-                // the nearest its middle hung.
+                // Clear bays (LinerService._wall_bars), those nearest its middle hung.
                 let mut spots = Vec::new();
                 let half = BAR_BAY * 0.5;
                 let mut at = wall.from + half;
@@ -812,9 +778,7 @@ impl Work<'_> {
         }
     }
 
-    /// An office (LinerService._office): pigeonholes on each wall's widest clear stretch, a
-    /// notice board under a clock on its longest; a post office's mail sacks on hooks along its
-    /// longest wall.
+    /// LinerService._office.
     fn office(&mut self, room: usize, glass: &[Pane], post: bool) {
         let mut around = self.walls.of(room);
         if around.is_empty() {
@@ -884,8 +848,6 @@ impl Work<'_> {
         }
     }
 
-    /// Mail sacks along a wall on their hooks over a head's height, none by a stair or under too
-    /// low a deckhead.
     fn mail_sacks(&mut self, wall: &Wall) {
         let count = ((wall.length() - 0.4) / SACK_SPACING).floor() as i32;
         let first = wall.middle() - (count - 1) as f64 * SACK_SPACING * 0.5;
@@ -913,15 +875,11 @@ impl Work<'_> {
         }
     }
 
-    /// A wheelhouse (HelmDressing): the wheel at the middle of its forward wall, under its
-    /// windows if it has them, a clock over it, voice pipes beside it; a chart over its case on
-    /// its after wall.
+    /// HelmDressing.
     fn helm(&mut self, room: usize, glass: &[Pane]) {
         for wall in self.walls.of(room) {
             if wall.side == 1 {
-                // At its middle, else as near it as it stands clear: not over a stair's head. No
-                // panes: the wheel stands before its forward windows, as a helmsman does
-                // (HelmDressing).
+                // No panes: the wheel stands before her forward windows (HelmDressing).
                 let mut wheel = f64::NAN;
                 let mut off = 0.0;
                 while off <= wall.length() * 0.5 - WHEEL_HALF + 1e-9 && wheel.is_nan() {
@@ -1004,8 +962,7 @@ impl Work<'_> {
         }
     }
 
-    /// The widest stretch of a wall with nothing before it from one height to another, or
-    /// (0, 0).
+    /// Clear from `low` to `high`, or (0, 0).
     fn widest(&mut self, wall: &Wall, glass: &[Pane], low: f64, high: f64) -> (f64, f64) {
         let (mut from, mut to) = (0.0, 0.0);
         let mut start = f64::NAN;
@@ -1028,7 +985,6 @@ impl Work<'_> {
         (from, to)
     }
 
-    /// How high a room's deckhead stands over its floor at a point of her plan.
     fn over(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
         self.walls.ceiling(room, at.x, at.y) - room.floor_height
     }

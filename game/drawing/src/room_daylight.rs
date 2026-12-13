@@ -1,6 +1,4 @@
-//! The day let into her rooms through their openings, and their own light bounced round them
-//! (ADR 0045): doorways, daylit panes, and open hatches and stairwells. Each frame `show(pose,
-//! eye)` (ship space) gives the nearest rooms and their open openings for `Renderer::set_rooms`.
+//! Day let into her rooms through doorways, panes and deck openings, and bounced (ADR 0045).
 
 use crate::axes;
 use crate::door_fittings::{self, Kind};
@@ -21,28 +19,22 @@ use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
 use sim::vec2::Vec2;
 use std::sync::Arc;
 
-/// How many rooms a frame lights (Shoal's MAX_ROOMS), how far from the eye one still is, and
-/// how many openings each lets light in by at most (its largest).
+/// Shoal's MAX_ROOMS.
 pub const MOST: usize = 32;
 pub const REACH: f32 = 30.0;
 pub(crate) const MOST_OPENINGS: usize = 12;
 
-/// How much higher one room's floor under a point is than another's for the point to be in it,
-/// though both boxes hold it (Shoal's `rooms::FLOOR_OVER`): a box reaches up to its cell's top.
+/// Shoal's `rooms::FLOOR_OVER`: a box reaches up to its cell's top, so the higher floor wins.
 pub(crate) const FLOOR_OVER: f32 = 1.0;
-/// How far over a room's floor a deck must lie to roof it (a double bottom's tank top is 1.6 m
-/// over its floor).
+/// A double bottom's tank top is 1.6 m over its floor.
 const DECK_LEAST: f64 = 0.5;
-/// How far either side of a wall or a deck a room is looked for.
 pub(crate) const SIDE: f64 = 0.4;
-/// How high over a doorway's sill its sides are looked at.
 pub(crate) const SIDE_HEIGHT: f64 = 1.0;
-/// A vent smaller than this across lets no light in worth the having (a pipe).
+/// Narrower is a pipe.
 pub(crate) const VENT_LEAST: f64 = 0.3;
-/// How near a deck or a cover's foot must lie to a deck opening's height to close it.
 pub(crate) const COVER_NEAR: f64 = 0.1;
 
-/// The albedo of a lining's paint, as its picture and tint come to on average (luminance).
+/// Luminance, as the paint's picture and tint come to on average.
 pub fn albedo(paint: ShipPaint) -> f32 {
     use ShipPaint as P;
     match paint {
@@ -63,8 +55,7 @@ pub fn albedo(paint: ShipPaint) -> f32 {
     }
 }
 
-/// A box's lining's mean albedo: its floor, its deckhead and its walls (a dado under its rail)
-/// by their areas.
+/// By area.
 pub(crate) fn lining_albedo(lining: &Lining, min: Vec3, max: Vec3) -> f32 {
     let s = max - min;
     let floor = s.x * s.z;
@@ -80,12 +71,9 @@ pub(crate) fn lining_albedo(lining: &Lining, min: Vec3, max: Vec3) -> f32 {
         / (2.0 * floor + walls).max(1e-3)
 }
 
-/// How far apart over a room's plan the deck over it is looked for.
 const DECK_STEP: f64 = 0.4;
 
-/// Where a room's box stops, not at its cell's top decks higher (ADR 0072): the highest of the
-/// decks over its plan, each point's lowest, so a slot open up into a casing stays in it;
-/// infinite where any of it is open to the sky.
+/// The highest of each point's lowest deck, so a slot up into a casing stays in (ADR 0072).
 fn deck_over(layout: &ShipLayout, overhead: &Overhead, room: &ShipRoom) -> f32 {
     let area = room.area;
     let least = room.floor_height + DECK_LEAST;
@@ -116,10 +104,8 @@ fn deck_over(layout: &ShipLayout, overhead: &Overhead, room: &ShipRoom) -> f32 {
     highest as f32
 }
 
-/// One of her rooms as a box of her ship space.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RoomBox {
-    /// Its index among her layout's rooms.
     pub room: usize,
     pub min: Vec3,
     pub max: Vec3,
@@ -131,7 +117,7 @@ impl RoomBox {
         p.cmpge(self.min - Vec3::splat(slack)).all() && p.cmple(self.max + Vec3::splat(slack)).all()
     }
 
-    /// How far a point is from the box (0 inside).
+    /// 0 inside.
     pub fn distance(&self, p: Vec3) -> f32 {
         (self.min - p).max(p - self.max).max(Vec3::ZERO).length()
     }
@@ -141,27 +127,24 @@ impl RoomBox {
     }
 }
 
-/// What an opening looks out on: the open air, or another room (an index of the boxes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Beyond {
     Open,
+    /// An index of the boxes.
     Room(usize),
 }
 
-/// What shuts an opening.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Gate {
-    /// Nothing: open at every pose.
     Open,
-    /// A watertight door's leaf, as far as the pose has it shut (`doors_shut`).
+    /// As far as the pose has it shut (`doors_shut`).
     Leaf(String),
-    /// A pane of hers (an index of the panes): the sea or its room's water over it.
+    /// An index of the panes: shut by the sea or its room's water over it.
     Pane(usize),
     /// Shut as built, open once the pose has it given way (`opened`).
     Failed(String),
 }
 
-/// An opening of one of her rooms: a rectangle in her ship space.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Opening {
     /// The box it lets light into.
@@ -185,7 +168,6 @@ impl Opening {
     }
 }
 
-/// A room lit this frame: its box (ship space) and lining.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShownRoom {
     pub min: Vec3,
@@ -193,29 +175,26 @@ pub struct ShownRoom {
     pub albedo: f32,
 }
 
-/// An opening lit this frame: its rectangle (ship space), the shown room it lights, what it
-/// looks out on (`None` the open air, else a shown room) and how much it lets through.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShownOpening {
     pub room: usize,
     pub corner: Vec3,
     pub along: Vec3,
     pub up: Vec3,
+    /// `None` the open air, else a shown room.
     pub beyond: Option<usize>,
     pub through: f32,
 }
 
-/// Her rooms and their openings.
 pub struct RoomDaylight {
     boxes: Vec<RoomBox>,
     openings: Vec<Opening>,
     panes: Vec<Pane>,
-    /// Per box, its openings, the largest first, MOST_OPENINGS at most.
+    /// Per box, the largest first.
     of_box: Vec<Vec<usize>>,
 }
 
 impl RoomDaylight {
-    /// Her rooms and their openings, from her layout and the panes that show the day.
     pub fn new(layout: &Arc<ShipLayout>, panes: Vec<Pane>) -> RoomDaylight {
         let Some(structure) = layout.structure.clone() else {
             return RoomDaylight::none(panes);
@@ -241,9 +220,7 @@ impl RoomDaylight {
             });
         }
 
-        // Which side of a wall or deck a point is on: a room's box (of those holding it, one a
-        // deck higher under it first, as the lit pass looks a room up, else the nearest), the
-        // open air, or inside her in no room (None).
+        // A room a deck higher first, as the lit pass looks a room up; None: in her, in no room.
         let side_of = |p: Vec3| -> Option<Beyond> {
             let held = boxes
                 .iter()
@@ -272,7 +249,7 @@ impl RoomDaylight {
         };
 
         let mut openings = Vec::new();
-        // Doorways: the gap in the wall, on the face far from each room it opens.
+        // A doorway's gap, on the face far from each room it opens.
         for doorway in door_fittings::doorways(layout) {
             let middle = (doorway.from + doorway.to) * 0.5;
             let height = doorway.sill + SIDE_HEIGHT;
@@ -294,8 +271,7 @@ impl RoomDaylight {
                 }
                 let mut corner = axes::point(doorway.point(doorway.from, face, doorway.sill));
                 let along = axes::point(doorway.point(doorway.to, face, doorway.sill)) - corner;
-                // A gap open through several decks lets light only over the height the rooms
-                // it joins share.
+                // A gap through several decks lets light only over the height its rooms share.
                 let mut low = corner.y;
                 let mut high = corner.y + (doorway.head - doorway.sill) as f32;
                 for k in [
@@ -327,7 +303,6 @@ impl RoomDaylight {
             }
         }
 
-        // Panes that show the day, into the room on their inward side.
         for (index, pane) in panes.iter().enumerate() {
             let Some(Beyond::Room(room)) = side_of(pane.at + pane.inward * SIDE as f32) else {
                 continue;
@@ -351,8 +326,7 @@ impl RoomDaylight {
             });
         }
 
-        // Openings in her decks: a hatch, a stairwell, a vent, the open top of one cell over
-        // another, where nothing is drawn over it.
+        // Holes in her decks with nothing drawn over them.
         for opening in &structure.openings {
             let deck_hole = matches!(
                 opening.kind,
@@ -440,8 +414,6 @@ impl RoomDaylight {
         &self.openings
     }
 
-    /// How much of its light an opening lets in at a pose: none under the sea or its room's
-    /// water, a watertight door as far as it stands open, one shut as built once it gives way.
     pub(crate) fn letting(&self, pose: &ShipPose, opening: &Opening) -> f32 {
         let open = match &opening.gate {
             Gate::Open => 1.0,
@@ -464,7 +436,6 @@ impl RoomDaylight {
         if open <= 0.0 {
             return 0.0;
         }
-        // Onto the open air, the sea over it lets no day in.
         if opening.beyond == Beyond::Open
             && pose.world_height(axes::to_sim(opening.middle())) <= 0.0
         {
@@ -473,8 +444,7 @@ impl RoomDaylight {
         open.clamp(0.0, 1.0) * opening.through
     }
 
-    /// The rooms nearest the eye (her ship space) within REACH, MOST at most, nearest first,
-    /// and their openings that let light in at this pose.
+    /// For `Renderer::set_rooms`; `eye` in her ship space.
     pub fn show(&self, pose: &ShipPose, eye: Vec3) -> (Vec<ShownRoom>, Vec<ShownOpening>) {
         let mut near: Vec<(f32, usize)> = self
             .boxes
@@ -486,7 +456,7 @@ impl RoomDaylight {
         let near = first_of(&mut near, MOST, |a, b| {
             a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
         });
-        // Of MOST rooms at most, a room's place among them is found by walking them.
+        // MOST rooms at most: walking them is cheap.
         let shown_as = |box_index: usize| near.iter().position(|&(_, k)| k == box_index);
         let rooms = near
             .iter()
@@ -528,7 +498,6 @@ impl RoomDaylight {
     }
 }
 
-/// The structure's watertight door in a doorway, by name.
 fn leaf_of(
     structure: &sim::sinking::ship_structure::ShipStructure,
     doorway: &door_fittings::Doorway,
@@ -549,9 +518,7 @@ fn leaf_of(
         .map(|o| o.name.clone())
 }
 
-/// Whether a deck or a cover is drawn over a point of a deck's opening: a deck of hers at its
-/// height whose area holds it, or a box (a hatch's coaming under its tarpaulin, a skylight)
-/// standing on it.
+/// A deck at its height, or a box standing on it (a hatch's tarpaulined coaming, a skylight).
 fn covered(layout: &ShipLayout, x: f64, y: f64, z: f64) -> bool {
     let at = Vec2::new(x, z);
     layout

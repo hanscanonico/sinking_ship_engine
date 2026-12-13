@@ -1,8 +1,5 @@
-//! Her meshes from her layout, and her fittings, lamps, water and the people on her
-//! (`docs/client-plan.md`). Engine-free: it depends on the sim and `glam`, never on `shoal/*`;
-//! `game/client` turns what it makes into draw items.
+//! Engine-free: depends on the sim and `glam`, never on `shoal/*` (`docs/client-plan.md`).
 
-// Ports keep the C# loops over indices that walk several arrays at once.
 #![expect(
     clippy::needless_range_loop,
     reason = "ports keep the C# loops over indices that walk several arrays at once"

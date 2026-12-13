@@ -1,6 +1,4 @@
-//! What of the first-person HUD moves with the eye each frame: chevrons over brawlers in sight
-//! (colour, stamina ring, name), edge wedges for shoves winding up nearby, the prompt under the
-//! crosshair. Sight is the sim's (`Surfaces::line_of_sight`): no mark shows through a wall.
+//! The first-person HUD's marks that move with the eye; none shows through a wall.
 
 use crate::figure_look;
 use crate::pose_parts;
@@ -22,25 +20,24 @@ use sim::vec3::Vec3 as SimVec3;
 use std::f32::consts::PI;
 use std::sync::Arc;
 
-/// How far away a brawler still gets its chevron, and how far over its head it floats, in metres.
+/// Metres.
 pub const CHEVRON_RANGE: f64 = 15.0;
 pub const CHEVRON_LIFT: f32 = 0.5;
 
-/// A chevron at the range's end is drawn this much of its size, fading out past FADE_FROM of the
-/// range.
+/// Size at the range's end; fades out past FADE_FROM of the range.
 pub const FAR_SCALE: f32 = 0.65;
 pub const FADE_FROM: f32 = 0.8;
 
-/// The highest a chevron is drawn, in pixels from the top: its name clears the clock.
+/// Pixels from the top, so its name clears the clock.
 pub const CHEVRON_TOP: f32 = 90.0;
 pub const RING_RADIUS: f32 = 13.0;
 pub const RING_WIDTH: f32 = 3.0;
 
-/// A wedge's length into the screen and its width along the edge, in pixels.
+/// Pixels.
 pub(crate) const WEDGE_DEEP: f32 = 90.0;
 pub(crate) const WEDGE_WIDE: f32 = 120.0;
 
-/// Below this share of the cold meter a swimmer's ring is freezing's colour (MatchHud.ColdLow).
+/// Share of the cold meter under which the ring is freezing's colour (MatchHud.ColdLow).
 pub const COLD_LOW: f64 = 0.35;
 
 pub const INK: Vec4 = Vec4::new(0.06, 0.09, 0.13, 0.9);
@@ -49,9 +46,6 @@ pub const EXHAUSTED: Vec4 = Vec4::new(0.95, 0.3, 0.25, 1.0);
 pub const WARM: Vec4 = Vec4::new(1.0, 0.77, 0.48, 1.0);
 pub const FREEZING: Vec4 = Vec4::new(0.62, 0.85, 1.0, 1.0);
 
-/// A brawler's chevron: where it stands on the HUD, how much of its size it is drawn and how
-/// opaque, its seat's colour, the share of its ring filled and in what colour, the seat it is
-/// (whose name the client writes over it) and how far away it is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Mark {
     pub at: Vec2,
@@ -65,7 +59,6 @@ pub struct Mark {
 }
 
 impl Mark {
-    /// The chevron's three corners, pointing down at the brawler.
     pub fn chevron(&self) -> [Vec2; 3] {
         [
             self.at + (Vec2::new(-9.0, -6.0) * self.shrink),
@@ -74,7 +67,7 @@ impl Mark {
         ]
     }
 
-    /// The ring's radius; its filled arc runs from the top (-90°) clockwise round `share` of it.
+    /// Its filled arc runs from the top (-90°) clockwise round `share` of it.
     pub fn radius(&self) -> f32 {
         RING_RADIUS * self.shrink
     }
@@ -88,30 +81,25 @@ impl Mark {
     }
 }
 
-/// A seat's colour: its look's.
 pub fn colour_of(seat: i32) -> Vec4 {
     let count = figure_look::COLOURS.len() as i32;
     figure_look::COLOURS[seat.rem_euclid(count) as usize]
 }
 
-/// A shove coming from outside the view: its bearing from the look (radians, toward starboard
-/// positive) and its seat's colour.
+/// A shove coming from outside the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wedge {
+    /// Radians from the look, toward starboard positive.
     pub bearing: f32,
     pub colour: Vec4,
 }
 
 impl Wedge {
-    /// The wedge on a screen of a size: its three corners (filled at 0.55 of its colour's alpha)
-    /// and the edge it stands on (stroked 4 pixels wide) — a side while it is beside, the bottom
-    /// as it comes round behind — its point toward the middle.
+    /// Its corners and the edge it stands on: a side while beside, the bottom once behind.
     pub fn shape(&self, screen: Vec2) -> ([Vec2; 3], [Vec2; 2]) {
         let side = self.bearing.abs();
         let middle = screen * 0.5;
         let (root, outward) = if side < PI * 0.75 {
-            // Beside: on the right edge for a shove to starboard of the look, the left for one
-            // to port.
             let right = self.bearing > 0.0;
             let along = crate::seat_figure::inverse_lerp(PI * 0.25, PI * 0.75, side);
             let y = middle.y + ((screen.y - (WEDGE_WIDE * 0.5)) - middle.y) * along;
@@ -121,7 +109,6 @@ impl Wedge {
                 (Vec2::new(0.0, y), -Vec2::X)
             }
         } else {
-            // Behind: along the bottom, toward the side it stands on.
             let behind = crate::seat_figure::inverse_lerp(PI * 0.75, PI, side);
             let x = middle.x + (self.bearing.signum() * (1.0 - behind) * screen.x * 0.3);
             (Vec2::new(x, screen.y), Vec2::Y)
@@ -133,22 +120,19 @@ impl Wedge {
     }
 }
 
-/// What stands under the crosshair: nothing, that pressing on would climb out, what a Grab
-/// press would do (for the client's words, HudText.Grab), or what the hands do on a face too
-/// steep to stand on or by a hold (ADR 0106): scramble with Grab held, catch a hold, let go.
+/// Under the crosshair; the hands' prompts are ADR 0106's.
 #[derive(Clone, Debug)]
 pub enum Prompt {
     None,
     Climb,
+    /// For the client's words (HudText.Grab).
     Grab(Pressed),
     Scramble,
     Catch,
     LetGo,
 }
 
-/// The chevrons over every other brawler in sight of a seat's eyes within range, nearest last
-/// so it draws over, each head placed in the world and handed to `project` (none behind the
-/// eye). Sight is asked of `surfaces` while she is whole.
+/// Nearest last so it draws over; sight is asked of `surfaces` only while she is whole.
 pub fn chevrons(
     seats: &[Arc<Snapshot>],
     eyes: i32,
@@ -224,9 +208,7 @@ pub fn chevrons(
     shown
 }
 
-/// A wedge for each shove winding up, charging or thrown outside a view of so many degrees
-/// across and close enough to land before its active window ends: its reach and a walk through
-/// windup and active, on the same level. Bearings from the look's yaw.
+/// Each shove out of view that could land before its active window ends, on the same level.
 pub fn wedges(
     rules: &BrawlRules,
     seats: &[Arc<Snapshot>],
@@ -274,8 +256,7 @@ pub fn wedges(
     wedges
 }
 
-/// What a Grab press would do on deck for the local seat's entry, looking along a yaw, or that
-/// pressing on would climb out in the sea. `reach` is made once and kept.
+/// `reach` is made once and kept.
 pub fn prompt(
     config: &MatchConfig,
     snapshot: &Snapshot,
@@ -335,9 +316,7 @@ pub fn prompt(
     Prompt::Grab(reach.would_press(snapshot, seat, surfaces))
 }
 
-/// What the local seat's hands do on her decks (ADR 0106), as the sim has it: let go of the hold
-/// it hangs by; catch one in reach, falling or sliding; scramble on a face past its stand limit
-/// and within the brace's hold, both as wet as its floor. None for none of them.
+/// As the sim has it (ADR 0106).
 fn hands(
     config: &MatchConfig,
     snapshot: &Snapshot,

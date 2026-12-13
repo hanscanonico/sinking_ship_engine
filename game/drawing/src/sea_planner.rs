@@ -1,6 +1,4 @@
-//! What the sea does round her as she sinks, as cues: splashes, bubbles over drowned decks,
-//! white water and spray where the sea crosses an open deck, lurch sheets, the plunge's breaking
-//! and boiling; once she parts, per piece (`fx_pieces`). `SinkingFx::step` runs it.
+//! The sea's cues round her as she sinks; once she parts, per piece (`fx_pieces`).
 
 use crate::cover::covered;
 use crate::fx_cue::{FxCue, Piece, What};
@@ -21,26 +19,21 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// The sea climbing a deck this fast, in m/s, throws its whitest water; a waterline that
-/// hardly moves still shows `WASH_LEAST` of it.
+/// The sea climbing a deck this fast, in m/s, throws its whitest water.
 pub(crate) const RUSH_SPEED: f64 = 0.2;
 pub const WASH_LEAST: f64 = 0.3;
-/// Bursts of spray a second where a waterline meets a deck's edge, at full.
+/// Bursts a second where a waterline meets a deck's edge, at full.
 pub(crate) const SPRAY_RATE: f64 = 2.5;
-/// How high spray climbs over the sea, in metres, at least and at most by its strength; a
-/// splash, by how hard the body came down.
+/// Metres over the sea, by strength.
 pub(crate) const LEAST_SPRAY_RISE: f64 = 0.6;
 pub(crate) const MOST_SPRAY_RISE: f64 = 1.6;
 pub const LEAST_SPLASH_RISE: f64 = 0.5;
 pub const MOST_SPLASH_RISE: f64 = 1.2;
-/// How fast a falling body comes down, in m/s, that splashes hardest, and the least a splash is.
+/// m/s of fall that splashes hardest.
 pub(crate) const SPLASH_FALL: f64 = 6.0;
 pub const SPLASH_LEAST: f64 = 0.35;
-/// Seconds of bubbles over a deck that has just gone under.
 pub(crate) const BUBBLES_SECONDS: f64 = 5.0;
-/// The plunge: the sea is `PLUNGE_BOOST` harder and breaks over her sides within `SWALLOW` of a
-/// deck's edge, every `SWALLOW_TICKS`; a lurch slaps it `LURCH_RISE` up her low side, in sheets
-/// `LURCH_SPACING` apart, `SHEET_CLEAR` outside her shell.
+/// In the plunge the sea breaks over her sides within `SWALLOW` of a deck's edge.
 pub(crate) const PLUNGE_BOOST: f64 = 1.6;
 pub(crate) const SWALLOW: f64 = 0.8;
 pub(crate) const SWALLOW_TICKS: i32 = 24;
@@ -49,8 +42,7 @@ pub(crate) const PLUNGE_LEAN: f64 = 0.3;
 pub(crate) const LURCH_RISE: f64 = 2.4;
 pub(crate) const LURCH_SPACING: f64 = 6.0;
 pub(crate) const SHEET_CLEAR: f64 = 0.3;
-/// All through the plunge, every `ASTERN_TICKS`, air blown out of her boils up on the sea off
-/// her stern; once every deck is under, the sea boils where she went for `BOIL_SECONDS`.
+/// Air blown out of her boils up off her stern all through the plunge.
 pub(crate) const ASTERN_TICKS: i32 = 50;
 pub(crate) const CLEAR_ASTERN: f64 = 3.0;
 pub(crate) const ASTERN: f64 = 14.0;
@@ -59,25 +51,20 @@ pub(crate) const ASTERN_SPREAD: f64 = 10.0;
 pub(crate) const ASTERN_BOIL: f64 = 2.0;
 pub(crate) const ASTERN_SECONDS: f64 = 3.0;
 pub(crate) const BOIL_SECONDS: f64 = 14.0;
-/// Wreckage: a piece thrown overboard comes down `OVERBOARD` past the deck's edge; she leaves
-/// `WRECKAGE` pieces where she went down. Furniture is not thrown: it stands till the water
-/// takes it.
 pub(crate) const OVERBOARD: f64 = 1.2;
-/// The seconds of the plunge over which the spray blown over her gathers to its worst.
 pub const RAIN_GATHER: f64 = 8.0;
-/// How hard a breaking railing's splinters fly, as the ticks of stagger a landing that hard costs.
+/// In ticks of stagger, as a landing that hard costs.
 pub(crate) const LANDING_SPLINTERS: f64 = 20.0;
 pub const WRECKAGE: i32 = 6;
+/// Not thrown: it stands till the water takes it.
 pub(crate) const FURNITURE: [&str; 2] = ["dining_table", "dining_chair"];
-/// How far past a deck's plane every corner must stand from the sea to be passed over, in metres.
+/// Metres every corner must stand off the sea for a deck to be passed over.
 pub(crate) const CLEAR_OF_SEA: f64 = 0.01;
 
-/// A snapshot's tick.
 pub(crate) fn tick_of(snapshot: &Snapshot) -> i32 {
     sim::snapshot_field::field(snapshot, "tick").as_i32()
 }
 
-/// A snapshot's records under a key (its seats, its props), none where it has none.
 pub fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
     match snapshot.get(key) {
         Some(SnapValue::Records(records)) => records,
@@ -85,7 +72,7 @@ pub fn records<'a>(snapshot: &'a Snapshot, key: &str) -> &'a [Arc<Snapshot>] {
     }
 }
 
-/// C#'s `Math.Sign` of a double, as a double: 0 for 0.
+/// C#'s `Math.Sign`: 0 for 0.
 pub fn sign(value: f64) -> f64 {
     if value > 0.0 {
         1.0
@@ -100,12 +87,10 @@ pub struct SeaPlanner {
     layout: Arc<ShipLayout>,
     schedule: Arc<SinkSchedule>,
     cells: Option<CellMap>,
-    /// Per platform, whether it stands out in the open air (its middle in none of her cells).
+    /// Per platform: its middle in none of her cells.
     open: Vec<bool>,
-    /// Per piece of her, per platform, per end of its waterline on that piece, how near its
-    /// next burst of spray is, 0…1.
+    /// Per piece, platform and waterline end: how near its next burst of spray is, 0..1.
     spray: Vec<f64>,
-    /// Every platform's area together, in the ship plane, and the middle of it on the sea.
     hull: Rect2,
     centre: Vec3,
 }
@@ -148,12 +133,10 @@ impl SeaPlanner {
         planner
     }
 
-    /// Whether a ship point stands out in the open air: in none of her cells.
     pub fn outdoors(&self, point: Vec3) -> bool {
         !covered(self.cells.as_ref(), point)
     }
 
-    /// The cues of the step from one snapshot to the next, whose events that step raised.
     pub fn plan(
         &mut self,
         previous: &Snapshot,
@@ -176,7 +159,6 @@ impl SeaPlanner {
             if told.kind == EventKind::ShipLurched {
                 self.lurch(told.heel_deg, told.tick, cues);
             } else if told.kind == EventKind::Landed && told.seat >= 0 {
-                // A puff of dust where a falling body comes down, the harder the more it cost.
                 let seats = records(current, "seats");
                 if (told.seat as usize) < seats.len() {
                     let at =
@@ -225,7 +207,6 @@ impl SeaPlanner {
             self.swallowing(&now, tick, cues);
             self.gone(&then, &now, tick, cues);
             if !self.sunk(&now) {
-                // Spray blown over her from where the sea breaks over her, gathering till she is under.
                 let since = (tick - plunged) as f64 / Ticks::RATE as f64;
                 let mut rain = FxCue::new(What::Rain, tick, Vec3::ZERO);
                 rain.strength = 0.25f64.max((since / RAIN_GATHER).min(1.0));
@@ -238,7 +219,6 @@ impl SeaPlanner {
         }
     }
 
-    /// A lurch slaps the sea up her low side in sheets all along it.
     fn lurch(&self, heel_deg: f64, tick: i32, cues: &mut Vec<FxCue>) {
         let side = ShipPose::low_side(heel_deg).y;
         if side == 0.0 {
@@ -255,8 +235,6 @@ impl SeaPlanner {
         }
     }
 
-    /// In the plunge, every `SWALLOW_TICKS`, the sea breaking over her sides where a deck's
-    /// edge is going under.
     fn swallowing(&self, pose: &Arc<ShipPose>, tick: i32, cues: &mut Vec<FxCue>) {
         if tick % SWALLOW_TICKS != 0 {
             return;
@@ -284,7 +262,6 @@ impl SeaPlanner {
         }
     }
 
-    /// Once every deck still standing is under, the sea boils where she went down.
     fn gone(&self, then: &Arc<ShipPose>, now: &Arc<ShipPose>, tick: i32, cues: &mut Vec<FxCue>) {
         if !self.sunk(now) || self.sunk(then) {
             return;
@@ -312,19 +289,15 @@ impl SeaPlanner {
         }
     }
 
-    /// A piece of wreckage leaving her at a point (ship space) along a way out (ship plane,
-    /// unit): over the deck's edge onto the sea.
     pub fn throw(&self, piece: Piece, from: Vec3, outward: Vec3, tick: i32, cues: &mut Vec<FxCue>) {
         throw(&self.layout, piece, from, outward, tick, cues);
     }
 
-    /// Out of her the way a point lies from her middle line: to port or to starboard.
     fn side_of(&self, point: Vec3) -> Vec3 {
         Vec3::new(0.0, 0.0, if point.z >= self.centre.z { 1.0 } else { -1.0 })
     }
 
-    /// The turn'th boil of air off her stern in the plunge: astern, or off a quarter, side by
-    /// side in turn, spread round.
+    /// Astern or off a quarter, side by side in turn, spread round.
     fn astern_boils(&self, turn: i32, tick: i32, cues: &mut Vec<FxCue>) {
         let side = if turn % 2 == 0 { 1.0 } else { -1.0 };
         let along = (turn as f64 * 0.618) % 1.0;
@@ -369,7 +342,7 @@ impl SeaPlanner {
         cues.push(piece);
     }
 
-    /// Whether every deck still standing is under the sea under a pose: each one's highest corner.
+    /// Every corner of every deck still standing under the sea.
     pub fn sunk(&self, pose: &Arc<ShipPose>) -> bool {
         for platform in &self.layout.platforms {
             if pose.collapsed.contains(&platform.name) {
@@ -392,13 +365,11 @@ impl SeaPlanner {
         true
     }
 
-    /// How many sheets of spray run her length.
     fn sheets(&self) -> i32 {
         2.max((self.hull.size.x / LURCH_SPACING) as i32)
     }
 
-    /// A sheet of spray on the sea along one side of her (ship-local z, -1 or 1), so long round
-    /// x, `SHEET_CLEAR` outside the widest her shell stands there, thrown `rise` metres up.
+    /// `side` -1 or 1 in ship z; `SHEET_CLEAR` outside the widest her shell or decks stand.
     fn side_sheet(&self, x: f64, length: f64, side: f64, rise: f64, tick: i32) -> FxCue {
         let mut z: f64 = 0.0;
         for at in [x - length * 0.5, x, x + length * 0.5] {
@@ -430,8 +401,6 @@ impl SeaPlanner {
         sheet
     }
 
-    /// Where her shell stands out farthest on a side of her section at x, as a z; 0 where she
-    /// has none.
     fn shell_reach(&self, x: f64, side: f64) -> f64 {
         let mut reach: f64 = 0.0;
         if let Some(section) = self.layout.structure.as_ref().and_then(|s| s.section_at(x)) {
@@ -443,8 +412,6 @@ impl SeaPlanner {
         reach * side
     }
 
-    /// The outermost deck edge on a side of her at x, at its deck's height: `None` where no
-    /// deck stands there.
     fn edge_at(&self, x: f64, side: f64) -> Option<Vec3> {
         let mut edge: Option<Vec3> = None;
         for platform in &self.layout.platforms {
@@ -473,7 +440,6 @@ impl SeaPlanner {
         edge
     }
 
-    /// As the sea reaches the middle of a deck out in the open air: bubbles over it.
     fn floods(&self, then: &Arc<ShipPose>, now: &Arc<ShipPose>, tick: i32, cues: &mut Vec<FxCue>) {
         for (index, platform) in self.layout.platforms.iter().enumerate() {
             if !self.open[index] {
@@ -498,9 +464,7 @@ impl SeaPlanner {
         }
     }
 
-    /// Where the sea crosses each open deck still standing: wash along the line, spray at its
-    /// ends on the deck's edge. Once she has parted, along each stretch of a deck on a piece
-    /// standing, as that piece stands.
+    /// Wash along each open deck's waterline, spray at its ends; once parted, per piece.
     fn waterlines(
         &mut self,
         then: &Arc<ShipPose>,
@@ -555,7 +519,7 @@ impl SeaPlanner {
                 wash.on = piece;
                 cues.push(wash);
 
-                // In the plunge the sea breaking over her sides (swallowing) is the spray.
+                // In the plunge `swallowing` is the spray.
                 for end in 0..(if plunging { 0 } else { 2 }) {
                     let at = slot + end;
                     self.spray[at] += SPRAY_RATE * strength * Ticks::SECONDS_PER_TICK;
@@ -584,9 +548,7 @@ impl SeaPlanner {
         }
     }
 
-    /// Whether a point on the edge of a stretch of a deck is on the edge of the decks: no deck
-    /// of the same height carries on past it — or it is where her hull parted, past which
-    /// nothing of its piece carries on.
+    /// No deck as high carries on past it, or her hull parted there.
     fn at_edge(&self, platform: usize, area: Rect2, stretch: Vec2, point: Vec3) -> bool {
         let past = point + edge_outward(area, point) * 0.3;
         if past.x < stretch.x || past.x > stretch.y {
@@ -607,8 +569,7 @@ impl SeaPlanner {
     }
 }
 
-/// A piece of wreckage leaving her at a point (ship space) along a way out (ship plane, unit):
-/// over the deck's edge onto the sea.
+/// From a point in ship space along a unit way out in her plane, over the deck's edge.
 pub fn throw(
     layout: &ShipLayout,
     piece: Piece,
@@ -624,8 +585,6 @@ pub fn throw(
     cues.push(cue);
 }
 
-/// Where a piece going out a way from a point first clears every deck, and `OVERBOARD` past,
-/// on the sea.
 fn overboard_from(layout: &ShipLayout, from: Vec3, outward: Vec3) -> Vec3 {
     let mut at = from;
     let step = outward * 0.25;
@@ -668,14 +627,11 @@ fn splash(told: &SimEvent, previous: &Snapshot, current: &Snapshot, cues: &mut V
     cues.push(splash);
 }
 
-/// Whether the sea crosses a deck under a pose, and if it does the line it crosses along, its
-/// two ends on the deck's edge: where the pose's world height over the deck's plane changes
-/// sign along its edge.
+/// The waterline's two ends on the deck's edge, where its world height changes sign.
 pub fn crossing_platform(platform: &ShipPlatform, pose: &ShipPose) -> Option<(Vec3, Vec3)> {
     crossing(platform.area, platform.height, pose)
 }
 
-/// `crossing_platform` of an area of a deck at a height: a stretch of it on a piece of her.
 pub fn crossing(area: Rect2, height: f64, pose: &ShipPose) -> Option<(Vec3, Vec3)> {
     let corners = [
         Vec3::new(area.position.x, height, area.position.y),
@@ -717,10 +673,9 @@ pub fn crossing(area: Rect2, height: f64, pose: &ShipPose) -> Option<(Vec3, Vec3
     (found.len() == 2).then(|| (found[0], found[1]))
 }
 
-/// Uphill on her decks under a pose, in ship space, level with them: the way the sea climbs.
+/// In ship space, level with her decks: the way the sea climbs.
 pub(crate) fn uphill(pose: &ShipPose) -> Vec3 {
     let basis = pose.transform.basis;
-    // A deck's world height rises along x by basis.x.y and along z by basis.z.y: uphill is that way.
     let up = Vec3::new(basis.x().y, 0.0, basis.z().y);
     if up.length_squared() > 1e-12 {
         up.normalized()
@@ -729,7 +684,7 @@ pub(crate) fn uphill(pose: &ShipPose) -> Vec3 {
     }
 }
 
-/// The way out of an area across its nearest edge from a point on or in it, level.
+/// Across the area's nearest edge.
 pub fn edge_outward(area: Rect2, point: Vec3) -> Vec3 {
     let to_low = point.x - area.position.x;
     let to_high = area.position.x + area.size.x - point.x;

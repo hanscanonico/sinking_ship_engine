@@ -1,6 +1,4 @@
-//! A ship under sail (`under_sail`) rigged as a barque: square-rigged masts and a spanker aft,
-//! shrouds, stays, bowsprit and headsails. Lines clear a body as `rig_fittings::clears` but
-//! outboard of the rail (`Line::outside`), and hang by their kind's slack (ADR 0025). Drawn only.
+//! A ship under sail rigged as a barque; lines clear a body inboard of her rail (ADR 0025).
 
 use crate::fittings::{stand_scaled, Fittings, Kit};
 use crate::hull_shape::HullShape;
@@ -23,63 +21,53 @@ pub(crate) const CHANNEL: &str = "channel";
 
 const PARTS: [&str; 5] = [YARD, FURL, TOP, DEADEYES, CHANNEL];
 
-/// The thickness each part is made at (sails.py), and how long its deadeyes are.
+/// The thickness each part is made at (sails.py).
 pub const YARD_MADE: f64 = 0.2;
 pub(crate) const FURL_MADE: f64 = 0.32;
 pub const DEADEYE_SPAN: f64 = 0.5;
 pub const DEADEYES_THICK: f64 = 0.2;
 
-/// Where up a mast its top stands, and its topgallant masthead, as shares of its height; its
-/// crosstrees are MastFittings'.
+/// Shares of the mast's height; its crosstrees are MastFittings'.
 pub(crate) const TOP_AT: f64 = 0.42;
 pub(crate) const TOPGALLANT_AT: f64 = 0.9;
 
-/// How far the top's deck stands over its pivot, and how far out athwart its rim is (sails.py).
+/// The top's deck over its pivot, and its rim's half breadth (sails.py).
 pub(crate) const TOP_DECK: f64 = 0.24;
 pub const TOP_HALF: f64 = 1.25;
 
-/// Each yard: how far up its mast, its half length over her half-breadth, its thickness and its
-/// furled sail's.
+/// Each yard: share up its mast, then half length over her half-breadth.
 pub const YARDS_AT: [f64; 5] = [0.38, 0.5, 0.63, 0.82, 0.92];
 pub(crate) const YARDS_REACH: [f64; 5] = [1.85, 1.65, 1.45, 1.1, 0.8];
 pub(crate) const COURSE_YARD: f64 = 0.24;
 pub(crate) const COURSE_FURL: f64 = 0.38;
 
-/// The shrouds: how many a side, how far apart along her their feet are, and how far forward of
-/// the mast the first.
 pub const SHROUDS: usize = 4;
 pub(crate) const SHROUD_APART: f64 = 0.75;
 pub(crate) const SHROUD_LEAD: f64 = 0.4;
 pub(crate) const TOPMAST_SHROUDS: usize = 3;
 
-/// How far aft of the mast its backstays' feet are, the first and then each after.
 pub(crate) const BACKSTAY_AFT: f64 = 2.9;
 pub(crate) const BACKSTAY_APART: f64 = 0.6;
 
-/// The channel: how high over the deck it stands, and how far out of her side its deadeyes are.
 pub(crate) const CHANNEL_UP: f64 = 0.8;
 pub(crate) const CHANNEL_HIGHEST: f64 = 2.4;
 
-/// A chain plate's run down her side and thickness; how far out of her side the deadeyes
-/// stand, and the channel past them: wide enough that a shroud clears a body's height and jump
-/// at her rail.
 pub(crate) const CHAIN_DOWN: f64 = 1.5;
 pub(crate) const CHAIN_THICK: f64 = 0.04;
+/// Wide enough that a shroud clears a body's height and jump at her rail.
 pub(crate) const DEADEYES_OUT: f64 = 0.5;
 pub(crate) const CHANNEL_PAST: f64 = 0.1;
 
-/// How far out of her side the channel part is made (sails.py, CHANNEL_OUT).
+/// sails.py's CHANNEL_OUT.
 pub const CHANNEL_MADE: f64 = 0.35;
 
-/// How far apart ratlines are, and each line's thickness: a shroud, a stay, a ratline, a lift.
 pub(crate) const RATLINE_APART: f64 = 0.4;
 pub(crate) const SHROUD_THICK: f64 = 0.035;
 pub(crate) const STAY_THICK: f64 = 0.04;
 pub(crate) const RATLINE_THICK: f64 = 0.016;
 pub(crate) const LIFT_THICK: f64 = 0.022;
 
-/// The spanker: its boom's rise aft, thickness and overhang past her taffrail; its gaff's peak,
-/// length over the boom's and thickness.
+/// The spanker's boom rise and gaff peak are in degrees; the gaff's length a share of the boom's.
 pub(crate) const BOOM_RISE: f64 = 4.0;
 pub(crate) const BOOM_THICK: f64 = 0.24;
 pub(crate) const BOOM_OVER: f64 = 0.6;
@@ -88,19 +76,17 @@ pub(crate) const GAFF_SHARE: f64 = 0.6;
 pub(crate) const GAFF_THICK: f64 = 0.2;
 pub(crate) const SPANKER_FURL: f64 = 0.3;
 
-/// The bowsprit: its steeve, its reach past her stem and the jib-boom's past it, as shares of
-/// her length; their thicknesses.
+/// Steeve in degrees; the reaches past her stem as shares of her length.
 pub(crate) const STEEVE: f64 = 14.0;
 pub(crate) const BOWSPRIT_REACH: f64 = 0.16;
 pub(crate) const JIB_BOOM_REACH: f64 = 0.13;
 pub const BOWSPRIT_THICK: f64 = 0.42;
 
-/// How far forward of her rail her knightheads stand either side of her bowsprit, and how thick.
+/// How far forward of her rail her knightheads stand.
 pub(crate) const KNIGHTHEAD: f64 = 0.3;
 pub(crate) const KNIGHTHEAD_THICK: f64 = 0.2;
 pub(crate) const JIB_BOOM_THICK: f64 = 0.24;
 
-/// A part set down whole: its name and place.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
     pub part: &'static str,
@@ -114,8 +100,7 @@ pub fn has(kit: &dyn Kit) -> bool {
 /// A mast at least this many times her breadth carries sail.
 pub(crate) const SAIL_TALL: f64 = 2.0;
 
-/// A cylinder this round or more is a funnel, where her structure has no funnel fittings
-/// (Unity's `ShipDrawing.FunnelRadius`).
+/// A funnel, where she has no funnel fittings (Unity's `ShipDrawing.FunnelRadius`).
 pub(crate) const FUNNEL_RADIUS: f64 = 0.5;
 
 /// A cylinder no taller than this is a vent (Unity's `VentFittings.MastFrom`).
@@ -135,9 +120,7 @@ pub fn masts(layout: &ShipLayout) -> Vec<&ShipBlocker> {
     masts
 }
 
-/// Whether she goes under sail: no funnel, and a mast SAIL_TALL times her breadth (a
-/// steamer's are shorter). Her data has no sail plan, so it is read from her form; the same
-/// answer for a piece of her that keeps a mast.
+/// Her data has no sail plan: no funnel and a mast SAIL_TALL times her breadth means sail.
 pub fn under_sail(layout: &ShipLayout) -> bool {
     let Some(structure) = &layout.structure else {
         return false;
@@ -164,9 +147,7 @@ pub fn under_sail(layout: &ShipLayout) -> bool {
         .any(|mast| mast.top - mast.bottom >= SAIL_TALL * breadth)
 }
 
-/// Her half-breadth at x: her drawn shell's at a height (just under her sheer if NaN) where
-/// it is given and stands there; else the widest her sections about x and her platforms over
-/// it reach; all of her for an x of NaN.
+/// The shell's at `height` (NaN: under her sheer), else her sections' widest; x NaN: all of her.
 pub fn half_breadth(layout: &ShipLayout, shell: Option<&HullShape>, x: f64, height: f64) -> f64 {
     if let Some(shell) = shell {
         if !x.is_nan() {
@@ -201,8 +182,7 @@ pub fn half_breadth(layout: &ShipLayout, shell: Option<&HullShape>, x: f64, heig
     widest
 }
 
-/// Whether a blocker is a vent: a cylinder narrower than a funnel, no taller than MastFrom
-/// and no named piece of her gear (Unity's `VentFittings.IsVent`).
+/// Unity's `VentFittings.IsVent`.
 pub(crate) fn is_vent(blocker: &ShipBlocker) -> bool {
     blocker.shape == BlockerShape::Cylinder
         && blocker.radius < FUNNEL_RADIUS
@@ -210,8 +190,7 @@ pub(crate) fn is_vent(blocker: &ShipBlocker) -> bool {
         && blocker.name.is_empty()
 }
 
-/// Whether a blocker is a mast: a tall cylinder that is no funnel (IsFunnel) and no piece of
-/// her gear (Unity's `MastFittings.IsMast`).
+/// Unity's `MastFittings.IsMast`.
 pub fn is_mast(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     blocker.shape == BlockerShape::Cylinder
         && !is_funnel(layout, blocker)
@@ -219,9 +198,7 @@ pub fn is_mast(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
         && blocker.name.is_empty()
 }
 
-/// Whether a cylinder of hers is a funnel: one a Funnel fitting stands on, where her structure
-/// has any (the liner's mainmast is as stout as a small ship's funnel), else one of funnel
-/// radius or more.
+/// By her Funnel fittings where she has any: the liner's mainmast is as stout as a small funnel.
 pub(crate) fn is_funnel(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let mut fitted = false;
     if let Some(structure) = &layout.structure {
@@ -241,7 +218,6 @@ pub(crate) fn is_funnel(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     !fitted && blocker.radius >= FUNNEL_RADIUS
 }
 
-/// Her rig's lines and spars, each that clears a body.
 pub fn lines<'a>(layout: &'a ShipLayout, rules: &BrawlRules) -> Vec<Line<'a>> {
     let shell = match &layout.structure {
         Some(structure) if structure.sections.len() > 1 => Some(HullShape::of(layout)),
@@ -250,7 +226,6 @@ pub fn lines<'a>(layout: &'a ShipLayout, rules: &BrawlRules) -> Vec<Line<'a>> {
     rig(layout, rules, shell.as_ref(), None)
 }
 
-/// Her rig set down: its lines and spars, her tops and her channels.
 pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
     if !has(fittings.kit()) {
         return;
@@ -309,12 +284,9 @@ fn rig<'a>(
     lines
 }
 
-/// A yard's lift hangs this slack (`rig_fittings::hang`): a running line, slacker than her
-/// standing wire (`rig_fittings::TAUT`).
+/// A running line: slacker than her standing wire (`rig_fittings::TAUT`).
 pub(crate) const LIFT_SLACK: f64 = 0.012;
 
-/// How slack a line of a kind of hers hangs: her stays, backstays and bobstay taut, her lifts
-/// a little slacker, the rest straight (the module's notes).
 pub fn slack(kind: &str) -> f64 {
     match kind {
         "stay" | "backstay" | "bobstay" => rig_fittings::TAUT,
@@ -352,7 +324,6 @@ fn crosstree(mast: &ShipBlocker) -> f64 {
     level(mast, 1.0 - mast_fittings::CROSSTREE_DOWN)
 }
 
-/// The height of the highest deck under a point of her plan; none, at the given height.
 fn deck_at(layout: &ShipLayout, x: f64, z: f64, none: f64) -> f64 {
     let mut highest = f64::NEG_INFINITY;
     for platform in &layout.platforms {
@@ -368,8 +339,7 @@ fn deck_at(layout: &ShipLayout, x: f64, z: f64, none: f64) -> f64 {
     }
 }
 
-/// Where a body is kept inside her on a side: past the railing that side has along her at a
-/// point's x — nothing stands there for a line to keep clear of. No railing, no such place.
+/// Past a side's railing a body never stands, so a line need not clear it there.
 fn outboard_of(layout: &ShipLayout, side: f64) -> Outside<'_> {
     Arc::new(move |at: Vec2| {
         let mut rail = f64::INFINITY;
@@ -389,7 +359,6 @@ fn outboard_of(layout: &ShipLayout, side: f64) -> Outside<'_> {
     })
 }
 
-/// A mast's top, shrouds, ratlines, futtock shrouds and backstays either side, on their channels.
 fn standing<'a>(
     layout: &'a ShipLayout,
     rules: &BrawlRules,
@@ -452,8 +421,7 @@ fn standing<'a>(
         backs: &backs,
     };
 
-    // The channels as low over her deck as lets every shroud and backstay clear a body inside
-    // her rail.
+    // As low as lets every shroud and backstay clear a body inside her rail.
     let mut channel = deck + CHANNEL_UP;
     while channel < deck + CHANNEL_HIGHEST {
         let mut tried = Vec::new();
@@ -476,8 +444,6 @@ fn standing<'a>(
     }
 }
 
-/// A mast as its standing rigging is laid out on either side: her layout and shell, the mast,
-/// and how far along her its shrouds' and its backstays' feet are.
 struct MastRig<'a, 'r> {
     layout: &'a ShipLayout,
     shell: Option<&'r HullShape>,
@@ -486,7 +452,7 @@ struct MastRig<'a, 'r> {
     backs: &'r [f64],
 }
 
-/// A mast's standing rigging on a side, its channel so high (Unity's `Side`).
+/// Unity's `Side`.
 fn side_of<'a>(
     rig: &MastRig<'a, '_>,
     side: f64,
@@ -554,8 +520,7 @@ fn side_of<'a>(
             Some(&outside),
         ));
 
-        // Its chain plate in to her side under the channel's edge and down it, on her drawn
-        // plating.
+        // The chain plate, on her drawn plating.
         let low = channel - CHAIN_DOWN;
         let edge = Vec3::new(x, channel - 0.1, centre.y + (side * (plank + 0.04)));
         let bolt = Vec3::new(
@@ -583,7 +548,6 @@ fn side_of<'a>(
         ));
     };
 
-    // The lower shrouds from under the top, a ratline across them every so often.
     let mut heads = Vec::new();
     for index in 0..SHROUDS {
         let head = Vec3::new(
@@ -615,8 +579,6 @@ fn side_of<'a>(
         height += RATLINE_APART;
     }
 
-    // The topmast shrouds from under the crosstrees to the top's rim, the futtock shrouds
-    // under it.
     let mut rim = Vec::new();
     let mut under = Vec::new();
     for index in 0..TOPMAST_SHROUDS {
@@ -671,7 +633,6 @@ fn side_of<'a>(
         height += RATLINE_APART;
     }
 
-    // The backstays from the topmast's and the topgallant's heads, aft of the shrouds.
     shroud(
         lines,
         Vec3::new(
@@ -694,7 +655,6 @@ fn side_of<'a>(
     );
 }
 
-/// A square-rigged mast's yards, each sail furled on it, and their lifts.
 fn yards<'a>(
     layout: &ShipLayout,
     shell: Option<&HullShape>,
@@ -730,7 +690,6 @@ fn yards<'a>(
             None,
         ));
 
-        // Its lifts up to the mast under the next yard, or under the truck.
         let over = if index + 1 < YARDS_AT.len() {
             level(mast, YARDS_AT[index + 1]) - 0.4
         } else {
@@ -754,8 +713,7 @@ fn yards<'a>(
     }
 }
 
-/// A fore-and-aft mast's spanker: a boom as low as clears a body and aft past her taffrail, a
-/// gaff, the sail brailed in.
+/// Its boom as low as clears a body, aft past her taffrail.
 fn spanker<'a>(
     layout: &ShipLayout,
     rules: &BrawlRules,
@@ -822,7 +780,6 @@ fn spanker<'a>(
         None,
     ));
 
-    // The sail brailed in under the gaff and along the mast, and furled on the boom's foot.
     let under = Vec3::new(0.0, -(GAFF_THICK * 0.5) - (SPANKER_FURL * 0.4), 0.0);
     lines.push(make(
         throat.lerp(tip, 0.08) + under,
@@ -844,7 +801,6 @@ fn spanker<'a>(
         None,
     ));
 
-    // The topping lift from the boom's end up to under the crosstrees.
     lines.push(make(
         boom_to,
         Vec3::new(heel, crosstree(mast) - 0.4, centre.y),
@@ -856,8 +812,7 @@ fn spanker<'a>(
     ));
 }
 
-/// The stays from a mast's heads forward to the next mast's, the lowest as low on it as clears
-/// a body.
+/// The lowest stay as low on the fore mast as clears a body.
 fn stays<'a>(
     layout: &ShipLayout,
     rules: &BrawlRules,
@@ -896,8 +851,6 @@ fn stays<'a>(
     ));
 }
 
-/// Her bowsprit and jib-boom out over her stem, her headsails furled along them, her foremast's
-/// stays out to them, the bobstay under.
 fn bowsprit<'a>(
     layout: &'a ShipLayout,
     rules: &BrawlRules,
@@ -918,8 +871,7 @@ fn bowsprit<'a>(
         }
     }
 
-    // Its heel at her rail across her bow, where a body is kept inside her; none, past her
-    // deck's grown edge.
+    // No rail across her bow: a body radius past her deck's edge.
     let mut rail = foremost + rules.body_radius;
     for railing in &layout.railings {
         if (railing.from.x - railing.to.x).abs() <= 1e-6
@@ -937,7 +889,7 @@ fn bowsprit<'a>(
     let steeve = STEEVE * std::f64::consts::PI / 180.0;
     let way = Vec3::new(steeve.cos(), steeve.sin(), 0.0);
     let sheer = shell.sheer(rail);
-    // Its heel over her rail across her bow, not through it, held between knightheads.
+    // Its heel over her rail, not through it.
     let over = deck
         .max(if sheer.is_nan() { deck } else { sheer })
         .max(deck + rules.railing_height + 0.05);
@@ -984,7 +936,6 @@ fn bowsprit<'a>(
         "jib-boom",
     ));
 
-    // Her headsails furled along the jib-boom and the bowsprit's end.
     let on = Vec3::new(0.0, (JIB_BOOM_THICK * 0.5) + 0.08, 0.0);
     lines.push(spar(
         jib_heel.lerp(jib_end, 0.5) + on,
@@ -1001,8 +952,7 @@ fn bowsprit<'a>(
         "furled",
     ));
 
-    // The bobstay from the cap down to her head knee's fore edge (HeadKnee), or her drawn stem,
-    // over her waterline; the foremast's stays out.
+    // The bobstay down to her head knee's fore edge, or her drawn stem.
     let waterline = layout.structure.as_ref().map_or(0.0, |s| s.waterline_y);
     let low = waterline + 0.5;
     let mut cutwater = crate::head_knee::fore_at(shell, waterline, low);

@@ -1,5 +1,4 @@
-//! The full walls round her rooms. Rooms, blockers and platforms are named by their index in her
-//! layout; what it remembers (runs, kinds, blockers seen) makes most of its questions `&mut self`.
+//! The full walls round her rooms; rooms, blockers and platforms named by layout index.
 
 use crate::plan_grid::PlanGrid;
 use crate::room_kind::RoomKind;
@@ -13,32 +12,26 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::{Arc, OnceLock};
 
-/// A wall is no thicker than this (ShipSpace.WALL_MAX); one this tall is a full wall
-/// whatever its deckhead.
+/// ShipSpace.WALL_MAX; FULL_WALL tall is a full wall whatever its deckhead.
 pub const WALL_MAX: f64 = 0.3;
 pub(crate) const FULL_WALL: f64 = 1.9;
 
-/// How far inside a room's edge a point is in it, and what counts as the same height.
 pub(crate) const INSIDE_BY: f64 = 0.02;
 pub const SLIVER: f64 = 0.01;
 
-/// The headroom of a room no deck covers, and a head's height: under it nothing stands proud
-/// of a wall more than a wall fitting.
+/// Under HEADROOM nothing stands proud of a wall more than a wall fitting.
 pub const OPEN_ROOM: f64 = 2.5;
 pub const HEADROOM: f64 = 1.85;
 
-/// A gap this wide between a side's walls is a doorway, and a point this far past a side is
-/// beyond it.
 pub(crate) const DOORWAY: f64 = 0.6;
 pub(crate) const PAST: f64 = 0.3;
 
-/// The side of the squares her blockers are filed in.
 const CELL: f64 = 4.0;
 
-/// How far past an area Roofing looks for slabs: past Ceiling's own reach round a point.
+/// Past Ceiling's own reach round a point.
 const SLAB_REACH: f64 = 0.1;
 
-/// A side's way out of its room, by number (ShipSpace.OUTWARD): low z, high x, high z, low x.
+/// ShipSpace.OUTWARD: low z, high x, high z, low x.
 pub(crate) const OUTWARD: [Vec2; 4] = [
     Vec2::new(0.0, -1.0),
     Vec2::new(1.0, 0.0),
@@ -46,7 +39,6 @@ pub(crate) const OUTWARD: [Vec2; 4] = [
     Vec2::new(-1.0, 0.0),
 ];
 
-/// What roofs a room over a point of it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Roof {
     Open,
@@ -57,16 +49,14 @@ enum Roof {
 /// One run of full walls along a side of a room, seen from inside it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wall {
-    /// Its room, by index, and that room's floor.
     pub room: usize,
     pub floor: f64,
-    /// Which side: 0 low z, 1 high x, 2 high z, 3 low x; a side along x is even.
+    /// 0 low z, 1 high x, 2 high z, 3 low x; a side along x is even.
     pub side: usize,
-    /// Along the side, in her plan's coordinate along it, from and to; half the wall's thickness.
     pub from: f64,
     pub to: f64,
     pub half: f64,
-    /// The side's line, the room's edge it stands on.
+    /// The room's edge it stands on.
     pub line: f64,
 }
 
@@ -79,13 +69,12 @@ impl Wall {
         self.to - self.from
     }
 
-    /// The way into the room off its face.
+    /// Into the room off its face.
     pub fn normal(&self) -> Vec2 {
         -OUTWARD[self.side]
     }
 
-    /// The way along it a part set on it takes as its across, so it stands turned and not
-    /// mirrored: up crossed with Normal.
+    /// Up crossed with Normal, so a part set on it stands turned and not mirrored.
     pub fn right(&self) -> Vec2 {
         let normal = self.normal();
         Vec2::new(normal.y, -normal.x)
@@ -95,7 +84,6 @@ impl Wall {
         self.side.is_multiple_of(2)
     }
 
-    /// The point of her plan so far along it and so far into the room off its line.
     pub(crate) fn on_plan(&self, along: f64, depth: f64) -> Vec2 {
         let point = if self.along_x() {
             Vec2::new(along, self.line)
@@ -105,14 +93,12 @@ impl Wall {
         point - OUTWARD[self.side] * depth
     }
 
-    /// The point of her ship space so far along it, so high over its floor, and so far out of
-    /// its face into the room.
+    /// `off` out of its face into the room.
     pub fn at(&self, along: f64, height: f64, off: f64) -> Vec3 {
         let point = self.on_plan(along, self.half + off);
         Vec3::new(point.x, self.floor + height, point.y)
     }
 
-    /// The rectangle of her plan from a to b along it and from near to far out of its face.
     pub fn rect(&self, a: f64, b: f64, near: f64, far: f64) -> Rect2 {
         let low = self.on_plan(a, self.half + near);
         let high = self.on_plan(b, self.half + far);
@@ -120,8 +106,7 @@ impl Wall {
             .expand(Vec2::new(low.x.max(high.x), low.y.max(high.y)))
     }
 
-    /// Where along it its end by another side is (RoomDressing.Wall.end_by): the end nearer
-    /// that side.
+    /// RoomDressing.Wall.end_by.
     pub(crate) fn end_by(&self, side: usize) -> f64 {
         let low = if self.side % 2 == 1 { 0 } else { 3 };
         if side == low {
@@ -132,9 +117,7 @@ impl Wall {
     }
 }
 
-/// The full walls round her rooms: along each side, each run of walls from her floor to her
-/// deckhead, the doorway-wide gaps between them and the room through each. Her blockers are filed
-/// by place; a copy shares what any copy works out, with a search of its own (`Survey`).
+/// A copy shares what any copy works out, with a search of its own (`Survey`).
 #[derive(Clone)]
 pub struct RoomWalls {
     filing: Arc<Filing>,
@@ -142,12 +125,10 @@ pub struct RoomWalls {
     asked: i32,
 }
 
-/// What every copy of a layout's RoomWalls shares: her blockers and platforms filed, and each
-/// room's runs and every room's kind as first worked out, by whichever copy asks first.
+/// Worked out once, by whichever copy asks first.
 struct Filing {
     layout: Arc<ShipLayout>,
     filed: PlanGrid<usize>,
-    /// Her platforms, by index, filed as her blockers are.
     decks: PlanGrid<usize>,
     rooms: RoomIndex,
     runs: Vec<OnceLock<Vec<Wall>>>,
@@ -182,7 +163,7 @@ impl RoomWalls {
         &self.filing.layout
     }
 
-    /// Every room's kind, a narrow room a passage or a cuddy by its doorways (RoomKinds).
+    /// A narrow room a passage or a cuddy by its doorways (RoomKinds).
     pub fn kinds(&mut self) -> &[RoomKind] {
         if self.filing.kinds.get().is_none() {
             let layout = Arc::clone(&self.filing.layout);
@@ -193,12 +174,11 @@ impl RoomWalls {
         self.filing.kinds.get().map_or(&[], Vec::as_slice)
     }
 
-    /// Every room's kind, if a copy has worked them out (`kinds`).
     pub(crate) fn worked_out_kinds(&self) -> Option<&[RoomKind]> {
         self.filing.kinds.get().map(Vec::as_slice)
     }
 
-    /// Her blockers whose plan comes within an area, each once, by index.
+    /// Each once.
     pub fn near(&mut self, area: Rect2) -> Vec<usize> {
         self.asked += 1;
         let mut found = Vec::new();
@@ -216,7 +196,7 @@ impl RoomWalls {
         found
     }
 
-    /// A room's full walls, run by run, side by side (ShipSpace.wall_runs).
+    /// ShipSpace.wall_runs.
     pub fn of(&mut self, room: usize) -> Vec<Wall> {
         if let Some(kept) = self.filing.runs[room].get() {
             return kept.clone();
@@ -300,8 +280,7 @@ impl RoomWalls {
         self.filing.runs[room].get_or_init(|| runs).clone()
     }
 
-    /// The gaps along a side of a room between its full walls, a doorway wide at least
-    /// (RoomDressing._gaps).
+    /// A doorway wide at least (RoomDressing._gaps).
     pub(crate) fn gaps(&mut self, room: usize, side: usize) -> Vec<(f64, f64)> {
         let area = self.filing.layout.rooms[room].area;
         let along_x = side.is_multiple_of(2);
@@ -331,8 +310,7 @@ impl RoomWalls {
         gaps
     }
 
-    /// The room through a gap along a side of a room, by its index; -1 where none is or a
-    /// wall stands across the way (RoomDressing._beyond).
+    /// -1 where none is or a wall stands across the way (RoomDressing._beyond).
     pub fn beyond(&mut self, room: usize, side: usize, gap: (f64, f64)) -> i32 {
         let layout = Arc::clone(&self.filing.layout);
         let of = &layout.rooms[room];
@@ -347,7 +325,6 @@ impl RoomWalls {
             .room_around(Vec3::new(past.x, of.floor_height + 1.0, past.y), 0.12)
     }
 
-    /// How many of a room's gaps lead into another room: its doorways.
     pub fn doorways(&mut self, room: usize) -> i32 {
         let mut count = 0;
         for side in 0..4 {
@@ -360,14 +337,12 @@ impl RoomWalls {
         count
     }
 
-    /// The height of a room's deckhead over a point (ShipSpace.ceiling): the lowest deck or
-    /// slab over its floor there, or OpenRoom over it.
+    /// ShipSpace.ceiling: the lowest deck or slab over its floor there, or OpenRoom over it.
     pub fn ceiling(&mut self, room: &ShipRoom, x: f64, z: f64) -> f64 {
         self.roof(room, x, z).0
     }
 
-    /// The underside of what roofs a room over a point: a deck's its thickness under it, a
-    /// slab's its bottom; NaN where nothing roofs it.
+    /// The underside of what roofs it; NaN where nothing does.
     pub fn deckhead(&mut self, room: &ShipRoom, x: f64, z: f64) -> f64 {
         match self.roof(room, x, z) {
             (_, Roof::Open) => f64::NAN,
@@ -376,11 +351,8 @@ impl RoomWalls {
         }
     }
 
-    /// The lowest deck or slab over a room's floor at a point, and which it is.
     fn roof(&mut self, room: &ShipRoom, x: f64, z: f64) -> (f64, Roof) {
-        // Allocating nothing: RoomSpace asks it at every step of every look a point of her
-        // drawing takes across a room, millions of times for a Titanic. The lowest of
-        // what roofs the point either way, so the order they are met in is no matter.
+        // Allocates nothing: RoomSpace asks it millions of times for a Titanic.
         let mut height = room.floor_height + OPEN_ROOM;
         let mut roofed = false;
         let mut roof = Roof::Open;
@@ -422,9 +394,7 @@ impl RoomWalls {
         (height, roof)
     }
 
-    /// What can roof a room anywhere over an area of its plan, for CeilingAmong: every deck
-    /// over its floor reaching into the area, and every slab within SlabReach under one; by
-    /// index, added to decks and slabs.
+    /// What can roof a room anywhere over an area, for `ceiling_among`.
     pub fn roofing(
         &mut self,
         room: &ShipRoom,
@@ -450,8 +420,7 @@ impl RoomWalls {
         }
     }
 
-    /// Whether an area reaches over a stair standing between two heights
-    /// (RoomDressing.over_a_ramp).
+    /// RoomDressing.over_a_ramp.
     pub(crate) fn over_a_ramp(&self, area: Rect2, low: f64, high: f64) -> bool {
         self.filing.layout.ramps.iter().any(|ramp| {
             let top = ramp.start_height.max(ramp.end_height);
@@ -459,8 +428,7 @@ impl RoomWalls {
         })
     }
 
-    /// Whether nothing but floor stands in an area between two heights: no blocker and no
-    /// stair between them (ShipSpace.clear, which counts a stair on any deck, but its deck).
+    /// ShipSpace.clear, but a stair counts only between the heights, not on any deck.
     pub fn clear(&mut self, area: Rect2, bottom: f64, top: f64) -> bool {
         let layout = Arc::clone(&self.filing.layout);
         for index in self.near(area) {
@@ -489,8 +457,7 @@ impl RoomWalls {
         })
     }
 
-    /// The boxes thicker than a wall standing at a height over a room's floor with their
-    /// middles in it, by index.
+    /// Boxes thicker than a wall standing `over` its floor, their middles in it.
     pub(crate) fn boxes_at(&mut self, room: &ShipRoom, over: f64) -> Vec<usize> {
         let layout = Arc::clone(&self.filing.layout);
         self.near(room.area)
@@ -505,7 +472,6 @@ impl RoomWalls {
             .collect()
     }
 
-    /// Whether a wall standing from one height to another stands between two points of her plan.
     fn walled_between(&mut self, from: Vec2, to: Vec2, bottom: f64, top: f64) -> bool {
         let between = Rect2::new(from, Vec2::ZERO).expand(to).grow(0.001);
         let layout = Arc::clone(&self.filing.layout);
@@ -518,8 +484,7 @@ impl RoomWalls {
         })
     }
 
-    /// Whether a blocker is one of a room's full walls: a wall on its floor by it, up to its
-    /// deckhead or a full wall's height (ShipSpace._full_wall_of).
+    /// Up to its deckhead or a full wall's height (ShipSpace._full_wall_of).
     fn full_wall_of(&mut self, blocker: &ShipBlocker, room: &ShipRoom) -> bool {
         if !is_wall(blocker)
             || (blocker.bottom - room.floor_height).abs() >= 0.05
@@ -540,14 +505,11 @@ impl RoomWalls {
     }
 }
 
-/// Whether a blocker is a wall: a box no thicker than WallMax either way.
 pub fn is_wall(blocker: &ShipBlocker) -> bool {
     blocker.shape == BlockerShape::Box && blocker.area.size.x.min(blocker.area.size.y) <= WALL_MAX
 }
 
-/// A room's deckhead over a point of an area, as Ceiling works it out, from what Roofing
-/// found for that area (by index into her layout): the same lowest of the same decks and
-/// slabs, without looking them up (RoomSpace asks it millions of times for a Titanic).
+/// `ceiling` from what `roofing` found, no lookups: RoomSpace asks it millions of times.
 pub(crate) fn ceiling_among(
     layout: &ShipLayout,
     room: &ShipRoom,
@@ -582,8 +544,7 @@ pub(crate) fn ceiling_among(
     height
 }
 
-/// The point of her plan so far along a side of a room and so far into it off its line
-/// (ShipSpace.on_side).
+/// ShipSpace.on_side.
 pub(crate) fn on_side(room: &ShipRoom, side: usize, along: f64, depth: f64) -> Vec2 {
     let line = line_of(room, side);
     let point = if side.is_multiple_of(2) {
@@ -594,7 +555,6 @@ pub(crate) fn on_side(room: &ShipRoom, side: usize, along: f64, depth: f64) -> V
     point - OUTWARD[side] * depth
 }
 
-/// A side's line: the room's edge it stands on.
 pub(crate) fn line_of(room: &ShipRoom, side: usize) -> f64 {
     let area = room.area;
     match side {
@@ -605,7 +565,6 @@ pub(crate) fn line_of(room: &ShipRoom, side: usize) -> f64 {
     }
 }
 
-/// A blocker's plan: a box's area, a cylinder's square round it.
 pub(crate) fn plan_of(blocker: &ShipBlocker) -> Rect2 {
     if blocker.shape == BlockerShape::Box {
         return blocker.area;

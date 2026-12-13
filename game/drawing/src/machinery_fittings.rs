@@ -1,6 +1,4 @@
-//! Her machinery spaces dressed (Machinery says what is where, tools/models/machinery.py).
-//! Everything stands inside its box or no deeper on its wall than a wall fitting, and is
-//! brought in onto her plating where her box reaches past her shell (`Placement::fit_to_shell`).
+//! Her machinery spaces dressed (tools/models/machinery.py), each part inside its box.
 
 use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
 use crate::machinery::{self, Found, Piece};
@@ -44,58 +42,50 @@ const PARTS: [&str; 15] = [
     TURBINE,
 ];
 
-/// The box each part is made to: long (its X), deep (its Y) and high (tools/models/machinery.py).
+/// Long (X), deep (Y) and high, as made in tools/models/machinery.py.
 pub const BAY_BOX: GVec3 = GVec3::new(2.0, 2.0, 3.0);
 pub const AUXILIARY_BOX: GVec3 = GVec3::new(1.0, 1.0, 1.5);
 pub const CONDENSER_BOX: GVec3 = GVec3::new(4.0, 1.2, 2.0);
 pub const SHELL_BOX: GVec3 = GVec3::new(6.0, 4.8, 4.8);
 pub const UPTAKE_BOX: GVec3 = GVec3::new(6.0, 4.8, 1.0);
 
-/// The turbine is made along her (its X), its exhaust trunk out to both sides.
+/// Made along her (X), its exhaust trunk out to both sides.
 pub const TURBINE_BOX: GVec3 = GVec3::new(5.6, 7.6, 6.6);
 
-/// A front: as wide and as high as its shell is (SHELL_BOX), its circle FRONT_CIRCLE across,
-/// standing FRONT_DEPTH out of the shell's end.
+/// Out of the shell's end; a front is as wide and high as its shell.
 pub const FRONT_DEPTH: f32 = 0.12;
 pub const FRONT_CIRCLE: f32 = 4.7;
 
-/// How far a boiler set in a bulkhead stands out of it before its front, in metres: the end of
-/// its shell, on the ends of its saddles, the shell model drawn that short (its length as made
-/// between its flat ends).
+/// Metres a bulkhead boiler's shell stands out before its front; the shell as made is SHELL_MADE.
 pub(crate) const STUB: f32 = 0.09;
 pub const SHELL_MADE: f32 = 5.76;
 
-/// How far a boiler set in a bulkhead stands out of it, front and all, at a radius.
+/// Front and all.
 pub(crate) fn set_in_depth(radius: f64) -> f64 {
     STUB as f64 + radius * FRONT_DEPTH as f64 * 2.0 / FRONT_CIRCLE as f64
 }
 
-/// The controls are made for an engine this broad and this high, and drawn smaller on a smaller
-/// one; they stand on its after face over its crankcase.
+/// Made for an engine this broad, drawn smaller on a smaller one, over its crankcase.
 pub(crate) const CONTROLS_BREADTH: f32 = 1.4;
 pub(crate) const CONTROLS_DEEP: f32 = 0.1;
 pub(crate) const CASE_SHARE: f32 = 0.24;
 
-/// The pipe along a side her shell is beyond: its height over the floor at most, clear of the
-/// deck over it, a bracket every BRACKET_SPAN, a flange every FLANGE_SPAN.
+/// The pipe along a side her shell is beyond: at most PIPE_HEIGHT, clear of the deck over it.
 pub(crate) const PIPE_HEIGHT: f64 = 2.1;
 pub(crate) const PIPE_CLEAR: f64 = 0.04;
 pub(crate) const BRACKET_SPAN: f64 = 1.5;
 pub(crate) const FLANGE_SPAN: f64 = 4.0;
 
-/// The coal heaped against a bunker's face: how high, in tiles of COAL_TILE, and the stoking
-/// tools' width.
 pub(crate) const COAL_HEAP: f64 = 2.6;
 pub(crate) const COAL_TILE: f64 = 1.0;
 pub(crate) const TOOLS_WIDTH: f64 = 0.6;
 
-/// One part set down: which, where, the room it dresses, and the box it dresses (its index), or
-/// None for one on a wall.
 #[derive(Clone, Debug)]
 pub struct Placed<'a> {
     pub part: &'static str,
     pub place: Mat4,
     pub room: &'a ShipRoom,
+    /// None for one on a wall.
     pub blocker: Option<usize>,
 }
 
@@ -135,7 +125,6 @@ pub fn dress(fittings: &mut Fittings) {
     });
 }
 
-/// Every part her machinery spaces are dressed in, each with its place.
 pub fn placements<'a>(
     layout: &'a ShipLayout,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
@@ -150,7 +139,7 @@ pub fn placements<'a>(
             let scale = (boiler.radius * 2.0 / FRONT_CIRCLE as f64) as f32;
             let stub = STUB;
 
-            // The shell's end, its axis out of the bulkhead: across the shell model is the way out.
+            // Its axis out of the bulkhead: across the shell model is the way out.
             let into = -side.outward;
             let shell = side.at(boiler.along, 0.0, stub as f64 * 0.5);
             put(
@@ -214,7 +203,6 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
                     GVec3::new(bay, breadth, height) / BAY_BOX,
                 );
             }
-            // The driver's station on its after face, inside the box.
             let size = 1.0f32
                 .min(breadth / CONTROLS_BREADTH)
                 .min(height / BAY_BOX.z);
@@ -298,7 +286,6 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
     }
 }
 
-/// What hangs on a machinery space's walls.
 fn walls<'a>(layout: &ShipLayout, space: &machinery::Space<'a>, placed: &mut Vec<Placed<'a>>) {
     let room = space.room;
     let boilers = space
@@ -327,8 +314,7 @@ fn walls<'a>(layout: &ShipLayout, space: &machinery::Space<'a>, placed: &mut Vec
                 }
             }
         } else if side.outward.x < 0.0 {
-            // The after bulkhead: a gauge board and the fire buckets by its middle, where a wall
-            // stands behind them.
+            // The after bulkhead.
             let board = side.middle() - 0.6;
             let buckets = side.middle() + 0.6;
             if side.backed(board - 0.4, board + 0.4, 1.2, 1.7) {
@@ -361,8 +347,6 @@ fn walls<'a>(layout: &ShipLayout, space: &machinery::Space<'a>, placed: &mut Vec
     }
 }
 
-/// A pipe along a side from one distance along it to another, at a height over the floor: in
-/// lengths between flanges, on its brackets.
 fn pipe<'a>(
     placed: &mut Vec<Placed<'a>>,
     room: &'a ShipRoom,
@@ -415,8 +399,6 @@ fn pipe<'a>(
     }
 }
 
-/// Coal heaped against a bunker's face up to COAL_HEAP but in its doorways, its stoking tools
-/// hung on it where a wall stands behind them.
 fn coal_face<'a>(placed: &mut Vec<Placed<'a>>, room: &'a ShipRoom, side: &Side) {
     let inward = -side.outward;
     let columns = ((side.length() / COAL_TILE).floor() as i32).max(1);
@@ -471,8 +453,6 @@ fn coal_face<'a>(placed: &mut Vec<Placed<'a>>, room: &'a ShipRoom, side: &Side) 
     }
 }
 
-/// A part set down at a foot (`footing`), its front facing a way of her plan, scaled along its own
-/// axes.
 fn put<'a>(
     placed: &mut Vec<Placed<'a>>,
     room: &'a ShipRoom,
@@ -491,12 +471,11 @@ fn put<'a>(
     });
 }
 
-/// A point of her plan at a height, in the engine's axes.
 fn footing(at: Vec2, bottom: f64) -> GVec3 {
     crate::axes::point_of(at.x, bottom, at.y)
 }
 
-/// Coats a front's fire is set down without (FurnaceFires burns it).
+/// FurnaceFires burns a front's fire.
 pub fn front_coats() -> Coats {
     Coats::but(Finish::Fire)
 }

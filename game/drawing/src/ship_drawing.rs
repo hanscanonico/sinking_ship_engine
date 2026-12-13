@@ -1,6 +1,4 @@
-//! A ship's meshes from her ShipLayout alone: planked platforms, treads up ramps, a box or
-//! cylinder per blocker, side ladders and her shell, each face in its paint or its room's
-//! lining. Drawn only; faces looking into her go to a builder's `indoor` (ADR 0004).
+//! A ship's meshes from her ShipLayout alone; inward faces go to a builder's `indoor` (ADR 0004).
 
 use crate::axes::{self, BOW, STARBOARD};
 use crate::body_run::{self, BodyRun};
@@ -39,19 +37,18 @@ use sim::vec3::Vec3 as SimVec3;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
-/// How many paints her body is drawn in (ShipPaint).
 pub const PAINTS: usize = ShipPaint::COUNT;
 
 /// A deck's planks and the plating under them, together.
 pub const DECK_THICKNESS: f32 = 0.1;
 
-/// A blocker with a deck standing on it stops this far short of its top, so the deck shows (Decked).
+/// A blocker with a deck standing on it stops this far short of its top, so the deck shows.
 pub const BLOCKER_SHORT: f32 = 0.06;
 
-/// A blocker's box lower than this is deck gear — a hatch, a coaming, a bench — not a wall.
+/// A box lower than this is deck gear (a hatch, a coaming, a bench), not a wall.
 pub const GEAR_HEIGHT: f32 = 1.2;
 
-/// A prop's box is this share of its radius to a side: a square within its circle.
+/// Share of a prop's radius to a side: a square within its circle.
 pub const CRATE_SIDE: f64 = 0.85;
 pub const LIFEBUOY: &str = "lifebuoy";
 
@@ -64,10 +61,10 @@ pub(crate) const STRINGER_DEPTH: f32 = sim::eye_clearance::STAIR_DEPTH as f32;
 pub(crate) const RAIL_THICKNESS: f32 = 0.045;
 pub(crate) const POST_SPACING: f32 = 1.5;
 
-/// The share of a funnel's height, from its top, that is black.
+/// Share of a funnel's height, from its top, that is black.
 pub const FUNNEL_TOP: f32 = 0.2;
 
-/// A face looks this far up or down at the least to be a floor or a deckhead.
+/// The least a face looks up or down to be a floor or a deckhead.
 pub const LEVEL: f32 = 0.7;
 pub(crate) const LADDER_THICKNESS: f32 = 0.05;
 pub(crate) const RUNG_SPACING: f32 = 0.35;
@@ -75,15 +72,13 @@ pub(crate) const RUNG_SPACING: f32 = 0.35;
 /// How far a ladder hangs under its deck when her freeboard does not say.
 pub const LADDER_DRAFT: f32 = 2.0;
 
-/// A funnel is a cylinder at least this wide; a narrower one is a mast or a post.
+/// A narrower cylinder is a mast or a post.
 pub const FUNNEL_RADIUS: f32 = 0.5;
 
-/// A paint as a builder's number.
 fn paint(paint: ShipPaint) -> usize {
     paint.index()
 }
 
-/// Whether a layout has the cells her body is sorted over: a structure of two sections or more.
 fn has_cells(layout: &ShipLayout) -> bool {
     layout
         .structure
@@ -91,24 +86,18 @@ fn has_cells(layout: &ShipLayout) -> bool {
         .is_some_and(|structure| structure.sections.len() >= 2)
 }
 
-/// What of her a body draws: what is drawn apart, or modelled (boats, vents) or furnished, is
-/// left out of it.
+/// What of her a body draws: what is drawn apart, modelled or furnished is left out.
 #[derive(Clone, Copy)]
 pub struct BodyScope<'a> {
-    /// What is drawn apart of her (a piece's), left out.
     pub apart: Option<&'a DrawnApart>,
-    /// Her stairs and their flights' side rails drawn by the body (false: the kit's models).
+    /// False: the kit's models draw her stairs and their flights' side rails.
     pub stairs: bool,
-    /// Her boats left to their models.
     pub boats: bool,
-    /// Her vents left to their models.
     pub vents: bool,
-    /// The blockers furnished by models, left out.
     pub furnished: Option<&'a HashSet<usize>>,
 }
 
 impl BodyScope<'static> {
-    /// No kit of models: stairs, boats and vents as boxes, nothing apart or furnished.
     pub const NO_KIT: BodyScope<'static> = BodyScope {
         apart: None,
         stairs: true,
@@ -118,9 +107,7 @@ impl BodyScope<'static> {
     };
 }
 
-/// Her body but her railings into a builder and its indoor builder (faces looking into a cell,
-/// kept from the sea, ADR 0004); a ship with no structure is all open. Only what `scope` says
-/// is drawn; given a run, only that run.
+/// Her body but her railings; faces looking into a cell go to the indoor builder (ADR 0004).
 pub fn body(
     layout: &Arc<ShipLayout>,
     open: &mut MeshBuilder,
@@ -135,7 +122,6 @@ pub fn body(
     });
 }
 
-/// `body`, the modes it sorts and fits her faces by left set on the builder.
 fn body_sorted(
     layout: &Arc<ShipLayout>,
     open: &mut MeshBuilder,
@@ -181,7 +167,6 @@ fn body_sorted(
     }
     let mesh = open;
 
-    // Her decks, deckheads and walls cut where a house's wall parts a room from the open air (Seams).
     mesh.seams = frame.and_then(|frame| frame.seams.clone());
     tell("rooms' linings");
     for index in run.platforms_from..run.platforms_to.min(layout.platforms.len()) {
@@ -312,14 +297,10 @@ fn body_sorted(
     }
 }
 
-/// Her whole body with no kit of models (stairs, boats and vents as boxes, nothing apart or
-/// furnished), into one builder whose `indoor` builder holds the faces looking into her (ADR
-/// 0004). Shared out in runs (BodyRun) by the spreader given.
 pub fn body_builder(layout: &Arc<ShipLayout>, spread: crate::bodywork::Spread) -> MeshBuilder {
     crate::bodywork::Bodywork::of(layout, BodyScope::NO_KIT, None, spread).builder()
 }
 
-/// A deck: a plank top over a painted underside, DECK_THICKNESS deep under its height.
 pub fn platform(mesh: &mut MeshBuilder, platform: &sim::ship_platform::ShipPlatform) {
     let area = platform.area;
     mesh.box_topped(
@@ -334,9 +315,7 @@ pub fn platform(mesh: &mut MeshBuilder, platform: &sim::ship_platform::ShipPlatf
     );
 }
 
-/// Sets a builder of a part drawn apart to sort its faces as Body does (indoors into its indoor
-/// builder) and to bring its corners in onto her shell, over her frame (worked out once for all
-/// her parts: it is dear). Nothing for a ship with no cells.
+/// Sets a part drawn apart to sort its faces as `body` does and fit its corners onto her shell.
 pub fn inside(layout: &Arc<ShipLayout>, open: &mut MeshBuilder, frame: Option<&BodyFrame>) {
     let Some(frame) = frame else {
         return;
@@ -350,25 +329,19 @@ pub fn inside(layout: &Arc<ShipLayout>, open: &mut MeshBuilder, frame: Option<&B
     open.seams = frame.seams.clone();
 }
 
-/// What every run of one piece's body shares: her drawn shell, cells, rooms' space and seams,
-/// worked out once and never changed, so the runs' workers read it at once (each keeps its own
-/// Sorting). None for a ship with no cells.
+/// Shared by every run of one piece's body and never changed, so the runs' workers read it at once.
 pub struct BodyFrame {
     pub shell: Arc<HullShape>,
     pub cells: Arc<CellMap>,
     pub rooms: Arc<RoomSpace>,
     pub seams: Option<SeamsFn>,
 
-    /// Her port lights and windows, as the trim of her houses' walls keeps clear of them
-    /// (HouseTrim.PortLights): worked out once, where every face of those walls split her
-    /// portholes afresh.
+    /// Worked out once, where every face of her houses' walls split her portholes afresh.
     pub lights: Option<PortLights>,
 }
 
 impl BodyFrame {
-    /// Her drawn shell, her cells and her rooms' space, and no seams: what her fittings'
-    /// families share, each sorting indoors or out over it with eaves of its own (Indoors,
-    /// ShipFittings). None for a ship with no cells.
+    /// No seams: what her fittings' families share, each sorting over it with eaves of its own.
     pub fn bare(layout: &Arc<ShipLayout>) -> Option<BodyFrame> {
         if !has_cells(layout) {
             return None;
@@ -386,8 +359,7 @@ impl BodyFrame {
     pub fn of(layout: &Arc<ShipLayout>) -> Option<BodyFrame> {
         let mut frame = BodyFrame::bare(layout)?;
 
-        // Her walls asked of with eaves of one sorting, the seams gathered in her layout's
-        // order, as one sorting finds them.
+        // One sorting's eaves, the seams in her layout's order: as one sorting finds them.
         let indoors = indoors_over(layout, None, Some(&frame))?;
         let mut all = Vec::new();
         seams_of(layout, &*indoors, 0, layout.blockers.len(), &mut all);
@@ -397,11 +369,8 @@ impl BodyFrame {
     }
 }
 
-/// How a worker's builders sort her faces indoors or out and coat those inside. A worker's own:
-/// it remembers what it is asked (eaves, linings, last cell), behind mutexes for the builder's
-/// `Fn + Send + Sync` closures, only that worker taking them. None for a ship with no cells.
+/// A worker's own: what it remembers sits behind mutexes for the builder's `Fn` closures.
 pub struct Sorting {
-    /// Her rooms' linings and her cells, as her beams and cornices are worked out over them.
     pub linings: Arc<Mutex<RoomLining>>,
     pub cells: Arc<CellMap>,
 
@@ -437,15 +406,13 @@ impl Sorting {
         })
     }
 
-    /// What stands near each of her rooms, as her beams and cornices find it: this worker's,
-    /// made when first asked for and kept for every run it draws (Neighbourhood).
+    /// Made when first asked for and kept for every run this worker draws.
     pub fn neighbourhood(&mut self) -> &mut Neighbourhood {
         let layout = &self.layout;
         self.neighbourhood
             .get_or_insert_with(|| Neighbourhood::new(Arc::clone(layout)))
     }
 
-    /// Its linings, cells and neighbourhood at once, as her beams and cornices are worked out.
     fn parts(&mut self) -> (Arc<Mutex<RoomLining>>, &CellMap, &mut Neighbourhood) {
         let layout = &self.layout;
         let neighbourhood = self
@@ -454,8 +421,6 @@ impl Sorting {
         (Arc::clone(&self.linings), &self.cells, neighbourhood)
     }
 
-    /// Sets a builder to sort its faces into its indoor builder (made for it where it has
-    /// none), coated by the rooms they look into, its corners brought in onto her shell.
     pub fn set(&self, open: &mut MeshBuilder) {
         open.indoors = Some(Arc::clone(&self.indoors));
         open.coat = Some(Arc::clone(&self.coat));
@@ -468,35 +433,29 @@ impl Sorting {
     }
 }
 
-/// A wall is a box at least this high — a house's plating, or a block of hers as the casing
-/// aft of her verandah café —; a face of it parts indoors from out where points this far
-/// either side of it are sorted apart, asked at most every SEAM_EVERY along it.
+/// A wall is a box this high; a face of it is a seam where probes either side sort apart.
 pub(crate) const SEAM_HIGH: f64 = 1.0;
 pub(crate) const SEAM_PROBE: f64 = 0.05;
 pub(crate) const SEAM_EVERY: f64 = 2.0;
 
-/// How far over or under a wall's top or foot a face is cut at the wall's seam: a deck on it,
-/// the deckhead over it.
+/// How far past a wall's top or foot faces are cut at its seam: the deck on it, the deckhead over.
 pub(crate) const SEAM_REACH: f32 = DECK_THICKNESS + 0.05;
 
-/// A face of a wall of hers that parts what is indoors from the open air: its plane, where it
-/// runs, and how high.
+/// A face of a wall of hers that parts what is indoors from the open air.
 #[derive(Clone, Copy, Debug)]
 struct Seam {
-    /// The axis the plane stands across (0 x, 2 z), and where on it.
+    /// The axis the plane stands across (0 x, 2 z).
     axis: usize,
     at: f32,
 
-    /// Its span along the other level axis, and its foot and top.
+    /// Span along the other level axis.
     from: f32,
     to: f32,
     low: f32,
     high: f32,
 }
 
-/// Where her faces are cut: along each face of a wall parting a cell's inside from the open air
-/// (the wall's outside face, as a hair inside is the room's), on the decks under it, the
-/// deckheads over it and across the walls it meets. None where nothing is sorted.
+/// Faces cut along each wall face parting a cell from the open air (its outside face).
 pub fn seams(layout: &ShipLayout, indoors: Option<&dyn Fn(Vec3) -> bool>) -> Option<SeamsFn> {
     let indoors = indoors?;
     let mut seams = Vec::new();
@@ -504,8 +463,6 @@ pub fn seams(layout: &ShipLayout, indoors: Option<&dyn Fn(Vec3) -> bool>) -> Opt
     cutting(seams)
 }
 
-/// The seams of her blockers from and short of two numbers in her layout (Seams), added to
-/// seams in its order.
 fn seams_of(
     layout: &ShipLayout,
     indoors: &dyn Fn(Vec3) -> bool,
@@ -520,7 +477,7 @@ fn seams_of(
             continue;
         }
 
-        // Each of its four faces: two across her (constant x), two along her (constant z).
+        // Its four faces: two across her (constant x), two along her (constant z).
         let y = wall.bottom + (high * 0.5);
         for across_her in [true, false] {
             let thick = if across_her { area.size.x } else { area.size.y };
@@ -587,13 +544,11 @@ fn seams_of(
     }
 }
 
-/// Faces cut at seams found (Seams), in her layout's order; None for none.
 fn cutting(seams: Vec<Seam>) -> Option<SeamsFn> {
     if seams.is_empty() {
         return None;
     }
 
-    // Each axis's seams in order along it, for the few an edge crosses to be found at once.
     let mut by_axis: [Vec<Seam>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     for axis in [0, 2] {
         let mut mine: Vec<Seam> = seams.iter().copied().filter(|s| s.axis == axis).collect();
@@ -608,12 +563,10 @@ fn cutting(seams: Vec<Seam>) -> Option<SeamsFn> {
     }))
 }
 
-/// How far past the end of a face a seam's run may stop and still cut it: a wall meeting
-/// another at its corner.
+/// A seam stopping this short of a face still cuts it: walls meeting at a corner.
 pub(crate) const SEAM_TOUCH: f32 = 0.01;
 
-/// The shares of the way along a level edge from a corner the seams cross it at, added to
-/// cuts, where the face the edge and its other edge span lies across a seam's run.
+/// Shares along a level edge where seams cross the face it spans with `side`.
 fn cuts(by_axis: &[Vec<Seam>; 3], corner: Vec3, edge: Vec3, side: Vec3, cuts: &mut Vec<f32>) {
     // Unity's x was her starboard (z here): on a tie it took that axis.
     let axis = if edge.z.abs() >= edge.x.abs() { 2 } else { 0 };
@@ -631,7 +584,6 @@ fn cuts(by_axis: &[Vec<Seam>; 3], corner: Vec3, edge: Vec3, side: Vec3, cuts: &m
     let bottom = corner.y.min(corner.y + side.y);
     let top = corner.y.max(corner.y + side.y);
 
-    // The first seam past the edge's low end, then on along it.
     let first = seams.partition_point(|seam| seam.at <= low);
     for seam in seams[first..].iter().take_while(|seam| seam.at < high) {
         if top < seam.low - SEAM_REACH
@@ -646,7 +598,7 @@ fn cuts(by_axis: &[Vec<Seam>; 3], corner: Vec3, edge: Vec3, side: Vec3, cuts: &m
     }
 }
 
-/// The way of a point across her: 1 to starboard or on her centreline, -1 to port.
+/// 1 to starboard or on her centreline, -1 to port.
 fn way_of(z: f64) -> i32 {
     if z >= 0.0 {
         1
@@ -655,8 +607,7 @@ fn way_of(z: f64) -> i32 {
     }
 }
 
-/// Whether a point of her space is inside her drawn shell by an inset: between her ends, over
-/// her keel, and no further out than her side — or over her sheer, where she has no side.
+/// Between her ends, over her keel and inside her side by an inset, or over her sheer.
 pub fn within(shell: &HullShape, point: Vec3, inset: f32) -> bool {
     let keel = shell.keel(point.x as f64);
     if keel.is_nan() || (point.y as f64) < keel + inset as f64 {
@@ -667,8 +618,7 @@ pub fn within(shell: &HullShape, point: Vec3, inset: f32) -> bool {
     breadth.is_nan() || (point.z.abs() as f64) <= breadth - inset as f64
 }
 
-/// A corner brought in onto her shell, a plate's thickness inside it, where it stands past
-/// it: up onto her keel, and in onto her side. A corner past her ends stays.
+/// A corner brought onto her shell, a plate's thickness inside it; one past her ends stays.
 pub fn fitted(shell: &HullShape, mut point: Vec3) -> Vec3 {
     let keel = shell.keel(point.x as f64);
     if keel.is_nan() {
@@ -686,23 +636,17 @@ pub fn fitted(shell: &HullShape, mut point: Vec3) -> Vec3 {
     point
 }
 
-/// The sorting of a builder's faces into those looking into a cell of hers, inside her shell,
-/// and the rest, eaves included. A point inside her drawn shell is in the cell whose box holds
-/// it even where the sim's hull stands inside the drawn one, as at a tug's bow.
+/// A point in her drawn shell is in the cell whose box holds it, even past the sim's (tug's bow).
 pub fn indoors(layout: &Arc<ShipLayout>) -> Option<IndoorsFn> {
     indoors_over(layout, None, None)
 }
 
-/// The same sorting over a frame worked out once (BodyFrame::bare), its eaves its own: one
-/// worker's, as its eaves remember what they are asked while every worker reads the frame.
-/// None for a ship with no cells.
+/// Over a frame worked out once, its eaves its own: one worker's.
 pub fn indoors_in(layout: &Arc<ShipLayout>, frame: Option<&BodyFrame>) -> Option<IndoorsFn> {
     frame.and_then(|frame| indoors_over(layout, None, Some(frame)))
 }
 
-/// The drawn cell (drawn_cell_at) of the last point a body's sorting found indoors, for its
-/// coat (Line), which asks of the same point next (MeshBuilder.sorted): one builder's, on one
-/// thread.
+/// The last point found indoors and its drawn cell, for the coat, which asks of it next.
 #[derive(Clone, Copy, Debug, Default)]
 struct LastDrawn {
     known: bool,
@@ -711,7 +655,6 @@ struct LastDrawn {
 }
 
 impl LastDrawn {
-    /// The drawn cell of a point: the one kept, where it is the point kept, else worked out.
     fn of(
         last: &Mutex<LastDrawn>,
         layout: &ShipLayout,
@@ -758,7 +701,7 @@ fn indoors_over(
             return false;
         }
 
-        // The cell it is in asked once, for the eaves and for the cell it is drawn in.
+        // The cell asked once, for the eaves and for the cell it is drawn in.
         let at = axes::to_sim(point);
         let found = cells.cell_at(at);
         if eaves.lock().expect("eaves").under_in(at, found) {
@@ -781,9 +724,7 @@ fn indoors_over(
 /// How far under a deck a point must lie to be under it: a hand, so a well's bulwark is not.
 pub(crate) const DECK_OVER: f64 = 0.1;
 
-/// The cell a point of her drawn inside lies in: the sim's (CellMap), else, under her sheer,
-/// inside her drawn side and under a deck, the first of her hull-shaped cells whose box holds
-/// it — a point her drawn shell holds that the sim's hull does not; NONE for none.
+/// The sim's cell, else under a deck within her drawn shell the first hull cell whose box holds it.
 pub(crate) fn drawn_cell_at(
     layout: &ShipLayout,
     cells: &CellMap,
@@ -793,7 +734,6 @@ pub(crate) fn drawn_cell_at(
     drawn_cell_found(layout, cells, shell, at, cells.cell_at(at))
 }
 
-/// The cell a point of her drawn inside lies in (drawn_cell_at), the sim's (CellMap.cell_at) given.
 fn drawn_cell_found(
     layout: &ShipLayout,
     _cells: &CellMap,
@@ -810,7 +750,7 @@ fn drawn_cell_found(
 
     let breadth = shell.breadth(at.x, at.y, way_of(at.z));
     let keel = shell.keel(at.x);
-    // NaN compares false, as C#'s does: a NaN breadth holds no point out, a NaN sheer every one.
+    // NaN compares false, as in C#: a NaN breadth keeps no point out, a NaN sheer every one.
     let sheer = shell.sheer(at.x);
     if keel.is_nan() || at.y < keel || sheer.is_nan() || at.y >= sheer || at.z.abs() > breadth {
         return CellMap::NONE;
@@ -842,8 +782,6 @@ fn drawn_cell_found(
     CellMap::NONE
 }
 
-/// What Line sets on a builder: its coat, dado and dado rail, and the rooms' linings and her
-/// cells they are worked out over.
 pub struct Lined {
     pub linings: Arc<Mutex<RoomLining>>,
     pub cells: Arc<CellMap>,
@@ -852,17 +790,14 @@ pub struct Lined {
     pub dado_rail: DadoRailFn,
 }
 
-/// Whether a paint is one a room's lining takes the place of: a deck's planks, a wall's or a
-/// deckhead's white.
+/// A deck's planks, a wall's or a deckhead's white: what a room's lining takes the place of.
 fn lined_paint(paint: usize) -> bool {
     paint == ShipPaint::Deck.index()
         || paint == ShipPaint::Ceiling.index()
         || paint == ShipPaint::House.index()
 }
 
-/// Sets a builder to paint each face inside her in the lining of the room it looks into (or of
-/// its cell, in no room), a wall under the dado rail in its dado, cut along the rail; her iron
-/// and stairs keep their own. The rooms' linings and cells, or None with no cells to line.
+/// Faces inside her in their room's lining, a wall under the dado rail in its dado.
 pub fn line(layout: &Arc<ShipLayout>, mesh: &mut MeshBuilder) -> Option<Lined> {
     let lined = line_over(layout, None, None)?;
     mesh.coat = Some(Arc::clone(&lined.coat));
@@ -913,7 +848,6 @@ fn line_over(
                 return paint;
             }
 
-            // The room it looks into found once, for its lining and its dado.
             let kind = structure.cells[cell as usize].kind;
             let mut linings = linings.lock().expect("linings");
             let room = linings.room_at(at);
@@ -988,8 +922,6 @@ fn line_over(
     })
 }
 
-/// Her railings but those gone: a top rail and two under it on stanchions along every span, as
-/// high as the rules have a railing stand; of a span gone, what it leaves (RailingRemains).
 pub fn railings(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
@@ -1011,8 +943,6 @@ pub fn railings(
     }
 }
 
-/// One span of her railings standing (`railings`): a top rail and two under it on stanchions,
-/// as high as the rules have a railing stand.
 pub fn railing(mesh: &mut MeshBuilder, layout: &ShipLayout, index: usize, railing_height: f64) {
     let paint = paint(ShipPaint::Rail);
     let railing = &layout.railings[index];
@@ -1042,7 +972,6 @@ pub fn railing(mesh: &mut MeshBuilder, layout: &ShipLayout, index: usize, railin
     }
 }
 
-/// Her props `alpha` on from one snapshot's states to the next's.
 #[derive(Clone, Copy)]
 pub struct PropsBetween<'s> {
     pub then: &'s [PropState],
@@ -1050,16 +979,13 @@ pub struct PropsBetween<'s> {
     pub alpha: f32,
 }
 
-/// What the kit models of her props (`modelled`), and what takes them (index, place, whether
-/// indoors).
+/// What the kit models, and what takes them (index, place, whether indoors).
 pub type PropModels<'k> = (
     &'k dyn Fn(&ShipProp) -> bool,
     &'k mut dyn FnMut(usize, SimVec3, bool),
 );
 
-/// Her loose props aboard and in nobody's hands where both snapshots have them, of those in
-/// `range`: those the kit models handed to it, the rest boxes, unturned. Her lifebuoys are
-/// LooseView's. Given `on`, only those it is true of.
+/// Loose and in nobody's hands: those the kit models handed to it, the rest boxes, unturned.
 pub fn props(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
@@ -1109,9 +1035,7 @@ pub fn props(
     }
 }
 
-/// Whether her props are drawn anywhere else than they were last: each one's state and place
-/// between two snapshots, kept in `seen` for the next asking, so a mesh of props that have not
-/// moved is not made again.
+/// Kept in `seen` for the next asking, so a mesh of props that have not moved is not remade.
 pub fn props_moved(
     then: &[PropState],
     now: &[PropState],
@@ -1142,7 +1066,6 @@ pub fn props_moved(
     moved
 }
 
-/// A stair up a ramp: treads at the heights the ramp has under their middles, between two stringers.
 fn stair(mesh: &mut MeshBuilder, ramp: &ShipRamp) {
     let along_x = ramp.axis == RampAxis::X;
     let area = ramp.area;
@@ -1194,9 +1117,7 @@ fn stair(mesh: &mut MeshBuilder, ramp: &ShipRamp) {
     }
 }
 
-/// Whether a deck of hers stands on a blocker's top over some of its footprint, so its planks
-/// would fight that top for the plane; only then is the blocker drawn BLOCKER_SHORT short. A
-/// roof that is a blocker with no deck on it keeps its thickness, its top out of doors.
+/// A deck on its top would fight it for the plane; a roof with no deck on it keeps its top.
 pub fn decked(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let area = blocker.area;
     layout.platforms.iter().any(|platform| {
@@ -1204,9 +1125,7 @@ pub fn decked(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     })
 }
 
-/// Whether a blocker lies within a larger roof's rim rising to its own top: a doorway's head
-/// under a deckhouse's roof slab. Both rims would stand RIM_PROUD in one plane and fight, so it
-/// is drawn BLOCKER_SHORT short and its top is the roof's to show.
+/// Within a larger roof's rim at its own top (a doorway's head): the two rims would fight.
 pub fn roofed(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     if blocker.shape != BlockerShape::Box {
         return false;
@@ -1224,12 +1143,9 @@ pub fn roofed(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     })
 }
 
-/// How far a roof's rim stands proud of the walls under it, in metres: past their faces and
-/// over their tops, so the two never share a plane.
+/// How far a roof's rim stands proud of its walls, in metres, so the two never share a plane.
 pub(crate) const RIM_PROUD: f32 = 0.005;
 
-/// Whether a wall of hers rises to a rim's foot from under it: a box under its bottom, through
-/// it, across its footprint.
 fn bears(rim: &ShipBlocker, wall: &ShipBlocker) -> bool {
     !std::ptr::eq(wall, rim)
         && wall.shape == BlockerShape::Box
@@ -1238,9 +1154,7 @@ fn bears(rim: &ShipBlocker, wall: &ShipBlocker) -> bool {
         && wall.area.intersects(rim.area, false)
 }
 
-/// Whether a blocker is the rim of a roof borne on walls: a box no thicker than a slab
-/// (RoomWalls.WALL_MAX) on no deck but on walls rising to it, flush with its sides. Drawn
-/// RIM_PROUD wider and higher (RimBox), so it doesn't fight the walls' faces for their plane.
+/// A slab on no deck but on walls rising to it, flush with its sides: drawn RIM_PROUD proud.
 pub fn rim(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     if blocker.shape != BlockerShape::Box || blocker.top - blocker.bottom > room_walls::WALL_MAX {
         return false;
@@ -1256,9 +1170,7 @@ pub fn rim(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     layout.blockers.iter().any(|wall| bears(blocker, wall))
 }
 
-/// A roof's rim, RIM_PROUD proud of its walls every way so it doesn't fight their faces and
-/// tops for a plane; its underside cut at the outermost wall, so the lip is sorted as the open
-/// air it overhangs. Its sides and underside the walls' white, a roof's top planked as a deck.
+/// Underside cut at the outermost wall, so the lip is sorted as the open air it overhangs.
 fn rim_box(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
@@ -1338,8 +1250,7 @@ fn rim_box(
     }
 }
 
-/// Where a rim's underside is cut along one of her axes (x, or z): at its own ends and at the
-/// outermost face of the walls under it toward each, where that stands in from it.
+/// At its ends and at the outermost wall face toward each, where that stands in from it.
 fn rim_cuts(layout: &ShipLayout, rim: &ShipBlocker, from: f64, to: f64, along_x: bool) -> Vec<f32> {
     let mut first = to;
     let mut last = from;
@@ -1369,9 +1280,7 @@ fn rim_cuts(layout: &ShipLayout, rim: &ShipBlocker, from: f64, to: f64, along_x:
     cuts
 }
 
-/// Whether a box of hers is gear on a deck, painted her dark steel: lower than GEAR_HEIGHT and
-/// standing on a deck. One that hangs (the wall over a doorway) is a wall, white and lined, and
-/// so is one a deck rests on (a raised roof's casing, a house's side).
+/// Low and on a deck; one that hangs or bears a deck is a wall, white and lined.
 pub fn gear(layout: &ShipLayout, blocker: &ShipBlocker, bottom: f32, top: f32) -> bool {
     if top - bottom >= GEAR_HEIGHT || bottom <= -0.01 {
         return false;
@@ -1388,8 +1297,7 @@ pub fn gear(layout: &ShipLayout, blocker: &ShipBlocker, bottom: f32, top: f32) -
     false
 }
 
-/// How high the funnel on a blocker rises out of the roof over its foot
-/// (`FunnelRest::breaks_at`): its bottom where nothing is over it or no funnel stands on it.
+/// How high its funnel rises out of the roof over its foot; its bottom where none is.
 pub fn funnel_roof(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
     let fittings = layout.structure.iter().flat_map(|s| &s.fittings);
     fittings
@@ -1398,7 +1306,6 @@ pub fn funnel_roof(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
         .fold(blocker.bottom, f64::max)
 }
 
-/// A blocker of hers as a box or a cylinder (a funnel in her colours), in the builder given.
 pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocker) {
     let short = if decked(layout, blocker) || roofed(layout, blocker) {
         BLOCKER_SHORT
@@ -1442,8 +1349,7 @@ pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocke
         return;
     }
 
-    // A funnel: buff, and black from its top down a fifth of it. What of it stands under a
-    // roof is drawn with the room round it, lit by its lamps and not by the sun.
+    // What of a funnel stands under a roof is lit by the room's lamps, not by the sun.
     let buff = (top - bottom) * (1.0 - FUNNEL_TOP);
     let (radius, funnel) = (blocker.radius as f32, paint(ShipPaint::Funnel));
     let roofed = (funnel_roof(layout, blocker) as f32 - bottom).clamp(0.0, buff);
@@ -1464,8 +1370,7 @@ pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocke
     );
 }
 
-/// Two stiles and their rungs just outboard of where a ladder hangs at each height
-/// (ShipLayout.ladder_at): down her side, on her shell, from its deck to under her waterline.
+/// Just outboard of where it hangs at each height (ShipLayout.ladder_at), to under her waterline.
 fn ladder(mesh: &mut MeshBuilder, layout: &ShipLayout, ladder: &ShipLadder) {
     let top = layout.platforms[ladder.platform as usize].height;
     let bottom = top - layout.freeboard - LADDER_DRAFT as f64;

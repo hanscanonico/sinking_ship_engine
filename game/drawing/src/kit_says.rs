@@ -1,6 +1,4 @@
-//! What her body leaves to the kit's models: whether her stairs, boats, vents, furniture, gear,
-//! open decks' fittings and machinery are drawn by her body or by their models. Drawn by both,
-//! each would stand twice (block-out treads through the models', boxes round her boats).
+//! What her body leaves to the kit's models; drawn by both, each would stand twice.
 
 use crate::fittings::Kit;
 use crate::{
@@ -12,9 +10,7 @@ use sim::ship_layout::ShipLayout;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-/// What a kit has, as her body reads it. Each of `stairs`, `boats` and `vents` is the
-/// argument of that name to ShipDrawing::body: her stairs drawn by her body, her boats and her
-/// vents left out of it.
+/// `stairs`, `boats` and `vents` are ShipDrawing::body's arguments of those names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KitSays {
     pub kit: bool,
@@ -28,7 +24,7 @@ pub struct KitSays {
 }
 
 impl KitSays {
-    /// What a kit has; with none, her body draws it all.
+    /// With no kit, her body draws it all.
     pub fn of(kit: Option<&dyn Kit>) -> KitSays {
         let has = |part: &str| kit.is_some_and(|kit| kit.has(part));
         KitSays {
@@ -44,9 +40,7 @@ impl KitSays {
         }
     }
 
-    /// The boxes of a layout its models draw, which her body leaves out, by blocker index: her
-    /// furniture, gear, open decks' fittings, machinery and lower spaces' boxes. None where the
-    /// kit draws none of them.
+    /// Blocker indices the models draw and her body leaves out; None where the kit draws none.
     pub fn furnished(&self, layout: &Arc<ShipLayout>) -> Option<HashSet<usize>> {
         if !self.furniture && !self.gear && !self.decks && !self.machinery {
             return None;
@@ -69,8 +63,7 @@ impl KitSays {
             found.extend(gear_fittings::drawn(layout));
         }
 
-        // Sorted indoors or out as her fittings are (Fittings::new's), so the boxes left out
-        // are those the models stand in.
+        // Sorted indoors or out as Fittings::new sorts, so the boxes left out are the models'.
         let indoors = (self.decks || self.machinery)
             .then(|| ship_drawing::indoors(layout))
             .flatten();

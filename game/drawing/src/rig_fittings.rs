@@ -1,6 +1,4 @@
-//! Her rigging over her decks: halyards, stays, the aerial and cargo derricks (a barque's
-//! rig under sail). A line hangs by its kind's slack (ADR 0025) and is not drawn unless it
-//! clears a body's height and jump over every top under it (`clears`); drawn only.
+//! Her rigging, each line drawn only where it clears a body's height and jump (ADR 0025).
 
 use crate::fittings::{cross, Fittings, Kit};
 use crate::{deck_furniture, mast_fittings, sail_rig, stair_fittings};
@@ -24,58 +22,46 @@ pub(crate) const SPREADER: &str = "aerial_spreader";
 
 const PARTS: [&str; 6] = [ROPE, WIRE, BOOM, HOOK, BAND, SPREADER];
 
-/// The thickness each part is made at (rigging.py), and its mast's for a band.
+/// The thickness each part is made at (rigging.py); a band's is its mast's.
 pub const LINE_MADE: f64 = 0.025;
 pub const BOOM_MADE: f64 = 0.14;
 pub(crate) const BAND_MADE: f64 = 0.2;
 pub const SPREADER_MADE: f64 = 0.08;
 
-/// Each line's thickness: a halyard's rope, a stay's wire, an aerial's wire and its spreader.
 pub(crate) const HALYARD: f64 = 0.025;
 pub(crate) const STAY: f64 = 0.04;
 pub(crate) const AERIAL_WIRE: f64 = 0.02;
 pub(crate) const AERIAL_SPREADER: f64 = 0.08;
 
-/// A halyard is rove through the crosstree's arm this far in from its end, and leads down the
-/// mast this far off its face.
 pub(crate) const HALYARD_INBOARD: f64 = 0.05;
 pub(crate) const HALYARD_OFF: f64 = 0.06;
 
-/// How far past a mast of MastFittings::MADE_FOR's radius its crosstree's arms reach (masts.py's
-/// REACH).
+/// Past a mast of MastFittings::MADE_FOR's radius (masts.py's REACH).
 pub const CROSSTREE_REACH: f64 = 1.1;
 
-/// A stay is made fast this far under a mast's top, on its face; on a funnel this far under its top.
 pub(crate) const STAY_UNDER: f64 = 0.3;
 pub(crate) const FUNNEL_UNDER: f64 = 0.12;
 
-/// The aerial's spreaders under the mastheads, and its wires either side of her centre line.
 pub(crate) const AERIAL_UNDER: f64 = 0.8;
 pub const AERIAL_WIRES: [f64; 4] = [-0.6, -0.2, 0.2, 0.6];
 
-/// How far a line hangs under the straight run between its ends at its middle, as a share of
-/// how far apart they are across her plan: standing wire set up taut, an aerial's light wire
-/// and a signal halyard's rope slack.
+/// Sag at the middle as a share of the ends' distance across her plan.
 pub const TAUT: f64 = 0.005;
 pub const AERIAL_SLACK: f64 = 0.025;
 pub(crate) const HALYARD_SLACK: f64 = 0.06;
 
-/// A hanging line is drawn in straight pieces no further off its curve than this, metres, and
-/// in no more pieces than MOST_PIECES.
+/// Metres a straight piece may stand off a hanging line's curve.
 pub const SAG_KEPT: f64 = 0.02;
 pub const MOST_PIECES: usize = 12;
 
-/// How many times a line hanging into a body's way is tried hanging half as low, before it is
-/// drawn straight (`settled`).
+/// Times a line in a body's way is tried hanging half as low before it is drawn straight.
 pub(crate) const EASED: usize = 3;
 
-/// How near the face of a spar it is fixed to a line may come, and how far apart along it its
-/// points are tried.
+/// How near the face of a spar it is fixed to a line may come.
 pub const TOLERANCE: f64 = 0.12;
 pub const STEP: f64 = 0.1;
 
-/// A derrick works a hatch on its mast's line this far fore or aft of it; its boom, its band,
-/// its topping and its gear.
+/// A derrick works a hatch on its mast's line this far fore or aft of it.
 pub(crate) const DERRICK_NEAR: f64 = 3.0;
 pub(crate) const DERRICK_FAR: f64 = 12.0;
 pub(crate) const DERRICK: f64 = 0.14;
@@ -90,11 +76,9 @@ pub(crate) const HOOK_THICK: f64 = 0.12;
 /// How long a slice of a stair's run is taken as one top, as high as its upper end.
 pub(crate) const RAMP_SLICE: f64 = 0.25;
 
-/// Where on her plan no body stands for a line to keep clear of — outboard of her rail.
+/// Where on her plan no body stands for a line to keep clear of: outboard of her rail.
 pub type Outside<'a> = Arc<dyn Fn(Vec2) -> bool + Send + Sync + 'a>;
 
-/// One line of her rigging: from one point of her ship space to another, so thick, as a part,
-/// fixed to its spars.
 #[derive(Clone)]
 pub struct Line<'a> {
     pub from: Vec3,
@@ -103,15 +87,12 @@ pub struct Line<'a> {
     pub part: &'static str,
     pub kind: &'static str,
     pub spars: Vec<&'a ShipBlocker>,
-    /// Where on her plan no body stands for the line to keep clear of — outboard of her rail
-    /// —, or None.
     pub outside: Option<Outside<'a>>,
-    /// How far it hangs under the straight run between its ends at its middle, metres.
+    /// Metres under the straight run at its middle.
     pub sag: f64,
 }
 
 impl<'a> Line<'a> {
-    /// A line of a part between two points, so thick, of no kind, fixed to no spar, straight.
     pub fn new(from: Vec3, to: Vec3, thickness: f64, part: &'static str) -> Line<'a> {
         Line {
             from,
@@ -125,24 +106,19 @@ impl<'a> Line<'a> {
         }
     }
 
-    /// The point a share of the way along it, from its first end (0) to its other (1), as it
-    /// hangs: a parabola under the straight run, `sag` under it at its middle.
+    /// As it hangs: a parabola, `sag` under the straight run at its middle.
     pub fn at(&self, share: f64) -> Vec3 {
         let straight = self.from + ((self.to - self.from) * share);
         straight - Vec3::new(0.0, 4.0 * self.sag * share * (1.0 - share), 0.0)
     }
 }
 
-/// How far a line between two points hangs at its middle, a share `slack` of how far apart
-/// they are across her plan: a line straight up and down hangs straight.
+/// A line straight up and down hangs straight.
 pub fn hang(from: Vec3, to: Vec3, slack: f64) -> f64 {
     let (x, z) = (to.x - from.x, to.z - from.z);
     slack * ((x * x) + (z * z)).sqrt()
 }
 
-/// How slack a line of a kind of hers hangs (`hang`): her stays and a derrick's topping lift
-/// taut, her aerial's wires and her signal halyards slack, the rest (a derrick's runner plumb
-/// under its hook, the spreaders and spars) straight.
 pub fn slack(kind: &str) -> f64 {
     match kind {
         "stay" | "lift" => TAUT,
@@ -171,7 +147,6 @@ pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
 
-/// Her rigging set down, by the rules given; a ship under sail's, SailRig's.
 pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
     if !has(fittings.kit()) || !fittings.kit().has(mast_fittings::CROSSTREE) {
         return;
@@ -189,9 +164,7 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
     }
 }
 
-/// How many straight pieces a line is drawn in: one where it hangs straight, else enough that
-/// none stands further than SAG_KEPT off its curve (a parabola's chord in n stands its sag over
-/// n² off it), at most MOST_PIECES. A spar is never bent.
+/// A parabola's chord in n pieces stands its sag over n² off it; a spar is never bent.
 pub fn pieces(line: &Line) -> usize {
     if line.sag <= SAG_KEPT || (line.part != ROPE && line.part != WIRE) {
         return 1;
@@ -199,8 +172,6 @@ pub fn pieces(line: &Line) -> usize {
     ((line.sag / SAG_KEPT).sqrt().ceil() as usize).clamp(1, MOST_PIECES)
 }
 
-/// Where each straight piece of a line is set down (`place`), from its first end to its other
-/// along the curve it hangs in.
 pub fn places(line: &Line) -> Vec<Mat4> {
     let count = pieces(line);
     if count == 1 {
@@ -220,16 +191,14 @@ pub fn places(line: &Line) -> Vec<Mat4> {
         .collect()
 }
 
-/// Her rigging set down by the rules the fittings were given (`Fittings::with_rules`): none
-/// where they were given none. The family `ship_fittings::FAMILIES` sets down.
+/// The family `ship_fittings::FAMILIES` sets down; none without `Fittings::with_rules`.
 pub fn dress_by_rules(fittings: &mut Fittings) {
     if let Some(rules) = fittings.rules() {
         dress(fittings, rules);
     }
 }
 
-/// Where a line's part is set down: its first end at the pivot, its +X drawn out to the other,
-/// across to its thickness.
+/// Its first end at the pivot, its +X drawn out to the other, across to its thickness.
 pub fn place(line: &Line) -> Mat4 {
     let from = crate::axes::point(line.from);
     let to = crate::axes::point(line.to);
@@ -310,7 +279,6 @@ fn upright(way: GVec3, side: &mut GVec3, other: &mut GVec3) {
     *other = cross(way, *side);
 }
 
-/// Whether two spars are the one blocker of her layout.
 fn same(a: &ShipBlocker, b: &ShipBlocker) -> bool {
     std::ptr::eq(a, b)
 }
@@ -319,8 +287,7 @@ fn index_of(spars: &[&ShipBlocker], spar: &ShipBlocker) -> Option<usize> {
     spars.iter().position(|each| same(each, spar))
 }
 
-/// Every line of her rigging that clears a body, as the Godot game's rigging; a ship under
-/// sail's, SailRig's.
+/// As the Godot game's rigging.
 pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Line<'a>> {
     let layout: &'a ShipLayout = shared;
     if sail_rig::under_sail(layout) {
@@ -373,8 +340,7 @@ pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Line<'a
         .filter_map(|line| settled(layout, rules, line))
         .collect();
     let mut worked: Vec<(&ShipBlocker, &ShipBlocker)> = Vec::new();
-    // Her deck furniture sorted indoors or out over her whole drawing, as DeckFurniture.Of
-    // sorts it of itself.
+    // Sorted indoors or out over her whole drawing, as DeckFurniture.Of sorts it of itself.
     let indoors = if masts.is_empty() {
         None
     } else {
@@ -633,17 +599,13 @@ fn exact_tan(degrees: f64) -> f64 {
     SimMath::tan(SimMath::deg_to_rad(degrees))
 }
 
-/// Whether every point of a line as it hangs stands within TOLERANCE of the face of a spar it
-/// is fixed to, where no body stands (`Line::outside`), or a body's height and jump over every
-/// top a body can stand on under it.
+/// Each point near a spar it is fixed to, outside, or a body's height and jump over every top.
 pub fn clears(layout: &ShipLayout, rules: &BrawlRules, line: &Line) -> bool {
     let tops = tops_under(layout, rules, line.from, line.to, true, &line.spars);
     clears_tops(rules, &tops, line)
 }
 
-/// A line as it hangs where it clears a body: its sag halved up to EASED times, then straight;
-/// None where even straight it does not clear. The tops under it are found once, as a line
-/// never hangs out past its ends' plan.
+/// The tops are found once: a line never hangs out past its ends' plan.
 pub fn settled<'a>(layout: &ShipLayout, rules: &BrawlRules, line: Line<'a>) -> Option<Line<'a>> {
     let tops = tops_under(layout, rules, line.from, line.to, true, &line.spars);
     let mut line = line;
@@ -693,8 +655,7 @@ fn clears_tops(rules: &BrawlRules, tops: &[(Rect2, f64)], line: &Line) -> bool {
     true
 }
 
-/// The highest deck under a blocker's middle, no higher than its foot: what a body would jump
-/// onto it from; its foot, over none.
+/// The deck a body would jump onto a blocker from; its foot, over none.
 fn floor(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
     let middle = if blocker.shape == BlockerShape::Cylinder {
         blocker.centre
@@ -715,9 +676,7 @@ fn floor(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
     }
 }
 
-/// Every top a body can stand on reaching over her plan between two points, grown by a
-/// body's radius. With `standing`, a blocker too tall to jump onto (a charthouse) counts only
-/// its own top, its height and jump taken off: a line clears it but no body stands there.
+/// With `standing`, a blocker too tall to jump onto (a charthouse) is cleared, not stood on.
 fn tops_under(
     layout: &ShipLayout,
     rules: &BrawlRules,
@@ -746,7 +705,6 @@ fn tops_under(
         add(platform.area, platform.height);
     }
 
-    // A stair in slices along its run, each as high as its upper end.
     for ramp in &layout.ramps {
         let along_x = ramp.axis == RampAxis::X;
         let area = ramp.area;
@@ -778,8 +736,7 @@ fn tops_under(
     }
 
     for blocker in &layout.blockers {
-        // Only what stands under the line is asked any more of: a Titanic's eleven
-        // thousand blockers, each against her stairs and decks for every line, cost seconds.
+        // A Titanic's 11,000 blockers, each against her decks for every line, cost seconds.
         let area = crate::room_walls::plan_of(blocker);
         if !area.grow(reach).intersects(under, true) {
             continue;
