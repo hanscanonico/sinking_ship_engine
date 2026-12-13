@@ -1,6 +1,4 @@
-//! A deckhouse on a sunlit deck, its door open, a lamp inside (ADR 0045): seen from the deck
-//! and from inside, its room lit and not. Writes `captures/rooms_{outside,inside}_{off,on}.png`;
-//! `SHOAL_FALLBACK_ADAPTER=1` runs it on WARP.
+//! A deckhouse on a sunlit deck, door open, lamp inside (ADR 0045), seen from both sides.
 //! ```text
 //! cargo run --release -p shoal_render --example rooms -- [width] [height]
 //! ```
@@ -57,8 +55,7 @@ fn main() {
         boards,
         inn,
     );
-    // Its walls, each an outer slab in the open air and an inner one inside, 0.2 m in all; the
-    // door in its aft wall (x = 0), 1.1 wide and 2 high.
+    // Each wall an outer slab and an inner one, 0.2 m in all; the door aft (x = 0), 1.1 x 2 m.
     let (top, door_half, door_head) = (2.6, 0.55, 2.0);
     let walls: [(Vec3, Vec3, Vec3, Vec3); 7] = [
         // aft wall: either side of the door, and over it

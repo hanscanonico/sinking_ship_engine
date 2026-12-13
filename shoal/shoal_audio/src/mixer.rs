@@ -1,6 +1,4 @@
-//! A [`Controller`] the game holds and a [`Mixer`] the callback owns, joined by two bounded
-//! channels neither side blocks on (so their wakers never lock); an ended voice's [`Clip`] goes
-//! back to be dropped by the game, never in the callback (`tests/no_alloc.rs` holds it to that).
+//! Ended voices' clips are dropped by the game, never in the callback (`tests/no_alloc.rs`).
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -16,30 +14,24 @@ use crate::spatial::{
     distance_gain, one_pole_coefficient, pan_gains, Listener, Spatial, OPEN_HZ, SPATIAL_WIDTH,
 };
 
-/// Frames mixed between two updates of a voice's gains, fades and filter (2.7 ms at 48 kHz);
-/// gains ramp linearly across each, so nothing zips.
+/// Frames between updates of a voice's gains (2.7 ms at 48 kHz), ramped across so nothing zips.
 pub const BLOCK_FRAMES: usize = 128;
 
-/// The shortest fade a stop is given, so a voice cut dead does not click.
+/// Seconds, so a voice cut dead does not click.
 pub const MIN_STOP_FADE: f32 = 0.003;
 
-/// Where a voice is mixed. Every bus but `Master` goes through `Master`.
+/// Every bus but `Master` goes through `Master`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Bus {
-    /// The final mix; a voice on it skips the other buses' volumes.
     Master,
-    /// Tunes and stings.
     Music,
-    /// Sounds of the world.
     Sfx,
-    /// Looping beds.
     Ambience,
-    /// The menus' ticks and clicks.
     Ui,
 }
 
 impl Bus {
-    /// Every bus, in index order.
+    /// In index order.
     pub const ALL: [Bus; 5] = [Bus::Master, Bus::Music, Bus::Sfx, Bus::Ambience, Bus::Ui];
 
     fn index(self) -> usize {
@@ -47,29 +39,24 @@ impl Bus {
     }
 }
 
-/// How a voice plays: set at [`Controller::play`], most of it changeable after.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VoiceParams {
-    /// The bus it is mixed into.
     pub bus: Bus,
-    /// Linear gain.
+    /// Linear.
     pub gain: f32,
     /// Playback rate: 2 is an octave up and twice as fast.
     pub pitch: f32,
     /// -1 left … 1 right, for voices that are not positional.
     pub pan: f32,
-    /// Whether it loops until stopped.
     pub looping: bool,
-    /// Seconds it takes to fade in from silence; 0 starts at full.
+    /// Seconds; 0 starts at full.
     pub fade_in: f32,
-    /// Seconds into the clip it starts (wrapped for a loop).
+    /// Seconds into the clip (wrapped for a loop).
     pub start_at: f32,
-    /// When the voices are all busy a new voice takes the place of the lowest-priority
-    /// one no higher than its own (the oldest of those), or is dropped.
+    /// All voices busy, it takes the oldest of the lowest no higher than its own, or is dropped.
     pub priority: u8,
-    /// Positional: where it is and how it carries. `None` plays in the head.
+    /// `None` plays in the head.
     pub spatial: Option<Spatial>,
-    /// A one-pole low-pass on this voice, Hz; `None` is open.
     pub lowpass_hz: Option<f32>,
 }
 
@@ -91,70 +78,58 @@ impl Default for VoiceParams {
 }
 
 impl VoiceParams {
-    /// A voice on a bus at unity gain and pitch.
     pub fn on(bus: Bus) -> Self {
         VoiceParams {
             bus,
             ..Default::default()
         }
     }
-    /// With a linear gain.
     pub fn gain(mut self, gain: f32) -> Self {
         self.gain = gain;
         self
     }
-    /// With a playback rate.
     pub fn pitch(mut self, pitch: f32) -> Self {
         self.pitch = pitch;
         self
     }
-    /// Panned, -1 left … 1 right.
     pub fn pan(mut self, pan: f32) -> Self {
         self.pan = pan;
         self
     }
-    /// Looping until stopped.
     pub fn looping(mut self) -> Self {
         self.looping = true;
         self
     }
-    /// Fading in over so many seconds.
     pub fn fade_in(mut self, seconds: f32) -> Self {
         self.fade_in = seconds;
         self
     }
-    /// Starting so many seconds in.
     pub fn start_at(mut self, seconds: f32) -> Self {
         self.start_at = seconds;
         self
     }
-    /// With a priority for voice stealing (higher survives).
+    /// Higher survives voice stealing.
     pub fn priority(mut self, priority: u8) -> Self {
         self.priority = priority;
         self
     }
-    /// Sounding from a place.
     pub fn at(mut self, spatial: Spatial) -> Self {
         self.spatial = Some(spatial);
         self
     }
-    /// Through a low-pass at so many Hz.
     pub fn lowpass(mut self, hz: f32) -> Self {
         self.lowpass_hz = Some(hz);
         self
     }
 }
 
-/// A voice asked for: valid until it ends; commands to an ended voice are ignored.
+/// Commands to an ended voice are ignored.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct VoiceId(pub u64);
 
-/// Sizes fixed when the mixer is made.
 #[derive(Clone, Copy, Debug)]
 pub struct MixerConfig {
-    /// Output frames per second.
     pub sample_rate: u32,
-    /// Voices that can sound at once.
     pub max_voices: usize,
     /// Commands that can wait between two callbacks.
     pub command_capacity: usize,
@@ -218,13 +193,12 @@ enum Command {
     },
 }
 
-/// A voice's clip on its way back to be dropped where freeing is allowed.
+/// A clip on its way back to be dropped where freeing is allowed.
 struct Returned {
     id: u64,
     _clip: Clip,
 }
 
-/// Counters the callback keeps, readable from anywhere.
 #[derive(Default, Debug)]
 pub struct MixerStats {
     renders: AtomicU64,
@@ -237,20 +211,13 @@ pub struct MixerStats {
     refused: AtomicU64,
 }
 
-/// A copy of [`MixerStats`] at one moment.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct StatsSnapshot {
-    /// Callbacks (calls to [`Mixer::render`]) so far.
     pub renders: u64,
-    /// Frames rendered so far.
     pub frames: u64,
-    /// Microseconds the last callback took.
     pub last_render_us: f64,
-    /// The longest callback so far, µs.
     pub max_render_us: f64,
-    /// The mean callback, µs.
     pub mean_render_us: f64,
-    /// Voices sounding at the end of the last callback.
     pub active_voices: u32,
     /// Voices cut to make room for one of higher or equal priority.
     pub stolen: u64,
@@ -259,7 +226,6 @@ pub struct StatsSnapshot {
 }
 
 impl MixerStats {
-    /// The counters now.
     pub fn snapshot(&self) -> StatsSnapshot {
         let renders = self.renders.load(Ordering::Relaxed);
         let total = self.total_ns.load(Ordering::Relaxed);
@@ -280,8 +246,7 @@ impl MixerStats {
     }
 }
 
-/// Makes a mixer: the [`Controller`] for the game's thread, the [`Mixer`] for the audio
-/// callback (or a test pulling samples).
+/// The [`Controller`] for the game's thread, the [`Mixer`] for the audio callback.
 pub fn mixer(config: MixerConfig) -> (Controller, Mixer) {
     let max_voices = config.max_voices.max(1);
     let commands = config.command_capacity.max(16);
@@ -315,7 +280,7 @@ pub fn mixer(config: MixerConfig) -> (Controller, Mixer) {
     (controller, mixer)
 }
 
-/// The game's end of the mixer: every call queues a command and returns at once.
+/// Every call queues a command and returns at once.
 pub struct Controller {
     tx: SyncSender<Command>,
     back: Receiver<Returned>,
@@ -337,8 +302,7 @@ impl Controller {
         }
     }
 
-    /// Starts a voice. If the command queue is full the voice never starts
-    /// ([`Controller::is_playing`] is false at once).
+    /// If the command queue is full the voice never starts: not [`Controller::is_playing`].
     pub fn play(&mut self, clip: &Clip, params: VoiceParams) -> VoiceId {
         self.update();
         let id = self.next_id;
@@ -353,12 +317,12 @@ impl Controller {
         VoiceId(id)
     }
 
-    /// Fades a voice out over so many seconds (at least [`MIN_STOP_FADE`]) and ends it.
+    /// The fade is at least [`MIN_STOP_FADE`].
     pub fn stop(&mut self, voice: VoiceId, fade: f32) {
         self.send(Command::Stop { id: voice.0, fade });
     }
 
-    /// Moves a voice's gain to `gain` over `ramp` seconds.
+    /// `ramp` in seconds.
     pub fn set_gain(&mut self, voice: VoiceId, gain: f32, ramp: f32) {
         self.send(Command::Gain {
             id: voice.0,
@@ -367,17 +331,15 @@ impl Controller {
         });
     }
 
-    /// Sets a voice's playback rate.
     pub fn set_pitch(&mut self, voice: VoiceId, pitch: f32) {
         self.send(Command::Pitch { id: voice.0, pitch });
     }
 
-    /// Pans a voice that is not positional.
+    /// Only for a voice that is not positional.
     pub fn set_pan(&mut self, voice: VoiceId, pan: f32) {
         self.send(Command::Pan { id: voice.0, pan });
     }
 
-    /// Moves a positional voice.
     pub fn set_position(&mut self, voice: VoiceId, position: Vec3) {
         self.send(Command::Position {
             id: voice.0,
@@ -385,12 +347,10 @@ impl Controller {
         });
     }
 
-    /// Sets or clears a voice's own low-pass.
     pub fn set_lowpass(&mut self, voice: VoiceId, hz: Option<f32>) {
         self.send(Command::Lowpass { id: voice.0, hz });
     }
 
-    /// Makes a voice loop or play out.
     pub fn set_looping(&mut self, voice: VoiceId, looping: bool) {
         self.send(Command::Looping {
             id: voice.0,
@@ -398,46 +358,41 @@ impl Controller {
         });
     }
 
-    /// Moves a bus's volume to `gain` over `ramp` seconds.
     pub fn set_bus_volume(&mut self, bus: Bus, gain: f32, ramp: f32) {
         self.send(Command::BusVolume { bus, gain, ramp });
     }
 
-    /// Places the ears.
     pub fn set_listener(&mut self, listener: Listener) {
         self.send(Command::Listener(listener));
     }
 
-    /// A low-pass over every positional voice — the ears under water, or the world heard
-    /// through a wall; `None` is open.
+    /// Over every positional voice: the ears under water, or the world through a wall.
     pub fn set_listener_lowpass(&mut self, hz: Option<f32>) {
         self.send(Command::ListenerLowpass(hz));
     }
 
-    /// Fades out every voice of a bus (`None`: of every bus).
+    /// `None`: every bus.
     pub fn stop_bus(&mut self, bus: Option<Bus>, fade: f32) {
         self.send(Command::StopBus { bus, fade });
     }
 
-    /// Takes back the clips of voices that ended, dropping them here, and forgets those
-    /// voices. Called by [`Controller::play`]; call it once a frame as well.
+    /// Drops the clips of voices that ended. Called by [`Controller::play`]; call it each frame.
     pub fn update(&mut self) {
         while let Ok(returned) = self.back.try_recv() {
             self.live.remove(&returned.id);
         }
     }
 
-    /// Whether a voice was started and has not been seen to end (as of the last [`Controller::update`]).
+    /// As of the last [`Controller::update`].
     pub fn is_playing(&self, voice: VoiceId) -> bool {
         self.live.contains(&voice.0)
     }
 
-    /// Voices started and not yet seen to end.
     pub fn playing_count(&self) -> usize {
         self.live.len()
     }
 
-    /// The mixer's output rate: load clips at it.
+    /// Load clips at it.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
     }
@@ -447,7 +402,6 @@ impl Controller {
         self.dropped
     }
 
-    /// The callback's counters.
     pub fn stats(&self) -> StatsSnapshot {
         self.stats.snapshot()
     }
@@ -495,7 +449,7 @@ struct Voice {
     order: u64,
 }
 
-/// The audio callback's end: owns every voice. [`Mixer::render`] is all a backend calls.
+/// Owns every voice. [`Mixer::render`] is all a backend calls.
 pub struct Mixer {
     rx: Receiver<Command>,
     back: SyncSender<Returned>,
@@ -508,13 +462,11 @@ pub struct Mixer {
     block: Box<[f32]>,
     order: u64,
     stats: Arc<MixerStats>,
-    /// The master bus's limiter: the mix never leaves louder than its ceiling.
     limiter: Limiter,
 }
 
-/// A sample type a device takes.
 pub trait OutputSample: Copy {
-    /// From a float in -1 … 1 (already clamped).
+    /// From -1 … 1, already clamped.
     fn from_f32(value: f32) -> Self;
 }
 
@@ -551,13 +503,11 @@ fn approach(value: f32, target: f32, step: f32) -> f32 {
 }
 
 impl Mixer {
-    /// The output rate.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
     }
 
-    /// Renders at another rate from now on (a device opened anew at its own): the voices play
-    /// on, their clips stepped through at the new rate, the limiter's release kept in seconds.
+    /// For a device opened anew at its own rate: the voices play on.
     pub fn set_sample_rate(&mut self, rate: u32) {
         if rate != self.sample_rate && rate > 0 {
             self.sample_rate = rate;
@@ -565,19 +515,16 @@ impl Mixer {
         }
     }
 
-    /// Voices sounding now.
     pub fn active_voices(&self) -> usize {
         self.voices.iter().filter(|v| v.id != 0).count()
     }
 
-    /// Fills interleaved stereo frames.
+    /// Interleaved stereo.
     pub fn render(&mut self, out: &mut [f32]) {
         self.render_to(out, 2);
     }
 
-    /// Fills interleaved frames of any channel count and sample type: left and right go
-    /// to the first two channels (one channel gets their mean), the rest are silent. The
-    /// mix passes the master limiter on its way out ([`Limiter`]): it never clips.
+    /// Left and right to the first two channels (one gets their mean), the rest silent.
     pub fn render_to<T: OutputSample>(&mut self, out: &mut [T], channels: usize) {
         let started = Instant::now();
         let channels = channels.max(1);
@@ -697,8 +644,7 @@ impl Mixer {
         let slot = match self.voices.iter().position(|v| v.id == 0) {
             Some(free) => free,
             None => {
-                // The lowest priority, a voice already fading out before one still
-                // sounding, then the oldest.
+                // The lowest priority, one already fading out first, then the oldest.
                 let (victim, lowest) = self
                     .voices
                     .iter()
@@ -770,9 +716,7 @@ impl Mixer {
                 if self.pending.len() < self.pending.capacity() {
                     self.pending.push(returned);
                 } else {
-                    // Sized so this cannot happen (every clip held here came through a
-                    // command, and play() empties the way back first); if it did, leak
-                    // rather than free in the callback.
+                    // Sized so this cannot happen; if it did, leak rather than free in the callback.
                     let _ = std::mem::ManuallyDrop::new(returned);
                 }
             }
@@ -891,8 +835,7 @@ fn skip(frames: usize, pos: &mut f64, step: f64, looping: bool, n: usize) -> boo
     true
 }
 
-/// Adds a voice into interleaved stereo `out`, its gains ramping over it as `ramp` says,
-/// through a one-pole low-pass of coefficient `a`. False once it has played out.
+/// Adds a voice into stereo `out` through a one-pole low-pass `a`; false once played out.
 fn mix(
     src: &Source,
     pos: &mut f64,
@@ -913,7 +856,7 @@ fn mix(
     }
 }
 
-/// One step of the one-pole low-pass, or a straight copy when `F` (filtering) is off.
+/// A straight copy when `F` (filtering) is off.
 #[inline(always)]
 fn pole<const F: bool>(y: &mut f32, x: f32, a: f32) {
     if F {
@@ -943,9 +886,8 @@ impl Ramp {
     }
 }
 
-/// How one frame of a clip is read, filtered and added.
 trait Layout {
-    /// Reads frame `i` blended toward frame `j` by `t`, filters it and adds it to `frame`.
+    /// Frame `i` blended toward frame `j` by `t`, filtered, added to `frame`.
     #[expect(
         clippy::too_many_arguments,
         reason = "the mixer's per-sample step, inlined: no struct between"
@@ -1025,9 +967,7 @@ impl Layout for Downmix {
     }
 }
 
-/// The mixing loop for one layout: runs of frames whose next frame is inside the clip go
-/// through a loop with no end checks; only the frame on the clip's last sample (blending
-/// into the loop's start, or held) and the wrap take the slow path.
+/// Runs of frames before the clip's last sample skip end checks; that frame and the wrap do not.
 fn run<L: Layout, const F: bool>(
     src: &Source,
     pos: &mut f64,
@@ -1055,7 +995,6 @@ fn run<L: Layout, const F: bool>(
             }
         }
         if *pos < last {
-            // Frames before the position reaches the last sample.
             let run = if step > 0.0 {
                 (((last - *pos) / step).ceil() as usize).max(1)
             } else {
@@ -1217,7 +1156,7 @@ mod tests {
     fn a_positional_voice_pans_and_fades_with_distance() {
         let (mut ctl, mut mix) = setup(8);
         ctl.set_listener(Listener::default());
-        // Under the master limiter's ceiling throughout, so the levels read as they are.
+        // Under the limiter's ceiling throughout, so the levels read as they are.
         let id = ctl.play(
             &dc(48_000, 0.5),
             VoiceParams::on(Bus::Sfx).looping().at(Spatial::new(

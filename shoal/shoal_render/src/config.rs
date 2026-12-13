@@ -1,33 +1,21 @@
-//! What a renderer is made with and how its GPU is opened (ADR 0063): its caller's choice.
-//! Shoal reads no environment of its own; `from_env` reads the `SHOAL_*` variables for a caller
-//! that asks (a developer's build, the tools), as the renderer read them before.
+//! Shoal reads no environment of its own (ADR 0063); `from_env` reads `SHOAL_*` for a caller.
 
 use crate::{GpuOptions, LodSettings, MaterialExtension, Profile};
 
 /// A renderer's developer's switches. The defaults are the renderer as tuned.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RendererConfig {
-    /// How many runs a frame's passes are recorded in ([`Renderer::record_jobs`]).
-    ///
-    /// [`Renderer::record_jobs`]: crate::Renderer::record_jobs
     pub record_jobs: usize,
-    /// The batches drawn as multi-draws where the device can (`Renderer::set_multi_draw`).
     pub multi_draw: bool,
-    /// Meshes added go into the shared pool (`Renderer::set_pool_meshes`).
     pub pool_meshes: bool,
-    /// Meshes added get levels of detail (`Renderer::set_lod_levels`), their LOD0 reordered too
-    /// (`Renderer::set_lod_reorder`), and how levels are chosen (`Renderer::lod`).
     pub lod_levels: bool,
     pub lod_reorder: bool,
     pub lod: LodSettings,
-    /// What is printed of the frame's times; `gpu` wants a context opened with
-    /// [`GpuOptions::timestamps`].
+    /// `gpu` wants a context opened with [`GpuOptions::timestamps`].
     pub profile: Profile,
-    /// The share of the window's size across and down the scene is drawn at (1: the window's own;
-    /// [`Renderer::set_render_scale`](crate::Renderer::set_render_scale)).
+    /// Share of the window's size the scene is drawn at (1: the window's own).
     pub render_scale: f32,
-    /// The caller's extension of plated materials (ADR 0066): its WGSL in the lit passes, and
-    /// the size of the block a material carries for it. None by default.
+    /// ADR 0066: its WGSL in the lit passes, and the size of a material's block for it.
     pub material_extension: Option<MaterialExtension>,
 }
 
@@ -48,8 +36,7 @@ impl Default for RendererConfig {
 }
 
 impl RendererConfig {
-    /// What a renderer made with this config makes of a mesh's indices as it is added
-    /// ([`Renderer::lod_making`](crate::Renderer::lod_making)), known before there is one.
+    /// Known before there is a renderer.
     pub fn lod_making(&self) -> crate::LodMaking {
         crate::LodMaking {
             levels: self.lod_levels,
@@ -57,12 +44,10 @@ impl RendererConfig {
         }
     }
 
-    /// The defaults as the `SHOAL_*` variables `from_vars` reads change them.
     pub fn from_env() -> RendererConfig {
         Self::from_vars(|name| std::env::var(name).ok())
     }
 
-    /// [`RendererConfig::from_env`] over the variables `var` gives.
     pub fn from_vars(var: impl Fn(&str) -> Option<String>) -> RendererConfig {
         let d = RendererConfig::default();
         let is = |name: &str, value: &str| var(name).is_some_and(|v| v == value);
@@ -92,8 +77,6 @@ impl RendererConfig {
     }
 }
 
-/// How levels are chosen as `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS`, `SHOAL_LOD_CULL_TEXELS` and
-/// `SHOAL_LOD_EXACT_CASCADES` change the defaults.
 fn lod_from_vars(var: &impl Fn(&str) -> Option<String>) -> LodSettings {
     let number = |name: &str, or: f32| {
         var(name)
@@ -113,12 +96,10 @@ fn lod_from_vars(var: &impl Fn(&str) -> Option<String>) -> LodSettings {
 }
 
 impl GpuOptions {
-    /// The defaults as `SHOAL_FALLBACK_ADAPTER=1` and `SHOAL_PROFILE=gpu` change them.
     pub fn from_env() -> GpuOptions {
         Self::from_vars(|name| std::env::var(name).ok())
     }
 
-    /// [`GpuOptions::from_env`] over the variables `var` gives.
     pub fn from_vars(var: impl Fn(&str) -> Option<String>) -> GpuOptions {
         GpuOptions {
             fallback_adapter: var("SHOAL_FALLBACK_ADAPTER").is_some_and(|v| v != "0"),

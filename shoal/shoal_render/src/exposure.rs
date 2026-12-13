@@ -2,7 +2,6 @@
 
 use bytemuck::{Pod, Zeroable};
 
-/// How the camera sets its exposure.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Exposure {
     /// A fixed EV100 (sunny day ~15, overcast ~12, lit interior ~5-7).
@@ -16,18 +15,17 @@ pub enum Exposure {
         /// Adaptation rates (1/s) towards a brighter scene and towards a darker one.
         speed_up: f32,
         speed_down: f32,
-        /// The frame's highlights held, whatever its average asks; none by default.
+        /// Held whatever the average asks; none by default.
         highlights: Option<Highlights>,
     },
 }
 
-/// The meter's hold on a frame's highlights (ADR 0095): the luminance `share` of the frame
-/// lies under, counted as the meter counts it, is put no more than `stops` over middle grey,
-/// by stopping down at most `most` stops from what its average asks.
+/// ADR 0095: the luminance `share` of the frame lies under is put at most `stops` over grey.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Highlights {
     pub share: f32,
     pub stops: f32,
+    /// The most stops it stops down from what the average asks.
     pub most: f32,
 }
 
@@ -36,8 +34,7 @@ impl Default for Exposure {
         Exposure::Auto {
             min_ev: 2.0,
             max_ev: 16.0,
-            // The meter puts the average at ~0.1 of white; a stop up reads as daylight
-            // through AgX.
+            // The meter puts the average at ~0.1 of white; a stop up reads as daylight in AgX.
             compensation: 1.0,
             speed_up: 3.0,
             speed_down: 1.2,
@@ -63,13 +60,10 @@ struct MeterU {
 const MIN_LOG_LUM: f32 = -10.0;
 const LOG_RANGE: f32 = 30.0;
 
-/// How much more the middle of the frame counts in the meter than its corners (ADR 0037): a
-/// pixel in the middle counts 1 + this many times. What the eye looks at sets the exposure,
-/// not a bright sky at the frame's edge.
+/// A pixel in the middle counts 1 + this many times (ADR 0037): the eye, not the sky, sets it.
 pub const EXPOSURE_CENTRE_WEIGHT: f32 = 3.0;
 
-/// The histogram bin of a pre-exposure-free luminance, as `exposure.wgsl`'s `build` bins it:
-/// 0 for black, 1 to 255 over log2 luminance `MIN_LOG_LUM` .. `MIN_LOG_LUM + LOG_RANGE`.
+/// As `exposure.wgsl`'s `build`: 0 for black, 1 to 255 over the log2 luminance's range.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the shader's arithmetic, here for the tests")
@@ -82,8 +76,7 @@ pub fn bin_of(lum: f32) -> u32 {
     (t * 254.0 + 1.0).clamp(1.0, 255.0) as u32
 }
 
-/// The log2 luminance a share of a histogram's counted pixels lies under, as `exposure.wgsl`'s
-/// `under_share`: the place within the bin the share falls in, by how far into its count.
+/// The log2 luminance a share of the counted pixels lies under (`exposure.wgsl`'s `under_share`).
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the shader's arithmetic, here for the tests")
@@ -102,8 +95,7 @@ pub fn under_share(counts: &[f32; 256], share: f32) -> f32 {
     MIN_LOG_LUM + LOG_RANGE
 }
 
-/// The EV100 the meter aims at for an average log2 luminance and the log2 luminance its
-/// highlights lie under (`under_share`), before its limits: as `exposure.wgsl`'s `average`.
+/// Before the meter's limits, as `exposure.wgsl`'s `average`.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the shader's arithmetic, here for the tests")
@@ -117,8 +109,7 @@ pub fn aimed_ev(average: f32, compensation: f32, held: Option<(f32, Highlights)>
     }
 }
 
-/// How many times a pixel at `uv` (0 to 1 across the frame) counts in the meter, as
-/// `exposure.wgsl`'s `centre_weight`.
+/// `uv` 0 to 1 across the frame, as `exposure.wgsl`'s `centre_weight`.
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the shader's arithmetic, here for the tests")
@@ -141,7 +132,7 @@ pub(crate) struct ExposureGpu {
     size: (u32, u32),
     /// Adapt at once on the next metered frame (first frame, captures, cuts).
     pub snap: bool,
-    /// Meter nothing while set: the exposure held as it is, over the frames a still averages.
+    /// The exposure held as it is over the frames a still averages.
     pub hold: bool,
 }
 
@@ -369,9 +360,7 @@ mod tests {
         }
     }
 
-    /// A dark frame with a lamp-lit fifth: the average alone would put the lit fifth five stops
-    /// over grey, burnt out; held, it stands the stops asked over grey, and a frame whose
-    /// highlights are near its average is metered as before.
+    /// A dark frame with a lamp-lit fifth, which its average alone would burn out.
     #[test]
     fn the_highlights_are_held_whatever_the_average_asks() {
         let mut counts = [0.0f32; 256];
@@ -405,8 +394,7 @@ mod tests {
         );
     }
 
-    /// The luminance a share lies under rises smoothly with the share within a bin, and never
-    /// falls: the exposure does not step as a highlight grows.
+    /// The exposure does not step as a highlight grows.
     #[test]
     fn the_share_is_placed_within_its_bin() {
         let mut counts = [0.0f32; 256];

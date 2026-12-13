@@ -1,13 +1,4 @@
-//! The wire between processes (the Unity port's `WebSocketTransport`): a server listening for
-//! clients, or a client whose one peer is the server. Each packet is one binary message.
-//! Reliable and ordered (TCP): a lost segment holds up what follows it, never a desync.
-
-// Each connection is worked by two threads of its own, one reading and one writing, and nothing
-// they hear reaches the owner until `poll`, which it calls every frame: what has opened, come
-// and closed since is taken in then, in the order it happened.
-
-// Parts from the C#: tungstenite frames the messages (two contexts, one a direction, the
-// reading one's replies handed to the writer), and a client speaks TLS through rustls.
+//! Unity's `WebSocketTransport`: a packet a binary message; TCP, so a loss stalls, never desyncs.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -31,11 +22,9 @@ use crate::{Packet, Transport};
 /// Who the server is to a client.
 pub const SERVER_PEER: i32 = 1;
 
-/// A client's buffers when none are given: the engine's defaults, which the Godot game keeps.
+/// The Godot engine's default, which the game keeps.
 pub const DEFAULT_BUFFER_BYTES: usize = 65535;
-/// A client's queue of packets out when none is given.
 pub const DEFAULT_QUEUED_PACKETS: usize = 4096;
-/// A client's handshake timeout when none is given.
 pub const DEFAULT_HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// The longest HTTP head a handshake may send (a client's request, a server's answer).
@@ -46,26 +35,19 @@ pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
 
 const ACCEPT_GUID: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 
-/// How often a listener looks for a new connection, and for being shut.
 const ACCEPT_NAP: Duration = Duration::from_millis(5);
 
-/// How much a connection reads off its socket at once.
 const READ_CHUNK: usize = 16 * 1024;
 
-/// An end's buffers and handshake: what a peer may leave unread, what may wait to go out.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Limits {
-    /// Bytes heard and not yet handed out past which a peer is read no further; a message
-    /// larger than this ends its connection.
+    /// Unread bytes past which a peer is read no further; a larger message ends its connection.
     pub inbound_bytes: usize,
-    /// Bytes a peer's way out may hold: a packet that would put more there is not sent.
+    /// A packet that would put more in a peer's way out is not sent.
     pub outbound_bytes: usize,
-    /// Packets a peer's way out may hold.
     pub queued_packets: usize,
-    /// How long a connection has to finish its handshake.
     pub handshake_timeout: Duration,
-    /// Connections a server holds at once, those still shaking hands among them: one more is
-    /// closed as it is accepted, no thread started for it. A client's is never reached.
+    /// Those still shaking hands count; one more is closed as accepted, no thread started.
     pub max_connections: usize,
 }
 
@@ -82,8 +64,7 @@ impl Default for Limits {
 }
 
 impl Limits {
-    /// A server's, from its rules (the C# `Listen`): a second's packets at most unread, and a
-    /// way out of twice the outbound backlog, as many packets as that holds of the smallest.
+    /// As the C# `Listen`: a second's packets unread at most, a way out of twice the backlog.
     pub fn server(
         packet_bytes: usize,
         packets_per_second: usize,
@@ -103,14 +84,10 @@ impl Limits {
     }
 }
 
-/// Why a listen or a dial could not start.
 #[derive(Debug)]
 pub enum WireError {
-    /// A bind address that is none.
     NotAnAddress(String),
-    /// A URL that is not `ws://` or `wss://`.
     NotAWebSocketUrl(String),
-    /// The port could not be had, or a thread not started.
     Io(io::Error),
 }
 
@@ -139,21 +116,20 @@ impl From<io::Error> for WireError {
     }
 }
 
-/// What a connection's threads heard, waiting for the next `poll`.
+/// Nothing the connections' threads hear reaches the owner before its `poll`.
 enum Heard {
     Opened(Arc<Link>),
     Came(Arc<Link>, Vec<u8>),
     Closed(Arc<Link>),
-    /// A client's connection that could not be made: the server closed, never opened.
+    /// A client's dial that failed: the server closed, never opened.
     Failed {
         epoch: u32,
     },
 }
 
-/// What a connection's writer is asked to do, in the order asked.
 enum Out {
     Packet(Vec<u8>),
-    /// Bytes the reading side answers with (a pong, a close's answer), already framed.
+    /// The reading side's replies (a pong, a close's answer), already framed.
     Raw(Vec<u8>),
     /// A TLS session that has something of its own to send.
     Flush,
@@ -165,31 +141,28 @@ enum Out {
 }
 
 struct Flow {
-    /// Bytes heard from the peer and not yet handed out by `receive`.
+    /// Bytes not yet handed out by `receive`.
     unread: usize,
-    /// Set once the connection is let go, so it is told closed once.
+    /// So it is told closed once.
     gone: bool,
 }
 
-/// One connection: its socket, its way out and what of its way in is unread.
 struct Link {
     peer: i32,
-    /// The listen or dial it came of: one from before the last `shut` is let go.
+    /// One from before the last `shut` is let go.
     epoch: u32,
     serial: u64,
     socket: TcpStream,
     out: Sender<Out>,
-    /// Bytes and packets queued to go out and not yet gone.
     held: AtomicUsize,
     queued: AtomicUsize,
-    /// Set once the owner has asked to close.
     closing: AtomicBool,
     flow: Mutex<Flow>,
     stir: Condvar,
 }
 
 impl Link {
-    /// So many bytes of the way in handed out: it may be read again.
+    /// So many bytes handed out: it may be read again.
     fn read(&self, bytes: usize) {
         let mut flow = lock(&self.flow);
         flow.unread = flow.unread.saturating_sub(bytes);
@@ -205,7 +178,6 @@ impl Link {
         !flow.gone
     }
 
-    /// Waits at most so long for the connection to be let go.
     fn await_gone(&self, most: Duration) {
         let flow = lock(&self.flow);
         let _ = self
@@ -214,7 +186,7 @@ impl Link {
             .map_err(|e| e.into_inner());
     }
 
-    /// Asks the connection to close once what it has to send is gone.
+    /// Closes once what it has to send is gone.
     fn hang(&self) {
         if !self.closing.swap(true, Ordering::AcqRel) {
             let _ = self.out.send(Out::Hang);
@@ -222,18 +194,17 @@ impl Link {
     }
 }
 
-/// What the owner and the connections' threads share.
 struct Shared {
     heard: Sender<Heard>,
     links: Mutex<BTreeMap<u64, Arc<Link>>>,
     next_peer: AtomicI32,
     next_serial: AtomicU64,
-    /// The connections a listener accepted whose threads have not ended: `max_connections`'.
+    /// Accepted connections whose threads have not ended, held to `max_connections`.
     open: AtomicUsize,
 }
 
 impl Shared {
-    /// A connection done with, by either end or by a fault: told closed once, its socket shut.
+    /// By either end or a fault: told closed once, its socket shut.
     fn gone(&self, link: &Arc<Link>) {
         {
             let mut flow = lock(&link.flow);
@@ -255,18 +226,18 @@ struct Listening {
     thread: JoinHandle<()>,
 }
 
-/// A WebSocket end: `listen` for a server, `dial` for a client, `poll` every frame.
+/// `listen` for a server, `dial` for a client, `poll` every frame.
 pub struct WebSocketTransport {
     shared: Arc<Shared>,
     heard: Receiver<Heard>,
-    /// The peers whose connection is open, as the owner knows it.
+    /// As the owner knows it.
     live: BTreeMap<i32, Arc<Link>>,
     opened: Vec<i32>,
     closed: Vec<i32>,
     inbox: Vec<Packet>,
     inbox_links: Vec<Arc<Link>>,
     listening: Option<Listening>,
-    /// Counts the shuts: a connection still being made when one came is let go.
+    /// Counts the shuts: a connection still being made at one is let go.
     epoch: u32,
     limits: Limits,
     port: u16,
@@ -279,7 +250,6 @@ impl Default for WebSocketTransport {
 }
 
 impl WebSocketTransport {
-    /// An end that neither listens nor has dialled yet.
     pub fn new() -> WebSocketTransport {
         let (heard, hear) = mpsc::channel();
         WebSocketTransport {
@@ -303,18 +273,17 @@ impl WebSocketTransport {
         }
     }
 
-    /// The port a server listens on: the one the system gave when it was asked for port 0.
+    /// The one the system gave when asked for port 0.
     pub fn port(&self) -> u16 {
         self.port
     }
 
-    /// Packets taken in by `poll` and not yet handed out by `receive`.
+    /// Taken in by `poll`, not yet handed out by `receive`.
     pub fn pending(&self) -> usize {
         self.inbox.len()
     }
 
-    /// Listens on a bind address and port ("" or "*" for every address, port 0 for one the
-    /// system picks) for clients, each numbered from 2 in the order they connect.
+    /// "" or "*" binds every address; clients are numbered from 2 in the order they connect.
     pub fn listen(
         &mut self,
         port: u16,
@@ -344,8 +313,7 @@ impl WebSocketTransport {
         Ok(())
     }
 
-    /// Connects to the server at a `ws://` or `wss://` URL within the handshake timeout. A
-    /// connection that cannot be made is told at a later `poll` as the server closed.
+    /// A connection that cannot be made is told at a later `poll` as the server closed.
     pub fn dial(&mut self, url: &str, limits: Limits) -> Result<(), WireError> {
         let address =
             WsUrl::parse(url).ok_or_else(|| WireError::NotAWebSocketUrl(url.to_owned()))?;
@@ -358,8 +326,7 @@ impl WebSocketTransport {
         Ok(())
     }
 
-    /// Takes in what has opened, come and closed since the last `poll`, in the order it
-    /// happened: what `opened`, `closed` and `receive` answer from until the next.
+    /// Takes in what opened, came and closed since, in order: what `opened` and the rest answer.
     pub fn poll(&mut self) {
         while let Ok(heard) = self.heard.try_recv() {
             match heard {
@@ -394,7 +361,7 @@ impl WebSocketTransport {
         }
     }
 
-    /// Stops listening, or hangs up, and lets every connection go; each open one is told closed.
+    /// Each open connection is told closed.
     pub fn shut(&mut self) {
         self.epoch = self.epoch.wrapping_add(1);
         self.stop_listening();
@@ -405,7 +372,6 @@ impl WebSocketTransport {
         self.live.clear();
     }
 
-    /// Lets the port go, once the listener's thread has seen it should.
     fn stop_listening(&mut self) {
         if let Some(listening) = self.listening.take() {
             listening.stop.store(true, Ordering::Release);
@@ -413,8 +379,7 @@ impl WebSocketTransport {
         }
     }
 
-    /// Whether a connection is the open one of its peer (a client's peer is always the
-    /// server's number, a connection from before a shut too).
+    /// By the link, not the number: a client's peer is always the server's, before a shut too.
     fn is_live(&self, link: &Arc<Link>) -> bool {
         self.live
             .get(&link.peer)
@@ -433,8 +398,7 @@ impl Transport for WebSocketTransport {
         let Some(link) = self.live.get(&peer) else {
             return;
         };
-        // Past the peer's own way out the packet is not sent: the server has dropped a client
-        // that stopped reading by then.
+        // Not sent past the way out: the server has dropped a client that stopped reading by then.
         if link.held.load(Ordering::Acquire) + bytes.len() > self.limits.outbound_bytes
             || link.queued.load(Ordering::Acquire) >= self.limits.queued_packets
         {
@@ -475,8 +439,7 @@ impl Transport for WebSocketTransport {
     }
 }
 
-/// The `Sec-WebSocket-Key` of a request that asks to become a WebSocket of version 13 (a GET,
-/// its Upgrade websocket and its Connection naming upgrade), or none.
+/// Only for a GET asking to upgrade to a WebSocket of version 13.
 pub fn key_of(request: &str) -> Option<String> {
     let mut lines = request.split("\r\n");
     if !lines.next()?.starts_with("GET ") {
@@ -505,7 +468,7 @@ pub fn key_of(request: &str) -> Option<String> {
     (upgrade && connection && version).then_some(key)
 }
 
-/// The `Sec-WebSocket-Accept` a server answers a key with (RFC 6455, 4.2.2).
+/// RFC 6455, 4.2.2.
 pub fn accept_of(key: &str) -> String {
     let mut sha = sha1_smol::Sha1::from(key);
     sha.update(ACCEPT_GUID.as_bytes());
@@ -538,7 +501,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// What is left of a deadline, or a timeout once it has passed.
+/// A timeout error once the deadline has passed.
 fn left(deadline: Instant) -> io::Result<Duration> {
     let left = deadline.saturating_duration_since(Instant::now());
     if left.is_zero() {
@@ -551,8 +514,7 @@ fn left(deadline: Instant) -> io::Result<Duration> {
     }
 }
 
-/// A handshake's head, up to its blank line, read a byte at a time so that nothing after it is
-/// taken; none when it is longer than `REQUEST_BYTES` or the stream ends first.
+/// A byte at a time so nothing after the blank line is taken; none past `REQUEST_BYTES`.
 fn read_head(
     deadline: Instant,
     mut read: impl FnMut(&mut [u8], Duration) -> io::Result<usize>,
@@ -596,7 +558,7 @@ fn accept_all(
     }
 }
 
-/// One of a listener's open connections, counted until its thread ends (or never starts).
+/// Counted until its thread ends, or never starts.
 struct Counted(Arc<Shared>);
 
 impl Counted {
@@ -612,8 +574,7 @@ impl Drop for Counted {
     }
 }
 
-/// Takes a client through its handshake within the timeout, then keeps its connection; one
-/// that does not finish it in time, or asks for anything but a WebSocket, is let go unopened.
+/// One late with its handshake, or asking for anything but a WebSocket, is let go unopened.
 fn serve(mut socket: TcpStream, shared: &Arc<Shared>, epoch: u32, limits: Limits) {
     let deadline = Instant::now() + limits.handshake_timeout;
     if shake_client(&mut socket, deadline).is_err() || socket.set_read_timeout(None).is_err() {
@@ -648,16 +609,15 @@ fn shake_client(socket: &mut TcpStream, deadline: Instant) -> io::Result<()> {
     socket.set_write_timeout(None)
 }
 
-/// A `ws://` or `wss://` URL, taken apart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct WsUrl {
     secure: bool,
     /// Without an IPv6 address's brackets.
     host: String,
     port: u16,
-    /// Its path and query, `/` at least.
+    /// With the query; `/` at least.
     path: String,
-    /// The host and port as written, for the `Host` header.
+    /// As written, for the `Host` header.
     authority: String,
 }
 
@@ -725,7 +685,6 @@ fn connect(url: &WsUrl, shared: &Arc<Shared>, epoch: u32, limits: Limits) {
     }
 }
 
-/// A client's connection made, through TLS and the WebSocket handshake, within the timeout.
 fn open(url: &WsUrl, timeout: Duration) -> io::Result<(TcpStream, Option<ClientConnection>)> {
     let deadline = Instant::now() + timeout;
     let mut socket = None;
@@ -791,7 +750,6 @@ fn timeouts(socket: &TcpStream, deadline: Instant) -> io::Result<()> {
     socket.set_write_timeout(Some(left(deadline)?))
 }
 
-/// Whether a server's answer takes the request whose key it was.
 fn accepts(answer: &str, key: &str) -> bool {
     let mut lines = answer.split("\r\n");
     let status = lines.next().unwrap_or_default();
@@ -834,8 +792,7 @@ fn tls_config() -> io::Result<Arc<ClientConfig>> {
         .map_err(io::Error::other)
 }
 
-/// A connection made: told opened, then written to by a thread of its own and read from by
-/// this one until it closes.
+/// Told opened, then written by a thread of its own and read by this one until it closes.
 fn keep(
     shared: &Arc<Shared>,
     peer: i32,
@@ -935,7 +892,7 @@ fn hear_all(
     shared.gone(link);
 }
 
-/// The reading side done: what is queued goes out (a close with it), then the link is let go.
+/// What is queued goes out (a close with it), then the link is let go.
 fn finish(link: &Arc<Link>, shared: &Shared, code: Option<CloseCode>) {
     let _ = link.out.send(Out::Finish(code));
     link.await_gone(CLOSE_TIMEOUT);
@@ -954,7 +911,7 @@ fn send_all(
         .write_buffer_size(0);
     let mut context = WebSocketContext::new(role, Some(config));
     let mut side = WriteSide(writer);
-    // Set once the close has gone from this end: the other end's answer is waited for so long.
+    // Set once the close has gone from this end: how long the answer is waited for.
     let mut deadline: Option<Instant> = None;
     loop {
         let next = match deadline {
@@ -987,8 +944,7 @@ fn send_all(
             Out::Flush => side.0.flush().is_ok(),
             Out::Hang => {
                 if deadline.is_none() {
-                    // What was sent has gone, and the close goes after it; letting the socket go
-                    // before the answer could reset it under what the other end has not read.
+                    // Letting the socket go before the answer could reset it under the unread.
                     let _ = context.close(&mut side, Some(close_frame(CloseCode::Normal)));
                     deadline = Some(Instant::now() + CLOSE_TIMEOUT);
                 }
@@ -1017,7 +973,7 @@ fn close_frame(code: CloseCode) -> CloseFrame {
     }
 }
 
-/// The reading context's stream: its replies are handed to the writer, framed.
+/// Its replies are handed to the writer, framed (tungstenite: a context a direction).
 struct ReadSide {
     reader: Box<dyn Read + Send>,
     replies: Sender<Out>,
@@ -1042,7 +998,6 @@ impl Write for ReadSide {
     }
 }
 
-/// The writing context's stream: it never reads.
 struct WriteSide(Box<dyn Write + Send>);
 
 impl Read for WriteSide {
@@ -1061,8 +1016,7 @@ impl Write for WriteSide {
     }
 }
 
-/// A TLS session's way in: the socket is read without the session held, so the writer is
-/// never kept waiting on what the other end has not sent.
+/// The socket is read without the session held, so the writer never waits on the other end.
 struct TlsRead {
     socket: TcpStream,
     session: Arc<Mutex<ClientConnection>>,
@@ -1103,14 +1057,13 @@ impl Read for TlsRead {
     }
 }
 
-/// A TLS session's way out: written by the writer's thread alone.
+/// Written by the writer's thread alone.
 struct TlsWrite {
     socket: TcpStream,
     session: Arc<Mutex<ClientConnection>>,
 }
 
 impl TlsWrite {
-    /// What the session has to send, taken out of it.
     fn sealed(session: &mut ClientConnection) -> io::Result<Vec<u8>> {
         let mut sealed = Vec::new();
         while session.wants_write() {

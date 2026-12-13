@@ -3,12 +3,11 @@
 use crate::Renderer;
 
 impl Renderer {
-    /// The format of what `render`/`capture` draw into (an sRGB format: write linear values).
+    /// An sRGB format: write linear values.
     pub fn output_format(&self) -> wgpu::TextureFormat {
         self.output_format
     }
 
-    /// Let `overlay` record its passes over `view` into a command buffer of its own.
     pub(crate) fn overlay_commands(
         &self,
         view: &wgpu::TextureView,
@@ -34,8 +33,7 @@ impl Renderer {
     }
 }
 
-/// What an overlay callback draws with: the output view after tonemapping, in
-/// [`crate::Renderer::output_format`], and an encoder submitted right after the frame's.
+/// Its encoder is submitted right after the frame's.
 pub struct OverlayTarget<'a> {
     pub device: &'a wgpu::Device,
     pub queue: &'a wgpu::Queue,

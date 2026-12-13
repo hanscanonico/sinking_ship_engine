@@ -1,6 +1,4 @@
-//! The sea's waves summed on the GPU each frame (ADR 0033): the CPU's spectrum uploaded once,
-//! turned on to the sea's clock, inverse-FFT'd along rows and columns (`ocean_sim.wgsl`) into
-//! two texture arrays, a layer a cascade, and their mips (`ocean_mips.wgsl`).
+//! The sea's waves inverse-FFT'd on the GPU each frame, a texture layer a cascade (ADR 0033).
 
 use std::sync::{Arc, Mutex};
 
@@ -8,7 +6,7 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::ocean_spectrum::{self as spec, Spectrum, CASCADES, PATCHES, SIZE};
 
-/// Mip levels of the cascades' textures: 256 texels a side down to 1.
+/// 256 texels a side down to 1.
 pub(crate) const MIPS: u32 = 9;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
@@ -20,8 +18,6 @@ struct SimU {
     patches: [f32; 4],
 }
 
-/// How the frame's sum is made, besides its spectrum: the choppiness, and when the surface
-/// foams and how long its foam lasts.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Strengths {
     pub choppiness: f32,
@@ -33,8 +29,6 @@ pub(crate) struct Strengths {
     pub foam_fade: f32,
 }
 
-/// What is kept between frames on the CPU: the spectrum uploaded, how the next sum is made, and
-/// the sea's time of the last one.
 #[derive(Default)]
 struct Kept {
     spectrum: Option<Arc<Spectrum>>,
@@ -60,8 +54,7 @@ pub(crate) struct OceanSim {
     kept: Mutex<Kept>,
 }
 
-/// How much of the foam left behind stays after `dt` seconds of the sea's clock: all of it
-/// when the clock stands (a shot drawn again is the same), none when it went back or never ran.
+/// All while the clock stands (a shot drawn again is the same); none if it went back or never ran.
 pub(crate) fn foam_stays(dt: Option<f32>, fade: f32) -> f32 {
     match dt {
         Some(d) if d >= 0.0 => (-d / fade.max(1e-3)).exp(),
@@ -275,7 +268,7 @@ impl OceanSim {
         }
     }
 
-    /// Takes the sea to draw: its spectrum is uploaded when it is not the one already there.
+    /// The spectrum is uploaded only when it is not the one already there.
     pub fn prepare(&self, queue: &wgpu::Queue, spectrum: Arc<Spectrum>, strengths: Strengths) {
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         kept.strengths = Some(strengths);
@@ -299,8 +292,7 @@ impl OceanSim {
         kept.spectrum = Some(spectrum);
     }
 
-    /// Records the sea's sum at `time` of its clock into `enc`, once a frame, before the sea
-    /// is drawn. Nothing before the first `prepare`.
+    /// Nothing before the first `prepare`.
     pub fn simulate(
         &self,
         queue: &wgpu::Queue,
@@ -379,7 +371,6 @@ mod tests {
             ty.inner.size(module.to_ctx()) as usize,
             std::mem::size_of::<SimU>()
         );
-        // The shader's size and the CPU's agree.
         assert!(src.contains(&format!("const SIZE: u32 = {}u;", SIZE)));
         assert!(src.contains(&format!(
             "const LOG_SIZE: u32 = {}u;",

@@ -1,6 +1,4 @@
-//! Skinned figures: a skeleton, its animation clips, and the meshes it moves. [`load_figure`]
-//! parses the glTF (about a second a figure); [`load_figure_cached`] reads the baked cache,
-//! its textures already mip-mapped and block-compressed.
+//! Skinned figures; [`load_figure`] takes about a second each, [`load_figure_cached`] far less.
 
 use std::path::Path;
 
@@ -11,7 +9,6 @@ use shoal_mesh::{SkinnedVertex, Vertex};
 pub use crate::gpu::GpuFigure;
 use crate::{AssetError, Image, ModelMaterial};
 
-/// A local transform as glTF animates it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Trs {
     pub t: Vec3,
@@ -33,7 +30,7 @@ impl Trs {
     pub fn matrix(&self) -> Mat4 {
         Mat4::from_scale_rotation_translation(self.s, self.r, self.t)
     }
-    /// Blend towards `o` by `k` (0 = self).
+    /// `k` 0 is self.
     pub fn lerp(&self, o: &Trs, k: f32) -> Trs {
         Trs {
             t: self.t.lerp(o.t, k),
@@ -43,7 +40,7 @@ impl Trs {
     }
 }
 
-/// Every node of the figure's file (joints and their non-joint ancestors), parents first.
+/// Every node of the file (joints and their non-joint ancestors), parents first.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Skeleton {
     pub names: Vec<String>,
@@ -77,31 +74,27 @@ pub struct Clip {
     pub tracks: Vec<Track>,
 }
 
-/// A morph target (a Blender shape key) of one part: how far it moves each vertex it moves,
-/// at weight 1. Sparse: vertices it leaves alone are not listed.
+/// A Blender shape key's deltas at weight 1; sparse: vertices it leaves alone are not listed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MorphTarget {
     /// From the mesh's `extras.targetNames` (the faces of `FigureLook.Faces`: "JawWide", ...).
     pub name: String,
-    /// The mesh's default weight for it (`mesh.weights`; 0 for every figure so far).
+    /// `mesh.weights`; 0 for every figure so far.
     pub default_weight: f32,
-    /// Indices into the part's vertices, ascending.
+    /// Ascending.
     pub vertices: Vec<u32>,
-    /// Position deltas, parallel to `vertices`.
     pub positions: Vec<[f32; 3]>,
-    /// Normal deltas, parallel to `vertices`; empty when the target has none.
+    /// Empty when the target has none.
     pub normals: Vec<[f32; 3]>,
 }
 
-/// One skinned mesh of a figure, by the name of the node that holds it.
 #[derive(Clone, Debug)]
 pub struct FigurePart {
     pub name: String,
     pub vertices: Vec<SkinnedVertex>,
     pub indices: Vec<u32>,
     pub material: Option<usize>,
-    /// The part's face shapes, in the mesh's target order; empty for most parts (the body and
-    /// the moustache carry the nine faces).
+    /// In the mesh's target order; only the body and the moustache carry the nine faces.
     pub morphs: Vec<MorphTarget>,
 }
 
@@ -110,8 +103,7 @@ pub struct Figure {
     pub skeleton: Skeleton,
     pub clips: Vec<Clip>,
     pub parts: Vec<FigurePart>,
-    /// From [`load_figure`], the texture indices point into `images`. From the cache, `images`
-    /// is empty and they point into the baked texture list ([`crate::bake::BakedFigure::textures`]).
+    /// Indices into `images`, or from the cache into [`crate::bake::BakedFigure::textures`].
     pub materials: Vec<ModelMaterial>,
     pub images: Vec<Image>,
 }
@@ -149,7 +141,7 @@ impl Track {
 }
 
 impl Clip {
-    /// Write the clip's pose at `t` seconds (looped when `looped`) into `pose`, over the rest pose.
+    /// `t` in seconds; writes over the rest pose in `pose`.
     pub fn sample(&self, t: f32, looped: bool, pose: &mut [Trs]) {
         let t = if looped && self.duration > 0.0 {
             t.rem_euclid(self.duration)
@@ -173,7 +165,7 @@ impl Skeleton {
         self.rest.clone()
     }
 
-    /// Joint matrices (global * inverse bind) in skin order, from a pose of every node.
+    /// Global * inverse bind, in skin order, from a pose of every node.
     pub fn palette(&self, pose: &[Trs], out: &mut Vec<Mat4>) {
         let mut global = vec![Mat4::IDENTITY; pose.len()];
         for i in 0..pose.len() {
@@ -192,7 +184,6 @@ impl Skeleton {
         );
     }
 
-    /// The global transform of node `name` in a pose (e.g. a hand, to hold something).
     pub fn global_of(&self, pose: &[Trs], name: &str) -> Option<Mat4> {
         let idx = self.names.iter().position(|n| n == name)?;
         let mut m = pose[idx].matrix();
@@ -210,7 +201,7 @@ impl Figure {
         self.clips.iter().find(|c| c.name == name)
     }
 
-    /// The distinct morph target names over every part, in first-seen order.
+    /// Distinct, over every part, in first-seen order.
     pub fn morph_names(&self) -> Vec<&str> {
         let mut v: Vec<&str> = Vec::new();
         for m in self.parts.iter().flat_map(|p| &p.morphs) {
@@ -222,8 +213,7 @@ impl Figure {
     }
 }
 
-/// Load a skinned figure: its first skin, every node it needs, all animations and every mesh
-/// bound to that skin.
+/// Its first skin only, and the meshes bound to it.
 pub fn load_figure(path: impl AsRef<Path>) -> Result<Figure, AssetError> {
     let (doc, buffers, images) = gltf::import(path.as_ref())?;
     let (materials, images) = crate::materials_and_images(&doc, &images)?;
@@ -237,8 +227,7 @@ pub fn load_figure(path: impl AsRef<Path>) -> Result<Figure, AssetError> {
     })
 }
 
-/// Load a figure from the baked cache under `cache_dir`, baking it first (default options)
-/// when it is missing or stale: the figure and its GPU-ready textures.
+/// Baked first (default options) when missing or stale.
 pub fn load_figure_cached(
     path: impl AsRef<Path>,
     cache_dir: &Path,
@@ -251,8 +240,7 @@ pub fn load_figure_cached(
     .map(|(lib, _)| lib)
 }
 
-/// The skeleton, clips and skinned parts of a parsed glTF (its first skin): what
-/// [`load_figure`] reads and what the baker writes.
+/// Shared by [`load_figure`] and the baker.
 pub(crate) fn read_figure(
     doc: &gltf::Document,
     buffers: &[gltf::buffer::Data],
@@ -437,7 +425,7 @@ pub(crate) fn read_figure(
     Ok((skeleton, clips, parts))
 }
 
-/// A primitive's morph targets, sparse: a vertex is kept when any bit of its deltas is set.
+/// Sparse: a vertex is kept when any bit of its deltas is set.
 fn read_morphs<'a, 's, F>(
     mesh: &gltf::Mesh,
     reader: &gltf::mesh::Reader<'a, 's, F>,

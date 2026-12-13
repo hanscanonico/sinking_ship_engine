@@ -1,12 +1,8 @@
-//! The mesh types (plain data in `shoal_mesh`, re-exported here) and the vertex buffer layouts
-//! the pipelines bind them with.
-
 pub use shoal_mesh::{AttrFormat, MaterialFactors, MeshData, SkinnedVertex, Vertex, VertexAttr};
 
 use crate::MaterialDesc;
 
-/// A vertex type's buffer layout as the pipelines bind it; held to the type's `ATTRIBUTES`,
-/// which the asset cache's layout hash is made from.
+/// Held to the type's `ATTRIBUTES`, which the asset cache's layout hash is made from.
 pub trait VertexLayout {
     const LAYOUT: wgpu::VertexBufferLayout<'static>;
 }
@@ -32,7 +28,6 @@ impl VertexLayout for SkinnedVertex {
     };
 }
 
-/// A glTF material's factors, untextured, as everything else defaults.
 impl From<MaterialFactors> for MaterialDesc {
     fn from(f: MaterialFactors) -> Self {
         MaterialDesc {

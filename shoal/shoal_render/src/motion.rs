@@ -1,6 +1,4 @@
-//! What the depth prepass works each pixel's motion from (ADR 0037, `shaders/motion.wgsl`):
-//! this and last frame's unjittered view-projections and each instance's last model, matched by
-//! batch order when the list hashes the same as last frame's, else nothing moves for a frame.
+//! Motion vectors' inputs (ADR 0037): last models match by batch order only for the same list.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
@@ -14,20 +12,18 @@ struct MotionU {
 
 pub(crate) struct MotionGpu {
     pub uniform: wgpu::Buffer,
-    /// Each instance's model last frame, by instance index (the instance buffer's capacity).
+    /// By instance index, as many as the instance buffer holds.
     pub prev_models: wgpu::Buffer,
     capacity: u64,
-    /// The blue noise tile the shadows turn their discs by (noise.rs).
+    /// The shadows turn their discs by it.
     pub noise_view: wgpu::TextureView,
-    /// Last frame's unjittered view-projection, once a frame is drawn.
+    /// Unjittered.
     prev_view_proj: Option<Mat4>,
-    /// Last frame's list: the hash of its meshes and materials and how many items it held, once
-    /// a frame is drawn. Its models are kept by the renderer, by place in the batch order.
+    /// Last frame's list hash and length; its models the renderer keeps.
     items: Option<(u64, usize)>,
 }
 
-/// The model the item at place `i` of the batch order had last frame: last frame's at the same
-/// place where the lists are the same (`same`), else its own.
+/// Last frame's at the same place where the lists are the same, else its own.
 pub(crate) fn prev_model(
     same: bool,
     last: &[[[f32; 4]; 4]],
@@ -68,7 +64,7 @@ impl MotionGpu {
         })
     }
 
-    /// Grown with the instance buffer (the frame's bind group is made again after).
+    /// The frame's bind group must be made again after.
     pub fn grow(&mut self, device: &wgpu::Device, capacity: u64) {
         if capacity > self.capacity {
             self.capacity = capacity;
@@ -76,8 +72,7 @@ impl MotionGpu {
         }
     }
 
-    /// A frame's view-projection, unjittered: written with last frame's (its own on the first
-    /// frame, or after `forget`), which is returned, and kept as the next frame's last.
+    /// Unjittered; returns last frame's (its own on the first frame, or after `forget`).
     pub fn write_camera(&mut self, queue: &wgpu::Queue, view_proj: Mat4) -> Mat4 {
         let prev = self.prev_view_proj.unwrap_or(view_proj);
         let u = MotionU {
@@ -95,18 +90,14 @@ impl MotionGpu {
         self.items = None;
     }
 
-    /// Whether this frame's list (`hash` of its meshes and materials, `len` items) is last
-    /// frame's.
     pub fn same_items(&self, hash: u64, len: usize) -> bool {
         self.items == Some((hash, len))
     }
 
-    /// This frame's list kept as the next frame's last.
     pub fn keep_items(&mut self, hash: u64, len: usize) {
         self.items = Some((hash, len));
     }
 
-    /// Last frame's models of the instances `first..`, written where the instances are.
     pub fn write_models(&self, queue: &wgpu::Queue, first: usize, models: &[[[f32; 4]; 4]]) {
         if !models.is_empty() {
             queue.write_buffer(

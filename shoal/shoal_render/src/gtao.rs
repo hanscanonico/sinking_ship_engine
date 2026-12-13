@@ -1,22 +1,20 @@
-//! Ground-truth ambient occlusion with bent normals (Jimenez et al. 2016, after XeGTAO; ADR
-//! 0036), at half size then two edge-aware blurs. The lit pass applies it with Jimenez's
-//! multi-bounce fit, and its bent cone against the specular lobe (`indirect.wgsl`).
+//! GTAO with bent normals (Jimenez et al. 2016, after XeGTAO; ADR 0036), at half size.
 
 use crate::screen::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
 
-/// The radius the hemisphere is searched over, metres.
+/// Metres.
 pub const AO_RADIUS: f32 = 0.6;
 /// The outer share of the radius over which an occluder's weight fades to none.
 pub const AO_FALLOFF: f32 = 0.6;
-/// The power the visibility is raised to (XeGTAO's final value power).
+/// XeGTAO's final value power.
 pub const AO_POWER: f32 = 2.2;
-/// How much of the occlusion shows, 0 to 1.
+/// 0 to 1.
 pub const AO_STRENGTH: f32 = 1.0;
 
 /// The bent normal (rgb, 0..1) and the visibility (a).
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-/// What a target holds where nothing is occluded: no bent normal, visibility 1.
+/// No bent normal, visibility 1.
 const NONE: wgpu::Color = wgpu::Color {
     r: 0.5,
     g: 0.5,
@@ -39,7 +37,7 @@ impl Pipes {
     }
 }
 
-/// Its half-size targets: traced into `a`, blurred across into `b` and down back into `a`.
+/// Traced into `a`, blurred across into `b` and down back into `a`.
 pub(crate) struct Gtao {
     a: wgpu::TextureView,
     b: wgpu::TextureView,
@@ -62,7 +60,6 @@ impl Gtao {
         }
     }
 
-    /// What the lit pass reads.
     pub fn view(&self) -> &wgpu::TextureView {
         &self.a
     }

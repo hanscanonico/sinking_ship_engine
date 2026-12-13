@@ -1,12 +1,10 @@
-//! Levels of detail (ADR 0051): per static mesh, a camera chain (meshoptimizer's edge collapse,
-//! seams and part borders kept) and a depth chain welded by position; [`Chain::pick`] takes the
-//! coarsest level whose error, carried into the world, is under what the pass can show.
+//! Levels of detail (ADR 0051): per static mesh, a camera chain and a depth chain welded by place.
 
 use crate::Vertex;
 
-/// The most levels a chain has, LOD0 among them.
+/// LOD0 among them.
 pub(crate) const MAX_LEVELS: usize = 4;
-/// A batch's level from the depth chain, beside its level's number (`Batch::lod`).
+/// Set in `Batch::lod` beside the level's number when the level is from the depth chain.
 pub(crate) const DEPTH: u8 = 0x80;
 /// A mesh of fewer triangles has no coarser levels: they would spare little.
 pub(crate) const LEAST_TRIANGLES: usize = 48;
@@ -14,18 +12,17 @@ pub(crate) const LEAST_TRIANGLES: usize = 48;
 const STEP: f32 = 0.5;
 /// A level is kept only when it has at most this share of the last level's triangles.
 const MOST_KEPT: f32 = 0.8;
-/// How far a level of the camera's chain may stray from LOD0, as a share of the mesh's bounding
-/// radius; and one of the depth chain.
+/// How far a level may stray from LOD0, as a share of the mesh's bounding radius.
 pub(crate) const CAMERA_MOST_ERROR: f32 = 0.1;
 pub(crate) const DEPTH_MOST_ERROR: f32 = 0.25;
 
-/// One level of a mesh: its range of indices in the mesh's buffers, the corners it uses, and how
-/// far it strays from LOD0 (metres, in the mesh's own space; 0 for LOD0).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Level {
     pub first_index: u32,
     pub index_count: u32,
+    /// Corners it uses.
     pub vertices: u32,
+    /// How far it strays from LOD0, in metres of the mesh's own space.
     pub error: f32,
 }
 
@@ -37,7 +34,6 @@ pub(crate) struct Chain {
 }
 
 impl Chain {
-    /// LOD0 alone.
     pub fn single(first_index: u32, index_count: u32, vertices: u32) -> Chain {
         let mut levels = [Level::default(); MAX_LEVELS];
         levels[0] = Level {
@@ -65,30 +61,26 @@ impl Chain {
 pub struct Making {
     /// Coarser levels made, and the depth chain.
     pub levels: bool,
-    /// The camera's LOD0 reordered for the vertex cache too; off by default, as reordering changes
-    /// which of two coplanar triangles wins the lit pass's depth tie.
+    /// Off by default: reordering LOD0 changes which of two coplanar triangles wins a depth tie.
     pub reorder: bool,
 }
 
 impl Making {
-    /// Each mesh as given.
     pub const NONE: Making = Making {
         levels: false,
         reorder: false,
     };
 }
 
-/// Which chain is made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum For {
-    /// The camera's: attribute seams kept, and the borders too when `locked`.
+    /// Attribute seams kept, and the borders too when `locked`.
     Camera { locked: bool },
-    /// The depth-only passes': from indices welded by position (`welded`).
+    /// From indices welded by position (`welded`).
     Depth,
 }
 
-/// One index list's levels as made: each level's indices (LOD0 first) and error, and the corners
-/// it uses.
+/// Per level, LOD0 first: its indices, error and corners used.
 #[derive(Debug, PartialEq)]
 pub(crate) struct Made {
     pub indices: Vec<Vec<u32>>,
@@ -97,7 +89,7 @@ pub(crate) struct Made {
 }
 
 impl Made {
-    /// Laid out in one index list: the chain, with `at(k)` where level k starts.
+    /// Laid out in one index list, level k starting at `at(k)`.
     pub fn chain(&self, at: impl Fn(usize) -> u32) -> Chain {
         let mut chain = Chain::default();
         for (k, indices) in self.indices.iter().enumerate() {
@@ -113,7 +105,6 @@ impl Made {
     }
 }
 
-/// How many of `vertices` corners `indices` uses.
 pub(crate) fn corners_used(indices: &[u32], vertices: usize) -> u32 {
     let mut seen = vec![false; vertices];
     let mut n = 0;
@@ -126,8 +117,7 @@ pub(crate) fn corners_used(indices: &[u32], vertices: usize) -> u32 {
     n
 }
 
-/// Each corner's first fellow at the same place (itself when it is the first): the corners
-/// welded by position, -0 and 0 alike.
+/// Each corner's first fellow at the same place (itself when first), -0 and 0 alike.
 pub(crate) fn weld(vertices: &[Vertex]) -> Vec<u32> {
     let mut first: std::collections::HashMap<[u32; 3], u32> =
         std::collections::HashMap::with_capacity(vertices.len());
@@ -141,13 +131,11 @@ pub(crate) fn weld(vertices: &[Vertex]) -> Vec<u32> {
         .collect()
 }
 
-/// `indices` with each corner turned to its first fellow at the same place (`weld`).
 pub(crate) fn welded(indices: &[u32], weld: &[u32]) -> Vec<u32> {
     indices.iter().map(|&i| weld[i as usize]).collect()
 }
 
-/// `indices` (a triangle list over `vertices` corners), its triangles reordered for the vertex
-/// cache when `reorder` (each wound as it was), else as they are.
+/// Triangles reordered for the vertex cache when `reorder`, each wound as it was.
 fn reordered(indices: &[u32], vertices: usize, reorder: bool) -> Vec<u32> {
     let mut out = vec![0u32; indices.len()];
     if reorder
@@ -160,8 +148,7 @@ fn reordered(indices: &[u32], vertices: usize, reorder: bool) -> Vec<u32> {
     out
 }
 
-/// A chain of `indices` (a triangle list over `vertices`, bounded by a sphere of `radius`; for
-/// the depth chain, already welded): LOD0 and its coarser levels.
+/// LOD0 and its coarser levels; for the depth chain, `indices` come already welded.
 pub(crate) fn make(
     vertices: &[Vertex],
     indices: &[u32],
@@ -171,8 +158,7 @@ pub(crate) fn make(
 ) -> Made {
     let n = vertices.len();
     let triangles = indices.len() / 3;
-    // The depth chain's order changes nothing drawn: always reordered; as are coarser levels
-    // (below), drawn only far from the eye.
+    // The depth chain's order changes nothing drawn, and coarser levels show only far off.
     let reorder = making.levels && (making.reorder || chain == For::Depth);
     let lod0 = reordered(indices, n, reorder);
     let mut made = Made {
@@ -232,24 +218,18 @@ pub(crate) fn make(
     made
 }
 
-/// What a pass allows a level to stray, and which items it leaves out for being too small to
-/// show (ADR 0051). Read every frame.
+/// What a pass allows a level to stray, and what it leaves out as too small to show (ADR 0051).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LodSettings {
-    /// Whether levels are chosen: off, every item is drawn at LOD0 (the levels are kept).
+    /// Off, every item is drawn at LOD0 (the levels are kept).
     pub select: bool,
-    /// The camera's passes: the most a level may stray from LOD0, in pixels at the item's
-    /// nearest point.
+    /// Camera passes: the most a level may stray, in pixels at the item's nearest point.
     pub pixels: f32,
-    /// A sun cascade: the most a caster's level may stray, in the cascade's texels (its depth
-    /// bias holds off half a texel and more, `shaders/shadows.wgsl`).
+    /// Sun cascades, in texels; their depth bias holds off half a texel (`shaders/shadows.wgsl`).
     pub texels: f32,
-    /// A sun cascade leaves out a caster whose bounding sphere is narrower than this many of
-    /// its texels: its shadow would be under a texel of the map. 0 leaves none out.
+    /// A caster narrower than this many cascade texels is left out; 0 leaves none out.
     pub cull_texels: f32,
-    /// The nearest this many cascades draw every caster at its depth chain's LOD0 (the same
-    /// depth as before, from welded corners) and leave none out: the shadows near the eye are
-    /// exactly what they were.
+    /// The nearest this many cascades draw every caster at depth LOD0 and leave none out.
     pub exact_cascades: u8,
 }
 
@@ -266,7 +246,6 @@ impl Default for LodSettings {
 }
 
 impl LodSettings {
-    /// Nothing chosen or left out: every item at LOD0, as before levels.
     pub const OFF: LodSettings = LodSettings {
         select: false,
         pixels: 0.0,
@@ -276,29 +255,25 @@ impl LodSettings {
     };
 }
 
-/// What a frame's passes choose levels by: the camera's eye and pixels per metre at a metre's
-/// distance, and each cascade's texel across in metres.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Choosing {
     pub settings: LodSettings,
     pub eye: glam::Vec3,
+    /// At a metre's distance.
     pub pixels_per_metre: f32,
+    /// Each cascade's texel across, in metres.
     pub texels: [f32; crate::CASCADES],
 }
 
-/// What one pass does with an item.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Choice {
-    /// Drawn at this level.
     Level(u8),
-    /// Left out: too small for the pass to show.
+    /// Too small for the pass to show.
     Out,
 }
 
 impl Choosing {
-    /// Pass `p` (0 the camera's, 1 + c cascade c) over an item whose world sphere is `sphere`,
-    /// drawing a mesh whose own sphere's radius is `radius` with levels `chain`; `fixed` (a wire)
-    /// is always drawn at LOD0.
+    /// `p`: 0 the camera's pass, 1 + c cascade c; `fixed` (a wire) is always drawn at LOD0.
     #[inline]
     pub fn choose(
         &self,
@@ -336,8 +311,7 @@ impl Choosing {
     }
 }
 
-/// A cascade's texel across, in metres, from its orthographic view-projection: x spans
-/// 2 / |row 0| (as `shaders/shadows.wgsl`'s `cascade_texel`).
+/// In metres: x spans 2 / |row 0| (as `shaders/shadows.wgsl`'s `cascade_texel`).
 pub(crate) fn cascade_texel(m: &glam::Mat4, size: u32) -> f32 {
     2.0 / m.row(0).truncate().length().max(1e-9) / size as f32
 }
@@ -357,8 +331,7 @@ mod tests {
 
     const CAMERA: For = For::Camera { locked: false };
 
-    /// Each triangle of `indices`, turned to start at its least corner, sorted: the same set
-    /// of triangles, each wound as it was, whatever their order.
+    /// Each triangle turned to start at its least corner, sorted: comparable whatever the order.
     fn triangles(indices: &[u32]) -> Vec<[u32; 3]> {
         let mut t: Vec<[u32; 3]> = indices.as_chunks::<3>().0.to_vec();
         for t in &mut t {

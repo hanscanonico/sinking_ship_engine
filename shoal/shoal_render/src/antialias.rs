@@ -1,16 +1,12 @@
-//! Anti-aliasing: TAA (taa.rs, ADR 0037) on the HDR picture before exposure, bloom and the
-//! tonemap; or FXAA (`shaders/fxaa.wgsl`) after the tonemap and before any overlay, so a UI
-//! drawn over the frame stays sharp.
+//! TAA (ADR 0037) before the tonemap; FXAA after it but before any overlay, so the UI stays sharp.
 
-/// Which anti-aliasing a frame gets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Antialias {
-    /// None: the tonemap writes the output itself.
+    /// The tonemap writes the output itself.
     Off,
-    /// FXAA 3.11, its quality preset 15: one fullscreen pass over the tonemapped frame.
+    /// FXAA 3.11, its quality preset 15.
     Fxaa,
-    /// Temporal: the projection jittered frame to frame and the frames reprojected and blended,
-    /// then sharpened; a still averages `taa::SHOT_SAMPLES` jittered frames of its instant.
+    /// A still averages `taa::SHOT_SAMPLES` jittered frames of its instant.
     #[default]
     Taa,
 }
@@ -20,7 +16,7 @@ pub(crate) struct Fxaa {
     pipeline: wgpu::RenderPipeline,
     sampler: wgpu::Sampler,
     format: wgpu::TextureFormat,
-    /// The tonemapped frame, in the output's format, which FXAA reads.
+    /// The tonemapped frame, in the output's format.
     pub ldr_view: wgpu::TextureView,
     group: wgpu::BindGroup,
 }
@@ -59,7 +55,6 @@ impl Fxaa {
         }
     }
 
-    /// The tonemap's target at a new size.
     pub fn resize(&mut self, device: &wgpu::Device, w: u32, h: u32) {
         (self.ldr_view, self.group) =
             Self::target(device, &self.layout, &self.sampler, self.format, w, h);
@@ -108,7 +103,6 @@ impl Fxaa {
         (view, group)
     }
 
-    /// The FXAA pass from the tonemapped frame to `output`.
     pub fn encode(
         &self,
         enc: &mut wgpu::CommandEncoder,

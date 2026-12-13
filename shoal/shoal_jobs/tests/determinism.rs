@@ -1,11 +1,8 @@
-//! Determinism: the same parallel computation gives bit-identical results with
-//! 1, 2, 7 and 20 threads.
-
 use shoal_jobs::JobPool;
 
 const THREADS: [usize; 4] = [1, 2, 7, 20];
 
-/// Some float work whose result depends on evaluation order if summed naively.
+/// Float work whose result depends on evaluation order if summed naively.
 fn think(seed: &u64) -> f64 {
     let mut x = *seed as f64 * 0.618_033_988_75 + 1.0;
     let mut acc = 0.0f64;
@@ -16,8 +13,7 @@ fn think(seed: &u64) -> f64 {
     acc
 }
 
-/// Reduction by index: per-chunk partial sums (chunk layout fixed by the
-/// grain), then a sequential fold over chunks in index order.
+/// Per-chunk partial sums (layout fixed by the grain), folded in index order.
 fn reduce_by_index(pool: &JobPool, items: &[u64]) -> f64 {
     let mut partials = vec![0.0f64; items.len().div_ceil(64)];
     let values = pool.par_map(items, 16, think);
@@ -51,7 +47,6 @@ fn par_map_and_reduction_are_identical_for_every_thread_count() {
             }
         }
     }
-    // And it matches a plain sequential map.
     let serial: Vec<u64> = items.iter().map(think).map(f64::to_bits).collect();
     assert_eq!(reference.unwrap().0, serial);
 }

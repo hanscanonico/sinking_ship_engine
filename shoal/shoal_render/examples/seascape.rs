@@ -1,5 +1,4 @@
-//! Headless capture of the open sea with a block-out ship: two views by the given sun, and a
-//! `_night` one of the night she sank (ADR 0042): stars, her lit ports and deck lamps, her glow.
+//! Open sea with a block-out ship, by the given sun and the night she sank (ADR 0042).
 //! ```text
 //! cargo run -p shoal_render --example seascape -- out.png [sun_elevation] [time]
 //! ```
@@ -59,9 +58,7 @@ fn main() {
     let pose = Mat4::from_translation(Vec3::new(0.0, 0.0, -60.0))
         * Mat4::from_rotation_z(0.04)
         * Mat4::from_rotation_x(0.03);
-    // Afloat (ADR 0048): her plating wet against the sea; settling by her stern (-x), whose end
-    // goes down a tenth of a metre a second; and over the last two minutes trimmed down by the
-    // stern, so her bow has risen out of the sea and dries.
+    // Afloat (ADR 0048): settling by the stern; over the last two minutes her bow rises and dries.
     let wet = Wet::sea(1.0, 0.6);
     let at = |up: f32, trim: f32| {
         Mat4::from_translation(Vec3::new(0.0, up, -60.0))
@@ -135,8 +132,7 @@ fn main() {
         println!("wrote {path}: {stats:?}");
     }
 
-    // The night: a row of lit ports along her side, two lamps on her deck, her glow over the
-    // sea, the night's exposure and the rods' shift.
+    // The night: lit ports, deck lamps, her glow over the sea, the night's exposure, the rods.
     let ports = r.add_material(&MaterialDesc {
         base_color: Vec4::new(0.02, 0.02, 0.02, 1.0),
         roughness: 0.1,

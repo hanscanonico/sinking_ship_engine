@@ -1,38 +1,29 @@
-//! The sea's spectrum on the CPU (ADR 0033): a JONSWAP wind sea with fetch and swell, in three
-//! cascades whose waves at rest (`h0`) come from a seeded hash; the GPU sums them by FFT. With
-//! `ocean_sim.wgsl`: `η = Σ_k 2 Re(h0 e^{i(k·x − ωt)})`, chop `D = Σ_k 2 Re(λ i k̂ h0 e^{iθ})`.
+//! The sea's spectrum on the CPU (ADR 0033): a JONSWAP wind sea and swell, summed by GPU FFT.
 
 use std::f64::consts::{PI, TAU};
 use std::sync::{Arc, Mutex};
 
 use glam::Vec2;
 
-/// How many cascades the sea is summed from.
 pub const CASCADES: usize = 3;
-/// Texels a side of every cascade (the FFT's size).
+/// The FFT's size, texels a side.
 pub const SIZE: usize = 256;
-/// Each cascade's patch, metres a side: the first holds the swell and the wind sea's long
-/// waves, the second the chop, the third the ripples. Their ratios are far from whole numbers,
-/// so the three tilings never line up.
+/// Metres a side; ratios far from whole numbers, so the three tilings never line up.
 pub const PATCHES: [f32; CASCADES] = [250.0, 37.0, 5.0];
-/// Where a cascade's band ends and the next's begins: this many of the next one's wavenumber
-/// steps, so the shortest wave a cascade holds still spans several of its texels.
+/// In the next cascade's wavenumber steps, so a cascade's shortest wave spans several texels.
 const BAND_STEPS: f64 = 6.0;
-/// Seconds after which the sea repeats: every wave turns a whole number of times in it.
+/// Seconds; every wave turns a whole number of times in it.
 pub const SEA_PERIOD: f64 = 400.0;
-/// How many waves the first cascade keeps (its largest, grown by the rest): every one of them
-/// the CPU sums too, for what floats.
+/// The first cascade's largest waves, which the CPU sums too, for what floats.
 pub const SHARED_WAVES: usize = 160;
-/// Entries of the table of slope variance lost under a wavelength (`slope_table`).
 pub const SLOPE_BINS: usize = 32;
-/// The longest wavelength in the slope table, metres; each next entry is `1/√2` as long.
+/// Metres; each next entry is `1/√2` as long.
 pub const SLOPE_LONGEST: f64 = 512.0;
 
 const GRAVITY: f64 = 9.81;
 /// Surface tension over density, m³/s²: the ripples' dispersion.
 const TENSION: f64 = 7.28e-5;
-/// How narrow the swell is in frequency (its standard deviation over its own frequency) and in
-/// direction (its spreading exponent).
+/// The swell's frequency spread over its own frequency; then its spreading exponent.
 const SWELL_WIDTH: f64 = 0.06;
 const SWELL_SPREAD: f64 = 24.0;
 /// The dimensionless fetch past which the wind sea is fully developed.
@@ -40,20 +31,19 @@ const DEVELOPED: f64 = 22_000.0;
 /// JONSWAP's peak enhancement.
 const GAMMA: f64 = 3.3;
 
-/// What makes the sea: everything here is in its waves, nothing else.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SeaState {
-    /// The way the wind blows toward (world x, z).
+    /// Toward which the wind blows (world x, z).
     pub wind_dir: Vec2,
-    /// Wind speed ten metres up, m/s.
+    /// Ten metres up, m/s.
     pub wind_speed: f32,
-    /// How far over open water the wind has blown, metres.
+    /// Metres of open water the wind has blown over.
     pub fetch: f32,
-    /// The long swell's significant height (four standard deviations), metres.
+    /// Significant height (four standard deviations), metres.
     pub swell_height: f32,
-    /// The long swell's wavelength at its peak, metres.
+    /// At its peak, metres.
     pub swell_wavelength: f32,
-    /// The way the swell runs, radians off the wind's.
+    /// Radians off the wind's.
     pub swell_angle: f32,
     pub seed: u32,
 }
@@ -78,9 +68,7 @@ impl SeaState {
     }
 }
 
-/// One plane wave of the sea, as the CPU sums it (`ocean::Wave` mirrors it): height
-/// `amplitude · sin(k dir·x − ω t + phase)`, shifted sideways `steepness · amplitude · dir ·
-/// cos(…)`.
+/// Height `amplitude · sin(k dir·x − ω t + phase)`; `ocean::Wave` mirrors it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Component {
     pub dir: Vec2,
@@ -90,16 +78,13 @@ pub struct Component {
     pub phase: f32,
 }
 
-/// One cascade's waves at rest, texel by texel (row-major, `y * SIZE + x`). Texel `(x, y)` holds
-/// the wave `2π/patch · (signed(x), signed(y))`; the −N/2 row and column stay empty, so every
-/// wave has its opposite.
+/// Texel (x, y) holds wave `2π/patch · (signed(x), signed(y))`; the −N/2 ones stay empty.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cascade {
     pub patch: f32,
     /// `h0(k)`, real and imaginary.
     pub h0: Vec<[f32; 2]>,
-    /// Turns in `SEA_PERIOD` (`ω = turns · 2π / SEA_PERIOD`); 0 where there is no wave there
-    /// or opposite.
+    /// Turns in `SEA_PERIOD`; 0 where there is no wave there or opposite.
     pub turns: Vec<f32>,
 }
 
@@ -110,8 +95,7 @@ impl Cascade {
         ((SIZE - y) % SIZE) * SIZE + (SIZE - x) % SIZE
     }
 
-    /// What the GPU reads for each texel: `h0(k)` and `conj(h0(−k))` (x, y, z, w), then the
-    /// turns (x).
+    /// `h0(k)` and `conj(h0(−k))` (x, y, z, w), then the turns (x).
     pub fn gpu_texels(&self) -> Vec<[f32; 8]> {
         (0..SIZE * SIZE)
             .map(|i| {
@@ -123,23 +107,20 @@ impl Cascade {
     }
 }
 
-/// The whole sea at rest: its cascades, and what follows from them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Spectrum {
     pub cascades: Vec<Cascade>,
-    /// The first cascade's largest waves, largest first, `SHARED_WAVES` of them at most.
+    /// Largest first, `SHARED_WAVES` at most.
     pub shared: Vec<Component>,
-    /// Entry `j`: the variance of the slopes (both ways summed) of every wave shorter than
-    /// `SLOPE_LONGEST / √2^j`.
+    /// Entry `j`: slope variance (both ways) of every wave shorter than `SLOPE_LONGEST / √2^j`.
     pub slope_table: [f32; SLOPE_BINS],
-    /// Significant height of the whole sea (four standard deviations), metres.
+    /// Four standard deviations, metres.
     pub significant_height: f32,
-    /// Standard deviation of what the shared waves leave out: the first cascade's rest and
-    /// the other cascades, metres (`shared_error`).
+    /// Metres; what the shared waves leave out: the first cascade's rest and the others.
     pub unshared_rms: f32,
 }
 
-/// Index along a side as a signed wavenumber step: 0…N/2−1, then −N/2…−1.
+/// 0…N/2−1, then −N/2…−1.
 pub fn signed(i: usize) -> i32 {
     if i < SIZE / 2 {
         i as i32
@@ -148,7 +129,7 @@ pub fn signed(i: usize) -> i32 {
     }
 }
 
-/// Angular frequency of a wave of wavenumber `k` (deep water, with surface tension).
+/// Angular frequency in deep water, with surface tension.
 pub fn dispersion(k: f64) -> f64 {
     (GRAVITY * k + TENSION * k * k * k).sqrt()
 }
@@ -158,7 +139,7 @@ pub fn turns_of(k: f64) -> f64 {
     (dispersion(k) * SEA_PERIOD / TAU).round().max(1.0)
 }
 
-/// The wavenumbers cascade `c` holds: from its low bound to below its high one.
+/// Half-open: the high bound is the next cascade's.
 pub fn band(c: usize) -> (f64, f64) {
     let edge = |c: usize| BAND_STEPS * TAU / PATCHES[c] as f64;
     let lo = if c == 0 { 0.0 } else { edge(c) };
@@ -170,7 +151,7 @@ pub fn band(c: usize) -> (f64, f64) {
     (lo, hi)
 }
 
-/// A fixed hash of a seed and a lattice point to two numbers in (0, 1].
+/// Two numbers in (0, 1].
 fn hash2(seed: u32, c: u32, n: i32, m: i32) -> (f64, f64) {
     let mix = |mut x: u32| {
         x ^= x >> 16;
@@ -215,7 +196,7 @@ fn ln_gamma(x: f64) -> f64 {
     0.5 * TAU.ln() + (x + 0.5) * t.ln() - t + a.ln()
 }
 
-/// The spreading `cos^{2s}(θ/2)`, normalized over the circle.
+/// `cos^{2s}(θ/2)`, normalized over the circle.
 pub fn spreading(theta: f64, s: f64) -> f64 {
     let ln_q = 2.0 * s * 2f64.ln() + 2.0 * ln_gamma(s + 1.0) - TAU.ln() - ln_gamma(2.0 * s + 1.0);
     (ln_q + 2.0 * s * (theta * 0.5).cos().abs().max(1e-300).ln()).exp()
@@ -251,8 +232,7 @@ fn wind_spread(w: f64, wp: f64, u: f64) -> f64 {
     s.clamp(1.0, 40.0)
 }
 
-/// The directional wavenumber spectrum at `k` (world x, z), m⁴: the variance of a texel's wave
-/// is this times the texel's area in wavenumbers.
+/// m⁴: a texel's wave variance is this times the texel's area in wavenumbers.
 pub fn density(state: &SeaState, kx: f64, kz: f64) -> f64 {
     let k = (kx * kx + kz * kz).sqrt();
     if k <= 0.0 {
@@ -280,7 +260,6 @@ pub fn density(state: &SeaState, kx: f64, kz: f64) -> f64 {
     s * dw_dk / k
 }
 
-/// A wave drawn at a lattice point of a cascade, before it is kept or folded into another.
 struct Drawn {
     i: usize,
     kx: f64,
@@ -295,9 +274,7 @@ impl Drawn {
     }
 }
 
-/// Makes the sea for a state, the same to the bit for the same state. The first cascade keeps
-/// only its `SHARED_WAVES` largest waves, each grown by the variance of its dropped neighbours,
-/// so CPU and GPU agree on every wave over ~6 m (the rest is `unshared_rms`).
+/// Cascade 0 keeps its `SHARED_WAVES` largest, so CPU and GPU agree on every wave over ~6 m.
 pub fn build(state: &SeaState) -> Spectrum {
     let mut cascades = Vec::with_capacity(CASCADES);
     let mut all: Vec<(f64, f64)> = Vec::new(); // (k, variance) of every wave kept
@@ -323,8 +300,7 @@ pub fn build(state: &SeaState) -> Spectrum {
                 if var <= 0.0 {
                     continue;
                 }
-                // A complex Gaussian of unit variance (Box–Muller), scaled so the wave's own
-                // variance, 2|h0|², is the spectrum's over the texel.
+                // Box–Muller, scaled so 2|h0|² is the spectrum's variance over the texel.
                 let (u1, u2) = hash2(state.seed, c as u32, n, m);
                 let r = (-2.0 * u1.ln()).sqrt() * std::f64::consts::FRAC_1_SQRT_2;
                 let scale = (var * 0.5).sqrt();
@@ -366,7 +342,7 @@ pub fn build(state: &SeaState) -> Spectrum {
         }
         cascades.push(Cascade { patch, h0, turns });
     }
-    // The largest first; a tie to the wave's place, so the order never depends on the sort.
+    // A tie to the wave's place, so the order never depends on the sort.
     shared.sort_by(|a, b| {
         b.amplitude
             .total_cmp(&a.amplitude)
@@ -393,8 +369,7 @@ pub fn build(state: &SeaState) -> Spectrum {
     }
 }
 
-/// The `count` largest of a cascade's waves, each grown by the variance of the others nearest
-/// to it in wavevector (its phase kept).
+/// Each kept wave grown by the variance of the dropped ones nearest it (its phase kept).
 fn keep_largest(mut drawn: Vec<Drawn>, count: usize) -> Vec<Drawn> {
     drawn.sort_by(|a, b| b.var().total_cmp(&a.var()).then(a.i.cmp(&b.i)));
     let rest = drawn.split_off(count.min(drawn.len()));
@@ -424,8 +399,7 @@ fn keep_largest(mut drawn: Vec<Drawn>, count: usize) -> Vec<Drawn> {
 type Cached = Option<([u32; 8], Arc<Spectrum>)>;
 static LAST: Mutex<Cached> = Mutex::new(None);
 
-/// The sea for a state, made once and kept while the state stays the same: the client asks
-/// for its waves every frame.
+/// Cached while the state stays the same: the client asks for its waves every frame.
 pub fn spectrum(state: &SeaState) -> Arc<Spectrum> {
     let key = state.key();
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
@@ -439,19 +413,17 @@ pub fn spectrum(state: &SeaState) -> Arc<Spectrum> {
     s
 }
 
-/// The phase a wave of `turns` has gone through at `cycle` (the fraction of `SEA_PERIOD`
-/// gone), radians: as the shader takes it.
+/// Radians at `cycle` (the fraction of `SEA_PERIOD` gone), as the shader takes it.
 pub fn phase_at(turns: f32, cycle: f32) -> f32 {
     std::f32::consts::TAU * (turns * cycle).fract()
 }
 
-/// The fraction of `SEA_PERIOD` gone at a time of the sea's clock, taken in double precision.
+/// The fraction of `SEA_PERIOD` gone, worked in double precision.
 pub fn cycle_of(time: f32) -> f32 {
     (time as f64 / SEA_PERIOD).rem_euclid(1.0) as f32
 }
 
-/// A texel's spectrum at a phase, as `ocean_sim.wgsl`'s `spectrum` takes it:
-/// `h0 e^{−iφ} + conj(h0(−k)) e^{iφ}`.
+/// As `ocean_sim.wgsl`'s `spectrum`: `h0 e^{−iφ} + conj(h0(−k)) e^{iφ}`.
 pub fn evolve(texel: &[f32; 8], cycle: f32) -> [f32; 2] {
     let p = phase_at(texel[4], cycle);
     let (s, c) = p.sin_cos();
@@ -461,9 +433,7 @@ pub fn evolve(texel: &[f32; 8], cycle: f32) -> [f32; 2] {
     ]
 }
 
-/// The inverse DFT (`Σ_n a_n e^{+2πi nm/N}`, no scale) of a row in place, step by step as each
-/// workgroup of `ocean_sim.wgsl`'s `fft` takes it: the row laid in bit-reversed order, then
-/// `log2 N` rounds of butterflies, every output of a round from the last round's values.
+/// Unscaled inverse DFT in place, step by step as a workgroup of `ocean_sim.wgsl`'s `fft`.
 pub fn fft_like_shader(row: &mut [[f32; 2]]) {
     let n = row.len();
     let bits = n.trailing_zeros();
@@ -542,17 +512,15 @@ mod tests {
     #[test]
     fn a_calm_to_moderate_sea() {
         let s = build(&state());
-        // About Beaufort 3–4 with a low swell: under a metre and a half, over half a metre.
+        // About Beaufort 3–4 with a low swell.
         assert!(
             (0.5..1.5).contains(&s.significant_height),
             "Hs {}",
             s.significant_height
         );
-        // The bands meet and do not overlap: each wave in one cascade only.
         for c in 1..CASCADES {
             assert_eq!(band(c - 1).1, band(c).0);
         }
-        // Every cascade has waves, and every wave its opposite slot in the grid.
         for c in &s.cascades {
             assert!(c.h0.iter().any(|h| h[0] != 0.0));
             for i in 0..SIZE * SIZE {
@@ -564,12 +532,10 @@ mod tests {
             .shared
             .windows(2)
             .all(|w| w[0].amplitude >= w[1].amplitude));
-        // The slope table grows toward long waves and holds every wave at its head.
         assert!(s.slope_table.windows(2).all(|w| w[0] >= w[1]));
         assert!(s.slope_table[SLOPE_BINS - 1] >= 0.0);
     }
 
-    /// The naive inverse DFT, in double precision.
     fn dft(a: &[[f32; 2]]) -> Vec<[f64; 2]> {
         let n = a.len();
         (0..n)
@@ -603,8 +569,7 @@ mod tests {
         }
     }
 
-    /// Cascade 0's height over its whole patch at a cycle, summed by the shader's steps: the
-    /// spectrum turned on, then the FFT along rows and along columns.
+    /// By the shader's steps: the spectrum turned on, then the FFT along rows and columns.
     fn heights_by_fft(s: &Spectrum, cycle: f32) -> Vec<f32> {
         let texels = s.cascades[0].gpu_texels();
         let mut grid: Vec<[f32; 2]> = texels.iter().map(|t| evolve(t, cycle)).collect();
@@ -624,7 +589,6 @@ mod tests {
         grid.iter().map(|v| v[0]).collect()
     }
 
-    /// Every wave of cascade 0 summed straight at a point, at a time.
     fn height_by_sum(s: &Spectrum, p: Vec2, t: f64) -> f64 {
         let c = &s.cascades[0];
         let step = TAU / c.patch as f64;
@@ -670,7 +634,6 @@ mod tests {
             worst < 5e-3,
             "the CPU's first cascade against the GPU's: {worst} m"
         );
-        // What the CPU leaves out, the chop and the ripples, is a few centimetres.
         assert!(
             s.unshared_rms < 0.06,
             "what the CPU leaves out: {} m rms",

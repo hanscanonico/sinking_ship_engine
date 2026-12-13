@@ -1,6 +1,7 @@
-//! A cabin at night lit by 1912 filament lamps with cube shadows, then the same lamps seen
-//! through an open side from the dark deck:
-//! `cargo run --release -p shoal_render --example lamps`
+//! A cabin at night lit by 1912 filament lamps with cube shadows, then seen from the dark deck.
+//! ```text
+//! cargo run --release -p shoal_render --example lamps
+//! ```
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;

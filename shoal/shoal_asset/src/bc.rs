@@ -1,6 +1,4 @@
-//! Texture formats of the baked cache: BC7 for colour and ORM, BC5 for normals, RGBA8 as a
-//! fallback. Encoders from the `block_compression` crate; our own decoders, for tests and for
-//! GPUs without BC support.
+//! Our own BC decoders, for tests and for GPUs without BC support.
 
 use std::borrow::Cow;
 
@@ -8,7 +6,7 @@ use block_compression::{encode::compress_rgba8, BC7Settings, CompressionVariant}
 
 use crate::Image;
 
-/// Pixel format of a baked texture. The numbers are the on-disk tags.
+/// The numbers are the on-disk tags.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u32)]
 pub enum TexFormat {
@@ -16,7 +14,7 @@ pub enum TexFormat {
     Rgba8Srgb = 1,
     Bc7Unorm = 2,
     Bc7Srgb = 3,
-    /// Two channels (tangent-space normal XY); the shader rebuilds Z.
+    /// Tangent-space normal XY; the shader rebuilds Z.
     Bc5Unorm = 4,
 }
 
@@ -40,7 +38,7 @@ impl TexFormat {
         matches!(self, Self::Rgba8Srgb | Self::Bc7Srgb)
     }
 
-    /// Bytes of one `width` x `height` level (BC levels round up to whole 4x4 blocks).
+    /// BC levels round up to whole 4x4 blocks.
     pub fn level_bytes(self, width: u32, height: u32) -> usize {
         if self.is_bc() {
             width.div_ceil(4) as usize * height.div_ceil(4) as usize * 16
@@ -50,8 +48,7 @@ impl TexFormat {
     }
 }
 
-/// BC7 encoder effort. Measured on a 2048² texture, one thread: `Fast` 0.26 s, `Normal` 2.7 s
-/// (+1 to 3 dB), `High` 14 s (+0.5 dB more).
+/// BC7 effort, 2048² on one thread: `Fast` 0.26 s, `Normal` 2.7 s (+1-3 dB), `High` 14 s (+0.5).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Quality {
     Fast,
@@ -76,7 +73,7 @@ impl Quality {
     }
 }
 
-/// Copy `level` into a buffer whose sides are multiples of 4, repeating the last row/column.
+/// Sides rounded up to multiples of 4 by repeating the last row and column.
 fn pad_to_blocks(level: &Image) -> (u32, u32, Cow<'_, [u8]>) {
     let (w, h) = (level.width, level.height);
     let (pw, ph) = (w.div_ceil(4) * 4, h.div_ceil(4) * 4);
@@ -94,7 +91,6 @@ fn pad_to_blocks(level: &Image) -> (u32, u32, Cow<'_, [u8]>) {
     (pw, ph, Cow::Owned(out))
 }
 
-/// Encode one level to `format`, splitting the rows over up to `threads` threads.
 pub fn encode(format: TexFormat, level: &Image, quality: Quality, threads: usize) -> Vec<u8> {
     if !format.is_bc() {
         return level.rgba.clone();
@@ -132,7 +128,7 @@ pub fn encode(format: TexFormat, level: &Image, quality: Quality, threads: usize
     out
 }
 
-/// Decode a level back to RGBA8 (BC5 gives R, G, 0, 255 as GPUs sample it).
+/// To RGBA8; BC5 gives R, G, 0, 255 as GPUs sample it.
 pub fn decode(format: TexFormat, width: u32, height: u32, data: &[u8]) -> Vec<u8> {
     if !format.is_bc() {
         return data.to_vec();
@@ -416,7 +412,7 @@ pub fn decode_bc7_block(block: &[u8; 16]) -> [[u8; 4]; 16] {
     })
 }
 
-/// Peak signal-to-noise ratio in dB over the first `channels` channels of RGBA8 pixels.
+/// In dB, over the first `channels` channels of RGBA8 pixels.
 pub fn psnr(a: &[u8], b: &[u8], channels: usize) -> f64 {
     assert_eq!(a.len(), b.len());
     let (mut se, mut n) = (0.0f64, 0usize);

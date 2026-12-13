@@ -1,5 +1,4 @@
 //! Plays one sound file on the default output device (`SHOAL_AUDIO=silent`: to nowhere).
-//! `cargo run -p shoal_audio --example play -- assets/audio/brawl/impact_0.wav`
 
 use std::time::{Duration, Instant};
 

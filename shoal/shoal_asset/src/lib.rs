@@ -1,6 +1,4 @@
-//! Assets: glTF models loaded into CPU form, uploaded to the renderer once. [`load_gltf`]
-//! parses a glTF directly (slow: decodes images, leaves mips to the renderer); [`bake`] makes a
-//! cache of ready-to-upload buffers that [`bake::load_all`] reads back in parallel.
+//! [`load_gltf`] is slow (decodes images, no mips); [`bake`] caches ready-to-upload buffers.
 
 pub mod bake;
 pub mod bc;
@@ -19,7 +17,6 @@ use std::path::Path;
 use glam::{Mat4, Vec3, Vec4};
 use shoal_mesh::{MaterialFactors, MeshData, Vertex};
 
-/// An RGBA8 image.
 #[derive(Clone, Debug)]
 pub struct Image {
     pub width: u32,
@@ -27,10 +24,9 @@ pub struct Image {
     pub rgba: Vec<u8>,
 }
 
-/// One primitive of one node, with its transform inside the model.
 #[derive(Clone, Debug)]
 pub struct ModelPart {
-    /// The top-level node this part hangs under: the name a game places the model by.
+    /// The top-level node it hangs under: the name a game places the model by.
     pub root_name: String,
     pub node_name: String,
     pub mesh: MeshData,
@@ -46,25 +42,20 @@ pub struct ModelMaterial {
     pub normal: Option<usize>,
     /// Built here: R occlusion, G roughness, B metallic (glTF keeps occlusion apart).
     pub orm: Option<usize>,
-    /// The art's run-time colour hooks, read from the material's glTF `extras`.
     pub look: MaterialLook,
 }
 
-/// What the exporter (`tools/gltf_art.py`) notes in a material's `extras` for the game to do
-/// at run time: the Unity port's `FigureLook` tints a slot and swaps a skin.
+/// From `extras` written by `tools/gltf_art.py`: the Unity port's `FigureLook` tint and skin.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MaterialLook {
-    /// The slot to tint, when the material is tinted: its base colour is multiplied by
-    /// `FigureLook.Tint(slot)`. The slot is the material's name ("Boots.Leather"; Tint reads
-    /// the word after the dot, "Leather", and the one before it for a shirt's set).
+    /// The material's name ("Boots.Leather"); base colour times `FigureLook.Tint(slot)`.
     pub tint_slot: Option<String>,
-    /// For a skin slot: the texture sets (`assets/textures/<set>`) it may be swapped to, in
-    /// `FigureLook.Skin`'s order (young, middle, old; then a woman's the same).
+    /// `assets/textures/<set>` in `FigureLook.Skin`'s order: young, middle, old, then a woman's.
     pub skins: Vec<String>,
 }
 
 impl MaterialLook {
-    /// Read the hooks out of a glTF material's `extras` (absent or foreign extras give none).
+    /// Absent or foreign extras give none.
     pub(crate) fn from_gltf(m: &gltf::Material) -> Self {
         let Some(raw) = m.extras() else {
             return Self::default();
@@ -105,9 +96,8 @@ pub enum AssetError {
     Unsupported(String),
     Io(String, std::io::Error),
     Image(String),
-    /// The cache entry is missing, was made by another baker version, or a source changed.
+    /// Missing, made by another baker version, or a source changed.
     Stale(String),
-    /// The cache file is damaged.
     Corrupt(String),
 }
 
@@ -130,7 +120,6 @@ impl From<gltf::Error> for AssetError {
     }
 }
 
-/// `std::fs::read` with the path in the error.
 pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>, AssetError> {
     std::fs::read(path).map_err(|e| AssetError::Io(path.display().to_string(), e))
 }
@@ -139,8 +128,7 @@ fn to_rgba8(img: &gltf::image::Data) -> Result<Image, AssetError> {
     rgba8_from(img.format, img.width, img.height, &img.pixels)
 }
 
-/// Decode a PNG/JPG the way `gltf::import` does, then widen it with [`rgba8_from`], so the
-/// baker sees exactly the pixels [`load_gltf`] would.
+/// As `gltf::import` decodes, so the baker sees exactly the pixels [`load_gltf`] would.
 pub(crate) fn decode_image(bytes: &[u8]) -> Result<Image, AssetError> {
     use gltf::image::Format;
     use image::DynamicImage as D;
@@ -214,7 +202,7 @@ fn rgba8_from(
             for p in pixels.chunks_exact(2 * ch) {
                 let c = |i: usize| -> u8 {
                     if i < ch {
-                        p[i * 2 + 1] // big-endian high byte? PNG 16-bit is big-endian; gltf keeps it as decoded LE u16
+                        p[i * 2 + 1] // high byte: gltf keeps 16-bit PNG as decoded LE u16
                     } else if i == 3 {
                         255
                     } else {
@@ -234,7 +222,7 @@ fn rgba8_from(
     })
 }
 
-/// Merge glTF's occlusion (R) and metallic-roughness (G, B) maps into one ORM image.
+/// Occlusion's R, metallic-roughness's G and B.
 fn make_orm(occlusion: Option<&Image>, mr: Option<&Image>) -> Image {
     let (w, h) = mr
         .or(occlusion)
@@ -265,7 +253,7 @@ fn make_orm(occlusion: Option<&Image>, mr: Option<&Image>) -> Image {
     }
 }
 
-/// A glTF material with the glTF image index of each map it samples.
+/// With the glTF image index of each map it samples.
 pub(crate) struct MaterialSource {
     pub name: String,
     pub desc: MaterialFactors,
@@ -319,7 +307,6 @@ pub(crate) fn read_materials(doc: &gltf::Document) -> Vec<MaterialSource> {
         .collect()
 }
 
-/// Every material of a document, with the images they use (ORM maps merged in).
 pub(crate) fn materials_and_images(
     doc: &gltf::Document,
     images: &[gltf::image::Data],
@@ -349,7 +336,7 @@ pub(crate) fn materials_and_images(
     Ok((materials, out_images))
 }
 
-/// Load a .glb or .gltf with every node's primitives baked to model space.
+/// Every node's primitives baked to model space.
 pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
     let (doc, buffers, images) = gltf::import(path.as_ref())?;
     let (materials, out_images) = materials_and_images(&doc, &images)?;
@@ -364,9 +351,7 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
     })
 }
 
-/// Load a .glb or .gltf's meshes and material factors only: no image is read or decoded, and
-/// every material's texture indices are `None` (`images` is empty). For work on the CPU that
-/// needs a model's corners but none of its pictures — placing, gathering, tests.
+/// No image read: every material's texture indices are `None` and `images` is empty.
 pub fn load_gltf_meshes(path: impl AsRef<Path>) -> Result<Model, AssetError> {
     let path = path.as_ref();
     let gltf::Gltf { document, blob } = gltf::Gltf::open(path)?;
@@ -392,7 +377,7 @@ pub fn load_gltf_meshes(path: impl AsRef<Path>) -> Result<Model, AssetError> {
     })
 }
 
-/// Every triangle primitive of the default scene, in model space, with the model's bounds.
+/// The default scene only, in model space.
 pub(crate) fn read_parts(
     doc: &gltf::Document,
     buffers: &[gltf::buffer::Data],
@@ -490,7 +475,6 @@ pub(crate) fn read_parts(
     Ok((parts, bmin, bmax))
 }
 
-/// Per-face normals for meshes that come without any.
 fn flat_normals(m: &mut MeshData) {
     let mut acc = vec![Vec3::ZERO; m.vertices.len()];
     for t in m.indices.as_chunks::<3>().0 {
@@ -520,7 +504,6 @@ mod tests {
         assert_eq!(o.rgba, vec![255, 128, 64, 255]);
     }
 
-    /// The meshes-only load gives the full load's corners and materials, without pictures.
     #[test]
     fn meshes_only_match_the_full_load() {
         let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/models/anchors.glb");
@@ -547,7 +530,7 @@ mod tests {
         assert_eq!(bare.bounds_min, full.bounds_min);
     }
 
-    /// Loads a prop from the Godot game when that checkout sits beside this one.
+    /// Only when the Godot game's checkout sits beside this one.
     #[test]
     fn loads_a_prop_when_available() {
         let p = Path::new(env!("CARGO_MANIFEST_DIR"))

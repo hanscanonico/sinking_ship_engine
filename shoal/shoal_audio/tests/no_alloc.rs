@@ -1,6 +1,4 @@
-//! The callback's promise, measured: `Mixer::render` neither allocates nor frees while it
-//! drains commands, starts, steals, refuses, fades, stops and ends voices — the last
-//! reference to a clip is dropped on the controller's side.
+//! `Mixer::render` neither allocates nor frees, whatever it does to its voices.
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -76,8 +74,7 @@ fn the_callback_neither_allocates_nor_frees() {
     mix.render(&mut out);
 
     for round in 0..20 {
-        // Clips made fresh each round and dropped here at once: the voices hold the last
-        // references, so a voice ending in the callback would free its buffer there.
+        // Clips dropped at once: voices hold the last references, so ending one must not free.
         for i in 0..24 {
             let short: Vec<f32> = (0..300 + i * 40).map(|k| (k as f32 * 0.01).sin()).collect();
             let clip = Clip::from_interleaved(1 + i % 2, rate, &short, rate);

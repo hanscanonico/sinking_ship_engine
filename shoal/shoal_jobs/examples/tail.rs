@@ -1,13 +1,10 @@
-//! The tail of a fork-join whose workers were parked (`--release`): a tick's phase comes
-//! every 33 ms, long after the workers went to sleep, so each one starts by waking them.
-//! `tail [THREADS] [ROUNDS]`: a scope of empty jobs, then a `par_for` of 20 us items.
+//! `tail [THREADS] [ROUNDS]` (`--release`): a fork-join's tail when its workers were parked.
 
 use std::hint::black_box;
 use std::time::{Duration, Instant};
 
 use shoal_jobs::JobPool;
 
-/// Median, p99, max and how many rounds took over 2 ms.
 fn report(name: &str, mut all: Vec<Duration>) {
     all.sort_unstable();
     let us = |d: Duration| d.as_secs_f64() * 1e6;

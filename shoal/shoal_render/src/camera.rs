@@ -3,7 +3,7 @@
 use glam::camera::rh::{proj::directx, view::look_to_mat4};
 use glam::{Mat4, Vec3, Vec4Swizzles};
 
-/// A perspective camera with infinite reverse-Z projection (depth 1 near, 0 at infinity).
+/// Infinite reverse-Z projection: depth 1 near, 0 at infinity.
 #[derive(Clone, Copy, Debug)]
 pub struct Camera {
     pub position: Vec3,
@@ -65,14 +65,11 @@ pub fn cascade_splits(near: f32, far: f32, count: usize, lambda: f32) -> Vec<f32
         .collect()
 }
 
-/// Light view-projection for one cascade: an orthographic box round the bounding sphere of the
-/// camera frustum slice `[n, f]`, snapped to shadow-map texels so it does not shimmer as the
-/// camera moves. Shadows use ordinary 0..1 depth (the main pass is reverse-Z).
+/// Snapped to texels so it never shimmers; 0..1 depth, though the main pass is reverse-Z.
 pub fn cascade_matrix(cam: &Camera, aspect: f32, n: f32, f: f32, sun_dir: Vec3, size: u32) -> Mat4 {
     let view_inv = cam.view().inverse();
     let ty = (cam.fov_y * 0.5).tan();
     let tx = ty * aspect;
-    // Slice corners in view space, then world.
     let mut corners = [Vec3::ZERO; 8];
     for (k, &d) in [n, f].iter().enumerate() {
         for (j, (sx, sy)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
@@ -91,15 +88,12 @@ pub fn cascade_matrix(cam: &Camera, aspect: f32, n: f32, f: f32, sun_dir: Vec3, 
     sphere_shadow_matrix(centre, radius, sun_dir, size)
 }
 
-/// Light view-projection over the sphere `centre`, `radius`, snapped to texels, reaching
-/// up the light to catch tall casters.
+/// Snapped to texels, reaching up the light to catch tall casters.
 pub fn sphere_shadow_matrix(centre: Vec3, radius: f32, sun_dir: Vec3, size: u32) -> Mat4 {
     let radius = (radius * 16.0).ceil() / 16.0;
     let l = sun_dir.normalize();
     let up = if l.y.abs() > 0.99 { Vec3::X } else { Vec3::Y };
-    // Light view looks from the sun towards the centre.
     let light_view = look_to_mat4(Vec3::ZERO, -l, up);
-    // Snap the centre to texels in light space.
     let texel = 2.0 * radius / size as f32;
     let mut c_ls = light_view.transform_point3(centre);
     c_ls.x = (c_ls.x / texel).floor() * texel;

@@ -1,6 +1,4 @@
-//! Detached work that runs across frames: a [`Task`] is begun on a thread of its own and read
-//! when done, for what takes longer than a frame (a ship's meshes, a match's sinking baked);
-//! the pool's fork-join is for work within a frame.
+//! For work longer than a frame (her meshes, a sinking baked); the pool is for work within one.
 
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
@@ -17,14 +15,12 @@ struct Shared<T> {
     done: Condvar,
 }
 
-/// Work begun on a thread of its own, its result read once it is done.
 pub struct Task<T> {
     shared: Arc<Shared<T>>,
 }
 
 impl<T: Send + 'static> Task<T> {
-    /// Begins `work` on a thread named `name`. A panic in it is caught and kept as the task's
-    /// failure, read by [`Task::take`] or [`Task::wait`].
+    /// A panic in `work` is caught and kept as the task's failure.
     pub fn spawn<F>(name: &str, work: F) -> Self
     where
         F: FnOnce() -> T + Send + 'static,
@@ -49,7 +45,6 @@ impl<T: Send + 'static> Task<T> {
         Self { shared }
     }
 
-    /// A task already done, holding `value`.
     pub fn ready(value: T) -> Self {
         Self {
             shared: Arc::new(Shared {
@@ -59,13 +54,12 @@ impl<T: Send + 'static> Task<T> {
         }
     }
 
-    /// Whether it has finished, well or not (or been taken).
+    /// Finished well or not, or taken.
     pub fn is_done(&self) -> bool {
         !matches!(*self.lock(), State::Running)
     }
 
-    /// Its result if it is done, taken out of it; `None` while it runs or once taken. A
-    /// failure comes back as `Some(Err(what the panic said))`.
+    /// `None` while it runs or once taken; a failure is `Some(Err(what the panic said))`.
     pub fn take(&self) -> Option<Result<T, String>> {
         let mut state = self.lock();
         match std::mem::replace(&mut *state, State::Taken) {
@@ -79,7 +73,7 @@ impl<T: Send + 'static> Task<T> {
         }
     }
 
-    /// Waits for it to finish and takes its result. Panics if it was taken already.
+    /// Panics if it was taken already.
     pub fn wait(self) -> Result<T, String> {
         let mut state = self.lock();
         while matches!(*state, State::Running) {

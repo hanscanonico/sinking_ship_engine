@@ -1,4 +1,7 @@
-//! Headless capture of a material test scene: `cargo run -p shoal_render --example showcase -- out.png [sun_elevation]`.
+//! Headless capture of a material test scene.
+//! ```text
+//! cargo run -p shoal_render --example showcase -- out.png [sun_elevation]
+//! ```
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;

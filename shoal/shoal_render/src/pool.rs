@@ -1,19 +1,15 @@
-//! The mesh pool (ADR 0047): static meshes sub-allocated in a few large vertex and index
-//! buffers, so consecutive draws bind no buffers between them and a run can be one multi-draw.
-//! A mesh (or an `add_mesh_parts`) takes a range of one page, drawn by base vertex and first index.
+//! The mesh pool (ADR 0047): meshes in a few large buffers, so a run can be one multi-draw.
 
 use crate::Vertex;
 
-/// The first page's room, in corners and indices; each page after holds twice the last's, up to
-/// [`PAGE_MOST_VERTICES`] and [`PAGE_MOST_INDICES`] (a mesh larger than that gets a page its size).
+/// Each page after holds twice the last's, up to the most (a larger mesh gets a page its size).
 pub(crate) const PAGE_FIRST_VERTICES: u64 = 1 << 16;
 pub(crate) const PAGE_FIRST_INDICES: u64 = 1 << 18;
 /// 2^21 corners of 52 bytes: 104 MiB; 2^23 indices: 32 MiB.
 pub(crate) const PAGE_MOST_VERTICES: u64 = 1 << 21;
 pub(crate) const PAGE_MOST_INDICES: u64 = 1 << 23;
 
-/// Free stretches of a buffer, in elements: first fit, freed stretches joined to their
-/// neighbours.
+/// Free stretches of a buffer, in elements: first fit, given back joined to their neighbours.
 #[derive(Debug)]
 pub(crate) struct Ranges {
     /// (start, length), by start, none touching another.
@@ -21,7 +17,6 @@ pub(crate) struct Ranges {
 }
 
 impl Ranges {
-    /// A buffer of `capacity` elements, all free.
     pub fn new(capacity: u64) -> Ranges {
         Ranges {
             free: if capacity > 0 {
@@ -32,7 +27,6 @@ impl Ranges {
         }
     }
 
-    /// The start of `n` elements taken from the first stretch they fit, or none.
     pub fn take(&mut self, n: u64) -> Option<u64> {
         let k = self.free.iter().position(|&(_, len)| len >= n)?;
         let (start, len) = self.free[k];
@@ -44,12 +38,11 @@ impl Ranges {
         Some(start)
     }
 
-    /// Whether `n` elements fit in one stretch.
     pub fn fits(&self, n: u64) -> bool {
         self.free.iter().any(|&(_, len)| len >= n)
     }
 
-    /// Gives back `n` elements from `start`, joining the stretches either side.
+    /// Joins the stretches either side.
     pub fn give(&mut self, start: u64, n: u64) {
         if n == 0 {
             return;
@@ -76,15 +69,13 @@ impl Ranges {
         }
     }
 
-    /// Elements free in all.
     #[cfg(test)]
     pub fn free(&self) -> u64 {
         self.free.iter().map(|&(_, len)| len).sum()
     }
 }
 
-/// Where a pooled mesh's corners and indices are: its page, and the start and length of each
-/// range there.
+/// Each range as (start, length) in its page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Place {
     pub page: u32,
@@ -92,8 +83,7 @@ pub(crate) struct Place {
     pub indices: (u64, u64),
 }
 
-/// The ranges of the pool's pages, without their buffers: where a mesh goes, and when a page
-/// must be added.
+/// The ranges of the pool's pages, without their buffers.
 #[derive(Debug, Default)]
 pub(crate) struct Layout {
     /// Each page's free corners and indices, and its room.
@@ -101,8 +91,7 @@ pub(crate) struct Layout {
 }
 
 impl Layout {
-    /// Takes room for `v` corners and `i` indices in the first page that has both, or in a new
-    /// page (its room returned beside the place: corners, indices).
+    /// In the first page with room for both, or a new one whose room is returned beside.
     pub fn place(&mut self, v: u64, i: u64) -> (Place, Option<(u64, u64)>) {
         let found = self
             .pages
@@ -131,7 +120,6 @@ impl Layout {
         )
     }
 
-    /// Gives a place's ranges back to its page.
     pub fn free(&mut self, place: &Place) {
         let (vf, inf, _, _) = &mut self.pages[place.page as usize];
         vf.give(place.vertices.0, place.vertices.1);
@@ -145,37 +133,33 @@ impl Layout {
     }
 }
 
-/// A place taken, and how many meshes (parts of one `add_mesh_parts`) still draw from it.
 struct Taken {
     place: Place,
+    /// Parts of one `add_mesh_parts` still drawing from it.
     users: u32,
 }
 
-/// The pool: its pages' buffers, their layout, and the places taken (by number, a mesh's
-/// `MeshSlot::pooled`).
 #[derive(Default)]
 pub(crate) struct MeshPool {
     layout: Layout,
     /// Each page's vertex and index buffers.
     pages: Vec<(wgpu::Buffer, wgpu::Buffer)>,
+    /// By number, a mesh's `MeshSlot::pooled`.
     taken: crate::slots::Slots<Taken>,
 }
 
-/// A mesh's share of the pool: the buffers it draws from, where in them, and which place to
-/// give back when it goes.
 pub(crate) struct Pooled {
     pub vertices: wgpu::Buffer,
     pub indices: wgpu::Buffer,
     pub base_vertex: i32,
     pub first_index: u32,
+    /// The place to give back when the mesh goes.
     pub taken: crate::slots::Key,
     pub page: u32,
 }
 
 impl MeshPool {
-    /// Writes `vertices` and `indices` into the pool, for `users` meshes to draw from:
-    /// the buffers and where they went, or none when either is empty or the corners are too
-    /// many for a base vertex.
+    /// None when either is empty or the corners are too many for a base vertex.
     pub fn add(
         &mut self,
         device: &wgpu::Device,

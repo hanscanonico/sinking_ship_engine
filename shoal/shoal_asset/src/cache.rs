@@ -1,6 +1,4 @@
-//! Byte layout of the cache files, little-endian. A file is read whole into a 16-byte aligned
-//! buffer, so arrays are borrowed in place (`bytemuck`), never copied. A figure's extension
-//! chunks are each 16-byte aligned and start with their own version, [`FIGURE_CHUNK_VERSION`].
+//! Little-endian, read whole into a 16-byte aligned buffer so arrays are borrowed in place.
 //! ```text
 //! <stem>-<path hash>.model
 //! 0   "SHOALMDL"  u32 version  u32 0  u64 recipe  u64 key  u64 meta_len  u64 layouts
@@ -43,18 +41,17 @@ use crate::figure::{Channel, Clip, FigurePart, MorphTarget, Skeleton, Track, Trs
 use crate::hash::combine;
 use crate::{AssetError, MaterialLook};
 
-/// Model file layout. 2: materials carry their [`MaterialLook`]; figures their chunks.
+/// 2: materials carry their [`MaterialLook`]; figures their chunks.
 pub const MODEL_VERSION: u32 = 2;
-/// Texture file layout (and part of every texture key: bump it and every texture rebakes).
+/// Part of every texture key: bump it and every texture rebakes.
 pub const TEX_VERSION: u32 = 1;
-/// Layout of the SKIN, ANIM and MRPH chunks.
+/// Of the SKIN, ANIM and MRPH chunks.
 pub const FIGURE_CHUNK_VERSION: u32 = 1;
 const MODEL_MAGIC: &[u8; 8] = b"SHOALMDL";
 const TEX_MAGIC: &[u8; 8] = b"SHOALTEX";
 pub const HEADER: usize = 48;
 
-/// A hash of the vertex layouts a model file holds ([`Vertex`] in its parts, [`SkinnedVertex`]
-/// in its SKIN chunk): their sizes and attributes, so a changed layout rebakes on its own.
+/// Kept in the model file's header, so a changed vertex layout rebakes on its own.
 pub fn vertex_layouts() -> u64 {
     layouts_hash(&[
         (Vertex::SIZE, &Vertex::ATTRIBUTES),
@@ -62,7 +59,6 @@ pub fn vertex_layouts() -> u64 {
     ])
 }
 
-/// A hash of vertex layouts, each its size and its attributes.
 fn layouts_hash(layouts: &[(usize, &[VertexAttr])]) -> u64 {
     let mut h = 0;
     for &(size, attributes) in layouts {
@@ -76,7 +72,7 @@ fn layouts_hash(layouts: &[(usize, &[VertexAttr])]) -> u64 {
     h
 }
 
-/// A whole cache file, 16-byte aligned so arrays inside can be cast in place.
+/// 16-byte aligned so arrays inside can be cast in place.
 pub struct Blob(BlobInner);
 
 enum BlobInner {
@@ -137,14 +133,14 @@ impl Writer {
         self.u32(s.len() as u32);
         self.buf.extend_from_slice(s.as_bytes());
     }
-    /// A plain array, unaligned, with no count.
+    /// Unaligned, with no count.
     pub fn pods<T: Pod>(&mut self, v: &[T]) {
         self.buf.extend_from_slice(bytemuck::cast_slice(v));
     }
     pub fn align16(&mut self) {
         self.buf.resize(self.buf.len().next_multiple_of(16), 0);
     }
-    /// Append `bytes` 16-byte aligned; returns where they start.
+    /// 16-byte aligned; returns where they start.
     pub fn array(&mut self, bytes: &[u8]) -> usize {
         self.align16();
         let at = self.buf.len();
@@ -197,7 +193,7 @@ impl<'a> Reader<'a> {
         let n = self.u32()? as usize;
         String::from_utf8(self.take(n)?.to_vec()).map_err(|_| corrupt("name"))
     }
-    /// `n` plain values, copied out (any alignment).
+    /// Copied out, so any alignment.
     pub fn pods<T: Pod>(&mut self, n: usize) -> Result<Vec<T>, AssetError> {
         let bytes = n
             .checked_mul(std::mem::size_of::<T>())
@@ -207,7 +203,7 @@ impl<'a> Reader<'a> {
     pub fn f32(&mut self) -> Result<f32, AssetError> {
         Ok(self.f32s::<1>()?[0])
     }
-    /// A count, bounded by the bytes left so a damaged file cannot ask for huge allocations.
+    /// Bounded by the bytes left, so a damaged file cannot ask for huge allocations.
     pub fn count(&mut self) -> Result<usize, AssetError> {
         let n = self.u32()? as usize;
         if n > self.buf.len() - self.pos {
@@ -217,17 +213,17 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Where a source file stood when it was baked; paths are relative to the model's folder.
+/// Paths are relative to the model's folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceStamp {
     pub path: String,
     pub len: u64,
-    /// Modification time in ns since the Unix epoch: the cheap check before rehashing.
+    /// In ns since the Unix epoch: the cheap check before rehashing.
     pub mtime: u64,
     pub hash: u64,
 }
 
-/// The fixed head of a model file. (The recipe is kept for tools; the key already covers it.)
+/// No recipe: it is kept in the file for tools, and the key already covers it.
 pub struct ModelHeader {
     pub key: u64,
 }
@@ -250,7 +246,6 @@ pub fn read_model_header(bytes: &[u8]) -> Result<ModelHeader, AssetError> {
     Ok(ModelHeader { key })
 }
 
-/// Everything a model file holds, borrowed for writing.
 pub struct ModelOut<'a> {
     pub recipe: u64,
     pub key: u64,
@@ -348,7 +343,7 @@ fn range(base: usize, off: u64, len: usize, total: usize) -> Result<Range<usize>
     Ok(start..start + len)
 }
 
-/// Parse a model file; the sources come back for the caller to check.
+/// The sources come back for the caller to check.
 pub fn read_model(blob: Blob) -> Result<(BakedModel, Vec<SourceStamp>), AssetError> {
     let bytes = blob.bytes();
     let head = read_model_header(bytes)?;
@@ -538,9 +533,6 @@ pub fn read_texture(blob: Blob) -> Result<BakedTexture, AssetError> {
     })
 }
 
-// ---------------------------------------------------------------------------------------------
-// Figure chunks
-
 fn channel_tag(c: Channel) -> u8 {
     match c {
         Channel::Translation => 0,
@@ -636,7 +628,7 @@ fn write_morphs(parts: &[FigurePart]) -> Option<Vec<u8>> {
     Some(w.buf)
 }
 
-/// The SKIN, ANIM and (when any part has morph targets) MRPH chunks of a figure.
+/// MRPH only when some part has morph targets.
 pub fn write_figure_chunks(
     skeleton: &Skeleton,
     clips: &[Clip],
@@ -818,10 +810,9 @@ fn read_morphs(bytes: &[u8], parts: &mut [FigurePart]) -> Result<(), AssetError>
     Ok(())
 }
 
-/// The skeleton, clips and skinned parts of a figure.
 pub type FigureChunks = (Skeleton, Vec<Clip>, Vec<FigurePart>);
 
-/// Read a baked figure's chunks back; `None` when the model has no skin (not a figure).
+/// `None` when the model has no skin (not a figure).
 pub fn read_figure_chunks(model: &BakedModel) -> Result<Option<FigureChunks>, AssetError> {
     let Some(skin) = model.extension(EXT_SKIN) else {
         return Ok(None);
@@ -946,8 +937,7 @@ mod tests {
         ));
     }
 
-    /// A file made before vertices had a second UV (48 bytes, four attributes; a skinned one
-    /// 80, six) is stale by its header's hash alone: `MODEL_VERSION` did not need a bump.
+    /// Stale by the header's hash alone: `MODEL_VERSION` did not need a bump for the second UV.
     #[test]
     fn the_layouts_before_the_second_uv_hash_otherwise() {
         use shoal_mesh::AttrFormat::{Float32x2, Float32x3, Float32x4, Uint32x4};

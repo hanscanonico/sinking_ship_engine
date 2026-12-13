@@ -1,6 +1,7 @@
-//! The sea kept out of an open hold: a 10 x 6 m box sunk 2.5 m, its inner faces `LAYER_NO_SEA`.
-//! Writes `captures/excluder.png` and, with the mask off, `excluder_off.png`.
-//! `cargo run --release -p shoal_render --example excluder`
+//! The sea kept out of an open hold, its inner faces `LAYER_NO_SEA`; and with the mask off.
+//! ```text
+//! cargo run --release -p shoal_render --example excluder
+//! ```
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;
