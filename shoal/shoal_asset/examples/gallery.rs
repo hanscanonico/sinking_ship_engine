@@ -1,6 +1,4 @@
-//! Capture a gallery of one model file's parts in a row:
-//! `cargo run --release -p shoal_asset --example gallery -- assets/models/furniture.glb out.png`
-//! `--baked` loads through the asset cache, baked first if needed.
+//! `cargo run --release -p shoal_asset --example gallery -- MODEL.glb out.png [--baked]`
 
 use glam::{Mat4, Vec3};
 use shoal_asset::bake::{default_cache_dir, load_or_bake, BakeOptions};

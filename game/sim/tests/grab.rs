@@ -1,6 +1,4 @@
-//! GrabTests, from the Godot tests/unit/core/test_grab.gd: grabbing (#273): one Grab button takes
-//! the nearest prop in reach that can be held, and pressed again lets it go. A prop's holder is
-//! the one truth of who holds what.
+//! GrabTests, from the Godot tests/unit/core/test_grab.gd (#273).
 
 use crate::common;
 
@@ -16,7 +14,6 @@ use sim::{InputFrame, MatchSim, ShipProp, Ticks, Vec2, Vec3};
 
 const GRAB: i32 = InputFrame::GRAB;
 
-/// A match of so many seats on the flat deck carrying some props and nothing else.
 fn with(seats: i32, props: Vec<ShipProp>) -> MatchSim {
     sims::sim(seats, None, Some(deck::crated(props, None)))
 }
@@ -76,8 +73,6 @@ fn grab_pressed_again_lets_go_at_the_feet() {
     );
 }
 
-/// A prop that is not solid is no surface and no blocker, and a shove never lands on it: bodies
-/// walk through it.
 #[test]
 fn a_lifebuoy_on_the_deck_is_walked_through_and_never_shoved() {
     let mut sim = with(1, vec![ring(Vec3::ZERO)]);
@@ -113,8 +108,6 @@ fn a_lifebuoy_on_the_deck_is_walked_through_and_never_shoved() {
     assert_eq!(sim.state.props[0].shoved_by, -1);
 }
 
-/// Two seats pressing Grab at one prop on one tick: the nearer takes it, the other nothing; of two
-/// as near, the lower seat.
 #[test]
 fn the_nearer_brawler_wins_a_tied_grab_then_the_lower_seat() {
     let mut sim = with(2, vec![ring(Vec3::ZERO)]);
@@ -143,7 +136,6 @@ fn the_nearer_brawler_wins_a_tied_grab_then_the_lower_seat() {
     assert_eq!(even.state.props[0].holder, 0, "as near: the lower seat");
 }
 
-/// Of two props as near, a press takes the lower; one is all a body holds.
 #[test]
 fn a_press_takes_the_nearer_prop_then_the_lower_and_only_one() {
     let mut sim = with(
@@ -220,7 +212,6 @@ fn a_grab_needs_the_prop_in_reach_in_front_and_at_hand_height() {
     }
 }
 
-/// Grabbing is never a way out of a hit, a swim or a shove.
 #[test]
 fn no_grab_while_staggered_frozen_swimming_or_shoving() {
     let whats = [
@@ -254,9 +245,7 @@ fn no_grab_while_staggered_frozen_swimming_or_shoving() {
     }
 }
 
-/// The HUD's prompt asks GrabReach.WouldPress of the snapshot it draws: the prop it names is the
-/// one the next press takes, and with the hands full it names none to take but the one to let go
-/// of.
+/// The HUD's prompt asks GrabReach.WouldPress; with full hands it names only the one to let go.
 #[test]
 fn the_reach_query_names_what_the_next_press_takes() {
     let places = [Vec3::ZERO, Vec3::new(-2.0, 0.0, 0.0), Vec3::ZERO];
@@ -295,8 +284,6 @@ fn the_reach_query_names_what_the_next_press_takes() {
     }
 }
 
-/// A ring afloat at hand — knocked loose where the water rises — is taken off the water by a body
-/// standing beside it, as one lying on the deck is.
 #[test]
 fn a_grab_takes_a_floating_ring_at_hand() {
     let mut sim = with(1, vec![ring(Vec3::new(1.0, 0.0, 0.0))]);

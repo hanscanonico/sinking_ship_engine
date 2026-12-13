@@ -1,6 +1,4 @@
-//! C#'s SwimmingTests, test for test (from the Godot tests/unit/core/test_swimming.gd). The sea
-//! as a countdown (SH5): swimming, the cold meter, wading and climbing out. A height or a speed
-//! the Godot test writes into a body is rounded as its Vector3 holds it (`put`, `lift`).
+//! SwimmingTests (Godot tests/unit/core/test_swimming.gd): the sea as a countdown (SH5).
 
 use crate::common;
 
@@ -35,13 +33,13 @@ fn seat(sim: &MatchSim, seat: usize) -> &PlayerState {
     &sim.state.seats[seat]
 }
 
-/// A body's feet set at a height, as a Godot Vector3 holds it.
+/// Rounded as a Godot Vector3 holds it.
 fn put(sim: &mut MatchSim, seat: usize, y: f64) {
     let player = &mut sim.state.seats[seat];
     player.pos = player.pos.with_y(y).held();
 }
 
-/// A body's speed upward, as a Godot Vector3 holds it.
+/// Rounded as a Godot Vector3 holds it.
 fn lift(sim: &mut MatchSim, seat: usize, speed: f64) {
     let player = &mut sim.state.seats[seat];
     player.vel = player.vel.with_y(speed).held();
@@ -55,8 +53,7 @@ fn flat(player: &PlayerState) -> f64 {
     Vec2::new(player.vel.x, player.vel.z).held().length()
 }
 
-/// Two seats on the flat deck standing a freeboard out of the sea under a sinking: seat 0
-/// afloat just outside its starboard edge, seat 1 standing well clear of it.
+/// Seat 0 afloat just outside the starboard edge, seat 1 well clear of it.
 fn beside_the_deck(freeboard: f64, sinking: Option<SinkScenario>) -> MatchSim {
     let mut sim = sims::sim(2, sinking, Some(sims::low_deck(freeboard)));
     sims::place(&mut sim, 1, Vec3::new(-10.0, 0.0, 0.0), 0.0);
@@ -122,9 +119,7 @@ fn entering_the_sea_starts_swimming() {
     );
 }
 
-/// Seat 0 dropped from rest a height over the open sea beside the flat deck; returns the
-/// deepest its feet went under the sea and the seconds it took to float back up to rest,
-/// infinity when it never did (it went out first).
+/// The deepest its feet went and the seconds to float back to rest (infinite if it went out).
 fn drop_into_the_sea(height: f64) -> [f64; 2] {
     let rules = rules();
     let mut sim = sims::sim(2, None, None);
@@ -225,8 +220,7 @@ fn climb_needs_an_edge_within_reach() {
     let rules = rules();
     let climb_ticks = Ticks::from_seconds(rules.climb_time);
 
-    // The deck 0.4 m out of the sea, its railing along this stretch: in reach, and a railing
-    // never stops a climb.
+    // The deck 0.4 m out of the sea, railed here: a railing never stops a climb.
     let mut sim = beside_the_deck(0.4, None);
     let climbed = sims::of(
         &sims::step_frame(
@@ -248,7 +242,6 @@ fn climb_needs_an_edge_within_reach() {
         "the whole circle on it"
     );
 
-    // Pressing away from the edge, or toward one out of reach: no climb.
     let mut away = beside_the_deck(0.4, None);
     sims::step_frame(
         &mut away,
@@ -547,9 +540,7 @@ fn a_shove_on_a_climber_knocks_it_back_in_through_the_hit_stop() {
 
 #[test]
 fn a_swimmer_crosses_a_submerged_deck_edge() {
-    // The flat deck's whole edge under the sea, anywhere from too deep to climb out onto to
-    // too deep to stand on: swimming in from the open sea, it floats over the edge and onto
-    // the deck rather than meeting it as a wall.
+    // Too deep to climb out onto, too shallow to stand on: not a wall either.
     let rules = rules();
     for under in [0.4, 0.7, 1.0] {
         let layout = deck::layout("flat_deck");
@@ -582,8 +573,7 @@ fn a_swimmer_crosses_a_submerged_deck_edge() {
 
 #[test]
 fn a_swimmer_under_a_flooding_deck_stays_inside_the_hull() {
-    // The steamer's lower deck filling to over the main deck above it: a swimmer in a port
-    // cabin, pressed against the hull, swims for the hull side all the while.
+    // A swimmer in a port cabin pressed against the hull while her lower deck fills.
     let rules = rules();
     let layout = deck::layout("steamer");
     let rising = sims::scenario_of(
@@ -623,9 +613,7 @@ fn a_swimmer_under_a_flooding_deck_stays_inside_the_hull() {
     );
 }
 
-/// The steamer level, the sea a metre over her main deck: hold and forepeak full, air trapped over
-/// the hold under the forecastle (water 0.2 m over its top, at 0.8 m of sea over the atmosphere),
-/// her engine room flooding, its air free; seat 1 dry on the bridge.
+/// Air trapped over the hold, under the forecastle; the engine room's air free.
 fn bow_under() -> MatchSim {
     let layout = deck::layout("steamer");
     let mut sim = sims::sim(2, None, Some(layout.clone()));
@@ -645,7 +633,6 @@ fn bow_under() -> MatchSim {
     sim
 }
 
-/// Whether a seat's head is in trapped air under a sim's pose.
 fn breathes_pocket_air(sim: &MatchSim, seat: usize) -> bool {
     let player = &sim.state.seats[seat];
     sim.pose()
@@ -654,8 +641,6 @@ fn breathes_pocket_air(sim: &MatchSim, seat: usize) -> bool {
 
 #[test]
 fn swimmer_surfaces_in_a_pocket() {
-    // Deep in the flooded hold under the forecastle, it floats up through the hold's open top
-    // into the pocket over it and rests at that water, not the sea's.
     let rules = rules();
     let mut sim = bow_under();
     sims::swim(&mut sim, 0, Vec3::new(13.5, 0.0, 0.0), 0.0);
@@ -709,8 +694,6 @@ fn swimmer_waits_in_a_pocket_longer_than_the_cold_meter() {
 
 #[test]
 fn pocket_rate_applies_only_with_the_head_in_trapped_air() {
-    // Four swimmers, a second each: in the pocket, under the flooded hold's deck, in the
-    // engine room's free air over its water, and in the open sea.
     let rules = rules();
     let places = [
         "in the pocket",
@@ -755,9 +738,7 @@ fn pocket_rate_applies_only_with_the_head_in_trapped_air() {
 
 #[test]
 fn swimmer_crosses_a_flooded_doorway_to_the_next_pocket() {
-    // The sea 2.4 m over her main deck: the deckhouse's rooms flooded over their door
-    // lintels, 2.1 m up, each trapping the air between them and its ceiling. From the hall's
-    // pocket a swimmer ducks under the saloon door's lintel and surfaces in the saloon's.
+    // The sea 2.4 m over her main deck floods the deckhouse over its lintels, 2.1 m up.
     let rules = rules();
     let layout = deck::layout("steamer");
     let mut sim = sims::sim(2, None, Some(layout.clone()));
@@ -806,9 +787,7 @@ fn swimmer_crosses_a_flooded_doorway_to_the_next_pocket() {
 
 #[test]
 fn swimmer_climbs_onto_a_dry_face_in_a_pocket() {
-    // The deckhouse hall's air a pocket, its water 0.5 m deep, a bench in it 0.75 m up (test data:
-    // an upturned hull's old floors are a pocket's dry faces): a swimmer beside the bench climbs
-    // onto it as onto a deck edge, stands dry, and its meter refills.
+    // A bench in the hall's pocket, test data: an upturned hull's old floors are dry faces.
     let rules = rules();
     let mut layout = deck::layout("steamer");
     layout.platforms.push(ShipPlatform {
@@ -861,9 +840,7 @@ fn swimmer_climbs_onto_a_dry_face_in_a_pocket() {
     );
 }
 
-/// The ferry's crew quarters 0.4 m deep in their own water, the cells under and beside them dry
-/// (seed 23, a minute in): a seat off its feet lies on the room's floor. Read in the cell under
-/// it, the floor was no bottom, and the swimmer sank through it and out through the side wall.
+/// Seed 23: read in the dry cell under it, the floor was no bottom and it sank out of her.
 #[test]
 fn a_swimmer_in_a_shallow_flooded_room_stays_on_its_floor() {
     let rules = rules();
@@ -915,9 +892,7 @@ fn a_swimmer_in_a_shallow_flooded_room_stays_on_its_floor() {
     );
 }
 
-/// The trawler's working deck half a metre under, the wing under it dry (seed 10, 5:40): a seat
-/// swims over the companionway's head down to the side passage, where its feet are in the dry
-/// wing's cell: out of the water over the stair, it stands on it and walks down.
+/// Seed 10, 5:40: down the companionway, its feet in the dry wing's cell.
 #[test]
 fn a_swimmer_carried_over_a_dry_compartment_lands_on_its_floor() {
     let rules = rules();
@@ -975,9 +950,7 @@ fn a_swimmer_carried_over_a_dry_compartment_lands_on_its_floor() {
     );
 }
 
-/// The trawler's working deck 0.8 m under, the wing under it dry (seed 6, 3:00): a seat
-/// swimming on that deck goes down the companionway to the side passage, and stands a step
-/// under that deck once it is out of its water (#777).
+/// Seed 6, 3:00 (#777).
 #[test]
 fn a_swimmer_going_down_a_stair_under_a_flooded_deck_stands_a_step_under_it() {
     let rules = rules();
@@ -1040,8 +1013,7 @@ fn a_swimmer_going_down_a_stair_under_a_flooded_deck_stands_a_step_under_it() {
     );
 }
 
-/// That swimmer on the head of the stair, less than a step under the flooded deck, turns back
-/// for the deck: it swims up the stair onto the deck, never thrown back down it (#777).
+/// Never thrown back down the stair (#777).
 #[test]
 fn a_swimmer_on_a_stair_under_a_flooded_deck_swims_back_up_onto_it() {
     let rules = rules();
@@ -1107,9 +1079,7 @@ fn a_swimmer_on_a_stair_under_a_flooded_deck_swims_back_up_onto_it() {
     within(swimmer.pos.y, 0.0, 0.0001, "on the deck");
 }
 
-/// The trawler dry, the sea a metre under her main deck, and a seat off its feet in the air
-/// over her working deck, still on its way up, as one whose water has gone from under it: it
-/// falls where it is and lands on the deck under it, as any body in the air.
+/// Still on its way up when its water goes: it falls as any body in the air.
 #[test]
 fn a_swimmer_with_no_water_under_it_falls_to_the_floor() {
     let rules = rules();
@@ -1162,9 +1132,7 @@ fn a_swimmer_with_no_water_under_it_falls_to_the_floor() {
     within(swimmer.pos.y, deck_height, 0.0001, "at its height");
 }
 
-/// The trawler dry, and a seat off its feet lying on the lower deck of her fish hold, as one
-/// whose water has run out from under it. That deck is 2.2 m down, a height a body's feet keep
-/// a hair under (a Vector3 rounds it down): the deck they lie on is still the floor under them.
+/// The deck is 2.2 m down, which a Vector3 rounds a hair under: still the floor under it.
 #[test]
 fn a_swimmer_lying_on_a_dry_floor_stands_on_it() {
     let trawler = deck::layout("trawler");
@@ -1212,9 +1180,7 @@ fn a_swimmer_lying_on_a_dry_floor_stands_on_it() {
     }
 }
 
-/// The tug level with the sea at her main deck, dry inside (seed 3, 1:04): a seat in the sea
-/// alongside her engine room, past the wall of it and inside her shell's line, has its feet in
-/// that cell's box. The cell's want of water is not the swimmer's: it floats at the sea's level.
+/// Seed 3, 1:04: its feet in a dry cell's box, inside her shell's line but outside her.
 #[test]
 fn a_swimmer_alongside_her_keeps_the_seas_level() {
     let rules = rules();
@@ -1259,8 +1225,7 @@ fn a_swimmer_alongside_her_keeps_the_seas_level() {
     }
 }
 
-/// The flat deck a depth under the sea, a swimmer afloat over it — and, where roof is not
-/// infinite, a deck that high over it, wide of it on every side.
+/// An infinite `roof` is none.
 fn over_a_sunk_deck(depth: f64, roof: f64) -> MatchSim {
     let mut layout = deck::crated(Vec::new(), None);
     if roof != f64::INFINITY {
@@ -1280,9 +1245,7 @@ fn over_a_sunk_deck(depth: f64, roof: f64) -> MatchSim {
     sim
 }
 
-/// Air going free under a swimmer lifts it at up to blast_speed a pocket, faster than the water
-/// floats it (Falls.BlastOn): for as long as it blows the swimmer rises, and a deck over it
-/// stops its head as it stops a body's in the air (#791, #792).
+/// Air going free lifts it faster than the water floats it (Falls.BlastOn, #791, #792).
 #[test]
 fn a_swimmer_lifted_under_a_deck_is_stopped_by_it() {
     let rules = rules();
@@ -1336,7 +1299,6 @@ fn a_swimmer_lifted_under_a_deck_is_stopped_by_it() {
     }
 }
 
-/// Under the open sky the same lift carries it up out of the water, to fall back in.
 #[test]
 fn a_swimmer_lifted_under_the_sky_rises_out_of_the_water() {
     let rules = rules();

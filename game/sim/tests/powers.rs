@@ -1,5 +1,4 @@
-//! The six passive powers of ADR 0109, each as the match plays it: Sprint, Slide tackle, Brace
-//! kick, Undertow, Heavy hands and Finder; every copy adding the whole of what one gives.
+//! The six passive powers of ADR 0109; every copy adds the whole of what one gives.
 
 use crate::common;
 
@@ -54,8 +53,7 @@ fn idle(seat: i32) -> InputFrame {
     frame(seat, Vec2::ZERO, 0)
 }
 
-/// A match of some kinds on a layout, seat 0 holding the listed ones (by their index among the
-/// kinds, a kind twice for two), calm unless a sinking is given.
+/// Seat 0 holds the listed kinds by index (a kind twice for two); calm unless a sinking given.
 fn powered(
     kinds: Vec<Arc<BonusKind>>,
     held: Vec<i32>,
@@ -74,7 +72,7 @@ fn powered(
     made
 }
 
-/// The planar speed of a seat, or of the one it holds while frozen.
+/// Or of the one it holds while frozen.
 fn speed(sim: &MatchSim, seat: usize) -> f64 {
     sims::sent(&sim.state.seats[seat]).length()
 }
@@ -86,12 +84,11 @@ fn near(actual: f64, expected: f64, within: f64, what: &str) {
     );
 }
 
-/// Steps a match, seat 0 and seat 1 each sending a frame every tick.
 fn step2(sim: &mut MatchSim, first: InputFrame, second: InputFrame, ticks: i32) -> Vec<SimEvent> {
     sims::step(sim, Some(&sims::frames(&[first, second])), ticks)
 }
 
-/// Up the deck under a sim's pose, a unit vector in the deck plane.
+/// A unit vector in the deck plane.
 fn uphill(sim: &MatchSim) -> Vec2 {
     let gravity = sim.pose().ship_gravity(sim.config.rules.gravity);
     -Vec2::new(gravity.x, gravity.z).normalized()
@@ -196,7 +193,7 @@ mod the_data {
 mod sprint {
     use super::*;
 
-    /// Seat 0 walking aft to fore from rest for a second: its speed each tick.
+    /// Its speed each tick over a second's walk from rest.
     fn walked(held: Vec<i32>) -> Vec<f64> {
         let mut sim = powered(vec![sprint()], held, 1, None, None);
         sims::place(&mut sim, 0, Vec3::new(-12.0, 0.0, 0.0), 0.0);
@@ -246,8 +243,7 @@ mod sprint {
         near(swum(vec![0]), rules.swim_speed * 1.35, 1e-6, "sprinting");
     }
 
-    /// A scramble (ADR 0106) is a climb on hands and feet, not a walk: twenty Sprints scramble up
-    /// a 45° face at the scramble's pace, as a seat without them does, and slide back as fast.
+    /// A scramble (ADR 0106) is a climb on hands and feet, not a walk.
     #[test]
     fn a_sprinter_scrambles_at_the_scrambles_pace() {
         let climbed = |held: Vec<i32>| {
@@ -282,8 +278,7 @@ mod sprint {
 mod slide_tackle {
     use super::*;
 
-    /// Seat 0 holding `held` of [sprint, slide tackle] runs fore from rest at seat 1, standing
-    /// 4 m ahead facing a way; steps till well past the meeting.
+    /// `held` of [sprint, slide tackle]; steps till well past the meeting.
     fn run_at(held: Vec<i32>, target: InputFrame, facing_deg: f64) -> (MatchSim, Vec<SimEvent>) {
         let mut sim = powered(vec![sprint(), slide_tackle()], held, 2, None, None);
         sims::place(&mut sim, 0, Vec3::new(-6.0, 0.0, 0.0), 0.0);
@@ -328,8 +323,7 @@ mod slide_tackle {
 
     #[test]
     fn a_slide_down_a_deck_tackles_the_seat_below() {
-        // Heeled 25°: past the grip, a body sliding to starboard (+z) gathers speed; seat 1
-        // below it braces with its back to it.
+        // Heeled 25°, past the grip: a body sliding to starboard (+z) gathers speed.
         let slide = |held: Vec<i32>| {
             let mut sim = powered(
                 vec![sprint(), slide_tackle()],
@@ -356,9 +350,7 @@ mod slide_tackle {
 mod brace_kick {
     use super::*;
 
-    /// Seat 0, holding `held` of [brace kick], taps a shove at seat 1 0.3 m beyond reach's
-    /// start, its first frame's buttons `buttons` and BRACE held through the windup if
-    /// `braced`; on a sinking when given. Returns seat 1's speed as the shove lands.
+    /// Taps a shove at seat 1 0.3 m beyond reach's start; seat 1's speed as it lands.
     fn kicked(held: Vec<i32>, braced: bool, sinking: Option<sim::SinkScenario>) -> (f64, usize) {
         let rules = matches::rules();
         let mut sim = powered(vec![brace_kick()], held, 2, None, sinking);
@@ -405,8 +397,7 @@ mod brace_kick {
         near(plain, rules.knockback, 1e-6, "braced, without the bonus");
     }
 
-    /// Scrambling up a face too steep to stand on (ADR 0106), Grab held and no Brace, a seat
-    /// kicks the scrambler above it: holding on by hands and feet is a stance braced too.
+    /// Holding on by hands and feet is a stance braced too (ADR 0106).
     #[test]
     fn a_scramble_is_a_stance_to_kick_from() {
         let rules = matches::rules();
@@ -447,7 +438,7 @@ mod brace_kick {
         }
     }
 
-    /// A seat hanging by a hold throws no shove (ADR 0106), so no kick either, Brace kick or not.
+    /// A seat hanging by a hold throws no shove (ADR 0106), so no kick either.
     #[test]
     fn a_hanging_seat_kicks_nobody() {
         let rules = matches::rules();
@@ -488,8 +479,7 @@ mod brace_kick {
 mod undertow {
     use super::*;
 
-    /// Seat 0 swimming off the flat deck's starboard rail gap at a freeboard, holding `held` of
-    /// [undertow], shoves up at seat 1 standing at the deck's edge over it; steps two seconds.
+    /// Seat 0 swims off the rail gap, shoving up at seat 1 at the deck's edge; two seconds.
     fn pull(held: Vec<i32>, freeboard: f64) -> (MatchSim, Vec<SimEvent>) {
         let rules = matches::rules();
         let mut sim = powered(
@@ -557,8 +547,7 @@ mod undertow {
 mod heavy_hands {
     use super::*;
 
-    /// Seat 0 holding `held` of [heavy hands, steady] taps a shove at seat 1, which holds three
-    /// Steadys, with `loose` knocked loose a shove by the rules; returns the match after.
+    /// Seat 1 holds three Steadys; `loose` is what the rules knock loose a shove.
     fn shoved(held: Vec<i32>, loose: i32) -> (MatchSim, f64) {
         let rules = matches::rules();
         let mut bonus_rules = matches::bonus_rules_of(

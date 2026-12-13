@@ -1,6 +1,4 @@
-//! WalkGraphTitanicSpacesTests (Godot test_walk_graph_titanic_spaces.gd): from every space in
-//! the Titanic's old voids the walk graph finds a way up and a body walks it. DoorwayWaysTests:
-//! every way kept through a doorway beside a stair is one a body walks, on her and her sisters.
+//! WalkGraphTitanicSpacesTests, DoorwayWaysTests (Godot test_walk_graph_titanic_spaces.gd).
 
 use crate::common;
 
@@ -31,7 +29,7 @@ fn s(name: &'static str, x: f64, y: f64, z: f64) -> (&'static str, Vec3) {
     (name, Vec3::new(x, y, z).held())
 }
 
-/// Each space by name, and a point on its floor clear of its stairs, holes and machinery.
+/// A point on each floor clear of its stairs, holes and machinery.
 fn spaces() -> Spaces {
     vec![
         s("boiler room 6", 66.5, TANK_TOP, 7.0),
@@ -45,7 +43,6 @@ fn spaces() -> Spaces {
     ]
 }
 
-/// Her estimated spaces, as the Small Titanic keeps them.
 fn estimated_spaces() -> Spaces {
     vec![
         s("boiler room 6", 55.5, TANK_TOP, 4.0),
@@ -97,8 +94,7 @@ fn estimated_spaces() -> Spaces {
     ]
 }
 
-/// The working passages E and F decks had before their plates laid them, kept by her smaller
-/// sister.
+/// E and F decks' working passages before their plates laid them, kept by her smaller sister.
 fn small_spaces() -> Spaces {
     vec![
         s("F deck working corridor, boiler room 6", 58.0, F_DECK, -4.0),
@@ -134,8 +130,7 @@ fn at(spaces: &Spaces, name: &str) -> Vec3 {
         .unwrap_or_else(|| panic!("{name}"))
 }
 
-/// The small Titanic, as the reference laid her out: the game's fleet no longer carries her
-/// (ADR 0122), but her spaces still walk the walk graph.
+/// The game's fleet no longer carries her (ADR 0122), but her spaces still walk the graph.
 fn small() -> Arc<ShipLayout> {
     Arc::new(common::on_reference(|| deck::layout("small_titanic")))
 }
@@ -195,7 +190,6 @@ fn has_a_way_up(layout: &Arc<ShipLayout>, spaces: &Spaces) {
     }
 }
 
-/// A sim of two on a layout held dry, seat 0 at a point and seat 1 out of the way.
 fn walker(layout: &Arc<ShipLayout>, at: Vec3) -> MatchSim {
     let mut sim = sims::sim(2, None, Some((**layout).clone()));
     sims::place(&mut sim, 0, at, 0.0);
@@ -206,8 +200,6 @@ fn walker(layout: &Arc<ShipLayout>, at: Vec3) -> MatchSim {
 
 #[test]
 fn a_body_crawls_out_of_no3_holds_double_bottom_and_none_goes_into_it_flooded() {
-    // Out from under No. 3 hold's tank top on hands and knees and up through a manhole into the
-    // hold's port part.
     let layout = small();
     let graph = graph_of(&layout);
     let double_bottom = room(&layout, "No. 3 hold double bottom");
@@ -281,8 +273,7 @@ fn a_body_crawls_out_of_the_turbine_rooms_double_bottom() {
 
 #[test]
 fn a_body_walks_aft_along_the_working_passage_through_a_bulkheads_door() {
-    // From over the electric room through bulkhead N's E deck door (wtd_e_n) to over the forward
-    // after hold.
+    // Through bulkhead N's E deck door (wtd_e_n).
     let layout = small();
     let graph = graph_of(&layout);
     let goal = room(&layout, "E deck working passage, after hold, forward");
@@ -298,8 +289,7 @@ fn a_body_walks_aft_along_the_working_passage_through_a_bulkheads_door() {
     assert_eq!(*passed.last().unwrap(), goal, "through the bulkhead's door");
 }
 
-/// A body standing still in the depth of a bulkhead's door (wtd_f_d, wtd_f_c), floor in no room,
-/// stands in the room nearer it and walks on through into the other, either way.
+/// Its floor in no room (wtd_f_d, wtd_f_c), it stands in the room nearer it.
 #[test]
 fn a_body_standing_in_a_bulkhead_doors_depth_walks_on_through_it() {
     let layout = small();
@@ -345,30 +335,27 @@ fn a_body_standing_in_a_bulkhead_doors_depth_walks_on_through_it() {
     }
 }
 
-/// How many lines either side of a portal's middle a body is tried along, spread evenly out to
-/// SPARE past either side of its width; and how far back from its line on each a body is set down.
+/// Lines either side of a portal's middle a body is tried along, out to SPARE past its width.
 const LINES: i32 = 8;
 const SPARE: f64 = 0.2;
 const BACKS: [f64; 3] = [0.5, 0.8, 1.2];
 
-/// How long a body walks along a portal's way on each try, in ticks: two seconds.
+/// Two seconds.
 const WALK_TICKS: i32 = 60;
 
-/// How far past a doorway's line a body stands to have gone through it, in metres.
+/// Metres past a doorway's line a body stands to have gone through it.
 const PAST: f64 = 0.001;
 
 /// How much less than a body's radius round its feet a blocker it is pressed into reaches (#561).
 const PRESSED: f64 = 0.02;
 
-/// How near a stair's area, grown by this, a doorway portal's line stands to be tried; and how far
-/// out of the stair's heights its floor may stand.
+/// How near a stair a doorway's line stands to be tried; STOREY, out of the stair's heights.
 const NEAR: f64 = 1.2;
 const STOREY: f64 = 0.5;
 
 /// How many ticks one sim is walked before a fresh one is made.
 const FRESH: i32 = 20000;
 
-/// Where the other body stands out of the way: on her poop deck, aft.
 fn astern() -> Vec3 {
     Vec3::new(-137.9, 3.3125, 0.0).held()
 }
@@ -420,15 +407,12 @@ fn every_way_through_a_doorway_by_a_stair_is_walked() {
     }
 }
 
-/// A sim of a layout with two bodies, her held level and dry.
 fn doorway_sim(layout: &Arc<ShipLayout>) -> MatchSim {
     let mut sim = sims::sim(2, None, Some((**layout).clone()));
     bots::hold(&mut sim, &dry(layout));
     sim
 }
 
-/// Whether a portal's line stands within NEAR of a stair of a layout, its floor within STOREY of
-/// the stair's heights.
 fn by_a_stair(layout: &ShipLayout, portal: &Portal) -> bool {
     let at = Vec2::new(portal.entry.x, portal.entry.z);
     layout.ramps.iter().any(|ramp| {
@@ -438,7 +422,6 @@ fn by_a_stair(layout: &ShipLayout, portal: &Portal) -> bool {
     })
 }
 
-/// Whether a body in a sim's seat 0 walks through a portal of a graph its own way on any try.
 fn walked(sim: &mut MatchSim, graph: &Shared<WalkGraph>, portal: &Portal) -> bool {
     let rules = deck::rules();
     let way = portal.along.normalized().held();
@@ -476,8 +459,7 @@ fn walked(sim: &mut MatchSim, graph: &Shared<WalkGraph>, portal: &Portal) -> boo
     false
 }
 
-/// Whether the body in a sim's seat 0, walked WALK_TICKS ticks along a way, comes to stand in a
-/// portal's to zone PAST a line, never PRESSED before.
+/// Walked WALK_TICKS along a way, it stands in the portal's to zone PAST its line, never PRESSED.
 fn walks_through(
     sim: &mut MatchSim,
     graph: &Shared<WalkGraph>,

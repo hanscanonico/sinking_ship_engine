@@ -1,6 +1,4 @@
-//! OutcomeClassifierTests, whole: outcomes are labels read off a finished timeline (§5b.4) —
-//! every label from a timeline made by hand, her leans at a few seconds, how it ends and the
-//! events it carries, so each is the classifier's reading alone, no physics behind it.
+//! OutcomeClassifierTests, whole (§5b.4): every label from a timeline made by hand, no physics.
 
 use std::sync::Arc;
 
@@ -9,9 +7,7 @@ use sim::sinking::sink_timeline::{Event, EventKind, TimelineEnd};
 use sim::sinking::{OutcomeClassifier, SinkTimeline};
 use sim::SimMath;
 
-/// A timeline by hand: rows of [seconds, trim_deg, heel_deg] ending as `end`, with `events`; a
-/// row's turn is the Godot test's Basis(BACK, -trim) * Basis(RIGHT, heel). SimMath's sines, not
-/// C#'s, so held to the labels, never to bits.
+/// Rows of [seconds, trim_deg, heel_deg]; SimMath's sines, not C#'s, so held to labels, not bits.
 fn timeline(rows: &[[f64; 3]], end: TimelineEnd, events: Vec<Event>) -> Arc<SinkTimeline> {
     let mut made = SinkTimeline::default();
     for row in rows {
@@ -22,8 +18,7 @@ fn timeline(rows: &[[f64; 3]], end: TimelineEnd, events: Vec<Event>) -> Arc<Sink
         let (st, ct) = (SimMath::sin(trim), SimMath::cos(trim));
         let (sh, ch) = (SimMath::sin(heel), SimMath::cos(heel));
 
-        // About z by trim: rows (ct, -st, 0), (st, ct, 0), (0, 0, 1); about x by heel: rows
-        // (1, 0, 0), (0, ch, -sh), (0, sh, ch). Their product, row-major.
+        // Godot's Basis(BACK, -trim) * Basis(RIGHT, heel), row-major.
         made.rotations
             .extend([ct, -st * ch, st * sh, st, ct * ch, -ct * sh, 0.0, sh, ch]);
     }
@@ -109,8 +104,7 @@ fn rolling_past_her_beam_ends_capsizes_her() {
         vec![Outcome::OntoHerSide, Outcome::Capsized, Outcome::Fast]
     );
 
-    // Capped floating bottom up: held up by the air she trapped, still leaking (§5b.1) — not
-    // a survival a match keeps, but its own label.
+    // Bottom up on trapped air, still leaking (§5b.1): its own label, not a survival.
     assert_eq!(
         labels(
             &[[0.0, 0.0, 0.0], [300.0, 0.0, -150.0]],

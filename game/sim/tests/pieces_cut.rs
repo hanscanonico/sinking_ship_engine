@@ -1,6 +1,4 @@
-//! The C# `PiecesCutTests`: Pieces.Cut, exact (Pieces.Drawn): a piece's parts that lie wholly
-//! within its stretch are hers to the bit, so its fittings there are drawn with her meshes; the
-//! cut the match stands on, as the Godot game works it, keeps its own numbers (faces_golden).
+//! The C# `PiecesCutTests`; the match's own cut keeps its numbers (faces_golden).
 
 use crate::common;
 
@@ -11,12 +9,10 @@ use sim::ship_blocker::BlockerShape;
 use sim::sinking::piece_structure::PieceStructure;
 use sim::{Pieces, Rect2, Vec2};
 
-/// Whether every area of some is among others.
 fn superset(of: &[Rect2], some: &[Rect2]) -> bool {
     some.iter().all(|area| of.contains(area))
 }
 
-/// The areas wholly within a low and a high along her.
 fn within(areas: impl Iterator<Item = Rect2>, low: f64, high: f64) -> Vec<Rect2> {
     areas
         .filter(|area| area.position.x >= low && area.end().x <= high)

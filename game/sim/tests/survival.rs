@@ -1,6 +1,4 @@
-//! SurvivalTests (Godot tests/unit/core/test_survival.gd): the last seat in wins as it is left
-//! alone and plays on for nothing (ADR 0107); places are the order seats go out in. The data
-//! hashes pinned are the sim's own, taken again when the default data moves.
+//! SurvivalTests (Godot test_survival.gd, ADR 0107); hashes retaken when default data moves.
 
 use crate::common;
 
@@ -16,17 +14,14 @@ use sim::player_state::Cause;
 use sim::sim_event::EventKind;
 use sim::{MatchConfig, MatchSim, Vec3};
 
-/// The default match's data hash of input logs of format 1: survival's, its ending's (ADR 0107),
-/// so no log of format 1 plays; taken again with the bonus supply (ADR 0104), scrambling and
-/// holds (ADR 0106) and the six powers (ADR 0109), so no replay from before any of them plays.
+/// Format-1 logs' hash, retaken for ADRs 0104, 0106, 0107, 0109: no older replay plays.
 const DEFAULT_HASH: &str = "32504f68bd5a8cc4d2cf3be7250556fe2f31a7cb88ee3da319746049bcd8eafc";
 
 /// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.
 const DEFAULT_HASH_WITH_SEA: &str =
     "9616252eb482cfb378111730a355978cfd4b216cd34f57d22a6b360933c7e99f";
 
-/// The default match's hash as logs were held to it before a match was won at one seat left
-/// (ADR 0107): with the sea, without the rule.
+/// Before the win at one seat left (ADR 0107): with the sea, without the rule.
 const HASH_BEFORE_THE_WIN: &str =
     "eb5f893757a62e672c553556503c046da3c03edecf0846f08898aaa67dd361b0";
 
@@ -37,8 +32,7 @@ fn from_rules(name: &str) -> MatchConfig {
     MatchConfig::from_rules(&matches::match_rules(name), 1701, 0, "", None)
 }
 
-/// Two seats on the flat deck, her sinking over 2 s past a whole cold meter: seat 0 swims, out by
-/// the cold a meter in; seat 1 stands on deck.
+/// Seat 0 swims, out by the cold a meter in; seat 1 stands on deck; she sinks 2 s later.
 fn duel() -> MatchSim {
     let over = deck::rules().cold_meter + 2.0;
     let config = sims::config_over(
@@ -69,8 +63,7 @@ fn a_replay_refuses_a_log_recorded_under_the_battle_royale() {
     assert!(InputLog::new(Some(&config), 0).matches(&config));
 }
 
-/// A log recorded while a lone seat played on to her end for its win is refused, not played to
-/// another result (ADR 0107).
+/// ADR 0107.
 #[test]
 fn a_replay_refuses_a_log_recorded_before_the_win_at_one_left() {
     let config = from_rules("default");
@@ -80,8 +73,7 @@ fn a_replay_refuses_a_log_recorded_before_the_win_at_one_left() {
     assert_ne!(config.data_hash(), HASH_BEFORE_THE_WIN);
 }
 
-/// The match is won the tick one seat is left in (ADR 0107): placed first then, and play goes
-/// on to her end, the result as it was.
+/// ADR 0107.
 #[test]
 fn the_last_seat_in_wins_then_and_plays_on_to_her_end() {
     let mut sim = duel();
@@ -120,7 +112,6 @@ fn the_last_seat_in_wins_then_and_plays_on_to_her_end() {
     assert_eq!(stats.seats[1].dry_ticks, won - sim.config.countdown_ticks);
 }
 
-/// The winner going out after the win costs it nothing: it ends the epilogue, its place kept.
 #[test]
 fn the_winner_going_out_afterwards_costs_nothing() {
     let mut sim = duel();
@@ -176,7 +167,6 @@ fn the_winner_going_out_afterwards_costs_nothing() {
     );
 }
 
-/// A match of one seat has nobody to outlast: it plays to her end, or the seat goes out.
 #[test]
 fn a_match_of_one_seat_is_not_won_at_once() {
     let over = deck::rules().cold_meter + 2.0;

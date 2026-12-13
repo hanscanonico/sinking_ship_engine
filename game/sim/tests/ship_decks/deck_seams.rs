@@ -1,6 +1,4 @@
-//! C#'s DeckSeamsTests, from the Godot tests/unit/core/test_deck_seams.gd: pieces that meet
-//! hold a body back as one (#566). Where two decks, or a deck and a wall, meet flush, the end of
-//! one is a seam in their one edge, not a corner; true ends, steps and an L's outside still hold.
+//! C#'s DeckSeamsTests, from the Godot tests/unit/core/test_deck_seams.gd (#566).
 
 use crate::common::deck;
 use crate::told;
@@ -47,7 +45,6 @@ fn rect(x: f64, y: f64, width: f64, height: f64) -> Rect2 {
     Rect2::from_xywh(x, y, width, height)
 }
 
-/// What holds back a body at (x, z) on a layout's Surfaces.
 fn held(layout: &ShipLayout, x: f64, z: f64) -> Vec<Contact> {
     let rules = deck::rules();
     let at = (FEET + Vec3::new(x, 0.0, z).held()).held();
@@ -118,8 +115,7 @@ fn the_ends_of_their_one_edge_still_hold_as_corners() {
 
 #[test]
 fn a_face_stepped_back_leaves_the_corner_standing() {
-    // The second deck's face 2.5 cm back of the first's, as F deck's wall stands under E deck's
-    // edge by ramp 52: a real step, its corner a corner.
+    // 2.5 cm back, as F deck's wall under E deck's edge by ramp 52: a real step, a corner.
     let layout = layout(
         &[rect(-2.0, -2.0, 2.0, 1.975), rect(0.0, -2.0, 2.0, 2.0)],
         &[],

@@ -1,5 +1,4 @@
-//! The ambience beds (MatchAudio's sea, wind, rush and lap) and the cues' underwater
-//! muffling, following where the ears are every frame.
+//! MatchAudio's sea, wind, rush and lap beds, and the cues' underwater muffling.
 
 use shoal_audio::{Bus, Controller, VoiceId, VoiceParams};
 
@@ -16,20 +15,19 @@ pub const BED_PRIORITY: u8 = 250;
 /// Seconds a bed's level glides to each frame's (hides the frame steps).
 pub const BED_RAMP: f32 = 0.05;
 
-/// Where the ears are, read off the match each frame (MatchAudio.LateUpdate and ReadSinking).
+/// MatchAudio.LateUpdate and ReadSinking.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Surroundings {
-    /// Metres above the sea (the world plane): the camera's height less the eye height.
+    /// Metres: the camera's height less the eye height.
     pub above_sea: f32,
-    /// Whether the listening seat stands in one of her rooms (RoomIndex.RoomAt).
+    /// RoomIndex.RoomAt.
     pub enclosed: bool,
-    /// Whether the ears are under the water (the pose's water level over the eye).
     pub under: bool,
-    /// How fast she settles, m/s (her sink now less a second ago).
+    /// M/s: her sink now less a second ago.
     pub sink_rate: f32,
-    /// How fast the water climbs the listener's own cell, m/s (AmbienceMix.CellRise).
+    /// M/s (AmbienceMix.CellRise).
     pub cell_rise: f32,
-    /// How deep the water stands over the listener's cell's floor, m; `-inf` for none.
+    /// Over the listener's cell's floor, m; `-inf` for none.
     pub cell_depth: f32,
 }
 
@@ -46,26 +44,18 @@ impl Default for Surroundings {
     }
 }
 
-/// The beds' gains and cutoffs for a frame, and the cues' cutoff.
+/// Cutoffs in Hz; the rush and the lap are 0 and the cues open on the menu.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BedMix {
-    /// The sea's gain…
     pub sea: f32,
-    /// …and cutoff, Hz.
     pub sea_hz: f32,
-    /// The wind's gain…
     pub wind: f32,
-    /// …and cutoff, Hz.
     pub wind_hz: f32,
-    /// The rush's gain (0 on the menu).
     pub rush: f32,
-    /// The lap's gain (0 on the menu).
     pub lap: f32,
-    /// Every positional cue's cutoff, Hz (open on the menu).
     pub cue_hz: f32,
 }
 
-/// The beds playing, and the mix's state between frames.
 pub struct Beds {
     sea: Option<VoiceId>,
     wind: Option<VoiceId>,
@@ -90,9 +80,7 @@ impl Beds {
         }
     }
 
-    /// Starts the beds, silent until the first [`Beds::update`], each from a random point
-    /// of its loop: on the menu the sea and the wind, in a match the rush and the lap (the
-    /// sea's bed pitched up) as well.
+    /// Silent until the first [`Beds::update`], each from a random point of its loop.
     pub fn start(
         ctl: &mut Controller,
         clips: &mut Clips,
@@ -121,7 +109,6 @@ impl Beds {
         beds
     }
 
-    /// Moves the mix on by `dt` seconds toward where the ears are now.
     pub fn mix(&mut self, dt: f32, ears: Surroundings) -> BedMix {
         let goal = if ears.enclosed { 1.0 } else { 0.0 };
         let step = dt / ENCLOSE_SECONDS;
@@ -150,7 +137,7 @@ impl Beds {
                 .max(mix::cell_rush_db(ears.cell_rise as f64, ears.under)),
         );
         out.lap = gain(mix::lap_level_db(ears.cell_depth as f64, ears.under));
-        // The cues' cutoff moves evenly in octaves, as the ear hears a cutoff move.
+        // Evenly in octaves, as the ear hears a cutoff move.
         let goal = mix::cue_cutoff_hz(ears.under).log2();
         let octaves = (mix::OPEN_HZ / mix::UNDER_CUE_HZ).log2();
         let step = octaves * dt as f64 / UNDER_SECONDS as f64;
@@ -165,7 +152,6 @@ impl Beds {
         out
     }
 
-    /// Moves the mix on and gives it to the beds and the listener's low-pass.
     pub fn update(&mut self, ctl: &mut Controller, dt: f32, ears: Surroundings) -> BedMix {
         let out = self.mix(dt, ears);
         let set = |ctl: &mut Controller, voice: Option<VoiceId>, gain: f32, hz: Option<f32>| {
@@ -186,7 +172,6 @@ impl Beds {
         out
     }
 
-    /// Fades every bed out.
     pub fn stop(&mut self, ctl: &mut Controller, fade: f32) {
         for voice in [
             self.sea.take(),

@@ -1,6 +1,4 @@
-//! The walk graph on every ship held to `tests/ours/walk_graph.txt` (ADR 0059; begun as the C#
-//! `WalkGraphGoldens`, `REWRITE_OURS=1` writes it anew): zones, portals and 300 seeded walks the
-//! same, a portal's ends, a steered point and a way's cost to Near.
+//! Held to `tests/ours/walk_graph.txt` (ADR 0059, from C#'s `WalkGraphGoldens`; `REWRITE_OURS=1`).
 
 use crate::common;
 
@@ -10,8 +8,7 @@ use common::deck;
 use sim::ai::{WalkGraph, WalkSearch};
 use sim::{Basis, Shared, ShipLayout, ShipPose, SimMath, SimRng, Transform3D, Vec3};
 
-/// How near a number Godot worked in 32-bit vectors is held: this share of its size, and of a
-/// metre at the least.
+/// For Godot's 32-bit vectors: this share of a number's size, and of a metre at the least.
 const NEAR: f64 = 5e-6;
 
 const SEED: i64 = 12;
@@ -227,7 +224,7 @@ fn told(ship: &str) -> Vec<String> {
     lines
 }
 
-/// A point on one of a layout's platforms, at its height, on a grid of 1/32 m, as a Vector3 holds it.
+/// On a platform at its height, on a 1/32 m grid, as a Vector3 holds it.
 fn spot(layout: &ShipLayout, rng: &mut SimRng) -> Vec3 {
     let platform =
         &layout.platforms[rng.randi_range(0, layout.platforms.len() as i32 - 1) as usize];

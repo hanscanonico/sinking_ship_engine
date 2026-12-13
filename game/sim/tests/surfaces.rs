@@ -1,6 +1,4 @@
-//! SurfacesTests (Godot tests/unit/core/test_surfaces.gd): Surfaces as the steamer's spatial
-//! authority, its heights, steps, falls, landings and wet test. A match's pose, schedule and
-//! surfaces come from deck::match_schedule and deck::match_surfaces.
+//! SurfacesTests (Godot tests/unit/core/test_surfaces.gd).
 
 use crate::common;
 
@@ -46,8 +44,6 @@ fn near(value: f64, expected: f64, within: f64) -> bool {
     (value - expected).abs() <= within
 }
 
-/// The steamer's ramp whose start end joins one surface and end end joins another, as a
-/// surface number.
 fn ramp_between(surfaces: &Surfaces, start: i32, end: i32) -> i32 {
     for ramp in 0..steamer().ramps.len() as i32 {
         let surface = surfaces.ramp_surface(ramp);
@@ -78,7 +74,6 @@ fn ramp_height_interpolates() {
             );
         }
 
-        // Halfway up, standing on it, the ramp is what is underfoot.
         let middle = start.lerp(end, 0.5).held();
         let middle = middle.with_y(surfaces.height_at(surface, middle)).held();
         assert_eq!(
@@ -95,7 +90,6 @@ fn step_height_picks_upper_or_lower() {
     let main_deck = platform("main deck");
     let boat_deck = platform("boat deck");
 
-    // A ramp from the main deck up to the boat deck stands on the main deck.
     let ramp = ramp_between(&surfaces, boat_deck, main_deck);
     assert_ne!(ramp, Surfaces::NONE);
     let layout_ramp = steamer().ramps[(ramp - surfaces.platform_count()) as usize].clone();
@@ -114,7 +108,6 @@ fn step_height_picks_upper_or_lower() {
     let high = high.with_y(surfaces.height_at(ramp, high)).held();
     assert_eq!(under(high), ramp, "standing on the ramp: the ramp");
 
-    // Where the boat deck stands over the main deck, the feet decide which.
     let over = Vec3::new(-5.0, 0.0, -2.5);
     assert_eq!(under(over), main_deck);
     let over = over.with_y(surfaces.height_at(boat_deck, over)).held();
@@ -137,8 +130,7 @@ fn stern_down_scenario_floods_the_poop_deck_first() {
     let forecastle = platform("forecastle");
     let bow_down = sinking::fixture_scenario("steamer");
 
-    // The shipped scenario with its trim and heel signs flipped: by the stern, the other way
-    // over.
+    // The shipped scenario with its trim and heel signs flipped.
     let rows: Vec<[f64; 4]> = bow_down
         .keyframes
         .iter()
@@ -153,8 +145,7 @@ fn stern_down_scenario_floods_the_poop_deck_first() {
         .collect();
     let stern_down = sinking::scenario_of(&rows, bow_down.starts_at);
 
-    // Per scenario: the first platform under, and when each end deck goes under. The lower deck
-    // floods first either way (rev 3); which end deck follows is the sign.
+    // The lower deck floods first either way (rev 3); which end deck follows is the sign.
     let mut firsts = Vec::new();
     let mut ends: Vec<IndexMap<i32, i32>> = Vec::new();
     let end_decks = [poop_deck, forecastle];
@@ -173,8 +164,7 @@ fn stern_down_scenario_floods_the_poop_deck_first() {
         under.insert(poop_deck, -1);
         under.insert(forecastle, -1);
 
-        // An authored scenario keeps no per-cell water, so a floor under her waterline — the
-        // stokehold's (#74) — is under the sea from the start: no deck going under.
+        // No per-cell water when authored: a floor under her waterline is under from the start (#74).
         let start = schedule.pose_at(0);
         let already: Vec<bool> = (0..layout.platforms.len() as i32)
             .map(|platform| surfaces.flooded(platform, &start))
@@ -225,9 +215,7 @@ fn stern_down_scenario_floods_the_poop_deck_first() {
     );
 }
 
-/// A deck 20 × 12 m with walls 0.2 m thick standing on it: one along x = 0 with a doorway 1.1 m
-/// wide across z = 0, one along z = 3 from it to x = -6 making a corner, and one along z = -3
-/// with a slot 0.6 m wide — narrower than a body.
+/// Walls along x = 0 (doorway at z = 0), z = 3 (a corner) and z = -3 (a slot narrower than a body).
 fn walled_layout() -> ShipLayout {
     let mut layout = ShipLayout {
         freeboard: 3.0,
@@ -261,8 +249,7 @@ fn stacked_floors_pick_the_one_underfoot() {
     let surfaces = deck::surfaces(&layout);
     let step = deck::rules().step_height;
 
-    // Abaft the funnel, to port: a lower-deck cabin, the main deck over it (a deckhouse
-    // cabin's floor) and the boat deck over that, one above another.
+    // Abaft the funnel, to port: a lower-deck cabin, the main deck over it, the boat deck over that.
     let (x, z) = (-6.3, -2.5);
     let heights = [-2.6, 0.0, 2.5];
     let floors = ["lower deck", "main deck", "boat deck"];
@@ -293,7 +280,6 @@ fn stacked_floors_pick_the_one_underfoot() {
         "main deck"
     );
 
-    // Three bodies standing one over another stay each on its own floor.
     let mut sim = sims::sim(3, None, Some(steamer()));
     for seat in 0..3 {
         sims::place(&mut sim, seat, Vec3::new(x, heights[seat as usize], z), 0.0);
@@ -315,8 +301,7 @@ fn stacked_floors_pick_the_one_underfoot() {
 
 #[test]
 fn a_floor_under_the_sea_in_a_dry_cell_is_dry() {
-    // A dry cell's water stands at its floor: the stokehold's tank top, under the sea outside,
-    // is dry before the hit — never wet by its height's last bit (#74).
+    // A dry cell's water stands at its floor: never wet by its height's last bit (#74).
     let layout = steamer_arc();
     let schedule = deck::match_schedule(
         &layout,
@@ -340,9 +325,6 @@ fn a_floor_under_the_sea_in_a_dry_cell_is_dry() {
     }
 }
 
-/// A room's floor lies in one cell of hers, out to its walls' middles, wet only by that cell's
-/// water. The steamer's cabin corridor trimmed by the head: water in the cell past its fore wall
-/// leaves its floor dry; its own cell's over that corner wets it.
 #[test]
 fn a_room_s_floor_is_wet_by_its_own_cell_s_water_alone() {
     let layout = steamer_arc();
@@ -385,9 +367,7 @@ fn a_room_s_floor_is_wet_by_its_own_cell_s_water_alone() {
     );
 }
 
-/// A pose trimmed so many degrees by the head, each cell's water at its floor's lowest corner,
-/// dry, as SinkSchedule has an authored pose's cells; worked out here since it keeps cells only
-/// for a sinking with no keyframes.
+/// Each cell dry, as SinkSchedule keeps cells only for a sinking with no keyframes.
 fn by_the_head(pose: &ShipPose, trim_deg: f64) -> ShipPose {
     let mut made = pose.clone();
     made.transform = Transform3D::new(
@@ -415,14 +395,12 @@ fn by_the_head(pose: &ShipPose, trim_deg: f64) -> ShipPose {
     made
 }
 
-/// A copy of a pose with a cell's water at a world height.
 fn with_level(pose: &ShipPose, cell: i32, level: f64) -> ShipPose {
     let mut made = pose.clone();
     made.levels[cell as usize] = level;
     made
 }
 
-/// The feet of a swimmer below the steamer's starboard boarding ladder, at its middle.
 fn below_the_ladder(ladder: &ShipLadder, pose: &ShipPose, rules: &BrawlRules) -> Vec3 {
     let middle = ((ladder.from + ladder.to).held() * 0.5).held();
     let outboard = ladder.from.y + rules.body_radius + 0.2;
@@ -456,8 +434,7 @@ fn nearest_climb(
 
 #[test]
 fn a_ladder_climbs_out_of_reach_and_only_where_it_hangs() {
-    // At the start the main deck stands 3.4 m out of the sea, past any edge's reach: up the
-    // starboard boarding ladder, and nowhere else along that side.
+    // At the start the main deck stands 3.4 m out of the sea, past any edge's reach.
     let layout = steamer_arc();
     let surfaces = deck::surfaces(&layout);
     let rules = deck::rules();
@@ -485,9 +462,7 @@ fn a_ladder_climbs_out_of_reach_and_only_where_it_hangs() {
     );
 }
 
-/// Asked again further out (BotSwim's second Round), only past where it was asked before:
-/// short of the ladder the way out is still the ladder; past it, not; and with nothing further
-/// to look at, none — nothing nearer is looked at again.
+/// As BotSwim's second Round asks it.
 #[test]
 fn a_way_out_asked_again_is_looked_for_only_past_where_it_was_asked_before() {
     let layout = steamer_arc();
@@ -534,8 +509,7 @@ fn the_ship_is_sunk_only_when_every_surface_is() {
 
 #[test]
 fn sunk_passes_over_a_collapsed_platform() {
-    // The flat deck 1 m under the sea, and a roof standing 3 m over its middle: the ship is not
-    // sunk while the roof stands, and is once it has collapsed.
+    // The flat deck 1 m under the sea, a roof 3 m over its middle: sunk once the roof collapses.
     let mut layout = deck::layout("flat_deck");
     layout.platforms.push(ShipPlatform {
         name: "roof".to_string(),
@@ -560,8 +534,6 @@ fn sunk_passes_over_a_collapsed_platform() {
 
 #[test]
 fn a_collapsed_deck_takes_its_ladder() {
-    // Below the starboard boarding ladder, with the main deck collapsed under the pose: no way
-    // up it, and it is nobody's nearest way out.
     let layout = steamer_arc();
     let mut surfaces = deck::surfaces(&layout);
     let rules = deck::rules();
@@ -584,8 +556,6 @@ fn a_collapsed_deck_takes_its_ladder() {
     );
 }
 
-/// Honour keeps the broken spans it is handed, not the caller's list: the same list edited in
-/// place between two calls, under the same pose, masks afresh.
 #[test]
 fn honour_sees_a_broken_list_edited_in_place() {
     let rules = deck::rules();
@@ -624,8 +594,7 @@ fn honour_sees_a_broken_list_edited_in_place() {
 
 #[test]
 fn nobody_climbs_onto_a_round_blocker_top() {
-    // The sea 0.4 m under the steamer's funnel top, everything else long under: a swimmer
-    // pressing into the funnel finds no way up it.
+    // The sea 0.4 m under the steamer's funnel top, everything else long under.
     let layout = steamer_arc();
     let surfaces = deck::surfaces(&layout);
     let rules = deck::rules();
@@ -652,8 +621,6 @@ fn line_of_sight_is_blocked_by_walls_not_by_doorways() {
     let walled = deck::surfaces(&Arc::new(walled_layout()));
     let level = deck::match_pose(&deck::layout("flat_deck"), None);
 
-    // Across the wall along x = 0: through its doorway, square or slanting, and not through the
-    // wall beside it — from either end.
     let through = [
         Vec3::new(-3.0, eye, 0.0).held(),
         Vec3::new(3.0, eye, 0.0).held(),
@@ -691,7 +658,7 @@ fn line_of_sight_is_blocked_by_walls_not_by_doorways() {
         "over"
     );
 
-    // A crate between two bodies hides neither, even with their eyes under its lid.
+    // A crate hides neither body, even with their eyes under its lid.
     let rules = deck::rules();
     let crate_ = deck::crate_at(Vec3::ZERO);
     let crated = Arc::new(deck::crated(vec![crate_.clone()], None));
@@ -731,8 +698,7 @@ fn line_of_sight_is_blocked_by_walls_not_by_doorways() {
         "the crate"
     );
 
-    // On the steamer: the main deck hides the lower deck under it, the opening over the forward
-    // companionway does not, nor does a deck once it has collapsed.
+    // Decks hide what is under them; a companionway's opening or a collapsed deck does not.
     let layout = steamer_arc();
     let surfaces = deck::surfaces(&layout);
     let calm = deck::match_pose(&layout, None);
@@ -758,8 +724,7 @@ fn line_of_sight_is_blocked_by_walls_not_by_doorways() {
         "the bridge collapsed"
     );
 
-    // From the poop deck's rail, a swimmer under the side is behind the hull; one well off it
-    // is in plain view.
+    // From the poop deck's rail, a swimmer under the side is behind the hull.
     let at_the_rail = Vec3::new(-17.0, 1.2 + eye, 4.0).held();
     let under_the_side = Vec3::new(-17.0, -layout.freeboard + 0.15, 5.0).held();
     assert!(
@@ -773,9 +738,7 @@ fn line_of_sight_is_blocked_by_walls_not_by_doorways() {
     );
 }
 
-/// The tug's towing deck at its port forward corner, 0.5 m under the sea's reach, railed along
-/// z = -4; with `stair`, a stair up its side by the casing wall, the slot between the stair and
-/// the railing 0.5 m wide, narrower than a body.
+/// Railed along z = -4; `stair` leaves a 0.5 m slot by the railing, narrower than a body.
 fn railed_corner(stair: bool) -> ShipLayout {
     let mut layout = ShipLayout {
         freeboard: 3.0,
@@ -810,9 +773,7 @@ fn railed_corner(stair: bool) -> ShipLayout {
 
 #[test]
 fn a_climb_along_a_railing_stands_clear_of_it_and_of_a_stair_beside_it() {
-    // A swimmer pressing along the railed side just off its end: the climb would stand it on the
-    // railing's line, 0.4 m in. On open deck it stands there; in the slot by the stair, narrower
-    // than itself, it finds no way up rather than being stood inside the stair.
+    // In the slot by the stair, narrower than itself, it finds no way up, not a spot in the stair.
     let rules = deck::rules();
     let sea = -0.5;
     let feet = Vec3::new(-4.25, sea - rules.swim_depth, -4.0).held();
@@ -859,8 +820,7 @@ fn a_climb_along_a_railing_stands_clear_of_it_and_of_a_stair_beside_it() {
         assert!(walled.is_empty(), "clear of anything else");
     }
 
-    // Wherever along the railing's reach it stands, the open deck takes it, the railing's hold
-    // met exactly — never turned away by what rounding leaves of it.
+    // The railing's hold met exactly: never turned away by what rounding leaves of it.
     let layout = Arc::new(railed_corner(false));
     let open = deck::surfaces(&layout);
     let calm = deck::match_pose(&layout, Some(level_at(&layout, sea)));
@@ -875,8 +835,7 @@ fn a_climb_along_a_railing_stands_clear_of_it_and_of_a_stair_beside_it() {
     }
 }
 
-/// How far forward the steamer's deck of a name reaches, over all its pieces: a deck laid round
-/// hatches is in pieces (#148).
+/// Over all its pieces: a deck laid round hatches is in pieces (#148).
 fn forward_end(platform_name: &str) -> f64 {
     steamer()
         .platforms
@@ -887,15 +846,13 @@ fn forward_end(platform_name: &str) -> f64 {
         })
 }
 
-/// A steamer match held level and unsunk, seat 1 parked out of the way on the poop.
+/// Held level and unsunk, seat 1 parked out of the way on the poop.
 fn steamer_sim() -> MatchSim {
     let mut sim = sims::sim(2, None, Some(steamer()));
     sims::place(&mut sim, 1, Vec3::new(-18.0, 1.2, 0.0), 0.0);
     sim
 }
 
-/// Seat 0 starts standing at a point and walks a way until it lands somewhere; returns the
-/// events of the walk.
 fn walk_off(sim: &mut MatchSim, from: Vec3, direction: Vec2) -> Vec<SimEvent> {
     sims::place(sim, 0, from, 0.0);
     let mut events = Vec::new();
@@ -944,8 +901,6 @@ fn landing_stagger_scales_with_the_drop() {
     let boat_deck = &layout.platforms[platform("boat deck") as usize];
     let poop_deck = &layout.platforms[platform("poop deck") as usize];
 
-    // Off the poop deck's open forward edge onto the main deck, clear of its hatches, off the
-    // bridge's after edge onto the boat deck, off the boat deck's after edge onto the main deck.
     let starts = [
         Vec3::new(forward_end("poop deck") - 0.6, poop_deck.height, 2.5),
         Vec3::new(
@@ -1056,7 +1011,6 @@ fn walled_sim(seats: i32) -> MatchSim {
     sims::sim(seats, None, Some(walled_layout()))
 }
 
-/// How far a player's circle reaches into the deepest wall of a layout.
 fn into_walls(layout: &ShipLayout, pos: Vec3) -> f64 {
     let radius = deck::rules().body_radius;
     let point = Vec2::new(pos.x, pos.z).held();
@@ -1079,8 +1033,7 @@ fn walls_stop_bodies_and_shoves() {
     let layout = walled_layout();
     let face = -0.1 - rules.body_radius;
 
-    // Slammed square into the wall by a quick shove: it stops at the wall's face — a wall is
-    // never vaulted.
+    // A wall is never vaulted.
     let mut slam = walled_sim(2);
     sims::place(&mut slam, 1, Vec3::new(-2.0, 0.0, 1.8), 0.0);
     sims::place(
@@ -1108,7 +1061,6 @@ fn walls_stop_bodies_and_shoves() {
     );
     assert!(near(target.pos.z, 1.8, 0.0001), "on the line it came in on");
 
-    // A shove through the wall never lands; the same shove through the doorway does.
     let mut hit = [false; 2];
     for (lane, z) in [1.8, 0.0].into_iter().enumerate() {
         let mut sim = walled_sim(2);
@@ -1126,8 +1078,7 @@ fn walls_stop_bodies_and_shoves() {
     assert!(!hit[0], "the wall takes the shove");
     assert!(hit[1], "the doorway does not");
 
-    // Walked into a corner with a second body pressing behind: it comes to rest in the corner,
-    // against both walls and in neither, and so does its follower.
+    // Into a corner with a second body pressing behind: both rest against the walls, in neither.
     let mut corner = walled_sim(2);
     sims::place(&mut corner, 0, Vec3::new(-2.0, 0.0, 1.5), 0.0);
     sims::place(&mut corner, 1, Vec3::new(-2.8, 0.0, 0.9), 0.0);
@@ -1155,7 +1106,6 @@ fn walls_stop_bodies_and_shoves() {
     );
     assert!(deepest < 0.001, "no body was ever left inside a wall");
 
-    // Shoved at a slot narrower than itself, it never goes through.
     let mut slot = walled_sim(2);
     sims::place(&mut slot, 1, Vec3::new(-3.0, 0.0, -1.6), 0.0);
     sims::place(
@@ -1179,9 +1129,7 @@ fn walls_stop_bodies_and_shoves() {
     assert!(nearest > -2.9, "it never got past the slot's near side");
 }
 
-/// Two shovers landing on one staggered body send it up to twice the restagger knockback, more
-/// than a wall's half-thickness and a body's radius a tick; whatever its speed or closeness, it
-/// stops at the wall's face on its own side.
+/// Twice the restagger knockback is more than a wall's half-thickness and a body's radius a tick.
 #[test]
 fn a_stacked_shove_never_carries_a_body_through_a_wall() {
     let rules = deck::rules();
@@ -1213,9 +1161,7 @@ fn a_stacked_shove_never_carries_a_body_through_a_wall() {
     }
 }
 
-/// A body slammed up a steep stair faster than it climbs stops on the stair where the rise runs
-/// out, never pushed out of its side or head (at the aft companionway, through the hull's after
-/// wall); come up to the head, it goes on over the wall's top onto the deck, flush with it.
+/// Never pushed out of the stair's side or head (at the aft companionway, through the hull).
 #[test]
 fn a_body_slammed_up_a_stair_is_held_on_it() {
     let rules = deck::rules();
@@ -1264,8 +1210,7 @@ fn doorway_passes_one_body_at_a_time() {
     let rules = deck::rules();
     let layout = walled_layout();
 
-    // Two bodies walk abreast at the doorway, one a little ahead: they go through one after the
-    // other, and neither is ever pushed into a jamb.
+    // Neither is ever pushed into a jamb.
     let mut sim = walled_sim(2);
     sims::place(&mut sim, 0, Vec3::new(-2.6, 0.0, 0.25), 0.0);
     sims::place(&mut sim, 1, Vec3::new(-3.2, 0.0, -0.25), 0.0);
@@ -1307,8 +1252,7 @@ fn falling_into_a_companionway_lands_on_the_stair() {
     let layout = steamer_arc();
     let surfaces = deck::surfaces(&layout);
 
-    // The aft companionway, under a deck opening railed on three sides: a body pinned against the
-    // forward rail, shoved aft, goes over it and comes down on the stair, not the deck below.
+    // Pinned against the forward rail and shoved aft: over it onto the stair, not the deck below.
     let mut stair = Surfaces::NONE;
     for (ramp, laid) in layout.ramps.iter().enumerate() {
         if laid.area.has_point(Vec2::new(-11.5, 0.0)) {
@@ -1367,9 +1311,7 @@ fn falling_into_a_companionway_lands_on_the_stair() {
 
 #[test]
 fn room_is_wet_when_its_cell_water_is_above_its_floor() {
-    // Compartments: a body in a room swims once its cell's water stands wade_depth over its feet;
-    // a room whose cell stays dry stays dry, under the sea outside or not. Forward holed: the hold
-    // floods, the after cabins behind their shut door do not.
+    // Forward holed: the hold floods, the after cabins behind their shut door do not.
     let layout = steamer();
     let mut sinking = (*sinking::scenario("steamer_open_sea").copy()).clone();
     sinking.explicit_hit = Some(Arc::new(sinking::explicit_hit(
@@ -1411,8 +1353,7 @@ fn room_is_wet_when_its_cell_water_is_above_its_floor() {
         "the after cabins' floor goes under the sea outside"
     );
 
-    // She trims as she floods (SH27): bodies slide, and the cabins' floor dips under the sea
-    // outside and may rise again — each judged where it stands on its tick.
+    // She trims as she floods (SH27): each body judged where it stands on its tick.
     let mut swam: IndexMap<i32, i32> = IndexMap::new();
     let mut dry_under_the_sea = false;
     while sim.state.tick < hold_wet.max(cabin_under_the_sea) + Ticks::RATE && !sim.is_over() {

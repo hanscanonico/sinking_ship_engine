@@ -1,6 +1,4 @@
-//! MatchEndTests (Godot tests/unit/core/test_match_end.gd): every match ends, by the brawl or
-//! the cold, uncapped: a fast hit's match ends; a body inside her as she goes is out with her; and
-//! a match follows her past any attitude, standing on whichever of her faces turn up.
+//! MatchEndTests, from the Godot tests/unit/core/test_match_end.gd.
 
 use crate::common;
 
@@ -19,13 +17,10 @@ use sim::{MatchConfig, MatchSim, Ticks, Vec3};
 
 const SEATS: i32 = 8;
 
-/// Once she is gone and everyone swims, the cold meter (4 s) settles it: well within this many
-/// seconds.
+/// Once she is gone the 4 s cold meter settles it, well within this.
 const SETTLED_WITHIN: f64 = 30.0;
 
-/// The default match on a seed, struck by an explicit hit of the fixtures — the fast one unless
-/// told; "steep" is a wide gash forward: by the head she stands past 45° a minute and more before
-/// she is gone.
+/// "steep", a wide gash forward, stands her past 45° by the head a minute before she is gone.
 fn fast_config(seed: i64, hit: &str) -> MatchConfig {
     let mut config =
         MatchConfig::from_rules(&matches::match_rules("default"), seed, SEATS, "", None);
@@ -106,8 +101,7 @@ fn a_body_inside_her_as_she_goes_is_out_with_her() {
     );
     assert_eq!(sim.state.seats[0].out_tick, gone, "on the tick she goes");
 
-    // However dry it stands — a sealed hold can keep its air all the way down — it is not the
-    // cold that puts it out, and nothing may say so.
+    // A sealed hold can stay dry all the way down: still not the cold that puts it out.
     assert_eq!(
         causes,
         vec![Cause::WithHer],
@@ -132,8 +126,7 @@ fn a_body_inside_her_as_she_goes_is_out_with_her() {
 
 #[test]
 fn the_match_follows_her_onto_another_face() {
-    // SH27's interim rule is gone (SH32): past 45° nobody goes out — the match stands on
-    // whichever of her faces turn up, and her bodies fall onto them.
+    // SH32 dropped SH27's interim rule: past 45° nobody goes out, bodies fall onto her faces.
     let mut config = fast_config(3, "steep");
     config.seats = 3;
     let config = Arc::new(config);

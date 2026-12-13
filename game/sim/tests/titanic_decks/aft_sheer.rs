@@ -1,6 +1,4 @@
-//! TitanicAftSheerTests (from the Godot tests/unit/core/test_titanic_aft_sheer.gd): her D deck
-//! aft of N stands at the top of the bulkhead forward of each stretch, on the decks' 1/16 m grain
-//! (#399, #503); a solid carries her third-class stairway down over her step forward of P.
+//! TitanicAftSheerTests, from the Godot tests/unit/core/test_titanic_aft_sheer.gd (#399, #503).
 
 use std::sync::OnceLock;
 
@@ -20,8 +18,7 @@ const FT: f64 = 0.3048;
 /// Her sheer's step forward of P: the third-class W.C.s' forward face (d.py, px 1420.5).
 const STEP_P: f64 = -113.3125;
 
-/// Each bulkhead aft of M her plate reads D deck crossing, its top in feet over her load
-/// waterline (R32: Plate III, less the 0.9 ft its lines stand over the inquiry's heights).
+/// Tops in ft over load WL (R32: Plate III, less the 0.9 ft it stands over the inquiry's).
 const TOPS: [(&str, f64); 3] = [("n", 20.9), ("o", 21.7), ("p", 23.5)];
 
 const SLACK: f64 = 1e-3;
@@ -47,13 +44,11 @@ fn bulkhead(letter: &str) -> Option<&'static ShipWall> {
         .find(|wall| wall.name == name)
 }
 
-/// A bulkhead's measured top on the decks' grain under it.
 fn grain_top(letter: &str) -> f64 {
     ((bulkhead(letter).expect("the bulkhead").top / GRAIN) + 1e-6).floor() * GRAIN
 }
 
-/// D deck's heights where its platforms' middles stand between x aft and fore, each once:
-/// those under a flight's run when under, else the rest.
+/// By platform middles; each height once; those under a flight's run when `under`, else the rest.
 fn d_deck(aft: f64, fore: f64, under: bool) -> Vec<f64> {
     let mut heights = Vec::new();
     for platform in &layout().platforms {
@@ -71,7 +66,6 @@ fn d_deck(aft: f64, fore: f64, under: bool) -> Vec<f64> {
     heights
 }
 
-/// Whether a flight's run stands over the middle of a platform.
 fn under_a_flight(platform: &ShipPlatform) -> bool {
     layout()
         .ramps
@@ -79,7 +73,7 @@ fn under_a_flight(platform: &ShipPlatform) -> bool {
         .any(|ramp| ramp.area.has_point(platform.area.get_center()))
 }
 
-/// The floors of her rooms on D deck whose middles stand between x aft and fore, each once.
+/// By room middles; each floor once.
 fn room_floors(aft: f64, fore: f64) -> Vec<f64> {
     let mut floors = Vec::new();
     for room in &layout().rooms {
@@ -176,8 +170,7 @@ fn each_bulkhead_stands_up_to_the_deck_aft_of_it() {
 
 #[test]
 fn a_solid_carries_her_third_class_stairway_down_over_the_step() {
-    // Its flights rise from the deck at P's top over the step: forward of the step's riser, over
-    // the deck aft of O, a solid under each all along its run, up past a step over that deck.
+    // Its flights rise from P's top over the step, a solid under each all along its run.
     let rules = sinking::rules();
     let high = grain_top("p");
     let lanes: Vec<&ShipRamp> = layout()

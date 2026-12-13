@@ -1,6 +1,4 @@
-//! TitanicStowedBoatsTests (from the Godot tests/unit/core/test_titanic_stowed_boats.gd): the
-//! flights up onto her boat deck come up clear of the boats stowed on it (#502), each boat a box
-//! at one of her boat stations, out to the deck's edge.
+//! TitanicStowedBoatsTests, from the Godot test_titanic_stowed_boats.gd (#502).
 
 use std::sync::OnceLock;
 
@@ -12,7 +10,6 @@ use sim::sim_math::SimMath;
 use sim::sinking::ship_fitting::FittingKind;
 use sim::{Rect2, ShipBlocker, ShipLayout, ShipRamp};
 
-/// Her boat deck's height, where her boats are stowed.
 const BOAT_DECK: f64 = 8.375;
 const SLACK: f64 = 0.01;
 
@@ -37,7 +34,6 @@ fn sign(value: f64) -> i32 {
     }
 }
 
-/// Whether a blocker stands at one of her boat stations on the side its middle lies.
 fn at_a_station(blocker: &ShipBlocker) -> bool {
     let side = sign(blocker.area.get_center().y);
     layout()
@@ -54,7 +50,6 @@ fn at_a_station(blocker: &ShipBlocker) -> bool {
         })
 }
 
-/// Whether a blocker reaches out to the edge of the boat deck under its middle.
 fn out_to_the_edge(blocker: &ShipBlocker) -> bool {
     let middle = blocker.area.get_center();
     let outer = if middle.y > 0.0 {
@@ -76,7 +71,6 @@ fn out_to_the_edge(blocker: &ShipBlocker) -> bool {
     })
 }
 
-/// Her boats stowed on her boat deck.
 fn boats() -> Vec<&'static ShipBlocker> {
     layout()
         .blockers
@@ -90,8 +84,7 @@ fn boats() -> Vec<&'static ShipBlocker> {
         .collect()
 }
 
-/// The head of a ramp, a flight up onto a deck at its high end: from where a body standing on
-/// it first reaches over that deck to a body's breadth past its high end, across its breadth.
+/// From where a body on it first reaches over the deck to a body's breadth past its high end.
 fn head(ramp: &ShipRamp) -> Rect2 {
     let rules = sinking::rules();
     let low = ramp.base();

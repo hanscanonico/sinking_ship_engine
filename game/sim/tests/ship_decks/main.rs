@@ -1,5 +1,4 @@
-//! Work package P3 (docs/port-plan.md): the deck's lints and the shapes a body meets on her
-//! decks, one module per C# test class.
+//! Work package P3 (docs/port-plan.md): one module per C# test class.
 
 #[path = "../common/mod.rs"]
 mod common;

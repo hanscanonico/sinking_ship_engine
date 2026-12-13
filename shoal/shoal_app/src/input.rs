@@ -13,15 +13,15 @@ pub struct Input {
     buttons: HashSet<u8>,
     buttons_pressed_tick: HashSet<u8>,
     buttons_pressed_frame: HashSet<u8>,
-    /// Raw mouse motion since the last frame (only meaningful while grabbed).
+    /// Raw, since the last frame; only meaningful while grabbed.
     pub mouse_delta: (f64, f64),
     pub scroll: f32,
     pub grabbed: bool,
-    /// The pointer in the window, physical pixels from its top-left; `None` when outside it.
+    /// Physical pixels from the window's top-left; `None` outside it.
     pub cursor: Option<(f64, f64)>,
-    /// The text typed since the last frame (printable characters only), for text fields.
+    /// Printable characters only, since the last frame.
     pub typed: String,
-    /// Backspace was pressed since the last frame (repeats included), for text fields.
+    /// Since the last frame, repeats included.
     pub backspace: bool,
 }
 
@@ -58,14 +58,12 @@ impl Input {
     pub fn mouse_pressed(&self, b: MouseButton) -> bool {
         self.buttons_pressed_frame.contains(&button_id(b))
     }
-    /// The keys pressed since the last frame, in no order (a key being bound).
+    /// Since the last frame, in no order (a key being bound).
     pub fn pressed_keys(&self) -> impl Iterator<Item = KeyCode> + '_ {
         self.pressed_frame.iter().copied()
     }
 
-    /// A key held, as the keyboard would hold it, `fresh` where it went down this frame: for
-    /// a game driven by a script (a playtest), on a copy of the frame's input — the copy of the
-    /// next frame holds it only if told again.
+    /// For a playtest script, on a copy of the frame's input: the next frame's holds it only if told.
     pub fn inject_key(&mut self, k: KeyCode, fresh: bool) {
         self.down.insert(k);
         if fresh {
@@ -74,8 +72,7 @@ impl Input {
         }
     }
 
-    /// The pointer put at a place in the window (physical pixels from its top-left), and a
-    /// button held there (`fresh` where it went down this frame), as [`Input::inject_key`].
+    /// `at` in physical pixels from the window's top-left; as [`Input::inject_key`].
     pub fn inject_mouse(&mut self, at: (f64, f64), held: Option<(MouseButton, bool)>) {
         self.cursor = Some(at);
         self.grabbed = false;

@@ -1,26 +1,22 @@
-//! The frame cap: frames begin no closer together than a period. Deadlines are kept on a grid,
-//! so the rate holds on average whatever the sleep's granularity; a frame later than a whole
-//! period starts the grid again rather than racing to catch up.
+//! The frame cap, on a grid of deadlines so the rate holds whatever the sleep's granularity.
 
 use std::time::{Duration, Instant};
 
-/// Paces frames to at most so many a second.
 #[derive(Clone, Debug, Default)]
 pub struct FramePacer {
     period: Option<Duration>,
-    /// When the next frame may begin.
     next: Option<Instant>,
 }
 
 impl FramePacer {
-    /// Frames at most `max_fps` a second; `None` (or not a positive rate) for no cap.
+    /// `None` (or not a positive rate) for no cap.
     pub fn new(max_fps: Option<f64>) -> FramePacer {
         let mut pacer = FramePacer::default();
         pacer.set_max_fps(max_fps);
         pacer
     }
 
-    /// Changes the cap; `None` (or not a positive rate) lifts it.
+    /// `None` (or not a positive rate) lifts it.
     pub fn set_max_fps(&mut self, max_fps: Option<f64>) {
         let period = max_fps
             .filter(|fps| fps.is_finite() && *fps > 0.0)
@@ -31,13 +27,11 @@ impl FramePacer {
         }
     }
 
-    /// The shortest time between two frames' starts, if capped.
     pub fn period(&self) -> Option<Duration> {
         self.period
     }
 
-    /// A frame is about to begin at `now`: how long to wait first. The frame then begins at
-    /// its deadline.
+    /// How long to wait first; a frame a whole period late starts the grid again, not racing.
     pub fn wait(&mut self, now: Instant) -> Duration {
         let Some(period) = self.period else {
             return Duration::ZERO;
@@ -79,7 +73,6 @@ mod tests {
         assert_eq!(FramePacer::new(Some(f64::NAN)).period(), None);
     }
 
-    /// Frames drawn in 2 ms each under a cap of 100 come out 10 ms apart.
     #[test]
     fn fast_frames_are_held_to_the_cap() {
         let mut pacer = FramePacer::new(Some(100.0));
@@ -99,8 +92,6 @@ mod tests {
         assert!((span - 0.49).abs() < 1e-6, "{span}");
     }
 
-    /// Frames slower than the cap never wait, and a long stall does not make the next ones
-    /// race to catch up.
     #[test]
     fn slow_frames_never_wait_and_a_stall_resets_the_grid() {
         let mut pacer = FramePacer::new(Some(60.0));
@@ -119,7 +110,7 @@ mod tests {
         );
     }
 
-    /// A frame a little late keeps the grid: the next comes on time, not a period later.
+    /// The next comes on time, not a period later.
     #[test]
     fn a_frame_a_little_late_keeps_the_grid() {
         let mut pacer = FramePacer::new(Some(100.0));

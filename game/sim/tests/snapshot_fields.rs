@@ -1,6 +1,4 @@
-//! SnapshotFieldsTests: every snapshot record declares its fields once (SnapshotField): ToDict()
-//! carries exactly those keys in order, FromDict() takes each back, and the digest folds in all
-//! but those its table leaves out. An enum's field rolls among its own values.
+//! SnapshotFieldsTests: every snapshot record declares its fields once (SnapshotField).
 
 use crate::common;
 
@@ -19,7 +17,6 @@ use std::sync::Arc;
 
 const SEED: i64 = 71;
 
-/// Rolls records of a table, every field a roll of its kind.
 struct Roller {
     rng: SimRng,
 }
@@ -31,7 +28,6 @@ impl Roller {
         }
     }
 
-    /// A record of some fields with every field set to a roll of its kind.
     fn filled(&mut self, fields: &[Row]) -> Snapshot {
         let mut record = Snapshot::new();
         for row in fields {
@@ -55,8 +51,7 @@ impl Roller {
                     return SnapValue::Int(self.rng.randi_range(2, 3));
                 }
 
-                // C# casts any int to an enum; a Rust enum holds only its values, so an
-                // enum's field rolls among them.
+                // C# casts any int to an enum; a Rust enum holds only its own values.
                 let enum_count = match key.as_str() {
                     "phase" => MatchPhase::COUNT,
                     "action" => PlayerAction::COUNT,
@@ -236,10 +231,10 @@ fn only_the_version_the_events_and_out_stay_out_of_the_digest() {
     );
 }
 
-/// A path through a snapshot to a record: the keys of the lists and the indices in them.
+/// The keys of the lists on the way to a record, and the indices in them.
 type Path = Vec<(String, usize)>;
 
-/// The record a path reaches in a snapshot, to be changed: each list on the way made its own.
+/// Each list on the way is made its own.
 fn reach<'a>(whole: &'a mut Snapshot, path: &[(String, usize)]) -> &'a mut Snapshot {
     let mut at = whole;
     for (key, index) in path {
@@ -253,8 +248,7 @@ fn reach<'a>(whole: &'a mut Snapshot, path: &[(String, usize)]) -> &'a mut Snaps
     at
 }
 
-/// Each field of a record under some fields, as (where, path to the record, key, kind,
-/// whether it is digested).
+/// (where, path to the record, key, kind, whether it is digested) per field.
 fn nudges(
     fields: &[Row],
     record: &Snapshot,
@@ -289,7 +283,7 @@ fn nudges(
     }
 }
 
-/// A value, a field of a kind, moved by one quantum (or by one, for a field kept exactly).
+/// Moved by one quantum, or by one for a field kept exactly.
 fn nudged(value: &SnapValue, kind: Kind, quantum: f64) -> SnapValue {
     match kind {
         Kind::Length | Kind::Angle | Kind::Degrees | Kind::Amount => {
@@ -370,9 +364,7 @@ fn the_digest_folds_on_its_beat_and_at_the_end() {
     assert_ne!(digest.hex(), once, "on the beat, folded onto the last");
 }
 
-/// C#'s ToDictCarriesTheTable: every record's dict has the keys of its FIELDS table, in order.
-/// (The C# also asks by reflection that each row names a variable of the record: Rust has no
-/// reflection, and every `to_dict` here is written from the table.)
+/// C#'s reflection check has no Rust twin: every `to_dict` here is written from the table.
 #[test]
 fn to_dict_carries_the_table() {
     let mut sim = common::sims::sim(3, None, Some(common::deck::layout("steamer")));

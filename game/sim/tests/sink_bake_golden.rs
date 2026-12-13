@@ -1,6 +1,4 @@
-//! SinkBakeGoldenTests: the must-sink rule and its bake on every scenario, held to Godot's
-//! (`golden/sink_bake.txt`, by `tools/cs_goldens.py`): the hit to the last bit, the bake's steps
-//! by a running SHA-256 until her hull parts, then her outcome; the tolerances are the consts.
+//! SinkBakeGoldenTests, held to Godot's `golden/sink_bake.txt`; the tolerances are the consts.
 
 use crate::common;
 
@@ -15,7 +13,7 @@ use sim::sinking::sink_timeline::{Event, EventKind, SinkTimeline};
 use sim::sinking::{HitDamage, HullBreak, SinkBake, SinkStepper};
 use sim::{SeedStreams, SimMath, Vec3};
 
-/// The way a funnel falls may differ by this, each component.
+/// Each component of the way a funnel falls.
 const ALONG_WITHIN: f64 = 2e-6;
 
 /// The seconds a cell's lamps may short sooner or later by.
@@ -27,16 +25,13 @@ const PARTED_SHARE: f64 = 0.05;
 /// The share of the second Godot's ship is gone that the bake the rule kept may be gone by.
 const GONE_SHARE: f64 = 5e-3;
 
-/// How far, in metres, the sea and a cell's head may stand from Godot's at a sample of the
-/// timeline the rule kept, before anything has given way in her that had not in Godot's.
+/// Metres the sea and a cell's head may stand from Godot's, before anything gives way.
 const LOADED_LEVEL: f64 = 0.2;
 
-/// How far, in metres, a gash's centre or size may stand from Godot's in the damage the rule
-/// kept.
+/// Metres a gash's centre or size may stand from Godot's in the damage the rule kept.
 const LOADED_GASH: f64 = 1e-5;
 
-/// The words of a told line: its kind, its run, the event's kind, name and piece, and six
-/// numbers.
+/// Kind, run, the event's kind, name and piece, and six numbers.
 const TOLD_WORDS: usize = 11;
 
 /// The kinds of event that tell one sinking from another.
@@ -185,7 +180,7 @@ fn the_bake_the_rule_keeps_is_godots_hit_to_the_same_end(run: &str) {
     );
 }
 
-/// Her damage as Godot holds it: each gash's centre and size, and the trace, as 32-bit floats.
+/// Each gash's centre and size, and the trace, as 32-bit floats.
 fn damage_as_godot_holds(damage: &Arc<HitDamage>) -> Arc<HitDamage> {
     let mut held = (**damage).clone();
     for opening in &mut held.openings {
@@ -360,7 +355,7 @@ impl Golden {
             ];
             for at in 0..6 {
                 if exact {
-                    // Godot keeps a gash's centre and size as 32-bit floats; the sim as it works them out.
+                    // Godot keeps a gash as 32-bit floats; the sim as it works it out.
                     same(
                         f64::from(own[at] as f32),
                         placed[at],
@@ -667,8 +662,7 @@ impl Golden {
         same
     }
 
-    /// The worst a sea or a head of the timeline stands from Godot's at its samples, before the
-    /// first telling event that differs.
+    /// Before the first telling event that differs.
     fn samples_off(&self, timeline: &SinkTimeline, same_told: usize) -> f64 {
         let given = self.lines.get("told").cloned().unwrap_or_default();
         let until = if same_told < given.len() {

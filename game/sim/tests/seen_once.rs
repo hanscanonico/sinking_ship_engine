@@ -1,6 +1,4 @@
-//! What the bots of a match make once of a snapshot (SeenOnce, ADR 0089) is what each bot made
-//! of it alone, to the bit: its crates and broken railings, its seats in a piece's space, its
-//! seats in a frame. On the weak hull, which parts and turns; and each is made once, not per bot.
+//! SeenOnce (ADR 0089): made once for all bots, to the bit what each made alone.
 
 use crate::common;
 
@@ -15,11 +13,10 @@ use sim::{Faces, MatchConfig, MatchSim, Pieces, Shared, ShipPose};
 
 const DECK_UP: i32 = Up::Deck as i32;
 
-/// The tiers of a lobby's seats in turn: they read snapshots 4, 7 and 12 ticks old.
+/// They read snapshots 4, 7 and 12 ticks old.
 const TIERS: [&str; 3] = ["hard", "normal", "easy"];
 
-/// Where two snapshots first differ, key by key in their order, every number by how it is
-/// written out (a zero's sign too); empty where they are the same. A list both share is one.
+/// Every number as written out (a zero's sign too); empty where the same.
 fn differs(one: &Snapshot, other: &Snapshot, at: &str) -> String {
     if one.len() != other.len() {
         return format!("{at}: {} keys, not {}", one.len(), other.len());
@@ -59,8 +56,7 @@ fn differs(one: &Snapshot, other: &Snapshot, at: &str) -> String {
     String::new()
 }
 
-/// The weak hull's match with so many seats, every one a bot with floors of its own, as a
-/// runner plays it: each bot answers for the tick, the sim steps, each is shown what came of it.
+/// As a runner plays it: each bot answers, the sim steps, each is shown what came of it.
 struct Lobby {
     sim: MatchSim,
     bots: Vec<BotInputSource>,
@@ -68,8 +64,7 @@ struct Lobby {
 
 impl Lobby {
     fn new(seats: i32) -> Lobby {
-        // Without scrambling and holds (ADR 0106): what is checked is the framing, and the bots
-        // must stand where the checks find a turned frame and seats out of sight, as they did.
+        // No scrambling or holds (ADR 0106): bots must stand where the checks expect, as before.
         let mut made = sinking::breaking(seats, None);
         let mut rules = (*made.rules).clone();
         rules.scramble_and_hang = false;
@@ -110,9 +105,7 @@ impl Lobby {
     }
 }
 
-/// What each bot of a lobby is shown, every tick of a match that parts and turns, is what it
-/// perceived with its seats turned into its frame one by one, as each bot turned them before:
-/// the seats it sees, taken from the framing all share, and those it remembers, framed here.
+/// The seats it sees come from the framing all share; those it remembers are framed here.
 #[test]
 fn every_bot_is_shown_what_it_would_have_framed_alone() {
     let mut lobby = Lobby::new(8);
@@ -151,9 +144,7 @@ fn every_bot_is_shown_what_it_would_have_framed_alone() {
     );
 }
 
-/// Floors of three bots that read 4, 7 and 12 ticks back, each asked every tick of her sinking
-/// for the facts of the snapshot its bot reads: each is handed the crates one bot alone made
-/// of it, the very same list for all three, made once a snapshot however many floors ask.
+/// Bots reading 4, 7 and 12 ticks back get the very same list, made once a snapshot.
 #[test]
 fn a_snapshots_crates_are_made_once_for_every_bots_floors() {
     let config: Arc<MatchConfig> = Arc::new(sinking::breaking(3, None));
@@ -211,7 +202,6 @@ fn a_snapshots_crates_are_made_once_for_every_bots_floors() {
     }
 }
 
-/// The weak hull's match stepped to a moment after she parts: its snapshot and her pose then.
 fn parted() -> (Arc<MatchConfig>, Arc<Snapshot>, Arc<ShipPose>) {
     let config: Arc<MatchConfig> = Arc::new(sinking::breaking(4, None));
     let mut sim = MatchSim::create(&config);
@@ -225,8 +215,7 @@ fn parted() -> (Arc<MatchConfig>, Arc<Snapshot>, Arc<ShipPose>) {
     (config, sim.snapshot(), pose)
 }
 
-/// Asked by many at once, each thing is made once and every asker reads that one; and it is
-/// what one asker alone makes: the facts, the seats from each piece, the seats in each frame.
+/// Asked by many at once: the facts, the seats from each piece, the seats in each frame.
 #[test]
 #[expect(
     clippy::disallowed_methods,
@@ -297,8 +286,7 @@ fn asked_side_by_side_each_is_made_once_and_is_what_one_alone_makes() {
     assert!(carried > 0, "no seat carried from another piece");
 }
 
-/// A snapshot no longer among the latest kept is made again when asked, the same as it was:
-/// what is kept only spares the making.
+/// What is kept only spares the making.
 #[test]
 fn a_snapshot_let_go_of_is_made_again_the_same() {
     let (config, snapshot, _) = parted();
@@ -325,7 +313,7 @@ fn a_snapshot_let_go_of_is_made_again_the_same() {
     );
 }
 
-/// The facts of a copy of a snapshot with crate and railing lists of its own.
+/// A copy with crate and railing lists of its own.
 fn other_facts(once: &SeenOnce, snapshot: &Snapshot) {
     let mut copy = snapshot.clone();
     let props = snapshot["props"].as_records().to_vec();

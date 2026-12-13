@@ -1,5 +1,4 @@
-//! MatchAudio's readings of the match (`sound::readings`), held to what the Unity game's
-//! MatchAudio, AmbienceMix and BonusSeeker read off the trawler's match.
+//! `sound::readings` held to what the Unity game's MatchAudio reads off the trawler's match.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -14,8 +13,7 @@ use sim::vec3::Vec3;
 use sound::readings::*;
 use sound::{CueKind, Ground, SoundKit};
 
-/// The trawler's match on the fast clock, as `bots::config` makes one: made anew for each
-/// test, as her schedule answers one thread at a time.
+/// Made anew for each test, as her schedule answers one thread at a time.
 fn trawler() -> Arc<MatchConfig> {
     let data = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data");
     let args = MatchArgs::parse(&[

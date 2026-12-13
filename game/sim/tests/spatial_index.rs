@@ -1,6 +1,4 @@
-//! SpatialIndexTests (Godot tests/unit/core/test_spatial_index.gd): the uniform grid behind
-//! Surfaces, contacts and shove candidates answers as a scan, in a scan's order: it changes how
-//! fast the sim answers, never what. Each test's match is given its grid (MatchConfig.Grid).
+//! SpatialIndexTests (Godot tests/unit/core/test_spatial_index.gd).
 
 use crate::common;
 
@@ -23,18 +21,16 @@ use sim::{
 
 const LEVELS: [f64; 5] = [-5.6, -2.8, 0.0, 2.8, 5.6];
 
-/// The grids the brute-force check builds, metres a cell: finer than the bodies, the data's,
-/// and coarser than the steamer's rooms.
+/// Metres a cell: finer than the bodies, the data's, and coarser than the steamer's rooms.
 const SIDES: [f64; 3] = [0.5, 1.0, 2.5];
 
-/// Their bands, metres high: finer than a step, about a deck, and one band.
+/// Metres high: finer than a step, about a deck, and one band.
 const BANDS: [f64; 3] = [0.5, 3.0, f64::INFINITY];
 
-/// How many cells a query reaches before it scans: always, a short line's, never.
+/// Cells a query reaches before it scans: always, a short line's, never.
 const SCANS: [f64; 3] = [0.0, 8.0, f64::INFINITY];
 
-/// The data's grid with every cell so many metres square — infinity for one cell — in bands so
-/// high, scanning past so many cells.
+/// An infinite `side` is one cell.
 fn grid(side: f64, band: f64, scan: f64) -> Arc<IndexRules> {
     Arc::new(IndexRules {
         surface_cell: side,
@@ -44,13 +40,12 @@ fn grid(side: f64, band: f64, scan: f64) -> Arc<IndexRules> {
     })
 }
 
-/// Godot's snappedf: a value on the nearest whole step.
+/// Godot's snappedf.
 fn snapped(value: f64, step: f64) -> f64 {
     ((value / step) + 0.5).floor() * step
 }
 
-/// A dice's draw from low to high on a quarter-metre: edges and points on the grid's lines and
-/// on each other's.
+/// On a quarter-metre: edges and points on the grid's lines and on each other's.
 fn quarter(dice: &mut SimRng, low: f64, high: f64) -> f64 {
     snapped(dice.randf_range(low, high), 0.25)
 }
@@ -65,8 +60,6 @@ fn seeded(seed: i64) -> SimRng {
     dice
 }
 
-/// A layout of a dice's: decks, stairs, walls and funnels anywhere, overlapping, with railings
-/// along some of the decks' edges.
 fn random_layout(dice: &mut SimRng) -> ShipLayout {
     let mut made = ShipLayout::default();
     for count in 0..12 {
@@ -138,8 +131,7 @@ fn random_layout(dice: &mut SimRng) -> ShipLayout {
     made
 }
 
-/// A point of a dice's over the layout and past its edges, above and below its decks, on a
-/// quarter-metre one time in two and level with a deck one time in four.
+/// On a quarter-metre one time in two, level with a deck one time in four.
 fn point(dice: &mut SimRng) -> Vec3 {
     let x = dice.randf_range(-24.0, 24.0);
     let y = dice.randf_range(-7.0, 9.0);
@@ -161,12 +153,10 @@ fn point(dice: &mut SimRng) -> Vec3 {
     point
 }
 
-/// A number to its last bit, as text.
 fn bits(value: f64) -> String {
     format!("{:016x}", value.to_bits())
 }
 
-/// Some contacts as values to compare.
 fn told(contacts: &[Contact]) -> String {
     let told: Vec<String> = contacts
         .iter()
@@ -183,7 +173,7 @@ fn told(contacts: &[Contact]) -> String {
     format!("[{}]", told.join(", "))
 }
 
-/// Every query the index stands behind, asked of a ship's Surfaces at two points.
+/// Every query the index stands behind.
 fn answers(surfaces: &Surfaces, from: Vec3, to: Vec3, pose: &ShipPose) -> Vec<String> {
     let rules = deck::rules();
     let step = rules.step_height;
@@ -277,8 +267,7 @@ fn queries_match_brute_force_on_random_layouts() {
         }
     }
 
-    // The grid itself against a scan of every item: near() holds every item whose area meets
-    // the box and whose heights meet the query's, and they are a scan's, in a scan's order.
+    // The grid itself against a scan of every item, in a scan's order.
     for side in SIDES {
         for band in BANDS {
             for over in SCANS {
@@ -394,9 +383,7 @@ fn iteration_order_is_deterministic() {
         );
     }
 
-    // Bodies pressed together push apart pair by pair in seat order: a crowd on the data's grid
-    // ends every tick where it ends with one cell. Each pair stands across a grid line, and the
-    // pushes carry bodies on into the next ones (overlaps of 0.1 m and 0.7 m); the last walks.
+    // Each pair across a grid line, the pushes carrying bodies on into the next ones.
     let body_cell = deck::grid().body_cell;
     let line = -15.0 + (8.0 * body_cell);
     let spot = Vec3::new(line - 0.825, 0.0, 0.0).held();
@@ -451,8 +438,7 @@ fn body_crossing_cells_is_found_from_both() {
         f64::INFINITY,
     );
 
-    // Its circle's square from 3.7 to 4.5 along x crosses the line at 4, and the corner at
-    // (4, 6) too.
+    // Its square, x 3.7 to 4.5, crosses the line at 4 and the corner at (4, 6).
     index.insert(
         0,
         Rect2::from_xywh(3.7, 5.7, 0.8, 0.8),
@@ -478,8 +464,7 @@ fn body_crossing_cells_is_found_from_both() {
         );
     }
 
-    // Two bodies touching across a line of the bodies' grid — the flat deck's cells run from
-    // x -15, every 2 m — are pushed apart, and a shove from one side lands across it.
+    // The flat deck's cells run from x -15, every 2 m.
     let mut sim = sims::sim(2, None, None);
     let line = -15.0 + (8.0 * deck::grid().body_cell);
     sims::place(&mut sim, 0, Vec3::new(line - 0.3, 0.0, 0.0), 0.0);
@@ -503,8 +488,7 @@ fn body_crossing_cells_is_found_from_both() {
         "the shove lands across the line"
     );
 
-    // A shove at nearly its full reach lands on a body whose square is wholly in the next cell:
-    // the candidates come from a box grown by the reach, not by a body alone.
+    // Candidates come from a box grown by the shove's reach, not by a body alone.
     let mut far = sims::sim(2, None, None);
     sims::place(&mut far, 0, Vec3::new(line - 0.6, 0.0, 0.0), 0.0);
     sims::place(&mut far, 1, Vec3::new(line + 1.0, 0.0, 0.0), 0.0);
@@ -531,8 +515,7 @@ fn surface_spanning_bands_is_found_from_either() {
         f64::INFINITY,
     );
 
-    // Bands every 3 m from 0, the last at 6 m and over: the first item reaches from the lowest
-    // into the next, the second from the next into the last, the third the lowest.
+    // Bands every 3 m from 0, the last at 6 m and over.
     let area = Rect2::from_xywh(1.0, 1.0, 2.0, 2.0);
     index.insert(0, area, 2.0, 4.0);
     index.insert(1, area, 5.0, 6.0);
@@ -564,17 +547,14 @@ fn surface_spanning_bands_is_found_from_either() {
         "over them all: the highest"
     );
 
-    // A caller's own sum may round a hair past a band's foot: a query starting just over it
-    // still meets an item whose top is just under it.
+    // A caller's own sum may round a hair past a band's foot.
     index.insert(3, area, 2.9999999, 2.9999999);
     assert!(
         index.near(box_, 3.0000004, 3.5).contains(&3),
         "a hair under the query's foot, a band down"
     );
 
-    // A stair from a deck up to the next crosses the bands between, and a wall stands through
-    // them: a body finds the stair under its feet from either end, and the wall holds it back
-    // with its feet at the wall's foot or a jump up its face.
+    // A stair and a wall crossing the bands between two decks.
     let mut layout = ShipLayout::default();
     for height in [0.0, 2.8] {
         layout.platforms.push(ShipPlatform {
@@ -631,8 +611,7 @@ fn surface_spanning_bands_is_found_from_either() {
 
 #[test]
 fn long_line_scans_as_the_grid_gathers() {
-    // The fixture's surfaces, each from its foot to its top, on a grid of bands and on one
-    // that scans every line past eight cells.
+    // On a grid of bands and on one that scans every line past eight cells.
     let layout = Arc::new(titanic_scale::layout());
     let bounds = SpatialIndex::bounds_of(&layout);
     let heights = SpatialIndex::heights_of(&layout);
@@ -732,9 +711,7 @@ fn long_line_scans_as_the_grid_gathers() {
 
 #[test]
 fn along_a_line_every_item_meeting_it_is_among_those_found() {
-    // along() hands a long line the items of its stretches' boxes, a short one near()'s own:
-    // every item whose area meets the line and whose heights meet the band is there, whatever
-    // the line's length and slant.
+    // along() hands a long line the items of its stretches' boxes, a short one near()'s own.
     let mut dice = seeded(2026);
     let bounds = Rect2::from_xywh(0.0, 0.0, 60.0, 30.0);
     let mut grid = SpatialIndex::new(bounds, 1.0, Vec2::new(0.0, 12.0), 2.8, 256.0);

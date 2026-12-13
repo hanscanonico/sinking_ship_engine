@@ -1,5 +1,4 @@
-//! The C# `RoomIndexTests`: the index answers as ShipLayout.RoomAt does, and finds the room
-//! round a point afloat in it.
+//! The C# `RoomIndexTests`: the index answers as ShipLayout.RoomAt does.
 
 use crate::common;
 

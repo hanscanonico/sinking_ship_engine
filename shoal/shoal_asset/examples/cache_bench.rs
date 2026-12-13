@@ -1,9 +1,8 @@
-//! CPU-side load times of every model and figure from the baked cache (no GPU is opened).
+//! CPU-side load times from the baked cache, cold then warm; `--gltf` also times the glTF loads.
 //! ```sh
 //! cargo run --release -p shoal_asset --bin bake -- assets
 //! cargo run --release -p shoal_asset --example cache_bench          # add --gltf to compare
 //! ```
-//! The first load is "cold", the rest "warm"; `--gltf` also times `load_gltf` and `load_figure`.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;

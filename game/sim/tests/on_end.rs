@@ -1,6 +1,4 @@
-//! What a tick reads less of once she stands on end (ADR 0087), held to the plain answers over
-//! every ship of the data along a sinking of hers, frame by frame: a zone's floor over its water
-//! under a pose kept, her flooded share, a refuge chosen, the floor under a point down its column.
+//! What a tick reads less of once she stands on end (ADR 0087), held to the plain answers.
 
 use crate::common;
 
@@ -21,15 +19,14 @@ use sim::{
 
 const DECK_UP: i32 = Up::Deck as i32;
 
-/// The fleet's liner: zones by the thousand, where the work counted is worth counting.
+/// Zones by the thousand, where the work counted is worth counting.
 const LINERS: [&str; 1] = ["titanic"];
 
-/// Every ship a match may be played on: the fleet's, the test-only ones too.
 fn fleet() -> Vec<String> {
     sinking::fleet().names()
 }
 
-/// Every layout of the data's ships folder, those no match sinks too.
+/// Those no match sinks too.
 fn ships() -> Vec<String> {
     let folder = common::data_root().join("ships");
     let mut names: Vec<String> = std::fs::read_dir(&folder)
@@ -42,7 +39,7 @@ fn ships() -> Vec<String> {
     names
 }
 
-/// A ship as a match of seed 1 sinks her: her poses, and the floors of each frame she turns onto.
+/// As a match of seed 1 sinks her.
 struct Sunk {
     rules: Arc<BrawlRules>,
     schedule: Arc<SinkSchedule>,
@@ -71,8 +68,7 @@ impl Sunk {
         }
     }
 
-    /// So many moments evenly apart from her sinking's first tick to its last, each with the
-    /// ticks `after` it too: the tick, the frame she stands in by then, her pose read in it.
+    /// Evenly apart over her sinking, each with the ticks `after` it: tick, frame, pose in it.
     fn stops(&mut self, count: i32, after: &[i32]) -> Vec<(i32, i32, Arc<ShipPose>)> {
         let last = SimMath::max_i32(self.schedule.end_tick() - 1, 0) as i64;
         let mut up = DECK_UP;
@@ -89,7 +85,7 @@ impl Sunk {
         stops
     }
 
-    /// The walk graph of a frame of hers, built the first time she stands in it.
+    /// Built the first time she stands in the frame.
     fn graph(&mut self, up: i32) -> Shared<WalkGraph> {
         if let Some(built) = self.graphs.get(&up) {
             return built.clone();
@@ -129,9 +125,7 @@ fn a_points_height_alone_is_the_whole_points_to_the_bit() {
     );
 }
 
-/// Every zone's floor over its water asked of a pose kept (WalkGraph::lowest_under) is what the
-/// graph answers of every zone at once under that pose, to the bit: under the pose it knows, and
-/// under the poses of earlier stops once it knows a later one — as a refuge asks them.
+/// To the bit, under earlier stops' poses too once it knows a later one, as a refuge asks.
 #[test]
 fn a_zones_floor_over_its_water_under_a_pose_kept_is_the_graphs_of_every_zone() {
     let (mut awash, mut turned) = (0, 0);
@@ -166,9 +160,7 @@ fn a_zones_floor_over_its_water_under_a_pose_kept_is_the_graphs_of_every_zone() 
     assert!(turned > 0, "none of them asked in a frame she turned onto");
 }
 
-/// Her flooded share, its areas read off her layout once (WalkGraph::flooded_share), is the sum
-/// platform by platform of each area whose middle the pose has wet (ShipPose::wet_at, in the
-/// cell its 32-bit point lies in, where StillPoints looks for it), to the bit.
+/// Wet as ShipPose::wet_at has it in its 32-bit point's cell (StillPoints), to the bit.
 #[test]
 fn her_flooded_share_is_her_platforms_summed_one_by_one() {
     let mut under = 0;
@@ -202,8 +194,7 @@ fn her_flooded_share_is_her_platforms_summed_one_by_one() {
     assert!(under > 0, "none of them ever flooded");
 }
 
-/// BotRefuge as it chose before ADR 0087: every zone's floor over its water copied at each
-/// look, and every zone reached marked down by the water seen rising.
+/// BotRefuge as it chose before ADR 0087.
 struct PlainRefuge {
     window: i32,
     rise_seconds: f64,
@@ -284,9 +275,6 @@ impl PlainRefuge {
     }
 }
 
-/// A body searching from the middles of three floors of each frame she stands in, a look every
-/// think of a few and then a window later: the refuge chosen is the one chosen with every zone
-/// marked down, its last kept; and on a liner it marks down a small share of the zones reached.
 #[test]
 fn a_refuge_is_chosen_as_with_every_zone_marked_down_and_marks_down_few() {
     let step = deck::rules().step_height;
@@ -341,8 +329,7 @@ fn a_refuge_is_chosen_as_with_every_zone_marked_down_and_marks_down_few() {
     }
 }
 
-/// A ship as a late pose leaves her (floor_plan's): every third deck by name collapsed, her
-/// funnels down toward her bow, a railing in five broken, her crates where they started.
+/// As a late pose leaves her (floor_plan's).
 fn wrecked(layout: &Arc<ShipLayout>) -> Surfaces {
     let mut pose = ShipPose::new(0.0, 0.0, 0.0, Transform3D::IDENTITY);
     let mut decks: Vec<&String> = Vec::new();
@@ -379,8 +366,6 @@ fn wrecked(layout: &Arc<ShipLayout>) -> Surfaces {
     surfaces
 }
 
-/// Points over a layout's floors — each floor's middle, a corner of it, a point off its edge,
-/// one floor in `stride` — and a grid over all of her; each at heights about its floor's.
 fn points_over(layout: &ShipLayout, stride: usize, step: f64) -> Vec<Vec3> {
     let mut points = Vec::new();
     let mut low = Vec3::new(f64::INFINITY, f64::INFINITY, f64::INFINITY);
@@ -432,9 +417,7 @@ fn points_over(layout: &ShipLayout, stride: usize, step: f64) -> Vec<Vec3> {
     points
 }
 
-/// How many of the points have a floor under them, each asked down its column and by a scan
-/// (Surfaces::highest_scanned) with her own floors alone, her blockers' tops, her crates' lids,
-/// and with her first crate's lid left out: the same surface every time.
+/// Down its column and by a scan (Surfaces::highest_scanned): the same surface every time.
 fn landings(name: &str, surfaces: &Surfaces, layout: &ShipLayout, points: &[Vec3]) -> usize {
     let floors = (layout.platforms.len() + layout.ramps.len()) as i32;
     let all = surfaces.count() + surfaces.stands.count();
@@ -463,9 +446,7 @@ fn landings(name: &str, surfaces: &Surfaces, layout: &ShipLayout, points: &[Vec3
     found
 }
 
-/// The floor under a point, found down its column of levels (LevelColumns), is the one a scan
-/// of the column finds: on every ship whole and wrecked, and in each frame she may turn onto,
-/// where a column stands hundreds of floors high. A column is read once, however often asked.
+/// A column (LevelColumns) is read once, however often asked.
 #[test]
 fn the_floor_under_a_point_is_found_down_its_column_as_by_a_scan() {
     let step = deck::rules().step_height;

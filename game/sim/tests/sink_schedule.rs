@@ -1,6 +1,4 @@
-//! SinkScheduleTests and SinkEventsTests' schedule half: the authored sinking as a schedule plays
-//! it, pure in (scenario, tick), and a bake on her paced clock; schedules built as a match builds
-//! them (`data::match_schedule`), the must-sink rule's choice on the match's seed handed in.
+//! SinkScheduleTests, and SinkEventsTests' schedule half.
 
 use crate::common;
 
@@ -18,7 +16,6 @@ use sim::{SeedStreams, SimRng, SimText, SinkScenario, SinkSchedule, Ticks, Trans
 
 const SEED: i64 = 1701;
 
-/// The fixture hit that sinks the steamer fast.
 const FAST_HIT: &str = "fast";
 
 /// A wide gash forward: she lurches before she is gone.
@@ -48,17 +45,16 @@ fn steamer_schedule(seed: i64, scenario: Option<SinkScenario>) -> SinkSchedule {
     )
 }
 
-/// Every event a schedule holds, happened or not.
+/// Happened or not.
 fn all(schedule: &SinkSchedule) -> Vec<Scheduled> {
     schedule.fired(1 << 30)
 }
 
-/// The kinds of some events, in order.
 fn kinds(events: &[SimEvent]) -> Vec<sim_event::EventKind> {
     events.iter().map(|sim_event| sim_event.kind).collect()
 }
 
-/// The first tick at which a point is wet, asking Surfaces, or -1 (C# default until 400 s).
+/// Or -1 (C# default until 400 s).
 fn first_wet(schedule: &SinkSchedule, point: Vec3) -> i32 {
     let surfaces = common::deck::surfaces(&Arc::new(data::layout("flat_deck")));
     (0..400 * Ticks::RATE)
@@ -75,7 +71,7 @@ fn deck_ends() -> [Vec3; 2] {
     ]
 }
 
-/// The steamer's match on the suite's seed in her open sea, as a MatchConfig has its schedule.
+/// As a MatchConfig has its schedule.
 fn match_schedule(layout: &Arc<ShipLayout>) -> SinkSchedule {
     data::match_schedule(
         layout,
@@ -137,7 +133,6 @@ fn flat_scenario_meets_timeline() {
         .map(|&corner| first_wet(&schedule, corner))
         .fold(0, i32::max);
 
-    // Each milestone of the timeline lands by its time, and within ten seconds of it.
     let labels = ["bow wet", "half the deck under", "all of it under"];
     let landed = [
         first_wet(&schedule, ends[0]),
@@ -180,7 +175,6 @@ fn flat_scenario_lists_to_port_after_one_minute() {
         );
     }
 
-    // Trim and heel together pass the grip angle by about 1:45, and not long before.
     let grip = data::rules().grip_angle_deg;
     let steep_from = (0..Ticks::from_seconds(200.0))
         .find(|&tick| schedule.pose_at(tick).slope_deg() > grip)
@@ -225,9 +219,7 @@ fn scenario_sign_decides_which_end_floods() {
 
 #[test]
 fn ship_is_level_until_the_hit() {
-    // The physics' sinking: at rest, level and dry inside until the iceberg strikes; after it
-    // she settles deeper and leans as her water lies (SH27), with water in the cells the gash
-    // opens, and the doors the ship shuts shutting.
+    // After the hit she settles and leans as her water lies (SH27).
     let layout = Arc::new(data::layout("steamer"));
     let schedule = match_schedule(&layout);
     let hit = schedule.hit_tick();
@@ -296,8 +288,7 @@ fn ship_is_level_until_the_hit() {
 
 #[test]
 fn highest_surface_migrates() {
-    // The steamer's bow-down scenario: the stern rises as the bow goes, so the high ground
-    // moves aft from the bridge to the poop deck.
+    // Bow down, the high ground moves aft from the bridge to the poop deck.
     let layout = Arc::new(data::layout("steamer"));
     let schedule = steamer_schedule(SEED, None);
     let surfaces = common::deck::surfaces(&layout);
@@ -314,7 +305,6 @@ fn highest_surface_migrates() {
     }
 }
 
-/// The steamer's open sea struck by an explicit hit forward, on the suite's seed.
 fn struck(from: f64, moment: f64) -> SinkSchedule {
     let layout = data::layout("steamer");
     let mut scenario = data::scenario("steamer_open_sea");
@@ -334,8 +324,7 @@ fn struck(from: f64, moment: f64) -> SinkSchedule {
 
 #[test]
 fn phase_is_named_from_where_she_stands() {
-    // Struck forward and sinking by the head: holed, then flooding as a cell takes water, then
-    // by the head once her trim passes its mark — each from her pose then.
+    // Holed, flooding as a cell takes water, by the head once her trim passes its mark.
     let schedule = struck(4.0, 20.0);
     let mut named: Vec<String> = Vec::new();
     let mut tick = 0;
@@ -376,8 +365,7 @@ fn phase_is_named_from_where_she_stands() {
 
 #[test]
 fn her_leans_are_read_as_her_pose_has_them_without_building_it() {
-    // The phase banner asks her leans every frame (#410): read alone, they are her pose's to
-    // the bit, before the hit, through it and every tick after, to past her end.
+    // The phase banner asks her leans every frame (#410).
     let schedule = struck(4.0, 20.0);
     let mut mismatches = Vec::new();
     let mut leaning = 0;
@@ -413,9 +401,7 @@ fn her_leans_are_read_as_her_pose_has_them_without_building_it() {
 
 #[test]
 fn a_physics_lurch_is_warned_before_it_swings() {
-    // Struck forward and sinking by the head, she loses her stability and lurches over as her
-    // deck goes under, warned a second or more ahead — the horn players hear, the warning bots
-    // read (D10) — and the pose names the lurch while it is telegraphed and while it swings.
+    // Warned a second or more ahead: the horn players hear, the warning bots read (D10).
     let schedule = struck(6.0, 0.0);
     let mut warned = -1;
     let mut lurched = -1;
@@ -453,7 +439,6 @@ fn a_physics_lurch_is_warned_before_it_swings() {
     );
 }
 
-/// The ticks a schedule's events land on, in order, to its end.
 fn event_ticks(schedule: &SinkSchedule) -> Vec<i32> {
     let mut ticks = Vec::new();
     for tick in 0..schedule.end_tick() + 1 {
@@ -467,9 +452,7 @@ fn event_ticks(schedule: &SinkSchedule) -> Vec<i32> {
 
 #[test]
 fn the_clock_plays_the_same_sinking_sooner() {
-    // A fast match's scenario (MatchConfig.quickened) plays the bake it would have played on
-    // its own clock: every moment of it after the hit lands at half the match time — the whole
-    // paced clock doubled, its limits too (Q20).
+    // MatchConfig.quickened: the whole paced clock doubled, its limits too (Q20).
     let layout = data::layout("steamer");
     let structure = Arc::clone(layout.structure.as_ref().expect("her structure"));
     let mut scenario = data::scenario("steamer_open_sea");
@@ -521,8 +504,6 @@ fn the_clock_plays_the_same_sinking_sooner() {
     }
 }
 
-/// The default scenario struck by a fixture hit, carrying a pacing when given, on the
-/// steamer.
 fn paced(pacing: Option<SinkPacing>, hit: &str) -> SinkSchedule {
     let layout = data::layout("steamer");
     let mut scenario = data::scenario("steamer_open_sea");
@@ -545,8 +526,7 @@ fn pacing() -> SinkPacing {
 
 #[test]
 fn the_sinking_plays_on_its_paced_clock() {
-    // Each share of her flooding lands where the pacing's clock plays it, and a tick reads back
-    // the physics second it stands at — the shared pacing, or a scenario's own.
+    // The shared pacing, or a scenario's own.
     let schedule = paced(None, FAST_HIT);
     let timeline = schedule.timeline().expect("its timeline");
     let sunk = &timeline.sunk;
@@ -586,7 +566,6 @@ fn the_sinking_plays_on_its_paced_clock() {
 
 #[test]
 fn a_lurch_swings_on_the_paced_clock() {
-    // A lurch lasts its physics seconds as the clock plays them where it happens.
     let schedule = paced(None, STEEP_HIT);
     let mut lurches = 0;
     for lurch in &schedule.timeline().expect("its timeline").events {
@@ -611,8 +590,7 @@ fn a_lurch_swings_on_the_paced_clock() {
 
 #[test]
 fn a_pose_has_the_flow_through_each_opening_once_she_is_holed() {
-    // The timeline's flows, read between the states the tick falls between (SinkTimeline.flow),
-    // by the names of her openings; none before the hit.
+    // Read between the states the tick falls between (SinkTimeline.flow).
     let layout = Arc::new(data::layout("steamer"));
     let schedule = match_schedule(&layout);
     let timeline = schedule.timeline().expect("its timeline");
@@ -642,8 +620,7 @@ fn a_pose_has_the_flow_through_each_opening_once_she_is_holed() {
 
 #[test]
 fn a_pose_takes_every_kept_state_s_flows_as_each_reads_alone() {
-    // A pose takes its flows as one stretch of the timeline's: at every state she keeps, and
-    // past the last, each is what SinkTimeline.flow reads of it alone.
+    // Taken as one stretch of the timeline's, each as SinkTimeline.flow reads it alone.
     let layout = Arc::new(data::layout("steamer"));
     let schedule = match_schedule(&layout);
     let timeline = schedule.timeline().expect("its timeline");
@@ -785,9 +762,7 @@ fn highest_platform_reads_the_pose_it_is_handed() {
     );
 }
 
-/// The steamer's scenario turned end for end and side for side: stern down, listing and
-/// lurching the other way. The steamer's mast stands forward and tall, so a stern going down
-/// lifts it: the mirror sinks deeper to put it under.
+/// Sunk deeper: her tall mast forward rises as the stern goes down.
 fn mirrored() -> SinkScenario {
     let mut mirror = data::fixture_scenario("steamer");
     for keyframe in &mut mirror.keyframes {
@@ -804,7 +779,6 @@ fn mirrored() -> SinkScenario {
     mirror
 }
 
-/// The highest world height, under a pose, of a layout's surfaces.
 fn top(layout: &ShipLayout, pose: &ShipPose) -> f64 {
     data::surface_points(layout)
         .into_iter()
@@ -890,9 +864,7 @@ fn mirrored_scenario_s_match_ends_once_she_is_under() {
 
 #[test]
 fn an_authored_tick_s_pose_is_built_once_and_shared() {
-    // An authored sinking's pose is shared as a baked one's is (SinkSchedule.pose_at): asked
-    // for again, the same pose — mid-lurch and with platforms collapsed, its values a fresh
-    // schedule's for that tick.
+    // Shared as a baked one's is (SinkSchedule.pose_at).
     let schedule = steamer_schedule(7, None);
     let fresh = steamer_schedule(7, None);
     let mut ticks = vec![0];
@@ -938,8 +910,7 @@ fn an_authored_tick_s_pose_is_built_once_and_shared() {
 
 #[test]
 fn an_authored_sinking_names_its_phases_and_ends_on_its_last_keyframe() {
-    // Not a C# case: the authored half of PhaseAt, EndTick and the schedule's readings
-    // without a physical sinking.
+    // Not a C# case: the authored half of PhaseAt and EndTick.
     let schedule = steamer_schedule(7, None);
     let start = Ticks::from_seconds(3.0);
     assert_eq!(schedule.phase_at(0), "", "before her keyframes");

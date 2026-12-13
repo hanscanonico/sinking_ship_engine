@@ -1,6 +1,4 @@
-//! SinkEventsTests' match-played half (Godot tests/unit/core/test_sink_events.gd): an authored
-//! sinking's lurches, collapses, failing railings and plunge as a match's bodies meet them, none
-//! of them snapshot state. The schedule's half is sink_schedule.rs'.
+//! SinkEventsTests' match-played half (Godot test_sink_events.gd); the other is sink_schedule.rs'.
 
 use crate::common;
 
@@ -20,7 +18,6 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// The kinds of some events, in order.
 fn kinds(events: &[SimEvent]) -> Vec<EventKind> {
     events.iter().map(|event| event.kind).collect()
 }
@@ -34,7 +31,6 @@ fn frame(seat: i32, move_: Vec2, buttons: i32) -> InputFrame {
     sims::frame(seat, move_, buttons, f64::NAN)
 }
 
-/// Steps a sim with no frames so many ticks.
 fn idle(sim: &mut MatchSim, ticks: i32) -> Vec<SimEvent> {
     sims::step(sim, None, ticks)
 }
@@ -53,7 +49,6 @@ fn wheelhouse(layout: &ShipLayout) -> i32 {
         .map_or(-1, |index| index as i32)
 }
 
-/// The last Landed among some steps' events.
 fn landed_within(sim: &mut MatchSim, ticks: i32) -> Option<SimEvent> {
     let mut landed = None;
     for _ in 0..ticks {
@@ -67,8 +62,7 @@ fn landed_within(sim: &mut MatchSim, ticks: i32) -> Option<SimEvent> {
     landed
 }
 
-/// Steps a sim with an empty frame until a seat is grounded again; returns the highest its feet
-/// went.
+/// Until a seat is grounded again; the highest its feet went.
 fn land(sim: &mut MatchSim, seat: usize) -> f64 {
     let mut apex = sim.state.seats[seat].pos.y;
     let mut ticks = 0;
@@ -83,8 +77,7 @@ fn land(sim: &mut MatchSim, seat: usize) -> f64 {
 
 #[test]
 fn lurch_slides_bodies_downhill() {
-    // The pose swings, nothing pushes: an idle body slides toward the side the lurch puts
-    // down, whichever that is, and a braced one holds.
+    // Nothing pushes: idle, a body slides to the low side, whichever; braced, it holds.
     for heel in [20.0, -20.0] {
         let lifted = sims::tilted(2.0, 0.0);
         let mut sim = sims::sim(
@@ -216,8 +209,7 @@ fn a_jumper_in_the_air_as_the_bridge_goes_lands_in_the_wheelhouse() {
 
 #[test]
 fn a_jump_in_a_lurch_keeps_the_downhill_pull() {
-    // Mid-swing, past the grip angle: a body that jumps is pulled toward the low side all the
-    // way through the air, as on any steep deck.
+    // Past the grip angle, a jumping body is pulled to the low side all through the air.
     for heel in [20.0, -20.0] {
         let lifted = sims::tilted(2.0, 0.0);
         let mut sim = sims::sim(
@@ -336,8 +328,7 @@ fn failed_railing_stops_holding() {
 fn the_cold_settles_swimmers_once_every_surface_is_under() {
     let rules = matches::rules();
 
-    // Three swimmers over a deck sunk far under: the lone warmest wins, and the others place by
-    // the cold they have left, all on the one tick the cold settles it.
+    // The lone warmest wins; the others place by the cold they have left, all on one tick.
     let under = || sims::scenario_of(&[[0.0, 20.0, 0.0, 0.0]], 0.0);
     let mut sim = sims::sim_over(3, under(), None);
     for seat in 0..3 {
@@ -392,8 +383,7 @@ fn the_cold_settles_swimmers_once_every_surface_is_under() {
 
 #[test]
 fn a_climb_whose_deck_collapses_drops_the_climber_back_in() {
-    // The sea 0.4 m under the steamer's bridge, which goes while a swimmer beside it is
-    // climbing onto it: it lets go, back into the sea.
+    // The bridge goes while a swimmer is climbing onto it: it lets go, back into the sea.
     let layout = deck::layout("steamer");
     let rules = matches::rules();
     let sea = 4.7 - 0.4;
@@ -431,9 +421,7 @@ fn a_climb_whose_deck_collapses_drops_the_climber_back_in() {
     assert!(!climber.is_out());
 }
 
-/// Resumed from a snapshot taken in a lurch's telegraph, mid-lurch, on the collapse tick and
-/// as the bodies fall, a match steps on exactly as the one it came from (D5): nothing of the
-/// sinking is in a snapshot, and none of it has to be.
+/// Nothing of the sinking is in a snapshot (D5), and none of it has to be.
 #[test]
 fn continues_across_a_lurch_and_a_collapse() {
     let layout = deck::layout("steamer");
@@ -473,8 +461,7 @@ fn continues_across_a_lurch_and_a_collapse() {
         assert_eq!(played[start]["tick"].as_i32(), start as i32);
         let mut resumed = MatchSim::from_snapshot(&played[start], &config);
         if start as i32 >= going.at {
-            // Asked before its first step — a client drawing what it resumed — the ship
-            // already stands as the pose says.
+            // Asked before its first step, as a client draws what it resumed: posed already.
             assert_eq!(
                 under(&resumed, Vec3::new(-2.5, 4.7, 0.0)),
                 Surfaces::NONE,

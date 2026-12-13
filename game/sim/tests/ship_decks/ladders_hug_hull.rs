@@ -1,21 +1,17 @@
-//! C#'s LaddersHugHullTests, from the Godot tests/unit/core/test_ladders_hug_hull.gd, test for
-//! test: a boarding ladder hangs down her side on her shell (D6, SH5), following her flare and
-//! her bilge, never through her plating; a body climbing it hangs outside her shell throughout.
+//! C#'s LaddersHugHullTests, from the Godot tests/unit/core/test_ladders_hug_hull.gd (D6, SH5).
 
 use crate::common::{deck, sims, sinking};
 use sim::ship_ladder::ShipLadder;
 use sim::sim_event::EventKind;
 use sim::{ShipLayout, SimMath, SimText, Ticks, Vec2, Vec3};
 
-/// How far under her waterline the drawn ladder reaches (ShipArt.LADDER_BELOW), and the steps
-/// its line is read at on the way.
+/// Under her waterline, as ShipArt.LADDER_BELOW draws it; the ladder's line read every STEP.
 const BELOW: f64 = 0.4;
 const STEP: f64 = 0.1;
 
 /// Her shell and a ladder on it, or a climber against it, are one this close.
 const NEAR: f64 = 0.0001;
 
-/// Every height from a ladder's top down past a layout's waterline, STEP apart.
 fn heights(layout: &ShipLayout, ladder: &ShipLadder) -> Vec<f64> {
     let mut heights = Vec::new();
     let mut height = layout.platforms[ladder.platform as usize].height;
@@ -75,8 +71,7 @@ fn every_ladder_down_her_side_lies_on_her_shell() {
 
 #[test]
 fn the_titanic_ladders_flare_out_and_come_in_under_the_sea() {
-    // Her well decks' edges stand inside her shell at their height and outside it at the
-    // waterline: her ladders reach out over her flare at the top and in to her side at the foot.
+    // Her ladders reach out over her flare at the top and in to her side at the foot.
     let layout = fleet_layout("titanic");
     assert_eq!(layout.ladders.len(), 4);
     for ladder in &layout.ladders {
@@ -104,8 +99,7 @@ fn the_titanic_ladders_flare_out_and_come_in_under_the_sea() {
 
 #[test]
 fn a_wall_sided_ladder_hangs_from_its_deck_edge() {
-    // The steamer's side stands plumb at her main deck's edge down to her bilge: her ladders
-    // hang as they always did, straight down from it.
+    // Her side is plumb down to her bilge: her ladders hang straight down.
     let layout = fleet_layout("steamer");
     for ladder in &layout.ladders {
         let mut height = 0.0;
@@ -131,8 +125,7 @@ fn a_ladder_with_no_structure_hangs_from_its_edge() {
 
 #[test]
 fn a_climber_inside_her_shell_is_left_where_it_is() {
-    // In a pocket inside her, climbing onto a dry face: off_hull() never moves it out through
-    // her side; outside her, it keeps a body's radius off her plating.
+    // Inside her, off_hull() never moves a body out through her side; outside, a radius off.
     let layout = fleet_layout("titanic");
     let structure = layout.structure.as_ref().expect("a structure");
     let before = Vec3::new(-100.0, -6.0, -2.0);
@@ -151,8 +144,7 @@ fn a_climber_inside_her_shell_is_left_where_it_is() {
 
 #[test]
 fn a_climber_up_the_titanic_hangs_outside_her_shell() {
-    // A swimmer at the after well's port ladder, pressing in to her side: it climbs, and every
-    // tick it hangs on the ladder its body stands outside her plating.
+    // A swimmer at the after well's port ladder, pressing in to her side.
     let layout = fleet_layout("titanic");
     let rules = deck::rules();
     let ladder = layout

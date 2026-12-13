@@ -1,6 +1,4 @@
-//! TitanicStairHolesTests (from the Godot tests/unit/core/test_titanic_stair_holes.gd): every hole
-//! a flight of hers leaves in the deck over its foot has an opening under it (#483), joining the
-//! cell under the hole to the cell over it.
+//! TitanicStairHolesTests, from the Godot test_titanic_stair_holes.gd (#483).
 
 use std::sync::OnceLock;
 
@@ -9,7 +7,7 @@ use sim::sim_math::SimMath;
 use sim::sinking::{FloodCell, ShipOpening};
 use sim::{Rect2, ShipLayout, ShipPlatform, ShipRamp, Vec2, Vec3};
 
-/// How finely a flight's footprint is sampled, in metres, and how far in from its edges.
+/// A flight's footprint sampled every STEP m, INSET from its edges.
 const STEP: f64 = 0.25;
 const INSET: f64 = 0.05;
 
@@ -19,8 +17,7 @@ const DECK: f64 = 0.01;
 /// The least a flight climbs, a deck: her forecastle's step up onto her head is no flight.
 const FLIGHT_RISE: f64 = 1.5;
 
-/// Under her F deck her spaces' flights (#148): her hatchways and holds' open tops stand for
-/// their wells, the generator laying no opening of theirs.
+/// Under it her hatchways and holds' open tops stand for their wells (#148).
 const UNDER_F_DECK: f64 = -8.6;
 
 /// Her stokeholds' flights up to F deck, each boiler room's fiddley standing for its shafts.
@@ -69,8 +66,7 @@ fn covered(openings: &[ShipOpening], below: &str, above: &str, at: Vec2) -> bool
     false
 }
 
-/// The (below, above) pairs over a ramp's footprint where her deck at its top is cut and no
-/// opening joins the two cells there.
+/// (below, above) cell pairs where her deck at the ramp's top is cut and no opening joins them.
 fn uncovered(ramp: &ShipRamp) -> Vec<String> {
     let layout = layout();
     let top = SimMath::max(ramp.start_height, ramp.end_height);
@@ -148,8 +144,7 @@ fn every_flight_s_hole_in_a_deck_opens_between_the_cells_it_parts() {
 
 #[test]
 fn the_open_decks_skip_list_catches_only_the_flights_it_names() {
-    // Her after grand staircase's flights up to A and B decks, their names starting as the open
-    // decks' flights' once did.
+    // Named as the open decks' flights once were.
     let structure = layout().structure.as_ref().unwrap();
     for opening_name in [
         "stair_a_after_grand_staircase_3",

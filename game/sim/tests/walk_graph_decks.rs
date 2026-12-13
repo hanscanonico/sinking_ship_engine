@@ -1,6 +1,4 @@
-//! WalkGraphDecksTests: a walk graph's open decks (WalkGraph.LinkDecks), linked by a sweep along
-//! x trying only platforms at equal height, are those trying every pair would link. Seeded grids
-//! of platforms at heights a hair either side of IsEqualApprox's tolerance.
+//! WalkGraphDecksTests: the sweep of WalkGraph.LinkDecks links what trying every pair would.
 
 use crate::common;
 
@@ -11,7 +9,7 @@ use indexmap::IndexMap;
 use sim::ai::WalkGraph;
 use sim::{Rect2, SeedStreams, Shared, ShipLayout, ShipPlatform, SimMath, SimRng, Vec2, Vec3};
 
-/// Heights at and either side of the tolerance about 3 and about 6 (1e-5 of each), and a zero of each sign.
+/// At and either side of IsEqualApprox's tolerance about 3 and 6, and a zero of each sign.
 const HEIGHTS: [f64; 14] = [
     0.0,
     -0.0,
@@ -48,8 +46,7 @@ fn the_open_decks_are_those_of_every_pair_the_sweep_tries() {
     }
 }
 
-/// So many platforms on a half-metre grid, a few metres across, each at one of Heights: many
-/// meeting along an edge, many standing on one another's.
+/// On a half-metre grid a few metres across: many meet along an edge, many overlap.
 fn scattered(rng: &mut SimRng, count: usize) -> ShipLayout {
     let mut layout = ShipLayout {
         freeboard: 3.0,
@@ -74,9 +71,7 @@ fn scattered(rng: &mut SimRng, count: usize) -> ShipLayout {
     layout
 }
 
-/// Per platform its open deck, numbered from 0 in the order of their first platform: every
-/// platform tried, in the order they start along x, against each that starts no further along
-/// x past its end, as WalkGraph swept them before it kept to their heights.
+/// Each platform's open deck, as WalkGraph swept them along x before it kept to their heights.
 fn swept(platforms: &[ShipPlatform]) -> Vec<i32> {
     let mut parent: Vec<usize> = (0..platforms.len()).collect();
     let mut starts: Vec<Vec2> = platforms

@@ -1,6 +1,4 @@
-//! PropsTests (Godot tests/unit/core/test_props.gd): loose cargo slides on its own grip angle,
-//! meets the ship through Surfaces, staggers or pushes brawlers, takes shoves and goes into the
-//! sea, all of it in the snapshot.
+//! PropsTests (Godot tests/unit/core/test_props.gd).
 
 use crate::common;
 
@@ -60,8 +58,6 @@ fn crate0(sim: &MatchSim) -> &PropState {
     &sim.state.props[0]
 }
 
-/// A match of so many seats on the flat deck — or a layout — carrying one crate at a point,
-/// under a sinking.
 fn one_crate(
     seats: i32,
     at: Vec3,
@@ -285,11 +281,9 @@ fn shoved_crate_moves_less_than_a_brawler() {
     assert!(cargo.state.seats[0].pos.x < 0.0);
 }
 
-/// The frames of a scripted scene's tick.
 type Scene = dyn Fn(i32) -> Vec<Option<InputFrame>>;
 
-/// A scripted scene of everything a crate can be in (shoved into a seat in a lurch, breaking the
-/// rail, lost in the sea): a sim rebuilt from any of it continues.
+/// Shoved into a seat in a lurch, breaking the rail, lost in the sea.
 #[test]
 fn crate_state_survives_snapshot_continuation() {
     let rules = rules();
@@ -441,9 +435,7 @@ fn a_slow_crate_is_held_by_a_span() {
     assert_eq!(crate0(&sim).body, PropBody::Grounded);
 }
 
-/// Two crates sliding together into a span, too slowly to break it: the first is moved by
-/// nothing but the railing's hold, and the second, close behind, meets it where the railing
-/// left it, not where it slid to.
+/// Two crates sliding into a span too slowly to break it.
 #[test]
 fn a_crate_meets_another_where_a_railing_held_it() {
     let rules = rules();
@@ -485,9 +477,7 @@ fn a_crate_meets_another_where_a_railing_held_it() {
     );
 }
 
-/// A sim reset to a snapshot (MatchSim.Restore) whose span is whole holds its crate at that
-/// span, though a crate broke it in the same sim ticks before: what a client's prediction does
-/// every snapshot. It goes on exactly as a sim rebuilt from the snapshot does.
+/// MatchSim.Restore after the span broke, as a client's prediction does every snapshot.
 #[test]
 fn a_restored_crate_meets_the_spans_its_snapshot_has() {
     let rules = rules();
@@ -521,8 +511,6 @@ fn a_restored_crate_meets_the_spans_its_snapshot_has() {
     assert_eq!(crate_.body, PropBody::Grounded);
 }
 
-/// Seat 0 standing idle, seat 1 braced and looking at the crate: both staggered, the brace
-/// halving the knockback and shortening the stop.
 #[test]
 fn a_brace_halves_a_crate_s_knockback_but_does_not_stop_it() {
     let rules = rules();
@@ -644,9 +632,7 @@ fn a_slow_crate_pushes_a_brawler_without_staggering_it() {
     );
 }
 
-/// Seat 0 staggered by a shove of seat 1's that landed so many ticks ago, a slow crate
-/// drifting into it: within credit_window the push takes nothing from seat 1; past it, the
-/// crate is credited.
+/// Within credit_window of seat 1's shove; past it, the crate is credited.
 #[test]
 fn a_push_takes_no_credit_from_a_fresh_shove() {
     let rules = rules();
@@ -681,9 +667,7 @@ fn a_push_takes_no_credit_from_a_fresh_shove() {
     }
 }
 
-/// Seat 0 staggered by crate 0 so many ticks ago, which seat 1 had shoved; seat 1's shove of
-/// the crate is now past credit_window, and the crate drifts back into seat 0: within the
-/// window of the hit the push keeps seat 1's credit; past it, the crate's alone.
+/// The shove is past credit_window, but the crate's hit on seat 0 is within it.
 #[test]
 fn a_push_keeps_its_crate_s_fresh_shover_credit() {
     let rules = rules();
@@ -724,8 +708,6 @@ fn a_push_keeps_its_crate_s_fresh_shover_credit() {
     }
 }
 
-/// Seat 1 stands in the railing gap with a crate sliding at it; in one match seat 0 has shoved
-/// the crate on its way, in the other nobody has.
 #[test]
 fn an_exit_a_crate_causes_credits_the_crate_and_its_shover() {
     let gap = sims::rail_gap(flat_deck().platforms[0].area.end().y);
@@ -769,8 +751,7 @@ fn an_exit_a_crate_causes_credits_the_crate_and_its_shover() {
     }
 }
 
-/// The sea from the flat deck's edge rising so many metres over it in some seconds, then held
-/// — and, from falls_at seconds when it is given, back down to the deck's edge by falls_by.
+/// Then held, or back down to the deck's edge from `falls_at` to `falls_by` when given.
 fn rising(metres: f64, seconds: f64, falls_at: f64, falls_by: f64) -> SinkScenario {
     let edge = flat_deck().freeboard;
     let mut rows = vec![[0.0, edge, 0.0, 0.0], [seconds, edge + metres, 0.0, 0.0]];
@@ -782,13 +763,11 @@ fn rising(metres: f64, seconds: f64, falls_at: f64, falls_by: f64) -> SinkScenar
     sims::scenario_of(&rows, 0.0)
 }
 
-/// The water over a point as a sim's last step had it.
 fn water(sim: &MatchSim, point: Vec3) -> f64 {
     sim.schedule.pose_at(sim.state.tick - 1).water_height(point)
 }
 
-/// The flat deck carrying one crate at a point, with a roof so many metres over the deck from
-/// x -2 to 2 across her beam — none when it is negative: test data.
+/// Test data: a negative `roof` is none.
 fn roofed(at: Vec3, roof: f64) -> ShipLayout {
     let mut layout = deck::crated(vec![deck::crate_at(at)], None);
     if roof >= 0.0 {
@@ -803,8 +782,6 @@ fn roofed(at: Vec3, roof: f64) -> ShipLayout {
     layout
 }
 
-/// Steps a sim a tick at a time, up to so many, until its crate 0 is in a state; the events of
-/// every tick stepped.
 fn until(sim: &mut MatchSim, body: PropBody, ticks: i32) -> Vec<SimEvent> {
     let mut events = Vec::new();
     for _ in 0..ticks {
@@ -972,8 +949,7 @@ fn a_floating_crate_still_stops_a_body_walking_into_it() {
     let rules = rules();
     let crate_def = steamer_crate();
 
-    // A quay 0.5 m over the deck aft of x -0.6: the sea 0.6 m over the deck floats the crate,
-    // while a body on the quay wades in 0.1 m of it.
+    // The sea floats the crate while a body on the quay, 0.5 m up, wades in 0.1 m of it.
     let mut layout = roofed(Vec3::ZERO, -1.0);
     layout.platforms.push(ShipPlatform {
         name: "quay".into(),
@@ -1070,9 +1046,7 @@ fn a_floating_crate_survives_snapshot_continuation() {
     }
 }
 
-/// A run-up at three metres a second and a jump from 1.6 m short lands on a still crate's lid
-/// — from nearer, its side holds the brawler off until its feet clear the lid too late (#472);
-/// once the crate slides off under it, the brawler drops to the deck.
+/// From nearer than 1.6 m, the side holds it off till its feet clear the lid too late (#472).
 #[test]
 fn a_brawler_jumps_onto_a_still_crate_and_drops_off_a_sliding_one() {
     let rules = rules();
@@ -1142,8 +1116,6 @@ fn a_crate_goes_down_a_stair_opening() {
     within(crate_.pos.y, -2.6, 0.0001, "on the lower deck");
 }
 
-/// Rebuilds a sim from snapshots at a start and steps it up to a second on, fed the frames of
-/// each tick; fails the test when it leaves the recorded snapshots.
 fn continues(
     snapshots: &[Arc<Snapshot>],
     start: usize,
