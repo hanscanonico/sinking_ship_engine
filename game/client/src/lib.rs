@@ -8,8 +8,6 @@ mod audio;
 mod bindings;
 mod body;
 mod crash;
-mod daylight;
-mod deck_lamps;
 mod dev;
 mod dressing;
 mod dry;
@@ -20,10 +18,9 @@ mod fitted;
 mod flow;
 #[cfg(feature = "dev")]
 mod gpu_lock;
+mod her_lights;
 pub mod hud;
 mod kit;
-mod lamps;
-mod lit_panes;
 mod livery;
 #[cfg(test)]
 mod lod_counts;
@@ -32,7 +29,6 @@ pub mod match_loop;
 mod match_view;
 mod menu_view;
 pub mod menus;
-mod night;
 pub mod online;
 mod overlay;
 mod paints;
@@ -289,7 +285,7 @@ pub fn run() {
             args.speed.unwrap_or(1.0),
         ),
         drawn: Vec::new(),
-        lit_shown: false,
+        lit_shown: true,
         mains: 1.0,
         time_argued: args.time,
         overlay: None,
@@ -303,7 +299,6 @@ pub fn run() {
         counted: play::Counted::default(),
         flow,
         start,
-        eye_fill: drawing::eye_fill::EyeFill::default(),
         dev: dev::Dev {
             #[cfg(feature = "dev")]
             playtest,

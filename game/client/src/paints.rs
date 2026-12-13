@@ -6,7 +6,6 @@ use glam::{Vec3, Vec4};
 use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
 use shoal_render::{MaterialDesc, MaterialHandle, Plating, Renderer, TextureHandle};
-use sim::sinking::ship_power::Power;
 use std::path::PathBuf;
 
 /// A paint's look, as its `.mat` has it.
@@ -286,13 +285,6 @@ pub const WEATHER_PER_AGE: f32 = 0.6;
 
 pub const RUST: Srgb = [0.54, 0.31, 0.17];
 
-/// Nits through a port of her shell once the day has gone, as her lit panes'.
-pub fn port_glow() -> Vec3 {
-    shoal_render::kelvin(drawing::ship_lamps::KELVIN)
-        * drawing::lit_panes::LINING
-        * drawing::lit_panes::NITS
-}
-
 /// Her type's tint over Unity's, her plate weathered as she is worn, her shell in livery.
 pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery>) -> MaterialDesc {
     let Some(livery) = livery else {
@@ -315,7 +307,8 @@ pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery
         plating.weather *= WEATHER_NEW + WEATHER_PER_AGE * scheme.age;
     }
     if matches!(paint, ShipPaint::Hull | ShipPaint::HullBottom) {
-        d.extension = Some(crate::livery::block(livery, linear3(RUST), port_glow()));
+        let glow = crate::her_lights::photometry::port_glow();
+        d.extension = Some(crate::livery::block(livery, linear3(RUST), glow));
     }
     d
 }
@@ -323,29 +316,6 @@ pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery
 fn linear3(srgb: Srgb) -> Vec3 {
     Vec3::from(srgb.map(linear))
 }
-
-/// As `lit_panes::glow`, on the share of her cells lit (`lit` empty: all of them).
-pub fn ports_lit(sun_degrees: f32, lit: &[u8]) -> f32 {
-    let day = drawing::window_daylight::nits(sun_degrees);
-    let dark = drawing::lit_panes::glow(day) / drawing::lit_panes::NITS;
-    let share = if lit.is_empty() {
-        1.0
-    } else {
-        let emergency = drawing::ship_lamps::EMERGENCY_LUMENS / drawing::ship_lamps::LUMENS;
-        lit.iter()
-            .map(|&power| match Power::from_i32(power as i32) {
-                Some(Power::Main) => 1.0,
-                Some(Power::Emergency) => emergency,
-                _ => 0.0,
-            })
-            .sum::<f32>()
-            / lit.len() as f32
-    };
-    dark * share
-}
-
-/// A change of `ports_lit` too small to rewrite her shell's materials for.
-pub const PORTS_SETTLED: f32 = 0.01;
 
 #[cfg(test)]
 mod tests {
@@ -740,16 +710,6 @@ mod tests {
         let plain = dressed(ShipPaint::Hull, desc(ShipPaint::Hull), None);
         assert!(plain.extension.is_none());
         assert_eq!(plain.plating, desc(ShipPaint::Hull).plating);
-    }
-
-    #[test]
-    fn her_ports_glow_at_night_as_her_lamps_are_lit() {
-        assert_eq!(ports_lit(40.0, &[]), 0.0);
-        let night = ports_lit(-20.0, &[]);
-        assert!((night - 1.0).abs() < 1e-6, "{night}");
-        assert!((ports_lit(-20.0, &[2, 0]) - 0.5).abs() < 1e-6);
-        let emergency = ports_lit(-20.0, &[1]);
-        assert!(emergency > 0.0 && emergency < 0.5);
     }
 
     #[test]
