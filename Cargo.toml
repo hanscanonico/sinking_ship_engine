@@ -26,7 +26,7 @@ license = "MIT"
 rust-version = "1.100.1"
 
 # Every member's (`[lints] workspace = true`), held at -D warnings by CI; a crate's own stricter
-# rules stay in its root (`missing_docs`) or its clippy.toml (game/sim's determinism).
+# rules stay in its clippy.toml (game/sim's determinism). No `missing_docs`: ADR 0124.
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
 unused_lifetimes = "warn"

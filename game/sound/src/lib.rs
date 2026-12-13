@@ -2,8 +2,6 @@
 //! `CuePlanner` and plays them here ([`readings::cue_of`], [`MatchSound::play_cue`]); the room
 //! reverb is not done (`shoal_audio` has none; [`mix::reverb_wet`] is kept for it).
 
-#![warn(missing_docs)]
-
 pub mod ambience;
 pub mod bonus;
 pub mod events;

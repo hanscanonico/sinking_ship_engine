@@ -15,8 +15,6 @@
 //! audio.update(); // once a frame: takes back the clips of voices that ended
 //! ```
 
-#![warn(missing_docs)]
-
 mod clip;
 mod engine;
 mod limiter;

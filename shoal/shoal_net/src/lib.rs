@@ -2,8 +2,6 @@
 //! to a peer, packets in from any, maybe late, out of order or lost; connections that open and
 //! close, the other end maybe hostile. The game's lying loopback is `net::LoopbackTransport`.
 
-#![warn(missing_docs)]
-
 mod web_socket;
 
 pub use web_socket::{

@@ -2,8 +2,6 @@
 //! what a choice does, the session round the matches, and the language, as data the client
 //! draws with `shoal_ui` (as with `game/drawing`, this crate decides and the client draws).
 
-#![warn(missing_docs)]
-
 pub mod code_slots;
 pub mod credits;
 pub mod dial_text;

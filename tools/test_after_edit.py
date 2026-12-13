@@ -50,6 +50,18 @@ class AfterShell(unittest.TestCase):
         path.write_text(LONG + "fn b() {}\n", encoding="utf-8")
         self.assertEqual(len(self.shell()[1]), 1)
 
+    def test_a_new_comment_is_held_to_one_line_an_old_one_to_three(self):
+        path = self.root / "src" / "e.rs"
+        path.write_text("// one\n// two\nfn main() {}\n", encoding="utf-8")
+        self.assertIn("ADR 0124", self.shell()[1][0])
+        subprocess.run(["git", "-C", str(self.root), "add", "."], check=True)
+        who = ["-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(["git", "-C", str(self.root), *who, "commit", "-qm", "a"], check=True)
+        path.write_text("// one\n// two\nfn main() {}\nfn b() {}\n", encoding="utf-8")
+        self.assertEqual(self.shell(), ([], []))
+        path.write_text("// one\n// two\nfn main() {}\n// three\n\n// four\nfn b() {}\n", "utf-8")
+        self.assertEqual(len(self.shell()[1]), 1)
+
     def test_the_checkout_a_command_goes_to_counts(self):
         elsewhere = self.root.parent / "elsewhere"
         elsewhere.mkdir()
