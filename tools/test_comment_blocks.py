@@ -39,6 +39,10 @@ class CommentBlocks(unittest.TestCase):
         )
         self.assertEqual(sizes(doc), [2])
 
+    def test_licence_notice_exempt(self):
+        text = lines("//! Header.", "", "// Copyright 1993 Sun.", "// Permission is", "// granted.")
+        self.assertEqual([s for _, s in blocks(text, join=True)], [1, 0])
+
     def test_fenced_code_exempt(self):
         text = lines(
             "/// One.", "/// ```", "/// a();", "/// b();", "/// c();", "/// ```", "/// Two."

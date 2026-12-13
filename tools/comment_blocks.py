@@ -3,7 +3,8 @@
 
 A block is a run of lines holding nothing but comments (`//`, `///`, `//!`, `/* */`); a line
 wider than --width counts as the lines it would wrap to, so a one-line paragraph is caught.
-Not counted: `# Safety` doc sections, blocks holding `SAFETY:`, fenced code in doc comments,
+Not counted: `# Safety` doc sections, blocks holding `SAFETY:` or a licence's `Copyright` notice,
+fenced code in doc comments,
 and markdown table rows in doc comments (a table parts the prose around it into blocks of their
 own; the blank lines at its edges are not counted). Prints `path:line: N lines` per block; exits
 1 if any. `--staged` checks what is staged of the staged files (the pre-commit hook).
@@ -91,6 +92,11 @@ def comment_lines(text):
     return out
 
 
+def exempt(comment):
+    """A `SAFETY:` comment, or a licence's notice (kept word for word, as it asks)."""
+    return "SAFETY:" in comment or "Copyright" in comment
+
+
 def blocks(text, width=100, join=False):
     """(first line, counted lines) per comment block; with `join`, blank lines part no block."""
     return [(first, size) for first, _, size in spans(text, width, join)]
@@ -112,7 +118,7 @@ def spans(text, width=100, join=False):
         pieces.append(piece)
     found, run = [], []
     for piece in [*pieces, None]:
-        safe = piece is not None and any("SAFETY:" in c for _, c in piece)
+        safe = piece is not None and any(exempt(c) for _, c in piece)
         if piece is None or safe:
             if run:
                 found.extend(counted(run, width))
@@ -127,7 +133,7 @@ def spans(text, width=100, join=False):
 def counted(run, width):
     """(first line, last line, counted lines) per block of a run of comment lines: one, or one per
     stretch of prose between tables."""
-    if any("SAFETY:" in c for _, c in run):
+    if any(exempt(c) for _, c in run):
         return [(run[0][0], run[-1][0], 0)]
     found = []
     first, last, total, blank = run[0][0], run[0][0], 0, 0
