@@ -14,11 +14,10 @@ use sim::{ExactMath, SimMath, Vec3};
 use super::{data_root, manifest_dir};
 
 /// The ships with a structure (C#'s `TestData.Structured`).
-pub const STRUCTURED: [&str; 8] = [
+pub const STRUCTURED: [&str; 7] = [
     "barque",
     "ferry",
     "freighter",
-    "small_titanic",
     "steamer",
     "titanic",
     "trawler",

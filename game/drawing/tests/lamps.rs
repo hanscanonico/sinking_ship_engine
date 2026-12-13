@@ -51,7 +51,7 @@ fn a_lamp_hung_high_reaches_the_floor() {
 
 #[test]
 fn her_lamps_placed_over_the_index_are_those_scanned() {
-    for name in ["steamer", "small_titanic", "titanic", "trawler"] {
+    for name in ["steamer", "titanic", "trawler"] {
         let layout = common::load_ship(name);
         let cells = layout.structure.clone().map(CellMap::new);
         let kinds = room_kinds::of(&layout, None);
@@ -119,7 +119,7 @@ fn holds(area: Rect2, lamp: &Hung) -> bool {
 
 #[test]
 fn a_big_room_is_lit_all_over() {
-    let layout = common::load_ship("small_titanic");
+    let layout = common::load_ship("titanic");
     let cells = CellMap::new(layout.structure.clone().unwrap());
     let mut big = 0;
     for room in &layout.rooms {
@@ -174,10 +174,20 @@ fn a_big_room_is_lit_all_over() {
     let open = layout
         .rooms
         .iter()
-        .find(|room| room.name == "third-class open space")
+        .filter(|room| !room.crawl_space)
+        .max_by(|a, b| {
+            let area = |r: &&sim::ship_room::ShipRoom| r.area.size.x * r.area.size.y;
+            area(a).total_cmp(&area(b))
+        })
         .unwrap();
     let lit = lamp_places::all(&layout, open, Some(&cells), None);
-    assert!(lit.len() >= 6, "her third class's open space, 25 m by 16");
+    assert!(
+        lit.len() >= 6,
+        "her biggest room, {}: {} m by {}",
+        open.name,
+        open.area.size.x,
+        open.area.size.y
+    );
     let mut x = open.area.position.x + 0.5;
     while x < open.area.end().x {
         let mut z = open.area.position.y + 0.5;

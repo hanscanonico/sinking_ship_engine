@@ -144,17 +144,16 @@ fn her_houses_are_dressed_on_her_open_decks() {
             .and_then(|(_, counts, _)| counts.get(part).copied())
             .unwrap_or(0)
     };
-    for ship in ["titanic", "small_titanic"] {
-        assert!(of(ship, port_fittings::WINDOW) >= 15, "{ship}'s windows");
-        assert!(of(ship, house_dressing::LEAF) >= 6, "{ship}'s doors");
-        assert!(of(ship, house_dressing::LAMP) >= 20, "{ship}'s lamps");
-        assert!(
-            of(ship, drawing::deck_fittings::BENCH) >= 10,
-            "{ship}'s benches"
-        );
-    }
+    let ship = "titanic";
+    assert!(of(ship, port_fittings::WINDOW) >= 15, "{ship}'s windows");
+    assert!(of(ship, house_dressing::LEAF) >= 6, "{ship}'s doors");
+    assert!(of(ship, house_dressing::LAMP) >= 20, "{ship}'s lamps");
+    assert!(
+        of(ship, drawing::deck_fittings::BENCH) >= 10,
+        "{ship}'s benches"
+    );
     // The Titanic's casings standing up through her raised roofs have ports; her casings'
-    // roofs (the small Titanic's houses are decked over) skylights and vents.
+    // roofs skylights and vents.
     assert!(
         of("titanic", port_fittings::OUTER) >= 30,
         "her casings' ports"

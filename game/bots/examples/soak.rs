@@ -94,7 +94,6 @@ const GRACE_S: i32 = 300;
 fn memory_mb(ship: &str, seats: usize) -> u64 {
     let (ship_mb, bot_mb) = match ship {
         "titanic" => (750, 25),
-        "small_titanic" => (170, 14),
         _ => (30, 5),
     };
     ship_mb + bot_mb * seats as u64

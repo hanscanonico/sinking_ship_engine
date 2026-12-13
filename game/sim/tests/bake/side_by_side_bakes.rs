@@ -205,11 +205,6 @@ fn side_by_side_chooses_what_one_after_another_does_titanic_1701() {
 }
 
 #[test]
-fn side_by_side_chooses_what_one_after_another_does_small_titanic_1701() {
-    side_by_side_chooses_what_one_after_another_does("small_titanic", "1701", 3);
-}
-
-#[test]
 fn side_by_side_chooses_what_one_after_another_does_steamer_1701() {
     side_by_side_chooses_what_one_after_another_does("steamer", "1701", 1);
 }
@@ -226,10 +221,8 @@ fn side_by_side_chooses_what_one_after_another_does_titanic_2() {
 
 #[test]
 fn stopped_part_way_it_finishes_on_the_same_choice() {
-    let alone = config("small_titanic", "1701")
-        .sinking()
-        .expect("a sinking");
-    let config = config("small_titanic", "1701");
+    let alone = config("titanic", "1701").sinking().expect("a sinking");
+    let config = config("titanic", "1701");
     let steps = AtomicI64::new(0);
     let made = bake_side_by_side(
         &config,

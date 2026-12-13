@@ -45,16 +45,6 @@
       "stern": "ARDMORE",
       "port_of": "CARDIFF"
     },
-    "small_titanic": {
-      "age": 0.25,
-      "sheer_line": { "paint": "gold", "wide": 0.12, "under": 0.22 },
-      "bow": "TITANIC",
-      "stern": "TITANIC",
-      "port_of": "LIVERPOOL",
-      "lettering": "gold",
-      "benches": true,
-      "liner": true
-    },
     "steamer": {
       "age": 0.7,
       "funnel": "funnel_red",

@@ -53,11 +53,6 @@ const SHIPS: &[(&str, Counts, Option<Counts>)] = &[
         Some([52, 20, 10, 185, 10, 7]),
     ),
     (
-        "small_titanic",
-        [347, 112, 1314, 701, 4, 88],
-        Some([40, 84, 15, 491, 11, 33]),
-    ),
-    (
         "steamer",
         [97, 37, 199, 102, 2, 25],
         Some([28, 18, 8, 109, 13, 6]),
@@ -149,7 +144,6 @@ fn the_fleet_names_and_loads_every_ship() {
             "barque",
             "ferry",
             "freighter",
-            "small_titanic",
             "steamer",
             "titanic",
             "trawler",
@@ -162,7 +156,7 @@ fn the_fleet_names_and_loads_every_ship() {
     assert!(fleet.scenario("steamer").unwrap().is_some());
     assert!(fleet.setting("steamer_coast").unwrap().is_some());
     assert!(fleet.setting("steamer_iceberg").unwrap().is_none());
-    assert_eq!(fleet.ship_of("small_titanic_open_sea"), "small_titanic");
+    assert_eq!(fleet.ship_of("titanic_open_sea"), "titanic");
     assert!(fleet.layout("no_such_ship").unwrap().is_none());
 }
 
@@ -195,7 +189,7 @@ fn every_scenario_loads_with_bands_to_draw_from() {
         SinkingLoaders::read_hit_bands(hit, &format!("{relative}.hit")).unwrap();
     }
 
-    assert_eq!(names.len(), 14);
+    assert_eq!(names.len(), 13);
 }
 
 fn replaced(text: &str, old: &str, with: &str) -> String {

@@ -139,7 +139,6 @@ fn least(name: &str) -> (usize, usize) {
         "barque" => (40, 1500),
         "ferry" => (140, 3000),
         "freighter" => (450, 2700),
-        "small_titanic" => (1100, 80000),
         "steamer" => (140, 2400),
         "titanic" => (1800, 160000),
         "trawler" => (80, 750),

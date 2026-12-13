@@ -21,8 +21,8 @@ use sim::{
 
 const DECK_UP: i32 = Up::Deck as i32;
 
-/// The fleet's two liners: zones by the thousand, where the work counted is worth counting.
-const LINERS: [&str; 2] = ["small_titanic", "titanic"];
+/// The fleet's liner: zones by the thousand, where the work counted is worth counting.
+const LINERS: [&str; 1] = ["titanic"];
 
 /// Every ship a match may be played on: the fleet's, the test-only ones too.
 fn fleet() -> Vec<String> {

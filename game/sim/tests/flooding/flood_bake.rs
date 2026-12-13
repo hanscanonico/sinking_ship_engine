@@ -48,11 +48,17 @@ const STEP_SECONDS: f64 = 5.0;
 
 /// test_flood_released.gd. Cells held together whose solve does not close: solved alone in turn
 /// until they creep to their heads, then by Newton's method, the group closes instead of running
-/// its water 52 m up its head (the small Titanic, seed 1).
+/// its water 52 m up its head (the small Titanic, seed 1: the reference's, ADR 0122).
 #[test]
 fn a_stiff_group_let_go_runs_no_water_up_its_head() {
-    let structure = Arc::new(structure("small_titanic"));
-    let scenario = Arc::new(scenario("small_titanic_open_sea"));
+    let (structure, scenario) = crate::common::on_reference(|| {
+        (
+            structure("small_titanic"),
+            scenario("small_titanic_open_sea"),
+        )
+    });
+    let structure = Arc::new(structure);
+    let scenario = Arc::new(scenario);
     let sea = Arc::new(sea());
     let stream = SeedStreams::derive(1, "sink");
     let mut damage = chosen_damage(&MustSink::choose(&structure, &scenario, &stream, &sea));

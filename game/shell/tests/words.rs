@@ -179,7 +179,7 @@ fn the_hud_speaks_french() {
         "EMBARDÉE SUR BÂBORD — TENEZ BON (Maj)"
     );
     assert_eq!(fr.with_article("lifebuoy"), "la bouée");
-    assert_eq!(menu_text::shown(&fr, "small_titanic"), "Petit Titanic");
+    assert_eq!(menu_text::shown(&fr, "freighter"), "Cargo");
     assert_eq!(menu_text::shown(&fr, "normal"), "Normal");
     assert_eq!(menu_text::fold(&fr, true), "− Partie personnalisée");
     assert_eq!(
@@ -660,7 +660,7 @@ fn a_row_is_place_name_time_shoves_and_knockouts() {
 #[test]
 fn a_ship_is_named_as_a_heading() {
     assert_eq!(results_text::titled("trawler"), "Trawler");
-    assert_eq!(results_text::titled("small_titanic"), "Small Titanic");
+    assert_eq!(results_text::titled("flat_deck"), "Flat Deck");
 }
 
 #[test]
@@ -680,7 +680,7 @@ fn a_heading_keeps_its_small_words_small() {
 #[test]
 fn a_name_is_shown_in_words() {
     let en = Language::english();
-    assert_eq!(menu_text::shown(&en, "small_titanic"), "Small Titanic");
+    assert_eq!(menu_text::shown(&en, "flat_deck"), "Flat Deck");
     assert_eq!(menu_text::shown(&en, "normal"), "Normal");
 }
 

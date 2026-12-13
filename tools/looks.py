@@ -90,7 +90,6 @@ SHOTS = [
     ("barque-deck", ["--ship", "barque", "--ticks", "200"], "the barque"),
     ("ferry-car-deck", ["--ship", "ferry", "--ticks", "200"], "the ferry"),
     ("freighter-deck", ["--ship", "freighter", "--ticks", "200"], "the freighter"),
-    ("small-titanic-deck", ["--ship", "small_titanic", "--ticks", "200"], "the small Titanic"),
     (
         "titanic-dusk",
         ["--ship", "titanic", "--ticks", "200", "--sun", "4"],

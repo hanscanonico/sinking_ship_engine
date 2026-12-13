@@ -63,10 +63,7 @@ fn a_variant_wears_her_ships_looks_and_a_stranger_the_unlisted() {
     let looks = ship_looks::all();
     assert_eq!(ship_looks::of("titanic_britannic"), &looks.ships["titanic"]);
     assert_eq!(ship_looks::of("steamer_weak"), &looks.ships["steamer"]);
-    assert_eq!(
-        ship_looks::of("small_titanic_x"),
-        &looks.ships["small_titanic"]
-    );
+    assert_eq!(ship_looks::of("flat_deck_x"), &looks.ships["flat_deck"]);
     assert_eq!(ship_looks::of(""), &looks.unlisted);
     assert_eq!(ship_looks::of("titanicx"), &looks.unlisted);
     assert!(looks.unlisted.scheme.bow.is_empty());

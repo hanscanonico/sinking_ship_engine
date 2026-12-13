@@ -1,6 +1,6 @@
 //! The reference's data, frozen in `tests/fixtures/reference` (ADR 0117), is the game's but for
-//! the ships the game reworked: the goldens of `tests/golden/` read it, so a change to any
-//! other file of `data/` still shows in them.
+//! the ships the game reworked or dropped: the goldens of `tests/golden/` read it, so a change
+//! to any other file of `data/` still shows in them.
 
 use std::path::{Path, PathBuf};
 
@@ -12,6 +12,12 @@ const REWORKED: [&str; 4] = [
     "ships/freighter.json",
     "ships/steamer.json",
     "ships/trawler.json",
+];
+
+/// The ships the game dropped from her fleet, kept in the reference for its goldens (ADR 0122).
+const DROPPED: [&str; 2] = [
+    "ships/small_titanic.json",
+    "sinking/small_titanic_open_sea.json",
 ];
 
 /// What no golden of the sim reads, so the game's own: the online play's rules (ADR 0118) and
@@ -48,6 +54,13 @@ fn the_reference_is_the_games_data_but_her_reworked_ships() {
         .filter(|file| !UNREAD.iter().any(|unread| file.starts_with(unread)))
     {
         let theirs = std::fs::read(reference.join(file)).expect("a reference file");
+        if DROPPED.contains(&file.as_str()) {
+            assert!(
+                !game.join(file).exists(),
+                "{file}: listed as dropped, yet the game's"
+            );
+            continue;
+        }
         let ours = std::fs::read(game.join(file))
             .unwrap_or_else(|e| panic!("{file}: the game has no such file ({e})"));
         if REWORKED.contains(&file.as_str()) {

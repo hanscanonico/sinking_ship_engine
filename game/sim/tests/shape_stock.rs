@@ -438,12 +438,14 @@ fn frames_left_unbuilt(config: MatchConfig) -> (Vec<String>, i32) {
 }
 
 /// Every frame a piece of hers stands turned onto with its doors at rest, on any tick of her
-/// sinking, is built ahead: one held for less than the warmer's stride too (ADR 0084). The small
-/// liner at seed 1 holds two for a few ticks (doors failing as she stands on end).
+/// sinking, is built ahead: one held for less than the warmer's stride too (ADR 0084). The
+/// reference's small liner (ADR 0122) at seed 1 holds two for a few ticks (doors failing).
 #[test]
 fn a_warm_builds_every_frame_she_turns_onto_however_briefly() {
-    let rules = Arc::new(sinking::match_rules("default"));
-    let liner = MatchConfig::from_rules(&rules, 1, 4, "small_titanic", Some(&sinking::fleet()));
+    let liner = crate::common::on_reference(|| {
+        let rules = Arc::new(sinking::match_rules("default"));
+        MatchConfig::from_rules(&rules, 1, 4, "small_titanic", Some(&sinking::fleet()))
+    });
     for (name, config) in [("weak hull", sinking::breaking(4, None)), ("liner", liner)] {
         let (left, turned) = frames_left_unbuilt(config);
         assert!(turned > 0, "{name}: a frame she turns onto");

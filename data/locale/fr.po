@@ -101,9 +101,6 @@ msgstr "pont plat"
 msgid "freighter"
 msgstr "cargo"
 
-msgid "small titanic"
-msgstr "petit Titanic"
-
 msgid "steamer"
 msgstr "vapeur"
 

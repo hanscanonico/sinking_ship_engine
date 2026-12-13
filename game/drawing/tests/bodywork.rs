@@ -33,7 +33,7 @@ fn digests(open: &MeshBuilder, indoor: &MeshBuilder) -> (String, String) {
 /// ventilators drawn or left to their models.
 #[test]
 fn its_runs_on_workers_draw_what_one_builder_draws() {
-    let layout = common::ship("small_titanic");
+    let layout = common::ship("titanic");
     for (stairs, boats, vents) in [(true, false, false), (false, true, true)] {
         let runs = body_run::of(&layout, 40, 300);
         assert!(runs.len() > 6, "her body shared out in runs");
@@ -80,15 +80,7 @@ fn apart(layout: &ShipLayout) -> DrawnApart {
 /// she is, against one builder's.
 #[test]
 fn every_ships_runs_draw_what_one_builder_draws() {
-    for name in [
-        "barque",
-        "ferry",
-        "freighter",
-        "small_titanic",
-        "steamer",
-        "trawler",
-        "tug",
-    ] {
+    for name in ["barque", "ferry", "freighter", "steamer", "trawler", "tug"] {
         let layout = common::ship(name);
         let furnished = furnished(&layout);
         let apart = apart(&layout);
@@ -196,7 +188,7 @@ fn her_runs_hold_everything_once_in_order() {
 /// it drew her ladders, hull and stern after her rooms.
 #[test]
 fn a_run_leaves_its_builder_as_it_was_given() {
-    let layout = common::ship("small_titanic");
+    let layout = common::ship("titanic");
     let frame = ship_drawing::BodyFrame::of(&layout).expect("her frame");
     for run in body_run::of(&layout, 40, 300) {
         let mut open = MeshBuilder::new(PAINTS);
@@ -237,7 +229,7 @@ fn a_small_ship_is_drawn_whole() {
 /// cut it (ShipDrawing::seams).
 #[test]
 fn her_frames_seams_are_those_one_sorting_finds() {
-    for name in ["titanic", "small_titanic", "steamer"] {
+    for name in ["titanic", "steamer"] {
         let layout = common::ship(name);
         let shared = BodyFrame::of(&layout).unwrap().seams;
         let indoors = ship_drawing::indoors(&layout);

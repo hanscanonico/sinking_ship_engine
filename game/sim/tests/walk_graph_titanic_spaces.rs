@@ -134,8 +134,10 @@ fn at(spaces: &Spaces, name: &str) -> Vec3 {
         .unwrap_or_else(|| panic!("{name}"))
 }
 
+/// The small Titanic, as the reference laid her out: the game's fleet no longer carries her
+/// (ADR 0122), but her spaces still walk the walk graph.
 fn small() -> Arc<ShipLayout> {
-    Arc::new(deck::layout("small_titanic"))
+    Arc::new(common::on_reference(|| deck::layout("small_titanic")))
 }
 
 #[test]

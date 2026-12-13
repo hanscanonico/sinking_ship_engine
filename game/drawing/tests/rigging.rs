@@ -103,7 +103,6 @@ fn only_the_barque_goes_under_sail() {
         ("ferry", false),
         ("freighter", false),
         ("titanic", false),
-        ("small_titanic", false),
     ] {
         assert_eq!(
             sail_rig::under_sail(&common::load_ship(ship)),

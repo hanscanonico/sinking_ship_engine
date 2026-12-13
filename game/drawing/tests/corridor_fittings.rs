@@ -40,33 +40,32 @@ fn placements(layout: &Arc<sim::ship_layout::ShipLayout>) -> (RoomWalls, Vec<Pla
 /// room's do (PublicFittings.BucketsFoot), and stand under the deckhead.
 #[test]
 fn a_passages_fire_buckets_hang_under_its_deckhead() {
-    for ship in ["small_titanic", "titanic"] {
-        let layout = common::ship(ship);
-        let (mut walls, placed) = placements(&layout);
-        let mut buckets = 0;
-        for placed in placed {
-            if placed.part != BUCKETS {
-                continue;
-            }
-            buckets += 1;
-            let room = &layout.rooms[placed.room];
-            let at = placed.place.w_axis.truncate();
-            let ceiling = walls.ceiling(room, at.x as f64, at.z as f64) - DECK_THICKNESS as f64;
-            // The rack stands BUCKETS_FOOT over its pivot, BUCKETS_HIGH tall.
-            let top = at.y as f64 + corridors::BUCKETS_FOOT + corridors::BUCKETS_HIGH;
-            assert!(
-                top <= ceiling + TOLERANCE,
-                "{ship}: the buckets in {} reach {top} over its deckhead at {ceiling}",
-                room.name
-            );
-            assert!(
-                (at.y as f64) < room.floor_height + HEADROOM + TOLERANCE,
-                "{ship}: the buckets in {} hang over a head's height",
-                room.name
-            );
+    let ship = "titanic";
+    let layout = common::ship(ship);
+    let (mut walls, placed) = placements(&layout);
+    let mut buckets = 0;
+    for placed in placed {
+        if placed.part != BUCKETS {
+            continue;
         }
-        assert!(buckets > 0, "{ship} has no fire buckets in a passage");
+        buckets += 1;
+        let room = &layout.rooms[placed.room];
+        let at = placed.place.w_axis.truncate();
+        let ceiling = walls.ceiling(room, at.x as f64, at.z as f64) - DECK_THICKNESS as f64;
+        // The rack stands BUCKETS_FOOT over its pivot, BUCKETS_HIGH tall.
+        let top = at.y as f64 + corridors::BUCKETS_FOOT + corridors::BUCKETS_HIGH;
+        assert!(
+            top <= ceiling + TOLERANCE,
+            "{ship}: the buckets in {} reach {top} over its deckhead at {ceiling}",
+            room.name
+        );
+        assert!(
+            (at.y as f64) < room.floor_height + HEADROOM + TOLERANCE,
+            "{ship}: the buckets in {} hang over a head's height",
+            room.name
+        );
     }
+    assert!(buckets > 0, "{ship} has no fire buckets in a passage");
 }
 
 #[test]

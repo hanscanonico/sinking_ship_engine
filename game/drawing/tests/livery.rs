@@ -17,11 +17,10 @@ fn paint(name: &str) -> Srgb {
     ship_looks::all().paints[name]
 }
 
-const SHIPS: [&str; 8] = [
+const SHIPS: [&str; 7] = [
     "barque",
     "ferry",
     "freighter",
-    "small_titanic",
     "steamer",
     "titanic",
     "trawler",
@@ -179,7 +178,7 @@ fn every_ship_wears_her_types_livery() {
 /// run is a model's, so the two are never seen out of step as one gives way to the other.
 #[test]
 fn her_ports_drawn_far_are_her_models_places() {
-    for name in ["titanic", "small_titanic", "steamer"] {
+    for name in ["titanic", "steamer"] {
         let layout = common::load_ship(name);
         let l = ShipLivery::of(&layout);
         let structure = layout.structure.as_ref().unwrap();

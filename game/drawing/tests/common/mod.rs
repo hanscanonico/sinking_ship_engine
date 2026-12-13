@@ -33,12 +33,11 @@ pub fn ship(name: &str) -> Arc<ShipLayout> {
 }
 
 /// Every ship of her data.
-pub const FLEET: [&str; 9] = [
+pub const FLEET: [&str; 8] = [
     "barque",
     "ferry",
     "flat_deck",
     "freighter",
-    "small_titanic",
     "steamer",
     "titanic",
     "trawler",
