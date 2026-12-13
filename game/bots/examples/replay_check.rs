@@ -1,4 +1,4 @@
-//! A replay checked tick by tick on the CPU, as the soak checks a match (ADR 0054, 0057).
+//! A replay checked tick by tick on the CPU, as the soak checks a match (ADR 0054, 0057, 0140).
 //! ```sh
 //! cargo run --release -p bots --example replay_check -- FILE.replay [--seat 0] [--every 1]
 //! # WHEN as the game's --at (MM:SS[.s] or seconds) or tick:N; repeatable, or A..B every --every
@@ -7,17 +7,15 @@
 //! cargo run --release -p bots --example replay_check -- FILE.replay --dump-at 1:00..1:10 --every 0.5 [--no-bots]
 //! ```
 
-use bots::checks::{self, clock, EyeCheck, OFF_FLOOR_TICKS};
+use bots::checks::{self, clock};
 use bots::dump;
+use bots::watch::{Watcher, What};
 use shoal_jobs::JobPool;
 use sim::match_rules::MatchRules;
 use sim::match_setup::{MatchSetup, Warm};
-use sim::match_state::MatchPhase;
-use sim::player_state::PlayerBody;
 use sim::replay_file::ReplayFile;
 use sim::replayed::{Replay, ReplayedMatch, Verdict};
 use sim::ticks::Ticks;
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The version alone: the game adds its commit.
@@ -128,18 +126,12 @@ fn main() {
     };
     take_moment(&replayed);
 
-    let hull = checks::hull_of(&config.ship);
+    let mut watcher = Watcher::new(&config);
+    let hull = watcher.hull();
     say!("decks' outline: {:?} .. {:?}", hull.position, hull.end());
 
-    let seats = config.seats as usize;
-    let mut off_run = vec![0i32; seats];
-    let mut outside_run = vec![0i32; seats];
     let mut last_key = String::new();
     let mut findings = 0;
-    let mut eye = EyeCheck::new();
-    // Per seat, the place its eye is in now; by place, seat-ticks, the first time and seat.
-    let mut eye_in: Vec<Option<String>> = vec![None; seats];
-    let mut eye_places: BTreeMap<String, (u64, i32, i32)> = BTreeMap::new();
     while !replayed.done() && replayed.tick() < end {
         let diverged = replayed.step().diverged;
         take_moment(&replayed);
@@ -151,68 +143,21 @@ fn main() {
         }
         let sim = replayed.sim();
         let tick = sim.state.tick - 1;
-        let live = sim.state.phase != MatchPhase::Countdown;
         let pose = sim.pose();
-        for p in &sim.state.seats {
-            let i = p.seat as usize;
-            if p.is_out() || !live {
-                continue;
-            }
-            let o = checks::outside(hull, p.pos);
-            let grounded = p.body == PlayerBody::Grounded;
-            if grounded && o > 1.0 {
-                outside_run[i] += 1;
-                if outside_run[i] == 1 && findings < MOST_LINES {
-                    findings += 1;
-                    say!(
-                        "!! {} seat {} grounded {o:.2} m outside her decks pos=({:.2},{:.2},{:.2}) piece={} surface={} room={}",
-                        clock(tick), p.seat, p.pos.x, p.pos.y, p.pos.z, p.piece, p.surface, checks::room(&sim.config, p)
-                    );
+        for f in watcher.watch(sim) {
+            let line = match &f.what {
+                What::OutsideHull { metres, run, place } => {
+                    (*run == 1).then(|| format!("grounded {metres:.2} m outside her decks {place}"))
                 }
-            } else {
-                outside_run[i] = 0;
-            }
-            let off = if grounded && !p.is_climbing() {
-                checks::off_floor(sim, p)
-            } else {
-                None
+                What::OffFloor { why, place } => Some(format!("off its floor: {why}; {place}")),
+                What::EyeInSolid { entered, .. } => {
+                    entered.then(|| format!("eye in her solids: {}", f.detail()))
+                }
+                _ => Some(format!("{}: {}", f.kind().name(), f.detail())),
             };
-            match off {
-                Some(why) => {
-                    off_run[i] += 1;
-                    if off_run[i] == OFF_FLOOR_TICKS && findings < MOST_LINES {
-                        findings += 1;
-                        say!(
-                            "!! {} seat {} off its floor: {why}; pos=({:.2},{:.2},{:.2}) piece={} room={}",
-                            clock(tick), p.seat, p.pos.x, p.pos.y, p.pos.z, p.piece, checks::room(&sim.config, p)
-                        );
-                    }
-                }
-                None => off_run[i] = 0,
-            }
-            match eye.check(sim, p) {
-                Some(hit) => {
-                    let entry = eye_places
-                        .entry(hit.place.clone())
-                        .or_insert((0, tick, p.seat));
-                    entry.0 += 1;
-                    if eye_in[i].as_ref() != Some(&hit.place) && findings < MOST_LINES {
-                        findings += 1;
-                        say!(
-                            "!! {} seat {} eye in her solids: {}, {}; eye=({:.2},{:.2},{:.2}) {}",
-                            clock(tick),
-                            p.seat,
-                            hit.place,
-                            hit.depth(),
-                            hit.eye.x,
-                            hit.eye.y,
-                            hit.eye.z,
-                            checks::place(&sim.config, p)
-                        );
-                    }
-                    eye_in[i] = Some(hit.place);
-                }
-                None => eye_in[i] = None,
+            if let Some(line) = line.filter(|_| findings < MOST_LINES) {
+                findings += 1;
+                say!("!! {} seat {} {line}", clock(f.tick), f.seat);
             }
         }
         let Some(p) = sim.state.seats.get(watched as usize) else {
@@ -248,13 +193,15 @@ fn main() {
             last_key = key;
         }
     }
-    if !eye_places.is_empty() {
+    if !watcher.eye_places().is_empty() {
         say!("the eye in her solids, by place (what it stands on -> what its eye is in):");
-        for (place, (ticks, first, seat)) in &eye_places {
+        for (place, e) in watcher.eye_places() {
             say!(
-                "   {place}: {ticks} seat-ticks ({:.1} s), first {} seat {seat}",
-                *ticks as f64 / Ticks::RATE as f64,
-                clock(*first)
+                "   {place}: {} seat-ticks ({:.1} s), first {} seat {}",
+                e.ticks,
+                e.ticks as f64 / Ticks::RATE as f64,
+                clock(e.first_tick),
+                e.first_seat
             );
         }
     }

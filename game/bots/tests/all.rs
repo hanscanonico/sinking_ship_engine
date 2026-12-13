@@ -12,6 +12,8 @@ mod crowd_parallel;
 mod dump;
 #[path = "parallel.rs"]
 mod parallel;
+#[path = "watch.rs"]
+mod watch;
 
 use sim::match_config::MatchConfig;
 use sim::sinking::must_sink::Choice;

@@ -1,4 +1,4 @@
-//! What must hold of a seat every tick, for the soak and the replay checker (ADR 0020, 0054).
+//! What is asked of a seat each tick, for `watch::Watcher` and the tools (ADR 0020, 0054, 0140).
 
 use sim::eye_clearance::{self, Clip, EyeRooms};
 use sim::faces::{Faces, Up};
