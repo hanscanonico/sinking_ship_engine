@@ -1,22 +1,19 @@
 //! The lights on her open decks (C3's DeckLights), in the open air's layer (ADR 0035, 0042).
 
+use super::{ids, photometry};
 use drawing::deck_light_places::{self, Kind, Light};
 use drawing::deck_lights::{self, DeckLights};
 use drawing::paint::Finish;
 use glam::{Mat3, Mat4, Vec3};
 use shoal_render::{
-    kelvin, lumens_to_candela, Camera, DrawItem, LightKind, LocalLight, MaterialDesc,
-    MaterialHandle, MeshData, MeshHandle, Renderer, LAYER_OPEN_AIR,
+    lumens_to_candela, Camera, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle,
+    MeshData, MeshHandle, Renderer, LAYER_OPEN_AIR,
 };
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
-use std::f32::consts::PI;
 
 /// Metres: a door lamp's well glass, what glows of it.
 pub const GLASS_RADIUS: f32 = 0.07;
-
-/// Her lamps' light ids are under, the panes' over.
-const FIRST_ID: u64 = 1 << 36;
 
 /// In the order their materials are kept.
 const KINDS: [Kind; 4] = [Kind::Door, Kind::Port, Kind::Starboard, Kind::Stern];
@@ -27,7 +24,7 @@ fn glam(v: sim::Vec3) -> Vec3 {
 
 /// A lantern's glass's, or a door lamp's filament.
 fn colour(kind: Kind) -> Vec3 {
-    deck_lights::colour_of(kind).unwrap_or_else(|| kelvin(drawing::ship_lamps::KELVIN))
+    deck_lights::colour_of(kind).unwrap_or_else(photometry::lamp_colour)
 }
 
 /// `place`: a unit cube scaled, in ship space.
@@ -40,15 +37,20 @@ struct Body {
     tint: Option<Vec3>,
 }
 
-pub struct DeckLamps {
-    lights: DeckLights,
-    bodies: Vec<Body>,
+/// What they are drawn with.
+pub struct DeckLooks {
     cube: MeshHandle,
     globe: MeshHandle,
     /// Per kind (KINDS' order): unlit, on her emergency power, on her generator.
     glass: [[MaterialHandle; 3]; 4],
     iron: MaterialHandle,
     boards: [MaterialHandle; 4],
+}
+
+pub struct DeckLamps {
+    lights: DeckLights,
+    bodies: Vec<Body>,
+    looks: DeckLooks,
 }
 
 /// `facing` taken horizontal.
@@ -60,18 +62,81 @@ fn boxed(middle: Vec3, facing: Vec3, size: Vec3) -> Mat4 {
         * Mat4::from_scale(size)
 }
 
-fn plain(r: &mut Renderer, colour: Vec3, roughness: f32, glow: Vec3) -> MaterialHandle {
-    r.add_material(&MaterialDesc {
+fn plain(colour: Vec3, roughness: f32, glow: Vec3) -> MaterialDesc {
+    MaterialDesc {
         base_color: colour.extend(1.0),
         roughness,
         emissive: glow,
         casts_shadow: false,
         ..Default::default()
-    })
+    }
+}
+
+/// Nits a glass of `kind` glows on her emergency power, then on her generator.
+pub fn glass_glow(kind: Kind) -> [Vec3; 2] {
+    let area = if kind == Kind::Door {
+        photometry::disc(GLASS_RADIUS)
+    } else {
+        (deck_light_places::LANTERN_GLASS.x * deck_light_places::LANTERN_GLASS.y) as f32
+    };
+    let lit = |share: f32| {
+        let lumens = if kind == Kind::Door {
+            deck_lights::DOOR_LUMENS
+        } else {
+            deck_lights::LANTERN_LUMENS * deck_lights::THROUGH
+        } * share;
+        colour(kind) * photometry::nits(lumens, area)
+    };
+    [lit(photometry::emergency_share()), lit(1.0)]
+}
+
+impl DeckLooks {
+    pub fn sew(r: &mut Renderer) -> DeckLooks {
+        let cube = r.add_mesh(&MeshData::cuboid(Vec3::ONE));
+        let globe = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+        let mut add = |colour: Vec3, roughness: f32, glow: Vec3| {
+            r.add_material(&plain(colour, roughness, glow))
+        };
+        let glass = KINDS.map(|kind| {
+            let unlit = deck_lights::glass_tint(kind).unwrap_or(Vec3::splat(0.6));
+            let [emergency, generator] = glass_glow(kind);
+            [
+                add(unlit, 0.1, Vec3::ZERO),
+                add(unlit, 0.1, emergency),
+                add(unlit, 0.1, generator),
+            ]
+        });
+        let iron = add(Vec3::new(0.04, 0.04, 0.045), 0.45, Vec3::ZERO);
+        let boards = KINDS.map(|kind| {
+            let tint = deck_lights::colour_of(kind).unwrap_or(Vec3::ONE)
+                * (1.0 - deck_lights::BOARD_SHADE);
+            add(Vec3::new(0.8, 0.79, 0.74) * tint, 0.45, Vec3::ZERO)
+        });
+        DeckLooks {
+            cube,
+            globe,
+            glass,
+            iron,
+            boards,
+        }
+    }
+
+    /// Glass numbered from 100 by kind and power, iron 200, boards from 300.
+    #[cfg(test)]
+    pub fn placeholder() -> DeckLooks {
+        let at = MaterialHandle::placeholder;
+        DeckLooks {
+            cube: MeshHandle::placeholder(0),
+            globe: MeshHandle::placeholder(1),
+            glass: [0, 1, 2, 3].map(|k| [0, 1, 2].map(|p| at(100 + k * 3 + p))),
+            iron: at(200),
+            boards: [0, 1, 2, 3].map(|k| at(300 + k)),
+        }
+    }
 }
 
 impl DeckLamps {
-    pub fn new(r: &mut Renderer, layout: &ShipLayout, railing_height: f64) -> DeckLamps {
+    pub fn new(layout: &ShipLayout, railing_height: f64, looks: DeckLooks) -> DeckLamps {
         let placed = deck_light_places::all(layout, railing_height);
         let mut bodies = Vec::new();
         for (index, light) in placed.iter().enumerate() {
@@ -101,40 +166,10 @@ impl DeckLamps {
                 });
             }
         }
-        let cube = r.add_mesh(&MeshData::cuboid(Vec3::ONE));
-        let globe = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
-        let lights = DeckLights::new(placed);
-        let glass = KINDS.map(|kind| {
-            let unlit = deck_lights::glass_tint(kind).unwrap_or(Vec3::splat(0.6));
-            let lit = |share: f32| {
-                let lumens = if kind == Kind::Door {
-                    deck_lights::DOOR_LUMENS
-                } else {
-                    deck_lights::LANTERN_LUMENS * deck_lights::THROUGH
-                } * share;
-                colour(kind) * glass_nits(kind, lumens)
-            };
-            let emergency = drawing::ship_lamps::EMERGENCY_LUMENS / drawing::ship_lamps::LUMENS;
-            [
-                plain(r, unlit, 0.1, Vec3::ZERO),
-                plain(r, unlit, 0.1, lit(emergency)),
-                plain(r, unlit, 0.1, lit(1.0)),
-            ]
-        });
-        let iron = plain(r, Vec3::new(0.04, 0.04, 0.045), 0.45, Vec3::ZERO);
-        let boards = KINDS.map(|kind| {
-            let tint = deck_lights::colour_of(kind).unwrap_or(Vec3::ONE)
-                * (1.0 - deck_lights::BOARD_SHADE);
-            plain(r, Vec3::new(0.8, 0.79, 0.74) * tint, 0.45, Vec3::ZERO)
-        });
         DeckLamps {
-            lights,
+            lights: DeckLights::new(placed),
             bodies,
-            cube,
-            globe,
-            glass,
-            iron,
-            boards,
+            looks,
         }
     }
 
@@ -150,21 +185,22 @@ impl DeckLamps {
     /// Each on the piece of her it stands on (`piece`, by x along her).
     pub fn drawn(&self, piece: impl Fn(f32) -> Mat4, mains: f32, items: &mut Vec<DrawItem>) {
         let kind_at = |kind: Kind| KINDS.iter().position(|&k| k == kind).unwrap_or(0);
+        let looks = &self.looks;
         for body in &self.bodies {
             let k = kind_at(body.kind);
             let local = body.place;
             let material = if body.glows {
-                let power = crate::lamps::mains_power(self.lights.power(body.light), mains);
-                self.glass[k][power as usize]
+                let power = photometry::shown_power(self.lights.power(body.light), mains);
+                looks.glass[k][power as usize]
             } else if body.tint.is_some() && body.finish == Finish::White {
-                self.boards[k]
+                looks.boards[k]
             } else {
-                self.iron
+                looks.iron
             };
             let mesh = if body.kind == Kind::Door {
-                self.globe
+                looks.globe
             } else {
-                self.cube
+                looks.cube
             };
             let at = self.lights.placed()[body.light].mount.x as f32;
             items
@@ -216,7 +252,7 @@ impl DeckLamps {
             None => LightKind::Point,
         };
         LocalLight {
-            id: FIRST_ID + index as u64,
+            id: ids::deck(index),
             kind,
             position,
             direction: on
@@ -230,14 +266,4 @@ impl DeckLamps {
             layers: LAYER_OPEN_AIR,
         }
     }
-}
-
-/// Nits: candelas over a door lamp's disc, or over a lantern's pane.
-fn glass_nits(kind: Kind, lumens: f32) -> f32 {
-    let area = if kind == Kind::Door {
-        PI * GLASS_RADIUS * GLASS_RADIUS
-    } else {
-        (deck_light_places::LANTERN_GLASS.x * deck_light_places::LANTERN_GLASS.y) as f32
-    };
-    lumens / (4.0 * PI) / area
 }

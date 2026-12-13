@@ -3,7 +3,7 @@
 //! cargo test --release -p last_one_dry lod_counts -- --ignored --nocapture
 //! ```
 
-use crate::dressing::{fittings, outside_camera, plan_lamps, room_camera, ship_items, waterline};
+use crate::dressing::{fittings, outside_camera, room_camera, ship_items, waterline};
 use crate::{far, paints};
 use glam::{Mat4, Vec3};
 use shoal_jobs::JobPool;
@@ -63,8 +63,7 @@ fn dress(r: &mut Renderer, config: &MatchConfig) -> Dressed {
     let body = ship_items(r, &config.ship, &paints);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let pool = JobPool::new(threads);
-    let lamps = plan_lamps(&config.ship);
-    let dressed = fittings(r, config, &pool, &lamps);
+    let dressed = fittings(r, config, &pool);
     let (fittings, hinged) = (dressed.still, dressed.hinged);
     Dressed {
         body,

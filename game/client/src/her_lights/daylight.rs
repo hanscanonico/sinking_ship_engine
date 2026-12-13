@@ -3,7 +3,7 @@
 use drawing::fittings::Pane;
 use drawing::room_daylight::RoomDaylight;
 use glam::Mat4;
-use shoal_render::{Aperture, Beyond, Camera, Renderer, RoomLight};
+use shoal_render::{Aperture, Beyond, Camera, RoomLight};
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use std::sync::Arc;
@@ -62,8 +62,4 @@ impl Daylight {
             .collect();
         (rooms, apertures)
     }
-}
-
-pub fn none(r: &mut Renderer) {
-    r.set_rooms(&[], &[]);
 }

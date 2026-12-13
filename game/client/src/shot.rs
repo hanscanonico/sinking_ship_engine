@@ -22,11 +22,11 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     if let Some(ticks) = args.ticks {
         step_to(&mut play, args, ticks);
     }
-    if play.time_argued.is_some() {
-        // Only with `--time`: the shots without it keep their 20°.
+    // Only with `--time`: the shots without it keep their 20°, and her panes and deck lamps dark.
+    play.lit_shown = play.time_argued.is_some();
+    if play.lit_shown {
         play.light_sky(0.0);
-        play.light_ports(&mut r);
-        play.light_night(&mut r);
+        play.expose(&mut r);
     }
     play.follow(0.0);
     place_eye(&mut play, args);
@@ -71,15 +71,15 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
             view.draws_body()
         );
     }
-    let mut items = play.scene(None);
-    items.extend(drawn);
-    let mut lights = play.lights();
-    lights.extend(lit);
     // A still's eye fill faded in whole.
-    lights.extend(play.eye_fill(drawing::eye_fill::FADE));
+    let (mut items, mut her) = play.scene(None, drawing::eye_fill::FADE);
+    items.extend(drawn);
+    let mut lights = std::mem::take(&mut her.lights);
+    lights.extend(lit);
+    lights.extend(her.eye_fill);
     log_counts(&play);
     r.set_lights(&lights);
-    play.light_rooms(&mut r);
+    crate::her_lights::apply(&mut r, &her, &mut play.light);
     play.hold_the_sea(&mut r);
     let seconds = play
         .view
@@ -161,7 +161,9 @@ fn log_counts(play: &Play) {
     if let Some(swinging) = &play.her.worn.swinging {
         let (hung, near) = swinging.counts();
         log::info!("swinging: {hung} things on hinges, {near} of them near enough to swing");
-        let (hung, near) = swinging.lamp_counts();
+    }
+    if let Some(lights) = &play.her.worn.lights {
+        let (hung, near) = lights.swung();
         log::info!("swinging: {hung} lamps hanging, {near} of them near enough to swing");
     }
 }

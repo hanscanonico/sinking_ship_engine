@@ -6,7 +6,7 @@ use crate::dressing::{outside_camera, Dressed, Her};
 use crate::match_loop::{Between, Ticking};
 use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
-use crate::{applied, audio, flow, menu_view, night, overlay, paints, sinking, spray};
+use crate::{applied, audio, flow, her_lights, menu_view, overlay, sinking, spray};
 use glam::Vec3;
 use shoal_app::{Ctx, Game, Input, KeyCode};
 use shoal_jobs::JobPool;
@@ -14,9 +14,6 @@ use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, Renderer};
 use sim::ai::bot_profile::BotProfile;
 use sim::match_config::MatchConfig;
 use std::sync::Arc;
-
-/// Apart from her lamps' (`2 * lamp`), deck lamps' (from `1 << 36`) and a pocket's (`1 << 42`).
-const EYE_FILL_LIGHT_ID: u64 = 1 << 44;
 
 pub struct Start {
     /// `--play`: straight into a match, past the menu.
@@ -68,7 +65,6 @@ pub struct Play {
     pub counted: Counted,
     pub flow: Option<flow::Flow>,
     pub start: Start,
-    pub eye_fill: drawing::eye_fill::EyeFill,
     /// ADR 0058.
     pub dev: Dev,
     /// Taken again as the focus comes back.
@@ -117,7 +113,7 @@ impl Play {
     }
 
     /// Her fittings placed on `pool`'s threads: the renderer's, idle meanwhile (ADR 0044).
-    pub fn scene(&mut self, pool: Option<&JobPool>) -> Vec<DrawItem> {
+    pub fn scene(&mut self, pool: Option<&JobPool>, fade: f32) -> (Vec<DrawItem>, her_lights::Lit) {
         let mut items = std::mem::take(&mut self.drawn);
         items.clear();
         let eye = self.camera.position;
@@ -125,65 +121,28 @@ impl Play {
         let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
         let whole = !her.sinking.as_ref().is_some_and(|s| s.draws_body());
         her.worn.drawn(&at, whole, eye, &mut items, pool);
-        if self.lit_shown {
-            her.worn
-                .lit_and_lamps(&at, &self.config.ship, self.mains, &mut items);
-        }
-        her.worn.swing(&at, eye, &mut items);
+        let rolling = at.rolling(eye);
+        let now = her_lights::Now {
+            ship: at.ship,
+            piece: &|x| at.piece(x),
+            rolling: &rolling,
+            pose: at.game.map(|game| &*game.now.pose),
+            camera: &self.camera,
+            sun: self.sun,
+            mains: self.mains,
+            night: self.sky.time == drawing::dusk::TimeOfDay::Night,
+            lit: self.lit_shown,
+            fade,
+        };
+        let lit = her.worn.light(&now, &mut items);
+        her.worn.swing(&rolling, &mut items);
         if let (Some(game), Some(figures)) = (&self.view.game, &her.figures) {
             let hidden = self.view.eyes();
             if her.people.is_none() {
                 items.extend(figures.items(&game.then, &game.now, self.view.alpha, hidden));
             }
         }
-        items
-    }
-
-    pub fn lights(&mut self) -> Vec<shoal_render::LocalLight> {
-        let her = &mut self.her;
-        let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
-        let deck = self.lit_shown.then_some(self.mains);
-        her.worn.lights(&at, &self.camera, deck)
-    }
-
-    /// Without it a room under her waterline goes black once her generator drowns.
-    pub fn eye_fill(&mut self, seconds: f32) -> Option<shoal_render::LocalLight> {
-        use sim::sinking::ship_power::Power;
-        let Some(game) = &self.view.game else {
-            self.eye_fill = drawing::eye_fill::EyeFill::default();
-            return None;
-        };
-        let at = self
-            .view
-            .placed(&self.config.ship, self.her.sinking.as_ref());
-        let eye = self.camera.position;
-        let along = at.ship.inverse().transform_point3(eye).x;
-        let local = at.piece(along).inverse().transform_point3(eye);
-        let at = sim::Vec3::new(local.x as f64, local.y as f64, local.z as f64);
-        let pose = &game.now.pose;
-        let lit = Power::from_i32(pose.lit_at(at)).unwrap_or(Power::Main);
-        let under = pose.water_height(at) > at.y;
-        self.eye_fill.show(lit, seconds, under);
-        self.eye_fill.on().then(|| shoal_render::LocalLight {
-            id: EYE_FILL_LIGHT_ID,
-            kind: shoal_render::LightKind::Point,
-            position: eye,
-            direction: Vec3::NEG_Y,
-            color: drawing::eye_fill::COLOUR,
-            intensity: shoal_render::lumens_to_candela(self.eye_fill.lumens()),
-            range: drawing::eye_fill::RANGE,
-            radius: 0.5,
-            shadow: None,
-            layers: shoal_render::LAYER_INSIDE,
-        })
-    }
-
-    /// ADR 0045.
-    pub fn light_rooms(&self, r: &mut Renderer) {
-        let at = self
-            .view
-            .placed(&self.config.ship, self.her.sinking.as_ref());
-        self.her.worn.light_rooms(r, &at, &self.camera);
+        (items, lit)
     }
 
     /// ADR 0048.
@@ -228,27 +187,6 @@ impl Play {
             applied::cut(&mut self.light, flow.settings());
         }
         self.mains = drawing::dusk::mains(self.sky.time, tick, end);
-        if let Some(lamps) = &mut self.her.worn.lamps {
-            lamps.set_mains(self.mains);
-        }
-    }
-
-    fn ports_lit(&self) -> f32 {
-        paints::ports_lit(
-            self.sun,
-            self.view
-                .game
-                .as_ref()
-                .map_or(&[][..], |game| &game.now.pose.lit[..]),
-        ) * self.mains
-    }
-
-    /// Ports, panes, blinds and deck lamps (ADR 0043).
-    pub fn light_ports(&mut self, r: &mut Renderer) {
-        let lit = self.ports_lit();
-        if self.her.worn.light_ports(r, self.sun, self.mains, lit) {
-            self.lit_shown = true;
-        }
     }
 
     /// The bonuses as her sinking drew them (ADR 0112).
@@ -263,25 +201,15 @@ impl Play {
     }
 
     pub fn light_lamps(&mut self) {
-        if let Some(game) = &self.view.game {
+        if let (Some(game), Some(lights)) = (&self.view.game, &mut self.her.worn.lights) {
             let seconds = game.now.tick as f64 * sim::ticks::Ticks::SECONDS_PER_TICK;
-            self.her.worn.light_lamps(&game.now.pose, seconds);
+            lights.tick(&game.now.pose, seconds);
         }
     }
 
-    /// The night's exposure and her glow over the sea (ADR 0042).
-    pub fn light_night(&mut self, r: &mut Renderer) {
+    /// The night's exposure (ADR 0042).
+    pub fn expose(&self, r: &mut Renderer) {
         r.exposure = applied::exposure(self.sky.time);
-        if self.sky.time != drawing::dusk::TimeOfDay::Night {
-            return;
-        }
-        let at = self
-            .view
-            .placed(&self.config.ship, self.her.sinking.as_ref());
-        let glow = self.her.worn.glow_line;
-        let line = glow.and_then(|line| line.placed(|x| at.piece(x)));
-        let lit = self.ports_lit() * glow.map_or(0.0, |line| line.share());
-        night::glow(&mut self.light, line, lit);
     }
 
     pub fn dress(&mut self, r: &mut Renderer, config: Arc<MatchConfig>) {
@@ -749,7 +677,7 @@ impl Game for Play {
             railings.show(ctx.renderer, seen, paints);
         }
         let pool = Arc::clone(ctx.renderer.job_pool());
-        let mut items = self.scene(Some(&pool));
+        let (mut items, mut lit) = self.scene(Some(&pool), dt as f32);
         let drawn_at = clock.elapsed();
         let eyes = self.view.eyes();
         if let Some(audio) = &mut self.audio {
@@ -772,8 +700,8 @@ impl Game for Play {
             );
         }
         let heard_at = clock.elapsed();
-        let mut lights = self.lights();
-        lights.extend(self.eye_fill(dt as f32));
+        let mut lights = std::mem::take(&mut lit.lights);
+        lights.extend(lit.eye_fill);
         let lit_at = clock.elapsed();
         let r = &mut *ctx.renderer;
         // A cut: TAA's history and the motion start afresh rather than smear.
@@ -782,8 +710,8 @@ impl Game for Play {
             r.reset_history();
         }
         self.view.seen_from = Some(from);
-        self.light_ports(r);
-        self.light_night(r);
+        her_lights::apply(r, &lit, &mut self.light);
+        self.expose(r);
         // The sea's time set before her sinking is shown: the wreckage afloat rides it.
         r.time = ctx.time as f32;
         let mut grains = Vec::new();
@@ -808,7 +736,6 @@ impl Game for Play {
         self.hold_the_sea(r);
         let scened = clock.elapsed();
         r.set_lights(&lights);
-        self.light_rooms(r);
         self.pose_people(r, ctx.time as f32);
         // Their wakes lie from the next frame.
         if let Some(people) = &self.her.people {

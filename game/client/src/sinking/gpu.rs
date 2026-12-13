@@ -19,9 +19,6 @@ use sim::bonus_kind::BonusKind;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Her furnaces' lights' ids, clear of her lamps' (`lamps`) and her panes' (`daylight`).
-pub const FIRST_FIRE_ID: u64 = 1 << 41;
-
 /// A warned deck's blink colour and its glow in nits (StructureView's Flash).
 pub const FLASH: Vec3 = Vec3::new(1.0, 0.2, 0.1);
 pub const FLASH_GLOW: f32 = 40.0;
@@ -609,10 +606,9 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
                 outer_cos: outer.cos(),
             }
         };
-        let id = FIRST_FIRE_ID + fire.fire as u64 * 2;
         [
             LocalLight {
-                id,
+                id: crate::her_lights::ids::fire(fire.fire, false),
                 kind: spot(ANGLE),
                 position: fire.mouth,
                 direction: fire.out,
@@ -624,7 +620,7 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
                 layers: LAYER_INSIDE,
             },
             LocalLight {
-                id: id + 1,
+                id: crate::her_lights::ids::fire(fire.fire, true),
                 kind: spot(WASH_ANGLE),
                 position: fire.wash,
                 direction: -fire.out,

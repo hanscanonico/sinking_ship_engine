@@ -1,47 +1,22 @@
 //! Her lamps as Shoal lights (C3's ShipLamps), inside her only, at her mains' share (ADR 0042).
 
-use crate::kit::{KitGpu, ModelKit, PieceKey};
-use crate::swinging::LampItem;
-use drawing::lamp_hang::{self, Pendant};
-use drawing::lamp_places::GLOBE_RADIUS;
-use drawing::paint::Finish;
-use drawing::ship_lamps::{self, ShipLamps};
+use super::{ids, photometry};
+use drawing::ship_lamps::{self, Lamp, ShipLamps};
 use glam::{Mat4, Quat, Vec3};
-use shoal_render::{
-    kelvin, lumens_to_candela, Camera, DrawItem, LightKind, LightShadow, LocalLight, Renderer,
-    LAYER_INSIDE,
-};
+use shoal_render::{lumens_to_candela, Camera, LightKind, LightShadow, LocalLight, LAYER_INSIDE};
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
-use sim::sinking::ship_power::Power;
-use std::f32::consts::PI;
 use std::sync::Arc;
 
 /// Metres a hanging lamp swings off its kept shadow's eye before that shadow is drawn again.
 pub const SWAY_REDRAW: f32 = 0.02;
 pub const SWAYED_A_FRAME: usize = 2;
 
-/// Under this share of her mains' light a lamp's glass glows as on her emergency power.
-pub const MAINS_DIM: f32 = 0.4;
-
-/// No more than her emergency's while her mains sag under MAINS_DIM, none once they are out.
-pub fn mains_power(power: Power, mains: f32) -> Power {
-    if mains <= 0.0 {
-        Power::Dark
-    } else if mains < MAINS_DIM {
-        power.min(Power::Emergency)
-    } else {
-        power
-    }
-}
-
 pub struct Lamps {
     lamps: ShipLamps,
     /// Per lamp, its light's place in its piece's space when its kept shadow was last drawn.
     drawn_from: Vec<Vec3>,
     drawn_version: Vec<u64>,
-    /// 1 but at the end of a night's sinking.
-    mains: f32,
 }
 
 fn sim(v: Vec3) -> sim::Vec3 {
@@ -50,12 +25,6 @@ fn sim(v: Vec3) -> sim::Vec3 {
 
 fn glam(v: sim::Vec3) -> Vec3 {
     Vec3::new(v.x as f32, v.y as f32, v.z as f32)
-}
-
-/// Nits: candelas over the disc of its globe.
-pub fn glow_nits(lumens: f32) -> f32 {
-    let radius = GLOBE_RADIUS as f32;
-    lumens / (4.0 * PI) / (PI * radius * radius)
 }
 
 impl Lamps {
@@ -68,7 +37,6 @@ impl Lamps {
             lamps,
             drawn_from: vec![Vec3::ZERO; count],
             drawn_version: vec![0; count],
-            mains: 1.0,
         }
     }
 
@@ -76,122 +44,26 @@ impl Lamps {
         self.lamps.count()
     }
 
-    /// `Power`'s number, flickering as it fails.
-    pub fn glow(&self, index: usize) -> usize {
-        mains_power(self.lamps.power(index), self.mains) as usize
+    pub fn planned(&self) -> &[Lamp] {
+        self.lamps.lamps()
     }
 
-    /// From `drawing::dusk::mains`.
-    pub fn set_mains(&mut self, mains: f32) {
-        self.mains = mains.clamp(0.0, 1.0);
+    /// `Power`'s number, flickering as it fails; `mains` from `drawing::dusk::mains`, 0 to 1.
+    pub fn glow(&self, index: usize, mains: f32) -> usize {
+        photometry::shown_power(self.lamps.power(index), mains) as usize
     }
 
     pub fn tick(&mut self, pose: &ShipPose, seconds: f64) {
         self.lamps.show(pose, Some(seconds));
     }
 
-    /// None casts a shadow: each hangs about a light. On the render thread.
-    pub fn hanging(
-        &self,
-        r: &mut Renderer,
-        gpu: &mut KitGpu,
-        kit: &ModelKit,
-        chandeliers: &[Mat4],
-    ) -> (Vec<Pendant>, Vec<(usize, LampItem)>) {
-        let globe = kit.part(drawing::lamp_fittings::GLOBE);
-        let chandelier = kit.part(drawing::public_fittings::CHANDELIER);
-        let caged = kit.part(drawing::lamp_fittings::CAGED);
-        let cord = kit.part(lamp_hang::CORD_PART);
-        let mut pendants = lamp_hang::pendants(self.lamps.lamps(), chandeliers);
-        // Her caged fittings drawn with them, still, their bulbs lit as their lamps are.
-        let hung: std::collections::HashSet<usize> =
-            pendants.iter().filter_map(|p| p.lamp).collect();
-        pendants.extend(
-            self.lamps
-                .lamps()
-                .iter()
-                .enumerate()
-                .filter(|(index, _)| !hung.contains(index))
-                .filter_map(|(index, lamp)| lamp_hang::caged(index, lamp)),
-        );
-        pendants.retain(|p| match p.fitting {
-            lamp_hang::Fitting::Globe => globe.is_some(),
-            lamp_hang::Fitting::Chandelier(_) => chandelier.is_some(),
-            lamp_hang::Fitting::Caged(_) => caged.is_some(),
-        });
-        let warm = kelvin(ship_lamps::KELVIN);
-        let glows = [
-            gpu.material(Finish::Opal, false),
-            gpu.glowing(
-                r,
-                kit,
-                Finish::Opal,
-                warm * ship_lamps::EMERGENCY * glow_nits(ship_lamps::EMERGENCY_LUMENS),
-            ),
-            gpu.glowing(r, kit, Finish::Opal, warm * glow_nits(ship_lamps::LUMENS)),
-        ];
-        // A caged fitting's bulb glows behind its well glass as a globe does.
-        let bulbs = [
-            gpu.material(Finish::Glow, false),
-            gpu.glowing(
-                r,
-                kit,
-                Finish::Glow,
-                warm * ship_lamps::EMERGENCY * glow_nits(ship_lamps::EMERGENCY_LUMENS),
-            ),
-            gpu.glowing(r, kit, Finish::Glow, warm * glow_nits(ship_lamps::LUMENS)),
-        ];
-        let layers = crate::fitted::layers(true);
-        let mut items = Vec::new();
-        for (at, pendant) in pendants.iter().enumerate() {
-            let part = match pendant.fitting {
-                lamp_hang::Fitting::Globe => globe,
-                lamp_hang::Fitting::Chandelier(_) => chandelier,
-                lamp_hang::Fitting::Caged(_) => caged,
-            }
-            .expect("a part the kit has");
-            let place = pendant.fitting();
-            let mirrored = place.determinant() < 0.0;
-            for (index, piece) in kit.at(part).pieces.iter().enumerate() {
-                let key = PieceKey {
-                    part: part as u32,
-                    piece: index as u32,
-                    mirrored,
-                };
-                let mesh = gpu.mesh(r, kit, key);
-                let item = DrawItem::new(mesh, gpu.material(piece.finish, false), place)
-                    .with_layers(layers);
-                let glows = match piece.finish {
-                    Finish::Opal => Some(glows),
-                    Finish::Glow => Some(bulbs),
-                    _ => None,
-                };
-                items.push((at, LampItem { item, glows }));
-            }
-            if let (Some(cord), Some(place)) = (cord, pendant.cord()) {
-                for index in 0..kit.at(cord).pieces.len() {
-                    let key = PieceKey {
-                        part: cord as u32,
-                        piece: index as u32,
-                        mirrored: false,
-                    };
-                    let mesh = gpu.mesh(r, kit, key);
-                    let item = DrawItem::new(mesh, gpu.material(Finish::Brass, false), place)
-                        .with_layers(layers)
-                        .with_wire(true);
-                    items.push((at, LampItem { item, glows: None }));
-                }
-            }
-        }
-        (pendants, items)
-    }
-
-    /// `hung`: a hanging lamp's light as it swings, in its piece's space (`Swinging::lamp`).
+    /// `hung`: a hanging lamp's light as it swings, in its piece's space.
     pub fn lights(
         &mut self,
         ship: Mat4,
         piece: impl Fn(f32) -> Mat4,
         camera: &Camera,
+        mains: f32,
         hung: impl Fn(usize) -> Option<(Vec3, Quat)>,
     ) -> Vec<LocalLight> {
         let to_ship = ship.inverse();
@@ -201,7 +73,6 @@ impl Lamps {
             .normalize_or_zero();
         let (_, turn, _) = ship.to_scale_rotation_translation();
         self.lamps.shade(sim(eye), sim(facing), turn);
-        let mains = self.mains;
         let lit: Vec<(usize, Vec3, Quat, Mat4)> = (0..self.lamps.count())
             .filter(|&index| self.lamps.lamp_on(index) && mains > 0.0)
             .map(|index| {
@@ -211,7 +82,7 @@ impl Lamps {
             })
             .collect();
         self.sway(&lit);
-        let warm = kelvin(ship_lamps::KELVIN);
+        let warm = photometry::lamp_colour();
         let half = (ship_lamps::SPREAD * 0.5).to_radians();
         let mut lights = Vec::new();
         for (index, local, hang, on) in lit {
@@ -226,7 +97,7 @@ impl Lamps {
             // Faded in as the eye nears it (ADR 0073).
             let share = self.lamps.share(index);
             lights.push(LocalLight {
-                id: (index as u64) * 2,
+                id: ids::lamp(index, false),
                 kind: LightKind::Point,
                 position,
                 direction: down,
@@ -239,7 +110,7 @@ impl Lamps {
             });
             if lamp.has_down && self.lamps.down_on(index) {
                 lights.push(LocalLight {
-                    id: (index as u64) * 2 + 1,
+                    id: ids::lamp(index, true),
                     kind: LightKind::Spot {
                         inner_cos: (half * 0.5).cos(),
                         outer_cos: half.cos(),
@@ -283,11 +154,17 @@ impl Lamps {
             self.drawn_from[index] = local;
         }
     }
+
+    #[cfg(test)]
+    pub fn show_resting(&mut self, pose: &ShipPose) {
+        self.lamps.show(pose, None);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use drawing::lamp_hang;
 
     fn titanic() -> Arc<ShipLayout> {
         Arc::clone(&bots::config("titanic", 1, 4).ship)
@@ -296,20 +173,12 @@ mod tests {
     #[test]
     fn her_hanging_lamps_are_her_globes_and_her_chandeliers() {
         let kit = crate::kit::ModelKit::read(&crate::kit::models_dir()).expect("the models");
-        for name in [
-            "barque",
-            "ferry",
-            "freighter",
-            "steamer",
-            "titanic",
-            "trawler",
-            "tug",
-        ] {
+        for name in crate::her_lights::tests::FLEET {
             let layout = Arc::clone(&bots::config(name, 1, 4).ship);
             let lamps = Lamps::new(&layout);
             let gathered =
                 crate::fitted::gather_ship(&layout, &kit, None, drawing::ship_fittings::in_turn);
-            let hung = lamp_hang::pendants(lamps.lamps.lamps(), &gathered.chandeliers);
+            let hung = lamp_hang::pendants(lamps.planned(), &gathered.chandeliers);
             let chandeliers = hung
                 .iter()
                 .filter(|p| matches!(p.fitting, lamp_hang::Fitting::Chandelier(_)))
@@ -342,7 +211,7 @@ mod tests {
     fn a_hanging_lamps_light_is_lit_where_it_swings_and_its_shadow_drawn_again() {
         let layout = titanic();
         let mut lamps = Lamps::new(&layout);
-        let pendants = lamp_hang::pendants(lamps.lamps.lamps(), &[]);
+        let pendants = lamp_hang::pendants(lamps.planned(), &[]);
         let pendant = pendants[pendants.len() / 2];
         let index = pendant.lamp.expect("a lamp");
         // Lit, and the eye under it.
@@ -352,17 +221,18 @@ mod tests {
             0.0,
             sim::transform3d::Transform3D::new(sim::basis::Basis::IDENTITY, sim::Vec3::ZERO),
         );
-        lamps.lamps.show(&pose, None);
+        lamps.show_resting(&pose);
         let camera = camera_at(pendant.pivot - Vec3::Y * 1.0 + Vec3::X * 0.5);
         let plumb = |_: usize| None;
+        let still = |_: f32| Mat4::IDENTITY;
         let mut lights = Vec::new();
         for _ in 0..8 {
-            lights = lamps.lights(Mat4::IDENTITY, |_| Mat4::IDENTITY, &camera, plumb);
+            lights = lamps.lights(Mat4::IDENTITY, still, &camera, 1.0, plumb);
         }
         let light = |lights: &[LocalLight]| {
             lights
                 .iter()
-                .find(|l| l.id == index as u64 * 2)
+                .find(|l| l.id == ids::lamp(index, false))
                 .copied()
                 .expect("its light lit")
         };
@@ -371,7 +241,7 @@ mod tests {
         let swung = lamp_hang::turn(Quat::from_rotation_x(0.3) * Vec3::NEG_Y);
         let at = pendant.light_at(swung);
         let hung = |lamp: usize| (lamp == index).then_some((at, swung));
-        let lights = lamps.lights(Mat4::IDENTITY, |_| Mat4::IDENTITY, &camera, hung);
+        let lights = lamps.lights(Mat4::IDENTITY, still, &camera, 1.0, hung);
         let moved = light(&lights);
         assert!((moved.position - at).length() < 1e-5, "lit at its bulb");
         assert!(
@@ -379,7 +249,7 @@ mod tests {
             "its shadow drawn again from there"
         );
         // Still there: not drawn again.
-        let again = light(&lamps.lights(Mat4::IDENTITY, |_| Mat4::IDENTITY, &camera, hung));
+        let again = light(&lamps.lights(Mat4::IDENTITY, still, &camera, 1.0, hung));
         assert_eq!(again.shadow, moved.shadow);
     }
 }
