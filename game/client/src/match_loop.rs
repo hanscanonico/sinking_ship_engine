@@ -1,5 +1,6 @@
 //! The one thing that steps the match at 30 Hz: here, recorded (ADR 0019), or a server's (0120).
 
+use crate::clock::Clock;
 use crate::crash::Caught;
 use crate::match_start::Kind;
 use drawing::correction_smoother::CorrectionSmoother;
@@ -33,8 +34,9 @@ use sim::sim_event::SimEvent;
 use sim::snapshot_field::{field, Snapshot};
 use sim::spectate_order::SpectateOrder;
 use sim::{Vec2, Vec3};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// LocalInputSource.PitchLimit.
 pub const PITCH_LIMIT: f64 = 80.0 * std::f64::consts::PI / 180.0;
@@ -1256,43 +1258,68 @@ impl Shown {
 struct Published {
     then: Seen,
     now: Seen,
-    at: std::time::Instant,
+    at: Instant,
+}
+
+/// What the window asks of a running match (ADR 0132); its kind says which it may be asked.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Control {
+    Pause(bool),
+    /// Times the pace it was started at, from its next tick (ADR 0101).
+    Pace(f64),
+    /// Skip to result (ADR 0108): as fast as the CPU goes, unseen and unheard.
+    Skip(bool),
+    /// The winner's results asked for in the epilogue (ADR 0107): stepped no further.
+    Finish,
+    /// `Wish::held`.
+    Hold(bool),
+    /// The settings' language and keys, from its next step.
+    Speak(Box<(Language, KeyWords)>),
+}
+
+/// The one pipe between the window and its match thread: what is asked, what is told back.
+struct Controls {
+    paused: bool,
+    pace: f64,
+    skip: bool,
+    finish: bool,
+    words: Option<(Language, KeyWords)>,
+    stop: bool,
+    /// Raised once it stands still paused, its last tick published.
+    still: bool,
+    /// Nanoseconds from `Ticking::from`: a recorded run's frame waits for it (ADR 0121).
+    due: u64,
+    /// Asks sent, and how many its thread had taken as it last went round.
+    sent: u64,
+    taken: u64,
 }
 
 /// Its own thread (ADR 0007): a long tick holds up the match, never a frame.
 pub struct Ticking {
     published: Arc<Mutex<Published>>,
+    controls: Arc<Mutex<Controls>>,
     wish: Arc<Mutex<Wish>>,
     kind: Kind,
     local_seat: i32,
     /// Times the sim's own pace, before a replay's `pace`.
     speed: f64,
-    /// Nanoseconds from `due_from`: a recorded run's frame waits for it ([`crate::record`]).
-    due: Arc<AtomicU64>,
-    due_from: std::time::Instant,
-    /// A replay viewer's 1, 2 or 4 (ADR 0101), an f64's bits.
-    pace: Arc<AtomicU64>,
-    stop: Arc<AtomicBool>,
-    paused: Arc<AtomicBool>,
-    /// Raised once it stands still paused, its last tick published.
-    still: Arc<AtomicBool>,
-    ahead: Ahead,
+    clock: Arc<dyn Clock>,
+    from: Instant,
     failed: Arc<Mutex<Option<Caught>>>,
     thread: Option<std::thread::JoinHandle<()>>,
-    /// Taken before the next step.
-    words: Arc<Mutex<Option<(Language, KeyWords)>>>,
     told: (String, KeyWords),
 }
 
-/// Skip to result, unseen (ADR 0108), or step no further: the winner's Results (ADR 0107).
-#[derive(Clone, Default)]
-struct Ahead {
-    skip: Arc<AtomicBool>,
-    finish: Arc<AtomicBool>,
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Between two ticks published, so the window shows how far a skip has got.
-const SKIP_SLICE: std::time::Duration = std::time::Duration::from_millis(100);
+fn nanos(since: Duration) -> u64 {
+    u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
+}
+
+/// Of the CPU's time, whatever the clock: between two publishes, so a skip shows how far it got.
+const SKIP_SLICE: Duration = Duration::from_millis(100);
 
 /// Told to stop and not yet joined.
 static LEAVING: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
@@ -1306,36 +1333,42 @@ pub fn finish_leaving() {
 }
 
 impl Ticking {
-    /// At so many times the sim's own pace (1 but in a playtest's `--speed`).
-    pub fn start_at(game: MatchLoop, steps: Arc<Mutex<Vec<f32>>>, speed: f64) -> Self {
+    /// At so many times the sim's own pace (1 but in a playtest's `--speed`), by `clock`.
+    pub fn start_at(
+        game: MatchLoop,
+        steps: Arc<Mutex<Vec<f32>>>,
+        speed: f64,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
         let speed = speed.clamp(0.05, 50.0);
+        let from = clock.now();
         let published = Arc::new(Mutex::new(Published {
             then: game.then.clone(),
             now: game.now.clone(),
-            at: crate::record::now(),
+            at: from,
         }));
-        let due_from = crate::record::now();
-        let due = Arc::new(AtomicU64::new(0));
+        let controls = Arc::new(Mutex::new(Controls {
+            paused: false,
+            pace: 1.0,
+            skip: false,
+            finish: false,
+            words: None,
+            stop: false,
+            still: false,
+            due: 0,
+            sent: 0,
+            taken: 0,
+        }));
         let (wish, kind, local_seat) = (Arc::clone(&game.wish), game.kind, game.local_seat);
         let told = game.spoken();
-        let words = Arc::new(Mutex::new(None));
-        let stop = Arc::new(AtomicBool::new(false));
-        let paused = Arc::new(AtomicBool::new(false));
-        let still = Arc::new(AtomicBool::new(false));
         let failed = Arc::new(Mutex::new(None));
-        let pace = Arc::new(AtomicU64::new(1f64.to_bits()));
-        let ahead = Ahead::default();
         let thread = {
-            let (published, stop, failed) = (
+            let (published, controls, failed) = (
                 Arc::clone(&published),
-                Arc::clone(&stop),
+                Arc::clone(&controls),
                 Arc::clone(&failed),
             );
-            let pause = (Arc::clone(&paused), Arc::clone(&still));
-            let pace = Arc::clone(&pace);
-            let words = Arc::clone(&words);
-            let asked = ahead.clone();
-            let due = (Arc::clone(&due), due_from);
+            let clock = Arc::clone(&clock);
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
@@ -1344,11 +1377,9 @@ impl Ticking {
                         run(
                             &mut game,
                             &published,
-                            (&stop, &asked),
-                            &pause,
-                            &words,
+                            &controls,
                             &steps,
-                            (speed, &pace, (&due.0, due.1)),
+                            (speed, clock.as_ref(), from),
                         );
                     });
                     if let Err(caught) = ran {
@@ -1368,22 +1399,39 @@ impl Ticking {
             .ok();
         Ticking {
             published,
+            controls,
             wish,
             kind,
             local_seat,
             speed,
-            due,
-            due_from,
-            pace,
-            stop,
-            paused,
-            still,
-            ahead,
+            clock,
+            from,
             failed,
             thread,
-            words,
             told,
         }
+    }
+
+    /// The one way in once it runs; false where its kind may not be asked it (ADR 0127).
+    pub fn control(&self, control: Control) -> bool {
+        if !self.kind.allows(&control) {
+            return false;
+        }
+        let mut asked = lock(&self.controls);
+        match control {
+            Control::Pause(paused) => (asked.paused, asked.still) = (paused, false),
+            Control::Pace(pace) => asked.pace = pace.clamp(0.05, 50.0),
+            Control::Skip(skip) => asked.skip = skip,
+            Control::Finish => asked.finish = true,
+            Control::Speak(words) => asked.words = Some(*words),
+            // Read by the seat's source as the runner asks, not by the loop.
+            Control::Hold(held) => {
+                lock(&self.wish).held = held;
+                return true;
+            }
+        }
+        asked.sent += 1;
+        true
     }
 
     /// From its next step, where the settings changed while it plays.
@@ -1392,34 +1440,39 @@ impl Ticking {
             return;
         }
         self.told = (lang.code().to_string(), keys.clone());
-        *self.words.lock().unwrap_or_else(|e| e.into_inner()) = Some((lang.clone(), keys.clone()));
+        self.control(Control::Speak(Box::new((lang.clone(), keys.clone()))));
     }
 
     pub fn shown(&self) -> Shown {
-        if crate::record::is_virtual() {
+        if self.clock.framed() {
             self.catch_up();
         }
-        let published = self.published.lock().unwrap_or_else(|e| e.into_inner());
-        let since = (crate::record::now().saturating_duration_since(published.at)).as_secs_f64();
+        let pace = lock(&self.controls).pace;
+        let published = lock(&self.published);
+        let since = (self.clock.now().saturating_duration_since(published.at)).as_secs_f64();
         Shown {
             then: published.then.clone(),
             now: published.now.clone(),
             local_seat: self.local_seat,
-            alpha: (since * self.speed * paced(&self.pace) / sim::ticks::Ticks::SECONDS_PER_TICK)
+            alpha: (since * self.speed * pace / sim::ticks::Ticks::SECONDS_PER_TICK)
                 .clamp(0.0, 1.0),
             wish: Arc::clone(&self.wish),
         }
     }
 
-    /// A recorded run's frame waits for every tick due, ten seconds at most for a stuck thread.
+    /// A framed clock's frame waits for every tick due and every ask taken, ten seconds at most.
     fn catch_up(&self) {
-        let now = crate::record::now().saturating_duration_since(self.due_from);
-        let waited = std::time::Instant::now();
-        while u128::from(self.due.load(Ordering::SeqCst)) <= now.as_nanos()
+        let now = nanos(self.clock.now().saturating_duration_since(self.from));
+        let behind = || {
+            let asked = lock(&self.controls);
+            asked.due <= now || asked.taken != asked.sent
+        };
+        let waited = Instant::now();
+        while behind()
             && self.thread.as_ref().is_some_and(|t| !t.is_finished())
             && waited.elapsed().as_secs() < 10
         {
-            std::thread::sleep(std::time::Duration::from_micros(200));
+            std::thread::sleep(Duration::from_micros(200));
         }
     }
 
@@ -1434,109 +1487,87 @@ impl Ticking {
         self.kind
     }
 
-    pub fn pause(&self, paused: bool) {
-        if !self.kind.may_pause() {
-            return;
-        }
-        self.still.store(false, Ordering::SeqCst);
-        self.paused.store(paused, Ordering::SeqCst);
-    }
-
     /// Its thread has seen the pause: the tick shown is its last until it goes on.
     pub fn is_still(&self) -> bool {
-        self.still.load(Ordering::SeqCst)
+        lock(&self.controls).still
     }
-
-    /// Times the pace it was started at, from its next tick (ADR 0101).
-    pub fn set_pace(&self, pace: f64) {
-        if !self.kind.may_pace() {
-            return;
-        }
-        self.pace
-            .store(pace.clamp(0.05, 50.0).to_bits(), Ordering::Relaxed);
-    }
-
-    /// Skip to result (ADR 0108): as fast as the CPU goes, unseen and unheard.
-    pub fn skip(&self, skipping: bool) {
-        if !self.kind.may_skip() {
-            return;
-        }
-        self.ahead.skip.store(skipping, Ordering::SeqCst);
-    }
-
-    /// The winner's results asked for in the epilogue (ADR 0107).
-    pub fn finish(&self) {
-        self.ahead.finish.store(true, Ordering::SeqCst);
-    }
-
-    pub fn hold(&self, held: bool) {
-        self.wish.lock().unwrap_or_else(|e| e.into_inner()).held = held;
-    }
-}
-
-fn paced(pace: &AtomicU64) -> f64 {
-    f64::from_bits(pace.load(Ordering::Relaxed))
 }
 
 /// A tick is due as its pace stands when asked (`speed` times `pace`), at once while skipping.
 fn run(
     game: &mut MatchLoop,
     published: &Mutex<Published>,
-    (stop, ahead): (&AtomicBool, &Ahead),
-    (paused, still): &(Arc<AtomicBool>, Arc<AtomicBool>),
-    words: &Mutex<Option<(Language, KeyWords)>>,
+    controls: &Mutex<Controls>,
     steps: &Mutex<Vec<f32>>,
-    (speed, pace, (due_shared, due_from)): (f64, &AtomicU64, (&AtomicU64, std::time::Instant)),
+    (speed, clock, from): (f64, &dyn Clock, Instant),
 ) {
-    use crate::record::now;
-    use std::time::{Duration, Instant};
     // A recorded run's ticks are on its frames' clock: never late, so never let go.
-    let recorded = crate::record::is_virtual();
-    let tick =
-        || Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / (speed * paced(pace)));
+    let framed = clock.framed();
+    let tick = || {
+        let pace = lock(controls).pace;
+        Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / (speed * pace))
+    };
     let publish = |game: &MatchLoop, at: Instant| {
-        *published.lock().unwrap_or_else(|e| e.into_inner()) = Published {
+        *lock(published) = Published {
             then: game.then.clone(),
             now: game.now.clone(),
             at,
         };
     };
-    let mut due = now() + tick();
-    while !stop.load(Ordering::Relaxed) {
-        let from = due.saturating_duration_since(due_from).as_nanos();
-        due_shared.store(u64::try_from(from).unwrap_or(u64::MAX), Ordering::SeqCst);
-        if let Some((lang, keys)) = words.lock().unwrap_or_else(|e| e.into_inner()).take() {
+    // From its start, not from whenever its thread got going: a framed clock may have moved.
+    let mut due = from + tick();
+    let mut taken = 0;
+    loop {
+        // The clock before the asks: a tick it finds due was due before any ask it misses.
+        let at = clock.now();
+        let (stop, paused, skip, finish, words) = {
+            let mut asked = lock(controls);
+            asked.due = nanos(due.saturating_duration_since(from));
+            (asked.taken, taken) = (taken, asked.sent);
+            let finish = std::mem::take(&mut asked.finish);
+            (
+                asked.stop,
+                asked.paused,
+                asked.skip,
+                finish,
+                asked.words.take(),
+            )
+        };
+        if stop {
+            break;
+        }
+        if let Some((lang, keys)) = words {
             game.speak(lang, keys);
         }
-        if ahead.finish.swap(false, Ordering::SeqCst) {
+        if finish {
             game.finish();
-            publish(game, now());
+            publish(game, clock.now());
         }
-        let skipping = ahead.skip.load(Ordering::SeqCst) && !paused.load(Ordering::SeqCst);
-        if skipping && !game.done() {
+        if skip && !paused && !game.done() {
             // As fast as the ticks go, a slice at a time: told to stop or paused between two.
             game.quiet = true;
             let began = Instant::now();
-            while !game.done() && began.elapsed() < SKIP_SLICE && !stop.load(Ordering::Relaxed) {
+            while !game.done() && began.elapsed() < SKIP_SLICE && !lock(controls).stop {
                 game.step();
             }
-            publish(game, now());
-            due = now() + tick();
+            publish(game, clock.now());
+            due = clock.now() + tick();
             continue;
         }
         game.quiet = false;
-        if paused.load(Ordering::SeqCst) || game.done() {
+        if paused || game.done() {
             if game.look_again() {
-                published.lock().unwrap_or_else(|e| e.into_inner()).now = game.now.clone();
+                lock(published).now = game.now.clone();
             }
-            still.store(paused.load(Ordering::SeqCst), Ordering::SeqCst);
-            std::thread::sleep(Duration::from_millis(if recorded { 1 } else { 10 }));
-            due = now() + tick();
+            let mut asked = lock(controls);
+            asked.still = asked.paused;
+            drop(asked);
+            std::thread::sleep(Duration::from_millis(if framed { 1 } else { 10 }));
+            due = clock.now() + tick();
             continue;
         }
-        let at = now();
         if at < due {
-            let poll = if recorded { 1 } else { 5 };
+            let poll = if framed { 1 } else { 5 };
             std::thread::sleep((due - at).min(Duration::from_millis(poll)));
             continue;
         }
@@ -1550,12 +1581,12 @@ fn run(
                 if game.is_replay() { " (a replay)" } else { "" }
             );
         }
-        steps.lock().unwrap_or_else(|e| e.into_inner()).push(ms);
+        lock(steps).push(ms);
         // Recorded, shown as of when it was due, so the frames between blend evenly.
-        publish(game, if recorded { due } else { Instant::now() });
+        publish(game, if framed { due } else { clock.now() });
         due += tick();
-        if !recorded && Instant::now() > due + Duration::from_millis(250) {
-            due = Instant::now() + tick();
+        if !framed && clock.now() > due + Duration::from_millis(250) {
+            due = clock.now() + tick();
         }
     }
 }
@@ -1563,7 +1594,7 @@ fn run(
 impl Drop for Ticking {
     /// Not joined, so its recording never holds up the window: [`finish_leaving`] joins it.
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        lock(&self.controls).stop = true;
         if let Some(thread) = self.thread.take() {
             let mut leaving = LEAVING.lock().unwrap_or_else(|e| e.into_inner());
             leaving.retain(|left| !left.is_finished());
@@ -1575,9 +1606,9 @@ impl Drop for Ticking {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clock::Frames;
     use shoal_jobs::JobPool;
     use sim::match_setup::Warm;
-    use std::time::{Duration, Instant};
 
     struct Breaks {
         seat: i32,
@@ -1632,43 +1663,76 @@ mod tests {
         folder
     }
 
-    fn until(done: impl Fn() -> bool) -> bool {
-        let started = Instant::now();
-        while started.elapsed() < Duration::from_secs(10) {
-            if done() {
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(5));
+    /// On a clock set by hand, as `--record`'s frames set theirs (ADR 0121), at the sim's own pace.
+    struct OnFrames {
+        ticking: Ticking,
+        frames: Arc<Frames>,
+    }
+
+    impl OnFrames {
+        fn start(game: MatchLoop) -> OnFrames {
+            let frames = Frames::new();
+            let ticking = Ticking::start_at(game, Arc::default(), 1.0, frames.clone());
+            OnFrames { ticking, frames }
         }
-        done()
+
+        /// The frame drawn once its clock is so many ticks in.
+        fn at(&self, ticks: f64) -> Shown {
+            self.frames.set(ticks * sim::ticks::Ticks::SECONDS_PER_TICK);
+            self.ticking.shown()
+        }
+
+        fn tick_at(&self, ticks: f64) -> i32 {
+            self.at(ticks).now.tick
+        }
+
+        fn control(&self, control: Control) {
+            assert!(self.ticking.control(control.clone()), "{control:?}");
+        }
     }
 
     #[test]
-    fn a_match_ticks_on_its_thread_stands_still_paused_and_holds_its_seat() {
+    fn a_match_steps_each_tick_its_clock_makes_due_stands_still_paused_and_holds_its_seat() {
         let store = folder("ticks");
-        let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 20.0);
-        assert!(until(|| ticking.shown().now.tick > 3), "it ticks");
-        ticking.pause(true);
-        // Its tick under way when paused is published first: counted from once it stands.
-        assert!(until(|| ticking.is_still()), "it stands still");
-        let paused_at = ticking.shown().now.tick;
-        std::thread::sleep(Duration::from_millis(100));
+        let run = OnFrames::start(tug(Vec::new(), &store));
+        assert_eq!(run.tick_at(0.5), 0, "none due yet");
+        assert_eq!(run.tick_at(10.5), 10, "a tick each of its clock's");
+        run.control(Control::Pause(true));
+        assert_eq!(run.ticking.shown().now.tick, 10);
+        assert!(run.ticking.is_still(), "its thread has seen the pause");
+        assert_eq!(run.tick_at(100.25), 10, "paused, it stands still");
+        run.control(Control::Pause(false));
+        assert_eq!(run.ticking.shown().now.tick, 10);
+        assert!(!run.ticking.is_still());
+        // From a tick after it was let go: due at 101.25, then each one on.
+        assert_eq!(run.tick_at(110.5), 20, "and goes on");
+        run.control(Control::Hold(true));
+        assert!(run.ticking.shown().wish().held);
+        run.control(Control::Hold(false));
+        assert!(!run.ticking.shown().wish().held);
+        assert!(run.ticking.failed().is_none());
+        drop(run);
+        finish_leaving();
+        let _ = std::fs::remove_dir_all(&store);
+    }
+
+    /// ADR 0101: the tick due already keeps the pace it was due at, every one after takes the new.
+    #[test]
+    fn a_match_paced_steps_two_or_four_ticks_a_tick_of_its_clock() {
+        let store = folder("paced");
+        let run = OnFrames::start(tug(Vec::new(), &store));
+        assert_eq!(run.tick_at(10.5), 10);
+        run.control(Control::Pace(2.0));
+        assert_eq!(run.tick_at(11.0 + 10.5 / 2.0), 21, "11, then every half");
+        run.control(Control::Pace(4.0));
         assert_eq!(
-            ticking.shown().now.tick,
-            paused_at,
-            "paused, it stands still"
+            run.tick_at(16.5 + 10.5 / 4.0),
+            32,
+            "16.5, then every quarter"
         );
-        ticking.pause(false);
-        assert!(
-            until(|| ticking.shown().now.tick > paused_at + 2),
-            "and goes on"
-        );
-        ticking.hold(true);
-        assert!(ticking.shown().wish().held);
-        ticking.hold(false);
-        assert!(!ticking.shown().wish().held);
-        assert!(ticking.failed().is_none());
-        drop(ticking);
+        run.control(Control::Pace(1.0));
+        assert_eq!(run.tick_at(19.25 + 10.5), 43, "19.25, then every one");
+        drop(run);
         finish_leaving();
         let _ = std::fs::remove_dir_all(&store);
     }
@@ -1676,40 +1740,39 @@ mod tests {
     #[test]
     fn a_match_speaks_the_settings_language_once_it_changes() {
         let store = folder("speaks");
-        let mut ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 20.0);
-        let seats_left = |t: &Ticking| t.shown().now.hud.map(|h| h.seats_left.clone());
-        assert!(until(|| seats_left(&ticking).is_some()), "a HUD");
-        let english = seats_left(&ticking).expect("a HUD");
+        let mut run = OnFrames::start(tug(Vec::new(), &store));
+        let seats_left = |shown: Shown| shown.now.hud.map(|h| h.seats_left.clone());
+        let english = seats_left(run.at(1.5)).expect("a HUD");
         assert!(english.starts_with("Seats left"), "{english}");
         let french = Language::load("fr", std::path::Path::new(&bots::data_root()));
-        ticking.speak(&french, &KeyWords::keyboard(&french));
-        assert!(
-            until(|| seats_left(&ticking).is_some_and(|s| s.starts_with("Encore en lice"))),
-            "{:?}",
-            seats_left(&ticking)
-        );
-        drop(ticking);
+        run.ticking.speak(&french, &KeyWords::keyboard(&french));
+        let spoken = seats_left(run.at(2.5)).expect("a HUD");
+        assert!(spoken.starts_with("Encore en lice"), "{spoken}");
+        drop(run);
         finish_leaving();
         let _ = std::fs::remove_dir_all(&store);
     }
 
+    /// ADR 0108: its clock standing, a skip steps on; let go, the clock steps it again.
     #[test]
-    fn a_match_skipped_runs_ahead_of_its_pace() {
+    fn a_match_skipped_runs_ahead_of_its_clock() {
         let store = folder("skip");
-        let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 1.0);
-        assert!(until(|| ticking.shown().now.tick > 3), "it ticks");
-        ticking.skip(true);
-        let from = ticking.shown().now.tick;
-        std::thread::sleep(Duration::from_millis(1000));
-        let skipped = ticking.shown().now.tick - from;
-        assert!(skipped > 120, "{skipped} ticks skipped in a second");
-        ticking.skip(false);
-        std::thread::sleep(Duration::from_millis(200));
-        let from = ticking.shown().now.tick;
-        std::thread::sleep(Duration::from_millis(500));
-        let paced = ticking.shown().now.tick - from;
-        assert!(paced <= 20, "{paced} ticks in half a second at its pace");
-        drop(ticking);
+        let run = OnFrames::start(tug(Vec::new(), &store));
+        assert_eq!(run.tick_at(3.5), 3);
+        run.control(Control::Skip(true));
+        // A frame waits for the skip taken: a slice of it stepped by then.
+        let skipped = run.ticking.shown().now.tick;
+        assert!(
+            skipped > 3,
+            "ahead of its clock, standing at 3.5: {skipped}"
+        );
+        run.control(Control::Skip(false));
+        let from = run.ticking.shown().now.tick;
+        assert!(from >= skipped);
+        assert_eq!(run.tick_at(3.5), from, "its clock standing, it stands");
+        // Due a tick after its last slice: at 4.5, then each one on.
+        assert_eq!(run.tick_at(13.75), from + 10, "at its pace again");
+        drop(run);
         finish_leaving();
         let _ = std::fs::remove_dir_all(&store);
     }
@@ -1717,9 +1780,9 @@ mod tests {
     #[test]
     fn a_match_left_is_recorded_on_its_own_thread() {
         let store = folder("left");
-        let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 20.0);
-        assert!(until(|| ticking.shown().now.tick > 10));
-        drop(ticking);
+        let run = OnFrames::start(tug(Vec::new(), &store));
+        assert_eq!(run.tick_at(10.5), 10);
+        drop(run);
         finish_leaving();
         let kept = ReplayStore::new(store.clone()).list();
         assert_eq!(kept.len(), 1, "the match left is kept: {kept:?}");
@@ -1760,13 +1823,13 @@ mod tests {
     fn a_panic_in_a_tick_is_kept_and_the_match_is_not_recorded() {
         let store = folder("broken");
         let breaks: Box<dyn InputSource> = Box::new(Breaks { seat: 0, at: 5 });
-        let ticking = Ticking::start_at(tug(vec![(0, breaks)], &store), Arc::default(), 20.0);
-        assert!(until(|| ticking.failed().is_some()), "the panic is kept");
-        let caught = ticking.failed().unwrap();
+        let run = OnFrames::start(tug(vec![(0, breaks)], &store));
+        // A frame waits for no thread that has ended.
+        let stood = run.tick_at(20.5);
+        let caught = run.ticking.failed().expect("the panic is kept");
         assert!(caught.text.contains("broken on purpose"), "{}", caught.text);
-        let stood = ticking.shown().now.tick;
-        assert!(stood <= 5, "the last tick published stands: {stood}");
-        drop(ticking);
+        assert_eq!(stood, 5, "the last tick published stands");
+        drop(run);
         finish_leaving();
         assert!(ReplayStore::new(store.clone()).list().is_empty());
         let _ = std::fs::remove_dir_all(&store);

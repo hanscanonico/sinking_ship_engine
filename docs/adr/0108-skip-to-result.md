@@ -1,6 +1,6 @@
 # 0108 — Skip to result
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0132
 
 ## Context
 

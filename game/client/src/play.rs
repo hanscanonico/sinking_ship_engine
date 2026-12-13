@@ -1,6 +1,7 @@
 //! The game in its window (`shoal_app::Game`): the flow's screens over her and the match.
 
 use crate::bindings::KeyBindings;
+use crate::clock::Clock;
 use crate::dev::{Dev, Driven};
 use crate::dressing::{outside_camera, Dressed, Her};
 use crate::her_frame::{self, Asked, HerFrame, Moment};
@@ -27,6 +28,8 @@ pub struct Start {
     pub settings_folder: std::path::PathBuf,
     /// `--speed`, for every match made.
     pub speed: f64,
+    /// The wall's, or `--record`'s frames' (ADR 0121): every match steps by it.
+    pub clock: Arc<dyn Clock>,
 }
 
 #[derive(Default)]
@@ -261,7 +264,7 @@ impl Play {
                 std::sync::atomic::Ordering::Relaxed,
                 std::sync::atomic::Ordering::Relaxed,
             );
-            self.view.ticking = Some(made.start());
+            self.view.ticking = Some(made.start(Arc::clone(&self.start.clock)));
             self.view.lit = -1;
         });
         let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
@@ -456,29 +459,9 @@ impl Play {
                         self.light_sky(0.0);
                     }
                 }
-                Effect::PauseMatch(paused) => {
+                Effect::Control(control) => {
                     if let Some(ticking) = &self.view.ticking {
-                        ticking.pause(paused);
-                    }
-                }
-                Effect::PaceMatch(pace) => {
-                    if let Some(ticking) = &self.view.ticking {
-                        ticking.set_pace(pace);
-                    }
-                }
-                Effect::SkipMatch(skipping) => {
-                    if let Some(ticking) = &self.view.ticking {
-                        ticking.skip(skipping);
-                    }
-                }
-                Effect::FinishMatch => {
-                    if let Some(ticking) = &self.view.ticking {
-                        ticking.finish();
-                    }
-                }
-                Effect::HoldInput(held) => {
-                    if let Some(ticking) = &self.view.ticking {
-                        ticking.hold(held);
+                        ticking.control(control);
                     }
                 }
                 Effect::GrabCursor(grab) => {
@@ -595,7 +578,7 @@ impl Game for Play {
         ctx.renderer.ocean = Some(OceanSettings::default());
         let start = std::mem::take(&mut self.start.first);
         // None for a run recorded frame by frame, whose clock is not the speakers'.
-        if !crate::record::is_virtual() {
+        if !self.start.clock.framed() {
             self.audio = Some(audio::Audio::new());
         }
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
@@ -615,7 +598,7 @@ impl Game for Play {
     }
 
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
-        crate::record::set(ctx.time);
+        self.dev.frame_at(ctx.time);
         self.sew(ctx.renderer);
         self.take_made(ctx);
         self.take_shown(ctx);
@@ -729,7 +712,7 @@ impl Game for Play {
             shown: self.view.game.as_ref(),
             heard: &heard,
             // A recorded run's frames come at its own clock's pace: no rate worth showing.
-            fps: (!crate::record::is_virtual()).then_some(self.counted.fps),
+            fps: (!self.start.clock.framed()).then_some(self.counted.fps),
             finder: finder.as_ref(),
         };
         let mut presses = Vec::new();

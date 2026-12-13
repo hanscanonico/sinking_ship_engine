@@ -1,56 +1,13 @@
-//! `--record DIR` (ADR 0121): every frame one length of the run's own clock, so they play smooth.
+//! `--record DIR` (ADR 0121): frames saved on the run's own clock (`clock::Frames`).
 
-use std::sync::atomic::{AtomicU64, Ordering};
-#[cfg(feature = "dev")]
 use std::sync::mpsc::{sync_channel, SyncSender};
-use std::sync::OnceLock;
-#[cfg(feature = "dev")]
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
-struct Virtual {
-    base: Instant,
-    nanos: AtomicU64,
-}
-
-static VIRTUAL: OnceLock<Virtual> = OnceLock::new();
-
-#[cfg(feature = "dev")]
-pub fn virtual_clock() {
-    VIRTUAL.get_or_init(|| Virtual {
-        base: Instant::now(),
-        nanos: AtomicU64::new(0),
-    });
-}
-
-pub fn is_virtual() -> bool {
-    VIRTUAL.get().is_some()
-}
-
-/// A frame's `Ctx::time`, in seconds.
-pub fn set(seconds: f64) {
-    if let Some(v) = VIRTUAL.get() {
-        v.nanos
-            .store((seconds.max(0.0) * 1e9) as u64, Ordering::SeqCst);
-    }
-}
-
-/// The frames' clock when recording, else the wall's.
-pub fn now() -> Instant {
-    match VIRTUAL.get() {
-        Some(v) => v.base + Duration::from_nanos(v.nanos.load(Ordering::SeqCst)),
-        None => Instant::now(),
-    }
-}
-
-#[cfg(feature = "dev")]
 /// Frames waiting to be saved before the window waits for them.
 const QUEUED: usize = 6;
 
-#[cfg(feature = "dev")]
 type Frame = (Vec<u8>, u32, u32, std::path::PathBuf);
 
-#[cfg(feature = "dev")]
 pub struct Recorder {
     dir: std::path::PathBuf,
     /// The folder of `rec NAME` and its frames so far; `None` off.
@@ -60,7 +17,6 @@ pub struct Recorder {
     threads: Vec<std::thread::JoinHandle<()>>,
 }
 
-#[cfg(feature = "dev")]
 impl Recorder {
     pub fn new(dir: &str) -> Recorder {
         let (send, take) = sync_channel::<Frame>(QUEUED);
@@ -120,7 +76,6 @@ impl Recorder {
     }
 }
 
-#[cfg(feature = "dev")]
 impl Drop for Recorder {
     fn drop(&mut self) {
         self.send = None;
@@ -131,7 +86,6 @@ impl Drop for Recorder {
     }
 }
 
-#[cfg(feature = "dev")]
 fn save(px: &[u8], w: u32, h: u32, path: &std::path::Path) -> Result<(), String> {
     use image::ImageEncoder;
     let rgb: Vec<u8> = px

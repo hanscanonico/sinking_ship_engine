@@ -1,7 +1,10 @@
 //! What to play made into a match ready to run (ADR 0127): played, watched, a replay or a server's.
 
 use crate::audio::Hearing;
-use crate::match_loop::{LocalInputSource, MatchLoop, Recording, Remote, Ticking, Warming, Wish};
+use crate::clock::Clock;
+use crate::match_loop::{
+    Control, LocalInputSource, MatchLoop, Recording, Remote, Ticking, Warming, Wish,
+};
 use crate::sinking::SinkingTick;
 use net::RemoteMatch;
 use shell::session::SessionTally;
@@ -35,19 +38,15 @@ impl Kind {
         }
     }
 
-    /// Online nothing stands still (ADR 0120).
-    pub fn may_pause(self) -> bool {
-        self != Kind::Online
-    }
-
-    /// Its pace changed as it runs (ADR 0101, a playtest's `pace`); a server's keeps its own.
-    pub fn may_pace(self) -> bool {
-        self != Kind::Online
-    }
-
-    /// Skip to result (ADR 0108): a replay ends at its log, a server's match is not stepped here.
-    pub fn may_skip(self) -> bool {
-        matches!(self, Kind::Played | Kind::Watched)
+    /// What a running match of this kind may be asked (ADR 0132).
+    pub fn allows(self, control: &Control) -> bool {
+        match control {
+            // Online nothing stands still (ADR 0120), and a server's keeps its own pace.
+            Control::Pause(_) | Control::Pace(_) => self != Kind::Online,
+            // A replay ends at its log, a server's match is not stepped here (ADR 0108).
+            Control::Skip(_) => matches!(self, Kind::Played | Kind::Watched),
+            Control::Finish | Control::Hold(_) | Control::Speak(_) => true,
+        }
     }
 
     /// A replay is one already; an online match's log is the server's (ADR 0120).
@@ -208,8 +207,8 @@ impl Made {
         self.game.kind().eye_starts_free(self.game.local_seat)
     }
 
-    pub fn start(self) -> Ticking {
-        Ticking::start_at(self.game, self.steps, self.speed)
+    pub fn start(self, clock: Arc<dyn Clock>) -> Ticking {
+        Ticking::start_at(self.game, self.steps, self.speed, clock)
     }
 }
 
@@ -417,15 +416,16 @@ mod tests {
         ];
         for (kind, pause, pace, skip, records, speed, free) in table {
             let may = (
-                kind.may_pause(),
-                kind.may_pace(),
-                kind.may_skip(),
+                kind.allows(&Control::Pause(true)) && kind.allows(&Control::Pause(false)),
+                kind.allows(&Control::Pace(2.0)),
+                kind.allows(&Control::Skip(true)),
                 kind.records(),
                 kind.speed(3.0),
                 kind.eye_starts_free(-1),
             );
             assert_eq!(may, (pause, pace, skip, records, speed, free), "{kind:?}");
             assert!(!kind.eye_starts_free(0), "{kind:?}: a seat's eyes");
+            assert!(kind.allows(&Control::Finish) && kind.allows(&Control::Hold(true)));
         }
         assert_eq!(Kind::of_seat(-1), Kind::Watched);
         assert_eq!(Kind::of_seat(0), Kind::Played);
@@ -546,7 +546,7 @@ mod tests {
         let effects = flow.made(Ok(()));
         assert!(effects
             .iter()
-            .any(|e| matches!(e, Effect::PauseMatch(true))));
+            .any(|e| matches!(e, Effect::Control(Control::Pause(true)))));
         assert!(flow.replay_paused(), "standing still there");
         let order = Order::Replay {
             config,

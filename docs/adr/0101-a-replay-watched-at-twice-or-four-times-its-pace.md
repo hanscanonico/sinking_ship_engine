@@ -1,6 +1,6 @@
 # 0101 — A replay watched at twice or four times its pace
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0132
 
 ## Context
 

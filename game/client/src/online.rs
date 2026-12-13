@@ -382,6 +382,7 @@ mod tests {
     // Unity's OnlineSessionTests: loopbacks to an in-process `RoomServer`, on the flat deck.
 
     use super::*;
+    use crate::match_loop::Control;
     use crate::match_loop::{LocalInputSource, MatchLoop, Wish};
     use crate::match_start::{Hookup, Kind, MatchStart, Online, Order};
     use net::{LoopbackTransport, NetClock, NetConditions, RoomServer, SeededDraws, ServerRules};
@@ -727,7 +728,8 @@ mod tests {
             assert_eq!(made.speed(), 1.0, "a server's match at its own pace");
             assert!(!made.eye_free(), "in its seat's eyes");
             let kind = made.game.kind();
-            assert!(kind == Kind::Online && !kind.may_pause() && !kind.may_pace());
+            let (pause, pace) = (Control::Pause(true), Control::Pace(2.0));
+            assert!(kind == Kind::Online && !kind.allows(&pause) && !kind.allows(&pace));
             games.push(made.game);
         }
         assert!(ada.take_begun().is_none(), "handed out once");

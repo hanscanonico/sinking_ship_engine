@@ -7,6 +7,7 @@ mod arms;
 mod audio;
 mod bindings;
 mod body;
+mod clock;
 mod crash;
 mod dev;
 mod dressing;
@@ -40,6 +41,7 @@ mod play;
 mod playtest;
 mod prop_models;
 mod railings;
+#[cfg(feature = "dev")]
 mod record;
 pub mod results;
 #[cfg(feature = "dev")]
@@ -182,7 +184,7 @@ fn args_read() -> args::Args {
 }
 
 #[cfg(feature = "dev")]
-fn playtest_argued(args: &args::Args) -> Option<playtest::Playtest> {
+fn playtest_argued(args: &args::Args, clock: &Arc<dyn clock::Clock>) -> Option<playtest::Playtest> {
     args.playtest().then(|| {
         playtest::Playtest::new(
             args.drive.as_deref(),
@@ -191,6 +193,7 @@ fn playtest_argued(args: &args::Args) -> Option<playtest::Playtest> {
             args.menu || args.online.is_some(),
             args.log.as_deref().unwrap_or("playtest-out/log.jsonl"),
             args.quit_after,
+            Arc::clone(clock),
         )
         .map(|p| match args.replay {
             Some(_) => p.timed_from_match_shown(),
@@ -220,9 +223,12 @@ pub fn run() {
     let fixed_frame =
         (cfg!(feature = "dev") && args.record.is_some()).then(|| 1.0 / args.fps.unwrap_or(30.0));
     #[cfg(feature = "dev")]
-    if fixed_frame.is_some() {
-        record::virtual_clock();
-    }
+    let frames = fixed_frame.map(|_| clock::Frames::new());
+    let run_clock: Arc<dyn clock::Clock> = Arc::new(clock::Wall);
+    #[cfg(feature = "dev")]
+    let run_clock = frames
+        .clone()
+        .map_or(run_clock, |f| f as Arc<dyn clock::Clock>);
     #[cfg(feature = "dev")]
     gpu_lock::take();
     // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
@@ -234,7 +240,7 @@ pub fn run() {
     // Readied while the window and its renderer are made: half a second no match waits for.
     people::ready_figures_ahead();
     #[cfg(feature = "dev")]
-    let playtest = playtest_argued(&args);
+    let playtest = playtest_argued(&args, &run_clock);
     let driven = args.playtest();
     let mut start = play::Start {
         play_now: args.play || (driven && !args.menu && args.online.is_none()),
@@ -256,6 +262,7 @@ pub fn run() {
         }),
         first: Vec::new(),
         speed: args.speed.unwrap_or(1.0),
+        clock: run_clock,
     };
     // The flow first, so the first ship is prepared while the window is made; a shot has none.
     let made = std::time::Instant::now();
@@ -301,6 +308,8 @@ pub fn run() {
             grab: args.grab.clone(),
             #[cfg(feature = "dev")]
             recorder: args.record.as_deref().map(record::Recorder::new),
+            #[cfg(feature = "dev")]
+            frames,
             ..Default::default()
         },
         grab_asked: false,
