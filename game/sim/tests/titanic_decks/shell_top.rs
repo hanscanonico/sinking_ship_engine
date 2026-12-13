@@ -1,7 +1,7 @@
 //! TitanicShellTopTests, from the Godot test_titanic_shell_top.gd (#580, #582, #598).
 
 use crate::common::{deck, sinking};
-use crate::text::hundredths;
+use crate::titanic_decks::text::hundredths;
 use sim::sim_math::SimMath;
 use sim::sinking::HullSection;
 use sim::{Rect2, ShipLayout, ShipPlatform, ShipRailing, Vec2};

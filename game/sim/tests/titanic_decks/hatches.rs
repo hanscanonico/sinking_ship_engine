@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, OnceLock};
 
-use crate::box_barge::{held2, BoxBarge};
 use crate::common::{flooding, sinking};
+use crate::flooding::box_barge::{held2, BoxBarge};
 use sim::shared::Shared;
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
 use sim::sinking::sink_timeline::EventKind;

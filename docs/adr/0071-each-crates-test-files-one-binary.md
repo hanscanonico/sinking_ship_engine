@@ -1,6 +1,6 @@
 # 0071 — Each crate's test files one binary: `sim`'s and `drawing`'s `tests/all.rs`
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); revised by 0128 (the folders modules of `all.rs`)
 
 ## Context
 

@@ -4,7 +4,7 @@ use shoal_jobs::JobPool;
 use std::sync::Arc;
 
 fn play_on(ship: &str, seats: usize, threads: Option<usize>, ticks: i32) -> String {
-    let config = bots::config(ship, 1701, seats);
+    let config = crate::config(ship, 1701, seats);
     let pool = threads.map(|n| Arc::new(JobPool::new(n)));
     let mut runner = bots::bots_only(&config, pool.as_ref());
     runner.run(ticks);
@@ -30,8 +30,11 @@ fn every_ship_plays_the_same_in_turn_and_side_by_side() {
     let ticks = 30 * 40;
     let fleet = sim::fleet::Fleet::new(&bots::data_root(), None).names();
     assert!(fleet.len() >= 7, "the fleet: {fleet:?}");
-    for ship in &fleet {
-        let in_order = play_on(ship, 4, None, ticks);
-        assert_eq!(play_on(ship, 4, Some(3), ticks), in_order, "{ship}");
-    }
+    let runs = fleet.iter().map(|ship| {
+        Box::new(move || {
+            let in_order = play_on(ship, 4, None, ticks);
+            assert_eq!(play_on(ship, 4, Some(3), ticks), in_order, "{ship}");
+        }) as Box<dyn FnOnce() + Send>
+    });
+    crate::side_by_side(runs.collect());
 }

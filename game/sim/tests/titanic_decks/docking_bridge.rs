@@ -5,7 +5,7 @@ use std::sync::OnceLock;
 use indexmap::IndexMap;
 
 use crate::common::{bots, sims, sinking};
-use crate::text;
+use crate::titanic_decks::text;
 use sim::player_state::PlayerBody;
 use sim::sim_math::SimMath;
 use sim::{Rect2, ShipBlocker, ShipLayout, ShipRamp, Vec2, Vec3};

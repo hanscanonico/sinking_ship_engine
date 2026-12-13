@@ -380,6 +380,17 @@ impl MatchConfig {
         }
     }
 
+    /// The finished choice of a config of the same ship, scenario and seed, as if received.
+    pub fn take_sinking(&mut self, chosen: Arc<must_sink::Choice>) -> bool {
+        if self.choosing.get().is_some() || self.received.is_some() || self.schedule.get().is_some()
+        {
+            return false;
+        }
+
+        self.received = Some(chosen);
+        true
+    }
+
     /// The same ship, scenario and seed make the same sinking; taken only if none is under way here.
     pub fn share_sinking(&mut self, other: Option<&MatchConfig>) -> bool {
         let Some(other) = other else {

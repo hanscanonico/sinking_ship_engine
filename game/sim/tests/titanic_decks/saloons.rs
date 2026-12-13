@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 use indexmap::IndexSet;
 
 use crate::common::deck;
-use crate::text;
+use crate::titanic_decks::text;
 use sim::sim_math::SimMath;
 use sim::transform3d::Transform3D;
 use sim::{PropKinds, PropState, ShipLayout, ShipPose, Surfaces, Vec2};

@@ -25,7 +25,7 @@ const VECTOR_ROUNDING: f64 = 4e-6;
 /// Digests of `snapshot_bytes_and_what_they_make_are_pinned`'s snapshots and bytes.
 const PINNED_PAYLOADS: &str = "95eab6afa8a2ab119cb75e6e34382d0fa9d354ae2e8cfa88192b8e2d7cdb9a0b";
 const PINNED_MADE: &str = "780f29288dd6d338f510372fdf6782ed52e851cf394de849cd18c11947c06b01";
-const PINNED_BYTES: &str = "ecd1a3f4279c36bf099410128dde9b130e5347bb5db8775b050639ba4ed85ac2";
+const PINNED_BYTES: &str = "146067a599c8634e12be83e24e385143fa5d73578d07ac7bdb9681fb2e174fa4";
 
 const PINNED_HASH: &str = "0123456789abcdef";
 
@@ -275,7 +275,7 @@ fn snapshot_bytes_and_what_they_make_are_pinned() {
     assert_eq!(bytes_hash, PINNED_BYTES, "the bytes they travel as");
 }
 
-/// Ours: to the byte as the C# codec puts them, but for the version (14, ours: CHOICES).
+/// Ours: as the C# codec puts them, but for the version (15) and the held snapshot (ADR 0130).
 #[test]
 fn the_bytes_are_the_reference_codecs() {
     let codec = WireCodec::new(PINNED_HASH);
@@ -285,13 +285,13 @@ fn the_bytes_are_the_reference_codecs() {
         InputFrame::new(0, 7, Vec2i::new(0, -127), 9, 65535),
     ];
     let inputs = codec.encode_inputs(&frames);
-    let expected = "0e0123456789abcdef000e0303fc840301817fffff0f0081ffff09";
+    let expected = "0f0123456789abcdef000e010303fc840301817fffff0f0081ffff09";
     assert_eq!(WireCodec::hex_encode(&inputs), expected);
     let far = [InputFrame::new(0, i32::MAX, Vec2i::new(1, 1), 0, 0)];
     let far_bytes = WireCodec::hex_encode(&codec.encode_inputs(&far));
-    assert_eq!(far_bytes, "0e0123456789abcdef00feffffff0f010101000000");
+    assert_eq!(far_bytes, "0f0123456789abcdef00feffffff0f01010101000000");
     let none = WireCodec::hex_encode(&codec.encode_inputs(&[]));
-    assert_eq!(none, "0e0123456789abcdef000000");
+    assert_eq!(none, "0f0123456789abcdef00000100");
     let decoded = codec.decode_inputs(&inputs, 3);
     let back: Vec<_> = decoded
         .iter()
@@ -342,15 +342,56 @@ fn the_bytes_are_the_reference_codecs() {
         .data();
     assert_eq!(
         WireCodec::hex_encode(&short),
-        "0e00000000000000000b",
+        "0f00000000000000000b",
         "a hash it cannot read is zeros"
     );
     let long = WireCodec::new("ABCDEF0123456789ffff");
     let opening = long.header(net::wire_codec::Kind::Quick).data();
     assert_eq!(
         WireCodec::hex_encode(&opening),
-        "0eabcdef01234567890f",
+        "0fabcdef01234567890f",
         "the hash's first 8 bytes"
+    );
+}
+
+/// Ours (ADR 0130): told against a snapshot its client holds, it is smaller and makes the same.
+#[test]
+fn a_snapshot_goes_as_what_changed_since_one_held() {
+    let config = config();
+    let mut sender = codec(&config);
+    let mut taker = codec(&config);
+    let mut sim = MatchSim::create(&config);
+    let held = sim.state.tick;
+    let first = sender.encode_snapshot(&sim.snapshot(), -1, -1, 0);
+    taker.decode_snapshot(&first).unwrap();
+    assert_eq!(taker.newest_taken(), held);
+
+    sim.step(&vec![None; config.seats as usize]);
+    sim.state.props[1].pos = sim.state.props[1].pos + Vec3::new(0.25, 0.0, -0.5);
+    let sent = sim.snapshot();
+    let whole = WireCodec::new(&config.data_hash()).encode_snapshot(&sent, 3, 4, 1);
+    let told = sender.encode_snapshot_from(&sent, 3, 4, 1, held);
+    assert!(
+        told.len() * 2 < whole.len(),
+        "{} of {} bytes",
+        told.len(),
+        whole.len()
+    );
+    let made = taker.decode_snapshot(&told).unwrap();
+    let from_whole = codec(&config).decode_snapshot(&whole).unwrap();
+    assert_eq!((made.ack, made.heard, made.early), (3, 4, 1));
+    assert_eq!(
+        common::told(&made.snapshot),
+        common::told(&from_whole.snapshot)
+    );
+    assert_eq!(taker.newest_taken(), sim.state.tick);
+
+    let unknown = sender.encode_snapshot_from(&sent, 3, 4, 1, held + 1000);
+    assert_eq!(unknown, whole, "a tick never sent: the whole of it");
+    let mut stranger = codec(&config);
+    assert!(
+        stranger.decode_snapshot(&told).is_none(),
+        "a client without the base drops it"
     );
 }
 

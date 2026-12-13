@@ -58,6 +58,10 @@ pub struct ServerRules {
     pub quick_ships: Vec<String>,
     /// A `room_choices::TIMES` code, until a private room's host chooses.
     pub time_of_day: String,
+    /// Ships whose rooms cost the server many times another's (the titanic: ~6 ms a tick, 120 MB).
+    pub heavy_ships: Vec<String>,
+    /// Matches of `heavy_ships` playing at once; past it a START is BUSY.
+    pub max_heavy_rooms: i32,
 }
 
 impl Default for ServerRules {
@@ -94,6 +98,8 @@ impl Default for ServerRules {
             bonuses: true,
             quick_ships: Vec::new(),
             time_of_day: TIMES[0].to_string(),
+            heavy_ships: Vec::new(),
+            max_heavy_rooms: 0,
         }
     }
 }
@@ -228,6 +234,23 @@ impl ServerRules {
 
         if !self.quick_ships.iter().all(|ship| is_name(ship)) {
             found.push("server: quick_ships must name ships, each a plain name".to_string());
+        }
+
+        if !self.heavy_ships.iter().all(|ship| is_name(ship)) {
+            found.push("server: heavy_ships must name ships, each a plain name".to_string());
+        }
+
+        if !self.heavy_ships.is_empty() && self.max_heavy_rooms < 1 {
+            found.push("server: max_heavy_rooms must be at least 1".to_string());
+        }
+
+        // A quick game starts with no START to refuse.
+        if self
+            .quick_ships
+            .iter()
+            .any(|ship| self.heavy_ships.contains(ship))
+        {
+            found.push("server: no quick_ships may be heavy_ships".to_string());
         }
 
         if !TIMES.contains(&self.time_of_day.as_str()) {

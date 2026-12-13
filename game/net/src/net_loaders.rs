@@ -71,6 +71,16 @@ impl NetLoaders {
             } else {
                 TIMES[0].to_string()
             },
+            heavy_ships: if value.field("heavy_ships").is_some() {
+                reader.read_strings("heavy_ships")?
+            } else {
+                Vec::new()
+            },
+            max_heavy_rooms: if value.field("max_heavy_rooms").is_some() {
+                reader.read_int("max_heavy_rooms")?
+            } else {
+                0
+            },
         };
 
         // The reference's rules of a timeline sent a page at a time: none is (ADR 0118).

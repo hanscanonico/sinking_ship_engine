@@ -140,29 +140,37 @@ fn a_copy_is_the_graph_built_over_its_surfaces() {
 #[test]
 fn bots_on_copied_floors_play_the_match_bots_on_their_own_play() {
     let ticks = 1_000_000;
-    let own = played(built_own(&bots::config("steamer", 1701, 8), None), ticks);
+    let config = || crate::config("steamer", 1701, 8);
+    let [own, in_turn, side_by_side]: [String; 3] = crate::side_by_side(vec![
+        Box::new(|| played(built_own(&config(), None), ticks)),
+        Box::new(|| {
+            let config = config();
+            let in_turn = played(bots::bots_only(&config, None), ticks);
+            assert!(config.shapes().has(&BotInputSource::decks_walk_like()));
+            in_turn
+        }),
+        Box::new(|| {
+            let pool = Arc::new(JobPool::new(4));
+            played(bots::bots_only(&config(), Some(&pool)), ticks)
+        }),
+    ])
+    .try_into()
+    .unwrap();
     assert!(own.contains(" true "), "a whole match: {own}");
-    let config = bots::config("steamer", 1701, 8);
-    let in_turn = played(bots::bots_only(&config, None), ticks);
-    assert!(config.shapes().has(&BotInputSource::decks_walk_like()));
     assert_eq!(in_turn, own, "copied in turn");
-    let pool = Arc::new(JobPool::new(4));
-    let config = bots::config("steamer", 1701, 8);
-    let side_by_side = played(bots::bots_only(&config, Some(&pool)), ticks);
     assert_eq!(side_by_side, own, "copied side by side");
 }
 
 #[test]
 fn bots_on_copied_floors_play_her_liner_as_bots_on_their_own() {
     let ticks = 60 * 30;
-    let pool = Arc::new(JobPool::new(8));
-    let own = played(
-        built_own(&bots::config("titanic", 1701, 8), Some(&pool)),
-        ticks,
-    );
-    let copied = played(
-        bots::bots_only(&bots::config("titanic", 1701, 8), Some(&pool)),
-        ticks,
-    );
+    let config = || crate::config("titanic", 1701, 8);
+    let pool = || Some(Arc::new(JobPool::new(8)));
+    let [own, copied]: [String; 2] = crate::side_by_side(vec![
+        Box::new(|| played(built_own(&config(), pool().as_ref()), ticks)),
+        Box::new(|| played(bots::bots_only(&config(), pool().as_ref()), ticks)),
+    ])
+    .try_into()
+    .unwrap();
     assert_eq!(copied, own);
 }
