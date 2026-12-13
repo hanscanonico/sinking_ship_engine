@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use crate::box_barge::BoxBarge;
 use crate::common::{sims, sinking as data, snapshots};
+use crate::flooding::box_barge::BoxBarge;
 use sim::ai::{BotFloors, BotInputSource};
 use sim::faces::Up;
 use sim::input_frame::InputFrame;

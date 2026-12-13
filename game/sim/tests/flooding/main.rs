@@ -1,11 +1,8 @@
 //! Work package P1 (docs/port-plan.md): the physics of one hull, one module per C# test class.
 
-#[path = "../common/mod.rs"]
-mod common;
-
 mod air;
 mod barque_flooding;
-mod box_barge;
+pub(crate) mod box_barge;
 mod cell_map;
 mod false_head;
 mod ferry_flooding;
@@ -13,7 +10,7 @@ mod flood_bake;
 mod flood_invariants;
 mod flood_over_capacity;
 mod flood_stepper;
-mod flood_tiny_cell;
+pub(crate) mod flood_tiny_cell;
 mod flood_tiny_passage;
 mod freighter_flooding;
 mod girder;

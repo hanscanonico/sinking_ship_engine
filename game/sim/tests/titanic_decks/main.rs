@@ -1,12 +1,6 @@
 //! Work package P3 (docs/port-plan.md); TitanicStairHeadsTests, all bot walks, left out.
 
-#[path = "../common/mod.rs"]
-mod common;
-
-#[path = "../flooding/box_barge.rs"]
-mod box_barge;
-
-mod text;
+pub(crate) mod text;
 
 mod aft_sheer;
 mod docking_bridge;

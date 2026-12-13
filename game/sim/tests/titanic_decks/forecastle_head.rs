@@ -3,7 +3,7 @@
 use std::sync::{Arc, OnceLock};
 
 use crate::common::{deck, sinking};
-use crate::text::hundredths;
+use crate::titanic_decks::text::hundredths;
 use sim::sim_math::SimMath;
 use sim::{ShipLayout, Surfaces, Vec2, Vec3};
 

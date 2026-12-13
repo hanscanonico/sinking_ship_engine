@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
-use crate::box_barge::BoxBarge;
 use crate::common::flooding::{held_at, structure};
 use crate::common::sinking::{scenario, sea};
+use crate::flooding::box_barge::BoxBarge;
 use sim::shared::Shared;
 use sim::sim_math::SimMath;
 use sim::sinking::flood_cell::CellKind;

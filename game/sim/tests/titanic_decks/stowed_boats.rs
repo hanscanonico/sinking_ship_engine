@@ -3,7 +3,7 @@
 use std::sync::OnceLock;
 
 use crate::common::sinking;
-use crate::text;
+use crate::titanic_decks::text;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_ramp::RampAxis;
 use sim::sim_math::SimMath;

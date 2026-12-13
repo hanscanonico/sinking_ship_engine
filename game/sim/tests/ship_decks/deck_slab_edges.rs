@@ -4,7 +4,7 @@ use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use crate::common::{deck, sims, sinking};
-use crate::told;
+use crate::ship_decks::told;
 use sim::input_frame::InputFrame;
 use sim::player_state::PlayerBody;
 use sim::prop_state::PropBody;

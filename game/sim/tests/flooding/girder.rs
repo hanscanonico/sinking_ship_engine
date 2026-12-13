@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use crate::box_barge::BoxBarge;
 use crate::common::flooding::sea;
+use crate::flooding::box_barge::BoxBarge;
 use sim::shared::Shared;
 use sim::sim_math::SimMath;
 use sim::sinking::{GirderStrength, HitDamage, HullGirder, SinkBake, SinkStepper};

@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use crate::box_barge::BoxBarge;
 use crate::common::flooding::root;
-use crate::flood_tiny_cell::gash;
+use crate::flooding::box_barge::BoxBarge;
+use crate::flooding::flood_tiny_cell::gash;
 use sim::sinking::{FloodState, HitDamage, SeaPhysics, SinkStepper};
 use sim::{SimMath, Vec3};
 
