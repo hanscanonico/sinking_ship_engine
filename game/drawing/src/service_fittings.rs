@@ -38,6 +38,7 @@ pub(crate) const MAIL_SACK: &str = "mail_sack";
 pub const WHEEL: &str = "wheel_stand";
 pub(crate) const CHART_CASE: &str = "chart_case";
 pub(crate) const VOICE_PIPE: &str = "voice_pipe";
+pub(crate) const CASTING: &[&str] = &[WHEEL, DRESSER];
 
 const PARTS: [&str; 24] = [
     POOL_SIDE,

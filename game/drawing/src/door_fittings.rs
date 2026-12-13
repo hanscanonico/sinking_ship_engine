@@ -24,6 +24,10 @@ pub(crate) const PIN_OUT: f32 = 0.085;
 pub(crate) const PIN_ASIDE: f32 = 0.045;
 pub(crate) const WOOD_PIN_OUT: f32 = 0.012;
 
+pub(crate) const STEEL_LEAF: &str = "steel_leaf";
+pub(crate) const WOOD_LEAF: &str = "wood_leaf";
+pub(crate) const CASTING: &[&str] = &[STEEL_LEAF, WOOD_LEAF];
+
 pub const BAR: f32 = 0.15;
 pub const CORNER: f32 = 0.26;
 pub const BAND: f32 = 0.06;
@@ -542,7 +546,7 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
     let facing = outward * swung.cos() - along * swung.sin();
     let inside = fittings.inside(corner + outward * 0.3 + GVec3::Y);
     fittings.add_hinged(
-        if wood { "wood_leaf" } else { "steel_leaf" },
+        if wood { WOOD_LEAF } else { STEEL_LEAF },
         stand_scaled(pin, across, facing, GVec3::Y, scale),
         inside,
         Coats {

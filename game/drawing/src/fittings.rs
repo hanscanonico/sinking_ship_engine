@@ -7,8 +7,8 @@ use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use std::borrow::Cow;
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::{Arc, LazyLock};
 
 /// How far in front of a part's place its indoors probe lies (m).
 pub const PROBE: f32 = 0.05;
@@ -62,74 +62,27 @@ impl Kit for NoParts {
 /// Unity's `ShipDrawing.Indoors`, called from any worker.
 pub type Indoors<'a> = Arc<dyn Fn(Vec3) -> bool + Send + Sync + 'a>;
 
-/// Parts big enough for their shadow to be seen; a rim, hinge, rail or lamp guard casts none.
-pub(crate) const CASTING: &[&str] = &[
-    "stair_tread",
-    "stair_plate_tread",
-    "stair_riser",
-    "stair_stringer",
-    "steel_leaf",
-    "wood_leaf",
-    "stowed_boat",
-    "boat_davit",
-    "cowl_vent",
-    "mushroom_vent",
-    "table_cloth",
-    "card_table",
-    "writing_desk",
-    "mess_table",
-    "bench_seat",
-    "settee",
-    "armchair",
-    "counter_bay",
-    "range_bay",
-    "stores_crate",
-    "apparatus",
-    "berth",
-    "capstan_barrel",
-    "windlass_case",
-    "winch_frame",
-    "steam_cylinder",
-    "electric_winch",
-    "crane_pedestal",
-    "crane_house",
-    "crane_jib",
-    "crutch_post",
-    "wildcat",
-    "docking_wheel",
-    "skylight_bay",
-    "locker_bay",
-    "deck_bench",
-    "hatch_cover",
-    "towing_post",
-    "engine_bay",
-    "aux_machine",
-    "condenser",
-    "boiler_shell",
-    "boiler_uptake",
-    "cargo_rack",
-    "plummer_block",
-    "steering_engine",
-    "chain_bin",
-    "tank_body",
-    "locker",
-    "washstand",
-    "folded_berth",
-    "bookcase",
-    "sideboard",
-    "wheel_stand",
-    "dresser",
-];
+/// Gathered once from the families' own lists (`ship_fittings::Family::casting`).
+static CASTING: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+    let families = crate::ship_fittings::every();
+    families
+        .flat_map(|family| family.casting.iter().copied())
+        .collect()
+});
+
+static WIRES: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
+    let families = crate::ship_fittings::every();
+    families
+        .flat_map(|family| family.wires.iter().copied())
+        .collect()
+});
 
 pub fn casts(part: &str) -> bool {
-    CASTING.contains(&part)
+    CASTING.contains(part)
 }
 
-/// Parts drawn as wires (ADR 0025): modelled along +X from the pivot, kept a pixel thick.
-pub(crate) const WIRES: &[&str] = &[crate::rig_fittings::ROPE, crate::rig_fittings::WIRE];
-
 pub fn is_wire(part: &str) -> bool {
-    WIRES.contains(&part)
+    WIRES.contains(part)
 }
 
 /// Inside is the layer her lamps light, kept out of the sea (`LAYER_NO_SEA`).

@@ -15,6 +15,7 @@ pub const HATCH: &str = "hatch_cover";
 pub(crate) const CLEAT: &str = "hatch_cleat";
 pub(crate) const POST: &str = "towing_post";
 pub(crate) const CASING: &str = "skylight_casing";
+pub(crate) const CASTING: &[&str] = &[SKYLIGHT_BAY, LOCKER_BAY, BENCH, HATCH, POST];
 const PARTS: [&str; 8] = [
     SKYLIGHT_BAY,
     SKYLIGHT_END,
