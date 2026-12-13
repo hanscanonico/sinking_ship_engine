@@ -80,6 +80,41 @@ class Adr(unittest.TestCase):
         with self.assertRaises(SystemExit):
             adr.renumber("0002", "0009")
 
+    def test_a_row_twice_is_found(self):
+        self.write("README.md", "| [0001](0001-first.md) |\n| [0002](0002-second.md) | a |\n")
+        self.assertEqual(adr.check(), [])
+        with (self.adrs / "README.md").open("a", encoding="utf-8") as index:
+            index.write("| [0002](0002-second.md) | b |\n")
+        self.assertIn("2 rows for 0002-second.md", "\n".join(adr.check()))
+
+    def test_rows_added_side_by_side_merge_by_union(self):
+        attributes = (Path(__file__).resolve().parent.parent / ".gitattributes").read_text()
+        line = next(line for line in attributes.splitlines() if "docs/adr/README.md" in line)
+        (self.root / ".gitattributes").write_text(line + "\n", encoding="utf-8")
+
+        def commit(*names):
+            run = ["git", "-C", str(self.root), *IDENTITY]
+            subprocess.run([*run, "add", "-A"], check=True)
+            subprocess.run([*run, "commit", "-qm", "x"], check=True)
+
+        def row(number):
+            with (self.adrs / "README.md").open("a", encoding="utf-8") as index:
+                index.write(f"| [{number}]({number}-more.md) |\n")
+
+        git = ["git", "-C", str(self.root)]
+        commit()
+        subprocess.run([*git, "checkout", "-qb", "side"], check=True)
+        row("0003")
+        commit()
+        subprocess.run([*git, "checkout", "-q", "-"], check=True)
+        row("0004")
+        commit()
+        merged = subprocess.run([*git, *IDENTITY, "merge", "-q", "side"], check=False)
+        self.assertEqual(merged.returncode, 0, "the rows' merge stopped on a conflict")
+        index = (self.adrs / "README.md").read_text(encoding="utf-8")
+        self.assertIn("[0003]", index)
+        self.assertIn("[0004]", index)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,9 @@ line to the index.
   EnterWorktree), its edits, branches, builds and outputs all there. The main checkout stays on
   `main` and only follows origin/main (fetch, `merge --ff-only`, worktrees added and removed). A
   hook holds Claude Code to it (`tools/hooks/claude_main_checkout_guard.py`, ADR 0115).
+- Once its pull request is merged, a session removes its worktree (`git worktree remove PATH`
+  from the main checkout): each holds 4 to 9 GB of `target/`. `python tools/worktrees.py`
+  lists them all; `prune --yes` removes those merged, clean and idle 2 h (ADR 0125).
 - Comments (ADR 0124): one line at most, and only where the code cannot say it: why, a unit, a
   trap, a reference. Never one that restates a name or the code below it, never one on an
   obvious field, variant or function; good names first. Most items need none, and no item needs
