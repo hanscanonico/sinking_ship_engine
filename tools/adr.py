@@ -4,7 +4,8 @@
 next      the number for a new ADR: one past the highest any branch, remote or worktree of
           this repository holds, committed or not, so sessions side by side do not collide
 check     each number once (0055's pair excepted), each title its number, each ADR in the
-          index and each index link a file, each `ADR NNNN` in the repository an ADR
+          index once and each index link a file, each `ADR NNNN` in the repository an ADR
+          (the index merges by union, ADR 0125: a row both sides changed comes out twice)
 renumber  an ADR of this branch moved to NEW (by default `next`): its file, its title and
           every reference (bare numbers in docs/adr, `ADR OLD` and its file name elsewhere);
           run it before merging main into the branch, while OLD is still yours alone
@@ -79,6 +80,12 @@ def check():
             if not re.match(rf"^# (ADR )?{number}\b", title):
                 wrong.append(f"docs/adr/{name}: its title does not start `# {number}`")
     index = INDEX.read_text(encoding="utf-8")
+    rows = re.findall(r"^\| \[\d{4}\]\((\d{4}-[^)]+\.md)\)", index, re.MULTILINE)
+    for name in sorted({name for name in rows if rows.count(name) > 1}):
+        wrong.append(
+            f"docs/adr/README.md has {rows.count(name)} rows for {name}: a merge kept both "
+            "sides' (union, ADR 0125); make them one"
+        )
     linked = set(re.findall(r"\]\((\d{4}-[^)]+\.md)\)", index))
     names = {name for group in found.values() for name in group}
     for name in sorted(names - linked):

@@ -4,7 +4,7 @@ Status: accepted (2026-12-13)
 
 ## Context
 
-ADR 0125 made every host's match through `MatchSetup`. In the client, what was left of starting
+ADR 0131 made every host's match through `MatchSetup`. In the client, what was left of starting
 one was spread over five modules and three moments:
 
 - `Play::perform` had three near-copied arms (StartMatch, WatchReplay, PlayOnline), each
@@ -29,7 +29,7 @@ one was spread over five modules and three moments:
    seat's frames chosen, the room's names). The flow decides it once (`Effect::StartMatch(Order)`);
    online, the window builds it from the session's match, as before.
    `MatchStart::begin(order, pool, by_bot)` makes the match through `MatchSetup` on a task of
-   its own, her shapes warmed as ADR 0060 and 0125 have it. The window polls it each frame once
+   its own, her shapes warmed as ADR 0060 and 0131 have it. The window polls it each frame once
    her drawing is ready: `poll(|| Hookup { sinking, hearing, words, speed, steps })` hands back a
    `Made`, finished in one order (her sinking's half, the skip to `at`, the sounds, the words,
    the online 1x rule), and `Made::start` puts it on its thread (ADR 0007). `wait` does the

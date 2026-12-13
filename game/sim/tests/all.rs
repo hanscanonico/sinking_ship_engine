@@ -1,6 +1,15 @@
-//! Every test file of this folder as one binary, one build and one link (ADR 0071).
+//! Every test file of this folder as one binary, one build and one link (ADR 0071, 0128).
 
 mod common;
+
+#[path = "bake/main.rs"]
+mod bake;
+#[path = "flooding/main.rs"]
+mod flooding;
+#[path = "ship_decks/main.rs"]
+mod ship_decks;
+#[path = "titanic_decks/main.rs"]
+mod titanic_decks;
 
 #[path = "awash_deck_edge.rs"]
 mod awash_deck_edge;
@@ -219,23 +228,24 @@ mod wet_match_golden;
 #[path = "whole_matches.rs"]
 mod whole_matches;
 
-/// A file left out of the list above, or a folder's main.rs out of Cargo.toml, would never run.
+/// A file or a folder's main.rs left out of the list above would never run.
 #[test]
 fn every_test_file_is_in_a_test_binary() {
     let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
-    let (listed, targets) = (include_str!("all.rs"), include_str!("../Cargo.toml"));
+    let listed = include_str!("all.rs");
     let mut missing = Vec::new();
     for entry in std::fs::read_dir(&tests).expect("the tests folder") {
         let path = entry.expect("an entry").path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if path.extension().is_some_and(|e| e == "rs") && name != "all.rs" {
-            if !listed.contains(&format!("#[path = \"{name}\"]")) {
-                missing.push(format!("tests/all.rs: {name}"));
-            }
-        } else if path.join("main.rs").is_file()
-            && !targets.contains(&format!("path = \"tests/{name}/main.rs\""))
-        {
-            missing.push(format!("Cargo.toml's [[test]]: tests/{name}/main.rs"));
+        let file = if path.extension().is_some_and(|e| e == "rs") && name != "all.rs" {
+            name
+        } else if path.join("main.rs").is_file() {
+            format!("{name}/main.rs")
+        } else {
+            continue;
+        };
+        if !listed.contains(&format!("#[path = \"{file}\"]")) {
+            missing.push(format!("tests/all.rs: {file}"));
         }
     }
     assert!(missing.is_empty(), "test files no binary runs: {missing:?}");

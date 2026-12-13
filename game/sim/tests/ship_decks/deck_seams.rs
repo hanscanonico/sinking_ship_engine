@@ -1,7 +1,7 @@
 //! C#'s DeckSeamsTests, from the Godot tests/unit/core/test_deck_seams.gd (#566).
 
 use crate::common::deck;
-use crate::told;
+use crate::ship_decks::told;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_platform::ShipPlatform;

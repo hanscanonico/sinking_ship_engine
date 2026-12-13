@@ -1,6 +1,6 @@
 # 0005 — Bots think side by side; the sim's shared caches never queue
 
-Status: accepted (2026-12-06); revised by 0125 (item 2: `MatchSetup` makes the bots, their floors through `Spread::each_of`)
+Status: accepted (2026-12-06); revised by 0131 (item 2: `MatchSetup` makes the bots, their floors through `Spread::each_of`)
 
 ## Context
 

@@ -57,6 +57,17 @@ pub struct Wish {
     pub ghost: bool,
     #[cfg(feature = "dev")]
     pub gifts: [Gift; 16],
+    #[cfg(feature = "dev")]
+    pub puts: [Put; 16],
+}
+
+/// A playtest's `put`: a seat dropped at a point of piece 0 to stage a shot; leaves it unrecorded.
+#[cfg(feature = "dev")]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Put {
+    pub seat: i32,
+    pub at: [f64; 3],
+    pub due: bool,
 }
 
 /// A playtest's `give` (ADR 0112): not in the input log, so a match given one is not recorded.
@@ -75,6 +86,17 @@ impl Wish {
         match self.gifts.iter_mut().find(|slot| slot.count <= 0) {
             Some(slot) => {
                 *slot = gift;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// False while sixteen wait already.
+    pub fn put(&mut self, put: Put) -> bool {
+        match self.puts.iter_mut().find(|slot| !slot.due) {
+            Some(slot) => {
+                *slot = put;
                 true
             }
             None => false,
@@ -861,13 +883,38 @@ impl MatchLoop {
     /// None in a replay; a match given one goes unrecorded, its log not holding the gift.
     #[cfg(feature = "dev")]
     fn take_gifts(&mut self) {
-        let gifts = std::mem::take(&mut self.wish.lock().unwrap_or_else(|e| e.into_inner()).gifts);
+        let (gifts, puts) = {
+            let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
+            (
+                std::mem::take(&mut wish.gifts),
+                std::mem::take(&mut wish.puts),
+            )
+        };
         if self.is_replay() {
             return;
         }
         let Some(runner) = self.stepper.here_mut() else {
             return;
         };
+        for put in puts.iter().filter(|put| put.due) {
+            let seat = usize::try_from(put.seat)
+                .ok()
+                .and_then(|seat| runner.sim.state.seats.get_mut(seat))
+                .filter(|seat| !seat.is_out() && seat.piece == 0);
+            if let Some(seat) = seat {
+                let [x, y, z] = put.at;
+                seat.pos = sim::Vec3::new(x, y, z);
+                seat.vel = sim::Vec3::new(0.0, 0.0, 0.0);
+                seat.body = sim::player_state::PlayerBody::Airborne;
+                seat.surface = -1;
+                seat.fall_from = y;
+                seat.hang = 0;
+                seat.climb_left = 0;
+                if self.recording.take().is_some() {
+                    log::info!("replay: a seat put, so this match is not recorded");
+                }
+            }
+        }
         let kinds = runner
             .sim
             .config

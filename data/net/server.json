@@ -30,5 +30,7 @@
   "fast": false,
   "bonuses": true,
   "quick_ships": ["steamer", "barque", "trawler", "ferry", "freighter"],
-  "time_of_day": "afternoon"
+  "time_of_day": "afternoon",
+  "heavy_ships": ["titanic"],
+  "max_heavy_rooms": 2
 }

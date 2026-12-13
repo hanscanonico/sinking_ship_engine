@@ -3,7 +3,7 @@
 use std::sync::OnceLock;
 
 use crate::common::sinking;
-use crate::text;
+use crate::titanic_decks::text;
 use sim::sim_math::SimMath;
 use sim::sinking::ShipWall;
 use sim::{ShipLayout, ShipPlatform, ShipRamp};

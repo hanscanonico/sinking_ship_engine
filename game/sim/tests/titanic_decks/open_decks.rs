@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use indexmap::IndexMap;
 
 use crate::common::{deck, sinking};
-use crate::text;
+use crate::titanic_decks::text;
 use sim::ai::{BotFloorWay, WalkGraph};
 use sim::ship_ramp::RampAxis;
 use sim::sim_math::SimMath;

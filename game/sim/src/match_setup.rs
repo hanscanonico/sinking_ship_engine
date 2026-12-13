@@ -1,4 +1,4 @@
-//! A match made ready to step alike by every host: its config, her shapes, its seats (ADR 0125).
+//! A match made ready to step alike by every host: its config, her shapes, its seats (ADR 0131).
 
 use crate::ai::bot_floors::BotFloors;
 use crate::ai::bot_input_source::BotInputSource;

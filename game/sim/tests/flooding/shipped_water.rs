@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use crate::box_barge::BoxBarge;
 use crate::common::flooding::{root, structure};
 use crate::common::sinking::{scenario, sea};
+use crate::flooding::box_barge::BoxBarge;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::must_sink::{Choice, MustSink, Origin};
 use sim::sinking::ship_opening::OpeningKind;

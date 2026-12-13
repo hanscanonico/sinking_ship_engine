@@ -17,12 +17,12 @@ x-logging: &logging
     max-size: "10m"
     max-file: "5"
 
-# What every service shares: no privileges to gain, nothing writable but a /tmp in memory, and
-# a cap on its processes and threads.
+# What every service shares: no privileges to gain, nothing writable but a /tmp in memory. Each
+# caps its processes and threads in deploy.resources.limits.pids: compose 2.40 refuses pids_limit
+# beside a deploy.resources block.
 x-locked-down: &locked-down
   restart: unless-stopped
   logging: *logging
-  pids_limit: 128
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
@@ -46,14 +46,15 @@ services:
       - game
     # docker stop's SIGTERM ends it cleanly (its sockets closed, its log flushed).
     stop_grace_period: 10s
-    # A thread a socket (2 × max_connections of data/net/server.json, 128), its bakes and its
-    # loop: past this, it is a leak.
-    pids_limit: 256
     deploy:
       resources:
         limits:
-          memory: 512m
+          # Measured on the mini PC (ADR 0129): up to ~40 MB a room, ~200 MB a titanic's, of 2.
+          memory: 1536m
           cpus: "2"
+          # A thread a socket (2 × max_connections of data/net/server.json, 128), its bakes and
+          # its loop: past this, it is a leak.
+          pids: 256
 
   proxy:
     <<: *locked-down
@@ -80,6 +81,7 @@ services:
         limits:
           memory: 64m
           cpus: "0.5"
+          pids: 128
 
   cloudflared:
     # Locked down as the others, untested: if this cloudflared will not start on a read-only
@@ -106,6 +108,7 @@ services:
         limits:
           memory: 128m
           cpus: "0.5"
+          pids: 128
 
 networks:
   # The server's: no way out to the internet, and none in but the proxy.

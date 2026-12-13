@@ -50,7 +50,8 @@ struct Sunk {
 impl Sunk {
     fn new(name: &str) -> Sunk {
         let match_rules = Arc::new(sinking::match_rules("default"));
-        let config = MatchConfig::from_rules(&match_rules, 1, 4, name, Some(&sinking::fleet()));
+        let mut config = MatchConfig::from_rules(&match_rules, 1, 4, name, Some(&sinking::fleet()));
+        sinking::baked_once(&mut config);
         let ship = Arc::clone(&config.ship);
         let faces = Faces::new(
             Arc::clone(&ship),

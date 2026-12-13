@@ -1,0 +1,169 @@
+{
+  "out": "trailers-out/last_one_dry_trailer.mp4",
+  "fps": 30,
+  "size": [
+    1920,
+    1080
+  ],
+  "music": {
+    "file": "scripts/trailers/music/generic_trailer_music.ogg",
+    "from": 35,
+    "gain_db": -3.5,
+    "fade_in": 0.3,
+    "fade_out": 3.5
+  },
+  "sounds": [
+    {
+      "file": "assets/audio/beds/sea.ogg",
+      "at": 0.0,
+      "gain_db": -18
+    },
+    {
+      "file": "assets/audio/ship/horn.wav",
+      "at": 1.0,
+      "gain_db": -10
+    },
+    {
+      "file": "assets/audio/ship/flood_0.wav",
+      "at": 4.0,
+      "gain_db": -7
+    },
+    {
+      "file": "assets/audio/brawl/splash_0.wav",
+      "at": 5.5,
+      "gain_db": -9
+    },
+    {
+      "file": "assets/audio/ship/groan_0.wav",
+      "at": 9.5,
+      "gain_db": -6
+    },
+    {
+      "file": "assets/audio/ship/collapse_0.wav",
+      "at": 12.5,
+      "gain_db": -5
+    },
+    {
+      "file": "assets/audio/brawl/impact_1.wav",
+      "at": 24.4,
+      "gain_db": -8
+    },
+    {
+      "file": "assets/audio/brawl/grunt_2.wav",
+      "at": 25.6,
+      "gain_db": -10
+    },
+    {
+      "file": "assets/audio/brawl/impact_3.wav",
+      "at": 26.8,
+      "gain_db": -8
+    },
+    {
+      "file": "assets/audio/ship/groan_1.wav",
+      "at": 28.0,
+      "gain_db": -7
+    },
+    {
+      "file": "assets/audio/brawl/impact_2.wav",
+      "at": 36.2,
+      "gain_db": -5
+    },
+    {
+      "file": "assets/audio/brawl/whoosh_1.wav",
+      "at": 36.5,
+      "gain_db": -7
+    },
+    {
+      "file": "assets/audio/ship/creak_4.wav",
+      "at": 39.5,
+      "gain_db": -8
+    },
+    {
+      "file": "assets/audio/ship/groan_2.wav",
+      "at": 44.6,
+      "gain_db": -6
+    },
+    {
+      "file": "assets/audio/brawl/splash_1.wav",
+      "at": 47.5,
+      "gain_db": -3
+    },
+    {
+      "file": "assets/audio/beds/sea.ogg",
+      "at": 48.0,
+      "gain_db": -15
+    },
+    {
+      "file": "assets/audio/ship/bell.wav",
+      "at": 57.4,
+      "gain_db": -9
+    }
+  ],
+  "clips": [
+    {
+      "shot": "trailers-out/epic/open",
+      "from": 1.5,
+      "to": 5.5,
+      "fade_in": 0.6
+    },
+    {
+      "shot": "trailers-out/epic/stairs",
+      "from": 0.8,
+      "to": 5.6
+    },
+    {
+      "shot": "trailers-out/epic/break",
+      "from": 3.0,
+      "to": 13.7,
+      "dissolve": 0.4
+    },
+    {
+      "shot": "trailers-out/epic/poop",
+      "from": 1.0,
+      "to": 5.5
+    },
+    {
+      "shot": "trailers-out/epic/brawl",
+      "from": 2.5,
+      "to": 7.0
+    },
+    {
+      "shot": "trailers-out/epic/rising",
+      "from": 1.0,
+      "to": 5.5,
+      "dissolve": 0.5
+    },
+    {
+      "shot": "trailers-out/epic/flying",
+      "from": 6.5,
+      "to": 12.5
+    },
+    {
+      "shot": "trailers-out/epic/sliding",
+      "from": 1.0,
+      "to": 5.93
+    },
+    {
+      "shot": "trailers-out/epic/edge",
+      "from": 4.4,
+      "to": 9.25
+    },
+    {
+      "shot": "trailers-out/epic/swallow",
+      "from": 3.2,
+      "to": 9.0
+    },
+    {
+      "shot": "trailers-out/epic/last",
+      "from": 1.5,
+      "to": 5.5
+    },
+    {
+      "card": "title",
+      "seconds": 4.5,
+      "dissolve": 1.0,
+      "lines": [],
+      "fade_out": 1.2
+    }
+  ]
+}

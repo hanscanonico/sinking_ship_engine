@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 
-use crate::box_barge::BoxBarge;
 use crate::common::sinking as data;
+use crate::flooding::box_barge::BoxBarge;
 use sim::shared::Shared;
 use sim::sinking::must_sink::Choice;
 use sim::sinking::ship_fitting::FittingKind;

@@ -4,7 +4,7 @@ use shoal_jobs::JobPool;
 use std::sync::Arc;
 
 fn play(seats: usize, threads: usize, ticks: i32) -> String {
-    let config = bots::config("titanic", 1701, seats);
+    let config = crate::config("titanic", 1701, seats);
     let pool = Arc::new(JobPool::new(threads));
     let mut runner = bots::bots_only(&config, Some(&pool));
     runner.run(ticks);
@@ -14,7 +14,11 @@ fn play(seats: usize, threads: usize, ticks: i32) -> String {
 #[test]
 fn eight_bots_on_her_play_the_same_on_1_thread_or_18() {
     let ticks = 30 * 60;
-    assert_eq!(play(8, 1, ticks), play(8, 18, ticks));
+    let played = crate::side_by_side(vec![
+        Box::new(|| play(8, 1, ticks)),
+        Box::new(|| play(8, 18, ticks)),
+    ]);
+    assert_eq!(played[0], played[1]);
 }
 
 #[test]

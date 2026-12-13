@@ -169,7 +169,8 @@ class Cut:
             if "card" in c:
                 clip.frames = [None] * round(c["seconds"] * self.fps)
             else:
-                shot = sorted((base / c["shot"]).glob("*.png"))
+                folder = base / c["shot"]
+                shot = sorted([*folder.glob("*.png"), *folder.glob("*.jpg")])
                 if not shot:
                     sys.exit(f"trailer: no frames in {c['shot']}")
                 first = round(c.get("from", 0) * self.fps)

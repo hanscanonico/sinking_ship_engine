@@ -1,6 +1,6 @@
 # 0010 — Her decks' walk graph is built once; each bot gets a copy
 
-Status: accepted (2026-12-06); revised by 0125 (item 4: `MatchSetup` builds the prototype before the copies)
+Status: accepted (2026-12-06); revised by 0131 (item 4: `MatchSetup` builds the prototype before the copies)
 
 ## Context
 

@@ -1,11 +1,5 @@
 //! Work package P2 (docs/port-plan.md): the bake, one module per C# test class.
 
-#[path = "../common/mod.rs"]
-mod common;
-
-#[path = "../flooding/box_barge.rs"]
-mod box_barge;
-
 mod breaking;
 mod failures;
 mod iceberg_hit;

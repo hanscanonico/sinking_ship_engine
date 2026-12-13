@@ -1,4 +1,4 @@
-# 0125 — One match setup for every host: config, her shapes and her seats made in one place
+# 0131 — One match setup for every host: config, her shapes and her seats made in one place
 
 Status: accepted (2026-12-13)
 

@@ -475,6 +475,28 @@ fn a_config_that_took_a_sinking_bakes_the_very_same_one() {
 }
 
 #[test]
+fn a_finished_choice_taken_makes_the_schedule_its_bake_made() {
+    let match_rules = rules();
+    let baked = hit_fast(&match_rules, 1701, true);
+    let chosen = baked.sinking().expect("the fast hit sinks her");
+    let mut taker = hit_fast(&match_rules, 1701, true);
+    assert!(taker.take_sinking(Arc::clone(&chosen)));
+    assert!(taker.choosing().is_none(), "nothing left to bake");
+    assert!(Arc::ptr_eq(&taker.sinking().unwrap(), &chosen));
+    let (baked, taken) = (baked.schedule(), taker.schedule());
+    assert_eq!(taken.hit_tick(), baked.hit_tick());
+    assert_eq!(taken.gone_tick(), baked.gone_tick());
+    assert!(
+        taken.timeline().unwrap().to_bytes() == baked.timeline().unwrap().to_bytes(),
+        "every state kept, byte for byte"
+    );
+    assert!(
+        !taker.take_sinking(chosen),
+        "never once its schedule is made"
+    );
+}
+
+#[test]
 fn the_fast_clock_must_quicken_her() {
     let mut slow = (*rules()).clone();
     slow.fast_clock = 1.0;

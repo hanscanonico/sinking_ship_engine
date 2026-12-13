@@ -22,6 +22,9 @@ line to the index.
   EnterWorktree), its edits, branches, builds and outputs all there. The main checkout stays on
   `main` and only follows origin/main (fetch, `merge --ff-only`, worktrees added and removed). A
   hook holds Claude Code to it (`tools/hooks/claude_main_checkout_guard.py`, ADR 0115).
+- Once its pull request is merged, a session removes its worktree (`git worktree remove PATH`
+  from the main checkout): each holds 4 to 9 GB of `target/`. `python tools/worktrees.py`
+  lists them all; `prune --yes` removes those merged, clean and idle 2 h (ADR 0125).
 - Comments (ADR 0124): one line at most, and only where the code cannot say it: why, a unit, a
   trap, a reference. Never one that restates a name or the code below it, never one on an
   obvious field, variant or function; good names first. Most items need none, and no item needs
@@ -85,8 +88,10 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
 - Filming (ADR 0121): `--record DIR` gives every frame the same length of the run's own clock
   and steps the match to it, so the frames play back smooth; the script's `rec NAME` / `rec
   off` save them (`DIR/NAME/`), `glide S X Y Z TX TY TZ`, `track SEAT`, `pace X`, `hud off`
-  and `fov DEG` shoot them. `python tools/trailer.py scripts/trailers/NAME.json` cuts a trailer
-  from the shots (Pillow, ffmpeg from imageio-ffmpeg); the shots' scripts are beside it.
+  and `fov DEG` shoot them; `put SEAT X Y Z` stages a seat. A replay films too (`--replay F --at
+  T --record DIR`; time its script by `wait`, slow motion by `--fps 75`). `python
+  tools/trailer.py scripts/trailers/NAME.json` cuts a trailer from the shots (Pillow, ffmpeg
+  from imageio-ffmpeg); the shots' scripts are beside it (`epic/shoot.sh` films the trailer's).
 - Read the log with `python tools/log.py [--log FILE]`: a summary (kinds, banners, body, results,
   slow frames, problems); `--kind feed,banner --seat N --from 1:30 --to 2:00 --grep TEXT` list
   records, `--fields a,b`, `--json`, `--limit N` (50; `--last` the latest).
