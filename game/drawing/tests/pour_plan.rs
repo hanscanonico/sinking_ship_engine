@@ -1,6 +1,4 @@
-//! Water pouring through her openings (C4): Unity's PourPlanTests and PocketPlanTests. The
-//! shader-compiles test is the client's; the made-once-and-hidden test is rewritten for the
-//! frame's `Placed` sheets `InnerPours` hands out.
+//! Water pouring through her openings (C4): Unity's PourPlanTests and PocketPlanTests.
 
 use crate::sinking_common;
 
@@ -21,17 +19,15 @@ use sinking_common::sim;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-/// How high over the sea the poses lift her, and how deep the sunk ones have her.
 const LIFT: f64 = 50.0;
 const DEEP: f64 = 200.0;
-/// How far the levelled poses heel her, in degrees.
+/// Degrees.
 const HEEL: f64 = 12.0;
 
 struct Steamer {
     structure: Arc<ShipStructure>,
     schedule: Arc<SinkSchedule>,
-    /// A doorway between two of her cells drawn pouring, its index among the plan's openings,
-    /// and its two sides.
+    /// A doorway between two of her cells drawn pouring; `index` among the plan's openings.
     door: ShipOpening,
     index: usize,
     high: usize,
@@ -76,8 +72,7 @@ impl Steamer {
         )
     }
 
-    /// Her upright, LIFT over the sea, every cell dry at its floor — but the door's high side,
-    /// its water at the door's top when wet.
+    /// Every cell dry but, when wet, the door's high side, up to the door's top.
     fn upright(&self, wet: bool) -> ShipPose {
         let mut pose = ShipPose::new(
             -LIFT,
@@ -98,8 +93,7 @@ impl Steamer {
         pose
     }
 
-    /// Her heeled HEEL, LIFT over the sea, every cell dry but the door's two sides, both at the
-    /// world height of its middle — the high side's raised over it.
+    /// Every cell dry but the door's two sides, at its middle's height, the high side `raised`.
     fn levelled(&self, raised: f64) -> ShipPose {
         let turned = Transform3D::new(
             Basis::from_axis_angle(Vec3::RIGHT, SimMath::deg_to_rad(HEEL)),
@@ -118,7 +112,6 @@ impl Steamer {
         pose
     }
 
-    /// Her upright, DEEP under the sea, every cell dry — or, flooded, level with the sea.
     fn sunk(&self, flooded: bool) -> ShipPose {
         let mut pose = ShipPose::new(
             DEEP,
@@ -136,8 +129,7 @@ impl Steamer {
     }
 }
 
-/// The openings pouring at a share of the way between two poses, each with its sheet; and the
-/// air blown out, into bursts.
+/// The openings pouring `alpha` of the way between two poses, and the air blown out.
 fn pouring(
     plan: &mut PourPlan,
     then: &Arc<ShipPose>,
@@ -583,8 +575,7 @@ fn the_sea_jets_in_through_her_portholes_as_she_lists_to_them() {
     );
 }
 
-/// Drawn, a pour's sheets stand where the plan hangs them, its froth with them, and dry they
-/// are no longer drawn.
+/// Unity's made-once-and-hidden test, rewritten for the frame's `Placed` sheets.
 #[test]
 fn its_sheets_stand_where_the_plan_hangs_them_and_go_when_dry() {
     let s = steamer();
@@ -634,8 +625,7 @@ fn its_sheets_stand_where_the_plan_hangs_them_and_go_when_dry() {
         .all(|p| p.opening != s.index as i32));
 }
 
-// --- PocketPlanTests: on the steamer, seed 1701, whose forward hold traps its air at 06:02 and
-// lets it out at 07:01.7, and whose deckhouse cabins hold theirs from 07:52.
+// PocketPlanTests, steamer 1701: forward hold traps air 06:02 to 07:01.7, deckhouse from 07:52.
 
 fn pockets(s: &Steamer) -> pocket_plan::PocketPlan {
     pocket_plan::PocketPlan::new(

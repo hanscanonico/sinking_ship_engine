@@ -1,6 +1,4 @@
-//! Whether anything but a seat's own frames can have moved it over a span (R7; the Unity port's
-//! `ContactWatch`): nothing else comes within a shove's reach of its predicted path, at the
-//! rules' fastest plus the deck's pull downhill and her water's carry, across the ship plane.
+//! Whether anything but a seat's own frames can have moved it (R7; Unity's `ContactWatch`).
 
 use indexmap::IndexMap;
 use sim::brawl_rules::BrawlRules;
@@ -26,15 +24,14 @@ pub struct ContactWatch {
     schedule: Arc<SinkSchedule>,
     crate_radii: Vec<f64>,
     fastest: f64,
-    /// The deck's pull downhill by tick, for the ticks asked about in the last second.
+    /// The deck's pull downhill by tick, kept for the last second's ticks.
     pulls: IndexMap<i32, f64>,
-    /// Per piece of her, made the first time asked: its currents and its falls, `None` for none.
+    /// Per piece of her, made the first time asked.
     currents: Vec<Option<Shared<Currents>>>,
     falls: Vec<Option<Falls>>,
 }
 
 impl ContactWatch {
-    /// A watch over a config's match, tilted as a schedule says.
     pub fn new(config: &Arc<MatchConfig>, schedule: &Arc<SinkSchedule>) -> ContactWatch {
         let rules = Arc::clone(&config.rules);
         let fastest = rules.fastest_speed();
@@ -50,9 +47,7 @@ impl ContactWatch {
         }
     }
 
-    /// Whether, from a snapshot's tick on, nothing in it but the seat can come within touching
-    /// distance of the path — where the seat is, one point a tick from that tick — nor, for
-    /// lookahead ticks more, of the path's end.
+    /// `path` is one point a tick from the snapshot's; its end is watched `lookahead` ticks more.
     pub fn clear(
         &mut self,
         snapshot: &Arc<Snapshot>,
@@ -108,8 +103,7 @@ impl ContactWatch {
         true
     }
 
-    /// The most the deck of any piece of her pulls anything downhill, across its ship plane,
-    /// over the ticks from the first on.
+    /// Across the ship plane, the most of any piece over the ticks.
     fn pull(&mut self, first: i32, ticks: i32) -> f64 {
         self.pulls.retain(|tick, _| *tick >= first - Ticks::RATE);
         let mut most: f64 = 0.0;
@@ -134,9 +128,7 @@ impl ContactWatch {
         most
     }
 
-    /// The fastest her water can carry a body that may touch the path from the first tick on:
-    /// per tick and piece its fastest current near, a pour's throw and every blast under way,
-    /// added; the area grows by what it carries until that finds no faster water.
+    /// The area grows by what the water carries until that finds no faster water.
     fn carried(&mut self, first: i32, ticks: i32, piece: i32, path: &[Vec3], within: f64) -> f64 {
         let span = f64::from(ticks) * Ticks::SECONDS_PER_TICK;
         let lasts = SimMath::max_i32(Ticks::from_seconds(self.rules.blast_time), 1);
@@ -219,7 +211,7 @@ impl ContactWatch {
         carried
     }
 
-    /// Makes a piece's currents and falls, and those of every piece before it.
+    /// Every piece before it too.
     fn make(&mut self, piece: i32) {
         for other in self.currents.len() as i32..piece + 1 {
             let currents = Currents::of_piece(&self.config, &self.schedule, other).map(Shared::new);
@@ -229,8 +221,7 @@ impl ContactWatch {
         }
     }
 
-    /// Whether an entry — a seat's or a crate's — stays more than touch from every point of the
-    /// path, however fast it may go, with gained more speed downhill at most.
+    /// A seat or crate, however fast it may go plus `gained`, stays over `touch` off the path.
     fn apart(
         &self,
         entry: &Snapshot,

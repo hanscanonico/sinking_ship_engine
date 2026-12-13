@@ -1,18 +1,4 @@
-//! The wire format (D11; the Unity port's `WireCodec`), one codec per match: every packet opens
-//! with the protocol version, the first `HASH_BYTES` of the match's hash and its kind; one of
-//! another version or match is refused. The room protocol's kinds ride the same opening.
-
-// An input packet carries a seat's last few frames, the newest last, so a lost packet costs
-// nothing while a later one arrives. A snapshot carries the match quantized, each field at its
-// kind's quantum (SnapshotField), with the client's ack: every number a 64-bit whole number.
-
-// The numbers follow the records' own tables (MatchState's fields and those it nests), walked
-// once each way a beat; a prop's only when it is not as it was (Kept). Seats are listed by id,
-// so a snapshot of only some is valid. A key a table lacks is told in `pushed`, lost on the wire.
-
-// Godot packs the numbers as 64-bit words and compresses them; the sim has no compressor, so
-// each travels as a zigzag varint behind their count: the numbers are Godot's, the bytes the
-// sim's own. A match's hash is the sim's too, so a Godot client is refused DATA at its HELLO.
+//! Unity's `WireCodec` (D11); Godot's numbers as zigzag varints, so a Godot client is refused.
 
 use crate::net_rules::{NetRules, RuleValue};
 use crate::snapshot_entries::SnapshotEntries;
@@ -28,7 +14,6 @@ use sim::vec2i::Vec2i;
 use sim::vec3::Vec3;
 use std::sync::{Arc, LazyLock};
 
-/// What a packet is: its byte after the opening.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Kind {
@@ -45,17 +30,15 @@ pub enum Kind {
     Begin = 10,
     Ping = 11,
     Pong = 12,
-    /// The reference's TIMELINE, a section of the sinking's timeline: never sent here, where
-    /// each player bakes her sinking (ADR 0118); its number kept so the others keep theirs.
+    /// Never sent: each player bakes her sinking (ADR 0118). Kept so the others keep theirs.
     Timeline = 13,
     Watch = 14,
     Quick = 15,
-    /// A host's choices for its room's match (ADR 0118 item 3).
+    /// ADR 0118 item 3.
     Choices = 16,
 }
 
 impl Kind {
-    /// The kind of a number, as C#'s cast from `int`; `None` for one past `KIND_COUNT`.
     pub fn from_i32(value: i32) -> Option<Kind> {
         const ALL: [Kind; WireCodec::KIND_COUNT as usize] = [
             Kind::Input,
@@ -82,8 +65,6 @@ impl Kind {
     }
 }
 
-/// Why a packet is not one of this protocol and match: too short to tell or of no kind there
-/// is, of another protocol version, or of another match's data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mismatch {
     None = 0,
@@ -92,20 +73,18 @@ pub enum Mismatch {
     Data = 3,
 }
 
-/// One field of a section as the codec walks it: its key, its kind, for a list of records
-/// their walk, and its kind's quantum.
 #[derive(Debug)]
 struct Field {
     key: String,
     kind: FieldKind,
+    /// A list of records' own walk.
     walk: Arc<Vec<Field>>,
     quantum: f64,
-    /// Whether a whole number of it is 64-bit in a snapshot (the seed, the rng's state).
+    /// 64-bit in a snapshot (the seed, the rng's state).
     wide: bool,
 }
 
-/// Each section — "snapshot" and the key of every list of records in it — as the codec walks
-/// it. Built once from the records' tables and never changed.
+/// "snapshot" and the key of every list of records in it, from MatchState's tables.
 static WALKS: LazyLock<IndexMap<String, Arc<Vec<Field>>>> = LazyLock::new(compile);
 
 /// Reads a packet, noting rather than failing when it runs short.
@@ -147,7 +126,7 @@ impl<'a> Reader<'a> {
         self.bytes[self.at - count..self.at].to_vec()
     }
 
-    /// A zigzag varint: any 64-bit whole number, small ones in a byte.
+    /// A zigzag varint: small numbers in a byte.
     pub fn integer(&mut self) -> i64 {
         let mut zigzag: u64 = 0;
         let mut shift = 0;
@@ -164,7 +143,7 @@ impl<'a> Reader<'a> {
         ((zigzag >> 1) as i64) ^ -((zigzag & 1) as i64)
     }
 
-    /// Four bytes, the low first.
+    /// Little-endian.
     pub fn u32(&mut self) -> i64 {
         let a = i64::from(self.byte());
         let b = i64::from(self.byte()) << 8;
@@ -178,7 +157,7 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// A packet being written, little-endian: what Godot's StreamPeerBuffer puts.
+/// Little-endian, as Godot's StreamPeerBuffer puts.
 #[derive(Clone, Debug, Default)]
 pub struct Writer {
     bytes: Vec<u8>,
@@ -213,7 +192,6 @@ impl Writer {
         self.bytes.extend_from_slice(data);
     }
 
-    /// A zigzag varint, as `Reader::integer` reads it.
     pub fn put_int(&mut self, value: i64) {
         let mut zigzag = (value.wrapping_shl(1) ^ (value >> 63)) as u64;
         loop {
@@ -236,13 +214,13 @@ impl Writer {
         self.bytes.clone()
     }
 
-    /// The bytes written, the writer spent (C#'s `Data()` where the writer is done with).
+    /// C#'s `Data()` where the writer is done with.
     pub fn into_data(self) -> Vec<u8> {
         self.bytes
     }
 }
 
-/// A snapshot's numbers, in the tables' order, put or taken one at a time.
+/// In the tables' order.
 struct Values {
     ints: Vec<i64>,
     ok: bool,
@@ -272,7 +250,6 @@ impl Values {
         self.ints[self.at - 1]
     }
 
-    /// The next count numbers, taken at once; none where the snapshot runs short.
     fn take_run(&mut self, count: usize) -> Vec<i64> {
         if self.at + count > self.ints.len() {
             self.ok = false;
@@ -288,25 +265,20 @@ impl Values {
     }
 }
 
-/// A snapshot's props as a codec last put or took them: each entry, and the numbers they all
-/// came to, prop after prop. Put, a run of `KEPT_RUN` props as they were is their numbers then,
-/// unwalked; taken, a prop whose numbers come as before is the entry made of them then.
+/// The props as last put or taken: a prop as it was is not walked again.
 #[derive(Clone, Default)]
 struct Kept {
     entries: Vec<Option<Arc<Snapshot>>>,
     numbers: Vec<i64>,
-    /// The railings' hits as last put or taken, and the numbers they came to: the Titanic's
-    /// 721 are walked only on a tick that hits one (#410).
+    /// The railings' hits: the Titanic's 721 are walked only on a tick that hits one (#410).
     amounts: Vec<f64>,
     amount_numbers: Vec<i64>,
 }
 
-/// The codec of one match. A clone speaks as it does, as C# shares one codec between a host
-/// and its client in one process (`LoopbackMatch`).
+/// One per match; a clone is shared, as C# shares one in one process (`LoopbackMatch`).
 #[derive(Clone)]
 pub struct WireCodec {
-    /// What the codec was asked to put and could not: a record with a key its table does not
-    /// carry, or without one it does. Godot pushes an error; here whoever drives it reads them.
+    /// Keys a record had that its table lacks, or lacked: where Godot pushes an error.
     pub pushed: Vec<String>,
     hash: Vec<u8>,
     sent_props: Kept,
@@ -314,31 +286,26 @@ pub struct WireCodec {
 }
 
 impl WireCodec {
-    /// 14: a host sends its room's choices (CHOICES), which ROSTER shows and BEGIN carries with
-    /// the match's hash; 13 the reference's, whose codec holds the number's history.
+    /// 14 added CHOICES; 13 the reference's, whose codec holds the number's history.
     pub const PROTOCOL_VERSION: i32 = 14;
 
-    /// The build of what plays a match — sim, bots, net layer — bumped by hand whenever a
-    /// change there would play the same data differently: part of every match's hash.
+    /// Bump by hand when sim, bots or net would play the same data differently: in every hash.
     pub const SIM_BUILD: i32 = 12;
 
     pub const HASH_BYTES: usize = 8;
 
-    /// How far apart, in quanta, two values `within_quantum` may be: a rounding on each side,
-    /// and a single-precision Vector3's own error at a few tens of metres.
+    /// A rounding on each side, and a single-precision Vector3's error at tens of metres.
     pub const QUANTA_APART: f64 = 1.01;
 
-    /// The most a snapshot's numbers come to, as 64-bit words, so a forged count cannot ask for more.
+    /// As 64-bit words, so a forged count cannot ask for more.
     pub const MOST_BYTES: i64 = 1 << 20;
 
-    /// How many props in a row a codec asks at once whether they are as it last had them
-    /// (Kept): a laid saloon at rest is a few such questions, not one a piece.
+    /// Props asked at once whether they are as kept: a saloon at rest is a few questions.
     pub const KEPT_RUN: usize = 16;
 
-    /// How many kinds of packet there are.
     pub const KIND_COUNT: i32 = 17;
 
-    /// A codec for the match whose `match_hash` is the hash given.
+    /// `data_hash` as `match_hash` gives it.
     pub fn new(data_hash: &str) -> WireCodec {
         let units: Vec<u16> = data_hash.encode_utf16().collect();
         let opening = &units[..units.len().min(Self::HASH_BYTES * 2)];
@@ -350,8 +317,7 @@ impl WireCodec {
         }
     }
 
-    /// The hash both ends of a config's match must share to play it alike: its data
-    /// (`MatchConfig::data_hash`), the net rules and `SIM_BUILD`, each rule's number by its bits.
+    /// Its data, the net rules and `SIM_BUILD`: both ends must share it to play alike.
     pub fn match_hash(config: &MatchConfig, net_rules: &NetRules) -> String {
         let mut described = vec![Self::SIM_BUILD.to_string(), config.kept_data_hash()];
         for (key, value) in net_rules.fields() {
@@ -361,7 +327,7 @@ impl WireCodec {
         Self::sha256_text(&described.join("|"))
     }
 
-    /// A number of a rule as the hash tells it: a whole number in decimal, a double by its bits.
+    /// A double by its bits.
     fn told(value: RuleValue) -> String {
         match value {
             RuleValue::Double(number) => format!("{:016x}", number.to_bits()),
@@ -370,18 +336,17 @@ impl WireCodec {
         }
     }
 
-    /// A text's SHA-256, as lower-case hex: Godot's sha256_text.
+    /// Godot's sha256_text.
     pub fn sha256_text(text: &str) -> String {
         sha256_hex(text.as_bytes())
     }
 
-    /// Bytes as lower-case hex: Godot's hex_encode.
+    /// Godot's hex_encode.
     pub fn hex_encode(bytes: &[u8]) -> String {
         bytes.iter().map(|value| format!("{value:02x}")).collect()
     }
 
-    /// Hex as bytes, two digits a byte: Godot's hex_decode, which gives none for a text it
-    /// cannot read.
+    /// Godot's hex_decode: none for a text it cannot read.
     pub fn hex_decode(hex: &str) -> Vec<u8> {
         let units: Vec<u16> = hex.encode_utf16().collect();
         Self::hex_decode_units(&units)
@@ -415,7 +380,7 @@ impl WireCodec {
         }
     }
 
-    /// The packet carrying one seat's frames for consecutive ticks, oldest first.
+    /// Consecutive ticks, oldest first, so a lost packet costs nothing while a later one comes.
     pub fn encode_inputs(&self, frames: &[InputFrame]) -> Vec<u8> {
         let mut output = self.header(Kind::Input);
         output.put_int(frames.last().map_or(0, |frame| i64::from(frame.tick)));
@@ -431,8 +396,7 @@ impl WireCodec {
         output.into_data()
     }
 
-    /// The frames an input packet carries, oldest first, for a seat; none when it is not an
-    /// input packet of this match and protocol, or its ticks are past a whole number's range.
+    /// None when not of this match and protocol, or its ticks are past an int's range.
     pub fn decode_inputs(&self, bytes: &[u8], seat: i32) -> Vec<InputFrame> {
         let mut frames = Vec::new();
         let Some(mut reader) = self.open(bytes, Kind::Input) else {
@@ -462,8 +426,7 @@ impl WireCodec {
         frames
     }
 
-    /// The packet carrying a snapshot, whatever seats it lists, to a client whose input the
-    /// host has applied up to ack and heard up to heard, early ticks ahead of need.
+    /// Any seats it lists; each field at its kind's quantum (SnapshotField).
     pub fn encode_snapshot(
         &mut self,
         snapshot: &Snapshot,
@@ -491,8 +454,6 @@ impl WireCodec {
         output.into_data()
     }
 
-    /// The numbers a snapshot packet carries, in order; `None` when it is not one of this
-    /// match and protocol.
     pub fn snapshot_numbers(&self, bytes: &[u8]) -> Option<Vec<i64>> {
         let mut reader = self.open(bytes, Kind::Snapshot)?;
         let count = reader.u32();
@@ -510,7 +471,6 @@ impl WireCodec {
         reader.finished().then_some(numbers)
     }
 
-    /// The snapshot packet bytes hold; `None` when they are not one of this match and protocol.
     pub fn decode_snapshot(&mut self, bytes: &[u8]) -> Option<SnapshotPacket> {
         let numbers = self.snapshot_numbers(bytes)?;
         let mut values = Values::new(numbers);
@@ -530,7 +490,7 @@ impl WireCodec {
         ))
     }
 
-    /// What bytes are, or -1 when they are no packet of this match and protocol.
+    /// -1 when no packet of this match and protocol.
     pub fn kind_of(&self, bytes: &[u8]) -> i32 {
         if self.mismatch_of(bytes) != Mismatch::None {
             return -1;
@@ -539,7 +499,6 @@ impl WireCodec {
         i32::from(bytes[1 + Self::HASH_BYTES])
     }
 
-    /// How bytes open against this protocol and match: `None` when they are one of theirs.
     /// The version is read first, so any build can tell another's packet apart.
     pub fn mismatch_of(&self, bytes: &[u8]) -> Mismatch {
         if bytes.len() < 2 + Self::HASH_BYTES {
@@ -561,8 +520,7 @@ impl WireCodec {
         Mismatch::None
     }
 
-    /// The finest a snapshot's key under a section ("snapshot", "seats", "props", "bonuses"
-    /// or "events") travels at: 0 for one carried exactly, -1 for one not carried at all.
+    /// 0 for a key carried exactly, -1 for one not carried at all.
     pub fn quantum(section: &str, key: &str) -> f64 {
         WALKS
             .get(section)
@@ -570,16 +528,13 @@ impl WireCodec {
             .map_or(-1.0, |field| field.quantum)
     }
 
-    /// Whether two records of a section ("seats" or "props") are one state as far as the wire
-    /// can tell: every count and flag the same, every number within a quantum each side.
+    /// One state as far as the wire can tell: every number within a quantum each side.
     pub fn within_quantum(section: &str, one: &Snapshot, other: &Snapshot) -> bool {
         walk(section)
             .iter()
             .all(|field| within(one.get(&field.key), other.get(&field.key), field.quantum))
     }
 
-    /// Whether two values of a snapshot's key under a section are one as far as the wire can
-    /// tell, as `within_quantum`.
     pub fn field_within_quantum(
         section: &str,
         key: &str,
@@ -589,7 +544,7 @@ impl WireCodec {
         within(one, other, Self::quantum(section, key))
     }
 
-    /// A packet of a kind, opened: what follows is the caller's to put.
+    /// Version, the hash's first HASH_BYTES, the kind; the rest is the caller's.
     pub fn header(&self, kind: Kind) -> Writer {
         let mut output = Writer::new();
         output.put_u8(Self::PROTOCOL_VERSION);
@@ -601,8 +556,7 @@ impl WireCodec {
         output
     }
 
-    /// A reader past the opening of bytes; `None` when they are not a packet of the kind, of
-    /// this match and protocol.
+    /// Past the opening.
     pub fn open<'a>(&self, bytes: &'a [u8], kind: Kind) -> Option<Reader<'a>> {
         if self.kind_of(bytes) != kind as i32 {
             return None;
@@ -636,8 +590,7 @@ fn compile() -> IndexMap<String, Arc<Vec<Field>>> {
     walks
 }
 
-/// A record's table as the codec walks it; each list of records in it is a section of its
-/// own, by its key.
+/// Each list of records in it becomes a section of its own, by its key.
 fn compiled(
     fields: &[Row],
     walks: &mut IndexMap<String, Arc<Vec<Field>>>,
@@ -726,7 +679,6 @@ fn is_true(value: Option<&SnapValue>) -> bool {
     matches!(value, Some(SnapValue::Bool(true)))
 }
 
-/// Whether a field of a kind is one number kept at a quantum.
 fn scalar(kind: FieldKind) -> bool {
     matches!(
         kind,
@@ -734,7 +686,7 @@ fn scalar(kind: FieldKind) -> bool {
     )
 }
 
-/// How many numbers a record walked so comes to: every field of a prop is of a size of its own.
+/// Every field of a prop has a fixed size.
 fn width(walk: &[Field]) -> usize {
     let mut width = 0;
     for field in walk {
@@ -754,7 +706,7 @@ fn width(walk: &[Field]) -> usize {
     width
 }
 
-/// A record's numbers, walked as its walk; its props, where it is a snapshot, as kept has them.
+/// A snapshot's props as `kept` has them.
 fn put_record(
     values: &mut Values,
     record: &Snapshot,
@@ -810,8 +762,7 @@ fn put_record(
     }
 }
 
-/// The railings' hits, as the numbers kept last put for them while they are as they were
-/// then; walked as the field says, into them, when not.
+/// The kept numbers while the hits are as they were; walked again when not.
 fn put_amounts(
     values: &mut Values,
     amounts: &[f64],
@@ -830,8 +781,7 @@ fn put_amounts(
     values.ints.extend_from_slice(&kept.amount_numbers);
 }
 
-/// The props, as the numbers kept last put for them: only a prop not as it was is walked,
-/// into them, and kept for the next.
+/// Only a prop not as it was is walked again.
 fn put_kept(
     values: &mut Values,
     props: &[Arc<Snapshot>],
@@ -953,8 +903,7 @@ fn put_field(
     }
 }
 
-/// The record the values hold next, walked as its walk; its props, where it is a snapshot, as
-/// kept has them. A whole number past an int's range, where the snapshot keeps an int, breaks it.
+/// A snapshot's props as `kept` has them.
 fn record(values: &mut Values, walk: &[Field], mut kept: Option<&mut Kept>) -> Snapshot {
     let mut record = Snapshot::with_capacity(walk.len());
     for field in walk {
@@ -984,8 +933,7 @@ fn record(values: &mut Values, walk: &[Field], mut kept: Option<&mut Kept>) -> S
     record
 }
 
-/// A whole number the values hold next: a long where wide, else an int, one past its range
-/// breaking the packet.
+/// Not wide, one past an int's range breaks the packet.
 fn whole(values: &mut Values, wide: bool) -> SnapValue {
     let value = values.take();
     if wide {
@@ -1001,8 +949,7 @@ fn whole(values: &mut Values, wide: bool) -> SnapValue {
     }
 }
 
-/// The railings' hits the values hold next: the hits kept last took while their numbers come
-/// as they came then, else walked and kept for the next.
+/// The kept hits while their numbers come as before; walked again when not.
 fn take_amounts(values: &mut Values, field: &Field, kept: &mut Kept) -> Vec<f64> {
     let count = count(values);
     let numbers = values.take_run(count);
@@ -1021,8 +968,7 @@ fn take_amounts(values: &mut Values, field: &Field, kept: &mut Kept) -> Vec<f64>
     kept.amounts.clone()
 }
 
-/// The props the values hold next: each whose numbers come as kept last took them the entry
-/// made of them then, every other walked and kept for the next.
+/// A prop whose numbers come as before is the entry kept; only the others are walked.
 fn take_kept(values: &mut Values, walk: &[Field], kept: &mut Kept) -> Vec<Arc<Snapshot>> {
     let count = count(values);
     let width = width(walk);
@@ -1128,7 +1074,7 @@ fn take_field(values: &mut Values, field: &Field) -> SnapValue {
     SnapValue::Double(SnapshotField::from_quanta(kind, &quanta))
 }
 
-/// A list's length; a negative or an absurd one breaks the packet.
+/// A negative or an absurd length breaks the packet.
 fn count(values: &mut Values) -> usize {
     let count = values.take();
     if !(0..=0xFFFF).contains(&count) {

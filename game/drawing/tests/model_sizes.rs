@@ -1,6 +1,4 @@
-//! The sizes the drawing keeps of its models "as made", held to the models themselves: each
-//! part's bounds read out of assets/models/*.glb, in the part's own space (glTF: x across, y up,
-//! z out of its wall), against the constant that states them. Placement rules are not sizes.
+//! The drawing's model sizes held to assets/models/*.glb, each part in its own glTF space.
 
 use drawing::{
     cabin_fittings as cabin, corridor_fittings as corridor, deck_fittings as deck,
@@ -13,36 +11,27 @@ use drawing::{
 use glam::{Mat4, Vec3};
 use std::collections::HashMap;
 
-/// A part's bounds in its own space.
 #[derive(Clone, Copy)]
 struct Bounds {
     lo: Vec3,
     hi: Vec3,
 }
 
-/// What of a part's bounds a constant states.
+/// glTF: x across, y up, z out of its wall.
 #[derive(Clone, Copy, Debug)]
 enum Measure {
-    /// Along its X, end to end.
     Long,
-    /// Along its z, out of its wall or across a deck part's footprint.
     Deep,
-    /// Its top over its pivot, its foot over it, and how far under it it hangs.
     Top,
     Foot,
     Drop,
-    /// Its top over its foot.
     Tall,
-    /// Its reach either side of its pivot along X, to its left, to its right.
     Half,
     Left,
     Right,
-    /// Its reach either side of its pivot along z, and how far out of its wall.
     Side,
     Out,
-    /// Its reach round its pivot in plan.
     Radius,
-    /// Its z's far end, and its near end's distance behind its pivot.
     Back,
 }
 
@@ -67,12 +56,10 @@ impl Measure {
     }
 }
 
-/// How a constant answers to its model's measure, within its row's tolerance.
 #[derive(Clone, Copy, Debug)]
 enum Fit {
-    /// The same.
     Equal,
-    /// A clearance: never short of the model by more than DEFAULT, over it by at most the tolerance.
+    /// A clearance: short of the model by DEFAULT at most, over it by the tolerance at most.
     Covers,
     /// A box the part is made to: the model never past it by more than the tolerance.
     Inside,
@@ -110,7 +97,7 @@ macro_rules! row {
     };
 }
 
-/// A part's box, long (its X), deep (its glTF z) and high (its top): all three as one fit.
+/// Long, deep and high, all three as one fit.
 macro_rules! boxed {
     ($rows:ident, $value:expr, $file:literal, $part:literal, $fit:ident) => {
         boxed!($rows, $value, $file, $part, $fit, DEFAULT)
@@ -625,8 +612,7 @@ fn rows() -> Vec<Row> {
         Equal
     );
 
-    // tools/models/gear.py: each part is made to its blocker's box, a round one's radius
-    // either way; the blocker is scaled to, so the part never stands past it.
+    // tools/models/gear.py: each part made to its blocker's box, which it is scaled to.
     for &(name, part, made) in &gear::NAMED {
         let round = [
             gear::CAPSTAN_BED,
@@ -664,7 +650,6 @@ fn rows() -> Vec<Row> {
     rows
 }
 
-/// A gear part's name, as the 'static the rows keep.
 fn gear_part(part: &str) -> &'static str {
     [
         gear::CAPSTAN_BED,
@@ -687,7 +672,6 @@ fn gear_part(part: &str) -> &'static str {
     .expect("a gear part")
 }
 
-/// Every point under a node, by the transform down to it.
 fn gather(node: &gltf::Node, to: Mat4, buffers: &[gltf::buffer::Data], into: &mut Option<Bounds>) {
     let to = to * Mat4::from_cols_array_2d(&node.transform().matrix());
     take(node, to, buffers, into);
@@ -696,7 +680,6 @@ fn gather(node: &gltf::Node, to: Mat4, buffers: &[gltf::buffer::Data], into: &mu
     }
 }
 
-/// A node's own mesh's points, by a transform.
 fn take(node: &gltf::Node, to: Mat4, buffers: &[gltf::buffer::Data], into: &mut Option<Bounds>) {
     let Some(mesh) = node.mesh() else { return };
     for primitive in mesh.primitives() {
@@ -710,8 +693,7 @@ fn take(node: &gltf::Node, to: Mat4, buffers: &[gltf::buffer::Data], into: &mut 
     }
 }
 
-/// Each part's bounds in a model file, by name: a part is a node at its scene's root, read
-/// in its own space (its own transform, which places it in the file, left out).
+/// A part is a root node, read without its own transform, which only places it in the file.
 fn parts(file: &str) -> HashMap<String, Bounds> {
     let path = format!(
         "{}/../../assets/models/{file}.glb",

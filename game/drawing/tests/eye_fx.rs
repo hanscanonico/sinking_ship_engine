@@ -1,5 +1,4 @@
-//! What the eye sees of the water (C4): Unity's LensDropsTests and EyeWaterTests (the EyeFill
-//! ones are C3's), with SwimVeil's steps. The wreckage on the sea is `flotsam.rs`'s.
+//! Unity's LensDropsTests and EyeWaterTests (C4), with SwimVeil's steps.
 
 use drawing::eye_water::{self, EyeWater};
 use drawing::lens_drops::{self, LensDrops};

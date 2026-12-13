@@ -1,22 +1,18 @@
-//! Every ship drawn with a ship's lines: a counter where her stern stands square, a sweeping
-//! stem and bulwarked waist under sail, all inside her data's shell but that bulwark.
+//! Her lines stay inside her data's shell, but for a sailing ship's waist bulwark.
 
 use crate::common;
 
 use drawing::hull_shape::{self, HullShape};
 use sim::ship_layout::ShipLayout;
 
-/// How far a station put in between two of hers may stand past the breadth read off her two
-/// lines at its height: her loft between rings is drawn along their lengths, not height by
-/// height.
+/// Her loft between rings is drawn along their lengths, not height by height.
 const LOFT: f64 = 0.15;
 
 fn plain(layout: &ShipLayout) -> HullShape {
     HullShape::new(layout.structure.as_ref().unwrap(), false, true, None)
 }
 
-/// Her stations run aft to forward, each at or forward of the last, in every ship, drawn
-/// plain or with her lines: what lets her shell find the two about a point by halves.
+/// What lets her shell find the two stations about a point by halves.
 #[test]
 fn her_stations_run_aft_to_forward() {
     for name in [
@@ -88,16 +84,13 @@ fn her_stern_stands_over_the_sea_inside_her_data() {
     }
 }
 
-/// Nothing of her drawn shell stands outside her data's, under her data's sheer; her decks
-/// and rails stand within it.
 fn inside(layout: &ShipLayout, plain: &HullShape, lines: &HullShape) {
     let structure = layout.structure.as_ref().unwrap();
     let aft = lines.stations[0];
     let fore = lines.stations[lines.stations.len() - 1];
     let mut x = aft + 0.05;
     while x < fore {
-        // Under the lower of her data's two sheers about x: over it, at a step, her waist's
-        // bulwark stands.
+        // Over the lower of her data's two sheers about x, at a step, her waist's bulwark stands.
         let next = plain.stations.iter().position(|&s| s >= x).unwrap();
         let sheer = top(plain, next - 1).min(top(plain, next));
         let mut y = structure.keel_y;
@@ -105,9 +98,7 @@ fn inside(layout: &ShipLayout, plain: &HullShape, lines: &HullShape) {
             for way in [-1, 1] {
                 let drawn = lines.breadth(x, y, way);
                 let data = plain.breadth(x, y, way).max(envelope(plain, next, y, way));
-                // Where her data's side stops at a step in her sheer, the waist's bulwark
-                // stands over it. In a bay her stem closes, her drawn station fore of x cut
-                // away at y, the shell runs in onto the stem.
+                // In a bay her stem closes, the shell runs in onto the stem.
                 let drawn_next = lines.stations.iter().position(|&s| s >= x).unwrap();
                 let side = if way > 0 { 0 } else { 1 };
                 let closed = HullShape::at(&lines.lines[side][drawn_next], y, way as f64);
@@ -129,7 +120,6 @@ fn inside(layout: &ShipLayout, plain: &HullShape, lines: &HullShape) {
         x += 0.25;
     }
 
-    // Her decks and rails stand within it.
     for platform in &layout.platforms {
         let area = platform.area;
         for x in [area.position.x + 0.01, area.end().x - 0.01] {
@@ -138,8 +128,7 @@ fn inside(layout: &ShipLayout, plain: &HullShape, lines: &HullShape) {
                 let reach = lines.breadth(x, platform.height - 0.05, way);
                 let data = plain.breadth(x, platform.height - 0.05, way);
                 if !data.is_nan() {
-                    // A deck her data stands past its own shell is brought in by the drawing,
-                    // as it ever was.
+                    // A deck her data stands past its own shell is brought in by the drawing.
                     assert!(
                         reach >= z.abs().min(data) - 1e-6,
                         "{} past her drawn shell at x {x}",
@@ -151,8 +140,7 @@ fn inside(layout: &ShipLayout, plain: &HullShape, lines: &HullShape) {
     }
 }
 
-/// The further out of her data's two sections about x at a height: her ends are faired
-/// between them, never past it (HullShape.Fair).
+/// Her ends are faired between her data's two sections, never past them (HullShape.Fair).
 fn envelope(shape: &HullShape, next: usize, y: f64, way: i32) -> f64 {
     let side = if way > 0 { 0 } else { 1 };
     let aft = HullShape::at(&shape.lines[side][next - 1], y, way as f64);
@@ -165,9 +153,7 @@ fn top(shape: &HullShape, station: usize) -> f64 {
     line[line.len() - 1].y
 }
 
-/// The Titanic's counter closes round in plan onto her sternpost (ADR 0041), her breadth from
-/// nothing at her end out to her data's last section's, steepest at her end; a stern her data
-/// keeps square (the freighter's) is left square.
+/// ADR 0041; a stern her data keeps square (the freighter's) is left square.
 #[test]
 fn the_titanics_counter_closes_round_in_plan() {
     let widest = |shape: &HullShape, station: usize| {

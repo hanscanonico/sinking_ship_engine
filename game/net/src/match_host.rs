@@ -1,6 +1,4 @@
-//! The authority (D11; the Unity port's `MatchHost`): it steps a `MatchRunner` as the offline
-//! game does, each client's seat a `SeatBuffer` fed from the wire, and sends each client the
-//! snapshot every `snapshot_interval` ticks, repeating recent events, the last one every step.
+//! The authority (D11; the Unity port's `MatchHost`), stepping a `MatchRunner` as offline.
 
 use crate::net_rules::NetRules;
 use crate::seat_buffer::SeatBuffer;
@@ -18,17 +16,16 @@ pub struct MatchHost {
     wire: Box<dyn Transport + Send>,
     rules: NetRules,
     codec: WireCodec,
-    /// The peers admitted, in the order they were: the order snapshots go out in.
+    /// In the order admitted: the order snapshots go out in.
     peers: Vec<i32>,
-    /// Peer id → its seat's buffer, `None` for one that watches.
+    /// `None` for a peer that watches.
     clients: IndexMap<i32, Option<Arc<Mutex<SeatBuffer>>>>,
     /// The events of the ticks the next snapshot repeats.
     recent: Vec<SimEvent>,
 }
 
 impl MatchHost {
-    /// Serves a runner's match on a wire, speaking a codec — one for its `match_hash`, a tool's
-    /// own — or, with none, the match's.
+    /// With no codec, the match's own (a tool may pass one for its `match_hash`).
     pub fn new(
         match_runner: MatchRunner,
         wire: Box<dyn Transport + Send>,
@@ -49,8 +46,7 @@ impl MatchHost {
         }
     }
 
-    /// Seats the client at a peer on a buffer — the one the runner asks for that seat's frames
-    /// (`SharedSource`, `ClientSeat`) — or, with none, lets it watch.
+    /// `buffer` is the one the runner reads that seat's frames from; none to watch.
     pub fn admit(&mut self, peer: i32, buffer: Option<Arc<Mutex<SeatBuffer>>>) {
         if !self.clients.contains_key(&peer) {
             self.peers.push(peer);
@@ -59,8 +55,7 @@ impl MatchHost {
         self.clients.insert(peer, buffer);
     }
 
-    /// Stops serving a peer, gone: nothing more of its is read, nor sent to it. Its seat's
-    /// source plays on — a `ClientSeat` hands it to a bot (SH12).
+    /// Its seat's source plays on: a `ClientSeat` hands it to a bot (SH12).
     pub fn release(&mut self, peer: i32) {
         if self.clients.shift_remove(&peer).is_some() {
             self.peers.retain(|each| *each != peer);
@@ -75,8 +70,7 @@ impl MatchHost {
         self.runner.tick()
     }
 
-    /// Takes in what the clients sent, steps the match one tick and sends the snapshot when it
-    /// is due; returns the tick's events.
+    /// Snapshots go every `snapshot_interval` ticks and on the last step, repeating recent events.
     pub fn step(&mut self) -> Vec<SimEvent> {
         for packet in self.wire.receive() {
             if let Some(Some(buffer)) = self.clients.get(&packet.peer) {

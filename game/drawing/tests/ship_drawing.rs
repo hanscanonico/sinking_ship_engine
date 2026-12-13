@@ -1,5 +1,4 @@
-//! The meshes a ship is drawn with (ShipDrawing), held to her data: nothing of her is drawn
-//! outside the box her layout and sections span, and her axes are the sim's on the way.
+//! The meshes a ship is drawn with (ShipDrawing), held to her data.
 
 use crate::common;
 
@@ -20,7 +19,6 @@ use sim::vec3::Vec3 as SimVec3;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-/// Her body drawn whole into a builder, and the indoor builder it sorted into.
 fn drawn(layout: &Arc<ShipLayout>) -> (MeshBuilder, MeshBuilder) {
     let mut open = MeshBuilder::new(PAINTS);
     ship_drawing::body(layout, &mut open, BodyScope::NO_KIT, None, None, None, None);
@@ -31,7 +29,7 @@ fn drawn(layout: &Arc<ShipLayout>) -> (MeshBuilder, MeshBuilder) {
     (open, indoor)
 }
 
-/// A mesh's triangles, three corners and the normal of the first, each paint's in turn.
+/// Three corners and the normal of the first, each paint's in turn.
 fn triangles(builder: &MeshBuilder) -> Vec<([Vec3; 3], Vec3, usize)> {
     let (vertices, paints) = builder.to_mesh();
     let mut all = Vec::new();
@@ -48,8 +46,7 @@ fn triangles(builder: &MeshBuilder) -> Vec<([Vec3; 3], Vec3, usize)> {
     all
 }
 
-/// A mesh's flat faces looking straight up or down, as triangles of three corners and their
-/// way (1 up, -1 down), filed by every metre square of her plan they cross.
+/// Flat triangles and their way (1 up, -1 down), by every metre square of her plan they cross.
 type Flats = HashMap<(i32, i32), Vec<([Vec3; 3], f32)>>;
 
 fn flats(builder: &MeshBuilder) -> Flats {
@@ -74,7 +71,6 @@ fn side(p: Vec2, a: Vec2, b: Vec2) -> f32 {
     ((p.x - b.x) * (a.y - b.y)) - ((a.x - b.x) * (p.y - b.y))
 }
 
-/// Whether a triangle's plan holds a point of her plan.
 fn holds(corners: &[Vec3; 3], over: Vec3) -> bool {
     let plan = |v: Vec3| Vec2::new(v.x, v.z);
     let p = plan(over);
@@ -86,8 +82,6 @@ fn holds(corners: &[Vec3; 3], over: Vec3) -> bool {
     !(negative && positive)
 }
 
-/// The heights of flat faces (flats) looking up (way 1) or down (-1) over a point, within a
-/// reach of its height.
 fn facing(flats: &Flats, over: Vec3, way: f32, reach: f32) -> Vec<f32> {
     let Some(filed) = flats.get(&(over.x.floor() as i32, over.z.floor() as i32)) else {
         return Vec::new();
@@ -100,7 +94,6 @@ fn facing(flats: &Flats, over: Vec3, way: f32, reach: f32) -> Vec<f32> {
         .collect()
 }
 
-/// Whether a mesh has a face looking up over a point at its height, as a roof's top.
 fn topped(builder: &MeshBuilder, over: Vec3) -> bool {
     triangles(builder).iter().any(|(corners, normal, _)| {
         normal.y >= 0.99
@@ -110,7 +103,7 @@ fn topped(builder: &MeshBuilder, over: Vec3) -> bool {
     })
 }
 
-/// The walls a rim stands on (ShipDrawing::rim): boxes rising from under it into it.
+/// Boxes rising from under a rim into it (ShipDrawing::rim).
 fn walls_under<'a>(layout: &'a ShipLayout, rim: &ShipBlocker) -> Vec<&'a ShipBlocker> {
     layout
         .blockers
@@ -125,9 +118,7 @@ fn walls_under<'a>(layout: &'a ShipLayout, rim: &ShipBlocker) -> Vec<&'a ShipBlo
         .collect()
 }
 
-/// The wall over a doorway, a box hanging from a deck with its foot a doorway's height over the
-/// deck under it, is a wall (the house's white, lined as its room), never her dark steel of gear
-/// on a deck, while a hatch on a deck still is.
+/// A box hanging from a deck with its foot a doorway's height over the deck under it.
 #[test]
 fn the_wall_over_a_door_is_a_wall_not_gear() {
     for ship in ["steamer", "ferry", "titanic"] {
@@ -174,9 +165,7 @@ fn the_wall_over_a_door_is_a_wall_not_gear() {
     }
 }
 
-/// The rim over the Titanic's deckhouse forward of her second funnel (a 0.2 m slab at 10.8 m on
-/// walls up to 11 m, flush with their faces) stands proud of them, so it doesn't fight them for
-/// their plane; a hatch on a deck and a wall are no rims.
+/// Flush with their faces, it would fight them for their plane.
 #[test]
 fn a_roofs_rim_stands_proud_of_the_walls_under_it() {
     let titanic = common::ship("titanic");
@@ -220,8 +209,7 @@ fn a_roofs_rim_stands_proud_of_the_walls_under_it() {
     assert!(gear > 10);
 }
 
-/// A roof's rim stands over the tops of the walls under it, which rise to its own: in one
-/// plane, their white fought its steel in ragged patches over a deckhouse's roof.
+/// In one plane, their white fought its steel in ragged patches over a deckhouse's roof.
 #[test]
 fn a_roofs_rim_stands_over_the_tops_of_its_walls() {
     for ship in ["trawler", "tug", "barque", "ferry"] {
@@ -263,9 +251,7 @@ fn a_roofs_rim_stands_over_the_tops_of_its_walls() {
     }
 }
 
-/// A doorway's head within a deckhouse's roof, rising to its top: both are rims, and over every
-/// head one face looks up within a hand of its top, the roof's, so the two don't fight in one
-/// plane (the barque's charthouse door).
+/// Both are rims and would fight in one plane (the barque's charthouse door).
 #[test]
 fn a_doorways_head_under_a_roof_leaves_its_top_to_the_roof() {
     for ship in ["barque", "trawler", "tug"] {
@@ -299,9 +285,7 @@ fn a_doorways_head_under_a_roof_leaves_its_top_to_the_roof() {
     }
 }
 
-/// The lip a roof's rim overhangs its walls by is drawn as what it looks down into: the
-/// Titanic's aft deckhouse's, a tenth of a metre past its aft wall, in the open air, not a black
-/// stripe on the indoor layer. Her rims alone are drawn.
+/// Not a black stripe on the indoor layer.
 #[test]
 fn a_roofs_lip_looks_down_into_the_open_air() {
     let layout = common::ship("titanic");
@@ -388,7 +372,6 @@ fn a_roofs_lip_looks_down_into_the_open_air() {
     );
 }
 
-/// The box her drawn corners stand in.
 fn bounds(builder: &MeshBuilder) -> (Vec3, Vec3) {
     let (vertices, _) = builder.to_mesh();
     vertices.iter().fold(
@@ -445,9 +428,7 @@ fn the_steamer_is_drawn_within_her_data() {
     assert!(!indoor.is_empty(), "the faces that look into her cells");
 }
 
-/// A roof that is a blocker with no deck on it (the freighter's officers' cabins') is drawn its
-/// whole thickness, its top out of doors: not a 4 cm sliver leaking the sun's shadow onto the
-/// walls under it, nor black from above on the indoor layer.
+/// Not a 4 cm sliver leaking the sun's shadow, nor black from above on the indoor layer.
 #[test]
 fn a_roof_with_no_deck_on_it_is_whole_and_its_top_out_of_doors() {
     let layout = common::ship("freighter");
@@ -473,9 +454,7 @@ fn a_roof_with_no_deck_on_it_is_whole_and_its_top_out_of_doors() {
     );
 }
 
-/// Unity's `StarboardIsUnitysRightOfAnEyeLookingAtHerBow`, in the sim's axes: a list to
-/// starboard — the sim turns her about her bow's axis — takes her starboard side down in the
-/// drawing too, and a look yaw of a quarter turn looks there.
+/// Unity's `StarboardIsUnitysRightOfAnEyeLookingAtHerBow`, in the sim's axes.
 #[test]
 fn starboard_is_the_sims_and_a_turn_turns_the_same_way() {
     let starboard = axes::point(SimVec3::new(0.0, 0.0, 1.0));
@@ -508,8 +487,7 @@ fn every_corner_has_its_place_on_its_paint_in_metres() {
         }
     }
 
-    // A deck's planks run fore and aft: on a face that looks up, a metre along her is a metre
-    // along its paint, and a metre across her a metre across it.
+    // A deck's planks run fore and aft: a metre along her is a metre along its paint.
     let (vertices, paints) = open.to_mesh();
     let mut planked = 0;
     for &corner in &paints[ShipPaint::Deck.index()] {
@@ -559,9 +537,7 @@ fn her_ends_close_on_her_centreline_up_to_her_sheer() {
         }
     }
 
-    // Her counter and her bow stand as high as the whole section inboard of them: a poop and a
-    // forecastle over them, not a pod past a cut-off hull. A fifth of the way round her
-    // counter's quarter circle in plan (HullShape::ROUND_STEPS).
+    // A poop and a forecastle over them, not a pod past a cut-off hull (HullShape::ROUND_STEPS).
     let counter = &shape.lines[0][2];
     let bow = &shape.lines[0][last - 1];
     assert!((counter[counter.len() - 1].y - 1.2).abs() < 1e-6);
@@ -605,9 +581,7 @@ fn a_piece_is_open_where_her_hull_parted() {
     assert!(bow[bow.len() - 1].x.abs() < 1e-9);
 }
 
-/// The stepped boxes beside a stair that hold a body on it are its flight's side rails
-/// (StairFittings::is_side_rail), not drawn where her stairs' models are — they had stood as a
-/// saw of black and white steps over every deck stair — and no wall of hers is one.
+/// Drawn, they stood as a saw of black and white steps over every deck stair.
 #[test]
 fn a_flights_stepped_side_rails_are_not_drawn_with_her_stairs() {
     let layout = common::ship("steamer");
@@ -643,8 +617,7 @@ fn a_flights_stepped_side_rails_are_not_drawn_with_her_stairs() {
     assert_eq!(stepped, 24, "six steps a side of two flights");
 }
 
-/// A funnel that rises out of a roof stands, under it, in a room: that much of it is drawn
-/// with the room (lit by its lamps, not by the sun) and the rest out of doors.
+/// Lit by the room's lamps under the roof, by the sun over it.
 #[test]
 fn a_funnel_under_a_roof_is_drawn_with_its_room() {
     let funnel = ShipPaint::Funnel.index();

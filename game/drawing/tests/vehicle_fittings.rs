@@ -1,5 +1,4 @@
-//! A ferry's vehicle deck (VehicleFittings), held to her data (Unity's HoldsTests'
-//! TheFerrysCarDeckIsLanedAndPostedClearOfItsStairs).
+//! A ferry's vehicle deck (VehicleFittings), held to her data (Unity's HoldsTests).
 
 use crate::common;
 

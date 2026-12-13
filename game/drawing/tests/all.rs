@@ -1,5 +1,4 @@
-//! Every test file of this folder as one binary (ADR 0071): one build and one link for all of
-//! them instead of one each. A file left out of the list below never runs: the last test says so.
+//! Every test file of this folder as one binary, one build and one link (ADR 0071).
 
 mod common;
 mod sinking_common;
@@ -111,8 +110,6 @@ mod wall_dresser;
 #[path = "wetness.rs"]
 mod wetness;
 
-/// Every `.rs` file of this folder is listed above, and every folder with a `main.rs` is a test
-/// target of Cargo.toml's own: a test file is never left out of the run.
 #[test]
 fn every_test_file_is_in_a_test_binary() {
     let tests = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");

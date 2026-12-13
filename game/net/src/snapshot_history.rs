@@ -1,6 +1,4 @@
-//! The snapshots a client holds from its host (the Unity port's `SnapshotHistory`), oldest
-//! first, kept for a second behind the newest — each with every seat, by id: one that lists
-//! only some keeps the others as the one before had them. Between two, a tick is interpolated.
+//! The snapshots a client holds from its host (the Unity port's `SnapshotHistory`).
 
 use crate::snapshot_entries::SnapshotEntries;
 use sim::sim_math::SimMath;
@@ -16,7 +14,7 @@ impl SnapshotHistory {
     /// How far behind the newest a snapshot is kept.
     pub const KEPT_TICKS: i32 = Ticks::RATE;
 
-    /// A history that starts at a snapshot with every seat.
+    /// `first` must hold every seat.
     pub fn new(first: Arc<Snapshot>) -> SnapshotHistory {
         SnapshotHistory {
             snapshots: vec![first],
@@ -27,8 +25,7 @@ impl SnapshotHistory {
         self.snapshots.last().expect("a history holds a snapshot")
     }
 
-    /// Takes a snapshot in where its tick falls; true when it is the newest yet. One already
-    /// held, or older than any kept, is ignored.
+    /// True when it is the newest yet; one already held, or older than any kept, is ignored.
     pub fn add(&mut self, snapshot: &Arc<Snapshot>) -> bool {
         let tick = tick_of(snapshot);
         let mut index = self.snapshots.len();
@@ -54,9 +51,7 @@ impl SnapshotHistory {
         newer
     }
 
-    /// The match at a tick as the host had it: that tick's snapshot, or the bodies and crates
-    /// part of the way between the two either side, held at the oldest or newest outside them.
-    /// A copy whose top level and seat list may be changed.
+    /// Interpolated between the two either side, held at the oldest or newest outside them.
     pub fn at(&self, tick: i32) -> Snapshot {
         let mut before = &self.snapshots[0];
         let mut after = before;
@@ -94,7 +89,7 @@ impl SnapshotHistory {
         view
     }
 
-    /// A snapshot with every seat an earlier one has that it leaves out, in seat order.
+    /// A snapshot that lists only some seats keeps the others as the one before had them.
     fn whole(snapshot: &Snapshot, earlier: &Snapshot) -> Snapshot {
         let mut seats = records(earlier, "seats").to_vec();
         for entry in records(snapshot, "seats").iter() {
@@ -109,9 +104,7 @@ impl SnapshotHistory {
         whole
     }
 
-    /// Each entry of then — seats or crates, in now's order — alpha of the way to now's: where it
-    /// is, how fast and where it faces; the rest as then has it. Where shared, one the two hold
-    /// alike is then's own: a crate is read, never edited.
+    /// Where `shared`, an entry the two hold alike is then's own: a crate is read, never edited.
     fn between(
         then: &[Arc<Snapshot>],
         now: &[Arc<Snapshot>],

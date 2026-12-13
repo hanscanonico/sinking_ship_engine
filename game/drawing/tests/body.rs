@@ -6,9 +6,7 @@ use drawing::bodywork;
 use drawing::ship_drawing;
 use std::time::Instant;
 
-/// The Titanic's whole body, shared out in runs on the machine's threads, finishes with faces
-/// both out of doors and in: printed with how long it took (run it with `--release
-/// --nocapture`).
+/// Prints how long it took: run it with `--release --nocapture`.
 #[test]
 fn the_titanics_whole_body_is_drawn_inside_and_out() {
     let layout = common::ship("titanic");

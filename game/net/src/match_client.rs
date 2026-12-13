@@ -1,6 +1,4 @@
-//! A player's end of the match (D11; the Unity port's `MatchClient`): `sample` sends this seat's
-//! frames ahead of the host, within the lead band; `step` takes in the host's snapshots, predicts
-//! this seat over its own frames since the newest and draws the others `interp_delay` behind.
+//! A player's end of the match (D11; the Unity port's `MatchClient`).
 
 use crate::contact_watch::ContactWatch;
 use crate::net_rules::NetRules;
@@ -24,8 +22,6 @@ use sim::vec3::Vec3;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-/// How the last `step` met the newest snapshot: none had come, the prediction agreed with it and
-/// stood, or it was reset to it and re-run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reconciled {
     NothingNew,
@@ -33,8 +29,6 @@ pub enum Reconciled {
     Rewound,
 }
 
-/// One tick of the prediction as noted: this seat's record, the crates', the railings' and the
-/// bonuses aboard.
 struct Noted {
     seat: Snapshot,
     props: Vec<Arc<Snapshot>>,
@@ -42,21 +36,17 @@ struct Noted {
     bonuses: SnapValue,
 }
 
-/// Over an instant wire the lead and the delay are none: the view is the host's snapshot of the
-/// same beat, nothing re-run. A reset is skipped where nothing could change (R7, `trusted`). The
-/// view is a snapshot (D5); the verdict and the events are the host's, as the view reaches them.
+/// Over an instant wire, no lead nor delay: the view is the host's snapshot of the same beat.
 pub struct MatchClient {
     pub config: Arc<MatchConfig>,
-    /// The prediction: the newest snapshot re-run over this seat's frames since — that snapshot
-    /// itself, when only watching. Ask it what the data and the ship are, never what a seat does.
+    /// Ask it what the data and the ship are, never what a seat does.
     pub sim: MatchSim,
-    /// The seat this client plays, or -1 to only watch.
+    /// -1 to only watch.
     pub seat: i32,
-    /// How far the last reset moved this seat's predicted body: what the scene draws away over
-    /// `correction_time` (D12).
+    /// What the scene draws away over `correction_time` (D12).
     pub correction: Vec3,
     pub how_reconciled: Reconciled,
-    /// The ticks the last `step` re-ran after a reset (R7).
+    /// R7.
     pub resim_ticks: i32,
     rules: NetRules,
     wire: Box<dyn Transport + Send>,
@@ -65,37 +55,32 @@ pub struct MatchClient {
     watch: ContactWatch,
     source: Option<Box<dyn InputSource>>,
     history: SnapshotHistory,
-    /// The lead band and the interpolation delay, in ticks: the rules', or none over an instant wire.
+    /// Ticks; none over an instant wire.
     lead_ticks: i32,
     slack_ticks: i32,
     interp_ticks: i32,
     /// The next tick a frame is sampled for: the prediction is stepped up to it.
     sampled: i32,
-    /// This seat's frames by tick, from the oldest a reset or a packet needs.
+    /// From the oldest a reset or a packet needs.
     frames: IndexMap<i32, InputFrame>,
     last_frame: Option<InputFrame>,
-    /// The prediction by tick, from the newest snapshot's on: what a trusted prediction could get
-    /// wrong unseen (the other seats are `ContactWatch`'s; the rest cannot part).
+    /// What a trusted prediction could get wrong unseen (other seats are `ContactWatch`'s).
     predicted: IndexMap<i32, Noted>,
-    /// The tick of the snapshot the prediction was last reset to.
     reset_from: i32,
     ack: i32,
     /// Ticks to sample beyond this beat's one (positive), or beats to hold (negative).
     shift: i32,
     /// The first tick sent at the lead the last shift set: a report of an older frame predates it.
     settle_from: i32,
-    /// The tick the other seats are drawn at.
     view_tick: i32,
-    /// The highest tick the events of are known; those of later ticks wait for a snapshot.
+    /// Events of later ticks wait for a snapshot.
     events_through: i32,
     pending: VecDeque<Arc<Snapshot>>,
     view: Arc<Snapshot>,
 }
 
 impl MatchClient {
-    /// A client of a config whose host is a peer on a wire, playing a seat with a source's frames
-    /// — or watching when it is -1 — from the match's first tick, or a snapshot a tool jumped it
-    /// to (`MatchJump`). It speaks a codec, a tool's own, or with none the match's.
+    /// `from`: a snapshot a tool jumped it to (`MatchJump`); `codec`: a tool's, or the match's.
     #[expect(
         clippy::too_many_arguments,
         reason = "the C# constructor's arguments, in its order"
@@ -158,17 +143,15 @@ impl MatchClient {
         client
     }
 
-    /// The match as this player sees it now: a snapshot, its tick the prediction's.
+    /// Its tick the prediction's.
     pub fn view(&self) -> &Arc<Snapshot> {
         &self.view
     }
 
-    /// Whether the view has reached the host's verdict.
     pub fn is_over(&self) -> bool {
         phase_of(&self.view) == MatchPhase::Ended as i32
     }
 
-    /// The newest tick the host has stepped to that this client knows of.
     pub fn host_tick(&self) -> i32 {
         field(self.history.newest(), "tick").as_i32()
     }
@@ -212,8 +195,7 @@ impl MatchClient {
         }
     }
 
-    /// The second half of a beat: what the host sent taken in, the prediction brought up to the
-    /// ticks sampled, the view a tick on. Returns the events the view reached.
+    /// The second half of a beat; returns the events the view reached.
     pub fn step(&mut self) -> Vec<SimEvent> {
         self.correction = Vec3::ZERO;
         self.resim_ticks = 0;
@@ -262,7 +244,7 @@ impl MatchClient {
         events
     }
 
-    /// Takes in every snapshot that came; true when one is newer than any before.
+    /// True when one is newer than any before.
     fn receive(&mut self) -> bool {
         let mut newer = false;
         for packet in self.wire.receive() {
@@ -295,8 +277,7 @@ impl MatchClient {
         newer
     }
 
-    /// Shifts the sampling so a frame arrives mid-band, when the one just heard of arrived
-    /// early ticks ahead of need outside it.
+    /// Shifts the sampling so a frame arrives mid-band, when the one just heard of fell outside it.
     fn keep_lead(&mut self, early: i32) {
         let most = self.lead_ticks + self.slack_ticks;
         if early >= self.lead_ticks && early <= most {
@@ -307,9 +288,7 @@ impl MatchClient {
         self.settle_from = self.sampled + SimMath::max_i32(self.shift, 0);
     }
 
-    /// Meets the newest snapshot: trusts the prediction where nothing can have changed it, else
-    /// resets to the snapshot and re-runs this seat's frames from its tick on, which the host
-    /// had not stepped when it sent it. Frames before it are in it.
+    /// Trusts the prediction, or resets to the snapshot and re-runs this seat's frames from its tick.
     fn reconcile(&mut self, newest: &Arc<Snapshot>) {
         let from = field(newest, "tick").as_i32();
         let reached = self.sim.state.tick;
@@ -331,8 +310,7 @@ impl MatchClient {
             }
 
             self.resim_ticks = SimMath::max_i32(reached - from, 0);
-            // Behind a snapshot the frames sampled had not reached — after a stall — the seat
-            // leaps to it, and is drawn there smoothly too.
+            // After a stall, behind a snapshot the sampling had not reached, it is drawn smooth too.
             if reached >= from || self.sampled < from {
                 self.correction = self.own_pos() - was;
             }
@@ -346,9 +324,7 @@ impl MatchClient {
         self.frames.retain(|tick, _| *tick >= oldest);
     }
 
-    /// Whether the prediction can stand against the newest snapshot: it ran past the snapshot's
-    /// tick and has not ended, was reset under `trust_limit` before, had then what the snapshot
-    /// has, and nothing in either can have come near this seat since.
+    /// It agreed at the snapshot's tick, was reset under `trust_limit` ago, and nothing came near.
     fn trusted(&mut self, newest: &Arc<Snapshot>) -> bool {
         let from = field(newest, "tick").as_i32();
         let reached = self.sim.state.tick;
@@ -377,9 +353,7 @@ impl MatchClient {
         self.watch.clear(&now, self.seat, &here, reached - from)
     }
 
-    /// Whether the newest snapshot has this seat, the crates, the railings and the bonuses
-    /// aboard as predicted at its tick, within a quantum. A crate the prediction never moved
-    /// from the entry it was reset to, which came again, is that very entry: passed over unread.
+    /// A crate never moved since the reset is the very entry that came again: passed unread.
     fn agrees(&self, newest: &Snapshot, then: &Noted) -> bool {
         let seats = field(newest, "seats").as_records();
         if self.seat as usize >= seats.len()
@@ -412,7 +386,6 @@ impl MatchClient {
         })
     }
 
-    /// Steps the prediction over a tick with this seat's frame for it.
     fn step_prediction(&mut self, tick: i32) {
         let mut row: Vec<Option<InputFrame>> = vec![None; self.config.seats as usize];
         if let Some(frame) = self.frames.get(&tick) {
@@ -423,9 +396,7 @@ impl MatchClient {
         self.note_prediction(None);
     }
 
-    /// Notes the prediction at its tick; its crates the entries of the snapshot it was just reset
-    /// to, when it was: each is what that crate's `to_dict` hands out as it stands
-    /// (`MatchState::from_dict`), so they are not asked again one by one.
+    /// `restored` crates are what their `to_dict` would hand out (`MatchState::from_dict`).
     fn note_prediction(&mut self, restored: Option<&Arc<Vec<Arc<Snapshot>>>>) {
         if self.seat < 0 {
             return;
@@ -454,8 +425,7 @@ impl MatchClient {
         self.predicted.insert(state.tick, noted);
     }
 
-    /// The packet of this seat's newest frames — the last `input_redundancy` of them, none the
-    /// host has applied — oldest first.
+    /// The last `input_redundancy` frames, none the host has applied, oldest first.
     fn send(&mut self) {
         let first = SimMath::max_i32(self.ack + 1, self.sampled - self.rules.input_redundancy);
         let mut frames = Vec::new();
@@ -475,7 +445,7 @@ impl MatchClient {
         }
     }
 
-    /// This seat's last frame again, for a tick; standing still before any.
+    /// Standing still before any.
     fn repeat(&self, tick: i32) -> InputFrame {
         match self.last_frame {
             None => InputFrame::new(self.seat, tick, Vec2i::ZERO, 0, 0),
@@ -491,9 +461,7 @@ impl MatchClient {
         self.sim.state.seats[self.seat as usize].pos
     }
 
-    /// The view: the host's match at the view tick, its events those reached — and, until the
-    /// host's verdict is reached, this seat as predicted, at the prediction's tick and phase. A
-    /// predicted end is not the host's, so it shows as play going on.
+    /// Until the host's verdict, this seat as predicted; a predicted end shows as play going on.
     fn compose(&self, reached: Vec<Arc<Snapshot>>) -> Snapshot {
         let mut view = self.history.at(self.view_tick);
         view.insert("events".into(), SnapValue::Records(Arc::new(reached)));
@@ -520,8 +488,7 @@ fn phase_of(snapshot: &Snapshot) -> i32 {
     field(snapshot, "phase").as_i32()
 }
 
-/// Whether every number a snapshot holds for one of the sim's enums names one: C# casts a
-/// forged one and plays on, where the sim's `from_dict` would panic. A part from the C#.
+/// Every enum number names one: C# casts a forged one and plays on, where `from_dict` would panic.
 fn readable(snapshot: &Snapshot) -> bool {
     let int = |entry: &Snapshot, key: &str| match entry.get(key) {
         Some(SnapValue::Int(value)) => Some(*value),

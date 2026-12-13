@@ -1,41 +1,37 @@
-//! A woman's skirt hung from her hips as cloth hangs, not swung with them: after each pose its
-//! own bones (skirt_00 to skirt_07, tools/figures/dress.py) are swung so the hem hangs past her
-//! legs. `hang` gives each bone the world-space turn to put before its world rotation.
+//! A skirt hung from her hips as cloth hangs, its bones from tools/figures/dress.py.
 
 use glam::{Quat, Vec3};
 
-/// What a skirt's bones are named, by their place round her: skirt_00 at her front.
+/// skirt_00 at her front, round her to skirt_07.
 pub const PREFIX: &str = "skirt_";
 
-/// The bone at the end of each, at its hem: where its rest is read from.
+/// The bone at each one's hem, where its rest is read from.
 pub const HEM: &str = "_hem";
 
-/// How far past a leg its hem stands: the leg's own half-width and the cloth's ease, in metres.
+/// Metres past a leg: its half-width and the cloth's ease.
 pub const CLEAR: f32 = 0.07;
 
-/// How far the middle of its hem goes from under her hips after her legs, in metres.
+/// Metres the hem's middle goes from under her hips after her legs.
 pub(crate) const MOVE: f32 = 0.35;
 
-/// How much further out than at rest a leg can push its hem, in metres: a narrow skirt is no bell.
+/// Metres further out than at rest a leg can push its hem: a narrow skirt is no bell.
 pub const SPREAD: f32 = 0.25;
 
-/// How much wider its hem stands in the sea than on her feet, the cloth lifted off her legs.
+/// In the sea, the cloth lifted off her legs.
 pub(crate) const WIDER: f32 = 1.3;
 
-/// A skirt's pose as its bones stand at rest under her posed legs, world space.
+/// At rest under her posed legs, world space.
 pub struct Posed<'a> {
-    /// Where the first skirt bone stands: the middle of her hips the skirt turns about.
+    /// The first skirt bone: the middle of her hips the skirt turns about.
     pub origin: Vec3,
-    /// Where each bone's hem stands.
     pub hems: &'a [Vec3],
-    /// Her legs, the left's thigh, calf and foot, then the right's.
+    /// The left's thigh, calf and foot, then the right's.
     pub legs: [Vec3; 6],
     /// The first bone's world scale up it.
     pub scale: f32,
 }
 
-/// Each bone's turn, world space, that hangs its hem as cloth hangs: down the world on her feet,
-/// down her legs afloat.
+/// World-space turns to put before each bone's world rotation: down her legs afloat.
 pub fn hang(posed: &Posed, afloat: bool) -> Vec<Quat> {
     let legs = &posed.legs;
     let hips = (legs[0] + legs[3]) * 0.5;
@@ -47,7 +43,6 @@ pub fn hang(posed: &Posed, afloat: bool) -> Vec<Quat> {
         }
     }
 
-    // Its own axis as the hips hold it, and the turn that stands that axis down.
     let origin = posed.origin;
     let from: Vec<Vec3> = posed.hems.iter().map(|&hem| hem - origin).collect();
     let mut axis: Vec3 = from.iter().copied().sum();
@@ -81,7 +76,7 @@ pub fn hang(posed: &Posed, afloat: bool) -> Vec<Quat> {
         .collect()
 }
 
-/// Unity's Quaternion.FromToRotation: the least turn from one way to another, none for a zero.
+/// Unity's Quaternion.FromToRotation, none for a zero.
 fn turn(from: Vec3, to: Vec3) -> Quat {
     match (from.try_normalize(), to.try_normalize()) {
         (Some(from), Some(to)) => Quat::from_rotation_arc(from, to),
@@ -89,8 +84,7 @@ fn turn(from: Vec3, to: Vec3) -> Quat {
     }
 }
 
-/// Where a leg (its thigh, calf and foot from first) crosses the height of the hem down from the
-/// hips, else its point furthest down, as an offset across from the hips.
+/// Where the leg crosses the hem's height, else its lowest point: an offset across from the hips.
 fn at_hem(legs: &[Vec3; 6], first: usize, origin: Vec3, down: Vec3, length: f32) -> Vec3 {
     let mut found = None;
     let mut lowest = legs[first];
@@ -122,8 +116,6 @@ fn at_hem(legs: &[Vec3; 6], first: usize, origin: Vec3, down: Vec3, length: f32)
 mod tests {
     use super::*;
 
-    /// A skirt standing straight down from still hips, her legs straight under them, hangs as it
-    /// stands: no bone turned.
     #[test]
     fn a_skirt_at_rest_under_still_legs_is_not_turned() {
         let hems: Vec<Vec3> = (0..8)

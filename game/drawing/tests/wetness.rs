@@ -12,7 +12,6 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// The default match, seed 1701: the steamer, her sinking baked.
 fn sim() -> MatchSim {
     let rules = Arc::new(
         MatchRules::load(&common::data_root(), MatchRules::DEFAULT_PATH).expect("match rules"),
@@ -24,8 +23,7 @@ fn sim() -> MatchSim {
     MatchSim::create(&config)
 }
 
-/// How high her plating shows wet at a column of a side: the top of its highest wet patch, or
-/// her keel's foot.
+/// The top of the column's highest wet patch, or her keel's foot.
 fn wet_to(wetness: &HullWetness, side: &Side, column: usize) -> f64 {
     for row in (0..wetness.rows).rev() {
         if side.shown[(column * wetness.rows) + row] > 0 {

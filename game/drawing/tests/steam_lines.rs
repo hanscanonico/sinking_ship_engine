@@ -1,7 +1,3 @@
-//! Her main steam pipes held to her data: the Titanic's mains run from every boiler to her two
-//! engines, every pipe a head over the decks and stairs under it or flat on its bulkhead. Each
-//! part is taken as its line's axis at its length, MADE_RADIUS thick (FLARE at the flanges).
-
 use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings};
@@ -17,7 +13,7 @@ use sim::vec2::Vec2;
 const WALL_FITTING: f64 = 0.21;
 const TOLERANCE: f64 = 0.02;
 
-/// A part's plan, its bottom under its axis and its top over it, as its line has it.
+/// A part's plan, bottom and top: its line's axis, MADE_RADIUS thick (FLARE at the flanges).
 fn drawn(placed: &Placed) -> (Rect2, f64, f64) {
     let place = placed.place;
     let along = place.transform_vector3(GVec3::X) * 0.5;
@@ -125,9 +121,7 @@ fn every_pipe_hangs_under_the_deck_over_it() {
     for ship in ["steamer", "ferry", "tug", "titanic"] {
         let layout = common::load_ship(ship);
         let placed = steam::placements(&layout);
-        // A line up a boiler's bulkhead is drawn only where the deck over the bulkhead stands
-        // higher than the one over the engine's inlet (FromBulkhead): on none of the small
-        // ships, in Unity's as here; the Titanic's mains are.
+        // Unity's small ships have no line either (FromBulkhead): only the Titanic's must.
         if ship == "titanic" {
             assert!(!placed.is_empty(), "{ship} is piped");
         }
@@ -150,7 +144,6 @@ fn every_pipe_hangs_under_the_deck_over_it() {
     }
 }
 
-/// Her steam pipes set down as a family of hers, every one of them in a room of hers.
 #[test]
 fn her_steam_pipes_are_set_down_indoors() {
     let layout = common::ship("titanic");

@@ -1,6 +1,4 @@
-//! Online play (ADR 0118): the Unity port's `Runtime/Net` translated file for file, as the sim
-//! was (`docs/porting.md`, "Net"): a server runs the match and its bots and sends snapshots; a
-//! client predicts its own seat and draws the others a little behind, over a `Transport`.
+//! Online play (ADR 0118): the Unity port's `Runtime/Net` file for file (`docs/porting.md`).
 
 pub mod client_seat;
 pub mod contact_watch;
@@ -47,7 +45,7 @@ pub use snapshot_history::SnapshotHistory;
 pub use snapshot_packet::SnapshotPacket;
 pub use wire_codec::WireCodec;
 
-// The room layer: its rules and wire, the rooms, the server and a player's client.
+// The room layer.
 pub mod room;
 pub mod room_choices;
 pub mod room_client;

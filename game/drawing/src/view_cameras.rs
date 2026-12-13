@@ -1,6 +1,4 @@
-//! The views detached from a seat's eyes: the observer camera (QA only, --observer), the free
-//! camera (once the local seat is out, for a watcher, in a replay) and the ghost (`GhostWalk`)
-//! wherever the free camera may fly. The client hands in its keys (`Presses`, `Flight`).
+//! The views detached from a seat's eyes: the observer (QA only), the free camera, the ghost.
 
 use crate::free_camera::FreeCamera;
 use crate::ghost_walk::GhostWalk;
@@ -16,14 +14,13 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-/// Where the eyes are and the way they look, points in the world.
+/// Points in the world.
 #[derive(Clone, Copy, Debug)]
 pub struct Looking {
     pub head: Vec3,
     pub ahead: Vec3,
 }
 
-/// This frame's presses of the views' keys, as the client reads them.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Presses {
     pub free: bool,
@@ -32,18 +29,16 @@ pub struct Presses {
     pub wheel_notches: i32,
 }
 
-/// How the free camera is flown this frame, as the client reads the mouse, the keys and the
-/// pad: its look turned (right, up, in radians), its move (right and back positive, as a stick)
-/// and its rise (up positive).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Flight {
+    /// Right and up, in radians.
     pub turn: Vec2,
+    /// Right and back positive, as a stick.
     pub fly_move: Vec2,
     pub rise: f64,
 }
 
-/// Where the detached view looks from: in the world on the sim's axes, its yaw from her bow
-/// toward starboard and its pitch above the horizon.
+/// On the sim's axes; yaw from her bow toward starboard, pitch above the horizon.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placed {
     pub eye: Vec3,
@@ -52,18 +47,16 @@ pub struct Placed {
 }
 
 pub struct ViewCameras {
-    /// The observer camera, under --observer; none otherwise.
+    /// Under --observer only.
     pub observer: Option<ObserverCamera>,
     pub free: FreeCamera,
 
-    /// The ghost walked on her decks in place of a seat's eyes or the free camera.
     pub ghost: GhostWalk,
 
-    /// Whether nobody plays the match: the free camera opens framing the whole ship, and is a
-    /// watcher's to fly all match long.
+    /// Nobody plays: the free camera opens framing the whole ship, the watcher's all match long.
     pub watcher: bool,
 
-    /// Whether the free camera may be flown in the snapshot last handed to `press`.
+    /// In the snapshot last handed to `press`.
     pub can_fly: bool,
 
     schedule: Arc<SinkSchedule>,
@@ -101,19 +94,15 @@ impl ViewCameras {
         }
     }
 
-    /// Whether the view is the ghost's now.
     pub fn walking(&self) -> bool {
         self.ghost.active
     }
 
-    /// Whether the view is detached from every seat's eyes now: the observer's, or the free
-    /// camera's.
     pub fn detached(&self) -> bool {
         self.observer.is_some() || self.free.active
     }
 
-    /// Every platform's area of a ship, merged: her decks in the ship plane, x along her, y
-    /// across.
+    /// In the ship plane: x along her, y across.
     pub(crate) fn deck_bounds(layout: &ShipLayout) -> Rect2 {
         let mut bounds = layout.platforms[0].area;
         for platform in &layout.platforms {
@@ -123,8 +112,7 @@ impl ViewCameras {
         bounds
     }
 
-    /// Whether the free camera may be flown — and its key said — in a snapshot: the match going
-    /// on and only watched, or the local seat out of it; never from the observer's.
+    /// The match going on and only watched, or the local seat out of it; never the observer's.
     pub fn may_fly(snapshot: &Snapshot, local_seat: i32, observer: bool) -> bool {
         if observer
             || snapshot.is_empty()
@@ -139,9 +127,7 @@ impl ViewCameras {
                 && field(&seats[local_seat as usize], "out").as_bool())
     }
 
-    /// This frame's presses, before the eyes are stood: into or out of the free camera (an out
-    /// seat's behind and over the head watched; a watcher's where it was left), the ghost,
-    /// following, back to the eyes on a switch of seat, the observer's wheel.
+    /// Before the eyes are stood.
     pub fn press(
         &mut self,
         snapshot: &Snapshot,
@@ -177,9 +163,7 @@ impl ViewCameras {
         }
     }
 
-    /// Into the ghost (where the local seat, -1 for none, went out if that spot is still on her,
-    /// else at the seat watched, looking `ahead`), or back to a seat's eyes from it. With nowhere
-    /// of her to stand it on, into the free camera.
+    /// At the local seat (-1 none), else the one watched; with nowhere on her, the free camera.
     pub fn toggle_ghost(
         &mut self,
         snapshot: &Snapshot,
@@ -236,9 +220,7 @@ impl ViewCameras {
         }
     }
 
-    /// Walks the ghost `delta` seconds on while the view is the player's to turn (`turning`),
-    /// else it stands. Walked off her, the view goes to the free camera behind and over `eye`,
-    /// looking along `ahead` (in the world), and this is false.
+    /// False once walked off her: the view goes to the free camera behind and over `eye`.
     pub fn walk(
         &mut self,
         snapshot: &Snapshot,
@@ -257,9 +239,6 @@ impl ViewCameras {
         false
     }
 
-    /// Where the detached view looks from this frame: the observer following the feet of the
-    /// seat watched, or the free camera flown — while the view is the player's to turn — and
-    /// trailing its head, so many seconds on.
     pub fn place(&mut self, feet: Vec3, head: Vec3, flight: Option<Flight>, delta: f64) -> Placed {
         if let Some(observer) = &mut self.observer {
             if !self.observer_set {

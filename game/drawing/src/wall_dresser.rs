@@ -1,5 +1,4 @@
-//! What the families that dress her rooms' walls share: a part set down ([`Placed`]), the panes
-//! in her rooms' sides ([`glass`]), and the work of dressing one layout's rooms (`WallDresser`).
+//! What the families that dress her rooms' walls share.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way};
@@ -16,40 +15,34 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-/// How far out from a wall what stands there leaves no room for a fitting; how far beyond a
-/// pane's half width (and over and under it) a fitting keeps clear of it.
+/// Anything standing this far out from a wall leaves no room for a fitting.
 pub(crate) const FITTING_OUT: f64 = 0.15;
 pub(crate) const GLASS_CLEAR: f64 = 0.15;
 
-/// How far round what is set by a stair the stair keeps it off, and how far a body standing
-/// under something reaches out round it.
+/// How far a stair keeps clear what is set beside it.
 pub(crate) const BESIDE: f64 = 0.5;
 pub(crate) const BODY_REACH: f64 = 0.4;
 
-/// How far before a wall a body's height must stand open for a fitting on it to be seen: none
-/// behind a screen of her data a step in front of it.
+/// A body's height open this far before a wall, or a fitting on it is screened from view.
 pub(crate) const SCREENED: f64 = 1.2;
 
-/// The fire buckets' shelf (MachineryFittings' model): its reach either side of its middle, how
-/// high it stands over its pivot at a head's height, how far under that its brackets start.
+/// MachineryFittings' model.
 pub const BUCKETS: &str = crate::machinery_fittings::BUCKETS;
 pub const BUCKETS_HALF: f64 = 0.45;
 pub const BUCKETS_HIGH: f64 = crate::corridor_fittings::BUCKETS_HIGH;
 pub const BUCKETS_FOOT: f64 = crate::corridor_fittings::BUCKETS_FOOT;
 
-/// One part set down on a room's walls: which, where, the room it dresses (by index); whether
-/// it hangs wholly over a head's height; the box of hers it stands in or fills (by index), if any.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Placed {
     pub part: &'static str,
     pub place: Mat4,
     pub room: usize,
+    /// Hangs wholly over a head's height.
     pub overhead: bool,
     pub blocker: Option<usize>,
 }
 
-/// A pane in a room's side: where on the room's wall face its middle is, the way into the
-/// room, its side, how far along it, and its size.
+/// `centre` is on the room's wall face.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pane {
     pub room: usize,
@@ -67,7 +60,7 @@ impl Pane {
     }
 }
 
-/// The panes of a layout's portholes and windows, each in the room it looks into.
+/// Each in the room it looks into.
 pub fn glass(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Pane> {
     let mut panes = Vec::new();
     let Some(structure) = &layout.structure else {
@@ -141,8 +134,7 @@ pub fn glass(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Pane> {
     panes
 }
 
-/// A part laid flat on a wall: its pivot so high over the floor, reaching `half` along the wall
-/// either side of it and from `low` to `high` over the floor, and its scale.
+/// Flat on a wall, reaching `half` either side of its pivot; heights over the floor.
 #[derive(Clone, Copy)]
 pub(crate) struct WallPart {
     pub part: &'static str,
@@ -153,8 +145,6 @@ pub(crate) struct WallPart {
     pub scale: GVec3,
 }
 
-/// The work of dressing one layout's rooms' walls: what it reads once, and what it has set
-/// down. A family keeps its own work round it, reading this through it.
 pub(crate) struct WallDresser<'s> {
     pub placed: Vec<Placed>,
     pub layout: Arc<ShipLayout>,
@@ -163,12 +153,12 @@ pub(crate) struct WallDresser<'s> {
     pub leaves_at: Option<&'s [f64]>,
     pub walls: RoomWalls,
     pub survey: &'s Survey,
-    /// Her panes by the room they look into (`find_glass`).
+    /// By the room they look into (`find_glass`).
     pub glass: BTreeMap<usize, Vec<Pane>>,
 }
 
 impl<'s> WallDresser<'s> {
-    /// A door's leaves lie open over the rectangles given, at their sills.
+    /// A door's leaves lie open over `leaves`, at their sills `leaves_at`.
     pub fn new(
         survey: &'s Survey,
         indoors: Option<&'s dyn Fn(GVec3) -> bool>,
@@ -187,20 +177,16 @@ impl<'s> WallDresser<'s> {
         }
     }
 
-    /// Her panes found, each kept by the room it looks into.
     pub(crate) fn find_glass(&mut self) {
         for &pane in self.survey.panes() {
             self.glass.entry(pane.room).or_default().push(pane);
         }
     }
 
-    /// The panes looking into a room.
     pub(crate) fn glass_of(&self, room: usize) -> Vec<Pane> {
         self.glass.get(&room).cloned().unwrap_or_default()
     }
 
-    /// A part set down at a point of her ship space, its across and its front ways of her plan,
-    /// scaled along its own axes.
     #[expect(
         clippy::too_many_arguments,
         reason = "the fields of the `Placed` it pushes"
@@ -226,7 +212,6 @@ impl<'s> WallDresser<'s> {
         });
     }
 
-    /// Whether a door's leaf lies open over a strip of a floor.
     pub(crate) fn leaf_over(&self, strip: Rect2, floor: f64) -> bool {
         let (Some(leaves), Some(leaves_at)) = (self.leaves, self.leaves_at) else {
             return false;
@@ -237,7 +222,7 @@ impl<'s> WallDresser<'s> {
             .any(|(leaf, &at)| (at - floor).abs() < 0.3 && leaf.grow(0.05).intersects(strip, false))
     }
 
-    /// Whether what stands beyond a wall, at a body's middle, is outdoors: her side.
+    /// Whether the wall is her side: outdoors beyond it at a body's middle.
     pub(crate) fn outdoors_beyond(&self, wall: &Wall) -> bool {
         let Some(indoors) = self.indoors else {
             return false;
@@ -246,9 +231,7 @@ impl<'s> WallDresser<'s> {
         !indoors(axes::point_of(beyond.x, wall.floor + 1.0, beyond.y))
     }
 
-    /// Whether nothing stands before a stretch of a wall (`along` it) from one height over its
-    /// floor to another (`rise`) — no blocker, no stair, no door's leaf, no screen a step before
-    /// it — and no pane is within margin of it along the wall.
+    /// No blocker, stair, door's leaf or screen before the stretch, no pane within `margin`.
     pub fn clear(
         &mut self,
         wall: &Wall,
@@ -289,8 +272,6 @@ impl<'s> WallDresser<'s> {
         !self.leaf_over(strip, wall.floor)
     }
 
-    /// A part flat on a wall (`WallPart`), its pivot so far along it: set down only where
-    /// nothing stands before it.
     pub(crate) fn wall_part(
         &mut self,
         wall_part: WallPart,
@@ -331,8 +312,7 @@ impl<'s> WallDresser<'s> {
         true
     }
 
-    /// Fire buckets on their shelf over a head's height on a wall at a point along it, where the
-    /// deckhead leaves room and nothing a body may stand on is under them.
+    /// Over a head's height, where nothing a body may stand on is under them.
     pub(crate) fn hang_buckets(&mut self, wall: &Wall, along: f64, glass: &[Pane]) -> bool {
         if self.head_over(wall, along) < HEADROOM + BUCKETS_HIGH {
             return false;
@@ -363,13 +343,11 @@ impl<'s> WallDresser<'s> {
         )
     }
 
-    /// The underside of what roofs a room over a point of its plan (RoomWalls::deckhead).
     pub fn deckhead(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
         self.walls.deckhead(room, at.x, at.y)
     }
 
-    /// How high over its floor a room is roofed a step in from a wall at a point along it, to
-    /// its deckhead's underside; NaN where nothing roofs it.
+    /// Over the floor a step in from the wall; NaN where nothing roofs it.
     pub(crate) fn head_over(&mut self, wall: &Wall, along: f64) -> f64 {
         let inside = wall.on_plan(along, wall.half + 0.3);
         let layout = Arc::clone(&self.layout);

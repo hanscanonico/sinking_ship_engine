@@ -1,21 +1,17 @@
-//! The sea kept out of a ship under sail's bulwarked waist, whose bulwark is only drawn: a lid
-//! at the bulwark's top over each half of each stretch, on `LAYER_NO_SEA` alone (ADR 0004),
-//! shown while that half's bulwark top stands clear of the sea.
+//! Lids on `LAYER_NO_SEA` (ADR 0004) keep the sea out of a bulwarked waist, its bulwark only drawn.
 
 use crate::axes;
 use crate::hull_shape::HullShape;
 use glam::Vec3;
 use sim::vec3::Vec3 as SimVec3;
 
-/// How far under her bulwark's top a lid lies, so its rail and capping stand over it.
+/// Under her bulwark's top, so its rail and capping stand over the lid.
 pub const UNDER: f64 = 0.05;
 
-/// How clear of the sea's mean face, in metres, a half's lowest corner must stand for its lid
-/// to show: its waves' reach.
+/// Metres over the sea's mean face a lid's lowest corner stands to show: its waves' reach.
 pub const CLEAR: f32 = 0.3;
 
-/// Her waist's lids, each its four corners in her ship space: from her centreline out to her
-/// side at a station, then at the next, over each stretch where her bulwark stands.
+/// Four corners each, ship space: centreline out to her side at a station, then the next.
 pub fn lids(shell: &HullShape) -> Vec<[Vec3; 4]> {
     let mut lids = Vec::new();
     for station in 0..shell.stations.len().saturating_sub(1) {
@@ -47,7 +43,6 @@ pub fn lids(shell: &HullShape) -> Vec<[Vec3; 4]> {
     lids
 }
 
-/// Whether a lid shows: its corners, where her node now stands (to_world), all clear of the sea.
 pub fn shown(lid: &[Vec3; 4], to_world: impl Fn(Vec3) -> Vec3) -> bool {
     let lowest = lid
         .iter()
@@ -56,8 +51,6 @@ pub fn shown(lid: &[Vec3; 4], to_world: impl Fn(Vec3) -> Vec3) -> bool {
     kept(lowest)
 }
 
-/// Whether a half of her waist whose bulwark top's lowest corner stands so high over the sea's
-/// mean face keeps the sea out.
 pub fn kept(lowest: f32) -> bool {
     lowest > CLEAR
 }

@@ -1,6 +1,4 @@
-//! What she is anchored and moored by (MooringFittings), held to her data: bitts either side at
-//! each end on bare deck, the Titanic's cable from each cable holder to its hawse pipe, and each
-//! part's pivot inside its footprint.
+//! What she is anchored and moored by (MooringFittings), held to her data.
 
 use crate::common;
 

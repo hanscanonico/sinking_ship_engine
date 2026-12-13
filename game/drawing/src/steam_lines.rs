@@ -1,6 +1,4 @@
-//! Her main steam pipes, from her boilers to her engines (Machinery says where each is): lagged
-//! pipe between flanges, bends, stop valves and hangers. Drawn only where every level leg clears
-//! a head over the decks and stairs under it and fits under the beams; no body is held off one.
+//! Her main steam pipes, boilers to engines: drawn only, no body is held off one.
 
 use crate::fittings::{cross, stand_scaled, Fittings, Kit};
 use crate::lamp_places::{self, Overhead};
@@ -24,64 +22,51 @@ pub const ROD: &str = "hanger_rod";
 
 const PARTS: [&str; 6] = [PIPE, FLANGE, BEND, VALVE, CLIP, ROD];
 
-/// The radius the pipe parts are made to (machinery.py's STEAM_RADIUS), a ship's own engine
-/// room's line, and a liner's mains.
+/// The parts are made to it (machinery.py's STEAM_RADIUS).
 pub const MADE_RADIUS: f64 = 0.1;
 pub(crate) const SMALL_RADIUS: f64 = 0.07;
 pub(crate) const MAIN_RADIUS: f64 = 0.16;
 
-/// A valve is made this long along its line and stands this high over its axis (machinery.py).
+/// Also its height over its axis (machinery.py).
 pub const VALVE_LENGTH: f64 = 0.6;
 
-/// A pipe up a bulkhead stands this far off it, to its axis: with its radius, no deeper than a
-/// wall fitting.
+/// Off a bulkhead to its axis: with its radius, no deeper than a wall fitting.
 pub(crate) const SMALL_OFF: f64 = 0.12;
 
-/// A liner's mains run this far over her tallest boiler's top.
+/// Over her tallest boiler's top.
 pub(crate) const MAIN_RISE: f64 = 1.2;
 
-/// Flanges this far apart at most along a leg, a hanger every HANGER_SPAN of a level one.
 pub(crate) const FLANGE_SPAN: f64 = 4.0;
 pub(crate) const HANGER_SPAN: f64 = 3.0;
 
-/// A pipe this near a stair or a deck in plan stands over a body on it
-/// (EngineRoom.OVERHEAD_REACH).
+/// This near a stair or deck in plan, a pipe stands over a body on it (EngineRoom).
 pub(crate) const OVERHEAD_REACH: f64 = 0.35;
 
-/// A pipe keeps this far off a lamp's light past its flanges' reach (FLARE times its radius): a
-/// globe's own.
+/// Off a lamp's light past its flanges' reach (FLARE times its radius): a globe's own.
 pub(crate) const LAMP_CLEAR: f64 = 0.15;
 pub const FLARE: f64 = 1.6;
 
-/// A liner's main is looked for this far each way of its engine's middle, in steps of
-/// SEARCH_STEP, and keeps LINES_APART off the other.
+/// Steps each way of the engine's middle a liner's main is looked for.
 pub(crate) const SEARCH: i32 = 40;
 pub(crate) const SEARCH_STEP: f64 = 0.25;
 pub(crate) const LINES_APART: f64 = 1.5;
 
-/// A boiler's branch to a liner's main is this thick.
 pub(crate) const BRANCH_RADIUS: f64 = 0.1;
 
-/// A route: its bends, its pipe's radius, the room it is drawn in, whether it starts on a
-/// boiler's stop valve and ends into an engine's top or face.
 #[derive(Clone, Debug)]
 pub struct Route<'a> {
     pub points: Vec<Vec3>,
     pub radius: f64,
     pub room: &'a ShipRoom,
-    /// The way a part's up turns to on a leg that is not level: into the room, or along the
-    /// bulkhead it runs up.
+    /// Where a part's up turns on a leg not level: into the room, or along its bulkhead.
     pub side: Vec3,
-    /// Where along the route (a leg's index) a stop valve stands, and how far along that leg;
-    /// NaN for none.
+    /// The leg a stop valve stands on, -1 for none; `valve_at` how far along it.
     pub valve_leg: i32,
     pub valve_at: f64,
-    /// Whether it is a main line, flanged at each of these distances along her (the bulkheads
-    /// it passes).
     pub main: bool,
+    /// Flanged at each, along her.
     pub bulkheads: Vec<f64>,
-    /// Whether its first point is capped with a bend (a main's forward end) and its last is a
-    /// flange (into an engine).
+    /// Its first point capped with a bend (a main's forward end); `flanged`: into an engine.
     pub capped: bool,
     pub flanged: bool,
 }
@@ -103,7 +88,6 @@ impl<'a> Route<'a> {
     }
 }
 
-/// One part set down: which, where, in which room.
 #[derive(Clone, Debug)]
 pub struct Placed<'a> {
     pub part: &'static str,
@@ -131,7 +115,6 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// Every route of her steam pipes that is drawn.
 pub fn routes(layout: &ShipLayout) -> Vec<Route<'_>> {
     let spaces = machinery::of(layout, None);
     let mut routes = Vec::new();
@@ -164,7 +147,6 @@ pub fn routes(layout: &ShipLayout) -> Vec<Route<'_>> {
     routes
 }
 
-/// Every part her steam pipes are drawn in, each with its place.
 pub fn placements(layout: &ShipLayout) -> Vec<Placed<'_>> {
     let mut placed = Vec::new();
     for route in routes(layout) {
@@ -174,8 +156,7 @@ pub fn placements(layout: &ShipLayout) -> Vec<Placed<'_>> {
     placed
 }
 
-/// The routes from the boilers set in a room's bulkhead into its engine
-/// (EngineRoom.steam_routes).
+/// EngineRoom.steam_routes.
 fn from_bulkhead<'a>(layout: &ShipLayout, space: &Space<'a>) -> Vec<Route<'a>> {
     let mut routes = Vec::new();
     let Some(engine) = space
@@ -257,7 +238,7 @@ fn from_bulkhead<'a>(layout: &ShipLayout, space: &Space<'a>) -> Vec<Route<'a>> {
             add(&mut route.points, point);
         }
 
-        // The stop valve at the head of the pipe up the bulkhead, over a head's height.
+        // The stop valve at the head of the pipe up the bulkhead.
         route.valve_leg = 0;
         route.valve_at = (height - start.y) - (VALVE_LENGTH * r / MADE_RADIUS * 0.5) - (r * 2.0);
         routes.push(route);
@@ -266,8 +247,7 @@ fn from_bulkhead<'a>(layout: &ShipLayout, space: &Space<'a>) -> Vec<Route<'a>> {
     routes
 }
 
-/// A liner's main lines: over her boilers fore and aft to her largest engines abaft them, and
-/// each boiler's branch.
+/// A liner's mains over her boilers to her largest engines abaft them, and each boiler's branch.
 fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<Route<'a>> {
     let mut routes = Vec::new();
     let boiler_rooms: Vec<&Space<'a>> = spaces
@@ -295,7 +275,6 @@ fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<R
         }
     }
 
-    // The engine room next abaft her boiler rooms, and its largest engines.
     let mut engines: Option<&Space<'a>> = None;
     for space in spaces {
         if space.kind == RoomKind::Engine
@@ -353,8 +332,7 @@ fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<R
     });
     let mut lines = Vec::new();
     for engine in &served {
-        // Each line runs into its engine's forward face over a head's height, clear over her
-        // boilers.
+        // Into its engine's forward face over a head's height, clear over her boilers.
         if height - r <= top
             || height + r >= engine.blocker.top - 0.1
             || height - r <= engine.blocker.bottom + HEADROOM
@@ -369,8 +347,7 @@ fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<R
         return routes;
     }
 
-    // Under every deck over a line, and under every lamp hung over it, by its flanges and a
-    // globe.
+    // Under every deck and lamp over a line, by its flanges and a globe.
     for &y in &lines {
         let plan = Rect2::new(Vec2::new(served[0].blocker.area.end().x, y), Vec2::ZERO)
             .expand(Vec2::new(reach, y))
@@ -396,8 +373,7 @@ fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<R
         return Vec::new();
     }
 
-    // Each line as near its engine's middle as it is clear, jogged over to it inside the engine
-    // room's forward bulkhead.
+    // Each line nearest its engine's middle that is clear, jogged to it inside the bulkhead.
     let mut fore = f64::NEG_INFINITY;
     for room in &boiler_rooms {
         for boiler in &room.machines {
@@ -468,8 +444,7 @@ fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<R
             continue;
         }
 
-        // From its forward boiler's branch, flanged at every bulkhead it passes, a stop valve
-        // before the engine room's.
+        // From its forward boiler's branch, a stop valve before the engine room's bulkhead.
         main.points[0] = main.points[0].with_x(forward[index]);
         let jog = main.points[1].x;
         for room in &boiler_rooms {
@@ -495,8 +470,7 @@ fn mains<'a>(layout: &ShipLayout, spaces: &[Space<'a>], lamps: &[Vec3]) -> Vec<R
     routes
 }
 
-/// Whether a route is drawn: each level leg a head's height over every deck and stair under it,
-/// every leg clear of the lamps, every point under the deckhead's beams.
+/// Level legs a head over decks and stairs, every leg clear of lamps and under the beams.
 pub fn clear(layout: &ShipLayout, route: &Route, lamps: &[Vec3]) -> bool {
     let r = route.radius;
     for index in 0..route.points.len().saturating_sub(1) {
@@ -509,7 +483,6 @@ pub fn clear(layout: &ShipLayout, route: &Route, lamps: &[Vec3]) -> bool {
         }
 
         if (from.y - to.y).abs() > 0.01 {
-            // A leg up or down passes through no deck.
             for platform in &layout.platforms {
                 if platform.area.grow(r).has_point(Vec2::new(from.x, from.z))
                     && platform.height > from.y.min(to.y) + 0.05
@@ -534,7 +507,7 @@ pub fn clear(layout: &ShipLayout, route: &Route, lamps: &[Vec3]) -> bool {
                 return false;
             }
 
-            // A deck the pipe runs into, under its beams, is one it may not.
+            // Nor may it run into a deck under its beams.
             if platform.area.intersects(plan.grow(r), false)
                 && platform.height >= bottom
                 && platform.height - machinery::BEAMS < from.y + (r * FLARE)
@@ -560,7 +533,6 @@ pub fn clear(layout: &ShipLayout, route: &Route, lamps: &[Vec3]) -> bool {
     true
 }
 
-/// A route's parts: lengths of pipe between flanges, a bend at each turn, its valve, its hangers.
 fn draw<'a>(layout: &ShipLayout, route: &Route<'a>, placed: &mut Vec<Placed<'a>>) {
     let r = route.radius;
     let s = (r / MADE_RADIUS) as f32;
@@ -581,7 +553,6 @@ fn draw<'a>(layout: &ShipLayout, route: &Route<'a>, placed: &mut Vec<Placed<'a>>
             put(placed, route, BEND, from, unit, s, s);
         }
 
-        // The stretches of pipe: cut at the valve, and at each bulkhead a main passes.
         let mut cuts = Vec::new();
         let start = if index > 0 || route.capped {
             bend_trim
@@ -666,7 +637,7 @@ fn draw<'a>(layout: &ShipLayout, route: &Route<'a>, placed: &mut Vec<Placed<'a>>
         }
 
         if index + 2 == points.len() {
-            // Into an engine at a flange, or into its main at a tee.
+            // Not flanged: a branch into its main at a tee.
             if route.flanged {
                 put(placed, route, FLANGE, to - (unit * 0.02), unit, s, s);
             } else {
@@ -674,7 +645,6 @@ fn draw<'a>(layout: &ShipLayout, route: &Route<'a>, placed: &mut Vec<Placed<'a>>
             }
         }
 
-        // Its hangers, on a level leg, up to the deckhead's beams.
         if way.y.abs() < 0.01 && length > HANGER_SPAN * 0.5 {
             let hangers = 1.max((length / HANGER_SPAN).floor() as i32);
             for hanger in 0..hangers {
@@ -705,8 +675,7 @@ fn draw<'a>(layout: &ShipLayout, route: &Route<'a>, placed: &mut Vec<Placed<'a>>
     }
 }
 
-/// A part laid along a way through a point, drawn long along it and thick across it; its up is
-/// the world's on a level leg, else the route's side.
+/// Its up is the world's on a level leg, else the route's side.
 fn put<'a>(
     placed: &mut Vec<Placed<'a>>,
     route: &Route<'a>,
@@ -788,7 +757,6 @@ fn intersection(a: Rect2, b: Rect2) -> Rect2 {
     )
 }
 
-/// How far a point is from a segment.
 fn distance(point: Vec3, from: Vec3, to: Vec3) -> f64 {
     let way = to - from;
     let t = clamp(

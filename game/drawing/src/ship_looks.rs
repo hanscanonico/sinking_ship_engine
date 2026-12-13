@@ -1,26 +1,21 @@
-//! What each ship looks like that is hers alone (ADR 0065): her livery's scheme, benches on her
-//! decks, a liner's holds. Read from `game/drawing/data/ships.json`, built in; a name it does
-//! not list is a variant of the ship it starts with (`titanic_britannic`), else `unlisted`.
+//! What each ship looks like that is hers alone (ADR 0065), from `data/ships.json`.
 
 use crate::livery::{Scheme, Srgb};
 use sim::data::{Json, JsonKind, JsonValue};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-/// The file, as built into the drawing.
 pub const TEXT: &str = include_str!("../data/ships.json");
 
-/// One ship's looks.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShipLooks {
     pub scheme: Scheme,
     /// Her decks are a passenger's promenade, with benches along her houses.
     pub benches: bool,
-    /// A liner: her crew below keep no sea chests in their berths and messes.
+    /// Her crew below keep no sea chests in their berths and messes.
     pub liner: bool,
 }
 
-/// Every ship's looks, the file's paints by name, and the looks of a ship it does not list.
 #[derive(Clone, Debug)]
 pub struct Looks {
     pub paints: BTreeMap<String, Srgb>,
@@ -29,8 +24,7 @@ pub struct Looks {
 }
 
 impl Looks {
-    /// The looks of a ship by her data's name: hers, else those of the ship whose variant she
-    /// is (her name that ship's and `_`), else `unlisted`.
+    /// Hers, else those of the ship she is a variant of (`titanic_britannic`), else `unlisted`.
     pub fn of(&self, name: &str) -> &ShipLooks {
         if let Some(looks) = self.ships.get(name) {
             return looks;
@@ -46,19 +40,16 @@ impl Looks {
     }
 }
 
-/// The looks built in, read once.
 pub fn all() -> &'static Looks {
     static LOOKS: OnceLock<Looks> = OnceLock::new();
     LOOKS.get_or_init(|| read(TEXT).unwrap_or_else(|e| panic!("drawing/data/ships.json: {e}")))
 }
 
-/// The looks of a ship by her data's name (`Looks::of`).
 pub fn of(name: &str) -> &'static ShipLooks {
     all().of(name)
 }
 
-/// Looks from a file's text; a field it does not know, a paint it does not name, or a value of
-/// the wrong kind is refused, saying where.
+/// An unknown field or paint, or a value of the wrong kind, is refused, saying where.
 pub fn read(text: &str) -> Result<Looks, String> {
     let root = Json::parse(text).map_err(|e| e.to_string())?;
     known(&root, "", &["paints", "unlisted", "ships"])?;
@@ -127,7 +118,7 @@ fn paint(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result
     }
 }
 
-/// A paint and its measures (`{ "paint": …, "wide": … }`), in the order named.
+/// `{ "paint": …, "wide": … }`, the measures in the order named.
 fn painted<const N: usize>(
     value: &JsonValue,
     at: &str,

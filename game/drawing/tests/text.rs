@@ -1,12 +1,10 @@
-//! A sign's line lettered from its font. (What a room says while its players wait is the shell's
-//! now: `shell/tests/online.rs`.)
+//! A sign's line lettered from its font (a room's waiting text: `shell/tests/online.rs`).
 
 use drawing::lettering;
 use drawing::sign_font::{Rect, SignFont};
 use glam::Vec3;
 
-/// A line is centred on its point, its capitals' middle at its height, each glyph a quad whose
-/// picture is read with v down, and a letter not baked a space.
+/// A letter not baked is a space.
 #[test]
 fn a_line_is_lettered_about_its_centre_with_its_picture_flipped() {
     let mut font = SignFont::default();
@@ -36,7 +34,7 @@ fn a_line_is_lettered_about_its_centre_with_its_picture_flipped() {
         ((low.y + high.y) * 0.5 - 2.0).abs() < 1e-6,
         "its capitals' middle at its height"
     );
-    // Its foot at the picture's v 0.5 up (Unity's) is 0.5 down (wgpu's); its head at the top.
+    // v 0.5 up (Unity's) is 0.5 down (wgpu's).
     assert_eq!(quads[0].uvs[0].y, 0.5);
     assert_eq!(quads[0].uvs[2].y, 0.0);
 }

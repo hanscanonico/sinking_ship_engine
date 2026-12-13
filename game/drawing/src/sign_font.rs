@@ -1,8 +1,5 @@
-//! The letters her door signs are lettered in: each glyph of Playfair Display a room's name may
-//! need, baked once into one picture with where each is and how it stands on its line, so her
-//! signs cost a few meshes. The client `fill`s it; UVs are v up, flipped by `lettering`.
+//! Playfair Display glyphs baked into one picture for her door signs; UVs are v up.
 
-/// A rectangle as Unity's `Rect`: its least corner and its size.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
     pub x: f32,
@@ -30,26 +27,24 @@ impl Rect {
     }
 }
 
-/// A glyph as SignFont holds it: its place in the picture, its box on its line in ems (left,
-/// bottom over the baseline, width, height), and how far it moves the pen, in ems.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Glyph {
     pub uv: Rect,
+    /// In ems: left, bottom over the baseline, width, height.
     pub boxed: Rect,
+    /// In ems.
     pub advance: f32,
 }
 
 #[derive(Clone, Debug)]
 pub struct SignFont {
-    /// The characters baked, a glyph each in the order of the arrays.
     characters: Vec<char>,
-    /// Each glyph's place in the picture, in its UV.
     uvs: Vec<Rect>,
-    /// Each glyph's box on its line, in ems: left, bottom over the baseline, width, height.
+    /// In ems: left, bottom over the baseline, width, height.
     boxes: Vec<Rect>,
-    /// How far each glyph moves the pen along the line, in ems.
+    /// In ems.
     advances: Vec<f32>,
-    /// How high a capital stands over the baseline, in ems.
+    /// A capital's height over the baseline, in ems.
     capital: f32,
 }
 
@@ -92,8 +87,6 @@ impl SignFont {
         self.capital = capital_height;
     }
 
-    /// A glyph's place in the picture, its box on the line and its advance, in ems; None for
-    /// one not baked.
     pub fn glyph(&self, letter: char) -> Option<Glyph> {
         let index = self.characters.iter().position(|&c| c == letter)?;
         Some(Glyph {
@@ -103,7 +96,7 @@ impl SignFont {
         })
     }
 
-    /// How long a line of words is, in ems: a character not baked counts as a space.
+    /// In ems.
     pub fn width(&self, words: &str) -> f32 {
         words
             .chars()

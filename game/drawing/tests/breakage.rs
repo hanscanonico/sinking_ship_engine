@@ -1,6 +1,4 @@
-//! What breaks leaves drawn (Unity's BreakageTests, the Godot game's test_railing_remains and
-//! test_deck_wreck): a broken railing span's remains (`railing_remains`), and a collapsing deck
-//! in pieces (`DeckWreck`).
+//! Unity's BreakageTests; the Godot game's test_railing_remains and test_deck_wreck.
 
 use crate::sinking_common;
 
@@ -34,8 +32,6 @@ fn corners(mesh: &MeshBuilder) -> Vec<Vec3> {
         .collect()
 }
 
-/// A span's end hangs on its post while a span beside it stands, and snaps off once that one
-/// has gone too.
 #[test]
 fn a_railing_end_is_held_only_while_the_span_beside_it_stands() {
     let layout = layout("steamer", "1701");
@@ -75,8 +71,7 @@ fn a_railing_end_is_held_only_while_the_span_beside_it_stands() {
     assert!(found > 0, "the steamer has spans sharing posts");
 }
 
-/// No span's remains reach further into the gap than a stub and its torn shreds, nor stand
-/// inboard of its line: nothing seems to bar the way the rules leave open.
+/// Nothing drawn may seem to bar the way the rules leave open.
 #[test]
 fn a_railings_remains_keep_out_of_the_gap() {
     let layout = layout("steamer", "1701");
@@ -107,7 +102,6 @@ fn a_railings_remains_keep_out_of_the_gap() {
     }
 }
 
-/// A broken span leaves its remains in the railings' mesh where its rails were.
 #[test]
 fn a_broken_span_leaves_remains() {
     let layout = layout("steamer", "1701");
@@ -137,8 +131,6 @@ fn collapsing(ship: &str, seed: &str) -> (Arc<ShipLayout>, Vec<ShipPlatform>) {
     (Arc::clone(&config.ship), platforms)
 }
 
-/// The shards and the rim between them cover the deck once, and no more: the shards are its
-/// inside cut on jagged lines.
 #[test]
 fn the_shards_tile_the_decks_inside() {
     let mut decks = 0;
@@ -178,8 +170,6 @@ fn the_shards_tile_the_decks_inside() {
     assert!(decks > 0, "the steamer has a deck that breaks up");
 }
 
-/// Wherever a shard comes to rest it lies within a plank and a little of the floor beneath,
-/// inside the deck's own area: wreckage on the floor, never through it.
 #[test]
 fn the_shards_land_on_the_floor_beneath() {
     for seed in ["2", "42"] {
@@ -211,7 +201,6 @@ fn the_shards_land_on_the_floor_beneath() {
     }
 }
 
-/// The shards hold together till halfway down, then come apart to lie where they rest.
 #[test]
 fn the_shards_come_apart_from_halfway_down() {
     assert_eq!(DeckWreck::apart(0.0), 0.0);
@@ -220,8 +209,7 @@ fn the_shards_come_apart_from_halfway_down() {
     assert_eq!(DeckWreck::apart(1.0), 1.0);
 }
 
-/// The torn ends left on the walls lie under the deck's height, which the rules no longer
-/// have, and jut no further than over its room.
+/// The rules no longer have the deck's height, so nothing may be drawn there.
 #[test]
 fn the_torn_ends_stay_under_the_deck() {
     let (_, platforms) = collapsing("steamer", "2");
@@ -252,8 +240,6 @@ fn the_torn_ends_stay_under_the_deck() {
     }
 }
 
-/// Every piece of a deck that breaks up draws something: the rim, each shard and the loose
-/// planks.
 #[test]
 fn every_piece_of_a_wreck_is_drawn() {
     let (_, platforms) = collapsing("steamer", "2");

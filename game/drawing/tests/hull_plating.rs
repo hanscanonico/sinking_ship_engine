@@ -1,6 +1,4 @@
-//! Her shell is laid out on its paint up her girth from her boot line (ADR 0026): her black
-//! over it at v ≥ 0, her red oxide under it at v ≤ 0, and v = 0 wherever a corner of either
-//! stands on it, her flat stern's too — on every ship, whatever her waterline.
+//! Her shell's paint laid up her girth from her boot line, v = 0 on it (ADR 0026).
 
 use crate::common;
 

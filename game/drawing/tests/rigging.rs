@@ -1,6 +1,4 @@
-//! Her rigging and a barque's, held to her data and rules: every line clears a body's height
-//! and jump, halyards, stays and derricks where they belong; only the barque goes under sail,
-//! with her yards, spanker, shrouds and bowsprit; each line's part drawn end to end.
+//! Her rigging and a barque's, held to her data and rules.
 
 use crate::common;
 
@@ -84,12 +82,11 @@ fn a_lines_part_is_drawn_from_its_one_end_to_the_other() {
     assert!(from.distance(drawing::axes::point(line.from)) < 1e-4);
     assert!(to.distance(drawing::axes::point(line.to)) < 1e-4);
 
-    // Across it, it is as thick as the line: the model's line is LINE_MADE thick.
+    // The model's line is LINE_MADE thick.
     let across = place.transform_vector3(GVec3::Y);
     assert!((across.length() - (0.04 / rig::LINE_MADE) as f32).abs() < 1e-4);
     assert!(across.dot(to - from).abs() < 1e-4);
 
-    // Drawn as made, not mirrored.
     assert!(place.determinant() > 0.0, "a line drawn mirrored");
 }
 
@@ -152,13 +149,12 @@ fn the_barque_is_rigged_as_one() {
     assert_eq!(count(&lines, "boom"), 0, "a steamer's derrick");
     assert_eq!(count(&lines, "halyard"), 0, "a steamer's signal halyards");
 
-    // Her yards are square across her, and their furled sails lie on them.
+    // Her yards are square across her.
     for yard in lines.iter().filter(|line| line.kind == "yard") {
         assert!((yard.from.x - yard.to.x).abs() < 1e-9);
         assert!((yard.from.y - yard.to.y).abs() < 1e-9);
     }
 
-    // Her stern turns no screw.
     let shape = HullShape::of(&layout);
     assert_eq!(
         SternGear::of(&layout, Some(&shape))
@@ -174,8 +170,7 @@ fn her_spanker_boom_is_low_and_her_bowsprit_clears_her_rail() {
     let rules = rules();
     let lines = rig::lines(&layout, rules);
 
-    // The boom swings a body's height and jump over the highest deck under it, a deckhouse's
-    // roof under it no reason to cock it up the mast, and the gaff peaks up from over it.
+    // A body's height and jump over the deck under it: a deckhouse roof is no reason to cock it.
     let boom = lines
         .iter()
         .find(|line| line.kind == "spanker boom")
@@ -206,7 +201,6 @@ fn her_spanker_boom_is_low_and_her_bowsprit_clears_her_rail() {
         .to_degrees();
     assert!((15.0..=45.0).contains(&peak), "the gaff's peak {peak}");
 
-    // The bowsprit's heel stands over her forecastle's rail, never through it.
     let bowsprit = lines
         .iter()
         .find(|line| line.kind == "bowsprit")
@@ -249,13 +243,11 @@ fn a_yard_stands_upright_along_its_line() {
             < 1e-4
     );
 
-    // The model's up (its mesh's Y) is her up, at the yard's thickness over the model's.
     let up = place.transform_vector3(GVec3::Y);
     assert!(up.angle_between(GVec3::Y).to_degrees() < 1e-3);
     assert!((up.length() - (0.24 / sail_rig::YARD_MADE) as f32).abs() < 1e-4);
 }
 
-/// Her rigging set down as a family of hers by the rules her fittings are told; none without.
 #[test]
 fn she_is_rigged_by_the_rules_her_fittings_are_told() {
     for ship in ["steamer", "barque"] {
@@ -276,9 +268,6 @@ fn she_is_rigged_by_the_rules_her_fittings_are_told() {
     }
 }
 
-/// A slack line is set down as a few straight pieces end to end along its curve, none further
-/// off it than SAG_KEPT, its sag at its middle; a line hanging less, and any spar, in one
-/// piece.
 #[test]
 fn a_slack_line_hangs_in_pieces_along_its_curve() {
     let mut line = Line::new(
@@ -327,9 +316,7 @@ fn a_slack_line_hangs_in_pieces_along_its_curve() {
     assert_eq!(rig::places(&line).len(), 1, "a spar");
 }
 
-/// Her lines hang by their kinds (`rig::slack`, `sail_rig::slack`): her aerial's wires slack,
-/// her stays taut, a derrick's runner plumb, the barque's shrouds and ratlines straight; each
-/// no slacker than its kind, and clear of a body as it hangs.
+/// Each line no slacker than its kind (`rig::slack`, `sail_rig::slack`), clear of a body.
 #[test]
 fn her_aerial_hangs_slack_and_her_stays_taut() {
     let span = |line: &Line| {

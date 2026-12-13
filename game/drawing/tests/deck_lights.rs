@@ -1,5 +1,4 @@
-//! The lights on her open decks (Unity's DeckLightsTests): where each goes by the rules, and how
-//! each burns as the pose has it.
+//! The lights on her open decks: Unity's DeckLightsTests.
 
 use crate::common;
 
@@ -33,7 +32,6 @@ fn of(lights: &[Light], kind: Kind) -> Vec<Light> {
     lights.iter().filter(|l| l.kind == kind).copied().collect()
 }
 
-/// A match of a ship, its sinking baked.
 fn sim_of(ship: &str) -> MatchSim {
     let rules = Arc::new(
         MatchRules::load(&common::data_root(), MatchRules::DEFAULT_PATH).expect("match rules"),

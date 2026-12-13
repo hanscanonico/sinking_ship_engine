@@ -1,7 +1,3 @@
-//! Bits of wreckage on her decks: a collapse's planks land on open decks, some before the eye,
-//! lie, shrink and go; loose gear slides clear of what stands; never more than CAP, the oldest
-//! going again; nothing left once cleared.
-
 use crate::sinking_common;
 
 use drawing::collapse_planner::DEBRIS_REACH;
@@ -23,7 +19,6 @@ fn steamer() -> Arc<ShipLayout> {
     Arc::clone(&sinking_common::sim("steamer", "1701").0.ship)
 }
 
-/// Her drawn afloat, her main deck her freeboard over the sea.
 fn afloat(layout: &ShipLayout) -> Transform3D {
     Transform3D::new(
         Basis::IDENTITY,
@@ -37,7 +32,7 @@ fn run(debris: &mut DeckDebris, seconds: f64) {
     }
 }
 
-/// The highest deck at or under a height over a ship-plane point; NaN for none.
+/// NaN for none.
 fn deck_under(layout: &ShipLayout, x: f64, z: f64, height: f64) -> f64 {
     let mut found = f64::NAN;
     for platform in &layout.platforms {
@@ -56,9 +51,7 @@ fn outdoors(layout: &ShipLayout, point: Vec3) -> bool {
     CellMap::new(Arc::clone(layout.structure.as_ref().unwrap())).cell_at(point) < 0
 }
 
-/// The bridge giving way rains its planks on the open decks round it, and some on the poop
-/// before an eye looking aft, away from it: all of them down on the planks under the open sky,
-/// then gone.
+/// The bridge's planks, and some on the poop before an eye looking aft, away from it.
 #[test]
 fn wreckage_rains_on_open_decks_and_before_the_eye() {
     let layout = steamer();
@@ -94,8 +87,6 @@ fn wreckage_rains_on_open_decks_and_before_the_eye() {
     assert_eq!(debris.count(), 0, "then gone");
 }
 
-/// Nothing lands where the deck under it reaches less than FOOTING round it, nor on a deck
-/// that has given way.
 #[test]
 fn wreckage_lands_only_with_footing_and_never_on_a_fallen_deck() {
     let layout = steamer();
@@ -124,7 +115,6 @@ fn wreckage_lands_only_with_footing_and_never_on_a_fallen_deck() {
     }
 }
 
-/// Loose gear sent sliding toward the low side stays on its deck and never goes through a wall.
 #[test]
 fn loose_gear_slides_down_the_deck_clear_of_what_stands_on_it() {
     let layout = steamer();
@@ -156,7 +146,7 @@ fn loose_gear_slides_down_the_deck_clear_of_what_stands_on_it() {
     }
 }
 
-/// Run till every piece out lies still, at most so long; how long it took.
+/// How long it took, at most `most` seconds.
 fn till_lying(debris: &mut DeckDebris, most: f64) -> f64 {
     let mut seconds = 0.0;
     while debris.lying().len() < debris.count() && seconds < most {
@@ -167,7 +157,6 @@ fn till_lying(debris: &mut DeckDebris, most: f64) -> f64 {
     seconds
 }
 
-/// A piece lies still for REST, then shrinks away over SHRINK and is gone.
 #[test]
 fn a_piece_rests_then_shrinks_away() {
     let layout = steamer();
@@ -207,7 +196,7 @@ fn a_piece_rests_then_shrinks_away() {
     assert!(debris.pieces().is_empty(), "nothing drawn");
 }
 
-/// Her drawn afloat, heeled so many degrees down to port (her -z side).
+/// Down to port, her -z side.
 fn heeled(layout: &ShipLayout, degrees: f64) -> Transform3D {
     Transform3D::new(
         Basis::from_axis_angle(Vec3::new(1.0, 0.0, 0.0), -degrees.to_radians()),
@@ -215,7 +204,6 @@ fn heeled(layout: &ShipLayout, degrees: f64) -> Transform3D {
     )
 }
 
-/// How far each piece slid down a deck heeled so far, from a slide toward her low side.
 fn slid_on(degrees: f64) -> Vec<f64> {
     let layout = steamer();
     let mut debris = DeckDebris::new(Arc::clone(&layout));
@@ -250,8 +238,6 @@ fn slid_on(degrees: f64) -> Vec<f64> {
         .collect()
 }
 
-/// On a deck near level friction stops loose gear within a metre or so of its jolt; heeled past
-/// what friction holds, it runs on down to what stands in its way.
 #[test]
 fn loose_gear_slides_as_far_as_her_heel_and_friction_let_it() {
     let level = slid_on(3.0);
@@ -272,7 +258,6 @@ fn loose_gear_slides_as_far_as_her_heel_and_friction_let_it() {
     assert!(mean(&steep) > mean(&level), "further than on the level");
 }
 
-/// Splinters come down on a deck steeper than they can hold to slip off down it.
 #[test]
 fn splinters_come_down_on_a_steep_deck_slip_down_it() {
     let layout = steamer();
@@ -300,8 +285,6 @@ fn splinters_come_down_on_a_steep_deck_slip_down_it() {
     assert!(moved > 0, "some slipped down the deck");
 }
 
-/// However many collapses rain on her, at most CAP pieces are out; once all are, the one out
-/// longest goes again.
 #[test]
 fn never_more_than_cap_and_the_oldest_goes_again() {
     let layout = steamer();
@@ -330,7 +313,6 @@ fn never_more_than_cap_and_the_oldest_goes_again() {
     );
 }
 
-/// A deck's own wreckage falls to the floor beneath it and is gone there.
 #[test]
 fn a_decks_wreckage_falls_to_the_floor_beneath_and_is_gone() {
     let layout = steamer();
@@ -346,7 +328,7 @@ fn a_decks_wreckage_falls_to_the_floor_beneath_and_is_gone() {
     assert_eq!(debris.falling(), 0, "gone where the deck lies wrecked");
 }
 
-/// Cleared — a replay sought —, nothing is left on her decks.
+/// Cleared as when a replay is sought.
 #[test]
 fn cleared_nothing_is_left() {
     let layout = steamer();

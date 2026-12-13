@@ -1,5 +1,4 @@
-//! Her fittings placed from her layout. Unity's digests were taken in its mirrored axes with the
-//! models' triangles counted, so they cannot match here; their structural facts are asserted.
+//! Unity's digests were taken in mirrored axes, so only their structural facts are asserted.
 
 use crate::common;
 
@@ -23,7 +22,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// Whether a point is in one of her cells, her eaves kept out (C1's `ShipDrawing.Indoors`).
+/// C1's `ShipDrawing.Indoors`: her eaves kept out.
 fn indoors(layout: &Arc<ShipLayout>) -> Option<Indoors<'static>> {
     ship_drawing::indoors(layout)
 }
@@ -66,7 +65,6 @@ fn a_porthole_row_is_so_many_ports_along_it() {
         assert_eq!(port.facing(), 2);
     }
 
-    // A port of its own stays a port's size.
     let one = ShipOpening {
         kind: OpeningKind::Porthole,
         size: Vec3::new(0.32, 0.32, 0.0),
@@ -118,7 +116,6 @@ fn a_wall_or_her_gear_is_never_furniture() {
     layout.rooms[0].name = "shaft tunnel".to_owned();
     assert!(room_furniture::of(&layout).is_empty());
 
-    // On every ship of hers, no piece is a wall or a named piece of her gear.
     for name in common::FLEET {
         let layout = common::load_ship(name);
         for piece in room_furniture::of(&layout) {
@@ -194,16 +191,14 @@ fn the_steamers_stokehold_has_an_engine() {
         .expect("her stokehold");
     assert_eq!(stokehold.machines.len(), 1);
     assert_eq!(stokehold.machines[0].piece, Piece::Engine);
-    // Unity found two boilers set in its forward bulkhead, radius 0.65, over C1's sorting of
-    // her sides (ShipDrawing.Indoors); any set in here stands in that bulkhead at a front's size.
+    // Unity found two boilers set in its forward bulkhead; any here stands in it at a front's size.
     for boiler in &stokehold.boilers {
         assert_eq!(stokehold.sides[boiler.side].outward.x, 1.0);
         assert!(machinery::FRONTS.contains(&boiler.radius));
     }
 }
 
-/// Her fittings dressed side by side and appended are those dressed in turn
-/// (Unity's HerFittingsDressedOnAWorkerAreThoseDressedHere).
+/// Unity's HerFittingsDressedOnAWorkerAreThoseDressedHere.
 #[test]
 fn her_fittings_dressed_beside_are_those_dressed_in_turn() {
     for name in ["steamer", "ferry", "barque"] {
@@ -225,18 +220,15 @@ fn her_fittings_dressed_beside_are_those_dressed_in_turn() {
     }
 }
 
-/// The match's rules her rigging keeps a body clear by.
 fn rules() -> &'static BrawlRules {
     static RULES: std::sync::OnceLock<BrawlRules> = std::sync::OnceLock::new();
     RULES.get_or_init(|| BrawlRules::load_default(&common::data_root()).expect("the rules"))
 }
 
-/// How far past her decks' and blockers' plan a fitting may stand (her rigging's jib boom
-/// reaches some 11 m past a barque's bow), and under her lowest (her rudder, her anchors).
+/// A barque's jib boom reaches some 11 m past her bow; her rudder and anchors hang under her.
 const PAST_HER_PLAN: f64 = 15.0;
 const UNDER_HER: f64 = 4.0;
 
-/// Every placement of a set of fittings, those dressed apart included.
 fn every<'p>(fittings: &'p Fittings<'_>, into: &mut Vec<&'p Placement>) {
     into.extend(&fittings.placements);
     for apart in fittings.aparts().values() {
@@ -244,7 +236,6 @@ fn every<'p>(fittings: &'p Fittings<'_>, into: &mut Vec<&'p Placement>) {
     }
 }
 
-/// Every set of fittings, those dressed apart included.
 fn sets<'p, 'a>(fittings: &'p Fittings<'a>, into: &mut Vec<&'p Fittings<'a>>) {
     into.push(fittings);
     for apart in fittings.aparts().values() {
@@ -252,9 +243,7 @@ fn sets<'p, 'a>(fittings: &'p Fittings<'a>, into: &mut Vec<&'p Fittings<'a>>) {
     }
 }
 
-/// Every ship's whole set of fittings, with a kit that has every model: each placement, quad
-/// and sign a whole, finite place on her, every family dressing some ship of hers. Counts and
-/// timings by family print with --nocapture (run with --release for the timings).
+/// Counts and timings by family print with --nocapture (--release for the timings).
 #[test]
 fn every_ships_fittings_stand_whole_on_her() {
     let mut dressing = BTreeMap::new();

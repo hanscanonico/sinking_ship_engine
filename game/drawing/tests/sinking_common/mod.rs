@@ -1,5 +1,4 @@
-//! What C4's tests share (water and sinking FX): a match made as the Unity tests'
-//! `MatchSim.Create(new MatchChoices { Ship = ship }.WithSeed(seed).Config(rules))`.
+//! What C4's tests share: a match made as the Unity tests make one.
 
 #![allow(dead_code, reason = "each test takes its own part of what they share")]
 
@@ -25,13 +24,11 @@ fn rules() -> Arc<MatchRules> {
     }))
 }
 
-/// A match on a ship (empty for the match data's) and a seed: its config and its schedule,
-/// made anew for each caller (a schedule answers one thread at a time).
+/// Made anew for each caller: a schedule answers one thread at a time. Ship "" for the data's.
 pub fn sim(ship: &str, seed: &str) -> (Arc<MatchConfig>, Arc<SinkSchedule>) {
     sim_on(ship, seed, false)
 }
 
-/// A match as `sim` makes one, her sinking on the fast clock where `fast` asks it.
 pub fn sim_on(ship: &str, seed: &str, fast: bool) -> (Arc<MatchConfig>, Arc<SinkSchedule>) {
     let mut choices = MatchChoices::new();
     choices.ship = ship.into();
@@ -42,12 +39,10 @@ pub fn sim_on(ship: &str, seed: &str, fast: bool) -> (Arc<MatchConfig>, Arc<Sink
     (config, schedule)
 }
 
-/// A fresh match of a config, for its snapshots.
 pub fn match_sim(config: &Arc<MatchConfig>) -> MatchSim {
     MatchSim::create(config)
 }
 
-/// A snapshot holding only its tick and no seats.
 pub fn at_tick(tick: i32) -> Snapshot {
     let mut snapshot = Snapshot::new();
     snapshot.insert("tick".into(), SnapValue::Int(tick));

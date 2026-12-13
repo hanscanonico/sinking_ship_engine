@@ -18,7 +18,7 @@ const SEED: i64 = 1701;
 const CAMERA_FAR: f64 = 800.0;
 const SHIPS: [&str; 3] = ["trawler", "steamer", "titanic"];
 
-/// Every part of icebergs.glb, by its node's name: its triangles in the part's own frame.
+/// By node name, each in the part's own frame.
 fn kit() -> &'static BTreeMap<String, Model> {
     static KIT: OnceLock<BTreeMap<String, Model>> = OnceLock::new();
     KIT.get_or_init(|| {
@@ -89,8 +89,7 @@ fn model(name: &str) -> Model {
         .unwrap_or_else(|| panic!("icebergs.glb has no {name}"))
 }
 
-/// A hit on a side of her, over the middle third of her hit zone, 0.8 m under her waterline aft
-/// and deeper forward.
+/// Over the middle third of her hit zone, 0.8 m under her waterline aft, deeper forward.
 fn hit(layout: &ShipLayout, side: i32) -> IcebergHit {
     let zone = layout.structure.as_ref().unwrap().hit_zone_x;
     IcebergHit {
@@ -410,7 +409,6 @@ fn the_berg_of_a_match_is_drawn_at_sea_level() {
     assert_eq!(order.len(), vertices.len());
 }
 
-/// Every ship's berg and growlers as a match draws them.
 fn drawn_bergs() -> Vec<(String, Iceberg)> {
     SHIPS
         .iter()
@@ -433,7 +431,7 @@ fn the_drawn_ice_is_carved_within_its_budget_and_faceted() {
             "{name}: {faces} faces"
         );
         assert!(faces > berg.planner().shape().len(), "{name}: cut finer");
-        // Facets: faces whose three corners face within half a degree of one another.
+        // Facets: three corners facing within half a degree of one another.
         let near = |a: [f32; 3], b: [f32; 3]| {
             a.iter().zip(&b).map(|(x, y)| x * y).sum::<f32>() > 0.5f32.to_radians().cos()
         };
@@ -525,22 +523,18 @@ fn the_same_match_carves_the_same_ice() {
 
 #[test]
 fn making_the_berg_leaves_its_carving_to_a_thread_of_its_own() {
-    // The match's first step makes it: it must not wait the fifth of a second the carving takes
-    // (the models read first, as the client reads them at load).
+    // The match's first step makes it, so it must not wait the carving's fifth of a second.
     let (config, schedule) = sinking_common::sim("titanic", "1701");
     kit();
     let started = std::time::Instant::now();
     let berg = Iceberg::make(&schedule, &config.ship, config.match_seed, &model).unwrap();
     let made = started.elapsed();
-    // Its mesh waits for the carving.
     assert!(!berg.berg_mesh().0.is_empty());
     let carved = started.elapsed();
     assert!(made * 4 < carved, "made in {made:?}, carved in {carved:?}");
 }
 
-/// Over the sea, away from the spur's blade: how many faces fold back on a neighbour (more than
-/// `FOLD_DEG`), how many are slivers (height under `SLIVER` of their longest edge), and how many
-/// faces were looked at.
+/// (folded back past `FOLD_DEG`, slivers, looked at) of the faces over the sea, off the blade.
 fn folds_and_slivers(
     vertices: &[drawing::DrawVertex],
     blade: Option<(f32, f32)>,
@@ -589,8 +583,7 @@ fn folds_and_slivers(
 
 #[test]
 fn the_carving_leaves_no_stepped_rim_folds_or_slivers() {
-    // A berg: under 0.5 % fold and 0.75 % slivers (the model alone: 0.6 % and 0.5 %); a growler
-    // under 1 % and 4 % (its model alone has up to 4 % slivers).
+    // The models alone: a berg 0.6 % folds and 0.5 % slivers, a growler up to 4 % slivers.
     for (name, berg) in drawn_bergs() {
         let reach = berg.planner().spur(0.0).z as f32;
         let keep = (ice_carving::KEEP * berg.planner().height) as f32;

@@ -1,7 +1,3 @@
-//! Her passages and corridors (CorridorFittings), held to her data: handrails flat on the wall
-//! at a hand's height, a sign over each doorway out naming the room beyond. The signs are
-//! lettered with a font of even glyphs.
-
 use crate::common;
 
 use drawing::corridor_fittings::{self as corridors, Placed};
@@ -15,7 +11,7 @@ use std::sync::Arc;
 
 const TOLERANCE: f64 = 0.02;
 
-/// A font of every letter a name may need, each half an em wide.
+/// Every letter half an em wide.
 fn font() -> SignFont {
     let baked: String = (' '..='~').chain("éèàçñÉáíóúêôâ".chars()).collect();
     let count = baked.chars().count();
@@ -36,8 +32,7 @@ fn placements(layout: &Arc<sim::ship_layout::ShipLayout>) -> (RoomWalls, Vec<Pla
     (walls, placed)
 }
 
-/// The fire buckets over a passage's door hang their shelf at a head's height, as a public
-/// room's do (PublicFittings.BucketsFoot), and stand under the deckhead.
+/// Their shelf at a head's height, as a public room's (PublicFittings.BucketsFoot).
 #[test]
 fn a_passages_fire_buckets_hang_under_its_deckhead() {
     let ship = "titanic";
@@ -52,7 +47,6 @@ fn a_passages_fire_buckets_hang_under_its_deckhead() {
         let room = &layout.rooms[placed.room];
         let at = placed.place.w_axis.truncate();
         let ceiling = walls.ceiling(room, at.x as f64, at.z as f64) - DECK_THICKNESS as f64;
-        // The rack stands BUCKETS_FOOT over its pivot, BUCKETS_HIGH tall.
         let top = at.y as f64 + corridors::BUCKETS_FOOT + corridors::BUCKETS_HIGH;
         assert!(
             top <= ceiling + TOLERANCE,
@@ -107,7 +101,7 @@ fn a_sign_names_the_room_beyond_its_doorway_on_its_head() {
         assert!(sign.centre.y - room.floor_height > HEADROOM);
         assert!(sign.em >= corridors::LEAST_EM - 1e-9);
 
-        // Over its doorway's frame and no wider than it, so the frame cuts none of its letters.
+        // No wider than its doorway's frame, so the frame cuts none of its letters.
         assert!(
             sign.wide <= sign.opening + 2.0 * corridors::FRAME_SIDE + 1e-9,
             "{}",
@@ -130,7 +124,7 @@ fn a_sign_names_the_room_beyond_its_doorway_on_its_head() {
 #[test]
 fn a_long_name_is_cut_at_its_comma_and_never_dangles() {
     let font = font();
-    // Half an em a letter at the least em: 0.03 m a letter.
+    // 0.03 m a letter at the least em.
     assert_eq!(
         corridors::fitted(&font, "first-class stateroom, c deck", 1.0),
         "first-class stateroom, c deck"

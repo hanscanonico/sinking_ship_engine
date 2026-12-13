@@ -1,5 +1,4 @@
-//! A liner's baths, squash court, service rooms and a wheelhouse (ServiceFittings), held to her
-//! data: the Titanic's rooms each dressed in their manner, a wheelhouse its wheel.
+//! A liner's baths, courts and service rooms and a wheelhouse (ServiceFittings), held to her data.
 
 use crate::common;
 
@@ -15,12 +14,11 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
-    // Her lamps as C3's LampPlaces.All hangs them, as `dress` gives them.
+    // As C3's LampPlaces.All hangs them, as `dress` gives them.
     let lamps = drawing::public_fittings::hung(layout);
     service::placements(&Survey::new(layout), sorting, Some(&lamps), None, None)
 }
 
-/// How many of each part the rooms whose names hold a word have.
 fn count(layout: &ShipLayout, placed: &[Placed], word: &str) -> BTreeMap<&'static str, usize> {
     let mut counts = BTreeMap::new();
     for each in placed {
@@ -74,8 +72,7 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
     );
 }
 
-/// Not the trawler's nor the tug's: their stair comes up under the forward wall, where no wheel
-/// can stand.
+/// Not the trawler's nor the tug's: their stair comes up where the wheel would stand.
 #[test]
 fn a_wheelhouse_has_its_wheel() {
     for ship in ["steamer", "ferry", "titanic"] {

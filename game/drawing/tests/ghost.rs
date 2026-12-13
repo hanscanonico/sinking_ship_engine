@@ -1,6 +1,4 @@
-//! The ghost and the detached views: it walks by a live seat's rules, starts only on her and is
-//! done off her, and changes no snapshot; the free camera flies only once the local seat is out,
-//! or for a watcher.
+//! The ghost and the detached views.
 
 use crate::common;
 
@@ -37,8 +35,7 @@ fn scenario(rows: &[[f64; 4]]) -> SinkScenario {
     }
 }
 
-/// A match on the flat deck (x -15…15, z -4…4, railed along her sides), calm unless a sinking
-/// is given.
+/// The flat deck: x -15…15, z -4…4, railed along her sides.
 fn sim(seats: i32, sinking: Option<SinkScenario>) -> MatchSim {
     let root = common::data_root();
     let rules = BrawlRules::load_default(&root).expect("the rules");
@@ -54,7 +51,7 @@ fn sim(seats: i32, sinking: Option<SinkScenario>) -> MatchSim {
     MatchSim::create(&Arc::new(config))
 }
 
-/// A seat standing at a point, at rest, looking along her bow.
+/// At rest, looking along her bow.
 fn place(sim: &mut MatchSim, seat: usize, pos: Vec3) {
     let step = sim.config.rules.step_height;
     let surface = sim.surfaces.borrow().under(pos, step, -1);
@@ -67,7 +64,7 @@ fn place(sim: &mut MatchSim, seat: usize, pos: Vec3) {
     player.surface = surface;
 }
 
-/// A frame moving along a move in the ship plane, looking along +x.
+/// Looking along +x.
 fn frame(seat: i32, direction: Vec2, buttons: i32) -> InputFrame {
     InputFrame {
         seat,

@@ -1,27 +1,22 @@
-//! The time a loopback's packets are in flight against (the Unity port's `NetClock`): seconds,
-//! moved on by whoever steps the match, so a wire that lies about latency lies in the match's
-//! time — the same under a fixed frame rate, a slow machine or a test.
+//! Unity's `NetClock`: seconds stepped with the match, so faked latency is in the match's time.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
-/// A clock shared as C# shares the object: a clone is the same clock, not a copy of it.
+/// A clone is the same clock, as C# shares the object.
 #[derive(Clone, Debug, Default)]
 pub struct NetClock {
     now: Arc<Mutex<f64>>,
 }
 
 impl NetClock {
-    /// A clock at 0.
     pub fn new() -> NetClock {
         NetClock::default()
     }
 
-    /// C#'s `Now`.
     pub fn now(&self) -> f64 {
         *self.now.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// C#'s `Now = value`.
     pub fn set_now(&self, value: f64) {
         *self.now.lock().unwrap_or_else(PoisonError::into_inner) = value;
     }

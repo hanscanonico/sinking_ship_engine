@@ -1,6 +1,4 @@
-//! What a server lets its clients do (SH12, R9; the Unity port's `ServerRules`), every one of
-//! whom may be hostile: connections, rooms, packets' size and pace, silences, backlogs. Times are
-//! authored in seconds and counted in the server's beats, a tick each; `data/net/server.json`.
+//! Unity's `ServerRules` (SH12, R9): every client may be hostile. Seconds, counted in beats.
 
 use crate::net_loaders::NetLoaders;
 use crate::room_choices::{is_name, TIMES};
@@ -11,75 +9,54 @@ use sim::ticks::Ticks;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ServerRules {
-    /// The port a server listens on and the address it binds, unless told otherwise; the
-    /// loopback address keeps a dev server off the network.
     pub port: i32,
+    /// The loopback address keeps a dev server off the network.
     pub bind_address: String,
-    /// The server a native build's Online screen offers when the player has saved none, or ""
-    /// for this machine's own on `port`.
+    /// What the Online screen offers when the player has saved none; "" for this machine's.
     pub default_server_url: String,
-    /// Frames a second a headless server or client runs at: its socket is looked at once a
-    /// frame, and the match stepped at 30 Hz among them.
+    /// The socket is read once a frame; the match steps at 30 Hz among them.
     pub headless_fps: i32,
     pub max_connections: i32,
     pub max_rooms: i32,
-    /// Members a room holds — players and watchers alike — at most the match's seats: bots take
-    /// the seats nobody plays.
+    /// Players and watchers alike, at most the match's seats.
     pub players_per_room: i32,
     pub name_length: i32,
-    /// CREATEs and JOINs one connection may send at once before it is turned away, and how long
-    /// it waits for one more: what bounds the codes it may guess.
+    /// CREATEs and JOINs in one burst: what bounds the room codes a connection may guess.
     pub room_attempts: i32,
     pub attempt_refill: f64,
-    /// STARTs the whole server takes in any one second of beats, and how long one connection
-    /// waits between two (building a match stalls every room); past either, START is told BUSY.
+    /// Server wide: building a match stalls every room. Past it, or the cooldown, BUSY.
     pub starts_per_second: i32,
     pub start_cooldown: f64,
-    /// Sinkings the server bakes at once, each on a thread of its own, those of rooms closed
-    /// mid-bake included: past it, START is told BUSY (ours, ADR 0118; 2 when the data has none).
+    /// Rooms closed mid-bake included; past it, BUSY (ours, ADR 0118).
     pub max_bakes: i32,
-    /// The largest packet a client may send; a larger one ends its connection.
+    /// A larger packet ends the connection.
     pub packet_bytes: i32,
-    /// Packets a client may send in any one second of beats.
     pub packets_per_second: i32,
-    /// Bytes the server holds for one client that has not yet left: past it, the client has
-    /// stopped reading and is dropped.
+    /// Past it, the client has stopped reading and is dropped.
     pub outbound_backlog: i32,
-    /// How long a socket may take over its WebSocket handshake, then over its HELLO.
     pub handshake_timeout: f64,
     pub hello_timeout: f64,
-    /// How long a client may stay in no room, and a room wait for its match.
+    /// In no room.
     pub lobby_timeout: f64,
     pub idle_room_timeout: f64,
-    /// How long a player in a room may send neither an input nor a pong before it is gone and
-    /// its seat a bot's (`load_timeout` while its match loads). At least two pings and a second.
+    /// No input nor pong for so long: gone, its seat a bot's. At least two pings and a second.
     pub silence_timeout: f64,
-    /// How long a player may say nothing from BEGIN to its first input, its client baking her
-    /// sinking and building the scene; the match waits for it so long. At least `silence_timeout`.
+    /// BEGIN to first input, its client baking her sinking; at least `silence_timeout`.
     pub load_timeout: f64,
-    /// How long a quick game waits for more players once its first is aboard (QUICK), then
-    /// starts with bots on the seats nobody holds (at once when it fills); again after each match.
+    /// From its first player aboard (QUICK); then bots take the empty seats.
     pub quick_wait: f64,
-    /// How long a finished match keeps sending its last snapshot before its room waits again.
     pub finished_linger: f64,
-    /// How long a refused client has to read why before its connection is closed.
+    /// Time a refused client has to read why.
     pub refusal_linger: f64,
     pub ping_interval: f64,
-    /// How often the server logs each room's tick time, round trips and bandwidth.
     pub log_interval: f64,
-    /// Whether its rooms' matches sink on the match data's fast_clock rather than her paced
-    /// clock: the server's to say for a quick game and a private room until its host chooses
-    /// (CHOICES), BEGIN telling each player (`RoomChoices`).
+    /// The match data's fast_clock, until a private room's host chooses (CHOICES).
     pub fast: bool,
-    /// Whether bonuses come aboard its rooms' matches (#307) as the match data's bonus rules
-    /// bring them, or none at all: the server's to say, as the pace is. A private room's host
-    /// may choose otherwise (CHOICES); a quick game plays as the server says.
+    /// Bonuses (#307) as the match data brings them, until a private room's host chooses.
     pub bonuses: bool,
-    /// The ships its quick games play, in turn: each quick match the next of the list, server
-    /// wide (round robin, so no seed's draw is spent on it); empty for the match rules' own.
+    /// Round robin server wide, so no seed's draw is spent on it; empty for the rules' own.
     pub quick_ships: Vec<String>,
-    /// The time of day its rooms' matches are drawn in, by its code (`room_choices::TIMES`):
-    /// a quick game's, and a private room's until its host chooses.
+    /// A `room_choices::TIMES` code, until a private room's host chooses.
     pub time_of_day: String,
 }
 
@@ -124,30 +101,25 @@ impl Default for ServerRules {
 impl ServerRules {
     pub const RULES_PATH: &'static str = "net/server.json";
 
-    /// Sockets a server holds open for each of its max_connections (ours, ADR 0118): as many
-    /// again as `RoomServer` tells SERVER_FULL before it lets them go, past which it closes them.
+    /// The extra ones are told SERVER_FULL before they close (ours, ADR 0118).
     pub const SOCKETS_PER_CONNECTION: usize = 2;
 
-    /// The bakes at once of rules that do not say (the reference's: its server bakes on the beat).
+    /// When the data has none (the reference's server bakes on the beat).
     pub const DEFAULT_MAX_BAKES: i32 = 2;
 
-    /// The characters a display name may hold besides letters and digits.
+    /// Besides letters and digits.
     pub const NAME_PUNCTUATION: &'static str = " -_.'";
 
-    /// The server rules of the data folder at a path.
     pub fn load_default(data_root: &str) -> Result<ServerRules, DataError> {
         let value = DataFiles::new(data_root).file(Self::RULES_PATH)?;
         NetLoaders::read_server_rules(&value, Self::RULES_PATH)
     }
 
-    /// A copy of the rules, for a test to change without changing the loaded ones.
     pub fn copy(&self) -> ServerRules {
         self.clone()
     }
 
-    /// A typed name as a display name, trimmed as Godot's strip_edges trims; "" when it cannot
-    /// be one: empty, longer than `name_length`, or holding anything but ASCII letters, digits
-    /// and `NAME_PUNCTUATION`.
+    /// "" when empty, too long, or holding anything but ASCII alphanumerics and NAME_PUNCTUATION.
     pub fn clean_name(&self, typed: &str) -> String {
         let cleaned = Self::strip_edges(typed);
         // C# counts a text's UTF-16 units; a name of anything but ASCII is refused below anyway.
@@ -166,15 +138,12 @@ impl ServerRules {
         cleaned
     }
 
-    /// A text with every character up to the space taken off both ends, as Godot's strip_edges
-    /// takes them.
+    /// Godot's strip_edges.
     pub fn strip_edges(text: &str) -> String {
         text.trim_matches(|letter: char| letter <= ' ').to_string()
     }
 
-    /// A server socket's buffers as its rules size them (the C# `WebSocketTransport.Listen`):
-    /// a second's packets unread at most, a way out of twice outbound_backlog, so a client that
-    /// stopped reading is dropped before it fills, and as many packets as hold the smallest.
+    /// As the C# `WebSocketTransport.Listen` sizes them.
     pub fn limits(&self) -> Limits {
         let count = |value: i32| usize::try_from(value).unwrap_or(0);
         Limits::server(
@@ -187,7 +156,6 @@ impl ServerRules {
         )
     }
 
-    /// Seconds in server beats.
     pub fn beats(seconds: f64) -> i32 {
         Ticks::from_seconds(seconds)
     }
@@ -238,8 +206,7 @@ impl ServerRules {
             }
         }
 
-        // A player in a waiting room is heard from only through the pongs it answers, at most
-        // a ping_interval apart plus the round trip.
+        // A waiting player is heard only through its pongs, a ping_interval and a round trip apart.
         if self.silence_timeout < 2.0 * self.ping_interval + 1.0 {
             found.push(
                 "server: silence_timeout must be at least 2 × ping_interval + 1 s".to_string(),
