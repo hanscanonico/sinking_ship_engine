@@ -1,6 +1,4 @@
-//! How bonuses come (MatchRules.BonusRules): the kinds and their odds, when the first comes and
-//! how far apart the next (BonusPlan), on her sinking's clock; and how they come loose — knocked
-//! out of hands, dropped going out, spilled by her events, afloat alongside her (ADR 0105).
+//! How bonuses come (BonusPlan) and come loose, on her sinking's clock (ADR 0105).
 
 use crate::bonus_kind::BonusKind;
 use crate::brawl_rules::BrawlRules;
@@ -10,71 +8,60 @@ use crate::snapshot_field::field;
 use crate::snapshot_field::Snapshot;
 use std::sync::Arc;
 
-/// How bonuses come aboard: the kinds and their odds, their timing, and how they come loose.
 #[derive(Clone, Debug)]
 pub struct BonusRules {
-    /// The kinds a bonus may be, and per kind its odds: a weight, each kind's chance its share of their sum.
     pub kinds: Vec<Arc<BonusKind>>,
+    /// Weights: each kind's chance is its share of their sum.
     pub odds: Vec<f64>,
-    /// When the first bonus comes, in seconds after the start; then the seconds from one to the next, give or take up to jitter.
+    /// Seconds after the start; then `interval` apart, give or take up to `jitter`.
     pub first: f64,
     pub interval: f64,
     pub jitter: f64,
-    /// Whether a planned bonus may come on her open decks — at a spawn of hers, dry and
-    /// standing — as well as at the bonus spots of her rooms.
+    /// Also at her spawns, dry and standing, beside her rooms' bonus spots.
     pub deck_spots: bool,
-    /// How many of a seat's bonuses a landed shove knocks loose (which, drawn from a stream of
-    /// their own; as many as it has at most), and how far each flies along the shove, in metres,
-    /// before it lies there or floats.
+    /// Per landed shove, drawn from a stream of their own.
     pub knocked_loose: i32,
+    /// Metres along the shove.
     pub knock_flight: f64,
-    /// Seconds a bonus knocked loose lies before anyone may take it, and before the seat it was
-    /// knocked from and its shover may (ADR 0113): each the longer of its own and the settle.
+    /// Seconds before anyone may take it; each wait is the longer of its own and this (ADR 0113).
     pub loose_settle: f64,
     pub loser_waits: f64,
     pub knocker_waits: f64,
-    /// Whether a seat going out drops every bonus it has where it was.
     pub drop_on_out: bool,
-    /// The chance, 0…1, that one of her events spills bonuses: a funnel landing, her hull
-    /// parting, water first pouring through an opening, an opening giving way, a crate lifted
-    /// off its floor; then how many at most (1 to that), and how far round it they land, in m.
+    /// Chances 0…1 that each of her events spills bonuses.
     pub spill_funnel: f64,
     pub spill_parted: f64,
     pub spill_pour: f64,
     pub spill_gave_way: f64,
     pub spill_cargo: f64,
     pub spill_most: i32,
+    /// Metres round the event.
     pub spill_spread: f64,
-    /// How far over an event's point its bonuses fall from, in metres (a deck's height, so they
-    /// land on the floor there or the next under it); how high over her keel a parting's do (over
-    /// all her decks); and between which shares of a fallen funnel's length from its base, 0…1.
+    /// Metres over the event, a deck's height, so they land on the floor there or the next under.
     pub spill_lift: f64,
+    /// Metres over her keel, over all her decks.
     pub parted_from: f64,
+    /// Shares of a fallen funnel's length from its base, 0…1.
     pub spill_along_near: f64,
     pub spill_along_far: f64,
-    /// How near another a bonus planned for her open decks may come, in metres (one a spawn); how
-    /// little water under one afloat sets it down on the floor there; and how far over where a
-    /// loose one falls from the floor it lands on is looked for.
+    /// Metres.
     pub deck_clear: f64,
     pub aground_depth: f64,
     pub fall_lift: f64,
-    /// How far off a seat the Finder still shows what it carries, in metres (ADR 0112): the
-    /// client's alone, so outside the data hash.
+    /// Metres; the client's alone, so outside the data hash (ADR 0112).
     pub finder_seat_range: f64,
-    /// From this share of her sinking on, a planned bonus comes afloat alongside her while
-    /// fewer than `sea_least` float there; one with no spot open comes so at any time. It
-    /// comes `sea_off` metres off her side.
+    /// Share of her sinking from which bonuses come afloat while fewer than `sea_least` float.
     pub sea_from: f64,
     pub sea_least: i32,
+    /// Metres off her side.
     pub sea_off: f64,
-    /// How fast a bonus afloat off her drifts away from her, in m/s, and how far off her side
-    /// or ends, in metres, it is lost.
+    /// m/s.
     pub sea_drift: f64,
+    /// Metres off her side or ends.
     pub adrift_at: f64,
 }
 
 impl Default for BonusRules {
-    /// The C# field initializers; C#'s own default where there is none.
     fn default() -> Self {
         BonusRules {
             kinds: Default::default(),
@@ -114,12 +101,11 @@ impl Default for BonusRules {
 }
 
 impl BonusRules {
-    /// A copy of the rules, their kinds the same ones, for a test to change without changing the loaded data.
+    /// For a test to change without changing the loaded data.
     pub fn copy(&self) -> Arc<BonusRules> {
         Arc::new(self.clone())
     }
 
-    /// The kinds of the bonuses held names among the rules' kinds — a seat's (PlayerState.Bonuses), two of a kind listed twice — in its order; none in a match without bonuses (null rules).
     pub fn kinds_of(rules: Option<&Arc<BonusRules>>, held: &[i32]) -> Vec<Arc<BonusKind>> {
         let mut found = Vec::new();
         if let Some(rules) = rules {
@@ -131,7 +117,6 @@ impl BonusRules {
         found
     }
 
-    /// The kinds of the bonuses a seat has in a snapshot — whose seats are listed by id, maybe only some of them — of a match played with the rules (KindsOf); none for a seat with none, or one the snapshot does not list.
     pub fn of_seat(
         rules: Option<&Arc<BonusRules>>,
         snapshot: &Snapshot,
@@ -144,9 +129,7 @@ impl BonusRules {
         }
     }
 
-    /// Every reason these rules cannot be played, their kinds' and those of a seat holding one of
-    /// every kind at once — and so any number of each (BonusKind.problems) — beside `brawl_rules`
-    /// when given; empty when they can.
+    /// Also a seat holding every kind at once, and so any number of each (BonusKind.problems).
     pub fn problems(&self, brawl_rules: Option<&Arc<BrawlRules>>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.kinds.is_empty() || self.odds.len() != self.kinds.len() {

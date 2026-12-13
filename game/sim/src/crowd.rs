@@ -1,6 +1,4 @@
-//! Crowd mode (ADR 0006): a ship played by more seats than her data takes, her spawns spread ring
-//! by ring round her own, clear of blockers, edges and each other; nothing else of hers changes. It
-//! depends on her layout alone, in a fixed order: the same crowd on every machine and thread.
+//! Crowd mode (ADR 0006): of her layout alone, in a fixed order, the same on every machine.
 
 use crate::brawl_rules::BrawlRules;
 use crate::match_config::MatchConfig;
@@ -10,21 +8,18 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The fewest and most seats a crowd is played by.
 pub const FEWEST: i32 = 64;
 pub const MOST: i32 = 128;
 
-/// How far apart two bodies are stood, centre to centre.
+/// Centre to centre.
 const SPACING: f64 = 1.25;
 
-/// How far in from a deck's edge a body is stood.
+/// In from a deck's edge.
 const EDGE: f64 = 0.9;
 
-/// How many rings round a spawn are tried before it gives up.
 const RINGS: i32 = 12;
 
-/// Her layout with room for `seats`: her seat cap lifted to them and at least that many spawns,
-/// her own first. `None` when her decks have no room for so many.
+/// Spawns spread ring by ring round her own, clear of blockers, edges and each other.
 pub fn crowded(layout: &ShipLayout, seats: i32, rules: &BrawlRules) -> Option<ShipLayout> {
     let mut spawns = layout.spawns.clone();
     let clear = rules.body_radius + 0.1;
@@ -55,8 +50,6 @@ pub fn crowded(layout: &ShipLayout, seats: i32, rules: &BrawlRules) -> Option<Sh
     Some(made)
 }
 
-/// A config's match played by a crowd: the same match on her crowded layout, `seats` strong.
-/// `None` when the seats are outside FEWEST..=MOST or she has no room for them.
 pub fn crowd_config(config: &MatchConfig, seats: i32) -> Option<MatchConfig> {
     if !(FEWEST..=MOST).contains(&seats) {
         return None;
@@ -81,8 +74,7 @@ fn flat(v: Vec3) -> Vec2 {
     Vec2::new(v.x, v.z)
 }
 
-/// The places on a square ring `ring` steps out round a spawn, on its deck's height, in a fixed
-/// order: along each side in turn.
+/// A square ring on its deck's height, along each side in turn.
 fn ring_round(own: Vec3, ring: i32) -> Vec<Vec3> {
     let mut places = Vec::new();
     for i in -ring..=ring {
@@ -100,8 +92,6 @@ fn ring_round(own: Vec3, ring: i32) -> Vec<Vec3> {
     places
 }
 
-/// Whether a body stands at a place: on a deck of hers at its height, far enough in from the
-/// deck's edges, and clear of every blocker that stands across its height.
 fn stands(layout: &ShipLayout, place: Vec3, clear: f64, body: f64, step: f64) -> bool {
     let on_deck = layout.platforms.iter().any(|deck| {
         (deck.height - place.y).abs() < 1e-6

@@ -1,6 +1,4 @@
-//! Every face of the ship's boxes as a surface, in the frame of her axis nearest the world's up:
-//! faces turned up are floors, turned down ceilings, the rest walls. The frame changes only once
-//! its floor tilts past brace_holds_to, so a ship lolling at 45° does not flip between frames.
+//! A frame turns only once its floor tilts past brace_holds_to: no flipping when she lolls at 45°.
 
 use crate::aabb::Aabb;
 use crate::basis::Basis;
@@ -26,7 +24,7 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// Which of her directions points up: her deck (upright), her keel (upside down), her starboard or port side (on her beam ends), her bow or her stern (on end).
+/// Deck upright, Keel upside down, Starboard or Port on her beam ends, Bow or Stern on end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Up {
     #[default]
@@ -39,10 +37,8 @@ pub enum Up {
 }
 
 impl Up {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 6;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Up> {
         match value {
             0 => Some(Up::Deck),
@@ -56,7 +52,6 @@ impl Up {
     }
 }
 
-/// A frame as it is built: its layout and the Surfaces built over it.
 pub struct Frame {
     pub layout: Arc<ShipLayout>,
     pub surfaces: Shared<Surfaces>,
@@ -68,56 +63,54 @@ impl Frame {
     }
 }
 
-/// What a Faces kept in a stock shares with every Faces of that piece (C#'s `built._solids`,
-/// `built._doors`): her solids as boxes and her watertight doors.
+/// Shared by every Faces of that piece in a stock (C#'s `built._solids`, `built._doors`).
 struct Solids {
     solids: Arc<Vec<Aabb>>,
     doors: Arc<Vec<ShipOpening>>,
 }
 
-/// Every face of the ship's boxes as a surface, one frame per axis of hers that may be up.
+/// One frame per axis of hers that may be up.
 pub struct Faces {
     layout: Arc<ShipLayout>,
     deck: Shared<Surfaces>,
-    /// The tilt a frame's floor keeps it to, in degrees (BrawlRules.brace_holds_to), and whether a match turns from her decks at all (SeaPhysics.capsized_movement).
+    /// Degrees (BrawlRules.brace_holds_to); `turns` is SeaPhysics.capsized_movement.
     keep_deg: f64,
     turns: bool,
-    /// Her solids in ship space, as boxes: her decks as slabs, her blockers and her hull's plates.
+    /// Ship space: her decks as slabs, her blockers and her hull's plates.
     solids: Arc<Vec<Aabb>>,
-    /// The watertight doors the ship shuts at the hit, in her structure's order.
+    /// Shut at the hit, in her structure's order.
     doors: Arc<Vec<ShipOpening>>,
-    /// Per frame, built the first time it is asked for: its Surfaces and its layout, built again when a leaf has moved, and how far each door was shut in them; its cells.
+    /// Per frame, built on first asking and again when a leaf has moved.
     surfaces: IndexMap<i32, Shared<Surfaces>>,
     layouts: IndexMap<i32, Arc<ShipLayout>>,
     shut: IndexMap<i32, Vec<f64>>,
     cells: IndexMap<i32, Arc<CellMap>>,
-    /// The stock its solids and frames are kept in for every reader of the match, and the piece of her it is (ShapeStock); none for faces of their own.
+    /// Shared with every reader of the match (ShapeStock); none for faces of their own.
     stock: Option<Arc<ShapeStock>>,
     piece: i32,
 }
 
 impl Faces {
-    /// How many ways up there are.
     pub const UP_COUNT: i32 = 6;
 
-    /// Her hull's outside, as boxes cut from her sections (est.): bands this tall up her side from her keel to her deck edge, each a plate this thick inside her shell; the deck edge is the highest outline point within EdgeShare of her widest; bands within Same of each other in breadth are one plate.
+    /// Hull plates (est.): bands this tall up her side, keel to deck edge.
     pub const BAND: f64 = 0.25;
 
+    /// Each plate this thick inside her shell.
     pub const PLATE: f64 = 0.1;
 
+    /// Her deck edge: the highest outline point within this share of her widest.
     pub const EDGE_SHARE: f64 = 0.95;
 
+    /// Bands within this of each other in breadth are one plate.
     pub const SAME: f64 = 0.05;
 
-    /// A watertight door's leaf, shut across its doorway, as a box this thick.
     pub const LEAF_THICKNESS: f64 = 0.05;
 
-    /// A seat's entry's points and speeds, by key: what FramedSnapshot turns into a frame, in this order. Never changed.
+    /// What FramedSnapshot turns into a frame, in this order. Never changed.
     const SEAT_VECTORS: [&'static str; 4] = ["pos", "vel", "held_vel", "climb_to"];
 
-    /// The faces of a layout, with the watertight doors the ship shuts at the hit. A frame keeps
-    /// to `keep_deg` of tilt. Given a stock, its solids and frames are a piece's there, built by
-    /// whoever asks first.
+    /// Given a stock, its solids and frames are the piece's there, built by whoever asks first.
     pub fn new(
         layout: Arc<ShipLayout>,
         deck: Shared<Surfaces>,
@@ -149,7 +142,6 @@ impl Faces {
         }
     }
 
-    /// A layout's solids — her decks as slabs, her blockers, her hull's plates — and the watertight doors she shuts at the hit.
     fn solids_of(layout: &ShipLayout) -> Solids {
         let mut solids = Vec::new();
         let mut doors = Vec::new();
@@ -195,12 +187,12 @@ impl Faces {
         }
     }
 
-    /// Her decks' own Surfaces, Surfaces(Up.Deck): asked without borrowing these faces to write.
+    /// Asked without borrowing these faces to write.
     pub fn deck(&self) -> Shared<Surfaces> {
         self.deck.clone()
     }
 
-    /// The frame a match on her stands in under a pose, having stood in another (UpAfter, as her keep and her stage say).
+    /// UpAfter, or always `current` where capsized_movement is off.
     pub fn up_at(&self, pose: &ShipPose, current: i32) -> i32 {
         if self.turns {
             Self::up_after(pose, current, self.keep_deg)
@@ -209,7 +201,7 @@ impl Faces {
         }
     }
 
-    /// The frame a match stands in under a pose, having stood in another: that one while its floor is tilted no further than keepDeg from level, else the axis nearest the world's up — ties to the first of Up's order.
+    /// Kept while its floor tilts within keep_deg, else the axis nearest up, ties to Up's first.
     pub fn up_after(pose: &ShipPose, current: i32, keep_deg: f64) -> i32 {
         let world_up = (pose.transform.basis.inverse() * Vec3::UP).normalized();
         if world_up.dot(Self::axis(current)) >= SimMath::cos(SimMath::deg_to_rad(keep_deg)) {
@@ -226,12 +218,11 @@ impl Faces {
         nearest
     }
 
-    /// Her axis that is a frame's up, in ship space.
     pub fn axis(up: i32) -> Vec3 {
         Self::to_ship(up) * Vec3::UP
     }
 
-    /// The rotation from ship space to a frame's: square to her axes, so a point's numbers are only moved and turned in sign — nothing is rounded.
+    /// Square to her axes: numbers only move and change sign, nothing is rounded.
     pub fn to_frame(up: i32) -> Basis {
         let v = Vec3::new;
         match Up::from_i32(up) {
@@ -250,7 +241,7 @@ impl Faces {
         Self::to_frame(up).transposed()
     }
 
-    /// A pose as a frame reads it: the same ship and water, its points in that frame — its heights along that up, its gravity turned into it, its slope that of the frame's floors. Her funnels' falls stay her decks': their strips are laid on them (FallenFunnels), so no other frame meets one.
+    /// Her funnels' falls stay her decks': their strips lie on them (FallenFunnels).
     pub fn framed(&mut self, pose: &Arc<ShipPose>, up: i32) -> Arc<ShipPose> {
         if up == Up::Deck as i32 {
             return Arc::clone(pose);
@@ -286,9 +277,7 @@ impl Faces {
         Arc::new(made)
     }
 
-    /// A structure's cells read in a frame (CellMap.Framed): one map in the stock for every
-    /// Faces of this piece (each bot has its own), framed by the first to ask, a ShapeWarmer
-    /// ahead of them all. Cells of another structure than the stock's are framed apart.
+    /// One map in the stock per piece, framed by the first to ask; another structure's apart.
     pub(crate) fn framed_cells(&self, structure: &Arc<ShipStructure>, up: i32) -> Arc<CellMap> {
         let frame = || CellMap::new_to_ship(Arc::clone(structure), Self::to_ship(up));
         let Some(stock) = &self.stock else {
@@ -303,9 +292,7 @@ impl Faces {
         }
     }
 
-    /// The Surfaces of a frame: her own for her decks', else her solids' and the door leaves as
-    /// far across as a pose has them, built again only once a leaf has moved; without a pose, as
-    /// last built.
+    /// Built again only once a door leaf has moved; without a pose, as last built.
     pub fn surfaces(&mut self, up: i32, pose: Option<&Arc<ShipPose>>) -> Shared<Surfaces> {
         if up == Up::Deck as i32 {
             return self.deck.clone();
@@ -319,8 +306,7 @@ impl Faces {
 
         let shut = self.shut_of(pose);
         if !self.holds(up, &shut) {
-            // A frame is kept in the stock only with every door's leaf at rest, open or shut:
-            // one sliding would keep a frame for every tick it slides.
+            // Stocked only with every leaf at rest: one sliding would keep a frame per tick.
             let (layout, surfaces) = if self.stock.is_some() {
                 let made = if Self::at_rest(&shut) {
                     self.stocked(up, &shut)
@@ -346,7 +332,6 @@ impl Faces {
         self.surfaces[&up].clone()
     }
 
-    /// A frame with each door so far shut as the stock keeps it: taken from it, built there first if none is.
     fn stocked(&self, up: i32, shut: &[f64]) -> Arc<Frame> {
         let stock = self
             .stock
@@ -357,14 +342,14 @@ impl Faces {
         })
     }
 
-    /// Keeps a frame with each door so far shut in the stock, as Surfaces() builds it there: a ShapeWarmer's, ahead of any reader.
+    /// A ShapeWarmer's, ahead of any reader.
     pub fn stock_frame(&self, up: i32, shut: &[f64]) {
         if self.stock.is_some() && Self::at_rest(shut) {
             self.stocked(up, shut);
         }
     }
 
-    /// A frame with each door so far shut, as Surfaces() builds it: its layout and a Surfaces of its own over it — a reader's to keep (Adopt).
+    /// With a Surfaces of its own, a reader's to keep (Adopt).
     pub fn frame_of(&self, up: i32, shut: &[f64]) -> Frame {
         if self.stock.is_none() || !Self::at_rest(shut) {
             return self.frame_built(up, shut);
@@ -379,7 +364,7 @@ impl Faces {
         Frame::new(Arc::clone(&made.layout), Shared::new(own))
     }
 
-    /// Takes a layout and a Surfaces (FrameOf) as a frame with each door so far shut, as if Surfaces() had built them.
+    /// Takes a FrameOf as if Surfaces() had built it.
     pub fn adopt(
         &mut self,
         up: i32,
@@ -392,18 +377,16 @@ impl Faces {
         self.surfaces.insert(up, surfaces.clone());
     }
 
-    /// How far each door was shut in a frame as last built (Surfaces), or none before it is
-    /// built; her decks' own frame keeps none.
+    /// None before it is built; her decks' own frame keeps none.
     pub fn shut_built(&self, up: i32) -> Option<&[f64]> {
         self.shut.get(&up).map(Vec::as_slice)
     }
 
-    /// Whether a frame is built with each door so far shut.
     pub fn holds(&self, up: i32, shut: &[f64]) -> bool {
         self.surfaces.contains_key(&up) && Self::same_shares(&self.shut[&up], shut)
     }
 
-    /// How far each watertight door is shut under a pose (DoorLeaves.ShutIn), as Surfaces() builds a frame's leaves: all open without a pose.
+    /// All open without a pose (DoorLeaves.ShutIn).
     pub fn shut_of(&self, pose: Option<&Arc<ShipPose>>) -> Vec<f64> {
         self.doors
             .iter()
@@ -414,7 +397,6 @@ impl Faces {
             .collect()
     }
 
-    /// A frame with each door so far shut: its layout and the Surfaces built over it.
     fn frame_built(&self, up: i32, shut: &[f64]) -> Frame {
         let layout = Arc::new(self.framed_layout(up, shut));
         let rules = Arc::clone(&self.deck.borrow().rules);
@@ -422,12 +404,12 @@ impl Faces {
         Frame::new(layout, Shared::new(surfaces))
     }
 
-    /// Whether every door, so far shut (ShutOf), stands at rest, open or shut: a frame kept in the stock.
+    /// Every door open or shut, none sliding: a frame the stock may keep.
     pub fn at_rest(shut: &[f64]) -> bool {
         shut.iter().all(|&share| share == 0.0 || share == 1.0)
     }
 
-    /// Her layout in a frame: her own for her decks', else that of the frame's Surfaces as last built (Surfaces).
+    /// Her own for her decks', else that of the frame's Surfaces as last built.
     pub fn layout(&mut self, up: i32) -> Arc<ShipLayout> {
         if up == Up::Deck as i32 {
             return Arc::clone(&self.layout);
@@ -437,7 +419,7 @@ impl Faces {
         Arc::clone(&self.layouts[&up])
     }
 
-    /// Her layout in a frame, each door so far shut: each solid a box blocker in that frame and its top a slab of a floor over it, then each door's leaf (DoorLeaves.Leaf) a box blocker, there or not — numbered after every solid, so that no surface's number moves with a leaf — and nothing else.
+    /// Leaves numbered after every solid, so no surface's number moves with a leaf.
     fn framed_layout(&self, up: i32, shut: &[f64]) -> ShipLayout {
         let mut made = ShipLayout {
             freeboard: self.layout.freeboard,
@@ -467,7 +449,6 @@ impl Faces {
         made
     }
 
-    /// A box, in ship space, as a box blocker in the frame a turn takes it to.
     fn blocker(turn: Basis, solid: Aabb) -> ShipBlocker {
         // A box's end is the 32-bit sum Godot's AABB has it as (Solid).
         let a = turn * solid.position;
@@ -483,17 +464,15 @@ impl Faces {
         }
     }
 
-    /// Moves a player's points from ship space into a frame's.
     pub fn into(player: &mut PlayerState, up: i32) {
         Self::turned(player, Self::to_frame(up));
     }
 
-    /// Moves a player's points from a frame's into ship space.
     pub fn out_of(player: &mut PlayerState, up: i32) {
         Self::turned(player, Self::to_ship(up));
     }
 
-    /// A snapshot with its seats' points in a frame — the one a seat of it stands in (MatchState.UpOf): what a reader that asks that frame's Surfaces about them reads — a bot's view, the HUD's crosshair. Itself on her decks.
+    /// Seats' points in a frame, for a reader asking that frame's Surfaces: a bot, the HUD.
     pub fn framed_snapshot(snapshot: &Arc<Snapshot>, up: i32) -> Arc<Snapshot> {
         if up == Up::Deck as i32 {
             return Arc::clone(snapshot);
@@ -512,7 +491,6 @@ impl Faces {
         Arc::new(framed)
     }
 
-    /// One seat's entry of a snapshot with its points in a frame (FramedSnapshot's, seat by seat).
     pub fn framed_seat(entry: &Snapshot, up: i32) -> Snapshot {
         let turn = Self::to_frame(up);
         let mut made: Snapshot = entry.clone();
@@ -533,7 +511,6 @@ impl Faces {
         player.climb_to = turn * player.climb_to;
     }
 
-    /// Her hull's outside from a structure's sections: per section and side, a plate inside her shell for every band up her from her keel to her deck edge, the bands whose breadths stand within Same of the next's run together as one.
     fn hull(solids: &mut Vec<Aabb>, structure: &ShipStructure) {
         for section in &structure.sections {
             let mut low = f64::INFINITY;
@@ -586,7 +563,6 @@ impl Faces {
         }
     }
 
-    /// A plate of a section's length on a side from a bottom to a top, Plate inside an inner breadth out to an outer.
     fn plate_of(
         solids: &mut Vec<Aabb>,
         section: &HullSection,
@@ -607,7 +583,6 @@ impl Faces {
         ));
     }
 
-    /// How high a section's deck edge stands on a side: its outline's highest point within EdgeShare of its widest that side.
     fn deck_edge(section: &HullSection, side: i32) -> f64 {
         let side = side as f64;
         let mut widest: f64 = 0.0;
@@ -625,17 +600,16 @@ impl Faces {
         edge
     }
 
-    /// A box of hers as Godot's AABB holds it, each number the 32-bit float nearest it: her solids are her own shape, and two that touch must touch in every frame (Vec3.Held).
+    /// Each number the nearest f32, as Godot's AABB: two that touch must touch in every frame.
     fn solid(position: Vec3, size: Vec3) -> Aabb {
         Aabb::new(position.held(), size.held())
     }
 
-    /// The basis whose columns are three vectors: Godot's Basis(x, y, z).
+    /// Godot's Basis(x, y, z): the three as columns.
     fn columns(x: Vec3, y: Vec3, z: Vec3) -> Basis {
         Basis::new(x, y, z).transposed()
     }
 
-    /// Whether two lists of shares are the same, number for number.
     fn same_shares(a: &[f64], b: &[f64]) -> bool {
         a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
     }

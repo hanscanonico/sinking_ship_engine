@@ -1,6 +1,4 @@
-//! The hazards with state: the ship's loose cargo and furniture, and the damage her railings take.
-//! Rules, never physics bodies; their state is MatchState's and in the snapshot. A crate at rest
-//! is passed over until something reaches it: stepped, it would come out the same.
+//! A crate at rest is passed over until something reaches it: stepped, it would come out the same.
 
 use crate::body_hold::BodyHold;
 use crate::brawl_rules::BrawlRules;
@@ -34,8 +32,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// What Step's stirring left for StepCrates: whether she rolled off her decks, the crates come
-/// loose and unhung, and those that step (filled in place).
+/// What Step's stirring left for StepCrates.
 struct Stirred<'a> {
     rolled: bool,
     loose: &'a [i32],
@@ -43,8 +40,7 @@ struct Stirred<'a> {
     crates: &'a mut Vec<i32>,
 }
 
-/// A blow to a railing's span (Damage): so much off it, by a seat's vault or a crate (C#'s
-/// defaults: -1 for neither).
+/// `by` and `by_crate` are -1 for neither.
 #[derive(Clone, Copy, Debug)]
 pub struct Blow {
     pub railing: i32,
@@ -53,7 +49,7 @@ pub struct Blow {
     pub by_crate: i32,
 }
 
-/// How a tick takes a crate: none of its loose ones aboard, or at rest, or stepped.
+/// How a tick takes a crate: `None` when it is not loose aboard.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Turn {
     #[default]
@@ -63,10 +59,8 @@ pub enum Turn {
 }
 
 impl Turn {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 3;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Turn> {
         match value {
             0 => Some(Turn::None),
@@ -77,41 +71,35 @@ impl Turn {
     }
 }
 
-/// The loose cargo of one piece of her, and the damage its railings take.
 pub struct Hazards {
-    /// For tests: every crate stepped every tick, none passed over at rest — what proves that passing over changes nothing. One hazards' own here, where the Godot game keeps one switch for all of them: the sim has no static state, and a match hands its own to each piece's hazards (MatchSim.NeverRest).
+    /// Tests: every crate stepped every tick, to prove passing over changes nothing.
     pub never_rest: bool,
     rules: Arc<BrawlRules>,
     layout: Arc<ShipLayout>,
     props: Vec<ShipProp>,
-    /// Per prop, its kind; 1 for a solid one; its grip angle; and how deep the water lifts it (PropKind.Lift).
     kinds: Vec<Arc<PropKind>>,
     solid: Vec<u8>,
     grips: Vec<f64>,
     lifts: Vec<f64>,
     surfaces: Shared<Surfaces>,
-    /// The piece of her these are, and her pieces; null for a ship that never breaks.
     piece: i32,
     pieces: Option<Shared<Pieces>>,
-    /// The currents of the piece that drift its props afloat (Currents), or null for none.
     currents: Option<Shared<Currents>>,
-    /// Per crate, 1 while it is over this piece's stretch, as of this tick's step.
+    /// Per crate, 1 while it is over this piece's stretch.
     aboard: Vec<u8>,
     stagger_ticks: i32,
     hitstop_ticks: i32,
     hitstop_braced_ticks: i32,
     credit_window_ticks: i32,
     struck_ticks: i32,
-    /// The railings the match has broken, as of this tick's step or the last break since: the crates honour them many times a tick, and only a break changes them.
+    /// Kept: the crates honour them many times a tick, and only a break changes them.
     broken: Vec<i32>,
-    /// The crates at rest, where they came to rest, on a grid of their own (Settle): what a crate moving among them may wake. Per crate, the floor it rests on; and her shape changes as of the last step (Surfaces.Shapes), -1 before the first.
+    /// What a crate moving among them may wake (Settle); `shapes` is -1 before the first step.
     at_rest: PropStands,
     rested_on: Vec<i32>,
     shapes: i32,
-    /// Per door of her, how far shut it stood when last asked (ByMovedDoors).
     doors_shut: Vec<f64>,
-    /// The lists a step fills at every tick, kept from tick to tick to spare allocations: nothing
-    /// keeps one past the step, and none is filled again while it is read.
+    /// Kept from tick to tick to spare allocations; none is filled while it is read.
     loose: Vec<i32>,
     unhung: Vec<i32>,
     stepped: Vec<i32>,
@@ -119,29 +107,26 @@ pub struct Hazards {
     reached: Vec<i32>,
     blocking: Vec<surfaces::Contact>,
     railing: Vec<surfaces::Contact>,
-    /// Per crate at rest, the cell of her it rests in (CellMap, CellMap.None outside them, UnknownCell not yet looked for) and that cell's ceiling, in the cells they were looked for in; and the least grip of any crate: while the deck is no steeper, every crate at rest holds, unasked.
+    /// While the deck is no steeper than `least_grip`, every crate at rest holds, unasked.
     rest_cells: Vec<i32>,
     rest_roofs: Vec<f64>,
     looked_in: Option<Arc<CellMap>>,
     least_grip: f64,
-    /// Per crate, how this tick takes it (Turn); where its underside stood and its middle in the deck plane as the tick's move began.
+    /// `feet_before` and `came_from` as the tick's move began.
     turn: Vec<u8>,
     feet_before: Vec<f64>,
     came_from: Vec<Vec2>,
 }
 
 impl Hazards {
-    /// How far, in world metres, a crate at rest stands clear of the water of its cell, and the water of its ceiling, before its own water is looked for as a crate stepped looks (ShipPose.WaterHeight): what no rounding of the two reaches across.
+    /// World metres a resting crate stays clear of its cell's water and ceiling: past any rounding.
     pub const DRY_MARGIN: f64 = 0.01;
 
-    /// A crate at rest's cell not yet looked for.
     pub const UNKNOWN_CELL: i32 = -2;
 
-    /// How far past a crate's reach, in metres, every body stands before it is not asked whether one is within it (RunIntoBodies): what no float32 rounding of the offset between the two reaches across.
+    /// Metres past a crate's reach: past any float32 rounding of the offset (RunIntoBodies).
     pub const REACH_SLACK: f64 = 0.001;
 
-    /// The hazards of a config's ship asked of the surfaces — or of a piece of her pieces, its decks' own — its props afloat drifting with the currents, the piece's (none without).
-    /// C# defaults: piece = 0, pieces = null, currents = null.
     pub fn new(
         config: Arc<MatchConfig>,
         surfaces: Shared<Surfaces>,
@@ -215,13 +200,11 @@ impl Hazards {
         }
     }
 
-    /// The currents of the piece that drift what floats on it (Currents), or none.
     pub fn currents(&self) -> Option<Shared<Currents>> {
         self.currents.clone()
     }
 
-    /// One tick of the cargo under a pose, every funnel landing first. Once the match stands on
-    /// any face but her decks, what is still aboard and not held breaks loose into the sea.
+    /// Funnels land first; once she stands on any face but her decks, loose cargo goes to sea.
     pub fn step(
         &mut self,
         state: &mut MatchState,
@@ -230,8 +213,7 @@ impl Hazards {
         events: &mut Vec<SimEvent>,
     ) {
         let here = pose.of_piece(self.piece);
-        // A funnel's strip lies on her decks: off them its landing strikes nobody, and
-        // the bodies' points are in another frame's.
+        // Off her decks a funnel strikes nobody: the bodies' points are in another frame.
         if state.up[self.piece as usize] == Up::Deck as i32 {
             self.strike(state, &here, tick, events);
         }
@@ -248,7 +230,6 @@ impl Hazards {
             self.at_rest.take(index);
         }
 
-        // The kept lists, taken out for the step and handed back after it.
         let mut loose = std::mem::take(&mut self.loose);
         let mut unhung = std::mem::take(&mut self.unhung);
         let mut crates = std::mem::take(&mut self.stepped);
@@ -267,7 +248,6 @@ impl Hazards {
         self.stepped = crates;
     }
 
-    /// Step's work past Stirring, on the lists it filled: what C# does after it, returning where it returns.
     fn step_crates(
         &mut self,
         state: &mut MatchState,
@@ -333,9 +313,7 @@ impl Hazards {
         self.settle(state, crates);
     }
 
-    /// The crates this tick steps, in order: those loose over this piece, not at rest, into `loose`;
-    /// those hung on a span gone (all, rolled) into `unhung`. A crate rests while it stands still
-    /// on the same floor, the deck within its grip and the water short of lifting it.
+    /// A crate rests while still on one floor, within its grip, the water short of lifting it.
     fn stirring_into(
         &mut self,
         state: &MatchState,
@@ -375,8 +353,7 @@ impl Hazards {
         } else {
             Vec::new()
         };
-        // Read of the at-rest grid per crate where C# reads its arrays once: a crate's own Take()
-        // changes only its own; and the pose's numbers every crate at rest asks of.
+        // The at-rest grid read per crate where C# reads it once: Take() changes only its own.
         let passing = !self.never_rest;
         let basis = here.transform.basis;
         let up = basis.y().y;
@@ -401,7 +378,7 @@ impl Hazards {
             let body = crate_.body;
             let loose_here = body != PropBody::Lost && body < PropBody::Hung;
             if self.aboard[prop] == 0 || !loose_here {
-                // Held, hung or over another piece, it is not at rest here, wherever it comes back.
+                // Held, hung or over another piece: not at rest here, wherever it comes back.
                 self.at_rest.take(crate_.prop);
                 if self.aboard[prop] == 1
                     && body == PropBody::Hung
@@ -458,7 +435,6 @@ impl Hazards {
         }
     }
 
-    /// Whether she is in pieces: her pieces more than one.
     fn is_broken(&self) -> bool {
         match &self.pieces {
             Some(pieces) => pieces.borrow().count() > 1,
@@ -466,7 +442,7 @@ impl Hazards {
         }
     }
 
-    /// The cell of her a crate rests in at a point under a pose (CellMap, CellMap.None outside them), looked for once while it rests there, its ceiling kept.
+    /// Looked for once while it rests there, its ceiling kept.
     fn rest_cell(&mut self, prop: usize, pos: Vec3, pose: &ShipPose) -> i32 {
         let looked = pose.cell_at(pos);
         self.rest_cells[prop] = looked;
@@ -481,7 +457,7 @@ impl Hazards {
         looked
     }
 
-    /// Every crate of crates that came to rest this tick rests from the next: standing still on her own floor — not another crate's lid, which may move under it — touching nothing that would move it, so that stepping it would leave it as it is.
+    /// Still, on her own floor (not a lid, which may move), touching nothing: rests from next tick.
     fn settle(&mut self, state: &MatchState, crates: &[i32]) {
         for &index in crates {
             let crate_ = &state.props[index as usize];
@@ -501,12 +477,11 @@ impl Hazards {
         }
     }
 
-    /// Every crate at rest stepped from the next tick on.
     fn unrest(&mut self) {
         self.at_rest.clear();
     }
 
-    /// The crates at rest by the doorway of every door whose leaf has slid since this was last asked — all a leaf of it reaches (DoorLeaves.Doorway) — maybe one twice.
+    /// Crates at rest in the doorway of a door slid since last asked; maybe one twice.
     fn by_moved_doors(&mut self) -> Vec<i32> {
         let mut found = Vec::new();
         let surfaces = self.surfaces.borrow();
@@ -531,7 +506,6 @@ impl Hazards {
         found
     }
 
-    /// Whether a crate, grounded, touches anything that would move it were it stepped: a railing, or anything holding it back in the deck plane.
     fn touches(&self, crate_: &PropState) -> bool {
         let prop = &self.props[crate_.prop as usize];
         let surfaces = self.surfaces.borrow();
@@ -566,7 +540,7 @@ impl Hazards {
         !held.is_empty()
     }
 
-    /// Another crate, met this tick by a crate of crates while at rest: stepped from here on with them, in their order, as if it had been all along — it has not moved.
+    /// Stepped from here on, in index order, as if it had been all along: it has not moved.
     fn wake(&mut self, state: &MatchState, crates: &mut Vec<i32>, other: i32) {
         let prop = other as usize;
         if self.turn[prop] != Turn::Rests as u8 {
@@ -586,8 +560,6 @@ impl Hazards {
         crates.insert(at, other);
     }
 
-    /// Wakes every crate at rest a solid crate's circle may reach where it stands now; one it has
-    /// moved into is stepped in its turn, in index order.
     fn stir_near(&mut self, state: &MatchState, crates: &mut Vec<i32>, crate_: i32) {
         let prop = crate_ as usize;
         if self.solid[prop] == 0 {
@@ -608,12 +580,10 @@ impl Hazards {
         self.reached = reached;
     }
 
-    /// Whether the span a crate hangs on is gone under a pose: failed by the sinking, broken by the match, or gone with its deck.
     fn span_gone(&self, crate_: &PropState, pose: &ShipPose) -> bool {
         let span = self.props[crate_.prop as usize].railing;
 
-        // A prop hung on no span (-1: only a test hangs one so, test_grab) reads her last
-        // railing's deck, as GDScript's railings[-1] does: ported as it is.
+        // Span -1 (only test_grab) reads her last railing's deck, as GDScript's railings[-1].
         let hung_on = if span < 0 {
             self.layout.railings.len() as i32 + span
         } else {
@@ -627,7 +597,6 @@ impl Hazards {
             )
     }
 
-    /// Every body on board — not out, climbing or swimming — in the strip of a funnel landing on a tick knocked down, seat by seat in ascending order.
     fn strike(
         &self,
         state: &mut MatchState,
@@ -676,7 +645,7 @@ impl Hazards {
         }
     }
 
-    /// The railing of hers that a railing of the Surfaces these are asked of is (Pieces.Rail).
+    /// Her railing for one of this piece's Surfaces (Pieces.Rail).
     pub fn rail(&self, railing: i32) -> i32 {
         match &self.pieces {
             None => railing,
@@ -684,8 +653,7 @@ impl Hazards {
         }
     }
 
-    /// The solid props on board over this piece as a shove may land on them, crate n being
-    /// candidate first + n: only those within reach of a body's circle about one of the origins.
+    /// Crate n is candidate first + n.
     pub fn candidates(
         &self,
         state: &MatchState,
@@ -732,7 +700,7 @@ impl Hazards {
         found
     }
 
-    /// A shove of a speed landing on the crate a hit names, numbered from first as Candidates() numbered it: sent at that speed weighed by the two masses — never faster than the shove: a light one goes at its speed — and the shover's, for its credit.
+    /// Weighed by the two masses, never faster than the shove: a light crate goes at its speed.
     pub fn shove(
         &self,
         state: &mut MatchState,
@@ -744,8 +712,7 @@ impl Hazards {
         let crate_ = &mut state.props[(hit.target - first) as usize];
         let mass = self.props[crate_.prop as usize].mass;
 
-        // Worked in Godot's 32-bit floats: the doubles' product rounds a bit apart for some
-        // shoves, and a crate's speed is held to the bit (test_furniture).
+        // In Godot's 32-bit floats: a crate's speed is held to the bit (test_furniture).
         let mut sent = (hit.direction * SimMath::round_to_single(speed)).held();
         if mass > self.rules.body_mass {
             sent = (sent * SimMath::round_to_single(self.rules.body_mass)).held();
@@ -757,7 +724,7 @@ impl Hazards {
         crate_.shoved_at = tick;
     }
 
-    /// Takes a blow's amount off its span and breaks it when nothing is left: it is gone from Surfaces at once, under a pose. True when the span is broken.
+    /// True when the span is broken: gone from Surfaces at once.
     pub fn damage(
         &mut self,
         state: &mut MatchState,
@@ -788,9 +755,7 @@ impl Hazards {
         true
     }
 
-    /// Whether a staggered player slams into the crate a contact is with at crate_impact_speed or
-    /// more: the two then part by their masses, and the crate is credited to the shove that sent
-    /// the body. A body frozen in a hit-stop never does.
+    /// The crate is credited to the shove that sent the body; a body in a hit-stop never slams.
     pub fn slams(
         &self,
         state: &mut MatchState,
@@ -828,8 +793,7 @@ impl Hazards {
         true
     }
 
-    /// Whether a player pushes the crate a contact is with before it: a piece of furniture that
-    /// gives way, the body not in a hit-stop. The two share the speed into it by their masses.
+    /// Furniture that gives way shares the speed into it by the two masses.
     pub fn gives(&self, state: &mut MatchState, seat: i32, contact: &surfaces::Contact) -> bool {
         let MatchState { seats, props, .. } = state;
         let player = &mut seats[seat as usize];
@@ -858,7 +822,7 @@ impl Hazards {
         true
     }
 
-    /// Gravity in the air; afloat, crate_float_pull of the downhill pull at any slope, and the water's drag toward the current there (Currents); on the deck, the downhill pull past its grip angle, and its friction.
+    /// Afloat, crate_float_pull of the downhill pull at any slope, dragged toward the current.
     fn forces(&self, state: &mut MatchState, crates: &[i32], pose: &Arc<ShipPose>) {
         let dt = Ticks::SECONDS_PER_TICK;
         let gravity = pose.ship_gravity(self.rules.gravity);
@@ -899,8 +863,7 @@ impl Hazards {
         }
     }
 
-    /// Integration, then contacts, crate by crate, pass after pass until nothing moves, the tick
-    /// cut so no crate crosses more than its radius in a step. A crate at rest run into joins them.
+    /// The tick cut so no crate crosses more than its radius in a step.
     fn move_crates(
         &mut self,
         state: &mut MatchState,
@@ -937,8 +900,7 @@ impl Hazards {
                 at = Self::after(crates, at, index);
             }
 
-            // Each crate meets the others where they stand now, the earlier ones moved:
-            // Surfaces is told of each as it moves.
+            // Each meets the others where they stand now: Surfaces is told of each as it moves.
             for _contact_pass in 0..Movement::CONTACT_PASSES {
                 let mut held = false;
                 at = 0;
@@ -962,7 +924,7 @@ impl Hazards {
         }
     }
 
-    /// Where in crates the one after a crate is, which stood at a place before a crate woken in its turn may have come before it.
+    /// A crate woken in its turn may have come before the one at `at`.
     fn after(crates: &[i32], at: usize, crate_: i32) -> usize {
         if crates[at] == crate_ {
             return at + 1;
@@ -975,7 +937,7 @@ impl Hazards {
         }
     }
 
-    /// Whatever stops a crate in the deck plane, met at the height its underside stood at before this tick's move: another crate takes its share of the speed (Knock) — one at rest joins crates (Wake) — anything else holds it. True when it moved it.
+    /// Met at the height its underside stood at before this tick's move. True when it moved it.
     fn blockers(
         &mut self,
         state: &mut MatchState,
@@ -1015,8 +977,7 @@ impl Hazards {
         !contacts.is_empty()
     }
 
-    /// Moves a crate out of another and parts the two by their masses, with crate_restitution of
-    /// their speed from crate_impact_speed; the faster hands on its shover within credit_window.
+    /// The faster crate hands on its shover within credit_window.
     fn knock(
         &self,
         state: &mut MatchState,
@@ -1028,8 +989,7 @@ impl Hazards {
         let props = &mut state.props;
         let (mine_at, theirs_at) = (index as usize, other_index as usize);
         let normal = contact.normal;
-        // Held as Godot's Vector3 holds it: moved out, the two crates just touch, and the
-        // float's last digit says whether the next pass still finds them meeting.
+        // Held as Godot's Vector3: the last digit says if the next pass still finds them meeting.
         props[mine_at].pos =
             (props[mine_at].pos + (Vec3::new(normal.x, 0.0, normal.y) * contact.depth)).held();
         let mut mine = Vec2::new(props[mine_at].vel.x, props[mine_at].vel.z);
@@ -1072,7 +1032,7 @@ impl Hazards {
         }
     }
 
-    /// A railing holds a crate as it holds a body — in the air, only from the side it came from — unless the crate crosses it at railing_break_speed or more and breaks it, as a harmless one never does. True when it moved it.
+    /// Held as a body is, unless crossing at railing_break_speed breaks it. True when it moved it.
     fn railings(
         &mut self,
         state: &mut MatchState,
@@ -1139,10 +1099,8 @@ impl Hazards {
         held
     }
 
-    /// Moves a crate out of a contact in the deck plane and takes the velocity into it.
     fn hold(crate_: &mut PropState, contact: &surfaces::Contact) {
-        // Held as Godot's Vector3 holds it: a crate pinned in a corner just touches both walls,
-        // and the float's last digit says which of them the next pass finds it against.
+        // Held as Godot's Vector3: in a corner, the last digit says which wall the next pass finds.
         crate_.pos = (crate_.pos
             + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * contact.depth))
             .held();
@@ -1154,8 +1112,7 @@ impl Hazards {
         }
     }
 
-    /// Every crate against every body whose circle and height it overlaps. A body on a crate's lid
-    /// is not in its way, and a crate never comes down on a swimmer. A crate at rest met joins.
+    /// A body on a crate's lid is not in its way, and a crate never comes down on a swimmer.
     fn run_into_bodies(
         &mut self,
         state: &mut MatchState,
@@ -1182,9 +1139,7 @@ impl Hazards {
         }
 
         let mut visit: Vec<i32> = Vec::new();
-        // Once she is in pieces a crate may stand over one piece and be stood on another's
-        // Surfaces: the crates at rest are asked of this piece's own, where every loose crate
-        // over it not stepped this tick rests (Stirring), as it stood all along.
+        // In pieces, a crate over one may stand in another's Surfaces: ask this piece's at_rest.
         let broken = self.is_broken();
         for &index in crates.iter() {
             visit.push(state.props[index as usize].prop);
@@ -1217,7 +1172,7 @@ impl Hazards {
             let radius = self.props[prop_at].radius;
             let height = self.props[prop_at].height;
             let reach = radius + self.rules.body_radius;
-            // Clear of the box round every body, as most crates are: no body within reach.
+            // Clear of the box round every body, as most crates are.
             let clear = reach + Self::REACH_SLACK;
             let pos = state.props[crate_at].pos;
             if pos.x <= box_[0] - clear
@@ -1229,7 +1184,7 @@ impl Hazards {
             }
 
             for &seat in &bodies {
-                // Out of reach first: the cheapest test, and most pairs fail it.
+                // Reach first: the cheapest test, and most pairs fail it.
                 let player_pos = state.seats[seat].pos;
                 let crate_pos = state.props[crate_at].pos;
                 let offset = Vec2::new(player_pos.x - crate_pos.x, player_pos.z - crate_pos.z);
@@ -1264,7 +1219,6 @@ impl Hazards {
                     tick,
                     events,
                 );
-                // Her walls hold the body the crate pushed, and the body the crate.
                 BodyHold::walled(
                     &self.surfaces.borrow(),
                     &self.rules,
@@ -1273,7 +1227,7 @@ impl Hazards {
                     reach,
                 );
                 box_ = Self::box_of(&state.seats, &bodies);
-                // The body moved: a later crate at rest it now reaches is asked in its turn.
+                // The body moved: a later crate it now reaches is asked in its turn.
                 self.within_reach(&mut visit, broken, state.seats[seat].pos, prop);
             }
         }
@@ -1283,7 +1237,7 @@ impl Hazards {
         }
     }
 
-    /// The least and most x and z of bodies' middles.
+    /// Min x, max x, min z, max z.
     fn box_of(seats: &[PlayerState], bodies: &[usize]) -> [f64; 4] {
         let mut box_ = [
             f64::INFINITY,
@@ -1302,7 +1256,7 @@ impl Hazards {
         box_
     }
 
-    /// Adds to visit every crate standing on a grid — the crates at rest once she is broken, else her Surfaces' stands — within reach of a player's circle (its feet at a point) whose index is above after, unless it is there already, keeping its order from after on.
+    /// Crates above `after` within a body's reach, kept sorted; broken, only those at rest.
     fn within_reach(&self, visit: &mut Vec<i32>, broken: bool, feet: Vec3, after: i32) {
         let near = if broken {
             self.at_rest
@@ -1327,7 +1281,7 @@ impl Hazards {
         }
     }
 
-    /// Godot's bsearch over a list: the first place a value could go in keeping the order — as Godot's binary search steps, whatever order the list is in.
+    /// Godot's bsearch, step for step, whatever order the list is in.
     fn lower_bound(values: &[i32], value: i32) -> usize {
         let mut low = 0;
         let mut high = values.len();
@@ -1343,9 +1297,7 @@ impl Hazards {
         low
     }
 
-    /// A crate and a player overlapping along a normal (crate to body) part by their masses: at
-    /// crate_impact_speed or more a solid crate staggers the body, slower it pushes it. A hit
-    /// credits the seat that shoved the crate within credit_window.
+    /// `normal` from crate to body; a hit credits whoever shoved the crate within credit_window.
     fn collide(
         &self,
         crate_: &mut PropState,
@@ -1360,8 +1312,7 @@ impl Hazards {
         let apart = Vec3::new(normal.x, 0.0, normal.y) * overlap;
         player.pos = player.pos + (apart * (mass / total));
 
-        // Held as a Godot Vector3 holds it: a body leaning on a laden crate presses it back a few
-        // billionths of a metre a tick, which doubles add up into a creep (test_cargo_momentum).
+        // Held as Godot's Vector3, or a body leaning on it makes doubles creep (test_cargo_momentum).
         crate_.pos = (crate_.pos - (apart * (self.rules.body_mass / total))).held();
         let moving = if player.is_frozen() {
             player.held_vel
@@ -1417,7 +1368,6 @@ impl Hazards {
         player.last_hit_at = tick;
     }
 
-    /// Whether a player's last hit, within credit_window of a tick, is credited to anything but a crate.
     fn credited_elsewhere(&self, player: &PlayerState, prop: i32, tick: i32) -> bool {
         if tick - player.last_hit_at >= self.credit_window_ticks || player.last_hit_crate == prop {
             return false;
@@ -1426,12 +1376,11 @@ impl Hazards {
         player.last_hit_by != -1 || player.last_hit_crate != -1
     }
 
-    /// Whether a player's last hit, within credit_window of a tick, is a crate's.
     fn credited_to(&self, player: &PlayerState, prop: i32, tick: i32) -> bool {
         tick - player.last_hit_at < self.credit_window_ticks && player.last_hit_crate == prop
     }
 
-    /// What each crate stands on: a grounded one follows its surface within step_height and goes over an edge deeper than that; a falling one comes down on the highest surface under it. Never on its own lid. A floating one is the water's (Float).
+    /// Never on its own lid; a floating one is the water's (Float).
     fn ground(&self, state: &mut MatchState, crates: &[i32]) {
         let surfaces = self.surfaces.borrow();
         for &index in crates {
@@ -1473,7 +1422,7 @@ impl Hazards {
         }
     }
 
-    /// A crate with its cell's water deep enough over its underside to lift it (PropKind.Lift): standing, it floats off its floor; falling, it is lost — or comes down afloat, if it floats aboard. One afloat rides the water (Float).
+    /// Lifted (PropKind.Lift), a falling crate is lost unless it floats aboard.
     fn sea(
         &mut self,
         state: &mut MatchState,
@@ -1508,9 +1457,7 @@ impl Hazards {
         self.lose(state, &lost, tick, events);
     }
 
-    /// Floats a crate on its cell's water under a pose, never under its floor, setting it down when
-    /// the water falls crate_aground_slack short. True when it is lost: at the ceiling, adrift, or
-    /// with nothing under it.
+    /// True when it is lost: at the ceiling, adrift, or with nothing under it.
     fn float(&self, crate_: &mut PropState, pose: &ShipPose) -> bool {
         let prop = &self.props[crate_.prop as usize];
         let kind = &self.kinds[crate_.prop as usize];
@@ -1551,7 +1498,6 @@ impl Hazards {
         crate_.pos.y + prop.height >= roof
     }
 
-    /// Crates gone into the sea.
     fn lose(
         &mut self,
         state: &mut MatchState,
@@ -1569,7 +1515,6 @@ impl Hazards {
         }
     }
 
-    /// Hands Surfaces the railings the match has broken and where its crates stand.
     fn stand(&self, state: &MatchState, pose: &Arc<ShipPose>) {
         match &self.pieces {
             None => self.surfaces.borrow_mut().honour(
@@ -1586,7 +1531,6 @@ impl Hazards {
         }
     }
 
-    /// Tells Surfaces where a crate alone stands now, under a pose, as Stand would tell it with the rest.
     fn stand_one(&self, state: &MatchState, index: i32, pose: &Arc<ShipPose>) {
         let crate_ = &state.props[index as usize];
         match &self.pieces {

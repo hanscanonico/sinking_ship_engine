@@ -1,6 +1,4 @@
-//! The bonuses lying in a match, tick by tick (ADR 0104, 0105): those the plan brings, at a spot of
-//! her rooms, on her open decks or afloat alongside her; those knocked loose, dropped and spilled,
-//! lying where they fall or riding the water; and those the sea takes.
+//! The bonuses lying in a match: brought, knocked loose, afloat, taken by the sea (ADR 0104, 0105).
 
 use super::MatchSim;
 use crate::bonus_plan::BonusPlan;
@@ -20,8 +18,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bonus knocked out of a seat's hands on this tick, landing as the tick ends: which seat, by
-/// whose shove, the kind, and the way the shove sent it, in her space.
+/// Knocked out of a seat's hands, landing as the tick ends; `way` in her space.
 #[derive(Clone, Debug)]
 pub(super) struct Loosened {
     pub seat: i32,
@@ -30,13 +27,13 @@ pub(super) struct Loosened {
     pub way: Vec2,
 }
 
-/// A bonus falling as the tick ends: from where toward where, its kind, whether it comes aboard
-/// anew (spilled), and the seat it was knocked from and its shover, if knocked loose.
 struct Fall {
     from: Vec3,
     to: Vec3,
     kind: i32,
+    /// Comes aboard anew (spilled).
     came: bool,
+    /// The seat knocked from, and its shover.
     knocked: Option<(i32, i32)>,
 }
 
@@ -52,14 +49,13 @@ impl Fall {
     }
 }
 
-/// Where a planned bonus may come: a bonus spot of her rooms, or a point of her open decks.
 enum Place {
     Spot(i32),
     Deck(Vec3),
 }
 
 impl MatchSim {
-    /// Her footprint, x along her and z across: every platform and room of her layout.
+    /// x along her, z across: every platform and room of her layout.
     pub(super) fn footprint_of(sim: &MatchSim) -> Rect2 {
         let layout = &sim.config.ship;
         let mut areas = layout
@@ -73,9 +69,6 @@ impl MatchSim {
         areas.fold(first, |all, area| all.merge(area))
     }
 
-    /// The sea takes the bonuses at a spot under it, or on no deck standing; a bonus loose on a
-    /// deck the sea reaches floats; one afloat drifts and rides the water, set down where it
-    /// falls away under it, lost under a ceiling, far off her, or with her piece gone.
     pub(super) fn bonuses_kept(
         &mut self,
         pose_now: &Arc<ShipPose>,
@@ -109,7 +102,6 @@ impl MatchSim {
         self.state.bonuses = kept;
     }
 
-    /// A bonus at its spot, kept while the spot is on a deck standing and dry.
     fn kept_at_spot(&self, bonus: &mut BonusState, pose_now: &Arc<ShipPose>, tick: i32) -> bool {
         let at = self.config.ship.bonus_spots[bonus.spot as usize].point;
         let piece = self.spot_piece(at, pose_now, tick);
@@ -122,7 +114,7 @@ impl MatchSim {
         true
     }
 
-    /// A bonus loose on a deck, kept while that deck stands: afloat once the water reaches it.
+    /// Afloat once the water reaches it.
     fn kept_on_deck(&self, bonus: &mut BonusState, pose_now: &Arc<ShipPose>, tick: i32) -> bool {
         let piece = self.spot_piece(bonus.pos, pose_now, tick);
         if piece == -1 {
@@ -139,8 +131,7 @@ impl MatchSim {
         true
     }
 
-    /// A bonus afloat: carried by her currents inside her, drifting away from her outside, on
-    /// the water's top; set down on a floor the water leaves, lost under a ceiling or far off.
+    /// Set down on a floor the water leaves; lost under a ceiling or far off.
     fn kept_afloat(
         &self,
         bonus: &mut BonusState,
@@ -202,8 +193,7 @@ impl MatchSim {
         surfaces.ceiling(bonus.pos, 0.0) > water + kind.height
     }
 
-    /// The piece a bonus afloat floats by: the one standing over its x, else its own while it
-    /// stands; -1 once that is gone.
+    /// The one standing over its x, else its own while it stands; -1 once that is gone.
     fn afloat_piece(&self, bonus: &BonusState, pose_now: &Arc<ShipPose>, tick: i32) -> i32 {
         let standing = &pose_now.standing;
         let mut piece = self.pieces.borrow().piece_at(standing, bonus.pos.x);
@@ -223,7 +213,7 @@ impl MatchSim {
         }
     }
 
-    /// The way off her a point outside her drifts: across her, from her middle line.
+    /// Across her, from her middle line.
     fn away_from_her(&self, at: Vec3) -> Vec2 {
         let middle = self.footprint.get_center();
         if at.z >= middle.y {
@@ -233,20 +223,19 @@ impl MatchSim {
         }
     }
 
-    /// The deck surfaces of a piece of her, her own frame's.
     fn deck_of(&self, piece: i32) -> Shared<Surfaces> {
         let faces = self.pieces.borrow_mut().faces(piece);
         let deck = faces.borrow_mut().surfaces(Up::Deck as i32, None);
         deck
     }
 
-    /// The height of the highest floor of hers — no crate's lid — at or under a point, if any.
+    /// No crate's lid counts.
     fn floor_under(surfaces: &Surfaces, at: Vec3) -> Option<f64> {
         let under = surfaces.highest_at_or_below(at, surfaces.count(), Surfaces::NONE);
         (under != Surfaces::NONE).then(|| surfaces.height_at(under, at))
     }
 
-    /// The piece a spot is on while its deck is a floor and it is not gone; -1 else.
+    /// -1 unless its deck is a floor and not gone.
     pub(super) fn spot_piece(&self, at: Vec3, pose_now: &Arc<ShipPose>, tick: i32) -> i32 {
         let piece = self.pieces.borrow().piece_at(&pose_now.standing, at.x);
         if piece == -1 || self.state.up[piece as usize] != Up::Deck as i32 {
@@ -261,9 +250,7 @@ impl MatchSim {
         }
     }
 
-    /// Brings the planned bonuses due on the tick: each at a place open, or afloat alongside her
-    /// — from sea_from of her sinking while fewer than sea_least float off her, or with no place
-    /// open — when the rules keep any there.
+    /// Afloat alongside her from sea_from while fewer than sea_least float, or with no place open.
     pub(super) fn bonuses_come(
         &mut self,
         pose_now: &Arc<ShipPose>,
@@ -320,13 +307,12 @@ impl MatchSim {
         }
     }
 
-    /// The place among `count` a pick, 0…1, lands on (BonusPlan.spot_of's rule).
+    /// BonusPlan.spot_of's rule.
     fn picked(pick: f64, count: usize) -> usize {
         let count = count as i32;
         SimMath::min_i32(SimMath::floor_to_int(pick * count as f64), count - 1) as usize
     }
 
-    /// How many bonuses float off her: afloat outside her footprint.
     fn afloat_off(&self) -> i32 {
         self.state
             .bonuses
@@ -340,7 +326,7 @@ impl MatchSim {
             .count() as i32
     }
 
-    /// A bonus afloat sea_off off her side: along her and on the side `sea`, 0…1, says.
+    /// sea_off off her side, along her and on the side `sea` (0…1) says.
     fn alongside(
         &self,
         rules: &BonusRules,
@@ -366,8 +352,7 @@ impl MatchSim {
         Some(BonusState::loose(0, -1, piece, at, true))
     }
 
-    /// The places a planned bonus may come now: the bonus spots no bonus lies at whose room's
-    /// floor is dry, on a deck standing; then, with `decks`, her spawns, dry and clear of bonuses.
+    /// Free spots with a dry floor; then, with `decks`, her spawns, dry and clear of bonuses.
     fn open_places(&self, pose_now: &Arc<ShipPose>, tick: i32, decks: bool) -> Vec<Place> {
         let mut open = Vec::new();
         for (spot, at) in self.config.ship.bonus_spots.iter().enumerate() {
@@ -418,9 +403,7 @@ impl MatchSim {
         open
     }
 
-    /// Takes up to knocked_loose bonuses, and `more` for the shover's Heavy hands, out of a seat's
-    /// hands, drawn from a stream of the tick and seat, for a shove sending it `way` in its piece's
-    /// frame: each lands as the tick ends (BonusesLoosed).
+    /// Up to knocked_loose, `more` for Heavy hands; `way` in its piece's frame (BonusesLoosed).
     pub(super) fn knock_loose(
         &mut self,
         seat: i32,
@@ -464,8 +447,7 @@ impl MatchSim {
         self.rerule(seat);
     }
 
-    /// A seat going out drops every bonus it has, where it is, as the tick ends; the rules
-    /// without drops let them go with it.
+    /// Rules without drops let them go with it.
     pub(super) fn drop_all(&mut self, seat: i32, tick: i32, events: &mut Vec<SimEvent>) {
         let drops = self
             .config
@@ -484,9 +466,7 @@ impl MatchSim {
         self.dropped.push((seat, held));
     }
 
-    /// Lands what came loose on the tick — knocked out of hands, flying their way; dropped by
-    /// seats going out; spilled by her events, the plan's and lifted crates' — each on the floor
-    /// it falls on, or afloat; one with no piece of her under it is lost.
+    /// One with no piece of her under it is lost.
     pub(super) fn bonuses_loosed(
         &mut self,
         pose_now: &Arc<ShipPose>,
@@ -543,13 +523,12 @@ impl MatchSim {
         }
     }
 
-    /// Where a seat stands in her space, out of its piece's frame while that piece is turned.
     fn seat_in_her(&self, seat: i32) -> Vec3 {
         let player = &self.state.seats[seat as usize];
         Faces::to_ship(self.up_of(player.piece)) * player.pos
     }
 
-    /// The way up a piece of her stands now; a deck's for none.
+    /// A deck's for none.
     fn up_of(&self, piece: i32) -> i32 {
         usize::try_from(piece)
             .ok()
@@ -558,8 +537,7 @@ impl MatchSim {
             .unwrap_or(Up::Deck as i32)
     }
 
-    /// The bonuses spilled by the crates and furniture of hers the water lifted off their floors
-    /// on the tick, each by spill_cargo, from a stream of the tick and crate.
+    /// From crates the water lifted off their floors on the tick, each by spill_cargo.
     fn cargo_spills(
         &self,
         rules: &BonusRules,
@@ -603,9 +581,7 @@ impl MatchSim {
         }
     }
 
-    /// A bonus of a kind falling from `from` toward `to`, short of a wall on the way: lying on
-    /// the floor of hers it lands on, dry; else afloat on the water there. None off every piece
-    /// of her standing.
+    /// Short of a wall on the way; afloat on a wet floor; none off every piece standing.
     fn fall_to(
         &self,
         rules: &BonusRules,

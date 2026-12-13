@@ -1,38 +1,33 @@
-//! Per column of a Surfaces' grid, its level surfaces (decks, blockers' tops) highest first: a
-//! point falling straight down finds what it lands on by a search from its height, where a
-//! liner on end has hundreds over one. A column is read the first time it is asked (ADR 0087).
+//! Per grid column, its level surfaces highest first, searched from a height (ADR 0087).
 
 use std::cmp::Ordering;
 use std::sync::OnceLock;
 
-/// A level surface of a column: how high it stands wherever the point, and the lowest band
-/// of the grid it is in (SpatialIndex::first_band).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Level {
     pub top: f64,
     pub surface: i32,
+    /// SpatialIndex::first_band.
     pub band: i32,
 }
 
-/// A surface of a column whose height is asked point by point: a stair, and a blocker a
-/// funnel stands on, whose top comes down with it.
+/// Asked point by point: a stair, or a blocker whose top comes down with its funnel.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sloped {
     pub surface: i32,
     pub band: i32,
 }
 
-/// A column's surfaces: the level ones highest first, ties to the lower number, and the
-/// others in number order.
 #[derive(Debug, Default)]
 pub struct Column {
+    /// Highest first, ties to the lower number.
     levels: Box<[Level]>,
+    /// In number order.
     pub others: Box<[Sloped]>,
 }
 
 impl Column {
-    /// A column of level surfaces in any order, none standing at no height (NaN: nothing ever
-    /// lands on it), and of the others in number order.
+    /// Levels in any order; a NaN top is dropped, as nothing ever lands on it.
     pub fn new(mut levels: Vec<Level>, others: Vec<Sloped>) -> Self {
         levels.retain(|level| !level.top.is_nan());
         levels.sort_by(|a, b| {
@@ -45,40 +40,34 @@ impl Column {
         }
     }
 
-    /// The level surfaces standing no higher than a height, highest first: all of them for a
-    /// height that is no number, which the asker's own test of each then turns down.
+    /// All of them for a NaN height, which the asker's own test then turns down.
     pub fn at_or_below(&self, height: f64) -> &[Level] {
         let from = self.levels.partition_point(|level| level.top > height);
         &self.levels[from..]
     }
 
-    /// Every level surface, highest first.
     pub fn levels(&self) -> &[Level] {
         &self.levels
     }
 }
 
-/// The columns of a grid, each read the first time it is asked and kept: a Surfaces and its
-/// copies share one, and what a column holds is her layout's alone, whoever reads it.
+/// Shared by a Surfaces and its copies: a column holds her layout's alone, whoever reads it.
 #[derive(Debug)]
 pub struct LevelColumns {
     columns: Vec<OnceLock<Column>>,
 }
 
 impl LevelColumns {
-    /// Columns for a grid of so many cells in its plane, none read yet.
     pub fn new(cells: i32) -> Self {
         LevelColumns {
             columns: (0..cells).map(|_| OnceLock::new()).collect(),
         }
     }
 
-    /// A cell's column, read by `read` if it has not been.
     pub fn column(&self, cell: i32, read: impl FnOnce() -> Column) -> &Column {
         self.columns[cell as usize].get_or_init(read)
     }
 
-    /// How many columns have been read: what a test counts.
     pub fn read(&self) -> usize {
         self.columns
             .iter()
@@ -99,8 +88,7 @@ mod tests {
         }
     }
 
-    /// Highest first, a height shared going to the lower number — a deck at 0 and one at -0
-    /// stand at one height — and nothing kept that stands at no height.
+    /// A deck at 0 and one at -0 stand at one height.
     #[test]
     fn a_column_is_ordered_highest_first_ties_to_the_lower_number() {
         let column = Column::new(
@@ -123,7 +111,6 @@ mod tests {
         assert_eq!(column.others.len(), 1);
     }
 
-    /// The search from a height starts at the first surface standing no higher than it.
     #[test]
     fn a_height_finds_where_its_levels_start() {
         let column = Column::new(
@@ -146,7 +133,6 @@ mod tests {
         assert_eq!(from(f64::NAN), [3, 1, 2, 0]);
     }
 
-    /// A column is read once, by its first asker.
     #[test]
     fn a_column_is_read_once() {
         let columns = LevelColumns::new(3);

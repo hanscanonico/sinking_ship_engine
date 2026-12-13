@@ -1,14 +1,10 @@
-//! A little-endian byte buffer written field by field and read back the same way (InputLog,
-//! ReplayFile). Reading past the end or a field that does not decode turns `ok` off and answers
-//! zero, so a reader checks `ok` once at the end. No file crosses to Godot: the bytes are ours.
+//! Little-endian; a bad read turns `ok` off and answers zero, so a reader checks `ok` once.
 
-/// The kinds of value `put_var` writes, by the number that announces each.
 const KIND_BOOL: i32 = 1;
 const KIND_INT: i32 = 2;
 const KIND_STRING: i32 = 4;
 
-/// A value `put_var` writes and `variant` reads: C# writes a `bool`, an `int` or a `long`
-/// (both as a whole number of 64 bits) or a `string`, and reads a whole number back as a `long`.
+/// C# writes an `int` or a `long` as 64 bits, and reads a whole number back as a `long`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Variant {
     Bool(bool),
@@ -46,7 +42,6 @@ impl From<String> for Variant {
     }
 }
 
-/// A byte buffer written and read field by field (C# `ByteCursor`).
 #[derive(Clone, Debug)]
 pub struct ByteCursor {
     pub ok: bool,
@@ -61,7 +56,6 @@ impl Default for ByteCursor {
 }
 
 impl ByteCursor {
-    /// An empty cursor, to write.
     pub fn new() -> Self {
         ByteCursor {
             ok: true,
@@ -70,7 +64,6 @@ impl ByteCursor {
         }
     }
 
-    /// A cursor over bytes, to read (C#'s `new ByteCursor(bytes)`).
     pub fn from_bytes(bytes: &[u8]) -> Self {
         ByteCursor {
             ok: true,
@@ -83,7 +76,6 @@ impl ByteCursor {
         self.bytes.clone()
     }
 
-    /// Whether every byte has been read.
     pub fn at_end(&self) -> bool {
         self.at == self.bytes.len()
     }
@@ -96,18 +88,15 @@ impl ByteCursor {
         self.bytes.extend_from_slice(&value.to_le_bytes());
     }
 
-    /// The string's UTF-8 bytes, their length first.
     pub fn put_string(&mut self, value: &str) {
         self.put_bytes(value.as_bytes());
     }
 
-    /// A length, then that many bytes.
     pub fn put_bytes(&mut self, value: &[u8]) {
         self.put_s32(value.len() as i32);
         self.bytes.extend_from_slice(value);
     }
 
-    /// A value — a bool, a whole number or a string — as its kind and itself, its length first.
     pub fn put_var(&mut self, value: &Variant) {
         let mut inner = ByteCursor::new();
         match value {
@@ -146,8 +135,7 @@ impl ByteCursor {
         i64::from_le_bytes(self.bytes[from..self.at].try_into().expect("eight bytes"))
     }
 
-    /// The next length-prefixed string; bytes that are not UTF-8 read as U+FFFD, as .NET's
-    /// decoder reads them.
+    /// Bytes that are not UTF-8 read as U+FFFD, as .NET's decoder reads them.
     pub fn string(&mut self) -> String {
         let encoded = self.bytes_next();
         if self.ok {
@@ -157,7 +145,6 @@ impl ByteCursor {
         }
     }
 
-    /// The next length-prefixed run of bytes.
     pub fn bytes_next(&mut self) -> Vec<u8> {
         let count = self.s32();
         if !self.ok || count < 0 || !self.take(count as usize) {
@@ -168,8 +155,7 @@ impl ByteCursor {
         self.bytes[self.at - count as usize..self.at].to_vec()
     }
 
-    /// The next length-prefixed value — a bool, a long or a string; `None`, and not `ok`,
-    /// when it does not decode.
+    /// `None`, and not `ok`, when it does not decode.
     pub fn variant(&mut self) -> Option<Variant> {
         let encoded = self.bytes_next();
         if !self.ok {
@@ -192,7 +178,6 @@ impl ByteCursor {
         decoded
     }
 
-    /// Exactly so many raw bytes.
     pub fn raw(&mut self, count: i32) -> Vec<u8> {
         if count < 0 || !self.take(count as usize) {
             self.ok = false;

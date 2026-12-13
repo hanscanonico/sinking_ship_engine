@@ -1,25 +1,20 @@
-//! A rectangle in a plane (Godot's Rect2): its least corner and its size. Held in 32-bit floats
-//! as Godot holds one, every sum of its own rounded to one, so decks that touch in Godot touch
-//! here; the one place the sim rounds what it works out.
+//! Godot's Rect2 in 32-bit floats, sums rounded too, so decks that touch in Godot touch here.
 
 use std::fmt;
 
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 
-/// A rectangle in a plane (C# `Rect2`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Rect2 {
     pub position: Vec2,
     pub size: Vec2,
 
-    /// Its end, worked out once as it is made, never again each time it is asked: the
-    /// spatial questions ask it of every area they pass, each time two roundings to 32 bits.
+    /// Worked out once: every spatial question asks it, two roundings to 32 bits each time.
     end: Vec2,
 }
 
 impl Rect2 {
-    /// A rectangle by its corner and size, each number held as a 32-bit float.
     pub fn new(position: Vec2, size: Vec2) -> Self {
         let position = held(position);
         let size = held(size);
@@ -30,7 +25,6 @@ impl Rect2 {
         }
     }
 
-    /// A rectangle by its corner's x and y, its width and its height (C#'s second constructor).
     pub fn from_xywh(x: f64, y: f64, width: f64, height: f64) -> Self {
         let position = Vec2::new(SimMath::round_to_single(x), SimMath::round_to_single(y));
         let size = Vec2::new(
@@ -44,22 +38,18 @@ impl Rect2 {
         }
     }
 
-    /// Its greatest corner: its position plus its size.
     pub fn end(&self) -> Vec2 {
         self.end
     }
 
-    /// Godot's get_area: its width by its depth, as one 32-bit float.
     pub fn get_area(&self) -> f64 {
         SimMath::round_to_single(self.size.x * self.size.y)
     }
 
-    /// Its middle: its position plus half its size.
     pub fn get_center(&self) -> Vec2 {
         held(self.position + (self.size * 0.5))
     }
 
-    /// Godot's merge: the least rectangle round this one and another.
     pub fn merge(&self, other: Rect2) -> Rect2 {
         let low = Vec2::new(
             SimMath::min(other.position.x, self.position.x),
@@ -74,7 +64,6 @@ impl Rect2 {
         Rect2::new(low, high - low)
     }
 
-    /// Godot's expand: this rectangle grown to hold a point.
     pub fn expand(&self, to: Vec2) -> Rect2 {
         let mut begin_x = self.position.x;
         let mut begin_y = self.position.y;
@@ -100,7 +89,6 @@ impl Rect2 {
         Rect2::from_xywh(begin_x, begin_y, end_x - begin_x, end_y - begin_y)
     }
 
-    /// Godot's intersects: whether two rectangles overlap — or touch, with their borders.
     pub fn intersects(&self, other: Rect2, include_borders: bool) -> bool {
         let end = self.end();
         let other_end = other.end();
@@ -141,7 +129,7 @@ impl Rect2 {
         true
     }
 
-    /// Godot's encloses: whether another rectangle lies wholly in this one, edges with it.
+    /// Edges count as inside.
     pub fn encloses(&self, other: Rect2) -> bool {
         let end = self.end();
         let other_end = other.end();
@@ -151,7 +139,6 @@ impl Rect2 {
             && other_end.y <= end.y
     }
 
-    /// This rectangle with every side moved out by an amount.
     pub fn grow(&self, amount: f64) -> Rect2 {
         let by = SimMath::round_to_single(amount);
         Rect2::from_xywh(
@@ -162,7 +149,7 @@ impl Rect2 {
         )
     }
 
-    /// Whether a point is in it: its least sides in, its greatest out.
+    /// Its least sides in, its greatest out.
     pub fn has_point(&self, point: Vec2) -> bool {
         let end = self.end();
         if point.x < self.position.x {
@@ -185,21 +172,19 @@ impl Rect2 {
     }
 }
 
-/// Two rectangles are equal by their corner and size (as C#'s `Equals`).
 impl PartialEq for Rect2 {
     fn eq(&self, other: &Rect2) -> bool {
         self.position == other.position && self.size == other.size
     }
 }
 
-/// As C#'s `ToString`: "[P: (x, y), S: (w, h)]".
 impl fmt::Display for Rect2 {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "[P: {}, S: {}]", self.position, self.size)
     }
 }
 
-/// A vector as a Godot vector holds it: each number the 32-bit float nearest it.
+/// Each number the 32-bit float nearest it, as a Godot vector holds it.
 fn held(value: Vec2) -> Vec2 {
     Vec2::new(
         SimMath::round_to_single(value.x),
@@ -207,7 +192,7 @@ fn held(value: Vec2) -> Vec2 {
     )
 }
 
-// Its data hash's walk (MatchConfig.Describe), here where its cache can be named.
+// MatchConfig's describe walk, here where the private `end` can be named.
 crate::match_config::describe_fields!(crate::rect2::Rect2 {
     "Position=" => position,
     ",Size=" => size,
@@ -236,7 +221,6 @@ mod tests {
         near(grown.size.x, 6.6019998);
         near(grown.size.y, 8.002);
 
-        // Its least sides in, its greatest out.
         assert!(rect.has_point(Vec2::new(-11.6, -4.0)));
         assert!(!rect.has_point(Vec2::new(-5.0, 4.0)));
         assert!(!rect.has_point(Vec2::new(-5.0, 0.0)));

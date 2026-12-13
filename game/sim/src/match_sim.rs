@@ -1,6 +1,4 @@
-//! The match, as an engine-free fixed-tick simulation. `step` with one InputFrame per seat is
-//! the only way anything happens; `snapshot` is the whole truth and `from_snapshot` continues
-//! it exactly. Once she breaks, a tick runs piece by piece of her (Pieces), aft to fore.
+//! The match as an engine-free fixed-tick sim: `snapshot` is the whole truth.
 
 mod bonus_upkeep;
 
@@ -43,27 +41,23 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// The match, as an engine-free fixed-tick simulation. `step` with one InputFrame per seat is
-/// the only way anything happens; `snapshot` is the whole truth and `from_snapshot` continues
-/// it exactly. Once she breaks, a tick runs piece by piece of her (Pieces), aft to fore.
+/// Once she breaks, a tick runs piece by piece of her (Pieces), aft to fore.
 pub struct MatchSim {
     pub config: Arc<MatchConfig>,
     pub schedule: Arc<SinkSchedule>,
-    /// Her own Surfaces, the frame of her decks: what presentation asks.
+    /// The frame of her decks, what presentation asks.
     pub surfaces: Shared<Surfaces>,
-    /// Every face of her as a surface, frame by frame.
     pub faces: Shared<Faces>,
-    /// Her pieces, the whole ship first.
+    /// The whole ship first.
     pub pieces: Shared<Pieces>,
     pub state: MatchState,
-    /// For tests: every crate stepped every tick, none passed over at rest, on every piece of her — handed to each piece's hazards as the tick stands on it (Hazards.NeverRest), where the Godot game keeps one switch for all of them.
+    /// For tests: every crate stepped every tick, on every piece (Hazards.NeverRest).
     pub never_rest: bool,
-    /// For tests: which crates the last Restore made anew, by index, the rest kept as they
-    /// stood — what C#'s tests tell by reference (ReferenceEquals), which a Vec of values has not.
+    /// For tests: crates the last Restore made anew, what C#'s tests tell by ReferenceEquals.
     #[doc(hidden)]
     pub remade: Vec<bool>,
     rules: Arc<BrawlRules>,
-    /// The hazards and the movement of the piece the tick stands on now, and per piece each, made the first time a tick stands on it.
+    /// The piece in play's; each piece's made the first time a tick stands on it.
     hazards: Shared<Hazards>,
     movement: Shared<Movement>,
     hazards_of: IndexMap<i32, Shared<Hazards>>,
@@ -80,25 +74,21 @@ pub struct MatchSim {
     hitstop_charged_ticks: i32,
     hitstop_braced_ticks: i32,
     credit_window_ticks: i32,
-    /// Per prop of the layout, its kind; and what a Grab press does (GrabReach).
     kinds: Vec<Option<Arc<PropKind>>>,
     reach: GrabReach,
-    /// Per seat, the prop it holds or -1, and its rules with that and its bonuses (SeatRules), read
-    /// as the tick starts and kept through it; PropState.Holder and PlayerState.Bonuses are the truth.
+    /// Read as the tick starts; PropState.Holder and PlayerState.Bonuses are the truth.
     hands: Vec<i32>,
     rules_by_seat: Vec<Arc<SeatRules>>,
-    /// The rules for a seat by what it has, made the first time a seat has it: keyed by the prop it holds (-1 for empty hands) and its bonuses' kinds, by their indices among the bonus rules' (Rerule).
+    /// Keyed by the held prop (-1 for none) and its bonuses' kind indices (Rerule).
     made_rules: IndexMap<String, Arc<SeatRules>>,
-    /// The seats of the piece the tick stands on that pressed Grab, in seat order.
     grabbing: Vec<i32>,
-    /// The bonuses the match plans to bring aboard, drawn once from the config and the seed: none for a match without bonuses.
     plan: BonusPlan,
-    /// Her footprint, x along her and z across (BonusUpkeep): what a bonus afloat drifts off.
+    /// x along her, z across: what a bonus afloat drifts off.
     footprint: Rect2,
-    /// The bonuses knocked loose and dropped on this tick, landing as it ends: empty between ticks.
+    /// Landing as the tick ends: empty between ticks.
     loosened: Vec<bonus_upkeep::Loosened>,
     dropped: Vec<(i32, Vec<i32>)>,
-    /// Whether the last honour (Honour) stood every crate on the whole ship, piece 0, alone.
+    /// Whether the last honour stood every crate on the whole ship, piece 0, alone.
     whole: bool,
 }
 
@@ -222,7 +212,7 @@ impl MatchSim {
         self
     }
 
-    /// A new match: seats shuffled onto the layout's spawns by the match stream, each facing amidships.
+    /// Seats shuffled onto the spawns by the match stream, each facing amidships.
     pub fn create(match_config: &Arc<MatchConfig>) -> MatchSim {
         let mut sim = MatchSim::new(Arc::clone(match_config));
         let mut match_state = MatchState::new();
@@ -268,15 +258,13 @@ impl MatchSim {
         sim
     }
 
-    /// The match continued from a snapshot, which matchConfig started.
     pub fn from_snapshot(snapshot: &Snapshot, match_config: &Arc<MatchConfig>) -> MatchSim {
         let mut sim = MatchSim::new(Arc::clone(match_config));
         sim.restore(snapshot);
         sim
     }
 
-    /// Resets this match to a snapshot of its own without building the ship again, as a predicting
-    /// client does every snapshot. Crates the snapshot has as this match has them are kept.
+    /// Without building the ship again, as a predicting client does; crates as they stand are kept.
     pub fn restore(&mut self, snapshot: &Snapshot) {
         let version = field(snapshot, "v").as_i32();
         assert!(
@@ -309,28 +297,26 @@ impl MatchSim {
         Arc::new(self.state.to_dict(Self::SNAPSHOT_VERSION))
     }
 
-    /// The match's bonus plan: what comes when, and what her events spill (ADR 0105).
+    /// What comes when, and what her events spill (ADR 0105).
     pub fn bonus_plan(&self) -> &BonusPlan {
         &self.plan
     }
 
-    /// The ship's pose now, as SinkSchedule answers it for this match.
     pub fn pose(&self) -> Arc<ShipPose> {
         self.schedule.pose_at(self.state.tick)
     }
 
-    /// Whether nothing more is stepped: nobody left, her sinking over, or the winner out after
-    /// the win (ADR 0107).
+    /// Nobody left, her sinking over, or the winner out after the win (ADR 0107).
     pub fn is_over(&self) -> bool {
         self.state.phase == MatchPhase::Ended
     }
 
-    /// Whether the match has its result (`MatchState::decided`): won, though play may go on.
+    /// Won, though play may go on.
     pub fn is_decided(&self) -> bool {
         self.state.decided()
     }
 
-    /// One tick, in its fixed order. frames is indexed by seat; a missing (null) frame repeats that seat's last one.
+    /// One tick; a missing frame repeats that seat's last one.
     pub fn step(&mut self, frames: &[Option<InputFrame>]) -> Vec<SimEvent> {
         let mut events = Vec::new();
         if self.is_over() {
@@ -356,9 +342,7 @@ impl MatchSim {
             self.stand_on(piece);
             let here = self.on(&live, piece);
 
-            // From here to the piece's turn's end the points of every body on it are in the
-            // frame of its faces that are floors (Movement.Face), and so is the pose every rule
-            // reads.
+            // Till the piece's turn ends, points and pose are in its floor faces' frame (Movement.Face).
             let movement = self.movement.clone();
             let framed = movement.borrow_mut().face(
                 &mut self.state,
@@ -415,9 +399,7 @@ impl MatchSim {
             movement.borrow_mut().unface(&mut self.state);
         }
 
-        // The bonuses aboard as the tick leaves them are those the next tick's presses find, as
-        // its snapshot shows them: the sea takes its own and the plan brings what is due
-        // once every press of this one is done.
+        // Once every press is done, the sea takes its own and the plan brings what is due.
         self.bonuses_kept(&pose_now, tick, &mut events);
         self.bonuses_come(&pose_now, tick, &mut events);
         if playing {
@@ -428,8 +410,7 @@ impl MatchSim {
                 .filter(|seat| !going.contains(seat))
                 .collect();
 
-            // The spares of the seats the last swim may put out, as they stand before any goes
-            // out — its bonuses go with a seat: one going down with her has none to count.
+            // Spares before any seat goes out: one going down with her has none to count.
             let spares = self.spares(&left);
             let cold = {
                 let players: Vec<&PlayerState> = left
@@ -475,13 +456,11 @@ impl MatchSim {
         events
     }
 
-    /// Stands the ship as the pose has her and adds the schedule's events of the tick.
     fn sinking_events(&mut self, pose_now: &Arc<ShipPose>, tick: i32, events: &mut Vec<SimEvent>) {
         self.honour(pose_now);
         events.extend(self.schedule.events_at(tick));
     }
 
-    /// Stands every piece standing as the pose has it, with the match's railings and crates.
     fn honour(&mut self, pose_now: &Arc<ShipPose>) {
         self.whole = Self::is_whole(pose_now);
         for &piece in &pose_now.standing {
@@ -496,7 +475,6 @@ impl MatchSim {
         pose.standing.len() == 1 && pose.standing[0] == 0
     }
 
-    /// Makes the piece's movement and hazards the ones in play, made the first time it stands.
     fn stand_on(&mut self, piece: i32) {
         if !self.movements.contains_key(&piece) {
             let faces = self.pieces.borrow_mut().faces(piece);
@@ -529,7 +507,6 @@ impl MatchSim {
         self.hazards.borrow_mut().never_rest = self.never_rest;
     }
 
-    /// The seats of a list on a piece, in its order.
     fn on(&self, seats: &[i32], piece: i32) -> Vec<i32> {
         seats
             .iter()
@@ -538,9 +515,7 @@ impl MatchSim {
             .collect()
     }
 
-    /// Moves every seat on a piece no longer standing to the one of its children under it, and
-    /// each piece's floors to its parent's until it has its own; a seat stood on nothing there
-    /// falls.
+    /// Seats on a piece gone move to its child under them; a seat stood on nothing there falls.
     fn rehome(&mut self, pose_now: &Arc<ShipPose>, tick: i32, events: &mut Vec<SimEvent>) {
         let standing = &pose_now.standing;
         for &piece in standing {
@@ -592,7 +567,7 @@ impl MatchSim {
         }
     }
 
-    /// The first piece a piece broke into: the aft one of the two.
+    /// The aft one of the two pieces it broke into.
     fn children_of(&self, piece: i32) -> i32 {
         let count = self.pieces.borrow().count();
         for other in 0..count {
@@ -604,7 +579,7 @@ impl MatchSim {
         -1
     }
 
-    /// Carries a body in the air or the sea over another piece across to it, through the world.
+    /// A body in the air or sea over another piece goes across to it, through the world.
     fn carry(&mut self, pose_now: &Arc<ShipPose>, live: &[i32]) {
         let standing = &pose_now.standing;
         if standing.len() == 1 {
@@ -634,7 +609,6 @@ impl MatchSim {
         }
     }
 
-    /// Whether every surface of every piece standing is wade_depth under the sea.
     fn sunk(
         movements: &IndexMap<i32, Shared<Movement>>,
         wade_depth: f64,
@@ -651,12 +625,10 @@ impl MatchSim {
         true
     }
 
-    /// The surfaces of the piece in play.
     fn here(&self) -> Shared<Surfaces> {
         self.movement.borrow().surfaces()
     }
 
-    /// The seats still in, in seat order.
     fn live_seats(&self) -> Vec<i32> {
         self.state
             .seats
@@ -695,9 +667,7 @@ impl MatchSim {
                 continue;
             }
 
-            // A stagger — a hit's, or a hard landing's — takes the shove being readied, and its
-            // buttons are not read. A charge is paid on release, so nothing was spent and
-            // nothing comes back.
+            // A stagger drops the shove being readied; a charge is paid on release, so none is refunded.
             let action = self.state.seats[s].action;
             let readying = action == PlayerAction::Windup || action == PlayerAction::Charge;
             if readying && self.state.seats[s].is_staggered() {
@@ -767,7 +737,6 @@ impl MatchSim {
             .leap(&mut self.state.seats[seat as usize], pose_now, height);
     }
 
-    /// Who holds what, and every seat's rules by it.
     fn count_hands(&mut self) {
         let count = self.state.seats.len();
         if self.hands.len() != count {
@@ -806,7 +775,6 @@ impl MatchSim {
         self.rules_by_seat[seat as usize] = made;
     }
 
-    /// A seat's rules as its hands and bonuses have it, made once for each such pair.
     fn made_for(&mut self, seat: i32) -> Arc<SeatRules> {
         let player = &self.state.seats[seat as usize];
         let bonuses: Vec<String> = player.bonuses.iter().map(|kind| kind.to_string()).collect();
@@ -840,8 +808,7 @@ impl MatchSim {
         }
     }
 
-    /// Each Grab press of the tick: a hanger lets go, a body sliding or falling catches a hold in
-    /// reach (ADR 0106), else what the press reaches (GrabReach): a bonus, a prop, or letting go.
+    /// A hanger lets go, a falling body catches a hold (ADR 0106), else what the press reaches.
     fn grabs(&mut self, tick: i32, events: &mut Vec<SimEvent>, pose_now: &Arc<ShipPose>) {
         let mut claims: IndexMap<i32, i32> = IndexMap::new();
         let mut bonus_claims: IndexMap<i32, i32> = IndexMap::new();
@@ -1092,8 +1059,6 @@ impl MatchSim {
         }
     }
 
-    /// Every seat that scrambled up a face this tick (Movement, ADR 0106) spends scramble_drain a
-    /// second of it.
     fn scramble_stamina(&mut self, live: &[i32]) {
         let drain = self.rules.scramble_drain * Ticks::SECONDS_PER_TICK;
         for &seat in live {
@@ -1127,7 +1092,7 @@ impl MatchSim {
         }
     }
 
-    /// How much higher a seat's shove reaches over its feet: a swimmer's Undertow, else none.
+    /// How much higher a shove reaches over its feet: a swimmer's Undertow, else none.
     fn reach_up(&self, seat: i32) -> f64 {
         if self.state.seats[seat as usize].body == PlayerBody::Swimming {
             self.rules_by_seat[seat as usize].undertow
@@ -1136,8 +1101,7 @@ impl MatchSim {
         }
     }
 
-    /// The knockback a seat's shove lands with now — by its charge, its Heavy hands and, from a
-    /// braced stance (Brace held, a scramble, a deck past its grip), its Brace kick (ADR 0109).
+    /// By charge and Heavy hands, and from a braced stance its Brace kick (ADR 0109).
     fn shove_speed(&self, seat: usize, pose_now: &Arc<ShipPose>) -> (f64, bool) {
         let shover = &self.state.seats[seat];
         let mine = &self.rules_by_seat[seat];
@@ -1246,8 +1210,7 @@ impl MatchSim {
                 events.push(SimEvent::pulled_in(tick, hit.target, hit.shover));
             }
 
-            // Every hit of one shove shares its direction: one shove landing on two bodies
-            // rocks its shover back once.
+            // One shove landing on two bodies rocks its shover back once.
             rock[shover_seat] = -hit.direction * self.rules.recoil;
             self.state.seats[shover_seat].shoves += 1 - landed[shover_seat];
             landed[shover_seat] = 1;
@@ -1521,7 +1484,6 @@ impl MatchSim {
         exits
     }
 
-    /// The kinds of a seat's bonuses that are spare meters, by kind, as it holds them.
     fn spares_of(&self, seat: i32) -> Vec<i32> {
         let mut found = Vec::new();
         if let Some(bonus_rules) = &self.config.bonus_rules {
@@ -1535,7 +1497,7 @@ impl MatchSim {
         found
     }
 
-    /// The seconds of cold each of some seats' spare meters add, by seat; none without bonuses.
+    /// Seconds of cold their spare meters add, by seat; empty without bonuses.
     fn spares(&self, seats: &[i32]) -> Vec<f64> {
         if self.config.bonus_rules.is_none() {
             return Vec::new();
@@ -1591,7 +1553,6 @@ impl MatchSim {
         ));
     }
 
-    /// C# defaults: cause = Cause.Cold.
     fn out(&mut self, seat: i32, tick: i32, events: &mut Vec<SimEvent>, cause: Cause) {
         let held = self.hands[seat as usize];
         if held != -1 {

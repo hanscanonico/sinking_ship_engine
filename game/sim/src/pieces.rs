@@ -1,6 +1,4 @@
-//! Her pieces as a match stands on them: the whole ship first, then each piece she breaks
-//! into, its layout cut to its stretch. A body lives in the space of the piece under it, and
-//! one that leaves its stretch over another piece is carried across through the world (Carry).
+//! A body lives in its piece's space; leaving its stretch it is carried across the world (Carry).
 
 use crate::basis::Basis;
 use crate::faces::Faces;
@@ -25,10 +23,10 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// A piece's layout cut from hers, and the railing of hers each of its railings is.
 #[derive(Clone, Debug)]
 struct CutPiece {
     pub layout: Arc<ShipLayout>,
+    /// Per railing of the piece, hers.
     pub rails: Vec<i32>,
 }
 
@@ -38,40 +36,33 @@ impl CutPiece {
     }
 }
 
-/// Her pieces as a match stands on them: the whole ship first, then each piece she breaks
-/// into, its layout cut to its stretch. A body lives in the space of the piece under it, and
-/// one that leaves its stretch over another piece is carried across through the world (Carry).
+/// The whole ship first, then each piece she breaks into, its layout cut to its stretch.
 pub struct Pieces {
     layout: Arc<ShipLayout>,
     schedule: Arc<SinkSchedule>,
     keep_deg: f64,
     turns: bool,
     tear: f64,
-    /// Her own span along her; per piece built so far, its layout, Faces and the railings of hers each of its railings is.
     ends: Vec2,
     layouts: IndexMap<i32, Arc<ShipLayout>>,
     faces: IndexMap<i32, Shared<Faces>>,
     rails: IndexMap<i32, Vec<i32>>,
-    /// Per piece, the last pose honoured and the same with its failed railings numbered among the piece's (Renumbered).
     posed_from: IndexMap<i32, Option<Arc<ShipPose>>>,
     posed: IndexMap<i32, Arc<ShipPose>>,
-    /// Per piece, the railings of hers the match had broken when it last numbered them among its own, and those numbers (Gone).
     gone_from: IndexMap<i32, Vec<i32>>,
     gone: IndexMap<i32, Vec<i32>>,
-    /// Where each piece's layout, solids and frames are kept for every reader of the match (ShapeStock); none for pieces of their own.
+    /// Shared by every reader of the match; none for pieces of their own.
     stock: Option<Arc<ShapeStock>>,
 }
 
 impl Pieces {
-    /// A stretch narrower than this, in metres, is none.
+    /// Metres.
     pub const SLIVER: f64 = 1e-6;
 
-    /// A seat's entry's points and its speeds, by key: what SeenFrom carries into a piece's space, in this order. Never changed.
+    /// What SeenFrom carries into a piece's space.
     const SEAT_POINTS: [&'static str; 2] = ["pos", "climb_to"];
     const SEAT_SPEEDS: [&'static str; 2] = ["vel", "held_vel"];
 
-    /// The pieces of a layout a schedule has, given the whole ship's faces; each piece's faces keep
-    /// to `keep_deg` and turn as `turns` says, its decks torn back as the sea's constants say.
     pub fn new(
         layout: Arc<ShipLayout>,
         schedule: Arc<SinkSchedule>,
@@ -112,12 +103,10 @@ impl Pieces {
         }
     }
 
-    /// How many pieces of her there are, whole ship first.
     pub fn count(&self) -> i32 {
         self.schedule.piece_count()
     }
 
-    /// A piece's layout: hers cut to its stretch.
     pub fn layout(&mut self, piece: i32) -> Arc<ShipLayout> {
         if !self.layouts.contains_key(&piece) {
             let made = match &self.stock {
@@ -135,7 +124,6 @@ impl Pieces {
         Arc::clone(&self.layouts[&piece])
     }
 
-    /// A piece's layout cut from hers, and the railing of hers each of its railings is.
     fn cut_of(&self, piece: i32) -> CutPiece {
         let span = self.schedule.span_of(piece);
         let mut rails = Vec::new();
@@ -152,7 +140,7 @@ impl Pieces {
         CutPiece::new(layout, rails)
     }
 
-    /// A piece's layout as it is drawn: Layout's, but for each area wholly within its stretch kept as hers to the bit (Cut, exact), so its fittings away from its cuts are hers exactly and drawn with her meshes. Made anew each time; the match never reads it.
+    /// Areas within its stretch kept hers to the bit, for her meshes; the match never reads it.
     pub fn drawn(&self, piece: i32) -> Arc<ShipLayout> {
         let structure = self.schedule.structure_of(piece);
         Self::cut(
@@ -166,7 +154,6 @@ impl Pieces {
         )
     }
 
-    /// A piece's faces (Faces), its decks' frame its layout's own Surfaces.
     pub fn faces(&mut self, piece: i32) -> Shared<Faces> {
         if !self.faces.contains_key(&piece) {
             let cut_layout = self.layout(piece);
@@ -191,7 +178,7 @@ impl Pieces {
         self.faces[&piece].clone()
     }
 
-    /// Takes faces, built over Layout(piece), as a piece's, unless its own are built: whether it took them.
+    /// Faces built over Layout(piece), taken unless its own are built.
     pub fn adopt(&mut self, piece: i32, faces: &Shared<Faces>) -> bool {
         if self.faces.contains_key(&piece) {
             return false;
@@ -202,7 +189,6 @@ impl Pieces {
         true
     }
 
-    /// The railing of hers that a railing of a piece's layout is.
     pub fn rail(&mut self, piece: i32, railing: i32) -> i32 {
         self.layout(piece);
         let rails = &self.rails[&piece];
@@ -213,8 +199,7 @@ impl Pieces {
         }
     }
 
-    /// Stands a piece's decks' Surfaces as a pose has it at its tick: its railings failed or broken
-    /// and the crates over its stretch. Piece 0 may be handed only the crates changed (`stood`).
+    /// Piece 0 may be handed only the crates changed (`stood`).
     pub fn honour(
         &mut self,
         piece: i32,
@@ -255,7 +240,7 @@ impl Pieces {
             .honour(&posed, Some(&gone), Some(&aboard), false);
     }
 
-    /// Stands a crate alone on a piece's decks' Surfaces as Honour() stands it with the rest under a pose: there while it is over the piece's stretch — the whole ship takes every crate — and loose and solid. Told of one crate as it moves.
+    /// One crate as it moves, as Honour() stands it with the rest.
     pub fn stand(&mut self, piece: i32, pose: &Arc<ShipPose>, crate_: &PropState) {
         let surfaces = self.faces(piece).borrow().deck();
         let on = piece == 0 || self.piece_at(&pose.of_piece(piece).standing, crate_.pos.x) == piece;
@@ -267,7 +252,7 @@ impl Pieces {
         }
     }
 
-    /// The railings of a piece's layout that are among hers broken, by its own numbers: the list it last made while the same railings are broken, made again only when they change. Hers as they are for the whole ship.
+    /// Her broken railings in the piece's numbers, made again only when they change.
     pub fn gone(&mut self, piece: i32, broken: &[i32]) -> Vec<i32> {
         if piece == 0 {
             return broken.to_vec();
@@ -284,7 +269,7 @@ impl Pieces {
         own
     }
 
-    /// The railings of a piece's layout that are among some of hers, by its own numbers: Rail() the other way.
+    /// Rail() the other way.
     fn own(&mut self, piece: i32, hers: &[i32]) -> Vec<i32> {
         self.layout(piece);
         let rails = &self.rails[&piece];
@@ -293,8 +278,7 @@ impl Pieces {
             return own;
         }
 
-        // Hers marked once: a broken hull's failed railings run to hundreds, each piece's to
-        // hundreds more, every tick.
+        // Marked once: a broken hull's failed railings run to hundreds, every tick.
         let mut marked = vec![0u8; self.layout.railings.len()];
         for &railing in hers {
             if railing >= 0 && (railing as usize) < marked.len() {
@@ -311,7 +295,6 @@ impl Pieces {
         own
     }
 
-    /// A pose, a piece's, with its failed railings numbered among the piece's own: what the piece's Surfaces honours, one for each pose it is handed.
     fn renumbered(&mut self, piece: i32, pose: &ShipPose) -> ShipPose {
         let mut made = ShipPose::new(pose.sink, pose.trim_deg, pose.heel_deg, pose.transform);
         made.levels = pose.levels.clone();
@@ -330,7 +313,7 @@ impl Pieces {
         made
     }
 
-    /// Of the pieces she is in, aft to fore, the one whose stretch holds an x along her, past its torn ends; -1 where none does: between two of them.
+    /// -1 between two pieces, past their torn ends.
     pub fn piece_at(&self, standing: &[i32], x: f64) -> i32 {
         if standing.len() == 1 {
             return standing[0];
@@ -346,7 +329,7 @@ impl Pieces {
         -1
     }
 
-    /// The stretches PieceAt() reads of the pieces standing, in their order: for asking it of many points under one pose (PieceIn).
+    /// For asking PieceIn() of many points under one pose.
     pub fn walked(&self, standing: &[i32]) -> Vec<Vec2> {
         standing
             .iter()
@@ -354,7 +337,6 @@ impl Pieces {
             .collect()
     }
 
-    /// PieceAt() of an x among the pieces standing, their stretches spans (Walked).
     pub fn piece_in(standing: &[i32], spans: &[Vec2], x: f64) -> i32 {
         if standing.len() == 1 {
             return standing[0];
@@ -370,13 +352,12 @@ impl Pieces {
         -1
     }
 
-    /// The part of an area (x/z) on a piece: cut to the stretch a body stands on (PieceAt), as the piece's layout cuts her rooms — all of it while she is whole.
     pub fn on_piece(&self, area: Rect2, piece: i32) -> Rect2 {
         let span = self.walked_of(piece);
         Self::cut_area(area, span.x, span.y, false)
     }
 
-    /// The stretch of a piece a body stands on: its span less the tear at every end of it that is a cut.
+    /// Its span less the tear at every end that is a cut.
     fn walked_of(&self, piece: i32) -> Vec2 {
         let span = self.schedule.span_of(piece);
         let low = span.x
@@ -394,7 +375,7 @@ impl Pieces {
         Vec2::new(low, high)
     }
 
-    /// Carries a player, in a piece's space, into another's under a pose — the whole ship's: through the world, its points and velocities turned from one piece's pose to the other's, its fall measured on from the same height.
+    /// Through the world; its fall measured on from the same height.
     pub fn carry(player: &mut PlayerState, from: i32, to: i32, pose: &Arc<ShipPose>) {
         let leaving = pose.of_piece(from).transform;
         let arriving = pose.of_piece(to).transform.affine_inverse();
@@ -408,7 +389,7 @@ impl Pieces {
         player.piece = to;
     }
 
-    /// A snapshot with every seat's points in a piece's space, under a pose — the whole ship's: a seat on another piece carried there through the world, as it stands now, on no surface of this one. Itself while she is whole.
+    /// Seats on other pieces carried into this one's space, on no surface of it.
     pub fn seen_from(snapshot: &Arc<Snapshot>, piece: i32, pose: &Arc<ShipPose>) -> Arc<Snapshot> {
         if pose.pieces.is_empty() {
             return Arc::clone(snapshot);
@@ -450,7 +431,6 @@ impl Pieces {
         Arc::new(seen)
     }
 
-    /// A seat's point or speed by its key.
     fn point(entry: &Snapshot, key: &str) -> Vec3 {
         match entry.get(key) {
             Some(SnapValue::Vec3(point)) => *point,
@@ -458,9 +438,7 @@ impl Pieces {
         }
     }
 
-    /// A layout cut to a span along her: everything cut at the span's ends, decks torn back `tear`
-    /// metres from a cut end, railings and ladders renumbered as the piece's, crates kept as hers.
-    /// `exact` keeps an area wholly within the span as it was, numbers not worked again.
+    /// Decks torn back `tear` m from a cut end; `exact` keeps areas within the span bit for bit.
     pub fn cut(
         layout: &Arc<ShipLayout>,
         structure: Option<&Arc<ShipStructure>>,
@@ -575,7 +553,6 @@ impl Pieces {
         Arc::new(made)
     }
 
-    /// An area (x/z) cut to run from a low to a high along her: its width none where nothing of it lies there; with exact, the very area where it lies all within them.
     fn cut_area(area: Rect2, low: f64, high: f64, exact: bool) -> Rect2 {
         if exact && area.position.x >= low && area.end().x <= high {
             return area;
@@ -591,7 +568,7 @@ impl Pieces {
         )
     }
 
-    /// A railing or a ladder — its platform, from and to — cut to run from a low to a high along her, on its platform as kept numbers the piece's: its platform, from and to there; none where its platform or its whole run is gone.
+    /// None where its platform or its whole run is gone.
     fn cut_edge(
         edge_platform: i32,
         edge_from: Vec2,

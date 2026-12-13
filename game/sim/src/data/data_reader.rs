@@ -1,6 +1,4 @@
-//! One exported resource read into its class: a field the object lacks, one of the wrong kind and
-//! one the loader never read (`end()`) are each a `DataError`. A number Godot holds as a 32-bit
-//! float is read as that float (`SimMath::round_to_single`), so the sim plays Godot's numbers.
+//! A Godot 32-bit float is read as that float (`round_to_single`): the sim plays Godot's numbers.
 
 use indexmap::IndexSet;
 
@@ -14,17 +12,16 @@ use crate::vec4::Vec4;
 
 const CLASS_FIELD: &str = "class";
 
-/// A reader of one object of a class (C# `DataReader`).
 #[derive(Debug)]
 pub struct DataReader<'a> {
     value: &'a JsonValue,
     where_: String,
-    /// The fields read; only asked whether it holds one, never walked.
+    /// Only asked whether it holds one, never walked.
     read: IndexSet<String>,
 }
 
 impl<'a> DataReader<'a> {
-    /// A reader of an object of a class; `where_` says which, for a refusal's message.
+    /// `where_` names the object in a refusal's message.
     pub fn new(value: &'a JsonValue, class_name: &str, where_: &str) -> Result<Self, DataError> {
         if value.kind != JsonKind::Object {
             return Err(DataError::new(format!(
@@ -54,12 +51,12 @@ impl<'a> DataReader<'a> {
         })
     }
 
-    /// Which object this is: its file and its way in from the file's root (C#'s `Where`).
+    /// Its file and its way in from the file's root.
     pub fn where_(&self) -> &str {
         &self.where_
     }
 
-    /// The class an object says it is, or empty where it says none.
+    /// Empty where it says none.
     pub fn class_of(value: &JsonValue) -> &str {
         let named = if value.kind == JsonKind::Object {
             value.field(CLASS_FIELD)
@@ -72,7 +69,6 @@ impl<'a> DataReader<'a> {
         }
     }
 
-    /// A field as it was read, for a loader of a class this reader's does not know.
     pub fn raw(&mut self, name: &str) -> Result<&'a JsonValue, DataError> {
         let value: &'a JsonValue = self.value;
         match value.field(name) {
@@ -87,7 +83,7 @@ impl<'a> DataReader<'a> {
         }
     }
 
-    /// Leaves a field unread on purpose: one whose class a later loader reads.
+    /// For a field a later loader reads.
     pub fn skip(&mut self, name: &str) -> Result<(), DataError> {
         self.raw(name).map(|_| ())
     }
@@ -114,7 +110,6 @@ impl<'a> DataReader<'a> {
             .map_err(|_| self.wrong(name, "a whole number"))
     }
 
-    /// An enum's number, which must be one of its first count values.
     pub fn read_enum(&mut self, name: &str, count: i32) -> Result<i32, DataError> {
         let value = self.read_int(name)?;
         if value < 0 || value >= count {
@@ -154,14 +149,13 @@ impl<'a> DataReader<'a> {
         Ok(Vec3::new(parts[0], parts[1], parts[2]))
     }
 
-    /// A rectangle: x, y, width, height.
+    /// x, y, width, height.
     pub fn read_rect2(&mut self, name: &str) -> Result<Rect2, DataError> {
         let value = self.raw(name)?;
         let parts = self.numbers(value, name, 4)?;
         Ok(Rect2::from_xywh(parts[0], parts[1], parts[2], parts[3]))
     }
 
-    /// A packed array of 32-bit floats, each as the float Godot holds.
     pub fn read_float32_array(&mut self, name: &str) -> Result<Vec<f64>, DataError> {
         let items = self.items(name)?;
         let mut read = Vec::with_capacity(items.len());
@@ -172,7 +166,6 @@ impl<'a> DataReader<'a> {
         Ok(read)
     }
 
-    /// A packed array of 64-bit floats, each as written.
     pub fn read_double_array(&mut self, name: &str) -> Result<Vec<f64>, DataError> {
         let items = self.items(name)?;
         let mut read = Vec::with_capacity(items.len());
@@ -183,7 +176,7 @@ impl<'a> DataReader<'a> {
         Ok(read)
     }
 
-    /// A colour: red, green, blue and alpha, each the 32-bit float Godot's colours hold.
+    /// RGBA, each the 32-bit float Godot's colours hold.
     pub fn read_color(&mut self, name: &str) -> Result<Vec4, DataError> {
         let value = self.raw(name)?;
         let parts = self.numbers(value, name, 4)?;
@@ -226,7 +219,6 @@ impl<'a> DataReader<'a> {
         Ok(read)
     }
 
-    /// A field holding one resource, or `None` where it holds none.
     pub fn read_object(&mut self, name: &str) -> Result<Option<&'a JsonValue>, DataError> {
         let value = self.raw(name)?;
         if value.kind == JsonKind::Null {
@@ -240,8 +232,7 @@ impl<'a> DataReader<'a> {
         Ok(Some(value))
     }
 
-    /// A field holding an array of resources, each read by its class's loader. A null
-    /// among them stays a `None` in the list, for the class's problems to tell.
+    /// A null stays `None`, for the class's problems to tell.
     pub fn read_objects<T>(
         &mut self,
         name: &str,
@@ -260,8 +251,7 @@ impl<'a> DataReader<'a> {
         Ok(found)
     }
 
-    /// A field holding an array of resources, each read by its class's loader. A null is refused:
-    /// the sim's lists of parts hold no `None` (docs/sim-architecture.md).
+    /// A null is refused: the sim's lists hold no `None` (docs/sim-architecture.md).
     pub fn read_list<T>(
         &mut self,
         name: &str,
@@ -284,7 +274,6 @@ impl<'a> DataReader<'a> {
         Ok(whole)
     }
 
-    /// A field holding an array, its items as they were read.
     pub fn items(&mut self, name: &str) -> Result<&'a Vec<JsonValue>, DataError> {
         let value = self.raw(name)?;
         if value.kind != JsonKind::Array {
@@ -294,12 +283,10 @@ impl<'a> DataReader<'a> {
         Ok(&value.items)
     }
 
-    /// Where the item at an index of an array field is, for its own reader (C#'s `At(name, index)`).
     pub fn at_index(&self, name: &str, index: usize) -> String {
         format!("{}.{name}[{index}]", self.where_)
     }
 
-    /// Where a field's resource is, for its own reader (C#'s `At(name)`).
     pub fn at(&self, name: &str) -> String {
         format!("{}.{name}", self.where_)
     }
@@ -318,7 +305,7 @@ impl<'a> DataReader<'a> {
         Ok(())
     }
 
-    /// The components of a vector, each the 32-bit float Godot's vectors hold.
+    /// Each the 32-bit float Godot's vectors hold.
     fn numbers(&self, value: &JsonValue, name: &str, count: usize) -> Result<Vec<f64>, DataError> {
         if value.kind != JsonKind::Array || value.items.len() != count {
             return Err(self.wrong(name, &format!("{count} numbers")));
@@ -332,7 +319,7 @@ impl<'a> DataReader<'a> {
         Ok(parts)
     }
 
-    /// A number, or one of the strings the export writes for a float that is none.
+    /// The export writes "inf", "-inf" and "nan" as strings.
     fn as_double(&self, value: &JsonValue, name: &str) -> Result<f64, DataError> {
         if value.kind == JsonKind::Number {
             return Ok(value.number);
@@ -366,7 +353,7 @@ mod tests {
     const SPOT: &str =
         "{\"class\": \"WeakSpot\", \"name\": \"joint\", \"x\": 1.5, \"share\": 0.5, \"wrecks\": [\"a\", \"b\"]}";
 
-    /// A loader as the sinking's are written, for the refusals (C# `SinkingLoaders.ReadWeakSpot`).
+    /// As C# `SinkingLoaders.ReadWeakSpot` is written.
     fn read_weak_spot(text: &str) -> Result<(String, f64, f64, Vec<String>), String> {
         let value = Json::parse(text).map_err(|e| e.message)?;
         let mut reader = DataReader::new(&value, "WeakSpot", "test").map_err(|e| e.message)?;
@@ -459,9 +446,7 @@ mod tests {
 
     #[test]
     fn a_vector_is_read_as_the_floats_godot_holds() {
-        // A script's float is 64-bit in Godot and reads to the double nearest its text; a
-        // vector's component, a rectangle's and a number of a packed array of 32-bit floats
-        // are 32-bit there, and read to that float: 0.1 to 0.100000001490116…
+        // A script's float is 64-bit in Godot; vectors, rects and float32 arrays are 32-bit.
         let value = Json::parse(
             "{\"class\": \"X\", \"scalar\": 0.1, \"two\": [0.1, -7.6], \"three\": [60.905, 0.5, \"inf\"], \"rect\": [0.1, 0.2, 0.3, 0.4], \"twos\": [[0.1, 0.2]], \"threes\": [[0.1, 0.2, 0.3]], \"floats\": [0.25, 0.1]}",
         )

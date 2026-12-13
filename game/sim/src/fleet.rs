@@ -1,6 +1,4 @@
-//! The ships a match can be played on, by name: each one's layout Data/ships/NAME.json, struck in
-//! Data/sinking/NAME_open_sea.json or another of her scenarios, NAME_SETTING.json. A test-only
-//! ship (NAME_VARIANT, under the fixture ships) plays by name but is never among Names().
+//! Data/ships/NAME.json, struck in Data/sinking/NAME_open_sea.json or NAME_SETTING.json.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
@@ -14,7 +12,7 @@ use crate::sink_scenario::SinkScenario;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// The ships a match can be played on, by name, from a Data folder and its test-only ships' folder.
+/// A test-only ship (NAME_VARIANT) plays by name but is never among `names()`.
 #[derive(Clone, Debug)]
 pub struct Fleet {
     data_root: String,
@@ -28,9 +26,7 @@ impl Fleet {
 
     pub const OPEN_SEA: &str = "_open_sea";
 
-    /// The fleet of the Data folder at a path; its test-only ships, when given, the
-    /// NAME.json files of a folder.
-    /// C# defaults: testShips = null.
+    /// `test_ships`: a folder of NAME.json files.
     pub fn new(data_root: &str, test_ships: Option<&str>) -> Self {
         Fleet {
             data_root: data_root.to_string(),
@@ -38,7 +34,7 @@ impl Fleet {
         }
     }
 
-    /// Every ship there is an open-sea scenario for, by name, in name order.
+    /// Every ship with an open-sea scenario, in name order.
     pub fn names(&self) -> Vec<String> {
         json_names(&Path::new(&self.data_root).join(Self::SHIPS))
             .into_iter()
@@ -49,7 +45,6 @@ impl Fleet {
             .collect()
     }
 
-    /// The ship called a name — of the fleet, or a test-only one; `None` when there is none.
     pub fn layout(&self, ship_name: &str) -> Result<Option<ShipLayout>, DataError> {
         let file = if self.names().iter().any(|name| name == ship_name) {
             Path::new(&self.data_root)
@@ -70,8 +65,7 @@ impl Fleet {
         Ok(Some(layout))
     }
 
-    /// Her open-sea scenario — a test-only ship's, her ship's; `None` when there is no ship
-    /// called a name.
+    /// A test-only ship's is her ship's.
     pub fn scenario(&self, ship_name: &str) -> Result<Option<SinkScenario>, DataError> {
         if self.names().iter().any(|name| name == ship_name) {
             return self
@@ -87,7 +81,6 @@ impl Fleet {
         Ok(None)
     }
 
-    /// Whether a name is a test-only ship's: a variant of a ship of the fleet's.
     fn tested(&self, ship_name: &str) -> bool {
         !self.ship_of(ship_name).is_empty()
             && self.test_ships.as_ref().is_some_and(|folder| {
@@ -97,8 +90,7 @@ impl Fleet {
             })
     }
 
-    /// The scenario called a name — one of a ship's of the fleet, its name hers and the
-    /// setting's (steamer_coast) — or `None` when the fleet has none.
+    /// Named hers and the setting's, as steamer_coast.
     pub fn setting(&self, scenario_name: &str) -> Result<Option<SinkScenario>, DataError> {
         if self.ship_of(scenario_name).is_empty() || !self.scenario_file(scenario_name).is_file() {
             return Ok(None);
@@ -107,7 +99,7 @@ impl Fleet {
         self.load(scenario_name).map(Some)
     }
 
-    /// The ship of the fleet whose scenario a name is, or empty for none.
+    /// Empty for none.
     pub fn ship_of(&self, scenario_name: &str) -> String {
         for ship_name in self.names() {
             if scenario_name.starts_with(&format!("{ship_name}_")) {
@@ -118,7 +110,7 @@ impl Fleet {
         String::new()
     }
 
-    /// The name a ship goes by: her file's.
+    /// Her file's.
     pub fn name_of(ship: &ShipLayout) -> &str {
         &ship.resource_name
     }
@@ -137,8 +129,7 @@ impl Fleet {
     }
 }
 
-/// A JSON file anywhere (a test-only ship lies outside the Data folder), named for a refusal
-/// by where it stands in the fleet.
+/// Anywhere, as a test-only ship lies outside the Data folder.
 fn read_json(file: &Path, relative: &str) -> Result<JsonValue, DataError> {
     let text = std::fs::read_to_string(file)
         .map_err(|error| DataError::new(format!("{relative}: {error}")))?;

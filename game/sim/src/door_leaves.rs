@@ -1,6 +1,4 @@
-//! The watertight doors the ship shuts at the hit, as Surfaces meets them: each a steel leaf
-//! sliding across its doorway as far as the pose says (ShipPose.DoorsShut). It holds a body back
-//! like a wall but pushes anyone in its path aside, never along the doorway. Ship-local metres.
+//! A leaf holds a body like a wall but pushes it aside, never along the doorway. Ship metres.
 
 use crate::aabb::Aabb;
 use crate::rect2::Rect2;
@@ -13,10 +11,10 @@ use crate::surfaces::Contact;
 use crate::vec2::Vec2;
 use std::sync::Arc;
 
-/// The leaves of the watertight doors the ship shuts at the hit, as far across as the pose says.
+/// The watertight doors shut at the hit, as far across as the pose says (ShipPose.DoorsShut).
 #[derive(Clone, Debug, Default)]
 pub struct DoorLeaves {
-    /// Per door: its name, the axis its doorway is flat across (0 x, 2 z) and where, the jamb it slides from and how wide it is, from its sill to its head; and how far shut the pose last honoured has it.
+    /// Per door; `axes` is the axis its doorway is flat across, 0 x or 2 z.
     names: Vec<String>,
     axes: Vec<i32>,
     planes: Vec<f64>,
@@ -56,7 +54,6 @@ impl DoorLeaves {
         leaves
     }
 
-    /// Takes how far a pose has each door shut (ShutIn).
     pub fn honour(&mut self, pose: &ShipPose) {
         for door in 0..self.names.len() {
             self.shut[door] = Self::shut_in(pose, &self.names[door]);
@@ -67,17 +64,16 @@ impl DoorLeaves {
         self.names.len() as i32
     }
 
-    /// How far a door — numbered among her openings that shut at the hit — stands shut as the pose last honoured has it.
+    /// `door` numbered among her openings that shut at the hit.
     pub fn shut_of(&self, door: i32) -> f64 {
         self.shut[door as usize]
     }
 
-    /// How far each door stands shut as the pose last honoured has it.
     pub fn shut_all(&self) -> &[f64] {
         &self.shut
     }
 
-    /// A door's doorway in the ship plane (x/z): the line across it its leaf slides along, from the jamb it slides from to the other — all a leaf of it ever reaches is a circle over that line (Contacts).
+    /// The line its leaf slides along (x/z), jamb to jamb: all it reaches is a circle over it.
     pub fn doorway(&self, door: i32) -> Rect2 {
         let door = door as usize;
         if self.axes[door] == 0 {
@@ -87,7 +83,7 @@ impl DoorLeaves {
         Rect2::from_xywh(self.jambs[door], self.planes[door], self.widths[door], 0.0)
     }
 
-    /// How far a pose has the door of a name shut — none where it has given way (ShipPose.Opened).
+    /// Zero where it has given way (ShipPose.Opened).
     pub fn shut_in(pose: &ShipPose, door: &str) -> f64 {
         if let Some(&failed) = pose.opened.get(door) {
             if failed >= 2 {
@@ -98,7 +94,7 @@ impl DoorLeaves {
         pose.doors_shut.get(door).copied().unwrap_or(0.0)
     }
 
-    /// A door's leaf some share of the way across its doorway as a box so thick in ship space: from the jamb it slides from, from its sill to its head.
+    /// From the jamb it slides from, sill to head, in ship space.
     pub fn leaf(door: &ShipOpening, shut: f64, thickness: f64) -> Aabb {
         let axis = door.facing() as usize;
         let along = if axis == 0 { 2 } else { 0 };
@@ -110,7 +106,7 @@ impl DoorLeaves {
         Aabb::new(low, size)
     }
 
-    /// What the leaves hold back a circle of a radius at a point (x/z) with its feet able to step to a height and its head at another: per leaf it reaches, out to the side of the doorway its centre is on, by as much as it reaches past the leaf's line.
+    /// Per leaf reached: out to its centre's side of the doorway, by as much as it reaches past.
     pub fn contacts(
         &self,
         point: Vec2,
@@ -123,7 +119,7 @@ impl DoorLeaves {
         found
     }
 
-    /// Contacts(...) added onto the end of a list of the asker's, in their order: what an asker gathering every contact a body meets hands in (ObstacleContacts).
+    /// For ObstacleContacts, gathering every contact a body meets.
     pub fn add_contacts(
         &self,
         point: Vec2,
@@ -135,12 +131,11 @@ impl DoorLeaves {
         self.reach(point, reach_up, head, radius, Some(into));
     }
 
-    /// Whether a leaf holds that circle back at all: Contacts(...).Count != 0, with nothing made.
     pub fn holds(&self, point: Vec2, reach_up: f64, head: f64, radius: f64) -> bool {
         self.reach(point, reach_up, head, radius, None)
     }
 
-    /// Contacts' working, into found; with none to fill, whether a leaf reaches the circle, asked no further than the first that does.
+    /// With no `found` to fill, stops at the first leaf reaching the circle.
     fn reach(
         &self,
         point: Vec2,
@@ -192,12 +187,11 @@ impl DoorLeaves {
         found.is_some_and(|found| !found.is_empty())
     }
 
-    /// The name of a door.
     pub fn name_of(&self, door: i32) -> String {
         self.names[door as usize].clone()
     }
 
-    /// Whether a door's leaf could stand across the line from a start to an end (x/z) between a low and a high at any shut up to all the way: Crossed's test with the leaf across its whole doorway, so a line this says no to no shut of the door from 0 to 1 ever crosses.
+    /// `crossed` with the leaf all the way across: a line this says no to no shut ever crosses.
     pub fn may_cross(&self, door: i32, start: Vec2, end: Vec2, low: f64, high: f64) -> bool {
         let door = door as usize;
         if high <= self.sills[door] || low >= self.heads[door] {
@@ -215,7 +209,6 @@ impl DoorLeaves {
         along >= self.jambs[door] && along <= self.jambs[door] + self.widths[door]
     }
 
-    /// Whether a leaf stands across the line from a start to an end (x/z) anywhere between a low and a high.
     pub fn crossed(&self, start: Vec2, end: Vec2, low: f64, high: f64) -> bool {
         for door in 0..self.names.len() {
             if self.shut[door] <= 0.0 || high <= self.sills[door] || low >= self.heads[door] {

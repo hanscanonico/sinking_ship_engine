@@ -1,6 +1,4 @@
-//! The bonuses a match plans to bring: for each its tick, kind and place, drawn once at the start
-//! from streams of their own (SeedStreams' "bonus", "bonus spill"), so turning bonuses on or off
-//! moves no other draw. Never in the snapshot: a match continued from one draws it again.
+//! Drawn once from streams of its own, so bonuses on or off move no other draw; never snapshotted.
 
 use crate::bonus_rules::BonusRules;
 use crate::seed_streams::SeedStreams;
@@ -12,8 +10,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bonus one of her events spills (BonusPlan.spills): on its tick, of its kind, falling from
-/// a point of her space onto whatever is under it — a deck, or the water.
+/// Falls from `from`, in her space, onto whatever is under it: a deck, or the water.
 #[derive(Clone, Debug)]
 pub struct Spill {
     pub tick: i32,
@@ -21,21 +18,22 @@ pub struct Spill {
     pub from: Vec3,
 }
 
-/// The bonuses a match plans to bring aboard, a pure function of its bonus rules, seed and sinking.
+/// A pure function of its bonus rules, seed and sinking.
 #[derive(Clone, Debug, Default)]
 pub struct BonusPlan {
-    /// Per planned bonus, in the order they come: its tick, its kind — by its index among the bonus rules' kinds — and its pick, 0…1.
     pub ticks: Vec<i32>,
+    /// By index among the bonus rules' kinds.
     pub kinds: Vec<i32>,
+    /// 0…1.
     pub picks: Vec<f64>,
-    /// Per planned bonus, where along her and on which side it comes afloat, 0…1, if it does.
+    /// Where along her and on which side it comes afloat, 0…1, if it does.
     pub seas: Vec<f64>,
-    /// The bonuses her events spill, in the order of their ticks (Spilled).
+    /// In the order of their ticks.
     pub spills: Vec<Spill>,
 }
 
 impl BonusPlan {
-    /// The plan of a match on rules — seeded matchSeed, her sinking played on clock (SinkScenario.Clock) and over on endTick — or none, for no rules, or rules with problems (BonusRules.Problems).
+    /// Empty for no rules, or rules with problems.
     pub fn drawn(
         rules: Option<&Arc<BonusRules>>,
         match_seed: i64,
@@ -51,8 +49,7 @@ impl BonusPlan {
         }
 
         let mut stream = SeedStreams::derive(match_seed, "bonus");
-        // Which side of her each comes afloat on, if it does, from a stream of its own: the
-        // plan's own draws stay the reference's (ADR 0105).
+        // A stream of its own, so the plan's own draws stay the reference's (ADR 0105).
         let mut seas = SeedStreams::derive(match_seed, "bonus sea");
         let mut total = 0.0;
         for odd in &rules.odds {
@@ -74,9 +71,7 @@ impl BonusPlan {
         plan
     }
 
-    /// The bonuses her events spill under the rules, from a stream of its own: each funnel
-    /// landing, her hull parting, an opening first pouring or giving way, by its chance,
-    /// spills 1 to spill_most round where it happened. None without her physics.
+    /// A landing funnel, a parting hull, an opening pouring or giving way: 1 to spill_most each.
     pub fn spilled(
         mut self,
         rules: Option<&Arc<BonusRules>>,
@@ -171,8 +166,7 @@ impl BonusPlan {
         self
     }
 
-    /// Where a piece of her parted, `height` over her keel: on the line between its two children,
-    /// amidships; none for a piece that never did.
+    /// On the line between its two children, amidships, `height` over her keel.
     fn cut_of(schedule: &SinkSchedule, piece: i32, height: f64) -> Option<Vec3> {
         let count = schedule.piece_count();
         let aft = (0..count).find(|&other| schedule.parent_of(other) == piece)?;
@@ -180,7 +174,6 @@ impl BonusPlan {
         x.is_finite().then(|| Vec3::new(x, height, 0.0))
     }
 
-    /// The spills due on a tick, by their index in the plan, in its order.
     pub fn spills_due(&self, tick: i32) -> Vec<usize> {
         let at = self.spills.partition_point(|spill| spill.tick < tick);
         (at..self.spills.len())
@@ -188,7 +181,6 @@ impl BonusPlan {
             .collect()
     }
 
-    /// The planned bonuses due on a tick, by their index in the plan, in its order.
     pub fn due(&self, tick: i32) -> Vec<i32> {
         let mut found = Vec::new();
         let mut at = 0;
@@ -210,7 +202,7 @@ impl BonusPlan {
         found
     }
 
-    /// The spot of open — spots by their index in her layout, none empty — that a planned bonus's pick lands on.
+    /// `open`: spots by index in her layout, never empty.
     pub fn spot_of(&self, planned: i32, open: &[i32]) -> i32 {
         let count = open.len() as i32;
         open[SimMath::min_i32(
@@ -219,7 +211,7 @@ impl BonusPlan {
         ) as usize]
     }
 
-    /// The kind among odds a roll over their sum lands on: the first whose odds, added to those before it, pass it — the last with any, for a roll of the whole sum.
+    /// The first whose running sum passes `roll`; the last with any for a roll of the whole sum.
     pub fn kind(odds: &[f64], roll: f64) -> i32 {
         let mut landed = -1;
         let mut reached = 0.0;

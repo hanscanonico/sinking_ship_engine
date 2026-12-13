@@ -1,5 +1,4 @@
-//! One seat's body and timers. Every field is in the snapshot: one that affects the future and is
-//! missing from ToDict() is a continuation bug.
+//! Every field is in the snapshot: one that affects the future missing from ToDict() is a bug.
 
 use crate::sim_math::SimMath;
 use crate::snapshot_field;
@@ -14,7 +13,7 @@ use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// What ToDict() carries, one row per key in its order (SnapshotField).
+/// One row per ToDict() key, in its order (SnapshotField).
 pub(crate) static PLAYER_FIELDS: [Row; 40] = [
     Row::new("seat", Kind::Int),
     Row::new("piece", Kind::Int),
@@ -69,10 +68,8 @@ pub enum PlayerBody {
 }
 
 impl PlayerBody {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 4;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<PlayerBody> {
         match value {
             0 => Some(PlayerBody::Grounded),
@@ -96,10 +93,8 @@ pub enum PlayerAction {
 }
 
 impl PlayerAction {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 5;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<PlayerAction> {
         match value {
             0 => Some(PlayerAction::Idle),
@@ -112,7 +107,6 @@ impl PlayerAction {
     }
 }
 
-/// How a seat went out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Cause {
     #[default]
@@ -121,15 +115,12 @@ pub enum Cause {
     Cold = 1,
     /// Inside a piece of her the tick that piece was gone, maybe dry in a hold that kept its air.
     WithHer = 2,
-    /// Its breath ran out with its head under the water.
     Drowned = 3,
 }
 
 impl Cause {
-    /// How many values it has (C#'s `...Count` beside an enum).
     pub const COUNT: i32 = 4;
 
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<Cause> {
         match value {
             0 => Some(Cause::None),
@@ -141,31 +132,29 @@ impl Cause {
     }
 }
 
-/// One seat's body and timers. Every field here is in the snapshot: a field that affects the future and is missing from ToDict() is a continuation bug.
 #[derive(Clone, Debug)]
 pub struct PlayerState {
     pub seat: i32,
-    /// The piece of her hull it is on (Pieces): 0, the whole ship, until she breaks. Its points are in that piece's space — her ship space, where that piece stands.
+    /// 0, the whole ship, until she breaks; its points are in that piece's space (Pieces).
     pub piece: i32,
     /// Ship-local; y is the feet's height above the main deck.
     pub pos: Vec3,
     pub vel: Vec3,
-    /// Radians in the ship plane, measured from +x (the bow) toward +z (starboard): the look yaw of the last frame applied.
+    /// Radians in the ship plane, from +x (the bow) toward +z (starboard).
     pub facing: f64,
     pub body: PlayerBody,
     pub surface: i32,
-    /// While airborne, the highest the feet have been since leaving a surface — or, after a jump, the height it left from: a landing staggers by the drop from here.
+    /// The highest the feet have been since leaving a surface (after a jump, its start): landing drop.
     pub fall_from: f64,
-    /// Whether this time in the air began with a jump: it steers a little, and its landing forgives the jump's own height.
+    /// A jump steers a little, and its landing forgives the jump's own height.
     pub jumped: bool,
     pub action: PlayerAction,
-    /// Ticks spent in the current action phase.
     pub action_ticks: i32,
     /// Whether this shove's active window has already landed.
     pub shove_spent: bool,
-    /// Where this shove goes, in the facing's radians: set as its active window starts.
+    /// Radians, set as its active window starts.
     pub shove_facing: f64,
-    /// Ticks the shove was held for, from the press, once it became a charge (capped at charge_full); kept through the charged shove's active window, 0 otherwise.
+    /// Ticks held since the press once a charge (capped at charge_full); 0 when not charging.
     pub charge: i32,
     /// Planted: rooted, and a shove into the front arc loses brace_reduction.
     pub bracing: bool,
@@ -175,33 +164,29 @@ pub struct PlayerState {
     /// Run dry: no brace and no charge until stamina is full again.
     pub exhausted: bool,
     pub stagger_ticks: i32,
-    /// Ticks left frozen in a hit-stop: the body holds still and nothing it does or spends moves on, though its look still turns it.
+    /// Ticks frozen: nothing it does or spends moves on, though its look still turns it.
     pub hitstop: i32,
-    /// The velocity a hit-stop holds back, handed back as the stop ends.
+    /// Handed back as the hit-stop ends.
     pub held_vel: Vec3,
     /// Seconds of swimming left before the cold puts the seat out.
     pub cold: f64,
-    /// Seconds its breath holds with its head under the water before the seat drowns.
+    /// Seconds its breath holds with its head under the water.
     pub breath: f64,
-    /// Ticks it has swum, all match: of seats out on one tick with as much cold left, the drier places higher (MatchVerdict.place).
+    /// All match: of seats out on one tick with as much cold left, the drier places higher.
     pub wet_ticks: i32,
-    /// The shoves it has landed on a seat, all match: what places it higher when those seats have swum as long as well.
+    /// All match: the tie-break after wet_ticks.
     pub shoves: i32,
-    /// Ticks of a climb out of the sea left; 0 when not climbing.
     pub climb_left: i32,
     /// Where the climb puts the feet, standing.
     pub climb_to: Vec3,
-    /// The seat whose shove last landed on this one, until this body moves under its own input again on deck — through a swim, until it regains one; -1 otherwise.
+    /// Kept until it moves under its own input again on deck (through a swim, too); -1 for none.
     pub last_hit_by: i32,
-    /// The tick that shove landed on, or -1.
     pub last_hit_at: i32,
-    /// The tick a shove last staggered this one, or -1: the guard after it runs from there (BrawlRules.stagger_guard).
+    /// -1 for never; the guard after it runs from there (BrawlRules.stagger_guard).
     pub staggered_at: i32,
-    /// The crate, by its index in the layout, that last ran into this one — under the same terms as last_hit_by, which is then the seat that shoved the crate, if any did within credit_window; -1 otherwise.
+    /// Index in the layout, on last_hit_by's terms (then the crate's shover within credit_window).
     pub last_hit_crate: i32,
-    /// The bonuses it holds, by kind index in kind order (two of a kind listed twice), each copy
-    /// adding the whole of what one gives (SeatRules, ADR 0104); one goes as a shove knocks it
-    /// loose or a spare meter is spent, all as it goes out (`drop_on_out`, ADR 0105).
+    /// Kind indices in kind order, two of a kind listed twice, each copy giving it whole (ADR 0104).
     pub bonuses: Vec<i32>,
     /// 0 while still in; the shared finishing place once out.
     pub place: i32,
@@ -212,23 +197,17 @@ pub struct PlayerState {
     pub last_move: Vec2i,
     pub last_look: i32,
     pub last_buttons: i32,
-    /// What it hangs by (ADR 0106, `hang_holds`): 0 for nothing; a railing of the frame's layout
-    /// as its index plus one; an open deck edge as minus one less four times its platform and its
-    /// side. On its feet it holds on from her deck; in the air it hangs off her.
+    /// 0 none; railing index + 1; deck edge -(1 + 4 × platform + side) (ADR 0106, `hang_holds`).
     pub hang: i32,
-    /// Whether it made headway up a face past its stand limit this tick (ADR 0106): what a figure
-    /// shows, decided anew from its input every tick.
+    /// Headway up a face past its stand limit this tick (ADR 0106), decided anew every tick.
     pub scrambling: bool,
 }
 
 impl PlayerState {
-    /// What ToDict() carries, one row per key in its order (SnapshotField).
-    /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
     pub fn fields() -> &'static [snapshot_field::Row] {
         &PLAYER_FIELDS
     }
 
-    /// C# defaults: seatId = 0.
     pub fn new(seat_id: i32) -> Self {
         PlayerState {
             seat: seat_id,
@@ -295,25 +274,24 @@ impl PlayerState {
         self.climb_left > 0
     }
 
-    /// Whether it hangs by a railing or a deck edge (ADR 0106), pulling itself up or not.
+    /// By a railing or a deck edge (ADR 0106), pulling itself up or not.
     pub fn is_hanging(&self) -> bool {
         self.hang != 0
     }
 
-    /// The shove or the crate that sent this body no longer counts as what moves it.
     pub fn forget_hit(&mut self) {
         self.last_hit_by = -1;
         self.last_hit_crate = -1;
     }
 
-    /// Whether this body braces against something coming at it along a direction: braced, with that inside the front arc of arcDeg either side of its facing.
+    /// Braced, and the push comes within arc_deg either side of its facing.
     pub fn braced_against(&self, direction: Vec2, arc_deg: f64) -> bool {
         self.bracing
             && SimMath::abs(Vec2::from_angle(self.facing).angle_to(-direction))
                 <= SimMath::deg_to_rad(arc_deg)
     }
 
-    /// Freezes this body for some ticks — a longer stop already running wins — holding a velocity back until the stop ends; with no stop it moves at once.
+    /// A longer stop already running wins; with no stop the velocity applies at once.
     pub fn freeze(&mut self, velocity: Vec3, ticks: i32) {
         self.hitstop = SimMath::max_i32(self.hitstop, ticks);
         if self.is_frozen() {
@@ -324,7 +302,7 @@ impl PlayerState {
         }
     }
 
-    /// Takes a bonus of a kind, by its index among the bonus rules' kinds: one more of that kind beside those it has, kept in their kinds' order (Godot's bsearch for the place after the last of that kind).
+    /// After the last of that kind, as Godot's bsearch places it.
     pub fn add_bonus(&mut self, kind: i32) {
         let mut at = 0;
         while at < self.bonuses.len() && self.bonuses[at] <= kind {
@@ -334,7 +312,6 @@ impl PlayerState {
         self.bonuses.insert(at, kind);
     }
 
-    /// Spends one of its bonuses of a kind, which it has.
     pub fn spend_bonus(&mut self, kind: i32) {
         let at = self
             .bonuses
@@ -344,7 +321,7 @@ impl PlayerState {
         self.bonuses.remove(at);
     }
 
-    /// The seat's entry in a snapshot, made as long as its table at once: one is made for every seat at every tick.
+    /// Sized to its table at once: one is made for every seat at every tick.
     pub fn to_dict(&self) -> Snapshot {
         let mut entry = Snapshot::with_capacity(PLAYER_FIELDS.len());
         entry.insert("seat".into(), SnapValue::Int(self.seat));

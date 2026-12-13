@@ -1,6 +1,4 @@
-//! Where her solid props stand as Surfaces was last told, on a grid over her bounds, so a
-//! question about a point looks only at the props within its reach: a saloon of furniture
-//! costs a step no more than a hold of cargo. Every prop is gone until told where it stands.
+//! Her solid props on a grid, so a point's question looks only at those within its reach.
 
 use crate::prop_state::{PropBody, PropState};
 use crate::rect2::Rect2;
@@ -10,41 +8,38 @@ use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 
-/// Where her solid props stand as Surfaces was last told, on a grid over her bounds, so a
-/// question about a point looks only at the props within its reach: a saloon of furniture
-/// costs a step no more than a hold of cargo. Every prop is gone until told where it stands.
 #[derive(Clone, Debug)]
 pub struct PropStands {
-    /// Per prop of the layout: its radius and height; 1 for a solid one, and 1 for a solid one whose top is a lid (PropKind.Lid); where its underside stands as last told; and 1 while it stands nowhere — lost, held, hung, never solid or never told.
     pub radii: Vec<f64>,
     pub heights: Vec<f64>,
     pub solid: Vec<u8>,
+    /// 1 for a solid prop whose top is a lid (PropKind.Lid).
     pub lids: Vec<u8>,
     pub feet: Vec<Vec3>,
+    /// 1 while it stands nowhere: lost, held, hung, never solid or never told.
     pub gone: Vec<u8>,
-    /// The widest prop's radius: how far a prop reaches out of the cell its middle is in; how many props stand; and per prop, StandAll()'s mark of those it stands.
+    /// How far a prop reaches out of the cell its middle is in.
     widest: f64,
     standing_count: i32,
     marked: Vec<u8>,
-    /// The grid: its first cell's corner and its size in cells; per cell, the props standing in it
-    /// in index order and a count over it and its neighbours (none answers at once); per prop, its
-    /// cell, or -1 while gone.
     origin: Vec2,
     columns: i32,
     rows: i32,
+    /// Per cell, its props in index order.
     cells: Vec<Vec<i32>>,
+    /// Per cell, the props in it and its neighbours: none answers at once.
     round: Vec<i32>,
     cell_of: Vec<i32>,
 }
 
 impl PropStands {
-    /// How wide a cell of the grid is, in metres: a laid table and its chairs to a few cells.
+    /// Metres: a laid table and its chairs to a few cells.
     pub const CELL: f64 = 2.0;
 
-    /// How much wider than its reach Near() looks, in metres: past any rounding of a point's distance, single precision or double, at her size.
+    /// Metres: past any rounding of a point's distance, single or double, at her size.
     pub const SLACK: f64 = 0.001;
 
-    /// The props of a layout, every one gone, on a grid over bounds — a point off it counts as in its nearest edge cell.
+    /// Every prop gone; a point off the grid counts as in its nearest edge cell.
     pub fn new(layout: &ShipLayout, bounds: Rect2) -> Self {
         let count = layout.props.len();
         let mut radii = Vec::with_capacity(count);
@@ -89,7 +84,7 @@ impl PropStands {
         self.radii.len() as i32
     }
 
-    /// Stands each solid prop of those given loose where it has it, and none of the others — told of every prop at once, as a tick or a bot's reading starts: one where it stood costs no more than the looking, and none is taken off unless one standing is missing.
+    /// Told of every prop at once; none is taken off unless one standing is missing.
     pub fn stand_all(&mut self, props: &[PropState]) {
         self.marked.fill(0);
         let stood = self.standing_count;
@@ -125,7 +120,6 @@ impl PropStands {
         }
     }
 
-    /// Stands a crate where it has it, if it is loose and solid, else nowhere — told of one crate as it moves, the others as they were.
     pub fn stand(&mut self, crate_: &PropState) {
         // PropState.IsLoose(), written out.
         let loose = matches!(
@@ -139,7 +133,7 @@ impl PropStands {
         }
     }
 
-    /// A prop standing at a point, whatever its kind, in the cell its middle is in.
+    /// Whatever its kind.
     pub fn put(&mut self, prop: i32, at: Vec3) {
         let index = prop as usize;
         self.feet[index] = at;
@@ -168,7 +162,6 @@ impl PropStands {
         self.cell_of[index] = cell;
     }
 
-    /// Stands a prop nowhere.
     pub fn take(&mut self, prop: i32) {
         let index = prop as usize;
         if self.gone[index] == 1 {
@@ -183,23 +176,20 @@ impl PropStands {
         self.cell_of[index] = -1;
     }
 
-    /// Every prop standing nowhere.
     pub fn clear(&mut self) {
         for prop in 0..self.radii.len() {
             self.take(prop as i32);
         }
     }
 
-    /// Every prop standing whose circle may come within `reach` of x, z (a box `SLACK` wider, so
-    /// none a question's rounding would find is left out), in index order, never `except_prop`.
+    /// Props whose circle may come within `reach` of x, z (`SLACK` wider), in index order.
     pub fn near(&self, x: f64, z: f64, reach: f64, except_prop: i32) -> Vec<i32> {
         let mut found = Vec::new();
         self.near_into(&mut found, x, z, reach, except_prop);
         found
     }
 
-    /// Near, into a list of the asker's, emptied first: what a question asked at every step a bot probes reads with nothing made.
-    /// C# defaults: exceptProp = -1.
+    /// Into the asker's list, emptied first: asked at every step a bot probes, nothing made.
     pub fn near_into(&self, found: &mut Vec<i32>, x: f64, z: f64, reach: f64, except_prop: i32) {
         found.clear();
         let out = reach + self.widest + Self::SLACK;
@@ -242,7 +232,6 @@ impl PropStands {
         }
     }
 
-    /// Whether the ship-plane point x, z is within a prop's circle.
     pub fn covers(&self, prop: i32, x: f64, z: f64) -> bool {
         let at = self.feet[prop as usize];
 
@@ -250,12 +239,10 @@ impl PropStands {
         Vec2::new(x - at.x, z - at.z).held().length() <= self.radii[prop as usize]
     }
 
-    /// How high a prop's top stands.
     pub fn top(&self, prop: i32) -> f64 {
         self.feet[prop as usize].y + self.heights[prop as usize]
     }
 
-    /// Counts a prop in or out — by 1 or -1 — of a cell and the cells round it.
     fn count_round(&mut self, cell: i32, by: i32) {
         let column = cell % self.columns;
         let row = cell / self.columns;
@@ -273,7 +260,7 @@ impl PropStands {
         (at.y * self.columns) + at.x
     }
 
-    /// The column and row of the cell the ship-plane point x, z is in, or the nearest edge cell's.
+    /// Or the nearest edge cell's.
     fn cell_xz(&self, x: f64, z: f64) -> Vec2i {
         Vec2i::new(
             held((x - self.origin.x) / Self::CELL, self.columns - 1),
@@ -282,7 +269,7 @@ impl PropStands {
     }
 }
 
-/// A number's whole part held from 0 to a most: Godot's clampi(floori()), held before it is made a whole number so that one too great for 32 bits is the most all the same.
+/// Godot's clampi(floori()), clamped before the cast so one past 32 bits is still `most`.
 fn held(value: f64, most: i32) -> i32 {
     if value.is_nan() || value <= 0.0 {
         return 0;
@@ -295,7 +282,6 @@ fn held(value: f64, most: i32) -> i32 {
     }
 }
 
-/// C#'s `List.Remove`: the first of a value out, if it is there.
 fn remove_first(list: &mut Vec<i32>, value: i32) {
     if let Some(at) = list.iter().position(|&item| item == value) {
         list.remove(at);

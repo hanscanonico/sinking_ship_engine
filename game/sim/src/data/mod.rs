@@ -1,4 +1,4 @@
-//! The C# `Data/` folder: the JSON reader and the loaders of every class the data folder holds.
+//! The C# `Data/` folder: the JSON reader and the loaders of the data's classes.
 
 pub mod bot_loaders;
 pub mod data_exception;

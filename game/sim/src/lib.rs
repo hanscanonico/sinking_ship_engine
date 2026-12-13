@@ -1,5 +1,4 @@
-//! Deterministic 30 Hz match simulation, engine-free: one module per file of the Unity port's C#
-//! sim, its type names kept (docs/porting.md). Who owns what is docs/sim-architecture.md.
+//! 30 Hz match sim: a module per C# file of the Unity port (docs/porting.md, sim-architecture.md).
 
 pub mod ai;
 pub mod data;

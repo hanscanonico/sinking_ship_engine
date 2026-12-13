@@ -1,5 +1,4 @@
-//! The room a swimmer has under what is over its head (Surfaces.Ceiling), asked the one way by
-//! all of Movement that floats one: where it rests, and what stops it rising.
+//! A swimmer's room under its ceiling, asked the one way by all of Movement that floats one.
 
 use crate::brawl_rules::BrawlRules;
 use crate::sim_math::SimMath;
@@ -9,16 +8,13 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The room a swimmer has under what is over its head (Surfaces.Ceiling), asked the one way by all of Movement that floats one: where it rests, and what stops it rising.
 pub struct BodyHeadroom;
 
 impl BodyHeadroom {
-    /// How far apart a swimmer looks for a ceiling along the way it swims, out to where its circle reaches next (Swimming): half the thinnest lintel, so none slips between.
+    /// Step between ceiling looks ahead: half the thinnest lintel, so none slips between.
     pub const DUCK_LOOK: f64 = 0.1;
 
-    /// The highest a swimmer with its feet at `from` may be: under the lowest deck over its head,
-    /// and swimming, under any lintel or deck edge on its way, so it ducks through a flooded door.
-    /// A deck it came up onto from deeper water is its floor, never a ceiling to be put under.
+    /// Also under lintels ahead, so it ducks a flooded door; a deck it came up onto is no ceiling.
     pub fn swimming(
         surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,

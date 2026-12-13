@@ -1,6 +1,4 @@
-//! What every reader of a match's ship builds of her the same way (cut layouts, Faces' solids,
-//! Surfaces), built once by whoever asks first and shared, behind a `Mutex` as bots think on
-//! worker threads. A shape is made with the lock released; the first kept under a key wins.
+//! Her shapes, built once by the first asker and shared; made unlocked, the first kept wins.
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -11,10 +9,9 @@ use crate::index_rules::IndexRules;
 use crate::ship_layout::ShipLayout;
 use crate::surfaces::Surfaces;
 
-/// A shape kept in a stock, of whatever type its key's maker made (C#'s `object`).
 pub type Stocked = Arc<dyn Any + Send + Sync>;
 
-/// What every reader of one match's ship builds of her the same way, built once and handed to every later asker.
+/// Behind a `Mutex`: bots think on worker threads.
 #[derive(Debug, Default)]
 pub struct ShapeStock {
     inner: Mutex<Stock>,
@@ -23,9 +20,9 @@ pub struct ShapeStock {
 #[derive(Default)]
 struct Stock {
     made: IndexMap<String, Stocked>,
-    /// Set aside (Aside), the keys it held then: a shape a reader may have claimed since, never kept again (TakeIn). None for a match's own stock.
+    /// Keys held when set aside: a reader may have claimed them since, so never kept again.
     held: Option<IndexSet<String>>,
-    /// Taken in (TakeIn), the stock that took it in, which every later ask of this one is asked of.
+    /// Once taken in, every ask goes to the stock that took it.
     into: Option<Arc<ShapeStock>>,
 }
 
@@ -50,17 +47,15 @@ impl ShapeStock {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// The stock every ask of this one goes to: this, or the one it was taken in by.
     fn taken_in_by(&self) -> Option<Arc<ShapeStock>> {
         self.stock().into.clone()
     }
 
-    /// The key of a name's shape of a piece.
     pub fn key(name: &str, piece: i32) -> String {
         format!("{name}/{piece}")
     }
 
-    /// The key of a name's shape of a piece's frame with each door so far shut.
+    /// A piece's frame, with each door's share shut so far.
     pub fn key_up(name: &str, piece: i32, up: i32, shut: &[f64]) -> String {
         let mut key = format!("{name}/{piece}/{up}");
         for share in shut {
@@ -70,8 +65,7 @@ impl ShapeStock {
         key
     }
 
-    /// The shape kept under a key, made by make and kept the first time it is asked for.
-    /// Panics where the key holds a shape of another type (C#'s failed cast).
+    /// Panics where the key holds a shape of another type.
     pub fn take<T: Any + Send + Sync>(&self, key: &str, make: impl FnOnce() -> T) -> Arc<T> {
         if let Some(into) = self.taken_in_by() {
             return into.take(key, make);
@@ -91,12 +85,12 @@ impl ShapeStock {
         downcast(kept, key)
     }
 
-    /// Builds a Surfaces as another, built over a layout and never honoured since, builds itself: sharing what nothing changes once it is built — its numbering, areas, grids and floors — and with its own of what a pose or a crate does (Surfaces.Honour) as the other's stood when it was built.
+    /// Shares what never changes once built; `like` must not have been honoured since.
     pub fn share(into: &mut Surfaces, like: &Surfaces, layout: &Arc<ShipLayout>) {
         *into = Surfaces::shared_like(like, Arc::clone(layout));
     }
 
-    /// The Surfaces of a ship's decks kept in a stock for the whole ship, piece 0, to share (Surfaces' like), built on a grid's rules.
+    /// Piece 0's, for others to share.
     pub fn deck_of(
         stock: &ShapeStock,
         ship: &Arc<ShipLayout>,
@@ -107,7 +101,7 @@ impl ShapeStock {
         })
     }
 
-    /// Keeps shapes under a key for one reader to claim, unless something is kept there: what a ShapeWarmer builds a reader of its own (BotFloors) ahead.
+    /// For one reader to claim, as a ShapeWarmer builds BotFloors ahead.
     pub fn offer(&self, key: &str, shapes: Stocked) {
         if let Some(into) = self.taken_in_by() {
             return into.offer(key, shapes);
@@ -116,7 +110,6 @@ impl ShapeStock {
         self.stock().made.entry(key.to_string()).or_insert(shapes);
     }
 
-    /// What was offered under a key, no longer kept; `None` when nothing was.
     pub fn claim(&self, key: &str) -> Option<Stocked> {
         if let Some(into) = self.taken_in_by() {
             return into.claim(key);
@@ -125,7 +118,6 @@ impl ShapeStock {
         self.stock().made.shift_remove(key)
     }
 
-    /// Whether a shape is kept under a key.
     pub fn has(&self, key: &str) -> bool {
         if let Some(into) = self.taken_in_by() {
             return into.has(key);
@@ -134,8 +126,6 @@ impl ShapeStock {
         self.stock().made.contains_key(key)
     }
 
-    /// The shape kept under a key as it is kept, still kept; `None` when none is: C#'s
-    /// `Take<object>`, which hands back a shape of any type (what a test reads).
     pub fn kept(&self, key: &str) -> Option<Stocked> {
         if let Some(into) = self.taken_in_by() {
             return into.kept(key);
@@ -144,7 +134,7 @@ impl ShapeStock {
         self.stock().made.get(key).cloned()
     }
 
-    /// A stock of its own holding every shape this one holds, for a warmer to build into on another thread while this one is asked on its own (ShapeWarmer.Rest): this one takes in what it builds there afterwards (TakeIn).
+    /// A copy for a warmer to build into on another thread, taken in afterwards (`take_in`).
     pub fn aside(&self) -> Arc<ShapeStock> {
         if let Some(into) = self.taken_in_by() {
             return into.aside();
@@ -160,8 +150,7 @@ impl ShapeStock {
         })
     }
 
-    /// Keeps each shape a stock set aside built that this one lacks, never one it held when set
-    /// aside (a reader may have claimed it); then that stock asks this one. Returns how many it kept.
+    /// How many new shapes it kept; never one held when set aside (a reader may have claimed it).
     pub fn take_in(self: &Arc<Self>, aside: &Arc<ShapeStock>) -> i32 {
         if let Some(into) = self.taken_in_by() {
             return into.take_in(aside);
@@ -190,15 +179,13 @@ impl ShapeStock {
         kept
     }
 
-    /// Lets go of every shape this stock itself holds, as what kept it is dropped (a match's
-    /// config, a warmer's Rest). A kit offered and never claimed holds faces that hold their
-    /// stock: the two would keep each other, and her shapes with them, for good.
+    /// An unclaimed kit's faces hold their stock: without this the two would keep each other.
     pub fn let_go(&self) {
         let held = std::mem::take(&mut self.stock().made);
         drop(held);
     }
 
-    /// Every key a shape is kept under, in ordinal order: what a test holds two stocks to.
+    /// Sorted.
     pub fn keys(&self) -> Vec<String> {
         if let Some(into) = self.taken_in_by() {
             return into.keys();
@@ -210,7 +197,6 @@ impl ShapeStock {
     }
 }
 
-/// A kept shape as the type its key's maker made.
 fn downcast<T: Any + Send + Sync>(kept: Stocked, key: &str) -> Arc<T> {
     kept.downcast::<T>()
         .unwrap_or_else(|_| panic!("ShapeStock: {key} holds a shape of another type"))

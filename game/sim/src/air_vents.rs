@@ -1,6 +1,4 @@
-//! The way a pocket's air goes out as it goes free: the opening of its cell, not shut, whose top
-//! stands highest in the world (the last its water reaches). One answer for the match's blast
-//! (Falls) and for InnerWater's burst. Ship space; nothing here is match state.
+//! One answer for the blast (Falls) and InnerWater's burst. Ship space; no match state.
 
 use crate::aabb::Aabb;
 use crate::ship_pose::ShipPose;
@@ -11,10 +9,9 @@ use crate::transform3d::Transform3D;
 use crate::vec2::Vec2;
 use std::sync::Arc;
 
-/// The opening each pocket's air goes out by as it goes free: its cell's highest, not shut.
 #[derive(Clone, Debug)]
 pub struct AirVents {
-    /// The openings water can pass, those shut until they fail after them (SinkSchedule): per one, its two sides — a cell, or -1 for the sea or the sky — its box, and 1 where it is shut until it fails; and per cell, the openings that touch it, by index.
+    /// Those water can pass, then those shut until they fail (SinkSchedule).
     openings: Vec<ShipOpening>,
     sides: Vec<i32>,
     spans: Vec<Aabb>,
@@ -23,7 +20,7 @@ pub struct AirVents {
 }
 
 impl AirVents {
-    /// The ways out of a structure's cells: through its passages, the openings water can pass after the hit, and those failing, shut until they fail, in that order.
+    /// Its passages, the openings water can pass after the hit, then those failing, in order.
     pub fn new(
         structure: Arc<ShipStructure>,
         passages: Vec<ShipOpening>,
@@ -60,7 +57,7 @@ impl AirVents {
         }
     }
 
-    /// Of some openings, those of the piece a structure is whose stretch is a span (SinkSchedule.SpanOf): every cell they join its, their middle on it — the ways out of a piece of her once she breaks, as ShipPieces draws its water.
+    /// A piece's ways out once she breaks: every cell they join its, middle on its span (ShipPieces).
     pub fn kept(
         openings: &[ShipOpening],
         structure: &Arc<ShipStructure>,
@@ -83,18 +80,17 @@ impl AirVents {
         found
     }
 
-    /// The openings, by index, as WayOut names them: the passages', then the failing.
+    /// By index as `way_out` names them.
     pub fn openings(&self) -> &[ShipOpening] {
         &self.openings
     }
 
-    /// An opening's box, by index as WayOut names it. C# keeps it private; its golden test
-    /// reads it by reflection, so here it is the narrowest door for that test.
+    /// Private in C#, whose golden test reads it by reflection: the narrowest door for that test.
     pub fn span(&self, index: i32) -> Aabb {
         self.spans[index as usize]
     }
 
-    /// The way a cell's air goes out under a pose — its piece's: the index of the opening of the cell, not shut — or given way — whose top stands highest in the world, the first of those as high; -1 for none.
+    /// Its opening not shut whose top is highest in the world (the last its water reaches), or -1.
     pub fn way_out(&self, cell: i32, pose: &Arc<ShipPose>) -> i32 {
         if cell < 0 || cell >= self.touching.len() as i32 {
             return -1;
@@ -120,7 +116,7 @@ impl AirVents {
         best
     }
 
-    /// The side of an opening across it from a cell: a cell, or -1 for the sea or the sky.
+    /// -1 for the sea or the sky.
     pub fn beyond(&self, index: i32, cell: i32) -> i32 {
         let at = (index * 2) as usize;
         if self.sides[at] == cell {
@@ -130,7 +126,6 @@ impl AirVents {
         }
     }
 
-    /// The world height the highest corner of a box stands at on a ship at a transform: its middle's and how far its half extents reach up.
     pub fn top_of(ship: Transform3D, box_: Aabb) -> f64 {
         let basis = ship.basis;
         let half = box_.size * 0.5;

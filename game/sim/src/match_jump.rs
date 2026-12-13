@@ -1,6 +1,4 @@
-//! A match begun at a moment of its sinking rather than at its first tick: a tool's, never a
-//! rule, valid because the sinking never depends on play. Every seat is stood on dry footing;
-//! nothing else of the time before is made up (railings whole, crates as loaded).
+//! A tool's, never a rule: valid as the sinking never depends on play; nothing else is made up.
 
 use crate::faces::{Faces, Up};
 use crate::input_frame::InputFrame;
@@ -18,14 +16,13 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// A match begun at a moment of its sinking, every seat stood on dry footing.
 pub struct MatchJump;
 
 impl MatchJump {
-    /// Seats sharing one floor stand this far apart along her, in metres.
+    /// Metres along her between seats sharing one floor.
     pub const APART: f64 = 0.9;
 
-    /// The snapshot of a config's match jumped to a tick: once she has broken, each seat on the piece of her its spawn stands over — the aft one, where it stands in a gap between two — on that piece's own floors.
+    /// Once she has broken, a seat goes on the piece its spawn is over (the aft one in a gap).
     pub fn snapshot(config: &Arc<MatchConfig>, tick: i32) -> Arc<Snapshot> {
         let mut sim = MatchSim::create(config);
         sim.state.tick = tick;
@@ -98,7 +95,7 @@ impl MatchJump {
         sim.snapshot()
     }
 
-    /// The piece standing aft of a point along her, of those standing: the first whose span reaches it, else the last.
+    /// The first whose span reaches it, else the last.
     fn aft_of(schedule: &SinkSchedule, standing: &[i32], x: f64) -> i32 {
         for &piece in standing {
             if x <= schedule.span_of(piece).y {
@@ -109,13 +106,12 @@ impl MatchJump {
         standing[standing.len() - 1]
     }
 
-    /// Whether feet stand on a surface out of the water.
     fn dry(surfaces: &Surfaces, pose: &ShipPose, feet: Vec3, step: f64) -> bool {
         let under = surfaces.under(feet, step, Surfaces::NONE);
         under != Surfaces::NONE && !surfaces.wet(feet, pose)
     }
 
-    /// The floors whose middle is dry footing on itself, highest in the world first, by index on a tie.
+    /// Highest in the world first, by index on a tie.
     fn dry_platforms(
         floors: &[ShipPlatform],
         surfaces: &Surfaces,

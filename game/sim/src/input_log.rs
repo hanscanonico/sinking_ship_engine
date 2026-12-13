@@ -1,6 +1,4 @@
-//! Every frame a match was stepped with, tick by tick, with the seed and data hash it was played
-//! under, so a replay refuses changed numbers. Held as each seat's runs of alike frames, each only
-//! what changed (`SeatRuns`, format 3): a crowd's raw frames ran to hundreds of MB.
+//! Kept as runs of alike frames (format 3): a crowd's raw frames ran to hundreds of MB.
 
 use crate::byte_cursor::ByteCursor;
 use crate::input_frame::InputFrame;
@@ -11,14 +9,12 @@ use crate::replay_input_source::ReplayInputSource;
 use crate::vec2i::Vec2i;
 use std::sync::Arc;
 
-/// A seat's frame as the log keeps it: whether one came, then its seat, its tick less the tick it
-/// was stepped on, its move's x and y, buttons and look yaw. A tick with no frame is all zeros.
+/// Came, seat, tick less the stepped tick, move x, y, buttons, look yaw; all zeros for none.
 type Row = [i32; InputLog::FIELD_COUNT as usize];
 
 const NO_ROW: Row = [0; InputLog::FIELD_COUNT as usize];
 
-/// Where reading a seat's runs may start without reading them from the first: a mark every
-/// `MARK_EVERY` runs, with the run its bytes start and the row before it.
+/// Where reading a seat's runs may start, every `MARK_EVERY` runs.
 #[derive(Clone, Debug)]
 struct Mark {
     at: usize,
@@ -27,9 +23,7 @@ struct Mark {
     before: Row,
 }
 
-/// A seat's runs in bytes, each run: a byte of the fields that changed, its top bit set where the
-/// run starts a tick after the last; else how many ticks after it starts (a zigzag varint); then
-/// each changed field's change (zigzag varints).
+/// A run: changed-fields byte (top bit: next tick, else a gap varint), then each change.
 #[derive(Clone, Debug, Default)]
 struct SeatRuns {
     bytes: Vec<u8>,
@@ -42,10 +36,8 @@ struct SeatRuns {
 impl SeatRuns {
     const MARK_EVERY: usize = 32;
 
-    /// The top bit of a run's first byte: it starts a tick after the last.
     const NEXT_TICK: u8 = 0x80;
 
-    /// A run from the log's `from`-th tick on, of a row; nothing when it is the last run's row.
     fn push(&mut self, from: i32, row: Row) {
         if self.runs > 0 && row == self.last {
             return;
@@ -84,8 +76,7 @@ impl SeatRuns {
         self.last = row;
     }
 
-    /// The run at `at` read over the one before it: where it starts and its row, and where the
-    /// next starts in the bytes; `None` for bytes that do not decode.
+    /// Its start, its row, and where the next run's bytes start.
     fn read(bytes: &[u8], at: usize, from: i32, row: Row) -> Option<(i32, Row, usize)> {
         let mut at = at;
         let first = *bytes.get(at)?;
@@ -111,8 +102,6 @@ impl SeatRuns {
         Some((from, now, at))
     }
 
-    /// The row on the log's `index`-th tick: the last run started by then, read from the mark
-    /// before it.
     fn row(&self, index: i32) -> Row {
         let marked = self.marks.partition_point(|mark| mark.from <= index);
         if marked == 0 {
@@ -135,8 +124,7 @@ impl SeatRuns {
         row
     }
 
-    /// A seat's runs as format 3 writes them, `count` ticks long, read back run by run, so
-    /// every mark is made again; `None` where they do not add up.
+    /// Read back run by run, so every mark is made again.
     fn of_bytes(bytes: &[u8], runs: i64, count: i32) -> Option<SeatRuns> {
         let mut seat = SeatRuns::default();
         let (mut at, mut from, mut row) = (0, 0, NO_ROW);
@@ -155,7 +143,7 @@ impl SeatRuns {
     }
 }
 
-/// Every frame a match was stepped with, as received, tick by tick — with the seed and the data hash it was played under, so a replay refuses changed numbers. Held as each seat's runs of frames that came alike, never as frame objects. Frame() makes the frame again, field for field as it came.
+/// The seed and data hash make a replay refuse changed numbers.
 #[derive(Clone, Debug)]
 pub struct InputLog {
     pub match_seed: i64,
@@ -163,28 +151,23 @@ pub struct InputLog {
     pub data_hash: String,
     pub first_tick: i32,
     seat_runs: Vec<SeatRuns>,
-    /// The config's data its hash was made from (MatchConfig.DataFields), and that hash: Matches() takes a config holding the same data at it rather than walking her whole ship again, a second on a liner. `None` for a log read from bytes.
+    /// Spares Matches() rehashing her whole ship, a second on a liner; `None` read from bytes.
     hashed_fields: Option<DataFields>,
     hashed: String,
     count: i32,
-    /// The layout it was read from (ToBytes): a log of format 1 hashed its data without the
-    /// sea and the grid (MatchConfig.DataHashBeforeSea).
+    /// Format 1 hashed its data without the sea and the grid (MatchConfig.DataHashBeforeSea).
     format: i32,
 }
 
 impl InputLog {
-    /// Per seat per tick: whether a frame came, then its seat, tick, move x and y, buttons and look yaw as received.
     pub const FIELD_COUNT: i32 = 7;
 
-    /// The bytes' first four, and the layout they announce (ToBytes).
     pub const MAGIC: &str = "SSIL";
 
-    /// 3 from when the frames were written as runs (ADR 0062); 2 from when the data hash took in
-    /// the sea and the grid (ADR 0057). 1 and 2, a row a seat a tick, still read.
+    /// 3: runs (ADR 0062); 2: hash takes in the sea and grid (ADR 0057); 1 and 2 still read.
     pub const FORMAT: i32 = 3;
 
-    /// A log of config's match from a tick, under its data's hash as a warmer kept it ahead (MatchConfig.KeptDataHash); config may be `None` for a log about to be filled from bytes (FromBytes).
-    /// C# defaults: fromTick = 0.
+    /// Under the hash a warmer kept ahead (MatchConfig.KeptDataHash); `None` to fill from bytes.
     pub fn new(config: Option<&MatchConfig>, from_tick: i32) -> Self {
         let mut log = InputLog {
             match_seed: 0,
@@ -208,9 +191,7 @@ impl InputLog {
         log
     }
 
-    /// The log as bytes: Magic, Format, seed, seats, data hash, first tick and tick count, then
-    /// each seat's run count and runs (`SeatRuns`; before format 3, a row a seat a tick). A log
-    /// read from an older format is written in its own.
+    /// A log read from an older format is written in its own.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut written = ByteCursor::new();
         written.put_bytes(Self::MAGIC.as_bytes());
@@ -233,8 +214,7 @@ impl InputLog {
         written.bytes()
     }
 
-    /// Formats 1 and 2's frames: a row of FieldCount little-endian integers a seat a tick, the
-    /// tick as it came.
+    /// Formats 1 and 2: FIELD_COUNT little-endian integers a seat a tick, the tick as it came.
     fn rows(&self) -> Vec<u8> {
         let mut out =
             Vec::with_capacity((self.count * self.seats * Self::FIELD_COUNT * 4) as usize);
@@ -253,7 +233,6 @@ impl InputLog {
         out
     }
 
-    /// The log some bytes hold, as ToBytes wrote it; null for a buffer cut short, garbled, or of another layout.
     pub fn from_bytes(bytes: &[u8]) -> Option<InputLog> {
         let mut read = ByteCursor::from_bytes(bytes);
         if read.bytes_next() != Self::MAGIC.as_bytes() {
@@ -304,7 +283,6 @@ impl InputLog {
         read.at_end().then_some(log)
     }
 
-    /// Formats 1 and 2's rows into the log, `count` ticks of every seat.
     fn read_rows(&mut self, frames: &[u8], count: i32) -> Option<()> {
         let width = i64::from(self.seats) * i64::from(Self::FIELD_COUNT);
         if frames.len() as i64 != i64::from(count) * width * 4 {
@@ -364,14 +342,12 @@ impl InputLog {
         self.count += 1;
     }
 
-    /// A seat's row on the log's `index`-th tick, its tick as an offset; all zeros for none.
     fn row(&self, index: i32, seat: i32) -> Row {
         self.seat_runs
             .get(seat as usize)
             .map_or(NO_ROW, |runs| runs.row(index))
     }
 
-    /// The frame a seat sent on a tick, or null.
     pub fn frame(&self, tick: i32, seat: i32) -> Option<InputFrame> {
         let index = tick - self.first_tick;
         if index < 0 || index >= self.count || seat < 0 || seat >= self.seats {
@@ -396,17 +372,14 @@ impl InputLog {
         self.first_tick + self.count - 1
     }
 
-    /// How many runs of alike frames the log keeps, over every seat.
     pub fn run_count(&self) -> usize {
         self.seat_runs.iter().map(|runs| runs.runs).sum()
     }
 
-    /// The bytes its frames take, as kept and as written in format 3.
     pub fn frame_bytes(&self) -> usize {
         self.seat_runs.iter().map(|runs| runs.bytes.len()).sum()
     }
 
-    /// Whether this log was played under config's seed, seats and data.
     pub fn matches(&self, config: &MatchConfig) -> bool {
         if config.match_seed != self.match_seed || config.seats != self.seats {
             return false;
@@ -427,7 +400,6 @@ impl InputLog {
         }) == self.data_hash
     }
 
-    /// One source per seat that answers this log's frames (ReplayInputSource, which keeps the log).
     pub fn replay_sources(self: &Arc<Self>) -> Vec<Box<dyn InputSource>> {
         let mut sources: Vec<Box<dyn InputSource>> = Vec::new();
         for seat in 0..self.seats {
@@ -438,7 +410,7 @@ impl InputLog {
     }
 }
 
-/// A whole number as a zigzag LEB128 varint: seven bits a byte, the smallest first.
+/// Zigzag LEB128: seven bits a byte, the smallest first.
 fn put_varint(out: &mut Vec<u8>, value: i64) {
     let mut bits = ((value << 1) ^ (value >> 63)) as u64;
     while bits >= 0x80 {
@@ -449,7 +421,6 @@ fn put_varint(out: &mut Vec<u8>, value: i64) {
     out.push(bits as u8);
 }
 
-/// The varint at `at`, which it moves past; `None` for one cut short or too long.
 fn varint(bytes: &[u8], at: &mut usize) -> Option<i64> {
     let mut bits: u64 = 0;
     for shift in (0..64).step_by(7) {
@@ -466,8 +437,7 @@ fn varint(bytes: &[u8], at: &mut usize) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    //! C#'s InputLogTests without a config (TestData.Config needs P2's MatchConfig): the
-    //! header is set by hand. The config cases are in `tests/input_log.rs`.
+    //! C#'s InputLogTests without a config, header set by hand; the rest in `tests/input_log.rs`.
 
     use super::*;
 
@@ -585,7 +555,6 @@ mod tests {
         assert_eq!(sources[1].next_frame(41), None);
     }
 
-    /// A seat walking one way for a while, then standing, then gone: a run each.
     fn walked() -> InputLog {
         let mut log = log_of_three();
         for tick in 40..340 {

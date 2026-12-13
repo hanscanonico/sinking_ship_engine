@@ -1,5 +1,4 @@
-//! Reads the sinking's resources from their exported JSON: one function a class, reading every
-//! field the class has in the Godot game and refusing any other (DataReader).
+//! The sinking's classes from JSON: every field the Godot class has, and no other.
 
 use std::sync::Arc;
 
@@ -24,10 +23,9 @@ use crate::sinking::ship_wall::{ShipWall, WallAxis};
 use crate::sinking::sink_pacing::SinkPacing;
 use crate::sinking::weak_spot::WeakSpot;
 
-/// The sinking's loaders (C# `SinkingLoaders`).
 pub struct SinkingLoaders;
 
-/// An enum's value read as C# casts it: `read_enum` has held it to the count already.
+/// `read_enum` has held it to the count already.
 fn of<T>(value: Option<T>) -> T {
     value.expect("read_enum holds a value to its enum's count")
 }
@@ -249,8 +247,7 @@ impl SinkingLoaders {
         Ok(bands)
     }
 
-    /// A sinking scenario. Its pacing, its bands and its explicit hit may each be a file of their
-    /// own (`{"external": path}`), read from `files`; none is needed where each is inline or null.
+    /// Pacing, bands and hit may each be `{"external": path}`, read from `files`.
     pub fn read_sink_scenario(
         value: &JsonValue,
         where_: &str,

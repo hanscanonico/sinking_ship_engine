@@ -1,6 +1,4 @@
-//! What a Grab press does: one question the sim's grabs and the HUD's prompt both ask. The
-//! nearest bonus first, else letting go of a held prop, else the nearest prop it can hold; only an
-//! idle body takes anything — a bonus on its feet or afloat swimming, a prop on its feet.
+//! What a Grab press does: one question for the sim's grabs and the HUD's prompt alike.
 
 use crate::bonus_kind::BonusKind;
 use crate::bonus_rules::BonusRules;
@@ -18,8 +16,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// An entry of the props a press reads (C#'s `IReadOnlyList<PropState?>`): the match's own,
-/// every one there, or a snapshot's (PropState.SomeOf), only the holdable ones there.
+/// The match's props, all there, or a snapshot's (PropState::some_of), only the holdable ones.
 pub trait PropSlot {
     fn prop(&self) -> Option<&PropState>;
 }
@@ -36,19 +33,16 @@ impl PropSlot for Option<PropState> {
     }
 }
 
-/// What one Grab press does (Press): one of these at most; -1 for each it does not do.
+/// One of these at most; -1 for each it does not do.
 #[derive(Clone, Debug)]
 pub struct Pressed {
-    /// The bonus it takes, by its place among the bonuses lying in the match.
+    /// Index among the bonuses lying in the match.
     pub aboard: i32,
-    /// The prop it lets go of, the one in its hands, by its index in the layout's props.
     pub let_go: i32,
-    /// The prop it takes, by its index in the layout's props.
     pub prop: i32,
 }
 
 impl Default for Pressed {
-    /// The C# field initializers: a press that does nothing.
     fn default() -> Self {
         Pressed {
             aboard: -1,
@@ -58,31 +52,27 @@ impl Default for Pressed {
     }
 }
 
-/// Who presses Grab: a player so tall where it stands, in the frame `up`, on a tick.
 #[derive(Clone, Copy)]
 pub struct Grabber<'a> {
     pub player: &'a PlayerState,
     pub up: i32,
+    /// How tall the player is where it stands.
     pub height: f64,
     pub tick: i32,
 }
 
-/// What a Grab press does, in a match on one layout under its rules.
 #[derive(Clone, Debug)]
 pub struct GrabReach {
-    /// The ship it reaches over, and the kinds of the match's bonuses (BonusRules.Kinds) — none in a match without bonuses: read them, never write them.
     pub ship: Arc<ShipLayout>,
+    /// BonusRules.kinds; empty in a match without bonuses.
     pub kinds: Vec<Arc<BonusKind>>,
     rules: Arc<BrawlRules>,
-    /// The props a hand may hold (HoldableOf).
     holdable: Vec<i32>,
-    /// How long a bonus knocked loose lies before whom may take it (ADR 0113).
+    /// ADR 0113.
     pub waits: LooseWaits,
 }
 
 impl GrabReach {
-    /// The reach of a match on a layout under rules, played with bonus rules (null for none).
-    /// C# defaults: bonusRules = null.
     pub fn new(
         layout: Arc<ShipLayout>,
         rules: Arc<BrawlRules>,
@@ -104,7 +94,7 @@ impl GrabReach {
         }
     }
 
-    /// What a Grab press by a grabber does now — its hands holding the prop held (-1 for none) — with the bonuses aboard and props as the match has them, and her as surfaces has her.
+    /// The nearest bonus first, else letting go of `held` (-1 for none), else the nearest prop.
     pub fn press(
         &self,
         by: Grabber<'_>,
@@ -137,7 +127,7 @@ impl GrabReach {
         made
     }
 
-    /// What a Grab press by a seat would do as a snapshot stands, her as surfaces has her then: the HUD's question, answered as the sim answers it.
+    /// The HUD's question, answered as the sim answers it.
     pub fn would_press(&self, snapshot: &Snapshot, seat: i32, surfaces: &Surfaces) -> Pressed {
         let Some(SnapValue::Records(seats)) = snapshot.get("seats") else {
             panic!("a snapshot's seats are records");
@@ -173,7 +163,7 @@ impl GrabReach {
         self.press(by, held, &aboard, &props, surfaces)
     }
 
-    /// The props of a layout a Grab press may take (PropKind.Holdable), by index in order: the only ones a hand ever holds — a laid saloon's furniture none of them.
+    /// PropKind.holdable: a laid saloon's furniture is none of them.
     pub fn holdable_of(layout: &Arc<ShipLayout>) -> Vec<i32> {
         let mut found = Vec::new();
         for (index, prop) in layout.props.iter().enumerate() {
@@ -189,8 +179,7 @@ impl GrabReach {
         found
     }
 
-    /// The prop a grabber would take with a Grab press now, by its index in the layout's props,
-    /// only `holdable`'s asked of when given; -1 for none, as with its hands full.
+    /// Asks only `holdable` when given; -1 for none, as with its hands full.
     pub fn take(
         by: Grabber<'_>,
         props: &[impl PropSlot],
@@ -245,9 +234,7 @@ impl GrabReach {
         best
     }
 
-    /// The bonus of aboard — its place among them — a Grab press by a grabber takes, whatever its
-    /// hands hold and whatever bonuses it has, as Take() reaches a prop, once it is open to the
-    /// grabber (ADR 0113); -1 for none. What a press does first, and what a bot asks of its bonus.
+    /// Whatever its hands hold, once open to it (ADR 0113); -1 for none. Also a bot's question.
     pub fn bonus_taken(&self, by: Grabber<'_>, aboard: &[BonusState], surfaces: &Surfaces) -> i32 {
         if aboard.is_empty() || !takes_bonus(by.player, by.up) {
             return -1;
@@ -285,7 +272,6 @@ impl GrabReach {
     }
 }
 
-/// Whether a player takes anything with a press: on its feet on her decks, idle, neither staggered nor frozen.
 fn grabs(player: &PlayerState, up: i32) -> bool {
     up == faces::Up::Deck as i32
         && player.body == PlayerBody::Grounded
@@ -294,8 +280,7 @@ fn grabs(player: &PlayerState, up: i32) -> bool {
         && !player.is_frozen()
 }
 
-/// Whether a player takes a bonus with a press: idle on her decks, neither staggered nor frozen,
-/// on its feet, or swimming for one afloat — not while it climbs out (ADR 0105).
+/// Swimming takes one afloat, but not while climbing out (ADR 0105).
 fn takes_bonus(player: &PlayerState, up: i32) -> bool {
     let body = player.body == PlayerBody::Grounded
         || (player.body == PlayerBody::Swimming && !player.is_climbing());
@@ -306,7 +291,7 @@ fn takes_bonus(player: &PlayerState, up: i32) -> bool {
         && !player.is_frozen()
 }
 
-/// How far beyond the body's edge and a thing's — standing at a point, so tall, of a radius — a grabber reaches for it; infinity where it does not, or no nearer than nearest.
+/// Edge to edge; infinity out of reach or no nearer than `nearest`.
 fn gap(
     by: Grabber<'_>,
     at: Vec3,

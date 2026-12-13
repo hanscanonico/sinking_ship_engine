@@ -1,6 +1,4 @@
-//! A match told as text: the iceberg hit and the must-sink rule, one line per event worth
-//! reading, the end and where her sinking stood then. What `make match` prints; seats are sim
-//! seat ids.
+//! A match told as text, one line per event worth reading: what `make match` prints.
 
 use crate::match_config::MatchConfig;
 use crate::match_runner::MatchRunner;
@@ -20,7 +18,7 @@ use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// How the results word her end (Founders), by the label that tells it, the first found first.
+/// Her end in words by label (Founders): the first one found wins.
 static FOUNDERS_BY: [(Outcome, &str); 8] = [
     (Outcome::BrokeInThree, "breaks in three"),
     (Outcome::BrokeInTwo, "breaks in two"),
@@ -32,31 +30,29 @@ static FOUNDERS_BY: [(Outcome, &str); 8] = [
     (Outcome::Afloat, "stays afloat"),
 ];
 
-/// A match told as text (the module's docs). What `make match` prints. Seats are sim seat ids.
 #[derive(Clone, Debug, Default)]
 pub struct MatchTranscript {
     lines: Vec<String>,
     ended: Option<SimEvent>,
-    /// The titles of the match's bonus kinds, by index (Bonuses): none until it is told them.
+    /// By bonus kind index; empty until `bonuses` tells them.
     titles: Vec<String>,
 }
 
 impl MatchTranscript {
     pub const DIGEST_LENGTH: i32 = 16;
 
-    /// How an exit's cause is worded, by its number (PlayerState.Cause).
+    /// By PlayerState.Cause.
     pub const CAUSES: &'static [&str] = &["none", "cold", "with her", "drowned"];
 
     pub fn new() -> Self {
         MatchTranscript::default()
     }
 
-    /// How the results word her end (Founders), by the label that tells it, the first found first.
     pub fn founders_by() -> &'static [(outcome_classifier::Outcome, &'static str)] {
         &FOUNDERS_BY
     }
 
-    /// Match time as mm:ss.t, from the tick count — tenths rounded down.
+    /// mm:ss.t, tenths rounded down.
     pub fn clock(tick: i32) -> String {
         let tenths = tick.wrapping_mul(10) / Ticks::RATE;
         format!(
@@ -67,7 +63,7 @@ impl MatchTranscript {
         )
     }
 
-    /// The hit a schedule strikes, as the first line — and the sea's waves, where it has them; none for a match without one.
+    /// The hit as the first line, with the sea's waves; nothing without a hit.
     pub fn hit(&mut self, schedule: &Arc<SinkSchedule>) {
         let Some(hit) = schedule.hit() else {
             return;
@@ -103,7 +99,7 @@ impl MatchTranscript {
         );
     }
 
-    /// The bonus kinds a config plays with, so its bonuses' lines name each by its kind's title; without, by "bonus kind" and its index.
+    /// Without these, bonuses are named "bonus kind n".
     pub fn bonuses(&mut self, config: &Arc<MatchConfig>) {
         self.titles.clear();
         let Some(bonus_rules) = &config.bonus_rules else {
@@ -115,7 +111,6 @@ impl MatchTranscript {
         }
     }
 
-    /// A bonus of a kind, by its index, in words: its kind's title (Bonuses).
     fn titled(&self, kind: i32) -> String {
         if kind >= 0 && (kind as usize) < self.titles.len() {
             self.titles[kind as usize].clone()
@@ -124,7 +119,7 @@ impl MatchTranscript {
         }
     }
 
-    /// " · sea 1.1 m" for a hit struck in waves 1.1 m high; nothing for a still sea.
+    /// " · sea 1.1 m" for waves 1.1 m high; empty for a still sea.
     pub fn sea_state(damage: &Arc<HitDamage>) -> String {
         if damage.wave_height > 0.0 {
             format!(" · sea {} m", SimText::fixed(damage.wave_height, 1))
@@ -234,7 +229,6 @@ impl MatchTranscript {
         }
     }
 
-    /// Where a bonus of an event lies: its spot, or loose.
     fn lies(sim_event: &SimEvent) -> String {
         if sim_event.spot >= 0 {
             format!("spot {}", sim_event.spot)
@@ -243,7 +237,7 @@ impl MatchTranscript {
         }
     }
 
-    /// Whose a physics event of the whole ship is once she has broken: " of piece n", or nothing for the whole ship.
+    /// " of piece n" once she has broken; empty for the whole ship.
     fn of_piece(sim_event: &SimEvent) -> String {
         if sim_event.cell.is_empty() {
             String::new()
@@ -252,7 +246,6 @@ impl MatchTranscript {
         }
     }
 
-    /// Who is gone, "she" or "piece n".
     fn gone_name(sim_event: &SimEvent) -> String {
         if sim_event.cell.is_empty() {
             "she".to_string()
@@ -261,7 +254,7 @@ impl MatchTranscript {
         }
     }
 
-    /// " · credit crate n" for an exit a crate is credited with — " shoved by seat s" when a seat's shove sent it — and nothing for any other.
+    /// " · credit crate n", plus " shoved by seat s" when a seat's shove sent it.
     fn crate_credit(sim_event: &SimEvent) -> String {
         if sim_event.prop == -1 {
             return String::new();
@@ -275,8 +268,6 @@ impl MatchTranscript {
         line
     }
 
-    /// The closing line: the verdict and, past a win, how far play went on; or where the match
-    /// was stopped; and the digest.
     pub fn finish(&mut self, runner: &MatchRunner) {
         let hex = runner.digest.hex();
         let digest = if hex.len() > Self::DIGEST_LENGTH as usize {
@@ -317,7 +308,7 @@ impl MatchTranscript {
         self.sinking(&runner.sim);
     }
 
-    /// How many of a sim's seats were still in at her plunge (PlungeTick): those out on or after it, or never; or that she never plunged in what the match played.
+    /// Seats still in at her plunge (PlungeTick): out on or after it, or never.
     pub fn at_the_plunge(sim: &MatchSim) -> String {
         let plunge = sim.schedule.plunge_tick();
         if plunge < 0 || plunge >= sim.state.tick {
@@ -338,7 +329,7 @@ impl MatchTranscript {
         )
     }
 
-    /// Physics time as h:mm:ss, from whole seconds.
+    /// h:mm:ss from seconds.
     pub fn physics_clock(seconds: f64) -> String {
         let whole = seconds as i32;
         format!(
@@ -349,8 +340,7 @@ impl MatchTranscript {
         )
     }
 
-    /// Where a sim's sinking stood when the match ended or stopped: physics time, the share seen,
-    /// the sea up her and each wet cell's water, and how its bake ends (OutcomeClassifier).
+    /// Where her sinking stood when the match ended or stopped.
     fn sinking(&mut self, sim: &MatchSim) {
         let Some(timeline) = sim.schedule.timeline() else {
             return;
@@ -458,9 +448,7 @@ impl MatchTranscript {
         self.lines.push(Self::bending(&timeline));
     }
 
-    /// The share of a schedule's whole sinking (hit to her going, or the bake's end) played by a
-    /// tick, 0..1, in match time: what a player sat through. Not "seen", the physics' share, which
-    /// her paced clock runs far ahead. 0 for a match without a sinking.
+    /// 0..1 in match time, what a player sat through; not "seen", which her paced clock outruns.
     pub fn share_played(schedule: &Arc<SinkSchedule>, tick: i32) -> f64 {
         let Some(timeline) = schedule.timeline() else {
             return 0.0;
@@ -479,8 +467,7 @@ impl MatchTranscript {
         )
     }
 
-    /// Her fate in a line: "Steamer · down by the head · 27% of her sinking played". Empty for a
-    /// match without a sinking; all of it baked in the schedule, nothing on a clock.
+    /// "Steamer · down by the head · 27% of her sinking played"; empty without a sinking.
     pub fn fate_line(ship_name: &str, schedule: &Arc<SinkSchedule>, tick: i32) -> String {
         let Some(timeline) = schedule.timeline() else {
             return String::new();
@@ -493,7 +480,6 @@ impl MatchTranscript {
         )
     }
 
-    /// The fate line of a ship whose sinking earns some labels, with a share of it played (FateLine).
     pub fn fate_told(
         ship_name: &str,
         labels_of: &[outcome_classifier::Outcome],
@@ -506,7 +492,6 @@ impl MatchTranscript {
         )
     }
 
-    /// How a sinking that earns some labels ends, in a few words: her hull parting first, the most of what befalls her, then the way she goes, or that she does not.
     pub fn founders(labels_of: &[outcome_classifier::Outcome]) -> String {
         for (label, worded) in FOUNDERS_BY.iter() {
             if labels_of.contains(label) {
@@ -517,7 +502,7 @@ impl MatchTranscript {
         "her end untold".to_string()
     }
 
-    /// The first piece of a schedule's sinking she ends in, aft to fore, that holds a cell of hers — the whole ship, while she does not break: the piece whose pose has the cell's water and where it stands.
+    /// The first piece she ends in, aft to fore, holding the cell; 0 while she does not break.
     fn leaf_of(schedule: &Arc<SinkSchedule>, cell: &str) -> i32 {
         if schedule.piece_count() == 1 {
             return 0;
@@ -533,7 +518,7 @@ impl MatchTranscript {
         0
     }
 
-    /// How far a timeline's bending came toward her strength at its worst, where along her, and which way it bent her (HullGirder).
+    /// Her worst bending as a share of her strength, where, and which way (HullGirder).
     pub fn bending(timeline: &Arc<SinkTimeline>) -> String {
         format!(
             "bending peak {} of strength, x {} m, {}",
@@ -552,7 +537,7 @@ impl MatchTranscript {
     }
 }
 
-/// A number written with at least two digits (.NET's "00" format).
+/// At least two digits (.NET's "00").
 fn two(value: i32) -> String {
     if value < 0 {
         format!("-{:02}", value.unsigned_abs())
