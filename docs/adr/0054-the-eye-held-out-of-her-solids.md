@@ -1,6 +1,6 @@
 # 0054 — The eye held out of her solids: one geometry, a ratchet and a check each tick
 
-Status: accepted (2026-12-08); revised by 0079
+Status: accepted (2026-12-08); revised by 0079 and 0140 (the eye checked through `bots::watch`)
 
 ## Context
 
