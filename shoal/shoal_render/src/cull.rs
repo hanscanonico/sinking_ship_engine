@@ -1,8 +1,6 @@
-//! Bounding spheres and frustum tests for culling draw items per pass.
-
 use glam::{Mat4, Vec3, Vec4};
 
-/// A bounding sphere: xyz centre, w radius.
+/// xyz centre, w radius.
 pub(crate) fn mesh_sphere(positions: impl Iterator<Item = [f32; 3]>) -> Vec4 {
     let pts: Vec<Vec3> = positions.map(Vec3::from).collect();
     if pts.is_empty() {
@@ -22,7 +20,7 @@ pub(crate) fn mesh_sphere(positions: impl Iterator<Item = [f32; 3]>) -> Vec4 {
     c.extend(r)
 }
 
-/// The sphere moved by `m` (radius grown by the largest axis scale).
+/// Radius grown by the largest axis scale.
 pub(crate) fn world_sphere(local: Vec4, m: &Mat4) -> Vec4 {
     let c = m.transform_point3(local.truncate());
     let s = m
@@ -35,9 +33,7 @@ pub(crate) fn world_sphere(local: Vec4, m: &Mat4) -> Vec4 {
     c.extend(local.w * s)
 }
 
-/// Clip planes of a D3D-style (0..w depth) view-projection, normals pointing inwards.
-/// `depth_near`: also test the plane where z = w (the near plane under reverse-Z).
-/// Side planes only otherwise: shadow casters may sit anywhere along the light.
+/// Side planes, plus z = w (reverse-Z near) if `depth_near`: shadow casters sit anywhere.
 #[derive(Clone, Debug)]
 pub(crate) struct Frustum {
     planes: [Vec4; 5],

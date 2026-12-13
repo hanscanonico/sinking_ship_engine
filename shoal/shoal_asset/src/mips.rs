@@ -1,13 +1,11 @@
 //! Mip chains for baked textures, made offline so loading never filters.
 
-/// How a texture's channels are averaged down the chain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MipKind {
-    /// RGB averaged in linear light, alpha as is (base colour).
+    /// RGB averaged in linear light, alpha as is.
     Srgb,
-    /// Plain averages (ORM and other data).
     Linear,
-    /// Tangent-space normals: vectors averaged then renormalised.
+    /// Vectors averaged then renormalised.
     Normal,
 }
 
@@ -22,7 +20,7 @@ fn srgb_to_linear(c: u8) -> f32 {
 
 use crate::Image;
 
-/// Box-filtered chain from `base` down to 1x1 (level 0 is `base` itself).
+/// Box-filtered down to 1x1; level 0 is `base` itself.
 pub fn mip_chain(base: Image, kind: MipKind) -> Vec<Image> {
     let lut: Vec<f32> = (0..=255u8).map(srgb_to_linear).collect();
     // Linear value halfway between sRGB codes i and i+1: encoding is a search, exact to the code.

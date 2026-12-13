@@ -1,19 +1,17 @@
-//! Contact shadows (ADR 0036): at full size, a short depth march toward the sun and toward the
-//! strongest lamp near the eye (`screen::contact_lamp`), so small things sit on what they stand
-//! on where the shadow maps are too coarse; the lamp's only darkens its own light.
+//! Contact shadows (ADR 0036): a short depth march toward the sun and the nearest strong lamp.
 
 use crate::screen::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
 
-/// How dark the contact shadows are, 0 to 1.
+/// 0 to 1.
 pub const CONTACT_STRENGTH: f32 = 1.0;
-/// How far toward the sun the march goes, metres.
+/// Metres.
 pub const CONTACT_SUN_REACH: f32 = 0.35;
-/// How far toward the lamp it goes, metres (at most most of the way to it).
+/// Metres, at most most of the way to the lamp.
 pub const CONTACT_LAMP_REACH: f32 = 0.25;
-/// How far behind a surface the march may pass and still be in its shadow, metres.
+/// Metres behind a surface the march may pass and still be in its shadow.
 pub const CONTACT_THICKNESS: f32 = 0.08;
-/// How far off its face the march sets out, metres.
+/// Metres off its face the march sets out.
 pub const CONTACT_LIFT: f32 = 0.01;
 
 /// The sun's visibility (r) and the lamp's (g).

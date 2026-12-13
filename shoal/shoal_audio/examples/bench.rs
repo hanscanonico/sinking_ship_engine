@@ -1,6 +1,4 @@
-//! Times the mixer's callback: µs to render one buffer with N voices sounding.
-//!
-//! `cargo run -p shoal_audio --release --example bench` (no device opened).
+//! µs per mixer callback by voice count: `cargo run -p shoal_audio --release --example bench`.
 
 use std::time::Instant;
 
@@ -37,7 +35,7 @@ fn main() {
         for v in 0..voices {
             let angle = v as f32 * 0.7;
             let params = match v % 4 {
-                // Three in four positional (mono, filtered by the listener), one in four in the head (stereo).
+                // One in four stereo in the head; the rest mono, positional, low-passed.
                 0 => VoiceParams::on(Bus::Ambience)
                     .looping()
                     .pitch(1.0 + v as f32 * 0.001),

@@ -11,18 +11,14 @@ use std::time::{Duration, Instant};
 
 use crate::pool::{Job, JobPool, Shared};
 
-/// How long the waiting thread yields before it parks while the last jobs of
-/// its scope finish elsewhere.
+/// How long the waiting thread yields before it parks.
 const OWNER_SPIN: Duration = Duration::from_micros(50);
 
-/// Completion state of one scope. Jobs hold an `Arc` to it, so the final
-/// decrement-and-unpark never touches memory the waiting thread may free.
+/// Jobs hold an `Arc`, so the last decrement-and-unpark never touches memory the owner may free.
 struct ScopeState {
-    /// Spawned jobs that have not finished yet.
     pending: AtomicUsize,
-    /// The first panic payload of a job, rethrown by [`JobPool::scope`].
+    /// The first job panic, rethrown by [`JobPool::scope`].
     panic: Mutex<Option<Box<dyn Any + Send + 'static>>>,
-    /// The thread waiting in [`JobPool::scope`].
     owner: Thread,
 }
 
@@ -34,9 +30,7 @@ impl ScopeState {
     }
 }
 
-/// A job's closure and its scope, boxed behind a raw pointer: the queued job holds no
-/// reference, which would stay live (protected) until the job returns, past the `job_done`
-/// after which the scope's owner may free what it points to. Taken once, when the job runs.
+/// Raw, not a reference: one would stay live past `job_done`, after which the owner may free it.
 struct Payload<T>(*mut T);
 
 // SAFETY: it owns a boxed `T: Send`, moved out by the one thread that runs the job.
@@ -45,15 +39,12 @@ unsafe impl<T: Send> Send for Payload<T> {}
 impl<T> Payload<T> {
     /// A method (not field access) so closures capture the whole wrapper.
     fn take(self) -> T {
-        // SAFETY: `self.0` came from `Box::into_raw` in `Scope::wrap`, and `self` is
-        // consumed here, so the box is rebuilt exactly once.
+        // SAFETY: from `Box::into_raw` in `Scope::wrap`; `self` is consumed, so rebuilt once.
         *unsafe { Box::from_raw(self.0) }
     }
 }
 
-/// A fork-join scope, created by [`JobPool::scope`]. Jobs may borrow anything that outlives it
-/// (`'env`), as with [`std::thread::scope`]: it returns once every job spawned on it has
-/// finished. Borrows of data that does not outlive the scope are rejected at compile time:
+/// As [`std::thread::scope`]: borrows of data that does not outlive the scope are rejected.
 /// ```compile_fail
 /// let pool = shoal_jobs::JobPool::new(2);
 /// pool.scope(|s| {
@@ -70,7 +61,6 @@ pub struct Scope<'scope, 'env: 'scope> {
 }
 
 impl<'scope, 'env> Scope<'scope, 'env> {
-    /// Queues `f` to run on the pool; `f` gets the scope back to spawn more jobs it waits for.
     /// A panic in `f` is caught and resumed on the thread that called [`JobPool::scope`].
     pub fn spawn<F>(&'scope self, f: F)
     where
@@ -80,7 +70,6 @@ impl<'scope, 'env> Scope<'scope, 'env> {
         self.shared.push(std::iter::once(job));
     }
 
-    /// Spawns `n` jobs that each call `f`, queued under a single lock.
     pub(crate) fn spawn_n<F>(&'scope self, n: usize, f: &'scope F)
     where
         F: Fn() + Sync,
@@ -88,7 +77,6 @@ impl<'scope, 'env> Scope<'scope, 'env> {
         self.shared.push((0..n).map(|_| self.wrap(move |_| f())));
     }
 
-    /// Turns `f` into a queueable job that reports to this scope.
     fn wrap<F>(&'scope self, f: F) -> Job
     where
         F: FnOnce(&'scope Scope<'scope, 'env>) + Send + 'scope,
@@ -102,20 +90,15 @@ impl<'scope, 'env> Scope<'scope, 'env> {
                 let mut slot = state.panic.lock().unwrap_or_else(PoisonError::into_inner);
                 slot.get_or_insert(payload);
             }
-            // Nothing borrowed from 'scope is used past this point: `f` was
-            // consumed above, the job holds no reference, and `state` is reference counted.
+            // Nothing borrowed from 'scope is used past here; `state` is reference counted.
             state.job_done();
         };
         let job: Box<dyn FnOnce() + Send + 'scope> = Box::new(job);
-        // SAFETY: only the lifetime is erased. `JobPool::scope` waits until
-        // `pending` drops to zero, which happens after this job ran (or after
-        // its panic was caught), so everything it borrows from `'scope`
-        // outlives its execution.
+        // SAFETY: lifetime erased only; `JobPool::scope` waits for `pending` 0, after this job ran.
         unsafe { std::mem::transmute::<Box<dyn FnOnce() + Send + 'scope>, Job>(job) }
     }
 
-    /// Runs queued jobs (any job of the pool, not only ours) until every job of
-    /// this scope has finished; parks when there is nothing left to help with.
+    /// Helps with any job of the pool, not only ours, until this scope's are done.
     fn wait(&self) {
         let me = self.shared.current_worker();
         let mut spins = 0u32;
@@ -136,8 +119,7 @@ impl<'scope, 'env> Scope<'scope, 'env> {
             if since.elapsed() < OWNER_SPIN {
                 thread::yield_now();
             } else {
-                // The last job unparks us. The timeout only lets a parked
-                // owner come back to help if more work shows up meanwhile.
+                // The last job unparks us; the timeout lets the owner help if more work shows up.
                 thread::park_timeout(Duration::from_millis(1));
             }
         }
@@ -145,9 +127,7 @@ impl<'scope, 'env> Scope<'scope, 'env> {
 }
 
 impl JobPool {
-    /// Runs `f` with a [`Scope`] for jobs borrowing local data; the caller runs queued jobs until
-    /// they are all done. Scopes nest. A panic of `f` or a job is resumed here once every job has
-    /// finished, `f`'s before a job's.
+    /// Scopes nest. Panics resume here once every job has finished, `f`'s before a job's.
     /// ```
     /// let pool = shoal_jobs::JobPool::new(4);
     /// let mut halves = [0u64; 2];

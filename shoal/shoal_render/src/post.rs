@@ -1,25 +1,18 @@
-//! Colour grading (ADR 0037): an ASC CDL baked on the CPU into a 32³ LUT, read by the tonemap
-//! between AgX's curve and its display transform (neutral skips it). Bloom's levels blend up
-//! by `BLOOM_SCATTER` and mix in by strength, so bloom moves light and never adds any.
+//! Colour grading (ADR 0037): an ASC CDL in a LUT between AgX's curve and its display transform.
 
 use glam::Vec3;
 
-/// The lookup table's side.
 pub const LUT_SIZE: u32 = 32;
 
-/// The format of the table: ten bits a channel.
 pub const LUT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgb10a2Unorm;
 
-/// What enters the bloom chain: pre-exposed light above this (0: all of it, which conserves
-/// the picture's light; the chain's ceiling still keeps a sunlit pane from flooding it).
+/// Pre-exposed; 0 lets all in, which conserves the picture's light (bloom moves it, adds none).
 pub const BLOOM_THRESHOLD: f32 = 0.0;
 
-/// How much of each wider level is blended over the narrower one on the way up the chain:
-/// near 1 a wide haze, near 0 a tight glow.
+/// Each wider level's share over the narrower going up: near 1 a wide haze, near 0 a tight glow.
 pub const BLOOM_SCATTER: f64 = 0.7;
 
-/// An ASC CDL grade, in AgX's display-encoded space: each channel `(c * slope + offset) ^
-/// power`, then pulled toward or away from its luma by `saturation`.
+/// In AgX's display-encoded space: `(c * slope + offset) ^ power`, then `saturation` about luma.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grade {
     pub slope: Vec3,
@@ -35,7 +28,6 @@ impl Default for Grade {
 }
 
 impl Grade {
-    /// No grade: the tonemap's picture as it is.
     pub const NEUTRAL: Grade = Grade {
         slope: Vec3::ONE,
         offset: Vec3::ZERO,
@@ -59,7 +51,6 @@ impl Grade {
         saturation: 1.05,
     };
 
-    /// `a` toward `b` by `t` (0 `a`, 1 `b`): for a look that changes as the eye goes in.
     pub fn mix(a: Grade, b: Grade, t: f32) -> Grade {
         let t = t.clamp(0.0, 1.0);
         Grade {
@@ -74,7 +65,7 @@ impl Grade {
         *self == Grade::NEUTRAL
     }
 
-    /// A display-encoded colour graded, kept in [0, 1].
+    /// Display-encoded, kept in [0, 1].
     pub fn apply(&self, c: Vec3) -> Vec3 {
         let v = (c * self.slope + self.offset).max(Vec3::ZERO);
         let v = Vec3::new(
@@ -86,8 +77,7 @@ impl Grade {
         (Vec3::splat(luma) + (v - Vec3::splat(luma)) * self.saturation).clamp(Vec3::ZERO, Vec3::ONE)
     }
 
-    /// The table: entry (r, g, b) at index r + 32 (g + 32 b) holds the grade of the colour at
-    /// that lattice point (component k of 31), packed as the table's texels.
+    /// Entry (r, g, b) at index r + 32 (g + 32 b), component k standing for k / 31.
     pub fn lut(&self) -> Vec<u32> {
         let n = LUT_SIZE;
         let step = 1.0 / (n - 1) as f32;
@@ -104,24 +94,21 @@ impl Grade {
     }
 }
 
-/// A colour in [0, 1] as an `Rgb10a2Unorm` texel: red in the low ten bits, alpha (1) on top.
+/// Red in the low ten bits, alpha (1) on top.
 pub fn pack_rgb10a2(c: Vec3) -> u32 {
     let q = |v: f32| (v.clamp(0.0, 1.0) * 1023.0).round() as u32;
     q(c.x) | (q(c.y) << 10) | (q(c.z) << 20) | (3 << 30)
 }
 
-/// An `Rgb10a2Unorm` texel's colour.
 #[cfg(test)]
 pub fn unpack_rgb10a2(t: u32) -> Vec3 {
     let f = |s: u32| ((t >> s) & 1023) as f32 / 1023.0;
     Vec3::new(f(0), f(10), f(20))
 }
 
-/// The table on the GPU, written again whenever the grade changes.
 pub(crate) struct GradeLut {
     texture: wgpu::Texture,
     pub view: wgpu::TextureView,
-    /// The grade the table holds.
     held: Option<Grade>,
 }
 
@@ -154,7 +141,7 @@ impl GradeLut {
         }
     }
 
-    /// The table made for `grade` unless it already holds it (a neutral grade is never read).
+    /// A neutral grade is never read, so never written.
     pub fn write(&mut self, queue: &wgpu::Queue, grade: &Grade) {
         if grade.is_neutral() || self.held == Some(*grade) {
             return;
@@ -190,7 +177,6 @@ mod tests {
                 "{c}"
             );
         }
-        // Its table is the lattice itself, to the table's precision.
         let lut = Grade::NEUTRAL.lut();
         assert_eq!(lut.len(), (LUT_SIZE * LUT_SIZE * LUT_SIZE) as usize);
         let at = |r: u32, g: u32, b: u32| {
@@ -221,7 +207,6 @@ mod tests {
         );
         let c = Vec3::new(0.25, 0.5, 0.75);
         assert!((unpack_rgb10a2(pack_rgb10a2(c)) - c).abs().max_element() < 1.0 / 1023.0);
-        // Out of range is held to it.
         assert_eq!(pack_rgb10a2(Vec3::splat(2.0)), pack_rgb10a2(Vec3::ONE));
     }
 
@@ -232,7 +217,6 @@ mod tests {
         let warm = Grade::INTERIOR.apply(grey);
         assert!(night.z > night.x, "{night}");
         assert!(warm.x > warm.z, "{warm}");
-        // Halfway is between them.
         let half = Grade::mix(Grade::NIGHT, Grade::INTERIOR, 0.5).apply(grey);
         assert!(half.x > night.x && half.x < warm.x);
         assert_eq!(Grade::mix(Grade::NIGHT, Grade::INTERIOR, 0.0), Grade::NIGHT);

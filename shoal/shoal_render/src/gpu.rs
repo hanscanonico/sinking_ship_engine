@@ -1,15 +1,9 @@
-//! The GPU connection: instance, adapter, device and (when windowed) the surface.
-
 use std::sync::{Arc, Mutex};
 
-/// Sampled textures a shader stage may bind: a lit fragment holds 18, the transparent pass 20
-/// (with the scene's colour and depth), over wgpu's default of 16; every desktop GPU takes many
-/// more (D3D12 at least 64).
+/// A lit fragment binds 18, the transparent pass 20, over wgpu's default 16 (D3D12 takes 64+).
 pub const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;
 
-/// The limits the renderer asks of a device whose adapter offers `offered`: wgpu's defaults, a
-/// larger storage binding, and SAMPLED_TEXTURES_PER_STAGE (or as many as it offers, when fewer:
-/// the device opens, and a pipeline over them says so).
+/// Fewer textures when offered fewer: the device opens, and a pipeline over them says so.
 pub fn required_limits(offered: &wgpu::Limits) -> wgpu::Limits {
     wgpu::Limits {
         max_storage_buffer_binding_size: 256 << 20,
@@ -19,21 +13,17 @@ pub fn required_limits(offered: &wgpu::Limits) -> wgpu::Limits {
     }
 }
 
-/// The optional features the renderer asks of a device offering `offered`: BC textures (the
-/// baked BC7/BC5), and a first instance in indirect draws (ADR 0047's multi-draws; without it
-/// batches are drawn one by one).
+/// Without a first instance in indirect draws (ADR 0047) batches are drawn one by one.
 pub fn wanted_features(offered: wgpu::Features) -> wgpu::Features {
     offered & (wgpu::Features::TEXTURE_COMPRESSION_BC | wgpu::Features::INDIRECT_FIRST_INSTANCE)
 }
 
-/// What was opened, for logs and benchmarks.
 #[derive(Debug, Clone)]
 pub struct GpuInfo {
     pub name: String,
     pub backend: String,
 }
 
-/// Why the GPU could not be opened.
 #[derive(Debug)]
 pub enum GpuError {
     Surface(wgpu::CreateSurfaceError),
@@ -61,22 +51,18 @@ impl std::error::Error for GpuError {
     }
 }
 
-/// How the GPU is opened (ADR 0063): its caller's choice, as Shoal reads no environment of its
-/// own (wgpu's `WGPU_*` variables still apply).
+/// The caller's choice, as Shoal reads no environment (ADR 0063); wgpu's `WGPU_*` still apply.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GpuOptions {
-    /// The software adapter (WARP on DX12): the renderer on the CPU alone while another process
-    /// holds the GPU.
+    /// WARP on DX12: the renderer on the CPU alone while another process holds the GPU.
     pub fallback_adapter: bool,
-    /// Timestamp queries asked of the device when offered, so its passes can be timed (ADR 0050,
-    /// [`RendererConfig::profile`](crate::RendererConfig::profile)'s `gpu`).
+    /// ADR 0050.
     pub timestamps: bool,
 }
 
 pub struct GpuContext {
     pub instance: wgpu::Instance,
-    /// The instance's flags as made, wgpu's variables applied: whether wgpu checks indirect
-    /// draws (ADR 0047).
+    /// With wgpu's variables applied: whether wgpu checks indirect draws (ADR 0047).
     pub flags: wgpu::InstanceFlags,
     pub adapter: wgpu::Adapter,
     pub device: wgpu::Device,
@@ -85,9 +71,7 @@ pub struct GpuContext {
     pub info: GpuInfo,
 }
 
-/// The DX12 shader compiler (ADR 0053): DXC from `dxcompiler.dll` beside the executable or in
-/// `vendor/dxc/` (FXC takes 40 s over the PBR pipeline, DXC 1 to 2), else wgpu's own search.
-/// `WGPU_DX12_COMPILER=fxc` (or `dxc`) overrides it.
+/// DXC if found (ADR 0053: FXC takes 40 s over the PBR pipeline, DXC 1 to 2).
 fn dx12_compiler() -> wgpu::Dx12Compiler {
     let dll = shoal_paths::find(
         "dxcompiler.dll",
@@ -106,12 +90,10 @@ fn dx12_compiler() -> wgpu::Dx12Compiler {
 }
 
 impl GpuContext {
-    /// Open the discrete GPU. With a `target`, also make a surface on it.
     pub fn new(target: Option<wgpu::SurfaceTarget<'static>>) -> Result<Self, GpuError> {
         Self::with_options(target, GpuOptions::default())
     }
 
-    /// [`GpuContext::new`], opened as `options` ask.
     pub fn with_options(
         target: Option<wgpu::SurfaceTarget<'static>>,
         options: GpuOptions,
@@ -150,7 +132,6 @@ impl GpuContext {
                 other => format!("{other:?}"),
             },
         };
-        // Timestamp queries only when asked (ADR 0050).
         let mut features = wanted_features(adapter.features());
         if options.timestamps {
             features |= crate::timing::timing_features(adapter.features());
@@ -173,7 +154,7 @@ impl GpuContext {
         })
     }
 
-    /// The surface's preferred sRGB format (the tonemapper writes linear values).
+    /// sRGB: the tonemapper writes linear values.
     pub fn surface_format(&self) -> Option<wgpu::TextureFormat> {
         let s = self.surface.as_ref()?;
         let caps = s.get_capabilities(&self.adapter);
@@ -185,13 +166,10 @@ impl GpuContext {
     }
 }
 
-/// What has gone wrong with a device for good, once it has: its loss, or an error of the GPU's
-/// own (out of memory, internal). Shared with the device's callbacks.
+/// A device's loss or its own error (out of memory, internal), shared with its callbacks.
 pub(crate) type Failure = Arc<Mutex<Option<String>>>;
 
-/// Watches `device`: its loss and its uncaptured errors are logged, and the first that leaves it
-/// unusable is kept in the returned failure. A validation error is a bug in the renderer and
-/// panics, as wgpu's own handler does, unless the device has already failed (then it follows).
+/// A validation error panics (a renderer bug) unless the device has already failed.
 pub(crate) fn watch(device: &wgpu::Device) -> Failure {
     let failure: Failure = Arc::default();
     let lost = Arc::clone(&failure);

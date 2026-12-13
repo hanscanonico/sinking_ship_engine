@@ -1,6 +1,4 @@
-//! A looping sound circling the listener 4 m out, twice in six seconds; for the third second it
-//! goes under water (a 400 Hz low-pass over every positional voice).
-//! `cargo run -p shoal_audio --example orbit [-- assets/audio/bonus/hum.wav]`
+//! A sound circling the listener, under water (400 Hz low-pass) for the third of its six seconds.
 
 use std::time::{Duration, Instant};
 

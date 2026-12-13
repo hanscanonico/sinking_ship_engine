@@ -1,28 +1,25 @@
-//! The air (ADR 0035): Hillaire (2020), "A Scalable and Production Ready Sky and Atmosphere
-//! Rendering Technique": transmittance, multiple-scattering, sky-view and aerial-perspective
-//! tables, SH sky irradiance and froxel height fog, on the GPU before the lit pass.
+//! The air (ADR 0035): Hillaire (2020)'s sky tables, SH sky irradiance and froxel height fog.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
 use crate::lighting::{smoothstep, Lighting};
 
-/// What the air is made of: Hillaire's Earth by default (his paper's table 1). Lengths in km,
-/// scattering and absorption per km.
+/// Hillaire's Earth by default (his paper's table 1); scattering and absorption per km.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Atmosphere {
     pub ground_radius_km: f32,
     pub top_radius_km: f32,
-    /// Rayleigh scattering at the sea, per km, for the red, green and blue primaries.
+    /// Per km at the sea, for the red, green and blue primaries.
     pub rayleigh_scattering: Vec3,
     pub rayleigh_height_km: f32,
-    /// Mie (aerosol) scattering and absorption at the sea, per km, grey.
+    /// Aerosols, per km at the sea, grey.
     pub mie_scattering: f32,
     pub mie_absorption: f32,
     pub mie_height_km: f32,
-    /// The aerosols' phase asymmetry (Cornette-Shanks).
+    /// Cornette-Shanks phase asymmetry.
     pub mie_g: f32,
-    /// Ozone absorption at its peak, per km, in a tent `ozone_half_width_km` either side of it.
+    /// Per km at its peak, in a tent `ozone_half_width_km` either side of it.
     pub ozone_absorption: Vec3,
     pub ozone_peak_km: f32,
     pub ozone_half_width_km: f32,
@@ -43,8 +40,7 @@ impl Atmosphere {
         ozone_half_width_km: 15.0,
     };
 
-    /// The same air with its aerosols scaled to `haze` (`Lighting::haze`): HAZE_EARTH is
-    /// Hillaire's Earth, 0 none, twice it twice as many.
+    /// Aerosols scaled to `haze` (`Lighting::haze`): HAZE_EARTH is Hillaire's Earth, 0 none.
     pub fn with_haze(self, haze: f32) -> Atmosphere {
         let k = (haze / HAZE_EARTH).max(0.0);
         Atmosphere {
@@ -54,7 +50,7 @@ impl Atmosphere {
         }
     }
 
-    /// Extinction (per km) at `height_km` over the sea.
+    /// Per km.
     pub fn extinction(&self, height_km: f64) -> [f64; 3] {
         let h = height_km.max(0.0);
         let rayleigh = (-h / self.rayleigh_height_km as f64).exp();
@@ -71,8 +67,7 @@ impl Atmosphere {
         ]
     }
 
-    /// The optical depth from `altitude_km` up to the top of the atmosphere along a ray at
-    /// cosine `mu` to the zenith; None when the ray meets the ground.
+    /// Up to the air's top at cosine `mu` to the zenith; None when the ray meets the ground.
     pub fn optical_depth(&self, altitude_km: f32, mu: f32) -> Option<Vec3> {
         let ground = self.ground_radius_km as f64;
         let top = self.top_radius_km as f64;
@@ -99,16 +94,13 @@ impl Atmosphere {
         Some(Vec3::new(depth[0] as f32, depth[1] as f32, depth[2] as f32))
     }
 
-    /// The share of light that crosses the atmosphere from `altitude_km` along `mu` to space.
     pub fn transmittance(&self, altitude_km: f32, mu: f32) -> Vec3 {
         self.optical_depth(altitude_km, mu).map_or(Vec3::ZERO, |d| {
             Vec3::new((-d.x).exp(), (-d.y).exp(), (-d.z).exp())
         })
     }
 
-    /// The sun's light (lux, linear RGB) at `altitude_m` over the sea, for a sun of `sun_lux`
-    /// outside the air at `elevation_rad`: through the air, and as much of its disc (`disc_radius`
-    /// rad) as stands over the sea's edge, lifted AIR_REFRACTION by refraction.
+    /// Lux, linear RGB: only the part of the disc (`disc_radius` rad) over the sea's edge shines.
     pub fn sun_light(
         &self,
         sun_lux: f32,
@@ -133,42 +125,34 @@ impl Atmosphere {
 
 /// `Lighting::haze` at which the aerosols are Hillaire's Earth.
 pub const HAZE_EARTH: f32 = 0.35;
-/// How far the air lifts the sun's disc at the horizon, radians (the astronomers' 34').
+/// Radians at the horizon (the astronomers' 34').
 pub const AIR_REFRACTION: f32 = 0.0099;
 
-/// The tables' and volumes' sizes.
 pub const TRANSMITTANCE_SIZE: (u32, u32) = (256, 64);
 pub const MULTI_SIZE: u32 = 32;
 pub const SKY_VIEW_SIZE: (u32, u32) = (192, 108);
 pub const AERIAL_SIZE: (u32, u32, u32) = (32, 32, 32);
 pub const FOG_SIZE: (u32, u32, u32) = (160, 90, 64);
-/// The clouds' view (ADR 0078): the screen at this size whatever its own, so their walk costs
-/// the same on every screen; the sky reads it filtered.
+/// Fixed whatever the screen, so the clouds' walk costs the same on every screen (ADR 0078).
 pub const CLOUD_VIEW_SIZE: (u32, u32) = (800, 450);
 
-/// The fog volume's slices run from FOG_NEAR to FOG_FAR (view depth, metres), each a fixed
-/// share deeper than the last (the first from the eye to FOG_NEAR); past FOG_FAR the fog is as
-/// thick as there. The aerial perspective's run from the eye to AERIAL_FAR, on the square.
+/// View depth in metres; the fog's slices deepen by a fixed share from FOG_NEAR to FOG_FAR.
 pub const FOG_NEAR: f32 = 1.0;
 pub const FOG_FAR: f32 = 20_000.0;
 pub const AERIAL_FAR: f32 = 32_000.0;
 
-/// The fog's light. Its droplets scatter forward (Henyey-Greenstein asymmetry) and absorb
-/// nothing (albedo); the sun's shafts through it and the lamps' glow in it are scaled by these
-/// gains (1: as the light is).
+/// Henyey-Greenstein asymmetry; the albedo and gains below at 1 leave the light as it is.
 pub const FOG_PHASE_G: f32 = 0.6;
 pub const FOG_ALBEDO: f32 = 1.0;
 pub const FOG_SUN_GAIN: f32 = 1.0;
 pub const FOG_LAMP_GAIN: f32 = 1.0;
-/// The long glow's light in the fog (`Lighting::glow`, ADR 0042), as a share of what it is.
+/// Share of `Lighting::glow` lighting the fog (ADR 0042).
 pub const FOG_GLOW_GAIN: f32 = 0.4;
 
-/// The moon's angular radius, radians.
+/// Radians.
 pub const MOON_RADIUS: f32 = 0.0045;
 
-/// The sky-view table holds the sky's radiance over this (lux): the sun outside the atmosphere
-/// times how far its twilight has dimmed the sky, so the table's half floats hold the noon sky
-/// and the deep twilight's alike.
+/// Lux the sky-view table is scaled by, so its half floats hold noon and deep twilight alike.
 pub fn sky_scale(sun_lux: f32, elevation_deg: f32) -> f32 {
     let twilight = if elevation_deg >= 0.0 {
         1.0
@@ -178,7 +162,7 @@ pub fn sky_scale(sun_lux: f32, elevation_deg: f32) -> f32 {
     (sun_lux * twilight).max(1e-6)
 }
 
-/// The view depth (metres) at boundary `k` (0 to FOG_SIZE.2) of the fog's slices.
+/// Metres of view depth at slice boundary `k` (0 to FOG_SIZE.2).
 #[cfg(test)]
 pub fn fog_slice_depth(k: f32) -> f32 {
     let n = FOG_SIZE.2 as f32;
@@ -188,7 +172,7 @@ pub fn fog_slice_depth(k: f32) -> f32 {
     FOG_NEAR * (FOG_FAR / FOG_NEAR).powf((k - 1.0) / (n - 1.0))
 }
 
-/// The boundary (0 to FOG_SIZE.2, continuous) at view depth `z`: `fog_slice_depth`'s inverse.
+/// `fog_slice_depth`'s inverse.
 #[cfg(test)]
 pub fn fog_slice_of(z: f32) -> f32 {
     let n = FOG_SIZE.2 as f32;
@@ -198,8 +182,7 @@ pub fn fog_slice_of(z: f32) -> f32 {
     1.0 + (n - 1.0) * (z / FOG_NEAR).ln() / (FOG_FAR / FOG_NEAR).ln()
 }
 
-/// The transmittance table's coordinates (0 to 1 each, before the half-texel inset) for a ray
-/// from radius `r` at cosine `mu` (Bruneton's mapping, as `common.wgsl: air_transmittance_uv`).
+/// Bruneton's mapping, as `common.wgsl: air_transmittance_uv`, before the half-texel inset.
 #[cfg(test)]
 pub fn transmittance_unit(a: &Atmosphere, r: f32, mu: f32) -> (f32, f32) {
     let (bottom, top) = (a.ground_radius_km, a.top_radius_km);
@@ -210,8 +193,7 @@ pub fn transmittance_unit(a: &Atmosphere, r: f32, mu: f32) -> (f32, f32) {
     ((d - d_min) / (d_max - d_min).max(1e-6), rho / h)
 }
 
-/// The ray (r, mu) at transmittance-table coordinates: `transmittance_unit`'s inverse, as
-/// `atmosphere.wgsl: transmittance` works its texels out.
+/// `transmittance_unit`'s inverse, as `atmosphere.wgsl: transmittance` works its texels out.
 #[cfg(test)]
 pub fn transmittance_ray(a: &Atmosphere, x_mu: f32, x_r: f32) -> (f32, f32) {
     let (bottom, top) = (a.ground_radius_km, a.top_radius_km);
@@ -228,7 +210,7 @@ pub fn transmittance_ray(a: &Atmosphere, x_mu: f32, x_r: f32) -> (f32, f32) {
     (r, mu)
 }
 
-/// What the shaders read of the air (`common.wgsl: Air`).
+/// As `common.wgsl: Air`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct AirU {
@@ -236,34 +218,33 @@ pub(crate) struct AirU {
     pub rayleigh: [f32; 4],
     /// Mie scattering, absorption (per km), scale height (km), phase asymmetry.
     pub mie: [f32; 4],
-    /// rgb ozone absorption at its peak per km, w the peak's height (km).
+    /// rgb ozone absorption per km at its peak, w the peak's height (km).
     pub ozone: [f32; 4],
     /// Ground radius, top radius, ozone half-width (km), the sea's albedo.
     pub planet: [f32; 4],
-    /// rgb the sun outside the atmosphere (lux), w the sky tables' scale (`sky_scale`).
+    /// rgb the sun outside the air (lux), w `sky_scale`.
     pub sun: [f32; 4],
     /// xyz toward the sun, w its disc's angular radius.
     pub sun_dir: [f32; 4],
-    /// The eye's height (km), the sky's intensity, the stars' (0 by day), -.
+    /// Eye height (km), sky intensity, stars (0 by day), -.
     pub eye: [f32; 4],
     /// xyz toward the moon, w its light when full (lux).
     pub moon: [f32; 4],
-    /// The moon's angular radius, -, -, -.
+    /// Moon angular radius, -, -, -.
     pub moon_look: [f32; 4],
-    /// Fog near, fog far, aerial perspective far (metres), fog slices.
+    /// Fog near, fog far, aerial perspective far (m), fog slices.
     pub volume: [f32; 4],
-    /// The fog's phase asymmetry, albedo, the sun's gain in it, the lamps' gain in it.
+    /// Fog phase asymmetry, albedo, sun gain, lamp gain.
     pub fog_light: [f32; 4],
-    /// The long glow (`Lighting::glow`): xyz one end, w how near it lights (m).
+    /// xyz one end of `Lighting::glow`, w how near it lights (m).
     pub glow_from: [f32; 4],
-    /// xyz its other end, w its gain in the fog (`FOG_GLOW_GAIN`).
+    /// xyz its other end, w `FOG_GLOW_GAIN`.
     pub glow_to: [f32; 4],
-    /// rgb its candela a metre of its length, w 1 when there is one.
+    /// rgb candela a metre of its length, w 1 when there is one.
     pub glow_light: [f32; 4],
 }
 
-/// The long glow's ends, how near it lights, and its candela a metre (rgb): its lumens all round
-/// spread evenly along it. None (all zero) for a black glow.
+/// Its lumens all round spread evenly along it, as candela a metre; all zero for a black glow.
 fn glow_of(light: &Lighting) -> ([f32; 4], [f32; 4], [f32; 4]) {
     let lumens = light.glow.max(Vec3::ZERO);
     if lumens.max_element() <= 0.0 {
@@ -278,13 +259,12 @@ fn glow_of(light: &Lighting) -> ([f32; 4], [f32; 4], [f32; 4]) {
     )
 }
 
-/// The air's uniform for `light`, seen from an eye at `eye_height` metres over the sea.
+/// `eye_height` in metres over the sea.
 pub(crate) fn air_uniform(light: &Lighting, eye_height: f32) -> AirU {
     let a = light.air();
     let sun = light.sun_dir.normalize_or(Vec3::Y);
     let elevation = sun.y.clamp(-1.0, 1.0).asin().to_degrees();
     let moon = light.moon_dir.normalize_or(Vec3::Y);
-    // The stars come out as the sun goes down; by day they are lost in the sky anyway.
     let stars = light.stars * smoothstep(2.0, -4.0, elevation);
     let (glow_from, glow_to, glow_light) = glow_of(light);
     AirU {
@@ -317,8 +297,6 @@ pub(crate) fn air_uniform(light: &Lighting, eye_height: f32) -> AirU {
     }
 }
 
-/// The air's tables and volumes on the GPU, the passes that work them out, and what the frame
-/// group binds of them.
 pub(crate) struct AirGpu {
     uniform: wgpu::Buffer,
     sh: wgpu::Buffer,
@@ -328,15 +306,12 @@ pub(crate) struct AirGpu {
     aerial: wgpu::TextureView,
     fog: wgpu::TextureView,
     clouds: wgpu::TextureView,
-    /// The layout of what the clouds' pass writes and tests by: its group is made again with
-    /// the screen's depth (`set_depth`).
+    /// Its group is made again with the screen's depth (`set_depth`).
     clouds_out: wgpu::BindGroupLayout,
-    /// Whether the frame's air step walks the clouds: there are some.
     cloudy: bool,
     passes: Passes,
     /// The make-up the transmittance and multiple-scattering tables were last worked out for.
     baked: Option<[f32; 16]>,
-    /// Whether the frame's air step works them out again.
     bake: bool,
 }
 
@@ -358,7 +333,6 @@ struct Passes {
     flat: Pass,
 }
 
-/// What a compute pass binds, by binding number.
 enum Bind<'a> {
     Uniform(&'a wgpu::Buffer),
     Storage(&'a wgpu::Buffer, bool),
@@ -369,7 +343,6 @@ enum Bind<'a> {
     Compare(&'a wgpu::Sampler),
 }
 
-/// A compute bind group and its layout from `binds`.
 fn compute_group(
     device: &wgpu::Device,
     label: &str,
@@ -439,7 +412,6 @@ fn compute_group(
     (layout, group)
 }
 
-/// A compute pass: `entry` of `module` over the groups `group0` and `group1`.
 fn compute_pass(
     device: &wgpu::Device,
     module: &wgpu::ShaderModule,
@@ -468,12 +440,9 @@ fn compute_pass(
     }
 }
 
-/// The tables' and volumes' texel format.
 const AIR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
-/// The frame group's bindings of the air (`common.wgsl`; 15 to 21 are the screen's, ADR 0036):
-/// its uniform, its tables and volumes, their sampler, the sky's SH; apart at 37, the clouds'
-/// view. The multiple-scattering table is bound in the air step only.
+/// In `common.wgsl`; 15 to 21 are the screen's (ADR 0036); B_MULTI is bound in the air step only.
 const B_AIR: u32 = 22;
 const B_TRANSMITTANCE: u32 = 23;
 const B_SKY_VIEW: u32 = 24;
@@ -495,8 +464,6 @@ pub(crate) const FRAME_BINDINGS: [u32; 8] = [
 ];
 
 impl AirGpu {
-    /// The air's tables and passes. The fog's passes read the frame's `globals`, the sun's
-    /// shadow cascades, the exposure and the lamps' clusters; the clouds' the prepass's `depth`.
     #[allow(
         clippy::too_many_arguments,
         reason = "what its passes read, each a view or a buffer of the renderer's"
@@ -710,7 +677,6 @@ impl AirGpu {
         }
     }
 
-    /// What the clouds' pass writes (0) and tests by (3, the prepass's depth).
     fn clouds_out<'a>(
         clouds: &'a wgpu::TextureView,
         depth: &'a wgpu::TextureView,
@@ -730,7 +696,7 @@ impl AirGpu {
         [view(0, clouds), view(3, depth)]
     }
 
-    /// The prepass's depth made again (the screen's size changed): the clouds' pass tests by it.
+    /// After a resize: the clouds' pass tests by the prepass's depth.
     pub fn set_depth(&mut self, device: &wgpu::Device, depth: &wgpu::TextureView) {
         self.passes.clouds.groups[1] = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("clouds"),
@@ -739,7 +705,6 @@ impl AirGpu {
         });
     }
 
-    /// The frame group's layout entries for the air, at FRAME_BINDINGS.
     pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 8] {
         let stages = wgpu::ShaderStages::VERTEX_FRAGMENT;
         let texture = |binding, dim| wgpu::BindGroupLayoutEntry {
@@ -788,7 +753,6 @@ impl AirGpu {
         ]
     }
 
-    /// The frame group's entries for the air, at FRAME_BINDINGS.
     pub fn group_entries(&self) -> [wgpu::BindGroupEntry<'_>; 8] {
         let [u, t, s, a, f, smp, sh, c] = FRAME_BINDINGS;
         let view = |binding, v| wgpu::BindGroupEntry {
@@ -816,9 +780,7 @@ impl AirGpu {
         ]
     }
 
-    /// Before a frame: the air under `light` from an eye at `eye`; the transmittance and
-    /// multiple-scattering tables are worked out again in its air step when the air's make-up
-    /// has changed.
+    /// The tables are worked out again in the air step only when the air's make-up has changed.
     pub fn prepare(&mut self, queue: &wgpu::Queue, light: &Lighting, eye: Vec3) {
         let u = air_uniform(light, eye.y);
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
@@ -832,9 +794,7 @@ impl AirGpu {
         self.cloudy = light.cloud_cover > 0.0;
     }
 
-    /// The frame's air step: the tables when due, the sky view, its SH, the clouds' view when
-    /// there are clouds, the aerial perspective and the fog. After the prepass, the cascades
-    /// and the clusters, before the lit pass. Without `volumetrics` the fog is summed in one pass.
+    /// After the prepass, the cascades and the clusters, before the lit pass.
     pub fn record(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -921,8 +881,7 @@ mod tests {
         (a - b).abs().cmple(b.abs() * rel).all()
     }
 
-    /// Straight up, the optical depths are each scale height times its coefficient (and the
-    /// ozone's tent its area): Hillaire's Earth passes 94 %, 86 % and 76 % of red, green, blue.
+    /// Straight up, Hillaire's Earth passes 94 %, 86 % and 76 % of red, green and blue.
     #[test]
     fn the_air_straight_up_passes_what_its_layers_add_to() {
         let a = Atmosphere::EARTH;
@@ -935,8 +894,7 @@ mod tests {
         assert!(close(got, Vec3::new(0.936, 0.864, 0.758), 0.01), "{got}");
     }
 
-    /// Low, a pure Rayleigh sky dims the sun by Kasten and Young's air mass (their fit to the
-    /// real atmosphere, within a few percent of a spherical one 8 km deep).
+    /// Kasten and Young fit the real air, within a few percent of a spherical one 8 km deep.
     #[test]
     fn a_low_sun_crosses_the_air_mass_kasten_and_young_give() {
         let a = Atmosphere {
@@ -964,8 +922,7 @@ mod tests {
         }
     }
 
-    /// The afternoon's sun (38 degrees) is white and some 100 000 lux (ADR 0002); the dusk's (4
-    /// degrees) orange and a fifth of it; set (-1.5) it gives nothing.
+    /// Afternoon (38 deg) white, some 100 000 lux (ADR 0002); dusk (4 deg) orange, a fifth of it.
     #[test]
     fn the_sun_at_the_sea_is_white_at_noon_and_orange_at_dusk() {
         let a = Atmosphere::EARTH;
@@ -1051,7 +1008,6 @@ mod tests {
             night.sun[3]
         );
         assert_eq!(night.eye[2], 1.0, "the stars out");
-        // Haze scales the aerosols only.
         let mut hazy = light;
         hazy.haze = HAZE_EARTH * 2.0;
         let h = air_uniform(&hazy, 12.0);
@@ -1072,7 +1028,6 @@ mod tests {
         }
     }
 
-    /// A black glow is none; a lit one spreads its lumens evenly along its line, all round.
     #[test]
     fn the_long_glow_is_its_lumens_along_its_line() {
         let mut light = Lighting::from_sun_elevation(-28.0, 134.0);
@@ -1094,7 +1049,6 @@ mod tests {
         assert_eq!(lit.glow_to[3], FOG_GLOW_GAIN);
     }
 
-    /// The air's uniform as common.wgsl lays out its `Air` (naga's layout), field by field.
     #[test]
     fn the_air_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;

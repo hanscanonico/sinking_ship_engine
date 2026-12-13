@@ -1,18 +1,14 @@
-//! A 64 x 64 wrapping tile of blue noise made at start (ADR 0037) by Ulichney's void and
-//! cluster: the shadows turn their sample discs by it per pixel, so their error is fine noise
-//! TAA averages away rather than bands. Deterministic: no randomness but a fixed hash.
+//! Wrapping blue noise by Ulichney's void and cluster (ADR 0037): shadow error TAA averages away.
 
-/// The tile's side in pixels.
 pub const NOISE_SIZE: usize = 64;
 
-/// The width (pixels) of the Gaussian a point's crowding is measured with.
+/// Pixels: the Gaussian a point's crowding is measured with.
 const SIGMA: f32 = 1.9;
 
 /// Ranks 0 .. 64² - 1, one per pixel, row by row.
 pub fn blue_noise_ranks() -> Vec<u32> {
     let n = NOISE_SIZE;
     let cells = n * n;
-    // The Gaussian at each wrapped offset.
     let mut kernel = vec![0.0f32; cells];
     for dy in 0..n {
         for dx in 0..n {
@@ -34,8 +30,7 @@ pub fn blue_noise_ranks() -> Vec<u32> {
             }
         }
     };
-    // The tightest cluster (the point most crowded) and the largest void (the empty pixel
-    // least crowded); ties to the first.
+    // Ties to the first.
     let tightest = |energy: &[f32], on: &[bool]| {
         (0..cells)
             .filter(|&p| on[p])
@@ -55,8 +50,7 @@ pub fn blue_noise_ranks() -> Vec<u32> {
             .expect("an empty pixel")
     };
 
-    // A first tenth of the pixels from a fixed hash, then spread evenly: the most crowded
-    // point moved to the largest void until it would land where it was.
+    // A tenth from a fixed hash, then the most crowded moved to the largest void till it stays.
     let start = cells / 10;
     let mut h: u32 = 0x9e37_79b9;
     let mut placed = 0;
@@ -82,13 +76,11 @@ pub fn blue_noise_ranks() -> Vec<u32> {
     let (first_energy, first_on) = (energy.clone(), on.clone());
 
     let mut rank = vec![0u32; cells];
-    // The first points ranked from the last down, the most crowded taken out first.
     for r in (0..start).rev() {
         let c = tightest(&energy, &on);
         toggle(&mut energy, &mut on, c, false);
         rank[c] = r as u32;
     }
-    // The rest ranked up from there, each into the largest void.
     let (mut energy, mut on) = (first_energy, first_on);
     for r in start..cells {
         let v = largest_void(&energy, &on);
@@ -98,7 +90,7 @@ pub fn blue_noise_ranks() -> Vec<u32> {
     rank
 }
 
-/// The tile as 8-bit values (rank / 16), as the shaders read it.
+/// Rank / 16, as the shaders read it.
 pub fn blue_noise_bytes() -> Vec<u8> {
     let per = (NOISE_SIZE * NOISE_SIZE / 256) as u32;
     blue_noise_ranks()
@@ -107,7 +99,6 @@ pub fn blue_noise_bytes() -> Vec<u8> {
         .collect()
 }
 
-/// The tile on the GPU: an R8 texture of [`blue_noise_bytes`].
 pub(crate) fn blue_noise_view(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
     let size = wgpu::Extent3d {
         width: NOISE_SIZE as u32,
@@ -165,8 +156,7 @@ mod tests {
 
     #[test]
     fn its_blocks_are_far_more_even_than_white_noise() {
-        // The mean of each 8 x 8 block: white noise's would spread by 73.9 / 8 = 9.2 about
-        // 127.5; blue noise has hardly any of the low frequencies that spread.
+        // White noise's 8 x 8 block means would spread by 73.9 / 8 = 9.2 about 127.5.
         let b = blue_noise_bytes();
         let n = NOISE_SIZE;
         let mut means = Vec::new();
@@ -185,7 +175,6 @@ mod tests {
         let spread =
             (means.iter().map(|m| (m - avg) * (m - avg)).sum::<f32>() / means.len() as f32).sqrt();
         assert!(spread < 3.0, "blocks spread by {spread}");
-        // And no threshold clumps: of the darkest sixteenth, no two are neighbours.
         let dark: Vec<usize> = (0..n * n).filter(|&p| b[p] < 16).collect();
         for &p in &dark {
             let (x, y) = (p % n, p / n);

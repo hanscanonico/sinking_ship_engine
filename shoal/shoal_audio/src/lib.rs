@@ -1,6 +1,4 @@
-//! Shoal's audio: sounds decoded once at load, a mixer on the audio callback that never
-//! allocates or locks, buses, 3D voices, a master limiter, and output through cpal or silence.
-//!
+//! Shoal's audio: clips decoded at load, a mixer that never allocates or locks, 3D voices.
 //! ```
 //! use shoal_audio::{AudioEngine, Bus, Clip, EngineConfig, Listener, Spatial, VoiceParams};
 //! use glam::Vec3;
@@ -32,12 +30,11 @@ pub use spatial::{
     distance_gain, one_pole_coefficient, pan_gains, Listener, Spatial, OPEN_HZ, SPATIAL_WIDTH,
 };
 
-/// Converts decibels to a linear gain.
 pub fn db_to_linear(db: f32) -> f32 {
     10f32.powf(db / 20.0)
 }
 
-/// Converts a linear gain to decibels (silence is -1000).
+/// Silence is -1000 dB.
 pub fn linear_to_db(gain: f32) -> f32 {
     if gain <= 0.0 {
         -1000.0
@@ -46,14 +43,10 @@ pub fn linear_to_db(gain: f32) -> f32 {
     }
 }
 
-/// What can go wrong loading a sound or opening a device.
 #[derive(Debug)]
 pub enum AudioError {
-    /// A file could not be read.
     Io(String, std::io::Error),
-    /// The bytes were not a sound we decode.
     Decode(String),
-    /// No device, or it would not open.
     Device(String),
 }
 

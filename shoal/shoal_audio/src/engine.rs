@@ -15,14 +15,12 @@ use crate::{AudioError, Clip};
 /// Set to `silent` (or `0`/`off`) to make [`AudioEngine::new`] skip the sound card.
 pub const SILENT_ENV: &str = "SHOAL_AUDIO";
 
-/// What the engine is made with.
 #[derive(Clone, Copy, Debug)]
 pub struct EngineConfig {
-    /// Voices that can sound at once.
     pub max_voices: usize,
     /// Commands that can wait between two callbacks.
     pub command_capacity: usize,
-    /// The silent backend's rate (a device uses its own).
+    /// A device uses its own.
     pub silent_rate: u32,
     /// Frames the silent backend renders at a time.
     pub silent_period: usize,
@@ -40,11 +38,9 @@ impl Default for EngineConfig {
 }
 
 enum Output {
-    /// Kept alive: dropping it closes the device. None while the device is lost and no other
-    /// has been opened yet.
+    /// Dropping the stream closes the device; None while lost and none other is open.
     Device {
         stream: Option<cpal::Stream>,
-        /// The default device watched: its name as opened, and the watcher's stop.
         watcher: Option<(Arc<AtomicBool>, JoinHandle<()>)>,
     },
     Silent {
@@ -53,20 +49,14 @@ enum Output {
     },
 }
 
-/// The mixer, shared between the engine and whatever renders it: the device's callback only
-/// ever tries its lock (never waits on it); the engine takes it only to hand it to a stream
-/// opened anew, so the voices play on through a device lost and found again.
+/// The callback only tries the lock; the engine takes it to hand the voices to a new stream.
 type SharedMixer = Arc<Mutex<Mixer>>;
 
-/// How often the default output device is asked for, to follow it when it changes.
 const WATCH_EVERY: Duration = Duration::from_secs(1);
 
-/// How long after a failed attempt a lost device is looked for again.
 const RETRY_EVERY: Duration = Duration::from_secs(2);
 
-/// The game's audio: a [`Controller`] (derefs to it) whose mixer runs on the sound card's
-/// callback, or with none (or [`SILENT_ENV`]) on a thread discarding samples in real time, so
-/// voices end as they would aloud. Not `Send`: keep it on the thread that made it.
+/// Derefs to its [`Controller`]; silent, it renders in real time so voices end as aloud.
 pub struct AudioEngine {
     controller: Controller,
     backend: String,
@@ -75,14 +65,12 @@ pub struct AudioEngine {
     config: EngineConfig,
     /// Raised by the stream's error callback or the default device's watcher.
     lost: Arc<AtomicBool>,
-    /// When a lost device may be looked for again.
     retry_at: Option<Instant>,
     rebuilt: u32,
 }
 
 impl AudioEngine {
-    /// The default output device, or the silent backend if there is none (or it fails, or
-    /// [`SILENT_ENV`] asks for silence).
+    /// The default output device, else the silent backend.
     pub fn new(config: EngineConfig) -> AudioEngine {
         let silent =
             std::env::var(SILENT_ENV).is_ok_and(|v| matches!(v.as_str(), "silent" | "0" | "off"));
@@ -97,7 +85,6 @@ impl AudioEngine {
         AudioEngine::silent(config)
     }
 
-    /// The default output device through cpal (WASAPI on Windows).
     pub fn with_device(config: EngineConfig) -> Result<AudioEngine, AudioError> {
         let device = default_device()?;
         let supported = device
@@ -127,8 +114,7 @@ impl AudioEngine {
         })
     }
 
-    /// The null backend: a thread renders and discards `silent_period` frames each
-    /// period, so time passes as with a device. For tests, benchmarks and CI.
+    /// A thread renders and discards frames at a device's pace: for tests, benchmarks and CI.
     pub fn silent(config: EngineConfig) -> AudioEngine {
         let rate = config.silent_rate;
         let (controller, mixer) = mixer(MixerConfig {
@@ -153,16 +139,13 @@ impl AudioEngine {
         }
     }
 
-    /// Once a frame: the output opened anew if it was lost (see [`AudioEngine::recover`]),
-    /// then the controller's own update (the clips of voices that ended taken back).
+    /// Once a frame.
     pub fn update(&mut self) {
         self.recover();
         self.controller.update();
     }
 
-    /// If the device failed or another became the default, a stream opened on the default one,
-    /// the mix carrying on into it; tried again every couple of seconds while there is none.
-    /// Whether an output was opened anew.
+    /// Reopens a lost or no longer default device, the mix carrying on; true if it did.
     pub fn recover(&mut self) -> bool {
         if !self.lost.load(Ordering::Relaxed) || self.retry_at.is_some_and(|at| Instant::now() < at)
         {
@@ -215,33 +198,28 @@ impl AudioEngine {
         }
     }
 
-    /// Says the output is lost, as a failing stream does: the next [`AudioEngine::update`]
-    /// opens it anew. For a device known to have gone, and for the tests.
+    /// The next [`AudioEngine::update`] opens the output anew.
     pub fn lose(&self) {
         self.lost.store(true, Ordering::Relaxed);
     }
 
-    /// How many times the output has been opened anew.
     pub fn rebuilt(&self) -> u32 {
         self.rebuilt
     }
 
-    /// What the mix goes to, for a log line.
+    /// For a log line.
     pub fn backend(&self) -> &str {
         &self.backend
     }
 
-    /// Whether the mix is going nowhere.
     pub fn is_silent(&self) -> bool {
         matches!(self.output, Output::Silent { .. })
     }
 
-    /// Reads and decodes a `.wav` or `.ogg` at the mixer's rate.
     pub fn load(&self, path: impl AsRef<Path>) -> Result<Clip, AudioError> {
         Clip::load(path, self.controller.sample_rate())
     }
 
-    /// Decodes a `.wav` or `.ogg` file's bytes at the mixer's rate.
     pub fn decode(&self, bytes: &[u8]) -> Result<Clip, AudioError> {
         Clip::decode(bytes, self.controller.sample_rate())
     }
@@ -288,8 +266,7 @@ fn device_name(device: &cpal::Device) -> String {
     device.name().unwrap_or_else(|_| "unnamed device".into())
 }
 
-/// The config a device is opened with: its default, at `rate` where it takes that rate in its
-/// default's channels and sample format (the mix's rate kept), else its default's rate.
+/// The device's default config, at the mix's `rate` where it takes it in those channels and format.
 pub(crate) fn pick_config(
     default: cpal::SupportedStreamConfig,
     ranges: impl IntoIterator<Item = cpal::SupportedStreamConfigRange>,
@@ -308,8 +285,7 @@ pub(crate) fn pick_config(
         })
 }
 
-/// A stream on `device` rendering the shared mixer, its rate the mixer's where the device
-/// takes it (else the mixer moved to the device's); its errors raise `lost`. And a log line.
+/// The mixer moves to the device's rate if it must; stream errors raise `lost`.
 fn open(
     device: &cpal::Device,
     mixer: &SharedMixer,
@@ -355,8 +331,7 @@ fn open(
     Ok((stream, backend))
 }
 
-/// A thread asking every [`WATCH_EVERY`] for the default output device, raising `lost` once it
-/// is no longer the one named `opened` (another chosen, or none left).
+/// Raises `lost` once the default output device is no longer the one named `opened`.
 fn watch(opened: String, lost: &Arc<AtomicBool>) -> (Arc<AtomicBool>, JoinHandle<()>) {
     let stop = Arc::new(AtomicBool::new(false));
     let thread = {
@@ -379,7 +354,6 @@ fn watch(opened: String, lost: &Arc<AtomicBool>) -> (Arc<AtomicBool>, JoinHandle
     (stop, thread)
 }
 
-/// The silent backend's thread over the shared mixer.
 fn silently(mixer: &SharedMixer, config: EngineConfig) -> (Arc<AtomicBool>, JoinHandle<()>) {
     let rate = mixer
         .lock()
@@ -467,8 +441,6 @@ mod tests {
         assert_eq!(none.sample_rate().0, 44_100);
     }
 
-    /// The silent backend lost and opened anew: the voice playing plays on, the controller
-    /// unchanged.
     #[test]
     fn an_output_lost_is_opened_anew_and_its_voices_play_on() {
         let mut audio = AudioEngine::silent(EngineConfig::default());

@@ -1,13 +1,11 @@
-//! The frame's bind group (group 0): what every pass drawing the scene binds, the globals, the
-//! instances, the shadows, the lights, the probe, the screen's indirect light, the air, motion,
-//! her rooms and the sea's contact with her.
+//! The frame's bind group (group 0): what every pass drawing the scene binds.
 
 use crate::{
     atmosphere, lights, motion, ocean, probe, probe_sh, rooms, sampler_entry, screen, sea_contact,
     shadow, storage_entry, texture_entry, uniform_entry, Renderer, Targets,
 };
 
-/// The frame's layout: each binding as the shaders declare it (common.wgsl and its fellows).
+/// Each binding as the shaders declare it (common.wgsl and its fellows).
 pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     let vs_fs = wgpu::ShaderStages::VERTEX_FRAGMENT;
     let air_entries = atmosphere::AirGpu::layout_entries();
@@ -56,9 +54,7 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             texture_entry(12, wgpu::TextureViewDimension::Cube),
             uniform_entry(13, wgpu::ShaderStages::FRAGMENT),
             sampler_entry(14, wgpu::SamplerBindingType::Filtering),
-            // The screen-space indirect light (ADR 0036): its uniform, the reflections, the
-            // bounce, the contact shadows, the nearest-depth pyramid and the room probe's
-            // irradiance. GTAO's result is binding 4.
+            // The screen's indirect light (ADR 0036): 15, 17 to 21; GTAO's result is binding 4.
             uniform_entry(15, wgpu::ShaderStages::FRAGMENT),
             texture_entry(17, wgpu::TextureViewDimension::D2),
             texture_entry(18, wgpu::TextureViewDimension::D2),
@@ -98,7 +94,6 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     })
 }
 
-/// What the frame's group binds.
 pub(crate) struct FrameInputs<'a> {
     pub globals: &'a wgpu::Buffer,
     pub instances: &'a wgpu::Buffer,
@@ -116,7 +111,6 @@ pub(crate) struct FrameInputs<'a> {
     pub ocean: &'a ocean::OceanGpu,
 }
 
-/// The frame's group over `inputs` as they are now.
 pub(crate) fn make(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
@@ -256,7 +250,7 @@ pub(crate) fn make(
     })
 }
 
-/// What the transparent pass reads: the copies of the scene's colour and depth.
+/// The transparent pass's copies of the scene's colour and depth.
 pub(crate) fn make_clear_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
@@ -284,7 +278,6 @@ pub(crate) fn make_clear_group(
 }
 
 impl Renderer {
-    /// The frame's bind group made again over its buffers as they are now.
     pub(crate) fn remake_frame_bind_group(&mut self) {
         self.remade.1 += 1;
         self.frame_bind_group = make(

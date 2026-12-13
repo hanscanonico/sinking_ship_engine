@@ -5,8 +5,7 @@ use crate::{
     frame_group, screen, taa, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
 };
 
-/// The bind group layouts the scene's passes share: the frame's (group 0), a material's
-/// (group 1), the sun's shadow passes' and the transparent pass's copies of the scene.
+/// The bind group layouts the scene's passes share (frame: group 0, material: group 1).
 #[derive(Clone)]
 pub(crate) struct Layouts {
     pub frame: wgpu::BindGroupLayout,
@@ -68,8 +67,6 @@ impl Layouts {
     }
 }
 
-/// The scene's pipelines: the lit pass, the depth prepass, the transparent pass, the sky, and
-/// the sun's and the lamps' shadows.
 pub(crate) struct Pipelines {
     pub pbr: wgpu::RenderPipeline,
     pub pbr_depth: wgpu::RenderPipeline,
@@ -81,8 +78,7 @@ pub(crate) struct Pipelines {
 }
 
 impl Pipelines {
-    /// As `new`, on a thread of its own from now (ADR 0093): the rest of a renderer is made
-    /// meanwhile, and takes them when it is.
+    /// As `new`, on a thread of its own (ADR 0093) while the rest of a renderer is made.
     pub fn aside(
         device: &wgpu::Device,
         layouts: &Layouts,
@@ -103,8 +99,7 @@ impl Pipelines {
         extension: &str,
         beside: Beside,
     ) -> Pipelines {
-        // A pipeline is up to a second of the shader compiler's: each beside the others where
-        // the compiler allows it (ADR 0093), not after them.
+        // Each up to a second of the compiler's: made side by side where it allows (ADR 0093).
         let (((pbr, pbr_depth), clear), (sky, ((shadow, point_shadow), tile_clear))) = beside.both(
             || {
                 beside.both(
@@ -218,9 +213,7 @@ impl Pipelines {
         beside.both(pbr, pbr_depth)
     }
 
-    // The transparent pass (ADR 0028): the PBR vertex stage, the see-through fragment stage,
-    // premultiplied alpha over the HDR target, depth tested and never written, both faces
-    // (water leaves out its back faces itself).
+    // ADR 0028: premultiplied, depth tested and never written, both faces (water culls its own).
     fn transparent(
         device: &wgpu::Device,
         layouts: &Layouts,
@@ -464,7 +457,7 @@ impl Pipelines {
     }
 }
 
-/// The module whose root is the shader file `name` (`wgsl`: its imports put in).
+/// The module whose root is the shader file `name`, its imports put in.
 pub(crate) fn shader(device: &wgpu::Device, label: &str, name: &str) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
@@ -472,8 +465,7 @@ pub(crate) fn shader(device: &wgpu::Device, label: &str, name: &str) -> wgpu::Sh
     })
 }
 
-/// As `shader`, the material extension's file `extension` put in (ADR 0066): the modules that
-/// lay plating (pbr, clear, skin_pbr).
+/// As `shader`, with the material extension put in (ADR 0066): pbr, clear, skin_pbr.
 pub(crate) fn shader_with(
     device: &wgpu::Device,
     label: &str,
@@ -576,14 +568,11 @@ pub(crate) fn fullscreen_pipeline(
     })
 }
 
-/// Whether makings that compile shaders run side by side, on threads of their own, or in turn:
-/// in turn on DX12, whose one DXC compiler (wgpu's, for the device) is not to be called by two
-/// threads at once, unless `SHOAL_COMPILE_BESIDE=1` asks (`0`: in turn anywhere). ADR 0093.
+/// In turn on DX12, whose one DXC compiler takes a thread at a time (ADR 0093).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Beside(pub bool);
 
 impl Beside {
-    /// The device's, by its backend and the environment.
     pub fn of(ctx: &crate::GpuContext) -> Beside {
         let asked = std::env::var("SHOAL_COMPILE_BESIDE").ok();
         Beside(Self::chosen(
@@ -592,7 +581,6 @@ impl Beside {
         ))
     }
 
-    /// What `asked` says ("1" or "0"), else by the backend.
     fn chosen(backend: wgpu::Backend, asked: Option<&str>) -> bool {
         match asked.map(str::trim) {
             Some("1") => true,
@@ -601,8 +589,7 @@ impl Beside {
         }
     }
 
-    /// Two makings: the first on a thread of its own while the caller makes the second, or
-    /// one after the other. A panic in the first is carried to the caller.
+    /// The first on a thread of its own while the caller makes the second; its panic is carried.
     pub fn both<A: Send, B>(self, a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B) -> (A, B) {
         if !self.0 {
             return (a(), b());
@@ -638,7 +625,7 @@ pub(crate) enum Aside<T> {
 }
 
 impl<T> Aside<T> {
-    /// What was made, waited for if it is not yet. A panic making it is carried to the caller.
+    /// Waited for if not yet made; a panic making it is carried to the caller.
     pub fn take(self) -> T {
         match self {
             Aside::Made(made) => made,

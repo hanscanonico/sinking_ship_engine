@@ -1,5 +1,3 @@
-//! Pictures baked by themselves (`load_or_bake_images`), on small pictures made here.
-
 use std::path::{Path, PathBuf};
 
 use shoal_asset::bake::{
@@ -19,7 +17,6 @@ const RAW: BakeOptions = BakeOptions {
     quality: Quality::Fast,
 };
 
-/// An 8x8 picture whose texel (x, y) is (32x, 32y, 200, 255).
 fn picture(path: &Path, blue: u8) {
     let img = image::RgbImage::from_fn(8, 8, |x, y| {
         image::Rgb([(x * 32) as u8, (y * 32) as u8, blue])

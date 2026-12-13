@@ -7,8 +7,7 @@ use std::sync::Arc;
 
 use crate::AudioError;
 
-/// A decoded sound: interleaved f32 frames, one or two channels, at the rate it was
-/// resampled to. Cheap to clone (an `Arc`); the mixer plays it without copying.
+/// Interleaved f32 frames, one or two channels; an `Arc`, played without copying.
 #[derive(Clone)]
 pub struct Clip(pub(crate) Arc<ClipData>);
 
@@ -29,17 +28,15 @@ impl fmt::Debug for Clip {
     }
 }
 
-/// What a file holds, told by its extension or its first bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
-    /// RIFF WAVE, 8/16/24/32-bit integer or 32-bit float (decoded by `hound`).
+    /// 8/16/24/32-bit integer or 32-bit float, by `hound`.
     Wav,
-    /// Ogg Vorbis (decoded by `lewton`).
+    /// By `lewton`.
     OggVorbis,
 }
 
 impl Format {
-    /// The format of a file's first bytes, if it is one of ours.
     pub fn sniff(bytes: &[u8]) -> Option<Format> {
         if bytes.len() >= 12 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
             Some(Format::Wav)
@@ -52,7 +49,6 @@ impl Format {
 }
 
 impl Clip {
-    /// Reads and decodes a `.wav` or `.ogg` file, resampled to `sample_rate`.
     pub fn load(path: impl AsRef<Path>, sample_rate: u32) -> Result<Clip, AudioError> {
         let path = path.as_ref();
         let bytes =
@@ -63,7 +59,6 @@ impl Clip {
         })
     }
 
-    /// Decodes a WAV or Ogg Vorbis file's bytes (told apart by their header), resampled to `sample_rate`.
     pub fn decode(bytes: &[u8], sample_rate: u32) -> Result<Clip, AudioError> {
         let (channels, rate, samples) = match Format::sniff(bytes) {
             Some(Format::Wav) => decode_wav(bytes)?,
@@ -78,8 +73,7 @@ impl Clip {
         ))
     }
 
-    /// A clip from interleaved samples of any channel count at `source_rate`, resampled to
-    /// `sample_rate`. More than two channels keep the first two.
+    /// More than two channels keep the first two.
     pub fn from_interleaved(
         channels: usize,
         source_rate: u32,
@@ -114,22 +108,20 @@ impl Clip {
         self.0.channels
     }
 
-    /// Frames (samples per channel).
     pub fn frames(&self) -> usize {
         self.0.frames
     }
 
-    /// The rate the frames are at: the mixer's.
+    /// The mixer's rate.
     pub fn sample_rate(&self) -> u32 {
         self.0.sample_rate
     }
 
-    /// Length in seconds.
+    /// Seconds.
     pub fn duration(&self) -> f32 {
         self.0.frames as f32 / self.0.sample_rate as f32
     }
 
-    /// The interleaved samples.
     pub fn samples(&self) -> &[f32] {
         &self.0.samples
     }
@@ -168,8 +160,7 @@ fn decode_ogg(bytes: &[u8]) -> Result<(usize, u32, Vec<f32>), AudioError> {
     Ok((channels, rate, samples))
 }
 
-/// Resamples interleaved frames by Catmull-Rom (cubic Hermite) interpolation: smooth
-/// enough for 44.1 → 48 kHz on game sounds, and done once at load.
+/// Catmull-Rom interpolation: smooth enough for 44.1 → 48 kHz game sounds, done once at load.
 pub(crate) fn resample(samples: &[f32], channels: usize, from: u32, to: u32) -> Vec<f32> {
     let frames = samples.len() / channels;
     let out_frames = ((frames as u64 * to as u64).div_ceil(from as u64)) as usize;

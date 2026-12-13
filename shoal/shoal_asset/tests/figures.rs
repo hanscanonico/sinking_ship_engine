@@ -1,5 +1,4 @@
-//! Baked figures against `load_figure` on the real figures in `assets/figures` (skipped when
-//! the LFS files are absent).
+//! On the real figures in `assets/figures`, skipped when the LFS files are absent.
 
 use std::path::{Path, PathBuf};
 
@@ -86,8 +85,7 @@ fn assert_same_figure(name: &str, baked: &Figure, gltf: &Figure) {
     assert!(baked.images.is_empty());
 }
 
-/// Every figure bakes and loads back as `load_figure` reads it: bit-exact vertices, the same
-/// skeleton, clips, morph targets and material hooks.
+/// Bit-exact vertices, the same skeleton, clips, morph targets and material hooks.
 #[test]
 fn baked_figures_match_load_figure() {
     let Some(root) = assets() else { return };
@@ -146,7 +144,6 @@ fn copy(from: &Path, to: &Path) {
     std::fs::copy(from, to).unwrap();
 }
 
-/// A changed figure makes its cache stale, and the rebake carries the change.
 #[test]
 fn a_changed_figure_invalidates_the_cache() {
     let Some(root) = assets() else { return };

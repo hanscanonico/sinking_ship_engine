@@ -1,6 +1,4 @@
-//! Local lights: clustered point and spot lights in photometric units (ADR 0002), with cube
-//! shadows cached in an atlas, rendered in the light's own frame (`LightShadow::frame`) so a
-//! ship's lamp keeps its shadow however she moves; redrawn only when its `version` changes.
+//! Clustered lights (ADR 0002); cube shadows cached in the light's frame, kept as she moves.
 
 use std::collections::HashMap;
 
@@ -17,7 +15,7 @@ pub const CLUSTER_FAR: f32 = 400.0;
 pub const ATLAS_SIZE: u32 = 4096;
 pub const FACE_SIZE: u32 = 256;
 const PER_ROW: u32 = ATLAS_SIZE / FACE_SIZE;
-/// Shadow slots (six faces each) the atlas holds.
+/// Six faces each.
 pub const SHADOW_SLOTS: usize = ((PER_ROW * PER_ROW) / 6) as usize;
 /// A face's half field of view, widened so PCF taps at its edge stay in its tile.
 pub(crate) const FACE_TAN: f32 = 1.0 + 3.0 / FACE_SIZE as f32;
@@ -33,7 +31,7 @@ pub enum LightKind {
     },
 }
 
-/// A cube shadow the light keeps, drawn in `frame` (the rotation of whatever it is fixed to).
+/// Drawn in `frame`, the rotation of whatever the light is fixed to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LightShadow {
     pub frame: Quat,
@@ -47,15 +45,15 @@ pub struct LocalLight {
     pub id: u64,
     pub kind: LightKind,
     pub position: Vec3,
-    /// Spot axis (unused for points).
+    /// Unused for points.
     pub direction: Vec3,
     /// Linear RGB, brightest channel ~1 (see `kelvin`).
     pub color: Vec3,
-    /// Luminous intensity, candela.
+    /// Candela.
     pub intensity: f32,
-    /// Where its light is cut off, metres.
+    /// Metres.
     pub range: f32,
-    /// The emitter's radius (a bulb's globe), metres: softens highlights and close falloff.
+    /// A bulb's globe, metres: softens highlights and close falloff.
     pub radius: f32,
     pub shadow: Option<LightShadow>,
     /// `LAYER_*` bits it lights (a ship's lamp: `LAYER_INSIDE`).
@@ -141,7 +139,6 @@ pub(crate) const FACES: [(Vec3, Vec3); 6] = [
     (Vec3::NEG_Z, Vec3::Y),
 ];
 
-/// The view-projection that draws face `face` of a light at `pos` in `frame`.
 pub(crate) fn face_matrix(pos: Vec3, frame: Quat, face: usize, range: f32) -> Mat4 {
     let (f, u) = FACES[face];
     let view = glam::camera::rh::view::look_to_mat4(pos, frame * f, frame * u);
@@ -155,7 +152,7 @@ pub(crate) fn face_matrix(pos: Vec3, frame: Quat, face: usize, range: f32) -> Ma
     proj * view
 }
 
-/// Atlas rectangle (x, y, size) of face `face` of slot `slot`, in texels.
+/// (x, y, size) in the atlas, in texels.
 pub(crate) fn face_rect(slot: usize, face: usize) -> (u32, u32, u32) {
     let tile = slot as u32 * 6 + face as u32;
     (
@@ -175,7 +172,6 @@ struct SlotState {
     last_used: u64,
 }
 
-/// A face to draw into the atlas this frame.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct FaceJob {
     pub slot: usize,
@@ -185,7 +181,6 @@ pub(crate) struct FaceJob {
     pub range: f32,
 }
 
-/// What the renderer should do with lights this frame.
 pub(crate) struct LightFrame {
     pub faces: Vec<FaceJob>,
     pub lights: u32,
@@ -221,8 +216,7 @@ pub(crate) struct LightsGpu {
 pub(crate) const FACE_UNIFORM_STRIDE: u64 = 256;
 pub(crate) const MAX_FACES_PER_FRAME: usize = 72;
 
-/// The eye a frame's lights are chosen for: its place, view and projection (`fov_y`, `aspect`),
-/// and the size of the target it draws.
+/// The eye a frame's lights are chosen for.
 pub struct LightEye<'a> {
     pub position: Vec3,
     pub view: &'a Mat4,
@@ -418,8 +412,7 @@ impl LightsGpu {
         })
     }
 
-    /// Choose this frame's lights and shadow slots for `eye`, upload them, and say which atlas
-    /// faces to draw.
+    /// Chooses this frame's lights and shadow slots, uploads them, and says which faces to draw.
     pub fn prepare(&mut self, queue: &wgpu::Queue, eye: LightEye) -> LightFrame {
         let LightEye {
             position: cam_pos,

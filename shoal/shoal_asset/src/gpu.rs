@@ -1,6 +1,4 @@
-//! The GPU half (feature `gpu`): models, figures and baked textures uploaded to a
-//! `shoal_render::Renderer` on the render thread. Everything else in the crate is plain data,
-//! read and baked on any thread without wgpu.
+//! The GPU half (feature `gpu`); the rest of the crate is plain data, usable without wgpu.
 
 use std::collections::HashMap;
 
@@ -15,7 +13,6 @@ use crate::bc::TexFormat;
 use crate::figure::Figure;
 use crate::{Image, Model, ModelMaterial};
 
-/// A material's factors with its textures' handles.
 fn material(
     m: &ModelMaterial,
     tex: impl Fn(Option<usize>) -> Option<TextureHandle>,
@@ -28,7 +25,7 @@ fn material(
     }
 }
 
-/// Upload images (sRGB where used as base colour) and the materials that use them.
+/// Images are sRGB where used as base colour.
 fn upload_materials(
     mats: &[ModelMaterial],
     images: &[Image],
@@ -47,7 +44,6 @@ fn upload_materials(
         .collect()
 }
 
-/// A model living on the GPU: each part's mesh and material handles.
 #[derive(Clone, Debug)]
 pub struct GpuModel {
     pub parts: Vec<(MeshHandle, MaterialHandle, Mat4)>,
@@ -58,7 +54,6 @@ pub struct GpuModel {
 }
 
 impl GpuModel {
-    /// Upload every part, image and material of `model`.
     pub fn upload(model: &Model, r: &mut Renderer) -> Self {
         let materials = upload_materials(&model.materials, &model.images, r);
         let fallback = r.add_material(&MaterialDesc::default());
@@ -79,7 +74,7 @@ impl GpuModel {
         }
     }
 
-    /// Upload a baked model whose textures are already on the GPU (`textures` by key).
+    /// Its textures must already be on the GPU (`textures` by key).
     pub fn upload_baked(
         model: &BakedModel,
         textures: &HashMap<u64, TextureHandle>,
@@ -115,7 +110,7 @@ impl GpuModel {
         }
     }
 
-    /// The distinct top-level names in this model, in file order.
+    /// Distinct, in file order.
     pub fn root_names(&self) -> Vec<&str> {
         let mut v: Vec<&str> = Vec::new();
         for r in &self.roots {
@@ -126,7 +121,6 @@ impl GpuModel {
         v
     }
 
-    /// Draw only the parts under top-level node `root`, placed at `transform`.
     pub fn draw_root(&self, root: &str, transform: Mat4, out: &mut Vec<DrawItem>) {
         for (i, &(mesh, material, local)) in self.parts.iter().enumerate() {
             if self.roots[i] == root {
@@ -135,7 +129,6 @@ impl GpuModel {
         }
     }
 
-    /// Draw items placing the whole model at `transform`.
     pub fn draw(&self, transform: Mat4, out: &mut Vec<DrawItem>) {
         for &(mesh, material, local) in &self.parts {
             out.push(DrawItem::new(mesh, material, transform * local));
@@ -144,7 +137,6 @@ impl GpuModel {
 }
 
 impl AssetLibrary {
-    /// Upload every texture once and every model, on this thread.
     pub fn upload(&self, r: &mut Renderer) -> Vec<GpuModel> {
         let mut keys: Vec<u64> = self.textures.keys().copied().collect();
         keys.sort_unstable();
@@ -159,7 +151,7 @@ impl AssetLibrary {
     }
 }
 
-/// Upload one baked texture: as is when the GPU takes its format, else decoded to RGBA8.
+/// As is when the GPU takes its format, else decoded to RGBA8.
 pub fn upload_texture(tex: &BakedTexture, r: &mut Renderer) -> TextureHandle {
     let bc = match tex.format {
         TexFormat::Bc7Unorm => Some(BcFormat::Bc7Unorm),
@@ -179,8 +171,7 @@ pub fn upload_texture(tex: &BakedTexture, r: &mut Renderer) -> TextureHandle {
 }
 
 impl FigureLibrary {
-    /// Upload the parts `keep(figure index, part name)` accepts, with only the textures and
-    /// materials those parts use (each texture once over every figure), on this thread.
+    /// Only the textures and materials the kept parts use, each texture once over every figure.
     pub fn upload(&self, r: &mut Renderer, keep: impl Fn(usize, &str) -> bool) -> Vec<GpuFigure> {
         let mut handles: HashMap<u64, TextureHandle> = HashMap::new();
         let mut out = Vec::with_capacity(self.figures.len());
@@ -202,14 +193,13 @@ impl FigureLibrary {
     }
 }
 
-/// A figure's meshes and materials on the GPU, drawn by part name.
 #[derive(Clone, Debug)]
 pub struct GpuFigure {
     pub parts: Vec<(String, SkinnedMeshHandle, MaterialHandle)>,
 }
 
 impl GpuFigure {
-    /// Upload the parts whose names `keep` accepts (outfits and LODs are separate parts).
+    /// Outfits and LODs are separate parts.
     pub fn upload(fig: &Figure, r: &mut Renderer, keep: impl Fn(&str) -> bool) -> Self {
         let materials = upload_materials(&fig.materials, &fig.images, r);
         let fallback = r.add_material(&MaterialDesc::default());
@@ -226,9 +216,7 @@ impl GpuFigure {
         Self { parts }
     }
 
-    /// Upload a baked figure's parts that `keep` accepts, whose textures are already on the
-    /// GPU (`textures` by key; [`FigureLibrary::upload`] does both). Only the materials those
-    /// parts use are made.
+    /// Its textures must already be on the GPU; [`FigureLibrary::upload`] does both.
     pub fn upload_baked(
         fig: &BakedFigure,
         textures: &HashMap<u64, TextureHandle>,
@@ -259,7 +247,6 @@ impl GpuFigure {
         Self { parts }
     }
 
-    /// Skinned draws for one figure whose joints start at `palette_offset`.
     pub fn draw(&self, transform: Mat4, palette_offset: u32, out: &mut Vec<SkinnedItem>) {
         for (_, mesh, material) in &self.parts {
             out.push(SkinnedItem {

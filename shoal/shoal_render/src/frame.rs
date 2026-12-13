@@ -1,5 +1,4 @@
-//! A frame: its globals written, its items batched, its passes recorded in runs (ADR 0018),
-//! its tail, and its submission to the window; and a room probe's six faces drawn the same way.
+//! A frame's globals, batches, passes recorded in runs (ADR 0018), tail and submission.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
@@ -10,18 +9,17 @@ use crate::{
     SHADOW_SIZE,
 };
 
-/// Where the globals were last written from (a frame's camera, or a probe face's): what
-/// culling, the cascades, the levels of detail and the see-through order see.
+/// Where the globals were last written from (a frame's camera, or a probe face's).
 pub(crate) struct ViewState {
-    /// The unjittered view-projection culling sees.
+    /// Unjittered: what culling sees.
     pub view_proj: Mat4,
-    /// The eye see-through items are sorted from.
+    /// See-through items are sorted from it.
     pub eye: Vec3,
-    /// The eye levels are chosen from, and its pixels per metre at a metre's distance.
+    /// And its pixels per metre at a metre's distance.
     pub lod_eye: (Vec3, f32),
-    /// Whether the sun gives any light: below the horizon its cascades are skipped.
+    /// Off below the horizon: the sun's cascades are skipped.
     pub sun_casts: bool,
-    /// Last frame's cascade view-projections, for culling shadow casters.
+    /// Last frame's, for culling shadow casters.
     pub cascade_mats: [Mat4; CASCADES],
 }
 
@@ -54,8 +52,7 @@ pub(crate) struct GlobalsU {
     shadow_params: [f32; 4],
     screen: [f32; 4],
     clouds: [f32; 4],
-    /// x: `Renderer::clock`; y: the frame's place in the TAA sequence, which steps the
-    /// shadows' blue noise (0 without TAA).
+    /// x `Renderer::clock`; y the frame's place in the TAA sequence (0 without), for blue noise.
     clock: [f32; 4],
 }
 
@@ -76,7 +73,6 @@ pub(crate) struct PostU {
     local: [[f32; 4]; 2],
 }
 
-/// What the globals are written from: a frame's camera, or a probe face's.
 struct GlobalsSetup {
     view: Mat4,
     proj: Mat4,
@@ -85,15 +81,13 @@ struct GlobalsSetup {
     splits: [f32; CASCADES],
     size: (u32, u32),
     capture: bool,
-    /// The projection's jitter in NDC (TAA), and the frame's place in its sequence.
+    /// In NDC.
     jitter: Vec2,
     noise_frame: f32,
 }
 
 impl Renderer {
-    /// The globals and the motion uniform for a frame seen by `cam`, its projection jittered
-    /// under TAA (the sample of a still, or the frame's place in the live sequence); returns what
-    /// TAA's passes need of it.
+    /// Under TAA the projection is jittered by a still's sample, or the live sequence's frame.
     fn write_globals(&mut self, cam: &Camera, light: &Lighting) -> taa::TaaFrame {
         let taa_on = self.antialias == Antialias::Taa;
         let jitter = match (taa_on, self.still) {
@@ -149,8 +143,7 @@ impl Renderer {
 
     fn write_globals_raw(&mut self, setup: &GlobalsSetup, light: &Lighting) {
         self.view.sun_casts = light.sun_color.max_element() > 1e-3;
-        // Culling and the cascades see the unjittered projection; the passes draw with the
-        // jittered one.
+        // Culling and the cascades see the unjittered projection; the passes the jittered one.
         let vp = setup.proj * setup.view;
         self.view.view_proj = vp;
         // A metre at a metre's distance spans the projection's y scale over half the height.
@@ -245,16 +238,13 @@ impl Renderer {
         );
     }
 
-    /// Mirror `probe`'s room in what is inside (`LAYER_INSIDE`), or nothing with `None`.
-    /// The probe shows black until [`Renderer::refresh_room_probe`] captures it.
+    /// Mirrors `probe`'s room in `LAYER_INSIDE`; black until [`Renderer::refresh_room_probe`].
     pub fn set_room_probe(&mut self, probe: Option<RoomProbe>) {
         self.probe_gpu.probe = probe;
         self.probe_gpu.write(&self.ctx.queue, false);
     }
 
-    /// Capture the room probe from `items` under `light`: six faces through the shadow,
-    /// depth and lit passes, then its roughness mips. Unity rendered it as the eye came into
-    /// a room and every four seconds after; the game decides when.
+    /// Unity captured it as the eye came into a room and every four seconds; the game decides.
     pub fn refresh_room_probe(&mut self, items: &[DrawItem], light: &Lighting) {
         let Some(p) = self.probe_gpu.probe else {
             return;
@@ -350,15 +340,13 @@ impl Renderer {
         self.probe_gpu.write(&self.ctx.queue, true);
     }
 
-    /// Whether meshes `a` and `b` draw from the same buffers (parts of one `add_mesh_parts`, or
-    /// meshes in one page of the pool).
+    /// Parts of one `add_mesh_parts`, or meshes in one page of the pool.
     fn same_buffers(&self, a: MeshHandle, b: MeshHandle) -> bool {
         let (a, b) = (self.mesh_gpu(a), self.mesh_gpu(b));
         a.vertices == b.vertices && a.indices == b.indices
     }
 
-    /// Record a frame to `output`: its command buffers, to submit in this order, and its
-    /// stats.
+    /// Its command buffers are to be submitted in this order.
     pub(crate) fn encode(
         &mut self,
         items: &[DrawItem],
@@ -434,8 +422,7 @@ impl Renderer {
         debug_assert!(stale_sprites == 0, "a sprite of a removed texture");
         stats.stale += stale_sprites;
         mark("sprites");
-        // The tail (exposure, bloom, tonemap, FXAA) is cheap and writes the meter's state:
-        // recorded here, before the passes borrow the renderer, and submitted after them.
+        // The tail writes the meter's state: recorded before the passes borrow the renderer.
         let mut tail = self
             .ctx
             .device
@@ -466,8 +453,7 @@ impl Renderer {
             screen: true,
             sprites: true,
             clear: Some(&self.targets.reactive_view),
-            // Under TAA the transparent pass is always drawn: the sprites write the reactive
-            // mask there, and it is cleared there.
+            // Under TAA the sprites write and clear the reactive mask in the transparent pass.
             always_clear: self.antialias == Antialias::Taa,
             air: true,
         };
@@ -524,9 +510,7 @@ impl Renderer {
         (cmds, stats)
     }
 
-    /// Draw a frame to the window. Returns `None` for a frame not drawn: the window hidden, its
-    /// surface out of date (reconfigured) or lost ([`Renderer::surface_lost`]), or the device
-    /// failed ([`Renderer::device_failure`]).
+    /// `None` when not drawn: window hidden, surface outdated or lost, or the device failed.
     pub fn render(
         &mut self,
         items: &[DrawItem],
@@ -605,15 +589,13 @@ impl Renderer {
     }
 }
 
-/// What a surface is configured to: its size, format and present mode.
 pub(crate) type SurfaceSetUp = (u32, u32, wgpu::TextureFormat, wgpu::PresentMode);
 
 fn set_up_of(c: &wgpu::SurfaceConfiguration) -> SurfaceSetUp {
     (c.width, c.height, c.format, c.present_mode)
 }
 
-/// Whether a suboptimal surface configured to `now` is reconfigured: the first time for a
-/// set-up, `last` remembering it.
+/// A suboptimal surface is reconfigured once per set-up, `last` remembering it.
 fn once_per_set_up(last: &mut Option<SurfaceSetUp>, now: Option<SurfaceSetUp>) -> bool {
     if now.is_none() || *last == now {
         return false;
@@ -639,8 +621,6 @@ mod tests {
         assert!(!once_per_set_up(&mut last, None));
     }
 
-    /// The frame's globals as common.wgsl lays them out (naga's layout of its `Globals`) and as
-    /// the renderer writes them: the same size, every member at the same offset.
     #[test]
     fn globals_match_the_wgsl_layout() {
         use std::mem::offset_of;

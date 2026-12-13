@@ -1,28 +1,20 @@
-//! The master bus's peak limiter, without look-ahead: a frame over the ceiling turns the gain
-//! down at once (both sides alike, so the image holds), and a one-pole release brings it back.
-//! Allocation-free and lock-free, it runs in the audio callback.
-
-/// The loudest a sample leaves the mixer, linear (−0.3 dBFS): a little under full scale, so a
-/// device's resampling cannot carry a peak over it.
+/// −0.3 dBFS, linear: under full scale so a device's resampling cannot carry a peak over.
 pub const LIMIT_CEILING: f32 = 0.966;
 
-/// How long the gain takes to come most of the way back (to within 1/e) after a peak, seconds.
+/// Seconds for the gain to come back to within 1/e after a peak.
 pub const LIMIT_RELEASE: f32 = 0.2;
 
-/// A stereo peak limiter (see the module).
+/// The master's peak limiter: no look-ahead, both sides cut alike so the image holds.
 #[derive(Clone, Copy, Debug)]
 pub struct Limiter {
     ceiling: f32,
-    /// The share of the cut kept each frame as it releases.
     keep: f32,
-    /// How far under unity the gain stands (0 for none): released as a share of itself, so
-    /// it comes all the way back where `gain += (1 - gain) * k` would stall under 1 in f32.
+    /// 1 - gain, released as a share of itself: `gain += (1 - gain) * k` would stall under 1.
     cut: f32,
 }
 
 impl Limiter {
-    /// A limiter at `sample_rate` frames a second holding peaks to `ceiling` (kept within
-    /// 0…1), its gain released over `release_seconds`.
+    /// `ceiling` is kept within 0…1.
     pub fn new(sample_rate: u32, ceiling: f32, release_seconds: f32) -> Limiter {
         let frames = (release_seconds.max(1e-4) * sample_rate.max(1) as f32).max(1.0);
         Limiter {
@@ -36,22 +28,19 @@ impl Limiter {
         }
     }
 
-    /// The game's: [`LIMIT_CEILING`], [`LIMIT_RELEASE`].
     pub fn standard(sample_rate: u32) -> Limiter {
         Limiter::new(sample_rate, LIMIT_CEILING, LIMIT_RELEASE)
     }
 
-    /// The gain it applies now (1 for none).
     pub fn gain(&self) -> f32 {
         1.0 - self.cut
     }
 
-    /// The ceiling it holds peaks to.
     pub fn ceiling(&self) -> f32 {
         self.ceiling
     }
 
-    /// One stereo frame, limited in place. A sample that is not a number is silenced.
+    /// A sample that is not finite is silenced.
     #[inline]
     pub fn frame(&mut self, l: &mut f32, r: &mut f32) {
         if !l.is_finite() {
@@ -78,7 +67,6 @@ impl Limiter {
         }
     }
 
-    /// Interleaved stereo frames, limited in place.
     pub fn process(&mut self, stereo: &mut [f32]) {
         for [l, r] in stereo.as_chunks_mut::<2>().0 {
             self.frame(l, r);
@@ -92,7 +80,7 @@ mod tests {
 
     const RATE: u32 = 48_000;
 
-    /// A loud, unpredictable mix: sums of sines and bursts up to many times full scale.
+    /// Sines, noise and bursts up to many times full scale.
     fn loud(frames: usize) -> Vec<f32> {
         let mut seed = 0x2545_F491_u32;
         let mut noise = || {
@@ -150,7 +138,6 @@ mod tests {
         );
         let ducked = limiter.gain();
         assert!((ducked - LIMIT_CEILING / 2.0).abs() < 1e-6);
-        // A release later, most of the way back.
         for _ in 0..(LIMIT_RELEASE * RATE as f32) as usize {
             let (mut l, mut r) = (0.0, 0.0);
             limiter.frame(&mut l, &mut r);

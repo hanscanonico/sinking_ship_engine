@@ -1,6 +1,4 @@
-//! What recording a frame costs on the CPU, one thread against several (ADR 0018), on a
-//! ship-sized scene: stats must agree both ways, and some places are compared pixel for pixel.
-//! `SHOAL_FALLBACK_ADAPTER=1`: WARP; `SHOAL_RECORD_DUMP=dir`: each shot's bytes (ADR 0040).
+//! CPU cost of recording a frame, one thread against several (ADR 0018); the pictures must agree.
 //! ```text
 //! cargo run --release -p shoal_render --example record -- [chunks] [fittings] [lamps] [places] [width] [height] [shots]
 //! ```
@@ -181,8 +179,7 @@ fn main() {
         s50 / p50
     );
 
-    // The same pictures both ways (and serial twice, to see what differs between any two
-    // captures), under a fixed exposure: the meter's adaptation depends on the wall clock.
+    // Serial twice too, to see how any two captures differ; fixed: the meter adapts by the clock.
     r.exposure = Exposure::Fixed { ev100: 9.0 };
     for k in [0, places / 2, places.saturating_sub(1)]
         .into_iter()
@@ -193,8 +190,7 @@ fn main() {
         let ways = [(1, multi), (1, multi), (par, multi), (1, false)];
         for (n, (jobs, multi_now)) in ways.into_iter().enumerate() {
             if n > 0 {
-                // The tonemap dithers by the frame number mod 1024: empty frames bring it
-                // round again.
+                // The tonemap dithers by the frame number mod 1024: empty frames bring it round.
                 for _ in 0..1023 {
                     r.bench_frame(&[], &cam_at(k), &light);
                 }

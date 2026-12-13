@@ -1,5 +1,4 @@
-//! Frame cost at Titanic scale: N static items over a 270 m deck, L lamps (the nearest with
-//! cube shadows), timed on the CPU (recording) and until the GPU is done.
+//! Frame cost at Titanic scale: items over a 270 m deck and lamps, timed on the CPU and GPU.
 //! ```text
 //! cargo run --release -p shoal_render --example stress -- [items] [lamps] [frames] [sun elevation]
 //! ```

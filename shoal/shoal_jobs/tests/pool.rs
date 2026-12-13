@@ -1,5 +1,3 @@
-//! Behaviour of the pool: scopes, nesting, panics, concurrency, shutdown.
-
 use std::collections::HashSet;
 use std::panic::{self, AssertUnwindSafe};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -141,8 +139,7 @@ fn one_thread_pool_runs_everything_on_the_caller() {
 
 #[test]
 fn pool_provides_full_concurrency() {
-    // Every one of `threads` jobs blocks on a barrier of `threads`: this only
-    // completes if the caller and all workers run a job at the same time.
+    // Completes only if the caller and every worker run a job at once (a barrier of `threads`).
     for threads in [2, 4, 8] {
         let pool = JobPool::new(threads);
         let barrier = Barrier::new(threads);
@@ -161,8 +158,7 @@ fn pool_provides_full_concurrency() {
 
 #[test]
 fn sleeping_workers_wake_for_jobs_spawned_one_by_one() {
-    // As above, after the workers went to sleep, round after round: a job that woke nobody
-    // would leave the barrier short of a thread for good.
+    // A job that woke nobody would leave the barrier short of a thread for good.
     const ROUNDS: usize = if cfg!(miri) { 3 } else { 40 };
     let threads = 6;
     let pool = JobPool::new(threads);
@@ -197,7 +193,6 @@ fn job_panic_propagates_after_all_jobs_finish() {
     }));
     assert_eq!(panic_message(result.unwrap_err()), "bot 7 exploded");
     assert_eq!(finished.load(Ordering::SeqCst), 31);
-    // The pool keeps working after a panic.
     assert_eq!(pool.par_map(&[1, 2, 3], 1, |x| x + 1), [2, 3, 4]);
 }
 
@@ -244,7 +239,6 @@ fn par_helpers_propagate_panics() {
     }
 }
 
-/// Counts itself made and dropped, so a test can see nothing leaks.
 #[derive(Debug)]
 struct Counted<'a>(&'a AtomicUsize);
 
@@ -372,8 +366,6 @@ fn many_external_threads_share_one_pool() {
 
 #[test]
 fn rapid_fork_join_does_not_lose_wakeups() {
-    // Many tiny scopes, some separated by pauses long enough for workers to
-    // park, to shake out lost-wakeup races between parking and pushing.
     // Under Miri a quarter of the rounds: CI runs it under four seeds side by side (ci.yml).
     const ROUNDS: usize = if cfg!(miri) { 750 } else { 3000 };
     let pool = JobPool::new(8);

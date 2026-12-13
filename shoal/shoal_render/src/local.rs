@@ -1,18 +1,11 @@
-//! Local exposure (ADR 0096): the light round each pixel, gathered from the scene at an eighth
-//! of its size and blurred keeping to its side of an edge, for the tonemap to move a region
-//! standing far off middle grey part of the way back.
+//! Local exposure (ADR 0096): a room seen from the deck lifted, the day seen from a room lowered.
 
-/// How far a frame's regions are exposed apart from the frame (`Lighting::local_exposure`): a
-/// room seen from the sunlit deck lifted, the day seen from a room lowered.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LocalExposure {
-    /// How a region darker than middle grey is lifted.
     pub lift: LocalSide,
-    /// How a region brighter than middle grey is lowered.
     pub lower: LocalSide,
 }
 
-/// One side of middle grey, for [`LocalExposure`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LocalSide {
     /// The share of a region's stops off middle grey, past `spare`, it is moved back by.
@@ -24,7 +17,6 @@ pub struct LocalSide {
 }
 
 impl LocalSide {
-    /// The stops a region so far off middle grey is moved back by.
     fn moved(&self, off: f32) -> f32 {
         ((off - self.spare).max(0.0) * self.share).min(self.most)
     }
@@ -40,8 +32,7 @@ impl LocalSide {
 }
 
 impl LocalExposure {
-    /// The stops a pixel is moved by, the light round it standing `around` stops off middle
-    /// grey (over it positive): as tonemap.wgsl's `local_stops`.
+    /// `around`: stops off middle grey, over it positive; as tonemap.wgsl's `local_stops`.
     pub fn stops(&self, around: f32) -> f32 {
         if around > 0.0 {
             -self.lower.moved(around)
@@ -50,14 +41,13 @@ impl LocalExposure {
         }
     }
 
-    /// As the tonemap's uniform takes it, the lift then the lower (the lift's last 1 for on);
-    /// all zeros for none.
+    /// The lift then the lower, the lift's last 1 for on; zeros for none.
     pub(crate) fn packed(local: Option<LocalExposure>) -> [[f32; 4]; 2] {
         local.map_or([[0.0; 4]; 2], |l| [l.lift.packed(1.0), l.lower.packed(0.0)])
     }
 }
 
-/// The share of the scene's size the light round a pixel is kept at: an eighth.
+/// The light round a pixel is kept at this share of the scene's size.
 const SHARE: u32 = 8;
 
 /// The height, in texels, the blur's taps are a texel apart at; taller, as much wider apart.
@@ -66,8 +56,7 @@ const HEIGHT: f32 = 135.0;
 /// One channel: the stops (log2) of the light round a texel, pre-exposed.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 
-/// The two targets and the three passes: the scene gathered into the first, blurred across
-/// into the second, and down into the first again.
+/// The scene gathered into the first target, blurred across into the second, down into the first.
 pub(crate) struct LocalGpu {
     gather: wgpu::RenderPipeline,
     blur: wgpu::RenderPipeline,
@@ -77,8 +66,7 @@ pub(crate) struct LocalGpu {
 }
 
 impl LocalGpu {
-    /// Over the HDR target `hdr`, the scene's size `(w, h)`, with the bloom's layout (a
-    /// texture, a sampler, four numbers).
+    /// With the bloom's layout (a texture, a sampler, four numbers).
     pub fn new(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
@@ -103,7 +91,6 @@ impl LocalGpu {
         }
     }
 
-    /// The targets and groups made again over a new HDR target.
     pub fn resize(
         &mut self,
         device: &wgpu::Device,
@@ -120,7 +107,6 @@ impl LocalGpu {
         &self.views[0]
     }
 
-    /// The targets' size for a scene so large.
     fn size_for((w, h): (u32, u32)) -> (u32, u32) {
         ((w / SHARE).max(1), (h / SHARE).max(1))
     }
