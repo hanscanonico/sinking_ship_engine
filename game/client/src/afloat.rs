@@ -51,9 +51,11 @@ impl HullPlan {
             sheer: [0.0; HULL_STATIONS],
             keel: [0.0; HULL_STATIONS],
         };
+        let spacing = (fore - aft) / (HULL_STATIONS - 1) as f64;
         for k in 0..HULL_STATIONS {
-            let x = aft + (fore - aft) * k as f64 / (HULL_STATIONS - 1) as f64;
+            let x = aft + spacing * k as f64;
             let (keel, sheer) = (shell.keel(x), shell.sheer(x));
+            let (deepest, highest) = extremes_about(shell, x, spacing, (keel, sheer));
             let (keel, sheer) = match (keel.is_finite(), sheer.is_finite()) {
                 (true, true) => (keel, sheer),
                 _ => (waterline, waterline),
@@ -69,8 +71,8 @@ impl HullPlan {
                 }
             }
             shape.half_breadth[k] = wide as f32;
-            shape.sheer[k] = sheer as f32;
-            shape.keel[k] = keel as f32;
+            shape.sheer[k] = highest.unwrap_or(sheer) as f32;
+            shape.keel[k] = deepest.unwrap_or(keel) as f32;
         }
         HullPlan { shape: Some(shape) }
     }
@@ -108,6 +110,30 @@ impl HullPlan {
             .collect();
         Some(afloat)
     }
+}
+
+/// Within a station's spacing either side, so read between two stations she is never shallower.
+fn extremes_about(
+    shell: &HullShape,
+    x: f64,
+    reach: f64,
+    at: (f64, f64),
+) -> (Option<f64>, Option<f64>) {
+    let near = shell
+        .stations
+        .iter()
+        .filter(|&&s| (s - x).abs() <= reach)
+        .map(|&s| (shell.keel(s), shell.sheer(s)));
+    let (mut deepest, mut highest) = (None::<f64>, None::<f64>);
+    for (keel, sheer) in std::iter::once(at).chain(near) {
+        if keel.is_finite() {
+            deepest = Some(deepest.map_or(keel, |d| d.min(keel)));
+        }
+        if sheer.is_finite() {
+            highest = Some(highest.map_or(sheer, |h| h.max(sheer)));
+        }
+    }
+    (deepest, highest)
 }
 
 fn matrix((at, turn): (DVec3, DQuat)) -> DMat4 {
