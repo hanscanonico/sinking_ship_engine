@@ -697,6 +697,9 @@ impl Game for Play {
         }
         let now = self.view.game.as_ref().map(|game| &game.now);
         self.her.worn.break_railings(ctx.renderer, now);
+        if let (Some(view), Some(_)) = (&mut self.her.sinking, &self.view.game) {
+            view.take_plan(ctx.renderer);
+        }
         let pool = Arc::clone(ctx.renderer.job_pool());
         let mut frame = self.her_frame(Moment::Window(dt as f32), Some(&pool));
         let drawn_at = clock.elapsed();

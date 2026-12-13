@@ -147,6 +147,7 @@ mod tests {
     use sim::match_config::MatchConfig;
     use sim::sim_event::EventKind;
     use sim::ticks::Ticks;
+    use std::sync::Arc;
 
     fn material(n: u32) -> MaterialHandle {
         MaterialHandle::placeholder(n)
@@ -317,6 +318,48 @@ mod tests {
         let whole = seen(&schedule, parted - Ticks::RATE);
         assert!(afloat(Some(&whole)).is_some(), "whole");
         assert!(afloat(Some(&seen(&schedule, apart))).is_none(), "parted");
+    }
+
+    /// Her sinking as the window opens it at `tick`: its plan published by that tick, not taken in.
+    fn opened_at(config: &Arc<MatchConfig>, tick: i32) -> (SinkingShow, Seen) {
+        let schedule = config.schedule();
+        let show = SinkingShow::new(config, None);
+        let (then, now) = (seen(&schedule, tick - 1), seen(&schedule, tick));
+        show.ticker()
+            .on_tick(&then, &now, &schedule.events_at(tick));
+        (show, now)
+    }
+
+    #[test]
+    fn her_first_frame_sees_her_sinkings_plan_once_it_is_taken_in() {
+        let config = config("freighter", 1656700529, true);
+        let schedule = config.schedule();
+        let parted = first_tick(&schedule, EventKind::HullParted);
+        let apart = (parted..parted + 4 * Ticks::RATE)
+            .find(|&tick| !drawing::wetness::whole(&schedule.pose_at(tick)))
+            .expect("she parts");
+        let mut her = dressed(&config, false);
+        let camera = Camera::default();
+        let mut frame = |show: &SinkingShow, seen: &Seen| {
+            let at = placed(&config, Some(show), Some(still(seen)), true);
+            her.frame(&at, &asked(&camera, Moment::Still, None), Vec::new())
+        };
+
+        let (mut show, now) = opened_at(&config, apart);
+        let whole_ship = frame(&show, &now).dry;
+        assert!(show.take_plan().is_some(), "published by her first tick");
+        assert!(show.take_plan().is_none(), "taken in once");
+        let pieces = frame(&show, &now).dry;
+        let cut =
+            crate::dry::DryHull::of(&config.ship).holds(|x| show.matrix_along(&now, &now, 0.0, x));
+        assert_eq!(pieces, cut, "cut from the pieces she stands in");
+        assert_ne!(pieces, whole_ship, "not from her whole ship");
+
+        let (mut show, now) = opened_at(&config, parted - 10 * Ticks::RATE);
+        let past = |frame: HerFrame| frame.afloat.expect("whole").past.len();
+        assert_eq!(past(frame(&show, &now)), 0, "no track before her plan");
+        show.take_plan();
+        assert!(past(frame(&show, &now)) > 0, "her track, her first frame");
     }
 
     #[test]

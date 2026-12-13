@@ -100,25 +100,27 @@ impl SinkingShow {
         alpha: f64,
         eye: Eye,
     ) -> Option<Arc<SinkingPlan>> {
-        let mut fresh = None;
+        let fresh = self.take_plan();
         {
             let mut published = self.shared.published();
-            if self.scene.plan().is_none() {
-                if let Some(plan) = &published.plan {
-                    fresh = Some(Arc::clone(plan));
-                }
-            }
             self.steps.clear();
             self.steps.extend(published.steps.drain(..));
-        }
-        if let Some(plan) = &fresh {
-            self.scene.set_plan(Arc::clone(plan));
         }
         self.scene.show(&self.steps, then, now, alpha, eye);
         self.scene.place_rings(&self.config, then, now, alpha, &eye);
         self.scene.place_bonuses(&self.config, then, now, alpha);
         self.scene.place_leaves(&self.config, then, now, alpha);
         fresh
+    }
+
+    /// Her plan, the first time the match thread has published it.
+    pub fn take_plan(&mut self) -> Option<Arc<SinkingPlan>> {
+        if self.scene.plan().is_some() {
+            return None;
+        }
+        let plan = self.shared.published().plan.clone()?;
+        self.scene.set_plan(Arc::clone(&plan));
+        Some(plan)
     }
 
     /// The world matrix of the standing piece at x, so her fittings and lamps go with it.
@@ -198,6 +200,26 @@ impl SinkingView {
             || self.show.scene.water.waiting()
     }
 
+    /// Her plan taken in ahead of her frame, so her placing sees it the first frame it comes.
+    pub fn take_plan(&mut self, r: &Renderer) {
+        if let Some(plan) = self.show.take_plan() {
+            self.build_for(r, &plan);
+        }
+    }
+
+    fn build_for(&mut self, r: &Renderer, plan: &Arc<SinkingPlan>) {
+        let making = r.lod_making();
+        self.berg = (plan.iceberg.clone())
+            .map(|berg| Task::spawn("berg levels", move || gpu::BergMade::of(berg, making)));
+        if plan.redraws_body() {
+            let (plan, making) = (Arc::clone(plan), Some(r.lod_making()));
+            self.building = std::thread::Builder::new()
+                .name("sinking bodies".into())
+                .spawn(move || Bodies::of(&plan, &bodies::half_threads, making))
+                .ok();
+        }
+    }
+
     /// Once this holds, the client stops drawing the body it drew at load.
     pub fn draws_body(&self) -> bool {
         self.gpu.bodies_ready()
@@ -222,16 +244,7 @@ impl SinkingView {
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();
         if let Some(plan) = shown {
-            let making = r.lod_making();
-            self.berg = (plan.iceberg.clone())
-                .map(|berg| Task::spawn("berg levels", move || gpu::BergMade::of(berg, making)));
-            if plan.redraws_body() {
-                let (plan, making) = (Arc::clone(&plan), Some(r.lod_making()));
-                self.building = std::thread::Builder::new()
-                    .name("sinking bodies".into())
-                    .spawn(move || Bodies::of(&plan, &bodies::half_threads, making))
-                    .ok();
-            }
+            self.build_for(r, &plan);
         }
         // The berg is carved off the match's and the window's threads; drawn once it is.
         if let Some(Some(made)) = self.berg.take_if(|berg| berg.is_done()).map(|b| b.take()) {

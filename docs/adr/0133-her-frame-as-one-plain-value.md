@@ -50,14 +50,17 @@ plain value (`Lit`) and said this change would consume it.
   same materials, the same floats in the same order; the looks' baseline is to show no change.
 - In the window, two things happen at another point of the frame. Her glows and the day's
   rooms are written after her sinking's frame rather than before it: the renderer reads
-  neither until it draws, and her sinking's frame reads neither, so no pixel moves. Her dry
-  boxes and hull afloat are now cut from the placing her items are (made before her sinking's
-  frame), not from one made after it: they differ only on the frame her sinking takes its
-  plan, the first a match is shown, where the hull afloat lacks the plan's track for that
-  frame (its motion and past heights) and, in a replay opened past her parting, her dry boxes
-  are cut from her whole ship.
+  neither until it draws, and her sinking's frame reads neither, so no pixel moves. Her
+  sinking's plan is taken in before her placing (`SinkingView::take_plan`, split off its
+  frame, which still takes it where nothing did, as in a shot): her dry boxes and hull afloat,
+  cut from that one placing, see the plan from the first frame a match is shown, as they did
+  when they were placed after her sinking's frame. So do her items, lights and swinging things
+  on that frame, which waited a frame for it: in a replay opened past her parting her fittings
+  stand on her pieces from its first frame, not her whole ship's, and what swings aboard feels
+  her pieces' motion a frame sooner.
 - Keeping the free eye over the sea still places her once before her frame (the eye it moves
   is the one her frame is made for): two placings a window frame, from three; one a shot.
 - `SinkingView`'s `matrix_along`, `piece_along`, `piece_count` and `track` went: `Placed`
-  reads her sinking's window half, which has them.
+  reads her sinking's window half, which has them. A test opens a parted freighter: her
+  first frame's dry boxes are cut from her pieces, and her hull afloat has her track.
 - Revises 0060 (item 1: what `Dressing` offers, and the shot's own order for her).
