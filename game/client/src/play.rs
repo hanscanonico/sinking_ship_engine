@@ -714,6 +714,7 @@ impl Game for Play {
             // A recorded run's frames come at its own clock's pace: no rate worth showing.
             fps: (!self.start.clock.framed()).then_some(self.counted.fps),
             finder: finder.as_ref(),
+            debug_view: r.debug_view,
         };
         let mut presses = Vec::new();
         self.counted.shown += 1;

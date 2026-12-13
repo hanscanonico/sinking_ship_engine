@@ -84,6 +84,11 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
 - A playtest keeps fresh settings of its own, in English (`playtest-out/settings`, wiped at each
   start; or `--settings DIR`): it never touches the player's. Matches started from its menu are
   recorded into that folder's `replays/`.
+- A graphics glitch: see which buffer holds it (ADR 0136). `--view grid` (or a script's `view
+  grid`, or F3 in the window) tiles them all, each named: scene, stops (light in stops from
+  middle grey), depth, normals, roughness, occlusion, bent, reflections, bounce, contact,
+  motion, reactive, sea_mask, local, bloom; `--view NAME` / `view NAME` one alone, `view off`
+  the frame. `last_one_dry --shot a.png --view grid --outside` needs no match.
 - `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
 - Filming (ADR 0121): `--record DIR` gives every frame the same length of the run's own clock
   and steps the match to it, so the frames play back smooth; the script's `rec NAME` / `rec

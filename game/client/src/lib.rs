@@ -310,6 +310,8 @@ pub fn run() {
             recorder: args.record.as_deref().map(record::Recorder::new),
             #[cfg(feature = "dev")]
             frames,
+            #[cfg(feature = "dev")]
+            view: args.view.unwrap_or_default(),
             ..Default::default()
         },
         grab_asked: false,

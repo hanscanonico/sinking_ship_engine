@@ -222,6 +222,13 @@ const FLAGS: &[Flag] = &[
         "a recorded run's frames a second of its own clock (30)",
     ),
     flag("--size", One, "WxH", true, "the window's size (1600x900)"),
+    flag(
+        "--view",
+        One,
+        "NAME",
+        true,
+        "a buffer the frame is drawn from shown in its place (depth, normals, grid…)",
+    ),
 ];
 
 fn known() -> impl Iterator<Item = &'static Flag> {
@@ -274,6 +281,7 @@ pub struct Args {
     pub record: Option<String>,
     pub fps: Option<f64>,
     pub size: Option<(u32, u32)>,
+    pub view: Option<shoal_render::DebugView>,
 }
 
 fn read<T: std::str::FromStr>(name: &str, value: &str, what: &str) -> Result<T, String> {
@@ -377,6 +385,16 @@ impl Args {
                     .ok_or_else(|| format!("--size takes WxH, as 1920x1080, not \"{v}\""))
             })
             .transpose()?;
+        let view = one("--view")
+            .map(|v| {
+                shoal_render::DebugView::parse(&v).ok_or_else(|| {
+                    format!(
+                        "--view takes one of {}, not \"{v}\"",
+                        shoal_render::DebugView::names()
+                    )
+                })
+            })
+            .transpose()?;
         let parsed = Args {
             help: on("--help"),
             bake: on("--bake"),
@@ -417,6 +435,7 @@ impl Args {
             record: one("--record"),
             fps,
             size,
+            view,
         };
         if parsed.at.is_some() && parsed.replay.is_none() {
             return Err("--at is a moment of a replay: give --replay FILE too".into());
@@ -464,6 +483,7 @@ mod tests {
         assert!(wrong("--seed 1 --seed 2").contains("twice"));
         assert!(wrong("--at 1:00").contains("--replay"));
         assert!(wrong("--replay a.replay --at 1:x").contains("MM:SS"));
+        assert!(wrong("--view up").contains("one of off, scene"));
     }
 
     #[test]

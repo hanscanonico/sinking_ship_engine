@@ -9,7 +9,7 @@ use crate::results::{self, ResultsView};
 use crate::ui_look::{self, UiLook};
 use shell::match_results::{ResultsModel, ResultsPress};
 use shoal_app::KeyCode;
-use shoal_render::OverlayTarget;
+use shoal_render::{DebugView, OverlayTarget};
 use shoal_ui::{DrawList, Id, Nav, UiContext, UiRenderer, Vec2};
 use sound::ui::UiEvent;
 
@@ -90,6 +90,8 @@ pub struct View<'a> {
     pub fps: Option<f32>,
     /// The Finder of the seat looked through (ADR 0112), if it holds one.
     pub finder: Option<&'a crate::finder::FinderSeen>,
+    /// Shown in the frame's place: named, the match's HUD left off (ADR 0136).
+    pub debug_view: DebugView,
 }
 
 /// Which screen is up, so a newly opened one gives the focus to its first button.
@@ -170,6 +172,7 @@ impl Overlay {
         target: &mut OverlayTarget,
         shown: Option<&Shown>,
         finder: Option<&crate::finder::FinderSeen>,
+        debug_view: DebugView,
     ) {
         let heard = Heard::default();
         let view = View {
@@ -178,6 +181,7 @@ impl Overlay {
             heard: &heard,
             fps: None,
             finder,
+            debug_view,
         };
         self.screens(target, &view);
     }
@@ -267,7 +271,10 @@ impl Overlay {
         // The presses of keys, not of the screens' controls: they make no click.
         let mut keyed = Vec::new();
 
-        if let Some(shown) = view.shown {
+        if view.debug_view != DebugView::Off {
+            hud::draw_debug_view(&mut ui, look, view.debug_view);
+        }
+        if let (Some(shown), DebugView::Off) = (view.shown, view.debug_view) {
             if view.flow.is_none_or(Flow::in_match) {
                 let mut boxes = match &shown.now.hud {
                     Some(model) => hud::draw_hud(&mut ui, look, model, self.veils.as_ref()),
@@ -294,7 +301,7 @@ impl Overlay {
                 }
             }
         }
-        if let (Some(fps), Some(flow)) = (view.fps, view.flow) {
+        if let (Some(fps), Some(flow), DebugView::Off) = (view.fps, view.flow, view.debug_view) {
             if flow.settings().show_fps {
                 hud::draw_fps(&mut ui, look, fps);
             }
@@ -579,6 +586,7 @@ mod tests {
                 heard,
                 fps: Some(60.0),
                 finder: None,
+                debug_view: DebugView::Off,
             },
         )
     }
@@ -786,6 +794,7 @@ mod tests {
                     heard: &heard,
                     fps: None,
                     finder: Some(&finder),
+                    debug_view: DebugView::Off,
                 },
             );
         }
@@ -855,6 +864,7 @@ mod tests {
                     heard,
                     fps: None,
                     finder: None,
+                    debug_view: DebugView::Off,
                 },
             );
             for press in presses {
@@ -1006,6 +1016,7 @@ mod tests {
                     heard,
                     fps: None,
                     finder: None,
+                    debug_view: DebugView::Off,
                 },
             )
         };
