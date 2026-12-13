@@ -24,7 +24,7 @@ Rust `rust-toolchain.toml` names (its minimal profile, without the file's rustfm
 which builds the server alone (`cargo build --profile dist -p server`), and the runtime image
 holds the binary and `data/` (but `data/locale`, the menus' words) beside it, all the server
 reads. Every service runs with a read-only root, no capabilities, and capped memory, CPUs and
-processes (`pids_limit`).
+processes (`deploy.resources.limits`).
 
 ## What is logged where
 
@@ -58,7 +58,7 @@ watch for:
   `set_real_ip_from` in `proxy.conf` together), and the per-address limits holding through the
   tunnel (`docker compose -f deploy/compose.yml logs proxy` shows no addresses: open a fifth
   `/ws` at once from one machine through `shoal.vantage-ledger.com` and see it answered 429);
-- the server's threads within its `pids_limit` (`docker stats` shows its PIDs) at a full
+- the server's threads within its `pids` limit (`docker stats` shows its PIDs) at a full
   server: a thread a socket.
 
 ## Once, by hand
