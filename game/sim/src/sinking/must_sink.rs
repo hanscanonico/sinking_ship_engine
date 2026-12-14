@@ -62,6 +62,8 @@ impl Origin {
 #[derive(Clone, Debug, Default)]
 pub struct Choice {
     pub hit: Option<Arc<IcebergHit>>,
+    /// Every wound, the hit first; empty for a lone hit.
+    pub wounds: Vec<Arc<IcebergHit>>,
     pub damage: Option<Arc<HitDamage>>,
     pub timeline: Option<Arc<SinkTimeline>>,
     pub draws: i32,
@@ -102,6 +104,7 @@ pub struct Choosing {
     thrown: i32,
     baked: i32,
     last_hit: Option<Arc<IcebergHit>>,
+    last_wounds: Vec<Arc<IcebergHit>>,
     last_damage: Option<Arc<HitDamage>>,
     rung: i32,
     weighted: Option<Arc<IcebergHit>>,
@@ -158,6 +161,7 @@ impl Choosing {
             thrown: 0,
             baked: 0,
             last_hit: None,
+            last_wounds: Vec::new(),
             last_damage: None,
             rung: 0,
             weighted: None,
@@ -283,7 +287,9 @@ impl Choosing {
     fn weigh(&mut self, at: usize) {
         let bake = &mut self.bakes[at];
         bake.back = true;
-        bake.taken = bake.last || MustSink::played(bake.end());
+        let too_fast =
+            bake.end() == TimelineEnd::Gone && bake.gone_at() < self.scenario.sinks_after;
+        bake.taken = bake.last || (MustSink::played(bake.end()) && !too_fast);
         if bake.taken {
             self.taking = true;
         } else {
@@ -324,8 +330,7 @@ impl Choosing {
     /// Baked within the bound if it founders quickly enough, thrown if not; enough goes to rungs.
     fn draw(&mut self) -> Option<usize> {
         let stream = self.stream.as_mut().expect("the sink stream");
-        let hit = Arc::new(IcebergHit::draw(&self.bands, stream));
-        let mut damage = HitMapper::map(&hit, &self.structure, &self.bands, stream);
+        let (hit, wounds, mut damage) = MustSink::drawn(&self.bands, &self.structure, stream);
         if self.draws == 0 {
             self.wave_height = self.scenario.draw_wave_height(stream);
         }
@@ -333,6 +338,7 @@ impl Choosing {
         Arc::make_mut(&mut damage).wave_height = self.wave_height;
         self.draws += 1;
         self.last_hit = Some(Arc::clone(&hit));
+        self.last_wounds = wounds.clone();
         self.last_damage = Some(Arc::clone(&damage));
         let spare = self.scenario.spare_deck;
         let failing = self.scenario.quick_failing;
@@ -352,6 +358,7 @@ impl Choosing {
             self.baked += 1;
             let drawn = Choice {
                 hit: Some(hit),
+                wounds,
                 damage: Some(damage),
                 draws: self.draws,
                 thrown: self.thrown,
@@ -397,7 +404,8 @@ impl Choosing {
             }
 
             self.weighted = Some(Arc::clone(&weighted));
-            let mut damage = HitMapper::map_explicit(&weighted, &self.structure, &self.bands);
+            let wounds = MustSink::with_first(&self.last_wounds, &weighted);
+            let mut damage = MustSink::mapped(&weighted, &wounds, &self.structure, &self.bands);
             Arc::make_mut(&mut damage).wave_height = self.wave_height;
             let spare = self.scenario.spare_deck;
             let failing = self.scenario.quick_failing;
@@ -418,6 +426,7 @@ impl Choosing {
                 self.source = Source::Sure;
                 let tried = Choice {
                     hit: Some(weighted),
+                    wounds,
                     damage: Some(damage),
                     draws: self.draws,
                     thrown: self.thrown,
@@ -552,6 +561,10 @@ impl Bake {
         self.bake.as_ref().is_some_and(|bake| bake.is_done())
     }
 
+    pub fn gone_at(&self) -> f64 {
+        self.bake.as_ref().expect("a bake run").gone_at()
+    }
+
     pub fn steps(&self) -> i32 {
         self.bake.as_ref().map_or(0, |bake| bake.steps())
     }
@@ -674,9 +687,10 @@ impl MustSink {
 
         let mut wave_height = 0.0;
         for draw in 0..origin[Origin::Draws as usize] {
-            let hit = Arc::new(IcebergHit::draw(&bands, &mut stream));
-            choice.damage = Some(HitMapper::map(&hit, structure, &bands, &mut stream));
+            let (hit, wounds, damage) = Self::drawn(&bands, structure, &mut stream);
+            choice.damage = Some(damage);
             choice.hit = Some(hit);
+            choice.wounds = wounds;
             if draw == 0 {
                 wave_height = scenario.draw_wave_height(&mut stream);
             }
@@ -693,6 +707,7 @@ impl MustSink {
             Arc::make_mut(&mut hit).moment = drawn.moment;
             choice.damage = Some(HitMapper::map_explicit(&hit, structure, &bands));
             choice.hit = Some(hit);
+            choice.wounds.clear();
         } else if choice.rung > 0 {
             let mut weighted = drawn;
             for rung in 1..choice.rung + 1 {
@@ -706,7 +721,8 @@ impl MustSink {
                 hit.left_open = damage.left_open.clone();
             }
 
-            choice.damage = Some(HitMapper::map_explicit(&weighted, structure, &bands));
+            choice.wounds = Self::with_first(&choice.wounds, &weighted);
+            choice.damage = Some(Self::mapped(&weighted, &choice.wounds, structure, &bands));
             choice.hit = Some(weighted);
         }
 
@@ -749,7 +765,52 @@ impl MustSink {
             numbers.push(damage.wave_height.to_bits() as i64);
         }
 
+        for wound in choice.wounds.iter().skip(1) {
+            numbers.push(wound.start_x.to_bits() as i64);
+            numbers.push(wound.width.to_bits() as i64);
+        }
+
         numbers
+    }
+
+    /// The hit, every wound with it first (none for a lone hit from the bands), their damage.
+    pub fn drawn(
+        bands: &Arc<HitBands>,
+        structure: &Arc<ShipStructure>,
+        sink_stream: &mut SimRng,
+    ) -> (Arc<IcebergHit>, Vec<Arc<IcebergHit>>, Arc<HitDamage>) {
+        if bands.causes.is_empty() {
+            let hit = Arc::new(IcebergHit::draw(bands, sink_stream));
+            let damage = HitMapper::map(&hit, structure, bands, sink_stream);
+            return (hit, Vec::new(), damage);
+        }
+
+        let wounds = IcebergHit::draw_wounds(bands, sink_stream);
+        let damage = HitMapper::map_wounds(&wounds, structure, bands, Some(sink_stream));
+        (Arc::clone(&wounds[0]), wounds, damage)
+    }
+
+    fn with_first(wounds: &[Arc<IcebergHit>], first: &Arc<IcebergHit>) -> Vec<Arc<IcebergHit>> {
+        let mut weighted = wounds.to_vec();
+        if let Some(head) = weighted.first_mut() {
+            *head = Arc::clone(first);
+        }
+
+        weighted
+    }
+
+    /// Without draws.
+    fn mapped(
+        hit: &Arc<IcebergHit>,
+        wounds: &[Arc<IcebergHit>],
+        structure: &Arc<ShipStructure>,
+        bands: &Arc<HitBands>,
+    ) -> Arc<HitDamage> {
+        if wounds.is_empty() {
+            return HitMapper::map_explicit(hit, structure, bands);
+        }
+
+        HitMapper::map_wounds(wounds, structure, bands, None)
     }
 
     /// The quick check: the gash's cells flooded, then each they overflow into, without a bake.

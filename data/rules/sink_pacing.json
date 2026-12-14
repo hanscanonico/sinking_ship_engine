@@ -8,5 +8,7 @@
   "middle_share": 0.5,
   "plunge_least": 20.0,
   "slowest": 0.15,
-  "fastest": 6.0
+  "fastest": 6.0,
+  "length_least": 0.5,
+  "length_most": 1.5
 }

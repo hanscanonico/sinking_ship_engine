@@ -124,7 +124,7 @@ impl Words<'_> {
         };
         let share = MatchTranscript::share_played(schedule, tick).clamp(0.0, 1.0) * 100.0;
         let share = SimText::fixed(share, 0);
-        f!(
+        let end = f!(
             self.lang,
             "%s · %s · %.0f%% of her sinking played",
             self.lang.titled(&ship_name.to_lowercase()),
@@ -133,7 +133,22 @@ impl Words<'_> {
                     &timeline
                 ))),
             share
-        )
+        );
+        match MatchTranscript::wounds_told(schedule) {
+            Some((told, holed)) => format!("{} {end}", self.wounds(&told, holed)),
+            None => end,
+        }
+    }
+
+    /// "Struck head-on, her bow crushed; her seams sprang: 3 compartments open." (ADR 0146)
+    pub fn wounds(&self, told: &[String], holed: usize) -> String {
+        let causes: Vec<String> = told.iter().map(|cause| self.lang.t(cause)).collect();
+        let causes = crate::language::capital(&causes.join("; "));
+        if holed == 1 {
+            f!(self.lang, "%s: 1 compartment open.", causes)
+        } else {
+            f!(self.lang, "%s: %d compartments open.", causes, holed)
+        }
     }
 }
 

@@ -4,14 +4,29 @@ use std::path::{Path, PathBuf};
 
 use crate::common;
 
-const REWORKED: [&str; 7] = [
+/// The scenarios draw their wounds from causes (ADR 0146); the pacing follows her sinking.
+const REWORKED: [&str; 21] = [
     "bonuses/steady.json",
     "bonuses/undertow.json",
+    "rules/sink_pacing.json",
     "ships/barque.json",
     "ships/freighter.json",
     "ships/steamer.json",
     "ships/titanic.json",
     "ships/trawler.json",
+    "sinking/barque_coast.json",
+    "sinking/barque_open_sea.json",
+    "sinking/ferry_coast.json",
+    "sinking/ferry_open_sea.json",
+    "sinking/freighter_coast.json",
+    "sinking/freighter_open_sea.json",
+    "sinking/steamer_coast.json",
+    "sinking/steamer_open_sea.json",
+    "sinking/titanic_open_sea.json",
+    "sinking/trawler_coast.json",
+    "sinking/trawler_open_sea.json",
+    "sinking/tug_coast.json",
+    "sinking/tug_open_sea.json",
 ];
 
 /// Kept in the reference for its goldens (ADR 0122).

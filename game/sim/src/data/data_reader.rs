@@ -83,6 +83,11 @@ impl<'a> DataReader<'a> {
         }
     }
 
+    /// For a field newer data has and the reference's frozen data lacks.
+    pub fn has(&self, name: &str) -> bool {
+        self.value.field(name).is_some()
+    }
+
     /// For a field a later loader reads.
     pub fn skip(&mut self, name: &str) -> Result<(), DataError> {
         self.raw(name).map(|_| ())

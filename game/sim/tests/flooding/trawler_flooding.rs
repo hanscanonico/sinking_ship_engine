@@ -27,7 +27,9 @@ fn trawler() -> &'static Trawler {
     TRAWLER.get_or_init(|| Trawler {
         structure: Arc::new(flooding::structure("trawler")),
         sea: Arc::new(flooding::sea()),
-        scenario: Arc::new(crate::common::sinking::scenario("trawler_open_sea")),
+        scenario: Arc::new(crate::common::sinking::reference_scenario(
+            "trawler_open_sea",
+        )),
     })
 }
 

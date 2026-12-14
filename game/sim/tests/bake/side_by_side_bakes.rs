@@ -207,8 +207,9 @@ fn side_by_side_chooses_what_one_after_another_does(ship: &str, seed: &str, bake
 }
 
 #[test]
-fn side_by_side_chooses_what_one_after_another_does_titanic_1701() {
-    side_by_side_chooses_what_one_after_another_does("titanic", "1701", 5);
+fn side_by_side_chooses_what_one_after_another_does_titanic_7() {
+    // Five of her wounds' draws baked before one sinks her (ADR 0146).
+    side_by_side_chooses_what_one_after_another_does("titanic", "7", 5);
 }
 
 #[test]

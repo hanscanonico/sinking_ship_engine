@@ -24,6 +24,8 @@ pub struct SinkScenario {
     pub sea_depth: f64,
     /// Metres, drawn once a match (MustSink) for what her wells ship; zero: still, draws nothing.
     pub wave_height: Vec2,
+    /// Of any waves at all, drawn first; 1 draws no chance (ADR 0146).
+    pub swell_chance: f64,
     /// Times quicker than the paced clock (MatchConfig.quickened), its limits too.
     pub clock: f64,
     /// None: the shared rules/sink_pacing.json.
@@ -32,6 +34,10 @@ pub struct SinkScenario {
     pub bake_cap: f64,
     /// Physics seconds past which must-sink draws again, keeping the paced clock in bounds; 0: cap.
     pub sinks_within: f64,
+    /// Physics seconds: a drawn hit gone sooner is drawn again, as one too slow is; 0: none.
+    pub sinks_after: f64,
+    /// Physics seconds her sinkings take, played in the pacing's length (ADR 0146); 0: all alike.
+    pub sinks_typically: f64,
     /// `quick_failing` is under 1: the quick check misses the heads the bake passes through.
     pub quick_redraws: i32,
     pub bakes: i32,
@@ -51,10 +57,13 @@ impl Default for SinkScenario {
             explicit_hit: Default::default(),
             sea_depth: 0.0,
             wave_height: Default::default(),
+            swell_chance: 1.0,
             clock: 1.0,
             pacing: Default::default(),
             bake_cap: 0.0,
             sinks_within: 0.0,
+            sinks_after: 0.0,
+            sinks_typically: 0.0,
             quick_redraws: 0,
             bakes: 0,
             rungs: 0,
@@ -86,6 +95,10 @@ impl SinkScenario {
     /// A still sea draws nothing from the stream.
     pub fn draw_wave_height(&self, sink_stream: &mut SimRng) -> f64 {
         if !self.has_waves() {
+            return 0.0;
+        }
+
+        if self.swell_chance < 1.0 && sink_stream.randf() >= self.swell_chance {
             return 0.0;
         }
 
@@ -140,6 +153,22 @@ impl SinkScenario {
 
         if let Some(pacing) = &self.pacing {
             found.extend(pacing.problems());
+        }
+
+        if self.swell_chance < 0.0 || self.swell_chance > 1.0 {
+            found.push("sinking: the chance of a swell must be within 0…1".to_string());
+        }
+
+        if self.sinks_after < 0.0
+            || (self.sinks_within > 0.0 && self.sinks_after >= self.sinks_within)
+        {
+            found.push(
+                "sinking: she must sink after a time under the one she sinks within".to_string(),
+            );
+        }
+
+        if self.sinks_typically < 0.0 {
+            found.push("sinking: her typical sinking must not be negative".to_string());
         }
 
         if self.sinks_within < 0.0 {

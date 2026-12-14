@@ -1,4 +1,5 @@
 use crate::sinking::ship_opening::ShipOpening;
+use crate::sinking::ship_wall::{ShipWall, WallAxis};
 use crate::vec3::Vec3;
 
 /// What the iceberg hit does to her before any water moves (HitMapper). Never in a snapshot.
@@ -25,6 +26,23 @@ pub struct HitDamage {
 }
 
 impl HitDamage {
+    /// Watertight compartments holed: the spans between her walls across holding a hole's centre.
+    pub fn compartments(&self, walls: &[ShipWall]) -> usize {
+        let mut holed: Vec<usize> = self
+            .openings
+            .iter()
+            .map(|opening| {
+                walls
+                    .iter()
+                    .filter(|wall| wall.axis == WallAxis::Across && wall.at < opening.centre.x)
+                    .count()
+            })
+            .collect();
+        holed.sort_unstable();
+        holed.dedup();
+        holed.len()
+    }
+
     /// m².
     pub fn area(&self) -> f64 {
         let mut total = 0.0;

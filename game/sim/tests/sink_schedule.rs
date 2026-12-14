@@ -75,7 +75,7 @@ fn deck_ends() -> [Vec3; 2] {
 fn match_schedule(layout: &Arc<ShipLayout>) -> SinkSchedule {
     data::match_schedule(
         layout,
-        Some(data::scenario("steamer_open_sea")),
+        Some(data::reference_scenario("steamer_open_sea")),
         SEED,
         Some(data::match_hit(SEED)),
     )
@@ -307,7 +307,7 @@ fn highest_surface_migrates() {
 
 fn struck(from: f64, moment: f64) -> SinkSchedule {
     let layout = data::layout("steamer");
-    let mut scenario = data::scenario("steamer_open_sea");
+    let mut scenario = data::reference_scenario("steamer_open_sea");
     let mut hit = data::explicit_hit(1, from, 19.0, 1.0, 0.1, 1.5);
     hit.moment = moment;
     scenario.explicit_hit = Some(Arc::new(hit));
@@ -455,7 +455,7 @@ fn the_clock_plays_the_same_sinking_sooner() {
     // MatchConfig.quickened: the whole paced clock doubled, its limits too (Q20).
     let layout = data::layout("steamer");
     let structure = Arc::clone(layout.structure.as_ref().expect("her structure"));
-    let mut scenario = data::scenario("steamer_open_sea");
+    let mut scenario = data::reference_scenario("steamer_open_sea");
     scenario.explicit_hit = Some(Arc::new(data::hit(FAST_HIT)));
     let scenario = Arc::new(scenario);
     let sea = Arc::new(data::sea());
@@ -506,7 +506,7 @@ fn the_clock_plays_the_same_sinking_sooner() {
 
 fn paced(pacing: Option<SinkPacing>, hit: &str) -> SinkSchedule {
     let layout = data::layout("steamer");
-    let mut scenario = data::scenario("steamer_open_sea");
+    let mut scenario = data::reference_scenario("steamer_open_sea");
     scenario.explicit_hit = Some(Arc::new(data::hit(hit)));
     scenario.pacing = pacing.map(Arc::new);
     SinkSchedule::new(

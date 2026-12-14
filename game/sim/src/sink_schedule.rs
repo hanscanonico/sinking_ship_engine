@@ -345,7 +345,7 @@ impl SinkSchedule {
             Some(own) => Arc::clone(own),
             None => scenario.paced(needed(data_root.as_deref())),
         };
-        schedule.paced = pacing.clock_of(&timeline.sunk);
+        schedule.paced = pacing.clock_with(&timeline.sunk, scenario.sinks_typically);
         schedule.cut(&structure, &timeline, &cells);
         for opening in &structure.openings {
             if opening.shuts_at_hit && !damage.jammed.contains(&opening.name) {

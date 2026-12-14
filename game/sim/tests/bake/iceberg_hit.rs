@@ -35,7 +35,7 @@ fn steamer() -> Steamer {
     Steamer {
         structure: Arc::new(flooding::structure("steamer")),
         layout: data::layout("steamer"),
-        sinking: data::scenario(SCENARIO),
+        sinking: data::reference_scenario(SCENARIO),
     }
 }
 
@@ -230,7 +230,7 @@ fn hit_is_pure_in_ship_scenario_and_seed() {
             Some(data::root()),
         ),
         SinkSchedule::new(
-            Arc::new(data::scenario("steamer_open_sea")),
+            Arc::new(data::reference_scenario("steamer_open_sea")),
             layout.freeboard,
             Some(SeedStreams::derive(SEED, "sink")),
             None,

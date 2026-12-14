@@ -108,7 +108,7 @@ fn a_played_match_is_shown_fed_and_resulted() {
     assert_eq!(results.rows.len(), 8);
     assert_eq!(results.rows.iter().filter(|row| row.local).count(), 1);
     assert_eq!(results.rows[0].cells[0], "1st");
-    assert!(results.fate.starts_with("Steamer · "), "{}", results.fate);
+    assert!(results.fate.contains("Steamer · "), "{}", results.fate);
     let (title, headings, rows) = results.session.expect("two matches make a session");
     assert_eq!(title, "Session · match 2");
     assert_eq!(headings, ["Rank", "Seat", "Points"]);
