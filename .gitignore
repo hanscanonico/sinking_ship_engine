@@ -9,6 +9,7 @@ playtest-out/
 trailers-out/
 soak-out/
 looks-out/
+flicker-out/
 check-out/
 
 # The deploy's secrets (deploy/.env.example lists them).
