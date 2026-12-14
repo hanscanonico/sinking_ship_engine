@@ -606,6 +606,15 @@ impl Crowd {
         back
     }
 
+    /// Too low over it to stand, as the sim finds it (`BrawlRules::height_at`) when it slows a crawler.
+    fn crawling(&self, stand: &Stand, walls: Option<&Walls>) -> bool {
+        stand.held
+            && walls.is_some_and(|walls| {
+                let feet = drawing::axes::to_sim(stand.feet);
+                self.rules.height_at(walls.surfaces, feet) < self.rules.body_height
+            })
+    }
+
     /// Seats not given are not drawn; a `pool` poses side by side, to the same result (ADR 0044).
     pub fn pose_on(
         &mut self,
@@ -647,12 +656,13 @@ impl Crowd {
         for (k, stand) in stands.iter().enumerate() {
             let seat = stand.seat;
             let around = self.around(stand);
+            let crawling = self.crawling(stand, walls);
             let frame = self.seats.show(
                 seat,
                 Footing {
                     feet: stand.feet,
                     stands: stand.stands,
-                    crawling: false,
+                    crawling,
                     sea: stand.sea,
                 },
                 &stand.entry,
@@ -1814,6 +1824,39 @@ pub(crate) mod tests {
         // Her surfaces not made yet: left where it stands.
         stands[0].held = true;
         assert_eq!(crowd.back(&stands[0], figure, None, 0.1), Vec3::ZERO);
+    }
+
+    /// The steamer's double bottom, as `sim/tests/eye_headroom.rs` crawls it.
+    #[test]
+    fn a_figure_crawls_where_the_sim_has_its_body_crawl() {
+        let args = sim::match_args::MatchArgs::parse(&[
+            "--ship=steamer".to_owned(),
+            "--seed=1".to_owned(),
+            "--seats=8".to_owned(),
+            format!("--data={}", bots::data_root()),
+        ]);
+        let config = sim::match_args::RunMatch::chosen_config(&args, &mut Vec::new())
+            .expect("a match on the steamer");
+        let sim = sim::match_sim::MatchSim::create(&config);
+        let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
+        let walls = Walls {
+            surfaces: &surfaces,
+            pose: &pose,
+        };
+        let crowd = Crowd::new(vec![small_figure()], 1, (*config.rules).clone());
+        let mut stand = row(1, 0).remove(0);
+        stand.feet = Vec3::new(1.37, -5.31, -2.63);
+        stand.held = true;
+        assert!(crowd.crawling(&stand, Some(&walls)));
+        assert!(!crowd.crawling(&stand, None), "her surfaces not made yet");
+        stand.held = false;
+        assert!(!crowd.crawling(&stand, Some(&walls)), "off her decks");
+
+        let above = sim::Vec3::new(1.37, 100.0, -2.63);
+        let top = surfaces.height_at(surfaces.landing(above, Surfaces::NONE), above);
+        stand.feet = Vec3::new(1.37, top as f32, -2.63);
+        stand.held = true;
+        assert!(!crowd.crawling(&stand, Some(&walls)), "on her open deck");
     }
 
     #[test]
