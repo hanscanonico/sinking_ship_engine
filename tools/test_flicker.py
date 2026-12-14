@@ -134,17 +134,22 @@ class Episodes(unittest.TestCase):
         self.assertEqual(eps[1].kind(), "one frame, brighter")
 
     def test_against_an_earlier_report(self):
-        ep = lambda a, b: flicker.Episode(a, b, 1, 1.0, a, (0, 0, 1, 1), 1, 0, 1)  # noqa: E731
-        old = [{"start": 10.0, "end": 10.5, "peak": 4.0}, {"start": 30.0, "end": 30.1, "peak": 1.0}]
-        gone, still, new = flicker.compare([ep(10.2, 10.3), ep(50.0, 50.0)], old)
-        self.assertEqual([o["start"] for o in gone], [30.0])
-        self.assertEqual([e.start for _, e in still], [10.2])
-        self.assertEqual([e.start for e in new], [50.0])
+        def ep(blinks, eye=False, patch=True):
+            t = blinks[0][0]
+            return flicker.Episode(
+                t, t, 1, 1.0, t, (0, 0, 1, 1), 1, 0, 1, eye, patch, blinks=blinks
+            )
 
-    def test_the_eyes_episode_is_not_the_lights(self):
-        eye = flicker.Episode(10.2, 10.3, 1, 1.0, 10.2, (0, 0, 1, 1), 1, 0, 1, eye=True)
-        gone, still, new = flicker.compare([eye], [{"start": 10.0, "end": 10.5, "peak": 4.0}])
-        self.assertEqual((len(gone), len(still), len(new)), (1, 0, 1))
+        old = [
+            {"start": 10.0, "end": 10.6, "patch": True, "blinks": [[10.0, 1], [10.6, 1]]},
+            {"start": 30.0, "end": 30.0, "patch": False, "blinks": [[30.0, 1]]},
+        ]
+        now = [ep([[10.1, 1]]), ep([[50.0, 1]]), ep([[30.2, 1]], eye=True)]
+        got = flicker.compare(now, old)
+        self.assertEqual(got["patch"], (1.0, 1.0, ["00:10.5-00:11.0"], ["00:50.0-00:50.5"]))
+        self.assertEqual(got["edges"], (0.5, 0.0, ["00:30.0-00:30.5"], []))
+        self.assertEqual(got["eye"], (0.0, 0.5, [], ["00:30.0-00:30.5"]))
+        self.assertIn("patches: 1.0 s blinking -> 1.0 s", flicker.compared(got)[0])
 
     def test_a_facing_turning_one_way_and_back_zigzags(self):
         faces = [160.0, 168.0, 173.0, -175.0, 160.0, -175.0]

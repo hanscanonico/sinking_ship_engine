@@ -6,7 +6,7 @@ with when, where on screen, how big, a close-up and the line that opens the repl
     python tools/flicker.py                          # the newest replay, seat 0, the whole match
     python tools/flicker.py FILE.replay --seat 2 --from 0:30 --to 1:30
     python tools/flicker.py --buffers                # and each blink filmed again under `view grid`
-    python tools/flicker.py --against flicker-out/before.json   # blinks gone, still there, new
+    python tools/flicker.py --against flicker-out/before.json   # blinking before and now, gone, new
     python tools/flicker.py --frames DIR --start 0:14            # frames already recorded (CPU)
 
 A blink is a block of the frame that leaves where the frames on either side agree (`--calm`)
@@ -39,8 +39,10 @@ cause: bounce and the scene together, the bounce; the scene with only what is ma
 shows. Depth or normals blinking means what she shows moved, not the light. If the scene tile shows nothing, the blink
 did not come back there.
 
---against OLD.json holds this run's episodes to an earlier report's, by time: gone, still
-there, new. Copy report.json aside before a fix, run again after it.
+--against OLD.json holds this run to an earlier report: for each kind, the seconds of match
+blinking (counted in half-second stretches, as long episodes split and join from run to run)
+before and now, and the stretches gone and new. Copy report.json aside before a fix, run
+again after it.
 
 The match is filmed in chunks of `--chunk` s (one game run each, opened `--at` the chunk's
 start, the frames deleted once read unless --keep), so memory and disk stay small and a run
@@ -603,27 +605,60 @@ def buffers_of(args, s, replay, ep, out):
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def compare(eps, old, slack=0.5):
-    """(gone, still, new) against an earlier report's episodes: one of the same kind (the light
-    or the eye) overlapping it in time, give or take `slack` s, the nearest first."""
-    taken, still, new = set(), [], []
+KINDS = ("patch", "edges", "eye")
+BIN = 0.5  # s: blinking time is counted in bins this long
+
+
+def kind_of(ep):
+    """An episode, or a report's record of one: "patch", "edges" or "eye"."""
+    get = ep.get if isinstance(ep, dict) else lambda k, d=None: getattr(ep, k, d)
+    return "eye" if get("eye", False) else "patch" if get("patch", True) else "edges"
+
+
+def bins_of(eps, kind):
+    """The BIN-long stretches of match holding a blink of that kind."""
+    out = set()
     for ep in eps:
-        near = [
-            (abs(o["start"] - ep.start), i)
-            for i, o in enumerate(old)
-            if i not in taken
-            and o.get("eye", False) == ep.eye
-            and o["start"] - slack <= ep.end
-            and ep.start <= o["end"] + slack
-        ]
-        if not near:
-            new.append(ep)
-        else:
-            i = min(near)[1]
-            taken.add(i)
-            still.append((old[i], ep))
-    gone = [o for i, o in enumerate(old) if i not in taken]
-    return gone, still, new
+        if kind_of(ep) != kind:
+            continue
+        blinks = ep["blinks"] if isinstance(ep, dict) else ep.blinks
+        for t, _run in blinks or [[ep["start"] if isinstance(ep, dict) else ep.start, 1]]:
+            out.add(int(t // BIN))
+    return out
+
+
+def stretches(bins):
+    """Bins as "MM:SS.s-MM:SS.s" stretches, neighbours joined."""
+    out, run = [], []
+    for b in sorted(bins):
+        if run and b != run[-1] + 1:
+            out.append(run)
+            run = []
+        run.append(b)
+    if run:
+        out.append(run)
+    return [f"{shown(r[0] * BIN)}-{shown((r[-1] + 1) * BIN)}" for r in out]
+
+
+def compare(eps, old):
+    """Each kind's blinking against an earlier report's, by BIN-long stretches of match (whole
+    episodes split and join from run to run): {kind: (seconds before, seconds now, gone, new)}."""
+    out = {}
+    for kind in KINDS:
+        was, now = bins_of(old, kind), bins_of(eps, kind)
+        out[kind] = (len(was) * BIN, len(now) * BIN, stretches(was - now), stretches(now - was))
+    return out
+
+
+def compared(against):
+    """One line a kind."""
+    words = {"patch": "patches", "edges": "edges shimmering", "eye": "the eye"}
+    return [
+        f"{words[k]}: {was:.1f} s blinking -> {now:.1f} s"
+        + (f"; gone at {', '.join(gone)}" if gone else "")
+        + (f"; new at {', '.join(new)}" if new else "")
+        for k, (was, now, gone, new) in against.items()
+    ]
 
 
 def repro(replay, seat, t, grid=False):
@@ -662,12 +697,8 @@ def report(eps, args, replay, out, against):
             if replay:
                 lines.append(f"   `{repro(replay, args.seat, ep.start, grid=True)}`")
     if against is not None:
-        gone, still, new = against
         lines += ["", "## Against the earlier report", ""]
-        lines.append(f"{len(gone)} gone, {len(still)} still there, {len(new)} new")
-        lines += [f"- gone: {shown(o['start'])} ({o['peak']}%)" for o in gone]
-        lines += [f"- still: {shown(e.start)} ({o['peak']}% -> {e.peak}%)" for o, e in still]
-        lines += [f"- new: {shown(e.start)} ({e.peak}%)" for e in new]
+        lines += [f"- {line}" for line in compared(against)]
     with open(os.path.join(out, "report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as f:
@@ -709,7 +740,7 @@ def main():
         "--buffers", action="store_true", help="each episode filmed again under `view grid`"
     )
     parser.add_argument("--buffers-max", type=int, default=8)
-    parser.add_argument("--against", help="an earlier report.json: gone, still there, new")
+    parser.add_argument("--against", help="an earlier report.json: each kind's blinking, gone, new")
     parser.add_argument("--keep", action="store_true", help="keep the frames filmed")
     parser.add_argument("--out", default=os.path.join(ROOT, "flicker-out"))
     parser.add_argument("--exe", default=EXE)
@@ -766,8 +797,9 @@ def main():
     for i, ep in enumerate(eps, 1):
         print(f"{i:3d} {shown(ep.start)}  {ep.kind():38} peak {ep.peak:5.2f}%  {ep.close}")
     if against is not None:
-        gone, still, new = against
-        print(f"against {args.against}: {len(gone)} gone, {len(still)} still there, {len(new)} new")
+        print(f"against {args.against}:")
+        for line in compared(against):
+            print(f"  {line}")
     print(f"report: {where(os.path.join(out, 'report.md'))}")
     if not eps:
         print("flicker: NONE")
