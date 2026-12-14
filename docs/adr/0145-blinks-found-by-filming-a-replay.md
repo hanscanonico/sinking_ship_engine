@@ -38,8 +38,10 @@ show it worked.
    episode's own blink frames, timed by that run's log, since an eye zigzag nearby blinks
    every tile. It lists the buffers that blink there over the least share and over three
    times their usual. Depth or normals among them means what she shows moved, not the light.
-5. **`--against OLD.json`** matches this run's episodes to an earlier report's by time: gone,
-   still there, new. This is the before and after of a fix.
+5. **`--against OLD.json`** holds this run to an earlier report, kind by kind: the seconds of
+   match blinking (counted in half-second stretches) before and now, and the stretches gone
+   and new. Whole episodes are not paired, because a long one splits or joins from run to run
+   when a single frame falls under the least share. This is the before and after of a fix.
 6. `--frames DIR` reads frames already filmed, with no game. `--exe` films with another build,
    run from the checkout it was built in, for a replay made on older data.
 
