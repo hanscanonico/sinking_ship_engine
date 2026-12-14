@@ -4,7 +4,7 @@ around it, and every place that jumps away for one to three frames and comes bac
 with when, where on screen, how big, a close-up and the line that opens the replay there.
 
     python tools/flicker.py                          # the newest replay, seat 0, the whole match
-    python tools/flicker.py FILE.replay --seat 2 --from 0:30 --to 1:30
+    python tools/flicker.py FILE.replay --seat 2 --from 0:30 --to 1:30 --time night
     python tools/flicker.py --buffers                # and each blink filmed again under `view grid`
     python tools/flicker.py --against flicker-out/before.json   # blinking before and now, gone, new
     python tools/flicker.py --frames DIR --start 0:14            # frames already recorded (CPU)
@@ -456,7 +456,7 @@ def checkout_of(exe):
     return ROOT
 
 
-def film(exe, replay, seat, start, length, folder, log, view=None, size=None):
+def film(exe, replay, seat, start, length, folder, log, view=None, size=None, when=None):
     """One game run: the replay from `start` for `length` s, its frames into folder/c. Returns
     (frame paths, None) or ([], why)."""
     script = ["every 0.02"]
@@ -468,6 +468,8 @@ def film(exe, replay, seat, start, length, folder, log, view=None, size=None):
     cmd += ["--drive", "; ".join(script)]
     if start > 0:
         cmd += ["--at", f"{int(start // 60):02d}:{start % 60:05.2f}"]
+    if when:
+        cmd += [f"--time={when}"]
     if size:
         cmd += ["--size", f"{size[0]}x{size[1]}"]
     began = time.time()
@@ -530,7 +532,14 @@ def scan(args, s, replay, out):
         began = time.time()
         lead = LEAD if at > 0 else 0.0
         paths, why = film(
-            args.exe, replay, args.seat, at - lead, length + lead + 0.3, frames_dir, log
+            args.exe,
+            replay,
+            args.seat,
+            at - lead,
+            length + lead + 0.3,
+            frames_dir,
+            log,
+            when=args.time,
         )
         if why:
             print(why)
@@ -566,7 +575,16 @@ def buffers_of(args, s, replay, ep, out):
     shutil.rmtree(folder, ignore_errors=True)
     start = max(0.0, ep.start - 1.0)
     paths, why = film(
-        args.exe, replay, args.seat, start, ep.end - start + 0.6, folder, log, "grid", GRID_SIZE
+        args.exe,
+        replay,
+        args.seat,
+        start,
+        ep.end - start + 0.6,
+        folder,
+        log,
+        "grid",
+        GRID_SIZE,
+        args.time,
     )
     if why:
         ep.regrid = why.splitlines()[0]
@@ -726,6 +744,11 @@ def main():
     parser.add_argument("--seat", type=int, default=0)
     parser.add_argument("--from", dest="start", type=clock, default=0.0, metavar="MM:SS")
     parser.add_argument("--to", type=clock, metavar="MM:SS", help="default: the replay's end")
+    parser.add_argument(
+        "--time",
+        choices=["afternoon", "dusk", "night"],
+        help="the time of day she is seen at (default: a fresh playtest's)",
+    )
     parser.add_argument("--chunk", type=float, default=30.0, help="s filmed per game run")
     parser.add_argument("--frames", help="read the frames in this folder instead (no game)")
     parser.add_argument(

@@ -139,7 +139,7 @@ copy with `--against`. A replay made on older data needs `--exe` from a worktree
 commit.
 
 ```sh
-python tools/flicker.py [FILE.replay] [--seat 0 --from 0:30 --to 1:30]   # the newest replay by default
+python tools/flicker.py [FILE.replay] [--seat 0 --from 0:30 --to 1:30 --time night]   # the newest replay by default
 python tools/flicker.py --buffers          # each light blink filmed again under `view grid`: the buffers blinking at its frames
 python tools/flicker.py --against before.json   # each kind's seconds blinking before and now, gone, new
 python tools/flicker.py --frames DIR --start 0:14   # frames already filmed (CPU)
