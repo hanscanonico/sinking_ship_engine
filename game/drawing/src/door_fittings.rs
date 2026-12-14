@@ -155,11 +155,13 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
                 continue;
             }
 
-            // A gap open to the deckhead is a passage.
+            // A gap open to the deckhead is a passage; a wall in line on a deck above is no head.
+            let jambs_top = first.top.max(second.top);
             let mut head = f64::INFINITY;
             for &(_, over) in &fellows {
                 if same_line(first, over, along_x)
                     && over.bottom >= doorway.sill + LOWEST
+                    && over.bottom <= jambs_top + NEAR
                     && start(over, along_x) < to - NEAR
                     && end(over, along_x) > from + NEAR
                 {
@@ -814,6 +816,42 @@ mod tests {
 
     fn off_wall(point: GVec3) -> f64 {
         point.z as f64 + WOOD_PIN_OUT as f64
+    }
+
+    /// A wall along x at z 0, `long` metres from x `from`, standing from `bottom` to `top`.
+    fn wall(from: f64, long: f64, bottom: f64, top: f64) -> ShipBlocker {
+        ShipBlocker {
+            shape: BlockerShape::Box,
+            area: Rect2::from_xywh(from, 0.0, long, 0.06),
+            bottom,
+            top,
+            ..ShipBlocker::default()
+        }
+    }
+
+    /// Two walls 2.75 m high either side of a 1.1 m gap, on a deck from z -3 to 3.
+    fn gap_with(over: Vec<ShipBlocker>) -> ShipLayout {
+        let mut layout = ShipLayout::default();
+        layout.platforms.push(sim::ship_platform::ShipPlatform {
+            area: Rect2::from_xywh(-1.0, -3.0, 6.0, 6.0),
+            ..Default::default()
+        });
+        layout.blockers = vec![wall(0.0, 2.0, 0.0, 2.75), wall(3.1, 2.0, 0.0, 2.75)];
+        layout.blockers.extend(over);
+        layout
+    }
+
+    #[test]
+    fn a_head_over_the_gap_makes_it_a_doorway_and_a_wall_a_deck_above_does_not() {
+        let lintel = wall(2.0, 1.1, 2.1, 2.75);
+        let found = doorways(&gap_with(vec![lintel]));
+        assert_eq!(found.len(), 1, "a doorway under its lintel");
+        assert!((found[0].head - 2.1).abs() < 1e-9);
+        let above = wall(0.0, 5.1, 5.5, 8.25);
+        assert!(
+            doorways(&gap_with(vec![above])).is_empty(),
+            "a gap open to its deckhead is a passage, whatever stands in line over the deck"
+        );
     }
 
     #[test]

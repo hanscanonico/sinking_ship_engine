@@ -12,9 +12,9 @@ deck lights 32 b8bb3fbf1cf29c2a
 furniture Apparatus 2 Armchair 245 BakeOven 4 Bathtub 55 Bench 26 Berth 1153 CardTable 15 Counter 3 LinenShelves 16 MessTable 69 Range 7 Settee 101 Table 78 WashBasin 161 WaterCloset 153 WritingDesk 61 7628b6b5d029b98d
 fittings BoatFittings placements 60 quads 0 signs 0 panes 0 418562e2c06a6043
 fittings CabinFittings placements 4235 quads 0 signs 0 panes 0 3cd5261b45a201e1
-fittings CorridorFittings placements 6478 quads 0 signs 0 panes 0 dd8a1f21d951e845
+fittings CorridorFittings placements 6499 quads 0 signs 0 panes 0 e90d7b109ae699c2
 fittings DeckFittings placements 202 quads 0 signs 0 panes 0 3b6f27b6e53a8341
-fittings DoorFittings placements 33919 quads 0 signs 0 panes 0 8be5d1539aedc217
+fittings DoorFittings placements 33408 quads 0 signs 0 panes 0 05b8acfd7619c9c8
 fittings FurnitureFittings placements 2554 quads 0 signs 0 panes 0 575835a35fafcc5c
 fittings GearFittings placements 77 quads 0 signs 0 panes 0 f7cb141badde3ac8
 fittings HoldDressing placements 613 quads 0 signs 0 panes 0 114e71a0ef31d376
