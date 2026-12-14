@@ -5,6 +5,7 @@ use crate::fittings::{stand, stand_scaled, Coats, Fittings};
 use crate::hinge_swing::{self, Hinge};
 use crate::paint::Finish;
 use crate::plan_grid::PlanGrid;
+use crate::room_kind::RoomKind;
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -47,6 +48,21 @@ pub const LOWEST: f64 = 1.7;
 pub(crate) const TALLEST: f64 = 2.2;
 
 const NEAR: f64 = 0.011;
+
+/// Furthest a side wall's face may stand back from the jamb for a leaf to rest on it.
+const SIDE_GAP: f64 = SWING_OFF;
+
+/// Wall a leaf folded back takes past its own width.
+const FOLD_ROOM: f64 = 0.08;
+
+/// A pair's narrowest leaf.
+const NARROW_LEAF: f64 = 0.4;
+
+/// A window's middle kept this far off a leaf.
+const WINDOW_CLEAR: f64 = 0.35;
+
+/// Past where port_fittings sees a window's face as behind a leaf, its wall REACH off its middle.
+const WINDOW_WIDE: f64 = crate::port_fittings::REACH + WALL_THICK + 0.3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Kind {
@@ -179,6 +195,33 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
     found
 }
 
+/// How far a leaf stands open: folded back flat on its own wall, or square to it on a side wall.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Open {
+    #[default]
+    Back,
+    Square,
+    /// Two leaves sharing the doorway, each folded back from its own jamb.
+    Pair,
+}
+
+impl Open {
+    fn angle(self) -> f32 {
+        match self {
+            Open::Back | Open::Pair => OPEN_DEG.to_radians(),
+            Open::Square => std::f32::consts::FRAC_PI_2,
+        }
+    }
+
+    /// Between the leaf and the wall it rests on.
+    fn off_wall(self) -> f32 {
+        match self {
+            Open::Back | Open::Pair => std::f32::consts::PI - OPEN_DEG.to_radians(),
+            Open::Square => 0.0,
+        }
+    }
+}
+
 /// Laid out before any is set down, so `dress_run` can set runs down on workers side by side.
 #[derive(Clone, Debug, Default)]
 pub struct Laid {
@@ -186,6 +229,7 @@ pub struct Laid {
     /// The face (0 low, 1 high) and whether at the From jamb; -1 for no leaf.
     pub faces: Vec<i32>,
     pub at_from: Vec<bool>,
+    pub open: Vec<Open>,
     pub leaves: Vec<Rect2>,
     pub leaves_at: Vec<f64>,
 }
@@ -203,12 +247,20 @@ pub fn lay(fittings: &Fittings) -> Option<Laid> {
         doorways,
         faces: vec![-1; count],
         at_from: vec![false; count],
+        open: vec![Open::Back; count],
         ..Laid::default()
     };
     let standing = Standing::new(layout);
     for at in 0..count {
         if laid.doorways[at].kind != Kind::Watertight {
-            lay_leaf(fittings, &mut laid, at, &standing);
+            fold_back(fittings, &mut laid, at, &standing);
+        }
+    }
+
+    // Only once every leaf that folds back has its wall, so none is put off it.
+    for at in 0..count {
+        if laid.doorways[at].kind == Kind::Wood && laid.faces[at] < 0 {
+            square_or_pair(fittings, &mut laid, at, &standing);
         }
     }
     Some(laid)
@@ -308,7 +360,8 @@ pub(crate) fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end:
             }
         }
         if laid.faces[at] >= 0 {
-            set_leaf(fittings, doorway, door, laid.faces[at], laid.at_from[at]);
+            let (side, at_from) = (laid.faces[at], laid.at_from[at]);
+            set_leaves(fittings, doorway, door, side, at_from, laid.open[at]);
         }
     }
 }
@@ -461,76 +514,266 @@ pub(crate) fn wooden(
     );
 }
 
-/// A steel door opens onto the weather where it can; where none fits, no leaf.
-fn lay_leaf(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &Standing) {
-    let doorway = laid.doorways[at].clone();
-    let layout = fittings.layout();
-    let wood = doorway.kind == Kind::Wood;
-    let width = doorway.width();
-    let off = if wood { 0.1 } else { LEAF_OFF };
+/// A steel door opens onto the weather where it can; where none fits, no leaf yet.
+fn fold_back(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &Standing) {
+    let doorway = &laid.doorways[at];
     let mut sides = [0, 1];
     let probe = axes::point(doorway.point(
         (doorway.from + doorway.to) * 0.5,
         doorway.low - 0.3,
         doorway.sill + 1.0,
     ));
-    if !wood && fittings.inside(probe) {
+    if doorway.kind != Kind::Wood && fittings.inside(probe) {
         sides = [1, 0];
     }
-    for over_windows in [false, true] {
-        for side in sides {
-            let face = if side == 0 { doorway.low } else { doorway.high };
-            let away = if side == 0 { -1.0 } else { 1.0 };
-            for at_from in [true, false] {
-                if (if at_from {
-                    doorway.before
-                } else {
-                    doorway.after
-                }) < width + 0.08
-                {
-                    continue;
-                }
-                let jamb = if at_from { doorway.from } else { doorway.to };
-                let far = if at_from {
-                    jamb - width - 0.1
-                } else {
-                    jamb + width + 0.1
-                };
-                let a = doorway.point(
-                    jamb.min(far),
-                    (face + away * 0.015).min(face + away * off),
-                    0.0,
-                );
-                let b = doorway.point(
-                    jamb.max(far),
-                    (face + away * 0.015).max(face + away * off),
-                    0.0,
-                );
-                let lies = Rect2::from_xywh(a.x, a.z, b.x - a.x, b.z - a.z);
-                if !clear(
-                    layout,
-                    standing,
-                    lies,
-                    doorway.sill,
-                    &laid.leaves,
-                    &laid.leaves_at,
-                    over_windows,
-                ) {
-                    continue;
-                }
-                laid.leaves.push(lies);
-                laid.leaves_at.push(doorway.sill);
-                laid.faces[at] = side;
-                laid.at_from[at] = at_from;
-                return;
-            }
+    for windows in [Some(WINDOW_CLEAR), None] {
+        if try_open(fittings, laid, at, standing, (Open::Back, sides, windows)) {
+            return;
         }
     }
 }
 
-fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at_from: bool) {
+/// A wooden door with no wall to fold back on, into its room rather than its passage; no window.
+fn square_or_pair(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &Standing) {
+    let sides = inward_first(fittings, &laid.doorways[at]);
+    for open in [Open::Square, Open::Pair] {
+        let windows = Some(WINDOW_WIDE);
+        if try_open(fittings, laid, at, standing, (open, sides, windows)) {
+            return;
+        }
+    }
+}
+
+/// `way`: how it opens, the faces in turn, and how far off a window if not over it.
+fn try_open(
+    fittings: &Fittings,
+    laid: &mut Laid,
+    at: usize,
+    standing: &Standing,
+    way: (Open, [i32; 2], Option<f64>),
+) -> bool {
+    let (open, sides, windows) = way;
+    let doorway = laid.doorways[at].clone();
+    let layout = fittings.layout();
+    for side in sides {
+        for at_from in [true, false] {
+            let Some(lies) = lies_of(standing, &doorway, side, at_from, open) else {
+                continue;
+            };
+            let free = |leaf: &Rect2| {
+                let (taken, taken_at) = (&laid.leaves, &laid.leaves_at);
+                clear(
+                    layout,
+                    standing,
+                    *leaf,
+                    doorway.sill,
+                    taken,
+                    taken_at,
+                    windows,
+                )
+            };
+            if !lies.iter().all(free) {
+                continue;
+            }
+            laid.leaves_at.extend(lies.iter().map(|_| doorway.sill));
+            laid.leaves.extend(lies);
+            laid.faces[at] = side;
+            laid.at_from[at] = at_from;
+            laid.open[at] = open;
+            return true;
+        }
+    }
+    false
+}
+
+/// The face away from a passage first: a cabin's door opens into the cabin.
+fn inward_first(fittings: &Fittings, doorway: &Doorway) -> [i32; 2] {
+    let layout = fittings.layout();
+    let kinds = fittings.survey().kinds();
+    let passage = |across: f64| {
+        let at = doorway.point((doorway.from + doorway.to) * 0.5, across, doorway.sill);
+        let mut rooms = layout.rooms.iter();
+        rooms
+            .position(|room| {
+                (room.floor_height - doorway.sill).abs() < 0.05
+                    && room.area.has_point(Vec2::new(at.x, at.z))
+            })
+            .is_some_and(|room| {
+                matches!(
+                    kinds[room],
+                    RoomKind::Passage | RoomKind::FirstCorridor | RoomKind::Staircase
+                )
+            })
+    };
+    if passage(doorway.low - 0.3) && !passage(doorway.high + 0.3) {
+        [1, 0]
+    } else {
+        [0, 1]
+    }
+}
+
+/// Where a leaf, or a pair's two, would lie open; None where it has no wall to rest on.
+fn lies_of(
+    standing: &Standing,
+    doorway: &Doorway,
+    side: i32,
+    at_from: bool,
+    open: Open,
+) -> Option<Vec<Rect2>> {
     let wood = doorway.kind == Kind::Wood;
+    let off = if wood { 0.1 } else { LEAF_OFF };
+    let face = if side == 0 { doorway.low } else { doorway.high };
+    let away = if side == 0 { -1.0 } else { 1.0 };
+    let flat = (face + away * 0.015, face + away * off);
     let width = doorway.width();
+    match open {
+        Open::Back => Some(vec![folded_back(doorway, flat, at_from, width)?]),
+        Open::Pair if at_from => {
+            let first = split(doorway)?;
+            Some(vec![
+                folded_back(doorway, flat, true, first)?,
+                folded_back(doorway, flat, false, width - first)?,
+            ])
+        }
+        Open::Pair => None,
+        Open::Square if wood => {
+            let jamb = if at_from { doorway.from } else { doorway.to };
+            let into = if at_from { 1.0 } else { -1.0 };
+            let reach = face + away * (width + 0.1);
+            if !side_wall(standing, doorway, jamb, into, (face, reach)) {
+                return None;
+            }
+            Some(vec![span(
+                doorway,
+                (jamb + into * 0.015, jamb + into * off),
+                (flat.0, reach),
+            )])
+        }
+        // A steel leaf's pin stands aside in its frame, where a side wall would be.
+        Open::Square => None,
+    }
+}
+
+/// `across`: off the wall face, near and far; None where the wall beside is too short.
+fn folded_back(doorway: &Doorway, across: (f64, f64), at_from: bool, width: f64) -> Option<Rect2> {
+    let wall = if at_from {
+        doorway.before
+    } else {
+        doorway.after
+    };
+    if wall < width + FOLD_ROOM {
+        return None;
+    }
+    let jamb = if at_from { doorway.from } else { doorway.to };
+    let far = if at_from {
+        jamb - width - 0.1
+    } else {
+        jamb + width + 0.1
+    };
+    Some(span(doorway, (jamb, far), across))
+}
+
+/// A pair's From leaf: half the doorway, or less where the wall beside it is shorter.
+fn split(doorway: &Doorway) -> Option<f64> {
+    let width = doorway.width();
+    let least = (width - (doorway.after - FOLD_ROOM)).max(NARROW_LEAF);
+    let most = (doorway.before - FOLD_ROOM).min(width - NARROW_LEAF);
+    (least <= most).then(|| (width * 0.5).clamp(least, most))
+}
+
+/// The plan between two spans, along the doorway and across it.
+fn span(doorway: &Doorway, along: (f64, f64), across: (f64, f64)) -> Rect2 {
+    let a = doorway.point(along.0.min(along.1), across.0.min(across.1), 0.0);
+    let b = doorway.point(along.0.max(along.1), across.0.max(across.1), 0.0);
+    Rect2::from_xywh(a.x, a.z, b.x - a.x, b.z - a.z)
+}
+
+/// An upright face off the jamb's far side, along all of `across`, for a leaf to rest on.
+fn side_wall(
+    standing: &Standing,
+    doorway: &Doorway,
+    jamb: f64,
+    into: f64,
+    across: (f64, f64),
+) -> bool {
+    let (low, high) = (across.0.min(across.1), across.0.max(across.1));
+    let a = doorway.point(jamb - into * SIDE_GAP, low, 0.0);
+    let b = doorway.point(jamb, high, 0.0);
+    let near = Rect2::new(Vec2::new(a.x.min(b.x), a.z.min(b.z)), Vec2::ZERO)
+        .expand(Vec2::new(a.x.max(b.x), a.z.max(b.z)));
+    let mut spans = Vec::new();
+    for held in standing.filed.over(near) {
+        for (blocker, stands) in held {
+            if blocker.bottom > doorway.sill + NEAR
+                || blocker.top < doorway.sill + LOWEST
+                || !stands.intersects(near, true)
+            {
+                continue;
+            }
+            let (from, to, start, end) = if doorway.along_x {
+                (
+                    stands.position.x,
+                    stands.end().x,
+                    stands.position.y,
+                    stands.end().y,
+                )
+            } else {
+                (
+                    stands.position.y,
+                    stands.end().y,
+                    stands.position.x,
+                    stands.end().x,
+                )
+            };
+            let face = if into > 0.0 { to } else { from };
+            if (face - jamb) * into > NEAR || (jamb - face) * into > SIDE_GAP {
+                continue;
+            }
+            spans.push((start, end));
+        }
+    }
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut covered = low + NEAR;
+    for (start, end) in spans {
+        if start > covered {
+            break;
+        }
+        covered = covered.max(end);
+    }
+    covered >= high - NEAR
+}
+
+/// Its leaf, or a pair's two sharing the doorway as `split` gives it.
+fn set_leaves(
+    fittings: &mut Fittings,
+    doorway: &Doorway,
+    door: f32,
+    side: i32,
+    at_from: bool,
+    open: Open,
+) {
+    let width = doorway.width();
+    if open == Open::Pair {
+        let first = split(doorway).expect("a pair laid where it splits");
+        for (at_from, wide) in [(true, first), (false, width - first)] {
+            set_leaf(fittings, doorway, door, (side, at_from), wide, Open::Back);
+        }
+    } else {
+        set_leaf(fittings, doorway, door, (side, at_from), width, open);
+    }
+}
+
+/// `hung`: the face (0 low, 1 high) and whether at the From jamb.
+fn set_leaf(
+    fittings: &mut Fittings,
+    doorway: &Doorway,
+    door: f32,
+    hung: (i32, bool),
+    width: f64,
+    open: Open,
+) {
+    let (side, at_from) = hung;
+    let wood = doorway.kind == Kind::Wood;
     let face = if side == 0 { doorway.low } else { doorway.high };
     let away = if side == 0 { -1.0 } else { 1.0 };
     let jamb = if at_from { doorway.from } else { doorway.to };
@@ -543,7 +786,7 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
     } else {
         corner - along * (PIN_ASIDE * scale.x) + outward * PIN_OUT
     };
-    let swung = OPEN_DEG.to_radians();
+    let swung = open.angle();
     let across = along * swung.cos() + outward * swung.sin();
     let facing = outward * swung.cos() - along * swung.sin();
     let inside = fittings.inside(corner + outward * 0.3 + GVec3::Y);
@@ -559,7 +802,7 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
             },
             ..Coats::default()
         },
-        hinge(pin, along, outward, width, wood),
+        hinge(pin, along, outward, width, wood, open),
     );
     if !wood {
         for height in [0.38f32, 1.72] {
@@ -578,16 +821,24 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
 }
 
 /// `along`: from its jamb into the doorway; `outward`: off the wall into the leaf's room.
-pub fn hinge(pin: GVec3, along: GVec3, outward: GVec3, width: f64, wood: bool) -> Hinge {
-    let swung = OPEN_DEG.to_radians();
+pub fn hinge(
+    pin: GVec3,
+    along: GVec3,
+    outward: GVec3,
+    width: f64,
+    wood: bool,
+    open: Open,
+) -> Hinge {
+    let swung = open.angle();
     let across = along * swung.cos() + outward * swung.sin();
     let off_wall = along * swung.sin() - outward * swung.cos();
     let axis = across.cross(off_wall).normalize();
     let pin_out = if wood { WOOD_PIN_OUT } else { PIN_OUT };
-    let reach = ((SWING_OFF - pin_out as f64) / width)
+    let gap = if open == Open::Square { SIDE_GAP } else { 0.0 };
+    let reach = ((SWING_OFF - pin_out as f64 - gap) / width)
         .clamp(0.0, 1.0)
         .asin() as f32;
-    let high = (reach - (std::f32::consts::PI - swung)).max(0.0);
+    let high = (reach - open.off_wall()).max(0.0);
     Hinge::leaf(
         pin,
         axis,
@@ -598,7 +849,7 @@ pub fn hinge(pin: GVec3, along: GVec3, outward: GVec3, width: f64, wood: bool) -
     )
 }
 
-/// Floor under all of it, nothing standing in it, and no window behind unless allowed.
+/// Floor under all of it, nothing standing in it, and no window within `windows` if given.
 fn clear(
     layout: &ShipLayout,
     standing: &Standing,
@@ -606,7 +857,7 @@ fn clear(
     sill: f64,
     taken: &[Rect2],
     taken_at: &[f64],
-    over_windows: bool,
+    windows: Option<f64>,
 ) -> bool {
     let middle = lies.get_center();
     if !floored(layout, middle, sill)
@@ -632,8 +883,8 @@ fn clear(
         }
     }
     if let Some(structure) = &layout.structure {
-        if !over_windows {
-            let wide = lies.grow(0.35);
+        if let Some(margin) = windows {
+            let wide = lies.grow(margin);
             for opening in &structure.openings {
                 if (opening.kind == OpeningKind::Window || opening.kind == OpeningKind::Porthole)
                     && opening.centre.y > sill
@@ -808,7 +1059,7 @@ mod tests {
     /// A 0.8 m wooden leaf at the origin, doorway along +x, room toward +z; hinge and far edge.
     fn leaf() -> (Hinge, GVec3) {
         let pin = GVec3::ZERO;
-        let hinge = hinge(pin, GVec3::X, GVec3::Z, 0.8, true);
+        let hinge = hinge(pin, GVec3::X, GVec3::Z, 0.8, true, Open::Back);
         let swung = OPEN_DEG.to_radians();
         let edge = pin + (GVec3::X * swung.cos() + GVec3::Z * swung.sin()) * 0.8;
         (hinge, edge)

@@ -10,10 +10,10 @@ rooms linings 98b6d7145c47724e
 lamps 38 1d0c5a058352f1e4
 deck lights 8 cbe2d2746ec1791d
 furniture  cbf29ce484222325
-fittings CabinFittings placements 55 quads 0 signs 0 panes 0 f155434ceb84bca9
+fittings CabinFittings placements 51 quads 0 signs 0 panes 0 82b7935714c4017e
 fittings CorridorFittings placements 21 quads 0 signs 0 panes 0 11dcb64963c0154a
 fittings DeckFittings placements 20 quads 0 signs 0 panes 0 c26fac20e7eae7ad
-fittings DoorFittings placements 841 quads 0 signs 0 panes 0 f70abaf9006b2e3c
+fittings DoorFittings placements 849 quads 0 signs 0 panes 0 f2feb84cbd1247af
 fittings EngineGratings placements 44 quads 0 signs 0 panes 0 d205d2c604080459
 fittings HoldDressing placements 111 quads 0 signs 0 panes 0 0e7cb71bea9fe85e
 fittings HoldFittings placements 121 quads 0 signs 0 panes 0 e6b6ba7af80bab3c

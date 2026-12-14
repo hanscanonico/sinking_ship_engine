@@ -1,6 +1,6 @@
 # 0134 — Her plain rooms furnished in her data
 
-Status: accepted (2026-12-13)
+Status: accepted (2026-12-13); revised by 0149 (a berth cut short where no whole one fits)
 
 ## Context
 

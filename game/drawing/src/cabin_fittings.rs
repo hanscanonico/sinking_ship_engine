@@ -2,8 +2,9 @@
 
 use crate::axes;
 use crate::fittings::{Fittings, Kit};
+use crate::furnishing;
 use crate::furniture_fittings::{BERTH, BERTH_BOX};
-use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH};
+use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, SHORT_BERTH};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, SLIVER};
@@ -103,12 +104,19 @@ pub(crate) const EYE_UP: f64 = 0.4;
 /// Least room under the deckhead for a slung berth's chains (LinerBerths.SLUNG).
 pub(crate) const SLUNG: f64 = 0.5;
 
+/// Over a body's height (the rules' 1.7), the lowest a berth is slung under a low deckhead.
+pub(crate) const LOWEST_SLUNG: f64 = 1.75;
+
 /// Berths along a wall (LinerBerths); a washstand and a locker under every FITTED-th.
 pub(crate) const PITCH: f64 = BERTH_LENGTH + 0.3;
 pub(crate) const SHORTEST: f64 = BERTH_LENGTH + 0.1;
 pub const CORNER: f64 = BERTH_WIDTH + 0.05;
 pub(crate) const DOORWAY_CLEAR: f64 = 0.15;
 pub(crate) const FITTED: usize = 3;
+
+/// Off a corner's walls, and between two berths, where LinerBerths' CORNER will not fit.
+pub(crate) const SNUG: f64 = 0.03;
+const SNUG_STEP: f64 = 0.05;
 
 /// Clear of a pane's middle either side; wall a folded berth takes beyond its length.
 pub(crate) const GLASS_CLEAR: f64 = 0.45;
@@ -314,6 +322,46 @@ impl Cabins<'_> {
                 _ => {}
             }
         }
+        self.sling_where_none();
+    }
+
+    /// A cabin with no floor for a berth (furnishing) given berths slung over heads instead.
+    fn sling_where_none(&mut self) {
+        let layout = Arc::clone(&self.layout);
+        let kinds = self.survey.kinds();
+        for cells in furnishing::whole_rooms(&layout, &mut self.walls) {
+            if kinds[cells[0]] != RoomKind::Cabin || self.berthed(&cells) {
+                continue;
+            }
+            let mut left = berths_named(&layout.rooms[cells[0]]).max(1) as usize;
+            'pieces: for &cell in &cells {
+                for (wall, from, long) in self.spots(cell) {
+                    if left == 0 {
+                        break 'pieces;
+                    }
+                    self.slung_berth(&wall, from, 1.0, long);
+                    left -= 1;
+                }
+            }
+        }
+    }
+
+    /// A berth on the floor, over it or folded against a wall, in any of a whole room's pieces.
+    fn berthed(&mut self, cells: &[usize]) -> bool {
+        let layout = Arc::clone(&self.layout);
+        cells.iter().any(|&cell| {
+            let room = &layout.rooms[cell];
+            let mut boxes = self.walls.boxes_at(room, 0.0);
+            boxes.extend(self.walls.boxes_at(room, UPPER_BOTTOM));
+            let boxed = boxes.into_iter().any(|index| {
+                let blocker = &layout.blockers[index];
+                blocker.name == BERTH || is_berth(blocker)
+            });
+            let drawn = self.placed.iter().any(|placed| {
+                placed.room == cell && (placed.part == BERTH || placed.part == FOLDED)
+            });
+            boxed || drawn
+        })
     }
 
     /// A cabin below her main deck (RoomDressing._cabin).
@@ -358,7 +406,7 @@ impl Cabins<'_> {
         } else {
             -1.0
         };
-        self.slung_berth(&berth, head + way * 0.02, way);
+        self.slung_berth(&berth, head + way * 0.02, way, BERTH_LENGTH);
         let wash = stand.end_by(hull);
         let from_end = (wash - stand.from).abs() < 1e-9;
         let at = fit(
@@ -519,9 +567,9 @@ impl Cabins<'_> {
 
     /// LinerBerths.build.
     fn block(&mut self, room: usize, glass: &[Pane]) {
-        for (number, (wall, from)) in self.spots(room).into_iter().enumerate() {
-            self.slung_berth(&wall, from, 1.0);
-            let middle = from + BERTH_LENGTH * 0.5;
+        for (number, (wall, from, long)) in self.spots(room).into_iter().enumerate() {
+            self.slung_berth(&wall, from, 1.0, long);
+            let middle = from + long * 0.5;
             if number % FITTED == 0 && !by_glass(&wall, from, glass) {
                 self.flat(WASHSTAND_FLAT, &wall, middle - 0.45, 0.0);
                 self.flat(LOCKER_FLAT, &wall, middle + 0.55, 0.0);
@@ -531,7 +579,7 @@ impl Cabins<'_> {
     }
 
     /// LinerBerths.spots: none over a stair, over furniture or too near the deckhead.
-    fn spots(&mut self, room: usize) -> Vec<(Wall, f64)> {
+    fn spots(&mut self, room: usize) -> Vec<(Wall, f64, f64)> {
         let mut found = Vec::new();
         let area = self.layout.rooms[room].area;
         let floor = self.layout.rooms[room].floor_height;
@@ -568,21 +616,80 @@ impl Cabins<'_> {
                 let lies = wall.rect(a, a + BERTH_LENGTH, 0.0, BERTH_WIDTH);
                 if self.walls.over_a_ramp(lies, floor - 0.5, floor + 2.4)
                     || self.over_furniture(lies, floor)
-                    || !self.hangs(&wall, a + BERTH_LENGTH * 0.5)
+                    || self.slung_at(&wall, a + BERTH_LENGTH * 0.5).is_none()
                 {
                     continue;
                 }
-                found.push((wall, a));
+                found.push((wall, a, BERTH_LENGTH));
+            }
+        }
+        if found.is_empty() {
+            let cuts = ((BERTH_LENGTH - SHORT_BERTH) / SNUG_STEP).round() as usize;
+            for cut in 0..=cuts {
+                found = self.snug_spots(room, BERTH_LENGTH - cut as f64 * SNUG_STEP);
+                if !found.is_empty() {
+                    break;
+                }
             }
         }
         found
     }
 
-    /// Whether the deckhead is high enough over a berth slung there.
-    fn hangs(&mut self, wall: &Wall, middle: f64) -> bool {
+    /// A room too small to keep LinerBerths' corners clear: berths from its corners, none crossing.
+    fn snug_spots(&mut self, room: usize, long: f64) -> Vec<(Wall, f64, f64)> {
+        let area = self.layout.rooms[room].area;
+        let floor = self.layout.rooms[room].floor_height;
+        let mut walls = self.walls.of(room);
+        walls.sort_by(|a, b| {
+            b.length()
+                .total_cmp(&a.length())
+                .then(a.side.cmp(&b.side))
+                .then(a.from.total_cmp(&b.from))
+        });
+        let mut found = Vec::new();
+        let mut lain: Vec<Rect2> = Vec::new();
+        for wall in walls {
+            let (low, high) = if wall.along_x() {
+                (area.position.x, area.end().x)
+            } else {
+                (area.position.y, area.end().y)
+            };
+            let clear_of = |end: f64, corner: f64| {
+                if (end - corner).abs() < 0.2 {
+                    SNUG
+                } else {
+                    DOORWAY_CLEAR
+                }
+            };
+            let from = wall.from + clear_of(wall.from, low);
+            let to = wall.to - clear_of(wall.to, high);
+            for a in [from, to - long] {
+                let lies = wall.rect(a, a + long, 0.0, BERTH_WIDTH);
+                if a < from - SLIVER
+                    || a + long > to + SLIVER
+                    || lain.iter().any(|other| other.intersects(lies, false))
+                    || self.walls.over_a_ramp(lies, floor - 0.5, floor + 2.4)
+                    || self.over_furniture(lies, floor)
+                    || self.leaf_over(lies, floor)
+                    || self.slung_at(&wall, a + long * 0.5).is_none()
+                {
+                    continue;
+                }
+                lain.push(lies.grow(SNUG));
+                found.push((wall, a, long));
+                break;
+            }
+        }
+        found
+    }
+
+    /// Over its floor a berth hangs there: a head's height, lower under a low deckhead.
+    fn slung_at(&mut self, wall: &Wall, middle: f64) -> Option<f64> {
         let hook = wall.on_plan(middle, wall.half + BERTH_WIDTH * 0.5);
         let layout = Arc::clone(&self.layout);
-        self.berth_head(&layout.rooms[wall.room], hook) >= wall.floor + HEADROOM + SLUNG
+        let head = self.berth_head(&layout.rooms[wall.room], hook) - wall.floor;
+        let rise = HEADROOM.min(head - SLUNG);
+        (rise >= LOWEST_SLUNG).then_some(rise)
     }
 
     /// A deckhouse whose roof is no deck in her data keeps an uncovered room's headroom.
@@ -607,26 +714,27 @@ impl Cabins<'_> {
         })
     }
 
-    /// Over a head's height, a chain from each end up to its deckhead.
-    fn slung_berth(&mut self, wall: &Wall, head: f64, way: f64) {
-        let middle = head + way * BERTH_LENGTH * 0.5;
-        if !self.hangs(wall, middle) {
+    /// Over a head's height, a chain from each end up to its deckhead; `long` as cut.
+    fn slung_berth(&mut self, wall: &Wall, head: f64, way: f64, long: f64) {
+        let cut = long / BERTH_LENGTH;
+        let middle = head + way * long * 0.5;
+        let Some(rise) = self.slung_at(wall, middle) else {
             return;
-        }
-        let at = wall.at(middle, HEADROOM, BERTH_WIDTH * 0.5);
+        };
+        let at = wall.at(middle, rise, BERTH_WIDTH * 0.5);
         self.put(
             BERTH,
             wall.room,
             at,
             wall.right() * -way,
             wall.normal(),
-            GVec3::ONE,
+            GVec3::new(cut as f32, 1.0, 1.0),
             true,
             None,
         );
         let layout = Arc::clone(&self.layout);
         for end in [-1.0, 1.0] {
-            let eye = wall.at(middle + end * EYE_ALONG, HEADROOM + EYE_UP, EYE_OUT);
+            let eye = wall.at(middle + end * EYE_ALONG * cut, rise + EYE_UP, EYE_OUT);
             let ceiling = self.berth_head(&layout.rooms[wall.room], Vec2::new(eye.x, eye.z));
             if ceiling > eye.y + 0.05 {
                 self.put(

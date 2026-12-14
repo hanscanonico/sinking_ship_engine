@@ -1091,20 +1091,21 @@ mod tests {
                 pieces <= 16,
                 "{name}: {pieces} pieces' meshes for her leaves"
             );
+            // Square-open and paired leaves (ADR 0149) bring sizes of their own.
             assert!(
-                meshes.len() <= 48,
+                meshes.len() <= 112,
                 "{name}: {} meshes for her leaves",
                 meshes.len()
             );
         }
     }
 
-    /// ADR 0038, 0043, 0046, as reworked (ADR 0117).
+    /// ADR 0038, 0043, 0046, as reworked (ADR 0117); her doors' leaves square or paired (ADR 0149).
     const STEAMER: Counts = Counts {
-        placements: 2440,
-        instances: 2216,
-        instanced_triangles: 528_594,
-        shape_triangles: 19_444,
+        placements: 2444,
+        instances: 2221,
+        instanced_triangles: 540_662,
+        shape_triangles: 23_332,
         chunk_items: 49,
         baked_triangles: 64_948,
     };
