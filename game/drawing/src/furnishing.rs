@@ -4,7 +4,7 @@ use crate::cabin_fittings;
 use crate::door_fittings;
 use crate::fittings::{EveryPart, Fittings};
 use crate::furniture_kind::FurnitureKind;
-use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH};
+use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, SHORT_BERTH};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{self, RoomWalls, Wall};
@@ -36,6 +36,9 @@ const HEADROOM: f64 = 2.0;
 
 /// Past a doorway's jambs grown by `Body::walker`.
 const OPENING_IN: f64 = 0.5;
+
+/// Before a berth cut short: room to stand at it, if not to pass (room_check's front).
+const SHORT_FRONT: f64 = 0.5;
 
 const BENCH_DEPTH: f64 = 0.35;
 const BENCH_HEIGHT: f64 = 0.45;
@@ -78,6 +81,8 @@ struct Spec {
     most: usize,
     /// Kept between it and any piece already placed.
     apart: f64,
+    /// Kept clear before it, if not a body's lane.
+    front: Option<f64>,
 }
 
 impl Spec {
@@ -89,6 +94,7 @@ impl Spec {
             high,
             most,
             apart: STEP,
+            front: None,
         }
     }
 
@@ -242,6 +248,9 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> Vec<ShipBlocker> {
             for fitter in &mut fitters {
                 left -= fitter.place_up_to(&mut walls, Spec { most: left, ..spec });
             }
+            if spec.kind == FurnitureKind::Berth && left == spec.most {
+                short_berth(&mut fitters, &mut walls);
+            }
         }
         made.extend(
             fitters
@@ -250,6 +259,24 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> Vec<ShipBlocker> {
         );
     }
     made
+}
+
+/// The longest berth that fits, cut a step at a time, where no whole one does.
+fn short_berth(fitters: &mut [Fitter], walls: &mut RoomWalls) {
+    let cuts = ((BERTH_LENGTH - SHORT_BERTH) / STEP).round() as usize;
+    for cut in 1..=cuts {
+        let spec = Spec {
+            long: BERTH_LENGTH - cut as f64 * STEP,
+            most: 1,
+            front: Some(SHORT_FRONT),
+            ..BERTH
+        };
+        for fitter in fitters.iter_mut() {
+            if fitter.place_up_to(walls, spec) == 1 {
+                return;
+            }
+        }
+    }
 }
 
 /// Where her doors' leaves lie open on her bare floors, with their sills: kept free for them.
@@ -541,7 +568,12 @@ impl<'a> Fitter<'a> {
                 let to = from + spec.long;
                 let spot = Spot {
                     area: wall.rect(from, to, 0.0, spec.deep),
-                    lane: wall.rect(from, to, spec.deep, spec.deep + self.body.lane),
+                    lane: wall.rect(
+                        from,
+                        to,
+                        spec.deep,
+                        spec.deep + spec.front.unwrap_or(self.body.lane),
+                    ),
                     wall,
                     from,
                 };

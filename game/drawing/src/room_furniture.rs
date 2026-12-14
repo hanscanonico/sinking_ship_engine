@@ -33,6 +33,9 @@ pub(crate) const BERTH_LENGTH: f64 = 1.9;
 pub(crate) const BERTH_WIDTH: f64 = 0.7;
 pub(crate) const BERTH_RISE: f64 = 0.44;
 
+/// A berth cut short for a cabin too small for a whole one, down to this.
+pub(crate) const SHORT_BERTH: f64 = 1.5;
+
 /// A table at least this many times as long as wide is a mess table.
 pub const LONG: f64 = 2.0;
 
