@@ -63,6 +63,10 @@ flotsam::Flot::tilt — tooling: Rust-only test accessor (Unity's Flotsam has no
 flotsam::Flot::velocity — tooling: Rust-only test accessor. The client draws flot.at and flot.turn only, as Unity's Flotsam needs no read-out.
 furnace_fires::FurnaceFires::burning — tooling: Parity accessor for Unity's FurnaceFires.Burning(int), which nothing calls (tests use static Furnaces.Burning).
 furnishing::refurnished — tooling: Rust-only (ADR 0134). The furnish example writes her data with it; the game reads the boxes from her data.
+room_check::check — tooling: Rust-only (ADR 0148). The rooms example checks her rooms with it; the game draws them, it never checks them.
+room_check::contents — tooling: Rust-only (ADR 0148). The rooms example's --show lists a room's pieces with it.
+room_check::Rule::named — tooling: Rust-only (ADR 0148). The rooms example's --rule reads a rule by its name with it.
+room_check::Rule::asks — tooling: Rust-only (ADR 0148). The rooms example's report and --rules say what each rule asks with it.
 fx_cue::FxCue::describe — tooling: Test/diagnostic text. Unity's FxCue.Describe is used only in GashTests, MachineryPlannerTests and SeaPlannerTests assert messages.
 gash_fx::GashFx::asked — tooling: Test accessor. Unity's GashFx.Asked is read only by GashTests.
 gash_fx::GashFx::lying — tooling: Test accessor. Unity's GashFx.Lying is read only by GashTests.

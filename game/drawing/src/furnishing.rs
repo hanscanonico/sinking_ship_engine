@@ -261,7 +261,7 @@ fn door_leaves(layout: &Arc<ShipLayout>) -> Vec<(Rect2, f64)> {
 }
 
 /// Her rooms whole: the pieces of one name on one floor open to each other, largest first.
-fn whole_rooms(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Vec<usize>> {
+pub(crate) fn whole_rooms(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Vec<usize>> {
     let rooms = &layout.rooms;
     let mut whole_of: Vec<usize> = (0..rooms.len()).collect();
     fn root(whole_of: &mut [usize], mut at: usize) -> usize {
