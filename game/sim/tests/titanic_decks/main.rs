@@ -8,6 +8,7 @@ mod flights;
 mod forecastle_head;
 mod hatches;
 mod hole_rails;
+mod house_tops;
 mod ladders;
 mod low_hull;
 mod open_decks;

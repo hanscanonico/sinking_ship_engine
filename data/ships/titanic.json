@@ -11082,6 +11082,22 @@
       "height": 5.9375,
       "slab": false,
       "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "boat deck",
+      "area": [67.4375, -9.6, 2.0375, 2.725],
+      "height": 8.375,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "boat deck",
+      "area": [67.4375, 7.125, 2.0375, 2.225],
+      "height": 8.375,
+      "slab": false,
+      "fitted": false
     }
   ],
   "ramps": [
@@ -142340,12 +142356,12 @@
       "class": "ShipRailing",
       "platform": 39,
       "from": [67.4375, -10.3],
-      "to": [67.4375, -6.875]
+      "to": [67.4375, -9.6]
     },
     {
       "class": "ShipRailing",
       "platform": 39,
-      "from": [67.4375, 7.125],
+      "from": [67.4375, 9.35],
       "to": [67.4375, 10.625]
     },
     {
@@ -142417,13 +142433,13 @@
     {
       "class": "ShipRailing",
       "platform": 40,
-      "from": [67.4375, -6.875],
+      "from": [69.475, -6.875],
       "to": [69.9375, -6.875]
     },
     {
       "class": "ShipRailing",
       "platform": 40,
-      "from": [67.4375, 7.125],
+      "from": [69.475, 7.125],
       "to": [69.9375, 7.125]
     },
     {
@@ -149019,6 +149035,30 @@
       "platform": 1149,
       "from": [104.85, -0.5],
       "to": [104.85, 0.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1385,
+      "from": [67.4375, -9.6],
+      "to": [69.475, -9.6]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1385,
+      "from": [69.475, -9.6],
+      "to": [69.475, -6.875]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1386,
+      "from": [67.4375, 9.35],
+      "to": [69.475, 9.35]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1386,
+      "from": [69.475, 7.125],
+      "to": [69.475, 9.35]
     }
   ],
   "ladders": [
