@@ -37,7 +37,7 @@
 //! | `glide S X Y Z TX TY TZ` | the free eye eased over S seconds to X Y Z, looking at TX TY TZ (as `camera` places them) |
 //! | `track SEAT [BACK] [UP]` / `track off` | the free eye kept behind and above a seat (4, 2 m); a BACK below 0 is before it, looking back at it |
 //! | `pace X` | the match at X times the pace it was started at |
-//! | `hud off` / `hud on` | the HUD, the feed and the menus not drawn / drawn again |
+//! | `hud off` / `hud on` | the HUD, the feed and the menus not drawn / drawn again (while off, a replay hears no Space nor Esc: `key space` first) |
 //! | `fov DEG` | the eye's field of view, top to bottom |
 //! | `view NAME` | a buffer the frame is drawn from shown in its place (`depth`, `normals`, `grid`…; `off` the frame), as F3 cycles them (ADR 0136) |
 //!
@@ -1078,7 +1078,12 @@ impl Playtest {
 }
 
 fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
-    let seat = game.local_seat.max(0) as usize;
+    // A replay or a watched match has no seat of its own: the one whose eyes are shown.
+    let seat = if game.local_seat >= 0 {
+        game.local_seat
+    } else {
+        game.now.eyes.max(0)
+    } as usize;
     let mut line = format!(
         "{{\"t\":{seconds:.2},\"tick\":{},\"fps\":{:.0},\"frame_ms\":{:.2},\"ev\":{:.2}",
         game.now.tick,
