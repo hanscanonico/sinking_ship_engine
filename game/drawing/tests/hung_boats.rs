@@ -75,22 +75,32 @@ fn a_boat_is_stowed_only_under_the_sky() {
             if !boat_fittings::is_boat(&layout, blocker) {
                 continue;
             }
-            let middle = blocker.area.get_center();
             for platform in &layout.platforms {
                 assert!(
-                    !(platform.height > blocker.top && platform.contains(middle.x, middle.y)),
+                    !(platform.height > blocker.bottom
+                        && platform.area.intersects(blocker.area, false)),
                     "{ship}'s box at {:?} off {} is under {}, not on an open deck",
                     blocker.area,
                     blocker.bottom,
                     platform.name
                 );
             }
+            let scale = boat_fittings::scale(blocker.area, (blocker.top - blocker.bottom) as f32);
+            assert!(
+                scale.min_element() > 0.5,
+                "{ship}'s box at {:?} off {} makes a boat of {scale}, squashed flat",
+                blocker.area,
+                blocker.bottom
+            );
             if ship == "titanic" {
                 titanic += 1;
             }
         }
     }
-    assert_eq!(titanic, 20, "the Titanic's boats on her boat deck");
+    assert_eq!(
+        titanic, 16,
+        "the Titanic's 14 boats and 2 cutters, not A deck's walls"
+    );
 }
 
 #[test]
