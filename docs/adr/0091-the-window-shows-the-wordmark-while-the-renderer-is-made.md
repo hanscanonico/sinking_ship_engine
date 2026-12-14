@@ -1,6 +1,6 @@
 # 0091 — The window shows the wordmark while the renderer is made
 
-Status: accepted (2026-12-11); revised by 0092
+Status: accepted (2026-12-11); revised by 0092, 0147
 
 ## Context
 

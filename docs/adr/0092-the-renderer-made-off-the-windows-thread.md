@@ -1,6 +1,6 @@
 # 0092 — The renderer made off the window's thread
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0147
 
 ## Context
 

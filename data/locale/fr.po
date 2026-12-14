@@ -17,6 +17,9 @@ msgstr ""
 msgid "Sink or shove."
 msgstr "Pousse, ou bois la tasse."
 
+msgid "Loading"
+msgstr "Chargement"
+
 msgid "Play vs bots"
 msgstr "Jouer contre des bots"
 
