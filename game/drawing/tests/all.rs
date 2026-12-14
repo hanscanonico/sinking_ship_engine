@@ -83,6 +83,8 @@ mod pour_plan;
 mod public_fittings;
 #[path = "rigging.rs"]
 mod rigging;
+#[path = "room_check.rs"]
+mod room_check;
 #[path = "room_daylight.rs"]
 mod room_daylight;
 #[path = "room_dressing.rs"]

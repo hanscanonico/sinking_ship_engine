@@ -10,6 +10,7 @@ trailers-out/
 soak-out/
 looks-out/
 flicker-out/
+rooms-out/
 check-out/
 
 # The deploy's secrets (deploy/.env.example lists them).

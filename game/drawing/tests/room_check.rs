@@ -1,0 +1,138 @@
+//! Her rooms checked for sense (ADR 0148).
+
+use crate::common;
+
+use drawing::room_check::{self, Finding, Rule};
+use sim::brawl_rules::BrawlRules;
+use sim::rect2::Rect2;
+use sim::ship_blocker::{BlockerShape, ShipBlocker};
+use sim::ship_layout::ShipLayout;
+use sim::ship_room::ShipRoom;
+use sim::IndexRules;
+use std::sync::Arc;
+
+fn rules() -> BrawlRules {
+    BrawlRules::load_default(&common::data_root()).expect("brawl rules")
+}
+
+fn grid() -> Arc<IndexRules> {
+    Arc::new(IndexRules::load_default(&common::data_root()).expect("the grid"))
+}
+
+fn room_named(layout: &ShipLayout, name: &str) -> usize {
+    let mut rooms = layout.rooms.iter();
+    rooms
+        .position(|room| room.name == name)
+        .unwrap_or_else(|| panic!("no room {name}"))
+}
+
+/// A box her data names for a piece, standing on that room's floor.
+fn piece(layout: &mut ShipLayout, room: usize, name: &str, area: Rect2, high: f64) {
+    let floor = layout.rooms[room].floor_height;
+    layout.blockers.push(ShipBlocker {
+        shape: BlockerShape::Box,
+        area,
+        bottom: floor,
+        top: floor + high,
+        name: name.to_owned(),
+        ..ShipBlocker::default()
+    });
+}
+
+fn furniture(layout: ShipLayout) -> Vec<Finding> {
+    room_check::furniture(&Arc::new(layout), &rules())
+}
+
+fn found(findings: &[Finding], rule: Rule, room: usize) -> bool {
+    findings.iter().any(|f| f.rule == rule && f.room == room)
+}
+
+#[test]
+fn every_rule_answers_to_its_name() {
+    for rule in Rule::ALL {
+        assert_eq!(Rule::named(rule.name()), Some(rule));
+        assert!(!rule.asks().is_empty(), "{}", rule.name());
+    }
+}
+
+#[test]
+fn every_room_of_the_fleet_has_a_way_in_that_leads_out() {
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        let shut: Vec<String> = room_check::access(&layout, &rules(), &grid())
+            .into_iter()
+            .filter(|f| matches!(f.rule, Rule::NoWayIn | Rule::CutOff))
+            .map(|f| format!("#{} {}: {}", f.room, layout.rooms[f.room].name, f.says))
+            .collect();
+        assert!(shut.is_empty(), "{name}: {shut:?}");
+    }
+}
+
+#[test]
+fn a_room_walled_off_from_her_is_found() {
+    let mut layout = common::load_ship("steamer");
+    layout.rooms.push(ShipRoom {
+        name: "sealed store".to_owned(),
+        area: Rect2::from_xywh(100.0, 0.0, 3.0, 3.0),
+        ..ShipRoom::default()
+    });
+    let sealed = layout.rooms.len() - 1;
+    let findings = room_check::access(&Arc::new(layout), &rules(), &grid());
+    assert!(found(&findings, Rule::NoWayIn, sealed), "{findings:?}");
+}
+
+#[test]
+fn the_steamer_holds_to_every_rule() {
+    let findings = room_check::check(&common::ship("steamer"), &rules(), &grid());
+    assert!(findings.is_empty(), "{findings:?}");
+}
+
+#[test]
+fn a_desk_wants_a_chair_before_it() {
+    let mut layout = common::load_ship("steamer");
+    let cabin = room_named(&layout, "aft port cabin");
+    let desk = Rect2::from_xywh(-12.5, -4.7, 1.0, 0.55);
+    piece(&mut layout, cabin, "writing_desk", desk, 0.76);
+    assert!(found(
+        &furniture(layout.clone()),
+        Rule::DeskWithoutChair,
+        cabin
+    ));
+
+    let chair = Rect2::from_xywh(-12.4, -4.0, 0.7, 0.7);
+    piece(&mut layout, cabin, "armchair", chair, 0.9);
+    assert!(!found(&furniture(layout), Rule::DeskWithoutChair, cabin));
+}
+
+#[test]
+fn closets_side_by_side_in_a_saloon_are_found() {
+    let mut layout = common::load_ship("steamer");
+    let saloon = room_named(&layout, "saloon");
+    for x in [0.1, 0.9] {
+        let closet = Rect2::from_xywh(x, -3.2, 0.5, 0.7);
+        piece(&mut layout, saloon, "water_closet", closet, 1.0);
+    }
+    let findings = furniture(layout);
+    assert!(
+        found(&findings, Rule::ClosetsSideBySide, saloon),
+        "{findings:?}"
+    );
+    assert!(found(&findings, Rule::OutOfPlace, saloon), "{findings:?}");
+}
+
+#[test]
+fn a_piece_in_a_doorway_is_found() {
+    let layout = common::load_ship("steamer");
+    let corridor = room_named(&layout, "cabin corridor");
+    let cabin = room_named(&layout, "aft port cabin");
+    let clean = furniture(layout.clone());
+    assert!(!found(&clean, Rule::DoorwayBlocked, cabin));
+    let blocked = layout.rooms[corridor].area;
+    let mut layout = layout;
+    piece(&mut layout, corridor, "", blocked.grow(-0.05), 1.0);
+    let findings = furniture(layout);
+    assert!(
+        findings.iter().any(|f| f.rule == Rule::DoorwayBlocked),
+        "{findings:?}"
+    );
+}

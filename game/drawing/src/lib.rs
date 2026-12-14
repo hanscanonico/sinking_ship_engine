@@ -124,6 +124,7 @@ pub mod pour_plan;
 pub mod public_fittings;
 pub mod railing_remains;
 pub mod rig_fittings;
+pub mod room_check;
 pub mod room_daylight;
 pub mod room_dressing;
 pub mod room_furniture;

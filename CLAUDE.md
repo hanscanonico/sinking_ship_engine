@@ -160,6 +160,20 @@ cargo run --release -p bots --example soak -- --quick      # ~15 s; writes soak-
 cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```
 
+Her rooms checked for sense (CPU, ~2 s for the fleet; ADR 0148): each room as the game draws
+it, held to named rules: a way in that leads out, a door hung in a cabin, bathroom, lavatory
+or dormitory, doorways left passable, pieces apart and their fronts clear, each piece in a room
+of its use, WCs not side by side, a seat at every desk and table, and what the room's name
+promises (a lavatory's WC, a cabin's berth). Run it after changing her data, the furnisher or
+a family that dresses rooms. It ends on "rooms: CLEAN" or "rooms: N findings in M rooms" (exit
+1); the fleet is not clean yet, so CI does not run it.
+
+```sh
+cargo run --release -p drawing --example rooms                  # the fleet; rooms-out/report.md and findings.json
+cargo run --release -p drawing --example rooms -- titanic --rule no_door,missing --room lavatory --limit 50
+cargo run --release -p drawing --example rooms -- titanic --show --room "#1793"   # what a room holds, as the rules read it (--rules lists them)
+```
+
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,
 the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt and staged
