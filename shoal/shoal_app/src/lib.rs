@@ -175,6 +175,8 @@ impl FrameTimes {
 }
 
 const MAKING_POLL: Duration = Duration::from_millis(4);
+/// Between a splash's frames while its loader sweeps: enough to look smooth, light on the GPU.
+const SWEEP_FRAME: Duration = Duration::from_millis(16);
 
 struct App<G: Game> {
     config: AppConfig,
@@ -183,6 +185,8 @@ struct App<G: Game> {
     renderer: Option<Renderer>,
     /// On a thread of its own, so the window answers through the shader compiling (ADR 0092).
     making: Option<std::thread::JoinHandle<Renderer>>,
+    /// Its surface, given to the renderer once made (ADR 0147).
+    splash: Option<shoal_render::Showing>,
     input: Input,
     start: Instant,
     last: Instant,
@@ -271,6 +275,10 @@ impl<G: Game> App<G> {
         let mut renderer = making
             .join()
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        println!("shoal: renderer made in {:.2?}", self.start.elapsed());
+        if let Some(splash) = self.splash.take() {
+            renderer.set_surface(splash.into_surface());
+        }
         renderer.set_vsync(self.config.vsync);
         renderer.fixed_frame = self.config.fixed_frame.map(|s| s as f32);
         if let Some(window) = &self.window {
@@ -324,6 +332,17 @@ impl<G: Game> App<G> {
         }
     }
 
+    fn sweep_splash(&mut self) {
+        let Some(splash) = &self.splash else {
+            return;
+        };
+        if !splash.sweeps() || self.hidden() || self.last.elapsed() < SWEEP_FRAME {
+            return;
+        }
+        splash.present(self.start.elapsed().as_secs_f32());
+        self.last = Instant::now();
+    }
+
     fn hidden(&self) -> bool {
         self.minimised || self.occluded
     }
@@ -364,23 +383,29 @@ impl<G: Game> ApplicationHandler for App<G> {
             Err(e) => return self.fail(el, AppError::Window(e)),
         };
         let size = window.inner_size();
-        let ctx = match GpuContext::with_options(Some(window.clone().into()), self.config.gpu) {
+        let mut ctx = match GpuContext::with_options(Some(window.clone().into()), self.config.gpu) {
             Ok(ctx) => ctx,
             Err(e) => return self.fail(el, AppError::Gpu(e)),
         };
         println!("shoal: GPU {} ({})", ctx.info.name, ctx.info.backend);
-        if let Some(splash) = &self.config.splash {
-            let shown = Instant::now();
-            if splash.show(&ctx, size.width, size.height) {
-                println!("shoal: splash shown in {:.0?}", shown.elapsed());
-            }
+        let shown = Instant::now();
+        let splash = (self.config.splash.as_ref())
+            .and_then(|splash| splash.show(&mut ctx, size.width, size.height));
+        if splash.is_some() {
+            println!("shoal: splash shown in {:.0?}", shown.elapsed());
         }
+        let surface = splash.as_ref().map(|splash| splash.config().clone());
+        self.splash = splash;
         let jobs = (self.config.jobs.clone()).unwrap_or_else(shoal_render::pool_per_core);
         // Off the window's thread, lest the system hold it unresponsive while pipelines compile.
         let config = self.config.renderer.clone();
-        let making = std::thread::Builder::new()
-            .name("renderer".into())
-            .spawn(move || Renderer::with_config(ctx, size.width, size.height, jobs, &config));
+        let making =
+            std::thread::Builder::new()
+                .name("renderer".into())
+                .spawn(move || match surface {
+                    Some(surface) => Renderer::for_surface(ctx, surface, jobs, &config),
+                    None => Renderer::with_config(ctx, size.width, size.height, jobs, &config),
+                });
         self.making = Some(making.expect("a thread to make the renderer on"));
         window.request_redraw();
         self.window = Some(window);
@@ -415,6 +440,7 @@ impl<G: Game> ApplicationHandler for App<G> {
                     // What was pressed meanwhile presses nothing of a menu not yet seen.
                     self.input.end_tick();
                     self.input.end_frame();
+                    self.sweep_splash();
                     std::thread::sleep(MAKING_POLL);
                     if let Some(w) = &self.window {
                         w.request_redraw();
@@ -456,6 +482,7 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> 
         window: None,
         renderer: None,
         making: None,
+        splash: None,
         input: Input::default(),
         start: Instant::now(),
         last: Instant::now(),

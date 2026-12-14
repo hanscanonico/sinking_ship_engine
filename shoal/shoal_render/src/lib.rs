@@ -81,7 +81,7 @@ pub use sea_contact::{HullAfloat, HULL_PAST, HULL_STATIONS};
 pub use shading::{Cloth, Eye, Shading};
 pub use shoal_jobs::JobPool;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
-pub use splash::{Splash, SplashDraw, SplashPicture};
+pub use splash::{Showing, Splash, SplashBar, SplashDraw, SplashPicture};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
 pub use timing::{timing_features, GpuSummary, Profile};
@@ -491,12 +491,34 @@ impl Renderer {
         jobs: std::sync::Arc<shoal_jobs::JobPool>,
         config: &RendererConfig,
     ) -> Self {
-        let width = width.max(1);
-        let height = height.max(1);
+        let (width, height) = (width.max(1), height.max(1));
+        let (surface, output_format) = configure_surface(&ctx, width, height);
+        Self::made(ctx, (width, height), surface, output_format, jobs, config)
+    }
+
+    /// For a surface held meanwhile elsewhere (a splash's: ADR 0147), given by `set_surface`.
+    pub fn for_surface(
+        ctx: GpuContext,
+        surface: wgpu::SurfaceConfiguration,
+        jobs: std::sync::Arc<shoal_jobs::JobPool>,
+        config: &RendererConfig,
+    ) -> Self {
+        let size = (surface.width.max(1), surface.height.max(1));
+        let format = surface.format;
+        Self::made(ctx, size, Some(surface), format, jobs, config)
+    }
+
+    fn made(
+        ctx: GpuContext,
+        (width, height): (u32, u32),
+        surface_config: Option<wgpu::SurfaceConfiguration>,
+        output_format: wgpu::TextureFormat,
+        jobs: std::sync::Arc<shoal_jobs::JobPool>,
+        config: &RendererConfig,
+    ) -> Self {
         let render_scale = upscale::held(config.render_scale);
         let scene = upscale::scene_size((width, height), render_scale);
         let device = &ctx.device;
-        let (surface_config, output_format) = configure_surface(&ctx, width, height);
         let failure = gpu::watch(device);
         let layouts = pipelines::Layouts::new(device);
         let extension = wgsl::extension_file(config.material_extension.as_ref());

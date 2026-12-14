@@ -1,7 +1,10 @@
-//! Shown while the renderer's shaders compile, seconds the window would be blank (ADR 0091).
+//! Shown while the renderer's shaders compile, a loader swept on it (ADR 0091, 0147).
 
-use crate::{fullscreen_pipeline, sampler_entry, texture_entry, GpuContext};
+use crate::{fullscreen_pipeline, sampler_entry, texture_entry, uniform_entry, GpuContext};
 use std::sync::Arc;
+
+/// Seconds a loader takes to sweep its bar once.
+pub const SWEEP_SECONDS: f32 = 1.4;
 
 /// Asked once, on the window's thread, with its width and height.
 pub type SplashDraw = Arc<dyn Fn(u32, u32) -> Option<SplashPicture> + Send + Sync>;
@@ -30,6 +33,18 @@ pub struct SplashPicture {
     pub rgba: Vec<u8>,
     /// Top left corner in pixels; none, or past the window's edge, for the middle.
     pub at: Option<[u32; 2]>,
+    pub bar: Option<SplashBar>,
+}
+
+/// A loader: a bar a lit stretch sweeps along, over and over, until the renderer is made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SplashBar {
+    /// Left, top, width, height in the window's pixels; left out where it does not fit.
+    pub at: [u32; 4],
+    /// sRGB.
+    pub track: [u8; 3],
+    /// sRGB.
+    pub sweep: [u8; 3],
 }
 
 impl SplashPicture {
@@ -68,41 +83,103 @@ fn linear(byte: u8) -> f64 {
     }
 }
 
+/// Whether a box stands whole in a window of this size.
+fn fits([x, y, w, h]: [u32; 4], window: (u32, u32)) -> bool {
+    w > 0
+        && h > 0
+        && u64::from(x) + u64::from(w) <= u64::from(window.0)
+        && u64::from(y) + u64::from(h) <= u64::from(window.1)
+}
+
+/// An sRGB target takes light and writes its bytes; another takes the bytes as they are.
+fn channels(srgb: bool, [r, g, b]: [u8; 3]) -> [f64; 3] {
+    [r, g, b].map(|byte| match srgb {
+        true => linear(byte),
+        false => f64::from(byte) / 255.0,
+    })
+}
+
+/// How far through its sweep a loader is, `seconds` after it began.
+pub fn sweep_phase(seconds: f32) -> f32 {
+    (seconds.max(0.0) / SWEEP_SECONDS).fract()
+}
+
 impl Splash {
-    /// Configures the surface as the renderer will have it; false where it gave no frame.
-    pub fn show(&self, ctx: &GpuContext, width: u32, height: u32) -> bool {
-        let Some(surface) = &ctx.surface else {
-            return false;
-        };
+    /// The first frame shown; the surface, configured as the renderer will have it, kept.
+    pub fn show(&self, ctx: &mut GpuContext, width: u32, height: u32) -> Option<Showing> {
         let (width, height) = (width.max(1), height.max(1));
-        let (_, format) = crate::configure_surface(ctx, width, height);
+        let (config, format) = crate::configure_surface(ctx, width, height);
+        let config = config?;
+        let srgb = format.has_srgb_suffix();
+        let picture = self.picture.as_ref().and_then(|draw| draw(width, height));
+        let picture = picture.filter(SplashPicture::whole);
+        let drawn = picture.as_ref().map(|picture| {
+            let at = placed((picture.width, picture.height), picture.at, (width, height));
+            (Drawn::new(ctx, picture, format), at)
+        });
+        let bar = picture.and_then(|picture| picture.bar);
+        let bar = bar.filter(|bar| fits(bar.at, (width, height)));
+        let [r, g, b] = channels(srgb, self.colour);
+        let showing = Showing {
+            surface: ctx.surface.take()?,
+            config,
+            device: ctx.device.clone(),
+            queue: ctx.queue.clone(),
+            clear: wgpu::Color { r, g, b, a: 1.0 },
+            drawn,
+            bar: bar.map(|bar| Bar::new(ctx, &bar, format)),
+        };
+        if showing.present(0.0) {
+            return Some(showing);
+        }
+        ctx.surface = Some(showing.surface);
+        None
+    }
+}
+
+/// The splash on the window, holding its surface until the renderer is made.
+pub struct Showing {
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    clear: wgpu::Color,
+    drawn: Option<(Drawn, [u32; 4])>,
+    bar: Option<Bar>,
+}
+
+impl Showing {
+    /// Whether it moves: shown again, it shows something new.
+    pub fn sweeps(&self) -> bool {
+        self.bar.is_some()
+    }
+
+    pub fn config(&self) -> &wgpu::SurfaceConfiguration {
+        &self.config
+    }
+
+    pub fn into_surface(self) -> wgpu::Surface<'static> {
+        self.surface
+    }
+
+    /// Shown again, its loader `seconds` on; false where the surface gave no frame.
+    pub fn present(&self, seconds: f32) -> bool {
         let (wgpu::CurrentSurfaceTexture::Success(frame)
-        | wgpu::CurrentSurfaceTexture::Suboptimal(frame)) = surface.get_current_texture()
+        | wgpu::CurrentSurfaceTexture::Suboptimal(frame)) = self.surface.get_current_texture()
         else {
             return false;
         };
         let view = frame.texture.create_view(&wgpu::TextureViewDescriptor {
-            format: Some(format),
+            format: Some(self.config.format),
             ..Default::default()
         });
-        // An sRGB target takes light and writes its bytes; another takes the bytes as they are.
-        let srgb = format.has_srgb_suffix();
-        let channel = |byte: u8| match srgb {
-            true => linear(byte),
-            false => f64::from(byte) / 255.0,
-        };
-        let colour = wgpu::Color {
-            r: channel(self.colour[0]),
-            g: channel(self.colour[1]),
-            b: channel(self.colour[2]),
-            a: 1.0,
-        };
-        let picture = self.picture.as_ref().and_then(|draw| draw(width, height));
-        let drawn = picture.filter(SplashPicture::whole).map(|picture| {
-            let at = placed((picture.width, picture.height), picture.at, (width, height));
-            (Drawn::new(ctx, &picture, format), at)
-        });
-        let mut enc = ctx
+        if let Some(bar) = &self.bar {
+            let mut uniform = bar.uniform;
+            uniform.phase[0] = sweep_phase(seconds);
+            self.queue
+                .write_buffer(&bar.buffer, 0, bytemuck::bytes_of(&uniform));
+        }
+        let mut enc = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("splash"),
@@ -115,22 +192,95 @@ impl Splash {
                     resolve_target: None,
                     depth_slice: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(colour),
+                        load: wgpu::LoadOp::Clear(self.clear),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
                 ..Default::default()
             });
-            if let Some((drawn, [x, y, w, h])) = &drawn {
-                pass.set_viewport(*x as f32, *y as f32, *w as f32, *h as f32, 0.0, 1.0);
+            let viewport = |pass: &mut wgpu::RenderPass, [x, y, w, h]: [u32; 4]| {
+                pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
+            };
+            if let Some((drawn, at)) = &self.drawn {
+                viewport(&mut pass, *at);
                 pass.set_pipeline(&drawn.pipeline);
                 pass.set_bind_group(0, &drawn.group, &[]);
                 pass.draw(0..3, 0..1);
             }
+            if let Some(bar) = &self.bar {
+                viewport(&mut pass, bar.at);
+                pass.set_pipeline(&bar.pipeline);
+                pass.set_bind_group(0, &bar.group, &[]);
+                pass.draw(0..3, 0..1);
+            }
         }
-        ctx.queue.submit([enc.finish()]);
-        ctx.queue.present(frame);
+        self.queue.submit([enc.finish()]);
+        self.queue.present(frame);
         true
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
+struct BarU {
+    track: [f32; 4],
+    sweep: [f32; 4],
+    phase: [f32; 4],
+}
+
+struct Bar {
+    at: [u32; 4],
+    uniform: BarU,
+    buffer: wgpu::Buffer,
+    pipeline: wgpu::RenderPipeline,
+    group: wgpu::BindGroup,
+}
+
+impl Bar {
+    fn new(ctx: &GpuContext, bar: &SplashBar, target: wgpu::TextureFormat) -> Bar {
+        let device = &ctx.device;
+        let srgb = target.has_srgb_suffix();
+        let colour = |rgb| {
+            let [r, g, b] = channels(srgb, rgb).map(|c| c as f32);
+            [r, g, b, 1.0]
+        };
+        let uniform = BarU {
+            track: colour(bar.track),
+            sweep: colour(bar.sweep),
+            phase: [0.0; 4],
+        };
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("splash bar"),
+            size: std::mem::size_of::<BarU>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("splash bar"),
+            entries: &[uniform_entry(0, wgpu::ShaderStages::FRAGMENT)],
+        });
+        let module = crate::shader(device, "splash bar", "splash_bar");
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("splash bar"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = fullscreen_pipeline(device, "splash bar", &module, &pl, "fs", target, None);
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("splash bar"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer.as_entire_binding(),
+            }],
+        });
+        Bar {
+            at: bar.at,
+            uniform,
+            buffer,
+            pipeline,
+            group,
+        }
     }
 }
 
@@ -270,10 +420,30 @@ mod tests {
             height,
             rgba: vec![0; bytes],
             at: None,
+            bar: None,
         };
         assert!(of(3, 2, 24).whole());
         assert!(!of(3, 2, 23).whole());
         assert!(!of(0, 2, 0).whole());
+    }
+
+    #[test]
+    fn a_loader_sweeps_over_and_over_from_its_start() {
+        assert_eq!(sweep_phase(0.0), 0.0);
+        assert_eq!(sweep_phase(-3.0), 0.0);
+        assert!((sweep_phase(SWEEP_SECONDS * 0.5) - 0.5).abs() < 1e-6);
+        assert!((sweep_phase(SWEEP_SECONDS * 2.25) - 0.25).abs() < 1e-5);
+        assert!((0..1000).all(|i| (0.0..1.0).contains(&sweep_phase(i as f32 * 0.037))));
+    }
+
+    #[test]
+    fn a_loader_is_drawn_only_where_it_stands_whole() {
+        assert!(fits([10, 10, 100, 4], (1600, 900)));
+        assert!(fits([1500, 896, 100, 4], (1600, 900)));
+        assert!(!fits([1501, 10, 100, 4], (1600, 900)));
+        assert!(!fits([10, 897, 100, 4], (1600, 900)));
+        assert!(!fits([10, 10, 0, 4], (1600, 900)));
+        assert!(!fits([u32::MAX, 0, 2, 2], (1600, 900)));
     }
 
     #[test]
