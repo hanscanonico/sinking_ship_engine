@@ -34,8 +34,9 @@ patches, worst X%; S edges shimmering; E of the eye)", and exits 1 when there is
 `view grid` and reads each buffer's tile (ADR 0136) at the episode's own blink frames, timed by
 that run's log. A buffer is listed when it blinks there over `--min` and over three times its
 usual in that window: those are where to look, the earliest in the frame's making the likeliest
-cause (bounce and the scene blinking together: the bounce; local: a light). Depth or normals
-blinking means what she shows moved, not the light. If the scene tile shows nothing, the blink
+cause: bounce and the scene together, the bounce; the scene with only what is made from it
+(stops, local exposure, bloom), its own lighting (the sun's shadows, the lamps), which no tile
+shows. Depth or normals blinking means what she shows moved, not the light. If the scene tile shows nothing, the blink
 did not come back there.
 
 --against OLD.json holds this run's episodes to an earlier report's, by time: gone, still
