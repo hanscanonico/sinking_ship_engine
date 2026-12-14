@@ -492,6 +492,34 @@ impl MatchTranscript {
         )
     }
 
+    /// A lone hit with no words of its own, as the sure hit is: a gash along her side.
+    pub const SURE_HIT_TOLD: &str = "she struck something along her side";
+
+    /// Each wound's words once, in their order, and the compartments holed.
+    pub fn wounds_told(schedule: &Arc<SinkSchedule>) -> Option<(Vec<String>, usize)> {
+        let choice = schedule.choice()?;
+        let lone: Vec<_> = choice.hit.iter().cloned().collect();
+        let wounds = if choice.wounds.is_empty() {
+            &lone
+        } else {
+            &choice.wounds
+        };
+        let mut told: Vec<String> = Vec::new();
+        for wound in wounds {
+            if !wound.told.is_empty() && !told.contains(&wound.told) {
+                told.push(wound.told.clone());
+            }
+        }
+
+        if told.is_empty() {
+            told.push(Self::SURE_HIT_TOLD.to_owned());
+        }
+
+        let damage = schedule.damage()?;
+        let walls = &schedule.structure_of(0).walls;
+        Some((told, damage.compartments(walls)))
+    }
+
     pub fn founders(labels_of: &[outcome_classifier::Outcome]) -> String {
         for (label, worded) in FOUNDERS_BY.iter() {
             if labels_of.contains(label) {

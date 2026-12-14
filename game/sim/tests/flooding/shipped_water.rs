@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::common::flooding::{root, structure};
-use crate::common::sinking::{scenario, sea};
+use crate::common::sinking::{reference_scenario, sea};
 use crate::flooding::box_barge::BoxBarge;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::must_sink::{Choice, MustSink, Origin};
@@ -226,7 +226,7 @@ fn water_on_a_wide_deck_heels_her_more_than_in_a_narrow_tank() {
 #[test]
 fn the_sea_is_drawn_once_after_the_first_hits_draws() {
     let structure = Arc::new(structure("trawler"));
-    let scenario = Arc::new(scenario("trawler_open_sea"));
+    let scenario = Arc::new(reference_scenario("trawler_open_sea"));
     let sea = Arc::new(sea());
     assert!(scenario.has_waves(), "her open sea has waves");
     let stream = SeedStreams::derive(SEED, "sink");
@@ -288,7 +288,7 @@ fn the_sea_is_drawn_once_after_the_first_hits_draws() {
 #[test]
 fn a_still_sea_draws_nothing() {
     // Her bakes, the golden match's among them (test_determinism), stay byte for byte.
-    let still = Arc::new(scenario("steamer_open_sea"));
+    let still = Arc::new(reference_scenario("steamer_open_sea"));
     assert!(!still.has_waves(), "a still sea");
     let mut stream = SeedStreams::derive(SEED, "sink");
     let before = stream.state();

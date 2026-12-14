@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::common::flooding::structure_as_godot_steps;
-use crate::common::sinking::{scenario, sea};
+use crate::common::sinking::{reference_scenario, scenario, sea};
 use sim::shared::{Hook, Shared};
 use sim::sinking::flood_watch::Law;
 use sim::sinking::{
@@ -48,7 +48,7 @@ fn a_watched_bake_is_the_bake_unwatched() {
     let structure = Arc::new(crate::common::flooding::structure("tug"));
     let damage = damage("tug");
     let sea = Arc::new(sea());
-    let cap = scenario("tug_open_sea").bake_cap;
+    let cap = reference_scenario("tug_open_sea").bake_cap;
     let unwatched = SinkStepper::new(
         Arc::new(structure_as_godot_steps("tug")),
         damage.clone(),
@@ -260,7 +260,7 @@ fn stepper(ship: &str) -> SinkStepper {
 /// Seed 0 is her sure hit.
 fn watched_in(ship: &str, setting: &str, seed_value: i64) -> Shared<FloodWatch> {
     let structure: Arc<ShipStructure> = Arc::new(crate::common::flooding::structure(ship));
-    let scenario = Arc::new(scenario(&format!("{ship}_{setting}")));
+    let scenario = Arc::new(reference_scenario(&format!("{ship}_{setting}")));
     let sea: Arc<SeaPhysics> = Arc::new(sea());
     let mut damage = if seed_value == 0 {
         let sure_hit = structure.sure_hit.clone().expect("a sure hit");

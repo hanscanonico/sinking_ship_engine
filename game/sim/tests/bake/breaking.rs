@@ -958,7 +958,7 @@ fn with_her_second_weak_spot_she_breaks_in_three() {
 /// Its holes × 0.9 and × 1.1 too, so the seed sits far from the threshold.
 fn breaks_in(seed_name: &str, pieces: usize, label: Outcome) {
     let weak = data::fixture_layout(WEAK_HULL);
-    let scenario = data::scenario("steamer_open_sea");
+    let scenario = data::reference_scenario("steamer_open_sea");
     let sea = Arc::new(data::sea());
     let choice = data::weak_choice(seed_name);
     for scale in [0.9, 1.0, 1.1] {

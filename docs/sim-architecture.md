@@ -16,7 +16,7 @@ shared freely across threads. The list (the generator's `immutable.txt`):
 
 > BrawlRules, MatchRules, MatchConfig (once set up), BonusRules, BonusKind, IndexRules,
 > ReplayRules, SeatRules, BotProfile, PropKinds, PropKind, ShipLayout, ShipStructure,
-> SinkScenario, SinkPacing, SeaPhysics, IcebergHit, HitBands, HitDamage, GirderStrength,
+> SinkScenario, SinkPacing, SeaPhysics, IcebergHit, HitBands, WoundCause, HitDamage, GirderStrength,
 > SinkSchedule, SinkTimeline, MustSink.Choice, ShipPose, CellMap, WaterFronts, LevelHull,
 > ShapeStock, snapshots (`Arc<Snapshot>`).
 
@@ -137,6 +137,8 @@ builds in steps too: `platform_rooms`, `link_decks`, `find_zones`, `find_portals
 
 `MatchConfig.Describe`/`DataHash` walk fields by reflection. Here each data class
 implements the `Describe` trait by hand (`match_config.rs`: fields in ordinal order of their
-C# names, `Unsaved` fields left out, doubles as bit hex). No golden holds a data hash, so it
+C# names, `Unsaved` fields left out, doubles as bit hex; fields of our own added since, after
+them in a `newer:` block, described only when off their default, so older data hashes as it
+did: ADR 0146). No golden holds a data hash, so it
 must be stable across machines, not equal to C#'s. `MatchConfig.DataFields` (C#'s
 `object?[]`) is the `DataFields` struct.

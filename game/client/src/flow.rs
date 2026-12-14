@@ -2145,7 +2145,7 @@ mod tests {
         assert_eq!(results.rows.len(), config.seats as usize);
         assert_eq!(results.rows.iter().filter(|row| row.local).count(), 1);
         assert!(!results.title.is_empty());
-        assert!(results.fate.starts_with("Tug"), "{}", results.fate);
+        assert!(results.fate.contains("Tug · "), "{}", results.fate);
         assert_eq!(flow.state(), State::Results);
         assert!(Arc::ptr_eq(flow.results().unwrap(), results));
         if ending.out.is_some() {

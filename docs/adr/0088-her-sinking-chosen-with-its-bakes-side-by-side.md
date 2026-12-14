@@ -1,6 +1,6 @@
 # 0088 — Her sinking chosen with its bakes side by side
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0146 (a choice holds its wounds; a bake too fast is drawn again)
 
 ## Context
 

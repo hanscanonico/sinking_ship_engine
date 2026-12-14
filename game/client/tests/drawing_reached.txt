@@ -59,7 +59,6 @@ figure_detail::distance_at — tooling: Rust-only helper for the reader and the 
 first_person_arms::FirstPersonArms::stage — tooling: Only MatchView.ShowArms calls it, for a CaptureRun station's staged picture. The client has no capture stations.
 fittings::Fittings::by_family — tooling: Rust-only diagnostic sibling of counts(), used by the fittings tests.
 fittings::Fittings::digest — tooling: Determinism digest. Unity's Fittings.Digest is read only by FittingsTests.
-fittings::Fittings::told — tooling: Diagnostic line. Unity calls it only to Debug.Log it (MatchView) and in BenchRun.
 flotsam::Flot::tilt — tooling: Rust-only test accessor (Unity's Flotsam has none). The client draws flot.turn, which already holds the tilt.
 flotsam::Flot::velocity — tooling: Rust-only test accessor. The client draws flot.at and flot.turn only, as Unity's Flotsam needs no read-out.
 furnace_fires::FurnaceFires::burning — tooling: Parity accessor for Unity's FurnaceFires.Burning(int), which nothing calls (tests use static Furnaces.Burning).

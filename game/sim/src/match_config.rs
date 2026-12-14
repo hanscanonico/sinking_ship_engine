@@ -782,17 +782,32 @@ impl<T: Describe + ?Sized> Describe for Arc<T> {
     }
 }
 
-/// Destructures whole, so a field neither walked nor listed `unhashed` does not compile.
+/// Destructures whole; a `newer` field is told only off its default, so old data hashes alike.
 macro_rules! describe_fields {
-    ($($type:ident)::+ { $($label:literal => $field:ident),* $(,)? } $(unhashed: $($skip:ident),+)?) => {
+    ($($type:ident)::+ { $($label:literal => $field:ident),* $(,)? }
+        $(newer: { $($newer_label:literal => $newer:ident),+ $(,)? })?
+        $(unhashed: $($skip:ident),+)?) => {
         impl $crate::match_config::Describe for $($type)::+ {
             fn describe_into(&self, text: &mut String) {
-                let $($type)::+ { $($field,)* $($($skip: _,)+)? } = self;
+                let $($type)::+ { $($field,)* $($($newer,)+)? $($($skip: _,)+)? } = self;
                 text.push('{');
                 $(
                     text.push_str($label);
                     $crate::match_config::Describe::describe_into($field, text);
                 )*
+                $(
+                    let fresh = Self::default();
+                    $(
+                        let mut told = String::new();
+                        $crate::match_config::Describe::describe_into($newer, &mut told);
+                        let mut was = String::new();
+                        $crate::match_config::Describe::describe_into(&fresh.$newer, &mut was);
+                        if told != was {
+                            text.push_str($newer_label);
+                            text.push_str(&told);
+                        }
+                    )+
+                )?
                 text.push('}');
             }
         }
@@ -966,6 +981,10 @@ describe_fields!(crate::sink_scenario::SinkScenario {
     ",SpareDeck=" => spare_deck,
     ",StartsAt=" => starts_at,
     ",WaveHeight=" => wave_height,
+} newer: {
+    ",SinksAfter=" => sinks_after,
+    ",SinksTypically=" => sinks_typically,
+    ",SwellChance=" => swell_chance,
 });
 
 describe_fields!(crate::prop_kind::PropKind {
@@ -1119,6 +1138,24 @@ describe_fields!(crate::sinking::hit_bands::HitBands {
     ",WeakenedTo=" => weakened_to,
     ",WeakensWithin=" => weakens_within,
     ",Width=" => width,
+} newer: {
+    ",Causes=" => causes,
+    ",Wounds=" => wounds,
+});
+
+describe_fields!(crate::sinking::hit_bands::WoundCause {
+    "Bite=" => bite,
+    ",Breach=" => breach,
+    ",Depth=" => depth,
+    ",Length=" => length,
+    ",Mirrored=" => mirrored,
+    ",Name=" => name,
+    ",Starboard=" => starboard,
+    ",StartX=" => start_x,
+    ",Told=" => told,
+    ",Weight=" => weight,
+    ",Width=" => width,
+    ",With=" => with,
 });
 
 describe_fields!(crate::sinking::iceberg_hit::IcebergHit {
@@ -1132,6 +1169,10 @@ describe_fields!(crate::sinking::iceberg_hit::IcebergHit {
     ",Side=" => side,
     ",StartX=" => start_x,
     ",Width=" => width,
+} newer: {
+    ",Breach=" => breach,
+    ",Cause=" => cause,
+    ",Told=" => told,
 });
 
 describe_fields!(crate::vec2::Vec2 {
@@ -1149,6 +1190,9 @@ describe_fields!(crate::sinking::sink_pacing::SinkPacing {
     ",PlungeFrom=" => plunge_from,
     ",PlungeLeast=" => plunge_least,
     ",Slowest=" => slowest,
+} newer: {
+    ",LengthLeast=" => length_least,
+    ",LengthMost=" => length_most,
 });
 
 describe_fields!(crate::bonus_kind::BonusKind {

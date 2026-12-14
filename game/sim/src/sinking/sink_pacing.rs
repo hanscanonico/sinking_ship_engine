@@ -44,6 +44,9 @@ pub struct SinkPacing {
     /// Physics seconds per match second.
     pub slowest: f64,
     pub fastest: f64,
+    /// Bounds on the share of `length` a sinking plays in, by its root against her typical one.
+    pub length_least: f64,
+    pub length_most: f64,
 }
 
 impl Default for SinkPacing {
@@ -58,6 +61,8 @@ impl Default for SinkPacing {
             plunge_least: 0.0,
             slowest: 0.0,
             fastest: 0.0,
+            length_least: 1.0,
+            length_most: 1.0,
         }
     }
 }
@@ -73,6 +78,11 @@ impl SinkPacing {
 
     /// `sunk`: when she first holds each SunkSteps-th of her water, -1 for never.
     pub fn clock_of(&self, sunk: &[f64]) -> PacedClock {
+        self.clock_with(sunk, 0.0)
+    }
+
+    /// `typical`: physics seconds her sinkings take, played in `length`; 0 plays each in it.
+    pub fn clock_with(&self, sunk: &[f64], typical: f64) -> PacedClock {
         let mut clock = PacedClock::even();
         let steps = sunk.len() as i32;
         let mut counts = [0i32; 4];
@@ -87,6 +97,7 @@ impl SinkPacing {
             self.end_share(),
         ];
         let end_steps = counts[Phase::End as usize] + counts[Phase::Plunge as usize];
+        let length = self.length_of(sunk, typical);
         let mut before = 0.0;
         for step in 0..steps {
             if sunk[step as usize] < 0.0 {
@@ -99,7 +110,7 @@ impl SinkPacing {
             } else {
                 counts[phase as usize]
             };
-            let mut wanted = self.length * shares[phase as usize] / among as f64;
+            let mut wanted = length * shares[phase as usize] / among as f64;
             if phase == Phase::Plunge {
                 wanted = SimMath::max(
                     wanted,
@@ -116,6 +127,18 @@ impl SinkPacing {
         }
 
         clock
+    }
+
+    /// Match seconds from the hit to her going.
+    pub fn length_of(&self, sunk: &[f64], typical: f64) -> f64 {
+        let gone = sunk.iter().copied().take_while(|&at| at >= 0.0).last();
+        match gone {
+            Some(gone) if typical > 0.0 && gone > 0.0 => {
+                let share = SimMath::sqrt(gone / typical);
+                self.length * SimMath::clamp(share, self.length_least, self.length_most)
+            }
+            _ => self.length,
+        }
     }
 
     /// The plunge's included.
@@ -162,6 +185,10 @@ impl SinkPacing {
 
         if self.slowest <= 0.0 || self.fastest < self.slowest {
             found.push("pacing: the limits must run from over 0 up".to_string());
+        }
+
+        if self.length_least <= 0.0 || self.length_most < self.length_least {
+            found.push("pacing: the length's bounds must run from over 0 up".to_string());
         }
 
         if self.plunge_least < 0.0 {

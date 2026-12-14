@@ -51,6 +51,63 @@ impl HitMapper {
         Arc::new(damage)
     }
 
+    /// Wounds in turn, fittings once; without a stream, shares even and the first's doors (ADR 0146).
+    pub fn map_wounds(
+        hits: &[Arc<IcebergHit>],
+        structure: &Arc<ShipStructure>,
+        bands: &Arc<HitBands>,
+        mut sink_stream: Option<&mut SimRng>,
+    ) -> Arc<HitDamage> {
+        let first = &hits[0];
+        let mut damage = fresh(first, structure, bands);
+        for (index, hit) in hits.iter().enumerate() {
+            if !hit.breach {
+                fire(structure, hit.start_x, &mut damage);
+                continue;
+            }
+
+            let mut wound = fresh(hit, structure, bands);
+            if wound.to_x - wound.from_x > Self::SLIVER {
+                let ends = gash(
+                    hit,
+                    structure,
+                    bands,
+                    sink_stream.as_deref_mut(),
+                    &mut wound,
+                );
+                weaken(structure, bands.weakens_within, &ends, &mut wound);
+            }
+
+            if index == 0 {
+                damage.trace = wound.trace;
+            }
+
+            for mut hole in wound.openings {
+                if index > 0 {
+                    hole.name = format!("gash{index}_{}", &hole.name["gash_".len()..]);
+                }
+
+                damage.openings.push(hole);
+            }
+
+            for wall in wound.weakened {
+                if !damage.weakened.contains(&wall) {
+                    damage.weakened.push(wall);
+                }
+            }
+        }
+
+        match sink_stream {
+            Some(stream) => fittings(structure, stream, &mut damage),
+            None => {
+                damage.jammed = first.jammed.clone();
+                damage.left_open = first.left_open.clone();
+            }
+        }
+
+        Arc::new(damage)
+    }
+
     /// Private in the C# and Godot, whose tests call it all the same: here open to them.
     #[doc(hidden)]
     pub fn weaken(structure: &ShipStructure, within: f64, ends: &[f64], damage: &mut HitDamage) {
@@ -253,6 +310,20 @@ fn weaken(structure: &ShipStructure, within: f64, ends: &[f64], damage: &mut Hit
                 damage.weakened.push(wall.name.clone());
                 break;
             }
+        }
+    }
+}
+
+/// The watertight wall across her nearest `x`, weakened as a gash's end weakens one.
+fn fire(structure: &ShipStructure, x: f64, damage: &mut HitDamage) {
+    let nearest = structure
+        .walls
+        .iter()
+        .filter(|wall| wall.axis == WallAxis::Across)
+        .min_by(|a, b| SimMath::abs(a.at - x).total_cmp(&SimMath::abs(b.at - x)));
+    if let Some(wall) = nearest {
+        if !damage.weakened.contains(&wall.name) {
+            damage.weakened.push(wall.name.clone());
         }
     }
 }

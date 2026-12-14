@@ -99,6 +99,15 @@ pub fn scenario(name: &str) -> SinkScenario {
         .unwrap_or_else(|error| panic!("{error}"))
 }
 
+/// Its bands' one hit, the ported tests' seeds picked on (ADR 0146).
+pub fn reference_scenario(name: &str) -> SinkScenario {
+    let file = format!("sinking/{name}.json");
+    let files = DataFiles::new(super::reference_root());
+    let value = files.file(&file).expect(&file);
+    SinkingLoaders::read_sink_scenario(&value, &file, Some(&files))
+        .unwrap_or_else(|error| panic!("{error}"))
+}
+
 pub fn bands(scenario: &str) -> HitBands {
     let file = format!("sinking/{scenario}.json");
     let value = DataFiles::new(root()).file(&file).expect(&file);
@@ -218,7 +227,7 @@ pub fn match_hit(seed: i64) -> Arc<Choice> {
     Arc::clone(hits.entry(seed).or_insert_with(|| {
         MustSink::choose(
             &Arc::new(super::flooding::structure("steamer")),
-            &Arc::new(scenario("steamer_open_sea")),
+            &Arc::new(reference_scenario("steamer_open_sea")),
             &SeedStreams::derive(seed, "sink"),
             &Arc::new(sea()),
         )
@@ -307,7 +316,7 @@ pub fn weak_choice(seed_name: &str) -> Arc<Choice> {
     Arc::clone(choices.entry(seed_name.to_string()).or_insert_with(|| {
         MustSink::choose(
             &Arc::new(super::flooding::fixture_structure("steamer_weak")),
-            &Arc::new(scenario("steamer_open_sea")),
+            &Arc::new(reference_scenario("steamer_open_sea")),
             &SeedStreams::derive(pinned_seed(seed_name), "sink"),
             &Arc::new(sea()),
         )
@@ -316,10 +325,7 @@ pub fn weak_choice(seed_name: &str) -> Arc<Choice> {
 
 /// TestData.BreakingSchedule: steamer_weak on her breaks_in_two seed, which parts her.
 pub fn breaking_schedule(layout: &Arc<ShipLayout>) -> SinkSchedule {
-    let scenario = fleet()
-        .scenario("steamer_weak")
-        .unwrap_or_else(|error| panic!("{error}"))
-        .expect("her scenario");
+    let scenario = reference_scenario("steamer_open_sea");
     match_schedule(
         layout,
         Some(scenario),
@@ -340,7 +346,7 @@ pub fn bake(hit: &IcebergHit, scale: f64) -> sim::sinking::SinkTimeline {
     let mut struck = hit.clone();
     struck.width = hit.width * scale;
     let structure = Arc::new(super::flooding::structure("steamer"));
-    let scenario = scenario("steamer_open_sea");
+    let scenario = reference_scenario("steamer_open_sea");
     let sea = Arc::new(sea());
     let damage = sim::sinking::HitMapper::map_explicit(
         &Arc::new(struck),
@@ -376,6 +382,7 @@ pub fn breaking(seats: i32, bonus_rules: Option<Arc<sim::BonusRules>>) -> MatchC
     );
     made.countdown_ticks = 0;
     made.bonus_rules = bonus_rules;
+    made.scenario = Arc::new(reference_scenario("steamer_open_sea"));
     baked_once(&mut made);
     made
 }

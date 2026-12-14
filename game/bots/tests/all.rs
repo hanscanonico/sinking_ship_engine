@@ -12,6 +12,8 @@ mod crowd_parallel;
 mod dump;
 #[path = "parallel.rs"]
 mod parallel;
+#[path = "sink_variety.rs"]
+mod sink_variety;
 #[path = "watch.rs"]
 mod watch;
 

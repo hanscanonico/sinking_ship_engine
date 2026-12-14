@@ -37,7 +37,7 @@ fn steamer() -> &'static Steamer {
     STEAMER.get_or_init(|| Steamer {
         structure: Arc::new(flooding::structure("steamer")),
         sea: Arc::new(flooding::sea()),
-        scenario: crate::common::sinking::scenario("steamer_open_sea"),
+        scenario: crate::common::sinking::reference_scenario("steamer_open_sea"),
     })
 }
 
@@ -496,7 +496,7 @@ fn lights_out_early_puts_her_dark_and_afloat() {
 fn on_her_side_comes_to_rest_aground_with_part_of_her_dry() {
     // 6 m of water under her (SH32): a wreck with dry footing (Q21).
     let her = steamer();
-    let coast = Arc::new(crate::common::sinking::scenario("steamer_coast"));
+    let coast = Arc::new(crate::common::sinking::reference_scenario("steamer_coast"));
     let stream = SeedStreams::derive(pinned_seed("on_her_side"), "sink");
     let choice = MustSink::choose(&her.structure, &coast, &stream, &her.sea);
     for scale in MARGINS {

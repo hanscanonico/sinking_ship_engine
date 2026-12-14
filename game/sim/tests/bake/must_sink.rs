@@ -34,7 +34,7 @@ impl Steamer {
         let hull = Arc::new(LevelHull::new(&structure.sections));
         Steamer {
             structure,
-            scenario: Arc::new(data::scenario("steamer_open_sea")),
+            scenario: Arc::new(data::reference_scenario("steamer_open_sea")),
             sea: Arc::new(data::sea()),
             hull,
         }
@@ -67,7 +67,7 @@ fn light() -> IcebergHit {
 }
 
 fn one_throw() -> SinkScenario {
-    let mut scenario = data::scenario("steamer_open_sea");
+    let mut scenario = data::reference_scenario("steamer_open_sea");
     scenario.quick_redraws = 1;
     scenario
 }
@@ -114,7 +114,7 @@ fn struck(choice: &Choice) -> String {
 
 #[test]
 fn every_match_hit_founders_within_the_cap() {
-    let cap = data::scenario("steamer_open_sea").bake_cap;
+    let cap = data::reference_scenario("steamer_open_sea").bake_cap;
     let afloat: Vec<String> = (1..=SEEDS)
         .filter_map(|seed| {
             let timeline = data::match_hit(seed)
@@ -217,7 +217,7 @@ fn quick_check_never_throws_out_a_hit_the_bake_sinks() {
 
 #[test]
 fn redraws_stay_within_their_bound() {
-    let scenario = data::scenario("steamer_open_sea");
+    let scenario = data::reference_scenario("steamer_open_sea");
     let most = scenario.bakes + 2;
     let mut strays = Vec::new();
     for seed in 1..=SEEDS {
@@ -318,7 +318,7 @@ fn sure_hit_sinks_her() {
 #[test]
 fn explicit_hits_bypass_the_rule() {
     let steamer = Steamer::new();
-    let mut given = data::scenario("steamer_open_sea");
+    let mut given = data::reference_scenario("steamer_open_sea");
     let hit = Arc::new(light());
     given.explicit_hit = Some(Arc::clone(&hit));
     let layout = data::layout("steamer");
@@ -349,7 +349,7 @@ fn explicit_hits_bypass_the_rule() {
 #[test]
 fn a_client_counts_an_explicit_hit_s_bake_as_the_host_did() {
     let steamer = Steamer::new();
-    let mut given = data::scenario("steamer_open_sea");
+    let mut given = data::reference_scenario("steamer_open_sea");
     let hit = Arc::new(light());
     given.explicit_hit = Some(Arc::clone(&hit));
     let given = Arc::new(given);
@@ -478,7 +478,7 @@ fn a_client_draws_the_host_s_hit_again_from_its_origin() {
 fn a_coast_match_hit_brings_her_to_rest_on_the_bottom() {
     // SH32; aground with part of her dry, a wreck the match plays on (Q21).
     let steamer = Steamer::new();
-    let scenario = Arc::new(data::scenario("steamer_coast"));
+    let scenario = Arc::new(data::reference_scenario("steamer_coast"));
     let mut aground = 0;
     for seed in 1..6 {
         let choice = MustSink::choose(
@@ -525,7 +525,7 @@ fn a_match_hit_sinks_her_within_its_bound() {
 #[test]
 fn the_bound_holds_drawn_hits_alone() {
     let steamer = Steamer::new();
-    let mut scenario = data::scenario("steamer_open_sea");
+    let mut scenario = data::reference_scenario("steamer_open_sea");
     scenario.sinks_within = 60.0;
     let drawn = MustSink::choose(
         &steamer.structure,

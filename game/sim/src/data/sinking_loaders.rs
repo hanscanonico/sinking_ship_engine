@@ -11,7 +11,7 @@ use crate::sink_keyframe::SinkKeyframe;
 use crate::sink_scenario::SinkScenario;
 use crate::sinking::flood_cell::{CellKind, FloodCell};
 use crate::sinking::girder_strength::GirderStrength;
-use crate::sinking::hit_bands::HitBands;
+use crate::sinking::hit_bands::{HitBands, WoundCause};
 use crate::sinking::hull_section::HullSection;
 use crate::sinking::iceberg_hit::IcebergHit;
 use crate::sinking::mass_item::MassItem;
@@ -223,6 +223,7 @@ impl SinkingLoaders {
             bite: reader.read_double("bite")?,
             jammed: reader.read_strings("jammed")?,
             left_open: reader.read_strings("left_open")?,
+            ..IcebergHit::default()
         };
         reader.end()?;
         Ok(hit)
@@ -230,7 +231,7 @@ impl SinkingLoaders {
 
     pub fn read_hit_bands(value: &JsonValue, where_: &str) -> Result<HitBands, DataError> {
         let mut reader = DataReader::new(value, "HitBands", where_)?;
-        let bands = HitBands {
+        let mut bands = HitBands {
             moment: reader.read_vec2("moment")?,
             starboard: reader.read_double("starboard")?,
             start_x: reader.read_vec2("start_x")?,
@@ -242,9 +243,39 @@ impl SinkingLoaders {
             least_run: reader.read_double("least_run")?,
             weakens_within: reader.read_double("weakens_within")?,
             weakened_to: reader.read_double("weakened_to")?,
+            ..HitBands::default()
         };
+        if reader.has("causes") {
+            bands.wounds = reader.read_vec2("wounds")?;
+            bands.causes = reader
+                .read_list("causes", Self::read_wound_cause)?
+                .into_iter()
+                .map(Arc::new)
+                .collect();
+        }
+
         reader.end()?;
         Ok(bands)
+    }
+
+    pub fn read_wound_cause(value: &JsonValue, where_: &str) -> Result<WoundCause, DataError> {
+        let mut reader = DataReader::new(value, "WoundCause", where_)?;
+        let cause = WoundCause {
+            name: reader.read_string("name")?,
+            told: reader.read_string("told")?,
+            weight: reader.read_double("weight")?,
+            breach: reader.read_bool("breach")?,
+            mirrored: reader.read_bool("mirrored")?,
+            starboard: reader.read_double("starboard")?,
+            start_x: reader.read_vec2("start_x")?,
+            length: reader.read_vec2("length")?,
+            depth: reader.read_vec2("depth")?,
+            width: reader.read_vec2("width")?,
+            bite: reader.read_vec2("bite")?,
+            with: reader.read_strings("with")?,
+        };
+        reader.end()?;
+        Ok(cause)
     }
 
     /// Pacing, bands and hit may each be `{"external": path}`, read from `files`.
@@ -281,6 +312,10 @@ impl SinkingLoaders {
 
         scenario.sea_depth = reader.read_double("sea_depth")?;
         scenario.wave_height = reader.read_vec2("wave_height")?;
+        if reader.has("swell_chance") {
+            scenario.swell_chance = reader.read_double("swell_chance")?;
+        }
+
         scenario.clock = reader.read_double("clock")?;
         if let Some(pacing) = reader.read_object("pacing")? {
             scenario.pacing = Some(Arc::new(DataFiles::read(
@@ -293,6 +328,11 @@ impl SinkingLoaders {
 
         scenario.bake_cap = reader.read_double("bake_cap")?;
         scenario.sinks_within = reader.read_double("sinks_within")?;
+        if reader.has("sinks_after") {
+            scenario.sinks_after = reader.read_double("sinks_after")?;
+            scenario.sinks_typically = reader.read_double("sinks_typically")?;
+        }
+
         scenario.quick_redraws = reader.read_int("quick_redraws")?;
         scenario.bakes = reader.read_int("bakes")?;
         scenario.rungs = reader.read_int("rungs")?;
@@ -334,7 +374,7 @@ impl SinkingLoaders {
 
     pub fn read_sink_pacing(value: &JsonValue, where_: &str) -> Result<SinkPacing, DataError> {
         let mut reader = DataReader::new(value, "SinkPacing", where_)?;
-        let pacing = SinkPacing {
+        let mut pacing = SinkPacing {
             length: reader.read_double("length")?,
             opening_until: reader.read_double("opening_until")?,
             middle_until: reader.read_double("middle_until")?,
@@ -344,7 +384,13 @@ impl SinkingLoaders {
             plunge_least: reader.read_double("plunge_least")?,
             slowest: reader.read_double("slowest")?,
             fastest: reader.read_double("fastest")?,
+            ..SinkPacing::default()
         };
+        if reader.has("length_least") {
+            pacing.length_least = reader.read_double("length_least")?;
+            pacing.length_most = reader.read_double("length_most")?;
+        }
+
         reader.end()?;
         Ok(pacing)
     }

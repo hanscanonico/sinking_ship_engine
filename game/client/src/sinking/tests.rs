@@ -21,9 +21,32 @@ pub(crate) fn config(ship: &str, seed: u64, fast: bool) -> Arc<MatchConfig> {
         args.push("--fast".to_owned());
     }
     let args = MatchArgs::parse(&args);
-    let mut problems = Vec::new();
-    RunMatch::chosen_config(&args, &mut problems)
-        .unwrap_or_else(|| panic!("no match: {}", problems.join("; ")))
+    let rules = Arc::new(
+        sim::match_rules::MatchRules::load(&args.data, sim::match_rules::MatchRules::DEFAULT_PATH)
+            .expect("match rules"),
+    );
+    let mut scenario = Arc::new(reference_scenario(&format!("{ship}_open_sea")));
+    if fast {
+        scenario = MatchConfig::quickened(Some(&scenario), rules.fast_clock).expect("quickened");
+    }
+    let mut choices = sim::match_setup::MatchSetup::chosen(&RunMatch::choices(&args));
+    choices
+        .config(&rules, Some(&scenario))
+        .expect("a match of these choices")
+}
+
+/// The scenarios these tests' seeds were timed on, frozen (ADR 0117, 0146).
+fn reference_scenario(name: &str) -> sim::sink_scenario::SinkScenario {
+    use sim::data::{DataFiles, SinkingLoaders};
+    let root = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../sim/tests/fixtures/reference"
+    );
+    let file = format!("sinking/{name}.json");
+    let files = DataFiles::new(root);
+    let value = files.file(&file).expect(&file);
+    SinkingLoaders::read_sink_scenario(&value, &file, Some(&files))
+        .unwrap_or_else(|error| panic!("{error}"))
 }
 
 pub(crate) fn first_tick(schedule: &SinkSchedule, kind: EventKind) -> i32 {

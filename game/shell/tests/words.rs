@@ -436,6 +436,54 @@ fn every_text_the_code_asks_for_is_in_each_catalogue() {
     );
 }
 
+#[test]
+fn every_wound_s_words_are_in_each_catalogue() {
+    let fleet = sim::Fleet::new(&data_root().to_string_lossy(), None);
+    let mut told = vec![sim::match_transcript::MatchTranscript::SURE_HIT_TOLD.to_owned()];
+    for ship in fleet.names() {
+        for setting in ["open_sea", "coast"] {
+            let Ok(Some(scenario)) = fleet.setting(&format!("{ship}_{setting}")) else {
+                continue;
+            };
+            for cause in scenario.hit.iter().flat_map(|bands| bands.causes.iter()) {
+                told.push(cause.told.clone());
+            }
+        }
+    }
+
+    assert!(told.len() > 20, "the fleet's causes: {}", told.len());
+    for code in ["fr", "es"] {
+        let catalog = language::load_catalog(&data_root(), code);
+        for text in &told {
+            assert!(catalog.find(text, "").is_some(), "{code} lacks \"{text}\"");
+        }
+    }
+}
+
+#[test]
+fn the_wounds_lead_the_fate_line() {
+    let told = [
+        "struck head-on, her bow crushed".to_string(),
+        "her seams sprang".to_string(),
+    ];
+    say(&Language::english(), |words| {
+        assert_eq!(
+            words.wounds(&told, 3),
+            "Struck head-on, her bow crushed; her seams sprang: 3 compartments open."
+        );
+        assert_eq!(
+            words.wounds(&told[1..], 1),
+            "Her seams sprang: 1 compartment open."
+        );
+    });
+    say(&french(), |words| {
+        assert_eq!(
+            words.wounds(&told[..1], 4),
+            "Heurtée de plein fouet, la proue écrasée : 4 compartiments ouverts."
+        );
+    });
+}
+
 // ---- HudTextTests ----
 
 #[test]
