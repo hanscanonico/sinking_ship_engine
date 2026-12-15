@@ -26,6 +26,9 @@ pub const HEADROOM: f64 = 1.85;
 pub(crate) const DOORWAY: f64 = 0.6;
 pub(crate) const PAST: f64 = 0.3;
 
+/// Along a gap, how often it is looked at for a solid past it.
+const FILLED_STEP: f64 = 0.1;
+
 const CELL: f64 = 4.0;
 
 /// Past Ceiling's own reach round a point.
@@ -325,14 +328,41 @@ impl RoomWalls {
             .room_around(Vec3::new(past.x, of.floor_height + 1.0, past.y), 0.12)
     }
 
-    /// Whether a body could pass the gap: no wall stands across the way, whatever lies past it.
+    /// Whether a body could pass the gap: no wall across the way, solids past it not filling it.
     pub(crate) fn opens(&mut self, room: usize, side: usize, gap: (f64, f64)) -> bool {
         let layout = Arc::clone(&self.filing.layout);
         let of = &layout.rooms[room];
         let middle = (gap.0 + gap.1) * 0.5;
         let here = on_side(of, side, middle, PAST);
         let past = on_side(of, side, middle, -PAST);
-        !self.walled_between(here, past, of.floor_height, of.floor_height + FULL_WALL)
+        let (bottom, top) = (of.floor_height, of.floor_height + FULL_WALL);
+        if self.walled_between(here, past, bottom, top) {
+            return false;
+        }
+        let across = Rect2::new(on_side(of, side, gap.0, -PAST), Vec2::ZERO)
+            .expand(on_side(of, side, gap.1, -PAST))
+            .grow(0.001);
+        let mut solids: Vec<Rect2> = self
+            .near(across)
+            .into_iter()
+            .map(|index| &layout.blockers[index])
+            .filter(|blocker| {
+                blocker.shape == BlockerShape::Box
+                    && blocker.bottom <= bottom + SLIVER
+                    && blocker.top >= top
+            })
+            .map(|blocker| blocker.area)
+            .collect();
+        solids.retain(|area| area.intersects(across, false));
+        let mut along = gap.0 + FILLED_STEP * 0.5;
+        while along < gap.1 {
+            let at = on_side(of, side, along, -PAST);
+            if !solids.iter().any(|area| area.grow(0.001).has_point(at)) {
+                return true;
+            }
+            along += FILLED_STEP;
+        }
+        false
     }
 
     pub fn doorways(&mut self, room: usize) -> i32 {

@@ -95,6 +95,8 @@ struct Spec {
     apart: f64,
     /// Kept clear before it, if not a body's lane.
     front: Option<f64>,
+    /// Standing across from a doorway, it may stand in the doorway's lane past `front` of it.
+    faces_door: bool,
 }
 
 impl Spec {
@@ -107,6 +109,7 @@ impl Spec {
             most,
             apart: STEP,
             front: None,
+            faces_door: false,
         }
     }
 
@@ -427,13 +430,31 @@ struct Spot {
     from: f64,
 }
 
+/// A doorway's lane into a room, and as much of it as a piece across from it keeps clear.
+struct Way {
+    side: usize,
+    /// Into another room or out, not on into more of its own.
+    door: bool,
+    lane: Rect2,
+    facing: Rect2,
+    /// Just inside it: where a body stands to use a piece across from it.
+    threshold: Vec2,
+}
+
+impl Way {
+    fn faced(&self, spec: &Spec, spot: &Spot) -> bool {
+        spec.faces_door && self.door && spot.wall.side == (self.side + 2) % 4
+    }
+}
+
 /// One room's pieces found a place one by one, each against a wall, its doors and lanes kept.
 struct Fitter<'a> {
     layout: &'a Arc<ShipLayout>,
     room: &'a ShipRoom,
     body: Body,
     runs: Vec<Wall>,
-    /// Inside its doorways, and where their leaves lie open.
+    ways: Vec<Way>,
+    /// Where its doors' leaves lie open.
     doors: Vec<Rect2>,
     /// Seats' spawns and bonus spots on its floor.
     spots: Vec<Vec2>,
@@ -457,7 +478,7 @@ impl<'a> Fitter<'a> {
                 .then(a.side.cmp(&b.side))
                 .then(a.from.total_cmp(&b.from))
         });
-        let mut doors = Vec::new();
+        let mut ways = Vec::new();
         let mut seeds = Vec::new();
         for side in 0..4 {
             for gap in walls.gaps(index, side) {
@@ -466,19 +487,30 @@ impl<'a> Fitter<'a> {
                 }
                 let a = room_walls::on_side(room, side, gap.0 - DOOR_SIDE, 0.0);
                 let b = room_walls::on_side(room, side, gap.1 + DOOR_SIDE, body.lane);
-                doors.push(span(a, b));
+                let short = room_walls::on_side(room, side, gap.1 + DOOR_SIDE, SHORT_FRONT);
                 let middle = (gap.0 + gap.1) * 0.5;
+                let beyond = walls.beyond(index, side, gap);
+                let more = usize::try_from(beyond).is_ok_and(|beyond| {
+                    let other = &layout.rooms[beyond];
+                    other.name == room.name && (other.floor_height - room.floor_height).abs() < 0.05
+                });
+                ways.push(Way {
+                    side,
+                    door: !more,
+                    lane: span(a, b),
+                    facing: span(a, short),
+                    threshold: room_walls::on_side(room, side, middle, CELL * 0.5),
+                });
                 seeds.push(room_walls::on_side(room, side, middle, OPENING_IN));
             }
         }
-        doors.extend(
-            leaves
-                .iter()
-                .filter(|(leaf, sill)| {
-                    (sill - room.floor_height).abs() < 0.05 && leaf.intersects(room.area, false)
-                })
-                .map(|&(leaf, _)| leaf),
-        );
+        let doors: Vec<Rect2> = leaves
+            .iter()
+            .filter(|(leaf, sill)| {
+                (sill - room.floor_height).abs() < 0.05 && leaf.intersects(room.area, false)
+            })
+            .map(|&(leaf, _)| leaf)
+            .collect();
         let on_floor = |height: f64| (height - room.floor_height).abs() < 1.0;
         let spawns = layout.spawns.iter().filter(|spawn| on_floor(spawn.y));
         let bonuses = layout
@@ -498,6 +530,7 @@ impl<'a> Fitter<'a> {
             room,
             body,
             runs,
+            ways,
             doors,
             spots,
             grid,
@@ -525,6 +558,7 @@ impl<'a> Fitter<'a> {
         };
         let tight = Spec {
             front: Some(SHORT_FRONT),
+            faces_door: true,
             ..lone
         };
         'closets: for count in 0..most {
@@ -632,7 +666,7 @@ impl<'a> Fitter<'a> {
                     wall,
                     from,
                 };
-                if self.room_at(walls, &spot, spec.high, spec.apart) {
+                if self.room_at(walls, &spot, spec) {
                     return Some(spot);
                 }
                 from += STEP;
@@ -641,14 +675,23 @@ impl<'a> Fitter<'a> {
         None
     }
 
-    fn room_at(&mut self, walls: &mut RoomWalls, spot: &Spot, high: f64, apart: f64) -> bool {
+    fn room_at(&mut self, walls: &mut RoomWalls, spot: &Spot, spec: &Spec) -> bool {
         let Spot { area, lane, .. } = *spot;
+        let (high, apart) = (spec.high, spec.apart);
         let room = self.room.area.grow(room_walls::SLIVER);
         let floor = self.room.floor_height;
         let inner = area.grow(-room_walls::SLIVER);
         let ahead = lane.grow(-room_walls::SLIVER);
         if !room.encloses(area)
             || !room.encloses(lane)
+            || self.ways.iter().any(|way| {
+                let kept = if way.faced(spec, spot) {
+                    way.facing
+                } else {
+                    way.lane
+                };
+                kept.intersects(area.grow(AS_WRITTEN), false)
+            })
             || self
                 .doors
                 .iter()
@@ -691,7 +734,14 @@ impl<'a> Fitter<'a> {
             .map(|other| other.blocker.area.grow(walker))
             .collect();
         grown.push(area.grow(walker));
-        self.grid.keeps_ways(&grown)
+        let faced: Vec<(usize, usize)> = self
+            .ways
+            .iter()
+            .enumerate()
+            .filter(|(_, way)| way.faced(spec, spot))
+            .filter_map(|(seed, way)| Some((seed, self.grid.open_cell(way.threshold)?)))
+            .collect();
+        self.grid.keeps_ways(&grown, &faced)
     }
 }
 
@@ -777,6 +827,10 @@ impl Grid {
         self.origin + Vec2::new((column as f64 + 0.5) * CELL, (row as f64 + 0.5) * CELL)
     }
 
+    fn open_cell(&self, at: Vec2) -> Option<usize> {
+        self.cell(at).filter(|&cell| self.open[cell])
+    }
+
     fn cell(&self, at: Vec2) -> Option<usize> {
         let off = (at - self.origin) / CELL;
         if off.x < 0.0 || off.y < 0.0 {
@@ -787,28 +841,28 @@ impl Grid {
     }
 
     /// Seeds that met still meet round `grown`, and no floor a seed reached is walled off.
-    fn keeps_ways(&self, grown: &[Rect2]) -> bool {
+    fn keeps_ways(&self, grown: &[Rect2], moved: &[(usize, usize)]) -> bool {
         let now = self.reach(grown);
         let before = &self.met;
-        for (a, &cell_a) in self.cells.iter().enumerate() {
+        let mut cells = self.cells.clone();
+        for &(seed, cell) in moved {
+            cells[seed] = Some(cell);
+        }
+        for (a, &cell_a) in cells.iter().enumerate() {
             let Some(cell_a) = cell_a else {
                 continue;
             };
             if now[cell_a] == usize::MAX {
                 return false;
             }
-            for &cell_b in self.cells.iter().skip(a + 1).flatten() {
+            for &cell_b in cells.iter().skip(a + 1).flatten() {
                 if before[cell_a] == before[cell_b] && now[cell_a] != now[cell_b] {
                     return false;
                 }
             }
         }
         let seeded = |regions: &[usize]| -> BTreeSet<usize> {
-            self.cells
-                .iter()
-                .flatten()
-                .map(|&cell| regions[cell])
-                .collect()
+            cells.iter().flatten().map(|&cell| regions[cell]).collect()
         };
         let (was, is) = (seeded(before), seeded(&now));
         (0..now.len()).all(|cell| {

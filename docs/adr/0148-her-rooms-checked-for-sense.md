@@ -1,6 +1,6 @@
 # 0148 — Her rooms checked for sense
 
-Status: accepted (2026-12-14)
+Status: accepted (2026-12-14); revised by 0151 (a doorway led to a piece)
 
 ## Context
 

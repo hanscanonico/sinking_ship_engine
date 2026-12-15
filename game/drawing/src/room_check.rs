@@ -484,6 +484,22 @@ impl<'a> Look<'a> {
         }
     }
 
+    /// A piece facing the doorway from its front's depth in or more: what the way leads to.
+    fn led_to(&self, blocker: usize, room: &ShipRoom, side: usize) -> bool {
+        let Some(piece) = self.pieces.iter().find(|piece| piece.index == blocker) else {
+            return false;
+        };
+        let plan = piece.blocker.area;
+        let line = room_walls::line_of(room, side);
+        let depth = match side {
+            0 => plan.position.y - line,
+            1 => line - plan.end().x,
+            2 => line - plan.end().y,
+            _ => plan.position.x - line,
+        };
+        piece.facing.dot(room_walls::OUTWARD[side]) > 0.5 && depth >= FRONT - SLIVER
+    }
+
     /// A doorway narrower than a body, or than it was, for something standing in it.
     fn doorways(&mut self, found: &mut Vec<Finding>) {
         let layout = Arc::clone(self.layout);
@@ -507,6 +523,7 @@ impl<'a> Look<'a> {
                             || box_.top <= floor + self.shin
                             || box_.bottom >= floor + self.head
                             || !plan.intersects(door.grow(-SLIVER), false)
+                            || self.led_to(blocker, room, side)
                         {
                             continue;
                         }
