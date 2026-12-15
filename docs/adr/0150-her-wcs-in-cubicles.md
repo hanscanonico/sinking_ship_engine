@@ -1,6 +1,6 @@
 # 0150 — Her WCs in cubicles
 
-Status: accepted (2026-12-15)
+Status: accepted (2026-12-15); revised by 0151 (a lone WC facing a doorway)
 
 ## Context
 

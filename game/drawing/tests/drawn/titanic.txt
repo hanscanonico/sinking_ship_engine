@@ -9,13 +9,13 @@ rooms 2304 Bath 160 Berths 87 Boiler 6 Cabin 944 Dining 21 Engine 4 FirstCorrido
 rooms linings 76c2c7863d26fcd0
 lamps 2838 24c678bdbad5912f
 deck lights 32 b8bb3fbf1cf29c2a
-furniture Apparatus 2 Armchair 245 BakeOven 4 Bathtub 54 Bench 26 Berth 1172 CardTable 15 Counter 3 LinenShelves 16 MessTable 69 Range 7 Settee 101 Table 78 WashBasin 150 WaterCloset 132 WritingDesk 55 71603bbc7475332e
+furniture Apparatus 2 Armchair 245 BakeOven 4 Bathtub 66 Bench 26 Berth 1182 CardTable 15 Counter 5 LinenShelves 20 MessTable 69 Range 7 Settee 101 Table 78 WashBasin 170 WaterCloset 156 WritingDesk 64 3e2c032ce67620ef
 fittings BoatFittings placements 48 quads 0 signs 0 panes 0 1e61eb6b6c0ddbbf
-fittings CabinFittings placements 4663 quads 0 signs 0 panes 0 45f2951641b627c0
+fittings CabinFittings placements 4636 quads 0 signs 0 panes 0 3a42fd56f0490ab3
 fittings CorridorFittings placements 6230 quads 0 signs 0 panes 0 bb053b7baa4c9b8f
 fittings DeckFittings placements 202 quads 0 signs 0 panes 0 3b6f27b6e53a8341
 fittings DoorFittings placements 33987 quads 0 signs 0 panes 0 5ca7fd7c7d160c14
-fittings FurnitureFittings placements 2534 quads 0 signs 0 panes 0 ee9c664f7aae26bc
+fittings FurnitureFittings placements 2617 quads 0 signs 0 panes 0 d19d7ad57649f5fb
 fittings GearFittings placements 77 quads 0 signs 0 panes 0 f7cb141badde3ac8
 fittings HoldDressing placements 613 quads 0 signs 0 panes 0 114e71a0ef31d376
 fittings HoldFittings placements 2068 quads 0 signs 0 panes 0 8514c26df7f91ad7
@@ -28,7 +28,7 @@ fittings MooringFittings placements 28 quads 0 signs 0 panes 0 f2cce57690dfc399
 fittings PortFittings placements 2098 quads 0 signs 0 panes 0 b881b35e655d0589
 fittings PublicFittings placements 789 quads 0 signs 0 panes 0 bc36f9221f5827b7
 fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
-fittings RoomDressing placements 818 quads 0 signs 0 panes 0 459b7cb02a2d1297
+fittings RoomDressing placements 802 quads 0 signs 0 panes 0 1cbca5513be4917e
 fittings ServiceFittings placements 522 quads 0 signs 0 panes 0 a53d90928991bb5f
 fittings StairFittings placements 5460 quads 0 signs 0 panes 0 723ec487ce724250
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2
