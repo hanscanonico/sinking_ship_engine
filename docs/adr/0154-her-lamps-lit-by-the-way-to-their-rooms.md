@@ -26,6 +26,16 @@ round her forward hatch likewise (02:11). By day the rooms' daylight hid it.
    did: only its place among the 96 lamps and the 24 rooms giving back changes.
 3. The search is one for the lamps and the rooms' daylight alike (`RoomDaylight::ways`), by
    a heap: 20 µs a frame on the Titanic.
+4. **A room comes to be seen over time** (added the same day, after the first version was
+   merged). Which rooms are seen changes all at once: at a step onto a stair, into a stair
+   well's box or between two decks. Along the owner's walk from 01:50 to 02:40 the first
+   version moved a lamp by more than a quarter of its light on 36 ticks of 1500, up to 90
+   lamps on one tick, most of them whole. So `ShipLamps` eases each room towards what `see`
+   tells it, by the frame's seconds: up in 1.5 s (`SEEN_RISE`), down in 3 s (`SEEN_FALL`), so
+   a room seen on and off stays seen. When the eye jumps (`JUMP_METRES`, a cut, the first
+   frame) it takes what it is told at once. And a lamp fades short of the cut over its own
+   metres, as a seen one does: ranked three times as far, it faded three times as fast as
+   the eye moved.
 
 ## Consequences
 
@@ -36,5 +46,9 @@ round her forward hatch likewise (02:11). By day the rooms' daylight hid it.
 - A room reached only by a way the search does not know (a stair with no opening in her
   data) counts as unseen. With lamps to spare it is lit as before; where more than 96 are in
   reach it is lit after those seen.
+- Along that walk no lamp moves by more than half its light in a tick; 4 ticks move one by
+  over a quarter (0.27 at most), on her stairs taken at a run, where the ranking before this
+  ADR moved one by 0.18. A hall newly seen is fully lit a second or so after the eye comes
+  to its passage.
 - One looks shot changes: a room past a doorway of the Titanic's engine room is lit a little
   more.

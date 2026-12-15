@@ -930,7 +930,7 @@ fn a_hall_down_the_passage_is_lit_before_the_cabins_round_the_eye() {
         glam::Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32),
     );
     assert_eq!(seen.len(), layout.rooms.len());
-    lamps.see(seen);
+    lamps.see(seen, f32::INFINITY);
     lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);
     assert!(lamps.share(hall) > 0.5, "lit {}", lamps.share(hall));
     let by_the_way = on_her_deck(&lamps);
@@ -942,7 +942,46 @@ fn a_hall_down_the_passage_is_lit_before_the_cabins_round_the_eye() {
     assert!(lit <= ship_lamps::MOST_LAMPS);
 
     // With nothing said of what is seen, every room counts as seen.
-    lamps.see(Vec::new());
+    lamps.see(Vec::new(), f32::INFINITY);
     lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);
     assert_eq!(on_her_deck(&lamps), straight);
+}
+
+/// On her stairs down to F deck one step of the owner's left 281 rooms unseen at once.
+#[test]
+fn a_lamp_fades_and_never_blinks_as_the_rooms_seen_change() {
+    let (layout, mut lamps, pose, _) = titanic_lit();
+    lamps.show(&pose, Some(1.0));
+    let day = drawing::room_daylight::RoomDaylight::new(&layout, Vec::new());
+    let seen = |x: f32, y: f32| day.seen(&pose, glam::Vec3::new(x, y, -6.412));
+    let (above, below) = (seen(73.824, -6.013), seen(73.66, -6.143));
+    let eye = Vec3::new(73.66, -6.143, -6.412);
+    let mut shares = |seen: &[f32], seconds: f32| -> Vec<f32> {
+        lamps.see(seen.to_vec(), seconds);
+        lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);
+        (0..lamps.count()).map(|i| lamps.share(i)).collect()
+    };
+    let most = |a: &[f32], b: &[f32]| {
+        a.iter()
+            .zip(b)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f32::max)
+    };
+    let from = shares(&above, f32::INFINITY);
+    let to = shares(&below, f32::INFINITY);
+    assert!(
+        most(&from, &to) > 0.9,
+        "at once, a lamp goes on or off whole"
+    );
+
+    let mut before = shares(&above, f32::INFINITY);
+    let frames = ((ship_lamps::SEEN_RISE + ship_lamps::SEEN_FALL) * 60.0) as usize;
+    let mut worst = 0.0;
+    for _ in 0..frames {
+        let now = shares(&below, 1.0 / 60.0);
+        worst = f32::max(worst, most(&before, &now));
+        before = now;
+    }
+    assert!(worst < 0.1, "the most a lamp moved in a frame: {worst}");
+    assert_eq!(before, to, "and it ends where it would have at once");
 }

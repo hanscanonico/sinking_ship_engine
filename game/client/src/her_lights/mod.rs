@@ -195,7 +195,7 @@ impl HerLights {
         let seen = now
             .pose
             .map(|pose| self.daylight.seen(pose, now.ship, now.camera));
-        self.lamps.see(seen.unwrap_or_default());
+        self.lamps.see(seen.unwrap_or_default(), now.fade);
         lit.lights = self
             .lamps
             .lights(now.ship, now.piece, now.camera, mains, |lamp| {

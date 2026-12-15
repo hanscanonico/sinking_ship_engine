@@ -73,6 +73,9 @@ pub(crate) const LEEWAY: f64 = 4.0;
 pub const BEHIND_RAMP: f64 = 8.0;
 /// In a room no open way leads to from the eye's, a lamp or room counts this many times as far.
 pub const UNSEEN: f64 = 3.0;
+/// Seconds a room takes to count as seen, and to stop: a lamp ranked by it fades, never blinks.
+pub const SEEN_RISE: f32 = 1.5;
+pub const SEEN_FALL: f32 = 3.0;
 
 /// A lamp fades in over FADE metres, or FADE_SHARE of the way, short of the cut (ADR 0073).
 pub const FADE: f64 = 4.0;
@@ -361,8 +364,10 @@ pub struct ShipLamps {
     glazing: Vec<(usize, Pane)>,
     in_reach: Vec<bool>,
     shares: Vec<f32>,
-    /// Per room of her layout, 0 to 1 (`RoomDaylight::seen`); empty: every room seen.
+    /// Per room of her layout, 0 to 1 (`RoomDaylight::seen`), eased; empty: every room seen.
     seen: Vec<f32>,
+    /// What `see` told last, and the seconds to ease to it by.
+    sees: (Vec<f32>, f32),
     room_near: Vec<bool>,
     walls_near: Vec<bool>,
     shadowed: Vec<usize>,
@@ -464,6 +469,7 @@ impl ShipLamps {
             in_reach: Vec::new(),
             shares: Vec::new(),
             seen: Vec::new(),
+            sees: (Vec::new(), 0.0),
             room_near: Vec::new(),
             walls_near: Vec::new(),
             shadowed: Vec::new(),
@@ -784,9 +790,30 @@ impl ShipLamps {
         }
     }
 
-    /// Before `shade`: how open the way to each of her rooms from the eye's; empty for all.
-    pub fn see(&mut self, seen: Vec<f32>) {
-        self.seen = seen;
+    /// Before `shade`: how open the way to each room from the eye's, eased by `seconds`; empty for all.
+    pub fn see(&mut self, seen: Vec<f32>, seconds: f32) {
+        self.sees = (seen, seconds);
+    }
+
+    /// Each room towards what `see` told, by its seconds; at once when the eye jumped.
+    fn ease_seen(&mut self, at_once: bool) {
+        let (to, seconds) = (&self.sees.0, std::mem::take(&mut self.sees.1));
+        if at_once || (to.is_empty() && self.seen.is_empty()) {
+            self.seen.clone_from(to);
+            return;
+        }
+        if self.seen.is_empty() {
+            self.seen.resize(to.len(), 1.0);
+        }
+        let (up, down) = (seconds / SEEN_RISE, seconds / SEEN_FALL);
+        for (room, shown) in self.seen.iter_mut().enumerate() {
+            let to = to.get(room).copied().unwrap_or(1.0);
+            *shown = if to > *shown {
+                to.min(*shown + up)
+            } else {
+                to.max(*shown - down)
+            };
+        }
     }
 
     fn unseen(&self, room: usize) -> f64 {
@@ -801,6 +828,9 @@ impl ShipLamps {
         } else {
             Vec3::ZERO
         };
+        let jumped =
+            self.shaded_from == Vec3::INF || self.shaded_from.distance_to(eye) > JUMP_METRES;
+        self.ease_seen(jumped);
         let count = self.lamps.len();
         let first = self.walls_near.len() < count;
         self.in_reach.resize(count, true);
@@ -843,9 +873,10 @@ impl ShipLamps {
         let ranked = first_of(lamps_by, MOST_LAMPS + 1, nearest);
         let cut = ranked.get(MOST_LAMPS).map(|&(far, _)| far);
         for &(far, lamp) in &ranked[..ranked.len().min(MOST_LAMPS)] {
-            // Unseen, a lamp is ranked further off; its light still reaches as far.
-            let within = faded(far / self.unseen(self.lamps[lamp].room), REACH as f64);
-            let share = cut.map_or(within, |cut| within.min(faded(far, cut)));
+            // Unseen, a lamp is ranked further off; its light reaches and fades as it did.
+            let unseen = self.unseen(self.lamps[lamp].room);
+            let within = faded(far / unseen, REACH as f64);
+            let share = cut.map_or(within, |cut| within.min(faded(far / unseen, cut / unseen)));
             if share > 0.0 {
                 rank[lamp] |= 1;
                 self.shares[lamp] = share;
@@ -884,9 +915,7 @@ impl ShipLamps {
         self.shadowed.clear();
 
         // A jump, or the first shading since she was shown lit.
-        let jumped = self.shaded_from == Vec3::INF
-            || self.shaded_from.distance_to(eye) > JUMP_METRES
-            || !self.shaded_lit;
+        let jumped = jumped || !self.shaded_lit;
         self.shaded_from = eye;
         self.shaded_lit = self.showed;
         let mut placing = 0;
