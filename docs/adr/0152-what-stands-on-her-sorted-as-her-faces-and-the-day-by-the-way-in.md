@@ -1,6 +1,6 @@
 # 0152 — What stands on her is sorted as her faces are, and the day reaches a room by the way in
 
-Status: accepted (2026-12-15)
+Status: accepted (2026-12-15); revised by 0153
 
 ## Context
 

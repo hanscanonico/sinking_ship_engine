@@ -57,6 +57,7 @@ impl Daylight {
                     up: on.transform_vector3(opening.up),
                     beyond: opening.beyond.map_or(Beyond::Open, Beyond::Room),
                     through: opening.through,
+                    blend: opening.blend,
                 }
             })
             .collect();

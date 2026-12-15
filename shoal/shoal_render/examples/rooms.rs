@@ -135,6 +135,7 @@ fn main() {
         up: Vec3::new(0.0, door_head, 0.0),
         beyond: Beyond::Open,
         through: 1.0,
+        blend: 0.0,
     };
     // The sun high on her quarter, the door in the shade of its own wall.
     let light = Lighting::from_sun_elevation(38.0, 200.0);

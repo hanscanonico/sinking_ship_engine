@@ -181,6 +181,23 @@ fn her_reception_room_is_lit_from_side_to_side() {
         );
     }
     assert!(openings.len() <= 256, "{} openings", openings.len());
+    // Its parts have no wall between: their light runs together across each seam.
+    let blent = |o: &&drawing::room_daylight::ShownOpening| {
+        reception.contains(&o.room) && o.beyond.is_some_and(|other| reception.contains(&other))
+    };
+    let seams: Vec<_> = openings.iter().filter(blent).collect();
+    assert!(seams.len() >= 4, "{} seams within it", seams.len());
+    for seam in seams {
+        assert!(
+            (1.0..=3.0).contains(&seam.blend),
+            "blent over {}",
+            seam.blend
+        );
+        assert_eq!(seam.through, 1.0);
+    }
+    let onto_air = openings.iter().filter(|o| o.beyond.is_none());
+    assert!(onto_air.clone().count() > 0);
+    assert!(onto_air.clone().all(|o| o.blend == 0.0));
 }
 
 #[test]

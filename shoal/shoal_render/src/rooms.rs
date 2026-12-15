@@ -44,6 +44,8 @@ pub struct Aperture {
     pub beyond: Beyond,
     /// 1 open, a pane's glass less, 0 shut.
     pub through: f32,
+    /// Metres either side over which the two rooms' light runs together; 0 with a wall round it.
+    pub blend: f32,
 }
 
 impl Aperture {
@@ -110,8 +112,11 @@ pub(crate) struct RoomU {
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(crate) struct ApertureU {
+    /// w: its blend, metres.
     corner: [f32; 4],
+    /// w: the room beyond.
     along: [f32; 4],
+    /// w: 1 onto the open air.
     up: [f32; 4],
     light: [[f32; 4]; 3],
 }
@@ -191,10 +196,14 @@ pub(crate) fn pack(
             if a.room != index || next >= MAX_APERTURES {
                 continue;
             }
+            let (blend, other, open) = match a.beyond {
+                Beyond::Open => (0.0, 0.0, 1.0),
+                Beyond::Room(other) => (a.blend.max(0.0), other as f32, 0.0),
+            };
             u.apertures[next] = ApertureU {
-                corner: a.corner.extend(0.0).into(),
-                along: a.along.extend(0.0).into(),
-                up: a.up.extend(0.0).into(),
+                corner: a.corner.extend(blend).into(),
+                along: a.along.extend(other).into(),
+                up: a.up.extend(open).into(),
                 light: lins.apertures[k].packed(),
             };
             next += 1;
@@ -408,7 +417,20 @@ mod tests {
             up: Vec3::new(0.0, 2.0, 0.0),
             beyond,
             through: 1.0,
+            blend: 0.0,
         }
+    }
+
+    #[test]
+    fn the_lit_pass_with_her_rooms_in_it_is_valid_wgsl() {
+        let module = naga::front::wgsl::parse_str(&crate::wgsl::source("pbr"))
+            .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&crate::wgsl::source("pbr"))));
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::default(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|e| panic!("{e:?}"));
     }
 
     #[test]
@@ -537,10 +559,39 @@ mod tests {
     }
 
     #[test]
+    fn a_seam_is_packed_with_its_blend_and_the_room_past_it() {
+        let half = Vec3::new(2.0, 1.25, 1.5);
+        let rooms = [room(Vec3::ZERO, half), room(Vec3::new(4.0, 0.0, 0.0), half)];
+        let seam = Aperture {
+            blend: 3.0,
+            ..door(1, Beyond::Room(0))
+        };
+        // A blend on an opening onto the open air means nothing: there is no room past it.
+        let open = Aperture {
+            blend: 3.0,
+            ..door(0, Beyond::Open)
+        };
+        let all = [open, door(0, Beyond::Room(1)), seam];
+        let u = pack(&rooms, &all, &[], &noon());
+        assert_eq!(u.head, [2, 3, 0, 0]);
+        let w = |k: usize| {
+            [
+                u.apertures[k].corner[3],
+                u.apertures[k].along[3],
+                u.apertures[k].up[3],
+            ]
+        };
+        assert_eq!(w(0), [0.0, 0.0, 1.0], "onto the open air");
+        assert_eq!(w(1), [0.0, 1.0, 0.0], "a doorway into room 1");
+        assert_eq!(w(2), [3.0, 0.0, 0.0], "a seam with room 0");
+    }
+
+    #[test]
     fn openings_naming_no_room_given_or_shut_are_left_out() {
         let rooms = [room(Vec3::ZERO, Vec3::ONE)];
         let shut = Aperture {
             through: 0.0,
+            blend: 0.0,
             ..door(0, Beyond::Open)
         };
         let (_, kept) = work_out(
@@ -581,6 +632,7 @@ mod tests {
         let many = vec![room(Vec3::ZERO, Vec3::ONE); MAX_ROOMS + 2];
         let shut = Aperture {
             through: 0.0,
+            blend: 0.0,
             ..door(MAX_ROOMS, Beyond::Open)
         };
         let doors = [
