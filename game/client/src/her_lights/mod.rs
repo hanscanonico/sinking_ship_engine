@@ -192,6 +192,10 @@ impl HerLights {
         self.hanging
             .drawn(now.rolling, |lamp| lamps.glow(lamp, mains), items);
         let hanging = &self.hanging;
+        let seen = now
+            .pose
+            .map(|pose| self.daylight.seen(pose, now.ship, now.camera));
+        self.lamps.see(seen.unwrap_or_default());
         lit.lights = self
             .lamps
             .lights(now.ship, now.piece, now.camera, mains, |lamp| {

@@ -20,6 +20,8 @@ use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
 use sim::vec2::Vec2;
+use std::cmp::{Ordering, Reverse};
+use std::collections::BinaryHeap;
 use std::sync::Arc;
 
 /// Shoal's MAX_ROOMS.
@@ -54,6 +56,9 @@ const SEAM_BLEND_LEAST: f32 = 1.0;
 const EYE_NEAR: f32 = 3.0;
 /// Metres a way through a deck counts for over its length: little is seen through a stairwell.
 const DECK_WAY: f32 = 6.0;
+/// Metres by the way a room is seen from the eye's (her lamps' reach), fading over its last share.
+const SEEN_REACH: f32 = 40.0;
+const SEEN_FADE: f32 = 0.25;
 
 /// Luminance, as the paint's picture and tint come to on average.
 pub fn albedo(paint: ShipPaint) -> f32 {
@@ -216,6 +221,31 @@ pub struct RoomDaylight {
     panes: Vec<Pane>,
     /// Per box, the largest first.
     of_box: Vec<Vec<usize>>,
+    /// Her layout's rooms, counted.
+    rooms: usize,
+}
+
+/// A box reached: the metres to it, where the way comes into it, the least let through on it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Way {
+    far: f32,
+    at: usize,
+    from: Vec3,
+    open: f32,
+}
+
+impl Eq for Way {}
+
+impl Ord for Way {
+    fn cmp(&self, other: &Way) -> Ordering {
+        self.far.total_cmp(&other.far).then(self.at.cmp(&other.at))
+    }
+}
+
+impl PartialOrd for Way {
+    fn partial_cmp(&self, other: &Way) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 impl RoomDaylight {
@@ -423,6 +453,7 @@ impl RoomDaylight {
             openings,
             panes,
             of_box,
+            rooms: layout.rooms.len(),
         }
     }
 
@@ -432,6 +463,7 @@ impl RoomDaylight {
             openings: Vec::new(),
             panes,
             of_box: Vec::new(),
+            rooms: 0,
         }
     }
 
@@ -518,59 +550,83 @@ impl RoomDaylight {
         (rooms, lit)
     }
 
-    /// MOST boxes, first those the eye's room opens onto by the shortest way through her openings.
-    fn nearest(&self, pose: &ShipPose, eye: Vec3) -> Vec<usize> {
-        // Per box reached: the metres to it, and where the way comes into it.
-        let mut ways: Vec<(usize, f32, Vec3)> = self
-            .boxes
-            .iter()
-            .enumerate()
-            .filter(|(_, b)| b.holds(eye, 0.0))
-            .map(|(k, _)| (k, 0.0, eye))
-            .collect();
-        if ways.is_empty() {
-            ways = self
-                .boxes
-                .iter()
-                .enumerate()
-                .map(|(k, b)| (k, b.distance(eye), eye))
-                .filter(|(_, d, _)| *d < EYE_NEAR)
-                .collect();
+    /// Boxes by the shortest way to them from the eye's through her openings, the nearest first.
+    fn ways(&self, pose: &ShipPose, eye: Vec3, most: usize, reach: f32) -> Vec<Way> {
+        let mut least = vec![f32::INFINITY; self.boxes.len()];
+        let mut done = vec![false; self.boxes.len()];
+        let mut next: BinaryHeap<Reverse<Way>> = BinaryHeap::new();
+        let held = |b: &RoomBox| b.holds(eye, 0.0);
+        let inside = self.boxes.iter().any(held);
+        for (at, b) in self.boxes.iter().enumerate() {
+            let far = if inside { 0.0 } else { b.distance(eye) };
+            if (inside && held(b)) || (!inside && far < EYE_NEAR) {
+                least[at] = far;
+                next.push(Reverse(Way {
+                    far,
+                    at,
+                    from: eye,
+                    open: 1.0,
+                }));
+            }
         }
-        let mut near: Vec<usize> = Vec::new();
-        while near.len() < MOST {
-            let next = ways
-                .iter()
-                .enumerate()
-                .filter(|(_, (k, _, _))| !near.contains(k))
-                .min_by(|a, b| a.1 .1.total_cmp(&b.1 .1).then(a.1 .0.cmp(&b.1 .0)))
-                .map(|(at, _)| at);
-            let Some(next) = next else {
-                break;
-            };
-            let (k, so_far, from) = ways[next];
-            if so_far >= REACH {
+        let mut ways = Vec::new();
+        while let Some(Reverse(way)) = next.pop() {
+            if way.far >= reach || ways.len() >= most {
                 break;
             }
-            near.push(k);
-            for &index in &self.of_box[k] {
+            if done[way.at] {
+                continue;
+            }
+            done[way.at] = true;
+            for &index in &self.of_box[way.at] {
                 let opening = &self.openings[index];
                 let Beyond::Room(other) = opening.beyond else {
                     continue;
                 };
-                if near.contains(&other) || self.letting(pose, opening) <= 0.0 {
+                if done[other] {
+                    continue;
+                }
+                let letting = self.letting(pose, opening);
+                if letting <= 0.0 {
                     continue;
                 }
                 let through = opening.middle();
                 let deck = if opening.up.y == 0.0 { DECK_WAY } else { 0.0 };
-                let far = so_far + from.distance(through) + deck;
-                match ways.iter_mut().find(|(k, _, _)| *k == other) {
-                    Some(way) if way.1 <= far => {}
-                    Some(way) => *way = (other, far, through),
-                    None => ways.push((other, far, through)),
+                let far = way.far + way.from.distance(through) + deck;
+                if far < least[other] {
+                    least[other] = far;
+                    next.push(Reverse(Way {
+                        far,
+                        at: other,
+                        from: through,
+                        open: way.open.min(letting),
+                    }));
                 }
             }
+            ways.push(way);
         }
+        ways
+    }
+
+    /// Per room of her layout, 0 to 1: how open the way to it from the eye's room; empty in none.
+    pub fn seen(&self, pose: &ShipPose, eye: Vec3) -> Vec<f32> {
+        let ways = self.ways(pose, eye, usize::MAX, SEEN_REACH);
+        if ways.is_empty() {
+            return Vec::new();
+        }
+        let mut seen = vec![0.0; self.rooms];
+        for way in ways {
+            let fade = (SEEN_REACH - way.far) / (SEEN_REACH * SEEN_FADE);
+            let room = &mut seen[self.boxes[way.at].room];
+            *room = f32::max(*room, way.open * fade.clamp(0.0, 1.0));
+        }
+        seen
+    }
+
+    /// MOST boxes, first those the eye's room opens onto by the shortest way through her openings.
+    fn nearest(&self, pose: &ShipPose, eye: Vec3) -> Vec<usize> {
+        let ways = self.ways(pose, eye, MOST, REACH);
+        let mut near: Vec<usize> = ways.iter().map(|way| way.at).collect();
         // What is left of MOST, to the nearest in a straight line: rooms past a pane or a wall.
         let mut rest: Vec<(f32, usize)> = self
             .boxes

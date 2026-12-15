@@ -1,6 +1,6 @@
 # 0073 — Her lamps fade in as the eye nears them, and light further
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); revised by 0154
 
 ## Context
 

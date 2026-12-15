@@ -900,3 +900,49 @@ fn a_lamp_counts_further_the_further_behind_the_eye_it_lies() {
     assert_eq!(ship_lamps::faded(10.0, 10.0), 0.0, "none at the cut");
     assert_eq!(ship_lamps::faded(10.0 - ship_lamps::FADE, 10.0), 1.0);
 }
+
+/// The owner's E deck by night: a hall 10 m down the passage stood black, its globes glowing.
+#[test]
+fn a_hall_down_the_passage_is_lit_before_the_cabins_round_the_eye() {
+    let (layout, mut lamps, pose, _) = titanic_lit();
+    lamps.show(&pose, Some(1.0));
+    let eye = Vec3::new(67.27, -4.34, -3.94);
+    let on_her_deck = |lamps: &ShipLamps| {
+        (0..lamps.count())
+            .filter(|&i| lamps.share(i) > 0.0)
+            .filter(|&i| (lamps.lamp(i).room_box.floor - (eye.y - 1.6)).abs() < 1.0)
+            .count()
+    };
+    let hall = (0..lamps.count())
+        .find(|&i| lamps.lamp(i).place.distance_to(Vec3::new(76.8, -3.8, -5.3)) < 0.3)
+        .expect("the lamp in the hall forward");
+    lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);
+    let straight = on_her_deck(&lamps);
+    assert_eq!(
+        lamps.share(hall),
+        0.0,
+        "by the straight line it is past the cut"
+    );
+
+    let day = drawing::room_daylight::RoomDaylight::new(&layout, Vec::new());
+    let seen = day.seen(
+        &pose,
+        glam::Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32),
+    );
+    assert_eq!(seen.len(), layout.rooms.len());
+    lamps.see(seen);
+    lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);
+    assert!(lamps.share(hall) > 0.5, "lit {}", lamps.share(hall));
+    let by_the_way = on_her_deck(&lamps);
+    assert!(
+        by_the_way > straight + 20,
+        "{by_the_way} on her deck, {straight} before"
+    );
+    let lit = (0..lamps.count()).filter(|&i| lamps.share(i) > 0.0).count();
+    assert!(lit <= ship_lamps::MOST_LAMPS);
+
+    // With nothing said of what is seen, every room counts as seen.
+    lamps.see(Vec::new());
+    lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);
+    assert_eq!(on_her_deck(&lamps), straight);
+}

@@ -244,3 +244,58 @@ fn no_opening_between_two_rooms_goes_through_a_wall() {
         }
     }
 }
+
+#[test]
+fn a_room_is_seen_by_the_open_way_to_it_and_not_past_a_shut_door() {
+    use drawing::room_daylight::{Beyond, Gate};
+    let (layout, found) = rooms_of("titanic");
+    let eye = GVec3::new(67.27, -4.34, -3.94);
+    let open = resting(&layout);
+    let seen = found.seen(&open, eye);
+    assert_eq!(seen.len(), layout.rooms.len());
+    let own = found
+        .boxes()
+        .iter()
+        .find(|b| eye.cmpge(b.min).all() && eye.cmple(b.max).all())
+        .expect("the eye's room");
+    assert_eq!(seen[own.room], 1.0);
+    assert!(seen.iter().all(|s| (0.0..=1.0).contains(s)));
+    let count = |seen: &[f32]| seen.iter().filter(|s| **s > 0.0).count();
+    assert!(count(&seen) > 100, "{} rooms seen", count(&seen));
+    // The cabin over the eye's head is nearer than the hall down the passage, and not seen.
+    let over = found
+        .boxes()
+        .iter()
+        .find(|b| {
+            let above = eye + GVec3::Y * 2.9;
+            above.cmpge(b.min).all() && above.cmple(b.max).all()
+        })
+        .expect("a room on the deck over the eye");
+    assert_eq!(seen[over.room], 0.0, "{}", layout.rooms[over.room].name);
+
+    // Her watertight doors are the leaves that shut: from beside one, the rooms past it.
+    let leaves = |shut: f64| {
+        let mut pose = resting(&layout);
+        for opening in found.openings() {
+            if let Gate::Leaf(name) = &opening.gate {
+                pose.doors_shut.insert(name.clone(), shut);
+            }
+        }
+        pose
+    };
+    let hidden = found.openings().iter().find_map(|door| {
+        let (Gate::Leaf(_), Beyond::Room(past)) = (&door.gate, door.beyond) else {
+            return None;
+        };
+        let beside = found.boxes()[door.room].middle();
+        let past = found.boxes()[past].room;
+        let shut = found.seen(&leaves(1.0), beside);
+        (found.seen(&open, beside)[past] > 0.9 && shut[past] == 0.0).then_some((beside, past))
+    });
+    let (beside, past) = hidden.expect("a room seen only through a watertight door");
+    let ajar = found.seen(&leaves(0.5), beside)[past];
+    assert!((ajar - 0.5).abs() < 1e-6, "half shut, half seen: {ajar}");
+
+    // On her open deck no room is the eye's: nothing is said, and every room counts as seen.
+    assert!(found.seen(&open, GVec3::new(0.0, 60.0, 0.0)).is_empty());
+}
