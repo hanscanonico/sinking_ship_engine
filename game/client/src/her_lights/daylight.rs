@@ -23,6 +23,12 @@ impl Daylight {
         (self.rooms.boxes().len(), self.rooms.openings().len())
     }
 
+    /// For `Lamps::see`: how open the way to each room from the eye's.
+    pub fn seen(&self, pose: &ShipPose, ship: Mat4, camera: &Camera) -> Vec<f32> {
+        let eye = ship.inverse().transform_point3(camera.position);
+        self.rooms.seen(pose, eye)
+    }
+
     /// `piece`: the matrix of the piece of her at a length along her.
     pub fn lights(
         &self,

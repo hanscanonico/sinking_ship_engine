@@ -71,6 +71,8 @@ pub const MOST_WALLED: usize = 4;
 pub const BEHIND: f64 = 3.0;
 pub(crate) const LEEWAY: f64 = 4.0;
 pub const BEHIND_RAMP: f64 = 8.0;
+/// In a room no open way leads to from the eye's, a lamp or room counts this many times as far.
+pub const UNSEEN: f64 = 3.0;
 
 /// A lamp fades in over FADE metres, or FADE_SHARE of the way, short of the cut (ADR 0073).
 pub const FADE: f64 = 4.0;
@@ -359,6 +361,8 @@ pub struct ShipLamps {
     glazing: Vec<(usize, Pane)>,
     in_reach: Vec<bool>,
     shares: Vec<f32>,
+    /// Per room of her layout, 0 to 1 (`RoomDaylight::seen`); empty: every room seen.
+    seen: Vec<f32>,
     room_near: Vec<bool>,
     walls_near: Vec<bool>,
     shadowed: Vec<usize>,
@@ -459,6 +463,7 @@ impl ShipLamps {
             glazing: Vec::new(),
             in_reach: Vec::new(),
             shares: Vec::new(),
+            seen: Vec::new(),
             room_near: Vec::new(),
             walls_near: Vec::new(),
             shadowed: Vec::new(),
@@ -779,6 +784,16 @@ impl ShipLamps {
         }
     }
 
+    /// Before `shade`: how open the way to each of her rooms from the eye's; empty for all.
+    pub fn see(&mut self, seen: Vec<f32>) {
+        self.seen = seen;
+    }
+
+    fn unseen(&self, room: usize) -> f64 {
+        let seen = self.seen.get(room).map_or(1.0, |seen| *seen as f64);
+        UNSEEN - (UNSEEN - 1.0) * seen
+    }
+
     /// `facing` zero looks every way; those behind count further (`behind`).
     pub fn shade(&mut self, eye: Vec3, facing: Vec3, turn: Quat) {
         let way = if facing.length() > 0.0 {
@@ -809,7 +824,7 @@ impl ShipLamps {
             let far = seen_lamp(&lamp.room_box, lamp.place, eye);
             if far < REACH as f64 {
                 let behind = behind(ahead(lamp.place, eye, way));
-                lamps_by.push((far * behind, index));
+                lamps_by.push((far * behind * self.unseen(lamp.room), index));
             }
 
             // What a room gives back is lit by how near its room is, not its first lamp.
@@ -817,7 +832,7 @@ impl ShipLamps {
                 let room = seen(&lamp.room_box, eye);
                 if room < REACH as f64 {
                     let behind = behind(room_ahead(&lamp.room_box, eye, way));
-                    rooms_by.push((room * behind, index));
+                    rooms_by.push((room * behind * self.unseen(lamp.room), index));
                 }
             }
         }
@@ -826,11 +841,11 @@ impl ShipLamps {
         rank.resize(count, 0);
         // Each fades in short of the cut, so none pops on or off as the eye moves.
         let ranked = first_of(lamps_by, MOST_LAMPS + 1, nearest);
-        let cut = ranked
-            .get(MOST_LAMPS)
-            .map_or(REACH as f64, |&(far, _)| far.min(REACH as f64));
+        let cut = ranked.get(MOST_LAMPS).map(|&(far, _)| far);
         for &(far, lamp) in &ranked[..ranked.len().min(MOST_LAMPS)] {
-            let share = faded(far, cut);
+            // Unseen, a lamp is ranked further off; its light still reaches as far.
+            let within = faded(far / self.unseen(self.lamps[lamp].room), REACH as f64);
+            let share = cut.map_or(within, |cut| within.min(faded(far, cut)));
             if share > 0.0 {
                 rank[lamp] |= 1;
                 self.shares[lamp] = share;
@@ -842,6 +857,7 @@ impl ShipLamps {
         }
 
         for (at, &(far, lamp)) in first_of(rooms_by, MOST_ROOMS, nearest).iter().enumerate() {
+            let far = far / self.unseen(self.lamps[lamp].room);
             rank[lamp] |= if at < MOST_WALLED && far < WALL_REACH as f64 {
                 6
             } else {

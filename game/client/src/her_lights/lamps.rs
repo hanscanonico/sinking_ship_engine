@@ -57,6 +57,11 @@ impl Lamps {
         self.lamps.show(pose, Some(seconds));
     }
 
+    /// Before `lights`: `Daylight::seen`, or empty for every room.
+    pub fn see(&mut self, seen: Vec<f32>) {
+        self.lamps.see(seen);
+    }
+
     /// `hung`: a hanging lamp's light as it swings, in its piece's space.
     pub fn lights(
         &mut self,
