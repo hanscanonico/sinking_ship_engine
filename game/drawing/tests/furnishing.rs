@@ -78,7 +78,7 @@ fn each_piece_stands_on_a_floor_clear_of_every_other_box() {
     let pieces = furnished(&layout);
     for &(index, piece) in &pieces {
         assert!(
-            piece.top - piece.bottom <= FURNITURE_HEIGHT,
+            piece.name == furnishing::PARTITION || piece.top - piece.bottom <= FURNITURE_HEIGHT,
             "{index}: too tall"
         );
         assert!(
