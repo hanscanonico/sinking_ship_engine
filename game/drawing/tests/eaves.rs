@@ -496,3 +496,60 @@ impl Outside {
         })
     }
 }
+
+/// The owner's arms went black by day on her A deck, at 60.38, 9.69: in a cell, under her eaves.
+#[test]
+fn what_stands_on_her_promenade_is_lit_as_its_deck_is() {
+    let layout = common::ship("titanic");
+    let cells = CellMap::new_standing(Arc::clone(layout.structure.as_ref().unwrap()), true);
+    let indoors = cover::Indoors::of(&layout).unwrap();
+    let sorted = ship_drawing::indoors(&layout).unwrap();
+    for (x, z) in [(60.38, 9.69), (-10.0, 9.4), (2.5, -9.6), (30.0, 9.5)] {
+        let chest = Vec3::new(x, 6.0, z);
+        assert!(cover::covered(Some(&cells), chest), "{x}, {z} is in a cell");
+        assert!(
+            !sorted(axes::point(chest)),
+            "her deck at {x}, {z} is out of doors"
+        );
+        assert!(
+            !indoors.holds(Some(&cells), chest),
+            "and so is what stands at {x}, {z}"
+        );
+        assert!(!cover::inside(Some(&indoors), Some(&cells), chest));
+        assert!(
+            cover::inside(None, Some(&cells), chest),
+            "unsorted, by her cells alone"
+        );
+    }
+    for at in [Vec3::new(-70.0, 9.5, 0.0), Vec3::new(30.0, 6.0, 0.0)] {
+        assert!(indoors.holds(Some(&cells), at), "in her house at {}", at.x);
+    }
+    assert!(
+        !indoors.holds(Some(&cells), Vec3::new(60.0, 10.0, -9.5)),
+        "on her boat deck"
+    );
+}
+
+/// The stairs from her boat deck land by an alcove in her A deck's house: it showed black by day.
+#[test]
+fn an_alcove_no_room_holds_off_her_deck_is_the_open_air() {
+    let layout = common::ship("titanic");
+    let indoors = ship_drawing::indoors(&layout).unwrap();
+    for z in [8.8, -8.8] {
+        for y in [5.8, 7.0] {
+            assert!(
+                !indoors(axes::point_of(62.7, y, z)),
+                "her alcove at z {z}, y {y}"
+            );
+        }
+    }
+    assert!(
+        !indoors(axes::point_of(-21.0, 9.0, 6.0)),
+        "the nook on her boat deck"
+    );
+    // A room's doorway onto a deck stays indoors: the wheelhouse, a pace in from its door.
+    assert!(
+        indoors(axes::point_of(62.76, 9.5, -3.76)),
+        "in her wheelhouse"
+    );
+}

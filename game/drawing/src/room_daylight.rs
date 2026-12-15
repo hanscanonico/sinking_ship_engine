@@ -6,10 +6,13 @@ pub use crate::fittings::Pane;
 use crate::lamp_places::Overhead;
 use crate::maths::first_of;
 use crate::paint::{Lining, ShipPaint};
+use crate::plan_grid::PlanGrid;
 use crate::room_lining::{self, RoomLining};
+use crate::room_walls;
 use crate::ship_drawing::DECK_THICKNESS;
 use crate::window_daylight;
 use glam::Vec3;
+use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::ship_room::ShipRoom;
@@ -20,7 +23,7 @@ use sim::vec2::Vec2;
 use std::sync::Arc;
 
 /// Shoal's MAX_ROOMS.
-pub const MOST: usize = 32;
+pub const MOST: usize = 64;
 pub const REACH: f32 = 30.0;
 pub(crate) const MOST_OPENINGS: usize = 12;
 
@@ -33,6 +36,21 @@ pub(crate) const SIDE_HEIGHT: f64 = 1.0;
 /// Narrower is a pipe.
 pub(crate) const VENT_LEAST: f64 = 0.3;
 pub(crate) const COVER_NEAR: f64 = 0.1;
+
+/// Metres between two rooms' rectangles that meet: a wall's thickness may part them.
+const SEAM_NEAR: f32 = 0.25;
+const SEAM_LEAST: f32 = 0.6;
+/// How far their floors may differ, and the least height they share.
+const SEAM_STEP: f32 = 0.3;
+const SEAM_HIGH: f32 = 1.0;
+/// Over the floor: what ends lower lets the light over it, what starts higher is a lintel.
+const SEAM_WALL: f32 = 1.5;
+/// The plan grid's squares, metres.
+const SEAM_SQUARE: f64 = 2.0;
+/// Metres round the eye a room is taken for the eye's, where no room holds it.
+const EYE_NEAR: f32 = 3.0;
+/// Metres a way through a deck counts for over its length: little is seen through a stairwell.
+const DECK_WAY: f32 = 6.0;
 
 /// Luminance, as the paint's picture and tint come to on average.
 pub fn albedo(paint: ShipPaint) -> f32 {
@@ -303,6 +321,8 @@ impl RoomDaylight {
             }
         }
 
+        seams(layout, &boxes, &mut openings);
+
         for (index, pane) in panes.iter().enumerate() {
             let Some(Beyond::Room(room)) = side_of(pane.at + pane.inward * SIDE as f32) else {
                 continue;
@@ -446,21 +466,12 @@ impl RoomDaylight {
 
     /// For `Renderer::set_rooms`; `eye` in her ship space.
     pub fn show(&self, pose: &ShipPose, eye: Vec3) -> (Vec<ShownRoom>, Vec<ShownOpening>) {
-        let mut near: Vec<(f32, usize)> = self
-            .boxes
-            .iter()
-            .enumerate()
-            .map(|(k, b)| (b.distance(eye), k))
-            .filter(|(d, _)| *d < REACH)
-            .collect();
-        let near = first_of(&mut near, MOST, |a, b| {
-            a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
-        });
+        let near = self.nearest(pose, eye);
         // MOST rooms at most: walking them is cheap.
-        let shown_as = |box_index: usize| near.iter().position(|&(_, k)| k == box_index);
+        let shown_as = |box_index: usize| near.iter().position(|&k| k == box_index);
         let rooms = near
             .iter()
-            .map(|&(_, k)| {
+            .map(|&k| {
                 let b = &self.boxes[k];
                 ShownRoom {
                     min: b.min,
@@ -470,7 +481,7 @@ impl RoomDaylight {
             })
             .collect();
         let mut lit = Vec::new();
-        for (shown, &(_, k)) in near.iter().enumerate() {
+        for (shown, &k) in near.iter().enumerate() {
             for &index in &self.of_box[k] {
                 let opening = &self.openings[index];
                 let beyond = match opening.beyond {
@@ -496,6 +507,193 @@ impl RoomDaylight {
         }
         (rooms, lit)
     }
+
+    /// MOST boxes, first those the eye's room opens onto by the shortest way through her openings.
+    fn nearest(&self, pose: &ShipPose, eye: Vec3) -> Vec<usize> {
+        // Per box reached: the metres to it, and where the way comes into it.
+        let mut ways: Vec<(usize, f32, Vec3)> = self
+            .boxes
+            .iter()
+            .enumerate()
+            .filter(|(_, b)| b.holds(eye, 0.0))
+            .map(|(k, _)| (k, 0.0, eye))
+            .collect();
+        if ways.is_empty() {
+            ways = self
+                .boxes
+                .iter()
+                .enumerate()
+                .map(|(k, b)| (k, b.distance(eye), eye))
+                .filter(|(_, d, _)| *d < EYE_NEAR)
+                .collect();
+        }
+        let mut near: Vec<usize> = Vec::new();
+        while near.len() < MOST {
+            let next = ways
+                .iter()
+                .enumerate()
+                .filter(|(_, (k, _, _))| !near.contains(k))
+                .min_by(|a, b| a.1 .1.total_cmp(&b.1 .1).then(a.1 .0.cmp(&b.1 .0)))
+                .map(|(at, _)| at);
+            let Some(next) = next else {
+                break;
+            };
+            let (k, so_far, from) = ways[next];
+            if so_far >= REACH {
+                break;
+            }
+            near.push(k);
+            for &index in &self.of_box[k] {
+                let opening = &self.openings[index];
+                let Beyond::Room(other) = opening.beyond else {
+                    continue;
+                };
+                if near.contains(&other) || self.letting(pose, opening) <= 0.0 {
+                    continue;
+                }
+                let through = opening.middle();
+                let deck = if opening.up.y == 0.0 { DECK_WAY } else { 0.0 };
+                let far = so_far + from.distance(through) + deck;
+                match ways.iter_mut().find(|(k, _, _)| *k == other) {
+                    Some(way) if way.1 <= far => {}
+                    Some(way) => *way = (other, far, through),
+                    None => ways.push((other, far, through)),
+                }
+            }
+        }
+        // What is left of MOST, to the nearest in a straight line: rooms past a pane or a wall.
+        let mut rest: Vec<(f32, usize)> = self
+            .boxes
+            .iter()
+            .enumerate()
+            .filter(|(k, _)| !near.contains(k))
+            .map(|(k, b)| (b.distance(eye), k))
+            .filter(|(d, _)| *d < REACH)
+            .collect();
+        let rest = first_of(&mut rest, MOST - near.len(), |a, b| {
+            a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
+        });
+        near.extend(rest.iter().map(|&(_, k)| k));
+        near
+    }
+}
+
+/// Openings both ways where two rooms meet with no wall between; a doorway's own are kept.
+fn seams(layout: &ShipLayout, boxes: &[RoomBox], openings: &mut Vec<Opening>) {
+    let mut walls: PlanGrid<usize> = PlanGrid::new(SEAM_SQUARE);
+    for (index, blocker) in layout.blockers.iter().enumerate() {
+        walls.file(room_walls::plan_of(blocker), index);
+    }
+    let mut order: Vec<usize> = (0..boxes.len()).collect();
+    order.sort_by(|&a, &b| boxes[a].min.x.total_cmp(&boxes[b].min.x).then(a.cmp(&b)));
+    let doorways = openings.len();
+    for (i, &first) in order.iter().enumerate() {
+        let a = &boxes[first];
+        for &second in &order[i + 1..] {
+            let b = &boxes[second];
+            if b.min.x > a.max.x + SEAM_NEAR {
+                break;
+            }
+            let (low, high) = (a.min.y.max(b.min.y), a.max.y.min(b.max.y));
+            if (a.min.y - b.min.y).abs() > SEAM_STEP || high - low < SEAM_HIGH {
+                continue;
+            }
+            for across in [0usize, 2] {
+                let along = 2 - across;
+                let at = if (a.max[across] - b.min[across]).abs() <= SEAM_NEAR {
+                    (a.max[across] + b.min[across]) * 0.5
+                } else if (b.max[across] - a.min[across]).abs() <= SEAM_NEAR {
+                    (b.max[across] + a.min[across]) * 0.5
+                } else {
+                    continue;
+                };
+                let from = a.min[along].max(b.min[along]);
+                let to = a.max[along].min(b.max[along]);
+                if to - from < SEAM_LEAST {
+                    continue;
+                }
+                let place = |s: f32, y: f32| {
+                    let mut p = Vec3::new(0.0, y, 0.0);
+                    p[across] = at;
+                    p[along] = s;
+                    p
+                };
+                for (from, to) in clear(layout, &walls, across, at, (from, to), low) {
+                    let middle = place((from + to) * 0.5, (low + high) * 0.5);
+                    // Its doorway, found already between this pair.
+                    let known = openings[..doorways].iter().any(|o| {
+                        let pair = (o.room == first && o.beyond == Beyond::Room(second))
+                            || (o.room == second && o.beyond == Beyond::Room(first));
+                        let off = (o.middle() - middle).abs();
+                        pair && off[along] <= (to - from) * 0.5 && off[across] <= 2.0 * SEAM_NEAR
+                    });
+                    if known {
+                        continue;
+                    }
+                    for (room, beyond) in [(first, second), (second, first)] {
+                        openings.push(Opening {
+                            room,
+                            corner: place(from, low),
+                            along: place(to, low) - place(from, low),
+                            up: Vec3::Y * (high - low),
+                            beyond: Beyond::Room(beyond),
+                            through: 1.0,
+                            gate: Gate::Open,
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// The stretches of a seam no wall stands on, SEAM_LEAST long at least.
+fn clear(
+    layout: &ShipLayout,
+    walls: &PlanGrid<usize>,
+    across: usize,
+    at: f32,
+    (from, to): (f32, f32),
+    floor: f32,
+) -> Vec<(f32, f32)> {
+    let (at, from, to) = (at as f64, from as f64, to as f64);
+    let near = SEAM_NEAR as f64;
+    let strip = if across == 0 {
+        Rect2::new(Vec2::new(at - near, from), Vec2::new(2.0 * near, to - from))
+    } else {
+        Rect2::new(Vec2::new(from, at - near), Vec2::new(to - from, 2.0 * near))
+    };
+    let mut shut: Vec<(f64, f64)> = Vec::new();
+    for square in walls.over(strip) {
+        for &index in square {
+            let blocker = &layout.blockers[index];
+            let plan = room_walls::plan_of(blocker);
+            let stands = blocker.top >= floor as f64 + SEAM_WALL as f64
+                && blocker.bottom <= floor as f64 + SEAM_HIGH as f64;
+            if !stands || !plan.intersects(strip, true) {
+                continue;
+            }
+            let (low, high) = if across == 0 {
+                (plan.position.y, plan.end().y)
+            } else {
+                (plan.position.x, plan.end().x)
+            };
+            shut.push((low, high));
+        }
+    }
+    shut.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut free = Vec::new();
+    let mut open = from;
+    for (low, high) in shut {
+        if low - open >= SEAM_LEAST as f64 {
+            free.push((open as f32, low.min(to) as f32));
+        }
+        open = open.max(high);
+    }
+    if to - open >= SEAM_LEAST as f64 {
+        free.push((open as f32, to as f32));
+    }
+    free
 }
 
 fn leaf_of(

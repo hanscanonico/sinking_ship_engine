@@ -863,7 +863,7 @@ fn a_seat_in_an_open_well_is_lit_by_the_open_sky() {
             }
             let well = cells.cells[pose.cell_at(middle) as usize].kind == CellKind::OpenWell;
             assert_eq!(
-                crate::people::covered(&pose, middle),
+                crate::people::covered(&pose, None, middle),
                 !well,
                 "{ship} {}",
                 cell.name
@@ -898,15 +898,39 @@ fn a_seat_on_the_roof_of_a_cell_is_under_the_sky() {
         {
             continue;
         }
-        assert!(crate::people::covered(&pose, feet), "{}", cell.name);
+        assert!(crate::people::covered(&pose, None, feet), "{}", cell.name);
         assert!(
-            !crate::people::stands_covered(&pose, feet),
+            !crate::people::stands_covered(&pose, None, feet),
             "standing on {}",
             cell.name
         );
         roofs += 1;
     }
     assert!(roofs > 0, "a deck open to the sky");
+}
+
+/// The owner's arms went black by day on her A deck's promenade: in a cell, under her eaves.
+#[test]
+fn a_seat_on_her_roofed_promenade_is_lit_by_the_sky() {
+    use sim::Vec3;
+    let config = config("titanic", 1701, true);
+    let pose = config.schedule().pose_at(0);
+    let indoors = drawing::cover::Indoors::of(&config.ship);
+    let feet = Vec3::new(60.38, 5.5, 9.69);
+    assert!(
+        crate::people::stands_covered(&pose, None, feet),
+        "in her A deck's cell"
+    );
+    assert!(!crate::people::stands_covered(
+        &pose,
+        indoors.as_ref(),
+        feet
+    ));
+    let quarters = Vec3::new(54.64, 8.38, 3.45);
+    assert!(
+        crate::people::stands_covered(&pose, indoors.as_ref(), quarters),
+        "in her officers' quarters"
+    );
 }
 
 #[test]

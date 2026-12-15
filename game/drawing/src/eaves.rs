@@ -32,6 +32,13 @@ const EDGE: f64 = 0.001;
 /// Metres.
 const SQUARE: f64 = 2.0;
 
+/// Where a way out from under her roofs comes out.
+enum Out {
+    Sea,
+    Deck,
+    No,
+}
+
 pub struct Eaves {
     layout: Arc<ShipLayout>,
     cells: Arc<CellMap>,
@@ -106,10 +113,14 @@ impl Eaves {
             return false;
         }
 
-        // Past REACH, or roofed past the side, only a promenade open to the sea is out of doors.
+        // Past REACH, or roofed past the side: a promenade, or an alcove no room holds, off a deck.
         let mut promenade: Option<bool> = None;
         let mut opens = |eaves: &mut Eaves| -> bool {
-            *promenade.get_or_insert_with(|| eaves.promenade(point, way, far))
+            *promenade.get_or_insert_with(|| match eaves.promenade(point, way, far) {
+                Out::Sea => true,
+                Out::Deck => eaves.roomless(point, way, far),
+                Out::No => false,
+            })
         };
         if far > REACH && !opens(self) {
             return false;
@@ -161,15 +172,15 @@ impl Eaves {
         true
     }
 
-    /// Stepping out through one screen at most, it leaves every roof and comes out over her side.
-    fn promenade(&mut self, point: Vec3, way: Vec3, far: f64) -> bool {
+    /// Stepping out through one screen at most, it leaves every roof: over her side, or a deck.
+    fn promenade(&mut self, point: Vec3, way: Vec3, far: f64) -> Out {
         let layout = Arc::clone(&self.layout);
         let mut screen: Option<usize> = None;
         let mut onward = far + PAST;
         while onward <= far + PROMENADE_OUT {
             let at = point + way * onward;
             if !open_air(&self.cells, &self.shell, at) {
-                return false;
+                return Out::No;
             }
             let mut over = false;
             let mut under = false;
@@ -182,7 +193,7 @@ impl Eaves {
                 // A screen along her side, as her A deck's forward of her lounge, windowed.
                 if blocker.bottom <= point.y && blocker.top > point.y {
                     if screen.is_some_and(|s| s != index) || !room_walls::is_wall(blocker) {
-                        return false;
+                        return Out::No;
                     }
                     screen = Some(index);
                     screened = true;
@@ -199,11 +210,11 @@ impl Eaves {
                 }
             }
             if !over && !screened {
-                return !under;
+                return if under { Out::Deck } else { Out::Sea };
             }
             onward += STEP;
         }
-        false
+        Out::No
     }
 
     /// Filed by square: walking all a Titanic's blockers at every step was most of her load.
