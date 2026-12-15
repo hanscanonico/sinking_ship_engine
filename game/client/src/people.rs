@@ -1149,7 +1149,7 @@ impl People {
                 stretch: None,
                 lying: Some(up),
                 frame: None,
-                inside: covered(&now.pose, feet),
+                inside: stands_covered(&now.pose, feet),
             });
         }
     }
@@ -1231,12 +1231,20 @@ impl People {
 fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
     let (feet, _) = view::seat_between(then, now, seat, alpha);
     let pose = now.pose.of_piece(now.seats[seat].piece);
-    covered(&pose, sim::Vec3::new(feet.x, feet.y, feet.z))
+    stands_covered(&pose, sim::Vec3::new(feet.x, feet.y, feet.z))
 }
 
 /// Lit as her inside is, by her lamps (`drawing::cover`).
 pub(crate) fn covered(pose: &sim::ship_pose::ShipPose, at: sim::Vec3) -> bool {
     !pose.levels.is_empty() && drawing::cover::covered(pose.cells.as_deref(), at)
+}
+
+/// Metres: a deck is the top of the cell below it, so feet on it fall either side by a rounding.
+const COVER_OVER_FEET: f64 = 0.5;
+
+/// Whether what stands at `feet` is under cover, read clear of the deck it stands on.
+pub(crate) fn stands_covered(pose: &sim::ship_pose::ShipPose, feet: sim::Vec3) -> bool {
+    covered(pose, feet + sim::Vec3::new(0.0, COVER_OVER_FEET, 0.0))
 }
 
 /// Heads include `hidden`'s; a body the eye is inside is not stood: it would fill the view.
@@ -1292,7 +1300,7 @@ fn stands(
         }
         let piece_pose = now.pose.of_piece(shown.piece);
         let sim_feet = sim::Vec3::new(feet.x, feet.y, feet.z);
-        let inside = covered(&piece_pose, sim_feet);
+        let inside = stands_covered(&piece_pose, sim_feet);
         let mut sea = seat_place::sea_over(
             &piece_pose,
             shown.up,
