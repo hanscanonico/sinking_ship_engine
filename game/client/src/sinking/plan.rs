@@ -1,5 +1,6 @@
 //! What her sinking draws, read once off her schedule on the match thread, which alone asks it.
 
+use drawing::cover::Indoors;
 use drawing::deck_wreck;
 use drawing::drawn_apart::DrawnApart;
 use drawing::furnace_fires::Fire;
@@ -57,6 +58,8 @@ pub struct SinkingPlan {
     pub funnels: Vec<FunnelPlan>,
     /// `crate::afloat`, ADR 0048.
     pub track: Track,
+    /// Where her faces are sorted indoors, for what lies loose among them.
+    pub indoors: Option<Indoors>,
 }
 
 /// Her place every TRACK_EVERY ticks to her end, read without the schedule (ADR 0048).
@@ -259,6 +262,7 @@ impl SinkingPlan {
             waters,
             funnels,
             track: Track::of(schedule),
+            indoors: Indoors::of(layout),
         }
     }
 

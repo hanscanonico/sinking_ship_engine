@@ -5,6 +5,7 @@ use crate::figure_shading;
 use crate::match_loop::{Between, Seen};
 use crate::view;
 use drawing::brawl_marks::{Braced, BrawlMarks};
+use drawing::cover::Indoors;
 use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
@@ -868,8 +869,10 @@ pub struct People {
     band_coats: HashMap<i32, MaterialHandle>,
     marks: BrawlMarks,
     /// Our own copy of her surfaces (the sim's are its thread's), made off the frame (~30 ms).
-    ground: Option<(Arc<MatchConfig>, shoal_jobs::Task<Surfaces>)>,
+    ground: Option<(Arc<MatchConfig>, shoal_jobs::Task<Ground>)>,
     surfaces: Option<Surfaces>,
+    /// Where her faces are sorted indoors; till made, a figure in any cell of hers is.
+    indoors: Option<Indoors>,
     scuffs: Vec<Sprite>,
 }
 
@@ -924,6 +927,7 @@ impl People {
             marks,
             ground: None,
             surfaces: None,
+            indoors: None,
             scuffs: Vec::new(),
         }
     }
@@ -965,6 +969,7 @@ impl People {
             hidden,
             swell,
             camera.map(|camera| camera.position),
+            self.indoors.as_ref(),
         );
         let eye = camera.map(|camera| {
             let (width, height) = r.size();
@@ -1033,7 +1038,7 @@ impl People {
         });
         match own {
             Some((seat, was, is, camera)) => {
-                let inside = inside_at(then, now, seat, alpha);
+                let inside = inside_at(then, now, self.indoors.as_ref(), seat, alpha);
                 let sea_level = r.ocean.as_ref().map_or(0.0, |ocean| ocean.sea_level);
                 self.arms.show(
                     r,
@@ -1077,16 +1082,21 @@ impl People {
                 let stock = made.shapes();
                 let grid = made.grid();
                 let deck = ShapeStock::deck_of(&stock, &made.ship, &grid);
-                Surfaces::new(Arc::clone(&made.ship), Some(grid), Some(&deck))
+                let surfaces = Surfaces::new(Arc::clone(&made.ship), Some(grid), Some(&deck));
+                (surfaces, Indoors::of(&made.ship))
             });
             self.ground = Some((Arc::clone(config), task));
             self.surfaces = None;
+            self.indoors = None;
             self.marks.clear();
         }
         if let Some((_, task)) = &self.ground {
             if let Some(made) = task.take() {
                 match made {
-                    Ok(surfaces) => self.surfaces = Some(surfaces),
+                    Ok((surfaces, indoors)) => {
+                        self.surfaces = Some(surfaces);
+                        self.indoors = indoors;
+                    }
                     Err(why) => log::warn!("the people's surfaces: {why}"),
                 }
             }
@@ -1149,7 +1159,7 @@ impl People {
                 stretch: None,
                 lying: Some(up),
                 frame: None,
-                inside: stands_covered(&now.pose, feet),
+                inside: stands_covered(&now.pose, self.indoors.as_ref(), feet),
             });
         }
     }
@@ -1219,7 +1229,7 @@ impl People {
             Some(Own {
                 eye: camera.position,
                 looking: camera.forward(),
-                inside: inside_at(then, now, seat, alpha),
+                inside: inside_at(then, now, self.indoors.as_ref(), seat, alpha),
                 state: State::of(&entry, &self.rules),
             })
         });
@@ -1228,23 +1238,38 @@ impl People {
     }
 }
 
-fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
+fn inside_at(then: &Seen, now: &Seen, indoors: Option<&Indoors>, seat: usize, alpha: f64) -> bool {
     let (feet, _) = view::seat_between(then, now, seat, alpha);
     let pose = now.pose.of_piece(now.seats[seat].piece);
-    stands_covered(&pose, sim::Vec3::new(feet.x, feet.y, feet.z))
+    stands_covered(&pose, indoors, sim::Vec3::new(feet.x, feet.y, feet.z))
 }
 
-/// Lit as her inside is, by her lamps (`drawing::cover`).
-pub(crate) fn covered(pose: &sim::ship_pose::ShipPose, at: sim::Vec3) -> bool {
-    !pose.levels.is_empty() && drawing::cover::covered(pose.cells.as_deref(), at)
+/// Her surfaces and her faces' sorting, made together off the frame.
+type Ground = (Surfaces, Option<Indoors>);
+
+/// Lit as her inside is, by her lamps: as her faces there are sorted (`drawing::cover`).
+pub(crate) fn covered(
+    pose: &sim::ship_pose::ShipPose,
+    indoors: Option<&Indoors>,
+    at: sim::Vec3,
+) -> bool {
+    !pose.levels.is_empty() && drawing::cover::inside(indoors, pose.cells.as_deref(), at)
 }
 
 /// Metres: a deck is the top of the cell below it, so feet on it fall either side by a rounding.
 const COVER_OVER_FEET: f64 = 0.5;
 
 /// Whether what stands at `feet` is under cover, read clear of the deck it stands on.
-pub(crate) fn stands_covered(pose: &sim::ship_pose::ShipPose, feet: sim::Vec3) -> bool {
-    covered(pose, feet + sim::Vec3::new(0.0, COVER_OVER_FEET, 0.0))
+pub(crate) fn stands_covered(
+    pose: &sim::ship_pose::ShipPose,
+    indoors: Option<&Indoors>,
+    feet: sim::Vec3,
+) -> bool {
+    covered(
+        pose,
+        indoors,
+        feet + sim::Vec3::new(0.0, COVER_OVER_FEET, 0.0),
+    )
 }
 
 /// Heads include `hidden`'s; a body the eye is inside is not stood: it would fill the view.
@@ -1255,6 +1280,7 @@ fn stands(
     hidden: Option<usize>,
     swell: Option<(&[Wave], f32)>,
     eye: Option<Vec3>,
+    indoors: Option<&Indoors>,
 ) -> (Vec<Stand>, Vec<Head>) {
     let Between { then, now, alpha } = between;
     let entries = field(&now.snapshot, "seats").as_records().clone();
@@ -1300,7 +1326,7 @@ fn stands(
         }
         let piece_pose = now.pose.of_piece(shown.piece);
         let sim_feet = sim::Vec3::new(feet.x, feet.y, feet.z);
-        let inside = stands_covered(&piece_pose, sim_feet);
+        let inside = stands_covered(&piece_pose, indoors, sim_feet);
         let mut sea = seat_place::sea_over(
             &piece_pose,
             shown.up,
@@ -2350,6 +2376,7 @@ pub(crate) mod tests {
                 Some(0),
                 None,
                 eye,
+                None,
             );
             stands.iter().map(|stand| stand.seat).collect()
         };

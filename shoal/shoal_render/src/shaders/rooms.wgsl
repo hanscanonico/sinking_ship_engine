@@ -21,8 +21,8 @@ struct ApertureU {
 struct RoomsU {
     // Rooms, openings.
     head: vec4<u32>,
-    room: array<RoomU, 32>,
-    aperture: array<ApertureU, 128>,
+    room: array<RoomU, 64>,
+    aperture: array<ApertureU, 256>,
 };
 @group(0) @binding(33) var<uniform> rooms: RoomsU;
 
@@ -111,7 +111,7 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
     o.irr = vec3<f32>(0.0);
     o.env = vec3<f32>(0.0);
     o.w = 0.0;
-    let count = min(rooms.head.x, 32u);
+    let count = min(rooms.head.x, 64u);
     if (count == 0u) {
         return o;
     }
@@ -148,7 +148,7 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
     var irr = m * (1.0 - BOUNCE_LEAN * dot(n, up));
     var env = m * ((1.0 - BOUNCE_LEAN * dot(r, up)) / PI);
     let first = rooms.room[at].span.x;
-    let last = min(first + rooms.room[at].span.y, 128u);
+    let last = min(first + rooms.room[at].span.y, 256u);
     for (var a = first; a < last; a = a + 1u) {
         let corner = rooms.aperture[a].corner.xyz;
         let along = rooms.aperture[a].along.xyz;

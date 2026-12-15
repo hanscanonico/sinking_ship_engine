@@ -143,3 +143,87 @@ fn a_doorway_opens_from_the_floor_of_its_room() {
         &wrong[..wrong.len().min(6)]
     );
 }
+
+/// Where the owner stood in her reception room: its far half was unlit, a night's blue by day.
+const IN_RECEPTION: GVec3 = GVec3::new(30.4, -1.6, 4.3);
+
+#[test]
+fn her_reception_room_is_lit_from_side_to_side() {
+    let (layout, found) = rooms_of("titanic");
+    let (shown, openings) = found.show(&resting(&layout), IN_RECEPTION);
+    assert_eq!(shown.len(), drawing::room_daylight::MOST);
+    let named = |name: &str| -> Vec<usize> {
+        let of_name = |b: &&drawing::room_daylight::RoomBox| layout.rooms[b.room].name == name;
+        let boxes: Vec<_> = found.boxes().iter().filter(of_name).collect();
+        assert!(!boxes.is_empty(), "{name}");
+        boxes
+            .iter()
+            .map(|b| {
+                shown
+                    .iter()
+                    .position(|s| s.min == b.min && s.max == b.max)
+                    .unwrap_or_else(|| panic!("{name} at {:?} is not lit", b.min))
+            })
+            .collect()
+    };
+    let reception = named("reception room");
+    assert_eq!(reception.len(), 3, "port, middle and starboard");
+    named("first-class dining saloon");
+    for &room in &reception {
+        let from: Vec<usize> = openings
+            .iter()
+            .filter(|o| o.room == room)
+            .filter_map(|o| o.beyond)
+            .collect();
+        assert!(
+            reception.iter().any(|other| from.contains(other)),
+            "a part of it lit by no other"
+        );
+    }
+    assert!(openings.len() <= 256, "{} openings", openings.len());
+}
+
+#[test]
+fn the_eyes_room_is_lit_first_and_the_rest_by_the_way_to_them() {
+    let (layout, found) = rooms_of("titanic");
+    let (shown, _) = found.show(&resting(&layout), IN_RECEPTION);
+    let held = |s: &drawing::room_daylight::ShownRoom| {
+        IN_RECEPTION.cmpge(s.min).all() && IN_RECEPTION.cmple(s.max).all()
+    };
+    assert!(held(&shown[0]), "the eye's own room first");
+    // Cabins a deck over or under the eye are nearer in a straight line than her saloon.
+    let level = shown
+        .iter()
+        .filter(|s| s.min.y <= IN_RECEPTION.y && IN_RECEPTION.y <= s.max.y)
+        .count();
+    assert!(level >= 12, "{level} rooms of the eye's deck lit");
+}
+
+/// A seam is where two rooms meet with nothing between: never through a wall.
+#[test]
+fn no_opening_between_two_rooms_goes_through_a_wall() {
+    for name in common::FLEET {
+        let (layout, found) = rooms_of(name);
+        let mut seams = 0;
+        for opening in found.openings() {
+            if opening.beyond == Beyond::Open || opening.up.y <= 0.0 {
+                continue;
+            }
+            seams += 1;
+            let at = opening.corner + 0.5 * opening.along + GVec3::Y * 1.2;
+            let walled = layout.blockers.iter().any(|b| {
+                let spot = sim::vec2::Vec2::new(at.x as f64, at.z as f64);
+                let holds = if b.shape == sim::ship_blocker::BlockerShape::Box {
+                    b.area.grow(-0.01).has_point(spot)
+                } else {
+                    spot.distance_to(b.centre) < b.radius
+                };
+                holds && b.bottom <= at.y as f64 - 0.2 && b.top >= at.y as f64 + 0.3
+            });
+            assert!(!walled, "{name}: an opening through a wall at {at:?}");
+        }
+        if name == "titanic" {
+            assert!(seams > 2000, "{seams} doorways and seams");
+        }
+    }
+}

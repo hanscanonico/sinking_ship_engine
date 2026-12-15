@@ -152,6 +152,13 @@ impl SinkingScene {
         }
     }
 
+    /// Lit as her inside is: in a cell of the piece `on`, where her faces are sorted indoors.
+    fn inside(&self, on: i32, at: sim::Vec3) -> bool {
+        let indoors = self.plan.as_ref().and_then(|plan| plan.indoors.as_ref());
+        let cells = self.cells.get(on as usize).and_then(Option::as_ref);
+        drawing::cover::inside(indoors, cells, at)
+    }
+
     pub fn set_plan(&mut self, plan: Arc<SinkingPlan>) {
         self.debris = plan
             .layouts
@@ -326,10 +333,7 @@ impl SinkingScene {
                     .map_or(0, |plan| plan.along(&standing, ring.middle.x)),
             };
             let (on, ship) = matrix(on);
-            let inside = drawing::cover::covered(
-                self.cells.get(on as usize).and_then(Option::as_ref),
-                ring.middle,
-            );
+            let inside = self.inside(on, ring.middle);
             let at = ship
                 * Mat4::from_rotation_translation(ring.turn(), drawing::axes::point(ring.middle));
             self.frame.rings.push((at, inside));
@@ -365,10 +369,7 @@ impl SinkingScene {
                 0
             };
             let ship = piece_matrix(then, now, on, alpha);
-            let inside = drawing::cover::covered(
-                self.cells.get(on as usize).and_then(Option::as_ref),
-                bonus.middle,
-            );
+            let inside = self.inside(on, bonus.middle);
             let at = ship * Mat4::from_translation(drawing::axes::point(bonus.foot));
             self.frame.bonuses.push((at, bonus.kind, inside));
         }
@@ -407,10 +408,7 @@ impl SinkingScene {
                 0
             };
             let ship = piece_matrix(then, now, on, alpha);
-            let inside = drawing::cover::covered(
-                self.cells.get(on as usize).and_then(Option::as_ref),
-                middle,
-            );
+            let inside = self.inside(on, middle);
             let at = ship
                 * Mat4::from_scale_rotation_translation(
                     drawing::axes::point(leaf.size).abs(),
