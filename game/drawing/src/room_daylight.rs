@@ -47,6 +47,9 @@ const SEAM_HIGH: f32 = 1.0;
 const SEAM_WALL: f32 = 1.5;
 /// The plan grid's squares, metres.
 const SEAM_SQUARE: f64 = 2.0;
+/// Metres either side of a seam over which its two rooms' light runs together, and for a short one.
+const SEAM_BLEND: f32 = 3.0;
+const SEAM_BLEND_LEAST: f32 = 1.0;
 /// Metres round the eye a room is taken for the eye's, where no room holds it.
 const EYE_NEAR: f32 = 3.0;
 /// Metres a way through a deck counts for over its length: little is seen through a stairwell.
@@ -174,6 +177,8 @@ pub struct Opening {
     /// The share it lets through, open.
     pub through: f32,
     pub gate: Gate,
+    /// Metres either side over which the two rooms' light runs together: a seam's, no wall round it.
+    pub blend: f32,
 }
 
 impl Opening {
@@ -202,6 +207,7 @@ pub struct ShownOpening {
     /// `None` the open air, else a shown room.
     pub beyond: Option<usize>,
     pub through: f32,
+    pub blend: f32,
 }
 
 pub struct RoomDaylight {
@@ -317,6 +323,7 @@ impl RoomDaylight {
                     beyond: there,
                     through: 1.0,
                     gate: gate.clone(),
+                    blend: 0.0,
                 });
             }
         }
@@ -343,6 +350,7 @@ impl RoomDaylight {
                 beyond: Beyond::Open,
                 through: window_daylight::THROUGH,
                 gate: Gate::Pane(index),
+                blend: 0.0,
             });
         }
 
@@ -392,6 +400,7 @@ impl RoomDaylight {
                     beyond: there,
                     through: 1.0,
                     gate: gate.clone(),
+                    blend: 0.0,
                 });
             }
         }
@@ -502,6 +511,7 @@ impl RoomDaylight {
                     up: opening.up,
                     beyond,
                     through,
+                    blend: opening.blend,
                 });
             }
         }
@@ -639,6 +649,7 @@ fn seams(layout: &ShipLayout, boxes: &[RoomBox], openings: &mut Vec<Opening>) {
                             beyond: Beyond::Room(beyond),
                             through: 1.0,
                             gate: Gate::Open,
+                            blend: (to - from).clamp(SEAM_BLEND_LEAST, SEAM_BLEND),
                         });
                     }
                 }

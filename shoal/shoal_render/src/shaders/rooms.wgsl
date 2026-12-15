@@ -12,8 +12,11 @@ struct RoomU {
     bounce: array<vec4<f32>, 3>,
 };
 struct ApertureU {
+    // w: metres either side over which its two rooms' light runs together (a seam's; else 0).
     corner: vec4<f32>,
+    // w: the room beyond.
     along: vec4<f32>,
+    // w: 1 onto the open air.
     up: vec4<f32>,
     // Radiance into the room, given as the bounce is.
     light: array<vec4<f32>, 3>,
@@ -39,6 +42,8 @@ const BOUNCE_LEAN: f32 = 0.3;
 // Strengths for tuning: through the openings, and the bounce.
 const ROOM_DAYLIGHT: f32 = 1.0;
 const ROOM_BOUNCE: f32 = 0.5;
+// Past a seam's ends a metre counts this many: a wall in its line keeps its room's light.
+const SEAM_ASIDE: f32 = 3.0;
 
 struct RoomLit {
     // Irradiance on the face, and the radiance a rough mirror of it sees.
@@ -93,6 +98,56 @@ fn room_rect(p: vec3<f32>, corner: vec3<f32>, along: vec3<f32>, up: vec3<f32>, c
     return f;
 }
 
+// 1 on a seam, falling to 0 at its blend from it.
+fn room_seam(p: vec3<f32>, a: u32) -> f32 {
+    let reach = rooms.aperture[a].corner.w;
+    if (reach <= 0.0) {
+        return 0.0;
+    }
+    let along = rooms.aperture[a].along.xyz;
+    let up = rooms.aperture[a].up.xyz;
+    let d = p - rooms.aperture[a].corner.xyz;
+    let la = max(length(along), 1e-4);
+    let lu = max(length(up), 1e-4);
+    let x = dot(d, along) / la;
+    let y = dot(d, up) / lu;
+    let off = dot(d, normalize(cross(along, up)));
+    let aside = vec2<f32>(max(max(-x, x - la), 0.0), max(max(-y, y - lu), 0.0)) * SEAM_ASIDE;
+    return 1.0 - smoothstep(0.0, reach, length(vec3<f32>(aside, off)));
+}
+
+// A room's middle in the world (the rows of a rigid motion's inverse).
+fn room_centre(k: u32) -> vec3<f32> {
+    let rows = rooms.room[k].rows;
+    return -(rows[0].xyz * rows[0].w + rows[1].xyz * rows[1].w + rows[2].xyz * rows[2].w);
+}
+
+// A room's lining's radiosity.
+fn room_bounce(k: u32) -> vec3<f32> {
+    let b = rooms.room[k].bounce;
+    return room_radiance(b[0], b[1], b[2]) * ROOM_BOUNCE;
+}
+
+struct Through {
+    irr: vec3<f32>,
+    env: vec3<f32>,
+};
+
+// What an opening sends a face at `world`: `n` its normal, `r` its reflection.
+fn room_through(world: vec3<f32>, n: vec3<f32>, r: vec3<f32>, a: u32, centre: vec3<f32>) -> Through {
+    var o: Through;
+    o.irr = vec3<f32>(0.0);
+    o.env = vec3<f32>(0.0);
+    let f = room_rect(world, rooms.aperture[a].corner.xyz, rooms.aperture[a].along.xyz, rooms.aperture[a].up.xyz, centre);
+    if (dot(f, f) <= 0.0) {
+        return o;
+    }
+    let l = room_radiance(rooms.aperture[a].light[0], rooms.aperture[a].light[1], rooms.aperture[a].light[2]) * ROOM_DAYLIGHT;
+    o.irr = l * max(dot(f, n), 0.0);
+    o.env = l * (max(dot(f, r), 0.0) / PI);
+    return o;
+}
+
 // rooms.rs's `before`: a floor stood on, then the higher floor, else deeper by ROOM_TIE.
 fn room_before(e: f32, h: f32, best: f32, best_h: f32) -> bool {
     let on = h >= 0.0;
@@ -138,29 +193,52 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
         return o;
     }
     o.w = clamp(best / ROOM_FADE, 0.0, 1.0);
-    let rows = rooms.room[at].rows;
-    // The box's own up and middle, in the world (the rows of a rigid motion's inverse).
-    let up = rows[1].xyz;
-    let centre = -(rows[0].xyz * rows[0].w + rows[1].xyz * rows[1].w + rows[2].xyz * rows[2].w);
-    let b = rooms.room[at].bounce;
-    // The lining's radiosity: the irradiance it sends a face, and over π its radiance.
-    let m = room_radiance(b[0], b[1], b[2]) * ROOM_BOUNCE;
-    var irr = m * (1.0 - BOUNCE_LEAN * dot(n, up));
-    var env = m * ((1.0 - BOUNCE_LEAN * dot(r, up)) / PI);
+    let up = rooms.room[at].rows[1].xyz;
+    let centre = room_centre(at);
+    // The lining's radiosity, run together with the room's past each seam near.
+    var m = room_bounce(at);
+    var shares = 1.0;
+    var irr = vec3<f32>(0.0);
+    var env = vec3<f32>(0.0);
     let first = rooms.room[at].span.x;
     let last = min(first + rooms.room[at].span.y, 256u);
+    var past = count;
+    var left = 1.0;
     for (var a = first; a < last; a = a + 1u) {
-        let corner = rooms.aperture[a].corner.xyz;
-        let along = rooms.aperture[a].along.xyz;
-        let side = rooms.aperture[a].up.xyz;
-        let f = room_rect(world, corner, along, side, centre);
-        if (dot(f, f) <= 0.0) {
+        let on = room_seam(world, a);
+        let own = room_through(world, n, r, a, centre);
+        irr += own.irr * (1.0 - on);
+        env += own.env * (1.0 - on);
+        if (on <= 0.0) {
             continue;
         }
-        let l = room_radiance(rooms.aperture[a].light[0], rooms.aperture[a].light[1], rooms.aperture[a].light[2]) * ROOM_DAYLIGHT;
-        irr += l * max(dot(f, n), 0.0);
-        env += l * (max(dot(f, r), 0.0) / PI);
+        let other = min(u32(rooms.aperture[a].along.w), count - 1u);
+        // One room past several stretches of a seam, given in a row, counts once.
+        if (other != past) {
+            past = other;
+            left = 1.0;
+        }
+        let near = min(on, left);
+        left -= near;
+        m += room_bounce(other) * near;
+        shares += near;
+        // Its openings onto the open air light this side of the seam too.
+        let middle = room_centre(other);
+        let start = rooms.room[other].span.x;
+        let end = min(start + rooms.room[other].span.y, 256u);
+        for (var c = start; c < end; c = c + 1u) {
+            if (rooms.aperture[c].up.w < 0.5) {
+                continue;
+            }
+            let theirs = room_through(world, n, r, c, middle);
+            irr += theirs.irr * near;
+            env += theirs.env * near;
+        }
     }
+    m = m / shares;
+    // The irradiance the lining sends a face, and over π its radiance.
+    irr += m * (1.0 - BOUNCE_LEAN * dot(n, up));
+    env += m * ((1.0 - BOUNCE_LEAN * dot(r, up)) / PI);
     o.irr = irr;
     // A rough mirror's light along r: what a face looking that way gets, over π.
     o.env = env;
