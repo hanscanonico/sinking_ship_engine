@@ -47,6 +47,18 @@ const TABLE_HEIGHT: f64 = 0.75;
 const KNEES: f64 = 0.1;
 const MESS_LENGTHS: [f64; 7] = [4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.2];
 
+/// A WC's cubicle: a partition either side, standing out from its wall past the WC's front.
+pub const PARTITION: &str = "wc_partition";
+/// As thick as most of her own walls.
+const PARTITION_THICK: f64 = 0.06;
+/// Out from its wall, the deepest that fits; the WC is 0.7 deep.
+const PARTITION_DEEP: [f64; 3] = [1.2, 1.0, 0.9];
+const PARTITION_HIGH: f64 = 1.8;
+/// Between a WC's side and its partition.
+const CUBICLE_SIDE: f64 = 0.15;
+/// A WC with no cubicle stands well over room_check's CUBICLE off another.
+const LONE_CLOSET: f64 = 0.7;
+
 /// A walking body's sizes, from her rules, so her furniture keeps to the walk graph's.
 #[derive(Clone, Copy, Debug)]
 struct Body {
@@ -169,7 +181,7 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
 
 /// Every box her data names for a piece of furniture: all of them this module's own.
 pub fn is_furnished(blocker: &ShipBlocker) -> bool {
-    FurnitureKind::named(&blocker.name).is_some()
+    FurnitureKind::named(&blocker.name).is_some() || blocker.name == PARTITION
 }
 
 /// Her data's text furnished afresh, and the boxes it now holds.
@@ -246,7 +258,11 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> Vec<ShipBlocker> {
         for spec in specs {
             let mut left = spec.most;
             for fitter in &mut fitters {
-                left -= fitter.place_up_to(&mut walls, Spec { most: left, ..spec });
+                left -= if spec.kind == FurnitureKind::WaterCloset {
+                    fitter.closets(&mut walls, left)
+                } else {
+                    fitter.place_up_to(&mut walls, Spec { most: left, ..spec })
+                };
             }
             if spec.kind == FurnitureKind::Berth && left == spec.most {
                 short_berth(&mut fitters, &mut walls);
@@ -499,6 +515,41 @@ impl<'a> Fitter<'a> {
         spec.most
     }
 
+    /// WCs each in a cubicle of its own, or where none fits, one standing well off the rest.
+    fn closets(&mut self, walls: &mut RoomWalls, most: usize) -> usize {
+        let side = PARTITION_THICK + CUBICLE_SIDE;
+        let long = CLOSET.long + side * 2.0;
+        let lone = Spec {
+            most: 1,
+            ..CLOSET.apart(LONE_CLOSET)
+        };
+        let tight = Spec {
+            front: Some(SHORT_FRONT),
+            ..lone
+        };
+        'closets: for count in 0..most {
+            for deep in PARTITION_DEEP {
+                let cubicle = Spec::new(FurnitureKind::WaterCloset, long, deep, 0.0, 1).apart(0.0);
+                let Some(Spot { wall, from, .. }) = self.find(walls, &cubicle) else {
+                    continue;
+                };
+                let to = from + long;
+                let lane = wall.rect(from, to, CLOSET.deep, deep + self.body.lane);
+                let closet = wall.rect(from + side, to - side, 0.0, CLOSET.deep);
+                self.place(CLOSET.kind, closet, CLOSET.high, STEP, Some(lane));
+                for (a, b) in [(from, from + PARTITION_THICK), (to - PARTITION_THICK, to)] {
+                    let partition = wall.rect(a, b, 0.0, deep);
+                    self.place_named(PARTITION, partition, PARTITION_HIGH, 0.0, None);
+                }
+                continue 'closets;
+            }
+            if self.place_up_to(walls, lone) == 0 && self.place_up_to(walls, tight) == 0 {
+                return count;
+            }
+        }
+        most
+    }
+
     /// Tables with a bench either side, as long as its walls allow, an aisle apart.
     fn messes(&mut self, walls: &mut RoomWalls) {
         let deep = BENCH_DEPTH * 2.0 + KNEES * 2.0 + TABLE_DEPTH;
@@ -539,6 +590,10 @@ impl<'a> Fitter<'a> {
         apart: f64,
         lane: Option<Rect2>,
     ) {
+        self.place_named(kind.name(), area, high, apart, lane);
+    }
+
+    fn place_named(&mut self, name: &str, area: Rect2, high: f64, apart: f64, lane: Option<Rect2>) {
         let blocker = ShipBlocker {
             shape: BlockerShape::Box,
             area: Rect2::from_xywh(
@@ -549,7 +604,7 @@ impl<'a> Fitter<'a> {
             ),
             bottom: as_written(self.room.floor_height),
             top: as_written(self.room.floor_height + high),
-            name: kind.name().to_owned(),
+            name: name.to_owned(),
             ..ShipBlocker::default()
         };
         self.placed.push(Placed {
