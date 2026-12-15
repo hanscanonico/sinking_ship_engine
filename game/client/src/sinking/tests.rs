@@ -878,6 +878,37 @@ fn a_seat_in_an_open_well_is_lit_by_the_open_sky() {
     }
 }
 
+/// Feet on her open deck, a rounding into the cell below: your arms went black for 3 frames.
+#[test]
+fn a_seat_on_the_roof_of_a_cell_is_under_the_sky() {
+    use sim::sinking::flood_cell::CellKind;
+    use sim::Vec3;
+    let config = config("titanic", 1701, true);
+    let pose = config.schedule().pose_at(0);
+    let cells = pose.cells.as_ref().expect("her cells").structure();
+    let mut roofs = 0;
+    for cell in &cells.cells {
+        let middle = (cell.low + cell.high) * 0.5;
+        let feet = Vec3::new(middle.x, cell.high.y - 1e-9, middle.z);
+        let under = pose.cell_at(feet);
+        let sky = Vec3::new(middle.x, cell.high.y + 1.0, middle.z);
+        if under < 0
+            || cells.cells[under as usize].kind == CellKind::OpenWell
+            || pose.cell_at(sky) >= 0
+        {
+            continue;
+        }
+        assert!(crate::people::covered(&pose, feet), "{}", cell.name);
+        assert!(
+            !crate::people::stands_covered(&pose, feet),
+            "standing on {}",
+            cell.name
+        );
+        roofs += 1;
+    }
+    assert!(roofs > 0, "a deck open to the sky");
+}
+
 #[test]
 fn her_waterline_plan_is_never_shallower_than_her_hull() {
     for ship in [
