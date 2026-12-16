@@ -9,10 +9,6 @@ pub const COLOUR: GVec3 = GVec3::new(1.0, 0.549, 0.235);
 pub const ANGLE: f32 = 130.0;
 pub const RANGE: f32 = 9.0;
 
-/// The slots' and ashpits' glow at full fire; GLOW is sRGB (Unity's `Glow`).
-pub const NITS: f32 = 8.0;
-pub const GLOW: GVec3 = GVec3::new(1.0, 0.3, 0.04);
-
 /// The light a fire throws back onto its own front.
 pub const WASH_LUMENS: f32 = 450.0;
 pub(crate) const WASH_OUT: f64 = 1.2;
@@ -63,10 +59,6 @@ impl FurnaceFires {
 
     pub fn fires(&self) -> &[Fire] {
         &self.fires
-    }
-
-    pub fn burning(&self, fire: usize) -> f64 {
-        self.burning[fire]
     }
 
     /// `burning`: Furnaces.Burning of its grate.

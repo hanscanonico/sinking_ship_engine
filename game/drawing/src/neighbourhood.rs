@@ -80,11 +80,6 @@ impl Neighbourhood {
         made
     }
 
-    /// In her own order; refilled at the next question, so read it before asking again.
-    pub fn near(&mut self, area: Rect2, reach: f64) -> &ShipLayout {
-        self.near_with_indices(area, reach).0
-    }
-
     pub(crate) fn near_with_indices(
         &mut self,
         area: Rect2,

@@ -241,11 +241,6 @@ impl IcebergPlanner {
         &self.growlers
     }
 
-    /// 1 starboard, -1 port.
-    pub fn side(&self) -> i32 {
-        self.side
-    }
-
     /// In its own frame.
     pub fn spur(&self, y: f64) -> Vec3 {
         Vec3::new(0.0, y.max(self.blade_low).min(self.blade_high), self.reach)

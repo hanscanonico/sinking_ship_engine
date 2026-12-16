@@ -116,7 +116,7 @@ impl Dressing {
     fn hull_afloat(&self, at: &Placed) -> Option<shoal_render::HullAfloat> {
         match (at.sinking, at.game) {
             (Some(show), Some(game)) => {
-                if !drawing::wetness::whole(&game.now.pose) {
+                if !drawing::sinking_fx::whole(&game.now.pose) {
                     return None;
                 }
                 let tick =

@@ -14,11 +14,6 @@ struct Globals {
     _pad: f32,
 }
 
-struct GpuImage {
-    group: wgpu::BindGroup,
-    size: [u32; 2],
-}
-
 pub struct UiRenderer {
     pipeline: wgpu::RenderPipeline,
     format: wgpu::TextureFormat,
@@ -27,7 +22,7 @@ pub struct UiRenderer {
     frame_layout: wgpu::BindGroupLayout,
     image_layout: wgpu::BindGroupLayout,
     atlas: Option<(wgpu::Texture, wgpu::BindGroup, u32)>,
-    images: Vec<GpuImage>,
+    images: Vec<wgpu::BindGroup>,
     /// Bound when a draw has no image (a 1×1 white texel).
     blank: wgpu::BindGroup,
     vertices: wgpu::Buffer,
@@ -180,10 +175,6 @@ impl UiRenderer {
         }
     }
 
-    pub fn format(&self) -> wgpu::TextureFormat {
-        self.format
-    }
-
     /// Straight alpha; for `Ui::image`.
     pub fn add_image_rgba8(
         &mut self,
@@ -204,15 +195,8 @@ impl UiRenderer {
             rgba,
             srgb,
         );
-        self.images.push(GpuImage {
-            group,
-            size: [width, height],
-        });
+        self.images.push(group);
         ImageId(self.images.len() as u32 - 1)
-    }
-
-    pub fn image_size(&self, id: ImageId) -> [u32; 2] {
-        self.images[id.0 as usize].size
     }
 
     pub fn prepare(
@@ -317,7 +301,7 @@ impl UiRenderer {
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         for cmd in &list.cmds {
             let group = match cmd.image {
-                Some(id) => &self.images[id.0 as usize].group,
+                Some(id) => &self.images[id.0 as usize],
                 None => &self.blank,
             };
             pass.set_bind_group(1, group, &[]);

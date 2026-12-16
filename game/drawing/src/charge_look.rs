@@ -5,15 +5,6 @@ use sim::player_state::PlayerAction;
 use sim::snapshot_field::{field, Snapshot};
 use sim::ticks::Ticks;
 
-/// The hands' glow, 0…1; FLASH_FADE in seconds.
-pub const WINDUP_GLOW: f32 = 0.8;
-pub const CHARGE_GLOW: f32 = 0.2;
-pub(crate) const CHARGE_PULSE: f32 = 14.0;
-pub const FLASH_FADE: f32 = 0.15;
-
-/// Enough to feel the shove land, not so much the seat's own hands wash out.
-pub(crate) const OWN_GLOW: f32 = 0.25;
-
 /// Copies show stronger, up to five (ADR 0112).
 pub const COPY_DEEPER: f32 = 0.5;
 pub const MOST_DEEPER: f32 = 3.0;
@@ -52,18 +43,6 @@ pub fn filled(entry: &Snapshot, rules: &BrawlRules) -> f32 {
 
 pub fn action(entry: &Snapshot) -> PlayerAction {
     PlayerAction::from_i32(field(entry, "action").as_i32()).unwrap_or_default()
-}
-
-pub fn glow(action: PlayerAction, since: f32) -> f32 {
-    match action {
-        PlayerAction::Windup => WINDUP_GLOW,
-        PlayerAction::Charge => {
-            WINDUP_GLOW + (CHARGE_GLOW * (0.5 + (0.5 * (since * CHARGE_PULSE).sin())))
-        }
-        PlayerAction::Active => 1.0,
-        PlayerAction::Recovery => (1.0 - (since / FLASH_FADE)).max(0.0),
-        PlayerAction::Idle => 0.0,
-    }
 }
 
 pub fn sparks(action: PlayerAction, charge: i32) -> bool {

@@ -376,10 +376,6 @@ impl InputLog {
         self.seat_runs.iter().map(|runs| runs.runs).sum()
     }
 
-    pub fn frame_bytes(&self) -> usize {
-        self.seat_runs.iter().map(|runs| runs.bytes.len()).sum()
-    }
-
     pub fn matches(&self, config: &MatchConfig) -> bool {
         if config.match_seed != self.match_seed || config.seats != self.seats {
             return false;

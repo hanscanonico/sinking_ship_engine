@@ -39,8 +39,6 @@ pub const OPEN_HZ: f64 = 20000.0;
 pub const ENCLOSED_HZ: f64 = 700.0;
 /// …the wind down this much…
 pub const ENCLOSED_WIND_DB: f64 = -18.0;
-/// …and the room's reverb up to this (not mixed yet: shoal_audio has no reverb).
-pub const ENCLOSED_WET: f64 = 0.35;
 
 /// With the ears under the sea the outside is heard through the water…
 pub const UNDER_HZ: f64 = 300.0;
@@ -127,11 +125,6 @@ pub fn cue_cutoff_hz(under: bool) -> f64 {
     } else {
         OPEN_HZ
     }
-}
-
-/// Kept for when the mixer has a reverb.
-pub fn reverb_wet(enclosure: f64) -> f64 {
-    ENCLOSED_WET * clamp01(enclosure)
 }
 
 fn linear_to_db_f64(gain: f64) -> f64 {

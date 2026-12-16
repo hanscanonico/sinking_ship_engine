@@ -411,22 +411,6 @@ impl FigureLook {
         let tint = gamma(Vec4::new(lin.x / GREY, lin.y / GREY, lin.z / GREY, 1.0));
         Vec4::new(tint.x, tint.y, tint.z, 1.0)
     }
-
-    pub fn worn<'a>(&self, meshes: impl IntoIterator<Item = &'a str>) -> Vec<&'a str> {
-        meshes
-            .into_iter()
-            .filter(|mesh| self.wears(mesh.strip_suffix(FAR).unwrap_or(mesh)))
-            .collect()
-    }
-
-    /// Weights 0 to 1 (Unity set them times a hundred).
-    pub fn morphs(&self) -> Vec<(&'static str, f32)> {
-        FACES
-            .iter()
-            .flat_map(|group| group.iter())
-            .map(|shape| (*shape, self.face(shape)))
-            .collect()
-    }
 }
 
 #[cfg(test)]

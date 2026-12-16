@@ -24,6 +24,29 @@ use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 use std::sync::Arc;
 
+/// Where no cell of hers says how tall a room is.
+const HEADROOM: f32 = 2.6;
+
+/// Floor to the deckhead of the cell over its middle, at least HEADROOM; (min, max).
+fn box_of(room: &ShipRoom, cells: &CellMap) -> (Vec3, Vec3) {
+    let middle = room.area.get_center();
+    let floor = room.floor_height;
+    let mut top = floor + HEADROOM as f64;
+    let inside = sim::vec3::Vec3::new(middle.x, floor + 1.0, middle.y);
+    let cell = cells.cell_at(inside);
+    if cell != CellMap::NONE {
+        top = f64::max(top, cells.structure().cells[cell as usize].high.y);
+    }
+
+    let low = axes::point_of(room.area.position.x, floor, room.area.position.y);
+    let high = axes::point_of(
+        room.area.position.x + room.area.size.x,
+        top,
+        room.area.position.y + room.area.size.y,
+    );
+    (low.min(high), low.max(high))
+}
+
 /// Shoal's MAX_ROOMS.
 pub const MOST: usize = 64;
 pub const REACH: f32 = 30.0;
@@ -264,7 +287,7 @@ impl RoomDaylight {
             if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
                 continue;
             }
-            let (min, mut max) = crate::eye_reflection::box_of(room, Some(&cells));
+            let (min, mut max) = box_of(room, &cells);
             max.y = max.y.min(deck_over(layout, &overhead, room));
             boxes.push(RoomBox {
                 room: index,

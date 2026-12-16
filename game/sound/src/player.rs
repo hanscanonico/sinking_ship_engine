@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use shoal_audio::{Bus, Controller, Spatial, VoiceId, VoiceParams};
+use shoal_audio::{Bus, Spatial, VoiceParams};
 
 use crate::events::Cue;
-use crate::kit::{Clips, CueKind, Ground, SoundKit};
+use crate::kit::{CueKind, Ground, SoundKit};
 use crate::mix::{db_to_gain, linear_to_db};
 use crate::rng::Rng;
 
@@ -77,21 +77,5 @@ impl CuePlayer {
             params,
             level_db: level,
         })
-    }
-
-    /// `None` when its sound is not loaded or it is silent.
-    pub fn play(
-        &mut self,
-        ctl: &mut Controller,
-        kit: &SoundKit,
-        clips: &mut Clips,
-        cue: &Cue,
-    ) -> Option<VoiceId> {
-        let request = self.voice(kit, cue)?;
-        if request.params.gain <= 0.0 {
-            return None;
-        }
-        let clip = clips.load(&request.name).ok()?;
-        Some(ctl.play(&clip, request.params))
     }
 }

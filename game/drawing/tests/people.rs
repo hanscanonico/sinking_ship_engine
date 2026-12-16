@@ -319,40 +319,6 @@ fn a_charge_fills_from_the_threshold_to_full() {
 }
 
 #[test]
-fn the_hands_glow_as_a_shove_comes_and_cool_after() {
-    assert_eq!(charge_look::glow(PlayerAction::Idle, 0.0), 0.0);
-    assert_eq!(
-        charge_look::glow(PlayerAction::Windup, 0.3),
-        charge_look::WINDUP_GLOW
-    );
-    let (mut least, mut most) = (1.0f32, 0.0f32);
-    for step in 0..100 {
-        let glow = charge_look::glow(PlayerAction::Charge, step as f32 * 0.01);
-        least = least.min(glow);
-        most = most.max(glow);
-    }
-
-    assert!(
-        least >= charge_look::WINDUP_GLOW - 1e-4,
-        "a charge glows no less than a wind-up"
-    );
-    assert!(
-        most > least + (charge_look::CHARGE_GLOW * 0.9),
-        "a charge throbs"
-    );
-    assert_eq!(charge_look::glow(PlayerAction::Active, 0.0), 1.0);
-    assert_eq!(charge_look::glow(PlayerAction::Recovery, 0.0), 1.0);
-    assert!(
-        (charge_look::glow(PlayerAction::Recovery, charge_look::FLASH_FADE * 0.5) - 0.5).abs()
-            < 1e-4
-    );
-    assert_eq!(
-        charge_look::glow(PlayerAction::Recovery, charge_look::FLASH_FADE),
-        0.0
-    );
-}
-
-#[test]
 fn sparks_and_lines_only_with_a_charge() {
     assert!(!charge_look::sparks(PlayerAction::Windup, 0));
     assert!(charge_look::sparks(PlayerAction::Charge, 7));

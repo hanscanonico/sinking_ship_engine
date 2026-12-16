@@ -1,7 +1,6 @@
 //! SinkStepper with every step handed to its watch (FloodWatch); it bakes the same, step for step.
 
 use crate::shared::Shared;
-use crate::sinking::flood_state::FloodState;
 use crate::sinking::flood_watch::FloodWatch;
 use crate::sinking::hit_damage::HitDamage;
 use crate::sinking::sea_physics::SeaPhysics;
@@ -25,36 +24,5 @@ impl WatchedStepper {
         let mut stepper = SinkStepper::new(structure, damage, sea);
         stepper.set_watch(Shared::new(FloodWatch::new()));
         stepper
-    }
-
-    pub fn advance(stepper: &mut SinkStepper, state: &FloodState) -> FloodState {
-        stepper.advance(state)
-    }
-
-    pub fn step(stepper: &mut SinkStepper, state: &FloodState, seconds: f64) -> FloodState {
-        stepper.step(state, seconds)
-    }
-
-    pub fn release(
-        stepper: &mut SinkStepper,
-        group: &[i32],
-        state: &FloodState,
-        heads: &mut [f64],
-        sea: f64,
-        seconds: f64,
-    ) {
-        stepper.release(group, state, heads, sea, seconds);
-    }
-
-    /// Leaves its heads in `heads` (C# returns them).
-    pub fn sweep(
-        stepper: &mut SinkStepper,
-        state: &FloodState,
-        next: &mut FloodState,
-        heads: &mut [f64],
-        sea: f64,
-        seconds: f64,
-    ) {
-        stepper.sweep(state, next, heads, sea, seconds);
     }
 }

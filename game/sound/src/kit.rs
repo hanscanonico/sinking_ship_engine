@@ -104,11 +104,6 @@ impl CueKind {
         }
     }
 
-    /// The match's music rather than a sound of the world.
-    pub fn is_sting(self) -> bool {
-        matches!(self, CueKind::WinSting | CueKind::LossSting)
-    }
-
     /// As C#'s `ToString()` has it ("WinSting"), which `drawing::sound_cue::CueKind::name` gives.
     pub fn from_name(name: &str) -> Option<CueKind> {
         CueKind::ALL
@@ -367,10 +362,6 @@ impl Clips {
             Clip::load(self.kit_root.join(file), self.sample_rate).map_err(|e| e.to_string())?;
         self.loaded.insert(name.to_owned(), clip.clone());
         Ok(clip)
-    }
-
-    pub fn get(&self, name: &str) -> Option<&Clip> {
-        self.loaded.get(name)
     }
 
     /// For tests, or sounds made in code.

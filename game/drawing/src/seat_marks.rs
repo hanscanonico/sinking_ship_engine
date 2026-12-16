@@ -2,7 +2,7 @@
 
 use crate::figure_look;
 use crate::pose_parts;
-use glam::{Vec2, Vec3, Vec4};
+use glam::{Vec2, Vec4};
 use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
 use sim::grab_reach::{GrabReach, Pressed};
@@ -16,70 +16,12 @@ use sim::sim_math::SimMath;
 use sim::snapshot_field::{field, Snapshot};
 use sim::surfaces::Surfaces;
 use sim::vec2::Vec2 as SimVec2;
-use sim::vec3::Vec3 as SimVec3;
 use std::f32::consts::PI;
 use std::sync::Arc;
-
-/// Metres.
-pub const CHEVRON_RANGE: f64 = 15.0;
-pub const CHEVRON_LIFT: f32 = 0.5;
-
-/// Size at the range's end; fades out past FADE_FROM of the range.
-pub const FAR_SCALE: f32 = 0.65;
-pub const FADE_FROM: f32 = 0.8;
-
-/// Pixels from the top, so its name clears the clock.
-pub const CHEVRON_TOP: f32 = 90.0;
-pub const RING_RADIUS: f32 = 13.0;
-pub const RING_WIDTH: f32 = 3.0;
 
 /// Pixels.
 pub(crate) const WEDGE_DEEP: f32 = 90.0;
 pub(crate) const WEDGE_WIDE: f32 = 120.0;
-
-/// Share of the cold meter under which the ring is freezing's colour (MatchHud.ColdLow).
-pub const COLD_LOW: f64 = 0.35;
-
-pub const INK: Vec4 = Vec4::new(0.06, 0.09, 0.13, 0.9);
-pub const STAMINA: Vec4 = Vec4::new(0.55, 0.9, 0.45, 1.0);
-pub const EXHAUSTED: Vec4 = Vec4::new(0.95, 0.3, 0.25, 1.0);
-pub const WARM: Vec4 = Vec4::new(1.0, 0.77, 0.48, 1.0);
-pub const FREEZING: Vec4 = Vec4::new(0.62, 0.85, 1.0, 1.0);
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Mark {
-    pub at: Vec2,
-    pub shrink: f32,
-    pub alpha: f32,
-    pub colour: Vec4,
-    pub share: f32,
-    pub fill: Vec4,
-    pub seat: i32,
-    pub distance: f64,
-}
-
-impl Mark {
-    pub fn chevron(&self) -> [Vec2; 3] {
-        [
-            self.at + (Vec2::new(-9.0, -6.0) * self.shrink),
-            self.at + (Vec2::new(9.0, -6.0) * self.shrink),
-            self.at + (Vec2::new(0.0, 5.0) * self.shrink),
-        ]
-    }
-
-    /// Its filled arc runs from the top (-90°) clockwise round `share` of it.
-    pub fn radius(&self) -> f32 {
-        RING_RADIUS * self.shrink
-    }
-
-    /// Where its name's middle stands, and its font size.
-    pub fn name_at(&self) -> (Vec2, f32) {
-        (
-            Vec2::new(self.at.x, self.at.y - self.radius() - 30.0),
-            18.0 * self.shrink,
-        )
-    }
-}
 
 pub fn colour_of(seat: i32) -> Vec4 {
     let count = figure_look::COLOURS.len() as i32;
@@ -130,82 +72,6 @@ pub enum Prompt {
     Scramble,
     Catch,
     LetGo,
-}
-
-/// Nearest last so it draws over; sight is asked of `surfaces` only while she is whole.
-pub fn chevrons(
-    seats: &[Arc<Snapshot>],
-    eyes: i32,
-    pose: &Arc<ShipPose>,
-    surfaces: &Surfaces,
-    rules: &BrawlRules,
-    screen: Vec2,
-    project: impl Fn(Vec3) -> Option<Vec2>,
-) -> Vec<Mark> {
-    let me = &seats[eyes as usize];
-    let mine = field(me, "pos").as_vec3();
-    let eye = SimVec3::new(0.0, crate::eye::EYE_HEIGHT as f64, 0.0);
-    let whole = pose_parts::whole(pose);
-    let mut shown = Vec::new();
-    for entry in seats {
-        let seat = field(entry, "seat").as_i32();
-        if seat == eyes || field(entry, "out").as_bool() {
-            continue;
-        }
-
-        let theirs = field(entry, "pos").as_vec3();
-        let distance = mine.distance_to(theirs);
-        if distance > CHEVRON_RANGE
-            || (whole && !surfaces.line_of_sight(mine + eye, theirs + eye, pose))
-        {
-            continue;
-        }
-
-        let piece = pose.of_piece(field(entry, "piece").as_i32());
-        let head = piece.transform * (theirs + SimVec3::new(0.0, rules.body_height, 0.0));
-        let over = crate::axes::point(head) + (Vec3::Y * CHEVRON_LIFT);
-        let Some(at) = project(over) else {
-            continue;
-        };
-
-        if at.x < -40.0 || at.x > screen.x + 40.0 || at.y > screen.y {
-            continue;
-        }
-
-        let far = (distance / CHEVRON_RANGE) as f32;
-        let swimming =
-            PlayerBody::from_i32(field(entry, "state").as_i32()) == Some(PlayerBody::Swimming);
-        let share = if swimming {
-            field(entry, "cold").as_f64() / rules.cold_meter
-        } else {
-            field(entry, "stamina").as_f64() / rules.stamina_max
-        };
-        let fill = if swimming {
-            if share < COLD_LOW {
-                FREEZING
-            } else {
-                WARM
-            }
-        } else if field(entry, "exhausted").as_bool() {
-            EXHAUSTED
-        } else {
-            STAMINA
-        };
-        let fade = crate::seat_figure::inverse_lerp(FADE_FROM, 1.0, far);
-        shown.push(Mark {
-            at: Vec2::new(at.x, at.y.max(CHEVRON_TOP)),
-            shrink: 1.0 + (FAR_SCALE - 1.0) * far.clamp(0.0, 1.0),
-            alpha: 1.0 - (fade * fade * (3.0 - 2.0 * fade)),
-            colour: colour_of(seat),
-            share: share.clamp(0.0, 1.0) as f32,
-            fill,
-            seat,
-            distance,
-        });
-    }
-
-    shown.sort_by(|a, b| b.distance.total_cmp(&a.distance));
-    shown
 }
 
 /// Each shove out of view that could land before its active window ends, on the same level.
@@ -379,6 +245,7 @@ fn hands(
 mod tests {
     use super::*;
     use sim::player_state::PlayerState;
+    use sim::vec3::Vec3 as SimVec3;
 
     fn seated(seat: i32, pos: SimVec3, action: PlayerAction) -> Arc<Snapshot> {
         let mut player = PlayerState::new(seat);
@@ -420,25 +287,5 @@ mod tests {
             "behind: on the bottom"
         );
         assert!(corners[2].y < screen.y);
-    }
-
-    #[test]
-    fn a_far_chevron_is_smaller_and_fades() {
-        let near = Mark {
-            at: Vec2::ZERO,
-            shrink: 1.0,
-            alpha: 1.0,
-            colour: colour_of(0),
-            share: 1.0,
-            fill: STAMINA,
-            seat: 0,
-            distance: 1.0,
-        };
-        assert_eq!(near.radius(), RING_RADIUS);
-        assert_eq!(near.chevron()[2], Vec2::new(0.0, 5.0));
-        assert_eq!(
-            colour_of(-1),
-            figure_look::COLOURS[figure_look::COLOURS.len() - 1]
-        );
     }
 }

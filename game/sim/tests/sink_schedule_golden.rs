@@ -189,7 +189,6 @@ fn the_schedule_answers_as_godots(run: &str) {
 
                 assert_eq!(schedule.hit_tick(), int(said[2]), "{line}");
                 assert_eq!(schedule.piece_count(), int(said[6]), "{line}");
-                assert_eq!(timeline.is_whole(), said[8] == "1", "{line}");
             }
             "piece" => {
                 let piece = int(said[2]);

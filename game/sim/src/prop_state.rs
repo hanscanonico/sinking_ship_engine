@@ -26,8 +26,6 @@ pub enum PropBody {
 }
 
 impl PropBody {
-    pub const COUNT: i32 = 6;
-
     pub fn from_i32(value: i32) -> Option<PropBody> {
         match value {
             0 => Some(PropBody::Grounded),

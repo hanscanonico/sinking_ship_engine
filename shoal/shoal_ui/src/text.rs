@@ -95,11 +95,6 @@ impl TextStyle {
         self
     }
 
-    pub fn no_shadow(mut self) -> Self {
-        self.shadow = None;
-        self
-    }
-
     pub fn outline(mut self, width: f32, color: Color) -> Self {
         self.outline = Some(TextOutline { width, color });
         self
@@ -112,11 +107,6 @@ impl TextStyle {
 
     pub fn letter_spacing(mut self, s: f32) -> Self {
         self.letter_spacing = s;
-        self
-    }
-
-    pub fn line_height(mut self, k: f32) -> Self {
-        self.line_height = k;
         self
     }
 }

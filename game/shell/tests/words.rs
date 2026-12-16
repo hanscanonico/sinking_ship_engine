@@ -152,8 +152,19 @@ fn the_hud_speaks_french() {
         assert_eq!(words.ordinal(4), "4e");
         assert_eq!(words.goal(true), "Restez à bord tant qu'il flotte.");
         assert_eq!(
-            words.spectating(Cause::Cold, 5, 8, 3),
-            "À la mer — 5e sur 8   ·   par les yeux de Bot 3\nQ / E pour changer"
+            words.spectating_from(
+                &hud_text::OutLine {
+                    cause: Cause::Cold,
+                    place: 5,
+                    seats: 8,
+                    aboard: false,
+                },
+                &hud_text::ViewLine {
+                    eyes: 3,
+                    ..Default::default()
+                }
+            ),
+            "À la mer — 5e sur 8   ·   par les yeux de Bot 3\nQ / E pour changer   ·   C caméra libre\nB fantôme"
         );
         assert!(words.controls().starts_with(
             "WASD se déplacer  ·  Espace sauter  ·  F / clic gauche pousser  ·  Maj / clic droit tenir bon"
@@ -551,23 +562,6 @@ fn the_goal_is_asked_of_a_player_and_told_a_watcher() {
     say(&Language::english(), |words| {
         assert_eq!(words.goal(true), "Stay aboard as long as she floats.");
         assert_eq!(words.goal(false), "They stay aboard as long as she floats.");
-    });
-}
-
-#[test]
-fn the_spectating_line_says_how_the_seat_went_and_whose_eyes_the_view_is_in() {
-    say(&Language::english(), |words| {
-        assert_eq!(
-            words.spectating(Cause::Cold, 5, 8, 3),
-            "Overboard — 5th of 8   ·   through Bot 3's eyes\nQ / E to switch"
-        );
-        assert!(words
-            .spectating(Cause::WithHer, 8, 8, 2)
-            .starts_with("Sunk — 8th of 8"));
-        assert!(words
-            .spectating(Cause::Drowned, 2, 8, 0)
-            .contains("through your own eyes"));
-        assert_eq!(words.out_word(Cause::Cold, true), "Frozen");
     });
 }
 

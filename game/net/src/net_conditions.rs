@@ -11,14 +11,6 @@ pub struct NetConditions {
 }
 
 impl NetConditions {
-    pub fn new(latency_s: f64, jitter_s: f64, loss_chance: f64) -> NetConditions {
-        NetConditions {
-            latency: latency_s,
-            jitter: jitter_s,
-            loss: loss_chance,
-        }
-    }
-
     /// `latency:MS,jitter:MS,loss:PERCENT`, any order, any left out at zero.
     pub fn parse(text: &str) -> Option<NetConditions> {
         let mut parsed = NetConditions::default();

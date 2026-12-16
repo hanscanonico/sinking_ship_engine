@@ -85,11 +85,6 @@ impl SinkingTick {
             published.steps.pop_front();
         }
     }
-
-    /// None before the first step.
-    pub fn plan(&self) -> Option<&Arc<SinkingPlan>> {
-        self.plan.as_ref()
-    }
 }
 
 /// Her whole ship's piece for a hull that never parts.

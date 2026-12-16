@@ -1,6 +1,6 @@
 //! Her machinery spaces dressed (tools/models/machinery.py), each part inside its box.
 
-use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
+use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::machinery::{self, Found, Piece};
 use crate::paint::Finish;
 use crate::room_sides::{Side, HEADROOM};
@@ -474,9 +474,4 @@ fn put<'a>(
 
 fn footing(at: Vec2, bottom: f64) -> GVec3 {
     crate::axes::point_of(at.x, bottom, at.y)
-}
-
-/// FurnaceFires burns a front's fire.
-pub fn front_coats() -> Coats {
-    Coats::but(Finish::Fire)
 }

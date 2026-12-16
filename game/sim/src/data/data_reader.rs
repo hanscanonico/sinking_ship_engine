@@ -51,11 +51,6 @@ impl<'a> DataReader<'a> {
         })
     }
 
-    /// Its file and its way in from the file's root.
-    pub fn where_(&self) -> &str {
-        &self.where_
-    }
-
     /// Empty where it says none.
     pub fn class_of(value: &JsonValue) -> &str {
         let named = if value.kind == JsonKind::Object {

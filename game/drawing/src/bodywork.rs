@@ -9,12 +9,6 @@ use std::sync::{Arc, Mutex};
 /// Runs a count of works, each given its number, and returns once all are done.
 pub type Spread<'a> = &'a (dyn Fn(usize, &(dyn Fn(usize) + Sync)) + Sync);
 
-pub fn serial(count: usize, work: &(dyn Fn(usize) + Sync)) {
-    for index in 0..count {
-        work(index);
-    }
-}
-
 pub fn threads(count: usize, work: &(dyn Fn(usize) + Sync)) {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let width = std::thread::available_parallelism()

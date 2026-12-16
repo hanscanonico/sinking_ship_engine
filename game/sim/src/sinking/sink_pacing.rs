@@ -13,20 +13,6 @@ pub enum Phase {
     Plunge = 3,
 }
 
-impl Phase {
-    pub const COUNT: i32 = 4;
-
-    pub fn from_i32(value: i32) -> Option<Phase> {
-        match value {
-            0 => Some(Phase::Opening),
-            1 => Some(Phase::Middle),
-            2 => Some(Phase::End),
-            3 => Some(Phase::Plunge),
-            _ => None,
-        }
-    }
-}
-
 /// The physics untouched, its seconds played faster or slower by how far she has flooded.
 #[derive(Clone, Debug)]
 pub struct SinkPacing {

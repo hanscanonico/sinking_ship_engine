@@ -1,68 +1,16 @@
 //! The seats as people. Each frame: `show`, then `charge` once posed, or `hide`.
 
 use crate::charge_look;
-use crate::figure_look::{self, FigureLook};
+use crate::figure_look::FigureLook;
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::figure_sway::{Around, Going, Sway};
 use crate::seat_charge::{Charging, SeatCharge};
 use crate::seat_figure::{FigureClips, FigureFrame, SeatFigure};
-use crate::seat_place;
 use glam::{Mat4, Quat, Vec3};
 use sim::brawl_rules::BrawlRules;
-use sim::faces::Up;
 use sim::player_state::PlayerAction;
 use sim::snapshot_field::{field, Snapshot};
-use sim::ticks::Ticks;
-use sim::vec3::Vec3 as SimVec3;
-
-/// A figure stood for a picture, in ship space.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Staged {
-    pub feet: SimVec3,
-    pub facing_deg: f64,
-    pub figure_move: FigureMove,
-    pub share: f32,
-    pub look: i32,
-    /// None under 0.
-    pub charge: f32,
-    /// A share of a charge's walk.
-    pub moving: f32,
-    pub bonuses: Vec<i32>,
-}
-
-impl Staged {
-    pub fn new(
-        feet: SimVec3,
-        facing_deg: f64,
-        figure_move: FigureMove,
-        share: f32,
-        look: i32,
-    ) -> Staged {
-        Staged {
-            feet,
-            facing_deg,
-            figure_move,
-            share,
-            look,
-            charge: -1.0,
-            moving: 0.0,
-            bonuses: Vec::new(),
-        }
-    }
-
-    pub fn action(&self) -> PlayerAction {
-        if self.charge >= 0.0 {
-            PlayerAction::Charge
-        } else if self.figure_move == FigureMove::Windup {
-            PlayerAction::Windup
-        } else if self.figure_move == FigureMove::Shove {
-            PlayerAction::Active
-        } else {
-            PlayerAction::Idle
-        }
-    }
-}
 
 /// In its holder's space (a standing body's axes, `SeatCharge`), as the client found them.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -84,7 +32,6 @@ pub struct Person {
     sway: Sway,
     /// The tick of the last shove seen landing; `i32::MIN` until one is seen.
     hit_at: i32,
-    look_at: i32,
     action: PlayerAction,
     charged: i32,
     fill: f32,
@@ -97,7 +44,6 @@ impl Person {
         let look = FigureLook::new(seat_look);
         let figure = SeatFigure::new(&look, &clips[look.figure.min(clips.len() - 1)]);
         Person {
-            look_at: figure_look_index(seat_look),
             look,
             figure,
             charge: SeatCharge::new(false, seed),
@@ -131,12 +77,10 @@ pub struct Footing {
 
 #[derive(Clone, Debug)]
 pub struct SeatFigures {
-    clips: Vec<FigureClips>,
     rules: BrawlRules,
     seats: Vec<Person>,
     aloft: Vec<bool>,
     landed: Vec<f32>,
-    staged: Vec<Person>,
 }
 
 impl SeatFigures {
@@ -147,21 +91,15 @@ impl SeatFigures {
             .map(|seat| Person::new(seat as i32, &clips, seat as i32))
             .collect();
         SeatFigures {
-            clips,
             rules,
             seats: people,
             aloft: vec![false; seats],
             landed: vec![f32::MAX; seats],
-            staged: Vec::new(),
         }
     }
 
     pub fn seat(&self, seat: usize) -> &Person {
         &self.seats[seat]
-    }
-
-    pub fn staged(&self) -> &[Person] {
-        &self.staged
     }
 
     /// For a seat that is out, or the one looked out of.
@@ -283,74 +221,6 @@ impl SeatFigures {
             parts.chest,
         );
     }
-
-    /// None clears the stage; each figure's frame, and whether it stands inside her.
-    pub fn stage(
-        &mut self,
-        staged: &[Staged],
-        within: impl Fn(SimVec3) -> bool,
-        sea: f32,
-        seconds: f32,
-    ) -> Vec<(FigureFrame, bool)> {
-        let mut frames = Vec::new();
-        for (at, one) in staged.iter().enumerate() {
-            let look = figure_look_index(one.look);
-            if at < self.staged.len() && figure_look_index(self.staged[at].look_at) != look {
-                self.staged[at] = Person::new(one.look, &self.clips, at as i32);
-            } else if at >= self.staged.len() {
-                self.staged
-                    .push(Person::new(one.look, &self.clips, at as i32));
-            }
-
-            let stands = seat_place::stands(Up::Deck as i32, one.facing_deg.to_radians());
-            let inside = within(one.feet + SimVec3::new(0.0, 0.9, 0.0));
-            let person = &mut self.staged[at];
-            person.shown = true;
-            let frame = person.figure.pose(
-                crate::axes::point(one.feet),
-                stands,
-                one.figure_move,
-                one.share,
-                sea,
-            );
-            let full = Ticks::from_seconds(self.rules.charge_full);
-            person.action = one.action();
-            person.charged = if one.charge >= 0.0 { full } else { 0 };
-            person.fill = one.charge.max(0.0);
-            person.moving = one.moving;
-            person.seconds = seconds;
-            person.charge.wear(one.bonuses.iter().copied());
-            frames.push((frame, inside));
-        }
-
-        for person in self.staged.iter_mut().skip(staged.len()) {
-            person.shown = false;
-            person.figure.set_shown(false);
-            person.charge.hide();
-        }
-
-        frames
-    }
-
-    pub fn charge_staged(&mut self, at: usize, parts: &PosedParts) {
-        let person = &mut self.staged[at];
-        person.charge.show(
-            Charging {
-                action: person.action,
-                charge: person.charged,
-                fill: person.fill,
-                moving: person.moving,
-            },
-            person.seconds,
-            &parts.points,
-            parts.chest,
-        );
-    }
-}
-
-/// Any seat a round on is the same person.
-fn figure_look_index(look: i32) -> i32 {
-    look.rem_euclid(figure_look::ROUND)
 }
 
 #[cfg(test)]
@@ -521,28 +391,11 @@ mod tests {
         }
 
         let person = figures.seat(0);
-        assert!(person.charge.hands_glow() > 0.7);
         assert!(!person.charge.sparks.is_empty());
         let kinds: Vec<i32> = person.charge.bands().iter().map(|band| band.kind).collect();
         assert_eq!(kinds, [1, 0]);
         assert_eq!(person.bands(&parts).len(), 2);
         figures.hide(0);
-        assert_eq!(figures.seat(0).charge.hands_glow(), 0.0);
-    }
-
-    #[test]
-    fn a_stage_is_stood_and_cleared() {
-        let mut figures = SeatFigures::new(vec![clips(); 7], 1, rules());
-        let staged = vec![
-            Staged::new(SimVec3::new(1.0, 0.0, 0.0), 90.0, FigureMove::Shove, 0.5, 3),
-            Staged::new(SimVec3::new(2.0, 0.0, 0.0), 0.0, FigureMove::Idle, 0.0, 4),
-        ];
-        let frames = figures.stage(&staged, |_| true, 1.0, 0.0);
-        assert_eq!(frames.len(), 2);
-        assert!(frames[0].1);
-        assert_eq!(frames[0].0.clips[0].clip, FigureMove::Shove);
-        assert_eq!(figures.staged()[0].look, FigureLook::new(3));
-        figures.stage(&staged[..1], |_| false, 1.0, 0.0);
-        assert!(!figures.staged()[1].shown);
+        assert!(figures.seat(0).charge.sparks.is_empty());
     }
 }

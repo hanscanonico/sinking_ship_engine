@@ -9,7 +9,7 @@ use sim::ticks::Ticks;
 
 /// Seconds her motion through the water is taken over.
 pub const MOTION_SPAN: f64 = 2.0;
-/// Seconds, back as far as her plating takes to dry (`drawing::wetness::hull::DRY_SECONDS`).
+/// Seconds, back as far as her plating takes to dry (150 s).
 pub const PAST_AGES: [f64; HULL_PAST] = [2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 110.0, 150.0];
 /// Shares of waterline to sheer her breadth is taken at (the widest), as she settles.
 const UP_HER: [f64; 3] = [0.0, 0.25, 0.5];

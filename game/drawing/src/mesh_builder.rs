@@ -679,19 +679,6 @@ impl MeshBuilder {
         self.with_outdoors(false, |mesh| mesh.quad(back, a, b, c, d, -facing));
     }
 
-    pub fn sheet_triangle(
-        &mut self,
-        front: usize,
-        back: usize,
-        a: Vec3,
-        b: Vec3,
-        c: Vec3,
-        facing: Vec3,
-    ) {
-        self.triangle(front, a, b, c, facing);
-        self.with_outdoors(false, |mesh| mesh.triangle(back, a, b, c, -facing));
-    }
-
     pub(crate) fn box_topped(&mut self, paint: usize, top_paint: usize, low: Vec3, high: Vec3) {
         let centre = (low + high) * 0.5;
         let half = (high - low) * 0.5;

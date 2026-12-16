@@ -85,11 +85,6 @@ impl ShapeStock {
         downcast(kept, key)
     }
 
-    /// Shares what never changes once built; `like` must not have been honoured since.
-    pub fn share(into: &mut Surfaces, like: &Surfaces, layout: &Arc<ShipLayout>) {
-        *into = Surfaces::shared_like(like, Arc::clone(layout));
-    }
-
     /// Piece 0's, for others to share.
     pub fn deck_of(
         stock: &ShapeStock,

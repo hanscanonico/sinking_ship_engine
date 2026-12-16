@@ -147,8 +147,6 @@ mod railing_damage;
 mod reference_data;
 #[path = "replay_matches.rs"]
 mod replay_matches;
-#[path = "replay_timeline.rs"]
-mod replay_timeline;
 #[path = "replayed.rs"]
 mod replayed;
 #[path = "replays.rs"]

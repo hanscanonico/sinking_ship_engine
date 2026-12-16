@@ -40,25 +40,6 @@ pub enum Origin {
     WaveHeight = 8,
 }
 
-impl Origin {
-    pub const COUNT: i32 = 9;
-
-    pub fn from_i32(value: i32) -> Option<Origin> {
-        match value {
-            0 => Some(Origin::Draws),
-            1 => Some(Origin::Thrown),
-            2 => Some(Origin::Bakes),
-            3 => Some(Origin::Rung),
-            4 => Some(Origin::Sure),
-            5 => Some(Origin::Moment),
-            6 => Some(Origin::Start),
-            7 => Some(Origin::Width),
-            8 => Some(Origin::WaveHeight),
-            _ => None,
-        }
-    }
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct Choice {
     pub hit: Option<Arc<IcebergHit>>,
@@ -74,8 +55,6 @@ pub struct Choice {
     /// 0 for none.
     pub rung: i32,
     pub sure: bool,
-    /// Baked by the host (Replay): drawn again here, never baked.
-    pub received: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
@@ -651,94 +630,6 @@ impl MustSink {
         );
         choosing.work(SinkBake::EVERY_STEP);
         choosing.choice().expect("a choice")
-    }
-
-    /// Drawn again, never baked or checked; None when the hit drawn is not the origin's.
-    pub fn replay(
-        structure: &Arc<ShipStructure>,
-        scenario: &Arc<SinkScenario>,
-        sink_stream: &SimRng,
-        timeline: &Arc<SinkTimeline>,
-    ) -> Option<Arc<Choice>> {
-        let mut stream = sink_stream.clone();
-        let mut choice = Choice {
-            timeline: Some(Arc::clone(timeline)),
-            received: true,
-            ..Default::default()
-        };
-        let bands = scenario
-            .hit
-            .clone()
-            .unwrap_or_else(|| Arc::new(HitBands::default()));
-        let origin = &timeline.origin;
-        if let Some(hit) = &scenario.explicit_hit {
-            choice.damage = Some(HitMapper::map_explicit(hit, structure, &bands));
-            choice.hit = Some(Arc::clone(hit));
-            if origin.len() > Origin::Bakes as usize {
-                choice.bakes = origin[Origin::Bakes as usize] as i32;
-            }
-
-            return Some(Arc::new(choice));
-        }
-
-        if origin.len() < Origin::WaveHeight as usize || origin[Origin::Draws as usize] < 1 {
-            return None;
-        }
-
-        let mut wave_height = 0.0;
-        for draw in 0..origin[Origin::Draws as usize] {
-            let (hit, wounds, damage) = Self::drawn(&bands, structure, &mut stream);
-            choice.damage = Some(damage);
-            choice.hit = Some(hit);
-            choice.wounds = wounds;
-            if draw == 0 {
-                wave_height = scenario.draw_wave_height(&mut stream);
-            }
-        }
-
-        choice.draws = origin[Origin::Draws as usize] as i32;
-        choice.thrown = origin[Origin::Thrown as usize] as i32;
-        choice.bakes = origin[Origin::Bakes as usize] as i32;
-        choice.rung = origin[Origin::Rung as usize] as i32;
-        choice.sure = origin[Origin::Sure as usize] == 1;
-        let drawn = Arc::clone(choice.hit.as_ref().expect("a hit drawn"));
-        if choice.sure {
-            let mut hit = structure.sure_hit.as_ref().expect("her sure hit").copy();
-            Arc::make_mut(&mut hit).moment = drawn.moment;
-            choice.damage = Some(HitMapper::map_explicit(&hit, structure, &bands));
-            choice.hit = Some(hit);
-            choice.wounds.clear();
-        } else if choice.rung > 0 {
-            let mut weighted = drawn;
-            for rung in 1..choice.rung + 1 {
-                weighted = Self::heavier(&weighted, structure, rung);
-            }
-
-            {
-                let damage = choice.damage.as_ref().expect("the damage drawn");
-                let hit = Arc::make_mut(&mut weighted);
-                hit.jammed = damage.jammed.clone();
-                hit.left_open = damage.left_open.clone();
-            }
-
-            choice.wounds = Self::with_first(&choice.wounds, &weighted);
-            choice.damage = Some(Self::mapped(&weighted, &choice.wounds, structure, &bands));
-            choice.hit = Some(weighted);
-        }
-
-        Arc::make_mut(choice.damage.as_mut().expect("the damage")).wave_height = wave_height;
-        let bits = Self::hit_bits(&choice);
-        if origin.len() - Origin::Moment as usize != bits.len() {
-            return None;
-        }
-
-        for (index, &bit) in bits.iter().enumerate() {
-            if origin[Origin::Moment as usize + index] != bit {
-                return None;
-            }
-        }
-
-        Some(Arc::new(choice))
     }
 
     pub fn origin_of(choice: &Arc<Choice>) -> Vec<i64> {

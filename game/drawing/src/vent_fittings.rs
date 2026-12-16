@@ -8,8 +8,6 @@ pub const COWL: &str = "cowl_vent";
 pub const MUSHROOM: &str = "mushroom_vent";
 pub(crate) const CASTING: &[&str] = &[COWL, MUSHROOM];
 
-pub const MAST_FROM: f64 = crate::sail_rig::MAST_FROM;
-
 /// A trunk this round or more takes a cowl, a thinner one a mushroom.
 pub(crate) const COWL_FROM: f64 = 0.28;
 

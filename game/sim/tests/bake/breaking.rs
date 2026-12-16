@@ -582,11 +582,10 @@ fn a_hinge_that_would_make_one_piece_too_many_holds() {
 #[test]
 fn her_pieces_run_aft_to_fore_however_she_broke() {
     // The stern first: the whole ship's pose follows it and her labels are read off it.
-    let timeline = SinkTimeline::opened(&header(
+    let mut timeline = broken_as(
         &[-1, 0, 0, 1, 1],
         &[-21.0, 2.0, 2.0, 30.0, -21.0, -8.0, -8.0, 2.0],
-    ));
-    let mut timeline = timeline.expect("a header the bytes read");
+    );
     assert_eq!(
         timeline.leaves,
         [2, 3, 4],
@@ -607,73 +606,25 @@ fn her_pieces_run_aft_to_fore_however_she_broke() {
     within(leans[0], 0.0, 1e-9, "her stern's trim, not her bow's");
 }
 
-#[test]
-fn a_header_refuses_pieces_not_in_pairs() {
-    let two = [-20.0, 0.0, 0.0, 20.0];
-    let four = [-20.0, 0.0, 0.0, 20.0, -20.0, -10.0, -10.0, 0.0];
-    assert!(SinkTimeline::opened(&header(&[-1, 0, 0], &two)).is_some());
-    assert!(SinkTimeline::opened(&header(&[-1, 0, 0, 1, 1], &four)).is_some());
-    let half = [-20.0, 0.0];
-    assert!(
-        SinkTimeline::opened(&header(&[-1, 0], &half)).is_none(),
-        "one alone"
-    );
-    let three = [-20.0, 0.0, -20.0, -10.0, -10.0, 0.0];
-    assert!(
-        SinkTimeline::opened(&header(&[-1, 0, 0, 1], &three)).is_none(),
-        "an odd one out"
-    );
-    assert!(
-        SinkTimeline::opened(&header(&[-1, 0, 1], &two)).is_none(),
-        "no sibling"
-    );
-    assert!(
-        SinkTimeline::opened(&header(&[-1, 0, 0, 0, 0], &four)).is_none(),
-        "broken twice"
-    );
-}
-
-/// SinkTimeline.Sections' header, a cell per leaf.
-fn header(parents: &[i32], spans: &[f64]) -> Vec<u8> {
+/// A cell per leaf.
+fn broken_as(parents: &[i32], spans: &[f64]) -> SinkTimeline {
     let mut timeline = SinkTimeline::default();
     timeline.parents = parents.to_vec();
     timeline.spans = spans.to_vec();
     let mut born = Vec::new();
-    let mut leaf_cells = Vec::new();
+    let mut leaves = Vec::new();
     for piece in 0..parents.len() as i32 {
         born.push(10.0 * f64::from(piece));
         if !parents.contains(&piece) {
-            leaf_cells.push(1);
+            leaves.push(piece);
         }
     }
 
     timeline.born = born;
-    timeline.cells = leaf_cells.len() as i32;
-    timeline.leaf_cells = leaf_cells;
-    timeline.sections().swap_remove(0)
-}
-
-#[test]
-fn a_broken_timeline_round_trips_its_bytes() {
-    // FORMAT 5 (D11): a pose per piece.
-    let spots = [spot("joint", 6.0, 1.0)];
-    let broken = barge(&spots, 1e9 * peak(&barge(&spots, 1e9), 6.0) / 1.5);
-    let made = baked(broken, sea(true), 600.0).timeline();
-    let read = SinkTimeline::from_bytes(&made.to_bytes()).expect("the bytes read back");
-    assert_eq!(read.spans, made.spans, "where each piece runs");
-    assert_eq!(read.parents, made.parents, "what each broke from");
-    assert_eq!(read.born, made.born, "and when");
-    assert_eq!(read.leaves, made.leaves);
-    assert_eq!(read.leaf_cells, made.leaf_cells);
-    assert_eq!(read.seas, made.seas, "each leaf's sea");
-    assert_eq!(read.rotations, made.rotations, "each leaf's attitude");
-    assert_eq!(read.heads, made.heads);
-    assert_eq!(read.events.len(), made.events.len());
-    for (read, made) in read.events.iter().zip(&made.events) {
-        assert_eq!(read.piece, made.piece, "each event's piece");
-    }
-
-    assert_eq!(read.digest(), made.digest(), "byte for byte");
+    timeline.cells = leaves.len() as i32;
+    timeline.leaf_cells = vec![1; leaves.len()];
+    timeline.leaves = leaves;
+    timeline
 }
 
 #[test]

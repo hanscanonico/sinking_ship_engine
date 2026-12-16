@@ -1,5 +1,4 @@
 use crate::sinking::weak_spot::WeakSpot;
-use std::sync::Arc;
 
 /// Bending moment (N·m) at which she gives way hogging and sagging. Est. (30 m trawler: 66 MN·m).
 #[derive(Clone, Debug)]
@@ -21,15 +20,6 @@ impl Default for GirderStrength {
 }
 
 impl GirderStrength {
-    /// Godot's duplicate().
-    pub fn copy(&self) -> Arc<GirderStrength> {
-        Arc::new(GirderStrength {
-            hog: self.hog,
-            sag: self.sag,
-            weak: self.weak.clone(),
-        })
-    }
-
     pub fn problems(&self) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.hog <= 0.0 || self.sag <= 0.0 {

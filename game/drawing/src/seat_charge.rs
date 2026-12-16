@@ -1,4 +1,4 @@
-//! A shove's glow, sparks and speed lines, and bonus bands; held in a body's or the eye's axes.
+//! A charge's sparks and speed lines, and bonus bands; held in a body's or the eye's axes.
 
 use crate::charge_look::{self, Band};
 use crate::maths::{lerp_colour, linear, Draws};
@@ -9,8 +9,6 @@ use sim::player_state::PlayerAction;
 pub(crate) const HOT: Vec4 = Vec4::new(1.0, 0.416, 0.078, 1.0);
 pub(crate) const CORE: Vec4 = Vec4::new(1.0, 0.94, 0.76, 1.0);
 
-/// On the screen before tonemapping, whatever the exposure.
-pub const HANDS_BRIGHT: f32 = 3.0;
 pub const SPARKS_BRIGHT: f32 = 4.0;
 pub(crate) const LINES_BRIGHT: f32 = 1.2;
 
@@ -114,10 +112,6 @@ pub struct Charging {
 pub struct SeatCharge {
     own: bool,
     random: Draws,
-    action: PlayerAction,
-    since: f32,
-    glow: f32,
-    heat: f32,
     sparks_owed: f32,
     lines_owed: f32,
     next: usize,
@@ -144,10 +138,6 @@ impl SeatCharge {
             random: Draws::from_state(
                 (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x2545_F491_4F6C_DD1D,
             ),
-            action: PlayerAction::Idle,
-            since: 0.0,
-            glow: -1.0,
-            heat: -1.0,
             sparks_owed: 0.0,
             lines_owed: 0.0,
             next: 0,
@@ -160,25 +150,6 @@ impl SeatCharge {
             sparks_colour: Vec4::ZERO,
             lines_colour: Vec4::ZERO,
         }
-    }
-
-    /// How much of the skin's own colour its glow is given off through: all on its own arms.
-    pub fn through_skin(&self) -> f32 {
-        if self.own {
-            1.0
-        } else {
-            0.0
-        }
-    }
-
-    pub fn hands_glow(&self) -> f32 {
-        self.glow.max(0.0)
-    }
-
-    /// Linear: warm white going toward a charge's ember as it fills.
-    pub fn hands_emissive(&self) -> Vec4 {
-        linear(lerp_colour(CORE, HOT, 0.25 + (0.5 * self.heat.max(0.0))))
-            * (HANDS_BRIGHT * self.hands_glow())
     }
 
     /// In order down the chest.
@@ -198,20 +169,6 @@ impl SeatCharge {
             fill,
             moving,
         } = charging;
-        if action != self.action {
-            self.action = action;
-            self.since = 0.0;
-        } else {
-            self.since += seconds;
-        }
-
-        let own_share = if self.own { charge_look::OWN_GLOW } else { 1.0 };
-        self.glow = charge_look::glow(action, self.since) * own_share;
-        self.heat = if charge_look::sparks(action, charge) {
-            fill
-        } else {
-            0.0
-        };
         let sparks = charge_look::sparks(action, charge);
         if !sparks && !self.flowing {
             return;
@@ -238,12 +195,9 @@ impl SeatCharge {
     }
 
     pub fn hide(&mut self) {
-        self.glow = 0.0;
-        self.heat = 0.0;
         self.sparks.clear();
         self.lines.clear();
         self.flowing = false;
-        self.action = PlayerAction::Idle;
     }
 
     pub fn wear(&mut self, held: impl IntoIterator<Item = i32>) {
@@ -463,60 +417,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_hands_glow_as_a_shove_comes_and_cool_after() {
-        let mut charge = SeatCharge::new(false, 1);
-        charge.show(
-            Charging {
-                action: PlayerAction::Windup,
-                charge: 0,
-                fill: 0.0,
-                moving: 0.0,
-            },
-            0.016,
-            &[Vec3::ZERO],
-            None,
-        );
-        assert!((charge.hands_glow() - charge_look::WINDUP_GLOW).abs() < 1e-6);
-        charge.show(
-            Charging {
-                action: PlayerAction::Active,
-                charge: 0,
-                fill: 0.0,
-                moving: 0.0,
-            },
-            0.016,
-            &[Vec3::ZERO],
-            None,
-        );
-        assert_eq!(charge.hands_glow(), 1.0);
-        charge.show(
-            Charging {
-                action: PlayerAction::Recovery,
-                charge: 0,
-                fill: 0.0,
-                moving: 0.0,
-            },
-            0.016,
-            &[Vec3::ZERO],
-            None,
-        );
-        charge.show(
-            Charging {
-                action: PlayerAction::Recovery,
-                charge: 0,
-                fill: 0.0,
-                moving: 0.0,
-            },
-            0.2,
-            &[Vec3::ZERO],
-            None,
-        );
-        assert_eq!(charge.hands_glow(), 0.0, "cooled after the flash");
-        assert!(charge.sparks.is_empty(), "no sparks without a charge");
-    }
-
-    #[test]
-    fn a_charge_streams_sparks_and_its_own_arms_glow_at_a_quarter() {
+    fn a_charge_streams_sparks_and_lines_until_let_go() {
         let fists = [Vec3::new(0.3, 1.0, 0.2), Vec3::new(0.3, 1.0, -0.2)];
         let mut charge = SeatCharge::new(false, 3);
         let mut own = SeatCharge::new(true, 3);
@@ -548,11 +449,6 @@ mod tests {
         assert!(!charge.sparks.is_empty(), "sparks stream off it");
         assert!(!charge.lines.is_empty(), "and lines once it walks");
         assert!(own.lines.is_empty(), "never lines before its own eye");
-        assert!(
-            (own.hands_glow() - charge.hands_glow() * charge_look::OWN_GLOW).abs() < 1e-5,
-            "its own hands at a quarter"
-        );
-        assert_eq!(own.through_skin(), 1.0);
         assert!(
             charge.sparks.iter().all(|spark| spark.velocity.x < 0.0),
             "up and back"

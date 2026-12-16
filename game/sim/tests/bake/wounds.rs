@@ -180,41 +180,6 @@ fn compartments_count_the_spans_between_her_walls_holed() {
 }
 
 #[test]
-fn a_client_draws_the_host_s_wounds_again() {
-    let structure = steamer();
-    let scenario = Arc::new(data::scenario("steamer_open_sea"));
-    let sea = Arc::new(data::sea());
-    let mut several = 0;
-    for seed in 1..8 {
-        let stream = SeedStreams::derive(seed, "sink");
-        let host = MustSink::choose(&structure, &scenario, &stream, &sea);
-        let timeline = host.timeline.as_ref().expect("its timeline");
-        let client = MustSink::replay(&structure, &scenario, &stream, timeline)
-            .unwrap_or_else(|| panic!("seed {seed}: drawn again"));
-        let holes = |damage: &sim::sinking::HitDamage| {
-            damage
-                .openings
-                .iter()
-                .map(|hole| format!("{} {}", hole.name, hole.area))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            client.wounds.len(),
-            host.wounds.len(),
-            "seed {seed}: as many wounds"
-        );
-        assert_eq!(
-            holes(client.damage.as_ref().expect("damage")),
-            holes(host.damage.as_ref().expect("damage")),
-            "seed {seed}: the host's holes"
-        );
-        several += i32::from(host.wounds.len() > 1);
-    }
-
-    assert!(several > 0, "some with several wounds");
-}
-
-#[test]
 fn a_sinking_too_fast_is_drawn_again() {
     let structure = steamer();
     let mut scenario = data::scenario("steamer_open_sea");

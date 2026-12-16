@@ -31,9 +31,6 @@ pub enum Bus {
 }
 
 impl Bus {
-    /// In index order.
-    pub const ALL: [Bus; 5] = [Bus::Master, Bus::Music, Bus::Sfx, Bus::Ambience, Bus::Ui];
-
     fn index(self) -> usize {
         self as usize
     }
@@ -90,10 +87,6 @@ impl VoiceParams {
     }
     pub fn pitch(mut self, pitch: f32) -> Self {
         self.pitch = pitch;
-        self
-    }
-    pub fn pan(mut self, pan: f32) -> Self {
-        self.pan = pan;
         self
     }
     pub fn looping(mut self) -> Self {
@@ -160,14 +153,6 @@ enum Command {
         gain: f32,
         ramp: f32,
     },
-    Pitch {
-        id: u64,
-        pitch: f32,
-    },
-    Pan {
-        id: u64,
-        pan: f32,
-    },
     Position {
         id: u64,
         position: Vec3,
@@ -175,10 +160,6 @@ enum Command {
     Lowpass {
         id: u64,
         hz: Option<f32>,
-    },
-    Looping {
-        id: u64,
-        looping: bool,
     },
     BusVolume {
         bus: Bus,
@@ -331,15 +312,6 @@ impl Controller {
         });
     }
 
-    pub fn set_pitch(&mut self, voice: VoiceId, pitch: f32) {
-        self.send(Command::Pitch { id: voice.0, pitch });
-    }
-
-    /// Only for a voice that is not positional.
-    pub fn set_pan(&mut self, voice: VoiceId, pan: f32) {
-        self.send(Command::Pan { id: voice.0, pan });
-    }
-
     pub fn set_position(&mut self, voice: VoiceId, position: Vec3) {
         self.send(Command::Position {
             id: voice.0,
@@ -349,13 +321,6 @@ impl Controller {
 
     pub fn set_lowpass(&mut self, voice: VoiceId, hz: Option<f32>) {
         self.send(Command::Lowpass { id: voice.0, hz });
-    }
-
-    pub fn set_looping(&mut self, voice: VoiceId, looping: bool) {
-        self.send(Command::Looping {
-            id: voice.0,
-            looping,
-        });
     }
 
     pub fn set_bus_volume(&mut self, bus: Bus, gain: f32, ramp: f32) {
@@ -395,11 +360,6 @@ impl Controller {
     /// Load clips at it.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
-    }
-
-    /// Commands dropped because the queue was full or the mixer gone.
-    pub fn dropped_commands(&self) -> u64 {
-        self.dropped
     }
 
     pub fn stats(&self) -> StatsSnapshot {
@@ -592,16 +552,6 @@ impl Mixer {
                         };
                     }
                 }
-                Command::Pitch { id, pitch } => {
-                    if let Some(v) = self.voice(id) {
-                        v.pitch = pitch;
-                    }
-                }
-                Command::Pan { id, pan } => {
-                    if let Some(v) = self.voice(id) {
-                        v.pan = pan;
-                    }
-                }
                 Command::Position { id, position } => {
                     if let Some(Some(spatial)) = self.voice(id).map(|v| v.spatial.as_mut()) {
                         spatial.position = position;
@@ -610,11 +560,6 @@ impl Mixer {
                 Command::Lowpass { id, hz } => {
                     if let Some(v) = self.voice(id) {
                         v.lowpass_hz = hz;
-                    }
-                }
-                Command::Looping { id, looping } => {
-                    if let Some(v) = self.voice(id) {
-                        v.looping = looping;
                     }
                 }
                 Command::BusVolume { bus, gain, ramp } => {

@@ -140,20 +140,6 @@ impl Pieces {
         CutPiece::new(layout, rails)
     }
 
-    /// Areas within its stretch kept hers to the bit, for her meshes; the match never reads it.
-    pub fn drawn(&self, piece: i32) -> Arc<ShipLayout> {
-        let structure = self.schedule.structure_of(piece);
-        Self::cut(
-            &self.layout,
-            Some(&structure),
-            self.schedule.span_of(piece),
-            self.ends,
-            self.tear,
-            &mut Vec::new(),
-            true,
-        )
-    }
-
     pub fn faces(&mut self, piece: i32) -> Shared<Faces> {
         if !self.faces.contains_key(&piece) {
             let cut_layout = self.layout(piece);

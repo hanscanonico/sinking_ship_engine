@@ -73,10 +73,6 @@ impl<K: Clone> Atlas<K> {
         self.evictions
     }
 
-    pub fn frame(&self) -> u64 {
-        self.frame
-    }
-
     pub fn next_frame(&mut self) {
         self.frame += 1;
     }

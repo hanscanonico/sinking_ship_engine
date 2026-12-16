@@ -30,19 +30,6 @@ pub use spatial::{
     distance_gain, one_pole_coefficient, pan_gains, Listener, Spatial, OPEN_HZ, SPATIAL_WIDTH,
 };
 
-pub fn db_to_linear(db: f32) -> f32 {
-    10f32.powf(db / 20.0)
-}
-
-/// Silence is -1000 dB.
-pub fn linear_to_db(gain: f32) -> f32 {
-    if gain <= 0.0 {
-        -1000.0
-    } else {
-        20.0 * gain.log10()
-    }
-}
-
 #[derive(Debug)]
 pub enum AudioError {
     Io(String, std::io::Error),

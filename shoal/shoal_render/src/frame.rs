@@ -511,17 +511,7 @@ impl Renderer {
         (cmds, stats)
     }
 
-    /// `None` when not drawn: window hidden, surface outdated or lost, or the device failed.
-    pub fn render(
-        &mut self,
-        items: &[DrawItem],
-        cam: &Camera,
-        light: &Lighting,
-    ) -> Option<FrameStats> {
-        self.render_with(items, cam, light, |_| {})
-    }
-
-    /// [`Renderer::render`], with `overlay` drawing over the tonemapped frame before it is shown.
+    /// `overlay` draws over the tonemapped frame. `None` when not drawn: window hidden, surface lost.
     pub fn render_with(
         &mut self,
         items: &[DrawItem],

@@ -12,8 +12,6 @@ use crate::sprites::{spread, wind, FoamPatch, Sprite, SpriteLook, SMOKE_FRAMES, 
 use glam::{Affine3A, Vec2, Vec3, Vec4};
 use sim::ticks::Ticks;
 
-/// Per strike (GashPlanner).
-pub const STRIKES: usize = 8;
 pub const MISTS: usize = 6;
 pub const FROTHS: usize = 3;
 

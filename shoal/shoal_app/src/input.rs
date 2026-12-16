@@ -40,19 +40,12 @@ impl Input {
     pub fn key(&self, k: KeyCode) -> bool {
         self.down.contains(&k)
     }
-    /// Pressed since the last tick (for actions the sim reads).
-    pub fn pressed_tick(&self, k: KeyCode) -> bool {
-        self.pressed_tick.contains(&k)
-    }
     /// Pressed since the last frame (for menus and the camera).
     pub fn pressed(&self, k: KeyCode) -> bool {
         self.pressed_frame.contains(&k)
     }
     pub fn mouse(&self, b: MouseButton) -> bool {
         self.buttons.contains(&button_id(b))
-    }
-    pub fn mouse_pressed_tick(&self, b: MouseButton) -> bool {
-        self.buttons_pressed_tick.contains(&button_id(b))
     }
     /// Pressed since the last frame (a key being bound, the menus).
     pub fn mouse_pressed(&self, b: MouseButton) -> bool {

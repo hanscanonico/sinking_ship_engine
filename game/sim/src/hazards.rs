@@ -58,19 +58,6 @@ pub enum Turn {
     Steps = 2,
 }
 
-impl Turn {
-    pub const COUNT: i32 = 3;
-
-    pub fn from_i32(value: i32) -> Option<Turn> {
-        match value {
-            0 => Some(Turn::None),
-            1 => Some(Turn::Rests),
-            2 => Some(Turn::Steps),
-            _ => None,
-        }
-    }
-}
-
 pub struct Hazards {
     /// Tests: every crate stepped every tick, to prove passing over changes nothing.
     pub never_rest: bool,

@@ -59,7 +59,7 @@ pub use config::RendererConfig;
 pub use debug_view::DebugView;
 pub use exposure::{ev100_to_exposure, Exposure, Highlights, EXPOSURE_CENTRE_WEIGHT};
 pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
-pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
+pub use lighting::{Lighting, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use local::{LocalExposure, LocalSide};
 pub use lod::{LodSettings, Making as LodMaking};
@@ -164,10 +164,6 @@ impl Default for Wet {
         Wet::DRY
     }
 }
-
-/// Metres a wet band fades over; WET_ROUGHNESS a soaked face's.
-pub const WET_EDGE: f32 = 0.05;
-pub const WET_ROUGHNESS: f32 = 0.12;
 
 /// Over half a pixel, so a wire's run of pixels never breaks up (ADR 0025; pbr.wgsl's too).
 pub const WIRE_LEAST_PX: f32 = 0.6;
@@ -820,13 +816,6 @@ impl Renderer {
         }
     }
 
-    /// True offscreen.
-    pub fn vsync(&self) -> bool {
-        self.surface_config
-            .as_ref()
-            .is_none_or(|c| c.present_mode == wgpu::PresentMode::AutoVsync)
-    }
-
     /// Its device lost or out of memory: the frames after draw nothing.
     pub fn device_failure(&self) -> Option<String> {
         self.failure
@@ -867,11 +856,6 @@ impl Renderer {
         self.lod_levels = levels;
     }
 
-    /// LOD0 reordered for the vertex cache too: near the eye, its triangles' order changes.
-    pub fn set_lod_reorder(&mut self, reorder: bool) {
-        self.lod_reorder = reorder;
-    }
-
     pub fn resize(&mut self, width: u32, height: u32) {
         if width == 0 || height == 0 || (width, height) == (self.width, self.height) {
             return;
@@ -897,10 +881,6 @@ impl Renderer {
             self.remake_targets();
             self.reset = true;
         }
-    }
-
-    pub fn render_scale(&self) -> f32 {
-        self.render_scale
     }
 
     /// Targets and frame group: a size or a scale changed, the instances outgrew their buffer.

@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use crate::common::flooding;
 use crate::common::sinking as data;
 use sim::shared::Shared;
-use sim::sinking::must_sink::{Choice, MustSink, Origin};
+use sim::sinking::must_sink::{Choice, MustSink};
 use sim::sinking::sink_timeline::{EventKind, TimelineEnd};
 use sim::sinking::{HitDamage, HitMapper, IcebergHit, LevelHull, SeaPhysics, ShipStructure};
 use sim::sinking::{SinkStepper, SinkTimeline};
@@ -91,25 +91,6 @@ fn match_hits() -> Vec<Arc<Choice>> {
 
 fn text(value: f64) -> String {
     SimText::round_trip(value)
-}
-
-/// As a client compares them.
-fn struck(choice: &Choice) -> String {
-    let hit = choice.hit.as_ref().expect("its hit");
-    let damage = choice.damage.as_ref().expect("its damage");
-    format!(
-        "{} {} {} {} {} {} [{}] [{}] {} {}",
-        text(hit.moment),
-        hit.side,
-        text(hit.start_x),
-        text(hit.length),
-        text(hit.width),
-        text(damage.area()),
-        damage.jammed.join(","),
-        damage.left_open.join(","),
-        choice.rung,
-        if choice.sure { "True" } else { "False" }
-    )
 }
 
 #[test]
@@ -347,37 +328,6 @@ fn explicit_hits_bypass_the_rule() {
 }
 
 #[test]
-fn a_client_counts_an_explicit_hit_s_bake_as_the_host_did() {
-    let steamer = Steamer::new();
-    let mut given = data::reference_scenario("steamer_open_sea");
-    let hit = Arc::new(light());
-    given.explicit_hit = Some(Arc::clone(&hit));
-    let given = Arc::new(given);
-    let host = MustSink::choose(
-        &steamer.structure,
-        &given,
-        &SeedStreams::derive(1, "sink"),
-        &steamer.sea,
-    );
-    let client = MustSink::replay(
-        &steamer.structure,
-        &given,
-        &SeedStreams::derive(1, "sink"),
-        host.timeline.as_ref().expect("its timeline"),
-    )
-    .expect("drawn again");
-    assert!(
-        Arc::ptr_eq(client.hit.as_ref().expect("its hit"), &hit),
-        "struck as given"
-    );
-    assert_eq!(
-        [client.draws, client.thrown, client.bakes],
-        [host.draws, host.thrown, host.bakes],
-        "baked once, as the host's origin says"
-    );
-}
-
-#[test]
 fn the_choice_is_pure_in_ship_scenario_and_seed() {
     let steamer = Steamer::new();
     for seed in [3, 1701] {
@@ -404,74 +354,6 @@ fn the_choice_is_pure_in_ship_scenario_and_seed() {
 
         assert_eq!(told[0], told[1], "seed {seed} chooses alike twice");
     }
-}
-
-#[test]
-fn a_client_draws_the_host_s_hit_again_from_its_origin() {
-    // Drawn hits, a fallback's rung and the sure hit, each from its timeline's origin alone.
-    let steamer = Steamer::new();
-    let mut chosen = match_hits();
-    let mut seeds: Vec<i64> = (1..=SEEDS).collect();
-    let mut scenarios: Vec<Arc<SinkScenario>> = vec![Arc::clone(&steamer.scenario); SEEDS as usize];
-    let mut bare = one_throw();
-    bare.rungs = 0;
-    let bare = Arc::new(bare);
-    let sure = MustSink::choose(
-        &steamer.structure,
-        &bare,
-        &SeedStreams::derive(SURE_SEED, "sink"),
-        &steamer.sea,
-    );
-    assert!(
-        sure.sure,
-        "seed {SURE_SEED}: the sure hit, with no rung to take"
-    );
-    chosen.push(fallen_back());
-    chosen.push(sure);
-    seeds.push(SURE_SEED);
-    seeds.push(SURE_SEED);
-    scenarios.push(Arc::new(one_throw()));
-    scenarios.push(bare);
-    let mut rungs = 0;
-    for ((host, &seed), scenario) in chosen.iter().zip(&seeds).zip(&scenarios) {
-        let host_timeline = host.timeline.as_ref().expect("its timeline");
-        let client = MustSink::replay(
-            &steamer.structure,
-            scenario,
-            &SeedStreams::derive(seed, "sink"),
-            host_timeline,
-        )
-        .unwrap_or_else(|| panic!("seed {seed}: drawn again"));
-        assert!(client.received, "received, not baked");
-        assert!(
-            Arc::ptr_eq(client.timeline.as_ref().expect("a timeline"), host_timeline),
-            "playing the host's timeline"
-        );
-        assert_eq!(struck(&client), struck(host), "seed {seed}: the host's hit");
-        rungs += i32::from(host.rung > 0);
-    }
-
-    assert!(rungs > 0, "a fallback's rung among them");
-
-    let mut forged = SinkTimeline::from_bytes(
-        &chosen[0]
-            .timeline
-            .as_ref()
-            .expect("its timeline")
-            .to_bytes(),
-    )
-    .expect("read back");
-    forged.origin[Origin::Draws as usize] += 1;
-    assert!(
-        MustSink::replay(
-            &steamer.structure,
-            &steamer.scenario,
-            &SeedStreams::derive(seeds[0], "sink"),
-            &Arc::new(forged)
-        )
-        .is_none(),
-        "another hit: refused"
-    );
 }
 
 #[test]

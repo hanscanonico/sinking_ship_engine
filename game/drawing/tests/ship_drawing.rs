@@ -467,7 +467,6 @@ fn starboard_is_the_sims_and_a_turn_turns_the_same_way() {
         side.y < 0.0,
         "listed to starboard, her starboard side goes down"
     );
-    assert!(axes::point(axes::ahead(std::f64::consts::PI * 0.5)).distance(starboard) < 1e-6);
     assert_eq!(
         axes::to_sim(axes::point(SimVec3::new(1.0, 2.0, 3.0))),
         SimVec3::new(1.0, 2.0, 3.0)

@@ -35,32 +35,6 @@ impl Grade {
         saturation: 1.0,
     };
 
-    /// Night at sea: cool shadows, a little less colour.
-    pub const NIGHT: Grade = Grade {
-        slope: Vec3::new(0.95, 0.98, 1.05),
-        offset: Vec3::new(-0.004, 0.0, 0.012),
-        power: Vec3::new(1.04, 1.0, 0.97),
-        saturation: 0.85,
-    };
-
-    /// Inside her under lamps: warm, a little more colour.
-    pub const INTERIOR: Grade = Grade {
-        slope: Vec3::new(1.05, 1.0, 0.92),
-        offset: Vec3::new(0.008, 0.003, -0.006),
-        power: Vec3::new(0.98, 1.0, 1.04),
-        saturation: 1.05,
-    };
-
-    pub fn mix(a: Grade, b: Grade, t: f32) -> Grade {
-        let t = t.clamp(0.0, 1.0);
-        Grade {
-            slope: a.slope.lerp(b.slope, t),
-            offset: a.offset.lerp(b.offset, t),
-            power: a.power.lerp(b.power, t),
-            saturation: a.saturation + (b.saturation - a.saturation) * t,
-        }
-    }
-
     pub fn is_neutral(&self) -> bool {
         *self == Grade::NEUTRAL
     }
@@ -208,17 +182,5 @@ mod tests {
         let c = Vec3::new(0.25, 0.5, 0.75);
         assert!((unpack_rgb10a2(pack_rgb10a2(c)) - c).abs().max_element() < 1.0 / 1023.0);
         assert_eq!(pack_rgb10a2(Vec3::splat(2.0)), pack_rgb10a2(Vec3::ONE));
-    }
-
-    #[test]
-    fn night_is_cool_and_the_interior_warm() {
-        let grey = Vec3::splat(0.4);
-        let night = Grade::NIGHT.apply(grey);
-        let warm = Grade::INTERIOR.apply(grey);
-        assert!(night.z > night.x, "{night}");
-        assert!(warm.x > warm.z, "{warm}");
-        let half = Grade::mix(Grade::NIGHT, Grade::INTERIOR, 0.5).apply(grey);
-        assert!(half.x > night.x && half.x < warm.x);
-        assert_eq!(Grade::mix(Grade::NIGHT, Grade::INTERIOR, 0.0), Grade::NIGHT);
     }
 }

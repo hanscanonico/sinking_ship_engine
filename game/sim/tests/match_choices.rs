@@ -535,7 +535,6 @@ fn watching_plays_nobody_on_the_same_match() {
         played.config(&standard, None).unwrap().humans,
         standard.humans
     );
-    assert!(watched.sinks_alike(&played, &standard), "she sinks alike");
     assert_eq!(
         watched.config(&standard, None).unwrap().data_hash(),
         played.config(&standard, None).unwrap().data_hash()

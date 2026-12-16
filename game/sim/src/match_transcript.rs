@@ -48,10 +48,6 @@ impl MatchTranscript {
         MatchTranscript::default()
     }
 
-    pub fn founders_by() -> &'static [(outcome_classifier::Outcome, &'static str)] {
-        &FOUNDERS_BY
-    }
-
     /// mm:ss.t, tenths rounded down.
     pub fn clock(tick: i32) -> String {
         let tenths = tick.wrapping_mul(10) / Ticks::RATE;
@@ -464,31 +460,6 @@ impl MatchTranscript {
             (tick - hit) as f64 / SimMath::max_i32(whole - hit, 1) as f64,
             0.0,
             1.0,
-        )
-    }
-
-    /// "Steamer · down by the head · 27% of her sinking played"; empty without a sinking.
-    pub fn fate_line(ship_name: &str, schedule: &Arc<SinkSchedule>, tick: i32) -> String {
-        let Some(timeline) = schedule.timeline() else {
-            return String::new();
-        };
-
-        Self::fate_told(
-            ship_name,
-            &OutcomeClassifier::labels(&timeline),
-            Self::share_played(schedule, tick),
-        )
-    }
-
-    pub fn fate_told(
-        ship_name: &str,
-        labels_of: &[outcome_classifier::Outcome],
-        share: f64,
-    ) -> String {
-        format!(
-            "{ship_name} · {} · {}% of her sinking played",
-            Self::founders(labels_of),
-            SimText::fixed(SimMath::clamp(share, 0.0, 1.0) * 100.0, 0)
         )
     }
 

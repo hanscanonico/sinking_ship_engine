@@ -26,9 +26,6 @@ pub const SCALE_MAX: f32 = 1.0;
 
 pub const AUTOMATIC: Preset = Preset::High;
 
-/// Seconds between the frame-rate readout's updates.
-pub const FPS_EVERY: f32 = 0.5;
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
     pub name: &'static str,
@@ -98,19 +95,6 @@ pub fn scale(scale: f32) -> f32 {
     (held * 20.0).round_ties_even() / 20.0
 }
 
-/// A frame cap of 0 is none; a capture is the look as tuned, whatever was saved (GraphicsLook).
-pub fn look(capture: bool, preset: Preset, render_scale: f32, max_fps: i32) -> (Preset, f32, i32) {
-    if capture {
-        (Preset::High, 1.0, 0)
-    } else {
-        (preset, scale(render_scale), max_fps)
-    }
-}
-
-pub fn fps_text(fps: f32) -> String {
-    format!("{} FPS", fps.round() as i32)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,19 +115,5 @@ mod tests {
             ROWS.iter().all(|r| r.antialias),
             "anti-aliased at every preset"
         );
-    }
-
-    #[test]
-    fn the_readout_says_the_frame_rate_whole() {
-        assert_eq!(fps_text(59.6), "60 FPS");
-    }
-
-    #[test]
-    fn a_scale_is_held_to_those_offered() {
-        assert_eq!(scale(0.1), SCALE_MIN);
-        assert_eq!(scale(0.73), 0.75);
-        assert_eq!(scale(2.0), SCALE_MAX);
-        assert_eq!(look(true, Preset::Low, 0.5, 60), (Preset::High, 1.0, 0));
-        assert_eq!(look(false, Preset::Low, 0.5, 60), (Preset::Low, 0.5, 60));
     }
 }

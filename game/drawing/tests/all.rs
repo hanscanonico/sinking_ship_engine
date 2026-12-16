@@ -33,8 +33,6 @@ mod drawn;
 mod eaves;
 #[path = "engine_gratings.rs"]
 mod engine_gratings;
-#[path = "eye_fx.rs"]
-mod eye_fx;
 #[path = "eye_hold.rs"]
 mod eye_hold;
 #[path = "fittings.rs"]
@@ -113,8 +111,6 @@ mod text;
 mod vehicle_fittings;
 #[path = "wall_dresser.rs"]
 mod wall_dresser;
-#[path = "wetness.rs"]
-mod wetness;
 
 #[test]
 fn every_test_file_is_in_a_test_binary() {

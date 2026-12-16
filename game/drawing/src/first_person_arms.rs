@@ -9,7 +9,6 @@ use crate::figure_moves;
 use crate::seat_charge::{Charging, SeatCharge};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
-use sim::player_state::PlayerAction;
 use sim::snapshot_field::{field, Snapshot};
 
 /// `eye`: world axes as columns (right, up, forward).
@@ -46,19 +45,6 @@ pub struct ArmsFrame {
 
     /// The arms go on her indoor layers and keep the sea off.
     pub inside: bool,
-}
-
-impl ArmsFrame {
-    /// Unscaled by the look's height: the sim's body size, hung from eyes at 1.6 m.
-    pub fn root(shoulders: Vec3) -> Vec3 {
-        arm_poses::SHOULDERS - shoulders
-    }
-
-    /// `tint`: `FigureLook::tint`.
-    pub fn soak(&self, tint: Vec4) -> Vec4 {
-        let under = Vec4::ONE.lerp(UNDER_SEA, self.soaked.clamp(0.0, 1.0));
-        Vec4::new(tint.x * under.x, tint.y * under.y, tint.z * under.z, tint.w)
-    }
 }
 
 pub fn hint(left: bool, wrist: Vec3) -> Vec3 {
@@ -274,52 +260,6 @@ impl FirstPersonArms {
         );
     }
 
-    /// Still, for a picture.
-    pub fn stage(
-        &mut self,
-        seat: i32,
-        arm_move: ArmMove,
-        stroke: f32,
-        inside: bool,
-        over_sea: f32,
-        seconds: f32,
-    ) -> ArmsFrame {
-        self.holder = Mat4::IDENTITY;
-        self.eye_seen = false;
-        self.shown = arm_poses::pose(arm_move, stroke);
-        self.moving = arm_move;
-        self.since = f32::INFINITY;
-        self.squash = arm_poses::size_of(arm_move, inside, over_sea);
-        self.soaked = if self.squash > arm_poses::SQUASH {
-            1.0
-        } else {
-            0.0
-        };
-        self.posed = true;
-
-        // A staged charge is full; the rest glow as the part of the shove they draw.
-        let action = match arm_move {
-            ArmMove::Charge => PlayerAction::Charge,
-            ArmMove::Windup => PlayerAction::Windup,
-            ArmMove::Shove => PlayerAction::Active,
-            _ => PlayerAction::Idle,
-        };
-        let charged = action == PlayerAction::Charge;
-        let fists = [self.shown.left_hand, self.shown.right_hand];
-        self.charge.show(
-            Charging {
-                action,
-                charge: i32::from(charged),
-                fill: if charged { 1.0 } else { 0.0 },
-                moving: 0.0,
-            },
-            seconds,
-            &fists,
-            None,
-        );
-        self.frame(seat, arm_move, inside)
-    }
-
     fn frame(&mut self, seat: i32, arm_move: ArmMove, inside: bool) -> ArmsFrame {
         self.shown_now = true;
         let (_, turn, offset) = self.holder.to_scale_rotation_translation();
@@ -342,6 +282,7 @@ impl FirstPersonArms {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sim::player_state::PlayerAction;
     use sim::player_state::PlayerState;
 
     fn angle(turn: Quat) -> f32 {
@@ -605,8 +546,6 @@ mod tests {
         assert_eq!(frame.arm_move, ArmMove::Swim);
         assert!(frame.squash > arm_poses::SQUASH);
         assert_eq!(frame.soaked, 1.0);
-        let soaked = frame.soak(Vec4::ONE);
-        assert!((soaked - UNDER_SEA).length() < 1e-6);
         let inside = arms.show(
             0,
             &entry,
@@ -626,7 +565,7 @@ mod tests {
     }
 
     #[test]
-    fn a_charge_glows_on_its_own_hands_at_a_quarter() {
+    fn hidden_arms_are_not_shown() {
         let mut seat = PlayerState::new(0);
         seat.action = PlayerAction::Active;
         let entry = seat.to_dict();
@@ -643,9 +582,8 @@ mod tests {
                 eye: Mat3::IDENTITY,
             },
         );
-        assert!((arms.charge().hands_glow() - charge_look::OWN_GLOW).abs() < 1e-6);
+        assert!(arms.shown());
         arms.hide();
         assert!(!arms.shown());
-        assert_eq!(arms.charge().hands_glow(), 0.0);
     }
 }

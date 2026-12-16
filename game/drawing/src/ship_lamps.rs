@@ -1,14 +1,10 @@
 //! A lamp in every room a body stands in, lit as the pose has its cell; 1912 bulbs, real units.
 
-use crate::axes;
 use crate::lamp_places::{self, Hung, Overhead};
-use crate::lamp_swing::LampSwing;
 use crate::maths::first_of;
 use crate::room_kinds;
-use crate::window_daylight::{self, Pane};
-use glam::{Quat, Vec2 as GVec2, Vec3 as GVec3};
+use glam::{Quat, Vec3 as GVec3};
 use sim::rect2::Rect2;
-use sim::room_index::RoomIndex;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::ship_room::ShipRoom;
@@ -16,8 +12,6 @@ use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_power::Power;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
-use std::collections::BTreeMap;
-use std::f32::consts::PI;
 use std::sync::Arc;
 
 /// A filament lamp of some seventy candlepower in an opal globe.
@@ -50,22 +44,11 @@ pub const JUMP_METRES: f64 = 2.0;
 /// Degrees across an electrolier's shaded bulbs throw their light down.
 pub const SPREAD: f32 = 150.0;
 
-/// The share of what a lamp sends out that its room's floor gives back up.
-pub const BOUNCE: f32 = 0.6;
-
-/// The bounce box starts this far over the floor, and reaches this far over the lamp.
-pub(crate) const BOUNCE_FLOOR: f64 = 0.02;
 pub(crate) const BOUNCE_OVER: f64 = 0.4;
 
-pub(crate) const BOUNCE_PAST: f64 = 0.15;
-
-pub(crate) const WALL_REACH: f32 = SHADOW_REACH;
-
-/// The height between eye and room counts STOREY times over in `seen`.
+/// The height between eye and room counts STOREY times over in `seen_lamp`.
 pub const STOREY: f64 = 4.0;
 pub const MOST_LAMPS: usize = 96;
-pub const MOST_ROOMS: usize = 24;
-pub const MOST_WALLED: usize = 4;
 
 /// Behind the eye, past LEEWAY, a lamp or room counts up to BEHIND times as far (ADR 0073).
 pub const BEHIND: f64 = 3.0;
@@ -91,22 +74,9 @@ pub const EMERGENCY: GVec3 = GVec3::new(1.0, 0.16, 0.08);
 pub(crate) const FLICKER_RATE: f64 = 9.0;
 pub const FAILING: f64 = 0.8;
 
-/// Metres into her room from a pane where the pane's room is asked.
-const PANE_INTO: f64 = 0.3;
-
 /// An electrolier's bulbs lit every way (its globes): a third of them.
 pub fn upward(bulbs: i32) -> i32 {
     i32::max(1, (bulbs as f64 / 3.0).round_ties_even() as i32)
-}
-
-/// Lux a floor gives back of the day through `glass` m² `nits` bright, over `floor` m².
-pub fn day_lux(nits: f32, glass: f32, floor: f32) -> f32 {
-    BOUNCE * PI * nits * glass / floor.max(1.0)
-}
-
-/// Lux a floor throws back up of `lumens` brought down onto `floor` m².
-pub fn bounce_lux(lumens: f32, floor: f32) -> f32 {
-    BOUNCE * lumens / floor.max(1.0)
 }
 
 /// RANGE, and as much again as the lamp hangs over HEIGHT.
@@ -119,25 +89,6 @@ pub struct RoomBox {
     pub area: Rect2,
     pub floor: f64,
     pub top: f64,
-}
-
-pub fn away(room: &RoomBox, point: Vec3) -> f64 {
-    let low = room.area.position;
-    let high = room.area.position + room.area.size;
-    let x = f64::max(0.0, f64::max(low.x - point.x, point.x - high.x));
-    let y = f64::max(0.0, f64::max(room.floor - point.y, point.y - room.top));
-    let z = f64::max(0.0, f64::max(low.y - point.z, point.z - high.y));
-    ((x * x) + (y * y) + (z * z)).sqrt()
-}
-
-/// `away`, the height between them counted STOREY times over.
-pub fn seen(room: &RoomBox, point: Vec3) -> f64 {
-    let low = room.area.position;
-    let high = room.area.position + room.area.size;
-    let x = f64::max(0.0, f64::max(low.x - point.x, point.x - high.x));
-    let y = STOREY * f64::max(0.0, f64::max(room.floor - point.y, point.y - room.top));
-    let z = f64::max(0.0, f64::max(low.y - point.z, point.z - high.y));
-    ((x * x) + (y * y) + (z * z)).sqrt()
 }
 
 /// Along her deck to the lamp, and STOREY times the height between the eye and its room.
@@ -162,16 +113,6 @@ pub fn behind(ahead: f64) -> f64 {
 /// The share of its light a lamp ranked `far` gives, where lamps stop being lit at `cut`.
 pub fn faded(far: f64, cut: f64) -> f32 {
     ((cut - far) / f64::max(FADE, FADE_SHARE * cut)).clamp(0.0, 1.0) as f32
-}
-
-pub fn room_ahead(room: &RoomBox, eye: Vec3, way: Vec3) -> f64 {
-    let low = room.area.position;
-    let high = room.area.position + room.area.size;
-    let a = ahead(Vec3::new(low.x, room.floor, low.y), eye, way);
-    let b = ahead(Vec3::new(low.x, room.floor, high.y), eye, way);
-    let c = ahead(Vec3::new(high.x, room.floor, low.y), eye, way);
-    let d = ahead(Vec3::new(high.x, room.floor, high.y), eye, way);
-    f64::max(f64::max(a, b), f64::max(c, d))
 }
 
 fn brightness(power: Power) -> i32 {
@@ -206,11 +147,11 @@ pub fn angle_deg(a: Quat, b: Quat) -> f32 {
     }
 }
 
-/// Unity's `ShipLamps.Planned`: per lit room its lamps and bulbs; per lamp its place and deckhead.
+/// Unity's `ShipLamps.Planned`: per lit room its lamps; per lamp its place and deckhead.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Planned {
     pub fitted: bool,
-    pub lit: Vec<(usize, Vec<Hung>, i32)>,
+    pub lit: Vec<(usize, Vec<Hung>)>,
     pub lamps: Vec<(Vec3, f64)>,
 }
 
@@ -231,7 +172,6 @@ pub fn plan(layout: &ShipLayout, fitted: bool) -> Planned {
 
         let hung =
             lamp_places::all_of_kind(layout, room, cells.as_ref(), kinds[index], Some(&overhead));
-        let bulbs = hung.iter().map(|one| one.bulbs).sum();
         for one in &hung {
             // With no fittings, HEIGHT over the floor: over the middle if the room's only one.
             let over = if hung.len() == 1 {
@@ -247,7 +187,7 @@ pub fn plan(layout: &ShipLayout, fitted: bool) -> Planned {
             plan.lamps.push((place, deckhead(cells.as_ref(), place)));
         }
 
-        plan.lit.push((index, hung, bulbs));
+        plan.lit.push((index, hung));
     }
 
     plan
@@ -283,34 +223,6 @@ pub struct Lamp {
     pub room_box: RoomBox,
 }
 
-/// Ship space: `at` is the middle of its back face, `size` that face's width and height.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BoxLight {
-    pub at: GVec3,
-    pub forward: GVec3,
-    pub up: GVec3,
-    pub size: GVec2,
-    pub range: f32,
-}
-
-/// A room's light given back: lamps' lux at `kelvin(KELVIN)` × `lamp_tint`, day's at DAY_KELVIN.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Given {
-    pub made: bool,
-    pub lamp_lux: f32,
-    pub lamp_tint: GVec3,
-    pub day_lux: f32,
-    pub bounce_on: bool,
-    pub walls_on: bool,
-}
-
-impl Given {
-    /// The floor's box; each wall's is WALLS of it.
-    pub fn lux(&self) -> f32 {
-        self.lamp_lux + self.day_lux
-    }
-}
-
 /// Per lamp, what Unity kept on its lights.
 #[derive(Clone, Debug)]
 struct State {
@@ -325,28 +237,13 @@ struct State {
     shadow: bool,
     drawn_at: Quat,
     version: u64,
-    swung: Quat,
-    hung_at: i64,
-    /// A room's first lamp, holding its room's light given back.
-    gives_back: bool,
-    made: bool,
-    bounce_on: bool,
-    walls_on: bool,
-    lamp_lux: f32,
-    lamp_tint: GVec3,
-    day_lux: f32,
-    room_bulbs: i32,
-    room_lamps: i32,
-    floor: f32,
-    glass: f32,
 }
 
 #[derive(Default)]
 struct Scratch {
     near: Vec<(f64, usize)>,
     lamps_by: Vec<(f64, usize)>,
-    rooms_by: Vec<(f64, usize)>,
-    rank: Vec<u8>,
+    ranked_in: Vec<bool>,
     turned: Vec<(f32, usize)>,
 }
 
@@ -356,34 +253,24 @@ fn nearest(a: &(f64, usize), b: &(f64, usize)) -> std::cmp::Ordering {
 }
 
 pub struct ShipLamps {
-    layout: Arc<ShipLayout>,
     lamps: Vec<Lamp>,
     states: Vec<State>,
-    room_index: RoomIndex,
-    giver_of: BTreeMap<usize, usize>,
-    glazing: Vec<(usize, Pane)>,
     in_reach: Vec<bool>,
     shares: Vec<f32>,
     /// Per room of her layout, 0 to 1 (`RoomDaylight::seen`), eased; empty: every room seen.
     seen: Vec<f32>,
     /// What `see` told last, and the seconds to ease to it by.
     sees: (Vec<f32>, f32),
-    room_near: Vec<bool>,
-    walls_near: Vec<bool>,
     shadowed: Vec<usize>,
     scratch: Scratch,
     shaded_from: Vec3,
     shaded_lit: bool,
     showed: bool,
-    swing: LampSwing,
-    turn: Quat,
-    turns: i64,
     /// SHADOWED, but while a bench weighs what they cost.
     pub shadowed_now: usize,
     pub redraw_turned: bool,
-    /// Lamps the last `show` wrote to, rooms boxed, shadows redrawn as she turned and in all.
+    /// Lamps the last `show` wrote to, shadows redrawn as she turned and in all.
     pub written: usize,
-    pub rooms_boxed: usize,
     pub turned_redraws: usize,
     pub redraws: usize,
 }
@@ -398,11 +285,10 @@ impl ShipLamps {
         };
         let mut lamps = Vec::new();
         let mut states = Vec::new();
-        let mut giver_of = BTreeMap::new();
         let mut planned = 0;
-        for (index, hung, bulbs) in &plan.lit {
+        for (index, hung) in &plan.lit {
             let room: &ShipRoom = &layout.rooms[*index];
-            for (at, one) in hung.iter().enumerate() {
+            for one in hung {
                 let (place, deckhead) = plan.lamps[planned];
                 planned += 1;
                 let range = f32::max(reaching(place.y - room.floor_height), one.reach as f32);
@@ -411,10 +297,6 @@ impl ShipLamps {
                 } else {
                     GLOBE
                 };
-                if at == 0 {
-                    giver_of.insert(*index, lamps.len());
-                }
-
                 lamps.push(Lamp {
                     room: *index,
                     place,
@@ -442,48 +324,25 @@ impl ShipLamps {
                     shadow: false,
                     drawn_at: Quat::IDENTITY,
                     version: 0,
-                    swung: Quat::IDENTITY,
-                    hung_at: -1,
-                    gives_back: at == 0,
-                    made: false,
-                    bounce_on: false,
-                    walls_on: false,
-                    lamp_lux: 0.0,
-                    lamp_tint: GVec3::ONE,
-                    day_lux: 0.0,
-                    room_bulbs: *bulbs,
-                    room_lamps: hung.len() as i32,
-                    floor: (room.area.size.x * room.area.size.y) as f32,
-                    glass: 0.0,
                 });
             }
         }
 
         ShipLamps {
-            room_index: RoomIndex::new(layout.clone()),
-            layout,
             lamps,
             states,
-            giver_of,
-            glazing: Vec::new(),
             in_reach: Vec::new(),
             shares: Vec::new(),
             seen: Vec::new(),
             sees: (Vec::new(), 0.0),
-            room_near: Vec::new(),
-            walls_near: Vec::new(),
             shadowed: Vec::new(),
             scratch: Scratch::default(),
             shaded_from: Vec3::INF,
             shaded_lit: false,
             showed: false,
-            swing: LampSwing::default(),
-            turn: Quat::IDENTITY,
-            turns: 0,
             shadowed_now: SHADOWED,
             redraw_turned: true,
             written: 0,
-            rooms_boxed: 0,
             turned_redraws: 0,
             redraws: 0,
         }
@@ -499,11 +358,6 @@ impl ShipLamps {
 
     pub fn lamp(&self, index: usize) -> &Lamp {
         &self.lamps[index]
-    }
-
-    /// Until `shade`, every lamp counts as in reach.
-    pub fn shaded(&self) -> bool {
-        self.walls_near.len() >= self.lamps.len()
     }
 
     pub fn lamp_on(&self, index: usize) -> bool {
@@ -547,27 +401,6 @@ impl ShipLamps {
         }
     }
 
-    /// Nits: its candelas over the disc it shows.
-    pub fn glow_nits(&self, index: usize) -> f32 {
-        let power = self.power(index);
-        if power == Power::Dark {
-            return 0.0;
-        }
-
-        let lumens = if power == Power::Emergency {
-            EMERGENCY_LUMENS
-        } else {
-            LUMENS
-        };
-        let width = self.lamps[index].width;
-        lumens / (4.0 * PI) / (PI * width * width * 0.25)
-    }
-
-    /// None for the filament's, `kelvin(KELVIN)`.
-    pub fn glow_colour(&self, index: usize) -> Option<GVec3> {
-        (self.power(index) == Power::Emergency).then_some(EMERGENCY)
-    }
-
     /// With `drawn_at` and `shadow_version`: Shoal's `LightShadow { frame, version }`.
     pub fn casts_shadow(&self, index: usize) -> bool {
         self.states[index].shadow
@@ -579,118 +412,6 @@ impl ShipLamps {
 
     pub fn shadow_version(&self, index: usize) -> u64 {
         self.states[index].version
-    }
-
-    /// On a room's first lamp; None on the rest.
-    pub fn given(&self, index: usize) -> Option<Given> {
-        let state = &self.states[index];
-        state.gives_back.then_some(Given {
-            made: state.made,
-            lamp_lux: state.lamp_lux,
-            lamp_tint: state.lamp_tint,
-            day_lux: state.day_lux,
-            bounce_on: state.bounce_on,
-            walls_on: state.walls_on,
-        })
-    }
-
-    /// On a room's first lamp: one box up from its floor, one onto each wall (fore, aft, stbd, port).
-    pub fn boxes(&self, index: usize) -> Option<(BoxLight, [BoxLight; 4])> {
-        if !self.states[index].gives_back {
-            return None;
-        }
-
-        let lamp = &self.lamps[index];
-        let room = &self.layout.rooms[lamp.room];
-        let middle = room.area.get_center();
-        let size = room.area.size;
-        let high = lamp.room_box.top - room.floor_height;
-        let bounce = BoxLight {
-            at: axes::point_of(middle.x, room.floor_height + BOUNCE_FLOOR, middle.y),
-            forward: GVec3::Y,
-            up: axes::BOW,
-            size: GVec2::new(size.y as f32, size.x as f32),
-            range: (high - BOUNCE_FLOOR + BOUNCE_PAST) as f32,
-        };
-        let mid = room.floor_height + (high * 0.5);
-        let walls = std::array::from_fn(|way| {
-            let along = way < 2;
-            let sign = if way % 2 == 0 { 1.0 } else { -1.0 };
-            let length = if along { size.x } else { size.y };
-            let from = if along {
-                axes::point_of(
-                    middle.x - (sign * ((length * 0.5) + BOUNCE_PAST)),
-                    mid,
-                    middle.y,
-                )
-            } else {
-                axes::point_of(
-                    middle.x,
-                    mid,
-                    middle.y - (sign * ((length * 0.5) + BOUNCE_PAST)),
-                )
-            };
-            let toward = if along {
-                axes::point_of(sign, 0.0, 0.0)
-            } else {
-                axes::point_of(0.0, 0.0, sign)
-            };
-            let wide = if along { size.y } else { size.x };
-            BoxLight {
-                at: from,
-                forward: toward,
-                up: GVec3::Y,
-                size: GVec2::new(wide as f32, high as f32),
-                range: (length + (2.0 * BOUNCE_PAST)) as f32,
-            }
-        });
-        Some((bounce, walls))
-    }
-
-    /// Each pane (`Fittings::daylit`) goes to its room's first lamp; a room with none drops it.
-    pub fn glaze(&mut self, panes: &[Pane]) {
-        self.glazing.clear();
-        for pane in panes {
-            let into = axes::to_sim(pane.at + (pane.inward * PANE_INTO as f32));
-            let room = self.room_index.room_around(into, PANE_INTO);
-            if room >= 0 {
-                if let Some(&lamp) = self.giver_of.get(&(room as usize)) {
-                    self.glazing.push((lamp, *pane));
-                }
-            }
-        }
-    }
-
-    pub fn glazed(&self) -> usize {
-        self.glazing.len()
-    }
-
-    /// The day through each room's dry panes, `nits` bright (`window_daylight::nits`).
-    pub fn day(&mut self, pose: &ShipPose, nits: f32) {
-        for state in &mut self.states {
-            state.glass = 0.0;
-        }
-
-        if nits > 0.0 {
-            for (lamp, pane) in &self.glazing {
-                if window_daylight::dry(pose, pane) {
-                    self.states[*lamp].glass += pane.wide * pane.high;
-                }
-            }
-        }
-
-        for index in 0..self.lamps.len() {
-            let state = &mut self.states[index];
-            if !state.gives_back {
-                continue;
-            }
-
-            let day = day_lux(nits, state.glass, state.floor);
-            if (day - state.day_lux).abs() > 0.01 * day.max(1.0) {
-                state.day_lux = day;
-                self.switch(index);
-            }
-        }
     }
 
     /// `ShipPose::lit_at`, its cell looked up once.
@@ -744,50 +465,16 @@ impl ShipLamps {
             state.set = lit as i32;
             self.written += 1;
             self.switch(index);
-
-            // What its room gives back of all its lamps send out, in their colour.
-            let state = &mut self.states[index];
-            if state.gives_back {
-                state.lamp_lux = match lit {
-                    Power::Dark => 0.0,
-                    Power::Emergency => {
-                        bounce_lux(EMERGENCY_LUMENS * state.room_lamps as f32, state.floor)
-                    }
-                    Power::Main => bounce_lux(LUMENS * state.room_bulbs as f32, state.floor),
-                };
-                state.lamp_tint = if lit == Power::Emergency {
-                    EMERGENCY
-                } else {
-                    GVec3::ONE
-                };
-                self.switch(index);
-            }
         }
     }
 
-    /// On with power and in reach, the downlight on her generator alone, room boxes when lit and near.
+    /// On with power and in reach, the downlight on her generator alone.
     fn switch(&mut self, index: usize) {
-        let state = &self.states[index];
+        let state = &mut self.states[index];
         let shown = state.set;
         let reached = index >= self.in_reach.len() || self.in_reach[index];
-        let on = shown > Power::Dark as i32 && reached;
-        let down_on = self.lamps[index].has_down && on && shown == Power::Main as i32;
-        let lit = shown > Power::Dark as i32 || state.day_lux > 0.0;
-        let given = lit && (index >= self.room_near.len() || self.room_near[index]);
-        let make = given && !state.made && state.gives_back && index < self.room_near.len();
-        let walls = lit && (index >= self.walls_near.len() || self.walls_near[index]);
-        let state = &mut self.states[index];
-        state.on = on;
-        state.down_on = down_on;
-        if make {
-            state.made = true;
-            self.rooms_boxed += 1;
-        }
-
-        if state.made {
-            state.bounce_on = given;
-            state.walls_on = walls;
-        }
+        state.on = shown > Power::Dark as i32 && reached;
+        state.down_on = self.lamps[index].has_down && state.on && shown == Power::Main as i32;
     }
 
     /// Before `shade`: how open the way to each room from the eye's, eased by `seconds`; empty for all.
@@ -832,23 +519,19 @@ impl ShipLamps {
             self.shaded_from == Vec3::INF || self.shaded_from.distance_to(eye) > JUMP_METRES;
         self.ease_seen(jumped);
         let count = self.lamps.len();
-        let first = self.walls_near.len() < count;
+        let first = self.in_reach.len() < count;
         self.in_reach.resize(count, true);
         self.shares.clear();
         self.shares.resize(count, 0.0);
-        self.room_near.resize(count, true);
-        self.walls_near.resize(count, true);
         let mut scratch = std::mem::take(&mut self.scratch);
         let Scratch {
             near,
             lamps_by,
-            rooms_by,
-            rank,
+            ranked_in,
             ..
         } = &mut scratch;
         near.clear();
         lamps_by.clear();
-        rooms_by.clear();
         for index in 0..count {
             let lamp = &self.lamps[index];
             let far = seen_lamp(&lamp.room_box, lamp.place, eye);
@@ -856,19 +539,10 @@ impl ShipLamps {
                 let behind = behind(ahead(lamp.place, eye, way));
                 lamps_by.push((far * behind * self.unseen(lamp.room), index));
             }
-
-            // What a room gives back is lit by how near its room is, not its first lamp.
-            if self.states[index].gives_back {
-                let room = seen(&lamp.room_box, eye);
-                if room < REACH as f64 {
-                    let behind = behind(room_ahead(&lamp.room_box, eye, way));
-                    rooms_by.push((room * behind * self.unseen(lamp.room), index));
-                }
-            }
         }
 
-        rank.clear();
-        rank.resize(count, 0);
+        ranked_in.clear();
+        ranked_in.resize(count, false);
         // Each fades in short of the cut, so none pops on or off as the eye moves.
         let ranked = first_of(lamps_by, MOST_LAMPS + 1, nearest);
         let cut = ranked.get(MOST_LAMPS).map(|&(far, _)| far);
@@ -878,7 +552,7 @@ impl ShipLamps {
             let within = faded(far / unseen, REACH as f64);
             let share = cut.map_or(within, |cut| within.min(faded(far / unseen, cut / unseen)));
             if share > 0.0 {
-                rank[lamp] |= 1;
+                ranked_in[lamp] = true;
                 self.shares[lamp] = share;
                 let near_by = seen_lamp(&self.lamps[lamp].room_box, self.lamps[lamp].place, eye);
                 if self.states[lamp].set > Power::Dark as i32 && near_by < SHADOW_REACH as f64 {
@@ -887,27 +561,9 @@ impl ShipLamps {
             }
         }
 
-        for (at, &(far, lamp)) in first_of(rooms_by, MOST_ROOMS, nearest).iter().enumerate() {
-            let far = far / self.unseen(self.lamps[lamp].room);
-            rank[lamp] |= if at < MOST_WALLED && far < WALL_REACH as f64 {
-                6
-            } else {
-                2
-            };
-        }
-
         for index in 0..count {
-            let reached = rank[index] & 1 != 0;
-            let room_near = rank[index] & 2 != 0;
-            let walls_near = rank[index] & 4 != 0;
-            if first
-                || self.in_reach[index] != reached
-                || self.room_near[index] != room_near
-                || self.walls_near[index] != walls_near
-            {
-                self.in_reach[index] = reached;
-                self.room_near[index] = room_near;
-                self.walls_near[index] = walls_near;
+            if first || self.in_reach[index] != ranked_in[index] {
+                self.in_reach[index] = ranked_in[index];
                 self.switch(index);
             }
         }
@@ -980,97 +636,6 @@ impl ShipLamps {
         if state.shadow {
             state.version += 1;
             self.redraws += 1;
-        }
-    }
-
-    pub fn recache(&mut self) {
-        for state in &mut self.states {
-            if state.shadow {
-                state.version += 1;
-                self.redraws += 1;
-            }
-        }
-    }
-
-    /// Those whose light reaches a box of `near` (min, max, ship space); how many.
-    pub fn recache_near(&mut self, near: &[(Vec3, Vec3)]) -> usize {
-        let mut asked = 0;
-        if near.is_empty() {
-            return asked;
-        }
-
-        for &index in &self.shadowed {
-            let lamp = &self.lamps[index];
-            let range = lamp.range as f64 * lamp.range as f64;
-            let reaches = near.iter().any(|(low, high)| {
-                let nearest = lamp.place.max(*low).min(*high);
-                nearest.distance_squared_to(lamp.place) <= range
-            });
-            if reaches {
-                self.states[index].version += 1;
-                self.redraws += 1;
-                asked += 1;
-            }
-        }
-
-        asked
-    }
-
-    pub fn hanging(&self) -> usize {
-        self.lamps.iter().filter(|lamp| lamp.swings).count()
-    }
-
-    /// Degrees off her deckhead's square.
-    pub fn tilt(&self) -> f32 {
-        angle_deg(Quat::IDENTITY, self.turn)
-    }
-
-    pub fn swung(&self, index: usize) -> Quat {
-        self.states[index].swung
-    }
-
-    /// `down` in her ship space; only globes within REACH of the eye are turned, others as they near.
-    pub fn swing(&mut self, down: GVec3, seconds: f32, eye: Vec3) {
-        if self.hanging() == 0 {
-            return;
-        }
-
-        if self.swing.step(down, seconds) {
-            let turn = self.swing.turn();
-            if angle_deg(turn, self.turn) > 0.01 || self.swing.resting() {
-                self.turn = turn;
-                self.turns += 1;
-            }
-        }
-
-        self.turn_globes(eye);
-    }
-
-    /// Still and plumb again: a replay sought.
-    pub fn settle(&mut self) {
-        self.swing.reset();
-    }
-
-    /// The swing let go, for a picture; only globes within REACH of the eye.
-    pub fn hold(&mut self, turn: Quat, eye: Vec3) {
-        self.swing.reset();
-        if angle_deg(turn, self.turn) > 0.01 {
-            self.turn = turn;
-            self.turns += 1;
-        }
-
-        self.turn_globes(eye);
-    }
-
-    fn turn_globes(&mut self, eye: Vec3) {
-        for (lamp, state) in self.lamps.iter().zip(&mut self.states) {
-            if lamp.swings
-                && state.hung_at != self.turns
-                && (lamp.place - eye).length() < REACH as f64
-            {
-                state.swung = self.turn;
-                state.hung_at = self.turns;
-            }
         }
     }
 }

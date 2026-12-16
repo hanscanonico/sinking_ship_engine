@@ -104,26 +104,6 @@ pub fn hit(name: &str) -> IcebergHit {
     SinkingLoaders::read_iceberg_hit(&fixture(&file), &file).expect(name)
 }
 
-pub fn explicit_hit(
-    side: i32,
-    from: f64,
-    to: f64,
-    depth: f64,
-    width: f64,
-    bite: f64,
-) -> IcebergHit {
-    IcebergHit {
-        side,
-        start_x: from,
-        length: to - from,
-        depth_start: depth,
-        depth_end: depth,
-        width,
-        bite,
-        ..Default::default()
-    }
-}
-
 /// The holes' area scales a signature is baked with (R21).
 pub const MARGINS: [f64; 3] = [0.9, 1.0, 1.1];
 

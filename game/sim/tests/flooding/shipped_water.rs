@@ -6,7 +6,7 @@ use crate::common::flooding::{root, structure};
 use crate::common::sinking::{reference_scenario, sea};
 use crate::flooding::box_barge::BoxBarge;
 use sim::sinking::flood_cell::CellKind;
-use sim::sinking::must_sink::{Choice, MustSink, Origin};
+use sim::sinking::must_sink::{MustSink, Origin};
 use sim::sinking::ship_opening::OpeningKind;
 use sim::sinking::{
     Attitude, BakePiece, FloodState, HitDamage, HitMapper, IcebergHit, MassItem, SeaPhysics,
@@ -246,43 +246,11 @@ fn the_sea_is_drawn_once_after_the_first_hits_draws() {
         "within her band"
     );
     let timeline = choice.timeline.clone().expect("a timeline");
-    let origin = timeline.origin.clone();
     assert_eq!(
-        origin.len(),
+        timeline.origin.len(),
         Origin::WaveHeight as usize + 1,
         "her timeline's origin keeps it"
     );
-    let client = MustSink::replay(
-        &structure,
-        &scenario,
-        &SeedStreams::derive(SEED, "sink"),
-        &timeline,
-    );
-    let client: Arc<Choice> = client.expect("a client draws her hit again");
-    assert_eq!(
-        client.damage.as_ref().expect("a damage").wave_height,
-        drawn,
-        "and her sea"
-    );
-
-    let mut forged = origin.clone();
-    forged[Origin::WaveHeight as usize] = (drawn + 0.25).to_bits() as i64;
-    let cut = origin[..Origin::WaveHeight as usize].to_vec();
-    for kept in [forged, cut] {
-        let length = kept.len();
-        let mut changed = (*timeline).clone();
-        changed.origin = kept;
-        assert!(
-            MustSink::replay(
-                &structure,
-                &scenario,
-                &SeedStreams::derive(SEED, "sink"),
-                &Arc::new(changed),
-            )
-            .is_none(),
-            "a client refuses an origin of {length} with another sea"
-        );
-    }
 }
 
 #[test]

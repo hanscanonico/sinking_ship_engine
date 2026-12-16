@@ -16,10 +16,8 @@ use crate::sink_scenario::SinkScenario;
 use crate::sink_schedule;
 use crate::sink_schedule::SinkSchedule;
 use crate::sinking::must_sink;
-use crate::sinking::must_sink::MustSink;
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::sink_pacing::SinkPacing;
-use crate::sinking::sink_timeline::SinkTimeline;
 use crate::ticks::Ticks;
 use std::sync::Arc;
 use std::sync::{Mutex, OnceLock};
@@ -251,14 +249,6 @@ impl MatchConfig {
         }
     }
 
-    /// The scenario's own, else the Data folder's (SinkScenario.Paced).
-    pub fn pacing(&self) -> Result<Arc<SinkPacing>, String> {
-        match &self.scenario.pacing {
-            Some(own) => Ok(Arc::clone(own)),
-            None => self.loaded.pacing.clone(),
-        }
-    }
-
     /// What C# does by changing the one `Sea()` hands out (a test turning capsized_movement off).
     pub fn give_sea(&self, sea: SeaPhysics) {
         assert!(
@@ -424,23 +414,6 @@ impl MatchConfig {
                 .get()
                 .is_some_and(|theirs| Shared::ptr_eq(mine, theirs)),
             _ => false,
-        }
-    }
-
-    /// The host's timeline, its hit drawn again here, never baked; false when this end cannot draw it.
-    pub fn receive_sinking(&mut self, timeline: &Arc<SinkTimeline>) -> bool {
-        let sink_stream = SeedStreams::derive(self.match_seed, "sink");
-        let structure = self
-            .ship
-            .structure
-            .as_ref()
-            .expect("match: a received sinking needs a ship with a structure");
-        match MustSink::replay(structure, &self.scenario, &sink_stream, timeline) {
-            None => false,
-            Some(chosen) => {
-                self.received = Some(chosen);
-                true
-            }
         }
     }
 

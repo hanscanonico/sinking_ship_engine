@@ -184,19 +184,6 @@ impl<'a> Words<'a> {
         }
     }
 
-    pub fn spectating(&self, cause: Cause, place: i32, seats: usize, eyes: i32) -> String {
-        f!(
-            self.lang,
-            "%s — %s of %d   ·   %s\n%s / %s to switch",
-            self.out_word(cause, false),
-            self.ordinal(place),
-            seats,
-            self.whose_view(eyes),
-            self.before_key(),
-            self.after_key()
-        )
-    }
-
     pub fn free_view(&self) -> String {
         self.lang.t("free camera")
     }

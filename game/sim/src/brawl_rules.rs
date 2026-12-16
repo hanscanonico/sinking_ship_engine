@@ -352,10 +352,6 @@ impl BrawlRules {
         self.shrunk((self.swim_depth + self.body_height) * 0.5, height)
     }
 
-    pub fn swim_depth_of(&self) -> f64 {
-        self.swim_depth_of_height(self.body_height)
-    }
-
     pub fn swim_depth_of_height(&self, height: f64) -> f64 {
         self.shrunk(self.swim_depth, height)
     }

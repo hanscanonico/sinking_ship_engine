@@ -32,27 +32,6 @@ pub enum Lift {
     AbeamAbeam = 10,
 }
 
-impl Lift {
-    pub const COUNT: i32 = 11;
-
-    pub fn from_i32(value: i32) -> Option<Lift> {
-        match value {
-            0 => Some(Lift::Volume),
-            1 => Some(Lift::X),
-            2 => Some(Lift::Y),
-            3 => Some(Lift::Z),
-            4 => Some(Lift::Highest),
-            5 => Some(Lift::Area),
-            6 => Some(Lift::Ahead),
-            7 => Some(Lift::Abeam),
-            8 => Some(Lift::AheadAhead),
-            9 => Some(Lift::AheadAbeam),
-            10 => Some(Lift::AbeamAbeam),
-            _ => None,
-        }
-    }
-}
-
 /// One implicit step under lift, weight and her water's free surface: a long step settles.
 #[derive(Clone, Debug)]
 pub struct ShipMotion {

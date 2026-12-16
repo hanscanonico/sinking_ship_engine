@@ -26,8 +26,3 @@ pub fn rotation(sim: &Basis) -> Quat {
     ))
     .normalize()
 }
-
-/// `yaw` in radians from her bow toward starboard.
-pub fn ahead(yaw: f64) -> SimVec3 {
-    SimVec3::new(yaw.cos(), 0.0, yaw.sin())
-}

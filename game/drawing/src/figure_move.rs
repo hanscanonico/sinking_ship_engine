@@ -39,10 +39,6 @@ impl FigureMove {
         FigureMove::Swim,
     ];
 
-    pub fn from_index(index: usize) -> Option<FigureMove> {
-        Self::ALL.get(index).copied()
-    }
-
     /// As `assets/manifest.json` names the figures' animations.
     pub fn name(self) -> &'static str {
         match self {

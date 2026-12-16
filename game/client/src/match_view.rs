@@ -8,7 +8,6 @@ use crate::match_loop::{self, Between, Shown, Ticking};
 use crate::match_start::MatchStart;
 use crate::{sinking, view};
 use drawing::ghost_walk::GhostWalk;
-use drawing::view_cameras::ViewCameras;
 use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
 use shoal_app::{Input, KeyCode};
@@ -305,7 +304,7 @@ impl MatchView {
             .and_then(|seat| game.now.seats.get(seat));
         let out = !me.is_some_and(|me| me.body != sim::player_state::PlayerBody::Out);
         // The match over, or the seat back in it: no ghost (`GhostWalk::keep`).
-        let may_walk = out && ViewCameras::may_fly(&game.now.snapshot, game.local_seat, false);
+        let may_walk = out && drawing::ghost_walk::may_walk(&game.now.snapshot, game.local_seat);
         if !may_walk {
             self.leave_ghost();
         }

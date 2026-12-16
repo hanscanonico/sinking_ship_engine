@@ -48,15 +48,6 @@ pub fn repeat(t: f32, length: f32) -> f32 {
     (t - (t / length).floor() * length).clamp(0.0, length)
 }
 
-/// Unity's `Mathf.MoveTowards`.
-pub fn move_towards(current: f32, target: f32, max_delta: f32) -> f32 {
-    if (target - current).abs() <= max_delta {
-        target
-    } else {
-        current + (target - current).signum() * max_delta
-    }
-}
-
 /// Unity's `Mathf.InverseLerp`.
 pub(crate) fn inverse_lerp(a: f32, b: f32, value: f32) -> f32 {
     if a != b {
@@ -176,10 +167,6 @@ impl SeatFigure {
         self.height
     }
 
-    pub fn figure_move(&self) -> FigureMove {
-        self.figure_move
-    }
-
     pub fn stride_of(&self, figure_move: FigureMove) -> f32 {
         if figure_move == FigureMove::Run {
             self.run_stride
@@ -199,10 +186,6 @@ impl SeatFigure {
             return 0.0;
         }
         (self.times[at] / self.lengths[at]).rem_euclid(1.0)
-    }
-
-    pub fn shown(&self) -> bool {
-        self.shown
     }
 
     /// A figure hidden and shown again turns at once.

@@ -221,8 +221,6 @@ pub struct SimEvent {
 }
 
 impl SimEvent {
-    pub const KIND_COUNT: i32 = EventKind::COUNT;
-
     pub fn fields() -> &'static [snapshot_field::Row] {
         &EVENT_FIELDS
     }

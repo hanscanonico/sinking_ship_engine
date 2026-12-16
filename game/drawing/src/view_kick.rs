@@ -56,10 +56,6 @@ impl ViewKick {
         }
     }
 
-    pub fn strength(&self) -> f32 {
-        self.comfort
-    }
-
     /// Scales a kick or shake already running too.
     pub fn set_strength(&mut self, value: f32) {
         self.comfort = value.clamp(0.0, 1.0);

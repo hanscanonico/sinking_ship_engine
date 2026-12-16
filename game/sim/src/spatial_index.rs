@@ -447,18 +447,6 @@ impl SpatialIndex {
         self.along_shared(start, end, bottom, top).to_vec()
     }
 
-    /// `into` is never written to: every answer here is a list of its own.
-    pub fn along_into(
-        &self,
-        start: Vec2,
-        end: Vec2,
-        bottom: f64,
-        top: f64,
-        _into: Option<&[i32]>,
-    ) -> Vec<i32> {
-        self.along(start, end, bottom, top)
-    }
-
     pub fn along_shared(&self, start: Vec2, end: Vec2, bottom: f64, top: f64) -> Arc<Vec<i32>> {
         let stretches =
             SimMath::ceil_to_int(start.distance_to(end) / (self.side * Self::STRETCH_CELLS));

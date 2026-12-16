@@ -1,7 +1,7 @@
 //! Her open decks' lights: each burns as its cell is lit and goes out once water reaches its glass.
 
 use crate::deck_light_places::{self, Kind, Light, LANTERN, LANTERN_CAP, LANTERN_GLASS};
-use crate::lamp_places::{self, Hung};
+use crate::lamp_places::{self};
 use crate::paint::Finish;
 use crate::ship_lamps::{self, EMERGENCY_LUMENS, LUMENS};
 use glam::Vec3 as GVec3;
@@ -9,7 +9,6 @@ use sim::ship_pose::ShipPose;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_power::Power;
 use sim::vec3::Vec3;
-use std::f32::consts::PI;
 
 /// Some thirty candlepower in a well glass, as warm as her rooms'.
 pub const DOOR_LUMENS: f32 = 380.0;
@@ -90,11 +89,6 @@ pub fn facing(placed: &Light) -> Vec3 {
         },
     );
     (beam * forward.cos()) + (Vec3::new(1.0, 0.0, 0.0) * forward.sin())
-}
-
-/// As its fitting hangs (`lamp_fittings::hang`).
-pub fn door_hung(placed: &Light) -> Hung {
-    Hung::new(placed.glass, placed.mount, placed.out, false, true)
 }
 
 /// Its cell's power where it is wired from; none once that cell's water or the sea is at its glass.
@@ -246,20 +240,6 @@ impl DeckLights {
             1.0
         };
         lumens * share
-    }
-
-    /// Nits: candelas over the bulb's disc, or over a lantern's pane.
-    pub fn glow_nits(&self, index: usize) -> f32 {
-        if !self.on(index) {
-            return 0.0;
-        }
-
-        let area = if self.placed[index].kind == Kind::Door {
-            PI * (lamp_places::BULB_RADIUS * lamp_places::BULB_RADIUS) as f32
-        } else {
-            (LANTERN_GLASS.x * LANTERN_GLASS.y) as f32
-        };
-        self.lumens(index) / (4.0 * PI) / area
     }
 
     /// One whose power just dropped flickers (`ship_lamps::glow`); None seconds, no flicker.

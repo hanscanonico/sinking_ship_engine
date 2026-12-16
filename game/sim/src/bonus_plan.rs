@@ -2,7 +2,6 @@
 
 use crate::bonus_rules::BonusRules;
 use crate::seed_streams::SeedStreams;
-use crate::sim_math::SimMath;
 use crate::sink_schedule::SinkSchedule;
 use crate::sinking::sink_timeline::EventKind as PhysicsKind;
 use crate::ticks::Ticks;
@@ -200,15 +199,6 @@ impl BonusPlan {
         }
 
         found
-    }
-
-    /// `open`: spots by index in her layout, never empty.
-    pub fn spot_of(&self, planned: i32, open: &[i32]) -> i32 {
-        let count = open.len() as i32;
-        open[SimMath::min_i32(
-            SimMath::floor_to_int(self.picks[planned as usize] * count as f64),
-            count - 1,
-        ) as usize]
     }
 
     /// The first whose running sum passes `roll`; the last with any for a roll of the whole sum.

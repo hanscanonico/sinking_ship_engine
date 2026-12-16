@@ -47,13 +47,6 @@ pub enum SpriteLook {
     Scuff,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Blend {
-    /// Premultiplied in the shader.
-    Alpha,
-    Additive,
-}
-
 impl SpriteLook {
     /// Under `assets/`; the smoke's trail is a 4×4 sheet read across then down.
     pub fn texture(self) -> &'static str {
@@ -85,20 +78,6 @@ impl SpriteLook {
                 | SpriteLook::Breath
         )
         .then_some((SMOKE_FRAMES, SMOKE_FRAMES))
-    }
-
-    /// Every look was HDRP/Lit transparent, blend mode Alpha.
-    pub fn blend(self) -> Blend {
-        Blend::Alpha
-    }
-
-    pub fn lit(self) -> bool {
-        true
-    }
-
-    /// HDRP/Lit has no soft particles.
-    pub fn soft(self) -> bool {
-        false
     }
 
     /// Linear share of white, added before pre-exposure is undone; none inside her.

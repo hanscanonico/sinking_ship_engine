@@ -164,16 +164,6 @@ impl PieceStructure {
             .map(|cell| structure.cell_named(&cell.name))
             .collect()
     }
-
-    /// Both places on the piece; across her, inside and off any cut; along her, its share inside.
-    pub fn clipped(
-        opening: &ShipOpening,
-        piece: &Arc<ShipStructure>,
-        from: f64,
-        to: f64,
-    ) -> Option<ShipOpening> {
-        clip(opening, piece, from, to)
-    }
 }
 
 /// Clipped, of a piece still being cut.

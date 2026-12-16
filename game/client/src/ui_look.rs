@@ -1,8 +1,8 @@
 //! The UI's typefaces and colours (the Unity game's stylesheets), for the HUD and the menus.
 
 use shoal_ui::{
-    fonts_dir, ButtonStyle, Color, FontError, FontId, Fonts, ListStyle, SliderStyle, TextStyle,
-    ToggleStyle, UiContext,
+    fonts_dir, ButtonStyle, Color, FontError, FontId, Fonts, SliderStyle, TextStyle, ToggleStyle,
+    UiContext,
 };
 
 pub const REFERENCE_HEIGHT: f32 = 1080.0;
@@ -199,19 +199,6 @@ impl UiLook {
             focus: LIT,
             track_height: 6.0,
             knob_radius: 9.0,
-        }
-    }
-
-    /// The dropdowns' popup look; no menu has a dropdown yet.
-    pub fn list(&self) -> ListStyle {
-        ListStyle {
-            row_height: 28.0,
-            fill: PLATE,
-            row_selected: Color::rgb(97, 63, 37),
-            text_selected: LIT,
-            border: GOLD,
-            focus: FOCUS,
-            ..ListStyle::new(self.menu(17.0))
         }
     }
 }

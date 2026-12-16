@@ -77,10 +77,6 @@ impl ShipPaint {
     pub fn index(self) -> usize {
         self as usize
     }
-
-    pub fn from_index(index: usize) -> Option<ShipPaint> {
-        Self::ALL.get(index).copied()
-    }
 }
 
 /// A part's mesh is named PART.FINISH (tools/models/kit.py); the kit holds a material each.

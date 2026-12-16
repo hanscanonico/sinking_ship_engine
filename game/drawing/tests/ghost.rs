@@ -2,9 +2,7 @@
 
 use crate::common;
 
-use drawing::ghost_walk::GhostWalk;
-use drawing::observer_camera::Beam;
-use drawing::view_cameras::ViewCameras;
+use drawing::ghost_walk::{may_walk, GhostWalk};
 use sim::brawl_rules::BrawlRules;
 use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
@@ -192,7 +190,6 @@ fn it_starts_only_on_her() {
         ghost.start_yaw.abs() < 1e-5,
         "looking where it was asked to"
     );
-    assert_eq!(ghost.stature(), 1.0, "standing a seat's height");
     assert!(
         !ghost.start(&Snapshot::new(), Vec3::ZERO, 0, ahead),
         "nothing to stand on"
@@ -270,52 +267,15 @@ fn phased(local_out: bool, phase: MatchPhase) -> Snapshot {
 }
 
 #[test]
-fn the_free_camera_may_fly_only_once_the_local_seat_is_out_or_for_a_watcher() {
-    assert!(!ViewCameras::may_fly(
-        &phased(false, MatchPhase::Live),
-        0,
-        false
-    ));
-    assert!(ViewCameras::may_fly(
-        &phased(true, MatchPhase::Live),
-        0,
-        false
-    ));
+fn the_ghost_may_walk_only_once_the_local_seat_is_out_or_for_a_watcher() {
+    assert!(!may_walk(&phased(false, MatchPhase::Live), 0));
+    assert!(may_walk(&phased(true, MatchPhase::Live), 0));
     assert!(
-        !ViewCameras::may_fly(&phased(true, MatchPhase::Live), 0, true),
-        "never from the observer's"
-    );
-    assert!(
-        ViewCameras::may_fly(&phased(false, MatchPhase::Live), -1, false),
+        may_walk(&phased(false, MatchPhase::Live), -1),
         "a watcher's all match long"
     );
     assert!(
-        !ViewCameras::may_fly(&phased(true, MatchPhase::Ended), 0, false),
+        !may_walk(&phased(true, MatchPhase::Ended), 0),
         "never once it has ended"
     );
-}
-
-#[test]
-fn the_ghost_stands_at_the_seat_watched_or_the_free_camera_opens() {
-    let config = bots::config("trawler", 7, 8);
-    let mut sim = MatchSim::create(&config);
-    let mut cameras = ViewCameras::new(&config, false, Beam::Starboard, true);
-    let ahead = Vec3::new(1.0, 0.0, 0.0);
-    let snapshot = sim.snapshot();
-    cameras.toggle_ghost(&snapshot, -1, 2, Vec3::ZERO, ahead);
-    assert!(cameras.walking(), "on her deck where seat 2 stands");
-    assert!(!cameras.free.active);
-    let seat = sim.state.seats[2].pos;
-    let body = cameras.ghost.body().unwrap().pos;
-    assert!((body.x - seat.x).abs() < 1e-9 && (body.z - seat.z).abs() < 1e-9);
-    cameras.toggle_ghost(&snapshot, -1, 2, Vec3::ZERO, ahead);
-    assert!(!cameras.walking(), "and back to the eyes");
-
-    sim.state.seats[2].pos = Vec3::new(0.0, 0.0, 200.0);
-    cameras.toggle_ghost(&sim.snapshot(), -1, 2, Vec3::ZERO, ahead);
-    assert!(
-        !cameras.walking(),
-        "nothing of her under a seat far out in the sea"
-    );
-    assert!(cameras.free.active, "so the free camera");
 }

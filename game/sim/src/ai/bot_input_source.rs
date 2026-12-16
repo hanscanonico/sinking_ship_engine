@@ -121,10 +121,6 @@ impl BotInputSource {
     pub fn observe(&mut self, snapshot: &Arc<Snapshot>, pose: &Arc<ShipPose>) {
         self.view.push(snapshot, pose);
     }
-
-    pub fn replans(&self) -> i32 {
-        self.brain.replans()
-    }
 }
 
 impl InputSource for BotInputSource {

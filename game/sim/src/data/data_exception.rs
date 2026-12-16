@@ -7,8 +7,6 @@ pub struct DataError {
     pub message: String,
 }
 
-pub type DataException = DataError;
-
 impl DataError {
     pub fn new(message: impl Into<String>) -> Self {
         DataError {

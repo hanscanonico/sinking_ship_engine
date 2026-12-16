@@ -358,14 +358,6 @@ impl RoomServer {
         self.hall.connections.len() as i32
     }
 
-    pub fn connection_of(&self, peer: i32) -> Option<&Connection> {
-        self.hall.connections.get(&peer)
-    }
-
-    pub fn pings(&self) -> i64 {
-        self.hall.pings
-    }
-
     /// A test brings the count to its wrap, as Godot's test sets the field.
     pub fn set_pings(&mut self, stamp: i64) {
         self.hall.pings = stamp;

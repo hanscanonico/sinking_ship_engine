@@ -129,13 +129,12 @@ fn bits(text: &mut String, name: &str, value: f64) {
 /// Everything a choice holds, to the bit.
 fn told(choice: &Choice) -> String {
     let mut text = format!(
-        "draws {} thrown {} bakes {} rung {} sure {} received {}\n",
+        "draws {} thrown {} bakes {} rung {} sure {}\n",
         choice.draws,
         choice.thrown,
         choice.bakes,
         choice.rung,
-        if choice.sure { "True" } else { "False" },
-        if choice.received { "True" } else { "False" }
+        if choice.sure { "True" } else { "False" }
     );
     let hit = choice.hit.as_ref().expect("its hit");
     bits(&mut text, "start", hit.start_x);

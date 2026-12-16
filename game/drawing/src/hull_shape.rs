@@ -509,14 +509,6 @@ impl HullShape {
         }
     }
 
-    /// Over her data's sheer; 0 for none.
-    pub(crate) fn bulwark(&self, station: f64) -> f64 {
-        self.bulwarks
-            .get(&station.to_bits())
-            .copied()
-            .unwrap_or(0.0)
-    }
-
     pub(crate) fn clipper(&self) -> bool {
         self.clipper
     }

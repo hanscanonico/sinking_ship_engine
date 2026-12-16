@@ -11,8 +11,6 @@ pub enum FittingKind {
 }
 
 impl FittingKind {
-    pub const COUNT: i32 = 4;
-
     pub fn from_i32(value: i32) -> Option<FittingKind> {
         match value {
             0 => Some(FittingKind::Lifeboat),

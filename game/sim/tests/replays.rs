@@ -1,14 +1,12 @@
-//! C#'s ReplayNamesTests (R3, #211) and ReplayClockTests (R4, #212).
+//! C#'s ReplayNamesTests (R3, #211).
 
 use sim::byte_cursor::{ByteCursor, Variant};
 use sim::input_log::InputLog;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
-use sim::replay_clock::ReplayClock;
 use sim::replay_file::ReplayFile;
 use sim::replay_listing::ReplayListing;
 use sim::replay_names::{ReplayNames, Stamp};
-use sim::ticks::Ticks;
 use std::sync::Arc;
 
 #[test]
@@ -75,101 +73,6 @@ fn a_file_without_a_date_is_never_pruned() {
     );
 }
 
-const LADDER: [f64; 6] = [0.25, 0.5, 1.0, 2.0, 4.0, 8.0];
-const FRAME: f64 = 1.0 / 60.0;
-
-fn clock() -> ReplayClock {
-    ReplayClock::new(&LADDER)
-}
-
-fn ticks_over(clock: &mut ReplayClock, frames: i32, delta: f64) -> i32 {
-    let mut ticks = 0;
-    for _ in 0..frames {
-        ticks += clock.advance(delta, false);
-    }
-
-    ticks
-}
-
-#[test]
-fn a_second_of_frames_steps_a_second_of_match_at_one_times() {
-    assert_eq!(ticks_over(&mut clock(), 60, FRAME), Ticks::RATE);
-}
-
-#[test]
-fn the_speed_scales_the_ticks_stepped() {
-    let mut slow = clock();
-    slow.speed_down();
-    slow.speed_down();
-    assert_eq!(slow.speed(), 0.25);
-    assert_eq!(
-        ticks_over(&mut slow, 60, FRAME),
-        7,
-        "a quarter of a second of match, rounded down"
-    );
-    let mut fast = clock();
-    for _ in 0..3 {
-        fast.speed_up();
-    }
-
-    assert_eq!(fast.speed(), 8.0);
-    assert_eq!(
-        fast.advance(FRAME, false),
-        4,
-        "eight times 1/60 s is four ticks"
-    );
-}
-
-#[test]
-fn a_stall_is_capped_and_never_fast_forwards() {
-    let mut clock = clock();
-    assert_eq!(
-        clock.advance(1.0, false),
-        ReplayClock::MAX_STEPS_PER_FRAME,
-        "a second's stall"
-    );
-    assert_eq!(
-        clock.advance(FRAME, false),
-        1,
-        "the next frame steps one, not the rest"
-    );
-}
-
-#[test]
-fn paused_or_at_the_end_nothing_steps() {
-    let mut clock = clock();
-    clock.paused = true;
-    assert_eq!(ticks_over(&mut clock, 60, FRAME), 0, "paused");
-    assert_eq!(clock.alpha(), 0.0, "and nothing is carried");
-    clock.paused = false;
-    assert_eq!(clock.advance(1.0, true), 0, "at the end");
-}
-
-#[test]
-fn alpha_is_how_far_into_the_next_tick() {
-    let mut clock = clock();
-    assert_eq!(clock.advance(FRAME, false), 0);
-    assert!((clock.alpha() - 0.5).abs() <= 0.001, "half a tick in");
-    clock.reset();
-    assert_eq!(clock.alpha(), 0.0, "dropped by a reset");
-}
-
-#[test]
-fn the_ladder_clamps_at_both_ends() {
-    let mut clock = clock();
-    for _ in 0..10 {
-        clock.speed_up();
-    }
-
-    assert_eq!(clock.speed(), 8.0);
-    for _ in 0..10 {
-        clock.speed_down();
-    }
-
-    assert_eq!(clock.speed(), 0.25);
-    assert_eq!(ReplayClock::new(&[]).speed(), 1.0, "no ladder: one times");
-}
-
 /// Header set by hand: these cases need no MatchConfig (P2).
 fn bare_log() -> Arc<InputLog> {
     let mut log = InputLog::new(None, 0);
@@ -183,60 +86,6 @@ fn choices() -> MatchChoices {
     let mut chosen = MatchChoices::new();
     chosen.seed_text = "1701".into();
     chosen
-}
-
-#[test]
-fn who_won_is_worded_for_the_local_seat_the_sea_and_a_match_left_early() {
-    assert_eq!(ReplayListing::winner_text(0, true, false), "You won");
-    assert_eq!(ReplayListing::winner_text(-1, true, false), "The sea won");
-    assert_eq!(
-        ReplayListing::winner_text(-1, false, false),
-        "Left unfinished"
-    );
-}
-
-#[test]
-fn a_watched_match_names_its_bots_as_the_match_did() {
-    assert_eq!(ReplayListing::winner_text(0, true, true), "Bot 1 won");
-    assert_eq!(ReplayListing::winner_text(6, true, true), "Bot 7 won");
-    assert_eq!(ReplayListing::winner_text(-1, true, true), "The sea won");
-}
-
-#[test]
-fn the_row_reads_off_the_summary() {
-    let mut file = ReplayFile {
-        choices: Some(choices()),
-        log: Some(bare_log()),
-        ship: "steamer".into(),
-        match_seed: 1701,
-        seats: 8,
-        ticks: 134 * Ticks::RATE,
-        winner: 3,
-        ended: true,
-        ..ReplayFile::default()
-    };
-    let row = ReplayListing::row(&file, "");
-    let words: Vec<(&str, &str)> = row.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
-    assert_eq!(
-        words,
-        vec![
-            ("ship", "Steamer"),
-            ("seed", "Seed 1701"),
-            ("seats", "8 seats"),
-            ("length", "02:14.0"),
-            ("winner", "Bot 3 won"),
-            ("reason", ""),
-        ]
-    );
-    file.seats = 1;
-    assert_eq!(ReplayListing::row(&file, "")["seats"], "1 seat");
-    file.choices.as_mut().unwrap().watch = true;
-    file.winner = 6;
-    assert_eq!(ReplayListing::row(&file, "")["winner"], "Bot 7 won");
-    assert_eq!(
-        ReplayListing::row(&file, ReplayListing::MIDWAY)["reason"],
-        ReplayListing::MIDWAY
-    );
 }
 
 #[test]

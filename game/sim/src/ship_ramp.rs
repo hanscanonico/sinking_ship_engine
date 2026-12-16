@@ -12,18 +12,6 @@ pub enum RampAxis {
     Z = 1,
 }
 
-impl RampAxis {
-    pub const COUNT: i32 = 2;
-
-    pub fn from_i32(value: i32) -> Option<RampAxis> {
-        match value {
-            0 => Some(RampAxis::X),
-            1 => Some(RampAxis::Z),
-            _ => None,
-        }
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct ShipRamp {
     /// Position is its (x, z) minimum corner.
