@@ -144,6 +144,7 @@ licence.
 | --- | --- | --- | --- | --- |
 | `bonuses` | `bonus_heart`, `bonus_jump`, `bonus_anchor`, `bonus_arm`, `bonus_foot`: a life jacket, a spring, an anchor, a dumbbell and a boot, one to each kind's icon | 2026-12-10 | `tools/models/bonuses.py` | `sinking::gpu::bonus_looks` (ADR 0076) |
 | `furnishings` | `water_closet`, `bathtub`, `wash_basin`, `linen_shelves`, `bake_oven`, `wall_shelf`: the Titanic's washrooms, linen rooms, bakery and stores | 2026-12-13 | `tools/models/furnishings.py` | `FurnitureFittings`, `RoomDressing` (ADR 0123) |
+| `deck_life` | `barrel`, `fish_boxes`, `luggage`, `folded_chairs`, `steamer_chair`, `mop_bucket`, `trawl_net`, `coal_sacks`, `creels`, `rope_hank`, `rope_fender`, `ensign_staff`, `signal_mast`, `search_light`: what lies about and stands on her decks; `gull_body`, `gull_wing`, `gull_wing_tip`, `gull_perched`: a gull in flight, its parts, and one at rest | 2026-12-16 | `tools/models/deck_life.py` | `DeckLife`, `aloft` (ADR 0162) |
 
 `manifest.json` lists every part of every file (`meshes`), its triangles, box and materials.
 

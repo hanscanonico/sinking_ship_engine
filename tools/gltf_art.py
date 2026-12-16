@@ -282,6 +282,7 @@ MODEL_FINISHES = {
     ),
     "Faience": surface("wall_tile", 1.27, (0.2, 0.36, 0.6), 1.0, 0.1, "Faience"),
     "Celadon": surface("wall_tile", 1.27, (0.24, 0.5, 0.4), 1.0, 0.1, "Celadon"),
+    "Hemp": surface("canvas", 0.35, (0.60, 0.47, 0.31), 1.0, 0.0, "Canvas"),
     "Daylight": dict(
         colour=(0.012, 0.016, 0.02),
         smooth=0.96,

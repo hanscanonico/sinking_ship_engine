@@ -174,3 +174,28 @@ pub fn roofed(layout: &ShipLayout, platform: &ShipPlatform) -> bool {
         .iter()
         .any(|other| other.height > platform.height + SLIVER && other.area.has_point(middle))
 }
+
+/// Which way her deck lies from a rail at her side; None for a rail with deck on both hands.
+pub(crate) fn side_rail(layout: &ShipLayout, from: Vec2, to: Vec2, height: f64) -> Option<Vec2> {
+    let length = from.distance_to(to);
+    if length < 0.6 {
+        return None;
+    }
+    let along = (to - from) / length;
+    let middle = (from + to) * 0.5;
+    let decked = |at: Vec2, level: bool| {
+        layout.platforms.iter().any(|p| {
+            p.area.has_point(at)
+                && if level {
+                    (p.height - height).abs() < 0.02
+                } else {
+                    p.height > -0.5 && p.height < height + 0.02
+                }
+        })
+    };
+    [Vec2::new(-along.y, along.x), Vec2::new(along.y, -along.x)]
+        .into_iter()
+        .find(|&inward| {
+            decked(middle + inward * 0.3, true) && !decked(middle - inward * 0.3, false)
+        })
+}

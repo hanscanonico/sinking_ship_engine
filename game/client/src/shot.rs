@@ -33,12 +33,11 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     play.follow(0.0);
     place_eye(&mut play, args);
     play.fit_lens(1600.0 / 900.0);
-    let (mut drawn, mut lit) = (Vec::new(), Vec::new());
+    let (mut drawn, mut lit, mut grains) = (Vec::new(), Vec::new(), Vec::new());
     if let (Some(view), Some(game)) = (&mut play.her.sinking, &play.view.game) {
         // Her pieces' bodies are built beside the shot: wait for them, half a minute at most.
         let eye = sinking::eye(play.camera.position, play.camera.forward(), None);
         let waited = std::time::Instant::now();
-        let mut grains = Vec::new();
         loop {
             drawn.clear();
             lit.clear();
@@ -62,9 +61,6 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
         }
         let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
         r.set_foam_patches(&foam);
-        if let Some(spray) = &mut play.her.spray {
-            spray.show(&mut r, &grains);
-        }
         if std::env::var_os("SPRAY_DEBUG").is_some() {
             log_grains(&grains);
         }
@@ -76,6 +72,11 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     }
     let mut frame = play.her_frame(Moment::Still, None);
     frame.items.extend(drawn);
+    let seconds = r.time;
+    play.fly(&mut r, seconds, 0.0, &mut frame.items, &mut grains);
+    if let Some(spray) = &mut play.her.spray {
+        spray.show(&mut r, &grains);
+    }
     play.her.worn.log_counts();
     her_frame::apply(&mut r, &frame, &lit, &mut play.light);
     let seconds = play

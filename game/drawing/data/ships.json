@@ -21,7 +21,8 @@
       "bow": "LOCH LINNHE",
       "stern": "LOCH LINNHE",
       "port_of": "GLASGOW",
-      "lettering": "gold"
+      "lettering": "gold",
+      "trade": "sail"
     },
     "ferry": {
       "age": 0.6,
@@ -30,6 +31,7 @@
       "bow": "PRINCESS MAY",
       "stern": "PRINCESS MAY",
       "port_of": "STRANRAER",
+      "trade": "excursion",
       "benches": true
     },
     "flat_deck": {
@@ -43,7 +45,8 @@
       "boot_top": { "paint": "boot_red", "up": 0.45 },
       "bow": "ARDMORE",
       "stern": "ARDMORE",
-      "port_of": "CARDIFF"
+      "port_of": "CARDIFF",
+      "trade": "cargo"
     },
     "steamer": {
       "age": 0.7,
@@ -53,6 +56,7 @@
       "bow": "GLENCOE",
       "stern": "GLENCOE",
       "port_of": "GLASGOW",
+      "trade": "excursion",
       "benches": true
     },
     "titanic": {
@@ -63,6 +67,7 @@
       "port_of": "LIVERPOOL",
       "lettering": "gold",
       "benches": true,
+      "trade": "liner",
       "liner": true,
       "room_dressing": true
     },
@@ -72,7 +77,8 @@
       "funnel_top": "funnel_black",
       "bow": "GY 207",
       "stern": "NORTHERN GEM",
-      "port_of": "GRIMSBY"
+      "port_of": "GRIMSBY",
+      "trade": "fishing"
     },
     "tug": {
       "age": 1.3,
@@ -81,7 +87,8 @@
       "sheer_line": { "paint": "letter_white", "wide": 0.08, "under": 0.15 },
       "bow": "VIGILANT",
       "stern": "VIGILANT",
-      "port_of": "LIVERPOOL"
+      "port_of": "LIVERPOOL",
+      "trade": "harbour"
     }
   }
 }

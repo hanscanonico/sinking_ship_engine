@@ -7,6 +7,20 @@ use std::sync::OnceLock;
 
 pub const TEXT: &str = include_str!("../data/ships.json");
 
+/// What she sails for: what lies about her decks and flies over them (`deck_life`, `flags`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Trade {
+    /// Bare.
+    #[default]
+    None,
+    Harbour,
+    Fishing,
+    Excursion,
+    Sail,
+    Cargo,
+    Liner,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShipLooks {
     pub scheme: Scheme,
@@ -16,6 +30,7 @@ pub struct ShipLooks {
     pub liner: bool,
     /// The walls of the rooms no other family dresses dressed (`room_dressing`).
     pub room_dressing: bool,
+    pub trade: Trade,
 }
 
 #[derive(Clone, Debug)]
@@ -153,8 +168,21 @@ fn flag(value: Option<&JsonValue>, at: &str) -> Result<bool, String> {
     }
 }
 
+fn trade(value: Option<&JsonValue>, at: &str) -> Result<Trade, String> {
+    Ok(match words(value, at)? {
+        "" => Trade::None,
+        "harbour" => Trade::Harbour,
+        "fishing" => Trade::Fishing,
+        "excursion" => Trade::Excursion,
+        "sail" => Trade::Sail,
+        "cargo" => Trade::Cargo,
+        "liner" => Trade::Liner,
+        other => return Err(format!("{at}: no trade {other:?}")),
+    })
+}
+
 fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<ShipLooks, String> {
-    const FIELDS: [&str; 16] = [
+    const FIELDS: [&str; 17] = [
         "age",
         "hull",
         "bottom",
@@ -171,6 +199,7 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         "benches",
         "liner",
         "room_dressing",
+        "trade",
     ];
     known(object(value, at)?, at, &FIELDS)?;
     let tint = |name: &str| {
@@ -219,5 +248,6 @@ fn ship(value: &JsonValue, at: &str, paints: &BTreeMap<String, Srgb>) -> Result<
         benches: flag(value.field("benches"), &format!("{at}.benches"))?,
         liner: flag(value.field("liner"), &format!("{at}.liner"))?,
         room_dressing: flag(value.field("room_dressing"), &format!("{at}.room_dressing"))?,
+        trade: trade(value.field("trade"), &format!("{at}.trade"))?,
     })
 }

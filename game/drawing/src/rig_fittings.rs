@@ -301,7 +301,7 @@ pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Line<'a
         .filter(|blocker| {
             blocker.shape == BlockerShape::Cylinder
                 && blocker.name.is_empty()
-                && !sail_rig::is_vent(blocker)
+                && !sail_rig::is_vent(layout, blocker)
         })
         .collect();
     spars.sort_by(|a, b| a.centre.x.total_cmp(&b.centre.x));

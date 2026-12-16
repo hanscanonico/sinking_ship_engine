@@ -1002,8 +1002,9 @@ mod tests {
             let layout = ship(name);
             let bare = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
             let rigged = gather_ship(&layout, &kit, Some(&rules), ship_fittings::in_turn);
-            assert_eq!(bare.wires, 0);
-            assert!(rigged.wires > 4, "{name}: {} wires", rigged.wires);
+            // Bunting and washing hang whatever the rules say of her rigging.
+            let (strung, wires) = (bare.wires, rigged.wires);
+            assert!(wires > strung + 4, "{name}: {wires} wires, {strung} strung");
             let wired: Vec<&Instance> = rigged.instances.iter().filter(|i| i.wire).collect();
             assert_eq!(wired.len(), rigged.wires, "{name}: a wire's one piece each");
             for i in wired {
@@ -1100,14 +1101,14 @@ mod tests {
         }
     }
 
-    /// ADR 0038, 0043, 0046, as reworked (ADR 0117); her doors' leaves square or paired (ADR 0149).
+    /// ADR 0038, 0043, 0046, as reworked (ADR 0117, 0149); her decks lived on (ADR 0162).
     const STEAMER: Counts = Counts {
-        placements: 2444,
-        instances: 2221,
-        instanced_triangles: 540_662,
+        placements: 2468,
+        instances: 2258,
+        instanced_triangles: 563_274,
         shape_triangles: 23_332,
-        chunk_items: 49,
-        baked_triangles: 64_948,
+        chunk_items: 53,
+        baked_triangles: 65_404,
     };
 
     /// Timed: run with --release --nocapture.

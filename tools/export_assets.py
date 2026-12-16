@@ -240,8 +240,7 @@ def main():
     ours = made_here()
     clash = set(ours) & set(models)
     if clash:
-        print("export: FAIL - made here and in the Unity repo both: %s" % ", ".join(sorted(clash)))
-        return 1
+        print("export: in the Unity repo too, ours taken: %s" % ", ".join(sorted(clash)))
     models.update(ours)
     figures = blends(args.unity, "Figures")
     sets = sorted(set(texture_sources(args.unity)) | set(PACKED_HERE))

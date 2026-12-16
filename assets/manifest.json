@@ -1986,6 +1986,1094 @@
     ]
    }
   },
+  "deck_life": {
+   "file": "models/deck_life.glb",
+   "bytes": 1462452,
+   "source": "art/models/deck_life/deck_life.blend (tools/models/deck_life.py)",
+   "nodes": [
+    "barrel.Iron",
+    "barrel.Tread",
+    "barrel",
+    "coal_sacks.Hemp",
+    "coal_sacks",
+    "creels.Baize",
+    "creels.Tread",
+    "creels",
+    "ensign_staff.Brass",
+    "ensign_staff.Wood",
+    "ensign_staff",
+    "fish_boxes.Bright",
+    "fish_boxes.Ice",
+    "fish_boxes.Tread",
+    "fish_boxes",
+    "folded_chairs.Wood",
+    "folded_chairs",
+    "gull_body.Iron",
+    "gull_body.Lane",
+    "gull_body.White",
+    "gull_body",
+    "gull_perched.Iron",
+    "gull_perched.Lane",
+    "gull_perched.White",
+    "gull_perched",
+    "gull_wing.Iron",
+    "gull_wing.White",
+    "gull_wing",
+    "gull_wing_tip.Iron",
+    "gull_wing_tip.White",
+    "gull_wing_tip",
+    "luggage.Brass",
+    "luggage.Iron",
+    "luggage.Leather",
+    "luggage.Tread",
+    "luggage.Upholstery",
+    "luggage",
+    "mop_bucket.Iron",
+    "mop_bucket.Linen",
+    "mop_bucket.Tread",
+    "mop_bucket",
+    "rope_fender.Hemp",
+    "rope_fender",
+    "rope_hank.Hemp",
+    "rope_hank.Iron",
+    "rope_hank",
+    "search_light.Brass",
+    "search_light.Glass",
+    "search_light.Iron",
+    "search_light.Mirror",
+    "search_light",
+    "signal_mast.Brass",
+    "signal_mast.Canvas",
+    "signal_mast.Glass",
+    "signal_mast.White",
+    "signal_mast",
+    "steamer_chair.Upholstery",
+    "steamer_chair.Wood",
+    "steamer_chair",
+    "trawl_net.Baize",
+    "trawl_net.Celadon",
+    "trawl_net.Hemp",
+    "trawl_net"
+   ],
+   "triangles": 22002,
+   "bbox": [
+    [
+     -1.3,
+     -1.1909,
+     -0.36
+    ],
+    [
+     1.3,
+     4.3,
+     0.6038
+    ]
+   ],
+   "materials": [
+    "Iron",
+    "Tread",
+    "Hemp",
+    "Baize",
+    "Brass",
+    "Wood",
+    "Bright",
+    "Ice",
+    "Lane",
+    "White",
+    "Leather",
+    "Upholstery",
+    "Linen",
+    "Glass",
+    "Mirror",
+    "Canvas",
+    "Celadon"
+   ],
+   "texture_sets": [
+    "canvas",
+    "hold_planks",
+    "ice",
+    "joinery",
+    "painted_iron",
+    "tweed",
+    "wall_tile"
+   ],
+   "meshes": [
+    {
+     "node": "barrel.Iron",
+     "mesh": "barrel.Iron",
+     "parent": "barrel",
+     "triangles": 288,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.2897,
+       0.0136,
+       0.0003
+      ],
+      [
+       0.2897,
+       0.8264,
+       0.5797
+      ]
+     ]
+    },
+    {
+     "node": "barrel.Tread",
+     "mesh": "barrel.Tread",
+     "parent": "barrel",
+     "triangles": 720,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.29,
+       0.0,
+       0.0
+      ],
+      [
+       0.29,
+       0.84,
+       0.58
+      ]
+     ]
+    },
+    {
+     "node": "coal_sacks.Hemp",
+     "mesh": "coal_sacks.Hemp",
+     "parent": "coal_sacks",
+     "triangles": 1080,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.5357,
+       0.0,
+       0.0331
+      ],
+      [
+       0.6032,
+       0.4863,
+       0.4716
+      ]
+     ]
+    },
+    {
+     "node": "creels.Baize",
+     "mesh": "creels.Baize",
+     "parent": "creels",
+     "triangles": 936,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.2887,
+       0.1393,
+       0.0008
+      ],
+      [
+       0.2883,
+       0.6765,
+       0.4291
+      ]
+     ]
+    },
+    {
+     "node": "creels.Tread",
+     "mesh": "creels.Tread",
+     "parent": "creels",
+     "triangles": 1024,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.3159,
+       0.0,
+       -0.0088
+      ],
+      [
+       0.3159,
+       0.6859,
+       0.4386
+      ]
+     ]
+    },
+    {
+     "node": "ensign_staff.Brass",
+     "mesh": "ensign_staff.Brass",
+     "parent": "ensign_staff",
+     "triangles": 168,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.07,
+       0.0,
+       -0.07
+      ],
+      [
+       0.07,
+       2.6,
+       0.07
+      ]
+     ]
+    },
+    {
+     "node": "ensign_staff.Wood",
+     "mesh": "ensign_staff.Wood",
+     "parent": "ensign_staff",
+     "triangles": 60,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.034,
+       0.0,
+       -0.0323
+      ],
+      [
+       0.034,
+       2.52,
+       0.0323
+      ]
+     ]
+    },
+    {
+     "node": "fish_boxes.Bright",
+     "mesh": "fish_boxes.Bright",
+     "parent": "fish_boxes",
+     "triangles": 720,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.31,
+       0.5525,
+       0.1377
+      ],
+      [
+       0.2124,
+       0.5975,
+       0.3855
+      ]
+     ]
+    },
+    {
+     "node": "fish_boxes.Ice",
+     "mesh": "fish_boxes.Ice",
+     "parent": "fish_boxes",
+     "triangles": 12,
+     "materials": [
+      "Ice"
+     ],
+     "bbox": [
+      [
+       -0.3524,
+       0.42,
+       0.0224
+      ],
+      [
+       0.3324,
+       0.56,
+       0.4476
+      ]
+     ]
+    },
+    {
+     "node": "fish_boxes.Tread",
+     "mesh": "fish_boxes.Tread",
+     "parent": "fish_boxes",
+     "triangles": 468,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.3731,
+       0.0,
+       0.0111
+      ],
+      [
+       0.38,
+       0.61,
+       0.4589
+      ]
+     ]
+    },
+    {
+     "node": "folded_chairs.Wood",
+     "mesh": "folded_chairs.Wood",
+     "parent": "folded_chairs",
+     "triangles": 1716,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.314,
+       -0.0019,
+       0.0169
+      ],
+      [
+       0.319,
+       1.111,
+       0.342
+      ]
+     ]
+    },
+    {
+     "node": "gull_body.Iron",
+     "mesh": "gull_body.Iron",
+     "parent": "gull_body",
+     "triangles": 64,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.042,
+       0.036,
+       0.254
+      ],
+      [
+       0.042,
+       0.048,
+       0.266
+      ]
+     ]
+    },
+    {
+     "node": "gull_body.Lane",
+     "mesh": "gull_body.Lane",
+     "parent": "gull_body",
+     "triangles": 44,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.014,
+       0.013,
+       0.285
+      ],
+      [
+       0.014,
+       0.047,
+       0.348
+      ]
+     ]
+    },
+    {
+     "node": "gull_body.White",
+     "mesh": "gull_body.White",
+     "parent": "gull_body",
+     "triangles": 484,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.075,
+       -0.072,
+       -0.33
+      ],
+      [
+       0.075,
+       0.0756,
+       0.2952
+      ]
+     ]
+    },
+    {
+     "node": "gull_perched.Iron",
+     "mesh": "gull_perched.Iron",
+     "parent": "gull_perched",
+     "triangles": 240,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.082,
+       0.158,
+       -0.36
+      ],
+      [
+       0.082,
+       0.353,
+       0.196
+      ]
+     ]
+    },
+    {
+     "node": "gull_perched.Lane",
+     "mesh": "gull_perched.Lane",
+     "parent": "gull_perched",
+     "triangles": 100,
+     "materials": [
+      "Lane"
+     ],
+     "bbox": [
+      [
+       -0.058,
+       -0.003,
+       -0.0248
+      ],
+      [
+       0.058,
+       0.352,
+       0.278
+      ]
+     ]
+    },
+    {
+     "node": "gull_perched.White",
+     "mesh": "gull_perched.White",
+     "parent": "gull_perched",
+     "triangles": 504,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.076,
+       0.118,
+       -0.29
+      ],
+      [
+       0.076,
+       0.3806,
+       0.2252
+      ]
+     ]
+    },
+    {
+     "node": "gull_wing.Iron",
+     "mesh": "gull_wing.Iron",
+     "parent": "gull_wing",
+     "triangles": 12,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       0.0,
+       0.0,
+       -0.06
+      ],
+      [
+       0.34,
+       0.0564,
+       0.14
+      ]
+     ]
+    },
+    {
+     "node": "gull_wing.White",
+     "mesh": "gull_wing.White",
+     "parent": "gull_wing",
+     "triangles": 18,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       0.0,
+       -0.004,
+       -0.1
+      ],
+      [
+       0.34,
+       0.048,
+       0.14
+      ]
+     ]
+    },
+    {
+     "node": "gull_wing_tip.Iron",
+     "mesh": "gull_wing_tip.Iron",
+     "parent": "gull_wing_tip",
+     "triangles": 16,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       0.0,
+       -0.0232,
+       -0.07
+      ],
+      [
+       0.44,
+       0.014,
+       0.14
+      ]
+     ]
+    },
+    {
+     "node": "gull_wing_tip.White",
+     "mesh": "gull_wing_tip.White",
+     "parent": "gull_wing_tip",
+     "triangles": 24,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       0.0,
+       -0.0272,
+       -0.075
+      ],
+      [
+       0.44,
+       0.0056,
+       0.14
+      ]
+     ]
+    },
+    {
+     "node": "luggage.Brass",
+     "mesh": "luggage.Brass",
+     "parent": "luggage",
+     "triangles": 244,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.51,
+       0.0,
+       0.3999
+      ],
+      [
+       0.51,
+       0.63,
+       0.515
+      ]
+     ]
+    },
+    {
+     "node": "luggage.Iron",
+     "mesh": "luggage.Iron",
+     "parent": "luggage",
+     "triangles": 44,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.1565,
+       0.5903,
+       0.429
+      ],
+      [
+       0.0009,
+       0.6097,
+       0.4955
+      ]
+     ]
+    },
+    {
+     "node": "luggage.Leather",
+     "mesh": "luggage.Leather",
+     "parent": "luggage",
+     "triangles": 216,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.48,
+       0.02,
+       0.02
+      ],
+      [
+       0.48,
+       0.7,
+       0.5
+      ]
+     ]
+    },
+    {
+     "node": "luggage.Tread",
+     "mesh": "luggage.Tread",
+     "parent": "luggage",
+     "triangles": 72,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.485,
+       0.02,
+       0.015
+      ],
+      [
+       0.485,
+       0.506,
+       0.508
+      ]
+     ]
+    },
+    {
+     "node": "luggage.Upholstery",
+     "mesh": "luggage.Upholstery",
+     "parent": "luggage",
+     "triangles": 264,
+     "materials": [
+      "Upholstery"
+     ],
+     "bbox": [
+      [
+       -0.236,
+       0.7,
+       0.084
+      ],
+      [
+       0.076,
+       0.915,
+       0.396
+      ]
+     ]
+    },
+    {
+     "node": "mop_bucket.Iron",
+     "mesh": "mop_bucket.Iron",
+     "parent": "mop_bucket",
+     "triangles": 328,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.245,
+       0.0,
+       0.025
+      ],
+      [
+       0.045,
+       0.2747,
+       0.315
+      ]
+     ]
+    },
+    {
+     "node": "mop_bucket.Linen",
+     "mesh": "mop_bucket.Linen",
+     "parent": "mop_bucket",
+     "triangles": 416,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       0.0461,
+       0.0073,
+       0.0949
+      ],
+      [
+       0.245,
+       0.1775,
+       0.3116
+      ]
+     ]
+    },
+    {
+     "node": "mop_bucket.Tread",
+     "mesh": "mop_bucket.Tread",
+     "parent": "mop_bucket",
+     "triangles": 28,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       0.137,
+       0.0981,
+       0.0071
+      ],
+      [
+       0.183,
+       1.3319,
+       0.2129
+      ]
+     ]
+    },
+    {
+     "node": "rope_fender.Hemp",
+     "mesh": "rope_fender.Hemp",
+     "parent": "rope_fender",
+     "triangles": 2276,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.1501,
+       -1.1909,
+       -0.0266
+      ],
+      [
+       0.1499,
+       0.0115,
+       0.2822
+      ]
+     ]
+    },
+    {
+     "node": "rope_hank.Hemp",
+     "mesh": "rope_hank.Hemp",
+     "parent": "rope_hank",
+     "triangles": 1872,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.1782,
+       -0.7104,
+       0.0016
+      ],
+      [
+       0.1783,
+       0.0301,
+       0.0899
+      ]
+     ]
+    },
+    {
+     "node": "rope_hank.Iron",
+     "mesh": "rope_hank.Iron",
+     "parent": "rope_hank",
+     "triangles": 68,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.03,
+       -0.0285,
+       -0.0017
+      ],
+      [
+       0.03,
+       0.0285,
+       0.1017
+      ]
+     ]
+    },
+    {
+     "node": "search_light.Brass",
+     "mesh": "search_light.Brass",
+     "parent": "search_light",
+     "triangles": 192,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.225,
+       0.475,
+       0.15
+      ],
+      [
+       0.225,
+       0.925,
+       0.185
+      ]
+     ]
+    },
+    {
+     "node": "search_light.Glass",
+     "mesh": "search_light.Glass",
+     "parent": "search_light",
+     "triangles": 24,
+     "materials": [
+      "Glass"
+     ],
+     "bbox": [
+      [
+       -0.2,
+       0.5,
+       0.165
+      ],
+      [
+       0.2,
+       0.9,
+       0.175
+      ]
+     ]
+    },
+    {
+     "node": "search_light.Iron",
+     "mesh": "search_light.Iron",
+     "parent": "search_light",
+     "triangles": 460,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.28,
+       0.0,
+       -0.2
+      ],
+      [
+       0.28,
+       0.915,
+       0.17
+      ]
+     ]
+    },
+    {
+     "node": "search_light.Mirror",
+     "mesh": "search_light.Mirror",
+     "parent": "search_light",
+     "triangles": 120,
+     "materials": [
+      "Mirror"
+     ],
+     "bbox": [
+      [
+       -0.2,
+       0.5,
+       -0.1
+      ],
+      [
+       0.2,
+       0.9,
+       0.14
+      ]
+     ]
+    },
+    {
+     "node": "signal_mast.Brass",
+     "mesh": "signal_mast.Brass",
+     "parent": "signal_mast",
+     "triangles": 228,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.075,
+       3.4,
+       -0.065
+      ],
+      [
+       0.075,
+       4.3,
+       0.215
+      ]
+     ]
+    },
+    {
+     "node": "signal_mast.Canvas",
+     "mesh": "signal_mast.Canvas",
+     "parent": "signal_mast",
+     "triangles": 48,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -1.2033,
+       0.8983,
+       -0.0637
+      ],
+      [
+       1.2034,
+       3.1017,
+       0.0737
+      ]
+     ]
+    },
+    {
+     "node": "signal_mast.Glass",
+     "mesh": "signal_mast.Glass",
+     "parent": "signal_mast",
+     "triangles": 48,
+     "materials": [
+      "Glass"
+     ],
+     "bbox": [
+      [
+       -0.06,
+       3.45,
+       0.08
+      ],
+      [
+       0.06,
+       3.6,
+       0.2
+      ]
+     ]
+    },
+    {
+     "node": "signal_mast.White",
+     "mesh": "signal_mast.White",
+     "parent": "signal_mast",
+     "triangles": 232,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -1.3,
+       0.0,
+       -0.1462
+      ],
+      [
+       1.3,
+       4.2,
+       0.1462
+      ]
+     ]
+    },
+    {
+     "node": "steamer_chair.Upholstery",
+     "mesh": "steamer_chair.Upholstery",
+     "parent": "steamer_chair",
+     "triangles": 64,
+     "materials": [
+      "Upholstery"
+     ],
+     "bbox": [
+      [
+       -0.62,
+       0.06,
+       0.0055
+      ],
+      [
+       0.0,
+       0.3794,
+       0.6038
+      ]
+     ]
+    },
+    {
+     "node": "steamer_chair.Wood",
+     "mesh": "steamer_chair.Wood",
+     "parent": "steamer_chair",
+     "triangles": 1228,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.7436,
+       -0.0135,
+       0.0387
+      ],
+      [
+       0.7535,
+       0.8701,
+       0.5613
+      ]
+     ]
+    },
+    {
+     "node": "trawl_net.Baize",
+     "mesh": "trawl_net.Baize",
+     "parent": "trawl_net",
+     "triangles": 3400,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.7819,
+       -0.012,
+       0.0315
+      ],
+      [
+       0.7719,
+       0.3951,
+       0.5793
+      ]
+     ]
+    },
+    {
+     "node": "trawl_net.Celadon",
+     "mesh": "trawl_net.Celadon",
+     "parent": "trawl_net",
+     "triangles": 1280,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.495,
+       0.125,
+       0.225
+      ],
+      [
+       0.555,
+       0.435,
+       0.525
+      ]
+     ]
+    },
+    {
+     "node": "trawl_net.Hemp",
+     "mesh": "trawl_net.Hemp",
+     "parent": "trawl_net",
+     "triangles": 152,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.6077,
+       0.1264,
+       0.3962
+      ],
+      [
+       0.6077,
+       0.2527,
+       0.5552
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Brass": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
+    "Bright": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Ice": [
+     "HDRP triplanar object-space mapping (3 m to a tile): mapped on the mesh's metre UVs instead"
+    ],
+    "Leather": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.40)"
+    ],
+    "Glass": [
+     "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
+    ],
+    "Mirror": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)",
+     "no screen-space reflection on it (Silvered): mirrors the room's probe"
+    ],
+    "Canvas": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.30)"
+    ],
+    "Celadon": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.10)"
+    ]
+   }
+  },
   "doors": {
    "file": "models/doors.glb",
    "bytes": 1053256,

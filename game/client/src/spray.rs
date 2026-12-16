@@ -13,7 +13,7 @@ pub struct Spray {
     cards: Vec<Sprite>,
 }
 
-const LOOKS: [SpriteLook; 16] = [
+const LOOKS: [SpriteLook; 17] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -21,6 +21,7 @@ const LOOKS: [SpriteLook; 16] = [
     SpriteLook::Churn,
     SpriteLook::Steam,
     SpriteLook::Soot,
+    SpriteLook::Smoke,
     SpriteLook::Dust,
     SpriteLook::Splinter,
     SpriteLook::Grit,
@@ -44,6 +45,11 @@ impl Spray {
             }
             let baked = match look {
                 SpriteLook::Scuff => Some(scuffs(r)?),
+                SpriteLook::Smoke => {
+                    let size = drawing::plumes::PICTURE_SIZE as u32;
+                    let billows = drawing::plumes::picture().concat();
+                    Some(r.add_texture_rgba8(size, size, &billows, true))
+                }
                 SpriteLook::PrintLeft | SpriteLook::PrintRight => {
                     let sole = drawing::wet_bodies::sole(SOLE_SIZE, look == SpriteLook::PrintLeft);
                     let size = SOLE_SIZE as u32;

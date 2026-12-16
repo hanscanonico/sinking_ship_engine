@@ -5,7 +5,7 @@ use drawing::ShipPaint;
 use glam::{Vec3, Vec4};
 use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
-use shoal_render::{MaterialDesc, MaterialHandle, Plating, Renderer, TextureHandle};
+use shoal_render::{MaterialDesc, MaterialHandle, Planking, Plating, Renderer, TextureHandle};
 use std::path::PathBuf;
 
 /// A paint's look, as its `.mat` has it.
@@ -148,6 +148,17 @@ pub fn plating(paint: ShipPaint) -> Option<Plating> {
     })
 }
 
+/// Its picture's fifteen planks to a tile (`look`), weathered as an open deck is.
+pub fn planking(paint: ShipPaint) -> Option<Planking> {
+    (paint == ShipPaint::Deck).then(|| Planking {
+        wide: look(paint).metres / 15.0,
+        long: 5.6,
+        varied: 0.7,
+        weather: 0.6,
+        silver: Vec3::from([0.6, 0.57, 0.52].map(linear)),
+    })
+}
+
 /// Unity's `Mathf.GammaToLinearSpace`.
 pub fn linear(srgb: f32) -> f32 {
     if srgb <= 0.04045 {
@@ -171,6 +182,7 @@ pub fn desc(paint: ShipPaint) -> MaterialDesc {
         uv_scale: [tile, -tile],
         uv_offset: [0.0, 0.0],
         plating: plating(paint),
+        planking: planking(paint),
         ..MaterialDesc::default()
     }
 }

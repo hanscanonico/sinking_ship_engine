@@ -135,7 +135,7 @@ pub fn under_sail(layout: &ShipLayout) -> bool {
     for blocker in &layout.blockers {
         if blocker.shape == BlockerShape::Cylinder
             && blocker.name.is_empty()
-            && !is_vent(blocker)
+            && !is_vent(layout, blocker)
             && is_funnel(layout, blocker)
         {
             return false;
@@ -182,9 +182,10 @@ pub fn half_breadth(layout: &ShipLayout, shell: Option<&HullShape>, x: f64, heig
     widest
 }
 
-/// Unity's `VentFittings.IsVent`.
-pub(crate) fn is_vent(blocker: &ShipBlocker) -> bool {
-    blocker.shape == BlockerShape::Cylinder
+/// Unity's `VentFittings.IsVent`, but never her funnel: a tug's is as slim and low as a vent.
+pub(crate) fn is_vent(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
+    !is_funnel(layout, blocker)
+        && blocker.shape == BlockerShape::Cylinder
         && blocker.radius < FUNNEL_RADIUS
         && blocker.top - blocker.bottom <= MAST_FROM
         && blocker.name.is_empty()

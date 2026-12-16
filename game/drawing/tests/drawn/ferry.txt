@@ -12,6 +12,7 @@ deck lights 12 51bb67409a726aaf
 furniture Bench 8 Table 4 8b71a3239dc5c459
 fittings CabinFittings placements 66 quads 0 signs 0 panes 0 c3b73721837955cf
 fittings DeckFittings placements 20 quads 0 signs 0 panes 0 c36e78d1ebe1bfbe
+fittings DeckLife placements 59 quads 0 signs 0 panes 0 243d3ad90f3b3aa9
 fittings DoorFittings placements 723 quads 0 signs 0 panes 0 72bf7c1e077b0a48
 fittings FurnitureFittings placements 60 quads 0 signs 0 panes 0 9a90ad8b7075ed11
 fittings HoldDressing placements 98 quads 0 signs 0 panes 0 1d7e5e897df78d7d

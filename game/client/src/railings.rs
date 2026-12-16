@@ -91,6 +91,10 @@ impl Railings {
         railings
     }
 
+    pub fn stands(&self, span: usize) -> bool {
+        self.drawn.get(span) == Some(&Span::Standing)
+    }
+
     pub fn count(&self) -> usize {
         self.drawn.len()
     }

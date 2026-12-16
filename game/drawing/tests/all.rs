@@ -23,6 +23,8 @@ mod cue_planner;
 mod daylight;
 #[path = "deck_debris.rs"]
 mod deck_debris;
+#[path = "deck_life.rs"]
+mod deck_life;
 #[path = "deck_lights.rs"]
 mod deck_lights;
 #[path = "deckhead_trim.rs"]
