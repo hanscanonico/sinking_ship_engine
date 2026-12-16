@@ -4,8 +4,8 @@ use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;
 use shell::GameSettings;
 use shoal_render::{
-    Antialias, Exposure, Highlights, IndirectQuality, IndirectSettings, Lighting, LocalExposure,
-    LocalSide,
+    Antialias, Exposure, Grade, Highlights, IndirectQuality, IndirectSettings, Lighting,
+    LocalExposure, LocalSide,
 };
 
 use crate::match_loop::PITCH_LIMIT;
@@ -59,6 +59,11 @@ impl Look {
             (pitch + self.up(dy) as f32).clamp(-FLY_PITCH_LIMIT, FLY_PITCH_LIMIT),
         )
     }
+}
+
+/// The lens top to bottom, radians, of one `across` degrees wide (the setting's, as Unity's).
+pub fn fov_y(across: f32, aspect: f32) -> f32 {
+    2.0 * ((across * 0.5).to_radians().tan() / aspect.max(0.1)).atan()
 }
 
 /// Vsync and the frame cap.
@@ -126,30 +131,40 @@ const UNSWITCHED: [graphics_quality::Part; 1] =
 pub const SUN_LOWEST: f32 = -30.0;
 pub const SUN_HIGHEST: f32 = 89.0;
 
-/// Shoal's default, but at night its own range and hold on highlights (ADR 0042, 0095).
+/// Shoal's default over the time of day's own range; at night a hold on highlights (ADR 0095).
 pub fn exposure(time: TimeOfDay) -> Exposure {
-    match (time, Exposure::default()) {
-        (
-            TimeOfDay::Night,
-            Exposure::Auto {
-                compensation,
-                speed_up,
-                speed_down,
-                ..
-            },
-        ) => Exposure::Auto {
-            min_ev: dusk::NIGHT_EXPOSURE.0,
-            max_ev: dusk::NIGHT_EXPOSURE.1,
+    let (least, most) = match time {
+        TimeOfDay::Night => dusk::NIGHT_EXPOSURE,
+        TimeOfDay::Afternoon | TimeOfDay::Dusk => dusk::DAY_EXPOSURE,
+    };
+    match Exposure::default() {
+        Exposure::Auto {
             compensation,
             speed_up,
             speed_down,
-            highlights: Some(Highlights {
+            ..
+        } => Exposure::Auto {
+            min_ev: least,
+            max_ev: most,
+            compensation,
+            speed_up,
+            speed_down,
+            highlights: (time == TimeOfDay::Night).then_some(Highlights {
                 share: dusk::NIGHT_HIGHLIGHTS.0,
                 stops: dusk::NIGHT_HIGHLIGHTS.1,
                 most: dusk::NIGHT_HIGHLIGHTS.2,
             }),
         },
-        (_, default) => default,
+        fixed @ Exposure::Fixed { .. } => fixed,
+    }
+}
+
+pub fn grade(film: dusk::Film) -> Grade {
+    Grade {
+        slope: film.slope.into(),
+        power: glam::Vec3::splat(film.power),
+        saturation: film.saturation,
+        ..Grade::NEUTRAL
     }
 }
 
@@ -210,6 +225,23 @@ impl Sun {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lens_is_as_wide_as_the_setting_says_whatever_the_window() {
+        for (across, aspect) in [
+            (90.0f32, 16.0f32 / 9.0),
+            (75.0, 16.0 / 10.0),
+            (110.0, 21.0 / 9.0),
+        ] {
+            let tall = fov_y(across, aspect);
+            let seen = 2.0 * ((tall * 0.5).tan() * aspect).atan();
+            assert!(
+                (seen.to_degrees() - across).abs() < 1e-3,
+                "{across}: {seen}"
+            );
+        }
+        assert!((fov_y(90.0, 16.0 / 9.0).to_degrees() - 58.72).abs() < 0.01);
+    }
 
     #[test]
     fn the_mouse_turns_the_look_as_the_settings_say() {
@@ -434,8 +466,13 @@ mod tests {
             }
             fixed => panic!("{fixed:?}"),
         }
-        assert_eq!(exposure(TimeOfDay::Afternoon), Exposure::default());
-        assert_eq!(exposure(TimeOfDay::Dusk), Exposure::default());
+        let day = exposure(TimeOfDay::Afternoon);
+        assert_eq!(day, exposure(TimeOfDay::Dusk));
+        assert!(
+            matches!(day, Exposure::Auto { min_ev, max_ev, highlights: None, .. }
+                if (min_ev, max_ev) == dusk::DAY_EXPOSURE),
+            "{day:?}"
+        );
     }
 
     #[test]

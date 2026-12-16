@@ -54,7 +54,7 @@ const HULL_BLOTCHES: f32 = 0.2;
 /// SceneAuthoring.CeilingGloss: the most smoothness her deckheads' paint takes.
 const CEILING_GLOSS: f32 = 0.35;
 
-/// Unity's `Assets/Art/Materials/<Paint>.mat`.
+/// Unity's `Materials/<Paint>.mat`, but for what the test's `OWN_TONES` names (ADR 0158).
 pub fn look(paint: ShipPaint) -> PaintLook {
     match paint {
         ShipPaint::Deck => surface("deck_planks", 1.4, WHITE, 1.0, 0.9),
@@ -75,8 +75,8 @@ pub fn look(paint: ShipPaint) -> PaintLook {
         ShipPaint::HoldWall => surface("worn_steel", 2.0, [0.8, 0.8, 0.8], 1.0, 0.7),
         ShipPaint::HoldFloor => surface("hold_planks", 1.8, WHITE, 1.0, 0.7),
         ShipPaint::EngineFloor => surface("chequer_plate", 0.5, [0.75, 0.75, 0.75], 1.0, 0.6),
-        ShipPaint::Panelling => surface("panelling", 2.1, [0.46, 0.27, 0.17], 1.0, 0.2),
-        ShipPaint::OakPanelling => surface("panelling", 2.1, [0.66, 0.47, 0.28], 1.0, 0.2),
+        ShipPaint::Panelling => surface("panelling", 2.1, [0.4, 0.27, 0.19], 1.0, 0.45),
+        ShipPaint::OakPanelling => surface("panelling", 2.1, [0.6, 0.47, 0.32], 1.0, 0.45),
         ShipPaint::Pine => surface("matchboard", 1.8, [0.86, 0.7, 0.47], 1.0, 0.3),
         ShipPaint::WallTile => surface("wall_tile", 1.27, WHITE, 1.0, 0.1),
         ShipPaint::FloorTile => surface("floor_tile", 2.0, WHITE, 1.0, 0.3),
@@ -577,6 +577,8 @@ mod tests {
         number(after(mat, &format!("- {name}: ")))
     }
 
+    const OWN_TONES: [ShipPaint; 2] = [ShipPaint::Panelling, ShipPaint::OakPanelling];
+
     #[test]
     fn every_look_matches_its_mat_file() {
         let Some(art) = unity_materials() else {
@@ -631,7 +633,9 @@ mod tests {
                 number(after(colour, "g: ")),
                 number(after(colour, "b: ")),
             ];
-            assert_eq!(tint, look.tint, "{paint:?}");
+            if !OWN_TONES.contains(&paint) {
+                assert_eq!(tint, look.tint, "{paint:?}");
+            }
             assert_eq!(float(&mat, "_NormalScale"), look.normal, "{paint:?}");
             assert_eq!(
                 [
@@ -660,7 +664,9 @@ mod tests {
             } else {
                 0.0
             };
-            assert_eq!(detail, look.blotches, "{paint:?}");
+            if !OWN_TONES.contains(&paint) {
+                assert_eq!(detail, look.blotches, "{paint:?}");
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 // Atmosphere after Hillaire 2020 (ADR 0035): km, planet frame; light over `air.sun.w` for f16.
 
 #import common
+#import clouds
 
 @group(0) @binding(29) var air_multi: texture_2d<f32>;
 @group(1) @binding(0) var air_out: texture_storage_2d<rgba16float, write>;

@@ -17,7 +17,7 @@ use std::sync::Arc;
 /// A filament lamp of some seventy candlepower in an opal globe.
 pub const LUMENS: f32 = 900.0;
 pub const EMERGENCY_LUMENS: f32 = 80.0;
-pub const KELVIN: f32 = 2900.0;
+pub const KELVIN: f32 = 3400.0;
 
 pub const RANGE: f32 = 6.0;
 

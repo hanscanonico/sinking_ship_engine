@@ -27,7 +27,7 @@ fn each_page_shows_its_settings_and_the_language_under_them() {
     ));
     let controls = shown(&SettingsMenu::open(1), &en, &settings);
     assert!(matches!(&controls[0], Control::Slider { said, .. } if said == "0.12°"));
-    assert!(matches!(&controls[2], Control::Slider { said, .. } if said == "90°"));
+    assert!(matches!(&controls[2], Control::Slider { said, .. } if said == "100°"));
     let keys = shown(&SettingsMenu::open(2), &en, &settings);
     assert_eq!(keys.len(), shell::keys::ACTIONS.len() + 1);
     assert!(
@@ -84,7 +84,7 @@ fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
         menu.input(&mut settings, SettingsInput::Defaults),
         Some(SettingsAction::Apply { window: true })
     );
-    assert_eq!(settings.fov_deg, 90.0);
+    assert_eq!(settings.fov_deg, 100.0);
     assert_eq!(
         settings.language, "fr",
         "a reset does not unsay the language"

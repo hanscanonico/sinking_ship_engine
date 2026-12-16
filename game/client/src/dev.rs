@@ -53,6 +53,8 @@ pub struct Dev {
     pub track_look: Option<glam::Vec3>,
     /// The HUD, the feed and the menus not drawn (`hud off`).
     pub hud_off: bool,
+    /// A script's `fov`, over the settings' (radians, top to bottom).
+    pub lens: Option<f32>,
     /// `--view`, `view NAME` and F3's (ADR 0136).
     #[cfg(feature = "dev")]
     pub view: shoal_render::DebugView,
@@ -199,6 +201,7 @@ impl Play {
             self.dev.view = view;
         }
         if let Some(deg) = asked.fov {
+            self.dev.lens = Some((deg as f32).to_radians());
             self.camera.fov_y = (deg as f32).to_radians();
         }
         let aim = |camera: &Camera, eye: Vec3, at: Vec3| Camera {

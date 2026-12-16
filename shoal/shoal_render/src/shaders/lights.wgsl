@@ -97,6 +97,14 @@ fn point_shadow_turned(slot: u32, to_frag_world: vec3<f32>, turn: f32) -> f32 {
 var<private> lamp_contact: f32 = 1.0;
 var<private> lamp_contact_at: vec4<f32> = vec4<f32>(0.0);
 
+// A source so wide (m) is seen past a face's edge: Lambert's cosine wrapped by its half angle.
+const WIDE_SOURCE: f32 = 1.0;
+
+fn wide_cosine(nl: f32, src: f32, d2: f32) -> f32 {
+    let half_angle = src / sqrt(d2 + src * src);
+    return pow(max(nl + half_angle, 0.0) / (1.0 + half_angle), 1.0 + half_angle);
+}
+
 fn local_light_radiance(
     frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
     v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32, layers: u32,
@@ -121,14 +129,19 @@ fn local_light_radiance(
         if (d2 >= r * r) { continue; }
         let l = to_light * inverseSqrt(max(d2, 1e-8));
         let nl = dot(n, l);
-        if (nl <= shade_reach()) { continue; }
-        // Windowed inverse square (Karis), no nearer than the bulb's own radius.
         let src = li.params.y;
+        let wide = src >= WIDE_SOURCE && li.params.z < 0.0;
+        if (nl <= shade_reach() && !wide) { continue; }
+        // Windowed inverse square (Karis), no nearer than the bulb's own radius.
         let w = clamp(1.0 - (d2 * d2) / (r * r * r * r), 0.0, 1.0);
         var atten = w * w / max(d2, src * src);
         if (li.color.w > 0.5) {
             let cd = dot(-l, li.dir.xyz);
             atten *= smoothstep(li.dir.w, li.params.x, cd);
+        }
+        if (wide) {
+            col += diffuse_col / PI * max(wide_cosine(nl, src, d2) - max(nl, 0.0), 0.0) * li.color.rgb * atten;
+            if (nl <= shade_reach()) { continue; }
         }
         // A face turned from the lamp gets none of it, whatever its normal map says.
         atten *= shade_terminator(dot(geo_n, l));

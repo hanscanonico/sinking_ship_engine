@@ -10,6 +10,7 @@ use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
 use crate::{applied, audio, flow, menu_view, overlay, sinking, spray};
 use glam::Vec3;
+use shell::GameSettings;
 use shoal_app::{Ctx, Game, Input, KeyCode};
 use shoal_jobs::JobPool;
 use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, Renderer};
@@ -92,16 +93,32 @@ impl Play {
             .map_or_else(applied::Look::default, |f| applied::Look::of(f.settings()))
     }
 
+    fn view_kick(&self) -> f32 {
+        self.flow.as_ref().map_or(1.0, |f| f.settings().view_kick)
+    }
+
     pub fn follow(&mut self, dt: f64) {
-        if let Some(camera) = self.view.follow(dt) {
+        if let Some(camera) = self.view.follow(dt, self.view_kick()) {
             self.camera = camera;
         }
     }
 
-    /// Pitch and yaw only: Shoal's camera has no roll.
+    /// The lens the settings ask, unless a script put another on; `aspect` the window's.
+    pub fn fit_lens(&mut self, aspect: f32) {
+        let across = self
+            .flow
+            .as_ref()
+            .map_or_else(|| GameSettings::default().fov_deg, |f| f.settings().fov_deg);
+        self.camera.fov_y = self
+            .dev
+            .lens
+            .unwrap_or_else(|| applied::fov_y(across + self.view.widened(), aspect));
+    }
+
     fn kick(&mut self, dt: f32) {
-        let strength = self.flow.as_ref().map_or(1.0, |f| f.settings().view_kick);
+        let strength = self.view_kick();
         let offset = self.view.kick(strength, dt);
+        self.camera.roll = offset.z;
         if offset == Vec3::ZERO {
             return;
         }
@@ -196,9 +213,10 @@ impl Play {
         }
     }
 
-    /// The night's exposure (ADR 0042).
+    /// The time of day's exposure (ADR 0042) and film.
     pub fn expose(&self, r: &mut Renderer) {
         r.exposure = applied::exposure(self.sky.time);
+        r.grade = applied::grade(drawing::dusk::film(self.sky.time));
     }
 
     pub fn dress(&mut self, r: &mut Renderer, config: Arc<MatchConfig>) {
@@ -472,7 +490,6 @@ impl Play {
                     let Some(settings) = self.flow.as_ref().map(|f| f.settings().clone()) else {
                         continue;
                     };
-                    self.camera.fov_y = settings.fov_deg.to_radians();
                     // An online match keeps its room's time of day whatever is applied.
                     let own = self.time_argued.unwrap_or(settings.time_of_day());
                     self.sky.time = self.room_time.unwrap_or(own);
@@ -619,17 +636,19 @@ impl Game for Play {
         self.steer(ctx, input, dt, was_free, placed);
 
         let clock = std::time::Instant::now();
+        let (w, h) = ctx.renderer.size();
+        let aspect = w as f32 / h.max(1) as f32;
         self.follow(dt);
+        self.fit_lens(aspect);
         self.kick(dt as f32);
         if self.view.game.is_none() {
             // No match shown: the menu's camera drifting about the ship it offers.
-            let (w, h) = ctx.renderer.size();
             self.camera = menu_view::camera(
                 &self.config.ship,
                 self.ship_matrix(),
                 ctx.time as f32,
                 self.camera.fov_y,
-                w as f32 / h.max(1) as f32,
+                aspect,
             );
         }
         let now = self.view.game.as_ref().map(|game| &game.now);

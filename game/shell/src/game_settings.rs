@@ -84,7 +84,7 @@ impl Default for GameSettings {
             effects: 1.0,
             mouse_deg_per_pixel: 0.12,
             invert_y: false,
-            fov_deg: 90.0,
+            fov_deg: 100.0,
             view_kick: 1.0,
             window: Window::Borderless,
             vsync: true,

@@ -8,7 +8,7 @@ use sim::sinking::ship_power::Power;
 use sim::transform3d::Transform3D;
 use sim::vec3::Vec3;
 
-/// A filament's colour, as Shoal's `kelvin(2900)` gives it near enough: warm.
+/// Warmer than her lamps' `kelvin(KELVIN)`: a filament's at 2900 K.
 const FILAMENT: GVec3 = GVec3::new(1.0, 0.42, 0.13);
 
 #[test]

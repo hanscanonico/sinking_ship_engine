@@ -57,7 +57,7 @@ fn none_saved_is_the_godot_games_defaults() {
     assert_eq!(settings.music, 0.6);
     assert_eq!(settings.effects, 1.0);
     assert_eq!(settings.mouse_deg_per_pixel, 0.12);
-    assert_eq!(settings.fov_deg, 90.0);
+    assert_eq!(settings.fov_deg, 100.0);
     assert!(!settings.invert_y);
     assert!(settings.vsync);
     assert_eq!(
@@ -72,7 +72,7 @@ fn saved_settings_read_back() {
     let mut settings = GameSettings {
         music: 0.25,
         invert_y: true,
-        fov_deg: 100.0,
+        fov_deg: 95.0,
         window: Window::Windowed,
         ..GameSettings::default()
     };
@@ -80,7 +80,7 @@ fn saved_settings_read_back() {
     let read = GameSettings::read(file.path());
     assert_eq!(read.music, 0.25);
     assert!(read.invert_y);
-    assert_eq!(read.fov_deg, 100.0);
+    assert_eq!(read.fov_deg, 95.0);
     assert_eq!(read.window, Window::Windowed);
 }
 

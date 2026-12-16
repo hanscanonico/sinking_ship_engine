@@ -11,6 +11,9 @@ const SSR_SEGMENT: f32 = 1.0;
 // Below this roughness the filter keeps a pixel unless its neighbours' weights differ (SSR_EDGE).
 const SSR_SHARP: f32 = 0.1;
 const SSR_EDGE: vec2<f32> = vec2<f32>(0.25, 0.75);
+// A rough face mirrors no brighter than this: a lamp's gloss on it is in its direct light.
+const SSR_BRIGHTEST: f32 = 3.0;
+const SSR_ROUGH: vec2<f32> = vec2<f32>(0.1, 0.25);
 
 @fragment
 fn fs_ssr(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
@@ -56,7 +59,10 @@ fn fs_ssr(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let seen = ss_history(met.xyz, mip);
     let fade = 1.0 - smoothstep(ss.ssr.w, ss.ssr.z, rough);
     let w = met.w * seen.a * fade;
-    return vec4<f32>(seen.rgb * w, w);
+    let bright = max(seen.r, max(seen.g, seen.b));
+    let held = min(1.0, SSR_BRIGHTEST / max(bright, 1e-6));
+    let kept = mix(1.0, held, smoothstep(SSR_ROUGH.x, SSR_ROUGH.y, rough));
+    return vec4<f32>(seen.rgb * (w * kept), w);
 }
 
 // 3x3 by depth and normal: rough faces blurred, smooth ones sharp but on their rays' ragged edge.
