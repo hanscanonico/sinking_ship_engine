@@ -294,6 +294,11 @@ impl SinkingView {
         &self.show.scene.frame.foam
     }
 
+    /// Metres of water drawn over a point of a piece's ship space; `None` away from the eye's decks.
+    pub fn water_over(&self, piece: i32, at: Vec3) -> Option<f32> {
+        self.show.scene.water.over(piece, at)
+    }
+
     pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
         self.show.scene.lay_wakes(wakes);
     }

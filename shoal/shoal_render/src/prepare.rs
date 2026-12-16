@@ -371,6 +371,8 @@ impl Renderer {
         *stale_items += stale as u32;
         for it in sk.iter().filter(|it| materials.live(it.material.key())) {
             let mut normal = [[0.0f32; 4]; 4];
+            normal[0][0] = it.wet.amount.clamp(0.0, 1.0);
+            normal[0][1] = it.wet.below.min(1e30);
             normal[3][0] = it.palette_offset as f32;
             normal[3][1] = it.layers as f32;
             skin_instances.push(InstanceU {

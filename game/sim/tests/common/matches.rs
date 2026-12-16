@@ -18,10 +18,11 @@ pub fn rules() -> BrawlRules {
     BrawlRules::load_default(&root()).expect("brawl rules")
 }
 
-/// For the reference's goldens: no scrambling, no holds caught (ADR 0106), no fine steps (0110).
+/// For the reference's goldens: none of what is ours since (ADR 0106, 0110, 0160).
 pub fn reference_rules() -> BrawlRules {
     let mut rules = rules();
     rules.scramble_and_hang = false;
+    rules.soak_dries = 0.0;
     rules.fast_radii = f64::INFINITY;
     rules
 }

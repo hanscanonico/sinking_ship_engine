@@ -31,6 +31,30 @@ impl SwimMeters {
         head < BodyWater::height(surfaces, rules, pose, player.pos)
     }
 
+    /// Wet at once to where the water stands on it; dries from there once out.
+    pub fn soak(
+        player: &mut PlayerState,
+        height: f64,
+        surfaces: &Surfaces,
+        rules: &Arc<BrawlRules>,
+        pose: &Arc<ShipPose>,
+    ) {
+        if rules.soak_dries <= 0.0 {
+            return;
+        }
+
+        let under = if player.body == PlayerBody::Swimming {
+            1.0
+        } else if surfaces.wet(player.pos, pose) {
+            let depth = pose.water_height(player.pos) - player.pos.y;
+            SimMath::clamp(depth / height, 0.0, 1.0)
+        } else {
+            0.0
+        };
+        let dried = player.soak - (Ticks::SECONDS_PER_TICK / rules.soak_dries);
+        player.soak = SimMath::max(dried, under);
+    }
+
     pub fn breathe(
         player: &mut PlayerState,
         height: f64,

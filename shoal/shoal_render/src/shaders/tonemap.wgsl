@@ -15,6 +15,8 @@ struct Post {
     // ADR 0096: (share of the stops past the spare moved back, spare, most, w = on).
     local_lift: vec4<f32>,
     local_lower: vec4<f32>,
+    // x water on the lens 0 to 1, y seconds, z width over height (ADR 0161).
+    lens: vec4<f32>,
 };
 @group(0) @binding(3) var<uniform> post: Post;
 @group(0) @binding(4) var grade_lut: texture_3d<f32>;
@@ -109,13 +111,61 @@ fn agx_eotf(c: vec3<f32>) -> vec3<f32> {
     return pow(max(m * c, vec3<f32>(0.0)), vec3<f32>(2.2));
 }
 
+fn lens_rnd(p: vec2<f32>) -> vec3<f32> {
+    let u = vec2<u32>(vec2<i32>(p) + 4096);
+    return vec3<f32>(hash3(vec3<u32>(u, 1u)), hash3(vec3<u32>(u, 2u)), hash3(vec3<u32>(u, 3u)));
+}
+
+// Beads in cells `across` to the picture's height: how far each bends what is behind it.
+fn lens_beads(p: vec2<f32>, across: f32, wet: f32, seed: f32) -> vec2<f32> {
+    let q = p * across;
+    let cell = floor(q);
+    let r = lens_rnd(cell + seed);
+    let size = mix(0.1, 0.3, r.x * r.y * 1.6) * smoothstep(r.z, r.z + 0.35, wet);
+    if (size <= 0.01) { return vec2<f32>(0.0); }
+    let off = (q - cell - 0.5 - (r.xy - 0.5) * 0.55) * vec2<f32>(1.0, 0.85 + 0.25 * r.y);
+    let share = length(off) / size;
+    if (share >= 1.0) { return vec2<f32>(0.0); }
+    return -off / across * share * 1.7 * smoothstep(1.0, 0.45, share);
+}
+
+// Drops that let go and run down, their track beaded behind them.
+fn lens_runs(p: vec2<f32>, t: f32, wet: f32) -> vec2<f32> {
+    let lane = floor(p.x * 9.0);
+    let r = lens_rnd(vec2<f32>(lane, 77.0));
+    let shown = smoothstep(r.z * 0.8, r.z * 0.8 + 0.2, wet - 0.1);
+    if (shown <= 0.0) { return vec2<f32>(0.0); }
+    let along = fract(t * mix(0.12, 0.35, r.x) + r.y);
+    let head = along * along * 1.3 - 0.1;
+    let sway = sin(p.y * 14.0 + r.y * 40.0) * 0.12 + (r.x - 0.5) * 0.4;
+    let x = p.x * 9.0 - lane - 0.5 - sway;
+    let drop = vec2<f32>(x / 0.17, (p.y - head) / 0.028);
+    let d = length(drop);
+    if (d < 1.0) { return vec2<f32>(-x / 9.0, -(p.y - head)) * d * 2.0 * shown; }
+    let trail = step(p.y, head) * smoothstep(head - 0.5, head, p.y) * (1.0 - smoothstep(0.03, 0.08, abs(x)));
+    return vec2<f32>(-x / 9.0 * 1.5 * trail * shown, 0.0);
+}
+
+fn lens(uv: vec2<f32>) -> vec2<f32> {
+    let wet = post.lens.x;
+    if (wet <= 0.0) { return uv; }
+    let t = post.lens.y;
+    let p = vec2<f32>(uv.x * post.lens.z, uv.y);
+    // The sheet of water running off as the eye comes up, then beads and runs.
+    let sheet = smoothstep(0.82, 1.0, wet);
+    let veil = vec2<f32>(sin(p.x * 23.0 + p.y * 5.0) * 0.6, sin(p.y * 9.0 - t * 9.0 + p.x * 13.0)) * 0.012 * sheet;
+    let bent = veil + lens_beads(p, 9.0, wet * 0.75, 0.0) + lens_beads(p + 0.37, 22.0, wet, 31.0) + lens_runs(p, t, wet);
+    return clamp(uv + vec2<f32>(bent.x / post.lens.z, bent.y), vec2<f32>(0.001), vec2<f32>(0.999));
+}
+
 @fragment
 fn fs(i: FullOut) -> @location(0) vec4<f32> {
-    var c = textureSampleLevel(hdr, samp, i.uv, 0.0).rgb;
-    var glare = textureSampleLevel(bloom, samp, i.uv, 0.0).rgb;
+    let at = lens(i.uv);
+    var c = textureSampleLevel(hdr, samp, at, 0.0).rgb;
+    var glare = textureSampleLevel(bloom, samp, at, 0.0).rgb;
     if (post.local_lift.w > 0.5) {
         // A region lowered takes its glare down with it; one lifted does not.
-        let gain = exp2(local_stops(i.uv, c));
+        let gain = exp2(local_stops(at, c));
         c *= gain;
         glare *= min(gain, 1.0);
     }

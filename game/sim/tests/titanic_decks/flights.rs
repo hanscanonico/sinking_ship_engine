@@ -45,6 +45,10 @@ fn sim() -> MatchSim {
     sinking.keyframes = sims::calm().keyframes;
     let mut config = sims::config(1, Some(sinking), 1, Some(layout().clone()));
     config.countdown_ticks = 0;
+    // One body tries every flight in turn, some in the water: none is to wear it out (ADR 0160).
+    let mut rules = (*config.rules).clone();
+    rules.soak_dries = 0.0;
+    config.rules = std::sync::Arc::new(rules);
     MatchSim::create(&std::sync::Arc::new(config))
 }
 

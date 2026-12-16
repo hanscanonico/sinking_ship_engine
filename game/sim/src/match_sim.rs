@@ -93,7 +93,7 @@ pub struct MatchSim {
 }
 
 impl MatchSim {
-    pub const SNAPSHOT_VERSION: i32 = 15;
+    pub const SNAPSHOT_VERSION: i32 = 16;
 
     pub fn new(match_config: Arc<MatchConfig>) -> Self {
         let config = match_config;
@@ -1386,6 +1386,13 @@ impl MatchSim {
             }
 
             let height = movement.borrow().height_of(&self.state.seats[s]);
+            SwimMeters::soak(
+                &mut self.state.seats[s],
+                height,
+                &here.borrow(),
+                &self.rules,
+                pose_now,
+            );
             SwimMeters::breathe(
                 &mut self.state.seats[s],
                 height,
@@ -1398,7 +1405,10 @@ impl MatchSim {
                 if !in_the_sea && !self.swept(seat, pose_now) {
                     let player = &mut self.state.seats[s];
                     player.cold = SimMath::min(
-                        player.cold + (self.rules.cold_regen * dt),
+                        player.cold
+                            + (self.rules.cold_regen
+                                * (1.0 - self.rules.soak_chill * player.soak)
+                                * dt),
                         self.rules.cold_meter,
                     );
                     continue;

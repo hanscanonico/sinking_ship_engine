@@ -834,9 +834,9 @@ fn swimmer_climbs_onto_a_dry_face_in_a_pocket() {
     sims::step_ticks(&mut sim, Ticks::RATE);
     within(
         seat(&sim, 0).cold,
-        cold + rules.cold_regen,
-        0.0001,
-        "refilling as on any deck",
+        cold + rules.cold_regen * (1.0 - rules.soak_chill),
+        0.01,
+        "refilling as on any deck, soaked through (ADR 0160)",
     );
 }
 

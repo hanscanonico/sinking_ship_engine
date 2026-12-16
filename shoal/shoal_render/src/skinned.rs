@@ -3,7 +3,7 @@
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
-use crate::{MaterialHandle, SkinnedVertex, VertexLayout};
+use crate::{MaterialHandle, SkinnedVertex, VertexLayout, Wet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SkinnedMeshHandle(pub u32);
@@ -17,6 +17,8 @@ pub struct SkinnedItem {
     pub palette_offset: u32,
     /// `LAYER_*` bits, as `DrawItem::layers`.
     pub layers: u32,
+    /// Its `below` a height in the world; never `sea`.
+    pub wet: Wet,
 }
 
 pub(crate) struct SkinGpu {
@@ -328,6 +330,7 @@ mod tests {
             transform: Mat4::IDENTITY,
             palette_offset: offset,
             layers: 1,
+            wet: Wet::DRY,
         }
     }
 

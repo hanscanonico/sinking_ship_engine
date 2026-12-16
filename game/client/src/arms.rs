@@ -6,7 +6,7 @@ use drawing::arms_job;
 use drawing::first_person_arms::{self, ArmsFrame, ArmsView, FirstPersonArms};
 use glam::{Mat3, Mat4, Quat, Vec3};
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
-use shoal_render::{Camera, MaterialHandle, Renderer, SkinnedItem};
+use shoal_render::{Camera, MaterialHandle, Renderer, SkinnedItem, Wet};
 use sim::brawl_rules::BrawlRules;
 use sim::snapshot_field::Snapshot;
 use std::collections::HashMap;
@@ -19,6 +19,9 @@ const SPREAD: f32 = 10.0;
 
 /// Out from the palm in a fist, in the index finger's length: the two's thickness.
 const THUMB_OVER: f32 = 0.2;
+
+/// The share of the body under water from which the hands before it are wet.
+const ARMS_WET: f32 = 0.45;
 
 pub struct Own<'a> {
     pub seat: usize,
@@ -33,6 +36,7 @@ pub struct Own<'a> {
     pub camera: &'a Camera,
     /// A material for each part of its figure.
     pub dress: &'a [MaterialHandle],
+    pub damp: drawing::wet_bodies::Damp,
 }
 
 /// Right, up and forward.
@@ -433,6 +437,11 @@ impl Arms {
                 transform,
                 palette_offset,
                 layers: people::layers(frame.inside),
+                wet: if own.damp.reach > ARMS_WET {
+                    Wet::all(own.damp.amount)
+                } else {
+                    Wet::DRY
+                },
             });
         }
     }

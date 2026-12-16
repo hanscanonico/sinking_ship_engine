@@ -1,0 +1,167 @@
+//! What indoor water has wet: frame bindings 16 and 29, `wet_map.wgsl` (ADR 0159).
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec2};
+
+/// Texels of a layer along x and across z, and how many layers are held.
+pub const WET_WIDE: usize = 224;
+pub const WET_HIGH: usize = 128;
+pub const WET_LAYERS: usize = 4;
+
+/// A floor and the walls on it up to `top`, in the map's own space.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WetLayer {
+    /// x and z of its first texel's corner.
+    pub low: Vec2,
+    pub floor: f32,
+    pub top: f32,
+}
+
+/// Two bytes a texel, `WET_WIDE` x `WET_HIGH` a layer: the height wet to, then how wet (1 soaked).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WetMap {
+    /// The world to the map's space: y up, its floors flat.
+    pub to_local: Mat4,
+    /// Metres a texel.
+    pub texel: f32,
+    /// The height byte runs from `under` below a layer's floor over `range` metres.
+    pub under: f32,
+    pub range: f32,
+    pub layers: Vec<WetLayer>,
+    pub texels: Vec<u8>,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct WetMapU {
+    to_local: [[f32; 4]; 4],
+    /// x how many layers, y 1 / a texel (m), z under, w range.
+    scale: [f32; 4],
+    /// x and z of its low corner, its floor, its top.
+    layers: [[f32; 4]; WET_LAYERS],
+}
+
+fn uniform(map: Option<&WetMap>) -> WetMapU {
+    let mut u = WetMapU::zeroed();
+    let Some(map) = map.filter(|map| map.texel > 0.0) else {
+        return u;
+    };
+    let held = map.layers.len().min(WET_LAYERS);
+    u.to_local = map.to_local.to_cols_array_2d();
+    u.scale = [held as f32, 1.0 / map.texel, map.under, map.range];
+    for (slot, layer) in u.layers.iter_mut().zip(&map.layers) {
+        *slot = [layer.low.x, layer.low.y, layer.floor, layer.top];
+    }
+    u
+}
+
+pub(crate) struct WetMapGpu {
+    pub uniform: wgpu::Buffer,
+    pub view: wgpu::TextureView,
+    texture: wgpu::Texture,
+}
+
+impl WetMapGpu {
+    pub fn new(device: &wgpu::Device) -> Self {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("wet map"),
+            size: wgpu::Extent3d {
+                width: WET_WIDE as u32,
+                height: WET_HIGH as u32,
+                depth_or_array_layers: WET_LAYERS as u32,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rg8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2Array),
+            ..Default::default()
+        });
+        Self {
+            uniform: device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("wet map"),
+                size: std::mem::size_of::<WetMapU>() as u64,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }),
+            view,
+            texture,
+        }
+    }
+
+    pub fn write(&self, queue: &wgpu::Queue, map: Option<&WetMap>) {
+        queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform(map)));
+    }
+
+    pub fn write_texels(&self, queue: &wgpu::Queue, map: &WetMap) {
+        let whole = WET_WIDE * WET_HIGH * 2;
+        let layers = (map.texels.len() / whole).min(WET_LAYERS);
+        if layers == 0 {
+            return;
+        }
+        queue.write_texture(
+            self.texture.as_image_copy(),
+            &map.texels[..layers * whole],
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(WET_WIDE as u32 * 2),
+                rows_per_image: Some(WET_HIGH as u32),
+            },
+            wgpu::Extent3d {
+                width: WET_WIDE as u32,
+                height: WET_HIGH as u32,
+                depth_or_array_layers: layers as u32,
+            },
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_map_is_packed_and_its_layers_capped() {
+        let layer = WetLayer {
+            low: Vec2::new(3.0, -4.0),
+            floor: 1.0,
+            top: 3.5,
+        };
+        let map = WetMap {
+            texel: 0.25,
+            under: 1.0,
+            range: 5.0,
+            layers: vec![layer; WET_LAYERS + 2],
+            ..Default::default()
+        };
+        let u = uniform(Some(&map));
+        assert_eq!(u.scale, [WET_LAYERS as f32, 4.0, 1.0, 5.0]);
+        assert_eq!(u.layers[WET_LAYERS - 1], [3.0, -4.0, 1.0, 3.5]);
+        assert_eq!(uniform(None).scale[0], 0.0, "none is dry");
+    }
+
+    #[test]
+    fn the_uniform_and_sizes_match_the_wgsl() {
+        let src = crate::wgsl::source("wet_map");
+        let module = naga::front::wgsl::parse_str(&src)
+            .unwrap_or_else(|e| panic!("wet map: {}", e.emit_to_string(&src)));
+        let (_, ty) = module
+            .types
+            .iter()
+            .find(|(_, t)| t.name.as_deref() == Some("WetMap"))
+            .expect("struct WetMap");
+        let size = ty.inner.size(module.to_ctx()) as usize;
+        assert_eq!(size, std::mem::size_of::<WetMapU>());
+        for line in [
+            format!("const WET_LAYERS: u32 = {WET_LAYERS}u;"),
+            format!("= vec2<f32>({WET_WIDE}.0, {WET_HIGH}.0);"),
+        ] {
+            assert!(src.contains(&line), "{line}");
+        }
+    }
+}

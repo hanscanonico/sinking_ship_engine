@@ -49,8 +49,10 @@ mod taa;
 mod tail;
 mod targets;
 mod timing;
+mod under;
 mod upload;
 mod upscale;
+mod wet_map;
 mod wgsl;
 
 pub use antialias::Antialias;
@@ -86,8 +88,10 @@ pub use splash::{Showing, Splash, SplashBar, SplashDraw, SplashPicture};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
 pub use timing::{timing_features, GpuSummary, Profile};
+pub use under::{Immersion, CLEAR_OF_FACE};
 pub use upload::{Added, BcFormat, MeshLevels};
 pub use upscale::LEAST_RENDER_SCALE;
+pub use wet_map::{WetLayer, WetMap, WET_HIGH, WET_LAYERS, WET_WIDE};
 
 use std::time::Duration;
 
@@ -458,6 +462,11 @@ pub struct Renderer {
     ocean_gpu: ocean::OceanGpu,
     /// ADR 0048: the frame's bindings 34 to 36.
     sea_contact_gpu: sea_contact::SeaContactGpu,
+    wet_map_gpu: wet_map::WetMapGpu,
+    under_gpu: under::UnderGpu,
+    immersion: Option<Immersion>,
+    /// Water left on the lens, 0 to 1 (ADR 0161).
+    pub lens_wet: f32,
     hull_afloat: Option<HullAfloat>,
     sprites_gpu: sprites::SpritesGpu,
     foam_patches: Vec<FoamPatch>,
@@ -617,6 +626,16 @@ impl Renderer {
             &targets.scene_depth_view,
         );
         let sea_contact_gpu = sea_contact::SeaContactGpu::new(device);
+        let wet_map_gpu = wet_map::WetMapGpu::new(device);
+        let under_gpu = under::UnderGpu::new(
+            device,
+            &targets,
+            &linear_clamp,
+            under::Sea {
+                cascades: ocean_gpu.disp_view().clone(),
+                sampler: ocean_gpu.sampler().clone(),
+            },
+        );
         let frame_bind_group = frame_group::make(
             device,
             &layouts.frame,
@@ -635,6 +654,7 @@ impl Renderer {
                 rooms: &rooms_gpu,
                 contact: &sea_contact_gpu,
                 ocean: &ocean_gpu,
+                wet_map: &wet_map_gpu,
             },
         );
         let clear_group =
@@ -730,6 +750,10 @@ impl Renderer {
             air,
             ocean_gpu,
             sea_contact_gpu,
+            wet_map_gpu,
+            under_gpu,
+            immersion: None,
+            lens_wet: 0.0,
             hull_afloat: None,
             sprites_gpu,
             foam_patches: Vec::new(),
@@ -924,6 +948,8 @@ impl Renderer {
             &self.exposure_gpu.state,
             scene,
         );
+        self.under_gpu
+            .resize(device, &self.targets, &self.linear_clamp);
         self.fxaa.resize(device, width, height);
         self.air.set_depth(device, &self.targets.depth_view);
         self.exposure_gpu
@@ -991,6 +1017,19 @@ impl Renderer {
     /// ADR 0048, 0066: the sea foams round it, and `Wet::sea` plating dries where it has left her.
     pub fn set_hull_afloat(&mut self, hull: Option<HullAfloat>) {
         self.hull_afloat = hull;
+    }
+
+    /// ADR 0161: the water the eye is in, or within `CLEAR_OF_FACE` over.
+    pub fn set_immersion(&mut self, water: Option<Immersion>) {
+        self.immersion = water;
+    }
+
+    /// ADR 0159: what `LAYER_INSIDE` is wet by; its texels are read again only where `fresh`.
+    pub fn set_wet_map(&mut self, map: Option<&WetMap>, fresh: bool) {
+        self.wet_map_gpu.write(&self.ctx.queue, map);
+        if let Some(map) = map.filter(|_| fresh) {
+            self.wet_map_gpu.write_texels(&self.ctx.queue, map);
+        }
     }
 
     /// ADR 0045: what a face inside her takes in place of the sky's dimmed irradiance.

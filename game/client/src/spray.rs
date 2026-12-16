@@ -13,7 +13,7 @@ pub struct Spray {
     cards: Vec<Sprite>,
 }
 
-const LOOKS: [SpriteLook; 14] = [
+const LOOKS: [SpriteLook; 16] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -28,7 +28,11 @@ const LOOKS: [SpriteLook; 14] = [
     SpriteLook::Breath,
     SpriteLook::Spark,
     SpriteLook::Scuff,
+    SpriteLook::PrintLeft,
+    SpriteLook::PrintRight,
 ];
+
+const SOLE_SIZE: usize = 64;
 
 impl Spray {
     pub fn new(r: &mut Renderer) -> Result<Self, String> {
@@ -38,8 +42,17 @@ impl Spray {
             if pictures.contains_key(path) {
                 continue;
             }
-            if look == SpriteLook::Scuff {
-                pictures.insert(path, scuffs(r)?);
+            let baked = match look {
+                SpriteLook::Scuff => Some(scuffs(r)?),
+                SpriteLook::PrintLeft | SpriteLook::PrintRight => {
+                    let sole = drawing::wet_bodies::sole(SOLE_SIZE, look == SpriteLook::PrintLeft);
+                    let size = SOLE_SIZE as u32;
+                    Some(r.add_texture_rgba8(size, size, &sole.concat(), true))
+                }
+                _ => None,
+            };
+            if let Some(picture) = baked {
+                pictures.insert(path, picture);
                 continue;
             }
             let img = image::open(crate::asset_path(path))
@@ -211,7 +224,7 @@ mod tests {
     fn every_look_has_its_picture() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for look in LOOKS {
-            if look == SpriteLook::Scuff {
+            if look.texture().starts_with("baked:") {
                 continue;
             }
             assert!(root.join(look.texture()).is_file(), "{:?}", look);

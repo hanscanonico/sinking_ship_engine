@@ -61,8 +61,10 @@ const FILES: &[(&str, &str)] = &[
     ("taa_finish", include_str!("shaders/taa_finish.wgsl")),
     ("tile_clear", include_str!("shaders/tile_clear.wgsl")),
     ("tonemap", include_str!("shaders/tonemap.wgsl")),
+    ("under", include_str!("shaders/under.wgsl")),
     ("upscale", include_str!("shaders/upscale.wgsl")),
     ("wear", include_str!("shaders/wear.wgsl")),
+    ("wet_map", include_str!("shaders/wet_map.wgsl")),
     ("window", include_str!("shaders/window.wgsl")),
 ];
 

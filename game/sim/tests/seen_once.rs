@@ -64,10 +64,11 @@ struct Lobby {
 
 impl Lobby {
     fn new(seats: i32) -> Lobby {
-        // No scrambling or holds (ADR 0106): bots must stand where the checks expect, as before.
+        // No scrambling, holds or soaking (ADR 0106, 0160): bots must stand where the checks expect.
         let mut made = sinking::breaking(seats, None);
         let mut rules = (*made.rules).clone();
         rules.scramble_and_hang = false;
+        rules.soak_dries = 0.0;
         made.rules = Arc::new(rules);
         let config: Arc<MatchConfig> = Arc::new(made);
         let mut sim = MatchSim::create(&config);

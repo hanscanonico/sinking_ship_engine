@@ -119,6 +119,7 @@ pub struct FunnelPlan {
 }
 
 /// What a piece's water, pours and pockets are drawn from (`Currents::of_piece`, ADR 0055).
+#[derive(Clone)]
 pub struct WaterOf {
     pub layout: Arc<ShipLayout>,
     pub shell: Arc<HullShape>,

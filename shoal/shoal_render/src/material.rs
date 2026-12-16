@@ -206,16 +206,19 @@ pub enum Flow {
     Sheet { thick: f32, foam: f32 },
     /// Whitewater alone, blended over; faded short of 0.5 from its uv's middle if `round`.
     Froth { round: bool },
+    /// A `Body` whose corners' uv say how much foam lies on it and how choppy it is, 0 to 1.
+    Field,
 }
 
 impl Flow {
-    /// clear.wgsl's `see_flow`: kind (0 still, 1 body, 2 sheet, 3 froth), foam, thick, round.
+    /// clear.wgsl's `see_flow`: kind (0 still, 1 body, 2 sheet, 3 froth, 4 field), foam, thick, round.
     fn packed(&self) -> [f32; 4] {
         match *self {
             Flow::Still => [0.0; 4],
             Flow::Body { foam } => [1.0, foam.max(0.0), 0.0, 0.0],
             Flow::Sheet { thick, foam } => [2.0, foam.max(0.0), thick.max(1e-3), 0.0],
             Flow::Froth { round } => [3.0, 0.0, 0.0, if round { 1.0 } else { 0.0 }],
+            Flow::Field => [4.0, 0.0, 0.0, 0.0],
         }
     }
 }
