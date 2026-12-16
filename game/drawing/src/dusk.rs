@@ -42,10 +42,8 @@ pub(crate) const AFTERNOON_HAZE: f64 = 9000.0;
 pub const AFTERNOON_CLOUDS: f32 = 0.4;
 pub(crate) const DUSK_CLOUDS: (f32, f32) = (0.5, 0.65);
 
-/// EV100, SceneAuthoring's volumes; the indoors' laid over as far as the eye is inside her.
-pub(crate) const AFTERNOON_EXPOSURE: (f32, f32) = (11.8, 13.4);
-pub(crate) const DUSK_EXPOSURE: (f32, f32) = (9.0, 13.4);
-pub const INDOORS_EXPOSURE: (f32, f32) = (4.4, 11.5);
+/// EV100: its top keeps her paint white in the sun, its foot opens on a room with its lamps out.
+pub const DAY_EXPOSURE: (f32, f32) = (0.0, 13.6);
 
 /// The sun at her clocks' 02:20 on 15 April 1912 (41.7° N, 49.9° W).
 pub const NIGHT_DEG: f32 = -28.0;
@@ -171,6 +169,39 @@ pub fn azimuth_of_bearing(bearing_deg: f32) -> f32 {
     (bearing_deg + 180.0).rem_euclid(360.0)
 }
 
+/// Shoal's `Grade` in AgX's display space: a slope a channel, the contrast's power, saturation.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Film {
+    pub slope: [f32; 3],
+    pub power: f32,
+    pub saturation: f32,
+}
+
+/// AgX alone is a flat negative: each time of day printed on a film of its own.
+pub const AFTERNOON_FILM: Film = Film {
+    slope: [1.02, 1.0, 0.985],
+    power: 1.16,
+    saturation: 1.14,
+};
+pub const DUSK_FILM: Film = Film {
+    slope: [1.0, 1.0, 1.0],
+    power: 1.14,
+    saturation: 1.08,
+};
+pub const NIGHT_FILM: Film = Film {
+    slope: [1.06, 1.03, 1.02],
+    power: 1.0,
+    saturation: 1.0,
+};
+
+pub fn film(time: TimeOfDay) -> Film {
+    match time {
+        TimeOfDay::Afternoon => AFTERNOON_FILM,
+        TimeOfDay::Dusk => DUSK_FILM,
+        TimeOfDay::Night => NIGHT_FILM,
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sky {
     /// Degrees; the azimuth from her bow toward starboard (Shoal's).
@@ -195,7 +226,7 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
             sun_azimuth_deg: azimuth_of_bearing(AFTERNOON_BEARING_DEG),
             sun_lux: SUN_LUX,
             haze_metres: AFTERNOON_HAZE,
-            exposure_ev100: AFTERNOON_EXPOSURE,
+            exposure_ev100: DAY_EXPOSURE,
             cloud_cover: AFTERNOON_CLOUDS,
             cloud_thickness: None,
             gloom: 0.0,
@@ -209,7 +240,7 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
                 sun_azimuth_deg: azimuth_of_bearing(BEARING_DEG),
                 sun_lux: SUN_LUX,
                 haze_metres: length.map_or(HAZE_METRES, haze_for),
-                exposure_ev100: DUSK_EXPOSURE,
+                exposure_ev100: DAY_EXPOSURE,
                 cloud_cover: DUSK_CLOUDS.0
                     + (DUSK_CLOUDS.1 - DUSK_CLOUDS.0) * (gloom / GLOOM).clamp(0.0, 1.0) as f32,
                 cloud_thickness: None,
@@ -260,13 +291,10 @@ mod tests {
             "past astronomical twilight"
         );
         assert!(
-            night.exposure_ev100.0 < DUSK_EXPOSURE.0 - 8.0,
+            night.exposure_ev100.0 < DAY_EXPOSURE.0 - 4.0,
             "the eye opens far wider"
         );
-        assert!(
-            night.exposure_ev100.1 >= INDOORS_EXPOSURE.0 + 2.0,
-            "and her rooms still read"
-        );
+        assert!(night.exposure_ev100.1 >= 6.4, "and her rooms still read");
         assert!(night.cloud_cover < AFTERNOON_CLOUDS, "few clouds");
         assert!(night.purkinje > 0.0);
         assert_eq!(night.gloom, 0.0);

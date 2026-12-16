@@ -147,7 +147,7 @@ pub const FOG_ALBEDO: f32 = 1.0;
 pub const FOG_SUN_GAIN: f32 = 1.0;
 pub const FOG_LAMP_GAIN: f32 = 1.0;
 /// Share of `Lighting::glow` lighting the fog (ADR 0042).
-pub const FOG_GLOW_GAIN: f32 = 0.4;
+pub const FOG_GLOW_GAIN: f32 = 0.12;
 
 /// Radians.
 pub const MOON_RADIUS: f32 = 0.0045;
@@ -308,6 +308,8 @@ pub(crate) struct AirGpu {
     clouds: wgpu::TextureView,
     /// Its group is made again with the screen's depth (`set_depth`).
     clouds_out: wgpu::BindGroupLayout,
+    billow: wgpu::TextureView,
+    wrap: wgpu::Sampler,
     cloudy: bool,
     passes: Passes,
     /// The make-up the transmittance and multiple-scattering tables were last worked out for.
@@ -537,6 +539,16 @@ impl AirGpu {
         let scatter = texture("fog scattering", FOG_SIZE);
         let fog = texture("fog", FOG_SIZE);
         let clouds = texture("clouds", (CLOUD_VIEW_SIZE.0, CLOUD_VIEW_SIZE.1, 1));
+        let billow = crate::cloud_billow::texture(device, queue);
+        let wrap = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("cloud billows"),
+            address_mode_u: wgpu::AddressMode::Repeat,
+            address_mode_v: wgpu::AddressMode::Repeat,
+            address_mode_w: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
 
         let air_module = crate::shader(device, "atmosphere", "atmosphere");
         let fog_module = crate::shader(device, "fog volume", "fog_volume");
@@ -552,13 +564,13 @@ impl AirGpu {
                 (B_SAMPLER, Bind::Sampler(&sampler)),
                 (B_SH, Bind::Storage(&sh, false)),
             ],
-            &Self::clouds_out(&clouds, depth),
+            &Self::clouds_out(&clouds, depth, &billow, &wrap),
         );
         let clouds_out = cloud_pass.pipeline.get_bind_group_layout(1);
         cloud_pass.groups[1] = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("clouds"),
             layout: &clouds_out,
-            entries: &Self::clouds_out_entries(&clouds, depth),
+            entries: &Self::clouds_out_entries(&clouds, depth, &billow, &wrap),
         });
         let passes = Passes {
             transmittance: compute_pass(
@@ -670,6 +682,8 @@ impl AirGpu {
             fog,
             clouds,
             clouds_out,
+            billow,
+            wrap,
             cloudy: false,
             passes,
             baked: None,
@@ -680,20 +694,33 @@ impl AirGpu {
     fn clouds_out<'a>(
         clouds: &'a wgpu::TextureView,
         depth: &'a wgpu::TextureView,
-    ) -> [(u32, Bind<'a>); 2] {
-        use wgpu::TextureViewDimension::D2;
-        [(0, Bind::Store(clouds, D2)), (3, Bind::Depth(depth, D2))]
+        billow: &'a wgpu::TextureView,
+        wrap: &'a wgpu::Sampler,
+    ) -> [(u32, Bind<'a>); 4] {
+        use wgpu::TextureViewDimension::{D2, D3};
+        [
+            (0, Bind::Store(clouds, D2)),
+            (3, Bind::Depth(depth, D2)),
+            (4, Bind::Texture(billow, D3)),
+            (5, Bind::Sampler(wrap)),
+        ]
     }
 
     fn clouds_out_entries<'a>(
         clouds: &'a wgpu::TextureView,
         depth: &'a wgpu::TextureView,
-    ) -> [wgpu::BindGroupEntry<'a>; 2] {
+        billow: &'a wgpu::TextureView,
+        wrap: &'a wgpu::Sampler,
+    ) -> [wgpu::BindGroupEntry<'a>; 4] {
         let view = |binding, v| wgpu::BindGroupEntry {
             binding,
             resource: wgpu::BindingResource::TextureView(v),
         };
-        [view(0, clouds), view(3, depth)]
+        let wrap = wgpu::BindGroupEntry {
+            binding: 5,
+            resource: wgpu::BindingResource::Sampler(wrap),
+        };
+        [view(0, clouds), view(3, depth), view(4, billow), wrap]
     }
 
     /// After a resize: the clouds' pass tests by the prepass's depth.
@@ -701,7 +728,7 @@ impl AirGpu {
         self.passes.clouds.groups[1] = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("clouds"),
             layout: &self.clouds_out,
-            entries: &Self::clouds_out_entries(&self.clouds, depth),
+            entries: &Self::clouds_out_entries(&self.clouds, depth, &self.billow, &self.wrap),
         });
     }
 

@@ -11,6 +11,8 @@ pub struct Camera {
     pub yaw: f32,
     /// Radians up from the horizon.
     pub pitch: f32,
+    /// Radians about the look; positive leans its top to the left.
+    pub roll: f32,
     pub fov_y: f32,
     pub near: f32,
 }
@@ -21,6 +23,7 @@ impl Default for Camera {
             position: Vec3::new(0.0, 1.7, 5.0),
             yaw: 0.0,
             pitch: 0.0,
+            roll: 0.0,
             fov_y: 70f32.to_radians(),
             near: 0.05,
         }
@@ -44,8 +47,20 @@ impl Camera {
         }
     }
 
+    /// Right and up, square to the look and rolled.
+    pub fn right_up(&self) -> (Vec3, Vec3) {
+        let forward = self.forward();
+        let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
+        let up = right.cross(forward);
+        let (s, c) = self.roll.sin_cos();
+        (right * c + up * s, up * c - right * s)
+    }
+
     pub fn view(&self) -> Mat4 {
-        look_to_mat4(self.position, self.forward(), Vec3::Y)
+        if self.roll == 0.0 {
+            return look_to_mat4(self.position, self.forward(), Vec3::Y);
+        }
+        look_to_mat4(self.position, self.forward(), self.right_up().1)
     }
 
     pub fn proj(&self, aspect: f32) -> Mat4 {
@@ -126,6 +141,32 @@ mod tests {
         let c = Camera::look_at(Vec3::new(3.0, 2.0, 1.0), Vec3::ZERO);
         let want = (Vec3::ZERO - c.position).normalize();
         assert!(c.forward().dot(want) > 0.9999);
+    }
+
+    #[test]
+    fn a_rolled_camera_turns_the_picture_and_not_the_look() {
+        let level = Camera::look_at(Vec3::new(3.0, 2.0, 1.0), Vec3::ZERO);
+        let rolled = Camera { roll: 0.3, ..level };
+        assert_eq!(level.forward(), rolled.forward());
+        let (right, up) = rolled.right_up();
+        assert!(right.dot(up).abs() < 1e-6 && up.dot(rolled.forward()).abs() < 1e-6);
+        // Leaned left, the world turns right: what stood straight above is now up and right.
+        let above = rolled
+            .view()
+            .transform_point3(rolled.position + level.right_up().1);
+        assert!(
+            (above - Vec3::new(0.3f32.sin(), 0.3f32.cos(), 0.0)).length() < 1e-5,
+            "{above}"
+        );
+        let none = Camera {
+            roll: 1e-7,
+            ..level
+        }
+        .view();
+        assert!(
+            none.abs_diff_eq(level.view(), 1e-5),
+            "no step as a roll begins"
+        );
     }
 
     #[test]

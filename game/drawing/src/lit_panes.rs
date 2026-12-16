@@ -13,10 +13,10 @@ pub use crate::port_fittings::{lit_key as key, LIT_PROUD as PROUD};
 pub const PREFIX: &str = "lit panes of cell ";
 
 /// Nits, once the day has gone.
-pub const NITS: f32 = 35.0;
+pub const NITS: f32 = 3.0;
 
 /// Her lamps' light off the cream and timber a room is lined with.
-pub const LINING: GVec3 = GVec3::new(0.95, 0.88, 0.76);
+pub const LINING: GVec3 = GVec3::new(0.95, 0.76, 0.52);
 
 /// A room's walls by day, as a share of the day through its panes.
 pub(crate) const DAY_SHARE: f32 = 0.015;

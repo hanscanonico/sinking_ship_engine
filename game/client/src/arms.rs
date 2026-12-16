@@ -37,10 +37,8 @@ pub struct Own<'a> {
 
 /// Right, up and forward.
 pub fn eye_axes(camera: &Camera) -> Mat3 {
-    let forward = camera.forward();
-    let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
-    let up = right.cross(forward);
-    Mat3::from_cols(right, up, forward)
+    let (right, up) = camera.right_up();
+    Mat3::from_cols(right, up, camera.forward())
 }
 
 fn mirrored(m: Mat4) -> Mat4 {

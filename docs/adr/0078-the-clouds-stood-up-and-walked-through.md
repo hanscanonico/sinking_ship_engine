@@ -1,6 +1,6 @@
 # 0078 — The clouds stood up and walked through
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); revised by 0158
 
 ## Context
 

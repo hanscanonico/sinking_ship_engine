@@ -10,7 +10,7 @@ const SHADE_CLOTH: u32 = 3u;
 const SHADE_EYE: u32 = 4u;
 
 // Penner's pre-integrated skin fitted: ((n.l + w) / (1 + w))^(1 + w), after HDRP's skin profile.
-const SKIN_WRAP: vec3<f32> = vec3<f32>(0.42, 0.18, 0.11);
+const SKIN_WRAP: vec3<f32> = vec3<f32>(0.34, 0.2, 0.15);
 const SKIN_SPREAD_RADIUS: f32 = 0.008;
 const SKIN_THIN_SPREAD: f32 = 0.8;
 const SKIN_SPREAD_LEAST: f32 = 0.2;
@@ -19,7 +19,7 @@ const SKIN_PENUMBRA: vec3<f32> = vec3<f32>(0.78, 0.93, 1.0);
 // Thinness k = exp(-thickness / SKIN_THIN_METRES) lets k^SKIN_THROUGH_POWER through (Beer-Lambert).
 const SKIN_THIN_METRES: f32 = 0.01;
 const SKIN_THROUGH_POWER: vec3<f32> = vec3<f32>(1.0, 3.0, 5.0);
-const SKIN_THROUGH: f32 = 1.0;
+const SKIN_THROUGH: f32 = 0.4;
 const SKIN_THROUGH_WRAP: f32 = 0.3;
 // Metres: the shadow looked up past a thin part's far face, or toward the light for wrapped light.
 const SKIN_THROUGH_PUSH: f32 = 0.005;

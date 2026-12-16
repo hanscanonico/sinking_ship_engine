@@ -44,7 +44,10 @@ fn ss_history(at: vec3<f32>, mip: f32) -> vec4<f32> {
     let off = abs(h.a - expect) / expect;
     let sure = 1.0 - smoothstep(0.5 * HISTORY_TOLERANCE, HISTORY_TOLERANCE, off);
     let ratio = exposure_state[0] / max(history_exposure[0], 1e-20);
-    return vec4<f32>(min(h.rgb * ratio, vec3<f32>(HISTORY_MOST)), sure);
+    // Scaled, not clipped a channel at a time: a warm lamp's glass stays warm.
+    let seen = h.rgb * ratio;
+    let bright = max(seen.r, max(seen.g, seen.b));
+    return vec4<f32>(seen * min(1.0, HISTORY_MOST / max(bright, 1e-6)), sure);
 }
 
 // Five half-size taps weighed by Gaussian, depth and (with `normals`) normal: no edge bleeds.

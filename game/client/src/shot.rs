@@ -28,10 +28,11 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     play.lit_shown = play.time_argued.is_some();
     if play.lit_shown {
         play.light_sky(0.0);
-        play.expose(&mut r);
     }
+    play.expose(&mut r);
     play.follow(0.0);
     place_eye(&mut play, args);
+    play.fit_lens(1600.0 / 900.0);
     let (mut drawn, mut lit) = (Vec::new(), Vec::new());
     if let (Some(view), Some(game)) = (&mut play.her.sinking, &play.view.game) {
         // Her pieces' bodies are built beside the shot: wait for them, half a minute at most.

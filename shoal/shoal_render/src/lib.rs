@@ -5,6 +5,7 @@ mod atmosphere;
 mod batch;
 mod camera;
 mod capture;
+mod cloud_billow;
 mod config;
 mod contact;
 mod cull;

@@ -8,6 +8,7 @@ use crate::match_loop::{self, Between, Shown, Ticking};
 use crate::match_start::MatchStart;
 use crate::{sinking, view};
 use drawing::ghost_walk::GhostWalk;
+use drawing::head_motion::{Felt, Head, HeadMotion};
 use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
 use shoal_app::{Input, KeyCode};
@@ -15,6 +16,7 @@ use shoal_render::{Camera, DryBox};
 use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
+use sim::snapshot_field::field;
 use std::sync::Arc;
 
 /// `GhostWalk`: made at a match's first B and kept, for the copy of her it walks on.
@@ -24,6 +26,27 @@ pub struct Ghost {
     pub yaw: f64,
     pub pitch: f64,
     config: Arc<MatchConfig>,
+}
+
+/// The most of its height an eye comes down by its body's motion.
+const MOST_LOWERED: f64 = 0.15;
+
+/// `seat` between two ticks, its look at `yaw` in its frame.
+fn felt(game: &Shown, seat: usize, yaw: f64, alpha: f64) -> Felt {
+    let moving = |seen: &match_loop::Seen| {
+        field(&seen.snapshot, "seats")
+            .as_records()
+            .get(seat)
+            .map_or(sim::Vec3::ZERO, |entry| field(entry, "vel").as_vec3())
+    };
+    let velocity = moving(&game.then).lerp(moving(&game.now), alpha);
+    let right = sim::Vec3::new(-yaw.sin(), 0.0, yaw.cos());
+    Felt {
+        body: game.now.seats[seat].body,
+        speed: velocity.x.hypot(velocity.z) as f32,
+        aside: velocity.dot(right) as f32,
+        falling: -velocity.y as f32,
+    }
 }
 
 pub struct MatchView {
@@ -48,6 +71,9 @@ pub struct MatchView {
     kicked: i32,
     /// ADR 0079.
     duck: view::EyeDuck,
+    head: HeadMotion,
+    /// This frame's, as `follow` moved it.
+    carried: Head,
 }
 
 impl MatchView {
@@ -67,6 +93,8 @@ impl MatchView {
             kick: ViewKick::default(),
             kicked: -1,
             duck: view::EyeDuck::default(),
+            head: HeadMotion::default(),
+            carried: Head::default(),
         }
     }
 
@@ -229,8 +257,9 @@ impl MatchView {
         view::may_fly_free(self.free, local)
     }
 
-    /// `dt` for its height's ease (`view::EyeDuck`); none while it flies free.
-    pub fn follow(&mut self, dt: f64) -> Option<Camera> {
+    /// None while it flies free; `strength` the view kick's setting, over the head's motion.
+    pub fn follow(&mut self, dt: f64, strength: f32) -> Option<Camera> {
+        self.carried = Head::default();
         if let (Some(game), Some(ghost)) = (&self.game, &mut self.ghost) {
             if ghost.walk.active {
                 self.duck = view::EyeDuck::default();
@@ -252,9 +281,26 @@ impl MatchView {
         let (yaw, pitch) = self.look_of(game, seat);
         let (room, wanted) = view::eye_heights(&game.then, &game.now, seat);
         let height = self.duck.step(seat, room, wanted, dt);
-        Some(view::eye(
-            &game.then, &game.now, seat, yaw, pitch, height, self.alpha,
-        ))
+        let felt = felt(game, seat, yaw, self.alpha);
+        let head = self.head.step(seat, &felt, strength, dt as f32);
+        // A crawler's eye is near its floor: lowered by no more than a share of its height.
+        let lower = f64::from(head.lower).min(MOST_LOWERED * height);
+        let camera = view::eye(
+            &game.then,
+            &game.now,
+            seat,
+            yaw,
+            pitch,
+            height - lower,
+            self.alpha,
+        );
+        self.carried = head;
+        Some(camera)
+    }
+
+    /// Degrees across the lens is wider than the setting's this frame.
+    pub fn widened(&self) -> f32 {
+        self.carried.widen
     }
 
     /// The local seat's as wished, any other's its facing.
@@ -290,7 +336,7 @@ impl MatchView {
         }
         self.kick.advance(dt);
         if seat.is_some() {
-            self.kick.offset()
+            self.kick.offset() + self.carried.turn
         } else {
             Vec3::ZERO
         }

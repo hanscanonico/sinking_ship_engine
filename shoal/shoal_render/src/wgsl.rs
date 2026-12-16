@@ -6,6 +6,7 @@ const FILES: &[(&str, &str)] = &[
     ("atmosphere", include_str!("shaders/atmosphere.wgsl")),
     ("bloom", include_str!("shaders/bloom.wgsl")),
     ("clear", include_str!("shaders/clear.wgsl")),
+    ("clouds", include_str!("shaders/clouds.wgsl")),
     ("clusters", include_str!("shaders/clusters.wgsl")),
     ("common", include_str!("shaders/common.wgsl")),
     ("contact", include_str!("shaders/contact.wgsl")),

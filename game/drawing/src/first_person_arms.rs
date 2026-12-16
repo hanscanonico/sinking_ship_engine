@@ -7,6 +7,7 @@ use crate::arm_poses;
 use crate::charge_look;
 use crate::figure_moves;
 use crate::seat_charge::{Charging, SeatCharge};
+use crate::stride::Stride;
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
 use sim::snapshot_field::{field, Snapshot};
@@ -65,8 +66,7 @@ pub struct FirstPersonArms {
     shown: ArmPose,
     posed: bool,
     stroke: f32,
-    stride: f32,
-    pace: f32,
+    stride: Stride,
     breathing: f32,
     life: ArmLife,
     moving: ArmMove,
@@ -89,8 +89,7 @@ impl FirstPersonArms {
             shown: arm_poses::pose(ArmMove::AtRest, 0.0),
             posed: false,
             stroke: 0.0,
-            stride: 0.0,
-            pace: 0.0,
+            stride: Stride::default(),
             breathing: 0.0,
             life: ArmLife::new(0),
             moving: ArmMove::AtRest,
@@ -156,24 +155,12 @@ impl FirstPersonArms {
             0.0
         };
 
-        // Eased so a stride starts and dies away rather than snapping.
         let pace = if arm_poses::walks(arm_move) {
             arm_poses::pace(speed)
         } else {
             0.0
         };
-        self.pace = if self.posed {
-            self.pace + (pace - self.pace) * (1.0 - (-seconds / arm_poses::PACE_EASE).exp())
-        } else {
-            pace
-        };
-        let cadence = (0.6 + 0.4 * self.pace) * arm_poses::RUN_PACE / arm_poses::STRIDE_LENGTH;
-        let step = if self.pace > 0.01 {
-            cadence * seconds
-        } else {
-            0.0
-        };
-        self.stride = crate::seat_figure::repeat(self.stride + step, 1.0);
+        self.stride.step(pace, self.posed, seconds);
         self.breathing =
             crate::seat_figure::repeat(self.breathing + seconds, arm_poses::BREATH_SECONDS);
         if !self.posed || self.life.seat() != seat {
@@ -182,10 +169,10 @@ impl FirstPersonArms {
         self.life.feel(then, now);
         let mut wanted = arm_poses::pose(arm_move, self.stroke);
         if arm_move == ArmMove::AtRest {
-            wanted = arm_poses::swung(&wanted, self.stride, self.pace);
+            wanted = arm_poses::swung(&wanted, self.stride.at, self.stride.pace);
         }
         if matches!(arm_move, ArmMove::AtRest | ArmMove::Brace) {
-            let [left, right] = self.life.drifted(self.pace);
+            let [left, right] = self.life.drifted(self.stride.pace);
             wanted = wanted.swung(left, right);
         }
 
@@ -253,7 +240,7 @@ impl FirstPersonArms {
 
         self.eye_was = eye;
         self.eye_seen = true;
-        let (offset, roll) = arm_poses::ride(self.stride, self.pace, self.breathing);
+        let (offset, roll) = arm_poses::ride(self.stride.at, self.stride.pace, self.breathing);
         self.holder = Mat4::from_rotation_translation(
             self.life.turn() * Quat::from_rotation_z((roll + self.life.roll()).to_radians()),
             offset + self.life.offset(),
