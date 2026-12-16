@@ -397,6 +397,7 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Letters => ([0.035, 0.04, 0.06], 0.0, 0.45, NONE),
         Finish::Faience => ([0.1, 0.25, 0.5], 0.0, 0.15, NONE),
         Finish::Celadon => ([0.4, 0.55, 0.45], 0.0, 0.15, NONE),
+        Finish::Hemp => ([0.32, 0.19, 0.08], 0.0, 0.95, NONE),
         Finish::Daylight => ([0.012, 0.016, 0.02], 0.0, 0.04, NONE),
         Finish::RedLetters => ([0.5, 0.04, 0.035], 0.0, 0.45, NONE),
         Finish::Tarpaulin => ([0.3, 0.3, 0.25], 0.0, 0.8, NONE),
@@ -572,6 +573,7 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         Finish::Opal       => soft(1.0, [0.80, 0.76, 0.70], 0.5),
         Finish::Faience    => soft(1.0, [0.80, 0.76, 0.70], 0.5),
         Finish::Celadon    => soft(1.0, [0.80, 0.76, 0.70], 0.5),
+        Finish::Hemp       => soft(1.0, [0.70, 0.64, 0.56], 0.95),
         Finish::Bore       => soft(1.0, [0.80, 0.76, 0.70], 0.9),
         Finish::Glass | Finish::Shard | Finish::Dark | Finish::Daylight => None,
         Finish::Lamplit | Finish::Curtained | Finish::Blind | Finish::DeckLamp => None,
@@ -920,7 +922,7 @@ mod tests {
         ];
         let soft = [
             Canvas, Linen, Baize, Upholstery, Leather, Serge, Tarpaulin, Damask, Coal, Opal,
-            Faience, Celadon, Bore,
+            Faience, Celadon, Hemp, Bore,
         ];
         let edged = [Iron, White, Signal, Lane, Brass, Bright, Plate, Wood, Tread];
         assert_eq!(none.len() + soft.len() + edged.len(), Finish::COUNT);

@@ -6,6 +6,51 @@
 
 #import plated
 
+// Laid planks (`Planking`), their seams the picture's own; the butts and the weather are ours.
+fn planks_at(p: vec2<f32>, fw: vec2<f32>) -> Plated {
+    var o = plated_none();
+    let wide = mat.plate.x;
+    let long = -mat.plate.w;
+    let varied = mat.plate_run.z;
+    let weather = mat.plate_run.w;
+    let row = floor(p.y / wide);
+    let ri = i32(row);
+    // No two rows butt alike: a third of a plank from one to the next, and some of its own.
+    let stagger = long * (0.37 * row + 0.3 * plate_rand(vec2<i32>(ri, 5)));
+    let su = (p.x - stagger) / long;
+    let along = (su - floor(su)) * long;
+    let off_butt = select(along, along - long, along > 0.5 * long);
+    let id = vec2<i32>(i32(floor(su)), ri);
+    let r1 = plate_rand(id);
+    let r2 = plate_rand(id + vec2<i32>(7919, 104729));
+
+    // Plank from plank, settling to their mean as a pixel takes in more than one.
+    let across = p.y / wide - row;
+    let inside = smoothstep(0.0, 0.16, across) * smoothstep(0.0, 0.16, 1.0 - across);
+    let near = (1.0 - smoothstep(0.35, 1.1, fw.y / wide)) * mix(0.35, 1.0, inside);
+    let blotch = plate_noise(p * 0.21) * 0.55 + plate_noise(p * 0.8 + vec2<f32>(13.0, 41.0)) * 0.45;
+    let grain = plate_noise(p * vec2<f32>(1.3, 11.0)) - 0.5;
+    o.tone = 1.0 + varied * near * (0.5 * (r1 - 0.5) + 0.1 * grain) + weather * 0.22 * (blotch - 0.5);
+    // Its leaning: a plank cups and lifts by a hair, and the light off it with it.
+    o.slope = (vec2<f32>(0.2 * (r1 - 0.5), r2 - 0.5)) * 0.03 * varied * near;
+    o.rough = varied * near * 0.12 * (r2 - 0.5);
+
+    // Silvered by sun and salt, some planks sooner, worn in broad ways.
+    let sooner = mix(0.5, r2, near);
+    let silvered = smoothstep(0.35, 0.95, 0.55 * blotch + 0.5 * sooner);
+    var silver = weather * 0.55 * silvered;
+
+    // The butt, caulked, its two trenails either side.
+    let butt = plate_line(off_butt, 0.005, fw.x) * mix(1.0, inside, near);
+    let peg_at = vec2<f32>(abs(off_butt) - 0.05, (abs(across - 0.5) - 0.22) * wide);
+    let peg = (1.0 - smoothstep(0.006, 0.008 + max(fw.x, fw.y), length(peg_at))) * near;
+    o.tone *= (1.0 - 0.75 * butt) * (1.0 - 0.45 * peg);
+    o.ao = 1.0 - 0.6 * butt;
+    silver *= 1.0 - butt;
+    o.grime = clamp(silver, 0.0, 1.0);
+    return o;
+}
+
 // `hand`: the tangent's handedness, the way `u` runs seen from outside.
 fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     var o = plated_none();
@@ -16,6 +61,9 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
         return o;
     }
     let p = (uv - mat.uv_xform.zw) / scale;
+    if (mat.plate.w < 0.0) {
+        return planks_at(p, fw);
+    }
     let strake = mat.plate.x;
     let rows = mat.plate.z;
     let r = mat.plate.w;

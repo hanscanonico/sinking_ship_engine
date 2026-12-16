@@ -29,7 +29,7 @@ pub fn dress(fittings: &mut Fittings) {
     let starboard = crate::axes::STARBOARD;
     let layout = fittings.layout();
     for blocker in &layout.blockers {
-        if !is_vent(blocker) {
+        if !is_vent(layout, blocker) {
             continue;
         }
         let cowl = blocker.radius >= COWL_FROM;

@@ -67,7 +67,7 @@ pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use local::{LocalExposure, LocalSide};
 pub use lod::{LodSettings, Making as LodMaking};
 pub use material::{
-    Flow, Ice, MaterialDesc, MaterialExtension, Plating, Surface, Water, Wear, Window,
+    Flow, Ice, MaterialDesc, MaterialExtension, Planking, Plating, Surface, Water, Wear, Window,
 };
 pub use mesh::{
     AttrFormat, MaterialFactors, MeshData, SkinnedVertex, Vertex, VertexAttr, VertexLayout,

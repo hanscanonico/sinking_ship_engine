@@ -142,13 +142,17 @@ pub fn dressing(
     indoors: &dyn Fn(GVec3) -> bool,
     leaves: &[(Rect2, f64)],
 ) -> Dressing {
-    let mut dressing = Dressing::default();
     if !dressed(layout, &face.wall) {
-        return dressing;
+        return Dressing::default();
     }
-    let Some(before) = Before::of(layout, face, indoors, leaves) else {
-        return dressing;
-    };
+    Before::of(layout, face, indoors, leaves).map_or_else(Dressing::default, |before| {
+        dressing_on(layout, &before, lights)
+    })
+}
+
+pub(crate) fn dressing_on(layout: &ShipLayout, before: &Before, lights: &[f64]) -> Dressing {
+    let mut dressing = Dressing::default();
+    let face = before.face;
     dressing.floor = before.floor;
     let high = face.wall.top - before.floor;
     let length = face.to - face.from;
@@ -312,9 +316,9 @@ fn pitched(face: &Face) -> Vec<f64> {
 }
 
 /// What stands before a face, out to REACH.
-struct Before<'a> {
+pub(crate) struct Before<'a> {
     face: &'a Face,
-    floor: f64,
+    pub floor: f64,
     /// All but its own wall.
     solids: Vec<(Rect2, f64, f64)>,
     /// Plan, lowest, highest.
@@ -330,7 +334,7 @@ struct Before<'a> {
 const REACH: f64 = BENCH_DEEP + CLEAR_WAY + 0.1;
 
 impl<'a> Before<'a> {
-    fn of(
+    pub fn of(
         layout: &'a ShipLayout,
         face: &'a Face,
         indoors: &'a dyn Fn(GVec3) -> bool,
@@ -451,7 +455,7 @@ impl<'a> Before<'a> {
     }
 
     /// Deck under it all, open air before it, nothing of hers within `deep` in its way.
-    fn clear(&self, from: f64, to: f64, low: f64, high: f64, deep: f64) -> bool {
+    pub fn clear(&self, from: f64, to: f64, low: f64, high: f64, deep: f64) -> bool {
         let face = self.face;
         let ahead = strip(face, from, to, deep);
         let (bottom, top) = (self.floor + low, self.floor + high);
@@ -519,7 +523,7 @@ fn strip(face: &Face, from: f64, to: f64, deep: f64) -> Rect2 {
 }
 
 /// Sampled, finely enough for a rail or a ladder against a piece's plan.
-fn crosses(area: Rect2, a: Vec2, b: Vec2) -> bool {
+pub(crate) fn crosses(area: Rect2, a: Vec2, b: Vec2) -> bool {
     let steps = ((a.distance_to(b) / 0.1).ceil() as usize).max(1);
     (0..=steps).any(|step| area.has_point(a.lerp(b, step as f64 / steps as f64)))
 }

@@ -216,7 +216,7 @@ fn body_sorted(
         let blocker = &layout.blockers[index];
         if apart.is_none_or(|apart| !apart.blockers.contains(&index))
             && !(boats && crate::boat_fittings::is_boat(layout, blocker))
-            && !(vents && sail_rig::is_vent(blocker))
+            && !(vents && sail_rig::is_vent(layout, blocker))
             && furnished.is_none_or(|furnished| !furnished.contains(&index))
         {
             if let Some(rail) = stair_fittings::SideRail::of(layout, blocker) {

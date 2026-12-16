@@ -1,6 +1,7 @@
 //! Last One Dry, drawn by Shoal; the shipped build has no `dev` (ADR 0058).
 
 mod afloat;
+mod aloft;
 mod applied;
 mod args;
 mod arms;

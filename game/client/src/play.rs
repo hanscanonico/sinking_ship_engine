@@ -8,7 +8,7 @@ use crate::her_frame::{self, Asked, HerFrame, Moment};
 use crate::match_loop::{Between, Ticking};
 use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
-use crate::{applied, audio, flow, menu_view, overlay, sinking, spray, wet_eye};
+use crate::{aloft, applied, audio, flow, menu_view, overlay, sinking, spray, wet_eye};
 use glam::Vec3;
 use shell::GameSettings;
 use shoal_app::{Ctx, Game, Input, KeyCode};
@@ -159,6 +159,25 @@ impl Play {
             }
         }
         frame
+    }
+
+    pub fn fly(
+        &mut self,
+        r: &mut Renderer,
+        seconds: f32,
+        dt: f32,
+        items: &mut Vec<DrawItem>,
+        grains: &mut Vec<drawing::sprites::Sprite>,
+    ) {
+        let at = self
+            .view
+            .placed(&self.config.ship, self.her.sinking.as_ref());
+        let when = aloft::When {
+            seconds,
+            dt,
+            night: self.sky.time == drawing::dusk::TimeOfDay::Night,
+        };
+        self.her.worn.fly(r, &at, &when, items, grains);
     }
 
     pub fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
@@ -761,6 +780,7 @@ impl Game for Play {
                 view.lay_wakes(people.wakes());
             }
         }
+        self.fly(r, ctx.time as f32, dt as f32, &mut frame.items, &mut grains);
         if let Some(spray) = &mut self.her.spray {
             spray.show(r, &grains);
         }

@@ -24,6 +24,8 @@ pub struct MaterialDesc {
     pub casts_shadow: bool,
     /// ADR 0026.
     pub plating: Option<Plating>,
+    /// ADR 0162; over plating where both are.
+    pub planking: Option<Planking>,
     /// ADR 0031; over plating where both are.
     pub ice: Option<Ice>,
     pub surface: Surface,
@@ -315,6 +317,31 @@ impl Plating {
     }
 }
 
+/// Laid planks, each its own tone over a tiled picture of them: metres on `uv`, `u` along.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Planking {
+    /// A plank every `wide` up `v`, one's edge at 0, as the picture has them.
+    pub wide: f32,
+    /// Each `long`, butts staggered from row to row.
+    pub long: f32,
+    /// 0 to about 1: how far plank differs from plank, and how much is worn and stained.
+    pub varied: f32,
+    pub weather: f32,
+    /// Linear, what sun and salt turn it toward.
+    pub silver: Vec3,
+}
+
+impl Planking {
+    /// In plating's place, its rivet the length negated, which no plating's is.
+    fn packed(&self) -> [[f32; 4]; 3] {
+        [
+            [self.wide.max(1e-3), 0.0, 0.0, -self.long.max(1e-2)],
+            [0.0, 0.0, self.varied, self.weather],
+            self.silver.extend(0.0).into(),
+        ]
+    }
+}
+
 /// ADR 0031/0049: metres on `uv`, curve in tangent w (2 + -1 crease..1 edge), no normal map.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ice {
@@ -363,6 +390,7 @@ impl Default for MaterialDesc {
             uv_offset: [0.0, 0.0],
             casts_shadow: true,
             plating: None,
+            planking: None,
             surface: Surface::Opaque,
             ice: None,
             shading: Shading::Standard,
@@ -403,7 +431,9 @@ impl MaterialU {
             plate: m
                 .ice
                 .as_ref()
-                .map_or_else(|| Plating::packed(m.plating.as_ref()), Ice::packed),
+                .map(Ice::packed)
+                .or_else(|| m.planking.as_ref().map(Planking::packed))
+                .unwrap_or_else(|| Plating::packed(m.plating.as_ref())),
             see: m.surface.packed(),
             shading: m.shading.packed(),
             extension: [if block { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
@@ -758,6 +788,25 @@ mod tests {
         // The flag the shaders skip the picture by is the wear's first number.
         let wgsl = include_str!("shaders/pbr.wgsl");
         assert_eq!(wgsl.matches("if (mat.wear.x > 0.0) {").count(), 2);
+    }
+
+    #[test]
+    fn planking_rides_in_platings_place_its_length_negated() {
+        let planks = Planking {
+            wide: 0.1,
+            long: 5.0,
+            varied: 0.6,
+            weather: 0.5,
+            silver: Vec3::new(0.3, 0.2, 0.1),
+        };
+        assert_eq!(
+            planks.packed(),
+            [
+                [0.1, 0.0, 0.0, -5.0],
+                [0.0, 0.0, 0.6, 0.5],
+                [0.3, 0.2, 0.1, 0.0]
+            ]
+        );
     }
 
     #[test]

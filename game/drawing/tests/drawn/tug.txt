@@ -11,6 +11,7 @@ lamps 6 e9934fce58afb7f5
 deck lights 6 0e1e83c3746454e5
 furniture  cbf29ce484222325
 fittings DeckFittings placements 4 quads 0 signs 0 panes 0 59f0d1528936b764
+fittings DeckLife placements 39 quads 0 signs 0 panes 0 ff5d5bb1c36003bf
 fittings DoorFittings placements 285 quads 0 signs 0 panes 0 8489a666929c7234
 fittings EngineGratings placements 17 quads 0 signs 0 panes 0 c425425504302131
 fittings HoldDressing placements 4 quads 0 signs 0 panes 0 1e10eeeac955d7eb
@@ -21,7 +22,6 @@ fittings MooringFittings placements 16 quads 0 signs 0 panes 0 028e0c09c9ab593b
 fittings PortFittings placements 19 quads 0 signs 0 panes 0 cc6cf13b1562fbce
 fittings ServiceFittings placements 31 quads 0 signs 0 panes 0 345123df72c88888
 fittings StairFittings placements 144 quads 0 signs 0 panes 0 4fd0732b95d612b8
-fittings VentFittings placements 1 quads 0 signs 0 panes 0 3f5409d3fd668315
 fittings lit panes of cell 0005/PortFittings placements 1 quads 0 signs 0 panes 0 4e82f1c6f12fa963
 fittings lit panes of cell 0007/PortFittings placements 7 quads 0 signs 0 panes 0 8dc9fcc460c0d2f7
 fittings panes placements 0 quads 0 signs 0 panes 11 66c3f83721558e63

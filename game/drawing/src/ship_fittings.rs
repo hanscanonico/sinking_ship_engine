@@ -78,7 +78,7 @@ pub const DOORS: Family =
     family("DoorFittings", door_fittings::dress, false).with_casting(door_fittings::CASTING);
 
 /// After her doors, in the order set down; her rigging last, read off the match's rules.
-pub const FAMILIES: [Family; 24] = [
+pub const FAMILIES: [Family; 25] = [
     family("StairFittings", stair_fittings::dress, false)
         .with_casting(stair_fittings::CASTING)
         .taking(BodyPart::Stairs, stair_fittings::has),
@@ -114,6 +114,7 @@ pub const FAMILIES: [Family; 24] = [
         .leaving_out(|at| deck_fittings::drawn(at.layout, at.indoors())),
     family("HouseDressing", crate::house_dressing::dress, true),
     family("MooringFittings", crate::mooring_fittings::dress, false),
+    family("DeckLife", crate::deck_life::dress, true).with_casting(crate::deck_life::CASTING),
     family("MachineryFittings", machinery_fittings::dress, false)
         .with_casting(machinery_fittings::CASTING)
         .taking(BodyPart::Machinery, machinery_fittings::has)
@@ -269,6 +270,20 @@ mod tests {
             "sideboard",
             "wheel_stand",
             "dresser",
+            "barrel",
+            "fish_boxes",
+            "luggage",
+            "folded_chairs",
+            "steamer_chair",
+            "mop_bucket",
+            "trawl_net",
+            "coal_sacks",
+            "creels",
+            "rope_hank",
+            "rope_fender",
+            "ensign_staff",
+            "signal_mast",
+            "search_light",
         ];
         let mut gathered: Vec<&str> = every().flat_map(|f| f.casting.iter().copied()).collect();
         gathered.sort_unstable();

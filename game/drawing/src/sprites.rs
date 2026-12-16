@@ -20,6 +20,9 @@ pub(crate) const BREATH_GLOW: f32 = 0.02;
 pub const SOOT_COLOUR: Vec3 = Vec3::new(0.3, 0.27, 0.23);
 pub const SOOT_GLOW: f32 = 0.5;
 
+/// Baked too (`plumes::picture`), `plumes::BILLOWS` to a side.
+pub(crate) const SMOKE_PICTURE: &str = "baked:billows";
+
 /// An acceleration, sim axes (Unity's `StructureView.SmokeWind`, taken unit).
 pub(crate) const SMOKE_WIND: Vec3 = Vec3::new(-0.45, 0.1, 0.12);
 
@@ -39,6 +42,8 @@ pub enum SpriteLook {
     Churn,
     Steam,
     Soot,
+    /// A funnel's, lit by the day alone.
+    Smoke,
     Dust,
     Splinter,
     Grit,
@@ -61,6 +66,7 @@ impl SpriteLook {
             | SpriteLook::Splinter
             | SpriteLook::Spark => "textures/drop/base_color.png",
             SpriteLook::Scuff => SCUFF_PICTURE,
+            SpriteLook::Smoke => SMOKE_PICTURE,
             SpriteLook::PrintLeft => PRINT_PICTURES[0],
             SpriteLook::PrintRight => PRINT_PICTURES[1],
             SpriteLook::Mist
@@ -75,15 +81,15 @@ impl SpriteLook {
     }
 
     pub fn sheet(self) -> Option<(u32, u32)> {
-        matches!(
-            self,
+        match self {
+            SpriteLook::Smoke => Some((crate::plumes::BILLOWS, crate::plumes::BILLOWS)),
             SpriteLook::Mist
-                | SpriteLook::Churn
-                | SpriteLook::Steam
-                | SpriteLook::Soot
-                | SpriteLook::Breath
-        )
-        .then_some((SMOKE_FRAMES, SMOKE_FRAMES))
+            | SpriteLook::Churn
+            | SpriteLook::Steam
+            | SpriteLook::Soot
+            | SpriteLook::Breath => Some((SMOKE_FRAMES, SMOKE_FRAMES)),
+            _ => None,
+        }
     }
 
     /// Linear share of white, added before pre-exposure is undone; none inside her.
@@ -98,7 +104,8 @@ impl SpriteLook {
             SpriteLook::Steam => Vec3::splat(SPRAY_GLOW),
             SpriteLook::Soot => SOOT_COLOUR * SOOT_GLOW,
             SpriteLook::Breath => Vec3::splat(BREATH_GLOW),
-            SpriteLook::Dust
+            SpriteLook::Smoke
+            | SpriteLook::Dust
             | SpriteLook::Splinter
             | SpriteLook::Grit
             | SpriteLook::Runnel

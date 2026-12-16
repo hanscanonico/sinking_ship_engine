@@ -2,7 +2,7 @@
 
 use crate::her_frame::{Asked, HerFrame, Placed};
 use crate::match_loop::Seen;
-use crate::{afloat, crash, dry, far, fitted, her_lights, kit};
+use crate::{afloat, aloft, crash, dry, far, fitted, her_lights, kit};
 use crate::{paints, people, railings, sinking, spray, swinging, view};
 use glam::{Mat4, Vec3};
 use shoal_jobs::{JobPool, Task};
@@ -18,6 +18,7 @@ pub struct Dressing {
     body: Vec<DrawItem>,
     fittings: Option<far::FarFittings>,
     railings: Option<railings::Railings>,
+    aloft: Option<aloft::Aloft>,
     swinging: Option<swinging::Swinging>,
     lights: Option<her_lights::HerLights>,
     /// Her livery over them (ADR 0038).
@@ -106,6 +107,22 @@ impl Dressing {
             (&*now.pose, hp)
         });
         railings.show(r, seen, paints);
+    }
+
+    /// What flies, smokes and waves about her, in the world: after her frame.
+    pub fn fly(
+        &mut self,
+        r: &mut Renderer,
+        at: &Placed,
+        when: &aloft::When,
+        items: &mut Vec<DrawItem>,
+        grains: &mut Vec<drawing::sprites::Sprite>,
+    ) {
+        if let Some(aloft) = &mut self.aloft {
+            let railings = self.railings.as_ref();
+            let stands = |span: usize| railings.is_none_or(|railings| railings.stands(span));
+            aloft.frame(r, at, when, &stands, items, grains);
+        }
     }
 
     pub fn dry_boxes(&self, at: &Placed) -> Vec<shoal_render::DryBox> {
@@ -208,6 +225,8 @@ impl Dressing {
         log::info!("{panes} cells' panes glow as they are lit, {deck} lights on her open decks");
         her.lights = Some(lights);
         her.swinging = Some(swinging::Swinging::new(dressed.hinged));
+        let finishes = her.finishes.as_ref();
+        her.aloft = finishes.map(|finishes| aloft::Aloft::new(r, &config, finishes));
         her.dry = dry;
         log::info!("her hull held dry in {} boxes", her.dry.count());
         her.afloat = afloat;
