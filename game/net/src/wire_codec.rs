@@ -353,7 +353,7 @@ pub struct WireCodec {
 
 impl WireCodec {
     /// 15 sent what changed since a held snapshot (ADR 0130); 14 CHOICES; 13 the reference's.
-    pub const PROTOCOL_VERSION: i32 = 15;
+    pub const PROTOCOL_VERSION: i32 = 16;
 
     /// A second of snapshots: a client further behind is sent the whole of the next.
     pub const BODIES_HELD: usize = 32;

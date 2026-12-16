@@ -1,0 +1,146 @@
+//! How deep her water stands as drawn, for what meets it: feet, and the eye (ADR 0159).
+
+use crate::flood_field::FloodField;
+use crate::flood_plan::GRID;
+use crate::flood_pool::SEEN;
+use glam::Vec3;
+
+/// Metres under a deck's floor a point may lie and still be on it.
+const UNDER_FLOOR: f32 = 0.4;
+
+#[derive(Clone, Debug, Default)]
+struct Sounded {
+    low: [i32; 2],
+    along: usize,
+    wide: usize,
+    floor: f32,
+    top: f32,
+    /// Along `up`, each column; -∞ where dry, NaN in a wall.
+    faces: Vec<f32>,
+}
+
+/// The water's face over every deck near the eye, in her ship space.
+#[derive(Clone, Debug, Default)]
+pub struct Soundings {
+    up: Vec3,
+    decks: Vec<Sounded>,
+}
+
+impl Soundings {
+    pub fn read(field: &FloodField) -> Soundings {
+        let mut decks = Vec::new();
+        for (_, deck, pool) in field.awake() {
+            let (from, to) = pool.window;
+            let along = to - from;
+            let mut faces = Vec::with_capacity(along * deck.wide);
+            for j in 0..deck.wide {
+                for i in from..to {
+                    let at = deck.at(i, j);
+                    faces.push(if pool.bed[at].is_infinite() {
+                        f32::NAN
+                    } else if pool.h[at] >= SEEN {
+                        pool.face(at)
+                    } else {
+                        f32::NEG_INFINITY
+                    });
+                }
+            }
+            decks.push(Sounded {
+                low: [deck.low[0] + from as i32, deck.low[1]],
+                along,
+                wide: deck.wide,
+                floor: deck.floor as f32,
+                top: deck.top as f32,
+                faces,
+            });
+        }
+        let up = Vec3::new(field.up.x as f32, field.up.y as f32, field.up.z as f32);
+        Soundings { up, decks }
+    }
+
+    /// Metres of water over `at`, below 0 above its face, -∞ over a dry floor; `None` off the field.
+    pub fn over(&self, at: Vec3) -> Option<f32> {
+        let mut best: Option<f32> = None;
+        for deck in &self.decks {
+            if at.y < deck.floor - UNDER_FLOOR || at.y >= deck.top {
+                continue;
+            }
+            if let Some(face) = deck.face(at) {
+                let over = face - self.up.dot(at);
+                best = Some(best.map_or(over, |b| b.max(over)));
+            }
+        }
+        best
+    }
+}
+
+impl Sounded {
+    /// Between the middles of the wet columns round it; dry where its own column is.
+    fn face(&self, at: Vec3) -> Option<f32> {
+        let grid = GRID as f32;
+        let x = at.x / grid - self.low[0] as f32 - 0.5;
+        let z = at.z / grid - self.low[1] as f32 - 0.5;
+        let read = |i: i32, j: i32| {
+            let (i, j) = (usize::try_from(i).ok()?, usize::try_from(j).ok()?);
+            (i < self.along && j < self.wide).then(|| self.faces[j * self.along + i])
+        };
+        let own = read((x + 0.5).floor() as i32, (z + 0.5).floor() as i32)?;
+        if own == f32::NEG_INFINITY {
+            return Some(own);
+        }
+        let (fx, fz) = (x - x.floor(), z - z.floor());
+        let (mut sum, mut weight) = (0.0, 0.0);
+        for (di, dj) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let face = read(x.floor() as i32 + di, z.floor() as i32 + dj);
+            let Some(face) = face.filter(|face| face.is_finite()) else {
+                continue;
+            };
+            let share =
+                (if di == 1 { fx } else { 1.0 - fx }) * (if dj == 1 { fz } else { 1.0 - fz });
+            sum += face * share;
+            weight += share;
+        }
+        (weight > 1e-3).then(|| sum / weight)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sounded(faces: Vec<f32>) -> Soundings {
+        Soundings {
+            up: Vec3::Y,
+            decks: vec![Sounded {
+                low: [4, 8],
+                along: 3,
+                wide: faces.len() / 3,
+                floor: 2.0,
+                top: 5.0,
+                faces,
+            }],
+        }
+    }
+
+    #[test]
+    fn the_depth_is_read_between_the_columns_and_dry_floor_is_dry() {
+        let dry = f32::NEG_INFINITY;
+        let water = sounded(vec![2.5, 2.7, dry]);
+        let at = |column: f32| Vec3::new((4.0 + column) * 0.25, 2.1, 8.5 * 0.25);
+        let near = |got: Option<f32>, want: f32| (got.unwrap() - want).abs() < 1e-4;
+        assert!(near(water.over(at(0.5)), 0.4));
+        assert!(near(water.over(at(1.0)), 0.5));
+        assert!(near(water.over(at(1.9)), 0.6), "its own side of the edge");
+        assert_eq!(water.over(at(2.5)), Some(dry));
+        assert_eq!(water.over(at(3.5)), None, "off the field");
+        assert_eq!(water.over(at(0.5).with_y(9.0)), None, "on another deck");
+    }
+
+    #[test]
+    fn a_wall_holds_no_water_but_the_room_beside_it_does() {
+        let water = sounded(vec![f32::NAN, 2.5, 2.5]);
+        let at = |column: f32| Vec3::new((4.0 + column) * 0.25, 2.0, 8.5 * 0.25);
+        assert_eq!(water.over(at(0.1)), None);
+        assert!((water.over(at(0.9)).unwrap() - 0.5).abs() < 1e-4);
+    }
+}

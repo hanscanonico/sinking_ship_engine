@@ -3,6 +3,7 @@
 use crate::arms::Arms;
 use crate::figure_shading;
 use crate::match_loop::{Between, Seen};
+use crate::sinking::SinkingView;
 use crate::view;
 use drawing::brawl_marks::{Braced, BrawlMarks};
 use drawing::cover::Indoors;
@@ -15,6 +16,7 @@ use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::{Footing, PosedParts, SeatFigures};
 use drawing::seat_place;
 use drawing::sprites::{Sprite, SpriteLook};
+use drawing::wet_bodies::{Damp, Walker, WetBodies};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use shoal_asset::bake::{
     self, default_cache_dir, load_or_bake_figures, BakeOptions, FigureLibrary, ImageSource, TexRole,
@@ -23,7 +25,7 @@ use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
 use shoal_render::Wave;
 use shoal_render::{
-    Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, SkinnedVertex,
+    Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet,
     LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::brawl_rules::BrawlRules;
@@ -355,6 +357,9 @@ pub struct Crowd {
 
 /// Metres: clear of the planks' own depth.
 const SCUFF_LIFT: f32 = 0.01;
+
+/// The share of a body under water from which its hair and face are wet too.
+pub(crate) const SOAKED_THROUGH: f32 = 0.85;
 
 /// As the renderer lays a lying card: x along normal × z, y along normal × x, its top at +y.
 fn lying_turn(normal: Vec3, top: Vec3) -> f32 {
@@ -865,6 +870,8 @@ pub struct People {
     palette: Vec<Mat4>,
     fx: PeopleFx,
     match_clock: Option<f64>,
+    /// Seconds of the match since the last frame.
+    match_step: f32,
     band: SkinnedMeshHandle,
     band_coats: HashMap<i32, MaterialHandle>,
     marks: BrawlMarks,
@@ -874,6 +881,10 @@ pub struct People {
     /// Where her faces are sorted indoors; till made, a figure in any cell of hers is.
     indoors: Option<Indoors>,
     scuffs: Vec<Sprite>,
+    wet: WetBodies,
+    walkers: Vec<Walker>,
+    /// Her first piece's place in the world this frame.
+    ship: Mat4,
 }
 
 impl People {
@@ -922,6 +933,7 @@ impl People {
             palette: Vec::new(),
             fx: PeopleFx::new(seats as u64),
             match_clock: None,
+            match_step: 0.0,
             band: band_mesh(r),
             band_coats: HashMap::new(),
             marks,
@@ -929,6 +941,9 @@ impl People {
             surfaces: None,
             indoors: None,
             scuffs: Vec::new(),
+            wet: WetBodies::new(seats as u64),
+            walkers: Vec::new(),
+            ship: Mat4::IDENTITY,
         }
     }
 
@@ -937,6 +952,12 @@ impl People {
         self.crowd.charge_grains(out);
         self.arms.grains(out);
         out.extend_from_slice(&self.scuffs);
+        self.wet.sprites(self.ship, lying_turn, out);
+    }
+
+    /// How much water struck the eye's own body in the last frame, 0 to 1.
+    pub fn splashed(&self) -> f32 {
+        self.wet.splashed()
     }
 
     /// For the sea's foam (`GashFx::wake`).
@@ -952,6 +973,7 @@ impl People {
         hidden: Option<usize>,
         clock: f32,
         camera: Option<&Camera>,
+        sinking: Option<&SinkingView>,
     ) {
         let Between { then, now, alpha } = between;
         let seconds = match self.clock {
@@ -996,6 +1018,7 @@ impl People {
         );
         self.stir(then, now, alpha, hidden, camera, seconds);
         self.scuff(then, now, alpha, hidden);
+        self.soak(between, hidden, camera, sinking);
         if self.profile && self.crowd.frame.is_multiple_of(60) {
             log::info!(
                 "people: {} drawn, {} posed, {:.2}M triangles",
@@ -1011,6 +1034,11 @@ impl People {
         for placed in self.crowd.placed() {
             let seat = placed.seat;
             let which = self.crowd.figure_of(seat);
+            let wet = worn_wet(
+                self.wet.damp(seat),
+                self.walkers.iter().find(|walker| walker.seat == seat),
+                self.rules.body_height as f32,
+            );
             for &part in self.crowd.parts(seat, placed.detail) {
                 let (_, mesh, _) = &self.gpu[which].parts[part];
                 self.items.push(SkinnedItem {
@@ -1019,6 +1047,7 @@ impl People {
                     transform: placed.transform,
                     palette_offset: placed.palette_offset,
                     layers: layers(placed.inside),
+                    wet,
                 });
             }
         }
@@ -1053,6 +1082,7 @@ impl People {
                         deck_up: view::deck_up(then, now, seat, alpha),
                         camera,
                         dress: &self.dress[seat],
+                        damp: self.wet.damp(seat),
                     },
                     &self.crowd,
                     &self.gpu,
@@ -1105,6 +1135,65 @@ impl People {
         if let Some(surfaces) = &self.surfaces {
             surfaces.doors.borrow_mut().honour(&now.pose);
         }
+    }
+
+    /// Every body's wetness, by the match's clock: a pause stops the drops too.
+    fn soak(
+        &mut self,
+        between: Between,
+        hidden: Option<usize>,
+        camera: Option<&Camera>,
+        sinking: Option<&SinkingView>,
+    ) {
+        let Between { then, now, alpha } = between;
+        let entries = field(&now.snapshot, "seats").as_records();
+        let (at, turn) = view::place(then, now, 0, alpha);
+        self.ship = view::matrix(at, turn);
+        self.walkers.clear();
+        for seat in 0..now
+            .seats
+            .len()
+            .min(then.seats.len())
+            .min(self.crowd.count())
+        {
+            let shown = &now.seats[seat];
+            let Some(entry) = MatchState::entry_of(entries, seat as i32) else {
+                continue;
+            };
+            if shown.body == PlayerBody::Out {
+                continue;
+            }
+            let (at, turn) = view::place(then, now, shown.piece, alpha);
+            let piece = view::matrix(at, turn);
+            let (feet, facing) = view::seat_between(then, now, seat, alpha);
+            let pose = now.pose.of_piece(shown.piece);
+            let sim_feet = sim::Vec3::new(feet.x, feet.y, feet.z);
+            let decks = shown.up == Up::Deck as i32;
+            // As drawn where it is, so a step splashes the water seen.
+            let drawn = sinking.and_then(|view| view.water_over(shown.piece, feet.as_vec3()));
+            let depth = match drawn {
+                _ if !decks => 0.0,
+                Some(over) => over.max(0.0),
+                None => (pose.water_height(sim_feet) - feet.y) as f32,
+            };
+            let world = piece.transform_point3(feet.as_vec3());
+            self.walkers.push(Walker {
+                seat,
+                distance: camera.map_or(0.0, |camera| camera.position.distance(world)),
+                own: Some(seat) == hidden,
+                inside: stands_covered(&pose, self.indoors.as_ref(), sim_feet),
+                walks: shown.piece <= 0 && decks && shown.body == PlayerBody::Grounded,
+                feet: world,
+                up: piece.transform_vector3(Vec3::Y).normalize_or(Vec3::Y),
+                ship: feet.as_vec3(),
+                ahead: Quat::from_rotation_y(-facing as f32) * Vec3::X,
+                depth,
+                soak: field(&entry, "soak").as_f64() as f32,
+                velocity: piece
+                    .transform_vector3(drawing::axes::point(field(&entry, "vel").as_vec3())),
+            });
+        }
+        self.wet.step(&self.walkers, self.match_step);
     }
 
     /// Unity's `BrawlMarks`: a card lying on the deck, its top toward the seat's back.
@@ -1194,6 +1283,7 @@ impl People {
                     transform: Mat4::IDENTITY,
                     palette_offset,
                     layers: layers(placed.inside),
+                    wet: Wet::DRY,
                 });
             }
         }
@@ -1214,12 +1304,14 @@ impl People {
         let match_seconds = match self.match_clock {
             Some(last) if match_at < last - 1.0 => {
                 self.fx.clear();
+                self.wet.clear();
                 0.0
             }
             Some(last) => (match_at - last).max(0.0) as f32,
             None => 0.0,
         };
         self.match_clock = Some(match_at);
+        self.match_step = match_seconds.min(LONGEST_STEP);
         let own = hidden.zip(camera).and_then(|(seat, camera)| {
             if now.seats.get(seat)?.body == PlayerBody::Out || then.seats.len() <= seat {
                 return None;
@@ -1235,6 +1327,21 @@ impl People {
         });
         self.fx
             .step(self.crowd.bodies(), own.as_ref(), seconds, match_seconds);
+    }
+}
+
+/// Up to where the water reached on it; all of it once it was nearly under.
+fn worn_wet(damp: Damp, walker: Option<&Walker>, height: f32) -> Wet {
+    let Some(walker) = walker.filter(|_| damp.amount > 0.0) else {
+        return Wet::DRY;
+    };
+    if damp.reach > SOAKED_THROUGH {
+        return Wet::all(damp.amount);
+    }
+    Wet {
+        amount: damp.amount,
+        below: walker.feet.y + (damp.reach * height * walker.up.y.max(0.0)),
+        sea: false,
     }
 }
 

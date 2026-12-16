@@ -44,5 +44,7 @@ fn vs_skinned(v: SkinIn, @builtin(instance_index) ii: u32) -> VsOut {
     o.uv1 = v.uv1;
     o.view_z = -(g.view * world).z;
     o.layers = u32(inst.normal[3].y);
+    // How wet, and up to what height in the world (ADR 0160).
+    o.wet = vec3<f32>(inst.normal[0].xy, -1.0);
     return o;
 }

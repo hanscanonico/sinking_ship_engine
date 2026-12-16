@@ -39,6 +39,17 @@ pub fn sheet_look(emissive: Vec3) -> MaterialDesc {
     }
 }
 
+/// The water running over her decks: its corners carry its foam and how broken it is.
+pub fn flood_look(emissive: Vec3) -> MaterialDesc {
+    MaterialDesc {
+        surface: Surface::Water(Water {
+            flow: Flow::Field,
+            ..INNER_WATER
+        }),
+        ..sheet_look(emissive)
+    }
+}
+
 pub fn froth_look(round: bool) -> MaterialDesc {
     MaterialDesc {
         roughness: 0.9,

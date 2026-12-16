@@ -8,7 +8,7 @@ use crate::her_frame::{self, Asked, HerFrame, Moment};
 use crate::match_loop::{Between, Ticking};
 use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
-use crate::{applied, audio, flow, menu_view, overlay, sinking, spray};
+use crate::{applied, audio, flow, menu_view, overlay, sinking, spray, wet_eye};
 use glam::Vec3;
 use shell::GameSettings;
 use shoal_app::{Ctx, Game, Input, KeyCode};
@@ -80,6 +80,7 @@ pub struct Play {
     pub room_time: Option<drawing::dusk::TimeOfDay>,
     /// Read once, for a playtest's bot in an online seat.
     pub bot_profiles: std::collections::HashMap<String, Option<Arc<BotProfile>>>,
+    pub wet_eye: wet_eye::WetEye,
 }
 
 impl Play {
@@ -173,8 +174,47 @@ impl Play {
                 hidden,
                 seconds,
                 Some(&self.camera),
+                self.her.sinking.as_ref(),
             );
         }
+    }
+
+    /// The water over the eye, and what it leaves on the lens; `cut` to another eye's view.
+    fn wet_eye(&mut self, r: &mut Renderer, seconds: f32, cut: bool) {
+        let over = self.water_over_eye(r).unwrap_or(wet_eye::Over::None);
+        self.wet_eye.step(over.metres(), seconds, cut);
+        if let Some(people) = &self.her.people {
+            self.wet_eye.splash(people.splashed());
+        }
+        r.lens_wet = self.wet_eye.lens();
+        r.set_immersion(wet_eye::immersion(over, self.camera.position.y));
+    }
+
+    /// Metres: as drawn on the decks near it, else as the sim holds it, else the sea's.
+    fn water_over_eye(&self, r: &Renderer) -> Option<wet_eye::Over> {
+        let game = self.view.game.as_ref()?;
+        let piece = self
+            .view
+            .eyes()
+            .map_or(0, |seat| game.now.seats[seat].piece);
+        let (at, turn) = crate::view::place(&game.then, &game.now, piece, self.view.alpha);
+        let eye = self.camera.position;
+        let ship = crate::view::matrix(at, turn)
+            .inverse()
+            .transform_point3(eye);
+        let drawn = self.her.sinking.as_ref();
+        if let Some(over) = drawn.and_then(|view| view.water_over(piece, ship)) {
+            return Some(wet_eye::Over::Room(over));
+        }
+        let pose = game.now.pose.of_piece(piece);
+        let held = drawing::axes::to_sim(ship);
+        if pose.cell_at(held) != sim::sinking::cell_map::CellMap::NONE {
+            let over = (pose.water_height(held) - held.y) as f32;
+            return Some(wet_eye::Over::Room(over));
+        }
+        let sea = r.ocean.as_ref()?;
+        let face = sinking::swell_of(sea).height(glam::Vec2::new(eye.x, eye.z), r.time);
+        Some(wet_eye::Over::Sea(face - eye.y, sea.sea_level))
     }
 
     /// `nudge` in degrees.
@@ -683,7 +723,8 @@ impl Game for Play {
         let r = &mut *ctx.renderer;
         // A cut: TAA's history and the motion start afresh rather than smear.
         let from = (self.view.game.is_some(), eyes, self.view.ghost_walks());
-        if placed || self.view.seen_from != Some(from) {
+        let cut = placed || self.view.seen_from != Some(from);
+        if cut {
             r.reset_history();
         }
         self.view.seen_from = Some(from);
@@ -711,6 +752,7 @@ impl Game for Play {
         let sunk_at = clock.elapsed();
         her_frame::apply(r, &frame, &sunk, &mut self.light);
         let scened = clock.elapsed();
+        self.wet_eye(r, dt as f32, cut);
         self.pose_people(r, ctx.time as f32);
         // Their wakes lie from the next frame.
         if let Some(people) = &self.her.people {

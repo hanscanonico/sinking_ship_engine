@@ -2,7 +2,7 @@
 
 use crate::{
     atmosphere, lights, motion, ocean, probe, probe_sh, rooms, sampler_entry, screen, sea_contact,
-    shadow, storage_entry, texture_entry, uniform_entry, Renderer, Targets,
+    shadow, storage_entry, texture_entry, uniform_entry, wet_map, Renderer, Targets,
 };
 
 /// Each binding as the shaders declare it (common.wgsl and its fellows).
@@ -90,6 +90,9 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             sampler_entry(36, wgpu::SamplerBindingType::Filtering),
             // The clouds' view (ADR 0078): binding 37.
             air_entries[7],
+            // What indoor water has wet (ADR 0159): bindings 16 and 29.
+            texture_entry(16, wgpu::TextureViewDimension::D2Array),
+            uniform_entry(29, wgpu::ShaderStages::FRAGMENT),
         ],
     })
 }
@@ -109,6 +112,7 @@ pub(crate) struct FrameInputs<'a> {
     pub rooms: &'a rooms::RoomsGpu,
     pub contact: &'a sea_contact::SeaContactGpu,
     pub ocean: &'a ocean::OceanGpu,
+    pub wet_map: &'a wet_map::WetMapGpu,
 }
 
 pub(crate) fn make(
@@ -131,6 +135,7 @@ pub(crate) fn make(
         rooms,
         contact,
         ocean,
+        wet_map,
     } = *inputs;
     let (shadow_view, shadow_sampler) = (&shadow.array_view, &shadow.sampler);
     let view = |binding, v| wgpu::BindGroupEntry {
@@ -246,6 +251,11 @@ pub(crate) fn make(
             },
             // The clouds' view (ADR 0078).
             clouds,
+            view(16, &wet_map.view),
+            wgpu::BindGroupEntry {
+                binding: 29,
+                resource: wet_map.uniform.as_entire_binding(),
+            },
         ],
     })
 }
@@ -298,6 +308,7 @@ impl Renderer {
                 rooms: &self.rooms_gpu,
                 contact: &self.sea_contact_gpu,
                 ocean: &self.ocean_gpu,
+                wet_map: &self.wet_map_gpu,
             },
         );
     }

@@ -317,7 +317,10 @@ impl Movement {
                 continue;
             }
 
-            let pace = rules_by_seat[seat].pace;
+            // Wet clothes weigh, and wet soles slip (ADR 0160).
+            let dry_pace = rules_by_seat[seat].pace;
+            let pace = dry_pace * (1.0 - self.rules.soak_slow * player.soak);
+            let stops = 1.0 - self.rules.soak_slide * player.soak;
             if player.body == PlayerBody::Airborne {
                 // Held as Godot holds a falling body's speed: see Move.
                 player.vel =
@@ -338,6 +341,10 @@ impl Movement {
                     player.stagger_ticks = SimMath::max_i32(player.stagger_ticks, down);
                     self.knocked[seat] = 1;
                 }
+
+                if self.rules.soak_dries > 0.0 {
+                    player.soak = 1.0;
+                }
             }
 
             let mine = &rules_by_seat[seat];
@@ -357,7 +364,7 @@ impl Movement {
             let wet = !self.ghost && self.surfaces.borrow().wet(player.pos, pose_now);
             if wet {
                 depth = self.sea_over(player.surface, player.pos, pose_now);
-                wish = wish.limit_length(self.wade_speed(depth) * pace);
+                wish = wish.limit_length(self.wade_speed(depth) * dry_pace);
                 let flowing = self.current(player.pos);
                 if depth > 0.0 && flowing != Vec2::ZERO {
                     self.flowing[seat] = flowing;
@@ -385,7 +392,8 @@ impl Movement {
                     washed = poured.out * poured.speed * self.rules.current_wade_share;
                 }
 
-                planar = (planar + downhill).move_toward(washed, self.rules.stagger_friction * dt);
+                planar = (planar + downhill)
+                    .move_toward(washed, self.rules.stagger_friction * stops * dt);
                 player.stagger_ticks -= 1;
             } else if wish == Vec2::ZERO && pulled {
                 planar =
@@ -410,7 +418,7 @@ impl Movement {
                 let rate = if wish != Vec2::ZERO {
                     self.rules.ground_accel * pace
                 } else {
-                    self.rules.ground_friction
+                    self.rules.ground_friction * stops
                 };
                 planar = planar.move_toward(wish + push, rate * dt);
                 // Until it moves as its input says, a slide outlasting the stagger is the shover's.

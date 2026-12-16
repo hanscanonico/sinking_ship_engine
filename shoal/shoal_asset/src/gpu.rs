@@ -249,6 +249,7 @@ impl GpuFigure {
                 transform,
                 palette_offset,
                 layers: shoal_render::LAYER_OPEN_AIR,
+                wet: shoal_render::Wet::DRY,
             });
         }
     }

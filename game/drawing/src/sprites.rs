@@ -7,6 +7,8 @@ use glam::{Affine3A, Quat, Vec2, Vec3, Vec4};
 
 /// Not a file: baked at load (`brawl_marks::picture`).
 pub(crate) const SCUFF_PICTURE: &str = "baked:brawl_marks";
+/// Baked too (`wet_bodies::sole`).
+const PRINT_PICTURES: [&str; 2] = ["baked:left_sole", "baked:right_sole"];
 
 /// Glow on the screen whatever the exposure (SceneAuthoring's SprayGlow and DropGlow).
 pub(crate) const DROP_GLOW: f32 = 0.55;
@@ -45,6 +47,8 @@ pub enum SpriteLook {
     /// Glows in its own colour (the client's, from the grain's colour).
     Spark,
     Scuff,
+    PrintLeft,
+    PrintRight,
 }
 
 impl SpriteLook {
@@ -57,6 +61,8 @@ impl SpriteLook {
             | SpriteLook::Splinter
             | SpriteLook::Spark => "textures/drop/base_color.png",
             SpriteLook::Scuff => SCUFF_PICTURE,
+            SpriteLook::PrintLeft => PRINT_PICTURES[0],
+            SpriteLook::PrintRight => PRINT_PICTURES[1],
             SpriteLook::Mist
             | SpriteLook::Churn
             | SpriteLook::Steam
@@ -97,7 +103,9 @@ impl SpriteLook {
             | SpriteLook::Grit
             | SpriteLook::Runnel
             | SpriteLook::Spark
-            | SpriteLook::Scuff => Vec3::ZERO,
+            | SpriteLook::Scuff
+            | SpriteLook::PrintLeft
+            | SpriteLook::PrintRight => Vec3::ZERO,
         }
     }
 }

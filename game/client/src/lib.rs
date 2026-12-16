@@ -53,6 +53,7 @@ mod swinging;
 pub mod ui_look;
 pub mod veil;
 mod view;
+mod wet_eye;
 
 use play::Play;
 use shoal_app::AppConfig;
@@ -317,6 +318,7 @@ pub fn run() {
         session: None,
         room_time: None,
         bot_profiles: std::collections::HashMap::new(),
+        wet_eye: Default::default(),
     };
     #[cfg(feature = "dev")]
     if let Some(path) = &args.shot {

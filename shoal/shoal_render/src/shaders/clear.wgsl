@@ -27,6 +27,7 @@ const WATER_MURK_PX: f32 = 8.0;
 // How many times the bent view is looked for behind the water, each half as far as the last.
 const BEND_TRIES: u32 = 3u;
 const RIPPLES: u32 = 5u;
+const RIPPLE_SOFTER: f32 = 0.85;
 // The scum along its edge, and how much of the pixel it covers at its edge at most.
 const SCUM: vec3<f32> = vec3<f32>(0.42, 0.45, 0.40);
 const SCUM_COVER: f32 = 0.6;
@@ -71,8 +72,8 @@ struct Ripples {
     lost: f32,
 };
 
-// Capillary-gravity waves in drifting groups, each next 0.62 as long, 0.85 as steep, golden-turned.
-fn water_ripples(xz: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> Ripples {
+// Capillary-gravity waves in drifting groups, each next 0.62 as long, less steep, golden-turned.
+fn water_ripples(xz: vec2<f32>, t: f32, longest: f32, steep: f32, softer: f32, foot: f32) -> Ripples {
     var r: Ripples;
     r.slope = vec2<f32>(0.0);
     r.lost = 0.0;
@@ -96,7 +97,7 @@ fn water_ripples(xz: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> 
         r.slope += dir * (high * keep * cos(2.0 * PI * fract(turns)));
         r.lost += 0.5 * high * high * (1.0 - keep);
         len *= 0.62;
-        s *= 0.85;
+        s *= softer;
     }
     return r;
 }
@@ -172,6 +173,8 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
 // Flowing water (ADR 0055): two flow-map copies, each restarted every FLOW_PERIOD s.
 const FLOW_PERIOD: f32 = 1.6;
 const FLOW_CARRIED_MOST: f32 = 2.5;
+// Its own where the flow turns within metres: carried further, its picture shears.
+const FIELD_PERIOD: f32 = 0.5;
 // From FLOW_CHOPPY m/s, ripples half as long as still water's and FLOW_STEEPER times as steep.
 const FLOW_CHOPPY: f32 = 2.0;
 const FLOW_STEEPER: f32 = 3.0;
@@ -179,6 +182,28 @@ const FLOW_STEEPER: f32 = 3.0;
 const WHITEWATER: vec3<f32> = vec3<f32>(0.80, 0.84, 0.84);
 const FOAM_PATCH: f32 = 1.1;
 const FOAM_LACE: f32 = 0.16;
+// Her decks' water: ripples' steepness where calm and where broken, times the material's.
+const FIELD_CALM: f32 = 0.35;
+const FIELD_CHOPPY: f32 = 2.6;
+// Its ripples run longer than still water's, and each next one is this much less steep.
+const FIELD_LONGER: f32 = 1.5;
+const FIELD_SOFTER: f32 = 0.6;
+// Its foam: patches, filaments and bubbles across (m), how far it is drawn out (s), its relief (m).
+const FIELD_PATCH: f32 = 0.9;
+const FIELD_LACE: f32 = 0.21;
+const FIELD_BUBBLES: f32 = 0.055;
+const FIELD_WARP: f32 = 0.31;
+const FIELD_WARPED: f32 = 0.22;
+const FIELD_HOLLOW: f32 = 1.1;
+const FIELD_DRAWN: f32 = 0.07;
+const FIELD_RELIEF: f32 = 0.012;
+const FIELD_BUMP: f32 = 0.02;
+const FOAM_ROUGH: f32 = 0.75;
+// Its leading edge: how deep it is whole (m), how ragged, and the scum left of still water's.
+const FIELD_EDGE: f32 = 0.012;
+const FIELD_RAGGED: f32 = 0.14;
+const FIELD_SCUM: f32 = 0.12;
+const FIELD_BEND_NEAR: f32 = 0.8;
 const STREAK: vec2<f32> = vec2<f32>(0.09, 1.2);
 const FOAM_MOST: f32 = 0.7;
 const FROTH_COVER: f32 = 0.62;
@@ -202,6 +227,26 @@ fn foam_noise(p: vec2<f32>, wide: vec2<f32>, lace: vec2<f32>) -> f32 {
     return 0.55 * coarse + 0.45 * fine;
 }
 
+// Filaments where `amount` is low, closing over the water as it nears 1.
+fn field_foam(p: vec2<f32>, drawn: vec2<f32>, amount: f32) -> f32 {
+    let patches = cloud_noise(p / FIELD_PATCH);
+    // Each noise turned its own way and warped: on one lattice the lace closes into squares.
+    let warp = vec2<f32>(
+        cloud_noise(p / FIELD_WARP + vec2<f32>(4.7, 21.3)),
+        cloud_noise(p / FIELD_WARP + vec2<f32>(37.9, 8.1)),
+    ) - 0.5;
+    let q = p + warp * FIELD_WARPED;
+    let one = mat2x2<f32>(0.83, 0.56, -0.56, 0.83) * (q + drawn);
+    let two = mat2x2<f32>(0.34, -0.94, 0.94, 0.34) * (q - drawn);
+    let lace = 0.5 * (cloud_noise(one / FIELD_LACE) + cloud_noise(two / (FIELD_LACE * 0.8)));
+    let bubbles = cloud_noise(two / FIELD_BUBBLES + vec2<f32>(9.1, 3.3));
+    let threads = 0.68 * (1.0 - abs(2.0 * lace - 1.0)) + 0.32 * (1.0 - abs(2.0 * bubbles - 1.0));
+    let dense = amount * (0.5 + patches);
+    // Closed over, it is still a heap of bubbles, thinner in their hollows.
+    let heaped = 1.0 - FIELD_HOLLOW * (1.0 - bubbles) * (1.0 - lace);
+    return smoothstep(0.95 - dense, 1.25 - dense, threads) * (0.45 + 0.5 * min(dense, 1.0)) * heaped;
+}
+
 // Still water's ripples run on the world's level, as they always have.
 fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     let shape = mat.see_shape;
@@ -211,13 +256,14 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     f.white = 0.0;
     f.keep = 1.0;
     if (kind < 0.5) {
-        let rip = water_ripples(i.world.xz, t, shape.z, shape.y, foot);
+        let rip = water_ripples(i.world.xz, t, shape.z, shape.y, RIPPLE_SOFTER, foot);
         f.n = normalize(geo + vec3<f32>(-rip.slope.x, 0.0, -rip.slope.y));
         f.lost = rip.lost;
         return f;
     }
     let sheet = kind > 1.5 && kind < 2.5;
-    let froth = kind > 2.5;
+    let field = kind > 3.5;
+    let froth = kind > 2.5 && !field;
     let speed = max(i.tangent.w, 0.0);
 
     // A level face's pattern on the world's x and z; a sheet's across it and down it.
@@ -237,21 +283,43 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     let p = vec2<f32>(dot(i.world, across), dot(i.world, along));
 
     let carried = flow * min(1.0, FLOW_CARRIED_MOST / max(length(flow), 1e-4));
-    let phase0 = fract(t / FLOW_PERIOD);
-    let phase1 = fract(t / FLOW_PERIOD + 0.5);
+    let period = select(FLOW_PERIOD, FIELD_PERIOD, field);
+    let phase0 = fract(t / period);
+    let phase1 = fract(t / period + 0.5);
     let w0 = 1.0 - abs(2.0 * phase0 - 1.0);
     let w1 = 1.0 - w0;
-    let q0 = p - carried * (phase0 * FLOW_PERIOD);
-    let q1 = p - carried * (phase1 * FLOW_PERIOD) + vec2<f32>(0.37, 0.71) * shape.z;
+    let q0 = p - carried * (phase0 * period);
+    let q1 = p - carried * (phase1 * period) + vec2<f32>(0.37, 0.71) * shape.z;
 
     let fast = clamp(length(flow) / FLOW_CHOPPY, 0.0, 1.0);
-    let len = shape.z * (1.0 - 0.5 * fast);
-    let steep = shape.y * (1.0 + (FLOW_STEEPER - 1.0) * fast);
-    let r0 = water_ripples(q0, t, len, steep, foot);
-    let r1 = water_ripples(q1, t, len, steep, foot);
+    let len = shape.z * select(1.0 - 0.5 * fast, FIELD_LONGER, field);
+    let softer = select(RIPPLE_SOFTER, FIELD_SOFTER, field);
+    var steep = shape.y * (1.0 + (FLOW_STEEPER - 1.0) * fast);
+    if (field) {
+        steep = shape.y * mix(FIELD_CALM, FIELD_CHOPPY, clamp(i.uv.y, 0.0, 1.0));
+    }
+    let r0 = water_ripples(q0, t, len, steep, softer, foot);
+    let r1 = water_ripples(q1, t, len, steep, softer, foot);
     let slope = r0.slope * w0 + r1.slope * w1;
     f.n = normalize(geo - across * slope.x - along * slope.y);
     f.lost = r0.lost * w0 + r1.lost * w1;
+
+    if (field) {
+        let amount = i.uv.x;
+        if (amount > 0.01) {
+            let drawn = carried * FIELD_DRAWN;
+            let shift = vec2<f32>(31.7, 11.3);
+            let here = field_foam(q0, drawn, amount) * w0 + field_foam(q1 + shift, drawn, amount) * w1;
+            let dx = vec2<f32>(FIELD_BUMP, 0.0);
+            let ax = field_foam(q0 + dx, drawn, amount) * w0 + field_foam(q1 + shift + dx, drawn, amount) * w1;
+            let az = field_foam(q0 + dx.yx, drawn, amount) * w0 + field_foam(q1 + shift + dx.yx, drawn, amount) * w1;
+            let far = clamp(foot / FIELD_LACE * 2.0 - 0.25, 0.0, 1.0);
+            f.white = mix(here, amount * amount * 0.7, far);
+            let rise = vec2<f32>(ax - here, az - here) * (FIELD_RELIEF / FIELD_BUMP * (1.0 - far));
+            f.n = normalize(f.n - across * rise.x - along * rise.y);
+        }
+        return f;
+    }
 
     let wide = select(vec2<f32>(FOAM_PATCH), STREAK * 3.0, sheet);
     let lace = select(vec2<f32>(FOAM_LACE), STREAK, sheet);
@@ -322,21 +390,24 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let shape = mat.see_shape;
 
     let face = water_face(i, geo, foot);
-    if (mat.see_flow.x > 2.5) {
+    if (mat.see_flow.x > 2.5 && mat.see_flow.x < 3.5) {
         return froth_out(i, face);
     }
-    let sheet = mat.see_flow.x > 1.5;
+    let sheet = mat.see_flow.x > 1.5 && mat.see_flow.x < 2.5;
     if (face.keep <= 0.002) { discard; }
     let n = face.n;
     let still = clamp(mat.params.y, 0.02, 1.0);
-    let rough = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
+    let wet = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
+    let rough = mix(wet, max(wet, FOAM_ROUGH), face.white);
 
     let uv0 = i.clip.xy * g.screen.zw;
     let straight = scene_at(uv0);
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
     // Where what is behind the bent view stands in front (a leg out of it) or off screen: halve.
     let bent = normalize(mix(-v, refract(-v, n, 1.0 / WATER_IOR), shape.x));
-    let far = min(thick0, select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
+    // Close to the eye a whole bend leaps across the view and breaks on whatever stands there.
+    let near = select(1e9, dist * FIELD_BEND_NEAR, mat.see_flow.x > 3.5);
+    let far = min(min(thick0, near), select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
     var uv = uv0;
     var behind = straight;
     var share = 1.0;
@@ -384,9 +455,17 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let band = clamp(max(step_px / max(foot, 1e-5) * SCUM_WIDE, step_px * SCUM_PX), 1e-4, max(shape.w, 1e-4));
     let edge = 1.0 - smoothstep(0.0, band, max(under, 0.0));
     let broken = cloud_noise(i.world.xz * 14.0 + vec2<f32>(0.0, g.clock.x * 0.05));
-    let scum = SCUM_COVER * edge * (0.4 + 0.6 * broken) * (1.0 - face.white);
+    let field = mat.see_flow.x > 3.5;
+    let scum = SCUM_COVER * edge * (0.4 + 0.6 * broken) * (1.0 - face.white) * select(1.0, FIELD_SCUM, field);
     let cover = scum + face.white;
-    let thin = select(1.0, smoothstep(0.0, max(band * EDGE_THIN, step_px * EDGE_PX), max(under, 0.0)), edged);
+    var whole = max(band * EDGE_THIN, step_px * EDGE_PX);
+    var deep = max(under, 0.0);
+    if (field) {
+        let torn = cloud_noise(i.world.xz / FIELD_RAGGED) + 0.5 * cloud_noise(i.world.xz / (FIELD_RAGGED * 0.3));
+        whole = max(whole, FIELD_EDGE);
+        deep = max(deep - FIELD_EDGE * 0.6 * torn, 0.0);
+    }
+    let thin = select(1.0, smoothstep(0.0, whole, deep), edged);
 
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);

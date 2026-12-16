@@ -145,6 +145,10 @@ python tools/flicker.py --against before.json   # each kind's seconds blinking b
 python tools/flicker.py --frames DIR --start 0:14   # frames already filmed (CPU)
 ```
 
+Her water inside (CPU; ADR 0159): `cargo run --release -p last_one_dry --example flood_map --
+[SHIP [X Y Z [FROM TO EVERY]]]` runs the drawn field round an eye at X Y Z, says how far each
+deck's water lies from the sim's, and draws it from above into `flood-out/`.
+
 The soak (CPU, no window): bots-only matches played to their end, every tick checked
 (positions finite, seats on their floors, knockouts consistent, matches ending, no panic;
 stuck bots and eyes in her solids reported softly). Run it after changing the sim or the bots; a finding's repro line

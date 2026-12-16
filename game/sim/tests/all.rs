@@ -181,6 +181,8 @@ mod sink_schedule;
 mod sink_schedule_golden;
 #[path = "snapshot_fields.rs"]
 mod snapshot_fields;
+#[path = "soaking.rs"]
+mod soaking;
 #[path = "spatial_index.rs"]
 mod spatial_index;
 #[path = "spectate.rs"]

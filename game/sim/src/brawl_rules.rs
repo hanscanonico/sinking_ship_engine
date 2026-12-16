@@ -135,6 +135,12 @@ pub struct BrawlRules {
     pub breath_regen: f64,
     pub cold_meter: f64,
     pub cold_regen: f64,
+    /// Seconds a body soaked through takes to dry; 0 wets none (ADR 0160).
+    pub soak_dries: f64,
+    /// 0…1, lost by one soaked through: of its pace, of cold_regen, of what stops its slide.
+    pub soak_slow: f64,
+    pub soak_chill: f64,
+    pub soak_slide: f64,
     /// Out of wind and swell (est. a half); never refills while swimming, so every match ends.
     pub pocket_cold_rate: f64,
     pub climb_reach: f64,
@@ -267,6 +273,10 @@ impl Default for BrawlRules {
             breath_regen: 0.0,
             cold_meter: 0.0,
             cold_regen: 0.0,
+            soak_dries: 0.0,
+            soak_slow: 0.0,
+            soak_chill: 0.0,
+            soak_slide: 0.0,
             pocket_cold_rate: 0.0,
             climb_reach: 0.0,
             climb_time: 0.0,
@@ -495,6 +505,7 @@ impl BrawlRules {
             ("current_least", self.current_least),
             ("scramble_drain", self.scramble_drain),
             ("hang_drain", self.hang_drain),
+            ("soak_dries", self.soak_dries),
         ];
         for (field, value) in not_negative {
             if value < 0.0 {
@@ -559,6 +570,9 @@ impl BrawlRules {
             ("crate_brace_reduction", self.crate_brace_reduction),
             ("current_wade_share", self.current_wade_share),
             ("wet_grip", self.wet_grip),
+            ("soak_slow", self.soak_slow),
+            ("soak_chill", self.soak_chill),
+            ("soak_slide", self.soak_slide),
         ] {
             must(
                 value < 0.0 || value > 1.0,

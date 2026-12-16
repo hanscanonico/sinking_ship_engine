@@ -71,6 +71,8 @@ pub(crate) struct PostU {
     purkinje: f32,
     /// `LocalExposure::packed`: its lift, then its lower; zeros for none.
     local: [[f32; 4]; 2],
+    /// Water on the lens 0 to 1, seconds, the picture's width over its height (ADR 0161).
+    lens: [f32; 4],
 }
 
 struct GlobalsSetup {
@@ -223,6 +225,12 @@ impl Renderer {
             lut_size: post::LUT_SIZE as f32,
             purkinje: light.purkinje.clamp(0.0, 1.0),
             local: crate::LocalExposure::packed(light.local_exposure),
+            lens: [
+                self.lens_wet.clamp(0.0, 1.0),
+                self.clock,
+                self.width as f32 / self.height.max(1) as f32,
+                0.0,
+            ],
         };
         self.ctx
             .queue
@@ -431,6 +439,17 @@ impl Renderer {
                 label: Some("frame tail"),
             });
         let tail_step = self.timer.begin_step(&mut tail, "tail");
+        if let Some(water) = &self.immersion {
+            let (eye, view_proj) = (cam.position, self.view.view_proj);
+            self.under_gpu.write(
+                &self.ctx.queue,
+                water,
+                (eye, cam.near),
+                view_proj,
+                self.clock,
+            );
+            self.under_gpu.encode(&mut tail, &self.targets, &self.timer);
+        }
         self.encode_tail(
             &mut tail,
             output,

@@ -71,6 +71,8 @@ pub struct InnerWater {
     grids: Vec<Option<FlowGrid>>,
     gridded: Vec<bool>,
     flowing: bool,
+    /// Per cell, along her, where `FloodField` draws its water and no sheet is.
+    covered: Vec<Option<(f64, f64)>>,
 }
 
 impl InnerWater {
@@ -99,12 +101,17 @@ impl InnerWater {
             grids: vec![None; count],
             gridded: vec![false; count],
             flowing: false,
+            covered: Vec::new(),
         }
     }
 
     pub fn with_flow(mut self, flow: WaterFlow) -> InnerWater {
         self.flow = Some(flow);
         self
+    }
+
+    pub fn cover(&mut self, covered: Vec<Option<(f64, f64)>>) {
+        self.covered = covered;
     }
 
     /// Set under each frame's pose before `show`.
@@ -138,6 +145,14 @@ impl InnerWater {
 
                 // Its slosh is stepped every frame, drawn or not.
                 let slope = self.slosh.slope(cell, level);
+                let covered = self.covered.get(cell).copied().flatten();
+                if covered.is_some() {
+                    self.built[cell] = false;
+                }
+                let left = outside(self.cells.box_of(cell as i32), covered);
+                if left.iter().all(Option::is_none) {
+                    continue;
+                }
                 if let Some(seen) = eye {
                     if self.built[cell]
                         && !(cell + self.shown).is_multiple_of(EVERY)
@@ -181,10 +196,12 @@ impl InnerWater {
                         &mut self.reaches,
                     )
                 });
-                if masked {
-                    self.masked(&mut builder, cell, level, sheet, pocket);
-                } else {
-                    self.sheet(&mut builder, cell, level, sheet, pocket);
+                for aabb in left.into_iter().flatten() {
+                    if masked {
+                        self.masked(&mut builder, aabb, level, sheet, pocket);
+                    } else {
+                        self.sheet(&mut builder, aabb, level, sheet, pocket);
+                    }
                 }
 
                 self.carry(&mut builder, cell);
@@ -243,8 +260,7 @@ impl InnerWater {
         x * x + y * y + z * z > NEAR * NEAR
     }
 
-    fn sheet(&self, builder: &mut MeshBuilder, cell: usize, level: f64, up: Vec3, pocket: bool) {
-        let aabb = self.cells.box_of(cell as i32);
+    fn sheet(&self, builder: &mut MeshBuilder, aabb: Aabb, level: f64, up: Vec3, pocket: bool) {
         if level <= lowest(aabb, aabb.position.y + CellMap::DRY, up)
             || level >= highest(aabb, aabb.end().y, up)
         {
@@ -336,12 +352,11 @@ impl InnerWater {
     fn masked(
         &mut self,
         builder: &mut MeshBuilder,
-        cell: usize,
+        aabb: Aabb,
         level: f64,
         up: Vec3,
         pocket: bool,
     ) {
-        let aabb = self.cells.box_of(cell as i32);
         let level = level.max(lowest(aabb, aabb.position.y + CellMap::DRY, up) + CLEAR);
         let paint = if pocket {
             POCKET_PAINT
@@ -512,6 +527,22 @@ impl InnerWater {
 
         (starboard - port > INSET).then_some((port, starboard, rest, slope))
     }
+}
+
+/// A cell's box but for a stretch of it along her: what lies aft of it and what lies ahead.
+fn outside(aabb: Aabb, covered: Option<(f64, f64)>) -> [Option<Aabb>; 2] {
+    let Some((low, high)) = covered else {
+        return [Some(aabb), None];
+    };
+    let part = |from: f64, to: f64| {
+        (to - from > INSET).then(|| {
+            Aabb::new(
+                Vec3::new(from, aabb.position.y, aabb.position.z),
+                Vec3::new(to - from, aabb.size.y, aabb.size.z),
+            )
+        })
+    };
+    [part(aabb.position.x, low), part(high, aabb.end().x)]
 }
 
 /// `from` and `to`: (bow, port, starboard).

@@ -25,7 +25,7 @@ struct VsOut {
     @location(3) uv: vec2<f32>,
     @location(4) view_z: f32,
     @location(5) @interpolate(flat) layers: u32,
-    // x how wet, below height y (`Wet`, ADR 0016); z 1 if wet against the sea, y its reach.
+    // x how wet, below height y (`Wet`, ADR 0016); z 1 wet against the sea, y its reach; -1 a body.
     @location(6) @interpolate(flat) wet: vec3<f32>,
     // Its place this frame and last, unjittered (motion.wgsl): the prepass's velocity.
     @location(7) now: vec4<f32>,
@@ -36,6 +36,9 @@ struct VsOut {
 
 // A wet band fades over WET_EDGE metres; a soaked face is this rough (lib.rs's).
 const WET_EDGE: f32 = 0.05;
+// Cloth draws the water up this far (m); a body's colour darkens less than her planks.
+const WICKS: f32 = 0.09;
+const BODY_DARKENS: f32 = 0.6;
 const WET_ROUGHNESS: f32 = 0.12;
 
 // A hand-made smoothstep, as the height may be 1e30; the live sea read only where `live`.
@@ -45,8 +48,37 @@ fn wetness(wet: vec3<f32>, world: vec3<f32>, view_z: f32, live: bool) -> f32 {
         return wet.x * sea_wetness(world, wet.y, view_z * 2.0 * g.screen.w, live);
     }
     let height = world.y;
-    let t = clamp((wet.y + WET_EDGE - height) / (2.0 * WET_EDGE), 0.0, 1.0);
+    let edge = select(WET_EDGE, WICKS, wet.z < -0.5);
+    let t = clamp((wet.y + edge - height) / (2.0 * edge), 0.0, 1.0);
     return wet.x * t * t * (3.0 - 2.0 * t);
+}
+
+// Cloth soaks and darkens but never shines as a hard face does.
+const WET_CLOTH: f32 = 0.55;
+const WET_FILM: f32 = 0.05;
+// Under her lamps soaked planks are still read: less than plating by the sea.
+const WET_DARKENS: f32 = 0.6;
+// How much of a floor's grain a standing film hides.
+const FILM_LEVELS: f32 = 0.85;
+
+fn wet_roughness(own: f32, soaked: f32, film: f32) -> f32 {
+    let soft = smoothstep(0.82, 0.97, own) * (1.0 - film);
+    return mix(own, mix(mix(WET_ROUGHNESS, WET_FILM, film), WET_CLOTH, soft), soaked);
+}
+
+// Her own wetness and what the water inside her left, where it ran (ADR 0159).
+fn soaked_by_all(i: VsOut, front: bool, live: bool) -> Soaked {
+    var all = Soaked(0.0, 0.0, 0.0);
+    let body = i.wet.z < -0.5;
+    if ((i.layers & 2u) != 0u && !body) {
+        let geo = normalize(i.normal);
+        all = soaked_at(i.world, select(-geo, geo, front), i.view_z * 2.0 * g.screen.w, linear_clamp);
+    }
+    all.dark = all.wet * WET_DARKENS;
+    let own = wetness(i.wet, i.world, i.view_z, live);
+    all.wet = max(all.wet, own);
+    all.dark = max(all.dark, own * select(1.0, BODY_DARKENS, body));
+    return all;
 }
 
 // A wire (ADR 0025) stays this many pixels from its axis at least, so it never breaks up.
@@ -153,16 +185,16 @@ fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
     let nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
     let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
     let tn = vec3<f32>(nxy * mat.params.z, tz);
-    let sn = normalize(t * tn.x + b * tn.y + n * tn.z);
+    let soaked = soaked_by_all(i, front, false);
+    let sn = normalize(mix(normalize(t * tn.x + b * tn.y + n * tn.z), n, soaked.film * FILM_LEVELS));
     let orm = textureSample(t_orm, s_mat, i.uv);
     // The sea's cascades are summed after the prepass: its mean level stands for them here.
-    let soaked = wetness(i.wet, i.world, i.view_z, false);
     var rough_own = orm.g * mat.params.y;
     // Its baked wear, as the lit pass has it: the reflections are traced by this roughness.
     if (mat.wear.x > 0.0) {
         rough_own = wear_roughness(rough_own, wear_at(i.uv1, i.uv));
     }
-    let rough = clamp(mix(rough_own, WET_ROUGHNESS, soaked), 0.045, 1.0);
+    let rough = clamp(wet_roughness(rough_own, soaked.wet, soaked.film), 0.045, 1.0);
     return vec4<f32>(oct_encode(sn), rough, select(0.0, 1.0, (i.layers & 2u) != 0u));
 }
 
@@ -175,7 +207,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let orm = textureSample(t_orm, s_mat, i.uv);
     let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
     var ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
-    let soaked = wetness(i.wet, i.world, i.view_z, true);
+    let soaked = soaked_by_all(i, front, true);
     var rough_own = mix(orm.g * mat.params.y + plated.rough, plated.finish.x, plated.finish.z);
     var metal_own = mix(orm.b * mat.params.x, plated.finish.y, plated.finish.z);
     let tinted = mix(base.rgb, base_s.rgb * plated.paint.rgb, plated.paint.a);
@@ -188,7 +220,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         metal_own = wear_metal(metal_own, worn);
         painted = wear_paint(painted, worn);
     }
-    let rough_surface = clamp(mix(rough_own, WET_ROUGHNESS, soaked), 0.045, 1.0);
+    let rough_surface = clamp(wet_roughness(rough_own, soaked.wet, soaked.film), 0.045, 1.0);
     let metal = clamp(metal_own, 0.0, 1.0);
 
     var n = normalize(i.normal);
@@ -202,6 +234,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
     let tn = vec3<f32>(nxy * mat.params.z - plated.slope * tz, tz);
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
+    n = normalize(mix(n, geo, soaked.film * FILM_LEVELS));
     n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, geo, i.tangent, i.world, i.uv);
     let rough = shade_roughness(spec_aa_roughness(n, rough_surface));
     // GTAO, the screen's reflections and bounced light, the contact shadows (ADR 0036).
@@ -217,7 +250,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let a = rough * rough;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
-    let albedo = shade_albedo(mix(painted, painted * painted, soaked));
+    let albedo = shade_albedo(mix(painted, painted * painted, soaked.dark));
     let f0 = shade_f0(mix(vec3<f32>(0.04), albedo, metal));
     let diffuse_col = albedo * (1.0 - metal);
 
@@ -288,3 +321,4 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 #import shadows
 #import rooms
 #import sea_contact
+#import wet_map

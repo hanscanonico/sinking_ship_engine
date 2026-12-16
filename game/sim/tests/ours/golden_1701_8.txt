@@ -67,18 +67,18 @@ must 1 thrown · 1 bakes · drawn
 04:23.4 seat 5 out · cold · place 8
 04:24.4 prop 0 lost
 04:24.9 lurched · heel +24°
+04:27.4 seat 4 out · cold · place 7
 04:30.8 Finder aboard · loose
 04:34.5 seat 6 takes High jump · loose
-04:37.4 seat 1 out · cold · place 7
 04:42.2 Sprint aboard · loose
-04:42.6 seat 3 out · cold · place 6
-04:45.6 seat 2 takes Sprint · loose
-04:49.0 seat 2 drops Sprint
-04:49.0 seat 2 drops Heavy hands
-04:49.0 seat 2 out · cold · place 5
-04:50.1 seat 0 drops Strong arms
-04:50.1 seat 0 out · cold · place 4
-04:50.4 seat 6 takes Strong arms · loose
+04:44.7 seat 3 out · cold · place 6
+04:45.8 seat 2 takes Sprint · loose
+04:49.3 seat 2 drops Sprint
+04:49.3 seat 2 drops Heavy hands
+04:49.3 seat 2 out · cold · place 5
+04:50.0 seat 0 drops Strong arms
+04:50.0 seat 0 out · cold · place 4
+04:50.3 seat 6 takes Strong arms · loose
 04:53.1 prop 4 lost
 04:53.1 prop 5 lost
 04:53.1 prop 6 lost
@@ -94,30 +94,20 @@ must 1 thrown · 1 bakes · drawn
 04:53.1 Undertow lost · spot 4
 04:53.1 Finder lost · loose
 04:53.9 hatch_hold leaking
+04:54.6 seat 6 drops High jump
+04:54.6 seat 6 drops Strong arms
+04:54.6 seat 6 out · cold · place 3
 04:56.8 poop_space flooding
+04:59.9 seat 1 out · cold · place 2
 05:01.9 Sprint aboard · loose
-05:02.3 seat 4 out · cold · place 3
 05:03.2 the plunge
-05:03.4 seat 7 drops Steady
-05:03.4 seat 7 drops Sprint
-05:03.4 seat 7 drops Undertow
-05:03.4 seat 7 drops Heavy hands
-05:03.4 seat 7 out · cold · place 2
-05:06.8 hold lamps drowned
-05:10.0 wheelhouse flooding
-05:16.5 Brace kick aboard · loose
-05:18.1 Steady lost · loose
-05:18.1 Sprint lost · loose
-05:18.1 Undertow lost · loose
-05:18.1 Heavy hands lost · loose
-05:27.3 water through stair_engine_room_deckhouse_hall
-05:30.2 Undertow aboard · loose
-05:34.4 saloon lamps drowned
-05:40.5 seat 6 drops High jump
-05:40.5 seat 6 drops Strong arms
-05:40.5 seat 6 out · cold · place 1
-winner seat 6 at 05:03.4 · played on to 05:40.5 · digest b929fe4438aab035
-2 of 8 seats in at the plunge 05:03.2
-sinking at the end of the match: physics 0:12:04 (on the paced clock, Q20) · seen 92% · sea 3.43 m up her · trim +5.0° · list +58.5° · aft_peak 3.79 m · poop_space 0.21 m · aft_bilge_p 0.57 m · aft_bilge_s 4.63 m · aft_cabins 4.03 m · engine_bilge_s 3.38 m · engine_room 4.93 m · hold_bilge 6.92 m · hold 4.78 m · hold_wing_s full · hold_fwd_top 3.40 m · forepeak 5.41 m · deckhouse_cabins 2.22 m · deckhouse_hall 2.63 m · saloon 2.94 m
+05:05.2 seat 7 drops Steady
+05:05.2 seat 7 drops Sprint
+05:05.2 seat 7 drops Undertow
+05:05.2 seat 7 drops Heavy hands
+05:05.2 seat 7 out · cold · place 1
+winner seat 7 at 04:59.9 · played on to 05:05.2 · digest c092c33c895b88e8
+1 of 8 seats in at the plunge 05:03.2
+sinking at the end of the match: physics 0:12:03 (on the paced clock, Q20) · seen 92% · sea 3.35 m up her · trim +4.9° · list +57.3° · aft_peak 3.80 m · poop_space 0.12 m · aft_bilge_p 0.57 m · aft_bilge_s 4.60 m · aft_cabins 4.00 m · engine_bilge_s 3.34 m · engine_room 4.85 m · hold_bilge 6.86 m · hold 4.61 m · hold_wing_s full · hold_fwd_top 3.31 m · forepeak 5.42 m · deckhouse_cabins 2.08 m · deckhouse_hall 2.50 m · saloon 2.81 m
 not played: gone at 0:13:06 · trim +87.3° · list +103.6° · founders by the head · capsized · heavy list · fast · port boats useless · starboard boats useless · lights out · funnel fell
 bending peak 0.03 of strength, x +1.5 m, sagging

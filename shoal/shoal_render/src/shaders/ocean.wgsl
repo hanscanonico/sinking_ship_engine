@@ -64,6 +64,9 @@ const SEA_ICE_DOWN: vec3<f32> = vec3<f32>(0.6, 0.16, 0.12);
 const SEA_ICE_SEEN: vec3<f32> = vec3<f32>(0.9, 0.3, 0.24);
 const SEA_ICE_ALBEDO: vec3<f32> = vec3<f32>(0.45, 0.62, 0.66);
 const SEA_ICE_HUG: f32 = 0.45;
+// What stands within the eye's own reach (m), a swimmer's arms, wears a thin collar of foam.
+const OWN_REACH: vec2<f32> = vec2<f32>(1.1, 2.0);
+const OWN_HUG: f32 = 0.04;
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
@@ -147,7 +150,8 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     }
     // Foam hugging it within a metre or so, breathing with the swell; chop a few metres out.
     let breath = (1.0 + 0.3 * sin(t * 1.7 + dot(i.rest, vec2<f32>(0.9, 0.6))))
-        * select(1.0, SEA_ICE_HUG, ice_behind);
+        * select(1.0, SEA_ICE_HUG, ice_behind)
+        * mix(OWN_HUG, 1.0, smoothstep(OWN_REACH.x, OWN_REACH.y, dist + behind));
     let hug = 1.0 - smoothstep(0.35 * breath, 1.5 * breath, behind);
     // Round her waterline from her plan (ADR 0048), wider and whiter as she pushes into the sea.
     let skirt = hull_skirt(i.world, t);

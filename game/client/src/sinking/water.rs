@@ -3,15 +3,18 @@
 use super::plan::{SinkingPlan, WaterOf};
 use super::water_look::*;
 use crate::match_loop::Seen;
+use drawing::flood_field::{FloodField, Flooding, Wader};
+use drawing::flood_mesh::{self, FloodMesh, FloodMesher, WetDecks};
+use drawing::flood_soundings::Soundings;
 use drawing::inner_pours::{self, InnerPours, Placed, Shape};
 use drawing::inner_water::{self, Fronts, InnerWater};
 use drawing::pocket_plan::PocketPlan;
 use drawing::pour_plan::PourPlan;
 use drawing::water_flow::WaterFlow;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use shoal_render::{
     lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialHandle, MeshData, MeshHandle,
-    Renderer, Vertex, Wet, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    Renderer, Vertex, Wet, WetLayer, WetMap, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::currents::Currents;
 use sim::ticks::Ticks;
@@ -40,6 +43,9 @@ pub const OUTDOOR: usize = 2;
 
 struct PieceWater {
     water: InnerWater,
+    /// None till it is made: the sheets stand for it.
+    flood: Option<FloodField>,
+    mesher: FloodMesher,
     pours: InnerPours,
 }
 
@@ -48,7 +54,13 @@ struct PieceWater {
 pub struct WaterMeshes {
     pub sheets: Vec<MeshData>,
     pub pours: Vec<MeshData>,
+    /// The water running over her decks near the eye, then that under a pocket (ADR 0159).
+    pub flood: [MeshData; FLOODS],
+    pub wet: WetDecks,
+    pub soundings: Soundings,
 }
+
+pub const FLOODS: usize = 2;
 
 struct PieceJob {
     index: usize,
@@ -60,6 +72,7 @@ struct PieceJob {
     alpha: f64,
     /// The eye in the piece's ship space.
     seen: sim::Vec3,
+    waders: Vec<Wader>,
 }
 
 struct Job {
@@ -74,6 +87,8 @@ struct Built {
     meshes: Vec<(usize, WaterMeshes)>,
     /// The eye's pocket: its piece, its point in that piece's ship space, its reach.
     pocket: Option<(usize, sim::Vec3, f64)>,
+    /// Every piece's `FloodField` was made.
+    flooding: bool,
 }
 
 /// Aside in the game (a Titanic's flooded cells take ms to sheet), in turn in the tests.
@@ -89,15 +104,32 @@ enum Builder {
 
 impl Builder {
     /// The newest job first, one waiting behind it dropped; ends when the water is dropped.
-    fn aside(mut pieces: Vec<Option<PieceWater>>) -> Builder {
+    fn aside(mut pieces: Vec<Option<PieceWater>>, waters: Vec<Option<WaterOf>>) -> Builder {
         let (jobs, inbox) = std::sync::mpsc::channel::<Job>();
         let (outbox, built) = std::sync::mpsc::channel();
+        // A Titanic's fields take seconds to plan.
+        let (made, fields) = std::sync::mpsc::channel();
+        let _ = std::thread::Builder::new()
+            .name("her decks' water".into())
+            .spawn(move || {
+                for (index, of) in waters.iter().enumerate() {
+                    let Some(of) = of else { continue };
+                    if made.send((index, flood_field(of))).is_err() {
+                        break;
+                    }
+                }
+            });
         let _ = std::thread::Builder::new()
             .name("her water".into())
             .spawn(move || {
                 while let Ok(mut job) = inbox.recv() {
                     while let Ok(newer) = inbox.try_recv() {
                         job = newer;
+                    }
+                    for (index, field) in fields.try_iter() {
+                        if let Some(Some(piece)) = pieces.get_mut(index) {
+                            piece.flood = Some(field);
+                        }
                     }
                     if outbox.send(build(&mut pieces, job)).is_err() {
                         break;
@@ -121,6 +153,7 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
     let mut built = Built {
         meshes: Vec::with_capacity(job.pieces.len()),
         pocket: None,
+        flooding: pieces.iter().flatten().all(|piece| piece.flood.is_some()),
     };
     for piece in job.pieces {
         let Some(Some(water)) = pieces.get_mut(piece.index) else {
@@ -138,6 +171,21 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         if let Some(flow) = water.water.flow_mut() {
             flow.under(Arc::clone(&piece.now), &water.pours.pours().landings);
         }
+        if let Some(flood) = &mut water.flood {
+            flood.show(&Flooding {
+                levels: &piece.levels,
+                up: piece.up,
+                rise: piece.rise,
+                pose: &piece.now,
+                seconds: job.seconds,
+                eye: piece.seen,
+                waders: &piece.waders,
+            });
+            let cells = 0..piece.levels.len();
+            water
+                .water
+                .cover(cells.map(|cell| flood.covers(cell)).collect());
+        }
         water.water.show(
             &piece.levels,
             piece.up,
@@ -154,6 +202,21 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         let (vertices, parts) = water.water.mesh().to_mesh();
         split(bytemuck::cast_slice(&vertices), &parts, &mut meshes.sheets);
         pour_meshes(&water.pours.pours().placed, &mut meshes.pours);
+        if let Some(flood) = &water.flood {
+            let pocketed =
+                |cell: usize| piece.now.pockets.get(cell).is_some_and(|&held| held > 0.0);
+            meshes.flood = [false, true].map(|pocket| {
+                let mut made = FloodMesh::default();
+                let takes = |cell| pocketed(cell) == pocket;
+                water.mesher.add(flood, takes, &mut made);
+                MeshData {
+                    vertices: bytemuck::cast_slice(&made.vertices).to_vec(),
+                    indices: made.indices,
+                }
+            });
+            meshes.wet = WetDecks::read(flood);
+            meshes.soundings = Soundings::read(flood);
+        }
         if built.pocket.is_none() {
             if let Some((at, reach)) = water.pours.light_pocket(piece.seen) {
                 built.pocket = Some((piece.index, at, reach));
@@ -177,11 +240,12 @@ pub struct SinkingWater {
     pub pocket: Option<(Vec3, f32)>,
     pocket_in: Option<(usize, sim::Vec3, f64)>,
     poured_at: Option<f64>,
+    flooding: bool,
 }
 
 impl SinkingWater {
     pub fn of(plan: &SinkingPlan) -> SinkingWater {
-        let pieces: Vec<Option<PieceWater>> = plan
+        let mut pieces: Vec<Option<PieceWater>> = plan
             .waters
             .iter()
             .map(|of| of.as_ref().map(piece_water))
@@ -189,9 +253,14 @@ impl SinkingWater {
         let has = pieces.iter().map(Option::is_some).collect();
         let meshes = pieces.iter().map(|_| WaterMeshes::default()).collect();
         let builder = if cfg!(test) {
+            for (piece, of) in pieces.iter_mut().zip(&plan.waters) {
+                if let (Some(piece), Some(of)) = (piece, of) {
+                    piece.flood = Some(flood_field(of));
+                }
+            }
             Builder::InTurn(pieces)
         } else {
-            Builder::aside(pieces)
+            Builder::aside(pieces, plan.waters.clone())
         };
         SinkingWater {
             builder: Some(builder),
@@ -201,10 +270,10 @@ impl SinkingWater {
         }
     }
 
-    /// A build wanted and none back yet: a shot waits for it.
+    /// A build wanted and none whole back yet: a shot waits for it.
     #[cfg(feature = "dev")]
     pub fn waiting(&self) -> bool {
-        self.made == 0 && self.has.iter().any(|&has| has) && !self.drawn.is_empty()
+        !self.flooding && self.has.iter().any(|&has| has) && !self.drawn.is_empty()
     }
 
     /// The meshes drawn are the last build's: a build or two behind the frame.
@@ -261,6 +330,7 @@ impl SinkingWater {
                 now: piece_now,
                 alpha,
                 seen: sim_of(to_ship.transform_point3(eye)),
+                waders: waders(then, now, alpha, piece),
             });
             self.drawn.push((index, matrix));
         }
@@ -297,12 +367,18 @@ impl SinkingWater {
                 }
             }
             self.pocket_in = done.pocket;
+            self.flooding = done.flooding;
             self.made += 1;
         }
         self.pocket = self.pocket_in.and_then(|(piece, at, reach)| {
             let matrix = matrices.get(piece)?;
             Some((matrix.transform_point3(glam_of(at)), reach as f32))
         });
+    }
+
+    /// Metres of water drawn over a point of a piece's ship space; `None` off the field.
+    pub fn over(&self, piece: i32, at: Vec3) -> Option<f32> {
+        self.meshes.get(piece.max(0) as usize)?.soundings.over(at)
     }
 
     /// The light cast up into the eye's pocket (InnerPours).
@@ -324,17 +400,54 @@ impl SinkingWater {
     }
 }
 
-fn piece_water(of: &WaterOf) -> PieceWater {
-    let structure = Arc::clone(of.layout.structure.as_ref().expect("a structure"));
-    let currents = Currents::new(
+/// Metres; a body's legs.
+const WADER_RADIUS: f64 = 0.4;
+const WADER_HEIGHT: f64 = 1.8;
+
+/// The seats on a piece as they move between two ticks.
+fn waders(then: &Seen, now: &Seen, alpha: f64, piece: i32) -> Vec<Wader> {
+    let seconds = (now.tick - then.tick).max(1) as f64 * Ticks::SECONDS_PER_TICK;
+    then.seats
+        .iter()
+        .zip(&now.seats)
+        .filter(|(was, is)| was.piece == piece && is.piece == piece)
+        .filter(|(_, is)| is.body != sim::player_state::PlayerBody::Out)
+        .map(|(was, is)| Wader {
+            feet: was.feet + (is.feet - was.feet) * alpha,
+            vel: (is.feet - was.feet) * (1.0 / seconds),
+            radius: WADER_RADIUS,
+            height: WADER_HEIGHT,
+        })
+        .collect()
+}
+
+fn currents(of: &WaterOf) -> Currents {
+    Currents::new(
         Some(Arc::clone(&of.rules)),
-        Arc::clone(&structure),
+        Arc::clone(of.layout.structure.as_ref().expect("a structure")),
         Some(of.currents_more.clone()),
         of.gravity,
-    );
+    )
+}
+
+/// Her water near the eye, run over her decks (ADR 0159).
+pub fn flood_field(of: &WaterOf) -> FloodField {
+    let structure = of.layout.structure.as_ref().expect("a structure");
+    FloodField::new(
+        &of.layout,
+        Arc::clone(structure),
+        Some(&of.shell),
+        currents(of),
+    )
+}
+
+fn piece_water(of: &WaterOf) -> PieceWater {
+    let structure = Arc::clone(of.layout.structure.as_ref().expect("a structure"));
     PieceWater {
+        flood: None,
+        mesher: FloodMesher::default(),
         water: InnerWater::new(Arc::clone(&structure), Some(Arc::clone(&of.shell)))
-            .with_flow(WaterFlow::new(Some(currents))),
+            .with_flow(WaterFlow::new(Some(currents(of)))),
         pours: InnerPours::new(
             PourPlan::new(
                 Arc::clone(&structure),
@@ -514,13 +627,21 @@ fn between(from: &Vertex, to: &Vertex, share: f32) -> Vertex {
     }
 }
 
+struct PieceMeshes {
+    sheets: Vec<MeshHandle>,
+    pours: Vec<MeshHandle>,
+    floods: Vec<MeshHandle>,
+}
+
 /// Per piece, meshes made empty at its first frame and rewritten after each build.
 pub struct WaterGpu {
     sheets: [MaterialHandle; inner_water::PAINTS],
+    floods: [MaterialHandle; FLOODS],
     pours: [MaterialHandle; 2],
-    meshes: Vec<Option<(Vec<MeshHandle>, Vec<MeshHandle>)>>,
+    meshes: Vec<Option<PieceMeshes>>,
     /// `SinkingWater::made` as last rewritten.
     uploaded: u64,
+    wet: WetMap,
 }
 
 impl WaterGpu {
@@ -537,11 +658,18 @@ impl WaterGpu {
             r.add_material(&fall_look()),
             r.add_material(&froth_look(true)),
         ];
+        let floods = [
+            Vec3::ZERO,
+            Vec3::from(inner_pours::POCKET_COLOUR) * POCKET_GLOW,
+        ]
+        .map(|glow| r.add_material(&flood_look(glow)));
         WaterGpu {
             sheets,
+            floods,
             pours,
             meshes: Vec::new(),
             uploaded: 0,
+            wet: WetMap::default(),
         }
     }
 
@@ -551,18 +679,32 @@ impl WaterGpu {
         }
         let built = water.made != self.uploaded;
         self.uploaded = water.made;
+        self.wet_by(r, water, built);
         for &(piece, matrix) in &water.drawn {
             let made = &water.meshes[piece];
             let fresh = built || self.meshes[piece].is_none();
-            let (sheets, pours) = self.meshes[piece].get_or_insert_with(|| {
+            let PieceMeshes {
+                sheets,
+                pours,
+                floods,
+            } = self.meshes[piece].get_or_insert_with(|| {
                 let empty = MeshData::default();
-                (
-                    (0..inner_water::PAINTS)
-                        .map(|_| r.add_mesh(&empty))
-                        .collect(),
-                    (0..POURS).map(|_| r.add_mesh(&empty)).collect(),
-                )
+                let mut made = |count| (0..count).map(|_| r.add_mesh(&empty)).collect();
+                PieceMeshes {
+                    sheets: made(inner_water::PAINTS),
+                    pours: made(POURS),
+                    floods: made(FLOODS),
+                }
             });
+            for ((&mesh, data), &paint) in floods.iter().zip(&made.flood).zip(&self.floods) {
+                if fresh {
+                    r.update_mesh(mesh, data);
+                }
+                if !data.indices.is_empty() {
+                    let item = DrawItem::new(mesh, paint, matrix);
+                    out.push(item.with_layers(LAYER_INSIDE | LAYER_NO_SEA));
+                }
+            }
             for (paint, (&mesh, data)) in sheets.iter().zip(&made.sheets).enumerate() {
                 if fresh {
                     r.update_mesh(mesh, data);
@@ -592,15 +734,58 @@ impl WaterGpu {
         }
     }
 
+    /// The piece the eye is in wets what is drawn; the others' water is out of its sight.
+    fn wet_by(&mut self, r: &mut Renderer, water: &SinkingWater, built: bool) {
+        let near = water
+            .drawn
+            .iter()
+            .find(|(piece, _)| !water.meshes[*piece].wet.decks.is_empty());
+        let Some(&(piece, matrix)) = near else {
+            r.set_wet_map(None, false);
+            return;
+        };
+        if built {
+            self.wet = wet_map(&water.meshes[piece].wet);
+        }
+        self.wet.to_local = matrix.inverse();
+        r.set_wet_map(Some(&self.wet), built);
+    }
+
     pub fn free(&mut self, r: &mut Renderer) {
-        for (sheets, pours) in self.meshes.drain(..).flatten() {
-            for mesh in sheets.into_iter().chain(pours) {
+        r.set_wet_map(None, false);
+        for of in self.meshes.drain(..).flatten() {
+            for mesh in of.sheets.into_iter().chain(of.pours).chain(of.floods) {
                 r.remove_mesh(mesh);
             }
         }
-        for material in self.sheets.into_iter().chain(self.pours) {
+        for material in self.sheets.into_iter().chain(self.pours).chain(self.floods) {
             r.remove_material(material);
         }
+    }
+}
+
+const _: () = assert!(
+    flood_mesh::WET_WIDE == shoal_render::WET_WIDE
+        && flood_mesh::WET_HIGH == shoal_render::WET_HIGH
+);
+
+fn wet_map(wet: &WetDecks) -> WetMap {
+    let texel = drawing::flood_plan::GRID as f32;
+    WetMap {
+        to_local: Mat4::IDENTITY,
+        texel,
+        under: flood_mesh::MARK_UNDER,
+        range: flood_mesh::MARK_RANGE,
+        layers: wet
+            .decks
+            .iter()
+            .map(|deck| WetLayer {
+                low: Vec2::new(deck.low[0] as f32, deck.low[1] as f32) * texel,
+                floor: deck.floor,
+                top: deck.top,
+            })
+            .collect(),
+        texels: wet.columns.clone(),
     }
 }
 

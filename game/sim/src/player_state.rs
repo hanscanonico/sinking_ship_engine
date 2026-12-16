@@ -14,7 +14,7 @@ use crate::vec3::Vec3;
 use std::sync::Arc;
 
 /// One row per ToDict() key, in its order (SnapshotField).
-pub(crate) static PLAYER_FIELDS: [Row; 40] = [
+pub(crate) static PLAYER_FIELDS: [Row; 41] = [
     Row::new("seat", Kind::Int),
     Row::new("piece", Kind::Int),
     Row::new("out", Kind::Bool).undigested("derived from the body, which is digested"),
@@ -55,6 +55,7 @@ pub(crate) static PLAYER_FIELDS: [Row; 40] = [
     Row::new("last_input", Kind::Ints),
     Row::new("hang", Kind::Int),
     Row::new("scrambling", Kind::Bool),
+    Row::new("soak", Kind::Amount),
 ];
 
 /// Swimming: in the sea, climbing out of it while ClimbLeft counts down.
@@ -199,6 +200,8 @@ pub struct PlayerState {
     pub hang: i32,
     /// Headway up a face past its stand limit this tick (ADR 0106), decided anew every tick.
     pub scrambling: bool,
+    /// How much of it the water has wet, 0 to 1, drying since (ADR 0160).
+    pub soak: f64,
 }
 
 impl PlayerState {
@@ -249,6 +252,7 @@ impl PlayerState {
             last_buttons: 0,
             hang: 0,
             scrambling: false,
+            soak: 0.0,
         }
     }
 
@@ -373,6 +377,7 @@ impl PlayerState {
         );
         entry.insert("hang".into(), SnapValue::Int(self.hang));
         entry.insert("scrambling".into(), SnapValue::Bool(self.scrambling));
+        entry.insert("soak".into(), SnapValue::Double(self.soak));
         entry
     }
 
@@ -420,6 +425,7 @@ impl PlayerState {
         player.last_buttons = last_input[3];
         player.hang = int("hang");
         player.scrambling = field(entry, "scrambling").as_bool();
+        player.soak = field(entry, "soak").as_f64();
         player
     }
 }

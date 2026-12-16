@@ -1,0 +1,513 @@
+//! What water leaves on bodies: their wet clothes, drips, splashes and wet prints (ADR 0160).
+
+use crate::gash_fx::System;
+use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
+use crate::particles::{Drawn, Grain, ParticleSystem, Settings};
+use crate::sprites::{self, Sprite, SpriteLook};
+use glam::{Mat4, Vec3, Vec4};
+use std::collections::VecDeque;
+
+/// Past this many metres from the eye a body throws, drips and prints nothing.
+const RANGE: f32 = 25.0;
+const DROPS_MOST: usize = 600;
+/// Streaks outside and in: round drops read as beads of light.
+const HELD: [System; 2] = [System::Stream, System::StreamInside];
+/// Seconds of its flight a drop is drawn along.
+const STREAK: f32 = 0.016;
+const PRINTS_MOST: usize = 260;
+
+/// Metres walked between two steps, and a foot's place either side of the way.
+const STRIDE: f32 = 0.72;
+const FOOT_ASIDE: f32 = 0.1;
+/// Metres between two frames past which a seat was put elsewhere, not walked.
+const MOST_WALKED: f32 = 2.0;
+
+/// Water over the feet (m) a step splashes in, and where a wader's thighs push it up instead.
+const SPLASHES_FROM: f32 = 0.012;
+const PUSHES_FROM: f32 = 0.35;
+/// The walk and the run (m/s) a step's splash grows between.
+const SOFT: f32 = 1.0;
+const HARD: f32 = 5.0;
+/// A fall into water this deep (m) this fast (m/s) throws a crown of it.
+const CROWN_DEEP: f32 = 0.15;
+const CROWN_FAST: f32 = 2.0;
+/// The fall (m/s) whose splash covers the eye, and the water (m) a pour is felt over.
+const CROWN_WETS: f32 = 9.0;
+const POURED_UNDER: f32 = 1.0;
+
+/// Drops a second off a body soaked through, and the soak it stops dripping at.
+const DRIPS: f32 = 26.0;
+const DRIPS_FROM: f32 = 0.3;
+const DRIP_SIZE: f32 = 0.014;
+
+/// Metres walked on a dry floor till the soles leave nothing, and what wet clothes keep them at.
+const SOLES_DRY: f32 = 9.0;
+const SOLES_KEPT: f32 = 0.45;
+const PRINT_LEAST: f32 = 0.08;
+const PRINT_SECONDS: f32 = 26.0;
+const PRINT_LENGTH: f32 = 0.34;
+const PRINT_DARK: f32 = 0.62;
+const PRINT_LIFT: f32 = 0.006;
+
+/// Under this soak a body is dry, and the next water starts its mark afresh.
+const DRY: f32 = 0.01;
+
+/// How wet a body is drawn, and up to what share of its height.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Damp {
+    pub amount: f32,
+    pub reach: f32,
+}
+
+/// A body on this frame; world space but for `ship`.
+#[derive(Clone, Copy, Debug)]
+pub struct Walker {
+    pub seat: usize,
+    /// From the eye, metres.
+    pub distance: f32,
+    /// The eye's own: no drips fall before it.
+    pub own: bool,
+    pub inside: bool,
+    /// On its feet, on her first piece, on her decks.
+    pub walks: bool,
+    pub feet: Vec3,
+    pub up: Vec3,
+    /// Its feet and the way it faces in her space.
+    pub ship: Vec3,
+    pub ahead: Vec3,
+    /// Water over its feet, metres; 0 or less on a dry floor.
+    pub depth: f32,
+    /// The sim's `soak`.
+    pub soak: f32,
+    pub velocity: Vec3,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct Kept {
+    damp: Damp,
+    last: Option<Vec3>,
+    depth: f32,
+    falling: f32,
+    walked: f32,
+    left: bool,
+    soles: f32,
+    owed: f32,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Print {
+    at: Vec3,
+    ahead: Vec3,
+    left: bool,
+    wet: f32,
+    inside: bool,
+    age: f32,
+}
+
+pub struct WetBodies {
+    kept: Vec<Kept>,
+    /// Outside, then inside.
+    drops: [ParticleSystem; 2],
+    prints: VecDeque<Print>,
+    random: Draws,
+    /// How much water struck the eye's own body this step, 0 to 1.
+    splashed: f32,
+}
+
+fn settings(seed: u64, system: System) -> Settings {
+    let mut made = system.settings(seed);
+    made.max_particles = DROPS_MOST;
+    made.drawn = Drawn::Stretch {
+        velocity_scale: STREAK,
+        length_scale: 1.0,
+    };
+    made
+}
+
+impl Kept {
+    /// The mark stands where the water reached till the body is dry.
+    fn soaks(&mut self, soak: f32) -> Damp {
+        let reach = if soak < DRY {
+            0.0
+        } else {
+            self.damp.reach.max(soak)
+        };
+        let amount = if reach > 0.0 {
+            (soak / reach).clamp(0.0, 1.0).sqrt()
+        } else {
+            0.0
+        };
+        self.damp = Damp { amount, reach };
+        self.damp
+    }
+}
+
+impl WetBodies {
+    pub fn new(seed: u64) -> WetBodies {
+        WetBodies {
+            kept: Vec::new(),
+            drops: [
+                ParticleSystem::new(settings(seed ^ 0xD209, HELD[0])),
+                ParticleSystem::new(settings(seed ^ 0xD20A, HELD[1])),
+            ],
+            prints: VecDeque::new(),
+            random: Draws::new(seed ^ 0x3E7_B0D1),
+            splashed: 0.0,
+        }
+    }
+
+    /// A replay sought, a new match.
+    pub fn clear(&mut self) {
+        self.kept.clear();
+        self.prints.clear();
+        for drops in &mut self.drops {
+            drops.clear();
+        }
+    }
+
+    pub fn damp(&self, seat: usize) -> Damp {
+        self.kept.get(seat).map_or(Damp::default(), |k| k.damp)
+    }
+
+    pub fn splashed(&self) -> f32 {
+        self.splashed
+    }
+
+    pub fn counts(&self) -> (usize, usize) {
+        (
+            self.drops.iter().map(ParticleSystem::count).sum(),
+            self.prints.len(),
+        )
+    }
+
+    pub fn step(&mut self, walkers: &[Walker], seconds: f32) {
+        self.splashed = 0.0;
+        for drops in &mut self.drops {
+            drops.advance(seconds);
+        }
+        for print in &mut self.prints {
+            print.age += seconds;
+        }
+        self.prints.retain(|print| print.age < PRINT_SECONDS);
+        for walker in walkers {
+            if self.kept.len() <= walker.seat {
+                self.kept.resize(walker.seat + 1, Kept::default());
+            }
+            self.go(walker, seconds);
+        }
+    }
+
+    fn go(&mut self, walker: &Walker, seconds: f32) {
+        let mut kept = self.kept[walker.seat];
+        let damp = kept.soaks(walker.soak);
+        let walked = kept
+            .last
+            .map_or(0.0, |last| (walker.ship - last).with_y(0.0).length());
+        let walked = if walked > MOST_WALKED { 0.0 } else { walked };
+        let near = walker.distance <= RANGE;
+
+        let fell = -kept.falling;
+        let in_now = walker.depth > CROWN_DEEP && kept.depth <= CROWN_DEEP;
+        if near && kept.last.is_some() && in_now && fell > CROWN_FAST {
+            self.crown(walker, fell);
+            if walker.own {
+                self.splashed = (fell / CROWN_WETS).min(1.0);
+            }
+        }
+        // Soaked whole with its head out of the water: a pour came down on it.
+        if walker.own && walker.soak > 0.99 && walker.depth < POURED_UNDER {
+            self.splashed = self.splashed.max(0.8);
+        }
+
+        if walker.walks {
+            kept.walked += walked;
+            if walker.depth > SPLASHES_FROM {
+                kept.soles = 1.0;
+            } else {
+                kept.soles *= (-walked * 3.0 / SOLES_DRY).exp();
+                kept.soles = kept.soles.max(walker.soak * SOLES_KEPT);
+            }
+            if kept.walked >= STRIDE {
+                kept.walked = (kept.walked - STRIDE).min(STRIDE);
+                kept.left = !kept.left;
+                if near && walker.depth > SPLASHES_FROM {
+                    self.splash(walker, kept.left);
+                } else if near && kept.soles > PRINT_LEAST {
+                    self.print(walker, kept.left, kept.soles);
+                }
+            }
+        } else {
+            kept.walked = 0.0;
+        }
+
+        let drips = smoothstep(DRIPS_FROM, 1.0, walker.soak) * damp.reach;
+        if near && !walker.own && drips > 0.0 && walker.depth < damp.reach {
+            kept.owed += DRIPS * drips * seconds;
+            while kept.owed >= 1.0 {
+                kept.owed -= 1.0;
+                self.drip(walker, damp.reach);
+            }
+        }
+        kept.last = Some(walker.ship);
+        kept.depth = walker.depth;
+        kept.falling = walker.velocity.y;
+        self.kept[walker.seat] = kept;
+    }
+
+    fn splash(&mut self, walker: &Walker, left: bool) {
+        let flat = walker.velocity.with_y(0.0);
+        let speed = flat.length();
+        let hard = ((speed - SOFT) / (HARD - SOFT)).clamp(0.0, 1.0);
+        let way = flat.normalize_or(Vec3::X);
+        let aside = way.cross(walker.up).normalize_or_zero() * if left { -1.0 } else { 1.0 };
+        let wades = smoothstep(PUSHES_FROM * 0.5, PUSHES_FROM, walker.depth);
+        // A film gives little water to throw; past the ankles a stride throws all it can.
+        let full = smoothstep(0.0, 0.12, walker.depth);
+        let grains = (lerp(8.0, 40.0, hard) * lerp(0.4, 1.0, full)).round() as usize;
+        let at = walker.feet
+            + (walker.up * walker.depth)
+            + (aside * FOOT_ASIDE * (1.0 + wades))
+            + (way * 0.15);
+        let up = lerp(1.2, 2.9, hard) * lerp(0.55, 1.0, full) * lerp(1.0, 0.7, wades);
+        for _ in 0..grains {
+            let out = sprites::spread(walker.up, lerp(58.0, 40.0, wades), &mut self.random);
+            let velocity = (out * (up * lerp(0.45, 1.0, self.next())))
+                + (flat * lerp(0.25, 0.6, self.next()))
+                + (aside * (0.5 * self.next()));
+            let off = (aside * (self.next() - 0.5) + way * (self.next() - 0.5)) * 0.2;
+            let size = lerp(0.012, 0.04, self.next() * self.next()) * lerp(0.8, 1.25, hard);
+            self.throw(walker.inside, at + off, velocity, size);
+        }
+    }
+
+    fn crown(&mut self, walker: &Walker, fell: f32) {
+        let hard = (fell / 8.0).clamp(0.25, 1.0);
+        let grains = lerp(30.0, 90.0, hard) as usize;
+        let face = walker.feet + (walker.up * walker.depth);
+        for _ in 0..grains {
+            let round = self.next() * std::f32::consts::TAU;
+            let out = Vec3::new(round.cos(), 0.0, round.sin());
+            let velocity = (out * lerp(0.6, 2.2, self.next()) * (0.5 + hard))
+                + (walker.up * lerp(1.0, 4.2, self.next()) * hard.sqrt());
+            let size = lerp(0.02, 0.06, self.next() * self.next());
+            self.throw(walker.inside, face + (out * 0.3), velocity, size);
+        }
+    }
+
+    fn drip(&mut self, walker: &Walker, reach: f32) {
+        let round = self.next() * std::f32::consts::TAU;
+        let out = Vec3::new(round.cos(), 0.0, round.sin());
+        let height = walker.depth.max(0.0) + lerp(0.35, 1.5, self.next()) * reach;
+        let at = walker.feet + (walker.up * height) + (out * lerp(0.1, 0.27, self.next()));
+        let velocity = (walker.velocity * 0.8) + (out * 0.15);
+        let size = DRIP_SIZE * lerp(0.7, 1.3, self.next());
+        let floor = walker.depth.max(0.0);
+        let life = (2.0 * (height - floor).max(0.02) / GRAVITY).sqrt();
+        self.throw_for(walker.inside, at, velocity, size, life);
+    }
+
+    fn throw(&mut self, inside: bool, at: Vec3, velocity: Vec3, size: f32) {
+        let life = (2.0 * velocity.y.max(0.4) / GRAVITY) * lerp(0.9, 1.05, self.next());
+        self.throw_for(inside, at, velocity, size, life);
+    }
+
+    fn throw_for(&mut self, inside: bool, at: Vec3, velocity: Vec3, size: f32, life: f32) {
+        let rotation = self.next() * 360.0;
+        self.drops[usize::from(inside)].emit_one(Grain {
+            position: at,
+            velocity,
+            size,
+            life: life.clamp(0.05, 1.4),
+            rotation: Some(rotation),
+            seed: None,
+        });
+    }
+
+    fn print(&mut self, walker: &Walker, left: bool, wet: f32) {
+        let ahead = walker.ahead.normalize_or(Vec3::X);
+        let aside = ahead.cross(Vec3::Y) * if left { -FOOT_ASIDE } else { FOOT_ASIDE };
+        if self.prints.len() >= PRINTS_MOST {
+            self.prints.pop_front();
+        }
+        self.prints.push_back(Print {
+            at: walker.ship + aside,
+            ahead,
+            left,
+            wet: wet.min(1.0),
+            inside: walker.inside,
+            age: 0.0,
+        });
+    }
+
+    /// `ship` takes her first piece to the world, `turn` a lying card's top to a way (`rotation`).
+    pub fn sprites(&self, ship: Mat4, turn: impl Fn(Vec3, Vec3) -> f32, out: &mut Vec<Sprite>) {
+        for (drops, system) in self.drops.iter().zip(HELD) {
+            let colour: Vec4 = crate::maths::linear(system.tint());
+            for drop in drops.particles() {
+                out.push(Sprite::of(
+                    drop,
+                    drops.settings(),
+                    None,
+                    None,
+                    colour,
+                    system.look(),
+                    system.inside(),
+                ));
+            }
+        }
+        let up = ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
+        for print in &self.prints {
+            let top = ship.transform_vector3(print.ahead).normalize_or(Vec3::X);
+            let dried = 1.0 - (print.age / PRINT_SECONDS);
+            let look = if print.left {
+                SpriteLook::PrintLeft
+            } else {
+                SpriteLook::PrintRight
+            };
+            out.push(Sprite {
+                at: ship.transform_point3(print.at) + (up * PRINT_LIFT),
+                size: PRINT_LENGTH,
+                rotation: turn(up, top),
+                colour: Vec4::new(1.0, 1.0, 1.0, PRINT_DARK * print.wet.sqrt()),
+                fade: dried.sqrt(),
+                look,
+                stretch: None,
+                lying: Some(up),
+                frame: None,
+                inside: print.inside,
+            });
+        }
+    }
+
+    fn next(&mut self) -> f32 {
+        self.random.share()
+    }
+}
+
+/// A wet shoe's sole, row 0 its toe, straight alpha; a left one leans its arch to the right.
+pub fn sole(size: usize, left: bool) -> Vec<[u8; 4]> {
+    let mut pixels = Vec::with_capacity(size * size);
+    for row in 0..size {
+        for column in 0..size {
+            let x = 2.0 * (column as f32 + 0.5) / size as f32 - 1.0;
+            let y = 1.0 - 2.0 * (row as f32 + 0.5) / size as f32;
+            let x = if left { -x } else { x };
+            pixels.push([10, 12, 14, (255.0 * pressed(x, y)) as u8]);
+        }
+    }
+    pixels
+}
+
+/// How wet a right sole leaves (`x` aside, `y` toward the toe), both -1…1.
+fn pressed(x: f32, y: f32) -> f32 {
+    let blob = |at: f32, aside: f32, long: f32, wide: f32| {
+        let (u, v) = ((x - aside) / wide, (y - at) / long);
+        1.0 - smoothstep(0.75, 1.1, (u * u + v * v).sqrt())
+    };
+    let ball = blob(0.36, 0.0, 0.52, 0.3);
+    let heel = blob(-0.62, 0.02, 0.27, 0.22);
+    let arch = 0.7 * blob(-0.2, 0.1, 0.4, 0.13);
+    ball.max(heel).max(arch)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const STEP: f32 = 1.0 / 60.0;
+
+    fn walker(x: f32, depth: f32, soak: f32) -> Walker {
+        Walker {
+            seat: 0,
+            distance: 3.0,
+            own: false,
+            inside: true,
+            walks: true,
+            feet: Vec3::new(x, 0.0, 0.0),
+            up: Vec3::Y,
+            ship: Vec3::new(x, 0.0, 0.0),
+            ahead: Vec3::X,
+            depth,
+            soak,
+            velocity: Vec3::X * 3.0,
+        }
+    }
+
+    #[test]
+    fn the_mark_stays_where_the_water_reached_as_it_dries() {
+        let mut wet = WetBodies::new(1);
+        wet.step(&[walker(0.0, 0.9, 0.5)], STEP);
+        assert_eq!(
+            wet.damp(0),
+            Damp {
+                amount: 1.0,
+                reach: 0.5
+            }
+        );
+        wet.step(&[walker(0.0, 0.0, 0.2)], STEP);
+        let damp = wet.damp(0);
+        assert!(damp.reach == 0.5 && damp.amount < 0.7, "{damp:?}");
+        wet.step(&[walker(0.0, 0.0, 0.0)], STEP);
+        assert_eq!(wet.damp(0), Damp::default());
+    }
+
+    #[test]
+    fn steps_splash_in_water_and_print_after_it_till_the_soles_are_dry() {
+        let mut wet = WetBodies::new(1);
+        let mut most = 0;
+        for frame in 0..60 {
+            wet.step(&[walker(frame as f32 * 0.05, 0.1, 0.06)], STEP);
+            most = most.max(wet.counts().0);
+        }
+        assert!(most > 20 && wet.counts().1 == 0, "{most}");
+        for frame in 60..600 {
+            wet.step(&[walker(frame as f32 * 0.05, 0.0, 0.0)], STEP);
+        }
+        let prints = wet.counts().1;
+        // 27 m walked dry would be 37 steps: only the first of them leave any water.
+        assert!((6..16).contains(&prints), "{prints}");
+        for _ in 0..(PRINT_SECONDS / STEP) as usize + 2 {
+            wet.step(&[], STEP);
+        }
+        assert_eq!(wet.counts(), (0, 0));
+    }
+
+    #[test]
+    fn a_dry_body_leaves_nothing_and_a_soaked_one_drips() {
+        let mut wet = WetBodies::new(1);
+        for frame in 0..120 {
+            wet.step(&[walker(frame as f32 * 0.05, 0.0, 0.0)], STEP);
+        }
+        assert_eq!(wet.counts(), (0, 0));
+        for _ in 0..60 {
+            wet.step(&[walker(6.0, 0.0, 1.0)], STEP);
+        }
+        assert!(wet.counts().0 > 3, "{:?}", wet.counts());
+    }
+
+    #[test]
+    fn a_fall_into_water_throws_a_crown_and_a_seat_put_there_does_not() {
+        let mut fall = walker(0.0, 0.0, 0.0);
+        fall.walks = false;
+        fall.velocity = Vec3::Y * -6.0;
+        let mut wet = WetBodies::new(1);
+        wet.step(&[fall], STEP);
+        fall.depth = 0.6;
+        fall.velocity = Vec3::ZERO;
+        wet.step(&[fall], STEP);
+        assert!(wet.counts().0 > 30, "{:?}", wet.counts());
+        let mut put = WetBodies::new(1);
+        put.step(&[fall], STEP);
+        assert_eq!(put.counts().0, 0);
+    }
+
+    #[test]
+    fn a_sole_is_wet_in_its_middle_and_clear_at_its_edge() {
+        let size = 64;
+        let left = sole(size, true);
+        let alpha = |row: usize, column: usize| left[row * size + column][3];
+        assert!(alpha(20, 32) > 250 && alpha(51, 32) > 250);
+        assert!((0..size).all(|k| alpha(0, k) == 0 && alpha(k, 0) == 0 && alpha(k, 63) == 0));
+        assert_ne!(left, sole(size, false));
+    }
+}
