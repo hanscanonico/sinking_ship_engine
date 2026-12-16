@@ -241,13 +241,6 @@ fn listed() -> ReplayFile {
 }
 
 #[test]
-fn one_seat_is_a_seat() {
-    let mut file = listed();
-    file.seats = 1;
-    assert_eq!(ReplayListing::row(&file, "")["seats"], "1 seat");
-}
-
-#[test]
 fn a_file_that_cannot_be_played_says_why() {
     let rules = rules();
     assert_eq!(
@@ -272,10 +265,6 @@ fn a_file_that_cannot_be_played_says_why() {
     assert_eq!(
         ReplayListing::reason(None, &rules),
         ReplayListing::UNREADABLE
-    );
-    assert_eq!(
-        ReplayListing::row(&jumped, ReplayListing::MIDWAY)["reason"],
-        ReplayListing::MIDWAY
     );
 }
 

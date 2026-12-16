@@ -114,13 +114,4 @@ impl SinkingFx {
             .plan(from, tick, events, machinery, &mut self.cues);
         &self.cues
     }
-
-    pub fn cues(&self) -> &[FxCue] {
-        &self.cues
-    }
-
-    /// A replay sought; the client clears its particles, flotsam, wetness and marks with it.
-    pub fn clear(&mut self) {
-        self.gash.reset();
-    }
 }

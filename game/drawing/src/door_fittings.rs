@@ -12,7 +12,7 @@ use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
-use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
+use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::HashMap;
@@ -364,33 +364,6 @@ pub(crate) fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end:
             set_leaves(fittings, doorway, door, side, at_from, laid.open[at]);
         }
     }
-}
-
-/// The rest of the leaf back in the wall (DoorLeaves.Leaf's box is what shows); ship space.
-pub fn slide(door: &ShipOpening, shut: f64) -> glam::Mat4 {
-    let axis = door.facing();
-    let along = if axis == 0 { 2 } else { 0 };
-    let mut lead = door.centre;
-    lead = lead.with(
-        along,
-        door.centre[along] - door.size[along] * 0.5 + door.size[along] * shut,
-    );
-    lead = lead.with(1, door.centre.y - door.size.y * 0.5);
-    let runs = axes::point(Vec3::new(0.0, 0.0, 0.0).with(along, 1.0));
-    // Unity's LookRotation(Cross(up, runs), up): the leaf's back (+z) that way.
-    let outward = -crate::fittings::cross(GVec3::Y, runs);
-    let across = GVec3::Y.cross(outward);
-    stand_scaled(
-        axes::point(lead),
-        across,
-        outward,
-        GVec3::Y,
-        GVec3::new(
-            door.size[along] as f32 / WIDE,
-            1.0,
-            door.size.y as f32 / HIGH,
-        ),
-    )
 }
 
 /// The steel frame: `ways` is from, to, along, outward and up.

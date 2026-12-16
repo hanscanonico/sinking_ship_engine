@@ -304,7 +304,7 @@ mod tests {
         let schedule = config.schedule();
         let parted = first_tick(&schedule, EventKind::HullParted);
         let apart = (parted..parted + 4 * Ticks::RATE)
-            .find(|&tick| !drawing::wetness::whole(&schedule.pose_at(tick)))
+            .find(|&tick| !drawing::sinking_fx::whole(&schedule.pose_at(tick)))
             .expect("she parts");
         let show = SinkingShow::new(&config, None);
         let mut her = dressed(&config, false);
@@ -336,7 +336,7 @@ mod tests {
         let schedule = config.schedule();
         let parted = first_tick(&schedule, EventKind::HullParted);
         let apart = (parted..parted + 4 * Ticks::RATE)
-            .find(|&tick| !drawing::wetness::whole(&schedule.pose_at(tick)))
+            .find(|&tick| !drawing::sinking_fx::whole(&schedule.pose_at(tick)))
             .expect("she parts");
         let mut her = dressed(&config, false);
         let camera = Camera::default();

@@ -133,13 +133,6 @@ pub struct Swing {
 }
 
 impl Swing {
-    pub fn hanging(hinge: &Hinge, felt: Vec3) -> Swing {
-        Swing {
-            angle: hinge.hangs(felt),
-            rate: 0.0,
-        }
-    }
-
     /// Left where its pins or a stop hold it, so a slight list leaves a leaf as swinging would.
     pub fn settle(&mut self, hinge: &Hinge, felt: Vec3) {
         self.rate = 0.0;
@@ -257,8 +250,7 @@ mod tests {
     #[test]
     fn a_level_ship_leaves_a_leaf_where_it_stands() {
         let hinge = door(-1.5, 1.5);
-        let mut swing = Swing::hanging(&hinge, listed(0.0, 0.0));
-        assert_eq!(swing.angle, 0.0);
+        let mut swing = Swing::default();
         swung(&hinge, &mut swing, listed(0.0, 0.0), 5.0);
         assert_eq!(swing, Swing::default());
     }

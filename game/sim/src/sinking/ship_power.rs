@@ -17,8 +17,6 @@ pub enum Power {
 }
 
 impl Power {
-    pub const COUNT: i32 = 3;
-
     pub fn from_i32(value: i32) -> Option<Power> {
         match value {
             0 => Some(Power::Dark),

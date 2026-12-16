@@ -212,16 +212,8 @@ impl AudioEngine {
         &self.backend
     }
 
-    pub fn is_silent(&self) -> bool {
-        matches!(self.output, Output::Silent { .. })
-    }
-
     pub fn load(&self, path: impl AsRef<Path>) -> Result<Clip, AudioError> {
         Clip::load(path, self.controller.sample_rate())
-    }
-
-    pub fn decode(&self, bytes: &[u8]) -> Result<Clip, AudioError> {
-        Clip::decode(bytes, self.controller.sample_rate())
     }
 }
 

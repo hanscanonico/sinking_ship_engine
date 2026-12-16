@@ -134,11 +134,6 @@ impl GashPlanner {
         planner
     }
 
-    /// 0…1.
-    pub fn big(&self) -> f64 {
-        self.size
-    }
-
     /// Posed at the step's second tick; once she has parted, on the piece the stretch lies along.
     pub fn breach(
         &mut self,

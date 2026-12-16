@@ -24,7 +24,7 @@ pub struct FinderSeen {
 impl FinderSeen {
     /// `size` in the UI's pixels.
     pub fn marks(&self, size: Vec2) -> FinderMarks {
-        let camera = drawing::cell_overlay::OverlayCamera {
+        let camera = drawing::finder_marks::EyeCamera {
             view: self.camera.view(),
             projection: self.camera.proj(size.x / size.y.max(1.0)),
             near: self.camera.near,

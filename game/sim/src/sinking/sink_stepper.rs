@@ -704,11 +704,6 @@ impl SinkStepper {
         self.rest
     }
 
-    /// Wholly under once the sea stands over it.
-    pub fn top(&self) -> f64 {
-        self.hull.top()
-    }
-
     /// FloodWatch.Enlist's.
     pub fn watch_id(&self) -> i32 {
         self.watch_id

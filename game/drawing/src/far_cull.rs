@@ -50,11 +50,6 @@ impl FarCull {
         self.off[group]
     }
 
-    /// Middle in its piece's space and radius: its world box is a cube of twice the radius.
-    pub fn group(&self, group: usize) -> (Vec3, f32) {
-        self.held[group]
-    }
-
     /// Groups drawn anew go into `shown`: a lamp's shadow cast while they were culled lacks them.
     pub fn show(&mut self, here: Vec3, mut shown: Option<&mut Vec<usize>>) -> bool {
         let mut culled = 0;

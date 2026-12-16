@@ -7,7 +7,6 @@ use crate::sea_planner::{records, sign};
 use crate::seat_figure::{RUN_SECONDS, RUN_STRIDE, WALK_SECONDS, WALK_STRIDE};
 use crate::sinking_fx::whole;
 use crate::sound_cue::{CueKind, Ground, SoundCue};
-use sim::bonus_state::BonusState;
 use sim::brawl_rules::BrawlRules;
 use sim::match_config::MatchConfig;
 use sim::match_state::MatchPhase;
@@ -275,19 +274,6 @@ impl CuePlanner {
 
         self.water(&pose_then, &pose_now, now, tick, &mut cues);
         cues
-    }
-
-    pub fn hums(&self, snapshot: &Snapshot) -> Vec<SoundCue> {
-        let tick = field(snapshot, "tick").as_i32();
-        records(snapshot, "bonuses")
-            .iter()
-            .map(|entry| {
-                let mut cue = SoundCue::new(CueKind::Hum, tick, -1);
-                cue.positional = true;
-                cue.position = BonusState::point_of(entry, &self.layout).unwrap_or(Vec3::ZERO);
-                cue
-            })
-            .collect()
     }
 
     /// A footfall per drawn stride (SeatFigure's), a stroke per SWIM_STROKE; a hit-stop holds it.

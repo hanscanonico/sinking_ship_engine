@@ -1,12 +1,29 @@
 //! The Finder's marks through her walls (ADR 0112): world points in, the overlay's pixels out.
 
-use crate::cell_overlay::{self, OverlayCamera};
 use crate::charge_look::{self, Band};
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 use sim::bonus_kind::BonusKind;
 use sim::player_state::PlayerBody;
 use sim::snapshot_field::{field, Snapshot};
 use std::sync::Arc;
+
+/// `view` looks down its -z; `size` in window pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EyeCamera {
+    pub view: Mat4,
+    pub projection: Mat4,
+    pub near: f32,
+    pub size: Vec2,
+}
+
+fn project(camera: &EyeCamera, world: Vec3) -> Option<Vec2> {
+    let seen = camera.view.transform_point3(world);
+    if -seen.z < camera.near {
+        return None;
+    }
+    let clip = camera.projection.project_point3(seen);
+    Some(Vec2::new((clip.x + 1.0) * 0.5, (1.0 - clip.y) * 0.5) * camera.size)
+}
 
 /// Metres over a seat's head.
 pub const SEAT_LIFT: f32 = 0.6;
@@ -274,10 +291,10 @@ pub fn nearest(from: Vec3, lying: &[Lying], count: usize) -> Vec<Lying> {
 }
 
 /// Out of view, at the edge on the line from the screen's middle toward it.
-pub fn arrow(camera: &OverlayCamera, from: Vec3, bonus: Lying) -> Arrow {
+pub fn arrow(camera: &EyeCamera, from: Vec3, bonus: Lying) -> Arrow {
     let distance = bonus.at.distance(from);
     let size = camera.size;
-    if let Some(at) = cell_overlay::project(camera, bonus.at) {
+    if let Some(at) = project(camera, bonus.at) {
         let inside = at.x >= IN_VIEW
             && at.y >= IN_VIEW
             && at.x <= size.x - IN_VIEW
@@ -315,7 +332,7 @@ pub fn arrow(camera: &OverlayCamera, from: Vec3, bonus: Lying) -> Arrow {
 
 /// `range` is the rules' `finder_seat_range` (m); farthest first so the nearest draws over.
 pub fn rows(
-    camera: &OverlayCamera,
+    camera: &EyeCamera,
     from: Vec3,
     eyes: i32,
     carriers: &[Carrier],
@@ -329,7 +346,7 @@ pub fn rows(
             if distance > range {
                 return None;
             }
-            let at = cell_overlay::project(camera, carrier.head + Vec3::Y * SEAT_LIFT)?;
+            let at = project(camera, carrier.head + Vec3::Y * SEAT_LIFT)?;
             let size = camera.size;
             if at.x < -40.0 || at.x > size.x + 40.0 || at.y < 0.0 || at.y > size.y {
                 return None;
@@ -348,7 +365,7 @@ pub fn rows(
 }
 
 pub fn marks(
-    camera: &OverlayCamera,
+    camera: &EyeCamera,
     from: Vec3,
     eyes: i32,
     finds: usize,
@@ -373,8 +390,8 @@ mod tests {
     use super::*;
     use glam::Mat4;
 
-    fn camera() -> OverlayCamera {
-        OverlayCamera {
+    fn camera() -> EyeCamera {
+        EyeCamera {
             view: Mat4::IDENTITY,
             projection: glam::camera::rh::proj::directx::perspective_infinite_reverse(
                 std::f32::consts::FRAC_PI_2,

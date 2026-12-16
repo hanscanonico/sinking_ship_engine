@@ -4,7 +4,7 @@ use sim::brawl_rules::BrawlRules;
 use sim::faces::{Faces, Up};
 use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
-use sim::match_state::MatchState;
+use sim::match_state::{MatchPhase, MatchState};
 use sim::movement::Movement;
 use sim::pieces::Pieces;
 use sim::player_state::{PlayerBody, PlayerState};
@@ -24,6 +24,19 @@ use std::sync::Arc;
 
 /// A frame's most: a hitch never runs it far on its own.
 pub(crate) const MOST_TICKS: i32 = 4;
+
+/// The match going on and only watched, or the local seat out of it.
+pub fn may_walk(snapshot: &Snapshot, local_seat: i32) -> bool {
+    if snapshot.is_empty()
+        || MatchPhase::from_i32(field(snapshot, "phase").as_i32()) == Some(MatchPhase::Ended)
+    {
+        return false;
+    }
+
+    let seats = field(snapshot, "seats").as_records();
+    local_seat < 0
+        || (local_seat < seats.len() as i32 && field(&seats[local_seat as usize], "out").as_bool())
+}
 
 pub struct GhostWalk {
     pub active: bool,
@@ -69,10 +82,6 @@ impl GhostWalk {
             honoured: None,
             events: Vec::new(),
         }
-    }
-
-    pub fn made(&self) -> bool {
-        self.pieces.is_some()
     }
 
     /// In its piece's space, as a snapshot keeps a seat's.
@@ -138,10 +147,6 @@ impl GhostWalk {
         self.turned = None;
         self.active = true;
         true
-    }
-
-    pub(crate) fn leave(&mut self) {
-        self.active = false;
     }
 
     pub fn keep(&mut self, spectating: bool) {
@@ -259,14 +264,6 @@ impl GhostWalk {
         let movement = self.movement_of(piece);
         let surfaces = movement.borrow().surfaces();
         surfaces
-    }
-
-    /// A share of a standing body's height: less in a crawl space.
-    pub fn stature(&mut self) -> f64 {
-        let framed = Faces::to_frame(self.up()) * self.state.seats[0].pos;
-        let here = self.here();
-        let height = self.rules.height_at(&here.borrow(), framed);
-        height / self.rules.body_height
     }
 
     /// Made once as MatchSim makes hers, from the match's stock of shapes.

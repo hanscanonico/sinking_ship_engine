@@ -83,17 +83,6 @@ fn a_pane_is_shown_broken_only_once_it_gives_way() {
         "a pose before it gave way, a replay sought back, mends it"
     );
 
-    glass.set_staged(true);
-    assert!(
-        glass.is_broken("port") && glass.is_broken("window"),
-        "staged, every pane is broken"
-    );
-    glass.show(&pose);
-    assert!(
-        glass.is_broken("window"),
-        "a pose shown leaves a staged pane broken"
-    );
-    glass.set_staged(false);
     glass.show(&later);
     assert!(glass.is_broken("port"));
     assert!(!glass.is_broken("window"));

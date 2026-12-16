@@ -1,7 +1,6 @@
 //! Points still in her: cells found once per CellMap, world heights at once per pose.
 
 use crate::ship_pose::ShipPose;
-use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
 use crate::vec3::Vec3;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -200,19 +199,6 @@ impl StillPoints {
         self.cells[index as usize]
     }
 
-    pub fn cells(&mut self) -> &[i32] {
-        if !self.located {
-            self.locate();
-        }
-
-        &self.cells
-    }
-
-    /// Read them before another pose is read: the same array then holds that one's.
-    pub fn world_points(&mut self) -> &[Vec3] {
-        self.world()
-    }
-
     pub fn wet(&mut self, index: i32) -> bool {
         if !self.located {
             self.locate();
@@ -357,34 +343,6 @@ impl StillPoints {
         height
     }
 
-    /// Group g is `groups[g]..groups[g + 1]`; infinity for none.
-    pub fn lowest_of(&mut self, groups: &[i32]) -> Vec<f64> {
-        self.world_floors();
-        self.world();
-        let mut lowest = vec![f64::INFINITY; SimMath::max_i32(groups.len() as i32 - 1, 0) as usize];
-        for (group, least) in lowest.iter_mut().enumerate() {
-            for index in groups[group]..groups[group + 1] {
-                *least = SimMath::min(*least, self.above_water(index));
-            }
-        }
-
-        lowest
-    }
-
-    pub fn world_all(&mut self) -> &[Vec3] {
-        self.world()
-    }
-
-    fn world(&mut self) -> &[Vec3] {
-        if !self.world_set {
-            let pose = Arc::clone(self.pose.as_ref().expect("a pose read"));
-            Self::set(&pose, &self.points, &mut self.world);
-            self.world_set = true;
-        }
-
-        &self.world
-    }
-
     /// The whole array's once set; else that point alone, once a reading.
     fn world_one(&mut self, index: usize) -> Vec3 {
         if self.world_set {
@@ -429,30 +387,6 @@ impl StillPoints {
                 self.world_floors[at] = transform * self.chain_array[at];
                 self.floors_at[at] = self.reading;
             }
-        }
-    }
-
-    fn world_floors(&mut self) {
-        if !self.chained {
-            self.chain();
-        }
-
-        if !self.floors_set {
-            let pose = Arc::clone(self.pose.as_ref().expect("a pose read"));
-            Self::set(&pose, &self.chain_array, &mut self.world_floors);
-            self.floors_set = true;
-        }
-    }
-
-    /// Each as one alone is set.
-    fn set(pose: &ShipPose, points: &[Vec3], into: &mut Vec<Vec3>) {
-        if into.len() != points.len() {
-            *into = vec![Vec3::ZERO; points.len()];
-        }
-
-        let transform = pose.transform;
-        for (world, &point) in into.iter_mut().zip(points) {
-            *world = transform * point;
         }
     }
 

@@ -34,6 +34,9 @@ const LOADED_GASH: f64 = 1e-5;
 /// Kind, run, the event's kind, name and piece, and six numbers.
 const TOLD_WORDS: usize = 11;
 
+/// How many an `EventKind` can be.
+const KINDS: usize = 22;
+
 /// The kinds of event that tell one sinking from another.
 const TOLD_KINDS: [EventKind; 12] = [
     EventKind::Gone,
@@ -432,7 +435,7 @@ impl Golden {
         assert_eq!(timeline.end as i32, self.end, "{run}: how she ends");
         assert_eq!(timeline.steps, self.steps, "{run}: steps");
         assert_eq!(timeline.states, whole(&outcome[4]), "{run}: states");
-        assert_eq!(timeline.total(), whole(&outcome[5]), "{run}: states kept");
+        assert_eq!(timeline.count(), whole(&outcome[5]), "{run}: states kept");
         assert_eq!(timeline.cells, whole(&outcome[6]), "{run}: cells");
         assert_eq!(
             timeline.passages.len() as i32,
@@ -475,7 +478,7 @@ impl Golden {
             whole(&events[2]),
             "{run}: events"
         );
-        let mut kinds = vec![0; SinkTimeline::KIND_COUNT as usize];
+        let mut kinds = [0; KINDS];
         let mut said = Vec::new();
         let mut told: Vec<&Event> = Vec::new();
         let mut shorts: Vec<&Event> = Vec::new();
@@ -580,12 +583,6 @@ impl Golden {
                 &format!("{run}: her heads at {seconds}"),
             );
         }
-
-        // And what travels reads back as it was baked.
-        let back =
-            SinkTimeline::from_bytes(&timeline.to_bytes()).expect("her bytes are a timeline");
-        assert_eq!(back.digest(), timeline.digest(), "{run}: the same digest");
-        assert_eq!(back.heads, timeline.heads, "{run}: the same heads");
     }
 
     fn holds_parting(&self, timeline: &SinkTimeline) {

@@ -5,9 +5,8 @@ use crate::common;
 use drawing::boat_fittings;
 use drawing::fittings::{EveryPart, Fittings};
 use drawing::hinge_swing::{Swing, STEP};
-use drawing::hung_boats::{self as hung, plumb, swing_step};
+use drawing::hung_boats::{self as hung};
 use sim::vec2::Vec2;
-use sim::vec3::Vec3;
 use std::f64::consts::PI;
 
 #[test]
@@ -103,55 +102,7 @@ fn a_boat_is_stowed_only_under_the_sky() {
     );
 }
 
-#[test]
-fn a_boat_hangs_plumb_no_further_in_than_its_limit() {
-    let limit = 15.0 * PI / 180.0;
-    let list = 10.0 * PI / 180.0;
-
-    // Listing to starboard.
-    let down = Vec3::new(0.0, -list.cos(), list.sin());
-    assert!(
-        (plumb(down, 1, limit) - list).abs() < 1e-9,
-        "her starboard boats swing out"
-    );
-    assert!(
-        (plumb(down, -1, limit) - list).abs() < 1e-9,
-        "her port boats swing in"
-    );
-    let heeled = 25.0 * PI / 180.0;
-    let over = Vec3::new(0.0, -heeled.cos(), heeled.sin());
-    assert!(
-        (plumb(over, 1, limit) - heeled).abs() < 1e-9,
-        "out as far as she heels"
-    );
-    assert!(
-        (plumb(over, -1, limit) - limit).abs() < 1e-9,
-        "in no further than they lie against her"
-    );
-}
-
-#[test]
-fn a_lurch_sets_a_boat_swinging_and_it_settles() {
-    let (mut swing, mut swinging) = (0.0, 0.0);
-    let target = 0.2;
-    let mut most: f64 = 0.0;
-    for _ in 0..600 {
-        swing_step(&mut swing, &mut swinging, target, 1.0 / 60.0, 1, 0.3);
-        most = most.max(swing);
-    }
-    assert!(most > target, "swung past plumb");
-    assert!((swing - target).abs() < 0.01, "and settled");
-    let (mut swing, mut swinging) = (0.0, 0.0);
-    for _ in 0..600 {
-        swing_step(&mut swing, &mut swinging, -0.3, 1.0 / 60.0, 1, 0.1);
-        assert!(
-            swing >= -0.1 - 1e-12,
-            "never in past where it lies against her"
-        );
-    }
-}
-
-/// The hinge the client swings comes to rest where `plumb` says.
+/// Plumb in the world, but no further in than her side's limit.
 #[test]
 fn a_boat_on_its_hinge_settles_plumb_and_lies_against_her_past_her_limit() {
     let steamer = common::ship("steamer");
@@ -159,9 +110,10 @@ fn a_boat_on_its_hinge_settles_plumb_and_lies_against_her_past_her_limit() {
         let hinge = hung::hinge(&run, run.boats[0]);
         for heel in [-25.0f64, -10.0, 0.0, 10.0, 25.0] {
             let list = heel * PI / 180.0;
-            let down = Vec3::new(0.0, -list.cos(), list.sin());
             let felt = glam::Vec3::new(0.0, -list.cos() as f32, list.sin() as f32) * 9.8;
-            let plumb = plumb(down, run.side, run.limit) as f32;
+            let in_most = -run.limit * run.side as f64;
+            let against_her = list * (run.side as f64) < -run.limit;
+            let plumb = if against_her { in_most } else { list } as f32;
             assert!(
                 (hinge.hangs(felt) - plumb).abs() < 1e-4,
                 "side {} at {heel}°: {} against {plumb}",

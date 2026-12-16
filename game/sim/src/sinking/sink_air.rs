@@ -276,13 +276,6 @@ impl SinkAir {
         pocket != -1 && self.air[pocket as usize] > self.least
     }
 
-    pub fn shared(&self, a: i32, b: i32) -> bool {
-        a != Self::OUTSIDE
-            && b != Self::OUTSIDE
-            && self.pocket[a as usize] != -1
-            && self.pocket[a as usize] == self.pocket[b as usize]
-    }
-
     /// Itself among them; none for free air.
     pub fn members(&self, cell: i32) -> Vec<i32> {
         let pocket = self.pocket[cell as usize];

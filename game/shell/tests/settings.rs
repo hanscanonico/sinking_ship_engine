@@ -48,8 +48,6 @@ fn each_page_shows_its_settings_and_the_language_under_them() {
     assert!(
         matches!(&graphics[4], Control::List { setting: Setting::Quality, index: 2, hint, .. } if !hint.is_empty())
     );
-    assert_eq!(SettingsMenu::argued("keys"), Some(2));
-    assert_eq!(SettingsMenu::argued("nothing"), None);
 }
 
 #[test]

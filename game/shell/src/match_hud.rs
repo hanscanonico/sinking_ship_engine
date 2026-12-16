@@ -33,9 +33,6 @@ pub const COLD_LOW: f64 = 0.35;
 /// Metres over the sea.
 pub const LOW_OVER_SEA: f64 = 1.0;
 
-/// What the HUD says while her decks are made and the match waits on them.
-pub const BUILDING: &str = "Her decks are being laid out";
-
 /// SwimVeil.Levels.
 pub const VEIL_LEVELS: i32 = 24;
 

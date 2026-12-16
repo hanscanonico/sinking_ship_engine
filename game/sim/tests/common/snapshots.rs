@@ -16,12 +16,6 @@ pub fn told(record: &Snapshot) -> String {
     text
 }
 
-pub fn told_value(value: &SnapValue) -> String {
-    let mut text = String::new();
-    tell(&mut text, value);
-    text
-}
-
 fn tell_record(text: &mut String, record: &Snapshot) {
     text.push('{');
     for (key, value) in record {

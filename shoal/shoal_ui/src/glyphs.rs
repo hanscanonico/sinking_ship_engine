@@ -67,12 +67,8 @@ impl GlyphCache {
         }
     }
 
-    pub fn len(&self) -> usize {
+    pub fn count(&self) -> usize {
         self.map.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.map.is_empty()
     }
 
     /// Rasterized now if it was not; `None` when the atlas is full.

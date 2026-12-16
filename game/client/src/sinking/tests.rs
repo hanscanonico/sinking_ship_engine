@@ -696,9 +696,8 @@ fn her_plating_is_wet_to_the_sea_s_reach_and_her_inside_dry() {
     use shoal_render::{LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR};
     let outside = water::sea_wet(LAYER_OPEN_AIR);
     assert_eq!(outside.amount, 1.0);
-    let reach = drawing::wetness::hull::REACH as f32;
     assert!(outside.sea, "wet against the sea drawn");
-    assert!((outside.below - reach).abs() < 1e-6);
+    assert!((outside.below - 0.6).abs() < 1e-6);
     assert_eq!(
         water::sea_wet(LAYER_INSIDE | LAYER_NO_SEA),
         shoal_render::Wet::DRY

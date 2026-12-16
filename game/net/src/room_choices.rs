@@ -156,10 +156,6 @@ impl RoomOffer {
         }
     }
 
-    pub fn ships(&self) -> &[String] {
-        &self.ships
-    }
-
     /// `None` for a tier the data has none of, or one with problems.
     pub fn profile(&self, tier: &str) -> Option<Arc<BotProfile>> {
         self.profiles.get(tier).cloned()

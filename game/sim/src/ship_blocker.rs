@@ -8,18 +8,6 @@ pub enum BlockerShape {
     Cylinder = 1,
 }
 
-impl BlockerShape {
-    pub const COUNT: i32 = 2;
-
-    pub fn from_i32(value: i32) -> Option<BlockerShape> {
-        match value {
-            0 => Some(BlockerShape::Box),
-            1 => Some(BlockerShape::Cylinder),
-            _ => None,
-        }
-    }
-}
-
 /// A deckhouse, funnel or hatch: bodies are pushed out of it, and a shove does not pass it.
 #[derive(Clone, Debug)]
 pub struct ShipBlocker {

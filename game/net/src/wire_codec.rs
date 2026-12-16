@@ -207,10 +207,6 @@ impl Writer {
         }
     }
 
-    pub fn size(&self) -> usize {
-        self.bytes.len()
-    }
-
     pub fn data(&self) -> Vec<u8> {
         self.bytes.clone()
     }

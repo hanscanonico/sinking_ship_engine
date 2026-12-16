@@ -66,10 +66,6 @@ impl CellSlosh {
         }
     }
 
-    pub fn on(&self) -> bool {
-        self.on
-    }
-
     /// The rises are sines of trim and heel; NaN seconds: nothing sloshes.
     pub fn begin(&mut self, up: Vec3, bow_rise: f64, starboard_rise: f64, seconds: f64) {
         self.on = !seconds.is_nan();

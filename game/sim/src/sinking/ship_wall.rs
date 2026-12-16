@@ -9,8 +9,6 @@ pub enum WallAxis {
 }
 
 impl WallAxis {
-    pub const COUNT: i32 = 2;
-
     pub fn from_i32(value: i32) -> Option<WallAxis> {
         match value {
             0 => Some(WallAxis::Across),
@@ -56,11 +54,6 @@ impl Default for ShipWall {
 }
 
 impl ShipWall {
-    /// Godot's duplicate().
-    pub fn copy(&self) -> ShipWall {
-        self.clone()
-    }
-
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         let name = &self.name;

@@ -13,7 +13,6 @@ pub(crate) const BURSTS: usize = 4;
 pub(crate) const BURST_SECONDS: f32 = 2.2;
 /// Down its fall, so it can arc.
 pub const ROWS: usize = 10;
-pub const REACH: f32 = 6.0;
 /// Linear RGB.
 pub const POCKET_COLOUR: [f32; 3] = [0.42, 0.78, 0.82];
 pub const POCKET_LUMENS: f32 = 160.0;
@@ -81,10 +80,6 @@ impl InnerPours {
             frame: Pours::default(),
             drawn: None,
         }
-    }
-
-    pub fn plan(&self) -> &PourPlan {
-        &self.plan
     }
 
     pub fn pours(&self) -> &Pours {

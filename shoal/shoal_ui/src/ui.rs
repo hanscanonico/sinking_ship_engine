@@ -59,7 +59,7 @@ impl UiContext {
 
     /// Rasterizations: each size, sub-pixel offset and effect counts.
     pub fn cached_glyphs(&self) -> usize {
-        self.glyphs.len()
+        self.glyphs.count()
     }
 
     pub fn atlas(&self) -> &crate::atlas::Atlas<GlyphKey> {
@@ -140,19 +140,6 @@ impl<'a> Ui<'a> {
 
     pub fn input(&self) -> &Input {
         &self.input
-    }
-
-    pub fn fonts(&mut self) -> &mut Fonts {
-        &mut self.ctx.fonts
-    }
-
-    pub fn context(&mut self) -> &mut UiContext {
-        self.ctx
-    }
-
-    /// Higher layers are drawn over lower ones.
-    pub fn set_layer(&mut self, z: i32) {
-        self.painter.set_layer(z);
     }
 
     pub fn layer<R>(&mut self, z: i32, f: impl FnOnce(&mut Self) -> R) -> R {

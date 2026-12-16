@@ -122,10 +122,6 @@ impl SettingsMenu {
         }
     }
 
-    pub fn argued(name: &str) -> Option<usize> {
-        PAGES.iter().position(|page| *page == name)
-    }
-
     /// The page up's controls, then the language's.
     pub fn controls(
         &self,

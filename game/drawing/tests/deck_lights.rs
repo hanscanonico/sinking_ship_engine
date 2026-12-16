@@ -257,7 +257,6 @@ fn each_place_hangs_a_lit_light_and_its_glass() {
     let ahead = Vec3::new(1.0, 0.0, 0.0);
     for (index, placed) in lights.placed().iter().enumerate() {
         assert!(lights.on(index), "{:?} lit afloat", placed.kind);
-        assert!(lights.glow_nits(index) > 0.0);
         let Some(arc) = deck_lights::arc(placed.kind) else {
             assert!(
                 deck_lights::lantern(placed).is_empty(),

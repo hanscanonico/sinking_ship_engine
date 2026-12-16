@@ -89,11 +89,6 @@ impl FloodCell {
         }
     }
 
-    /// Godot's duplicate().
-    pub fn copy(&self) -> FloodCell {
-        self.clone()
-    }
-
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         let name = &self.name;

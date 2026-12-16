@@ -22,8 +22,6 @@ pub enum OpeningKind {
 }
 
 impl OpeningKind {
-    pub const COUNT: i32 = 15;
-
     pub fn from_i32(value: i32) -> Option<OpeningKind> {
         match value {
             0 => Some(OpeningKind::Door),
@@ -54,8 +52,6 @@ pub enum OpeningStart {
 }
 
 impl OpeningStart {
-    pub const COUNT: i32 = 2;
-
     pub fn from_i32(value: i32) -> Option<OpeningStart> {
         match value {
             0 => Some(OpeningStart::Open),

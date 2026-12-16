@@ -128,12 +128,6 @@ impl GpuModel {
             }
         }
     }
-
-    pub fn draw(&self, transform: Mat4, out: &mut Vec<DrawItem>) {
-        for &(mesh, material, local) in &self.parts {
-            out.push(DrawItem::new(mesh, material, transform * local));
-        }
-    }
 }
 
 impl AssetLibrary {

@@ -47,13 +47,6 @@ pub(crate) const HOOKED: f64 = 1.5 * DAVIT_UP as f64 - 0.02;
 
 pub const SLIVER: f64 = 1e-4;
 
-/// Pendulum rate and damping per second (BoatSwing).
-pub const RATE: f64 = 3.0;
-pub const DAMPING: f64 = 2.2;
-
-/// Seconds: a frame that stalls does not fling it.
-pub const LONGEST_STEP: f64 = 0.05;
-
 /// Radians off her own down: past any list she floats at.
 pub(crate) const OUT_MOST: f32 = 1.05;
 
@@ -237,33 +230,6 @@ pub fn hinge(run: &Run, at: f64) -> Hinge {
         (-OUT_MOST, limit)
     };
     Hinge::pendulum(pin, GVec3::NEG_X, arm, low, high, hinge_swing::BOAT)
-}
-
-/// Radians about her length from her down toward starboard; `down` the world's, in sim axes.
-pub fn plumb(down: Vec3, side: i32, limit: f64) -> f64 {
-    let plumb = down.z.atan2(-down.y);
-    if -plumb * side as f64 > limit {
-        -limit * side as f64
-    } else {
-        plumb
-    }
-}
-
-/// Stopped dead against her; the client turns the swinging pieces by -swing about the pivot.
-pub fn swing_step(
-    swing: &mut f64,
-    swinging: &mut f64,
-    plumb: f64,
-    seconds: f64,
-    side: i32,
-    limit: f64,
-) {
-    *swinging += ((plumb - *swing) * RATE * RATE - *swinging * DAMPING) * seconds;
-    *swing += *swinging * seconds;
-    if *swing * -(side as f64) > limit {
-        *swing = -limit * side as f64;
-        *swinging = 0.0;
-    }
 }
 
 /// Radians of list past which that side's boats could not be lowered.

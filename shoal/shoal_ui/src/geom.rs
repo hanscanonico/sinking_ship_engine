@@ -90,14 +90,6 @@ impl Rect {
         )
     }
 
-    pub fn split_top(&self, h: f32) -> (Rect, Rect) {
-        let h = h.min(self.h);
-        (
-            Rect::new(self.x, self.y, self.w, h),
-            Rect::new(self.x, self.y + h, self.w, self.h - h),
-        )
-    }
-
     pub fn columns(&self, n: usize, gap: f32) -> Vec<Rect> {
         let n = n.max(1);
         let w = (self.w - gap * (n - 1) as f32) / n as f32;
@@ -118,7 +110,6 @@ pub struct Color {
 
 impl Color {
     pub const WHITE: Color = Color::rgb(255, 255, 255);
-    pub const BLACK: Color = Color::rgb(0, 0, 0);
     pub const TRANSPARENT: Color = Color::rgba(0, 0, 0, 0);
 
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {

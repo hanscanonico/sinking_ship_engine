@@ -432,11 +432,6 @@ fn cloud_seen(uv: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(c.rgb * air.sun.w, c.a);
 }
 
-// For what sees the sky by reflection (the sea): its clouds a little blurred.
-fn sky_with_clouds(dir: vec3<f32>) -> vec3<f32> {
-    return sky_with_clouds_rough(dir, 0.0);
-}
-
 // Stars kept within STAR_MOST_WIDE, so a rippled mirror breaks one into glints, not a smear.
 fn sky_with_clouds_rough(dir: vec3<f32>, spread: f32) -> vec3<f32> {
     let c = cloud_layer(dir, 3.0 * cloud_pixel() + spread);

@@ -56,10 +56,6 @@ impl LampSwing {
         self.hang
     }
 
-    pub fn swinging(&self) -> Vec3 {
-        self.swing
-    }
-
     pub fn resting(&self) -> bool {
         self.resting
     }

@@ -27,13 +27,6 @@ impl Curve {
         }
     }
 
-    pub fn linear(from: (f32, f32), to: (f32, f32)) -> Curve {
-        Curve {
-            keys: vec![from, to],
-            straight: true,
-        }
-    }
-
     pub fn at(&self, time: f32) -> f32 {
         let keys = &self.keys;
         let Some(&(first_time, first)) = keys.first() else {
@@ -407,8 +400,6 @@ mod tests {
         assert!((middle - 0.775).abs() < 1e-6, "{middle}");
         let early = curve.at(0.1);
         assert!(early > 0.55 + (0.45 * 0.8), "flat at a key: {early}");
-        let straight = Curve::linear((0.0, 0.0), (1.0, 1.0));
-        assert_eq!(straight.at(0.3), 0.3);
     }
 
     #[test]

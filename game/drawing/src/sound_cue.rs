@@ -126,10 +126,6 @@ impl SoundCue {
         self.kind.name()
     }
 
-    pub fn at(&self) -> Option<Vec3> {
-        self.positional.then_some(self.position)
-    }
-
     pub fn describe(&self) -> String {
         let mut line = format!("tick {} {}", self.tick, self.kind.name());
         if self.seat >= 0 {

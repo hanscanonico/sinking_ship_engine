@@ -4,7 +4,7 @@ use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_platform::ShipPlatform;
 use sim::ship_railing::ShipRailing;
 use sim::ship_ramp::{RampAxis, ShipRamp};
-use sim::{Rect2, ShipLayout, SinkKeyframe, SinkScenario, Vec2, Vec3};
+use sim::{Rect2, ShipLayout, Vec2, Vec3};
 
 pub const LENGTH: f64 = 270.0;
 pub const BEAM: f64 = 28.0;
@@ -67,13 +67,6 @@ pub fn layout() -> ShipLayout {
 
     made.min_seats = 1;
     made.max_seats = made.spawns.len() as i32;
-    made
-}
-
-/// She floats level for as long as a match runs.
-pub fn scenario() -> SinkScenario {
-    let mut made = SinkScenario::default();
-    made.keyframes.push(SinkKeyframe::default());
     made
 }
 

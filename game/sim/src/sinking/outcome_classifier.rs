@@ -38,8 +38,6 @@ pub enum Outcome {
 }
 
 impl Outcome {
-    pub const COUNT: i32 = 15;
-
     pub fn from_i32(value: i32) -> Option<Outcome> {
         match value {
             0 => Some(Outcome::Afloat),

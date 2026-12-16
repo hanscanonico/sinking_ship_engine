@@ -97,14 +97,6 @@ pub fn code(time: TimeOfDay) -> &'static str {
     CODES[time as usize]
 }
 
-pub fn chosen(argued: &str, capture: bool, saved: &str) -> TimeOfDay {
-    parse(Some(argued)).unwrap_or(if capture {
-        TimeOfDay::Afternoon
-    } else {
-        parse(Some(saved)).unwrap_or(TimeOfDay::Afternoon)
-    })
-}
-
 /// The square of the sinking's progress times GLOOM, in GLOOM_STEP steps (the Godot game's).
 pub(crate) fn gloom_at(tick: i32, end_tick: i32) -> f64 {
     if end_tick <= 0 {
@@ -258,18 +250,6 @@ mod tests {
             assert_eq!(parse(Some(code(time))), Some(time));
         }
         assert_eq!(NAMES.len(), CODES.len());
-    }
-
-    #[test]
-    fn the_command_line_rules_then_a_capture_then_the_settings() {
-        assert_eq!(chosen("dusk", true, "afternoon"), TimeOfDay::Dusk);
-        assert_eq!(chosen("afternoon", false, "dusk"), TimeOfDay::Afternoon);
-        assert_eq!(chosen("", true, "dusk"), TimeOfDay::Afternoon);
-        assert_eq!(chosen("", false, "dusk"), TimeOfDay::Dusk);
-        assert_eq!(chosen("noon", false, "dusk"), TimeOfDay::Dusk);
-        assert_eq!(chosen("", false, "nonsense"), TimeOfDay::Afternoon);
-        assert_eq!(chosen("night", true, "afternoon"), TimeOfDay::Night);
-        assert_eq!(chosen("", false, "night"), TimeOfDay::Night);
     }
 
     #[test]

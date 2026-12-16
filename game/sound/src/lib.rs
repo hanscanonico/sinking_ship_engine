@@ -11,7 +11,7 @@ pub mod readings;
 pub mod rng;
 pub mod ui;
 
-pub use events::{plan, Body, Cue, Ears, SoundEvent};
+pub use events::{Cue, Ears};
 pub use kit::{Clips, CueKind, Ground, SoundKit};
 
 use glam::Vec3;
@@ -39,7 +39,6 @@ pub struct MatchSound {
     player: player::CuePlayer,
     beds: ambience::Beds,
     bonuses: bonus::BonusSounds,
-    planned: Vec<Cue>,
 }
 
 impl MatchSound {
@@ -58,27 +57,7 @@ impl MatchSound {
             player: player::CuePlayer::new(seed),
             beds: ambience::Beds::start(ctl, clips, kit, in_match, &mut rng),
             bonuses: bonus::BonusSounds::new(),
-            planned: Vec::new(),
         }
-    }
-
-    /// Returns how many cues sounded.
-    pub fn on_events(
-        &mut self,
-        ctl: &mut Controller,
-        clips: &mut Clips,
-        kit: &SoundKit,
-        events: &[SoundEvent],
-    ) -> usize {
-        self.planned.clear();
-        for event in events {
-            events::cues_of(event, self.ears, &mut self.planned);
-        }
-        let mut played = 0;
-        for cue in &self.planned {
-            played += usize::from(self.player.play(ctl, kit, clips, cue).is_some());
-        }
-        played
     }
 
     /// One of CuePlanner's cues, through [`readings::cue_of`].

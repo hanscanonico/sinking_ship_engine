@@ -22,12 +22,10 @@ use crate::stair_fittings;
 use glam::Vec3;
 use sim::fallen_funnels::FallenFunnels;
 use sim::funnel_rest::FunnelRest;
-use sim::prop_state::{PropBody, PropState};
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_ladder::ShipLadder;
 use sim::ship_layout::ShipLayout;
-use sim::ship_prop::ShipProp;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
@@ -48,8 +46,6 @@ pub const BLOCKER_SHORT: f32 = 0.06;
 /// A box lower than this is deck gear (a hatch, a coaming, a bench), not a wall.
 pub const GEAR_HEIGHT: f32 = 1.2;
 
-/// Share of a prop's radius to a side: a square within its circle.
-pub const CRATE_SIDE: f64 = 0.85;
 pub const LIFEBUOY: &str = "lifebuoy";
 
 /// How far inside her shell a corner that stood past it is drawn.
@@ -71,9 +67,6 @@ pub(crate) const RUNG_SPACING: f32 = 0.35;
 
 /// How far a ladder hangs under its deck when her freeboard does not say.
 pub const LADDER_DRAFT: f32 = 2.0;
-
-/// A narrower cylinder is a mast or a post.
-pub const FUNNEL_RADIUS: f32 = 0.5;
 
 fn paint(paint: ShipPaint) -> usize {
     paint.index()
@@ -406,13 +399,6 @@ impl Sorting {
         })
     }
 
-    /// Made when first asked for and kept for every run this worker draws.
-    pub fn neighbourhood(&mut self) -> &mut Neighbourhood {
-        let layout = &self.layout;
-        self.neighbourhood
-            .get_or_insert_with(|| Neighbourhood::new(Arc::clone(layout)))
-    }
-
     fn parts(&mut self) -> (Arc<Mutex<RoomLining>>, &CellMap, &mut Neighbourhood) {
         let layout = &self.layout;
         let neighbourhood = self
@@ -641,11 +627,6 @@ pub fn indoors(layout: &Arc<ShipLayout>) -> Option<IndoorsFn> {
     indoors_over(layout, None, None)
 }
 
-/// Over a frame worked out once, its eaves its own: one worker's.
-pub fn indoors_in(layout: &Arc<ShipLayout>, frame: Option<&BodyFrame>) -> Option<IndoorsFn> {
-    frame.and_then(|frame| indoors_over(layout, None, Some(frame)))
-}
-
 /// The last point found indoors and its drawn cell, for the coat, which asks of it next.
 #[derive(Clone, Copy, Debug, Default)]
 struct LastDrawn {
@@ -795,15 +776,6 @@ fn lined_paint(paint: usize) -> bool {
     paint == ShipPaint::Deck.index()
         || paint == ShipPaint::Ceiling.index()
         || paint == ShipPaint::House.index()
-}
-
-/// Faces inside her in their room's lining, a wall under the dado rail in its dado.
-pub fn line(layout: &Arc<ShipLayout>, mesh: &mut MeshBuilder) -> Option<Lined> {
-    let lined = line_over(layout, None, None)?;
-    mesh.coat = Some(Arc::clone(&lined.coat));
-    mesh.dado = Some(Arc::clone(&lined.dado));
-    mesh.dado_rail = Some(Arc::clone(&lined.dado_rail));
-    Some(lined)
 }
 
 fn line_over(
@@ -970,100 +942,6 @@ pub fn railing(mesh: &mut MeshBuilder, layout: &ShipLayout, index: usize, railin
         let at = from.lerp(to, post as f32 / posts as f32);
         mesh.rod(paint, at, at + top, RAIL_THICKNESS * 0.8, 8);
     }
-}
-
-#[derive(Clone, Copy)]
-pub struct PropsBetween<'s> {
-    pub then: &'s [PropState],
-    pub now: &'s [PropState],
-    pub alpha: f32,
-}
-
-/// What the kit models, and what takes them (index, place, whether indoors).
-pub type PropModels<'k> = (
-    &'k dyn Fn(&ShipProp) -> bool,
-    &'k mut dyn FnMut(usize, SimVec3, bool),
-);
-
-/// Loose and in nobody's hands: those the kit models handed to it, the rest boxes, unturned.
-pub fn props(
-    mesh: &mut MeshBuilder,
-    layout: &ShipLayout,
-    between: PropsBetween,
-    on: Option<&dyn Fn(SimVec3) -> bool>,
-    range: std::ops::Range<usize>,
-    models: Option<PropModels>,
-) {
-    let PropsBetween { then, now, alpha } = between;
-    let (from, to) = (range.start, range.end);
-    let (modelled, mut model) = match models {
-        Some((modelled, model)) => (Some(modelled), Some(model)),
-        None => (None, None),
-    };
-    let last = to.min(now.len()).min(layout.props.len());
-    for index in from..last {
-        let prop = &layout.props[index];
-        let state = now[index].body;
-        if prop.kind == LIFEBUOY
-            || state == PropBody::Lost
-            || state == PropBody::Hung
-            || state == PropBody::Held
-        {
-            continue;
-        }
-
-        let pos = then[index].pos.lerp(now[index].pos, alpha as f64);
-        if on.is_some_and(|on| !on(pos)) {
-            continue;
-        }
-        let half = prop.radius * CRATE_SIDE;
-        if let (Some(model), Some(modelled)) = (model.as_mut(), modelled) {
-            if modelled(prop) {
-                let inside = mesh.indoors.as_ref().is_some_and(|indoors| {
-                    indoors(axes::point_of(pos.x, pos.y + (prop.height * 0.5), pos.z))
-                });
-                model(index, pos, inside);
-                continue;
-            }
-        }
-
-        mesh.cuboid(
-            paint(ShipPaint::Tread),
-            axes::point_of(pos.x - half, pos.y, pos.z - half),
-            axes::point_of(pos.x + half, pos.y + prop.height, pos.z + half),
-        );
-    }
-}
-
-/// Kept in `seen` for the next asking, so a mesh of props that have not moved is not remade.
-pub fn props_moved(
-    then: &[PropState],
-    now: &[PropState],
-    alpha: f32,
-    seen: &mut Vec<(PropBody, SimVec3)>,
-    from: usize,
-    to: usize,
-) -> bool {
-    let to = to.min(now.len());
-    let count = to.saturating_sub(from);
-    let afresh = seen.len() != count;
-    let mut moved = afresh;
-    if afresh {
-        seen.clear();
-    }
-
-    for index in from..to {
-        let state = now[index].body;
-        let at = then[index].pos.lerp(now[index].pos, alpha as f64);
-        if afresh {
-            seen.push((state, at));
-        } else if seen[index - from].0 != state || seen[index - from].1 != at {
-            seen[index - from] = (state, at);
-            moved = true;
-        }
-    }
-
-    moved
 }
 
 fn stair(mesh: &mut MeshBuilder, ramp: &ShipRamp) {

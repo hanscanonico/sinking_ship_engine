@@ -27,23 +27,6 @@ pub enum Law {
     Released = 6,
 }
 
-impl Law {
-    pub const COUNT: i32 = 7;
-
-    pub fn from_i32(value: i32) -> Option<Law> {
-        match value {
-            0 => Some(Law::Conserved),
-            1 => Some(Law::Downhill),
-            2 => Some(Law::DownhillCut),
-            3 => Some(Law::Capacity),
-            4 => Some(Law::Fed),
-            5 => Some(Law::Boyle),
-            6 => Some(Law::Released),
-            _ => None,
-        }
-    }
-}
-
 #[derive(Clone, Debug)]
 struct Breach {
     pub law: Law,
@@ -764,89 +747,6 @@ impl FloodWatch {
         }
 
         lines
-    }
-
-    /// Each cell not joined to the sea, air free, within `keep` m of it after the last step.
-    pub fn at_rest(&self, stepper: &SinkStepper, keep: f64) -> Vec<String> {
-        let mut lines = Vec::new();
-        let (Some(state), Some(_)) = (&self.last, self.last_stepper) else {
-            return lines;
-        };
-
-        let cells = state.water.len();
-        let mut reached = vec![0u8; cells];
-        let mut found: Vec<i32> = Vec::new();
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for index in 0..state.moved.len() {
-                if self.last_shares[index] <= 0.0 {
-                    continue;
-                }
-
-                let sides = stepper.opening_sides(index as i32);
-                let sill = stepper.sill_of(index as i32);
-                for side in 0..2 {
-                    let from = if side == 0 { sides.x } else { sides.y };
-                    let to = if side == 0 { sides.y } else { sides.x };
-                    if to == SinkStepper::OUTSIDE
-                        || reached[to as usize] == 1
-                        || state.air[to as usize] >= 0.0
-                    {
-                        continue;
-                    }
-
-                    if from != SinkStepper::OUTSIDE && reached[from as usize] == 0 {
-                        continue;
-                    }
-
-                    if state.sea <= sill || stepper.floor_of(to) >= state.sea {
-                        continue;
-                    }
-
-                    reached[to as usize] = 1;
-                    found.push(to);
-                    changed = true;
-                }
-            }
-        }
-
-        let mut off: Vec<String> = Vec::new();
-        let mut worst_off: f64 = 0.0;
-        for &cell in &found {
-            let apart = state.heads[cell as usize] - state.sea;
-            if SimMath::abs(apart) > keep {
-                worst_off = SimMath::max(worst_off, SimMath::abs(apart));
-                off.push(format!(
-                    "{} {}{} m",
-                    stepper.cell_name(cell),
-                    if apart >= 0.0 { "+" } else { "" },
-                    Self::fixed(apart, 3)
-                ));
-            }
-        }
-
-        if off.is_empty() {
-            lines.push(format!(
-                "at_rest: ok ({} cells open to the sea)",
-                found.len()
-            ));
-        } else {
-            lines.push(format!(
-                "at_rest: {} of {} cells open to the sea stand off it, worst {} m: {}",
-                off.len(),
-                found.len(),
-                Self::fixed(worst_off, 3),
-                off[..off.len().min(12)].join(", ")
-            ));
-        }
-
-        lines
-    }
-
-    /// For a caller to hand that stepper to `at_rest`.
-    pub fn last_stepper(&self) -> Option<i32> {
-        self.last_stepper
     }
 
     /// The first KeptCount and the worst.

@@ -7,9 +7,6 @@ use crate::atmosphere::Atmosphere;
 /// Outside the atmosphere, lux (HDRP's, and Unity's `SUN_LUX`); ~100 000 reach the sea (ADR 0002).
 pub const SUN_LUX: f32 = 120_000.0;
 
-/// At the sea, lux.
-pub const FULL_MOON_LUX: f32 = 0.25;
-
 /// The sea's diffuse albedo under the horizon (its mirror of the sky is the ocean's own).
 pub const SEA_ALBEDO: f32 = 0.08;
 

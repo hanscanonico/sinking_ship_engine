@@ -109,10 +109,6 @@ impl FallenFunnels {
         true
     }
 
-    pub fn any_down(&self) -> bool {
-        !self.down.is_empty()
-    }
-
     /// Its top comes down with the funnel (`top_of`).
     pub fn bears(&self, blocker: i32) -> bool {
         self.blockers.contains(&blocker)
@@ -130,19 +126,6 @@ impl FallenFunnels {
         }
 
         top
-    }
-
-    /// Per funnel reached, as far along as it lies under `head`, out of its strip the least way.
-    pub fn contacts(
-        &self,
-        point: Vec2,
-        reach_up: f64,
-        head: f64,
-        radius: f64,
-    ) -> Vec<surfaces::Contact> {
-        let mut found = Vec::new();
-        self.reach(point, reach_up, head, radius, Some(&mut found));
-        found
     }
 
     pub fn add_contacts(

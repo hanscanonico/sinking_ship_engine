@@ -71,11 +71,6 @@ impl OpenSet {
         self.zones.is_empty()
     }
 
-    pub fn clear(&mut self) {
-        self.costs.clear();
-        self.zones.clear();
-    }
-
     pub fn push(&mut self, cost: f64, zone: i32) {
         let mut at = self.zones.len();
         self.costs.push(cost);
@@ -1562,20 +1557,6 @@ impl WalkGraph {
         }
 
         &self.platform_flooded
-    }
-
-    /// WorldHeight, every zone's at once.
-    pub fn heights_all(&mut self, pose: &Arc<ShipPose>) -> &[f64] {
-        self.know(pose);
-        if !self.heights_known {
-            for zone in 0..self.zone_count {
-                self.world_height(zone, pose);
-            }
-
-            self.heights_known = true;
-        }
-
-        &self.heights
     }
 
     /// LowestAboveWater, every zone's at once.

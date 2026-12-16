@@ -6,14 +6,10 @@ use glam::Vec3;
 use shoal_audio::{mixer, Bus, Clip, Controller, Mixer, MixerConfig};
 use sound::ambience::{Beds, Surroundings};
 use sound::bonus::{BonusAboard, BonusSeeker, BonusSounds};
-use sound::events::Gait;
-use sound::events::{cues_of, landing_gain, tuning, HullStrain, Strides};
 use sound::mix::*;
 use sound::music::{Music, Tune};
 use sound::player::CuePlayer;
-use sound::{
-    plan, Body, Clips, Cue, CueKind, Ears, Ground, Heard, MatchSound, SoundEvent, SoundKit,
-};
+use sound::{Clips, Cue, CueKind, CuePlayed, Ears, Ground, Heard, MatchSound, SoundKit};
 
 const RATE: u32 = 48_000;
 
@@ -48,10 +44,16 @@ fn pull(mix: &mut Mixer, frames: usize) -> Vec<f32> {
     out
 }
 
-fn body(seat: usize) -> Body {
-    Body {
+/// Heard by seat 0: its own sounds, and a match's stings (no seat), in the head.
+fn cue(kind: CueKind, seat: Option<usize>) -> Cue {
+    Cue {
+        kind,
         seat,
-        at: Vec3::new(seat as f32, 0.0, 0.0),
+        at: Vec3::new(seat.unwrap_or(0) as f32, 0.0, 0.0),
+        positional: seat.is_some_and(|seat| seat != 0),
+        gain: 1.0,
+        on: Ground::Wood,
+        heavy: false,
     }
 }
 
@@ -187,265 +189,6 @@ fn every_sound_decodes() {
     eprintln!("{decoded} of {} sounds decoded", kit.files.len());
 }
 
-// ---- Events to cues (CuePlanner.FromEvent and its snapshot passes) ----
-
-fn kinds(events: &[SoundEvent], ears: Ears) -> Vec<CueKind> {
-    plan(events, ears).iter().map(|c| c.kind).collect()
-}
-
-#[test]
-fn each_event_sounds_as_cueplanner_has_it() {
-    let ears = Ears::default();
-    let at = Vec3::new(5.0, 1.0, 2.0);
-    let b = body(3);
-    let table: Vec<(SoundEvent, Vec<CueKind>)> = vec![
-        (
-            SoundEvent::ShoveLanded {
-                target: b,
-                heavy: false,
-            },
-            vec![CueKind::Impact],
-        ),
-        (SoundEvent::Vaulted(b), vec![CueKind::Vault]),
-        (SoundEvent::Fell(b), vec![CueKind::Fall]),
-        (
-            SoundEvent::Landed {
-                body: b,
-                stagger_ticks: 0,
-                ground: Ground::Metal,
-            },
-            vec![CueKind::Landing],
-        ),
-        (SoundEvent::EnteredWater(b), vec![CueKind::Splash]),
-        (
-            SoundEvent::ClimbedOut(b),
-            vec![CueKind::Landing, CueKind::Splash],
-        ),
-        (SoundEvent::PropHit(b), vec![CueKind::Thud]),
-        (SoundEvent::Bowled(b), vec![CueKind::Impact]),
-        (SoundEvent::PropGrabbed(b), vec![CueKind::Grab]),
-        (SoundEvent::PropLetGo(b), vec![CueKind::Grab]),
-        (SoundEvent::KnockedLoose(b), vec![CueKind::Grab]),
-        (SoundEvent::BonusTaken(b), vec![CueKind::BonusTaken]),
-        (
-            SoundEvent::DoubleLifeSpent(b),
-            vec![CueKind::DoubleLifeSpent],
-        ),
-        (SoundEvent::RailingBroke { at }, vec![CueKind::Crack]),
-        (SoundEvent::KnockedBackIn(b), vec![CueKind::Splash]),
-        (
-            SoundEvent::MatchEnded { winner: Some(3) },
-            vec![CueKind::LossSting],
-        ),
-        (SoundEvent::ShipLurching { at }, vec![CueKind::Horn]),
-        (
-            SoundEvent::Holed {
-                gash: at,
-                keel: Vec3::ZERO,
-            },
-            vec![CueKind::Holed, CueKind::Groan],
-        ),
-        (
-            SoundEvent::FunnelStraining { top: at },
-            vec![CueKind::Creak],
-        ),
-        (SoundEvent::FunnelFalling { top: at }, vec![CueKind::Groan]),
-        (SoundEvent::OpeningGaveWay { at }, vec![CueKind::Crack]),
-        (SoundEvent::KnockedDown(b), vec![CueKind::Impact]),
-        (
-            SoundEvent::PlatformCollapsing { at },
-            vec![CueKind::Collapse],
-        ),
-        (
-            SoundEvent::PlatformCollapsed { at },
-            vec![CueKind::Collapse],
-        ),
-        (SoundEvent::HullStressed { under: at }, vec![CueKind::Creak]),
-        (SoundEvent::HullHinging { under: at }, vec![CueKind::Groan]),
-        (
-            SoundEvent::HullParted {
-                under: at,
-                deck: at,
-            },
-            vec![CueKind::Collapse, CueKind::Groan],
-        ),
-        (SoundEvent::Grounded { low_end: at }, vec![CueKind::Groan]),
-        (
-            SoundEvent::PlungeBegan { low_end: at },
-            vec![CueKind::Groan],
-        ),
-        (SoundEvent::ShoveWindup(b), vec![CueKind::Grunt]),
-        (
-            SoundEvent::ShoveThrown {
-                body: b,
-                heavy: true,
-            },
-            vec![CueKind::Whoosh],
-        ),
-        (SoundEvent::Jumped(b), vec![CueKind::Grunt]),
-        (
-            SoundEvent::Footfall {
-                body: b,
-                gain: 1.0,
-                ground: Ground::Wood,
-            },
-            vec![CueKind::Footstep],
-        ),
-        (SoundEvent::Stroke(b), vec![CueKind::Stroke]),
-        (
-            SoundEvent::CrateScraped { at, gain: 0.5 },
-            vec![CueKind::Scrape],
-        ),
-        (
-            SoundEvent::CrateThudded { at, gain: 0.5 },
-            vec![CueKind::Thud],
-        ),
-        (
-            SoundEvent::CrateSplashed {
-                at,
-                gain: tuning::AFLOAT_GAIN,
-            },
-            vec![CueKind::Splash],
-        ),
-        (SoundEvent::HullCreak { at }, vec![CueKind::Creak]),
-        (SoundEvent::HullGroan { at }, vec![CueKind::Groan]),
-        (SoundEvent::Flooding { at }, vec![CueKind::Flood]),
-        (SoundEvent::Pouring { at }, vec![CueKind::Pour]),
-    ];
-    for (event, want) in table {
-        assert_eq!(kinds(&[event], ears), want, "{event:?}");
-    }
-}
-
-#[test]
-fn heavy_and_soft_events_carry_their_weight() {
-    let ears = Ears::default();
-    let b = body(1);
-    let one = |e: SoundEvent| plan(&[e], ears);
-    assert!(
-        one(SoundEvent::ShoveLanded {
-            target: b,
-            heavy: true
-        })[0]
-            .heavy
-    );
-    assert!(
-        !one(SoundEvent::ShoveLanded {
-            target: b,
-            heavy: false
-        })[0]
-            .heavy
-    );
-    for heavy in [
-        SoundEvent::PropHit(b),
-        SoundEvent::KnockedBackIn(b),
-        SoundEvent::KnockedDown(b),
-        SoundEvent::OpeningGaveWay { at: Vec3::ZERO },
-        SoundEvent::Grounded {
-            low_end: Vec3::ZERO,
-        },
-    ] {
-        assert!(one(heavy)[0].heavy, "{heavy:?}");
-    }
-    assert_eq!(
-        one(SoundEvent::PlatformCollapsing { at: Vec3::ZERO })[0].gain,
-        tuning::COLLAPSING_GAIN
-    );
-    assert_eq!(one(SoundEvent::Jumped(b))[0].gain, tuning::JUMP_EFFORT);
-    let climbed = one(SoundEvent::ClimbedOut(b));
-    assert_eq!(
-        (climbed[0].gain, climbed[0].on),
-        (tuning::LANDING_SOFT, Ground::Wet)
-    );
-    assert_eq!(climbed[1].gain, tuning::CLIMB_OUT_SPLASH);
-    let landed = one(SoundEvent::Landed {
-        body: b,
-        stagger_ticks: 6,
-        ground: Ground::Metal,
-    });
-    assert_eq!(landed[0].on, Ground::Metal);
-    assert!(
-        (landed[0].gain - (tuning::LANDING_SOFT + (1.0 - tuning::LANDING_SOFT) * 0.5)).abs() < 1e-6
-    );
-    assert_eq!(landing_gain(40), 1.0);
-    // HullParted: the tearing from the deck over the cut, the groan from under it.
-    let parted = one(SoundEvent::HullParted {
-        under: Vec3::Y,
-        deck: Vec3::X,
-    });
-    assert_eq!((parted[0].at, parted[1].at), (Vec3::X, Vec3::Y));
-}
-
-#[test]
-fn a_seats_own_sounds_are_in_its_head_and_the_rest_placed() {
-    let ears = Ears {
-        listener_seat: Some(2),
-        local_seat: Some(2),
-    };
-    let mine = plan(&[SoundEvent::Fell(body(2))], ears)[0];
-    let theirs = plan(&[SoundEvent::Fell(body(5))], ears)[0];
-    assert!(!mine.positional && mine.seat == Some(2));
-    assert!(theirs.positional && theirs.at == body(5).at);
-    // An observer hears everyone from where they are (SoundTests.APlayedMatchIsHeard).
-    let observer = plan(
-        &[SoundEvent::Fell(body(2)), SoundEvent::ShoveWindup(body(0))],
-        Ears::default(),
-    );
-    assert!(observer.iter().all(|c| c.positional));
-    // The ship's sounds are always placed; the stings never.
-    assert!(plan(&[SoundEvent::ShipLurching { at: Vec3::ZERO }], ears)[0].positional);
-    assert!(!plan(&[SoundEvent::MatchEnded { winner: Some(2) }], ears)[0].positional);
-}
-
-#[test]
-fn the_bell_rings_for_the_local_winner_and_tolls_otherwise() {
-    let ears = Ears {
-        listener_seat: Some(0),
-        local_seat: Some(0),
-    };
-    assert_eq!(
-        kinds(&[SoundEvent::MatchEnded { winner: Some(0) }], ears),
-        [CueKind::WinSting]
-    );
-    assert_eq!(
-        kinds(&[SoundEvent::MatchEnded { winner: Some(4) }], ears),
-        [CueKind::LossSting]
-    );
-    assert_eq!(
-        kinds(&[SoundEvent::MatchEnded { winner: None }], ears),
-        [CueKind::LossSting]
-    );
-    assert_eq!(
-        kinds(&[SoundEvent::MatchEnded { winner: None }], Ears::default()),
-        [CueKind::LossSting]
-    );
-}
-
-#[test]
-fn strides_fall_once_a_stride_and_hull_strain_creaks_before_it_groans() {
-    let mut strides = Strides::default();
-    let dt = 1.0 / 30.0;
-    let mut falls = 0;
-    for _ in 0..30 {
-        falls += usize::from(strides.step(0, Gait::Walking { stride: 0.75 }, 3.0, dt));
-    }
-    assert_eq!(
-        falls, 4,
-        "3 m in a second at 0.75 m a stride, starting half through one"
-    );
-    assert!(!strides.step(0, Gait::HitStop, 3.0, dt));
-    assert!(!strides.step(0, Gait::Still, 3.0, dt));
-    let mut strain = HullStrain::default();
-    let mut creaks = 0;
-    let mut groans = 0;
-    for _ in 0..100 {
-        let (c, g) = strain.add(HullStrain::strain(0.05, 0.0, 0.0));
-        creaks += usize::from(c);
-        groans += usize::from(g);
-    }
-    assert_eq!((creaks, groans), (5, 1));
-}
-
 // ---- Cues to voices (MatchAudio.Play, .Pick) ----
 
 #[test]
@@ -477,13 +220,7 @@ fn level_and_pitch_vary_within_their_give_and_heavy_cues_go_lower_and_louder() {
     let kit = kit();
     let mut player = CuePlayer::new(1);
     let spec = kit.cue(CueKind::Impact).clone();
-    let cue = plan(
-        &[SoundEvent::ShoveLanded {
-            target: body(1),
-            heavy: false,
-        }],
-        Ears::default(),
-    )[0];
+    let cue = cue(CueKind::Impact, Some(1));
     let heavy = Cue { heavy: true, ..cue };
     for _ in 0..100 {
         let v = player.voice(&kit, &cue).unwrap();
@@ -502,26 +239,18 @@ fn level_and_pitch_vary_within_their_give_and_heavy_cues_go_lower_and_louder() {
 fn a_cue_becomes_a_placed_or_in_head_voice() {
     let kit = kit();
     let mut player = CuePlayer::new(3);
-    let ears = Ears {
-        listener_seat: Some(0),
-        local_seat: Some(0),
-    };
-    let placed = player
-        .voice(&kit, &plan(&[SoundEvent::Fell(body(4))], ears)[0])
-        .unwrap();
+    let placed = player.voice(&kit, &cue(CueKind::Fall, Some(4))).unwrap();
     let spatial = placed
         .params
         .spatial
         .expect("another seat's fall is placed");
     assert_eq!(
         (spatial.position, spatial.near, spatial.far),
-        (body(4).at, 3.0, 25.0)
+        (Vec3::new(4.0, 0.0, 0.0), 3.0, 25.0)
     );
     assert_eq!(placed.params.bus, Bus::Sfx);
     assert_eq!(placed.params.priority, kit.cue(CueKind::Fall).priority);
-    let own = player
-        .voice(&kit, &plan(&[SoundEvent::Fell(body(0))], ears)[0])
-        .unwrap();
+    let own = player.voice(&kit, &cue(CueKind::Fall, Some(0))).unwrap();
     assert!(own.params.spatial.is_none());
     let fall = kit.cue(CueKind::Fall).db;
     assert!(
@@ -531,25 +260,15 @@ fn a_cue_becomes_a_placed_or_in_head_voice() {
     // A footfall at a stroll is quieter by its gain.
     let soft = Cue {
         gain: 0.5,
-        ..plan(&[SoundEvent::Fell(body(4))], ears)[0]
+        ..cue(CueKind::Fall, Some(4))
     };
     let v = player.voice(&kit, &soft).unwrap();
     assert!((v.level_db - (fall - 6.0206)).abs() <= kit.mix.level_give_db + 1e-3);
     // The stings' far is raised to 1.5 × near, as Voice.Carry did, though they play in the head.
-    let sting = player
-        .voice(
-            &kit,
-            &plan(&[SoundEvent::MatchEnded { winner: Some(0) }], ears)[0],
-        )
-        .unwrap();
+    let sting = player.voice(&kit, &cue(CueKind::WinSting, None)).unwrap();
     assert!(sting.params.spatial.is_none());
     assert_eq!(sting.name, "ship/bell");
-    let loss = player
-        .voice(
-            &kit,
-            &plan(&[SoundEvent::MatchEnded { winner: Some(1) }], ears)[0],
-        )
-        .unwrap();
+    let loss = player.voice(&kit, &cue(CueKind::LossSting, None)).unwrap();
     assert!(
         loss.params.pitch < 0.75 * 1.081 && loss.params.pitch > 0.75 * 0.919,
         "the knell, a fourth lower"
@@ -633,23 +352,19 @@ fn a_match_is_heard_through_the_mixer() {
     );
     assert!(bed_mix.sea > 0.0 && bed_mix.wind > 0.0);
     pull(&mut mix, 2048);
-    let played = sound.on_events(
-        &mut ctl,
-        &mut clips,
-        &kit,
-        &[
-            SoundEvent::ShoveLanded {
-                target: body(3),
-                heavy: true,
-            },
-            SoundEvent::Footfall {
-                body: body(0),
-                gain: 0.8,
-                ground: Ground::Wet,
-            },
-        ],
-    );
-    assert_eq!(played, 2);
+    let shoved = Cue {
+        heavy: true,
+        ..cue(CueKind::Impact, Some(3))
+    };
+    let footfall = Cue {
+        gain: 0.8,
+        on: Ground::Wet,
+        ..cue(CueKind::Footstep, Some(0))
+    };
+    for heard in [shoved, footfall] {
+        let played = sound.play_cue(&mut ctl, &mut clips, &kit, &heard);
+        assert!(matches!(played, CuePlayed::Sounded(_)), "{played:?}");
+    }
     let out = pull(&mut mix, 1024);
     assert!(out.iter().any(|s| s.abs() > 0.01), "heard");
     // Two bonuses aboard hum; one taken stops humming.
@@ -780,12 +495,4 @@ fn hums_follow_their_bonus() {
     assert_eq!(ctl.playing_count(), 2, "the same voices kept");
     bonuses.keep_humming(&mut ctl, &mut clips, &kit, &[]);
     assert_eq!(bonuses.humming(), 0);
-}
-
-#[test]
-fn cues_of_appends() {
-    let mut cues = Vec::new();
-    cues_of(&SoundEvent::Fell(body(1)), Ears::default(), &mut cues);
-    cues_of(&SoundEvent::ClimbedOut(body(1)), Ears::default(), &mut cues);
-    assert_eq!(cues.len(), 3);
 }

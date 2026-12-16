@@ -1482,10 +1482,6 @@ impl Ticking {
             .clone()
     }
 
-    pub fn kind(&self) -> Kind {
-        self.kind
-    }
-
     /// Its thread has seen the pause: the tick shown is its last until it goes on.
     pub fn is_still(&self) -> bool {
         lock(&self.controls).still

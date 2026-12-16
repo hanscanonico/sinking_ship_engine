@@ -10,7 +10,7 @@ use sim::data::{DataFiles, ShipLoaders, SinkingLoaders};
 use sim::ship_blocker::BlockerShape;
 use sim::sink_event::EventKind;
 use sim::sinking::must_sink::{Choice, MustSink};
-use sim::sinking::{HitBands, IcebergHit, SeaPhysics};
+use sim::sinking::{IcebergHit, SeaPhysics};
 use sim::{BrawlRules, Fleet, MatchConfig, MatchRules, PropKinds, ShipLayout, SinkEvent};
 use sim::{IndexRules, Rect2, SeedStreams, SinkKeyframe, SinkScenario, SinkSchedule, Surfaces};
 use sim::{Vec2, Vec3};
@@ -105,14 +105,6 @@ pub fn reference_scenario(name: &str) -> SinkScenario {
     let files = DataFiles::new(super::reference_root());
     let value = files.file(&file).expect(&file);
     SinkingLoaders::read_sink_scenario(&value, &file, Some(&files))
-        .unwrap_or_else(|error| panic!("{error}"))
-}
-
-pub fn bands(scenario: &str) -> HitBands {
-    let file = format!("sinking/{scenario}.json");
-    let value = DataFiles::new(root()).file(&file).expect(&file);
-    let hit = value.field("hit").expect("a hit");
-    SinkingLoaders::read_hit_bands(hit, &format!("{file}.hit"))
         .unwrap_or_else(|error| panic!("{error}"))
 }
 

@@ -10,9 +10,6 @@ pub(crate) const CLEAT_PART: &str = "mast_cleat";
 
 pub const MADE_FOR: f64 = 0.2;
 
-/// A cylinder no taller than this is a ventilator, not a mast.
-pub const VENT_TALLEST: f64 = crate::sail_rig::VENT_TALLEST;
-
 /// A share of the mast's height, down from its head.
 pub(crate) const CROSSTREE_DOWN: f64 = 0.22;
 

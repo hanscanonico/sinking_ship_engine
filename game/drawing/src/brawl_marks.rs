@@ -45,13 +45,9 @@ pub(crate) const REFIT_TURN: f64 = 0.1;
 pub(crate) const FLOOR_STEP: f64 = 0.02;
 /// Covering twice the reach, the feet at its middle.
 pub const PICTURE_SIZE: usize = 256;
-/// Over and under the feet, in metres.
-pub const DEPTH: f32 = 0.15;
 /// Dark wood dust and pale torn grain, sRGB.
 pub(crate) const SCUFF: [u8; 3] = [0x2b, 0x1d, 0x14];
 pub(crate) const SCUFF_DUST: [u8; 3] = [0xe9, 0xd3, 0xa8];
-/// Dry and matte.
-pub const SCUFF_SMOOTHNESS: f32 = 0.15;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Braced {

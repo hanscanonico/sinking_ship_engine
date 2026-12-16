@@ -39,7 +39,6 @@ mod people;
 mod play;
 #[cfg(feature = "dev")]
 mod playtest;
-mod prop_models;
 mod railings;
 #[cfg(feature = "dev")]
 mod record;

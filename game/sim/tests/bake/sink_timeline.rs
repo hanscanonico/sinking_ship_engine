@@ -254,7 +254,7 @@ fn events_keep_their_exact_times() {
         .iter()
         .map(|happened| happened.seconds)
         .collect();
-    let timeline = SinkTimeline::from_bytes(&bake.timeline().to_bytes()).expect("read back");
+    let timeline = bake.timeline();
     assert_eq!(timeline.events.len(), baked.len(), "every event kept");
     let mut kinds = IndexSet::new();
     for (happened, &seconds) in timeline.events.iter().zip(&baked) {
@@ -389,134 +389,6 @@ fn every_warning_comes_before_its_event() {
 
     assert!(lurches > 0, "lurches among them");
     assert!(falls > 0, "and funnels' falls");
-}
-
-#[test]
-fn bytes_round_trip_exactly() {
-    let steamer = Steamer::new();
-    let timeline = config(SEED)
-        .sinking()
-        .expect("a sinking")
-        .timeline
-        .clone()
-        .expect("its timeline");
-    for made in [
-        Arc::clone(&timeline),
-        steamer.bake(data::hit("steep"), None).timeline(),
-    ] {
-        let bytes = made.to_bytes();
-        let back = SinkTimeline::from_bytes(&bytes).expect("read back");
-        assert_eq!(back.to_bytes(), bytes, "the same bytes again");
-        assert_eq!(back.digest(), made.digest());
-        assert_eq!(back.times, made.times);
-        assert_eq!(back.seas, made.seas);
-        assert_eq!(back.rotations, made.rotations);
-        assert_eq!(back.heads, made.heads);
-        assert_eq!(back.origin, made.origin);
-        assert_eq!(
-            back.passages, made.passages,
-            "the openings it keeps flows for"
-        );
-        assert_eq!(back.flows, made.flows, "the water through each");
-        assert_eq!(back.sunk, made.sunk, "her flooding, as the clock paces it");
-        assert_eq!(back.end, made.end);
-        assert_eq!(
-            [
-                back.gone_at,
-                back.rest,
-                f64::from(back.steps),
-                back.length()
-            ],
-            [
-                made.gone_at,
-                made.rest,
-                f64::from(made.steps),
-                made.length()
-            ]
-        );
-        assert_eq!(back.events.len(), made.events.len());
-        for (one, other) in back.events.iter().zip(&made.events) {
-            assert_eq!(one.kind, other.kind);
-            assert_eq!(one.name, other.name);
-            assert_eq!(
-                [one.seconds, one.heel_deg, one.lasts, one.warned],
-                [other.seconds, other.heel_deg, other.lasts, other.warned]
-            );
-        }
-    }
-
-    // A page at a time, as a client takes them.
-    let sections = timeline.sections();
-    assert!(sections.len() > 2, "more than one page");
-    let mut coming = SinkTimeline::opened(&sections[0]).expect("its header");
-    assert_eq!(coming.count(), 0);
-    assert_eq!(coming.total(), timeline.count());
-    assert!(
-        !coming.add_page(&sections[2]),
-        "the second page before the first"
-    );
-    for (page, section) in sections.iter().enumerate().skip(1) {
-        assert!(coming.add_page(section), "page {page}");
-    }
-
-    assert_eq!(
-        coming.sunk, timeline.sunk,
-        "paced from the header alone, before any page"
-    );
-    assert!(coming.is_whole());
-    assert_eq!(coming.digest(), timeline.digest());
-}
-
-#[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test's own threads, hashing: no match is played"
-)]
-fn hash_changes_with_any_byte() {
-    let steamer = Steamer::new();
-    let bytes = steamer.bake(data::hit("fast"), None).timeline().to_bytes();
-    let digest = SinkTimeline::digest_of_bytes(&bytes);
-    // A count summed over threads, the same whatever their order.
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let share = bytes.len().div_ceil(threads);
-    let same: usize = std::thread::scope(|scope| {
-        let (bytes, digest) = (&bytes, &digest);
-        let counts: Vec<_> = (0..bytes.len())
-            .step_by(share)
-            .map(|from| {
-                scope.spawn(move || {
-                    let mut changed = bytes.clone();
-                    let mut same = 0;
-                    for index in from..(from + share).min(bytes.len()) {
-                        changed[index] ^= 0x01 << (index % 8);
-                        same += usize::from(SinkTimeline::digest_of_bytes(&changed) == *digest);
-                        changed[index] = bytes[index];
-                    }
-                    same
-                })
-            })
-            .collect();
-        counts
-            .into_iter()
-            .map(|c| c.join().expect("no panic"))
-            .sum()
-    });
-
-    assert_eq!(
-        same,
-        0,
-        "every one of {} bytes moves the digest",
-        bytes.len()
-    );
-    let opened = SinkTimeline::from_bytes(&bytes).expect("read back");
-    let mut tampered = bytes;
-    let at = tampered.len() - 3;
-    tampered[at] ^= 0x10;
-    assert!(
-        SinkTimeline::from_bytes(&tampered).is_none(),
-        "a page not as its header claims is refused"
-    );
-    assert_eq!(opened.digest(), digest);
 }
 
 #[test]

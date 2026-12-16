@@ -62,11 +62,6 @@ impl PocketPlan {
         }
     }
 
-    /// Ascending, in the pose last found for.
-    pub fn held(&self) -> &[i32] {
-        &self.held
-    }
-
     /// `vents` gets a burst for each pocket gone free since last drawn.
     pub fn find(
         &mut self,

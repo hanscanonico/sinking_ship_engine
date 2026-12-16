@@ -67,11 +67,6 @@ impl Eaves {
         }
     }
 
-    pub fn under(&mut self, point: Vec3) -> bool {
-        let cell = self.cells.cell_at(point);
-        self.under_in(point, cell)
-    }
-
     pub(crate) fn under_in(&mut self, point: Vec3, cell: i32) -> bool {
         if cell == CellMap::NONE {
             return false;

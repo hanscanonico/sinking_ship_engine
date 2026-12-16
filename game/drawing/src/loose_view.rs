@@ -28,11 +28,6 @@ pub const BONUS_GLOW: f32 = 5.0;
 
 /// Metres over a bonus's top to its badge's middle.
 pub(crate) const BADGE_LIFT: f64 = 0.3;
-pub const BADGE_SIZE: f32 = 0.32;
-pub const BADGE_PIXELS: u32 = 128;
-
-/// A share of its picture, whatever the exposure.
-pub const BADGE_BRIGHT: f32 = 0.9;
 
 pub(crate) const RING_SEGMENTS: usize = 48;
 pub(crate) const TUBE_SEGMENTS: usize = 12;

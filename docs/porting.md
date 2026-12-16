@@ -46,7 +46,7 @@
 
 `cargo test -p sim` green, `cargo clippy -p sim -- -D warnings` clean, the goldens for what you ported pass bit-for-bit, and a commit per coherent chunk with a present-tense imperative subject.
 
-A function ported into `game/drawing` is not done until the game reaches it: tested but never called by the client is how the railings went undrawn for days. `game/client/tests/drawing_reached.rs` fails on a `pub fn` of drawing that only tests name; wire it in, delete it, or list it with its reason in `drawing_reached.txt` beside it.
+A function ported into `game/drawing` is not done until the game reaches it: tested but never called by the client is how the railings went undrawn for days. `game/client/tests/drawing_reached.rs` fails on a `pub fn` of drawing that only tests name; wire it in or delete it (ADR 0156); only a read-out or a fixture the tests hold live code with is listed, with its reason, in `drawing_reached.txt` beside it.
 
 ## Found while porting the foundations
 

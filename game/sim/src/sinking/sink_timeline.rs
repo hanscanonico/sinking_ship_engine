@@ -24,20 +24,6 @@ pub enum TimelineEnd {
     Aground = 3,
 }
 
-impl TimelineEnd {
-    pub const COUNT: i32 = 4;
-
-    pub fn from_i32(value: i32) -> Option<TimelineEnd> {
-        match value {
-            0 => Some(TimelineEnd::Gone),
-            1 => Some(TimelineEnd::Afloat),
-            2 => Some(TimelineEnd::Capped),
-            3 => Some(TimelineEnd::Aground),
-            _ => None,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EventKind {
     #[default]
@@ -72,38 +58,6 @@ pub enum EventKind {
     Grounded = 19,
     Hinging = 20,
     Parted = 21,
-}
-
-impl EventKind {
-    pub const COUNT: i32 = 22;
-
-    pub fn from_i32(value: i32) -> Option<EventKind> {
-        match value {
-            0 => Some(EventKind::Flooding),
-            1 => Some(EventKind::Full),
-            2 => Some(EventKind::Spilling),
-            3 => Some(EventKind::Gone),
-            4 => Some(EventKind::Plunging),
-            5 => Some(EventKind::Lurching),
-            6 => Some(EventKind::Lurched),
-            7 => Some(EventKind::BoatsUseless),
-            8 => Some(EventKind::Trapped),
-            9 => Some(EventKind::Vented),
-            10 => Some(EventKind::Leaking),
-            11 => Some(EventKind::GaveWay),
-            12 => Some(EventKind::FunnelStraining),
-            13 => Some(EventKind::FunnelFalling),
-            14 => Some(EventKind::PowerLost),
-            15 => Some(EventKind::PowerBack),
-            16 => Some(EventKind::LightsOut),
-            17 => Some(EventKind::Shorted),
-            18 => Some(EventKind::HullStressed),
-            19 => Some(EventKind::Grounded),
-            20 => Some(EventKind::Hinging),
-            21 => Some(EventKind::Parted),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Clone, Debug)]
@@ -325,76 +279,6 @@ impl Writer {
     }
 }
 
-/// Notes rather than fails when it runs short.
-#[derive(Clone, Debug)]
-struct Reader {
-    pub ok: bool,
-    bytes: Vec<u8>,
-    at: i32,
-}
-
-impl Reader {
-    pub fn new(read: &[u8]) -> Self {
-        Reader {
-            ok: !read.is_empty(),
-            bytes: read.to_vec(),
-            at: 0,
-        }
-    }
-
-    pub fn integer(&mut self) -> i64 {
-        let mut zigzag: i64 = 0;
-        let mut shift = 0u32;
-        while shift < 64 {
-            if self.at as usize >= self.bytes.len() {
-                self.ok = false;
-                return 0;
-            }
-
-            let next = self.bytes[self.at as usize] as i64;
-            self.at += 1;
-            zigzag |= (next & 0x7F).wrapping_shl(shift);
-            if (next & 0x80) == 0 {
-                break;
-            }
-
-            shift += 7;
-        }
-
-        ((zigzag >> 1) & 0x7FFF_FFFF_FFFF_FFFF) ^ (zigzag & 1).wrapping_neg()
-    }
-
-    /// A length: one past MostBytes, or negative, breaks it.
-    pub fn count(&mut self) -> i32 {
-        let value = self.integer();
-        if value < 0 || value > SinkTimeline::MOST_BYTES as i64 {
-            self.ok = false;
-            return 0;
-        }
-
-        value as i32
-    }
-
-    pub fn bytes(&mut self, length_of: i32) -> Vec<u8> {
-        if self.at as usize + length_of as usize > self.bytes.len() {
-            self.ok = false;
-            return Vec::new();
-        }
-
-        self.at += length_of;
-        self.bytes[(self.at - length_of) as usize..self.at as usize].to_vec()
-    }
-
-    pub fn text(&mut self) -> String {
-        let count = self.count();
-        String::from_utf8_lossy(&self.bytes(count)).into_owned()
-    }
-
-    pub fn finished(&self) -> bool {
-        self.ok && self.at as usize == self.bytes.len()
-    }
-}
-
 /// Digest() pins every byte; match data, never in a snapshot.
 #[derive(Clone, Debug)]
 pub struct SinkTimeline {
@@ -440,12 +324,7 @@ pub struct SinkTimeline {
     /// Per state: microsecond, per leaf sea and quaternion, then cells, then passage flows.
     held: Vec<i64>,
     length: f64,
-    total: i32,
-    /// Opened from bytes: its header and the pages that came.
-    sections: Vec<Vec<u8>>,
-    made_sections: OnceLock<Vec<Vec<u8>>>,
-    /// Each coming page's digest as its header claims it.
-    claims: Vec<Vec<u8>>,
+    sections: OnceLock<Vec<Vec<u8>>>,
 }
 
 impl Default for SinkTimeline {
@@ -478,18 +357,13 @@ impl Default for SinkTimeline {
             quaternions: Vec::new(),
             held: Vec::new(),
             length: 0.0,
-            total: 0,
-            sections: Vec::new(),
-            made_sections: OnceLock::new(),
-            claims: Vec::new(),
+            sections: OnceLock::new(),
         }
     }
 }
 
 impl SinkTimeline {
     pub const END_COUNT: i32 = 4;
-
-    pub const KIND_COUNT: i32 = 22;
 
     /// Metres over its floor.
     pub const FIRST_WATER: f64 = 0.01;
@@ -514,9 +388,6 @@ impl SinkTimeline {
 
     /// Changes with the bytes' layout.
     pub const FORMAT: i32 = 7;
-
-    /// The most a section unpacks to.
-    pub const MOST_BYTES: i32 = 1 << 24;
 
     /// Per leaf in a page: the sea up it, then its quaternion.
     pub const QUATERNION: i32 = 4;
@@ -615,165 +486,9 @@ impl SinkTimeline {
             }
         }
 
-        timeline.total = kept.len() as i32;
         timeline.length = seconds_of(held[((held.len() / width) - 1) * width]);
-        timeline.decode(0);
+        timeline.decode();
         timeline
-    }
-
-    /// `None` when they are not one whole.
-    pub fn from_bytes(bytes: &[u8]) -> Option<SinkTimeline> {
-        let sections = split(bytes);
-        if sections.is_empty() {
-            return None;
-        }
-
-        let mut timeline = Self::opened(&sections[0])?;
-        if timeline.claims.len() != sections.len() - 1 {
-            return None;
-        }
-
-        for page in &sections[1..] {
-            if !timeline.add_page(page) {
-                return None;
-            }
-        }
-
-        Some(timeline)
-    }
-
-    /// Its pages to come (add_page); `None` unless each break follows its piece, none twice.
-    pub fn opened(header: &[u8]) -> Option<SinkTimeline> {
-        let mut reader = Reader::new(&unpacked(header));
-        let mut timeline = SinkTimeline::default();
-        if reader.integer() != Self::FORMAT as i64 {
-            return None;
-        }
-
-        timeline.cells = reader.count();
-        let end_of = reader.integer();
-        let gone = reader.integer();
-        timeline.gone_at = if gone >= 0 { seconds_of(gone) } else { -1.0 };
-        timeline.rest = reader.integer() as f64 / Self::PER_METRE;
-        timeline.steps = reader.integer() as i32;
-        timeline.states = reader.integer() as i32;
-        timeline.length = seconds_of(reader.integer());
-        timeline.total = reader.integer() as i32;
-        timeline.bending = reader.integer() as f64 / Self::PER_UNIT;
-        timeline.bending_x = reader.integer() as f64 / Self::PER_METRE;
-        let sunk_count = reader.count();
-        timeline.sunk = (0..sunk_count)
-            .map(|_| seconds_of(reader.integer()))
-            .collect();
-        let pieces = reader.count();
-        let mut spans = Vec::new();
-        let mut parents = vec![-1];
-        let mut born = vec![0.0];
-        for piece in 1..pieces {
-            spans.push(reader.integer() as f64 / Self::PER_METRE);
-            spans.push(reader.integer() as f64 / Self::PER_METRE);
-            let parent = reader.integer();
-            if parent < 0 || parent >= piece as i64 {
-                return None;
-            }
-
-            parents.push(parent as i32);
-            born.push(seconds_of(reader.integer()));
-        }
-
-        let mut piece = 1;
-        while piece < pieces {
-            let parent = parents[piece as usize];
-            if piece + 1 >= pieces || parents[piece as usize + 1] != parent {
-                return None;
-            }
-
-            let times = parents.iter().filter(|&&other| other == parent).count();
-            if times != 2 {
-                return None;
-            }
-
-            piece += 2;
-        }
-
-        timeline.spans = spans;
-        timeline.parents = parents;
-        timeline.born = born;
-        timeline.leaves = timeline.find_leaves();
-        let mut leaf_total = 0;
-        timeline.leaf_cells = Vec::with_capacity(timeline.leaves.len());
-        for _ in 0..timeline.leaves.len() {
-            let count = reader.count();
-            timeline.leaf_cells.push(count);
-            leaf_total += count;
-        }
-
-        if leaf_total != timeline.cells {
-            return None;
-        }
-
-        let origin_count = reader.count();
-        timeline.origin = (0..origin_count).map(|_| reader.integer()).collect();
-        let passage_count = reader.count();
-        for _ in 0..passage_count {
-            let named = reader.text();
-            timeline.passages.push(named);
-        }
-
-        let mut names = Vec::new();
-        let name_count = reader.count();
-        for _ in 0..name_count {
-            names.push(reader.text());
-        }
-
-        let mut at: i64 = 0;
-        let event_count = reader.count();
-        for _ in 0..event_count {
-            at = at.wrapping_add(reader.integer());
-            let kind = reader.integer();
-            let named = reader.integer();
-            if kind < 0
-                || kind >= Self::KIND_COUNT as i64
-                || named < 0
-                || named >= names.len() as i64
-            {
-                return None;
-            }
-
-            let mut happened = Event::new(
-                seconds_of(at),
-                EventKind::from_i32(kind as i32).expect("a kind in range"),
-                &names[named as usize],
-                0.0,
-                0.0,
-            );
-            happened.warned = seconds_of(at.wrapping_sub(reader.integer()));
-            happened.heel_deg = reader.integer() as f64 / Self::PER_DEGREE;
-            happened.lasts = seconds_of(reader.integer());
-            let along_x = reader.integer() as f64 / Self::PER_UNIT;
-            happened.along = Vec2::new(along_x, reader.integer() as f64 / Self::PER_UNIT);
-            let piece = reader.integer();
-            if piece < 0 || piece >= pieces as i64 {
-                return None;
-            }
-
-            happened.piece = piece as i32;
-            timeline.events.push(happened);
-        }
-
-        let page_count = reader.count();
-        for _ in 0..page_count {
-            let claim = reader.bytes(32);
-            timeline.claims.push(claim);
-        }
-
-        timeline.sections.push(header.to_vec());
-        if !reader.finished() || end_of < 0 || end_of >= Self::END_COUNT as i64 {
-            return None;
-        }
-
-        timeline.end = TimelineEnd::from_i32(end_of as i32).expect("an end in range");
-        Some(timeline)
     }
 
     /// SHA-256 of the header, then of each page's SHA-256: a client checks each page as it comes.
@@ -790,30 +505,6 @@ impl SinkTimeline {
         hex(&sha256(&hashed))
     }
 
-    /// From the header and the page digests it claims; "" when it is no header.
-    pub fn digest_claimed(header: &[u8]) -> String {
-        let Some(timeline) = Self::opened(header) else {
-            return String::new();
-        };
-
-        let mut hashed = header.to_vec();
-        for claim in &timeline.claims {
-            hashed.extend_from_slice(claim);
-        }
-
-        hex(&sha256(&hashed))
-    }
-
-    /// Of the bytes as they are where they cannot be cut into sections.
-    pub fn digest_of_bytes(bytes: &[u8]) -> String {
-        let sections = split(bytes);
-        if sections.is_empty() {
-            return hex(&sha256(bytes));
-        }
-
-        Self::digest_of(&sections)
-    }
-
     /// share rounded to its SUNK_STEPS-th; -1 for never.
     pub fn sunk_at(&self, share: f64) -> f64 {
         let step = SimMath::clamp_i32(
@@ -828,14 +519,8 @@ impl SinkTimeline {
         }
     }
 
-    /// Those that came, of one still coming.
     pub fn count(&self) -> i32 {
         self.times.len() as i32
-    }
-
-    /// When every page has come.
-    pub fn total(&self) -> i32 {
-        self.total
     }
 
     pub fn length(&self) -> f64 {
@@ -957,25 +642,16 @@ impl SinkTimeline {
         found
     }
 
-    fn find_leaves(&self) -> Vec<i32> {
-        (0..self.parents.len() as i32)
-            .filter(|piece| !self.parents.contains(piece))
-            .collect()
-    }
-
     pub fn digest(&self) -> String {
         Self::digest_of(&self.sections())
     }
 
     /// The header, then the pages in order.
     pub fn sections(&self) -> Vec<Vec<u8>> {
-        if !self.sections.is_empty() {
-            return self.sections.clone();
-        }
-
-        self.made_sections
+        self.sections
             .get_or_init(|| {
-                let page_count = SimMath::ceil_to_int(self.total as f64 / Self::PAGE_STATES as f64);
+                let page_count =
+                    SimMath::ceil_to_int(self.count() as f64 / Self::PAGE_STATES as f64);
                 let pages: Vec<Vec<u8>> =
                     (0..page_count).map(|page| self.page_bytes(page)).collect();
                 let mut made = vec![self.header_bytes(&pages)];
@@ -996,70 +672,17 @@ impl SinkTimeline {
         bytes
     }
 
-    pub fn size(&self) -> i32 {
-        self.sections()
-            .iter()
-            .map(|section| 4 + section.len() as i32)
-            .sum()
-    }
-
-    pub fn claims(&self) -> &[Vec<u8>] {
-        &self.claims
-    }
-
-    pub fn is_whole(&self) -> bool {
-        self.count() == self.total
-    }
-
-    /// False, nothing taken, when it is not the next page or not what the header claims.
-    pub fn add_page(&mut self, bytes: &[u8]) -> bool {
-        if self.sections.is_empty() {
-            return false;
-        }
-
-        let page = self.sections.len() - 1;
-        if page >= self.claims.len() || sha256(bytes)[..] != self.claims[page][..] {
-            return false;
-        }
-
-        let mut reader = Reader::new(&unpacked(bytes));
-        if reader.integer() != page as i64 {
-            return false;
-        }
-
-        let count_in = reader.count() as usize;
-        let width = self.width() as usize;
-        let mut values = vec![0i64; count_in * width];
-        for column in 0..width {
-            let mut value: i64 = 0;
-            for state in 0..count_in {
-                value = value.wrapping_add(reader.integer());
-                values[(state * width) + column] = value;
-            }
-        }
-
-        if !reader.finished() || self.count() as usize + count_in > self.total as usize {
-            return false;
-        }
-
-        let from = self.count();
-        self.held.extend(values);
-        self.decode(from);
-        self.sections.push(bytes.to_vec());
-        true
-    }
-
     fn width(&self) -> i32 {
         1 + (self.leaves.len() as i32 * Self::POSE) + (self.cells * 3) + self.passages.len() as i32
     }
 
-    fn decode(&mut self, from: i32) {
+    fn decode(&mut self) {
         let width = self.width() as usize;
         let leaves = self.leaves.len();
         let cells = self.cells as usize;
         let first_cell = 1 + (leaves * Self::POSE as usize);
         let mut q = [0.0; 4];
-        for state in from as usize..self.held.len() / width {
+        for state in 0..self.held.len() / width {
             let at = state * width;
             self.times.push(seconds_of(self.held[at]));
             for leaf in 0..leaves {
@@ -1111,7 +734,7 @@ impl SinkTimeline {
         writer.integer(self.steps as i64);
         writer.integer(self.states as i64);
         writer.integer(microseconds(self.length));
-        writer.integer(self.total as i64);
+        writer.integer(self.count() as i64);
         writer.integer(SimMath::round_to_long(self.bending * Self::PER_UNIT));
         writer.integer(SimMath::round_to_long(self.bending_x * Self::PER_METRE));
         writer.integer(self.sunk.len() as i64);
@@ -1188,7 +811,7 @@ impl SinkTimeline {
     fn page_bytes(&self, page: i32) -> Vec<u8> {
         let width = self.width() as usize;
         let first = (page * Self::PAGE_STATES) as usize;
-        let last = SimMath::min_i32((page + 1) * Self::PAGE_STATES, self.total) as usize;
+        let last = SimMath::min_i32((page + 1) * Self::PAGE_STATES, self.count()) as usize;
         let mut writer = Writer::default();
         writer.integer(page as i64);
         writer.integer((last - first) as i64);
@@ -1471,51 +1094,12 @@ fn append_u32(bytes: &mut Vec<u8>, value: u32) {
     bytes.extend_from_slice(&value.to_le_bytes());
 }
 
-fn decode_u32(bytes: &[u8], at: usize) -> i64 {
-    u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]) as i64
-}
-
 /// Behind their length as four bytes, low first; not compressed.
 fn packed(bytes: &[u8]) -> Vec<u8> {
     let mut made = Vec::with_capacity(bytes.len() + 4);
     append_u32(&mut made, bytes.len() as u32);
     made.extend_from_slice(bytes);
     made
-}
-
-/// Empty when it holds nothing it could.
-fn unpacked(packed: &[u8]) -> Vec<u8> {
-    if packed.len() < 4 {
-        return Vec::new();
-    }
-
-    let size_of = decode_u32(packed, 0);
-    if size_of > SinkTimeline::MOST_BYTES as i64 || packed.len() as i64 - 4 != size_of {
-        return Vec::new();
-    }
-
-    packed[4..].to_vec()
-}
-
-/// Empty when they do not cut into sections.
-fn split(bytes: &[u8]) -> Vec<Vec<u8>> {
-    let mut sections = Vec::new();
-    let mut at = 0usize;
-    while at < bytes.len() {
-        if at + 4 > bytes.len() {
-            return Vec::new();
-        }
-
-        let size_of = decode_u32(bytes, at) as usize;
-        if at + 4 + size_of > bytes.len() {
-            return Vec::new();
-        }
-
-        sections.push(bytes[at + 4..at + 4 + size_of].to_vec());
-        at += 4 + size_of;
-    }
-
-    sections
 }
 
 #[cfg(test)]
@@ -1580,137 +1164,11 @@ mod tests {
             timeline.held.push(state * 11);
         }
 
-        timeline.total = states;
         let width = timeline.width() as usize;
         assert_eq!(timeline.held.len(), states as usize * width);
         timeline.length = seconds_of(timeline.held[((states as usize) - 1) * width]);
-        timeline.decode(0);
+        timeline.decode();
         timeline
-    }
-
-    #[test]
-    fn its_bytes_read_back_exactly() {
-        let made = made_by_hand(600);
-        assert_eq!(made.count(), 600);
-        assert!(made.is_whole());
-        let bytes = made.to_bytes();
-        assert_eq!(made.size() as usize, bytes.len());
-        let back = SinkTimeline::from_bytes(&bytes).expect("a timeline");
-        assert_eq!(back.to_bytes(), bytes, "the same bytes again");
-        assert_eq!(back.digest(), made.digest());
-        assert_eq!(back.times, made.times);
-        assert_eq!(back.seas, made.seas);
-        assert_eq!(back.rotations, made.rotations);
-        assert_eq!(back.heads, made.heads);
-        assert_eq!(back.pockets, made.pockets);
-        assert_eq!(back.lits, made.lits);
-        assert_eq!(back.flows, made.flows);
-        assert_eq!(back.passages, made.passages);
-        assert_eq!(back.origin, made.origin);
-        assert_eq!(back.sunk, made.sunk);
-        assert_eq!(back.end, made.end);
-        assert_eq!(back.leaves, vec![1, 2]);
-        assert_eq!(back.leaf_cells, made.leaf_cells);
-        assert_eq!(
-            [back.gone_at, back.rest, back.length(), back.bending],
-            [made.gone_at, made.rest, made.length(), made.bending]
-        );
-        assert_eq!(back.events.len(), 3);
-        for (one, other) in back.events.iter().zip(&made.events) {
-            assert_eq!(one.kind, other.kind);
-            assert_eq!(one.name, other.name);
-            assert_eq!(one.piece, other.piece);
-            assert_eq!(one.along, other.along);
-            assert_eq!(
-                [one.seconds, one.heel_deg, one.lasts, one.warned],
-                [other.seconds, other.heel_deg, other.lasts, other.warned]
-            );
-        }
-    }
-
-    #[test]
-    fn its_pages_come_one_at_a_time() {
-        let made = made_by_hand(600);
-        let sections = made.sections();
-        assert_eq!(sections.len(), 4, "a header and three pages");
-        let mut coming = SinkTimeline::opened(&sections[0]).expect("a header");
-        assert_eq!(coming.count(), 0);
-        assert_eq!(coming.total(), 600);
-        assert_eq!(coming.sunk, made.sunk, "paced from the header alone");
-        assert_eq!(
-            SinkTimeline::digest_claimed(&sections[0]),
-            made.digest(),
-            "the header claims the whole"
-        );
-        assert!(
-            !coming.add_page(&sections[2]),
-            "the second page before the first"
-        );
-        for page in &sections[1..] {
-            assert!(coming.add_page(page));
-            assert!(!coming.add_page(page), "never twice");
-        }
-
-        assert!(coming.is_whole());
-        assert_eq!(coming.digest(), made.digest());
-        assert_eq!(coming.heads, made.heads);
-    }
-
-    #[test]
-    fn every_byte_moves_its_digest() {
-        let bytes = made_by_hand(40).to_bytes();
-        let digest = SinkTimeline::digest_of_bytes(&bytes);
-        for index in 0..bytes.len() {
-            let mut changed = bytes.clone();
-            changed[index] ^= 0x01 << (index % 8);
-            assert_ne!(
-                SinkTimeline::digest_of_bytes(&changed),
-                digest,
-                "byte {index}"
-            );
-        }
-
-        let mut tampered = bytes.clone();
-        let at = tampered.len() - 3;
-        tampered[at] ^= 0x10;
-        assert!(
-            SinkTimeline::from_bytes(&tampered).is_none(),
-            "a page not as its header claims is refused"
-        );
-        assert!(SinkTimeline::from_bytes(&bytes[..bytes.len() - 1]).is_none());
-        assert!(SinkTimeline::opened(&[]).is_none());
-    }
-
-    #[test]
-    fn varints_carry_any_integer() {
-        let values = [
-            0,
-            1,
-            -1,
-            63,
-            -64,
-            64,
-            1 << 40,
-            -(1 << 40),
-            i64::MAX,
-            i64::MIN,
-        ];
-        let mut writer = Writer::default();
-        for value in values {
-            writer.integer(value);
-        }
-
-        writer.text("pièce");
-        assert_eq!(writer.bytes[0], 0);
-        let mut reader = Reader::new(&writer.bytes);
-        for value in values {
-            assert_eq!(reader.integer(), value);
-        }
-
-        assert_eq!(reader.text(), "pièce");
-        assert!(reader.finished());
-        assert_eq!(reader.integer(), 0, "short: nothing");
-        assert!(!reader.finished());
     }
 
     #[test]

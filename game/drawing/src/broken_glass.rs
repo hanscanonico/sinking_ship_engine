@@ -45,23 +45,6 @@ impl BrokenGlass {
         }
     }
 
-    pub fn staged(&self) -> bool {
-        self.staged
-    }
-
-    /// Once let go, every pane shows whole until the next pose shown.
-    pub fn set_staged(&mut self, value: bool) {
-        if value == self.staged {
-            return;
-        }
-
-        self.staged = value;
-        self.broken = 0;
-        for shown in self.panes.values_mut() {
-            *shown = value;
-        }
-    }
-
     pub fn is_broken(&self, opening: &str) -> bool {
         self.panes.get(opening).copied().unwrap_or(false)
     }

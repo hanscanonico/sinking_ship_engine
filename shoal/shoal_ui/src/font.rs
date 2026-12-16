@@ -143,14 +143,6 @@ impl Fonts {
         self.add(bytes, weight)
     }
 
-    pub fn len(&self) -> usize {
-        self.faces.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.faces.is_empty()
-    }
-
     pub fn name(&self, id: FontId) -> &str {
         &self.faces[id.0 as usize].name
     }

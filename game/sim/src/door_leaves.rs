@@ -106,19 +106,6 @@ impl DoorLeaves {
         Aabb::new(low, size)
     }
 
-    /// Per leaf reached: out to its centre's side of the doorway, by as much as it reaches past.
-    pub fn contacts(
-        &self,
-        point: Vec2,
-        reach_up: f64,
-        head: f64,
-        radius: f64,
-    ) -> Vec<surfaces::Contact> {
-        let mut found = Vec::new();
-        self.reach(point, reach_up, head, radius, Some(&mut found));
-        found
-    }
-
     /// For ObstacleContacts, gathering every contact a body meets.
     pub fn add_contacts(
         &self,

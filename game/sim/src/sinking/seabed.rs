@@ -12,20 +12,6 @@ pub enum Pressed {
     Size = 21,
 }
 
-impl Pressed {
-    pub const COUNT: i32 = 4;
-
-    pub fn from_i32(value: i32) -> Option<Pressed> {
-        match value {
-            0 => Some(Pressed::Push),
-            3 => Some(Pressed::Stiffness),
-            12 => Some(Pressed::Damping),
-            21 => Some(Pressed::Size),
-            _ => None,
-        }
-    }
-}
-
 /// A plane pushing her lowest points back like stiff, critically damped springs, with friction.
 #[derive(Clone, Debug)]
 pub struct Seabed {

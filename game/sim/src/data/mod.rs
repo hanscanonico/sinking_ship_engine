@@ -11,7 +11,7 @@ pub mod ship_loaders;
 pub mod sinking_loaders;
 
 pub use bot_loaders::BotLoaders;
-pub use data_exception::{DataError, DataException};
+pub use data_exception::DataError;
 pub use data_files::DataFiles;
 pub use data_reader::DataReader;
 pub use json::Json;

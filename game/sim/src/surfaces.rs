@@ -1477,10 +1477,6 @@ impl Surfaces {
         &self.layout
     }
 
-    pub fn blocker_of(&self, surface: i32) -> ShipBlocker {
-        self.blocker_ref(surface).clone()
-    }
-
     pub(crate) fn blocker_ref(&self, surface: i32) -> &ShipBlocker {
         &self.blockers[(surface - self.first_top) as usize]
     }

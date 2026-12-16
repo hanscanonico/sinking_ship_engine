@@ -5,7 +5,7 @@ use crate::common;
 use drawing::lamp_places::{self, Hung, Overhead};
 use drawing::room_kind::RoomKind;
 use drawing::room_kinds;
-use drawing::ship_lamps::{self, Planned, RoomBox, ShipLamps};
+use drawing::ship_lamps::{self, Planned, ShipLamps};
 use glam::Quat;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -364,153 +364,6 @@ fn a_lamp_is_written_only_when_it_changes() {
     assert_eq!(lamps.written, 0, "nothing changed, nothing written");
 }
 
-#[test]
-fn a_lamps_room_gives_back_its_light_and_goes_dark_with_it() {
-    let layout = common::ship("steamer");
-    let mut lamps = lamps_of(&layout);
-    let pose = afloat(&layout, Power::Main, 0.0);
-    lamps.show(&pose, Some(1.0));
-    assert_eq!(
-        lamps.rooms_boxed, 0,
-        "no room's boxes of light made before the eye is known"
-    );
-
-    // The eye under her first lamp: the rooms nearest it have their boxes of light made.
-    lamps.shade(lamps.lamp(0).place, Vec3::ZERO, Quat::IDENTITY);
-    let mut bounces = 0;
-    for index in 0..lamps.count() {
-        let Some(given) = lamps.given(index) else {
-            continue;
-        };
-        if !given.made {
-            continue;
-        }
-
-        bounces += 1;
-        assert!(
-            given.bounce_on,
-            "a room's boxes are made as it is near the eye and lit, and are on"
-        );
-        assert!(given.lux() > 0.0);
-        assert!(
-            !given.walls_on || given.bounce_on,
-            "walls only as its floor gives back"
-        );
-        let (bounce, walls) = lamps.boxes(index).unwrap();
-        assert!(
-            bounce.forward.y > 0.999,
-            "thrown straight up from the floor"
-        );
-        assert!(bounce.size.x * bounce.size.y > 1.0);
-        assert!(
-            bounce.at.y < lamps.lamp(index).place.y as f32 - 1.0,
-            "on its floor, under its lamp"
-        );
-        for wall in walls {
-            assert!(wall.forward.y.abs() < 1e-3, "thrown level across the room");
-        }
-    }
-
-    assert!(
-        (11..=ship_lamps::MOST_ROOMS).contains(&bounces),
-        "a bounced light under each of the rooms nearest the eye, and no more: {bounces}"
-    );
-    assert_eq!(bounces, lamps.rooms_boxed);
-
-    lamps.show(&afloat(&layout, Power::Dark, 0.0), None);
-    for index in 0..lamps.count() {
-        if let Some(given) = lamps.given(index) {
-            assert!(
-                !given.bounce_on && !given.walls_on,
-                "a dark room gives back nothing"
-            );
-        }
-    }
-}
-
-#[test]
-fn a_windowed_room_gives_back_the_day_on_its_own_light() {
-    let layout = common::ship("steamer");
-    let mut lamps = lamps_of(&layout);
-
-    // Her panes as PortFittings finds them: a pane is at her portholes and windows, facing in.
-    let panes = common_panes(&layout);
-    lamps.glaze(&panes);
-    assert!(
-        lamps.glazed() > 0,
-        "the steamer's panes let the day into rooms with lamps"
-    );
-
-    // Afloat high over the sea, so every pane is dry; no power.
-    let pose = afloat(&layout, Power::Dark, 50.0);
-    lamps.show(&pose, None);
-    let pane = panes[0];
-    lamps.shade(
-        drawing::axes::to_sim(pane.at + pane.inward),
-        Vec3::ZERO,
-        Quat::IDENTITY,
-    );
-    assert_eq!(
-        lamps.rooms_boxed, 0,
-        "no power and no day: no room's boxes made"
-    );
-
-    let nits = drawing::window_daylight::nits(drawing::window_daylight::HIGH_SUN);
-    lamps.day(&pose, nits);
-    let given: Vec<usize> = (0..lamps.count())
-        .filter(|&i| lamps.given(i).is_some_and(|g| g.bounce_on))
-        .collect();
-    assert!(!given.is_empty(), "a room with no power gives back the day");
-    for &index in &given {
-        let g = lamps.given(index).unwrap();
-        assert!(
-            g.day_lux > 0.0 && g.lamp_lux == 0.0,
-            "in the day's light alone"
-        );
-    }
-
-    lamps.day(&pose, 0.0);
-    for &index in &given {
-        assert!(
-            !lamps.given(index).unwrap().bounce_on,
-            "the day down, a dark room gives back nothing"
-        );
-    }
-}
-
-/// As `port_fittings` lays them, from her openings directly: fittings need the kit.
-fn common_panes(layout: &ShipLayout) -> Vec<drawing::window_daylight::Pane> {
-    use sim::sinking::ship_opening::OpeningKind;
-    let structure = layout.structure.clone().unwrap();
-    let cells = CellMap::new(structure.clone());
-    let mut panes = Vec::new();
-    for opening in &structure.openings {
-        if opening.kind != OpeningKind::Porthole && opening.kind != OpeningKind::Window {
-            continue;
-        }
-
-        for way in [-1.0, 1.0] {
-            let inward = match opening.facing() {
-                0 => Vec3::new(way, 0.0, 0.0),
-                2 => Vec3::new(0.0, 0.0, way),
-                _ => continue,
-            };
-            if cells.cell_at(opening.centre + inward * 0.5) == CellMap::NONE {
-                continue;
-            }
-
-            panes.push(drawing::window_daylight::Pane {
-                at: drawing::axes::point(opening.centre),
-                inward: drawing::axes::point(inward),
-                wide: 0.3,
-                high: 0.3,
-            });
-        }
-    }
-
-    panes
-}
-
 /// The eye of capture 702, in the Titanic's first-class smoking room, she lit throughout.
 fn titanic_lit() -> (Arc<ShipLayout>, ShipLamps, ShipPose, Vec3) {
     let layout = common::ship("titanic");
@@ -531,8 +384,6 @@ fn a_lit_ship_keeps_her_lights_near_the_eye_within_the_screens_lists() {
     lamps.show(&pose, Some(1.0));
     lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);
     let mut on = 0;
-    let mut bounces = 0;
-    let mut walls = 0;
     let mut own = false;
     for index in 0..lamps.count() {
         if lamps.lamp_on(index) {
@@ -541,21 +392,11 @@ fn a_lit_ship_keeps_her_lights_near_the_eye_within_the_screens_lists() {
                 .name
                 .contains("first-class smoking room");
         }
-
-        if let Some(given) = lamps.given(index) {
-            bounces += (given.made && given.bounce_on) as usize;
-            walls += 4 * (given.made && given.walls_on) as usize;
-        }
     }
 
     assert!(
         (10..=ship_lamps::MOST_LAMPS).contains(&on),
         "her nearest lamps: {on}"
-    );
-    assert!((1..=ship_lamps::MOST_ROOMS).contains(&bounces), "{bounces}");
-    assert!(
-        (4..=4 * ship_lamps::MOST_WALLED).contains(&walls),
-        "{walls}"
     );
     assert!(own, "the room the eye stands in is lit");
 }
@@ -568,19 +409,12 @@ fn her_lamps_are_made_off_and_only_those_near_the_eye_come_on() {
         (0..lamps.count()).all(|i| !lamps.lamp_on(i) && !lamps.down_on(i)),
         "made off"
     );
-    assert!(!lamps.shaded());
     lamps.shade(eye, Vec3::ZERO, Quat::IDENTITY);
-    assert!(lamps.shaded());
     lamps.show(&pose, Some(1.0));
     let on = (0..lamps.count()).filter(|&i| lamps.lamp_on(i)).count();
     assert!(
         (1..=ship_lamps::MOST_LAMPS).contains(&on),
         "only the lamps nearest the eye on: {on}"
-    );
-    assert!(
-        (1..=ship_lamps::MOST_ROOMS).contains(&lamps.rooms_boxed),
-        "only the rooms nearest the eye boxed: {}",
-        lamps.rooms_boxed
     );
 }
 
@@ -699,65 +533,11 @@ fn her_lamps_hang_where_they_were_planned_on_a_worker() {
 }
 
 #[test]
-fn a_room_on_another_deck_is_farther_than_its_height() {
-    let room = RoomBox {
-        area: Rect2::new(Vec2::new(0.0, 0.0), Vec2::new(4.0, 4.0)),
-        floor: 0.0,
-        top: 2.5,
-    };
-    assert!((ship_lamps::seen(&room, Vec3::new(7.0, 1.6, 2.0)) - 3.0).abs() < 1e-9);
-    assert!(
-        (ship_lamps::seen(&room, Vec3::new(2.0, 5.5, 2.0)) - 3.0 * ship_lamps::STOREY).abs() < 1e-9
-    );
-    assert_eq!(ship_lamps::seen(&room, Vec3::new(2.0, 1.6, 2.0)), 0.0);
-}
-
-#[test]
-fn a_floor_gives_back_the_day_through_its_glass() {
-    let want = ship_lamps::BOUNCE * std::f32::consts::PI * 1000.0 * 2.0 / 20.0;
-    assert!((ship_lamps::day_lux(1000.0, 2.0, 20.0) - want).abs() < 1e-3);
-    assert_eq!(ship_lamps::day_lux(0.0, 2.0, 20.0), 0.0);
-}
-
-#[test]
-fn a_floor_gives_back_its_share_of_the_lamp_over_its_area() {
-    use ship_lamps::{bounce_lux, BOUNCE, EMERGENCY_LUMENS, LUMENS};
-    assert!((bounce_lux(LUMENS, 9.0) - BOUNCE * LUMENS / 9.0).abs() < 1e-4);
-    assert!(bounce_lux(LUMENS, 9.0) > bounce_lux(LUMENS, 90.0));
-    assert!(bounce_lux(EMERGENCY_LUMENS, 9.0) < bounce_lux(LUMENS, 9.0));
-}
-
-#[test]
-fn a_room_is_as_near_as_its_box() {
-    let room = RoomBox {
-        area: Rect2::new(Vec2::new(0.0, 0.0), Vec2::new(30.0, 20.0)),
-        floor: 1.0,
-        top: 4.0,
-    };
-    assert_eq!(ship_lamps::away(&room, Vec3::new(25.0, 2.6, 18.0)), 0.0);
-    assert!((ship_lamps::away(&room, Vec3::new(33.0, 8.0, 10.0)) - 5.0).abs() < 1e-9);
-    assert!((ship_lamps::away(&room, Vec3::new(-6.0, 2.0, 28.0)) - 10.0).abs() < 1e-9);
-}
-
-#[test]
-fn a_room_is_behind_the_eye_only_if_all_of_it_is() {
+fn a_lamp_is_ahead_of_the_eye_or_behind_it() {
     let eye = Vec3::new(10.0, 2.0, 5.0);
     let way = Vec3::new(1.0, 0.0, 0.0);
     assert!((ship_lamps::ahead(Vec3::new(25.0, 2.0, 0.0), eye, way) - 15.0).abs() < 1e-9);
     assert!((ship_lamps::ahead(Vec3::new(2.0, 2.0, 9.0), eye, way) + 8.0).abs() < 1e-9);
-    let round = RoomBox {
-        area: Rect2::new(Vec2::new(0.0, 0.0), Vec2::new(30.0, 20.0)),
-        floor: 1.0,
-        top: 4.0,
-    };
-    assert!((ship_lamps::room_ahead(&round, eye, way) - 20.0).abs() < 1e-9);
-    let aft = RoomBox {
-        area: Rect2::new(Vec2::new(-20.0, 0.0), Vec2::new(12.0, 10.0)),
-        floor: 1.0,
-        top: 4.0,
-    };
-    assert!((ship_lamps::room_ahead(&aft, eye, way) + 18.0).abs() < 1e-9);
-    assert_eq!(ship_lamps::room_ahead(&aft, eye, Vec3::ZERO), 0.0);
 }
 
 #[test]
@@ -801,42 +581,6 @@ fn an_electroliers_bulbs_are_shared_between_its_globes_and_its_shades() {
         assert!(up >= 1);
         assert!(up <= (bulbs + 1) / 2, "{bulbs} bulbs: most shaded down");
         assert!(up >= bulbs / 4, "{bulbs} bulbs: its deckhead not left dark");
-    }
-}
-
-#[test]
-fn her_globes_swing_as_she_lurches() {
-    let layout = common::ship("steamer");
-    let mut lamps = ShipLamps::new(layout.clone(), ship_lamps::plan(&layout, true), true);
-    assert!(lamps.hanging() > 0, "her cabins' globes hang");
-    let first = (0..lamps.count()).find(|&i| lamps.lamp(i).swings).unwrap();
-    let eye = lamps.lamp(first).place;
-    lamps.swing(glam::Vec3::NEG_Y, 0.02, eye);
-    assert!(lamps.tilt() < 1e-3, "still while she stands upright");
-
-    // She lurches ten degrees to starboard: the world's down, in her, turns the other way.
-    let turn = Quat::from_axis_angle(glam::Vec3::X, 10f32.to_radians());
-    let down = turn.inverse() * glam::Vec3::NEG_Y;
-    let mut most = 0f32;
-    for _ in 0..50 {
-        lamps.swing(down, 0.02, eye);
-        most = most.max(lamps.tilt());
-    }
-
-    assert!(most > 10.0, "swinging past plumb: {most}");
-    assert!(
-        ship_lamps::angle_deg(lamps.swung(first), Quat::IDENTITY) > 1.0,
-        "the globe by the eye turned"
-    );
-    if let Some(far) = (0..lamps.count()).find(|&i| {
-        lamps.lamp(i).swings
-            && (lamps.lamp(i).place - eye).length() > ship_lamps::REACH as f64 + 1.0
-    }) {
-        assert_eq!(
-            lamps.swung(far),
-            Quat::IDENTITY,
-            "one out of reach left as it was"
-        );
     }
 }
 

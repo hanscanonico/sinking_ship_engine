@@ -125,13 +125,6 @@ impl MatchChoices {
         copy
     }
 
-    pub fn sinks_alike(&self, other: &MatchChoices, match_rules: &Arc<MatchRules>) -> bool {
-        self.ship_name(match_rules) == other.ship_name(match_rules)
-            && self.scenario == other.scenario
-            && self.hit == other.hit
-            && self.fast == other.fast
-    }
-
     pub fn ship_name(&self, match_rules: &Arc<MatchRules>) -> String {
         if !self.ship.is_empty() {
             return self.ship.clone();

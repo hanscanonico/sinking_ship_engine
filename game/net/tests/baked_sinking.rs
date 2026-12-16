@@ -98,10 +98,8 @@ fn client_bakes_the_hosts_sinking() {
     let paced = fixture.match_rules.sinking.as_ref().unwrap().clock;
     assert_eq!(config.scenario.clock, paced, "paced, as the server says");
     let choice = config.sinking().expect("a sinking");
-    assert!(!choice.received, "the client's sinking is its own");
     assert!(config.bake_steps() > 0, "baked here");
     let timeline = choice.timeline.as_ref().expect("its timeline");
-    assert!(timeline.is_whole(), "all of it");
     let baked = host.timeline().unwrap();
     assert_eq!(
         timeline.digest(),
@@ -435,7 +433,7 @@ fn her_pose_is_the_servers_late_in_the_match() {
     let host = served(&mut fixture, player);
     let baked = host.timeline().unwrap();
     let page = SinkTimeline::PAGE_STATES;
-    assert!(baked.total() > page, "a sinking of more than one page");
+    assert!(baked.count() > page, "a sinking of more than one page");
     let first_page = host.physics_tick(baked.times[page as usize - 1]);
     assert!(
         first_page < host.end_tick(),
@@ -454,7 +452,7 @@ fn her_pose_is_the_servers_late_in_the_match() {
     eprintln!(
         "barque, fast: first page to tick {first_page}, pose checked to {} ({} states)",
         host.end_tick(),
-        baked.total()
+        baked.count()
     );
     assert_eq!(
         predicted.pose_at(late).transform,

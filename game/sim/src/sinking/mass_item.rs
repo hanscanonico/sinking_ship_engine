@@ -25,10 +25,6 @@ impl Default for MassItem {
 }
 
 impl MassItem {
-    pub fn copy(&self) -> MassItem {
-        self.clone()
-    }
-
     pub fn problems(&self) -> Vec<String> {
         let mut found = Vec::new();
         if self.mass <= 0.0 {

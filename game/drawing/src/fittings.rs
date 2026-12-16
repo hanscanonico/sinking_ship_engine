@@ -10,16 +10,6 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
-/// How far in front of a part's place its indoors probe lies (m).
-pub const PROBE: f32 = 0.05;
-
-/// Her stretches, a mesh each, so far along her and so high (Unity's `Along`, `Deck`).
-pub(crate) const ALONG: f32 = 6.0;
-pub(crate) const DECK: f32 = 2.6;
-
-/// How far off a room's floor a placement's probe may be to stand in it (m).
-pub(crate) const ROOM_STEP: f64 = 1.5;
-
 /// Whether a model has a part (Unity's `ModelKit.Has`); the client's is the baked models.
 pub trait Kit: Sync {
     fn has(&self, part: &str) -> bool;
@@ -83,23 +73,6 @@ pub fn casts(part: &str) -> bool {
 
 pub fn is_wire(part: &str) -> bool {
     WIRES.contains(part)
-}
-
-/// Inside is the layer her lamps light, kept out of the sea (`LAYER_NO_SEA`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Layer {
-    OpenAir,
-    Inside,
-}
-
-impl Layer {
-    pub fn of(inside: bool) -> Layer {
-        if inside {
-            Layer::Inside
-        } else {
-            Layer::OpenAir
-        }
-    }
 }
 
 /// Painted takes White, Wood and Tread; covered takes Upholstery; glazed takes Dark.
@@ -190,10 +163,6 @@ pub struct Placement {
 }
 
 impl Placement {
-    pub fn layer(&self) -> Layer {
-        Layer::of(self.inside)
-    }
-
     pub fn at(&self) -> Vec3 {
         self.place.w_axis.truncate()
     }
@@ -216,16 +185,6 @@ impl Placement {
         let largest = scale.max_element();
         let smallest = scale.min_element();
         !self.cut_under.is_nan() || !self.cut_over.is_nan() || largest > smallest * 1.001
-    }
-
-    pub fn stretch(&self) -> (i32, i32) {
-        let at = self.at();
-        ((at.x / ALONG).floor() as i32, (at.y / DECK).floor() as i32)
-    }
-
-    /// -1 for none.
-    pub fn room(&self, layout: &ShipLayout) -> i32 {
-        layout.room_at(crate::axes::to_sim(self.probe), ROOM_STEP)
     }
 }
 
@@ -606,14 +565,6 @@ impl<'a> Fittings<'a> {
             inside,
             finish,
             family: self.family,
-        });
-    }
-
-    /// Of the family being set down, whatever the sign's own says.
-    pub fn add_sign(&mut self, sign: Sign) {
-        self.signs.push(Sign {
-            family: self.family,
-            ..sign
         });
     }
 

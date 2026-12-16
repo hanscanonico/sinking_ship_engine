@@ -117,10 +117,6 @@ impl RoomClient {
         std::mem::take(&mut self.events)
     }
 
-    pub fn config(&self) -> Option<&Arc<MatchConfig>> {
-        self.config.as_ref()
-    }
-
     /// Holds the time of day every member draws the match in.
     pub fn played(&self) -> &RoomChoices {
         &self.played

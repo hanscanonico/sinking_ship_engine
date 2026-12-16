@@ -1,9 +1,8 @@
-//! The Unity game's ReplayTests, and MatchArguments as LanguageTests and DuskTests read it.
+//! The Unity game's ReplayTests.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use shell::match_arguments::{MatchArguments, ObserverSide};
 use shell::replays::{self, ReplayStore, ReplaysAction, ReplaysChoice, ReplaysMenu, Stamp};
 use shell::Language;
 use sim::match_args::RunMatch;
@@ -196,39 +195,4 @@ fn a_replay_says_who_won_and_when() {
         replays::when(&fr, Stamp::of_unix(1_765_022_400, 3600)),
         "6 déc. 2025, 13:00"
     );
-}
-
-#[test]
-fn the_command_line_is_read_as_the_game_reads_it() {
-    let parsed = MatchArguments::parse(&[
-        "game.exe",
-        "--language=fr",
-        "--time=dusk",
-        "--seed=7",
-        "--seats=4",
-        "--watch",
-    ]);
-    assert_eq!(parsed.language, "fr");
-    assert_eq!(parsed.time, "dusk");
-    assert_eq!(parsed.choices.seed_text, "7");
-    assert_eq!(parsed.choices.seats, 4);
-    assert!(parsed.choices.watch, "a flag alone is on");
-    assert!(parsed.has("--seed") && !parsed.has("--ship"));
-    let none = MatchArguments::parse(&["game.exe"]);
-    assert_eq!(none.language, "");
-    assert_eq!(none.time, "");
-    assert_eq!(none.start_at, 1);
-    assert_eq!(none.bench, -1.0);
-    assert!(MatchArguments::parse(&["game.exe", "--observer", "--observer-cells"]).observer_cells);
-    assert!(!MatchArguments::parse(&["game.exe", "--observer"]).observer_cells);
-    let port = MatchArguments::parse(&["--observer-side=Port", "--fast=0", "--late=x"]);
-    assert_eq!(port.observer_side, ObserverSide::Port);
-    assert!(!port.choices.fast, "=0 is off");
-    assert_eq!(
-        port.late, 0.0,
-        "a number that is none reads 0, as C#'s TryParse"
-    );
-    let wrong = MatchArguments::parse(&["--observer-side=aft", "--time=noon"]);
-    assert_eq!(wrong.observer_side, ObserverSide::Starboard);
-    assert_eq!(wrong.warnings.len(), 2);
 }

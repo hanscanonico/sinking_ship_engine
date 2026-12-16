@@ -212,19 +212,6 @@ impl SinkSchedule {
 
     pub const KEPT_POSES: i32 = 8;
 
-    /// As the banner words them: the catalogs each hold a line for these.
-    pub const PHASES: &'static [&str] = &[
-        "Holed",
-        "Flooding",
-        "Listing",
-        "By the head",
-        "By the stern",
-        "Capsizing",
-        "Breaking",
-        "Afloat",
-        "Aground",
-    ];
-
     /// The one place the "sink" stream is drawn from; given `chosen` it draws and bakes nothing.
     pub fn new(
         scenario: Arc<SinkScenario>,
@@ -431,9 +418,7 @@ impl SinkSchedule {
         }
 
         // Made as her match loads: half a second on the Titanic would be a hitch mid-match.
-        if timeline.is_whole() {
-            schedule.water_fronts();
-        }
+        schedule.water_fronts();
 
         schedule
     }
