@@ -1,6 +1,8 @@
 //! A decaying turn on top of the camera's for hits and the sinking, kept small for comfort.
 
+use crate::charge_look;
 use glam::Vec3;
+use sim::brawl_rules::BrawlRules;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::snapshot_field::{field, Snapshot};
@@ -10,6 +12,9 @@ pub(crate) const LAND_DEG: f32 = 1.2;
 
 /// Degrees.
 pub(crate) const TAKE_DEG: f32 = 2.5;
+
+/// How much further a full charge kicks than a tap.
+const CHARGED: f32 = 0.7;
 
 /// Seconds.
 pub(crate) const KICK_RISE: f32 = 0.03;
@@ -62,7 +67,14 @@ impl ViewKick {
     }
 
     /// Switching seats never kicks.
-    pub fn follow(&mut self, snapshot: &Snapshot, events: &[SimEvent], seat: i32, yaw: f64) {
+    pub fn follow(
+        &mut self,
+        snapshot: &Snapshot,
+        events: &[SimEvent],
+        seat: i32,
+        yaw: f64,
+        rules: &BrawlRules,
+    ) {
         for sim in events {
             self.shake_for(sim.kind);
         }
@@ -82,10 +94,12 @@ impl ViewKick {
         for sim in events {
             if sim.kind == EventKind::ShoveLanded {
                 if sim.target == seat && sim.seat >= 0 && sim.seat < count {
-                    let facing = field(&seats[sim.seat as usize], "shove_facing").as_f64();
-                    self.take(SimMath::angle_difference(yaw, facing));
+                    let by = &seats[sim.seat as usize];
+                    let facing = field(by, "shove_facing").as_f64();
+                    let hard = charge_look::filled(by, rules);
+                    self.take(SimMath::angle_difference(yaw, facing), hard);
                 } else if sim.seat == seat {
-                    self.land();
+                    self.land(charge_look::filled(&seats[seat as usize], rules));
                 }
             } else if (sim.kind == EventKind::Bowled || sim.kind == EventKind::Tackled)
                 && sim.seat == seat
@@ -95,10 +109,8 @@ impl ViewKick {
                 // Sent away from what ran into it (a crate, or a seat's Slide tackle).
                 let pin = field(&seats[seat as usize], "pos").as_vec3();
                 let by = field(&seats[sim.target as usize], "pos").as_vec3();
-                self.take(SimMath::angle_difference(
-                    yaw,
-                    SimMath::atan2(pin.z - by.z, pin.x - by.x),
-                ));
+                let sent = SimMath::atan2(pin.z - by.z, pin.x - by.x);
+                self.take(SimMath::angle_difference(yaw, sent), 1.0);
             }
         }
     }
@@ -119,13 +131,15 @@ impl ViewKick {
         }
     }
 
-    pub(crate) fn land(&mut self) {
-        self.start(Vec3::new(-LAND_DEG.to_radians(), 0.0, 0.0));
+    /// `hard`: 0 a tap, 1 a full charge.
+    pub(crate) fn land(&mut self, hard: f32) {
+        let nod = LAND_DEG.to_radians() * (1.0 + CHARGED * hard);
+        self.start(Vec3::new(-nod, 0.0, 0.0));
     }
 
     /// `sent`: radians from the look toward starboard; the view tips that way.
-    pub fn take(&mut self, sent: f64) {
-        let tip = TAKE_DEG.to_radians();
+    pub fn take(&mut self, sent: f64, hard: f32) {
+        let tip = TAKE_DEG.to_radians() * (1.0 + CHARGED * hard);
         self.start(Vec3::new(
             -(sent.cos() as f32) * tip,
             0.0,
@@ -195,6 +209,7 @@ mod tests {
                 let mut entry = Snapshot::new();
                 entry.insert("pos".into(), SnapValue::Vec3(*pos));
                 entry.insert("shove_facing".into(), SnapValue::Double(*facing));
+                entry.insert("charge".into(), SnapValue::Int(0));
                 Arc::new(entry)
             })
             .collect();
@@ -211,8 +226,16 @@ mod tests {
 
     fn watching(seat: i32, snapshot: &Snapshot) -> ViewKick {
         let mut kick = ViewKick::default();
-        kick.follow(snapshot, &[], seat, 0.0);
+        kick.follow(snapshot, &[], seat, 0.0, &rules());
         kick
+    }
+
+    fn rules() -> BrawlRules {
+        BrawlRules {
+            charge_threshold: 0.25,
+            charge_full: 1.0,
+            ..BrawlRules::default()
+        }
     }
 
     const STILL: [(SimVec3, f64); 2] = [(SimVec3::ZERO, 0.0), (SimVec3::ZERO, 0.0)];
@@ -221,7 +244,7 @@ mod tests {
     fn a_landed_shove_kicks_the_view_and_it_settles() {
         let snapshot = snapshot(&STILL);
         let mut kick = watching(0, &snapshot);
-        kick.follow(&snapshot, &[shove(0, 1)], 0, 0.0);
+        kick.follow(&snapshot, &[shove(0, 1)], 0, 0.0, &rules());
         kick.advance(KICK_RISE);
         assert!(
             (kick.offset().x + LAND_DEG.to_radians()).abs() < 1e-6,
@@ -235,7 +258,7 @@ mod tests {
     fn taking_a_shove_tips_the_view_the_way_it_is_sent() {
         let snapshot0 = snapshot(&STILL);
         let mut kick = watching(0, &snapshot0);
-        kick.follow(&snapshot0, &[shove(1, 0)], 0, 0.0);
+        kick.follow(&snapshot0, &[shove(1, 0)], 0, 0.0, &rules());
         kick.advance(KICK_RISE);
         assert!((kick.offset().x + TAKE_DEG.to_radians()).abs() < 1e-6);
         assert!(kick.offset().z.abs() < 1e-6);
@@ -245,7 +268,7 @@ mod tests {
             (SimVec3::ZERO, 0.0),
             (SimVec3::ZERO, std::f64::consts::FRAC_PI_2),
         ]);
-        kick.follow(&turned, &[shove(1, 0)], 0, 0.0);
+        kick.follow(&turned, &[shove(1, 0)], 0, 0.0, &rules());
         kick.advance(KICK_RISE);
         assert!(kick.offset().x.abs() < 1e-6);
         assert!((kick.offset().z + TAKE_DEG.to_radians()).abs() < 1e-6);
@@ -258,9 +281,28 @@ mod tests {
         let mut kick = watching(0, &snapshot);
         let mut bowled = SimEvent::new(EventKind::Bowled, 10, 0);
         bowled.target = 1;
-        kick.follow(&snapshot, &[bowled], 0, 0.0);
+        kick.follow(&snapshot, &[bowled], 0, 0.0, &rules());
         kick.advance(KICK_RISE);
-        assert!((kick.offset().x + TAKE_DEG.to_radians()).abs() < 1e-6);
+        let full = TAKE_DEG.to_radians() * (1.0 + CHARGED);
+        assert!((kick.offset().x + full).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_charged_shove_kicks_further_than_a_tap() {
+        let rules = rules();
+        let tipped = |charge: i32| {
+            let mut snapshot = snapshot(&STILL);
+            let mut seats = field(&snapshot, "seats").as_records().to_vec();
+            Arc::make_mut(&mut seats[1]).insert("charge".into(), SnapValue::Int(charge));
+            snapshot.insert("seats".into(), SnapValue::Records(Arc::new(seats)));
+            let mut kick = watching(0, &snapshot);
+            kick.follow(&snapshot, &[shove(1, 0)], 0, 0.0, &rules);
+            kick.advance(KICK_RISE);
+            -kick.offset().x
+        };
+        let (tap, half, full) = (tipped(0), tipped(60), tipped(10_000));
+        assert!(tap <= half && half <= full, "{tap} {half} {full}");
+        assert!((full / tap - 1.0 - CHARGED).abs() < 1e-4);
     }
 
     #[test]
@@ -273,6 +315,7 @@ mod tests {
             &[shove(0, 1), SimEvent::new(EventKind::Holed, 10, -1)],
             0,
             0.0,
+            &rules(),
         );
         for _ in 0..20 {
             kick.advance(1.0 / 60.0);
@@ -302,7 +345,7 @@ mod tests {
     fn switching_seats_never_kicks() {
         let snapshot = snapshot(&STILL);
         let mut kick = watching(0, &snapshot);
-        kick.follow(&snapshot, &[shove(0, 1)], 1, 0.0);
+        kick.follow(&snapshot, &[shove(0, 1)], 1, 0.0, &rules());
         kick.advance(KICK_RISE);
         assert_eq!(kick.offset(), Vec3::ZERO);
     }

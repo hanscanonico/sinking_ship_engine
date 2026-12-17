@@ -31,6 +31,7 @@ pub struct Ctx<'a> {
     pub time: f64,
     exit: &'a mut bool,
     grab: &'a mut Option<bool>,
+    rumble: &'a mut (f32, f32),
     pacer: &'a mut FramePacer,
 }
 
@@ -41,6 +42,10 @@ impl Ctx<'_> {
     /// Hides and locks the mouse for mouse-look, or gives it back.
     pub fn grab_cursor(&mut self, grab: bool) {
         *self.grab = Some(grab);
+    }
+    /// The pad in hand's strong motor and its weak one, 0 to 1, until the next frame.
+    pub fn rumble(&mut self, strong: f32, weak: f32) {
+        *self.rumble = (strong, weak);
     }
     pub fn set_vsync(&mut self, vsync: bool) {
         self.renderer.set_vsync(vsync);
@@ -191,6 +196,8 @@ struct App<G: Game> {
     splash: Option<shoal_render::Showing>,
     input: Input,
     pads: pad::Pads,
+    /// Asked for by the frame being made.
+    rumble: (f32, f32),
     /// Pads speak to every window, so another's presses are left to it.
     focused: bool,
     start: Instant,
@@ -223,6 +230,7 @@ impl<G: Game> App<G> {
             },
             exit: &mut self.exit,
             grab: &mut grab,
+            rumble: &mut self.rumble,
             pacer: &mut self.pacer,
         };
         f(&mut self.game, &mut ctx);
@@ -254,7 +262,13 @@ impl<G: Game> App<G> {
             self.input.end_tick();
         }
         let alpha = self.clock.alpha();
+        self.rumble = (0.0, 0.0);
         self.ctx_call(|g, c| g.frame(c, dt, alpha));
+        self.pads.rumble(if self.focused {
+            self.rumble
+        } else {
+            (0.0, 0.0)
+        });
         self.input.end_frame();
         self.frames += 1;
         if self.frames > 5 {
@@ -446,6 +460,7 @@ impl<G: Game> ApplicationHandler for App<G> {
                 self.focused = focused;
                 self.pads.skip();
                 if !focused {
+                    self.pads.rumble((0.0, 0.0));
                     if let Some(w) = &self.window {
                         set_grab(w, false);
                         self.input.grabbed = false;
@@ -506,6 +521,7 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> 
         splash: None,
         input: Input::default(),
         pads: pad::Pads::none(),
+        rumble: (0.0, 0.0),
         focused: true,
         start: Instant::now(),
         last: Instant::now(),

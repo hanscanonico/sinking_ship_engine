@@ -20,6 +20,9 @@ msgstr "Una pelea a bordo de un vapor que se hunde, hecha con Shoal, un motor es
 
 # Settings
 
+msgid "Vibration"
+msgstr "Vibración"
+
 msgid "Stick sensitivity"
 msgstr "Sensibilidad del stick"
 

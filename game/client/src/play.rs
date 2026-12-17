@@ -121,7 +121,7 @@ impl Play {
 
     fn kick(&mut self, dt: f32) {
         let strength = self.view_kick();
-        let offset = self.view.kick(strength, dt);
+        let offset = self.view.kick(strength, dt, &self.config.rules);
         self.camera.roll = offset.z;
         if offset == Vec3::ZERO {
             return;
@@ -717,6 +717,12 @@ impl Game for Play {
         self.follow(dt);
         self.fit_lens(aspect);
         self.kick(dt as f32);
+        // Felt only with the pad in hand and the match under it, not a menu.
+        if input.on_pad && input.grabbed {
+            let share = self.flow.as_ref().map_or(1.0, |f| f.settings().vibration);
+            let (strong, weak) = self.view.rumble();
+            ctx.rumble(strong * share, weak * share);
+        }
         if self.view.game.is_none() {
             // No match shown: the menu's camera drifting about the ship it offers.
             self.camera = menu_view::camera(

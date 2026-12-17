@@ -9,10 +9,12 @@ use crate::match_start::MatchStart;
 use crate::{pad, sinking, view};
 use drawing::ghost_walk::GhostWalk;
 use drawing::head_motion::{Felt, Head, HeadMotion};
+use drawing::rumble::Rumble;
 use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
 use shoal_app::{Input, KeyCode, PadButton};
 use shoal_render::{Camera, DryBox};
+use sim::brawl_rules::BrawlRules;
 use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
@@ -67,6 +69,7 @@ pub struct MatchView {
     /// For the frame times at exit; 0 none yet.
     pub made_on: Arc<std::sync::atomic::AtomicU64>,
     kick: ViewKick,
+    rumble: Rumble,
     /// The tick `kick` last followed.
     kicked: i32,
     /// ADR 0079.
@@ -91,6 +94,7 @@ impl MatchView {
             alpha: 0.0,
             made_on: Arc::default(),
             kick: ViewKick::default(),
+            rumble: Rumble::default(),
             kicked: -1,
             duck: view::EyeDuck::default(),
             head: HeadMotion::default(),
@@ -309,29 +313,47 @@ impl MatchView {
     }
 
     /// Pitch, yaw, roll in radians; follows a tick the window skipped too.
-    pub fn kick(&mut self, strength: f32, dt: f32) -> Vec3 {
+    pub fn kick(&mut self, strength: f32, dt: f32, rules: &BrawlRules) -> Vec3 {
         self.kick.set_strength(strength);
         let seat = self.eyes();
         if let Some(game) = &self.game {
             if game.now.tick != self.kicked {
                 let yaw = seat.map_or(0.0, |seat| self.look_of(game, seat).0);
+                let own = usize::try_from(game.local_seat)
+                    .ok()
+                    .filter(|own| seat == Some(*own));
                 let seat = seat.map_or(-1, |seat| seat as i32);
                 let skipped = game.then.tick != self.kicked && game.then.tick != game.now.tick;
                 if skipped {
                     let then = &game.then;
-                    self.kick.follow(&then.snapshot, &then.events, seat, yaw);
+                    self.kick
+                        .follow(&then.snapshot, &then.events, seat, yaw, rules);
+                    if let Some(own) = own {
+                        self.rumble.follow(&then.snapshot, &then.events, own, rules);
+                    }
                 }
+                let now = &game.now;
                 self.kick
-                    .follow(&game.now.snapshot, &game.now.events, seat, yaw);
+                    .follow(&now.snapshot, &now.events, seat, yaw, rules);
+                match own {
+                    Some(own) => self.rumble.follow(&now.snapshot, &now.events, own, rules),
+                    None => self.rumble = Rumble::default(),
+                }
                 self.kicked = game.now.tick;
             }
         }
         self.kick.advance(dt);
+        self.rumble.advance(dt);
         if seat.is_some() {
             self.kick.offset() + self.carried.turn
         } else {
             Vec3::ZERO
         }
+    }
+
+    /// The played seat's, for a pad's strong motor and its weak one.
+    pub fn rumble(&self) -> (f32, f32) {
+        self.rumble.motors()
     }
 
     /// MatchView's spectating keys, once the local seat is out; `forward` in the world.
@@ -381,6 +403,7 @@ impl MatchView {
         self.ghost = None;
         self.lit = -1;
         self.kick = ViewKick::default();
+        self.rumble = Rumble::default();
         self.kicked = -1;
     }
 }
