@@ -180,12 +180,16 @@ fn tile_w(w: f32, columns: usize) -> f32 {
 /// One line always: a name wider than its tile ("Trois-mâts barque") is set smaller.
 fn tile_words(ui: &mut Ui, look: &UiLook, name: &str, w: f32) -> TextStyle {
     let words = look.menu(TILE_TEXT).align(Align::Center);
-    let room = w - 2.0 * TILE_PAD;
-    let wide = ui.measure(name, &words, None).x;
+    one_line(ui, words, name, w - 2.0 * TILE_PAD)
+}
+
+/// `style` made small enough for `text` to stand on one line `room` wide.
+fn one_line(ui: &mut Ui, style: TextStyle, text: &str, room: f32) -> TextStyle {
+    let wide = ui.measure(text, &style, None).x;
     if wide > room {
-        words.size((TILE_TEXT * room / wide).floor().max(TILE_TEXT_MIN))
+        style.size((style.size * room / wide).floor().max(TILE_TEXT_MIN))
     } else {
-        words
+        style
     }
 }
 
@@ -769,7 +773,7 @@ fn text_field(
     };
     look.field(ui, field, border);
     let inside = field.inset_xy(10.0, 0.0);
-    let words = look.menu(18.0);
+    let words = one_line(ui, look.menu(18.0), text, inside.w - 4.0);
     let width = if text.is_empty() {
         let grey = words.color(PAPER.fade(0.4));
         ui.text_in(inside, placeholder, &grey, VAlign::Middle);
@@ -1881,7 +1885,7 @@ pub fn draw_replay_plate(
     plate: &ReplayPlate,
 ) -> Option<ReplayPress> {
     let screen = ui.screen();
-    let size = Vec2::new(640.0, 122.0);
+    let size = Vec2::new(660.0, 130.0);
     let outer = Rect::new(
         (screen.w - size.x) * 0.5,
         screen.h - 20.0 - size.y,
@@ -1889,7 +1893,7 @@ pub fn draw_replay_plate(
         size.y,
     );
     look.plaque(ui, outer);
-    let inner = outer.inset_xy(18.0, 12.0);
+    let inner = outer.inset_xy(28.0, 16.0);
     let mut pressed = None;
     let button_w = 110.0;
     let play = Rect::new(inner.x, inner.y, button_w, QUIET_H);
