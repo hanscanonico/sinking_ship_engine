@@ -25,15 +25,84 @@ impl Listener {
         self.forward.cross(self.up).normalize_or(Vec3::X)
     }
 
-    /// Distance, and pan across the head: -1 hard left, 1 hard right.
-    pub fn locate(&self, at: Vec3) -> (f32, f32) {
+    pub fn placed(&self, at: Vec3) -> Placed {
         let to = at - self.position;
         let distance = to.length();
         if distance < 1e-4 {
-            return (distance, 0.0);
+            return Placed::default();
         }
-        (distance, (to / distance).dot(self.right()).clamp(-1.0, 1.0))
+        let way = to / distance;
+        Placed {
+            distance,
+            across: way.dot(self.right()).clamp(-1.0, 1.0),
+            behind: (-way.dot(self.forward.normalize_or(Vec3::NEG_Z))).clamp(0.0, 1.0),
+        }
     }
+}
+
+/// Where a sound stands round the head.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Placed {
+    pub distance: f32,
+    /// -1 hard left, 1 hard right.
+    pub across: f32,
+    /// 1 straight behind, 0 from abreast forward.
+    pub behind: f32,
+}
+
+/// Seconds a sound hard to one side takes to come round the head to the other ear.
+pub const EAR_GAP: f32 = 0.000_66;
+/// The same in samples, at the highest rate told apart.
+pub(crate) const EAR_GAP_MOST: f32 = 200.0;
+/// Hz: an ear turned full away from the sound, and both with it straight behind.
+const SHADED_HZ: f32 = 2_800.0;
+const BEHIND_HZ: f32 = 7_000.0;
+
+/// What each ear, left then right, hears of a sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Ears {
+    /// Samples behind the nearer ear.
+    pub late: [f32; 2],
+    /// A one-pole's coefficient: the head's shadow.
+    pub open: [f32; 2],
+}
+
+impl Default for Ears {
+    fn default() -> Self {
+        Ears {
+            late: [0.0; 2],
+            open: [1.0; 2],
+        }
+    }
+}
+
+impl Ears {
+    pub fn hearing(placed: Placed, sample_rate: u32) -> Ears {
+        // Level with an ear and near, a sound is at that ear: no head to come round.
+        let far = (placed.distance / 0.5).min(1.0);
+        let gap = (EAR_GAP * sample_rate as f32).min(EAR_GAP_MOST) * far;
+        let side = |away: f32| {
+            let octaves = away * (OPEN_HZ / SHADED_HZ).log2()
+                + placed.behind * far * (OPEN_HZ / BEHIND_HZ).log2();
+            (
+                gap * away,
+                one_pole_coefficient(OPEN_HZ / octaves.exp2(), sample_rate),
+            )
+        };
+        let left = side(placed.across.max(0.0));
+        let right = side((-placed.across).max(0.0));
+        Ears {
+            late: [left.0, right.0],
+            open: [left.1, right.1],
+        }
+    }
+}
+
+/// Metres over which the air takes the highs from a sound: half its band gone by then.
+const AIR: f32 = 60.0;
+
+pub fn air_hz(distance: f32) -> f32 {
+    OPEN_HZ / (1.0 + distance.max(0.0) / AIR)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -123,15 +192,35 @@ mod tests {
     #[test]
     fn the_listener_hears_right_as_right() {
         let ears = Listener::default();
-        let (d, pan) = ears.locate(Vec3::new(3.0, 0.0, 0.0));
-        assert_eq!(d, 3.0);
-        assert_eq!(pan, 1.0);
-        assert_eq!(ears.locate(Vec3::new(0.0, 0.0, -5.0)).1, 0.0);
+        let right = ears.placed(Vec3::new(3.0, 0.0, 0.0));
+        assert_eq!((right.distance, right.across), (3.0, 1.0));
+        let ahead = ears.placed(Vec3::new(0.0, 0.0, -5.0));
+        assert_eq!((ahead.across, ahead.behind), (0.0, 0.0));
+        assert_eq!(ears.placed(Vec3::new(0.0, 0.0, 5.0)).behind, 1.0);
         let turned = Listener {
             forward: Vec3::X,
             ..Listener::default()
         };
-        assert!((turned.locate(Vec3::new(0.0, 0.0, 2.0)).1 - 1.0).abs() < 1e-6);
+        assert!((turned.placed(Vec3::new(0.0, 0.0, 2.0)).across - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_far_ear_hears_late_and_dull() {
+        let at = |v: Vec3| Ears::hearing(Listener::default().placed(v), 48_000);
+        let right = at(Vec3::new(4.0, 0.0, 0.0));
+        assert!((right.late[0] - EAR_GAP * 48_000.0).abs() < 1e-3);
+        assert_eq!((right.late[1], right.open[1]), (0.0, 1.0));
+        assert!(right.open[0] < 0.5);
+        assert_eq!(at(Vec3::new(0.0, 0.0, -4.0)), Ears::default());
+        let behind = at(Vec3::new(0.0, 0.0, 4.0));
+        assert!(behind.open[0] < 1.0 && behind.open[0] == behind.open[1]);
+    }
+
+    #[test]
+    fn the_air_dulls_what_is_far() {
+        assert_eq!(air_hz(0.0), OPEN_HZ);
+        assert!((air_hz(AIR) - OPEN_HZ / 2.0).abs() < 1.0);
+        assert!(air_hz(200.0) < 5_000.0);
     }
 
     #[test]

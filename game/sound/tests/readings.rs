@@ -7,7 +7,6 @@ use drawing::sound_cue::{CueKind as DrawnKind, Ground as DrawnGround, SoundCue};
 use sim::faces::Up;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_config::MatchConfig;
-use sim::room_index::RoomIndex;
 use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::vec3::Vec3;
 use sound::readings::*;
@@ -71,31 +70,6 @@ fn the_ears_are_on_their_seats_piece_while_it_is_in() {
     assert_eq!(eye_piece(&shot, 2, &whole), 0, "out");
     assert_eq!(eye_piece(&shot, -1, &whole), 0, "no seat's ears");
     assert_eq!(eye_piece(&shot, 9, &whole), 0, "past the seats");
-}
-
-#[test]
-fn a_seat_in_one_of_her_rooms_is_enclosed() {
-    let config = trawler();
-    let layout = &config.ship;
-    assert!(!layout.rooms.is_empty(), "the trawler has rooms");
-    let rooms = RoomIndex::new(Arc::clone(layout));
-    let room = &layout.rooms[0];
-    let middle = room.area.get_center();
-    let inside = Vec3::new(middle.x, room.floor_height, middle.y);
-    let far = Vec3::new(middle.x + 1000.0, room.floor_height, middle.y);
-    let shot = snapshot(
-        vec![
-            seat(0, inside, false),
-            seat(0, far, false),
-            seat(0, inside, true),
-        ],
-        Vec::new(),
-    );
-    let step = config.rules.step_height;
-    assert!(enclosed(&rooms, &shot, 0, step));
-    assert!(!enclosed(&rooms, &shot, 1, step), "off her");
-    assert!(!enclosed(&rooms, &shot, 2, step), "out of the match");
-    assert!(!enclosed(&rooms, &shot, -1, step), "no seat's ears");
 }
 
 #[test]
@@ -224,7 +198,7 @@ fn the_surroundings_are_the_ears_height_over_the_sea() {
     let ears = surroundings(
         5.0,
         true,
-        false,
+        0.25,
         Sinking {
             sink_rate: 0.1,
             cell_rise: 0.2,
@@ -232,7 +206,7 @@ fn the_surroundings_are_the_ears_height_over_the_sea() {
         },
     );
     assert!((ears.above_sea - (5.0 - EYE_HEIGHT) as f32).abs() < 1e-6);
-    assert!(ears.under && !ears.enclosed);
+    assert!(ears.under && ears.shelter == 0.25);
     assert_eq!(
         (ears.sink_rate, ears.cell_rise, ears.cell_depth),
         (0.1, 0.2, 0.5)

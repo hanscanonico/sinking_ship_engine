@@ -135,6 +135,7 @@ pub mod room_kind;
 pub mod room_kinds;
 pub mod room_lining;
 pub mod room_sides;
+pub mod room_sound;
 pub mod room_space;
 pub mod room_walls;
 pub mod sail_rig;

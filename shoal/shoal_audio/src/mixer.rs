@@ -10,8 +10,10 @@ use glam::Vec3;
 
 use crate::clip::Clip;
 use crate::limiter::Limiter;
+use crate::reverb::{Reverb, Space};
 use crate::spatial::{
-    distance_gain, one_pole_coefficient, pan_gains, Listener, Spatial, OPEN_HZ, SPATIAL_WIDTH,
+    air_hz, distance_gain, one_pole_coefficient, pan_gains, Ears, Listener, Spatial, EAR_GAP_MOST,
+    OPEN_HZ, SPATIAL_WIDTH,
 };
 
 /// Frames between updates of a voice's gains (2.7 ms at 48 kHz), ramped across so nothing zips.
@@ -19,6 +21,17 @@ pub const BLOCK_FRAMES: usize = 128;
 
 /// Seconds, so a voice cut dead does not click.
 pub const MIN_STOP_FADE: f32 = 0.003;
+
+/// How far a full duck lowers the music and the ambience, linear.
+pub const DUCKED: f32 = 0.35;
+/// Seconds a duck takes to come on, and to let go.
+const DUCK_ATTACK: f32 = 0.03;
+const DUCK_RELEASE: f32 = 0.9;
+/// A block's peak from which a ducking voice ducks in full.
+const DUCK_FULL: f32 = 0.25;
+
+/// Samples a voice keeps of its past, for the far ear to hear late; a power of two.
+const PAST: usize = 256;
 
 /// Every bus but `Master` goes through `Master`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -55,6 +68,10 @@ pub struct VoiceParams {
     /// `None` plays in the head.
     pub spatial: Option<Spatial>,
     pub lowpass_hz: Option<f32>,
+    /// Linear, how much of it the room answers ([`Controller::set_space`]).
+    pub send: f32,
+    /// 0…1, how far it pushes the music and the ambience down while it is loud.
+    pub duck: f32,
 }
 
 impl Default for VoiceParams {
@@ -70,6 +87,8 @@ impl Default for VoiceParams {
             priority: 128,
             spatial: None,
             lowpass_hz: None,
+            send: 0.0,
+            duck: 0.0,
         }
     }
 }
@@ -112,6 +131,14 @@ impl VoiceParams {
     }
     pub fn lowpass(mut self, hz: f32) -> Self {
         self.lowpass_hz = Some(hz);
+        self
+    }
+    pub fn send(mut self, level: f32) -> Self {
+        self.send = level;
+        self
+    }
+    pub fn duck(mut self, share: f32) -> Self {
+        self.duck = share;
         self
     }
 }
@@ -168,6 +195,10 @@ enum Command {
     },
     Listener(Listener),
     ListenerLowpass(Option<f32>),
+    Space {
+        space: Space,
+        ramp: f32,
+    },
     StopBus {
         bus: Option<Bus>,
         fade: f32,
@@ -254,6 +285,10 @@ pub fn mixer(config: MixerConfig) -> (Controller, Mixer) {
         listener: Listener::default(),
         listener_lowpass: None,
         block: vec![0.0; BLOCK_FRAMES * 2].into_boxed_slice(),
+        sent: vec![0.0; BLOCK_FRAMES * 2].into_boxed_slice(),
+        dry: vec![0.0; BLOCK_FRAMES * 2].into_boxed_slice(),
+        reverb: Reverb::new(config.sample_rate),
+        ducked: 0.0,
         order: 0,
         stats,
         limiter: Limiter::standard(config.sample_rate),
@@ -336,6 +371,11 @@ impl Controller {
         self.send(Command::ListenerLowpass(hz));
     }
 
+    /// The room the ears are in, come to over `ramp` seconds: voices that `send` are answered by it.
+    pub fn set_space(&mut self, space: Space, ramp: f32) {
+        self.send(Command::Space { space, ramp });
+    }
+
     /// `None`: every bus.
     pub fn stop_bus(&mut self, bus: Option<Bus>, fade: f32) {
         self.send(Command::StopBus { bus, fade });
@@ -384,7 +424,6 @@ impl Default for BusState {
     }
 }
 
-#[derive(Default)]
 struct Voice {
     /// 0 while the slot is free.
     id: u64,
@@ -405,8 +444,50 @@ struct Voice {
     lowpass_hz: Option<f32>,
     filter: [f32; 2],
     out_gains: [f32; 2],
+    send: f32,
+    out_send: f32,
+    duck: f32,
+    ears: Ears,
+    /// Per ear, the head's shadow.
+    shade: [f32; 2],
+    past: [f32; PAST],
+    past_at: usize,
     fresh: bool,
     order: u64,
+}
+
+impl Default for Voice {
+    fn default() -> Self {
+        Voice {
+            id: 0,
+            clip: None,
+            pos: 0.0,
+            pitch: 1.0,
+            gain: 0.0,
+            gain_target: 0.0,
+            gain_rate: 0.0,
+            fade: 0.0,
+            fade_rate: 0.0,
+            stopping: false,
+            pan: 0.0,
+            looping: false,
+            bus: 0,
+            priority: 0,
+            spatial: None,
+            lowpass_hz: None,
+            filter: [0.0; 2],
+            out_gains: [0.0; 2],
+            send: 0.0,
+            out_send: 0.0,
+            duck: 0.0,
+            ears: Ears::default(),
+            shade: [0.0; 2],
+            past: [0.0; PAST],
+            past_at: 0,
+            fresh: true,
+            order: 0,
+        }
+    }
 }
 
 /// Owns every voice. [`Mixer::render`] is all a backend calls.
@@ -420,6 +501,13 @@ pub struct Mixer {
     listener: Listener,
     listener_lowpass: Option<f32>,
     block: Box<[f32]>,
+    /// What the voices send the room, interleaved stereo.
+    sent: Box<[f32]>,
+    /// One voice's block before its ears.
+    dry: Box<[f32]>,
+    reverb: Reverb,
+    /// 0…1, how far the music and the ambience are held down.
+    ducked: f32,
     order: u64,
     stats: Arc<MixerStats>,
     limiter: Limiter,
@@ -472,6 +560,9 @@ impl Mixer {
         if rate != self.sample_rate && rate > 0 {
             self.sample_rate = rate;
             self.limiter = Limiter::standard(rate);
+            let space = self.reverb.space();
+            self.reverb = Reverb::new(rate);
+            self.reverb.set(space, 0.0);
         }
     }
 
@@ -573,6 +664,7 @@ impl Mixer {
                 }
                 Command::Listener(listener) => self.listener = listener,
                 Command::ListenerLowpass(hz) => self.listener_lowpass = hz,
+                Command::Space { space, ramp } => self.reverb.set(space, ramp),
                 Command::StopBus { bus, fade } => {
                     for v in self.voices.iter_mut().filter(|v| v.id != 0) {
                         if bus.is_none_or(|b| b.index() == v.bus) {
@@ -635,10 +727,10 @@ impl Mixer {
             priority: params.priority,
             spatial: params.spatial,
             lowpass_hz: params.lowpass_hz,
-            filter: [0.0; 2],
-            out_gains: [0.0; 2],
-            fresh: true,
+            send: params.send,
+            duck: params.duck.clamp(0.0, 1.0),
             order: self.order,
+            ..Voice::default()
         };
     }
 
@@ -682,55 +774,74 @@ impl Mixer {
     fn mix_block(&mut self, n: usize) {
         let dt = n as f32 / self.sample_rate as f32;
         self.block[..n * 2].fill(0.0);
+        self.sent[..n * 2].fill(0.0);
         for bus in &mut self.buses {
             bus.gain = approach(bus.gain, bus.target, bus.rate * dt);
         }
         let master = self.buses[0].gain;
+        let held_down = 1.0 - self.ducked * (1.0 - DUCKED);
+        let mut ducking = 0.0f32;
+        let listener = self.listener;
+        let sample_rate = self.sample_rate;
         for slot in 0..self.voices.len() {
             if self.voices[slot].id == 0 {
                 continue;
             }
-            let listener = self.listener;
-            let listener_lowpass = self.listener_lowpass;
-            let sample_rate = self.sample_rate;
-            let bus_gain = if self.voices[slot].bus == 0 {
+            let bus = self.voices[slot].bus;
+            let mut bus_gain = if bus == 0 {
                 master
             } else {
-                self.buses[self.voices[slot].bus].gain * master
+                self.buses[bus].gain * master
             };
+            if bus == Bus::Music.index() || bus == Bus::Ambience.index() {
+                bus_gain *= held_down;
+            }
             let v = &mut self.voices[slot];
             v.gain = approach(v.gain, v.gain_target, v.gain_rate * dt);
             v.fade = (v.fade + v.fade_rate * dt).clamp(0.0, 1.0);
-            let (attenuation, pan, constant_power, cutoff) = match v.spatial {
+            let level = v.gain * v.fade * bus_gain;
+            let own_hz = v.lowpass_hz.unwrap_or(OPEN_HZ);
+            let (attenuation, pan, cutoff, ears) = match v.spatial {
                 Some(spatial) => {
-                    let (distance, across) = listener.locate(spatial.position);
-                    let cutoff = v
-                        .lowpass_hz
-                        .unwrap_or(OPEN_HZ)
-                        .min(listener_lowpass.unwrap_or(OPEN_HZ));
+                    let placed = listener.placed(spatial.position);
+                    let cutoff = own_hz
+                        .min(self.listener_lowpass.unwrap_or(OPEN_HZ))
+                        .min(air_hz(placed.distance));
                     (
-                        distance_gain(distance, spatial.near, spatial.far),
-                        across * SPATIAL_WIDTH,
-                        true,
+                        distance_gain(placed.distance, spatial.near, spatial.far),
+                        placed.across * SPATIAL_WIDTH,
                         cutoff,
+                        Some(Ears::hearing(placed, sample_rate)),
                     )
                 }
-                None => (1.0, v.pan, false, v.lowpass_hz.unwrap_or(OPEN_HZ)),
+                None => (1.0, v.pan, own_hz, None),
             };
-            let (pl, pr) = pan_gains(pan, constant_power);
-            let g = v.gain * v.fade * bus_gain * attenuation;
+            let (pl, pr) = pan_gains(pan, ears.is_some());
+            let g = level * attenuation;
             let end = [g * pl, g * pr];
-            let start = if v.fresh && v.fade_rate <= 0.0 {
-                end
+            // A room's answer falls off slower than the sound itself: far off is mostly room.
+            let end_send = level * attenuation.sqrt() * v.send;
+            let settled = v.fresh && v.fade_rate <= 0.0;
+            let (start, start_send) = if settled {
+                (end, end_send)
             } else {
-                v.out_gains
+                (v.out_gains, v.out_send)
+            };
+            let ears_from = if v.fresh {
+                ears.unwrap_or_default()
+            } else {
+                v.ears
             };
             v.fresh = false;
             v.out_gains = end;
+            v.out_send = end_send;
+            v.ears = ears.unwrap_or_default();
             let clip = v.clip.as_ref().expect("a live voice has a clip");
             let step = v.pitch.max(0.0) as f64 * clip.sample_rate() as f64 / sample_rate as f64;
             let a = one_pole_coefficient(cutoff, sample_rate);
-            let still = if start.iter().chain(end.iter()).all(|g| g.abs() < 1e-6) {
+            let silent = start.iter().chain(&end).all(|g| g.abs() < 1e-6)
+                && start_send.abs().max(end_send.abs()) < 1e-6;
+            let still = if silent {
                 skip(clip.frames(), &mut v.pos, step, v.looping, n)
             } else {
                 let source = Source {
@@ -740,21 +851,92 @@ impl Mixer {
                     looping: v.looping,
                     downmix: v.spatial.is_some(),
                 };
-                mix(
-                    &source,
-                    &mut v.pos,
-                    step,
-                    &mut self.block[..n * 2],
-                    Ramp::new(start, end, n),
-                    a,
-                    &mut v.filter,
-                )
+                let ramp = Ramp::new(start, end, n);
+                if ears.is_none() && v.send <= 0.0 && v.duck <= 0.0 {
+                    let out = &mut self.block[..n * 2];
+                    mix(&source, &mut v.pos, step, out, ramp, a, &mut v.filter)
+                } else {
+                    let dry = &mut self.dry[..n * 2];
+                    dry.fill(0.0);
+                    let unity = Ramp::new([1.0; 2], [1.0; 2], n);
+                    let still = mix(&source, &mut v.pos, step, dry, unity, a, &mut v.filter);
+                    if v.duck > 0.0 {
+                        let peak = dry.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+                        let heard = peak * (end[0].max(end[1]) + end_send);
+                        ducking = ducking.max(v.duck * (heard / DUCK_FULL).min(1.0));
+                    }
+                    let send = Ramp::new([start_send; 2], [end_send; 2], n);
+                    add(dry, &mut self.sent[..n * 2], send);
+                    let out = &mut self.block[..n * 2];
+                    if ears.is_some() {
+                        hear(v, ears_from, dry, out, ramp);
+                    } else {
+                        add(dry, out, ramp);
+                    }
+                    still
+                }
             };
             let faded_out = v.stopping && v.fade <= 0.0;
             if !still || faded_out {
                 self.retire(slot);
             }
         }
+        let pace = if ducking > self.ducked {
+            DUCK_ATTACK
+        } else {
+            DUCK_RELEASE
+        };
+        self.ducked += (ducking - self.ducked) * (1.0 - (-dt / pace).exp());
+        self.reverb
+            .render(&self.sent[..n * 2], &mut self.block[..n * 2]);
+    }
+}
+
+fn add(from: &[f32], out: &mut [f32], mut g: Ramp) {
+    for (from, out) in from
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(out.as_chunks_mut::<2>().0)
+    {
+        out[0] += from[0] * g.gl;
+        out[1] += from[1] * g.gr;
+        g.gl += g.dl;
+        g.gr += g.dr;
+    }
+}
+
+/// A placed voice into the two ears: the far one hears it late, and dulled by the head between.
+fn hear(v: &mut Voice, from: Ears, dry: &[f32], out: &mut [f32], mut g: Ramp) {
+    const { assert!(PAST.is_power_of_two() && EAR_GAP_MOST as usize + 2 < PAST) };
+    let to = v.ears;
+    let share = 1.0 / (out.len() / 2).max(1) as f32;
+    let late = [
+        (to.late[0] - from.late[0]) * share,
+        (to.late[1] - from.late[1]) * share,
+    ];
+    let mut back = from.late;
+    for (dry, out) in dry
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .zip(out.as_chunks_mut::<2>().0)
+    {
+        v.past[v.past_at] = dry[0];
+        for ear in 0..2 {
+            let whole = back[ear] as usize;
+            let part = back[ear] - whole as f32;
+            let newer = v.past[(v.past_at + PAST - whole) % PAST];
+            let older = v.past[(v.past_at + PAST - whole - 1) % PAST];
+            let s = newer + (older - newer) * part;
+            v.shade[ear] += to.open[ear] * (s - v.shade[ear]);
+            back[ear] += late[ear];
+        }
+        out[0] += v.shade[0] * g.gl;
+        out[1] += v.shade[1] * g.gr;
+        g.gl += g.dl;
+        g.gr += g.dr;
+        v.past_at = (v.past_at + 1) % PAST;
     }
 }
 
@@ -986,12 +1168,15 @@ mod tests {
         out
     }
 
+    /// Its limiter holds nothing back, so a frame comes out as it is asked for.
     fn setup(max_voices: usize) -> (Controller, Mixer) {
-        mixer(MixerConfig {
+        let (ctl, mut mix) = mixer(MixerConfig {
             sample_rate: RATE,
             max_voices,
             command_capacity: 64,
-        })
+        });
+        mix.limiter = Limiter::looking(RATE, crate::LIMIT_CEILING, crate::LIMIT_RELEASE, 0);
+        (ctl, mix)
     }
 
     #[test]
@@ -1176,5 +1361,64 @@ mod tests {
             largest_step < 0.01,
             "an instant gain change still ramps over a block: {largest_step}"
         );
+    }
+
+    #[test]
+    fn a_room_answers_what_is_sent_to_it_and_nothing_else() {
+        let tail = |send: f32| {
+            let (mut ctl, mut mix) = setup(8);
+            let space = Space {
+                level: 0.5,
+                decay: 1.0,
+                damping_hz: 8_000.0,
+                reach: 0.03,
+                size: 0.5,
+            };
+            ctl.set_space(space, 0.0);
+            ctl.play(&dc(480, 0.5), VoiceParams::on(Bus::Sfx).send(send));
+            pull(&mut mix, 1024);
+            pull(&mut mix, 9_600).iter().map(|s| s * s).sum::<f32>()
+        };
+        assert_eq!(tail(0.0), 0.0);
+        assert!(tail(1.0) > 1e-3);
+    }
+
+    #[test]
+    fn a_ducking_voice_holds_the_music_down_and_lets_it_back() {
+        let (mut ctl, mut mix) = setup(8);
+        ctl.play(&dc(48_000, 0.2), VoiceParams::on(Bus::Music).looping());
+        pull(&mut mix, 256);
+        let silent_but_loud: Vec<f32> = (0..24_000)
+            .map(|i| if i % 2 == 0 { 0.5 } else { -0.5 })
+            .collect();
+        let boom = Clip::from_interleaved(1, RATE, &silent_but_loud, RATE);
+        ctl.play(&boom, VoiceParams::on(Bus::Sfx).duck(1.0));
+        let mean = |out: &[f32]| out.iter().sum::<f32>() / out.len() as f32;
+        pull(&mut mix, 19_200);
+        let under = mean(&pull(&mut mix, 2_560));
+        assert!((under - 0.2 * DUCKED).abs() < 0.01, "{under}");
+        pull(&mut mix, 5 * 48_000);
+        let back = mean(&pull(&mut mix, 2_560));
+        assert!((back - 0.2).abs() < 0.01, "{back}");
+    }
+
+    #[test]
+    fn a_sound_to_the_right_reaches_the_left_ear_later() {
+        let (mut ctl, mut mix) = setup(8);
+        let mut click = vec![0.0; 4_800];
+        click[1_000..1_010].fill(0.8);
+        let clip = Clip::from_interleaved(1, RATE, &click, RATE);
+        let at = Spatial::new(Vec3::new(2.0, 0.0, 0.0), 4.0, 40.0);
+        ctl.play(&clip, VoiceParams::on(Bus::Sfx).at(at));
+        let out = pull(&mut mix, 2_048);
+        let first = |ear: usize| {
+            let loudest = out.chunks(2).map(|f| f[ear].abs()).fold(0.0, f32::max);
+            out.chunks(2)
+                .position(|f| f[ear].abs() > 0.2 * loudest)
+                .unwrap()
+        };
+        let gap = first(0) - first(1);
+        let whole = (crate::EAR_GAP * RATE as f32) as usize;
+        assert!((whole - 2..=whole + 4).contains(&gap), "{gap} samples");
     }
 }

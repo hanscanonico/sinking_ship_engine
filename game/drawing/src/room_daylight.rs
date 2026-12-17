@@ -497,6 +497,24 @@ impl RoomDaylight {
         &self.openings
     }
 
+    /// The openings of a box, the largest first.
+    pub(crate) fn of(&self, at: usize) -> impl Iterator<Item = &Opening> {
+        self.of_box[at].iter().map(|&index| &self.openings[index])
+    }
+
+    /// Each box's, as its room is lined.
+    pub(crate) fn linings(&self, layout: &Arc<ShipLayout>) -> Vec<Lining> {
+        let Some(structure) = layout.structure.clone() else {
+            return Vec::new();
+        };
+        let cells = CellMap::new(structure);
+        let linings = RoomLining::new(Arc::clone(layout), None);
+        self.boxes
+            .iter()
+            .map(|b| linings.of_room(b.room, &cells))
+            .collect()
+    }
+
     pub(crate) fn letting(&self, pose: &ShipPose, opening: &Opening) -> f32 {
         let open = match &opening.gate {
             Gate::Open => 1.0,

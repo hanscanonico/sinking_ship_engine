@@ -1,5 +1,6 @@
-//! *Last One Dry* as heard; no room reverb yet (`shoal_audio` has none).
+//! *Last One Dry* as heard.
 
+pub mod acoustics;
 pub mod ambience;
 pub mod bonus;
 pub mod events;

@@ -143,6 +143,12 @@ pub struct CueSpec {
     pub pitch: f32,
     /// Voice-stealing priority.
     pub priority: u8,
+    /// Linear, how much of it a room answers.
+    #[serde(default = "one")]
+    pub send: f32,
+    /// 0…1, how far it pushes the music and the beds down.
+    #[serde(default)]
+    pub duck: f32,
     #[serde(default)]
     pub files: Vec<String>,
     /// For a footfall and a landing.

@@ -61,6 +61,8 @@ pub mod veil;
 mod view;
 mod wet_eye;
 
+pub use audio::Recorded;
+
 use play::Play;
 use shoal_app::AppConfig;
 use shoal_jobs::{JobPool, Priority};
