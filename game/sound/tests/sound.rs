@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use glam::Vec3;
 use shoal_audio::{mixer, Bus, Clip, Controller, Mixer, MixerConfig};
+use sound::acoustics::Arrival;
 use sound::ambience::{Beds, Surroundings};
 use sound::bonus::{BonusAboard, BonusSeeker, BonusSounds};
 use sound::mix::*;
@@ -54,6 +55,7 @@ fn cue(kind: CueKind, seat: Option<usize>) -> Cue {
         gain: 1.0,
         on: Ground::Wood,
         heavy: false,
+        hz: None,
     }
 }
 
@@ -290,7 +292,7 @@ fn the_beds_follow_the_ears() {
     assert_eq!(open.cue_hz, OPEN_HZ as f32);
     // Stepping indoors takes ENCLOSE_SECONDS to muffle the outside.
     let inside = Surroundings {
-        enclosed: true,
+        shelter: 1.0,
         ..deck
     };
     let half = beds.mix(0.125, inside);
@@ -371,11 +373,11 @@ fn a_match_is_heard_through_the_mixer() {
     let aboard = [
         BonusAboard {
             spot: 1,
-            at: Vec3::new(2.0, 0.0, 0.0),
+            heard: Arrival::straight(Vec3::new(2.0, 0.0, 0.0)),
         },
         BonusAboard {
             spot: 4,
-            at: Vec3::new(9.0, 0.0, 0.0),
+            heard: Arrival::straight(Vec3::new(9.0, 0.0, 0.0)),
         },
     ];
     sound.update(
@@ -482,11 +484,11 @@ fn hums_follow_their_bonus() {
     let aboard = [
         BonusAboard {
             spot: 0,
-            at: Vec3::ZERO,
+            heard: Arrival::straight(Vec3::ZERO),
         },
         BonusAboard {
             spot: 2,
-            at: Vec3::X,
+            heard: Arrival::straight(Vec3::X),
         },
     ];
     bonuses.keep_humming(&mut ctl, &mut clips, &kit, &aboard);

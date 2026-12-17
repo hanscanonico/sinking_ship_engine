@@ -64,7 +64,10 @@ impl CuePlayer {
         }
         let mut params = VoiceParams::on(Bus::Sfx)
             .pitch(pitch)
-            .priority(spec.priority);
+            .priority(spec.priority)
+            .send(spec.send)
+            .duck(spec.duck);
+        params.lowpass_hz = cue.hz;
         if cue.positional {
             let far = spec.far.max(spec.near * 1.5);
             params = params.at(Spatial::new(cue.at, spec.near, far));

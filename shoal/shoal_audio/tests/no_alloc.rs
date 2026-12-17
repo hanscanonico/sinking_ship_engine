@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use glam::Vec3;
-use shoal_audio::{mixer, Bus, Clip, Listener, MixerConfig, Spatial, VoiceParams};
+use shoal_audio::{mixer, Bus, Clip, Listener, MixerConfig, Space, Spatial, VoiceParams};
 
 struct Counting;
 
@@ -86,6 +86,9 @@ fn the_callback_neither_allocates_nor_frees() {
                     .at(Spatial::new(Vec3::new(i as f32, 0.0, -2.0), 1.0, 30.0))
                     .lowpass(800.0);
             }
+            if i % 3 == 0 {
+                params = params.send(0.8).duck(0.5);
+            }
             if i % 5 == 0 {
                 params = params.looping().fade_in(0.01);
             }
@@ -102,6 +105,12 @@ fn the_callback_neither_allocates_nor_frees() {
         });
         ctl.set_listener_lowpass(Some(500.0 + round as f32));
         ctl.set_bus_volume(Bus::Sfx, 0.9, 0.05);
+        let space = Space {
+            level: 0.5,
+            decay: 0.5 + round as f32 * 0.2,
+            ..Space::OPEN
+        };
+        ctl.set_space(space, 0.01 * (round % 3) as f32);
         if round % 7 == 6 {
             ctl.stop_bus(None, 0.0);
         }

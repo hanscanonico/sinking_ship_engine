@@ -5,7 +5,6 @@ use std::sync::Arc;
 use drawing::sound_cue::SoundCue;
 use sim::bonus_state::BonusState;
 use sim::faces::{Faces, Up};
-use sim::room_index::RoomIndex;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sinking::cell_map::CellMap;
@@ -47,12 +46,6 @@ pub fn eye_piece(snapshot: &Snapshot, seat: i32, pose: &ShipPose) -> i32 {
     } else {
         0
     }
-}
-
-/// MatchAudio.Enclosed: the listening seat's feet in one of her rooms.
-pub fn enclosed(rooms: &RoomIndex, snapshot: &Snapshot, seat: i32, step_height: f64) -> bool {
-    seat_in(snapshot, seat)
-        .is_some_and(|entry| rooms.room_at(field(entry, "pos").as_vec3(), step_height) != -1)
 }
 
 pub fn in_ship(piece_pose: &ShipPose, world: Vec3) -> Vec3 {
@@ -156,10 +149,10 @@ pub fn cell_rise(pose: &ShipPose, before: &ShipPose, cell: i32) -> f64 {
     climbed - (before.levels[index] - before.world_height(middle))
 }
 
-pub fn surroundings(eye_y: f64, under: bool, enclosed: bool, sinking: Sinking) -> Surroundings {
+pub fn surroundings(eye_y: f64, under: bool, shelter: f32, sinking: Sinking) -> Surroundings {
     Surroundings {
         above_sea: (eye_y - EYE_HEIGHT) as f32,
-        enclosed,
+        shelter,
         under,
         sink_rate: sinking.sink_rate as f32,
         cell_rise: sinking.cell_rise as f32,
@@ -238,5 +231,6 @@ pub fn cue_of(cue: &SoundCue, world: glam::Vec3) -> Option<Cue> {
         gain: cue.gain as f32,
         on: Ground::from_name(cue.on.name())?,
         heavy: cue.heavy,
+        hz: None,
     })
 }

@@ -39,6 +39,8 @@ pub const OPEN_HZ: f64 = 20000.0;
 pub const ENCLOSED_HZ: f64 = 700.0;
 /// …the wind down this much…
 pub const ENCLOSED_WIND_DB: f64 = -18.0;
+/// …and the sea this much, which her plating carries better.
+pub const ENCLOSED_SEA_DB: f64 = -9.0;
 
 /// With the ears under the sea the outside is heard through the water…
 pub const UNDER_HZ: f64 = 300.0;

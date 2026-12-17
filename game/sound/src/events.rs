@@ -18,6 +18,8 @@ pub struct Cue {
     pub on: Ground,
     /// A fully charged shove's whoosh and impact, and the like: lower and louder.
     pub heavy: bool,
+    /// What its way to the ears left of its highs ([`crate::acoustics::arrive`]).
+    pub hz: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
