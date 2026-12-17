@@ -790,7 +790,7 @@ mod tests {
         flow.press(Press::Settings(SettingsInput::Page(2)));
         build(&mut overlay, &flow, &Heard::default());
         build(&mut overlay, &flow, &Heard::default());
-        let said: Vec<String> = overlay.labels().into_iter().map(|l| l.0).collect();
+        let said: Vec<String> = overlay.ctx.labels().into_iter().map(|l| l.text).collect();
         assert!(
             said.iter().any(|word| word == "Space"),
             "the keyboard's rows say its keys: {said:?}"
