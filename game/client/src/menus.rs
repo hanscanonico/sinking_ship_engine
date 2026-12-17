@@ -1743,8 +1743,14 @@ impl ReplayPlate {
             String::new()
         };
         let hint = |keys: &str, action: &str| format!("{keys} {}", lang.t(action));
+        let (pause, leave) = if keys.pad {
+            let word = |action| keys.word(action).to_string();
+            (word("replay_pause"), word("back"))
+        } else {
+            (lang.key("Space"), lang.key("Esc"))
+        };
         let hints = [
-            hint(&lang.key("Space"), "pause"),
+            hint(&pause, "pause"),
             hint(
                 &format!(
                     "{} {}",
@@ -1753,7 +1759,7 @@ impl ReplayPlate {
                 ),
                 "seat",
             ),
-            hint(&lang.key("Esc"), if to_list { "back" } else { "menu" }),
+            hint(&leave, if to_list { "back" } else { "menu" }),
         ]
         .join(crate::ui_look::SEPARATOR);
         ReplayPlate {

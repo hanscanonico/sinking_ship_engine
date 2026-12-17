@@ -363,6 +363,9 @@ impl Play {
             let shown = ticking.shown();
             self.view.alpha = shown.alpha;
             let tick = shown.now.tick;
+            if let Some(flow) = &mut self.flow {
+                flow.teach(&shown);
+            }
             self.view.game = Some(shown);
             if tick != self.view.lit {
                 self.view.lit = tick;
@@ -385,7 +388,7 @@ impl Play {
         let games = KeyBindings::new();
         let keys = self.flow.as_ref().map_or(&games, |f| f.bindings());
         if self.keys_drive() {
-            self.view.wish(input, look, keys);
+            self.view.wish(input, look, keys, dt);
         }
         self.view.spectate(input, keys, self.camera.forward());
         self.view.walk_ghost(input, look, keys, dt);
@@ -692,6 +695,9 @@ impl Game for Play {
             placed,
         } = self.drive(ctx, dt);
         let input = injected.as_ref().unwrap_or(ctx.input);
+        if let Some(flow) = &mut self.flow {
+            flow.in_hand(input.on_pad.then_some(input.pad.family));
+        }
         self.steer(ctx, input, dt, was_free, placed);
 
         let clock = std::time::Instant::now();

@@ -17,6 +17,8 @@ pub const FLY_PITCH_LIMIT: f32 = 1.5;
 pub struct Look {
     /// Radians a mouse count.
     pub turn: f64,
+    /// Radians a second, the right stick at its rim.
+    pub stick_turn: f64,
     pub invert_y: bool,
 }
 
@@ -30,6 +32,7 @@ impl Look {
     pub fn of(settings: &GameSettings) -> Look {
         Look {
             turn: settings.mouse_radians(),
+            stick_turn: f64::from(settings.stick_deg_per_second).to_radians(),
             invert_y: settings.invert_y,
         }
     }
@@ -42,6 +45,18 @@ impl Look {
         } else {
             up
         }
+    }
+
+    /// The mouse's counts this frame, and the right stick's as counts; none while it is free.
+    pub fn counts(&self, input: &shoal_app::Input, dt: f64) -> (f64, f64) {
+        if !input.grabbed {
+            return (0.0, 0.0);
+        }
+        let (x, y) = input.pad.right();
+        // Squared: fine near the middle, the whole rate at the rim.
+        let rate = x.hypot(y) * self.stick_turn * dt / self.turn.max(1e-9);
+        let (dx, dy) = input.mouse_delta;
+        (dx + x * rate, dy + y * rate)
     }
 
     /// Mouse counts `dx` right, `dy` down; yaw round her up, kept to a turn.
@@ -278,6 +293,18 @@ mod tests {
         assert!((pitch + 5f32.to_radians()).abs() < 1e-6);
         let (_, pitch) = inverted.flown(0.0, 0.0, (0.0, 50.0));
         assert!((pitch - 20f32.to_radians()).abs() < 1e-6);
+
+        // The right stick at its rim for a tenth of a second; half pushed, a quarter as fast.
+        let mut input = shoal_app::Input::default();
+        input.pad.push((0.0, 0.0), (1.0, 0.0));
+        assert_eq!(look.counts(&input, 0.1), (0.0, 0.0), "the menus' stick");
+        input.grabbed = true;
+        let (yaw, pitch) = look.turned(0.0, 0.0, look.counts(&input, 0.1));
+        assert!((yaw - 18f64.to_radians()).abs() < 1e-6, "{yaw}");
+        assert_eq!(pitch, 0.0);
+        input.pad.push((0.0, 0.0), (0.6, 0.0));
+        let (yaw, _) = look.turned(0.0, 0.0, look.counts(&input, 0.1));
+        assert!((yaw - 4.5f64.to_radians()).abs() < 1e-6, "{yaw}");
 
         // The defaults turn about as the game did before the settings did (0.0022 a count).
         assert!((Look::default().turn - 0.0022).abs() < 0.0002);

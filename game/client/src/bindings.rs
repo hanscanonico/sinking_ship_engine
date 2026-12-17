@@ -170,9 +170,17 @@ pub fn defaults_of(action: &str) -> Vec<KeyInput> {
     }
 }
 
+/// What a seat's hands do, and their `InputFrame` bits.
+pub const HANDS: [(&str, i32); 4] = [
+    ("shove", InputFrame::SHOVE),
+    ("brace", InputFrame::BRACE),
+    ("jump", InputFrame::JUMP),
+    ("grab", InputFrame::GRAB),
+];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Asked {
-    /// Screen-relative, x right, y down, each -1, 0 or 1.
+    /// Screen-relative, x right, y down.
     pub stick: (f64, f64),
     /// `InputFrame` bits.
     pub buttons: i32,
@@ -288,12 +296,7 @@ impl KeyBindings {
         let held = |action| self.held(action, down);
         let axis = |plus: bool, minus: bool| f64::from(u8::from(plus)) - f64::from(u8::from(minus));
         let mut buttons = 0;
-        for (action, bit) in [
-            ("shove", InputFrame::SHOVE),
-            ("brace", InputFrame::BRACE),
-            ("jump", InputFrame::JUMP),
-            ("grab", InputFrame::GRAB),
-        ] {
+        for (action, bit) in HANDS {
             if held(action) {
                 buttons |= bit;
             }

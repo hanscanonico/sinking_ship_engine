@@ -20,6 +20,9 @@ msgstr "Una pelea a bordo de un vapor que se hunde, hecha con Shoal, un motor es
 
 # Settings
 
+msgid "Stick sensitivity"
+msgstr "Sensibilidad del stick"
+
 msgctxt "settings"
 msgid "Reset to defaults"
 msgstr "Restablecer los ajustes"
@@ -1593,3 +1596,35 @@ msgstr "Has arrastrado a %s hacia el mar"
 
 msgid "%s dragged %s toward the sea"
 msgstr "%s ha arrastrado a %s hacia el mar"
+
+# The tips for new players (ADR 0165)
+
+msgid "the mouse"
+msgstr "el ratón"
+
+msgid "%s to walk, %s to look around"
+msgstr "%s para caminar, %s para mirar alrededor"
+
+msgid "%s to jump over what is in your way"
+msgstr "%s para saltar por encima de lo que te estorba"
+
+msgid "%s to shove whoever is in front of you"
+msgstr "%s para empujar a quien tengas delante"
+
+msgid "Hold %s, then let go, to shove harder"
+msgstr "Mantén %s y suelta para empujar más fuerte"
+
+msgid "Hold %s to brace: a shove from ahead hardly moves you"
+msgstr "Mantén %s para aguantar: un empujón de frente apenas te mueve"
+
+msgid "%s to take a bonus, or grab what stands on deck"
+msgstr "%s para coger un bonus, o agarrar lo que haya en cubierta"
+
+msgid "The cold is killing you: swim to her and climb out"
+msgstr "El frío te está matando: nada hasta el barco y sal del agua"
+
+msgid "The water only rises: find the stairs and go up"
+msgstr "El agua no deja de subir: busca la escalera y sube"
+
+msgid "Tips for new players"
+msgstr "Consejos para nuevos jugadores"

@@ -3,9 +3,10 @@
 use drawing::dusk;
 use drawing::graphics_quality;
 
-use crate::game_settings::{GameSettings, Window, MAX_FPS_CHOICES};
+use crate::game_settings::{GameSettings, Window, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN};
 use crate::keys::ACTIONS;
 use crate::language::{self, Language};
+use crate::lessons;
 
 /// As `--settings=` names them.
 pub const PAGES: [&str; 4] = ["sound", "controls", "keys", "graphics"];
@@ -21,6 +22,7 @@ pub enum Setting {
     Music,
     Effects,
     Mouse,
+    Stick,
     InvertY,
     Fov,
     ViewKick,
@@ -28,6 +30,7 @@ pub enum Setting {
     Vsync,
     MaxFps,
     ShowFps,
+    Tips,
     Quality,
     RenderScale,
     TimeOfDay,
@@ -188,6 +191,14 @@ impl SettingsMenu {
                     settings.mouse_deg_per_pixel,
                     lang.decimal(settings.mouse_deg_per_pixel as f64, 2, false) + "°",
                 ),
+                slider(
+                    Setting::Stick,
+                    "Stick sensitivity",
+                    STICK_MIN,
+                    STICK_MAX,
+                    settings.stick_deg_per_second,
+                    format!("{}°/s", settings.stick_deg_per_second.round() as i32),
+                ),
                 toggle(Setting::InvertY, "Invert Y", settings.invert_y),
                 slider(
                     Setting::Fov,
@@ -204,6 +215,11 @@ impl SettingsMenu {
                     1.0,
                     settings.view_kick,
                     percent(settings.view_kick),
+                ),
+                toggle(
+                    Setting::Tips,
+                    "Tips for new players",
+                    settings.learned != lessons::ALL,
                 ),
             ],
             2 => ACTIONS
@@ -325,6 +341,7 @@ impl SettingsMenu {
                     Setting::Music => settings.music = value,
                     Setting::Effects => settings.effects = value,
                     Setting::Mouse => settings.mouse_deg_per_pixel = value,
+                    Setting::Stick => settings.stick_deg_per_second = value.round(),
                     Setting::Fov => settings.fov_deg = value.round(),
                     Setting::ViewKick => settings.view_kick = value,
                     Setting::RenderScale => settings.render_scale = graphics_quality::scale(value),
@@ -337,6 +354,7 @@ impl SettingsMenu {
                     Setting::InvertY => settings.invert_y = on,
                     Setting::Vsync => settings.vsync = on,
                     Setting::ShowFps => settings.show_fps = on,
+                    Setting::Tips => settings.learned = if on { 0 } else { lessons::ALL },
                     _ => return None,
                 }
                 changed(settings)

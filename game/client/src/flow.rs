@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use shell::credits;
+use shell::lessons::Lessons;
 use shell::main_menu::{MainMenu, MenuAction, MenuInput};
 use shell::match_results::{
     OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen, WinModel,
@@ -287,7 +288,10 @@ pub struct Flow {
     data_root: PathBuf,
     rules: Arc<MatchRules>,
     lang: Language,
+    /// Of the device last touched.
     keys: KeyWords,
+    /// The pad in hand, if it is the device last touched.
+    pad: Option<shoal_app::PadFamily>,
     menu: MainMenu,
     settings: GameSettings,
     settings_path: PathBuf,
@@ -300,6 +304,7 @@ pub struct Flow {
     credits: Vec<(credits::Kind, String)>,
     /// For a rematch.
     last: Option<MatchChoices>,
+    lessons: Lessons,
     config: Option<Arc<MatchConfig>>,
     out: Option<Arc<OutModel>>,
     /// ADR 0107.
@@ -397,6 +402,7 @@ impl Flow {
             rules,
             lang,
             keys,
+            pad: None,
             menu,
             settings,
             settings_path,
@@ -408,6 +414,7 @@ impl Flow {
             credits_path: setup.credits,
             credits: Vec::new(),
             last: None,
+            lessons: Lessons::default(),
             config: None,
             out: None,
             win: None,
@@ -432,6 +439,53 @@ impl Flow {
 
     pub fn keys(&self) -> &KeyWords {
         &self.keys
+    }
+
+    /// The hints say the keys of the device last touched.
+    pub fn in_hand(&mut self, pad: Option<shoal_app::PadFamily>) {
+        if pad != self.pad {
+            self.pad = pad;
+            self.say_keys();
+        }
+    }
+
+    /// The player's own seat watched for what a new player is yet to do.
+    pub fn teach(&mut self, shown: &crate::match_loop::Shown) {
+        let now = &shown.now;
+        let own = shown.local_seat >= 0 && now.eyes == shown.local_seat;
+        let Some(config) = now.config.as_ref().filter(|_| own) else {
+            return;
+        };
+        if self.state == State::Playing
+            && self.lessons.see(
+                &mut self.settings.learned,
+                &now.snapshot,
+                shown.local_seat,
+                config.countdown_ticks,
+                &now.rules,
+            )
+        {
+            self.save_settings();
+        }
+    }
+
+    /// The tip up, and whether it was just done.
+    pub fn lesson(&self) -> Option<(String, bool)> {
+        let (lesson, done) = self.lessons.up()?;
+        let plates = self.screen.out_up() || self.screen.won_up() || self.screen.won();
+        if self.state != State::Playing || plates {
+            return None;
+        }
+        let seats = shell::Seats::offline();
+        let words = shell::Words::new(&self.lang, &self.keys, &seats);
+        Some((words.lesson(lesson), done))
+    }
+
+    fn say_keys(&mut self) {
+        self.keys = match self.pad {
+            Some(family) => crate::pad::words(&self.lang, family),
+            None => self.bindings.words(&self.lang),
+        };
     }
 
     pub fn menu(&self) -> &MainMenu {
@@ -1142,7 +1196,7 @@ impl Flow {
                 let clashes = self.bindings.clashes_in_replays(&action, input);
                 let bound = self.bindings.bind(&action, input);
                 if bound {
-                    self.keys = self.bindings.words(&self.lang);
+                    self.say_keys();
                 }
                 self.settings_input(under, SettingsInput::Heard { bound, clashes })
             }
@@ -1239,7 +1293,7 @@ impl Flow {
             Some(SettingsAction::Apply { window }) => vec![Effect::ApplySettings { window }],
             Some(SettingsAction::UseLanguage(code)) => {
                 self.lang = Language::load(&code, &self.data_root);
-                self.keys = self.bindings.words(&self.lang);
+                self.say_keys();
                 vec![Effect::ApplySettings { window: false }]
             }
             Some(SettingsAction::Close) => {
@@ -1253,7 +1307,7 @@ impl Flow {
             }
             Some(SettingsAction::ResetKeys) => {
                 self.bindings.reset();
-                self.keys = self.bindings.words(&self.lang);
+                self.say_keys();
                 Vec::new()
             }
             // The row waiting is the settings screen's; the overlay hands the key in (Bind).

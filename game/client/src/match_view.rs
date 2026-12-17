@@ -6,12 +6,12 @@ use crate::dressing::waterline;
 use crate::her_frame::Placed;
 use crate::match_loop::{self, Between, Shown, Ticking};
 use crate::match_start::MatchStart;
-use crate::{sinking, view};
+use crate::{pad, sinking, view};
 use drawing::ghost_walk::GhostWalk;
 use drawing::head_motion::{Felt, Head, HeadMotion};
 use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
-use shoal_app::{Input, KeyCode};
+use shoal_app::{Input, KeyCode, PadButton};
 use shoal_render::{Camera, DryBox};
 use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
@@ -127,20 +127,17 @@ impl MatchView {
     }
 
     /// LocalInputSource: written every frame, taken by the seat's source at the next tick.
-    pub fn wish(&self, input: &Input, look: applied::Look, keys: &KeyBindings) {
+    pub fn wish(&self, input: &Input, look: applied::Look, keys: &KeyBindings, dt: f64) {
         let detached = self.free || self.ghost_walks();
         let Some(game) = &self.game else { return };
         let mut wish = game.wish();
-        if input.grabbed && !detached {
-            (wish.yaw, wish.pitch) = look.turned(wish.yaw, wish.pitch, input.mouse_delta);
+        if !detached {
+            (wish.yaw, wish.pitch) = look.turned(wish.yaw, wish.pitch, look.counts(input, dt));
         }
         let asked = if detached {
             bindings::Asked::default()
         } else {
-            keys.wish(&|k| match k {
-                KeyInput::Key(code) => input.key(code),
-                KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
-            })
+            hands(input, keys)
         };
         wish.stick = sim::Vec2::new(asked.stick.0, asked.stick.1);
         wish.buttons = asked.buttons;
@@ -220,13 +217,8 @@ impl MatchView {
         let Some(ghost) = self.ghost.as_mut().filter(|ghost| ghost.walk.active) else {
             return;
         };
-        if input.grabbed {
-            (ghost.yaw, ghost.pitch) = look.turned(ghost.yaw, ghost.pitch, input.mouse_delta);
-        }
-        let asked = keys.wish(&|k| match k {
-            KeyInput::Key(code) => input.key(code),
-            KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
-        });
+        (ghost.yaw, ghost.pitch) = look.turned(ghost.yaw, ghost.pitch, look.counts(input, dt));
+        let asked = hands(input, keys);
         let yaw = InputFrame::quantize_yaw(ghost.yaw);
         let stick = sim::Vec2::new(asked.stick.0, asked.stick.1).limit_length(1.0);
         let on = ghost.walk.advance(&game.now.snapshot, dt, |tick| {
@@ -358,10 +350,11 @@ impl MatchView {
             return;
         }
         let pressed = |action: &str| {
-            keys.keys_of(action).into_iter().any(|k| match k {
+            let key = keys.keys_of(action).into_iter().any(|k| match k {
                 KeyInput::Key(code) => input.pressed(code),
                 KeyInput::Mouse(_) => false,
-            })
+            });
+            key || (input.grabbed && pad::pressed(&input.pad, action))
         };
         let step = i32::from(pressed("spectate_next")) - i32::from(pressed("spectate_previous"));
         let free = pressed("spectate_free");
@@ -406,12 +399,24 @@ pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
     eye.with_y((eye.y + LIFT * dt.max(0.0)).min(least))
 }
 
-/// WASD, E up, Q down, Shift faster; whether the keys moved it.
-pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> bool {
+/// The mouse's buttons and the pad are the menus' while the pointer is free.
+fn hands(input: &Input, keys: &KeyBindings) -> bindings::Asked {
+    let asked = keys.wish(&|k| match k {
+        KeyInput::Key(code) => input.key(code),
+        KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
+    });
     if input.grabbed {
-        (camera.yaw, camera.pitch) = look.flown(camera.yaw, camera.pitch, input.mouse_delta);
+        pad::join(asked, &input.pad)
+    } else {
+        asked
     }
-    let speed = if input.key(KeyCode::ShiftLeft) {
+}
+
+/// WASD, E up, Q down, Shift faster; a pad's left stick, RT up, LT down, LB faster.
+pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> bool {
+    (camera.yaw, camera.pitch) = look.flown(camera.yaw, camera.pitch, look.counts(input, dt));
+    let held = |b| input.grabbed && input.pad.held(b);
+    let speed = if input.key(KeyCode::ShiftLeft) || held(PadButton::LeftShoulder) {
         40.0
     } else {
         8.0
@@ -430,6 +435,16 @@ pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> 
         if input.key(key) {
             mv += way;
         }
+    }
+    if input.grabbed {
+        let (x, y) = input.pad.left();
+        mv += right * x as f32 - f * y as f32;
+    }
+    if held(PadButton::RightTrigger) {
+        mv += Vec3::Y;
+    }
+    if held(PadButton::LeftTrigger) {
+        mv -= Vec3::Y;
     }
     camera.position += mv * speed;
     mv != Vec3::ZERO

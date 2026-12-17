@@ -21,6 +21,10 @@ pub const FOV_MAX: f32 = 110.0;
 pub const MOUSE_MIN: f32 = 0.01;
 pub const MOUSE_MAX: f32 = 1.0;
 
+/// Degrees a second, a pad's right stick at its rim.
+pub const STICK_MIN: f32 = 60.0;
+pub const STICK_MAX: f32 = 360.0;
+
 /// A graphics setting left to the game.
 pub const AUTOMATIC: i32 = -1;
 
@@ -54,6 +58,8 @@ pub struct GameSettings {
     pub music: f32,
     pub effects: f32,
     pub mouse_deg_per_pixel: f32,
+    /// A pad's right stick at its rim.
+    pub stick_deg_per_second: f32,
     pub invert_y: bool,
     pub fov_deg: f32,
     /// How much a hit kicks the view, 0…1.
@@ -63,6 +69,8 @@ pub struct GameSettings {
     /// One of [`MAX_FPS_CHOICES`]; 0 for none.
     pub max_fps: i32,
     pub show_fps: bool,
+    /// Bits of [`crate::lessons::Lesson`]; all of them, no tips.
+    pub learned: u32,
     /// The preset by its number, or [`AUTOMATIC`].
     pub quality: i32,
     /// [`AUTOMATIC`] for the preset's.
@@ -83,6 +91,7 @@ impl Default for GameSettings {
             music: 0.6,
             effects: 1.0,
             mouse_deg_per_pixel: 0.12,
+            stick_deg_per_second: 180.0,
             invert_y: false,
             fov_deg: 100.0,
             view_kick: 1.0,
@@ -90,6 +99,7 @@ impl Default for GameSettings {
             vsync: true,
             max_fps: 0,
             show_fps: true,
+            learned: 0,
             quality: AUTOMATIC,
             render_scale: AUTOMATIC as f32,
             language: String::new(),
@@ -131,6 +141,7 @@ impl GameSettings {
         set(&mut self.music, "music");
         set(&mut self.effects, "effects");
         set(&mut self.mouse_deg_per_pixel, "mouseDegPerPixel");
+        set(&mut self.stick_deg_per_second, "stickDegPerSecond");
         set(&mut self.fov_deg, "fovDeg");
         set(&mut self.view_kick, "viewKick");
         set(&mut self.render_scale, "renderScale");
@@ -142,6 +153,9 @@ impl GameSettings {
         }
         if let Some(value) = flag("showFps") {
             self.show_fps = value;
+        }
+        if let Some(value) = whole("learned") {
+            self.learned = u32::try_from(value).unwrap_or(0) & crate::lessons::ALL;
         }
         if let Some(value) = whole("window") {
             self.window = Window::from_i64(value).unwrap_or_default();
@@ -174,6 +188,7 @@ impl GameSettings {
             "music": self.music,
             "effects": self.effects,
             "mouseDegPerPixel": self.mouse_deg_per_pixel,
+            "stickDegPerSecond": self.stick_deg_per_second,
             "invertY": self.invert_y,
             "fovDeg": self.fov_deg,
             "viewKick": self.view_kick,
@@ -181,6 +196,7 @@ impl GameSettings {
             "vsync": self.vsync,
             "maxFps": self.max_fps,
             "showFps": self.show_fps,
+            "learned": self.learned,
             "quality": self.quality,
             "renderScale": self.render_scale,
             "language": self.language,
@@ -210,6 +226,7 @@ impl GameSettings {
         self.effects = unit(self.effects);
         self.view_kick = unit(self.view_kick);
         self.mouse_deg_per_pixel = self.mouse_deg_per_pixel.clamp(MOUSE_MIN, MOUSE_MAX);
+        self.stick_deg_per_second = self.stick_deg_per_second.clamp(STICK_MIN, STICK_MAX);
         self.fov_deg = self.fov_deg.clamp(FOV_MIN, FOV_MAX);
         if !MAX_FPS_CHOICES.contains(&self.max_fps) {
             self.max_fps = 0;
