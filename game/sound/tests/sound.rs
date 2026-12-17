@@ -142,8 +142,8 @@ fn every_sound_the_kit_names_is_a_file_of_the_game() {
     assert_eq!(on_disk, kit.files.len());
     assert_eq!(
         kit.files.len(),
-        81,
-        "SoundKit.asset's 68 and tools/make_sounds.py's 13"
+        89,
+        "SoundKit.asset's 68 and tools/make_sounds.py's 21"
     );
 }
 

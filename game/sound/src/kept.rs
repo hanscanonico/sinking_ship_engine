@@ -31,6 +31,10 @@ const TORRENT_PITCH: f32 = 0.8;
 pub const ALARM_RINGS: f32 = 16.0;
 const ALARM_EVERY: f32 = 0.36;
 
+/// Seconds her boilers take to lift their valves once her engine stops, and then blow off for.
+const LIFTS: f32 = 2.5;
+pub const BLOWS_OFF: f32 = 50.0;
+
 /// The share of stamina gone from which breath is heard.
 const WINDED: f32 = 0.45;
 /// The share of warmth left under which the cold is in it.
@@ -73,6 +77,10 @@ pub struct Kept<'a> {
     /// Her alarm's place, and the seconds since the strike.
     pub alarm: Option<(Arrival, f32)>,
     pub body: Option<Body>,
+    /// The fire heard loudest, and how well it burns, 0 to 1.
+    pub fire: Option<(Arrival, f32)>,
+    /// The funnel her steam is heard from, while one stands.
+    pub funnel: Option<Arrival>,
 }
 
 #[derive(Default)]
@@ -86,6 +94,10 @@ pub struct KeptSounds {
     breathes_in: bool,
     beat: f32,
     held: f32,
+    fire: Option<VoiceId>,
+    steam: Option<VoiceId>,
+    /// Seconds since her engine stopped; none while it turns or before it has.
+    stopped: Option<f32>,
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
@@ -147,6 +159,26 @@ impl KeptSounds {
         self.pour(ctl, clips, kit, rng, kept.pours);
         self.ring(ctl, clips, kit, dt, kept.alarm);
         self.live(ctl, clips, kit, rng, dt, kept.body);
+        hold(&mut self.fire, ctl, clips, &kit.kept.fire, kept.fire);
+        let blowing = self.blows_off(dt, kept.engine.map(|(_, driven)| driven));
+        let steam = kept.funnel.map(|heard| (heard, blowing));
+        hold(&mut self.steam, ctl, clips, &kit.kept.steam, steam);
+    }
+
+    /// 0 to 1: nothing while her engine turns, all of it just after it stops.
+    fn blows_off(&mut self, dt: f32, driven: Option<bool>) -> f32 {
+        self.stopped = match (driven, self.stopped) {
+            (Some(false), since) => Some(since.map_or(0.0, |since| since + dt)),
+            _ => None,
+        };
+        self.steam()
+    }
+
+    /// 0 to 1, her steam now.
+    pub fn steam(&self) -> f32 {
+        self.stopped.map_or(0.0, |since| {
+            (since / LIFTS).min(1.0) * (1.0 - (since - LIFTS) / BLOWS_OFF).clamp(0.0, 1.0)
+        })
     }
 
     fn turn(
@@ -332,9 +364,38 @@ impl KeptSounds {
         if let Some(voice) = self.engine.take() {
             ctl.stop(voice, 0.5);
         }
+        for voice in [self.fire.take(), self.steam.take()].into_iter().flatten() {
+            ctl.stop(voice, 0.5);
+        }
         #[expect(clippy::iter_over_hash_type, reason = "every pour stops, in any order")]
         for (_, voice) in self.pours.drain() {
             ctl.stop(voice, 0.5);
+        }
+    }
+}
+
+/// A loop kept up while it is heard at some level, and let go once at none.
+fn hold(
+    slot: &mut Option<VoiceId>,
+    ctl: &mut Controller,
+    clips: &mut Clips,
+    spec: &KeptSpec,
+    heard: Option<(Arrival, f32)>,
+) {
+    let Some((heard, level)) = heard.filter(|(_, level)| *level > 0.01) else {
+        if let Some(voice) = slot.take() {
+            ctl.stop(voice, 0.8);
+        }
+        return;
+    };
+    let gain = db_to_gain(spec.db) * level;
+    match *slot {
+        Some(voice) => keep(ctl, voice, gain, spec.pitch, heard),
+        None => {
+            if let Some(clip) = first(clips, spec) {
+                let params = voiced(spec, gain, heard).looping().fade_in(0.8);
+                *slot = Some(ctl.play(&clip, params.pitch(spec.pitch)));
+            }
         }
     }
 }

@@ -260,3 +260,39 @@ fn a_played_match_is_heard() {
         "each going into the sea splashes: {told}"
     );
 }
+
+#[test]
+fn a_pane_giving_way_is_heard_as_glass_and_her_lights_failing_as_her_dynamos() {
+    let (config, schedule) = sinking_common::sim("freighter", "1656700529");
+    let all = heard(
+        &config,
+        &schedule,
+        schedule.hit_tick() - 1,
+        schedule.end_tick(),
+    );
+    let count = |kind: CueKind| all.iter().filter(|(cue, _)| cue.kind == kind).count();
+    let mut panes = 0;
+    let mut others = 0;
+    let mut lost = 0;
+    for tick in schedule.hit_tick()..=schedule.end_tick() {
+        for event in schedule.events_at(tick) {
+            match event.kind {
+                EventKind::OpeningGaveWay => {
+                    let named = |o: &&sim::sinking::ship_opening::ShipOpening| o.name == event.cell;
+                    let opening = schedule.failing().iter().find(named);
+                    if opening.is_some_and(drawing::broken_glass::breaks) {
+                        panes += 1;
+                    } else {
+                        others += 1;
+                    }
+                }
+                EventKind::PowerLost | EventKind::LightsOut => lost += 1,
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(count(CueKind::Glass), panes);
+    assert_eq!(count(CueKind::Crack), others);
+    assert_eq!(count(CueKind::PowerDown), lost);
+    assert!(panes > 0 && lost > 0, "this sinking has both");
+}

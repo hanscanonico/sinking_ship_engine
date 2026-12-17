@@ -33,6 +33,13 @@ pub enum CueKind {
     Hum,
     /// BonusSeeker's ping toward the bonus nearest the listener.
     Seek,
+    /// A pane of hers going.
+    Glass,
+    /// Her dynamos running down as her lights go.
+    PowerDown,
+    PowerUp,
+    /// Water reaching a furnace's grate.
+    Quench,
 }
 
 impl CueKind {
@@ -65,6 +72,10 @@ impl CueKind {
             CueKind::DoubleLifeSpent => "DoubleLifeSpent",
             CueKind::Hum => "Hum",
             CueKind::Seek => "Seek",
+            CueKind::Glass => "Glass",
+            CueKind::PowerDown => "PowerDown",
+            CueKind::PowerUp => "PowerUp",
+            CueKind::Quench => "Quench",
         }
     }
 }

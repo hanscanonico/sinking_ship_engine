@@ -162,6 +162,89 @@ def breaths():
         breath(rng, f"body/out_{at}", 0.62 + 0.05 * at, outward, 0.7)
 
 
+def glass(at):
+    """A pane going: a crack, then its shards ringing as they fall, most of them at once."""
+    rng = np.random.default_rng(1851 + at)
+    length = 1.1
+    out = np.zeros(int(length * RATE))
+    t = seconds(0.03)
+    out[: len(t)] += 0.9 * round_noise(rng, len(t), 1_500, 12_000) * np.exp(-t * 160)
+    for _ in range(70 + 15 * at):
+        when = min(rng.exponential(0.11), length - 0.25)
+        # A shard rings at a few tones of its own, none a whole multiple of another.
+        tone = rng.uniform(2_200, 9_500)
+        dies = rng.uniform(18, 70)
+        t = seconds(min(0.24, 6 / dies))
+        ring = sum(
+            level * np.sin(2 * np.pi * tone * part * t + rng.uniform(0, 6.28))
+            for part, level in ((1.0, 1.0), (1.47, 0.5), (2.09, 0.3))
+        )
+        hard = rng.uniform(0.05, 0.4) * np.exp(-when * 2.2)
+        start = int(when * RATE)
+        out[start : start + len(t)] += hard * ring * np.exp(-t * dies) * (1 - np.exp(-t * 4_000))
+    write(f"ship/glass_{at}", out * np.clip((length - seconds(length)) / 0.05, 0, 1))
+
+
+def dynamo(rng, length, hz_from, hz_to, level_from, level_to):
+    """A dynamo running down or up: its whine and its harmonics, and the hum it lights by."""
+    t = seconds(length)
+    share = t / length
+    hz = hz_from * (hz_to / hz_from) ** (share**0.7)
+    turns = 2 * np.pi * np.cumsum(hz) / RATE
+    whine = sum(k**-1.3 * np.sin(k * turns + rng.uniform(0, 6.28)) for k in range(1, 9))
+    level = level_from + (level_to - level_from) * share
+    clack_t = seconds(0.06)
+    clack = round_noise(rng, len(clack_t), 300, 5_000, -3) * np.exp(-clack_t * 80)
+    clack += 1.5 * np.sin(2 * np.pi * 110 * clack_t) * np.exp(-clack_t * 45)
+    out = 0.35 * whine * level
+    out[: len(clack_t)] += 0.8 * clack
+    return out * np.clip((length - t) / 0.08, 0, 1)
+
+
+def power():
+    rng = np.random.default_rng(1882)
+    write("ship/power_down", dynamo(rng, 2.6, 380, 45, 1.0, 0.0))
+    write("ship/power_up", dynamo(rng, 1.5, 70, 380, 0.3, 1.0))
+
+
+def furnace():
+    """A boiler's fire heard at its door: a low roar that breathes, and coal cracking."""
+    rng = np.random.default_rng(1769)
+    count = 6 * RATE
+    t = np.arange(count) / RATE
+    roar = round_noise(rng, count, 35, 900, -5)
+    breath = 1 + 0.22 * np.sin(2 * np.pi * 3 * t / 6) + 0.12 * np.sin(2 * np.pi * 7 * t / 6 + 1)
+    air = 0.10 * round_noise(rng, count, 900, 6_000, -4)
+    out = (roar + air) * breath
+    for _ in range(26):
+        tick = seconds(0.012)
+        crack = round_noise(rng, len(tick), 1_500, 8_000) * np.exp(-tick * 400)
+        strike(out, rng.uniform(0, 6), rng.uniform(0.3, 1.2) * crack)
+    write("ship/furnace", np.tanh(out * 0.3))
+
+
+def quench():
+    """Water reaching a grate: steam thrown off in one long spit."""
+    rng = np.random.default_rng(1802)
+    t = seconds(2.2)
+    hiss = round_noise(rng, len(t), 1_400, 11_000, -1.5)
+    spit = 1 + 0.5 * np.interp(t, t[::1_100], rng.standard_normal(len(t[::1_100])))
+    swell = (1 - np.exp(-t * 40)) * np.exp(-t * 2.1)
+    thump = 0.6 * np.sin(2 * np.pi * 70 * t) * np.exp(-t * 18)
+    write("ship/quench", (0.5 * hiss * spit * swell + thump) * np.clip((2.2 - t) / 0.1, 0, 1))
+
+
+def steam():
+    """Her boilers blowing off through the pipes up her funnels, once her engines stop."""
+    rng = np.random.default_rng(1912)
+    count = 5 * RATE
+    t = np.arange(count) / RATE
+    out = round_noise(rng, count, 700, 12_000, -1.5)
+    out += 0.5 * round_noise(rng, count, 2_100, 2_900)
+    out += 0.4 * round_noise(rng, count, 90, 500, -3)
+    write("ship/steam", out * (1 + 0.06 * np.sin(2 * np.pi * 11 * t / 5)) * 0.25)
+
+
 # The match's tune, Iridescent Deep: 64 bars at 100 beats a minute in E flat minor.
 BEAT = 0.6
 BAR = 4 * BEAT
@@ -291,3 +374,9 @@ if __name__ == "__main__":
     dread()
     pulse()
     drive()
+    for pane in range(3):
+        glass(pane)
+    power()
+    furnace()
+    quench()
+    steam()
