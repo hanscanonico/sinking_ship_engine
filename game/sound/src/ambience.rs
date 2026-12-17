@@ -20,8 +20,8 @@ pub const BED_RAMP: f32 = 0.05;
 pub struct Surroundings {
     /// Metres: the camera's height less the eye height.
     pub above_sea: f32,
-    /// RoomIndex.RoomAt.
-    pub enclosed: bool,
+    /// 0 on deck to 1 deep in her ([`crate::acoustics::shelter`]).
+    pub shelter: f32,
     pub under: bool,
     /// M/s: her sink now less a second ago.
     pub sink_rate: f32,
@@ -35,7 +35,7 @@ impl Default for Surroundings {
     fn default() -> Self {
         Surroundings {
             above_sea: 10.0,
-            enclosed: false,
+            shelter: 0.0,
             under: false,
             sink_rate: 0.0,
             cell_rise: 0.0,
@@ -110,7 +110,7 @@ impl Beds {
     }
 
     pub fn mix(&mut self, dt: f32, ears: Surroundings) -> BedMix {
-        let goal = if ears.enclosed { 1.0 } else { 0.0 };
+        let goal = ears.shelter.clamp(0.0, 1.0);
         let step = dt / ENCLOSE_SECONDS;
         self.enclosure = if self.enclosure < goal {
             (self.enclosure + step).min(goal)
@@ -120,11 +120,12 @@ impl Beds {
         let above = ears.above_sea as f64;
         let enclosure = self.enclosure as f64;
         let gain = |db: f64| db_to_gain(db as f32);
+        let outside_hz = mix::outside_cutoff_hz(enclosure, ears.under);
         let mut out = BedMix {
-            sea: gain(mix::sea_db(above)),
-            sea_hz: mix::sea_cutoff_hz(above) as f32,
+            sea: gain(mix::sea_db(above) + mix::ENCLOSED_SEA_DB * enclosure),
+            sea_hz: mix::sea_cutoff_hz(above).min(outside_hz) as f32,
             wind: gain(mix::wind_db(above, enclosure, ears.under)),
-            wind_hz: mix::outside_cutoff_hz(enclosure, ears.under) as f32,
+            wind_hz: outside_hz as f32,
             rush: 0.0,
             lap: 0.0,
             cue_hz: mix::OPEN_HZ as f32,

@@ -19,7 +19,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0005](0005-bots-side-by-side.md) | Bots think side by side; the sim's shared caches never queue | 2026-12-06 | revised by 0131 | — |
 | [0006](0006-crowd-mode.md) | Crowd mode: her layout crowded, her match unchanged | 2026-12-06 | revised by 0056 | — |
 | [0007](0007-match-thread.md) | The match steps on a thread of its own | 2026-12-06 | revised by 0044 | — |
-| [0008](0008-match-audio.md) | The match heard across its two threads | 2026-12-06 | revised by 0060 | — |
+| [0008](0008-match-audio.md) | The match heard across its two threads | 2026-12-06 | revised by 0060, 0176 | — |
 | [0009](0009-her-paints-from-unity-materials.md) | Her paints as Unity's materials, baked from their pictures | 2026-12-06 | revised by 0026, 0038 | — |
 | [0010](0010-decks-walk-graph-built-once.md) | Her decks' walk graph is built once; each bot gets a copy | 2026-12-06 | revised by 0131 | — |
 | [0011](0011-sprites.md) | Sprites: lit transparent cards after the sky and the sea | 2026-12-06 | revised by 0028 | — |
@@ -188,3 +188,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0174](0174-the-huds-pictures-and-its-one-look.md) | The HUD's pictures, and its one look: brass clinometers and gauges rendered by a script, filled icons, words on fading ribbons with gold hairlines, the controls as keycaps along the bottom; `shoal_ui` draws images turned and mipped; plain shapes where a file is missing | 2026-12-17 | accepted | |
 | [0175](0175-her-lamps-taken-for-white-and-clouds-lit-through.md) | Her lamps taken for white, and clouds less milky within: the meter reads the frame's warmth and the film takes off a share of it, a low sun's gold spared; a cloud's later orders of scattering weaker | 2026-12-17 | accepted | revises 0158 (the film, the clouds' light) |
 | [0177](0177-the-menus-plates-and-the-fleets-cards.md) | The menus' plates, and the fleet's cards: lacquer and brass plates, enamel buttons, sunk fields from one lit tool, tinted by the styles' own colours; a painted card for every ship in place of her name | 2026-12-17 | accepted | goes on from 0174 (the HUD), 0173 (the painter) |
+| [0176](0176-her-rooms-answer-and-sound-comes-by-her-doors.md) | Her rooms answer, and sound comes by her doors: a reverb in the mixer set by each room's size, lining and water (`drawing::room_sound`), sounds placed at the doorway they come by or dulled through her plating, two ears, ducking, a limiter that looks ahead, the sea and wind kept out by the metres to the open air; `--example listen` writes a match to a WAV | 2026-12-17 | accepted | revises 0008 (how a cue and the beds reach the ears) |

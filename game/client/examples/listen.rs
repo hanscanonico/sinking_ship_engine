@@ -1,0 +1,108 @@
+//! A match of bots heard by one seat, written to a WAV with no window and no sound card (ADR 0176).
+//! ```sh
+//! cargo run --release -p last_one_dry --example listen -- [OUT.wav] [--ship=titanic] [--seed=1] [--seats=8] [from=0] [to=120] [seat=0]
+//! ```
+
+use last_one_dry::Recorded;
+use sim::match_args::{MatchArgs, RunMatch};
+use std::io::Write;
+
+const RATE: u32 = 48_000;
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let number = |key: &str, or: f64| {
+        args.iter()
+            .find_map(|a| a.strip_prefix(key))
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(or)
+    };
+    let (from, to, seat) = (
+        number("from=", 0.0),
+        number("to=", 120.0),
+        number("seat=", 0.0),
+    );
+    let out = args
+        .iter()
+        .find(|a| a.ends_with(".wav"))
+        .cloned()
+        .unwrap_or_else(|| "listen-out/match.wav".to_owned());
+    let mut asked: Vec<String> = args
+        .iter()
+        .filter(|a| a.starts_with("--"))
+        .cloned()
+        .collect();
+    asked.push(format!("--data={}", bots::data_root()));
+    let mut problems = Vec::new();
+    let Some(config) = RunMatch::chosen_config(&MatchArgs::parse(&asked), &mut problems) else {
+        eprintln!("no match: {}", problems.join("; "));
+        std::process::exit(2);
+    };
+    let mut heard = Recorded::new(&config, seat as usize, RATE).expect("the sound kit");
+
+    let mut samples: Vec<i16> = Vec::new();
+    let mut tick = 0u32;
+    println!("  time   rms dB  peak dB  voices  decay s  answer");
+    let (mut sum, mut peak, mut voices, mut count) = (0.0f64, 0.0f32, 0, 0usize);
+    loop {
+        let seconds = f64::from(tick) / f64::from(sim::ticks::Ticks::RATE);
+        if seconds >= to {
+            break;
+        }
+        let Some(sound) = heard.tick() else {
+            break;
+        };
+        tick += 1;
+        if seconds < from {
+            continue;
+        }
+        samples.extend(sound.iter().map(|s| (s * f32::from(i16::MAX)) as i16));
+        sum += sound.iter().map(|s| f64::from(s * s)).sum::<f64>();
+        peak = sound.iter().fold(peak, |m, s| m.max(s.abs()));
+        count += sound.len();
+        voices = voices.max(heard.voices());
+        if tick.is_multiple_of(5 * sim::ticks::Ticks::RATE as u32) {
+            let space = heard.space();
+            println!(
+                "{:>6.0}  {:>7.1}  {:>7.1}  {voices:>6}  {:>7.2}  {:>6.2}",
+                seconds,
+                10.0 * (sum / count as f64).max(1e-12).log10(),
+                20.0 * peak.max(1e-6).log10(),
+                space.decay,
+                space.level,
+            );
+            (sum, peak, voices, count) = (0.0, 0.0, 0, 0);
+        }
+    }
+    if let Some(folder) = std::path::Path::new(&out).parent() {
+        std::fs::create_dir_all(folder).expect("the folder");
+    }
+    write_wav(&out, &samples).expect("the WAV");
+    println!(
+        "{out}: {:.1} s",
+        samples.len() as f64 / 2.0 / f64::from(RATE)
+    );
+    println!("{:?}", heard.heard());
+}
+
+/// Two channels of 16 bits.
+fn write_wav(path: &str, samples: &[i16]) -> std::io::Result<()> {
+    let mut file = std::io::BufWriter::new(std::fs::File::create(path)?);
+    let bytes = samples.len() as u32 * 2;
+    file.write_all(b"RIFF")?;
+    file.write_all(&(36 + bytes).to_le_bytes())?;
+    file.write_all(b"WAVEfmt ")?;
+    file.write_all(&16u32.to_le_bytes())?;
+    file.write_all(&1u16.to_le_bytes())?;
+    file.write_all(&2u16.to_le_bytes())?;
+    file.write_all(&RATE.to_le_bytes())?;
+    file.write_all(&(RATE * 4).to_le_bytes())?;
+    file.write_all(&4u16.to_le_bytes())?;
+    file.write_all(&16u16.to_le_bytes())?;
+    file.write_all(b"data")?;
+    file.write_all(&bytes.to_le_bytes())?;
+    for sample in samples {
+        file.write_all(&sample.to_le_bytes())?;
+    }
+    file.flush()
+}

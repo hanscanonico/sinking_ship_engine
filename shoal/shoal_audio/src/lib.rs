@@ -17,17 +17,20 @@ mod clip;
 mod engine;
 mod limiter;
 mod mixer;
+mod reverb;
 mod spatial;
 
 pub use clip::{Clip, Format};
 pub use engine::{AudioEngine, EngineConfig, SILENT_ENV};
-pub use limiter::{Limiter, LIMIT_CEILING, LIMIT_RELEASE};
+pub use limiter::{Limiter, LIMIT_AHEAD, LIMIT_CEILING, LIMIT_RELEASE};
 pub use mixer::{
     mixer, Bus, Controller, Mixer, MixerConfig, MixerStats, OutputSample, StatsSnapshot, VoiceId,
-    VoiceParams, BLOCK_FRAMES, MIN_STOP_FADE,
+    VoiceParams, BLOCK_FRAMES, DUCKED, MIN_STOP_FADE,
 };
+pub use reverb::{Space, REACH_MOST};
 pub use spatial::{
-    distance_gain, one_pole_coefficient, pan_gains, Listener, Spatial, OPEN_HZ, SPATIAL_WIDTH,
+    air_hz, distance_gain, one_pole_coefficient, pan_gains, Listener, Placed, Spatial, EAR_GAP,
+    OPEN_HZ, SPATIAL_WIDTH,
 };
 
 #[derive(Debug)]

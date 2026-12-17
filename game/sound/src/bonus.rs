@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use glam::Vec3;
 use shoal_audio::{Bus, Controller, Spatial, VoiceId, VoiceParams};
 
+use crate::acoustics::Arrival;
+use crate::ambience::BED_RAMP;
 use crate::kit::{Clips, CueKind, SoundKit};
 use crate::mix::db_to_gain;
 
@@ -66,8 +68,8 @@ impl BonusSeeker {
 pub struct BonusAboard {
     /// CuePlanner keyed hums by position; a spot is the same thing.
     pub spot: usize,
-    /// World space, on the piece of her it lies along.
-    pub at: Vec3,
+    /// World space, where it is heard from, with what its way there took from it.
+    pub heard: Arrival,
 }
 
 /// A hum at each bonus aboard, the same voice for as long as it lies there; and the ping.
@@ -98,7 +100,11 @@ impl BonusSounds {
         let spec = kit.cue(CueKind::Hum);
         for bonus in aboard {
             match self.hums.get(&bonus.spot) {
-                Some(&voice) => ctl.set_position(voice, bonus.at),
+                Some(&voice) => {
+                    ctl.set_position(voice, bonus.heard.at);
+                    ctl.set_gain(voice, db_to_gain(spec.db) * bonus.heard.gain, BED_RAMP);
+                    ctl.set_lowpass(voice, bonus.heard.hz);
+                }
                 None => {
                     let Some(clip) = kit
                         .files(CueKind::Hum, Default::default())
@@ -108,11 +114,13 @@ impl BonusSounds {
                         continue;
                     };
                     let far = spec.far.max(spec.near * 1.5);
-                    let params = VoiceParams::on(Bus::Sfx)
+                    let mut params = VoiceParams::on(Bus::Sfx)
                         .looping()
-                        .gain(db_to_gain(spec.db))
+                        .gain(db_to_gain(spec.db) * bonus.heard.gain)
                         .priority(spec.priority)
-                        .at(Spatial::new(bonus.at, spec.near, far));
+                        .send(spec.send)
+                        .at(Spatial::new(bonus.heard.at, spec.near, far));
+                    params.lowpass_hz = bonus.heard.hz;
                     self.hums.insert(bonus.spot, ctl.play(&clip, params));
                 }
             }
