@@ -343,17 +343,34 @@ impl Pool {
                 let breaks =
                     (fast / WHITENS - 1.0).clamp(0.0, 1.5) * (fast / waves - 0.55).clamp(0.0, 1.0);
                 let piles = (squeezed - 1.2).clamp(0.0, 4.0) * (fast / WHITENS).min(1.0);
-                let wet = |at: usize| {
-                    if self.h[at] >= FILM {
+                // What stands beyond a wall leans on nothing here.
+                let wet = |at: usize, sill: f32| {
+                    if self.h[at] >= FILM && self.face(at).max(self.face(c)) > sill {
                         self.face(at)
                     } else {
                         self.face(c)
                     }
                 };
-                let east = wet(if i + 1 < to { c + 1 } else { c });
-                let west = wet(if i > from { c - 1 } else { c });
-                let south = wet(if j + 1 < nz { c + nx } else { c });
-                let north = wet(if j > 0 { c - nx } else { c });
+                let east = if i + 1 < to {
+                    wet(c + 1, self.east[c])
+                } else {
+                    self.face(c)
+                };
+                let west = if i > from {
+                    wet(c - 1, self.east[c - 1])
+                } else {
+                    self.face(c)
+                };
+                let south = if j + 1 < nz {
+                    wet(c + nx, self.south[c])
+                } else {
+                    self.face(c)
+                };
+                let north = if j > 0 {
+                    wet(c - nx, self.south[c - nx])
+                } else {
+                    self.face(c)
+                };
                 let lean = (east - west).hypot(south - north) / (2.0 * DX);
                 let steep = ((lean - BREAKS_AT) * 2.0).clamp(0.0, 1.0);
                 // A film is too thin to hold froth.
@@ -451,6 +468,8 @@ mod tests {
             floor: 0.0,
             top: 3.0,
             under_stairs: Vec::new(),
+            stairs: Vec::new(),
+            strung: Vec::new(),
             columns: vec![
                 Column {
                     bed: 0.0,
@@ -526,6 +545,20 @@ mod tests {
         for (now, was) in pool.h.iter().zip(&was) {
             assert!((now - was).abs() < 1e-4, "{now} was {was}");
         }
+    }
+
+    #[test]
+    fn still_water_is_not_white_for_what_stands_beyond_a_wall() {
+        let (deck, mut pool) = flat(20, 6);
+        pool.h.fill(0.1);
+        for j in 0..6 {
+            pool.h[deck.at(10, j)..deck.at(19, j) + 1].fill(1.4);
+            pool.east[deck.at(9, j)] = f32::INFINITY;
+        }
+        for _ in 0..60 {
+            pool.froth(&deck, 1.0 / 60.0);
+        }
+        assert!(pool.foam.iter().all(|&foam| foam == 0.0));
     }
 
     #[test]

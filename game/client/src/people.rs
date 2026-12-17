@@ -3,10 +3,12 @@
 use crate::arms::Arms;
 use crate::figure_shading;
 use crate::match_loop::{Between, Seen};
+use crate::sinking::water_look::crown_look;
 use crate::sinking::SinkingView;
 use crate::view;
 use drawing::brawl_marks::{Braced, BrawlMarks};
 use drawing::cover::Indoors;
+use drawing::crown;
 use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
@@ -23,11 +25,11 @@ use shoal_asset::bake::{
 };
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
-use shoal_render::Wave;
 use shoal_render::{
     Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet,
     LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
+use shoal_render::{DrawItem, MeshData, MeshHandle, WaterRing, Wave, WATER_RINGS};
 use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
 use sim::match_config::MatchConfig;
@@ -887,6 +889,9 @@ pub struct People {
     indoors: Option<Indoors>,
     scuffs: Vec<Sprite>,
     wet: WetBodies,
+    /// The sheets a fall throws up, out of doors and in.
+    crowns: [MeshHandle; 2],
+    crown_look: MaterialHandle,
     walkers: Vec<Walker>,
     /// Her first piece's place in the world this frame.
     ship: Mat4,
@@ -947,6 +952,8 @@ impl People {
             indoors: None,
             scuffs: Vec::new(),
             wet: WetBodies::new(seats as u64),
+            crowns: [(); 2].map(|()| r.add_mesh(&MeshData::default())),
+            crown_look: r.add_material(&crown_look()),
             walkers: Vec::new(),
             ship: Mat4::IDENTITY,
         }
@@ -958,6 +965,40 @@ impl People {
         self.arms.grains(out);
         out.extend_from_slice(&self.scuffs);
         self.wet.sprites(self.ship, lying_turn, out);
+    }
+
+    /// What bodies do to the water: the sheets they throw up, and the rings they send out.
+    pub fn water(&mut self, r: &mut Renderer, eye: Vec3, out: &mut Vec<DrawItem>) {
+        let rings = crown::seen(self.wet.rings(), eye, WATER_RINGS);
+        let rings: Vec<WaterRing> = rings
+            .iter()
+            .map(|ring| WaterRing {
+                at: ring.at,
+                age: ring.age,
+                strength: ring.strength,
+            })
+            .collect();
+        r.set_water_rings(&rings);
+        for (mesh, inside) in self.crowns.into_iter().zip([false, true]) {
+            let standing = self.wet.crowns().iter().filter(|c| c.inside == inside);
+            let (vertices, indices) = crown::mesh(standing);
+            if indices.is_empty() {
+                continue;
+            }
+            r.update_mesh(
+                mesh,
+                &MeshData {
+                    vertices: bytemuck::cast_slice(&vertices).to_vec(),
+                    indices,
+                },
+            );
+            let layers = if inside {
+                LAYER_INSIDE | LAYER_NO_SEA
+            } else {
+                LAYER_OPEN_AIR
+            };
+            out.push(DrawItem::new(mesh, self.crown_look, Mat4::IDENTITY).with_layers(layers));
+        }
     }
 
     /// How much water struck the eye's own body in the last frame, 0 to 1.
@@ -1051,6 +1092,7 @@ impl People {
             Some((seat, was, is, camera)) => {
                 let inside = inside_at(then, now, self.indoors.as_ref(), seat, alpha);
                 let sea_level = r.ocean.as_ref().map_or(0.0, |ocean| ocean.sea_level);
+                let water = self.wet.face().filter(|_| inside).unwrap_or(sea_level);
                 self.arms.show(
                     r,
                     &crate::arms::Own {
@@ -1060,7 +1102,7 @@ impl People {
                         alpha: alpha as f32,
                         inside,
                         seconds,
-                        over_sea: camera.position.y - sea_level,
+                        over_water: camera.position.y - water,
                         deck_up: view::deck_up(then, now, seat, alpha),
                         camera,
                         dress: &self.dress[seat],
@@ -1074,6 +1116,7 @@ impl People {
             }
             None => self.arms.hide(),
         }
+        self.wet.hands(self.arms.hands(), seconds);
         self.wear_bands(r, now);
         r.set_skinned(&self.items, &self.palette);
     }

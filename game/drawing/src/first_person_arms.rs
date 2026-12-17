@@ -16,7 +16,7 @@ use sim::snapshot_field::{field, Snapshot};
 #[derive(Clone, Copy, Debug)]
 pub struct ArmsView {
     pub inside: bool,
-    pub over_sea: f32,
+    pub over_water: f32,
     pub eye: Mat3,
 }
 
@@ -63,6 +63,7 @@ pub struct FirstPersonArms {
     charge: SeatCharge,
     squash: f32,
     soaked: f32,
+    lowered: f32,
     shown: ArmPose,
     posed: bool,
     stroke: f32,
@@ -86,6 +87,7 @@ impl FirstPersonArms {
             charge: SeatCharge::new(true, 0),
             squash: arm_poses::SQUASH,
             soaked: 0.0,
+            lowered: 0.0,
             shown: arm_poses::pose(ArmMove::AtRest, 0.0),
             posed: false,
             stroke: 0.0,
@@ -136,7 +138,7 @@ impl FirstPersonArms {
     ) -> ArmsFrame {
         let ArmsView {
             inside,
-            over_sea,
+            over_water,
             eye,
         } = view;
         let velocity = field(then, "vel")
@@ -181,8 +183,14 @@ impl FirstPersonArms {
         }
         self.ride(seconds, eye);
         let easing = 1.0 - (-seconds / arm_poses::blend(arm_move)).exp();
-        let size = arm_poses::size_of(arm_move, inside, over_sea);
-        let soaked = if size > arm_poses::SQUASH { 1.0 } else { 0.0 };
+        let size = arm_poses::size_of(arm_move, inside, over_water);
+        let lowered = arm_poses::short_of(arm_move, inside, over_water, size);
+        // The sea is not seen into from its arms' side; her water tints them itself.
+        let soaked = if size > arm_poses::SQUASH && !inside {
+            1.0
+        } else {
+            0.0
+        };
         if self.posed {
             if arm_move != self.moving {
                 self.moving = arm_move;
@@ -197,12 +205,14 @@ impl FirstPersonArms {
                 wanted
             };
             self.squash += (size - self.squash) * easing.clamp(0.0, 1.0);
+            self.lowered += (lowered - self.lowered) * easing.clamp(0.0, 1.0);
             self.soaked += (soaked - self.soaked) * easing.clamp(0.0, 1.0);
         } else {
             self.moving = arm_move;
             self.since = f32::INFINITY;
             self.shown = wanted;
             self.squash = size;
+            self.lowered = lowered;
             self.soaked = soaked;
         }
 
@@ -254,7 +264,11 @@ impl FirstPersonArms {
             seat,
             arm_move,
             pose: self.shown,
-            holder: Mat4::from_scale_rotation_translation(Vec3::splat(self.squash), turn, offset),
+            holder: Mat4::from_scale_rotation_translation(
+                Vec3::splat(self.squash),
+                turn,
+                offset - Vec3::Y * self.lowered,
+            ),
             squash: self.squash,
             hints: [
                 hint(true, self.shown.left_hand),
@@ -289,7 +303,7 @@ mod tests {
             1.0 / 60.0,
             ArmsView {
                 inside: false,
-                over_sea: 0.0,
+                over_water: 0.0,
                 eye: eye(70.0),
             },
         );
@@ -301,7 +315,7 @@ mod tests {
             1.0 / 60.0,
             ArmsView {
                 inside: false,
-                over_sea: 0.0,
+                over_water: 0.0,
                 eye: eye(100.0),
             },
         );
@@ -327,7 +341,7 @@ mod tests {
                 1.0 / 60.0,
                 ArmsView {
                     inside: false,
-                    over_sea: 0.0,
+                    over_water: 0.0,
                     eye: eye(100.0),
                 },
             );
@@ -353,7 +367,7 @@ mod tests {
             step,
             ArmsView {
                 inside: false,
-                over_sea: 0.0,
+                over_water: 0.0,
                 eye: Mat3::IDENTITY,
             },
         );
@@ -366,7 +380,7 @@ mod tests {
                 step,
                 ArmsView {
                     inside: false,
-                    over_sea: 0.0,
+                    over_water: 0.0,
                     eye: Mat3::IDENTITY,
                 },
             );
@@ -383,7 +397,7 @@ mod tests {
                 step,
                 ArmsView {
                     inside: false,
-                    over_sea: 0.0,
+                    over_water: 0.0,
                     eye: Mat3::IDENTITY,
                 },
             );
@@ -423,7 +437,7 @@ mod tests {
             0.0,
             ArmsView {
                 inside: false,
-                over_sea: 0.0,
+                over_water: 0.0,
                 eye: Mat3::IDENTITY,
             },
         );
@@ -438,7 +452,7 @@ mod tests {
                 1.0 / 60.0,
                 ArmsView {
                     inside: false,
-                    over_sea: 0.0,
+                    over_water: 0.0,
                     eye: Mat3::IDENTITY,
                 },
             );
@@ -473,7 +487,7 @@ mod tests {
                 0.0,
                 ArmsView {
                     inside: false,
-                    over_sea: 0.0,
+                    over_water: 0.0,
                     eye: Mat3::IDENTITY,
                 },
             );
@@ -491,7 +505,7 @@ mod tests {
                     1.0 / (30.0 * frames as f32),
                     ArmsView {
                         inside: false,
-                        over_sea: 0.0,
+                        over_water: 0.0,
                         eye: Mat3::from_rotation_y(eye.to_radians()),
                     },
                 );
@@ -526,7 +540,7 @@ mod tests {
             0.016,
             ArmsView {
                 inside: false,
-                over_sea: 0.3,
+                over_water: 0.3,
                 eye: Mat3::IDENTITY,
             },
         );
@@ -541,14 +555,12 @@ mod tests {
             10.0,
             ArmsView {
                 inside: true,
-                over_sea: 0.3,
+                over_water: 0.3,
                 eye: Mat3::IDENTITY,
             },
         );
-        assert!(
-            (inside.squash - arm_poses::SQUASH).abs() < 1e-3,
-            "inside her, a wall within reach"
-        );
+        assert!(inside.squash < frame.squash, "a wall within reach");
+        assert!(inside.soaked < 1e-3, "her water tints them itself");
     }
 
     #[test]
@@ -565,7 +577,7 @@ mod tests {
             0.016,
             ArmsView {
                 inside: false,
-                over_sea: 0.0,
+                over_water: 0.0,
                 eye: Mat3::IDENTITY,
             },
         );

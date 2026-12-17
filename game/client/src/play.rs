@@ -331,6 +331,9 @@ impl Play {
         let Some(starting) = &mut self.view.starting else {
             return;
         };
+        if let Some(sinking) = &mut self.her.sinking {
+            sinking.show.scene.framed = self.start.clock.framed();
+        }
         let (her, audio, flow) = (&self.her, &self.audio, &self.flow);
         let hookup = || Hookup {
             sinking: her.sinking.as_ref().map(sinking::SinkingView::ticker),
@@ -797,7 +800,8 @@ impl Game for Play {
         self.wet_eye(r, dt as f32, cut);
         self.pose_people(r, ctx.time as f32);
         let mut stirs = Vec::new();
-        if let Some(people) = &self.her.people {
+        if let Some(people) = &mut self.her.people {
+            people.water(r, self.camera.position, &mut frame.items);
             people.grains(&mut grains);
             people.stirs(&mut stirs);
         }

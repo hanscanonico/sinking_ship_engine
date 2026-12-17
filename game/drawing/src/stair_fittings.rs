@@ -4,6 +4,7 @@ use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings, Kit};
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::Finish;
+use crate::stair_steps::StairSteps;
 use glam::Vec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -55,43 +56,21 @@ pub fn dress(fittings: &mut Fittings) {
         .as_ref()
         .map(|structure| CellMap::new(std::sync::Arc::clone(structure)));
     for ramp in &layout.ramps {
-        let along_x = ramp.axis == RampAxis::X;
-        let area = ramp.area;
-        let run = (if along_x { area.size.x } else { area.size.y }) as f32;
-        let wide = (if along_x { area.size.y } else { area.size.x }) as f32;
-        let rise = (ramp.end_height - ramp.start_height).abs() as f32;
-        if run < 0.3 || rise < 0.05 || wide < 2.0 * WEB + 0.3 {
+        let Some(steps) = StairSteps::of(ramp) else {
             continue;
-        }
-        let climbs = ramp.end_height > ramp.start_height;
+        };
+        let StairSteps {
+            corner,
+            uphill,
+            across,
+            wide,
+            run,
+            rise,
+            count,
+        } = steps;
+        let area = ramp.area;
         let low = ramp.start_height.min(ramp.end_height);
-        let foot = match (along_x, climbs) {
-            (true, true) => area.position.x,
-            (true, false) => area.end().x,
-            (false, true) => area.position.y,
-            (false, false) => area.end().y,
-        };
-        let edge = if along_x {
-            area.position.y
-        } else {
-            area.position.x
-        };
-        let corner = if along_x {
-            axes::point_of(foot, low, edge)
-        } else {
-            axes::point_of(edge, low, foot)
-        };
         let up = Vec3::Y;
-        let uphill = if along_x {
-            axes::point_of(1.0, 0.0, 0.0)
-        } else {
-            axes::point_of(0.0, 0.0, 1.0)
-        } * if climbs { 1.0 } else { -1.0 };
-        let across = if along_x {
-            axes::point_of(0.0, 0.0, 1.0)
-        } else {
-            axes::point_of(1.0, 0.0, 0.0)
-        };
 
         // What it is made of, by where its middle is.
         let middle = area.get_center();
@@ -121,16 +100,12 @@ pub fn dress(fittings: &mut Fittings) {
             ..Coats::default()
         };
 
-        let steps = 2
-            .max((rise / STEP_RISE as f32).ceil() as i32)
-            .max((run / GOING as f32).round_ties_even() as i32);
-        let going = run / steps as f32;
-        let step = rise / steps as f32;
+        let (going, step) = (steps.going(), steps.step());
         let inner = wide - 2.0 * WEB;
         let treads = corner + across * WEB;
         let deep = Vec3::new(inner, (going + LAP) / TREAD_DEEP, 1.0);
-        for index in 0..steps {
-            let top = step * (index as f32 + 0.5);
+        for index in 0..count {
+            let top = steps.top(index);
             let at = treads + uphill * (going * index as f32) + up * top;
             fittings.add_coated(
                 if plate { PLATE_TREAD } else { TREAD },

@@ -1,8 +1,10 @@
 //! Her floors as columns of `GRID` metres her water runs over: beds, sills, holes (ADR 0159).
 
 use crate::hull_shape::HullShape;
+use crate::stair_steps::StairSteps;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
@@ -17,6 +19,10 @@ const WALL_LEAST: f64 = 0.6;
 const UNDER: f64 = 0.3;
 /// A floor this far over another is its ceiling, not a step.
 const HEADROOM: f64 = 1.2;
+/// Metres a stair's strings stand over its steps.
+const STRING_HIGH: f32 = 0.22;
+/// A stair's end this far over the floor there is its back, not its foot.
+const STEP_OFF: f32 = 0.5;
 /// Metres a sheet runs into the wall it meets.
 pub const TUCK: f32 = 0.02;
 /// Heights her shell's breadth is kept at, from a deck's floor to its ceiling.
@@ -48,9 +54,12 @@ pub struct Deck {
     pub columns: Vec<Column>,
     /// Columns whose floor is a stair's, in order, and the ship y of the floor under it.
     pub under_stairs: Vec<(usize, f32)>,
+    pub stairs: Vec<StairSteps>,
     /// Ship y water must stand over to pass to the next column in x, in z; infinity: never.
     pub east: Vec<f32>,
     pub south: Vec<f32>,
+    /// Faces only a stair's strings part, in order: column * 2 (+ 1 in z), and by how much.
+    pub strung: Vec<(usize, f32)>,
     /// Port then starboard half-breadths at each lattice line in x, `RIBS` up.
     pub(crate) ribs: Vec<[f32; 2]>,
 }
@@ -73,6 +82,13 @@ impl Deck {
         let j = (z / GRID).floor() as i32 - self.low[1];
         (i >= 0 && j >= 0 && (i as usize) < self.along && (j as usize) < self.wide)
             .then(|| self.at(i as usize, j as usize))
+    }
+
+    pub fn stair(&self, column: usize) -> bool {
+        let found = self
+            .under_stairs
+            .binary_search_by_key(&column, |under| under.0);
+        found.is_ok()
     }
 
     /// `z` held inside her shell at lattice line `line` and ship height `y`.
@@ -183,8 +199,10 @@ fn deck_of(
         top,
         columns: Vec::with_capacity(along * wide),
         under_stairs: Vec::new(),
+        stairs: Vec::new(),
         east: vec![f32::NEG_INFINITY; along * wide],
         south: vec![f32::NEG_INFINITY; along * wide],
+        strung: Vec::new(),
         ribs: Vec::with_capacity((along + 1) * RIBS),
     };
     for line in 0..=along {
@@ -289,22 +307,30 @@ fn deck_of(
     stretch_to_box(&mut deck, low, high);
 
     // Stairs that stand on this deck are its floor, up to the next.
+    let mut stairs = Vec::new();
     for ramp in &layout.ramps {
         let base = ramp.base();
         if base < band.0 - 0.4 || base > band.1 + 0.4 {
             continue;
         }
+        let stepped = StairSteps::of(ramp);
+        let mut steps = Vec::new();
         each_column(&mut deck, &ramp.area, |deck, at, x, z| {
             let height = ramp.height_at(x, z).min(top - 0.02) as f32;
             let column = &mut deck.columns[at];
             if !column.bed.is_nan() && height > column.bed {
-                if !column.hole {
+                if !column.hole && stepped.is_some() {
                     deck.under_stairs.push((at, column.bed));
                 }
                 column.bed = height;
                 column.hole = false;
+                steps.push(at);
             }
         });
+        if let Some(stepped) = stepped.filter(|_| !steps.is_empty()) {
+            deck.stairs.push(stepped);
+            stairs.push((ramp, steps));
+        }
     }
     deck.under_stairs.sort_by_key(|under| under.0);
     deck.under_stairs.dedup_by_key(|under| under.0);
@@ -312,7 +338,58 @@ fn deck_of(
     for blocker in &layout.blockers {
         wall(&mut deck, blocker);
     }
+    for (ramp, steps) in &stairs {
+        string(&mut deck, ramp, steps);
+    }
+    deck.strung.sort_by_key(|face| face.0);
     deck
+}
+
+/// A stair's strings, and the back of its top step, hold what runs down it: it leaves at its foot.
+fn string(deck: &mut Deck, ramp: &ShipRamp, steps: &[usize]) {
+    let nx = deck.along;
+    let last = deck.columns.len() - nx;
+    let (along, across) = if ramp.axis == RampAxis::X {
+        (1, nx)
+    } else {
+        (nx, 1)
+    };
+    let on = |at: usize| steps.binary_search(&at).is_ok();
+    for &at in steps {
+        let bed = deck.columns[at].bed;
+        let held = bed + STRING_HIGH;
+        let beside = |by: usize, ahead: bool| match (by == 1, ahead) {
+            (true, true) => (at % nx + 1 < nx).then(|| at + 1),
+            (true, false) => (at % nx > 0).then(|| at - 1),
+            (false, true) => (at < last).then(|| at + nx),
+            (false, false) => (at >= nx).then(|| at - nx),
+        };
+        for (by, ahead) in [
+            (along, true),
+            (along, false),
+            (across, true),
+            (across, false),
+        ] {
+            let Some(next) = beside(by, ahead).filter(|&next| !on(next)) else {
+                continue;
+            };
+            let falls = bed - deck.columns[next].bed;
+            if by == along && falls < STEP_OFF {
+                continue;
+            }
+            let sills = if by == 1 {
+                &mut deck.east
+            } else {
+                &mut deck.south
+            };
+            let sill = &mut sills[at.min(next)];
+            if held > *sill {
+                let face = at.min(next) * 2 + usize::from(by != 1);
+                deck.strung.push((face, held - *sill));
+                *sill = held;
+            }
+        }
+    }
 }
 
 /// A cell's box seldom ends on the lattice: its last columns reach it.

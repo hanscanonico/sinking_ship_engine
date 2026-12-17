@@ -10,6 +10,7 @@ use drawing::inner_pours::{self, InnerPours, Placed, Shape};
 use drawing::inner_water::{self, Fronts, InnerWater};
 use drawing::pocket_plan::PocketPlan;
 use drawing::pour_plan::PourPlan;
+use drawing::pour_spray::{self, Foot, PourSpray};
 use drawing::water_flow::WaterFlow;
 use glam::{Mat4, Vec2, Vec3};
 use shoal_render::{
@@ -58,6 +59,8 @@ pub struct WaterMeshes {
     pub flood: [MeshData; FLOODS],
     pub wet: WetDecks,
     pub soundings: Soundings,
+    /// Where its pours land, in its ship space.
+    pub feet: Vec<Foot>,
 }
 
 pub const FLOODS: usize = 2;
@@ -81,6 +84,8 @@ struct Job {
     poured: f32,
     /// A replay sought back.
     clear_pours: bool,
+    /// Every field planned first.
+    whole: bool,
 }
 
 struct Built {
@@ -126,10 +131,15 @@ impl Builder {
                     while let Ok(newer) = inbox.try_recv() {
                         job = newer;
                     }
-                    for (index, field) in fields.try_iter() {
+                    let mut take = |(index, field): (usize, FloodField)| {
                         if let Some(Some(piece)) = pieces.get_mut(index) {
                             piece.flood = Some(field);
                         }
+                    };
+                    if job.whole {
+                        fields.iter().for_each(&mut take);
+                    } else {
+                        fields.try_iter().for_each(&mut take);
                     }
                     if outbox.send(build(&mut pieces, job)).is_err() {
                         break;
@@ -203,23 +213,34 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         let (vertices, parts) = water.water.mesh().to_mesh();
         split(bytemuck::cast_slice(&vertices), &parts, &mut meshes.sheets);
         let mut poured = water.pours.pours().placed.clone();
+        let mut stepped = (Vec::new(), Vec::new());
         if let Some(flood) = &water.flood {
             let pocketed =
                 |cell: usize| piece.now.pockets.get(cell).is_some_and(|&held| held > 0.0);
             meshes.flood = [false, true].map(|pocket| {
                 let mut made = FloodMesh::default();
                 let takes = |cell| pocketed(cell) == pocket;
+                made.falls = std::mem::take(&mut stepped);
                 water.mesher.add(flood, piece.seen, takes, &mut made);
+                stepped = std::mem::take(&mut made.falls);
                 MeshData {
                     vertices: bytemuck::cast_slice(&made.vertices).to_vec(),
                     indices: made.indices,
                 }
             });
             meshes.wet = WetDecks::read(flood);
-            meshes.soundings = Soundings::read(flood);
+            meshes.soundings = Soundings::read(flood, glam_of(piece.seen));
+            inner_pours::off_the_stairs(&mut poured, |at| flood.on_stair(at));
             inner_pours::cut_to_drawn(&mut poured, |at| meshes.soundings.over(glam_of(at)));
         }
+        meshes.feet = pour_spray::feet(&poured);
         pour_meshes(&poured, &mut meshes.pours);
+        let falls = &mut meshes.pours[FALL];
+        let first = falls.vertices.len() as u32;
+        falls
+            .vertices
+            .extend_from_slice(bytemuck::cast_slice(&stepped.0));
+        falls.indices.extend(stepped.1.iter().map(|i| first + i));
         if built.pocket.is_none() {
             if let Some((at, reach)) = water.pours.light_pocket(piece.seen) {
                 built.pocket = Some((piece.index, at, reach));
@@ -243,7 +264,11 @@ pub struct SinkingWater {
     pub pocket: Option<(Vec3, f32)>,
     pocket_in: Option<(usize, sim::Vec3, f64)>,
     poured_at: Option<f64>,
+    spray: Option<PourSpray>,
+    sprayed_at: f64,
     flooding: bool,
+    /// Each frame waits for its own build.
+    pub framed: bool,
 }
 
 impl SinkingWater {
@@ -269,6 +294,7 @@ impl SinkingWater {
             builder: Some(builder),
             has,
             meshes,
+            spray: Some(PourSpray::new(0x5EA)),
             ..Default::default()
         }
     }
@@ -302,6 +328,7 @@ impl SinkingWater {
             seconds,
             poured: poured as f32,
             clear_pours,
+            whole: self.framed,
         };
         for &piece in standing {
             let index = piece.max(0) as usize;
@@ -352,7 +379,9 @@ impl SinkingWater {
                 }
                 let send = !*busy && !job.pieces.is_empty();
                 if send && jobs.send(job).is_ok() {
-                    *busy = true;
+                    let done = if self.framed { built.recv().ok() } else { None };
+                    *busy = done.is_none();
+                    came.extend(done);
                     true
                 } else {
                     false
@@ -373,10 +402,33 @@ impl SinkingWater {
             self.flooding = done.flooding;
             self.made += 1;
         }
+        self.throw_spray(seconds, eye);
         self.pocket = self.pocket_in.and_then(|(piece, at, reach)| {
             let matrix = matrices.get(piece)?;
             Some((matrix.transform_point3(glam_of(at)), reach as f32))
         });
+    }
+
+    fn throw_spray(&mut self, seconds: f64, eye: Vec3) {
+        let Some(spray) = &mut self.spray else { return };
+        let step = seconds - self.sprayed_at;
+        self.sprayed_at = seconds;
+        if !(0.0..=1.0).contains(&step) {
+            spray.clear();
+            return;
+        }
+        let feet: Vec<Foot> = self
+            .drawn
+            .iter()
+            .flat_map(|&(index, matrix)| self.meshes[index].feet.iter().map(move |f| f.to(matrix)))
+            .collect();
+        spray.step(&feet, eye, step.min(MOST_POURED) as f32);
+    }
+
+    pub fn sprites(&self, out: &mut Vec<drawing::sprites::Sprite>) {
+        if let Some(spray) = &self.spray {
+            spray.sprites(out);
+        }
     }
 
     /// Metres of water drawn over a point of a piece's ship space; `None` off the field.

@@ -4,6 +4,7 @@
 //! ```
 
 use drawing::inner_pours;
+use drawing::pour_spray::{Foot, PourSpray};
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use last_one_dry::sinking::water_look::*;
 use shoal_render::*;
@@ -163,9 +164,22 @@ fn main() {
             Camera::look_at(Vec3::new(-0.9, 1.9, 1.5), BLOCKED.with_y(1.2)),
         ),
     ];
+    let mut cards = last_one_dry::spray::Spray::new(&mut r).expect("the spray's pictures");
     for (name, cam) in shots {
+        let mut spray = PourSpray::new(3);
+        let mut throw = |seconds: f32| {
+            for _ in 0..(seconds * 60.0) as usize {
+                spray.step(&feet(), cam.position, 1.0 / 60.0);
+            }
+            let mut grains = Vec::new();
+            spray.sprites(&mut grains);
+            // This room stands in the open, as its water is lit.
+            grains.iter_mut().for_each(|grain| grain.inside = false);
+            grains
+        };
         for (frame, at) in [("a", 10.0), ("b", 10.0 + GAP)] {
             r.clock = at;
+            cards.show(&mut r, &throw(if frame == "a" { 2.0 } else { GAP }));
             let (w, h, px, _) = r.capture(&items, &cam, &day);
             let path = format!("{out}/{name}_{frame}.png");
             image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8)
@@ -342,6 +356,37 @@ fn sheet(old: bool) -> MeshData {
         }
     }
     mesh
+}
+
+/// As `pours` lays them.
+fn feet() -> [Foot; 3] {
+    let foot = |x: f32, z: f32, across: Vec3, along: Vec3, tall: f32, strength: f32| Foot {
+        at: Vec3::new(x, LEVEL + 0.015, z),
+        up: Vec3::Y,
+        across,
+        along,
+        tall,
+        strength,
+    };
+    [
+        foot(
+            HATCH.x,
+            HATCH.y,
+            Vec3::Z * 0.6,
+            Vec3::X * 0.4,
+            TALL - LEVEL,
+            1.0,
+        ),
+        foot(-LONG + 1.3, DOOR_Z, Vec3::Z * 0.5, Vec3::X * 0.5, 0.9, 0.7),
+        foot(
+            BLOCKED.x,
+            BLOCKED.z,
+            Vec3::X,
+            Vec3::Z * 0.3,
+            TALL - LEVEL,
+            0.8,
+        ),
+    ]
 }
 
 /// As `pour_meshes` lays them, both faces of a fall.

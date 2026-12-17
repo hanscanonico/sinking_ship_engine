@@ -94,7 +94,7 @@ pub use under::{Immersion, CLEAR_OF_FACE};
 pub use upload::{Added, BcFormat, MeshLevels};
 pub use upscale::LEAST_RENDER_SCALE;
 pub use wakes::{SeaStir, MAX_STIRS};
-pub use wet_map::{WetLayer, WetMap, WET_HIGH, WET_LAYERS, WET_WIDE};
+pub use wet_map::{WaterRing, WetLayer, WetMap, WATER_RINGS, WET_HIGH, WET_LAYERS, WET_WIDE};
 
 use std::time::Duration;
 
@@ -1042,6 +1042,11 @@ impl Renderer {
         if let Some(map) = map.filter(|_| fresh) {
             self.wet_map_gpu.write_texels(&self.ctx.queue, map);
         }
+    }
+
+    /// At most `WATER_RINGS`, the strongest first.
+    pub fn set_water_rings(&mut self, rings: &[WaterRing]) {
+        self.wet_map_gpu.write_rings(&self.ctx.queue, rings);
     }
 
     /// ADR 0045: what a face inside her takes in place of the sky's dimmed irradiance.

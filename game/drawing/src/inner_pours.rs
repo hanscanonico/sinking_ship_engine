@@ -194,6 +194,7 @@ pub fn falling_speed(fall: f64) -> f64 {
 
 /// Metres: a pour falling less is a line drawn over the waves before it.
 pub const SLIVER: f64 = 0.12;
+const STEEPEST: f64 = 0.4;
 
 /// m/s.
 pub(crate) const LANDS_LEAST: f64 = 0.5;
@@ -289,6 +290,21 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
 /// Metres off a pour the drawn water is read at: past the wall it is in.
 const BESIDE: f64 = 0.45;
 
+/// Down a stairwell her water runs on the steps (`FloodField`): no sheet hangs through them.
+pub fn off_the_stairs(placed: &mut Vec<Placed>, on_stair: impl Fn(Vec3) -> bool) {
+    let mut runs = Vec::new();
+    for fall in placed.iter().filter(|fall| fall.shape == Shape::Fall) {
+        let crosses = [-0.3, 0.0, 0.3].iter().any(|share| {
+            let at = fall.at + fall.right * (fall.size.x * share);
+            on_stair(at) || on_stair(at + fall.forward * BESIDE)
+        });
+        if fall.opening >= 0 && !fall.outdoor && crosses {
+            runs.push(fall.opening);
+        }
+    }
+    placed.retain(|sheet| !runs.contains(&sheet.opening));
+}
+
 /// Her cells' water may step at an opening where her decks' drawn water runs level (ADR 0172).
 pub fn cut_to_drawn(placed: &mut Vec<Placed>, over: impl Fn(Vec3) -> Option<f32>) {
     let mut drowned = Vec::new();
@@ -304,7 +320,13 @@ pub fn cut_to_drawn(placed: &mut Vec<Placed>, over: impl Fn(Vec3) -> Option<f32>
             };
             let from = one.max(other).min(0.0);
             let to = one.min(other).max(-tall);
-            if from - to < SLIVER {
+            // The drawn face slopes down a step between two waters by itself.
+            let least = if one.min(other).is_finite() {
+                STEEPEST
+            } else {
+                SLIVER
+            };
+            if from - to < least {
                 drowned.push(sheet.opening);
                 return false;
             }
@@ -471,6 +493,15 @@ mod tests {
             room: crate::pour_plan::ANYWHERE,
             outdoor: false,
         }
+    }
+
+    #[test]
+    fn no_sheet_hangs_through_a_stair() {
+        let mut placed = vec![fall(3), fall(4), fall(-1)];
+        placed[1].at.x = 9.0;
+        off_the_stairs(&mut placed, |at| at.x < 5.0);
+        let left: Vec<i32> = placed.iter().map(|sheet| sheet.opening).collect();
+        assert_eq!(left, [4, -1], "a burst is no fall of the stair's");
     }
 
     #[test]

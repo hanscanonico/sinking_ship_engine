@@ -1,6 +1,6 @@
 # 0121 — Recorded runs, frame by frame, and trailers cut from them
 
-Status: accepted (2026-12-12); revised by 0132, 0143
+Status: accepted (2026-12-12); revised by 0132, 0143, 0179
 
 ## Context
 

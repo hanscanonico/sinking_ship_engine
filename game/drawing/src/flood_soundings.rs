@@ -1,5 +1,6 @@
 //! How deep her water stands as drawn, for what meets it: feet, and the eye (ADR 0159).
 
+use crate::flood_calm::{self, Calm};
 use crate::flood_field::FloodField;
 use crate::flood_plan::GRID;
 use crate::flood_pool::SEEN;
@@ -27,11 +28,14 @@ pub struct Soundings {
 }
 
 impl Soundings {
-    pub fn read(field: &FloodField) -> Soundings {
+    /// Calmed round `eye` as the mesh is.
+    pub fn read(field: &FloodField, eye: Vec3) -> Soundings {
+        let up = Vec3::new(field.up.x as f32, field.up.y as f32, field.up.z as f32);
         let mut decks = Vec::new();
         for (_, deck, pool) in field.awake() {
             let (from, to) = pool.window;
             let along = to - from;
+            let calm = Calm::round(deck, pool, up, eye);
             let mut faces = Vec::with_capacity(along * deck.wide);
             for j in 0..deck.wide {
                 for i in from..to {
@@ -39,7 +43,7 @@ impl Soundings {
                     faces.push(if pool.bed[at].is_infinite() {
                         f32::NAN
                     } else if pool.h[at] >= SEEN {
-                        pool.face(at)
+                        flood_calm::face(calm.as_ref(), deck, pool, (i, j))
                     } else {
                         f32::NEG_INFINITY
                     });
@@ -54,7 +58,6 @@ impl Soundings {
                 faces,
             });
         }
-        let up = Vec3::new(field.up.x as f32, field.up.y as f32, field.up.z as f32);
         Soundings { up, decks }
     }
 
