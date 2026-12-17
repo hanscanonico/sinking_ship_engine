@@ -1,4 +1,4 @@
-"""Her engine, her pours, a tired body: the sounds made here, the same bytes on every run.
+"""Her engine, her pours, a tired body, the score's layers: the sounds made here, the same bytes on every run.
 
     python tools/make_sounds.py          # writes them into assets/audio (numpy)
 
@@ -17,7 +17,7 @@ PEAK = 10 ** (-1 / 20)
 AUDIO = Path(__file__).resolve().parent.parent / "assets" / "audio"
 
 
-def write(name, samples):
+def write(name, samples, rate=RATE):
     path = AUDIO / f"{name}.wav"
     path.parent.mkdir(parents=True, exist_ok=True)
     peak = np.abs(samples).max()
@@ -25,10 +25,10 @@ def write(name, samples):
     with wave.open(str(path), "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
-        out.setframerate(RATE)
+        out.setframerate(rate)
         out.writeframes(whole.tobytes())
     rms = 20 * np.log10(np.sqrt(np.mean((whole / 32767) ** 2)))
-    print(f"{path.relative_to(AUDIO.parent.parent)}: {len(whole) / RATE:.2f} s, {rms:.1f} dB RMS")
+    print(f"{path.relative_to(AUDIO.parent.parent)}: {len(whole) / rate:.2f} s, {rms:.1f} dB RMS")
 
 
 def read(name):
@@ -162,9 +162,132 @@ def breaths():
         breath(rng, f"body/out_{at}", 0.62 + 0.05 * at, outward, 0.7)
 
 
+# The match's tune, Iridescent Deep: 64 bars at 100 beats a minute in E flat minor.
+BEAT = 0.6
+BAR = 4 * BEAT
+
+
+def note(name, octave):
+    steps = {"Db": 1, "Eb": 3, "F": 5, "Gb": 6, "Ab": 8, "Bb": 10, "Cb": 11}
+    return 440 * 2 ** ((steps[name] + 12 * (octave + 1) - 69) / 12)
+
+
+def dread():
+    """The score's low layer: open fifths bowed under the tune, swelling over sixteen bars."""
+    rate = 22_050
+    rng = np.random.default_rng(1503)
+    length = 16 * BAR
+    count = round(length * rate)
+    t = np.arange(count) / rate
+    out = np.zeros(count)
+    voices = [("Eb", 1, 1.0, 2), ("Bb", 1, 0.6, 3), ("Eb", 2, 0.5, 4), ("Bb", 2, 0.22, 5)]
+    for name, octave, level, swells in voices:
+        for cents in (-6, 0, 7):
+            # Whole cycles round the loop, so it has no seam.
+            cycles = round(note(name, octave) * 2 ** (cents / 1200) * length)
+            phase = rng.uniform(0, 2 * np.pi)
+            swell = 0.6 + 0.4 * np.sin(2 * np.pi * swells * t / length + phase)
+            for k in range(1, int(900 / (cycles / length)) + 1):
+                shine = k ** -(1.9 - 0.5 * swell)
+                turn = 2 * np.pi * cycles * k * t / length + rng.uniform(0, 2 * np.pi)
+                out += level * swell * shine * np.sin(turn)
+    # Air over a string: noise held to notes of the key, each with a swell of its own.
+    hz = np.fft.rfftfreq(count, 1 / rate)
+    for name, octave, at in (("Eb", 4, 4), ("Bb", 4, 9), ("F", 4, 13)):
+        middle = note(name, octave)
+        spectrum = np.fft.rfft(rng.standard_normal(count))
+        air = np.fft.irfft(spectrum * np.exp(-(((hz - middle) / (0.006 * middle)) ** 2)), count)
+        away = np.abs((t / BAR - at + 8) % 16 - 8)
+        out += 0.5 * air / np.sqrt(np.mean(air**2)) * np.exp(-((away / 1.6) ** 2))
+    write("music/dread", np.tanh(out / np.sqrt(np.mean(out**2)) * 0.3), rate)
+
+
+def drum(rng, hz, length, skin):
+    t = seconds(length)
+    turns = np.cumsum(hz * (1 + 0.7 * np.exp(-t * 45))) / RATE
+    body = np.sin(2 * np.pi * turns) + 0.35 * np.sin(2 * np.pi * 1.5 * turns) * np.exp(-t * 14)
+    slap = round_noise(rng, len(t), 250, 2_400, -3) * np.exp(-t * 60)
+    return (body * np.exp(-t * 3.2 / length) + skin * slap) * (1 - np.exp(-t * 700))
+
+
+def pulse():
+    """The score's drums: a low heart of two strokes a bar, answered, with a dry tick over it."""
+    rng = np.random.default_rng(1628)
+    out = np.zeros(round(8 * BAR * RATE))
+    bars = {
+        "plain": [(0, 1.0), (3, 0.4), (8, 0.8), (11, 0.35)],
+        "answer": [(0, 1.0), (3, 0.4), (8, 0.8), (10, 0.4), (13, 0.45), (14, 0.55)],
+        "turn": [
+            (0, 1.0),
+            (4, 0.6),
+            (8, 0.8),
+            (10, 0.5),
+            (12, 0.6),
+            (13, 0.5),
+            (14, 0.7),
+            (15, 0.8),
+        ],
+    }
+    order = ["plain", "answer", "plain", "answer", "plain", "answer", "plain", "turn"]
+    for bar, kind in enumerate(order):
+        for step, hard in bars[kind]:
+            when = bar * BAR + step * BEAT / 4 + rng.normal(0, 0.003)
+            high = 1.0 if step % 8 == 0 else 4 / 3
+            strike(
+                out, when, hard * drum(rng, note("Bb", 1) * high, 0.75 / high, 0.18 + 0.12 * hard)
+            )
+        for step in range(8):
+            t = seconds(0.05)
+            tick = round_noise(rng, len(t), 2_800, 9_000) * np.exp(-t * 110)
+            strike(out, bar * BAR + step * BEAT / 2, (0.075 if step % 2 else 0.045) * tick)
+    write("music/pulse", np.tanh(out * 0.8))
+
+
+def bowed(rng, hz, length, hard):
+    """A short stroke of low strings, three players not quite together."""
+    t = seconds(length)
+    out = np.zeros(len(t))
+    for _ in range(3):
+        late = np.maximum(t - rng.uniform(0, 0.012), 0)
+        own = hz * 2 ** (rng.normal(0, 5) / 1200)
+        phase = rng.uniform(0, 2 * np.pi)
+        for k in range(1, int(4_500 / own) + 1):
+            dies = 7 + 0.9 * k
+            level = k**-1.1 * (1 - np.exp(-late * 130)) * np.exp(-late * dies)
+            out += level * np.sin(2 * np.pi * own * k * late + k * phase)
+    rosin = round_noise(rng, len(t), 900, 5_000, -3) * np.exp(-t * 45)
+    return hard * (out / 3 + 0.10 * rosin) * np.clip((length - t) / 0.02, 0, 1)
+
+
+def drive():
+    """The score's last layer: low strings in eighths on the key's root, and great drums."""
+    rng = np.random.default_rng(1915)
+    out = np.zeros(round(8 * BAR * RATE))
+    home = [("Eb", 3), ("Eb", 3), ("Bb", 2), ("Eb", 3), ("F", 3), ("Eb", 3), ("Db", 3), ("Eb", 3)]
+    lift = [("Eb", 3), ("Eb", 3), ("Bb", 2), ("Eb", 3), ("Gb", 3), ("F", 3), ("Eb", 3), ("Db", 3)]
+    for bar in range(8):
+        for step, (name, octave) in enumerate(lift if bar % 4 == 3 else home):
+            when = bar * BAR + step * BEAT / 2 + rng.normal(0, 0.003)
+            hard = 1.0 if step in (0, 3, 6) else 0.62
+            strike(out, when, bowed(rng, note(name, octave), 0.42, hard))
+            if step in (0, 3, 6):
+                strike(out, when, bowed(rng, note(name, octave - 1), 0.5, 0.8))
+        for step, hard in ((0, 1.0), (6, 0.6), (12, 0.75)):
+            when = bar * BAR + step * BEAT / 4
+            strike(out, when, 0.9 * hard * drum(rng, note("Eb", 1), 0.9, 0.5))
+        if bar % 4 == 3:
+            for step in range(8, 16):
+                hard = 0.25 + 0.05 * (step - 8)
+                strike(out, bar * BAR + step * BEAT / 4, hard * drum(rng, note("Eb", 2), 0.3, 0.6))
+    write("music/drive", np.tanh(out * 0.55))
+
+
 if __name__ == "__main__":
     engine()
     pour()
     thump()
     heart()
     breaths()
+    dread()
+    pulse()
+    drive()
