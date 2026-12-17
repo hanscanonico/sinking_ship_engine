@@ -147,7 +147,7 @@ fn main() {
         for f in watcher.watch(sim) {
             let line = match &f.what {
                 What::OutsideHull { metres, run, place } => {
-                    (*run == 1).then(|| format!("grounded {metres:.2} m outside her decks {place}"))
+                    (*run == 1).then(|| format!("grounded {metres:.2} m outside her hull {place}"))
                 }
                 What::OffFloor { why, place } => Some(format!("off its floor: {why}; {place}")),
                 What::EyeInSolid { entered, .. } => {

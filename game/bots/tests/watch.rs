@@ -141,7 +141,7 @@ fn a_seat_outside_her_decks_tells_every_tick_its_run_counted() {
     assert_eq!(runs(again.clone()), five(1), "a new run");
     let f = &of(&again, Kind::OutsideHull, seat)[0];
     assert_eq!(f.severity(), Severity::Hard);
-    assert!(f.detail().starts_with("5.00 m outside her decks, pos=("));
+    assert!(f.detail().starts_with("5.00 m outside her hull, pos=("));
 }
 
 #[test]
