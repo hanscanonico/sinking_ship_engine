@@ -1,6 +1,6 @@
 # 0171 — Her water's drawn faults, as a stranger's eye found them
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17); revised by 0172
 
 ## Context
 

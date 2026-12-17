@@ -286,6 +286,62 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
     });
 }
 
+/// Metres off a pour the drawn water is read at: past the wall it is in.
+const BESIDE: f64 = 0.45;
+
+/// Her cells' water may step at an opening where her decks' drawn water runs level (ADR 0172).
+pub fn cut_to_drawn(placed: &mut Vec<Placed>, over: impl Fn(Vec3) -> Option<f32>) {
+    let mut drowned = Vec::new();
+    placed.retain_mut(|sheet| match sheet.shape {
+        _ if sheet.opening < 0 || sheet.outdoor => true,
+        Shape::Patch => !drowned.contains(&sheet.opening),
+        Shape::Fall => {
+            let tall = sheet.size.y;
+            let top = sheet.at + sheet.up * (tall * 0.5);
+            let sides = [1.0, -1.0].map(|sign| beside(sheet, top, sign, &over));
+            let [Some(one), Some(other)] = sides else {
+                return true;
+            };
+            let from = one.max(other).min(0.0);
+            let to = one.min(other).max(-tall);
+            if from - to < SLIVER {
+                drowned.push(sheet.opening);
+                return false;
+            }
+            sheet.at = top + sheet.up * ((from + to) * 0.5);
+            sheet.size.y = from - to;
+            sheet.extent[1] = sheet.size.y as f32;
+            sheet.thrown = sheet.thrown * (sheet.size.y / tall).sqrt();
+            true
+        }
+    });
+}
+
+/// How high the drawn water stands over a pour's `top` on one side, -∞ dry, `None` undrawn.
+fn beside(sheet: &Placed, top: Vec3, sign: f64, over: impl Fn(Vec3) -> Option<f32>) -> Option<f64> {
+    // Some openings part two rooms' worth of cabins: read a metre apart, most fall in walls.
+    let count = (sheet.size.x.ceil() as usize).clamp(3, 40);
+    let off = sheet.forward * (sign * BESIDE);
+    let reads = (0..count).filter_map(|k| {
+        let share = (k as f64 + 0.5) / count as f64 - 0.5;
+        over(top + sheet.right * (share * sheet.size.x) + off).map(f64::from)
+    });
+    let (mut sum, mut wet, mut dry) = (0.0, 0, 0);
+    for read in reads {
+        if read.is_finite() {
+            sum += read;
+            wet += 1;
+        } else {
+            dry += 1;
+        }
+    }
+    match (wet, dry) {
+        (0, 0) => None,
+        (0, _) => Some(f64::NEG_INFINITY),
+        _ => Some(sum / f64::from(wet)),
+    }
+}
+
 fn flat(
     at: Vec3,
     up: Vec3,
@@ -392,4 +448,68 @@ pub fn froth() -> (Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<u32>) {
     }
 
     (corners, uv, triangles)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fall(opening: i32) -> Placed {
+        Placed {
+            shape: Shape::Fall,
+            opening,
+            at: Vec3::new(0.0, 1.5, 0.0),
+            right: Vec3::new(1.0, 0.0, 0.0),
+            up: Vec3::new(0.0, 1.0, 0.0),
+            forward: Vec3::new(0.0, 0.0, 1.0),
+            size: Vec3::new(1.0, 1.0, 1.0),
+            kind: 0.0,
+            extent: [1.0, 1.0],
+            strength: 1.0,
+            thrown: Vec3::ZERO,
+            burst: -1.0,
+            room: crate::pour_plan::ANYWHERE,
+            outdoor: false,
+        }
+    }
+
+    #[test]
+    fn a_pour_shows_only_where_the_drawn_water_steps() {
+        // Its top is at 2 m, its foot at 1 m.
+        let cut = |high: f64, low: f64| {
+            let patch = Placed {
+                shape: Shape::Patch,
+                ..fall(3)
+            };
+            let mut placed = vec![fall(3), patch];
+            cut_to_drawn(&mut placed, |at| {
+                Some((if at.z < 0.0 { high } else { low } - at.y) as f32)
+            });
+            placed
+        };
+        assert!(cut(1.95, 1.9).is_empty(), "level, and its froth gone too");
+        assert!(cut(1.5, 1.45).is_empty(), "level, well under its cells'");
+        let half = cut(1.9, 1.4);
+        assert_eq!(half.len(), 2);
+        assert!((half[0].size.y - 0.5).abs() < 1e-6);
+        assert!((half[0].at.y - 1.65).abs() < 1e-6);
+        let onto_dry = cut(2.0, f64::NEG_INFINITY);
+        assert!((onto_dry[0].size.y - 1.0).abs() < 1e-6);
+        let mut off = vec![fall(3)];
+        cut_to_drawn(&mut off, |_| None);
+        assert_eq!(off, vec![fall(3)]);
+    }
+
+    #[test]
+    fn a_boundary_across_her_is_read_where_water_is_drawn() {
+        let mut wide = vec![Placed {
+            size: Vec3::new(28.0, 1.0, 1.0),
+            ..fall(3)
+        }];
+        // A corridor 1.5 m wide near one end; cabins' walls for the rest.
+        cut_to_drawn(&mut wide, |at| {
+            ((at.x + 9.0).abs() < 0.75).then_some((1.5 - at.y) as f32)
+        });
+        assert!(wide.is_empty());
+    }
 }

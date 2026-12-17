@@ -427,6 +427,8 @@ fn pours(old: bool) -> (MeshData, MeshData) {
             Vec3::new(1.6, 1.0, 1.4),
             0.7,
         ),
+        // As the game lays it under every pour.
+        (BLOCKED.with_y(LEVEL + 0.015), Vec3::new(1.0, 1.0, 2.6), 0.8),
     ];
     for (at, size, strength) in landings {
         let (right, forward) = (Vec3::X, Vec3::Z);

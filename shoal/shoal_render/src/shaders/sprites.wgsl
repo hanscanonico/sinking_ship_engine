@@ -165,7 +165,9 @@ fn water_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
     lit += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, -n, -n, v, vec3<f32>(0.0), vec3<f32>(white), 0.9, layers);
     lit = apply_fog_lit(lit, i.world, sky);
     let shown = min(lit * pre_exposure(), vec3<f32>(60000.0));
-    return vec4<f32>(shown * a, a * clamp(WET_CLEAR + rim + white, 0.0, 1.0));
+    // On the lens itself a drop would be a disc as wide as a hand.
+    let near = smoothstep(0.5, 1.7, i.view_z);
+    return vec4<f32>(shown * a, a * clamp(WET_CLEAR + rim + white, 0.0, 1.0)) * near;
 }
 
 fn sprite_color(i: VsOut) -> vec4<f32> {
