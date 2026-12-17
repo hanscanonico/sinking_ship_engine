@@ -163,6 +163,11 @@ impl MainMenu {
         menu
     }
 
+    /// The data's own names, in `ships`' order.
+    pub fn ship_names(&self) -> &[String] {
+        &self.ships
+    }
+
     pub fn ships(&self, lang: &Language) -> Pick {
         Pick::of(
             &self.ships,
