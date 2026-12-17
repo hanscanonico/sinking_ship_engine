@@ -13,6 +13,22 @@ use crate::widgets::{Input, WidgetMemory};
 pub const ATLAS_SIZE: u32 = 1024;
 pub const ATLAS_MAX_SIZE: u32 = 4096;
 
+/// A nine-sliced picture: `border` of its pixels in from each side, `scale` logical ones to each.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Slice {
+    pub image: ImageId,
+    pub size: [u32; 2],
+    pub border: f32,
+    pub scale: f32,
+}
+
+/// A box's face and its moulding, both grey, tinted by the fill and the border.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Skin {
+    pub body: Slice,
+    pub rim: Slice,
+}
+
 pub struct UiContext {
     pub fonts: Fonts,
     pub(crate) glyphs: GlyphCache,
@@ -325,6 +341,28 @@ impl<'a> Ui<'a> {
             tint,
             Some((image, [0.0, 0.0, 1.0, 1.0])),
         );
+    }
+
+    pub fn slice(&mut self, rect: Rect, slice: &Slice, tint: Color) {
+        let border = [slice.border; 4];
+        self.nine_slice(rect, slice.image, slice.size, border, slice.scale, tint);
+    }
+
+    /// `panel`, or with a skin its two pictures tinted by the same colours.
+    pub fn skinned(
+        &mut self,
+        rect: Rect,
+        fill: Color,
+        border: Color,
+        (border_width, radius): (f32, f32),
+        skin: Option<&Skin>,
+    ) {
+        if let Some(skin) = skin {
+            self.slice(rect, &skin.body, fill);
+            self.slice(rect, &skin.rim, border);
+        } else {
+            self.panel(rect, fill, border, border_width, radius);
+        }
     }
 
     /// `border` left, top, right, bottom in image pixels; `border_scale` logical per image pixel.

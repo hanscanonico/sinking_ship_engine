@@ -75,6 +75,7 @@ fn button_style(f: &DemoFonts, size: f32) -> ButtonStyle {
         border_focus: Color::rgb(222, 196, 130),
         border_width: 1.0,
         radius: 3.0,
+        skin: None,
     }
 }
 
