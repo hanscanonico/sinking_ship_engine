@@ -88,6 +88,19 @@ struct Reading {
     pouring: Vec<bool>,
 }
 
+/// Water running through an opening of hers, in the space of `piece`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RunningWater {
+    pub opening: usize,
+    pub at: Vec3,
+    pub piece: i32,
+    /// M³/s, whichever way.
+    pub flow: f64,
+}
+
+/// Where no flow is told of an opening that pours: a door's worth an ankle deep.
+const FLOW_UNTOLD: f64 = 0.3;
+
 pub struct CuePlanner {
     platform_count: i32,
     schedule: Arc<SinkSchedule>,
@@ -1138,6 +1151,38 @@ impl CuePlanner {
 
             places
         })
+    }
+
+    /// Every opening that pours at a pose.
+    pub fn running(&mut self, pose: &Arc<ShipPose>) -> Vec<RunningWater> {
+        if !self.keeps_cells(pose) {
+            return Vec::new();
+        }
+        let reading = self.reading_of(pose);
+        let told: HashMap<&str, f64> = pose
+            .passages
+            .iter()
+            .zip(&pose.flows)
+            .map(|(name, flow)| (name.as_str(), flow.abs()))
+            .collect();
+        self.openings
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| reading.pouring[*index])
+            .map(|(index, opening)| RunningWater {
+                opening: index,
+                at: opening.centre,
+                piece: if whole(pose) {
+                    0
+                } else {
+                    fx_pieces::along(&pose.standing, &self.schedule, opening.centre.x)
+                },
+                flow: told
+                    .get(opening.name.as_str())
+                    .copied()
+                    .unwrap_or(FLOW_UNTOLD),
+            })
+            .collect()
     }
 
     /// The gash, a floor's gaps and a small leak only seep: unheard.

@@ -163,6 +163,9 @@ its levels and rooms printed each 5 s:
 cargo run --profile play -p last_one_dry --example listen -- listen-out/a.wav --ship=titanic --seed=5 seat=2 from=0 to=120
 ```
 
+Her engine, pours, thump and breaths are files made by `python tools/make_sounds.py` (numpy; ADR
+0178): change them there. Levels are in `assets/audio/soundkit.json`, read at run time.
+
 The soak (CPU, no window): bots-only matches played to their end, every tick checked
 (positions finite, seats on their floors, knockouts consistent, matches ending, no panic;
 stuck bots and eyes in her solids reported softly). Run it after changing the sim or the bots; a finding's repro line

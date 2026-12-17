@@ -7,6 +7,7 @@ use shoal_audio::{mixer, Bus, Clip, Controller, Mixer, MixerConfig};
 use sound::acoustics::Arrival;
 use sound::ambience::{Beds, Surroundings};
 use sound::bonus::{BonusAboard, BonusSeeker, BonusSounds};
+use sound::kept::Kept;
 use sound::mix::*;
 use sound::music::{Music, Tune};
 use sound::player::CuePlayer;
@@ -139,7 +140,11 @@ fn every_sound_the_kit_names_is_a_file_of_the_game() {
         }
     }
     assert_eq!(on_disk, kit.files.len());
-    assert_eq!(kit.files.len(), 68, "SoundKit.asset names 68 sounds");
+    assert_eq!(
+        kit.files.len(),
+        78,
+        "SoundKit.asset's 68 and tools/make_sounds.py's 10"
+    );
 }
 
 #[test]
@@ -350,6 +355,7 @@ fn a_match_is_heard_through_the_mixer() {
             surroundings: Surroundings::default(),
             aboard: &[],
             sought: None,
+            kept: Kept::default(),
         },
     );
     assert!(bed_mix.sea > 0.0 && bed_mix.wind > 0.0);
@@ -389,6 +395,7 @@ fn a_match_is_heard_through_the_mixer() {
             surroundings: Surroundings::default(),
             aboard: &aboard,
             sought: Some((Vec3::new(2.0, 0.0, 0.0), 2.0)),
+            kept: Kept::default(),
         },
     );
     let before = ctl.playing_count();
@@ -401,6 +408,7 @@ fn a_match_is_heard_through_the_mixer() {
             surroundings: Surroundings::default(),
             aboard: &aboard[..1],
             sought: Some((Vec3::new(2.0, 0.0, 0.0), 2.0)),
+            kept: Kept::default(),
         },
     );
     pull(&mut mix, 4096);
@@ -420,6 +428,7 @@ fn a_match_is_heard_through_the_mixer() {
                 },
                 aboard: &[],
                 sought: None,
+                kept: Kept::default(),
             },
         );
     }
@@ -497,4 +506,35 @@ fn hums_follow_their_bonus() {
     assert_eq!(ctl.playing_count(), 2, "the same voices kept");
     bonuses.keep_humming(&mut ctl, &mut clips, &kit, &[]);
     assert_eq!(bonuses.humming(), 0);
+}
+
+#[test]
+fn a_full_shove_has_weight_and_draws_one_cry_at_a_time() {
+    let kit = kit();
+    let (mut ctl, _mix, mut clips) = rig(&kit);
+    let ears = Ears {
+        listener_seat: Some(0),
+        local_seat: Some(0),
+    };
+    let mut sound = MatchSound::start(&mut ctl, &mut clips, &kit, false, ears, 5);
+    let mut voices = |heavy| {
+        let before = ctl.playing_count();
+        let blow = Cue {
+            heavy,
+            ..cue(CueKind::Impact, Some(2))
+        };
+        sound.play_cue(&mut ctl, &mut clips, &kit, &blow);
+        ctl.playing_count() - before
+    };
+    let full = voices(true);
+    assert!(
+        (2..=3).contains(&full),
+        "the blow, its weight, a cry: {full}"
+    );
+    let mut cries = full - 2;
+    for _ in 0..12 {
+        cries += voices(true) - 2;
+    }
+    assert_eq!(cries, 1, "one cry, however many blows");
+    assert_eq!(voices(false), 1, "a light shove has no weight under it");
 }

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use drawing::figure_look::{self, FigureLook};
 use shoal_audio::{Bus, Spatial, VoiceParams};
 
 use crate::events::Cue;
@@ -16,6 +17,19 @@ pub struct VoiceRequest {
     pub params: VoiceParams,
     /// Before it became a gain.
     pub level_db: f32,
+}
+
+/// The pitch a seat's voice is at over the recordings', a man's: by its build, and its own.
+pub fn voice_of(seat: usize) -> f32 {
+    let figure = FigureLook::new(i32::try_from(seat).unwrap_or(0)).figure;
+    let build = match figure {
+        figure_look::STOUT => 0.88,
+        figure_look::SLIGHT => 1.08,
+        _ if figure_look::woman_of(figure) => 1.3,
+        _ => 0.97,
+    };
+    // Four in a row of one build still tell apart.
+    build * [1.0, 0.94, 1.05, 0.98][seat / 3 % 4]
 }
 
 /// Remembers each kind's (and ground's) last file, so none plays twice running.
@@ -47,6 +61,28 @@ impl CuePlayer {
         Some(files[pick].clone())
     }
 
+    /// The low knock under a full shove.
+    pub fn weight(&mut self, kit: &SoundKit, cue: &Cue) -> Option<VoiceRequest> {
+        let spec = &kit.kept.weight;
+        let name = spec.files.first()?.clone();
+        let mut level = spec.db + linear_to_db(cue.gain);
+        let mut params = VoiceParams::on(Bus::Sfx)
+            .priority(spec.priority)
+            .send(spec.send)
+            .pitch(spec.pitch * (1.0 + self.rng.range(-kit.mix.pitch_give, kit.mix.pitch_give)));
+        if cue.positional {
+            params = params.at(Spatial::new(cue.at, spec.near, spec.far));
+        } else {
+            level += kit.mix.in_head_db;
+        }
+        params.gain = db_to_gain(level);
+        Some(VoiceRequest {
+            name,
+            params,
+            level_db: level,
+        })
+    }
+
     /// Every cue goes on the Sfx bus, the stings too.
     pub fn voice(&mut self, kit: &SoundKit, cue: &Cue) -> Option<VoiceRequest> {
         let name = self.pick(kit, cue.kind, cue.on)?;
@@ -58,6 +94,9 @@ impl CuePlayer {
                 .range(-kit.mix.level_give_db, kit.mix.level_give_db);
         let mut pitch =
             spec.pitch * (1.0 + self.rng.range(-kit.mix.pitch_give, kit.mix.pitch_give));
+        if let (CueKind::Grunt, Some(seat)) = (cue.kind, cue.seat) {
+            pitch *= voice_of(seat);
+        }
         if cue.heavy {
             level += kit.mix.heavy_db;
             pitch *= kit.mix.heavy_pitch;
