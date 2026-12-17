@@ -46,6 +46,8 @@ pub struct Deck {
     pub floor: f64,
     pub top: f64,
     pub columns: Vec<Column>,
+    /// Columns whose floor is a stair's, in order, and the ship y of the floor under it.
+    pub under_stairs: Vec<(usize, f32)>,
     /// Ship y water must stand over to pass to the next column in x, in z; infinity: never.
     pub east: Vec<f32>,
     pub south: Vec<f32>,
@@ -180,6 +182,7 @@ fn deck_of(
         floor,
         top,
         columns: Vec::with_capacity(along * wide),
+        under_stairs: Vec::new(),
         east: vec![f32::NEG_INFINITY; along * wide],
         south: vec![f32::NEG_INFINITY; along * wide],
         ribs: Vec::with_capacity((along + 1) * RIBS),
@@ -295,11 +298,16 @@ fn deck_of(
             let height = ramp.height_at(x, z).min(top - 0.02) as f32;
             let column = &mut deck.columns[at];
             if !column.bed.is_nan() && height > column.bed {
+                if !column.hole {
+                    deck.under_stairs.push((at, column.bed));
+                }
                 column.bed = height;
                 column.hole = false;
             }
         });
     }
+    deck.under_stairs.sort_by_key(|under| under.0);
+    deck.under_stairs.dedup_by_key(|under| under.0);
 
     for blocker in &layout.blockers {
         wall(&mut deck, blocker);

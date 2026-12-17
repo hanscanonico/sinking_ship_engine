@@ -18,6 +18,9 @@ use sim::ai::bot_profile::BotProfile;
 use sim::match_config::MatchConfig;
 use std::sync::Arc;
 
+/// Metres either side of the eye its water's lean is taken over.
+const LEANS_OVER: f32 = 0.1;
+
 pub struct Start {
     /// `--play`: straight into a match, past the menu.
     pub play_now: bool,
@@ -218,18 +221,26 @@ impl Play {
             .map_or(0, |seat| game.now.seats[seat].piece);
         let (at, turn) = crate::view::place(&game.then, &game.now, piece, self.view.alpha);
         let eye = self.camera.position;
-        let ship = crate::view::matrix(at, turn)
-            .inverse()
-            .transform_point3(eye);
+        let to_ship = crate::view::matrix(at, turn).inverse();
         let drawn = self.her.sinking.as_ref();
-        if let Some(over) = drawn.and_then(|view| view.water_over(piece, ship)) {
-            return Some(wet_eye::Over::Room(over));
+        let over_at = |aside: Vec3| {
+            drawn.and_then(|view| view.water_over(piece, to_ship.transform_point3(eye + aside)))
+        };
+        if let Some(over) = over_at(Vec3::ZERO) {
+            let lean = |way: Vec3| match (over_at(way * LEANS_OVER), over_at(-way * LEANS_OVER)) {
+                (Some(ahead), Some(behind)) if ahead.is_finite() && behind.is_finite() => {
+                    ((ahead - behind) / (2.0 * LEANS_OVER)).clamp(-1.0, 1.0)
+                }
+                _ => 0.0,
+            };
+            let lean = glam::Vec2::new(lean(Vec3::X), lean(Vec3::Z));
+            return Some(wet_eye::Over::Room(over, lean));
         }
         let pose = game.now.pose.of_piece(piece);
-        let held = drawing::axes::to_sim(ship);
+        let held = drawing::axes::to_sim(to_ship.transform_point3(eye));
         if pose.cell_at(held) != sim::sinking::cell_map::CellMap::NONE {
             let over = (pose.water_height(held) - held.y) as f32;
-            return Some(wet_eye::Over::Room(over));
+            return Some(wet_eye::Over::Room(over, glam::Vec2::ZERO));
         }
         let sea = r.ocean.as_ref()?;
         let face = sinking::swell_of(sea).height(glam::Vec2::new(eye.x, eye.z), r.time);

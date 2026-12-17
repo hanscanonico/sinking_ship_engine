@@ -12,7 +12,7 @@ struct SpriteU {
     colour: vec4<f32>,
     glow: vec4<f32>,
     tile: vec4<f32>,
-    kind: vec4<u32>,     // x shape (0 facing, 1 stretched, 2 lying), y layers
+    kind: vec4<u32>,     // x shape (0 facing, 1 stretched, 2 lying), y layers, z 1 water
 };
 @group(1) @binding(0) var<storage, read> sprites: array<SpriteU>;
 @group(1) @binding(1) var t_sprite: texture_2d<f32>;
@@ -130,11 +130,50 @@ fn fs_plain(i: VsOut) -> @location(0) vec4<f32> {
     return sprite_color(i);
 }
 
+// Thrown water: clear where thin, its rims and lights bright, white only where it is thick.
+const WET_ROUGH: f32 = 0.12;
+const WET_CLEAR: f32 = 0.16;
+const WET_WHITE: f32 = 0.6;
+
+fn water_color(i: VsOut, tex: vec4<f32>, a: f32) -> vec4<f32> {
+    let s = sprites[i.index];
+    let layers = s.kind.y;
+    let v = normalize(g.camera_pos.xyz - i.world);
+    var x = turned(vec2<f32>(1.0, 0.0), s.axis_rotation.w);
+    var y = turned(vec2<f32>(0.0, 1.0), s.axis_rotation.w);
+    let right = vec3<f32>(g.view[0][0], g.view[1][0], g.view[2][0]);
+    let up = vec3<f32>(g.view[0][1], g.view[1][1], g.view[2][1]);
+    var along = right * y.x + up * y.y;
+    var across = right * x.x + up * x.y;
+    if (s.kind.x == 1u) {
+        along = normalize(s.axis_rotation.xyz);
+        across = normalize(cross(along, v) + vec3<f32>(1e-6, 0.0, 0.0));
+    }
+    let d = tex.rg * 2.0 - 1.0;
+    let facing = sqrt(max(1.0 - dot(d, d), 0.0));
+    let n = normalize(across * d.x + along * d.y + v * (facing + 0.05));
+    let rim = 0.02 + 0.7 * pow(saturate(1.0 - facing), 2.5);
+    let white = WET_WHITE * tex.b * tex.b;
+
+    let sky = select(1.0, g.sky_params.w, under_deck(layers));
+    let round = mix(sh_irradiance(n) * sky, i.room.rgb, i.room.w) / PI;
+    let l = normalize(g.sun_dir.xyz);
+    let sun = g.sun_color.rgb * sun_shadow(i.world, v, i.view_z);
+    let glint = pow(max(dot(n, normalize(v + l)), 0.0), 60.0);
+    var lit = round * (rim * (0.8 + 0.8 * n.y) + white) + sun * (glint * 0.5 + white * (0.5 + 0.5 * dot(n, l)) / PI);
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(0.04), vec3<f32>(white), WET_ROUGH, layers);
+    lit += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, -n, -n, v, vec3<f32>(0.0), vec3<f32>(white), 0.9, layers);
+    lit = apply_fog_lit(lit, i.world, sky);
+    let shown = min(lit * pre_exposure(), vec3<f32>(60000.0));
+    return vec4<f32>(shown * a, a * clamp(WET_CLEAR + rim + white, 0.0, 1.0));
+}
+
 fn sprite_color(i: VsOut) -> vec4<f32> {
     let s = sprites[i.index];
     let tex = textureSample(t_sprite, s_sprite, i.uv);
     let a = clamp(tex.a * s.colour.a, 0.0, 1.0);
     if (a < 1.0 / 512.0) { discard; }
+    if (s.kind.z == 1u) { return water_color(i, tex, a); }
     let albedo = tex.rgb * s.colour.rgb;
     let layers = s.kind.y;
     let n = normalize(i.normal);

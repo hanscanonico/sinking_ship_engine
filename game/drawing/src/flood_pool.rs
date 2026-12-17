@@ -22,6 +22,8 @@ const WHITENS: f32 = 1.1;
 const BREAKS_AT: f32 = 0.45;
 /// Per second, towards how white it is to be.
 const WHITENS_AT: f32 = 4.0;
+const WHITE_MOST: f32 = 0.85;
+const SPILLS_UNDER: f32 = 0.4;
 /// m/s the mark water leaves on a wall sinks at; seconds a floor takes to dry.
 const MARK_SINKS: f32 = 0.006;
 pub const DRIES: f32 = 150.0;
@@ -356,8 +358,10 @@ impl Pool {
                 let steep = ((lean - BREAKS_AT) * 2.0).clamp(0.0, 1.0);
                 // A film is too thin to hold froth.
                 let body = (h / 0.03).min(1.0);
-                // Broken water whitens up to how hard it breaks, not for how long.
-                let white = (breaks * 0.55 + piles * 0.45 + steep * 0.8).min(1.0) * body;
+                // White as it breaks hard, not long; heaped up deep it rolls on and does not spill.
+                let spills = (SPILLS_UNDER / h).min(1.0);
+                let white =
+                    (breaks * 0.55 + (piles * 0.45 + steep * 0.8) * spills).min(WHITE_MOST) * body;
                 let left = foam * foam_left;
                 self.next_u[c] = left + (white - left).max(0.0) * (dt * WHITENS_AT).min(1.0);
                 let chop = (fast - 0.25).clamp(0.0, 2.0) * 0.5 + piles * 0.4;
@@ -446,6 +450,7 @@ mod tests {
             wide,
             floor: 0.0,
             top: 3.0,
+            under_stairs: Vec::new(),
             columns: vec![
                 Column {
                     bed: 0.0,

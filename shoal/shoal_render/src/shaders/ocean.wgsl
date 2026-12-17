@@ -85,6 +85,8 @@ const MIRROR_STEPS: u32 = 48u;
 const MIRROR_THROWN: f32 = 0.35;
 // Her side where the screen does not show it: dark paint.
 const HULL_PAINT: f32 = 0.06;
+// Radians the sky is blurred by in the sea, at least: facet by facet its clouds break into flecks.
+const SKY_BLURRED: f32 = 0.3;
 // The most her lights are drawn over their mean along her, where they crowd.
 const PORTS_MOST: f32 = 5.0;
 // A thin broken line where the face meets what stands in it, metres.
@@ -373,7 +375,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     r.y = sqrt(r.y * r.y + 0.25 * alpha2);
     let nv_seen = min(sqrt(nv * nv + 0.25 * alpha2), 1.0);
     let fresnel = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(saturate(1.0 - nv_seen), 5.0);
-    var reflection = sky_with_clouds_rough(normalize(r), alpha);
+    var reflection = sky_with_clouds_rough(normalize(r), max(alpha, SKY_BLURRED));
     var ports = 1.0;
     if (drawn) {
         var ray = reflect(-v, thrown(n, lost, i.clip.xy));

@@ -10,28 +10,61 @@ pub const PICTURE_SIZE: usize = 768;
 
 const DROPS: i64 = 26;
 
-/// Straight alpha, sRGB: bright where it is bent at its rims, seen through in its middle.
+/// Linear: its normal across and up, how thick it is, and its cover.
 pub fn picture() -> Vec<[u8; 4]> {
     let across = FRAMES as usize;
     let tile = PICTURE_SIZE / across;
     let last = (across * across - 1) as f32;
     let drops: Vec<Drop> = (0..DROPS).map(Drop::of).collect();
-    let mut pixels = Vec::with_capacity(PICTURE_SIZE * PICTURE_SIZE);
+    let deep = |x: usize, y: usize| {
+        let age = (y / tile * across + x / tile) as f32 / last;
+        let within = Vec2::new((x % tile) as f32 + 0.5, (y % tile) as f32 + 0.5);
+        let p = within / tile as f32 * 2.0 - 1.0;
+        let edge = ((1.0 - p.length()) / 0.08).clamp(0.0, 1.0);
+        let thick = drops
+            .iter()
+            .fold(torn(p, age), |most, drop| most.max(drop.at(p, age)));
+        thick * edge
+    };
+    let thick: Vec<f32> = (0..PICTURE_SIZE * PICTURE_SIZE)
+        .map(|at| deep(at % PICTURE_SIZE, at / PICTURE_SIZE))
+        .collect();
+    let at = |x: usize, y: usize| {
+        thick[y.min(PICTURE_SIZE - 1) * PICTURE_SIZE + x.min(PICTURE_SIZE - 1)]
+    };
+    let mut pixels = Vec::with_capacity(thick.len());
     for y in 0..PICTURE_SIZE {
         for x in 0..PICTURE_SIZE {
-            let age = (y / tile * across + x / tile) as f32 / last;
-            let within = Vec2::new((x % tile) as f32 + 0.5, (y % tile) as f32 + 0.5);
-            let p = within / tile as f32 * 2.0 - 1.0;
-            let mut water = torn(p, age);
-            for drop in &drops {
-                water = water.max(drop.at(p, age));
-            }
-            let edge = ((1.0 - p.length()) / 0.08).clamp(0.0, 1.0);
-            let shade = (255.0 * lerp(0.72, 1.0, water)).round() as u8;
-            pixels.push([shade, shade, shade, (255.0 * water * edge).round() as u8]);
+            let here = at(x, y);
+            let rise = Vec2::new(
+                at(x + 1, y) - at(x.saturating_sub(1), y),
+                at(x, y + 1) - at(x, y.saturating_sub(1)),
+            );
+            let lean = Vec2::new(-rise.x, rise.y) * 3.0;
+            let lean = lean / (1.0 + lean.length());
+            pixels.push(wet(lean, here, smoothstep(0.0, 0.2, here)));
         }
     }
     pixels
+}
+
+/// One drop, as `picture`.
+pub const DROP_SIZE: usize = 64;
+pub fn drop() -> Vec<[u8; 4]> {
+    let half = DROP_SIZE as f32 * 0.5;
+    let pixel = |at: usize| {
+        let (x, y) = ((at % DROP_SIZE) as f32, (at / DROP_SIZE) as f32);
+        let p = Vec2::new(x + 0.5 - half, half - y - 0.5) / (half - 2.0);
+        let far = p.length();
+        let thick = (1.0 - far * far).max(0.0).sqrt();
+        wet(p, 0.25 * thick, ((1.0 - far) * half * 0.5).clamp(0.0, 1.0))
+    };
+    (0..DROP_SIZE * DROP_SIZE).map(pixel).collect()
+}
+
+fn wet(lean: Vec2, thick: f32, cover: f32) -> [u8; 4] {
+    [lean.x * 0.5 + 0.5, lean.y * 0.5 + 0.5, thick, cover]
+        .map(|of| (255.0 * of.clamp(0.0, 1.0)).round() as u8)
 }
 
 /// Holes open in the sheet as it ages, till its strands alone hold.
@@ -46,9 +79,7 @@ fn torn(p: Vec2, age: f32) -> f32 {
     let off = (p * Vec2::new(narrow, 1.0)).length() + 0.75 * billowed(p * 2.6, 69);
     let held = 0.78 * ridge + 0.22 * fine - lerp(0.22, 0.98, age.powf(0.75));
     let thick = held.min((0.82 - off) * 0.9);
-    let film = smoothstep(0.0, 0.05, thick);
-    let rim = 1.0 - smoothstep(0.03, 0.26, thick);
-    film * lerp(0.16, 0.85, rim)
+    smoothstep(0.0, 0.34, thick)
 }
 
 struct Drop {
@@ -65,7 +96,7 @@ impl Drop {
         Drop {
             way: Vec2::new(round.cos(), round.sin()),
             from: lerp(0.15, 0.72, share(72).sqrt()),
-            size: lerp(0.018, 0.06, share(73) * share(73)),
+            size: lerp(0.01, 0.028, share(73) * share(73)),
             born: 0.7 * share(74),
         }
     }
@@ -75,7 +106,8 @@ impl Drop {
             return 0.0;
         }
         let off = p.distance(self.way * self.from * lerp(0.8, 1.2, age)) / self.size;
-        (1.0 - smoothstep(0.75, 1.0, off)) * lerp(0.6, 1.0, smoothstep(0.2, 0.8, off))
+        // Thin beside the sheet: a bead is clear.
+        0.3 * (1.0 - off * off).max(0.0).sqrt()
     }
 }
 

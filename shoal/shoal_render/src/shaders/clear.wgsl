@@ -150,9 +150,14 @@ fn clear_fresnel(f0: f32, nv: f32, rough: f32) -> f32 {
 }
 
 const WATER_MIRROR_STEPS: u32 = 48u;
+const MIRROR_BEHIND: f32 = 0.85;
+// Least slopes a look is spread by (rad), taps up and down, most of the screen's height.
+const MIRROR_WIDE: f32 = 0.014;
+const MIRROR_TAPS: i32 = 5;
+const MIRROR_MOST: f32 = 0.03;
 
 // Water's screen-space reflection (ADR 0036): rgb as lit, not pre-exposed; a how far to believe it.
-fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
+fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>, lost: f32, frag: vec2<f32>) -> vec4<f32> {
     if (ss.clear.x <= 0.0 || capturing()) {
         return vec4<f32>(0.0);
     }
@@ -166,11 +171,26 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
         return vec4<f32>(0.0);
     }
     let met = ss_hit(hit.xyz, s0.xy, ss.ssr.x + ss.ssr.y * ss_view_depth(hit.z));
-    if (met.w <= 0.0) {
+    // Gone behind something, it is given that thing's colour: none at all cuts a hole its shape.
+    let border = smoothstep(vec2<f32>(0.0), vec2<f32>(0.08), hit.xy) * smoothstep(vec2<f32>(0.0), vec2<f32>(0.08), 1.0 - hit.xy);
+    let sure = max(met.w, MIRROR_BEHIND * border.x * border.y * step(1e-6, hit.z));
+    if (sure <= 0.0) {
         return vec4<f32>(0.0);
     }
-    let c = textureSampleLevel(scene_color, scene_sampler, hit.xy, 0.0).rgb / pre_exposure();
-    return vec4<f32>(c, met.w * ss.clear.x);
+    // As wide as the slopes smear it, up and down most, or it tears where rays side by side part.
+    let gone = distance(world, ss_world(hit.xy, hit.z));
+    let focal = length(vec3<f32>(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y));
+    let lean = sqrt(MIRROR_WIDE * MIRROR_WIDE + lost);
+    let wide = min(lean * gone / max(ss_view_depth(hit.z), 0.2) * focal, MIRROR_MOST);
+    let off = shadow_turn(frag) / 6.2831853 - 0.5;
+    var sum = vec4<f32>(0.0);
+    for (var k = 0; k < MIRROR_TAPS; k = k + 1) {
+        let s = (f32(k) + 0.5 + off) / f32(MIRROR_TAPS) * 2.0 - 1.0;
+        let at = hit.xy + vec2<f32>(0.25 * s * g.screen.y / g.screen.x, s) * wide;
+        let c = textureSampleLevel(scene_color, scene_sampler, at, 0.0).rgb;
+        sum += vec4<f32>(c, 1.0) * (exp(-2.0 * s * s) / (1.0 + max(c.r, max(c.g, c.b))));
+    }
+    return vec4<f32>(sum.rgb / (sum.a * pre_exposure()), sure * ss.clear.x);
 }
 
 // Flowing water (ADR 0055): two flow-map copies, each restarted every FLOW_PERIOD s.
@@ -189,14 +209,21 @@ const STRANDS_FINE: vec2<f32> = vec2<f32>(0.23, 0.9);
 // It tears from its lip (m/s) to where it is most in rags, and the share then torn away.
 const FALL_WHOLE: f32 = 0.8;
 const FALL_RAGS: f32 = 5.5;
-const FALL_TORN: f32 = 0.42;
-const FALL_RELIEF: f32 = 0.006;
+const FALL_TORN: f32 = 0.2;
+const FALL_RELIEF: f32 = 0.014;
 // How softly a strand ends, the spray between strands, and the most white a strand is.
 const FALL_SOFT: f32 = 0.3;
-const FALL_VEIL: f32 = 0.22;
-const FALL_WHITE: f32 = 0.8;
+const FALL_VEIL: f32 = 0.75;
+const FALL_BODY: f32 = 0.6;
+const FALL_WHITENS: f32 = 3.2;
+const FALL_WHITE: f32 = 0.92;
 // Metres from what it strikes it goes to spray in.
 const FALL_FOOT: f32 = 0.3;
+// Light up through a pocket's water: its net's depth and width (m), what is between and on it.
+const RISEN_DEEP: f32 = 0.5;
+const RISEN_NET: f32 = 0.42;
+const RISEN_LEAST: f32 = 0.6;
+const RISEN_MORE: f32 = 0.4;
 // What light loses on its way down to what is drowned, of what it loses on its way to the eye.
 const WATER_DOWN: f32 = 0.7;
 const FROTH_RAGGED: f32 = 0.16;
@@ -210,6 +237,7 @@ const FIELD_LONGER: f32 = 1.5;
 const FIELD_SOFTER: f32 = 0.6;
 // Its foam: patches, the picture's two tiles (m), how far it is drawn out (s), its relief (m).
 const FIELD_PATCH: f32 = 0.9;
+const FIELD_STREETS: f32 = 2.3;
 const FIELD_RAFTS: f32 = 2.6;
 const FIELD_FINE: f32 = 1.1;
 const FOAM_TEXELS: f32 = 512.0;
@@ -229,6 +257,8 @@ const MILK_DEEP: f32 = 0.04;
 const MILK_SOFT: f32 = 3.0;
 // Its leading edge: how deep it is whole (m), how ragged, and the scum left of still water's.
 const FIELD_EDGE: f32 = 0.012;
+const CLIMB: f32 = 0.018;
+const CLIMB_LIGHT: f32 = 0.55;
 // Metres its edge is torn back along a floor, and the steepest front so torn.
 const FIELD_FRINGE: f32 = 0.14;
 const FIELD_FRONT: f32 = 0.7;
@@ -253,9 +283,15 @@ struct Face {
     milk: f32,
 };
 
+// Foam drifts together: streets of it and open water between, the more broken the more there is.
+fn gathered(p: vec2<f32>, amount: f32) -> f32 {
+    let streets = smoothstep(0.3, 0.7, cloud_noise(p / FIELD_STREETS + vec2<f32>(3.1, 8.7)));
+    return amount * (0.5 + cloud_noise(p / FIELD_PATCH)) * mix(mix(0.35, 1.15, streets), 1.0, smoothstep(0.75, 1.0, amount));
+}
+
 // How high the foam's picture stands at `p`, over what `amount` leaves bare.
 fn field_foam(p: vec2<f32>, drawn: vec2<f32>, amount: f32, foot: f32) -> f32 {
-    let dense = amount * (0.5 + cloud_noise(p / FIELD_PATCH));
+    let dense = gathered(p, amount);
     let one = mat2x2<f32>(0.83, 0.56, -0.56, 0.83) * (p + drawn);
     let two = mat2x2<f32>(0.34, -0.94, 0.94, 0.34) * (p - drawn);
     let raft = textureSampleLevel(foam_picture, s_mat, one / FIELD_RAFTS, log2(max(foot * FOAM_TEXELS / FIELD_RAFTS, 1.0))).r;
@@ -285,7 +321,7 @@ fn fall_strands(across: f32, fell: f32, foot: f32) -> f32 {
 fn field_milk(p: vec2<f32>, amount: f32, foot: f32) -> f32 {
     let one = mat2x2<f32>(0.83, 0.56, -0.56, 0.83) * p;
     let raft = textureSampleLevel(foam_picture, s_mat, one / FIELD_RAFTS, max(log2(max(foot * FOAM_TEXELS / FIELD_RAFTS, 1.0)), MILK_SOFT)).r;
-    let dense = amount * (0.5 + cloud_noise(p / FIELD_PATCH));
+    let dense = gathered(p, amount);
     return MILK_MOST * smoothstep(0.8, 1.5, raft + 1.1 * dense);
 }
 
@@ -337,11 +373,13 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         let edge = min(i.uv.x, 1.0 - i.uv.x);
         let strand = smoothstep(hole - FALL_SOFT, hole + FALL_SOFT, here);
         f.keep = mix(strand, 1.0, FALL_VEIL) * smoothstep(0.0, 0.2, edge - 0.12 * (1.0 - here) * (0.3 + torn));
-        // Its foot breaks up in what it lands in.
-        f.keep *= 1.0 - smoothstep(0.8, 1.0, i.uv.y + 0.25 * (0.5 - here));
-        let amount = clamp(0.15 + 0.5 * speed / max(mat.see_flow.y, 0.1), 0.0, 1.0);
-        f.white = FALL_WHITE * smoothstep(1.0 - amount, 1.6 - amount, here);
-        f.tone = mix(0.7, 1.0, here);
+        // Its lip runs out of the water over it, and its foot breaks up in what it lands in.
+        f.keep *= smoothstep(0.0, 0.16, i.uv.y + 0.1 * (here - 0.5));
+        f.keep *= 1.0 - smoothstep(0.62, 1.0, i.uv.y + 0.55 * (0.5 - here));
+        let amount = clamp(0.3 + 0.6 * speed / max(mat.see_flow.y, 0.1), 0.0, 1.0);
+        // Glassy off its lip, and white once it has fallen some.
+        f.white = FALL_WHITE * smoothstep(FALL_WHOLE, FALL_WHITENS, speed + 0.8 * (here - 0.5)) * max(smoothstep(0.9 - amount, 1.5 - amount, here), FALL_BODY * amount * smoothstep(0.1, 0.45, here));
+        f.tone = mix(0.45, 1.0, smoothstep(0.2, 0.85, here));
         f.lost = 0.01 * torn;
         return f;
     }
@@ -415,10 +453,11 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
 
 // Froth alone over other water (`Flow::Froth`): its whitewater lit, blended over what is drawn.
 fn froth_out(i: VsOut, face: Face) -> vec4<f32> {
-    let cover = clamp(face.white * face.keep, 0.0, 1.0);
-    if (cover <= 0.002) { discard; }
     let geo = normalize(i.normal);
     let v = normalize(g.camera_pos.xyz - i.world);
+    // Flat on its water, edge-on it is but a line, drawn over the waves before it.
+    let cover = clamp(face.white * face.keep, 0.0, 1.0) * smoothstep(0.03, 0.12, abs(dot(v, geo)));
+    if (cover <= 0.002) { discard; }
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     let sun = clear_sun(i.world, geo, i.view_z);
@@ -442,6 +481,17 @@ fn murk_tap(uv: vec2<f32>, face_z: f32, mid: vec3<f32>) -> vec3<f32> {
         return mid;
     }
     return textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb;
+}
+
+// The sea's light up through a pocket's water: the net under.wgsl draws, bent as the face bends it.
+fn risen(world: vec3<f32>, refracted: vec3<f32>) -> f32 {
+    let t = g.clock.x;
+    let p = (world.xz + refracted.xz / max(-refracted.y, 0.3) * RISEN_DEEP) / RISEN_NET;
+    let warp = vec2<f32>(cloud_noise(p * 1.7 + t * 0.31), cloud_noise(p * 1.7 + vec2<f32>(5.2, 1.3) - t * 0.27));
+    let a = cloud_noise(p + warp * 0.9 + vec2<f32>(t * 0.43, -t * 0.21));
+    let b = cloud_noise(p * 1.31 - warp * 0.8 + vec2<f32>(17.0 - t * 0.33, 17.0 + t * 0.37));
+    let threads = (1.0 - abs(2.0 * a - 1.0)) * (1.0 - abs(2.0 * b - 1.0));
+    return RISEN_LEAST + RISEN_MORE * threads * threads * threads;
 }
 
 // `wx`, `wy`: how far the face's point moves in the world to the next pixel across and down.
@@ -489,7 +539,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
                 break;
             }
         }
-        share *= 0.5;
+        share *= 0.35 + 0.3 * shadow_turn(i.clip.xy + vec2<f32>(17.0, 5.0)) / 6.2831853;
     }
     var thick = select(WATER_DEEPEST, min(distance(i.world, behind.xyz), WATER_DEEPEST), behind.w > 0.5);
     if (sheet) {
@@ -535,6 +585,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let edge = 1.0 - smoothstep(0.0, band, max(under, 0.0));
     let broken = cloud_noise(i.world.xz * 14.0 + vec2<f32>(0.0, g.clock.x * 0.05));
     let field = mat.see_flow.x > 3.5;
+    // Where it meets a wall or a leg it climbs, and the bend catches the room's light.
+    let climbs = select(0.0, (1.0 - lies) * (1.0 - smoothstep(0.0, max(CLIMB, 1.5 * step_px), max(under, 0.0))), field && edged);
     let scum = SCUM_COVER * edge * (0.4 + 0.6 * broken) * (1.0 - face.white) * select(1.0, FIELD_SCUM, field);
     let cover = scum + face.white;
     var whole = max(band * EDGE_THIN, step_px * EDGE_PX);
@@ -560,12 +612,17 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);
     let falling = mix(sh_irradiance(geo) * sky, room.irr, room.w) / PI + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
-    let on_screen = water_screen_mirror(i.world, r);
+    // Thrown a little aside, another way each frame: what parts rays side by side then blurs.
+    let turn = shadow_turn(i.clip.xy);
+    let aside = vec3<f32>(cos(turn), 0.0, sin(turn)) * (MIRROR_WIDE * fract(turn * 7.31));
+    let on_screen = water_screen_mirror(i.world, reflect(-v, normalize(n + aside)), face.lost, i.clip.xy);
     var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a) * fv;
     lit += clear_glint(n, v, vec3<f32>(WATER_F0), rough) * sun * (1.0 - face.white);
-    lit += body * falling * (1.0 - fv);
+    lit += (body * (1.0 - fv) + CLIMB_LIGHT * climbs * (1.0 - face.white) * (0.6 + 0.8 * broken)) * falling;
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, vec3<f32>(WATER_F0), body, rough, i.layers);
-    lit += mat.emissive.rgb;
+    if (mat.emissive.g > 0.0) {
+        lit += mat.emissive.rgb * ((1.0 - fv) * risen(i.world, refract(-v, n, 1.0 / WATER_IOR)));
+    }
 
     // What comes through is lit, fogged and pre-exposed already; the fog in front covers the rest.
     let drowned = select(0.0, clamp(dot(i.world - behind.xyz, geo), 0.0, 4.0), behind.w > 0.5 && !sheet);

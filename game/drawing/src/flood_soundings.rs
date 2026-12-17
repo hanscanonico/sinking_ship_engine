@@ -75,32 +75,36 @@ impl Soundings {
 }
 
 impl Sounded {
-    /// Between the middles of the wet columns round it; dry where its own column is.
+    /// Between its column's corners, each the mean of the wet columns round it, as it is drawn.
     fn face(&self, at: Vec3) -> Option<f32> {
         let grid = GRID as f32;
-        let x = at.x / grid - self.low[0] as f32 - 0.5;
-        let z = at.z / grid - self.low[1] as f32 - 0.5;
+        let x = at.x / grid - self.low[0] as f32;
+        let z = at.z / grid - self.low[1] as f32;
         let read = |i: i32, j: i32| {
             let (i, j) = (usize::try_from(i).ok()?, usize::try_from(j).ok()?);
             (i < self.along && j < self.wide).then(|| self.faces[j * self.along + i])
         };
-        let own = read((x + 0.5).floor() as i32, (z + 0.5).floor() as i32)?;
+        let (i, j) = (x.floor() as i32, z.floor() as i32);
+        let own = read(i, j)?;
         if own == f32::NEG_INFINITY {
             return Some(own);
         }
         let (fx, fz) = (x - x.floor(), z - z.floor());
         let (mut sum, mut weight) = (0.0, 0.0);
         for (di, dj) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-            let face = read(x.floor() as i32 + di, z.floor() as i32 + dj);
-            let Some(face) = face.filter(|face| face.is_finite()) else {
-                continue;
-            };
-            let share =
-                (if di == 1 { fx } else { 1.0 - fx }) * (if dj == 1 { fz } else { 1.0 - fz });
-            sum += face * share;
-            weight += share;
+            let round = [(-1, -1), (0, -1), (-1, 0), (0, 0)];
+            let faces = round.map(|(a, b)| read(i + di + a, j + dj + b));
+            let wet = faces.into_iter().flatten().filter(|face| face.is_finite());
+            let (total, count) = wet.fold((0.0, 0.0), |(sum, n), face| (sum + face, n + 1.0));
+            if count > 0.0 {
+                let share =
+                    (if di == 1 { fx } else { 1.0 - fx }) * (if dj == 1 { fz } else { 1.0 - fz });
+                sum += total / count * share;
+                weight += share;
+            }
         }
-        (weight > 1e-3).then(|| sum / weight)
+        // In a wall, the water of the room it is nearer to.
+        (weight > if own.is_nan() { 0.5 } else { 1e-3 }).then(|| sum / weight)
     }
 }
 
@@ -128,9 +132,12 @@ mod tests {
         let water = sounded(vec![2.5, 2.7, dry]);
         let at = |column: f32| Vec3::new((4.0 + column) * 0.25, 2.1, 8.5 * 0.25);
         let near = |got: Option<f32>, want: f32| (got.unwrap() - want).abs() < 1e-4;
-        assert!(near(water.over(at(0.5)), 0.4));
+        assert!(
+            near(water.over(at(0.5)), 0.45),
+            "its corners are 2.5 and 2.6"
+        );
         assert!(near(water.over(at(1.0)), 0.5));
-        assert!(near(water.over(at(1.9)), 0.6), "its own side of the edge");
+        assert!(near(water.over(at(1.9)), 0.59), "its own side of the edge");
         assert_eq!(water.over(at(2.5)), Some(dry));
         assert_eq!(water.over(at(3.5)), None, "off the field");
         assert_eq!(water.over(at(0.5).with_y(9.0)), None, "on another deck");

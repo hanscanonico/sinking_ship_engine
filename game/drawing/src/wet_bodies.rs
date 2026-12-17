@@ -23,7 +23,7 @@ const CLOTS: usize = 2;
 /// sRGB, strength as alpha.
 const THROWN: Vec4 = Vec4::new(0.93, 0.96, 0.98, 0.85);
 /// Seconds of its flight a drop is drawn along.
-const STREAK: f32 = 0.016;
+const STREAK: f32 = 0.022;
 /// As `STREAK`, a sheet's: it is drawn out further than a drop.
 const CLOT_STREAK: f32 = 0.07;
 const PRINTS_MOST: usize = 260;
@@ -51,7 +51,7 @@ const JET_FAST: f32 = 3.5;
 /// Metres swum between two strokes, seconds between them treading water, and the deepest feet seen.
 const STROKE: f32 = 0.9;
 const TREADS: f32 = 0.75;
-const SWIMS_UNDER: f32 = 2.1;
+const SWIMS_UNDER: f32 = 1.65;
 /// The fall (m/s) whose splash covers the eye, and the water (m) a pour is felt over.
 const CROWN_WETS: f32 = 9.0;
 const POURED_UNDER: f32 = 1.0;
@@ -332,7 +332,7 @@ impl WetBodies {
                 + (flat * lerp(0.25, 0.6, self.next()))
                 + (aside * (0.5 * self.next()));
             let off = (aside * (self.next() - 0.5) + way * (self.next() - 0.5)) * 0.2;
-            let size = lerp(0.012, 0.04, self.next() * self.next()) * lerp(0.8, 1.25, hard);
+            let size = lerp(0.007, 0.026, self.next() * self.next()) * lerp(0.8, 1.25, hard);
             self.throw(walker.inside, at + off, velocity, size);
         }
         let clots = (13.0 * hard * full).round() as usize;
@@ -352,20 +352,13 @@ impl WetBodies {
         let aside = way.cross(walker.up).normalize_or_zero() * if left { -0.35 } else { 0.35 };
         let hard = (flat.length() / 2.0).clamp(0.3, 1.0);
         let at = walker.feet + (walker.up * walker.depth) + (way * 0.5) + aside;
-        for _ in 0..(22.0 * hard) as usize {
+        for _ in 0..(26.0 * hard) as usize {
             let out = sprites::spread(walker.up, 55.0, &mut self.random);
-            let velocity = (out * lerp(0.7, 2.2, self.next()) * hard.sqrt()) + (flat * 0.4);
-            let size = lerp(0.012, 0.035, self.next() * self.next());
-            self.throw(walker.inside, at, velocity, size);
-        }
-        // Before the eye's own face a clot would cover the view.
-        if !walker.own {
-            for _ in 0..(5.0 * hard) as usize {
-                let out = sprites::spread(walker.up, 50.0, &mut self.random);
-                let velocity = (out * lerp(0.6, 1.4, self.next())) + (flat * 0.5);
-                let size = lerp(0.2, 0.42, self.next());
-                self.clot(walker.inside, at, velocity, size);
-            }
+            let velocity = (out * lerp(0.5, 1.8, self.next()) * hard.sqrt()) + (flat * 0.4);
+            // Along the arm's sweep: from one point it hangs there as a tuft.
+            let swept = (way * (self.next() - 0.5) * 0.8) + (aside * (self.next() - 0.3));
+            let size = lerp(0.006, 0.02, self.next() * self.next());
+            self.throw(walker.inside, at + swept, velocity, size);
         }
     }
 
@@ -377,7 +370,7 @@ impl WetBodies {
                 let size = lerp(0.18, 0.36, self.next());
                 self.clot(walker.inside, jet.at, velocity * 0.8, size);
             } else {
-                let size = lerp(0.015, 0.05, self.next() * self.next());
+                let size = lerp(0.008, 0.03, self.next() * self.next());
                 self.throw(walker.inside, jet.at, velocity, size);
             }
         }
@@ -385,14 +378,14 @@ impl WetBodies {
 
     fn crown(&mut self, walker: &Walker, fell: f32) {
         let hard = (fell / 8.0).clamp(0.25, 1.0);
-        let grains = lerp(30.0, 90.0, hard) as usize;
+        let grains = lerp(45.0, 150.0, hard) as usize;
         let face = walker.feet + (walker.up * walker.depth);
         for _ in 0..grains {
             let round = self.next() * std::f32::consts::TAU;
             let out = Vec3::new(round.cos(), 0.0, round.sin());
             let velocity = (out * lerp(0.6, 2.2, self.next()) * (0.5 + hard))
                 + (walker.up * lerp(1.0, 4.2, self.next()) * hard.sqrt());
-            let size = lerp(0.02, 0.06, self.next() * self.next());
+            let size = lerp(0.008, 0.032, self.next() * self.next());
             self.throw(walker.inside, face + (out * 0.3), velocity, size);
         }
         // The crown's wall: one speed all round, so it stands up as a ring before it tears.

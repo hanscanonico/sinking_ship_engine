@@ -29,6 +29,8 @@ pub struct Sprite {
     pub tile: Vec4,
     /// `LAYER_*`: which local lights reach it, and whether the sky does.
     pub layers: u32,
+    /// Clear water: its picture, linear, holds a normal (r, g), a thickness (b) and its cover.
+    pub wet: bool,
 }
 
 impl Sprite {
@@ -50,7 +52,7 @@ pub(crate) struct SpriteU {
     colour: [f32; 4],
     glow: [f32; 4],
     tile: [f32; 4],
-    /// Shape (0 facing, 1 stretched, 2 lying), layers.
+    /// Shape (0 facing, 1 stretched, 2 lying), layers, whether water.
     kind: [u32; 4],
 }
 
@@ -67,7 +69,7 @@ impl SpriteU {
             colour: s.colour.into(),
             glow: s.glow.extend(0.0).into(),
             tile: s.tile.into(),
-            kind: [shape, s.layers, 0, 0],
+            kind: [shape, s.layers, u32::from(s.wet), 0],
         }
     }
 }
@@ -328,6 +330,7 @@ mod tests {
             texture: TextureHandle::placeholder(texture),
             tile: Sprite::WHOLE,
             layers: 1,
+            wet: false,
         }
     }
 

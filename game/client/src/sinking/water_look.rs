@@ -11,8 +11,10 @@ pub const INNER_WATER: Water = Water {
 };
 /// Unity's smoothness 0.96.
 pub const INNER_WATER_ROUGHNESS: f32 = 0.04;
-/// Nits of the sea's light (Unity's InnerWaterPocket).
-pub const POCKET_GLOW: f32 = 1.5;
+/// Nits of the sea's light.
+pub const POCKET_GLOW: f32 = 0.16;
+/// Its ripples' steepness, still water's being 0.06.
+pub const POCKET_LAP: f32 = 0.45;
 
 /// Metres.
 pub const POUR_THICK: f32 = 0.05;
@@ -29,10 +31,9 @@ pub const POUR_WATER: Water = Water {
 /// m/s out from the patch's middle: a pour's at its weakest and at its strongest.
 pub const FROTH_SPEED: [f32; 2] = [0.4, 1.6];
 
-pub fn sheet_look(emissive: Vec3) -> MaterialDesc {
+pub fn sheet_look() -> MaterialDesc {
     MaterialDesc {
         roughness: INNER_WATER_ROUGHNESS,
-        emissive,
         casts_shadow: false,
         surface: Surface::Water(INNER_WATER),
         ..Default::default()
@@ -40,13 +41,28 @@ pub fn sheet_look(emissive: Vec3) -> MaterialDesc {
 }
 
 /// The water running over her decks: its corners carry its foam and how broken it is.
-pub fn flood_look(emissive: Vec3) -> MaterialDesc {
+pub fn flood_look() -> MaterialDesc {
     MaterialDesc {
         surface: Surface::Water(Water {
             flow: Flow::Field,
             ..INNER_WATER
         }),
-        ..sheet_look(emissive)
+        ..sheet_look()
+    }
+}
+
+/// `look` in an air pocket: it laps, shut in with her, and the sea's light comes up through it.
+pub fn pocketed(look: MaterialDesc) -> MaterialDesc {
+    let Surface::Water(water) = look.surface else {
+        unreachable!("a pocket's is water");
+    };
+    MaterialDesc {
+        emissive: Vec3::from(drawing::inner_pours::POCKET_COLOUR) * POCKET_GLOW,
+        surface: Surface::Water(Water {
+            ripple: POCKET_LAP,
+            ..water
+        }),
+        ..look
     }
 }
 

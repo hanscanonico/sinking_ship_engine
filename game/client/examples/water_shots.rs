@@ -17,6 +17,8 @@ const TALL: f32 = 2.6;
 const DOOR_Z: f32 = 0.8;
 const DOOR: f32 = 1.0;
 const JET: f32 = 2.5;
+/// A second fall, across what stands in its way: a ledge, a post, a sloping pipe.
+const BLOCKED: Vec3 = Vec3::new(-1.2, (TALL + LEVEL) * 0.5, -1.4);
 /// POURED in m³ a second.
 const HATCH: Vec2 = Vec2::new(1.5, -0.8);
 const POURED: f64 = 1.5;
@@ -66,14 +68,14 @@ fn main() {
         (
             r.add_material(&MaterialDesc {
                 surface: Surface::Water(Water::MURKY),
-                ..sheet_look(Vec3::ZERO)
+                ..sheet_look()
             }),
             opaque(&mut r, [0.20, 0.31, 0.32], 0.3),
             opaque(&mut r, [0.69, 0.74, 0.74], 0.7),
         )
     } else {
         (
-            r.add_material(&sheet_look(Vec3::ZERO)),
+            r.add_material(&sheet_look()),
             r.add_material(&fall_look()),
             r.add_material(&froth_look(true)),
         )
@@ -112,6 +114,13 @@ fn main() {
         Vec3::new(LONG, 0.0, -WIDE),
         Vec3::new(LONG + 0.1, TALL, WIDE),
     );
+    let by = |x: f32, y: f32, z: f32| Vec3::new(BLOCKED.x + x, y, BLOCKED.z + z);
+    slab(&mut room, by(-1.1, 1.3, -0.5), by(-0.35, 1.4, 0.5));
+    slab(&mut room, by(-0.05, 0.0, -0.07), by(0.09, TALL, 0.07));
+    for k in 0..24 {
+        let (x, y) = (0.3 + 0.03 * k as f32, 1.0 + 0.02 * k as f32);
+        slab(&mut room, by(x, y, -0.05), by(x + 0.035, y + 0.1, 0.05));
+    }
     let room_mesh = r.add_mesh(&room);
 
     // The water, cut a quarter metre small, each corner carrying the flow there.
@@ -148,6 +157,10 @@ fn main() {
         (
             "jet",
             Camera::look_at(Vec3::new(-0.6, 1.6, 2.6), Vec3::new(-3.2, 0.5, 0.6)),
+        ),
+        (
+            "blocked",
+            Camera::look_at(Vec3::new(-0.9, 1.9, 1.5), BLOCKED.with_y(1.2)),
         ),
     ];
     for (name, cam) in shots {
@@ -352,6 +365,13 @@ fn pours(old: bool) -> (MeshData, MeshData) {
             -Vec3::X,
             Vec3::Z,
             Vec3::new(0.7, TALL - LEVEL, 1.0),
+            Vec3::ZERO,
+        ),
+        (
+            BLOCKED,
+            Vec3::X,
+            Vec3::Z,
+            Vec3::new(2.0, TALL - LEVEL, 1.0),
             Vec3::ZERO,
         ),
         // Thrown in through the door: falling 0.9 m, thrown 1.2 m out.

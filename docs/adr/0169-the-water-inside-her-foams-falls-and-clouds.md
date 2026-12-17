@@ -1,6 +1,6 @@
 # 0169 — The water inside her foams, falls and clouds as water does
 
-Status: accepted (2026-12-17); revised by 0170
+Status: accepted (2026-12-17); revised by 0170, 0171
 
 ## Context
 

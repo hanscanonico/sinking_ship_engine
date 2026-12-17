@@ -60,6 +60,8 @@ pub const WRECKAGE: i32 = 6;
 pub(crate) const FURNITURE: [&str; 2] = ["dining_table", "dining_chair"];
 /// Metres every corner must stand off the sea for a deck to be passed over.
 pub(crate) const CLEAR_OF_SEA: f64 = 0.01;
+/// Metres of water on a floor that leave a landing no dust to raise.
+const DUSTY_UNDER: f64 = 0.02;
 
 pub(crate) fn tick_of(snapshot: &Snapshot) -> i32 {
     sim::snapshot_field::field(snapshot, "tick").as_i32()
@@ -161,10 +163,15 @@ impl SeaPlanner {
             } else if told.kind == EventKind::Landed && told.seat >= 0 {
                 let seats = records(current, "seats");
                 if (told.seat as usize) < seats.len() {
-                    let at =
-                        sim::snapshot_field::field(&seats[told.seat as usize], "pos").as_vec3();
+                    let seat = &seats[told.seat as usize];
+                    let at = sim::snapshot_field::field(seat, "pos").as_vec3();
+                    let piece = sim::snapshot_field::field(seat, "piece").as_i32();
+                    if now.of_piece(piece).water_height(at) > at.y + DUSTY_UNDER {
+                        continue;
+                    }
                     let mut cue = FxCue::new(What::Dust { seat: told.seat }, told.tick, at);
                     cue.strength = told.stagger_ticks as f64;
+                    cue.inside = !self.outdoors(at + Vec3::new(0.0, 0.5, 0.0));
                     cues.push(cue);
                 }
             } else if told.kind == EventKind::RailingBroke
