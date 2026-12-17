@@ -17,7 +17,10 @@ without a word.
    as it burns; water reaching a grate is steam thrown off, once (`Quench`).
 4. **Her steam**: once her engine stops, her boilers blow off from the funnel heard loudest, within
    2.5 s and for 50 s, dying away. A funnel fallen is silent.
-5. The mixer takes **96 voices**, not 64: a crowded end on the steamer reached the 64.
+5. **A bonus hums only within earshot.** Each one aboard held a looped voice however far off, so
+   a freighter with dozens lying about filled every voice for a minute with silence. Her sinking
+   now holds 24 to 40 voices, not all of them.
+6. The mixer takes **96 voices**, not 64: her thickest seconds still pass 64.
 
 ## Consequences
 

@@ -39,7 +39,7 @@ use std::thread::JoinHandle;
 /// A minimised window drops the oldest rather than play a backlog.
 pub const MAX_PENDING: usize = 256;
 
-/// A crowded end on the steamer reached Unity's 64 with the loops of ADR 0178 and 0182.
+/// A freighter's thickest seconds pass Unity's 64 (ADR 0182).
 pub const VOICES: usize = 96;
 
 /// Seconds, so a dragged slider does not zip.
@@ -648,9 +648,13 @@ impl MatchAudio {
             aboard = latest
                 .hums
                 .iter()
-                .map(|(bonus, on)| BonusAboard {
-                    spot: bonus.spot,
-                    heard: arriving.hear(sound::CueKind::Hum, glam_of(bonus.at), *on),
+                .map(|(bonus, on)| {
+                    let heard = arriving.hear(sound::CueKind::Hum, glam_of(bonus.at), *on);
+                    BonusAboard {
+                        spot: bonus.spot,
+                        heard,
+                        away: eye.distance(heard.at),
+                    }
                 })
                 .collect();
             sought = latest.sought.map(|(bonus, on, distance)| {

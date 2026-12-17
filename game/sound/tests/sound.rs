@@ -380,10 +380,12 @@ fn a_match_is_heard_through_the_mixer() {
         BonusAboard {
             spot: 1,
             heard: Arrival::straight(Vec3::new(2.0, 0.0, 0.0)),
+            away: 1.0,
         },
         BonusAboard {
             spot: 4,
             heard: Arrival::straight(Vec3::new(9.0, 0.0, 0.0)),
+            away: 1.0,
         },
     ];
     sound.update(
@@ -494,16 +496,22 @@ fn hums_follow_their_bonus() {
         BonusAboard {
             spot: 0,
             heard: Arrival::straight(Vec3::ZERO),
+            away: 1.0,
         },
         BonusAboard {
             spot: 2,
             heard: Arrival::straight(Vec3::X),
+            away: 1.0,
         },
     ];
     bonuses.keep_humming(&mut ctl, &mut clips, &kit, &aboard);
     bonuses.keep_humming(&mut ctl, &mut clips, &kit, &aboard);
     assert_eq!(bonuses.humming(), 2);
     assert_eq!(ctl.playing_count(), 2, "the same voices kept");
+    let mut walked_off = aboard;
+    walked_off[1].away = 40.0;
+    bonuses.keep_humming(&mut ctl, &mut clips, &kit, &walked_off);
+    assert_eq!(bonuses.humming(), 1, "one out of earshot holds no voice");
     bonuses.keep_humming(&mut ctl, &mut clips, &kit, &[]);
     assert_eq!(bonuses.humming(), 0);
 }
