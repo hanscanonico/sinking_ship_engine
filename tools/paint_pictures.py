@@ -51,19 +51,23 @@ def still(index):
     return os.path.join(SITTINGS, "%d.png" % index)
 
 
-def sit(exe):
+def sit_one(exe, ship, hour, length, eye, path):
+    """A still of a ship at an hour, the eye in lengths of her, once the GPU is free."""
     os.makedirs(SITTINGS, exist_ok=True)
-    for index, (ship, hour, length, (x, y, z), _) in enumerate(SITTERS):
-        eye = " ".join("%.1f" % (length * part) for part in (x, y, z))
-        path = still(index).replace("\\", "/")
-        script = "hud off; camera %s 0 %.1f 0; wait 1.5; shot %s; quit" % (eye, length * 0.1, path)
-        command = [exe, "--ship", ship, "--time", hour, "--drive", script]
-        while (
-            subprocess.run(command, check=False, cwd=REPO, capture_output=True).returncode
-            == GPU_HELD
-        ):
-            time.sleep(5)
-        print("sat:", ship, hour)
+    at = " ".join("%.1f" % (length * part) for part in eye)
+    shot = path.replace("\\", "/")
+    script = "hud off; camera %s 0 %.1f 0; wait 1.5; shot %s; quit" % (at, length * 0.1, shot)
+    command = [exe, "--ship", ship, "--time", hour, "--drive", script]
+    while (
+        subprocess.run(command, check=False, cwd=REPO, capture_output=True).returncode == GPU_HELD
+    ):
+        time.sleep(5)
+    print("sat:", ship, hour)
+
+
+def sit(exe):
+    for index, (ship, hour, length, eye, _) in enumerate(SITTERS):
+        sit_one(exe, ship, hour, length, eye, still(index))
 
 
 def luminance(picture):

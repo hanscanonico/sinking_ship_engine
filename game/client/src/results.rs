@@ -5,7 +5,7 @@ use shell::match_results::{OutModel, ResultsModel, ResultsPress, Row, WinModel};
 use shell::Language;
 use shoal_ui::{Align, ButtonStyle, Color, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 
-use crate::ui_look::{UiLook, GOLD, LOCAL, MUTED, PAPER, PLATE, SAND};
+use crate::ui_look::{UiLook, GOLD, LOCAL, MUTED, PAPER, SAND};
 
 /// MatchResults.Update's `SetEnabled`.
 #[derive(Clone, Debug, Default)]
@@ -69,8 +69,6 @@ pub struct OutView {
 }
 
 const SCRIM: Color = Color::rgba(4, 8, 12, 140);
-const RIM: f32 = 2.0;
-const CORNER: f32 = 4.0;
 const BUTTON: f32 = 20.0;
 
 fn button_style(look: &UiLook, enabled: bool, first: bool) -> ButtonStyle {
@@ -234,7 +232,7 @@ pub fn draw_results(
         + 12.0
         + hint_h;
     let plate = Rect::centered(screen.center(), Vec2::new(inner_w + 72.0, inner_h + 56.0));
-    ui.panel(plate, PLATE, GOLD, RIM, CORNER);
+    look.plaque(ui, plate);
     let inner = plate.inset_xy(36.0, 28.0);
     let mut y = inner.y;
     ui.text_in(
@@ -402,7 +400,7 @@ fn plate(
     let hint_h = ui.measure(hint_text, &hint, Some(inner_w)).y;
     let inner_h = title_size.y + 8.0 + fate_h + 4.0 + 12.0 + hint_h + 16.0 + button_h;
     let plate = Rect::centered(screen.center(), Vec2::new(inner_w + 60.0, inner_h + 40.0));
-    ui.panel(plate, PLATE, GOLD, RIM, CORNER);
+    look.plaque(ui, plate);
     let inner = plate.inset_xy(30.0, 20.0);
     let mut y = inner.y;
     ui.text_in(

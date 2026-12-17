@@ -103,6 +103,8 @@ is the Unity repo's `Assets/UI/Fonts/OFL.txt` and must ship beside it.
 Made here (ADR 0174) and nothing else's: `ui/dial.png` and `ui/gauge.png` modelled and rendered in
 Blender by `tools/models/hud.py`; every other `ui/*.png` (hulls, icons, keycap, soft plates) drawn
 by `tools/hud_art.py`, which makes them all again. The project's own.
+The menus' plates, buttons, rule and the ships' cards (`plaque`, `enamel`, `rim`, `well`, `rule`,
+`card_*`) by `tools/menu_art.py` (ADR 0177), the cards over stills of the game's own ships.
 
 ## UI fonts
 
