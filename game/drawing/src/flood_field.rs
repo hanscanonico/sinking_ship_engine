@@ -41,6 +41,11 @@ const LANDS_MOST: f64 = 1.6;
 /// Flow times speed (m⁴/s²) from which it whitens it whole; per second, how soon.
 const LANDS_HARD: f64 = 2.0;
 const LANDS_AT: f32 = 8.0;
+/// The most foam water pouring in makes, and columns back it churns before it goes.
+const POURED_WHITE: f32 = 0.8;
+const DRAWN_FROM: usize = 5;
+/// Metres of water over a body that hide its stir.
+const SUNK: f32 = 0.5;
 /// Metres water wells up through a hole over its deck's own.
 const WELLS_MOST: f32 = 0.22;
 
@@ -401,6 +406,13 @@ impl FloodField {
             }
         }
 
+        for mouth in self.mouths.iter().filter(|mouth| mouth.deck == index) {
+            let flow = now.pose.flows.get(mouth.passage).copied().unwrap_or(0.0);
+            if flow > 1e-4 && now.level(mouth.other) < now.level(mouth.cell) {
+                draw_off(pool, deck, mouth, spent as f32);
+            }
+        }
+
         let seep = (spent / SEEP).min(1.0);
         let share = |part: f64, of: f64| {
             if part > 0.0 && of > 0.0 {
@@ -464,9 +476,14 @@ impl FloodField {
                 }
                 let speed = u.hypot(v);
                 let broken = near * (speed * 0.5 + plunge) * spent;
-                let white = (speed - 1.2 + plunge).max(0.0) * 0.8;
+                // As white as it is broken, not as long; a body well under breaks nothing.
+                let sunk = (h as f64 - foot - wader.height) as f32;
+                let white = near
+                    * (((speed - 1.2).max(0.0) + plunge) * 0.4).min(POURED_WHITE)
+                    * (1.0 - sunk / SUNK).clamp(0.0, 1.0);
                 pool.stir[at] = (pool.stir[at] + broken * 2.5).min(1.0);
-                pool.foam[at] = (pool.foam[at] + broken * white).min(1.0);
+                let soon = 1.0 - (-LANDS_AT * spent).exp();
+                pool.foam[at] += (white - pool.foam[at]).max(0.0) * soon;
             }
         }
     }
@@ -662,6 +679,29 @@ fn beat_white(pool: &mut Pool, deck: &Deck, landing: &Landing, spent: f32) {
     }
 }
 
+/// Water leaving churns before its opening, or foam ends at the bulkhead as if ruled.
+fn draw_off(pool: &mut Pool, deck: &Deck, mouth: &Mouth, spent: f32) {
+    let soon = 1.0 - (-LANDS_AT * spent).exp();
+    for &at in &mouth.columns {
+        let (i, j) = (at % deck.along, at / deck.along);
+        for back in 0..DRAWN_FROM {
+            let (x, z) = (
+                deck.x(i) + mouth.way[0] as f64 * GRID * back as f64,
+                deck.z(j) + mouth.way[1] as f64 * GRID * back as f64,
+            );
+            let Some(here) = deck.column_of(x, z) else {
+                break;
+            };
+            if !pool.within(deck, here) || !pool.free(here) || pool.h[here] < SEEN {
+                break;
+            }
+            let ragged = 0.5 + 0.5 * ((here * 7919 % 97) as f32 / 97.0);
+            let white = POURED_WHITE * ragged * (1.0 - back as f32 / DRAWN_FROM as f32);
+            pool.foam[here] += (white - pool.foam[here]).max(0.0) * soon;
+        }
+    }
+}
+
 /// `head`: metres of water over the opening's foot outside it.
 fn pour_in(pool: &mut Pool, open: &[usize], way: [f32; 2], each: f32, head: f32, spent: f32) {
     if each <= 0.0 {
@@ -678,7 +718,7 @@ fn pour_in(pool: &mut Pool, open: &[usize], way: [f32; 2], each: f32, head: f32,
         if way[1] != 0.0 {
             pool.v[at] += (way[1] * speed - pool.v[at]) * hold;
         }
-        pool.foam[at] = (pool.foam[at] + white * spent * 4.0).min(1.0);
+        pool.foam[at] = (pool.foam[at] + white * spent * 4.0).min(POURED_WHITE.max(pool.foam[at]));
         pool.stir[at] = (pool.stir[at] + white * spent * 6.0).min(1.0);
     }
 }
@@ -753,6 +793,7 @@ mod tests {
             floor: 0.0,
             top: 3.0,
             columns: vec![column; along * wide],
+            under_stairs: Vec::new(),
             east: vec![f32::NEG_INFINITY; along * wide],
             south: vec![f32::NEG_INFINITY; along * wide],
             ribs: Vec::new(),

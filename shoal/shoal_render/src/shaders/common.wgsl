@@ -191,6 +191,10 @@ fn cloud_scattered(tau_sun: f32, cos_t: f32) -> f32 {
     return scattered;
 }
 
+// A rough mirror's: how fast a cloud's mass grows over the noise's unit, and its least blur, rad.
+const CLOUD_EDGE: f32 = 3.5;
+const CLOUD_ROUGH: f32 = 0.02;
+
 // Radians a pixel spans through the game's 70 degree lens.
 fn cloud_pixel() -> f32 {
     return 1.4 * g.screen.w;
@@ -208,8 +212,12 @@ fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
     if (fade < 0.004) { return clear; }
     let hit = g.camera_pos.xz + dir.xz * dist;
     // A grazing look stretches the pixel along the layer.
-    let d = cloud_density(hit, 5u, dist * blur / sqrt(dir.y));
-    if (d <= 0.0) { return clear; }
+    let foot = dist * blur / sqrt(dir.y);
+    let mass = cloud_mass(hit, 5u, foot);
+    // In a rough mirror its edge is as wide as the look is, not as thin as the cloud's own.
+    let soft = select(0.0, min(CLOUD_EDGE * foot / CLOUD_SCALE, 1.2), blur > CLOUD_ROUGH);
+    if (mass <= -soft) { return clear; }
+    let d = max(smoothstep(0.0, 1.0, mass), 0.3 * min(soft, 1.0));
 
     let sun = normalize(g.sun_dir.xyz);
     let thick = g.clouds.y;
@@ -220,7 +228,8 @@ fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
     let tau_sun = thick * (0.4 * d + 0.35 * d1 + 0.25 * d2);
     // The eye looks into its base: a third of the column, more at a slant.
     let tau_view = thick * d * 0.3 * min(1.0 / dir.y, 3.0);
-    let alpha = (1.0 - exp(-tau_view)) * fade;
+    let edge = select(1.0, smoothstep(-soft, soft, mass), soft > 0.0);
+    let alpha = (1.0 - exp(-tau_view)) * edge * fade;
 
     let cos_t = dot(dir, sun);
     let scattered = cloud_scattered(tau_sun, cos_t);

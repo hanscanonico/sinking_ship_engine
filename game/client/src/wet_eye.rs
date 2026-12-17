@@ -1,5 +1,6 @@
 //! The eye in water, and the water left on it once it is out (ADR 0161).
 
+use glam::Vec2;
 use shoal_render::{Immersion, Water, CLEAR_OF_FACE};
 
 /// Seconds the lens takes to clear once out of the water, the sheet off it first.
@@ -7,8 +8,8 @@ const CLEARS: f32 = 6.0;
 const SHEET_RUNS: f32 = 0.45;
 /// How wet the lens is left by the sheet of water gone.
 const BEADED: f32 = 0.82;
-/// The murk as the eye is in it: thinner than the body of water looks from over it.
-const THIN: f32 = 0.8;
+/// The murk as the eye is in it, of the body of water's as looked into from over it.
+const THICK: f32 = 1.35;
 
 /// Metres the open sea's height may be off by: past it the waves drawn are not asked for.
 const SEA_SLACK: f32 = 0.5;
@@ -16,8 +17,8 @@ const SEA_SLACK: f32 = 0.5;
 /// Metres of water over the eye, below 0 over its face.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Over {
-    /// Hers, in a room.
-    Room(f32),
+    /// Hers, in a room, and how its face leans along the world's x and z.
+    Room(f32, Vec2),
     /// The open sea's, and its mean level.
     Sea(f32, f32),
     None,
@@ -26,7 +27,7 @@ pub enum Over {
 impl Over {
     pub fn metres(self) -> f32 {
         match self {
-            Over::Room(over) | Over::Sea(over, _) => over,
+            Over::Room(over, _) | Over::Sea(over, _) => over,
             Over::None => f32::NEG_INFINITY,
         }
     }
@@ -73,15 +74,15 @@ impl WetEye {
 
 /// `height` the eye's over the world's level.
 pub fn immersion(over: Over, height: f32) -> Option<Immersion> {
-    let (near, face, waves) = match over {
-        Over::Room(over) => (over > -CLEAR_OF_FACE, height + over, false),
-        Over::Sea(over, level) => (over > -CLEAR_OF_FACE - SEA_SLACK, level, true),
+    let (near, face, lean) = match over {
+        Over::Room(over, lean) => (over > -CLEAR_OF_FACE, height + over, Some(lean)),
+        Over::Sea(over, level) => (over > -CLEAR_OF_FACE - SEA_SLACK, level, None),
         Over::None => return None,
     };
     (near && face.is_finite()).then(|| Immersion {
         face,
-        waves,
-        absorb: Water::MURKY.absorb * THIN,
+        lean,
+        absorb: Water::MURKY.absorb * THICK,
         scatter: Water::MURKY.scatter,
     })
 }
@@ -117,17 +118,17 @@ mod tests {
 
     #[test]
     fn the_water_is_drawn_from_just_over_its_face() {
-        assert!(immersion(Over::Room(0.5), 3.0).is_some_and(|water| water.face == 3.5));
-        assert!(immersion(Over::Room(-0.1), 3.0).is_some());
-        assert!(immersion(Over::Room(-0.5), 3.0).is_none());
-        assert!(immersion(Over::Room(f32::NEG_INFINITY), 3.0).is_none());
+        assert!(immersion(Over::Room(0.5, Vec2::ZERO), 3.0).is_some_and(|water| water.face == 3.5));
+        assert!(immersion(Over::Room(-0.1, Vec2::ZERO), 3.0).is_some());
+        assert!(immersion(Over::Room(-0.5, Vec2::ZERO), 3.0).is_none());
+        assert!(immersion(Over::Room(f32::NEG_INFINITY, Vec2::ZERO), 3.0).is_none());
         assert!(immersion(Over::None, 3.0).is_none());
     }
 
     #[test]
     fn the_seas_own_waves_are_asked_for_near_it() {
         let water = immersion(Over::Sea(-0.4, 1.0), 2.0).expect("a wave may reach it");
-        assert!(water.waves && water.face == 1.0);
+        assert!(water.lean.is_none() && water.face == 1.0);
         assert!(immersion(Over::Sea(-2.0, 1.0), 4.0).is_none());
     }
 }

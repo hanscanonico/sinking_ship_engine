@@ -9,7 +9,7 @@ struct Under {
     absorb: vec4<f32>,
     // rgb what the water sends back of its light, w seconds.
     scatter: vec4<f32>,
-    // xyz 1 / each sea cascade's patch (m), w whether the sea's waves stand on the face.
+    // w 1: the sea's waves stand on the face, xyz 1 / each cascade's patch (m); w 0: xy its lean.
     waves: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> under: Under;
@@ -37,6 +37,8 @@ const NET_DEPTH: f32 = 3.0;
 // The meniscus on the glass of the eye, metres at the near plane.
 const MENISCUS: f32 = 0.0022;
 const LAP: f32 = 0.0035;
+const MOTES: u32 = 5u;
+const MOTE_LIGHT: f32 = 0.35;
 const HALF_TEXEL: f32 = 0.001953125;
 // Metres over which the slope of a wave across the eye is taken.
 const ACROSS: f32 = 0.2;
@@ -77,7 +79,7 @@ fn vs(@builtin(vertex_index) vi: u32) -> Out {
         sum += c / (1.0 + 0.5 * max(c.r, max(c.g, c.b)));
     }
     o.round = sum / 64.0;
-    o.face = vec3<f32>(under.absorb.w, 0.0, 0.0);
+    o.face = vec3<f32>(under.absorb.w, under.waves.xy * (1.0 - under.waves.w));
     if (under.waves.w > 0.5) {
         let at = under.eye.xz;
         let here = waves_at(at);
@@ -111,6 +113,24 @@ fn net(p: vec2<f32>, t: f32) -> f32 {
     let b = noise(p * 1.31 - warp * 0.8 + vec2<f32>(-t * 0.33, t * 0.37) + 17.0);
     let threads = (1.0 - abs(2.0 * a - 1.0)) * (1.0 - abs(2.0 * b - 1.0));
     return pow(threads, 3.0) * 2.4;
+}
+
+// What hangs in the water: specks at MOTES depths, one to a cell, each adrift in its own.
+fn motes(eye: vec3<f32>, dir: vec3<f32>, path: f32, t: f32) -> f32 {
+    var lit = 0.0;
+    for (var k = 0u; k < MOTES; k = k + 1u) {
+        let d = 0.45 * pow(1.55, f32(k));
+        let wide = 0.16 * d;
+        let p = (eye + dir * d) / wide + vec3<f32>(0.0, t * 0.04, 0.0);
+        let cell = floor(p);
+        let seed = cell.xy + cell.z * vec2<f32>(37.0, 17.0);
+        let at = 0.5 + 0.3 * sin(vec3<f32>(rnd(seed), rnd(seed + 3.7), rnd(seed + 9.2)) * 6.28 + t * 0.5);
+        let off = (p - cell) - at;
+        let aside = length(off - dir * dot(off, dir));
+        let size = mix(0.008, 0.03, rnd(seed + 5.1));
+        lit += (1.0 - smoothstep(size * 0.3, size, aside)) * step(0.45, rnd(seed + 1.3)) * step(d, path) * exp(-0.35 * d);
+    }
+    return lit;
 }
 
 fn ripple(p: vec2<f32>, t: f32) -> vec2<f32> {
@@ -220,6 +240,7 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     // Shafts: the murk brighter toward the light over it.
     let shaft = net(dir.xz / max(abs(dir.y) + 0.35, 0.1) * 2.2, t * 0.7) * smoothstep(-0.2, 0.7, dir.y);
     seen += murk * shaft * 0.35 * (1.0 - passed.g);
+    seen += i.round * MOTE_LIGHT * motes(eye, dir, path, t);
     let wet = smoothstep(0.0, -MENISCUS, over);
     let c = mix(clear.rgb, seen, max(wet, line * 0.8));
     return vec4<f32>(c * (1.0 + 0.25 * line), clear.a);

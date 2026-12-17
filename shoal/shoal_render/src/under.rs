@@ -4,7 +4,7 @@ use crate::ocean_spectrum::PATCHES;
 use crate::targets::Targets;
 use crate::{sampler_entry, texture_entry, uniform_entry, HDR_FORMAT};
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 /// Metres over the face from which the near plane's corners are clear of it.
 pub const CLEAR_OF_FACE: f32 = 0.25;
@@ -14,8 +14,8 @@ pub const CLEAR_OF_FACE: f32 = 0.25;
 pub struct Immersion {
     /// The world height of its face over the eye; the open sea's mean level.
     pub face: f32,
-    /// The sea: the waves drawn are read at the eye and added to `face`.
-    pub waves: bool,
+    /// How its face leans along x and z; none for the sea, whose waves drawn are read at the eye.
+    pub lean: Option<Vec2>,
     /// Lost a metre, and sent back, linear.
     pub absorb: Vec3,
     pub scatter: Vec3,
@@ -147,9 +147,12 @@ impl UnderGpu {
             eye: eye.extend(near).into(),
             absorb: water.absorb.extend(water.face).into(),
             scatter: water.scatter.extend(seconds).into(),
-            waves: Vec3::from(PATCHES.map(|patch| 1.0 / patch))
-                .extend(f32::from(u8::from(water.waves)))
-                .into(),
+            waves: match water.lean {
+                Some(lean) => [lean.x, lean.y, 0.0, 0.0],
+                None => Vec3::from(PATCHES.map(|patch| 1.0 / patch))
+                    .extend(1.0)
+                    .into(),
+            },
         };
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
     }

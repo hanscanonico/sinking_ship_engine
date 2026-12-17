@@ -209,7 +209,7 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             meshes.flood = [false, true].map(|pocket| {
                 let mut made = FloodMesh::default();
                 let takes = |cell| pocketed(cell) == pocket;
-                water.mesher.add(flood, takes, &mut made);
+                water.mesher.add(flood, piece.seen, takes, &mut made);
                 MeshData {
                     vertices: bytemuck::cast_slice(&made.vertices).to_vec(),
                     indices: made.indices,
@@ -648,22 +648,16 @@ pub struct WaterGpu {
 impl WaterGpu {
     pub fn new(r: &mut Renderer) -> Self {
         let sheets = [
-            r.add_material(&sheet_look(Vec3::ZERO)),
-            r.add_material(&sheet_look(Vec3::ZERO)),
+            r.add_material(&sheet_look()),
+            r.add_material(&sheet_look()),
             r.add_material(&froth_look(false)),
-            r.add_material(&sheet_look(
-                Vec3::from(inner_pours::POCKET_COLOUR) * POCKET_GLOW,
-            )),
+            r.add_material(&pocketed(sheet_look())),
         ];
         let pours = [
             r.add_material(&fall_look()),
             r.add_material(&froth_look(true)),
         ];
-        let floods = [
-            Vec3::ZERO,
-            Vec3::from(inner_pours::POCKET_COLOUR) * POCKET_GLOW,
-        ]
-        .map(|glow| r.add_material(&flood_look(glow)));
+        let floods = [flood_look(), pocketed(flood_look())].map(|look| r.add_material(&look));
         WaterGpu {
             sheets,
             floods,

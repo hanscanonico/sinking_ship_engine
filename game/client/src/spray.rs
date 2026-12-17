@@ -10,6 +10,7 @@ use std::collections::HashMap;
 /// Every look's picture on the GPU, by its path under `assets/`.
 pub struct Spray {
     pictures: HashMap<&'static str, TextureHandle>,
+    drop: TextureHandle,
     cards: Vec<Sprite>,
 }
 
@@ -54,7 +55,7 @@ impl Spray {
                 SpriteLook::Splash => {
                     let size = drawing::splash_picture::PICTURE_SIZE as u32;
                     let torn = drawing::splash_picture::picture().concat();
-                    Some(r.add_texture_rgba8(size, size, &torn, true))
+                    Some(r.add_texture_rgba8(size, size, &torn, false))
                 }
                 SpriteLook::PrintLeft | SpriteLook::PrintRight => {
                     let sole = drawing::wet_bodies::sole(SOLE_SIZE, look == SpriteLook::PrintLeft);
@@ -73,19 +74,28 @@ impl Spray {
             let handle = r.add_texture_rgba8(img.width(), img.height(), img.as_raw(), true);
             pictures.insert(path, handle);
         }
+        let size = drawing::splash_picture::DROP_SIZE as u32;
+        let drop = drawing::splash_picture::drop().concat();
+        let drop = r.add_texture_rgba8(size, size, &drop, false);
         Ok(Spray {
             pictures,
+            drop,
             cards: Vec::new(),
         })
     }
 
     pub fn show(&mut self, r: &mut Renderer, grains: &[Grain]) {
         self.cards.clear();
-        self.cards.extend(
-            grains
-                .iter()
-                .map(|g| card(g, self.pictures[g.look.texture()])),
-        );
+        self.cards.extend(grains.iter().map(|g| {
+            card(
+                g,
+                if beads(g) {
+                    self.drop
+                } else {
+                    self.pictures[g.look.texture()]
+                },
+            )
+        }));
         r.set_sprites(&self.cards);
     }
 }
@@ -104,6 +114,11 @@ fn scuffs(r: &mut Renderer) -> Result<TextureHandle, String> {
     let pixels: Vec<u8> = picture(PICTURE_SIZE, half_arc).concat();
     let size = PICTURE_SIZE as u32;
     Ok(r.add_texture_rgba8(size, size, &pixels, true))
+}
+
+/// A drop inside her, near enough to see through; the sea's spray is white from afar.
+fn beads(g: &Grain) -> bool {
+    g.inside && matches!(g.look, SpriteLook::Water | SpriteLook::Stream)
 }
 
 pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
@@ -134,6 +149,7 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         } else {
             LAYER_OPEN_AIR | LAYER_INSIDE
         },
+        wet: beads(g) || g.look == SpriteLook::Splash,
     }
 }
 

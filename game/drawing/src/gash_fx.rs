@@ -203,10 +203,11 @@ pub enum System {
     StreamInside,
     ChurnInside,
     MistInside,
+    DustInside,
 }
 
 impl System {
-    pub const ALL: [System; 15] = [
+    pub const ALL: [System; 16] = [
         System::Water,
         System::Stream,
         System::Mist,
@@ -222,6 +223,7 @@ impl System {
         System::StreamInside,
         System::ChurnInside,
         System::MistInside,
+        System::DustInside,
     ];
 
     pub fn name(self) -> &'static str {
@@ -241,6 +243,7 @@ impl System {
             System::StreamInside => "Stream inside",
             System::ChurnInside => "Churn inside",
             System::MistInside => "Mist inside",
+            System::DustInside => "Dust inside",
         }
     }
 
@@ -252,7 +255,7 @@ impl System {
             System::Churn | System::ChurnInside => SpriteLook::Churn,
             System::Steam => SpriteLook::Steam,
             System::Soot => SpriteLook::Soot,
-            System::Dust => SpriteLook::Dust,
+            System::Dust | System::DustInside => SpriteLook::Dust,
             System::Splinters => SpriteLook::Splinter,
             System::Rain => SpriteLook::Rain,
             System::Drift => SpriteLook::Grit,
@@ -264,7 +267,11 @@ impl System {
     pub fn inside(self) -> bool {
         matches!(
             self,
-            System::WaterInside | System::StreamInside | System::ChurnInside | System::MistInside
+            System::WaterInside
+                | System::StreamInside
+                | System::ChurnInside
+                | System::MistInside
+                | System::DustInside
         )
     }
 
@@ -279,7 +286,7 @@ impl System {
             System::Churn => MIST_COLOUR.extend(CHURN_OPACITY),
             System::Steam => spray(STEAM_OPACITY),
             System::Soot => SOOT_COLOUR.extend(SOOT_OPACITY),
-            System::Dust => DUST_COLOUR,
+            System::Dust | System::DustInside => DUST_COLOUR,
             System::Splinters => SPLINTER_COLOUR,
             System::Drift => GRIT_COLOUR,
             System::Runnels => RUNNEL_COLOUR,
@@ -295,6 +302,7 @@ impl System {
             System::StreamInside => System::Stream.settings(seed),
             System::ChurnInside => System::Churn.settings(seed),
             System::MistInside => System::Mist.settings(seed),
+            System::DustInside => System::Dust.settings(seed),
             System::Water => {
                 let mut water = Settings::new(6000, Drawn::Billboard);
                 water.size_over_lifetime = Some(Curve::eased(&[
@@ -670,7 +678,14 @@ impl GashFx {
                 owed: 0.0,
                 inside: cue.inside,
             }),
-            What::Dust { .. } => self.kicked(System::Dust, at, strength, DUST_PUFF),
+            What::Dust { .. } => {
+                let dust = if cue.inside {
+                    System::DustInside
+                } else {
+                    System::Dust
+                };
+                self.kicked(dust, at, strength, DUST_PUFF);
+            }
             What::Splinters => self.kicked(System::Splinters, at, strength, SPLINTER_SIZE),
             What::Belch => self.belch(at, strength),
             What::Cloud => self.cloud(at, cue.radius as f32),

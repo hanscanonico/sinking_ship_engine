@@ -192,6 +192,9 @@ pub fn falling_speed(fall: f64) -> f64 {
     (2.0 * GRAVITY * fall.max(0.0)).sqrt().max(LANDS_LEAST)
 }
 
+/// Metres: a pour falling less is a line drawn over the waves before it.
+pub const SLIVER: f64 = 0.12;
+
 /// m/s.
 pub(crate) const LANDS_LEAST: f64 = 0.5;
 
@@ -203,6 +206,10 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
             flow: sheet.flow,
             speed: falling_speed(sheet.tall),
         });
+    }
+
+    if sheet.tall < SLIVER {
+        return;
     }
 
     let strength = sheet.strength as f32;
