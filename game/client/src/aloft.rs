@@ -32,6 +32,7 @@ const CLOTH: shoal_render::Cloth = shoal_render::Cloth {
     sheen_tint: 0.6,
     wrap: 0.4,
     specular: 0.3,
+    weave: shoal_render::Weave::NONE,
 };
 
 type Parts = Vec<(MeshHandle, MaterialHandle)>;

@@ -1,0 +1,140 @@
+//! The people close up, sixteen seats' looks, for judging skin, hair, eyes and cloth.
+//! ```sh
+//! cargo run --release -p last_one_dry --example portraits -- [out_dir] [only=faces_day,hands] [seats=0,1]
+//! ```
+
+use glam::{Mat4, Vec3, Vec4};
+use last_one_dry::portraits::Portraits;
+use shoal_render::*;
+
+struct Shot {
+    name: &'static str,
+    eye: Vec3,
+    at: Vec3,
+    fov: f32,
+    light: Lighting,
+    /// Seats in the row, taken from the sixteen in turn, a picture for each turn.
+    row: usize,
+    turn: f32,
+    wet: bool,
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let list = |key: &str| -> Vec<String> {
+        args.iter()
+            .find_map(|a| a.strip_prefix(key))
+            .map(|names| names.split(',').map(str::to_owned).collect())
+            .unwrap_or_default()
+    };
+    let out = args
+        .iter()
+        .find(|a| !a.contains('='))
+        .cloned()
+        .unwrap_or_else(|| "captures/portraits".into());
+    let only = list("only=");
+    let mut seats: Vec<usize> = list("seats=")
+        .iter()
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    if seats.is_empty() {
+        seats = (0..16).collect();
+    }
+    std::fs::create_dir_all(&out).expect("out dir");
+
+    let ctx = GpuContext::new(None).expect("a GPU");
+    let mut r = Renderer::new(ctx, 1600, 900, pool_per_core());
+    r.exposure = Exposure::Auto {
+        min_ev: 0.0,
+        max_ev: 13.6,
+        compensation: 0.0,
+        speed_up: 3.0,
+        speed_down: 1.2,
+        highlights: None,
+    };
+    let deck = r.add_material(&MaterialDesc {
+        base_color: Vec4::new(0.35, 0.27, 0.2, 1.0),
+        roughness: 0.8,
+        ..Default::default()
+    });
+    let ground = r.add_mesh(&MeshData::plane(60.0, 1.0));
+    let floor = [DrawItem::new(ground, deck, Mat4::IDENTITY)];
+    let mut people = Portraits::new(&mut r, 16);
+
+    let day = || Lighting::from_sun_elevation(35.0, 150.0);
+    let shade = || Lighting::from_sun_elevation(20.0, 330.0);
+    let dusk = || Lighting::from_sun_elevation(4.0, 110.0);
+    let head = Vec3::new(0.0, 1.55, 0.0);
+    let face = |name, light, turn| Shot {
+        name,
+        eye: Vec3::new(0.0, 1.6, 3.4),
+        at: head,
+        fov: 13.0,
+        light,
+        row: 2,
+        turn,
+        wet: false,
+    };
+    let close = |name, light, turn| Shot {
+        eye: Vec3::new(0.0, 1.56, 2.0),
+        at: Vec3::new(0.0, 1.53, 0.0),
+        fov: 13.0,
+        row: 1,
+        ..face(name, light, turn)
+    };
+    let whole = |name, light, turn, wet| Shot {
+        name,
+        eye: Vec3::new(0.0, 1.3, 5.0),
+        at: Vec3::new(0.0, 0.88, 0.0),
+        fov: 23.0,
+        light,
+        row: 4,
+        turn,
+        wet,
+    };
+    let shots = [
+        face("faces_day", day(), 0.35),
+        face("faces_shade", shade(), -0.3),
+        face("faces_side", day(), 1.35),
+        close("close_day", day(), 0.5),
+        close("close_shade", shade(), -0.2),
+        whole("whole_day", day(), 0.3, false),
+        whole("whole_back", shade(), 2.8, false),
+        whole("whole_dusk", dusk(), 0.3, false),
+        whole("whole_wet", day(), 0.3, true),
+        Shot {
+            name: "hands",
+            eye: Vec3::new(0.0, 1.0, 2.4),
+            at: Vec3::new(0.0, 0.88, 0.0),
+            fov: 20.0,
+            light: day(),
+            row: 2,
+            turn: 0.4,
+            wet: false,
+        },
+    ];
+    for shot in shots {
+        if !only.is_empty() && !only.iter().any(|o| o == shot.name) {
+            continue;
+        }
+        for (turn, row) in seats.chunks(shot.row).enumerate() {
+            let wet = if shot.wet {
+                Wet {
+                    amount: 1.0,
+                    below: 1.2,
+                    ..Wet::DRY
+                }
+            } else {
+                Wet::DRY
+            };
+            people.sit(&mut r, row, shot.turn, wet);
+            let mut camera = Camera::look_at(shot.eye, shot.at);
+            camera.fov_y = shot.fov.to_radians();
+            let (w, h, px, _) = r.capture(&floor, &camera, &shot.light);
+            let path = format!("{out}/{}_{turn}.png", shot.name);
+            image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8)
+                .expect("save png");
+            println!("wrote {path}");
+        }
+    }
+}

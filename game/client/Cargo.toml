@@ -45,5 +45,9 @@ log = { workspace = true, features = ["std"] }
 wgpu = { workspace = true, features = ["noop"] }
 pollster.workspace = true
 
+[[example]]
+name = "portraits"
+required-features = ["dev"]
+
 [lints]
 workspace = true

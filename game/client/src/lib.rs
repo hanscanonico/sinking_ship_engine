@@ -40,6 +40,8 @@ mod people;
 mod play;
 #[cfg(feature = "dev")]
 mod playtest;
+#[cfg(feature = "dev")]
+pub mod portraits;
 mod railings;
 #[cfg(feature = "dev")]
 mod record;
@@ -51,6 +53,7 @@ mod splash;
 mod spray;
 mod straps;
 mod swinging;
+mod trimmings;
 pub mod ui_look;
 pub mod veil;
 mod view;

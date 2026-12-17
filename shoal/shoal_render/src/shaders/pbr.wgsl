@@ -169,6 +169,7 @@ const SEA_MASK_ICE: f32 = 0.25;
 fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> PrepassOut {
     let a = textureSample(t_base, s_mat, i.uv).a * mat.base_color.a;
     if (mat.emissive.w > 0.0 && a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
+    if (fur_parted(i.uv, i.uv1, i.clip.xy)) { discard; }
     var o: PrepassOut;
     o.mask = vec4<f32>(select(select(0.0, SEA_MASK_ICE, mat.plate.x < 0.0), 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
     o.normal = prepass_normal(i, front);
@@ -204,6 +205,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let base_s = textureSample(t_base, s_mat, i.uv);
     let base = base_s * mat.base_color;
     if (mat.emissive.w > 0.0 && base.a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
+    if (fur_parted(i.uv, i.uv1, i.clip.xy)) { discard; }
     let orm = textureSample(t_orm, s_mat, i.uv);
     let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
     var ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
@@ -235,7 +237,11 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let tn = vec3<f32>(nxy * mat.params.z - plated.slope * tz, tz);
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
     n = normalize(mix(n, geo, soaked.film * FILM_LEVELS));
+    let own = figure_detail(n, i.world, i.uv, i.uv1, painted);
+    n = own.n;
+    painted = own.albedo;
     n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, geo, i.tangent, i.world, i.uv);
+    shade_strand(base_s.rgb * own.tone);
     let rough = shade_roughness(spec_aa_roughness(n, rough_surface));
     // GTAO, the screen's reflections and bounced light, the contact shadows (ADR 0036).
     let scr = screen_indirect(i.clip.xy, n);
@@ -312,6 +318,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 #import lights
 #import lit
 #import shading_models
+#import figure_detail
 #import ice
 #import wear
 #import window

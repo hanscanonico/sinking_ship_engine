@@ -189,8 +189,7 @@ pub fn readied_figures() -> Arc<Vec<Figure>> {
         std::thread::scope(|scope| {
             for figure in &mut figures {
                 scope.spawn(|| {
-                    crate::straps::lay_braces(figure);
-                    figure_shading::ready(figure);
+                    ready_figure(figure);
                 });
             }
         });
@@ -201,6 +200,12 @@ pub fn readied_figures() -> Arc<Vec<Figure>> {
         );
         Arc::new(figures)
     }))
+}
+
+fn ready_figure(figure: &mut Figure) {
+    crate::straps::lay_braces(figure);
+    figure_shading::ready(figure);
+    crate::trimmings::lay(figure);
 }
 
 /// Begun ahead of the first match's `People::new`, which waits for what is left.
@@ -1028,29 +1033,7 @@ impl People {
             );
         }
 
-        self.items.clear();
-        self.palette.clear();
-        self.palette.extend_from_slice(self.crowd.palette());
-        for placed in self.crowd.placed() {
-            let seat = placed.seat;
-            let which = self.crowd.figure_of(seat);
-            let wet = worn_wet(
-                self.wet.damp(seat),
-                self.walkers.iter().find(|walker| walker.seat == seat),
-                self.rules.body_height as f32,
-            );
-            for &part in self.crowd.parts(seat, placed.detail) {
-                let (_, mesh, _) = &self.gpu[which].parts[part];
-                self.items.push(SkinnedItem {
-                    mesh: self.faces[seat][part].unwrap_or(*mesh),
-                    material: self.dress[seat][part],
-                    transform: placed.transform,
-                    palette_offset: placed.palette_offset,
-                    layers: layers(placed.inside),
-                    wet,
-                });
-            }
-        }
+        self.dress_placed();
 
         let own = hidden.zip(camera).and_then(|(seat, camera)| {
             let entry = |seen: &Seen| {
@@ -1093,6 +1076,44 @@ impl People {
             None => self.arms.hide(),
         }
         self.wear_bands(r, now);
+        r.set_skinned(&self.items, &self.palette);
+    }
+
+    /// The figures the crowd placed, as items dressed and wet.
+    fn dress_placed(&mut self) {
+        self.items.clear();
+        self.palette.clear();
+        self.palette.extend_from_slice(self.crowd.palette());
+        for placed in self.crowd.placed() {
+            let seat = placed.seat;
+            let which = self.crowd.figure_of(seat);
+            let wet = worn_wet(
+                self.wet.damp(seat),
+                self.walkers.iter().find(|walker| walker.seat == seat),
+                self.rules.body_height as f32,
+            );
+            for &part in self.crowd.parts(seat, placed.detail) {
+                let (_, mesh, _) = &self.gpu[which].parts[part];
+                self.items.push(SkinnedItem {
+                    mesh: self.faces[seat][part].unwrap_or(*mesh),
+                    material: self.dress[seat][part],
+                    transform: placed.transform,
+                    palette_offset: placed.palette_offset,
+                    layers: layers(placed.inside),
+                    wet,
+                });
+            }
+        }
+    }
+
+    /// Only these, whole and at rest, with no match behind them (`portraits`).
+    #[cfg(feature = "dev")]
+    pub fn show_standing(&mut self, r: &mut Renderer, stands: &[Stand], wet: Wet) {
+        self.crowd.pose_on(stands, &[], None, 1.0, None, None);
+        self.dress_placed();
+        for item in &mut self.items {
+            item.wet = wet;
+        }
         r.set_skinned(&self.items, &self.palette);
     }
 
@@ -1609,8 +1630,8 @@ pub fn skin_set<'a>(sets: &'a [String], look: &FigureLook) -> Option<&'a str> {
     Some(sets[at].as_str())
 }
 
-/// Figure, material index (so shading), skin set, tint bits: seats alike share, drawn together.
-type Dressing = (usize, usize, Option<String>, [u32; 4]);
+/// Figure, material index, skin set, tint bits, shading: seats alike share, drawn together.
+type Dressing = (usize, usize, Option<String>, [u32; 4], String);
 
 /// Tints are gamma, as Unity's, so made linear.
 fn dress(
@@ -1631,15 +1652,16 @@ fn dress(
             let Some(index) = part.material else {
                 return *own;
             };
-            let shading =
-                figure_shading::shading_of(figure_look::matter_of(&figure.materials[index].name));
+            let slot = figure.materials[index].name.as_str();
+            let shading = figure_shading::dressed(look, slot, figure_shading::metres_a_unit(part));
             let material = &figure.materials[index].look;
             let skin = skin_set(&material.skins, look)
                 .and_then(|set| skins.by_set.get(set).map(|texture| (set, *texture)));
             let tint = material
                 .tint_slot
                 .as_deref()
-                .map(|slot| drawing::maths::linear(look.tint(slot)));
+                .map(|slot| drawing::maths::linear(look.tint(slot)))
+                .or_else(|| (slot == figure_look::SKIN_SLOT).then_some(look.complexion));
             if skin.is_none() && tint.is_none() && shading == Shading::Standard {
                 return *own;
             }
@@ -1648,6 +1670,7 @@ fn dress(
                 index,
                 skin.map(|(set, _)| set.to_owned()),
                 tint.unwrap_or(glam::Vec4::ONE).to_array().map(f32::to_bits),
+                format!("{shading:?}"),
             );
             *made.entry(key).or_insert_with(|| {
                 let mut desc = r.material_desc(*own).clone();
@@ -1655,7 +1678,12 @@ fn dress(
                     desc.base_color_tex = Some(texture);
                 }
                 if let Some(tint) = tint {
-                    desc.base_color *= glam::Vec4::new(tint.x, tint.y, tint.z, 1.0);
+                    let tint = glam::Vec4::new(tint.x, tint.y, tint.z, 1.0);
+                    // With no map the tint is the colour itself; the file's grey stood in for it.
+                    desc.base_color = match desc.base_color_tex {
+                        Some(_) => desc.base_color * tint,
+                        None => tint,
+                    };
                 }
                 desc.shading = shading;
                 r.add_material(&desc)
@@ -2298,8 +2326,7 @@ pub(crate) mod tests {
         assert!(Arc::ptr_eq(&readied, &readied_figures()), "once");
         let in_turn = figure_library().figures.into_iter().map(|baked| {
             let mut figure = baked.figure;
-            crate::straps::lay_braces(&mut figure);
-            figure_shading::ready(&mut figure);
+            ready_figure(&mut figure);
             figure
         });
         let mut figures = 0;

@@ -1,6 +1,6 @@
 //! Material models for people (ADR 0039): GGX alone draws skin as rubber, hair as a helmet.
 
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 
 /// The non-standard models cost only their own pixels; ignored on see-through surfaces.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -8,12 +8,65 @@ pub enum Shading {
     #[default]
     Standard,
     /// Tangent w: 2 plus thinness, 0 thick to 1 thin; under 1.5 reads as thick.
-    Skin,
+    Skin(Skin),
     /// Kajiya–Kay. Tangent: the strand, root to tip; w 2 plus nearness to the root, under 1.5 none.
-    Hair,
+    Hair(Hair),
     /// A Charlie sheen (Estevez and Kulla), wrapped diffuse, some GGX gloss.
     Cloth(Cloth),
     Eye(Eye),
+}
+
+/// Strengths 0 to 1. Where it flushes and bristles is each corner's uv1: x stubble, y flush.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Skin {
+    /// Creases and pores raised from its base colour's own darks (1 as deep as they look).
+    pub relief: f32,
+    pub flush: f32,
+    pub stubble: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hair {
+    /// Strands to a unit of uv on shells (uv1 x how far out, y how thick); 0 for textured hair.
+    pub fur: f32,
+}
+
+/// Laid out on the mesh's own uv, before `uv_scale`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Weave {
+    /// Threads to a unit of uv; 0 none.
+    pub threads: f32,
+    pub twill: bool,
+    /// 0 flat, 1 as coarse as homespun.
+    pub relief: f32,
+    pub pattern: Pattern,
+    /// Repeats of the pattern to a unit of uv.
+    pub repeats: f32,
+    /// -1 its yarn near black, 1 near white.
+    pub contrast: f32,
+}
+
+impl Weave {
+    pub const NONE: Weave = Weave {
+        threads: 0.0,
+        twill: false,
+        relief: 0.0,
+        pattern: Pattern::Plain,
+        repeats: 0.0,
+        contrast: 0.0,
+    };
+}
+
+/// As figure_detail.wgsl's `PATTERN_*`, in order from 0.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Pattern {
+    #[default]
+    Plain,
+    Pinstripe,
+    Stripe,
+    Herringbone,
+    Check,
+    Spots,
 }
 
 /// Strengths 0 to 1.
@@ -28,6 +81,7 @@ pub struct Cloth {
     pub wrap: f32,
     /// The GGX gloss kept (F0 0.04, the material's roughness).
     pub specular: f32,
+    pub weave: Weave,
 }
 
 impl Cloth {
@@ -37,6 +91,7 @@ impl Cloth {
         sheen_tint: 0.6,
         wrap: 0.3,
         specular: 0.0,
+        weave: Weave::NONE,
     };
     pub const COTTON: Cloth = Cloth {
         sheen: 0.4,
@@ -44,6 +99,7 @@ impl Cloth {
         sheen_tint: 0.35,
         wrap: 0.2,
         specular: 0.15,
+        weave: Weave::NONE,
     };
     /// Starched: a collar, a little gloss from the starch.
     pub const LINEN: Cloth = Cloth {
@@ -52,6 +108,7 @@ impl Cloth {
         sheen_tint: 0.2,
         wrap: 0.15,
         specular: 0.5,
+        weave: Weave::NONE,
     };
     pub const SILK: Cloth = Cloth {
         sheen: 0.8,
@@ -59,6 +116,7 @@ impl Cloth {
         sheen_tint: 0.9,
         wrap: 0.1,
         specular: 1.0,
+        weave: Weave::NONE,
     };
     pub const FELT: Cloth = Cloth {
         sheen: 0.45,
@@ -66,6 +124,7 @@ impl Cloth {
         sheen_tint: 0.5,
         wrap: 0.3,
         specular: 0.0,
+        weave: Weave::NONE,
     };
 }
 
@@ -76,6 +135,8 @@ pub struct Eye {
     pub iris_radius: f32,
     /// 0 none, 1 black at its middle.
     pub limbus: f32,
+    /// Linear; the texture's own brown where none.
+    pub iris: Option<Vec3>,
 }
 
 /// As shading_models.wgsl's `SHADE_*`.
@@ -86,13 +147,17 @@ const CLOTH: f32 = 3.0;
 const EYE: f32 = 4.0;
 
 impl Shading {
-    /// As material.wgsl's `Material.shading` and `shading_more`; Standard is zeros.
-    pub(crate) fn packed(&self) -> [[f32; 4]; 2] {
+    /// As material.wgsl's `Material.shading`, `_more` and `_extra`; Standard is zeros.
+    pub(crate) fn packed(&self) -> [[f32; 4]; 3] {
         let unit = |x: f32| x.clamp(0.0, 1.0);
         match self {
-            Shading::Standard => [[STANDARD, 0.0, 0.0, 0.0], [0.0; 4]],
-            Shading::Skin => [[SKIN, 0.0, 0.0, 0.0], [0.0; 4]],
-            Shading::Hair => [[HAIR, 0.0, 0.0, 0.0], [0.0; 4]],
+            Shading::Standard => [[STANDARD, 0.0, 0.0, 0.0], [0.0; 4], [0.0; 4]],
+            Shading::Skin(s) => [
+                [SKIN, s.relief.max(0.0), unit(s.flush), unit(s.stubble)],
+                [0.0; 4],
+                [0.0; 4],
+            ],
+            Shading::Hair(h) => [[HAIR, h.fur.max(0.0), 0.0, 0.0], [0.0; 4], [0.0; 4]],
             Shading::Cloth(c) => [
                 [
                     CLOTH,
@@ -100,11 +165,19 @@ impl Shading {
                     c.sheen_roughness.clamp(0.02, 1.0),
                     unit(c.sheen_tint),
                 ],
-                [unit(c.wrap), unit(c.specular), 0.0, 0.0],
+                [unit(c.wrap), unit(c.specular), unit(c.weave.relief), 0.0],
+                [
+                    c.weave.threads.max(0.0) * if c.weave.twill { -1.0 } else { 1.0 },
+                    f32::from(c.weave.pattern as u8),
+                    c.weave.repeats.max(0.0),
+                    c.weave.contrast.clamp(-1.0, 1.0),
+                ],
             ],
             Shading::Eye(e) => [
                 [EYE, e.irises[0].x, e.irises[0].y, e.irises[1].x],
                 [e.irises[1].y, e.iris_radius.max(1e-4), unit(e.limbus), 0.0],
+                e.iris
+                    .map_or([0.0; 4], |iris| iris.max(Vec3::ZERO).extend(1.0).into()),
             ],
         }
     }
@@ -117,17 +190,18 @@ mod tests {
     /// Standard all zeros, so a material that picks none reads as before.
     #[test]
     fn each_model_is_packed_as_shading_models_wgsl_reads_it() {
-        assert_eq!(Shading::default().packed(), [[0.0; 4]; 2]);
+        assert_eq!(Shading::default().packed(), [[0.0; 4]; 3]);
         let wgsl = include_str!("shaders/shading_models.wgsl");
         for (shading, name) in [
-            (Shading::Skin, "SHADE_SKIN"),
-            (Shading::Hair, "SHADE_HAIR"),
+            (Shading::Skin(Skin::default()), "SHADE_SKIN"),
+            (Shading::Hair(Hair::default()), "SHADE_HAIR"),
             (Shading::Cloth(Cloth::WOOL), "SHADE_CLOTH"),
             (
                 Shading::Eye(Eye {
                     irises: [Vec2::ZERO; 2],
                     iris_radius: 0.1,
                     limbus: 0.5,
+                    iris: None,
                 }),
                 "SHADE_EYE",
             ),
@@ -148,10 +222,22 @@ mod tests {
             sheen_tint: 0.5,
             wrap: -1.0,
             specular: 0.25,
+            weave: Weave {
+                threads: 900.0,
+                twill: true,
+                relief: 0.5,
+                pattern: Pattern::Herringbone,
+                repeats: 60.0,
+                contrast: -2.0,
+            },
         };
         assert_eq!(
             Shading::Cloth(c).packed(),
-            [[3.0, 1.0, 0.02, 0.5], [0.0, 0.25, 0.0, 0.0]]
+            [
+                [3.0, 1.0, 0.02, 0.5],
+                [0.0, 0.25, 0.5, 0.0],
+                [-900.0, 3.0, 60.0, -1.0]
+            ]
         );
     }
 
@@ -161,10 +247,15 @@ mod tests {
             irises: [Vec2::new(0.7, 0.3), Vec2::new(0.29, 0.7)],
             iris_radius: 0.12,
             limbus: 2.0,
+            iris: Some(Vec3::new(0.1, 0.2, 0.3)),
         };
         assert_eq!(
             Shading::Eye(e).packed(),
-            [[4.0, 0.7, 0.3, 0.29], [0.7, 0.12, 1.0, 0.0]]
+            [
+                [4.0, 0.7, 0.3, 0.29],
+                [0.7, 0.12, 1.0, 0.0],
+                [0.1, 0.2, 0.3, 1.0]
+            ]
         );
     }
 
@@ -184,6 +275,21 @@ mod tests {
             assert!(c.specular <= Cloth::SILK.specular);
             assert!(c.sheen_roughness >= Cloth::SILK.sheen_roughness);
             assert!(c.sheen_roughness <= Cloth::FELT.sheen_roughness);
+        }
+    }
+
+    #[test]
+    fn each_pattern_is_numbered_as_figure_detail_wgsl_reads_it() {
+        let wgsl = include_str!("shaders/figure_detail.wgsl");
+        for (pattern, name) in [
+            (Pattern::Pinstripe, "PINSTRIPE"),
+            (Pattern::Stripe, "STRIPE"),
+            (Pattern::Herringbone, "HERRINGBONE"),
+            (Pattern::Check, "CHECK"),
+            (Pattern::Spots, "SPOTS"),
+        ] {
+            let line = format!("const PATTERN_{name}: u32 = {}u;", pattern as u8);
+            assert!(wgsl.contains(&line), "{line}");
         }
     }
 }

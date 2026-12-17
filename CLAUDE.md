@@ -117,6 +117,13 @@ python tools/looks.py --compare-only   # the shots kept in looks-out/now compare
 python tools/looks.py --accept     # the shots just taken become the baseline (looks/baseline)
 ```
 
+The people close up (GPU; ADR 0163): every seat's face, body, back, hands and wet clothes, to
+compare before and after a change to them:
+
+```sh
+cargo run --profile play -p last_one_dry --example portraits -- OUT_DIR [only=close_day,hands] [seats=0,1]
+```
+
 A bug the owner saw in a match: their replays are in `%APPDATA%/LastOneDry/replays` (newest
 last by name). Check it on the CPU first, then open it at the moment on the GPU, paused:
 
