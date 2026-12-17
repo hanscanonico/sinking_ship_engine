@@ -4,6 +4,7 @@ pub mod acoustics;
 pub mod ambience;
 pub mod bonus;
 pub mod events;
+pub mod kept;
 pub mod kit;
 pub mod mix;
 pub mod music;
@@ -14,6 +15,8 @@ pub mod ui;
 
 pub use events::{Cue, Ears};
 pub use kit::{Clips, CueKind, Ground, SoundKit};
+
+use std::collections::HashMap;
 
 use glam::Vec3;
 use shoal_audio::Controller;
@@ -32,7 +35,11 @@ pub struct Heard<'a> {
     pub aboard: &'a [bonus::BonusAboard],
     /// For the finder's ping: where and how far off.
     pub sought: Option<(Vec3, f64)>,
+    pub kept: kept::Kept<'a>,
 }
+
+/// Seconds before a seat that has grunted or cried out can be made to again.
+const CRY_APART: f32 = 1.5;
 
 /// MatchAudio; the tune is kept apart ([`music::Music`]), as it lives across menu and match.
 pub struct MatchSound {
@@ -40,6 +47,11 @@ pub struct MatchSound {
     player: player::CuePlayer,
     beds: ambience::Beds,
     bonuses: bonus::BonusSounds,
+    pub kept: kept::KeptSounds,
+    rng: rng::Rng,
+    clock: f32,
+    /// When each seat last gave voice, on `clock`.
+    voiced: HashMap<usize, f32>,
 }
 
 impl MatchSound {
@@ -58,6 +70,10 @@ impl MatchSound {
             player: player::CuePlayer::new(seed),
             beds: ambience::Beds::start(ctl, clips, kit, in_match, &mut rng),
             bonuses: bonus::BonusSounds::new(),
+            kept: kept::KeptSounds::default(),
+            rng,
+            clock: 0.0,
+            voiced: HashMap::new(),
         }
     }
 
@@ -69,6 +85,7 @@ impl MatchSound {
         kit: &SoundKit,
         cue: &Cue,
     ) -> CuePlayed {
+        self.under(ctl, clips, kit, cue);
         let Some(request) = self.player.voice(kit, cue) else {
             return CuePlayed::Missing(cue.kind.key().to_owned());
         };
@@ -78,6 +95,46 @@ impl MatchSound {
         match clips.load(&request.name) {
             Ok(clip) => CuePlayed::Sounded(ctl.play(&clip, request.params)),
             Err(_) => CuePlayed::Missing(request.name),
+        }
+    }
+
+    /// What sounds with a blow: its weight where it is a full one, and the breath it knocks out.
+    fn under(&mut self, ctl: &mut Controller, clips: &mut Clips, kit: &SoundKit, cue: &Cue) {
+        if let (CueKind::Grunt, Some(seat)) = (cue.kind, cue.seat) {
+            self.voiced.insert(seat, self.clock);
+        }
+        if cue.kind != CueKind::Impact {
+            return;
+        }
+        if cue.heavy {
+            if let Some(thump) = self.player.weight(kit, cue) {
+                if let Ok(clip) = clips.load(&thump.name) {
+                    ctl.play(&clip, thump.params);
+                }
+            }
+        }
+        let Some(seat) = cue.seat else {
+            return;
+        };
+        let quiet = self
+            .voiced
+            .get(&seat)
+            .is_none_or(|at| self.clock - at >= CRY_APART);
+        let cries = if cue.heavy { 0.9 } else { 0.35 };
+        if !quiet || self.rng.range(0.0, 1.0) >= cries {
+            return;
+        }
+        self.voiced.insert(seat, self.clock);
+        let cry = Cue {
+            kind: CueKind::Grunt,
+            gain: cue.gain * if cue.heavy { 0.9 } else { 0.5 },
+            heavy: false,
+            ..*cue
+        };
+        if let Some(cry) = self.player.voice(kit, &cry) {
+            if let Ok(clip) = clips.load(&cry.name) {
+                ctl.play(&clip, cry.params);
+            }
         }
     }
 
@@ -93,11 +150,14 @@ impl MatchSound {
             surroundings,
             aboard,
             sought,
+            kept,
         } = heard;
+        self.clock += dt;
         let mix = self.beds.update(ctl, dt, surroundings);
         self.bonuses.keep_humming(ctl, clips, kit, aboard);
         self.bonuses
             .keep_seeking(ctl, clips, kit, dt as f64, sought);
+        self.kept.update(ctl, clips, kit, &mut self.rng, dt, &kept);
         ctl.update();
         mix
     }
@@ -105,5 +165,6 @@ impl MatchSound {
     pub fn stop(&mut self, ctl: &mut Controller) {
         self.beds.stop(ctl, 0.5);
         self.bonuses.stop(ctl);
+        self.kept.stop(ctl);
     }
 }
