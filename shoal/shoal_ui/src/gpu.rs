@@ -136,6 +136,7 @@ impl UiRenderer {
             label: Some("ui"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
         let globals = buffer(
@@ -147,7 +148,7 @@ impl UiRenderer {
         let vertex_capacity = 4096;
         let index_capacity = 6144;
         // Never sampled (only image draws read group 1), so its texel stays as wgpu zeroed it.
-        let blank = make_image_group(device, &image_layout, None, 1, 1, &[], true).0;
+        let blank = image_group(device, &image_layout, &make_image(device, [1, 1], 1, true));
         Self {
             pipeline,
             format,
@@ -185,17 +186,40 @@ impl UiRenderer {
         rgba: &[u8],
         srgb: bool,
     ) -> ImageId {
-        assert_eq!(rgba.len(), (width * height * 4) as usize);
-        let (group, _texture) = make_image_group(
-            device,
-            &self.image_layout,
-            Some(queue),
-            width,
-            height,
-            rgba,
-            srgb,
-        );
-        self.images.push(group);
+        self.add_levels(device, queue, &[([width, height], rgba)], srgb)
+    }
+
+    /// sRGB, with its smaller copies: for one drawn well under its size, or turned.
+    pub fn add_image_mipped(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> ImageId {
+        let smaller = crate::mips::smaller(width, height, rgba, true);
+        let mut levels = vec![([width, height], rgba)];
+        levels.extend(smaller.iter().map(|(size, rgba)| (*size, rgba.as_slice())));
+        self.add_levels(device, queue, &levels, true)
+    }
+
+    fn add_levels(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        levels: &[([u32; 2], &[u8])],
+        srgb: bool,
+    ) -> ImageId {
+        for ([width, height], rgba) in levels {
+            assert_eq!(rgba.len(), (width * height * 4) as usize);
+        }
+        let texture = make_image(device, levels[0].0, levels.len() as u32, srgb);
+        for (level, (size, rgba)) in levels.iter().enumerate() {
+            write_rgba(queue, &texture, level as u32, *size, rgba);
+        }
+        self.images
+            .push(image_group(device, &self.image_layout, &texture));
         ImageId(self.images.len() as u32 - 1)
     }
 
@@ -337,23 +361,15 @@ impl UiRenderer {
     }
 }
 
-fn make_image_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    queue: Option<&wgpu::Queue>,
-    width: u32,
-    height: u32,
-    rgba: &[u8],
-    srgb: bool,
-) -> (wgpu::BindGroup, wgpu::Texture) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+fn make_image(device: &wgpu::Device, size: [u32; 2], levels: u32, srgb: bool) -> wgpu::Texture {
+    device.create_texture(&wgpu::TextureDescriptor {
         label: Some("ui image"),
         size: wgpu::Extent3d {
-            width,
-            height,
+            width: size[0],
+            height: size[1],
             depth_or_array_layers: 1,
         },
-        mip_level_count: 1,
+        mip_level_count: levels,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: if srgb {
@@ -364,39 +380,48 @@ fn make_image_group(
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
         texture_binding_view_dimension: None,
-    });
-    if let Some(queue) = queue {
-        write_rgba(queue, &texture, width, height, rgba);
-    }
+    })
+}
+
+fn image_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    texture: &wgpu::Texture,
+) -> wgpu::BindGroup {
     let view = texture.create_view(&Default::default());
-    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("ui image"),
         layout,
         entries: &[wgpu::BindGroupEntry {
             binding: 0,
             resource: wgpu::BindingResource::TextureView(&view),
         }],
-    });
-    (group, texture)
+    })
 }
 
-fn write_rgba(queue: &wgpu::Queue, texture: &wgpu::Texture, width: u32, height: u32, rgba: &[u8]) {
+fn write_rgba(
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+    mip_level: u32,
+    size: [u32; 2],
+    rgba: &[u8],
+) {
     queue.write_texture(
         wgpu::TexelCopyTextureInfo {
             texture,
-            mip_level: 0,
+            mip_level,
             origin: wgpu::Origin3d::ZERO,
             aspect: wgpu::TextureAspect::All,
         },
         rgba,
         wgpu::TexelCopyBufferLayout {
             offset: 0,
-            bytes_per_row: Some(width * 4),
-            rows_per_image: Some(height),
+            bytes_per_row: Some(size[0] * 4),
+            rows_per_image: Some(size[1]),
         },
         wgpu::Extent3d {
-            width,
-            height,
+            width: size[0],
+            height: size[1],
             depth_or_array_layers: 1,
         },
     );

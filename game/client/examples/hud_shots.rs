@@ -1,6 +1,6 @@
 //! The game's UI drawn on the CPU (`shoal_ui`'s software rasterizer) into `captures/ui/`.
 //! ```sh
-//! cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship]]
+//! cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship [backdrop.png]]]
 //! ```
 
 use std::collections::HashMap;
@@ -9,18 +9,20 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use drawing::dusk::TimeOfDay;
+use last_one_dry::ui_art::UiArt;
 use last_one_dry::ui_look::{self, UiLook};
 use last_one_dry::{hud, menus, results};
 use shell::game_settings::GameSettings;
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::main_menu::{MainMenu, MenuInput};
-use shell::match_hud::{HudModel, HudView, MatchHud};
+use shell::match_hud::{Badge, HudModel, HudView, MatchHud};
 use shell::match_results::{self, OutModel, ResultsModel};
 use shell::pause_menu;
 use shell::session::{SessionPoints, SessionTally};
 use shell::settings_menu::SettingsMenu;
 use shell::{KeyWords, Language, Seats, Words};
-use shoal_ui::{soft, Color, Input, UiContext, Vec2};
+use shoal_ui::{soft, Color, ImageId, Input, UiContext, Vec2};
+use sim::bonus_kind::BonusKind;
 use sim::match_args::RunMatch;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
@@ -162,8 +164,15 @@ fn play(ship: &str, lang: &Language, keys: &KeyWords, seats: &[Seats; 2]) -> Pla
     }
 }
 
+fn bonus_kinds(ship: &str) -> Vec<Arc<BonusKind>> {
+    let config = bots::config(ship, 1701, 8);
+    let rules = config.bonus_rules.as_ref().expect("the bonuses' rules");
+    rules.kinds.clone()
+}
+
 fn shoot(
-    ctx: &mut UiContext,
+    (ctx, images): (&mut UiContext, &HashMap<ImageId, soft::SoftImage>),
+    behind: Option<ImageId>,
     out: &Path,
     name: &str,
     input: Input,
@@ -177,17 +186,15 @@ fn shoot(
         ui.finish();
         let mut ui = ctx.begin(size, scale, input);
         let screen = ui.screen();
-        ui.rect(screen, BACKGROUND, 0.0);
+        match behind {
+            Some(picture) => ui.image(screen, picture, [0.0, 0.0, 1.0, 1.0], Color::WHITE),
+            None => ui.rect(screen, BACKGROUND, 0.0),
+        }
         draw(&mut ui);
         let list = ui.finish();
         let mut target = vec![[0.0f32, 0.0, 0.0, 1.0]; (size[0] * size[1]) as usize];
         let atlas = ctx.atlas();
-        soft::render(
-            &list,
-            (atlas.size(), atlas.pixels()),
-            &HashMap::new(),
-            &mut target,
-        );
+        soft::render(&list, (atlas.size(), atlas.pixels()), images, &mut target);
         let path = out.join(format!("{name}_{}x{}.png", size[0], size[1]));
         image::save_buffer(
             &path,
@@ -206,7 +213,21 @@ fn main() {
     let out = PathBuf::from(args.first().map_or("captures/ui", String::as_str));
     let ship = args.get(1).map_or("titanic", String::as_str);
     std::fs::create_dir_all(&out).expect("output folder");
-    let (mut ctx, look) = UiLook::context().expect("assets/fonts");
+    let (mut ctx, mut look) = UiLook::context().expect("assets/fonts");
+    let mut images = HashMap::new();
+    look.art = UiArt::load_or_none(|w, h, rgba| {
+        let id = ImageId(images.len() as u32);
+        images.insert(id, soft::SoftImage::mipped([w, h], rgba.to_vec()));
+        id
+    });
+    // A frame of the game, its own HUD off, to see how the words read over it.
+    let behind = args.get(2).map(|path| {
+        let frame = image::open(path).expect("the backdrop").into_rgba8();
+        let (w, h) = frame.dimensions();
+        let id = ImageId(images.len() as u32);
+        images.insert(id, soft::SoftImage::mipped([w, h], frame.into_raw()));
+        id
+    });
     let lang = Language::english();
     let keys = KeyWords::keyboard(&lang);
     // Seat 0 played; and, for the mid-match picture, the last seat played (it stands longest).
@@ -221,23 +242,73 @@ fn main() {
     let played = play(ship, &lang, &keys, &seats);
     let none = Input::default();
 
-    shoot(&mut ctx, &out, "hud_countdown", none, &mut |ui| {
-        hud::draw_hud(ui, &look, &played.countdown, None);
-        hud::draw_fps(ui, &look, 60.0);
-    });
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "hud_countdown",
+        none,
+        &mut |ui| {
+            hud::draw_hud(ui, &look, &played.countdown, None);
+            hud::draw_fps(ui, &look, 60.0);
+        },
+    );
     let (mid, mid_feed, _) = &played.mid;
-    shoot(&mut ctx, &out, "hud_mid", none, &mut |ui| {
-        hud::draw_hud(ui, &look, mid, None);
-        hud::draw_feed(ui, &look, mid_feed);
-        hud::draw_prompt(ui, &look, "G to grab the lifebuoy");
-        // Shoves winding up to starboard, to port and round behind.
-        let wedge = |bearing: f32, seat: i32| drawing::seat_marks::Wedge {
-            bearing,
-            colour: drawing::seat_marks::colour_of(seat),
-        };
-        hud::draw_wedges(ui, &[wedge(1.1, 2), wedge(-1.9, 5), wedge(2.8, 3)]);
-        hud::draw_fps(ui, &look, 60.0);
-    });
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "hud_mid",
+        none,
+        &mut |ui| {
+            // Shoves winding up to starboard, to port and round behind.
+            let wedge = |bearing: f32, seat: i32| drawing::seat_marks::Wedge {
+                bearing,
+                colour: drawing::seat_marks::colour_of(seat),
+            };
+            hud::draw_wedges(ui, &look, &[wedge(1.1, 2), wedge(-1.9, 5), wedge(2.8, 3)]);
+            hud::draw_hud(ui, &look, mid, None);
+            hud::draw_feed(ui, &look, mid_feed);
+            hud::draw_prompt(ui, &look, "G to grab the lifebuoy");
+            hud::draw_fps(ui, &look, 60.0);
+        },
+    );
+    // All it may have to say at once: each kind held, every warning, a tip and a banner.
+    let mut busy = mid.clone();
+    busy.banner = "Flooding".to_string();
+    busy.dials.steep = true;
+    busy.dials.heel_deg = 31.0;
+    busy.hints = words.hints();
+    busy.controls = words.controls();
+    if let Some(readouts) = &mut busy.readouts {
+        readouts.low = true;
+        readouts.stamina = 0.18;
+        readouts.exhausted = true;
+        readouts.warmth = 0.3;
+        readouts.freezing = true;
+        readouts.crosshair_lit = true;
+        readouts.spares = 2;
+        readouts.badges = bonus_kinds(ship)
+            .into_iter()
+            .enumerate()
+            .map(|(k, kind)| Badge {
+                kind,
+                count: 1 + (k as i32) % 3 / 2,
+            })
+            .collect();
+    }
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "hud_busy",
+        none,
+        &mut |ui| {
+            hud::draw_hud(ui, &look, &busy, None);
+            hud::draw_feed(ui, &look, mid_feed);
+            hud::draw_lesson(ui, &look, "Hold F, then let go: a harder shove", false);
+        },
+    );
     if mid.chips.is_empty() {
         // No warning reached this seat: the shell's own chips, to see where they stand.
         let mut chipped = mid.clone();
@@ -246,31 +317,52 @@ fn main() {
             lang.f("THE %s IS GOING", &[shell::Arg::from("STERN")]),
         ];
         chipped.blink = false;
-        shoot(&mut ctx, &out, "hud_chips", none, &mut |ui| {
-            hud::draw_hud(ui, &look, &chipped, None);
-            hud::draw_feed(ui, &look, mid_feed);
-        });
+        shoot(
+            (&mut ctx, &images),
+            behind,
+            &out,
+            "hud_chips",
+            none,
+            &mut |ui| {
+                hud::draw_hud(ui, &look, &chipped, None);
+                hud::draw_feed(ui, &look, mid_feed);
+            },
+        );
     }
     if let Some((model, feed, _)) = &played.swim {
-        shoot(&mut ctx, &out, "hud_swim", none, &mut |ui| {
-            hud::draw_hud(ui, &look, model, None);
-            hud::draw_feed(ui, &look, feed);
-        });
+        shoot(
+            (&mut ctx, &images),
+            behind,
+            &out,
+            "hud_swim",
+            none,
+            &mut |ui| {
+                hud::draw_hud(ui, &look, model, None);
+                hud::draw_feed(ui, &look, feed);
+            },
+        );
     }
     if let Some((model, feed, _)) = &played.out {
-        shoot(&mut ctx, &out, "hud_out", none, &mut |ui| {
-            hud::draw_hud(ui, &look, model, None);
-            hud::draw_feed(ui, &look, feed);
-            if let Some(plate) = &played.out_plate {
-                let view = results::OutView {
-                    ready: true,
-                    baking: false,
-                    skipped: None,
-                    online: false,
-                };
-                results::draw_out_plate(ui, &look, &lang, plate, &view);
-            }
-        });
+        shoot(
+            (&mut ctx, &images),
+            behind,
+            &out,
+            "hud_out",
+            none,
+            &mut |ui| {
+                hud::draw_hud(ui, &look, model, None);
+                hud::draw_feed(ui, &look, feed);
+                if let Some(plate) = &played.out_plate {
+                    let view = results::OutView {
+                        ready: true,
+                        baking: false,
+                        skipped: None,
+                        online: false,
+                    };
+                    results::draw_out_plate(ui, &look, &lang, plate, &view);
+                }
+            },
+        );
     }
     let view = results::ResultsView {
         seed: results::seed_line(&lang, played.seed as u64),
@@ -279,15 +371,29 @@ fn main() {
         replay_playable: true,
         online: false,
     };
-    shoot(&mut ctx, &out, "results", none, &mut |ui| {
-        results::draw_results(ui, &look, &lang, &played.results, &view);
-    });
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "results",
+        none,
+        &mut |ui| {
+            results::draw_results(ui, &look, &lang, &played.results, &view);
+        },
+    );
 
     let pause = pause_menu::model(&words);
-    shoot(&mut ctx, &out, "pause", none, &mut |ui| {
-        hud::draw_hud(ui, &look, mid, None);
-        menus::draw_pause(ui, &look, &lang, &pause);
-    });
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "pause",
+        none,
+        &mut |ui| {
+            hud::draw_hud(ui, &look, mid, None);
+            menus::draw_pause(ui, &look, &lang, &pause);
+        },
+    );
 
     let rules = Arc::new(
         MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).expect("the match rules"),
@@ -307,15 +413,29 @@ fn main() {
         mouse: Some(Vec2::new(330.0, 920.0)),
         ..Input::default()
     };
-    shoot(&mut ctx, &out, "main_menu", over_watch, &mut |ui| {
-        menus::draw_main_menu(ui, &look, &lang, &menu, &menu_view);
-    });
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "main_menu",
+        over_watch,
+        &mut |ui| {
+            menus::draw_main_menu(ui, &look, &lang, &menu, &menu_view);
+        },
+    );
     menu.input(&rules, MenuInput::Fold);
     menu.input(&rules, MenuInput::Seed("1701".into()));
     menu.set_baking(&lang, true);
-    shoot(&mut ctx, &out, "main_menu_custom", none, &mut |ui| {
-        menus::draw_main_menu(ui, &look, &lang, &menu, &menu_view);
-    });
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "main_menu_custom",
+        none,
+        &mut |ui| {
+            menus::draw_main_menu(ui, &look, &lang, &menu, &menu_view);
+        },
+    );
 
     let settings = GameSettings::default();
     for (page, name) in shell::settings_menu::PAGES.iter().enumerate() {
@@ -327,7 +447,8 @@ fn main() {
             &|action| lang.t(menus::key_title(action)),
         );
         shoot(
-            &mut ctx,
+            (&mut ctx, &images),
+            behind,
             &out,
             &format!("settings_{name}"),
             none,
@@ -343,7 +464,14 @@ fn main() {
     .unwrap_or_default();
     let lines = shell::credits::lines(&lang, &register);
     let mut scroll = 0.0;
-    shoot(&mut ctx, &out, "credits", none, &mut |ui| {
-        menus::draw_credits(ui, &look, &lang, &lines, &mut scroll);
-    });
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "credits",
+        none,
+        &mut |ui| {
+            menus::draw_credits(ui, &look, &lang, &lines, &mut scroll);
+        },
+    );
 }

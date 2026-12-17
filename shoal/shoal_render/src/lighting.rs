@@ -54,6 +54,8 @@ pub struct Lighting {
     pub purkinje: f32,
     /// ADR 0096: a room seen from the sunlit deck, the day seen from a room.
     pub local_exposure: Option<crate::LocalExposure>,
+    /// With an automatic exposure only; none by default.
+    pub white_balance: Option<crate::WhiteBalance>,
     pub bloom_strength: f32,
     pub vignette: f32,
 }
@@ -103,6 +105,7 @@ impl Lighting {
             glow_radius: 1.0,
             purkinje: 0.0,
             local_exposure: None,
+            white_balance: None,
             inside_sky: 0.0003,
             bloom_strength: 0.06,
             vignette: 0.25,

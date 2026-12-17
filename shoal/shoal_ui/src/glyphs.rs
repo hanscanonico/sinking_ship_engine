@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use ab_glyph::{Font as _, GlyphId};
+use ab_glyph::{Font as _, GlyphId, OutlinedGlyph, ScaleFont as _};
 
 use crate::atlas::{Atlas, Slot};
 use crate::font::{FontId, Fonts};
@@ -105,9 +105,13 @@ pub fn rasterize(fonts: &Fonts, key: &GlyphKey) -> (u32, u32, (i32, i32), Vec<u8
     let sub = key.subpixel as f32 / SUBPIXEL_STEPS as f32;
     let glyph =
         GlyphId(key.glyph).with_scale_and_position(face.px_scale(size), ab_glyph::point(sub, 0.0));
-    let Some(outlined) = face.font.outline_glyph(glyph) else {
+    let Some(mut outline) = face.font.outline(glyph.id) else {
         return (0, 0, (0, 0), Vec::new());
     };
+    let factor = face.font.as_scaled(glyph.scale).scale_factor();
+    // ab_glyph drops a line a hair left of its first pixel, and inks the whole glyph inside out.
+    outline.bounds.min.x -= 1.0 / factor.horizontal;
+    let outlined = OutlinedGlyph::new(glyph, outline, factor);
     let b = outlined.px_bounds();
     let (x0, y0) = (b.min.x.floor() as i32, b.min.y.floor() as i32);
     let (w, h) = (

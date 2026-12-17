@@ -304,6 +304,29 @@ impl<'a> Ui<'a> {
         );
     }
 
+    /// The whole image, `size` logical pixels, its right turned by `turned` radians (clockwise).
+    pub fn image_turned(
+        &mut self,
+        center: Vec2,
+        size: Vec2,
+        turned: f32,
+        image: ImageId,
+        tint: Color,
+    ) {
+        let s = self.scale;
+        self.painter.shape(
+            TurnedBox {
+                center: center * s,
+                axis: Vec2::from_angle(turned),
+                half: size * 0.5 * s,
+            },
+            0.0,
+            0.0,
+            tint,
+            Some((image, [0.0, 0.0, 1.0, 1.0])),
+        );
+    }
+
     /// `border` left, top, right, bottom in image pixels; `border_scale` logical per image pixel.
     pub fn nine_slice(
         &mut self,
@@ -323,8 +346,11 @@ impl<'a> Ui<'a> {
             border[2] * border_scale,
             border[3] * border_scale,
         );
-        let xs = [rect.x, rect.x + l, rect.right() - r, rect.right()];
-        let ys = [rect.y, rect.y + t, rect.bottom() - b, rect.bottom()];
+        // On whole physical pixels: two soft edges meeting on a part of one show as a seam.
+        let s = self.scale;
+        let whole = |v: f32| (v * s).round() / s;
+        let xs = [rect.x, rect.x + l, rect.right() - r, rect.right()].map(whole);
+        let ys = [rect.y, rect.y + t, rect.bottom() - b, rect.bottom()].map(whole);
         for j in 0..3 {
             for i in 0..3 {
                 let cell = Rect::new(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]);

@@ -5,7 +5,7 @@ use drawing::graphics_quality;
 use shell::GameSettings;
 use shoal_render::{
     Antialias, Exposure, Grade, Highlights, IndirectQuality, IndirectSettings, Lighting,
-    LocalExposure, LocalSide,
+    LocalExposure, LocalSide, WhiteBalance,
 };
 
 use crate::match_loop::PITCH_LIMIT;
@@ -183,6 +183,17 @@ pub fn grade(film: dusk::Film) -> Grade {
     }
 }
 
+/// Her lamps partly taken for white, as an eye grown used to them does.
+pub fn white_balance(sun_deg: f32) -> WhiteBalance {
+    let (share, _, most, speed) = dusk::LAMPS_TAKEN_FOR_WHITE;
+    WhiteBalance {
+        share,
+        spare: dusk::warmth_left(sun_deg),
+        most,
+        speed,
+    }
+}
+
 /// ADR 0096.
 pub fn local_exposure(local: Option<[(f32, f32, f32); 2]>) -> Option<LocalExposure> {
     let side = |(share, spare, most)| LocalSide { share, spare, most };
@@ -227,6 +238,7 @@ impl Sun {
         }
         light.purkinje = sky.purkinje;
         light.local_exposure = local_exposure(sky.local_exposure);
+        light.white_balance = Some(white_balance(height));
         (light, height)
     }
 
@@ -240,6 +252,14 @@ impl Sun {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_low_suns_gold_is_left_and_her_lamps_taken_for_white() {
+        let spare = |deg| white_balance(deg).spare;
+        assert_eq!(spare(dusk::HIGH_DEG), dusk::GOLD_LEFT);
+        assert_eq!(spare(dusk::AFTERNOON_DEG), spare(dusk::NIGHT_DEG));
+        assert!(spare(dusk::AFTERNOON_DEG) < spare(dusk::LOW_DEG));
+    }
 
     #[test]
     fn the_lens_is_as_wide_as_the_setting_says_whatever_the_window() {

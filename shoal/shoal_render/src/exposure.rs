@@ -29,6 +29,36 @@ pub struct Highlights {
     pub most: f32,
 }
 
+/// What the eye does under lamps: part of a warm frame's cast, as log2(red / blue), is taken off.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WhiteBalance {
+    /// The share of the frame's warmth, past `spare`, that is taken off.
+    pub share: f32,
+    /// The stops of red over blue a frame keeps: wood and brass are warm in white light.
+    pub spare: f32,
+    pub most: f32,
+    /// How fast the eye follows (1/s).
+    pub speed: f32,
+}
+
+impl WhiteBalance {
+    /// As `exposure.wgsl`'s `average`; never below none: a cold frame is left cold.
+    pub fn stops(&self, warmth: f32) -> f32 {
+        ((warmth - self.spare).max(0.0) * self.share).min(self.most)
+    }
+
+    fn packed(balance: Option<WhiteBalance>) -> [f32; 4] {
+        balance.map_or([0.0; 4], |b| {
+            [
+                b.share.clamp(0.0, 1.0),
+                b.spare,
+                b.most.max(0.0),
+                b.speed.max(0.0),
+            ]
+        })
+    }
+}
+
 impl Default for Exposure {
     fn default() -> Self {
         Exposure::Auto {
@@ -55,6 +85,7 @@ struct MeterU {
     b: [f32; 4],
     c: [f32; 4],
     d: [f32; 4],
+    w: [f32; 4],
 }
 
 const MIN_LOG_LUM: f32 = -10.0;
@@ -121,7 +152,7 @@ pub fn centre_weight(uv: [f32; 2], weight: f32) -> u32 {
 }
 
 pub(crate) struct ExposureGpu {
-    /// [linear pre-exposure, EV100, -, -], read by every shader that writes HDR.
+    /// [linear pre-exposure, EV100, white balance's stops, -], read by every shader that writes HDR.
     pub state: wgpu::Buffer,
     hist: wgpu::Buffer,
     params: wgpu::Buffer,
@@ -134,6 +165,8 @@ pub(crate) struct ExposureGpu {
     pub snap: bool,
     /// The exposure held as it is over the frames a still averages.
     pub hold: bool,
+    /// `Lighting::white_balance`, as the frame being drawn has it.
+    pub balance: Option<WhiteBalance>,
 }
 
 impl ExposureGpu {
@@ -149,7 +182,7 @@ impl ExposureGpu {
         });
         let hist = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("exposure histogram"),
-            contents: &[0u8; 256 * 4],
+            contents: &[0u8; 258 * 4],
             usage: wgpu::BufferUsages::STORAGE,
         });
         let params = device.create_buffer(&wgpu::BufferDescriptor {
@@ -217,6 +250,7 @@ impl ExposureGpu {
             size: (w, h),
             snap: true,
             hold: false,
+            balance: None,
         }
     }
 
@@ -270,7 +304,7 @@ impl ExposureGpu {
             queue.write_buffer(
                 &self.state,
                 0,
-                bytemuck::cast_slice(&[ev100_to_exposure(ev100), ev100]),
+                bytemuck::cast_slice(&[ev100_to_exposure(ev100), ev100, 0.0]),
             );
         }
     }
@@ -316,6 +350,7 @@ impl ExposureGpu {
                 ],
                 None => [0.0; 4],
             },
+            w: WhiteBalance::packed(self.balance),
         };
         self.snap = false;
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&u));
@@ -358,6 +393,21 @@ mod tests {
             assert!(b >= last);
             last = b;
         }
+    }
+
+    #[test]
+    fn lamps_are_taken_for_white_by_a_share_and_daylight_is_left() {
+        let eye = WhiteBalance {
+            share: 0.5,
+            spare: 0.8,
+            most: 1.2,
+            speed: 1.0,
+        };
+        assert_eq!(eye.stops(0.5), 0.0, "sunlit planks");
+        assert_eq!(eye.stops(-2.0), 0.0, "the sea by night");
+        assert!((eye.stops(1.8) - 0.5).abs() < 1e-6);
+        assert_eq!(eye.stops(9.0), 1.2);
+        assert_eq!(WhiteBalance::packed(None), [0.0; 4]);
     }
 
     /// A dark frame with a lamp-lit fifth, which its average alone would burn out.

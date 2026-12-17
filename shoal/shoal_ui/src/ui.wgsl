@@ -72,8 +72,14 @@ fn shape_coverage(p: vec2<f32>, s: vec4<f32>) -> f32 {
     return clamp(0.5 - d, 0.0, 1.0);
 }
 
+// An image's smaller copies taken a little late: crisp, and still without sparkle.
+const SHARPER: f32 = 0.7;
+
 @fragment
 fn fs(in: VOut) -> @location(0) vec4<f32> {
+    // Taken here, where every pixel of a quad comes: a branch may not.
+    let across = dpdx(in.uv);
+    let down = dpdy(in.uv);
     let p = in.position.xy;
     if (p.x < in.clip.x || p.y < in.clip.y || p.x >= in.clip.z || p.y >= in.clip.w) {
         discard;
@@ -84,7 +90,7 @@ fn fs(in: VOut) -> @location(0) vec4<f32> {
         let a = textureSampleLevel(atlas, samp, in.uv / size, 0.0).r;
         out = in.color * a;
     } else if (in.mode == 2u) {
-        let t = textureSampleLevel(image, samp, in.uv, 0.0);
+        let t = textureSampleGrad(image, samp, in.uv, across * SHARPER, down * SHARPER);
         out = vec4<f32>(t.rgb * t.a, t.a) * in.color * shape_coverage(in.local, in.shape);
     } else {
         out = in.color * shape_coverage(in.local, in.shape);

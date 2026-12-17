@@ -3,7 +3,8 @@
 Everything under `assets/` is the Unity port's art (`hanscanonico/sinking_ship_unity`,
 `Assets/Art`), re-exported for this engine (ADR 0001, decision 7), with one map made here from
 it, the fittings' baked wear (ADR 0068, below), and two models made here in Blender, the bonuses
-(ADR 0076) and the furnishings (ADR 0123), "Made here" under Models. No texture or move was
+(ADR 0076) and the furnishings (ADR 0123), "Made here" under Models; the HUD's pictures are made here too (ADR 0174), and so are
+the carpet and the paintings under "Drawn here" (ADR 0173). No other texture and no move was
 painted, keyed or generated for this repo, and no model generated. The Unity repo's register, `Assets/Art/SOURCES.md`
 there, is the record of where each piece came from; this file carries it over with what was
 done here.
@@ -51,7 +52,7 @@ Tile sizes are the Unity paints' (`SceneAuthoring.cs`), kept in each material he
 | `wall_tile` | [long_white_tiles](https://polyhaven.com/a/long_white_tiles) | Jenelle van Heerden, Sergej Majboroda | CC0 | 2048, turned a quarter (fetched 2026-11-30) | Glazed tile, 1.27 m to a tile; the models' `Faience` and `Celadon` |
 | `floor_tile` | [checkered_pavement_tiles](https://polyhaven.com/a/checkered_pavement_tiles) | Amal Kumar | CC0 | 2048 (fetched 2026-11-30) | A bath's chequered floor, 2 m to a tile |
 | `quarry_tile` | [terracotta_floor_tiles](https://polyhaven.com/a/terracotta_floor_tiles) | Dimitrios Savva | CC0 | 2048 (fetched 2026-11-30) | Red quarry tile, 2.08 m to a tile |
-| `carpet` | [dirty_carpet](https://polyhaven.com/a/dirty_carpet) | Rohit Seervi | CC0 | 1024, base colour as luminance (fetched 2026-11-30) | Deep red carpet, 0.6 m to a tile |
+| `carpet` | [dirty_carpet](https://polyhaven.com/a/dirty_carpet) | Rohit Seervi | CC0 | 1024, base colour as luminance (fetched 2026-11-30) | The pile, normals and ORM of `axminster`, below |
 | `tweed` | [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone) | (not recorded in the Unity register; see the page) | CC0 | 1024, base colour as luminance | Caps, braces, skirts, hats, bowlers, waistcoats; the models' `Upholstery` and `Serge` |
 
 ### Not a scan
@@ -66,6 +67,16 @@ picture of anything — the project's own, released with it:
 - `froth/base_color.png` — the frayed lip of water running across a floor (`FROTH`).
 - `figure_hands_glow/emissive.png` — where a person's hands lie on its skin's map, from its own
   weights (Unity's `FigureAuthoring.HandsGlow`).
+
+### Drawn here
+
+Made by this repo's own tools from this repo's own work, and the project's own, under its licence:
+
+- `axminster/` — her first class's carpet, drawn tuft by tuft by `tools/weave_carpet.py` (ADR 0173).
+  Its normals and ORM, and the pile over its colours, are the `carpet` scan's (CC0, above). 2048,
+  1.6 m to a repeat.
+- `paintings/base_color.jpg` — eight seascapes, stills of the game's own ships painted over in
+  strokes by `tools/paint_pictures.py` (ADR 0173). 2048 by 1024, a picture a cell.
 
 ### Baked here
 
@@ -86,6 +97,12 @@ Project Authors) a room's name may need in English, French or Spanish, rasterise
 the Unity repo's `SignAuthoring.cs`. The font is under the **SIL Open Font License 1.1**, which
 lets it be bundled with the game and covers this atlas as it covers the font; its licence text
 is the Unity repo's `Assets/UI/Fonts/OFL.txt` and must ship beside it.
+
+## The HUD's pictures
+
+Made here (ADR 0174) and nothing else's: `ui/dial.png` and `ui/gauge.png` modelled and rendered in
+Blender by `tools/models/hud.py`; every other `ui/*.png` (hulls, icons, keycap, soft plates) drawn
+by `tools/hud_art.py`, which makes them all again. The project's own.
 
 ## UI fonts
 
@@ -144,6 +161,7 @@ licence.
 | --- | --- | --- | --- | --- |
 | `bonuses` | `bonus_heart`, `bonus_jump`, `bonus_anchor`, `bonus_arm`, `bonus_foot`: a life jacket, a spring, an anchor, a dumbbell and a boot, one to each kind's icon | 2026-12-10 | `tools/models/bonuses.py` | `sinking::gpu::bonus_looks` (ADR 0076) |
 | `furnishings` | `water_closet`, `bathtub`, `wash_basin`, `linen_shelves`, `bake_oven`, `wall_shelf`: the Titanic's washrooms, linen rooms, bakery and stores | 2026-12-13 | `tools/models/furnishings.py` | `FurnitureFittings`, `RoomDressing` (ADR 0123) |
+| `saloon` | `table_laid`: what stands on a dining table; `picture_0` to `picture_7`: a seascape in a gilt frame | 2026-12-17 | `tools/models/saloon.py` | `loose_view`, `pictures` (ADR 0173) |
 | `deck_life` | `barrel`, `fish_boxes`, `luggage`, `folded_chairs`, `steamer_chair`, `mop_bucket`, `trawl_net`, `coal_sacks`, `creels`, `rope_hank`, `rope_fender`, `ensign_staff`, `signal_mast`, `search_light`: what lies about and stands on her decks; `gull_body`, `gull_wing`, `gull_wing_tip`, `gull_perched`: a gull in flight, its parts, and one at rest | 2026-12-16 | `tools/models/deck_life.py` | `DeckLife`, `aloft` (ADR 0162) |
 
 `manifest.json` lists every part of every file (`meshes`), its triangles, box and materials.

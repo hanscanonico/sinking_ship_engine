@@ -11,7 +11,7 @@
 
     LastOneDry/
       last_one_dry.exe
-      assets/        models, textures, figures, audio, fonts, SOURCES.md (the credits)
+      assets/        models, textures, figures, audio, fonts, ui, SOURCES.md (the credits)
       data/          ships, rules, bots, locale...
       asset-cache/   the baked cache (ADR 0003), made here with `last_one_dry --bake`
       licenses/dxc/  the DXC shader compiler's licences

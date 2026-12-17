@@ -20,7 +20,7 @@ struct Post {
 };
 @group(0) @binding(3) var<uniform> post: Post;
 @group(0) @binding(4) var grade_lut: texture_3d<f32>;
-// [linear pre-exposure, EV100, -, -] (ADR 0002).
+// [linear pre-exposure, EV100, stops of red over blue taken off, -] (ADR 0002).
 @group(0) @binding(5) var<storage, read> exposure_state: array<f32, 4>;
 // Pre-exposed stops (log2) of the light round each texel (local.wgsl, ADR 0096).
 @group(0) @binding(6) var local_tex: texture_2d<f32>;
@@ -71,6 +71,14 @@ fn purkinje(c: vec3<f32>) -> vec3<f32> {
     let rods = post.purkinje * (1.0 - smoothstep(log2(MESOPIC_FOOT), log2(MESOPIC_TOP), log2(y)));
     let tint = PURKINJE_TINT / dot(PURKINJE_TINT, vec3<f32>(0.2126, 0.7152, 0.0722));
     return mix(c, tint * (scotopic * pre), rods);
+}
+
+// Along the lamps' own colours: of a filament's red over blue, green lies two fifths down.
+fn balanced(c: vec3<f32>) -> vec3<f32> {
+    let warm = exposure_state[2];
+    if (warm <= 0.0) { return c; }
+    let gain = exp2(vec3<f32>(-0.45, 0.06, 0.55) * warm);
+    return c * gain / dot(gain, vec3<f32>(0.2126, 0.7152, 0.0722));
 }
 
 // In [0, 1).
@@ -177,6 +185,7 @@ fn fs(i: FullOut) -> @location(0) vec4<f32> {
     }
     // Bloom moves light rather than adding it.
     c = mix(c, glare, post.bloom_strength);
+    c = balanced(c);
     if (post.purkinje > 0.0) {
         c = purkinje(c);
     }

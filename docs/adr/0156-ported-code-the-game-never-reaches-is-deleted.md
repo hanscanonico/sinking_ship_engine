@@ -1,6 +1,6 @@
 # 0156 — Ported code the game never reaches is deleted, not listed
 
-Status: accepted (2026-12-16)
+Status: accepted (2026-12-16); loose props drawn again by 0173
 
 ## Context
 

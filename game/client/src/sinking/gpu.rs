@@ -93,8 +93,11 @@ pub struct SinkingGpu {
     chunk: Parts,
     flotsam: [Parts; 4],
     ring: Parts,
-    bonuses: Vec<BonusLook>,
+    bonuses: Vec<LooseLook>,
     bonus_meshes: Vec<MeshHandle>,
+    /// In `loose_view::MODELLED`'s order.
+    props: Vec<LooseLook>,
+    prop_meshes: Vec<MeshHandle>,
     /// A watertight door's leaf: a unit box (Unity's StructureView; the kit has no sliding leaf).
     leaf: Parts,
     lip: MaterialHandle,
@@ -214,6 +217,7 @@ impl SinkingGpu {
             })
             .collect();
         let (bonuses, bonus_meshes) = bonus_looks(r, kinds, &bonus_coats, finishes);
+        let (props, prop_meshes) = prop_looks(r, finishes);
         let leaf = {
             let mut built = MeshBuilder::new(drawing::paint::ShipPaint::COUNT);
             built.cuboid(
@@ -234,6 +238,8 @@ impl SinkingGpu {
             ring,
             bonuses,
             bonus_meshes,
+            props,
+            prop_meshes,
             leaf,
             lip,
             hole,
@@ -272,6 +278,8 @@ impl SinkingGpu {
         parts(&mut meshes, &self.ring);
         parts(&mut meshes, &self.leaf);
         meshes.append(&mut self.bonus_meshes);
+        meshes.append(&mut self.prop_meshes);
+        self.props.clear();
         self.bonuses.clear();
         for (each, _) in self.rents.drain(..).flatten() {
             parts(&mut meshes, &each);
@@ -571,6 +579,12 @@ impl SinkingGpu {
         for &(at, inside) in &frame.rings {
             place(out, &self.ring, at, crate::fitted::layers(inside));
         }
+        for &(at, kind, inside) in &frame.props {
+            if let Some(look) = self.props.get(kind) {
+                let layers = crate::fitted::layers(inside);
+                place(out, &look.parts, at * look.fit, layers);
+            }
+        }
         for &(at, inside) in &frame.leaves {
             place(out, &self.leaf, at, crate::fitted::layers(inside));
         }
@@ -639,7 +653,7 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
 
 const BONUS_SIDES: usize = 24;
 
-struct BonusLook {
+struct LooseLook {
     parts: Parts,
     /// From the bonus's foot (`loose_view::bonus_fit` or `cylinder_fit`).
     fit: Mat4,
@@ -651,7 +665,7 @@ fn bonus_looks(
     kinds: &[Arc<BonusKind>],
     coats: &[MaterialHandle],
     finishes: Option<&Finishes>,
-) -> (Vec<BonusLook>, Vec<MeshHandle>) {
+) -> (Vec<LooseLook>, Vec<MeshHandle>) {
     use drawing::loose_view::{bonus_fit, bonus_part, cylinder_fit};
     let mut meshes = Vec::new();
     let mut pieces: HashMap<usize, Vec<(Finish, MeshHandle)>> = HashMap::new();
@@ -668,7 +682,7 @@ fn bonus_looks(
                 meshes.push(mesh);
                 mesh
             });
-            looks.push(BonusLook {
+            looks.push(LooseLook {
                 parts: vec![(mesh, coat)],
                 fit: cylinder_fit(radius, height),
             });
@@ -689,11 +703,44 @@ fn bonus_looks(
             Finish::Glow => coat,
             _ => finishes.material(finish, true),
         };
-        looks.push(BonusLook {
+        looks.push(LooseLook {
             parts: uploaded.iter().map(|&(f, mesh)| (mesh, paint(f))).collect(),
             fit: bonus_fit(part.min, part.max, radius, height),
         });
     }
+    (looks, meshes)
+}
+
+/// `loose_view::MODELLED`'s parts in their finishes; a part the kit has not is not drawn.
+fn prop_looks(r: &mut Renderer, finishes: Option<&Finishes>) -> (Vec<LooseLook>, Vec<MeshHandle>) {
+    let mut meshes = Vec::new();
+    let looks = drawing::loose_view::MODELLED
+        .iter()
+        .map(|&(kind, name)| {
+            let found = finishes.and_then(|f| Some((f, f.kit.at(f.kit.part(name)?))));
+            let Some((finishes, part)) = found else {
+                log::warn!("sinking: no {name} in the kit, no {kind} drawn");
+                return LooseLook {
+                    parts: Vec::new(),
+                    fit: Mat4::IDENTITY,
+                };
+            };
+            let (table, laid) = drawing::loose_view::TABLE_LAID;
+            let laid = (finishes.kit.part(laid)).filter(|_| kind == table);
+            let parts: Parts = (part.pieces.iter())
+                .chain(laid.into_iter().flat_map(|at| &finishes.kit.at(at).pieces))
+                .map(|piece| {
+                    let mesh = r.add_mesh_slices(&piece.vertices, &piece.indices);
+                    (mesh, finishes.material(piece.finish, true))
+                })
+                .collect();
+            meshes.extend(parts.iter().map(|&(mesh, _)| mesh));
+            LooseLook {
+                parts,
+                fit: drawing::loose_view::prop_fit(part.min, part.max),
+            }
+        })
+        .collect();
     (looks, meshes)
 }
 
