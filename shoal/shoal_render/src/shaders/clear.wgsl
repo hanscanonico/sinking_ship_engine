@@ -195,7 +195,7 @@ const FALL_RELIEF: f32 = 0.006;
 const FALL_SOFT: f32 = 0.3;
 const FALL_VEIL: f32 = 0.22;
 const FALL_WHITE: f32 = 0.8;
-// Metres over a floor it goes to spray in.
+// Metres from what it strikes it goes to spray in.
 const FALL_FOOT: f32 = 0.3;
 // What light loses on its way down to what is drowned, of what it loses on its way to the eye.
 const WATER_DOWN: f32 = 0.7;
@@ -229,6 +229,9 @@ const MILK_DEEP: f32 = 0.04;
 const MILK_SOFT: f32 = 3.0;
 // Its leading edge: how deep it is whole (m), how ragged, and the scum left of still water's.
 const FIELD_EDGE: f32 = 0.012;
+// Metres its edge is torn back along a floor, and the steepest front so torn.
+const FIELD_FRINGE: f32 = 0.14;
+const FIELD_FRONT: f32 = 0.7;
 const FIELD_RAGGED: f32 = 0.14;
 const FIELD_SCUM: f32 = 0.12;
 const FIELD_BEND_NEAR: f32 = 0.8;
@@ -518,12 +521,15 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), edged);
     // The depth step a pixel on, so a gently rising floor gets a line of scum, not a plate.
     var step_px = 0.0;
+    var lies = 0.0;
     if (edged && under < shape.w + 2.0 * EDGE_STEP_MOST) {
         let sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
         let sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
         let ux = select(under, dot(i.world + wx - sx.xyz, geo), sx.w > 0.5);
         let uy = select(under, dot(i.world + wy - sy.xyz, geo), sy.w > 0.5);
         step_px = min(max(abs(ux - under), abs(uy - under)), EDGE_STEP_MOST);
+        let floor_n = cross(sx.xyz - straight.xyz, sy.xyz - straight.xyz) + vec3<f32>(1e-9, 0.0, 0.0);
+        lies = smoothstep(0.75, 0.95, abs(normalize(floor_n).y));
     }
     let band = clamp(max(step_px / max(foot, 1e-5) * SCUM_WIDE, step_px * SCUM_PX), 1e-4, max(shape.w, 1e-4));
     let edge = 1.0 - smoothstep(0.0, band, max(under, 0.0));
@@ -536,7 +542,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     if (field) {
         let torn = cloud_noise(i.world.xz / FIELD_RAGGED) + 0.5 * cloud_noise(i.world.xz / (FIELD_RAGGED * 0.3));
         whole = max(whole, FIELD_EDGE);
-        deep = max(deep - FIELD_EDGE * 0.6 * torn, 0.0);
+        // Torn along the floor: a front that comes on steep is torn as far back as a shallow one.
+        let steep = lies * min(step_px / max(foot, 1e-5), FIELD_FRONT);
+        deep = max(deep - max(FIELD_EDGE * 0.6, steep * FIELD_FRINGE) * torn, 0.0);
     }
     let thin = select(1.0, smoothstep(0.0, whole, deep), edged);
 
@@ -567,13 +575,13 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let own = lit * (1.0 - fog.a) + fog.rgb * fog.a * hidden;
     var keep = face.keep * thin;
     if (sheet && straight.w > 0.5) {
-        // Soft where it strikes a floor, whole where it hangs off a wall.
+        // Soft where it strikes what stands across it, whole where it hangs down a wall.
         let gap = distance(i.world, straight.xyz);
         if (gap < FALL_FOOT) {
             let ex = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0)).xyz - straight.xyz;
             let ey = scene_at(uv0 + vec2<f32>(0.0, g.screen.w)).xyz - straight.xyz;
-            let level = abs(normalize(cross(ex, ey) + vec3<f32>(1e-9, 0.0, 0.0)).y);
-            keep *= mix(1.0, smoothstep(0.0, FALL_FOOT, gap), smoothstep(0.5, 0.8, level));
+            let along = abs(dot(normalize(cross(ex, ey) + vec3<f32>(1e-9, 0.0, 0.0)), geo));
+            keep *= mix(smoothstep(0.0, FALL_FOOT, gap), 1.0, smoothstep(0.6, 0.9, along));
         }
     }
     if (sheet && behind.w < 0.5) {

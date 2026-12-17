@@ -228,8 +228,8 @@ impl Flow {
 impl Water {
     /// North-Atlantic water in her holds: a floor under a metre still seen, stairs lost below 3.
     pub const MURKY: Water = Water {
-        absorb: Vec3::new(0.60, 0.24, 0.32),
-        scatter: Vec3::new(0.020, 0.070, 0.060),
+        absorb: Vec3::new(0.62, 0.36, 0.38),
+        scatter: Vec3::new(0.026, 0.062, 0.058),
         refraction: 1.0,
         ripple: 0.06,
         ripple_length: 0.6,

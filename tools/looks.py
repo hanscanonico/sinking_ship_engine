@@ -91,6 +91,11 @@ SHOTS = [
     ("ferry-car-deck", ["--ship", "ferry", "--ticks", "200"], "the ferry"),
     ("freighter-deck", ["--ship", "freighter", "--ticks", "200"], "the freighter"),
     (
+        "freighter-flooding",
+        ["--ship", "freighter", "--ticks", "3000", "--room", "engine"],
+        "the water inside her, its edge on a floor",
+    ),
+    (
         "titanic-dusk",
         ["--ship", "titanic", "--ticks", "200", "--sun", "4"],
         "the boat deck at dusk",
