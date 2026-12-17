@@ -142,7 +142,11 @@ fn the_watch_sees_water_made_step_by_step() {
     let mut watch = watch.borrow_mut();
     watch.close();
     let counts = watch.counts.clone();
-    assert_eq!(i64::from(watch.steps), PLANTED_STEPS, "every step watched");
+    // A step tried again at half its length is watched again.
+    assert!(
+        i64::from(watch.steps) >= PLANTED_STEPS,
+        "every step watched"
+    );
     assert!(
         i64::from(counts[Law::Conserved as usize]) >= PLANTED_STEPS,
         "water made is seen: {}",

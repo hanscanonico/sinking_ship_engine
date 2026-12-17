@@ -21,7 +21,7 @@ impl Way {
     pub fn name(self) -> &'static str {
         match self {
             Way::Capsized => "capsized",
-            Way::Listed => "lasting list",
+            Way::Listed => "on her side",
             Way::ByTheHead => "by the head",
             Way::ByTheStern => "by the stern",
             Way::Level => "level",
@@ -33,6 +33,7 @@ impl Way {
 
 #[derive(Clone, Debug)]
 pub struct Sinking {
+    /// How she lay halfway from her main deck under to gone (ADR 0166).
     pub way: Way,
     pub broke: bool,
     /// Physics seconds; infinite when she never went.
@@ -43,6 +44,8 @@ pub struct Sinking {
     pub labels: Vec<Outcome>,
     /// A mirrored wound counts its two sides.
     pub gashes: usize,
+    /// Each wound's, the first drawn first.
+    pub causes: Vec<String>,
     pub rung: i32,
     pub sure: bool,
     pub draws: i32,
@@ -51,7 +54,7 @@ pub struct Sinking {
 }
 
 impl Sinking {
-    /// Under this much trim all the way down, she went level.
+    /// Under this much trim, and no list to speak of, she went level.
     pub const LEVEL_DEG: f64 = 8.0;
 
     pub const FAST_SECONDS: f64 = 1200.0;
@@ -61,6 +64,11 @@ impl Sinking {
         let timeline = choice.timeline.as_ref().expect("a baked choice");
         let mut sinking = Self::of_timeline(timeline);
         sinking.gashes = choice.wounds.len().max(1);
+        sinking.causes = choice
+            .wounds
+            .iter()
+            .map(|wound| wound.cause.clone())
+            .collect();
         sinking.rung = choice.rung;
         sinking.sure = choice.sure;
         sinking.draws = choice.draws;
@@ -92,21 +100,25 @@ impl Sinking {
             most_heel = SimMath::max(most_heel, SimMath::abs(leans[1]));
         }
 
+        let last = timeline.times[timeline.count() as usize - 1];
+        let halfway = SimMath::min((plunges + gone_at) * 0.5, last);
+        let half = OutcomeClassifier::leans_at(timeline, timeline.frame_at(halfway));
         let has = |label: Outcome| labels.contains(&label);
+        let list = SimMath::abs(half[1]);
         let way = if has(Outcome::Capsized) {
             Way::Capsized
-        } else if has(Outcome::OntoHerSide) || has(Outcome::HeavyList) {
-            Way::Listed
         } else if has(Outcome::Aground) {
             Way::Aground
         } else if !timeline.is_gone() {
             Way::Afloat
-        } else if most_trim < Self::LEVEL_DEG {
-            Way::Level
-        } else if has(Outcome::ByTheHead) {
+        } else if list >= OutcomeClassifier::HEAVY_LIST_DEG && list > SimMath::abs(half[0]) {
+            Way::Listed
+        } else if half[0] >= Self::LEVEL_DEG {
             Way::ByTheHead
-        } else {
+        } else if half[0] <= -Self::LEVEL_DEG {
             Way::ByTheStern
+        } else {
+            Way::Level
         };
         Sinking {
             way,
@@ -116,6 +128,7 @@ impl Sinking {
             most_heel,
             labels,
             gashes: 1,
+            causes: Vec::new(),
             rung: 0,
             sure: false,
             draws: 0,
@@ -155,7 +168,7 @@ impl Sinking {
 
     pub fn line(&self) -> String {
         format!(
-            "{:<24} gone {:>6.0} s  trim {:>5.1}  heel {:>5.1}  gashes {}  {:<12} {}d {}t {}b  {}",
+            "{:<24} gone {:>6.0} s  trim {:>5.1}  heel {:>5.1}  gashes {}  {:<12} {}d {}t {}b  {}  {}",
             self.told(),
             self.gone_at,
             self.most_trim,
@@ -165,7 +178,8 @@ impl Sinking {
             self.draws,
             self.thrown,
             self.bakes,
-            OutcomeClassifier::told(&self.labels)
+            OutcomeClassifier::told(&self.labels),
+            self.causes.join("+")
         )
     }
 }

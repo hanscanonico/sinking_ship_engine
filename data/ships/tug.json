@@ -1180,14 +1180,14 @@
       {
         "class": "FloodCell",
         "name": "engine_room",
-        "low": [-9.5, -2.6, -4.25],
-        "high": [4.5, 0, 4.25],
+        "low": [-9.5, -2.6, -2.8],
+        "high": [4.5, 0, 2.8],
         "kind": 1,
         "permeability": -1.0,
-        "shape": 0.9473,
+        "shape": 1.0,
         "sideways": 1.0,
         "rooms": ["engine room"],
-        "leak_area": 0.000293,
+        "leak_area": 0.000204,
         "shipping_edges": []
       },
       {
@@ -1271,14 +1271,40 @@
       {
         "class": "FloodCell",
         "name": "engine_bilge",
-        "low": [-9.5, -3.9, -4.25],
-        "high": [4.5, -2.6, 4.25],
+        "low": [-9.5, -3.9, -2.8],
+        "high": [4.5, -2.6, 2.8],
         "kind": 4,
         "permeability": -1.0,
-        "shape": 0.5934,
+        "shape": 0.8417,
         "sideways": 1.0,
         "rooms": [],
-        "leak_area": 9.18e-05,
+        "leak_area": 8.58e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "bunker_p",
+        "low": [-9.5, -3.9, -4.25],
+        "high": [4.5, 0, -2.8],
+        "kind": 4,
+        "permeability": -1.0,
+        "shape": 0.6017,
+        "sideways": 1.0,
+        "rooms": [],
+        "leak_area": 4.76e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "bunker_s",
+        "low": [-9.5, -3.9, 2.8],
+        "high": [4.5, 0, 4.25],
+        "kind": 4,
+        "permeability": -1.0,
+        "shape": 0.6017,
+        "sideways": 1.0,
+        "rooms": [],
+        "leak_area": 4.76e-05,
         "shipping_edges": []
       }
     ],
@@ -1294,7 +1320,7 @@
         "collapse_head": 8.775,
         "leak_head": 7.3125,
         "leak_area": 0.002,
-        "cells": ["aft_peak", "engine_room", "engine_bilge"]
+        "cells": ["aft_peak", "engine_room", "engine_bilge", "bunker_p", "bunker_s"]
       },
       {
         "class": "ShipWall",
@@ -1307,7 +1333,7 @@
         "collapse_head": 8.775,
         "leak_head": 7.3125,
         "leak_area": 0.002,
-        "cells": ["engine_room", "crew_mess", "engine_bilge"]
+        "cells": ["engine_room", "crew_mess", "engine_bilge", "bunker_p", "bunker_s"]
       },
       {
         "class": "ShipWall",
@@ -1321,6 +1347,32 @@
         "leak_head": 7.3125,
         "leak_area": 0.002,
         "cells": ["crew_mess", "fore_peak"]
+      },
+      {
+        "class": "ShipWall",
+        "name": "bunker_lining_p",
+        "axis": 1,
+        "at": -2.8,
+        "span": [-9.5, 4.5],
+        "bottom": -3.9,
+        "top": 0.0,
+        "collapse_head": 5.85,
+        "leak_head": 0.0,
+        "leak_area": 0.0,
+        "cells": ["bunker_p", "engine_room", "engine_bilge"]
+      },
+      {
+        "class": "ShipWall",
+        "name": "bunker_lining_s",
+        "axis": 1,
+        "at": 2.8,
+        "span": [-9.5, 4.5],
+        "bottom": -3.9,
+        "top": 0.0,
+        "collapse_head": 5.85,
+        "leak_head": 0.0,
+        "leak_area": 0.0,
+        "cells": ["bunker_s", "engine_room", "engine_bilge"]
       }
     ],
     "openings": [
@@ -1585,7 +1637,7 @@
         "kind": 7,
         "joins": ["engine_bilge", "engine_room"],
         "centre": [-2.5, -2.6, 0],
-        "size": [14, 0, 8.5],
+        "size": [14, 0, 5.6],
         "area": 0.3,
         "starts": 0,
         "flip_chance": 0.0,
@@ -1814,6 +1866,74 @@
         "shut_time": 0.0,
         "leak_head": 0.0,
         "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "leak_bunker_p",
+        "kind": 8,
+        "joins": ["bunker_p", "engine_room"],
+        "centre": [-2.5, -1.3, -2.8],
+        "size": [14.0, 2.6, 0],
+        "area": 0.002,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "pipe_bunker_p",
+        "kind": 9,
+        "joins": ["bunker_p", "forecastle"],
+        "centre": [3.5, 0, -3.5],
+        "size": [0.09, 0, 0.09],
+        "area": 0.008,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "leak_bunker_s",
+        "kind": 8,
+        "joins": ["bunker_s", "engine_room"],
+        "centre": [-2.5, -1.3, 2.8],
+        "size": [14.0, 2.6, 0],
+        "area": 0.002,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "pipe_bunker_s",
+        "kind": 9,
+        "joins": ["bunker_s", "forecastle"],
+        "centre": [3.5, 0, 3.5],
+        "size": [0.09, 0, 0.09],
+        "area": 0.008,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
         "leak_area": 0.0,
         "opens_toward": ""
       }

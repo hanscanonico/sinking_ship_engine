@@ -113,7 +113,7 @@ impl Finding {
             What::NonFinite { pos, vel, body } => format!("pos={pos:?} vel={vel:?} body={body:?}"),
             What::LeftWorld { body, place } => format!("{body:?} {place}"),
             What::OutsideHull { metres, place, .. } => {
-                format!("{metres:.2} m outside her decks, {place}")
+                format!("{metres:.2} m outside her hull, {place}")
             }
             What::OffFloor { why, place } => {
                 format!("{why}, for {OFF_FLOOR_TICKS} ticks; {place}")

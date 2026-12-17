@@ -1,6 +1,6 @@
 # 0146 — Her wounds drawn from realistic causes
 
-Status: accepted (2026-12-13)
+Status: accepted (2026-12-13); revised by 0166 (the census's measure, the tug's and the barque's wounds)
 
 ## Context
 

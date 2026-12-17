@@ -9,6 +9,7 @@ use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
+use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -16,14 +17,23 @@ use std::sync::Arc;
 /// On end: a shove or a step may leave feet a tick or two off, the next grounding settles them.
 pub const OFF_FLOOR_TICKS: i32 = 15;
 
-/// In x/z: every platform's and ramp's area, merged.
+/// In x/z: her decks, ramps and shell merged: on her side, a seat stands on her shell.
 pub fn hull_of(layout: &ShipLayout) -> Rect2 {
     let mut hull: Option<Rect2> = None;
+    let sections = layout.structure.iter().flat_map(|s| &s.sections);
+    let shell = sections.map(|s| {
+        let beam = s.outline.iter().map(|p| p.x.abs()).fold(0.0, f64::max);
+        Rect2::new(
+            Vec2::new(s.x - s.length * 0.5, -beam),
+            Vec2::new(s.length, 2.0 * beam),
+        )
+    });
     let areas = layout
         .platforms
         .iter()
         .map(|p| p.area)
-        .chain(layout.ramps.iter().map(|r| r.area));
+        .chain(layout.ramps.iter().map(|r| r.area))
+        .chain(shell);
     for area in areas {
         hull = Some(hull.map_or(area, |h| h.merge(area)));
     }

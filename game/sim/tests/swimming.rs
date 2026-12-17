@@ -1191,14 +1191,14 @@ fn a_swimmer_alongside_her_keeps_the_seas_level() {
     sims::swim(&mut sim, 0, Vec3::new(-2.4, -8.0, 4.0), 0.0);
     let afloat = -rules.swim_depth;
     within(seat(&sim, 0).pos.y, afloat, 0.0001, "afloat in the sea");
-    let engine_room = tug
+    let bunker = tug
         .structure
         .as_ref()
         .expect("a structure")
-        .cell_named("engine_room");
+        .cell_named("bunker_s");
     assert_eq!(
         sim.pose().cell_at(seat(&sim, 0).pos),
-        engine_room,
+        bunker,
         "its feet in the cell's box"
     );
     assert_eq!(
