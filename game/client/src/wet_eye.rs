@@ -11,6 +11,9 @@ const BEADED: f32 = 0.82;
 /// The murk as the eye is in it, of the body of water's as looked into from over it.
 const THICK: f32 = 1.35;
 
+/// Metres the eye's waterline laps over her water as meshed: short of it, the dry room shows.
+const LAPS_OVER: f32 = 0.01;
+
 /// Metres the open sea's height may be off by: past it the waves drawn are not asked for.
 const SEA_SLACK: f32 = 0.5;
 
@@ -75,7 +78,10 @@ impl WetEye {
 /// `height` the eye's over the world's level.
 pub fn immersion(over: Over, height: f32) -> Option<Immersion> {
     let (near, face, lean) = match over {
-        Over::Room(over, lean) => (over > -CLEAR_OF_FACE, height + over, Some(lean)),
+        Over::Room(over, lean) => {
+            let over = over + LAPS_OVER;
+            (over > -CLEAR_OF_FACE, height + over, Some(lean))
+        }
         Over::Sea(over, level) => (over > -CLEAR_OF_FACE - SEA_SLACK, level, None),
         Over::None => return None,
     };
@@ -118,7 +124,8 @@ mod tests {
 
     #[test]
     fn the_water_is_drawn_from_just_over_its_face() {
-        assert!(immersion(Over::Room(0.5, Vec2::ZERO), 3.0).is_some_and(|water| water.face == 3.5));
+        assert!(immersion(Over::Room(0.5, Vec2::ZERO), 3.0)
+            .is_some_and(|water| water.face == 3.5 + LAPS_OVER));
         assert!(immersion(Over::Room(-0.1, Vec2::ZERO), 3.0).is_some());
         assert!(immersion(Over::Room(-0.5, Vec2::ZERO), 3.0).is_none());
         assert!(immersion(Over::Room(f32::NEG_INFINITY, Vec2::ZERO), 3.0).is_none());

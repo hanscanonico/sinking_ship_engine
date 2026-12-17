@@ -3,6 +3,7 @@
 #import common
 
 const WET_LAYERS: u32 = 4u;
+const WATER_RINGS: u32 = 48u;
 const WET_SIZE: vec2<f32> = vec2<f32>(224.0, 128.0);
 
 struct WetMap {
@@ -11,6 +12,8 @@ struct WetMap {
     scale: vec4<f32>,
     // xy the low corner (x, z), z the floor, w the top.
     layers: array<vec4<f32>, WET_LAYERS>,
+    // Two a ring: xyz where, w seconds since; then x how hard, 0 past the last.
+    rings: array<vec4<f32>, WATER_RINGS>,
 };
 @group(0) @binding(16) var wet_texels: texture_2d_array<f32>;
 @group(0) @binding(29) var<uniform> wet_map: WetMap;
@@ -26,6 +29,48 @@ const WET_RUNS: f32 = 0.06;
 const WET_STANDS: f32 = 0.55;
 // Metres a floor is read aside by, so its edge does not show the map's columns.
 const WET_STRAYS: f32 = 0.34;
+
+// A ring's way out (m/s), metres between its crests, the breadth of its train, its steepest slope.
+const RING_FAST: f32 = 0.62;
+const RING_CRESTS: f32 = 0.15;
+const RING_TRAIN: f32 = 0.16;
+const RING_STEEP: f32 = 0.5;
+const RING_DIES: f32 = 1.3;
+
+// The slope that whatever touched the water gives it here, x and z; `foot` metres a pixel.
+fn water_rings(world: vec3<f32>, foot: f32) -> vec2<f32> {
+    var slope = vec2<f32>(0.0);
+    let seen = 1.0 - smoothstep(0.25 * RING_CRESTS, 0.7 * RING_CRESTS, foot);
+    if (seen <= 0.0) { return slope; }
+    for (var k = 0u; k < WATER_RINGS; k = k + 2u) {
+        let hard = wet_map.rings[k + 1u].x;
+        if (hard <= 0.0) { break; }
+        let ring = wet_map.rings[k];
+        let off = world - ring.xyz;
+        let far = length(off.xz);
+        let train = RING_TRAIN * (1.0 + 0.8 * ring.w);
+        let from_crest = far - RING_FAST * ring.w;
+        if (abs(from_crest) > 2.5 * train || abs(off.y) > 0.5) { continue; }
+        let reach = from_crest / train;
+        let wave = cos(from_crest * 6.2831853 / RING_CRESTS) * exp(-reach * reach);
+        let left = hard * exp(-RING_DIES * ring.w) / sqrt(1.0 + 2.5 * far);
+        slope += off.xz / max(far, 1e-3) * (wave * left * smoothstep(0.0, 0.08, far));
+    }
+    return slope * (RING_STEEP * seen);
+}
+
+// Texels a floor is read round by: a column is wet or dry, and an edge aslant of them is all steps.
+const WET_ROUND: f32 = 0.8;
+
+fn wet_held(uv: vec2<f32>, layer: u32, level: bool, clamped: sampler) -> vec2<f32> {
+    if (!level) { return textureSampleLevel(wet_texels, clamped, uv, i32(layer), 0.0).xy; }
+    let o = WET_ROUND / WET_SIZE;
+    var held = textureSampleLevel(wet_texels, clamped, uv + o * vec2<f32>(0.92, 0.38), i32(layer), 0.0).xy;
+    held += textureSampleLevel(wet_texels, clamped, uv + o * vec2<f32>(-0.38, 0.92), i32(layer), 0.0).xy;
+    held += textureSampleLevel(wet_texels, clamped, uv + o * vec2<f32>(-0.92, -0.38), i32(layer), 0.0).xy;
+    held += textureSampleLevel(wet_texels, clamped, uv + o * vec2<f32>(0.38, -0.92), i32(layer), 0.0).xy;
+    return held * 0.25;
+}
 
 struct Soaked {
     // 1 soaked through, 0 dry.
@@ -43,14 +88,15 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
     if (count == 0u) { return out; }
     let p = (wet_map.to_local * vec4<f32>(world, 1.0)).xyz;
     let n = (wet_map.to_local * vec4<f32>(geo, 0.0)).xyz;
-    let strays = vec2<f32>(cloud_noise(p.xz * 3.1), cloud_noise(p.zx * 2.7 + 19.3)) + 0.4 * vec2<f32>(cloud_noise(p.xz * 9.0 + 3.1), cloud_noise(p.zx * 8.3));
-    let aside = (strays - 0.7) * (WET_STRAYS * smoothstep(0.75, 0.95, n.y));
+    // Slow enough that its slope stays under 1: a steeper one folds the edge into teeth.
+    let strays = vec2<f32>(cloud_noise(p.xz * 1.3), cloud_noise(p.zx * 1.1 + 19.3)) + 0.12 * vec2<f32>(cloud_noise(p.xz * 5.0 + 3.1), cloud_noise(p.zx * 4.3));
+    let aside = (strays - 0.56) * (WET_STRAYS * smoothstep(0.75, 0.95, n.y));
     for (var k = 0u; k < count; k = k + 1u) {
         let layer = wet_map.layers[k];
         if (p.y < layer.z - wet_map.scale.z || p.y >= layer.w) { continue; }
         let uv = (p.xz + n.xz * WET_OFF_WALL + aside - layer.xy) * wet_map.scale.y / WET_SIZE;
         if (any(uv <= vec2<f32>(0.0)) || any(uv >= vec2<f32>(1.0))) { continue; }
-        let held = textureSampleLevel(wet_texels, clamped, uv, i32(k), 0.0).xy;
+        let held = wet_held(uv, k, n.y > 0.9, clamped);
         if (held.y <= 0.004) { continue; }
         let mark = layer.z - wet_map.scale.z + held.x * wet_map.scale.w;
         let along = p.x * (1.0 - abs(n.x)) + p.z * (1.0 - abs(n.z));
@@ -64,7 +110,7 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
         // A floor dries in patches, a wall evenly but for its runs.
         let patches = 0.65 * cloud_noise(p.xz * 1.3) + 0.35 * mix(cloud_noise(p.xz * 6.1 + 7.7), 0.5, calm);
         let wall = saturate(held.y * 1.6) * (0.75 + 0.25 * runs);
-        let floor_ = smoothstep(patches - 0.25, patches + 0.15, held.y * 1.2);
+        let floor_ = smoothstep(patches - 0.35, patches + 0.4, held.y * 1.25);
         out.wet = max(out.wet, under * mix(wall, floor_, level));
         let stands = smoothstep(WET_STANDS, WET_STANDS + 0.2, held.y * 0.75 + 0.5 * (1.0 - patches) - 0.12);
         out.film = max(out.film, under * level * stands);

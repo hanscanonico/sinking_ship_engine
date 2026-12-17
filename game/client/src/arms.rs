@@ -30,7 +30,7 @@ pub struct Own<'a> {
     pub alpha: f32,
     pub inside: bool,
     pub seconds: f32,
-    pub over_sea: f32,
+    pub over_water: f32,
     /// `view::deck_up`: what the arms heave with as she heels.
     pub deck_up: Vec3,
     pub camera: &'a Camera,
@@ -319,6 +319,9 @@ fn arm_poses_shoulders() -> Vec3 {
     drawing::arm_poses::SHOULDERS
 }
 
+/// Metres from a wrist to the middle of its hand.
+const HAND: f32 = 0.09;
+
 pub struct Arms {
     arms: FirstPersonArms,
     rig: Option<Rig>,
@@ -329,6 +332,8 @@ pub struct Arms {
     joints: Vec<Mat4>,
     /// The holder in the world and whether inside her, for its charge's sparks; none hidden.
     held: Option<(Mat4, bool)>,
+    /// The middle of each hand in the world, left first.
+    hands: Option<[Vec3; 2]>,
 }
 
 impl Arms {
@@ -341,12 +346,18 @@ impl Arms {
             globals: Vec::new(),
             joints: Vec::new(),
             held: None,
+            hands: None,
         }
     }
 
     pub fn hide(&mut self) {
         self.arms.hide();
         self.held = None;
+        self.hands = None;
+    }
+
+    pub fn hands(&self) -> Option<[Vec3; 2]> {
+        self.hands
     }
 
     /// Unity's `SeatCharge`, own: sparks off its fists, flying away from the eye.
@@ -375,7 +386,7 @@ impl Arms {
             own.seconds,
             ArmsView {
                 inside: own.inside,
-                over_sea: own.over_sea,
+                over_water: own.over_water,
                 eye: axes,
             },
         );
@@ -401,7 +412,16 @@ impl Arms {
             axes.z_axis.extend(0.0),
             own.camera.position.extend(1.0),
         );
-        self.held = Some((eye * frame.holder, frame.inside));
+        let holder = eye * frame.holder;
+        self.held = Some((holder, frame.inside));
+        let p = &frame.pose;
+        self.hands = Some(
+            [
+                (p.left_hand, p.left_fingers),
+                (p.right_hand, p.right_fingers),
+            ]
+            .map(|(wrist, fingers)| holder.transform_point3(wrist + fingers * HAND)),
+        );
         let palette_offset = palette.len() as u32;
         palette.extend_from_slice(&self.joints);
         let look = crowd.look(own.seat);
@@ -556,7 +576,7 @@ mod tests {
             0.0,
             ArmsView {
                 inside: false,
-                over_sea: 0.0,
+                over_water: 0.0,
                 eye: Mat3::IDENTITY,
             },
         );
@@ -569,7 +589,7 @@ mod tests {
                 1.0 / 60.0,
                 ArmsView {
                     inside: false,
-                    over_sea: 0.0,
+                    over_water: 0.0,
                     eye: Mat3::IDENTITY,
                 },
             );
@@ -723,7 +743,7 @@ mod tests {
                     1.0 / 60.0,
                     ArmsView {
                         inside: false,
-                        over_sea: 0.0,
+                        over_water: 0.0,
                         eye,
                     },
                 );

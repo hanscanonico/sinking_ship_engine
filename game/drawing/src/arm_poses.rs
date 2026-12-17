@@ -14,6 +14,10 @@ pub(crate) const SQUASH: f32 = 0.55;
 pub(crate) const UNDER_FACE: f32 = 0.22;
 
 pub(crate) const LARGEST: f32 = 5.0;
+/// The same inside her, where a wall is within reach and the water is seen into.
+const UNDER_FACE_INSIDE: f32 = 0.08;
+const LARGEST_INSIDE: f32 = 1.6;
+const LOWERED: f32 = 0.2;
 
 pub const SHOULDERS: Vec3 = Vec3::new(0.0, -0.26, 0.05);
 
@@ -167,13 +171,26 @@ fn hauling() -> ArmPose {
     .normalized()
 }
 
-/// SQUASH, but a stroke in the open sea as large as puts its hands under the sea's face.
-pub(crate) fn size_of(arm_move: ArmMove, inside: bool, over_sea: f32) -> f32 {
-    if arm_move != ArmMove::Swim || inside || over_sea <= 0.0 {
+/// SQUASH, but a stroke is as large as puts its hands under the water's face.
+pub(crate) fn size_of(arm_move: ArmMove, inside: bool, over_water: f32) -> f32 {
+    if arm_move != ArmMove::Swim || over_water <= 0.0 {
         return SQUASH;
     }
 
-    ((over_sea + UNDER_FACE) / -stroke_out().left_hand.y).clamp(SQUASH, LARGEST)
+    let (under, largest) = if inside {
+        (UNDER_FACE_INSIDE, LARGEST_INSIDE)
+    } else {
+        (UNDER_FACE, LARGEST)
+    };
+    ((over_water + under) / -stroke_out().left_hand.y).clamp(SQUASH, largest)
+}
+
+/// Metres the hands still stand over the water at that size, inside her.
+pub(crate) fn short_of(arm_move: ArmMove, inside: bool, over_water: f32, size: f32) -> f32 {
+    if arm_move != ArmMove::Swim || !inside || over_water <= 0.0 {
+        return 0.0;
+    }
+    (over_water + UNDER_FACE_INSIDE + stroke_out().left_hand.y * size).clamp(0.0, LOWERED)
 }
 
 pub fn of(entry: &Snapshot) -> ArmMove {
@@ -510,7 +527,8 @@ mod tests {
             }
         }
 
-        assert_eq!(size_of(ArmMove::Swim, true, 0.3), SQUASH);
+        assert!(size_of(ArmMove::Swim, true, 0.3) <= LARGEST_INSIDE);
+        assert_eq!(size_of(ArmMove::Swim, true, -0.1), SQUASH);
         assert_eq!(size_of(ArmMove::AtRest, false, 0.3), SQUASH);
         assert_eq!(size_of(ArmMove::Swim, false, -0.2), SQUASH);
     }

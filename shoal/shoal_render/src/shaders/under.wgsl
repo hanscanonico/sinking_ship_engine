@@ -21,7 +21,7 @@ struct Under {
 @group(0) @binding(5) var tiling: sampler;
 
 // How light in the murk the view's own light leaves it, and the metres the murk closes over.
-const MURK_GAIN: f32 = 1.8;
+const MURK_GAIN: f32 = 3.4;
 // How far the swell of the water bends the view, in shares of the screen.
 const SWAY: f32 = 0.0035;
 // The cosine past which the world over the face is seen through it, and the turn's softness.
@@ -29,17 +29,37 @@ const WINDOW: f32 = 0.661;
 const WINDOW_SOFT: f32 = 0.06;
 // The ripples on the face: their length (m) and slope.
 const RIPPLE: f32 = 0.55;
-const RIPPLE_SLOPE: f32 = 0.05;
+const RIPPLE_SLOPE: f32 = 0.08;
 // Caustics: a net this wide (m), this strong, gone at this depth (m).
 const NET: f32 = 0.42;
-const NET_LIGHT: f32 = 0.9;
+const NET_LIGHT: f32 = 2.2;
+// Metres more than a thing is sunk that its light has come through the water, aslant.
+const ASLANT: f32 = 0.35;
 const NET_DEPTH: f32 = 3.0;
 // The meniscus on the glass of the eye, metres at the near plane.
-const MENISCUS: f32 = 0.0022;
+const MENISCUS: f32 = 0.003;
+const MENISCUS_DARK: f32 = 0.5;
 const LAP: f32 = 0.0035;
 const MOTES: u32 = 5u;
 const MOTE_LIGHT: f32 = 0.35;
+// Metres between the light's threads on the underside, and how bright they are.
+const SHIMMER: f32 = 0.55;
+const SHIMMER_LIGHT: f32 = 0.26;
+// How much brighter they are toward the light straight over the eye.
+const SHIMMER_OVER: f32 = 4.0;
+const FACE_LAPS: f32 = 0.012;
 const HALF_TEXEL: f32 = 0.001953125;
+// The march along the underside's mirror: steps, the first's metres, each by how much longer.
+const MIRROR_STEPS: u32 = 20u;
+const MIRROR_FIRST: f32 = 0.08;
+const MIRROR_ON: f32 = 1.25;
+// Metres the eye's own arms reach: the screen has but one side of them, so they are not mirrored.
+const ARMS: f32 = 1.1;
+const HANDS: f32 = 0.72;
+const HANDS_WIDE: f32 = 0.32;
+const HANDS_HIGH: f32 = 0.55;
+// Share of the screen a look fades into the murk over, where it leaves at its foot or head.
+const FADES: f32 = 0.35;
 // Metres over which the slope of a wave across the eye is taken.
 const ACROSS: f32 = 0.2;
 
@@ -183,6 +203,69 @@ fn folded(uv: vec2<f32>) -> vec2<f32> {
     return clamp(1.0 - abs(1.0 - abs(uv)), vec2<f32>(0.002), vec2<f32>(0.998));
 }
 
+// What the face's underside mirrors: where on the screen, z metres on, w how far to believe it.
+fn mirrored(foot: vec3<f32>, dir: vec3<f32>, eye: vec3<f32>) -> vec4<f32> {
+    var hidden = vec4<f32>(0.5, 0.5, 0.0, 0.0);
+    var last = 0.0;
+    var s = MIRROR_FIRST;
+    for (var k = 0u; k < MIRROR_STEPS; k = k + 1u) {
+        let out = seen_at(foot + dir * s).z <= 0.0;
+        let struck = met(foot + dir * s, eye, s - last);
+        // It went in behind the hand: where is not on the screen, only the hand's own edge is.
+        if (hidden.w > 0.0 && !out && behind(foot + dir * s, eye) > 0.0) { return hidden; }
+        if (out || struck) {
+            var near = last;
+            var far = s;
+            for (var h = 0u; h < 6u; h = h + 1u) {
+                let mid = 0.5 * (near + far);
+                let p = foot + dir * mid;
+                let past = select(behind(p, eye) > 0.0, seen_at(p).z <= 0.0, out);
+                if (past) { far = mid; } else { near = mid; }
+            }
+            // Out at a side the view's edge is drawn on; out at its foot or its head, the murk.
+            let uv = seen_at(foot + dir * near).xy;
+            return vec4<f32>(folded(uv), far, smoothstep(0.0, FADES, min(uv.y, 1.0 - uv.y)));
+        }
+        let at = seen_at(foot + dir * s).xy;
+        if (hidden.w <= 0.0 && handled(at)) {
+            // Behind a hand, the upright that stands over it, met where it goes on down.
+            let side = vec2<f32>(at.x, HANDS_HIGH - 0.02);
+            let there = world_at(side, max(depth_at(side), 1e-6));
+            let next = side + vec2<f32>(0.01, 0.0);
+            let along = world_at(next, max(depth_at(next), 1e-6)) - there;
+            let out_of = normalize(vec3<f32>(-along.z, 0.0, along.x) + vec3<f32>(1e-6, 0.0, 0.0));
+            let on = dot(there - foot, out_of) / (dot(dir, out_of) + 1e-5);
+            let far = select(on, 30.0, on <= 0.0);
+            hidden = vec4<f32>(side, max(far, s), smoothstep(0.0, FADES, 1.0 - at.y));
+        }
+        last = s;
+        s *= MIRROR_ON;
+    }
+    return hidden;
+}
+
+// Whether the screen shows the eye's own arms there.
+fn handled(uv: vec2<f32>) -> bool {
+    if (uv.y <= HANDS_HIGH || abs(uv.x - 0.5) >= HANDS_WIDE) { return false; }
+    let z = depth_at(uv);
+    return z > 0.0 && distance(world_at(uv, z), under.eye.xyz) < HANDS;
+}
+
+// A wall seen aslant lies far before a point a step behind it.
+fn met(p: vec3<f32>, eye: vec3<f32>, step: f32) -> bool {
+    let gap = behind(p, eye);
+    return gap > 0.0 && gap < 5.0 * step + 0.3;
+}
+
+// Metres a point lies behind what the screen shows there; below 0 before it, or behind the arms.
+fn behind(p: vec3<f32>, eye: vec3<f32>) -> f32 {
+    let on = seen_at(p);
+    let z = depth_at(on.xy);
+    if (on.z <= 0.0 || z <= 0.0) { return -1.0; }
+    let there = distance(world_at(on.xy, z), eye);
+    return select(distance(p, eye) - there, -1.0, handled(on.xy));
+}
+
 @fragment
 fn fs(i: Out) -> @location(0) vec4<f32> {
     let t = under.scatter.w;
@@ -207,9 +290,18 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     var far = 60.0;
     if (z > 0.0) { far = distance(world_at(uv, z), eye); }
     var to_face = 1e9;
-    if (dir.y > 1e-4) { to_face = max(face - eye.y, 0.0) / dir.y; }
+    if (dir.y > 1e-4) {
+        to_face = max(face - eye.y, 0.0) / dir.y;
+        if (under.waves.w < 0.5 && to_face < 20.0) {
+            // It laps the walls: a level face meets them in a ruled line.
+            let met_at = (eye.xz + dir.xz * to_face) / RIPPLE;
+            let lapped = noise(met_at * 1.6 + t * 0.5) + 0.5 * noise(met_at * 4.1 - t * 0.7) - 0.75;
+            to_face = max(to_face + FACE_LAPS * lapped * min(to_face, 3.0) / max(dir.y, 0.12), 0.0);
+        }
+    }
 
-    let murk = i.round * under.scatter.rgb * MURK_GAIN;
+    // Its light comes down through the face.
+    let murk = i.round * under.scatter.rgb * (MURK_GAIN * mix(0.65, 1.9, smoothstep(-0.7, 0.45, dir.y)));
     var light = vec3<f32>(0.0);
     var path = min(far, to_face);
     if (to_face < far) {
@@ -224,12 +316,18 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
         let through = smoothstep(WINDOW - WINDOW_SOFT, WINDOW + WINDOW_SOFT, dot(dir, n));
         let bent = seen_at(at + normalize(mix(dir, vec3<f32>(0.0, 1.0, 0.0), -0.25) + n * 0.1 - vec3<f32>(slope.x, 0.0, slope.y)) * 2.0);
         let shown = textureSampleLevel(scene, samp, folded(bent.xy), 0.0).rgb;
-        let above = mix(i.round, shown, mix(0.55, 1.0, bent.z));
+        // What stands before the face, a hand in the water, is not over it.
+        let there = depth_at(folded(bent.xy));
+        let before = there > 0.0 && distance(world_at(folded(bent.xy), there), eye) < max(to_face, ARMS);
+        let above = mix(i.round, shown, select(mix(0.55, 1.0, bent.z), 0.0, before));
         let down = reflect(dir, n);
-        let met = seen_at(at + down * 1.5);
-        let deep = textureSampleLevel(scene, samp, folded(met.xy), 0.0).rgb;
-        let below = mix(murk * 1.2, deep * exp(-under.absorb.rgb * 1.5), mix(0.2, 0.7, met.z));
-        light = mix(below, above * 1.15, through);
+        let on = mirrored(at, down, eye);
+        let deep = textureSampleLevel(scene, samp, on.xy, 0.0).rgb;
+        let below = mix(murk, deep, exp(-under.absorb.rgb * on.z) * on.w);
+        // Its ripples gather the room's light in threads along the underside.
+        let threads = net(at.xz / SHIMMER + n.xz * 1.5, t) + 0.5 * net(at.zx / (2.7 * SHIMMER), t * 0.6);
+        let shimmer = i.round * (SHIMMER_LIGHT * threads * exp(-0.18 * to_face) * (1.0 + SHIMMER_OVER * smoothstep(0.2, WINDOW, dot(dir, n))));
+        light = mix(below + shimmer, above * 1.35, through);
     } else {
         // The texel whose depth was read: filtered, the light behind a body rims it.
         light = textureLoad(scene, vec2<i32>(uv * vec2<f32>(textureDimensions(scene))), 0).rgb;
@@ -237,16 +335,19 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
             let at = eye + dir * far;
             let sunk = max(face - at.y, 0.0);
             let dapple = net(at.xz / NET + at.y * 0.6, t) * exp(-sunk / NET_DEPTH) * smoothstep(0.0, 0.1, sunk);
-            light *= 1.0 + NET_LIGHT * (dapple - 0.28);
+            light *= (1.0 + NET_LIGHT * (dapple - 0.2)) * exp(-under.absorb.rgb * (1.4 * sunk + ASLANT * smoothstep(0.0, 0.2, sunk)));
         }
     }
     let passed = exp(-under.absorb.rgb * path);
     var seen = light * passed + murk * (1.0 - passed);
     // Shafts: the murk brighter toward the light over it.
     let shaft = net(dir.xz / max(abs(dir.y) + 0.35, 0.1) * 2.2, t * 0.7) * smoothstep(-0.2, 0.7, dir.y);
-    seen += murk * shaft * 0.35 * (1.0 - passed.g);
+    seen += murk * shaft * 1.2 * (1.0 - passed.g);
     seen += i.round * MOTE_LIGHT * motes(eye, dir, path, t);
     let wet = smoothstep(0.0, -MENISCUS, over);
     let c = mix(clear.rgb, seen, max(wet, line * 0.8));
-    return vec4<f32>(c * (1.0 + 0.25 * line), clear.a);
+    // It bends the room's light up its own curve: dark under, a bright thread on its lip.
+    let curve = smoothstep(-3.0 * MENISCUS, -0.5 * MENISCUS, over) * (1.0 - smoothstep(-0.5 * MENISCUS, 0.2 * MENISCUS, over));
+    let lip = smoothstep(0.0, 0.5 * MENISCUS, over) * (1.0 - smoothstep(0.5 * MENISCUS, MENISCUS, over));
+    return vec4<f32>(c * (1.0 - MENISCUS_DARK * curve) + i.round * 0.9 * lip, clear.a);
 }

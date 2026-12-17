@@ -48,6 +48,13 @@ const DRAWN_FROM: usize = 5;
 const SUNK: f32 = 0.5;
 /// Metres water wells up through a hole over its deck's own.
 const WELLS_MOST: f32 = 0.22;
+/// Metres of water's depth a body takes along with it.
+const SWEPT: f32 = 0.5;
+/// Metres down from a stair's top step that water from over it comes in on.
+const HEAD: f32 = 0.45;
+/// Metres a second laid on a stair's head, least and most.
+const STEPS_WET: f64 = 0.06;
+const STEPS_SOAK: f64 = 0.5;
 
 /// A body in her water; ship space.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,6 +98,8 @@ struct Mouth {
     way: [f32; 2],
     /// Ship y.
     foot: f64,
+    /// Its columns are a stair's head.
+    stair: bool,
 }
 
 /// A column with no floor: the cell its water stands in or falls to, and the column it lands on.
@@ -177,6 +186,15 @@ impl FloodField {
             deck.x(to) - GRID * 0.5
         };
         Some((low, high))
+    }
+
+    /// Whether a stair stands under a point, on a deck whose water is drawn from here.
+    pub fn on_stair(&self, at: Vec3) -> bool {
+        self.awake().any(|(_, deck, pool)| {
+            let near = (deck.floor..deck.top + 0.6).contains(&at.y);
+            let column = deck.column_of(at.x, at.z).filter(|_| near);
+            column.is_some_and(|at| pool.within(deck, at) && deck.stair(at))
+        })
     }
 
     pub fn show(&mut self, now: &Flooding) {
@@ -406,6 +424,28 @@ impl FloodField {
             }
         }
 
+        // Water standing over a stairwell runs on its steps, however full the deck below stands.
+        for mouth in self.mouths.iter().filter(|m| m.stair && m.deck == index) {
+            let flow = now.pose.flows.get(mouth.passage).copied().unwrap_or(0.0);
+            let above = now.level(mouth.other);
+            let head = mouth.columns.first().map_or(f64::MAX, |&at| {
+                let (x, z) = (deck.x(at % deck.along), deck.z(at / deck.along));
+                now.up.dot(Vec3::new(x, mouth.foot, z))
+            });
+            if above <= now.level(mouth.cell) || above <= head {
+                continue;
+            }
+            let open: Vec<usize> = mouth
+                .columns
+                .iter()
+                .copied()
+                .filter(|&at| pool.within(deck, at) && pool.free(at))
+                .collect();
+            let share = flow * spent / (open.len().max(1) as f64 * GRID * GRID);
+            let each = share.clamp(STEPS_WET * spent, STEPS_SOAK * spent);
+            pour_in(pool, &open, [0.0; 2], each as f32, 0.1, spent as f32);
+        }
+
         for mouth in self.mouths.iter().filter(|mouth| mouth.deck == index) {
             let flow = now.pose.flows.get(mouth.passage).copied().unwrap_or(0.0);
             if flow > 1e-4 && now.level(mouth.other) < now.level(mouth.cell) {
@@ -463,16 +503,18 @@ impl FloodField {
                 // The share of the column its legs stand in.
                 let deep = ((h as f64 - foot.max(0.0)) / h as f64).clamp(0.0, 1.0);
                 let near = ((-far).exp() * deep) as f32;
-                let hold = near * (1.0 - (-9.0 * spent).exp());
+                // A deep column is not swept along whole: the rest of it slows what the body moves.
+                let swept = (SWEPT / h).min(1.0);
+                let hold = near * (1.0 - (-9.0 * spent).exp()) * swept;
                 let (u, v) = (wader.vel.x as f32, wader.vel.z as f32);
-                pool.u[at] += (u - pool.u[at]) * hold;
-                pool.v[at] += (v - pool.v[at]) * hold;
+                pool.u[at] += (u * swept - pool.u[at]) * hold;
+                pool.v[at] += (v * swept - pool.v[at]) * hold;
                 // Falling in throws it out all round.
                 let plunge = (-wader.vel.y as f32 - 1.0).clamp(0.0, 6.0);
                 if plunge > 0.0 {
                     let r = dx.hypot(dz).max(0.1) as f32;
-                    pool.u[at] += dx as f32 / r * plunge * hold * 0.6;
-                    pool.v[at] += dz as f32 / r * plunge * hold * 0.6;
+                    pool.u[at] += dx as f32 / r * plunge * swept * hold * 0.6;
+                    pool.v[at] += dz as f32 / r * plunge * swept * hold * 0.6;
                 }
                 let speed = u.hypot(v);
                 let broken = near * (speed * 0.5 + plunge) * spent;
@@ -494,7 +536,8 @@ impl FloodField {
             return;
         };
         let on = |l: &&Landing| {
-            l.cell == deck.cell as i32 && (deck.floor - 0.5..deck.top).contains(&l.at.y)
+            let stair = by_a_stair(deck, l.at);
+            l.cell == deck.cell as i32 && !stair && (deck.floor - 0.5..deck.top).contains(&l.at.y)
         };
         for landing in landings.iter().filter(on) {
             beat_white(pool, deck, landing, spent);
@@ -647,6 +690,7 @@ impl FloodField {
         }
         columns.sort_unstable();
         columns.dedup();
+        let stair = axis == 1 && from_the_head(deck, &mut columns);
         (!columns.is_empty()).then_some(Mouth {
             passage: joining.passage as usize,
             cell,
@@ -655,8 +699,29 @@ impl FloodField {
             columns,
             way: [inward.x as f32, inward.z as f32],
             foot,
+            stair,
         })
     }
+}
+
+/// Water down a stairwell comes in at the stair's head and runs down its steps.
+fn from_the_head(deck: &Deck, columns: &mut Vec<usize>) -> bool {
+    let step = |at: &usize| deck.stair(*at).then(|| deck.columns[*at].bed);
+    let Some(head) = columns.iter().filter_map(step).reduce(f32::max) else {
+        return false;
+    };
+    columns.retain(|at| step(at).is_some_and(|bed| bed > head - HEAD));
+    true
+}
+
+/// What would land here runs down the stair beside it (`inner_pours::off_the_stairs`).
+fn by_a_stair(deck: &Deck, at: Vec3) -> bool {
+    let by = |step: i32| step as f64 * GRID;
+    let mut round = (-3..=3).flat_map(|a| (-3..=3).map(move |b| (by(a), by(b))));
+    round.any(|(x, z)| {
+        let column = deck.column_of(at.x + x, at.z + z);
+        column.is_some_and(|column| deck.stair(column))
+    })
 }
 
 /// The water a fall lands in, broken and full of air round where it strikes.
@@ -794,6 +859,8 @@ mod tests {
             top: 3.0,
             columns: vec![column; along * wide],
             under_stairs: Vec::new(),
+            stairs: Vec::new(),
+            strung: Vec::new(),
             east: vec![f32::NEG_INFINITY; along * wide],
             south: vec![f32::NEG_INFINITY; along * wide],
             ribs: Vec::new(),
