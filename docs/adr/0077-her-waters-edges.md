@@ -1,6 +1,6 @@
 # 0077 — Her water's edges: thinned where it meets her, kept in its room, clear of what stands in it
 
-Status: accepted (2026-12-10); revised by 0159
+Status: accepted (2026-12-10); revised by 0159, 0169
 
 ## Context
 

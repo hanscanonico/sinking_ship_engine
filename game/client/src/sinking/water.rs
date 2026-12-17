@@ -180,6 +180,7 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
                 seconds: job.seconds,
                 eye: piece.seen,
                 waders: &piece.waders,
+                landings: &water.pours.pours().landings,
             });
             let cells = 0..piece.levels.len();
             water
