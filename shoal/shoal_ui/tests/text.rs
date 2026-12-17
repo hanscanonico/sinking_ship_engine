@@ -191,3 +191,42 @@ fn rasterized_glyphs_have_ink_and_effects_grow_them() {
     let (ws, hs, _, _) = rasterize(&f, &key(inter, ' ', Effect::None));
     assert_eq!((ws, hs), (0, 0));
 }
+
+#[test]
+fn no_letter_comes_out_inked_in_its_gaps_at_any_size() {
+    let (mut f, inter, bold, serif) = fonts();
+    let serif_bold = f
+        .load(fonts_dir().join("playfair_display.ttf"), Some(700.0))
+        .expect("playfair bold");
+    let mut wrong = Vec::new();
+    for font in [inter, bold, serif, serif_bold] {
+        for letter in ('a'..='z').chain('A'..='Z') {
+            let ink = |size: u32, subpixel| {
+                let key = GlyphKey {
+                    font,
+                    glyph: f.glyph(font, letter),
+                    size,
+                    subpixel,
+                    effect: Effect::None,
+                };
+                let sum: f32 = rasterize(&f, &key).3.iter().map(|&c| c as f32).sum();
+                sum / 255.0 / (size as f32 / 16.0).powi(2)
+            };
+            let large = ink(200 * 16, 0);
+            for size in 12 * 16..40 * 16 {
+                for subpixel in 0..4 {
+                    let small = ink(size, subpixel);
+                    if (small / large - 1.0).abs() > 0.15 {
+                        wrong.push((font, letter, size as f32 / 16.0, subpixel, small / large));
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "{} wrong: {:?}",
+        wrong.len(),
+        &wrong[..wrong.len().min(8)]
+    );
+}

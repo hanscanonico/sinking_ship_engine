@@ -49,6 +49,8 @@ FINISHES = {
     "Letters": dict(color=(0.035, 0.04, 0.06), metallic=0.0, roughness=0.45),
     "Faience": dict(color=(0.12, 0.25, 0.45), metallic=0.0, roughness=0.1),
     "Celadon": dict(color=(0.14, 0.36, 0.28), metallic=0.0, roughness=0.1),
+    "Painting": dict(color=(0.3, 0.28, 0.24), metallic=0.0, roughness=0.8),
+    "Silver": dict(color=(0.9, 0.87, 0.81), metallic=0.55, roughness=0.3),
     "Hemp": dict(color=(0.32, 0.19, 0.08), metallic=0.0, roughness=0.9),
 }
 

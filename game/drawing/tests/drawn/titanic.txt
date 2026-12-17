@@ -27,9 +27,9 @@ fittings MachineryFittings placements 691 quads 0 signs 0 panes 0 36eb584872a076
 fittings MastFittings placements 8 quads 0 signs 0 panes 0 a35f1871dac13a55
 fittings MooringFittings placements 28 quads 0 signs 0 panes 0 f2cce57690dfc399
 fittings PortFittings placements 2118 quads 0 signs 0 panes 0 c4d22ffe40907dd6
-fittings PublicFittings placements 786 quads 0 signs 0 panes 0 468a5407f0ab7281
+fittings PublicFittings placements 789 quads 0 signs 0 panes 0 7a62641e7b96361c
 fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
-fittings RoomDressing placements 802 quads 0 signs 0 panes 0 1cbca5513be4917e
+fittings RoomDressing placements 802 quads 0 signs 0 panes 0 6d766444901f5f54
 fittings ServiceFittings placements 522 quads 0 signs 0 panes 0 a53d90928991bb5f
 fittings StairFittings placements 5460 quads 0 signs 0 panes 0 723ec487ce724250
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2

@@ -1,5 +1,6 @@
-//! Her lifebuoys and the bonuses aboard, placed from two snapshots; it decides nothing.
+//! Her lifebuoys, loose furniture, cargo and bonuses, placed from two snapshots; decides nothing.
 
+use crate::fittings::{stand_scaled, way};
 use crate::ship_drawing;
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::bonus_kind::BonusKind;
@@ -8,8 +9,10 @@ use sim::match_state::MatchState;
 use sim::prop_state::PropBody;
 use sim::ship_bonus_spot::ShipBonusSpot;
 use sim::ship_layout::ShipLayout;
+use sim::ship_prop::ShipProp;
 use sim::sim_math::SimMath;
 use sim::snapshot_field::{field, Snapshot};
+use sim::vec2::Vec2 as SimVec2;
 use sim::vec3::Vec3 as SimVec3;
 use std::sync::Arc;
 
@@ -173,6 +176,67 @@ pub fn rings(
     placed
 }
 
+/// A loose prop's kind in her data, and the part of `props.glb` it is drawn as.
+pub const MODELLED: [(&str, &str); 3] = [
+    ("cargo", "cargo_crate"),
+    ("dining_table", "dining_table"),
+    ("dining_chair", "dining_chair"),
+];
+
+/// What stands on every dining table, in its part's own space (tools/models/saloon.py).
+pub const TABLE_LAID: (&str, &str) = ("dining_table", "table_laid");
+
+/// Share of a prop's radius to a side: a square within its circle.
+const PROP_SIDE: f64 = 0.85;
+
+/// Radians a metre moved, so slid chairs lie every which way (PropPlacing.DRIFT_TURN).
+const DRIFT_TURN: f64 = 0.3;
+
+/// How far a prop afloat leans, and the metres adrift it takes to: never at once.
+const AFLOAT_LEAN: f64 = 0.45;
+const LEANS_IN: f64 = 0.8;
+
+pub fn modelled(kind: &str) -> Option<usize> {
+    MODELLED.iter().position(|&(named, _)| named == kind)
+}
+
+/// Where it stands in her ship space, and a unit box's matrix there; None gone, hung or held.
+pub fn prop_stood(
+    prop: &ShipProp,
+    index: usize,
+    then: &Snapshot,
+    now: &Snapshot,
+    alpha: f64,
+) -> Option<(SimVec3, Mat4)> {
+    let state = PropBody::from_i32(field(now, "state").as_i32())?;
+    if matches!(state, PropBody::Lost | PropBody::Hung | PropBody::Held) {
+        return None;
+    }
+    let pos = field(then, "pos")
+        .as_vec3()
+        .lerp(field(now, "pos").as_vec3(), alpha);
+    let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
+    let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
+    let yaw = prop.facing_deg.to_radians() + moved * DRIFT_TURN * hand;
+    let front = way(SimVec2::new(yaw.cos(), yaw.sin()));
+    let across = way(SimVec2::new(yaw.sin(), -yaw.cos()));
+    let side = (prop.radius * PROP_SIDE * 2.0) as f32;
+    let size = Vec3::new(side, side, prop.height as f32);
+    let at = crate::axes::point(pos);
+    if state != PropBody::Floating {
+        return Some((pos, stand_scaled(at, across, front, Vec3::Y, size)));
+    }
+    let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32;
+    let stood = stand_scaled(Vec3::ZERO, across, front, Vec3::Y, size);
+    let turned = Mat4::from_axis_angle((across + front * 0.6).normalize(), lean);
+    Some((pos, Mat4::from_translation(at) * turned * stood))
+}
+
+/// A part brought to the unit box `prop_stood` places, its pivot kept.
+pub fn prop_fit(min: Vec3, max: Vec3) -> Mat4 {
+    Mat4::from_scale((max - min).max(Vec3::splat(0.01)).recip())
+}
+
 /// At a spot, loose or afloat (ADR 0105), and any staged for a picture.
 pub fn bonuses(
     current: &Snapshot,
@@ -287,6 +351,55 @@ pub fn ring_mesh(radius: f32, tube: f32) -> (Vec<Vec3>, Vec<Vec3>, [Vec<u32>; 2]
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sim::snapshot_field::SnapValue;
+
+    fn chair_at(pos: SimVec3, state: PropBody) -> (ShipProp, Snapshot) {
+        let prop = ShipProp {
+            kind: "dining_chair".to_owned(),
+            pos: SimVec3::new(10.0, 4.0, -2.0),
+            facing_deg: 90.0,
+            radius: 0.5,
+            height: 0.9,
+            ..ShipProp::default()
+        };
+        let mut entry = Snapshot::new();
+        entry.insert("state".into(), SnapValue::Int(state as i32));
+        entry.insert("pos".into(), SnapValue::Vec3(pos));
+        (prop, entry)
+    }
+
+    #[test]
+    fn a_loose_chair_stands_its_box_where_it_is_and_faces_its_way() {
+        let at = SimVec3::new(10.0, 4.0, -2.0);
+        let (prop, entry) = chair_at(at, PropBody::Grounded);
+        let (_, place) = prop_stood(&prop, 0, &entry, &entry, 0.5).expect("stood");
+        let fit = place * prop_fit(Vec3::new(-0.2, 0.0, -0.25), Vec3::new(0.2, 0.8, 0.25));
+        let top = fit.transform_point3(Vec3::new(0.0, 0.8, 0.0));
+        assert!((top - Vec3::new(10.0, 4.9, -2.0)).length() < 1e-4, "{top}");
+        assert!(place.determinant() > 0.0, "unmirrored");
+        let front = fit.transform_vector3(Vec3::Z).normalize();
+        assert!(front.distance(Vec3::Z) < 1e-5, "facing 90 degrees: {front}");
+    }
+
+    #[test]
+    fn a_slid_prop_turns_by_its_index_and_one_lost_or_held_is_not_stood() {
+        let at = SimVec3::new(12.0, 4.0, -2.0);
+        let (prop, slid) = chair_at(at, PropBody::Grounded);
+        let faces = |index: usize| {
+            let (_, place) = prop_stood(&prop, index, &slid, &slid, 0.0).expect("stood");
+            let front = place.transform_vector3(Vec3::Z);
+            front.z.atan2(front.x) - std::f32::consts::FRAC_PI_2
+        };
+        assert!((faces(0) - 0.6).abs() < 1e-4 && (faces(1) + 0.6).abs() < 1e-4);
+        for state in [PropBody::Lost, PropBody::Held, PropBody::Hung] {
+            let (prop, entry) = chair_at(at, state);
+            assert!(prop_stood(&prop, 0, &entry, &entry, 0.0).is_none());
+        }
+        let (prop, afloat) = chair_at(at, PropBody::Floating);
+        let (_, place) = prop_stood(&prop, 0, &afloat, &afloat, 0.0).expect("stood");
+        let up = place.transform_vector3(Vec3::Y).normalize();
+        assert!(up.y < 0.95 && up.y > 0.8, "afloat it leans: {up}");
+    }
 
     #[test]
     fn a_rings_faces_look_out_of_its_tube_in_two_paints() {

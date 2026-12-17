@@ -103,7 +103,7 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
 - A state record holds `ev`, the exposure its frame was metered to (EV100; `--kind state
   --fields ev,feet`): about 15 on a sunlit deck, 6 to 8 in her rooms by day, 0 at night.
 
-The look held to a baseline (GPU): 17 fixed shots across the fleet (`--list`) compared pixel
+The look held to a baseline (GPU): 18 fixed shots across the fleet (`--list`) compared pixel
 by pixel with the accepted ones in `looks/baseline` (tracked, in LFS). They are deterministic,
 so a single pixel off by more than the tolerance marks a shot. Run it before and after any
 change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`, and commit the

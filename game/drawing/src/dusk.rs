@@ -61,6 +61,19 @@ pub const DAY_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.75, 3.0, 5.0), (0.5, 2.
 /// ADR 0097: its dark left as it is (ADR 0042), only what her lamps light lowered.
 pub const NIGHT_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.0, 0.0, 0.0), (0.5, 2.0, 3.0)];
 
+/// The share of her lamps' cast an eye takes for white, the stops of warmth left, the most, 1/s.
+pub const LAMPS_TAKEN_FOR_WHITE: (f32, f32, f32, f32) = (0.6, 0.7, 1.3, 1.0);
+/// The stops of warmth left under a low sun, whose gold is no cast to take off.
+pub const GOLD_LEFT: f32 = 1.7;
+
+/// The stops of warmth an eye leaves, by the sun's degrees over the horizon.
+pub fn warmth_left(sun_deg: f32) -> f32 {
+    let high = (sun_deg - 8.0) / 12.0;
+    let set = (-2.0 - sun_deg) / 6.0;
+    let plain = LAMPS_TAKEN_FOR_WHITE.1;
+    plain + (GOLD_LEFT - plain) * (1.0 - high.max(set).clamp(0.0, 1.0))
+}
+
 /// Few and thin (Shoal's `Lighting::cloud_thickness`, 16 by day), cutting out stars.
 pub const NIGHT_CLOUDS: f32 = 0.12;
 pub const NIGHT_CLOUD_THICKNESS: f32 = 5.0;

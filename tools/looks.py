@@ -66,6 +66,11 @@ SHOTS = [
         "the smoking room: panelling, lamps",
     ),
     (
+        "titanic-dining",
+        ["--ship", "titanic", "--ticks", "200", "--room", "first-class dining"],
+        "the dining saloon: loose tables laid, chairs, her carpet",
+    ),
+    (
         "titanic-near-seat",
         ["--ship", "titanic", "--ticks", "300", "--near", "3"],
         "a person close up",

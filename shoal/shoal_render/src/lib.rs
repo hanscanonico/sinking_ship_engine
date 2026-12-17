@@ -62,7 +62,7 @@ pub use atmosphere::Atmosphere;
 pub use camera::Camera;
 pub use config::RendererConfig;
 pub use debug_view::DebugView;
-pub use exposure::{ev100_to_exposure, Exposure, Highlights, EXPOSURE_CENTRE_WEIGHT};
+pub use exposure::{ev100_to_exposure, Exposure, Highlights, WhiteBalance, EXPOSURE_CENTRE_WEIGHT};
 pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
 pub use lighting::{Lighting, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};

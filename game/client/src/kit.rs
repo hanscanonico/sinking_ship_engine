@@ -398,6 +398,9 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Faience => ([0.1, 0.25, 0.5], 0.0, 0.15, NONE),
         Finish::Celadon => ([0.4, 0.55, 0.45], 0.0, 0.15, NONE),
         Finish::Hemp => ([0.32, 0.19, 0.08], 0.0, 0.95, NONE),
+        Finish::Painting => ([0.2, 0.18, 0.14], 0.0, 0.8, NONE),
+        // Not all metal: the rooms' probes are dim, and silver would stand black in them.
+        Finish::Silver => ([0.9, 0.87, 0.81], 0.55, 0.3, NONE),
         Finish::Daylight => ([0.012, 0.016, 0.02], 0.0, 0.04, NONE),
         Finish::RedLetters => ([0.5, 0.04, 0.035], 0.0, 0.45, NONE),
         Finish::Tarpaulin => ([0.3, 0.3, 0.25], 0.0, 0.8, NONE),
@@ -578,7 +581,7 @@ pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
         Finish::Glass | Finish::Shard | Finish::Dark | Finish::Daylight => None,
         Finish::Lamplit | Finish::Curtained | Finish::Blind | Finish::DeckLamp => None,
         Finish::Glow | Finish::Fire | Finish::Mirror => None,
-        Finish::Letters | Finish::RedLetters | Finish::Ice => None,
+        Finish::Letters | Finish::RedLetters | Finish::Ice | Finish::Painting | Finish::Silver => None,
     }
 }
 
@@ -918,7 +921,7 @@ mod tests {
         use Finish::*;
         let none = [
             Glass, Shard, Dark, Daylight, Lamplit, Curtained, Blind, DeckLamp, Glow, Fire, Mirror,
-            Letters, RedLetters, Ice,
+            Letters, RedLetters, Ice, Painting, Silver,
         ];
         let soft = [
             Canvas, Linen, Baize, Upholstery, Leather, Serge, Tarpaulin, Damask, Coal, Opal,

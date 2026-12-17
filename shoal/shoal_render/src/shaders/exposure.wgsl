@@ -5,7 +5,12 @@ struct MeterParams {
     b: vec4<f32>,   // x = min EV100, y = max EV100, z = compensation (EV), w = speed up (1/s)
     c: vec4<f32>,   // x speed down (1/s), y low percentile, z high percentile, w centre weight
     d: vec4<f32>,   // x highlights' share (0 off), y their stops over grey, z most stopped down
+    w: vec4<f32>,   // white balance: x share (0 off), y spare stops, z most stops, w speed (1/s)
 };
+
+// How warm a colour is, log2(red / blue), counted in steps over this many stops either side.
+const WARM_REACH: f32 = 4.0;
+const WARM_STEPS: f32 = 64.0;
 
 // 1 at the corners, 1 + the centre weight in the middle (exposure.rs's `centre_weight`).
 fn centre_weight(uv: vec2<f32>) -> u32 {
@@ -14,15 +19,18 @@ fn centre_weight(uv: vec2<f32>) -> u32 {
     return 1u + u32(round(mp.c.w * fall * fall));
 }
 @group(0) @binding(0) var hdr: texture_2d<f32>;
-@group(0) @binding(1) var<storage, read_write> hist: array<atomic<u32>, 256>;
+// The last two: the warmth summed, and the weight it was summed over.
+@group(0) @binding(1) var<storage, read_write> hist: array<atomic<u32>, 258>;
 @group(0) @binding(2) var<storage, read_write> state: array<f32, 4>;
 @group(0) @binding(3) var<uniform> mp: MeterParams;
 
 var<workgroup> local_bins: array<atomic<u32>, 256>;
+var<workgroup> local_warm: array<atomic<u32>, 2>;
 
 @compute @workgroup_size(16, 16)
 fn build(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     atomicStore(&local_bins[li], 0u);
+    if (li < 2u) { atomicStore(&local_warm[li], 0u); }
     workgroupBarrier();
     let dims = textureDimensions(hdr);
     let p = gid.xy * 2u;
@@ -35,11 +43,20 @@ fn build(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocatio
             bin = u32(clamp(t * 254.0 + 1.0, 1.0, 255.0));
         }
         atomicAdd(&local_bins[bin], centre_weight((vec2<f32>(p) + 0.5) / vec2<f32>(dims)));
+        if (bin > 0u && mp.w.x > 0.0) {
+            let warmth = clamp(log2(max(c.r, 1e-6) / max(c.b, 1e-6)), -WARM_REACH, WARM_REACH);
+            atomicAdd(&local_warm[0], u32(round((warmth + WARM_REACH) * WARM_STEPS)));
+            atomicAdd(&local_warm[1], 1u);
+        }
     }
     workgroupBarrier();
     let n = atomicLoad(&local_bins[li]);
     if (n > 0u) {
         atomicAdd(&hist[li], n);
+    }
+    if (li < 2u) {
+        let warm = atomicLoad(&local_warm[li]);
+        if (warm > 0u) { atomicAdd(&hist[256u + li], warm); }
     }
 }
 
@@ -68,6 +85,17 @@ fn average(@builtin(local_invocation_index) li: u32) {
     if (li != 0u) { return; }
     var total = 0.0;
     for (var i = 1u; i < 256u; i = i + 1u) { total += f32(counts[i]); }
+    let warm_sum = f32(atomicExchange(&hist[256], 0u));
+    let warm_over = f32(atomicExchange(&hist[257], 0u));
+    if (mp.w.x > 0.0 && warm_over > 0.0) {
+        // exposure.rs's `WhiteBalance::stops`.
+        let warmth = warm_sum / warm_over / WARM_STEPS - WARM_REACH;
+        let aim = min(max(warmth - mp.w.y, 0.0) * mp.w.x, mp.w.z);
+        let rate = select(1.0 - exp(-mp.a.z * mp.w.w), 1.0, mp.a.w > 0.5);
+        state[2] += (aim - state[2]) * rate;
+    } else {
+        state[2] = 0.0;
+    }
     var ev = state[1];
     if (total > 0.0) {
         let lo = total * mp.c.y;

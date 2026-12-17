@@ -55,6 +55,7 @@ mod spray;
 mod straps;
 mod swinging;
 mod trimmings;
+pub mod ui_art;
 pub mod ui_look;
 pub mod veil;
 mod view;
@@ -287,6 +288,7 @@ pub fn run() {
         // The day's light until a sky is put on it (`Play::light_sky`), exposed as the day's.
         light: Lighting {
             local_exposure: applied::local_exposure(Some(drawing::dusk::DAY_LOCAL_EXPOSURE)),
+            white_balance: Some(applied::white_balance(sun)),
             ..Lighting::from_sun_elevation(sun, 200.0)
         },
         her,
