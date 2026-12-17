@@ -46,6 +46,7 @@ pub mod eye_fill;
 pub mod eye_hold;
 pub mod failure_planner;
 pub mod far_cull;
+
 pub mod figure_detail;
 pub mod figure_look;
 pub mod figure_move;
@@ -142,6 +143,7 @@ pub mod room_sides;
 pub mod room_sound;
 pub mod room_space;
 pub mod room_walls;
+pub mod rumble;
 pub mod sail_rig;
 pub mod sea_planner;
 pub mod sea_stir;

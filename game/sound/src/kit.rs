@@ -190,6 +190,14 @@ pub struct MusicSpec {
     pub match_db: f32,
     /// Seconds a full-scale crossfade takes.
     pub fade_seconds: f32,
+    /// The match's score, calmest first (`crate::score`).
+    pub layers: Vec<LayerSpec>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct LayerSpec {
+    pub file: String,
+    pub db: f32,
 }
 
 /// UiSounds.
@@ -212,6 +220,49 @@ pub struct BedSpec {
     pub lap_pitch: f32,
 }
 
+/// A sound kept up, or made by a body or a blow; `near` and `far` only for one placed.
+#[derive(Clone, Debug, Deserialize)]
+pub struct KeptSpec {
+    pub files: Vec<String>,
+    pub db: f32,
+    #[serde(default = "one")]
+    pub near: f32,
+    #[serde(default = "one")]
+    pub far: f32,
+    #[serde(default = "one")]
+    pub pitch: f32,
+    pub priority: u8,
+    #[serde(default = "one")]
+    pub send: f32,
+}
+
+/// `crate::kept`'s.
+#[derive(Clone, Debug, Deserialize)]
+pub struct KeptSpecs {
+    pub engine: KeptSpec,
+    pub pour: KeptSpec,
+    pub alarm: KeptSpec,
+    /// Under a full shove's impact.
+    pub weight: KeptSpec,
+    pub heart: KeptSpec,
+    pub breath_in: KeptSpec,
+    pub breath_out: KeptSpec,
+}
+
+impl KeptSpecs {
+    fn all(&self) -> [&KeptSpec; 7] {
+        [
+            &self.engine,
+            &self.pour,
+            &self.alarm,
+            &self.weight,
+            &self.heart,
+            &self.breath_in,
+            &self.breath_out,
+        ]
+    }
+}
+
 #[derive(Deserialize)]
 struct KitFile {
     files: BTreeMap<String, String>,
@@ -220,6 +271,7 @@ struct KitFile {
     music: MusicSpec,
     ui: UiSpec,
     beds: BedSpec,
+    kept: KeptSpecs,
 }
 
 #[derive(Clone, Debug)]
@@ -231,6 +283,7 @@ pub struct SoundKit {
     pub music: MusicSpec,
     pub ui: UiSpec,
     pub beds: BedSpec,
+    pub kept: KeptSpecs,
     cues: HashMap<CueKind, CueSpec>,
 }
 
@@ -269,6 +322,7 @@ impl SoundKit {
             music: file.music,
             ui: file.ui,
             beds: file.beds,
+            kept: file.kept,
             cues,
         })
     }
@@ -309,6 +363,10 @@ impl SoundKit {
             .into_iter()
             .cloned(),
         );
+        all.extend(self.music.layers.iter().map(|layer| layer.file.clone()));
+        for spec in self.kept.all() {
+            all.extend(spec.files.iter().cloned());
+        }
         all.extend(
             [&self.beds.sea, &self.beds.wind, &self.beds.rush]
                 .into_iter()

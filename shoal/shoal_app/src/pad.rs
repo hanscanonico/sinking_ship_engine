@@ -1,6 +1,7 @@
 //! A pad's state, read by the game as the keyboard's is, and the pads themselves through gilrs.
 
 use gilrs::ev::EventType;
+use gilrs::ff::{BaseEffect, BaseEffectType, Effect, EffectBuilder, Replay, Ticks};
 use gilrs::{Axis, Button, GamepadId, Gilrs, GilrsBuilder};
 
 /// Named by its place, as pads print different letters on it.
@@ -245,10 +246,68 @@ fn reach((x, y): (f32, f32)) -> (f64, f64) {
     (x * reach, y * reach)
 }
 
+/// A pad's two motors, each an effect that never ends, as loud as it is asked.
+struct Motors {
+    strong: Effect,
+    weak: Effect,
+    asked: (f32, f32),
+}
+
+/// A change smaller than this is not worth a word to the driver.
+const FELT: f32 = 0.02;
+
+impl Motors {
+    fn of(gilrs: &mut Gilrs, id: GamepadId) -> Result<Motors, gilrs::ff::Error> {
+        let mut forever = |kind| -> Result<Effect, gilrs::ff::Error> {
+            let scheduling = Replay {
+                play_for: Ticks::from_ms(1_000),
+                ..Replay::default()
+            };
+            let effect = EffectBuilder::new()
+                .add_effect(BaseEffect {
+                    kind,
+                    scheduling,
+                    ..BaseEffect::default()
+                })
+                .gamepads(&[id])
+                .gain(0.0)
+                .finish(gilrs)?;
+            effect.play()?;
+            Ok(effect)
+        };
+        let magnitude = u16::MAX;
+        Ok(Motors {
+            strong: forever(BaseEffectType::Strong { magnitude })?,
+            weak: forever(BaseEffectType::Weak { magnitude })?,
+            asked: (0.0, 0.0),
+        })
+    }
+
+    fn turn(&mut self, (strong, weak): (f32, f32)) -> Result<(), gilrs::ff::Error> {
+        let asked = (strong.clamp(0.0, 1.0), weak.clamp(0.0, 1.0));
+        if differs(asked.0, self.asked.0) {
+            self.strong.set_gain(asked.0)?;
+            self.asked.0 = asked.0;
+        }
+        if differs(asked.1, self.asked.1) {
+            self.weak.set_gain(asked.1)?;
+            self.asked.1 = asked.1;
+        }
+        Ok(())
+    }
+}
+
+/// Worth telling; stopping always is.
+fn differs(asked: f32, was: f32) -> bool {
+    (asked - was).abs() >= FELT || (asked == 0.0 && was != 0.0)
+}
+
 /// The machine's pads; the one touched last is the player's.
 pub(crate) struct Pads {
     gilrs: Option<Gilrs>,
     active: Option<GamepadId>,
+    /// `None` inside for a pad that has none, or whose driver refused.
+    motors: Option<(GamepadId, Option<Motors>)>,
 }
 
 impl Pads {
@@ -256,6 +315,7 @@ impl Pads {
         Pads {
             gilrs: None,
             active: None,
+            motors: None,
         }
     }
 
@@ -275,6 +335,34 @@ impl Pads {
         Pads {
             gilrs,
             active: None,
+            motors: None,
+        }
+    }
+
+    /// The pad in hand's; one put down falls still.
+    pub(crate) fn rumble(&mut self, asked: (f32, f32)) {
+        let Some(gilrs) = &mut self.gilrs else {
+            return;
+        };
+        if self.motors.as_ref().map(|(id, _)| *id) != self.active {
+            // Dropped, an effect stops.
+            self.motors = None;
+            let Some(id) = self.active.filter(|_| asked != (0.0, 0.0)) else {
+                return;
+            };
+            let made = if gilrs.gamepad(id).is_ff_supported() {
+                Motors::of(gilrs, id)
+                    .inspect_err(|why| eprintln!("shoal: the pad will not shake: {why}"))
+                    .ok()
+            } else {
+                None
+            };
+            self.motors = Some((id, made));
+        }
+        if let Some((_, motors)) = &mut self.motors {
+            if motors.as_mut().is_some_and(|m| m.turn(asked).is_err()) {
+                *motors = None;
+            }
         }
     }
 
@@ -406,6 +494,13 @@ mod tests {
             pad.end_frame();
         }
         assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn a_motor_is_told_of_what_is_felt_and_always_to_stop() {
+        assert!(differs(0.5, 0.4) && differs(0.0, 0.01));
+        assert!(!differs(0.505, 0.5) && !differs(0.0, 0.0));
+        Pads::none().rumble((1.0, 1.0));
     }
 
     #[test]

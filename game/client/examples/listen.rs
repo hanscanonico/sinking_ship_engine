@@ -42,7 +42,7 @@ fn main() {
 
     let mut samples: Vec<i16> = Vec::new();
     let mut tick = 0u32;
-    println!("  time   rms dB  peak dB  voices  decay s  answer");
+    println!("  time   rms dB  peak dB  voices  decay s  answer  engine  pours  tension  score");
     let (mut sum, mut peak, mut voices, mut count) = (0.0f64, 0.0f32, 0, 0usize);
     loop {
         let seconds = f64::from(tick) / f64::from(sim::ticks::Ticks::RATE);
@@ -63,8 +63,10 @@ fn main() {
         voices = voices.max(heard.voices());
         if tick.is_multiple_of(5 * sim::ticks::Ticks::RATE as u32) {
             let space = heard.space();
+            let (engine, pours) = heard.kept();
+            let (tension, [dread, pulse, drive]) = heard.score();
             println!(
-                "{:>6.0}  {:>7.1}  {:>7.1}  {voices:>6}  {:>7.2}  {:>6.2}",
+                "{:>6.0}  {:>7.1}  {:>7.1}  {voices:>6}  {:>7.2}  {:>6.2}  {engine:>6.2}  {pours:>5}  {tension:>7.2}  {dread:.1} {pulse:.1} {drive:.1}",
                 seconds,
                 10.0 * (sum / count as f64).max(1e-12).log10(),
                 20.0 * peak.max(1e-6).log10(),

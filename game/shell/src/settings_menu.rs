@@ -23,6 +23,7 @@ pub enum Setting {
     Effects,
     Mouse,
     Stick,
+    Vibration,
     InvertY,
     Fov,
     ViewKick,
@@ -216,6 +217,14 @@ impl SettingsMenu {
                     settings.view_kick,
                     percent(settings.view_kick),
                 ),
+                slider(
+                    Setting::Vibration,
+                    "Vibration",
+                    0.0,
+                    1.0,
+                    settings.vibration,
+                    percent(settings.vibration),
+                ),
                 toggle(
                     Setting::Tips,
                     "Tips for new players",
@@ -344,6 +353,7 @@ impl SettingsMenu {
                     Setting::Stick => settings.stick_deg_per_second = value.round(),
                     Setting::Fov => settings.fov_deg = value.round(),
                     Setting::ViewKick => settings.view_kick = value,
+                    Setting::Vibration => settings.vibration = value,
                     Setting::RenderScale => settings.render_scale = graphics_quality::scale(value),
                     _ => return None,
                 }

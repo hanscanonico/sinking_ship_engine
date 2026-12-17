@@ -64,6 +64,8 @@ pub struct GameSettings {
     pub fov_deg: f32,
     /// How much a hit kicks the view, 0…1.
     pub view_kick: f32,
+    /// How hard a pad shakes, 0…1.
+    pub vibration: f32,
     pub window: Window,
     pub vsync: bool,
     /// One of [`MAX_FPS_CHOICES`]; 0 for none.
@@ -95,6 +97,7 @@ impl Default for GameSettings {
             invert_y: false,
             fov_deg: 100.0,
             view_kick: 1.0,
+            vibration: 1.0,
             window: Window::Borderless,
             vsync: true,
             max_fps: 0,
@@ -144,6 +147,7 @@ impl GameSettings {
         set(&mut self.stick_deg_per_second, "stickDegPerSecond");
         set(&mut self.fov_deg, "fovDeg");
         set(&mut self.view_kick, "viewKick");
+        set(&mut self.vibration, "vibration");
         set(&mut self.render_scale, "renderScale");
         if let Some(value) = flag("invertY") {
             self.invert_y = value;
@@ -192,6 +196,7 @@ impl GameSettings {
             "invertY": self.invert_y,
             "fovDeg": self.fov_deg,
             "viewKick": self.view_kick,
+            "vibration": self.vibration,
             "window": self.window as i32,
             "vsync": self.vsync,
             "maxFps": self.max_fps,
@@ -225,6 +230,7 @@ impl GameSettings {
         self.music = unit(self.music);
         self.effects = unit(self.effects);
         self.view_kick = unit(self.view_kick);
+        self.vibration = unit(self.vibration);
         self.mouse_deg_per_pixel = self.mouse_deg_per_pixel.clamp(MOUSE_MIN, MOUSE_MAX);
         self.stick_deg_per_second = self.stick_deg_per_second.clamp(STICK_MIN, STICK_MAX);
         self.fov_deg = self.fov_deg.clamp(FOV_MIN, FOV_MAX);

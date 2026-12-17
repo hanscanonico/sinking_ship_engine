@@ -7,7 +7,7 @@ use glam::Vec2;
 
 use crate::geom::{Color, Rect};
 use crate::text::{Align, TextStyle, VAlign};
-use crate::ui::Ui;
+use crate::ui::{Skin, Ui};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Id(pub u64);
@@ -170,6 +170,7 @@ pub struct ButtonStyle {
     pub border_focus: Color,
     pub border_width: f32,
     pub radius: f32,
+    pub skin: Option<Skin>,
 }
 
 impl ButtonStyle {
@@ -185,6 +186,7 @@ impl ButtonStyle {
             border_focus: Color::rgb(230, 230, 240),
             border_width: 1.0,
             radius: 3.0,
+            skin: None,
         }
     }
 }
@@ -227,6 +229,7 @@ pub struct ToggleStyle {
     pub check: Color,
     pub radius: f32,
     pub gap: f32,
+    pub skin: Option<Skin>,
 }
 
 impl ToggleStyle {
@@ -240,6 +243,7 @@ impl ToggleStyle {
             check: text.color,
             radius: 3.0,
             gap: 8.0,
+            skin: None,
             text,
         }
     }
@@ -348,13 +352,16 @@ impl<'a> Ui<'a> {
         } else {
             style.border
         };
-        self.panel(rect, fill, border, style.border_width, style.radius);
+        let edge = (style.border_width, style.radius);
+        self.skinned(rect, fill, border, edge, style.skin.as_ref());
         let text = style.text.color(if lit {
             style.text_hover
         } else {
             style.text.color
         });
-        self.text_in(rect, label, &text, VAlign::Middle);
+        let sunk = if r.held { 1.0 } else { 0.0 };
+        let words = rect.translate(Vec2::new(0.0, sunk));
+        self.text_in(words, label, &text, VAlign::Middle);
         r
     }
 
@@ -444,7 +451,8 @@ impl<'a> Ui<'a> {
         } else {
             style.border
         };
-        self.panel(bx, style.fill, border, 1.0, style.radius);
+        let edge = (1.0, style.radius);
+        self.skinned(bx, style.fill, border, edge, style.skin.as_ref());
         if *value {
             let p = |x: f32, y: f32| Vec2::new(bx.x + x * b, bx.y + y * b);
             let w = (b * 0.12).max(1.5);

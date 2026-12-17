@@ -1,9 +1,10 @@
-//! The Unity game's MusicPlayer. Not adaptive: the sea and the ship carry the drama.
+//! The Unity game's MusicPlayer, and over the match's tune its score ([`Score`], ADR 0180).
 
 use shoal_audio::{Bus, Controller, VoiceId, VoiceParams};
 
 use crate::kit::{Clips, SoundKit};
 use crate::mix::db_to_gain;
+use crate::score::Score;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tune {
@@ -18,6 +19,7 @@ pub const MUSIC_PRIORITY: u8 = 255;
 #[derive(Default)]
 pub struct Music {
     playing: Option<(String, VoiceId, f32)>,
+    pub score: Score,
 }
 
 impl Music {
@@ -50,6 +52,7 @@ impl Music {
                 return Some(*voice);
             }
             ctl.stop(*voice, *level * fade);
+            self.score.stop(ctl, fade);
         }
         let clip = clips.load(&name).ok()?;
         let voice = ctl.play(
@@ -60,6 +63,9 @@ impl Music {
                 .priority(MUSIC_PRIORITY),
         );
         ctl.set_gain(voice, target, target * fade);
+        if tune == Tune::Match {
+            self.score.start(ctl, clips, kit);
+        }
         self.playing = Some((name, voice, target));
         Some(voice)
     }
@@ -68,5 +74,6 @@ impl Music {
         if let Some((_, voice, level)) = self.playing.take() {
             ctl.stop(voice, level * kit.music.fade_seconds);
         }
+        self.score.stop(ctl, kit.music.fade_seconds);
     }
 }

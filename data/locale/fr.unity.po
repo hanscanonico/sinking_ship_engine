@@ -20,6 +20,9 @@ msgstr "Une bagarre à bord d'un vapeur qui sombre, faite avec Shoal, un moteur 
 
 # Settings
 
+msgid "Vibration"
+msgstr "Vibration"
+
 msgid "Stick sensitivity"
 msgstr "Sensibilité du stick"
 

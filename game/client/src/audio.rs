@@ -2,7 +2,7 @@
 
 use crate::match_loop::{MatchLoop, Seen, Wish};
 use crate::view;
-use drawing::cue_planner::CuePlanner;
+use drawing::cue_planner::{CuePlanner, RunningWater};
 use drawing::fx_pieces;
 use drawing::room_sound::{Carried, Listening, RoomSound};
 use drawing::sinking_fx::whole;
@@ -13,16 +13,20 @@ use shoal_audio::{
     AudioEngine, Bus, Controller, EngineConfig, Listener, Mixer, MixerConfig, Space,
 };
 use sim::match_config::MatchConfig;
+use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::SimEvent;
 use sim::sink_schedule::SinkSchedule;
+use sim::sinking::flood_cell::CellKind;
 use sim::snapshot_field::Snapshot;
 use sim::ticks::Ticks;
 use sound::acoustics::{self, Arrival};
 use sound::ambience::Surroundings;
 use sound::bonus::BonusAboard;
+use sound::kept::{self, Kept, Pour};
 use sound::music::{Music, Tune};
 use sound::readings::{self, Aboard, Sinking};
+use sound::score;
 use sound::ui::UiEvent;
 use sound::{Clips, CuePlayed, Ears, MatchSound, SoundKit};
 use std::collections::BTreeMap;
@@ -68,6 +72,9 @@ struct Latest {
     hums: Vec<(Aboard, i32)>,
     /// The finder's bonus, its piece, and its distance from the listening seat's feet.
     sought: Option<(Aboard, i32, f64)>,
+    running: Vec<RunningWater>,
+    /// The tick she was struck at.
+    struck: Option<i32>,
 }
 
 #[derive(Default)]
@@ -113,6 +120,8 @@ impl Hearing {
         let seat = self.shared.listener_seat.load(Ordering::Relaxed);
         planner.listener_seat = seat;
         let cues = planner.plan(&previous.snapshot, &current.snapshot, events);
+        let running = planner.running(&current.pose);
+        let hit = schedule.hit_tick();
 
         let layout = &self.config.ship;
         let pose = &current.pose;
@@ -131,6 +140,8 @@ impl Hearing {
             before,
             hums,
             sought,
+            running,
+            struck: (hit >= 0 && current.tick >= hit).then_some(hit),
         };
 
         let mut published = self.shared.published();
@@ -240,7 +251,11 @@ impl Audio {
                 for failed in clips.preload_effects(&kit) {
                     log::warn!("audio: {failed}");
                 }
-                for tune in [&kit.music.menu, &kit.music.r#match] {
+                let layers = kit.music.layers.iter().map(|layer| &layer.file);
+                for tune in [&kit.music.menu, &kit.music.r#match]
+                    .into_iter()
+                    .chain(layers)
+                {
                     if let Err(why) = clips.load(tune) {
                         log::warn!("audio: {why}");
                     }
@@ -351,7 +366,11 @@ impl Audio {
         };
         self.music.play(ctl, &mut loaded.clips, &loaded.kit, tune);
         match (&mut self.game, piece) {
-            (Some(game), Some(piece)) => game.on_frame(ctl, loaded, dt, eye, piece),
+            (Some(game), Some(piece)) => {
+                game.on_frame(ctl, loaded, dt, eye, piece);
+                let score = &mut self.music.score;
+                score.update(ctl, &loaded.kit, dt, game.tension);
+            }
             (Some(_), None) => {}
             (None, _) => {
                 let (kit, clips) = (&loaded.kit, &mut loaded.clips);
@@ -375,6 +394,7 @@ impl Audio {
                         surroundings: around,
                         aboard: &[],
                         sought: None,
+                        kept: Kept::default(),
                     },
                 );
             }
@@ -412,6 +432,11 @@ pub struct MatchAudio {
     /// Made on a thread of its own; until then every sound comes straight.
     rooms: Arc<OnceLock<RoomSound>>,
     space: Space,
+    engines: Vec<Engine>,
+    /// [`score::tension`], 0 outside a live match.
+    tension: f32,
+    /// Her space: where her alarm bell hangs.
+    bell: Vec3,
     read_tick: i32,
     sinking: Sinking,
     pub heard: Heard,
@@ -429,6 +454,9 @@ impl MatchAudio {
             sound: None,
             rooms: rooms_of(config),
             space: Space::OPEN,
+            engines: engines_of(&config.ship),
+            tension: 0.0,
+            bell: bell_of(&config.ship),
             read_tick: -1,
             sinking: Sinking::default(),
             heard: Heard::default(),
@@ -527,6 +555,8 @@ impl MatchAudio {
         };
         let mut aboard = Vec::new();
         let mut sought = None;
+        let mut pours = Vec::new();
+        let mut kept = Kept::default();
         if let Some(latest) = &latest {
             let piece_pose = latest.pose.of_piece(on);
             let at = sim_of(eye);
@@ -565,6 +595,23 @@ impl MatchAudio {
             sought = latest.sought.map(|(bonus, on, distance)| {
                 (piece(on).transform_point3(glam_of(bonus.at)), distance)
             });
+            pours.extend(latest.running.iter().map(|water| Pour {
+                opening: water.opening,
+                heard: arriving.hear(sound::CueKind::Pour, glam_of(water.at), water.piece),
+                flow: water.flow as f32,
+            }));
+            kept::loudest_first(&mut pours, eye);
+            kept.engine = engine_heard(&self.engines, &latest.pose, &arriving);
+            kept.alarm = latest.struck.map(|struck| {
+                let since = (latest.tick - struck) as f32 / Ticks::RATE as f32;
+                (arriving.hear(sound::CueKind::Horn, self.bell, on), since)
+            });
+            kept.body = readings::body(&latest.snapshot, seat, &self.config.rules, under);
+            let sinking = latest.struck.is_some();
+            let heat = sound.heat();
+            self.tension =
+                readings::stakes(&latest.snapshot, sinking, &surroundings, heat, kept.body)
+                    .map_or(0.0, |stakes| score::tension(&stakes));
         }
         sound.update(
             ctl,
@@ -575,9 +622,78 @@ impl MatchAudio {
                 surroundings,
                 aboard: &aboard,
                 sought,
+                kept: Kept {
+                    pours: &pours,
+                    ..kept
+                },
             },
         );
     }
+}
+
+/// `ShipPose::lit`: driven by her generators.
+const MAINS: u8 = 2;
+
+struct Engine {
+    cell: usize,
+    /// Her space.
+    at: Vec3,
+    floor: sim::Vec3,
+}
+
+/// Metres of water over its floor that drown an engine.
+const DROWNS: f64 = 1.0;
+
+/// Her engine rooms, or where none is named one, her largest machinery space.
+fn engines_of(ship: &ShipLayout) -> Vec<Engine> {
+    let Some(structure) = &ship.structure else {
+        return Vec::new();
+    };
+    let machinery = |named: bool| {
+        structure
+            .cells
+            .iter()
+            .enumerate()
+            .filter(move |(_, cell)| {
+                cell.kind == CellKind::Machinery && (!named || cell.name.contains("engine"))
+            })
+            .map(|(at, cell)| {
+                let size = cell.high - cell.low;
+                (size.x * size.y * size.z, at, cell)
+            })
+    };
+    let mut found: Vec<_> = machinery(true).collect();
+    if found.is_empty() {
+        found.extend(machinery(false).max_by(|a, b| a.0.total_cmp(&b.0)));
+    }
+    found
+        .into_iter()
+        .map(|(_, cell, of)| {
+            let middle = (of.low + of.high) * 0.5;
+            let floor = sim::Vec3::new(middle.x, of.low.y, middle.z);
+            Engine {
+                cell,
+                at: glam_of(floor) + Vec3::Y * 1.5,
+                floor,
+            }
+        })
+        .collect()
+}
+
+/// Her wheelhouse, or over the middle of her highest deck.
+fn bell_of(ship: &ShipLayout) -> Vec3 {
+    let over = |area: sim::rect2::Rect2, floor: f64| {
+        let middle = area.get_center();
+        Vec3::new(middle.x as f32, floor as f32 + 2.0, middle.y as f32)
+    };
+    let wheelhouse = ship.rooms.iter().find(|room| room.name == "wheelhouse");
+    if let Some(room) = wheelhouse {
+        return over(room.area, room.floor_height);
+    }
+    ship.platforms
+        .iter()
+        .max_by(|a, b| a.height.total_cmp(&b.height))
+        .map_or(Vec3::ZERO, |deck| over(deck.area, deck.height))
 }
 
 fn rooms_of(config: &Arc<MatchConfig>) -> Arc<OnceLock<RoomSound>> {
@@ -623,6 +739,33 @@ impl Arriving<'_> {
         let on = (self.piece)(self.on);
         acoustics::arrive(kind, carried, self.eye, source, |p| on.transform_point3(p))
     }
+}
+
+/// The engine heard loudest, and whether it still turns; none once she has parted.
+fn engine_heard(
+    engines: &[Engine],
+    pose: &ShipPose,
+    arriving: &Arriving,
+) -> Option<(Arrival, bool)> {
+    if !whole(pose) {
+        return None;
+    }
+    engines
+        .iter()
+        .map(|engine| {
+            let level = pose.levels.get(engine.cell).copied();
+            let dry = level.is_none_or(|level| level - pose.world_height(engine.floor) < DROWNS);
+            let lit = pose
+                .lit
+                .get(engine.cell)
+                .is_none_or(|&power| power == MAINS);
+            let heard = arriving.hear(sound::CueKind::Creak, engine.at, 0);
+            (heard, dry && lit)
+        })
+        .min_by(|(a, _), (b, _)| {
+            let far = |heard: &Arrival| arriving.eye.distance(heard.at) / heard.gain;
+            far(a).total_cmp(&far(b))
+        })
 }
 
 /// A match of bots as one seat hears it, with no device and as fast as it steps.
@@ -691,6 +834,18 @@ impl Recorded {
 
     pub fn heard(&self) -> Heard {
         self.audio.heard()
+    }
+
+    /// Her engine's pace, 0 to 1, and how many pours are kept sounding.
+    pub fn kept(&self) -> (f32, usize) {
+        let sound = self.audio.game.as_ref().and_then(|g| g.sound.as_ref());
+        sound.map_or((0.0, 0), |s| (s.kept.spin(), s.kept.pours_kept()))
+    }
+
+    /// How tense the match is, and how far in each of the score's layers.
+    pub fn score(&self) -> (f32, [f32; 3]) {
+        let tension = self.audio.game.as_ref().map_or(0.0, |g| g.tension);
+        (tension, self.audio.music.score.levels())
     }
 
     pub fn voices(&self) -> usize {
