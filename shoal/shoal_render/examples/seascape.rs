@@ -79,6 +79,7 @@ fn main() {
             .iter()
             .map(|&age| (age, at(0.02 * age, 0.04 - 0.0005 * age) * inverse))
             .collect(),
+        lights: None,
     }));
     let mut items = vec![
         DrawItem::new(

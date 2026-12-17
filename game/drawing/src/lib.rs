@@ -150,6 +150,7 @@ pub mod ship_drawing;
 pub mod ship_fittings;
 pub mod ship_lamps;
 pub mod ship_looks;
+pub mod side_lights;
 pub mod sign_font;
 pub mod sinking_fx;
 pub mod skirt_hang;

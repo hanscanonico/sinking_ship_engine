@@ -35,7 +35,6 @@ her_motion::HerMotion::spin_rate — tooling: Rust-only test accessor (no Unity 
 hinge_swing::Swing::still — tooling: Rust-only test predicate (rate == 0). No Unity counterpart.
 hull_drawing::draw — tooling: Stands in for C# HullDrawing.Into's default arguments. ship_drawing calls hull_drawing::into with its shares (as Unity's ShipDrawing does).
 inner_pours::InnerPours::pouring — tooling: Test accessor. Unity keeps _pouring private.
-livery::Row::middles — tooling: Rust-only (ADR 0038, no Unity counterpart). Mirrors how Shoal's PortRow shader counts ports, so tests can check them.
 machinery_planner::MachineryPlanner::rooms — tooling: test accessor. Unity's MachineryPlanner.Rooms is also read only by MachineryPlannerTests.
 machinery_planner::MachineryPlanner::vents_of — tooling: test accessor. Unity's VentsOf has no non-test caller either.
 mesh_builder::MeshBuilder::digest — tooling: determinism digest. Unity's MeshBuilder.Digest is called only by BodyworkTests.

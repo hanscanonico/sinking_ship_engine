@@ -18,6 +18,8 @@ struct SeaContact {
     // Youngest first: the world height a hull point stood at then, as a row; the ages (s).
     past_y: array<vec4<f32>, 8>,
     past_age: array<vec4<f32>, 2>,
+    // Her lights' share aft of each step along her, port side then starboard.
+    lights: array<vec4<f32>, 256>,
 };
 @group(0) @binding(34) var<uniform> sea_contact: SeaContact;
 // ocean_sim.wgsl's, every mip: sideways x, height, sideways z.
@@ -26,6 +28,7 @@ struct SeaContact {
 @group(0) @binding(36) var contact_sampler: sampler;
 
 const HULL_STATIONS: u32 = 32u;
+const HULL_LIGHTS: u32 = 512u;
 const CONTACT_LAST_MIP: f32 = 8.0;
 // A cascade's texel `i` holds the sea `i` texels from the origin (ocean.wgsl's cascade_uv).
 const CONTACT_HALF_TEXEL: f32 = 0.001953125;
@@ -62,6 +65,16 @@ fn sea_height_at(xz: vec2<f32>, foot: f32) -> f32 {
         h += textureSampleLevel(contact_waves, contact_sampler, back * cas.x + vec2<f32>(CONTACT_HALF_TEXEL), i32(c), lod).y;
     }
     return sea_contact.sea.x + h;
+}
+
+// Share of a side's lights aft of `x`, port (`z` under 0) or starboard.
+fn hull_lights_to(x: f32, z: f32) -> f32 {
+    let ends = sea_contact.ends;
+    let s = clamp((x - ends.x) / max(ends.y - ends.x, 1e-3), 0.0, 1.0) * f32(HULL_LIGHTS - 1u);
+    let i = min(u32(floor(s)), HULL_LIGHTS - 2u);
+    let k = i + select(0u, HULL_LIGHTS, z >= 0.0);
+    let l = k + 1u;
+    return mix(sea_contact.lights[k / 4u][k % 4u], sea_contact.lights[l / 4u][l % 4u], s - f32(i));
 }
 
 fn hull_local(p: vec3<f32>) -> vec3<f32> {
