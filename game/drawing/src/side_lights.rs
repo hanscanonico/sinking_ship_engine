@@ -1,0 +1,89 @@
+//! Her ports and outside windows as the sea at her side mirrors them (ADR 0168).
+
+use crate::hull_drawing::BOOT_ABOVE;
+use crate::livery::{ShipLivery, PORT_RADIUS};
+use crate::{axes, house_trim};
+use glam::Vec3;
+use sim::ship_layout::ShipLayout;
+use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SideLight {
+    /// In her ship space.
+    pub at: Vec3,
+    /// Square metres of glass.
+    pub area: f32,
+}
+
+/// Those on her sides; the ones facing fore and aft light no water beside her.
+pub fn of(layout: &ShipLayout) -> Vec<SideLight> {
+    let Some(structure) = layout.structure.as_deref() else {
+        return Vec::new();
+    };
+    let outside = |o: &&ShipOpening| {
+        let out = |j: &String| j == ShipOpening::SEA || j == ShipOpening::SKY;
+        o.facing() == 2 && o.joins.iter().any(out)
+    };
+    let port_area = std::f32::consts::PI * PORT_RADIUS * PORT_RADIUS;
+    let mut lights = Vec::new();
+    for opening in structure.openings.iter().filter(outside) {
+        match opening.kind {
+            OpeningKind::Porthole => {
+                lights.extend(house_trim::ports(opening).iter().map(|port| SideLight {
+                    at: axes::point(port.centre),
+                    area: port_area,
+                }));
+            }
+            OpeningKind::Window => lights.push(SideLight {
+                at: axes::point(opening.centre),
+                area: (opening.size.x * opening.size.y) as f32,
+            }),
+            _ => {}
+        }
+    }
+    let told = |o: &ShipOpening| o.kind == OpeningKind::Porthole;
+    if !structure.openings.iter().any(told) {
+        let boot = (structure.waterline_y + BOOT_ABOVE) as f32;
+        for row in &ShipLivery::of(layout).ports {
+            for side in [-1, 1] {
+                if row.side == 0 || row.side == side {
+                    lights.extend(row.middles().into_iter().map(|x| SideLight {
+                        at: Vec3::new(x, boot + row.v, side as f32),
+                        area: port_area,
+                    }));
+                }
+            }
+        }
+    }
+    lights
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lights(ship: &str) -> Vec<SideLight> {
+        of(&bots::config(ship, 1, 4).ship)
+    }
+
+    #[test]
+    fn a_liner_is_lit_all_along_both_sides() {
+        let lights = lights("titanic");
+        for side in [-1.0, 1.0] {
+            let xs = lights
+                .iter()
+                .filter(|l| l.at.z * side > 0.0)
+                .map(|l| l.at.x);
+            let (aft, fore) = xs.fold((f32::MAX, f32::MIN), |(a, f), x| (a.min(x), f.max(x)));
+            assert!(fore - aft > 180.0, "{aft} to {fore}");
+        }
+    }
+
+    #[test]
+    fn a_freighters_holds_show_no_light() {
+        let lights = lights("freighter");
+        assert!(lights.iter().any(|l| l.at.x < -60.0), "her engine house");
+        assert!(lights.iter().any(|l| l.at.x > 60.0), "her forecastle house");
+        assert!(!lights.iter().any(|l| l.at.x.abs() < 60.0), "her holds");
+    }
+}

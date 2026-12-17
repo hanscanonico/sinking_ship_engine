@@ -1,6 +1,6 @@
 # 0167 — The sea seen into, mirroring, and stirred by what moves in it
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17); revised by 0168
 
 ## Context
 

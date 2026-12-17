@@ -9,6 +9,10 @@ use crate::ocean_spectrum::{CASCADES, PATCHES, SIZE};
 /// Evenly from her aft end to her fore end.
 pub const HULL_STATIONS: usize = 32;
 pub const HULL_PAST: usize = 8;
+pub const HULL_LIGHTS: usize = 512;
+
+/// Her lights' share aft of each step from her aft end to her fore end, 1 a whole side's.
+pub type LightsAlong = [f32; HULL_LIGHTS];
 
 /// One hull (ADR 0066), in her space: x along, y up, z across, middle line at z = 0.
 #[derive(Clone, Debug, PartialEq)]
@@ -25,6 +29,8 @@ pub struct HullAfloat {
     pub span: f32,
     /// Youngest first, at most HULL_PAST: age in seconds, a world point now to where it stood then.
     pub past: Vec<(f32, Mat4)>,
+    /// Port side, then starboard; None for lit evenly along her.
+    pub lights: Option<Box<[LightsAlong; 2]>>,
 }
 
 #[repr(C)]
@@ -40,6 +46,11 @@ pub(crate) struct SeaContactU {
     moved: [[f32; 4]; 4],
     past_y: [[f32; 4]; HULL_PAST],
     past_age: [[f32; 4]; HULL_PAST / 4],
+    lights: [[f32; 4]; HULL_LIGHTS / 2],
+}
+
+fn even(k: usize) -> f32 {
+    k as f32 / (HULL_LIGHTS - 1) as f32
 }
 
 fn packed(values: &[f32; HULL_STATIONS]) -> [[f32; 4]; HULL_STATIONS / 4] {
@@ -67,6 +78,7 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
         moved: Mat4::IDENTITY.to_cols_array_2d(),
         past_y: [[0.0; 4]; HULL_PAST],
         past_age: [[0.0; 4]; HULL_PAST / 4],
+        lights: [[0.0; 4]; HULL_LIGHTS / 2],
     };
     let Some(h) = hull else {
         return u;
@@ -84,6 +96,10 @@ pub(crate) fn uniform(sea: Option<&OceanSettings>, hull: Option<&HullAfloat>) ->
         // The second row: the world height of the point that long ago.
         u.past_y[k] = m.row(1).into();
         u.past_age[k / 4][k % 4] = age.max(0.0);
+    }
+    for k in 0..2 * HULL_LIGHTS {
+        let (side, at) = (k / HULL_LIGHTS, k % HULL_LIGHTS);
+        u.lights[k / 4][k % 4] = h.lights.as_ref().map_or(even(at), |l| l[side][at]);
     }
     u
 }
@@ -137,6 +153,7 @@ mod tests {
                     )
                 })
                 .collect(),
+            lights: None,
         }
     }
 
@@ -163,6 +180,10 @@ mod tests {
         assert_eq!(u.past_y[3], [0.0, 1.0, 0.0, 3.0]);
         assert_eq!(u.past_age[1][3], 71.0);
         assert_eq!(u.to_hull[3][0], 1.0);
+        assert_eq!(
+            (u.lights[0][0], u.lights[127][3], u.lights[128][0]),
+            (0.0, 1.0, 0.0)
+        );
     }
 
     #[test]
@@ -194,6 +215,7 @@ mod tests {
             ("moved", offset_of!(SeaContactU, moved)),
             ("past_y", offset_of!(SeaContactU, past_y)),
             ("past_age", offset_of!(SeaContactU, past_age)),
+            ("lights", offset_of!(SeaContactU, lights)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {
@@ -201,6 +223,7 @@ mod tests {
             assert_eq!(m.offset as usize, offset, "{name}");
         }
         assert!(src.contains(&format!("const HULL_STATIONS: u32 = {}u;", HULL_STATIONS)));
+        assert!(src.contains(&format!("const HULL_LIGHTS: u32 = {HULL_LIGHTS}u;")));
         assert!(src.contains(&format!(
             "const CONTACT_HALF_TEXEL: f32 = {};",
             0.5 / SIZE as f32

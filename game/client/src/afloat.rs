@@ -2,8 +2,9 @@
 
 use crate::sinking::plan::Track;
 use drawing::hull_shape::HullShape;
+use drawing::side_lights::{self, SideLight};
 use glam::{DMat4, DQuat, DVec3, Mat4};
-use shoal_render::{HullAfloat, HULL_PAST, HULL_STATIONS};
+use shoal_render::{HullAfloat, LightsAlong, HULL_LIGHTS, HULL_PAST, HULL_STATIONS};
 use sim::ship_layout::ShipLayout;
 use sim::ticks::Ticks;
 
@@ -13,11 +14,14 @@ pub const MOTION_SPAN: f64 = 2.0;
 pub const PAST_AGES: [f64; HULL_PAST] = [2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 110.0, 150.0];
 /// Shares of waterline to sheer her breadth is taken at (the widest), as she settles.
 const UP_HER: [f64; 3] = [0.0, 0.25, 0.5];
+/// Metres over the sea a light must stand to show on it.
+const LIGHT_CLEAR: f32 = 0.1;
 
 /// Her waterline plan, in her ship space.
 #[derive(Clone, Debug, Default)]
 pub struct HullPlan {
     shape: Option<Shape>,
+    lights: Vec<SideLight>,
 }
 
 #[derive(Clone, Debug)]
@@ -32,7 +36,10 @@ struct Shape {
 impl HullPlan {
     pub fn of(layout: &ShipLayout) -> HullPlan {
         match &layout.structure {
-            Some(structure) => HullPlan::of_shell(&HullShape::of(layout), structure.waterline_y),
+            Some(structure) => HullPlan {
+                lights: side_lights::of(layout),
+                ..HullPlan::of_shell(&HullShape::of(layout), structure.waterline_y)
+            },
             None => HullPlan::default(),
         }
     }
@@ -74,7 +81,10 @@ impl HullPlan {
             shape.sheer[k] = highest.unwrap_or(sheer) as f32;
             shape.keel[k] = deepest.unwrap_or(keel) as f32;
         }
-        HullPlan { shape: Some(shape) }
+        HullPlan {
+            shape: Some(shape),
+            lights: Vec::new(),
+        }
     }
 
     /// Without a track she is still, with no past.
@@ -90,6 +100,7 @@ impl HullPlan {
             moved: Mat4::IDENTITY,
             span: MOTION_SPAN as f32,
             past: Vec::new(),
+            lights: Some(Box::new(lights_along(&self.lights, ship, shape))),
         };
         let Some((track, tick)) = track else {
             return Some(afloat);
@@ -110,6 +121,29 @@ impl HullPlan {
             .collect();
         Some(afloat)
     }
+}
+
+/// Those still over the sea (its mean at y 0), as shares of all a side has.
+fn lights_along(lights: &[SideLight], ship: Mat4, shape: &Shape) -> [LightsAlong; 2] {
+    let mut along = [[0.0; HULL_LIGHTS]; 2];
+    let a_side = 0.5 * lights.iter().map(|l| l.area).sum::<f32>();
+    let last = (HULL_LIGHTS - 1) as f32;
+    for light in lights {
+        if ship.transform_point3(light.at).y < LIGHT_CLEAR {
+            continue;
+        }
+        let share = ((light.at.x - shape.aft) / (shape.fore - shape.aft)).clamp(0.0, 1.0);
+        let step = (share * last).ceil() as usize;
+        along[usize::from(light.at.z >= 0.0)][step] += light.area / a_side;
+    }
+    for side in &mut along {
+        let mut sum = 0.0;
+        for step in side {
+            sum += *step;
+            *step = sum;
+        }
+    }
+    along
 }
 
 /// Within a station's spacing either side, so read between two stations she is never shallower.
@@ -165,6 +199,7 @@ mod tests {
                 sheer: [12.0; HULL_STATIONS],
                 keel: [0.0; HULL_STATIONS],
             }),
+            lights: Vec::new(),
         };
         let tick = 6000.0;
         let ship = Mat4::from_translation(Vec3::new(0.0, -200.0, 0.0));
@@ -193,9 +228,35 @@ mod tests {
                 sheer: [3.0; HULL_STATIONS],
                 keel: [0.0; HULL_STATIONS],
             }),
+            lights: Vec::new(),
         };
         let a = plan.afloat(Mat4::IDENTITY, None).expect("afloat");
         assert_eq!(a.moved, Mat4::IDENTITY);
         assert!(a.past.is_empty());
+    }
+
+    #[test]
+    fn a_light_under_the_sea_shows_none_on_it() {
+        let shape = Shape {
+            aft: -50.0,
+            fore: 50.0,
+            half_breadth: [8.0; HULL_STATIONS],
+            sheer: [12.0; HULL_STATIONS],
+            keel: [0.0; HULL_STATIONS],
+        };
+        let light = |x: f32, y: f32, z: f32| SideLight {
+            at: Vec3::new(x, y, z),
+            area: 0.2,
+        };
+        let lights = [light(-20.0, 1.0, 8.0), light(20.0, 4.0, 8.0)];
+        let last =
+            |ship: Mat4| lights_along(&lights, ship, &shape).map(|side| side[HULL_LIGHTS - 1]);
+        let [port, starboard] = last(Mat4::IDENTITY);
+        assert_eq!(port, 0.0, "none on that side");
+        let [_, settled] = last(Mat4::from_translation(Vec3::new(0.0, -2.0, 0.0)));
+        assert!(
+            (settled / starboard - 0.5).abs() < 1e-5,
+            "{settled} of {starboard}"
+        );
     }
 }

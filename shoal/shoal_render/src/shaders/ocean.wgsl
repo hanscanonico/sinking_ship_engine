@@ -85,7 +85,8 @@ const MIRROR_STEPS: u32 = 48u;
 const MIRROR_THROWN: f32 = 0.35;
 // Her side where the screen does not show it: dark paint.
 const HULL_PAINT: f32 = 0.06;
-const PORTS_APART: f32 = 3.2;
+// The most her lights are drawn over their mean along her, where they crowd.
+const PORTS_MOST: f32 = 5.0;
 // A thin broken line where the face meets what stands in it, metres.
 const CONTACT_LINE: f32 = 0.16;
 const CONTACT_FOAM: f32 = 0.4;
@@ -234,18 +235,13 @@ struct Side {
     ports: f32,
 };
 
-// Streaks of mean 1 along her, each `soft` metres wide.
-fn port_streaks(x: f32, soft: f32) -> f32 {
-    let at = x / PORTS_APART;
-    let wide = max(soft / PORTS_APART, 0.08);
-    let cell = floor(at);
-    var sum = 0.0;
-    for (var k = -1; k <= 1; k = k + 1) {
-        let c = vec2<i32>(i32(cell) + k, 7);
-        let off = (at - cell - f32(k) - 0.3 - 0.4 * foam_hash01(c)) / wide;
-        sum += (0.5 + foam_hash01(c + vec2<i32>(0, 5))) * exp(-0.5 * off * off);
-    }
-    return mix(sum / (wide * 2.507), 1.0, smoothstep(0.3, 0.7, wide));
+// Share of her lights' mean that shines along `x` of the side at `z`, blurred `soft` metres.
+fn port_streaks(x: f32, z: f32, soft: f32) -> f32 {
+    let ends = sea_contact.ends;
+    let wide = max(soft, 0.15);
+    let close = hull_lights_to(x + wide, z) - hull_lights_to(x - wide, z);
+    let far = hull_lights_to(x + 2.0 * wide, z) - hull_lights_to(x - 2.0 * wide, z);
+    return min((close / (2.0 * wide) + far / (4.0 * wide)) * 0.5 * (ends.y - ends.x), PORTS_MOST);
 }
 
 // Her side as the mirrored ray meets it, worked out from her lines.
@@ -255,7 +251,8 @@ fn hull_mirrored(p: vec3<f32>, r: vec3<f32>, lost: f32) -> Side {
     let o = hull_local(p);
     let d = hull_local(p + r) - o;
     let side = select(-1.0, 1.0, o.z >= 0.0);
-    if (d.z * side > -1e-3) { return none; }
+    // Turned from her, the ray still has her lights at its back, all of them run together.
+    if (d.z * side > -1e-3) { return Side(vec3<f32>(0.0), 0.0, port_streaks(o.x, o.z, abs(o.z) + 1.0)); }
     var t = 0.0;
     for (var k = 0; k < 4; k = k + 1) {
         t = max(abs(o.z) - hull_section(o.x + d.x * t).x, 0.0) / (-d.z * side);
@@ -268,7 +265,7 @@ fn hull_mirrored(p: vec3<f32>, r: vec3<f32>, lost: f32) -> Side {
         * (1.0 - smoothstep(section.y - soft, section.y + soft, q.y)) * smoothstep(section.z - soft, section.z + soft, q.y);
     let out = normalize(hull_to_world_dir(vec3<f32>(0.0, 0.0, side)));
     let lit = sh_irradiance(out) + g.sun_color.rgb * max(dot(out, g.sun_dir.xyz), 0.0);
-    return Side(lit * HULL_PAINT / PI, within, mix(1.0, port_streaks(q.x, 0.5 * soft), within));
+    return Side(lit * HULL_PAINT / PI, within, port_streaks(q.x, o.z, 0.6 * soft));
 }
 
 // What the screen shows where the mirrored ray lands: rgb as lit, a how far to believe it.
