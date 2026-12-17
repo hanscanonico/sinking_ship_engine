@@ -409,7 +409,7 @@ pub(crate) struct MaterialU {
     uv_xform: [f32; 4],
     plate: [[f32; 4]; 3],
     see: [[f32; 4]; 4],
-    shading: [[f32; 4]; 2],
+    shading: [[f32; 4]; 3],
     /// x 1 where it carries a block for the material extension (ADR 0066).
     extension: [f32; 4],
     wear: [[f32; 4]; 3],
@@ -638,6 +638,7 @@ mod tests {
             ("see_flow", see + 48),
             ("shading", offset_of!(MaterialU, shading)),
             ("shading_more", offset_of!(MaterialU, shading) + 16),
+            ("shading_extra", offset_of!(MaterialU, shading) + 32),
             ("extension", offset_of!(MaterialU, extension)),
             ("wear", offset_of!(MaterialU, wear)),
             ("wear_edge", offset_of!(MaterialU, wear) + 16),
@@ -719,8 +720,8 @@ mod tests {
 
     #[test]
     fn a_material_matches_the_wgsl_layout() {
-        // 4 + plating 3 + see-through 4 + shading 2 + extension 1 + wear 3; its block apart.
-        assert_eq!(std::mem::size_of::<MaterialU>(), 17 * 16);
+        // 4 + plating 3 + see-through 4 + shading 3 + extension 1 + wear 3; its block apart.
+        assert_eq!(std::mem::size_of::<MaterialU>(), 18 * 16);
         assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
         let p = Plating {
             strake: 1.8,

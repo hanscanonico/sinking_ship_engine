@@ -45,6 +45,7 @@ const FILES: &[(&str, &str)] = &[
         "shading_models",
         include_str!("shaders/shading_models.wgsl"),
     ),
+    ("figure_detail", include_str!("shaders/figure_detail.wgsl")),
     ("shadow", include_str!("shaders/shadow.wgsl")),
     ("shadow_map", include_str!("shaders/shadow_map.wgsl")),
     ("shadows", include_str!("shaders/shadows.wgsl")),

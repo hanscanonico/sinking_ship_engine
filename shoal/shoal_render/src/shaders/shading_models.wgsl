@@ -35,13 +35,15 @@ const SKIN_PORE_SLOPE: f32 = 0.12;
 const SKIN_PORE_FADE: vec2<f32> = vec2<f32>(0.25, 0.6);
 
 // Hair: Kajiya-Kay with Scheuermann's shifted highlights, a white one and one in the hair's colour.
-const HAIR_PRIMARY: f32 = 0.18;
-const HAIR_PRIMARY_EXP: f32 = 140.0;
+const HAIR_PRIMARY: f32 = 0.035;
+const HAIR_PRIMARY_EXP: f32 = 110.0;
 const HAIR_PRIMARY_SHIFT: f32 = -0.08;
-const HAIR_SECONDARY: f32 = 0.25;
-const HAIR_SECONDARY_EXP: f32 = 30.0;
+const HAIR_SECONDARY: f32 = 0.11;
+const HAIR_SECONDARY_EXP: f32 = 22.0;
 const HAIR_SECONDARY_SHIFT: f32 = 0.12;
 const HAIR_WRAP: f32 = 0.35;
+// How far a strand's tone moves its highlight along the head.
+const HAIR_STRAND_SHIFT: f32 = 0.35;
 const HAIR_ROOT_DARK: f32 = 0.35;
 const HAIR_ENV_ROUGH: f32 = 0.55;
 const HAIR_F0: f32 = 0.046;
@@ -72,6 +74,8 @@ struct ShadeState {
     lobe_a: f32,
     lobe_b: f32,
     ring: f32,
+    // Hair: this strand's brightness in its texture.
+    strand_tone: f32,
 };
 var<private> shade: ShadeState;
 
@@ -174,6 +178,11 @@ fn shade_begin(
         return n;
     }
     return n;
+}
+
+// Strands lit each on its own: a highlight broken by them, not a band of plastic.
+fn shade_strand(texel: vec3<f32>) {
+    shade.strand_tone = clamp(dot(texel, vec3<f32>(0.333)), 0.0, 1.0);
 }
 
 // The roughness the sky's gloss is drawn at.
@@ -334,8 +343,10 @@ fn shade_direct(
     }
     if (shade.kind == SHADE_HAIR) {
         let t = shade.strand;
-        let r = HAIR_PRIMARY * strand_lobe(normalize(t + n * HAIR_PRIMARY_SHIFT), h, HAIR_PRIMARY_EXP);
-        let trt = HAIR_SECONDARY * strand_lobe(normalize(t + n * HAIR_SECONDARY_SHIFT), h, HAIR_SECONDARY_EXP);
+        let aside = (shade.strand_tone - 0.5) * HAIR_STRAND_SHIFT;
+        let gloss = 0.35 + 1.3 * shade.strand_tone * shade.strand_tone;
+        let r = HAIR_PRIMARY * gloss * strand_lobe(normalize(t + n * (HAIR_PRIMARY_SHIFT + aside)), h, HAIR_PRIMARY_EXP);
+        let trt = HAIR_SECONDARY * gloss * strand_lobe(normalize(t + n * (HAIR_SECONDARY_SHIFT + aside)), h, HAIR_SECONDARY_EXP);
         // Scheuermann's: the highlights fade into the hair's own shadow.
         let shadowing = clamp(1.75 * nl + 0.25, 0.0, 1.0);
         let diffuse = diffuse_col / PI * clamp((nl + HAIR_WRAP) / (1.0 + HAIR_WRAP), 0.0, 1.0);

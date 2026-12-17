@@ -17,6 +17,7 @@ struct Material {
     // Shading model (shading_models.wgsl, ADR 0039); standard is zeros.
     shading: vec4<f32>,
     shading_more: vec4<f32>,
+    shading_extra: vec4<f32>,
     // x 1 where it carries a block for material_extension.wgsl.
     extension: vec4<f32>,
     // Baked wear (wear.wgsl); none is zeros and the picture is not read.

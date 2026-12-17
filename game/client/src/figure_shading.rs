@@ -1,9 +1,10 @@
 //! How a figure's materials are lit (ADR 0039); skin and hair carry their terms in the tangent.
 
-use drawing::figure_look::{self, Matter};
+use drawing::figure_look::{self, FigureLook, Figured, Matter};
 use glam::{Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
-use shoal_render::{Cloth, Eye, Shading};
+use shoal_render::{Cloth, Eye, Hair, Pattern, Shading, Skin, Vertex, Weave};
+use std::collections::HashMap;
 
 use crate::straps::Clothes;
 
@@ -24,12 +25,108 @@ pub const EYES: Eye = Eye {
     irises: [Vec2::new(0.706, 0.296), Vec2::new(0.291, 0.708)],
     iris_radius: 0.112,
     limbus: 0.55,
+    iris: None,
 };
+
+/// Metres to a unit of uv over the face, and where its nose's tip lies on every figure's map.
+const FACE_SCALE: f32 = 1.36;
+const NOSE: Vec2 = Vec2::new(0.8794, 0.5186);
+
+/// Hairs to a metre of a beard: coarser than life, as a head's drawn strands are.
+const FUR: f32 = 950.0;
+
+/// How much of what its texture shows is raised.
+const RELIEF: f32 = 1.0;
+
+/// Metres down the face from the nose's tip (x), and to either side of it (y, never negative).
+pub fn face_at(uv: [f32; 2]) -> Vec2 {
+    let off = (Vec2::from(uv) - NOSE) * FACE_SCALE;
+    Vec2::new(off.x, off.y.abs())
+}
+
+/// Where a jaw is bearded, in `face_at`'s metres.
+pub struct BeardLine {
+    /// Before the ear, down the jaw, under the chin.
+    jaw: [Vec2; 5],
+    /// Half its width, and the metres it thins out over.
+    wide: f32,
+    edge: f32,
+}
+
+pub const BEARD_LINE: BeardLine = BeardLine {
+    jaw: [
+        Vec2::new(-0.050, 0.160),
+        Vec2::new(0.002, 0.150),
+        Vec2::new(0.048, 0.114),
+        Vec2::new(0.082, 0.062),
+        Vec2::new(0.092, 0.0),
+    ],
+    wide: 0.019,
+    edge: 0.016,
+};
+
+impl BeardLine {
+    /// 0 bare, 1 thick.
+    pub fn grows(&self, uv: [f32; 2]) -> f32 {
+        // The body's map has other skin past the face's own piece.
+        if uv[0] < 0.6 || uv[1] < 0.2 || uv[1] > 0.84 {
+            return 0.0;
+        }
+        let at = face_at(uv);
+        let jaw = self
+            .jaw
+            .windows(2)
+            .map(|line| {
+                let along = line[1] - line[0];
+                let share = ((at - line[0]).dot(along) / along.length_squared()).clamp(0.0, 1.0);
+                at.distance(line[0] + along * share)
+            })
+            .fold(f32::MAX, f32::min);
+        let on_jaw = 1.0 - ((jaw - self.wide) / self.edge).clamp(0.0, 1.0);
+        // The chin up to the lower lip.
+        let chin = ((at - Vec2::new(0.078, 0.0)) / Vec2::new(0.022, 0.036)).length();
+        let on_chin = 1.0 - ((chin - 0.8) / 0.4).clamp(0.0, 1.0);
+        on_jaw.max(on_chin)
+    }
+}
+
+/// The upper lip, drooping to past the corners of the mouth; 0 bare, 1 thick.
+pub fn moustache(uv: [f32; 2]) -> f32 {
+    let at = face_at(uv);
+    let droop = 0.0165 + 7.0 * at.y * at.y;
+    let off = Vec2::new((at.x - droop) / 0.0085, at.y / 0.037);
+    if uv[0] < 0.6 {
+        return 0.0;
+    }
+    1.0 - ((off.length() - 0.65) / 0.45).clamp(0.0, 1.0)
+}
+
+/// What is shaven or grown over, so darker.
+fn bristles(uv: [f32; 2]) -> f32 {
+    BEARD_LINE.grows(uv).max(moustache(uv) * 0.9)
+}
+
+/// Where the wind reddens a face: nose, cheeks and ears.
+fn flushes(uv: [f32; 2]) -> f32 {
+    let at = face_at(uv);
+    [
+        (Vec2::new(-0.004, 0.0), 0.016, 0.9),
+        (Vec2::new(-0.006, 0.078), 0.030, 0.75),
+        (Vec2::new(-0.040, 0.194), 0.030, 0.8),
+    ]
+    .into_iter()
+    .map(|(middle, wide, most)| most * (-(at.distance(middle) / wide).powi(2)).exp())
+    .fold(0.0, f32::max)
+}
 
 pub fn shading_of(matter: Matter) -> Shading {
     match matter {
-        Matter::Skin => Shading::Skin,
-        Matter::Hair => Shading::Hair,
+        Matter::Skin => Shading::Skin(Skin {
+            relief: RELIEF,
+            flush: 0.0,
+            stubble: 0.0,
+        }),
+        Matter::Hair => Shading::Hair(Hair::default()),
         Matter::Eye => Shading::Eye(EYES),
         Matter::Wool => Shading::Cloth(Cloth::WOOL),
         Matter::Cotton => Shading::Cloth(Cloth::COTTON),
@@ -38,6 +135,89 @@ pub fn shading_of(matter: Matter) -> Shading {
         Matter::Felt => Shading::Cloth(Cloth::FELT),
         Matter::Plain => Shading::Standard,
     }
+}
+
+/// `metres` to a unit of the part's uv; none where its map is too stretched to weave on.
+pub fn dressed(look: &FigureLook, slot: &str, metres: Option<f32>) -> Shading {
+    let matter = figure_look::matter_of(slot);
+    match (shading_of(matter), metres) {
+        (Shading::Skin(skin), _) => Shading::Skin(Skin {
+            flush: look.flush,
+            stubble: look.stubble(),
+            ..skin
+        }),
+        (Shading::Eye(eye), _) => Shading::Eye(Eye {
+            iris: Some(look.iris.truncate()),
+            ..eye
+        }),
+        (Shading::Hair(_), _) if slot == figure_look::BEARD => Shading::Hair(Hair {
+            fur: FUR * FACE_SCALE,
+        }),
+        (Shading::Cloth(cloth), Some(metres)) => Shading::Cloth(Cloth {
+            weave: weave_of(look, slot, matter, metres),
+            ..cloth
+        }),
+        (as_is, _) => as_is,
+    }
+}
+
+fn weave_of(look: &FigureLook, slot: &str, matter: Matter, metres: f32) -> Weave {
+    let woven = look.woven(slot);
+    // Metres a thread, whether twilled, how coarse.
+    let (thread, twill, relief) = match matter {
+        Matter::Wool => (0.0011, true, 0.6),
+        Matter::Cotton => (0.0011, false, 0.6),
+        Matter::Linen => (0.0010, false, 0.5),
+        Matter::Silk => (0.0009, true, 0.3),
+        _ => (f32::INFINITY, false, 0.0),
+    };
+    Weave {
+        threads: metres / thread,
+        twill,
+        relief,
+        pattern: match woven.figured {
+            Figured::Plain => Pattern::Plain,
+            Figured::Pinstripe => Pattern::Pinstripe,
+            Figured::Stripe => Pattern::Stripe,
+            Figured::Herringbone => Pattern::Herringbone,
+            Figured::Check => Pattern::Check,
+            Figured::Spots => Pattern::Spots,
+        },
+        repeats: metres / woven.repeat.max(1e-3),
+        contrast: woven.contrast,
+    }
+}
+
+/// Metres to a unit of its uv, the middle of its faces' by area; none where u and v differ much.
+pub fn metres_a_unit(part: &FigurePart) -> Option<f32> {
+    let mut faces: Vec<[f32; 3]> = Vec::new();
+    for t in part.indices.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(|i| &part.vertices[i as usize].base);
+        let side = |to: &Vertex| {
+            let along = Vec3::from(to.pos) - Vec3::from(a.pos);
+            (along, Vec2::from(to.uv) - Vec2::from(a.uv))
+        };
+        let ((e1, d1), (e2, d2)) = (side(b), side(c));
+        let det = d1.perp_dot(d2);
+        if det.abs() < 1e-12 {
+            continue;
+        }
+        let u = (e1 * d2.y - e2 * d1.y) / det;
+        let v = (e2 * d1.x - e1 * d2.x) / det;
+        faces.push([u.length(), v.length(), e1.cross(e2).length()]);
+    }
+    let half = faces.iter().map(|f| f[2]).sum::<f32>() * 0.5;
+    let mut middle = |of: usize| {
+        faces.sort_by(|a, b| a[of].total_cmp(&b[of]));
+        let mut sum = 0.0;
+        let at = faces.iter().find(|f| {
+            sum += f[2];
+            sum >= half
+        });
+        at.map(|f| f[of])
+    };
+    let (u, v) = (middle(0)?, middle(1)?);
+    (u.max(v) < 2.0 * u.min(v)).then(|| (u * v).sqrt())
 }
 
 fn matter_of_part(figure: &Figure, part: &FigurePart) -> Matter {
@@ -56,7 +236,12 @@ pub fn ready(figure: &mut Figure) -> usize {
     let mut readied = 0;
     for (part, matter) in figure.parts.iter_mut().zip(matters) {
         match matter {
-            Matter::Skin => thin_skin(part),
+            Matter::Skin => {
+                thin_skin(part);
+                for v in &mut part.vertices {
+                    v.base.uv1 = Vertex::uv1_from([bristles(v.base.uv), flushes(v.base.uv)]);
+                }
+            }
             Matter::Hair => {
                 let slot = part
                     .material
@@ -64,11 +249,120 @@ pub fn ready(figure: &mut Figure) -> usize {
                     .map_or("", |m| m.name.as_str());
                 comb(part, root_of(slot, part));
             }
+            Matter::Wool | Matter::Cotton | Matter::Linen | Matter::Silk => {
+                grain(part);
+                continue;
+            }
             _ => continue,
         }
         readied += 1;
     }
     readied
+}
+
+/// Metres out to an armhole, and how high a sleeve lies, arms out as figures are bound.
+const ARMHOLE: f32 = 0.185;
+const SLEEVES_OVER: f32 = 1.2;
+/// Cosine under which two halves cut alike are one piece.
+const CUT_ALIKE: f32 = 0.97;
+
+/// Marks in uv1 the way each piece hangs on its own map: patterns run down a limb on any of them.
+pub fn grain(part: &mut FigurePart) {
+    if !part.morphs.is_empty() {
+        return;
+    }
+    let mut island: Vec<u32> = (0..part.vertices.len() as u32).collect();
+    fn root(island: &mut [u32], mut at: u32) -> u32 {
+        while island[at as usize] != at {
+            island[at as usize] = island[island[at as usize] as usize];
+            at = island[at as usize];
+        }
+        at
+    }
+    for t in part.indices.as_chunks::<3>().0 {
+        for pair in [[t[0], t[1]], [t[1], t[2]]] {
+            let [a, b] = pair.map(|i| root(&mut island, i));
+            island[a.max(b) as usize] = a.min(b);
+        }
+    }
+    // By island, whether a sleeve, and side.
+    let mut pieces: Vec<((u32, bool, bool), Vec2)> = Vec::new();
+    let mut hangs: HashMap<(u32, bool, bool), Vec2> = HashMap::new();
+    for t in part.indices.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(|i| part.vertices[i as usize].base);
+        let [pa, pb, pc] = [a, b, c].map(|v| Vec3::from(v.pos));
+        let middle = (pa + pb + pc) / 3.0;
+        let sleeve = middle.x.abs() > ARMHOLE && middle.y > SLEEVES_OVER;
+        let left = middle.x > 0.0;
+        let piece = (root(&mut island, t[0]), sleeve, left);
+        let down = match (sleeve, left) {
+            (true, true) => Vec3::X,
+            (true, false) => Vec3::NEG_X,
+            _ => Vec3::NEG_Y,
+        };
+        let (e1, e2) = (pb - pa, pc - pa);
+        let (d1, d2) = (
+            Vec2::from(b.uv) - Vec2::from(a.uv),
+            Vec2::from(c.uv) - Vec2::from(a.uv),
+        );
+        let face = e1.cross(e2);
+        let area = face.length_squared();
+        if area < 1e-16 {
+            pieces.push((piece, Vec2::ZERO));
+            continue;
+        }
+        let along = down - face * (face.dot(down) / area);
+        let (s1, s2) = (
+            along.cross(e2).dot(face) / area,
+            e1.cross(along).dot(face) / area,
+        );
+        let own = (d1 * s1 + d2 * s2).normalize_or_zero() * area.sqrt();
+        pieces.push((piece, own));
+        *hangs.entry(piece).or_default() += own;
+    }
+    // The cut seldom runs just down the middle: each face goes with the half that hangs its way.
+    for ((island, sleeve, left), own) in &mut pieces {
+        let of = |left: bool| {
+            hangs
+                .get(&(*island, *sleeve, left))
+                .copied()
+                .unwrap_or_default()
+        };
+        let nearer = |left: bool| own.dot(of(left).normalize_or_zero());
+        if !*sleeve && nearer(!*left) > nearer(*left) + 0.3 * own.length() {
+            *left = !*left;
+        }
+    }
+    let hang = |piece: (u32, bool, bool)| {
+        let (island, sleeve, left) = piece;
+        let own = hangs.get(&piece).copied().unwrap_or_default();
+        let other = hangs
+            .get(&(island, sleeve, !left))
+            .copied()
+            .unwrap_or_default();
+        let alike = own.normalize_or_zero().dot(other.normalize_or_zero()) > CUT_ALIKE;
+        let both = if alike { own + other } else { own };
+        both.normalize_or(Vec2::Y)
+    };
+    let mut marked: HashMap<(u32, [u16; 2]), u32> = HashMap::new();
+    let mut taken = vec![false; part.vertices.len()];
+    for (t, piece) in part.indices.as_chunks_mut::<3>().0.iter_mut().zip(&pieces) {
+        let mark = Vertex::uv1_from((hang(piece.0) * 0.5 + 0.5).into());
+        for i in t {
+            let was = *i;
+            *i = *marked.entry((was, mark)).or_insert_with(|| {
+                let mut v = part.vertices[was as usize];
+                v.base.uv1 = mark;
+                if std::mem::replace(&mut taken[was as usize], true) {
+                    part.vertices.push(v);
+                    part.vertices.len() as u32 - 1
+                } else {
+                    part.vertices[was as usize] = v;
+                    was
+                }
+            });
+        }
+    }
 }
 
 /// Tangent w = 2 + exp(-thickness / THIN_METRES): no normal map to carry it otherwise.
@@ -171,6 +465,38 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_is_marked_with_the_way_it_hangs_on_its_map() {
+        // A square of a trunk laid on its side on the map, and one of a sleeve sharing an edge.
+        let square = |x: f32, y: f32| {
+            [(0.0, 0.0), (0.02, 0.0), (0.02, 0.02), (0.0, 0.02)].map(|(dx, dy)| {
+                let mut v = corner(Vec3::new(x + dx, y + dy, 0.0), Vec3::Z);
+                v.base.uv = [y + dy, x + dx];
+                v
+            })
+        };
+        let vertices = [square(0.05, 1.0), square(0.3, 1.4)].concat();
+        let mut cloth = part(vertices, vec![0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+        grain(&mut cloth);
+        let hangs = |v: usize| Vec2::from(cloth.vertices[v].base.uv1_f32()) * 2.0 - 1.0;
+        assert!(hangs(0).distance(Vec2::NEG_X) < 1e-3, "{}", hangs(0));
+        assert!(hangs(4).distance(Vec2::Y) < 1e-3, "{}", hangs(4));
+        assert_eq!(cloth.vertices.len(), 8);
+        assert_eq!(metres_a_unit(&cloth).map(f32::round), Some(1.0));
+    }
+
+    #[test]
+    fn hair_grows_on_the_jaw_and_lip_alone() {
+        let (nose, chin, cheek) = ([0.879, 0.5186], [0.942, 0.517], [0.869, 0.459]);
+        assert!(BEARD_LINE.grows(chin) > 0.9);
+        for bare in [nose, cheek] {
+            assert_eq!(BEARD_LINE.grows(bare), 0.0);
+            assert_eq!(moustache(bare), 0.0);
+        }
+        assert!(moustache([0.892, 0.5186]) > 0.9);
+        assert!(flushes(nose) > 0.5 && flushes(chin) < 0.1);
+    }
+
+    #[test]
     fn thin_skin_is_marked_by_how_thin_it_is() {
         let mut ear = slab(0.005);
         thin_skin(&mut ear);
@@ -239,8 +565,8 @@ mod tests {
 
     #[test]
     fn each_matter_is_lit_by_its_model() {
-        assert_eq!(shading_of(Matter::Skin), Shading::Skin);
-        assert_eq!(shading_of(Matter::Hair), Shading::Hair);
+        assert!(matches!(shading_of(Matter::Skin), Shading::Skin(_)));
+        assert!(matches!(shading_of(Matter::Hair), Shading::Hair(_)));
         assert_eq!(shading_of(Matter::Eye), Shading::Eye(EYES));
         assert_eq!(shading_of(Matter::Silk), Shading::Cloth(Cloth::SILK));
         assert_eq!(shading_of(Matter::Wool), Shading::Cloth(Cloth::WOOL));

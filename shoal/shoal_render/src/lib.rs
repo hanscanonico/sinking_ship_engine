@@ -81,7 +81,7 @@ pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, HULL_PAST, HULL_STATIONS};
-pub use shading::{Cloth, Eye, Shading};
+pub use shading::{Cloth, Eye, Hair, Pattern, Shading, Skin, Weave};
 pub use shoal_jobs::JobPool;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use splash::{Showing, Splash, SplashBar, SplashDraw, SplashPicture};

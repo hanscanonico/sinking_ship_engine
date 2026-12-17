@@ -6,7 +6,7 @@ use glam::Vec4;
 /// The linear grey a tinted part's map is written about (ADR 0003).
 pub(crate) const GREY: f32 = 0.5;
 
-pub(crate) const SKIN_SLOT: &str = "Skin";
+pub const SKIN_SLOT: &str = "Skin";
 
 /// By file name, `assets/figures/NAME.glb`, in this order.
 pub const FIGURES: [&str; 7] = [
@@ -47,11 +47,26 @@ pub const SKIRT: &str = "Skirt";
 /// No mesh at all, under a cap or not.
 pub const BALD: &str = "Bald";
 
-pub(crate) const HAIR_STYLES: [&str; 4] = ["Hair", "HairCrop", "HairSlick", BALD];
+pub const HAIR_STYLES: [&str; 4] = ["Hair", "HairCrop", "HairSlick", BALD];
 
 pub const CAPPED: &str = "Capped";
 
 pub const MOUSTACHE: &str = "Moustache";
+
+/// Made on the figures at load, in no file (the client's `trimmings`, ADR 0163).
+pub const BEARD: &str = "Beard";
+pub const FULL_BEARD: &str = "FullBeard";
+/// After a style's name: short hair where it is cut away to go under a cap.
+pub const SCALP: &str = "Scalp";
+pub const BELT: &str = "Belt";
+pub const BUCKLE: &str = "Buckle";
+pub const CHAIN: &str = "Chain";
+pub const NECKERCHIEF: &str = "Neckerchief";
+pub const CHEMISETTE: &str = "Chemisette";
+pub const BROOCH: &str = "Brooch";
+pub const SPECTACLES: &str = "Spectacles";
+/// The slot of what is made of it: a chain, a buckle, a brooch, spectacles' rims.
+pub const BRASS: &str = "Brass";
 
 /// Blend shapes on the body, in groups of which a seat takes one or none.
 pub const FACES: [&[&str]; 4] = [
@@ -146,6 +161,153 @@ const VESTS: [bool; 8] = [true, false, false, false, false, false, true, false];
 const HEIGHTS: [f32; 8] = [1.0, 0.975, 0.99, 0.965, 1.0, 0.98, 0.97, 0.99];
 const WOMENS: [f32; 8] = [0.94, 0.93, 0.955, 0.945, 0.935, 0.95, 0.94, 0.93];
 
+/// Linear, times the skin's own colour, by seat round.
+const COMPLEXIONS: [Vec4; 16] = [
+    rgb(0.96, 0.86, 0.80),
+    rgb(1.00, 0.95, 0.92),
+    rgb(1.00, 0.88, 0.82),
+    rgb(0.46, 0.32, 0.23),
+    rgb(1.00, 0.97, 0.95),
+    rgb(0.95, 0.80, 0.72),
+    rgb(0.90, 0.76, 0.66),
+    rgb(0.74, 0.58, 0.46),
+    rgb(0.78, 0.63, 0.50),
+    rgb(0.88, 0.72, 0.61),
+    rgb(1.00, 0.90, 0.85),
+    rgb(0.62, 0.46, 0.34),
+    rgb(1.00, 0.84, 0.77),
+    rgb(0.97, 0.87, 0.81),
+    rgb(1.00, 0.93, 0.88),
+    rgb(0.25, 0.165, 0.12),
+];
+
+const BROWN: Vec4 = rgb(0.115, 0.052, 0.020);
+const DARK: Vec4 = rgb(0.045, 0.022, 0.011);
+const HAZEL: Vec4 = rgb(0.170, 0.110, 0.042);
+const BLUE: Vec4 = rgb(0.100, 0.185, 0.300);
+const GREY_IRIS: Vec4 = rgb(0.165, 0.195, 0.215);
+const GREEN: Vec4 = rgb(0.110, 0.165, 0.085);
+
+/// Linear, by seat round.
+const IRISES: [Vec4; 16] = [
+    BROWN, BLUE, GREY_IRIS, DARK, GREEN, BLUE, HAZEL, BROWN, HAZEL, GREY_IRIS, BLUE, DARK, GREEN,
+    GREY_IRIS, BLUE, DARK,
+];
+
+/// By seat round; a woman's never read.
+const BEARDS: [Beard; 16] = [
+    Beard::Shadow,
+    Beard::Shaven,
+    Beard::Shadow,
+    Beard::Shadow,
+    Beard::Shaven,
+    Beard::Full,
+    Beard::Stubble,
+    Beard::Short,
+    Beard::Shaven,
+    Beard::Stubble,
+    Beard::Short,
+    Beard::Shaven,
+    Beard::Full,
+    Beard::Shadow,
+    Beard::Shaven,
+    Beard::Stubble,
+];
+
+const SPECTACLED: [bool; 16] = [
+    false, false, false, false, false, false, false, false, false, false, false, false, true, true,
+    false, false,
+];
+
+const KERCHIEFS: [Vec4; 4] = [
+    rgb(0.48, 0.07, 0.06),
+    rgb(0.10, 0.16, 0.34),
+    rgb(0.50, 0.36, 0.10),
+    rgb(0.46, 0.08, 0.07),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Beard {
+    Shaven,
+    /// A shaven jaw by evening.
+    Shadow,
+    Stubble,
+    Short,
+    Full,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Figured {
+    #[default]
+    Plain,
+    Pinstripe,
+    Stripe,
+    Herringbone,
+    Check,
+    Spots,
+}
+
+/// A cloth's figure: metres from one repeat to the next, and how far its yarn is dark or pale.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Woven {
+    pub figured: Figured,
+    pub repeat: f32,
+    /// -1 black, 1 white.
+    pub contrast: f32,
+}
+
+const fn woven(figured: Figured, repeat: f32, contrast: f32) -> Woven {
+    Woven {
+        figured,
+        repeat,
+        contrast,
+    }
+}
+
+const PLAIN: Woven = woven(Figured::Plain, 0.0, 0.0);
+
+const SUITINGS: [Woven; 4] = [
+    woven(Figured::Pinstripe, 0.020, 0.32),
+    woven(Figured::Herringbone, 0.016, -0.34),
+    woven(Figured::Check, 0.065, 0.10),
+    woven(Figured::Herringbone, 0.022, 0.14),
+];
+
+const SHIRTINGS: [Woven; 4] = [
+    woven(Figured::Check, 0.024, 0.34),
+    PLAIN,
+    woven(Figured::Check, 0.036, -0.42),
+    woven(Figured::Stripe, 0.016, 0.38),
+];
+
+const BLOUSES: [Woven; 4] = [
+    woven(Figured::Pinstripe, 0.016, 0.50),
+    woven(Figured::Spots, 0.026, 0.55),
+    PLAIN,
+    woven(Figured::Stripe, 0.018, 0.22),
+];
+
+const SKIRTS: [Woven; 4] = [
+    woven(Figured::Check, 0.090, 0.12),
+    PLAIN,
+    woven(Figured::Herringbone, 0.030, -0.30),
+    woven(Figured::Pinstripe, 0.030, 0.16),
+];
+
+const VESTINGS: [Woven; 4] = [
+    woven(Figured::Check, 0.034, 0.16),
+    woven(Figured::Herringbone, 0.014, -0.40),
+    woven(Figured::Pinstripe, 0.014, 0.28),
+    woven(Figured::Check, 0.022, -0.30),
+];
+
+const TIES_WOVEN: [Woven; 4] = [
+    woven(Figured::Spots, 0.012, 0.55),
+    woven(Figured::Stripe, 0.014, 0.30),
+    woven(Figured::Spots, 0.016, 0.40),
+    PLAIN,
+];
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct FigureLook {
     pub figure: usize,
@@ -171,6 +333,18 @@ pub struct FigureLook {
     /// A woman's is always her hair put up, "Hair".
     pub hair_style: &'static str,
     pub moustached: bool,
+    /// Linear, times its skin's own colour.
+    pub complexion: Vec4,
+    /// 0 to 1: cheeks, nose and ears reddened by the wind.
+    pub flush: f32,
+    /// Linear.
+    pub iris: Vec4,
+    pub beard: Beard,
+    pub kerchief: Vec4,
+    spectacled: bool,
+    chemisette: bool,
+    /// Seat round: which of each cloth's figures it wears.
+    round: usize,
     /// Index in each group of FACES, or -1 for none.
     jaw: i32,
     nose: i32,
@@ -201,10 +375,10 @@ pub fn matter_of(slot: &str) -> Matter {
     match part {
         SKIN_SLOT => Matter::Skin,
         "Eyes" => Matter::Eye,
-        "Hair" | "HairUp" | "HairCrop" | "HairSlick" | "Brows" | MOUSTACHE => Matter::Hair,
+        "Hair" | "HairUp" | "HairCrop" | "HairSlick" | "Brows" | MOUSTACHE | BEARD => Matter::Hair,
         "Coat" | "Trousers" | "Skirt" | "Waistcoat" | "Cap" => Matter::Wool,
-        "Shirt" | "Bodice" | "Braces" | "Stockings" => Matter::Cotton,
-        "Collar" => Matter::Linen,
+        "Shirt" | "Bodice" | "Braces" | "Stockings" | NECKERCHIEF => Matter::Cotton,
+        "Collar" | CHEMISETTE => Matter::Linen,
         "Tie" | "Ribbon" | "Hatband" => Matter::Silk,
         "Hat" | BOWLER => Matter::Felt,
         _ => Matter::Plain,
@@ -295,6 +469,18 @@ impl FigureLook {
             height,
             hair_style,
             moustached,
+            complexion: COMPLEXIONS[round as usize],
+            flush: [0.55, 0.25, 0.75, 0.15, 0.35, 0.8, 0.5, 0.45][at],
+            iris: IRISES[round as usize],
+            beard: if is_woman {
+                Beard::Shaven
+            } else {
+                BEARDS[round as usize]
+            },
+            kerchief: KERCHIEFS[at % KERCHIEFS.len()],
+            spectacled: SPECTACLED[round as usize],
+            chemisette: is_woman && round % 3 != 2,
+            round: round as usize,
             jaw: (round % 3) - 1,
             nose: (((round * 3) + (round / 4)) % 4) - 1,
             cheeks: ((round * 5) + 1) % 4 - 1,
@@ -337,12 +523,20 @@ impl FigureLook {
             || part == self.dressed()
             || part == self.feet
             || (self.hair_style != BALD && part == hair)
+            || (self.cap && part.strip_suffix(SCALP) == Some(self.hair_style))
             || (part == "Cap" && self.cap && !self.is_woman && !suit)
             || (part == BOWLER && self.cap && suit)
             || (part == "Hat" && self.cap && self.is_woman)
             || (part == "Braces" && self.braces)
             || (part == SKIRT && self.is_woman)
             || (part == MOUSTACHE && self.moustached)
+            || (part == BEARD && self.beard == Beard::Short)
+            || (part == FULL_BEARD && self.beard == Beard::Full)
+            || ((part == BELT || part == BUCKLE) && self.is_woman)
+            || (part == CHAIN && self.waistcoat)
+            || (part == NECKERCHIEF && self.outfit == "Hand" && !self.waistcoat)
+            || ((part == CHEMISETTE || part == BROOCH) && self.chemisette)
+            || (part == SPECTACLES && self.spectacled)
             || self.is_piece(part)
     }
 
@@ -387,6 +581,11 @@ impl FigureLook {
             "Hair" | "HairUp" | "HairCrop" | "HairSlick" | "Brows" | MOUSTACHE => {
                 Self::over(self.hair)
             }
+            BEARD => self.hair,
+            NECKERCHIEF => self.kerchief,
+            CHEMISETTE => rgb(0.86, 0.84, 0.78),
+            BELT => rgb(0.13, 0.08, 0.05),
+            BRASS => rgb(0.86, 0.70, 0.40),
             "Cap" | "Hat" => Self::over(self.cloth),
             "Ribbon" => {
                 // No weave of its own, so drawn plain: the colour itself, not a tint over GREY.
@@ -402,6 +601,37 @@ impl FigureLook {
             "Buttons" => rgb(0.06, 0.05, 0.04),
             "Braces" => rgb(0.16, 0.11, 0.07),
             _ => Vec4::ONE,
+        }
+    }
+
+    /// How dark a shaven jaw shows, 0 to 1.
+    pub fn stubble(&self) -> f32 {
+        match self.beard {
+            _ if self.is_woman => 0.0,
+            Beard::Shaven => 0.1,
+            Beard::Shadow => 0.35,
+            Beard::Stubble => 0.85,
+            Beard::Short | Beard::Full => 0.7,
+        }
+    }
+
+    pub fn woven(&self, slot: &str) -> Woven {
+        let part = match slot.find('.') {
+            Some(dot) => &slot[dot + 1..],
+            None => slot,
+        };
+        let of = |cloths: &[Woven; 4]| cloths[(self.round + self.round / 4) % 4];
+        match (Self::set_of(slot), part) {
+            ("Suit", "Coat" | "Trousers") => of(&SUITINGS),
+            ("Jacket", "Coat") => of(&[SUITINGS[3], PLAIN, SUITINGS[1], SUITINGS[2]]),
+            ("Hand", "Shirt") => of(&SHIRTINGS),
+            (_, "Bodice") => of(&BLOUSES),
+            (_, "Skirt") => of(&SKIRTS),
+            (_, "Waistcoat") => of(&VESTINGS),
+            (_, "Cap") => of(&[VESTINGS[1], SUITINGS[2], VESTINGS[3], SUITINGS[1]]),
+            (_, "Tie") => of(&TIES_WOVEN),
+            (NECKERCHIEF, _) => woven(Figured::Spots, 0.024, 0.75),
+            _ => PLAIN,
         }
     }
 
@@ -436,6 +666,11 @@ mod tests {
             ("HairCrop", Matter::Hair),
             ("HairSlick", Matter::Hair),
             ("Moustache", Matter::Hair),
+            ("Beard", Matter::Hair),
+            ("Neckerchief", Matter::Cotton),
+            ("Chemisette", Matter::Linen),
+            ("Belt", Matter::Plain),
+            ("Brass", Matter::Plain),
             ("Hand.Shirt", Matter::Cotton),
             ("Jacket.Shirt", Matter::Cotton),
             ("Suit.Shirt", Matter::Cotton),
