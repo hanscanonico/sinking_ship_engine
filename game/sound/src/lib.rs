@@ -11,6 +11,7 @@ pub mod music;
 pub mod player;
 pub mod readings;
 pub mod rng;
+pub mod score;
 pub mod ui;
 
 pub use events::{Cue, Ears};
@@ -41,6 +42,9 @@ pub struct Heard<'a> {
 /// Seconds before a seat that has grunted or cried out can be made to again.
 const CRY_APART: f32 = 1.5;
 
+/// Seconds in which the heat of a brawl falls to a third.
+const COOLS: f32 = 7.0;
+
 /// MatchAudio; the tune is kept apart ([`music::Music`]), as it lives across menu and match.
 pub struct MatchSound {
     pub ears: Ears,
@@ -50,6 +54,8 @@ pub struct MatchSound {
     pub kept: kept::KeptSounds,
     rng: rng::Rng,
     clock: f32,
+    /// 0 to 1, the blows round the listener of late.
+    heat: f32,
     /// When each seat last gave voice, on `clock`.
     voiced: HashMap<usize, f32>,
 }
@@ -73,6 +79,7 @@ impl MatchSound {
             kept: kept::KeptSounds::default(),
             rng,
             clock: 0.0,
+            heat: 0.0,
             voiced: HashMap::new(),
         }
     }
@@ -98,6 +105,10 @@ impl MatchSound {
         }
     }
 
+    pub fn heat(&self) -> f32 {
+        self.heat
+    }
+
     /// What sounds with a blow: its weight where it is a full one, and the breath it knocks out.
     fn under(&mut self, ctl: &mut Controller, clips: &mut Clips, kit: &SoundKit, cue: &Cue) {
         if let (CueKind::Grunt, Some(seat)) = (cue.kind, cue.seat) {
@@ -106,6 +117,9 @@ impl MatchSound {
         if cue.kind != CueKind::Impact {
             return;
         }
+        // The listener's own blows are in the head, not placed.
+        let near = if cue.positional { 0.08 } else { 0.3 };
+        self.heat = (self.heat + near * cue.gain).min(1.0);
         if cue.heavy {
             if let Some(thump) = self.player.weight(kit, cue) {
                 if let Ok(clip) = clips.load(&thump.name) {
@@ -153,6 +167,7 @@ impl MatchSound {
             kept,
         } = heard;
         self.clock += dt;
+        self.heat *= (-dt / COOLS).exp();
         let mix = self.beds.update(ctl, dt, surroundings);
         self.bonuses.keep_humming(ctl, clips, kit, aboard);
         self.bonuses

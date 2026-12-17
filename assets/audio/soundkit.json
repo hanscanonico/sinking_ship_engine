@@ -45,7 +45,10 @@
     "brawl/whoosh_1": "brawl/whoosh_1.wav",
     "brawl/whoosh_2": "brawl/whoosh_2.wav",
     "brawl/whoosh_3": "brawl/whoosh_3.wav",
+    "music/dread": "music/dread.wav",
+    "music/drive": "music/drive.wav",
     "music/iridescent_deep": "music/iridescent_deep.ogg",
+    "music/pulse": "music/pulse.wav",
     "music/sailors_chant": "music/sailors_chant.ogg",
     "ship/bell": "ship/bell.wav",
     "ship/collapse_0": "ship/collapse_0.wav",
@@ -125,7 +128,12 @@
     "hum": { "db": -14.0, "near": 1.0, "far": 5.0, "priority": 150, "send": 0.4, "files": ["bonus/hum"] },
     "seek": { "db": -10.0, "near": 8.0, "far": 36.0, "priority": 190, "send": 0.0, "files": ["bonus/seek"] }
   },
-  "music": { "menu": "music/sailors_chant", "match": "music/iridescent_deep", "menu_db": -8.0, "match_db": -16.0, "fade_seconds": 1.5 },
+  "music": { "menu": "music/sailors_chant", "match": "music/iridescent_deep", "menu_db": -8.0, "match_db": -16.0, "fade_seconds": 1.5,
+    "layers": [
+      { "file": "music/dread", "db": -14.0 },
+      { "file": "music/pulse", "db": -7.0 },
+      { "file": "music/drive", "db": -6.0 }
+    ] },
   "ui": { "select": "ui/select", "click": "ui/click", "db": -10.0 },
   "beds": { "sea": "beds/sea", "wind": "beds/wind", "rush": "beds/rush", "lap_pitch": 1.4 },
   "kept": {

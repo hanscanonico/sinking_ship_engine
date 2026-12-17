@@ -15,7 +15,7 @@ use shoal_audio::{
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
-use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_event::SimEvent;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::flood_cell::CellKind;
 use sim::snapshot_field::Snapshot;
@@ -26,6 +26,7 @@ use sound::bonus::BonusAboard;
 use sound::kept::{self, Kept, Pour};
 use sound::music::{Music, Tune};
 use sound::readings::{self, Aboard, Sinking};
+use sound::score;
 use sound::ui::UiEvent;
 use sound::{Clips, CuePlayed, Ears, MatchSound, SoundKit};
 use std::collections::BTreeMap;
@@ -100,7 +101,6 @@ pub struct Hearing {
     local_seat: i32,
     /// Made at the first step: on the window thread, asking for her schedule would bake her.
     planner: Option<CuePlanner>,
-    struck: Option<i32>,
     shared: Arc<Shared>,
 }
 
@@ -121,9 +121,7 @@ impl Hearing {
         planner.listener_seat = seat;
         let cues = planner.plan(&previous.snapshot, &current.snapshot, events);
         let running = planner.running(&current.pose);
-        if events.iter().any(|event| event.kind == EventKind::Holed) {
-            self.struck = Some(current.tick);
-        }
+        let hit = schedule.hit_tick();
 
         let layout = &self.config.ship;
         let pose = &current.pose;
@@ -143,7 +141,7 @@ impl Hearing {
             hums,
             sought,
             running,
-            struck: self.struck,
+            struck: (hit >= 0 && current.tick >= hit).then_some(hit),
         };
 
         let mut published = self.shared.published();
@@ -253,7 +251,11 @@ impl Audio {
                 for failed in clips.preload_effects(&kit) {
                     log::warn!("audio: {failed}");
                 }
-                for tune in [&kit.music.menu, &kit.music.r#match] {
+                let layers = kit.music.layers.iter().map(|layer| &layer.file);
+                for tune in [&kit.music.menu, &kit.music.r#match]
+                    .into_iter()
+                    .chain(layers)
+                {
                     if let Err(why) = clips.load(tune) {
                         log::warn!("audio: {why}");
                     }
@@ -364,7 +366,11 @@ impl Audio {
         };
         self.music.play(ctl, &mut loaded.clips, &loaded.kit, tune);
         match (&mut self.game, piece) {
-            (Some(game), Some(piece)) => game.on_frame(ctl, loaded, dt, eye, piece),
+            (Some(game), Some(piece)) => {
+                game.on_frame(ctl, loaded, dt, eye, piece);
+                let score = &mut self.music.score;
+                score.update(ctl, &loaded.kit, dt, game.tension);
+            }
             (Some(_), None) => {}
             (None, _) => {
                 let (kit, clips) = (&loaded.kit, &mut loaded.clips);
@@ -427,6 +433,8 @@ pub struct MatchAudio {
     rooms: Arc<OnceLock<RoomSound>>,
     space: Space,
     engines: Vec<Engine>,
+    /// [`score::tension`], 0 outside a live match.
+    tension: f32,
     /// Her space: where her alarm bell hangs.
     bell: Vec3,
     read_tick: i32,
@@ -447,6 +455,7 @@ impl MatchAudio {
             rooms: rooms_of(config),
             space: Space::OPEN,
             engines: engines_of(&config.ship),
+            tension: 0.0,
             bell: bell_of(&config.ship),
             read_tick: -1,
             sinking: Sinking::default(),
@@ -460,7 +469,6 @@ impl MatchAudio {
             config: Arc::clone(&self.config),
             local_seat: self.local_seat,
             planner: None,
-            struck: None,
             shared: Arc::clone(&self.shared),
         }
     }
@@ -599,6 +607,11 @@ impl MatchAudio {
                 (arriving.hear(sound::CueKind::Horn, self.bell, on), since)
             });
             kept.body = readings::body(&latest.snapshot, seat, &self.config.rules, under);
+            let sinking = latest.struck.is_some();
+            let heat = sound.heat();
+            self.tension =
+                readings::stakes(&latest.snapshot, sinking, &surroundings, heat, kept.body)
+                    .map_or(0.0, |stakes| score::tension(&stakes));
         }
         sound.update(
             ctl,
@@ -827,6 +840,12 @@ impl Recorded {
     pub fn kept(&self) -> (f32, usize) {
         let sound = self.audio.game.as_ref().and_then(|g| g.sound.as_ref());
         sound.map_or((0.0, 0), |s| (s.kept.spin(), s.kept.pours_kept()))
+    }
+
+    /// How tense the match is, and how far in each of the score's layers.
+    pub fn score(&self) -> (f32, [f32; 3]) {
+        let tension = self.audio.game.as_ref().map_or(0.0, |g| g.tension);
+        (tension, self.audio.music.score.levels())
     }
 
     pub fn voices(&self) -> usize {

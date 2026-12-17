@@ -190,6 +190,14 @@ pub struct MusicSpec {
     pub match_db: f32,
     /// Seconds a full-scale crossfade takes.
     pub fade_seconds: f32,
+    /// The match's score, calmest first (`crate::score`).
+    pub layers: Vec<LayerSpec>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct LayerSpec {
+    pub file: String,
+    pub db: f32,
 }
 
 /// UiSounds.
@@ -355,6 +363,7 @@ impl SoundKit {
             .into_iter()
             .cloned(),
         );
+        all.extend(self.music.layers.iter().map(|layer| layer.file.clone()));
         for spec in self.kept.all() {
             all.extend(spec.files.iter().cloned());
         }

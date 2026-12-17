@@ -6,6 +6,7 @@ use drawing::sound_cue::SoundCue;
 use sim::bonus_state::BonusState;
 use sim::brawl_rules::BrawlRules;
 use sim::faces::{Faces, Up};
+use sim::match_state::MatchPhase;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sinking::cell_map::CellMap;
@@ -17,6 +18,7 @@ use crate::events::Cue;
 use crate::kept::Body;
 use crate::kit::{CueKind, Ground};
 use crate::player::voice_of;
+use crate::score::Stakes;
 
 /// MatchView.EyeHeight: the sim's (ADR 0054).
 pub const EYE_HEIGHT: f64 = sim::eye_clearance::EYE_HEIGHT;
@@ -60,6 +62,32 @@ pub fn body(snapshot: &Snapshot, seat: i32, rules: &BrawlRules, under: bool) -> 
         warmth: share("cold", rules.cold_meter),
         under,
         voice: voice_of(usize::try_from(seat).ok()?),
+    })
+}
+
+/// None before the match is live and once it has ended.
+pub fn stakes(
+    snapshot: &Snapshot,
+    sinking: bool,
+    around: &Surroundings,
+    heat: f32,
+    body: Option<Body>,
+) -> Option<Stakes> {
+    if field(snapshot, "phase").as_i32() != MatchPhase::Live as i32 {
+        return None;
+    }
+    let seats = records(snapshot, "seats");
+    Some(Stakes {
+        sinking,
+        left: seats
+            .iter()
+            .filter(|seat| !field(seat, "out").as_bool())
+            .count(),
+        seats: seats.len(),
+        over_sea: around.above_sea,
+        under: around.under,
+        heat,
+        warmth: body.map_or(1.0, |body| body.warmth),
     })
 }
 
