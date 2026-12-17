@@ -23,6 +23,15 @@ msgstr "Une bagarre à bord d'un vapeur qui sombre, faite avec Shoal, un moteur 
 msgid "Vibration"
 msgstr "Vibration"
 
+msgid "Night mode"
+msgstr "Mode nuit"
+
+msgid "Mono sound"
+msgstr "Son mono"
+
+msgid "Mute in background"
+msgstr "Couper le son en arrière-plan"
+
 msgid "Stick sensitivity"
 msgstr "Sensibilité du stick"
 

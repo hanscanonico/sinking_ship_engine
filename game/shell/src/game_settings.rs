@@ -57,6 +57,10 @@ pub struct GameSettings {
     pub master: f32,
     pub music: f32,
     pub effects: f32,
+    /// The loud held down and the quiet brought up, for low volumes and small speakers.
+    pub night_sound: bool,
+    pub mono: bool,
+    pub mute_in_background: bool,
     pub mouse_deg_per_pixel: f32,
     /// A pad's right stick at its rim.
     pub stick_deg_per_second: f32,
@@ -92,6 +96,9 @@ impl Default for GameSettings {
             master: 0.8,
             music: 0.6,
             effects: 1.0,
+            night_sound: false,
+            mono: false,
+            mute_in_background: true,
             mouse_deg_per_pixel: 0.12,
             stick_deg_per_second: 180.0,
             invert_y: false,
@@ -149,6 +156,15 @@ impl GameSettings {
         set(&mut self.view_kick, "viewKick");
         set(&mut self.vibration, "vibration");
         set(&mut self.render_scale, "renderScale");
+        if let Some(value) = flag("nightSound") {
+            self.night_sound = value;
+        }
+        if let Some(value) = flag("mono") {
+            self.mono = value;
+        }
+        if let Some(value) = flag("muteInBackground") {
+            self.mute_in_background = value;
+        }
         if let Some(value) = flag("invertY") {
             self.invert_y = value;
         }
@@ -191,6 +207,9 @@ impl GameSettings {
             "master": self.master,
             "music": self.music,
             "effects": self.effects,
+            "nightSound": self.night_sound,
+            "mono": self.mono,
+            "muteInBackground": self.mute_in_background,
             "mouseDegPerPixel": self.mouse_deg_per_pixel,
             "stickDegPerSecond": self.stick_deg_per_second,
             "invertY": self.invert_y,

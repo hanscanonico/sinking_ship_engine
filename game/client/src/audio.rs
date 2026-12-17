@@ -11,7 +11,7 @@ use drawing::sound_cue::SoundCue;
 use glam::{Mat4, Vec3};
 use shell::GameSettings;
 use shoal_audio::{
-    AudioEngine, Bus, Controller, EngineConfig, Listener, Mixer, MixerConfig, Space,
+    AudioEngine, Bus, Controller, EngineConfig, Listener, Mixer, MixerConfig, Space, Squeeze,
 };
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
@@ -275,6 +275,8 @@ pub struct Audio {
     /// The menu's sea and wind, while no match is heard.
     menu: Option<MatchSound>,
     pub game: Option<MatchAudio>,
+    /// The window is not the one in front.
+    behind: bool,
 }
 
 impl Audio {
@@ -330,6 +332,7 @@ impl Audio {
             music: Music::new(),
             menu: None,
             game: None,
+            behind: false,
         }
     }
 
@@ -358,10 +361,24 @@ impl Audio {
     }
 
     pub fn set_volumes(&mut self, settings: &GameSettings) {
+        let muted = self.behind && settings.mute_in_background;
         let ctl = self.out.ctl();
         for (bus, gain) in bus_volumes(settings) {
+            let gain = if muted && bus == Bus::Master {
+                0.0
+            } else {
+                gain
+            };
             ctl.set_bus_volume(bus, gain, VOLUME_RAMP);
         }
+        ctl.set_mono(settings.mono);
+        ctl.set_squeeze(settings.night_sound.then_some(Squeeze::NIGHT));
+    }
+
+    /// Behind another window it falls silent, where the settings say so, and comes back in front.
+    pub fn window_in_front(&mut self, in_front: bool, settings: &GameSettings) {
+        self.behind = !in_front;
+        self.set_volumes(settings);
     }
 
     /// The Unity game's UiSounds.
@@ -898,6 +915,13 @@ impl Recorded {
         })
     }
 
+    /// As the settings' night mode and mono sound have it.
+    pub fn listening(&mut self, night: bool, mono: bool) {
+        let ctl = self.audio.out.ctl();
+        ctl.set_squeeze(night.then_some(Squeeze::NIGHT));
+        ctl.set_mono(mono);
+    }
+
     /// The next tick's sound, interleaved stereo; None once the match is over.
     pub fn tick(&mut self) -> Option<&[f32]> {
         if self.game.done() {
@@ -1099,6 +1123,29 @@ mod tests {
         for _ in 0..10 {
             assert_eq!(frame(&mut audio, &mut game, &mut mixer), 0.0);
         }
+
+        let settings = GameSettings::default();
+        audio.set_volumes(&settings);
+        let mut loudest = |audio: &mut Audio, frames: usize| {
+            let heard = (0..frames).map(|_| frame(audio, &mut game, &mut mixer));
+            heard.fold(0.0f32, f32::max)
+        };
+        assert!(
+            loudest(&mut audio, 10) > 0.001,
+            "back at the settings' volumes"
+        );
+        audio.window_in_front(false, &settings);
+        loudest(&mut audio, 2);
+        assert_eq!(loudest(&mut audio, 10), 0.0, "silent behind another window");
+        audio.window_in_front(true, &settings);
+        assert!(loudest(&mut audio, 10) > 0.001, "and back in front");
+        let playing_on = GameSettings {
+            mute_in_background: false,
+            ..GameSettings::default()
+        };
+        audio.window_in_front(false, &playing_on);
+        loudest(&mut audio, 2);
+        assert!(loudest(&mut audio, 10) > 0.001, "heard behind, where asked");
     }
 
     #[test]

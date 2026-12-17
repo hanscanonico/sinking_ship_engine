@@ -87,6 +87,23 @@ fn saved_settings_read_back() {
 }
 
 #[test]
+fn how_the_sound_is_heard_is_saved_and_a_file_without_it_is_the_defaults() {
+    let file = TempFile::new("heard");
+    let mut settings = GameSettings {
+        night_sound: true,
+        mono: true,
+        mute_in_background: false,
+        ..GameSettings::default()
+    };
+    settings.save(file.path()).unwrap();
+    let read = GameSettings::read(file.path());
+    assert!(read.night_sound && read.mono && !read.mute_in_background);
+    file.write("{\"music\": 0.3}");
+    let old = GameSettings::read(file.path());
+    assert!(!old.night_sound && !old.mono && old.mute_in_background);
+}
+
+#[test]
 fn the_settings_say_their_version_and_a_file_without_one_reads_as_ever() {
     let file = TempFile::new("version");
     GameSettings::default().save(file.path()).unwrap();

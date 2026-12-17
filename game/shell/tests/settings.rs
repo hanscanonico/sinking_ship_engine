@@ -13,7 +13,31 @@ fn each_page_shows_its_settings_and_the_language_under_them() {
     let en = Language::english();
     let settings = GameSettings::default();
     let sound = shown(&SettingsMenu::open(0), &en, &settings);
-    assert_eq!(sound.len(), 4, "three volumes and the language");
+    assert_eq!(
+        sound.len(),
+        7,
+        "three volumes, how it is heard, the language"
+    );
+    assert!(matches!(
+        &sound[3..6],
+        [
+            Control::Toggle {
+                setting: Setting::NightSound,
+                on: false,
+                ..
+            },
+            Control::Toggle {
+                setting: Setting::Mono,
+                on: false,
+                ..
+            },
+            Control::Toggle {
+                setting: Setting::MuteInBackground,
+                on: true,
+                ..
+            },
+        ]
+    ));
     assert!(
         matches!(&sound[0], Control::Slider { setting: Setting::Master, said, .. } if said == "80%")
     );

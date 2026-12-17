@@ -10,6 +10,7 @@ use glam::Vec3;
 
 use crate::clip::Clip;
 use crate::limiter::Limiter;
+use crate::range::{Squeeze, Squeezer};
 use crate::reverb::{Reverb, Space};
 use crate::spatial::{
     air_hz, distance_gain, one_pole_coefficient, pan_gains, Ears, Listener, Spatial, EAR_GAP_MOST,
@@ -203,6 +204,8 @@ enum Command {
         space: Space,
         ramp: f32,
     },
+    Squeeze(Option<Squeeze>),
+    Mono(bool),
     StopBus {
         bus: Option<Bus>,
         fade: f32,
@@ -296,6 +299,9 @@ pub fn mixer(config: MixerConfig) -> (Controller, Mixer) {
         order: 0,
         stats,
         limiter: Limiter::standard(config.sample_rate),
+        squeezer: Squeezer::new(config.sample_rate),
+        mono: false,
+        width: 1.0,
     };
     (controller, mixer)
 }
@@ -382,6 +388,16 @@ impl Controller {
     /// The room the ears are in, come to over `ramp` seconds: voices that `send` are answered by it.
     pub fn set_space(&mut self, space: Space, ramp: f32) {
         self.send(Command::Space { space, ramp });
+    }
+
+    /// The whole mix's range, for a night's listening; `None` leaves it as it is made.
+    pub fn set_squeeze(&mut self, squeeze: Option<Squeeze>) {
+        self.send(Command::Squeeze(squeeze));
+    }
+
+    /// Both sides alike, and nothing placed to a side: for one ear, or one speaker.
+    pub fn set_mono(&mut self, mono: bool) {
+        self.send(Command::Mono(mono));
     }
 
     /// `None`: every bus.
@@ -519,7 +535,14 @@ pub struct Mixer {
     order: u64,
     stats: Arc<MixerStats>,
     limiter: Limiter,
+    squeezer: Squeezer,
+    mono: bool,
+    /// 1 as it is placed, 0 both sides alike.
+    width: f32,
 }
+
+/// Seconds the sides take to come together or apart.
+const NARROWS_IN: f32 = 0.05;
 
 pub trait OutputSample: Copy {
     /// From -1 … 1, already clamped.
@@ -568,6 +591,9 @@ impl Mixer {
         if rate != self.sample_rate && rate > 0 {
             self.sample_rate = rate;
             self.limiter = Limiter::standard(rate);
+            let squeeze = self.squeezer.asked();
+            self.squeezer = Squeezer::new(rate);
+            self.squeezer.set(squeeze);
             let space = self.reverb.space();
             self.reverb = Reverb::new(rate);
             self.reverb.set(space, 0.0);
@@ -678,6 +704,8 @@ impl Mixer {
                 Command::Listener(listener) => self.listener = listener,
                 Command::ListenerLowpass(hz) => self.listener_lowpass = hz,
                 Command::Space { space, ramp } => self.reverb.set(space, ramp),
+                Command::Squeeze(squeeze) => self.squeezer.set(squeeze),
+                Command::Mono(mono) => self.mono = mono,
                 Command::StopBus { bus, fade } => {
                     for v in self.voices.iter_mut().filter(|v| v.id != 0) {
                         if bus.is_none_or(|b| b.index() == v.bus) {
@@ -797,6 +825,9 @@ impl Mixer {
         let mut ducking = 0.0f32;
         let listener = self.listener;
         let sample_rate = self.sample_rate;
+        let narrow = if self.mono { 0.0 } else { 1.0 };
+        self.width = approach(self.width, narrow, dt / NARROWS_IN);
+        let width = self.width;
         for slot in 0..self.voices.len() {
             if self.voices[slot].id == 0 {
                 continue;
@@ -813,7 +844,9 @@ impl Mixer {
             let own_hz = v.lowpass_hz.unwrap_or(OPEN_HZ);
             let (attenuation, pan, cutoff, ears) = match v.spatial {
                 Some(spatial) => {
-                    let placed = listener.placed(spatial.position);
+                    let mut placed = listener.placed(spatial.position);
+                    // Between the ears, it comes to both at once: summed, nothing is combed out.
+                    placed.across *= width;
                     let cutoff = own_hz
                         .min(self.listener_lowpass.unwrap_or(OPEN_HZ))
                         .min(air_hz(placed.distance));
@@ -824,7 +857,7 @@ impl Mixer {
                         Some(Ears::hearing(placed, sample_rate)),
                     )
                 }
-                None => (1.0, v.pan, own_hz, None),
+                None => (1.0, v.pan * width, own_hz, None),
             };
             let (pl, pr) = pan_gains(pan, ears.is_some());
             let g = level * attenuation;
@@ -899,6 +932,16 @@ impl Mixer {
         self.ducked += (ducking - self.ducked) * (1.0 - (-dt / pace).exp());
         self.reverb
             .render(&self.sent[..n * 2], &mut self.block[..n * 2]);
+        let frames = self.block[..n * 2].as_chunks_mut::<2>().0;
+        if width < 1.0 {
+            for frame in frames.iter_mut() {
+                let middle = 0.5 * (frame[0] + frame[1]);
+                frame[0] = middle + (frame[0] - middle) * width;
+                frame[1] = middle + (frame[1] - middle) * width;
+            }
+        }
+        // Before the volume: turned down, the night's mix keeps its shape.
+        self.squeezer.render(&mut self.block[..n * 2]);
         // Over the room's answer too: a tail does not outlast the volume turned down.
         let step = (master - master_from) / n as f32;
         let frames = self.block[..n * 2].as_chunks_mut::<2>().0;
@@ -1258,6 +1301,47 @@ mod tests {
         ctl.set_bus_volume(Bus::Master, 0.0, 0.0);
         pull(&mut mix, 256);
         assert!(pull(&mut mix, 2_000).iter().all(|s| *s == 0.0));
+    }
+
+    #[test]
+    fn in_mono_both_sides_are_alike_wherever_a_sound_is() {
+        let (mut ctl, mut mix) = setup(8);
+        let clip = Clip::from_interleaved(2, RATE, &[0.8, 0.0].repeat(40_000), RATE);
+        ctl.play(&clip, VoiceParams::on(Bus::Music));
+        let tone: Vec<f32> = (0..40_000).map(|i| (i as f32 * 0.3).sin() * 0.2).collect();
+        let placed = Clip::from_interleaved(1, RATE, &tone, RATE);
+        let at = Spatial::new(Vec3::new(-3.0, 0.0, 0.0), 5.0, 50.0);
+        ctl.play(&placed, VoiceParams::on(Bus::Sfx).at(at));
+        let apart = pull(&mut mix, 4_000);
+        let sides = |out: &[f32]| {
+            let (frames, _) = out.as_chunks::<2>();
+            frames
+                .iter()
+                .fold(0.0f32, |most, f| most.max((f[0] - f[1]).abs()))
+        };
+        assert!(sides(&apart) > 0.5, "apart as they are placed");
+        ctl.set_mono(true);
+        pull(&mut mix, 4_000);
+        let together = pull(&mut mix, 4_000);
+        assert!(sides(&together) < 1e-6, "{}", sides(&together));
+        assert!(together.iter().any(|s| s.abs() > 0.3), "and still heard");
+        ctl.set_mono(false);
+        pull(&mut mix, 4_000);
+        assert!(sides(&pull(&mut mix, 4_000)) > 0.5, "apart again");
+    }
+
+    #[test]
+    fn the_night_lifts_a_quiet_mix_whatever_the_volume() {
+        let (mut ctl, mut mix) = setup(8);
+        let clip = Clip::from_interleaved(1, RATE, &vec![0.01; 96_000], RATE);
+        ctl.play(&clip, VoiceParams::on(Bus::Sfx));
+        ctl.set_bus_volume(Bus::Master, 0.5, 0.0);
+        let plain = pull(&mut mix, 2_000)[3_000];
+        ctl.set_squeeze(Some(Squeeze::NIGHT));
+        pull(&mut mix, 40_000);
+        let lifted = pull(&mut mix, 2_000)[3_000];
+        let db = 20.0 * (lifted / plain).log10();
+        assert!((db - 12.0).abs() < 0.2, "{db}");
     }
 
     #[test]

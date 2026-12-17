@@ -21,6 +21,9 @@ pub enum Setting {
     Master,
     Music,
     Effects,
+    NightSound,
+    Mono,
+    MuteInBackground,
     Mouse,
     Stick,
     Vibration,
@@ -181,6 +184,13 @@ impl SettingsMenu {
                     1.0,
                     settings.effects,
                     percent(settings.effects),
+                ),
+                toggle(Setting::NightSound, "Night mode", settings.night_sound),
+                toggle(Setting::Mono, "Mono sound", settings.mono),
+                toggle(
+                    Setting::MuteInBackground,
+                    "Mute in background",
+                    settings.mute_in_background,
                 ),
             ],
             1 => vec![
@@ -361,6 +371,9 @@ impl SettingsMenu {
             }
             SettingsInput::Toggle(setting, on) => {
                 match setting {
+                    Setting::NightSound => settings.night_sound = on,
+                    Setting::Mono => settings.mono = on,
+                    Setting::MuteInBackground => settings.mute_in_background = on,
                     Setting::InvertY => settings.invert_y = on,
                     Setting::Vsync => settings.vsync = on,
                     Setting::ShowFps => settings.show_fps = on,
