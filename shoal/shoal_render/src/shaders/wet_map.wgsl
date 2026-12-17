@@ -19,6 +19,8 @@ struct WetMap {
 const WET_OFF_WALL: f32 = 0.16;
 // Metres a wall's tide line wanders by, and its runs' breadth.
 const WET_LINE_RAGGED: f32 = 0.07;
+// Metres over the mark that the water laps and splashes.
+const WET_LAPPED: f32 = 0.06;
 const WET_RUNS: f32 = 0.06;
 // How wet a floor is before water stands on it.
 const WET_STANDS: f32 = 0.55;
@@ -55,8 +57,8 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
         let calm = clamp(foot / WET_RUNS, 0.0, 1.0);
         let coarse = cloud_noise(vec2<f32>(along * 2.1, p.y * 0.7));
         let runs = mix(cloud_noise(vec2<f32>(along / WET_RUNS, p.y * 1.3)), 0.5, calm);
-        let line = mark + WET_LINE_RAGGED * (coarse + runs - 1.3);
-        let under = 1.0 - smoothstep(line - 0.025, line + 0.01, p.y);
+        let line = mark + WET_LAPPED + WET_LINE_RAGGED * (coarse + runs - 1.3);
+        let under = 1.0 - smoothstep(line - 0.06, line + 0.03, p.y);
         if (under <= 0.0) { continue; }
         let level = smoothstep(0.75, 0.95, n.y);
         // A floor dries in patches, a wall evenly but for its runs.

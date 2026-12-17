@@ -202,7 +202,7 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         let mut meshes = WaterMeshes::default();
         let (vertices, parts) = water.water.mesh().to_mesh();
         split(bytemuck::cast_slice(&vertices), &parts, &mut meshes.sheets);
-        pour_meshes(&water.pours.pours().placed, &mut meshes.pours);
+        let mut poured = water.pours.pours().placed.clone();
         if let Some(flood) = &water.flood {
             let pocketed =
                 |cell: usize| piece.now.pockets.get(cell).is_some_and(|&held| held > 0.0);
@@ -217,7 +217,9 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             });
             meshes.wet = WetDecks::read(flood);
             meshes.soundings = Soundings::read(flood);
+            inner_pours::cut_to_drawn(&mut poured, |at| meshes.soundings.over(glam_of(at)));
         }
+        pour_meshes(&poured, &mut meshes.pours);
         if built.pocket.is_none() {
             if let Some((at, reach)) = water.pours.light_pocket(piece.seen) {
                 built.pocket = Some((piece.index, at, reach));

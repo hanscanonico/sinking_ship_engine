@@ -389,12 +389,12 @@ impl WetBodies {
             self.throw(walker.inside, face + (out * 0.3), velocity, size);
         }
         // The crown's wall: one speed all round, so it stands up as a ring before it tears.
-        let wall = lerp(12.0, 24.0, hard) as usize;
+        let wall = lerp(14.0, 32.0, hard) as usize;
         for k in 0..wall {
             let round = (k as f32 + self.next()) / wall as f32 * std::f32::consts::TAU;
             let out = Vec3::new(round.cos(), 0.0, round.sin());
             let velocity = (out * lerp(0.9, 1.5, hard) * lerp(0.85, 1.15, self.next()))
-                + (walker.up * lerp(1.7, 2.9, hard) * lerp(0.75, 1.1, self.next()));
+                + (walker.up * lerp(2.1, 3.9, hard) * lerp(0.7, 1.1, self.next()));
             let size = lerp(0.24, 0.66, self.next()) * lerp(0.75, 1.2, hard);
             self.clot(walker.inside, face + (out * 0.32), velocity, size);
         }

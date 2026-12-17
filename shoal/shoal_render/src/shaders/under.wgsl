@@ -172,10 +172,15 @@ fn depth_at(uv: vec2<f32>) -> f32 {
 // xy where a world point is on the screen, z 0 where it is off it.
 fn seen_at(p: vec3<f32>) -> vec3<f32> {
     let c = under.view_proj * vec4<f32>(p, 1.0);
-    if (c.w <= 1e-3) { return vec3<f32>(0.0); }
+    if (c.w <= 1e-3) { return vec3<f32>(0.5, 0.5, 0.0); }
     let uv = vec2<f32>(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5);
     let edge = min(min(uv.x, uv.y), min(1.0 - uv.x, 1.0 - uv.y));
     return vec3<f32>(uv, smoothstep(0.0, 0.08, edge));
+}
+
+// Past the screen's edge the view folds back: held there, its last row is drawn out in streaks.
+fn folded(uv: vec2<f32>) -> vec2<f32> {
+    return clamp(1.0 - abs(1.0 - abs(uv)), vec2<f32>(0.002), vec2<f32>(0.998));
 }
 
 @fragment
@@ -218,12 +223,12 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
         let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
         let through = smoothstep(WINDOW - WINDOW_SOFT, WINDOW + WINDOW_SOFT, dot(dir, n));
         let bent = seen_at(at + normalize(mix(dir, vec3<f32>(0.0, 1.0, 0.0), -0.25) + n * 0.1 - vec3<f32>(slope.x, 0.0, slope.y)) * 2.0);
-        let shown = textureSampleLevel(scene, samp, clamp(bent.xy, vec2<f32>(0.01), vec2<f32>(0.99)), 0.0).rgb;
+        let shown = textureSampleLevel(scene, samp, folded(bent.xy), 0.0).rgb;
         let above = mix(i.round, shown, mix(0.55, 1.0, bent.z));
         let down = reflect(dir, n);
         let met = seen_at(at + down * 1.5);
-        let deep = textureSampleLevel(scene, samp, clamp(met.xy, vec2<f32>(0.01), vec2<f32>(0.99)), 0.0).rgb;
-        let below = mix(murk * 1.2, deep * exp(-under.absorb.rgb * 1.5), mix(0.45, 0.7, met.z));
+        let deep = textureSampleLevel(scene, samp, folded(met.xy), 0.0).rgb;
+        let below = mix(murk * 1.2, deep * exp(-under.absorb.rgb * 1.5), mix(0.2, 0.7, met.z));
         light = mix(below, above * 1.15, through);
     } else {
         // The texel whose depth was read: filtered, the light behind a body rims it.
