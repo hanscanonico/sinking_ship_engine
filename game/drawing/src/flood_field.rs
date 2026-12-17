@@ -3,6 +3,7 @@
 use crate::flood_plan::{self, Deck, Link, GRID};
 use crate::flood_pool::{Pool, DX, FASTEST, FILM, G, ROUGHNESS, SEEN};
 use crate::hull_shape::HullShape;
+use crate::water_flow::Landing;
 use sim::currents::{Currents, Joining};
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
@@ -33,6 +34,13 @@ const EASE: f64 = 14.0;
 const FALLS_CLEAR: f32 = 0.35;
 /// m/s a column rises under an opening at most: the rest seeps in all over.
 const RISE_MOST: f64 = 0.7;
+/// Metres a fall of 1 m³/s whitens the water round it, its least and its most.
+const LANDS_WIDE: f64 = 0.9;
+const LANDS_LEAST: f64 = 0.35;
+const LANDS_MOST: f64 = 1.6;
+/// Flow times speed (m⁴/s²) from which it whitens it whole; per second, how soon.
+const LANDS_HARD: f64 = 2.0;
+const LANDS_AT: f32 = 8.0;
 /// Metres water wells up through a hole over its deck's own.
 const WELLS_MOST: f32 = 0.22;
 
@@ -54,6 +62,8 @@ pub struct Flooding<'a> {
     pub seconds: f64,
     pub eye: Vec3,
     pub waders: &'a [Wader],
+    /// Where water falling into her lands.
+    pub landings: &'a [Landing],
 }
 
 impl Flooding<'_> {
@@ -198,6 +208,7 @@ impl FloodField {
             for &deck in &awake {
                 self.let_in(deck, now, spent);
                 self.wade(deck, now, spent as f32);
+                self.beat(deck, now.landings, spent as f32);
             }
             self.open_links(now.pose);
             for _ in 0..steps {
@@ -460,6 +471,19 @@ impl FloodField {
         }
     }
 
+    fn beat(&mut self, index: usize, landings: &[Landing], spent: f32) {
+        let deck = &self.decks[index];
+        let Some(pool) = self.pools[index].as_mut() else {
+            return;
+        };
+        let on = |l: &&Landing| {
+            l.cell == deck.cell as i32 && (deck.floor - 0.5..deck.top).contains(&l.at.y)
+        };
+        for landing in landings.iter().filter(on) {
+            beat_white(pool, deck, landing, spent);
+        }
+    }
+
     fn open_links(&mut self, pose: &ShipPose) {
         for (link, _, open) in &mut self.links {
             let opening = &self.structure.openings[link.opening];
@@ -618,6 +642,26 @@ impl FloodField {
     }
 }
 
+/// The water a fall lands in, broken and full of air round where it strikes.
+fn beat_white(pool: &mut Pool, deck: &Deck, landing: &Landing, spent: f32) {
+    let wide = (LANDS_WIDE * landing.flow.max(0.0).sqrt()).clamp(LANDS_LEAST, LANDS_MOST);
+    let hard = ((landing.flow * landing.speed) / LANDS_HARD).min(1.0) as f32;
+    let reach = (2.0 * wide / GRID).ceil() as i32;
+    for (a, b) in (-reach..=reach).flat_map(|a| (-reach..=reach).map(move |b| (a, b))) {
+        let (dx, dz) = (a as f64 * GRID, b as f64 * GRID);
+        let Some(at) = deck.column_of(landing.at.x + dx, landing.at.z + dz) else {
+            continue;
+        };
+        if !pool.within(deck, at) || !pool.free(at) || pool.h[at] < SEEN {
+            continue;
+        }
+        let white = hard.sqrt() * (-(dx * dx + dz * dz) / (wide * wide)).exp() as f32;
+        let soon = 1.0 - (-LANDS_AT * spent).exp();
+        pool.foam[at] += (white - pool.foam[at]).max(0.0) * soon;
+        pool.stir[at] += (white - pool.stir[at]).max(0.0) * soon;
+    }
+}
+
 /// `head`: metres of water over the opening's foot outside it.
 fn pour_in(pool: &mut Pool, open: &[usize], way: [f32; 2], each: f32, head: f32, spent: f32) {
     if each <= 0.0 {
@@ -685,4 +729,54 @@ fn holes_of(structure: &ShipStructure, decks: &[Deck], index: usize) -> Vec<Hole
         });
     }
     found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::flood_plan::Column;
+
+    #[test]
+    fn a_fall_whitens_the_water_it_lands_in_and_no_dry_floor() {
+        let (along, wide) = (40, 40);
+        let column = Column {
+            bed: 0.0,
+            roof: 3.0,
+            hole: false,
+            edges: [0.0; 4],
+        };
+        let deck = Deck {
+            cell: 0,
+            low: [0, 0],
+            along,
+            wide,
+            floor: 0.0,
+            top: 3.0,
+            columns: vec![column; along * wide],
+            east: vec![f32::NEG_INFINITY; along * wide],
+            south: vec![f32::NEG_INFINITY; along * wide],
+            ribs: Vec::new(),
+        };
+        let landing = Landing {
+            cell: 0,
+            at: Vec3::new(deck.x(20), 0.2, deck.z(20)),
+            flow: 0.5,
+            speed: 6.0,
+        };
+        let whitened = |depth: f32| {
+            let mut pool = Pool::new(along * wide);
+            pool.bed.fill(0.0);
+            pool.h.fill(depth);
+            pool.window = (0, along);
+            pool.awake = true;
+            for _ in 0..60 {
+                beat_white(&mut pool, &deck, &landing, 1.0 / 60.0);
+            }
+            (pool.foam[deck.at(20, 20)], pool.foam[deck.at(32, 20)])
+        };
+        let (under, off) = whitened(0.3);
+        assert!(under > 0.9, "{under}");
+        assert!(off < 0.01, "3 m off: {off}");
+        assert_eq!(whitened(0.0), (0.0, 0.0));
+    }
 }

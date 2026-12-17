@@ -56,6 +56,7 @@ fn main() {
             seconds: tick as f64 * Ticks::SECONDS_PER_TICK,
             eye,
             waders: &[],
+            landings: &[],
         });
         let took = started.elapsed().as_secs_f64() * 1e3;
         spent += took;
