@@ -7,6 +7,7 @@ use crate::match_loop::Shown;
 use crate::menus::{self, MenuView, Screen, Typed};
 use crate::results::{self, ResultsView};
 use crate::ui_look::{self, UiLook};
+use shell::match_hud::HudModel;
 use shell::match_results::{ResultsModel, ResultsPress};
 use shoal_app::{KeyCode, PadButton};
 use shoal_render::{DebugView, OverlayTarget};
@@ -155,6 +156,8 @@ pub struct Overlay {
     replays_scroll: f32,
     /// The control under the pointer and the one focused, at the last frame.
     pointed: (Option<Id>, Option<Id>),
+    /// The tip up was done already at the last frame.
+    praised: bool,
     /// The menus' sounds the last frame asked for (UiSounds).
     pub sounds: Vec<UiEvent>,
 }
@@ -194,6 +197,7 @@ impl Overlay {
             screen: (0.0, 0.0),
             replays_scroll: 0.0,
             pointed: (None, None),
+            praised: false,
             sounds: Vec::new(),
         }
     }
@@ -313,19 +317,35 @@ impl Overlay {
         let mut presses = Vec::new();
         // The presses of keys, not of the screens' controls: they make no click.
         let mut keyed = Vec::new();
+        let mut praised = false;
 
         if view.debug_view != DebugView::Off {
             hud::draw_debug_view(&mut ui, look, view.debug_view);
         }
         if let (Some(shown), DebugView::Off) = (view.shown, view.debug_view) {
             if view.flow.is_none_or(Flow::in_match) {
+                let lesson = view.flow.and_then(Flow::lesson);
                 let mut boxes = match &shown.now.hud {
+                    Some(model) if lesson.is_some() && !model.controls.is_empty() => {
+                        // The tip says its own key: the line of them all gives way.
+                        let model = HudModel {
+                            controls: String::new(),
+                            ..(**model).clone()
+                        };
+                        hud::draw_hud(&mut ui, look, &model, self.veils.as_ref())
+                    }
                     Some(model) => hud::draw_hud(&mut ui, look, model, self.veils.as_ref()),
                     None => Vec::new(),
                 };
                 hud::draw_feed(&mut ui, look, &shown.now.feed);
                 boxes.push(hud::feed_area(&mut ui, look));
                 boxes.extend(hud::draw_prompt(&mut ui, look, &shown.now.prompt));
+                if let Some((text, done)) = &lesson {
+                    boxes.push(hud::draw_lesson(&mut ui, look, text, *done));
+                }
+                let done = lesson.is_some_and(|(_, done)| done);
+                praised = done && !self.praised;
+                self.praised = done;
                 // The Finder's marks, clear of every box the HUD drew (ADR 0112).
                 if let Some(finder) = view.finder {
                     let size = glam::Vec2::new(screen.w, screen.h);
@@ -552,7 +572,7 @@ impl Overlay {
             self.sounds.push(UiEvent::Selected);
         }
         self.pointed = pointed;
-        if presses.iter().any(clicks) {
+        if presses.iter().any(clicks) || praised {
             self.sounds.push(UiEvent::Pressed);
         }
         presses.extend(keyed);

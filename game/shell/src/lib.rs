@@ -10,6 +10,7 @@ pub mod hud_text;
 pub mod keys;
 pub mod knockout_feed;
 pub mod language;
+pub mod lessons;
 pub mod main_menu;
 pub mod match_hud;
 pub mod match_results;

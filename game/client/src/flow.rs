@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use shell::credits;
+use shell::lessons::Lessons;
 use shell::main_menu::{MainMenu, MenuAction, MenuInput};
 use shell::match_results::{
     OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen, WinModel,
@@ -303,6 +304,7 @@ pub struct Flow {
     credits: Vec<(credits::Kind, String)>,
     /// For a rematch.
     last: Option<MatchChoices>,
+    lessons: Lessons,
     config: Option<Arc<MatchConfig>>,
     out: Option<Arc<OutModel>>,
     /// ADR 0107.
@@ -412,6 +414,7 @@ impl Flow {
             credits_path: setup.credits,
             credits: Vec::new(),
             last: None,
+            lessons: Lessons::default(),
             config: None,
             out: None,
             win: None,
@@ -444,6 +447,38 @@ impl Flow {
             self.pad = pad;
             self.say_keys();
         }
+    }
+
+    /// The player's own seat watched for what a new player is yet to do.
+    pub fn teach(&mut self, shown: &crate::match_loop::Shown) {
+        let now = &shown.now;
+        let own = shown.local_seat >= 0 && now.eyes == shown.local_seat;
+        let Some(config) = now.config.as_ref().filter(|_| own) else {
+            return;
+        };
+        if self.state == State::Playing
+            && self.lessons.see(
+                &mut self.settings.learned,
+                &now.snapshot,
+                shown.local_seat,
+                config.countdown_ticks,
+                &now.rules,
+            )
+        {
+            self.save_settings();
+        }
+    }
+
+    /// The tip up, and whether it was just done.
+    pub fn lesson(&self) -> Option<(String, bool)> {
+        let (lesson, done) = self.lessons.up()?;
+        let plates = self.screen.out_up() || self.screen.won_up() || self.screen.won();
+        if self.state != State::Playing || plates {
+            return None;
+        }
+        let seats = shell::Seats::offline();
+        let words = shell::Words::new(&self.lang, &self.keys, &seats);
+        Some((words.lesson(lesson), done))
     }
 
     fn say_keys(&mut self) {

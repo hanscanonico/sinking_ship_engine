@@ -6,6 +6,7 @@ use drawing::graphics_quality;
 use crate::game_settings::{GameSettings, Window, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN};
 use crate::keys::ACTIONS;
 use crate::language::{self, Language};
+use crate::lessons;
 
 /// As `--settings=` names them.
 pub const PAGES: [&str; 4] = ["sound", "controls", "keys", "graphics"];
@@ -29,6 +30,7 @@ pub enum Setting {
     Vsync,
     MaxFps,
     ShowFps,
+    Tips,
     Quality,
     RenderScale,
     TimeOfDay,
@@ -214,6 +216,11 @@ impl SettingsMenu {
                     settings.view_kick,
                     percent(settings.view_kick),
                 ),
+                toggle(
+                    Setting::Tips,
+                    "Tips for new players",
+                    settings.learned != lessons::ALL,
+                ),
             ],
             2 => ACTIONS
                 .iter()
@@ -347,6 +354,7 @@ impl SettingsMenu {
                     Setting::InvertY => settings.invert_y = on,
                     Setting::Vsync => settings.vsync = on,
                     Setting::ShowFps => settings.show_fps = on,
+                    Setting::Tips => settings.learned = if on { 0 } else { lessons::ALL },
                     _ => return None,
                 }
                 changed(settings)

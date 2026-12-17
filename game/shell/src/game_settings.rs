@@ -69,6 +69,8 @@ pub struct GameSettings {
     /// One of [`MAX_FPS_CHOICES`]; 0 for none.
     pub max_fps: i32,
     pub show_fps: bool,
+    /// Bits of [`crate::lessons::Lesson`]; all of them, no tips.
+    pub learned: u32,
     /// The preset by its number, or [`AUTOMATIC`].
     pub quality: i32,
     /// [`AUTOMATIC`] for the preset's.
@@ -97,6 +99,7 @@ impl Default for GameSettings {
             vsync: true,
             max_fps: 0,
             show_fps: true,
+            learned: 0,
             quality: AUTOMATIC,
             render_scale: AUTOMATIC as f32,
             language: String::new(),
@@ -151,6 +154,9 @@ impl GameSettings {
         if let Some(value) = flag("showFps") {
             self.show_fps = value;
         }
+        if let Some(value) = whole("learned") {
+            self.learned = u32::try_from(value).unwrap_or(0) & crate::lessons::ALL;
+        }
         if let Some(value) = whole("window") {
             self.window = Window::from_i64(value).unwrap_or_default();
         }
@@ -190,6 +196,7 @@ impl GameSettings {
             "vsync": self.vsync,
             "maxFps": self.max_fps,
             "showFps": self.show_fps,
+            "learned": self.learned,
             "quality": self.quality,
             "renderScale": self.render_scale,
             "language": self.language,

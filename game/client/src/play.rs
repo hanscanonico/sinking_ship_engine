@@ -363,6 +363,9 @@ impl Play {
             let shown = ticking.shown();
             self.view.alpha = shown.alpha;
             let tick = shown.now.tick;
+            if let Some(flow) = &mut self.flow {
+                flow.teach(&shown);
+            }
             self.view.game = Some(shown);
             if tick != self.view.lit {
                 self.view.lit = tick;
