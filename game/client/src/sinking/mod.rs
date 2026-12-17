@@ -299,8 +299,8 @@ impl SinkingView {
         self.show.scene.water.over(piece, at)
     }
 
-    pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
-        self.show.scene.lay_wakes(wakes);
+    pub fn stirs(&self, out: &mut Vec<drawing::sea_stir::Stir>) {
+        self.show.scene.stirs(out);
     }
 }
 

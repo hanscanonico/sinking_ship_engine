@@ -21,7 +21,7 @@ struct Under {
 @group(0) @binding(5) var tiling: sampler;
 
 // How light in the murk the view's own light leaves it, and the metres the murk closes over.
-const MURK_GAIN: f32 = 2.6;
+const MURK_GAIN: f32 = 1.8;
 // How far the swell of the water bends the view, in shares of the screen.
 const SWAY: f32 = 0.0035;
 // The cosine past which the world over the face is seen through it, and the turn's softness.
@@ -29,7 +29,7 @@ const WINDOW: f32 = 0.661;
 const WINDOW_SOFT: f32 = 0.06;
 // The ripples on the face: their length (m) and slope.
 const RIPPLE: f32 = 0.55;
-const RIPPLE_SLOPE: f32 = 0.16;
+const RIPPLE_SLOPE: f32 = 0.05;
 // Caustics: a net this wide (m), this strong, gone at this depth (m).
 const NET: f32 = 0.42;
 const NET_LIGHT: f32 = 0.9;
@@ -123,6 +123,22 @@ fn ripple(p: vec2<f32>, t: f32) -> vec2<f32> {
     return vec2<f32>(x - at, z - at) / e * RIPPLE_SLOPE;
 }
 
+// The sea's own slope, from the mips a pixel `foot` metres wide asks.
+fn sea_slope(xz: vec2<f32>, foot: f32) -> vec2<f32> {
+    let e = max(0.05, foot);
+    var slope = vec2<f32>(0.0);
+    for (var c = 0u; c < 3u; c = c + 1u) {
+        let k = under.waves[c];
+        let lod = clamp(log2(e * k * 256.0), 0.0, 8.0);
+        let at = xz * k + HALF_TEXEL;
+        let h = textureSampleLevel(cascades, tiling, at, i32(c), lod).y;
+        let east = textureSampleLevel(cascades, tiling, at + vec2<f32>(e * k, 0.0), i32(c), lod).y;
+        let south = textureSampleLevel(cascades, tiling, at + vec2<f32>(0.0, e * k), i32(c), lod).y;
+        slope += vec2<f32>(east - h, south - h) / e;
+    }
+    return slope;
+}
+
 fn world_at(uv: vec2<f32>, z: f32) -> vec3<f32> {
     let h = under.inv_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, z, 1.0);
     return h.xyz / h.w;
@@ -173,17 +189,25 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     var path = min(far, to_face);
     if (to_face < far) {
         let at = eye + dir * to_face;
-        let slope = ripple(at.xz, t) * (1.0 - smoothstep(6.0, 20.0, to_face));
+        var slope = vec2<f32>(0.0);
+        if (under.waves.w > 0.5) {
+            slope = sea_slope(at.xz, 0.004 * to_face / max(dir.y, 0.05)) * (1.0 - smoothstep(20.0, 60.0, to_face));
+        } else {
+            slope = ripple(at.xz, t) * (1.0 - smoothstep(6.0, 20.0, to_face));
+        }
         let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
         let through = smoothstep(WINDOW - WINDOW_SOFT, WINDOW + WINDOW_SOFT, dot(dir, n));
         let bent = seen_at(at + normalize(mix(dir, vec3<f32>(0.0, 1.0, 0.0), -0.25) + n * 0.1 - vec3<f32>(slope.x, 0.0, slope.y)) * 2.0);
-        let above = mix(i.round, textureSampleLevel(scene, samp, bent.xy, 0.0).rgb, bent.z);
+        let shown = textureSampleLevel(scene, samp, clamp(bent.xy, vec2<f32>(0.01), vec2<f32>(0.99)), 0.0).rgb;
+        let above = mix(i.round, shown, mix(0.55, 1.0, bent.z));
         let down = reflect(dir, n);
         let met = seen_at(at + down * 1.5);
-        let below = mix(murk * 1.2, textureSampleLevel(scene, samp, met.xy, 0.0).rgb * exp(-under.absorb.rgb * 1.5), met.z * 0.7);
+        let deep = textureSampleLevel(scene, samp, clamp(met.xy, vec2<f32>(0.01), vec2<f32>(0.99)), 0.0).rgb;
+        let below = mix(murk * 1.2, deep * exp(-under.absorb.rgb * 1.5), mix(0.45, 0.7, met.z));
         light = mix(below, above * 1.15, through);
     } else {
-        light = textureSampleLevel(scene, samp, uv, 0.0).rgb;
+        // The texel whose depth was read: filtered, the light behind a body rims it.
+        light = textureLoad(scene, vec2<i32>(uv * vec2<f32>(textureDimensions(scene))), 0).rgb;
         if (z > 0.0) {
             let at = eye + dir * far;
             let sunk = max(face - at.y, 0.0);

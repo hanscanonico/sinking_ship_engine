@@ -22,7 +22,6 @@ figure_detail::distance_at — tooling: Rust-only helper for the reader and the 
 fittings::Fittings::by_family — tooling: Rust-only diagnostic sibling of counts(), used by the fittings tests.
 fittings::Fittings::digest — tooling: Determinism digest. Unity's Fittings.Digest is read only by FittingsTests.
 flotsam::Flot::tilt — tooling: Rust-only test accessor (Unity's Flotsam has none). The client draws flot.turn, which already holds the tilt.
-flotsam::Flot::velocity — tooling: Rust-only test accessor. The client draws flot.at and flot.turn only, as Unity's Flotsam needs no read-out.
 furnishing::refurnished — tooling: Rust-only (ADR 0134). The furnish example writes her data with it; the game reads the boxes from her data.
 room_check::check — tooling: Rust-only (ADR 0148). The rooms example checks her rooms with it; the game draws them, it never checks them.
 room_check::contents — tooling: Rust-only (ADR 0148). The rooms example's --show lists a room's pieces with it.

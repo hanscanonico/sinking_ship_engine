@@ -138,6 +138,7 @@ pub mod room_space;
 pub mod room_walls;
 pub mod sail_rig;
 pub mod sea_planner;
+pub mod sea_stir;
 pub mod seat_charge;
 pub mod seat_figure;
 pub mod seat_figures;

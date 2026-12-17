@@ -37,6 +37,7 @@ mod record;
 mod rooms;
 mod screen;
 mod sea_contact;
+mod sea_foam;
 mod shading;
 mod shadow;
 mod skinned;
@@ -52,6 +53,7 @@ mod timing;
 mod under;
 mod upload;
 mod upscale;
+mod wakes;
 mod wet_map;
 mod wgsl;
 
@@ -91,6 +93,7 @@ pub use timing::{timing_features, GpuSummary, Profile};
 pub use under::{Immersion, CLEAR_OF_FACE};
 pub use upload::{Added, BcFormat, MeshLevels};
 pub use upscale::LEAST_RENDER_SCALE;
+pub use wakes::{SeaStir, MAX_STIRS};
 pub use wet_map::{WetLayer, WetMap, WET_HIGH, WET_LAYERS, WET_WIDE};
 
 use std::time::Duration;
@@ -619,13 +622,14 @@ impl Renderer {
             scene,
         );
         // The sea before the frame's group: its cascades are bound there too (ADR 0048).
+        let sea_contact_gpu = sea_contact::SeaContactGpu::new(device);
         let ocean_gpu = ocean::OceanGpu::new(
             device,
+            &ctx.queue,
             &layouts.frame,
-            &targets.sea_mask_view,
-            &targets.scene_depth_view,
+            &sea_contact_gpu.uniform,
+            &targets.before_sea(&linear_clamp),
         );
-        let sea_contact_gpu = sea_contact::SeaContactGpu::new(device);
         let wet_map_gpu = wet_map::WetMapGpu::new(device);
         let under_gpu = under::UnderGpu::new(
             device,
@@ -657,8 +661,13 @@ impl Renderer {
                 wet_map: &wet_map_gpu,
             },
         );
-        let clear_group =
-            frame_group::make_clear_group(device, &layouts.clear, &targets, &linear_clamp);
+        let clear_group = frame_group::make_clear_group(
+            device,
+            &layouts.clear,
+            &targets,
+            &linear_clamp,
+            &ocean_gpu.foam,
+        );
         let sprites_gpu = sprites::SpritesGpu::new(device, &layouts.frame);
         let skin = skinned::SkinGpu::new(
             device,
@@ -929,16 +938,14 @@ impl Renderer {
             let view = &self.targets.hdr_view;
             upscale::Upscale::new(device, pipe, view, &self.linear_clamp, (width, height))
         });
-        self.ocean_gpu.set_targets(
-            device,
-            &self.targets.sea_mask_view,
-            &self.targets.scene_depth_view,
-        );
+        self.ocean_gpu
+            .set_targets(device, &self.targets.before_sea(&self.linear_clamp));
         self.clear_group = frame_group::make_clear_group(
             device,
             &self.layouts.clear,
             &self.targets,
             &self.linear_clamp,
+            &self.ocean_gpu.foam,
         );
         self.post_gpu.resize(
             device,
@@ -1004,6 +1011,11 @@ impl Renderer {
         self.foam_patches.clear();
         self.foam_patches
             .extend_from_slice(&patches[..patches.len().min(MAX_FOAM_PATCHES)]);
+    }
+
+    /// What moves in the sea's face, kept until replaced: the first [`MAX_STIRS`] near the eye.
+    pub fn set_sea_stirs(&mut self, stirs: &[SeaStir]) {
+        self.ocean_gpu.stir(stirs);
     }
 
     /// The first MAX_DRY_BOXES, the rest counted in `FrameStats::dropped`; kept until replaced.

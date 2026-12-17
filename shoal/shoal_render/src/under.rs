@@ -154,15 +154,18 @@ impl UnderGpu {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
     }
 
-    /// Reads the frame copied, writes over it.
+    /// Reads the frame copied, writes over it; with `sea` the depth before it was is kept.
     pub fn encode(
         &self,
         enc: &mut wgpu::CommandEncoder,
         targets: &Targets,
+        sea: bool,
         timer: &crate::timing::GpuTimer,
     ) {
         targets.copy_color(enc);
-        targets.copy_depth(enc);
+        if !sea {
+            targets.copy_depth(enc);
+        }
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("under"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {

@@ -11,7 +11,7 @@ use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
-use drawing::people_fx::{self, Body, Own, PeopleFx, State, Wake};
+use drawing::people_fx::{self, Body, Own, PeopleFx, State};
 use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::{Footing, PosedParts, SeatFigures};
 use drawing::seat_place;
@@ -965,9 +965,8 @@ impl People {
         self.wet.splashed()
     }
 
-    /// For the sea's foam (`GashFx::wake`).
-    pub fn wakes(&self) -> &[Wake] {
-        self.fx.wakes()
+    pub fn stirs(&self, out: &mut Vec<drawing::sea_stir::Stir>) {
+        self.fx.stirs(out);
     }
 
     /// With a camera, `hidden` draws only its arms and the crowd is thinned; without, all whole.

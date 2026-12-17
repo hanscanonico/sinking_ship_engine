@@ -1,0 +1,183 @@
+//! Foam's picture, baked once: lace of bubbles that tiles, read as how late it thins (ADR 0167).
+
+pub(crate) const SIZE: usize = 512;
+/// Cells a side of the rafts, the bubbles between them and the finest.
+const CELLS: [usize; 4] = [7, 17, 41, 97];
+
+fn hash(x: usize, y: usize, seed: u32) -> u32 {
+    let mut h = (x as u32).wrapping_mul(0x8da6_b343)
+        ^ (y as u32).wrapping_mul(0xd816_3841)
+        ^ seed.wrapping_mul(0x9e37_79b9);
+    h = (h ^ (h >> 16)).wrapping_mul(0x7feb_352d);
+    h = (h ^ (h >> 15)).wrapping_mul(0x846c_a68b);
+    h ^ (h >> 16)
+}
+
+fn share(h: u32) -> f32 {
+    (h & 0xffff) as f32 / 65535.0
+}
+
+/// 1 on the walls between bubbles, 0 at their middles; `cells` a side, wrapping.
+fn walls(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
+    let (x, y) = (u * cells as f32, v * cells as f32);
+    let (cx, cy) = (x.floor() as isize, y.floor() as isize);
+    let (mut first, mut second) = (f32::MAX, f32::MAX);
+    for dy in -1..=1isize {
+        for dx in -1..=1isize {
+            let wrap = |c: isize| c.rem_euclid(cells as isize) as usize;
+            let h = hash(wrap(cx + dx), wrap(cy + dy), seed);
+            let at = [
+                (cx + dx) as f32 + 0.1 + 0.8 * share(h),
+                (cy + dy) as f32 + 0.1 + 0.8 * share(h >> 16),
+            ];
+            let off = (x - at[0]).hypot(y - at[1]);
+            if off < first {
+                (first, second) = (off, first);
+            } else {
+                second = second.min(off);
+            }
+        }
+    }
+    1.0 - ((second - first) * 1.7).min(1.0)
+}
+
+/// Smooth noise that wraps, 0 to 1.
+fn noise(u: f32, v: f32, cells: usize, seed: u32) -> f32 {
+    let (x, y) = (u * cells as f32, v * cells as f32);
+    let (x0, y0) = (x.floor(), y.floor());
+    let ease = |f: f32| f * f * (3.0 - 2.0 * f);
+    let (fx, fy) = (ease(x - x0), ease(y - y0));
+    let at = |dx: usize, dy: usize| {
+        let wrap = |c: f32, d: usize| (c as isize + d as isize).rem_euclid(cells as isize) as usize;
+        share(hash(wrap(x0, dx), wrap(y0, dy), seed))
+    };
+    let top = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
+    let low = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
+    top + (low - top) * fy
+}
+
+/// Each value's rank among all: a threshold `t` then leaves `1 - t` of the picture covered.
+fn ranked(values: &[f32]) -> Vec<u8> {
+    let mut order: Vec<u32> = (0..values.len() as u32).collect();
+    order.sort_by(|&a, &b| {
+        values[a as usize]
+            .total_cmp(&values[b as usize])
+            .then(a.cmp(&b))
+    });
+    let mut out = vec![0; values.len()];
+    for (rank, &at) in order.iter().enumerate() {
+        out[at as usize] = (rank * 256 / values.len()) as u8;
+    }
+    out
+}
+
+/// Two bytes a texel: the rafts' lace, and the finer bubbles'.
+pub(crate) fn picture() -> Vec<[u8; 2]> {
+    let mut rafts = Vec::with_capacity(SIZE * SIZE);
+    let mut fine = Vec::with_capacity(SIZE * SIZE);
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let (u, v) = (x as f32 / SIZE as f32, y as f32 / SIZE as f32);
+            // Pushed about, so no wall runs straight.
+            let push = |seed| {
+                0.045 * (noise(u, v, 6, seed) - 0.5) + 0.016 * (noise(u, v, 19, seed + 9) - 0.5)
+            };
+            let (s, t) = ((u + push(1)).rem_euclid(1.0), (v + push(2)).rem_euclid(1.0));
+            let patch = 0.6 * noise(s, t, 5, 3) + 0.4 * noise(s, t, 13, 4);
+            let grown = |k: usize| walls(s, t, CELLS[k], 20 + k as u32).powi(2);
+            rafts.push(0.55 * patch + 0.40 * grown(0) + 0.34 * grown(1) + 0.16 * grown(2));
+            fine.push(0.35 * patch + 0.30 * grown(1) + 0.36 * grown(2) + 0.30 * grown(3));
+        }
+    }
+    let (rafts, fine) = (ranked(&rafts), ranked(&fine));
+    rafts.into_iter().zip(fine).map(|(r, f)| [r, f]).collect()
+}
+
+/// Each level half the last, its texels' means, down to one.
+pub(crate) fn levels() -> Vec<Vec<u8>> {
+    let mut levels = vec![picture()];
+    let mut side = SIZE;
+    while side > 1 {
+        let last = levels.last().expect("the level over it");
+        let half = side / 2;
+        let mean = |x: usize, y: usize, c: usize| -> u8 {
+            let at = |dx: usize, dy: usize| u32::from(last[(y * 2 + dy) * side + x * 2 + dx][c]);
+            ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4) as u8
+        };
+        let next = (0..half * half)
+            .map(|k| [mean(k % half, k / half, 0), mean(k % half, k / half, 1)])
+            .collect();
+        levels.push(next);
+        side = half;
+    }
+    levels.into_iter().map(|l| l.concat()).collect()
+}
+
+pub(crate) fn texture(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
+    use wgpu::util::DeviceExt;
+    let levels = levels();
+    device
+        .create_texture_with_data(
+            queue,
+            &wgpu::TextureDescriptor {
+                label: Some("sea foam"),
+                size: wgpu::Extent3d {
+                    width: SIZE as u32,
+                    height: SIZE as u32,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: levels.len() as u32,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rg8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            },
+            wgpu::util::TextureDataOrder::MipMajor,
+            &levels.concat(),
+        )
+        .create_view(&Default::default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_threshold_covers_what_it_says() {
+        let picture = picture();
+        for c in 0..2 {
+            for cover in [0.1f32, 0.4, 0.8] {
+                let least = ((1.0 - cover) * 256.0) as u8;
+                let over = picture.iter().filter(|p| p[c] >= least).count();
+                let got = over as f32 / picture.len() as f32;
+                assert!((got - cover).abs() < 0.01, "{cover}: {got}");
+            }
+        }
+    }
+
+    #[test]
+    fn it_tiles() {
+        let picture = picture();
+        let step = |a: usize, b: usize| (f32::from(picture[a][0]) - f32::from(picture[b][0])).abs();
+        let mean = |pairs: &dyn Fn(usize) -> (usize, usize)| {
+            let sum: f32 = (0..SIZE).map(pairs).map(|(a, b)| step(a, b)).sum();
+            sum / SIZE as f32
+        };
+        let inside = mean(&|y| (y * SIZE + 200, y * SIZE + 201));
+        let seam = mean(&|y| (y * SIZE + SIZE - 1, y * SIZE));
+        let below = mean(&|x| ((SIZE - 1) * SIZE + x, x));
+        assert!(
+            seam < inside * 2.0 && below < inside * 2.0,
+            "{inside} {seam} {below}"
+        );
+    }
+
+    #[test]
+    fn its_levels_end_on_one_texel() {
+        let levels = levels();
+        assert_eq!(levels.len(), SIZE.ilog2() as usize + 1);
+        assert_eq!(levels.last().expect("a level").len(), 2);
+    }
+}

@@ -1,6 +1,6 @@
 # 0161 — The eye under water, and the water left on it
 
-Status: accepted (2026-12-16)
+Status: accepted (2026-12-16); revised by 0167
 
 ## Context
 

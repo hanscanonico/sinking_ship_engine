@@ -153,7 +153,7 @@ fn env_brdf(f0: vec3<f32>, rough: f32, nv: f32) -> vec3<f32> {
 
 // Beside the depth: the sea mask, normals and roughness (ADR 0036), and velocity (ADR 0037).
 struct PrepassOut {
-    // 1 where the nearest surface keeps the sea off (LAYER_NO_SEA), SEA_MASK_ICE for ice, else 0.
+    // 1 where the nearest surface keeps the sea off (LAYER_NO_SEA), else 0.
     @location(0) mask: vec4<f32>,
     // The shading normal and roughness (indirect.wgsl).
     @location(1) normal: vec4<f32>,
@@ -161,8 +161,6 @@ struct PrepassOut {
     @location(2) velocity: vec4<f32>,
 };
 
-// Ice, which ocean.wgsl shows through the water (ADR 0049): under the half that holds the sea off.
-const SEA_MASK_ICE: f32 = 0.25;
 
 // Depth prepass: alpha-tested materials discard here; every pixel's normal and motion are written.
 @fragment
@@ -171,7 +169,7 @@ fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> PrepassOut {
     if (mat.emissive.w > 0.0 && a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
     if (fur_parted(i.uv, i.uv1, i.clip.xy)) { discard; }
     var o: PrepassOut;
-    o.mask = vec4<f32>(select(select(0.0, SEA_MASK_ICE, mat.plate.x < 0.0), 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
+    o.mask = vec4<f32>(select(0.0, 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
     o.normal = prepass_normal(i, front);
     o.velocity = vec4<f32>(velocity_of(i.now, i.was), 0.0, 0.0);
     return o;

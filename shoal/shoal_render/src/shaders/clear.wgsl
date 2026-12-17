@@ -13,6 +13,8 @@
 @group(2) @binding(0) var scene_color: texture_2d<f32>;
 @group(2) @binding(1) var scene_depth: texture_depth_2d;
 @group(2) @binding(2) var scene_sampler: sampler;
+// sea_foam.rs's, as the sea's.
+@group(2) @binding(3) var foam_picture: texture_2d<f32>;
 
 // The kinds in Material.see_absorb.w (lib.rs's `Surface::packed`).
 const SEE_WATER: f32 = 2.0;
@@ -188,16 +190,14 @@ const FIELD_CHOPPY: f32 = 2.6;
 // Its ripples run longer than still water's, and each next one is this much less steep.
 const FIELD_LONGER: f32 = 1.5;
 const FIELD_SOFTER: f32 = 0.6;
-// Its foam: patches, filaments and bubbles across (m), how far it is drawn out (s), its relief (m).
+// Its foam: patches, the picture's two tiles (m), how far it is drawn out (s), its relief (m).
 const FIELD_PATCH: f32 = 0.9;
-const FIELD_LACE: f32 = 0.21;
-const FIELD_BUBBLES: f32 = 0.055;
-const FIELD_WARP: f32 = 0.31;
-const FIELD_WARPED: f32 = 0.22;
-const FIELD_HOLLOW: f32 = 1.1;
+const FIELD_RAFTS: f32 = 2.6;
+const FIELD_FINE: f32 = 1.1;
+const FOAM_TEXELS: f32 = 512.0;
 const FIELD_DRAWN: f32 = 0.07;
-const FIELD_RELIEF: f32 = 0.012;
-const FIELD_BUMP: f32 = 0.02;
+const FIELD_RELIEF: f32 = 0.005;
+const FIELD_BUMP: f32 = 0.012;
 const FOAM_ROUGH: f32 = 0.75;
 // Its leading edge: how deep it is whole (m), how ragged, and the scum left of still water's.
 const FIELD_EDGE: f32 = 0.012;
@@ -227,24 +227,17 @@ fn foam_noise(p: vec2<f32>, wide: vec2<f32>, lace: vec2<f32>) -> f32 {
     return 0.55 * coarse + 0.45 * fine;
 }
 
-// Filaments where `amount` is low, closing over the water as it nears 1.
-fn field_foam(p: vec2<f32>, drawn: vec2<f32>, amount: f32) -> f32 {
-    let patches = cloud_noise(p / FIELD_PATCH);
-    // Each noise turned its own way and warped: on one lattice the lace closes into squares.
-    let warp = vec2<f32>(
-        cloud_noise(p / FIELD_WARP + vec2<f32>(4.7, 21.3)),
-        cloud_noise(p / FIELD_WARP + vec2<f32>(37.9, 8.1)),
-    ) - 0.5;
-    let q = p + warp * FIELD_WARPED;
-    let one = mat2x2<f32>(0.83, 0.56, -0.56, 0.83) * (q + drawn);
-    let two = mat2x2<f32>(0.34, -0.94, 0.94, 0.34) * (q - drawn);
-    let lace = 0.5 * (cloud_noise(one / FIELD_LACE) + cloud_noise(two / (FIELD_LACE * 0.8)));
-    let bubbles = cloud_noise(two / FIELD_BUBBLES + vec2<f32>(9.1, 3.3));
-    let threads = 0.68 * (1.0 - abs(2.0 * lace - 1.0)) + 0.32 * (1.0 - abs(2.0 * bubbles - 1.0));
-    let dense = amount * (0.5 + patches);
-    // Closed over, it is still a heap of bubbles, thinner in their hollows.
-    let heaped = 1.0 - FIELD_HOLLOW * (1.0 - bubbles) * (1.0 - lace);
-    return smoothstep(0.95 - dense, 1.25 - dense, threads) * (0.45 + 0.5 * min(dense, 1.0)) * heaped;
+// Lace where `amount` is low, closing over the water as it nears 1.
+fn field_foam(p: vec2<f32>, drawn: vec2<f32>, amount: f32, foot: f32) -> f32 {
+    let dense = amount * (0.5 + cloud_noise(p / FIELD_PATCH));
+    let one = mat2x2<f32>(0.83, 0.56, -0.56, 0.83) * (p + drawn);
+    let two = mat2x2<f32>(0.34, -0.94, 0.94, 0.34) * (p - drawn);
+    let raft = textureSampleLevel(foam_picture, s_mat, one / FIELD_RAFTS, log2(max(foot * FOAM_TEXELS / FIELD_RAFTS, 1.0))).r;
+    let fine = textureSampleLevel(foam_picture, s_mat, two / FIELD_FINE, log2(max(foot * FOAM_TEXELS / FIELD_FINE, 1.0))).g;
+    let here = 0.5 + 1.35 * (raft * 0.56 + fine * 0.44 - 0.5);
+    let least = 1.08 - 1.1 * dense;
+    let thick = clamp((here - least) * 1.5, 0.0, 1.0);
+    return smoothstep(least - 0.15, least + 0.15, here) * mix(0.4, 0.95, min(dense, 1.0) * (0.5 + 0.5 * thick));
 }
 
 // Still water's ripples run on the world's level, as they always have.
@@ -309,11 +302,11 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         if (amount > 0.01) {
             let drawn = carried * FIELD_DRAWN;
             let shift = vec2<f32>(31.7, 11.3);
-            let here = field_foam(q0, drawn, amount) * w0 + field_foam(q1 + shift, drawn, amount) * w1;
+            let here = field_foam(q0, drawn, amount, foot) * w0 + field_foam(q1 + shift, drawn, amount, foot) * w1;
             let dx = vec2<f32>(FIELD_BUMP, 0.0);
-            let ax = field_foam(q0 + dx, drawn, amount) * w0 + field_foam(q1 + shift + dx, drawn, amount) * w1;
-            let az = field_foam(q0 + dx.yx, drawn, amount) * w0 + field_foam(q1 + shift + dx.yx, drawn, amount) * w1;
-            let far = clamp(foot / FIELD_LACE * 2.0 - 0.25, 0.0, 1.0);
+            let ax = field_foam(q0 + dx, drawn, amount, foot) * w0 + field_foam(q1 + shift + dx, drawn, amount, foot) * w1;
+            let az = field_foam(q0 + dx.yx, drawn, amount, foot) * w0 + field_foam(q1 + shift + dx.yx, drawn, amount, foot) * w1;
+            let far = clamp(foot * 10.0 - 0.25, 0.0, 1.0);
             f.white = mix(here, amount * amount * 0.7, far);
             let rise = vec2<f32>(ax - here, az - here) * (FIELD_RELIEF / FIELD_BUMP * (1.0 - far));
             f.n = normalize(f.n - across * rise.x - along * rise.y);
@@ -403,16 +396,17 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let uv0 = i.clip.xy * g.screen.zw;
     let straight = scene_at(uv0);
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
-    // Where what is behind the bent view stands in front (a leg out of it) or off screen: halve.
-    let bent = normalize(mix(-v, refract(-v, n, 1.0 / WATER_IOR), shape.x));
+    // Less what a level face would bend it: that steady shift throws the view off the screen.
+    let bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * shape.x;
     // Close to the eye a whole bend leaps across the view and breaks on whatever stands there.
     let near = select(1e9, dist * FIELD_BEND_NEAR, mat.see_flow.x > 3.5);
     let far = min(min(thick0, near), select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
     var uv = uv0;
     var behind = straight;
     var share = 1.0;
+    // Where what is behind the bent view stands in front (a leg out of it) or off screen: halve.
     for (var k = 0u; k < BEND_TRIES; k = k + 1u) {
-        let reach = screen_of(i.world + bent * (far * share));
+        let reach = screen_of(i.world + (bend - v) * (far * share));
         if (reach.z > 0.5 && all(reach.xy >= vec2<f32>(0.0)) && all(reach.xy <= vec2<f32>(1.0))) {
             let there = scene_at(reach.xy);
             if (there.w < 0.5 || distance(g.camera_pos.xyz, there.xyz) > dist) {

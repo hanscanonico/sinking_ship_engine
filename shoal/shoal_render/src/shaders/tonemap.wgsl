@@ -116,6 +116,12 @@ fn lens_rnd(p: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(hash3(vec3<u32>(u, 1u)), hash3(vec3<u32>(u, 2u)), hash3(vec3<u32>(u, 3u)));
 }
 
+// A drop's pull on what is behind it, its middle (0) to its rim (1): never folding it over.
+fn lens_bulge(share: f32) -> f32 {
+    let rim = 1.0 - share * share;
+    return 0.85 * rim * rim;
+}
+
 // Beads in cells `across` to the picture's height: how far each bends what is behind it.
 fn lens_beads(p: vec2<f32>, across: f32, wet: f32, seed: f32) -> vec2<f32> {
     let q = p * across;
@@ -126,7 +132,7 @@ fn lens_beads(p: vec2<f32>, across: f32, wet: f32, seed: f32) -> vec2<f32> {
     let off = (q - cell - 0.5 - (r.xy - 0.5) * 0.55) * vec2<f32>(1.0, 0.85 + 0.25 * r.y);
     let share = length(off) / size;
     if (share >= 1.0) { return vec2<f32>(0.0); }
-    return -off / across * share * 1.7 * smoothstep(1.0, 0.45, share);
+    return -off / across * lens_bulge(share);
 }
 
 // Drops that let go and run down, their track beaded behind them.
@@ -141,9 +147,9 @@ fn lens_runs(p: vec2<f32>, t: f32, wet: f32) -> vec2<f32> {
     let x = p.x * 9.0 - lane - 0.5 - sway;
     let drop = vec2<f32>(x / 0.17, (p.y - head) / 0.028);
     let d = length(drop);
-    if (d < 1.0) { return vec2<f32>(-x / 9.0, -(p.y - head)) * d * 2.0 * shown; }
+    if (d < 1.0) { return vec2<f32>(-x / 9.0, -(p.y - head)) * lens_bulge(d) * shown; }
     let trail = step(p.y, head) * smoothstep(head - 0.5, head, p.y) * (1.0 - smoothstep(0.03, 0.08, abs(x)));
-    return vec2<f32>(-x / 9.0 * 1.5 * trail * shown, 0.0);
+    return vec2<f32>(-x / 9.0 * 0.8 * trail * shown, 0.0);
 }
 
 fn lens(uv: vec2<f32>) -> vec2<f32> {
@@ -154,7 +160,7 @@ fn lens(uv: vec2<f32>) -> vec2<f32> {
     // The sheet of water running off as the eye comes up, then beads and runs.
     let sheet = smoothstep(0.82, 1.0, wet);
     let veil = vec2<f32>(sin(p.x * 23.0 + p.y * 5.0) * 0.6, sin(p.y * 9.0 - t * 9.0 + p.x * 13.0)) * 0.012 * sheet;
-    let bent = veil + lens_beads(p, 9.0, wet * 0.75, 0.0) + lens_beads(p + 0.37, 22.0, wet, 31.0) + lens_runs(p, t, wet);
+    let bent = veil + lens_beads(p, 9.0, wet * 0.5, 0.0) + lens_beads(p + 0.37, 22.0, wet * 0.7, 31.0) + lens_runs(p, t, wet);
     return clamp(uv + vec2<f32>(bent.x / post.lens.z, bent.y), vec2<f32>(0.001), vec2<f32>(0.999));
 }
 
