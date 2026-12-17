@@ -180,6 +180,44 @@ fn a_head_held_under_comes_up_gasping() {
 }
 
 #[test]
+fn her_steam_blows_off_once_her_engine_stops_and_dies_away() {
+    let mut rig = Rig::new();
+    let kept = |driven| Kept {
+        engine: Some((here(), driven)),
+        funnel: Some(here()),
+        ..Kept::default()
+    };
+    rig.run(2.0, &kept(true));
+    assert_eq!(rig.sounds.steam(), 0.0, "none while she steams");
+    rig.run(4.0, &kept(false));
+    let lifted = rig.sounds.steam();
+    assert!(lifted > 0.9, "{lifted}");
+    rig.run(20.0, &kept(false));
+    assert!(rig.sounds.steam() < lifted && rig.sounds.steam() > 0.3);
+    rig.run(BLOWS_OFF, &kept(false));
+    assert_eq!(rig.sounds.steam(), 0.0);
+    assert_eq!(
+        rig.ctl.playing_count(),
+        0,
+        "her engine and her steam both still"
+    );
+}
+
+#[test]
+fn a_fire_is_heard_while_it_burns() {
+    let mut rig = Rig::new();
+    let fire = |burns| Kept {
+        fire: Some((here(), burns)),
+        ..Kept::default()
+    };
+    assert_eq!(rig.run(1.0, &fire(1.0)), 1);
+    rig.run(1.0, &fire(0.4));
+    assert_eq!(rig.ctl.playing_count(), 1, "the same voice, lower");
+    rig.run(2.0, &fire(0.0));
+    assert_eq!(rig.ctl.playing_count(), 0, "drowned");
+}
+
+#[test]
 fn voices_tell_the_seats_apart() {
     let voices: Vec<f32> = (0..16).map(voice_of).collect();
     assert!(voices.iter().all(|v| (0.75..1.5).contains(v)), "{voices:?}");

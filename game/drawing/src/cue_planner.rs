@@ -1,5 +1,6 @@
 //! A step's sounds and bonus hums; plan on the drawing's thread: the schedule serves one.
 
+use crate::broken_glass;
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::fx_pieces;
@@ -565,10 +566,21 @@ impl CuePlanner {
                 self.funnel(sim_event, pose, cues);
             }
             (EventKind::OpeningGaveWay, _) => {
-                let mut bursting =
-                    self.placed(CueKind::Crack, tick, self.failing_at(&sim_event.cell));
-                bursting.heavy = true;
+                let (at, glass) = self.failing_at(&sim_event.cell);
+                let kind = if glass {
+                    CueKind::Glass
+                } else {
+                    CueKind::Crack
+                };
+                let mut bursting = self.placed(kind, tick, at);
+                bursting.heavy = !glass;
                 cues.push(bursting);
+            }
+            (EventKind::PowerLost | EventKind::LightsOut, _) => {
+                cues.push(SoundCue::new(CueKind::PowerDown, tick, -1));
+            }
+            (EventKind::PowerBack, _) => {
+                cues.push(SoundCue::new(CueKind::PowerUp, tick, -1));
             }
             (EventKind::KnockedDown, Some(at)) => {
                 let mut down = self.at_seat(CueKind::Impact, tick, at);
@@ -756,8 +768,8 @@ impl CuePlanner {
         }
     }
 
-    /// A named opening (shut until it fails, or her structure's), or her middle.
-    fn failing_at(&self, named: &str) -> Vec3 {
+    /// Where a named opening is and whether it is a pane; her middle for one unknown.
+    fn failing_at(&self, named: &str) -> (Vec3, bool) {
         let structure = self
             .layout
             .structure
@@ -768,7 +780,10 @@ impl CuePlanner {
             .iter()
             .chain(structure.unwrap_or(&[]).iter())
             .find(|opening| opening.name == named)
-            .map_or_else(|| self.hull_middle(), |opening| opening.centre)
+            .map_or_else(
+                || (self.hull_middle(), false),
+                |opening| (opening.centre, broken_glass::breaks(opening)),
+            )
     }
 
     fn holed(&self, tick: i32, cues: &mut Vec<SoundCue>) {

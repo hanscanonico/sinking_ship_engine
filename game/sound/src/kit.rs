@@ -41,10 +41,14 @@ pub enum CueKind {
     Hum,
     /// The finder's ping toward the nearest bonus.
     Seek,
+    Glass,
+    PowerDown,
+    PowerUp,
+    Quench,
 }
 
 impl CueKind {
-    pub const ALL: [CueKind; 26] = [
+    pub const ALL: [CueKind; 30] = [
         CueKind::Footstep,
         CueKind::Grunt,
         CueKind::Whoosh,
@@ -71,6 +75,10 @@ impl CueKind {
         CueKind::DoubleLifeSpent,
         CueKind::Hum,
         CueKind::Seek,
+        CueKind::Glass,
+        CueKind::PowerDown,
+        CueKind::PowerUp,
+        CueKind::Quench,
     ];
 
     pub fn key(self) -> &'static str {
@@ -101,6 +109,10 @@ impl CueKind {
             CueKind::DoubleLifeSpent => "double_life_spent",
             CueKind::Hum => "hum",
             CueKind::Seek => "seek",
+            CueKind::Glass => "glass",
+            CueKind::PowerDown => "power_down",
+            CueKind::PowerUp => "power_up",
+            CueKind::Quench => "quench",
         }
     }
 
@@ -247,10 +259,14 @@ pub struct KeptSpecs {
     pub heart: KeptSpec,
     pub breath_in: KeptSpec,
     pub breath_out: KeptSpec,
+    /// A furnace's fire at its door.
+    pub fire: KeptSpec,
+    /// Her boilers blowing off up her funnels.
+    pub steam: KeptSpec,
 }
 
 impl KeptSpecs {
-    fn all(&self) -> [&KeptSpec; 7] {
+    fn all(&self) -> [&KeptSpec; 9] {
         [
             &self.engine,
             &self.pour,
@@ -259,6 +275,8 @@ impl KeptSpecs {
             &self.heart,
             &self.breath_in,
             &self.breath_out,
+            &self.fire,
+            &self.steam,
         ]
     }
 }

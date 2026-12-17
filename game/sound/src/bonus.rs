@@ -70,6 +70,8 @@ pub struct BonusAboard {
     pub spot: usize,
     /// World space, where it is heard from, with what its way there took from it.
     pub heard: Arrival,
+    /// Metres from the ears to where it is heard.
+    pub away: f32,
 }
 
 /// A hum at each bonus aboard, the same voice for as long as it lies there; and the ping.
@@ -98,7 +100,10 @@ impl BonusSounds {
         aboard: &[BonusAboard],
     ) {
         let spec = kit.cue(CueKind::Hum);
-        for bonus in aboard {
+        let far = spec.far.max(spec.near * 1.5);
+        // One out of earshot is silent, and would hold a voice all the same.
+        let near = |bonus: &&BonusAboard| bonus.away < far;
+        for bonus in aboard.iter().filter(near) {
             match self.hums.get(&bonus.spot) {
                 Some(&voice) => {
                     ctl.set_position(voice, bonus.heard.at);
@@ -113,7 +118,6 @@ impl BonusSounds {
                     else {
                         continue;
                     };
-                    let far = spec.far.max(spec.near * 1.5);
                     let mut params = VoiceParams::on(Bus::Sfx)
                         .looping()
                         .gain(db_to_gain(spec.db) * bonus.heard.gain)
@@ -126,7 +130,7 @@ impl BonusSounds {
             }
         }
         self.hums.retain(|spot, voice| {
-            let kept = aboard.iter().any(|b| b.spot == *spot);
+            let kept = aboard.iter().filter(near).any(|b| b.spot == *spot);
             if !kept {
                 ctl.stop(*voice, 0.05);
             }

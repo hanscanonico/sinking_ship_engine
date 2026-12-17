@@ -4,6 +4,7 @@ use crate::match_loop::{MatchLoop, Seen, Wish};
 use crate::view;
 use drawing::cue_planner::{CuePlanner, RunningWater};
 use drawing::fx_pieces;
+use drawing::plumes::{self, Plume};
 use drawing::room_sound::{Carried, Listening, RoomSound};
 use drawing::sinking_fx::whole;
 use drawing::sound_cue::SoundCue;
@@ -38,8 +39,8 @@ use std::thread::JoinHandle;
 /// A minimised window drops the oldest rather than play a backlog.
 pub const MAX_PENDING: usize = 256;
 
-/// Unity's 32 placed and 8 in the head, the four beds, the hums and the ping.
-pub const VOICES: usize = 64;
+/// A freighter's thickest seconds pass Unity's 64 (ADR 0182).
+pub const VOICES: usize = 96;
 
 /// Seconds, so a dragged slider does not zip.
 pub const VOLUME_RAMP: f32 = 0.05;
@@ -75,7 +76,14 @@ struct Latest {
     running: Vec<RunningWater>,
     /// The tick she was struck at.
     struck: Option<i32>,
+    /// The fires nearest the listener that burn: where, on which piece, how well (0 to 1).
+    fires: Vec<(sim::Vec3, i32, f32)>,
 }
+
+/// The fires told of each tick.
+const FIRES_HEARD: usize = 3;
+/// A fire burning under this share has been reached by the water.
+const QUENCHED: f64 = 0.5;
 
 #[derive(Default)]
 struct Published {
@@ -101,10 +109,58 @@ pub struct Hearing {
     local_seat: i32,
     /// Made at the first step: on the window thread, asking for her schedule would bake her.
     planner: Option<CuePlanner>,
+    /// Her furnaces' grates, and how each burned last tick; found at the first step.
+    fires: Option<Vec<(sim::Vec3, f64)>>,
     shared: Arc<Shared>,
 }
 
 impl Hearing {
+    /// The nearest fires that burn, and a cue for each the water has just reached.
+    fn fires(
+        &mut self,
+        current: &Seen,
+        schedule: &SinkSchedule,
+        seat: i32,
+        cues: &mut Vec<SoundCue>,
+    ) -> Vec<(sim::Vec3, i32, f32)> {
+        let layout = &self.config.ship;
+        let fires = self.fires.get_or_insert_with(|| {
+            let grates = drawing::furnaces::fires(layout);
+            grates.iter().map(|fire| (fire.grate, 1.0)).collect()
+        });
+        let pose = &current.pose;
+        let ears = usize::try_from(seat)
+            .ok()
+            .and_then(|seat| current.seats.get(seat))
+            .map_or(sim::Vec3::ZERO, |seat| seat.feet);
+        let mut burning = Vec::new();
+        for (grate, was) in fires.iter_mut() {
+            let (on, piece) = if whole(pose) {
+                (Arc::clone(pose), 0)
+            } else {
+                let piece = fx_pieces::along(&pose.standing, schedule, grate.x);
+                (pose.of_piece(piece), piece)
+            };
+            let now = drawing::furnaces::burning(&on, *grate);
+            if now < QUENCHED && *was >= QUENCHED {
+                let mut quench =
+                    SoundCue::new(drawing::sound_cue::CueKind::Quench, current.tick, -1);
+                (quench.position, quench.positional, quench.piece) = (*grate, true, piece);
+                cues.push(quench);
+            }
+            *was = now;
+            if now > 0.0 {
+                burning.push((*grate, piece, now as f32));
+            }
+        }
+        burning.sort_by(|a, b| {
+            let far = |at: &sim::Vec3| at.distance_squared_to(ears);
+            far(&a.0).total_cmp(&far(&b.0))
+        });
+        burning.truncate(FIRES_HEARD);
+        burning
+    }
+
     /// `previous` and `current` are `MatchLoop::then` and `now`.
     pub fn on_tick(&mut self, previous: &Seen, current: &Seen, events: &[SimEvent]) {
         let schedule = self.config.schedule();
@@ -119,8 +175,9 @@ impl Hearing {
         });
         let seat = self.shared.listener_seat.load(Ordering::Relaxed);
         planner.listener_seat = seat;
-        let cues = planner.plan(&previous.snapshot, &current.snapshot, events);
+        let mut cues = planner.plan(&previous.snapshot, &current.snapshot, events);
         let running = planner.running(&current.pose);
+        let fires = self.fires(current, &schedule, seat, &mut cues);
         let hit = schedule.hit_tick();
 
         let layout = &self.config.ship;
@@ -142,6 +199,7 @@ impl Hearing {
             sought,
             running,
             struck: (hit >= 0 && current.tick >= hit).then_some(hit),
+            fires,
         };
 
         let mut published = self.shared.published();
@@ -437,6 +495,7 @@ pub struct MatchAudio {
     tension: f32,
     /// Her space: where her alarm bell hangs.
     bell: Vec3,
+    funnels: Vec<Plume>,
     read_tick: i32,
     sinking: Sinking,
     pub heard: Heard,
@@ -457,6 +516,7 @@ impl MatchAudio {
             engines: engines_of(&config.ship),
             tension: 0.0,
             bell: bell_of(&config.ship),
+            funnels: plumes::plumes(&config.ship),
             read_tick: -1,
             sinking: Sinking::default(),
             heard: Heard::default(),
@@ -469,6 +529,7 @@ impl MatchAudio {
             config: Arc::clone(&self.config),
             local_seat: self.local_seat,
             planner: None,
+            fires: None,
             shared: Arc::clone(&self.shared),
         }
     }
@@ -587,9 +648,13 @@ impl MatchAudio {
             aboard = latest
                 .hums
                 .iter()
-                .map(|(bonus, on)| BonusAboard {
-                    spot: bonus.spot,
-                    heard: arriving.hear(sound::CueKind::Hum, glam_of(bonus.at), *on),
+                .map(|(bonus, on)| {
+                    let heard = arriving.hear(sound::CueKind::Hum, glam_of(bonus.at), *on);
+                    BonusAboard {
+                        spot: bonus.spot,
+                        heard,
+                        away: eye.distance(heard.at),
+                    }
                 })
                 .collect();
             sought = latest.sought.map(|(bonus, on, distance)| {
@@ -606,6 +671,35 @@ impl MatchAudio {
                 let since = (latest.tick - struck) as f32 / Ticks::RATE as f32;
                 (arriving.hear(sound::CueKind::Horn, self.bell, on), since)
             });
+            let loudest = |a: &Arrival, b: &Arrival| {
+                let far = |heard: &Arrival| eye.distance(heard.at) / heard.gain;
+                far(a).total_cmp(&far(b))
+            };
+            kept.fire = latest
+                .fires
+                .iter()
+                .map(|(at, piece, burns)| {
+                    let heard = arriving.hear(sound::CueKind::Quench, glam_of(*at), *piece);
+                    (heard, *burns)
+                })
+                .min_by(|(a, _), (b, _)| loudest(a, b));
+            if whole(&latest.pose) {
+                let pose = &latest.pose;
+                let down = |plume: &Plume| {
+                    let fallen = pose.falls.iter().chain(&pose.felled);
+                    let mut fallen = fallen.map(|fall| &fall.fitting.name);
+                    plume
+                        .funnel
+                        .as_ref()
+                        .is_some_and(|name| fallen.any(|f| f == name))
+                };
+                kept.funnel = self
+                    .funnels
+                    .iter()
+                    .filter(|plume| !down(plume))
+                    .map(|plume| arriving.hear(sound::CueKind::Horn, plume.mouth, 0))
+                    .min_by(loudest);
+            }
             kept.body = readings::body(&latest.snapshot, seat, &self.config.rules, under);
             let sinking = latest.struck.is_some();
             let heat = sound.heat();
@@ -836,10 +930,12 @@ impl Recorded {
         self.audio.heard()
     }
 
-    /// Her engine's pace, 0 to 1, and how many pours are kept sounding.
-    pub fn kept(&self) -> (f32, usize) {
+    /// Her engine's pace and her steam, each 0 to 1, and how many pours are kept sounding.
+    pub fn kept(&self) -> (f32, f32, usize) {
         let sound = self.audio.game.as_ref().and_then(|g| g.sound.as_ref());
-        sound.map_or((0.0, 0), |s| (s.kept.spin(), s.kept.pours_kept()))
+        sound.map_or((0.0, 0.0, 0), |s| {
+            (s.kept.spin(), s.kept.steam(), s.kept.pours_kept())
+        })
     }
 
     /// How tense the match is, and how far in each of the score's layers.
