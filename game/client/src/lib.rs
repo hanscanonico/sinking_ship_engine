@@ -35,6 +35,7 @@ mod menu_view;
 pub mod menus;
 pub mod online;
 mod overlay;
+mod pad;
 mod paints;
 mod people;
 mod play;

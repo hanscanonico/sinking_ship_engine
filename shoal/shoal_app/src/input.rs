@@ -1,9 +1,14 @@
-//! Keyboard and mouse state, read by the game once per tick and per frame.
+//! Keyboard, mouse and pad state, read by the game once per tick and per frame.
 
 use std::collections::HashSet;
 
 use winit::event::{DeviceEvent, ElementState, MouseButton, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
+
+use crate::pad::{Pad, PadButton};
+
+/// Counts in one move: fewer is a nudged desk, not a hand on the mouse.
+const MOUSE_DRIFT: f64 = 4.0;
 
 #[derive(Default, Debug, Clone)]
 pub struct Input {
@@ -23,6 +28,9 @@ pub struct Input {
     pub typed: String,
     /// Since the last frame, repeats included.
     pub backspace: bool,
+    pub pad: Pad,
+    /// The device last touched is the pad, not the keyboard or the mouse.
+    pub on_pad: bool,
 }
 
 fn button_id(b: MouseButton) -> u8 {
@@ -79,10 +87,31 @@ impl Input {
         }
     }
 
+    /// As [`Input::inject_key`].
+    pub fn inject_pad(&mut self, button: PadButton, fresh: bool) {
+        self.pad.hold(button, fresh);
+        self.on_pad = true;
+    }
+
+    /// Raw, x right, y down.
+    pub fn inject_sticks(&mut self, left: (f32, f32), right: (f32, f32)) {
+        self.pad.push(left, right);
+        self.on_pad = true;
+    }
+
+    pub(crate) fn grab(&mut self, grab: bool) {
+        if grab && !self.grabbed {
+            // The button that chose Resume does not also jump.
+            self.pad.forget_held();
+        }
+        self.grabbed = grab;
+    }
+
     pub(crate) fn window_event(&mut self, ev: &WindowEvent) {
         match ev {
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed {
+                    self.on_pad = false;
                     if let Some(text) = &event.text {
                         self.typed.extend(text.chars().filter(|c| !c.is_control()));
                     }
@@ -109,6 +138,7 @@ impl Input {
                 let id = button_id(*button);
                 match state {
                     ElementState::Pressed => {
+                        self.on_pad = false;
                         self.buttons.insert(id);
                         self.buttons_pressed_tick.insert(id);
                         self.buttons_pressed_frame.insert(id);
@@ -119,6 +149,7 @@ impl Input {
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
+                self.on_pad = false;
                 self.scroll += match delta {
                     winit::event::MouseScrollDelta::LineDelta(_, y) => *y,
                     winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
@@ -131,6 +162,7 @@ impl Input {
             WindowEvent::Focused(false) => {
                 self.down.clear();
                 self.buttons.clear();
+                self.pad.let_go();
             }
             _ => {}
         }
@@ -139,6 +171,9 @@ impl Input {
     pub(crate) fn device_event(&mut self, ev: &DeviceEvent) {
         if let DeviceEvent::MouseMotion { delta } = ev {
             if self.grabbed {
+                if delta.0.hypot(delta.1) >= MOUSE_DRIFT {
+                    self.on_pad = false;
+                }
                 self.mouse_delta.0 += delta.0;
                 self.mouse_delta.1 += delta.1;
             }
@@ -157,5 +192,32 @@ impl Input {
         self.scroll = 0.0;
         self.typed.clear();
         self.backspace = false;
+        self.pad.end_frame();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_button_held_from_the_menu_does_nothing_in_the_match_until_pressed_anew() {
+        let mut input = Input::default();
+        input.pad.hold(PadButton::South, true);
+        input.grab(true);
+        assert!(!input.pad.held(PadButton::South));
+        input.pad.hold(PadButton::South, true);
+        input.grab(true);
+        assert!(input.pad.held(PadButton::South), "grabbed already");
+    }
+
+    #[test]
+    fn the_windows_focus_lost_lets_the_pad_go() {
+        let mut input = Input::default();
+        input.inject_pad(PadButton::RightTrigger, true);
+        input.inject_sticks((0.0, -1.0), (0.0, 0.0));
+        input.window_event(&WindowEvent::Focused(false));
+        assert!(!input.pad.held(PadButton::RightTrigger));
+        assert_eq!(input.pad.left(), (0.0, 0.0));
     }
 }

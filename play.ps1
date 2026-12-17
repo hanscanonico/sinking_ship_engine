@@ -144,6 +144,7 @@ switch ($What) {
         $steps = [ordered]@{
             "fmt"           = { cargo fmt --all --check }
             "clippy"        = { cargo clippy --workspace --all-targets -- -D warnings }
+            "clippy-player" = { cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings }
             "test"          = { cargo test --workspace --profile ci }
             "soak"          = { cargo run --profile ci -p bots --example soak -- --quick }
             "gltf"          = { python tools/check_gltf.py }
