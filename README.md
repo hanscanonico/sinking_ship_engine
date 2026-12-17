@@ -74,6 +74,8 @@ Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click
 
 On a gamepad ([ADR 0164](docs/adr/0164-a-gamepad-plays-the-whole-game.md)): the left stick walks, the right looks, A jumps, RT or X shoves, LT or RB braces, LB grabs, Start pauses. The d-pad or the left stick goes through the menus, A chooses, B goes back. The hints on screen name the buttons of the device last touched, and the stick's speed is in Settings → Controls.
 
+A new player is given tips in their first matches, one at a time until each is done ([ADR 0165](docs/adr/0165-tips-taught-in-a-new-players-own-matches.md)); Settings → Controls puts them out, or starts them again.
+
 Once you are out, the view goes to the best-placed seat still dry: Q / E step through the others, C flies a free camera.
 
 ## Tools for working on it

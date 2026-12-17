@@ -68,18 +68,8 @@ impl<'a> Words<'a> {
     pub fn controls(&self) -> String {
         let lang = self.lang;
         let hint = |keys: &str, action: &str| format!("{keys} {}", lang.t(action));
-        let ways: Vec<&str> = ["move_up", "move_left", "move_down", "move_right"]
-            .iter()
-            .map(|action| self.keys.word(action))
-            .collect();
-        let letters = ways.iter().all(|way| way.chars().count() == 1);
-        let moving = if self.keys.pad {
-            ways[0].to_string()
-        } else {
-            ways.join(if letters { "" } else { " " })
-        };
         [
-            hint(&moving, "move"),
+            hint(&self.moving(), "move"),
             hint(self.keys.word("jump"), "jump"),
             hint(self.keys.both("shove"), "shove"),
             hint(self.keys.both("brace"), "brace"),
@@ -90,6 +80,20 @@ impl<'a> Words<'a> {
             ),
         ]
         .join("  ·  ")
+    }
+
+    /// "WASD", "Up Left Down Right", "Left stick".
+    pub fn moving(&self) -> String {
+        let ways: Vec<&str> = ["move_up", "move_left", "move_down", "move_right"]
+            .iter()
+            .map(|action| self.keys.word(action))
+            .collect();
+        let letters = ways.iter().all(|way| way.chars().count() == 1);
+        if self.keys.pad {
+            ways[0].to_string()
+        } else {
+            ways.join(if letters { "" } else { " " })
+        }
     }
 
     fn before_key(&self) -> &str {

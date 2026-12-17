@@ -1596,3 +1596,35 @@ msgstr "Vous avez entraîné %s vers la mer"
 
 msgid "%s dragged %s toward the sea"
 msgstr "%s a entraîné %s vers la mer"
+
+# The tips for new players (ADR 0165)
+
+msgid "the mouse"
+msgstr "la souris"
+
+msgid "%s to walk, %s to look around"
+msgstr "%s pour marcher, %s pour regarder autour de vous"
+
+msgid "%s to jump over what is in your way"
+msgstr "%s pour sauter par-dessus ce qui vous gêne"
+
+msgid "%s to shove whoever is in front of you"
+msgstr "%s pour pousser qui se trouve devant vous"
+
+msgid "Hold %s, then let go, to shove harder"
+msgstr "Maintenez %s, puis relâchez, pour pousser plus fort"
+
+msgid "Hold %s to brace: a shove from ahead hardly moves you"
+msgstr "Maintenez %s pour tenir bon : une poussée de face vous déplace à peine"
+
+msgid "%s to take a bonus, or grab what stands on deck"
+msgstr "%s pour prendre un bonus, ou saisir ce qui traîne sur le pont"
+
+msgid "The cold is killing you: swim to her and climb out"
+msgstr "Le froid vous tue : nagez jusqu'au navire et hissez-vous hors de l'eau"
+
+msgid "The water only rises: find the stairs and go up"
+msgstr "L'eau ne fait que monter : trouvez l'escalier et montez"
+
+msgid "Tips for new players"
+msgstr "Conseils aux nouveaux joueurs"

@@ -49,7 +49,7 @@ use shoal_ui::{Align, Color, Rect, TextStyle, Ui, VAlign, Vec2};
 use sim::bonus_kind::BonusKind;
 use std::sync::Arc;
 
-use crate::ui_look::{color, pack, UiLook, HUD_PLATE, WARN};
+use crate::ui_look::{color, pack, UiLook, HUD_PLATE, LIT, WARN};
 
 /// `.hud`'s padding.
 pub const PAD: Vec2 = Vec2::new(32.0, 24.0);
@@ -866,6 +866,27 @@ pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) -> Option<Rect> {
         lay.width,
         lay.height.max(28.0),
     ))
+}
+
+/// A tip for a new player, under the prompt; gold once done.
+pub fn draw_lesson(ui: &mut Ui, look: &UiLook, text: &str, done: bool) -> Rect {
+    let screen = ui.screen();
+    let colour = if done { LIT } else { Color::WHITE };
+    let style = look.hud(22.0, true).align(Align::Center).color(colour);
+    let text = pack(ui, text, &style, screen.w * 0.6);
+    let r = plated(
+        ui,
+        Vec2::new(screen.center().x, screen.h * 0.7),
+        &text,
+        &style,
+        Vec2::new(18.0, 9.0),
+        Align::Center,
+        HUD_PLATE,
+    );
+    if done {
+        ui.rect(Rect::new(r.x, r.bottom() - 3.0, r.w, 3.0), LIT, 1.5);
+    }
+    r
 }
 
 /// Over a match played on past its win (ADR 0107).

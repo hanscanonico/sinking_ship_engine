@@ -1,0 +1,11 @@
+# The tips for a new player (run with --menu): each shown, done by the keys, then the next.
+until Play 60; press Play
+until walk, 60; wait 0.5; shot playtest-out/lessons/1-walk.png; labels
+hold_key w; wait 1.6; release_key w; wait 0.1; shot playtest-out/lessons/2-walked.png
+until jump 5; wait 1.2; hold_key space; wait 0.2; release_key space
+until whoever 8; hold_key f; wait 0.1; release_key f
+until harder 8; wait 0.3; shot playtest-out/lessons/3-charge.png; hold_key f; wait 0.7; release_key f
+until brace: 8; hold_key shift; wait 0.8; release_key shift
+until bonus, 8; wait 0.3; shot playtest-out/lessons/4-grab.png; labels
+put 0 60 0 0; wait 1.2; shot playtest-out/lessons/5-swim.png; labels
+quit
