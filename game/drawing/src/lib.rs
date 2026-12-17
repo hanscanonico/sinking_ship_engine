@@ -155,6 +155,7 @@ pub mod sign_font;
 pub mod sinking_fx;
 pub mod skirt_hang;
 pub mod sound_cue;
+pub mod splash_picture;
 pub mod sprites;
 pub mod stair_fittings;
 pub mod steam_lines;

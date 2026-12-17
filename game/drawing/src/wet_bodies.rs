@@ -2,7 +2,8 @@
 
 use crate::gash_fx::System;
 use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
-use crate::particles::{Drawn, Grain, ParticleSystem, Settings};
+use crate::particles::{Curve, Drawn, Grain, ParticleSystem, Settings, Sheet};
+use crate::splash_picture;
 use crate::sprites::{self, Sprite, SpriteLook};
 use glam::{Mat4, Vec3, Vec4};
 use std::collections::VecDeque;
@@ -11,9 +12,20 @@ use std::collections::VecDeque;
 const RANGE: f32 = 25.0;
 const DROPS_MOST: usize = 600;
 /// Streaks outside and in: round drops read as beads of light.
-const HELD: [System; 2] = [System::Stream, System::StreamInside];
+const HELD: [System; 4] = [
+    System::Stream,
+    System::StreamInside,
+    System::Water,
+    System::WaterInside,
+];
+/// Where in `HELD` the ragged sheets of water begin.
+const CLOTS: usize = 2;
+/// sRGB, strength as alpha.
+const THROWN: Vec4 = Vec4::new(0.93, 0.96, 0.98, 0.85);
 /// Seconds of its flight a drop is drawn along.
 const STREAK: f32 = 0.016;
+/// As `STREAK`, a sheet's: it is drawn out further than a drop.
+const CLOT_STREAK: f32 = 0.07;
 const PRINTS_MOST: usize = 260;
 
 /// Metres walked between two steps, and a foot's place either side of the way.
@@ -28,9 +40,18 @@ const PUSHES_FROM: f32 = 0.35;
 /// The walk and the run (m/s) a step's splash grows between.
 const SOFT: f32 = 1.0;
 const HARD: f32 = 5.0;
+/// As hard, with water to the shins (m/s): no one runs faster in it.
+const HARD_WADING: f32 = 2.8;
 /// A fall into water this deep (m) this fast (m/s) throws a crown of it.
 const CROWN_DEEP: f32 = 0.15;
 const CROWN_FAST: f32 = 2.0;
+/// Seconds till a fall throws its jet, and the least fall (m/s) that does.
+const JET_AFTER: f32 = 0.2;
+const JET_FAST: f32 = 3.5;
+/// Metres swum between two strokes, seconds between them treading water, and the deepest feet seen.
+const STROKE: f32 = 0.9;
+const TREADS: f32 = 0.75;
+const SWIMS_UNDER: f32 = 2.1;
 /// The fall (m/s) whose splash covers the eye, and the water (m) a pour is felt over.
 const CROWN_WETS: f32 = 9.0;
 const POURED_UNDER: f32 = 1.0;
@@ -92,6 +113,14 @@ struct Kept {
     left: bool,
     soles: f32,
     owed: f32,
+    jet: Option<Jet>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Jet {
+    wait: f32,
+    at: Vec3,
+    hard: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -106,8 +135,8 @@ struct Print {
 
 pub struct WetBodies {
     kept: Vec<Kept>,
-    /// Outside, then inside.
-    drops: [ParticleSystem; 2],
+    /// As `HELD`.
+    drops: [ParticleSystem; 4],
     prints: VecDeque<Print>,
     random: Draws,
     /// How much water struck the eye's own body this step, 0 to 1.
@@ -117,10 +146,18 @@ pub struct WetBodies {
 fn settings(seed: u64, system: System) -> Settings {
     let mut made = system.settings(seed);
     made.max_particles = DROPS_MOST;
+    let sheet = matches!(system, System::Water | System::WaterInside);
     made.drawn = Drawn::Stretch {
-        velocity_scale: STREAK,
+        velocity_scale: if sheet { CLOT_STREAK } else { STREAK },
         length_scale: 1.0,
     };
+    if sheet {
+        made.sheet = Some(Sheet {
+            across: splash_picture::FRAMES,
+            down: splash_picture::FRAMES,
+        });
+        made.size_over_lifetime = Some(Curve::eased(&[(0.0, 0.45), (0.35, 0.85), (1.0, 1.1)]));
+    }
     made
 }
 
@@ -146,10 +183,7 @@ impl WetBodies {
     pub fn new(seed: u64) -> WetBodies {
         WetBodies {
             kept: Vec::new(),
-            drops: [
-                ParticleSystem::new(settings(seed ^ 0xD209, HELD[0])),
-                ParticleSystem::new(settings(seed ^ 0xD20A, HELD[1])),
-            ],
+            drops: HELD.map(|system| ParticleSystem::new(settings(seed ^ 0xD209, system))),
             prints: VecDeque::new(),
             random: Draws::new(seed ^ 0x3E7_B0D1),
             splashed: 0.0,
@@ -210,6 +244,11 @@ impl WetBodies {
         let in_now = walker.depth > CROWN_DEEP && kept.depth <= CROWN_DEEP;
         if near && kept.last.is_some() && in_now && fell > CROWN_FAST {
             self.crown(walker, fell);
+            kept.jet = (fell > JET_FAST).then(|| Jet {
+                wait: JET_AFTER,
+                at: walker.feet + (walker.up * walker.depth),
+                hard: (fell / 8.0).min(1.0),
+            });
             if walker.own {
                 self.splashed = (fell / CROWN_WETS).min(1.0);
             }
@@ -236,8 +275,25 @@ impl WetBodies {
                     self.print(walker, kept.left, kept.soles);
                 }
             }
+        } else if (PUSHES_FROM..SWIMS_UNDER).contains(&walker.depth) {
+            kept.walked += walked.max(seconds * STROKE / TREADS);
+            if kept.walked >= STROKE {
+                kept.walked = 0.0;
+                kept.left = !kept.left;
+                if near {
+                    self.stroke(walker, kept.left);
+                }
+            }
         } else {
             kept.walked = 0.0;
+        }
+
+        if let Some(jet) = &mut kept.jet {
+            jet.wait -= seconds;
+            if jet.wait <= 0.0 {
+                self.jet(walker, *jet);
+                kept.jet = None;
+            }
         }
 
         let drips = smoothstep(DRIPS_FROM, 1.0, walker.soak) * damp.reach;
@@ -257,7 +313,8 @@ impl WetBodies {
     fn splash(&mut self, walker: &Walker, left: bool) {
         let flat = walker.velocity.with_y(0.0);
         let speed = flat.length();
-        let hard = ((speed - SOFT) / (HARD - SOFT)).clamp(0.0, 1.0);
+        let wading = smoothstep(0.02, 0.2, walker.depth);
+        let hard = ((speed - SOFT) / (lerp(HARD, HARD_WADING, wading) - SOFT)).clamp(0.0, 1.0);
         let way = flat.normalize_or(Vec3::X);
         let aside = way.cross(walker.up).normalize_or_zero() * if left { -1.0 } else { 1.0 };
         let wades = smoothstep(PUSHES_FROM * 0.5, PUSHES_FROM, walker.depth);
@@ -278,6 +335,52 @@ impl WetBodies {
             let size = lerp(0.012, 0.04, self.next() * self.next()) * lerp(0.8, 1.25, hard);
             self.throw(walker.inside, at + off, velocity, size);
         }
+        let clots = (13.0 * hard * full).round() as usize;
+        for _ in 0..clots {
+            let out = sprites::spread(walker.up, 44.0, &mut self.random);
+            let velocity = (out * (up * lerp(0.45, 0.85, self.next())))
+                + (flat * lerp(0.35, 0.7, self.next()))
+                + (aside * (0.6 * self.next()));
+            let size = lerp(0.18, 0.52, self.next()) * lerp(0.7, 1.2, hard);
+            self.clot(walker.inside, at, velocity, size);
+        }
+    }
+
+    fn stroke(&mut self, walker: &Walker, left: bool) {
+        let flat = walker.velocity.with_y(0.0);
+        let way = flat.try_normalize().unwrap_or(walker.ahead);
+        let aside = way.cross(walker.up).normalize_or_zero() * if left { -0.35 } else { 0.35 };
+        let hard = (flat.length() / 2.0).clamp(0.3, 1.0);
+        let at = walker.feet + (walker.up * walker.depth) + (way * 0.5) + aside;
+        for _ in 0..(22.0 * hard) as usize {
+            let out = sprites::spread(walker.up, 55.0, &mut self.random);
+            let velocity = (out * lerp(0.7, 2.2, self.next()) * hard.sqrt()) + (flat * 0.4);
+            let size = lerp(0.012, 0.035, self.next() * self.next());
+            self.throw(walker.inside, at, velocity, size);
+        }
+        // Before the eye's own face a clot would cover the view.
+        if !walker.own {
+            for _ in 0..(5.0 * hard) as usize {
+                let out = sprites::spread(walker.up, 50.0, &mut self.random);
+                let velocity = (out * lerp(0.6, 1.4, self.next())) + (flat * 0.5);
+                let size = lerp(0.2, 0.42, self.next());
+                self.clot(walker.inside, at, velocity, size);
+            }
+        }
+    }
+
+    fn jet(&mut self, walker: &Walker, jet: Jet) {
+        for k in 0..(34.0 * jet.hard) as usize {
+            let out = sprites::spread(walker.up, 11.0, &mut self.random);
+            let velocity = out * lerp(1.4, 4.4, self.next()) * jet.hard.sqrt();
+            if k % 4 == 0 {
+                let size = lerp(0.18, 0.36, self.next());
+                self.clot(walker.inside, jet.at, velocity * 0.8, size);
+            } else {
+                let size = lerp(0.015, 0.05, self.next() * self.next());
+                self.throw(walker.inside, jet.at, velocity, size);
+            }
+        }
     }
 
     fn crown(&mut self, walker: &Walker, fell: f32) {
@@ -291,6 +394,16 @@ impl WetBodies {
                 + (walker.up * lerp(1.0, 4.2, self.next()) * hard.sqrt());
             let size = lerp(0.02, 0.06, self.next() * self.next());
             self.throw(walker.inside, face + (out * 0.3), velocity, size);
+        }
+        // The crown's wall: one speed all round, so it stands up as a ring before it tears.
+        let wall = lerp(12.0, 24.0, hard) as usize;
+        for k in 0..wall {
+            let round = (k as f32 + self.next()) / wall as f32 * std::f32::consts::TAU;
+            let out = Vec3::new(round.cos(), 0.0, round.sin());
+            let velocity = (out * lerp(0.9, 1.5, hard) * lerp(0.85, 1.15, self.next()))
+                + (walker.up * lerp(1.7, 2.9, hard) * lerp(0.75, 1.1, self.next()));
+            let size = lerp(0.24, 0.66, self.next()) * lerp(0.75, 1.2, hard);
+            self.clot(walker.inside, face + (out * 0.32), velocity, size);
         }
     }
 
@@ -311,9 +424,18 @@ impl WetBodies {
         self.throw_for(inside, at, velocity, size, life);
     }
 
+    fn clot(&mut self, inside: bool, at: Vec3, velocity: Vec3, size: f32) {
+        let life = (2.0 * velocity.y.max(0.6) / GRAVITY) * lerp(0.95, 1.1, self.next());
+        self.emit(CLOTS + usize::from(inside), at, velocity, size, life);
+    }
+
     fn throw_for(&mut self, inside: bool, at: Vec3, velocity: Vec3, size: f32, life: f32) {
+        self.emit(usize::from(inside), at, velocity, size, life);
+    }
+
+    fn emit(&mut self, held: usize, at: Vec3, velocity: Vec3, size: f32, life: f32) {
         let rotation = self.next() * 360.0;
-        self.drops[usize::from(inside)].emit_one(Grain {
+        self.drops[held].emit_one(Grain {
             position: at,
             velocity,
             size,
@@ -341,8 +463,13 @@ impl WetBodies {
 
     /// `ship` takes her first piece to the world, `turn` a lying card's top to a way (`rotation`).
     pub fn sprites(&self, ship: Mat4, turn: impl Fn(Vec3, Vec3) -> f32, out: &mut Vec<Sprite>) {
-        for (drops, system) in self.drops.iter().zip(HELD) {
-            let colour: Vec4 = crate::maths::linear(system.tint());
+        for (k, (drops, system)) in self.drops.iter().zip(HELD).enumerate() {
+            let colour: Vec4 = crate::maths::linear(THROWN);
+            let look = if k < CLOTS {
+                system.look()
+            } else {
+                SpriteLook::Splash
+            };
             for drop in drops.particles() {
                 out.push(Sprite::of(
                     drop,
@@ -350,7 +477,7 @@ impl WetBodies {
                     None,
                     None,
                     colour,
-                    system.look(),
+                    look,
                     system.inside(),
                 ));
             }
@@ -499,6 +626,50 @@ mod tests {
         let mut put = WetBodies::new(1);
         put.step(&[fall], STEP);
         assert_eq!(put.counts().0, 0);
+    }
+
+    #[test]
+    fn a_swimmer_throws_water_at_each_stroke_and_none_with_its_head_under() {
+        let mut swimmer = walker(0.0, 1.5, 1.0);
+        swimmer.walks = false;
+        swimmer.own = true;
+        let thrown = |swimmer: Walker| {
+            let mut wet = WetBodies::new(1);
+            let mut most = 0;
+            for frame in 0..90 {
+                let x = frame as f32 * 0.02;
+                let ship = Vec3::new(x, 0.0, 0.0);
+                wet.step(&[Walker { ship, ..swimmer }], STEP);
+                most = most.max(wet.counts().0);
+            }
+            most
+        };
+        assert!(thrown(swimmer) > 8, "{}", thrown(swimmer));
+        swimmer.depth = 3.0;
+        assert_eq!(thrown(swimmer), 0);
+    }
+
+    #[test]
+    fn a_hard_fall_throws_a_jet_after_its_crown() {
+        let after = |fell: f32| {
+            let mut fall = walker(0.0, 0.0, 0.0);
+            fall.walks = false;
+            fall.velocity = Vec3::Y * -fell;
+            let mut wet = WetBodies::new(1);
+            wet.step(&[fall], STEP);
+            fall.depth = 0.3;
+            fall.velocity = Vec3::ZERO;
+            wet.step(&[fall], STEP);
+            let mut before = wet.counts().0;
+            let mut rose = false;
+            for _ in 0..20 {
+                wet.step(&[fall], STEP);
+                rose |= wet.counts().0 > before;
+                before = wet.counts().0;
+            }
+            rose
+        };
+        assert!(after(6.0) && !after(2.5));
     }
 
     #[test]

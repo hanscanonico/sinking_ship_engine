@@ -83,7 +83,7 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             storage_entry(31, wgpu::ShaderStages::VERTEX),
             texture_entry(32, wgpu::TextureViewDimension::D2),
             // Her rooms lit through their openings (ADR 0045): binding 33.
-            uniform_entry(33, wgpu::ShaderStages::FRAGMENT),
+            uniform_entry(33, vs_fs),
             // Where the sea meets her (ADR 0048): bindings 34 to 36.
             uniform_entry(34, wgpu::ShaderStages::FRAGMENT),
             texture_entry(35, wgpu::TextureViewDimension::D2Array),

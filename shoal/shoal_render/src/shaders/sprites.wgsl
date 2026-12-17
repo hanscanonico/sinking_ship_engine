@@ -2,6 +2,8 @@
 
 #import common
 
+#import rooms
+
 #import shadow_map
 
 struct SpriteU {
@@ -23,7 +25,14 @@ struct VsOut {
     @location(2) uv: vec2<f32>,
     @location(3) view_z: f32,
     @location(4) @interpolate(flat) index: u32,
+    // Her room's irradiance where it hangs, and its share of the light there.
+    @location(5) room: vec4<f32>,
 };
+
+// Her layer alone, not the open air's.
+fn under_deck(layers: u32) -> bool {
+    return (layers & 1u) == 0u && (layers & 2u) != 0u;
+}
 
 fn turned(c: vec2<f32>, a: f32) -> vec2<f32> {
     let cs = cos(a);
@@ -78,6 +87,11 @@ fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut
     o.uv = s.tile.xy + vec2<f32>(c.x + 0.5, 0.5 - c.y) * s.tile.zw;
     o.view_z = -(g.view * vec4<f32>(world, 1.0)).z;
     o.index = ii;
+    o.room = vec4<f32>(0.0);
+    if (under_deck(s.kind.y)) {
+        let room = room_lit(at, n, n, -to_eye);
+        o.room = vec4<f32>(room.irr, room.w);
+    }
     return o;
 }
 
@@ -132,10 +146,8 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     var col = albedo / PI * g.sun_color.rgb * sunlit * sun_shadow(i.world, n, i.view_z);
     col += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(0.04), albedo, 0.9, layers);
     col += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, -n, -n, v, vec3<f32>(0.04), albedo, 0.9, layers);
-    // Inside her (her layer, not the open air's) the sky barely reaches.
-    let inside = (layers & 1u) == 0u && (layers & 2u) != 0u;
-    let sky = select(1.0, g.sky_params.w, inside);
-    col += albedo * sh_irradiance(n) / PI * sky;
+    let sky = select(1.0, g.sky_params.w, under_deck(layers));
+    col += albedo * mix(sh_irradiance(n) * sky, i.room.rgb, i.room.w) / PI;
     col = apply_fog_lit(col, i.world, sky);
 
     let shown = min(col * pre_exposure(), vec3<f32>(60000.0)) + s.glow.rgb;

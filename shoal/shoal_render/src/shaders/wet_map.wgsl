@@ -22,6 +22,8 @@ const WET_LINE_RAGGED: f32 = 0.07;
 const WET_RUNS: f32 = 0.06;
 // How wet a floor is before water stands on it.
 const WET_STANDS: f32 = 0.55;
+// Metres a floor is read aside by, so its edge does not show the map's columns.
+const WET_STRAYS: f32 = 0.34;
 
 struct Soaked {
     // 1 soaked through, 0 dry.
@@ -39,10 +41,12 @@ fn soaked_at(world: vec3<f32>, geo: vec3<f32>, foot: f32, clamped: sampler) -> S
     if (count == 0u) { return out; }
     let p = (wet_map.to_local * vec4<f32>(world, 1.0)).xyz;
     let n = (wet_map.to_local * vec4<f32>(geo, 0.0)).xyz;
+    let strays = vec2<f32>(cloud_noise(p.xz * 3.1), cloud_noise(p.zx * 2.7 + 19.3)) + 0.4 * vec2<f32>(cloud_noise(p.xz * 9.0 + 3.1), cloud_noise(p.zx * 8.3));
+    let aside = (strays - 0.7) * (WET_STRAYS * smoothstep(0.75, 0.95, n.y));
     for (var k = 0u; k < count; k = k + 1u) {
         let layer = wet_map.layers[k];
         if (p.y < layer.z - wet_map.scale.z || p.y >= layer.w) { continue; }
-        let uv = (p.xz + n.xz * WET_OFF_WALL - layer.xy) * wet_map.scale.y / WET_SIZE;
+        let uv = (p.xz + n.xz * WET_OFF_WALL + aside - layer.xy) * wet_map.scale.y / WET_SIZE;
         if (any(uv <= vec2<f32>(0.0)) || any(uv >= vec2<f32>(1.0))) { continue; }
         let held = textureSampleLevel(wet_texels, clamped, uv, i32(k), 0.0).xy;
         if (held.y <= 0.004) { continue; }

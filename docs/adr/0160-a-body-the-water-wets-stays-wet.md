@@ -1,6 +1,6 @@
 # 0160 — A body the water wets stays wet
 
-Status: accepted (2026-12-16)
+Status: accepted (2026-12-16); revised by 0170
 
 ## Context
 

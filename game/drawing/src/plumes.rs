@@ -78,7 +78,7 @@ fn noise(p: Vec2, stream: u32) -> f32 {
     row(0) + (row(1) - row(0)) * s.y
 }
 
-fn billowed(p: Vec2, stream: u32) -> f32 {
+pub(crate) fn billowed(p: Vec2, stream: u32) -> f32 {
     (0..4).fold(0.0, |sum, octave| {
         let scale = (1 << octave) as f32;
         sum + (noise(p * scale, stream + octave) - 0.5) / scale
