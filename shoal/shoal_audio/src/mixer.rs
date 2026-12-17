@@ -180,6 +180,10 @@ enum Command {
         gain: f32,
         ramp: f32,
     },
+    Pitch {
+        id: u64,
+        pitch: f32,
+    },
     Position {
         id: u64,
         position: Vec3,
@@ -345,6 +349,10 @@ impl Controller {
             gain,
             ramp,
         });
+    }
+
+    pub fn set_pitch(&mut self, voice: VoiceId, pitch: f32) {
+        self.send(Command::Pitch { id: voice.0, pitch });
     }
 
     pub fn set_position(&mut self, voice: VoiceId, position: Vec3) {
@@ -643,6 +651,11 @@ impl Mixer {
                         };
                     }
                 }
+                Command::Pitch { id, pitch } => {
+                    if let Some(v) = self.voice(id) {
+                        v.pitch = pitch;
+                    }
+                }
                 Command::Position { id, position } => {
                     if let Some(Some(spatial)) = self.voice(id).map(|v| v.spatial.as_mut()) {
                         spatial.position = position;
@@ -775,6 +788,7 @@ impl Mixer {
         let dt = n as f32 / self.sample_rate as f32;
         self.block[..n * 2].fill(0.0);
         self.sent[..n * 2].fill(0.0);
+        let master_from = self.buses[0].gain;
         for bus in &mut self.buses {
             bus.gain = approach(bus.gain, bus.target, bus.rate * dt);
         }
@@ -788,11 +802,7 @@ impl Mixer {
                 continue;
             }
             let bus = self.voices[slot].bus;
-            let mut bus_gain = if bus == 0 {
-                master
-            } else {
-                self.buses[bus].gain * master
-            };
+            let mut bus_gain = if bus == 0 { 1.0 } else { self.buses[bus].gain };
             if bus == Bus::Music.index() || bus == Bus::Ambience.index() {
                 bus_gain *= held_down;
             }
@@ -889,6 +899,14 @@ impl Mixer {
         self.ducked += (ducking - self.ducked) * (1.0 - (-dt / pace).exp());
         self.reverb
             .render(&self.sent[..n * 2], &mut self.block[..n * 2]);
+        // Over the room's answer too: a tail does not outlast the volume turned down.
+        let step = (master - master_from) / n as f32;
+        let frames = self.block[..n * 2].as_chunks_mut::<2>().0;
+        for (i, frame) in frames.iter_mut().enumerate() {
+            let gain = master_from + step * (i + 1) as f32;
+            frame[0] *= gain;
+            frame[1] *= gain;
+        }
     }
 }
 
@@ -1221,6 +1239,37 @@ mod tests {
         let out = pull(&mut mix, 600);
         assert!((out[2 * 100] - 0.2).abs() < 1e-5);
         assert_eq!(out[2 * 550], 0.0, "over after 500 frames");
+    }
+
+    #[test]
+    fn the_master_turned_down_silences_the_rooms_tail() {
+        let (mut ctl, mut mix) = setup(8);
+        let space = Space {
+            level: 1.0,
+            decay: 3.0,
+            ..Space::OPEN
+        };
+        ctl.set_space(space, 0.0);
+        let clip = Clip::from_interleaved(1, RATE, &[0.5; 4_000], RATE);
+        ctl.play(&clip, VoiceParams::on(Bus::Sfx).send(1.0));
+        pull(&mut mix, 8_000);
+        let tail = pull(&mut mix, 2_000);
+        assert!(tail.iter().any(|s| s.abs() > 1e-4), "the room rings on");
+        ctl.set_bus_volume(Bus::Master, 0.0, 0.0);
+        pull(&mut mix, 256);
+        assert!(pull(&mut mix, 2_000).iter().all(|s| *s == 0.0));
+    }
+
+    #[test]
+    fn a_voice_playing_changes_its_pitch() {
+        let (mut ctl, mut mix) = setup(8);
+        let ramp: Vec<f32> = (0..1000).map(|i| i as f32 / 1000.0).collect();
+        let clip = Clip::from_interleaved(1, RATE, &ramp, RATE);
+        let id = ctl.play(&clip, VoiceParams::on(Bus::Sfx));
+        pull(&mut mix, 100);
+        ctl.set_pitch(id, 3.0);
+        let out = pull(&mut mix, 200);
+        assert!((out[2 * 100] - 0.4).abs() < 1e-5, "{}", out[2 * 100]);
     }
 
     #[test]

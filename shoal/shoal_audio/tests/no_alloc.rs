@@ -97,6 +97,7 @@ fn the_callback_neither_allocates_nor_frees() {
                 ctl.stop(id, 0.005);
             }
             ctl.set_gain(id, 0.5, 0.01);
+            ctl.set_pitch(id, 1.1);
             ctl.set_position(id, Vec3::new(-1.0, 0.0, 0.0));
         }
         ctl.set_listener(Listener {
