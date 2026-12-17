@@ -43,17 +43,20 @@
 //! ```
 
 use drawing::finder_marks::FinderMarks;
+use shell::hud_text::Hint;
 use shell::knockout_feed::FeedLine;
 use shell::match_hud::{self, colours, Badge, HudModel, Readouts, Veil};
-use shoal_ui::{Align, Color, Rect, TextStyle, Ui, VAlign, Vec2};
+use shoal_ui::geom::{linear_to_srgb, srgb_to_linear};
+use shoal_ui::{Align, Color, ImageId, Rect, TextStyle, Ui, VAlign, Vec2};
 use sim::bonus_kind::BonusKind;
 use std::sync::Arc;
 
-use crate::ui_look::{color, pack, UiLook, HUD_PLATE, LIT, WARN};
+use crate::ui_art::UiArt;
+use crate::ui_look::{color, pack, UiLook, BOOT, GOLD, HUD_INK, HUD_PLATE, KEY_INK, LIT, PAPER};
 
 /// `.hud`'s padding.
 pub const PAD: Vec2 = Vec2::new(32.0, 24.0);
-pub const DIAL: f32 = 68.0;
+pub const DIAL: f32 = 84.0;
 /// `.feed`.
 pub const FEED_WIDTH: f32 = 420.0;
 
@@ -69,26 +72,95 @@ fn faded(style: &TextStyle, k: f32) -> TextStyle {
     s
 }
 
-/// `.readout`, `.feed-line`, `.controls`, `.spectating`: `anchor` is the plate's corner by `align`.
-fn plated(
-    ui: &mut Ui,
-    anchor: Vec2,
-    text: &str,
-    style: &TextStyle,
+/// How far a ribbon's dark runs on past its words, at the left and the right.
+#[derive(Clone, Copy)]
+struct Fade(f32, f32);
+
+const EVEN: Fade = Fade(70.0, 70.0);
+
+/// A band whole over `r`, let go past its ends.
+fn ribbon(ui: &mut Ui, look: &UiLook, r: Rect, fade: Fade, ink: Color) {
+    let Some(art) = look.art else {
+        ui.rect(r, ink.fade(0.75), 4.0);
+        return;
+    };
+    // On whole physical pixels, where its three parts meet without a seam.
+    let s = ui.scale();
+    let whole = |v: f32| (v * s).round() / s;
+    let xs = [r.x - fade.0, r.x, r.right(), r.right() + fade.1].map(whole);
+    for (k, uv) in [(0, [0.0, 0.5]), (1, [0.5, 0.5]), (2, [0.5, 1.0])] {
+        let part = Rect::new(xs[k], whole(r.y), xs[k + 1] - xs[k], whole(r.h));
+        if !part.is_empty() {
+            ui.image(part, art.ribbon, [uv[0], 0.5, uv[1], 0.5], ink);
+        }
+    }
+}
+
+/// A gold line along the middle of y, let go as a ribbon is.
+fn hairline(ui: &mut Ui, look: &UiLook, x: f32, y: f32, w: f32, fade: Fade, ink: Color) {
+    let thick = (1.4 * ui.scale()).round().max(1.0) / ui.scale();
+    if look.art.is_some() {
+        ribbon(ui, look, Rect::new(x, y - thick * 0.5, w, thick), fade, ink);
+    }
+}
+
+/// A ribbon between two hairlines.
+fn bordered(ui: &mut Ui, look: &UiLook, r: Rect, fade: Fade, ink: Color) {
+    ribbon(ui, look, r, fade, ink);
+    for y in [r.y, r.bottom()] {
+        hairline(ui, look, r.x, y, r.w, fade, GOLD.fade(0.9));
+    }
+}
+
+/// A dark place round `r`, its edges let go: no plate's corners over the sea and the sky.
+fn smoke(ui: &mut Ui, look: &UiLook, r: Rect, ink: Color) {
+    let Some(art) = look.art else {
+        ui.rect(r, ink.fade(0.75), 4.0);
+        return;
+    };
+    let r = r.inset(-34.0);
+    let scale = 1.0f32.min(r.w.min(r.h) / 96.0);
+    ui.nine_slice(r, art.smoke, [128, 128], [48.0; 4], scale, ink);
+}
+
+/// `anchor` is the top of its words' plate, by `align`; a picture before the words if it has one.
+#[derive(Clone, Copy)]
+struct Worded<'a> {
+    style: &'a TextStyle,
     pad: Vec2,
-    align: Align,
-    fill: Color,
-) -> Rect {
-    let size = ui.measure(text, style, None);
-    let w = size.x + pad.x * 2.0;
+    fade: Fade,
+    ink: Color,
+    icon: Option<&'a str>,
+    lined: bool,
+}
+
+fn worded(ui: &mut Ui, look: &UiLook, anchor: Vec2, text: &str, align: Align, w: &Worded) -> Rect {
+    let size = ui.measure(text, w.style, None);
+    let icon = w.icon.and_then(|name| look.art?.icon(name));
+    let side = w.style.size * 1.1;
+    let lead = if icon.is_some() { side + 9.0 } else { 0.0 };
+    let wide = lead + size.x + w.pad.x * 2.0;
     let x = match align {
         Align::Left => anchor.x,
-        Align::Center => anchor.x - w * 0.5,
-        Align::Right => anchor.x - w,
+        Align::Center => anchor.x - wide * 0.5,
+        Align::Right => anchor.x - wide,
     };
-    let r = Rect::new(x, anchor.y, w, size.y + pad.y * 2.0);
-    ui.rect(r, fill, 4.0);
-    ui.text(r.min() + pad, text, style);
+    let r = Rect::new(x, anchor.y, wide, size.y + w.pad.y * 2.0);
+    if w.lined {
+        bordered(ui, look, r, w.fade, w.ink);
+    } else {
+        ribbon(ui, look, r, w.fade, w.ink);
+    }
+    if let Some(icon) = icon {
+        let at = Vec2::new(r.x + w.pad.x + side * 0.5, r.center().y);
+        ui.image(
+            Rect::centered(at, Vec2::splat(side)),
+            icon,
+            [0.0, 0.0, 1.0, 1.0],
+            PAPER,
+        );
+    }
+    ui.text(r.min() + w.pad + Vec2::new(lead, 0.0), text, w.style);
     r
 }
 
@@ -96,7 +168,7 @@ fn plated(
 fn feed_top(ui: &mut Ui, look: &UiLook) -> f32 {
     let style = look.hud(15.0, false);
     let two = ui.measure("Heel\nlow", &style, None).y;
-    PAD.y + DIAL + 4.0 + two + 18.0
+    PAD.y + DIAL + 6.0 + two + 18.0
 }
 
 /// All but the feed, prompt and frame rate; without `veils` (no GPU) the veils are drawn as bands.
@@ -114,46 +186,63 @@ pub fn draw_hud(
     draw_veil(ui, &model.veil, veils);
 
     // .hud-top
-    let readout_pad = Vec2::new(10.0, 4.0);
     let mut top_h: f32 = 0.0;
     if !model.seats_left.is_empty() {
-        let r = plated(
+        let style = look.hud(20.0, true).color(PAPER).tabular();
+        let r = worded(
             ui,
+            look,
             area.min(),
             &model.seats_left,
-            &look.hud(20.0, true),
-            readout_pad,
             Align::Left,
-            HUD_PLATE,
+            &Worded {
+                style: &style,
+                pad: Vec2::new(8.0, 6.0),
+                fade: Fade(40.0, 90.0),
+                ink: HUD_INK.fade(0.70),
+                icon: Some("seats"),
+                lined: false,
+            },
         );
+        hairline(ui, look, r.x, r.bottom(), r.w, Fade(40.0, 90.0), GOLD);
         top_h = top_h.max(r.h);
         boxes.push(r);
     }
-    let clock = plated(
+    let clock = worded(
         ui,
+        look,
         Vec2::new(c.x, area.y),
         &model.clock,
-        &look.hud(24.0, true).tabular(),
-        readout_pad,
         Align::Center,
-        HUD_PLATE,
+        &Worded {
+            style: &look.hud(27.0, true).color(PAPER).tabular(),
+            pad: Vec2::new(10.0, 4.0),
+            fade: EVEN,
+            ink: HUD_INK.fade(0.70),
+            icon: None,
+            lined: true,
+        },
     );
     top_h = top_h.max(clock.h);
     boxes.push(clock);
     if !model.banner.is_empty() {
-        let lay = ui.text_in(
-            Rect::new(area.x, clock.bottom() + 10.0, area.w, 40.0),
+        let r = worded(
+            ui,
+            look,
+            Vec2::new(c.x, clock.bottom() + 16.0),
             &model.banner,
-            &look.hud(26.0, true).align(Align::Center),
-            VAlign::Top,
+            Align::Center,
+            &Worded {
+                style: &look.heading(34.0),
+                pad: Vec2::new(16.0, 8.0),
+                fade: Fade(160.0, 160.0),
+                ink: HUD_INK.fade(0.66),
+                icon: None,
+                lined: true,
+            },
         );
-        top_h = top_h.max(clock.h + 10.0 + lay.height);
-        boxes.push(Rect::new(
-            c.x - lay.width * 0.5,
-            clock.bottom() + 10.0,
-            lay.width,
-            lay.height,
-        ));
+        top_h = top_h.max(r.bottom() - area.y);
+        boxes.push(r);
     }
     let dials = draw_dials(ui, look, model, area);
     top_h = top_h.max(dials.h);
@@ -162,41 +251,64 @@ pub fn draw_hud(
     // .hud-bottom
     let mut bottom_h = 40.0f32;
     if !model.spectating.is_empty() {
-        let style = look.hud(20.0, false).align(Align::Center);
-        // Clear of the readouts' plate at either side.
-        let words = pack(ui, &model.spectating, &style, area.w - 2.0 * 300.0);
+        let style = look.hud(19.0, false).color(PAPER).align(Align::Center);
+        // Clear of the readouts at either side.
+        let words = pack(ui, &model.spectating, &style, area.w - 2.0 * 340.0);
         let size = ui.measure(&words, &style, None);
         let lift = if model.over_replay { 150.0 } else { 0.0 };
         let plate = Rect::new(
             c.x - size.x * 0.5 - 14.0,
-            area.bottom() - lift - size.y - 12.0,
+            area.bottom() - lift - size.y - 16.0,
             size.x + 28.0,
-            size.y + 12.0,
+            size.y + 16.0,
         );
-        ui.rect(plate, Color::rgba_f(15, 23, 33, 0.65), 4.0);
-        ui.text_in(plate.inset_xy(14.0, 6.0), &words, &style, VAlign::Top);
+        bordered(ui, look, plate, EVEN, HUD_INK.fade(0.66));
+        ui.text_in(plate.inset_xy(14.0, 8.0), &words, &style, VAlign::Top);
         bottom_h = bottom_h.max(plate.h + lift);
         boxes.push(plate);
+    }
+    if !model.controls.is_empty() {
+        let foot = if model.spectating.is_empty() {
+            area.bottom()
+        } else {
+            area.bottom() - bottom_h - 14.0
+        };
+        let keys = draw_hints(
+            ui,
+            look,
+            &model.hints,
+            Vec2::new(c.x, foot),
+            area.w - 2.0 * 340.0,
+        );
+        bottom_h = bottom_h.max(area.bottom() - keys.y);
+        boxes.push(keys);
     }
 
     boxes.extend(draw_middle(ui, look, model, area, top_h, bottom_h));
 
     // .chips: the first lowest; dark half the blink.
     if !model.blink {
-        let style = TextStyle::new(look.sans_bold, 20.0, WARN);
+        let style = look.hud(21.0, true).color(PAPER).letter_spacing(0.6);
         let mut bottom = c.y - 70.0;
         for chip in &model.chips {
-            let size = ui.measure(chip, &style, None);
-            let r = Rect::new(
-                c.x - size.x * 0.5 - 14.0,
-                bottom - size.y - 8.0,
-                size.x + 28.0,
-                size.y + 8.0,
+            let high = ui.measure(chip, &style, None).y + 14.0;
+            let r = worded(
+                ui,
+                look,
+                Vec2::new(c.x, bottom - high),
+                chip,
+                Align::Center,
+                &Worded {
+                    style: &style,
+                    pad: Vec2::new(16.0, 7.0),
+                    fade: EVEN,
+                    ink: BOOT.fade(0.94),
+                    icon: None,
+                    lined: true,
+                },
             );
-            ui.panel(r, Color::rgba_f(15, 23, 33, 0.9), WARN, 2.0, 0.0);
             boxes.push(r);
-            ui.text(Vec2::new(r.x + 14.0, r.y + 4.0), chip, &style);
-            bottom = r.y - 8.0;
+            bottom = r.y - 10.0;
         }
     }
 
@@ -213,45 +325,154 @@ pub fn draw_hud(
     boxes
 }
 
+/// A row of keys and what each does, its foot's middle at `foot`; on more rows past `most`.
+fn draw_hints(ui: &mut Ui, look: &UiLook, hints: &[Hint], foot: Vec2, most: f32) -> Rect {
+    const CAP: f32 = 28.0;
+    const ROW: f32 = 44.0;
+    const APART: f32 = 30.0;
+    let action = look.hud(16.0, false).color(PAPER);
+    let widths: Vec<f32> = hints
+        .iter()
+        .map(|hint| {
+            let keys: f32 = hint
+                .keys
+                .split(" / ")
+                .map(|key| cap_width(ui, look, key))
+                .sum();
+            let between = (hint.keys.split(" / ").count() as f32 - 1.0) * 5.0;
+            keys + between + 9.0 + ui.measure(&hint.action, &action, None).x
+        })
+        .collect();
+    let mut rows: Vec<(Vec<usize>, f32)> = Vec::new();
+    for (at, w) in widths.iter().enumerate() {
+        match rows.last_mut() {
+            Some((row, wide)) if *wide + APART + w <= most => {
+                row.push(at);
+                *wide += APART + w;
+            }
+            _ => rows.push((vec![at], *w)),
+        }
+    }
+    let wide = rows.iter().fold(0.0f32, |most, (_, w)| most.max(*w));
+    let high = rows.len() as f32 * ROW;
+    let all = Rect::new(foot.x - wide * 0.5, foot.y - high, wide, high);
+    ribbon(ui, look, all, EVEN, HUD_INK.fade(0.58));
+    let mut y = all.y + (ROW - CAP) * 0.5;
+    for (row, row_wide) in rows {
+        let mut x = foot.x - row_wide * 0.5;
+        for at in row {
+            let hint = &hints[at];
+            let mut edge = x;
+            for key in hint.keys.split(" / ") {
+                edge += keycap(ui, look, key, Vec2::new(edge, y), CAP) + 5.0;
+            }
+            ui.text_in(
+                Rect::new(edge + 4.0, y, widths[at], CAP),
+                &hint.action,
+                &action,
+                VAlign::Middle,
+            );
+            x += widths[at] + APART;
+        }
+        y += ROW;
+    }
+    all
+}
+
+fn key_style(look: &UiLook) -> TextStyle {
+    TextStyle::new(look.sans_bold, 14.0, KEY_INK).align(Align::Center)
+}
+
+fn cap_width(ui: &mut Ui, look: &UiLook, key: &str) -> f32 {
+    (ui.measure(key, &key_style(look), None).x + 20.0).max(30.0)
+}
+
+fn keycap(ui: &mut Ui, look: &UiLook, key: &str, at: Vec2, high: f32) -> f32 {
+    let cap = Rect::new(at.x, at.y, cap_width(ui, look, key), high);
+    // Its face stands over its skirt, so its middle is a little over the cap's.
+    let mut face = Rect::new(cap.x, cap.y, cap.w, cap.h - 3.0);
+    match look.art {
+        Some(art) => ui.nine_slice(cap, art.keycap, [96, 96], [24.0; 4], 0.34, Color::WHITE),
+        None => {
+            ui.panel(cap, PAPER, GOLD, 1.0, 4.0);
+            face = cap;
+        }
+    }
+    ui.text_in(face, key, &key_style(look), VAlign::Middle);
+    cap.w
+}
+
 fn draw_dials(ui: &mut Ui, look: &UiLook, model: &HudModel, area: Rect) -> Rect {
     let dials = &model.dials;
     let ink = if dials.steep {
         color(colours::STEEP)
     } else {
-        color(colours::TEXT)
+        PAPER
     };
     let mut style = look.hud(15.0, false).align(Align::Center).color(ink);
     if model.veil.frost_step > 0 {
         // Over the frost's white the words need an edge of their own.
         style = style.outline(1.5, Color::rgba_f(15, 23, 33, 0.85));
     }
-    let mut right = area.right();
-    let mut height: f32 = 0.0;
-    // The heel's box stands left of the trim's (`MatchHud.uxml`).
-    for (hull, deg, words) in [
+    let faces = [
         (&match_hud::PROFILE, dials.trim_deg, &dials.trim_text),
         (&match_hud::SECTION, dials.heel_deg, &dials.heel_text),
-    ] {
-        let lay = ui.layout(words, &style, None);
+    ];
+    let lays = faces.map(|(_, _, words)| ui.layout(words, &style, None));
+    let wide: f32 = lays.iter().map(|lay| lay.width.max(DIAL)).sum::<f32>() + 18.0;
+    let words_h = lays.iter().fold(0.0f32, |most, lay| most.max(lay.height));
+    let all = Rect::new(area.right() - wide, area.y, wide, DIAL + 6.0 + words_h);
+    if look.art.is_some() {
+        let words = Rect::new(all.x, all.bottom() - words_h, all.w, words_h);
+        smoke(ui, look, words, HUD_INK.fade(0.78));
+    }
+    let mut right = area.right();
+    // The heel's box stands left of the trim's (`MatchHud.uxml`).
+    for ((hull, deg, words), lay) in faces.into_iter().zip(lays) {
         let w = lay.width.max(DIAL);
         let bx = Rect::new(right - w, area.y, w, DIAL);
-        dial(
-            ui,
-            Rect::centered(bx.center(), Vec2::splat(DIAL)),
-            hull,
-            deg,
-            ink,
-        );
-        let words_box = Rect::new(bx.x, bx.bottom() + 4.0, w, lay.height);
+        let face = Rect::centered(bx.center(), Vec2::splat(DIAL));
+        match look.art {
+            Some(art) => {
+                let side = std::ptr::eq(hull, &match_hud::PROFILE);
+                let hull = if side { art.profile } else { art.section };
+                brass_dial(ui, &art, face, hull, deg, dials.steep);
+            }
+            None => dial(ui, face, hull, deg, ink),
+        }
+        let words_box = Rect::new(bx.x, bx.bottom() + 6.0, w, lay.height);
         ui.text_in(words_box, words, &style, VAlign::Top);
-        height = height.max(DIAL + 4.0 + lay.height);
         right = bx.x - 18.0;
     }
-    let left = right + 18.0;
-    Rect::new(left, area.y, area.right() - left, height)
+    all
 }
 
-/// `.hud-middle`: stood between the top and bottom as `justify-content: space-between` does.
+/// `hull` turned over the brass clinometer, under its glass; ringed in amber where feet slip.
+fn brass_dial(ui: &mut Ui, art: &UiArt, face: Rect, hull: ImageId, deg: f64, steep: bool) {
+    const ALL: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+    let c = face.center();
+    // A soft shadow on whatever is behind it.
+    let under = Rect::centered(c + Vec2::new(0.0, 3.0), face.size() * 1.34);
+    let fit = under.w / 128.0;
+    ui.nine_slice(
+        under,
+        art.smoke,
+        [128, 128],
+        [48.0; 4],
+        fit,
+        Color::rgba_f(0, 0, 0, 0.6),
+    );
+    ui.image(face, art.dial, ALL, Color::WHITE);
+    let ink = if steep { color(colours::STEEP) } else { PAPER };
+    let turned = (deg as f32).to_radians();
+    ui.image_turned(c, face.size() * 0.57, turned, hull, ink);
+    ui.image(face, art.glass, ALL, Color::WHITE);
+    if steep {
+        ui.ring(c, face.w * 0.5 - 8.0, 2.0, ink);
+    }
+}
+
+/// `.hud-middle`: the countdown and the goal, in the middle of what the top and bottom leave.
 fn draw_middle(
     ui: &mut Ui,
     look: &UiLook,
@@ -261,198 +482,205 @@ fn draw_middle(
     bottom: f32,
 ) -> Vec<Rect> {
     let mut boxes = Vec::new();
-    let countdown = look.hud(96.0, true).align(Align::Center);
-    let goal = look.hud(24.0, false).align(Align::Center);
-    let keys = look.hud(17.0, false);
-    let mut parts: Vec<(f32, f32)> = Vec::new(); // (margin above, height)
+    let countdown = look.heading(150.0).align(Align::Center);
+    let goal = TextStyle {
+        font: look.serif_italic,
+        ..look.heading(30.0)
+    };
+    let mut height = 0.0;
     if !model.countdown.is_empty() {
-        parts.push((0.0, ui.measure(&model.countdown, &countdown, None).y));
+        height += ui.measure(&model.countdown, &countdown, None).y;
     }
     if !model.goal.is_empty() {
-        parts.push((8.0, ui.measure(&model.goal, &goal, Some(area.w)).y));
+        height += 8.0 + ui.measure(&model.goal, &goal, None).y + 20.0;
     }
-    let controls = pack(ui, &model.controls, &keys, area.w * 0.6);
-    if !model.controls.is_empty() {
-        parts.push((18.0, ui.measure(&controls, &keys, None).y + 12.0));
-    }
-    if parts.is_empty() {
-        return boxes;
-    }
-    let height: f32 = parts.iter().map(|(m, h)| m + h).sum();
-    let gap = ((area.h - top - height - bottom) * 0.5).max(0.0);
-    let mut y = area.y + top + gap;
-    let mut at = parts.iter();
+    let mut y = area.y + top + ((area.h - top - height - bottom) * 0.5).max(0.0);
     if !model.countdown.is_empty() {
-        let (m, h) = at.next().copied().unwrap_or_default();
-        y += m;
-        let lay = ui.text_in(
-            Rect::new(area.x, y, area.w, h),
-            &model.countdown,
-            &countdown,
-            VAlign::Top,
-        );
-        boxes.push(Rect::new(
-            area.center().x - lay.width * 0.5,
-            y,
-            lay.width,
-            h,
-        ));
-        y += h;
+        let h = ui.measure(&model.countdown, &countdown, None).y;
+        let line = Rect::new(area.x, y, area.w, h);
+        let lay = ui.text_in(line, &model.countdown, &countdown, VAlign::Top);
+        boxes.push(Rect::new(c_x(area, lay.width), y, lay.width, h));
+        y += h + 8.0;
     }
     if !model.goal.is_empty() {
-        let (m, h) = at.next().copied().unwrap_or_default();
-        y += m;
-        let lay = ui.text_in(
-            Rect::new(area.x, y, area.w, h),
-            &model.goal,
-            &goal,
-            VAlign::Top,
-        );
-        boxes.push(Rect::new(
-            area.center().x - lay.width * 0.5,
-            y,
-            lay.width,
-            h,
-        ));
-        y += h;
-    }
-    if !model.controls.is_empty() {
-        let (m, _) = at.next().copied().unwrap_or_default();
-        y += m;
-        boxes.push(plated(
+        boxes.push(worded(
             ui,
+            look,
             Vec2::new(area.center().x, y),
-            &controls,
-            &keys.align(Align::Center),
-            Vec2::new(14.0, 6.0),
+            &model.goal,
             Align::Center,
-            HUD_PLATE,
+            &Worded {
+                style: &goal,
+                pad: Vec2::new(16.0, 10.0),
+                fade: Fade(160.0, 160.0),
+                ink: HUD_INK.fade(0.6),
+                icon: None,
+                lined: true,
+            },
         ));
     }
     boxes
 }
 
+fn c_x(area: Rect, width: f32) -> f32 {
+    area.center().x - width * 0.5
+}
+
+const GAUGE: Vec2 = Vec2::new(156.0, 18.0);
+
 /// `.readouts`, bottom-left.
 fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) -> Rect {
-    let place = look
-        .hud(19.0, false)
-        .color(Color::rgba_f(255, 255, 255, 0.85));
-    let height = look.hud(20.0, true).color(if r.low {
-        Color::rgb(255, 77, 64)
+    let place = look.heading(23.0);
+    let height = look.hud(19.0, true).tabular().color(if r.low {
+        Color::rgb(255, 92, 78)
     } else {
         Color::WHITE
     });
-    let name = look
-        .hud(17.0, false)
-        .color(Color::rgba_f(255, 255, 255, 0.6));
+    let name = look.hud(16.0, false).color(PAPER.fade(0.8));
     let place_size = if r.place.is_empty() {
         Vec2::ZERO
     } else {
         ui.measure(&r.place, &place, None)
     };
     let height_size = ui.measure(&r.height, &height, None);
-    let meter_w = 88.0 + 140.0;
-    let badges_w = badges_width(&r.badges);
-    let inner_w = place_size.x.max(height_size.x).max(meter_w).max(badges_w);
-    let mut inner_h = height_size.y + 6.0 + 2.0 * (4.0 + 22.0) + r.spares.max(0) as f32 * 7.0;
+    let names_w = r
+        .names
+        .iter()
+        .fold(0.0f32, |most, n| most.max(ui.measure(n, &name, None).x));
+    let icon_w = if look.art.is_some() { 26.0 } else { 0.0 };
+    let gauge_x = icon_w + names_w + 14.0;
+    let badges = badge_rows(&r.badges);
+    let badges_w = badges.iter().fold(0.0f32, |most, row| {
+        most.max(row_width(row, BADGE_R, i32::MAX))
+    });
+    let inner_w = place_size
+        .x
+        .max(height_size.x)
+        .max(gauge_x + GAUGE.x)
+        .max(badges_w);
+    let mut inner_h = height_size.y + 8.0 + 2.0 * 26.0 + r.spares.max(0) as f32 * 8.0;
     if !r.place.is_empty() {
-        inner_h += place_size.y + 4.0;
+        inner_h += place_size.y + 13.0;
     }
-    if !r.badges.is_empty() {
-        inner_h += 10.0 + 26.0;
+    if !badges.is_empty() {
+        inner_h += 12.0 - BADGES_APART + badges.len() as f32 * (BADGE_R * 2.0 + BADGES_APART);
     }
     let plate = Rect::new(
         area.x,
-        area.bottom() - inner_h - 20.0,
+        area.bottom() - inner_h - 12.0,
         inner_w + 28.0,
-        inner_h + 20.0,
+        inner_h + 12.0,
     );
-    ui.rect(plate, HUD_PLATE, 4.0);
-    let x = plate.x + 14.0;
-    let mut y = plate.y + 10.0;
+    smoke(ui, look, plate, HUD_INK.fade(0.72));
+    let x = plate.x + 8.0;
+    let mut y = plate.y + 6.0;
     if !r.place.is_empty() {
         ui.text(Vec2::new(x, y), &r.place, &place);
-        y += place_size.y + 4.0;
-    }
-    ui.text(Vec2::new(x, y), &r.height, &height);
-    y += height_size.y + 6.0;
-    let stamina_fill = if r.exhausted {
-        Color::rgb(242, 77, 64)
-    } else {
-        Color::rgb(140, 230, 115)
-    };
-    let warmth_fill = if r.freezing {
-        Color::rgb(158, 217, 255)
-    } else {
-        Color::rgb(255, 196, 122)
-    };
-    for (label, value, fill) in [
-        (r.names[0].as_str(), r.stamina, stamina_fill),
-        (r.names[1].as_str(), r.warmth, warmth_fill),
-    ] {
-        y += 4.0;
-        let row = Rect::new(x, y, 88.0, 22.0);
-        ui.text_in(row, label, &name, VAlign::Middle);
-        meter(
+        y += place_size.y + 6.0;
+        hairline(
             ui,
-            Rect::new(x + 88.0, y + 4.0, 140.0, 14.0),
-            value as f32,
-            fill,
-        );
-        y += 22.0;
-    }
-    for _ in 0..r.spares.max(0) {
-        ui.rect(
-            Rect::new(x + 88.0, y + 3.0, 140.0, 4.0),
-            Color::rgb(255, 196, 122),
-            0.0,
+            look,
+            x,
+            y,
+            inner_w * 0.6,
+            Fade(0.0, inner_w * 0.5),
+            GOLD,
         );
         y += 7.0;
     }
-    if !r.badges.is_empty() {
-        draw_badges(ui, &r.badges, Vec2::new(x, y + 10.0 + 13.0));
+    ui.text(Vec2::new(x, y), &r.height, &height);
+    y += height_size.y + 8.0;
+    let stamina_fill = if r.exhausted {
+        Color::rgb(226, 62, 48)
+    } else {
+        Color::rgb(128, 196, 104)
+    };
+    let warmth_fill = if r.freezing {
+        Color::rgb(140, 208, 255)
+    } else {
+        Color::rgb(244, 166, 74)
+    };
+    for (icon, label, value, fill) in [
+        ("stamina", r.names[0].as_str(), r.stamina, stamina_fill),
+        ("warmth", r.names[1].as_str(), r.warmth, warmth_fill),
+    ] {
+        if let Some(icon) = look.art.and_then(|art| art.icon(icon)) {
+            let at = Rect::centered(Vec2::new(x + 9.0, y + 11.0), Vec2::splat(18.0));
+            ui.image(at, icon, [0.0, 0.0, 1.0, 1.0], fill);
+        }
+        let row = Rect::new(x + icon_w, y, names_w + 10.0, 22.0);
+        ui.text_in(row, label, &name, VAlign::Middle);
+        let bar = Rect::new(x + gauge_x, y + 11.0 - GAUGE.y * 0.5, GAUGE.x, GAUGE.y);
+        meter(ui, look, bar, value as f32, fill);
+        y += 26.0;
+    }
+    for _ in 0..r.spares.max(0) {
+        let strip = Rect::new(x + gauge_x + 8.0, y, GAUGE.x - 16.0, 4.0);
+        ui.rect(strip.inset(-1.0), HUD_INK, 3.0);
+        ui.rect(strip, Color::rgb(244, 166, 74), 2.0);
+        y += 8.0;
+    }
+    y += 10.0 + BADGE_R;
+    for row in &badges {
+        draw_row(ui, look, row, Vec2::new(x, y), BADGE_R, i32::MAX);
+        y += BADGE_R * 2.0 + BADGES_APART;
     }
     plate
 }
 
-/// `.bar` and its `.fill`.
-fn meter(ui: &mut Ui, bar: Rect, value: f32, fill: Color) {
-    ui.rect(bar, Color::rgba_f(15, 23, 33, 0.9), 0.0);
-    let inner = bar.inset(1.0);
-    ui.rect(
-        Rect::new(inner.x, inner.y, inner.w * value.clamp(0.0, 1.0), inner.h),
-        fill,
-        0.0,
-    );
-    ui.rect_border(bar, Color::rgba_f(255, 255, 255, 0.35), 0.0, 1.0);
+/// `.bar` and its `.fill`: a lit glass tube in a brass frame.
+fn meter(ui: &mut Ui, look: &UiLook, bar: Rect, value: f32, fill: Color) {
+    let value = value.clamp(0.0, 1.0);
+    let Some(art) = look.art else {
+        ui.rect(bar, Color::rgba_f(15, 23, 33, 0.9), 0.0);
+        let inner = bar.inset(1.0);
+        let full = Rect::new(inner.x, inner.y, inner.w * value, inner.h);
+        ui.rect(full, fill, 0.0);
+        ui.rect_border(bar, Color::rgba_f(255, 255, 255, 0.35), 0.0, 1.0);
+        return;
+    };
+    let inner = bar.inset(bar.h * 0.13);
+    let round = inner.h * 0.5;
+    ui.rect(inner, Color::rgba_f(6, 9, 14, 0.94), round);
+    if value > 0.0 {
+        // A tube's end is round: never shorter than it is wide.
+        let full = Rect::new(inner.x, inner.y, (inner.w * value).max(inner.h), inner.h);
+        ui.rect(full, fill, round);
+    }
+    ui.image_rounded(inner, art.tube, [0.0, 0.0, 1.0, 1.0], Color::WHITE, round);
+    let ends = [32.0, 0.0, 32.0, 0.0];
+    ui.nine_slice(bar, art.gauge, [512, 64], ends, bar.h / 64.0, Color::WHITE);
 }
 
 /// `.breath`, 92 px under the middle.
 fn draw_breath(ui: &mut Ui, look: &UiLook, veil: &Veil, name: &str, c: Vec2) -> Rect {
-    let style = look.hud(16.0, false).align(Align::Center).shadow(
-        1.0,
-        1.0,
-        2.0,
-        Color::rgba_f(15, 23, 33, 0.9),
-    );
-    let lay = ui.text_in(
-        Rect::new(c.x - 120.0, c.y + 92.0, 240.0, 20.0),
-        name,
-        &style,
-        VAlign::Top,
-    );
+    let style = look
+        .hud(16.0, false)
+        .align(Align::Center)
+        .color(PAPER)
+        .shadow(1.0, 1.0, 2.0, Color::rgba_f(15, 23, 33, 0.9));
     let fill = if veil.gasping {
         color(colours::GASPING)
     } else {
         color(colours::AIR)
     };
-    meter(
-        ui,
-        Rect::new(c.x - 90.0, c.y + 92.0 + lay.height + 2.0, 180.0, 10.0),
-        veil.breath,
-        fill,
+    let words = ui.measure(name, &style, None);
+    let all = Rect::new(c.x - 120.0, c.y + 92.0, 240.0, words.y + 6.0 + GAUGE.y);
+    smoke(ui, look, all.inset_xy(10.0, 4.0), HUD_INK.fade(0.6));
+    ui.text_in(
+        Rect::new(all.x, all.y, all.w, words.y),
+        name,
+        &style,
+        VAlign::Top,
     );
-    Rect::new(c.x - 120.0, c.y + 92.0, 240.0, lay.height + 14.0)
+    if let Some(icon) = look.art.and_then(|art| art.icon("breath")) {
+        let at = Vec2::new(c.x - words.x * 0.5 - 15.0, all.y + words.y * 0.5);
+        let side = Vec2::splat(17.0);
+        ui.image(Rect::centered(at, side), icon, [0.0, 0.0, 1.0, 1.0], fill);
+    }
+    let bar = Rect::new(c.x - 95.0, all.bottom() - GAUGE.y, 190.0, GAUGE.y);
+    meter(ui, look, bar, veil.breath, fill);
+    all
 }
 
 /// SwimVeil: without its pictures, drawn as rings of rectangles in from the screen's edges.
@@ -549,21 +777,29 @@ fn crosshair(ui: &mut Ui, c: Vec2, lit: bool) {
     }
 }
 
-/// MatchHud.DrawBadges.
-fn badges_width(badges: &[Badge]) -> f32 {
-    row_width(&held_of(badges), BADGE_R, i32::MAX)
-}
+/// Wrapped before they reach the keys at the foot of a narrow window.
+const BADGES_WIDTH: f32 = 290.0;
+const BADGES_APART: f32 = 8.0;
 
-fn draw_badges(ui: &mut Ui, badges: &[Badge], left_mid: Vec2) {
-    draw_row(ui, &held_of(badges), left_mid, BADGE_R, i32::MAX);
+fn badge_rows(badges: &[Badge]) -> Vec<Vec<(&BonusKind, i32)>> {
+    let mut rows: Vec<Vec<(&BonusKind, i32)>> = Vec::new();
+    for badge in badges {
+        let one = (&*badge.kind, badge.count);
+        match rows.last_mut() {
+            Some(row)
+                if row_width(row, BADGE_R, i32::MAX) + row_width(&[one], BADGE_R, i32::MAX)
+                    <= BADGES_WIDTH =>
+            {
+                row.push(one);
+            }
+            _ => rows.push(vec![one]),
+        }
+    }
+    rows
 }
 
 /// A row's gaps and tallies are drawn to its scale.
 const BADGE_R: f32 = drawing::finder_marks::BADGE_R;
-
-fn held_of(badges: &[Badge]) -> Vec<(&BonusKind, i32)> {
-    badges.iter().map(|b| (&*b.kind, b.count)).collect()
-}
 
 /// Its trailing gap with it; at most `most` tally strokes for a count past one.
 fn row_width(held: &[(&BonusKind, i32)], r: f32, most: i32) -> f32 {
@@ -580,13 +816,20 @@ fn row_width(held: &[(&BonusKind, i32)], r: f32, most: i32) -> f32 {
         .sum()
 }
 
-fn draw_row(ui: &mut Ui, held: &[(&BonusKind, i32)], left_mid: Vec2, r: f32, most: i32) {
+fn draw_row(
+    ui: &mut Ui,
+    look: &UiLook,
+    held: &[(&BonusKind, i32)],
+    left_mid: Vec2,
+    r: f32,
+    most: i32,
+) {
     let k = r / BADGE_R;
     let mut x = left_mid.x + r;
     let y = left_mid.y;
     for &(kind, count) in held {
         let mark = mark_of(kind);
-        badge(ui, &kind.icon, Vec2::new(x, y), r, mark);
+        badge(ui, look, kind, Vec2::new(x, y), r);
         x += r;
         if count > 1 {
             let shown = count.min(most);
@@ -607,7 +850,24 @@ fn draw_row(ui: &mut Ui, held: &[(&BonusKind, i32)], left_mid: Vec2, r: f32, mos
 
 fn mark_of(kind: &BonusKind) -> Color {
     let m = kind.mark;
-    color([m.x as f32, m.y as f32, m.z as f32, m.w as f32])
+    legible(color([m.x as f32, m.y as f32, m.z as f32, m.w as f32]))
+}
+
+/// A colour as it is, or so far toward white that it reads on the HUD's dark.
+fn legible(c: Color) -> Color {
+    const LEAST: f32 = 0.42;
+    let [r, g, b, a] = c.to_linear_premul();
+    let light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / a.max(1e-3);
+    if light >= LEAST {
+        return c;
+    }
+    let over = (LEAST - light) / (1.0 - light);
+    let [r, g, b, a] = c.to_array();
+    let up = |v: u8| {
+        let lit = srgb_to_linear(v);
+        linear_to_srgb(lit + (1.0 - lit) * over)
+    };
+    Color::rgba(up(r), up(g), up(b), a)
 }
 
 /// The Finder's marks (ADR 0112), drawn under every screen.
@@ -627,9 +887,12 @@ pub fn draw_finder(ui: &mut Ui, look: &UiLook, marks: &FinderMarks, kinds: &[Arc
             .collect();
         let r = ROW_R * row.shrink;
         let plate = row_box(row);
-        ui.rect(Rect::from_min_max(plate.min, plate.max), HUD_PLATE, r);
+        let pill = Rect::from_min_max(plate.min, plate.max);
+        ui.rect(pill, HUD_PLATE, r);
+        ui.rect_border(pill, GOLD.fade(0.7), r, 1.0);
         draw_row(
             ui,
+            look,
             &held,
             Vec2::new(plate.min.x + 4.0, row.at.y - r),
             r,
@@ -669,15 +932,22 @@ pub fn draw_finder(ui: &mut Ui, look: &UiLook, marks: &FinderMarks, kinds: &[Arc
         };
         ui.polyline(&head, 5.0, ink, false);
         ui.polyline(&head, 3.0, mark, false);
-        badge(ui, &kind.icon, centre, ARROW_R, mark);
+        badge(ui, look, kind, centre, ARROW_R);
         ui.text(label, &far, &words);
     }
 }
 
-/// BonusIcons.Draw, on its 64-unit square; filled shapes as outlines (the UI fills no paths).
-pub fn badge(ui: &mut Ui, icon: &str, centre: Vec2, radius: f32, mark: Color) {
-    ui.circle(centre, radius, Color::rgba_f(15, 23, 33, 0.85));
-    ui.ring(centre, radius - 1.0, 2.0, mark);
+/// Its picture in its mark; without the pictures, BonusIcons.Draw's outlines on a 64-unit square.
+pub fn badge(ui: &mut Ui, look: &UiLook, kind: &BonusKind, centre: Vec2, radius: f32) {
+    let mark = mark_of(kind);
+    ui.circle(centre, radius, HUD_INK.fade(0.92));
+    ui.ring(centre, radius - 1.0, 1.6, mark);
+    if let Some(picture) = look.art.and_then(|art| art.bonus(kind)) {
+        let side = Vec2::splat(radius * 2.0 * 0.64);
+        let at = Rect::centered(centre, side);
+        ui.image(at, picture, [0.0, 0.0, 1.0, 1.0], mark);
+        return;
+    }
     let scale = radius * 2.0 * 0.66 / 64.0;
     let origin = centre - Vec2::splat(32.0 * scale);
     let at = |x: f32, y: f32| origin + Vec2::new(x, y) * scale;
@@ -687,7 +957,7 @@ pub fn badge(ui: &mut Ui, icon: &str, centre: Vec2, radius: f32, mark: Color) {
             ui.polyline(&pts, (w * scale).max(1.0), mark, false);
         }
     };
-    match icon {
+    match kind.icon.as_str() {
         "anchor" => {
             ui.ring(at(32.0, 10.0), 5.0 * scale, (6.0 * scale).max(1.0), mark);
             stroke(
@@ -847,42 +1117,38 @@ pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) -> Option<Rect> {
         return None;
     }
     let c = ui.screen().center();
-    let w = ui.screen().w;
-    let style = look.hud(20.0, true).align(Align::Center).shadow(
-        1.0,
-        1.0,
-        3.0,
-        Color::rgba_f(15, 23, 33, 0.95),
-    );
-    let lay = ui.text_in(
-        Rect::new(0.0, c.y + 60.0 - 14.0, w, 28.0),
+    let style = look.hud(20.0, true).color(PAPER);
+    let high = ui.measure(text, &style, None).y + 12.0;
+    Some(worded(
+        ui,
+        look,
+        Vec2::new(c.x, c.y + 60.0 - high * 0.5),
         text,
-        &style,
-        VAlign::Middle,
-    );
-    Some(Rect::new(
-        c.x - lay.width * 0.5,
-        c.y + 60.0 - lay.height.max(28.0) * 0.5,
-        lay.width,
-        lay.height.max(28.0),
+        Align::Center,
+        &Worded {
+            style: &style,
+            pad: Vec2::new(6.0, 6.0),
+            fade: EVEN,
+            ink: HUD_INK.fade(0.6),
+            icon: None,
+            lined: false,
+        },
     ))
 }
 
 /// A tip for a new player, under the prompt; gold once done.
 pub fn draw_lesson(ui: &mut Ui, look: &UiLook, text: &str, done: bool) -> Rect {
     let screen = ui.screen();
-    let colour = if done { LIT } else { Color::WHITE };
-    let style = look.hud(22.0, true).align(Align::Center).color(colour);
+    let style = look
+        .hud(22.0, true)
+        .align(Align::Center)
+        .color(if done { LIT } else { PAPER });
     let text = pack(ui, text, &style, screen.w * 0.6);
-    let r = plated(
-        ui,
-        Vec2::new(screen.center().x, screen.h * 0.7),
-        &text,
-        &style,
-        Vec2::new(18.0, 9.0),
-        Align::Center,
-        HUD_PLATE,
-    );
+    let size = ui.measure(&text, &style, None);
+    let at = Vec2::new(screen.center().x, screen.h * 0.7 + size.y * 0.5 + 10.0);
+    let r = Rect::centered(at, size + Vec2::new(32.0, 20.0));
+    bordered(ui, look, r, Fade(110.0, 110.0), HUD_INK.fade(0.66));
+    ui.text_in(r.inset_xy(16.0, 10.0), &text, &style, VAlign::Top);
     if done {
         ui.rect(Rect::new(r.x, r.bottom() - 3.0, r.w, 3.0), LIT, 1.5);
     }
@@ -892,22 +1158,27 @@ pub fn draw_lesson(ui: &mut Ui, look: &UiLook, text: &str, done: bool) -> Rect {
 /// Over a match played on past its win (ADR 0107).
 pub fn draw_won_line(ui: &mut Ui, look: &UiLook, text: &str) {
     let screen = ui.screen();
-    let style = look.hud(22.0, true).align(Align::Center).shadow(
-        1.0,
-        1.0,
-        3.0,
-        Color::rgba_f(15, 23, 33, 0.95),
-    );
-    ui.text_in(
-        Rect::new(0.0, screen.h * 0.2 - 14.0, screen.w, 28.0),
+    let style = look.heading(26.0);
+    let high = ui.measure(text, &style, None).y + 14.0;
+    worded(
+        ui,
+        look,
+        Vec2::new(screen.center().x, screen.h * 0.2 - high * 0.5),
         text,
-        &style,
-        VAlign::Middle,
+        Align::Center,
+        &Worded {
+            style: &style,
+            pad: Vec2::new(16.0, 7.0),
+            fade: Fade(130.0, 130.0),
+            ink: HUD_INK.fade(0.66),
+            icon: None,
+            lined: true,
+        },
     );
 }
 
 /// Shoves coming from outside the view (Unity's `SeatMarks.Draw`).
-pub fn draw_wedges(ui: &mut Ui, wedges: &[drawing::seat_marks::Wedge]) {
+pub fn draw_wedges(ui: &mut Ui, look: &UiLook, wedges: &[drawing::seat_marks::Wedge]) {
     let screen = ui.screen();
     let size = glam::Vec2::new(screen.w, screen.h);
     for wedge in wedges {
@@ -923,6 +1194,13 @@ pub fn draw_wedges(ui: &mut Ui, wedges: &[drawing::seat_marks::Wedge]) {
         }
         let inward = (tip - root) / deep;
         let half = (edge[0] - root).length();
+        if let Some(art) = look.art {
+            let turned = inward.y.atan2(inward.x);
+            let middle = Vec2::new(root.x, root.y) + Vec2::new(inward.x, inward.y) * deep * 0.5;
+            let size = Vec2::new(deep, half * 2.0);
+            ui.image_turned(middle, size, turned, art.wedge, stroke);
+            continue;
+        }
         // Strips a pixel deep that never overlap, so the fill keeps its alpha.
         let strips = deep.ceil() as usize;
         for strip in 0..strips {
@@ -981,7 +1259,7 @@ pub fn draw_fps(ui: &mut Ui, look: &UiLook, fps: f32) {
 pub fn feed_area(ui: &mut Ui, look: &UiLook) -> Rect {
     let right = area(ui).right();
     let top = feed_top(ui, look);
-    let line = ui.measure("Hg", &look.hud(18.0, true), None).y + 4.0;
+    let line = ui.measure("Hg", &look.hud(17.0, true), None).y + 12.0;
     let lines = shell::knockout_feed::MAX_LINES as f32;
     Rect::new(right - FEED_WIDTH, top + 4.0, FEED_WIDTH, line * lines)
 }
@@ -990,19 +1268,22 @@ pub fn feed_area(ui: &mut Ui, look: &UiLook) -> Rect {
 pub fn draw_feed(ui: &mut Ui, look: &UiLook, lines: &[FeedLine]) {
     let right = area(ui).right();
     let mut y = feed_top(ui, look);
-    let base = look.hud(18.0, true);
+    let base = look.hud(17.0, true);
     for line in lines {
         let k = line.opacity();
         if k <= 0.0 {
             continue;
         }
-        let ink = line.ink.map(color).unwrap_or(Color::WHITE);
+        let ink = line.ink.map(color).map_or(PAPER, legible);
         let style = faded(&base.color(ink), k);
         let size = ui.measure(&line.text, &style, Some(FEED_WIDTH - 20.0));
-        let r = Rect::new(right - size.x - 20.0, y + 4.0, size.x + 20.0, size.y + 4.0);
-        ui.rect(r, HUD_PLATE.fade(k), 4.0);
+        let r = Rect::new(right - size.x - 12.0, y + 4.0, size.x + 12.0, size.y + 8.0);
+        let fade = Fade(90.0, 0.0);
+        ribbon(ui, look, r, fade, HUD_INK.fade(0.74 * k));
+        // Its colour said once more at the edge, for a glance.
+        ui.rect(Rect::new(r.right() - 3.0, r.y, 3.0, r.h), ink.fade(k), 0.0);
         ui.text_in(
-            r.inset_xy(10.0, 2.0),
+            Rect::new(r.x, r.y + 4.0, r.w - 12.0, size.y),
             &line.text,
             &style.align(Align::Right),
             VAlign::Top,
@@ -1034,5 +1315,112 @@ mod tests {
         assert_eq!(*curve[0].last().unwrap(), Vec2::new(10.0, 0.0));
         let h = svg_path("M13.5 54.5H50.5");
         assert_eq!(h[0], vec![Vec2::new(13.5, 54.5), Vec2::new(50.5, 54.5)]);
+    }
+
+    fn everything() -> HudModel {
+        let config = bots::config("tug", 1, 6);
+        let rules = config.bonus_rules.as_ref().expect("the bonuses' rules");
+        let held = rules.kinds.iter().map(|kind| Badge {
+            kind: kind.clone(),
+            count: 2,
+        });
+        let hint = |keys: &str, action: &str| Hint {
+            keys: keys.into(),
+            action: action.into(),
+        };
+        HudModel {
+            tick: 0,
+            seats_left: "Seats left 8 / 8".into(),
+            clock: "00:44.8".into(),
+            banner: "Flooding".into(),
+            countdown: String::new(),
+            goal: String::new(),
+            controls: "WASD move".into(),
+            hints: vec![
+                hint("WASD", "move"),
+                hint("Space", "jump"),
+                hint("F / left click", "shove"),
+                hint("Shift / right click", "brace"),
+                hint("G", "grab"),
+                hint("Esc", "pause"),
+            ],
+            spectating: String::new(),
+            over_replay: false,
+            dials: match_hud::Dials {
+                heel_deg: 31.0,
+                trim_deg: -4.0,
+                heel_text: "Heel +31.0°\nstarboard low".into(),
+                trim_text: "Trim -4.0°\nstern low".into(),
+                steep: true,
+            },
+            chips: vec!["LURCH TO STARBOARD".into(), "THE STERN IS GOING".into()],
+            blink: false,
+            readouts: Some(Readouts {
+                place: "Passage, E Deck Aft of E".into(),
+                height: "3.5 m above the sea".into(),
+                low: true,
+                stamina: 0.2,
+                exhausted: true,
+                warmth: 0.0,
+                names: ["Stamina".into(), "Warmth".into()],
+                freezing: true,
+                crosshair_lit: true,
+                badges: held.collect(),
+                spares: 2,
+            }),
+            veil: Veil::default(),
+            breath: "Breath".into(),
+        }
+    }
+
+    fn pictured() -> Option<UiArt> {
+        let mut made = 0;
+        UiArt::load_or_none(|_, _, _| {
+            made += 1;
+            ImageId(made)
+        })
+    }
+
+    #[test]
+    fn its_parts_keep_clear_of_each_other_and_of_the_crosshair() {
+        let model = everything();
+        let (mut ctx, plain) = UiLook::context().expect("the fonts");
+        let art = pictured();
+        assert!(art.is_some(), "assets/ui");
+        for look in [plain, UiLook { art, ..plain }] {
+            for size in [[1280, 720], [1600, 900], [1920, 1080], [2560, 1080]] {
+                let scale = crate::ui_look::ui_scale(size);
+                let mut ui = ctx.begin(size, scale, shoal_ui::Input::default());
+                let mut boxes = draw_hud(&mut ui, &look, &model, None);
+                boxes.push(feed_area(&mut ui, &look));
+                let eye = Rect::centered(ui.screen().center(), Vec2::splat(40.0));
+                boxes.push(eye);
+                for (k, a) in boxes.iter().enumerate() {
+                    for b in &boxes[k + 1..] {
+                        let apart = a.right() <= b.x
+                            || b.right() <= a.x
+                            || a.bottom() <= b.y
+                            || b.bottom() <= a.y;
+                        assert!(apart, "{size:?}: {a:?} over {b:?}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_keys_words_are_all_there_to_read() {
+        let model = everything();
+        let (mut ctx, look) = UiLook::context().expect("the fonts");
+        // `labels` are the last finished frame's, known once another is begun.
+        for _ in 0..2 {
+            let mut ui = ctx.begin([1600, 900], 0.83, shoal_ui::Input::default());
+            draw_hud(&mut ui, &look, &model, None);
+            ui.finish();
+        }
+        let words: Vec<String> = ctx.labels().iter().map(|l| l.text.clone()).collect();
+        for word in ["WASD", "left click", "right click", "brace", "pause"] {
+            assert!(words.iter().any(|w| w == word), "{word} in {words:?}");
+        }
     }
 }

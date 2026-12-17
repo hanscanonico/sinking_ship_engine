@@ -232,6 +232,9 @@ impl Overlay {
             self.veils = Some(crate::veil::VeilImages::make(|w, h, rgba| {
                 gpu.add_image_rgba8(target.device, target.queue, w, h, rgba, true)
             }));
+            self.look.art = crate::ui_art::UiArt::load_or_none(|w, h, rgba| {
+                gpu.add_image_mipped(target.device, target.queue, w, h, rgba)
+            });
         }
         let (list, presses) = self.build([target.size.0, target.size.1], view);
         let Some(gpu) = self.gpu.as_mut() else {
@@ -324,6 +327,10 @@ impl Overlay {
         }
         if let (Some(shown), DebugView::Off) = (view.shown, view.debug_view) {
             if view.flow.is_none_or(Flow::in_match) {
+                // Under the HUD: a shove's wedge never hides a word.
+                if let Some(flow) = view.flow {
+                    hud::draw_wedges(&mut ui, look, &shown.wedges(flow.settings().fov_deg));
+                }
                 let lesson = view.flow.and_then(Flow::lesson);
                 let mut boxes = match &shown.now.hud {
                     Some(model) if lesson.is_some() && !model.controls.is_empty() => {
@@ -358,9 +365,6 @@ impl Overlay {
                         .collect();
                     let marks = drawing::finder_marks::clear_of(finder.marks(size), &keep, size);
                     hud::draw_finder(&mut ui, look, &marks, &finder.bonuses.kinds);
-                }
-                if let Some(flow) = view.flow {
-                    hud::draw_wedges(&mut ui, &shown.wedges(flow.settings().fov_deg));
                 }
             }
         }

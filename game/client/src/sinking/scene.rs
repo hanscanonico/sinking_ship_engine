@@ -22,6 +22,7 @@ use sim::funnel_fall::FunnelFall;
 use sim::funnel_rest::FunnelRest;
 use sim::match_config::MatchConfig;
 use sim::sinking::cell_map::CellMap;
+use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
 use std::sync::Arc;
@@ -103,6 +104,8 @@ pub struct Frame {
     pub flotsam: Vec<(Piece, Mat4)>,
     /// Inside one of her cells: drawn indoors, the sea kept off it.
     pub rings: Vec<(Mat4, bool)>,
+    /// Loose furniture and cargo: a unit box's matrix, its `loose_view::MODELLED`, if in a cell.
+    pub props: Vec<(Mat4, usize, bool)>,
     /// Matrix at its foot, its kind, and whether inside one of her cells.
     pub bonuses: Vec<(Mat4, usize, bool)>,
     /// A unit box's matrix per leaf, as far across as shut, and whether inside a cell.
@@ -111,6 +114,14 @@ pub struct Frame {
     pub sprites: Vec<Sprite>,
     pub foam: Vec<FoamPatch>,
     pub iceberg: Option<(Mat4, Vec<Mat4>)>,
+}
+
+/// A prop at rest, kept while its entry is the same.
+struct Rested {
+    entry: Arc<Snapshot>,
+    on: i32,
+    at: Mat4,
+    inside: bool,
 }
 
 pub struct SinkingScene {
@@ -127,6 +138,7 @@ pub struct SinkingScene {
     wrecks: Vec<DeckWreck>,
     fires: FurnaceFires,
     lit_fires: Vec<(bool, f32)>,
+    rested: Vec<Option<Rested>>,
     runnels_on: Option<i32>,
     /// Seconds; below nothing before the first frame.
     at: f64,
@@ -149,6 +161,7 @@ impl SinkingScene {
             wrecks: Vec::new(),
             fires: FurnaceFires::new(Vec::new()),
             lit_fires: Vec::new(),
+            rested: Vec::new(),
             runnels_on: None,
             at: -1.0,
             played: i32::MIN,
@@ -351,6 +364,72 @@ impl SinkingScene {
             let at = ship
                 * Mat4::from_rotation_translation(ring.turn(), drawing::axes::point(ring.middle));
             self.frame.rings.push((at, inside));
+        }
+    }
+
+    /// Her tables, chairs and crates, as the match has them.
+    pub fn place_props(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
+        self.frame.props.clear();
+        // Her plan says what is indoors: without it her saloons' tables would take the sun.
+        if self.plan.is_none() {
+            return;
+        }
+        let entries = |seen: &Seen| match seen.snapshot.get("props") {
+            Some(SnapValue::Records(entries)) => Some(Arc::clone(entries)),
+            _ => None,
+        };
+        let (Some(were), Some(are)) = (entries(then), entries(now)) else {
+            return;
+        };
+        let layout = &config.ship;
+        self.rested.resize_with(layout.props.len(), || None);
+        let standing = standing(now);
+        let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
+        let pieces: Vec<Mat4> = (0..count)
+            .map(|piece| piece_matrix(then, now, piece as i32, alpha))
+            .collect();
+        for (index, prop) in layout.props.iter().enumerate() {
+            let (Some(kind), Some(is)) =
+                (drawing::loose_view::modelled(&prop.kind), are.get(index))
+            else {
+                continue;
+            };
+            let was = were.get(index).unwrap_or(is);
+            let still = Arc::ptr_eq(was, is);
+            let along = |x: f64| {
+                let on = (self.plan.as_ref()).map_or(0, |plan| plan.along(&standing, x));
+                if (0..count as i32).contains(&on) {
+                    on
+                } else {
+                    0
+                }
+            };
+            if let Some(rested) = self.rested[index].as_ref().filter(|rested| {
+                still && Arc::ptr_eq(&rested.entry, is) && standing.contains(&rested.on)
+            }) {
+                let at = pieces[rested.on as usize] * rested.at;
+                self.frame.props.push((at, kind, rested.inside));
+                continue;
+            }
+            self.rested[index] = None;
+            let Some((pos, at)) = drawing::loose_view::prop_stood(prop, index, was, is, alpha)
+            else {
+                continue;
+            };
+            let on = along(pos.x);
+            let middle = pos + sim::Vec3::new(0.0, prop.height * 0.5, 0.0);
+            let inside = self.inside(on, middle);
+            self.frame
+                .props
+                .push((pieces[on as usize] * at, kind, inside));
+            if still {
+                self.rested[index] = Some(Rested {
+                    entry: Arc::clone(is),
+                    on,
+                    at,
+                    inside,
+                });
+            }
         }
     }
 

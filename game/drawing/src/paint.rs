@@ -124,7 +124,7 @@ pub enum Finish {
     Celadon,
     /// A pane seen from inside her with the open air behind it. Never a model's own.
     Daylight,
-    /// Never a model's own (nor any finish after it but Hemp).
+    /// Never a model's own (nor any finish after it but Hemp, Painting and Silver).
     RedLetters,
     Tarpaulin,
     Damask,
@@ -138,10 +138,13 @@ pub enum Finish {
     DeckLamp,
     /// Sacking and tarred rope, a model's own.
     Hemp,
+    /// An oil painting's canvas, a model's own.
+    Painting,
+    Silver,
 }
 
 impl Finish {
-    pub const COUNT: usize = 37;
+    pub const COUNT: usize = 39;
 
     pub const ALL: [Finish; Self::COUNT] = [
         Finish::Iron,
@@ -181,6 +184,8 @@ impl Finish {
         Finish::Blind,
         Finish::DeckLamp,
         Finish::Hemp,
+        Finish::Painting,
+        Finish::Silver,
     ];
 
     /// By the name a model part's mesh carries after its dot (C#'s enum name).

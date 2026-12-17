@@ -116,8 +116,16 @@ pub const CHANDELIER_REACH: f64 = 0.55;
 pub const DOME_REACH: f64 = 1.92;
 
 /// Over the cabins' picture.
-pub(crate) const PICTURE_SCALE: f32 = 2.0;
-pub(crate) const PICTURE_HEIGHT: f64 = 1.45;
+pub(crate) const PICTURE_SCALE: f32 = 3.2;
+pub(crate) const PICTURE_HEIGHT: f64 = 1.55;
+const LARGE_PICTURE: WallPart = WallPart {
+    part: PICTURE,
+    height: PICTURE_HEIGHT,
+    half: 0.15 * PICTURE_SCALE as f64,
+    low: PICTURE_HEIGHT - 0.12 * PICTURE_SCALE as f64,
+    high: PICTURE_HEIGHT + 0.12 * PICTURE_SCALE as f64,
+    scale: GVec3::splat(PICTURE_SCALE),
+};
 
 /// The Godot game's pitches.
 pub(crate) const FIRST_PITCH: f64 = 3.0;
@@ -463,19 +471,8 @@ impl Publics<'_> {
                     if !self.outdoors_beyond(wall) {
                         for pair in posts.windows(2) {
                             if pair[1] - pair[0] <= PILASTER_PITCH * 1.01 {
-                                self.wall_part(
-                                    WallPart {
-                                        part: PICTURE,
-                                        height: PICTURE_HEIGHT,
-                                        half: 0.3,
-                                        low: 1.2,
-                                        high: 1.7,
-                                        scale: GVec3::splat(PICTURE_SCALE),
-                                    },
-                                    wall,
-                                    (pair[0] + pair[1]) * 0.5,
-                                    glass,
-                                );
+                                let between = (pair[0] + pair[1]) * 0.5;
+                                self.wall_part(LARGE_PICTURE, wall, between, glass);
                             }
                         }
                     }
@@ -512,8 +509,19 @@ impl Publics<'_> {
             Style::Cafe => self.baskets(room),
             Style::Reception => {
                 for wall in &around {
+                    let mut posts = Vec::new();
                     for along in spots(wall, PILASTER_PITCH, PILASTER_HALF, 0.05) {
-                        self.pilaster(wall, along, glass, true);
+                        if self.pilaster(wall, along, glass, true) {
+                            posts.push(along);
+                        }
+                    }
+                    if wall.side != 3 && !self.outdoors_beyond(wall) {
+                        for pair in posts.windows(2) {
+                            if pair[1] - pair[0] <= PILASTER_PITCH * 1.01 {
+                                let between = (pair[0] + pair[1]) * 0.5;
+                                self.wall_part(LARGE_PICTURE, wall, between, glass);
+                            }
+                        }
                     }
                     if wall.side == 3 {
                         self.wall_part(

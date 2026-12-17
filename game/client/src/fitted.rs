@@ -425,6 +425,11 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 continue;
             }
             // Its own corners placed, its paint laid on as modelled at its size (Unity's Add).
+            let tiled = if finish == Finish::Painting {
+                1.0
+            } else {
+                largest
+            };
             let placed = piece.vertices.iter().map(|v| {
                 let point = p.place.transform_point3(Vec3::from(v.pos));
                 let along = p
@@ -438,7 +443,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                         .normalize_or(Vec3::Y)
                         .into(),
                     tangent: along.extend(v.tangent[3] * hand).into(),
-                    uv: [v.uv[0] * largest, v.uv[1] * largest],
+                    uv: v.uv.map(|c| c * tiled),
                     uv1: v.uv1,
                 }
             });
@@ -1104,8 +1109,8 @@ mod tests {
     /// ADR 0038, 0043, 0046, as reworked (ADR 0117, 0149); her decks lived on (ADR 0162).
     const STEAMER: Counts = Counts {
         placements: 2468,
-        instances: 2258,
-        instanced_triangles: 563_274,
+        instances: 2252,
+        instanced_triangles: 562_958,
         shape_triangles: 23_332,
         chunk_items: 53,
         baked_triangles: 65_404,

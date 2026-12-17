@@ -1,6 +1,6 @@
 # 0158 — A film a time of day, a readable night and billowed clouds
 
-Status: accepted (2026-12-16)
+Status: accepted (2026-12-16); revised by 0175 (warmth taken off before the film, the clouds' light)
 
 ## Context
 

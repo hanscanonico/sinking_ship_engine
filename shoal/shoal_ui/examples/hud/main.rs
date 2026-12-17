@@ -57,10 +57,7 @@ fn main() {
     if cpu {
         let images = HashMap::from([(
             BADGE,
-            soft::SoftImage {
-                size: [64, 64],
-                rgba: layout::badge_rgba(),
-            },
+            soft::SoftImage::mipped([64, 64], layout::badge_rgba()),
         )]);
         for (list, name) in [(&menu, "ui_menu_cpu.png"), (&hud, "ui_hud_cpu.png")] {
             let mut target = vec![[0.0f32, 0.0, 0.0, 1.0]; (size[0] * size[1]) as usize];

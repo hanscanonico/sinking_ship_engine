@@ -117,6 +117,7 @@ pub(crate) mod neighbourhood;
 pub mod paint;
 pub mod particles;
 pub mod people_fx;
+pub mod pictures;
 pub(crate) mod plan_grid;
 pub mod plumes;
 pub mod pocket_plan;

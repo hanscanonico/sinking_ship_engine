@@ -23,8 +23,8 @@ const CLOUD_STRIDES_LEAST: f32 = 10.0;
 const CLOUD_STRIDES_MOST: f32 = 56.0;
 const CLOUD_STEPS_MOST: i32 = 112;
 // Their sun over the flat layer's (lit faces as white as thick cloud); their bases' share of sky.
-const CLOUD_LIT: f32 = 1.6;
-const CLOUD_BASE_SKY: f32 = 0.6;
+const CLOUD_LIT: f32 = 2.0;
+const CLOUD_BASE_SKY: f32 = 0.75;
 // How much nearer a face the finer octaves may bring a point; how far out the walk strides again.
 const CLOUD_FINER_MOST: f32 = 0.35;
 const CLOUD_LEFT: f32 = 0.3;

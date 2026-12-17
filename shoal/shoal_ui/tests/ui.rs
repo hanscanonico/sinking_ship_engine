@@ -483,3 +483,69 @@ fn words_under_a_smaller_button_are_not_its_words() {
     let under = labels.iter().find(|l| l.text == hint).expect("drawn");
     assert!(!under.pressable, "{under:?}");
 }
+
+#[test]
+fn an_image_turns_clockwise_about_its_middle() {
+    let (mut ctx, _) = context();
+    let mut ui = ctx.begin([200, 200], 2.0, Input::default());
+    let quarter = std::f32::consts::FRAC_PI_2;
+    ui.image_turned(
+        Vec2::new(50.0, 50.0),
+        Vec2::new(40.0, 20.0),
+        quarter,
+        ImageId(1),
+        Color::WHITE,
+    );
+    let list = ui.finish();
+    assert_eq!(list.quads(), 1);
+    let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3;
+    let v = &list.vertices;
+    // Its own top left, at the screen's top right; grown by 1 px for AA.
+    assert!(near(v[0].pos, [121.0, 59.0]), "{:?}", v[0].pos);
+    assert!(near(v[2].pos, [79.0, 141.0]), "{:?}", v[2].pos);
+    assert_eq!(v[0].local, [-41.0, -21.0]);
+    assert!(v.iter().all(|v| v.mode == MODE_IMAGE));
+}
+
+#[test]
+fn a_nine_slices_cells_meet_on_whole_pixels() {
+    let (mut ctx, _) = context();
+    let mut ui = ctx.begin([400, 400], 0.83, Input::default());
+    ui.nine_slice(
+        Rect::new(10.3, 7.7, 151.1, 93.4),
+        ImageId(3),
+        [32, 32],
+        [8.0; 4],
+        1.3,
+        Color::WHITE,
+    );
+    let list = ui.finish();
+    for at in list.vertices.iter().flat_map(|v| v.pos) {
+        assert!((at - at.round()).abs() < 1e-3, "{at} on a part of a pixel");
+    }
+}
+
+#[test]
+fn a_mipped_image_drawn_small_is_its_mean() {
+    let stripes: Vec<u8> = (0..64 * 64)
+        .flat_map(|i| {
+            [if i % 2 == 0 { 255 } else { 0 }; 3]
+                .into_iter()
+                .chain([255])
+        })
+        .collect();
+    let (mut ctx, _) = context();
+    let mut ui = ctx.begin([16, 16], 1.0, Input::default());
+    let all = Rect::new(0.0, 0.0, 8.0, 8.0);
+    ui.image(all, ImageId(0), [0.0, 0.0, 1.0, 1.0], Color::WHITE);
+    let list = ui.finish();
+    let images = [(ImageId(0), soft::SoftImage::mipped([64, 64], stripes))].into();
+    let mut target = vec![[0.0f32; 4]; 16 * 16];
+    soft::render(&list, (1, &[0; 4]), &images, &mut target);
+    for y in 1..7 {
+        for x in 1..7 {
+            let light = target[y * 16 + x][0];
+            assert!((light - 0.5).abs() < 0.02, "{light} at {x} {y}");
+        }
+    }
+}

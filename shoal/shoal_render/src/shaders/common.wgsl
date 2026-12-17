@@ -89,7 +89,7 @@ fn sun_disk(dir: vec3<f32>) -> vec3<f32> {
 // Wrenninge's multiple-scattering octaves: count, then each one's extinction, share and lobe.
 const CLOUD_OCTAVES: i32 = 4;
 const CLOUD_MS_EXTINCTION: f32 = 0.25;
-const CLOUD_MS_CONTRIBUTION: f32 = 0.7;
+const CLOUD_MS_CONTRIBUTION: f32 = 0.55;
 const CLOUD_MS_ECCENTRICITY: f32 = 0.5;
 const CLOUD_SUN_GAIN: f32 = 1.0;
 const CLOUD_SKY_GAIN: f32 = 1.0;

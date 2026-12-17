@@ -282,6 +282,17 @@ MODEL_FINISHES = {
     ),
     "Faience": surface("wall_tile", 1.27, (0.2, 0.36, 0.6), 1.0, 0.1, "Faience"),
     "Celadon": surface("wall_tile", 1.27, (0.24, 0.5, 0.4), 1.0, 0.1, "Celadon"),
+    # Our own (tools/paint_pictures.py): the mesh's UVs address its cell of the atlas.
+    "Painting": dict(
+        set="paintings",
+        colour=(1.0, 1.0, 1.0),
+        smooth=0.2,
+        metal=0.0,
+        clamp=True,
+        unity="none",
+        lost=[],
+    ),
+    "Silver": dict(colour=(0.9, 0.87, 0.81), smooth=0.7, metal=0.55, unity="none", lost=[]),
     "Hemp": surface("canvas", 0.35, (0.60, 0.47, 0.31), 1.0, 0.0, "Canvas"),
     "Daylight": dict(
         colour=(0.012, 0.016, 0.02),

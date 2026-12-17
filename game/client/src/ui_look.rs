@@ -37,6 +37,10 @@ pub const WORKING: Color = Color::rgb(190, 200, 212);
 // ---- MatchHud.uss / MatchResults.uss ----
 
 pub const HUD_PLATE: Color = Color::rgba(15, 23, 33, 140);
+/// The dark behind the HUD's words, let go at its edges.
+pub const HUD_INK: Color = Color::rgb(11, 12, 15);
+/// A key's letter on its ivory.
+pub const KEY_INK: Color = Color::rgb(44, 34, 24);
 /// The results' tables' headings.
 pub const MUTED: Color = Color::rgb(150, 162, 176);
 pub const LOCAL: Color = Color::rgb(255, 217, 77);
@@ -81,6 +85,8 @@ pub struct UiLook {
     pub serif_italic: FontId,
     pub sans: FontId,
     pub sans_bold: FontId,
+    /// None while it is not loaded, or where a file is missing: the HUD draws its plain shapes.
+    pub art: Option<crate::ui_art::UiArt>,
 }
 
 impl UiLook {
@@ -94,6 +100,7 @@ impl UiLook {
             serif_italic: fonts.load(dir.join("playfair_display_italic.ttf"), Some(400.0))?,
             sans: fonts.load(&sans, Some(400.0))?,
             sans_bold: fonts.load(&sans, Some(700.0))?,
+            art: None,
         })
     }
 
@@ -111,6 +118,16 @@ impl UiLook {
             Color::WHITE,
         )
         .shadow(0.0, 1.0, 3.0, Color::rgba_f(0, 0, 0, 0.85))
+    }
+
+    /// The HUD's headings: a place, a banner, the countdown.
+    pub fn heading(&self, size: f32) -> TextStyle {
+        TextStyle::new(self.serif_bold, size, PAPER).shadow(
+            0.0,
+            1.0,
+            4.0,
+            Color::rgba_f(0, 0, 0, 0.85),
+        )
     }
 
     pub fn menu(&self, size: f32) -> TextStyle {

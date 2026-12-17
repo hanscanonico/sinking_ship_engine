@@ -174,6 +174,8 @@ pub struct HudModel {
     pub countdown: String,
     pub goal: String,
     pub controls: String,
+    /// `controls`, one by one.
+    pub hints: Vec<hud_text::Hint>,
     /// The line along the bottom once the local seat is out, or for a watcher.
     pub spectating: String,
     /// The spectating line sits over a replay's plate.
@@ -271,6 +273,11 @@ impl MatchHud {
             words.controls()
         } else {
             String::new()
+        };
+        let hints = if controls.is_empty() {
+            Vec::new()
+        } else {
+            words.hints()
         };
 
         let line_view = ViewLine {
@@ -371,6 +378,7 @@ impl MatchHud {
             countdown,
             goal,
             controls,
+            hints,
             spectating,
             over_replay: view.replay,
             dials,

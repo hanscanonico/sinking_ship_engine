@@ -383,6 +383,7 @@ impl Renderer {
         let taa_frame = self.write_globals(cam, light);
         self.air.prepare(&self.ctx.queue, light, cam.position);
         self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
+        self.exposure_gpu.balance = light.white_balance;
         mark("globals");
         let now = std::time::Instant::now();
         let dt = self.fixed_frame.unwrap_or_else(|| {

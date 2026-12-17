@@ -51,6 +51,13 @@ impl Seats {
     }
 }
 
+/// A control: "F / left click", "shove".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hint {
+    pub keys: String,
+    pub action: String,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Words<'a> {
     pub lang: &'a Language,
@@ -66,9 +73,21 @@ impl<'a> Words<'a> {
 
     /// "WASD move  ·  Space jump  ·  …  ·  Esc pause" ("Esc menu" online, where nothing pauses).
     pub fn controls(&self) -> String {
+        let said: Vec<String> = self
+            .hints()
+            .iter()
+            .map(|hint| format!("{} {}", hint.keys, hint.action))
+            .collect();
+        said.join("  ·  ")
+    }
+
+    pub fn hints(&self) -> Vec<Hint> {
         let lang = self.lang;
-        let hint = |keys: &str, action: &str| format!("{keys} {}", lang.t(action));
-        [
+        let hint = |keys: &str, action: &str| Hint {
+            keys: keys.to_string(),
+            action: lang.t(action),
+        };
+        vec![
             hint(&self.moving(), "move"),
             hint(self.keys.word("jump"), "jump"),
             hint(self.keys.both("shove"), "shove"),
@@ -79,7 +98,6 @@ impl<'a> Words<'a> {
                 if self.seats.online { "menu" } else { "pause" },
             ),
         ]
-        .join("  ·  ")
     }
 
     /// "WASD", "Up Left Down Right", "Left stick".

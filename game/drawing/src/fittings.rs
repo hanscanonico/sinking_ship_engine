@@ -516,6 +516,7 @@ impl<'a> Fittings<'a> {
             return false;
         }
         *self.counts.entry(part.clone()).or_insert(0) += 1;
+        let part = crate::pictures::hung(self.kit, part, place.w_axis.truncate());
         let casts = casts(&part);
         let wire = is_wire(&part);
         self.placements.push(Placement {

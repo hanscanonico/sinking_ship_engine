@@ -10,7 +10,53 @@ pub struct SoftImage {
     pub size: [u32; 2],
     /// sRGB, straight alpha.
     pub rgba: Vec<u8>,
+    /// Its smaller copies, as [`crate::mips::smaller`] makes them; none for `add_image_rgba8`'s.
+    pub smaller: Vec<([u32; 2], Vec<u8>)>,
 }
+
+impl SoftImage {
+    /// As `UiRenderer::add_image_mipped`.
+    pub fn mipped(size: [u32; 2], rgba: Vec<u8>) -> SoftImage {
+        let smaller = crate::mips::smaller(size[0], size[1], &rgba, true);
+        SoftImage {
+            size,
+            rgba,
+            smaller,
+        }
+    }
+
+    /// Premultiplied, in light; `level` 0 the picture itself, a part of one between two copies.
+    fn sample(&self, uv: Vec2, level: f32) -> [f32; 4] {
+        let level = level.clamp(0.0, self.smaller.len() as f32);
+        let (at, over) = (level as usize, level.fract());
+        let near = self.level(at, uv);
+        if over <= 0.0 {
+            return near;
+        }
+        let far = self.level(at + 1, uv);
+        [0, 1, 2, 3].map(|i| near[i] + (far[i] - near[i]) * over)
+    }
+
+    fn level(&self, at: usize, uv: Vec2) -> [f32; 4] {
+        let ([w, h], rgba) = match at {
+            0 => (self.size, &self.rgba),
+            _ => (self.smaller[at - 1].0, &self.smaller[at - 1].1),
+        };
+        bilinear(w, h, uv.x, uv.y, |x, y| {
+            let i = ((y * w + x) * 4) as usize;
+            let a = rgba[i + 3] as f32 / 255.0;
+            [
+                srgb_to_linear(rgba[i]) * a,
+                srgb_to_linear(rgba[i + 1]) * a,
+                srgb_to_linear(rgba[i + 2]) * a,
+                a,
+            ]
+        })
+    }
+}
+
+/// `ui.wgsl`'s SHARPER.
+const SHARPER: f32 = 0.7;
 
 fn sd_round_box(p: Vec2, h: Vec2, r: f32) -> f32 {
     let q = p.abs() - h + Vec2::splat(r);
@@ -82,6 +128,15 @@ pub fn render(
                 let (a, b, c) = (Vec2::from(a), Vec2::from(b), Vec2::from(c));
                 a + (b - a) * s + (c - a) * t
             };
+            // Texels a pixel steps over, along the quad's own two sides.
+            let level = cmd.image.and_then(|id| images.get(&id)).map_or(0.0, |img| {
+                let size = Vec2::new(img.size[0] as f32, img.size[1] as f32);
+                let over = |uv: [f32; 2], side: Vec2| {
+                    ((Vec2::from(uv) - Vec2::from(v[0].uv)) * size).length() / side.length()
+                };
+                let texels = over(v[1].uv, e1).max(over(v[3].uv, e2));
+                (texels * SHARPER).max(1.0).log2()
+            });
             let c = v[0].color;
             let lin = [
                 srgb_to_linear(c[0]),
@@ -120,17 +175,7 @@ pub fn render(
                             let Some(img) = cmd.image.and_then(|id| images.get(&id)) else {
                                 continue;
                             };
-                            let [iw, ih] = img.size;
-                            let t = bilinear(iw, ih, uv.x, uv.y, |x, y| {
-                                let i = ((y * iw + x) * 4) as usize;
-                                let a = img.rgba[i + 3] as f32 / 255.0;
-                                [
-                                    srgb_to_linear(img.rgba[i]) * a,
-                                    srgb_to_linear(img.rgba[i + 1]) * a,
-                                    srgb_to_linear(img.rgba[i + 2]) * a,
-                                    a,
-                                ]
-                            });
+                            let t = img.sample(uv, level);
                             let k = coverage(local, v[0].shape);
                             [0, 1, 2, 3].map(|i| t[i] * color[i] * k)
                         }
