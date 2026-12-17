@@ -1,7 +1,7 @@
 //! What indoor water has wet: frame bindings 16 and 29, `wet_map.wgsl` (ADR 0159).
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec2};
+use glam::{Mat4, Vec2, Vec3};
 
 /// Texels of a layer along x and across z, and how many layers are held.
 pub const WET_WIDE: usize = 224;
@@ -39,6 +39,28 @@ struct WetMapU {
     scale: [f32; 4],
     /// x and z of its low corner, its floor, its top.
     layers: [[f32; 4]; WET_LAYERS],
+}
+
+/// Where something touched the water, its rings running out: world space, seconds since, 0 to 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WaterRing {
+    pub at: Vec3,
+    pub age: f32,
+    pub strength: f32,
+}
+
+pub const WATER_RINGS: usize = 24;
+/// Past the map itself in its uniform: written on its own.
+const RINGS_AT: u64 = std::mem::size_of::<WetMapU>() as u64;
+const RINGS_SIZE: u64 = (WATER_RINGS * 32) as u64;
+
+fn packed(rings: &[WaterRing]) -> [[f32; 4]; WATER_RINGS * 2] {
+    let mut out = [[0.0; 4]; WATER_RINGS * 2];
+    for (slot, ring) in out.as_chunks_mut::<2>().0.iter_mut().zip(rings) {
+        slot[0] = [ring.at.x, ring.at.y, ring.at.z, ring.age];
+        slot[1] = [ring.strength, 0.0, 0.0, 0.0];
+    }
+    out
 }
 
 fn uniform(map: Option<&WetMap>) -> WetMapU {
@@ -85,7 +107,7 @@ impl WetMapGpu {
         Self {
             uniform: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("wet map"),
-                size: std::mem::size_of::<WetMapU>() as u64,
+                size: RINGS_AT + RINGS_SIZE,
                 usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             }),
@@ -96,6 +118,11 @@ impl WetMapGpu {
 
     pub fn write(&self, queue: &wgpu::Queue, map: Option<&WetMap>) {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&uniform(map)));
+    }
+
+    pub fn write_rings(&self, queue: &wgpu::Queue, rings: &[WaterRing]) {
+        let packed = packed(rings);
+        queue.write_buffer(&self.uniform, RINGS_AT, bytemuck::cast_slice(&packed));
     }
 
     pub fn write_texels(&self, queue: &wgpu::Queue, map: &WetMap) {
@@ -124,6 +151,18 @@ impl WetMapGpu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rings_past_the_last_are_left_out_and_the_rest_are_still() {
+        let ring = WaterRing {
+            at: Vec3::new(1.0, 2.0, 3.0),
+            age: 0.5,
+            strength: 0.7,
+        };
+        let full = packed(&[ring; WATER_RINGS + 3]);
+        assert_eq!(full[WATER_RINGS * 2 - 2], [1.0, 2.0, 3.0, 0.5]);
+        assert_eq!(packed(&[ring])[3], [0.0; 4]);
+    }
 
     #[test]
     fn a_map_is_packed_and_its_layers_capped() {
@@ -156,7 +195,7 @@ mod tests {
             .find(|(_, t)| t.name.as_deref() == Some("WetMap"))
             .expect("struct WetMap");
         let size = ty.inner.size(module.to_ctx()) as usize;
-        assert_eq!(size, std::mem::size_of::<WetMapU>());
+        assert_eq!(size, (RINGS_AT + RINGS_SIZE) as usize);
         for line in [
             format!("const WET_LAYERS: u32 = {WET_LAYERS}u;"),
             format!("= vec2<f32>({WET_WIDE}.0, {WET_HIGH}.0);"),

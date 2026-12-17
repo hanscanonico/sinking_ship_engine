@@ -125,6 +125,8 @@ struct Rested {
 }
 
 pub struct SinkingScene {
+    /// Filmed (ADR 0121): each frame waits for its own water, so a run films twice alike.
+    pub framed: bool,
     plan: Option<Arc<SinkingPlan>>,
     fx: GashFx,
     pub rents: GashRents,
@@ -150,6 +152,7 @@ pub struct SinkingScene {
 impl SinkingScene {
     pub fn new(seed: u64) -> Self {
         SinkingScene {
+            framed: false,
             plan: None,
             fx: GashFx::new(seed, None),
             rents: GashRents::new(),
@@ -200,6 +203,7 @@ impl SinkingScene {
             .collect();
         self.fires = FurnaceFires::new(plan.fires.clone());
         self.water = SinkingWater::of(&plan);
+        self.water.framed = self.framed;
         self.lit_fires = vec![(false, 0.0); plan.fires.len()];
         self.plan = Some(plan);
     }
@@ -856,6 +860,7 @@ impl SinkingScene {
 
         frame.sprites.clear();
         self.fx.sprites(&mut frame.sprites);
+        self.water.sprites(&mut frame.sprites);
         frame.foam.clear();
         self.fx.foam(&mut frame.foam);
     }

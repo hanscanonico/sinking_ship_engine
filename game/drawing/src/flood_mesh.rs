@@ -1,8 +1,10 @@
 //! The face of a deck's water, and where it has left her wet, read off `FloodField` (ADR 0159).
 
+use crate::flood_calm::{self, Calm};
 use crate::flood_field::FloodField;
 use crate::flood_plan::{Deck, GRID};
 use crate::flood_pool::{Pool, DX, SEEN};
+use crate::flood_stairs;
 use crate::mesh_builder::DrawVertex;
 use glam::{Vec2, Vec3};
 
@@ -19,15 +21,19 @@ const SLOPE_MOST: f32 = 0.8;
 pub struct FloodMesh {
     pub vertices: Vec<DrawVertex>,
     pub indices: Vec<u32>,
+    /// What falls from step to step, as a pour's corners are.
+    pub falls: (Vec<DrawVertex>, Vec<u32>),
 }
 
 /// Reused between frames.
 #[derive(Default)]
 pub struct FloodMesher {
     face: Vec<f32>,
-    /// Per column under a stair, the face met before it and after it, and how many columns off.
-    met: Vec<[(f32, f32); 2]>,
+    /// Per column under a stair, the water met before it and after it, and how many columns off.
+    met: Vec<[(usize, f32); 2]>,
     flow: Vec<[f32; 2]>,
+    /// Foam and stir.
+    broken: Vec<[f32; 2]>,
     corners: Vec<u32>,
 }
 
@@ -62,8 +68,9 @@ impl FloodMesher {
     ) {
         let (from, to) = pool.window;
         let (nx, nz) = (deck.along, deck.wide);
-        self.faces(deck, pool);
-        self.under_stairs(deck, pool);
+        let seen = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
+        let calm = Calm::round(deck, pool, up, seen);
+        self.faces(deck, pool, calm.as_ref());
         self.flow.clear();
         self.flow.resize(nx * nz, [0.0; 2]);
         for j in 0..nz {
@@ -73,6 +80,33 @@ impl FloodMesher {
                 }
             }
         }
+        self.broken.clear();
+        let broken = pool.foam.iter().zip(&pool.stir);
+        self.broken
+            .extend(broken.map(|(&foam, &stir)| [foam, stir]));
+        let runs = self.under_stairs(deck, pool);
+        self.lay(deck, pool, up, eye, out);
+        if runs {
+            let stands = |x: f32, z: f32| {
+                let at = deck.column_of(x as f64, z as f64)?;
+                let face = self.face[at];
+                (!face.is_nan()).then(|| (face - up.x * x - up.z * z) / up.y)
+            };
+            flood_stairs::lay(deck, pool, seen, stands, out);
+        }
+    }
+
+    /// What lies on a deck's floor.
+    fn lay(
+        &mut self,
+        deck: &Deck,
+        pool: &Pool,
+        up: Vec3,
+        eye: sim::vec3::Vec3,
+        out: &mut FloodMesh,
+    ) {
+        let (from, to) = pool.window;
+        let (nx, nz) = (deck.along, deck.wide);
         self.corners.clear();
         self.corners.resize((nx + 1) * (nz + 1), u32::MAX);
 
@@ -101,7 +135,7 @@ impl FloodMesher {
     }
 
     /// Each column's face, run on under the floors it stops at; NaN where there is none.
-    fn faces(&mut self, deck: &Deck, pool: &Pool) {
+    fn faces(&mut self, deck: &Deck, pool: &Pool, calm: Option<&Calm>) {
         let (from, to) = pool.window;
         let (nx, nz) = (deck.along, deck.wide);
         self.face.clear();
@@ -110,7 +144,7 @@ impl FloodMesher {
             for i in from..to {
                 let c = j * nx + i;
                 if pool.h[c] >= SEEN {
-                    self.face[c] = pool.face(c);
+                    self.face[c] = flood_calm::face(calm, deck, pool, (i, j));
                     continue;
                 }
                 if pool.bed[c].is_infinite() {
@@ -144,12 +178,12 @@ impl FloodMesher {
         }
     }
 
-    /// Water lies on under a stair: between what stands on either side of it.
-    fn under_stairs(&mut self, deck: &Deck, pool: &Pool) {
+    /// Water lies on under a stair, between what stands on either side; whether any runs on one.
+    fn under_stairs(&mut self, deck: &Deck, pool: &Pool) -> bool {
         let nx = deck.along;
         let count = deck.under_stairs.len();
         self.met.clear();
-        self.met.resize(count, [(f32::NAN, f32::INFINITY); 2]);
+        self.met.resize(count, [(usize::MAX, f32::INFINITY); 2]);
         let place = |at: usize| deck.under_stairs.binary_search_by_key(&at, |under| under.0);
         for side in 0..2 {
             for k in 0..count {
@@ -158,43 +192,56 @@ impl FloodMesher {
                 let (i, j) = (at % nx, at / nx);
                 let beside = if side == 0 {
                     [
-                        (i > pool.window.0).then(|| (at - 1, pool.east[at - 1])),
-                        (j > 0).then(|| (at - nx, pool.south[at - nx])),
+                        (i > pool.window.0).then(|| (at - 1, east(deck, pool, at - 1))),
+                        (j > 0).then(|| (at - nx, south(deck, pool, at - nx))),
                     ]
                 } else {
                     [
-                        (i + 1 < pool.window.1).then(|| (at + 1, pool.east[at])),
-                        (j + 1 < deck.wide).then(|| (at + nx, pool.south[at])),
+                        (i + 1 < pool.window.1).then(|| (at + 1, east(deck, pool, at))),
+                        (j + 1 < deck.wide).then(|| (at + nx, south(deck, pool, at))),
                     ]
                 };
                 for (from, sill) in beside.into_iter().flatten() {
-                    let (face, off) = match place(from) {
+                    let (water, off) = match place(from) {
                         Ok(under) => self.met[under][side],
-                        Err(_) if pool.h[from] >= SEEN => (pool.face(from), 0.0),
+                        Err(_) if pool.h[from] >= SEEN => (from, 0.0),
                         Err(_) => continue,
                     };
-                    if face > sill && off + 1.0 < self.met[k][side].1 {
-                        self.met[k][side] = (face, off + 1.0);
+                    let nearer = off + 1.0 < self.met[k][side].1;
+                    if nearer && self.face[water] > sill {
+                        self.met[k][side] = (water, off + 1.0);
                     }
                 }
             }
         }
+        let mut runs = false;
         for (&(at, floor), met) in deck.under_stairs.iter().zip(&self.met) {
             let i = at % nx;
-            if i < pool.window.0 || i >= pool.window.1 || pool.h[at] >= SEEN {
+            if i < pool.window.0 || i >= pool.window.1 {
                 continue;
             }
-            let (mut sum, mut held) = (0.0, 0.0);
-            for &(face, off) in met.iter().filter(|met| met.1.is_finite()) {
-                sum += face / off;
+            let (mut sum, mut held, mut broken) = (0.0, 0.0, Vec2::ZERO);
+            for &(water, off) in met.iter().filter(|met| met.1.is_finite()) {
+                sum += self.face[water] / off;
+                broken += Vec2::from(self.broken[water]) / off;
                 held += 1.0 / off;
             }
             let face = sum / held;
             let under = pool.bed[at] - pool.uy * (deck.columns[at].bed - floor);
+            let wet = pool.h[at] >= SEEN;
+            if wet && held > 0.0 && face >= pool.bed[at] {
+                continue;
+            }
+            if wet {
+                runs = true;
+                self.face[at] = f32::NAN;
+            }
             if held > 0.0 && face > under && face < pool.bed[at] {
                 self.face[at] = face;
+                self.broken[at] = (broken / held).into();
             }
         }
+        runs
     }
 
     /// Whether the water of two columns is one, over the sill between them.
@@ -217,14 +264,14 @@ impl FloodMesher {
         let c = j * nx + i;
         let key = (j + dj) * (nx + 1) + i + di;
         let aside = if di == 1 {
-            (i + 1 < to).then(|| (c + 1, pool.east[c]))
+            (i + 1 < to).then(|| (c + 1, east(deck, pool, c)))
         } else {
-            (i > from).then(|| (c - 1, pool.east[c.max(1) - 1]))
+            (i > from).then(|| (c - 1, east(deck, pool, c - 1)))
         };
         let below = if dj == 1 {
-            (j + 1 < nz).then(|| (c + nx, pool.south[c]))
+            (j + 1 < nz).then(|| (c + nx, south(deck, pool, c)))
         } else {
-            (j > 0).then(|| (c - nx, pool.south[c.max(nx) - nx]))
+            (j > 0).then(|| (c - nx, south(deck, pool, c - nx)))
         };
         let drawn = |at: usize| !self.face[at].is_nan();
         let aside = aside.filter(|&(at, sill)| drawn(at) && self.one(c, at, sill));
@@ -240,13 +287,14 @@ impl FloodMesher {
             let by_side = aside.filter(|_| if dj == 1 { j + 1 < nz } else { j > 0 });
             let by_side = by_side.and_then(|(side, _)| {
                 let far = at(side);
-                (drawn(far) && self.one(side, far, pool.south[side.min(far)])).then_some(far)
+                (drawn(far) && self.one(side, far, south(deck, pool, side.min(far)))).then_some(far)
             });
             let by_below = below.filter(|_| if di == 1 { i + 1 < to } else { i > from });
             by_side.or_else(|| {
                 by_below.and_then(|(under, _)| {
                     let far = if di == 1 { under + 1 } else { under - 1 };
-                    (drawn(far) && self.one(under, far, pool.east[under.min(far)])).then_some(far)
+                    (drawn(far) && self.one(under, far, east(deck, pool, under.min(far))))
+                        .then_some(far)
                 })
             })
         };
@@ -274,8 +322,8 @@ impl FloodMesher {
             .flatten()
         {
             sum += self.face[at];
-            foam += pool.foam[at];
-            stir += pool.stir[at];
+            foam += self.broken[at][0];
+            stir += self.broken[at][1];
             flow += Vec2::from(self.flow[at]);
             count += 1.0;
         }
@@ -328,6 +376,23 @@ impl FloodMesher {
         }
         made
     }
+}
+
+/// The sill between a column and the next in x; a stair's strings part only what runs on it.
+fn east(deck: &Deck, pool: &Pool, at: usize) -> f32 {
+    sill(deck, pool, pool.east[at], at * 2)
+}
+
+fn south(deck: &Deck, pool: &Pool, at: usize) -> f32 {
+    sill(deck, pool, pool.south[at], at * 2 + 1)
+}
+
+fn sill(deck: &Deck, pool: &Pool, sill: f32, face: usize) -> f32 {
+    if sill == f32::NEG_INFINITY {
+        return sill;
+    }
+    let strung = deck.strung.binary_search_by_key(&face, |strung| strung.0);
+    strung.map_or(sill, |k| sill - pool.uy * deck.strung[k].1)
 }
 
 /// `from..to` from both its ends in to `eye`, which is last.
@@ -450,8 +515,10 @@ mod tests {
             top: 3.0,
             columns: vec![column; along * wide],
             under_stairs: Vec::new(),
+            stairs: Vec::new(),
             east: vec![f32::NEG_INFINITY; along * wide],
             south: vec![f32::NEG_INFINITY; along * wide],
+            strung: Vec::new(),
             ribs: Vec::new(),
         };
         let mut pool = Pool::new(along * wide);
@@ -467,7 +534,8 @@ mod tests {
             pool.h[at] = 0.0;
         }
         let mut mesher = FloodMesher::default();
-        mesher.faces(&deck, &pool);
+        mesher.faces(&deck, &pool, None);
+        mesher.broken.resize(along * wide, [0.0; 2]);
         mesher.under_stairs(&deck, &pool);
         mesher
     }

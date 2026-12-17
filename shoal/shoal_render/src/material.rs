@@ -206,6 +206,8 @@ pub enum Flow {
     Body { foam: f32 },
     /// A pour `thick` metres thick, ragged at uv x 0 and 1.
     Sheet { thick: f32, foam: f32 },
+    /// A splash's sheet: uv its way round and down from its rim, tangent w the share of its life gone.
+    Thrown { thick: f32 },
     /// Whitewater alone, blended over; faded short of 0.5 from its uv's middle if `round`.
     Froth { round: bool },
     /// A `Body` whose corners' uv say how much foam lies on it and how choppy it is, 0 to 1.
@@ -213,12 +215,13 @@ pub enum Flow {
 }
 
 impl Flow {
-    /// clear.wgsl's `see_flow`: kind (0 still, 1 body, 2 sheet, 3 froth, 4 field), foam, thick, round.
+    /// clear.wgsl's `see_flow`: kind (0 still to 4 field), foam, thick, round or thrown.
     fn packed(&self) -> [f32; 4] {
         match *self {
             Flow::Still => [0.0; 4],
             Flow::Body { foam } => [1.0, foam.max(0.0), 0.0, 0.0],
             Flow::Sheet { thick, foam } => [2.0, foam.max(0.0), thick.max(1e-3), 0.0],
+            Flow::Thrown { thick } => [2.0, 0.0, thick.max(1e-3), 1.0],
             Flow::Froth { round } => [3.0, 0.0, 0.0, if round { 1.0 } else { 0.0 }],
             Flow::Field => [4.0, 0.0, 0.0, 0.0],
         }
@@ -686,6 +689,7 @@ mod tests {
         );
         assert_eq!(Flow::Body { foam: 1.5 }.packed(), [1.0, 1.5, 0.0, 0.0]);
         assert_eq!(Flow::Froth { round: true }.packed(), [3.0, 0.0, 0.0, 1.0]);
+        assert_eq!(Flow::Thrown { thick: 0.01 }.packed(), [2.0, 0.0, 0.01, 1.0]);
         let wgsl = include_str!("shaders/clear.wgsl");
         assert!(wgsl.contains("const SEE_WATER: f32 = 2.0;"));
         assert!(Surface::Water(Water::MURKY).see_through() && Surface::Glass.see_through());

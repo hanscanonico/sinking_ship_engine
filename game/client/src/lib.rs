@@ -51,7 +51,7 @@ pub mod results;
 mod shot;
 pub mod sinking;
 mod splash;
-mod spray;
+pub mod spray;
 mod straps;
 mod swinging;
 mod trimmings;

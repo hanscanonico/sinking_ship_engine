@@ -7,6 +7,10 @@ use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 
+/// Metres of her side a cabin's lights go by, and the share a curtained one's still throw.
+const CABIN: f32 = 7.0;
+const CURTAINED: f32 = 0.15;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SideLight {
     /// In her ship space.
@@ -55,7 +59,18 @@ pub fn of(layout: &ShipLayout) -> Vec<SideLight> {
             }
         }
     }
+    lights.iter_mut().for_each(|light| {
+        light.area *= drawn_curtains(light.at);
+    });
     lights
+}
+
+/// Her cabins are not all as bright: lit alike, their streaks on the sea run into one sheet.
+fn drawn_curtains(at: Vec3) -> f32 {
+    let cabin = (at.x / CABIN).floor();
+    let told = (cabin * 12.9898 + at.z.signum() * 78.233).sin() * 43758.547;
+    let share = told - told.floor();
+    CURTAINED + (2.0 - 2.0 * CURTAINED) * share * share * 1.5
 }
 
 #[cfg(test)]

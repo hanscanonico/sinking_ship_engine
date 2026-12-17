@@ -8,7 +8,7 @@ use glam::Vec2;
 pub const FRAMES: u32 = 4;
 pub const PICTURE_SIZE: usize = 768;
 
-const DROPS: i64 = 26;
+const DROPS: i64 = 60;
 
 /// Linear: its normal across and up, how thick it is, and its cover.
 pub fn picture() -> Vec<[u8; 4]> {
@@ -70,16 +70,20 @@ fn wet(lean: Vec2, thick: f32, cover: f32) -> [u8; 4] {
 /// Holes open in the sheet as it ages, till its strands alone hold.
 fn torn(p: Vec2, age: f32) -> f32 {
     let p = p / lerp(0.72, 1.0, age);
-    let drawn = p * Vec2::new(1.5, 0.62);
-    let bent = drawn + 0.22 * Vec2::new(billowed(p * 2.3, 61), billowed(p * 2.3, 63));
+    // Fingers along its flight: bent much aside, they curl as a scribble.
+    let drawn = p * Vec2::new(2.3, 0.5);
+    let bent = drawn + 0.09 * Vec2::new(billowed(p * 2.3, 61), billowed(p * 2.3, 63));
     let ridge = 1.0 - (2.4 * billowed(bent * 1.7, 65)).abs().min(1.0);
     let fine = 1.0 - (2.4 * billowed(bent * 4.2, 67)).abs().min(1.0);
     // Wide at its head, drawn to a tail.
     let narrow = lerp(1.9, 1.15, smoothstep(0.7, -0.6, p.y));
     let off = (p * Vec2::new(narrow, 1.0)).length() + 0.75 * billowed(p * 2.6, 69);
-    let held = 0.78 * ridge + 0.22 * fine - lerp(0.22, 0.98, age.powf(0.75));
-    let thick = held.min((0.82 - off) * 0.9);
-    smoothstep(0.0, 0.34, thick)
+    let held = 0.78 * ridge + 0.22 * fine - lerp(0.18, 1.0, age.powf(0.6));
+    // A strand draws itself into beads: cut all along it, and the lengths left shrink.
+    let beaded =
+        smoothstep(0.25, 0.75, age) * (1.7 * billowed(p * 14.0, 71) - lerp(0.15, 0.62, age));
+    let thick = (held + beaded).min((0.82 - off) * 0.9);
+    smoothstep(0.0, 0.34, thick) * lerp(1.0, 0.55, age)
 }
 
 struct Drop {

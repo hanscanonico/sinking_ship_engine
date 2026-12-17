@@ -82,7 +82,7 @@ const SEA_IOR: f32 = 1.333;
 const BEND_REACH: f32 = 3.0;
 const MIRROR_STEPS: u32 = 48u;
 // Share of the slopes lost to the pixel that its one mirrored ray is thrown by.
-const MIRROR_THROWN: f32 = 0.35;
+const MIRROR_THROWN: f32 = 0.18;
 // Her side where the screen does not show it: dark paint.
 const HULL_PAINT: f32 = 0.06;
 // Radians the sky is blurred by in the sea, at least: facet by facet its clouds break into flecks.
@@ -92,6 +92,9 @@ const PORTS_MOST: f32 = 5.0;
 // A thin broken line where the face meets what stands in it, metres.
 const CONTACT_LINE: f32 = 0.16;
 const CONTACT_FOAM: f32 = 0.4;
+// Metres of wash about what stands in the sea: ice, a boat, wreckage.
+const WASH: f32 = 2.8;
+const WASH_FOAM: f32 = 0.8;
 // Metres a side of the foam's picture, its finer bubbles', and its texels.
 const FOAM_TILE: f32 = 7.0;
 const FOAM_FINE_TILE: f32 = 2.3;
@@ -198,6 +201,18 @@ fn ripple_slope(xz: vec2<f32>, foot: f32) -> vec2<f32> {
     return slope;
 }
 
+// Metres from a point on the face to the solid behind it, square to that solid.
+fn off_solid(p: vec3<f32>, uv: vec2<f32>, here: vec3<f32>) -> f32 {
+    let east = behind_at(uv + vec2<f32>(g.screen.z, 0.0)).xyz - here;
+    let west = here - behind_at(uv - vec2<f32>(g.screen.z, 0.0)).xyz;
+    let south = behind_at(uv + vec2<f32>(0.0, g.screen.w)).xyz - here;
+    let north = here - behind_at(uv - vec2<f32>(0.0, g.screen.w)).xyz;
+    let x = select(west, east, dot(east, east) < dot(west, west));
+    let y = select(north, south, dot(south, south) < dot(north, north));
+    let out = cross(x, y);
+    return abs(dot(p - here, out)) / max(length(out), 1e-9);
+}
+
 // What stands in the sea, seen bent through its face.
 fn seen_through(p: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>, dist: f32, foot: f32, sun: f32) -> Through {
     var at = behind_at(uv);
@@ -267,7 +282,9 @@ fn hull_mirrored(p: vec3<f32>, r: vec3<f32>, lost: f32) -> Side {
         * (1.0 - smoothstep(section.y - soft, section.y + soft, q.y)) * smoothstep(section.z - soft, section.z + soft, q.y);
     let out = normalize(hull_to_world_dir(vec3<f32>(0.0, 0.0, side)));
     let lit = sh_irradiance(out) + g.sun_color.rgb * max(dot(out, g.sun_dir.xyz), 0.0);
-    return Side(lit * HULL_PAINT / PI, within, port_streaks(q.x, o.z, 0.6 * soft));
+    // Each streak wanders with the waves, and widens by how far out it lies.
+    let sway = (value_noise(p.xz * 0.8) + value_noise(p.xz * 2.3) - 1.0) * (0.7 + 0.1 * t);
+    return Side(lit * HULL_PAINT / PI, within, port_streaks(q.x + sway, o.z, 0.5 + 0.35 * soft + 0.035 * t));
 }
 
 // What the screen shows where the mirrored ray lands: rgb as lit, a how far to believe it.
@@ -415,6 +432,15 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
             let gap = max(distance(g.camera_pos.xyz, here.xyz) - dist, 0.0);
             let wide = CONTACT_LINE * (0.4 + 1.2 * value_noise(i.rest * 3.1 + t * 0.4)) + 0.5 * foot;
             line = (1.0 - smoothstep(0.0, wide, gap)) * CONTACT_FOAM * (1.0 - smoothstep(40.0, 160.0, dist));
+            let laps = value_noise(i.rest * 0.9 + t * 0.25) * 0.7 + value_noise(i.rest * 2.7 - t * 0.3) * 0.6;
+            let off = min(off_solid(i.world, uv, here.xyz), gap);
+            // Torn, not a collar; and none along her side, whose wash is her skirt's.
+            let torn = smoothstep(0.3, 0.7, value_noise(i.rest * 4.3 - t * 0.35) * 0.6 + lying.x * 0.8 + 0.25 * laps);
+            let hers = hull_local(i.world);
+            let ends = sea_contact.ends;
+            let by_her = hull_given() && hers.x > ends.x - 8.0 && hers.x < ends.y + 8.0 && abs(hers.z) < hull_section(hers.x).x + 8.0;
+            let wash = (1.0 - smoothstep(0.1, 1.0, off / (WASH * laps + 0.5 * foot))) * mix(0.35, 1.0, torn);
+            line = max(line, select(wash, 0.0, by_her) * WASH_FOAM * (1.0 - smoothstep(350.0, 900.0, dist)));
         }
         let seen = seen_through(i.world, v, n, uv, dist, foot, sun);
         body = mix(seen.light, body, seen.veil);
@@ -472,7 +498,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 }
 
 const SEA_GLOW_BODY: f32 = 0.35;
-const SEA_GLOW_GLINT: f32 = 0.5;
+const SEA_GLOW_GLINT: f32 = 0.3;
 
 // The long glow's light out of the water and its glitter (Karis's tube light, ADR 0042).
 fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32>, fresnel: f32, ports: f32) -> vec3<f32> {
