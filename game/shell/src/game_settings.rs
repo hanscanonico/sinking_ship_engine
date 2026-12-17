@@ -21,6 +21,10 @@ pub const FOV_MAX: f32 = 110.0;
 pub const MOUSE_MIN: f32 = 0.01;
 pub const MOUSE_MAX: f32 = 1.0;
 
+/// Degrees a second, a pad's right stick at its rim.
+pub const STICK_MIN: f32 = 60.0;
+pub const STICK_MAX: f32 = 360.0;
+
 /// A graphics setting left to the game.
 pub const AUTOMATIC: i32 = -1;
 
@@ -54,6 +58,8 @@ pub struct GameSettings {
     pub music: f32,
     pub effects: f32,
     pub mouse_deg_per_pixel: f32,
+    /// A pad's right stick at its rim.
+    pub stick_deg_per_second: f32,
     pub invert_y: bool,
     pub fov_deg: f32,
     /// How much a hit kicks the view, 0…1.
@@ -83,6 +89,7 @@ impl Default for GameSettings {
             music: 0.6,
             effects: 1.0,
             mouse_deg_per_pixel: 0.12,
+            stick_deg_per_second: 180.0,
             invert_y: false,
             fov_deg: 100.0,
             view_kick: 1.0,
@@ -131,6 +138,7 @@ impl GameSettings {
         set(&mut self.music, "music");
         set(&mut self.effects, "effects");
         set(&mut self.mouse_deg_per_pixel, "mouseDegPerPixel");
+        set(&mut self.stick_deg_per_second, "stickDegPerSecond");
         set(&mut self.fov_deg, "fovDeg");
         set(&mut self.view_kick, "viewKick");
         set(&mut self.render_scale, "renderScale");
@@ -174,6 +182,7 @@ impl GameSettings {
             "music": self.music,
             "effects": self.effects,
             "mouseDegPerPixel": self.mouse_deg_per_pixel,
+            "stickDegPerSecond": self.stick_deg_per_second,
             "invertY": self.invert_y,
             "fovDeg": self.fov_deg,
             "viewKick": self.view_kick,
@@ -210,6 +219,7 @@ impl GameSettings {
         self.effects = unit(self.effects);
         self.view_kick = unit(self.view_kick);
         self.mouse_deg_per_pixel = self.mouse_deg_per_pixel.clamp(MOUSE_MIN, MOUSE_MAX);
+        self.stick_deg_per_second = self.stick_deg_per_second.clamp(STICK_MIN, STICK_MAX);
         self.fov_deg = self.fov_deg.clamp(FOV_MIN, FOV_MAX);
         if !MAX_FPS_CHOICES.contains(&self.max_fps) {
             self.max_fps = 0;

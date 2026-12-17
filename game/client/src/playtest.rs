@@ -18,6 +18,8 @@
 //! | `next` / `previous` | once out, the eyes of the next / previous dry seat (Q / E) |
 //! | `key NAME` | a key tapped for a frame (`enter`, `escape`, `space`, `tab`, `up`, `a`, `f1`…) |
 //! | `hold_key NAME` / `release_key NAME` | a key held down / let go; from the first held, the keys drive the seat through the player's bindings (and `move`, `hold` no longer do) |
+//! | `pad NAME` / `hold_pad NAME` / `release_pad NAME` | a pad's button tapped for a frame / held / let go: a, b, x, y, lb, rb, lt, rt, back, start, l3, r3, up, down, left, right; as `hold_key`, the last two leave the seat to the keys and the pad |
+//! | `stick left\|right X Y` | a pad's stick held there, x right, y down (`stick left 0 0` lets go) |
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
 //! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is. A plate or the results hear no press for 0.7 s of wall as they come up (`PRESS_GUARD`): at `--speed N`, wait 0.7 × N s of match first |
 //! | `labels` | every word on screen logged, with where it would be pressed |
@@ -45,7 +47,7 @@
 
 use crate::clock::Clock;
 use crate::match_loop::{Shown, PITCH_LIMIT};
-use shoal_app::KeyCode;
+use shoal_app::{KeyCode, PadButton};
 use sim::input_frame::InputFrame;
 use sim::player_state::PlayerBody;
 use std::fmt::Write as _;
@@ -72,6 +74,10 @@ enum Command {
     Cycle(i32),
     Key(KeyCode),
     HoldKey(KeyCode, bool),
+    Pad(PadButton),
+    HoldPad(PadButton, bool),
+    /// Whether the right one, and where.
+    Stick(bool, (f32, f32)),
     /// Fractions of the window across and down.
     Click(f64, f64),
     Point(f64, f64),
@@ -188,6 +194,28 @@ fn key_code(name: &str) -> Option<KeyCode> {
     })
 }
 
+fn pad_button(name: &str) -> Option<PadButton> {
+    Some(match name.to_ascii_lowercase().as_str() {
+        "a" => PadButton::South,
+        "b" => PadButton::East,
+        "x" => PadButton::West,
+        "y" => PadButton::North,
+        "lb" => PadButton::LeftShoulder,
+        "rb" => PadButton::RightShoulder,
+        "lt" => PadButton::LeftTrigger,
+        "rt" => PadButton::RightTrigger,
+        "back" => PadButton::Select,
+        "start" => PadButton::Start,
+        "l3" => PadButton::LeftStick,
+        "r3" => PadButton::RightStick,
+        "up" => PadButton::DpadUp,
+        "down" => PadButton::DpadDown,
+        "left" => PadButton::DpadLeft,
+        "right" => PadButton::DpadRight,
+        _ => return None,
+    })
+}
+
 fn parse(text: &str) -> Result<Vec<Step>, String> {
     let mut steps = Vec::new();
     let mut at = 0.0f64;
@@ -268,6 +296,23 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                         "hold_key" => Command::HoldKey(key, true),
                         _ => Command::HoldKey(key, false),
                     });
+                }
+                "pad" | "hold_pad" | "release_pad" => {
+                    let name = rest.first().copied().unwrap_or("");
+                    let button = pad_button(name).ok_or_else(|| bad("no such button"))?;
+                    push(match verb {
+                        "pad" => Command::Pad(button),
+                        "hold_pad" => Command::HoldPad(button, true),
+                        _ => Command::HoldPad(button, false),
+                    });
+                }
+                "stick" => {
+                    let right = match rest.first().copied() {
+                        Some("left") => false,
+                        Some("right") => true,
+                        _ => return Err(bad("which stick: left or right?")),
+                    };
+                    push(Command::Stick(right, (num(1)? as f32, num(2)? as f32)));
                 }
                 "click" => push(Command::Click(num(0)?, num(1)?)),
                 "point" => push(Command::Point(num(0)?, num(1)?)),
@@ -403,6 +448,12 @@ pub struct Playtest {
     run_clock: Arc<dyn Clock>,
     held_keys: Vec<KeyCode>,
     taps: Vec<KeyCode>,
+    held_pad: Vec<PadButton>,
+    pad_taps: Vec<PadButton>,
+    /// The left's and the right's.
+    sticks: [(f32, f32); 2],
+    /// The script's last press was a pad's, as the hints then say.
+    on_pad: bool,
     pointer: Option<(f64, f64)>,
     /// Whether it went down this frame (else it lets go).
     clicking: Option<((f64, f64), bool)>,
@@ -490,6 +541,10 @@ impl Playtest {
             run_clock,
             held_keys: Vec::new(),
             taps: Vec::new(),
+            held_pad: Vec::new(),
+            pad_taps: Vec::new(),
+            sticks: [(0.0, 0.0); 2],
+            on_pad: false,
             pointer: None,
             clicking: None,
             chaos: None,
@@ -528,6 +583,7 @@ impl Playtest {
         let mut asked = Asked::default();
         self.frames += 1;
         self.taps.clear();
+        self.pad_taps.clear();
         // A click lets go the frame after it went down.
         self.clicking = self
             .clicking
@@ -640,10 +696,12 @@ impl Playtest {
                 }
                 // A key or a click is one frame's: what comes after waits for the next.
                 Command::Key(key) => {
+                    self.on_pad = false;
                     self.taps.push(key);
                     break;
                 }
                 Command::HoldKey(key, down) => {
+                    self.on_pad = false;
                     self.keyed = true;
                     self.held_keys.retain(|k| *k != key);
                     if down {
@@ -651,6 +709,26 @@ impl Playtest {
                         self.taps.push(key);
                         break;
                     }
+                }
+                Command::Pad(button) => {
+                    self.on_pad = true;
+                    self.pad_taps.push(button);
+                    break;
+                }
+                Command::HoldPad(button, down) => {
+                    self.on_pad = true;
+                    self.keyed = true;
+                    self.held_pad.retain(|b| *b != button);
+                    if down {
+                        self.held_pad.push(button);
+                        self.pad_taps.push(button);
+                        break;
+                    }
+                }
+                Command::Stick(right, at) => {
+                    self.on_pad = true;
+                    self.keyed = true;
+                    self.sticks[usize::from(right)] = at;
                 }
                 Command::Click(x, y) => {
                     self.pointer = Some((x, y));
@@ -981,8 +1059,14 @@ impl Playtest {
     }
 
     /// The window's input with the script's keys and pointer put in; `None` if it has neither.
-    pub fn input(&self, base: &shoal_app::Input, size: (u32, u32)) -> Option<shoal_app::Input> {
-        if self.held_keys.is_empty() && self.taps.is_empty() && self.pointer.is_none() {
+    pub fn input(
+        &self,
+        base: &shoal_app::Input,
+        size: (u32, u32),
+        grab_asked: bool,
+    ) -> Option<shoal_app::Input> {
+        let keys = !self.held_keys.is_empty() || !self.taps.is_empty();
+        if !self.on_pad && !keys && self.pointer.is_none() {
             return None;
         }
         let mut input = base.clone();
@@ -999,6 +1083,14 @@ impl Playtest {
                 .filter(|c| c.1)
                 .map(|(_, fresh)| (shoal_app::MouseButton::Left, fresh));
             input.inject_mouse(at, held);
+        }
+        if self.on_pad {
+            // The match's or the menus' as the flow has it, whatever window has the focus.
+            input.grabbed = grab_asked;
+            input.inject_sticks(self.sticks[0], self.sticks[1]);
+            for button in self.held_pad.iter().chain(&self.pad_taps) {
+                input.inject_pad(*button, self.pad_taps.contains(button));
+            }
         }
         Some(input)
     }

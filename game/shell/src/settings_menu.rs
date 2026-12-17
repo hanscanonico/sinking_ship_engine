@@ -3,7 +3,7 @@
 use drawing::dusk;
 use drawing::graphics_quality;
 
-use crate::game_settings::{GameSettings, Window, MAX_FPS_CHOICES};
+use crate::game_settings::{GameSettings, Window, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN};
 use crate::keys::ACTIONS;
 use crate::language::{self, Language};
 
@@ -21,6 +21,7 @@ pub enum Setting {
     Music,
     Effects,
     Mouse,
+    Stick,
     InvertY,
     Fov,
     ViewKick,
@@ -188,6 +189,14 @@ impl SettingsMenu {
                     settings.mouse_deg_per_pixel,
                     lang.decimal(settings.mouse_deg_per_pixel as f64, 2, false) + "°",
                 ),
+                slider(
+                    Setting::Stick,
+                    "Stick sensitivity",
+                    STICK_MIN,
+                    STICK_MAX,
+                    settings.stick_deg_per_second,
+                    format!("{}°/s", settings.stick_deg_per_second.round() as i32),
+                ),
                 toggle(Setting::InvertY, "Invert Y", settings.invert_y),
                 slider(
                     Setting::Fov,
@@ -325,6 +334,7 @@ impl SettingsMenu {
                     Setting::Music => settings.music = value,
                     Setting::Effects => settings.effects = value,
                     Setting::Mouse => settings.mouse_deg_per_pixel = value,
+                    Setting::Stick => settings.stick_deg_per_second = value.round(),
                     Setting::Fov => settings.fov_deg = value.round(),
                     Setting::ViewKick => settings.view_kick = value,
                     Setting::RenderScale => settings.render_scale = graphics_quality::scale(value),

@@ -8,7 +8,7 @@ use crate::menus::{self, MenuView, Screen, Typed};
 use crate::results::{self, ResultsView};
 use crate::ui_look::{self, UiLook};
 use shell::match_results::{ResultsModel, ResultsPress};
-use shoal_app::KeyCode;
+use shoal_app::{KeyCode, PadButton};
 use shoal_render::{DebugView, OverlayTarget};
 use shoal_ui::{DrawList, Id, Nav, UiContext, UiRenderer, Vec2};
 use sound::ui::UiEvent;
@@ -19,6 +19,7 @@ pub struct Heard {
     pub mouse: Option<(f64, f64)>,
     pub mouse_down: bool,
     pub nav: Nav,
+    pub pad: PadHeard,
     pub typed: Typed,
     pub escape: bool,
     pub again: bool,
@@ -30,6 +31,24 @@ pub struct Heard {
     pub wheel: f32,
     /// A key's row waiting binds the first that may be bound; the pause hears its bound key.
     pub pressed: Vec<KeyInput>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PadHeard {
+    pub nav: Nav,
+    /// Pauses a match, leaves the pause, the settings and a replay, plays again.
+    pub start: bool,
+}
+
+fn either(a: Nav, b: Nav) -> Nav {
+    Nav {
+        up: a.up || b.up,
+        down: a.down || b.down,
+        left: a.left || b.left,
+        right: a.right || b.right,
+        activate: a.activate || b.activate,
+        back: a.back || b.back,
+    }
 }
 
 /// The mouse buttons a key's row may hear.
@@ -55,6 +74,20 @@ impl Heard {
                 right: pressed(&[KeyCode::ArrowRight]),
                 activate: pressed(&[KeyCode::Enter, KeyCode::NumpadEnter]),
                 back: pressed(&[KeyCode::Escape]),
+            },
+            pad: PadHeard {
+                nav: {
+                    let steps = input.pad.steps();
+                    Nav {
+                        up: steps.up,
+                        down: steps.down,
+                        left: steps.left,
+                        right: steps.right,
+                        activate: input.pad.pressed(PadButton::South),
+                        back: input.pad.pressed(PadButton::East),
+                    }
+                },
+                start: input.pad.pressed(PadButton::Start),
             },
             typed: Typed {
                 text: input.typed.clone(),
@@ -244,6 +277,16 @@ impl Overlay {
                 self.replays_scroll = 0.0;
             }
         }
+        let mut nav = heard.nav;
+        match view.flow.map(Flow::state) {
+            // A replay's own buttons are heard below, its plate's by the keys alone.
+            Some(State::Replaying) => {}
+            Some(State::Paused | State::Settings { .. }) => {
+                nav = either(nav, heard.pad.nav);
+                nav.back |= heard.pad.start;
+            }
+            _ => nav = either(nav, heard.pad.nav),
+        }
         // While a key's row waits, what is heard is the row's; only Back reaches the screen.
         let listening = view.flow.is_some_and(|flow| {
             matches!(flow.state(), State::Settings { .. })
@@ -256,11 +299,11 @@ impl Overlay {
             mouse_down: heard.mouse_down && !listening,
             nav: if listening {
                 Nav {
-                    back: heard.nav.back,
+                    back: nav.back,
                     ..Nav::default()
                 }
             } else {
-                heard.nav
+                nav
             },
         };
         let look = &self.look;
@@ -386,14 +429,18 @@ impl Overlay {
                             presses.push(Press::Replay(press));
                         }
                     }
-                    if heard.escape {
+                    let pad = heard.pad;
+                    if heard.escape || pad.start || pad.nav.back {
                         keyed.push(Press::Replay(ReplayPress::Leave));
-                    } else if heard.space {
+                    } else if heard.space || pad.nav.activate {
                         keyed.push(Press::Replay(ReplayPress::Pause));
+                    } else if pad.nav.up {
+                        keyed.push(Press::Replay(ReplayPress::Pace));
                     }
                 }
                 State::Settings { .. } => {
-                    let keys = flow.keys();
+                    // The rows bind the keyboard, whatever is in hand.
+                    let keys = flow.bindings().words(lang);
                     let controls = flow.settings_menu().controls(
                         lang,
                         flow.settings(),
@@ -456,7 +503,8 @@ impl Overlay {
                         hud::draw_won_line(&mut ui, look, &line);
                     }
                     let pause = flow.bindings().keys_of("pause");
-                    if heard.escape || heard.pressed.iter().any(|k| pause.contains(k)) {
+                    let start = heard.escape || heard.pad.start;
+                    if start || heard.pressed.iter().any(|k| pause.contains(k)) {
                         keyed.push(Press::PauseKey);
                     } else if heard.click {
                         keyed.push(Press::Click);
@@ -489,10 +537,13 @@ impl Overlay {
                         }
                     }
                     keys(heard, &mut keyed);
+                    if heard.pad.start && !heard.again {
+                        keyed.push(Press::Results(ResultsPress::Again));
+                    }
                 }
             }
         }
-        let moved = heard.nav.up || heard.nav.down || heard.nav.left || heard.nav.right;
+        let moved = nav.up || nav.down || nav.left || nav.right;
         let list = ui.finish();
         self.sounds.clear();
         let pointed = (self.ctx.hovered(), self.ctx.focused());
@@ -687,6 +738,69 @@ mod tests {
         assert!(!list.vertices.is_empty(), "the settings are drawn");
         let (_, presses) = build(&mut overlay, &flow, &escape);
         assert!(matches!(presses[..], [Press::Settings(_)]));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_pad_alone_plays_pauses_sets_and_resumes() {
+        use shell::settings_menu::SettingsInput;
+        let (mut flow, folder) = flow("pad");
+        let mut overlay = Overlay::new();
+        let on_pad = |nav: Nav, start: bool| Heard {
+            pad: PadHeard { nav, start },
+            ..Heard::default()
+        };
+        let south = on_pad(
+            Nav {
+                activate: true,
+                ..Nav::default()
+            },
+            false,
+        );
+        let east = on_pad(
+            Nav {
+                back: true,
+                ..Nav::default()
+            },
+            false,
+        );
+        let start = on_pad(Nav::default(), true);
+
+        flow.in_hand(Some(shoal_app::PadFamily::Xbox));
+        build(&mut overlay, &flow, &Heard::default());
+        let (_, presses) = build(&mut overlay, &flow, &start);
+        assert!(presses.is_empty(), "Start is no button of the menu's");
+        let (_, presses) = build(&mut overlay, &flow, &south);
+        assert_eq!(presses, [Press::Menu(MenuInput::Play)]);
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+
+        let (_, presses) = build(&mut overlay, &flow, &east);
+        assert!(presses.is_empty(), "B pauses nothing");
+        let (_, presses) = build(&mut overlay, &flow, &start);
+        assert_eq!(presses, [Press::PauseKey]);
+        flow.press(Press::PauseKey);
+        assert!(flow.pause_model().controls.contains("RT / X shove"));
+        for leaves in [&start, &east, &south] {
+            let (_, presses) = build(&mut overlay, &flow, leaves);
+            assert_eq!(presses, [Press::Pause(PauseChoice::Resume)]);
+        }
+
+        flow.press(Press::Pause(PauseChoice::Settings));
+        flow.press(Press::Settings(SettingsInput::Page(2)));
+        build(&mut overlay, &flow, &Heard::default());
+        build(&mut overlay, &flow, &Heard::default());
+        let said: Vec<String> = overlay.labels().into_iter().map(|l| l.0).collect();
+        assert!(
+            said.iter().any(|word| word == "Space"),
+            "the keyboard's rows say its keys: {said:?}"
+        );
+        let (_, presses) = build(&mut overlay, &flow, &start);
+        assert_eq!(presses, [Press::Settings(SettingsInput::Back)]);
+
+        flow.in_hand(None);
+        flow.press(Press::Settings(SettingsInput::Back));
+        assert!(flow.pause_model().controls.contains("Space jump"));
         let _ = std::fs::remove_dir_all(&folder);
     }
 
@@ -1029,6 +1143,26 @@ mod tests {
         };
         assert_eq!(frame(&space).1, [Press::Replay(ReplayPress::Pause)]);
         assert_eq!(frame(&escape).1, [Press::Replay(ReplayPress::Leave)]);
+        let on_pad = |nav: Nav| Heard {
+            pad: PadHeard { nav, start: false },
+            ..Heard::default()
+        };
+        let south = on_pad(enter.nav);
+        assert_eq!(
+            frame(&south).1,
+            [Press::Replay(ReplayPress::Pause)],
+            "once: not its plate's button too"
+        );
+        let up = on_pad(Nav {
+            up: true,
+            ..Nav::default()
+        });
+        assert_eq!(frame(&up).1, [Press::Replay(ReplayPress::Pace)]);
+        let east = on_pad(Nav {
+            back: true,
+            ..Nav::default()
+        });
+        assert_eq!(frame(&east).1, [Press::Replay(ReplayPress::Leave)]);
         flow.press(Press::Replay(ReplayPress::Leave));
         assert_eq!(flow.state(), State::Replays);
 

@@ -73,6 +73,7 @@ fn saved_settings_read_back() {
         music: 0.25,
         invert_y: true,
         fov_deg: 95.0,
+        stick_deg_per_second: 240.0,
         window: Window::Windowed,
         ..GameSettings::default()
     };
@@ -81,6 +82,7 @@ fn saved_settings_read_back() {
     assert_eq!(read.music, 0.25);
     assert!(read.invert_y);
     assert_eq!(read.fov_deg, 95.0);
+    assert_eq!(read.stick_deg_per_second, 240.0);
     assert_eq!(read.window, Window::Windowed);
 }
 
@@ -100,11 +102,12 @@ fn the_settings_say_their_version_and_a_file_without_one_reads_as_ever() {
 #[test]
 fn a_setting_out_of_its_range_is_kept_to_it() {
     let file = TempFile::new("range");
-    file.write("{\"master\": 4, \"fovDeg\": 10, \"mouseDegPerPixel\": -1, \"window\": 9}");
+    file.write("{\"master\": 4, \"fovDeg\": 10, \"mouseDegPerPixel\": -1, \"stickDegPerSecond\": 9000, \"window\": 9}");
     let read = GameSettings::read(file.path());
     assert_eq!(read.master, 1.0);
     assert_eq!(read.fov_deg, game_settings::FOV_MIN);
     assert_eq!(read.mouse_deg_per_pixel, game_settings::MOUSE_MIN);
+    assert_eq!(read.stick_deg_per_second, game_settings::STICK_MAX);
     assert_eq!(read.window, Window::Borderless);
 }
 

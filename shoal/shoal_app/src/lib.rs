@@ -4,6 +4,7 @@ mod fixed_step;
 pub mod fullscreen;
 pub mod input;
 pub mod pacing;
+pub mod pad;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -11,6 +12,7 @@ use std::time::{Duration, Instant};
 pub use fixed_step::FixedStep;
 pub use input::Input;
 pub use pacing::FramePacer;
+pub use pad::{Pad, PadButton, PadFamily};
 use shoal_render::{GpuContext, GpuError, GpuOptions, JobPool, Renderer, RendererConfig};
 use winit::application::ApplicationHandler;
 pub use winit::event::MouseButton;
@@ -188,6 +190,9 @@ struct App<G: Game> {
     /// Its surface, given to the renderer once made (ADR 0147).
     splash: Option<shoal_render::Showing>,
     input: Input,
+    pads: pad::Pads,
+    /// Pads speak to every window, so another's presses are left to it.
+    focused: bool,
     start: Instant,
     last: Instant,
     clock: FixedStep,
@@ -223,7 +228,7 @@ impl<G: Game> App<G> {
         f(&mut self.game, &mut ctx);
         if let Some(g) = grab {
             set_grab(window, g);
-            self.input.grabbed = g;
+            self.input.grab(g);
         }
     }
 
@@ -242,6 +247,7 @@ impl<G: Game> App<G> {
             self.ctx_call(|g, c| g.init(c));
             self.initialised = true;
         }
+        self.poll_pads(dt);
         let tick = self.clock.tick();
         for _ in 0..self.clock.advance(dt) {
             self.ctx_call(|g, c| g.tick(c, tick));
@@ -253,6 +259,16 @@ impl<G: Game> App<G> {
         self.frames += 1;
         if self.frames > 5 {
             self.times.push(dt as f32 * 1000.0);
+        }
+    }
+
+    fn poll_pads(&mut self, dt: f64) {
+        if !self.focused {
+            return self.pads.skip();
+        }
+        self.pads.poll(&mut self.input.pad, dt);
+        if self.input.pad.in_hand() {
+            self.input.on_pad = true;
         }
     }
 
@@ -409,6 +425,8 @@ impl<G: Game> ApplicationHandler for App<G> {
         self.making = Some(making.expect("a thread to make the renderer on"));
         window.request_redraw();
         self.window = Some(window);
+        // After the window: winit wants its thread's COM its own way on Windows.
+        self.pads = pad::Pads::open();
         self.start = Instant::now();
         self.last = Instant::now();
         el.set_control_flow(ControlFlow::Poll);
@@ -425,6 +443,8 @@ impl<G: Game> ApplicationHandler for App<G> {
                 }
             }
             WindowEvent::Focused(focused) => {
+                self.focused = focused;
+                self.pads.skip();
                 if !focused {
                     if let Some(w) = &self.window {
                         set_grab(w, false);
@@ -440,6 +460,7 @@ impl<G: Game> ApplicationHandler for App<G> {
                     // What was pressed meanwhile presses nothing of a menu not yet seen.
                     self.input.end_tick();
                     self.input.end_frame();
+                    self.pads.skip();
                     self.sweep_splash();
                     std::thread::sleep(MAKING_POLL);
                     if let Some(w) = &self.window {
@@ -484,6 +505,8 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> 
         making: None,
         splash: None,
         input: Input::default(),
+        pads: pad::Pads::none(),
+        focused: true,
         start: Instant::now(),
         last: Instant::now(),
         clock,

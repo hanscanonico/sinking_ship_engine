@@ -10,6 +10,7 @@ description = "Window, input, the fixed-step game loop and frame timing."
 wgpu.workspace = true
 winit.workspace = true
 shoal_render = { path = "../shoal_render" }
+gilrs = "0.11.2"
 
 [lints]
 workspace = true

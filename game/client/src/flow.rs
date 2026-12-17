@@ -287,7 +287,10 @@ pub struct Flow {
     data_root: PathBuf,
     rules: Arc<MatchRules>,
     lang: Language,
+    /// Of the device last touched.
     keys: KeyWords,
+    /// The pad in hand, if it is the device last touched.
+    pad: Option<shoal_app::PadFamily>,
     menu: MainMenu,
     settings: GameSettings,
     settings_path: PathBuf,
@@ -397,6 +400,7 @@ impl Flow {
             rules,
             lang,
             keys,
+            pad: None,
             menu,
             settings,
             settings_path,
@@ -432,6 +436,21 @@ impl Flow {
 
     pub fn keys(&self) -> &KeyWords {
         &self.keys
+    }
+
+    /// The hints say the keys of the device last touched.
+    pub fn in_hand(&mut self, pad: Option<shoal_app::PadFamily>) {
+        if pad != self.pad {
+            self.pad = pad;
+            self.say_keys();
+        }
+    }
+
+    fn say_keys(&mut self) {
+        self.keys = match self.pad {
+            Some(family) => crate::pad::words(&self.lang, family),
+            None => self.bindings.words(&self.lang),
+        };
     }
 
     pub fn menu(&self) -> &MainMenu {
@@ -1142,7 +1161,7 @@ impl Flow {
                 let clashes = self.bindings.clashes_in_replays(&action, input);
                 let bound = self.bindings.bind(&action, input);
                 if bound {
-                    self.keys = self.bindings.words(&self.lang);
+                    self.say_keys();
                 }
                 self.settings_input(under, SettingsInput::Heard { bound, clashes })
             }
@@ -1239,7 +1258,7 @@ impl Flow {
             Some(SettingsAction::Apply { window }) => vec![Effect::ApplySettings { window }],
             Some(SettingsAction::UseLanguage(code)) => {
                 self.lang = Language::load(&code, &self.data_root);
-                self.keys = self.bindings.words(&self.lang);
+                self.say_keys();
                 vec![Effect::ApplySettings { window: false }]
             }
             Some(SettingsAction::Close) => {
@@ -1253,7 +1272,7 @@ impl Flow {
             }
             Some(SettingsAction::ResetKeys) => {
                 self.bindings.reset();
-                self.keys = self.bindings.words(&self.lang);
+                self.say_keys();
                 Vec::new()
             }
             // The row waiting is the settings screen's; the overlay hands the key in (Bind).

@@ -27,7 +27,7 @@ fn each_page_shows_its_settings_and_the_language_under_them() {
     ));
     let controls = shown(&SettingsMenu::open(1), &en, &settings);
     assert!(matches!(&controls[0], Control::Slider { said, .. } if said == "0.12°"));
-    assert!(matches!(&controls[2], Control::Slider { said, .. } if said == "100°"));
+    assert!(matches!(&controls[3], Control::Slider { said, .. } if said == "100°"));
     let keys = shown(&SettingsMenu::open(2), &en, &settings);
     assert_eq!(keys.len(), shell::keys::ACTIONS.len() + 1);
     assert!(

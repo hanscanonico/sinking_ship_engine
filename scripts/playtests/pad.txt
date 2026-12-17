@@ -1,0 +1,12 @@
+# The game by a pad alone, from the menu (run with --menu): Play, walk, look, jump and shove, the
+# pause and its settings, resume. The seat's place and facing are in the log.
+until Play 60; pad down; wait 0.3; shot playtest-out/pad/1-menu.png; pad up; wait 0.3; pad a
+until shove 120; wait 1; shot playtest-out/pad/2-hints.png; wait 4; log
+stick left 0 -1; wait 1.5; log; stick left 0 0; wait 0.5
+stick right 1 0; wait 0.5; stick right 0 0; wait 0.3; log
+hold_pad a; wait 0.2; log; release_pad a; wait 1
+hold_pad rt; wait 0.4; release_pad rt; wait 0.5
+pad start; wait 1; shot playtest-out/pad/3-paused.png; labels
+pad down; wait 0.3; pad a; wait 0.5; shot playtest-out/pad/4-settings.png
+pad b; wait 0.5; pad b; wait 1; log; shot playtest-out/pad/5-resumed.png
+quit

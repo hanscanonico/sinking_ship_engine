@@ -26,6 +26,9 @@ fi
 # The audio backend (cpal) links ALSA.
 pkg-config --exists alsa 2>/dev/null ||
     echo "setup: ALSA's headers are missing: sudo apt-get install libasound2-dev (or your distribution's)" >&2
+# The pads (gilrs) link udev.
+pkg-config --exists libudev 2>/dev/null ||
+    echo "setup: udev's headers are missing: sudo apt-get install libudev-dev (or your distribution's)" >&2
 
 echo "== the Python tools' packages (tools/requirements.txt)"
 python3 -m pip install --user --quiet -r tools/requirements.txt ||
