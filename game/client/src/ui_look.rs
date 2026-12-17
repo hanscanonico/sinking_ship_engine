@@ -1,8 +1,8 @@
 //! The UI's typefaces and colours (the Unity game's stylesheets), for the HUD and the menus.
 
 use shoal_ui::{
-    fonts_dir, ButtonStyle, Color, FontError, FontId, Fonts, SliderStyle, TextStyle, ToggleStyle,
-    UiContext,
+    fonts_dir, ButtonStyle, Color, FontError, FontId, Fonts, Rect, SliderStyle, TextStyle,
+    ToggleStyle, Ui, UiContext, Vec2,
 };
 
 pub const REFERENCE_HEIGHT: f32 = 1080.0;
@@ -85,7 +85,7 @@ pub struct UiLook {
     pub serif_italic: FontId,
     pub sans: FontId,
     pub sans_bold: FontId,
-    /// None while it is not loaded, or where a file is missing: the HUD draws its plain shapes.
+    /// None while it is not loaded, or where a file is missing: plain shapes are drawn.
     pub art: Option<crate::ui_art::UiArt>,
 }
 
@@ -144,6 +144,35 @@ impl UiLook {
         TextStyle::new(self.serif, 19.0, PAPER.fade(0.65))
     }
 
+    /// A menu's plate: lacquer in a brass moulding.
+    pub fn plaque(&self, ui: &mut Ui, r: Rect) {
+        const SHADOW: f32 = 12.0;
+        match &self.art {
+            Some(art) => ui.slice(r.inset(-SHADOW), &art.plaque, Color::WHITE),
+            None => ui.panel(r, PLATE, GOLD, 2.0, 4.0),
+        }
+    }
+
+    /// The ornament under a plate's title, `r`'s middle its line.
+    pub fn rule(&self, ui: &mut Ui, r: Rect) {
+        if let Some(art) = &self.art {
+            let line = Rect::centered(r.center(), Vec2::new(r.w, 12.0));
+            ui.image(line, art.rule, [0.0, 0.0, 1.0, 1.0], Color::WHITE);
+        }
+    }
+
+    /// What is typed or chosen in, sunk into its plate.
+    pub fn field(&self, ui: &mut Ui, r: Rect, border: Color) {
+        match &self.art {
+            Some(art) => {
+                ui.rect(r.inset(1.0), FIELD, 4.0);
+                ui.slice(r, &art.well, Color::WHITE);
+                ui.slice(r, &art.enamel.rim, border);
+            }
+            None => ui.panel(r, FIELD, border, 1.0, 3.0),
+        }
+    }
+
     /// `.button`.
     pub fn button(&self, size: f32) -> ButtonStyle {
         ButtonStyle {
@@ -157,6 +186,7 @@ impl UiLook {
             border_focus: FOCUS,
             border_width: 1.0,
             radius: 3.0,
+            skin: self.art.map(|art| art.enamel),
         }
     }
 
@@ -201,6 +231,7 @@ impl UiLook {
             check: PAPER,
             radius: 3.0,
             gap: 8.0,
+            skin: self.art.map(|art| art.enamel),
             ..ToggleStyle::new(self.menu(19.0))
         }
     }

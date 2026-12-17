@@ -1,6 +1,6 @@
-//! The HUD's pictures (`assets/ui`, made by `tools/hud_art.py`; ADR 0174).
+//! The HUD's pictures and the menus' (`tools/hud_art.py`, `tools/menu_art.py`; ADR 0174, 0177).
 
-use shoal_ui::ImageId;
+use shoal_ui::{ImageId, Skin, Slice};
 use sim::bonus_kind::BonusKind;
 
 /// Each `icon_NAME.png`: white, tinted where it is drawn.
@@ -20,6 +20,17 @@ const ICONS: [&str; 15] = [
     "stamina",
     "warmth",
     "breath",
+];
+
+/// Each `card_NAME.png`, by her data's name.
+const CARDS: [&str; 7] = [
+    "barque",
+    "ferry",
+    "freighter",
+    "steamer",
+    "titanic",
+    "trawler",
+    "tug",
 ];
 
 #[derive(Clone, Copy, Debug)]
@@ -42,6 +53,15 @@ pub struct UiArt {
     pub smoke: ImageId,
     /// White, from the screen's edge (its left) to a tip.
     pub wedge: ImageId,
+    /// Its shadow 24 px of it, all round.
+    pub plaque: Slice,
+    /// A button, a tile or a box to tick.
+    pub enamel: Skin,
+    /// Black: the shade within a field's upper edge.
+    pub well: Slice,
+    /// 512 × 24.
+    pub rule: ImageId,
+    cards: [ImageId; CARDS.len()],
     icons: [ImageId; ICONS.len()],
 }
 
@@ -75,14 +95,27 @@ impl UiArt {
             "ribbon",
             "smoke",
             "wedge",
+            "plaque",
+            "enamel",
+            "rim",
+            "well",
+            "rule",
         ]
         .map(read);
+        let cards = CARDS.map(|name| read(&format!("card_{name}")));
         let icons = ICONS.map(|name| read(&format!("icon_{name}")));
         let whole = |pictures: Vec<Result<Picture, String>>| {
             pictures.into_iter().collect::<Result<Vec<_>, _>>()
         };
         let (shapes, icons) = (whole(shapes.into())?, whole(icons.into())?);
+        let cards = whole(cards.into())?;
         let mut add = |p: &Picture| add(p.size.0, p.size.1, &p.rgba);
+        let slice = |image, size: u32, border| Slice {
+            image,
+            size: [size; 2],
+            border,
+            scale: 0.5,
+        };
         Ok(UiArt {
             dial: add(&shapes[0]),
             glass: add(&shapes[1]),
@@ -94,19 +127,32 @@ impl UiArt {
             ribbon: add(&shapes[7]),
             smoke: add(&shapes[8]),
             wedge: add(&shapes[9]),
+            plaque: slice(add(&shapes[10]), 256, 88.0),
+            enamel: Skin {
+                body: slice(add(&shapes[11]), 96, 24.0),
+                rim: slice(add(&shapes[12]), 96, 24.0),
+            },
+            well: slice(add(&shapes[13]), 96, 24.0),
+            rule: add(&shapes[14]),
+            cards: std::array::from_fn(|k| add(&cards[k])),
             icons: std::array::from_fn(|k| add(&icons[k])),
         })
     }
 
     pub fn load_or_none(add: impl FnMut(u32, u32, &[u8]) -> ImageId) -> Option<UiArt> {
         UiArt::load(add)
-            .map_err(|e| log::warn!("the HUD drawn without its pictures: {e}"))
+            .map_err(|e| log::warn!("the UI drawn without its pictures: {e}"))
             .ok()
     }
 
     pub fn icon(&self, name: &str) -> Option<ImageId> {
         let at = ICONS.iter().position(|icon| *icon == name)?;
         Some(self.icons[at])
+    }
+
+    pub fn card(&self, ship: &str) -> Option<ImageId> {
+        let at = CARDS.iter().position(|card| *card == ship)?;
+        Some(self.cards[at])
     }
 
     /// A kind's own picture by its title, else its data's icon, which several kinds share.
@@ -130,16 +176,36 @@ mod tests {
             made += 1;
             ImageId(made - 1)
         })
-        .expect("assets/ui, from tools/hud_art.py");
+        .expect("assets/ui, from tools/hud_art.py and tools/menu_art.py");
         (art, made)
     }
 
     #[test]
     fn every_picture_is_there() {
         let (art, made) = loaded();
-        assert_eq!(made as usize, 10 + ICONS.len());
+        assert_eq!(made as usize, 15 + CARDS.len() + ICONS.len());
         assert_eq!(art.icon("breath"), Some(ImageId(made - 1)));
         assert_eq!(art.icon("rudder"), None);
+    }
+
+    #[test]
+    fn every_ship_of_the_fleet_has_a_card() {
+        let (art, _) = loaded();
+        let rules = sim::match_rules::MatchRules::load(
+            &bots::data_root(),
+            sim::match_rules::MatchRules::DEFAULT_PATH,
+        )
+        .expect("the match rules");
+        let menu = shell::main_menu::MainMenu::new(
+            std::path::Path::new(&bots::data_root()),
+            &std::sync::Arc::new(rules),
+            &sim::match_choices::MatchChoices::new(),
+            drawing::dusk::TimeOfDay::Afternoon,
+        );
+        assert!(!menu.ship_names().is_empty());
+        for ship in menu.ship_names() {
+            assert!(art.card(ship).is_some(), "{ship}");
+        }
     }
 
     #[test]

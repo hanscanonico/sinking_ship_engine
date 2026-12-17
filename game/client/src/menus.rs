@@ -13,7 +13,7 @@ use sim::match_transcript::MatchTranscript;
 use sim::replay_file::ReplayFile;
 
 use crate::ui_look::{
-    pack, UiLook, AMBER, BOOT, FIELD, FIELD_BORDER, FOCUS, GOLD, LIT, PAPER, PLATE, SAND, WORKING,
+    pack, UiLook, AMBER, BOOT, FIELD, FIELD_BORDER, FOCUS, GOLD, LIT, PAPER, SAND, WORKING,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,8 +68,8 @@ const MAIN_H: f32 = 46.0;
 const QUIET_H: f32 = 36.0;
 
 /// Returns the box inside its border and padding.
-fn plate(ui: &mut Ui, r: Rect) -> Rect {
-    ui.panel(r, PLATE, GOLD, BORDER, 4.0);
+fn plate(ui: &mut Ui, look: &UiLook, r: Rect) -> Rect {
+    look.plaque(ui, r);
     r.inset_xy(PAD_X + BORDER, PAD_Y + BORDER)
 }
 
@@ -96,7 +96,7 @@ fn selector(
     } else {
         FIELD_BORDER
     };
-    ui.panel(field, FIELD, border, 1.0, 3.0);
+    look.field(ui, field, border);
     let value = shown.get(index).map_or("", String::as_str);
     let lit = r.hovered || (r.focused && ui.show_focus());
     let words = look.menu(18.0).color(if lit { LIT } else { PAPER });
@@ -160,13 +160,16 @@ const TILE_GAP: f32 = 6.0;
 const TILE_TEXT: f32 = 17.0;
 const TILE_TEXT_MIN: f32 = 11.0;
 const TILE_PAD: f32 = 8.0;
-const FLEET_COLUMNS: usize = 3;
-/// The "Ship" over the fleet's tiles.
-const FLEET_NAME_H: f32 = 30.0;
+const FLEET_COLUMNS: usize = 4;
+const CARD_H: f32 = 68.0;
+/// Under her name, at her card's foot.
+const CARD_NAME_H: f32 = 24.0;
+/// The main menu's plate, and the room's match's.
+const MENU_W: f32 = 560.0;
 
-fn tiles_h(n: usize, columns: usize) -> f32 {
-    let rows = n.div_ceil(columns.max(1)).max(1) as f32;
-    rows * TILE_H + (rows - 1.0) * TILE_GAP
+fn fleet_h(ships: usize) -> f32 {
+    let rows = ships.div_ceil(FLEET_COLUMNS).max(1) as f32;
+    rows * CARD_H + (rows - 1.0) * TILE_GAP
 }
 
 fn tile_w(w: f32, columns: usize) -> f32 {
@@ -177,59 +180,66 @@ fn tile_w(w: f32, columns: usize) -> f32 {
 /// One line always: a name wider than its tile ("Trois-mâts barque") is set smaller.
 fn tile_words(ui: &mut Ui, look: &UiLook, name: &str, w: f32) -> TextStyle {
     let words = look.menu(TILE_TEXT).align(Align::Center);
-    let room = w - 2.0 * TILE_PAD;
-    let wide = ui.measure(name, &words, None).x;
+    one_line(ui, words, name, w - 2.0 * TILE_PAD)
+}
+
+/// `style` made small enough for `text` to stand on one line `room` wide.
+fn one_line(ui: &mut Ui, style: TextStyle, text: &str, room: f32) -> TextStyle {
+    let wide = ui.measure(text, &style, None).x;
     if wide > room {
-        words.size((TILE_TEXT * room / wide).floor().max(TILE_TEXT_MIN))
+        style.size((style.size * room / wide).floor().max(TILE_TEXT_MIN))
     } else {
-        words
+        style
     }
+}
+
+/// Where entry `at` of `n` stands, a last row that is not full set in the middle.
+fn tile_at(rect: Rect, at: usize, n: usize, columns: usize, h: f32) -> Rect {
+    let w = tile_w(rect.w, columns);
+    let (row, column) = (at / columns, at % columns);
+    let in_row = (n - row * columns).min(columns);
+    let spare = (columns - in_row) as f32 * (w + TILE_GAP) * 0.5;
+    Rect::new(
+        rect.x + spare + column as f32 * (w + TILE_GAP),
+        rect.y + row as f32 * (h + TILE_GAP),
+        w,
+        h,
+    )
+}
+
+struct Tile {
+    rect: Rect,
+    picked: bool,
+    hovered: bool,
+    focus: bool,
 }
 
 /// Only the picked tile takes the focus, so the keys pass the list in one step.
 fn tiles(
     ui: &mut Ui,
-    look: &UiLook,
     id: &str,
-    rect: Rect,
+    places: &[Rect],
     pick: &Pick,
-    columns: usize,
+    mut draw: impl FnMut(&mut Ui, usize, &str, &Tile),
 ) -> Option<usize> {
     let n = pick.shown.len();
     let picked = pick.index.max(0) as usize;
-    let columns = columns.max(1);
-    let w = tile_w(rect.w, columns);
     let mut out = None;
-    for (at, name) in pick.shown.iter().enumerate() {
-        let (row, column) = (at / columns, at % columns);
-        let r = Rect::new(
-            rect.x + column as f32 * (w + TILE_GAP),
-            rect.y + row as f32 * (TILE_H + TILE_GAP),
-            w,
-            TILE_H,
-        );
+    for (at, (name, &rect)) in pick.shown.iter().zip(places).enumerate() {
         let is_picked = at == picked;
         let tile = if is_picked {
             Id::new(id)
         } else {
             Id::new(id).with(at as u64 + 1)
         };
-        let resp = ui.interact(tile, r, is_picked);
-        let focus = resp.focused && ui.show_focus();
-        let (fill, border) = if is_picked {
-            (BOOT, if focus { FOCUS } else { GOLD })
-        } else if resp.hovered {
-            (Color::rgb(97, 63, 37), GOLD)
-        } else {
-            (FIELD, FIELD_BORDER)
+        let resp = ui.interact(tile, rect, is_picked);
+        let tile = Tile {
+            rect,
+            picked: is_picked,
+            hovered: resp.hovered,
+            focus: resp.focused && ui.show_focus(),
         };
-        ui.panel(r, fill, border, if focus { 2.0 } else { 1.0 }, 3.0);
-        let lit = resp.hovered || focus;
-        let words = tile_words(ui, look, name, w).color(if lit { LIT } else { PAPER });
-        // Laid out over the whole tile, so the margin's slack keeps a fitted name from wrapping.
-        ui.clip(r.inset_xy(4.0, 0.0), |ui| {
-            ui.text_in(r, name, &words, VAlign::Middle);
-        });
+        draw(ui, at, name, &tile);
         if is_picked && resp.focused && n > 1 {
             let nav = ui.input().nav;
             let step = i32::from(nav.right) - i32::from(nav.left);
@@ -241,6 +251,97 @@ fn tiles(
         }
     }
     out
+}
+
+fn draw_tile(ui: &mut Ui, look: &UiLook, name: &str, tile: &Tile) {
+    let (fill, border) = if tile.picked {
+        (BOOT, if tile.focus { FOCUS } else { GOLD })
+    } else if tile.hovered {
+        (Color::rgb(97, 63, 37), GOLD)
+    } else {
+        (FIELD, FIELD_BORDER)
+    };
+    let edge = (if tile.focus { 2.0 } else { 1.0 }, 3.0);
+    let skin = look.art.map(|art| art.enamel);
+    ui.skinned(tile.rect, fill, border, edge, skin.as_ref());
+    let lit = tile.hovered || tile.focus;
+    let words = tile_words(ui, look, name, tile.rect.w).color(if lit { LIT } else { PAPER });
+    // Laid out over the whole tile, so the margin's slack keeps a fitted name from wrapping.
+    ui.clip(tile.rect.inset_xy(4.0, 0.0), |ui| {
+        ui.text_in(tile.rect, name, &words, VAlign::Middle);
+    });
+}
+
+/// Her portrait, her name at its foot; a plain tile where she has none.
+fn draw_card(ui: &mut Ui, look: &UiLook, ship: &str, name: &str, tile: &Tile) {
+    let drawn = look
+        .art
+        .and_then(|art| Some((art.card(ship)?, art.enamel.rim)));
+    let Some((card, rim)) = drawn else {
+        return draw_tile(ui, look, name, tile);
+    };
+    let lit = tile.hovered || tile.focus;
+    let inside = tile.rect.inset(1.5);
+    // The card is 16 by 9: cut above and below to its tile.
+    let cut = ((1.0 - inside.h / inside.w * 16.0 / 9.0) * 0.5).max(0.0);
+    let tint = if tile.picked || lit {
+        Color::WHITE
+    } else {
+        Color::rgb(214, 214, 218)
+    };
+    ui.image_rounded(inside, card, [0.0, cut, 1.0, 1.0 - cut], tint, 4.0);
+    let foot = Rect::new(
+        inside.x,
+        inside.bottom() - CARD_NAME_H,
+        inside.w,
+        CARD_NAME_H,
+    );
+    let band = if tile.picked {
+        BOOT.with_alpha(0.92)
+    } else {
+        Color::rgba_f(10, 12, 16, 0.62)
+    };
+    ui.rect(foot, band, 3.0);
+    let words = tile_words(ui, look, name, tile.rect.w).color(if lit { LIT } else { PAPER });
+    // The rim stands over the foot's last pixels.
+    let clear = foot.translate(Vec2::new(0.0, -2.0));
+    ui.clip(clear.inset_xy(2.0, 0.0), |ui| {
+        ui.text_in(clear, name, &words, VAlign::Middle);
+    });
+    let border = match (tile.focus, tile.picked || tile.hovered) {
+        (true, _) => LIT,
+        (_, true) => FOCUS,
+        _ => FIELD_BORDER,
+    };
+    ui.slice(tile.rect, &rim, border);
+}
+
+fn fleet(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    id: &str,
+    rect: Rect,
+    menu: &MainMenu,
+) -> Option<usize> {
+    let pick = menu.ships(lang);
+    let n = pick.shown.len();
+    let places: Vec<Rect> = (0..n)
+        .map(|at| tile_at(rect, at, n, FLEET_COLUMNS, CARD_H))
+        .collect();
+    let ships = menu.ship_names();
+    tiles(ui, id, &places, &pick, |ui, at, name, tile| {
+        draw_card(ui, look, &ships[at], name, tile);
+    })
+}
+
+fn tile_row(ui: &mut Ui, look: &UiLook, id: &str, row: Rect, pick: &Pick) -> Option<usize> {
+    let n = pick.shown.len();
+    let row = Rect::new(row.x, row.center().y - TILE_H * 0.5, row.w, TILE_H);
+    let places: Vec<Rect> = (0..n).map(|at| tile_at(row, at, n, n, TILE_H)).collect();
+    tiles(ui, id, &places, pick, |ui, _, name, tile| {
+        draw_tile(ui, look, name, tile);
+    })
 }
 
 /// Returns the box for its control, right-aligned, `w` wide.
@@ -273,7 +374,20 @@ pub(crate) fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) -> Rect {
         6.0,
         Color::rgba_f(10, 12, 16, 0.75),
     );
-    let t = ui.text(Vec2::new(64.0, 56.0), shell::credits::NAME, &title);
+    let at = Vec2::new(64.0, 56.0);
+    if let Some(art) = &look.art {
+        // A cloud behind the words is near their own ivory.
+        let size = ui.measure(shell::credits::NAME, &title, None);
+        ui.nine_slice(
+            Rect::new(at.x, at.y, size.x, size.y + 50.0).inset_xy(-110.0, -70.0),
+            art.smoke,
+            [128, 128],
+            [48.0; 4],
+            2.6,
+            Color::rgba_f(10, 14, 22, 0.5),
+        );
+    }
+    let t = ui.text(at, shell::credits::NAME, &title);
     let mut y = t.bottom();
     for (h, colour, margin) in [(2.0, GOLD, 0.0), (8.0, BOOT, 3.0), (2.0, GOLD, 0.0)] {
         y += margin;
@@ -289,7 +403,17 @@ pub(crate) fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) -> Rect {
     let words = lang.t("Sink or shove.");
     let size = ui.measure(&words, &tag, None);
     let band = Rect::new(54.0, y + 10.0, size.x + 20.0, size.y + 4.0);
-    ui.rect(band, Color::rgba_f(10, 12, 16, 0.45), 3.0);
+    match &look.art {
+        Some(art) => ui.nine_slice(
+            band.inset_xy(-18.0, -10.0),
+            art.smoke,
+            [128, 128],
+            [48.0; 4],
+            0.35,
+            Color::rgba_f(10, 12, 16, 0.6),
+        ),
+        None => ui.rect(band, Color::rgba_f(10, 12, 16, 0.45), 3.0),
+    }
     ui.text(Vec2::new(64.0, band.y + 2.0), &words, &tag);
     let right = t.right().max(band.right());
     Rect::new(band.x, t.y, right - band.x, band.bottom() - t.y)
@@ -306,7 +430,7 @@ fn seed_field(ui: &mut Ui, look: &UiLook, rect: Rect, seed: &str, typed: &Typed)
     } else {
         FIELD_BORDER
     };
-    ui.panel(field, FIELD, border, 1.0, 3.0);
+    look.field(ui, field, border);
     let inside = field.inset_xy(10.0, 0.0);
     let words = look.menu(18.0);
     let lay = if seed.is_empty() {
@@ -348,12 +472,11 @@ pub fn draw_main_menu(
 ) -> Vec<MenuInput> {
     let screen = ui.screen();
     let mut out = Vec::new();
-    wordmark(ui, look, lang);
+    let tagline = wordmark(ui, look, lang);
 
-    let width = 460.0;
-    let inner_w = width - 2.0 * (PAD_X + BORDER);
-    let ships = menu.ships(lang);
-    let fleet_h = FLEET_NAME_H + tiles_h(ships.shown.len(), FLEET_COLUMNS) + 8.0;
+    let inner_w = MENU_W - 2.0 * (PAD_X + BORDER);
+    let cards_h = fleet_h(menu.ship_names().len());
+    let fleet_block = cards_h + 8.0;
     let title_h = 30.0 * 1.4;
     let fold_h = 18.0 * 1.4 + 8.0;
     let custom_h = if menu.custom_open {
@@ -371,7 +494,7 @@ pub fn draw_main_menu(
     };
     let inner_h = title_h
         + 12.0
-        + fleet_h
+        + fleet_block
         + 2.0 * CHOICE
         + 14.0
         + fold_h
@@ -379,31 +502,27 @@ pub fn draw_main_menu(
         + problem_h
         + 16.0
         + MAIN_H
-        + 6.0
-        + MAIN_H
         + 16.0
         + QUIET_H;
     let size = plate_size(Vec2::new(inner_w, inner_h));
-    let outer = Rect::new(64.0, screen.h - 64.0 - size.y, size.x, size.y);
-    let inner = plate(ui, outer);
+    // Clear of the tagline while there is room, however much is unfolded.
+    let top = (screen.h - 64.0 - size.y)
+        .max(tagline.bottom() + 16.0)
+        .min(screen.h - 20.0 - size.y);
+    let outer = Rect::new(64.0, top, size.x, size.y);
+    let inner = plate(ui, look, outer);
     let mut y = inner.y;
     ui.text(
         Vec2::new(inner.x, y),
         &lang.t("Play vs bots"),
         &look.plate_title(),
     );
+    look.rule(ui, Rect::new(inner.x, y + title_h, inner.w, 8.0));
     y += title_h + 12.0;
     let mut col = Column::new(inner.x, y, inner.w, 0.0);
 
-    ui.text_in(
-        col.next(FLEET_NAME_H),
-        &lang.t("Ship"),
-        &look.choice_name(),
-        VAlign::Middle,
-    );
-    let n = ships.shown.len();
-    let r = col.next(tiles_h(n, FLEET_COLUMNS));
-    if let Some(at) = tiles(ui, look, "menu.ship", r, &ships, FLEET_COLUMNS) {
+    let r = col.next(cards_h);
+    if let Some(at) = fleet(ui, look, lang, "menu.ship", r, menu) {
         out.push(MenuInput::Ship(at));
     }
     col.next(8.0);
@@ -412,10 +531,7 @@ pub fn draw_main_menu(
         out.push(MenuInput::Seats(at));
     }
     let r = choice(ui, look, col.next(CHOICE), &lang.t("Bots"), FIELD_W);
-    let tiers = menu.tiers(lang);
-    let n = tiers.shown.len();
-    let r = Rect::new(r.x, r.center().y - TILE_H * 0.5, r.w, TILE_H);
-    if let Some(at) = tiles(ui, look, "menu.tier", r, &tiers, n) {
+    if let Some(at) = tile_row(ui, look, "menu.tier", r, &menu.tiers(lang)) {
         out.push(MenuInput::Tier(at));
     }
     // .fold
@@ -506,7 +622,7 @@ pub fn draw_main_menu(
     }
 
     col.next(16.0);
-    let cells = col.next(MAIN_H).columns(2, 6.0);
+    let cells = col.next(MAIN_H).columns(3, 6.0);
     let main = if menu.baking {
         look.button_off(21.0)
     } else {
@@ -531,10 +647,8 @@ pub fn draw_main_menu(
     {
         out.push(MenuInput::Watch);
     }
-    col.next(6.0);
-    let online = col.next(MAIN_H);
     if ui
-        .button("menu.online", online, &lang.t("Play online"), &plain)
+        .button("menu.online", cells[2], &lang.t("Play online"), &plain)
         .clicked
         && !menu.baking
     {
@@ -582,7 +696,7 @@ pub fn draw_pause(
     let title_h = 30.0 * 1.4;
     let inner_h = title_h + 12.0 + 4.0 * (MAIN_H + 12.0) + 12.0 + controls_h;
     let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
-    let inner = plate(ui, outer);
+    let inner = plate(ui, look, outer);
     let mut y = inner.y;
     ui.text_in(
         Rect::new(inner.x, y, inner.w, title_h),
@@ -657,9 +771,9 @@ fn text_field(
     } else {
         FIELD_BORDER
     };
-    ui.panel(field, FIELD, border, 1.0, 3.0);
+    look.field(ui, field, border);
     let inside = field.inset_xy(10.0, 0.0);
-    let words = look.menu(18.0);
+    let words = one_line(ui, look.menu(18.0), text, inside.w - 4.0);
     let width = if text.is_empty() {
         let grey = words.color(PAPER.fade(0.4));
         ui.text_in(inside, placeholder, &grey, VAlign::Middle);
@@ -705,7 +819,7 @@ fn code_slots(
         } else {
             FIELD_BORDER
         };
-        ui.panel(cell.inset_xy(0.0, 2.0), FIELD, border, 1.0, 3.0);
+        look.field(ui, cell.inset_xy(0.0, 2.0), border);
         let letter = menu.slots.get(at).map(String::from).unwrap_or_default();
         let words = look.menu(22.0).align(Align::Center);
         ui.text_in(cell, &letter, &words, VAlign::Middle);
@@ -784,7 +898,7 @@ pub fn draw_online(
         + QUIET_H;
     let size = plate_size(Vec2::new(inner_w, inner_h));
     let outer = Rect::new(64.0, screen.h - 64.0 - size.y, size.x, size.y);
-    let inner = plate(ui, outer);
+    let inner = plate(ui, look, outer);
     ui.text(
         Vec2::new(inner.x, inner.y),
         &lang.t("Play online"),
@@ -914,7 +1028,7 @@ pub fn draw_room(
         + 12.0
         + MAIN_H;
     let size = plate_size(Vec2::new(inner_w, inner_h));
-    let beside = room_match_size(lang, model, menu);
+    let beside = room_match_size(model, menu);
     let left = screen.center().x - (size.x + ROOM_GAP + beside.x) * 0.5;
     let outer = Rect::new(left, screen.center().y - size.y * 0.5, size.x, size.y);
     let chose = draw_room_match(
@@ -930,7 +1044,7 @@ pub fn draw_room(
             beside.y,
         ),
     );
-    let inner = plate(ui, outer);
+    let inner = plate(ui, look, outer);
     let mut col = Column::new(inner.x, inner.y, inner.w, 0.0);
     ui.text_in(
         col.next(title_h),
@@ -1036,23 +1150,15 @@ pub fn draw_room(
     chosen.or(chose.map(RoomInput::Choose))
 }
 
-const ROOM_MATCH_W: f32 = 440.0;
 const ROOM_GAP: f32 = 24.0;
 /// A read-only choice's line.
 const ROOM_LINE: f32 = 32.0;
 
-fn room_match_size(lang: &Language, model: &RoomModel, menu: Option<&MainMenu>) -> Vec2 {
-    let inner_w = ROOM_MATCH_W - 2.0 * (PAD_X + BORDER);
+fn room_match_size(model: &RoomModel, menu: Option<&MainMenu>) -> Vec2 {
+    let inner_w = MENU_W - 2.0 * (PAD_X + BORDER);
     let body = match menu {
         Some(menu) => {
-            let ships = menu.ships(lang).shown.len();
-            FLEET_NAME_H
-                + tiles_h(ships, FLEET_COLUMNS)
-                + 8.0
-                + 2.0 * CHOICE
-                + 2.0 * 32.0
-                + 4.0
-                + CHOICE
+            fleet_h(menu.ship_names().len()) + 8.0 + 2.0 * CHOICE + 2.0 * 32.0 + 4.0 + CHOICE
         }
         None => model.choices.len() as f32 * ROOM_LINE,
     };
@@ -1068,7 +1174,7 @@ fn draw_room_match(
     menu: Option<&MainMenu>,
     outer: Rect,
 ) -> Option<MenuInput> {
-    let inner = plate(ui, outer);
+    let inner = plate(ui, look, outer);
     let mut col = Column::new(inner.x, inner.y, inner.w, 0.0);
     ui.text_in(
         col.next(30.0 * 1.4),
@@ -1090,15 +1196,8 @@ fn draw_room_match(
         return None;
     };
     let mut out = None;
-    ui.text_in(
-        col.next(FLEET_NAME_H),
-        &lang.t("Ship"),
-        &look.choice_name(),
-        VAlign::Middle,
-    );
-    let ships = menu.ships(lang);
-    let r = col.next(tiles_h(ships.shown.len(), FLEET_COLUMNS));
-    if let Some(at) = tiles(ui, look, "room.ship", r, &ships, FLEET_COLUMNS) {
+    let r = col.next(fleet_h(menu.ship_names().len()));
+    if let Some(at) = fleet(ui, look, lang, "room.ship", r, menu) {
         out = Some(MenuInput::Ship(at));
     }
     col.next(8.0);
@@ -1107,9 +1206,7 @@ fn draw_room_match(
         out = Some(MenuInput::Seats(at));
     }
     let r = choice(ui, look, col.next(CHOICE), &lang.t("Bots"), FIELD_W);
-    let tiers = menu.tiers(lang);
-    let r = Rect::new(r.x, r.center().y - TILE_H * 0.5, r.w, TILE_H);
-    if let Some(at) = tiles(ui, look, "room.tier", r, &tiers, tiers.shown.len()) {
+    if let Some(at) = tile_row(ui, look, "room.tier", r, &menu.tiers(lang)) {
         out = Some(MenuInput::Tier(at));
     }
     let rules = col.next(2.0 * 32.0 + 4.0);
@@ -1355,7 +1452,7 @@ pub fn draw_settings(
     };
     let inner_h = title_h + 12.0 + tab_h + 14.0 + page_h + foot_h + 16.0 + MAIN_H;
     let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
-    let inner = plate(ui, outer);
+    let inner = plate(ui, look, outer);
     let mut out = None;
     let mut y = inner.y;
     ui.text(
@@ -1475,7 +1572,7 @@ pub fn draw_credits(
     let screen = ui.screen();
     let size = Vec2::new(820.0, 560.0);
     let outer = Rect::new(64.0, screen.h - 48.0 - size.y, size.x, size.y);
-    let inner = plate(ui, outer);
+    let inner = plate(ui, look, outer);
     let title_h = 30.0 * 1.4;
     ui.text(
         Vec2::new(inner.x, inner.y),
@@ -1578,7 +1675,7 @@ pub fn draw_replays(
     let screen = ui.screen();
     let size = Vec2::new(820.0, 560.0);
     let outer = Rect::new(64.0, screen.h - 48.0 - size.y, size.x, size.y);
-    let inner = plate(ui, outer);
+    let inner = plate(ui, look, outer);
     let title_h = 30.0 * 1.4;
     ui.text(
         Vec2::new(inner.x, inner.y),
@@ -1788,15 +1885,15 @@ pub fn draw_replay_plate(
     plate: &ReplayPlate,
 ) -> Option<ReplayPress> {
     let screen = ui.screen();
-    let size = Vec2::new(640.0, 122.0);
+    let size = Vec2::new(660.0, 130.0);
     let outer = Rect::new(
         (screen.w - size.x) * 0.5,
         screen.h - 20.0 - size.y,
         size.x,
         size.y,
     );
-    ui.panel(outer, PLATE.fade(0.9), GOLD, BORDER, 4.0);
-    let inner = outer.inset_xy(18.0, 12.0);
+    look.plaque(ui, outer);
+    let inner = outer.inset_xy(28.0, 16.0);
     let mut pressed = None;
     let button_w = 110.0;
     let play = Rect::new(inner.x, inner.y, button_w, QUIET_H);
@@ -1924,11 +2021,10 @@ mod tests {
 
     fn play_and_quit() -> (Vec2, Vec2) {
         let inner_x = 64.0 + BORDER + PAD_X;
-        let inner_w = 460.0 - 2.0 * (PAD_X + BORDER);
+        let inner_w = MENU_W - 2.0 * (PAD_X + BORDER);
         let bottom = SIZE[1] as f32 - 64.0 - BORDER - PAD_Y;
         let quiet_y = bottom - QUIET_H * 0.5;
-        // Play online's row stands between Play's and the quiet one's.
-        let play_y = bottom - QUIET_H - 16.0 - MAIN_H - 6.0 - MAIN_H * 0.5;
+        let play_y = bottom - QUIET_H - 16.0 - MAIN_H * 0.5;
         let quiet_w = (inner_w - 3.0 * 6.0) / 4.0;
         (
             Vec2::new(inner_x + 20.0, play_y),
@@ -1941,7 +2037,7 @@ mod tests {
         let (mut ctx, look) = UiLook::context().expect("fonts");
         let menu = main_menu();
         let mut ui = ctx.begin(SIZE, 1.0, Input::default());
-        let fleet_w = tile_w(460.0 - 2.0 * (PAD_X + BORDER), FLEET_COLUMNS);
+        let fleet_w = tile_w(MENU_W - 2.0 * (PAD_X + BORDER), FLEET_COLUMNS);
         for code in shell::language::codes() {
             let lang = Language::load(code, &PathBuf::from(bots::data_root()));
             let tiers = menu.tiers(&lang);
@@ -1982,7 +2078,7 @@ mod tests {
         let (play, quit) = play_and_quit();
         assert_eq!(click(&mut ctx, &look, &menu, play), [MenuInput::Play]);
         assert_eq!(click(&mut ctx, &look, &menu, quit), [MenuInput::Quit]);
-        let online = Vec2::new(play.x, play.y + MAIN_H + 6.0);
+        let online = Vec2::new(64.0 + MENU_W - BORDER - PAD_X - 20.0, play.y);
         assert_eq!(click(&mut ctx, &look, &menu, online), [MenuInput::Online]);
         assert!(matches!(
             menu.input(&rules(), MenuInput::Quit),
