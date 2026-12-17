@@ -470,57 +470,27 @@ fn the_same_cues_draw_the_same_sprites() {
     }
 }
 
-fn wake_at(x: f32, distance: f32) -> drawing::people_fx::Wake {
-    drawing::people_fx::Wake {
-        at: Vec3::new(x, 0.0, 0.0),
-        along: Vec3::X,
-        size: glam::Vec2::new(0.9, 2.2),
-        strength: 0.5,
-        seconds: 3.0,
-        distance,
-    }
-}
-
-/// At most WAKES_LYING of SPLASHES_LYING; a splash with every place taken takes a wake's.
 #[test]
-fn wakes_lie_within_the_splashes_cap_nearest_first() {
+fn a_splash_strikes_the_sea_and_its_foam_lies_within_its_cap() {
     let mut fx = GashFx::new(5, None);
     for i in 0..20 {
-        fx.wake(&wake_at(i as f32, 30.0 - i as f32));
-        assert!(fx.wakes_lying() <= fx::WAKES_LYING);
+        fx.splash(Vec3::new(i as f32, 0.0, 0.0), 0.5, 1.0);
         assert!(fx.splashes_lying() <= fx::SPLASHES_LYING);
     }
-    assert_eq!(fx.wakes_lying(), fx::WAKES_LYING);
+    let mut stirs = Vec::new();
+    fx.stirs(&mut stirs);
+    assert!(!stirs.is_empty() && stirs.iter().all(|s| s.plunge > 0.0 && s.foam > 0.0));
+
     let mut patches = Vec::new();
-    fx.foam(&mut patches);
-    let mut kept: Vec<f32> = patches.iter().map(|p| p.middle.x).collect();
-    kept.sort_by(f32::total_cmp);
-    assert_eq!(kept, vec![15.0, 16.0, 17.0, 18.0, 19.0], "the nearest kept");
-
-    fx.wake(&wake_at(99.0, 50.0));
-    patches.clear();
-    fx.foam(&mut patches);
-    assert!(patches.iter().all(|p| p.middle.x != 99.0));
-
-    for i in 0..fx::SPLASHES_LYING {
-        fx.splash(Vec3::new(-10.0 * i as f32, 0.0, 0.0), 0.5, 1.0);
-        assert!(fx.splashes_lying() <= fx::SPLASHES_LYING);
-    }
-    assert_eq!(fx.splashes_lying(), fx::SPLASHES_LYING);
-    assert_eq!(fx.wakes_lying(), 0, "every splash came down");
-
-    fx.wake(&wake_at(0.0, 1.0));
-    assert_eq!(fx.wakes_lying(), 0);
-
-    let mut fx = GashFx::new(5, None);
-    fx.wake(&wake_at(0.0, 5.0));
-    patches.clear();
     fx.foam(&mut patches);
     let fresh = patches[0].surface;
     fx.advance(2.0);
     patches.clear();
     fx.foam(&mut patches);
     assert!(patches[0].surface < fresh);
-    fx.advance(1.1);
+    stirs.clear();
+    fx.stirs(&mut stirs);
+    assert!(stirs.is_empty(), "the blow is over long before its foam");
+    fx.advance(5.0);
     assert_eq!(fx.lying(), 0);
 }

@@ -601,23 +601,21 @@ impl Renderer {
         commands
     }
 
-    fn record_lit(
+    fn begin_lit<'e>(
         &self,
-        enc: &mut wgpu::CommandEncoder,
-        prep: &Prepared,
+        enc: &'e mut wgpu::CommandEncoder,
         t: &PassTargets,
-        steps: Range<usize>,
-        stats: &mut FrameStats,
-    ) -> u32 {
-        let batches = &prep.main;
-        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("main"),
+        label: &'static str,
+        clear: bool,
+    ) -> wgpu::RenderPass<'e> {
+        enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some(label),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: t.color,
                 resolve_target: None,
                 depth_slice: None,
                 ops: wgpu::Operations {
-                    load: if steps.start == 0 {
+                    load: if clear {
                         wgpu::LoadOp::Clear(wgpu::Color::BLACK)
                     } else {
                         wgpu::LoadOp::Load
@@ -633,9 +631,21 @@ impl Renderer {
                 }),
                 stencil_ops: None,
             }),
-            timestamp_writes: self.timer.render("main"),
+            timestamp_writes: self.timer.render(label),
             ..Default::default()
-        });
+        })
+    }
+
+    fn record_lit(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        prep: &Prepared,
+        t: &PassTargets,
+        steps: Range<usize>,
+        stats: &mut FrameStats,
+    ) -> u32 {
+        let batches = &prep.main;
+        let mut pass = self.begin_lit(enc, t, "main", steps.start == 0);
         let mut laps = self.timer.laps(&mut pass);
         pass.set_pipeline(&self.pipelines.pbr);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
@@ -667,6 +677,13 @@ impl Renderer {
                 commands += 1;
             }
             laps.lap(&mut pass, "main: people");
+        }
+        // The sea is seen through and mirrors what is drawn: a pass of its own, after a copy.
+        if self.ocean.is_some() && t.screen {
+            drop(pass);
+            self.targets.copy_color(enc);
+            pass = self.begin_lit(enc, t, "sea", false);
+            laps = self.timer.laps(&mut pass);
         }
         if self.ocean.is_some() {
             self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);

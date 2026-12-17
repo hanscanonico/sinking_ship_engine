@@ -9,6 +9,7 @@ use crate::ocean_sim::{OceanSim, Strengths};
 use crate::ocean_spectrum::{
     self as spec, SeaState, Spectrum, CASCADES, PATCHES, SIZE, SLOPE_BINS,
 };
+use crate::wakes::{SeaRead, SeaStir, Wakes};
 
 pub const MAX_WAVES: usize = spec::SHARED_WAVES;
 
@@ -284,8 +285,19 @@ pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>
 /// Metres: the sky shows under its rim for under a pixel from any height the eye goes to.
 const GRID_RADIUS: f32 = 100_000.0;
 
+/// The frame as drawn before the sea, which it is seen through and mirrors.
+pub(crate) struct SceneViews<'a> {
+    pub mask: &'a wgpu::TextureView,
+    pub depth: &'a wgpu::TextureView,
+    pub color: &'a wgpu::TextureView,
+    /// Clamping.
+    pub sampler: &'a wgpu::Sampler,
+}
+
 pub(crate) struct OceanGpu {
     sim: OceanSim,
+    wakes: Wakes,
+    pub foam: wgpu::TextureView,
     pipeline: wgpu::RenderPipeline,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
@@ -297,24 +309,30 @@ pub(crate) struct OceanGpu {
 }
 
 impl OceanGpu {
-    /// `scene_depth` is the prepass depth's copy, for the foam where the sea meets her.
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         frame_layout: &wgpu::BindGroupLayout,
-        sea_mask: &wgpu::TextureView,
-        scene_depth: &wgpu::TextureView,
+        contact: &wgpu::Buffer,
+        scene: &SceneViews,
     ) -> Self {
         use wgpu::util::DeviceExt;
         let vf = wgpu::ShaderStages::VERTEX_FRAGMENT;
-        let cascades = |binding| wgpu::BindGroupLayoutEntry {
-            binding,
+        let seen = |entry: wgpu::BindGroupLayoutEntry| wgpu::BindGroupLayoutEntry {
             visibility: vf,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::D2Array,
-                multisampled: false,
-            },
-            count: None,
+            ..entry
+        };
+        let cascades = |binding| {
+            seen(crate::texture_entry(
+                binding,
+                wgpu::TextureViewDimension::D2Array,
+            ))
+        };
+        let filtering = |binding| {
+            seen(crate::sampler_entry(
+                binding,
+                wgpu::SamplerBindingType::Filtering,
+            ))
         };
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ocean"),
@@ -333,12 +351,12 @@ impl OceanGpu {
                 },
                 cascades(3),
                 cascades(4),
-                wgpu::BindGroupLayoutEntry {
-                    binding: 5,
-                    visibility: vf,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
+                filtering(5),
+                crate::texture_entry(6, wgpu::TextureViewDimension::D2),
+                filtering(7),
+                seen(crate::texture_entry(8, wgpu::TextureViewDimension::D2)),
+                crate::uniform_entry(9, vf),
+                crate::texture_entry(10, wgpu::TextureViewDimension::D2),
             ],
         });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -358,15 +376,23 @@ impl OceanGpu {
             ..Default::default()
         });
         let sim = OceanSim::new(device);
-        let bind_group = Self::group(
+        let wakes = Wakes::new(
             device,
-            &layout,
-            &uniform,
-            sea_mask,
-            scene_depth,
-            &sim,
-            &sampler,
+            &SeaRead {
+                contact,
+                cascades: &sim.disp_view,
+                sampler: &sampler,
+            },
         );
+        let foam = crate::sea_foam::texture(device, queue);
+        let parts = Parts {
+            uniform: &uniform,
+            sim: &sim,
+            sampler: &sampler,
+            wakes: &wakes,
+            foam: &foam,
+        };
+        let bind_group = group(device, &layout, &parts, scene);
         let module = crate::shader(device, "ocean", "ocean");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ocean"),
@@ -420,6 +446,8 @@ impl OceanGpu {
         });
         Self {
             sim,
+            wakes,
+            foam,
             pipeline,
             vertices,
             indices,
@@ -447,6 +475,19 @@ impl OceanGpu {
             .prepare(queue, settings.spectrum(), settings.strengths());
     }
 
+    /// What the wakes are stepped by; the bodies in the sea are [`OceanGpu::stir`]'s.
+    pub fn see(&mut self, settings: &OceanSettings, eye: Vec3, hull: bool) {
+        self.wakes.eye = eye;
+        self.wakes.wind = settings.wind_dir;
+        self.wakes.level = settings.sea_level;
+        self.wakes.hull = hull;
+    }
+
+    pub fn stir(&mut self, stirs: &[SeaStir]) {
+        self.wakes.stirs.clear();
+        self.wakes.stirs.extend_from_slice(stirs);
+    }
+
     /// Once a frame, before the sea is drawn.
     pub fn simulate(
         &self,
@@ -456,64 +497,18 @@ impl OceanGpu {
         timer: &crate::timing::GpuTimer,
     ) {
         self.sim.simulate(queue, enc, time, timer);
+        self.wakes.simulate(queue, enc, time, timer);
     }
 
-    fn group(
-        device: &wgpu::Device,
-        layout: &wgpu::BindGroupLayout,
-        uniform: &wgpu::Buffer,
-        sea_mask: &wgpu::TextureView,
-        scene_depth: &wgpu::TextureView,
-        sim: &OceanSim,
-        sampler: &wgpu::Sampler,
-    ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("ocean"),
-            layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: uniform.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(sea_mask),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(scene_depth),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(&sim.disp_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::TextureView(&sim.deriv_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 5,
-                    resource: wgpu::BindingResource::Sampler(sampler),
-                },
-            ],
-        })
-    }
-
-    pub fn set_targets(
-        &mut self,
-        device: &wgpu::Device,
-        sea_mask: &wgpu::TextureView,
-        scene_depth: &wgpu::TextureView,
-    ) {
-        self.bind_group = Self::group(
-            device,
-            &self.layout,
-            &self.uniform,
-            sea_mask,
-            scene_depth,
-            &self.sim,
-            &self.sampler,
-        );
+    pub fn set_targets(&mut self, device: &wgpu::Device, scene: &SceneViews) {
+        let parts = Parts {
+            uniform: &self.uniform,
+            sim: &self.sim,
+            sampler: &self.sampler,
+            wakes: &self.wakes,
+            foam: &self.foam,
+        };
+        self.bind_group = group(device, &self.layout, &parts, scene);
     }
 
     /// Every mip; the frame's binding 35 (ADR 0048).
@@ -534,6 +529,49 @@ impl OceanGpu {
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.index_count, 0, 0..1);
     }
+}
+
+/// The sea's own share of its bind group.
+struct Parts<'a> {
+    uniform: &'a wgpu::Buffer,
+    sim: &'a OceanSim,
+    sampler: &'a wgpu::Sampler,
+    wakes: &'a Wakes,
+    foam: &'a wgpu::TextureView,
+}
+
+fn group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    parts: &Parts,
+    scene: &SceneViews,
+) -> wgpu::BindGroup {
+    let view = |binding, view| wgpu::BindGroupEntry {
+        binding,
+        resource: wgpu::BindingResource::TextureView(view),
+    };
+    let sampler = |binding, sampler| wgpu::BindGroupEntry {
+        binding,
+        resource: wgpu::BindingResource::Sampler(sampler),
+    };
+    let whole = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("ocean"),
+        layout,
+        entries: &[
+            whole(0, parts.uniform.as_entire_binding()),
+            view(1, scene.mask),
+            view(2, scene.depth),
+            view(3, &parts.sim.disp_view),
+            view(4, &parts.sim.deriv_view),
+            sampler(5, parts.sampler),
+            view(6, scene.color),
+            sampler(7, scene.sampler),
+            view(8, parts.wakes.face()),
+            whole(9, parts.wakes.window().as_entire_binding()),
+            view(10, parts.foam),
+        ],
+    })
 }
 
 #[cfg(test)]

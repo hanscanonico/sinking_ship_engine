@@ -1,4 +1,4 @@
-//! Swimmers' wakes and spray, breath in the cold: the nearest few only, kept cheap (ADR 0030).
+//! What swimmers stir and throw up, breath in the cold: the nearest few, kept cheap (ADR 0030).
 
 use crate::axes;
 use crate::figure_move::FigureMove;
@@ -8,9 +8,10 @@ use crate::maths::{lerp, linear, Draws, GRAVITY};
 use crate::particles::{
     Amount, Curve, Drawn, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet,
 };
+use crate::sea_stir::{Blows, Stir};
 use crate::seat_figure::SWIM_LINE;
 use crate::sprites::{self, wind, Sprite, SpriteLook, SMOKE_FRAMES};
-use glam::{Quat, Vec2, Vec3, Vec4};
+use glam::{Quat, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::snapshot_field::{field, Snapshot};
@@ -32,41 +33,34 @@ pub const LONGEST_STEP: f32 = 0.25;
 /// The rules' `swim_speed`, m/s: a swimmer's share of it is how hard it swims.
 pub(crate) const SWIM_SPEED: f32 = 2.2;
 
-/// A wake patch every WAKE_SPACING m swum (m, strength 0…1, s), stronger the harder it swims.
-pub(crate) const WAKE_SPACING: f32 = 1.5;
-pub(crate) const WAKE_BREADTH: f32 = 0.9;
-pub(crate) const WAKE_LENGTH: f32 = 2.2;
-pub(crate) const WAKE_BEHIND: f32 = 0.6;
-pub(crate) const WAKE_LEAST: f32 = 0.25;
-pub(crate) const WAKE_MOST: f32 = 0.55;
-pub(crate) const WAKE_SECONDS_LEAST: f32 = 1.6;
-pub(crate) const WAKE_SECONDS_MOST: f32 = 2.8;
-
-/// Metres between two frames past which a seat was put elsewhere, not swum.
-pub(crate) const MOST_SWUM: f32 = 3.0;
-
-/// A treader's ring round its shoulders, every TREAD_EVERY seconds of the match's clock.
-pub(crate) const TREAD_RING: f32 = 1.5;
-pub(crate) const TREAD_EVERY: f32 = 1.6;
-pub(crate) const TREAD_FOAM: f32 = 0.3;
-pub(crate) const TREAD_SECONDS: f32 = 2.4;
+/// A body's push on the sea: its breadth (m), its foam a second at full speed, its bob (m/s).
+pub(crate) const BODY_RADIUS: f32 = 0.42;
+pub(crate) const SWIM_FOAM: f32 = 0.75;
+pub(crate) const TREAD_FOAM: f32 = 0.12;
+pub(crate) const TREAD_BOB: f32 = 0.22;
+pub(crate) const STRUGGLE_STIRS_FOAM: f32 = 1.4;
+/// The eye's own body stirs less: its waves would lap over the eye.
+pub(crate) const OWN_STIRS: f32 = 0.4;
+/// A hand come down in it.
+pub(crate) const STROKE_RADIUS: f32 = 0.2;
+pub(crate) const STROKE_PLUNGE: f32 = 1.1;
+pub(crate) const STROKE_FOAM: f32 = 4.0;
 
 /// Drops per hand coming down at full speed (fewer slower); rises in m, spread in degrees.
-pub(crate) const STROKE_GRAINS: f32 = 6.0;
-pub(crate) const TREAD_GRAINS: f32 = 1.0;
+pub(crate) const STROKE_GRAINS: f32 = 10.0;
+pub(crate) const TREAD_GRAINS: f32 = 2.0;
 pub(crate) const STROKE_RISE_LEAST: f32 = 0.15;
 pub(crate) const STROKE_RISE_MOST: f32 = 0.35;
 pub(crate) const STROKE_SPREAD: f32 = 35.0;
-pub(crate) const STROKE_DROP: f32 = 0.07;
+pub(crate) const STROKE_DROP: f32 = 0.035;
 
 /// Struggling: under STRUGGLE_WARMTH, KNOCKED_IN s after going in, SHOVED s after a shove.
 pub(crate) const STRUGGLE_WARMTH: f32 = 0.35;
 pub(crate) const KNOCKED_IN: f32 = 2.5;
 pub(crate) const SHOVED: f32 = 1.5;
-pub(crate) const STRUGGLE_GRAINS: f32 = 10.0;
+pub(crate) const STRUGGLE_GRAINS: f32 = 17.0;
 pub(crate) const STRUGGLE_RISE: f32 = 0.45;
 pub(crate) const STRUGGLE_SPREAD: f32 = 25.0;
-pub(crate) const STRUGGLE_FOAM: f32 = 0.25;
 
 /// Seconds a breath, calm to hardest; OWN_PACE each figure's own, SHIVER chilled through.
 pub(crate) const BREATH_CALM: f32 = 3.6;
@@ -302,17 +296,6 @@ pub struct Own {
     pub state: State,
 }
 
-/// A wake patch for `GashFx::wake`: `size` across (x) and along (y), `strength` 0…1.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Wake {
-    pub at: Vec3,
-    pub along: Vec3,
-    pub size: Vec2,
-    pub strength: f32,
-    pub seconds: f32,
-    pub distance: f32,
-}
-
 #[derive(Clone, Copy, Debug)]
 struct Kept {
     seen: bool,
@@ -324,9 +307,6 @@ struct Kept {
     hit_at: i32,
     figure_move: FigureMove,
     phase: Option<f32>,
-    last: Option<Vec2>,
-    travelled: f32,
-    ring: f32,
 }
 
 /// How far through the breath (0…1), the breath out's seconds left, puffs owed, hardness followed.
@@ -374,18 +354,13 @@ impl Kept {
             hit_at: i32::MIN,
             figure_move: FigureMove::Idle,
             phase: None,
-            last: None,
-            travelled: 0.0,
-            ring: 0.0,
         }
     }
 
-    /// Out of the water, or not drawn: its strokes and wake start afresh when it swims.
+    /// Out of the water, or not drawn: its strokes start afresh when it swims.
     fn ashore(&mut self) {
         self.afloat = false;
         self.phase = None;
-        self.last = None;
-        self.travelled = 0.0;
     }
 }
 
@@ -410,14 +385,14 @@ pub struct PeopleFx {
     own: Breath,
     own_inside: bool,
     random: Draws,
-    wakes: Vec<Wake>,
+    stirs: Vec<Stir>,
+    blows: Blows,
     picked: Vec<(f32, usize)>,
     chosen: Vec<u8>,
     swimmers: usize,
     breathers: usize,
     sprayed: usize,
     puffed: usize,
-    laid: usize,
 }
 
 /// Bits of `chosen`.
@@ -436,20 +411,21 @@ impl PeopleFx {
             own: Breath::default(),
             own_inside: false,
             random: Draws::new(seed ^ 0x5EA_B1EA),
-            wakes: Vec::new(),
+            stirs: Vec::new(),
+            blows: Blows::default(),
             picked: Vec::new(),
             chosen: Vec::new(),
             swimmers: 0,
             breathers: 0,
             sprayed: 0,
             puffed: 0,
-            laid: 0,
         }
     }
 
-    /// Laid this step, nearest swimmers first.
-    pub fn wakes(&self) -> &[Wake] {
-        &self.wakes
+    /// What the swimmers stir the sea with now, the eye's own body among them.
+    pub fn stirs(&self, out: &mut Vec<Stir>) {
+        out.extend_from_slice(&self.stirs);
+        out.extend(self.blows.stirs());
     }
 
     /// Grains up: spray, breath (outside and inside together), the eye's own.
@@ -465,9 +441,9 @@ impl PeopleFx {
         (self.swimmers, self.breathers)
     }
 
-    /// Drops, puffs and wake patches asked for in all.
-    pub fn made(&self) -> (usize, usize, usize) {
-        (self.sprayed, self.puffed, self.laid)
+    /// Drops and puffs asked for in all.
+    pub fn made(&self) -> (usize, usize) {
+        (self.sprayed, self.puffed)
     }
 
     /// Nothing going: a replay sought.
@@ -478,17 +454,19 @@ impl PeopleFx {
         for kept in &mut self.kept {
             kept.ashore();
         }
-        self.wakes.clear();
+        self.stirs.clear();
+        self.blows.clear();
     }
 
-    /// `seconds` drives clips and breath, `match_seconds` a treader's rings.
+    /// `seconds` drives clips and breath, `match_seconds` what is felt by the sea.
     pub fn step(&mut self, bodies: &[Body], own: Option<&Own>, seconds: f32, match_seconds: f32) {
         let seconds = seconds.clamp(0.0, LONGEST_STEP);
         let match_seconds = match_seconds.clamp(0.0, LONGEST_STEP);
         for system in &mut self.systems {
             system.advance(seconds);
         }
-        self.wakes.clear();
+        self.stirs.clear();
+        self.blows.advance(match_seconds);
 
         for kept in &mut self.kept {
             kept.seen = false;
@@ -513,12 +491,13 @@ impl PeopleFx {
 
         for (index, body) in bodies.iter().enumerate() {
             let chosen = self.chosen[index];
-            self.water(body, chosen & WATER != 0, seconds, match_seconds);
+            self.water(body, chosen & WATER != 0, seconds);
             self.breathe(body, chosen & BREATHES != 0, seconds);
         }
 
         if let Some(own) = own {
             self.breathe_own(own, seconds);
+            self.stir_own(own);
         }
     }
 
@@ -548,13 +527,12 @@ impl PeopleFx {
     }
 
     /// Kept up for every body; thrown only if chosen.
-    fn water(&mut self, body: &Body, chosen: bool, seconds: f32, match_seconds: f32) {
+    fn water(&mut self, body: &Body, chosen: bool, seconds: f32) {
         let afloat = body.afloat();
         let kept = &mut self.kept[body.seat];
         if afloat && !kept.afloat {
             kept.afloat_for = 0.0;
             kept.shoved = f32::MAX;
-            kept.ring = 0.0;
         } else {
             kept.afloat_for += seconds;
         }
@@ -582,30 +560,6 @@ impl PeopleFx {
         kept.phase = Some(body.phase);
         kept.figure_move = body.figure_move;
 
-        let xz = Vec2::new(body.collar.x, body.collar.z);
-        let swum = kept.last.map_or(Vec2::ZERO, |last| xz - last);
-        kept.last = Some(xz);
-        let swimming = body.figure_move == FigureMove::Swim;
-        let mut wake = false;
-        if swimming {
-            kept.travelled += swum.length().min(MOST_SWUM);
-            if kept.travelled >= WAKE_SPACING {
-                kept.travelled = (kept.travelled - WAKE_SPACING).min(WAKE_SPACING);
-                wake = true;
-            }
-        } else {
-            kept.travelled = 0.0;
-        }
-
-        let mut ring = false;
-        if body.figure_move == FigureMove::Tread {
-            kept.ring -= match_seconds;
-            if kept.ring <= 0.0 {
-                kept.ring = (kept.ring + TREAD_EVERY).max(0.0);
-                ring = true;
-            }
-        }
-
         if !chosen {
             return;
         }
@@ -615,38 +569,33 @@ impl PeopleFx {
             }
         }
         let share = (body.state.speed / SWIM_SPEED).clamp(0.0, 1.0);
-        if wake {
-            let way = Vec3::new(body.velocity.x, 0.0, body.velocity.z);
-            let way = if way.length_squared() > 1e-4 {
-                way.normalize()
+        let treading = body.figure_move == FigureMove::Tread;
+        let bob = (body.phase * 2.0 * std::f32::consts::TAU).sin();
+        self.stirs.push(Stir {
+            at: Vec3::new(body.collar.x, body.surface(), body.collar.z),
+            radius: BODY_RADIUS,
+            going: body.velocity,
+            plunge: if treading { TREAD_BOB * bob } else { 0.0 },
+            foam: if treading {
+                TREAD_FOAM
             } else {
-                Vec3::new(swum.x, 0.0, swum.y).normalize_or(axes::BOW)
-            };
-            self.wakes.push(Wake {
-                at: body.collar - (way * WAKE_BEHIND),
-                along: way,
-                size: Vec2::new(
-                    WAKE_BREADTH * lerp(0.85, 1.15, share) * (1.0 + (0.3 * struggle)),
-                    WAKE_LENGTH,
-                ),
-                strength: (lerp(WAKE_LEAST, WAKE_MOST, share) + (STRUGGLE_FOAM * struggle))
-                    .min(1.0),
-                seconds: lerp(WAKE_SECONDS_LEAST, WAKE_SECONDS_MOST, share),
-                distance: body.distance,
-            });
-            self.laid += 1;
+                SWIM_FOAM * share
+            } + (STRUGGLE_STIRS_FOAM * struggle),
+        });
+    }
+
+    fn stir_own(&mut self, own: &Own) {
+        if !own.state.swimming || own.inside {
+            return;
         }
-        if ring {
-            self.wakes.push(Wake {
-                at: body.collar,
-                along: axes::BOW,
-                size: Vec2::splat(TREAD_RING * (1.0 + (0.4 * struggle))),
-                strength: (TREAD_FOAM + (STRUGGLE_FOAM * struggle)).min(1.0),
-                seconds: TREAD_SECONDS,
-                distance: body.distance,
-            });
-            self.laid += 1;
-        }
+        let way = Vec3::new(own.looking.x, 0.0, own.looking.z).normalize_or_zero();
+        self.stirs.push(Stir {
+            at: own.eye,
+            radius: BODY_RADIUS,
+            going: way * (own.state.speed * OWN_STIRS),
+            plunge: 0.0,
+            foam: SWIM_FOAM * OWN_STIRS * (own.state.speed / SWIM_SPEED).clamp(0.0, 1.0),
+        });
     }
 
     fn stroke(&mut self, body: &Body, hand: usize, struggle: f32) {
@@ -668,6 +617,13 @@ impl PeopleFx {
         let up = (2.0 * GRAVITY * rise).sqrt();
         let life = (2.0 * up / GRAVITY).clamp(0.3, 1.2);
         let at = Vec3::new(body.hands[hand].x, body.surface(), body.hands[hand].z);
+        self.blows.strike(Stir {
+            at,
+            radius: STROKE_RADIUS,
+            going: body.velocity,
+            plunge: STROKE_PLUNGE * lerp(0.4, 1.0, share),
+            foam: STROKE_FOAM * lerp(0.3, 1.0, share.max(struggle)),
+        });
         let spread = STROKE_SPREAD + (STRUGGLE_SPREAD * struggle);
         for _ in 0..grains {
             let way = sprites::spread(Vec3::Y, spread, &mut self.random);
@@ -935,25 +891,57 @@ mod tests {
     }
 
     #[test]
-    fn a_wake_is_laid_by_the_ground_swum() {
-        let (slow, _) = play(30.0, 60.0, swim(1.0), None);
-        let (fast, _) = play(30.0, 60.0, swim(2.0), None);
-        let (_, _, slow_laid) = slow.made();
-        let (_, _, fast_laid) = fast.made();
-        assert!((19..=21).contains(&slow_laid), "30 m swum: {slow_laid}");
-        assert!((39..=41).contains(&fast_laid), "60 m swum: {fast_laid}");
+    fn a_swimmer_pushes_the_sea_as_it_goes_and_foams_it_the_harder() {
+        let stirred = |speed: f32| {
+            let mut fx = PeopleFx::new(1);
+            let step = 1.0 / 60.0;
+            let (mut most, mut blows) = (0.0f32, 0);
+            for frame in 1..=120 {
+                let t = frame as f32 * step;
+                fx.step(&swim(speed)(t), None, step, step);
+                let mut stirs = Vec::new();
+                fx.stirs(&mut stirs);
+                assert_eq!(stirs[0].going.x, speed, "{stirs:?}");
+                most = most.max(stirs[0].foam);
+                blows = blows.max(stirs.len() - 1);
+            }
+            (most, blows)
+        };
+        let (slow, fast) = (stirred(0.6), stirred(2.0));
+        assert!(fast.0 > slow.0, "{slow:?} {fast:?}");
+        assert!(slow.1 >= 1 && fast.1 >= 1, "its hands strike the sea");
+    }
 
-        // A swimmer held still (a pause) lays none.
-        let (held, _) = play(10.0, 60.0, |t| vec![swimmer(0, 0.0, 2.0, t.fract())], None);
-        assert_eq!(held.made().2, 0);
+    #[test]
+    fn the_eyes_own_body_stirs_only_the_open_sea() {
+        let mut own = Own {
+            eye: Vec3::new(1.0, 0.2, 2.0),
+            looking: Vec3::X,
+            inside: false,
+            state: State {
+                swimming: true,
+                speed: 2.0,
+                ..State::resting()
+            },
+        };
+        let stirs = |own: &Own| {
+            let mut fx = PeopleFx::new(1);
+            fx.step(&[], Some(own), 0.1, 0.1);
+            let mut out = Vec::new();
+            fx.stirs(&mut out);
+            out
+        };
+        assert_eq!(stirs(&own).len(), 1);
+        own.inside = true;
+        assert!(stirs(&own).is_empty());
     }
 
     #[test]
     fn a_harder_stroke_throws_more_spray() {
         let (slow, _) = play(20.0, 60.0, swim(0.8), None);
         let (fast, _) = play(20.0, 60.0, swim(2.2), None);
-        let (slow_drops, _, _) = slow.made();
-        let (fast_drops, _, _) = fast.made();
+        let (slow_drops, _) = slow.made();
+        let (fast_drops, _) = fast.made();
         // Two strokes a second for 20 s: forty strokes, each a hand's.
         assert!(fast_drops >= 40 * 5, "{fast_drops}");
         assert!(fast_drops > slow_drops * 2, "{slow_drops} → {fast_drops}");
@@ -991,32 +979,6 @@ mod tests {
             early * 4 > late,
             "{early} in the first 2 s, {late} in the next 8 s"
         );
-    }
-
-    #[test]
-    fn a_treader_stirs_a_ring_by_the_matchs_clock() {
-        let mut fx = PeopleFx::new(1);
-        let mut rings = 0;
-        for frame in 1..=600 {
-            let t = frame as f32 / 60.0;
-            fx.step(
-                &[swimmer(0, 0.0, 0.0, t.fract())],
-                None,
-                1.0 / 60.0,
-                1.0 / 60.0,
-            );
-            rings += fx.wakes().len();
-        }
-        // Ten seconds, a ring each TREAD_EVERY, the first at once.
-        assert_eq!(rings, (10.0 / TREAD_EVERY) as usize + 1);
-
-        // The match paused: no rings.
-        let before = fx.made().2;
-        for frame in 1..=300 {
-            let t = 10.0 + frame as f32 / 60.0;
-            fx.step(&[swimmer(0, 0.0, 0.0, t.fract())], None, 1.0 / 60.0, 0.0);
-        }
-        assert_eq!(fx.made().2, before);
     }
 
     #[test]
@@ -1083,7 +1045,7 @@ mod tests {
             vec![body, stander(1, BREATH_RANGE + 1.0, 1.0)]
         };
         let (fx, _) = play(10.0, 60.0, far, None);
-        assert_eq!(fx.made(), (0, 0, 0));
+        assert_eq!(fx.made(), (0, 0));
     }
 
     #[test]
@@ -1102,7 +1064,6 @@ mod tests {
             |x: usize, y: usize, by: f32| (x as f32 - y as f32).abs() <= by * x.max(y) as f32;
         assert!(near(a.0, b.0, 0.1), "spray {a:?} {b:?}");
         assert!(near(a.1, b.1, 0.05), "breath {a:?} {b:?}");
-        assert!(a.2.abs_diff(b.2) <= 2, "wakes {a:?} {b:?}");
     }
 
     /// The worst crowd: 128 in reach, half struggling in the sea. `--ignored --nocapture`.

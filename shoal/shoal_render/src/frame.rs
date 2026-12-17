@@ -238,6 +238,10 @@ impl Renderer {
         if let Some(o) = &self.ocean {
             self.ocean_gpu
                 .write(&self.ctx.queue, o, &self.foam_patches, &self.dry_boxes);
+            if !setup.capture {
+                self.ocean_gpu
+                    .see(o, setup.position, self.hull_afloat.is_some());
+            }
         }
         self.sea_contact_gpu.write(
             &self.ctx.queue,
@@ -448,7 +452,9 @@ impl Renderer {
                 view_proj,
                 self.clock,
             );
-            self.under_gpu.encode(&mut tail, &self.targets, &self.timer);
+            let sea = self.ocean.is_some();
+            self.under_gpu
+                .encode(&mut tail, &self.targets, sea, &self.timer);
         }
         self.encode_tail(
             &mut tail,

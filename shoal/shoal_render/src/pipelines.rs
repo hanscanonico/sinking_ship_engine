@@ -40,7 +40,7 @@ impl Layouts {
                 storage_entry(1, wgpu::ShaderStages::VERTEX),
             ],
         });
-        // The transparent pass's (ADR 0028): the copies of the scene's colour and depth.
+        // The transparent pass's (ADR 0028): the scene's colour and depth, the foam's picture.
         let clear_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("clear"),
             entries: &[
@@ -56,6 +56,7 @@ impl Layouts {
                     count: None,
                 },
                 sampler_entry(2, wgpu::SamplerBindingType::Filtering),
+                texture_entry(3, wgpu::TextureViewDimension::D2),
             ],
         });
         Layouts {

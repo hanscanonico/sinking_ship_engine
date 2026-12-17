@@ -1,0 +1,237 @@
+// The sea disturbed near the eye (ADR 0167): deep-water waves, foam and drift on a moving window.
+
+#import sea_contact
+
+const WAKE_SIZE: i32 = 640;
+const WAKE_TEXEL: f32 = 0.1;
+const WAKE_STIRS: u32 = 48u;
+// Tessendorf's iWave (2004): the vertical derivative as a sum over this many texels each way.
+const REACH: i32 = 6;
+const GROUP: i32 = 16;
+const TILE: i32 = 28;
+const TILE_ALL: u32 = 784u;
+const GRAVITY: f32 = 9.81;
+// Per second: how fast the open sea swallows a ripple, and the window's rim its waves.
+const CALMS: f32 = 0.22;
+const RIM_CALMS: f32 = 9.0;
+const RIM: f32 = 36.0;
+// A ripple a few texels long is smoothed out rather than rung.
+const SMOOTHS: f32 = 0.06;
+const HIGHEST: f32 = 0.55;
+
+// Share of the sea's own chop her side throws back, and how deep in her it is driven (m).
+const THROWN_BACK: f32 = 0.75;
+const WALL: f32 = 1.2;
+// Foam at her side: made where the water runs up and down her faster than this (m/s).
+const SLAPS: f32 = 0.22;
+const SLAP_FOAM: f32 = 1.6;
+const PUSH_FOAM: f32 = 2.2;
+const PUSH_FULL: f32 = 0.06;
+// Seconds white water lasts, and the lace it leaves.
+const FOAM_WHITE: f32 = 2.6;
+const FOAM_LACE: f32 = 11.0;
+// Share of a body's own way that heaps the water before it.
+const PUSHES: f32 = 1.1;
+// A wave steeper than this breaks.
+const BREAKS: f32 = 0.42;
+const FLOW_LASTS: f32 = 2.2;
+
+struct Stir {
+    // x, z (m), radius (m), how fast it drives the face down (m/s).
+    at: vec4<f32>,
+    // Its way over the sea (m/s), then the foam it makes (a second).
+    going: vec4<f32>,
+};
+struct Wakes {
+    // The window's low corner in texels, then how far it went since the last step.
+    window: vec4<i32>,
+    // x seconds a step, y the share of the last step shown, z how many stirs, w 0 from rest.
+    step: vec4<f32>,
+    // xy how the foam drifts (m/s).
+    drift: vec4<f32>,
+    stirs: array<Stir, WAKE_STIRS>,
+    // By the larger and the smaller offset: a (a + 1) / 2 + b.
+    kernel: array<vec4<f32>, 7>,
+};
+@group(0) @binding(0) var<uniform> wakes: Wakes;
+// Height, the height a step ago, the water's drift x and z.
+@group(0) @binding(1) var<storage, read> was: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read_write> next: array<vec4<f32>>;
+@group(0) @binding(3) var<storage, read> foam_was: array<f32>;
+@group(0) @binding(4) var<storage, read_write> foam_next: array<f32>;
+// Height, its slopes, foam.
+@group(0) @binding(5) var face_out: texture_storage_2d<rgba16float, write>;
+
+fn held(p: vec2<i32>) -> bool {
+    return all(p >= vec2<i32>(0)) && all(p < vec2<i32>(WAKE_SIZE)) && wakes.step.w > 0.5;
+}
+
+fn was_at(p: vec2<i32>) -> vec4<f32> {
+    if (!held(p)) { return vec4<f32>(0.0); }
+    return was[p.y * WAKE_SIZE + p.x];
+}
+
+fn foam_at(p: vec2<i32>) -> f32 {
+    if (!held(p)) { return 0.0; }
+    return foam_was[p.y * WAKE_SIZE + p.x];
+}
+
+// Where the water resting at `rest` stands now, and its height without the long swell's.
+fn riding(rest: vec2<f32>) -> vec3<f32> {
+    var out = vec3<f32>(rest, 0.0);
+    for (var c = 0u; c < 3u; c = c + 1u) {
+        let uv = rest * sea_contact.cascades[c].x + vec2<f32>(CONTACT_HALF_TEXEL);
+        let d = textureSampleLevel(contact_waves, contact_sampler, uv, i32(c), select(0.0, 1.0, c == 2u));
+        out += vec3<f32>(d.x, d.z, d.y * select(0.45, 1.0, c > 0u));
+    }
+    return out;
+}
+
+// How far out from her lines (under 0 within), and the way out of her, over the sea.
+fn off_hull(p: vec2<f32>) -> vec3<f32> {
+    let level = sea_contact.sea.x;
+    let q = hull_local(vec3<f32>(p.x, level, p.y));
+    let ends = sea_contact.ends;
+    let section = hull_section(q.x);
+    // Closed over her deck, or under her keel, she stands in no water's way.
+    if (q.y > section.y || q.y < section.z) { return vec3<f32>(1e3, 0.0, 0.0); }
+    let dx = max(ends.x - q.x, q.x - ends.y);
+    let dz = abs(q.z) - section.x;
+    let e = max(vec2<f32>(dx, dz), vec2<f32>(0.0));
+    let d = length(e) + min(max(dx, dz), 0.0);
+    let way = vec2<f32>(select(-1.0, 1.0, q.x * 2.0 > ends.x + ends.y), select(-1.0, 1.0, q.z >= 0.0));
+    var out = vec3<f32>(0.0, 0.0, way.y);
+    if (dx > dz) { out = vec3<f32>(way.x, 0.0, 0.0); }
+    let w = hull_to_world_dir(out).xz;
+    return vec3<f32>(d, w / max(length(w), 1e-4));
+}
+
+var<workgroup> tile: array<vec2<f32>, TILE_ALL>;
+
+@compute @workgroup_size(16, 16, 1)
+fn advance(
+    @builtin(global_invocation_id) id: vec3<u32>,
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(local_invocation_id) local: vec3<u32>,
+    @builtin(local_invocation_index) index: u32,
+) {
+    let shift = wakes.window.zw;
+    let corner = vec2<i32>(group.xy) * GROUP - REACH + shift;
+    for (var k = 0u; k < 4u; k = k + 1u) {
+        let t = index + k * 256u;
+        if (t < TILE_ALL) {
+            tile[t] = was_at(corner + vec2<i32>(i32(t) % TILE, i32(t) / TILE)).xy;
+        }
+    }
+    workgroupBarrier();
+
+    let p = vec2<i32>(id.xy);
+    let source = p + shift;
+    let dt = wakes.step.x;
+    let old = was_at(source);
+    let mid = vec2<i32>(local.xy) + REACH;
+    var rise = 0.0;
+    for (var y = -REACH; y <= REACH; y = y + 1) {
+        for (var x = -REACH; x <= REACH; x = x + 1) {
+            let a = max(abs(x), abs(y));
+            let b = min(abs(x), abs(y));
+            let at = a * (a + 1) / 2 + b;
+            rise += wakes.kernel[at / 4][at % 4] * tile[(mid.y + y) * TILE + mid.x + x].x;
+        }
+    }
+    let here = tile[mid.y * TILE + mid.x];
+    let east = tile[mid.y * TILE + mid.x + 1];
+    let west = tile[mid.y * TILE + mid.x - 1];
+    let south = tile[(mid.y + 1) * TILE + mid.x];
+    let north = tile[(mid.y - 1) * TILE + mid.x];
+    let round = 0.25 * (east + west + south + north);
+    let speed = here.x - here.y;
+    let smoothed = speed + SMOOTHS * ((round.x - round.y) - speed);
+
+    let edge = f32(min(min(p.x, p.y), min(WAKE_SIZE - 1 - p.x, WAKE_SIZE - 1 - p.y)));
+    let calms = CALMS + RIM_CALMS * (1.0 - smoothstep(0.0, RIM, edge));
+    var h = here.x + smoothed * exp(-calms * dt) - GRAVITY / WAKE_TEXEL * dt * dt * rise;
+    h *= exp(-0.5 * calms * dt);
+
+    let rest = (vec2<f32>(wakes.window.xy + p) + 0.5) * WAKE_TEXEL;
+    let stood = riding(rest);
+    var flow = old.zw * exp(-dt / FLOW_LASTS);
+    var made = 0.0;
+    for (var k = 0u; k < u32(wakes.step.z); k = k + 1u) {
+        let stir = wakes.stirs[k];
+        let d = (stood.xy - stir.at.xy) / stir.at.z;
+        let r2 = dot(d, d);
+        if (r2 > 6.0) { continue; }
+        let near = exp(-1.5 * r2);
+        // Heaped before it and drawn down behind; a plunge's crater thrown up round it.
+        h += dt * (dot(stir.going.xy, d) * PUSHES * near - stir.at.w * (1.0 - 1.5 * r2) * near);
+        let away = d * (stir.at.w * 0.8);
+        flow += (stir.going.xy * 0.7 + away - flow) * near * min(dt * 6.0, 1.0);
+        // Ragged, so a body's foam is never a disc.
+        let rag = 0.35 + 1.3 * contact_noise(stood.x * 2.7 + stood.y * 1.9 + f32(k) * 7.0) * contact_noise(stood.y * 3.3 - stood.x * 1.3);
+        made += stir.going.z * near * rag;
+    }
+
+    if (hull_given()) {
+        let hull = off_hull(stood.xy);
+        if (hull.x < 4.0) {
+            // Her side throws the sea's chop back: it stands twice as high against her.
+            let within = smoothstep(0.0, -0.3, hull.x) * smoothstep(-2.0 * WALL, -WALL, hull.x);
+            h = mix(h, stood.z * THROWN_BACK, within);
+            h *= mix(1.0, 0.8, smoothstep(-WALL, -3.0 * WALL, hull.x));
+            let v = hull_velocity(vec3<f32>(stood.x, sea_contact.sea.x, stood.y));
+            let push = max(-v.y, 0.0) + 0.5 * max(v.y, 0.0) + max(dot(v.xz, hull.yz), 0.0);
+            let churn = 1.0 - exp(-push / PUSH_FULL);
+            let close = exp(-max(hull.x, 0.0) * 1.4) * step(-0.6, hull.x);
+            let slap = max(abs(h - here.x) / dt - SLAPS, 0.0);
+            let ragged = contact_noise((stood.x + stood.y) * 1.1 + dot(stood.xy, vec2<f32>(0.3, -0.9)) * 2.1);
+            made += close * slap * SLAP_FOAM * (0.3 + 1.4 * ragged);
+            let wide = exp(-max(hull.x, 0.0) * mix(1.2, 0.45, churn)) * step(-0.6, hull.x);
+            made += wide * churn * PUSH_FOAM * (0.4 + 1.2 * ragged);
+            h += dt * push * close * (ragged - 0.5) * 3.0;
+            flow += (hull.yz * (0.15 + 1.6 * churn) - flow) * wide * min(dt * 2.0, 1.0);
+        }
+    }
+    h = clamp(h, -HIGHEST, HIGHEST);
+
+    let lean = vec2<f32>(east.x - west.x, south.x - north.x) / (2.0 * WAKE_TEXEL);
+    made += max(length(lean) - BREAKS, 0.0) * 3.0;
+
+    // Foam carried on the drift, its white dying into lace that lasts.
+    let back = vec2<f32>(source) - (flow + wakes.drift.xy) * dt / WAKE_TEXEL;
+    let low = floor(back);
+    let f = back - low;
+    let i = vec2<i32>(low);
+    let carried = mix(
+        mix(foam_at(i), foam_at(i + vec2<i32>(1, 0)), f.x),
+        mix(foam_at(i + vec2<i32>(0, 1)), foam_at(i + vec2<i32>(1, 1)), f.x),
+        f.y);
+    let lasts = mix(FOAM_LACE, FOAM_WHITE, smoothstep(0.15, 0.8, carried));
+    var foam = carried * exp(-dt / lasts);
+    foam += made * dt * (1.0 - foam);
+    foam *= smoothstep(0.0, 4.0, edge);
+
+    let at = p.y * WAKE_SIZE + p.x;
+    next[at] = vec4<f32>(h, here.x, flow);
+    foam_next[at] = clamp(foam, 0.0, 1.0);
+}
+
+fn shown(p: vec2<i32>) -> f32 {
+    let q = clamp(p, vec2<i32>(0), vec2<i32>(WAKE_SIZE - 1));
+    let s = was[q.y * WAKE_SIZE + q.x];
+    return mix(s.y, s.x, wakes.step.y);
+}
+
+// The state as drawn: between its last two steps, its rim faded out.
+@compute @workgroup_size(8, 8, 1)
+fn resolve(@builtin(global_invocation_id) id: vec3<u32>) {
+    let p = vec2<i32>(id.xy);
+    let edge = f32(min(min(p.x, p.y), min(WAKE_SIZE - 1 - p.x, WAKE_SIZE - 1 - p.y)));
+    let fade = smoothstep(0.0, RIM, edge);
+    let across = vec2<f32>(
+        shown(p + vec2<i32>(1, 0)) - shown(p - vec2<i32>(1, 0)),
+        shown(p + vec2<i32>(0, 1)) - shown(p - vec2<i32>(0, 1)),
+    ) / (2.0 * WAKE_TEXEL);
+    let foam = foam_was[p.y * WAKE_SIZE + p.x];
+    textureStore(face_out, p, vec4<f32>(shown(p), across, foam) * fade);
+}

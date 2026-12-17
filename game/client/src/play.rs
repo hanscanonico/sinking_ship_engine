@@ -779,13 +779,16 @@ impl Game for Play {
         let scened = clock.elapsed();
         self.wet_eye(r, dt as f32, cut);
         self.pose_people(r, ctx.time as f32);
-        // Their wakes lie from the next frame.
+        let mut stirs = Vec::new();
         if let Some(people) = &self.her.people {
             people.grains(&mut grains);
-            if let Some(view) = &mut self.her.sinking {
-                view.lay_wakes(people.wakes());
-            }
+            people.stirs(&mut stirs);
         }
+        if let Some(view) = &self.her.sinking {
+            view.stirs(&mut stirs);
+        }
+        let stirs: Vec<_> = stirs.iter().map(spray::stir).collect();
+        r.set_sea_stirs(&stirs);
         self.fly(r, ctx.time as f32, dt as f32, &mut frame.items, &mut grains);
         if let Some(spray) = &mut self.her.spray {
             spray.show(r, &grains);

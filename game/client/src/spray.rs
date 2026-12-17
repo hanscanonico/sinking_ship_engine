@@ -131,6 +131,16 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
     }
 }
 
+pub fn stir(s: &drawing::sea_stir::Stir) -> shoal_render::SeaStir {
+    shoal_render::SeaStir {
+        at: glam::Vec2::new(s.at.x, s.at.z),
+        radius: s.radius,
+        going: glam::Vec2::new(s.going.x, s.going.z),
+        plunge: s.plunge,
+        foam: s.foam,
+    }
+}
+
 pub fn foam(p: &drawing::sprites::FoamPatch) -> shoal_render::FoamPatch {
     shoal_render::FoamPatch {
         middle: glam::Vec2::new(p.middle.x, p.middle.z),

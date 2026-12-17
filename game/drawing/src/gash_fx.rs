@@ -7,7 +7,7 @@ use crate::maths::{lerp, linear, Draws, GRAVITY};
 use crate::particles::{
     Amount, Curve, Drawn, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet, Space,
 };
-use crate::people_fx::Wake;
+use crate::sea_stir::{Blows, Stir};
 use crate::sprites::{spread, wind, FoamPatch, Sprite, SpriteLook, SMOKE_FRAMES, SOOT_COLOUR};
 use glam::{Affine3A, Vec2, Vec3, Vec4};
 use sim::ticks::Ticks;
@@ -81,7 +81,13 @@ pub(crate) const SPLASH_FOAM_SECONDS_MOST: f32 = 5.0;
 /// Apart from the gash's own PATCHES.
 pub const SPLASHES_LYING: usize = 8;
 
-pub const WAKES_LYING: usize = 5;
+/// A splash's crater: driven down this fast (m/s) at its hardest, and its foam a second.
+pub(crate) const SPLASH_PLUNGE: f32 = 2.6;
+pub(crate) const SPLASH_STIRS_FOAM: f32 = 7.0;
+/// The sea boiling where it pours into her: its foam a second, its heave (m/s), turns a second.
+pub(crate) const BOIL_FOAM: f32 = 2.2;
+pub(crate) const BOIL_HEAVE: f32 = 0.7;
+pub(crate) const BOIL_TURNS: f32 = 0.9;
 
 pub(crate) const WASH_PUFF: f32 = 1.3;
 pub(crate) const WASH_LIFT: f32 = 0.25;
@@ -485,8 +491,6 @@ struct Laying {
     owed: f32,
     /// Counted apart, and never churning.
     splash: bool,
-    /// A swimmer's wake (a splash too), by how far from the eye it was laid.
-    wake: Option<f32>,
 }
 
 type SeaAt = Box<dyn Fn(Vec3) -> f32 + Send + Sync>;
@@ -494,6 +498,7 @@ type SeaAt = Box<dyn Fn(Vec3) -> f32 + Send + Sync>;
 pub struct GashFx {
     systems: Vec<ParticleSystem>,
     laying: Vec<Laying>,
+    blows: Blows,
     random: Draws,
     /// The drawn sea's face under a world point; none for its mean plane.
     sea_at: Option<SeaAt>,
@@ -533,6 +538,7 @@ impl GashFx {
                 .map(|system| ParticleSystem::new(system.settings(seed)))
                 .collect(),
             laying: Vec::new(),
+            blows: Blows::default(),
             random: Draws::new(seed),
             sea_at,
             wash_owed: 0.0,
@@ -686,6 +692,7 @@ impl GashFx {
     /// For a replay sought.
     pub fn clear(&mut self) {
         self.laying.clear();
+        self.blows.clear();
         for system in &mut self.systems {
             system.clear();
         }
@@ -709,6 +716,7 @@ impl GashFx {
             system.advance(seconds);
         }
 
+        self.blows.advance(seconds);
         self.raining(seconds);
         self.drifting(seconds);
         self.streaming(seconds);
@@ -910,21 +918,42 @@ impl GashFx {
             left: seconds as f32,
             owed: 0.0,
             splash: false,
-            wake: None,
         };
         thin(&mut lay);
         self.laying.push(lay);
     }
 
-    /// `size` 1 for a body; it takes a wake's place when SPLASHES_LYING lie.
-    fn ring(&mut self, at: Vec3, strength: f32, size: f32) {
-        if self.splashes_lying() >= SPLASHES_LYING {
-            match self.furthest_wake() {
-                Some(index) => {
-                    self.laying.remove(index);
-                }
-                None => return,
+    /// What stirs the sea now: things come down in it, and the boils where it pours into her.
+    pub fn stirs(&self, out: &mut Vec<Stir>) {
+        out.extend(self.blows.stirs());
+        for (index, lay) in self.laying.iter().filter(|lay| !lay.splash).enumerate() {
+            let patch = &lay.patch;
+            let radius = patch.size.min_element().max(0.6) * 0.5;
+            let along = (patch.size.y * 0.5 - radius).max(0.0);
+            for end in [-1.0, 1.0] {
+                let turn = (lay.left * BOIL_TURNS + index as f32 * 0.37 + end * 0.2).fract();
+                out.push(Stir {
+                    at: patch.middle + patch.along * (along * 0.6 * end),
+                    radius,
+                    going: lay.off * FROTH_DRIFT,
+                    plunge: (turn * std::f32::consts::TAU).sin() * BOIL_HEAVE * patch.surface,
+                    foam: patch.surface * BOIL_FOAM,
+                });
             }
+        }
+    }
+
+    /// `size` 1 for a body.
+    fn ring(&mut self, at: Vec3, strength: f32, size: f32) {
+        self.blows.strike(Stir {
+            at,
+            radius: lerp(0.35, 0.8, strength) * size.max(0.3),
+            going: Vec3::ZERO,
+            plunge: lerp(0.3, 1.0, strength) * SPLASH_PLUNGE,
+            foam: strength.max(0.3) * SPLASH_STIRS_FOAM,
+        });
+        if self.splashes_lying() >= SPLASHES_LYING {
+            return;
         }
 
         let across = lerp(SPLASH_FOAM_LEAST, SPLASH_FOAM_MOST, strength) * size;
@@ -948,66 +977,13 @@ impl GashFx {
             left: seconds,
             owed: 0.0,
             splash: true,
-            wake: None,
         };
         thin(&mut lay);
         self.laying.push(lay);
     }
 
-    /// With no place left it takes the furthest wake's, if it lies nearer the eye.
-    pub fn wake(&mut self, wake: &Wake) {
-        if self.wakes_lying() >= WAKES_LYING || self.splashes_lying() >= SPLASHES_LYING {
-            let Some(index) = self.furthest_wake() else {
-                return;
-            };
-            if self.laying[index].wake.unwrap_or(0.0) <= wake.distance {
-                return;
-            }
-            self.laying.remove(index);
-        }
-
-        let along = level(wake.along);
-        let seconds = wake.seconds.max(0.05);
-        let mut lay = Laying {
-            patch: FoamPatch {
-                middle: Vec3::new(wake.at.x, 0.0, wake.at.z),
-                along,
-                across: along.cross(Vec3::Y).normalize_or(axes::STARBOARD),
-                size: wake.size,
-                surface: 0.0,
-                deep: 0.0,
-            },
-            off: Vec3::ZERO,
-            strength: wake.strength.clamp(0.0, 1.0),
-            seconds,
-            left: seconds,
-            owed: 0.0,
-            splash: true,
-            wake: Some(wake.distance),
-        };
-        thin(&mut lay);
-        self.laying.push(lay);
-    }
-
-    pub fn wakes_lying(&self) -> usize {
-        self.laying.iter().filter(|lay| lay.wake.is_some()).count()
-    }
-
-    /// Wakes included.
     pub fn splashes_lying(&self) -> usize {
         self.laying.iter().filter(|lay| lay.splash).count()
-    }
-
-    fn furthest_wake(&self) -> Option<usize> {
-        let mut furthest: Option<(usize, f32)> = None;
-        for (index, lay) in self.laying.iter().enumerate() {
-            if let Some(distance) = lay.wake {
-                if furthest.is_none_or(|(_, most)| distance > most) {
-                    furthest = Some((index, distance));
-                }
-            }
-        }
-        furthest.map(|(index, _)| index)
     }
 
     fn churn(&mut self, lay: &Laying) {

@@ -25,6 +25,15 @@ impl Targets {
         copy_whole(enc, &self.depth_view, &self.scene_depth_view);
     }
 
+    pub fn before_sea<'a>(&'a self, sampler: &'a wgpu::Sampler) -> crate::ocean::SceneViews<'a> {
+        crate::ocean::SceneViews {
+            mask: &self.sea_mask_view,
+            depth: &self.scene_depth_view,
+            color: &self.scene_color_view,
+            sampler,
+        }
+    }
+
     pub fn copy_color(&self, enc: &mut wgpu::CommandEncoder) {
         copy_whole(enc, &self.hdr_view, &self.scene_color_view);
     }

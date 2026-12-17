@@ -7,11 +7,12 @@ use crate::match_loop::Seen;
 use crate::view;
 use drawing::deck_debris::DeckDebris;
 use drawing::deck_wreck::{self, DeckWreck};
-use drawing::flotsam::Flotsam;
+use drawing::flotsam::{self, Flot, Flotsam};
 use drawing::furnace_fires::{self, FurnaceFires};
 use drawing::fx_cue::{Piece, What};
 use drawing::gash_fx::{GashFx, Holder};
 use drawing::gash_rents::GashRents;
+use drawing::sea_stir::Stir;
 use drawing::sinking_fx::{self, RAIN_HOLD, RAIN_SEEN};
 use drawing::sprites::{FoamPatch, Sprite};
 use drawing::swell::Swell;
@@ -34,6 +35,10 @@ pub const LEAN_DEG: f64 = 3.0;
 pub const SHUDDER_DEG: f64 = 0.5;
 pub const SHUDDER_HZ: f64 = 5.0;
 pub const LEANING: f64 = 1.0;
+
+/// A floating piece's least reach over the sea (m), and the foam it wears a second.
+const FLOT_RADIUS: f32 = 0.3;
+const FLOT_FOAM: f32 = 0.05;
 
 /// Seconds back from the last frame's match time that make a seek.
 pub const SEEK: f64 = 1.0;
@@ -204,11 +209,20 @@ impl SinkingScene {
         self.sea_time = time;
     }
 
-    /// They show from the next frame.
-    pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
-        for wake in wakes {
-            self.fx.wake(wake);
-        }
+    /// What she throws in the sea and what floats there, stirring it.
+    pub fn stirs(&self, out: &mut Vec<Stir>) {
+        self.fx.stirs(out);
+        let afloat = |flot: &&Flot| flot.state == flotsam::State::Afloat;
+        out.extend(self.flotsam.pieces().iter().filter(afloat).map(|flot| {
+            let hull = flotsam::hull(flot.piece);
+            Stir {
+                at: flot.at,
+                radius: hull.half.max_element().max(FLOT_RADIUS),
+                going: flot.velocity(),
+                plunge: 0.0,
+                foam: FLOT_FOAM,
+            }
+        }));
     }
 
     /// Their meshes are to be uploaded again.
