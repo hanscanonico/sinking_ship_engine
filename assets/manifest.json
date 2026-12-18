@@ -13057,7 +13057,7 @@
   },
   "fuller": {
    "file": "figures/fuller.glb",
-   "bytes": 3516168,
+   "bytes": 3518344,
    "source": "sinking_ship_unity Assets/Art/Figures/fuller/Source~/fuller.blend",
    "nodes": [
     "index_02_l",
@@ -14709,7 +14709,7 @@
   },
   "slender": {
    "file": "figures/slender.glb",
-   "bytes": 3507612,
+   "bytes": 3509788,
    "source": "sinking_ship_unity Assets/Art/Figures/slender/Source~/slender.blend",
    "nodes": [
     "index_02_l",
@@ -17556,7 +17556,7 @@
   },
   "woman": {
    "file": "figures/woman.glb",
-   "bytes": 3507828,
+   "bytes": 3510004,
    "source": "sinking_ship_unity Assets/Art/Figures/woman/Source~/woman.blend",
    "nodes": [
     "index_02_l",

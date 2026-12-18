@@ -624,6 +624,48 @@ def load_library(path):
     return rig, objects, actions
 
 
+def wind_bun(mesh):
+    """A bun's ball laid in hair with no gap, its strands wound round it (ADR 0211): its triangles."""
+    slot = mesh.materials.find(gltf_art.BUN_MATERIAL)
+    if slot < 0 or not mesh.uv_layers:
+        return 0
+    made = bmesh.new()
+    made.from_mesh(mesh)
+    made.faces.index_update()
+    layer = made.loops.layers.uv.active
+    seen = set()
+    wound = 0
+    for first in made.faces:
+        if first.index in seen or first.material_index != slot:
+            continue
+        island = [first]
+        seen.add(first.index)
+        for face in island:
+            for edge in face.edges:
+                for other in edge.link_faces:
+                    if other.index not in seen:
+                        seen.add(other.index)
+                        island.append(other)
+        spots = [loop[layer] for face in island for loop in face.loops]
+        low_u = min(spot.uv.x for spot in spots)
+        low_v = min(spot.uv.y for spot in spots)
+        wide = max(spot.uv.x for spot in spots) - low_u
+        high = max(spot.uv.y for spot in spots) - low_v
+        if wide < gltf_art.BUN_SHEET or high < gltf_art.BUN_SHEET:
+            continue
+        left, top, right, bottom = gltf_art.BUN_HAIR
+        for spot in spots:
+            along = (spot.uv.x - low_u) / wide
+            around = 1.0 - abs(2.0 * (spot.uv.y - low_v) / high - 1.0)
+            spot.uv = (left + (right - left) * around, 1.0 - bottom + (bottom - top) * along)
+        wound += len(island)
+    if wound:
+        made.to_mesh(mesh)
+        mesh.update()
+    made.free()
+    return wound
+
+
 def prepare_figure(args):
     rig = bpy.data.objects.get("Rig")
     if rig is None or rig.type != "ARMATURE":
@@ -637,6 +679,8 @@ def prepare_figure(args):
             obj.data = obj.data.copy()
         obj.data.name = obj.name
         triangulate(obj.data)
+        if gltf_art.BUN_MATERIAL in obj.data.materials and not wind_bun(obj.data):
+            raise RuntimeError("%s has hair worn up and no bun found to wind" % obj.name)
 
     own = {action.name: action for action in bpy.data.actions}
     is_person = all(move in own for move, theirs in MOVES if theirs is None)

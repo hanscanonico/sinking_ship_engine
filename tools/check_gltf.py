@@ -65,6 +65,41 @@ def floats(doc, binary, index, width):
     ]
 
 
+def corners(doc, binary, index):
+    accessor = doc["accessors"][index]
+    view = doc["bufferViews"][accessor["bufferView"]]
+    start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    code = {5121: "B", 5123: "H", 5125: "I"}[accessor["componentType"]]
+    return struct.unpack_from("<%d%s" % (accessor["count"], code), binary, start)
+
+
+def parts_in_sheet(doc, binary, primitive):
+    """Each part of a mesh that hangs together in space: how wide and high it lies in its sheet."""
+    places = floats(doc, binary, primitive["attributes"]["POSITION"], 3)
+    sheet = floats(doc, binary, primitive["attributes"]["TEXCOORD_0"], 2)
+    used = corners(doc, binary, primitive["indices"])
+    first = {}
+    root = [
+        first.setdefault(tuple(round(c, 5) for c in place), at) for at, place in enumerate(places)
+    ]
+
+    def find(at):
+        while root[at] != at:
+            root[at] = root[root[at]]
+            at = root[at]
+        return at
+
+    for at in range(0, len(used), 3):
+        for other in used[at + 1 : at + 3]:
+            root[find(other)] = find(used[at])
+    boxes = {}
+    for at in set(used):
+        box = boxes.setdefault(find(at), [1.0, 1.0, 0.0, 0.0])
+        u, v = sheet[at]
+        box[:] = min(box[0], u), min(box[1], v), max(box[2], u), max(box[3], v)
+    return [(box[2] - box[0], box[3] - box[1]) for box in boxes.values()]
+
+
 def png_size(path):
     """A PNG's width and height from its header, or None where it is no PNG."""
     with open(path, "rb") as handle:
@@ -303,6 +338,16 @@ def check(path):
                         or "WEIGHTS_0" not in primitive["attributes"]
                     ):
                         say("mesh %s lacks joints or weights" % node.get("name"))
+        for mesh in doc["meshes"]:
+            for primitive in mesh["primitives"]:
+                material = doc["materials"][primitive["material"]].get("name")
+                if material == gltf_art.BUN_MATERIAL and any(
+                    wide > gltf_art.BUN_SHEET and high > gltf_art.BUN_SHEET
+                    for wide, high in parts_in_sheet(doc, binary, primitive)
+                ):
+                    say(
+                        "mesh %s: a bun wrapped in its hair's whole sheet (ADR 0211)" % mesh["name"]
+                    )
         animations = {animation.get("name"): animation for animation in doc.get("animations", [])}
         missing = [move for move in MOVES if move not in animations]
         if missing:
