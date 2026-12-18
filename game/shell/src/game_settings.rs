@@ -24,6 +24,8 @@ pub const MOUSE_MAX: f32 = 1.0;
 /// Degrees a second, a pad's right stick at its rim.
 pub const STICK_MIN: f32 = 60.0;
 pub const STICK_MAX: f32 = 360.0;
+/// Stops either way of what the meter aims at (ADR 0209).
+pub const BRIGHTNESS_MOST: f32 = 1.0;
 
 /// A graphics setting left to the game.
 pub const AUTOMATIC: i32 = -1;
@@ -88,6 +90,8 @@ pub struct GameSettings {
     pub quality: i32,
     /// [`AUTOMATIC`] for the preset's.
     pub render_scale: f32,
+    /// Stops over the frame's own exposure, within [`BRIGHTNESS_MOST`].
+    pub brightness: f32,
     /// "" for the system's.
     pub language: String,
     pub time_of_day: String,
@@ -121,6 +125,7 @@ impl Default for GameSettings {
             learned: 0,
             quality: AUTOMATIC,
             render_scale: AUTOMATIC as f32,
+            brightness: 0.0,
             language: String::new(),
             time_of_day: "afternoon".to_string(),
             player_name: String::new(),
@@ -165,6 +170,7 @@ impl GameSettings {
         set(&mut self.view_kick, "viewKick");
         set(&mut self.vibration, "vibration");
         set(&mut self.render_scale, "renderScale");
+        set(&mut self.brightness, "brightness");
         if let Some(value) = flag("nightSound") {
             self.night_sound = value;
         }
@@ -240,6 +246,7 @@ impl GameSettings {
             "learned": self.learned,
             "quality": self.quality,
             "renderScale": self.render_scale,
+            "brightness": self.brightness,
             "language": self.language,
             "timeOfDay": self.time_of_day,
             "playerName": self.player_name,
@@ -285,6 +292,12 @@ impl GameSettings {
             AUTOMATIC as f32
         } else {
             graphics_quality::scale(self.render_scale)
+        };
+        self.brightness = if self.brightness.is_nan() {
+            0.0
+        } else {
+            // Tenths, so that the slider's middle is none exactly.
+            (self.brightness * 10.0).round().clamp(-10.0, 10.0) / 10.0 * BRIGHTNESS_MOST
         };
         let time = dusk::parse(Some(&self.time_of_day)).unwrap_or(TimeOfDay::Afternoon);
         self.time_of_day = dusk::code(time).to_string();

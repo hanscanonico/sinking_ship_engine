@@ -147,11 +147,13 @@ pub const SUN_LOWEST: f32 = -30.0;
 pub const SUN_HIGHEST: f32 = 89.0;
 
 /// Shoal's default over the time of day's own range; at night a hold on highlights (ADR 0095).
-pub fn exposure(time: TimeOfDay) -> Exposure {
+pub fn exposure(time: TimeOfDay, brightness: f32) -> Exposure {
     let (least, most) = match time {
         TimeOfDay::Night => dusk::NIGHT_EXPOSURE,
         TimeOfDay::Afternoon | TimeOfDay::Dusk => dusk::DAY_EXPOSURE,
     };
+    // The player's stops move the limits and the hold too, or a frame at a limit would not move.
+    let (least, most) = (least - brightness, most - brightness);
     match Exposure::default() {
         Exposure::Auto {
             compensation,
@@ -161,16 +163,18 @@ pub fn exposure(time: TimeOfDay) -> Exposure {
         } => Exposure::Auto {
             min_ev: least,
             max_ev: most,
-            compensation,
+            compensation: compensation + brightness,
             speed_up,
             speed_down,
             highlights: (time == TimeOfDay::Night).then_some(Highlights {
                 share: dusk::NIGHT_HIGHLIGHTS.0,
-                stops: dusk::NIGHT_HIGHLIGHTS.1,
+                stops: dusk::NIGHT_HIGHLIGHTS.1 + brightness,
                 most: dusk::NIGHT_HIGHLIGHTS.2,
             }),
         },
-        fixed @ Exposure::Fixed { .. } => fixed,
+        Exposure::Fixed { ev100 } => Exposure::Fixed {
+            ev100: ev100 - brightness,
+        },
     }
 }
 
@@ -259,6 +263,32 @@ mod tests {
         assert_eq!(spare(dusk::HIGH_DEG), dusk::GOLD_LEFT);
         assert_eq!(spare(dusk::AFTERNOON_DEG), spare(dusk::NIGHT_DEG));
         assert!(spare(dusk::AFTERNOON_DEG) < spare(dusk::LOW_DEG));
+    }
+
+    #[test]
+    fn the_players_brightness_moves_the_meter_its_limits_and_the_nights_hold_alike() {
+        for time in [TimeOfDay::Afternoon, TimeOfDay::Dusk, TimeOfDay::Night] {
+            assert_eq!(exposure(time, 0.0), exposure(time, -0.0), "none is none");
+            let parts = |brightness| match exposure(time, brightness) {
+                Exposure::Auto {
+                    min_ev,
+                    max_ev,
+                    compensation,
+                    highlights,
+                    ..
+                } => (min_ev, max_ev, compensation, highlights.map(|h| h.stops)),
+                Exposure::Fixed { .. } => panic!("the game's exposure is metered"),
+            };
+            let (plain, lit) = (parts(0.0), parts(0.7));
+            assert!((plain.0 - lit.0 - 0.7).abs() < 1e-6, "{time:?}: least");
+            assert!((plain.1 - lit.1 - 0.7).abs() < 1e-6, "{time:?}: most");
+            assert!((lit.2 - plain.2 - 0.7).abs() < 1e-6, "{time:?}: aim");
+            match (plain.3, lit.3) {
+                (Some(plain), Some(lit)) => assert!((lit - plain - 0.7).abs() < 1e-6),
+                (None, None) => assert_ne!(time, TimeOfDay::Night),
+                _ => panic!("{time:?}: the hold comes and goes with the brightness"),
+            }
+        }
     }
 
     #[test]
@@ -498,7 +528,7 @@ mod tests {
         assert_eq!(day.purkinje, 0.0);
         assert_eq!(day.cloud_thickness, Lighting::default().cloud_thickness);
 
-        match exposure(TimeOfDay::Night) {
+        match exposure(TimeOfDay::Night, 0.0) {
             Exposure::Auto {
                 min_ev,
                 max_ev,
@@ -513,8 +543,8 @@ mod tests {
             }
             fixed => panic!("{fixed:?}"),
         }
-        let day = exposure(TimeOfDay::Afternoon);
-        assert_eq!(day, exposure(TimeOfDay::Dusk));
+        let day = exposure(TimeOfDay::Afternoon, 0.0);
+        assert_eq!(day, exposure(TimeOfDay::Dusk, 0.0));
         assert!(
             matches!(day, Exposure::Auto { min_ev, max_ev, highlights: None, .. }
                 if (min_ev, max_ev) == dusk::DAY_EXPOSURE),

@@ -121,6 +121,19 @@ fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
     );
     assert_eq!(settings.render_scale, 0.75, "to the nearest 5 %");
     assert_eq!(
+        menu.input(
+            &mut settings,
+            SettingsInput::Slider(Setting::Brightness, 0.34)
+        ),
+        Some(SettingsAction::Apply { window: false })
+    );
+    assert_eq!(settings.brightness, 0.3, "to the nearest tenth of a stop");
+    menu.input(
+        &mut settings,
+        SettingsInput::Slider(Setting::Brightness, -4.0),
+    );
+    assert_eq!(settings.brightness, -1.0);
+    assert_eq!(
         menu.input(&mut settings, SettingsInput::List(Setting::Window, 0)),
         Some(SettingsAction::Apply { window: true })
     );
