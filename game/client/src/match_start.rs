@@ -48,6 +48,7 @@ impl Kind {
             // A replay ends at its log, a server's match is not stepped here (ADR 0108).
             Control::Skip(_) => matches!(self, Kind::Played | Kind::Watched),
             Control::Finish | Control::Hold(_) | Control::Speak(_) => true,
+            Control::Snapshot(_) => self.records(),
         }
     }
 
@@ -451,6 +452,12 @@ mod tests {
             assert_eq!(may, (pause, pace, skip, records, speed, free), "{kind:?}");
             assert!(!kind.eye_starts_free(0), "{kind:?}: a seat's eyes");
             assert!(kind.allows(&Control::Finish) && kind.allows(&Control::Hold(true)));
+            let snapshot = Control::Snapshot(std::path::PathBuf::from("match.replay"));
+            assert_eq!(
+                kind.allows(&snapshot),
+                records,
+                "{kind:?}: a report's replay"
+            );
         }
         assert_eq!(Kind::of_seat(-1), Kind::Watched);
         assert_eq!(Kind::of_seat(0), Kind::Played);

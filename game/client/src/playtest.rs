@@ -17,6 +17,7 @@
 //! | `free` / `follow` | the eye flies free / goes back behind the seat's eyes |
 //! | `next` / `previous` | once out, the eyes of the next / previous dry seat (Q / E) |
 //! | `key NAME` | a key tapped for a frame (`enter`, `escape`, `space`, `tab`, `up`, `a`, `f1`…) |
+//! | `type WORDS` | WORDS typed in one frame, as a text field hears them (a bug report's, F8) |
 //! | `hold_key NAME` / `release_key NAME` | a key held down / let go; from the first held, the keys drive the seat through the player's bindings (and `move`, `hold` no longer do) |
 //! | `pad NAME` / `hold_pad NAME` / `release_pad NAME` | a pad's button tapped for a frame / held / let go: a, b, x, y, lb, rb, lt, rt, back, start, l3, r3, up, down, left, right; as `hold_key`, the last two leave the seat to the keys and the pad |
 //! | `stick left\|right X Y` | a pad's stick held there, x right, y down (`stick left 0 0` lets go) |
@@ -73,6 +74,7 @@ enum Command {
     Free(bool),
     Cycle(i32),
     Key(KeyCode),
+    Type(String),
     HoldKey(KeyCode, bool),
     Pad(PadButton),
     HoldPad(PadButton, bool),
@@ -288,6 +290,7 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 "free" => push(Command::Free(true)),
                 "follow" => push(Command::Free(false)),
                 "next" => push(Command::Cycle(1)),
+                "type" => push(Command::Type(rest.join(" "))),
                 "key" | "hold_key" | "release_key" => {
                     let name = rest.first().copied().unwrap_or("");
                     let key = key_code(name).ok_or_else(|| bad("no such key"))?;
@@ -448,6 +451,7 @@ pub struct Playtest {
     run_clock: Arc<dyn Clock>,
     held_keys: Vec<KeyCode>,
     taps: Vec<KeyCode>,
+    typed: String,
     held_pad: Vec<PadButton>,
     pad_taps: Vec<PadButton>,
     /// The left's and the right's.
@@ -541,6 +545,7 @@ impl Playtest {
             run_clock,
             held_keys: Vec::new(),
             taps: Vec::new(),
+            typed: String::new(),
             held_pad: Vec::new(),
             pad_taps: Vec::new(),
             sticks: [(0.0, 0.0); 2],
@@ -583,6 +588,7 @@ impl Playtest {
         let mut asked = Asked::default();
         self.frames += 1;
         self.taps.clear();
+        self.typed.clear();
         self.pad_taps.clear();
         // A click lets go the frame after it went down.
         self.clicking = self
@@ -698,6 +704,11 @@ impl Playtest {
                 Command::Key(key) => {
                     self.on_pad = false;
                     self.taps.push(key);
+                    break;
+                }
+                Command::Type(words) => {
+                    self.on_pad = false;
+                    self.typed = words;
                     break;
                 }
                 Command::HoldKey(key, down) => {
@@ -1065,7 +1076,7 @@ impl Playtest {
         size: (u32, u32),
         grab_asked: bool,
     ) -> Option<shoal_app::Input> {
-        let keys = !self.held_keys.is_empty() || !self.taps.is_empty();
+        let keys = !self.held_keys.is_empty() || !self.taps.is_empty() || !self.typed.is_empty();
         if !self.on_pad && !keys && self.pointer.is_none() {
             return None;
         }
@@ -1076,6 +1087,7 @@ impl Playtest {
         for key in &self.taps {
             input.inject_key(*key, true);
         }
+        input.typed.push_str(&self.typed);
         if let Some((x, y)) = self.pointer {
             let at = (x * f64::from(size.0), y * f64::from(size.1));
             let held = self

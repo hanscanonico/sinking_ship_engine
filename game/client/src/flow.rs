@@ -746,6 +746,11 @@ impl Flow {
         self.watched().map(|watching| watching.from)
     }
 
+    /// The replay being watched, as it was opened.
+    pub fn watched_file(&self) -> Option<&Arc<ReplayFile>> {
+        self.watched().map(|watching| &watching.file)
+    }
+
     pub fn replay_paused(&self) -> bool {
         self.watched().is_some_and(|watching| watching.paused)
     }
