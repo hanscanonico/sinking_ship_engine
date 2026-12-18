@@ -1697,6 +1697,8 @@ pub enum ReplayPress {
     Pause,
     /// The next of its paces, then its own again.
     Pace,
+    /// The next frame kept as a picture, the plate not in it (ADR 0186).
+    Photo,
     Leave,
 }
 
@@ -1963,6 +1965,18 @@ pub fn draw_replay_plate(
         .clicked
     {
         pressed = Some(ReplayPress::Leave);
+    }
+    let photo = Rect::new(back.x - 8.0 - 90.0, inner.y, 90.0, QUIET_H);
+    if ui
+        .button(
+            "replay.photo",
+            photo,
+            &lang.t("Photo"),
+            &look.button_quiet(),
+        )
+        .clicked
+    {
+        pressed = Some(ReplayPress::Photo);
     }
     let middle = Rect::new(inner.x, inner.y, inner.w, QUIET_H);
     let clock = TextStyle::new(look.serif_bold, 20.0, PAPER).align(Align::Center);

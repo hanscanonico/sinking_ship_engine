@@ -1764,6 +1764,9 @@ msgid "Win fifty matches."
 msgstr "Gana cincuenta partidas."
 
 # Photo mode
+msgid "Photo"
+msgstr "Foto"
+
 msgid "Photo mode"
 msgstr "Modo foto"
 
