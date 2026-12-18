@@ -459,6 +459,13 @@ impl Overlay {
                             (flow.replay_paused(), flow.replay_pace()),
                             flow.watched_from() == Some(WatchedFrom::List),
                         );
+                        let plate = match flow.photo_saved() {
+                            Some(path) => menus::ReplayPlate {
+                                hints: lang.f("Saved to %s", &[short(path).into()]),
+                                ..plate
+                            },
+                            None => plate,
+                        };
                         if let Some(press) = menus::draw_replay_plate(&mut ui, look, lang, &plate) {
                             presses.push(Press::Replay(press));
                         }
@@ -626,6 +633,13 @@ fn clicks(press: &Press) -> bool {
                     | shell::settings_menu::SettingsInput::Heard { .. }
             )
     )
+}
+
+/// A path's last three parts: its game's folder, `photos`, the file.
+fn short(path: &std::path::Path) -> String {
+    let parts: Vec<_> = path.components().collect();
+    let last: std::path::PathBuf = parts[parts.len().saturating_sub(3)..].iter().collect();
+    last.display().to_string()
 }
 
 /// Each caption in the player's language, a sound over or under them saying so in words.

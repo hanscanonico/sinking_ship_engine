@@ -26,12 +26,15 @@ drown. Scripts could put the eye anywhere and save a frame; a player could not.
    settings, named by the moment to the millisecond so pictures sort as taken. The line says
    where it went for four seconds. Esc, the pause's key, the pad's east or start go back to
    the pause.
+6. **A replay's plate has a Photo button** that saves the next frame the same way, the plate
+   not in it, and says where it went on its hints' line. A replay has its own pause, paces
+   and free eye already, so it needs no mode.
 
 ## Consequences
 
 - The frame saved is read back from the GPU and written on the window's thread, as a
   playtest's `shot` is: a short hitch at the shutter, in a match that stands still.
 - A playtest keeps its pictures in its own settings folder, never the player's.
-- Not offered in a replay, which has its own free eye and plate; nor online. Both could take
-  it later: the eye and the shutter do not depend on the pause.
+- Not offered online, where nothing stands still. It could take it later: the eye and the
+  shutter do not depend on the pause.
 - No depth of field, roll, filters or time of day yet.
