@@ -356,6 +356,14 @@ impl Audio {
     pub fn end_match(&mut self) {
         if let Some(mut game) = self.game.take() {
             game.stop(self.out.ctl());
+            let heard = &game.heard;
+            log::info!(
+                "audio: a match of {} cues, {} sounded: {:?}; missing {:?}",
+                heard.cues,
+                heard.sounded,
+                heard.kinds,
+                heard.missing
+            );
         }
     }
 
