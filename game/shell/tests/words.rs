@@ -693,6 +693,20 @@ fn the_title_tells_how_long_the_seat_lasted() {
 }
 
 #[test]
+fn the_results_read_the_hud_clock_countdown_and_all() {
+    say(&Language::english(), |words| {
+        let mut stats = MatchStats::new(2, 90);
+        stats.ended = true;
+        stats.seats[0].place = 1;
+        stats.seats[0].dry_ticks = 3000;
+        stats.seats[1].place = 2;
+        stats.seats[1].dry_ticks = 2700;
+        assert_eq!(words.title(&stats, 1), "Survived 01:33.0 · 2nd");
+        assert_eq!(words.row(&stats, &stats.seats[0], false)[2], "01:43.0");
+    });
+}
+
+#[test]
 fn a_watcher_is_told_who_lasted_longest() {
     say(&Language::english(), |words| {
         assert_eq!(
@@ -709,11 +723,11 @@ fn a_row_is_place_name_time_shoves_and_knockouts() {
         stats.seats[1].shoves_landed = 4;
         stats.seats[1].knockouts = 1;
         assert_eq!(
-            words.row(&stats.seats[1], false),
+            words.row(&stats, &stats.seats[1], false),
             ["2nd", "Bot 1", "01:30.0", "4", "1"]
         );
-        assert_eq!(words.row(&stats.seats[0], false)[1], "You");
-        assert_eq!(words.row(&stats.seats[0], true)[1], "Bot 1");
+        assert_eq!(words.row(&stats, &stats.seats[0], false)[1], "You");
+        assert_eq!(words.row(&stats, &stats.seats[0], true)[1], "Bot 1");
     });
 }
 

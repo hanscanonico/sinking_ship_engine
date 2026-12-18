@@ -36,7 +36,7 @@ impl Entry {
             ship: ship.to_string(),
             seats: stats.seats.len() as i32,
             place: line.place,
-            dry_ticks: line.dry_ticks.max(0),
+            dry_ticks: stats.on_clock(line.dry_ticks.max(0)),
             shoves: line.shoves_landed,
             knockouts: line.knockouts,
         })

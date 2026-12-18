@@ -1159,6 +1159,27 @@ impl SinkSchedule {
         self.baked.as_ref().map(|baked| Arc::clone(&baked.damage))
     }
 
+    /// Ticks from `tick` to the lurch whose warning is under way, the nearest; None outside one.
+    pub fn lurch_in(&self, tick: i32) -> Option<i32> {
+        let scheduled = self
+            .events
+            .iter()
+            .filter(|scheduled| {
+                scheduled.event.kind == sink_event::EventKind::Lurch
+                    && tick >= scheduled.warned_at
+                    && tick < scheduled.at
+            })
+            .map(|scheduled| scheduled.at - tick);
+        let baked = self
+            .lurch_ticks
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter(|&&[warned, at, _]| tick >= warned && tick < at)
+            .map(|&[_, at, _]| at - tick);
+        scheduled.chain(baked).min()
+    }
+
     pub fn hit_tick(&self) -> i32 {
         self.hit_tick
     }

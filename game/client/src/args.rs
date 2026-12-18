@@ -60,7 +60,7 @@ const FLAGS: &[Flag] = &[
         One,
         "N",
         false,
-        "seats, 8 or her most; past her most, a crowd",
+        "seats, 8 or her most; 64 to 128, a crowd",
     ),
     flag(
         "--time",
