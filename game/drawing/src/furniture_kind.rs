@@ -20,10 +20,13 @@ pub enum FurnitureKind {
     WashBasin,
     LinenShelves,
     BakeOven,
+    GymRower,
+    GymCycle,
+    GymHorse,
 }
 
 impl FurnitureKind {
-    pub const ALL: [FurnitureKind; 17] = [
+    pub const ALL: [FurnitureKind; 20] = [
         FurnitureKind::Table,
         FurnitureKind::CardTable,
         FurnitureKind::WritingDesk,
@@ -41,6 +44,9 @@ impl FurnitureKind {
         FurnitureKind::WashBasin,
         FurnitureKind::LinenShelves,
         FurnitureKind::BakeOven,
+        FurnitureKind::GymRower,
+        FurnitureKind::GymCycle,
+        FurnitureKind::GymHorse,
     ];
 
     /// `ShipBlocker::name`.
@@ -63,6 +69,9 @@ impl FurnitureKind {
             FurnitureKind::WashBasin => "wash_basin",
             FurnitureKind::LinenShelves => "linen_shelves",
             FurnitureKind::BakeOven => "bake_oven",
+            FurnitureKind::GymRower => "gym_rower",
+            FurnitureKind::GymCycle => "gym_cycle",
+            FurnitureKind::GymHorse => "gym_horse",
         }
     }
 

@@ -3481,7 +3481,7 @@
   },
   "furnishings": {
    "file": "models/furnishings.glb",
-   "bytes": 467552,
+   "bytes": 914836,
    "source": "art/models/furnishings/furnishings.blend (tools/models/furnishings.py)",
    "nodes": [
     "bake_oven.Brass",
@@ -3492,6 +3492,25 @@
     "bathtub.Bright",
     "bathtub.White",
     "bathtub",
+    "gym_cycle.Brass",
+    "gym_cycle.Bright",
+    "gym_cycle.Iron",
+    "gym_cycle.Leather",
+    "gym_cycle.Letters",
+    "gym_cycle.Signal",
+    "gym_cycle.White",
+    "gym_cycle",
+    "gym_horse.Bright",
+    "gym_horse.Iron",
+    "gym_horse.Leather",
+    "gym_horse.Plate",
+    "gym_horse.Wood",
+    "gym_horse",
+    "gym_rower.Bright",
+    "gym_rower.Iron",
+    "gym_rower.Leather",
+    "gym_rower.Tread",
+    "gym_rower",
     "linen_shelves.Linen",
     "linen_shelves.Tread",
     "linen_shelves",
@@ -3507,15 +3526,15 @@
     "water_closet.Wood",
     "water_closet"
    ],
-   "triangles": 7072,
+   "triangles": 14124,
    "bbox": [
     [
-     -0.85,
+     -1.0,
      -0.0055,
      -0.6
     ],
     [
-     0.85,
+     1.0,
      1.2,
      0.6699
     ]
@@ -3526,15 +3545,19 @@
     "Plate",
     "Bright",
     "White",
-    "Linen",
+    "Leather",
+    "Letters",
+    "Signal",
+    "Wood",
     "Tread",
-    "Wood"
+    "Linen"
    ],
    "texture_sets": [
     "canvas",
     "chequer_plate",
     "hold_planks",
     "joinery",
+    "letters",
     "painted_iron"
    ],
    "meshes": [
@@ -3661,6 +3684,342 @@
        0.85,
        0.515,
        0.375
+      ]
+     ]
+    },
+    {
+     "node": "gym_cycle.Brass",
+     "mesh": "gym_cycle.Brass",
+     "parent": "gym_cycle",
+     "triangles": 224,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       0.64,
+       0.92,
+       -0.14
+      ],
+      [
+       0.67,
+       1.2,
+       0.14
+      ]
+     ]
+    },
+    {
+     "node": "gym_cycle.Bright",
+     "mesh": "gym_cycle.Bright",
+     "parent": "gym_cycle",
+     "triangles": 948,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.75,
+       0.09,
+       -0.2109
+      ],
+      [
+       0.6301,
+       1.0709,
+       0.211
+      ]
+     ]
+    },
+    {
+     "node": "gym_cycle.Iron",
+     "mesh": "gym_cycle.Iron",
+     "parent": "gym_cycle",
+     "triangles": 896,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.75,
+       0.0,
+       -0.25
+      ],
+      [
+       0.75,
+       1.02,
+       0.25
+      ]
+     ]
+    },
+    {
+     "node": "gym_cycle.Leather",
+     "mesh": "gym_cycle.Leather",
+     "parent": "gym_cycle",
+     "triangles": 244,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.3,
+       0.9164,
+       -0.215
+      ],
+      [
+       0.6296,
+       1.03,
+       0.215
+      ]
+     ]
+    },
+    {
+     "node": "gym_cycle.Letters",
+     "mesh": "gym_cycle.Letters",
+     "parent": "gym_cycle",
+     "triangles": 32,
+     "materials": [
+      "Letters"
+     ],
+     "bbox": [
+      [
+       0.6412,
+       1.0567,
+       -0.0723
+      ],
+      [
+       0.6489,
+       1.1328,
+       0.0911
+      ]
+     ]
+    },
+    {
+     "node": "gym_cycle.Signal",
+     "mesh": "gym_cycle.Signal",
+     "parent": "gym_cycle",
+     "triangles": 364,
+     "materials": [
+      "Signal"
+     ],
+     "bbox": [
+      [
+       -0.4278,
+       0.059,
+       -0.061
+      ],
+      [
+       0.571,
+       1.0222,
+       0.061
+      ]
+     ]
+    },
+    {
+     "node": "gym_cycle.White",
+     "mesh": "gym_cycle.White",
+     "parent": "gym_cycle",
+     "triangles": 112,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       0.648,
+       0.93,
+       -0.13
+      ],
+      [
+       0.66,
+       1.19,
+       0.13
+      ]
+     ]
+    },
+    {
+     "node": "gym_horse.Bright",
+     "mesh": "gym_horse.Bright",
+     "parent": "gym_horse",
+     "triangles": 612,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.0777,
+       0.345,
+       -0.3
+      ],
+      [
+       0.5159,
+       1.1448,
+       0.3
+      ]
+     ]
+    },
+    {
+     "node": "gym_horse.Iron",
+     "mesh": "gym_horse.Iron",
+     "parent": "gym_horse",
+     "triangles": 324,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.6,
+       0.0,
+       -0.28
+      ],
+      [
+       0.6,
+       0.53,
+       0.28
+      ]
+     ]
+    },
+    {
+     "node": "gym_horse.Leather",
+     "mesh": "gym_horse.Leather",
+     "parent": "gym_horse",
+     "triangles": 864,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.36,
+       0.5,
+       -0.274
+      ],
+      [
+       0.351,
+       1.075,
+       0.274
+      ]
+     ]
+    },
+    {
+     "node": "gym_horse.Plate",
+     "mesh": "gym_horse.Plate",
+     "parent": "gym_horse",
+     "triangles": 460,
+     "materials": [
+      "Plate"
+     ],
+     "bbox": [
+      [
+       -0.56,
+       0.07,
+       -0.245
+      ],
+      [
+       0.5473,
+       0.37,
+       0.245
+      ]
+     ]
+    },
+    {
+     "node": "gym_horse.Wood",
+     "mesh": "gym_horse.Wood",
+     "parent": "gym_horse",
+     "triangles": 72,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       0.4812,
+       1.1122,
+       -0.17
+      ],
+      [
+       0.5188,
+       1.1498,
+       0.17
+      ]
+     ]
+    },
+    {
+     "node": "gym_rower.Bright",
+     "mesh": "gym_rower.Bright",
+     "parent": "gym_rower",
+     "triangles": 432,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.47,
+       0.201,
+       -0.3276
+      ],
+      [
+       0.8099,
+       0.4475,
+       0.3275
+      ]
+     ]
+    },
+    {
+     "node": "gym_rower.Iron",
+     "mesh": "gym_rower.Iron",
+     "parent": "gym_rower",
+     "triangles": 560,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.935,
+       0.0,
+       -0.35
+      ],
+      [
+       0.935,
+       0.48,
+       0.35
+      ]
+     ]
+    },
+    {
+     "node": "gym_rower.Leather",
+     "mesh": "gym_rower.Leather",
+     "parent": "gym_rower",
+     "triangles": 404,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.48,
+       0.26,
+       -0.15
+      ],
+      [
+       0.4569,
+       0.3878,
+       0.15
+      ]
+     ]
+    },
+    {
+     "node": "gym_rower.Tread",
+     "mesh": "gym_rower.Tread",
+     "parent": "gym_rower",
+     "triangles": 504,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -1.0,
+       0.14,
+       -0.3453
+      ],
+      [
+       1.0,
+       0.5993,
+       0.3451
       ]
      ]
     },
@@ -3884,6 +4243,9 @@
     ],
     "Bright": [
      "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Leather": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.40)"
     ],
     "Wood": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"

@@ -177,7 +177,7 @@ fn every_named_piece_is_drawn() {
     let mut layout = ShipLayout::default();
     layout.rooms.push(ShipRoom {
         name: "bakery".to_owned(),
-        area: Rect2::from_xywh(0.0, 0.0, 12.0, 4.0),
+        area: Rect2::from_xywh(0.0, 0.0, 14.0, 4.0),
         floor_height: 0.0,
         ..ShipRoom::default()
     });

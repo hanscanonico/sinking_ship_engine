@@ -65,6 +65,9 @@ fn every_plan_finds_room_for_its_pieces() {
         (FurnitureKind::WaterCloset, 100),
         (FurnitureKind::LinenShelves, 8),
         (FurnitureKind::BakeOven, 2),
+        (FurnitureKind::GymRower, 2),
+        (FurnitureKind::GymCycle, 2),
+        (FurnitureKind::GymHorse, 2),
     ] {
         let found = counts.get(kind.name()).copied().unwrap_or(0);
         assert!(

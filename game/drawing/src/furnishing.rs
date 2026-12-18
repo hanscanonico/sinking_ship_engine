@@ -8,6 +8,7 @@ use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, ON_FLOOR, SHO
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{self, RoomWalls, Wall};
+use crate::service_fittings;
 use crate::ship_drawing;
 use crate::survey::Survey;
 use sim::ai::bot_floor_way::BotFloorWay;
@@ -136,6 +137,13 @@ const COUNTER: Spec = Spec::new(FurnitureKind::Counter, 1.5, 0.7, 1.0, 2);
 const SETTEE: Spec = Spec::new(FurnitureKind::Settee, 2.0, 0.8, 0.45, 1).apart(0.3);
 const ARMCHAIR: Spec = Spec::new(FurnitureKind::Armchair, 0.8, 0.8, 0.45, 2).apart(0.3);
 const WALL_BENCH: Spec = Spec::new(FurnitureKind::Bench, 2.0, 0.45, 0.45, 1);
+const ROWER: Spec = Spec::new(FurnitureKind::GymRower, 2.0, 0.7, 0.6, 1).apart(MACHINES_APART);
+const CYCLE: Spec = Spec::new(FurnitureKind::GymCycle, 1.5, 0.5, 1.2, 1).apart(MACHINES_APART);
+const HORSE: Spec = Spec::new(FurnitureKind::GymHorse, 1.2, 0.6, 1.15, 1).apart(MACHINES_APART);
+const MACHINES_APART: f64 = 1.5;
+/// Each machine in turn, that many times over.
+const MACHINES: [Spec; 3] = [HORSE, CYCLE, ROWER];
+const MACHINES_OF_EACH: usize = 2;
 
 /// Square metres of a hall's floor to each seat along its walls, and the most a piece of it gets.
 const HALL_TO_A_SEAT: f64 = 18.0;
@@ -163,6 +171,8 @@ enum Plan {
     },
     Sitting,
     Pantry,
+    /// Its machines along its two longest walls, turn about, clear of its wall bars.
+    Gymnasium,
 }
 
 fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
@@ -182,6 +192,9 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
     }
     if name.contains("sitting room") || name.contains("private promenade") {
         return Some(Plan::Sitting);
+    }
+    if name.contains("gymnasium") {
+        return Some(Plan::Gymnasium);
     }
     if says(Says::Washing) {
         return Some(if name.contains("wash place") {
@@ -259,7 +272,8 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> Vec<ShipBlocker> {
     let survey = Survey::new(layout);
     let kinds = survey.kinds().to_vec();
     let mut walls = survey.walls();
-    let leaves = door_leaves(layout);
+    let mut leaves = door_leaves(layout);
+    leaves.extend(wall_bars(&survey, layout, body));
     let mut made = Vec::new();
     for cells in whole_rooms(layout, &mut walls) {
         let Some(plan) = plan_of(&layout.rooms[cells[0]], kinds[cells[0]]) else {
@@ -309,6 +323,12 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> Vec<ShipBlocker> {
                 ..COUNTER
             }],
             Plan::Bakery => vec![OVEN, COUNTER],
+            Plan::Gymnasium => {
+                for fitter in &mut fitters {
+                    fitter.machines(&mut walls);
+                }
+                Vec::new()
+            }
         };
         for spec in specs {
             let mut left = spec.most;
@@ -330,6 +350,20 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> Vec<ShipBlocker> {
         );
     }
     made
+}
+
+/// Before each set of wall bars hung in her, a body's lane all round: no piece stands there.
+fn wall_bars(survey: &Survey, layout: &ShipLayout, body: Body) -> Vec<(Rect2, f64)> {
+    service_fittings::placements(survey, None, None, None, None)
+        .into_iter()
+        .filter(|placed| placed.part == service_fittings::WALL_BARS)
+        .map(|placed| {
+            let at = crate::axes::to_sim(placed.place.w_axis.truncate());
+            let kept = Rect2::new(Vec2::new(at.x, at.z), Vec2::ZERO)
+                .grow(service_fittings::BAR_BAY * 0.5 + body.lane);
+            (kept, layout.rooms[placed.room].floor_height)
+        })
+        .collect()
 }
 
 /// The longest berth that fits, cut a step at a time, where no whole one does.
@@ -506,7 +540,7 @@ struct Fitter<'a> {
     body: Body,
     runs: Vec<Wall>,
     ways: Vec<Way>,
-    /// Where its doors' leaves lie open.
+    /// Where its doors' leaves lie open, and before its wall bars.
     doors: Vec<Rect2>,
     /// Seats' spawns and bonus spots on its floor.
     spots: Vec<Vec2>,
@@ -610,6 +644,16 @@ impl<'a> Fitter<'a> {
 
     fn hall_seats(&self) -> usize {
         ((self.room.area.get_area() / HALL_TO_A_SEAT) as usize).min(HALL_SEATS)
+    }
+
+    fn machines(&mut self, walls: &mut RoomWalls) {
+        for _ in 0..MACHINES_OF_EACH {
+            for spec in MACHINES {
+                if self.place_up_to(walls, spec) == 1 && self.runs.len() > 1 {
+                    self.runs.swap(0, 1);
+                }
+            }
+        }
     }
 
     fn place_up_to(&mut self, walls: &mut RoomWalls, spec: Spec) -> usize {

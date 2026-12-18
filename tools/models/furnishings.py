@@ -13,6 +13,9 @@ bathtub       - 1.7 x 0.75 x 0.6: a roll-top bath on four feet, its taps at its 
 wash_basin    - 0.6 x 0.5 x 1.0: a glazed basin on its pedestal, a tiled splashback, two taps
 linen_shelves - 1.0 x 0.5 x 1.15: an open press of deal, its shelves stacked with folded linen
 bake_oven     - 1.6 x 1.2 x 1.2: a baker's oven, its iron front, two doors and their handles
+gym_rower     - 2.0 x 0.7 x 0.6: a rowing machine, its sliding seat between two sculls
+gym_cycle     - 1.5 x 0.5 x 1.2: a cycle racing machine on its stand, a dial before the rider
+gym_horse     - 1.2 x 0.6 x 1.15: an electric horse, a saddle on a ram over its motor's housing
 
 A wall piece has the wall's face as Y = 0 and stands out of it toward -Y:
 
@@ -33,6 +36,7 @@ from kit import (  # noqa: E402
     box,
     clear,
     cylinder,
+    hexagon,
     join,
     lathe,
     mesh,
@@ -224,6 +228,208 @@ def bake_oven(at):
     return owner
 
 
+def turned(bm, angle, axis, about=(0.0, 0.0, 0.0)):
+    """A form turned by an angle about an axis through a point."""
+    bmesh.ops.rotate(bm, cent=about, matrix=Matrix.Rotation(angle, 3, axis), verts=bm.verts)
+    return bm
+
+
+def wheel(radius, tyre, spokes, hub=0.03):
+    """A wheel about Y: its rim, its hub and its spokes."""
+    rim = lathe(
+        [
+            (radius - tyre, -tyre / 2),
+            (radius, -tyre / 2),
+            (radius, tyre / 2),
+            (radius - tyre, tyre / 2),
+            (radius - tyre, -tyre / 2),
+        ],
+        32,
+        "Y",
+    )
+    core = move(cylinder(hub, 0.08, 12, "Y", 0.004), (0.0, -0.04, 0.0))
+    bars = []
+    for index in range(spokes):
+        angle = 2 * math.pi * index / spokes
+        out = (math.cos(angle) * (radius - tyre / 2), 0.0, math.sin(angle) * (radius - tyre / 2))
+        bars.append(tube([(0.0, 0.0, 0.0), out], 0.004, 5))
+    return rim, join(core, *bars)
+
+
+def gym_rower(at):
+    """A rowing machine: two ash rails on iron feet, a sliding seat, a stretcher, two sculls on their riggers."""
+    owner = part("gym_rower", at)
+    rails = [slab(-1.0, 1.0, y - 0.03, y + 0.03, 0.14, 0.2, 0.006) for y in (-0.13, 0.13)]
+    stretcher = turned(slab(0.5, 0.54, -0.2, 0.2, 0.2, 0.52, 0.006), -0.45, "Y", (0.52, 0.0, 0.2))
+    deck = slab(-0.5, -0.14, -0.16, 0.16, 0.235, 0.26, 0.006)
+    handles = [tube([(0.12, y * 0.33, 0.46), (-0.3, y * 0.12, 0.583)], 0.017, 10) for y in (-1, 1)]
+    mesh(owner, "Tread", join(*rails, stretcher, deck, *handles), 40.0)
+    feet = [slab(x - 0.035, x + 0.035, -0.35, 0.35, 0.0, 0.14, 0.012) for x in (-0.9, 0.9)]
+    riggers = []
+    for y in (-1, 1):
+        riggers.append(
+            tube([(0.12, y * 0.16, 0.2), (0.12, y * 0.33, 0.3), (0.12, y * 0.33, 0.48)], 0.012, 8)
+        )
+        riggers.append(tube([(0.4, y * 0.16, 0.2), (0.12, y * 0.33, 0.3)], 0.009, 6))
+        riggers.append(slab(0.42, 0.62, y * 0.17 - 0.05, y * 0.17 + 0.05, 0.3, 0.32, 0.004))
+    mesh(owner, "Iron", join(*feet, *riggers), 40.0)
+    rams = []
+    for y in (-1, 1):
+        rams.append(tube([(0.8, y * 0.13, 0.23), (0.45, y * 0.25, 0.36)], 0.022, 10))
+        rams.append(tube([(0.45, y * 0.25, 0.36), (0.16, y * 0.32, 0.44)], 0.008, 6))
+    runners = [
+        move(cylinder(0.02, 0.04, 10, "Y", 0.003), (x, y * 0.13 - 0.02, 0.22))
+        for x in (-0.45, -0.19)
+        for y in (-1, 1)
+    ]
+    mesh(owner, "Bright", join(*rams, *runners), 40.0)
+    pad = slab(-0.48, -0.16, -0.15, 0.15, 0.26, 0.31, 0.02, 3)
+    straps = [
+        turned(
+            slab(0.47, 0.5, y * 0.1 - 0.045, y * 0.1 + 0.045, 0.3, 0.42, 0.004),
+            -0.45,
+            "Y",
+            (0.52, 0.0, 0.2),
+        )
+        for y in (-1, 1)
+    ]
+    mesh(owner, "Leather", join(pad, *straps), 40.0)
+    return owner
+
+
+def gym_cycle(at):
+    """A cycle racing machine: a road frame on an iron stand, its wheel free to spin, a dial before the rider."""
+    owner = part("gym_cycle", at)
+    crank, hub, head, saddle = (
+        (0.0, 0.0, 0.42),
+        (-0.42, 0.0, 0.42),
+        (0.42, 0.0, 0.9),
+        (-0.14, 0.0, 0.9),
+    )
+    rim, spokes = wheel(0.33, 0.03, 16)
+    move(rim, hub)
+    move(spokes, hub)
+    frame = [
+        tube([crank, saddle, (-0.16, 0.0, 0.98)], 0.016, 10),
+        tube([saddle, head], 0.016, 10),
+        tube([head, crank], 0.018, 10),
+        tube([(0.44, 0.0, 0.84), (0.46, 0.0, 1.02)], 0.02, 10),
+    ]
+    for y in (-0.05, 0.05):
+        frame.append(tube([crank, (hub[0], y, hub[2])], 0.01, 8))
+        frame.append(tube([saddle, (hub[0], y, hub[2])], 0.009, 8))
+        frame.append(tube([(0.44, y, 0.86), (0.52, y, 0.5), (0.56, y, 0.06)], 0.011, 8))
+    bars = tube(
+        [
+            (0.6, -0.2, 0.92),
+            (0.62, -0.2, 1.0),
+            (0.54, -0.19, 1.06),
+            (0.5, -0.06, 1.06),
+            (0.5, 0.06, 1.06),
+            (0.54, 0.19, 1.06),
+            (0.62, 0.2, 1.0),
+            (0.6, 0.2, 0.92),
+        ],
+        0.011,
+        8,
+    )
+    stem = tube([(0.46, 0.0, 1.02), (0.5, 0.0, 1.06)], 0.013, 8)
+    ring = move(cylinder(0.1, 0.008, 24, "Y"), (0.0, -0.06, 0.42))
+    cranks = [
+        tube([(0.0, -0.07, 0.42), (0.12, -0.07, 0.31), (0.12, -0.11, 0.31)], 0.009, 6),
+        tube([(0.0, 0.07, 0.42), (-0.12, 0.07, 0.53), (-0.12, 0.11, 0.53)], 0.009, 6),
+        tube([(0.0, -0.075, 0.42), (0.0, 0.075, 0.42)], 0.014, 8),
+    ]
+    mesh(owner, "Bright", join(rim, spokes, bars, stem, ring, *cranks), 40.0)
+    mesh(owner, "Signal", join(*frame), 40.0)
+    stand = [slab(-0.75, 0.75, y - 0.03, y + 0.03, 0.0, 0.05, 0.008) for y in (-0.22, 0.22)] + [
+        slab(x - 0.03, x + 0.03, -0.25, 0.25, 0.0, 0.06, 0.008) for x in (-0.66, 0.0, 0.66)
+    ]
+    props = [
+        tube([(hub[0], y * 0.07, hub[2]), (hub[0] - 0.14, y * 0.22, 0.05)], 0.012, 8)
+        for y in (-1, 1)
+    ] + [
+        tube([(hub[0], y * 0.07, hub[2]), (hub[0] + 0.14, y * 0.22, 0.05)], 0.012, 8)
+        for y in (-1, 1)
+    ]
+    post = tube([(0.66, 0.0, 0.05), (0.66, 0.0, 1.02)], 0.014, 8)
+    pedals = [
+        slab(0.07, 0.17, -0.19, -0.11, 0.3, 0.32, 0.004),
+        slab(-0.17, -0.07, 0.11, 0.19, 0.52, 0.54, 0.004),
+    ]
+    mesh(owner, "Iron", join(*stand, *props, post, *pedals), 40.0)
+    seat = slab(-0.3, -0.04, -0.07, 0.07, 0.98, 1.03, 0.022, 3)
+    grips = [tube([(0.6, y * 0.2, 0.92), (0.615, y * 0.2, 0.98)], 0.015, 8) for y in (-1, 1)]
+    mesh(owner, "Leather", join(seat, *grips), 40.0)
+    # The dial faces the rider (-X): a white face in a brass rim, its two hands.
+    face = move(cylinder(0.13, 0.012, 28, "X"), (0.648, 0.0, 1.06))
+    mesh(owner, "White", face, 40.0)
+    bezel = move(
+        lathe([(0.125, 0.0), (0.14, 0.0), (0.14, 0.03), (0.125, 0.03), (0.125, 0.0)], 28, "X"),
+        (0.64, 0.0, 1.06),
+    )
+    mesh(owner, "Brass", bezel, 40.0)
+    hands = [
+        tube([(0.645, 0.0, 1.06), (0.645, 0.07, 1.13)], 0.004, 5),
+        tube([(0.645, 0.0, 1.06), (0.645, -0.09, 1.09)], 0.004, 5),
+    ]
+    mesh(owner, "Letters", join(*hands), 40.0)
+    return owner
+
+
+def gym_horse(at):
+    """An electric horse: a saddle on a ram over an iron housing, its motor beside, stirrups and a rein bar."""
+    owner = part("gym_horse", at)
+    foot = slab(-0.6, 0.6, -0.28, 0.28, 0.0, 0.07, 0.015)
+    housing = slab(-0.26, 0.3, -0.2, 0.2, 0.07, 0.5, 0.02)
+    cap = slab(-0.29, 0.33, -0.23, 0.23, 0.48, 0.53, 0.012)
+    mesh(owner, "Iron", join(foot, housing, cap), 40.0)
+    motor = move(cylinder(0.14, 0.26, 20, "X", 0.02), (-0.56, 0.0, 0.23))
+    cradle = slab(-0.52, -0.34, -0.12, 0.12, 0.07, 0.12, 0.006)
+    bolts = [move(hexagon(0.03, 0.012), (x, y, 0.07)) for x in (-0.53, 0.53) for y in (-0.23, 0.23)]
+    mesh(owner, "Plate", join(motor, cradle, *bolts), 40.0)
+    ram = cylinder(0.05, 0.36, 16, base=0.5)
+    collar = cylinder(0.075, 0.05, 16, bevel=0.008, base=0.52)
+    rein = tube([(0.33, 0.0, 0.5), (0.5, 0.0, 0.8), (0.5, 0.0, 1.131)], 0.016, 10)
+    cross = tube([(0.5, -0.17, 1.131), (0.5, 0.17, 1.131)], 0.014, 10)
+    irons = []
+    for y in (-1, 1):
+        irons.append(
+            tube(
+                [
+                    (-0.07, y * 0.27, 0.36),
+                    (-0.06, y * 0.27, 0.48),
+                    (0.0, y * 0.27, 0.52),
+                    (0.06, y * 0.27, 0.48),
+                    (0.07, y * 0.27, 0.36),
+                ],
+                0.008,
+                6,
+            )
+        )
+        irons.append(slab(-0.075, 0.075, y * 0.27 - 0.03, y * 0.27 + 0.03, 0.345, 0.36, 0.003))
+    mesh(owner, "Bright", join(ram, collar, rein, cross, *irons), 40.0)
+    seat = lathe(
+        [(0.0, 0.84), (0.2, 0.84), (0.27, 0.88), (0.26, 0.93), (0.16, 0.96), (0.0, 0.955)], 20
+    )
+    squashed(seat, 1.3, 0.62)
+    pommel = move(
+        lathe([(0.0, 0.0), (0.07, 0.0), (0.06, 0.1), (0.03, 0.15), (0.0, 0.155)], 14),
+        (0.27, 0.0, 0.92),
+    )
+    cantle = slab(-0.36, -0.28, -0.13, 0.13, 0.92, 1.02, 0.03, 3)
+    flaps = [
+        slab(-0.16, 0.14, y * 0.165 - 0.012, y * 0.165 + 0.012, 0.62, 0.9, 0.01) for y in (-1, 1)
+    ]
+    leathers = [
+        slab(-0.02, 0.02, y * 0.27 - 0.004, y * 0.27 + 0.004, 0.5, 0.86, 0.002) for y in (-1, 1)
+    ]
+    mesh(owner, "Leather", join(seat, pommel, cantle, *flaps, *leathers), 40.0)
+    grips = [tube([(0.5, y * 0.17, 1.131), (0.5, y * 0.09, 1.131)], 0.019, 10) for y in (-1, 1)]
+    mesh(owner, "Wood", join(*grips), 40.0)
+    return owner
+
+
 def wall_shelf(at):
     """A deal shelf on two iron brackets, tins and jars standing on it."""
     owner = part("wall_shelf", at)
@@ -259,7 +465,17 @@ def wall_shelf(at):
 def build():
     clear()
     for index, make in enumerate(
-        (water_closet, bathtub, wash_basin, linen_shelves, bake_oven, wall_shelf)
+        (
+            water_closet,
+            bathtub,
+            wash_basin,
+            linen_shelves,
+            bake_oven,
+            wall_shelf,
+            gym_rower,
+            gym_cycle,
+            gym_horse,
+        )
     ):
         make((index * SPACING, 0.0, 0.0))
     stage()
