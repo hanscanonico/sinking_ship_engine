@@ -525,7 +525,8 @@ fn main() {
             &format!("settings_{name}"),
             none,
             &mut |ui| {
-                menus::draw_settings(ui, &look, &lang, &screen, &controls);
+                let scroll = (&mut menus::PageScroll::default(), 0.0);
+                menus::draw_settings(ui, &look, &lang, &screen, &controls, scroll);
             },
         );
     }

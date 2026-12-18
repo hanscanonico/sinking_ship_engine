@@ -29,7 +29,7 @@
 //! }
 //! if settings_open {
 //!     let controls = settings_menu.controls(&lang, &settings, &key_word, &|a| lang.t(menus::key_title(a)), &pad_word);
-//!     if let Some(i) = menus::draw_settings(&mut ui, &look, &lang, &settings_menu, &controls) { settings_menu.input(&mut settings, i) … }
+//!     if let Some(i) = menus::draw_settings(&mut ui, &look, &lang, &settings_menu, &controls, (&mut scroll, wheel)) { settings_menu.input(&mut settings, i) … }
 //! }
 //!
 //! // Out of a match: the main menu (or the credits in its plate's place).

@@ -332,6 +332,10 @@ impl<'a> Ui<'a> {
         self.ctx.mem.show_focus
     }
 
+    pub fn focused(&self) -> Option<Id> {
+        self.ctx.mem.focused
+    }
+
     pub fn button(
         &mut self,
         id: impl Into<Id>,
