@@ -45,6 +45,8 @@ pub struct BotFloorWay {
     asked: bool,
     /// Cell's found none from beyond Narrow: it looks again only within Narrow (#567).
     beyond: bool,
+    /// In a lane no square fits (ADR 0225): it makes for the nearest that a body stands on.
+    pinched: bool,
     settled: i32,
     /// Kept across searches so none allocates; a square's data counts only under its mark (Fresh).
     marks: Vec<i32>,
@@ -178,6 +180,9 @@ impl BotFloorWay {
     /// Of Cell, where it found none: the #360 rule's 0.9 m doorway leaves a lane narrower than Cell.
     pub const FINER: f64 = 0.5;
 
+    /// How far round a bot in a lane no square fits looks for one a body stands on, in metres.
+    pub const OUT: f64 = 3.0;
+
     /// Finer only this near the end: on a far one's floor it settles too many squares to find it.
     pub const NARROW: f64 = Self::MARGIN;
 
@@ -237,6 +242,7 @@ impl BotFloorWay {
             short: false,
             asked: false,
             beyond: false,
+            pinched: false,
             settled: 0,
             marks: Vec::new(),
             stands: Vec::new(),
@@ -276,6 +282,7 @@ impl BotFloorWay {
             self.way_leg = leg.cloned();
             self.finds = Self::FINDS;
             self.beyond = false;
+            self.pinched = false;
             self.asked = false;
             self.wait = 0;
         } else if leg.is_none() && !self.way.is_empty() && Self::flat(self.way_to, to) > Self::NEAR
@@ -375,7 +382,12 @@ impl BotFloorWay {
                 keep: &keep,
             };
             if !self.seek(&look) {
-                return Vec3::INF;
+                let out = if self.pinched {
+                    self.way_out(deck, from, &keep)
+                } else {
+                    None
+                };
+                return out.unwrap_or(Vec3::INF);
             }
 
             near = 0;
@@ -407,6 +419,12 @@ impl BotFloorWay {
             heads,
             keep,
         } = *look;
+        if self.pinched {
+            // From such a lane a search settles one square: it is asked again at every look.
+            self.finds = Self::FINDS;
+            self.beyond = false;
+        }
+
         if self.finds == 0 {
             return false;
         }
@@ -419,6 +437,7 @@ impl BotFloorWay {
         if self.holds_straight(deck, from, to, heads, keep)
             && (narrow || !(self.asked || self.leaves(deck, from, surface, leg, heads)))
         {
+            self.pinched = false;
             return false;
         }
 
@@ -434,6 +453,8 @@ impl BotFloorWay {
         }
 
         self.way_to = end;
+        // Its own square settled and no other: none beside it holds a body.
+        self.pinched = self.way.is_empty() && self.settled == 1;
         self.short = !self.way.is_empty() && self.way[self.way.len() - 1] != end;
         let ends = self.way.is_empty() && self.stands(deck, from, surface, keep, self.snug);
         if ends && !narrow {
@@ -444,6 +465,55 @@ impl BotFloorWay {
         }
 
         !self.way.is_empty()
+    }
+
+    /// The nearest square a body stands on that a walk straight reaches, within Out.
+    fn way_out(&self, deck: &Surfaces, from: Vec3, keep: &[i32]) -> Option<Vec3> {
+        let side = Self::CELL;
+        let reach = SimMath::ceil_to_int(Self::OUT / side);
+        let x0 = SimMath::round_half_away(from.x / side);
+        let z0 = SimMath::round_half_away(from.z / side);
+        let mut best: Option<(f64, Vec3)> = None;
+        for dz in -reach..reach + 1 {
+            for dx in -reach..reach + 1 {
+                let point = Vec3::new((x0 + dx as f64) * side, from.y, (z0 + dz as f64) * side);
+                let off = Self::flat(from, point);
+                // A square at its feet is no way out: on a pedestal it would stand there for good.
+                let apart = off >= side * 2.0 && off <= Self::OUT;
+                if !apart || best.is_some_and(|(least, _)| off >= least) {
+                    continue;
+                }
+
+                if self.open_floor(deck, point, side, keep)
+                    && self.walks(deck, from, point, keep, f64::INFINITY)
+                {
+                    best = Some((off, point));
+                }
+            }
+        }
+
+        best.map(|(_, point)| point)
+    }
+
+    /// A square a body stands on with two beside it: a search from it has somewhere to go.
+    fn open_floor(&self, deck: &Surfaces, point: Vec3, side: f64, keep: &[i32]) -> bool {
+        let holds = |at: Vec3| {
+            let surface = deck.under(at, self.rules.step_height, Surfaces::NONE);
+            self.stands(deck, at, surface, keep, self.snug)
+        };
+        if !holds(point) {
+            return false;
+        }
+
+        let beside = [(side, 0.0), (-side, 0.0), (0.0, side), (0.0, -side)];
+        let mut held = 0;
+        for (dx, dz) in beside {
+            if holds(Vec3::new(point.x + dx, point.y, point.z + dz)) {
+                held += 1;
+            }
+        }
+
+        held >= 2
     }
 
     /// Never onto a stair not of keep (Strays): up or down it leads where the route comes back.
