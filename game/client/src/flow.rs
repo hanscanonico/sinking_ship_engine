@@ -574,6 +574,12 @@ impl Flow {
             Some(family) => self.bindings.pad.words(&self.lang, family),
             None => self.bindings.words(&self.lang),
         };
+        if self.pad.is_some() && self.settings.swap_sticks {
+            let stick = self.lang.t("Right stick");
+            for way in ["move_up", "move_down", "move_left", "move_right"] {
+                self.keys.set(way, &stick, &stick);
+            }
+        }
     }
 
     pub fn menu(&self) -> &MainMenu {
@@ -1574,7 +1580,11 @@ impl Flow {
 
     fn settings_input(&mut self, under: Under, input: SettingsInput) -> Vec<Effect> {
         match self.settings_menu.input(&mut self.settings, input) {
-            Some(SettingsAction::Apply { window }) => vec![Effect::ApplySettings { window }],
+            Some(SettingsAction::Apply { window }) => {
+                // The sticks swapped: the hints name the other.
+                self.say_keys();
+                vec![Effect::ApplySettings { window }]
+            }
             Some(SettingsAction::UseLanguage(code)) => {
                 self.lang = Language::load(&code, &self.data_root);
                 self.say_keys();
@@ -2132,6 +2142,28 @@ mod tests {
         flow.press(Press::AskLeave(PauseChoice::Menu));
         flow.press(Press::Pause(PauseChoice::Menu));
         assert_eq!((flow.asking(), flow.state()), (None, State::Menu));
+    }
+
+    #[test]
+    fn the_hints_name_the_stick_that_walks_once_the_sticks_are_swapped() {
+        let folder = temp_folder("sticks");
+        let mut flow = flow(&folder);
+        flow.in_hand(Some(shoal_app::PadFamily::Xbox));
+        assert_eq!(flow.keys().word("move_up"), "Left stick");
+        flow.press(Press::Menu(MenuInput::Settings));
+        flow.press(Press::Settings(SettingsInput::Toggle(
+            Setting::SwapSticks,
+            true,
+        )));
+        assert_eq!(flow.keys().word("move_up"), "Right stick", "at once");
+        flow.in_hand(None);
+        assert_eq!(
+            flow.keys().word("move_up"),
+            "W",
+            "the keys are not the sticks"
+        );
+        flow.press(Press::Settings(SettingsInput::Back));
+        assert!(GameSettings::read(&folder.join("settings.json")).swap_sticks);
     }
 
     #[test]

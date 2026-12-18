@@ -1,0 +1,7 @@
+# The sticks swapped and dead to 40 % (run with --menu and a --settings folder whose
+# settings.json has "swapSticks": true, "stickDeadZone": 0.4): the right stick walks the seat
+# (feet), the left at 0.3 turns nothing (look), at its rim it turns.
+until Play 60; pad a; until Go 120; wait 3; log
+stick right 0 -1; wait 1.5; stick right 0 0; wait 0.3; log
+stick left 0.3 0; wait 3; stick left 0 0; wait 0.3; log
+stick left 1 0; wait 0.5; stick left 0 0; wait 0.3; log; wait 0.3; quit

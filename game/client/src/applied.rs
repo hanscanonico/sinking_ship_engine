@@ -13,13 +13,49 @@ use crate::match_loop::PITCH_LIMIT;
 /// Radians.
 pub const FLY_PITCH_LIMIT: f32 = 1.5;
 
+/// A pad's sticks as the player set them (ADR 0215).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sticks {
+    /// The share of a stick's reach that counts for nothing.
+    pub dead: f32,
+    /// The right walks and the left looks.
+    pub swapped: bool,
+}
+
+impl Sticks {
+    pub fn of(settings: &GameSettings) -> Sticks {
+        Sticks {
+            dead: settings.stick_dead_zone,
+            swapped: settings.swap_sticks,
+        }
+    }
+
+    /// x right, y down, no longer than one.
+    pub fn walk(&self, pad: &shoal_app::Pad) -> (f64, f64) {
+        if self.swapped {
+            pad.right_past(self.dead)
+        } else {
+            pad.left_past(self.dead)
+        }
+    }
+
+    pub fn look(&self, pad: &shoal_app::Pad) -> (f64, f64) {
+        if self.swapped {
+            pad.left_past(self.dead)
+        } else {
+            pad.right_past(self.dead)
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {
     /// Radians a mouse count.
     pub turn: f64,
-    /// Radians a second, the right stick at its rim.
+    /// Radians a second, the looking stick at its rim.
     pub stick_turn: f64,
     pub invert_y: bool,
+    pub sticks: Sticks,
 }
 
 impl Default for Look {
@@ -34,6 +70,7 @@ impl Look {
             turn: settings.mouse_radians(),
             stick_turn: f64::from(settings.stick_deg_per_second).to_radians(),
             invert_y: settings.invert_y,
+            sticks: Sticks::of(settings),
         }
     }
 
@@ -52,7 +89,7 @@ impl Look {
         if !input.grabbed {
             return (0.0, 0.0);
         }
-        let (x, y) = input.pad.right();
+        let (x, y) = self.sticks.look(&input.pad);
         // Squared: fine near the middle, the whole rate at the rim.
         let rate = x.hypot(y) * self.stick_turn * dt / self.turn.max(1e-9);
         let (dx, dy) = input.mouse_delta;
@@ -289,6 +326,31 @@ mod tests {
                 _ => panic!("{time:?}: the hold comes and goes with the brightness"),
             }
         }
+    }
+
+    #[test]
+    fn the_sticks_walk_and_look_as_the_settings_say() {
+        let mut input = shoal_app::Input::default();
+        input.inject_sticks((0.3, 0.0), (0.0, -1.0));
+        let plain = Sticks::of(&GameSettings::default());
+        assert_eq!(plain.walk(&input.pad), input.pad.left(), "the engine's own");
+        assert_eq!(plain.look(&input.pad), input.pad.right());
+        assert!(plain.walk(&input.pad).0 > 0.0);
+        let mine = Sticks::of(&GameSettings {
+            stick_dead_zone: 0.4,
+            swap_sticks: true,
+            ..GameSettings::default()
+        });
+        assert_eq!(
+            mine.look(&input.pad),
+            (0.0, 0.0),
+            "the left, inside its dead zone"
+        );
+        let (x, y) = mine.walk(&input.pad);
+        assert!(
+            x.abs() < 1e-9 && (y + 1.0).abs() < 1e-9,
+            "the right walks: {x} {y}"
+        );
     }
 
     #[test]
