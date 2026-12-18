@@ -136198,6 +136198,72 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [11.6625, 3.5375, 1.2, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.525,
+      "fitted": false,
+      "name": "gym_horse"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [13.7625, 7.65, 1.5, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.575,
+      "fitted": false,
+      "name": "gym_cycle"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [22.2125, 3.5375, 2.0, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 8.975,
+      "fitted": false,
+      "name": "gym_rower"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [16.7625, 7.55, 1.2, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.525,
+      "fitted": false,
+      "name": "gym_horse"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [14.3625, 3.5375, 1.5, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.575,
+      "fitted": false,
+      "name": "gym_cycle"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [19.4625, 7.45, 2.0, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 8.975,
+      "fitted": false,
+      "name": "gym_rower"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [35.4675, -6.37, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,

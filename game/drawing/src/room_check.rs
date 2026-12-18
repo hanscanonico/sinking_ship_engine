@@ -887,6 +887,9 @@ fn belongs(piece: FurnitureKind, room: &ShipRoom, kind: RoomKind) -> bool {
         FurnitureKind::WashBasin => washing || sleeping,
         FurnitureKind::Berth => sleeping || name.contains("hospital"),
         FurnitureKind::BakeOven => cooking,
+        FurnitureKind::GymRower | FurnitureKind::GymCycle | FurnitureKind::GymHorse => {
+            name.contains("gymnasium")
+        }
         FurnitureKind::LinenShelves => {
             matches!(kind, RoomKind::Service | RoomKind::Locker) || name.contains("linen")
         }
@@ -962,6 +965,18 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
             piece: "linen press",
             kinds: &[FurnitureKind::LinenShelves],
             parts: &["linen_shelves"],
+        });
+    }
+    if name.contains("gymnasium") {
+        return Some(Need {
+            room: "a gymnasium",
+            piece: "machine",
+            kinds: &[
+                FurnitureKind::GymRower,
+                FurnitureKind::GymCycle,
+                FurnitureKind::GymHorse,
+            ],
+            parts: &["gym_rower", "gym_cycle", "gym_horse"],
         });
     }
     if kind == RoomKind::Dining || (kind == RoomKind::Saloon && says(Says::Mess)) {
