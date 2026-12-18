@@ -1842,3 +1842,22 @@ msgstr "Une seconde vie est dépensée"
 
 msgid "The finder pings"
 msgstr "Le détecteur sonne"
+
+# The day's sinking
+msgid "Seven tides"
+msgstr "Sept marées"
+
+msgid "Play the day's sinking seven days running."
+msgstr "Jouez le naufrage du jour sept jours de suite."
+
+msgid "Days' sinkings played · %d"
+msgstr "Naufrages du jour joués · %d"
+
+msgid "Most days running · %d"
+msgstr "Plus longue suite de jours · %d"
+
+msgid "Today's sinking · %s"
+msgstr "Naufrage du jour · %s"
+
+msgid "Today's sinking · %s · best %s"
+msgstr "Naufrage du jour · %s · meilleur %s"

@@ -67,6 +67,8 @@ pub enum MenuInput {
     /// The "Custom match" fold pressed.
     Fold,
     Play,
+    /// The day's sinking (ADR 0190).
+    Daily,
     /// The bots play, nobody here.
     Watch,
     Settings,
@@ -81,6 +83,8 @@ pub enum MenuInput {
 pub enum MenuAction {
     /// MatchLoop.Play; watched when nobody plays.
     Play(MatchChoices),
+    /// The day's ship and seed, the rest as a new match has it.
+    PlayDaily,
     /// Put it on the sky and save it with the settings.
     PickTime(TimeOfDay),
     OpenSettings,
@@ -308,6 +312,7 @@ impl MainMenu {
                 self.problem.clear();
                 return Some(MenuAction::Play(picked));
             }
+            MenuInput::Daily => return (!self.baking).then_some(MenuAction::PlayDaily),
             MenuInput::Settings => return Some(MenuAction::OpenSettings),
             MenuInput::Credits => return Some(MenuAction::OpenCredits),
             MenuInput::Logbook => return Some(MenuAction::OpenLogbook),

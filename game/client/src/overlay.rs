@@ -397,6 +397,7 @@ impl Overlay {
                             env!("LAST_ONE_DRY_COMMIT")
                         ),
                         typed: heard.typed.clone(),
+                        daily: flow.daily_words(),
                     };
                     presses.extend(
                         menus::draw_main_menu(&mut ui, look, lang, flow.menu(), &menu_view)
