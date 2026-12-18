@@ -20,6 +20,8 @@ no match two players could compare: every match is of a seed drawn for it.
    kept. Its page says the days played and the longest run.
 4. **A thirteenth honour, Seven tides**: the day's sinking played seven days running.
 5. Play again after it is an ordinary match of a new seed, not the day's again.
+6. **Its results say the day's standing** under her fate: "Today's sinking · best 3rd · 4th day
+   running", the best made of the day so far and the days played running.
 
 ## Consequences
 
