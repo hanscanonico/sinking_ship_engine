@@ -496,6 +496,8 @@ struct Outcome {
     /// As a replay keeps the input log (ADR 0062).
     log_bytes: usize,
     replay_s: f64,
+    /// How many of each kind of event the match had.
+    events: BTreeMap<String, u32>,
 }
 
 /// Bytes its thread held; the bots free the step's snapshots, so their share can go below nought.
@@ -878,6 +880,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
         sunk_s: -1,
         memory: Memory::default(),
         eyes: BTreeMap::new(),
+        events: BTreeMap::new(),
         log_bytes: 0,
         replay_s: 0.0,
     };
@@ -949,6 +952,12 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
             let held = live_bytes();
             let events = runner.step();
             let (ms, wall_ms) = t.ms();
+            for event in events.iter() {
+                *outcome
+                    .events
+                    .entry(format!("{:?}", event.kind))
+                    .or_default() += 1;
+            }
             {
                 let now = live_bytes();
                 let spent = *timed.spent.lock().unwrap();
@@ -1166,13 +1175,18 @@ fn report_json(o: &Options, outcomes: &[Outcome]) -> String {
         } else {
             let _ = write!(
                 j,
-                "\"ticks\": {}, \"seconds\": {:.1}, \"sunk_s\": {}, \"over\": {}, \"winner\": {}, \"left\": {}, \"digest\": {}, \"load_s\": {:.2}, \"wall_s\": {:.2}, \"replay_s\": {:.2}, \"log_bytes\": {}, \"memory\": {}, \"tick_ms\": {{\"p50\": {:.3}, \"p99\": {:.3}, \"max\": {:.3}}}, \"worst_ticks\": [{}], \"panic\": {}, \"counts\": {{{}}}, \"findings\": [",
+                "\"ticks\": {}, \"seconds\": {:.1}, \"sunk_s\": {}, \"over\": {}, \"winner\": {}, \"left\": {}, \"events\": {{{}}}, \"digest\": {}, \"load_s\": {:.2}, \"wall_s\": {:.2}, \"replay_s\": {:.2}, \"log_bytes\": {}, \"memory\": {}, \"tick_ms\": {{\"p50\": {:.3}, \"p99\": {:.3}, \"max\": {:.3}}}, \"worst_ticks\": [{}], \"panic\": {}, \"counts\": {{{}}}, \"findings\": [",
                 m.ticks,
                 m.ticks as f64 / Ticks::RATE as f64,
                 m.sunk_s,
                 m.over,
                 m.winner,
                 m.left,
+                m.events
+                    .iter()
+                    .map(|(kind, count)| format!("\"{kind}\": {count}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
                 json_text(&m.digest),
                 m.load_s,
                 m.wall_s,
