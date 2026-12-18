@@ -102,6 +102,7 @@ pub struct Pad {
     going: Option<Way>,
     /// Seconds to the next step while `going`.
     again_in: f64,
+    lost: bool,
     pub family: PadFamily,
 }
 
@@ -113,6 +114,16 @@ impl Pad {
     /// Since the last frame.
     pub fn pressed(&self, button: PadButton) -> bool {
         self.pressed & button.bit() != 0
+    }
+
+    /// Pulled out this frame while it was the device in hand.
+    pub fn lost(&self) -> bool {
+        self.lost
+    }
+
+    pub fn lose(&mut self) {
+        self.let_go();
+        self.lost = true;
     }
 
     /// x right, y down, no longer than one.
@@ -221,6 +232,7 @@ impl Pad {
     pub(crate) fn end_frame(&mut self) {
         self.pressed = 0;
         self.steps = Steps::default();
+        self.lost = false;
     }
 }
 
@@ -373,10 +385,12 @@ impl Pads {
         }
     }
 
-    pub(crate) fn poll(&mut self, pad: &mut Pad, dt: f64) {
+    /// Whether the pad it followed was pulled out.
+    pub(crate) fn poll(&mut self, pad: &mut Pad, dt: f64) -> bool {
         let Some(gilrs) = &mut self.gilrs else {
-            return;
+            return false;
         };
+        let mut gone = false;
         while let Some(event) = gilrs.next_event() {
             let touched = match event.event {
                 EventType::ButtonPressed(..) => true,
@@ -410,6 +424,7 @@ impl Pads {
                 EventType::Disconnected => {
                     pad.let_go();
                     self.active = None;
+                    gone = true;
                 }
                 _ => {}
             }
@@ -422,6 +437,7 @@ impl Pads {
             );
         }
         pad.advance(dt);
+        gone
     }
 }
 

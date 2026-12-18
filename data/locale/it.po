@@ -133,6 +133,9 @@ msgstr "Calcolo del naufragio in corso"
 msgid "Paused"
 msgstr "In pausa"
 
+msgid "Gamepad disconnected"
+msgstr "Controller scollegato"
+
 msgid "Resume"
 msgstr "Riprendi"
 

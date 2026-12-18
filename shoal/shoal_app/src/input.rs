@@ -93,6 +93,12 @@ impl Input {
         self.on_pad = true;
     }
 
+    /// The pad in hand pulled out: let go, and the keys and mouse the device again.
+    pub fn lose_pad(&mut self) {
+        self.pad.lose();
+        self.on_pad = false;
+    }
+
     /// Raw, x right, y down.
     pub fn inject_sticks(&mut self, left: (f32, f32), right: (f32, f32)) {
         self.pad.push(left, right);
@@ -219,5 +225,19 @@ mod tests {
         input.window_event(&WindowEvent::Focused(false));
         assert!(!input.pad.held(PadButton::RightTrigger));
         assert_eq!(input.pad.left(), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_pad_pulled_out_lets_go_and_says_so_for_its_frame_alone() {
+        let mut input = Input::default();
+        input.inject_pad(PadButton::RightTrigger, true);
+        input.inject_sticks((0.0, -1.0), (0.0, 0.0));
+        assert!(input.on_pad && !input.pad.lost());
+        input.lose_pad();
+        assert!(input.pad.lost() && !input.on_pad);
+        assert!(!input.pad.held(PadButton::RightTrigger));
+        assert_eq!(input.pad.left(), (0.0, 0.0));
+        input.end_frame();
+        assert!(!input.pad.lost());
     }
 }
