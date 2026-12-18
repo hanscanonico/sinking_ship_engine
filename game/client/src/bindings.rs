@@ -187,6 +187,24 @@ pub const HANDS: [(&str, i32); 4] = [
     ("grab", InputFrame::GRAB),
 ];
 
+/// Brace and grab held by one press and let go by the next (ADR 0210).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Latch {
+    was: i32,
+    on: i32,
+}
+
+impl Latch {
+    const KEPT: i32 = InputFrame::BRACE | InputFrame::GRAB;
+
+    /// `held` as the keys and the pad give them this frame; what the seat is given.
+    pub fn through(&mut self, held: i32) -> i32 {
+        self.on ^= held & !self.was & Self::KEPT;
+        self.was = held;
+        (held & !Self::KEPT) | self.on
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Asked {
     /// Screen-relative, x right, y down.
@@ -502,6 +520,33 @@ mod tests {
 
     fn english() -> Language {
         Language::english()
+    }
+
+    #[test]
+    fn a_press_holds_brace_and_grab_until_the_next_and_leaves_the_rest_as_held() {
+        let (brace, grab) = (InputFrame::BRACE, InputFrame::GRAB);
+        let (jump, shove) = (InputFrame::JUMP, InputFrame::SHOVE);
+        let mut latch = Latch::default();
+        assert_eq!(latch.through(0), 0);
+        assert_eq!(latch.through(brace), brace, "pressed: held");
+        assert_eq!(
+            latch.through(brace),
+            brace,
+            "kept down: one press, not many"
+        );
+        assert_eq!(latch.through(0), brace, "let go: still held");
+        assert_eq!(latch.through(jump), brace | jump);
+        assert_eq!(latch.through(0), brace, "a jump lasts as long as its key");
+        assert_eq!(latch.through(grab | shove), brace | grab | shove);
+        assert_eq!(latch.through(shove), brace | grab | shove);
+        assert_eq!(
+            latch.through(brace | shove),
+            grab | shove,
+            "pressed again: let go"
+        );
+        assert_eq!(latch.through(0), grab);
+        assert_eq!(latch.through(grab), 0);
+        assert_eq!(Latch::default().through(brace | grab), brace | grab);
     }
 
     #[test]

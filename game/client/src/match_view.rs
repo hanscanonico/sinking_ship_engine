@@ -68,6 +68,7 @@ pub struct MatchView {
     pub alpha: f64,
     /// For the frame times at exit; 0 none yet.
     pub made_on: Arc<std::sync::atomic::AtomicU64>,
+    pub latch: bindings::Latch,
     kick: ViewKick,
     rumble: Rumble,
     /// The tick `kick` last followed.
@@ -93,6 +94,7 @@ impl MatchView {
             seen_from: None,
             alpha: 0.0,
             made_on: Arc::default(),
+            latch: bindings::Latch::default(),
             kick: ViewKick::default(),
             rumble: Rumble::default(),
             kicked: -1,
@@ -131,8 +133,17 @@ impl MatchView {
     }
 
     /// LocalInputSource: written every frame, taken by the seat's source at the next tick.
-    pub fn wish(&self, input: &Input, look: applied::Look, keys: &KeyBindings, dt: f64) {
+    pub fn wish(
+        &mut self,
+        input: &Input,
+        look: applied::Look,
+        (keys, press_to_hold): (&KeyBindings, bool),
+        dt: f64,
+    ) {
         let detached = self.free || self.ghost_walks();
+        if detached || !press_to_hold {
+            self.latch = bindings::Latch::default();
+        }
         let Some(game) = &self.game else { return };
         let mut wish = game.wish();
         if !detached {
@@ -144,7 +155,11 @@ impl MatchView {
             hands(input, keys)
         };
         wish.stick = sim::Vec2::new(asked.stick.0, asked.stick.1);
-        wish.buttons = asked.buttons;
+        wish.buttons = if press_to_hold {
+            self.latch.through(asked.buttons)
+        } else {
+            asked.buttons
+        };
     }
 
     /// None while the eye flies free or the ghost walks: every seat is drawn then.
@@ -402,6 +417,7 @@ impl MatchView {
         self.game = None;
         self.ghost = None;
         self.lit = -1;
+        self.latch = bindings::Latch::default();
         self.kick = ViewKick::default();
         self.rumble = Rumble::default();
         self.kicked = -1;

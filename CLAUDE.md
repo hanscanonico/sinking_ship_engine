@@ -103,7 +103,8 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   slow frames, problems); `--kind feed,banner --seat N --from 1:30 --to 2:00 --grep TEXT` list
   records, `--fields a,b`, `--json`, `--limit N` (50; `--last` the latest).
 - A state record holds `ev`, the exposure its frame was metered to (EV100; `--kind state
-  --fields ev,feet`): about 15 on a sunlit deck, 6 to 8 in her rooms by day, 0 at night.
+  --fields ev,feet`): about 15 on a sunlit deck, 6 to 8 in her rooms by day, 0 at night. Its
+  `buttons` are what the seat is given: shove 1, brace 2, jump 4, grab 8.
 
 The look held to a baseline (GPU): 19 fixed shots across the fleet (`--list`) compared pixel
 by pixel with the accepted ones in `looks/baseline` (tracked, in LFS). They are deterministic,

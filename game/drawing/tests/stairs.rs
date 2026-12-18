@@ -2,8 +2,9 @@ use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings};
 use drawing::mesh_builder::MeshBuilder;
+use drawing::paint::Finish;
 use drawing::ship_drawing::{self, BodyScope, PAINTS};
-use drawing::stair_fittings::{self, SideRail, STRINGER_DEEP};
+use drawing::stair_fittings::{self, SideRail, OAK_RAIL, STRINGER_DEEP};
 use glam::Vec3;
 use sim::ship_ramp::RampAxis;
 
@@ -230,5 +231,38 @@ fn her_body_leaves_to_each_family_what_its_models_draw() {
             furnished(short(part)) < whole,
             "short of {part}, fewer left out"
         );
+    }
+}
+
+#[test]
+fn a_stair_in_an_oak_lined_hall_has_one_thick_oak_rail() {
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        let kit = EveryPart;
+        let mut fittings = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+        stair_fittings::dress(&mut fittings);
+        let (mut oak, mut plain) = (0, 0);
+        for placed in &fittings.placements {
+            if placed.part != "stair_rail" {
+                continue;
+            }
+            let thick = placed.place.transform_vector3(Vec3::Y).length();
+            if placed.coats.painted == Some(Finish::Wood) {
+                oak += 1;
+                assert!(
+                    (thick - OAK_RAIL).abs() < 1e-4,
+                    "{name}: an oak rail {thick}"
+                );
+            } else {
+                plain += 1;
+                assert!(thick <= 1.0 + 1e-4, "{name}: a rail {thick} thick");
+            }
+        }
+        if name == "titanic" {
+            assert!(oak >= 10, "{oak} oak rails on her halls' stairs");
+            assert!(plain > 100, "{plain} rails elsewhere");
+        } else {
+            assert_eq!(oak, 0, "{name} has no oak-lined hall");
+        }
     }
 }
