@@ -240,6 +240,16 @@ msgstr "desactivada"
 msgid "Press a key…"
 msgstr "Pulsa una tecla…"
 
+msgid "Press a button…"
+msgstr "Pulsa un botón…"
+
+msgid "Gamepad"
+msgstr "Mando"
+
+msgctxt "pad"
+msgid "Reset to defaults"
+msgstr "Restablecer los botones"
+
 msgid "Replay's key"
 msgstr "Tecla de repetición"
 

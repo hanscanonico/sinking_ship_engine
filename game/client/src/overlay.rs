@@ -40,6 +40,9 @@ pub struct PadHeard {
     pub nav: Nav,
     /// Pauses a match, leaves the pause, the settings and a replay, plays again.
     pub start: bool,
+    /// One just pressed that an action can be given: the settings' gamepad page takes it.
+    pub button: Option<PadButton>,
+    pub family: shoal_app::PadFamily,
 }
 
 fn either(a: Nav, b: Nav) -> Nav {
@@ -90,6 +93,10 @@ impl Heard {
                     }
                 },
                 start: input.pad.pressed(PadButton::Start),
+                button: crate::pad::BUTTONS
+                    .into_iter()
+                    .find(|b| crate::pad::bindable(*b) && input.pad.pressed(*b)),
+                family: input.pad.family,
             },
             typed: Typed {
                 text: input.typed.clone(),
@@ -307,14 +314,21 @@ impl Overlay {
             matches!(flow.state(), State::Settings { .. })
                 && flow.settings_menu().rebinding.is_some()
         });
+        let hears_pad = listening && view.flow.is_some_and(|f| f.settings_menu().hears_pad());
         let input = shoal_ui::Input {
             mouse: heard
                 .mouse
                 .map(|(x, y)| Vec2::new(x as f32, y as f32) / scale),
             mouse_down: heard.mouse_down && !listening,
             nav: if listening {
+                // A pad's row hears B as a button to give: Start and Escape are its ways out.
+                let back = if hears_pad {
+                    heard.nav.back || heard.pad.start
+                } else {
+                    nav.back
+                };
                 Nav {
-                    back: nav.back,
+                    back,
                     ..Nav::default()
                 }
             } else {
@@ -504,20 +518,26 @@ impl Overlay {
                     }
                 }
                 State::Settings { .. } => {
-                    // The rows bind the keyboard, whatever is in hand.
+                    // Each page's rows bind its own device, whatever is in hand.
                     let keys = flow.bindings().words(lang);
+                    let buttons = flow.bindings().pad.words(lang, heard.pad.family);
                     let controls = flow.settings_menu().controls(
                         lang,
                         flow.settings(),
                         &|action| keys.word(action).to_string(),
                         &|action| lang.t(menus::key_title(action)),
+                        &|action| buttons.both(action).to_string(),
                     );
                     if let Some(input) =
                         menus::draw_settings(&mut ui, look, lang, flow.settings_menu(), &controls)
                     {
                         presses.push(Press::Settings(input));
                     }
-                    if listening {
+                    if hears_pad {
+                        if let Some(button) = heard.pad.button {
+                            keyed.push(Press::BindPad(button));
+                        }
+                    } else if listening {
                         if let Some(key) = heard.pressed.iter().find(|k| k.bindable()) {
                             keyed.push(Press::Bind(*key));
                         }
@@ -925,7 +945,11 @@ mod tests {
         let (mut flow, folder) = flow("pad");
         let mut overlay = Overlay::new();
         let on_pad = |nav: Nav, start: bool| Heard {
-            pad: PadHeard { nav, start },
+            pad: PadHeard {
+                nav,
+                start,
+                ..PadHeard::default()
+            },
             ..Heard::default()
         };
         let south = on_pad(
@@ -975,6 +999,42 @@ mod tests {
         );
         let (_, presses) = build(&mut overlay, &flow, &start);
         assert_eq!(presses, [Press::Settings(SettingsInput::Back)]);
+
+        // The gamepad's page says its buttons; a row waiting takes B as a button, Start as Back.
+        flow.press(Press::Settings(SettingsInput::Page(3)));
+        build(&mut overlay, &flow, &Heard::default());
+        build(&mut overlay, &flow, &Heard::default());
+        let said: Vec<String> = overlay.ctx.labels().into_iter().map(|l| l.text).collect();
+        for word in ["Gamepad", "RT / X", "d-pad left", "L3"] {
+            assert!(said.iter().any(|said| said == word), "{word}: {said:?}");
+        }
+        assert!(!said.iter().any(|said| said == "Forward"), "the stick's");
+        flow.press(Press::Settings(SettingsInput::Listen("grab".into())));
+        build(&mut overlay, &flow, &Heard::default());
+        build(&mut overlay, &flow, &Heard::default());
+        let said: Vec<String> = overlay.ctx.labels().into_iter().map(|l| l.text).collect();
+        assert!(
+            said.iter().any(|said| said == "Press a button…"),
+            "{said:?}"
+        );
+        let pressed = |button| Heard {
+            pad: PadHeard {
+                button: Some(button),
+                ..east.pad
+            },
+            ..Heard::default()
+        };
+        let (_, presses) = build(&mut overlay, &flow, &pressed(PadButton::East));
+        assert_eq!(presses, [Press::BindPad(PadButton::East)], "not Back");
+        flow.press(Press::BindPad(PadButton::East));
+        assert_eq!(flow.bindings().pad.shown("grab"), Some(PadButton::East));
+        assert!(flow.pause_model().controls.contains("B grab"));
+        flow.press(Press::Settings(SettingsInput::Listen("jump".into())));
+        let (_, presses) = build(&mut overlay, &flow, &start);
+        assert_eq!(presses, [Press::Settings(SettingsInput::Back)]);
+        flow.press(Press::Settings(SettingsInput::Back));
+        assert_eq!(flow.settings_menu().rebinding, None);
+        flow.press(Press::Settings(SettingsInput::ResetKeys));
 
         flow.in_hand(None);
         flow.press(Press::Settings(SettingsInput::Back));
@@ -1328,7 +1388,10 @@ mod tests {
         assert_eq!(frame(&space).1, [Press::Replay(ReplayPress::Pause)]);
         assert_eq!(frame(&escape).1, [Press::Replay(ReplayPress::Leave)]);
         let on_pad = |nav: Nav| Heard {
-            pad: PadHeard { nav, start: false },
+            pad: PadHeard {
+                nav,
+                ..PadHeard::default()
+            },
             ..Heard::default()
         };
         let south = on_pad(enter.nav);

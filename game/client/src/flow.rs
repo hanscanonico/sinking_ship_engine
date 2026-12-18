@@ -270,6 +270,8 @@ pub enum Press {
     Shutter,
     /// While a key's row of the settings waits for one.
     Bind(KeyInput),
+    /// While a row of the settings' gamepad page waits for a button.
+    BindPad(shoal_app::PadButton),
     Online(OnlineInput),
     Room(RoomInput),
 }
@@ -549,7 +551,7 @@ impl Flow {
 
     fn say_keys(&mut self) {
         self.keys = match self.pad {
-            Some(family) => crate::pad::words(&self.lang, family),
+            Some(family) => self.bindings.pad.words(&self.lang, family),
             None => self.bindings.words(&self.lang),
         };
     }
@@ -1369,11 +1371,28 @@ impl Flow {
                 let Some(action) = self.settings_menu.rebinding.clone() else {
                     return Vec::new();
                 };
+                if self.settings_menu.hears_pad() {
+                    return Vec::new();
+                }
                 let clashes = self.bindings.clashes_in_replays(&action, input);
                 let bound = self.bindings.bind(&action, input);
                 if bound {
                     self.say_keys();
                 }
+                self.settings_input(under, SettingsInput::Heard { bound, clashes })
+            }
+            (State::Settings { under }, Press::BindPad(button)) => {
+                let Some(action) = self.settings_menu.rebinding.clone() else {
+                    return Vec::new();
+                };
+                if !self.settings_menu.hears_pad() {
+                    return Vec::new();
+                }
+                let bound = self.bindings.pad.bind(&action, button);
+                if bound {
+                    self.say_keys();
+                }
+                let clashes = false;
                 self.settings_input(under, SettingsInput::Heard { bound, clashes })
             }
             (State::Online, Press::Online(input)) => self.online_input(input),
@@ -1528,7 +1547,11 @@ impl Flow {
                 Vec::new()
             }
             Some(SettingsAction::ResetKeys) => {
-                self.bindings.reset();
+                if self.settings_menu.hears_pad() {
+                    self.bindings.pad.reset();
+                } else {
+                    self.bindings.reset();
+                }
                 self.say_keys();
                 Vec::new()
             }
@@ -2762,9 +2785,50 @@ mod tests {
         assert_eq!(again.bindings().shown("jump"), Some(j));
         assert_eq!(again.keys().word("jump"), "J");
 
-        // Reset: the game's keys.
+        // The gamepad's page: a row there takes the next button, never a key, and is kept.
         let mut flow = again;
         flow.press(Press::Menu(MenuInput::Settings));
+        flow.press(Press::Settings(SettingsInput::Page(3)));
+        assert!(flow.settings_menu().hears_pad());
+        let east = shoal_app::PadButton::East;
+        assert!(flow.press(Press::BindPad(east)).is_empty(), "no row waits");
+        flow.press(Press::Settings(SettingsInput::Listen("move_up".into())));
+        assert_eq!(flow.settings_menu().rebinding, None, "the stick's");
+        flow.press(Press::Settings(SettingsInput::Listen("jump".into())));
+        flow.press(Press::Bind(KeyInput::Key(KeyCode::KeyK)));
+        assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("jump"));
+        assert_eq!(flow.bindings().shown("jump"), Some(j), "a key is not heard");
+        flow.press(Press::BindPad(shoal_app::PadButton::Start));
+        assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("jump"));
+        flow.press(Press::BindPad(east));
+        assert_eq!(flow.settings_menu().rebinding, None);
+        assert_eq!(flow.bindings().pad.shown("jump"), Some(east));
+        assert_eq!(flow.keys().word("jump"), "J", "the keys in hand");
+        flow.in_hand(Some(shoal_app::PadFamily::Xbox));
+        assert_eq!(flow.keys().word("jump"), "B", "the pad in hand");
+        flow.in_hand(None);
+        flow.press(Press::Settings(SettingsInput::Page(2)));
+        flow.press(Press::Settings(SettingsInput::Listen("grab".into())));
+        flow.press(Press::BindPad(shoal_app::PadButton::North));
+        assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("grab"));
+        assert_eq!(
+            flow.bindings().pad.shown("grab"),
+            Some(shoal_app::PadButton::LeftShoulder),
+            "a button is not heard"
+        );
+        flow.press(Press::Settings(SettingsInput::Back));
+        flow.press(Press::Settings(SettingsInput::Back));
+        let again = self::flow(&folder);
+        assert_eq!(again.bindings().pad.shown("jump"), Some(east));
+
+        // Reset on its page: the game's buttons, the keys left; on the keys' page, the game's keys.
+        let mut flow = again;
+        flow.press(Press::Menu(MenuInput::Settings));
+        flow.press(Press::Settings(SettingsInput::Page(3)));
+        flow.press(Press::Settings(SettingsInput::ResetKeys));
+        assert!(flow.bindings().pad.is_default());
+        assert_eq!(flow.bindings().shown("jump"), Some(j));
+        flow.press(Press::Settings(SettingsInput::Page(2)));
         flow.press(Press::Settings(SettingsInput::ResetKeys));
         assert!(flow.bindings().is_default());
         assert_eq!(

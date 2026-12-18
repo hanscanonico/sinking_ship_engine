@@ -1,6 +1,6 @@
 # 0164 — A gamepad plays the whole game
 
-Status: accepted (2026-12-17); revised by 0181
+Status: accepted (2026-12-17); revised by 0181, 0207
 
 ## Context
 

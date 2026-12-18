@@ -9,7 +9,11 @@ use shell::language::{small, Language};
 use shoal_app::{KeyCode, MouseButton};
 use sim::input_frame::InputFrame;
 
+use crate::pad::PadBindings;
+
 pub const FILE_NAME: &str = "key_bindings.json";
+
+const PAD_ENTRY: &str = "pad";
 
 /// A file players pass round, so read with care.
 pub const MAX_BYTES: u64 = 4096;
@@ -194,6 +198,8 @@ pub struct Asked {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyBindings {
     chosen: BTreeMap<String, KeyInput>,
+    /// A pad's buttons, kept in the same file under "pad" (ADR 0207).
+    pub pad: PadBindings,
 }
 
 impl KeyBindings {
@@ -206,7 +212,7 @@ impl KeyBindings {
     }
 
     pub fn is_default(&self) -> bool {
-        self.chosen.is_empty()
+        self.chosen.is_empty() && self.pad.is_default()
     }
 
     /// The player's in place of the game's first of its kind, so the arrows still move.
@@ -355,6 +361,9 @@ impl KeyBindings {
                 map.insert(action.to_string(), Value::Object(entry));
             }
         }
+        if !self.pad.is_default() {
+            map.insert(PAD_ENTRY.to_string(), self.pad.to_value());
+        }
         serde_json::to_string_pretty(&Value::Object(map)).unwrap_or_else(|_| "{}".into())
     }
 
@@ -364,6 +373,7 @@ impl KeyBindings {
         let Ok(Value::Object(saved)) = serde_json::from_str::<Value>(text) else {
             return bindings;
         };
+        bindings.pad = PadBindings::of_value(saved.get(PAD_ENTRY));
         for action in ACTIONS {
             let Some(input) = saved.get(action).and_then(input_of) else {
                 continue;
@@ -650,7 +660,16 @@ mod tests {
         keys.bind("shove", Mouse(MouseButton::Middle));
         let text = keys.to_json();
         assert!(text.contains("\"key\": \"KeyJ\""), "{text}");
+        assert!(!text.contains("pad"), "none chosen: {text}");
         assert_eq!(KeyBindings::parse(&text), keys);
+        assert!(keys.pad.bind("jump", shoal_app::PadButton::East));
+        let text = keys.to_json();
+        assert!(text.contains("\"jump\": \"East\""), "{text}");
+        assert_eq!(KeyBindings::parse(&text), keys);
+        keys.reset();
+        assert!(!keys.is_default(), "the keys' reset leaves the pad's");
+        assert!(keys.pad.bind("jump", shoal_app::PadButton::South));
+        keys.bind("jump", Key(KeyCode::KeyJ));
 
         let folder = std::env::temp_dir().join(format!("lod-keys-{}", std::process::id()));
         let path = KeyBindings::path_in(&folder);

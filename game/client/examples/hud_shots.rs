@@ -230,6 +230,7 @@ fn main() {
     });
     let lang = Language::english();
     let keys = KeyWords::keyboard(&lang);
+    let buttons = KeyWords::new(true);
     // Seat 0 played; and, for the mid-match picture, the last seat played (it stands longest).
     let seats = [
         Seats::offline(),
@@ -515,6 +516,7 @@ fn main() {
             &settings,
             &|action| keys.word(action).to_string(),
             &|action| lang.t(menus::key_title(action)),
+            &|action| buttons.both(action).to_string(),
         );
         shoot(
             (&mut ctx, &images),
