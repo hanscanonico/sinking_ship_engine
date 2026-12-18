@@ -4,7 +4,7 @@ use crate::cabin_fittings;
 use crate::door_fittings;
 use crate::fittings::{EveryPart, Fittings};
 use crate::furniture_kind::FurnitureKind;
-use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, SHORT_BERTH};
+use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, ON_FLOOR, SHORT_BERTH};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{self, RoomWalls, Wall};
@@ -15,6 +15,7 @@ use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use std::collections::{BTreeMap, BTreeSet};
@@ -132,17 +133,36 @@ const CLOSET: Spec = Spec::new(FurnitureKind::WaterCloset, 0.5, 0.7, 1.0, 4).apa
 const SHELVES: Spec = Spec::new(FurnitureKind::LinenShelves, 1.0, 0.5, 1.15, 4);
 const OVEN: Spec = Spec::new(FurnitureKind::BakeOven, 1.6, 1.2, 1.2, 2).apart(0.3);
 const COUNTER: Spec = Spec::new(FurnitureKind::Counter, 1.5, 0.7, 1.0, 2);
+const SETTEE: Spec = Spec::new(FurnitureKind::Settee, 2.0, 0.8, 0.45, 1).apart(0.3);
+const ARMCHAIR: Spec = Spec::new(FurnitureKind::Armchair, 0.8, 0.8, 0.45, 2).apart(0.3);
+const WALL_BENCH: Spec = Spec::new(FurnitureKind::Bench, 2.0, 0.45, 0.45, 1);
+
+/// Square metres of a hall's floor to each seat along its walls, and the most a piece of it gets.
+const HALL_TO_A_SEAT: f64 = 18.0;
+const HALL_SEATS: usize = 4;
+/// Metres between a hall's seats, so they stand round it, not in a row.
+const HALL_APART: f64 = 2.5;
+const PANTRY_COUNTERS: usize = 3;
 
 /// What a plain room is furnished with, by its name and kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Plan {
     Mess,
-    Sleeping { berths: usize, desk: bool },
+    Sleeping {
+        berths: usize,
+        desk: bool,
+    },
     Bathroom,
     Lavatory,
     WashPlace,
     Linen,
     Bakery,
+    /// An entrance or an open space: seats along its walls, benches in third class.
+    Hall {
+        plain: bool,
+    },
+    Sitting,
+    Pantry,
 }
 
 fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
@@ -151,8 +171,17 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
     if (kind == RoomKind::Saloon && says(Says::Mess))
         || name.contains("general room")
         || (says(Says::ThirdClass) && name.contains("smoking room"))
+        || name.contains("valets' saloon")
     {
         return Some(Plan::Mess);
+    }
+    if kind == RoomKind::Public && (name.contains("entrance") || name.contains("open space")) {
+        return Some(Plan::Hall {
+            plain: says(Says::ThirdClass),
+        });
+    }
+    if name.contains("sitting room") || name.contains("private promenade") {
+        return Some(Plan::Sitting);
     }
     if says(Says::Washing) {
         return Some(if name.contains("wash place") {
@@ -176,7 +205,17 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
         {
             Some(Plan::Bathroom)
         }
-        RoomKind::Service if name.contains("linen room") => Some(Plan::Linen),
+        RoomKind::Service if name.contains("linen room") || name.contains("linen drying") => {
+            Some(Plan::Linen)
+        }
+        RoomKind::Service
+            if name.contains("pantry")
+                || name.contains("servery")
+                || name.contains("workshop")
+                || name.ends_with(" bar") =>
+        {
+            Some(Plan::Pantry)
+        }
         RoomKind::Service if name.contains("bake") => Some(Plan::Bakery),
         _ => None,
     }
@@ -256,6 +295,19 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> Vec<ShipBlocker> {
             Plan::Lavatory => vec![CLOSET, Spec { most: 2, ..BASIN }],
             Plan::WashPlace => vec![Spec { most: 6, ..BASIN }],
             Plan::Linen => vec![SHELVES],
+            Plan::Hall { plain } => {
+                let seat = if plain { WALL_BENCH } else { SETTEE };
+                for fitter in &mut fitters {
+                    let most = fitter.hall_seats();
+                    fitter.place_up_to(&mut walls, Spec { most, ..seat }.apart(HALL_APART));
+                }
+                Vec::new()
+            }
+            Plan::Sitting => vec![SETTEE, ARMCHAIR],
+            Plan::Pantry => vec![Spec {
+                most: PANTRY_COUNTERS,
+                ..COUNTER
+            }],
             Plan::Bakery => vec![OVEN, COUNTER],
         };
         for spec in specs {
@@ -458,6 +510,8 @@ struct Fitter<'a> {
     doors: Vec<Rect2>,
     /// Seats' spawns and bonus spots on its floor.
     spots: Vec<Vec2>,
+    /// Her stairs up from its floor or down through it.
+    stairs: Vec<Rect2>,
     grid: Grid,
     placed: Vec<Placed>,
 }
@@ -524,7 +578,9 @@ impl<'a> Fitter<'a> {
             .filter(|&at| room.area.grow(body.radius).has_point(at))
             .collect();
         seeds.extend(spots.iter().copied().filter(|&at| room.area.has_point(at)));
-        let grid = Grid::new(layout, walls, room, body, &seeds);
+        let stairs = stairs_on(layout, room, body);
+        seeds.extend(stairs.iter().flat_map(|stair| stair.ends.iter().copied()));
+        let grid = Grid::new(layout, walls, room, body, &stairs, &seeds);
         Fitter {
             layout,
             room,
@@ -533,9 +589,27 @@ impl<'a> Fitter<'a> {
             ways,
             doors,
             spots,
+            stairs: stairs.into_iter().map(|stair| stair.area).collect(),
             grid,
             placed: Vec::new(),
         }
+    }
+
+    /// A mast or a pillar standing in a piece's front, by the square round it.
+    fn masted(&self, lane: Rect2) -> bool {
+        let floor = self.room.floor_height;
+        self.layout.blockers.iter().any(|round| {
+            round.shape != BlockerShape::Box
+                && round.bottom < floor + self.body.head
+                && round.top > floor + self.body.shin
+                && Rect2::new(round.centre, Vec2::ZERO)
+                    .grow(round.radius)
+                    .intersects(lane, false)
+        })
+    }
+
+    fn hall_seats(&self) -> usize {
+        ((self.room.area.get_area() / HALL_TO_A_SEAT) as usize).min(HALL_SEATS)
     }
 
     fn place_up_to(&mut self, walls: &mut RoomWalls, spec: Spec) -> usize {
@@ -724,6 +798,11 @@ impl<'a> Fitter<'a> {
             floor + HEADROOM.max(high),
         ) || !walls.clear(ahead, floor + self.body.shin, floor + self.body.head)
             || !floored(self.layout, area, floor)
+            || self.masted(lane)
+            || self
+                .stairs
+                .iter()
+                .any(|stair| stair.intersects(area, false) || stair.intersects(ahead, false))
         {
             return false;
         }
@@ -743,6 +822,40 @@ impl<'a> Fitter<'a> {
             .collect();
         self.grid.keeps_ways(&grown, &faced)
     }
+}
+
+/// A stair a room's floor meets: its plan, shut to a walker, and where a body steps on or off it.
+struct Stair {
+    area: Rect2,
+    ends: Vec<Vec2>,
+}
+
+fn stairs_on(layout: &ShipLayout, room: &ShipRoom, body: Body) -> Vec<Stair> {
+    let floor = room.floor_height;
+    let off = body.walker + CELL * 1.5;
+    let meets = |ramp: &&ShipRamp| {
+        ramp.base() < floor + body.head
+            && ramp.start_height.max(ramp.end_height) > floor - ON_FLOOR
+            && ramp.area.intersects(room.area.grow(off), false)
+    };
+    let stair = |ramp: &ShipRamp| {
+        let (low, high, middle) = (ramp.area.position, ramp.area.end(), ramp.area.get_center());
+        let ends = [(ramp.start_height, true), (ramp.end_height, false)]
+            .into_iter()
+            .filter(|(height, _)| (height - floor).abs() < ON_FLOOR)
+            .map(|(_, start)| match (ramp.axis, start) {
+                (RampAxis::X, true) => Vec2::new(low.x - off, middle.y),
+                (RampAxis::X, false) => Vec2::new(high.x + off, middle.y),
+                (RampAxis::Z, true) => Vec2::new(middle.x, low.y - off),
+                (RampAxis::Z, false) => Vec2::new(middle.x, high.y + off),
+            })
+            .collect();
+        Stair {
+            area: ramp.area,
+            ends,
+        }
+    };
+    layout.ramps.iter().filter(meets).map(stair).collect()
 }
 
 fn span(a: Vec2, b: Vec2) -> Rect2 {
@@ -787,6 +900,7 @@ impl Grid {
         walls: &mut RoomWalls,
         room: &ShipRoom,
         body: Body,
+        stairs: &[Stair],
         seeds: &[Vec2],
     ) -> Grid {
         let area = room.area;
@@ -799,6 +913,7 @@ impl Grid {
             .map(|index| &layout.blockers[index])
             .filter(|blocker| blocker.bottom < floor + body.head && blocker.top > floor + body.shin)
             .map(|blocker| room_walls::plan_of(blocker).grow(body.walker))
+            .chain(stairs.iter().map(|stair| stair.area.grow(body.walker)))
             .collect();
         let mut grid = Grid {
             origin: area.position,
