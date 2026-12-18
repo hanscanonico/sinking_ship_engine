@@ -31,6 +31,8 @@ use shell::replays::{ReplayStore, ReplaysAction, ReplaysChoice, ReplaysMenu};
 use shell::session::{SessionPoints, SessionTally, POINTS_FILE};
 use shell::settings_menu::{SettingsAction, SettingsInput, SettingsMenu};
 use shell::{GameSettings, KeyWords, Language};
+
+use crate::replay_memory::Remembered;
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
@@ -213,6 +215,8 @@ struct Watching {
     pace: usize,
     /// Being made again at another moment, the one before still shown (ADR 0199).
     seeking: bool,
+    /// Where it stood as it was stepped: a seek steps on from the nearest (ADR 0202).
+    kept: Remembered,
 }
 
 impl OnMatch {
@@ -1598,6 +1602,17 @@ impl Flow {
 
     /// From the results, they stay up while it is made; none where it no longer makes its match.
     fn watch(&mut self, replay: Arc<ReplayFile>, from: WatchedFrom, at: Option<At>) -> Vec<Effect> {
+        self.watch_on(replay, from, at, Remembered::default())
+    }
+
+    /// `kept`: what the replay it takes the place of stepped through, or nothing yet.
+    fn watch_on(
+        &mut self,
+        replay: Arc<ReplayFile>,
+        from: WatchedFrom,
+        at: Option<At>,
+        kept: Remembered,
+    ) -> Vec<Effect> {
         let mut file = (*replay).clone();
         // Over the ships read already, as a match played is (`Flow::here`).
         file.choices = file.choices.as_ref().map(|choices| self.here(choices));
@@ -1615,6 +1630,7 @@ impl Flow {
             paused: at.is_some_and(|at| at.paused),
             pace: 0,
             seeking: false,
+            kept: Arc::clone(&kept),
         }));
         self.config = Some(Arc::clone(opened.config()));
         let mut effects = Vec::new();
@@ -1628,7 +1644,8 @@ impl Flow {
                 effects.push(Effect::Control(Control::Hold(true)));
             }
         }
-        effects.push(Effect::StartMatch(Order::Replay { replay: opened, at }));
+        let replay = opened;
+        effects.push(Effect::StartMatch(Order::Replay { replay, at, kept }));
         effects
     }
 
@@ -1643,7 +1660,8 @@ impl Flow {
             paused: watching.paused,
         };
         let state = self.state;
-        let effects = self.watch(Arc::clone(&watching.file), watching.from, Some(at));
+        let (file, kept) = (Arc::clone(&watching.file), Arc::clone(&watching.kept));
+        let effects = self.watch_on(file, watching.from, Some(at), kept);
         if effects.is_empty() {
             return effects;
         }
