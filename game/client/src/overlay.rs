@@ -420,7 +420,7 @@ impl Overlay {
                         &mut ui,
                         look,
                         lang,
-                        flow.credits(),
+                        flow.page(),
                         &mut self.credits_scroll,
                     ) {
                         presses.push(Press::CreditsBack);

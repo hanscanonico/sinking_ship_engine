@@ -7,6 +7,7 @@ use drawing::correction_smoother::CorrectionSmoother;
 use drawing::seat_marks::{self, Prompt};
 use net::{PlayedMatch, RemoteMatch};
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
+use shell::logbook::Entry;
 use shell::match_hud::{HudModel, HudView, MatchHud};
 use shell::match_results::{self, OutModel, ResultsModel, WinModel};
 use shell::replays::{ReplayStore, Stamp};
@@ -429,6 +430,8 @@ pub struct Ending {
     pub results: Option<Arc<ResultsModel>>,
     /// None where it was never recorded or its choices no longer make it, and for a replay.
     pub replay: Option<Arc<ReplayFile>>,
+    /// For the logbook, once the seat played has its place; none for a replay or a match watched.
+    pub entry: Option<Arc<Entry>>,
 }
 
 /// On the match thread: the shell's MatchHud and results need the sim itself (ADR 0007).
@@ -538,6 +541,10 @@ impl Shell {
             ending.over = over;
         } else {
             ending.out_due = match_results::out_due(Some(&stats), local_seat);
+            if ending.entry.is_none() {
+                let ship = &shows.sim.config.ship.resource_name;
+                ending.entry = Entry::of(ship, &stats, local_seat).map(Arc::new);
+            }
             if ending.out_due && ending.out.is_none() {
                 let plate = words.out_plate(&stats, false);
                 ending.out = Some(Arc::new(plate));

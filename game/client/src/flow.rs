@@ -20,6 +20,7 @@ use std::sync::{Arc, Mutex};
 
 use shell::credits;
 use shell::lessons::Lessons;
+use shell::logbook::{Entry, Honour, Logbook, Played};
 use shell::main_menu::{MainMenu, MenuAction, MenuInput};
 use shell::match_results::{
     OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen, WinModel,
@@ -301,7 +302,15 @@ pub struct Flow {
     screen: ResultsScreen,
     session: Option<Arc<Mutex<SessionTally>>>,
     credits_path: PathBuf,
+    /// The credits or the logbook, whichever was opened last, under `page`.
     credits: Vec<(credits::Kind, String)>,
+    page: &'static str,
+    logbook: Logbook,
+    logbook_path: PathBuf,
+    /// The match shown is entered in the logbook; the honours it earned.
+    logged: bool,
+    earned: Vec<Honour>,
+    night: bool,
     /// For a rematch.
     last: Option<MatchChoices>,
     lessons: Lessons,
@@ -349,6 +358,7 @@ impl Flow {
         let rules =
             Arc::new(MatchRules::load(&root, MatchRules::DEFAULT_PATH).map_err(|e| e.to_string())?);
         let settings_path = GameSettings::path_in(&setup.settings_folder);
+        let logbook_path = Logbook::path_in(&setup.settings_folder);
         let settings = GameSettings::read(&settings_path);
         let lang = language_of(&settings, &setup.system_language, &setup.data_root);
         let bindings_path = KeyBindings::path_in(&setup.settings_folder);
@@ -413,6 +423,12 @@ impl Flow {
             session,
             credits_path: setup.credits,
             credits: Vec::new(),
+            page: "Credits",
+            logbook: Logbook::read(&logbook_path),
+            logbook_path,
+            logged: false,
+            earned: Vec::new(),
+            night: false,
             last: None,
             lessons: Lessons::default(),
             config: None,
@@ -584,9 +600,49 @@ impl Flow {
         self.config.as_ref()
     }
 
-    /// As read when they were opened.
-    pub fn credits(&self) -> &[(credits::Kind, String)] {
-        &self.credits
+    /// The credits' screen as it was opened: its title in English and its lines.
+    pub fn page(&self) -> (&str, &[(credits::Kind, String)]) {
+        (self.page, &self.credits)
+    }
+
+    /// The results with the honours this match earned said under her fate.
+    fn honoured(&self, results: &Arc<ResultsModel>) -> Arc<ResultsModel> {
+        if self.earned.is_empty() {
+            return Arc::clone(results);
+        }
+        let names: Vec<String> = self
+            .earned
+            .iter()
+            .map(|honour| self.lang.t(honour.words().0))
+            .collect();
+        let entered = shell::f!(self.lang, "Entered in your logbook: %s", names.join(", "));
+        Arc::new(ResultsModel {
+            fate: format!("{}\n{entered}", results.fate),
+            ..ResultsModel::clone(results)
+        })
+    }
+
+    /// Whether the match shown is drawn at night, as the window has it.
+    pub fn at_night(&mut self, night: bool) {
+        self.night = night;
+    }
+
+    /// The match's place in the logbook, once: a seat played here or online, never a bot's show.
+    fn log(&mut self, entry: &Entry) {
+        let online = match self.kind() {
+            Some(Kind::Played) => false,
+            Some(Kind::Online) => true,
+            _ => return,
+        };
+        self.logged = true;
+        let played = Played {
+            night: self.night,
+            online,
+        };
+        self.earned = self.logbook.enter(entry, played, self.menu.ship_names());
+        if let Err(why) = self.logbook.save(&self.logbook_path) {
+            log::warn!("the logbook is not kept: {why}");
+        }
     }
 
     pub fn replays(&self) -> &ReplaysMenu {
@@ -985,6 +1041,9 @@ impl Flow {
         } else {
             ending.clone()
         };
+        if let (Some(entry), false) = (&ending.entry, self.logged) {
+            self.log(entry);
+        }
         let was_won = self.screen.won_up();
         self.screen.update(now, ending.out_due, ending.over);
         self.screen.offer_win(now, ending.won && !ending.over);
@@ -1006,7 +1065,10 @@ impl Flow {
             ]);
         }
         if ending.over && matches!(self.state, State::Playing | State::Paused) {
-            self.results = ending.results.clone();
+            self.results = ending
+                .results
+                .as_ref()
+                .map(|results| self.honoured(results));
             self.replay = ending.replay.clone();
             self.skipping = false;
             self.state = State::Results;
@@ -1042,6 +1104,8 @@ impl Flow {
         self.win = None;
         self.skipping = false;
         self.results = None;
+        self.logged = false;
+        self.earned.clear();
         self.menu.set_baking(&self.lang, false);
         if let Some(paused) = self.watched().map(|watching| watching.paused) {
             // Nobody plays a replay: the pointer stays free for its plate.
@@ -1073,6 +1137,8 @@ impl Flow {
         self.win = None;
         self.skipping = false;
         self.results = None;
+        self.logged = false;
+        self.earned.clear();
         self.room_model = None;
         self.state = State::Playing;
         vec![
@@ -1267,6 +1333,14 @@ impl Flow {
             MenuAction::OpenCredits => {
                 let register = std::fs::read_to_string(&self.credits_path).unwrap_or_default();
                 self.credits = credits::lines(&self.lang, &register);
+                self.page = "Credits";
+                self.state = State::Credits;
+                Vec::new()
+            }
+            MenuAction::OpenLogbook => {
+                let named = |ship: &str| self.lang.titled(ship);
+                self.credits = self.logbook.lines(&self.lang, named);
+                self.page = "Logbook";
                 self.state = State::Credits;
                 Vec::new()
             }
@@ -1505,6 +1579,8 @@ impl Flow {
         self.win = None;
         self.skipping = false;
         self.results = None;
+        self.logged = false;
+        self.earned.clear();
         let shown = self.config.take();
         self.menu.set_baking(&self.lang, false);
         self.ahead_due = Some(self.now + AHEAD_SETTLES);
@@ -2143,7 +2219,7 @@ mod tests {
         let mut flow = flow(&folder);
         flow.press(Press::Menu(MenuInput::Credits));
         assert_eq!(flow.state(), State::Credits);
-        assert!(flow.credits().len() > 2, "the register read");
+        assert!(flow.page().1.len() > 2, "the register read");
         flow.press(Press::CreditsBack);
         assert_eq!(flow.state(), State::Menu);
         let _ = std::fs::remove_dir_all(&folder);
@@ -2207,6 +2283,45 @@ mod tests {
         }
         let tally = session.expect("the data has session points");
         assert_eq!(tally.lock().unwrap().matches(), 1, "counted once");
+        let kept = Logbook::read(&Logbook::path_in(&folder));
+        assert_eq!(
+            (kept.matches, kept.wins),
+            (1, 0),
+            "entered once, the seat out"
+        );
+        assert_eq!(kept.ships["tug"].matches, 1);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn the_logbook_opens_from_the_menu_on_what_is_entered() {
+        let folder = temp_folder("logbook");
+        let mut flow = flow(&folder);
+        flow.press(Press::Menu(MenuInput::Logbook));
+        assert_eq!(flow.state(), State::Credits);
+        let (title, lines) = flow.page();
+        assert_eq!((title, lines.len()), ("Logbook", 1), "nothing entered yet");
+        flow.press(Press::CreditsBack);
+        assert_eq!(flow.state(), State::Menu);
+        let entry = Entry {
+            ship: "tug".into(),
+            seats: 4,
+            place: 1,
+            ..Entry::default()
+        };
+        flow.logbook.enter(&entry, Played::default(), &[]);
+        flow.press(Press::Menu(MenuInput::Logbook));
+        let (_, lines) = flow.page();
+        let said = |words: &str| lines.iter().any(|(_, line)| line.contains(words));
+        assert!(said("Matches played · 1") && said("Won · 1 (100%)"));
+        assert!(said("Tug · played 1 · won 1 · best 1st"), "{lines:?}");
+        assert!(said("Last one dry — Win a match."));
+        flow.press(Press::Menu(MenuInput::Credits));
+        assert_eq!(
+            flow.page().0,
+            "Logbook",
+            "a menu press is not heard under it"
+        );
         let _ = std::fs::remove_dir_all(&folder);
     }
 

@@ -71,6 +71,7 @@ pub enum MenuInput {
     Watch,
     Settings,
     Credits,
+    Logbook,
     Replays,
     Online,
     Quit,
@@ -84,6 +85,7 @@ pub enum MenuAction {
     PickTime(TimeOfDay),
     OpenSettings,
     OpenCredits,
+    OpenLogbook,
     OpenReplays,
     /// ADR 0120.
     OpenOnline,
@@ -308,6 +310,7 @@ impl MainMenu {
             }
             MenuInput::Settings => return Some(MenuAction::OpenSettings),
             MenuInput::Credits => return Some(MenuAction::OpenCredits),
+            MenuInput::Logbook => return Some(MenuAction::OpenLogbook),
             MenuInput::Replays => return Some(MenuAction::OpenReplays),
             MenuInput::Online if self.baking => return None,
             MenuInput::Online => return Some(MenuAction::OpenOnline),

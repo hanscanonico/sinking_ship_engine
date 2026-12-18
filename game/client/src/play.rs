@@ -699,10 +699,11 @@ impl Game for Play {
         self.take_made(ctx);
         self.take_shown(ctx);
         let ending = self.view.game.as_ref().map(|g| g.now.ending.clone());
-        let effects = self
-            .flow
-            .as_mut()
-            .map_or(Vec::new(), |f| f.update(ctx.time, ending.as_ref()));
+        let night = self.sky.time == drawing::dusk::TimeOfDay::Night;
+        let effects = self.flow.as_mut().map_or(Vec::new(), |flow| {
+            flow.at_night(night);
+            flow.update(ctx.time, ending.as_ref())
+        });
         self.perform(ctx, effects);
         self.poll_session(ctx);
         let was_free = self.view.free;
