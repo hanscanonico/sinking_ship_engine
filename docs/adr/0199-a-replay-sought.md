@@ -1,6 +1,6 @@
 # 0199 — A replay sought
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0202
 
 ## Context
 

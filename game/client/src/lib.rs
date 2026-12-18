@@ -49,6 +49,7 @@ pub mod portraits;
 mod railings;
 #[cfg(feature = "dev")]
 mod record;
+mod replay_memory;
 pub mod results;
 #[cfg(feature = "dev")]
 mod shot;

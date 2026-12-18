@@ -132,6 +132,24 @@ fn a_seek_forward_then_steps_to_the_digest_of_stepping_straight() {
 }
 
 #[test]
+fn a_replay_resumed_where_another_stood_plays_out_to_the_same_digest() {
+    let Recorded { file, stood, .. } = recorded();
+    let mut first = opened(file, BUILD);
+    first.seek(400);
+    let (state, digest) = {
+        let runner = first.runner();
+        (Arc::clone(&runner.snapshot), runner.digest.clone())
+    };
+    let mut second = opened(file, BUILD);
+    second.resume(&state, digest);
+    assert_eq!(second.tick(), 400);
+    assert_eq!(second.digest(), first.digest());
+    second.play_out();
+    assert_eq!(second.digest(), stood.digest);
+    assert!(!matches!(second.verdict(), Verdict::Diverged(_)));
+}
+
+#[test]
 fn a_seek_back_changes_neither_the_digest_nor_the_verdict() {
     let Recorded { file, stood, .. } = recorded();
     for every in [0, 2 * Ticks::RATE] {
