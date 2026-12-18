@@ -16,6 +16,14 @@ pub(crate) type FitFn = Arc<dyn Fn(Vec3) -> Vec3 + Send + Sync>;
 /// Cuts besides the `FIT_STEP` grid: given (corner, edge, edge), adds shares along each edge.
 pub(crate) type SeamsFn = Arc<dyn Fn(Vec3, Vec3, Vec3, &mut Vec<f32>, &mut Vec<f32>) + Send + Sync>;
 
+/// A coated upright face under `under` metres wide takes `plain` for either of `lined` (ADR 0216).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reveal {
+    pub under: f32,
+    pub lined: [usize; 2],
+    pub plain: usize,
+}
+
 /// One corner as Shoal's `Vertex` lays it out.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -78,6 +86,8 @@ pub struct MeshBuilder {
     pub coat: Option<CoatFn>,
     pub dado: Option<DadoFn>,
     pub dado_rail: Option<DadoRailFn>,
+    pub reveal: Option<Reveal>,
+    slim: bool,
     /// Every face is this builder's own whatever it looks at: her shell's outside.
     pub outdoors: bool,
     pub fit: Option<FitFn>,
@@ -150,6 +160,8 @@ impl MeshBuilder {
             coat: None,
             dado: None,
             dado_rail: None,
+            reveal: None,
+            slim: false,
             outdoors: false,
             fit: None,
             seams: None,
@@ -178,6 +190,7 @@ impl MeshBuilder {
         let coat = self.coat.clone();
         let dado = self.dado.clone();
         let dado_rail = self.dado_rail.clone();
+        let reveal = self.reveal;
         let outdoors = self.outdoors;
         let fit = self.fit.clone();
         let seams = self.seams.clone();
@@ -186,6 +199,7 @@ impl MeshBuilder {
         self.coat = coat;
         self.dado = dado;
         self.dado_rail = dado_rail;
+        self.reveal = reveal;
         self.outdoors = outdoors;
         self.fit = fit;
         self.seams = seams;
@@ -210,6 +224,7 @@ impl MeshBuilder {
         self.coat = None;
         self.dado = None;
         self.dado_rail = None;
+        self.reveal = None;
         self.outdoors = false;
         self.fit = None;
         self.seams = None;
@@ -252,14 +267,19 @@ impl MeshBuilder {
         }
         let mut rail = f32::NAN;
         let mut upward = false;
-        if self.dado.is_some() && facing.normalize_or_zero().y.abs() < DADO_SLOPE {
+        let upright = facing.normalize_or_zero().y.abs() < DADO_SLOPE;
+        if self.dado.is_some() && upright {
             rail = self.cut_at_dado(a, b, c, d, facing, &mut upward);
         }
+        let level = |p: Vec3, q: Vec3| Vec2::new(p.x - q.x, p.z - q.z).length();
+        let wide = level(a, b).max(level(b, c)).max(level(a, c));
+        self.slim = upright && self.reveal.is_some_and(|reveal| wide < reveal.under);
         if self.fit.is_none() && self.columns.len() == 2 && self.rows.len() == 2 {
             self.flat(paint, a, b, c, d, facing);
         } else {
             self.gridded(paint, a, b, c, d, facing);
         }
+        self.slim = false;
         // After the face: the rail is drawn in faces of its own, which cut afresh.
         if !rail.is_nan() && self.dado_rail.is_some() {
             self.rail_across(paint, [a, b, c, d], facing, rail, upward);
@@ -1061,9 +1081,17 @@ impl MeshBuilder {
                 } else {
                     Target::Own
                 };
-                let paint = match &self.coat {
-                    Some(coat) => coat(probe, normal, paint, top),
-                    None => paint,
+                let paint = match (&self.coat, self.reveal) {
+                    (Some(coat), reveal) => {
+                        let coated = coat(probe, normal, paint, top);
+                        match reveal {
+                            Some(reveal) if self.slim && reveal.lined.contains(&coated) => {
+                                reveal.plain
+                            }
+                            _ => coated,
+                        }
+                    }
+                    (None, _) => paint,
                 };
                 return (into, paint);
             }
@@ -1257,6 +1285,29 @@ mod tests {
         assert_eq!(indoor.triangles[2].len(), 6);
         assert_eq!(b.counts(), (4, 2));
         assert_eq!(b.triangles[1].len(), 6);
+    }
+
+    #[test]
+    fn a_narrow_upright_face_takes_plain_wood_for_its_panelling() {
+        let wall = |wide: f32, facing: Vec3, lay_flat: bool| {
+            let mut b = MeshBuilder::new(4);
+            b.indoor = Some(Box::new(MeshBuilder::new(4)));
+            b.indoors = Some(Arc::new(|_| true));
+            b.coat = Some(Arc::new(|_, _, _, _| 2));
+            b.reveal = Some(Reveal {
+                under: 0.45,
+                lined: [2, 2],
+                plain: 3,
+            });
+            let up = if lay_flat { Vec3::Z } else { Vec3::Y } * 2.5;
+            let across = Vec3::X * wide;
+            b.quad(0, Vec3::ZERO, across, across + up, up, facing);
+            let indoor = b.indoor.as_ref().unwrap();
+            (indoor.triangles[2].len(), indoor.triangles[3].len())
+        };
+        assert_eq!(wall(0.3, -Vec3::Z, false), (0, 6), "a reveal");
+        assert_eq!(wall(0.5, -Vec3::Z, false), (6, 0), "a wall");
+        assert_eq!(wall(0.3, Vec3::Y, true), (6, 0), "a narrow floor");
     }
 
     #[test]
