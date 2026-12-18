@@ -176,8 +176,10 @@ fn graphics_out_of_their_range_are_kept_to_them() {
     assert_eq!(read.preset(), Preset::High);
     assert_eq!(read.render_scale, graphics_quality::SCALE_MIN);
     assert_eq!(read.max_fps, 0, "a cap not on offer is none");
-    file.write("{\"quality\": -7, \"renderScale\": 0.73, \"maxFps\": 144}");
+    assert_eq!(read.brightness, 0.0, "none said, none");
+    file.write("{\"quality\": -7, \"renderScale\": 0.73, \"maxFps\": 144, \"brightness\": 7}");
     let read = GameSettings::read(file.path());
+    assert_eq!(read.brightness, 1.0);
     assert_eq!(read.quality, game_settings::AUTOMATIC);
     assert_eq!(read.render_scale, 0.75, "to the nearest 5 %");
     assert_eq!(read.max_fps, 144);
@@ -191,11 +193,13 @@ fn saved_graphics_read_back() {
         render_scale: 0.6,
         max_fps: 60,
         show_fps: false,
+        brightness: -0.5,
         ..GameSettings::default()
     }
     .save(file.path())
     .unwrap();
     let read = GameSettings::read(file.path());
+    assert_eq!(read.brightness, -0.5);
     assert_eq!(read.preset(), Preset::Medium);
     assert_eq!(read.render_scale(), 0.6);
     assert_eq!(read.max_fps, 60);
