@@ -84,6 +84,8 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
 - A playtest keeps fresh settings of its own, in English (`playtest-out/settings`, wiped at each
   start; or `--settings DIR`): it never touches the player's. Matches started from its menu are
   recorded into that folder's `replays/`.
+- A playtest sounds on the owner's speakers: unless the sound is what is tested, run it with
+  `SHOAL_AUDIO=silent` (no sound card opened; the cues are still taken and counted in the log).
 - A graphics glitch: see which buffer holds it (ADR 0136). `--view grid` (or a script's `view
   grid`, or F3 in the window) tiles them all, each named: scene, stops (light in stops from
   middle grey), depth, normals, roughness, occlusion, bent, reflections, bounce, contact,

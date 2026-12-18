@@ -1350,6 +1350,12 @@ fn monkey_may_press(label: &str) -> bool {
         "fenêtr",
         "pantalla",
         "ventana",
+        "beenden",
+        "vollbild",
+        "fenster",
+        "esci",
+        "schermo intero",
+        "finestra",
     ]
     .iter()
     .any(|no| label.contains(no))
@@ -1384,6 +1390,19 @@ fn find_label(labels: &[(String, (f64, f64), bool)], words: &str) -> Option<(f64
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_monkey_never_quits_nor_changes_the_window_in_any_language() {
+        let root = std::path::PathBuf::from(bots::data_root());
+        for (code, _) in shell::language::NAMES {
+            let lang = shell::Language::load(code, &root);
+            for words in ["Quit", "Windowed", "Borderless fullscreen"] {
+                let said = lang.t(words);
+                assert!(!super::monkey_may_press(&said), "{code}: {said}");
+            }
+            assert!(super::monkey_may_press(&lang.t("Settings")), "{code}");
+        }
+    }
+
     use super::*;
 
     #[test]

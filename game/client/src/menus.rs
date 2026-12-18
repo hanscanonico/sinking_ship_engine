@@ -79,6 +79,9 @@ fn plate_size(inner: Vec2) -> Vec2 {
     inner + Vec2::new(2.0 * (PAD_X + BORDER), 2.0 * (PAD_Y + BORDER))
 }
 
+/// Of a selector's width its word cannot use: its edge, its chevrons, a hair for rounding.
+const SELECTOR_ROOM: f32 = 74.0;
+
 /// The menus' dropdowns: a click on the left chevron steps back, anywhere else forward.
 fn selector(
     ui: &mut Ui,
@@ -1338,6 +1341,16 @@ fn setting_id(setting: Setting) -> Id {
     Id::new(&format!("settings.{setting:?}"))
 }
 
+/// A list's field: as wide as its longest word, in any language, within `room`.
+fn list_field_w(ui: &mut Ui, look: &UiLook, shown: &[String], room: f32) -> f32 {
+    let words = look.menu(18.0);
+    let widest = shown
+        .iter()
+        .map(|word| ui.measure(word, &words, None).x)
+        .fold(0.0, f32::max);
+    (widest + SELECTOR_ROOM).clamp(FIELD_W, room.max(FIELD_W))
+}
+
 /// A list's hint goes under its row; returns the height taken.
 fn control_row(
     ui: &mut Ui,
@@ -1413,11 +1426,7 @@ fn control_row(
             index,
             hint,
         } => {
-            let fw = if *setting == Setting::Window {
-                300.0
-            } else {
-                FIELD_W
-            };
+            let fw = list_field_w(ui, look, shown, row.w - name_w - 12.0);
             ui.text_in(
                 Rect::new(row.x, row.y, name_w, row.h),
                 name,
@@ -2609,6 +2618,40 @@ mod tests {
             Some(SettingsAction::Listen("jump".into()))
         );
         assert_eq!(menu.rebinding.as_deref(), Some("jump"));
+    }
+
+    #[test]
+    fn every_settings_list_holds_its_longest_word_on_one_line_in_every_language() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let root = std::path::PathBuf::from(bots::data_root());
+        let settings = GameSettings::default();
+        let room = 700.0 - 2.0 * (PAD_X + BORDER) - 240.0 - 12.0;
+        let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+        let mut lists = 0;
+        for code in shell::language::codes() {
+            let lang = Language::load(code, &root);
+            for page in 0..shell::settings_menu::PAGES.len() {
+                let menu = SettingsMenu::open(page);
+                let controls =
+                    menu.controls(&lang, &settings, &|a| a.to_string(), &|a| a.to_string());
+                for control in &controls {
+                    let Control::List { name, shown, .. } = control else {
+                        continue;
+                    };
+                    lists += 1;
+                    let field = list_field_w(&mut ui, &look, shown, room);
+                    for word in shown {
+                        let wide = ui.measure(word, &look.menu(18.0), None).x;
+                        assert!(
+                            wide <= field - 70.0,
+                            "{code}: {name}: {word:?} is {wide} in a field of {field}"
+                        );
+                    }
+                }
+            }
+        }
+        ui.finish();
+        assert!(lists >= 5 * 6, "{lists} lists");
     }
 
     #[test]
