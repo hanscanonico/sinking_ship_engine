@@ -30,6 +30,8 @@ const SPILLS_DEEP: f32 = 0.6;
 /// m/s the mark water leaves on a wall sinks at; seconds a floor takes to dry.
 const MARK_SINKS: f32 = 0.006;
 pub const DRIES: f32 = 150.0;
+/// Of a floor's wetness, what each column further from the water loses: it laps ahead of its edge.
+const LAPS_LESS: f32 = 0.3;
 
 /// A deck's water by column. Elevations are metres along the world's up from her origin.
 pub struct Pool {
@@ -423,6 +425,7 @@ impl Pool {
     /// What the water touched is wet, and dries from the top down.
     pub fn soak(&mut self, deck: &Deck, dt: f32) {
         let (from, to) = self.window;
+        let (nx, nz) = (deck.along, deck.wide);
         for j in 0..deck.wide {
             for i in from..to {
                 let c = deck.at(i, j);
@@ -442,7 +445,24 @@ impl Pool {
                     let lap = 0.02 + 0.1 * self.stir[c];
                     self.mark[c] = self.mark[c].max(floor + self.h[c] + lap);
                     self.damp[c] = 1.0;
+                    continue;
                 }
+                let lapped = |at: usize, sill: f32| {
+                    let over = self.bed[at].is_finite() && self.mark[at] > sill;
+                    if over {
+                        self.damp[at]
+                    } else {
+                        0.0
+                    }
+                };
+                let beside = [
+                    (i + 1 < to).then(|| lapped(c + 1, self.east[c])),
+                    (i > from).then(|| lapped(c - 1, self.east[c - 1])),
+                    (j + 1 < nz).then(|| lapped(c + nx, self.south[c])),
+                    (j > 0).then(|| lapped(c - nx, self.south[c - nx])),
+                ];
+                let most = beside.into_iter().flatten().fold(0.0, f32::max);
+                self.damp[c] = self.damp[c].max(most - LAPS_LESS);
             }
         }
     }
@@ -599,5 +619,23 @@ mod tests {
         }
         assert!(pool.mark[0] < mark && pool.mark[0] > 0.5);
         assert!(pool.damp[0] > 0.5 && pool.damp[0] < 1.0);
+    }
+
+    #[test]
+    fn a_floor_is_wet_a_little_way_ahead_of_the_water_and_not_through_a_wall() {
+        let (deck, mut pool) = flat(12, 3);
+        for j in 0..3 {
+            pool.h[deck.at(0, j)] = 0.3;
+            pool.h[deck.at(11, j)] = 0.3;
+            pool.east[deck.at(10, j)] = f32::INFINITY;
+        }
+        for _ in 0..8 {
+            pool.soak(&deck, 1.0 / 60.0);
+        }
+        let damp = |i: usize| pool.damp[deck.at(i, 1)];
+        assert!(damp(1) > 0.6 && damp(1) < 1.0, "{}", damp(1));
+        assert!(damp(2) < damp(1) && damp(3) < damp(2) && damp(3) > 0.0);
+        assert_eq!(damp(5), 0.0, "no further");
+        assert_eq!(damp(10), 0.0, "nor through a wall");
     }
 }
