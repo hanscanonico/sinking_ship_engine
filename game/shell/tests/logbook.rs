@@ -67,6 +67,12 @@ fn a_days_sinking_keeps_the_best_of_the_day_and_counts_the_days_running() {
         (book.daily_days, book.daily_run, book.daily_best_run),
         (3, 1, 2)
     );
+    // The days running stand through the morrow and are gone once a day is missed.
+    let tides = |today| book.toward(Honour::SevenTides, &fleet(), today);
+    assert_eq!(tides(20_443), Some((1, 7)));
+    assert_eq!(tides(20_444), Some((1, 7)));
+    assert_eq!(tides(20_445), Some((0, 7)));
+    assert_eq!(book.toward(Honour::NightWatch, &fleet(), 20_443), None);
     let folder = std::env::temp_dir().join(format!("last_one_dry-daily-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let kept = folder.join("logbook.json");
@@ -74,7 +80,7 @@ fn a_days_sinking_keeps_the_best_of_the_day_and_counts_the_days_running() {
     assert_eq!(Logbook::read(&kept), book);
     let _ = std::fs::remove_dir_all(&folder);
     let said: Vec<String> = book
-        .lines(&Language::english(), str::to_string)
+        .lines(&Language::english(), str::to_string, &fleet(), 20_443)
         .into_iter()
         .map(|(_, line)| line)
         .collect();
@@ -175,10 +181,14 @@ fn its_page_says_the_service_the_ships_and_the_honours() {
     let en = Language::english();
     let named = |ship: &str| ship.to_uppercase();
     let mut book = Logbook::default();
-    assert_eq!(book.lines(&en, named).len(), 1, "nothing entered yet");
+    assert_eq!(
+        book.lines(&en, named, &fleet(), 0).len(),
+        1,
+        "nothing entered yet"
+    );
     book.enter(&entry("tug", 6, 1), Played::default(), &fleet());
     book.enter(&entry("tug", 6, 5), Played::default(), &fleet());
-    let lines = book.lines(&en, named);
+    let lines = book.lines(&en, named, &fleet(), 0);
     let rows: Vec<&str> = lines.iter().map(|(_, line)| line.as_str()).collect();
     for wanted in [
         "Matches played · 2",
@@ -189,7 +199,11 @@ fn its_page_says_the_service_the_ships_and_the_honours() {
         "Honours · 1 of 13",
         "Last one dry — Win a match.",
         "Still to earn",
-        "Admiral — Win fifty matches.",
+        "Admiral — Win fifty matches. (1 / 50)",
+        "Three in a row — Win three matches running. (0 / 3)",
+        "Every deck — Win aboard every ship of the fleet. (1 / 2)",
+        "Fifty sinkings — Play fifty matches. (2 / 50)",
+        "Night watch — Win at night.",
     ] {
         assert!(rows.contains(&wanted), "{wanted}: {rows:#?}");
     }

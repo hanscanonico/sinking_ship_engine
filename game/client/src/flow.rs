@@ -1461,7 +1461,8 @@ impl Flow {
             }
             MenuAction::OpenLogbook => {
                 let named = |ship: &str| self.lang.titled(ship);
-                self.credits = self.logbook.lines(&self.lang, named);
+                let (fleet, today) = (self.menu.ship_names(), self.today().day);
+                self.credits = self.logbook.lines(&self.lang, named, fleet, today);
                 self.page = "Logbook";
                 self.state = State::Credits;
                 Vec::new()
