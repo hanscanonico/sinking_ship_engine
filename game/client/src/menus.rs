@@ -750,10 +750,16 @@ pub fn draw_pause(
     let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
     let inner = plate(ui, look, outer);
     let mut y = inner.y;
+    let title = one_line(
+        ui,
+        look.plate_title().align(Align::Center),
+        &model.title,
+        inner.w,
+    );
     ui.text_in(
         Rect::new(inner.x, y, inner.w, title_h),
         &model.title,
-        &look.plate_title().align(Align::Center),
+        &title,
         VAlign::Top,
     );
     y += title_h + 12.0;
