@@ -214,7 +214,7 @@ fn the_surroundings_are_the_ears_height_over_the_sea() {
     assert_eq!(Sinking::default().cell_depth, f64::NEG_INFINITY);
 }
 
-const DRAWN: [DrawnKind; 30] = [
+const DRAWN: [DrawnKind; 31] = [
     DrawnKind::Footstep,
     DrawnKind::Grunt,
     DrawnKind::Whoosh,
@@ -245,6 +245,7 @@ const DRAWN: [DrawnKind; 30] = [
     DrawnKind::PowerDown,
     DrawnKind::PowerUp,
     DrawnKind::Quench,
+    DrawnKind::Gull,
 ];
 
 #[test]
