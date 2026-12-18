@@ -18,6 +18,8 @@ const SKIN_SPREAD_LEAST: f32 = 0.2;
 const SKIN_PENUMBRA: vec3<f32> = vec3<f32>(0.78, 0.93, 1.0);
 // Metres: a shadow's edge on skin is spread as far by the light scattered under it.
 const SKIN_SHADOW_SOFT: f32 = 0.02;
+// Metres of flesh that dim the sun by e: skin's own shallow shadow fades, not cut at a line.
+const SKIN_SHADOW_DEEP: f32 = 0.015;
 // Thinness k = exp(-thickness / SKIN_THIN_METRES) lets k^SKIN_THROUGH_POWER through (Beer-Lambert).
 const SKIN_THIN_METRES: f32 = 0.01;
 const SKIN_THROUGH_POWER: vec3<f32> = vec3<f32>(1.0, 3.0, 5.0);
@@ -275,6 +277,12 @@ fn shade_terminator(geo_nl: f32) -> f32 {
         return 1.0;
     }
     return terminator(geo_nl - shade_reach());
+}
+
+// Skin's shadow dims with its depth under the lit face; a thin part's is looked up past it.
+fn shade_shadow_deep(geo: vec3<f32>, l: vec3<f32>) -> f32 {
+    let fleshed = shade.kind == SHADE_SKIN && !shade_thin_through(geo, l);
+    return select(0.0, SKIN_SHADOW_DEEP, fleshed);
 }
 
 // Skin scatters a shadow's edge: none on it is narrower than this.

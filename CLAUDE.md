@@ -125,7 +125,7 @@ The people close up (GPU; ADR 0163): every seat's face, body, back, hands and we
 compare before and after a change to them:
 
 ```sh
-cargo run --profile play -p last_one_dry --example portraits -- OUT_DIR [only=close_day,hands] [seats=0,1]
+cargo run --profile play -p last_one_dry --example portraits -- OUT_DIR [only=close_day,hands] [seats=0,1] [view=grid]
 ```
 
 A bug the owner saw in a match: their replays are in `%APPDATA%/LastOneDry/replays` (newest
