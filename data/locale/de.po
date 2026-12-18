@@ -133,6 +133,9 @@ msgstr "Ihr Untergang wird berechnet"
 msgid "Paused"
 msgstr "Pausiert"
 
+msgid "Gamepad disconnected"
+msgstr "Gamepad getrennt"
+
 msgid "Resume"
 msgstr "Fortsetzen"
 

@@ -336,6 +336,8 @@ pub struct Flow {
     keys: KeyWords,
     /// The pad in hand, if it is the device last touched.
     pad: Option<shoal_app::PadFamily>,
+    /// The pause up was opened by the pad being pulled out, and says so (ADR 0212).
+    pad_gone: bool,
     menu: MainMenu,
     settings: GameSettings,
     settings_path: PathBuf,
@@ -462,6 +464,7 @@ impl Flow {
             lang,
             keys,
             pad: None,
+            pad_gone: false,
             menu,
             settings,
             settings_path,
@@ -515,6 +518,17 @@ impl Flow {
             self.pad = pad;
             self.say_keys();
         }
+    }
+
+    /// The pad in hand pulled out: a match being played is paused as its key would (ADR 0212).
+    pub fn pad_lost(&mut self) -> Vec<Effect> {
+        let plate = self.screen.out_up() || self.screen.won_up() || self.screen.won();
+        if self.state != State::Playing || plate {
+            return Vec::new();
+        }
+        let effects = self.press(Press::PauseKey);
+        self.pad_gone = self.state == State::Paused;
+        effects
     }
 
     /// The player's own seat watched for what a new player is yet to do.
@@ -824,6 +838,14 @@ impl Flow {
 
     /// Online, the overlay that pauses nothing.
     pub fn pause_model(&self) -> pause_menu::PauseModel {
+        let mut model = self.pause_as_asked();
+        if self.pad_gone {
+            model.title = self.lang.t("Gamepad disconnected");
+        }
+        model
+    }
+
+    fn pause_as_asked(&self) -> pause_menu::PauseModel {
         if let Some(on) = self.on.as_ref().filter(|on| !on.kind().pauses_the_match()) {
             let seats = shell::Seats {
                 local: on.seat(),
@@ -1297,6 +1319,9 @@ impl Flow {
     }
 
     pub fn press(&mut self, press: Press) -> Vec<Effect> {
+        if self.state == State::Playing {
+            self.pad_gone = false;
+        }
         match (self.state, press) {
             (State::Menu, Press::Menu(input)) => {
                 let ship = self.menu.ship;
@@ -2059,6 +2084,31 @@ mod tests {
         assert_ne!(next.match_seed, config.match_seed);
         let (again, _) = started(&flow.press(Press::Results(ResultsPress::Again)));
         assert!(again.same_sinking(Some(&next)));
+    }
+
+    #[test]
+    fn a_pad_pulled_out_pauses_a_match_being_played_and_says_why() {
+        let folder = temp_folder("pad_lost");
+        let mut flow = flow(&folder);
+        flow.update(0.0, None);
+        assert!(flow.pad_lost().is_empty(), "the menu has nothing to pause");
+        assert_eq!(flow.state(), State::Menu);
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+
+        let effects = flow.pad_lost();
+        assert_eq!(flow.state(), State::Paused);
+        assert!(asks(&effects, Control::Pause(true)));
+        assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
+        assert_eq!(flow.pause_model().title, "Gamepad disconnected");
+        assert!(flow.pad_lost().is_empty(), "paused already");
+        assert_eq!(flow.pause_model().title, "Gamepad disconnected");
+
+        // Resumed and paused by its key, the pause is the plain one again.
+        flow.press(Press::Pause(PauseChoice::Resume));
+        assert_eq!(flow.state(), State::Playing);
+        flow.press(Press::PauseKey);
+        assert_eq!(flow.pause_model().title, "Paused");
     }
 
     #[test]

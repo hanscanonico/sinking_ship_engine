@@ -1,0 +1,7 @@
+# The pad pulled out mid-match (run with --menu): the match pauses and its plate says why;
+# the hints name the keys again. Resumed, the seat walks on by the keys.
+until Play 60; pad a; until Go 120; wait 3
+stick left 0 -1; wait 1; log
+unplug; wait 1; labels; shot playtest-out/pad_lost/1-paused.png; log
+wait 2; log; press Resume; wait 1; log
+quit

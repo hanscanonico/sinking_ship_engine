@@ -280,7 +280,10 @@ impl<G: Game> App<G> {
         if !self.focused {
             return self.pads.skip();
         }
-        self.pads.poll(&mut self.input.pad, dt);
+        let gone = self.pads.poll(&mut self.input.pad, dt);
+        if gone && self.input.on_pad {
+            self.input.lose_pad();
+        }
         if self.input.pad.in_hand() {
             self.input.on_pad = true;
         }

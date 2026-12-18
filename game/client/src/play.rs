@@ -796,6 +796,10 @@ impl Game for Play {
         if let Some(flow) = &mut self.flow {
             flow.in_hand(input.on_pad.then_some(input.pad.family));
         }
+        if input.pad.lost() {
+            let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.pad_lost());
+            self.perform(ctx, effects);
+        }
         self.steer(ctx, input, dt, was_free, placed);
 
         let clock = std::time::Instant::now();

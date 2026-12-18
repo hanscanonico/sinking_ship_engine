@@ -20,6 +20,7 @@
 //! | `type WORDS` | WORDS typed in one frame, as a text field hears them (a bug report's, F8) |
 //! | `hold_key NAME` / `release_key NAME` | a key held down / let go; from the first held, the keys drive the seat through the player's bindings (and `move`, `hold` no longer do) |
 //! | `pad NAME` / `hold_pad NAME` / `release_pad NAME` | a pad's button tapped for a frame / held / let go: a, b, x, y, lb, rb, lt, rt, back, start, l3, r3, up, down, left, right; as `hold_key`, the last two leave the seat to the keys and the pad |
+//! | `unplug` | the pad in hand pulled out: the match pauses and says so (ADR 0212) |
 //! | `stick left\|right X Y` | a pad's stick held there, x right, y down (`stick left 0 0` lets go) |
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
 //! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is. A plate or the results hear no press for 0.7 s of wall as they come up (`PRESS_GUARD`): at `--speed N`, wait 0.7 × N s of match first |
@@ -77,6 +78,7 @@ enum Command {
     Type(String),
     HoldKey(KeyCode, bool),
     Pad(PadButton),
+    Unplug,
     HoldPad(PadButton, bool),
     /// Whether the right one, and where.
     Stick(bool, (f32, f32)),
@@ -300,6 +302,7 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                         _ => Command::HoldKey(key, false),
                     });
                 }
+                "unplug" => push(Command::Unplug),
                 "pad" | "hold_pad" | "release_pad" => {
                     let name = rest.first().copied().unwrap_or("");
                     let button = pad_button(name).ok_or_else(|| bad("no such button"))?;
@@ -458,6 +461,8 @@ pub struct Playtest {
     sticks: [(f32, f32); 2],
     /// The script's last press was a pad's, as the hints then say.
     on_pad: bool,
+    /// Pulled out this frame.
+    unplugged: bool,
     pointer: Option<(f64, f64)>,
     /// Whether it went down this frame (else it lets go).
     clicking: Option<((f64, f64), bool)>,
@@ -550,6 +555,7 @@ impl Playtest {
             pad_taps: Vec::new(),
             sticks: [(0.0, 0.0); 2],
             on_pad: false,
+            unplugged: false,
             pointer: None,
             clicking: None,
             chaos: None,
@@ -590,6 +596,7 @@ impl Playtest {
         self.taps.clear();
         self.typed.clear();
         self.pad_taps.clear();
+        self.unplugged = false;
         // A click lets go the frame after it went down.
         self.clicking = self
             .clicking
@@ -724,6 +731,13 @@ impl Playtest {
                 Command::Pad(button) => {
                     self.on_pad = true;
                     self.pad_taps.push(button);
+                    break;
+                }
+                Command::Unplug => {
+                    self.unplugged = self.on_pad;
+                    self.on_pad = false;
+                    self.held_pad.clear();
+                    self.sticks = [(0.0, 0.0); 2];
                     break;
                 }
                 Command::HoldPad(button, down) => {
@@ -1077,10 +1091,13 @@ impl Playtest {
         grab_asked: bool,
     ) -> Option<shoal_app::Input> {
         let keys = !self.held_keys.is_empty() || !self.taps.is_empty() || !self.typed.is_empty();
-        if !self.on_pad && !keys && self.pointer.is_none() {
+        if !self.on_pad && !self.unplugged && !keys && self.pointer.is_none() {
             return None;
         }
         let mut input = base.clone();
+        if self.unplugged {
+            input.lose_pad();
+        }
         for key in &self.held_keys {
             input.inject_key(*key, self.taps.contains(key));
         }
