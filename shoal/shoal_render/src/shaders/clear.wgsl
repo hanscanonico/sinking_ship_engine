@@ -282,6 +282,8 @@ const THROWN_WHITE: f32 = 0.24;
 const THROWN_CORD: f32 = 0.24;
 const THROWN_ROUND: f32 = 1.3;
 const THROWN_FILM: f32 = 0.3;
+// Shares of its life a thrown sheet thins away between: grown opaque with age, it ended as shards.
+const THROWN_THINS: vec2<f32> = vec2<f32>(0.25, 0.65);
 // Light up through a pocket's water: its net's depth and width (m), what is between and on it.
 const RISEN_DEEP: f32 = 0.5;
 const RISEN_NET: f32 = 0.42;
@@ -488,11 +490,11 @@ fn thrown_face(i: VsOut, geo: vec3<f32>, across: vec3<f32>, along: vec3<f32>) ->
     let outward = lean / max(length(lean), 1e-4);
     let bent = lean * THROWN_RELIEF + outward * round;
     f.n = normalize(geo - across * bent.x - along * bent.y);
-    f.keep = smoothstep(0.0, 0.07, over) * smoothstep(0.0, 0.1, 1.0 - gone);
+    f.keep = smoothstep(0.0, 0.07, over) * (1.0 - smoothstep(THROWN_THINS.x, THROWN_THINS.y, gone));
     // A hole's edge draws up into a thick white thread; the film between is clear.
     let thread = 1.0 - smoothstep(0.04, THROWN_CORD, over);
-    f.keep *= mix(THROWN_FILM, 1.0, max(thread, gone));
-    f.white = clamp(THROWN_WHITE * thread + 0.06 * here + 0.35 * gone, 0.0, 0.85);
+    f.keep *= mix(THROWN_FILM, 1.0, thread);
+    f.white = clamp(THROWN_WHITE * thread + 0.06 * here, 0.0, 0.85);
     f.tone = mix(0.7, 1.0, here);
     f.lost = 0.004;
     f.milk = 0.0;
