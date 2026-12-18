@@ -15,6 +15,16 @@ pub fn ui_scale(size: [u32; 2]) -> f32 {
     (size[1] as f32 / REFERENCE_HEIGHT).max(MIN_SCALE)
 }
 
+/// The smallest screen the menus are laid out for, in logical pixels.
+pub const ROOM: [f32; 2] = [1280.0, 720.0];
+
+/// [`ui_scale`] made `percent` larger (ADR 0193), never so large the screen is under [`ROOM`].
+pub fn sized(size: [u32; 2], percent: i32) -> f32 {
+    let plain = ui_scale(size);
+    let room = (size[0] as f32 / ROOM[0]).min(size[1] as f32 / ROOM[1]);
+    (plain * percent.max(100) as f32 / 100.0).min(room.max(plain))
+}
+
 // ---- Menu.uss ----
 
 pub const PAPER: Color = Color::rgb(233, 228, 214);
@@ -258,6 +268,13 @@ mod tests {
     #[test]
     fn the_layout_is_a_reference_height_high_down_to_a_least_scale() {
         assert_eq!(ui_scale([1920, 1080]), 1.0);
+        assert_eq!(sized([1920, 1080], 100), 1.0);
+        assert_eq!(sized([1920, 1080], 150), 1.5);
+        assert_eq!(sized([3840, 2160], 130), 2.6);
+        // A small window keeps room for the menus: 900 lines give 125 %, 720 none.
+        assert_eq!(sized([1600, 900], 150), 1.25);
+        assert_eq!(sized([1280, 720], 150), 1.0);
+        assert_eq!(sized([1024, 768], 150), 0.8);
         assert_eq!(ui_scale([1280, 720]), MIN_SCALE);
         assert!((ui_scale([1600, 900]) * REFERENCE_HEIGHT - 900.0).abs() < 1e-3);
     }

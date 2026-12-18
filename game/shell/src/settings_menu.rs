@@ -3,7 +3,9 @@
 use drawing::dusk;
 use drawing::graphics_quality;
 
-use crate::game_settings::{GameSettings, Window, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN};
+use crate::game_settings::{
+    GameSettings, Window, INTERFACE_SIZES, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN,
+};
 use crate::keys::ACTIONS;
 use crate::language::{self, Language};
 use crate::lessons;
@@ -35,6 +37,7 @@ pub enum Setting {
     Vsync,
     MaxFps,
     ShowFps,
+    InterfaceSize,
     Tips,
     Quality,
     RenderScale,
@@ -291,6 +294,19 @@ impl SettingsMenu {
                     ),
                     toggle(Setting::ShowFps, "Show FPS", settings.show_fps),
                     list(
+                        Setting::InterfaceSize,
+                        "Interface size",
+                        INTERFACE_SIZES
+                            .iter()
+                            .map(|size| format!("{size}%"))
+                            .collect(),
+                        INTERFACE_SIZES
+                            .iter()
+                            .position(|size| *size == settings.interface_size)
+                            .unwrap_or(0),
+                        String::new(),
+                    ),
+                    list(
                         Setting::Quality,
                         "Quality",
                         graphics_quality::ROWS
@@ -392,6 +408,10 @@ impl SettingsMenu {
                 }
                 Setting::MaxFps => {
                     settings.max_fps = MAX_FPS_CHOICES.get(at).copied().unwrap_or(0);
+                    changed(settings)
+                }
+                Setting::InterfaceSize => {
+                    settings.interface_size = INTERFACE_SIZES.get(at).copied().unwrap_or(100);
                     changed(settings)
                 }
                 Setting::Quality => {

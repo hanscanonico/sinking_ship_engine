@@ -257,7 +257,8 @@ impl Overlay {
 
     /// Built on the CPU, for a frame `size` physical pixels big.
     pub fn build(&mut self, size: [u32; 2], view: &View) -> (DrawList, Vec<Press>) {
-        let scale = ui_look::ui_scale(size);
+        let percent = view.flow.map_or(100, |flow| flow.settings().interface_size);
+        let scale = ui_look::sized(size, percent);
         let heard = view.heard;
         let up = view.flow.and_then(screen_up);
         if up != self.up {
