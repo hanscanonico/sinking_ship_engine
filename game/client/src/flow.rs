@@ -1344,7 +1344,8 @@ impl Flow {
                 self.state = State::Paused;
                 vec![Effect::GrabCursor(false)]
             }
-            (State::Photo, Press::Shutter) => {
+            (State::Photo, Press::Shutter)
+            | (State::Replaying, Press::Replay(ReplayPress::Photo)) => {
                 let path = self
                     .photos
                     .join(photo_name(now_unix(), utc_offset_seconds()));
@@ -2752,6 +2753,14 @@ mod tests {
         let effects = flow.press(Press::Replay(ReplayPress::Pause));
         assert!(asks(&effects, Control::Pause(true)));
         assert!(flow.replay_paused());
+        // A picture of it, paused or not: the next frame, kept beside the settings.
+        let effects = flow.press(Press::Replay(ReplayPress::Photo));
+        let [Effect::Photo(path)] = effects.as_slice() else {
+            panic!("one picture");
+        };
+        assert!(path.starts_with(folder.join(PHOTOS_FOLDER)));
+        assert_eq!(flow.photo_saved(), Some(path.as_path()));
+        assert_eq!(flow.state(), State::Replaying);
         let effects = flow.press(Press::Replay(ReplayPress::Pause));
         assert!(asks(&effects, Control::Pause(false)));
 
