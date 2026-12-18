@@ -25,7 +25,7 @@ const WATER_F0: f32 = 0.02;
 const WATER_DEEPEST: f32 = 30.0;
 // How far the bent view is followed under the face to find what it sees, at most, metres.
 const WATER_BEND_REACH: f32 = 4.0;
-const WATER_MURK_PX: f32 = 8.0;
+const WATER_MURK_PX: f32 = 4.0;
 const MURK_TAPS: u32 = 12u;
 // How many times the bent view is looked for behind the water, each half as far as the last.
 const BEND_TRIES: u32 = 3u;
@@ -333,7 +333,7 @@ const FOAM_RAFT: f32 = 0.93;
 const FOAM_DIPS: f32 = 0.42;
 // Air beaten into the water under foam: what it scatters, its share at most, how deep it seems (m).
 const MILK: vec3<f32> = vec3<f32>(0.34, 0.46, 0.42);
-const MILK_MOST: f32 = 0.38;
+const MILK_MOST: f32 = 0.24;
 const MILK_DEEP: f32 = 0.04;
 const MILK_SOFT: f32 = 3.0;
 // Its leading edge: how deep it is whole (m), how ragged, and the scum left of still water's.
@@ -349,6 +349,8 @@ const TOUCH_FAR: f32 = 0.45;
 const CHURN_FOAM: f32 = 0.85;
 // How much whiter foam beaten hardest is: white right through, and lace only round that.
 const FOAM_CORE: f32 = 0.22;
+// Depths (m) between which water on a floor comes to carry its foam.
+const FOAM_FILM_DEEP: vec2<f32> = vec2<f32>(0.015, 0.09);
 const TOUCH_SEEN: f32 = 1.5;
 // Metres its edge is torn back along a floor, and the steepest front so torn.
 const FIELD_FRINGE: f32 = 0.14;
@@ -753,12 +755,32 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let scatter = mat.see_scatter.rgb;
     let shape = mat.see_shape;
 
-    let face = water_face(i, geo, foot);
+    var face = water_face(i, geo, foot);
     if (mat.see_flow.x > 2.5 && mat.see_flow.x < 3.5) {
         return froth_out(i, face);
     }
     let sheet = mat.see_flow.x > 1.5 && mat.see_flow.x < 2.5;
     if (face.keep <= 0.002) { discard; }
+    let uv0 = i.clip.xy * g.screen.zw;
+    let straight = scene_at(uv0);
+    // Scum where the scene behind lies just under its face (a wall, leg, floor); none on a sheet.
+    let edged = straight.w > 0.5 && !sheet;
+    let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), edged);
+    // The depth step a pixel on, so a gently rising floor gets a line of scum, not a plate.
+    var step_px = 0.0;
+    var lies = 0.0;
+    if (edged && under < shape.w + 2.0 * EDGE_STEP_MOST) {
+        let sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
+        let sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
+        let ux = select(under, dot(i.world + wx - sx.xyz, geo), sx.w > 0.5);
+        let uy = select(under, dot(i.world + wy - sy.xyz, geo), sy.w > 0.5);
+        step_px = min(max(abs(ux - under), abs(uy - under)), EDGE_STEP_MOST);
+        let floor_n = cross(sx.xyz - straight.xyz, sy.xyz - straight.xyz) + vec3<f32>(1e-9, 0.0, 0.0);
+        lies = smoothstep(0.75, 0.95, abs(normalize(floor_n).y));
+    }
+    let field = mat.see_flow.x > 3.5;
+    // A film on a floor is too thin to carry foam: white on it lies there as a picture.
+    face.white *= mix(1.0, smoothstep(FOAM_FILM_DEEP.x, FOAM_FILM_DEEP.y, under), select(0.0, lies, field));
     var n = face.n;
     if (!sheet) {
         let rings = water_rings(i.world, foot) * (1.0 - 0.7 * face.white);
@@ -768,8 +790,6 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let wet = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
     let rough = mix(wet, max(wet, FOAM_ROUGH), face.white);
 
-    let uv0 = i.clip.xy * g.screen.zw;
-    let straight = scene_at(uv0);
     let touch = water_touch(i.world, uv0, straight, mat.see_flow.x > 3.5, dist * g.screen.w);
     // It climbs what it meets, so its face leans off the wall there and mirrors another way.
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
@@ -820,25 +840,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         bg /= sum;
     }
 
-    // Scum where the scene behind lies just under its face (a wall, leg, floor); none on a sheet.
-    let edged = straight.w > 0.5 && !sheet;
-    let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), edged);
-    // The depth step a pixel on, so a gently rising floor gets a line of scum, not a plate.
-    var step_px = 0.0;
-    var lies = 0.0;
-    if (edged && under < shape.w + 2.0 * EDGE_STEP_MOST) {
-        let sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
-        let sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
-        let ux = select(under, dot(i.world + wx - sx.xyz, geo), sx.w > 0.5);
-        let uy = select(under, dot(i.world + wy - sy.xyz, geo), sy.w > 0.5);
-        step_px = min(max(abs(ux - under), abs(uy - under)), EDGE_STEP_MOST);
-        let floor_n = cross(sx.xyz - straight.xyz, sy.xyz - straight.xyz) + vec3<f32>(1e-9, 0.0, 0.0);
-        lies = smoothstep(0.75, 0.95, abs(normalize(floor_n).y));
-    }
     let band = clamp(max(step_px / max(foot, 1e-5) * SCUM_WIDE, step_px * SCUM_PX), 1e-4, max(shape.w, 1e-4));
     let edge = 1.0 - smoothstep(0.0, band, max(under, 0.0));
     let broken = cloud_noise(i.world.xz * 14.0 + vec2<f32>(0.0, g.clock.x * 0.05));
-    let field = mat.see_flow.x > 3.5;
     let scum = SCUM_COVER * edge * (0.4 + 0.6 * broken) * (1.0 - face.white) * select(1.0, FIELD_SCUM, field);
     let cover = scum + face.white;
     var whole = max(band * EDGE_THIN, step_px * EDGE_PX);
