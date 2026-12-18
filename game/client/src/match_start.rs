@@ -5,6 +5,7 @@ use crate::clock::Clock;
 use crate::match_loop::{
     Control, LocalInputSource, MatchLoop, Recording, Remote, Ticking, Warming, Wish,
 };
+use crate::replay_memory::Remembered;
 use crate::sinking::SinkingTick;
 use net::RemoteMatch;
 use shell::session::SessionTally;
@@ -119,10 +120,11 @@ pub enum Order {
         session: Option<Arc<Mutex<SessionTally>>>,
         recording: Option<Box<Recording>>,
     },
-    /// No `at`: from its start, in seat 0's eyes.
+    /// No `at`: from its start, in seat 0's eyes. `kept`: what its seeks step on from.
     Replay {
         replay: Replay,
         at: Option<At>,
+        kept: Remembered,
     },
     Online(Box<Online>),
 }
@@ -255,13 +257,14 @@ fn make(order: Order, pool: &Arc<JobPool>, by_bot: bool) -> MatchLoop {
             game.recording = recording.map(|r| *r).filter(|_| game.kind().records());
             game
         }
-        Order::Replay { replay, .. } => {
+        Order::Replay { replay, kept, .. } => {
             choose_sinking(replay.config());
             let made = Instant::now();
             let (replayed, rest) = replay.play(Warm::Ahead);
             let watched = replay.file().choices.as_ref().is_some_and(|c| c.watch);
             let mut game = MatchLoop::replay(replayed, watched);
             game.warming = Warming::of(rest, made);
+            game.memory = Some(kept);
             game
         }
         Order::Online(online) => {
@@ -292,9 +295,9 @@ fn finish(mut game: MatchLoop, at: Option<At>, hookup: Hookup) -> Made {
     // Stepped there before it is heard, so no sound is owed.
     if let Some(at) = at {
         let skipping = Instant::now();
-        game.skip_to(at.tick, at.seat);
+        let from = game.skip_to(at.tick, at.seat);
         log::info!(
-            "replay: at tick {} in seat {}'s eyes, stepped in {:.1} s",
+            "replay: at tick {} in seat {}'s eyes, stepped from tick {from} in {:.2} s",
             game.now.tick,
             at.seat,
             skipping.elapsed().as_secs_f64()
@@ -601,6 +604,7 @@ mod tests {
         let order = Order::Replay {
             replay: replay.expect("today's"),
             at: None,
+            kept: Arc::default(),
         };
         let made = made_here(order);
         assert_eq!(
@@ -608,6 +612,47 @@ mod tests {
             (0, 0),
             "from its start"
         );
+
+        // Sought (ADR 0202): one keeps where it stood as it steps, the next steps on from there.
+        let open = |kept: &Remembered| {
+            let build = crate::match_loop::build_id();
+            let replay = Replay::open((*file).clone(), flow.rules(), &build);
+            made_here(Order::Replay {
+                replay: replay.expect("today's"),
+                at: None,
+                kept: Arc::clone(kept),
+            })
+        };
+        let every = crate::replay_memory::EVERY;
+        let kept = Remembered::default();
+        let mut first = open(&kept);
+        assert_eq!(first.game.skip_to(thirty, 1), 0, "nothing kept yet");
+        let mut sought = open(&kept);
+        let wanted = 3 * every + 40;
+        assert_eq!(
+            sought.game.skip_to(wanted, 1),
+            3 * every,
+            "on from the moment kept"
+        );
+        let mut straight = open(&Remembered::default());
+        assert_eq!(straight.game.skip_to(wanted, 1), 0);
+        let stands = |made: &Made| {
+            let now = &made.game.now;
+            let said = now
+                .hud
+                .as_ref()
+                .map(|hud| (hud.clock.clone(), hud.spectating.clone()));
+            let digest = made.game.runner().digest.hex().to_owned();
+            (now.tick, now.eyes, digest, said, Arc::clone(&now.feed))
+        };
+        assert_eq!(stands(&sought), stands(&straight));
+        assert_eq!(sought.game.now.tick, wanted);
+        // Onto a moment kept itself: put there, no tick stepped, and the same again.
+        assert_eq!(sought.game.skip_to(4 * every, 1), 4 * every);
+        assert_eq!(sought.game.now.tick, 4 * every);
+        let mut onto = open(&kept);
+        assert_eq!(onto.game.skip_to(4 * every, 1), 4 * every);
+        assert_eq!(stands(&onto), stands(&sought));
         let _ = std::fs::remove_dir_all(&store);
     }
 }

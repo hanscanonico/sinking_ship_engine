@@ -683,6 +683,8 @@ pub struct MatchLoop {
     /// Skip to result (ADR 0108): her sinking's drawing and the sounds not told of its ticks.
     pub quiet: bool,
     pub warming: Option<Warming>,
+    /// A replay's: where it stood each five seconds, for its seeks (ADR 0202).
+    pub memory: Option<crate::replay_memory::Remembered>,
 }
 
 /// Built on its own thread, taken in between steps by `Rest::by`: the match plays the same (0020).
@@ -794,6 +796,7 @@ impl MatchLoop {
             finished: false,
             quiet: false,
             warming: None,
+            memory: None,
         }
     }
 
@@ -805,22 +808,63 @@ impl MatchLoop {
         self.kind == Kind::Replay
     }
 
-    /// Every tick stepped, so she shows there what watching to it shows (`--replay --at`).
-    pub fn skip_to(&mut self, tick: i32, seat: i32) {
+    /// Stepped there from the nearest moment kept before it, else from where it stands: that tick.
+    pub fn skip_to(&mut self, tick: i32, seat: i32) -> i32 {
         if !self.is_replay() {
-            return;
+            return self.now.tick;
         }
         let seats = self.stepper.shows().sim.config.seats;
         self.shell.chosen = seat.clamp(0, (seats - 1).max(0));
-        while self.now.tick < tick && !self.done() {
+        self.resume_before(tick);
+        let from = self.stepper.shows().state.tick;
+        while self.stepper.shows().state.tick < tick && !self.done() {
             self.step();
         }
         let shows = self.stepper.shows();
         let (hud, eyes) = self.shell.view(shows, 0, Detached::default());
-        let feed = Arc::clone(&self.now.feed);
+        // The shell's own: no tick was stepped where it stands on a moment kept.
+        let feed = Arc::new(self.shell.feed.lines().to_vec());
         let ending = self.now.ending.clone();
         self.now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
         self.then = self.now.clone();
+        from
+    }
+
+    /// Put at the latest moment kept at or before `tick`, where that is ahead of it.
+    fn resume_before(&mut self, tick: i32) {
+        let (Some(memory), Stepper::Replay(replayed)) = (&self.memory, &mut self.stepper) else {
+            return;
+        };
+        let memory = lock(memory);
+        let Some(kept) = memory
+            .before(tick)
+            .filter(|kept| kept.tick > replayed.tick())
+        else {
+            return;
+        };
+        replayed.resume(&kept.stood, kept.digest.clone());
+        *self.shell.stats.borrow_mut() = kept.stats.clone();
+        self.shell.feed.put(kept.feed.clone());
+    }
+
+    /// Where a replay stands now, kept once for each five seconds of its match.
+    fn remember(&mut self) {
+        let (Some(memory), Stepper::Replay(replayed)) = (&self.memory, &self.stepper) else {
+            return;
+        };
+        let mut memory = lock(memory);
+        let tick = replayed.tick();
+        if !memory.wants(tick) {
+            return;
+        }
+        let runner = replayed.runner();
+        memory.keep(crate::replay_memory::Kept {
+            tick,
+            stood: Arc::clone(&runner.snapshot),
+            digest: runner.digest.clone(),
+            stats: self.shell.stats.borrow().clone(),
+            feed: self.shell.feed.lines().to_vec(),
+        });
     }
 
     /// Over, decided and not played on (ADR 0107), or a replay's log used up.
@@ -1017,6 +1061,7 @@ impl MatchLoop {
             finished: false,
             quiet: false,
             warming: None,
+            memory: None,
         }
     }
 
@@ -1045,6 +1090,8 @@ impl MatchLoop {
         let (cycle, free, yaw) = self.take_cycle();
         let shows = self.stepper.shows();
         let (hud, feed, ending, eyes) = self.shell.tick(shows, &events, (cycle, free), over);
+        self.remember();
+        let shows = self.stepper.shows();
         let prompt = self.shell.prompt(shows, eyes, free.free, yaw);
         let t2 = std::time::Instant::now();
         let mut now = seen(shows, hud, feed, ending, eyes, &mut self.eye);

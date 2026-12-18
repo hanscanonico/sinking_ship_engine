@@ -238,6 +238,12 @@ impl ReplayedMatch {
         }
     }
 
+    /// Put where another replay of its match stood, its digest as it was there (ADR 0202).
+    pub fn resume(&mut self, stood: &Snapshot, digest: SnapshotDigest) {
+        self.runner.resume(stood, digest);
+        self.keep();
+    }
+
     /// Of the furthest it was stepped: a checkpoint passed is never held again after a seek back.
     pub fn verdict(&self) -> Verdict {
         self.check.verdict()

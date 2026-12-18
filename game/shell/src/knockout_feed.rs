@@ -103,6 +103,11 @@ impl KnockoutFeed {
         &self.lines
     }
 
+    /// The lines it showed at a moment gone back to (a replay's seek).
+    pub fn put(&mut self, lines: Vec<FeedLine>) {
+        self.lines = lines;
+    }
+
     /// Without its sim, no bonus come is posted and no seat is out aboard.
     pub fn add(
         &mut self,
