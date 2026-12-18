@@ -312,6 +312,13 @@ impl Steer {
 }
 
 impl BotBrain {
+    /// For a trace: its goal's zone, whether it climbs or wades, and its next leg's entry and zone.
+    #[doc(hidden)]
+    pub fn routed(&self) -> (i32, bool, bool, Option<(Vec3, i32)>) {
+        let leg = self.legs.first().map(|leg| (leg.entry, leg.to_zone));
+        (self.goal, self.climbing, self.wading, leg)
+    }
+
     const INTENTS: i32 = 12;
 
     const SCORED: [Intent; 5] = [
@@ -1232,12 +1239,18 @@ impl BotBrain {
             Intent::ClimbOut | Intent::Flee => self.goal = ground.refuge,
             Intent::Guard => self.goal = WalkGraph::NONE,
             Intent::TakeBuoy | Intent::TakeBonus => {
-                let aim = self.aim(seen);
-                let under_aim =
-                    self.surfaces
-                        .borrow()
-                        .under(aim[0], self.rules.step_height, Surfaces::NONE);
-                self.goal = self.walk_graph.borrow().zone_at(aim[0], under_aim);
+                // Gone since it chose to take it: no goal, and `take` hunts in its place.
+                self.goal = match self.aim(seen).first() {
+                    None => WalkGraph::NONE,
+                    Some(&stand) => {
+                        let under = self.surfaces.borrow().under(
+                            stand,
+                            self.rules.step_height,
+                            Surfaces::NONE,
+                        );
+                        self.walk_graph.borrow().zone_at(stand, under)
+                    }
+                };
             }
             _ => {
                 let entry = view.entry(self.target);
