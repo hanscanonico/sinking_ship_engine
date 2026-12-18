@@ -258,6 +258,9 @@ pub enum Press {
     Menu(MenuInput),
     Settings(SettingsInput),
     Pause(PauseChoice),
+    /// The pause's Menu or Quit pressed: asked first (ADR 0214).
+    AskLeave(PauseChoice),
+    Stay,
     Results(ResultsPress),
     CreditsBack,
     Replays(ReplaysChoice),
@@ -338,6 +341,8 @@ pub struct Flow {
     pad: Option<shoal_app::PadFamily>,
     /// The pause up was opened by the pad being pulled out, and says so (ADR 0212).
     pad_gone: bool,
+    /// The pause's Menu or Quit, waiting for its yes.
+    asking: Option<PauseChoice>,
     menu: MainMenu,
     settings: GameSettings,
     settings_path: PathBuf,
@@ -465,6 +470,7 @@ impl Flow {
             keys,
             pad: None,
             pad_gone: false,
+            asking: None,
             menu,
             settings,
             settings_path,
@@ -834,6 +840,10 @@ impl Flow {
     pub fn photo_saved(&self) -> Option<&Path> {
         let (at, path) = self.photo.as_ref()?;
         (self.now - at < PHOTO_SAID).then_some(path.as_path())
+    }
+
+    pub fn asking(&self) -> Option<PauseChoice> {
+        self.asking.filter(|_| self.state == State::Paused)
     }
 
     /// Online, the overlay that pauses nothing.
@@ -1322,7 +1332,15 @@ impl Flow {
         if self.state == State::Playing {
             self.pad_gone = false;
         }
+        if self.state != State::Paused || matches!(press, Press::Pause(_) | Press::Stay) {
+            self.asking = None;
+        }
         match (self.state, press) {
+            (State::Paused, Press::AskLeave(choice)) => {
+                let leaves = matches!(choice, PauseChoice::Menu | PauseChoice::Quit);
+                self.asking = leaves.then_some(choice);
+                Vec::new()
+            }
             (State::Menu, Press::Menu(input)) => {
                 let ship = self.menu.ship;
                 let effects = match self.menu.input(&self.rules, input) {
@@ -2084,6 +2102,36 @@ mod tests {
         assert_ne!(next.match_seed, config.match_seed);
         let (again, _) = started(&flow.press(Press::Results(ResultsPress::Again)));
         assert!(again.same_sinking(Some(&next)));
+    }
+
+    #[test]
+    fn the_pauses_menu_and_quit_are_asked_again_before_they_go() {
+        let folder = temp_folder("leave_asked");
+        let mut flow = flow(&folder);
+        flow.update(0.0, None);
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        assert!(flow.press(Press::AskLeave(PauseChoice::Menu)).is_empty());
+        assert_eq!(flow.asking(), None, "nothing to leave while playing");
+        flow.press(Press::PauseKey);
+
+        assert!(flow.press(Press::AskLeave(PauseChoice::Resume)).is_empty());
+        assert_eq!(flow.asking(), None, "only what leaves is asked");
+        assert!(flow.press(Press::AskLeave(PauseChoice::Menu)).is_empty());
+        assert_eq!(flow.asking(), Some(PauseChoice::Menu));
+        assert_eq!(flow.state(), State::Paused, "still paused, the match kept");
+        assert!(flow.press(Press::Stay).is_empty());
+        assert_eq!((flow.asking(), flow.state()), (None, State::Paused));
+
+        flow.press(Press::AskLeave(PauseChoice::Quit));
+        assert_eq!(flow.asking(), Some(PauseChoice::Quit));
+        let effects = flow.press(Press::Pause(PauseChoice::Quit));
+        assert!(has(&effects, |e| matches!(e, Effect::Quit)));
+        assert_eq!(flow.asking(), None);
+
+        flow.press(Press::AskLeave(PauseChoice::Menu));
+        flow.press(Press::Pause(PauseChoice::Menu));
+        assert_eq!((flow.asking(), flow.state()), (None, State::Menu));
     }
 
     #[test]

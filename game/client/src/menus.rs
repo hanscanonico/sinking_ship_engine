@@ -821,6 +821,62 @@ pub fn draw_pause(
     chosen
 }
 
+/// The safe answer has the focus first.
+pub fn leave_focus() -> Id {
+    Id::new("leave.stay")
+}
+
+/// The pause's Menu or Quit asked again (ADR 0214): true to go, false to stay.
+pub fn draw_leave(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    choice: PauseChoice,
+) -> Option<bool> {
+    let screen = ui.screen();
+    ui.rect(screen, SCRIM, 0.0);
+    let (question, yes) = match choice {
+        PauseChoice::Quit => (lang.t("Quit the game?"), lang.t("Quit")),
+        _ => (lang.t("Leave the match?"), lang.t("Leave match")),
+    };
+    let width = 380.0;
+    let inner_w = width - 2.0 * (PAD_X + BORDER);
+    let title_h = 30.0 * 1.4;
+    let inner_h = title_h + 12.0 + 2.0 * (MAIN_H + 12.0);
+    let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
+    let inner = plate(ui, look, outer);
+    let title = one_line(
+        ui,
+        look.plate_title().align(Align::Center),
+        &question,
+        inner.w,
+    );
+    ui.text_in(
+        Rect::new(inner.x, inner.y, inner.w, title_h),
+        &question,
+        &title,
+        VAlign::Top,
+    );
+    let mut y = inner.y + title_h + 12.0;
+    let mut answer = None;
+    let buttons = [
+        ("leave.stay", lang.t("Stay"), false, look.button_main()),
+        ("leave.yes", yes, true, look.button(21.0)),
+    ];
+    for (id, words, goes, style) in buttons {
+        y += 6.0;
+        let r = Rect::new(inner.x, y, inner.w, MAIN_H);
+        if ui.button(id, r, &words, &style).clicked {
+            answer = Some(goes);
+        }
+        y += MAIN_H + 6.0;
+    }
+    if ui.input().nav.back {
+        answer = Some(false);
+    }
+    answer
+}
+
 /// Returns the text as changed this frame; typing goes in while it has the focus.
 fn text_field(
     ui: &mut Ui,

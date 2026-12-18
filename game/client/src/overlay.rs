@@ -9,6 +9,7 @@ use crate::results::{self, ResultsView};
 use crate::ui_look::{self, UiLook};
 use shell::match_hud::HudModel;
 use shell::match_results::{ResultsModel, ResultsPress};
+use shell::pause_menu::PauseChoice;
 use shoal_app::{KeyCode, PadButton};
 use shoal_render::{DebugView, OverlayTarget};
 use shoal_ui::{DrawList, Id, Nav, UiContext, UiRenderer, Vec2};
@@ -147,6 +148,7 @@ enum Up {
     Credits,
     Settings,
     Pause,
+    Leave,
     Results,
     Out,
     Won,
@@ -278,6 +280,7 @@ impl Overlay {
                 Some(Up::Credits) => Some(menus::first_focus(Screen::Credits)),
                 Some(Up::Settings) => Some(menus::first_focus(Screen::Settings)),
                 Some(Up::Pause) => Some(menus::first_focus(Screen::Pause)),
+                Some(Up::Leave) => Some(menus::leave_focus()),
                 Some(Up::Results) => Some(results::button_id(ResultsPress::Again)),
                 Some(Up::Out) => Some(results::out_button_id(ResultsPress::Pause)),
                 Some(Up::Won) => Some(results::win_button_id(ResultsPress::Continue)),
@@ -543,13 +546,23 @@ impl Overlay {
                         }
                     }
                 }
-                State::Paused => {
-                    if let Some(choice) =
-                        menus::draw_pause(&mut ui, look, lang, &flow.pause_model())
-                    {
-                        presses.push(Press::Pause(choice));
+                State::Paused => match flow.asking() {
+                    Some(choice) => match menus::draw_leave(&mut ui, look, lang, choice) {
+                        Some(true) => presses.push(Press::Pause(choice)),
+                        Some(false) => presses.push(Press::Stay),
+                        None => {}
+                    },
+                    None => {
+                        let chosen = menus::draw_pause(&mut ui, look, lang, &flow.pause_model());
+                        match chosen {
+                            Some(leaves @ (PauseChoice::Menu | PauseChoice::Quit)) => {
+                                presses.push(Press::AskLeave(leaves));
+                            }
+                            Some(choice) => presses.push(Press::Pause(choice)),
+                            None => {}
+                        }
                     }
-                }
+                },
                 State::Photo => {
                     let line = match flow.photo_saved() {
                         Some(path) => lang.f("Saved to %s", &[path.display().to_string().into()]),
@@ -724,6 +737,7 @@ fn screen_up(flow: &Flow) -> Option<Up> {
         State::Menu | State::Making { rematch: false } => Some(Up::Menu),
         State::Credits => Some(Up::Credits),
         State::Settings { .. } => Some(Up::Settings),
+        State::Paused if flow.asking().is_some() => Some(Up::Leave),
         State::Paused => Some(Up::Pause),
         State::Photo => None,
         State::Results | State::Making { rematch: true } => {
@@ -744,7 +758,6 @@ mod tests {
     use crate::flow::{Effect, Setup};
     use crate::match_loop::Control;
     use shell::main_menu::MenuInput;
-    use shell::pause_menu::PauseChoice;
     use std::path::PathBuf;
 
     const SIZE: [u32; 2] = [1600, 900];
@@ -914,6 +927,28 @@ mod tests {
         assert!(!list.vertices.is_empty(), "the pause is drawn");
         let (_, presses) = build(&mut overlay, &flow, &escape);
         assert_eq!(presses, [Press::Pause(PauseChoice::Resume)]);
+
+        // Menu and Quit are asked again: Stay has the focus, Esc stays, the other goes.
+        let down = Heard {
+            nav: Nav {
+                down: true,
+                ..Nav::default()
+            },
+            ..Heard::default()
+        };
+        for leaves in [PauseChoice::Menu, PauseChoice::Quit] {
+            flow.press(Press::AskLeave(leaves));
+            build(&mut overlay, &flow, &quiet);
+            let (_, presses) = build(&mut overlay, &flow, &enter);
+            assert_eq!(presses, [Press::Stay], "{leaves:?}: Enter on the first");
+            let (_, presses) = build(&mut overlay, &flow, &escape);
+            assert_eq!(presses, [Press::Stay], "{leaves:?}: Esc");
+            build(&mut overlay, &flow, &down);
+            let (_, presses) = build(&mut overlay, &flow, &enter);
+            assert_eq!(presses, [Press::Pause(leaves)], "{leaves:?}: the second");
+            flow.press(Press::Stay);
+            build(&mut overlay, &flow, &quiet);
+        }
 
         // The photo mode: one line drawn, Space the shutter, Esc back to the pause.
         flow.press(Press::Pause(PauseChoice::Photo));
