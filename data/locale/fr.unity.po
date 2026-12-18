@@ -1640,3 +1640,125 @@ msgstr "L'eau ne fait que monter : trouvez l'escalier et montez"
 
 msgid "Tips for new players"
 msgstr "Conseils aux nouveaux joueurs"
+
+# Logbook
+
+msgid "Logbook"
+msgstr "Journal de bord"
+
+msgid "Service"
+msgstr "États de service"
+
+msgid "Ships"
+msgstr "Navires"
+
+msgid "Still to earn"
+msgstr "Encore à gagner"
+
+msgid "Matches played · %d"
+msgstr "Parties jouées · %d"
+
+msgid "Won · %d (%d%%)"
+msgstr "Gagnées · %d (%d %%)"
+
+msgid "In the first three · %d"
+msgstr "Dans les trois premiers · %d"
+
+msgid "Longest run of wins · %d"
+msgstr "Plus longue série de victoires · %d"
+
+msgid "Knockouts · %d"
+msgstr "Éliminations · %d"
+
+msgid "Shoves landed · %d"
+msgstr "Poussées réussies · %d"
+
+msgid "Time dry · %d h %d min"
+msgstr "Temps au sec · %d h %d min"
+
+msgid "Longest dry · %s"
+msgstr "Plus longtemps au sec · %s"
+
+msgid "%s · played %d · won %d · best %s · longest dry %s"
+msgstr "%s · jouées %d · gagnées %d · meilleure place %s · au sec %s"
+
+msgid "Honours · %d of %d"
+msgstr "Distinctions · %d sur %d"
+
+msgid "Nothing entered yet. Your first match will be."
+msgstr "Rien d'inscrit pour l'instant. Votre première partie le sera."
+
+msgid "Entered in your logbook: %s"
+msgstr "Inscrit dans votre journal de bord : %s"
+
+msgid "Last one dry"
+msgstr "Dernier au sec"
+
+msgid "Win a match."
+msgstr "Gagnez une partie."
+
+msgid "Dry feet"
+msgstr "Pieds au sec"
+
+msgid "Stay dry for five minutes of one match."
+msgstr "Restez au sec cinq minutes dans une même partie."
+
+msgid "Brawler"
+msgstr "Bagarreur"
+
+msgid "Knock three out in one match."
+msgstr "Éliminez-en trois dans une même partie."
+
+msgid "Clean hands"
+msgstr "Mains propres"
+
+msgid "Win without landing a shove."
+msgstr "Gagnez sans réussir une seule poussée."
+
+msgid "Night watch"
+msgstr "Quart de nuit"
+
+msgid "Win at night."
+msgstr "Gagnez de nuit."
+
+msgid "Full house"
+msgstr "Salle comble"
+
+msgid "Win a match of eight or more."
+msgstr "Gagnez une partie à huit ou plus."
+
+msgid "Open waters"
+msgstr "Haute mer"
+
+msgid "Win a match online."
+msgstr "Gagnez une partie en ligne."
+
+msgid "Three in a row"
+msgstr "Trois d'affilée"
+
+msgid "Win three matches running."
+msgstr "Gagnez trois parties d'affilée."
+
+msgid "Every deck"
+msgstr "Tous les ponts"
+
+msgid "Win aboard every ship of the fleet."
+msgstr "Gagnez à bord de chaque navire de la flotte."
+
+msgid "Old salt"
+msgstr "Vieux loup de mer"
+
+msgid "Win ten matches."
+msgstr "Gagnez dix parties."
+
+msgid "Fifty sinkings"
+msgstr "Cinquante naufrages"
+
+msgid "Play fifty matches."
+msgstr "Jouez cinquante parties."
+
+msgid "Admiral"
+msgstr "Amiral"
+
+msgid "Win fifty matches."
+msgstr "Gagnez cinquante parties."

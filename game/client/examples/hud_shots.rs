@@ -471,7 +471,7 @@ fn main() {
         "credits",
         none,
         &mut |ui| {
-            menus::draw_credits(ui, &look, &lang, &lines, &mut scroll);
+            menus::draw_credits(ui, &look, &lang, ("Credits", &lines), &mut scroll);
         },
     );
 }

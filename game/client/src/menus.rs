@@ -656,8 +656,9 @@ pub fn draw_main_menu(
     }
     col.next(16.0);
     let quiet = look.button_quiet();
-    for (cell, (id, label, input)) in col.next(QUIET_H).columns(4, 6.0).into_iter().zip([
+    for (cell, (id, label, input)) in col.next(QUIET_H).columns(5, 6.0).into_iter().zip([
         ("menu.replays", "Replays", MenuInput::Replays),
+        ("menu.logbook", "Logbook", MenuInput::Logbook),
         ("menu.settings", "Settings", MenuInput::Settings),
         ("menu.credits", "Credits", MenuInput::Credits),
         ("menu.quit", "Quit", MenuInput::Quit),
@@ -1561,12 +1562,12 @@ pub fn draw_settings(
     out
 }
 
-/// `CreditsMenu.uxml`; `scroll` in logical pixels, kept by the caller. True on Back.
+/// `CreditsMenu.uxml`, under `title`; `scroll` in logical pixels, kept by the caller. True on Back.
 pub fn draw_credits(
     ui: &mut Ui,
     look: &UiLook,
     lang: &Language,
-    lines: &[(Kind, String)],
+    (title, lines): (&str, &[(Kind, String)]),
     scroll: &mut f32,
 ) -> bool {
     let screen = ui.screen();
@@ -1576,7 +1577,7 @@ pub fn draw_credits(
     let title_h = 30.0 * 1.4;
     ui.text(
         Vec2::new(inner.x, inner.y),
-        &lang.t("Credits"),
+        &lang.t(title),
         &look.plate_title(),
     );
     let register = Rect::new(
@@ -2501,7 +2502,13 @@ mod tests {
             ..Input::default()
         };
         let mut ui = ctx.begin(SIZE, 1.0, down);
-        assert!(!draw_credits(&mut ui, &look, &lang, &lines, &mut scroll));
+        assert!(!draw_credits(
+            &mut ui,
+            &look,
+            &lang,
+            ("Credits", &lines),
+            &mut scroll
+        ));
         ui.finish();
         assert!(scroll > 0.0);
         let back = Input {
@@ -2512,7 +2519,13 @@ mod tests {
             ..Input::default()
         };
         let mut ui = ctx.begin(SIZE, 1.0, back);
-        assert!(draw_credits(&mut ui, &look, &lang, &lines, &mut scroll));
+        assert!(draw_credits(
+            &mut ui,
+            &look,
+            &lang,
+            ("Credits", &lines),
+            &mut scroll
+        ));
         ui.finish();
     }
 
