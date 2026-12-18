@@ -697,7 +697,8 @@ pub fn draw_pause(
     let keys = pack(ui, &model.controls, &controls, inner_w);
     let controls_h = ui.measure(&keys, &controls, Some(inner_w)).y;
     let title_h = 30.0 * 1.4;
-    let inner_h = title_h + 12.0 + 4.0 * (MAIN_H + 12.0) + 12.0 + controls_h;
+    let rows = if model.photo { 5.0 } else { 4.0 };
+    let inner_h = title_h + 12.0 + rows * (MAIN_H + 12.0) + 12.0 + controls_h;
     let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
     let inner = plate(ui, look, outer);
     let mut y = inner.y;
@@ -710,7 +711,7 @@ pub fn draw_pause(
     y += title_h + 12.0;
     let mut chosen = None;
     // The leave's words are the model's: Menu, or online Leave match.
-    for (id, words, choice, style) in [
+    let buttons = [
         (
             "pause.resume",
             lang.t("Resume"),
@@ -721,6 +722,12 @@ pub fn draw_pause(
             "pause.settings",
             lang.t("Settings"),
             PauseChoice::Settings,
+            look.button(21.0),
+        ),
+        (
+            "pause.photo",
+            lang.t("Photo mode"),
+            PauseChoice::Photo,
             look.button(21.0),
         ),
         (
@@ -735,7 +742,11 @@ pub fn draw_pause(
             PauseChoice::Quit,
             look.button(21.0),
         ),
-    ] {
+    ];
+    let offered = buttons
+        .into_iter()
+        .filter(|button| model.photo || button.2 != PauseChoice::Photo);
+    for (id, words, choice, style) in offered {
         y += 6.0;
         let r = Rect::new(inner.x, y, inner.w, MAIN_H);
         if ui.button(id, r, &words, &style).clicked {

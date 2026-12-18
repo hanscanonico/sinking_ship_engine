@@ -1,0 +1,27 @@
+# The photo mode from the pause: the eye flown back and up, a picture taken (ADR 0186).
+# last_one_dry --menu --drive scripts/playtests/photo.txt
+until Play 100
+press Play
+wait 12
+key escape
+until Resume 20
+press Photo mode
+wait 1
+hold_key s
+wait 1.2
+release_key s
+hold_key e
+wait 0.8
+release_key e
+wait 0.3
+labels
+shot playtest-out/photo_framing.png
+key space
+wait 1
+labels
+key escape
+until Resume 10
+press Resume
+wait 1
+shot playtest-out/photo_back.png
+quit

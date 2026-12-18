@@ -9,6 +9,8 @@ pub struct PauseModel {
     /// "Menu"; online "Leave match".
     pub leave: String,
     pub controls: String,
+    /// Offered where the match stands still under the pause.
+    pub photo: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,6 +18,7 @@ pub enum PauseChoice {
     Resume,
     Menu,
     Settings,
+    Photo,
     Quit,
 }
 
@@ -25,6 +28,7 @@ pub enum PauseAction {
     /// MatchLoop.ToMenu.
     ToMenu,
     OpenSettings,
+    Photo,
     Quit,
 }
 
@@ -37,6 +41,7 @@ pub fn model(words: &Words) -> PauseModel {
         title: words.lang.t("Paused"),
         leave: words.lang.t("Menu"),
         controls: format!("{}\n{}", words.controls(), words.switch_once_out()),
+        photo: true,
     }
 }
 
@@ -50,6 +55,7 @@ pub fn online_model(words: &Words) -> PauseModel {
             "Still playing"
         }),
         leave: words.lang.t("Leave match"),
+        photo: false,
         ..model(words)
     }
 }
@@ -59,6 +65,7 @@ pub fn choose(choice: PauseChoice) -> PauseAction {
         PauseChoice::Resume => PauseAction::Resume,
         PauseChoice::Menu => PauseAction::ToMenu,
         PauseChoice::Settings => PauseAction::OpenSettings,
+        PauseChoice::Photo => PauseAction::Photo,
         PauseChoice::Quit => PauseAction::Quit,
     }
 }
