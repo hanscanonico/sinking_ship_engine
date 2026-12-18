@@ -263,6 +263,8 @@ pub(crate) struct Choosing {
     pub pixels_per_metre: f32,
     /// Each cascade's texel across, in metres.
     pub texels: [f32; crate::CASCADES],
+    /// The camera's pass leaves out what is narrower, in its pixels; 0 leaves none out.
+    pub least_pixels: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -290,6 +292,11 @@ impl Choosing {
         if p > 0 {
             let texel = self.texels[p - 1];
             if 2.0 * sphere.w < s.cull_texels * texel {
+                return Choice::Out;
+            }
+        } else if self.least_pixels > 0.0 && !fixed {
+            let nearest = (sphere.truncate() - self.eye).length() - sphere.w;
+            if 2.0 * sphere.w * self.pixels_per_metre < self.least_pixels * nearest {
                 return Choice::Out;
             }
         }
@@ -446,6 +453,7 @@ mod tests {
             eye: Vec3::ZERO,
             pixels_per_metre: 1000.0,
             texels: [0.005, 0.01, 0.04, 0.1],
+            least_pixels: 0.0,
         };
         // Near the eye LOD0; far off coarser; inside it LOD0.
         let at = |z: f32| Vec4::new(0.0, 0.0, -z, 1.0);
@@ -484,6 +492,28 @@ mod tests {
         assert_eq!(
             choosing.choose(4, at(2.0), 1.0, &chain, false),
             Choice::Level(2)
+        );
+        // A mirror's picture: what is under its least pixels across is left out, a wire never.
+        let coarse = Choosing {
+            least_pixels: 8.0,
+            ..choosing
+        };
+        let glass = |z: f32| Vec4::new(0.0, 0.0, -z, 0.05);
+        assert_eq!(
+            coarse.choose(0, glass(20.0), 0.05, &chain, false),
+            Choice::Out
+        );
+        assert_eq!(
+            coarse.choose(0, glass(5.0), 0.05, &chain, false),
+            Choice::Level(0)
+        );
+        assert_eq!(
+            coarse.choose(0, glass(20.0), 0.05, &chain, true),
+            Choice::Level(0)
+        );
+        assert_eq!(
+            choosing.choose(0, glass(20.0), 0.05, &chain, false),
+            Choice::Level(0)
         );
         // Under a texel across: no shadow worth drawing.
         let speck = Vec4::new(0.0, 0.0, -2.0, 0.04);

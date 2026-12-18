@@ -261,6 +261,10 @@ pub struct ShipLamps {
     seen: Vec<f32>,
     /// What `see` told last, and the seconds to ease to it by.
     sees: (Vec<f32>, f32),
+    /// Whether `mirrored` told of rooms last, and how far their lamps count as ahead, 0 to 1, eased.
+    looks_back: (bool, f32),
+    /// Her rooms a mirror shows, or showed last.
+    mirrored: Vec<usize>,
     shadowed: Vec<usize>,
     scratch: Scratch,
     shaded_from: Vec3,
@@ -335,6 +339,8 @@ impl ShipLamps {
             shares: Vec::new(),
             seen: Vec::new(),
             sees: (Vec::new(), 0.0),
+            looks_back: (false, 0.0),
+            mirrored: Vec::new(),
             shadowed: Vec::new(),
             scratch: Scratch::default(),
             shaded_from: Vec3::INF,
@@ -482,9 +488,23 @@ impl ShipLamps {
         self.sees = (seen, seconds);
     }
 
+    /// Before `shade`: `rooms` show in a mirror, so a lamp of theirs behind the eye is no further.
+    pub fn mirrored(&mut self, rooms: &[usize]) {
+        self.looks_back.0 = !rooms.is_empty();
+        if !rooms.is_empty() && self.mirrored != rooms {
+            self.mirrored = rooms.to_vec();
+        }
+    }
+
     /// Each room towards what `see` told, by its seconds; at once when the eye jumped.
     fn ease_seen(&mut self, at_once: bool) {
         let (to, seconds) = (&self.sees.0, std::mem::take(&mut self.sees.1));
+        let back = if self.looks_back.0 { 1.0 } else { 0.0 };
+        let eased = (seconds / SEEN_RISE).min((back - self.looks_back.1).abs());
+        self.looks_back.1 = match at_once {
+            true => back,
+            false => self.looks_back.1 + eased.copysign(back - self.looks_back.1),
+        };
         if at_once || (to.is_empty() && self.seen.is_empty()) {
             self.seen.clone_from(to);
             return;
@@ -537,6 +557,9 @@ impl ShipLamps {
             let far = seen_lamp(&lamp.room_box, lamp.place, eye);
             if far < REACH as f64 {
                 let behind = behind(ahead(lamp.place, eye, way));
+                let shown = self.looks_back.1 > 0.0 && self.mirrored.contains(&lamp.room);
+                let back = if shown { self.looks_back.1 as f64 } else { 0.0 };
+                let behind = 1.0 + (behind - 1.0) * (1.0 - back);
                 lamps_by.push((far * behind * self.unseen(lamp.room), index));
             }
         }

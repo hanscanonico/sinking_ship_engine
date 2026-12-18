@@ -302,7 +302,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let window = window_kind();
     if (window && !inside) { env = window_mirrored(i.world, r, rough); }
     // A mirror's glass shows its picture (ADR 0189), not the screen's echo of the room.
-    let glass = mirror_seen(i.world, geo, rough);
+    let glass = mirror_seen(i.world, geo, reflect(-v, geo), rough);
     env = mix(env, glass.rgb, glass.a);
     scr.ssr *= 1.0 - glass.a;
     let spec = shade_env(env_brdf(f0, rough, nv) * horizon * horizon, nv, albedo);

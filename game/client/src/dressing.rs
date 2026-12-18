@@ -60,7 +60,11 @@ impl Dressing {
             railings.drawn(|x| at.piece(x), &mut items);
         }
         let rolling = at.rolling(eye);
+        let mirrors = self.mirrors.as_ref();
+        let mirrored = mirrors.map(|m| m.hang_about(at.ship, |x| at.piece(x), asked.camera));
+        let mirrored = mirrored.unwrap_or_default();
         let now = her_lights::Now {
+            mirrored,
             ship: at.ship,
             piece: &|x| at.piece(x),
             rolling: &rolling,

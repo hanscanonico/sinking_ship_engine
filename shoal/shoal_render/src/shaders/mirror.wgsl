@@ -12,6 +12,8 @@ struct MirrorU {
 };
 struct MirrorsU {
     slot: array<MirrorU, 4>,
+    // x: in a mirror's picture, one more than its slot; 0 in the frame.
+    now: vec4<f32>,
 };
 @group(0) @binding(38) var mirror_tex: texture_2d_array<f32>;
 @group(0) @binding(39) var<uniform> mirrors: MirrorsU;
@@ -20,9 +22,11 @@ struct MirrorsU {
 const MIRROR_ON: f32 = 0.03;
 const MIRROR_TURNED: f32 = 0.995;
 const MIRROR_SMOOTH: f32 = 0.12;
+// Metres along its mirrored ray a glass with no picture is taken to show; half if that is unseen.
+const MIRROR_TAP: f32 = 5.0;
 
 // A smooth face on a mirror's plane (rgb absolute, a 1); in another's picture, its own.
-fn mirror_seen(world: vec3<f32>, n: vec3<f32>, rough: f32) -> vec4<f32> {
+fn mirror_seen(world: vec3<f32>, n: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4<f32> {
     if (rough > MIRROR_SMOOTH) {
         return vec4<f32>(0.0);
     }
@@ -43,6 +47,23 @@ fn mirror_seen(world: vec3<f32>, n: vec3<f32>, rough: f32) -> vec4<f32> {
         }
         let at = uv * mirrors.slot[k].on.yz;
         return vec4<f32>(textureSampleLevel(mirror_tex, probe_sampler, at, k, 0.0).rgb, 1.0);
+    }
+    // A glass seen in a mirror, with no picture of its own: the room as that mirror last showed it.
+    let k = u32(max(mirrors.now.x, 1.0)) - 1u;
+    if (mirrors.now.x < 0.5 || mirrors.slot[k].on.x < 0.5) {
+        return vec4<f32>(0.0);
+    }
+    for (var t = 0u; t < 2u; t = t + 1u) {
+        let c = mirrors.slot[k].view_proj * vec4<f32>(world + r * (MIRROR_TAP / f32(t + 1u)), 1.0);
+        let uv = c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5;
+        if (c.w <= 0.0 || any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0))) {
+            continue;
+        }
+        let shown = textureSampleLevel(mirror_tex, probe_sampler, uv * mirrors.slot[k].on.yz, k, 0.0).rgb;
+        // Black: outside the glass its picture was drawn through.
+        if (any(shown > vec3<f32>(0.0))) {
+            return vec4<f32>(shown, 1.0);
+        }
     }
     return vec4<f32>(0.0);
 }

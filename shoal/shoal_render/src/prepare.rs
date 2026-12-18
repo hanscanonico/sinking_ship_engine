@@ -44,7 +44,9 @@ impl Renderer {
         let mut marks = std::mem::take(&mut self.timings.prepare_marks);
         marks.clear();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
-        let cam_f = cull::Frustum::new(&self.view.view_proj, true).cut(self.view.far);
+        let cam_f = cull::Frustum::new(&self.view.view_proj, true)
+            .cut(self.view.far)
+            .through(std::mem::take(&mut self.view.windows));
         let cascade_f: Vec<cull::Frustum> = if self.view.sun_casts {
             self.view
                 .cascade_mats
@@ -72,6 +74,7 @@ impl Renderer {
                 .view
                 .cascade_mats
                 .map(|m| lod::cascade_texel(&m, SHADOW_SIZE)),
+            least_pixels: self.view.least_pixels,
         };
         let hash = self.sort_items(items);
         let order = std::mem::take(&mut self.order_cache.1);

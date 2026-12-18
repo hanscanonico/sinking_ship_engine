@@ -269,6 +269,7 @@ mod tests {
                 let frame = her.frame(&at, &asked(&camera, Moment::Window(0.1), None), Vec::new());
                 let rolling = at.rolling(camera.position);
                 let now = her_lights::Now {
+                    mirrored: &[],
                     ship: at.ship,
                     piece: &|x| at.piece(x),
                     rolling: &rolling,
