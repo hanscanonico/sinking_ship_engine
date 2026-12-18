@@ -80,7 +80,8 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   show. Words match from a word's start, any case ("play" never presses "Replays").
 - `fight` chases and shoves the nearest dry seat; `chaos` mashes random inputs; `outside` and
   `camera X Y Z TX TY TZ` put the free eye somewhere for shots.
-- Once a script holds a key (`hold_key`), the keys drive the seat through the player's bindings.
+- Once a script holds a key (`hold_key`), the keys drive the seat through the player's bindings;
+  the real mouse's movement is then left out, so the owner's hand on it does not turn the look.
 - A playtest keeps fresh settings of its own, in English (`playtest-out/settings`, wiped at each
   start; or `--settings DIR`): it never touches the player's. Matches started from its menu are
   recorded into that folder's `replays/`.
