@@ -40,6 +40,7 @@ pub fn words(kind: CueKind) -> Option<&'static str> {
         CueKind::DoubleLifeSpent => "A second life is spent",
         CueKind::Seek => "The finder pings",
         CueKind::Grunt
+        | CueKind::Gull
         | CueKind::Impact
         | CueKind::BonusTaken
         | CueKind::Creak

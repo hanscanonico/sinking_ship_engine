@@ -120,6 +120,8 @@ pub struct Aloft {
     heads: Vec<Vec3>,
     rest: f32,
     lift: f32,
+    /// Where her gulls cried this frame, in the world (ADR 0188).
+    pub cries: Vec<Vec3>,
 }
 
 impl Aloft {
@@ -171,6 +173,7 @@ impl Aloft {
             heads,
             rest,
             lift: 0.0,
+            cries: Vec::new(),
         };
         log::info!(
             "aloft: {} cloths, {} funnels smoking, {} gulls and {} on her rails",
@@ -255,9 +258,15 @@ impl Aloft {
         // Up at once with what rises, down again at its ease.
         let wanted = (highest - self.rest).max(0.0);
         self.lift = wanted.max(self.lift - 1.5 * when.dt);
+        self.cries.clear();
         for wheel in &self.wheels {
             let bird = (!when.night).then(|| wheel.bird(when.seconds, self.lift));
             gulls.fly(bird, items);
+            if !when.night {
+                let then = when.seconds - when.dt;
+                self.cries
+                    .extend(wheel.cries(then, when.seconds, self.lift));
+            }
         }
         let seats = at.game.map_or(&[][..], |game| game.now.seats.as_slice());
         for (perch, sitting) in &mut self.perches {
@@ -269,7 +278,12 @@ impl Aloft {
             let sound = stands(perch.railing as usize)
                 && piece.y_axis.y > PERCH_LEVEL
                 && piece.transform_point3(perch.feet).y > PERCH_DRY;
-            *sitting = perch.step(*sitting, when.dt, nearest, sound);
+            let was = *sitting;
+            *sitting = perch.step(was, when.dt, nearest, sound);
+            if was == Sitting::Still && *sitting != Sitting::Still {
+                // Put up from her rail, it goes with a cry.
+                self.cries.push(piece.transform_point3(perch.feet));
+            }
             let seen = perch.seen(piece, *sitting, when.seconds);
             gulls.sit(seen.perched, items);
             gulls.fly(seen.flying, items);

@@ -103,7 +103,25 @@ pub fn wheeling(layout: &ShipLayout, waterline: f32) -> Vec<Wheel> {
         .collect()
 }
 
+/// Seconds between one bird's chances to cry, and the share of them it takes.
+const CHANCE: f32 = 12.0;
+const TAKEN: f32 = 0.22;
+
 impl Wheel {
+    /// Where it cries from, if it does between two moments of the sea's clock (ADR 0188).
+    pub fn cries(&self, then: f32, now: f32, lift: f32) -> Option<Vec3> {
+        let cry_in = |slot: f32| {
+            let roll = ((slot * 12.9898 + self.phase * 78.233).sin() * 43_758.547)
+                .fract()
+                .abs();
+            let moment = (slot + roll / TAKEN) * CHANCE;
+            (roll < TAKEN && then < moment && moment <= now).then_some(moment)
+        };
+        let (first, last) = ((then / CHANCE).floor(), (now / CHANCE).floor());
+        let moment = cry_in(last).or_else(|| cry_in(first).filter(|_| first < last))?;
+        Some(self.at(moment) + Vec3::Y * if self.over { lift } else { 0.0 })
+    }
+
     fn at(&self, seconds: f32) -> Vec3 {
         let turn = self.hand * seconds * TAU / self.round + self.phase;
         self.middle
@@ -339,6 +357,46 @@ mod tests {
         feet: Vec3::new(2.0, 3.0, 4.0),
         outward: Vec3::Z,
     };
+
+    #[test]
+    fn a_wheeling_gull_cries_now_and_then_from_where_it_flies() {
+        let wheel = |phase: f32, over: bool| Wheel {
+            middle: Vec3::new(10.0, 20.0, 0.0),
+            reach: [30.0, 20.0],
+            round: 25.0,
+            phase,
+            hand: 1.0,
+            over,
+        };
+        let cries = |wheel: &Wheel, step: f32, lift: f32| -> Vec<Vec3> {
+            let steps = (600.0 / step) as usize;
+            (0..steps)
+                .filter_map(|n| wheel.cries(n as f32 * step, (n + 1) as f32 * step, lift))
+                .collect()
+        };
+        let mut all = 0;
+        for bird in 0..12 {
+            let wheel = wheel(bird as f32 * 0.5, false);
+            let fine = cries(&wheel, 1.0 / 60.0, 0.0);
+            // Each cry comes once, however the frames fall.
+            assert_eq!(fine.len(), cries(&wheel, 0.4, 0.0).len(), "bird {bird}");
+            for at in &fine {
+                let off = (*at - wheel.middle) / Vec3::new(30.0, 1.0, 20.0);
+                assert!(off.x.abs() <= 1.01 && off.z.abs() <= 1.01 && off.y.abs() < 1.5);
+            }
+            all += fine.len();
+        }
+        // Twelve birds over ten minutes: one about every five seconds, not a colony's din.
+        assert!((60..220).contains(&all), "{all} cries");
+        let (level, lifted) = (wheel(1.0, false), wheel(1.0, true));
+        let (low, high) = (cries(&level, 0.1, 7.0), cries(&lifted, 0.1, 7.0));
+        assert!(!low.is_empty() && low.len() == high.len());
+        assert!(
+            (high[0].y - low[0].y - 7.0).abs() < 1e-4,
+            "over her, it rises with her"
+        );
+        assert_eq!(level.cries(5.0, 5.0, 0.0), None, "a still frame has none");
+    }
 
     #[test]
     fn a_perched_gull_goes_when_a_seat_comes_near_and_is_back_once_it_is_calm() {

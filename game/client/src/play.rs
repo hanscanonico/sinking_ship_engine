@@ -183,6 +183,9 @@ impl Play {
             night: self.sky.time == drawing::dusk::TimeOfDay::Night,
         };
         self.her.worn.fly(r, &at, &when, items, grains);
+        if let Some(audio) = &mut self.audio {
+            audio.gulls(self.her.worn.gulls_cried());
+        }
     }
 
     pub fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
