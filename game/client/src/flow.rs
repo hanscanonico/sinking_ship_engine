@@ -211,6 +211,8 @@ struct Watching {
     paused: bool,
     /// Into [`REPLAY_PACES`].
     pace: usize,
+    /// Being made again at another moment, the one before still shown (ADR 0199).
+    seeking: bool,
 }
 
 impl OnMatch {
@@ -768,7 +770,12 @@ impl Flow {
     }
 
     pub fn baking(&self) -> bool {
-        matches!(self.state, State::Making { .. })
+        matches!(self.state, State::Making { .. }) || self.seeking()
+    }
+
+    /// A replay being made again at the moment asked, the one before still up.
+    pub fn seeking(&self) -> bool {
+        self.watched().is_some_and(|watching| watching.seeking)
     }
 
     #[cfg(test)]
@@ -1195,11 +1202,14 @@ impl Flow {
         self.logged = false;
         self.earned.clear();
         self.menu.set_baking(&self.lang, false);
-        if let Some(paused) = self.watched().map(|watching| watching.paused) {
+        if let Some(watching) = self.watched_mut() {
+            watching.seeking = false;
+            let (paused, pace) = (watching.paused, REPLAY_PACES[watching.pace]);
             // Nobody plays a replay: the pointer stays free for its plate.
             self.state = State::Replaying;
             return vec![
                 Effect::Control(Control::Pause(paused)),
+                Effect::Control(Control::Pace(pace)),
                 Effect::Control(Control::Hold(true)),
                 Effect::GrabCursor(false),
             ];
@@ -1330,6 +1340,9 @@ impl Flow {
                 }
                 None => Vec::new(),
             },
+            (State::Replaying, Press::Replay(ReplayPress::Seek { tick, seat })) => {
+                self.seek(tick, seat)
+            }
             (State::Replaying, Press::Replay(ReplayPress::Leave)) => {
                 let from = self.watched_from();
                 let mut effects = self.back_to_menu();
@@ -1601,6 +1614,7 @@ impl Flow {
             // `--replay --at`: standing still once made.
             paused: at.is_some_and(|at| at.paused),
             pace: 0,
+            seeking: false,
         }));
         self.config = Some(Arc::clone(opened.config()));
         let mut effects = Vec::new();
@@ -1616,6 +1630,32 @@ impl Flow {
         }
         effects.push(Effect::StartMatch(Order::Replay { replay: opened, at }));
         effects
+    }
+
+    /// The replay made again and stepped to `tick`: its pace, its pause and its eyes kept.
+    fn seek(&mut self, tick: i32, seat: i32) -> Vec<Effect> {
+        let Some(watching) = self.watched().cloned().filter(|w| !w.seeking) else {
+            return Vec::new();
+        };
+        let at = At {
+            tick: tick.max(0),
+            seat: seat.max(0),
+            paused: watching.paused,
+        };
+        let state = self.state;
+        let effects = self.watch(Arc::clone(&watching.file), watching.from, Some(at));
+        if effects.is_empty() {
+            return effects;
+        }
+        // The one before stays up, and its plate: no menu, no results.
+        self.state = state;
+        self.menu.set_baking(&self.lang, false);
+        if let Some(again) = self.watched_mut() {
+            again.pace = watching.pace;
+            again.seeking = true;
+        }
+        let starts = |effect: &Effect| matches!(effect, Effect::StartMatch(_));
+        effects.into_iter().filter(starts).collect()
     }
 
     /// `--replay FILE`, as if chosen on the list (leaving it shows the list).
@@ -2929,6 +2969,32 @@ mod tests {
         flow.made(Ok(()));
         assert_eq!(flow.state(), State::Replaying);
         assert_eq!(flow.watched_from(), Some(WatchedFrom::List));
+
+        // Sought: made again at the moment asked, its plate still up, its pace and pause kept.
+        flow.press(Press::Replay(ReplayPress::Pace));
+        flow.press(Press::Replay(ReplayPress::Pause));
+        let seek = Press::Replay(ReplayPress::Seek { tick: 450, seat: 2 });
+        let effects = flow.press(seek.clone());
+        let [Effect::StartMatch(Order::Replay { at, .. })] = effects.as_slice() else {
+            panic!("the replay made again, nothing else");
+        };
+        let wanted = At {
+            tick: 450,
+            seat: 2,
+            paused: true,
+        };
+        assert_eq!(*at, Some(wanted));
+        assert_eq!(flow.state(), State::Replaying);
+        assert!(flow.seeking() && flow.baking());
+        assert!(!flow.menu().baking, "the menu is not up");
+        assert!(flow.press(seek).is_empty(), "one at a time");
+        let effects = flow.made(Ok(()));
+        assert_eq!(flow.state(), State::Replaying);
+        assert!(!flow.seeking());
+        assert!(asks(&effects, Control::Pause(true)));
+        assert!(asks(&effects, Control::Pace(2.0)));
+        assert_eq!(flow.watched_from(), Some(WatchedFrom::List));
+
         let effects = flow.press(Press::Replay(ReplayPress::Leave));
         assert_eq!(flow.state(), State::Replays, "back to the list");
         assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));

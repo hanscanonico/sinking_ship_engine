@@ -450,13 +450,15 @@ impl Overlay {
                     }
                 }
                 State::Replaying => {
+                    let mut seek = None;
                     if let (Some(replay), Some(shown)) = (flow.watching(), view.shown) {
+                        let free = shown.now.hud.as_ref().is_some_and(|hud| hud.free_eye);
                         let plate = menus::ReplayPlate::of(
                             lang,
                             flow.keys(),
                             replay,
                             shown.now.tick,
-                            shown.now.eyes,
+                            (shown.now.eyes, free),
                             (flow.replay_paused(), flow.replay_pace()),
                             flow.watched_from() == Some(WatchedFrom::List),
                         );
@@ -467,8 +469,24 @@ impl Overlay {
                             },
                             None => plate,
                         };
+                        let plate = match plate.clock.split_once(" / ") {
+                            Some((_, whole)) if flow.seeking() => menus::ReplayPlate {
+                                clock: format!("… / {whole}"),
+                                ..plate
+                            },
+                            _ => plate,
+                        };
                         if let Some(press) = menus::draw_replay_plate(&mut ui, look, lang, &plate) {
                             presses.push(Press::Replay(press));
+                        }
+                        let nav = either(heard.nav, heard.pad.nav);
+                        let step = i32::from(nav.right) - i32::from(nav.left);
+                        if step != 0 && plate.stepped {
+                            let (tick, last) = plate.ticks;
+                            seek = Some(ReplayPress::Seek {
+                                tick: (tick + step * menus::REPLAY_STEP).clamp(0, last),
+                                seat: plate.eyes,
+                            });
                         }
                     }
                     let pad = heard.pad;
@@ -478,6 +496,8 @@ impl Overlay {
                         keyed.push(Press::Replay(ReplayPress::Pause));
                     } else if pad.nav.up {
                         keyed.push(Press::Replay(ReplayPress::Pace));
+                    } else if let Some(seek) = seek {
+                        keyed.push(Press::Replay(seek));
                     }
                 }
                 State::Settings { .. } => {
@@ -1317,6 +1337,30 @@ mod tests {
             ..Nav::default()
         });
         assert_eq!(frame(&east).1, [Press::Replay(ReplayPress::Leave)]);
+        // Left and Right: ten seconds back and on, within its match.
+        let (tick, seat) = (shown.now.tick, shown.now.eyes);
+        assert!(seat >= 0 && tick < menus::REPLAY_STEP);
+        let right = Heard {
+            nav: Nav {
+                right: true,
+                ..Nav::default()
+            },
+            ..Heard::default()
+        };
+        let log = flow.watching().and_then(|replay| replay.log.as_ref());
+        let last = log.map_or(0, |log| log.last_tick() + 1);
+        assert!(last > tick);
+        let on = ReplayPress::Seek {
+            tick: (tick + menus::REPLAY_STEP).min(last),
+            seat,
+        };
+        assert_eq!(frame(&right).1, [Press::Replay(on)]);
+        let left = on_pad(Nav {
+            left: true,
+            ..Nav::default()
+        });
+        let back = ReplayPress::Seek { tick: 0, seat };
+        assert_eq!(frame(&left).1, [Press::Replay(back)]);
         flow.press(Press::Replay(ReplayPress::Leave));
         assert_eq!(flow.state(), State::Replays);
 

@@ -137,8 +137,13 @@ pub const IN_REPLAYS: [&str; 5] = [
     "spectate_ghost",
 ];
 
-/// Space stands it still, Escape leaves it (the Godot game's replay keys).
-pub const REPLAY_KEYS: [KeyCode; 2] = [KeyCode::Space, KeyCode::Escape];
+/// Space stands it still, Escape leaves it (the Godot game's), Left and Right seek (ADR 0199).
+pub const REPLAY_KEYS: [KeyCode; 4] = [
+    KeyCode::Space,
+    KeyCode::Escape,
+    KeyCode::ArrowLeft,
+    KeyCode::ArrowRight,
+];
 
 const MICE: [MouseButton; 5] = [
     MouseButton::Left,
