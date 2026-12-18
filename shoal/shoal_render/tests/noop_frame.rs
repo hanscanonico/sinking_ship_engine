@@ -1012,3 +1012,81 @@ fn a_worn_material_is_drawn_with_its_picture() {
     r.bench_frame(&items, &cam, &light);
     assert_eq!(r.held().2, held.2, "the renderer's own three are left");
 }
+
+/// ADR 0189: a mirror's passes against the layouts, its lamps' shadows kept, its layers apart.
+#[test]
+fn a_mirror_before_the_eye_is_drawn_a_picture_a_frame() {
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
+    let ball = r.add_mesh(&MeshData::sphere(0.5, 8, 12));
+    let paint = r.add_material(&MaterialDesc::default());
+    let at = |x: f32, z: f32| Mat4::from_translation(Vec3::new(x, 1.0, z));
+    let mut own = DrawItem::new(ball, paint, at(0.0, 0.5));
+    own.layers |= LAYER_MIRRORED_ONLY;
+    let mut arms = DrawItem::new(ball, paint, at(0.0, -1.0));
+    arms.layers |= LAYER_NOT_MIRRORED;
+    let items = [DrawItem::new(ball, paint, at(1.0, -2.0)), own, arms];
+    r.set_lights(&[LocalLight {
+        id: 1,
+        kind: LightKind::Point,
+        position: Vec3::new(0.0, 2.5, -2.0),
+        direction: Vec3::NEG_Y,
+        color: kelvin(2900.0),
+        intensity: lumens_to_candela(900.0),
+        range: 8.0,
+        radius: 0.05,
+        shadow: Some(LightShadow {
+            frame: glam::Quat::IDENTITY,
+            version: 0,
+        }),
+        layers: LAYER_OPEN_AIR,
+        bounces: true,
+    }]);
+    let glass = |id: u64, point: Vec3, normal: Vec3| Mirror {
+        id,
+        point,
+        normal,
+        glass: vec![(point, 0.6)],
+        reach: 8.0,
+    };
+    let wall = glass(1, Vec3::new(0.0, 1.5, -4.0), Vec3::Z);
+    let side = glass(2, Vec3::new(-2.0, 1.5, -3.0), Vec3::X);
+    let cam = Camera::look_at(Vec3::new(0.0, 1.6, 0.0), Vec3::new(-0.5, 1.5, -4.0));
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let frame = r.bench_frame(&items, &cam, &light).0;
+    assert_eq!(r.mirror_pictures(), 0, "none set");
+    assert_eq!(
+        frame.camera.instances, 2,
+        "the eye's own body is a mirror's"
+    );
+    r.set_mirrors(&[wall, side]);
+    // Small in the sight: a glass not yet drawn at once, then one every other frame.
+    let mut drawn = Vec::new();
+    for _ in 0..8 {
+        let before = r.mirror_pictures();
+        let stats = r.bench_frame(&items, &cam, &light).0;
+        drawn.push(r.mirror_pictures() - before);
+        assert_eq!(stats.camera.instances, frame.camera.instances);
+    }
+    assert_eq!(drawn[..2], [1, 1], "each new glass");
+    assert!(drawn.iter().all(|&n| n <= 1), "{drawn:?}");
+    assert_eq!(drawn[2..].iter().sum::<u64>(), 3, "{drawn:?}");
+    r.resize(200, 120);
+    let before = r.mirror_pictures();
+    r.bench_frame(&items, &cam, &light);
+    assert_eq!(
+        r.mirror_pictures(),
+        before + 1,
+        "made again at the new size"
+    );
+    // A still draws every glass in sight, each of its samples.
+    let before = r.mirror_pictures();
+    r.capture(&items, &cam, &light);
+    assert!(r.mirror_pictures() >= before + 2);
+    let behind = Camera::look_at(Vec3::new(0.0, 1.6, -6.0), Vec3::new(0.0, 1.6, -9.0));
+    let before = r.mirror_pictures();
+    r.bench_frame(&items, &behind, &light);
+    assert_eq!(r.mirror_pictures(), before, "from behind the glass");
+    r.indirect.reflections = false;
+    r.bench_frame(&items, &cam, &light);
+    assert_eq!(r.mirror_pictures(), before, "with the reflections' setting");
+}

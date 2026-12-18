@@ -43,8 +43,8 @@ fn fog_sun_shadow(p: vec3<f32>, z: f32) -> f32 {
 
 fn fog_lamps(frag: vec2<f32>, z: f32, p: vec3<f32>, to_eye: vec3<f32>) -> vec3<f32> {
     if (z > lgrid.depth.y) { return vec3<f32>(0.0); }
-    let tx = min(u32(frag.x / lgrid.tile.x), lgrid.grid.x - 1u);
-    let ty = min(u32(frag.y / lgrid.tile.y), lgrid.grid.y - 1u);
+    let tx = min(u32(max(frag.x + lgrid.origin.x, 0.0) / lgrid.tile.x), lgrid.grid.x - 1u);
+    let ty = min(u32(max(frag.y + lgrid.origin.y, 0.0) / lgrid.tile.y), lgrid.grid.y - 1u);
     var sl = 0u;
     if (z > lgrid.depth.x) {
         sl = min(u32(log(z / lgrid.depth.x) * lgrid.depth.z), lgrid.grid.z - 1u);

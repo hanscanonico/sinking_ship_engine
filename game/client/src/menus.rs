@@ -1053,6 +1053,7 @@ pub fn draw_room(
         + note_h
         + 14.0
         + 24.0
+        + ROSTER_RULE
         + rows_h
         + 16.0
         + 32.0
@@ -1103,8 +1104,18 @@ pub fn draw_room(
         &look.choice_name(),
         VAlign::Top,
     );
+    let rule = col.next(ROSTER_RULE);
+    ui.rect(
+        Rect::new(rule.x, rule.y + 3.0, rule.w, 1.0),
+        GOLD.fade(0.35),
+        0.0,
+    );
     for row in &model.rows {
         let r = col.next(row_h);
+        if row.you {
+            let band = Rect::new(r.x - 8.0, r.y + 1.0, r.w + 16.0, r.h - 2.0);
+            ui.rect(band, GOLD.fade(0.12), 4.0);
+        }
         let ink = if row.bot {
             PAPER.fade(0.45)
         } else if row.you {
@@ -1182,6 +1193,8 @@ pub fn draw_room(
 }
 
 const ROOM_GAP: f32 = 24.0;
+/// The hairline between the room's count and its roster, and the air under it.
+const ROSTER_RULE: f32 = 9.0;
 /// A read-only choice's line.
 const ROOM_LINE: f32 = 32.0;
 

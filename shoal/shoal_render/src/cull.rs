@@ -36,7 +36,7 @@ pub(crate) fn world_sphere(local: Vec4, m: &Mat4) -> Vec4 {
 /// Side planes, plus z = w (reverse-Z near) if `depth_near`: shadow casters sit anywhere.
 #[derive(Clone, Debug)]
 pub(crate) struct Frustum {
-    planes: [Vec4; 5],
+    planes: [Vec4; 6],
     count: usize,
 }
 
@@ -44,12 +44,21 @@ impl Frustum {
     pub fn new(vp: &Mat4, depth_near: bool) -> Self {
         let (r0, r1, r2, r3) = (vp.row(0), vp.row(1), vp.row(2), vp.row(3));
         let norm = |p: Vec4| p / p.truncate().length().max(1e-20);
-        let mut planes = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r3 - r2].map(norm);
+        let mut planes = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r3 - r2, Vec4::ZERO].map(norm);
         let count = if depth_near { 5 } else { 4 };
         if !depth_near {
             planes[4] = Vec4::ZERO;
         }
         Self { planes, count }
+    }
+
+    /// And nothing wholly behind `plane` (its normal a unit's, pointing at what is kept).
+    pub fn cut(mut self, plane: Option<Vec4>) -> Self {
+        if let Some(plane) = plane {
+            self.planes[self.count] = plane;
+            self.count += 1;
+        }
+        self
     }
 
     pub fn sees(&self, s: Vec4) -> bool {

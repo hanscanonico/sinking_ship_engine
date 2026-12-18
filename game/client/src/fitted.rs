@@ -166,6 +166,8 @@ pub struct Gathered {
     pub panes: Vec<drawing::fittings::Pane>,
     /// They swing from her deckheads (`lamp_hang`), not drawn still.
     pub chandeliers: Vec<Mat4>,
+    /// Her mirrors' faces, in her ship space (ADR 0189).
+    pub glass: Vec<crate::kit::Glass>,
 }
 
 /// Here and apart.
@@ -350,6 +352,10 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             let Some(finish) = p.coats.finish_of(piece.finish) else {
                 continue;
             };
+            if finish == Finish::Mirror && p.inside && p.hinge.is_none() {
+                out.glass
+                    .extend(piece.flat_glass().map(|glass| glass.placed(p.place)));
+            }
             let glass = Coats::is_glass(finish);
             let casts = p.casts && !glass;
             let (part, index) = (part as u32, index as u32);

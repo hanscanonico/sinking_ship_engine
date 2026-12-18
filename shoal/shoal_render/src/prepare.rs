@@ -44,11 +44,12 @@ impl Renderer {
         let mut marks = std::mem::take(&mut self.timings.prepare_marks);
         marks.clear();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
-        let cam_f = cull::Frustum::new(&self.view.view_proj, true);
+        let cam_f = cull::Frustum::new(&self.view.view_proj, true).cut(self.view.far);
         let cascade_f: Vec<cull::Frustum> = if self.view.sun_casts {
             self.view
                 .cascade_mats
                 .iter()
+                .take(self.view.cascades)
                 .map(|m| cull::Frustum::new(m, false))
                 .collect()
         } else {
@@ -83,7 +84,7 @@ impl Renderer {
             items,
             &order,
             &lookups,
-            (&cam_f, &cascade_f),
+            (&cam_f, &cascade_f, self.view.hidden),
             &mut scratch,
         );
         mark("seen");
@@ -369,7 +370,10 @@ impl Renderer {
             .count();
         debug_assert!(stale == 0, "a skinned item of a removed material");
         *stale_items += stale as u32;
-        for it in sk.iter().filter(|it| materials.live(it.material.key())) {
+        let hidden = self.view.hidden;
+        let drawn =
+            |it: &&SkinnedItem| materials.live(it.material.key()) && it.layers & hidden == 0;
+        for it in sk.iter().filter(drawn) {
             let mut normal = [[0.0f32; 4]; 4];
             normal[0][0] = it.wet.amount.clamp(0.0, 1.0);
             normal[0][1] = it.wet.below.min(1e30);
@@ -393,10 +397,8 @@ impl Renderer {
         let skin_models = &mut scratch.skin_models;
         skin_models.clear();
         skin_models.extend(skin_instances.iter().map(|i| i.model));
-        let skin_hash = skinned::skin_hash(
-            sk.iter().filter(|it| materials.live(it.material.key())),
-            self.skin.pending_palette.len(),
-        );
+        let skin_hash =
+            skinned::skin_hash(sk.iter().filter(drawn), self.skin.pending_palette.len());
         self.skin.pending = sk;
         let skin_prev = self.skin.upload_palette(
             &self.ctx.device,
@@ -574,7 +576,7 @@ fn cull_items(
     items: &[DrawItem],
     order: &[u32],
     lookups: &Lookups,
-    (cam_f, cascade_f): (&cull::Frustum, &[cull::Frustum]),
+    (cam_f, cascade_f, hidden): (&cull::Frustum, &[cull::Frustum], u32),
     scratch: &mut Scratch,
 ) {
     let n = order.len();
@@ -591,7 +593,10 @@ fn cull_items(
                 for ((out, model), &i) in places.zip(&order[from..]) {
                     let it = &items[i as usize];
                     *model = it.transform.to_cols_array_2d();
-                    *out = Seen::of(it, bounds, looks, cam_f, cascade_f);
+                    *out = match it.layers & hidden {
+                        0 => Seen::of(it, bounds, looks, cam_f, cascade_f),
+                        _ => Seen::hidden(it),
+                    };
                 }
             });
         }

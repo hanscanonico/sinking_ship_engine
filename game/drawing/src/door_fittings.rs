@@ -923,13 +923,25 @@ fn kind_of(layout: &ShipLayout, cells: Option<&CellMap>, doorway: &Doorway) -> K
             return Kind::Watertight;
         }
     }
-    for side in [doorway.low - 0.3, doorway.high + 0.3] {
+    let sides = [doorway.low - 0.3, doorway.high + 0.3];
+    let lived = sides.iter().all(|&side| {
         let cell = cells.cell_at(doorway.point(middle, side, doorway.sill + 1.0));
-        if cell == CellMap::NONE || structure.cells[cell as usize].kind != CellKind::Accommodation {
-            return Kind::Steel;
-        }
+        cell != CellMap::NONE && structure.cells[cell as usize].kind == CellKind::Accommodation
+    });
+    // A named cabin's door is a cabin's, in whatever compartment her data has it.
+    let cabin = |side: &f64| {
+        let at = doorway.point(middle, *side, doorway.sill);
+        layout.rooms.iter().any(|room| {
+            (room.floor_height - doorway.sill).abs() < 0.3
+                && room.area.has_point(Vec2::new(at.x, at.z))
+                && crate::room_kinds::says(&room.name, crate::room_kinds::Says::Stateroom)
+        })
+    };
+    if lived || sides.iter().any(cabin) {
+        Kind::Wood
+    } else {
+        Kind::Steel
     }
-    Kind::Wood
 }
 
 pub(crate) fn floored(layout: &ShipLayout, point: Vec2, height: f64) -> bool {

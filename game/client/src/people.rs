@@ -27,7 +27,7 @@ use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
 use shoal_render::{
     Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet,
-    LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use shoal_render::{DrawItem, MeshData, MeshHandle, WaterRing, Wave, WATER_RINGS};
 use sim::brawl_rules::BrawlRules;
@@ -229,6 +229,15 @@ pub fn figure_paths() -> Vec<std::path::PathBuf> {
         .collect()
 }
 
+/// The eye's own body's bit: none in the frame, whole in her mirrors.
+fn mirrored_only(own: bool) -> u32 {
+    if own {
+        LAYER_MIRRORED_ONLY
+    } else {
+        0
+    }
+}
+
 pub fn layers(inside: bool) -> u32 {
     if inside {
         LAYER_INSIDE | LAYER_NO_SEA
@@ -252,6 +261,8 @@ pub struct Stand {
     pub up: Vec3,
     /// On its feet, on her decks, on her first piece: her walls hold its head back.
     pub held: bool,
+    /// The seat looked out of: drawn in her mirrors alone (ADR 0189).
+    pub own: bool,
 }
 
 /// The whole ship's surfaces, on her decks' frame, under her pose.
@@ -329,6 +340,8 @@ pub struct Placed {
     pub transform: Mat4,
     pub palette_offset: u32,
     pub inside: bool,
+    /// As `Stand::own`.
+    pub own: bool,
 }
 
 /// Posed on the CPU each frame: no GPU in it.
@@ -751,7 +764,13 @@ impl Crowd {
                 transform,
                 palette_offset,
                 inside: stand.inside,
+                own: stand.own,
             });
+            // Its charge, bands and breath are its arms' (`arms::Arms`), before the eye.
+            if stand.own {
+                self.bands[seat].clear();
+                continue;
+            }
 
             // Its charge's parts in its holder's space.
             let holder = piece * Mat4::from_rotation_translation(stand.stands, stand.feet);
@@ -816,7 +835,7 @@ impl Crowd {
 
     /// Unity's `SeatCharge`.
     pub fn charge_grains(&self, out: &mut Vec<Sprite>) {
-        for placed in &self.placed {
+        for placed in self.placed.iter().filter(|placed| !placed.own) {
             let charge = &self.seats.seat(placed.seat).charge;
             charge_sprites(charge, self.holders[placed.seat], placed.inside, out);
         }
@@ -1141,7 +1160,7 @@ impl People {
                     material: self.dress[seat][part],
                     transform: placed.transform,
                     palette_offset: placed.palette_offset,
-                    layers: layers(placed.inside),
+                    layers: layers(placed.inside) | mirrored_only(placed.own),
                     wet,
                 });
             }
@@ -1477,21 +1496,21 @@ fn stands(
             at: world + (Vec3::Y * HEAD),
             shoving,
         });
-        if Some(seat) == hidden {
-            continue;
-        }
+        let own = Some(seat) == hidden;
         let turned = seat_place::stands(shown.up, facing);
-        if eye.is_some_and(|eye| {
-            drawing::eye::inside_body(
-                eye,
-                world,
-                piece
-                    .transform_vector3(turned * Vec3::Y)
-                    .normalize_or(Vec3::Y),
-                rules.body_radius as f32,
-                rules.body_height as f32,
-            )
-        }) {
+        if !own
+            && eye.is_some_and(|eye| {
+                drawing::eye::inside_body(
+                    eye,
+                    world,
+                    piece
+                        .transform_vector3(turned * Vec3::Y)
+                        .normalize_or(Vec3::Y),
+                    rules.body_radius as f32,
+                    rules.body_height as f32,
+                )
+            })
+        {
             continue;
         }
         let piece_pose = now.pose.of_piece(shown.piece);
@@ -1519,6 +1538,7 @@ fn stands(
             held: shown.piece <= 0
                 && shown.up == Up::Deck as i32
                 && shown.body == PlayerBody::Grounded,
+            own,
         });
     }
     (stands, heads)
@@ -1961,6 +1981,7 @@ pub(crate) mod tests {
                     inside: false,
                     up: Vec3::Y,
                     held: false,
+                    own: false,
                 }
             })
             .collect()
@@ -2427,6 +2448,7 @@ pub(crate) mod tests {
                 inside: false,
                 up: Vec3::Y,
                 held: false,
+                own: false,
             });
         }
         let frames = 240;
@@ -2540,7 +2562,7 @@ pub(crate) mod tests {
             None,
         );
         let (then, now) = (&game.then, &game.now);
-        let stood = |eye: Option<Vec3>| -> Vec<usize> {
+        let all = |eye: Option<Vec3>| {
             let (stands, _) = stands(
                 Between {
                     then,
@@ -2554,9 +2576,17 @@ pub(crate) mod tests {
                 eye,
                 None,
             );
-            stands.iter().map(|stand| stand.seat).collect()
+            stands
+        };
+        let stood = |eye: Option<Vec3>| -> Vec<usize> {
+            let others = all(eye).into_iter().filter(|stand| !stand.own);
+            others.map(|stand| stand.seat).collect()
         };
         assert_eq!(stood(None), vec![1, 2, 3], "all but the seat looked out of");
+        let own: Vec<usize> = (all(None).iter().filter(|stand| stand.own))
+            .map(|stand| stand.seat)
+            .collect();
+        assert_eq!(own, vec![0], "which stands for her mirrors alone");
         let (at, turn) = view::place(then, now, now.seats[2].piece, 1.0);
         let (feet, _) = view::seat_between(then, now, 2, 1.0);
         let chest = view::matrix(at, turn).transform_point3(feet.as_vec3()) + Vec3::Y * 1.2;

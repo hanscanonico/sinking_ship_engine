@@ -129,6 +129,7 @@ struct LightGridU {
     grid: [u32; 4],
     depth: [f32; 4],
     tile: [f32; 4],
+    origin: [f32; 4],
 }
 
 /// Face k's (forward, up) in the light's frame: the table `lights.wgsl` samples with.
@@ -226,6 +227,10 @@ pub struct LightEye<'a> {
     pub fov_y: f32,
     pub aspect: f32,
     pub size: (u32, u32),
+    /// Where a picture cut from the eye's sight starts in `size`, pixels; zeros for all of it.
+    pub origin: (f32, f32),
+    /// Off for a mirror's eye: the shadows the frame's eye drew are kept, none drawn.
+    pub allots: bool,
 }
 
 impl LightsGpu {
@@ -423,6 +428,8 @@ impl LightsGpu {
             fov_y,
             aspect,
             size: (width, height),
+            origin,
+            allots,
         } = eye;
         self.frame_no += 1;
         let frustum = Frustum::new(view_proj, true);
@@ -441,7 +448,7 @@ impl LightsGpu {
         let reach2 = self.shadow_distance * self.shadow_distance;
         let wanted: Vec<usize> = visible
             .iter()
-            .filter(|(d2, i)| *d2 <= reach2 && self.lights[*i].shadow.is_some())
+            .filter(|(d2, i)| allots && *d2 <= reach2 && self.lights[*i].shadow.is_some())
             .map(|(_, i)| *i)
             .take(self.max_shadowed.min(SHADOW_SLOTS))
             .collect();
@@ -459,6 +466,14 @@ impl LightsGpu {
                     slot_of.insert(i, s);
                 }
                 None => needs_slot.push(i),
+            }
+        }
+        if !allots {
+            for &(_, i) in &visible {
+                let slot = by_id.get(&self.lights[i].id);
+                if let Some(&s) = slot.filter(|_| self.lights[i].shadow.is_some()) {
+                    slot_of.insert(i, s);
+                }
             }
         }
         let in_use: std::collections::HashSet<usize> = slot_of.values().copied().collect();
@@ -602,6 +617,7 @@ impl LightsGpu {
                     1.0 / ATLAS_SIZE as f32,
                     0.0,
                 ],
+                origin: [origin.0, origin.1, 0.0, 0.0],
             }),
         );
         // Every face's matrix at its stride, in one write.

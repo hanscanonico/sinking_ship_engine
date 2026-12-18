@@ -14,6 +14,29 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// Metres: a mirror's glass is a slab no thicker, its lesser side at least `GLASS_LEAST`.
+const GLASS_THIN: f32 = 0.02;
+const GLASS_LEAST: f32 = 0.15;
+
+/// A flat mirror's face: its middle, the way it faces, half its diagonal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Glass {
+    pub middle: Vec3,
+    pub facing: Vec3,
+    pub radius: f32,
+}
+
+impl Glass {
+    pub fn placed(&self, place: Mat4) -> Glass {
+        let turned = place.inverse().transpose();
+        Glass {
+            middle: place.transform_point3(self.middle),
+            facing: turned.transform_vector3(self.facing).normalize_or_zero(),
+            radius: self.radius * place.transform_vector3(Vec3::ONE).abs().max_element(),
+        }
+    }
+}
+
 /// Corners in the part's own space, glTF's axes: across +X, up +Y, out of its wall +Z.
 #[derive(Clone, Debug)]
 pub struct Piece {
@@ -40,6 +63,33 @@ impl Piece {
 
     pub fn triangles(&self) -> usize {
         self.indices.len() / 3
+    }
+
+    /// A thin slab's face out of its wall, the model's back standing at zero; none for a bowl.
+    pub fn flat_glass(&self) -> Option<Glass> {
+        let low = self.points.iter().copied().reduce(Vec3::min)?;
+        let high = self.points.iter().copied().reduce(Vec3::max)?;
+        let size = high - low;
+        let thin = (0..3).min_by(|a, b| size[*a].total_cmp(&size[*b]))?;
+        let mut face = size;
+        face[thin] = 0.0;
+        if size[thin] > GLASS_THIN || face.max_element() - face.length() > -GLASS_LEAST {
+            return None;
+        }
+        let front = if high[thin].abs() >= low[thin].abs() {
+            high[thin]
+        } else {
+            low[thin]
+        };
+        let mut middle = (low + high) * 0.5;
+        middle[thin] = front;
+        let mut facing = Vec3::ZERO;
+        facing[thin] = if front < 0.0 { -1.0 } else { 1.0 };
+        Some(Glass {
+            middle,
+            facing,
+            radius: face.length() * 0.5,
+        })
     }
 
     /// For a placement whose determinant is negative: winding and tangents' hand turned.
