@@ -31,6 +31,7 @@ fittings PublicFittings placements 787 quads 0 signs 0 panes 0 845955d5fdbbd22b
 fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
 fittings RoomDressing placements 802 quads 0 signs 0 panes 0 6d766444901f5f54
 fittings ServiceFittings placements 522 quads 0 signs 0 panes 0 f126664d404d2c3f
+fittings SillFittings placements 21 quads 0 signs 0 panes 0 96ab264dbd42f666
 fittings StairFittings placements 6216 quads 0 signs 0 panes 0 7491d4587b3037a0
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2
 fittings VentFittings placements 11 quads 0 signs 0 panes 0 7fd8d31856057934

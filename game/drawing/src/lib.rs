@@ -161,6 +161,7 @@ pub mod ship_lamps;
 pub mod ship_looks;
 pub mod side_lights;
 pub mod sign_font;
+pub mod sill_fittings;
 pub mod sinking_fx;
 pub mod skirt_hang;
 pub mod sound_cue;

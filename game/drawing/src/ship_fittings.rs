@@ -78,7 +78,7 @@ pub const DOORS: Family =
     family("DoorFittings", door_fittings::dress, false).with_casting(door_fittings::CASTING);
 
 /// After her doors, in the order set down; her rigging last, read off the match's rules.
-pub const FAMILIES: [Family; 25] = [
+pub const FAMILIES: [Family; 26] = [
     family("StairFittings", stair_fittings::dress, false)
         .with_casting(stair_fittings::CASTING)
         .taking(BodyPart::Stairs, stair_fittings::has),
@@ -99,6 +99,7 @@ pub const FAMILIES: [Family; 25] = [
         .with_casting(cabin_fittings::CASTING)
         .helping(BodyPart::Furniture, |at| cabin_fittings::drawn(at.survey)),
     family("CorridorFittings", crate::corridor_fittings::dress, true),
+    family("SillFittings", crate::sill_fittings::dress, false),
     family("PublicFittings", public_fittings::dress, true).with_casting(public_fittings::CASTING),
     family("ServiceFittings", service_fittings::dress, true)
         .with_casting(service_fittings::CASTING)
