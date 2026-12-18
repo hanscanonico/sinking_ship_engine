@@ -25,6 +25,10 @@ played: none of it was kept, and nothing was left to play for once a match was w
 5. **The menu's five quiet buttons are each as wide as their words**, in the largest of three
    sizes that leaves them room: five like columns cut "Paramètres" and "Repeticiones" short.
 
+6. **A counted honour still to earn says how far along it is**: "Old salt — Win ten matches.
+   (9 / 10)". The days running of the day's sinking (ADR 0190) count as none once a day is
+   missed.
+
 ## Consequences
 
 - A playtest keeps its own (its settings folder), never the player's.

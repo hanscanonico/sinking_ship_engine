@@ -336,8 +336,34 @@ impl Logbook {
             .then_some((self.daily_place, self.daily_dry_ticks))
     }
 
-    /// The page as lines; `named` gives a ship's name from her resource name.
-    pub fn lines(&self, lang: &Language, named: impl Fn(&str) -> String) -> Vec<(Kind, String)> {
+    /// How far along a counted honour is, as (made, wanted); None for one earned in a match.
+    pub fn toward(&self, honour: Honour, fleet: &[String], today: u32) -> Option<(u32, u32)> {
+        let won_aboard = |name: &&String| self.ships.get(*name).is_some_and(|ship| ship.wins > 0);
+        // A day missed since the last one played ends the days running.
+        let running = self.daily_days > 0 && self.daily_day.saturating_add(1) >= today;
+        let (made, wanted) = match honour {
+            Honour::ThreeInARow => (self.run, 3),
+            Honour::EveryDeck => (
+                fleet.iter().filter(won_aboard).count() as u32,
+                fleet.len() as u32,
+            ),
+            Honour::SevenTides => (if running { self.daily_run } else { 0 }, 7),
+            Honour::OldSalt => (self.wins, 10),
+            Honour::FiftySinkings => (self.matches, 50),
+            Honour::Admiral => (self.wins, 50),
+            _ => return None,
+        };
+        (wanted > 0).then_some((made.min(wanted), wanted))
+    }
+
+    /// The page as lines; `named` a ship's name from her resource name, `fleet` and `today` as now.
+    pub fn lines(
+        &self,
+        lang: &Language,
+        named: impl Fn(&str) -> String,
+        fleet: &[String],
+        today: u32,
+    ) -> Vec<(Kind, String)> {
         if self.matches == 0 {
             let nothing = lang.t("Nothing entered yet. Your first match will be.");
             return vec![(Kind::Paragraph, nothing)];
@@ -414,7 +440,14 @@ impl Logbook {
             .collect();
         if !still.is_empty() {
             lines.push((Kind::Heading, lang.t("Still to earn")));
-            lines.extend(still.iter().map(|h| (Kind::Row, h.told(lang))));
+            lines.extend(still.iter().map(|honour| {
+                let told = honour.told(lang);
+                let line = match self.toward(*honour, fleet, today) {
+                    Some((made, wanted)) => format!("{told} ({made} / {wanted})"),
+                    None => told,
+                };
+                (Kind::Row, line)
+            }));
         }
         lines
     }
