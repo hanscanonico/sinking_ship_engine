@@ -7,6 +7,8 @@ use sim::hang_holds::HangHolds;
 use sim::input_frame::InputFrame;
 use sim::match_sim::MatchSim;
 use sim::player_state::PlayerBody;
+use sim::rect2::Rect2;
+use sim::ship_platform::ShipPlatform;
 use sim::sim_math::SimMath;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
@@ -399,4 +401,34 @@ fn an_exhausted_seat_catches_nothing() {
     let player = &sim.state.seats[0];
     assert!(!player.is_hanging(), "no hold caught");
     assert!(player.vel.y < -1.0, "still falling: {}", player.vel.y);
+}
+
+#[test]
+fn a_falling_seat_hangs_from_no_edge_with_a_floor_under_its_hands() {
+    let gap = sims::rail_gap(4.0);
+    let low = -1.25;
+    let mut layout = deck::layout("flat_deck");
+    layout.platforms.push(ShipPlatform {
+        area: Rect2::new(Vec2::new(gap.x - 1.0, 4.0), Vec2::new(2.0, 2.0)),
+        height: low,
+        ..Default::default()
+    });
+    let step_down = layout.platforms.len() as i32 - 1;
+    let mut sim = sims::sim(2, Some(sims::tilted(0.0, 0.0)), Some(layout));
+    sims::fly(
+        &mut sim,
+        0,
+        Vec3::new(gap.x, -1.0, 4.5),
+        Vec3::new(0.0, -1.0, 0.0),
+    );
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, GRAB), 1);
+    assert_eq!(
+        sim.state.seats[0].hang, 0,
+        "its feet would hang through the floor beside her edge"
+    );
+    sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), Ticks::RATE);
+    let player = &sim.state.seats[0];
+    assert_eq!(player.body, PlayerBody::Grounded, "it lands instead");
+    assert_eq!(player.surface, step_down);
+    assert_eq!(player.pos.y, low);
 }
