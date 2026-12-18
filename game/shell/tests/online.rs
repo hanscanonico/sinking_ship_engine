@@ -215,7 +215,7 @@ fn the_first_server_is_the_releases_or_this_machines() {
 #[test]
 fn every_refusal_has_its_sentence_in_every_language() {
     let root = PathBuf::from(bots::data_root());
-    for code in ["fr", "es"] {
+    for code in ["fr", "es", "de", "it"] {
         let lang = Language::load(code, &root);
         for reason in 0..online_link::REFUSALS.len() as i32 {
             let said = online_link::refusal(&lang, reason);
@@ -233,10 +233,12 @@ fn every_refusal_has_its_sentence_in_every_language() {
             room_text::MATCH,
             room_text::STEADY,
             room_text::NO_BONUSES,
-            "Scenario",
         ] {
             assert_ne!(lang.t(line), line, "{code}: {line}");
         }
+        // Italian's word is the English one: held to being in the catalogue.
+        let catalog = shell::language::load_catalog(&root, code);
+        assert!(catalog.find("Scenario", "").is_some(), "{code}: Scenario");
     }
     assert_eq!(
         online_link::refusal(&english(), 99),

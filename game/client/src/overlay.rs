@@ -786,7 +786,7 @@ mod tests {
             .filter_map(|kind| sound::captions::words(*kind))
             .chain(["Sound captions", "%s · above", "%s · below"])
             .collect();
-        for code in ["fr", "es"] {
+        for code in ["fr", "es", "de", "it"] {
             let lang = shell::Language::load(code, &root);
             for words in &told {
                 assert_ne!(lang.t(words), *words, "{code}: {words}");
@@ -812,7 +812,7 @@ mod tests {
     #[test]
     fn the_photo_modes_words_are_translated() {
         let root = std::path::PathBuf::from(bots::data_root());
-        for code in ["fr", "es"] {
+        for code in ["fr", "es", "de", "it"] {
             let lang = shell::Language::load(code, &root);
             for words in ["Photo mode", PHOTO_KEYS, "Saved to %s"] {
                 assert_ne!(lang.t(words), words, "{code}: {words}");

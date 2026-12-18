@@ -1,0 +1,1443 @@
+# German for Last One Dry: the Godot game's words, written here (ADR 0191) as fr.po has them.
+#
+# The msgid is the English text as the code and the scenes write it (Language): keep
+# every %s, %d and %.1f of it, in the same order. A msgctxt tells two uses of one
+# English text apart: "pad" a pad's button, "key" a key's name, "the" a noun with its
+# article, as "grab the %s" takes it.
+msgid ""
+msgstr ""
+"Project-Id-Version: Last One Dry\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# Main menu
+
+msgid "Sink or shove."
+msgstr "Schubsen oder absaufen."
+
+msgid "Loading"
+msgstr "Laden"
+
+msgid "Play vs bots"
+msgstr "Gegen Bots spielen"
+
+msgid "Play online"
+msgstr "Online spielen"
+
+msgid "Ship"
+msgstr "Schiff"
+
+msgid "Seats"
+msgstr "Spieler"
+
+msgid "Bots"
+msgstr "Bots"
+
+msgid "Custom match"
+msgstr "Eigene Partie"
+
+msgid "Seed"
+msgstr "Seed"
+
+msgid "random"
+msgstr "zufällig"
+
+msgid "Rules"
+msgstr "Regeln"
+
+msgid "Fast sinking"
+msgstr "Schneller Untergang"
+
+msgid "Bonuses"
+msgstr "Boni"
+
+msgid "Play"
+msgstr "Spielen"
+
+msgid "How many play, you included: bots take the other seats"
+msgstr "Wie viele mitspielen, dich eingerechnet: Bots übernehmen die übrigen Plätze"
+
+msgid "How hard the bots fight"
+msgstr "Wie hart die Bots kämpfen"
+
+msgid "Off: the last one dry wins. On: nobody wins, stay aboard as long as she floats"
+msgstr "Aus: Wer als Letzter trocken ist, gewinnt. An: Niemand gewinnt, bleib an Bord, solange sie schwimmt"
+
+msgid "The same seed gives the same hit and the same sinking; empty, each match has its own"
+msgstr "Derselbe Seed ergibt denselben Treffer und denselben Untergang; bleibt er leer, hat jede Partie ihren eigenen"
+
+msgid "She goes down several times faster"
+msgstr "Sie geht um ein Vielfaches schneller unter"
+
+msgid "Bonuses come aboard during the match: walk up to one and grab it"
+msgstr "Boni kommen während der Partie an Bord: geh zu einem hin und greif zu"
+
+msgid "Bots play every seat; watch from any seat's eyes or the free camera"
+msgstr "Bots spielen auf allen Plätzen; schau durch die Augen eines Spielers zu oder mit der freien Kamera"
+
+msgid "Watch"
+msgstr "Zuschauen"
+
+msgid "Settings"
+msgstr "Einstellungen"
+
+msgid "Replays"
+msgstr "Replays"
+
+msgid "Credits"
+msgstr "Credits"
+
+msgid "Quit"
+msgstr "Beenden"
+
+msgid "barque"
+msgstr "Bark"
+
+msgid "ferry"
+msgstr "Fähre"
+
+msgid "flat deck"
+msgstr "Flachdeck"
+
+msgid "freighter"
+msgstr "Frachter"
+
+msgid "steamer"
+msgstr "Dampfer"
+
+msgid "titanic"
+msgstr "Titanic"
+
+msgid "trawler"
+msgstr "Trawler"
+
+msgid "tug"
+msgstr "Schlepper"
+
+msgid "easy"
+msgstr "leicht"
+
+msgid "normal"
+msgstr "normal"
+
+msgid "hard"
+msgstr "schwer"
+
+msgid "Her sinking is being worked out"
+msgstr "Ihr Untergang wird berechnet"
+
+# Pause
+
+msgid "Paused"
+msgstr "Pausiert"
+
+msgid "Resume"
+msgstr "Fortsetzen"
+
+msgid "Menu"
+msgstr "Menü"
+
+msgid "Still playing"
+msgstr "Die Partie läuft weiter"
+
+msgid "Still watching"
+msgstr "Die Partie läuft weiter"
+
+msgid "An online match never pauses: it goes on while this is open."
+msgstr "Eine Online-Partie pausiert nie: sie läuft weiter, solange dies hier offen ist."
+
+msgid "Leave match"
+msgstr "Partie verlassen"
+
+# Settings
+
+msgid "Sound"
+msgstr "Ton"
+
+msgid "Controls"
+msgstr "Steuerung"
+
+msgid "Keys"
+msgstr "Tasten"
+
+msgid "Graphics"
+msgstr "Grafik"
+
+msgid "Master volume"
+msgstr "Gesamtlautstärke"
+
+msgid "Music"
+msgstr "Musik"
+
+msgid "Effects"
+msgstr "Effekte"
+
+msgid "Mouse sensitivity"
+msgstr "Mausempfindlichkeit"
+
+msgid "Invert Y"
+msgstr "Y-Achse umkehren"
+
+msgid "Field of view"
+msgstr "Sichtfeld"
+
+msgid "Roll with the deck"
+msgstr "Mit dem Deck rollen"
+
+msgid "View kick"
+msgstr "Kamerawackeln"
+
+msgid "Reset to defaults"
+msgstr "Tasten zurücksetzen"
+
+msgid "Window mode"
+msgstr "Fenstermodus"
+
+msgid "VSync"
+msgstr "VSync"
+
+msgid "Max FPS"
+msgstr "Max. FPS"
+
+msgid "Show FPS"
+msgstr "FPS anzeigen"
+
+msgid "%d FPS"
+msgstr "%d FPS"
+
+msgid "Quality"
+msgstr "Qualität"
+
+msgid "Render scale"
+msgstr "Renderskalierung"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "Windowed"
+msgstr "Fenster"
+
+msgid "Borderless fullscreen"
+msgstr "Randloses Vollbild"
+
+msgid "Exclusive fullscreen"
+msgstr "Exklusives Vollbild"
+
+msgid "Unlimited"
+msgstr "Unbegrenzt"
+
+msgid "level"
+msgstr "waagerecht"
+
+msgid "off"
+msgstr "aus"
+
+msgid "Press a key…"
+msgstr "Taste drücken…"
+
+msgid "Replay's key"
+msgstr "Replay-Taste"
+
+msgid "Low"
+msgstr "Niedrig"
+
+msgid "Medium"
+msgstr "Mittel"
+
+msgid "High"
+msgstr "Hoch"
+
+msgid "Half the 3D resolution, short hard sun shadows, the sea's fine detail close by only, water that mirrors the sky alone, few lamps behind walls, no smoothing of edges and no glow."
+msgstr "Halbe 3D-Auflösung, kurze harte Sonnenschatten, feine Details der See nur in der Nähe, Wasser, das allein den Himmel spiegelt, wenige Lampen hinter Wänden, keine Kantenglättung und kein Leuchten."
+
+msgid "Sun shadows over the whole ship, the sea's fine detail to the middle distance, the ship mirrored in the water, every lamp nearby, smoothed edges and glow."
+msgstr "Sonnenschatten über das ganze Schiff, feine Details der See bis in mittlere Entfernung, das Schiff im Wasser gespiegelt, jede Lampe in der Nähe, geglättete Kanten und Leuchten."
+
+msgid "Sun shadows to 70 m, the sea's fine detail far out, the water mirroring further, every lamp nearby, smoothed edges and glow: the look as tuned, whatever it costs."
+msgstr "Sonnenschatten bis 70 m, feine Details der See bis weit hinaus, Spiegelungen im Wasser auf größere Entfernung, jede Lampe in der Nähe, geglättete Kanten und Leuchten: das Bild wie abgestimmt, koste es, was es wolle."
+
+# Actions and what to press
+
+msgid "Forward"
+msgstr "Vorwärts"
+
+msgid "Backward"
+msgstr "Rückwärts"
+
+msgid "Left"
+msgstr "Links"
+
+msgid "Right"
+msgstr "Rechts"
+
+msgid "Jump"
+msgstr "Springen"
+
+msgid "Shove"
+msgstr "Schubsen"
+
+msgid "Brace"
+msgstr "Standhalten"
+
+msgid "Grab"
+msgstr "Greifen"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Previous view"
+msgstr "Vorige Ansicht"
+
+msgid "Next view"
+msgstr "Nächste Ansicht"
+
+msgid "Free camera"
+msgstr "Freie Kamera"
+
+msgid "Follow"
+msgstr "Folgen"
+
+msgid "Ghost"
+msgstr "Geist"
+
+msgid "move"
+msgstr "bewegen"
+
+msgid "jump"
+msgstr "springen"
+
+msgid "shove"
+msgstr "schubsen"
+
+msgid "shove; hold to charge"
+msgstr "schubsen; halten zum Aufladen"
+
+msgid "brace"
+msgstr "standhalten"
+
+msgid "grab"
+msgstr "greifen"
+
+msgid "look"
+msgstr "umsehen"
+
+msgid "pause"
+msgstr "Pause"
+
+msgid "switch view"
+msgstr "Ansicht wechseln"
+
+msgid "switch seat"
+msgstr "Spieler wechseln"
+
+msgid "free camera"
+msgstr "freie Kamera"
+
+msgid "follow the seat"
+msgstr "dem Spieler folgen"
+
+msgid "ghost: walk her decks"
+msgstr "Geist: über ihre Decks gehen"
+
+msgid "fly"
+msgstr "fliegen"
+
+msgid "up / down"
+msgstr "auf / ab"
+
+msgid "Mouse"
+msgstr "Maus"
+
+msgid "Mouse %d"
+msgstr "Maus %d"
+
+msgid "Left click"
+msgstr "Linksklick"
+
+msgid "Right click"
+msgstr "Rechtsklick"
+
+msgid "Middle click"
+msgstr "Mittelklick"
+
+msgid "Left stick"
+msgstr "Linker Stick"
+
+msgid "Right stick"
+msgstr "Rechter Stick"
+
+msgid "Axis %d"
+msgstr "Achse %d"
+
+msgctxt "pad"
+msgid "Button %d"
+msgstr "Taste %d"
+
+msgctxt "pad"
+msgid "d-pad up"
+msgstr "Steuerkreuz oben"
+
+msgctxt "pad"
+msgid "d-pad down"
+msgstr "Steuerkreuz unten"
+
+msgctxt "pad"
+msgid "d-pad left"
+msgstr "Steuerkreuz links"
+
+msgctxt "pad"
+msgid "d-pad right"
+msgstr "Steuerkreuz rechts"
+
+msgctxt "key"
+msgid "Esc"
+msgstr "Esc"
+
+msgctxt "key"
+msgid "Space"
+msgstr "Leertaste"
+
+msgctxt "key"
+msgid "Shift"
+msgstr "Umschalt"
+
+msgctxt "key"
+msgid "Enter"
+msgstr "Eingabe"
+
+msgctxt "key"
+msgid "Backspace"
+msgstr "Rücktaste"
+
+msgctxt "key"
+msgid "Delete"
+msgstr "Entf"
+
+msgctxt "key"
+msgid "Home"
+msgstr "Pos1"
+
+msgctxt "key"
+msgid "End"
+msgstr "Ende"
+
+msgctxt "key"
+msgid "PageUp"
+msgstr "Bild auf"
+
+msgctxt "key"
+msgid "PageDown"
+msgstr "Bild ab"
+
+msgctxt "key"
+msgid "Insert"
+msgstr "Einfg"
+
+msgctxt "key"
+msgid "CapsLock"
+msgstr "Feststell"
+
+msgctxt "key"
+msgid "Up"
+msgstr "Oben"
+
+msgctxt "key"
+msgid "Down"
+msgstr "Unten"
+
+msgctxt "key"
+msgid "Left"
+msgstr "Links"
+
+msgctxt "key"
+msgid "Right"
+msgstr "Rechts"
+
+# Match HUD
+
+msgid "Seats left %d / %d"
+msgstr "Noch dabei %d / %d"
+
+msgid "Go!"
+msgstr "Los!"
+
+msgid "Stay aboard as long as she floats."
+msgstr "Bleib an Bord, solange sie schwimmt."
+
+msgid "They stay aboard as long as she floats."
+msgstr "Alle bleiben an Bord, solange sie schwimmt."
+
+msgid "watching you"
+msgstr "Blick auf dich"
+
+msgid "watching %s"
+msgstr "Blick auf %s"
+
+msgid "through your own eyes"
+msgstr "durch deine eigenen Augen"
+
+msgid "through %s's eyes"
+msgstr "durch die Augen von %s"
+
+msgid "Sunk"
+msgstr "Gesunken"
+
+msgid "Overboard"
+msgstr "Über Bord"
+
+msgid "Drowned"
+msgstr "Ertrunken"
+
+msgid "Frozen"
+msgstr "Erfroren"
+
+msgid "%s — %s of %d   ·   %s\n%s / %s to switch"
+msgstr "%s — %s von %d   ·   %s\n%s / %s zum Wechseln"
+
+msgid "Watching   ·   %s\n%s / %s to switch   ·   %s %s"
+msgstr "Zuschauer   ·   %s\n%s / %s zum Wechseln   ·   %s %s"
+
+msgid "eyes"
+msgstr "Augen"
+
+msgid "ghost"
+msgstr "Geist"
+
+msgid "let go"
+msgstr "loslassen"
+
+msgid "follow"
+msgstr "folgen"
+
+msgid "following %s"
+msgstr "folgt %s"
+
+msgid "Heel %s"
+msgstr "Krängung %s"
+
+msgid "Trim %s"
+msgstr "Trimm %s"
+
+msgid "starboard low"
+msgstr "Steuerbord tief"
+
+msgid "port low"
+msgstr "Backbord tief"
+
+msgid "bow low"
+msgstr "Bug tief"
+
+msgid "stern low"
+msgstr "Heck tief"
+
+msgid "LURCH TO STARBOARD — BRACE (%s)"
+msgstr "RUCK NACH STEUERBORD — STANDHALTEN (%s)"
+
+msgid "LURCH TO PORT — BRACE (%s)"
+msgstr "RUCK NACH BACKBORD — STANDHALTEN (%s)"
+
+msgid "THE %s IS GOING"
+msgstr "EINSTURZ: %s"
+
+msgid "%s IS STRAINING"
+msgstr "%s GIBT GLEICH NACH"
+
+msgid "THE %s IS STRAINING"
+msgstr "DER %s GIBT GLEICH NACH"
+
+msgid "%s %s ARE STRAINING"
+msgstr "%s %s GEBEN GLEICH NACH"
+
+msgid "funnels"
+msgstr "Schornsteine"
+
+msgid "funnel"
+msgstr "Schornstein"
+
+msgid "In the sea"
+msgstr "Im Meer"
+
+msgid "In the water"
+msgstr "Im Wasser"
+
+msgid "At the waterline"
+msgstr "An der Wasserlinie"
+
+msgid "%s m under the sea"
+msgstr "%s m unter dem Meer"
+
+msgid "%s m above the sea"
+msgstr "%s m über dem Meer"
+
+msgid "Stamina"
+msgstr "Ausdauer"
+
+msgid "Breath"
+msgstr "Luft"
+
+msgid "Warmth"
+msgstr "Wärme"
+
+msgid "Hold %s to climb"
+msgstr "Halte %s zum Klettern"
+
+msgid "Hold %s to scramble"
+msgstr "Halte %s zum Hochziehen"
+
+msgid "%s — catch hold"
+msgstr "%s — festhalten"
+
+msgid "%s — let go"
+msgstr "%s — loslassen"
+
+msgid "%s — take %s"
+msgstr "%s — %s nehmen"
+
+msgid "%s — let go of the %s"
+msgstr "%s — %s loslassen"
+
+msgid "%s — grab the %s"
+msgstr "%s — %s greifen"
+
+msgid "cargo"
+msgstr "Kiste"
+
+msgid "lifebuoy"
+msgstr "Rettungsring"
+
+msgid "dining table"
+msgstr "Tisch"
+
+msgid "dining chair"
+msgstr "Stuhl"
+
+msgctxt "the"
+msgid "cargo"
+msgstr "die Kiste"
+
+msgctxt "the"
+msgid "lifebuoy"
+msgstr "den Rettungsring"
+
+msgctxt "the"
+msgid "dining table"
+msgstr "den Tisch"
+
+msgctxt "the"
+msgid "dining chair"
+msgstr "den Stuhl"
+
+msgid "Double life"
+msgstr "Doppeltes Leben"
+
+msgid "High jump"
+msgstr "Hochsprung"
+
+msgid "Steady"
+msgstr "Seebeine"
+
+msgid "Strong arms"
+msgstr "Starke Arme"
+
+msgid "Sure footing"
+msgstr "Fester Tritt"
+
+msgid "Holed"
+msgstr "Leckgeschlagen"
+
+msgid "Flooding"
+msgstr "Wassereinbruch"
+
+msgid "Listing"
+msgstr "Schlagseite"
+
+msgid "Capsizing"
+msgstr "Kentern"
+
+msgid "By the head"
+msgstr "Kopflastig"
+
+msgid "By the stern"
+msgstr "Hecklastig"
+
+msgid "Breaking"
+msgstr "Bricht"
+
+msgid "Aground"
+msgstr "Auf Grund"
+
+msgid "Afloat"
+msgstr "Schwimmt"
+
+# Knock-out feed
+
+msgid "You"
+msgstr "Du"
+
+msgid "Bot %d"
+msgstr "Bot %d"
+
+# A bonus come aboard, and the room it lies in.
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgid "You took %s"
+msgstr "Du hast %s genommen"
+
+msgid "%s took %s"
+msgstr "%s hat %s genommen"
+
+msgid "You went down with her"
+msgstr "Du bist mit ihr untergegangen"
+
+msgid "%s went down with her"
+msgstr "%s ist mit ihr untergegangen"
+
+msgid "You drowned"
+msgstr "Du bist ertrunken"
+
+msgid "%s drowned"
+msgstr "%s ist ertrunken"
+
+msgid "The cold got you"
+msgstr "Die Kälte hat dich erwischt"
+
+msgid "The cold got %s"
+msgstr "Die Kälte hat %s erwischt"
+
+msgid "You went into the sea"
+msgstr "Du bist ins Meer gefallen"
+
+msgid "%s went into the sea"
+msgstr "%s ist ins Meer gefallen"
+
+msgid "%s shoved you into the sea"
+msgstr "%s hat dich ins Meer geschubst"
+
+msgid "You shoved %s into the sea"
+msgstr "Du hast %s ins Meer geschubst"
+
+msgid "%s shoved %s into the sea"
+msgstr "%s hat %s ins Meer geschubst"
+
+# Results
+
+msgid "Place"
+msgstr "Platz"
+
+msgid "Seat"
+msgstr "Spieler"
+
+msgid "Survived"
+msgstr "Überlebt"
+
+msgid "Shoves landed"
+msgstr "Schubser gelandet"
+
+msgid "Knock-outs"
+msgstr "Rauswürfe"
+
+msgid "Rank"
+msgstr "Rang"
+
+msgid "Points"
+msgstr "Punkte"
+
+msgid "Seed %d"
+msgstr "Seed %d"
+
+msgid "Lasted longest: %s · %s"
+msgstr "Am längsten durchgehalten: %s · %s"
+
+msgid "Survived %s · %s"
+msgstr "Überlebt %s · %s"
+
+msgid " — sunk with her"
+msgstr " — mit ihr gesunken"
+
+msgid "Session · match %d"
+msgstr "Sitzung · Partie %d"
+
+msgid "%s · %s · %.0f%% of her sinking played"
+msgstr "%s · %s · %.0f %% ihres Untergangs gespielt"
+
+msgid "breaks in three"
+msgstr "bricht in drei Teile"
+
+msgid "breaks in two"
+msgstr "bricht in zwei Teile"
+
+msgid "down by the head"
+msgstr "sinkt über den Bug"
+
+msgid "down by the stern"
+msgstr "sinkt über das Heck"
+
+msgid "over on her side"
+msgstr "legt sich auf die Seite"
+
+msgid "afloat upside down"
+msgstr "treibt kieloben"
+
+msgid "aground"
+msgstr "strandet"
+
+msgid "stays afloat"
+msgstr "schwimmt weiter"
+
+msgid "her end untold"
+msgstr "Ende ungewiss"
+
+msgid "%s: 1 compartment open."
+msgstr "%s: 1 Abteilung offen."
+
+msgid "%s: %d compartments open."
+msgstr "%s: %d Abteilungen offen."
+
+msgid "the iceberg scraped along her side"
+msgstr "der Eisberg schrammte an ihrer Seite entlang"
+
+msgid "she struck something along her side"
+msgstr "sie streifte etwas mit der Seite"
+
+msgid "struck head-on, her bow crushed"
+msgstr "frontal aufgelaufen, der Bug eingedrückt"
+
+msgid "an underwater spur raked her bottom"
+msgstr "ein Unterwassersporn riss ihren Boden auf"
+
+msgid "her stern swung into the berg"
+msgstr "ihr Heck schwang gegen den Eisberg"
+
+msgid "her seams sprang"
+msgstr "ihre Nähte platzten auf"
+
+msgid "a boiler burst through her bottom"
+msgstr "ein Kessel durchschlug ihren Boden"
+
+msgid "another ship rammed her"
+msgstr "ein anderes Schiff rammte sie"
+
+msgid "a bunker fire had weakened a bulkhead"
+msgstr "ein Bunkerbrand hatte ein Schott geschwächt"
+
+msgid "an engine-room fire had weakened a bulkhead"
+msgstr "ein Brand im Maschinenraum hatte ein Schott geschwächt"
+
+msgid "Rematch"
+msgstr "Revanche"
+
+msgid "Watch replay"
+msgstr "Replay ansehen"
+
+msgid "Back to the room"
+msgstr "Zurück zum Raum"
+
+msgid "Leave"
+msgstr "Verlassen"
+
+msgid "rematch"
+msgstr "Revanche"
+
+msgid "menu"
+msgstr "Menü"
+
+msgid "back to the room"
+msgstr "zurück zum Raum"
+
+msgid "leave"
+msgstr "verlassen"
+
+# The out plate
+msgid "watch"
+msgstr "zuschauen"
+
+msgid "The match goes on"
+msgstr "Die Partie geht weiter"
+
+msgid "Keep watching"
+msgstr "Weiter zuschauen"
+
+msgid "Skip to result"
+msgstr "Zum Ergebnis"
+
+msgid "Skipping to the result · %s"
+msgstr "Weiter zum Ergebnis · %s"
+
+# The win's plate
+
+msgid "Continue"
+msgstr "Weiter"
+
+msgid "Results"
+msgstr "Ergebnisse"
+
+msgid "The last one in: nothing from here on changes it"
+msgstr "Als Letzter noch dabei: daran ändert jetzt nichts mehr"
+
+msgid "Esc — continue   ·   R — results"
+msgstr "Esc — weiter   ·   R — Ergebnisse"
+
+msgid "continue"
+msgstr "weiter"
+
+msgid "Esc — results"
+msgstr "Esc — Ergebnisse"
+
+msgid "results"
+msgstr "Ergebnisse"
+
+# Replays
+
+msgid "No replays yet: every match played here is kept, the newest %d."
+msgstr "Noch keine Replays: jede hier gespielte Partie wird aufbewahrt, die neuesten %d."
+
+msgid "%d seats"
+msgstr "%d Spieler"
+
+msgid "%d seat"
+msgstr "%d Spieler"
+
+msgid "Bot %d won"
+msgstr "Bot %d hat gewonnen"
+
+msgid "You won"
+msgstr "Du hast gewonnen"
+
+msgid "The sea won"
+msgstr "Das Meer hat gewonnen"
+
+msgid "Left unfinished"
+msgstr "Nicht beendet"
+
+msgid "started mid-way, which no replay can rebuild"
+msgstr "mittendrin begonnen, was kein Replay nachbauen kann"
+
+msgid "the match data has changed since"
+msgstr "die Spieldaten haben sich seither geändert"
+
+msgid "not a replay the game can read"
+msgstr "kein Replay, das das Spiel lesen kann"
+
+msgid "Delete"
+msgstr "Löschen"
+
+msgid "Sure?"
+msgstr "Sicher?"
+
+msgid "step back"
+msgstr "Schritt zurück"
+
+msgid "step on"
+msgstr "Schritt vor"
+
+msgid "slower"
+msgstr "langsamer"
+
+msgid "faster"
+msgstr "schneller"
+
+msgid "to the start"
+msgstr "zum Anfang"
+
+msgid "to the end"
+msgstr "zum Ende"
+
+msgid "seat before"
+msgstr "voriger Spieler"
+
+msgid "seat after"
+msgstr "nächster Spieler"
+
+msgid "back"
+msgstr "zurück"
+
+msgctxt "replay"
+msgid "Play"
+msgstr "Abspielen"
+
+msgid "First person"
+msgstr "Ich-Perspektive"
+
+msgid "Free · following"
+msgstr "Frei · folgt"
+
+# Online
+
+msgid "Name"
+msgstr "Name"
+
+msgid "your name"
+msgstr "dein Name"
+
+msgid "Room code"
+msgstr "Raumcode"
+
+msgid "Join"
+msgstr "Beitreten"
+
+msgid "Quick game"
+msgstr "Schnelle Partie"
+
+msgid "Plays with everyone else waiting for one, bots on the empty seats."
+msgstr "Spielt mit allen, die auch auf eine warten, Bots auf den freien Plätzen."
+
+msgid "Quick game: it starts in %d s with everyone aboard. Bots take the rest."
+msgstr "Schnelle Partie: sie beginnt in %d s mit allen an Bord. Bots übernehmen den Rest."
+
+msgid "Quick game: starting…"
+msgstr "Schnelle Partie: startet…"
+
+msgid "The next quick game starts soon, with everyone in the room."
+msgstr "Die nächste schnelle Partie beginnt bald, mit allen im Raum."
+
+msgid "The next quick game starts in %d s, with everyone in the room."
+msgstr "Die nächste schnelle Partie beginnt in %d s, mit allen im Raum."
+
+msgid "Create a room"
+msgstr "Raum erstellen"
+
+msgid "Rejoin"
+msgstr "Wieder beitreten"
+
+msgid "Choose a name to play under, then create the room."
+msgstr "Wähle einen Namen, unter dem du spielst, und erstelle dann den Raum."
+
+msgid "Choose a name to play under, then join."
+msgstr "Wähle einen Namen, unter dem du spielst, und tritt dann bei."
+
+msgid "Connecting to the server…"
+msgstr "Verbindung zum Server…"
+
+msgid "The page's address is too long to read."
+msgstr "Die Adresse der Seite ist zu lang zum Lesen."
+
+msgid "The address names %s more than once."
+msgstr "Die Adresse nennt %s mehr als einmal."
+
+msgid "create takes 1, as in create=1."
+msgstr "create nimmt 1, wie in create=1."
+
+msgid "The server must be a ws:// or wss:// address."
+msgstr "Der Server muss eine Adresse mit ws:// oder wss:// sein."
+
+msgid "Create a room or join one, not both."
+msgstr "Erstelle einen Raum oder tritt einem bei, nicht beides."
+
+msgid "Name a room to join, or create one."
+msgstr "Nenne einen Raum zum Beitreten oder erstelle einen."
+
+msgid "A room code is %d letters, as the room's host sees it."
+msgstr "Ein Raumcode hat %d Buchstaben, so wie ihn der Gastgeber des Raums sieht."
+
+msgid "A name is %s."
+msgstr "Ein Name hat %s."
+
+msgid "1 to %d letters, digits, spaces or %s"
+msgstr "1 bis %d Buchstaben, Ziffern, Leerzeichen oder %s"
+
+msgid "This game is another version than the server's: update it."
+msgstr "Dieses Spiel hat eine andere Version als der Server: aktualisiere es."
+
+msgid "This game's match data is not the server's: update it."
+msgstr "Die Spieldaten dieses Spiels sind nicht die des Servers: aktualisiere es."
+
+msgid "The server could not read what this game sent it."
+msgstr "Der Server konnte nicht lesen, was dieses Spiel ihm geschickt hat."
+
+msgid "The server does not take that name: choose another."
+msgstr "Der Server nimmt diesen Namen nicht an: wähle einen anderen."
+
+msgid "The server stopped hearing from this game and let it go."
+msgstr "Der Server hörte nichts mehr von diesem Spiel und hat es getrennt."
+
+msgid "Too many tries at room codes: wait a minute and try again."
+msgstr "Zu viele Versuche mit Raumcodes: warte eine Minute und versuch es dann erneut."
+
+msgid "This game sent the server too much at once and was let go."
+msgstr "Dieses Spiel hat dem Server zu viel auf einmal geschickt und wurde getrennt."
+
+msgid "This game fell behind the server and was let go."
+msgstr "Dieses Spiel ist hinter den Server zurückgefallen und wurde getrennt."
+
+msgid "The server's sinking did not check out: this game left it."
+msgstr "Der Untergang des Servers ließ sich nicht bestätigen: dieses Spiel hat ihn verlassen."
+
+msgid "The server is full: try again later."
+msgstr "Der Server ist voll: versuch es später noch einmal."
+
+msgid "No room has that code: check it with the room's host."
+msgstr "Kein Raum hat diesen Code: frag beim Gastgeber des Raums nach."
+
+msgid "That room is full."
+msgstr "Dieser Raum ist voll."
+
+msgid "That room's match is on: try again once it ends."
+msgstr "In diesem Raum läuft die Partie: versuch es wieder, wenn sie vorbei ist."
+
+msgid "Only the room's host can start the match."
+msgstr "Nur der Gastgeber des Raums kann die Partie starten."
+
+msgid "This game is in a room already."
+msgstr "Dieses Spiel ist schon in einem Raum."
+
+msgid "The room has closed."
+msgstr "Der Raum wurde geschlossen."
+
+msgid "The server is busy: try again in a moment."
+msgstr "Der Server ist beschäftigt: versuch es gleich noch einmal."
+
+msgid "Everyone here watches: someone has to play."
+msgstr "Hier schauen alle zu: irgendwer muss spielen."
+
+msgid "The server refused this game."
+msgstr "Der Server hat dieses Spiel abgelehnt."
+
+msgid "Could not reach the server: try again later."
+msgstr "Server nicht erreichbar: versuch es später noch einmal."
+
+msgid "The connection to the server was lost."
+msgstr "Die Verbindung zum Server ist abgerissen."
+
+msgid "This game was hidden too long, and the server let it go."
+msgstr "Dieses Spiel war zu lange verborgen, und der Server hat es getrennt."
+
+msgid "Your room"
+msgstr "Dein Raum"
+
+msgid "Friends join with this code"
+msgstr "Freunde treten mit diesem Code bei"
+
+msgid "Copy code"
+msgstr "Code kopieren"
+
+msgid "Copy invite link"
+msgstr "Einladungslink kopieren"
+
+msgid "Copied"
+msgstr "Kopiert"
+
+msgid "Start"
+msgstr "Starten"
+
+msgid "Starting…"
+msgstr "Startet…"
+
+msgid "Leave room"
+msgstr "Raum verlassen"
+
+msgid "Watch without a seat"
+msgstr "Nur zuschauen"
+
+msgid "The match"
+msgstr "Die Partie"
+
+msgid "Steady sinking"
+msgstr "Ruhiger Untergang"
+
+msgid "No bonuses"
+msgstr "Ohne Boni"
+
+msgid "Scenario"
+msgstr "Szenario"
+
+msgid "This game's online data does not read: reinstall it."
+msgstr "Die Online-Daten dieses Spiels sind nicht lesbar: installiere es neu."
+
+msgid "The server does not take these choices: choose others."
+msgstr "Der Server nimmt diese Auswahl nicht an: wähle anders."
+
+msgid "A match is on in this room: it waits for that one to end."
+msgstr "In diesem Raum läuft eine Partie: er wartet, bis sie endet."
+
+msgid "That match is over: the room opens again in a moment."
+msgstr "Diese Partie ist vorbei: der Raum öffnet gleich wieder."
+
+msgid "The match begins: it shows in a moment."
+msgstr "Die Partie beginnt: gleich ist sie zu sehen."
+
+msgid "You host: start when everyone is aboard. Bots take the empty seats."
+msgstr "Du bist Gastgeber: starte, wenn alle an Bord sind. Bots übernehmen die freien Plätze."
+
+msgid "Waiting for the host to start."
+msgstr "Warten, bis der Gastgeber startet."
+
+msgid " You watch: you take no seat."
+msgstr " Du schaust zu: du belegst keinen Platz."
+
+msgid "Aboard · %d of %d"
+msgstr "An Bord · %d von %d"
+
+msgid "A bot takes this seat"
+msgstr "Ein Bot übernimmt diesen Platz"
+
+msgid "watching"
+msgstr "Zuschauer"
+
+msgid "%s left"
+msgstr "%s ist gegangen"
+
+msgid "%s left: a bot plays on"
+msgstr "%s ist gegangen: ein Bot spielt weiter"
+
+msgid "gone · a bot plays"
+msgstr "weg · ein Bot spielt"
+
+msgid "host"
+msgstr "Gastgeber"
+
+msgid "you"
+msgstr "du"
+
+# Decks and rooms
+
+msgid "main deck"
+msgstr "Hauptdeck"
+
+msgid "tween deck"
+msgstr "Zwischendeck"
+
+msgid "lower deck"
+msgstr "Unterdeck"
+
+msgid "poop deck"
+msgstr "Poopdeck"
+
+msgid "forecastle"
+msgstr "Back"
+
+msgid "car deck"
+msgstr "Autodeck"
+
+msgid "passenger deck"
+msgstr "Passagierdeck"
+
+msgid "bridge deck"
+msgstr "Brückendeck"
+
+msgid "spar deck"
+msgstr "Spardeck"
+
+msgid "engine room"
+msgstr "Maschinenraum"
+
+msgid "boat deck"
+msgstr "Bootsdeck"
+
+msgid "bridge"
+msgstr "Brücke"
+
+msgid "stokehold"
+msgstr "Heizraum"
+
+msgid "double bottom"
+msgstr "Doppelboden"
+
+msgid "lower hold"
+msgstr "unterer Laderaum"
+
+msgid "shaft tunnel"
+msgstr "Wellentunnel"
+
+msgid "stores"
+msgstr "Lager"
+
+msgid "side passage"
+msgstr "Seitengang"
+
+msgid "steering gear"
+msgstr "Rudermaschine"
+
+msgid "aft stores"
+msgstr "achtere Lager"
+
+msgid "lower aft stores"
+msgstr "untere achtere Lager"
+
+msgid "bosun's store"
+msgstr "Hellegatt"
+
+msgid "chain locker"
+msgstr "Kettenkasten"
+
+msgid "working deck"
+msgstr "Arbeitsdeck"
+
+msgid "aft deck"
+msgstr "Achterdeck"
+
+msgid "deckhouse roof"
+msgstr "Deckshausdach"
+
+msgid "fore stores"
+msgstr "vordere Lager"
+
+msgid "towing deck"
+msgstr "Schleppdeck"
+
+msgid "forecastle deck"
+msgstr "Backdeck"
+
+msgid "forward well deck"
+msgstr "vorderes Welldeck"
+
+msgid "after well deck"
+msgstr "achteres Welldeck"
+
+msgid "A deck"
+msgstr "A-Deck"
+
+msgid "B deck"
+msgstr "B-Deck"
+
+msgid "C deck"
+msgstr "C-Deck"
+
+msgid "D deck"
+msgstr "D-Deck"
+
+msgid "E deck"
+msgstr "E-Deck"
+
+msgid "F deck"
+msgstr "F-Deck"
+
+msgid "G deck"
+msgstr "G-Deck"
+
+msgid "tank top"
+msgstr "Tankdecke"
+
+msgid "orlop deck"
+msgstr "Orlopdeck"
+
+msgid "engine room floor"
+msgstr "Maschinenraumflur"
+
+msgid "raised roof over the smoking room"
+msgstr "erhöhtes Dach über dem Rauchsalon"
+
+msgid "raised roof over the lounge"
+msgstr "erhöhtes Dach über dem Salon"
+
+msgid "lower orlop deck"
+msgstr "unteres Orlopdeck"
+
+msgid "docking bridge"
+msgstr "Dockbrücke"
+
+msgid "hold"
+msgstr "Laderaum"
+
+msgid "sail locker"
+msgstr "Segellast"
+
+msgid "cadets' berths"
+msgstr "Kojen der Kadetten"
+
+msgid "cadets' mess"
+msgstr "Kadettenmesse"
+
+msgid "saloon"
+msgstr "Kajüte"
+
+msgid "galley"
+msgstr "Kombüse"
+
+msgid "charthouse"
+msgstr "Kartenhaus"
+
+msgid "crew quarters"
+msgstr "Mannschaftslogis"
+
+msgid "lounge"
+msgstr "Salon"
+
+msgid "wheelhouse"
+msgstr "Ruderhaus"
+
+msgid "mess"
+msgstr "Messe"
+
+msgid "officers' cabins"
+msgstr "Offizierskabinen"
+
+msgid "crew cabins"
+msgstr "Mannschaftskabinen"
+
+msgid "forward cabins"
+msgstr "vordere Kabinen"
+
+msgid "pilothouse"
+msgstr "Steuerhaus"
+
+msgid "forward hold"
+msgstr "vorderer Laderaum"
+
+msgid "cabin corridor"
+msgstr "Kabinengang"
+
+msgid "aft port cabin"
+msgstr "achtere Backbordkabine"
+
+msgid "middle port cabin"
+msgstr "mittlere Backbordkabine"
+
+msgid "forward port cabin"
+msgstr "vordere Backbordkabine"
+
+msgid "aft starboard cabin"
+msgstr "achtere Steuerbordkabine"
+
+msgid "middle starboard cabin"
+msgstr "mittlere Steuerbordkabine"
+
+msgid "forward starboard cabin"
+msgstr "vordere Steuerbordkabine"
+
+msgid "deckhouse hall"
+msgstr "Halle im Deckshaus"
+
+msgid "deckhouse cabin 1"
+msgstr "Deckshauskabine 1"
+
+msgid "deckhouse cabin 2"
+msgstr "Deckshauskabine 2"
+
+msgid "deckhouse cabin 3"
+msgstr "Deckshauskabine 3"
+
+msgid "deckhouse cabin 4"
+msgstr "Deckshauskabine 4"
+
+msgid "port double bottom"
+msgstr "Doppelboden Backbord"
+
+msgid "starboard double bottom"
+msgstr "Doppelboden Steuerbord"
+
+msgid "port side passage"
+msgstr "Seitengang Backbord"
+
+msgid "starboard side passage"
+msgstr "Seitengang Steuerbord"
+
+msgid "fish hold"
+msgstr "Fischraum"
+
+msgid "crew mess"
+msgstr "Mannschaftsmesse"
+
+msgid "engine room double bottom"
+msgstr "Doppelboden Maschinenraum"
+
+msgid "fish hold double bottom"
+msgstr "Doppelboden Fischraum"
+
+msgid "engine casing"
+msgstr "Maschinenschacht"

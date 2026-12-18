@@ -2588,7 +2588,7 @@ mod tests {
         let (mut ctx, look) = UiLook::context().expect("fonts");
         let root = std::path::PathBuf::from(bots::data_root());
         let row = Rect::new(80.0, 800.0, 414.0, 34.0);
-        for code in ["en", "fr", "es"] {
+        for code in ["en", "fr", "es", "de", "it"] {
             let lang = Language::load(code, &root);
             let said = ["Replays", "Logbook", "Settings", "Credits", "Quit"].map(|w| lang.t(w));
             let mut ui = ctx.begin(SIZE, 1.0, Input::default());

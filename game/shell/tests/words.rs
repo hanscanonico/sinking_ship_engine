@@ -133,13 +133,15 @@ fn a_pattern_is_filled_in_with_its_placeholders_in_order() {
 fn the_language_is_the_runs_then_the_saved_then_the_systems() {
     assert_eq!(language::pick("fr_CA"), "fr");
     assert_eq!(language::pick("es-MX"), "es");
-    assert_eq!(language::pick("de"), language::SOURCE);
+    assert_eq!(language::pick("de_AT"), "de");
+    assert_eq!(language::pick("it-CH"), "it");
+    assert_eq!(language::pick("nl"), language::SOURCE);
     assert_eq!(language::pick(""), language::SOURCE);
     assert_eq!(language::chosen("es", "fr", "en"), "es");
     assert_eq!(language::chosen("", "fr", "es"), "fr");
     assert_eq!(language::chosen("", "", "es"), "es");
     assert_eq!(language::chosen("", "", "ja"), "en");
-    assert_eq!(language::codes(), ["en", "fr", "es"]);
+    assert_eq!(language::codes(), ["en", "fr", "es", "de", "it"]);
 }
 
 #[test]
@@ -277,7 +279,7 @@ fn specs(text: &str) -> Vec<String> {
 
 #[test]
 fn every_placeholder_is_kept_in_order() {
-    for code in ["fr", "es"] {
+    for code in ["fr", "es", "de", "it"] {
         for path in language::catalog_paths(&data_root(), code) {
             let text = std::fs::read_to_string(&path).expect("the catalogue is there");
             let catalog = PoCatalog::parse(&text);
@@ -320,6 +322,10 @@ fn both_languages_say_the_same_texts_and_the_ports_own_are_its_own() {
             None,
             "already the Godot game's: {id}"
         );
+    }
+    for code in ["de", "it"] {
+        assert_eq!(sorted(&read(code, 0)), sorted(&fr_godot), "{code}.po");
+        assert_eq!(sorted(&read(code, 1)), sorted(&fr_own), "{code}.unity.po");
     }
 }
 
@@ -428,7 +434,7 @@ fn every_text_the_code_asks_for_is_in_each_catalogue() {
             .map(|text| (String::new(), text.to_string())),
     );
     let mut missing = Vec::new();
-    for code in ["fr", "es"] {
+    for code in ["fr", "es", "de", "it"] {
         let catalog = language::load_catalog(&data_root(), code);
         for (context, text) in &texts {
             if text.is_empty() || text.chars().all(|c| !c.is_alphabetic()) {
@@ -463,7 +469,7 @@ fn every_wound_s_words_are_in_each_catalogue() {
     }
 
     assert!(told.len() > 20, "the fleet's causes: {}", told.len());
-    for code in ["fr", "es"] {
+    for code in ["fr", "es", "de", "it"] {
         let catalog = language::load_catalog(&data_root(), code);
         for text in &told {
             assert!(catalog.find(text, "").is_some(), "{code} lacks \"{text}\"");
@@ -555,6 +561,22 @@ fn places_are_written_as_english_writes_them() {
     ] {
         assert_eq!(en.ordinal(place), said);
     }
+}
+
+#[test]
+fn places_are_written_as_german_and_italian_write_them() {
+    let german = Language::load("de", &data_root());
+    let italian = Language::load("it", &data_root());
+    assert_eq!(
+        (german.ordinal(1), german.ordinal(12)),
+        ("1.".into(), "12.".into())
+    );
+    assert_eq!(
+        (italian.ordinal(1), italian.ordinal(12)),
+        ("1º".into(), "12º".into())
+    );
+    assert_eq!(german.decimal(2.5, 1, false), "2,5");
+    assert_eq!(italian.decimal(2.5, 1, true), "+2,5");
 }
 
 #[test]

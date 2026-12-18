@@ -214,7 +214,7 @@ fn its_page_says_the_service_the_ships_and_the_honours() {
 #[test]
 fn every_word_of_it_is_translated() {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    for code in ["es", "fr"] {
+    for code in ["es", "fr", "de", "it"] {
         let lang = Language::load(code, &root);
         for honour in Honour::ALL {
             let (name, how) = honour.words();
