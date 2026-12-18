@@ -21,6 +21,6 @@ matter more: they are words to be read in a brawl.
 
 ## Consequences
 
-- At the largest size the main menu with its custom match unfolded covers the title above it;
-  folded, it stands clear.
+- The main menu's title takes the room its plate leaves above it: drawn smaller where that is
+  short, and left out under half its size, as with the custom match unfolded at the largest.
 - The world's picture is untouched: the looks' shots are taken at 100 %.
