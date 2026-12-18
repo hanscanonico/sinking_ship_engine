@@ -55,8 +55,11 @@ fn every_plan_finds_room_for_its_pieces() {
     for (kind, least) in [
         (FurnitureKind::Berth, 20),
         (FurnitureKind::WritingDesk, 30),
-        (FurnitureKind::MessTable, 8),
-        (FurnitureKind::Bench, 16),
+        (FurnitureKind::MessTable, 12),
+        (FurnitureKind::Bench, 30),
+        (FurnitureKind::Settee, 30),
+        (FurnitureKind::Armchair, 10),
+        (FurnitureKind::Counter, 40),
         (FurnitureKind::Bathtub, 40),
         (FurnitureKind::WashBasin, 100),
         (FurnitureKind::WaterCloset, 100),
