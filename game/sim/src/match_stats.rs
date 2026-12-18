@@ -76,6 +76,15 @@ impl MatchStats {
         }
     }
 
+    /// A time dry as the match's clock read then, its countdown in it: the HUD's clock (ADR 0206).
+    pub fn on_clock(&self, dry_ticks: i32) -> i32 {
+        if dry_ticks < 0 {
+            dry_ticks
+        } else {
+            dry_ticks + self.live_from
+        }
+    }
+
     /// Up to the one that ends the match: nothing in play after it changes the result (ADR 0107).
     pub fn add(&mut self, events: &[SimEvent]) {
         for sim_event in events {
