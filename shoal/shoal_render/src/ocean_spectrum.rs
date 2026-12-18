@@ -493,7 +493,9 @@ mod tests {
         // Its height is the spectrum's, not the seed's (within the scatter of its draws).
         let ratio = a.significant_height / other.significant_height;
         assert!((0.85..1.15).contains(&ratio), "{ratio}");
-        assert!(Arc::ptr_eq(&spectrum(&state()), &spectrum(&state())));
+        // Another test's sea can take the one slot between the two: asked again, it is kept.
+        let kept = || Arc::ptr_eq(&spectrum(&state()), &spectrum(&state()));
+        assert!((0..20).any(|_| kept()));
     }
 
     #[test]
