@@ -213,6 +213,9 @@ msgstr "Qualité"
 msgid "Render scale"
 msgstr "Échelle de rendu"
 
+msgid "Brightness"
+msgstr "Luminosité"
+
 msgid "Language"
 msgstr "Langue"
 

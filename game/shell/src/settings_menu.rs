@@ -4,7 +4,7 @@ use drawing::dusk;
 use drawing::graphics_quality;
 
 use crate::game_settings::{
-    GameSettings, Window, INTERFACE_SIZES, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN,
+    GameSettings, Window, BRIGHTNESS_MOST, INTERFACE_SIZES, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN,
 };
 use crate::keys::{ACTIONS, PAD_ACTIONS};
 use crate::language::{self, Language};
@@ -43,6 +43,7 @@ pub enum Setting {
     Tips,
     Quality,
     RenderScale,
+    Brightness,
     TimeOfDay,
     Language,
 }
@@ -122,6 +123,14 @@ pub struct SettingsMenu {
     pub rebinding: Option<String>,
     /// The key last heard clashed with a replay's.
     pub refused: bool,
+}
+
+/// "+3" for 0.3: no decimal mark to translate.
+fn signed_tenths(value: f32) -> String {
+    match (value * 10.0).round() as i32 {
+        0 => "0".to_string(),
+        tenths => format!("{tenths:+}"),
+    }
 }
 
 fn percent(value: f32) -> String {
@@ -349,6 +358,14 @@ impl SettingsMenu {
                         settings.render_scale(),
                         percent(settings.render_scale()),
                     ),
+                    slider(
+                        Setting::Brightness,
+                        "Brightness",
+                        -BRIGHTNESS_MOST,
+                        BRIGHTNESS_MOST,
+                        settings.brightness,
+                        signed_tenths(settings.brightness),
+                    ),
                     list(
                         Setting::TimeOfDay,
                         "Time of day",
@@ -408,6 +425,7 @@ impl SettingsMenu {
                     Setting::ViewKick => settings.view_kick = value,
                     Setting::Vibration => settings.vibration = value,
                     Setting::RenderScale => settings.render_scale = graphics_quality::scale(value),
+                    Setting::Brightness => settings.brightness = value,
                     _ => return None,
                 }
                 changed(settings)

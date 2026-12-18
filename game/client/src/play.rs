@@ -334,7 +334,8 @@ impl Play {
 
     /// The time of day's exposure (ADR 0042) and film.
     pub fn expose(&self, r: &mut Renderer) {
-        r.exposure = applied::exposure(self.sky.time);
+        let brightness = self.flow.as_ref().map_or(0.0, |f| f.settings().brightness);
+        r.exposure = applied::exposure(self.sky.time, brightness);
         r.grade = applied::grade(drawing::dusk::film(self.sky.time));
     }
 
