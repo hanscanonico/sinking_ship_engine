@@ -182,7 +182,7 @@ impl Eaves {
             let mut screened = false;
             for &index in self.near(at) {
                 let blocker = &layout.blockers[index];
-                if !holds(blocker, at) {
+                if !holds(blocker, at) || stands_low(&layout, blocker) {
                     continue;
                 }
                 // A screen along her side, as her A deck's forward of her lounge, windowed.
@@ -256,6 +256,7 @@ impl Eaves {
                 && low.y < to_z
                 && high.y > from_z
                 && blocker.top > bx.low.y
+                && !stands_low(&self.layout, blocker)
             {
                 round.push(Box {
                     low: Vec3::new(low.x, blocker.bottom, low.y),
@@ -308,6 +309,11 @@ fn walled(round: &Round, across: &[usize], point: Vec3, past: Vec3) -> bool {
         let wall = round.boxes[index];
         !(wall.deck || wall.low.y > point.y || wall.high.y <= point.y) && wall.crosses(point, past)
     })
+}
+
+/// A locker, a bench, a coaming: what stands low on a deck walls nothing in (ADR 0195).
+fn stands_low(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
+    crate::ship_drawing::gear(layout, blocker, blocker.bottom as f32, blocker.top as f32)
 }
 
 fn plan(blocker: &ShipBlocker) -> (Vec2, Vec2) {

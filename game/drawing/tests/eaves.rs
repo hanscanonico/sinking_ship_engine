@@ -4,6 +4,7 @@ use crate::common;
 
 use drawing::axes;
 use drawing::cover;
+use drawing::deck_furniture::{self, Piece};
 use drawing::eaves;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_builder::PROBE;
@@ -528,6 +529,28 @@ fn what_stands_on_her_promenade_is_lit_as_its_deck_is() {
         !indoors.holds(Some(&cells), Vec3::new(60.0, 10.0, -9.5)),
         "on her boat deck"
     );
+}
+
+/// A bench on her A deck, at 44, 9.5, stood a bare box in a black patch: its own box walled it in.
+#[test]
+fn a_bench_on_her_promenade_walls_nothing_in() {
+    let layout = common::ship("titanic");
+    let indoors = ship_drawing::indoors(&layout).unwrap();
+    for (y, what) in [(5.5 + PROBE_F, "the deck under"), (5.7, "the inside of")] {
+        assert!(
+            !indoors(axes::point_of(44.0, y, 9.5)),
+            "{what} her bench is out of doors"
+        );
+    }
+    let found = deck_furniture::of(&layout, Some(&*indoors));
+    let benches = found.iter().filter(|f| f.piece == Piece::Bench);
+    assert!(
+        benches
+            .clone()
+            .any(|f| f.blocker.area.grow(-0.01).has_point(Vec2::new(44.0, 9.5))),
+        "and is drawn as her bench"
+    );
+    assert!(benches.count() >= 12, "as the others of her promenades are");
 }
 
 /// The stairs from her boat deck land by an alcove in her A deck's house: it showed black by day.

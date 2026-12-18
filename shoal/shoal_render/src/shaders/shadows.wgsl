@@ -34,8 +34,8 @@ fn cascade_depth(c: i32) -> f32 {
     return 1.0 / max(length(row2), 1e-9);
 }
 
-// `geo` on the lit side, `turn` in radians; 1 outside the cascade.
-fn sun_through(world: vec3<f32>, geo: vec3<f32>, c: i32, turn: f32) -> f32 {
+// `geo` on the lit side, `turn` in radians, `least` metres of penumbra; 1 outside the cascade.
+fn sun_through(world: vec3<f32>, geo: vec3<f32>, c: i32, turn: f32, least: f32) -> f32 {
     let l = normalize(g.sun_dir.xyz);
     let texel = cascade_texel(c);
     let depth_m = cascade_depth(c);
@@ -67,7 +67,7 @@ fn sun_through(world: vec3<f32>, geo: vec3<f32>, c: i32, turn: f32) -> f32 {
     }
     if (found < 0.5) { return 1.0; }
     let height = max(z - blocker / found, 0.0) * depth_m;
-    let radius = clamp(height * tan_sun / texel, SUN_MIN_TEXELS, SUN_MAX_TEXELS);
+    let radius = clamp(max(height * tan_sun, least) / texel, SUN_MIN_TEXELS, SUN_MAX_TEXELS);
     // A wide filter on a slope reaches its own face: held off by the slope across the filter.
     let zf = z - SUN_FILTER_BIAS * slope * radius * texel / depth_m;
     var lit = 0.0;
@@ -78,22 +78,26 @@ fn sun_through(world: vec3<f32>, geo: vec3<f32>, c: i32, turn: f32) -> f32 {
     return lit / f32(SUN_FILTER_TAPS);
 }
 
-// `frag`: the pixel the noise is taken at.
 fn sun_shadow_at(world: vec3<f32>, geo: vec3<f32>, view_z: f32, frag: vec2<f32>) -> f32 {
+    return sun_shadow_soft(world, geo, view_z, frag, 0.0);
+}
+
+// `frag`: the pixel the noise is taken at.
+fn sun_shadow_soft(world: vec3<f32>, geo: vec3<f32>, view_z: f32, frag: vec2<f32>, least: f32) -> f32 {
     var c = 3;
     for (var k = 0; k < 4; k = k + 1) {
         if (view_z < g.cascade_splits[k]) { c = k; break; }
     }
     if (view_z > g.cascade_splits[3]) { return 1.0; }
     let turn = shadow_turn(frag);
-    var lit = sun_through(world, geo, c, turn);
+    var lit = sun_through(world, geo, c, turn, least);
     // The last cascade fades into no shadow.
     let near = select(0.0, g.cascade_splits[max(c - 1, 0)], c > 0);
     let far = g.cascade_splits[c];
     let band = (far - near) * CASCADE_BLEND;
     let into = clamp((view_z - (far - band)) / max(band, 1e-4), 0.0, 1.0);
     if (into > 0.0) {
-        let next = select(sun_through(world, geo, min(c + 1, 3), turn), 1.0, c == 3);
+        let next = select(sun_through(world, geo, min(c + 1, 3), turn, least), 1.0, c == 3);
         lit = mix(lit, next, into);
     }
     return lit;

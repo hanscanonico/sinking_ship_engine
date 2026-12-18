@@ -13,7 +13,7 @@ furniture Apparatus 2 Armchair 245 BakeOven 4 Bathtub 66 Bench 26 Berth 1182 Car
 fittings BoatFittings placements 48 quads 0 signs 0 panes 0 1e61eb6b6c0ddbbf
 fittings CabinFittings placements 4637 quads 0 signs 0 panes 0 fa7e877ef6237397
 fittings CorridorFittings placements 6231 quads 0 signs 0 panes 0 83b8e55872e7e240
-fittings DeckFittings placements 202 quads 0 signs 0 panes 0 3b6f27b6e53a8341
+fittings DeckFittings placements 216 quads 0 signs 0 panes 0 599c2654a3020827
 fittings DeckLife placements 219 quads 0 signs 0 panes 0 8512ef9fcc2d78b4
 fittings DoorFittings placements 33415 quads 0 signs 0 panes 0 9d5b85e5b9b8d963
 fittings FurnitureFittings placements 2617 quads 0 signs 0 panes 0 d19d7ad57649f5fb

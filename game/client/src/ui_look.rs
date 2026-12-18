@@ -21,6 +21,10 @@ pub const ROOM: [f32; 2] = [1280.0, 720.0];
 /// [`ui_scale`] made `percent` larger (ADR 0193), never so large the screen is under [`ROOM`].
 pub fn sized(size: [u32; 2], percent: i32) -> f32 {
     let plain = ui_scale(size);
+    // Times 100 over 100 is not the same number: a hairline's pixel went with the last bit.
+    if percent <= 100 {
+        return plain;
+    }
     let room = (size[0] as f32 / ROOM[0]).min(size[1] as f32 / ROOM[1]);
     (plain * percent.max(100) as f32 / 100.0).min(room.max(plain))
 }
@@ -274,6 +278,7 @@ mod tests {
     fn the_layout_is_a_reference_height_high_down_to_a_least_scale() {
         assert_eq!(ui_scale([1920, 1080]), 1.0);
         assert_eq!(sized([1920, 1080], 100), 1.0);
+        assert_eq!(sized([1600, 900], 100), ui_scale([1600, 900]));
         assert_eq!(sized([1920, 1080], 150), 1.5);
         assert_eq!(sized([3840, 2160], 130), 2.6);
         // A small window keeps room for the menus: 900 lines give 125 %, 720 none.
