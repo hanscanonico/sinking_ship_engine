@@ -23,6 +23,15 @@ msgstr "Una pelea a bordo de un vapor que se hunde, hecha con Shoal, un motor es
 msgid "Vibration"
 msgstr "Vibración"
 
+msgid "Night mode"
+msgstr "Modo nocturno"
+
+msgid "Mono sound"
+msgstr "Sonido mono"
+
+msgid "Mute in background"
+msgstr "Silenciar en segundo plano"
+
 msgid "Stick sensitivity"
 msgstr "Sensibilidad del stick"
 

@@ -688,6 +688,9 @@ impl Game for Play {
 
     fn focus(&mut self, ctx: &mut Ctx, focused: bool) {
         self.focus_changed(ctx, focused);
+        if let (Some(audio), Some(flow)) = (&mut self.audio, &self.flow) {
+            audio.window_in_front(focused, flow.settings());
+        }
     }
 
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {

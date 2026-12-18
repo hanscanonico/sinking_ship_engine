@@ -17,6 +17,7 @@ mod clip;
 mod engine;
 mod limiter;
 mod mixer;
+mod range;
 mod reverb;
 mod spatial;
 
@@ -27,6 +28,7 @@ pub use mixer::{
     mixer, Bus, Controller, Mixer, MixerConfig, MixerStats, OutputSample, StatsSnapshot, VoiceId,
     VoiceParams, BLOCK_FRAMES, DUCKED, MIN_STOP_FADE,
 };
+pub use range::Squeeze;
 pub use reverb::{Space, REACH_MOST};
 pub use spatial::{
     air_hz, distance_gain, one_pole_coefficient, pan_gains, Listener, Placed, Spatial, EAR_GAP,
