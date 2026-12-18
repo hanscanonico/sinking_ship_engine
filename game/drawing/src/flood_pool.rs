@@ -19,11 +19,12 @@ const STIR_LASTS: f32 = 6.0;
 /// m/s over which running water breaks white, where it runs faster than its waves.
 const WHITENS: f32 = 1.1;
 /// How steep a face stands before it breaks, metres a metre.
-const BREAKS_AT: f32 = 0.45;
+const BREAKS_AT: f32 = 0.18;
 /// Per second, towards how white it is to be.
 const WHITENS_AT: f32 = 4.0;
 const WHITE_MOST: f32 = 0.85;
 const SPILLS_UNDER: f32 = 0.4;
+const SPILLS_DEEP: f32 = 0.6;
 /// m/s the mark water leaves on a wall sinks at; seconds a floor takes to dry.
 const MARK_SINKS: f32 = 0.006;
 pub const DRIES: f32 = 150.0;
@@ -342,47 +343,46 @@ impl Pool {
                     / DX;
                 let breaks =
                     (fast / WHITENS - 1.0).clamp(0.0, 1.5) * (fast / waves - 0.55).clamp(0.0, 1.0);
-                let piles = (squeezed - 1.2).clamp(0.0, 4.0) * (fast / WHITENS).min(1.0);
-                // What stands beyond a wall leans on nothing here.
+                let piles = (squeezed - 0.6).clamp(0.0, 4.0) * (fast / WHITENS).min(1.0);
+                // What stands beyond a wall leans on nothing here; a dry floor below is leant over.
+                let own = self.face(c);
                 let wet = |at: usize, sill: f32| {
-                    if self.h[at] >= FILM && self.face(at).max(self.face(c)) > sill {
-                        self.face(at)
+                    if !self.bed[at].is_finite() || self.face(at).max(own) <= sill {
+                        (own, h)
+                    } else if self.h[at] >= FILM {
+                        (self.face(at), self.h[at])
                     } else {
-                        self.face(c)
+                        (self.face(at).min(own), 0.0)
                     }
                 };
-                let east = if i + 1 < to {
-                    wet(c + 1, self.east[c])
-                } else {
-                    self.face(c)
+                let beside = [
+                    (i + 1 < to).then(|| wet(c + 1, self.east[c])),
+                    (i > from).then(|| wet(c - 1, self.east[c - 1])),
+                    (j + 1 < nz).then(|| wet(c + nx, self.south[c])),
+                    (j > 0).then(|| wet(c - nx, self.south[c - nx])),
+                ]
+                .map(|side| side.unwrap_or((own, h)));
+                // By its steeper side: a front has water behind it and none before.
+                let steeper = |of: &dyn Fn((f32, f32)) -> f32| {
+                    let [east, west, south, north] = beside.map(of);
+                    east.max(west).hypot(south.max(north)) / DX
                 };
-                let west = if i > from {
-                    wet(c - 1, self.east[c - 1])
-                } else {
-                    self.face(c)
-                };
-                let south = if j + 1 < nz {
-                    wet(c + nx, self.south[c])
-                } else {
-                    self.face(c)
-                };
-                let north = if j > 0 {
-                    wet(c - nx, self.south[c - nx])
-                } else {
-                    self.face(c)
-                };
-                let lean = (east - west).hypot(south - north) / (2.0 * DX);
-                let steep = ((lean - BREAKS_AT) * 2.0).clamp(0.0, 1.0);
+                // Its face and its depth both: a film down a sloping floor and a pool do not break.
+                let lean =
+                    steeper(&|side| (side.0 - own).abs()).min(steeper(&|side| (side.1 - h).abs()));
+                let steep = ((lean - BREAKS_AT) * 2.5).clamp(0.0, 1.0);
                 // A film is too thin to hold froth.
                 let body = (h / 0.03).min(1.0);
                 // White as it breaks hard, not long; heaped up deep it rolls on and does not spill.
-                let spills = (SPILLS_UNDER / h).min(1.0);
+                let spills = (SPILLS_UNDER / h).clamp(SPILLS_DEEP, 1.0);
                 let white =
                     (breaks * 0.55 + (piles * 0.45 + steep * 0.8) * spills).min(WHITE_MOST) * body;
                 let left = foam * foam_left;
                 self.next_u[c] = left + (white - left).max(0.0) * (dt * WHITENS_AT).min(1.0);
-                let chop = (fast - 0.25).clamp(0.0, 2.0) * 0.5 + piles * 0.4;
-                self.next_v[c] = (stir * stir_left + chop * dt).min(1.0);
+                let chop = (fast - 0.25).clamp(0.0, 2.0) * 0.5 + piles * 0.4 + steep * 0.8;
+                // Fast water is choppy at once, not after it has run a while.
+                let runs = ((fast - 0.4) * 0.5).clamp(0.0, 0.8);
+                self.next_v[c] = (stir * stir_left + chop * dt).max(runs).min(1.0);
             }
         }
         for j in 0..nz {

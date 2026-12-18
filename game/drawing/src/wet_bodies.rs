@@ -28,6 +28,9 @@ const STREAK: f32 = 0.009;
 /// As `STREAK`, a sheet's: it is drawn out further than a drop.
 const CLOT_STREAK: f32 = 0.07;
 const PRINTS_MOST: usize = 260;
+/// A splash's white body: its puffs at most, and their colour (linear, strength as alpha).
+const SPRAY_MOST: usize = 480;
+const SPRAY: Vec4 = Vec4::new(0.9, 0.94, 0.96, 0.22);
 
 /// Metres walked between two steps, and a foot's place either side of the way.
 const STRIDE: f32 = 0.72;
@@ -149,6 +152,8 @@ pub struct WetBodies {
     kept: Vec<Kept>,
     /// As `HELD`.
     drops: [ParticleSystem; 4],
+    /// White water thrown up fine, outside and in: a splash's body.
+    spray: [ParticleSystem; 2],
     prints: VecDeque<Print>,
     crowns: Vec<Crown>,
     rings: VecDeque<Ring>,
@@ -204,6 +209,13 @@ impl WetBodies {
         WetBodies {
             kept: Vec::new(),
             drops: HELD.map(|system| ParticleSystem::new(settings(seed ^ 0xD209, system))),
+            spray: [System::Mist, System::MistInside].map(|system| {
+                let mut made = system.settings(seed ^ 0x5B4A);
+                made.max_particles = SPRAY_MOST;
+                // It hangs where it was thrown: wind would carry a splash off down a corridor.
+                made.force_over_lifetime = None;
+                ParticleSystem::new(made)
+            }),
             prints: VecDeque::new(),
             crowns: Vec::new(),
             rings: VecDeque::new(),
@@ -221,7 +233,7 @@ impl WetBodies {
         self.prints.clear();
         self.crowns.clear();
         self.rings.clear();
-        for drops in &mut self.drops {
+        for drops in self.drops.iter_mut().chain(&mut self.spray) {
             drops.clear();
         }
     }
@@ -256,7 +268,7 @@ impl WetBodies {
 
     pub fn step(&mut self, walkers: &[Walker], seconds: f32) {
         self.splashed = 0.0;
-        for drops in &mut self.drops {
+        for drops in self.drops.iter_mut().chain(&mut self.spray) {
             drops.advance(seconds);
         }
         for print in &mut self.prints {
@@ -472,8 +484,25 @@ impl WetBodies {
                 lerp(1.0, 4.2, self.next()) * hard.sqrt()
             };
             let velocity = (out * lerp(0.6, 2.0, self.next()) * (0.5 + hard)) + (walker.up * rise);
-            let size = lerp(0.003, 0.028, self.next().powi(4));
+            let size = lerp(0.003, 0.011, self.next().powi(3));
             self.throw(walker.inside, face + (out * 0.3), velocity, size);
+        }
+        // Its white body: water beaten so fine it hangs a moment over where it was struck.
+        for _ in 0..lerp(40.0, 110.0, hard) as usize {
+            let round = self.next() * std::f32::consts::TAU;
+            let out = Vec3::new(round.cos(), 0.0, round.sin());
+            let far = lerp(0.18, 0.42, self.next());
+            let velocity = (out * lerp(0.2, 1.1, self.next()) * (0.5 + hard))
+                + (walker.up * lerp(0.6, 3.0, self.next()) * hard.sqrt());
+            let grain = Grain {
+                position: face + (out * far) + (walker.up * lerp(0.0, 0.25, self.next())),
+                velocity,
+                size: lerp(0.07, 0.2, self.next()) * lerp(0.7, 1.2, hard),
+                life: lerp(0.25, 0.6, self.next()),
+                rotation: Some(self.next() * 360.0),
+                seed: None,
+            };
+            self.spray[usize::from(walker.inside)].emit_one(grain);
         }
         // Rags torn off the crown's wall (`Crown`).
         let wall = lerp(5.0, 12.0, hard) as usize;
@@ -596,6 +625,12 @@ impl WetBodies {
                     system.inside(),
                 ));
             }
+        }
+        for (spray, inside) in self.spray.iter().zip([false, true]) {
+            let settings = spray.settings();
+            out.extend(spray.particles().iter().map(|grain| {
+                Sprite::of(grain, settings, None, None, SPRAY, SpriteLook::Mist, inside)
+            }));
         }
         let up = ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
         for print in &self.prints {
