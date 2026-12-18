@@ -81,7 +81,7 @@ impl Words<'_> {
             .standings()
             .iter()
             .map(|line| Row {
-                cells: self.row(line, watched).to_vec(),
+                cells: self.row(stats, line, watched).to_vec(),
                 local: line.seat == local,
             })
             .collect();

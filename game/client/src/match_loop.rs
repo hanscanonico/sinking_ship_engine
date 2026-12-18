@@ -761,6 +761,27 @@ impl MatchLoop {
     pub fn speak(&mut self, lang: Language, keys: KeyWords) {
         let seats = self.stepper.shows().sim.config.seats;
         self.shell.speak(lang, keys, seats);
+        // Its HUD in the new words now: a paused match makes none at its next tick.
+        let free = {
+            let wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
+            Detached {
+                free: wish.free,
+                ghost: wish.ghost,
+            }
+        };
+        self.see_again(0, free);
+    }
+
+    /// The tick shown seen again, its eyes `cycle` seats on.
+    fn see_again(&mut self, cycle: i32, free: Detached) {
+        let shows = self.stepper.shows();
+        let (hud, eyes) = self.shell.view(shows, cycle, free);
+        let feed = Arc::clone(&self.now.feed);
+        let ending = self.now.ending.clone();
+        // Where its feet were stays the tick's, so the next tick's going is still measured.
+        let was = self.eye.was;
+        self.now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
+        self.eye.was = was;
     }
 
     fn spoken(&self) -> (String, KeyWords) {
@@ -932,6 +953,24 @@ impl MatchLoop {
         });
         self.recorded = Some(kept.clone());
         kept
+    }
+
+    /// The match so far as a replay at `path`, for a bug report (ADR 0205); its end still recorded.
+    fn snapshot(&self, path: &std::path::Path) {
+        let Some(recording) = self.recording.as_ref().filter(|_| self.kind.records()) else {
+            log::info!("bug report: this match is not recorded, so no replay goes with it");
+            return;
+        };
+        let Some(runner) = self.stepper.here() else {
+            return;
+        };
+        let choices = MatchSetup::chosen(&recording.choices);
+        let at = shell::replays::unix_now();
+        let file = ReplayStore::record(&choices, runner, &recording.rules, at, &build_id());
+        match shell::files::write_whole(path, &file.to_bytes()) {
+            Ok(()) => log::info!("bug report: the match so far in {}", path.display()),
+            Err(why) => log::warn!("bug report: {}: {why}", path.display()),
+        }
     }
 
     /// None in a replay; a match given one goes unrecorded, its log not holding the gift.
@@ -1147,11 +1186,7 @@ impl MatchLoop {
         if cycle == 0 {
             return false;
         }
-        let shows = self.stepper.shows();
-        let (hud, eyes) = self.shell.view(shows, cycle, free);
-        let feed = Arc::clone(&self.now.feed);
-        let ending = self.now.ending.clone();
-        self.now = seen(shows, hud, feed, ending, eyes, &mut self.eye);
+        self.see_again(cycle, free);
         true
     }
 }
@@ -1328,6 +1363,8 @@ pub enum Control {
     Hold(bool),
     /// The settings' language and keys, from its next step.
     Speak(Box<(Language, KeyWords)>),
+    /// The match so far written there as a replay (ADR 0205).
+    Snapshot(std::path::PathBuf),
 }
 
 /// The one pipe between the window and its match thread: what is asked, what is told back.
@@ -1337,6 +1374,7 @@ struct Controls {
     skip: bool,
     finish: bool,
     words: Option<(Language, KeyWords)>,
+    snapshot: Option<std::path::PathBuf>,
     stop: bool,
     /// Raised once it stands still paused, its last tick published.
     still: bool,
@@ -1406,6 +1444,7 @@ impl Ticking {
             skip: false,
             finish: false,
             words: None,
+            snapshot: None,
             stop: false,
             still: false,
             due: 0,
@@ -1477,6 +1516,7 @@ impl Ticking {
             Control::Skip(skip) => asked.skip = skip,
             Control::Finish => asked.finish = true,
             Control::Speak(words) => asked.words = Some(*words),
+            Control::Snapshot(path) => asked.snapshot = Some(path),
             // Read by the seat's source as the runner asks, not by the loop.
             Control::Hold(held) => {
                 lock(&self.wish).held = held;
@@ -1569,7 +1609,7 @@ fn run(
     loop {
         // The clock before the asks: a tick it finds due was due before any ask it misses.
         let at = clock.now();
-        let (stop, paused, skip, finish, words) = {
+        let (stop, paused, skip, finish, words, snapshot) = {
             let mut asked = lock(controls);
             asked.due = nanos(due.saturating_duration_since(from));
             (asked.taken, taken) = (taken, asked.sent);
@@ -1580,6 +1620,7 @@ fn run(
                 asked.skip,
                 finish,
                 asked.words.take(),
+                asked.snapshot.take(),
             )
         };
         if stop {
@@ -1587,6 +1628,10 @@ fn run(
         }
         if let Some((lang, keys)) = words {
             game.speak(lang, keys);
+            lock(published).now = game.now.clone();
+        }
+        if let Some(path) = snapshot {
+            game.snapshot(&path);
         }
         if finish {
             game.finish();
@@ -1797,6 +1842,17 @@ mod tests {
         run.ticking.speak(&french, &KeyWords::keyboard(&french));
         let spoken = seats_left(run.at(2.5)).expect("a HUD");
         assert!(spoken.starts_with("Encore en lice"), "{spoken}");
+        run.control(Control::Pause(true));
+        let paused_at = run.ticking.shown().now.tick;
+        let english = Language::english();
+        run.ticking.speak(&english, &KeyWords::keyboard(&english));
+        let shown = run.at(10.5);
+        assert_eq!(shown.now.tick, paused_at, "paused, it stands");
+        let again = seats_left(shown).expect("a HUD");
+        assert!(
+            again.starts_with("Seats left"),
+            "paused, its HUD speaks at once: {again}"
+        );
         drop(run);
         finish_leaving();
         let _ = std::fs::remove_dir_all(&store);
@@ -1835,6 +1891,27 @@ mod tests {
         finish_leaving();
         let kept = ReplayStore::new(store.clone()).list();
         assert_eq!(kept.len(), 1, "the match left is kept: {kept:?}");
+        let _ = std::fs::remove_dir_all(&store);
+    }
+
+    #[test]
+    fn a_snapshot_writes_the_match_so_far_and_it_is_still_recorded_at_its_end() {
+        let store = folder("snapshot");
+        let path = store.join("report").join("match.replay");
+        let run = OnFrames::start(tug(Vec::new(), &store));
+        assert_eq!(run.tick_at(10.5), 10);
+        run.control(Control::Snapshot(path.clone()));
+        assert_eq!(run.tick_at(11.5), 11, "its thread has been round since");
+        let bytes = std::fs::read(&path).expect("the snapshot");
+        let file = ReplayFile::from_bytes(&bytes, "").expect("a replay");
+        assert!(file.ticks >= 9, "up to tick {}", file.ticks);
+        assert!(
+            ReplayStore::new(store.clone()).list().is_empty(),
+            "not kept yet"
+        );
+        drop(run);
+        finish_leaving();
+        assert_eq!(ReplayStore::new(store.clone()).list().len(), 1);
         let _ = std::fs::remove_dir_all(&store);
     }
 

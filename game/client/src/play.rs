@@ -79,6 +79,7 @@ pub struct Play {
     /// Taken again as the focus comes back.
     pub grab_asked: bool,
     pub photo: crate::photo::Photo,
+    pub report: crate::bug_report::BugReport,
     /// Polled each frame whatever screen is up (ADR 0120).
     pub session: Option<crate::online::OnlineSession>,
     /// The online match's room's, over the settings' and `--time` until it ends.
@@ -779,6 +780,13 @@ impl Game for Play {
             placed,
         } = self.drive(ctx, dt);
         let input = injected.as_ref().unwrap_or(ctx.input);
+        // While the report takes the keys, the match and the screens hear none of them.
+        let unheard = Input::default();
+        let input = if self.report_keys(ctx, input) {
+            &unheard
+        } else {
+            input
+        };
         if let Some(flow) = &mut self.flow {
             flow.in_hand(input.on_pad.then_some(input.pad.family));
         }
@@ -889,6 +897,7 @@ impl Game for Play {
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
         let heard = overlay::Heard::of(input);
         let captions = self.audio.as_ref().map_or(Vec::new(), |a| a.captions());
+        let report = self.report.panel(ctx.time);
         let view = overlay::View {
             flow: self.flow.as_ref(),
             shown: self.view.game.as_ref(),
@@ -898,12 +907,14 @@ impl Game for Play {
             finder: finder.as_ref(),
             debug_view: r.debug_view,
             captions: &captions,
+            report: report.as_ref(),
         };
         let mut presses = Vec::new();
         self.counted.shown += 1;
         self.dev.grabs(self.counted.shown, &mut shots);
         let picture = self.photo.asked.take();
-        let hud = !self.dev.hud_off && picture.is_none();
+        let hud = (!self.dev.hud_off || report.is_some()) && picture.is_none();
+        let report_shot = self.report.shot_due();
         let recording = self.dev.recording();
         let stats = match shots.split_first() {
             _ if recording => {
@@ -922,6 +933,9 @@ impl Game for Play {
                 }
                 if let Some(path) = picture {
                     self.photo.write(path, px.clone(), w, h);
+                }
+                if report_shot {
+                    self.report.took(px.clone(), w, h);
                 }
                 self.dev.record(px, w, h);
                 Some(stats)
@@ -942,14 +956,24 @@ impl Game for Play {
                         Err(e) => log::error!("{path}: {e}"),
                     }
                 }
+                if report_shot {
+                    self.report.took(px.clone(), w, h);
+                }
                 if let Some(path) = picture {
                     self.photo.write(path, px, w, h);
                 }
                 Some(stats)
             }
-            None if picture.is_some() => {
+            None if picture.is_some() || report_shot => {
                 let (w, h, px, stats) =
-                    r.capture_with(&frame.items, &self.camera, &self.light, |_| {});
+                    r.capture_with(&frame.items, &self.camera, &self.light, |target| {
+                        if hud {
+                            presses = overlay.screens(target, &view);
+                        }
+                    });
+                if report_shot {
+                    self.report.took(px.clone(), w, h);
+                }
                 if let Some(path) = picture {
                     self.photo.write(path, px, w, h);
                 }

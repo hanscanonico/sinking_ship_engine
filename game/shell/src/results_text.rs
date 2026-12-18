@@ -73,7 +73,7 @@ impl Words<'_> {
             return self.watched(stats);
         }
         let mine = &stats.seats[local_seat as usize];
-        self.survived(mine.dry_ticks, mine.place, mine.out_cause)
+        self.survived(stats.on_clock(mine.dry_ticks), mine.place, mine.out_cause)
     }
 
     pub fn watched(&self, stats: &MatchStats) -> String {
@@ -82,7 +82,7 @@ impl Words<'_> {
         for line in stats.standings() {
             if line.place == 1 {
                 first.push(self.results_name(line.seat, true));
-                lasted = line.dry_ticks;
+                lasted = stats.on_clock(line.dry_ticks);
             }
         }
         f!(
@@ -107,11 +107,11 @@ impl Words<'_> {
         }
     }
 
-    pub fn row(&self, line: &SeatStats, watched: bool) -> [String; 5] {
+    pub fn row(&self, stats: &MatchStats, line: &SeatStats, watched: bool) -> [String; 5] {
         [
             self.ordinal(line.place),
             self.results_name(line.seat, watched),
-            MatchTranscript::clock(line.dry_ticks),
+            MatchTranscript::clock(stats.on_clock(line.dry_ticks)),
             line.shoves_landed.to_string(),
             line.knockouts.to_string(),
         ]

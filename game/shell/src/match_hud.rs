@@ -24,6 +24,9 @@ use crate::language::Language;
 /// Seconds the sinking's banner stands once its phase begins.
 pub const BANNER_SECONDS: f64 = 4.0;
 
+/// The lurch's chip stands this long before it at most: her warning can run minutes (ADR 0206).
+pub const LURCH_CHIP_SECONDS: f64 = 5.0;
+
 /// Ticks a chip is lit, then dark, blinking.
 pub const BLINK_TICKS: i32 = 6;
 
@@ -332,7 +335,10 @@ impl MatchHud {
             && (eyes as usize) < seats.len()
             && !field(&seats[eyes as usize], "out").as_bool();
         let mut chips = Vec::new();
-        if pose.lurch_warning != 0.0 {
+        let lurch_near = schedule
+            .lurch_in(tick)
+            .is_none_or(|ticks| ticks <= Ticks::from_seconds(LURCH_CHIP_SECONDS));
+        if pose.lurch_warning != 0.0 && lurch_near {
             let brace = if seeing && eyes == local {
                 words.keys.word("brace")
             } else {

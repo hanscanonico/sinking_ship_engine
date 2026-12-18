@@ -437,6 +437,12 @@ fn a_physics_lurch_is_warned_before_it_swings() {
         heel,
         "and names it as it swings"
     );
+    assert_eq!(
+        schedule.lurch_in(warned),
+        Some(lurched - warned),
+        "the HUD can tell how near it is"
+    );
+    assert_eq!(schedule.lurch_in(lurched), None, "and none once it swings");
 }
 
 fn event_ticks(schedule: &SinkSchedule) -> Vec<i32> {
@@ -722,6 +728,11 @@ fn telegraph_comes_first_then_the_event() {
     );
     assert_eq!(warned.heel_deg, 0.0, "and moves nothing yet");
     assert_eq!(warned.collapsing, vec!["bridge"]);
+    assert_eq!(
+        schedule.lurch_in(Ticks::from_seconds(1.5)),
+        Some(Ticks::from_seconds(0.5))
+    );
+    assert_eq!(schedule.lurch_in(Ticks::from_seconds(0.5)), None);
     let swinging = schedule.pose_at(Ticks::from_seconds(3.5));
     assert!(
         (swinging.heel_deg - 18.0).abs() <= 0.01,
