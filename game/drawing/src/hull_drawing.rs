@@ -60,22 +60,11 @@ pub fn into(
     let stations = &shape.stations;
     let lines = &shape.lines;
     let boot = structure.waterline_y + BOOT_ABOVE;
-    let white = layout.white_above;
-    // Over her white where her side stands a deck higher still: her superstructure's.
-    let cuts_under = |top: f64| -> Vec<f64> {
-        if white.is_finite() && white > boot && top >= white + SUPERSTRUCTURE {
-            vec![boot, white]
-        } else {
-            vec![boot]
-        }
+    let cuts = Cuts {
+        boot,
+        white: layout.white_above,
     };
-    let over_cuts = |top: f64| -> Vec<f64> {
-        if white.is_finite() && white > boot && top >= white + SUPERSTRUCTURE {
-            vec![white]
-        } else {
-            Vec::new()
-        }
-    };
+    let seams = Seams::of(shape, cuts);
     let lofts = stations.len().saturating_sub(1);
     let first = lofts * from_share / shares;
     let last = lofts * to_share / shares;
@@ -87,46 +76,57 @@ pub fn into(
         for side in 0..2 {
             let aft_line = &lines[side][station];
             let fore_line = &lines[side][station + 1];
-            let aft_top = aft_line[aft_line.len() - 1].y;
-            let fore_top = fore_line[fore_line.len() - 1].y;
-            let shared = aft_top.min(fore_top);
-            let (aft_below, fore_below) = (below(aft_line, shared), below(fore_line, shared));
-            let cuts = cuts_under(shared);
-            let (rows, aft_ring, fore_ring) = rings(&aft_below, &fore_below, &cuts);
+            let strip = Strip::new(aft_line, fore_line, cuts);
+            let (aft_below, fore_below) = (&strip.aft_below, &strip.fore_below);
+            let aft_ring = seams.held(station, side, &strip.aft);
+            let fore_ring = seams.held(station + 1, side, &strip.fore);
             // Her counter, between two stations both wholly over her boot line, by its height.
             let counter = aft_below[0].y > boot && fore_below[0].y > boot;
-            let aft_from = foot_v(&aft_below, boot, counter);
-            let fore_from = foot_v(&fore_below, boot, counter);
-            let aft_skin = Skin::new(shape, side, station, aft, &aft_ring, aft_from);
-            let fore_skin = Skin::new(shape, side, station + 1, fore, &fore_ring, fore_from);
-            loft(mesh, &aft_skin, &fore_skin, &painted(&rows, true), boot);
+            let aft_from = foot_v(aft_below, boot, counter);
+            let fore_from = foot_v(fore_below, boot, counter);
+            let aft_skin = Skin::new(shape, side, station, aft, &aft_ring, aft_from)
+                .seamed(&seams, side, station, aft, &aft_ring);
+            let fore_skin = Skin::new(shape, side, station + 1, fore, &fore_ring, fore_from)
+                .seamed(&seams, side, station + 1, fore, &fore_ring);
+            loft(
+                mesh,
+                &aft_skin,
+                &fore_skin,
+                &painted(&strip.rows, true),
+                boot,
+            );
             tops[side] = [
                 aft_skin.points[aft_ring.len() - 1],
                 fore_skin.points[fore_ring.len() - 1],
             ];
             let halfway = (aft + fore) * 0.5;
-            if aft_top > shared + STEP {
-                let over = above(aft_line, shared);
-                let (rows, ring, _) = rings(&over, &over, &over_cuts(aft_top));
-                let girth = over_v(aft_line, &aft_below, aft_from, boot, counter);
+            if let Some((rows, ring)) = &strip.over[0] {
+                let ring = seams.held(station, side, ring);
+                let girth = over_v(aft_line, aft_below, aft_from, boot, counter);
                 loft(
                     mesh,
-                    &Skin::new(shape, side, station, aft, &ring, girth),
+                    &Skin::new(shape, side, station, aft, &ring, girth)
+                        .seamed(&seams, side, station, aft, &ring),
                     &Skin::new(shape, side, station, halfway, &ring, girth),
-                    &painted(&rows, false),
+                    &painted(rows, false),
                     boot,
                 );
             }
 
-            if fore_top > shared + STEP {
-                let over = above(fore_line, shared);
-                let (rows, ring, _) = rings(&over, &over, &over_cuts(fore_top));
-                let girth = over_v(fore_line, &fore_below, fore_from, boot, counter);
+            if let Some((rows, ring)) = &strip.over[1] {
+                let ring = seams.held(station + 1, side, ring);
+                let girth = over_v(fore_line, fore_below, fore_from, boot, counter);
                 loft(
                     mesh,
                     &Skin::new(shape, side, station + 1, halfway, &ring, girth),
-                    &Skin::new(shape, side, station + 1, fore, &ring, girth),
-                    &painted(&rows, false),
+                    &Skin::new(shape, side, station + 1, fore, &ring, girth).seamed(
+                        &seams,
+                        side,
+                        station + 1,
+                        fore,
+                        &ring,
+                    ),
+                    &painted(rows, false),
                     boot,
                 );
             }
@@ -181,11 +181,153 @@ pub fn into(
     plating(mesh, layout, shape);
 }
 
+/// Where a strip's rings are cut into rows: her boot line, and her white under her houses.
+#[derive(Clone, Copy)]
+struct Cuts {
+    boot: f64,
+    white: f64,
+}
+
+impl Cuts {
+    /// Over her white where her side stands a deck higher still: her superstructure's.
+    fn houses(self, top: f64) -> bool {
+        self.white.is_finite() && self.white > self.boot && top >= self.white + SUPERSTRUCTURE
+    }
+
+    fn under(self, top: f64) -> Vec<f64> {
+        if self.houses(top) {
+            vec![self.boot, self.white]
+        } else {
+            vec![self.boot]
+        }
+    }
+
+    fn over(self, top: f64) -> Vec<f64> {
+        if self.houses(top) {
+            vec![self.white]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+/// One side between two stations: its rings up to the lower sheer, and a higher sheer's own.
+struct Strip {
+    rows: Vec<usize>,
+    aft: Vec<Vec2>,
+    fore: Vec<Vec2>,
+    aft_below: Vec<Vec2>,
+    fore_below: Vec<Vec2>,
+    /// Aft, fore: the rows and ring of a line standing over the other's sheer by a step.
+    over: [Option<(Vec<usize>, Vec<Vec2>)>; 2],
+}
+
+impl Strip {
+    fn new(aft_line: &[Vec2], fore_line: &[Vec2], cuts: Cuts) -> Strip {
+        let aft_top = aft_line[aft_line.len() - 1].y;
+        let fore_top = fore_line[fore_line.len() - 1].y;
+        let shared = aft_top.min(fore_top);
+        let (aft_below, fore_below) = (below(aft_line, shared), below(fore_line, shared));
+        let (rows, aft, fore) = rings(&aft_below, &fore_below, &cuts.under(shared));
+        let over = [(aft_line, aft_top), (fore_line, fore_top)].map(|(line, top)| {
+            (top > shared + STEP).then(|| {
+                let over = above(line, shared);
+                let (rows, ring, _) = rings(&over, &over, &cuts.over(top));
+                (rows, ring)
+            })
+        });
+        Strip {
+            rows,
+            aft,
+            fore,
+            aft_below,
+            fore_below,
+            over,
+        }
+    }
+}
+
+/// Points nearer than this on a station's line are one.
+const SAME_POINT: f64 = 1e-6;
+
+/// A point this near an edge's line is on it: a ring may round a corner by a hair's breadth.
+const ON_EDGE: f64 = 5e-4;
+
+/// Every point a strip stands on each station's line, per side (ADR 0200).
+struct Seams(Vec<[Vec<Vec2>; 2]>);
+
+impl Seams {
+    fn of(shape: &HullShape, cuts: Cuts) -> Seams {
+        let mut seams = Seams(vec![Default::default(); shape.stations.len()]);
+        for station in 0..shape.stations.len().saturating_sub(1) {
+            for side in 0..2 {
+                let lines = &shape.lines[side];
+                let strip = Strip::new(&lines[station], &lines[station + 1], cuts);
+                let ends = [
+                    (station, &strip.aft, &strip.over[0]),
+                    (station + 1, &strip.fore, &strip.over[1]),
+                ];
+                for (at, ring, over) in ends {
+                    let over = over.iter().flat_map(|(_, ring)| ring);
+                    for &point in ring.iter().chain(over) {
+                        let known = &mut seams.0[at][side];
+                        if !known
+                            .iter()
+                            .any(|held| held.distance_to(point) < SAME_POINT)
+                        {
+                            known.push(point);
+                        }
+                    }
+                }
+            }
+        }
+        seams
+    }
+
+    /// A ring's points as the seam holds them: the same numbers in every strip.
+    fn held(&self, station: usize, side: usize, ring: &[Vec2]) -> Vec<Vec2> {
+        let known = &self.0[station][side];
+        let held = |point: Vec2| {
+            let same = |held: &&Vec2| held.distance_to(point) < SAME_POINT;
+            known.iter().find(same).copied().unwrap_or(point)
+        };
+        ring.iter().copied().map(held).collect()
+    }
+
+    /// The seam's points strictly between two of a ring's, in their order from the first.
+    fn between(&self, station: usize, side: usize, from: Vec2, to: Vec2) -> Vec<Vec2> {
+        let edge = to - from;
+        let span = edge.length();
+        let on_edge = |point: &Vec2| {
+            let off = *point - from;
+            let along = off.dot(edge) / span;
+            let aside = (off.x * edge.y - off.y * edge.x) / span;
+            along > SAME_POINT && along < span - SAME_POINT && aside.abs() < ON_EDGE
+        };
+        let mut found: Vec<Vec2> = self.0[station][side]
+            .iter()
+            .copied()
+            .filter(on_edge)
+            .collect();
+        found.sort_by(|a, b| a.distance_to(from).total_cmp(&b.distance_to(from)));
+        found
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Corner {
+    point: Vec3,
+    normal: Vec3,
+    place: GVec2,
+}
+
 /// v runs round her girth from her boot line, at v = 0 on every ship (ADR 0026, 0041).
 struct Skin {
     points: Vec<Vec3>,
     normals: Vec<Vec3>,
     places: Vec<GVec2>,
+    /// Per row, the corners other strips stand between this ring's point and its next.
+    between: Vec<Vec<Corner>>,
 }
 
 impl Skin {
@@ -206,6 +348,7 @@ impl Skin {
             points: Vec::with_capacity(ring.len()),
             normals: Vec::with_capacity(ring.len()),
             places: Vec::with_capacity(ring.len()),
+            between: Vec::new(),
         };
         for point in 0..ring.len() {
             let at = ring[point];
@@ -236,6 +379,46 @@ impl Skin {
                 .push(GVec2::new(shape.paint_u(x) as f32, girth as f32));
         }
         skin
+    }
+
+    /// Given every corner its station's seam holds along it, shaded as its own surface there.
+    fn seamed(mut self, seams: &Seams, side: usize, station: usize, x: f64, ring: &[Vec2]) -> Skin {
+        let corners = |row: usize| -> Vec<Corner> {
+            let (from, to) = (ring[row], ring[row + 1]);
+            let span = from.distance_to(to);
+            let corner = |at: Vec2| {
+                let share = (at.distance_to(from) / span) as f32;
+                Corner {
+                    point: axes::point_of(x, at.y, at.x),
+                    normal: self.normals[row]
+                        .lerp(self.normals[row + 1], share)
+                        .normalize(),
+                    place: self.places[row].lerp(self.places[row + 1], share),
+                }
+            };
+            let between = seams.between(station, side, from, to);
+            between.into_iter().map(corner).collect()
+        };
+        self.between = (0..ring.len().saturating_sub(1)).map(corners).collect();
+        self
+    }
+
+    fn corner(&self, at: usize) -> Corner {
+        Corner {
+            point: self.points[at],
+            normal: self.normals[at],
+            place: self.places[at],
+        }
+    }
+
+    /// A row's edge on this ring, end to end, through the seam's corners along it.
+    fn edge(&self, row: usize) -> Vec<Corner> {
+        let between = self.between.get(row).map_or(&[][..], Vec::as_slice);
+        let mut edge = Vec::with_capacity(between.len() + 2);
+        edge.push(self.corner(row));
+        edge.extend_from_slice(between);
+        edge.push(self.corner(row + 1));
+        edge
     }
 }
 
@@ -416,28 +599,24 @@ fn loft(mesh: &mut MeshBuilder, aft: &Skin, fore: &Skin, parts: &[(usize, ShipPa
                 return;
             }
             let paint = paint.index();
-            plate(
-                mesh,
-                paint,
-                [(aft, row), (fore, row), (fore, row + 1)],
-                lift,
-            );
-            plate(
-                mesh,
-                paint,
-                [(aft, row), (fore, row + 1), (aft, row + 1)],
-                lift,
-            );
+            let (aft_edge, fore_edge) = (aft.edge(row), fore.edge(row));
+            let (low, high) = (aft_edge[0], fore_edge[fore_edge.len() - 1]);
+            for pair in fore_edge.windows(2) {
+                plate(mesh, paint, [low, pair[0], pair[1]], lift);
+            }
+            for pair in aft_edge.windows(2) {
+                plate(mesh, paint, [pair[0], high, pair[1]], lift);
+            }
             row += 1;
         }
     }
 }
 
 /// White seen from inside her; `lift` in metres up its paint.
-fn plate(mesh: &mut MeshBuilder, paint: usize, corners: [(&Skin, usize); 3], lift: f32) {
-    let p = corners.map(|(skin, at)| skin.points[at]);
-    let n = corners.map(|(skin, at)| skin.normals[at]);
-    let u = corners.map(|(skin, at)| skin.places[at] + GVec2::new(0.0, lift));
+fn plate(mesh: &mut MeshBuilder, paint: usize, corners: [Corner; 3], lift: f32) {
+    let p = corners.map(|corner| corner.point);
+    let n = corners.map(|corner| corner.normal);
+    let u = corners.map(|corner| corner.place + GVec2::new(0.0, lift));
     mesh.with_outdoors(true, |mesh| mesh.curved(paint, p, n, u));
     mesh.curved(ShipPaint::Ceiling.index(), p, n.map(|n| -n), u);
 }

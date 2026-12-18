@@ -1,6 +1,6 @@
 # 0045 — The day in her rooms through their openings
 
-Status: accepted (2026-12-07); amended 2026-12-07; revised by 0072, 0138, 0152, 0153
+Status: accepted (2026-12-07); amended 2026-12-07; revised by 0072, 0138, 0152, 0153, 0200 (a box out to her shell)
 
 ## Context
 

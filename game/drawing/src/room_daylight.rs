@@ -3,6 +3,7 @@
 use crate::axes;
 use crate::door_fittings::{self, Kind};
 pub use crate::fittings::Pane;
+use crate::hull_shape::HullShape;
 use crate::lamp_places::Overhead;
 use crate::maths::first_of;
 use crate::paint::{Lining, ShipPaint};
@@ -45,6 +46,57 @@ fn box_of(room: &ShipRoom, cells: &CellMap) -> (Vec3, Vec3) {
         room.area.position.y + room.area.size.y,
     );
     (low.min(high), low.max(high))
+}
+
+/// A room's box ending this near her shell is taken out to it: her side is its wall (ADR 0200).
+const SHELL_NEAR: f32 = 1.5;
+
+/// Her shell's z either side of a box where the box ends just short of it, else the box's own.
+fn out_to_her_shell(
+    layout: &ShipLayout,
+    shape: &HullShape,
+    room: usize,
+    b: (Vec3, Vec3),
+) -> (f32, f32) {
+    let (min, max) = b;
+    let widest = |way: i32| -> f32 {
+        let mut widest = f32::NAN;
+        for x in [min.x, (min.x + max.x) * 0.5, max.x] {
+            for y in [min.y, max.y] {
+                widest = widest.max(shape.breadth(x as f64, y as f64, way) as f32);
+            }
+        }
+        widest
+    };
+    let floor = layout.rooms[room].floor_height;
+    let free = |from: f32, to: f32| -> bool {
+        let strip = Rect2::from_xywh(
+            min.x as f64,
+            from.min(to) as f64,
+            (max.x - min.x) as f64,
+            (to - from).abs() as f64,
+        );
+        let rooms = layout.rooms.iter().enumerate();
+        !rooms.into_iter().any(|(index, other)| {
+            index != room
+                && (other.floor_height - floor).abs() < FLOOR_OVER as f64
+                && other.area.grow(-0.05).intersects(strip, false)
+        })
+    };
+    let (port, starboard) = (-widest(-1), widest(1));
+    let near = |edge: f32, shell: f32| (shell - edge).abs() < SHELL_NEAR && free(edge, shell);
+    (
+        if port < min.z && near(min.z, port) {
+            port
+        } else {
+            min.z
+        },
+        if starboard > max.z && near(max.z, starboard) {
+            starboard
+        } else {
+            max.z
+        },
+    )
 }
 
 /// Shoal's MAX_ROOMS.
@@ -278,6 +330,7 @@ impl RoomDaylight {
         let cells = CellMap::new(Arc::clone(&structure));
         let linings = RoomLining::new(Arc::clone(layout), None);
         let overhead = Overhead::new(layout);
+        let shape = HullShape::of(layout);
         let mut boxes = Vec::new();
         for (index, room) in layout.rooms.iter().enumerate() {
             let middle = room.area.get_center();
@@ -286,8 +339,9 @@ impl RoomDaylight {
             if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
                 continue;
             }
-            let (min, mut max) = box_of(room, &cells);
+            let (mut min, mut max) = box_of(room, &cells);
             max.y = max.y.min(deck_over(layout, &overhead, room));
+            (min.z, max.z) = out_to_her_shell(layout, &shape, index, (min, max));
             boxes.push(RoomBox {
                 room: index,
                 min,

@@ -15,6 +15,9 @@ const UNDER_MOST: f32 = 0.03;
 const CLEAR: f32 = 0.01;
 /// The steepest a face is lit at.
 const SLOPE_MOST: f32 = 0.8;
+/// Times a face is evened with those beside it, and the share of its depth it may move by.
+const RAMP_PASSES: usize = 3;
+const RAMP_SHARE: f32 = 0.65;
 
 /// Vertices' tangents are the flow (way, m/s), their uv foam and choppiness, each 0 to 1.
 #[derive(Clone, Debug, Default)]
@@ -35,6 +38,9 @@ pub struct FloodMesher {
     /// Foam and stir.
     broken: Vec<[f32; 2]>,
     corners: Vec<u32>,
+    /// Faces as they stood, and as the last pass left them.
+    stood: Vec<f32>,
+    before: Vec<f32>,
 }
 
 impl FloodMesher {
@@ -142,19 +148,23 @@ impl FloodMesher {
         self.face.resize(nx * nz, f32::NAN);
         for j in 0..nz {
             for i in from..to {
-                let c = j * nx + i;
-                if pool.h[c] >= SEEN {
-                    self.face[c] = flood_calm::face(calm, deck, pool, (i, j));
-                    continue;
+                if pool.h[j * nx + i] >= SEEN {
+                    self.face[j * nx + i] = flood_calm::face(calm, deck, pool, (i, j));
                 }
-                if pool.bed[c].is_infinite() {
+            }
+        }
+        self.ramps(deck, pool);
+        for j in 0..nz {
+            for i in from..to {
+                let c = j * nx + i;
+                if pool.h[c] >= SEEN || pool.bed[c].is_infinite() {
                     continue;
                 }
                 let mut best = f32::NEG_INFINITY;
                 let mut deep = 0.0f32;
                 let mut see = |at: usize, sill: f32| {
                     if pool.h[at] >= SEEN && pool.face(at) > sill {
-                        best = best.max(pool.face(at));
+                        best = best.max(self.face[at]);
                         deep = deep.max(pool.h[at]);
                     }
                 };
@@ -173,6 +183,51 @@ impl FloodMesher {
                 if best > f32::NEG_INFINITY {
                     let under = (deep * 0.5 + UNDER_LEAST).min(UNDER_MOST);
                     self.face[c] = best.min(pool.bed[c] - under * pool.uy);
+                }
+            }
+        }
+    }
+
+    /// A step between two rooms' water is drawn as a ramp over a metre and more, not as a wall.
+    fn ramps(&mut self, deck: &Deck, pool: &Pool) {
+        let (from, to) = pool.window;
+        let (nx, nz) = (deck.along, deck.wide);
+        self.stood.clone_from(&self.face);
+        for _ in 0..RAMP_PASSES {
+            self.before.clone_from(&self.face);
+            for j in 0..nz {
+                for i in from..to {
+                    let c = j * nx + i;
+                    let own = self.before[c];
+                    if own.is_nan() {
+                        continue;
+                    }
+                    let (mut sum, mut weight) = (2.0 * own, 2.0);
+                    // A dry floor it can run onto counts as its floor: a front slopes down to it.
+                    let mut take = |at: usize, sill: f32| {
+                        let wet = self.before[at];
+                        let face = if wet.is_nan() { pool.bed[at] } else { wet };
+                        let open = sill == f32::NEG_INFINITY || own.max(face) > sill;
+                        if face.is_finite() && open && (!wet.is_nan() || face < own) {
+                            sum += face;
+                            weight += 1.0;
+                        }
+                    };
+                    if i > from {
+                        take(c - 1, east(deck, pool, c - 1));
+                    }
+                    if i + 1 < to {
+                        take(c + 1, east(deck, pool, c));
+                    }
+                    if j > 0 {
+                        take(c - nx, south(deck, pool, c - nx));
+                    }
+                    if j + 1 < nz {
+                        take(c + nx, south(deck, pool, c));
+                    }
+                    // Thin water stays thin: its front is not lifted by the deep water behind it.
+                    let half = RAMP_SHARE * pool.uy * pool.h[c];
+                    self.face[c] = (sum / weight).clamp(self.stood[c] - half, self.stood[c] + half);
                 }
             }
         }

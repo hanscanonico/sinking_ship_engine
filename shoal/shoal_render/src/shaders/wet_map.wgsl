@@ -62,7 +62,7 @@ fn water_rings(world: vec3<f32>, foot: f32) -> vec2<f32> {
 // Metres of foam a hard touch beats up round itself, how hard it must be, how soon it is gone.
 const CHURN_WIDE: f32 = 0.4;
 const CHURN_FROM: f32 = 0.28;
-const CHURN_DIES: f32 = 0.9;
+const CHURN_DIES: f32 = 0.65;
 
 // Foam beaten up by a landing or a stroke, 0 to 1; a drip or a body that only stands beats none.
 fn water_churn(world: vec3<f32>) -> f32 {

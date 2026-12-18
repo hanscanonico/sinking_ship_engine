@@ -289,6 +289,19 @@ const FROTH_RAGGED: f32 = 0.16;
 // It churns where it lands: carried its whole way out, its foam is combed into rings.
 const FROTH_CARRIED: f32 = 0.09;
 // Her decks' water: ripples' steepness where calm and where broken, times the material's.
+const FIELD_LEANS_LOST: f32 = 0.006;
+// Streaks on fast water: from and to (m/s), a metre's worth across, times as long, metres high.
+const STREAKS_FROM: f32 = 0.5;
+const STREAKS_FULL: f32 = 1.6;
+const STREAK_ACROSS: f32 = 9.0;
+const STREAK_LONG: f32 = 6.0;
+const STREAK_HIGH: f32 = 0.014;
+const STREAK_LOST: f32 = 0.003;
+const FAST_FLATTER: f32 = 0.4;
+const FAST_FINER: f32 = 1.2;
+const FAST_LOST: f32 = 0.0002;
+// The share of its bending left out: what is seen through fine fast ripples would be torn apart.
+const FAST_STEADY: f32 = 0.6;
 const FIELD_CALM: f32 = 0.35;
 const FIELD_CHOPPY: f32 = 2.6;
 // Its ripples run longer than still water's, and each next one is this much less steep.
@@ -361,6 +374,8 @@ struct Face {
     milk: f32,
     // What its foam's relief adds to its normal: light on it, not the view through the water.
     bump: vec3<f32>,
+    // The share of its bending the view through it is spared, 0 unless set.
+    steady: f32,
 };
 
 // Foam drifts together: streets of it and open water between, the more broken the more there is.
@@ -432,6 +447,21 @@ fn thrown_thick(round: f32, down: f32) -> f32 {
     let bent = way + 0.05 * (cloud_noise(on * 4.0 + 1.7) - 0.5) * vec2<f32>(-way.y, way.x);
     let strands = cloud_noise(bent * 17.0 + vec2<f32>(down * 2.6, 5.0)) * 0.5 + cloud_noise(bent * 39.0 + vec2<f32>(0.0, down * 5.5)) * 0.3;
     return mix(strands, webs, 0.35 + 0.4 * down) * 1.25;
+}
+
+// Fast water drawn out along its way: its slope across x and z, in two set frames, so none shears.
+fn streaks(q: vec2<f32>, ways: vec2<f32>) -> vec2<f32> {
+    let d = vec2<f32>(0.25, 0.0);
+    var s = vec2<f32>(0.0);
+    if (ways.x > 0.05) {
+        let u = vec2<f32>(q.y * STREAK_ACROSS, q.x * STREAK_ACROSS / STREAK_LONG);
+        s.y = ways.x * (cloud_noise(u + d) - cloud_noise(u - d)) * 2.0 * STREAK_ACROSS;
+    }
+    if (ways.y > 0.05) {
+        let u = vec2<f32>(q.x * STREAK_ACROSS + 17.3, q.y * STREAK_ACROSS / STREAK_LONG + 5.1);
+        s.x = ways.y * (cloud_noise(u + d) - cloud_noise(u - d)) * 2.0 * STREAK_ACROSS;
+    }
+    return s;
 }
 
 // Rises at once from 0, so the cord's very edge is not a black line.
@@ -570,9 +600,23 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     if (field) {
         // Small ripples in drifting patches: without them still water is a pane of plastic.
         let patches = smoothstep(0.25, 0.75, cloud_noise(p * 0.8 + vec2<f32>(t * 0.11, -t * 0.07)));
-        let fine = water_ripples(p, t, len * FINE_LENGTH, FINE_STEEP * (0.25 + patches), softer, foot);
+        let fast = smoothstep(STREAKS_FROM, STREAKS_FULL, speed);
+
+        // Fast water is broken small: less of the broad swell, more of the fine, nothing mirrored whole.
+        slope *= 1.0 - FAST_FLATTER * fast;
+        let fine = water_ripples(p, t, len * FINE_LENGTH, FINE_STEEP * (0.25 + patches + FAST_FINER * fast), softer, foot);
         slope += fine.slope;
-        f.lost += fine.lost;
+        f.lost += fine.lost + FAST_LOST * fast;
+        f.steady = FAST_STEADY * fast;
+        if (fast > 0.01) {
+            let way = flow / max(speed, 1e-4);
+            let ways = way * way;
+            let seen = 1.0 - smoothstep(0.2, 0.5, foot * STREAK_ACROSS);
+            slope += (streaks(q0, ways) * w0 + streaks(q1, ways) * w1) * (STREAK_HIGH * fast * seen);
+            f.lost += STREAK_LOST * fast * (1.0 - seen);
+        }
+        // Water standing steep is broken water: it mirrors nothing sharply.
+        f.lost += FIELD_LEANS_LOST * smoothstep(0.12, 0.5, length(geo.xz) / max(geo.y, 0.2));
     }
     f.n = normalize(geo - across * slope.x - along * slope.y);
 
@@ -731,7 +775,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
     // Less what a level face would bend it: that steady shift throws the view off the screen.
-    let bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * shape.x;
+    let bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * (shape.x * (1.0 - face.steady));
     // Close to the eye a whole bend leaps across the view and breaks on whatever stands there.
     let near = select(1e9, dist * FIELD_BEND_NEAR, mat.see_flow.x > 3.5);
     let far = min(min(thick0, near), select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
