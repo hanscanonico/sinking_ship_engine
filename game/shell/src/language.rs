@@ -15,7 +15,13 @@ pub const WITH_ARTICLE_CONTEXT: &str = "the";
 pub const KEY_CONTEXT: &str = "key";
 
 /// Each under its own name, in the order the settings list them.
-pub const NAMES: [(&str, &str); 3] = [("en", "English"), ("fr", "Français"), ("es", "Español")];
+pub const NAMES: [(&str, &str); 5] = [
+    ("en", "English"),
+    ("fr", "Français"),
+    ("es", "Español"),
+    ("de", "Deutsch"),
+    ("it", "Italiano"),
+];
 
 pub fn codes() -> Vec<&'static str> {
     NAMES.iter().map(|(code, _)| *code).collect()
@@ -271,7 +277,7 @@ impl Language {
         self.t_in(noun, WITH_ARTICLE_CONTEXT)
     }
 
-    /// 2.5 in English, 2,5 in French and Spanish.
+    /// 2.5 in English, 2,5 in the others.
     pub fn decimal(&self, value: f64, places: usize, signed: bool) -> String {
         let mut written = format!("{value:.places$}");
         if signed && value >= 0.0 && !written.starts_with('-') {
@@ -289,7 +295,7 @@ impl Language {
         }
     }
 
-    /// 1st, 2nd, 3rd; 1er, 2e; 1.º, 2.º.
+    /// 1st, 2nd, 3rd; 1er, 2e; 1.º; 1. in German; 1º in Italian.
     pub fn ordinal(&self, place: i32) -> String {
         match self.code() {
             "fr" => {
@@ -300,6 +306,8 @@ impl Language {
                 }
             }
             "es" => return format!("{place}.º"),
+            "de" => return format!("{place}."),
+            "it" => return format!("{place}º"),
             _ => {}
         }
         let tens = place % 100;
