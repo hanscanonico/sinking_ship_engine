@@ -21,6 +21,7 @@ use crate::room_lining::RoomLining;
 use crate::room_space::RoomSpace;
 use crate::room_walls;
 use crate::sail_rig;
+use crate::skirtings;
 use crate::stair_fittings;
 use glam::Vec3;
 use sim::fallen_funnels::FallenFunnels;
@@ -203,6 +204,13 @@ fn body_sorted(
             );
             cornices::draw(mesh, &runs);
             tell("cornices");
+            let skirtings = skirtings::of(
+                layout,
+                &linings.lock().expect("linings"),
+                run.cornices_from..run.cornices_to,
+            );
+            skirtings::draw(mesh, &skirtings);
+            tell("skirtings");
         }
     }
 

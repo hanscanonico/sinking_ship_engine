@@ -47,6 +47,7 @@ pub mod eye_fill;
 pub mod eye_hold;
 pub mod failure_planner;
 pub mod far_cull;
+pub mod skirtings;
 
 pub mod figure_detail;
 pub mod figure_look;

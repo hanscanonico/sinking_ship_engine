@@ -105,6 +105,8 @@ mod ship_drawing;
 mod ship_looks;
 #[path = "sinking_fx.rs"]
 mod sinking_fx;
+#[path = "skirtings.rs"]
+mod skirtings;
 #[path = "stairs.rs"]
 mod stairs;
 #[path = "steam_lines.rs"]
