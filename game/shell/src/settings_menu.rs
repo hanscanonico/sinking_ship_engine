@@ -33,6 +33,7 @@ pub enum Setting {
     Stick,
     Vibration,
     InvertY,
+    PressToHold,
     Fov,
     ViewKick,
     Window,
@@ -259,6 +260,11 @@ impl SettingsMenu {
                     percent(settings.vibration),
                 ),
                 toggle(
+                    Setting::PressToHold,
+                    "Toggle brace and grab",
+                    settings.press_to_hold,
+                ),
+                toggle(
                     Setting::Tips,
                     "Tips for new players",
                     settings.learned != lessons::ALL,
@@ -437,6 +443,7 @@ impl SettingsMenu {
                     Setting::MuteInBackground => settings.mute_in_background = on,
                     Setting::Captions => settings.captions = on,
                     Setting::InvertY => settings.invert_y = on,
+                    Setting::PressToHold => settings.press_to_hold = on,
                     Setting::Vsync => settings.vsync = on,
                     Setting::ShowFps => settings.show_fps = on,
                     Setting::Tips => settings.learned = if on { 0 } else { lessons::ALL },

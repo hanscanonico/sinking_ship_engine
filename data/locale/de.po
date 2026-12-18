@@ -180,6 +180,9 @@ msgstr "Mausempfindlichkeit"
 msgid "Invert Y"
 msgstr "Y-Achse umkehren"
 
+msgid "Toggle brace and grab"
+msgstr "Halten per Tastendruck"
+
 msgid "Field of view"
 msgstr "Sichtfeld"
 

@@ -1388,6 +1388,18 @@ fn key_word_size(ui: &mut Ui, look: &UiLook, said: &str, field: f32) -> f32 {
     KEY_WORD * ((field - KEY_ROOM) / wide.max(1.0)).min(1.0)
 }
 
+const NAME_W: f32 = 240.0;
+
+/// A title too long for its column is said smaller, on one line: it wrapped onto the row below.
+fn row_name_style(ui: &mut Ui, look: &UiLook, name: &str) -> TextStyle {
+    one_line(ui, look.choice_name(), name, NAME_W)
+}
+
+fn row_name(ui: &mut Ui, look: &UiLook, r: Rect, name: &str) {
+    let style = row_name_style(ui, look, name);
+    ui.text_in(r, name, &style, VAlign::Middle);
+}
+
 /// A list's hint goes under its row; returns the height taken. `key_w`: a key's field.
 fn control_row(
     ui: &mut Ui,
@@ -1397,7 +1409,7 @@ fn control_row(
     out: &mut Option<SettingsInput>,
 ) -> f32 {
     let row = Rect::new(at.x, at.y, w, CHOICE);
-    let name_w = 240.0;
+    let name_w = NAME_W;
     match control {
         Control::Slider {
             setting,
@@ -1407,12 +1419,7 @@ fn control_row(
             value,
             said,
         } => {
-            ui.text_in(
-                Rect::new(row.x, row.y, name_w, row.h),
-                name,
-                &look.choice_name(),
-                VAlign::Middle,
-            );
+            row_name(ui, look, Rect::new(row.x, row.y, name_w, row.h), name);
             let (_, rest) = row.split_left(name_w);
             let (bar, number) = rest.split_left(rest.w - 64.0);
             let mut v = *value;
@@ -1439,12 +1446,7 @@ fn control_row(
             CHOICE
         }
         Control::Toggle { setting, name, on } => {
-            ui.text_in(
-                Rect::new(row.x, row.y, name_w, row.h),
-                name,
-                &look.choice_name(),
-                VAlign::Middle,
-            );
+            row_name(ui, look, Rect::new(row.x, row.y, name_w, row.h), name);
             let mut v = *on;
             let r = Rect::new(row.x + name_w + 12.0, row.y, 60.0, row.h);
             if ui
@@ -1463,12 +1465,7 @@ fn control_row(
             hint,
         } => {
             let fw = list_field_w(ui, look, shown, row.w - name_w - 12.0);
-            ui.text_in(
-                Rect::new(row.x, row.y, name_w, row.h),
-                name,
-                &look.choice_name(),
-                VAlign::Middle,
-            );
+            row_name(ui, look, Rect::new(row.x, row.y, name_w, row.h), name);
             let r = Rect::new(row.x + name_w + 12.0, row.y + 2.0, fw, row.h - 4.0);
             if let Some(at) = selector(ui, look, setting_id(*setting), r, shown, *index) {
                 *out = Some(SettingsInput::List(*setting, at));
@@ -2790,6 +2787,44 @@ mod tests {
             }
         }
         assert!(rows > 150, "{rows} rows");
+        ui.finish();
+    }
+
+    #[test]
+    fn every_settings_title_is_said_on_one_line_in_its_column_in_every_language() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let root = std::path::PathBuf::from(bots::data_root());
+        let settings = GameSettings::default();
+        let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+        let (mut rows, mut smaller) = (0, 0);
+        for code in shell::language::codes() {
+            let lang = Language::load(code, &root);
+            for page in [0, 1, 4] {
+                let controls = SettingsMenu::open(page).controls(
+                    &lang,
+                    &settings,
+                    &|_| String::new(),
+                    &|_| String::new(),
+                    &|_| String::new(),
+                );
+                for control in &controls {
+                    let (Control::Slider { name, .. }
+                    | Control::Toggle { name, .. }
+                    | Control::List { name, .. }) = control
+                    else {
+                        continue;
+                    };
+                    rows += 1;
+                    let style = row_name_style(&mut ui, &look, name);
+                    let wide = ui.measure(name, &style, None).x;
+                    assert!(wide <= NAME_W + 0.5, "{code}: {name:?} is {wide}");
+                    assert!(style.size >= 15.0, "{code}: {name:?} at {}", style.size);
+                    smaller += usize::from(style.size < look.choice_name().size);
+                }
+            }
+        }
+        assert!(rows > 100, "{rows} rows");
+        assert!(smaller > 0, "none was too long: the test measures nothing");
         ui.finish();
     }
 

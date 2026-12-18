@@ -180,6 +180,9 @@ msgstr "Sensibilité de la souris"
 msgid "Invert Y"
 msgstr "Inverser l'axe Y"
 
+msgid "Toggle brace and grab"
+msgstr "Tenir d'un seul appui"
+
 msgid "Field of view"
 msgstr "Champ de vision"
 
