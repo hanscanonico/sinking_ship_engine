@@ -4,9 +4,9 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::{
-    camera, post, probe, record, taa, Antialias, Camera, DrawItem, Dropped, FrameStats, Lighting,
-    MeshHandle, OverlayTarget, Renderer, RoomProbe, CASCADES, PROBE_SIZE, SHADOW_DISTANCE,
-    SHADOW_SIZE,
+    camera, mirror, post, probe, record, taa, Antialias, Camera, DrawItem, Dropped, FrameStats,
+    Lighting, MeshHandle, Mirror, OverlayTarget, Renderer, RoomProbe, CASCADES, PROBE_SIZE,
+    SHADOW_DISTANCE, SHADOW_SIZE,
 };
 
 /// Where the globals were last written from (a frame's camera, or a probe face's).
@@ -21,6 +21,12 @@ pub(crate) struct ViewState {
     pub sun_casts: bool,
     /// Last frame's, for culling shadow casters.
     pub cascade_mats: [Mat4; CASCADES],
+    /// `LAYER_*` bits: an item with any is not drawn from here.
+    pub hidden: u32,
+    /// A mirror's picture ends there: nothing wholly behind the plane is drawn.
+    pub far: Option<glam::Vec4>,
+    /// The sun's cascades drawn from here: the rest are not culled for.
+    pub cascades: usize,
 }
 
 impl Default for ViewState {
@@ -31,6 +37,9 @@ impl Default for ViewState {
             lod_eye: (Vec3::ZERO, 1.0),
             sun_casts: true,
             cascade_mats: [Mat4::IDENTITY; CASCADES],
+            hidden: crate::LAYER_MIRRORED_ONLY,
+            far: None,
+            cascades: CASCADES,
         }
     }
 }
@@ -89,19 +98,18 @@ struct GlobalsSetup {
 }
 
 impl Renderer {
+    /// A share of a pixel and the noise's frame: a still's sample, or the live sequence's frame.
+    fn jitter(&self) -> (Vec2, u32) {
+        match (self.antialias == Antialias::Taa, self.still) {
+            (false, _) => (Vec2::ZERO, 0),
+            (true, Some(k)) => (taa::jitter(k), k),
+            (true, None) => (taa::frame_jitter(self.frame), (self.frame % 64) as u32),
+        }
+    }
+
     /// Under TAA the projection is jittered by a still's sample, or the live sequence's frame.
     fn write_globals(&mut self, cam: &Camera, light: &Lighting) -> taa::TaaFrame {
-        let taa_on = self.antialias == Antialias::Taa;
-        let jitter = match (taa_on, self.still) {
-            (false, _) => Vec2::ZERO,
-            (true, Some(k)) => taa::jitter(k),
-            (true, None) => taa::frame_jitter(self.frame),
-        };
-        let noise_frame = match (taa_on, self.still) {
-            (false, _) => 0,
-            (true, Some(k)) => k,
-            (true, None) => (self.frame % 64) as u32,
-        };
+        let (jitter, noise_frame) = self.jitter();
         // The jitter is a share of the scene's pixel; the picture keeps the window's shape.
         let ndc = taa::jitter_ndc(jitter, self.scene.0, self.scene.1);
         let aspect = self.width as f32 / self.height as f32;
@@ -145,6 +153,12 @@ impl Renderer {
 
     fn write_globals_raw(&mut self, setup: &GlobalsSetup, light: &Lighting) {
         self.view.sun_casts = light.sun_color.max_element() > 1e-3;
+        self.view.far = None;
+        self.view.cascades = CASCADES;
+        self.view.hidden = match setup.capture {
+            true => crate::LAYER_NOT_MIRRORED,
+            false => crate::LAYER_MIRRORED_ONLY,
+        };
         // Culling and the cascades see the unjittered projection; the passes the jittered one.
         let vp = setup.proj * setup.view;
         self.view.view_proj = vp;
@@ -307,6 +321,8 @@ impl Renderer {
                     fov_y: std::f32::consts::FRAC_PI_2,
                     aspect: 1.0,
                     size: (PROBE_SIZE, PROBE_SIZE),
+                    origin: (0.0, 0.0),
+                    allots: true,
                 },
             );
             let prep = self.prepare_instances(items, &lf.faces, &mut stats, false);
@@ -323,6 +339,7 @@ impl Renderer {
                 clear: None,
                 always_clear: false,
                 air: false,
+                part: None,
             };
             let shape = targets.shape(&prep, false);
             let plan = record::Plan::new(
@@ -350,6 +367,151 @@ impl Renderer {
         self.timer.set_probe(false);
         self.ctx.queue.submit([enc.finish()]);
         self.probe_gpu.write(&self.ctx.queue, true);
+    }
+
+    /// What lies smooth on their planes shows the scene mirrored from now on, the first the best.
+    pub fn set_mirrors(&mut self, mirrors: &[Mirror]) {
+        self.mirror_gpu.mirrors.clear();
+        self.mirror_gpu.mirrors.extend_from_slice(mirrors);
+    }
+
+    /// Mirrors' pictures drawn since the renderer was made.
+    pub fn mirror_pictures(&self) -> u64 {
+        self.mirror_gpu.slots.pictures
+    }
+
+    /// Before the frame that shows them: the first mirror's picture, and one more's in turn.
+    fn draw_mirrors(&mut self, items: &[DrawItem], cam: &Camera, light: &Lighting) {
+        let aspect = self.width as f32 / self.height as f32;
+        let sizes = (self.scene, self.mirror_gpu.size);
+        // With the screen's reflections off (a low preset), glass keeps the room's flat light.
+        let count = if self.indirect.reflections {
+            mirror::MIRRORS
+        } else {
+            0
+        };
+        // The first is drawn nearly every frame; the rest are kept longer, so reach further.
+        let past = |k: usize| {
+            if k == 0 {
+                mirror::PAST.0
+            } else {
+                mirror::PAST.1
+            }
+        };
+        let eyes: Vec<Option<mirror::Behind>> = (self.mirror_gpu.mirrors.iter().enumerate())
+            .take(count)
+            .map(|(k, glass)| mirror::behind(glass, cam, (aspect, past(k)), sizes))
+            .collect();
+        let seen: Vec<bool> = eyes.iter().map(Option::is_some).collect();
+        let ids: Vec<u64> = self.mirror_gpu.mirrors.iter().map(|m| m.id).collect();
+        let pixels = |eye: &mirror::Behind| eye.size.0 * eye.size.1;
+        let most = eyes.iter().flatten().map(pixels).max().unwrap_or(0);
+        let pace = match self.still {
+            // A still's every sample draws them all: none is kept from a frame before.
+            Some(_) => mirror::Pace::All,
+            None if (most as f32) < mirror::SMALL * (self.scene.0 * self.scene.1) as f32 => {
+                mirror::Pace::Halved
+            }
+            None => mirror::Pace::One,
+        };
+        let drawn = (self.mirror_gpu.slots).plan(&ids, &seen, pace);
+        for (k, slot) in drawn {
+            let Some(eye) = eyes[k] else { continue };
+            self.draw_mirror(items, light, (cam.fov_y, aspect), (eye, slot));
+        }
+        self.mirror_gpu.write(&self.ctx.queue, &seen);
+    }
+
+    /// The scene from the eye's image behind a glass, kept as `slot`'s (ADR 0189).
+    fn draw_mirror(
+        &mut self,
+        items: &[DrawItem],
+        light: &Lighting,
+        (fov_y, aspect): (f32, f32),
+        (eye, slot): (mirror::Behind, usize),
+    ) {
+        let size = eye.size;
+        let (middle, radius) = eye.shadowed;
+        let sun_m =
+            camera::sphere_shadow_matrix(middle, radius, light.sun_dir.normalize(), SHADOW_SIZE);
+        // Jittered as the frame is, so the frame's TAA takes its edges' steps away too.
+        let (jitter, noise_frame) = self.jitter();
+        self.timer.open(&self.ctx.device);
+        self.timer.set_probe(true);
+        self.write_globals_raw(
+            &GlobalsSetup {
+                view: eye.view,
+                proj: eye.proj,
+                position: eye.position,
+                cascades: [sun_m; CASCADES],
+                splits: [1.0e9; CASCADES],
+                size,
+                capture: true,
+                jitter: taa::jitter_ndc(jitter, size.0, size.1),
+                noise_frame: noise_frame as f32,
+            },
+            light,
+        );
+        self.view.far = Some(eye.far);
+        self.view.cascades = 1;
+        self.view.lod_eye.1 *= mirror::DETAIL;
+        let mut stats = FrameStats::default();
+        let vp = self.view.view_proj;
+        // The lamps' clusters lie over the eye's whole sight, the picture a part of it.
+        let (whole, origin) = eye.whole();
+        let lf = self.lights_gpu.prepare(
+            &self.ctx.queue,
+            crate::lights::LightEye {
+                position: eye.position,
+                view: &eye.view,
+                view_proj: &vp,
+                fov_y,
+                aspect,
+                size: whole,
+                origin,
+                allots: false,
+            },
+        );
+        // Its shadows' casters as coarse as the picture's own: none is looked at closely.
+        let exact = std::mem::replace(&mut self.lod.exact_cascades, 0);
+        let prep = self.prepare_instances(items, &lf.faces, &mut stats, false);
+        self.lod.exact_cascades = exact;
+        let targets = record::PassTargets {
+            faces: &lf.faces,
+            cascades: 1,
+            depth: &self.mirror_gpu.depth_view,
+            mask: &self.mirror_gpu.mask_view,
+            normal: &self.mirror_gpu.normal_view,
+            velocity: &self.mirror_gpu.velocity_view,
+            color: &self.mirror_gpu.drawn_view,
+            screen: false,
+            sprites: false,
+            clear: None,
+            always_clear: false,
+            air: false,
+            part: Some(size),
+        };
+        let shape = targets.shape(&prep, false);
+        let plan = record::Plan::new(
+            &prep,
+            &shape,
+            0,
+            |a, b| self.same_buffers(a, b),
+            self.multi_draw,
+        );
+        let runs = plan.runs(self.record_jobs, self.jobs.threads());
+        let (mut cmds, _, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
+        self.recycle(prep);
+        let mut enc = self
+            .ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("mirror kept"),
+            });
+        self.mirror_gpu.keep(&mut enc, slot, vp, size);
+        cmds.push(enc.finish());
+        self.ctx.queue.submit(cmds);
+        self.timer.set_probe(false);
     }
 
     /// Parts of one `add_mesh_parts`, or meshes in one page of the pool.
@@ -380,6 +542,7 @@ impl Renderer {
             self.skin.forget_motion();
             self.screen_gpu.forget();
         }
+        self.draw_mirrors(items, cam, light);
         let taa_frame = self.write_globals(cam, light);
         self.air.prepare(&self.ctx.queue, light, cam.position);
         self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
@@ -403,6 +566,8 @@ impl Renderer {
                 fov_y: cam.fov_y,
                 aspect,
                 size: self.scene,
+                origin: (0.0, 0.0),
+                allots: true,
             },
         );
         stats.lights = lf.lights;
@@ -483,6 +648,7 @@ impl Renderer {
             // Under TAA the sprites write and clear the reactive mask in the transparent pass.
             always_clear: self.antialias == Antialias::Taa,
             air: true,
+            part: None,
         };
         let plan = record::Plan::new(
             &prep,

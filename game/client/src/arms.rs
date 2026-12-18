@@ -6,7 +6,7 @@ use drawing::arms_job;
 use drawing::first_person_arms::{self, ArmsFrame, ArmsView, FirstPersonArms};
 use glam::{Mat3, Mat4, Quat, Vec3};
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
-use shoal_render::{Camera, MaterialHandle, Renderer, SkinnedItem, Wet};
+use shoal_render::{Camera, MaterialHandle, Renderer, SkinnedItem, Wet, LAYER_NOT_MIRRORED};
 use sim::brawl_rules::BrawlRules;
 use sim::snapshot_field::Snapshot;
 use std::collections::HashMap;
@@ -456,7 +456,7 @@ impl Arms {
                 material,
                 transform,
                 palette_offset,
-                layers: people::layers(frame.inside),
+                layers: people::layers(frame.inside) | LAYER_NOT_MIRRORED,
                 wet: if own.damp.reach > ARMS_WET {
                     Wet::all(own.damp.amount)
                 } else {

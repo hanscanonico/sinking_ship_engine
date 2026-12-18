@@ -19,6 +19,7 @@ struct LightGrid {
     grid: vec4<u32>,        // tiles x, tiles y, slices, max lights per cluster
     depth: vec4<f32>,       // near, far, slices / log(far / near), atlas tiles per row
     tile: vec4<f32>,        // tile size in pixels x, y, atlas texel size, -
+    origin: vec4<f32>,      // where the picture starts in the eye's whole sight, pixels x, y
 };
 @group(0) @binding(7) var<storage, read> local_lights: array<LocalLightU>;
 @group(0) @binding(8) var<storage, read> cluster_items: array<u32>;
@@ -109,8 +110,8 @@ fn local_light_radiance(
     frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
     v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32, layers: u32,
 ) -> vec3<f32> {
-    let tx = min(u32(frag_xy.x / lgrid.tile.x), lgrid.grid.x - 1u);
-    let ty = min(u32(frag_xy.y / lgrid.tile.y), lgrid.grid.y - 1u);
+    let tx = min(u32(max(frag_xy.x + lgrid.origin.x, 0.0) / lgrid.tile.x), lgrid.grid.x - 1u);
+    let ty = min(u32(max(frag_xy.y + lgrid.origin.y, 0.0) / lgrid.tile.y), lgrid.grid.y - 1u);
     var sl = 0u;
     if (view_z > lgrid.depth.x) {
         sl = min(u32(log(view_z / lgrid.depth.x) * lgrid.depth.z), lgrid.grid.z - 1u);

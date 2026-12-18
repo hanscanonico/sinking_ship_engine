@@ -4,7 +4,7 @@ use crate::match_loop::Between;
 use crate::{her_lights, sinking, swinging};
 use glam::{Mat4, Vec3};
 use shoal_jobs::JobPool;
-use shoal_render::{Camera, DrawItem, DryBox, HullAfloat, Lighting, LocalLight, Renderer};
+use shoal_render::{Camera, DrawItem, DryBox, HullAfloat, Lighting, LocalLight, Mirror, Renderer};
 
 /// Where she is this frame; before a match, her whole on her waterline.
 #[derive(Clone, Copy)]
@@ -105,6 +105,8 @@ pub struct HerFrame {
     pub dry: Vec<DryBox>,
     /// ADR 0048.
     pub afloat: Option<HullAfloat>,
+    /// The glass the eye stands before (ADR 0189).
+    pub mirrors: Vec<Mirror>,
     pub moment: Moment,
 }
 
@@ -132,6 +134,7 @@ pub fn apply(r: &mut Renderer, frame: &HerFrame, beside: &[LocalLight], light: &
     her_lights::apply(r, &frame.lit, light);
     r.set_dry_boxes(&frame.dry);
     r.set_hull_afloat(frame.afloat.clone());
+    r.set_mirrors(&frame.mirrors);
     r.set_lights(&frame.lights(beside));
 }
 
@@ -411,6 +414,7 @@ mod tests {
             },
             dry: Vec::new(),
             afloat: None,
+            mirrors: Vec::new(),
             moment,
         };
         let beside = [light(ids::FIRES.start)];

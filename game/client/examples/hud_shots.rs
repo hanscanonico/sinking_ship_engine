@@ -423,6 +423,75 @@ fn main() {
             menus::draw_main_menu(ui, &look, &lang, &menu, &menu_view);
         },
     );
+    let online = shell::online_menu::OnlineMenu::new("", "Ada");
+    let online_view = menus::OnlineView::default();
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "online",
+        none,
+        &mut |ui| {
+            menus::draw_online(ui, &look, &lang, &online, &online_view);
+        },
+    );
+    let row = |lead: &str, name: &str, tags: &[(&str, bool)]| shell::room_screen::RoomRow {
+        lead: lead.to_owned(),
+        name: name.to_owned(),
+        you: tags.iter().any(|tag| tag.0 == "you"),
+        bot: false,
+        tags: tags
+            .iter()
+            .map(|&(tag, gold)| (tag.to_owned(), gold))
+            .collect(),
+    };
+    let mut room = shell::room_screen::RoomModel {
+        title: "Your room".to_owned(),
+        code: "KDRW".to_owned(),
+        code_hint: "Friends join with this code".to_owned(),
+        status: "Waiting for the host to start".to_owned(),
+        note: String::new(),
+        aboard: "3 of 8 aboard · bots take the rest".to_owned(),
+        rows: vec![
+            row("1", "Ada", &[("host", true), ("you", true)]),
+            row("2", "Grace", &[]),
+            row("3", "Edsger", &[("gone · a bot plays", false)]),
+            row("·", "Barbara", &[("watching", false)]),
+        ],
+        start: "Start".to_owned(),
+        start_enabled: true,
+        watching: false,
+        watch_enabled: true,
+        choices: vec![
+            ("Ship".to_owned(), "Titanic".to_owned()),
+            ("Seats".to_owned(), "8".to_owned()),
+            ("Time".to_owned(), "Dusk".to_owned()),
+        ],
+        choosing: true,
+    };
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "room_host",
+        none,
+        &mut |ui| {
+            menus::draw_room(ui, &look, &lang, &room, Some(&menu));
+        },
+    );
+    room.choosing = false;
+    room.start_enabled = false;
+    room.note = "The room is full".to_owned();
+    shoot(
+        (&mut ctx, &images),
+        behind,
+        &out,
+        "room_guest",
+        none,
+        &mut |ui| {
+            menus::draw_room(ui, &look, &lang, &room, None);
+        },
+    );
     menu.input(&rules, MenuInput::Fold);
     menu.input(&rules, MenuInput::Seed("1701".into()));
     menu.set_baking(&lang, true);

@@ -1,8 +1,8 @@
 //! The frame's bind group (group 0): what every pass drawing the scene binds.
 
 use crate::{
-    atmosphere, lights, motion, ocean, probe, probe_sh, rooms, sampler_entry, screen, sea_contact,
-    shadow, storage_entry, texture_entry, uniform_entry, wet_map, Renderer, Targets,
+    atmosphere, lights, mirror, motion, ocean, probe, probe_sh, rooms, sampler_entry, screen,
+    sea_contact, shadow, storage_entry, texture_entry, uniform_entry, wet_map, Renderer, Targets,
 };
 
 /// Each binding as the shaders declare it (common.wgsl and its fellows).
@@ -93,6 +93,9 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             // What indoor water has wet (ADR 0159): bindings 16 and 29.
             texture_entry(16, wgpu::TextureViewDimension::D2Array),
             uniform_entry(29, wgpu::ShaderStages::FRAGMENT),
+            // A mirror's picture (ADR 0189): bindings 38 and 39.
+            texture_entry(38, wgpu::TextureViewDimension::D2Array),
+            uniform_entry(39, wgpu::ShaderStages::FRAGMENT),
         ],
     })
 }
@@ -105,6 +108,7 @@ pub(crate) struct FrameInputs<'a> {
     pub exposure_state: &'a wgpu::Buffer,
     pub lights: &'a lights::LightsGpu,
     pub probe: &'a probe::ProbeGpu,
+    pub mirror: &'a mirror::MirrorGpu,
     pub screen: &'a screen::ScreenGpu,
     pub probe_sh: &'a probe_sh::ProbeSh,
     pub air: &'a atmosphere::AirGpu,
@@ -128,6 +132,7 @@ pub(crate) fn make(
         exposure_state,
         lights,
         probe,
+        mirror,
         screen,
         probe_sh,
         air,
@@ -256,6 +261,11 @@ pub(crate) fn make(
                 binding: 29,
                 resource: wet_map.uniform.as_entire_binding(),
             },
+            view(38, &mirror.seen_view),
+            wgpu::BindGroupEntry {
+                binding: 39,
+                resource: mirror.uniform.as_entire_binding(),
+            },
         ],
     })
 }
@@ -306,6 +316,7 @@ impl Renderer {
                 exposure_state: &self.exposure_gpu.state,
                 lights: &self.lights_gpu,
                 probe: &self.probe_gpu,
+                mirror: &self.mirror_gpu,
                 screen: &self.screen_gpu,
                 probe_sh: &self.probe_sh,
                 air: &self.air,

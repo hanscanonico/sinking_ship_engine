@@ -318,3 +318,41 @@ fn her_walls_are_cut_at_the_dado_rail_and_panelled_under_it() {
 
     assert!(held > 0, "a dado in a room with one");
 }
+
+/// Her third class's rooms aft on E deck lie in a compartment her data calls stores.
+#[test]
+fn a_named_cabin_and_its_passage_are_lined_in_whatever_compartment() {
+    use room_lining::for_room;
+    let layout = common::ship("titanic");
+    let structure = layout.structure.as_ref().expect("her structure");
+    let cells = sim::sinking::cell_map::CellMap::new(Arc::clone(structure));
+    let mut linings = RoomLining::new(Arc::clone(&layout), None);
+    let (mut cabins, mut passages) = (0, 0);
+    for (index, room) in layout.rooms.iter().enumerate() {
+        let middle = room.area.get_center();
+        let cell = cells.cell_at(Vec3::new(middle.x, room.floor_height + 1.0, middle.y));
+        if cell < 0 || structure.cells[cell as usize].kind != CellKind::Stores {
+            continue;
+        }
+        let kind = linings.kinds()[index];
+        let lining = linings.in_room(index as i32, CellKind::Stores);
+        if room.name.contains("third-class room") {
+            assert_eq!(lining, room_lining::CABIN, "{}", room.name);
+            cabins += 1;
+        } else if kind == RoomKind::Passage && lining == room_lining::CABIN {
+            passages += 1;
+        } else if kind == RoomKind::Hold {
+            assert_eq!(lining, room_lining::HOLD, "{}", room.name);
+        }
+    }
+    assert!(cabins >= 10 && passages >= 1, "{cabins} {passages}");
+    for cell in [CellKind::Stores, CellKind::Cargo] {
+        let stateroom = for_room(RoomKind::Cabin, "two-berth first-class stateroom", cell);
+        assert_eq!(stateroom, room_lining::CABIN);
+        assert_eq!(for_room(RoomKind::Cabin, "", cell), room_lining::BARE);
+        assert_eq!(
+            for_room(RoomKind::Passage, "passage", cell),
+            room_lining::BARE
+        );
+    }
+}

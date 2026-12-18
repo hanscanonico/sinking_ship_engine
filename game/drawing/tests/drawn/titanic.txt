@@ -6,16 +6,16 @@ livery stern "TITANIC" at -143712 foot 11590 high 457
 livery port_of "LIVERPOOL" at -143712 foot 11087 high 274
 livery laid 1 bands 36 port rows a6adbd48e73dbd6f
 rooms 2304 Bath 160 Berths 87 Boiler 6 Cabin 944 Dining 21 Engine 4 FirstCorridor 20 Helm 1 Hold 151 Passage 493 Public 82 Saloon 28 Service 248 Shaft 6 Squash 1 Staircase 16 Steerage 5 Steering 5 Tank 26
-rooms linings 76c2c7863d26fcd0
+rooms linings d3825c2cb14691d9
 lamps 2838 24c678bdbad5912f
 deck lights 32 b8bb3fbf1cf29c2a
 furniture Apparatus 2 Armchair 245 BakeOven 4 Bathtub 66 Bench 26 Berth 1182 CardTable 15 Counter 5 LinenShelves 20 MessTable 69 Range 7 Settee 101 Table 78 WashBasin 170 WaterCloset 156 WritingDesk 64 3e2c032ce67620ef
 fittings BoatFittings placements 48 quads 0 signs 0 panes 0 1e61eb6b6c0ddbbf
-fittings CabinFittings placements 4636 quads 0 signs 0 panes 0 3a42fd56f0490ab3
-fittings CorridorFittings placements 6230 quads 0 signs 0 panes 0 bb053b7baa4c9b8f
+fittings CabinFittings placements 4637 quads 0 signs 0 panes 0 fa7e877ef6237397
+fittings CorridorFittings placements 6231 quads 0 signs 0 panes 0 83b8e55872e7e240
 fittings DeckFittings placements 202 quads 0 signs 0 panes 0 3b6f27b6e53a8341
 fittings DeckLife placements 219 quads 0 signs 0 panes 0 8512ef9fcc2d78b4
-fittings DoorFittings placements 33987 quads 0 signs 0 panes 0 2674e2f5ef64a76c
+fittings DoorFittings placements 33415 quads 0 signs 0 panes 0 9d5b85e5b9b8d963
 fittings FurnitureFittings placements 2617 quads 0 signs 0 panes 0 d19d7ad57649f5fb
 fittings GearFittings placements 77 quads 0 signs 0 panes 0 f7cb141badde3ac8
 fittings HoldDressing placements 613 quads 0 signs 0 panes 0 114e71a0ef31d376

@@ -21,6 +21,7 @@ mod local;
 mod lod;
 mod material;
 mod mesh;
+mod mirror;
 mod motion;
 pub mod noise;
 mod ocean;
@@ -74,6 +75,7 @@ pub use material::{
 pub use mesh::{
     AttrFormat, MaterialFactors, MeshData, SkinnedVertex, Vertex, VertexAttr, VertexLayout,
 };
+pub use mirror::{Mirror, MIRRORS};
 pub use ocean::{
     DryBox, FoamPatch, OceanSettings, Wave, MAX_DRY_BOXES, MAX_FOAM_PATCHES, MAX_WAVES,
 };
@@ -132,6 +134,10 @@ pub const LAYER_OPEN_AIR: u32 = 1;
 pub const LAYER_INSIDE: u32 = 2;
 /// No sea where this is nearest (Unity: the sea's excluder); [`DryBox`]es narrow it.
 pub const LAYER_NO_SEA: u32 = 4;
+/// Drawn in the frame, in no mirror's picture: the eye's own arms.
+pub const LAYER_NOT_MIRRORED: u32 = 8;
+/// Drawn in mirrors' pictures alone: the eye's own body.
+pub const LAYER_MIRRORED_ONLY: u32 = 16;
 pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
 /// Wet up to height `below` (ADR 0016, after Lagarde); with `sea`, a reach over the sea (0048).
@@ -453,6 +459,7 @@ pub struct Renderer {
     exposure_gpu: exposure::ExposureGpu,
     lights_gpu: lights::LightsGpu,
     probe_gpu: probe::ProbeGpu,
+    mirror_gpu: mirror::MirrorGpu,
     rooms_gpu: rooms::RoomsGpu,
     last_frame: Option<std::time::Instant>,
     bench_target: Option<(u32, u32, wgpu::TextureView)>,
@@ -591,6 +598,8 @@ impl Renderer {
         let lights_gpu = lights::LightsGpu::new(device, &instances.buffer);
         let probe_gpu = probe::ProbeGpu::new(device);
         probe_gpu.write(&ctx.queue, false);
+        let mirror_gpu = mirror::MirrorGpu::new(device, scene);
+        mirror_gpu.write(&ctx.queue, &[]);
         let rooms_gpu = rooms::RoomsGpu::new(device);
         let motion = motion::MotionGpu::new(device, &ctx.queue, instances.capacity);
         let taa = taa::Taa::new(
@@ -651,6 +660,7 @@ impl Renderer {
                 exposure_state: &exposure_gpu.state,
                 lights: &lights_gpu,
                 probe: &probe_gpu,
+                mirror: &mirror_gpu,
                 screen: &screen_gpu,
                 probe_sh: &probe_sh,
                 air: &air,
@@ -740,6 +750,7 @@ impl Renderer {
             exposure_gpu,
             lights_gpu,
             probe_gpu,
+            mirror_gpu,
             rooms_gpu,
             last_frame: None,
             bench_target: None,
@@ -978,6 +989,7 @@ impl Renderer {
             },
             scene,
         );
+        self.mirror_gpu.resize(device, scene);
         self.remake_frame_bind_group();
     }
 
