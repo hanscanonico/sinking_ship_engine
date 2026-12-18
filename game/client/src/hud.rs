@@ -256,7 +256,11 @@ pub fn draw_hud(
         // Clear of the readouts at either side.
         let words = pack(ui, &model.spectating, &style, area.w - 2.0 * 340.0);
         let size = ui.measure(&words, &style, None);
-        let lift = if model.over_replay { 150.0 } else { 0.0 };
+        let lift = if model.over_replay {
+            crate::menus::REPLAY_PLATE_H + 20.0
+        } else {
+            0.0
+        };
         let plate = Rect::new(
             c.x - size.x * 0.5 - 14.0,
             area.bottom() - lift - size.y - 16.0,
@@ -1410,6 +1414,7 @@ mod tests {
             ],
             spectating: String::new(),
             over_replay: false,
+            free_eye: false,
             dials: match_hud::Dials {
                 heel_deg: 31.0,
                 trim_deg: -4.0,

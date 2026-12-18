@@ -180,6 +180,8 @@ pub struct HudModel {
     pub spectating: String,
     /// The spectating line sits over a replay's plate.
     pub over_replay: bool,
+    /// The eye flies free of every seat.
+    pub free_eye: bool,
     pub dials: Dials,
     /// A lurch, a deck going.
     pub chips: Vec<String>,
@@ -381,6 +383,7 @@ impl MatchHud {
             hints,
             spectating,
             over_replay: view.replay,
+            free_eye: view.free,
             dials,
             chips,
             blink: tick / BLINK_TICKS % 2 == 1,

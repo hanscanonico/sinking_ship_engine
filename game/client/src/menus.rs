@@ -1767,7 +1767,15 @@ pub enum ReplayPress {
     /// The next frame kept as a picture, the plate not in it (ADR 0186).
     Photo,
     Leave,
+    /// To `tick` of its match, the eyes kept in `seat` (ADR 0199).
+    Seek {
+        tick: i32,
+        seat: i32,
+    },
 }
+
+/// Ticks Left and Right step a replay by: ten seconds.
+pub const REPLAY_STEP: i32 = 10 * sim::ticks::Ticks::RATE;
 
 const REPLAY_ROW: f32 = 64.0;
 
@@ -1918,6 +1926,12 @@ pub struct ReplayPlate {
     pub play: String,
     /// "1×", "2×", "4×".
     pub pace: String,
+    /// Shown, and its match's last.
+    pub ticks: (i32, i32),
+    /// The seat whose eyes it is in, or was before the eye flew free.
+    pub eyes: i32,
+    /// Left and Right step it: not while they fly a free eye.
+    pub stepped: bool,
 }
 
 impl ReplayPlate {
@@ -1927,7 +1941,7 @@ impl ReplayPlate {
         keys: &KeyWords,
         replay: &ReplayFile,
         tick: i32,
-        eyes: i32,
+        (eyes, free): (i32, bool),
         (paused, pace): (bool, f64),
         to_list: bool,
     ) -> ReplayPlate {
@@ -1962,7 +1976,7 @@ impl ReplayPlate {
         } else {
             (lang.key("Space"), lang.key("Esc"))
         };
-        let hints = [
+        let mut hints = vec![
             hint(&pause, "pause"),
             hint(
                 &format!(
@@ -1972,9 +1986,13 @@ impl ReplayPlate {
                 ),
                 "seat",
             ),
-            hint(&leave, if to_list { "back" } else { "menu" }),
-        ]
-        .join(crate::ui_look::SEPARATOR);
+        ];
+        let stepped = eyes >= 0 && !free;
+        if stepped {
+            hints.push("← → 10 s".to_string());
+        }
+        hints.push(hint(&leave, if to_list { "back" } else { "menu" }));
+        let hints = hints.join(crate::ui_look::SEPARATOR);
         ReplayPlate {
             clock: format!(
                 "{} / {}",
@@ -1990,8 +2008,20 @@ impl ReplayPlate {
                 lang.t("Pause")
             },
             pace: format!("{pace}×"),
+            ticks: (tick.min(last), last),
+            eyes,
+            stepped,
         }
     }
+}
+
+/// The replay's plate, its timeline's row included.
+pub const REPLAY_PLATE_H: f32 = 130.0 + REPLAY_LINE_H;
+const REPLAY_LINE_H: f32 = 16.0;
+
+/// The timeline: its match from the left edge to the right, a click anywhere on it a moment.
+fn replay_timeline(inner: Rect) -> Rect {
+    Rect::new(inner.x, inner.y + QUIET_H + 10.0, inner.w, 4.0)
 }
 
 pub fn draw_replay_plate(
@@ -2001,7 +2031,7 @@ pub fn draw_replay_plate(
     plate: &ReplayPlate,
 ) -> Option<ReplayPress> {
     let screen = ui.screen();
-    let size = Vec2::new(660.0, 130.0);
+    let size = Vec2::new(660.0, REPLAY_PLATE_H);
     let outer = Rect::new(
         (screen.w - size.x) * 0.5,
         screen.h - 20.0 - size.y,
@@ -2011,6 +2041,26 @@ pub fn draw_replay_plate(
     look.plaque(ui, outer);
     let inner = outer.inset_xy(28.0, 16.0);
     let mut pressed = None;
+    let (tick, last) = plate.ticks;
+    let line = replay_timeline(inner);
+    // Wider than it is drawn: a click just past an end is that end.
+    let over = ui.interact(Id::new("replay.timeline"), line.inset_xy(-6.0, -6.0), false);
+    let share = if last > 0 {
+        (tick as f32 / last as f32).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    ui.rect(line, FIELD_BORDER, 2.0);
+    ui.rect(Rect::new(line.x, line.y, line.w * share, line.h), GOLD, 2.0);
+    let knob = Rect::new(line.x + line.w * share - 5.0, line.y - 3.0, 10.0, 10.0);
+    ui.rect(knob, if over.hovered { LIT } else { GOLD }, 5.0);
+    if let (true, Some(mouse)) = (over.clicked && last > 0, ui.input().mouse) {
+        let share = ((mouse.x - line.x) / line.w).clamp(0.0, 1.0);
+        pressed = Some(ReplayPress::Seek {
+            tick: (share * last as f32).round() as i32,
+            seat: plate.eyes,
+        });
+    }
     let button_w = 110.0;
     let play = Rect::new(inner.x, inner.y, button_w, QUIET_H);
     if ui
@@ -2049,7 +2099,7 @@ pub fn draw_replay_plate(
     let clock = TextStyle::new(look.serif_bold, 20.0, PAPER).align(Align::Center);
     ui.text_in(middle, &plate.clock, &clock, VAlign::Middle);
     let line = TextStyle::new(look.serif, 16.0, SAND).align(Align::Center);
-    let mut y = inner.y + QUIET_H + 6.0;
+    let mut y = inner.y + QUIET_H + 6.0 + REPLAY_LINE_H;
     let said = if plate.result.is_empty() {
         plate.seat.clone()
     } else {
@@ -2652,6 +2702,50 @@ mod tests {
         }
         ui.finish();
         assert!(lists >= 5 * 6, "{lists} lists");
+    }
+
+    #[test]
+    fn a_click_on_the_replays_timeline_asks_for_its_moment() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let lang = Language::english();
+        let plate = ReplayPlate {
+            clock: "00:10.0 / 01:40.0".into(),
+            seat: "Through your own eyes".into(),
+            result: String::new(),
+            hints: String::new(),
+            play: "Pause".into(),
+            pace: "1×".into(),
+            ticks: (300, 3000),
+            eyes: 3,
+            stepped: true,
+        };
+        let (w, h) = (SIZE[0] as f32, SIZE[1] as f32);
+        let outer = Rect::new(
+            (w - 660.0) * 0.5,
+            h - 20.0 - REPLAY_PLATE_H,
+            660.0,
+            REPLAY_PLATE_H,
+        );
+        let line = replay_timeline(outer.inset_xy(28.0, 16.0));
+        let mut click = |x: f32| {
+            let at = Vec2::new(x, line.y + 2.0);
+            let mut pressed = None;
+            for down in [false, true, false] {
+                let input = Input {
+                    mouse: Some(at),
+                    mouse_down: down,
+                    ..Input::default()
+                };
+                let mut ui = ctx.begin(SIZE, 1.0, input);
+                pressed = pressed.or(draw_replay_plate(&mut ui, &look, &lang, &plate));
+                ui.finish();
+            }
+            pressed
+        };
+        let wanted = |tick| Some(ReplayPress::Seek { tick, seat: 3 });
+        assert_eq!(click(line.x + line.w * 0.75), wanted(2250));
+        assert_eq!(click(line.x - 3.0), wanted(0));
+        assert_eq!(click(line.right() + 3.0), wanted(3000));
     }
 
     #[test]
