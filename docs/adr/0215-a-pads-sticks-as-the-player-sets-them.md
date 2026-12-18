@@ -28,7 +28,8 @@ use of one hand, walks with the right stick: every game sold for a pad offers bo
 - ADR 0164 item 3's 0.2 is now the default, not the rule.
 - Seen on the GPU by a script's pad, in French, swapped and at 40 %: the right stick walked
   the seat; the left held at 30 % for three seconds turned the look by nothing, and at its
-  rim turned it. In two earlier runs from other seeds the look moved 3.6° while the stick
-  was inside its dead zone; two runs made to find it again showed none, and its cause was
-  not found.
+  rim turned it. In two earlier runs the look moved 3.6° while the stick was inside its dead
+  zone, and two runs made to find it again showed none. Its likely cause, found after: a
+  script that played the seat by its keys or pad let the real mouse's movement through, so a
+  hand on the owner's mouse turned the look. A scripted seat now leaves it out.
 - No real pad was held, and no drifting one.

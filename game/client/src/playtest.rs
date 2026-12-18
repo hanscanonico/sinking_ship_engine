@@ -1083,7 +1083,7 @@ impl Playtest {
         self.keyed
     }
 
-    /// The window's input with the script's keys and pointer put in; `None` if it has neither.
+    /// The window's input with the script's keys, pad and pointer put in; `None` if it has none.
     pub fn input(
         &self,
         base: &shoal_app::Input,
@@ -1091,10 +1091,15 @@ impl Playtest {
         grab_asked: bool,
     ) -> Option<shoal_app::Input> {
         let keys = !self.held_keys.is_empty() || !self.taps.is_empty() || !self.typed.is_empty();
-        if !self.on_pad && !self.unplugged && !keys && self.pointer.is_none() {
+        let none = !self.on_pad && !self.unplugged && !keys && self.pointer.is_none();
+        if none && !self.keyed {
             return None;
         }
         let mut input = base.clone();
+        if self.keyed {
+            // The owner's own mouse, moved while the script plays the seat, turned its look.
+            input.mouse_delta = (0.0, 0.0);
+        }
         if self.unplugged {
             input.lose_pad();
         }
@@ -1434,6 +1439,58 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_script_that_plays_the_seat_by_its_keys_is_not_turned_by_the_real_mouse() {
+        let log = std::env::temp_dir().join(format!("lod-playtest-mouse-{}", std::process::id()));
+        let clock = crate::clock::Frames::new();
+        let mut real = shoal_app::Input::default();
+        real.mouse_delta = (30.0, -4.0);
+        let frame = |playtest: &mut Playtest| {
+            let note = FrameNote {
+                fps: 60.0,
+                frame_ms: 16.0,
+                exposure: &|| 0.0,
+                labels: Vec::new(),
+            };
+            playtest.frame(None, 1.0 / 60.0, note);
+        };
+        let script = |text: &str| {
+            Playtest::new(
+                Some(text),
+                false,
+                true,
+                log.to_str().unwrap(),
+                None,
+                clock.clone(),
+            )
+            .expect("a script")
+        };
+
+        // A script that holds nothing leaves the window's input as it is, mouse and all.
+        let mut watching = script("wait 1");
+        frame(&mut watching);
+        assert!(watching.input(&real, (1600, 900), true).is_none());
+
+        let mut playing = script("hold_key w; wait 0.5; release_key w");
+        frame(&mut playing);
+        let input = playing.input(&real, (1600, 900), true).expect("a key held");
+        assert!(input.key(shoal_app::KeyCode::KeyW));
+        assert_eq!(
+            input.mouse_delta,
+            (0.0, 0.0),
+            "the real mouse is not the script's"
+        );
+        // The key let go, the seat is still the script's.
+        clock.set(1.0);
+        frame(&mut playing);
+        let input = playing
+            .input(&real, (1600, 900), true)
+            .expect("still keyed");
+        assert!(!input.key(shoal_app::KeyCode::KeyW));
+        assert_eq!(input.mouse_delta, (0.0, 0.0));
+        let _ = std::fs::remove_file(&log);
+    }
 
     #[test]
     fn a_script_runs_by_the_matchs_clock() {
