@@ -35,6 +35,7 @@ mod menu_view;
 pub mod menus;
 mod mirrors;
 pub mod online;
+mod opening;
 mod overlay;
 mod pad;
 mod paints;
@@ -331,6 +332,7 @@ pub fn run() {
         room_time: None,
         bot_profiles: std::collections::HashMap::new(),
         wet_eye: Default::default(),
+        opening: None,
     };
     #[cfg(feature = "dev")]
     if let Some(path) = &args.shot {
