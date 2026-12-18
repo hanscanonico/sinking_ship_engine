@@ -8,7 +8,7 @@ use shell::replays::{ReplaysChoice, ReplaysMenu};
 use shell::room_screen::{RoomInput, RoomModel};
 use shell::settings_menu::{self, Control, Setting, SettingsInput, SettingsMenu};
 use shell::{KeyWords, Language, Seats, Words};
-use shoal_ui::{Align, Color, Column, Id, Rect, TextStyle, Ui, VAlign, Vec2};
+use shoal_ui::{Align, ButtonStyle, Color, Column, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 use sim::match_transcript::MatchTranscript;
 use sim::replay_file::ReplayFile;
 
@@ -655,15 +655,17 @@ pub fn draw_main_menu(
         out.push(MenuInput::Online);
     }
     col.next(16.0);
-    let quiet = look.button_quiet();
-    for (cell, (id, label, input)) in col.next(QUIET_H).columns(5, 6.0).into_iter().zip([
+    let quiet = [
         ("menu.replays", "Replays", MenuInput::Replays),
         ("menu.logbook", "Logbook", MenuInput::Logbook),
         ("menu.settings", "Settings", MenuInput::Settings),
         ("menu.credits", "Credits", MenuInput::Credits),
         ("menu.quit", "Quit", MenuInput::Quit),
-    ]) {
-        if ui.button(id, cell, &lang.t(label), &quiet).clicked {
+    ];
+    let words: Vec<String> = quiet.iter().map(|(_, label, _)| lang.t(label)).collect();
+    let (style, cells) = fitted(ui, look, col.next(QUIET_H), &words);
+    for ((id, _, input), (cell, said)) in quiet.into_iter().zip(cells.into_iter().zip(&words)) {
+        if ui.button(id, cell, said, &style).clicked {
             out.push(input);
         }
     }
@@ -1560,6 +1562,39 @@ pub fn draw_settings(
         out = Some(SettingsInput::Back);
     }
     out
+}
+
+/// A row's buttons, each as wide as its words and a like share of the rest.
+fn fitted(ui: &mut Ui, look: &UiLook, row: Rect, words: &[String]) -> (ButtonStyle, Vec<Rect>) {
+    const GAP: f32 = 6.0;
+    /// Logical pixels a word keeps round it.
+    const ROOM: f32 = 14.0;
+    let count = words.len().max(1) as f32;
+    let free = row.w - GAP * (count - 1.0);
+    let mut laid = None;
+    for size in [18.0, 16.0, 14.0] {
+        let style = look.button(size);
+        let wide: Vec<f32> = words
+            .iter()
+            .map(|said| ui.measure(said, &style.text, None).x)
+            .collect();
+        let spare = (free - wide.iter().sum::<f32>()) / count;
+        laid = Some((style, wide, spare));
+        if spare >= ROOM {
+            break;
+        }
+    }
+    let (style, wide, spare) = laid.expect("a size tried");
+    let mut x = row.x;
+    let cells = wide
+        .iter()
+        .map(|w| {
+            let cell = Rect::new(x, row.y, w + spare, row.h);
+            x += w + spare + GAP;
+            cell
+        })
+        .collect();
+    (style, cells)
 }
 
 /// `CreditsMenu.uxml`, under `title`; `scroll` in logical pixels, kept by the caller. True on Back.
@@ -2484,6 +2519,34 @@ mod tests {
             Some(SettingsAction::Listen("jump".into()))
         );
         assert_eq!(menu.rebinding.as_deref(), Some("jump"));
+    }
+
+    #[test]
+    fn the_menus_quiet_buttons_hold_their_words_in_every_language() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let root = std::path::PathBuf::from(bots::data_root());
+        let row = Rect::new(80.0, 800.0, 414.0, 34.0);
+        for code in ["en", "fr", "es"] {
+            let lang = Language::load(code, &root);
+            let said = ["Replays", "Logbook", "Settings", "Credits", "Quit"].map(|w| lang.t(w));
+            let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+            let (style, cells) = fitted(&mut ui, &look, row, &said);
+            for (cell, word) in cells.iter().zip(&said) {
+                let wide = ui.measure(word, &style.text, None).x;
+                assert!(
+                    cell.w >= wide + 12.0,
+                    "{code}: {word} in {} of {wide}",
+                    cell.w
+                );
+            }
+            ui.finish();
+            let last = cells.last().unwrap();
+            assert!(
+                (last.right() - row.right()).abs() < 0.01,
+                "{code}: the row is filled"
+            );
+            assert!(cells.windows(2).all(|pair| pair[1].x > pair[0].right()));
+        }
     }
 
     #[test]

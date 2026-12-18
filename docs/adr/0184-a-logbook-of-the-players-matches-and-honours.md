@@ -22,6 +22,9 @@ played: none of it was kept, and nothing was left to play for once a match was w
    ships, the honours earned and those still to earn. Honours a match earned are said on its
    results, under her fate.
 
+5. **The menu's five quiet buttons are each as wide as their words**, in the largest of three
+   sizes that leaves them room: five like columns cut "Paramètres" and "Repeticiones" short.
+
 ## Consequences
 
 - A playtest keeps its own (its settings folder), never the player's.

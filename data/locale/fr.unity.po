@@ -1644,7 +1644,7 @@ msgstr "Conseils aux nouveaux joueurs"
 # Logbook
 
 msgid "Logbook"
-msgstr "Journal de bord"
+msgstr "Journal"
 
 msgid "Service"
 msgstr "États de service"
