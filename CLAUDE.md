@@ -181,7 +181,10 @@ The soak (CPU, no window): bots-only matches played to their end, every tick che
 (positions finite, seats on their floors, knockouts consistent, matches ending, no panic;
 stuck bots and eyes in her solids reported softly). Run it after changing the sim or the bots; a finding's repro line
 replays with `--ships S --seeds N --seats K`, and `--trace FROM..TO --trace-seats a,b` follows
-it tick by tick. ADR 0020. Her shapes are built ahead of each match, as the game builds them
+it tick by tick (each seat's goal and next leg, her cargo). ADR 0020. A change to the bots is
+judged over 960 matches (`--ships barque,ferry,steamer,trawler,tug --seeds 1..192 --seats 8
+--no-replay`, ~8 min) by distinct bots stuck and by each match's `events` in `report.json`
+(shoves landed, bonuses taken, seats out): fewer matches say little (ADR 0228). Her shapes are built ahead of each match, as the game builds them
 (`--cold`: by their first readers, on their ticks; ADR 0084). Each match is replayed from its
 log, cold, to the same digest (`--no-replay` skips it), and the quick set's digests are held to `game/bots/soak_baseline.txt`: it ends on
 "soak digests: SAME" or "CHANGED n of m" (exit 1); `--accept` takes the new ones, for a change
