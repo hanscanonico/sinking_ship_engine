@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use shell::credits;
+use shell::daily::{self, Daily};
 use shell::lessons::Lessons;
 use shell::logbook::{Entry, Honour, Logbook, Played};
 use shell::main_menu::{MainMenu, MenuAction, MenuInput};
@@ -348,6 +349,8 @@ pub struct Flow {
     logged: bool,
     earned: Vec<Honour>,
     night: bool,
+    /// The day whose sinking the match played is, if it is one (ADR 0190).
+    daily: Option<u32>,
     /// For a rematch.
     last: Option<MatchChoices>,
     lessons: Lessons,
@@ -469,6 +472,7 @@ impl Flow {
             logged: false,
             earned: Vec::new(),
             night: false,
+            daily: None,
             last: None,
             lessons: Lessons::default(),
             config: None,
@@ -678,6 +682,7 @@ impl Flow {
         let played = Played {
             night: self.night,
             online,
+            daily: self.daily.filter(|_| !online),
         };
         self.earned = self.logbook.enter(entry, played, self.menu.ship_names());
         if let Err(why) = self.logbook.save(&self.logbook_path) {
@@ -756,6 +761,28 @@ impl Flow {
     #[cfg(test)]
     pub fn paused(&self) -> bool {
         pause_menu::shown(self.state == State::Paused, false, false)
+    }
+
+    /// The day's sinking as the player's clock has the day.
+    pub fn today(&self) -> Daily {
+        let day = daily::day_of(now_unix().div_euclid(1000), utc_offset_seconds());
+        Daily::of(day, self.menu.ship_names().len())
+    }
+
+    /// "Today's sinking · Steamer", with the best made of it once played.
+    pub fn daily_words(&self) -> String {
+        let today = self.today();
+        let ship = self.menu.ship_names().get(today.ship);
+        let ship = ship.map_or_else(String::new, |name| self.lang.titled(name));
+        match self.logbook.daily_best(today.day) {
+            Some((place, _)) => shell::f!(
+                self.lang,
+                "Today's sinking · %s · best %s",
+                ship.as_str(),
+                self.lang.ordinal(place).as_str()
+            ),
+            None => shell::f!(self.lang, "Today's sinking · %s", ship.as_str()),
+        }
     }
 
     /// Where the last picture went, for the few seconds its line says so.
@@ -1386,7 +1413,23 @@ impl Flow {
 
     fn menu_action(&mut self, action: MenuAction) -> Vec<Effect> {
         match action {
-            MenuAction::Play(choices) => self.play(choices, false),
+            MenuAction::Play(choices) => {
+                self.daily = None;
+                self.play(choices, false)
+            }
+            MenuAction::PlayDaily => {
+                let today = self.today();
+                let mut choices = MatchChoices::new();
+                choices.ship = self.menu.ship_names()[today.ship].clone();
+                choices.seed_text = today.seed.to_string();
+                let problems = choices.problems(&self.rules);
+                if !problems.is_empty() {
+                    self.menu.problem = problems.join("\n");
+                    return Vec::new();
+                }
+                self.daily = Some(today.day);
+                self.play(choices, false)
+            }
             MenuAction::PickTime(time) => {
                 self.settings.time_of_day = drawing::dusk::code(time).to_string();
                 self.save_settings();
@@ -1477,7 +1520,10 @@ impl Flow {
         }
         match self.screen.press(self.now, press, playable, baking) {
             Some(ResultsAction::Again) => match self.last.clone() {
-                Some(choices) => self.play(choices.with_seed(""), true),
+                Some(choices) => {
+                    self.daily = None;
+                    self.play(choices.with_seed(""), true)
+                }
                 None => self.back_to_menu(),
             },
             Some(ResultsAction::Menu) => self.back_to_menu(),
@@ -1946,6 +1992,50 @@ mod tests {
         let effects = flow.press(Press::PauseKey);
         assert_eq!(flow.state(), State::Paused);
         assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
+    }
+
+    #[test]
+    fn the_days_sinking_is_played_on_its_ship_and_seed_and_entered_as_the_days() {
+        let folder = temp_folder("daily");
+        let mut flow = flow(&folder);
+        flow.update(0.0, None);
+        let today = flow.today();
+        let ship = flow.menu().ship_names()[today.ship].clone();
+        assert!(flow.daily_words().starts_with("Today's sinking · "));
+        assert!(!flow.daily_words().contains("best"));
+
+        let effects = flow.press(Press::Menu(MenuInput::Daily));
+        let (config, seat) = started(&effects);
+        assert_eq!(seat, 0);
+        assert_eq!(config.ship.resource_name, ship);
+        assert_eq!(config.match_seed, i64::from(today.seed));
+        assert!(
+            flow.press(Press::Menu(MenuInput::Daily)).is_empty(),
+            "held while it bakes"
+        );
+        flow.made(Ok(()));
+        let entry = Entry {
+            ship,
+            seats: config.seats,
+            place: 3,
+            dry_ticks: 900,
+            shoves: 2,
+            knockouts: 0,
+        };
+        let ended = Ending {
+            over: true,
+            entry: Some(Arc::new(entry)),
+            ..Ending::default()
+        };
+        flow.update(1.0, Some(&ended));
+        let kept = Logbook::read(&Logbook::path_in(&folder));
+        assert_eq!(kept.daily_best(today.day), Some((3, 900)));
+        assert_eq!((kept.daily_days, kept.daily_run), (1, 1));
+        assert!(
+            flow.daily_words().ends_with("best 3rd"),
+            "{}",
+            flow.daily_words()
+        );
     }
 
     #[test]

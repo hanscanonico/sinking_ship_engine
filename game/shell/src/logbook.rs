@@ -48,6 +48,8 @@ impl Entry {
 pub struct Played {
     pub night: bool,
     pub online: bool,
+    /// The day whose sinking it was ([`crate::daily::day_of`]).
+    pub daily: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -61,13 +63,14 @@ pub enum Honour {
     OpenWaters,
     ThreeInARow,
     EveryDeck,
+    SevenTides,
     OldSalt,
     FiftySinkings,
     Admiral,
 }
 
 impl Honour {
-    pub const ALL: [Honour; 12] = [
+    pub const ALL: [Honour; 13] = [
         Honour::LastOneDry,
         Honour::DryFeet,
         Honour::Brawler,
@@ -77,6 +80,7 @@ impl Honour {
         Honour::OpenWaters,
         Honour::ThreeInARow,
         Honour::EveryDeck,
+        Honour::SevenTides,
         Honour::OldSalt,
         Honour::FiftySinkings,
         Honour::Admiral,
@@ -94,6 +98,7 @@ impl Honour {
             Honour::OpenWaters => "open_waters",
             Honour::ThreeInARow => "three_in_a_row",
             Honour::EveryDeck => "every_deck",
+            Honour::SevenTides => "seven_tides",
             Honour::OldSalt => "old_salt",
             Honour::FiftySinkings => "fifty_sinkings",
             Honour::Admiral => "admiral",
@@ -112,6 +117,7 @@ impl Honour {
             Honour::OpenWaters => ("Open waters", "Win a match online."),
             Honour::ThreeInARow => ("Three in a row", "Win three matches running."),
             Honour::EveryDeck => ("Every deck", "Win aboard every ship of the fleet."),
+            Honour::SevenTides => ("Seven tides", "Play the day's sinking seven days running."),
             Honour::OldSalt => ("Old salt", "Win ten matches."),
             Honour::FiftySinkings => ("Fifty sinkings", "Play fifty matches."),
             Honour::Admiral => ("Admiral", "Win fifty matches."),
@@ -146,6 +152,14 @@ pub struct Logbook {
     /// Wins running now, and the longest such run.
     pub run: u32,
     pub best_run: u32,
+    /// The last day whose sinking was played, 0 for none, and the best made of it.
+    pub daily_day: u32,
+    pub daily_place: i32,
+    pub daily_dry_ticks: i32,
+    /// Days whose sinking was played: in all, running now, and the longest such run.
+    pub daily_days: u32,
+    pub daily_run: u32,
+    pub daily_best_run: u32,
     /// By her resource name.
     pub ships: BTreeMap<String, ShipRecord>,
     /// In the order earned.
@@ -184,6 +198,12 @@ impl Logbook {
             longest_dry_ticks: whole(saved, "longestDryTicks") as i32,
             run: whole(saved, "run") as u32,
             best_run: whole(saved, "bestRun") as u32,
+            daily_day: whole(saved, "dailyDay") as u32,
+            daily_place: whole(saved, "dailyPlace") as i32,
+            daily_dry_ticks: whole(saved, "dailyDryTicks") as i32,
+            daily_days: whole(saved, "dailyDays") as u32,
+            daily_run: whole(saved, "dailyRun") as u32,
+            daily_best_run: whole(saved, "dailyBestRun") as u32,
             ships: ships
                 .into_iter()
                 .flatten()
@@ -231,6 +251,12 @@ impl Logbook {
             "longestDryTicks": self.longest_dry_ticks,
             "run": self.run,
             "bestRun": self.best_run,
+            "dailyDay": self.daily_day,
+            "dailyPlace": self.daily_place,
+            "dailyDryTicks": self.daily_dry_ticks,
+            "dailyDays": self.daily_days,
+            "dailyRun": self.daily_run,
+            "dailyBestRun": self.daily_best_run,
             "ships": ships,
             "honours": self.honours.iter().map(|h| h.code()).collect::<Vec<_>>(),
         })
@@ -259,6 +285,9 @@ impl Logbook {
             ship.best_place = entry.place;
         }
         ship.longest_dry_ticks = ship.longest_dry_ticks.max(entry.dry_ticks);
+        if let Some(day) = played.daily {
+            self.enter_daily(day, entry);
+        }
 
         let won_aboard = |name: &String| self.ships.get(name).is_some_and(|ship| ship.wins > 0);
         let earned = |honour: Honour| match honour {
@@ -271,6 +300,7 @@ impl Logbook {
             Honour::OpenWaters => won && played.online,
             Honour::ThreeInARow => self.run >= 3,
             Honour::EveryDeck => !fleet.is_empty() && fleet.iter().all(won_aboard),
+            Honour::SevenTides => self.daily_run >= 7,
             Honour::OldSalt => self.wins >= 10,
             Honour::FiftySinkings => self.matches >= 50,
             Honour::Admiral => self.wins >= 50,
@@ -281,6 +311,29 @@ impl Logbook {
             .collect();
         self.honours.extend(&new);
         new
+    }
+
+    /// A day's sinking played: the best of the day kept, and the days running counted.
+    fn enter_daily(&mut self, day: u32, entry: &Entry) {
+        let made = (entry.place, -entry.dry_ticks);
+        if self.daily_days > 0 && day == self.daily_day {
+            if made < (self.daily_place, -self.daily_dry_ticks) {
+                (self.daily_place, self.daily_dry_ticks) = (entry.place, entry.dry_ticks);
+            }
+            return;
+        }
+        let next = self.daily_days > 0 && self.daily_day.checked_add(1) == Some(day);
+        self.daily_run = if next { self.daily_run + 1 } else { 1 };
+        self.daily_best_run = self.daily_best_run.max(self.daily_run);
+        self.daily_days += 1;
+        (self.daily_day, self.daily_place, self.daily_dry_ticks) =
+            (day, entry.place, entry.dry_ticks);
+    }
+
+    /// The best made of `day`'s sinking, if it was played: the place and the ticks dry.
+    pub fn daily_best(&self, day: u32) -> Option<(i32, i32)> {
+        (self.daily_days > 0 && self.daily_day == day)
+            .then_some((self.daily_place, self.daily_dry_ticks))
     }
 
     /// The page as lines; `named` gives a ship's name from her resource name.
@@ -332,8 +385,13 @@ impl Logbook {
                     clock(self.longest_dry_ticks).as_str()
                 ),
             ),
-            (Kind::Heading, lang.t("Ships")),
         ];
+        if self.daily_days > 0 {
+            let days = f!(lang, "Days' sinkings played · %d", self.daily_days as i64);
+            let running = f!(lang, "Most days running · %d", self.daily_best_run as i64);
+            lines.extend([(Kind::Row, days), (Kind::Row, running)]);
+        }
+        lines.push((Kind::Heading, lang.t("Ships")));
         for (ship, record) in &self.ships {
             let line = f!(
                 lang,

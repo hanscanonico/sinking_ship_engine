@@ -2,6 +2,7 @@
 
 pub mod code_slots;
 pub mod credits;
+pub mod daily;
 pub mod dial_text;
 pub mod feed_text;
 pub mod files;

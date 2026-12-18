@@ -407,6 +407,7 @@ fn main() {
     let menu_view = menus::MenuView {
         version: shell::menu_text::version("0.1.0"),
         typed: menus::Typed::default(),
+        daily: "Today's sinking · Steamer".to_string(),
     };
     // The pointer over Watch.
     let over_watch = Input {

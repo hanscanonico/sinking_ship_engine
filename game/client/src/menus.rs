@@ -50,6 +50,8 @@ pub struct Typed {
 pub struct MenuView {
     pub version: String,
     pub typed: Typed,
+    /// The day's sinking's button, said whole (`Flow::daily_words`).
+    pub daily: String,
 }
 
 /// `.screen`'s scrim behind a plate over the world (pause, settings).
@@ -502,6 +504,8 @@ pub fn draw_main_menu(
         + problem_h
         + 16.0
         + MAIN_H
+        + 8.0
+        + QUIET_H
         + 16.0
         + QUIET_H;
     let size = plate_size(Vec2::new(inner_w, inner_h));
@@ -653,6 +657,19 @@ pub fn draw_main_menu(
         && !menu.baking
     {
         out.push(MenuInput::Online);
+    }
+    col.next(8.0);
+    let daily = if menu.baking {
+        look.button_off(17.0)
+    } else {
+        look.button(17.0)
+    };
+    if ui
+        .button("menu.daily", col.next(QUIET_H), &view.daily, &daily)
+        .clicked
+        && !menu.baking
+    {
+        out.push(MenuInput::Daily);
     }
     col.next(16.0);
     let quiet = [
@@ -2098,7 +2115,7 @@ mod tests {
         let inner_w = MENU_W - 2.0 * (PAD_X + BORDER);
         let bottom = SIZE[1] as f32 - 64.0 - BORDER - PAD_Y;
         let quiet_y = bottom - QUIET_H * 0.5;
-        let play_y = bottom - QUIET_H - 16.0 - MAIN_H * 0.5;
+        let play_y = bottom - QUIET_H - 16.0 - QUIET_H - 8.0 - MAIN_H * 0.5;
         let quiet_w = (inner_w - 3.0 * 6.0) / 4.0;
         (
             Vec2::new(inner_x + 20.0, play_y),
@@ -2152,6 +2169,13 @@ mod tests {
         let (play, quit) = play_and_quit();
         assert_eq!(click(&mut ctx, &look, &menu, play), [MenuInput::Play]);
         assert_eq!(click(&mut ctx, &look, &menu, quit), [MenuInput::Quit]);
+        // The day's sinking, the whole row under Play.
+        let daily = Vec2::new(play.x, play.y + MAIN_H * 0.5 + 8.0 + QUIET_H * 0.5);
+        assert_eq!(click(&mut ctx, &look, &menu, daily), [MenuInput::Daily]);
+        assert!(matches!(
+            menu.input(&rules(), MenuInput::Daily),
+            Some(MenuAction::PlayDaily)
+        ));
         let online = Vec2::new(64.0 + MENU_W - BORDER - PAD_X - 20.0, play.y);
         assert_eq!(click(&mut ctx, &look, &menu, online), [MenuInput::Online]);
         assert!(matches!(
