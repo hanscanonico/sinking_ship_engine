@@ -1593,17 +1593,51 @@ fn language_apart(controls: &[Control]) -> (&[Control], Option<&Control>) {
     }
 }
 
+/// Between the settings plate and the screen's top and bottom, at the least.
+const SETTINGS_EDGE: f32 = 8.0;
+
+/// Where a settings page stands scrolled (ADR 0220), kept by the caller between frames.
+#[derive(Default)]
+pub struct PageScroll {
+    at: f32,
+    page: usize,
+    followed: Option<Id>,
+}
+
+/// `at` moved the least that shows `top..bottom` in a view `tall` high.
+fn into_view(at: f32, (top, bottom): (f32, f32), tall: f32) -> f32 {
+    if top < at {
+        top
+    } else if bottom > at + tall {
+        bottom - tall
+    } else {
+        at
+    }
+}
+
+fn control_id(control: &Control) -> Option<Id> {
+    match control {
+        Control::Slider { setting, .. }
+        | Control::Toggle { setting, .. }
+        | Control::List { setting, .. } => Some(setting_id(*setting)),
+        Control::Key { .. } => None,
+    }
+}
+
 /// The settings plate's heights, found before it is drawn so that it can be centred.
 struct SettingsRoom {
     title_h: f32,
     tab_h: f32,
+    /// Of its rows, what is shown at once.
     page_h: f32,
+    rows_h: f32,
     keys: bool,
     /// The whole plate, its moulding in.
     outer: Vec2,
 }
 
 fn settings_room(ui: &mut Ui, look: &UiLook, page: &[Control], foot: bool) -> SettingsRoom {
+    let tall = ui.screen().h;
     let inner_w = 700.0 - 2.0 * (PAD_X + BORDER);
     let title_h = 30.0 * 1.4;
     let tab_h = 19.0 * 1.4 + 12.0;
@@ -1623,11 +1657,21 @@ fn settings_room(ui: &mut Ui, look: &UiLook, page: &[Control], foot: bool) -> Se
     }
     .max(150.0);
     let foot_h = if foot { 10.0 + 7.0 + CHOICE } else { 0.0 };
-    let inner_h = title_h + 12.0 + tab_h + 14.0 + page_h + foot_h + 16.0 + MAIN_H;
+    let rest_h = title_h + 12.0 + tab_h + 14.0 + foot_h + 16.0 + MAIN_H;
+    let rows_h = page_h;
+    // The keys stand in two columns and are not scrolled: a test holds them to the screen.
+    let page_h = if keys {
+        rows_h
+    } else {
+        let most = tall - 2.0 * SETTINGS_EDGE - plate_size(Vec2::ZERO).y - rest_h;
+        rows_h.min(most.max(3.0 * CHOICE))
+    };
+    let inner_h = rest_h + page_h;
     SettingsRoom {
         title_h,
         tab_h,
         page_h,
+        rows_h,
         keys,
         outer: plate_size(Vec2::new(inner_w, inner_h)),
     }
@@ -1640,6 +1684,7 @@ pub fn draw_settings(
     lang: &Language,
     menu: &SettingsMenu,
     controls: &[Control],
+    (scroll, wheel): (&mut PageScroll, f32),
 ) -> Option<SettingsInput> {
     let screen = ui.screen();
     ui.rect(screen, SCRIM, 0.0);
@@ -1648,6 +1693,7 @@ pub fn draw_settings(
         title_h,
         tab_h,
         page_h,
+        rows_h,
         keys,
         outer,
     } = settings_room(ui, look, page, foot.is_some());
@@ -1735,15 +1781,44 @@ pub fn draw_settings(
             out = Some(SettingsInput::ResetKeys);
         }
     } else {
-        for control in page {
-            y += control_row(
-                ui,
-                look,
-                (Vec2::new(inner.x, y), inner.w, KEY_W),
-                control,
-                &mut out,
-            );
+        if scroll.page != menu.page {
+            *scroll = PageScroll {
+                page: menu.page,
+                ..PageScroll::default()
+            };
         }
+        let most = (rows_h - page_h).max(0.0);
+        let scrolls = most > 0.0;
+        scroll.at = (scroll.at - wheel * CHOICE).clamp(0.0, most);
+        let focus = ui.focused();
+        let mut focused = None;
+        // A page that scrolls leaves its thumb's width free; the focus's ring shows past a row.
+        let row_w = if scrolls { inner.w - 12.0 } else { inner.w };
+        if scrolls {
+            ui.push_clip(Rect::new(inner.x - 6.0, page_top, inner.w + 12.0, page_h));
+        }
+        let mut top = 0.0;
+        for control in page {
+            let at = Vec2::new(inner.x, page_top + top - scroll.at);
+            let h = control_row(ui, look, (at, row_w, KEY_W), control, &mut out);
+            if focus.is_some() && control_id(control) == focus {
+                focused = Some((top, top + h));
+            }
+            top += h;
+        }
+        if scrolls {
+            ui.pop_clip();
+            let track = Rect::new(inner.right() - 4.0, page_top, 4.0, page_h);
+            ui.rect(track, FIELD, 2.0);
+            let thumb_h = (track.h * page_h / rows_h).max(24.0);
+            let ty = track.y + (track.h - thumb_h) * (scroll.at / most);
+            ui.rect(Rect::new(track.x, ty, track.w, thumb_h), GOLD, 2.0);
+        }
+        // The focus reached by the keys or a pad is brought into view, once: the wheel is free after.
+        if let Some(row) = focused.filter(|_| scroll.followed != focus) {
+            scroll.at = into_view(scroll.at, row, page_h).clamp(0.0, most);
+        }
+        scroll.followed = focus;
     }
     y = page_top + page_h;
 
@@ -2741,7 +2816,8 @@ mod tests {
             &|a| a.to_uppercase(),
         );
         let mut ui = ctx.begin(SIZE, 1.0, input);
-        let change = draw_settings(&mut ui, look, &lang, menu, &controls);
+        let scroll = (&mut PageScroll::default(), 0.0);
+        let change = draw_settings(&mut ui, look, &lang, menu, &controls, scroll);
         ui.finish();
         change
     }
@@ -2881,9 +2957,9 @@ mod tests {
     fn every_settings_page_stands_inside_the_smallest_screen_in_every_language() {
         let (mut ctx, look) = UiLook::context().expect("fonts");
         let root = std::path::PathBuf::from(bots::data_root());
-        let mut ui = ctx.begin(SIZE, 1.0, Input::default());
         let [wide, tall] = crate::ui_look::ROOM;
-        let (mut pages, mut tallest) = (0, 0.0f32);
+        let mut ui = ctx.begin([wide as u32, tall as u32], 1.0, Input::default());
+        let mut pages = 0;
         for code in shell::language::codes() {
             let lang = Language::load(code, &root);
             // Each preset says itself in a hint of its own length under its row.
@@ -2901,20 +2977,111 @@ mod tests {
                         &|_| String::new(),
                     );
                     let (rows, foot) = language_apart(&controls);
-                    let outer = settings_room(&mut ui, &look, rows, foot.is_some()).outer;
+                    let room = settings_room(&mut ui, &look, rows, foot.is_some());
                     pages += 1;
-                    tallest = tallest.max(outer.y);
                     assert!(
-                        outer.y <= tall && outer.x <= wide,
-                        "{code}, preset {quality}, page {page}: {outer:?} in {wide} by {tall}"
+                        room.outer.y <= tall - 2.0 * SETTINGS_EDGE && room.outer.x <= wide,
+                        "{code}, preset {quality}, page {page}: {:?} in {wide} by {tall}",
+                        room.outer
+                    );
+                    // The keys' two columns do not scroll: all of them are shown.
+                    assert!(
+                        !room.keys || room.page_h == room.rows_h,
+                        "{code}, page {page}"
+                    );
+                    assert!(
+                        room.page_h >= room.rows_h.min(3.0 * CHOICE),
+                        "{code}, page {page}"
                     );
                 }
             }
         }
         assert!(pages >= 75, "{pages} pages");
-        // A row more on the tallest page would not fit: the page does not scroll.
-        println!("the tallest settings page is {tallest} of {tall}");
         ui.finish();
+    }
+
+    #[test]
+    fn a_settings_page_taller_than_the_screen_scrolls_by_the_wheel_and_after_the_focus() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let lang = Language::english();
+        let settings = GameSettings::default();
+        let menu = SettingsMenu::open(1);
+        let controls = menu.controls(
+            &lang,
+            &settings,
+            &|_| String::new(),
+            &|_| String::new(),
+            &|_| String::new(),
+        );
+        let (rows, foot) = language_apart(&controls);
+        // Lower than the smallest screen, as a page with rows to come would be on it.
+        const LOW: [u32; 2] = [1280, 560];
+        let mut scroll = PageScroll::default();
+        let frame = |ctx: &mut UiContext, scroll: &mut PageScroll, wheel: f32| {
+            let mut ui = ctx.begin(LOW, 1.0, Input::default());
+            let room = settings_room(&mut ui, &look, rows, foot.is_some());
+            draw_settings(&mut ui, &look, &lang, &menu, &controls, (scroll, wheel));
+            ui.finish();
+            room
+        };
+        let room = frame(&mut ctx, &mut scroll, 0.0);
+        let most = room.rows_h - room.page_h;
+        assert!(
+            most > CHOICE,
+            "the page is {} of {}",
+            room.page_h,
+            room.rows_h
+        );
+        assert!(
+            room.outer.y <= LOW[1] as f32 - 2.0 * SETTINGS_EDGE,
+            "{:?}",
+            room.outer
+        );
+        assert_eq!(scroll.at, 0.0);
+
+        frame(&mut ctx, &mut scroll, -1.0);
+        assert_eq!(scroll.at, CHOICE, "a notch of the wheel is a row");
+        frame(&mut ctx, &mut scroll, -100.0);
+        assert_eq!(scroll.at, most, "and it stops at the last row");
+        frame(&mut ctx, &mut scroll, 100.0);
+        assert_eq!(scroll.at, 0.0);
+
+        // The focus on the last row brings it into view, and the wheel is free again after.
+        ctx.set_focus(control_id(rows.last().expect("rows")));
+        frame(&mut ctx, &mut scroll, 0.0);
+        assert_eq!(scroll.at, most);
+        frame(&mut ctx, &mut scroll, 1.0);
+        assert_eq!(
+            scroll.at,
+            most - CHOICE,
+            "the focus does not hold the wheel"
+        );
+        ctx.set_focus(control_id(&rows[0]));
+        frame(&mut ctx, &mut scroll, 0.0);
+        assert_eq!(scroll.at, 0.0);
+
+        // Another page starts from its top.
+        scroll.at = 30.0;
+        let other = SettingsMenu::open(4);
+        let controls = other.controls(
+            &lang,
+            &settings,
+            &|_| String::new(),
+            &|_| String::new(),
+            &|_| String::new(),
+        );
+        let mut ui = ctx.begin(LOW, 1.0, Input::default());
+        draw_settings(&mut ui, &look, &lang, &other, &controls, (&mut scroll, 0.0));
+        ui.finish();
+        assert_eq!((scroll.at, scroll.page), (0.0, 4));
+    }
+
+    #[test]
+    fn a_scrolled_view_moves_the_least_that_shows_a_row() {
+        assert_eq!(into_view(0.0, (0.0, 40.0), 200.0), 0.0);
+        assert_eq!(into_view(0.0, (180.0, 220.0), 200.0), 20.0);
+        assert_eq!(into_view(120.0, (80.0, 120.0), 200.0), 80.0);
+        assert_eq!(into_view(120.0, (160.0, 200.0), 200.0), 120.0);
     }
 
     #[test]
