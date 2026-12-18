@@ -21,6 +21,10 @@ const SEE_WATER: f32 = 2.0;
 
 const WATER_IOR: f32 = 1.333;
 const WATER_F0: f32 = 0.02;
+// Seen as through a polarising filter: the mirror's share left looked down on, from which cosines.
+const POLARISED: f32 = 0.4;
+const POLARISED_FROM: f32 = 0.2;
+const POLARISED_FULL: f32 = 0.55;
 // The most water a view is taken to cross, metres: past it only the body shows.
 const WATER_DEEPEST: f32 = 30.0;
 // How far the bent view is followed under the face to find what it sees, at most, metres.
@@ -862,7 +866,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     let nv = max(dot(n, v), 1e-4);
-    let fv = clear_fresnel(WATER_F0, nv, rough) * (1.0 - face.white);
+    let fv = clear_fresnel(WATER_F0, nv, rough) * (1.0 - face.white) * mix(1.0, POLARISED, smoothstep(POLARISED_FROM, POLARISED_FULL, nv));
     let r = reflect(-v, n);
     // No more air than there is water to hold it.
     let milk = face.milk * (1.0 - exp(-8.0 * max(under, 0.0))) * (1.0 - cover);
