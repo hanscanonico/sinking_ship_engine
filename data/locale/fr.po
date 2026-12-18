@@ -240,6 +240,16 @@ msgstr "aucune"
 msgid "Press a key…"
 msgstr "Appuyez sur une touche…"
 
+msgid "Press a button…"
+msgstr "Appuyez sur un bouton…"
+
+msgid "Gamepad"
+msgstr "Manette"
+
+msgctxt "pad"
+msgid "Reset to defaults"
+msgstr "Rétablir les boutons par défaut"
+
 msgid "Replay's key"
 msgstr "Touche des replays"
 

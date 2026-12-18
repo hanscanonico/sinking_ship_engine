@@ -1,0 +1,10 @@
+# A pad's buttons chosen in the settings (run with --menu): grab given B, shove given A (jump
+# takes RT in exchange), then a match where A no longer jumps and RT does.
+until Settings 60; press Settings; wait 0.5; press Gamepad; wait 0.6; labels
+press LB; wait 0.5; shot playtest-out/pad_rebind/1-waiting.png; pad b; wait 0.5; labels
+press RT; wait 0.5; pad a; wait 0.5; labels; shot playtest-out/pad_rebind/2-chosen.png
+key escape; wait 0.5; press Play; until Go 120; wait 3; log
+hold_pad a; wait 0.3; log; release_pad a; wait 1.2; log
+hold_pad rt; wait 0.3; log; release_pad rt; wait 1.2
+pad start; wait 1; shot playtest-out/pad_rebind/3-paused.png; labels
+quit

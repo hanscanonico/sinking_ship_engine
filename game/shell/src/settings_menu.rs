@@ -6,14 +6,16 @@ use drawing::graphics_quality;
 use crate::game_settings::{
     GameSettings, Window, INTERFACE_SIZES, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN,
 };
-use crate::keys::ACTIONS;
+use crate::keys::{ACTIONS, PAD_ACTIONS};
 use crate::language::{self, Language};
 use crate::lessons;
 
 /// As `--settings=` names them.
-pub const PAGES: [&str; 4] = ["sound", "controls", "keys", "graphics"];
+pub const PAGES: [&str; 5] = ["sound", "controls", "keys", "pad", "graphics"];
 
-pub const PAGE_TITLES: [&str; 4] = ["Sound", "Controls", "Keys", "Graphics"];
+pub const PAGE_TITLES: [&str; 5] = ["Sound", "Controls", "Keys", "Gamepad", "Graphics"];
+
+const PAD_PAGE: usize = 3;
 
 /// In [`Window`]'s order.
 pub const WINDOWS: [&str; 3] = ["Windowed", "Borderless fullscreen", "Exclusive fullscreen"];
@@ -72,8 +74,9 @@ pub enum Control {
     Key {
         action: String,
         title: String,
-        /// The key as bound, or "Press a key…", or "Replay's key" when refused.
+        /// The key or button as bound, or "Press a key…", or "Replay's key" when refused.
         said: String,
+        waiting: bool,
     },
 }
 
@@ -133,6 +136,11 @@ impl SettingsMenu {
         }
     }
 
+    /// Its rows are a pad's buttons: one waiting takes the next button, not the next key.
+    pub fn hears_pad(&self) -> bool {
+        self.page == PAD_PAGE
+    }
+
     /// The page up's controls, then the language's.
     pub fn controls(
         &self,
@@ -140,6 +148,7 @@ impl SettingsMenu {
         settings: &GameSettings,
         key_word: &dyn Fn(&str) -> String,
         key_title: &dyn Fn(&str) -> String,
+        pad_word: &dyn Fn(&str) -> String,
     ) -> Vec<Control> {
         let t = |text: &str| lang.t(text);
         let slider = |setting, name: &str, low, high, value: f32, said: String| Control::Slider {
@@ -248,18 +257,34 @@ impl SettingsMenu {
             ],
             2 => ACTIONS
                 .iter()
-                .map(|action| Control::Key {
-                    action: action.to_string(),
-                    title: key_title(action),
-                    said: if self.rebinding.as_deref() == Some(*action) {
-                        t(if self.refused {
-                            "Replay's key"
+                .map(|action| {
+                    let waiting = self.rebinding.as_deref() == Some(*action);
+                    Control::Key {
+                        action: action.to_string(),
+                        title: key_title(action),
+                        said: match (waiting, self.refused) {
+                            (true, true) => t("Replay's key"),
+                            (true, false) => t("Press a key…"),
+                            _ => key_word(action),
+                        },
+                        waiting,
+                    }
+                })
+                .collect(),
+            PAD_PAGE => PAD_ACTIONS
+                .iter()
+                .map(|action| {
+                    let waiting = self.rebinding.as_deref() == Some(*action);
+                    Control::Key {
+                        action: action.to_string(),
+                        title: key_title(action),
+                        said: if waiting {
+                            t("Press a button…")
                         } else {
-                            "Press a key…"
-                        })
-                    } else {
-                        key_word(action)
-                    },
+                            pad_word(action)
+                        },
+                        waiting,
+                    }
                 })
                 .collect(),
             _ => {
@@ -436,7 +461,12 @@ impl SettingsMenu {
                 _ => None,
             },
             SettingsInput::Listen(action) => {
-                if !ACTIONS.contains(&action.as_str()) {
+                let rows: &[&str] = if self.hears_pad() {
+                    &PAD_ACTIONS
+                } else {
+                    &ACTIONS
+                };
+                if !rows.contains(&action.as_str()) {
                     return None;
                 }
                 self.rebinding = Some(action.clone());

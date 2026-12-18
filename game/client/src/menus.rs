@@ -1351,12 +1351,48 @@ fn list_field_w(ui: &mut Ui, look: &UiLook, shown: &[String], room: f32) -> f32 
     (widest + SELECTOR_ROOM).clamp(FIELD_W, room.max(FIELD_W))
 }
 
-/// A list's hint goes under its row; returns the height taken.
+const KEY_W: f32 = 150.0;
+const KEY_WORD: f32 = 17.0;
+/// Between a key's word and its field's edges, both sides together.
+const KEY_ROOM: f32 = 16.0;
+
+/// A page of keys' fields: one width, its longest word's, in what its longest name leaves.
+fn key_field_w(ui: &mut Ui, look: &UiLook, lang: &Language, page: &[Control], half: f32) -> f32 {
+    let words = look.button(KEY_WORD).text;
+    let waits = ["Press a key…", "Press a button…", "Replay's key"].map(|word| lang.t(word));
+    let rows = page.iter().filter_map(|control| match control {
+        Control::Key {
+            title,
+            said,
+            waiting,
+            ..
+        } => Some((title, (!waiting).then_some(said))),
+        _ => None,
+    });
+    let (mut named, mut widest) = (0.0, 0.0);
+    for (title, said) in rows {
+        named = f32::max(named, ui.measure(title, &look.choice_name(), None).x);
+        if let Some(said) = said {
+            widest = f32::max(widest, ui.measure(said, &words, None).x);
+        }
+    }
+    for wait in &waits {
+        widest = f32::max(widest, ui.measure(wait, &words, None).x);
+    }
+    (widest + KEY_ROOM).clamp(KEY_W, (half - named - 8.0).max(KEY_W))
+}
+
+/// A word too long for its field is said smaller, whole: the French for "Press a key…".
+fn key_word_size(ui: &mut Ui, look: &UiLook, said: &str, field: f32) -> f32 {
+    let wide = ui.measure(said, &look.button(KEY_WORD).text, None).x;
+    KEY_WORD * ((field - KEY_ROOM) / wide.max(1.0)).min(1.0)
+}
+
+/// A list's hint goes under its row; returns the height taken. `key_w`: a key's field.
 fn control_row(
     ui: &mut Ui,
     look: &UiLook,
-    at: Vec2,
-    w: f32,
+    (at, w, key_w): (Vec2, f32, f32),
     control: &Control,
     out: &mut Option<SettingsInput>,
 ) -> f32 {
@@ -1454,8 +1490,8 @@ fn control_row(
             action,
             title,
             said,
+            waiting,
         } => {
-            let key_w = 150.0;
             let cell = Rect::new(at.x, at.y, w, 36.0);
             ui.text_in(
                 Rect::new(cell.x, cell.y, cell.w - key_w - 8.0, cell.h),
@@ -1464,9 +1500,8 @@ fn control_row(
                 VAlign::Middle,
             );
             let r = Rect::new(cell.right() - key_w, cell.y + 2.0, key_w, cell.h - 4.0);
-            let waiting = said.ends_with('…') || said == "Replay's key";
-            let mut style = look.button(17.0);
-            if waiting {
+            let mut style = look.button(key_word_size(ui, look, said, key_w));
+            if *waiting {
                 style.text = style.text.color(LIT);
                 style.border = FOCUS;
             }
@@ -1586,12 +1621,24 @@ pub fn draw_settings(
     let page_top = y;
     if keys {
         let half = (inner.w - 18.0) * 0.5;
+        let key_w = key_field_w(ui, look, lang, page, half);
         for (at, control) in page.iter().enumerate() {
             let cx = inner.x + (at % 2) as f32 * (half + 18.0);
             let cy = page_top + (at / 2) as f32 * 36.0;
-            control_row(ui, look, Vec2::new(cx, cy), half, control, &mut out);
+            control_row(
+                ui,
+                look,
+                (Vec2::new(cx, cy), half, key_w),
+                control,
+                &mut out,
+            );
         }
-        let reset = lang.t("Reset to defaults");
+        // The keys' reset, or under "pad" the buttons'.
+        let reset = if menu.hears_pad() {
+            lang.t_in("Reset to defaults", "pad")
+        } else {
+            lang.t("Reset to defaults")
+        };
         let quiet = look.button_quiet();
         let w = ui.measure(&reset, &quiet.text, None).x + 32.0;
         let r = Rect::new(
@@ -1605,7 +1652,13 @@ pub fn draw_settings(
         }
     } else {
         for control in page {
-            y += control_row(ui, look, Vec2::new(inner.x, y), inner.w, control, &mut out);
+            y += control_row(
+                ui,
+                look,
+                (Vec2::new(inner.x, y), inner.w, KEY_W),
+                control,
+                &mut out,
+            );
         }
     }
     y = page_top + page_h;
@@ -1614,7 +1667,13 @@ pub fn draw_settings(
         y += 10.0;
         ui.rect(Rect::new(inner.x, y, inner.w, 1.0), GOLD.fade(0.5), 0.0);
         y += 7.0;
-        y += control_row(ui, look, Vec2::new(inner.x, y), inner.w, language, &mut out);
+        y += control_row(
+            ui,
+            look,
+            (Vec2::new(inner.x, y), inner.w, KEY_W),
+            language,
+            &mut out,
+        );
     }
 
     y += 16.0;
@@ -2590,9 +2649,13 @@ mod tests {
         input: Input,
     ) -> Option<SettingsInput> {
         let lang = Language::english();
-        let controls = menu.controls(&lang, settings, &|a| a.to_uppercase(), &|a| {
-            key_title(a).to_string()
-        });
+        let controls = menu.controls(
+            &lang,
+            settings,
+            &|a| a.to_uppercase(),
+            &|a| key_title(a).to_string(),
+            &|a| a.to_uppercase(),
+        );
         let mut ui = ctx.begin(SIZE, 1.0, input);
         let change = draw_settings(&mut ui, look, &lang, menu, &controls);
         ui.finish();
@@ -2616,12 +2679,12 @@ mod tests {
             Some(SettingsAction::Close)
         );
 
-        ctx.set_focus(Some(Id::new("settings.tab").with(3)));
+        ctx.set_focus(Some(Id::new("settings.tab").with(4)));
         settings_frame(&mut ctx, &look, &menu, &settings, Input::default());
         let page = settings_frame(&mut ctx, &look, &menu, &settings, enter());
-        assert_eq!(page, Some(SettingsInput::Page(3)));
-        menu.input(&mut settings, SettingsInput::Page(3));
-        assert_eq!(menu.page, 3);
+        assert_eq!(page, Some(SettingsInput::Page(4)));
+        menu.input(&mut settings, SettingsInput::Page(4));
+        assert_eq!(menu.page, 4);
 
         ctx.set_focus(Some(setting_id(Setting::Vsync)));
         settings_frame(&mut ctx, &look, &menu, &settings, Input::default());
@@ -2671,6 +2734,66 @@ mod tests {
     }
 
     #[test]
+    fn every_key_and_button_is_said_whole_in_its_field_beside_its_name_in_every_language() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let root = std::path::PathBuf::from(bots::data_root());
+        let settings = GameSettings::default();
+        let half = (700.0 - 2.0 * (PAD_X + BORDER) - 18.0) * 0.5;
+        let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+        let mut rows = 0;
+        for code in shell::language::codes() {
+            let lang = Language::load(code, &root);
+            let keys = crate::bindings::KeyBindings::new().words(&lang);
+            for family in [
+                shoal_app::PadFamily::Xbox,
+                shoal_app::PadFamily::PlayStation,
+            ] {
+                let buttons = crate::pad::PadBindings::default().words(&lang, family);
+                for page in [2, 3] {
+                    let mut menu = SettingsMenu::open(page);
+                    menu.rebinding = Some("jump".into());
+                    let controls = menu.controls(
+                        &lang,
+                        &settings,
+                        &|a| keys.word(a).to_string(),
+                        &|a| lang.t(key_title(a)),
+                        &|a| buttons.both(a).to_string(),
+                    );
+                    let field = key_field_w(&mut ui, &look, &lang, &controls, half);
+                    for control in &controls {
+                        let Control::Key {
+                            title,
+                            said,
+                            waiting,
+                            ..
+                        } = control
+                        else {
+                            continue;
+                        };
+                        rows += 1;
+                        let size = key_word_size(&mut ui, &look, said, field);
+                        let wide = ui.measure(said, &look.button(size).text, None).x;
+                        assert!(
+                            wide <= field - KEY_ROOM + 0.5,
+                            "{code}: {said:?} is {wide} in a field of {field}"
+                        );
+                        // Only a row's wait is ever said smaller, and never small.
+                        let least = if *waiting { 13.0 } else { KEY_WORD };
+                        assert!(size >= least, "{code}: {said:?} at {size} in {field}");
+                        let named = ui.measure(title, &look.choice_name(), None).x;
+                        assert!(
+                            named <= half - field - 8.0 + 0.5,
+                            "{code}: {title:?} is {named} beside a field of {field}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(rows > 150, "{rows} rows");
+        ui.finish();
+    }
+
+    #[test]
     fn every_settings_list_holds_its_longest_word_on_one_line_in_every_language() {
         let (mut ctx, look) = UiLook::context().expect("fonts");
         let root = std::path::PathBuf::from(bots::data_root());
@@ -2682,8 +2805,8 @@ mod tests {
             let lang = Language::load(code, &root);
             for page in 0..shell::settings_menu::PAGES.len() {
                 let menu = SettingsMenu::open(page);
-                let controls =
-                    menu.controls(&lang, &settings, &|a| a.to_string(), &|a| a.to_string());
+                let said = |a: &str| a.to_string();
+                let controls = menu.controls(&lang, &settings, &said, &said, &said);
                 for control in &controls {
                     let Control::List { name, shown, .. } = control else {
                         continue;

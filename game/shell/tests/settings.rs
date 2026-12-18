@@ -3,9 +3,13 @@ use shell::settings_menu::{self, Control, Setting, SettingsAction, SettingsInput
 use shell::Language;
 
 fn shown(menu: &SettingsMenu, lang: &Language, settings: &GameSettings) -> Vec<Control> {
-    menu.controls(lang, settings, &|action| format!("<{action}>"), &|action| {
-        action.to_uppercase()
-    })
+    menu.controls(
+        lang,
+        settings,
+        &|action| format!("<{action}>"),
+        &|action| action.to_uppercase(),
+        &|action| format!("[{action}]"),
+    )
 }
 
 #[test]
@@ -56,6 +60,11 @@ fn each_page_shows_its_settings_and_the_language_under_them() {
     assert_eq!(keys.len(), shell::keys::ACTIONS.len() + 1);
     assert!(
         matches!(&keys[0], Control::Key { said, title, .. } if said == "<move_up>" && title == "MOVE_UP")
+    );
+    let pad = shown(&SettingsMenu::open(3), &en, &settings);
+    assert_eq!(pad.len(), shell::keys::PAD_ACTIONS.len() + 1);
+    assert!(
+        matches!(&pad[0], Control::Key { said, title, waiting: false, .. } if said == "[jump]" && title == "JUMP")
     );
     let graphics = shown(&SettingsMenu::open(9), &en, &settings);
     assert!(matches!(
@@ -143,6 +152,36 @@ fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
 }
 
 #[test]
+fn a_gamepad_row_waits_for_a_button_and_only_where_one_can_be_given() {
+    let en = Language::english();
+    let mut settings = GameSettings::default();
+    let mut menu = SettingsMenu::open(3);
+    assert!(menu.hears_pad());
+    for fixed in ["move_up", "pause", "nothing"] {
+        let listen = SettingsInput::Listen(fixed.into());
+        assert_eq!(menu.input(&mut settings, listen), None, "{fixed}");
+    }
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::Listen("shove".into())),
+        Some(SettingsAction::Listen("shove".into()))
+    );
+    let rows = shown(&menu, &en, &settings);
+    assert!(rows.iter().any(|row| matches!(row,
+        Control::Key { action, said, waiting: true, .. } if action == "shove" && said == "Press a button…")));
+    assert!(
+        rows.iter().any(|row| matches!(row,
+        Control::Key { action, said, waiting: false, .. } if action == "jump" && said == "[jump]"))
+    );
+    // Another page: the wait is over, and the keys' page hears keys again.
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::Page(2)),
+        Some(SettingsAction::StopListening)
+    );
+    assert!(!menu.hears_pad());
+    assert_eq!(menu.rebinding, None);
+}
+
+#[test]
 fn a_key_row_waits_for_a_key_and_says_so() {
     let en = Language::english();
     let mut settings = GameSettings::default();
@@ -197,5 +236,5 @@ fn a_key_row_waits_for_a_key_and_says_so() {
         menu.input(&mut settings, SettingsInput::ResetKeys),
         Some(SettingsAction::ResetKeys)
     );
-    assert_eq!(settings_menu::PAGES.len(), 4);
+    assert_eq!(settings_menu::PAGES.len(), 5);
 }

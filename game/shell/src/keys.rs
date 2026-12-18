@@ -22,6 +22,19 @@ pub const ACTIONS: [&str; 14] = [
     "spectate_ghost",
 ];
 
+/// Those a pad's button can be chosen for: its stick moves, its Start pauses (ADR 0207).
+pub const PAD_ACTIONS: [&str; 9] = [
+    "jump",
+    "shove",
+    "brace",
+    "grab",
+    "spectate_previous",
+    "spectate_next",
+    "spectate_free",
+    "spectate_follow",
+    "spectate_ghost",
+];
+
 /// Each action's first control ("G") and its two ways in ("F / left click"), by the last device.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct KeyWords {

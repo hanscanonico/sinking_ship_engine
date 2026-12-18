@@ -6,7 +6,7 @@ use crate::dressing::waterline;
 use crate::her_frame::Placed;
 use crate::match_loop::{self, Between, Shown, Ticking};
 use crate::match_start::MatchStart;
-use crate::{pad, sinking, view};
+use crate::{sinking, view};
 use drawing::ghost_walk::GhostWalk;
 use drawing::head_motion::{Felt, Head, HeadMotion};
 use drawing::rumble::Rumble;
@@ -376,7 +376,7 @@ impl MatchView {
                 KeyInput::Key(code) => input.pressed(code),
                 KeyInput::Mouse(_) => false,
             });
-            key || (input.grabbed && pad::pressed(&input.pad, action))
+            key || (input.grabbed && keys.pad.pressed(&input.pad, action))
         };
         let step = i32::from(pressed("spectate_next")) - i32::from(pressed("spectate_previous"));
         let free = pressed("spectate_free");
@@ -429,7 +429,7 @@ fn hands(input: &Input, keys: &KeyBindings) -> bindings::Asked {
         KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
     });
     if input.grabbed {
-        pad::join(asked, &input.pad)
+        keys.pad.join(asked, &input.pad)
     } else {
         asked
     }

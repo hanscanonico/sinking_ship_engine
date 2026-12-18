@@ -28,7 +28,7 @@
 //!     if let Some(c) = menus::draw_pause(&mut ui, &look, &lang, &pause_menu::model(&words)) { pause_menu::choose(c) … }
 //! }
 //! if settings_open {
-//!     let controls = settings_menu.controls(&lang, &settings, &key_word, &|a| lang.t(menus::key_title(a)));
+//!     let controls = settings_menu.controls(&lang, &settings, &key_word, &|a| lang.t(menus::key_title(a)), &pad_word);
 //!     if let Some(i) = menus::draw_settings(&mut ui, &look, &lang, &settings_menu, &controls) { settings_menu.input(&mut settings, i) … }
 //! }
 //!

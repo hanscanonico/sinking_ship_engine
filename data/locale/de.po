@@ -240,6 +240,16 @@ msgstr "aus"
 msgid "Press a key…"
 msgstr "Taste drücken…"
 
+msgid "Press a button…"
+msgstr "Taste drücken…"
+
+msgid "Gamepad"
+msgstr "Gamepad"
+
+msgctxt "pad"
+msgid "Reset to defaults"
+msgstr "Tasten zurücksetzen"
+
 msgid "Replay's key"
 msgstr "Replay-Taste"
 
