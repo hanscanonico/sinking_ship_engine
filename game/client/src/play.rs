@@ -8,7 +8,7 @@ use crate::her_frame::{self, Asked, HerFrame, Moment};
 use crate::match_loop::{Between, Ticking};
 use crate::match_start::{self, Hookup, MatchStart, Order};
 use crate::match_view::{self, MatchView};
-use crate::{aloft, applied, audio, flow, menu_view, overlay, sinking, spray, wet_eye};
+use crate::{aloft, applied, audio, flow, menu_view, opening, overlay, sinking, spray, wet_eye};
 use glam::Vec3;
 use shell::GameSettings;
 use shoal_app::{Ctx, Game, Input, KeyCode};
@@ -16,6 +16,7 @@ use shoal_jobs::JobPool;
 use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, Renderer};
 use sim::ai::bot_profile::BotProfile;
 use sim::match_config::MatchConfig;
+use sim::ticks::Ticks;
 use std::sync::Arc;
 
 /// Metres either side of the eye its water's lean is taken over.
@@ -85,6 +86,14 @@ pub struct Play {
     /// Read once, for a playtest's bot in an online seat.
     pub bot_profiles: std::collections::HashMap<String, Option<Arc<BotProfile>>>,
     pub wet_eye: wet_eye::WetEye,
+    /// Where the opening's eye started and how far it still is from the seat's (ADR 0194).
+    pub opening: Option<(Camera, f32)>,
+}
+
+/// The seat drawn as its arms alone: the eyes', but whole while the opening's eye is far off.
+fn hidden(view: &MatchView, opening: Option<&(Camera, f32)>) -> Option<usize> {
+    let far = opening.is_some_and(|(_, apart)| *apart > opening::OWN_FIGURE);
+    view.eyes().filter(|_| !far)
 }
 
 impl Play {
@@ -103,9 +112,43 @@ impl Play {
     }
 
     pub fn follow(&mut self, dt: f64) {
-        if let Some(camera) = self.view.follow(dt, self.view_kick()) {
+        let Some(camera) = self.view.follow(dt, self.view_kick()) else {
+            self.opening = None;
+            return;
+        };
+        let Some(share) = self.opening_share() else {
+            self.opening = None;
             self.camera = camera;
+            return;
+        };
+        let back = self.opening_back(&camera);
+        let (from, _) = *self
+            .opening
+            .get_or_insert_with(|| (opening::start(&camera, back), 0.0));
+        self.camera = opening::between(&from, &camera, share);
+        let apart = self.camera.position.distance(camera.position);
+        self.opening = Some((from, apart));
+    }
+
+    /// How far in the opening's eye is (ADR 0194): a played seat's own eyes, the view kick not off.
+    fn opening_share(&self) -> Option<f32> {
+        let game = self.view.game.as_ref()?;
+        let own = game.local_seat >= 0 && game.now.eyes == game.local_seat;
+        if !own || self.view.ghost_walks() || self.view_kick() <= 0.0 {
+            return None;
         }
+        let ticks =
+            f64::from(game.then.tick) + self.view.alpha * f64::from(game.now.tick - game.then.tick);
+        opening::share(
+            ticks * Ticks::SECONDS_PER_TICK,
+            f64::from(self.config.countdown_ticks) * Ticks::SECONDS_PER_TICK,
+        )
+    }
+
+    /// Metres back the opening starts: a share of how far off her whole length is seen from.
+    fn opening_back(&self, seat: &Camera) -> f32 {
+        let whole = outside_camera(&self.config.ship).position;
+        (whole.distance(seat.position) * 0.3).clamp(10.0, 40.0)
     }
 
     /// The lens the settings ask, unless a script put another on; `aspect` the window's.
@@ -156,7 +199,7 @@ impl Play {
         };
         let mut frame = her.worn.frame(&at, &asked, items);
         if let (Some(game), Some(figures)) = (&self.view.game, &her.figures) {
-            let hidden = self.view.eyes();
+            let hidden = hidden(&self.view, self.opening.as_ref());
             if her.people.is_none() {
                 frame
                     .items
@@ -189,7 +232,7 @@ impl Play {
     }
 
     pub fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
-        let hidden = self.view.eyes();
+        let hidden = hidden(&self.view, self.opening.as_ref());
         if let (Some(game), Some(people)) = (&self.view.game, &mut self.her.people) {
             people.draw_seen(
                 r,
