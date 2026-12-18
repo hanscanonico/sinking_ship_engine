@@ -69,9 +69,18 @@ pub(crate) struct PassTargets<'a> {
     pub always_clear: bool,
     /// Off for a probe face, which reads the last frame's sky.
     pub air: bool,
+    /// A mirror's picture: only so much of the targets drawn into, from their corner.
+    pub part: Option<(u32, u32)>,
 }
 
 impl PassTargets<'_> {
+    fn keep_to_part(&self, pass: &mut wgpu::RenderPass) {
+        if let Some((w, h)) = self.part {
+            pass.set_viewport(0.0, 0.0, w as f32, h as f32, 0.0, 1.0);
+            pass.set_scissor_rect(0, 0, w, h);
+        }
+    }
+
     /// When so, the sprites are drawn there, after the see-through items, not in the lit pass.
     pub fn draws_clear(&self, prep: &Prepared) -> bool {
         self.clear.is_some() && (self.always_clear || !prep.clear.is_empty())
@@ -571,6 +580,7 @@ impl Renderer {
             timestamp_writes: self.timer.render("depth prepass"),
             ..Default::default()
         });
+        t.keep_to_part(&mut pass);
         let mut laps = self.timer.laps(&mut pass);
         pass.set_pipeline(&self.pipelines.pbr_depth);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
@@ -608,7 +618,7 @@ impl Renderer {
         label: &'static str,
         clear: bool,
     ) -> wgpu::RenderPass<'e> {
-        enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some(label),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                 view: t.color,
@@ -633,7 +643,9 @@ impl Renderer {
             }),
             timestamp_writes: self.timer.render(label),
             ..Default::default()
-        })
+        });
+        t.keep_to_part(&mut pass);
+        pass
     }
 
     fn record_lit(

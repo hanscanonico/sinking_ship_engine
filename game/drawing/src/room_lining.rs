@@ -110,10 +110,16 @@ impl RoomLining {
         if let Some(kept) = self.linings[slot] {
             return kept;
         }
-        let room = room as usize;
-        let made = for_room(self.kinds[room], &self.layout.rooms[room].name, cell);
+        let made = self.lined(room as usize, cell);
         self.linings[slot] = Some(made);
         made
+    }
+
+    fn lined(&self, room: usize, cell: CellKind) -> Lining {
+        let name = &self.layout.rooms[room].name;
+        let lived = self.kinds[room] == RoomKind::Passage && serves_cabins(&self.layout, room);
+        let cell = if lived { CellKind::Accommodation } else { cell };
+        for_room(self.kinds[room], name, cell)
     }
 
     /// In the cell over the middle of its floor.
@@ -126,7 +132,7 @@ impl RoomLining {
         } else {
             cells.structure().cells[cell as usize].kind
         };
-        for_room(self.kinds[room], &of.name, kind)
+        self.lined(room, kind)
     }
 
     /// NaN where there is no dado.
@@ -175,6 +181,20 @@ impl RoomLining {
     }
 }
 
+/// Metres between two rooms' areas that still adjoin, and between their floors on one deck.
+const ADJOINS: f64 = 0.3;
+
+/// A passage onto passengers' named cabins is theirs, whatever compartment holds it.
+fn serves_cabins(layout: &ShipLayout, room: usize) -> bool {
+    let of = &layout.rooms[room];
+    let reach = of.area.grow(ADJOINS);
+    layout.rooms.iter().any(|other| {
+        (other.floor_height - of.floor_height).abs() < ADJOINS
+            && room_kinds::says(&other.name, Says::Stateroom)
+            && reach.intersects(other.area, true)
+    })
+}
+
 /// A room of no kind takes the cell's lining, so no cream walls stand among boilers.
 pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
     use ShipPaint as P;
@@ -210,6 +230,8 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         ),
         RoomKind::Bath => plain(P::WallTile, P::FloorTile, P::Ceiling),
         RoomKind::Squash => plain(P::CabinWall, P::CabinFloor, P::Ceiling),
+        // Named for who sleeps in it: lined, whatever her data makes of the compartment round it.
+        RoomKind::Cabin if room_kinds::says(name, Says::Stateroom) => CABIN,
         RoomKind::Berths => {
             if room_kinds::says(name, Says::Officers) {
                 CABIN

@@ -118,6 +118,15 @@ impl Seen {
         stale: false,
     };
 
+    /// Of a layer not drawn from this eye.
+    pub(crate) fn hidden(it: &DrawItem) -> Seen {
+        Seen {
+            mesh: it.mesh,
+            material: it.material,
+            ..Seen::NONE
+        }
+    }
+
     /// `bounds` holds each mesh slot's generation and sphere (none for a removed or empty mesh).
     pub(crate) fn of(
         it: &DrawItem,

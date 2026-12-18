@@ -71,6 +71,11 @@ SHOTS = [
         "the dining saloon: loose tables laid, chairs, her carpet",
     ),
     (
+        "titanic-restaurant",
+        ["--ship", "titanic", "--ticks", "200", "--room", "restaurant"],
+        "the restaurant: its wall mirrors showing the room",
+    ),
+    (
         "titanic-near-seat",
         ["--ship", "titanic", "--ticks", "300", "--near", "3"],
         "a person close up",

@@ -5,6 +5,7 @@
 #import instances
 #import shadow_map
 #import probe
+#import mirror
 @group(0) @binding(5) var linear_clamp: sampler;
 
 #import material
@@ -242,7 +243,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     shade_strand(base_s.rgb * own.tone);
     let rough = shade_roughness(spec_aa_roughness(n, rough_surface));
     // GTAO, the screen's reflections and bounced light, the contact shadows (ADR 0036).
-    let scr = screen_indirect(i.clip.xy, n);
+    var scr = screen_indirect(i.clip.xy, n);
 
     let v = normalize(g.camera_pos.xyz - i.world);
     let l = normalize(g.sun_dir.xyz);
@@ -300,6 +301,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // A window's glass (window.wgsl) in the open air mirrors the open air as it is.
     let window = window_kind();
     if (window && !inside) { env = window_mirrored(i.world, r, rough); }
+    // A mirror's glass shows its picture (ADR 0189), not the screen's echo of the room.
+    let glass = mirror_seen(i.world, geo, rough);
+    env = mix(env, glass.rgb, glass.a);
+    scr.ssr *= 1.0 - glass.a;
     let spec = shade_env(env_brdf(f0, rough, nv) * horizon * horizon, nv, albedo);
     col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao, vec4<f32>(room.irr, room.w));
     col += mat.emissive.rgb;

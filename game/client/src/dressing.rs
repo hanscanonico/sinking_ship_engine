@@ -21,6 +21,7 @@ pub struct Dressing {
     aloft: Option<aloft::Aloft>,
     swinging: Option<swinging::Swinging>,
     lights: Option<her_lights::HerLights>,
+    mirrors: Option<crate::mirrors::Mirrors>,
     /// Her livery over them (ADR 0038).
     paints: Option<Vec<MaterialHandle>>,
     /// The bonuses aboard are drawn in the materials her fittings were made in.
@@ -78,11 +79,14 @@ impl Dressing {
         if let Some(swinging) = &mut self.swinging {
             swinging.drawn(&rolling, &mut items);
         }
+        let mirrors = self.mirrors.as_mut();
+        let mirrors = mirrors.map(|m| m.shown(at.ship, |x| at.piece(x), asked.camera));
         HerFrame {
             items,
             lit,
             dry: self.dry_boxes(at),
             afloat: self.hull_afloat(at),
+            mirrors: mirrors.unwrap_or_default(),
             moment: asked.moment,
         }
     }
@@ -229,6 +233,9 @@ impl Dressing {
         log::info!("{panes} cells' panes glow as they are lit, {deck} lights on her open decks");
         her.lights = Some(lights);
         her.swinging = Some(swinging::Swinging::new(dressed.hinged));
+        let mirrors = crate::mirrors::Mirrors::new(&config.ship, &gathered.glass);
+        log::info!("{} mirrors hang in her rooms", mirrors.count());
+        her.mirrors = Some(mirrors);
         let finishes = her.finishes.as_ref();
         her.aloft = finishes.map(|finishes| aloft::Aloft::new(r, &config, finishes));
         her.dry = dry;

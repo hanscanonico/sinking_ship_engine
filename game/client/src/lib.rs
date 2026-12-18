@@ -33,6 +33,7 @@ mod match_start;
 mod match_view;
 mod menu_view;
 pub mod menus;
+mod mirrors;
 pub mod online;
 mod overlay;
 mod pad;
