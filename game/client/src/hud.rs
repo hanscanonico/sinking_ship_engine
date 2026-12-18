@@ -61,8 +61,17 @@ pub const DIAL: f32 = 84.0;
 /// `.feed`.
 pub const FEED_WIDTH: f32 = 420.0;
 
+/// The widest the HUD's corners stand apart, to the screen's height: 21:9 (ADR 0222).
+const WIDEST: f32 = 21.0 / 9.0;
+
 fn area(ui: &Ui) -> Rect {
-    ui.screen().inset_xy(PAD.x, PAD.y)
+    area_in(ui.screen())
+}
+
+/// The HUD's corners: the screen's, or on a wider one than [`WIDEST`] its middle's.
+fn area_in(screen: Rect) -> Rect {
+    let w = screen.w.min(screen.h * WIDEST);
+    Rect::new(screen.x + (screen.w - w) * 0.5, screen.y, w, screen.h).inset_xy(PAD.x, PAD.y)
 }
 
 fn faded(style: &TextStyle, k: f32) -> TextStyle {
@@ -1363,6 +1372,18 @@ pub fn draw_feed(ui: &mut Ui, look: &UiLook, lines: &[FeedLine]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_huds_corners_keep_to_the_middle_of_a_screen_wider_than_21_to_9() {
+        for (w, h) in [(1920.0, 1080.0), (1440.0, 1080.0), (2520.0, 1080.0)] {
+            let screen = Rect::new(0.0, 0.0, w, h);
+            assert_eq!(area_in(screen), screen.inset_xy(PAD.x, PAD.y), "{w} by {h}");
+        }
+        // 32:9: the corners stand where a 21:9 screen's would, 660 in from each edge.
+        let area = area_in(Rect::new(0.0, 0.0, 3840.0, 1080.0));
+        assert_eq!((area.x, area.right()), (660.0 + PAD.x, 3180.0 - PAD.x));
+        assert_eq!((area.y, area.h), (PAD.y, 1080.0 - 2.0 * PAD.y));
+    }
 
     #[test]
     fn a_path_is_runs_of_points() {
