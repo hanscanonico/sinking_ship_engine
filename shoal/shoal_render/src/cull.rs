@@ -38,6 +38,8 @@ pub(crate) fn world_sphere(local: Vec4, m: &Mat4) -> Vec4 {
 pub(crate) struct Frustum {
     planes: [Vec4; 6],
     count: usize,
+    /// With any, only what shows through one: each four planes, inside all of them.
+    windows: Vec<[Vec4; 4]>,
 }
 
 impl Frustum {
@@ -49,7 +51,17 @@ impl Frustum {
         if !depth_near {
             planes[4] = Vec4::ZERO;
         }
-        Self { planes, count }
+        Self {
+            planes,
+            count,
+            windows: Vec::new(),
+        }
+    }
+
+    /// And of it only what shows through one of `windows`, if any is given.
+    pub fn through(mut self, windows: Vec<[Vec4; 4]>) -> Self {
+        self.windows = windows;
+        self
     }
 
     /// And nothing wholly behind `plane` (its normal a unit's, pointing at what is kept).
@@ -63,7 +75,9 @@ impl Frustum {
 
     pub fn sees(&self, s: Vec4) -> bool {
         let c = s.truncate().extend(1.0);
-        self.planes[..self.count].iter().all(|p| p.dot(c) >= -s.w)
+        let inside = |p: &Vec4| p.dot(c) >= -s.w;
+        self.planes[..self.count].iter().all(inside)
+            && (self.windows.is_empty() || self.windows.iter().any(|w| w.iter().all(inside)))
     }
 }
 

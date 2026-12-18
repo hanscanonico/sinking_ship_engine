@@ -44,6 +44,8 @@ pub struct Mirrors {
     hung: Vec<Hung>,
     rooms: RoomIndex,
     spaces: Vec<usize>,
+    /// The rooms of each space a mirror hangs in.
+    mirrored: BTreeMap<usize, Vec<usize>>,
     /// The plane drawn every frame.
     first: Option<usize>,
 }
@@ -136,16 +138,47 @@ impl Mirrors {
                 across,
             });
         }
+        let mut mirrored: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for h in &hung {
+            mirrored.entry(h.space).or_default();
+        }
+        for (room, space) in spaces.iter().enumerate() {
+            if let Some(rooms) = mirrored.get_mut(space) {
+                rooms.push(room);
+            }
+        }
         Mirrors {
             hung,
             rooms,
             spaces,
+            mirrored,
             first: None,
         }
     }
 
     pub fn count(&self) -> usize {
         self.hung.len()
+    }
+
+    /// The piece of her the eye is on, the eye in its space, and the space it stands in.
+    fn stood(
+        &self,
+        ship: Mat4,
+        piece: impl Fn(f32) -> Mat4,
+        camera: &Camera,
+    ) -> (Mat4, Vec3, usize) {
+        let along = ship.inverse().transform_point3(camera.position).x;
+        let on = piece(along);
+        let eye = on.inverse().transform_point3(camera.position);
+        let room = self.rooms.room_around(sim_point(eye), STEP);
+        let space = usize::try_from(room).map_or(usize::MAX, |room| self.spaces[room]);
+        (on, eye, space)
+    }
+
+    /// The rooms of the eye's space if a mirror hangs in it: what is behind the eye shows there.
+    pub fn hang_about(&self, ship: Mat4, piece: impl Fn(f32) -> Mat4, camera: &Camera) -> &[usize] {
+        let (_, _, space) = self.stood(ship, piece, camera);
+        self.mirrored.get(&space).map_or(&[], |rooms| rooms)
     }
 
     /// The planes of the eye's space whose glass fills most of its sight, the most first.
@@ -155,13 +188,9 @@ impl Mirrors {
         piece: impl Fn(f32) -> Mat4,
         camera: &Camera,
     ) -> Vec<Mirror> {
-        let along = ship.inverse().transform_point3(camera.position).x;
-        let on = piece(along);
+        let (on, eye, space) = self.stood(ship, piece, camera);
         let back = on.inverse();
-        let eye = back.transform_point3(camera.position);
         let forward = back.transform_vector3(camera.forward()).normalize_or_zero();
-        let room = self.rooms.room_around(sim_point(eye), STEP);
-        let space = usize::try_from(room).map_or(usize::MAX, |room| self.spaces[room]);
         let mut planes: BTreeMap<usize, (f32, Vec<(Vec3, f32)>)> = BTreeMap::new();
         for h in self.hung.iter().filter(|h| h.space == space) {
             let fills = fills(&h.glass, eye, forward, camera.fov_y);
@@ -289,6 +318,13 @@ mod tests {
             shown.iter().any(|m| m.id == plane as u64),
             "across the hall"
         );
+        // Its lamps behind that eye show in the glass: all three of the hall's rooms are told.
+        let about = mirrors.hang_about(Mat4::IDENTITY, |_| Mat4::IDENTITY, &camera);
+        let named = |room: &usize| config.ship.rooms[*room].name.contains("restaurant");
+        assert!(about.len() >= 3 && about.iter().all(named), "{about:?}");
+        let outside = Camera::look_at(Vec3::new(0.0, 5.0, 300.0), Vec3::ZERO);
+        let none = mirrors.hang_about(Mat4::IDENTITY, |_| Mat4::IDENTITY, &outside);
+        assert!(none.is_empty(), "no room, no mirror");
         let mut all: Vec<f32> = mirrors.hung.iter().map(|h| h.across).collect();
         all.sort_by(f32::total_cmp);
         assert!(all[all.len() / 2] < 8.0, "most hang in small rooms");

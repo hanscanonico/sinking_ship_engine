@@ -71,6 +71,8 @@ pub(crate) struct PassTargets<'a> {
     pub air: bool,
     /// A mirror's picture: only so much of the targets drawn into, from their corner.
     pub part: Option<(u32, u32)>,
+    /// The depth is given, shut outside a mirror's glass: kept, not cleared.
+    pub shut: bool,
 }
 
 impl PassTargets<'_> {
@@ -568,7 +570,7 @@ impl Renderer {
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: t.depth,
                 depth_ops: Some(wgpu::Operations {
-                    load: if first {
+                    load: if first && !t.shut {
                         wgpu::LoadOp::Clear(0.0)
                     } else {
                         wgpu::LoadOp::Load

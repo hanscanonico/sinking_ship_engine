@@ -31,6 +31,12 @@ const MARGIN: f32 = 1.1;
 const SHADOWED: (f32, f32) = (0.75, 4.0);
 /// Its levels of detail chosen as for a picture this much smaller: a reflection is looked at less.
 pub(crate) const DETAIL: f32 = 0.5;
+/// What is narrower in the picture, in the screen's pixels, is left out of it.
+pub(crate) const LEAST_SHOWN: f32 = 8.0;
+/// Glass on a plane each drawn through a window of its own; more share the whole picture.
+pub(crate) const WINDOWS: usize = 8;
+/// Pixels a window is wider each way: the frame's jitter and the sampler's reach.
+const WINDOW_PAD: f32 = 2.0;
 
 /// How many pictures a frame draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +76,8 @@ pub(crate) struct Behind {
     pub far: Vec4,
     /// A ball holding what it shows: past the sun's shadows a room's far wall would be sunlit.
     pub shadowed: (Vec3, f32),
+    /// Each glass's box in the picture, -1 to 1: nothing is drawn outside them; none: all of it.
+    windows: ([(Vec2, Vec2); WINDOWS], usize),
 }
 
 impl Behind {
@@ -83,39 +91,117 @@ impl Behind {
             (from.x, from.y),
         )
     }
+
+    fn windows(&self) -> &[(Vec2, Vec2)] {
+        &self.windows.0[..self.windows.1]
+    }
+
+    /// Each window's four sides as planes of the world: what shows through it is inside all.
+    pub fn sides(&self) -> Vec<[Vec4; 4]> {
+        let vp = self.proj * self.view;
+        let (x, y, w) = (vp.row(0), vp.row(1), vp.row(3));
+        let unit = |p: Vec4| p / p.truncate().length().max(1e-20);
+        (self.windows().iter())
+            .map(|&(low, high)| [x - low.x * w, high.x * w - x, y - low.y * w, high.y * w - y])
+            .map(|sides| sides.map(unit))
+            .collect()
+    }
+
+    /// Each window in the picture's pixels, from its top left: x, y, width, height.
+    pub fn rects(&self) -> Vec<[u32; 4]> {
+        let size = Vec2::new(self.size.0 as f32, self.size.1 as f32);
+        let pixels = |at: Vec2| (Vec2::new(at.x, -at.y) * 0.5 + 0.5) * size;
+        (self.windows().iter())
+            .map(|&(low, high)| {
+                let (a, b) = (pixels(low), pixels(high));
+                let from = (a.min(b) - WINDOW_PAD).floor().max(Vec2::ZERO);
+                let to = (a.max(b) + WINDOW_PAD).ceil().min(size);
+                let span = (to - from).max(Vec2::ONE);
+                [from.x as u32, from.y as u32, span.x as u32, span.y as u32]
+            })
+            .collect()
+    }
+}
+
+/// A glass in an eye's sight.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Shown {
+    /// All of it behind the eye.
+    Not,
+    /// Reaching beside or behind the eye: its box is all of the sight.
+    Wide,
+    In(Vec2, Vec2),
 }
 
 fn across(v: Vec3, n: Vec3) -> Vec3 {
     v - 2.0 * v.dot(n) * n
 }
 
-/// The glass's box in the sight of `vp`, -1 to 1 and `past` it; none where none of it shows.
-fn boxed(mirror: &Mirror, n: Vec3, vp: Mat4, past: f32) -> Option<(Vec2, Vec2)> {
+/// Each glass in the sight of `vp`, by the square round it on its plane.
+fn shown(mirror: &Mirror, n: Vec3, vp: Mat4) -> Vec<Shown> {
     let side = n.any_orthonormal_vector();
     let (a, b) = (side, n.cross(side));
-    let (mut low, mut high) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
-    let (mut before, mut beside) = (false, false);
-    for &(middle, radius) in &mirror.glass {
+    let glass = |&(middle, radius): &(Vec3, f32)| {
         let on = middle - n * (middle - mirror.point).dot(n);
+        let (mut low, mut high) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+        let mut before = 0;
         for (i, j) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
             let c = vp * (on + (a * i + b * j) * radius).extend(1.0);
-            if c.w <= 1e-3 {
-                beside = true;
-                continue;
+            if c.w > 1e-3 {
+                before += 1;
+                let at = c.truncate().truncate() / c.w;
+                low = low.min(at);
+                high = high.max(at);
             }
-            before = true;
-            let at = c.truncate().truncate() / c.w;
-            low = low.min(at);
-            high = high.max(at);
+        }
+        match before {
+            0 => Shown::Not,
+            4 => Shown::In(low, high),
+            _ => Shown::Wide,
+        }
+    };
+    mirror.glass.iter().map(glass).collect()
+}
+
+/// The glass's box in the sight, -1 to 1 and `past` it; none where none of it shows.
+fn boxed(shown: &[Shown], past: f32) -> Option<(Vec2, Vec2)> {
+    let (mut low, mut high) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+    for glass in shown {
+        if let Shown::In(from, to) = *glass {
+            low = low.min(from);
+            high = high.max(to);
         }
     }
     // A corner beside or behind the eye, with others before it: all of its sight.
+    let beside = shown.iter().any(|glass| !matches!(glass, Shown::In(..)));
+    let before = shown.iter().any(|glass| *glass != Shown::Not);
     let (low, high) = match beside {
         true => (Vec2::splat(-past), Vec2::splat(past)),
         false => (low.max(Vec2::splat(-past)), high.min(Vec2::splat(past))),
     };
     let shows = low.max(Vec2::NEG_ONE).cmplt(high.min(Vec2::ONE)).all();
     (before && shows).then_some((low, high))
+}
+
+/// Each glass's box in a picture cut to `middle` and `half` of the sight; none: all of it.
+fn windows(shown: &[Shown], (middle, half): (Vec2, Vec2)) -> ([(Vec2, Vec2); WINDOWS], usize) {
+    let mut windows = ([(Vec2::ZERO, Vec2::ZERO); WINDOWS], 0);
+    if shown.len() > WINDOWS {
+        return windows;
+    }
+    for glass in shown {
+        let Shown::In(low, high) = *glass else {
+            windows.1 = 0;
+            return windows;
+        };
+        let low = ((low - middle) / half).max(Vec2::NEG_ONE);
+        let high = ((high - middle) / half).min(Vec2::ONE);
+        if low.cmplt(high).all() {
+            windows.0[windows.1] = (low, high);
+            windows.1 += 1;
+        }
+    }
+    windows
 }
 
 /// None with the eye behind the glass or in it, or none of its glass in sight.
@@ -140,9 +226,11 @@ pub(crate) fn behind(
     let world = n.extend(-n.dot(mirror.point) - CLIP);
     let plane: Vec4 = view.inverse().transpose() * world;
     let mut proj = directx::perspective_infinite_reverse(cam.fov_y, aspect, cam.near);
-    let (low, high) = boxed(mirror, n, proj * view, past)?;
+    let shown = shown(mirror, n, proj * view);
+    let (low, high) = boxed(&shown, past)?;
     let half = ((high - low) * 0.5 * MARGIN).min(Vec2::splat(past));
     let middle = ((low + high) * 0.5).clamp(half - past, past - half);
+    let windows = windows(&shown, (middle, half));
     // As many pixels as the part has on the screen, so the picture is never finer than it.
     let side = |half: f32, scene: u32, most: u32| {
         ((half * scene as f32).ceil() as u32).clamp(LEAST.min(most), most)
@@ -168,6 +256,7 @@ pub(crate) fn behind(
             cam.position + n * (mirror.reach * 0.5 - off),
             mirror.reach * SHADOWED.0 + SHADOWED.1,
         ),
+        windows,
     })
 }
 
@@ -180,6 +269,9 @@ struct MirrorU {
     /// x: 1 with a picture drawn; yz: the share of the texture it fills.
     on: [f32; 4],
 }
+
+/// Where the uniform says which slot's picture is being drawn, after the slots.
+const NOW: u64 = (std::mem::size_of::<MirrorU>() * MIRRORS) as u64;
 
 #[derive(Clone, Copy, Default)]
 struct Slot {
@@ -271,6 +363,8 @@ pub(crate) struct MirrorGpu {
     pub normal_view: wgpu::TextureView,
     pub velocity_view: wgpu::TextureView,
     pub uniform: wgpu::Buffer,
+    /// Writes the far depth over a window: all else of a picture stays at the nearest.
+    opens: wgpu::RenderPipeline,
 }
 
 struct Sized {
@@ -339,13 +433,36 @@ impl MirrorGpu {
     pub fn new(device: &wgpu::Device, scene: (u32, u32)) -> Self {
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("mirrors"),
-            size: (std::mem::size_of::<MirrorU>() * MIRRORS) as u64,
+            size: NOW + 16,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let size = picture_size(scene);
         let s = sized(device, size);
+        let opens = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("mirror windows"),
+            layout: None,
+            vertex: wgpu::VertexState {
+                module: &crate::shader(device, "mirror windows", "fullscreen"),
+                entry_point: Some("vs_full"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: crate::DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Always),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: wgpu::MultisampleState::default(),
+            fragment: None,
+            multiview_mask: None,
+            cache: None,
+        });
         Self {
+            opens,
             mirrors: Vec::new(),
             slots: Slots::default(),
             size,
@@ -381,6 +498,29 @@ impl MirrorGpu {
         self.mask_view = s.mask_view;
         self.normal_view = s.normal_view;
         self.velocity_view = s.velocity_view;
+    }
+
+    /// The picture's depth shut (the nearest) but for `rects`, opened to the farthest.
+    pub fn open(&self, enc: &mut wgpu::CommandEncoder, rects: &[[u32; 4]], size: (u32, u32)) {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("mirror windows"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.opens);
+        pass.set_viewport(0.0, 0.0, size.0 as f32, size.1 as f32, 0.0, 1.0);
+        for &[x, y, w, h] in rects {
+            pass.set_scissor_rect(x, y, w.min(size.0 - x), h.min(size.1 - y));
+            pass.draw(0..3, 0..1);
+        }
     }
 
     /// The drawn picture, `size` from the targets' corner, kept as `slot`'s; drawn by `view_proj`.
@@ -433,6 +573,13 @@ impl MirrorGpu {
             };
         }
         queue.write_buffer(&self.uniform, 0, bytemuck::cast_slice(&u));
+        queue.write_buffer(&self.uniform, NOW, bytemuck::cast_slice(&[0.0f32; 4]));
+    }
+
+    /// The passes after it draw `slot`'s picture: glass with none of its own takes of its last.
+    pub fn drawing(&self, queue: &wgpu::Queue, slot: usize) {
+        let now = [slot as f32 + 1.0, 0.0, 0.0, 0.0];
+        queue.write_buffer(&self.uniform, NOW, bytemuck::cast_slice(&now));
     }
 }
 
@@ -561,6 +708,54 @@ mod tests {
             "{}",
             reach(1.25)
         );
+    }
+
+    #[test]
+    fn only_what_shows_through_a_glass_is_drawn() {
+        let (mut mirror, cam) = wall();
+        let other = mirror.point + Vec3::new(-4.0, 0.0, 0.0);
+        mirror.glass.push((other, 0.75));
+        let eye = behind(&mirror, &cam, (WIDE, 1.0), SIZES).expect("in front of it");
+        let (sides, rects) = (eye.sides(), eye.rects());
+        assert_eq!((sides.len(), rects.len()), (2, 2), "a window a glass");
+        let vp = eye.proj * eye.view;
+        let through = Frustum::new(&vp, true).through(sides);
+        let whole = Frustum::new(&vp, true);
+        // Seen from the image behind the wall: a thing on the line through a glass, and one between.
+        let on_line = |glass: Vec3, far: f32| {
+            let from = eye.position;
+            (from + (glass - from) * far).extend(0.2)
+        };
+        for glass in [mirror.point, other] {
+            assert!(through.sees(on_line(glass, 2.0)), "through its glass");
+        }
+        let between = on_line((mirror.point + other) * 0.5, 2.0);
+        assert!(
+            whole.sees(between) && !through.sees(between),
+            "the wall between"
+        );
+        // The picture's pixels: each glass's own corner of it, the wall between left shut.
+        let (w, h) = eye.size;
+        let area: u32 = rects.iter().map(|r| r[2] * r[3]).sum();
+        assert!(area * 2 < w * h, "{area} of {}", w * h);
+        for (k, glass) in [mirror.point, other].into_iter().enumerate() {
+            let at = ndc(vp, glass);
+            let px = ((at.x * 0.5 + 0.5) * w as f32, (0.5 - at.y * 0.5) * h as f32);
+            let [x, y, rw, rh] = rects[k];
+            let inside = px.0 >= x as f32
+                && px.0 <= (x + rw) as f32
+                && px.1 >= y as f32
+                && px.1 <= (y + rh) as f32;
+            assert!(inside, "{px:?} in {:?}", rects[k]);
+        }
+        // More glass than windows, or one reaching beside the eye: the whole picture.
+        for k in 0..WINDOWS {
+            mirror
+                .glass
+                .push((mirror.point + Vec3::Y * 0.01 * k as f32, 0.75));
+        }
+        let many = behind(&mirror, &cam, (WIDE, 1.0), SIZES).expect("in front of it");
+        assert!(many.sides().is_empty() && many.rects().is_empty());
     }
 
     #[test]

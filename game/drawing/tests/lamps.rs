@@ -645,6 +645,54 @@ fn a_lamp_counts_further_the_further_behind_the_eye_it_lies() {
     assert_eq!(ship_lamps::faded(10.0 - ship_lamps::FADE, 10.0), 1.0);
 }
 
+/// Facing a mirror on the restaurant's side, its far wall stood dark in the glass.
+#[test]
+fn with_a_mirror_hung_the_lamps_behind_the_eye_are_lit() {
+    let (layout, mut lamps, pose, _) = titanic_lit();
+    lamps.show(&pose, Some(1.0));
+    let hall: Vec<usize> = (0..lamps.count())
+        .filter(|&i| layout.rooms[lamps.lamp(i).room].name == "à la carte restaurant")
+        .collect();
+    let mut rooms: Vec<usize> = hall.iter().map(|&i| lamps.lamp(i).room).collect();
+    rooms.dedup();
+    let z = |i: &usize| lamps.lamp(*i).place.z;
+    let (near, far) = (
+        *hall
+            .iter()
+            .min_by(|a, b| z(a).total_cmp(&z(b)))
+            .expect("lit"),
+        *hall
+            .iter()
+            .max_by(|a, b| z(a).total_cmp(&z(b)))
+            .expect("lit"),
+    );
+    let across = z(&far) - z(&near);
+    assert!(across > 15.0, "a wide hall: {across} m");
+    let eye = lamps.lamp(near).place - Vec3::new(0.0, 0.8, 0.0);
+    let to_wall = Vec3::new(0.0, 0.0, -1.0);
+    let lit = |lamps: &ShipLamps| hall.iter().filter(|&&i| lamps.share(i) >= 1.0).count();
+
+    lamps.shade(eye, to_wall, Quat::IDENTITY);
+    let facing_the_wall = lit(&lamps);
+    assert!(lamps.share(far) < 1.0, "behind the eye it counts further");
+
+    lamps.mirrored(&rooms);
+    lamps.see(Vec::new(), 0.1);
+    lamps.shade(eye, to_wall, Quat::IDENTITY);
+    let easing = lamps.share(far);
+    lamps.see(Vec::new(), f32::INFINITY);
+    lamps.shade(eye, to_wall, Quat::IDENTITY);
+    assert_eq!(lit(&lamps), hall.len(), "{facing_the_wall} before");
+    assert!(lit(&lamps) > facing_the_wall);
+    assert!(easing <= lamps.share(far), "eased in, not at once");
+
+    // The lamps of other rooms behind the eye count as they did; with the mirror gone, all do.
+    lamps.mirrored(&[]);
+    lamps.see(Vec::new(), f32::INFINITY);
+    lamps.shade(eye, to_wall, Quat::IDENTITY);
+    assert_eq!(lit(&lamps), facing_the_wall);
+}
+
 /// The owner's E deck by night: a hall 10 m down the passage stood black, its globes glowing.
 #[test]
 fn a_hall_down_the_passage_is_lit_before_the_cabins_round_the_eye() {
