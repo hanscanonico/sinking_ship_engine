@@ -900,7 +900,6 @@ impl Game for Play {
         self.dev.grabs(self.counted.shown, &mut shots);
         let picture = self.photo.asked.take();
         let hud = !self.dev.hud_off && picture.is_none();
-        shots.extend(picture.map(|path| path.to_string_lossy().into_owned()));
         let recording = self.dev.recording();
         let stats = match shots.split_first() {
             _ if recording => {
@@ -916,6 +915,9 @@ impl Game for Play {
                     if let Err(e) = saved {
                         log::error!("{path}: {e}");
                     }
+                }
+                if let Some(path) = picture {
+                    self.photo.write(path, px.clone(), w, h);
                 }
                 self.dev.record(px, w, h);
                 Some(stats)
@@ -935,6 +937,17 @@ impl Game for Play {
                         Ok(()) => log::info!("{path}: frame {}, {stats:?}", self.counted.shown),
                         Err(e) => log::error!("{path}: {e}"),
                     }
+                }
+                if let Some(path) = picture {
+                    self.photo.write(path, px, w, h);
+                }
+                Some(stats)
+            }
+            None if picture.is_some() => {
+                let (w, h, px, stats) =
+                    r.capture_with(&frame.items, &self.camera, &self.light, |_| {});
+                if let Some(path) = picture {
+                    self.photo.write(path, px, w, h);
                 }
                 Some(stats)
             }

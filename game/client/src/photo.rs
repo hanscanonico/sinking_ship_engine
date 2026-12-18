@@ -1,6 +1,7 @@
 //! The photo mode's eye (ADR 0186): free while it frames, a lens the wheel zooms.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::thread::JoinHandle;
 
 /// Radians, top to bottom: a long lens to a wide one.
 const LENS: (f32, f32) = (0.14, 1.75);
@@ -13,6 +14,26 @@ pub struct Photo {
     pub asked: Option<PathBuf>,
     /// While framing: whether the eye flew free before, and the lens now.
     framing: Option<(bool, f32)>,
+    /// Photos being packed and written off the frame: a large one takes it a second.
+    writing: Vec<JoinHandle<()>>,
+}
+
+impl Drop for Photo {
+    fn drop(&mut self) {
+        for writing in self.writing.drain(..) {
+            let _ = writing.join();
+        }
+    }
+}
+
+fn save(path: &Path, px: &[u8], w: u32, h: u32) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    match image::save_buffer(path, px, w, h, image::ExtendedColorType::Rgba8) {
+        Ok(()) => log::info!("{}: a photo of {w} by {h}", path.display()),
+        Err(e) => log::error!("{}: {e}", path.display()),
+    }
 }
 
 impl Photo {
@@ -38,6 +59,13 @@ impl Photo {
         }
     }
 
+    /// RGBA8 `px` of `w` by `h` saved at `path`, without holding the frame.
+    pub fn write(&mut self, path: PathBuf, px: Vec<u8>, w: u32, h: u32) {
+        self.writing.retain(|writing| !writing.is_finished());
+        let writing = std::thread::spawn(move || save(&path, &px, w, h));
+        self.writing.push(writing);
+    }
+
     pub fn lens(&self) -> Option<f32> {
         self.framing.map(|(_, lens)| lens)
     }
@@ -60,6 +88,20 @@ mod tests {
         // An eye already free (a seat out, a match watched) stays free after.
         assert_eq!(photo.turned(true, true, 1.0), Some(true));
         assert_eq!(photo.turned(false, true, 1.0), Some(true));
+    }
+
+    #[test]
+    fn a_photo_is_whole_on_disk_once_the_game_lets_go_of_it() {
+        let dir = std::env::temp_dir().join(format!("lod_photo_{}", std::process::id()));
+        let path = dir.join("deep").join("a.png");
+        let mut photo = Photo::default();
+        let px: Vec<u8> = (0..64 * 48 * 4).map(|i| (i % 251) as u8).collect();
+        photo.write(path.clone(), px.clone(), 64, 48);
+        drop(photo);
+        let read = image::open(&path).expect("the photo").into_rgba8();
+        assert_eq!((read.width(), read.height()), (64, 48));
+        assert_eq!(read.into_raw(), px);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

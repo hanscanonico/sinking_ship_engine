@@ -1433,7 +1433,10 @@ impl Flow {
             MenuAction::PlayDaily => {
                 let today = self.today();
                 let mut choices = MatchChoices::new();
-                choices.ship = self.menu.ship_names()[today.ship].clone();
+                // No fleet read: the choices' own ship, and its problems said.
+                if let Some(ship) = self.menu.ship_names().get(today.ship) {
+                    choices.ship = ship.clone();
+                }
                 choices.seed_text = today.seed.to_string();
                 let problems = choices.problems(&self.rules);
                 if !problems.is_empty() {
