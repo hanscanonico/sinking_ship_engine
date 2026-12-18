@@ -1,6 +1,7 @@
 //! A ship's meshes from her ShipLayout alone; inward faces go to a builder's `indoor` (ADR 0004).
 
 use crate::axes::{self, BOW, STARBOARD};
+use crate::balustrade;
 use crate::body_run::{self, BodyRun};
 use crate::cornices;
 use crate::deckhead_beams;
@@ -918,6 +919,10 @@ pub fn railings(
 pub fn railing(mesh: &mut MeshBuilder, layout: &ShipLayout, index: usize, railing_height: f64) {
     let paint = paint(ShipPaint::Rail);
     let railing = &layout.railings[index];
+    if balustrade::is_one(layout, railing) {
+        balustrade::draw(mesh, layout, index, railing_height);
+        return;
+    }
     let deck = layout.platforms[railing.platform as usize].height;
     let from = axes::point_of(railing.from.x, deck, railing.from.y);
     let to = axes::point_of(railing.to.x, deck, railing.to.y);

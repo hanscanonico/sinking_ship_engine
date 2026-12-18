@@ -41,10 +41,14 @@ pub enum ShipPaint {
     EngineWall,
     /// A hold's sides, bulkheads and deckhead: rough timber.
     HoldLining,
+    /// A balustrade's handrail and newels: polished oak.
+    Joinery,
+    /// A balustrade's bosses: gilt.
+    Gilt,
 }
 
 impl ShipPaint {
-    pub const COUNT: usize = 24;
+    pub const COUNT: usize = 26;
 
     pub const ALL: [ShipPaint; Self::COUNT] = [
         ShipPaint::Deck,
@@ -71,6 +75,8 @@ impl ShipPaint {
         ShipPaint::Carpet,
         ShipPaint::EngineWall,
         ShipPaint::HoldLining,
+        ShipPaint::Joinery,
+        ShipPaint::Gilt,
     ];
 
     /// Its place in the order, as a `MeshBuilder` paint.

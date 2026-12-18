@@ -12,6 +12,7 @@ pub mod arm_poses;
 pub mod arm_reach;
 pub mod arms_job;
 pub mod axes;
+pub mod balustrade;
 pub mod boat_fittings;
 pub mod body_run;
 pub mod bodywork;
