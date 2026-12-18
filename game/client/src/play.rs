@@ -395,8 +395,12 @@ impl Play {
         };
         self.view.starting = None;
         self.her.free_spare(ctx.renderer);
+        // A replay made again at another moment keeps its eye as it flew.
+        let seeking = flow.as_ref().is_some_and(|f| f.seeking());
         let result = made.map(|made| {
-            self.view.free = made.eye_free();
+            if !seeking {
+                self.view.free = made.eye_free();
+            }
             let _ = self.view.made_on.compare_exchange(
                 0,
                 self.counted.shown.max(1),
