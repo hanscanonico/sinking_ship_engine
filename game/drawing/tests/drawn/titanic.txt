@@ -6,7 +6,7 @@ livery stern "TITANIC" at -143712 foot 11590 high 457
 livery port_of "LIVERPOOL" at -143712 foot 11087 high 274
 livery laid 1 bands 36 port rows a6adbd48e73dbd6f
 rooms 2304 Bath 160 Berths 87 Boiler 6 Cabin 944 Dining 21 Engine 4 FirstCorridor 20 Helm 1 Hold 151 Passage 493 Public 82 Saloon 28 Service 248 Shaft 6 Squash 1 Staircase 16 Steerage 5 Steering 5 Tank 26
-rooms linings d3825c2cb14691d9
+rooms linings ea579d896cd14cfc
 lamps 2838 24c678bdbad5912f
 deck lights 32 b8bb3fbf1cf29c2a
 furniture Apparatus 2 Armchair 258 BakeOven 4 Bathtub 66 Bench 35 Berth 1182 CardTable 15 Counter 55 GymCycle 2 GymHorse 2 GymRower 2 LinenShelves 24 MessTable 72 Range 7 Settee 137 Table 78 WashBasin 170 WaterCloset 156 WritingDesk 64 49ee3ddb7578fe52

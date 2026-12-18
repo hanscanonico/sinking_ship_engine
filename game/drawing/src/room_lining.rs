@@ -258,7 +258,7 @@ fn public(name: &str) -> Lining {
     use ShipPaint as P;
     match public_fittings::style_named(name) {
         Style::Third | Style::Cafe => plain(P::CabinWall, P::CabinFloor, P::CabinWall),
-        Style::Landing | Style::Entrance => plain(P::OakPanelling, P::CabinFloor, P::CabinWall),
+        Style::Landing | Style::Entrance => plain(P::OakPanelling, P::FloorTile, P::CabinWall),
         Style::Smoking => plain(P::Panelling, P::CabinFloor, P::CabinWall),
         Style::Lounge | Style::Reading => {
             Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::OakPanelling))
