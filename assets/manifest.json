@@ -18295,6 +18295,14 @@
    ],
    "bytes": 4669575
   },
+  "panelling_tall": {
+   "files": [
+    "textures/panelling_tall/base_color.jpg",
+    "textures/panelling_tall/normal.jpg",
+    "textures/panelling_tall/orm.png"
+   ],
+   "bytes": 4558098
+  },
   "quarry_tile": {
    "files": [
     "textures/quarry_tile/base_color.jpg",

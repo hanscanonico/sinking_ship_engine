@@ -49,6 +49,12 @@ SETS = {
     # The Unity port packed it plain at a fifth of its swing: a wash with no figure under the
     # mahogany and oak tints. Here the scan's grain and its mouldings' shade are kept.
     "panelling": ("wooden_panels", 2048, {"plain": (0.86, 0.55, 1.0), "matte": True}),
+    # The same scan a quarter turn round: its panels stand, 0.42 m wide and 1.05 m high (ADR 0217).
+    "panelling_tall": (
+        "wooden_panels",
+        2048,
+        {"plain": (0.86, 0.55, 1.0), "matte": True, "turn": True},
+    ),
 }
 
 
