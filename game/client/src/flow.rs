@@ -649,19 +649,32 @@ impl Flow {
         (self.page, &self.credits)
     }
 
-    /// The results with the honours this match earned said under her fate.
+    /// The results with the day's standing and the honours this match earned said under her fate.
     fn honoured(&self, results: &Arc<ResultsModel>) -> Arc<ResultsModel> {
-        if self.earned.is_empty() {
+        let mut said = Vec::new();
+        let day = self.daily.filter(|_| self.logged);
+        if let Some((place, _)) = day.and_then(|day| self.logbook.daily_best(day)) {
+            said.push(shell::f!(
+                self.lang,
+                "Today's sinking · best %s · %s day running",
+                self.lang.ordinal(place).as_str(),
+                self.lang.ordinal(self.logbook.daily_run as i32).as_str()
+            ));
+        }
+        if !self.earned.is_empty() {
+            let names: Vec<String> = self
+                .earned
+                .iter()
+                .map(|honour| self.lang.t(honour.words().0))
+                .collect();
+            let names = names.join(", ");
+            said.push(shell::f!(self.lang, "Entered in your logbook: %s", names));
+        }
+        if said.is_empty() {
             return Arc::clone(results);
         }
-        let names: Vec<String> = self
-            .earned
-            .iter()
-            .map(|honour| self.lang.t(honour.words().0))
-            .collect();
-        let entered = shell::f!(self.lang, "Entered in your logbook: %s", names.join(", "));
         Arc::new(ResultsModel {
-            fate: format!("{}\n{entered}", results.fate),
+            fate: format!("{}\n{}", results.fate, said.join("\n")),
             ..ResultsModel::clone(results)
         })
     }
@@ -2025,9 +2038,20 @@ mod tests {
         let ended = Ending {
             over: true,
             entry: Some(Arc::new(entry)),
+            results: Some(Arc::new(ResultsModel {
+                title: String::new(),
+                headings: Vec::new(),
+                rows: Vec::new(),
+                fate: "Her fate".to_string(),
+                session: None,
+                hint: String::new(),
+            })),
             ..Ending::default()
         };
         flow.update(1.0, Some(&ended));
+        let fate = &flow.results().expect("its results").fate;
+        let standing = "Today's sinking · best 3rd · 1st day running";
+        assert!(fate.lines().any(|line| line == standing), "{fate}");
         let kept = Logbook::read(&Logbook::path_in(&folder));
         assert_eq!(kept.daily_best(today.day), Some((3, 900)));
         assert_eq!((kept.daily_days, kept.daily_run), (1, 1));

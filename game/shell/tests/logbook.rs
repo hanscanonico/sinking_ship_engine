@@ -228,6 +228,7 @@ fn every_word_of_it_is_translated() {
             "Most days running · %d",
             "Today's sinking · %s",
             "Today's sinking · %s · best %s",
+            "Today's sinking · best %s · %s day running",
         ] {
             assert_ne!(lang.t(words), words, "{code}: {words}");
         }

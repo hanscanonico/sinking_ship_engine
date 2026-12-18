@@ -1864,3 +1864,6 @@ msgstr "Naufragio del día · %s"
 
 msgid "Today's sinking · %s · best %s"
 msgstr "Naufragio del día · %s · mejor %s"
+
+msgid "Today's sinking · best %s · %s day running"
+msgstr "Naufragio del día · mejor %s · %s día seguido"
