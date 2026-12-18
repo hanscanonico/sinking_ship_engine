@@ -59,6 +59,10 @@ const HAND_REACHES: f32 = 0.16;
 const HAND_SWEEP: f32 = 0.2;
 const TREADS: f32 = 0.75;
 const SWIMS_UNDER: f32 = 1.65;
+/// Metres a swimmer's chest lies ahead of where its feet are counted.
+const SWIMS_AHEAD: f32 = 1.0;
+/// Metres further under that a swimmer still stirs the face over it.
+const STIRS_UNDER: f32 = 0.6;
 /// The fall (m/s) whose splash covers the eye, and the water (m) a pour is felt over.
 const CROWN_WETS: f32 = 9.0;
 const POURED_UNDER: f32 = 1.0;
@@ -323,13 +327,14 @@ impl WetBodies {
                     self.print(walker, kept.left, kept.soles);
                 }
             }
-        } else if (PUSHES_FROM..SWIMS_UNDER).contains(&walker.depth) {
+        } else if (PUSHES_FROM..SWIMS_UNDER + STIRS_UNDER).contains(&walker.depth) {
             kept.walked += walked.max(seconds * STROKE / TREADS);
             if kept.walked >= STROKE {
                 kept.walked = 0.0;
                 kept.left = !kept.left;
                 if near {
-                    self.stroke(walker, kept.left);
+                    let over = (walker.depth - SWIMS_UNDER).max(0.0) / STIRS_UNDER;
+                    self.stroke(walker, kept.left, 1.0 - over);
                 }
             }
         } else {
@@ -345,12 +350,17 @@ impl WetBodies {
         }
 
         // Even standing, or treading water, a body in it is never quite still.
-        if near && walker.depth > SPLASHES_FROM && walker.depth < SWIMS_UNDER {
-            kept.stirs += seconds * (1.0 + walker.velocity.with_y(0.0).length());
+        if near && walker.depth > SPLASHES_FROM && walker.depth < SWIMS_UNDER + STIRS_UNDER {
+            let speed = walker.velocity.with_y(0.0).length();
+            kept.stirs += seconds * (1.0 + 2.0 * speed);
             if kept.stirs >= STIRS {
                 kept.stirs = 0.0;
-                let face = walker.feet + (walker.up * walker.depth);
-                self.ring(face, 0.22);
+                // Pushing through it, a body leaves beaten water behind; standing, only rings.
+                let pushed = smoothstep(0.4, 1.4, speed) * smoothstep(0.25, 0.6, walker.depth);
+                let chest = if walker.walks { 0.0 } else { SWIMS_AHEAD };
+                let way = walker.velocity.with_y(0.0).normalize_or_zero();
+                let face = walker.feet + (walker.up * walker.depth) + (way * chest);
+                self.ring(face, 0.22 + 0.25 * pushed);
             }
         }
 
@@ -405,14 +415,16 @@ impl WetBodies {
         }
     }
 
-    fn stroke(&mut self, walker: &Walker, left: bool) {
+    /// `share`: 1 at the face, less the deeper under it the body swims.
+    fn stroke(&mut self, walker: &Walker, left: bool, share: f32) {
         let flat = walker.velocity.with_y(0.0);
         let way = flat.try_normalize().unwrap_or(walker.ahead);
         let aside = way.cross(walker.up).normalize_or_zero() * if left { -0.35 } else { 0.35 };
         let hard = (flat.length() / 2.0).clamp(0.3, 1.0);
-        let at = walker.feet + (walker.up * walker.depth) + (way * 0.5) + aside;
-        self.ring(at, 0.35 + 0.25 * hard);
-        for _ in 0..(26.0 * hard) as usize {
+        let reach = way * (SWIMS_AHEAD + 0.5);
+        let at = walker.feet + (walker.up * walker.depth) + reach + aside;
+        self.ring(at, (0.62 + 0.25 * hard) * (0.6 + 0.4 * share));
+        for _ in 0..(26.0 * hard * share * share) as usize {
             let out = sprites::spread(walker.up, 55.0, &mut self.random);
             let velocity = (out * lerp(0.5, 1.8, self.next()) * hard.sqrt()) + (flat * 0.4);
             // Along the arm's sweep: from one point it hangs there as a tuft.

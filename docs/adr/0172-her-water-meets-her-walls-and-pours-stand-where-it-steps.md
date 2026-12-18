@@ -1,6 +1,6 @@
 # 0172 — Her water meets her walls, and a pour hangs only where the water steps
 
-Status: accepted (2026-12-17); revised by 0179
+Status: accepted (2026-12-17); revised by 0179, 0185
 
 ## Context
 

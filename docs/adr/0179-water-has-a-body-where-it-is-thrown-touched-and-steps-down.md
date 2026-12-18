@@ -1,6 +1,6 @@
 # 0179 — Water has a body where it is thrown, where it is touched, and where it steps down
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17); revised by 0185
 
 ## Context
 

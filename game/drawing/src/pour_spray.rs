@@ -12,21 +12,21 @@ use glam::{Mat4, Vec3, Vec4};
 const RANGE: f32 = 16.0;
 const DROPS_MOST: usize = 3600;
 const CLOTS_MOST: usize = 400;
-const MISTS_MOST: usize = 260;
+const MISTS_MOST: usize = 520;
 /// A second, off a metre's width of a pour falling a metre.
 const DROPS: f32 = 1500.0;
 const CLOTS: f32 = 26.0;
-const MISTS: f32 = 44.0;
+const MISTS: f32 = 70.0;
 /// Of the speed it lands at, what a drop leaves with at most, and how far off upright (degrees).
 const THROWN_BACK: f32 = 0.62;
 const THROWN_WIDE: f32 = 52.0;
 /// Metres: a lower step only laps.
 const LAPS: f32 = 0.25;
 /// Seconds of its way a drop is drawn out over: longer, and a spray is a heap of sticks.
-const STREAK: f32 = 0.007;
+const STREAK: f32 = 0.0035;
 /// Linear, strength as alpha.
 const DROP: Vec4 = Vec4::new(0.93, 0.96, 0.98, 0.85);
-const MIST: Vec4 = Vec4::new(0.9, 0.94, 0.96, 0.2);
+const MIST: Vec4 = Vec4::new(0.9, 0.94, 0.96, 0.08);
 
 /// Where a pour lands, in whichever space `to` took it to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -163,9 +163,12 @@ impl PourSpray {
         let landed = (2.0 * GRAVITY * foot.tall).sqrt();
         if thrown == Thrown::Mist {
             let grain = Grain {
-                position: at + foot.up * 0.12,
-                velocity: foot.up * lerp(0.25, 0.7, share()) + foot.along * (share() - 0.5),
-                size: lerp(0.3, 0.75, share()) * foot.tall.sqrt().min(1.3),
+                position: at + foot.up * lerp(0.1, 0.5, share()),
+                // It rolls out over the water it rose from: left where it rose, it is one puff.
+                velocity: foot.up * lerp(0.2, 0.6, share())
+                    + foot.along.normalize_or_zero() * lerp(-0.5, 1.4, share())
+                    + foot.across.normalize_or_zero() * lerp(-0.9, 0.9, share()),
+                size: lerp(0.45, 1.0, share()) * foot.tall.sqrt().min(1.3),
                 life: lerp(0.9, 1.7, share()),
                 rotation: Some(share() * 360.0),
                 seed: None,
