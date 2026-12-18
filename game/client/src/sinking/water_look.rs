@@ -6,6 +6,8 @@ use shoal_render::{Flow, MaterialDesc, Surface, Water};
 /// m/s at which her flowing water is half whitewater.
 pub const INNER_FOAM: f32 = 3.0;
 pub const INNER_WATER: Water = Water {
+    // Half `Water::MURKY`'s: under her lamps its murk lay as a pale veil over what was drowned.
+    scatter: Vec3::new(0.013, 0.031, 0.029),
     flow: Flow::Body { foam: INNER_FOAM },
     ..Water::MURKY
 };
