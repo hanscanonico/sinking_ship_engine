@@ -27,7 +27,7 @@ fittings MachineryFittings placements 691 quads 0 signs 0 panes 0 36eb584872a076
 fittings MastFittings placements 8 quads 0 signs 0 panes 0 a35f1871dac13a55
 fittings MooringFittings placements 28 quads 0 signs 0 panes 0 f2cce57690dfc399
 fittings PortFittings placements 2118 quads 0 signs 0 panes 0 c4d22ffe40907dd6
-fittings PublicFittings placements 787 quads 0 signs 0 panes 0 e2a89c320d4036b4
+fittings PublicFittings placements 787 quads 0 signs 0 panes 0 845955d5fdbbd22b
 fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
 fittings RoomDressing placements 802 quads 0 signs 0 panes 0 6d766444901f5f54
 fittings ServiceFittings placements 522 quads 0 signs 0 panes 0 f126664d404d2c3f
@@ -84,7 +84,7 @@ fittings lit panes of cell 0117/PortFittings placements 10 quads 0 signs 0 panes
 fittings lit panes of cell 0118/PortFittings placements 21 quads 0 signs 0 panes 0 7d5ba4664871f541
 fittings lit panes of cell 0119/PortFittings placements 4 quads 0 signs 0 panes 0 a54c639d9ae76c8d
 fittings lit panes of cell 0120/PortFittings placements 4 quads 0 signs 0 panes 0 ef490526ab5b535b
-fittings panes placements 0 quads 0 signs 0 panes 1036 e5611e84e5b8a71b
+fittings panes placements 0 quads 0 signs 0 panes 1037 9f1e55d733860ba9
 fittings port_after_hold_aft_d_p/PortFittings placements 8 quads 0 signs 0 panes 0 c2603d6f002122e9
 fittings port_after_hold_aft_d_s/PortFittings placements 8 quads 0 signs 0 panes 0 aee751b3510216bc
 fittings port_after_hold_aft_tween_p/PortFittings placements 10 quads 0 signs 0 panes 0 eb60583e5346b709

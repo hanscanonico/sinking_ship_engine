@@ -114,6 +114,9 @@ pub const BASKET_REACH: f64 = 0.3;
 pub const CHANDELIER_DROP: f64 = 0.44;
 pub const CHANDELIER_REACH: f64 = 0.55;
 pub const DOME_REACH: f64 = 1.92;
+/// The square of sky her dome lets in, of its reach, and how far under her deckhead (ADR 0204).
+const DOME_GLASS: f64 = 1.4;
+const DOME_PROUD: f32 = 0.05;
 
 /// Over the cabins' picture.
 pub(crate) const PICTURE_SCALE: f32 = 3.2;
@@ -190,12 +193,24 @@ pub fn dress(fittings: &mut Fittings) {
         {
             painted = Some(Finish::Wood);
         }
+        let mut recoated = Vec::new();
+        if placed.part == DOME {
+            recoated.push((Finish::Glass, Finish::Daylight));
+            let glass = (DOME_REACH * DOME_GLASS) as f32;
+            fittings.daylit.push(crate::fittings::Pane {
+                at: placed.place.w_axis.truncate() - GVec3::Y * DOME_PROUD,
+                inward: GVec3::NEG_Y,
+                wide: glass,
+                high: glass,
+            });
+        }
         fittings.add_coated(
             placed.part,
             placed.place,
             inside,
             crate::fittings::Coats {
                 painted,
+                recoated,
                 ..Default::default()
             },
         );
