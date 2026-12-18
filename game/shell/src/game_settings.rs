@@ -72,6 +72,8 @@ pub struct GameSettings {
     /// A pad's right stick at its rim.
     pub stick_deg_per_second: f32,
     pub invert_y: bool,
+    /// Brace and grab pressed once to hold, again to let go (ADR 0210).
+    pub press_to_hold: bool,
     pub fov_deg: f32,
     /// How much a hit kicks the view, 0…1.
     pub view_kick: f32,
@@ -114,6 +116,7 @@ impl Default for GameSettings {
             mouse_deg_per_pixel: 0.12,
             stick_deg_per_second: 180.0,
             invert_y: false,
+            press_to_hold: false,
             fov_deg: 100.0,
             view_kick: 1.0,
             vibration: 1.0,
@@ -186,6 +189,9 @@ impl GameSettings {
         if let Some(value) = flag("invertY") {
             self.invert_y = value;
         }
+        if let Some(value) = flag("pressToHold") {
+            self.press_to_hold = value;
+        }
         if let Some(value) = flag("vsync") {
             self.vsync = value;
         }
@@ -235,6 +241,7 @@ impl GameSettings {
             "mouseDegPerPixel": self.mouse_deg_per_pixel,
             "stickDegPerSecond": self.stick_deg_per_second,
             "invertY": self.invert_y,
+            "pressToHold": self.press_to_hold,
             "fovDeg": self.fov_deg,
             "viewKick": self.view_kick,
             "vibration": self.vibration,

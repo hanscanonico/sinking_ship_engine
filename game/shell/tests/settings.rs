@@ -128,6 +128,14 @@ fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
         Some(SettingsAction::Apply { window: false })
     );
     assert_eq!(settings.brightness, 0.3, "to the nearest tenth of a stop");
+    assert_eq!(
+        menu.input(
+            &mut settings,
+            SettingsInput::Toggle(Setting::PressToHold, true)
+        ),
+        Some(SettingsAction::Apply { window: false })
+    );
+    assert!(settings.press_to_hold);
     menu.input(
         &mut settings,
         SettingsInput::Slider(Setting::Brightness, -4.0),

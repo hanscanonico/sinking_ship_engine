@@ -1,0 +1,6 @@
+# Brace held by one press (run with --menu and a --settings folder whose settings.json has
+# "pressToHold": true): the state records' buttons read 2, 2, 6, 2, 0, 0.
+until Play 60; press Play; until Go 120; wait 5
+log; hold_key shift; wait 0.2; log; release_key shift; wait 1
+log; hold_key space; wait 0.1; log; release_key space; wait 1
+log; hold_key shift; wait 0.2; release_key shift; wait 0.5; log; wait 0.3; quit

@@ -360,6 +360,7 @@ impl Play {
 
     /// Dressed, heard, and the match made for it (`match_start`).
     fn start(&mut self, ctx: &mut Ctx, order: Order) {
+        self.view.latch = Default::default();
         // A sinking baked ahead goes on only where it is this match's.
         if let Some(ahead) = self.ahead.take() {
             ahead.leave_to(order.config());
@@ -469,7 +470,11 @@ impl Play {
         let games = KeyBindings::new();
         let keys = self.flow.as_ref().map_or(&games, |f| f.bindings());
         if self.keys_drive() {
-            self.view.wish(input, look, keys, dt);
+            let press_to_hold = self
+                .flow
+                .as_ref()
+                .is_some_and(|f| f.settings().press_to_hold);
+            self.view.wish(input, look, (keys, press_to_hold), dt);
         }
         self.view.spectate(input, keys, self.camera.forward());
         self.view.walk_ghost(input, look, keys, dt);

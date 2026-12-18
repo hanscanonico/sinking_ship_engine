@@ -180,6 +180,9 @@ msgstr "Sensibilidad del ratón"
 msgid "Invert Y"
 msgstr "Invertir eje Y"
 
+msgid "Toggle brace and grab"
+msgstr "Mantener con una pulsación"
+
 msgid "Field of view"
 msgstr "Campo de visión"
 

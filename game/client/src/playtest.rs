@@ -1199,7 +1199,7 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
         let wish = *game.wish();
         let _ = write!(
             line,
-            ",\"seat\":{seat},\"body\":\"{:?}\",\"piece\":{},\"feet\":[{:.2},{:.2},{:.2}],\"facing\":{:.1},\"look\":{:.1},\"pitch\":{:.1}",
+            ",\"seat\":{seat},\"body\":\"{:?}\",\"piece\":{},\"feet\":[{:.2},{:.2},{:.2}],\"facing\":{:.1},\"look\":{:.1},\"pitch\":{:.1},\"buttons\":{}",
             me.body,
             me.piece,
             me.feet.x,
@@ -1207,7 +1207,8 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
             me.feet.z,
             me.facing.to_degrees(),
             wish.yaw.to_degrees(),
-            wish.pitch.to_degrees()
+            wish.pitch.to_degrees(),
+            wish.buttons
         );
         // Bonuses held, by kind: when its bands are on its chest.
         let entries = sim::snapshot_field::field(&game.now.snapshot, "seats").as_records();
