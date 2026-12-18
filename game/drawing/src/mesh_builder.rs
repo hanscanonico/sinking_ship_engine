@@ -16,11 +16,11 @@ pub(crate) type FitFn = Arc<dyn Fn(Vec3) -> Vec3 + Send + Sync>;
 /// Cuts besides the `FIT_STEP` grid: given (corner, edge, edge), adds shares along each edge.
 pub(crate) type SeamsFn = Arc<dyn Fn(Vec3, Vec3, Vec3, &mut Vec<f32>, &mut Vec<f32>) + Send + Sync>;
 
-/// A coated upright face under `under` metres wide takes `plain` for either of `lined` (ADR 0216).
+/// A coated upright face under `under` metres wide takes `plain` for any of `lined` (ADR 0216).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reveal {
     pub under: f32,
-    pub lined: [usize; 2],
+    pub lined: [usize; 3],
     pub plain: usize,
 }
 
@@ -1296,7 +1296,7 @@ mod tests {
             b.coat = Some(Arc::new(|_, _, _, _| 2));
             b.reveal = Some(Reveal {
                 under: 0.45,
-                lined: [2, 2],
+                lined: [2, 2, 2],
                 plain: 3,
             });
             let up = if lay_flat { Vec3::Z } else { Vec3::Y } * 2.5;

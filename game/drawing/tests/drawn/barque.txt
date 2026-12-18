@@ -6,7 +6,7 @@ livery stern "LOCH LINNHE" at 1000000 foot 2510 high 280
 livery port_of "GLASGOW" at 1000000 foot 2202 high 168
 livery laid 1 bands 0 port rows 336aac329ccee365
 rooms 9 Berths 1 Engine 1 Helm 1 Hold 1 Saloon 3 Service 1 Steerage 1
-rooms linings 733130482b27abe9
+rooms linings 2617456666105077
 lamps 14 87df3b80a5a03751
 deck lights 3 e681c290129a4c6f
 furniture Bench 2 Table 2 5e3a22d7821cddc9

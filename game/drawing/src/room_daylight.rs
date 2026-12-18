@@ -149,7 +149,7 @@ pub fn albedo(paint: ShipPaint) -> f32 {
         P::HoldWall | P::EngineFloor | P::OakPanelling => 0.3,
         P::HoldFloor => 0.25,
         P::CabinFloor | P::QuarryTile | P::HoldLining => 0.2,
-        P::Panelling => 0.12,
+        P::Panelling | P::Mahogany => 0.12,
         P::Steel | P::Hull | P::FunnelTop | P::Carpet => 0.08,
         _ => 0.3,
     }

@@ -25,7 +25,7 @@ fn swallows(paint: ShipPaint) -> f32 {
         P::Steel | P::Hull | P::FunnelTop | P::HoldWall | P::HoldFloor => 0.05,
         P::EngineWall | P::EngineFloor | P::Tread => 0.06,
         P::Carpet => 0.35,
-        P::Panelling | P::OakPanelling | P::Pine | P::HoldLining => 0.11,
+        P::Panelling | P::OakPanelling | P::Mahogany | P::Pine | P::HoldLining => 0.11,
         _ => 0.09,
     }
 }

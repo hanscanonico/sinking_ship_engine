@@ -781,6 +781,7 @@ const REVEAL: Reveal = Reveal {
     lined: [
         ShipPaint::Panelling as usize,
         ShipPaint::OakPanelling as usize,
+        ShipPaint::Mahogany as usize,
     ],
     plain: ShipPaint::Joinery as usize,
 };

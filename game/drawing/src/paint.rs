@@ -45,10 +45,12 @@ pub enum ShipPaint {
     Joinery,
     /// A balustrade's bosses: gilt.
     Gilt,
+    /// A smoking room's, a restaurant's, a wheelhouse's walls: mahogany panels standing.
+    Mahogany,
 }
 
 impl ShipPaint {
-    pub const COUNT: usize = 26;
+    pub const COUNT: usize = 27;
 
     pub const ALL: [ShipPaint; Self::COUNT] = [
         ShipPaint::Deck,
@@ -77,6 +79,7 @@ impl ShipPaint {
         ShipPaint::HoldLining,
         ShipPaint::Joinery,
         ShipPaint::Gilt,
+        ShipPaint::Mahogany,
     ];
 
     /// Its place in the order, as a `MeshBuilder` paint.
