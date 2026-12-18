@@ -103,6 +103,8 @@ mod service_fittings;
 mod ship_drawing;
 #[path = "ship_looks.rs"]
 mod ship_looks;
+#[path = "sill_fittings.rs"]
+mod sill_fittings;
 #[path = "sinking_fx.rs"]
 mod sinking_fx;
 #[path = "stairs.rs"]
