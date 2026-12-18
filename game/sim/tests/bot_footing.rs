@@ -5,6 +5,7 @@ use crate::common;
 use std::sync::Arc;
 
 use common::{deck, matches, sims};
+use sim::ai::bot_footing::Margin;
 use sim::ai::{BotFooting, BotProfile, WalkGraph};
 use sim::sink_scenario::SinkScenario;
 use sim::{
@@ -294,4 +295,69 @@ fn a_bot_standing_in_water_finds_the_deck_pulling_it() {
         .under(dry, rules.step_height, Surfaces::NONE);
     footing.stand(dry, on, &pose);
     assert!(!footing.slides(&pose), "dry, it holds");
+}
+
+#[test]
+fn a_bot_standing_in_water_takes_water_no_deeper_for_no_danger() {
+    let layout = sims::low_deck(0.4);
+    let freeboard = layout.freeboard;
+    let (surfaces, graph) = graph_of(layout);
+    let rules = deck::rules();
+    let heel = rules.grip_angle_deg - 2.0;
+    let sinking = sims::scenario_of(&[[0.0, freeboard, 0.0, heel]], 0.0);
+    let pose = Arc::new(schedule(sinking, freeboard).pose_at(0));
+    let footing = footing(&surfaces, &graph);
+    let (mut wet, mut dry) = (Vec3::INF, Vec3::INF);
+    for step in -25..26 {
+        let feet = Vec3::new(0.0, 0.0, step as f64 * 0.1).held();
+        let is_wet = surfaces.borrow().wet(feet, &pose);
+        if is_wet && (pose.water_height(feet) - 0.1).abs() < 0.05 {
+            wet = feet;
+        } else if !is_wet {
+            dry = feet;
+        }
+    }
+
+    assert_ne!(wet, Vec3::INF, "about 0.1 m deep somewhere on her deck");
+    assert_ne!(dry, Vec3::INF, "and dry somewhere");
+    let deeper = if pose.above_water(wet + Vec3::new(0.0, 0.0, 0.5)) < pose.above_water(wet) {
+        1.0
+    } else {
+        -1.0
+    };
+    let danger = |from: Vec3, toward: Vec2| {
+        let on = surfaces
+            .borrow()
+            .under(from, rules.step_height, Surfaces::NONE);
+        footing.danger_toward(
+            &Margin {
+                my_pos: from,
+                my_surface: on,
+                pose: &pose,
+                mark: None,
+                stair_ahead: Vec2::ZERO,
+                heed_drops: false,
+                beyond: 0.0,
+            },
+            toward,
+        )
+    };
+
+    assert!(
+        !danger(wet, Vec2::new(1.0, 0.0)),
+        "along the water's edge it is no deeper: the way stays open"
+    );
+    assert!(
+        danger(wet, Vec2::new(0.0, deeper)),
+        "down her slope it deepens by more than Deeper: a danger still"
+    );
+    let near = Vec3::new(0.0, 0.0, wet.z - deeper * (footing.margin - 0.05)).held();
+    assert!(
+        !surfaces.borrow().wet(near, &pose),
+        "a margin up her slope from there it stands dry"
+    );
+    assert!(
+        danger(near, Vec2::new(0.0, deeper)),
+        "dry, water ahead is the danger it was"
+    );
 }

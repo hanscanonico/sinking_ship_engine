@@ -187,6 +187,15 @@ impl BotFooting {
             .collect()
     }
 
+    /// Metres deeper than where it stands in water that is still no danger to it (ADR 0228).
+    pub const DEEPER: f64 = 0.1;
+
+    /// Its own feet in water, and that ahead no deeper by Deeper: no more a danger than here.
+    fn as_deep(my_pos: Vec3, probe: Vec3, pose: &ShipPose) -> bool {
+        let mine = pose.above_water(my_pos);
+        mine < 0.0 && pose.above_water(probe) >= mine - Self::DEEPER
+    }
+
     /// Even a step down: a trench is an edge. Safe past a railing or lined up for a shove.
     pub fn danger_toward(&self, margin: &Margin<'_>, direction: Vec2) -> bool {
         let Margin {
@@ -200,7 +209,7 @@ impl BotFooting {
         } = *margin;
         let probe = my_pos + (Vec3::new(direction.x, 0.0, direction.y) * (self.margin + beyond));
         let surfaces = self.surfaces.borrow();
-        if self.heed_water && surfaces.wet(probe, pose) {
+        if self.heed_water && surfaces.wet(probe, pose) && !Self::as_deep(my_pos, probe, pose) {
             let guarding = mark.is_some_and(|mark| Self::int_of(mark, "climb") > 0);
             return !(guarding && self.lined_up(my_pos, probe, mark));
         }

@@ -209,6 +209,10 @@ struct Seen {
     walking: bool,
     stick: (i32, i32),
     buttons: i32,
+    goal: i32,
+    climbing: bool,
+    wading: bool,
+    leg: Option<([f64; 3], i32)>,
 }
 
 struct Probe {
@@ -223,12 +227,17 @@ impl InputSource for Probe {
         let (stick, buttons) = frame
             .as_ref()
             .map_or(((0, 0), 0), |f| ((f.move_.x, f.move_.y), f.buttons));
+        let (goal, climbing, wading, leg) = self.bot.brain.routed();
         self.seen.lock().unwrap()[self.seat] = Seen {
             does: self.bot.brain.does,
             target: self.bot.brain.target,
             walking: stick != (0, 0),
             stick,
             buttons,
+            goal,
+            climbing,
+            wading,
+            leg: leg.map(|(entry, zone)| ([entry.x, entry.y, entry.z], zone)),
         };
         frame
     }
@@ -787,7 +796,7 @@ fn trace(runner: &MatchRunner, seen: &[Seen], from: i32, to: i32, seats: &[i32])
         let s = seen[p.seat as usize];
         let water = pose.of_piece(p.piece).water_height(p.pos) - p.pos.y;
         eprintln!(
-            "tick={tick} seat={} {:?} pos=({:.3},{:.3},{:.3}) water={water:.2} vel=({:.2},{:.2},{:.2}) piece={} surface={} up={} action={:?} stagger={} stamina={:.2} does={:?} target={} stick=({},{}) buttons={}",
+            "tick={tick} seat={} {:?} pos=({:.3},{:.3},{:.3}) water={water:.2} vel=({:.2},{:.2},{:.2}) piece={} surface={} up={} action={:?} stagger={} stamina={:.2} does={:?} target={} stick=({},{}) buttons={} goal={}{}{} leg={}",
             p.seat,
             p.body,
             p.pos.x,
@@ -806,7 +815,13 @@ fn trace(runner: &MatchRunner, seen: &[Seen], from: i32, to: i32, seats: &[i32])
             s.target,
             s.stick.0,
             s.stick.1,
-            s.buttons
+            s.buttons,
+            s.goal,
+            if s.climbing { " climbing" } else { "" },
+            if s.wading { " wading" } else { "" },
+            s.leg.map_or("-".to_string(), |([x, y, z], zone)| format!(
+                "({x:.2},{y:.2},{z:.2})->{zone}"
+            )),
         );
     }
 }
