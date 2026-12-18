@@ -58,6 +58,8 @@ const ARMS: f32 = 1.1;
 const HANDS: f32 = 0.72;
 const HANDS_WIDE: f32 = 0.32;
 const HANDS_HIGH: f32 = 0.55;
+// How far what a ray hid by the arms meets is believed: mostly it went on into the murk.
+const HIDDEN_KEPT: f32 = 0.25;
 // Share of the screen a look fades into the murk over, where it leaves at its foot or head.
 const FADES: f32 = 0.35;
 // Metres over which the slope of a wave across the eye is taken.
@@ -236,7 +238,7 @@ fn mirrored(foot: vec3<f32>, dir: vec3<f32>, eye: vec3<f32>) -> vec4<f32> {
             let out_of = normalize(vec3<f32>(-along.z, 0.0, along.x) + vec3<f32>(1e-6, 0.0, 0.0));
             let on = dot(there - foot, out_of) / (dot(dir, out_of) + 1e-5);
             let far = select(on, 30.0, on <= 0.0);
-            hidden = vec4<f32>(side, max(far, s), smoothstep(0.0, FADES, 1.0 - at.y));
+            hidden = vec4<f32>(side, max(far, s), HIDDEN_KEPT * smoothstep(0.0, FADES, 1.0 - at.y));
         }
         last = s;
         s *= MIRROR_ON;
@@ -342,7 +344,7 @@ fn fs(i: Out) -> @location(0) vec4<f32> {
     var seen = light * passed + murk * (1.0 - passed);
     // Shafts: the murk brighter toward the light over it.
     let shaft = net(dir.xz / max(abs(dir.y) + 0.35, 0.1) * 2.2, t * 0.7) * smoothstep(-0.2, 0.7, dir.y);
-    seen += murk * shaft * 1.2 * (1.0 - passed.g);
+    seen += murk * shaft * 1.8 * (1.0 - passed.g);
     seen += i.round * MOTE_LIGHT * motes(eye, dir, path, t);
     let wet = smoothstep(0.0, -MENISCUS, over);
     let c = mix(clear.rgb, seen, max(wet, line * 0.8));

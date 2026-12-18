@@ -277,7 +277,7 @@ const THROWN_RELIEF: f32 = 1.1;
 const THROWN_WHITE: f32 = 0.24;
 const THROWN_CORD: f32 = 0.24;
 const THROWN_ROUND: f32 = 1.3;
-const THROWN_FILM: f32 = 0.5;
+const THROWN_FILM: f32 = 0.3;
 // Light up through a pocket's water: its net's depth and width (m), what is between and on it.
 const RISEN_DEEP: f32 = 0.5;
 const RISEN_NET: f32 = 0.42;
@@ -327,9 +327,15 @@ const MILK_SOFT: f32 = 3.0;
 const FIELD_EDGE: f32 = 0.012;
 const LIP_LIGHT: f32 = 0.08;
 // Metres water is drawn to by what it meets.
-const TOUCH: f32 = 0.05;
+const TOUCH: f32 = 0.025;
 const TOUCH_LEAN: f32 = 0.55;
-const TOUCH_LIGHT: f32 = 0.45;
+const TOUCH_LIGHT: f32 = 0.9;
+// What is left of the line where it is a pixel's width or less.
+const TOUCH_FAR: f32 = 0.45;
+// Foam a body beats up, of what its churn asks.
+const CHURN_FOAM: f32 = 0.85;
+// How much whiter foam beaten hardest is: white right through, and lace only round that.
+const FOAM_CORE: f32 = 0.22;
 const TOUCH_SEEN: f32 = 1.5;
 // Metres its edge is torn back along a floor, and the steepest front so torn.
 const FIELD_FRINGE: f32 = 0.14;
@@ -473,6 +479,13 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         let rip = water_ripples(i.world.xz, t, shape.z, shape.y, RIPPLE_SOFTER, foot);
         f.n = normalize(geo + vec3<f32>(-rip.slope.x, 0.0, -rip.slope.y));
         f.lost = rip.lost;
+        // Still water foams too where a body beats it.
+        let churn = CHURN_FOAM * water_churn(i.world);
+        if (churn > 0.01) {
+            let lies = foam_lies(field_foam(i.world.xz, i.world.xz + vec2<f32>(31.7, 11.3), 0.5, 0.5, vec2<f32>(0.0), churn, foot));
+            f.white = lies.x;
+            f.tone = lies.y;
+        }
         return f;
     }
     let sheet = kind > 1.5 && kind < 2.5;
@@ -564,15 +577,16 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     f.n = normalize(geo - across * slope.x - along * slope.y);
 
     if (field) {
-        let amount = i.uv.x * smoothstep(FOAM_LEAST.x, FOAM_LEAST.y, i.uv.x);
+        let amount = max(i.uv.x * smoothstep(FOAM_LEAST.x, FOAM_LEAST.y, i.uv.x), CHURN_FOAM * water_churn(i.world));
         if (amount > 0.01) {
             let drawn = carried * FIELD_DRAWN;
             let shift = vec2<f32>(31.7, 11.3);
             let q2 = q1 + shift;
-            let here = field_foam(q0, q2, w0, w1, drawn, amount, foot);
+            let core = FOAM_CORE * smoothstep(0.5, 0.85, amount);
+            let here = field_foam(q0, q2, w0, w1, drawn, amount, foot) + core;
             let dx = vec2<f32>(FIELD_BUMP, 0.0);
-            let ax = field_foam(q0 + dx, q2 + dx, w0, w1, drawn, amount, foot);
-            let az = field_foam(q0 + dx.yx, q2 + dx.yx, w0, w1, drawn, amount, foot);
+            let ax = field_foam(q0 + dx, q2 + dx, w0, w1, drawn, amount, foot) + core;
+            let az = field_foam(q0 + dx.yx, q2 + dx.yx, w0, w1, drawn, amount, foot) + core;
             let far = clamp(foot * 10.0 - 0.25, 0.0, 1.0);
             let lies = foam_lies(here);
             f.white = mix(lies.x, amount * amount * 0.6, far);
@@ -596,7 +610,8 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         f.keep = 1.0 - smoothstep(0.6, 1.0, out + 0.5 * (cloud_noise(p / FROTH_RAGGED) - 0.5) * out);
         return f;
     }
-    let amount = select(0.0, clamp(0.5 * speed / max(mat.see_flow.y, 1e-3), 0.0, FOAM_MOST), mat.see_flow.y > 0.0);
+    let run = select(0.0, clamp(0.5 * speed / max(mat.see_flow.y, 1e-3), 0.0, FOAM_MOST), mat.see_flow.y > 0.0);
+    let amount = max(run, CHURN_FOAM * water_churn(i.world));
     if (amount > 0.01) {
         let drawn = carried * FIELD_DRAWN;
         let here = field_foam(q0, q1 + vec2<f32>(31.7, 11.3), w0, w1, drawn, amount, foot);
@@ -651,6 +666,11 @@ fn risen(world: vec3<f32>, refracted: vec3<f32>) -> f32 {
     return RISEN_LEAST + RISEN_MORE * threads * threads * threads;
 }
 
+// How far back along a floor the field's front is torn there, about 0 to 1.5.
+fn field_torn(at: vec2<f32>) -> f32 {
+    return 1.35 * cloud_noise(at / (FIELD_RAGGED * 1.6)) + 0.12 * cloud_noise(at / (FIELD_RAGGED * 0.3));
+}
+
 // xyz the way out of the wall, leg or post the water meets here, w 1 at it to 0 TOUCH metres off.
 fn water_touch(world: vec3<f32>, uv: vec2<f32>, straight: vec4<f32>, field: bool, foot: f32) -> vec4<f32> {
     let none = vec4<f32>(0.0);
@@ -668,10 +688,13 @@ fn water_touch(world: vec3<f32>, uv: vec2<f32>, straight: vec4<f32>, field: bool
     let stands = 1.0 - smoothstep(0.5, 0.8, abs(out.y));
     let laps = 0.55 + 0.9 * cloud_noise(world.xz * 9.0 + vec2<f32>(g.clock.x * 0.35, -g.clock.x * 0.2));
     let off = max(dot(world - straight.xyz, out), 0.0);
-    // Here and there along the wall, and gone where a pixel is wider than it: else a ruled line.
-    let some = smoothstep(0.3, 0.7, cloud_noise(world.xz * 1.7 + vec2<f32>(-g.clock.x * 0.16, g.clock.x * 0.12)));
-    let seen = 1.0 - smoothstep(0.15 * TOUCH, 0.5 * TOUCH, foot);
-    return vec4<f32>(out, stands * some * seen * (1.0 - smoothstep(0.0, TOUCH * laps, off)));
+    // More here than there along the wall: else a ruled line.
+    let some = 0.4 + 0.6 * smoothstep(0.3, 0.7, cloud_noise(world.xz * 1.7 + vec2<f32>(-g.clock.x * 0.16, g.clock.x * 0.12)));
+    // A line, never a band: a pixel and a half wide at the least, and the fainter for it.
+    let wide = max(TOUCH * laps, 1.5 * foot);
+    let seen = max(min(TOUCH / (1.5 * foot), 1.0), TOUCH_FAR);
+    let near = saturate(1.0 - off / wide);
+    return vec4<f32>(out, stands * some * seen * near * near);
 }
 
 // `wx`, `wy`: how far the face's point moves in the world to the next pixel across and down.
@@ -777,13 +800,16 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     var whole = max(band * EDGE_THIN, step_px * EDGE_PX);
     var deep = max(under, 0.0);
     if (field) {
-        let torn = 1.35 * cloud_noise(i.world.xz / (FIELD_RAGGED * 1.6)) + 0.12 * cloud_noise(i.world.xz / (FIELD_RAGGED * 0.3));
+        let torn = field_torn(i.world.xz);
         whole = max(whole, 1.6 * FIELD_EDGE);
         // Torn along the floor: a front that comes on steep is torn as far back as a shallow one.
         let steep = lies * min(step_px / max(foot, 1e-5), FIELD_FRONT);
-        deep = max(deep - max(FIELD_EDGE * 0.6, steep * FIELD_FRINGE) * torn, 0.0);
+        let back = max(FIELD_EDGE * 0.6, steep * FIELD_FRINGE);
+        deep = max(deep - back * torn, 0.0);
     }
-    let thin = select(1.0, smoothstep(0.0, whole, deep), edged);
+    // Thinned out over a floor it runs onto; against a wall it stands whole, or it stops short of it.
+    let onto = select(1.0, lies, field);
+    let thin = select(1.0, mix(1.0, smoothstep(0.0, whole, deep), onto), edged);
 
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);

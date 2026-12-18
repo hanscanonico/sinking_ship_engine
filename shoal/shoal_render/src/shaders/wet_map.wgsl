@@ -59,6 +59,27 @@ fn water_rings(world: vec3<f32>, foot: f32) -> vec2<f32> {
     return slope * (RING_STEEP * seen);
 }
 
+// Metres of foam a hard touch beats up round itself, how hard it must be, how soon it is gone.
+const CHURN_WIDE: f32 = 0.4;
+const CHURN_FROM: f32 = 0.28;
+const CHURN_DIES: f32 = 0.9;
+
+// Foam beaten up by a landing or a stroke, 0 to 1; a drip or a body that only stands beats none.
+fn water_churn(world: vec3<f32>) -> f32 {
+    var churn = 0.0;
+    for (var k = 0u; k < WATER_RINGS; k = k + 2u) {
+        let hard = wet_map.rings[k + 1u].x;
+        if (hard <= 0.0) { break; }
+        let ring = wet_map.rings[k];
+        let off = world - ring.xyz;
+        if (hard < CHURN_FROM || abs(off.y) > 0.5) { continue; }
+        let wide = CHURN_WIDE * (0.8 + 0.7 * hard) * (0.8 + 0.35 * ring.w);
+        let beaten = saturate(0.3 + 2.2 * (hard - CHURN_FROM)) * exp(-CHURN_DIES * ring.w);
+        churn = max(churn, beaten * (1.0 - smoothstep(0.25 * wide, wide, length(off.xz))));
+    }
+    return churn;
+}
+
 // Texels a floor is read round by: a column is wet or dry, and an edge aslant of them is all steps.
 const WET_ROUND: f32 = 0.8;
 
