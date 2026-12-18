@@ -1,6 +1,6 @@
 # 0185 — Water foams where bodies beat it, and stands whole at her walls
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0197
 
 ## Context
 
