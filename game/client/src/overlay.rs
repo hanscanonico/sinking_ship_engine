@@ -129,6 +129,8 @@ pub struct View<'a> {
     pub debug_view: DebugView,
     /// Shown where the settings ask for them (ADR 0187).
     pub captions: &'a [sound::captions::Caption],
+    /// Over everything (ADR 0205).
+    pub report: Option<&'a crate::bug_report::Panel>,
 }
 
 /// Which screen is up, so a newly opened one gives the focus to its first button.
@@ -223,6 +225,7 @@ impl Overlay {
             finder,
             debug_view,
             captions: &[],
+            report: None,
         };
         self.screens(target, &view);
     }
@@ -627,6 +630,9 @@ impl Overlay {
                 }
             }
         }
+        if let Some(panel) = view.report {
+            crate::bug_report::draw(&mut ui, look, panel);
+        }
         let moved = nav.up || nav.down || nav.left || nav.right;
         let list = ui.finish();
         self.sounds.clear();
@@ -751,6 +757,7 @@ mod tests {
                 finder: None,
                 debug_view: DebugView::Off,
                 captions: &[],
+                report: None,
             },
         )
     }
@@ -1081,6 +1088,7 @@ mod tests {
                     finder: Some(&finder),
                     debug_view: DebugView::Off,
                     captions: &[],
+                    report: None,
                 },
             );
         }
@@ -1152,6 +1160,7 @@ mod tests {
                     finder: None,
                     debug_view: DebugView::Off,
                     captions: &[],
+                    report: None,
                 },
             );
             for press in presses {
@@ -1305,6 +1314,7 @@ mod tests {
                     finder: None,
                     debug_view: DebugView::Off,
                     captions: &[],
+                    report: None,
                 },
             )
         };

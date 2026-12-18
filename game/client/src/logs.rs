@@ -12,6 +12,13 @@ pub const FOLDER: &str = "logs";
 const PREFIX: &str = "last_one_dry-";
 const SUFFIX: &str = ".log";
 
+static CURRENT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// This run's file, once [`start`] made it.
+pub fn current() -> Option<&'static Path> {
+    CURRENT.get().map(PathBuf::as_path)
+}
+
 /// Crates whose `info` is logged; the rest (wgpu, naga, winit) only from `warn`.
 const OURS: [&str; 7] = [
     "last_one_dry",
@@ -109,6 +116,9 @@ pub fn start(settings: &Path, echo: bool) -> Option<PathBuf> {
         std::fs::File::create(&path).ok().map(|file| (path, file))
     });
     let (path, file) = file.unzip();
+    if let Some(path) = &path {
+        let _ = CURRENT.set(path.clone());
+    }
     let logger = FileLog {
         file: file.map(Mutex::new),
         echo,

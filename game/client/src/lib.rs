@@ -8,6 +8,7 @@ mod arms;
 mod audio;
 mod bindings;
 mod body;
+mod bug_report;
 mod clock;
 mod crash;
 mod dev;
@@ -329,6 +330,7 @@ pub fn run() {
         },
         grab_asked: false,
         photo: photo::Photo::default(),
+        report: bug_report::BugReport::default(),
         session: None,
         room_time: None,
         bot_profiles: std::collections::HashMap::new(),

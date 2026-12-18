@@ -135,6 +135,12 @@ cargo run --release -p bots --example replay_check -- FILE.replay --dump-at 01:0
 last_one_dry --replay FILE.replay --at 01:01.5 --seat 0 --drive "wait 2; key space; wait 0.5; key space; shot a.png; quit"
 ```
 
+A bug the owner filed from inside the game (F8, ADR 0205): each is a folder in
+`%APPDATA%/LastOneDry/reports` (newest last by name), with `report.md` (their words, where the
+game stood, and the `replay_check` and `--replay --at` lines for its moment), `shot.png` (the
+frame they saw), `match.replay` (the match up to then) and `log.txt`. Read the report and look
+at the shot first, then start from its replay as above.
+
 A `--replay` script runs by the wall clock from the moment the replay is shown. In Git Bash,
 write paths inside `--drive "…"` as `C:/…`: they are not converted there.
 
