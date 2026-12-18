@@ -31,6 +31,9 @@ pub const AUTOMATIC: i32 = -1;
 /// 0 for none.
 pub const MAX_FPS_CHOICES: [i32; 5] = [0, 60, 120, 144, 240];
 
+/// Per cent of the size the window alone gives the interface (ADR 0193).
+pub const INTERFACE_SIZES: [i32; 4] = [100, 115, 130, 150];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Window {
     Windowed = 0,
@@ -77,6 +80,8 @@ pub struct GameSettings {
     /// One of [`MAX_FPS_CHOICES`]; 0 for none.
     pub max_fps: i32,
     pub show_fps: bool,
+    /// One of [`INTERFACE_SIZES`].
+    pub interface_size: i32,
     /// Bits of [`crate::lessons::Lesson`]; all of them, no tips.
     pub learned: u32,
     /// The preset by its number, or [`AUTOMATIC`].
@@ -112,6 +117,7 @@ impl Default for GameSettings {
             vsync: true,
             max_fps: 0,
             show_fps: true,
+            interface_size: 100,
             learned: 0,
             quality: AUTOMATIC,
             render_scale: AUTOMATIC as f32,
@@ -189,6 +195,9 @@ impl GameSettings {
         if let Some(value) = whole("maxFps") {
             self.max_fps = value.clamp(i32::MIN as i64, i32::MAX as i64) as i32;
         }
+        if let Some(value) = whole("interfaceSize") {
+            self.interface_size = value.clamp(0, 1000) as i32;
+        }
         if let Some(value) = whole("quality") {
             self.quality = value.clamp(i32::MIN as i64, i32::MAX as i64) as i32;
         }
@@ -227,6 +236,7 @@ impl GameSettings {
             "vsync": self.vsync,
             "maxFps": self.max_fps,
             "showFps": self.show_fps,
+            "interfaceSize": self.interface_size,
             "learned": self.learned,
             "quality": self.quality,
             "renderScale": self.render_scale,
@@ -262,6 +272,9 @@ impl GameSettings {
         self.fov_deg = self.fov_deg.clamp(FOV_MIN, FOV_MAX);
         if !MAX_FPS_CHOICES.contains(&self.max_fps) {
             self.max_fps = 0;
+        }
+        if !INTERFACE_SIZES.contains(&self.interface_size) {
+            self.interface_size = 100;
         }
         self.quality = if self.quality < 0 {
             AUTOMATIC

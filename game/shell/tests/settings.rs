@@ -70,8 +70,31 @@ fn each_page_shows_its_settings_and_the_language_under_them() {
         matches!(&graphics[2], Control::List { setting: Setting::MaxFps, shown, index: 0, .. } if shown[0] == "Unlimited")
     );
     assert!(
-        matches!(&graphics[4], Control::List { setting: Setting::Quality, index: 2, hint, .. } if !hint.is_empty())
+        matches!(&graphics[4], Control::List { setting: Setting::InterfaceSize, shown, index: 0, .. } if shown[3] == "150%")
     );
+    assert!(
+        matches!(&graphics[5], Control::List { setting: Setting::Quality, index: 2, hint, .. } if !hint.is_empty())
+    );
+}
+
+#[test]
+fn the_interface_size_is_one_of_its_choices_and_kept() {
+    let mut settings = GameSettings::default();
+    let mut menu = SettingsMenu::open(9);
+    assert_eq!(
+        menu.input(
+            &mut settings,
+            SettingsInput::List(Setting::InterfaceSize, 2)
+        ),
+        Some(SettingsAction::Apply { window: false })
+    );
+    assert_eq!(settings.interface_size, 130);
+    let file = std::env::temp_dir().join(format!("last_one_dry-size-{}.json", std::process::id()));
+    settings.save(&file).unwrap();
+    assert_eq!(GameSettings::read(&file).interface_size, 130);
+    std::fs::write(&file, r#"{"interfaceSize": 400}"#).unwrap();
+    assert_eq!(GameSettings::read(&file).interface_size, 100, "not offered");
+    let _ = std::fs::remove_file(&file);
 }
 
 #[test]

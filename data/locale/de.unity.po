@@ -1868,3 +1868,7 @@ msgstr "Untergang des Tages · %s · bester Platz %s"
 
 msgid "Today's sinking · best %s · %s day running"
 msgstr "Untergang des Tages · bester Platz %s · %s Tag in Folge"
+
+# The interface's size (ADR 0193)
+msgid "Interface size"
+msgstr "Größe der Oberfläche"

@@ -1867,3 +1867,7 @@ msgstr "Naufragio del día · %s · mejor %s"
 
 msgid "Today's sinking · best %s · %s day running"
 msgstr "Naufragio del día · mejor %s · %s día seguido"
+
+# The interface's size (ADR 0193)
+msgid "Interface size"
+msgstr "Tamaño de la interfaz"
