@@ -49,6 +49,7 @@ use shell::match_hud::{self, colours, Badge, HudModel, Readouts, Veil};
 use shoal_ui::geom::{linear_to_srgb, srgb_to_linear};
 use shoal_ui::{Align, Color, ImageId, Rect, TextStyle, Ui, VAlign, Vec2};
 use sim::bonus_kind::BonusKind;
+use sound::captions::Side;
 use std::sync::Arc;
 
 use crate::ui_art::UiArt;
@@ -1175,6 +1176,47 @@ pub fn draw_won_line(ui: &mut Ui, look: &UiLook, text: &str) {
             lined: true,
         },
     );
+}
+
+/// Sounds in words, low on the right, the newest lowest; each side's arrow turns as the view does.
+pub fn draw_captions(ui: &mut Ui, look: &UiLook, told: &[(String, Side, f32)]) -> Option<Rect> {
+    let style = look.hud(16.0, false);
+    let area = area(ui);
+    let high = ui.measure("Hg", &style, None).y + 10.0;
+    let lead = high;
+    let mut all: Option<Rect> = None;
+    let mut bottom = area.bottom();
+    for (words, side, shows) in told.iter().rev() {
+        let wide = ui.measure(words, &style, None).x + lead + 22.0;
+        let r = Rect::new(area.right() - wide, bottom - high, wide, high);
+        bottom -= high + 4.0;
+        ui.rect(r, HUD_PLATE.fade(0.72 * shows), 4.0);
+        let ink = PAPER.fade(*shows);
+        let middle = Vec2::new(r.x + 6.0 + lead * 0.5, r.center().y);
+        match side {
+            Side::Around(angle) => {
+                // A chevron with its point toward the sound: up is ahead, down behind.
+                let (sin, cos) = angle.sin_cos();
+                let turned =
+                    |x: f32, y: f32| middle + Vec2::new(x * cos - y * sin, x * sin + y * cos);
+                let arrow = [turned(-6.5, 3.5), turned(0.0, -5.5), turned(6.5, 3.5)];
+                ui.polyline(&arrow, 2.5, ink, false);
+            }
+            Side::Here | Side::Above | Side::Below => {
+                ui.rect(Rect::centered(middle, Vec2::splat(5.0)), ink, 2.5);
+            }
+        }
+        let at = Vec2::new(r.x + lead + 10.0, r.y + 5.0);
+        ui.text(at, words, &faded(&style, *shows));
+        let left = all.map_or(r.x, |seen| seen.x.min(r.x));
+        all = Some(Rect::new(
+            left,
+            r.y,
+            area.right() - left,
+            area.bottom() - r.y,
+        ));
+    }
+    all
 }
 
 /// The photo mode's one line, low on the frame; never in the picture saved.

@@ -61,6 +61,8 @@ pub struct GameSettings {
     pub night_sound: bool,
     pub mono: bool,
     pub mute_in_background: bool,
+    /// Sounds told in words on the HUD, each with its side (ADR 0187).
+    pub captions: bool,
     pub mouse_deg_per_pixel: f32,
     /// A pad's right stick at its rim.
     pub stick_deg_per_second: f32,
@@ -99,6 +101,7 @@ impl Default for GameSettings {
             night_sound: false,
             mono: false,
             mute_in_background: true,
+            captions: false,
             mouse_deg_per_pixel: 0.12,
             stick_deg_per_second: 180.0,
             invert_y: false,
@@ -165,6 +168,9 @@ impl GameSettings {
         if let Some(value) = flag("muteInBackground") {
             self.mute_in_background = value;
         }
+        if let Some(value) = flag("soundCaptions") {
+            self.captions = value;
+        }
         if let Some(value) = flag("invertY") {
             self.invert_y = value;
         }
@@ -210,6 +216,7 @@ impl GameSettings {
             "nightSound": self.night_sound,
             "mono": self.mono,
             "muteInBackground": self.mute_in_background,
+            "soundCaptions": self.captions,
             "mouseDegPerPixel": self.mouse_deg_per_pixel,
             "stickDegPerSecond": self.stick_deg_per_second,
             "invertY": self.invert_y,

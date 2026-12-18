@@ -12,6 +12,7 @@ use shell::match_results::{ResultsModel, ResultsPress};
 use shoal_app::{KeyCode, PadButton};
 use shoal_render::{DebugView, OverlayTarget};
 use shoal_ui::{DrawList, Id, Nav, UiContext, UiRenderer, Vec2};
+use sound::captions::{Caption, Side};
 use sound::ui::UiEvent;
 
 #[derive(Clone, Debug, Default)]
@@ -126,6 +127,8 @@ pub struct View<'a> {
     pub finder: Option<&'a crate::finder::FinderSeen>,
     /// Shown in the frame's place: named, the match's HUD left off (ADR 0136).
     pub debug_view: DebugView,
+    /// Shown where the settings ask for them (ADR 0187).
+    pub captions: &'a [sound::captions::Caption],
 }
 
 /// Which screen is up, so a newly opened one gives the focus to its first button.
@@ -219,6 +222,7 @@ impl Overlay {
             fps: None,
             finder,
             debug_view,
+            captions: &[],
         };
         self.screens(target, &view);
     }
@@ -350,6 +354,10 @@ impl Overlay {
                 boxes.extend(hud::draw_prompt(&mut ui, look, &shown.now.prompt));
                 if let Some((text, done)) = &lesson {
                     boxes.push(hud::draw_lesson(&mut ui, look, text, *done));
+                }
+                if let Some(flow) = view.flow.filter(|flow| flow.settings().captions) {
+                    let told = captioned(flow.lang(), view.captions);
+                    boxes.extend(hud::draw_captions(&mut ui, look, &told));
                 }
                 let done = lesson.is_some_and(|(_, done)| done);
                 praised = done && !self.praised;
@@ -619,6 +627,22 @@ fn clicks(press: &Press) -> bool {
     )
 }
 
+/// Each caption in the player's language, a sound over or under them saying so in words.
+fn captioned(lang: &shell::Language, captions: &[Caption]) -> Vec<(String, Side, f32)> {
+    captions
+        .iter()
+        .map(|caption| {
+            let words = lang.t(caption.words);
+            let told = match caption.side {
+                Side::Above => lang.f("%s · above", &[words.into()]),
+                Side::Below => lang.f("%s · below", &[words.into()]),
+                Side::Here | Side::Around(_) => words,
+            };
+            (told, caption.side, caption.shows)
+        })
+        .collect()
+}
+
 /// Said while the photo mode waits; the pad's sticks and triggers fly it too.
 const PHOTO_KEYS: &str =
     "Photo mode · W A S D, Q, E fly · Shift faster · Wheel zooms · Space takes it · Esc back";
@@ -690,6 +714,7 @@ mod tests {
                 fps: Some(60.0),
                 finder: None,
                 debug_view: DebugView::Off,
+                captions: &[],
             },
         )
     }
@@ -736,6 +761,37 @@ mod tests {
             flow.press(press);
         }
         let _ = std::fs::remove_dir_all(folder);
+    }
+
+    #[test]
+    fn every_caption_is_translated_and_says_what_is_over_or_under() {
+        let root = std::path::PathBuf::from(bots::data_root());
+        let told: Vec<&str> = sound::CueKind::ALL
+            .iter()
+            .filter_map(|kind| sound::captions::words(*kind))
+            .chain(["Sound captions", "%s · above", "%s · below"])
+            .collect();
+        for code in ["fr", "es"] {
+            let lang = shell::Language::load(code, &root);
+            for words in &told {
+                assert_ne!(lang.t(words), *words, "{code}: {words}");
+            }
+        }
+        let caption = |side| Caption {
+            words: "Glass breaks",
+            side,
+            shows: 1.0,
+        };
+        let english = shell::Language::english();
+        let said = captioned(
+            &english,
+            &[caption(Side::Above), caption(Side::Around(1.0))],
+        );
+        assert_eq!(said[0].0, "Glass breaks · above");
+        assert_eq!(
+            said[1],
+            ("Glass breaks".to_string(), Side::Around(1.0), 1.0)
+        );
     }
 
     #[test]
@@ -988,6 +1044,7 @@ mod tests {
                     fps: None,
                     finder: Some(&finder),
                     debug_view: DebugView::Off,
+                    captions: &[],
                 },
             );
         }
@@ -1058,6 +1115,7 @@ mod tests {
                     fps: None,
                     finder: None,
                     debug_view: DebugView::Off,
+                    captions: &[],
                 },
             );
             for press in presses {
@@ -1210,6 +1268,7 @@ mod tests {
                     fps: None,
                     finder: None,
                     debug_view: DebugView::Off,
+                    captions: &[],
                 },
             )
         };

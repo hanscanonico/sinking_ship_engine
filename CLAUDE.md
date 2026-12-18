@@ -157,7 +157,7 @@ Her water inside (CPU; ADR 0159): `cargo run --release -p last_one_dry --example
 deck's water lies from the sim's, and draws it from above into `flood-out/`.
 
 Her sound (CPU, no sound card; ADR 0176): a match of bots as one seat hears it, written to a WAV,
-its levels and rooms printed each 5 s:
+its levels and rooms printed each 5 s, its captions (ADR 0187) tallied at the end:
 
 ```sh
 cargo run --profile play -p last_one_dry --example listen -- listen-out/a.wav --ship=titanic --seed=5 seat=2 from=0 to=120 [night] [mono]

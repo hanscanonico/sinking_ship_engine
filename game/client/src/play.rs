@@ -838,6 +838,7 @@ impl Game for Play {
         let finder = self.finder_seen();
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
         let heard = overlay::Heard::of(input);
+        let captions = self.audio.as_ref().map_or(Vec::new(), |a| a.captions());
         let view = overlay::View {
             flow: self.flow.as_ref(),
             shown: self.view.game.as_ref(),
@@ -846,6 +847,7 @@ impl Game for Play {
             fps: (!self.start.clock.framed()).then_some(self.counted.fps),
             finder: finder.as_ref(),
             debug_view: r.debug_view,
+            captions: &captions,
         };
         let mut presses = Vec::new();
         self.counted.shown += 1;

@@ -24,6 +24,7 @@ pub enum Setting {
     NightSound,
     Mono,
     MuteInBackground,
+    Captions,
     Mouse,
     Stick,
     Vibration,
@@ -192,6 +193,7 @@ impl SettingsMenu {
                     "Mute in background",
                     settings.mute_in_background,
                 ),
+                toggle(Setting::Captions, "Sound captions", settings.captions),
             ],
             1 => vec![
                 slider(
@@ -374,6 +376,7 @@ impl SettingsMenu {
                     Setting::NightSound => settings.night_sound = on,
                     Setting::Mono => settings.mono = on,
                     Setting::MuteInBackground => settings.mute_in_background = on,
+                    Setting::Captions => settings.captions = on,
                     Setting::InvertY => settings.invert_y = on,
                     Setting::Vsync => settings.vsync = on,
                     Setting::ShowFps => settings.show_fps = on,

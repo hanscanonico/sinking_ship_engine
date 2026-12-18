@@ -43,6 +43,8 @@ fn main() {
     heard.listening(said("night"), said("mono"));
 
     let mut samples: Vec<i16> = Vec::new();
+    let mut lines = [0u32; 5];
+    let mut told = std::collections::BTreeMap::new();
     let mut tick = 0u32;
     println!(
         "  time   rms dB  peak dB  voices  decay s  answer  engine  steam  pours  tension  score"
@@ -65,6 +67,11 @@ fn main() {
         peak = sound.iter().fold(peak, |m, s| m.max(s.abs()));
         count += sound.len();
         voices = voices.max(heard.voices());
+        let captions = heard.captions();
+        lines[captions.len().min(4)] += 1;
+        for caption in &captions {
+            *told.entry(caption.words).or_insert(0u32) += 1;
+        }
         if tick.is_multiple_of(5 * sim::ticks::Ticks::RATE as u32) {
             let space = heard.space();
             let (engine, steam, pours) = heard.kept();
@@ -89,6 +96,22 @@ fn main() {
         samples.len() as f64 / 2.0 / f64::from(RATE)
     );
     println!("{:?}", heard.heard());
+    let ticks = lines.iter().sum::<u32>().max(1) as f32;
+    let share: Vec<String> = lines
+        .iter()
+        .enumerate()
+        .map(|(n, t)| format!("{n}: {:.0}%", 100.0 * *t as f32 / ticks))
+        .collect();
+    println!(
+        "captions at once, by share of the time: {}",
+        share.join(", ")
+    );
+    for (words, t) in &told {
+        println!(
+            "  {:>5.1} s  {words}",
+            *t as f32 / sim::ticks::Ticks::RATE as f32
+        );
+    }
 }
 
 /// Two channels of 16 bits.
