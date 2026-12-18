@@ -1,6 +1,7 @@
 //! A bulkhead's top standing a little over a deck, drawn as the sill her water is held by.
 
-use crate::fittings::{stand_scaled, Fittings};
+use crate::fittings::{stand_scaled, Coats, Fittings};
+use crate::paint::Finish;
 use glam::Vec3 as GVec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -47,10 +48,16 @@ pub fn dress(fittings: &mut Fittings) {
             (sill.top - sill.floor) as f32 / MODEL_HIGH,
         );
         let inside = fittings.inside(start + across * (sill.long as f32 * 0.5) + GVec3::Y * 0.5);
-        fittings.add(
+        // Painted as her bulkheads are: bare, it read as the dark face of a slab of water.
+        let painted = Coats {
+            recoated: vec![(Finish::Iron, Finish::White)],
+            ..Coats::default()
+        };
+        fittings.add_coated(
             "steel_sill",
             stand_scaled(start, across, outward, GVec3::Y, scale),
             inside,
+            painted,
         );
     }
 }

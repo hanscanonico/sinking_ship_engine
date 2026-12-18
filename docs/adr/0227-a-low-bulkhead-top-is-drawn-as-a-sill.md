@@ -1,6 +1,6 @@
 # 0227 — A low bulkhead top is drawn as a sill
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0233
 
 ## Context
 
