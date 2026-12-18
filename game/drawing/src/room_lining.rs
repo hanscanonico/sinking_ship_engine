@@ -203,7 +203,7 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         RoomKind::Vehicle => plain(P::EngineWall, P::EngineWall, P::EngineWall),
         RoomKind::Hold => HOLD,
         RoomKind::Tank | RoomKind::Locker => BARE,
-        RoomKind::Helm => plain(P::Panelling, P::CabinFloor, P::CabinWall),
+        RoomKind::Helm => plain(P::Mahogany, P::CabinFloor, P::CabinWall),
         RoomKind::Dining => Lining::new(
             P::CabinWall,
             if room_kinds::says(name, Says::FirstClass) {
@@ -258,12 +258,12 @@ fn public(name: &str) -> Lining {
     use ShipPaint as P;
     match public_fittings::style_named(name) {
         Style::Third | Style::Cafe => plain(P::CabinWall, P::CabinFloor, P::CabinWall),
-        Style::Landing | Style::Entrance => plain(P::OakPanelling, P::CabinFloor, P::CabinWall),
-        Style::Smoking => plain(P::Panelling, P::CabinFloor, P::CabinWall),
+        Style::Landing | Style::Entrance => plain(P::OakPanelling, P::FloorTile, P::CabinWall),
+        Style::Smoking => plain(P::Mahogany, P::CabinFloor, P::CabinWall),
         Style::Lounge | Style::Reading => {
             Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::OakPanelling))
         }
-        Style::Restaurant => plain(P::Panelling, P::Carpet, P::CabinWall),
+        Style::Restaurant => plain(P::Mahogany, P::Carpet, P::CabinWall),
         Style::Reception => plain(P::CabinWall, P::Carpet, P::CabinWall),
         Style::Saloon => CABIN,
     }

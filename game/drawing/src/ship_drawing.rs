@@ -11,7 +11,9 @@ use crate::head_knee;
 use crate::house_trim::{self, PortLights};
 use crate::hull_drawing;
 use crate::hull_shape::HullShape;
-use crate::mesh_builder::{CoatFn, DadoFn, DadoRailFn, FitFn, IndoorsFn, MeshBuilder, SeamsFn};
+use crate::mesh_builder::{
+    CoatFn, DadoFn, DadoRailFn, FitFn, IndoorsFn, MeshBuilder, Reveal, SeamsFn,
+};
 use crate::neighbourhood::Neighbourhood;
 use crate::paint::ShipPaint;
 use crate::railing_remains;
@@ -19,6 +21,7 @@ use crate::room_lining::RoomLining;
 use crate::room_space::RoomSpace;
 use crate::room_walls;
 use crate::sail_rig;
+use crate::skirtings;
 use crate::stair_fittings;
 use glam::Vec3;
 use sim::fallen_funnels::FallenFunnels;
@@ -201,6 +204,13 @@ fn body_sorted(
             );
             cornices::draw(mesh, &runs);
             tell("cornices");
+            let skirtings = skirtings::of(
+                layout,
+                &linings.lock().expect("linings"),
+                run.cornices_from..run.cornices_to,
+            );
+            skirtings::draw(mesh, &skirtings);
+            tell("skirtings");
         }
     }
 
@@ -413,6 +423,7 @@ impl Sorting {
         open.coat = Some(Arc::clone(&self.coat));
         open.dado = Some(Arc::clone(&self.dado));
         open.dado_rail = Some(Arc::clone(&self.dado_rail));
+        open.reveal = Some(REVEAL);
         if open.indoor.is_none() {
             open.indoor = Some(Box::new(MeshBuilder::new(open.paints())));
         }
@@ -771,6 +782,17 @@ pub struct Lined {
     pub dado: DadoFn,
     pub dado_rail: DadoRailFn,
 }
+
+/// A doorway's reveal, a pier: too narrow for a panel, lined in plain joinery (ADR 0216).
+const REVEAL: Reveal = Reveal {
+    under: 0.45,
+    lined: [
+        ShipPaint::Panelling as usize,
+        ShipPaint::OakPanelling as usize,
+        ShipPaint::Mahogany as usize,
+    ],
+    plain: ShipPaint::Joinery as usize,
+};
 
 /// A deck's planks, a wall's or a deckhead's white: what a room's lining takes the place of.
 fn lined_paint(paint: usize) -> bool {

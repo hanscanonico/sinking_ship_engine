@@ -3,6 +3,8 @@
 use crate::common;
 
 use drawing::cabin_fittings::PICTURE;
+use drawing::fittings::{EveryPart, Fittings};
+use drawing::paint::Finish;
 use drawing::public_fittings::{self as public, Placed, Style};
 use drawing::ship_drawing;
 use drawing::survey::Survey;
@@ -88,6 +90,21 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
         of(&landings, public::CHANDELIER) > 0,
         "a landing's chandeliers"
     );
+    for (word, halls) in [
+        ("grand staircase", &landings),
+        ("entrance", &count(&layout, &placed, "class entrance")),
+    ] {
+        assert!(
+            of(halls, public::SHAFT) >= 10,
+            "{word}: its walls' pilasters"
+        );
+        assert_eq!(
+            of(halls, public::CAPITAL),
+            of(halls, public::SHAFT),
+            "{word}: a capital on each"
+        );
+        assert!(of(halls, public::SCONCE) >= 4, "{word}: its sconces");
+    }
     assert_eq!(
         of(
             &count(&layout, &placed, "grand staircase, boat deck"),
@@ -102,6 +119,39 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
             public::NOTICES
         ) > 0,
         "third class's notice board"
+    );
+}
+
+#[test]
+fn a_halls_pilasters_are_oak_under_gilt_capitals() {
+    let layout = common::ship("titanic");
+    let kit = EveryPart;
+    let mut fittings = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+    public::dress(&mut fittings);
+    let (mut shafts, mut capitals) = (0, 0);
+    for stood in placements(&layout) {
+        let style = public::style_of(&layout.rooms[stood.room]);
+        if !matches!(style, Style::Landing | Style::Entrance) {
+            continue;
+        }
+        let coat = |part: &str| {
+            fittings
+                .placements
+                .iter()
+                .find(|drawn| drawn.part == part && drawn.place == stood.place)
+                .map(|drawn| drawn.coats.painted)
+        };
+        if stood.part == public::SHAFT {
+            shafts += 1;
+            assert_eq!(coat(public::SHAFT), Some(Some(Finish::Wood)));
+        } else if stood.part == public::CAPITAL {
+            capitals += 1;
+            assert_eq!(coat(public::CAPITAL), Some(Some(Finish::Brass)));
+        }
+    }
+    assert!(
+        shafts >= 20 && capitals >= 20,
+        "{shafts} shafts, {capitals} capitals"
     );
 }
 

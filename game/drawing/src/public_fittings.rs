@@ -187,9 +187,11 @@ pub fn dress(fittings: &mut Fittings) {
         let middle = room.area.get_center();
         let inside = fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y));
         let mut painted = None;
-        if placed.part == CAPITAL && room_kinds::says(&room.name, Says::Dining) {
+        let style = style_of(room);
+        let hall = matches!(style, Style::Landing | Style::Entrance);
+        if placed.part == CAPITAL && (hall || room_kinds::says(&room.name, Says::Dining)) {
             painted = Some(Finish::Brass);
-        } else if matches!(placed.part, BASE | SHAFT | CAPITAL) && style_of(room) == Style::Smoking
+        } else if matches!(placed.part, BASE | SHAFT | CAPITAL) && (hall || style == Style::Smoking)
         {
             painted = Some(Finish::Wood);
         }
@@ -469,6 +471,15 @@ impl Publics<'_> {
         match style {
             Style::Landing | Style::Entrance => {
                 self.panelled_clock(room, glass);
+                for wall in &around {
+                    let mut posts = Vec::new();
+                    for along in spots(wall, PILASTER_PITCH, PILASTER_HALF, 0.05) {
+                        if self.pilaster(wall, along, glass, true) {
+                            posts.push(along);
+                        }
+                    }
+                    self.sconces(wall, SCONCE_PITCH, &posts, PILASTER_HALF + 0.25, glass);
+                }
                 if style == Style::Landing {
                     let domed = room_kinds::says(&self.layout.rooms[room].name, Says::BoatDeck)
                         && self.hang_dome(room);

@@ -76,7 +76,7 @@ pub fn look(paint: ShipPaint) -> PaintLook {
         ShipPaint::HoldFloor => surface("hold_planks", 1.8, WHITE, 1.0, 0.7),
         ShipPaint::EngineFloor => surface("chequer_plate", 0.5, [0.75, 0.75, 0.75], 1.0, 0.6),
         ShipPaint::Panelling => surface("panelling", 2.1, [0.4, 0.27, 0.19], 1.0, 0.45),
-        ShipPaint::OakPanelling => surface("panelling", 2.1, [0.6, 0.47, 0.32], 1.0, 0.45),
+        ShipPaint::OakPanelling => surface("panelling_tall", 2.1, [0.6, 0.47, 0.32], 1.0, 0.45),
         ShipPaint::Pine => surface("matchboard", 1.8, [0.86, 0.7, 0.47], 1.0, 0.3),
         ShipPaint::WallTile => surface("wall_tile", 1.27, WHITE, 1.0, 0.1),
         ShipPaint::FloorTile => surface("floor_tile", 2.0, WHITE, 1.0, 0.3),
@@ -92,6 +92,7 @@ pub fn look(paint: ShipPaint) -> PaintLook {
             smoothness: [0.6, 0.9],
             ..surface("painted_iron", 1.0, [0.8, 0.6, 0.22], 0.5, 0.0)
         },
+        ShipPaint::Mahogany => surface("panelling_tall", 2.1, [0.4, 0.27, 0.19], 1.0, 0.45),
     }
 }
 
@@ -623,8 +624,13 @@ mod tests {
                 }
             }
         }
-        // Her carpet is a drawing of our own (ADR 0173), her balustrades' paints too (ADR 0203).
-        const OURS: [ShipPaint; 3] = [ShipPaint::Carpet, ShipPaint::Joinery, ShipPaint::Gilt];
+        // Her carpet is ours (ADR 0173), her balustrades' paints (0203), her mahogany (0221).
+        const OURS: [ShipPaint; 4] = [
+            ShipPaint::Carpet,
+            ShipPaint::Joinery,
+            ShipPaint::Gilt,
+            ShipPaint::Mahogany,
+        ];
         for paint in ShipPaint::ALL.into_iter().filter(|p| !OURS.contains(p)) {
             let mat = std::fs::read_to_string(art.join(format!("Materials/{paint:?}.mat")))
                 .unwrap_or_else(|_| panic!("{paint:?}.mat"));
@@ -633,11 +639,12 @@ mod tests {
                 let entry = after(&mat, &format!("- {map}:"));
                 let guid = after(entry, "guid: ");
                 let guid = &guid[..guid.find(',').unwrap()];
-                assert_eq!(
-                    sets.get(guid).map(String::as_str),
-                    Some(look.set),
-                    "{paint:?} {map}"
-                );
+                // Her halls' oak is the port's set a quarter turn round, packed here (ADR 0217).
+                let ours = match (paint, sets.get(guid).map(String::as_str)) {
+                    (ShipPaint::OakPanelling, Some("panelling")) => Some("panelling_tall"),
+                    (_, theirs) => theirs,
+                };
+                assert_eq!(ours, Some(look.set), "{paint:?} {map}");
             }
             let base = after(&mat, "- _BaseColorMap:");
             let scale = after(base, "m_Scale: {x: ");

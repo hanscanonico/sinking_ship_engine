@@ -161,10 +161,15 @@ fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
     assert_eq!(of("third-class dining saloon").floor, ShipPaint::CabinFloor);
     assert_eq!(
         of("first-class smoking room").wall,
-        ShipPaint::Panelling,
+        ShipPaint::Mahogany,
         "mahogany"
     );
     assert_eq!(of("grand staircase, A deck").wall, ShipPaint::OakPanelling);
+    assert_eq!(of("grand staircase, A deck").floor, ShipPaint::FloorTile);
+    assert_eq!(
+        of("first-class entrance, B deck").floor,
+        ShipPaint::FloorTile
+    );
     assert_eq!(of("C deck corridor").floor, ShipPaint::Carpet);
     let bath = of("Turkish bath, hot room");
     assert_eq!(
