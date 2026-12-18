@@ -1575,19 +1575,9 @@ fn control_row(
     }
 }
 
-/// `controls`: [`SettingsMenu::controls`] for this frame; returns for [`SettingsMenu::input`].
-pub fn draw_settings(
-    ui: &mut Ui,
-    look: &UiLook,
-    lang: &Language,
-    menu: &SettingsMenu,
-    controls: &[Control],
-) -> Option<SettingsInput> {
-    let screen = ui.screen();
-    ui.rect(screen, SCRIM, 0.0);
-    let width = 700.0;
-    let inner_w = width - 2.0 * (PAD_X + BORDER);
-    let (page, foot) = match controls.split_last() {
+/// The language's row stands under every page, apart.
+fn language_apart(controls: &[Control]) -> (&[Control], Option<&Control>) {
+    match controls.split_last() {
         Some((last, rest))
             if matches!(
                 last,
@@ -1600,9 +1590,21 @@ pub fn draw_settings(
             (rest, Some(last))
         }
         _ => (controls, None),
-    };
+    }
+}
 
-    // Heights, to centre the plate.
+/// The settings plate's heights, found before it is drawn so that it can be centred.
+struct SettingsRoom {
+    title_h: f32,
+    tab_h: f32,
+    page_h: f32,
+    keys: bool,
+    /// The whole plate, its moulding in.
+    outer: Vec2,
+}
+
+fn settings_room(ui: &mut Ui, look: &UiLook, page: &[Control], foot: bool) -> SettingsRoom {
+    let inner_w = 700.0 - 2.0 * (PAD_X + BORDER);
     let title_h = 30.0 * 1.4;
     let tab_h = 19.0 * 1.4 + 12.0;
     let keys = page.iter().any(|c| matches!(c, Control::Key { .. }));
@@ -1620,13 +1622,36 @@ pub fn draw_settings(
             .sum::<f32>()
     }
     .max(150.0);
-    let foot_h = if foot.is_some() {
-        10.0 + 7.0 + CHOICE
-    } else {
-        0.0
-    };
+    let foot_h = if foot { 10.0 + 7.0 + CHOICE } else { 0.0 };
     let inner_h = title_h + 12.0 + tab_h + 14.0 + page_h + foot_h + 16.0 + MAIN_H;
-    let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
+    SettingsRoom {
+        title_h,
+        tab_h,
+        page_h,
+        keys,
+        outer: plate_size(Vec2::new(inner_w, inner_h)),
+    }
+}
+
+/// `controls`: [`SettingsMenu::controls`] for this frame; returns for [`SettingsMenu::input`].
+pub fn draw_settings(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    menu: &SettingsMenu,
+    controls: &[Control],
+) -> Option<SettingsInput> {
+    let screen = ui.screen();
+    ui.rect(screen, SCRIM, 0.0);
+    let (page, foot) = language_apart(controls);
+    let SettingsRoom {
+        title_h,
+        tab_h,
+        page_h,
+        keys,
+        outer,
+    } = settings_room(ui, look, page, foot.is_some());
+    let outer = Rect::centered(screen.center(), outer);
     let inner = plate(ui, look, outer);
     let mut out = None;
     let mut y = inner.y;
@@ -2849,6 +2874,46 @@ mod tests {
             }
         }
         assert!(rows > 150, "{rows} rows");
+        ui.finish();
+    }
+
+    #[test]
+    fn every_settings_page_stands_inside_the_smallest_screen_in_every_language() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let root = std::path::PathBuf::from(bots::data_root());
+        let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+        let [wide, tall] = crate::ui_look::ROOM;
+        let (mut pages, mut tallest) = (0, 0.0f32);
+        for code in shell::language::codes() {
+            let lang = Language::load(code, &root);
+            // Each preset says itself in a hint of its own length under its row.
+            for quality in 0..drawing::graphics_quality::ROWS.len() as i32 {
+                let settings = GameSettings {
+                    quality,
+                    ..GameSettings::default()
+                };
+                for page in 0..settings_menu::PAGES.len() {
+                    let controls = SettingsMenu::open(page).controls(
+                        &lang,
+                        &settings,
+                        &|_| String::new(),
+                        &|_| String::new(),
+                        &|_| String::new(),
+                    );
+                    let (rows, foot) = language_apart(&controls);
+                    let outer = settings_room(&mut ui, &look, rows, foot.is_some()).outer;
+                    pages += 1;
+                    tallest = tallest.max(outer.y);
+                    assert!(
+                        outer.y <= tall && outer.x <= wide,
+                        "{code}, preset {quality}, page {page}: {outer:?} in {wide} by {tall}"
+                    );
+                }
+            }
+        }
+        assert!(pages >= 75, "{pages} pages");
+        // A row more on the tallest page would not fit: the page does not scroll.
+        println!("the tallest settings page is {tallest} of {tall}");
         ui.finish();
     }
 
