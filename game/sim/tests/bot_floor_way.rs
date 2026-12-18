@@ -601,3 +601,43 @@ fn a_room_cut_between_railed_wells_is_held_whole() {
         );
     });
 }
+
+/// The trawler's galley: beside its stairwell, a strip a body wide between a railing and a wall.
+#[test]
+fn a_bot_in_a_lane_no_square_fits_makes_for_the_nearest_open_floor() {
+    let ship = ship_of(deck::layout("trawler"));
+    let mut at = Vec3::new(-4.96, 0.0, 3.10);
+    let stair_up = Vec3::new(-4.2, 0.0, 0.0);
+    let leg = ship.portal(at, Vec3::new(-6.0, 2.3, 0.0));
+    let mut way = ship.way();
+    assert!(
+        way.find(at, stair_up, &[], true, 0.0).is_empty(),
+        "no square fits the lane"
+    );
+
+    let first = way.toward(at, ship.under(at), leg.as_ref(), stair_up);
+    assert_ne!(first, stair_up, "not straight at it, through the railing");
+    assert!((first.z - at.z).abs() <= 0.15, "along the lane: {first:?}");
+    // Followed a quarter metre a look, it is out of the lane and at the stair's foot.
+    let mut out_at = None;
+    for look in 0..60 {
+        let aim = way.toward(at, ship.under(at), leg.as_ref(), stair_up);
+        let flat = Vec2::new(aim.x - at.x, aim.z - at.z);
+        if flat.length() > 1e-6 {
+            let step = flat.normalized() * SimMath::min(flat.length(), 0.25);
+            at = Vec3::new(at.x + step.x, at.y, at.z + step.y);
+        }
+        if out_at.is_none() && at.x > -4.3 {
+            out_at = Some(look);
+        }
+        if Vec2::new(stair_up.x - at.x, stair_up.z - at.z).length() < 0.3 {
+            break;
+        }
+    }
+    assert!(
+        out_at.is_some_and(|look| look < 10),
+        "out of the lane at look {out_at:?}"
+    );
+    let off = Vec2::new(stair_up.x - at.x, stair_up.z - at.z).length();
+    assert!(off < 0.3, "{off} m from the stair's foot, at {at:?}");
+}
