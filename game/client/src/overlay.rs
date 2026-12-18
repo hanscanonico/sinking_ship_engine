@@ -168,6 +168,7 @@ pub struct Overlay {
     /// In the UI's logical pixels, at the last frame.
     screen: (f32, f32),
     replays_scroll: f32,
+    settings_scroll: menus::PageScroll,
     /// The control under the pointer and the one focused, at the last frame.
     pointed: (Option<Id>, Option<Id>),
     /// The tip up was done already at the last frame.
@@ -210,6 +211,7 @@ impl Overlay {
             credits_scroll: 0.0,
             screen: (0.0, 0.0),
             replays_scroll: 0.0,
+            settings_scroll: menus::PageScroll::default(),
             pointed: (None, None),
             praised: false,
             sounds: Vec::new(),
@@ -301,6 +303,7 @@ impl Overlay {
             if up == Some(Up::Replays) {
                 self.replays_scroll = 0.0;
             }
+            self.settings_scroll = menus::PageScroll::default();
         }
         let mut nav = heard.nav;
         match view.flow.map(Flow::state) {
@@ -531,8 +534,10 @@ impl Overlay {
                         &|action| lang.t(menus::key_title(action)),
                         &|action| buttons.both(action).to_string(),
                     );
+                    let scroll = (&mut self.settings_scroll, heard.wheel);
+                    let menu = flow.settings_menu();
                     if let Some(input) =
-                        menus::draw_settings(&mut ui, look, lang, flow.settings_menu(), &controls)
+                        menus::draw_settings(&mut ui, look, lang, menu, &controls, scroll)
                     {
                         presses.push(Press::Settings(input));
                     }

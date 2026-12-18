@@ -1,0 +1,8 @@
+# A settings page scrolled (run with --menu --size 1024x480): the pad's focus brings the
+# Graphics page's last rows into view.
+until Play 60; press Settings; wait 0.5; press Graphics; wait 0.5
+pad down; wait 0.15; pad down; wait 0.15; pad down; wait 0.15; pad down; wait 0.15
+pad down; wait 0.15; pad down; wait 0.15; pad down; wait 0.15; pad down; wait 0.3
+shot playtest-out/settings_scroll/1-brightness.png
+pad down; wait 0.15; pad down; wait 0.3; labels; shot playtest-out/settings_scroll/2-last.png
+quit
