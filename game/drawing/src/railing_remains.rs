@@ -1,6 +1,7 @@
 //! Nothing reaches over STUB into the span or inboard, so nothing seems to bar the open gap.
 
 use crate::axes;
+use crate::balustrade;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
 use crate::plan_grid::PlanGrid;
@@ -126,6 +127,15 @@ pub fn draw(
         return;
     }
 
+    let paint = if balustrade::is_one(layout, railing) {
+        ShipPaint::Steel
+    } else {
+        ShipPaint::Rail
+    };
+    let mesh = &mut Torn {
+        mesh,
+        paint: paint.index(),
+    };
     let along = span.normalized();
     let outward = self::outward(layout, railing);
     let reach = self::reach(railing);
@@ -154,9 +164,15 @@ pub fn draw(
     );
 }
 
-fn rod(mesh: &mut MeshBuilder, from: Vec3, to: Vec3, thickness: f32, sides: usize) {
-    mesh.rod(
-        ShipPaint::Rail.index(),
+/// A broken span's iron in its own paint.
+struct Torn<'a> {
+    mesh: &'a mut MeshBuilder,
+    paint: usize,
+}
+
+fn rod(mesh: &mut Torn, from: Vec3, to: Vec3, thickness: f32, sides: usize) {
+    mesh.mesh.rod(
+        mesh.paint,
         axes::point(from),
         axes::point(to),
         thickness,
@@ -165,7 +181,7 @@ fn rod(mesh: &mut MeshBuilder, from: Vec3, to: Vec3, thickness: f32, sides: usiz
 }
 
 fn stubs(
-    mesh: &mut MeshBuilder,
+    mesh: &mut Torn,
     foot: Vec3,
     into: Vec3,
     outward: Vec3,
@@ -207,13 +223,13 @@ fn stubs(
     );
 }
 
-fn snapped(mesh: &mut MeshBuilder, foot: Vec3, into: Vec3, twist: f64) {
+fn snapped(mesh: &mut Torn, foot: Vec3, into: Vec3, twist: f64) {
     let top = foot + (Vec3::UP * (STUMP * (1.0 + (twist * 0.2))));
     rod(mesh, foot, top, ship_drawing::RAIL_THICKNESS * 0.8, 8);
     torn(mesh, top, (Vec3::UP + (into * 0.3)).normalized(), twist);
 }
 
-fn bent(mesh: &mut MeshBuilder, foot: Vec3, outward: Vec3, height: f64) {
+fn bent(mesh: &mut Torn, foot: Vec3, outward: Vec3, height: f64) {
     let knee = foot + (Vec3::UP * 0.12);
     let lean = ((Vec3::UP * BENT_LEAN.cos()) + (outward * BENT_LEAN.sin())).normalized();
     let thickness = ship_drawing::RAIL_THICKNESS * 0.8;
@@ -227,7 +243,7 @@ fn bent(mesh: &mut MeshBuilder, foot: Vec3, outward: Vec3, height: f64) {
     );
 }
 
-fn torn(mesh: &mut MeshBuilder, tip: Vec3, direction: Vec3, twist: f64) {
+fn torn(mesh: &mut Torn, tip: Vec3, direction: Vec3, twist: f64) {
     let mut side = direction.cross(Vec3::UP);
     if side.length_squared() < 0.01 {
         side = direction.cross(Vec3::RIGHT);

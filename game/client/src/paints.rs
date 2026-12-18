@@ -84,6 +84,14 @@ pub fn look(paint: ShipPaint) -> PaintLook {
         ShipPaint::Carpet => surface("axminster", 1.6, WHITE, 0.6, 0.15),
         ShipPaint::EngineWall => surface("painted_plate", 2.5, [0.47, 0.53, 0.45], 0.9, 0.4),
         ShipPaint::HoldLining => surface("hold_planks", 1.8, [1.0, 0.94, 0.85], 1.0, 0.6),
+        ShipPaint::Joinery => PaintLook {
+            smoothness: [0.3, 0.8],
+            ..surface("joinery", 1.2, [0.6, 0.6, 0.56], 0.6, 0.0)
+        },
+        ShipPaint::Gilt => PaintLook {
+            smoothness: [0.6, 0.9],
+            ..surface("painted_iron", 1.0, [0.8, 0.6, 0.22], 0.5, 0.0)
+        },
     }
 }
 
@@ -615,11 +623,9 @@ mod tests {
                 }
             }
         }
-        // Her carpet is a drawing of our own (ADR 0173).
-        for paint in ShipPaint::ALL
-            .into_iter()
-            .filter(|p| *p != ShipPaint::Carpet)
-        {
+        // Her carpet is a drawing of our own (ADR 0173), her balustrades' paints too (ADR 0203).
+        const OURS: [ShipPaint; 3] = [ShipPaint::Carpet, ShipPaint::Joinery, ShipPaint::Gilt];
+        for paint in ShipPaint::ALL.into_iter().filter(|p| !OURS.contains(p)) {
             let mat = std::fs::read_to_string(art.join(format!("Materials/{paint:?}.mat")))
                 .unwrap_or_else(|_| panic!("{paint:?}.mat"));
             let look = look(paint);

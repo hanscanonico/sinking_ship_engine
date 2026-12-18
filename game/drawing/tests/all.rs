@@ -3,6 +3,8 @@
 mod common;
 mod sinking_common;
 
+#[path = "balustrade.rs"]
+mod balustrade;
 #[path = "body.rs"]
 mod body;
 #[path = "bodywork.rs"]
