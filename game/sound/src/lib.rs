@@ -3,6 +3,7 @@
 pub mod acoustics;
 pub mod ambience;
 pub mod bonus;
+pub mod captions;
 pub mod events;
 pub mod kept;
 pub mod kit;

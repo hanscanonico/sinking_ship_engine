@@ -1772,3 +1772,73 @@ msgstr "Mode photo · W A S D, Q, E pour voler · Maj plus vite · Molette pour 
 
 msgid "Saved to %s"
 msgstr "Enregistrée dans %s"
+
+# Sound captions
+msgid "Sound captions"
+msgstr "Sous-titres des sons"
+
+msgid "%s · above"
+msgstr "%s · au-dessus"
+
+msgid "%s · below"
+msgstr "%s · en dessous"
+
+msgid "Footsteps"
+msgstr "Des pas"
+
+msgid "A shove swung"
+msgstr "Une poussée lancée"
+
+msgid "Someone falls"
+msgstr "Quelqu'un tombe"
+
+msgid "A splash"
+msgstr "Un plouf"
+
+msgid "Someone swimming"
+msgstr "Quelqu'un nage"
+
+msgid "Her hull groans"
+msgstr "Sa coque gémit"
+
+msgid "Water rushes in"
+msgstr "L'eau s'engouffre"
+
+msgid "Water pours in"
+msgstr "L'eau se déverse"
+
+msgid "Her horn: a lurch is coming"
+msgstr "Sa corne : une embardée arrive"
+
+msgid "A deck collapses"
+msgstr "Un pont s'effondre"
+
+msgid "She cracks"
+msgstr "Elle craque"
+
+msgid "Her hull is holed"
+msgstr "Sa coque est percée"
+
+msgid "Wreckage scrapes"
+msgstr "Des débris raclent"
+
+msgid "Something heavy lands"
+msgstr "Quelque chose de lourd tombe"
+
+msgid "Glass breaks"
+msgstr "Du verre se brise"
+
+msgid "Her lights fail"
+msgstr "Ses lumières s'éteignent"
+
+msgid "Her lights come back"
+msgstr "Ses lumières reviennent"
+
+msgid "A furnace is drowned"
+msgstr "Une chaudière est noyée"
+
+msgid "A second life is spent"
+msgstr "Une seconde vie est dépensée"
+
+msgid "The finder pings"
+msgstr "Le détecteur sonne"

@@ -1772,3 +1772,73 @@ msgstr "Modo foto · W A S D, Q, E para volar · Mayús más rápido · Rueda pa
 
 msgid "Saved to %s"
 msgstr "Guardada en %s"
+
+# Sound captions
+msgid "Sound captions"
+msgstr "Subtítulos de sonidos"
+
+msgid "%s · above"
+msgstr "%s · arriba"
+
+msgid "%s · below"
+msgstr "%s · abajo"
+
+msgid "Footsteps"
+msgstr "Pasos"
+
+msgid "A shove swung"
+msgstr "Un empujón lanzado"
+
+msgid "Someone falls"
+msgstr "Alguien cae"
+
+msgid "A splash"
+msgstr "Un chapuzón"
+
+msgid "Someone swimming"
+msgstr "Alguien nada"
+
+msgid "Her hull groans"
+msgstr "Su casco gime"
+
+msgid "Water rushes in"
+msgstr "El agua entra a raudales"
+
+msgid "Water pours in"
+msgstr "El agua se derrama"
+
+msgid "Her horn: a lurch is coming"
+msgstr "Su bocina: viene un bandazo"
+
+msgid "A deck collapses"
+msgstr "Una cubierta se derrumba"
+
+msgid "She cracks"
+msgstr "Se resquebraja"
+
+msgid "Her hull is holed"
+msgstr "Su casco está perforado"
+
+msgid "Wreckage scrapes"
+msgstr "Los restos rozan"
+
+msgid "Something heavy lands"
+msgstr "Algo pesado cae"
+
+msgid "Glass breaks"
+msgstr "Se rompe un cristal"
+
+msgid "Her lights fail"
+msgstr "Sus luces fallan"
+
+msgid "Her lights come back"
+msgstr "Sus luces vuelven"
+
+msgid "A furnace is drowned"
+msgstr "Una caldera se ahoga"
+
+msgid "A second life is spent"
+msgstr "Se gasta una segunda vida"
+
+msgid "The finder pings"
+msgstr "El buscador suena"

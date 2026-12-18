@@ -24,6 +24,7 @@ use sim::ticks::Ticks;
 use sound::acoustics::{self, Arrival};
 use sound::ambience::Surroundings;
 use sound::bonus::BonusAboard;
+use sound::captions::{Caption, Captions};
 use sound::kept::{self, Kept, Pour};
 use sound::music::{Music, Tune};
 use sound::readings::{self, Aboard, Sinking};
@@ -277,6 +278,8 @@ pub struct Audio {
     pub game: Option<MatchAudio>,
     /// The window is not the one in front.
     behind: bool,
+    /// Where the ears were last frame, and the way they faced.
+    ears: (Vec3, Vec3),
 }
 
 impl Audio {
@@ -333,6 +336,7 @@ impl Audio {
             menu: None,
             game: None,
             behind: false,
+            ears: (Vec3::ZERO, Vec3::NEG_Z),
         }
     }
 
@@ -420,6 +424,7 @@ impl Audio {
         piece: Option<&dyn Fn(i32) -> Mat4>,
     ) {
         self.is_loaded();
+        self.ears = (eye, forward.normalize_or(Vec3::NEG_Z));
         let ctl = self.out.ctl();
         ctl.set_listener(Listener {
             position: eye,
@@ -483,6 +488,13 @@ impl Audio {
             .map(|g| g.heard.clone())
             .unwrap_or_default()
     }
+
+    /// The match's sounds of the last seconds in words, each by its side of the ears now.
+    pub fn captions(&self) -> Vec<Caption> {
+        self.game
+            .as_ref()
+            .map_or(Vec::new(), |g| g.captions.shown(self.ears.0, self.ears.1))
+    }
 }
 
 impl Drop for Audio {
@@ -515,6 +527,7 @@ pub struct MatchAudio {
     funnels: Vec<Plume>,
     read_tick: i32,
     sinking: Sinking,
+    captions: Captions,
     pub heard: Heard,
 }
 
@@ -536,6 +549,7 @@ impl MatchAudio {
             funnels: plumes::plumes(&config.ship),
             read_tick: -1,
             sinking: Sinking::default(),
+            captions: Captions::default(),
             heard: Heard::default(),
         }
     }
@@ -571,6 +585,7 @@ impl MatchAudio {
         eye: Vec3,
         piece: &dyn Fn(i32) -> Mat4,
     ) {
+        self.captions.pass(dt);
         let (cues, latest) = {
             let mut published = self.shared.published();
             (
@@ -616,6 +631,8 @@ impl MatchAudio {
             };
             if cue.positional {
                 let heard = arriving.hear(mapped.kind, glam_of(cue.position), cue.piece);
+                let source = piece(cue.piece).transform_point3(glam_of(cue.position));
+                self.captions.hear(mapped.kind, source, eye, heard.gain);
                 mapped.at = heard.at;
                 mapped.gain *= heard.gain;
                 mapped.hz = heard.hz;
@@ -954,6 +971,10 @@ impl Recorded {
         self.audio.heard()
     }
 
+    pub fn captions(&self) -> Vec<Caption> {
+        self.audio.captions()
+    }
+
     /// Her engine's pace and her steam, each 0 to 1, and how many pours are kept sounding.
     pub fn kept(&self) -> (f32, f32, usize) {
         let sound = self.audio.game.as_ref().and_then(|g| g.sound.as_ref());
@@ -1014,6 +1035,7 @@ mod tests {
         let mut loudest = 0.0f32;
         let mut most_voices = 0;
         let mut ticks = 0;
+        let mut captioned = std::collections::BTreeSet::new();
         let (mut clipped, mut samples) = (0usize, 0usize);
         while ticks < 120 * Ticks::RATE {
             let Some(tick) = match_heard.tick() else {
@@ -1023,8 +1045,14 @@ mod tests {
             clipped += tick.iter().filter(|s| s.abs() >= 0.999).count();
             samples += tick.len();
             most_voices = most_voices.max(match_heard.voices());
+            captioned.extend(match_heard.captions().iter().map(|c| c.words));
             ticks += 1;
         }
+        assert!(captioned.contains("Footsteps"), "{captioned:?}");
+        assert!(
+            captioned.len() > 3,
+            "a match's sounds are told: {captioned:?}"
+        );
 
         let heard = &match_heard.heard();
         let told = format!("{heard:?}");

@@ -15,8 +15,8 @@ fn each_page_shows_its_settings_and_the_language_under_them() {
     let sound = shown(&SettingsMenu::open(0), &en, &settings);
     assert_eq!(
         sound.len(),
-        7,
-        "three volumes, how it is heard, the language"
+        8,
+        "three volumes, how it is heard, its captions, the language"
     );
     assert!(matches!(
         &sound[3..6],
