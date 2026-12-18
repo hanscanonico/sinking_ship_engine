@@ -185,6 +185,43 @@ def glass(at):
     write(f"ship/glass_{at}", out * np.clip((length - seconds(length)) / 0.05, 0, 1))
 
 
+def mew(rng, length, low, high, rough):
+    """One note of a gull: up fast and down slow, nasal, a rasp in it."""
+    t = seconds(length)
+    share = t / length
+    hz = low + (high - low) * np.sin(np.pi * share**0.6) * (1 + 0.012 * np.sin(2 * np.pi * 23 * t))
+    turn = 2 * np.pi * np.cumsum(hz) / RATE
+    note = np.zeros(len(t))
+    for part in range(1, 11):
+        at = part * hz
+        # Its throat: little of the fundamental, most about 2.6 and 3.9 kHz.
+        throat = (
+            0.22 + np.exp(-(((at - 2_600) / 750) ** 2)) + 0.6 * np.exp(-(((at - 3_900) / 650) ** 2))
+        )
+        note += throat / part**0.6 * np.sin(part * turn + rng.uniform(0, 6.28))
+    rasp = 1 + rough * np.sin(2 * np.pi * rng.uniform(62, 85) * t + rng.uniform(0, 6.28))
+    air = 0.04 * round_noise(rng, len(t), 2_000, 7_000)
+    swell = np.sin(np.pi * share**0.5) ** 0.8 * np.minimum(t / 0.012, 1)
+    return (note / np.abs(note).max() * rasp + air) * swell
+
+
+def gull(at):
+    """A gull's cry: one long mew, a mew of two notes, or its long call quickening to a wail."""
+    rng = np.random.default_rng(1863 + at)
+    calls = [
+        [(0.0, 0.78, 640, 1_080, 0.22)],
+        [(0.0, 0.24, 760, 1_280, 0.15), (0.31, 0.56, 660, 1_120, 0.25)],
+        [(0.26 * n * 0.93**n, 0.19, 700 + 28 * n, 1_180 + 45 * n, 0.3) for n in range(5)]
+        + [(1.07, 0.62, 720, 1_300, 0.3)],
+    ][at]
+    out = np.zeros(int((calls[-1][0] + calls[-1][1] + 0.05) * RATE))
+    for start, length, low, high, rough in calls:
+        note = mew(rng, length, low, high, rough)
+        begin = int(start * RATE)
+        out[begin : begin + len(note)] += note
+    write(f"ship/gull_{at}", out)
+
+
 def dynamo(rng, length, hz_from, hz_to, level_from, level_to):
     """A dynamo running down or up: its whine and its harmonics, and the hum it lights by."""
     t = seconds(length)
@@ -376,6 +413,8 @@ if __name__ == "__main__":
     drive()
     for pane in range(3):
         glass(pane)
+    for cry in range(3):
+        gull(cry)
     power()
     furnace()
     quench()

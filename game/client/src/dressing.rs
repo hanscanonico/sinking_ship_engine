@@ -113,6 +113,10 @@ impl Dressing {
         railings.show(r, seen, paints);
     }
 
+    pub fn gulls_cried(&self) -> &[glam::Vec3] {
+        self.aloft.as_ref().map_or(&[], |aloft| &aloft.cries)
+    }
+
     /// What flies, smokes and waves about her, in the world: after her frame.
     pub fn fly(
         &mut self,

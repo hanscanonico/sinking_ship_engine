@@ -356,6 +356,14 @@ impl Audio {
     pub fn end_match(&mut self) {
         if let Some(mut game) = self.game.take() {
             game.stop(self.out.ctl());
+            let heard = &game.heard;
+            log::info!(
+                "audio: a match of {} cues, {} sounded: {:?}; missing {:?}",
+                heard.cues,
+                heard.sounded,
+                heard.kinds,
+                heard.missing
+            );
         }
     }
 
@@ -489,6 +497,13 @@ impl Audio {
             .unwrap_or_default()
     }
 
+    /// Her gulls that cried this frame, each where it flies in the world; heard the next.
+    pub fn gulls(&mut self, cried: &[Vec3]) {
+        if let Some(game) = &mut self.game {
+            game.cries.extend_from_slice(cried);
+        }
+    }
+
     /// The match's sounds of the last seconds in words, each by its side of the ears now.
     pub fn captions(&self) -> Vec<Caption> {
         self.game
@@ -528,6 +543,7 @@ pub struct MatchAudio {
     read_tick: i32,
     sinking: Sinking,
     captions: Captions,
+    cries: Vec<Vec3>,
     pub heard: Heard,
 }
 
@@ -550,6 +566,7 @@ impl MatchAudio {
             read_tick: -1,
             sinking: Sinking::default(),
             captions: Captions::default(),
+            cries: Vec::new(),
             heard: Heard::default(),
         }
     }
@@ -641,6 +658,26 @@ impl MatchAudio {
                 CuePlayed::Sounded(_) => self.heard.sounded += 1,
                 CuePlayed::Silent => {}
                 CuePlayed::Missing(name) => *self.heard.missing.entry(name).or_default() += 1,
+            }
+        }
+        // The open air's: under a deck they come as faint as the sky does.
+        let open = listening.as_ref().map_or(1.0, |listening| {
+            1.0 - acoustics::shelter(listening.outside())
+        });
+        for at in self.cries.drain(..) {
+            let cry = sound::Cue {
+                kind: sound::CueKind::Gull,
+                seat: None,
+                at,
+                positional: true,
+                gain: 0.25 + 0.75 * open,
+                on: sound::Ground::Wood,
+                heavy: false,
+                hz: None,
+            };
+            *self.heard.kinds.entry("Gull".into()).or_default() += 1;
+            if let CuePlayed::Missing(name) = sound.play_cue(ctl, clips, kit, &cry) {
+                *self.heard.missing.entry(name).or_default() += 1;
             }
         }
 
@@ -902,6 +939,8 @@ pub struct Recorded {
     mixer: Mixer,
     game: MatchLoop,
     seat: usize,
+    /// Her gulls by day, on the match's clock (the window's are on the sea's).
+    wheels: Vec<drawing::gulls::Wheel>,
     buffer: Vec<f32>,
 }
 
@@ -928,6 +967,10 @@ impl Recorded {
             mixer,
             game,
             seat,
+            wheels: drawing::gulls::wheeling(
+                &config.ship,
+                crate::dressing::waterline(&config.ship),
+            ),
             buffer: vec![0.0; frames * 2],
         })
     }
@@ -952,6 +995,14 @@ impl Recorded {
             let (at, turn) = view::place(then, now, p, 1.0);
             view::matrix(at, turn)
         };
+        let seconds = now.tick as f32 * Ticks::SECONDS_PER_TICK as f32;
+        let before = seconds - Ticks::SECONDS_PER_TICK as f32;
+        let cried: Vec<Vec3> = self
+            .wheels
+            .iter()
+            .filter_map(|wheel| wheel.cries(before, seconds, 0.0))
+            .collect();
+        self.audio.gulls(&cried);
         self.audio.on_frame(
             Ticks::SECONDS_PER_TICK as f32,
             camera.position,

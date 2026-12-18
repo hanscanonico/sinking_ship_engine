@@ -40,6 +40,8 @@ pub enum CueKind {
     PowerUp,
     /// Water reaching a furnace's grate.
     Quench,
+    /// The client's own, from where one flies (`gulls::Wheel::cries`).
+    Gull,
 }
 
 impl CueKind {
@@ -76,6 +78,7 @@ impl CueKind {
             CueKind::PowerDown => "PowerDown",
             CueKind::PowerUp => "PowerUp",
             CueKind::Quench => "Quench",
+            CueKind::Gull => "Gull",
         }
     }
 }
