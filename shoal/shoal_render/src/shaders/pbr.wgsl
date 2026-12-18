@@ -262,11 +262,14 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     var col = vec3<f32>(0.0);
     if (nl > 0.0 || shade_wraps()) {
         // A face turned from the sun gets none however its normal map leans; wrapping moves that.
-        var sh = sun_shadow_at(shade_shadow_from(i.world, geo, l), shade_shadow_normal(geo, l), i.view_z, i.clip.xy)
+        var sh = sun_shadow_soft(shade_shadow_from(i.world, geo, l), shade_shadow_normal(geo, l), i.view_z, i.clip.xy, shade_shadow_least())
             * shade_terminator(dot(geo, l));
         // Under a cloud the sun is dimmed as on the sea round her (cloud_sun_shadow).
         if (sh > 0.0) { sh *= cloud_sun_shadow(i.world); }
-        sh = min(sh, shade_contact(scr.contact.x, geo, l));
+        var touched = scr.contact.x;
+        let least = shade_shadow_least();
+        if (least > 0.0) { touched = contact_spread(i.clip.xy, least, shadow_turn(i.clip.xy)); }
+        sh = min(sh, shade_contact(touched, geo, l));
         let f = f_schlick(f0, vh);
         let spec = d_ggx(nh, a) * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;

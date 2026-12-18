@@ -82,6 +82,34 @@ fn screen_indirect(frag: vec2<f32>, n: vec3<f32>) -> Indirect {
     return o;
 }
 
+const SPREAD_TAPS: u32 = 8u;
+const SPREAD_MOST_PX: f32 = 24.0;
+
+// The sun's contact shadow averaged `metres` round the pixel on its own surface, `turn` in radians.
+fn contact_spread(frag: vec2<f32>, metres: f32, turn: f32) -> f32 {
+    if (capturing()) {
+        return 1.0;
+    }
+    let p = vec2<i32>(frag);
+    let zp = ss_view_depth(ss_depth(p));
+    let px = min(metres * ss.size.y / (2.0 * ss.lens.y * zp), SPREAD_MOST_PX);
+    var sum = textureLoad(contact_tex, p, 0).r;
+    if (px < 1.0) {
+        return sum;
+    }
+    var wsum = 1.0;
+    let last = vec2<i32>(ss.size.xy) - 1;
+    for (var k = 0u; k < SPREAD_TAPS; k = k + 1u) {
+        let a = f32(k) * 2.3999632 + turn;
+        let r = sqrt((f32(k) + 0.5) / f32(SPREAD_TAPS)) * px;
+        let q = clamp(p + vec2<i32>(vec2<f32>(cos(a), sin(a)) * r), vec2<i32>(0), last);
+        let w = max(0.0, 1.0 - abs(ss_view_depth(ss_depth(q)) - zp) / (4.0 * metres));
+        sum += textureLoad(contact_tex, q, 0).r * w;
+        wsum += w;
+    }
+    return sum / wsum;
+}
+
 // Jimenez's multi-bounce fit: visibility `v` on albedo `a`, the occluders' bounce counted.
 fn gtao_multi_bounce(v: f32, a: vec3<f32>) -> vec3<f32> {
     let x = vec3<f32>(v);
