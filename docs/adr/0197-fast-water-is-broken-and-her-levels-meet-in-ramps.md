@@ -23,7 +23,8 @@ and everything below it running at over 1.1 m/s, drawn with still water's broad 
    ripples 1.2 steeper; streaks run along its way (`streaks`), laid in two set frames, along x and
    along z, so that none shears where the flow turns; it mirrors nothing sharply (`FAST_LOST`),
    and a face standing steep still less (`FIELD_LEANS_LOST`). The pool calls fast water choppy at
-   once (`runs`), not after it has run a while.
+   once (`runs`), not after it has run a while. What is seen through it is bent 0.6 less
+   (`FAST_STEADY`): the finer ripples tore a swimmer's outline in two.
 3. **A face breaks white by its steeper side** (`froth`): a front has water behind it and none
    before, and a mean of the two sides halved it. A dry floor below counts; both the face and the
    depth must stand steep (`BREAKS_AT` 0.18), so neither a film down a sloping floor nor a pool
@@ -41,6 +42,9 @@ and everything below it running at over 1.1 m/s, drawn with still water's broad 
   white foot (torn plastic beside the old spikes, twice), stairs' falls white from the lip over
   foamed treads (white paint beside the old streams), and fronts evened four times with the dry
   floor counted double (a flat slab with a ruled edge).
+- The state kept, blind against ADR 0185's in nine stills: better in five (the corridor's ripples
+  and glitter, its front, the rings round a landing), the same in four, worse in none; the
+  swimmer under it was smeared and doubled, which `FAST_STEADY` then eased and no one has judged.
 - The two reviewers disagreed on a running front: lower and less lumpy to one, a bore with more
   body before to the other. The ramps are kept as the first saw them.
 - The drawn face may lie up to 0.65 of its depth off the pool's beside a step or a front.

@@ -300,6 +300,8 @@ const STREAK_LOST: f32 = 0.003;
 const FAST_FLATTER: f32 = 0.4;
 const FAST_FINER: f32 = 1.2;
 const FAST_LOST: f32 = 0.0002;
+// The share of its bending left out: what is seen through fine fast ripples would be torn apart.
+const FAST_STEADY: f32 = 0.6;
 const FIELD_CALM: f32 = 0.35;
 const FIELD_CHOPPY: f32 = 2.6;
 // Its ripples run longer than still water's, and each next one is this much less steep.
@@ -372,6 +374,8 @@ struct Face {
     milk: f32,
     // What its foam's relief adds to its normal: light on it, not the view through the water.
     bump: vec3<f32>,
+    // The share of its bending the view through it is spared, 0 unless set.
+    steady: f32,
 };
 
 // Foam drifts together: streets of it and open water between, the more broken the more there is.
@@ -603,6 +607,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         let fine = water_ripples(p, t, len * FINE_LENGTH, FINE_STEEP * (0.25 + patches + FAST_FINER * fast), softer, foot);
         slope += fine.slope;
         f.lost += fine.lost + FAST_LOST * fast;
+        f.steady = FAST_STEADY * fast;
         if (fast > 0.01) {
             let way = flow / max(speed, 1e-4);
             let ways = way * way;
@@ -770,7 +775,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
     // Less what a level face would bend it: that steady shift throws the view off the screen.
-    let bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * shape.x;
+    let bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * (shape.x * (1.0 - face.steady));
     // Close to the eye a whole bend leaps across the view and breaks on whatever stands there.
     let near = select(1e9, dist * FIELD_BEND_NEAR, mat.see_flow.x > 3.5);
     let far = min(min(thick0, near), select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
