@@ -55,7 +55,8 @@ fn each_page_shows_its_settings_and_the_language_under_them() {
     ));
     let controls = shown(&SettingsMenu::open(1), &en, &settings);
     assert!(matches!(&controls[0], Control::Slider { said, .. } if said == "0.12°"));
-    assert!(matches!(&controls[3], Control::Slider { said, .. } if said == "100°"));
+    assert!(matches!(&controls[2], Control::Slider { said, .. } if said == "20%"));
+    assert!(matches!(&controls[5], Control::Slider { said, .. } if said == "100°"));
     let keys = shown(&SettingsMenu::open(2), &en, &settings);
     assert_eq!(keys.len(), shell::keys::ACTIONS.len() + 1);
     assert!(
@@ -136,6 +137,18 @@ fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
         Some(SettingsAction::Apply { window: false })
     );
     assert!(settings.press_to_hold);
+    menu.input(
+        &mut settings,
+        SettingsInput::Slider(Setting::DeadZone, 0.337),
+    );
+    assert_eq!(settings.stick_dead_zone, 0.34, "to the nearest hundredth");
+    menu.input(&mut settings, SettingsInput::Slider(Setting::DeadZone, 0.9));
+    assert_eq!(settings.stick_dead_zone, 0.5);
+    menu.input(
+        &mut settings,
+        SettingsInput::Toggle(Setting::SwapSticks, true),
+    );
+    assert!(settings.swap_sticks);
     menu.input(
         &mut settings,
         SettingsInput::Slider(Setting::Brightness, -4.0),

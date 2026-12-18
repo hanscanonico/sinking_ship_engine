@@ -195,6 +195,8 @@ fn saved_graphics_read_back() {
         show_fps: false,
         brightness: -0.5,
         press_to_hold: true,
+        stick_dead_zone: 0.3,
+        swap_sticks: true,
         ..GameSettings::default()
     }
     .save(file.path())
@@ -202,6 +204,7 @@ fn saved_graphics_read_back() {
     let read = GameSettings::read(file.path());
     assert_eq!(read.brightness, -0.5);
     assert!(read.press_to_hold);
+    assert_eq!((read.stick_dead_zone, read.swap_sticks), (0.3, true));
     assert!(!GameSettings::default().press_to_hold);
     assert_eq!(read.preset(), Preset::Medium);
     assert_eq!(read.render_scale(), 0.6);

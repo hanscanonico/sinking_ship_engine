@@ -4,7 +4,8 @@ use drawing::dusk;
 use drawing::graphics_quality;
 
 use crate::game_settings::{
-    GameSettings, Window, BRIGHTNESS_MOST, INTERFACE_SIZES, MAX_FPS_CHOICES, STICK_MAX, STICK_MIN,
+    GameSettings, Window, BRIGHTNESS_MOST, DEAD_ZONE_MAX, DEAD_ZONE_MIN, INTERFACE_SIZES,
+    MAX_FPS_CHOICES, STICK_MAX, STICK_MIN,
 };
 use crate::keys::{ACTIONS, PAD_ACTIONS};
 use crate::language::{self, Language};
@@ -31,6 +32,8 @@ pub enum Setting {
     Captions,
     Mouse,
     Stick,
+    DeadZone,
+    SwapSticks,
     Vibration,
     InvertY,
     PressToHold,
@@ -234,6 +237,15 @@ impl SettingsMenu {
                     settings.stick_deg_per_second,
                     format!("{}°/s", settings.stick_deg_per_second.round() as i32),
                 ),
+                slider(
+                    Setting::DeadZone,
+                    "Stick dead zone",
+                    DEAD_ZONE_MIN,
+                    DEAD_ZONE_MAX,
+                    settings.stick_dead_zone,
+                    percent(settings.stick_dead_zone),
+                ),
+                toggle(Setting::SwapSticks, "Swap sticks", settings.swap_sticks),
                 toggle(Setting::InvertY, "Invert Y", settings.invert_y),
                 slider(
                     Setting::Fov,
@@ -427,6 +439,7 @@ impl SettingsMenu {
                     Setting::Effects => settings.effects = value,
                     Setting::Mouse => settings.mouse_deg_per_pixel = value,
                     Setting::Stick => settings.stick_deg_per_second = value.round(),
+                    Setting::DeadZone => settings.stick_dead_zone = value,
                     Setting::Fov => settings.fov_deg = value.round(),
                     Setting::ViewKick => settings.view_kick = value,
                     Setting::Vibration => settings.vibration = value,
@@ -443,6 +456,7 @@ impl SettingsMenu {
                     Setting::MuteInBackground => settings.mute_in_background = on,
                     Setting::Captions => settings.captions = on,
                     Setting::InvertY => settings.invert_y = on,
+                    Setting::SwapSticks => settings.swap_sticks = on,
                     Setting::PressToHold => settings.press_to_hold = on,
                     Setting::Vsync => settings.vsync = on,
                     Setting::ShowFps => settings.show_fps = on,

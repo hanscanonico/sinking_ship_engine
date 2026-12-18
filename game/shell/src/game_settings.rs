@@ -24,6 +24,9 @@ pub const MOUSE_MAX: f32 = 1.0;
 /// Degrees a second, a pad's right stick at its rim.
 pub const STICK_MIN: f32 = 60.0;
 pub const STICK_MAX: f32 = 360.0;
+/// Of a stick's reach.
+pub const DEAD_ZONE_MIN: f32 = 0.05;
+pub const DEAD_ZONE_MAX: f32 = 0.5;
 /// Stops either way of what the meter aims at (ADR 0209).
 pub const BRIGHTNESS_MOST: f32 = 1.0;
 
@@ -71,6 +74,10 @@ pub struct GameSettings {
     pub mouse_deg_per_pixel: f32,
     /// A pad's right stick at its rim.
     pub stick_deg_per_second: f32,
+    /// The share of a stick's reach that counts for nothing (ADR 0215).
+    pub stick_dead_zone: f32,
+    /// The right stick walks and the left looks.
+    pub swap_sticks: bool,
     pub invert_y: bool,
     /// Brace and grab pressed once to hold, again to let go (ADR 0210).
     pub press_to_hold: bool,
@@ -115,6 +122,8 @@ impl Default for GameSettings {
             captions: false,
             mouse_deg_per_pixel: 0.12,
             stick_deg_per_second: 180.0,
+            stick_dead_zone: 0.2,
+            swap_sticks: false,
             invert_y: false,
             press_to_hold: false,
             fov_deg: 100.0,
@@ -169,6 +178,7 @@ impl GameSettings {
         set(&mut self.effects, "effects");
         set(&mut self.mouse_deg_per_pixel, "mouseDegPerPixel");
         set(&mut self.stick_deg_per_second, "stickDegPerSecond");
+        set(&mut self.stick_dead_zone, "stickDeadZone");
         set(&mut self.fov_deg, "fovDeg");
         set(&mut self.view_kick, "viewKick");
         set(&mut self.vibration, "vibration");
@@ -185,6 +195,9 @@ impl GameSettings {
         }
         if let Some(value) = flag("soundCaptions") {
             self.captions = value;
+        }
+        if let Some(value) = flag("swapSticks") {
+            self.swap_sticks = value;
         }
         if let Some(value) = flag("invertY") {
             self.invert_y = value;
@@ -240,6 +253,8 @@ impl GameSettings {
             "soundCaptions": self.captions,
             "mouseDegPerPixel": self.mouse_deg_per_pixel,
             "stickDegPerSecond": self.stick_deg_per_second,
+            "stickDeadZone": self.stick_dead_zone,
+            "swapSticks": self.swap_sticks,
             "invertY": self.invert_y,
             "pressToHold": self.press_to_hold,
             "fovDeg": self.fov_deg,
@@ -283,6 +298,12 @@ impl GameSettings {
         self.vibration = unit(self.vibration);
         self.mouse_deg_per_pixel = self.mouse_deg_per_pixel.clamp(MOUSE_MIN, MOUSE_MAX);
         self.stick_deg_per_second = self.stick_deg_per_second.clamp(STICK_MIN, STICK_MAX);
+        self.stick_dead_zone = if self.stick_dead_zone.is_nan() {
+            0.2
+        } else {
+            // Whole hundredths: the menu says it as a percentage.
+            (self.stick_dead_zone * 100.0).round().clamp(5.0, 50.0) / 100.0
+        };
         self.fov_deg = self.fov_deg.clamp(FOV_MIN, FOV_MAX);
         if !MAX_FPS_CHOICES.contains(&self.max_fps) {
             self.max_fps = 0;

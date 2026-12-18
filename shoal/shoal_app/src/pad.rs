@@ -128,11 +128,20 @@ impl Pad {
 
     /// x right, y down, no longer than one.
     pub fn left(&self) -> (f64, f64) {
-        reach(self.left)
+        reach(self.left, DEAD)
     }
 
     pub fn right(&self) -> (f64, f64) {
-        reach(self.right)
+        reach(self.right, DEAD)
+    }
+
+    /// As `left`, dead within `dead` of its reach in place of the engine's own share.
+    pub fn left_past(&self, dead: f32) -> (f64, f64) {
+        reach(self.left, dead)
+    }
+
+    pub fn right_past(&self, dead: f32) -> (f64, f64) {
+        reach(self.right, dead)
     }
 
     pub fn steps(&self) -> Steps {
@@ -247,10 +256,10 @@ fn way_of(button: PadButton) -> Option<Way> {
 }
 
 /// Dead in a circle, not a cross, so a slow push keeps its way.
-fn reach((x, y): (f32, f32)) -> (f64, f64) {
+fn reach((x, y): (f32, f32), dead: f32) -> (f64, f64) {
     let (x, y) = (f64::from(x), f64::from(y));
     let long = x.hypot(y);
-    let dead = f64::from(DEAD);
+    let dead = f64::from(dead.clamp(0.0, 0.95));
     if long <= dead {
         return (0.0, 0.0);
     }
@@ -447,6 +456,28 @@ mod tests {
 
     fn length((x, y): (f64, f64)) -> f64 {
         x.hypot(y)
+    }
+
+    #[test]
+    fn a_stick_is_dead_as_far_as_it_is_asked_to_be() {
+        let mut pad = Pad::default();
+        pad.push((0.3, 0.0), (0.0, -0.3));
+        assert!(pad.left().0 > 0.0, "past the engine's own");
+        assert_eq!(
+            pad.left_past(0.35),
+            (0.0, 0.0),
+            "a drifting stick asked for more"
+        );
+        assert_eq!(pad.right_past(0.35), (0.0, 0.0));
+        assert!(
+            pad.left_past(0.1).0 > pad.left().0,
+            "a tight one reaches sooner"
+        );
+        pad.push((1.0, 0.0), (0.0, 0.0));
+        assert!(
+            (pad.left_past(0.45).0 - 1.0).abs() < 1e-9,
+            "the rim is the whole"
+        );
     }
 
     #[test]

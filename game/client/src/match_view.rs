@@ -152,7 +152,7 @@ impl MatchView {
         let asked = if detached {
             bindings::Asked::default()
         } else {
-            hands(input, keys)
+            hands(input, keys, look.sticks)
         };
         wish.stick = sim::Vec2::new(asked.stick.0, asked.stick.1);
         wish.buttons = if press_to_hold {
@@ -237,7 +237,7 @@ impl MatchView {
             return;
         };
         (ghost.yaw, ghost.pitch) = look.turned(ghost.yaw, ghost.pitch, look.counts(input, dt));
-        let asked = hands(input, keys);
+        let asked = hands(input, keys, look.sticks);
         let yaw = InputFrame::quantize_yaw(ghost.yaw);
         let stick = sim::Vec2::new(asked.stick.0, asked.stick.1).limit_length(1.0);
         let on = ghost.walk.advance(&game.now.snapshot, dt, |tick| {
@@ -439,13 +439,13 @@ pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
 }
 
 /// The mouse's buttons and the pad are the menus' while the pointer is free.
-fn hands(input: &Input, keys: &KeyBindings) -> bindings::Asked {
+fn hands(input: &Input, keys: &KeyBindings, sticks: applied::Sticks) -> bindings::Asked {
     let asked = keys.wish(&|k| match k {
         KeyInput::Key(code) => input.key(code),
         KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
     });
     if input.grabbed {
-        keys.pad.join(asked, &input.pad)
+        keys.pad.join(asked, &input.pad, sticks.walk(&input.pad))
     } else {
         asked
     }
@@ -476,7 +476,7 @@ pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> 
         }
     }
     if input.grabbed {
-        let (x, y) = input.pad.left();
+        let (x, y) = look.sticks.walk(&input.pad);
         mv += right * x as f32 - f * y as f32;
     }
     if held(PadButton::RightTrigger) {

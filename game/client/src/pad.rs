@@ -123,9 +123,9 @@ impl PadBindings {
         self.buttons_of(action).iter().any(|b| pad.pressed(*b))
     }
 
-    /// The pad's hands over the keys'; together they reach no farther than one.
-    pub fn join(&self, asked: Asked, pad: &shoal_app::Pad) -> Asked {
-        let (x, y) = pad.left();
+    /// The pad's hands and its walking `stick` over the keys'; together no farther than one.
+    pub fn join(&self, asked: Asked, pad: &shoal_app::Pad, stick: (f64, f64)) -> Asked {
+        let (x, y) = stick;
         let (x, y) = (asked.stick.0 + x, asked.stick.1 + y);
         let long = x.hypot(y).max(1.0);
         let mut buttons = asked.buttons;
@@ -264,14 +264,14 @@ mod tests {
         let mut pad = Pad::default();
         pad.push((0.0, -0.6), (0.0, 0.0));
         let mine = PadBindings::default();
-        let half = mine.join(Asked::default(), &pad);
+        let half = mine.join(Asked::default(), &pad, pad.left());
         assert!((half.stick.1 + 0.5).abs() < 1e-6, "{half:?}");
         let keys = Asked {
             stick: (1.0, -1.0),
             buttons: InputFrame::BRACE,
         };
         pad.hold(PadButton::RightTrigger, true);
-        let both = mine.join(keys, &pad);
+        let both = mine.join(keys, &pad, pad.left());
         assert!(both.stick.0.hypot(both.stick.1) <= 1.0 + 1e-9);
         assert_eq!(both.buttons, InputFrame::BRACE | InputFrame::SHOVE);
     }
@@ -315,7 +315,7 @@ mod tests {
         let mut pad = Pad::default();
         pad.hold(PadButton::LeftShoulder, true);
         pad.hold(PadButton::South, true);
-        let asked = mine.join(Asked::default(), &pad);
+        let asked = mine.join(Asked::default(), &pad, pad.left());
         assert_eq!(asked.buttons, InputFrame::JUMP | InputFrame::GRAB);
         let lang = Language::english();
         let words = mine.words(&lang, PadFamily::Xbox);

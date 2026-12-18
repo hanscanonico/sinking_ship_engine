@@ -189,6 +189,12 @@ msgstr "Effekte"
 msgid "Mouse sensitivity"
 msgstr "Mausempfindlichkeit"
 
+msgid "Stick dead zone"
+msgstr "Stick-Totzone"
+
+msgid "Swap sticks"
+msgstr "Sticks tauschen"
+
 msgid "Invert Y"
 msgstr "Y-Achse umkehren"
 
