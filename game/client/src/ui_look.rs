@@ -34,6 +34,10 @@ pub const BOOT: Color = Color::rgb(142, 43, 34);
 pub const PLATE: Color = Color::rgb(34, 37, 43);
 pub const FIELD: Color = Color::rgb(52, 36, 24);
 pub const FIELD_BORDER: Color = Color::rgb(120, 94, 38);
+/// A slider's brass knob: its edge, the light on it, its dimple.
+pub const KNOB_EDGE: Color = Color::rgb(38, 25, 12);
+pub const KNOB_LIGHT: Color = Color::rgb(240, 214, 140);
+pub const KNOB_DIMPLE: Color = Color::rgb(112, 80, 28);
 /// The tagline's and the fold's.
 pub const SAND: Color = Color::rgb(222, 203, 160);
 /// Hover.
@@ -257,6 +261,7 @@ impl UiLook {
             focus: LIT,
             track_height: 6.0,
             knob_radius: 9.0,
+            knob_turned: Some([KNOB_EDGE, KNOB_LIGHT, KNOB_DIMPLE]),
         }
     }
 }

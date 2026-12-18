@@ -204,6 +204,7 @@ pub fn menu(ui: &mut Ui, f: &DemoFonts, s: &mut MenuState, image: Option<ImageId
         focus: Color::rgb(255, 230, 170),
         track_height: 6.0,
         knob_radius: 9.0,
+        knob_turned: None,
     };
     for (id, name, value) in [
         ("volume", "Master volume", &mut s.volume),

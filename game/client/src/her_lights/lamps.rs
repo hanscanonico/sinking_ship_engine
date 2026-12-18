@@ -62,6 +62,11 @@ impl Lamps {
         self.lamps.see(seen, seconds);
     }
 
+    /// Before `lights`: the rooms a mirror shows, whose lamps behind the eye rank as ahead.
+    pub fn mirrored(&mut self, rooms: &[usize]) {
+        self.lamps.mirrored(rooms);
+    }
+
     /// `hung`: a hanging lamp's light as it swings, in its piece's space.
     pub fn lights(
         &mut self,

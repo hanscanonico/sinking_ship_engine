@@ -27,6 +27,10 @@ pub(crate) struct ViewState {
     pub far: Option<glam::Vec4>,
     /// The sun's cascades drawn from here: the rest are not culled for.
     pub cascades: usize,
+    /// A mirror's glass: only what shows through one is drawn; taken by the frame's culling.
+    pub windows: Vec<[glam::Vec4; 4]>,
+    /// What is narrower in the picture is left out of it; 0 leaves none out.
+    pub least_pixels: f32,
 }
 
 impl Default for ViewState {
@@ -40,6 +44,8 @@ impl Default for ViewState {
             hidden: crate::LAYER_MIRRORED_ONLY,
             far: None,
             cascades: CASCADES,
+            windows: Vec::new(),
+            least_pixels: 0.0,
         }
     }
 }
@@ -154,6 +160,8 @@ impl Renderer {
     fn write_globals_raw(&mut self, setup: &GlobalsSetup, light: &Lighting) {
         self.view.sun_casts = light.sun_color.max_element() > 1e-3;
         self.view.far = None;
+        self.view.windows.clear();
+        self.view.least_pixels = 0.0;
         self.view.cascades = CASCADES;
         self.view.hidden = match setup.capture {
             true => crate::LAYER_NOT_MIRRORED,
@@ -340,6 +348,7 @@ impl Renderer {
                 always_clear: false,
                 air: false,
                 part: None,
+                shut: false,
             };
             let shape = targets.shape(&prep, false);
             let plan = record::Plan::new(
@@ -452,7 +461,11 @@ impl Renderer {
             },
             light,
         );
+        self.mirror_gpu.drawing(&self.ctx.queue, slot);
         self.view.far = Some(eye.far);
+        self.view.windows = eye.sides();
+        self.view.least_pixels = mirror::LEAST_SHOWN * mirror::DETAIL;
+        let rects = eye.rects();
         self.view.cascades = 1;
         self.view.lod_eye.1 *= mirror::DETAIL;
         let mut stats = FrameStats::default();
@@ -490,6 +503,7 @@ impl Renderer {
             always_clear: false,
             air: false,
             part: Some(size),
+            shut: !rects.is_empty(),
         };
         let shape = targets.shape(&prep, false);
         let plan = record::Plan::new(
@@ -500,14 +514,20 @@ impl Renderer {
             self.multi_draw,
         );
         let runs = plan.runs(self.record_jobs, self.jobs.threads());
-        let (mut cmds, _, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
+        let (drawn, _, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
         self.recycle(prep);
-        let mut enc = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("mirror kept"),
-            });
+        let encoder = |label| {
+            let desc = wgpu::CommandEncoderDescriptor { label: Some(label) };
+            self.ctx.device.create_command_encoder(&desc)
+        };
+        let mut cmds = Vec::with_capacity(drawn.len() + 2);
+        if !rects.is_empty() {
+            let mut enc = encoder("mirror windows");
+            self.mirror_gpu.open(&mut enc, &rects, size);
+            cmds.push(enc.finish());
+        }
+        cmds.extend(drawn);
+        let mut enc = encoder("mirror kept");
         self.mirror_gpu.keep(&mut enc, slot, vp, size);
         cmds.push(enc.finish());
         self.ctx.queue.submit(cmds);
@@ -649,6 +669,7 @@ impl Renderer {
             always_clear: self.antialias == Antialias::Taa,
             air: true,
             part: None,
+            shut: false,
         };
         let plan = record::Plan::new(
             &prep,

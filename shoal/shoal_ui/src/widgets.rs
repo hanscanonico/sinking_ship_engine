@@ -201,6 +201,8 @@ pub struct SliderStyle {
     pub focus: Color,
     pub track_height: f32,
     pub knob_radius: f32,
+    /// A turned knob's dark edge with its shadow, the light on its upper half and its dimple.
+    pub knob_turned: Option<[Color; 3]>,
 }
 
 impl Default for SliderStyle {
@@ -214,6 +216,7 @@ impl Default for SliderStyle {
             focus: Color::rgb(255, 255, 255),
             track_height: 6.0,
             knob_radius: 9.0,
+            knob_turned: None,
         }
     }
 }
@@ -420,7 +423,22 @@ impl<'a> Ui<'a> {
             rr,
         );
         let knob = Vec2::new(kx, cy);
+        let turned = style.knob_turned;
+        if let Some([edge, _, _]) = turned {
+            let shadow = Color {
+                a: edge.a / 3,
+                ..edge
+            };
+            self.circle(knob + Vec2::new(0.0, 2.0), style.knob_radius + 2.5, shadow);
+            self.circle(knob, style.knob_radius + 1.5, edge);
+        }
         self.circle(knob, style.knob_radius, style.knob);
+        if let Some([_, light, dimple]) = turned {
+            let up = Vec2::new(0.0, -style.knob_radius * 0.24);
+            self.circle(knob + up, style.knob_radius * 0.66, light);
+            self.circle(knob, style.knob_radius * 0.5, style.knob);
+            self.circle(knob, style.knob_radius * 0.2, dimple);
+        }
         if r.focused && self.show_focus() {
             self.ring(knob, style.knob_radius + 3.0, 2.0, style.focus);
         } else if r.hovered || r.held {

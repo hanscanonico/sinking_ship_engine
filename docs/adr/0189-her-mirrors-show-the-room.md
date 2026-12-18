@@ -1,6 +1,6 @@
 # 0189 — Her mirrors show the room, and a named cabin is lined
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0192
 
 ## Context
 

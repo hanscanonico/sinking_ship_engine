@@ -99,6 +99,8 @@ pub struct Now<'a> {
     pub lit: bool,
     /// Seconds the eye's fill fades by.
     pub fade: f32,
+    /// The rooms of the eye's space where a mirror hangs in it: its lamps behind the eye show.
+    pub mirrored: &'a [usize],
 }
 
 /// A frame of her lights; her lamps' fittings, deck lamps and panes go with her items.
@@ -196,6 +198,7 @@ impl HerLights {
             .pose
             .map(|pose| self.daylight.seen(pose, now.ship, now.camera));
         self.lamps.see(seen.unwrap_or_default(), now.fade);
+        self.lamps.mirrored(now.mirrored);
         lit.lights = self
             .lamps
             .lights(now.ship, now.piece, now.camera, mains, |lamp| {
@@ -362,6 +365,7 @@ pub(crate) mod tests {
             eye: camera.position,
         };
         let now = Now {
+            mirrored: &[],
             ship,
             piece: &piece,
             rolling: &rolling,
