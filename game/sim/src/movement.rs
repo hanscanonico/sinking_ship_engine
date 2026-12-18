@@ -1745,7 +1745,11 @@ impl Movement {
 
             let point = Vec2::new(player.pos.x, player.pos.z);
             let by = pressed.dot(hold.along()) * self.rules.hang_speed * dt;
-            let at = HangHolds::moved_along(&hold, point, by);
+            let mut at = HangHolds::moved_along(&hold, point, by);
+            if aloft && !HangHolds::clear(&self.surfaces.borrow(), &self.rules, &hold, at) {
+                at = hold.nearest(point);
+            }
+
             // Off her it hangs beside its hands; on her deck it stands where it is, its arm reaching.
             let spot = if aloft {
                 HangHolds::beside(&hold, at, -1.0, self.rules.body_radius)

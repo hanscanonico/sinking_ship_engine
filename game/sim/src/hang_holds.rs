@@ -125,6 +125,10 @@ impl HangHolds {
                 return;
             }
 
+            if aloft && !Self::clear(surfaces, rules, hold, at) {
+                return;
+            }
+
             // A railing before the edge it runs along, at one distance: its hands are higher.
             if distance < nearest {
                 nearest = distance;
@@ -174,6 +178,15 @@ impl HangHolds {
             rules.step_height,
             Surfaces::NONE,
         ) == Surfaces::NONE
+    }
+
+    /// Nothing to stand on beside the hold from its hands down to where the feet hang (ADR 0230).
+    pub fn clear(surfaces: &Surfaces, rules: &BrawlRules, hold: &Hold, at: Vec2) -> bool {
+        let spot = Self::beside(hold, at, -1.0, rules.body_radius);
+        let under = surfaces.landing(Vec3::new(spot.x, hold.hands, spot.y), Surfaces::NONE);
+        under == Surfaces::NONE
+            || surfaces.height_at(under, Vec3::new(spot.x, 0.0, spot.y))
+                <= hold.hands - rules.body_height
     }
 
     /// `side` 1 onto its platform, -1 off it.
