@@ -326,7 +326,8 @@ impl Overlay {
             hud::draw_debug_view(&mut ui, look, view.debug_view);
         }
         if let (Some(shown), DebugView::Off) = (view.shown, view.debug_view) {
-            if view.flow.is_none_or(Flow::in_match) {
+            let photo = view.flow.is_some_and(|flow| flow.state() == State::Photo);
+            if view.flow.is_none_or(Flow::in_match) && !photo {
                 // Under the HUD: a shove's wedge never hides a word.
                 if let Some(flow) = view.flow {
                     hud::draw_wedges(&mut ui, look, &shown.wedges(flow.settings().fov_deg));
@@ -369,7 +370,7 @@ impl Overlay {
             }
         }
         if let (Some(fps), Some(flow), DebugView::Off) = (view.fps, view.flow, view.debug_view) {
-            if flow.settings().show_fps {
+            if flow.settings().show_fps && flow.state() != State::Photo {
                 hud::draw_fps(&mut ui, look, fps);
             }
         }
@@ -489,6 +490,28 @@ impl Overlay {
                         presses.push(Press::Pause(choice));
                     }
                 }
+                State::Photo => {
+                    let line = match flow.photo_saved() {
+                        Some(path) => lang.f("Saved to %s", &[path.display().to_string().into()]),
+                        None => lang.t(PHOTO_KEYS),
+                    };
+                    hud::draw_photo_line(&mut ui, look, &line);
+                    let pause = flow.bindings().keys_of("pause");
+                    let left = KeyInput::Mouse(shoal_app::MouseButton::Left);
+                    if heard.escape
+                        || heard.pad.start
+                        || heard.pad.nav.back
+                        || heard.pressed.iter().any(|k| pause.contains(k))
+                    {
+                        keyed.push(Press::PauseKey);
+                    } else if heard.space
+                        || heard.nav.activate
+                        || heard.pad.nav.activate
+                        || heard.pressed.contains(&left)
+                    {
+                        keyed.push(Press::Shutter);
+                    }
+                }
                 State::Playing => {
                     if let (true, Some(model)) = (screen.out_up(), flow.out()) {
                         let ready = screen.ready(now);
@@ -596,6 +619,10 @@ fn clicks(press: &Press) -> bool {
     )
 }
 
+/// Said while the photo mode waits; the pad's sticks and triggers fly it too.
+const PHOTO_KEYS: &str =
+    "Photo mode · W A S D, Q, E fly · Shift faster · Wheel zooms · Space takes it · Esc back";
+
 /// The results' keys that are not the UI's: R plays again, Q quits.
 fn keys(heard: &Heard, presses: &mut Vec<Press>) {
     if heard.again {
@@ -612,6 +639,7 @@ fn screen_up(flow: &Flow) -> Option<Up> {
         State::Credits => Some(Up::Credits),
         State::Settings { .. } => Some(Up::Settings),
         State::Paused => Some(Up::Pause),
+        State::Photo => None,
         State::Results | State::Making { rematch: true } => {
             flow.results_screen().shown().then_some(Up::Results)
         }
@@ -711,6 +739,17 @@ mod tests {
     }
 
     #[test]
+    fn the_photo_modes_words_are_translated() {
+        let root = std::path::PathBuf::from(bots::data_root());
+        for code in ["fr", "es"] {
+            let lang = shell::Language::load(code, &root);
+            for words in ["Photo mode", PHOTO_KEYS, "Saved to %s"] {
+                assert_ne!(lang.t(words), words, "{code}: {words}");
+            }
+        }
+    }
+
+    #[test]
     fn each_screen_is_drawn_and_heard_on_the_cpu() {
         let (mut flow, folder) = flow("screens");
         let mut overlay = Overlay::new();
@@ -756,6 +795,22 @@ mod tests {
         assert!(!list.vertices.is_empty(), "the pause is drawn");
         let (_, presses) = build(&mut overlay, &flow, &escape);
         assert_eq!(presses, [Press::Pause(PauseChoice::Resume)]);
+
+        // The photo mode: one line drawn, Space the shutter, Esc back to the pause.
+        flow.press(Press::Pause(PauseChoice::Photo));
+        let space = Heard {
+            space: true,
+            ..Heard::default()
+        };
+        let (list, presses) = build(&mut overlay, &flow, &quiet);
+        assert!(!list.vertices.is_empty(), "its keys are said");
+        assert!(presses.is_empty());
+        let (_, presses) = build(&mut overlay, &flow, &space);
+        assert_eq!(presses, [Press::Shutter]);
+        let (_, presses) = build(&mut overlay, &flow, &escape);
+        assert_eq!(presses, [Press::PauseKey]);
+        flow.press(Press::PauseKey);
+        assert_eq!(flow.state(), State::Paused);
 
         flow.press(Press::Pause(PauseChoice::Settings));
         let (list, _) = build(&mut overlay, &flow, &quiet);

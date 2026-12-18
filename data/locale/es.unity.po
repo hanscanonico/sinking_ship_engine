@@ -1762,3 +1762,13 @@ msgstr "Almirante"
 
 msgid "Win fifty matches."
 msgstr "Gana cincuenta partidas."
+
+# Photo mode
+msgid "Photo mode"
+msgstr "Modo foto"
+
+msgid "Photo mode · W A S D, Q, E fly · Shift faster · Wheel zooms · Space takes it · Esc back"
+msgstr "Modo foto · W A S D, Q, E para volar · Mayús más rápido · Rueda para acercar · Espacio para tomarla · Esc para volver"
+
+msgid "Saved to %s"
+msgstr "Guardada en %s"

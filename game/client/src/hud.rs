@@ -1177,6 +1177,28 @@ pub fn draw_won_line(ui: &mut Ui, look: &UiLook, text: &str) {
     );
 }
 
+/// The photo mode's one line, low on the frame; never in the picture saved.
+pub fn draw_photo_line(ui: &mut Ui, look: &UiLook, text: &str) {
+    let screen = ui.screen();
+    let style = look.heading(17.0);
+    let high = ui.measure(text, &style, None).y + 12.0;
+    worded(
+        ui,
+        look,
+        Vec2::new(screen.center().x, screen.h - 26.0 - high),
+        text,
+        Align::Center,
+        &Worded {
+            style: &style,
+            pad: Vec2::new(14.0, 6.0),
+            fade: Fade(110.0, 110.0),
+            ink: HUD_INK.fade(0.6),
+            icon: None,
+            lined: false,
+        },
+    );
+}
+
 /// Shoves coming from outside the view (Unity's `SeatMarks.Draw`).
 pub fn draw_wedges(ui: &mut Ui, look: &UiLook, wedges: &[drawing::seat_marks::Wedge]) {
     let screen = ui.screen();

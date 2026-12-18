@@ -106,6 +106,34 @@ pub fn utc_offset_seconds() -> i64 {
     }
 }
 
+/// In the settings folder.
+pub const PHOTOS_FOLDER: &str = "photos";
+/// Seconds a picture's line says where it went.
+const PHOTO_SAID: f64 = 4.0;
+
+fn now_unix() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
+        })
+}
+
+/// Named by when, to the millisecond: two in a second are two files, sorted as taken.
+fn photo_name(unix_ms: i64, offset_seconds: i64) -> String {
+    let at = shell::replays::Stamp::of_unix(unix_ms.div_euclid(1000), offset_seconds);
+    format!(
+        "last-one-dry_{:04}-{:02}-{:02}_{:02}-{:02}-{:02}-{:03}.png",
+        at.year,
+        at.month,
+        at.day,
+        at.hour,
+        at.minute,
+        at.second,
+        unix_ms.rem_euclid(1000)
+    )
+}
+
 pub fn settings_folder() -> PathBuf {
     let per_user = std::env::var_os("APPDATA")
         .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
@@ -140,6 +168,8 @@ pub enum State {
     /// Played or watched.
     Playing,
     Paused,
+    /// The match held, its HUD off, the eye flown free to frame a picture (ADR 0186).
+    Photo,
     Results,
     Replays,
     Replaying,
@@ -229,6 +259,8 @@ pub enum Press {
     PauseKey,
     /// On the world while the pointer is free: take it for the look.
     Click,
+    /// The photo mode's shutter.
+    Shutter,
     /// While a key's row of the settings waits for one.
     Bind(KeyInput),
     Online(OnlineInput),
@@ -254,6 +286,8 @@ pub enum Effect {
     /// In place of any session.
     Connect(shell::online_link::OnlineLink),
     Session(SessionAsk),
+    /// The next frame saved there as a PNG, nothing over the picture.
+    Photo(PathBuf),
     /// Hung up already, or to be.
     HangUp,
     /// `OnlineSession::take_begun`.
@@ -307,6 +341,9 @@ pub struct Flow {
     page: &'static str,
     logbook: Logbook,
     logbook_path: PathBuf,
+    photos: PathBuf,
+    /// When the last picture was taken, and where to.
+    photo: Option<(f64, PathBuf)>,
     /// The match shown is entered in the logbook; the honours it earned.
     logged: bool,
     earned: Vec<Honour>,
@@ -359,6 +396,7 @@ impl Flow {
             Arc::new(MatchRules::load(&root, MatchRules::DEFAULT_PATH).map_err(|e| e.to_string())?);
         let settings_path = GameSettings::path_in(&setup.settings_folder);
         let logbook_path = Logbook::path_in(&setup.settings_folder);
+        let photos = setup.settings_folder.join(PHOTOS_FOLDER);
         let settings = GameSettings::read(&settings_path);
         let lang = language_of(&settings, &setup.system_language, &setup.data_root);
         let bindings_path = KeyBindings::path_in(&setup.settings_folder);
@@ -426,6 +464,8 @@ impl Flow {
             page: "Credits",
             logbook: Logbook::read(&logbook_path),
             logbook_path,
+            photos,
+            photo: None,
             logged: false,
             earned: Vec::new(),
             night: false,
@@ -718,6 +758,12 @@ impl Flow {
         pause_menu::shown(self.state == State::Paused, false, false)
     }
 
+    /// Where the last picture went, for the few seconds its line says so.
+    pub fn photo_saved(&self) -> Option<&Path> {
+        let (at, path) = self.photo.as_ref()?;
+        (self.now - at < PHOTO_SAID).then_some(path.as_path())
+    }
+
     /// Online, the overlay that pauses nothing.
     pub fn pause_model(&self) -> pause_menu::PauseModel {
         if let Some(on) = self.on.as_ref().filter(|on| !on.kind().pauses_the_match()) {
@@ -793,6 +839,7 @@ impl Flow {
             self.state,
             State::Playing
                 | State::Paused
+                | State::Photo
                 | State::Results
                 | State::Replaying
                 | State::Making { rematch: true }
@@ -1025,6 +1072,7 @@ impl Flow {
             self.state,
             State::Playing
                 | State::Paused
+                | State::Photo
                 | State::Settings {
                     under: Under::Pause
                 }
@@ -1064,7 +1112,7 @@ impl Flow {
                 Effect::GrabCursor(false),
             ]);
         }
-        if ending.over && matches!(self.state, State::Playing | State::Paused) {
+        if ending.over && matches!(self.state, State::Playing | State::Paused | State::Photo) {
             self.results = ending
                 .results
                 .as_ref()
@@ -1292,6 +1340,17 @@ impl Flow {
             (State::Playing, Press::Click) if !self.screen.out_up() && !self.screen.won_up() => {
                 vec![Effect::GrabCursor(true)]
             }
+            (State::Photo, Press::PauseKey) => {
+                self.state = State::Paused;
+                vec![Effect::GrabCursor(false)]
+            }
+            (State::Photo, Press::Shutter) => {
+                let path = self
+                    .photos
+                    .join(photo_name(now_unix(), utc_offset_seconds()));
+                self.photo = Some((self.now, path.clone()));
+                vec![Effect::Photo(path)]
+            }
             (State::Paused, Press::Pause(choice)) => match pause_menu::choose(choice) {
                 PauseAction::Resume => {
                     self.state = State::Playing;
@@ -1308,6 +1367,12 @@ impl Flow {
                     self.open_settings(Under::Pause);
                     Vec::new()
                 }
+                PauseAction::Photo if self.pause_model().photo => {
+                    self.state = State::Photo;
+                    self.photo = None;
+                    vec![Effect::GrabCursor(true)]
+                }
+                PauseAction::Photo => Vec::new(),
                 PauseAction::Quit => vec![Effect::Quit],
             },
             (
@@ -1844,6 +1909,50 @@ mod tests {
         assert_ne!(next.match_seed, config.match_seed);
         let (again, _) = started(&flow.press(Press::Results(ResultsPress::Again)));
         assert!(again.same_sinking(Some(&next)));
+    }
+
+    #[test]
+    fn the_photo_mode_opens_from_the_pause_takes_pictures_and_goes_back() {
+        let folder = temp_folder("photo");
+        let mut flow = flow(&folder);
+        flow.update(0.0, None);
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        assert!(flow.press(Press::Shutter).is_empty(), "no shutter in play");
+        flow.press(Press::PauseKey);
+        assert!(flow.pause_model().photo);
+
+        let effects = flow.press(Press::Pause(PauseChoice::Photo));
+        assert_eq!(flow.state(), State::Photo);
+        assert!(flow.in_match());
+        assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(true))));
+        assert!(
+            !has(&effects, |e| matches!(e, Effect::Control(_))),
+            "the match stays held as the pause held it"
+        );
+        assert_eq!(flow.photo_saved(), None);
+
+        let effects = flow.press(Press::Shutter);
+        let [Effect::Photo(path)] = effects.as_slice() else {
+            panic!("one picture");
+        };
+        assert_eq!(path.parent(), Some(folder.join(PHOTOS_FOLDER).as_path()));
+        assert_eq!(path.extension().and_then(|e| e.to_str()), Some("png"));
+        assert_eq!(flow.photo_saved(), Some(path.as_path()));
+        flow.update(PHOTO_SAID + 1.0, Some(&Ending::default()));
+        assert_eq!(flow.photo_saved(), None, "its line goes after a while");
+
+        let effects = flow.press(Press::PauseKey);
+        assert_eq!(flow.state(), State::Paused);
+        assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
+    }
+
+    #[test]
+    fn pictures_are_named_by_when_in_the_order_taken() {
+        let noon = photo_name(1_765_022_400_000, 0);
+        assert_eq!(noon, "last-one-dry_2025-12-06_12-00-00-000.png");
+        assert!(photo_name(1_765_022_400_007, 0) > noon);
+        assert!(photo_name(1_765_022_401_000, 3600) > photo_name(1_765_022_400_999, 3600));
     }
 
     #[test]

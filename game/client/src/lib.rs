@@ -38,6 +38,7 @@ mod overlay;
 mod pad;
 mod paints;
 mod people;
+mod photo;
 mod play;
 #[cfg(feature = "dev")]
 mod playtest;
@@ -324,6 +325,7 @@ pub fn run() {
             ..Default::default()
         },
         grab_asked: false,
+        photo: photo::Photo::default(),
         session: None,
         room_time: None,
         bot_profiles: std::collections::HashMap::new(),

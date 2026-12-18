@@ -77,6 +77,7 @@ pub struct Play {
     pub dev: Dev,
     /// Taken again as the focus comes back.
     pub grab_asked: bool,
+    pub photo: crate::photo::Photo,
     /// Polled each frame whatever screen is up (ADR 0120).
     pub session: Option<crate::online::OnlineSession>,
     /// The online match's room's, over the settings' and `--time` until it ends.
@@ -116,6 +117,7 @@ impl Play {
         self.camera.fov_y = self
             .dev
             .lens
+            .or(self.photo.lens())
             .unwrap_or_else(|| applied::fov_y(across + self.view.widened(), aspect));
     }
 
@@ -391,7 +393,20 @@ impl Play {
     fn steer(&mut self, ctx: &mut Ctx, input: &Input, dt: f64, was_free: bool, placed: bool) {
         let nudge = self.dev_keys(ctx, input);
         let game = self.view.game.is_some();
-        if (input.pressed(KeyCode::Tab) && self.view.may_fly_free()) || !game {
+        let framing = self
+            .flow
+            .as_ref()
+            .is_some_and(|flow| flow.state() == crate::flow::State::Photo);
+        if let Some(free) = self
+            .photo
+            .turned(framing, self.view.free, self.camera.fov_y)
+        {
+            self.view.free = free;
+        }
+        if framing {
+            self.photo.zoom(input.scroll);
+        }
+        if (input.pressed(KeyCode::Tab) && self.view.may_fly_free() && !framing) || !game {
             // Out of the ghost too: Tab frees the eye from it (`MatchView::spectate`'s C).
             self.view.free = !self.view.free || !game;
             if let Some(ghost) = &mut self.view.ghost {
@@ -623,6 +638,7 @@ impl Play {
                     }
                 }
                 Effect::HangUp => self.session = None,
+                Effect::Photo(path) => self.photo.asked = Some(path),
                 Effect::PlayOnline => {
                     self.view.stop();
                     self.play_online(ctx);
@@ -834,7 +850,9 @@ impl Game for Play {
         let mut presses = Vec::new();
         self.counted.shown += 1;
         self.dev.grabs(self.counted.shown, &mut shots);
-        let hud = !self.dev.hud_off;
+        let picture = self.photo.asked.take();
+        let hud = !self.dev.hud_off && picture.is_none();
+        shots.extend(picture.map(|path| path.to_string_lossy().into_owned()));
         let recording = self.dev.recording();
         let stats = match shots.split_first() {
             _ if recording => {
