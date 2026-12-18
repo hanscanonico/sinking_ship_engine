@@ -4,6 +4,7 @@ use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings, Kit};
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::Finish;
+use crate::public_fittings::{self, Style};
 use crate::stair_steps::StairSteps;
 use glam::Vec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -44,6 +45,10 @@ pub(crate) const MID_RAIL: f32 = 0.45;
 pub(crate) const TOP_RAIL: f32 = 0.90;
 pub(crate) const END_POST: f32 = 0.12;
 pub(crate) const POST_SPACING: f32 = 1.1;
+
+/// In an oak-lined hall (ADR 0208): iron balusters this far apart, one oak rail this much thicker.
+pub(crate) const BALUSTER_SPACING: f32 = 0.14;
+pub const OAK_RAIL: f32 = 2.2;
 
 /// Risers only where people live; no stringer on a side shared with another ramp of its flight.
 pub fn dress(fittings: &mut Fittings) {
@@ -99,6 +104,17 @@ pub fn dress(fittings: &mut Fittings) {
             painted: finish,
             ..Coats::default()
         };
+        let hall = lived && in_a_hall(layout, ramp);
+        let (spacing, upright) = if hall {
+            (BALUSTER_SPACING, Some(Finish::Iron))
+        } else {
+            (POST_SPACING, iron)
+        };
+        let rails: &[(f32, f32, Option<Finish>)] = if hall {
+            &[(TOP_RAIL, OAK_RAIL, Some(Finish::Wood))]
+        } else {
+            &[(TOP_RAIL, 1.0, iron), (MID_RAIL, 0.7, iron)]
+        };
 
         let (going, step) = (steps.going(), steps.step());
         let inner = wide - 2.0 * WEB;
@@ -134,7 +150,7 @@ pub fn dress(fittings: &mut Fittings) {
         let pitch = uphill * run + up * rise;
         let length = pitch.length();
         let square = (up * run - uphill * rise).normalize();
-        let posts = 2.max(((run - 2.0 * END_POST) / POST_SPACING).ceil() as i32 + 1);
+        let posts = 2.max(((run - 2.0 * END_POST) / spacing).ceil() as i32 + 1);
         for which in 0..2 {
             if shared(layout, ramp, which == 1) {
                 continue;
@@ -170,14 +186,14 @@ pub fn dress(fittings: &mut Fittings) {
                             up,
                         ),
                         inside,
-                        painted(iron),
+                        painted(upright),
                     );
                 }
             });
             let span = length * (run - 2.0 * END_POST) / run;
             let start =
                 edge_foot + inward * POST + uphill * END_POST + up * (rise * END_POST / run);
-            for (height, thick) in [(TOP_RAIL, 1.0), (MID_RAIL, 0.7)] {
+            for &(height, thick, finish) in rails {
                 fittings.add_coated(
                     "stair_rail",
                     stand_scaled(
@@ -188,11 +204,27 @@ pub fn dress(fittings: &mut Fittings) {
                         Vec3::new(span, thick, thick),
                     ),
                     inside,
-                    painted(iron),
+                    painted(finish),
                 );
             }
         }
     }
+}
+
+/// Whether a stair stands in an oak-lined hall, by the room at its foot's floor or its head's.
+fn in_a_hall(layout: &ShipLayout, ramp: &ShipRamp) -> bool {
+    let middle = ramp.area.get_center();
+    layout.rooms.iter().any(|room| {
+        let floored = [ramp.start_height, ramp.end_height]
+            .iter()
+            .any(|height| (room.floor_height - height).abs() < 0.3);
+        floored
+            && room.area.has_point(middle)
+            && matches!(
+                public_fittings::style_named(&room.name),
+                Style::Landing | Style::Entrance
+            )
+    })
 }
 
 /// Whether a ramp's side lies along another running beside it between the same two heights.
