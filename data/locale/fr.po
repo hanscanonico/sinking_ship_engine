@@ -136,6 +136,15 @@ msgstr "Pause"
 msgid "Gamepad disconnected"
 msgstr "Manette déconnectée"
 
+msgid "Leave the match?"
+msgstr "Quitter la partie ?"
+
+msgid "Quit the game?"
+msgstr "Quitter le jeu ?"
+
+msgid "Stay"
+msgstr "Rester"
+
 msgid "Resume"
 msgstr "Reprendre"
 

@@ -1,0 +1,6 @@
+# The pause's Menu asked again (run with --menu): Stay keeps the match, Leave match goes.
+until Play 60; press Play; until Go 120; wait 3
+key escape; wait 0.5; press Menu; wait 0.5; labels; shot playtest-out/leave_asked/1-asked.png
+press Stay; wait 0.5; labels
+press Menu; wait 0.5; press Leave match; until Play 60; labels
+quit
