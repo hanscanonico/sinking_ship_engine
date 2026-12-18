@@ -1,6 +1,6 @@
 //! The people close up, sixteen seats' looks, for judging skin, hair, eyes and cloth.
 //! ```sh
-//! cargo run --release -p last_one_dry --example portraits -- [out_dir] [only=faces_day,hands] [seats=0,1]
+//! cargo run --release -p last_one_dry --example portraits -- [out_dir] [only=faces_day,hands] [seats=0,1] [view=grid]
 //! ```
 
 use glam::{Mat4, Vec3, Vec4};
@@ -52,6 +52,10 @@ fn main() {
         speed_down: 1.2,
         highlights: None,
     };
+    if let Some(view) = list("view=").first() {
+        r.debug_view =
+            DebugView::parse(view).unwrap_or_else(|| panic!("view= one of {}", DebugView::names()));
+    }
     let deck = r.add_material(&MaterialDesc {
         base_color: Vec4::new(0.35, 0.27, 0.2, 1.0),
         roughness: 0.8,
