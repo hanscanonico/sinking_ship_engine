@@ -14,15 +14,17 @@ pub const SEEN: f32 = 0.004;
 /// m/s.
 pub(crate) const FASTEST: f32 = 5.0;
 /// Seconds foam and choppiness last.
-const FOAM_LASTS: f32 = 3.5;
+const FOAM_LASTS: f32 = 2.0;
 const STIR_LASTS: f32 = 6.0;
 /// m/s over which running water breaks white, where it runs faster than its waves.
-const WHITENS: f32 = 1.1;
+const WHITENS: f32 = 1.6;
 /// How steep a face stands before it breaks, metres a metre.
-const BREAKS_AT: f32 = 0.18;
+const BREAKS_AT: f32 = 0.28;
 /// Per second, towards how white it is to be.
 const WHITENS_AT: f32 = 4.0;
 const WHITE_MOST: f32 = 0.85;
+/// Of what breaks, how much shows white: more, and one swimmer lays a carpet down a corridor.
+const WHITE_SHARE: f32 = 0.6;
 const SPILLS_UNDER: f32 = 0.4;
 const SPILLS_DEEP: f32 = 0.6;
 /// m/s the mark water leaves on a wall sinks at; seconds a floor takes to dry.
@@ -343,7 +345,7 @@ impl Pool {
                     / DX;
                 let breaks =
                     (fast / WHITENS - 1.0).clamp(0.0, 1.5) * (fast / waves - 0.55).clamp(0.0, 1.0);
-                let piles = (squeezed - 0.6).clamp(0.0, 4.0) * (fast / WHITENS).min(1.0);
+                let piles = (squeezed - 1.0).clamp(0.0, 4.0) * (fast / WHITENS).min(1.0);
                 // What stands beyond a wall leans on nothing here; a dry floor below is leant over.
                 let own = self.face(c);
                 let wet = |at: usize, sill: f32| {
@@ -375,8 +377,9 @@ impl Pool {
                 let body = (h / 0.03).min(1.0);
                 // White as it breaks hard, not long; heaped up deep it rolls on and does not spill.
                 let spills = (SPILLS_UNDER / h).clamp(SPILLS_DEEP, 1.0);
-                let white =
-                    (breaks * 0.55 + (piles * 0.45 + steep * 0.8) * spills).min(WHITE_MOST) * body;
+                let white = ((breaks * 0.55 + (piles * 0.45 + steep * 0.8) * spills) * WHITE_SHARE)
+                    .min(WHITE_MOST)
+                    * body;
                 let left = foam * foam_left;
                 self.next_u[c] = left + (white - left).max(0.0) * (dt * WHITENS_AT).min(1.0);
                 let chop = (fast - 0.25).clamp(0.0, 2.0) * 0.5 + piles * 0.4 + steep * 0.8;
