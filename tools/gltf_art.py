@@ -440,6 +440,11 @@ def skin(texture_set):
     )
 
 
+BUN_MATERIAL = "HairUp"
+BUN_SHEET = 0.85  # a part over this much of its sheet both ways is the bun's ball (ADR 0211)
+BUN_HAIR = (0.235, 0.22, 0.375, 0.615)  # hair with no gap in that sheet: left, top, right, bottom
+
+
 def figure_recipe(slot, skin_set=None):
     if slot == "Skin":
         return skin(skin_set or "figure_skin_middle")
