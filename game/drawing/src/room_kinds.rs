@@ -192,6 +192,7 @@ pub enum Says {
     Wheelhouse,
     Bridge,
     Washing,
+    Provisions,
 }
 
 impl Says {
@@ -245,6 +246,14 @@ impl Says {
             Says::Bridge => &["wheelhouse", "pilothouse"],
             // Where her people wash: dressed as a washroom (`room_dressing`).
             Says::Washing => &["lavatory", "w.c.", "wash place"],
+            // Stores her galleys draw on, kept as service rooms: stowed as a hold is (ADR 0256).
+            Says::Provisions => &[
+                "vegetable store",
+                "potato store",
+                "bread room",
+                "larder",
+                "cold store",
+            ],
         }
     }
 }
