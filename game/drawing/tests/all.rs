@@ -31,6 +31,8 @@ mod deck_life;
 mod deck_lights;
 #[path = "deckhead_trim.rs"]
 mod deckhead_trim;
+#[path = "door_leaves.rs"]
+mod door_leaves;
 #[path = "drawn.rs"]
 mod drawn;
 #[path = "eaves.rs"]
