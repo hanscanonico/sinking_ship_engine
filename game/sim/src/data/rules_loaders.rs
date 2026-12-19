@@ -30,6 +30,8 @@ impl RulesLoaders {
             body_give: reader.read_double("body_give")?,
             fast_radii: reader.read_double("fast_radii")?,
             fine_step: reader.read_double("fine_step")?,
+            rail_near: reader.read_bool("rail_near")?,
+            corner_rest: reader.read_double("corner_rest")?,
             body_height: reader.read_double("body_height")?,
             gravity: reader.read_double("gravity")?,
             body_restitution: reader.read_double("body_restitution")?,

@@ -261,6 +261,7 @@ impl WayThrough {
                                 surface: if stood { stood_on } else { surface },
                                 step: rules.step_height,
                                 railing_height: rules.railing_height,
+                                near: rules.rail_near,
                             },
                             Some(came),
                             None,

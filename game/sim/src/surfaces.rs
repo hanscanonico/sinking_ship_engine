@@ -66,6 +66,8 @@ pub struct RailBody {
     pub surface: i32,
     pub step: f64,
     pub railing_height: f64,
+    /// Walking, it meets every railing at its height, whichever platform's (BrawlRules.rail_near).
+    pub near: bool,
 }
 
 /// `aim`: where to swim for it; past a ladder's hold under a deck flaring over it, else `stand`.
@@ -692,6 +694,7 @@ impl Surfaces {
             surface,
             step,
             railing_height,
+            near: _,
         } = *body;
         if let Some(came_from) = came_from {
             if came_from != Vec2::INF {
@@ -1581,6 +1584,7 @@ impl Surfaces {
                     surface,
                     step,
                     railing_height: rules.railing_height,
+                    near: false,
                 },
                 None,
                 None,

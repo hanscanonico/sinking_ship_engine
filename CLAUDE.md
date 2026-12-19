@@ -199,6 +199,20 @@ cargo run --release -p bots --example soak -- --quick      # ~15 s; writes soak-
 cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```
 
+Her contacts as a player feels them (CPU, ~40 s for the fleet; ADR 0264): on her level and
+dry, seats stood on a 1.5 m grid over her floors and walked 2 s each of 16 ways into whatever
+holds them; a walk is a finding when it snags (stopped where a wall owes a slide), buzzes
+(walks and gets nowhere), hops off a level floor, or ends a tick sunk in her. Run it before and
+after changing how a body meets her (movement, surfaces, railings, props) or her layout, and
+compare the counts: the fleet is not clean (`sunk_in` at her ledges), so CI does not run it. It
+ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).
+
+```sh
+cargo run --release -p bots --example contacts                 # the fleet; contacts-out/report.md, each finding with its --trace line
+cargo run --release -p bots --example contacts -- titanic --room saloon --fine   # one ship, some rooms; --fine as when a seat falls fast (ADR 0110), --reference without our rules
+cargo run --release -p bots --example contacts -- titanic --trace 26.2188 0.0 -2.9375 0   # one walk tick by tick: what it presses on, what stands near its end
+```
+
 Her rooms checked for sense (CPU, ~2 s for the fleet; ADR 0148): each room as the game draws
 it, held to named rules: a way in that leads out, a door hung in a cabin, bathroom, lavatory
 or dormitory, doorways left passable, pieces apart and their fronts clear, each piece in a room

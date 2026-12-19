@@ -768,6 +768,10 @@ mod tests {
     const SIZE: [u32; 2] = [1600, 900];
 
     fn flow(test: &str) -> (Flow, PathBuf) {
+        flow_seeded(test, 3)
+    }
+
+    fn flow_seeded(test: &str, seed: u64) -> (Flow, PathBuf) {
         let folder = std::env::temp_dir().join(format!(
             "last_one_dry-overlay-{test}-{}",
             std::process::id()
@@ -777,7 +781,7 @@ mod tests {
             data_root: PathBuf::from(bots::data_root()),
             settings_folder: folder.clone(),
             credits: crate::flow::credits_register(),
-            seed: 3,
+            seed,
             system_language: String::new(),
         })
         .expect("the flow");
@@ -1223,7 +1227,8 @@ mod tests {
         use crate::clock::Frames;
         use crate::match_start;
         use shell::match_results::PRESS_GUARD;
-        let (mut flow, folder) = flow("skipped");
+        // A seed whose bots put a seat standing still out on the tug.
+        let (mut flow, folder) = flow_seeded("skipped", 8);
         let tug = flow
             .menu()
             .ships(flow.lang())

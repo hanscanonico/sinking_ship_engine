@@ -131,6 +131,7 @@ fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
             surface: player.surface,
             step: rules.step_height,
             railing_height: rules.railing_height,
+            near: false,
         },
         None,
         None,
@@ -149,6 +150,110 @@ fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
 
 fn sim(layout: ShipLayout) -> MatchSim {
     MatchSim::create(&Arc::new(sims::config(1, None, 1, Some(layout))))
+}
+
+fn sim_under(layout: ShipLayout, rules: BrawlRules) -> MatchSim {
+    let mut config = sims::config(1, None, 1, Some(layout));
+    config.rules = Arc::new(rules);
+    MatchSim::create(&Arc::new(config))
+}
+
+/// One deck in two pieces, a railing of the west piece standing across the east one's middle.
+fn railed_layout() -> ShipLayout {
+    let mut made = layout(
+        &[
+            Rect2::from_xywh(0.0, -3.0, 4.0, 6.0),
+            Rect2::from_xywh(-4.0, -3.0, 4.0, 6.0),
+        ],
+        &[0.0, 0.0],
+        &[],
+    );
+    made.railings = vec![ShipRailing {
+        platform: 1,
+        from: Vec2::new(2.0, -1.0).held(),
+        to: Vec2::new(2.0, 1.0).held(),
+    }];
+    made
+}
+
+/// Where seat 0 stands each tick of `seconds` walking along `way` from `start`.
+fn walked(sim: &mut MatchSim, start: Vec3, way: Vec2, seconds: i32) -> Vec<Vec3> {
+    sims::place(sim, 0, start, 0.0);
+    let mut track = Vec::new();
+    for _ in 0..seconds * Ticks::RATE {
+        sims::step_frame(sim, sims::frame(0, way, 0, f64::NAN), 1);
+        track.push(sim.state.seats[0].pos);
+    }
+
+    track
+}
+
+#[test]
+fn a_railing_holds_a_body_of_any_piece_of_its_deck() {
+    let rules = deck::rules();
+    assert!(rules.rail_near, "ours");
+    let reach = 2.0 - rules.body_radius;
+    let track = walked(&mut sim(railed_layout()), Vec3::ZERO, Vec2::RIGHT, 2);
+    let furthest = track.iter().map(|at| at.x).fold(0.0, SimMath::max);
+    assert!(
+        furthest <= reach + PRESSED,
+        "never past its railing: {furthest}"
+    );
+    let last = track[track.len() - 1];
+    assert!((last.x - reach).abs() <= PRESSED, "leaning on it: {last:?}");
+
+    // The reference's: met only once its middle is over the line, then thrown back a radius.
+    let mut theirs = rules;
+    theirs.rail_near = false;
+    let mut sim = sim_under(railed_layout(), theirs);
+    let track = walked(&mut sim, Vec3::ZERO, Vec2::RIGHT, 2);
+    let furthest = track.iter().map(|at| at.x).fold(0.0, SimMath::max);
+    assert!(
+        furthest > reach + 0.1,
+        "the reference lets it in: {furthest}"
+    );
+}
+
+/// A stateroom's doorway drawn small: a jamb's end at the origin, a partition close past it.
+fn jamb_layout() -> ShipLayout {
+    layout(
+        &[Rect2::from_xywh(-6.0, -3.0, 12.0, 6.0)],
+        &[0.0],
+        &[
+            Rect2::from_xywh(0.408, -0.06, 0.06, 0.855),
+            Rect2::from_xywh(0.3, -0.06, 1.917, 0.06),
+            Rect2::from_xywh(-5.14, -0.06, 4.34, 0.06),
+        ],
+    )
+}
+
+/// The longest step it took in its last second.
+fn stir(track: &[Vec3]) -> f64 {
+    let last = &track[track.len() - Ticks::RATE as usize..];
+    let steps = last.windows(2).map(|pair| pair[0].distance_to(pair[1]));
+    steps.fold(0.0, SimMath::max)
+}
+
+#[test]
+fn a_body_walked_into_a_corner_rests_there() {
+    let rules = deck::rules();
+    assert!(rules.corner_rest > 0.0, "ours");
+    let start = Vec3::new(-3.844, 0.0, 1.938);
+    let way = Vec2::new(0.9239, -0.3827);
+    let track = walked(&mut sim(jamb_layout()), start, way, 4);
+    assert_eq!(stir(&track), 0.0, "still, its last second");
+    let last = track[track.len() - 1];
+    assert!(last.x > -0.2 && last.z < 0.5, "in the corner: {last:?}");
+
+    // The reference's: shaken there by the jamb and the partition in turn.
+    let mut theirs = rules;
+    theirs.corner_rest = 0.0;
+    let track = walked(&mut sim_under(jamb_layout(), theirs), start, way, 4);
+    assert!(
+        stir(&track) > 0.001,
+        "the reference shakes: {}",
+        stir(&track)
+    );
 }
 
 fn strip_layout() -> ShipLayout {

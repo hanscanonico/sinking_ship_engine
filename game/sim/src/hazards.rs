@@ -586,6 +586,7 @@ impl Hazards {
                 surface: crate_.surface,
                 step: self.rules.step_height,
                 railing_height: self.rules.railing_height,
+                near: false,
             },
             prop.half,
         );
@@ -1213,6 +1214,7 @@ impl Hazards {
                         surface: crate_.surface,
                         step: self.rules.step_height,
                         railing_height: self.rules.railing_height,
+                        near: false,
                     },
                     prop.half,
                 )
@@ -1470,8 +1472,14 @@ impl Hazards {
             return;
         }
 
-        let impact =
-            closing >= self.rules.crate_impact_speed && !self.kinds[crate_.prop as usize].harmless;
+        let kind = &self.kinds[crate_.prop as usize];
+        // What gives way strikes by its own speed: a body walking into it is not struck by it.
+        let striking = if kind.gives_way {
+            crate_planar.dot(normal)
+        } else {
+            closing
+        };
+        let impact = striking >= self.rules.crate_impact_speed && !kind.harmless;
         let parting = 1.0
             + (if impact {
                 self.rules.crate_restitution

@@ -76,6 +76,7 @@ impl RailContacts {
             surface,
             step,
             railing_height,
+            near,
         } = *body;
         let mut contacts = crossed(s, came_from, ship_point, radius, step, railing_height);
         let mut held: Vec<i32> = contacts.iter().map(|contact| contact.railing).collect();
@@ -99,7 +100,36 @@ impl RailContacts {
             }
         }
 
+        if near {
+            others(s, body, &held, &mut contacts);
+        }
+
         PlaneShapes::deepest_per_direction(contacts)
+    }
+}
+
+/// Railings at its height not yet holding it, whichever platform's: each from the side it is on.
+fn others(s: &Surfaces, body: &RailBody, held: &[i32], contacts: &mut Vec<Contact>) {
+    let point = Vec2::new(body.ship_point.x, body.ship_point.z);
+    let feet = body.ship_point.y;
+    let out = Vec2::new(body.radius, body.radius);
+    let box_ = Rect2::new(point - out, out * 2.0);
+    let rails = s
+        .rail_grid
+        .near_shared(box_, feet - body.railing_height, feet + body.step);
+    for &index in rails.iter() {
+        if s.rail_gone[index as usize] == 1 || held.contains(&index) {
+            continue;
+        }
+
+        let railing = &s.railings[index as usize];
+        let deck = s.platforms[railing.platform as usize].height;
+        if deck > feet + body.step || feet >= deck + body.railing_height {
+            continue;
+        }
+
+        let side = (point - railing.from).dot(s.rail_normals[index as usize]);
+        contacts.extend(s.rail_contact(index, point, body.radius, side < 0.0));
     }
 }
 
