@@ -1,6 +1,6 @@
 # 0237 — A mess table brings its own benches
 
-Status: accepted (2026-12-19)
+Status: accepted (2026-12-19); amended the same day (item 3)
 
 ## Context
 
@@ -22,11 +22,15 @@ tables, was written and thrown away on seeing them stand beside benches.
    still asked.
 2. **The furnisher lays a mess table alone**, 0.9 m deep as her third-class tables are, against
    its wall, an aisle from the next.
+3. **A loose table is a dining room's table** (amended): the check read only her boxes and her
+   fittings, so it found her first-class and second-class dining saloons, laid with 82 loose
+   tables between them (ADR 0173), to have none. A loose prop standing in a room now counts as
+   the part of its kind.
 
 ## Consequences
 
 - The Titanic's findings go from 280 to 224, the fleet's from 287 to 231; `STILL_WRONG` (ADR
-  0236) loses its line for tables.
+  0236) loses its line for tables. With item 3 they are 222 and 229.
 - Her crew messes hold 22 tables where they held 15 with 30 benches: 1,161 furnished boxes
   become 1,138. The three benches left are her third-class entrances'.
 - Her data changes, so a replay recorded on her older data no longer plays on this one.

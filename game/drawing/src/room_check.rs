@@ -431,6 +431,16 @@ impl<'a> Look<'a> {
         }
     }
 
+    /// A loose prop of one of `kinds` standing on a room's floor: the match draws it by its kind.
+    fn loose_in(&self, room: usize, kinds: &[&str]) -> bool {
+        let room = self.room(room);
+        self.layout.props.iter().any(|prop| {
+            kinds.contains(&prop.kind.as_str())
+                && (prop.pos.y - room.floor_height).abs() < UNDER
+                && room.area.has_point(Vec2::new(prop.pos.x, prop.pos.z))
+        })
+    }
+
     fn room(&self, index: usize) -> &'a ShipRoom {
         &self.layout.rooms[index]
     }
@@ -761,6 +771,7 @@ impl<'a> Look<'a> {
                     || self.drawn_in[cell]
                         .iter()
                         .any(|d| need.parts.contains(&d.part.as_str()))
+                    || self.loose_in(cell, need.parts)
             });
             if !has {
                 found.push(Finding {
@@ -993,7 +1004,7 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
                 FurnitureKind::MessTable,
                 FurnitureKind::CardTable,
             ],
-            parts: &["table_cloth", "table_board", "mess_table"],
+            parts: &["table_cloth", "table_board", "mess_table", "dining_table"],
         });
     }
     matches!(kind, RoomKind::Cabin | RoomKind::Berths).then_some(BERTHS)
