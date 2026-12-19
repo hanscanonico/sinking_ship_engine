@@ -25,9 +25,17 @@ impl<'a> Placed<'a> {
         }
     }
 
+    /// The piece the eye is on, else nearest: parted, her whole's place is none of theirs.
+    pub fn aboard(&self, eye: Vec3) -> Mat4 {
+        match (self.sinking, self.game) {
+            (Some(show), Some(game)) => show.matrix_about(game.then, game.now, game.alpha, eye),
+            _ => self.ship,
+        }
+    }
+
     /// As what swings aboard feels her, her pieces at the time drawn.
     pub fn rolling(&self, eye: Vec3) -> swinging::Rolling<'a> {
-        let ship = self.ship;
+        let ship = self.aboard(eye);
         match (self.sinking, self.game) {
             (Some(show), Some(game)) => {
                 let (then, now) = (game.then, game.now);
@@ -364,6 +372,29 @@ mod tests {
         assert_eq!(past(frame(&show, &now)), 0, "no track before her plan");
         show.take_plan();
         assert!(past(frame(&show, &now)) > 0, "her track, her first frame");
+    }
+
+    #[test]
+    fn an_eye_on_a_piece_of_her_is_aboard_that_piece() {
+        let config = config("freighter", 1656700529, true);
+        let schedule = config.schedule();
+        let parted = first_tick(&schedule, EventKind::HullParted);
+        let (mut show, now) = opened_at(&config, parted + 60 * Ticks::RATE);
+        show.take_plan();
+        let at = placed(&config, Some(&show), Some(still(&now)), false);
+        let standing = crate::sinking::scene::standing(&now);
+        assert!(standing.len() > 1, "she has parted");
+        let mut left = 0;
+        for piece in standing {
+            let span = schedule.span_of(piece);
+            let on = crate::sinking::scene::piece_matrix(&now, &now, piece, 0.0);
+            left += usize::from(on != at.ship);
+            let eye = on.transform_point3(Vec3::new(((span.x + span.y) * 0.5) as f32, 2.0, 1.0));
+            assert_eq!(at.aboard(eye), on, "an eye on piece {piece}");
+        }
+        assert!(left > 0, "a piece has left her whole's place");
+        let whole = placed(&config, None, None, true);
+        assert_eq!(whole.aboard(Vec3::new(500.0, 0.0, 0.0)), whole.ship);
     }
 
     #[test]
