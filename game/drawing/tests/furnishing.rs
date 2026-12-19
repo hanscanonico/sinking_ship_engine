@@ -131,6 +131,21 @@ fn her_offices_have_a_desk_and_its_chair() {
         .all(|&name| name != "writing_desk"));
 }
 
+/// ADR 0246.
+#[test]
+fn her_turkish_bath_has_couches_and_chairs() {
+    let layout = common::ship("titanic");
+    let cooling = held(&layout, "Turkish bath, cooling room");
+    assert_eq!(
+        cooling,
+        ["armchair", "armchair", "settee", "settee", "settee"]
+    );
+    assert_eq!(held(&layout, "Turkish bath, hot room"), ["armchair"; 2]);
+    let shampooing = held(&layout, "Turkish bath, shampooing room");
+    assert_eq!(shampooing, ["berth", "wash_basin"]);
+    assert!(held(&layout, "Turkish bath lobby").is_empty());
+}
+
 #[test]
 fn each_piece_stands_on_a_floor_clear_of_every_other_box() {
     let layout = common::ship("titanic");

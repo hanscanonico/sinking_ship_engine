@@ -470,10 +470,21 @@ impl RoomWalls {
 
     /// ShipSpace.clear, but a stair counts only between the heights, not on any deck.
     pub fn clear(&mut self, area: Rect2, bottom: f64, top: f64) -> bool {
+        self.clear_but(area, bottom, top, &|_| false)
+    }
+
+    /// As `clear`, with the blockers `but` names left out.
+    pub(crate) fn clear_but(
+        &mut self,
+        area: Rect2,
+        bottom: f64,
+        top: f64,
+        but: &dyn Fn(&ShipBlocker) -> bool,
+    ) -> bool {
         let layout = Arc::clone(&self.filing.layout);
         for index in self.near(area) {
             let blocker = &layout.blockers[index];
-            if blocker.top <= bottom + SLIVER || blocker.bottom >= top - SLIVER {
+            if blocker.top <= bottom + SLIVER || blocker.bottom >= top - SLIVER || but(blocker) {
                 continue;
             }
             if blocker.shape == BlockerShape::Box {

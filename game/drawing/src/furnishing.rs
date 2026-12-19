@@ -207,6 +207,14 @@ const ISLAND_ENDS: f64 = 2.0;
 const ISLAND_PITCH: f64 = 4.0;
 const ISLAND_ROWS: usize = 3;
 
+/// Square metres of a cooling room's floor to each couch, and of a hot room's to each chair.
+const COOLING_TO_A_COUCH: f64 = 6.0;
+const COUCHES: usize = 6;
+const HOT_TO_A_CHAIR: f64 = 5.0;
+const HOT_CHAIRS: usize = 4;
+/// Metres between a bather's couch or chair and the next.
+const BATHERS_APART: f64 = 0.6;
+
 /// Square metres of an office's floor from which it takes a second desk, and the desks' distance.
 const LARGE_OFFICE: f64 = 12.0;
 const OFFICE_APART: f64 = 1.0;
@@ -240,6 +248,33 @@ enum Plan {
     Surgery,
     /// A desk and its chair; two in a large one.
     Office,
+    Turkish(Turkish),
+}
+
+/// A room of the Turkish bath, by what a bather does in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Turkish {
+    /// Couches along its walls by its size, and two armchairs.
+    Cooling,
+    /// Armchairs by its size: the hot and the temperate rooms.
+    Hot,
+    Steam,
+    /// A couch to lie on and a basin.
+    Shampooing,
+}
+
+impl Turkish {
+    fn named(name: &str) -> Option<Turkish> {
+        [
+            ("cooling room", Turkish::Cooling),
+            ("hot room", Turkish::Hot),
+            ("temperate room", Turkish::Hot),
+            ("steam room", Turkish::Steam),
+            ("shampooing room", Turkish::Shampooing),
+        ]
+        .into_iter()
+        .find_map(|(word, part)| name.contains(word).then_some(part))
+    }
 }
 
 fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
@@ -271,6 +306,9 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
     }
     if crate::service_fittings::is_office(room) {
         return Some(Plan::Office);
+    }
+    if let Some(part) = Turkish::named(&name).filter(|_| says(Says::TurkishBath)) {
+        return Some(Plan::Turkish(part));
     }
     if says(Says::Washing) {
         return Some(if name.contains("wash place") {
@@ -372,6 +410,10 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
             .iter()
             .map(|&cell| Fitter::new(layout, &mut walls, cell, body, &leaves))
             .collect();
+        let floor = |cells: &[usize]| -> f64 {
+            let areas = cells.iter().map(|&cell| layout.rooms[cell].area.get_area());
+            areas.sum()
+        };
         let specs: Vec<Spec> = match plan {
             Plan::Mess => {
                 for fitter in &mut fitters {
@@ -442,13 +484,19 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
             Plan::Barber => vec![BARBERS_BASIN, SETTEE],
             Plan::Surgery => vec![BERTH, DESK, BASIN, Spec { most: 1, ..SHELVES }],
             Plan::Office => {
-                let floor: f64 = cells
-                    .iter()
-                    .map(|&cell| layout.rooms[cell].area.get_area())
-                    .sum();
-                let most = if floor >= LARGE_OFFICE { 2 } else { 1 };
+                let most = if floor(&cells) >= LARGE_OFFICE { 2 } else { 1 };
                 vec![Spec { most, ..DESK }.apart(OFFICE_APART)]
             }
+            Plan::Turkish(Turkish::Cooling) => {
+                let most = ((floor(&cells) / COOLING_TO_A_COUCH) as usize).clamp(1, COUCHES);
+                vec![Spec { most, ..SETTEE }.apart(BATHERS_APART), ARMCHAIR]
+            }
+            Plan::Turkish(Turkish::Hot) => {
+                let most = ((floor(&cells) / HOT_TO_A_CHAIR) as usize).clamp(1, HOT_CHAIRS);
+                vec![Spec { most, ..ARMCHAIR }.apart(BATHERS_APART)]
+            }
+            Plan::Turkish(Turkish::Steam) => vec![WALL_BENCH],
+            Plan::Turkish(Turkish::Shampooing) => vec![BERTH, BASIN],
         };
         for spec in specs {
             let mut left = spec.most;

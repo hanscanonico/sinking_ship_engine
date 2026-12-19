@@ -148353,6 +148353,171 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [19.2097, 9.13, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [19.2097, 10.53, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [22.655, 12.3, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [25.8575, 11.2625, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [25.8575, 12.6625, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [25.8575, 6.405, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [26.7875, 12.9, 2.0, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "settee"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [29.3875, 12.9, 2.0, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "settee"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [26.7175, 7.655, 0.8, 2.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "settee"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [31.1075, 10.3075, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [26.7175, 11.2625, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [31.9675, 5.405, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [31.9675, 7.505, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [35.7309, 5.405, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [35.9309, 7.505, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [38.72, -9.97, 0.5, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
@@ -185502,7 +185667,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [33.0625, -8.5625, 7.2188],
+      "point": [33.0875, -8.5625, 7.225],
       "room": 1826
     },
     {

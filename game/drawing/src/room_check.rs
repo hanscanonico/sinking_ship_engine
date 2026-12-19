@@ -904,7 +904,12 @@ fn belongs(piece: FurnitureKind, room: &ShipRoom, kind: RoomKind) -> bool {
             washing || sleeping || name.contains("barber") || name.contains("surgery")
         }
         FurnitureKind::BarberChair => name.contains("barber"),
-        FurnitureKind::Berth => sleeping || name.contains("hospital") || name.contains("surgery"),
+        FurnitureKind::Berth => {
+            sleeping
+                || name.contains("hospital")
+                || name.contains("surgery")
+                || name.contains("shampooing")
+        }
         FurnitureKind::BakeOven => cooking,
         FurnitureKind::GymRower | FurnitureKind::GymCycle | FurnitureKind::GymHorse => {
             name.contains("gymnasium")

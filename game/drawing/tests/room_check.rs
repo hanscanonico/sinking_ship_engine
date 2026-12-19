@@ -237,6 +237,22 @@ fn a_surgery_may_hold_a_couch_and_a_basin() {
     assert!(!found(&fitted, Rule::OutOfPlace, surgery), "{fitted:?}");
 }
 
+/// ADR 0246.
+#[test]
+fn a_shampooing_room_may_hold_a_couch() {
+    let mut layout = common::load_ship("steamer");
+    layout.rooms.push(ShipRoom {
+        name: "Turkish bath, shampooing room".to_owned(),
+        area: Rect2::from_xywh(100.0, 0.0, 4.0, 4.0),
+        ..ShipRoom::default()
+    });
+    let room = layout.rooms.len() - 1;
+    let couch = Rect2::from_xywh(100.0, 0.0, 1.9, 0.7);
+    piece(&mut layout, room, "berth", couch, 0.5);
+    let fitted = furniture(layout);
+    assert!(!found(&fitted, Rule::OutOfPlace, room), "{fitted:?}");
+}
+
 #[test]
 fn closets_side_by_side_in_a_saloon_are_found() {
     let mut layout = common::load_ship("steamer");

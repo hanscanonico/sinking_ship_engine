@@ -33,6 +33,23 @@ fn of(counts: &BTreeMap<&'static str, usize>, part: &str) -> usize {
     counts.get(part).copied().unwrap_or(0)
 }
 
+/// ADR 0246.
+#[test]
+fn the_turkish_baths_tiles_stay_behind_its_couches() {
+    let furnished = common::ship("titanic");
+    let mut bare = (*furnished).clone();
+    bare.blockers
+        .retain(|blocker| !drawing::furnishing::is_furnished(blocker));
+    assert!(bare.blockers.len() < furnished.blockers.len());
+    let bare = Arc::new(bare);
+    let with = count(&furnished, &placements(&furnished), "turkish bath, ");
+    let without = count(&bare, &placements(&bare), "turkish bath, ");
+    for part in [service::DADO, "frieze", service::NICHE] {
+        assert!(of(&with, part) > 0, "{part}");
+        assert_eq!(of(&with, part), of(&without, part), "{part}");
+    }
+}
+
 #[test]
 fn the_titanics_rooms_are_dressed_in_their_manners() {
     let layout = common::ship("titanic");

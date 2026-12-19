@@ -248,6 +248,31 @@ impl<'s> WallDresser<'s> {
         glass: &[Pane],
         margin: f64,
     ) -> bool {
+        self.clear_but(wall, along, rise, glass, margin, &|_| false)
+    }
+
+    /// As `clear`, the furnisher's pieces left out: what lies flat on a wall stays behind them.
+    pub(crate) fn clear_behind_furniture(
+        &mut self,
+        wall: &Wall,
+        along: Range<f64>,
+        rise: Range<f64>,
+        glass: &[Pane],
+        margin: f64,
+    ) -> bool {
+        let furnished = &crate::furnishing::is_furnished;
+        self.clear_but(wall, along, rise, glass, margin, furnished)
+    }
+
+    fn clear_but(
+        &mut self,
+        wall: &Wall,
+        along: Range<f64>,
+        rise: Range<f64>,
+        glass: &[Pane],
+        margin: f64,
+        but: &dyn Fn(&sim::ship_blocker::ShipBlocker) -> bool,
+    ) -> bool {
         let (a, b, low, high) = (along.start, along.end, rise.start, rise.end);
         for pane in glass {
             let reach = pane.wide * 0.5 + margin;
@@ -261,9 +286,8 @@ impl<'s> WallDresser<'s> {
             }
         }
         let strip = wall.rect(a, b, 0.0, FITTING_OUT);
-        if !self
-            .walls
-            .clear(strip, wall.floor + low, wall.floor + high.max(low + 0.1))
+        let top = wall.floor + high.max(low + 0.1);
+        if !self.walls.clear_but(strip, wall.floor + low, top, but)
             || self.walls.over_a_ramp(
                 wall.rect(a, b, 0.0, BESIDE),
                 wall.floor - 0.01,

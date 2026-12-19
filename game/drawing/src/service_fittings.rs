@@ -392,7 +392,7 @@ impl Work<'_> {
         for wall in self.walls.of(room) {
             for (a, b) in bays(&wall) {
                 let along = (a + b) * 0.5;
-                if !self.clear(&wall, a..b, 0.0..DADO_HEIGHT, glass, GLASS_CLEAR) {
+                if !self.clear_behind_furniture(&wall, a..b, 0.0..DADO_HEIGHT, glass, GLASS_CLEAR) {
                     continue;
                 }
                 self.put(
@@ -427,7 +427,7 @@ impl Work<'_> {
             for index in 0..count {
                 let along = wall.from + wall.length() * (index as f64 + 0.5) / count as f64;
                 if self.head_over(&wall, along) > NICHE_TOP
-                    && self.clear(
+                    && self.clear_behind_furniture(
                         &wall,
                         along - NICHE_HALF..along + NICHE_HALF,
                         0.0..NICHE_TOP,
