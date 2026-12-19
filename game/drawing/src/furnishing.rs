@@ -190,6 +190,9 @@ const HALL_SEATS: usize = 4;
 /// Metres between a hall's seats, so they stand round it, not in a row.
 const HALL_APART: f64 = 2.5;
 const PANTRY_COUNTERS: usize = 3;
+/// Square metres of a large pantry's floor to each counter, and the most it takes.
+const PANTRY_TO_A_COUNTER: f64 = 12.0;
+const LARGE_PANTRY_COUNTERS: usize = 12;
 /// A range's bay as it is drawn: a range is whole bays long.
 const RANGE_BAY: f64 = 1.2;
 const RANGE: Spec = Spec::new(FurnitureKind::Range, 2.4, 1.0, 0.9, 1).apart(0.3);
@@ -403,7 +406,12 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
             let room = &layout.rooms[cell];
             room.crawl_space || !walls.boxes_at(room, 0.0).is_empty()
         };
-        if cells.iter().any(|&cell| not_plain(&mut walls, cell)) {
+        // Her own pieces in one cell leave its others to be furnished (ADR 0248).
+        let cells: Vec<usize> = cells
+            .into_iter()
+            .filter(|&cell| !not_plain(&mut walls, cell))
+            .collect();
+        if cells.is_empty() {
             continue;
         }
         let mut fitters: Vec<Fitter> = cells
@@ -450,10 +458,11 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
                 Vec::new()
             }
             Plan::Sitting => vec![SETTEE, ARMCHAIR],
-            Plan::Pantry => vec![Spec {
-                most: PANTRY_COUNTERS,
-                ..COUNTER
-            }],
+            Plan::Pantry => {
+                let by_floor = (floor(&cells) / PANTRY_TO_A_COUNTER) as usize;
+                let most = by_floor.clamp(PANTRY_COUNTERS, LARGE_PANTRY_COUNTERS);
+                vec![Spec { most, ..COUNTER }]
+            }
             Plan::Bakery => vec![OVEN, COUNTER],
             Plan::Galley => {
                 for fitter in &mut fitters {

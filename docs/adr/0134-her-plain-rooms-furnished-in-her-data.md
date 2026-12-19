@@ -1,6 +1,6 @@
 # 0134 — Her plain rooms furnished in her data
 
-Status: accepted (2026-12-13); revised by 0149 (a berth cut short where no whole one fits), 0150 (WCs in cubicles), 0151 (a doorway's lane; what is an opening), 0198 (her halls, sitting rooms and pantries), 0201 (her gymnasium)
+Status: accepted (2026-12-13); revised by 0149 (a berth cut short where no whole one fits), 0150 (WCs in cubicles), 0151 (a doorway's lane; what is an opening), 0198 (her halls, sitting rooms and pantries), 0201 (her gymnasium), 0248 (a room's plain cells, beside her own pieces)
 
 ## Context
 
