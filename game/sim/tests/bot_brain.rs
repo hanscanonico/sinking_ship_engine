@@ -1064,3 +1064,49 @@ fn bot_leaving_the_bridge_does_not_dither_at_the_ramp_foot() {
         "it got clear of the ramp's foot"
     );
 }
+
+/// Seat 0 a bot put at `slot` on the Titanic: the tick it is a metre off, and its jumps till then.
+fn out_of(slot: Vec3) -> (Option<i32>, i32) {
+    let layout = deck::layout("titanic");
+    let mut sim = MatchSim::create(&config_of(2, None, SEED, Some(layout)));
+    sims::place(&mut sim, 0, slot, 180.0);
+    sims::place(&mut sim, 1, Vec3::new(-66.0, -5.9375, -4.0), 0.0);
+    let mut runner = with_bot(sim, steady(), Vec::new());
+    let mut jumps = 0;
+    let mut out_at = None;
+    while out_at.is_none() && runner.tick() < 30 * Ticks::RATE {
+        let stood = runner.sim.state.seats[0].body == PlayerBody::Grounded;
+        runner.step();
+        let me = &runner.sim.state.seats[0];
+        if stood && me.body == PlayerBody::Airborne {
+            jumps += 1;
+        }
+
+        if flat(me.pos, slot) > 1.0 {
+            out_at = Some(runner.tick());
+        }
+    }
+
+    (out_at, jumps)
+}
+
+/// The Titanic's E deck: a slot 0.6 m wide between a bathroom's bath, its basin and its wall.
+#[test]
+fn a_bot_shoved_into_a_slot_no_body_fits_jumps_out_over_the_bath() {
+    let (out_at, jumps) = out_of(Vec3::new(-62.858, -5.9375, -0.974));
+    assert!(
+        out_at.is_some_and(|tick| tick < 8 * Ticks::RATE),
+        "out of the slot at tick {out_at:?}"
+    );
+    assert_eq!(jumps, 1, "by one jump");
+}
+
+/// The same bathroom: the strip 0.7 m deep between the bath's end and the wall, a dead end.
+#[test]
+fn a_bot_at_the_end_of_a_strip_no_body_fits_jumps_out_across_the_bath() {
+    let (out_at, jumps) = out_of(Vec3::new(-62.349, -5.9375, -0.988));
+    assert!(
+        out_at.is_some_and(|tick| tick < 12 * Ticks::RATE),
+        "out of the strip at tick {out_at:?}, {jumps} jumps"
+    );
+}

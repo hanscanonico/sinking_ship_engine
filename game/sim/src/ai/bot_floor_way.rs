@@ -11,6 +11,7 @@ use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
+use std::f64::consts::FRAC_1_SQRT_2;
 use std::sync::Arc;
 
 #[derive(Clone, Copy)]
@@ -180,6 +181,25 @@ impl BotFloorWay {
     /// Of Cell, where it found none: the #360 rule's 0.9 m doorway leaves a lane narrower than Cell.
     pub const FINER: f64 = 0.5;
 
+    const EIGHT_WAYS: [(f64, f64); 8] = [
+        (1.0, 0.0),
+        (FRAC_1_SQRT_2, FRAC_1_SQRT_2),
+        (0.0, 1.0),
+        (-FRAC_1_SQRT_2, FRAC_1_SQRT_2),
+        (-1.0, 0.0),
+        (-FRAC_1_SQRT_2, -FRAC_1_SQRT_2),
+        (0.0, -1.0),
+        (FRAC_1_SQRT_2, -FRAC_1_SQRT_2),
+    ];
+
+    const LEAP_WAYS: i32 = 16;
+
+    /// Body's radii a wedged bot's jump may land off, the nearest first.
+    const LEAP_REACH: [f64; 3] = [2.0, 2.5, 3.0];
+
+    /// Of a jump's height, what a body surely clears on its way: a bath, a bench, a berth.
+    const CLEARS: f64 = 0.7;
+
     /// How far round a bot in a lane no square fits looks for one a body stands on, in metres.
     pub const OUT: f64 = 3.0;
 
@@ -313,6 +333,65 @@ impl BotFloorWay {
         } else {
             self.aim
         }
+    }
+
+    /// No step a body's radius long, any of eight ways, leaves a body standing (ADR 0252).
+    pub fn hemmed(&self, from: Vec3, surface: i32) -> bool {
+        if surface == Surfaces::NONE {
+            return false;
+        }
+
+        let surfaces = self.surfaces.clone();
+        let deck = surfaces.borrow();
+        let reach = self.rules.body_radius;
+        Self::EIGHT_WAYS.iter().all(|&(x, z)| {
+            let at = Vec3::new(from.x + x * reach, from.y, from.z + z * reach);
+            let under = deck.under(at, self.rules.step_height, Surfaces::NONE);
+            !self.stands(&deck, at, under, &[surface], self.snug)
+        })
+    }
+
+    /// The ways a jump lands a body standing, over what it clears: nearest first, then nearest `own`.
+    pub fn leap_ways(&self, from: Vec3, surface: i32, own: Vec2) -> Vec<Vec2> {
+        let surfaces = self.surfaces.clone();
+        let deck = surfaces.borrow();
+        let radius = self.rules.body_radius;
+        let mut found: Vec<(f64, f64, Vec2)> = Vec::new();
+        for turn in 0..Self::LEAP_WAYS {
+            let angle = SimMath::PI * 2.0 * turn as f64 / Self::LEAP_WAYS as f64;
+            let way = Vec2::new(1.0, 0.0).rotated(angle);
+            for reach in Self::LEAP_REACH {
+                let off = way * (reach * radius);
+                let to = Vec3::new(from.x + off.x, from.y, from.z + off.y);
+                if self.leaps_to(&deck, from, to, surface) {
+                    found.push((reach, -way.dot(own), way));
+                    break;
+                }
+            }
+        }
+
+        found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        found.into_iter().map(|(_, _, way)| way).collect()
+    }
+
+    /// A body stands at `to`, and nothing a jump does not clear lies on the line there.
+    fn leaps_to(&self, deck: &Surfaces, from: Vec3, to: Vec3, surface: i32) -> bool {
+        let keep = [surface];
+        let step = self.rules.step_height;
+        let under = deck.under(to, step, Surfaces::NONE);
+        if !self.stands(deck, to, under, &keep, self.snug) {
+            return false;
+        }
+
+        let clears = self.rules.jump_height * Self::CLEARS;
+        let flat = Vec2::new(to.x - from.x, to.z - from.z);
+        let steps = SimMath::ceil_to_int(flat.length() / self.lean);
+        (1..steps).all(|index| {
+            let off = flat * (index as f64 / steps as f64);
+            let at = Vec3::new(from.x + off.x, from.y, from.z + off.y);
+            let under = deck.under(at, step, Surfaces::NONE);
+            self.stands_over(deck, at, under, &keep, self.lean, clears)
+        })
     }
 
     /// No headway (BotBrain): its next look searches afresh, though a walk straight holds.
@@ -716,6 +795,19 @@ impl BotFloorWay {
         keep: &[i32],
         radius: f64,
     ) -> bool {
+        self.stands_over(deck, point, surface, keep, radius, self.rules.step_height)
+    }
+
+    /// As `stands`, held back by nothing under `step` over its feet; a railing still holds.
+    fn stands_over(
+        &self,
+        deck: &Surfaces,
+        point: Vec3,
+        surface: i32,
+        keep: &[i32],
+        radius: f64,
+        step: f64,
+    ) -> bool {
         if surface == Surfaces::NONE || (deck.is_ramp(surface) && !keep.contains(&surface)) {
             return false;
         }
@@ -726,7 +818,7 @@ impl BotFloorWay {
             ship_point: feet,
             radius,
             body_height: rules.body_height,
-            step: rules.step_height,
+            step,
             except_prop: Surfaces::NONE,
             crawl_height: rules.crawl_height,
             crawl_reach: -1.0,

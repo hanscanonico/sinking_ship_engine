@@ -18,6 +18,9 @@ pub struct BotHeadway {
 impl BotHeadway {
     pub const BEEN: i32 = 2;
 
+    /// Times gone round with no headway before it asks whether it is wedged (ADR 0252).
+    pub const NOWHERE: i32 = 2;
+
     pub fn new(rules: Arc<BrawlRules>) -> Self {
         BotHeadway {
             radius: rules.body_radius,
@@ -53,6 +56,10 @@ impl BotHeadway {
         self.since = tick;
         self.rounds += 1;
         self.rounds % 2 == 0
+    }
+
+    pub fn gets_nowhere(&self) -> bool {
+        self.rounds >= Self::NOWHERE
     }
 
     fn comes_on(&self, at: Vec3) -> bool {
