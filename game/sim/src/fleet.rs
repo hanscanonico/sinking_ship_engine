@@ -62,6 +62,7 @@ impl Fleet {
         let kinds = Arc::new(PropKinds::load(&self.data_root)?);
         let mut layout = ShipLoaders::read_ship_layout(&value, &relative, Some(&kinds))?;
         layout.resource_name = ship_name.to_string();
+        layout.loosen(&kinds);
         Ok(Some(layout))
     }
 

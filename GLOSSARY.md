@@ -230,8 +230,8 @@ A boarding ladder down her side, climbed only up, from the sea.
 _Avoid_: stairs, rope
 
 **Blocker**:
-A solid of her layout that no body and no shove passes: a house, a funnel, a hatch, a piece
-of furniture.
+A solid of her layout that no body and no shove passes: a house, a funnel, a hatch, a fixed
+piece of furniture.
 _Avoid_: obstacle, collider, box, wall
 
 **House**:
@@ -243,7 +243,8 @@ A span along a deck's edge that stops a body until it breaks or the body vaults 
 _Avoid_: rail, fence, barrier
 
 **Prop**:
-A thing of hers that moves during a match: a cargo crate, a loose table or chair, a lifebuoy.
+A thing of hers that moves during a match: a cargo crate, loose furniture, a lifebuoy. Round,
+or a box that never turns.
 _Avoid_: object, item, debris, physics object
 
 **Room**:
@@ -472,8 +473,18 @@ _Avoid_: category, type, system
 
 **Furniture**:
 What a room holds for its use: a berth, a table, a bath. It is solid, a blocker in her layout,
-so the match reads it.
-_Avoid_: prop (a prop moves), fitting (a fitting is drawn only), piece
+so the match reads it; fixed, it stays one.
+_Avoid_: fitting (a fitting is drawn only), piece
+
+**Loose**:
+Said of furniture that stands free (a table, a chair, a settee, a bench, a desk): marked so in
+her layout, and a prop once a match loads her, pushed, shoved, sliding as she lists, afloat.
+_Avoid_: movable, dynamic, physics furniture
+
+**Pinned**:
+Said of a box prop held where her slope or her water pulls it, against a wall or its
+neighbours: at rest there, and looked at again every few ticks.
+_Avoid_: sleeping, frozen, stuck
 
 **Livery**:
 A ship's own paints.

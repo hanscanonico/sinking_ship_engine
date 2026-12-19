@@ -157,7 +157,7 @@ impl Faces {
             ));
         }
 
-        for blocker in &layout.blockers {
+        for blocker in layout.blockers.iter().filter(|b| b.is_solid()) {
             let mut area = blocker.area;
             if blocker.shape == BlockerShape::Cylinder {
                 area = Rect2::new(

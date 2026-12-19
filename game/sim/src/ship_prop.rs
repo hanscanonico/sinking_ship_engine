@@ -1,8 +1,9 @@
-//! A prop of hers where the match starts it (an upright circle); after that it is PropState's.
+//! A prop of hers where the match starts it (a circle or a box); after that it is PropState's.
 
 use crate::prop_kind::PropKind;
 use crate::prop_kinds::PropKinds;
 use crate::sim_math::SimMath;
+use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
@@ -19,6 +20,8 @@ pub struct ShipProp {
     /// Degrees from her +x toward her +z; it slides, gives way and floats without turning.
     pub facing_deg: f64,
     pub radius: f64,
+    /// A box's inner half along her x and z, its corners rounded by `radius`; zero for a circle.
+    pub half: Vec2,
     /// Its lid above its underside: a body jumps onto it, as onto a hatch.
     pub height: f64,
     /// In kilograms, weighed against BrawlRules.body_mass.
@@ -38,6 +41,7 @@ impl Default for ShipProp {
             pos: Default::default(),
             facing_deg: 0.0,
             radius: 0.0,
+            half: Vec2::ZERO,
             height: 0.0,
             mass: 0.0,
             grip_angle_deg: 0.0,
@@ -49,6 +53,16 @@ impl Default for ShipProp {
 impl ShipProp {
     pub fn prop_kind(&self) -> Option<Arc<PropKind>> {
         self.kinds.as_ref()?.named(&self.kind)
+    }
+
+    /// Half its size along her x and z.
+    pub fn span(&self) -> Vec2 {
+        self.half + Vec2::new(self.radius, self.radius)
+    }
+
+    /// How far it reaches from its middle along either axis.
+    pub fn reach(&self) -> f64 {
+        self.radius + SimMath::max(self.half.x, self.half.y)
     }
 
     pub fn problems(&self) -> Vec<String> {
@@ -76,6 +90,10 @@ impl ShipProp {
 
         if self.radius <= 0.0 || self.height <= 0.0 || self.mass <= 0.0 {
             found.push("ship: a prop must have a radius, a height and a mass".to_string());
+        }
+
+        if self.half.x < 0.0 || self.half.y < 0.0 {
+            found.push("ship: a prop's half must not be negative".to_string());
         }
 
         if self.grip_angle_deg <= 0.0 || self.grip_angle_deg >= 90.0 {

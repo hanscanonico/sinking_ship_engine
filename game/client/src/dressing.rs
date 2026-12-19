@@ -20,6 +20,7 @@ pub struct Dressing {
     railings: Option<railings::Railings>,
     aloft: Option<aloft::Aloft>,
     swinging: Option<swinging::Swinging>,
+    loose: Option<crate::loose_furniture::LooseFurniture>,
     lights: Option<her_lights::HerLights>,
     mirrors: Option<crate::mirrors::Mirrors>,
     /// Her livery over them (ADR 0038).
@@ -83,6 +84,9 @@ impl Dressing {
         };
         if let Some(swinging) = &mut self.swinging {
             swinging.drawn(&rolling, &mut items);
+        }
+        if let Some(loose) = &mut self.loose {
+            loose.drawn(at, eye, &mut items);
         }
         let mirrors = self.mirrors.as_mut();
         let mirrors = mirrors.map(|m| m.shown(aboard, |x| at.piece(x), asked.camera));
@@ -238,6 +242,10 @@ impl Dressing {
         log::info!("{panes} cells' panes glow as they are lit, {deck} lights on her open decks");
         her.lights = Some(lights);
         her.swinging = Some(swinging::Swinging::new(dressed.hinged));
+        let loose = crate::loose_furniture::LooseFurniture::new(&config.ship, dressed.loose);
+        let (pieces, items) = loose.counts();
+        log::info!("{pieces} pieces of her furniture stand loose, in {items} items");
+        her.loose = Some(loose);
         let mirrors = crate::mirrors::Mirrors::new(&config.ship, &gathered.glass);
         log::info!("{} mirrors hang in her rooms", mirrors.count());
         her.mirrors = Some(mirrors);
@@ -535,6 +543,7 @@ pub(crate) fn ship_items(
 pub(crate) struct Fittings {
     pub still: Vec<DrawItem>,
     pub hinged: Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
+    pub loose: Vec<(u32, DrawItem)>,
     hanging: her_lights::Hanging,
     lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
     panes: her_lights::Panes,
@@ -610,6 +619,7 @@ fn sew_fittings(
     Fittings {
         still: fitted.items,
         hinged: fitted.hinged,
+        loose: fitted.loose,
         hanging,
         lit_with_her_ports: gpu.lit_with_her_ports(),
         panes,

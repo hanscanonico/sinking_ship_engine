@@ -5,7 +5,7 @@ use crate::door_fittings;
 use crate::fittings::{EveryPart, Fittings};
 use crate::furniture_kind::FurnitureKind;
 use crate::room_furniture::{
-    BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, FURNITURE_HEIGHT, ON_FLOOR, SHORT_BERTH,
+    self, BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, FURNITURE_HEIGHT, ON_FLOOR, SHORT_BERTH,
 };
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
@@ -696,7 +696,45 @@ fn entry_of(blocker: &ShipBlocker) -> String {
         number(blocker.top),
         blocker.name,
     );
+    if blocker.loose {
+        entry.push_str(LOOSE);
+    }
     entry
+}
+
+/// How her data marks a loose blocker, after its name.
+const LOOSE: &str = ",\n      \"loose\": true";
+
+/// Her data's text with every free-standing piece not yet marked loose marked, and how many.
+pub fn loosened_text(text: &str, layout: &ShipLayout) -> (String, usize) {
+    const OPEN: &str = "  \"blockers\": [\n";
+    const SPLIT: &str = "\n    },\n";
+    const CLOSE: &str = "\n    }";
+    let marked: Vec<usize> = room_furniture::of(layout)
+        .iter()
+        .filter(|piece| piece.kind.loose() && !piece.blocker.loose)
+        .map(|piece| piece.index)
+        .collect();
+    if marked.is_empty() {
+        return (text.to_owned(), 0);
+    }
+    let start = text.find(OPEN).expect("her blockers") + OPEN.len();
+    let end = start + text[start..].find("\n  ]").expect("her blockers' end");
+    let mut entries: Vec<String> = text[start..end]
+        .split(SPLIT)
+        .map(|entry| entry.trim_end_matches(CLOSE).to_owned())
+        .collect();
+    assert_eq!(entries.len(), layout.blockers.len(), "her blockers' text");
+    for &index in &marked {
+        entries[index].push_str(LOOSE);
+    }
+    let text = format!(
+        "{}{}{CLOSE}{}",
+        &text[..start],
+        entries.join(SPLIT),
+        &text[end..]
+    );
+    (text, marked.len())
 }
 
 /// As her data writes a number: four places at most, a whole one with its ".0".
@@ -1179,6 +1217,7 @@ impl<'a> Fitter<'a> {
             bottom,
             top: top_written(bottom, high),
             name: name.to_owned(),
+            loose: FurnitureKind::named(name).is_some_and(FurnitureKind::loose),
             ..ShipBlocker::default()
         };
         self.placed.push(Placed {

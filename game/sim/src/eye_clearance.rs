@@ -136,11 +136,15 @@ pub fn settled(room: f64, crawling: bool) -> f64 {
     }
 }
 
-pub fn solids(layout: &ShipLayout) -> impl Iterator<Item = Solid> {
+pub fn solids(layout: &ShipLayout) -> impl Iterator<Item = Solid> + use<'_> {
     (0..layout.platforms.len())
         .map(Solid::Platform)
         .chain((0..layout.ramps.len()).map(Solid::Ramp))
-        .chain((0..layout.blockers.len()).map(Solid::Blocker))
+        .chain(
+            (0..layout.blockers.len())
+                .filter(|&i| layout.blockers[i].is_solid())
+                .map(Solid::Blocker),
+        )
 }
 
 /// A round blocker's is its square.

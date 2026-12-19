@@ -89,6 +89,21 @@ impl FurnitureKind {
             .find(|kind| kind.name() == name)
     }
 
+    /// Free-standing: the match has it as a prop that is pushed, slides and floats (ADR 0255).
+    pub fn loose(self) -> bool {
+        matches!(
+            self,
+            FurnitureKind::Table
+                | FurnitureKind::CardTable
+                | FurnitureKind::WritingDesk
+                | FurnitureKind::MessTable
+                | FurnitureKind::Bench
+                | FurnitureKind::Settee
+                | FurnitureKind::Armchair
+                | FurnitureKind::Chair
+        )
+    }
+
     /// Drawn facing out of its room's nearest wall.
     pub fn against_a_wall(self) -> bool {
         matches!(

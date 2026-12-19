@@ -1,0 +1,395 @@
+//! Her loose furniture (ADR 0255): boxes of her data made props that never turn.
+
+use crate::common;
+
+use common::{deck, matches, sims};
+use sim::input_frame::InputFrame;
+use sim::match_sim::MatchSim;
+use sim::prop_kinds::PropKinds;
+use sim::prop_state::PropBody;
+use sim::rect2::Rect2;
+use sim::ship_blocker::ShipBlocker;
+use sim::ship_layout::ShipLayout;
+use sim::sim_math::SimMath;
+use sim::sink_scenario::SinkScenario;
+use sim::ticks::Ticks;
+use sim::vec2::Vec2;
+use sim::vec3::Vec3;
+use std::sync::Arc;
+
+const HIGH: f64 = 0.9;
+
+fn boxed(middle: Vec2, size: Vec2, loose: bool) -> ShipBlocker {
+    ShipBlocker {
+        area: Rect2::new(middle - size * 0.5, size),
+        bottom: 0.0,
+        top: HIGH,
+        loose,
+        ..ShipBlocker::default()
+    }
+}
+
+/// The flat deck with these boxes on it, the loose ones (middle, size) made props.
+fn furnished(loose: &[(Vec2, Vec2)], fixed: &[(Vec2, Vec2)]) -> ShipLayout {
+    let mut layout = deck::layout("flat_deck");
+    for &(middle, size) in fixed {
+        layout.blockers.push(boxed(middle, size, false));
+    }
+    for &(middle, size) in loose {
+        layout.blockers.push(boxed(middle, size, true));
+    }
+    layout.loosen(&Arc::new(PropKinds::new(&matches::root())));
+    layout
+}
+
+/// A prop's box in her plane as it stands now.
+fn stands(sim: &MatchSim, prop: usize) -> Rect2 {
+    let span = sim.config.ship.props[prop].span();
+    let pos = sim.state.props[prop].pos;
+    Rect2::new(Vec2::new(pos.x, pos.z) - span, span * 2.0)
+}
+
+/// How far a point is outside a box; nought inside.
+fn clear_of(area: Rect2, point: Vec2) -> f64 {
+    let end = area.position + area.size;
+    let (before, past) = (area.position - point, point - end);
+    let x = SimMath::max(SimMath::max(before.x, past.x), 0.0);
+    let z = SimMath::max(SimMath::max(before.y, past.y), 0.0);
+    Vec2::new(x, z).length()
+}
+
+fn rising(metres: f64, seconds: f64) -> SinkScenario {
+    let edge = deck::layout("flat_deck").freeboard;
+    sims::scenario_of(
+        &[[0.0, edge, 0.0, 0.0], [seconds, edge + metres, 0.0, 0.0]],
+        0.0,
+    )
+}
+
+#[test]
+fn her_loose_boxes_become_her_last_props() {
+    let settee = (Vec2::new(-3.0, 1.0), Vec2::new(1.8, 0.7));
+    let counter = (Vec2::new(5.0, -2.0), Vec2::new(2.0, 0.6));
+    let layout = furnished(&[settee], &[counter]);
+    assert_eq!(
+        layout.blockers.len(),
+        2,
+        "her boxes are kept as her data has them"
+    );
+    assert!(layout.blockers[0].is_solid(), "the counter stays solid");
+    assert_eq!(layout.blockers[0].prop, -1);
+    assert!(
+        !layout.blockers[1].is_solid(),
+        "a prop stands for the settee"
+    );
+    assert_eq!(layout.blockers[1].prop, 0);
+    let size = layout.blockers[1].area.size;
+    sims::within(size.x, settee.1.x, 1e-6, "its length");
+    let prop = &layout.props[0];
+    let kind = PropKinds::new(&matches::root())
+        .named(ShipLayout::FURNITURE)
+        .expect("the kind");
+    assert!(kind.problems().is_empty(), "{:?}", kind.problems());
+    assert_eq!(prop.kind, ShipLayout::FURNITURE);
+    assert_eq!(prop.span(), size * 0.5, "as wide as her data's box");
+    assert_eq!(prop.height, HIGH);
+    assert!(prop.radius > 0.0 && prop.radius <= kind.loosened.corner);
+    sims::within(
+        prop.mass,
+        kind.loosened.density * 1.8 * 0.7 * HIGH,
+        1e-4,
+        "weighed by its size",
+    );
+    assert!(layout.problems(1).is_empty(), "{:?}", layout.problems(1));
+
+    let mut plain = deck::layout("flat_deck");
+    plain.blockers.push(boxed(settee.0, settee.1, false));
+    plain.loosen(&Arc::new(PropKinds::new(&matches::root())));
+    assert!(plain.props.is_empty() && plain.blockers[0].is_solid());
+}
+
+#[test]
+fn a_seat_walking_into_a_settee_pushes_it_by_its_side() {
+    // 0.8 m off its middle: the circle within its short side would be walked past.
+    let layout = furnished(&[(Vec2::new(0.0, 1.5), Vec2::new(1.8, 0.7))], &[]);
+    let mut sim = sims::sim(1, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(0.8, 0.0, 0.0), 90.0);
+    let rules = matches::rules();
+    let walk = sims::frame(0, Vec2::new(0.0, 1.0), 0, f64::NAN);
+    let from = sim.state.props[0].pos;
+    for _ in 0..Ticks::from_seconds(0.5) {
+        sims::step_frame(&mut sim, walk, 1);
+        let seat = sim.state.seats[0].pos;
+        let gap = clear_of(stands(&sim, 0), Vec2::new(seat.x, seat.z));
+        assert!(
+            gap > rules.body_radius - rules.body_give - 0.02,
+            "never inside it: {gap} at {seat:?}"
+        );
+    }
+    let now = sim.state.props[0].pos;
+    assert!(now.z > from.z + 0.5, "pushed along: {from:?} to {now:?}");
+    assert!(
+        sim.state.seats[0].pos.z > 0.5,
+        "the seat walks on behind it"
+    );
+    assert_eq!(sim.state.props[0].body, PropBody::Grounded);
+}
+
+#[test]
+fn a_sliding_table_stops_flat_against_a_wall() {
+    let wall = (Vec2::new(0.0, 3.0), Vec2::new(6.0, 0.4));
+    let layout = furnished(&[(Vec2::new(1.0, 0.0), Vec2::new(1.2, 0.8))], &[wall]);
+    let mut sim = sims::sim(1, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(-10.0, 0.0, 0.0), 0.0);
+    sim.state.props[0].vel = Vec3::new(0.0, 0.0, 7.5).held();
+    let face = wall.0.y - wall.1.y * 0.5;
+    let mut nearest = f64::MAX;
+    for _ in 0..Ticks::from_seconds(3.0) {
+        sims::step_ticks(&mut sim, 1);
+        let area = stands(&sim, 0);
+        nearest = SimMath::min(nearest, face - (area.position.y + area.size.y));
+    }
+    assert!(nearest > -0.02, "never through the wall: {nearest}");
+    assert!(nearest < 0.05, "it reached the wall: {nearest}");
+    let speed = sim.state.props[0].vel;
+    assert!(speed.length() < 0.05, "at rest: {speed:?}");
+}
+
+#[test]
+fn a_sliding_bench_shunts_the_one_it_meets_and_they_stay_apart() {
+    let size = Vec2::new(0.6, 2.0);
+    let layout = furnished(
+        &[(Vec2::new(-2.0, 0.0), size), (Vec2::new(0.0, 0.9), size)],
+        &[],
+    );
+    let mut sim = sims::sim(1, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(-10.0, 0.0, 3.0), 0.0);
+    sim.state.props[0].vel = Vec3::new(7.0, 0.0, 0.0).held();
+    let from = sim.state.props[1].pos;
+    for _ in 0..Ticks::from_seconds(3.0) {
+        sims::step_ticks(&mut sim, 1);
+        let (first, second) = (stands(&sim, 0), stands(&sim, 1));
+        let gap = second.position.x - (first.position.x + first.size.x);
+        assert!(gap > -0.03, "never one in the other: {gap}");
+    }
+    // Their middles 0.9 m apart across: two circles of their short sides would have missed.
+    assert!(
+        sim.state.props[1].pos.x > from.x + 0.1,
+        "the second was shunted: {:?}",
+        sim.state.props[1].pos
+    );
+}
+
+#[test]
+fn her_rail_holds_a_box_by_its_side() {
+    // Slower than breaks her rail.
+    let layout = furnished(&[(Vec2::new(-6.0, 3.4), Vec2::new(2.0, 0.8))], &[]);
+    let rail = 4.0;
+    let mut sim = sims::sim(1, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(10.0, 0.0, 0.0), 0.0);
+    sim.state.props[0].vel = Vec3::new(0.0, 0.0, 2.0).held();
+    for _ in 0..Ticks::from_seconds(3.0) {
+        sims::step_ticks(&mut sim, 1);
+        let area = stands(&sim, 0);
+        let over = area.position.y + area.size.y - rail;
+        assert!(over < 0.02, "never through her rail: {over}");
+    }
+    assert_eq!(sim.state.props[0].body, PropBody::Grounded);
+    let area = stands(&sim, 0);
+    assert!(
+        area.position.y + area.size.y > rail - 0.3,
+        "it reached her rail"
+    );
+}
+
+#[test]
+fn a_shove_lands_on_the_end_of_a_long_table() {
+    // Its middle is 1.9 m off, past a shove's reach; its near end 0.5 m off.
+    let layout = furnished(&[(Vec2::new(1.9, 0.0), Vec2::new(2.8, 0.8))], &[]);
+    let mut sim = sims::sim(1, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, 0.0), 0.0);
+    let mut fastest: f64 = 0.0;
+    for tick in 0..Ticks::from_seconds(1.0) {
+        let buttons = if tick == 0 { InputFrame::SHOVE } else { 0 };
+        sims::step_frame(&mut sim, sims::frame(0, Vec2::ZERO, buttons, f64::NAN), 1);
+        fastest = SimMath::max(fastest, sim.state.props[0].vel.x);
+    }
+    assert!(fastest > 0.3, "shoved away: {fastest}");
+}
+
+#[test]
+fn an_armchair_floats_once_most_of_it_is_under() {
+    let at = Vec2::new(-8.0, 0.0);
+    let mut layout = furnished(&[(at, Vec2::new(0.8, 0.8))], &[]);
+    layout.platforms.push(sim::ship_platform::ShipPlatform {
+        name: "roof".into(),
+        area: Rect2::from_xywh(-2.0, -4.0, 4.0, 8.0),
+        height: 2.5,
+        ..sim::ship_platform::ShipPlatform::default()
+    });
+    let mut sim = sims::sim(1, Some(rising(1.2, 12.0)), Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(1.5, 2.5, 3.5), 0.0);
+    let kind = PropKinds::new(&matches::root())
+        .named(ShipLayout::FURNITURE)
+        .expect("the kind");
+    let draft = HIGH * kind.loosened.sunk_share;
+    let mut floated_at = None;
+    for _ in 0..Ticks::from_seconds(12.0) {
+        sims::step_ticks(&mut sim, 1);
+        if floated_at.is_none() && sim.state.props[0].body == PropBody::Floating {
+            let pose = sim.schedule.pose_at(sim.state.tick - 1);
+            floated_at = Some(pose.water_height(Vec3::new(at.x, 0.0, at.y)));
+        }
+    }
+    let depth = floated_at.expect("it floats");
+    assert!(
+        depth >= draft - 0.02 && depth < draft + 0.1,
+        "lifted with {draft} m of it under: {depth}"
+    );
+}
+
+#[test]
+fn nothing_is_left_where_a_loose_box_stood() {
+    let home = Vec2::new(0.0, 1.5);
+    let layout = furnished(&[(home, Vec2::new(0.8, 0.8))], &[]);
+    let mut sim = sims::sim(1, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, 0.0), 90.0);
+    sim.state.props[0].pos = Vec3::new(-10.0, 0.0, -2.0).held();
+    let walk = sims::frame(0, Vec2::new(0.0, 1.0), 0, f64::NAN);
+    let mut fastest: f64 = 0.0;
+    for _ in 0..Ticks::from_seconds(0.6) {
+        sims::step_frame(&mut sim, walk, 1);
+        let seat = &sim.state.seats[0];
+        assert_eq!(seat.pos.y, 0.0, "on her deck, never on what is gone");
+        assert_eq!(seat.pos.x, 0.0, "walking straight");
+        fastest = SimMath::max(fastest, seat.vel.z);
+    }
+    let rules = matches::rules();
+    assert!(sim.state.seats[0].pos.z > home.y + 0.4, "walked through");
+    sims::within(fastest, rules.walk_speed, 0.01, "at a walk, unslowed");
+    let step = rules.step_height;
+    let under = (sim.surfaces.borrow()).under(Vec3::new(home.x, 0.0, home.y), step, -1);
+    assert_eq!(under, 0, "her deck is what lies under where it stood");
+}
+
+/// Trimmed past her furniture's grip, and held there: she pulls it along her length.
+fn trimmed(degrees: f64) -> SinkScenario {
+    sims::scenario_of(
+        &[[0.0, 0.0, degrees, 0.0], [sims::HELD, 0.0, degrees, 0.0]],
+        0.0,
+    )
+}
+
+#[test]
+fn boxes_her_slope_holds_against_a_wall_rest_there_and_still_answer_a_push() {
+    let size = Vec2::new(1.2, 0.8);
+    let walls = [-4.0, 4.0].map(|x| (Vec2::new(x, 0.0), Vec2::new(0.4, 7.0)));
+    let tables = [(Vec2::new(-0.8, 0.0), size), (Vec2::new(0.8, 0.0), size)];
+    let layout = furnished(&tables, &walls);
+    let mut sim = sims::sim(1, Some(trimmed(36.0)), Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(-10.0, 0.0, 0.0), 0.0);
+    for _ in 0..Ticks::from_seconds(8.0) {
+        sims::step_ticks(&mut sim, 1);
+        let (first, second) = (stands(&sim, 0), stands(&sim, 1));
+        let gap = second.position.x - (first.position.x + first.size.x);
+        assert!(gap > -0.01, "never one in the other: {gap}");
+    }
+    let low = if sim.state.props[0].pos.x < -1.0 {
+        0
+    } else {
+        1
+    };
+    let held = stands(&sim, low);
+    let to_wall = if low == 0 {
+        held.position.x - (walls[0].0.x + 0.2)
+    } else {
+        (walls[1].0.x - 0.2) - (held.position.x + held.size.x)
+    };
+    sims::within(to_wall, 0.0, 0.01, "slid down to her wall");
+    let at = [sim.state.props[0].pos, sim.state.props[1].pos];
+    for _ in 0..Ticks::from_seconds(2.0) {
+        sims::step_ticks(&mut sim, 1);
+        for prop in 0..2 {
+            let off = sim.state.props[prop].pos - at[prop];
+            assert!(off.length() < 1e-5, "held, it stays: {off:?}");
+            assert_eq!(sim.state.props[prop].vel, Vec3::ZERO);
+        }
+    }
+
+    // Pushed along the wall between two looks at what holds it, it goes at once.
+    sim.state.props[low].vel = Vec3::new(0.0, 0.0, 3.0).held();
+    sims::step_ticks(&mut sim, 2);
+    assert!(sim.state.props[low].pos.z > at[low].z + 0.05, "it went");
+    sims::step_ticks(&mut sim, Ticks::from_seconds(3.0));
+    let now = sim.state.props[low].pos;
+    assert!(now.z > at[low].z + 0.3, "along the wall: {now:?}");
+    sims::within(now.x, at[low].x, 0.01, "still against it");
+    assert_eq!(sim.state.props[low].vel, Vec3::ZERO, "and rests again");
+}
+
+/// How far two boxes are into each other: the lesser of their overlaps along x and z.
+fn into(a: Rect2, b: Rect2) -> f64 {
+    let (a_end, b_end) = (a.position + a.size, b.position + b.size);
+    let x = SimMath::min(a_end.x, b_end.x) - SimMath::max(a.position.x, b.position.x);
+    let z = SimMath::min(a_end.y, b_end.y) - SimMath::max(a.position.y, b.position.y);
+    SimMath::max(SimMath::min(x, z), 0.0)
+}
+
+#[test]
+fn a_roomful_thrown_from_wall_to_wall_stays_in_the_room_and_apart() {
+    let walls = [
+        (Vec2::new(-4.2, 0.0), Vec2::new(0.4, 7.8)),
+        (Vec2::new(4.2, 0.0), Vec2::new(0.4, 7.8)),
+        (Vec2::new(0.0, -3.7), Vec2::new(8.8, 0.4)),
+        (Vec2::new(0.0, 3.7), Vec2::new(8.8, 0.4)),
+    ];
+    let sizes = [
+        Vec2::new(1.8, 0.7),
+        Vec2::new(0.5, 0.5),
+        Vec2::new(0.9, 0.9),
+        Vec2::new(0.7, 1.4),
+    ];
+    let mut loose = Vec::new();
+    for row in 0..3 {
+        for column in 0..4 {
+            let middle = Vec2::new(-3.0 + column as f64 * 2.0, -2.2 + row as f64 * 2.2);
+            loose.push((middle, sizes[(row + column) % sizes.len()]));
+        }
+    }
+    let layout = furnished(&loose, &walls);
+    // Down by the bow, over to port, by the stern, to starboard: each held four seconds.
+    let leans = [[30.0, 0.0], [0.0, 30.0], [-30.0, 0.0], [0.0, -30.0]];
+    let mut rows = Vec::new();
+    for (at, lean) in leans.iter().enumerate() {
+        let from = at as f64 * 6.0;
+        rows.push([from, 0.0, lean[0], lean[1]]);
+        rows.push([from + 4.0, 0.0, lean[0], lean[1]]);
+    }
+    rows.push([sims::HELD, 0.0, 0.0, 0.0]);
+    let mut sim = sims::sim(1, Some(sims::scenario_of(&rows, 0.0)), Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(-10.0, 0.0, 0.0), 0.0);
+    let room: Vec<Rect2> = walls
+        .iter()
+        .map(|&(middle, size)| Rect2::new(middle - size * 0.5, size))
+        .collect();
+    let mut furthest: f64 = 0.0;
+    for _ in 0..Ticks::from_seconds(26.0) {
+        sims::step_ticks(&mut sim, 1);
+        for prop in 0..loose.len() {
+            let stood = stands(&sim, prop);
+            assert_eq!(sim.state.props[prop].body, PropBody::Grounded);
+            for wall in &room {
+                let deep = into(stood, *wall);
+                assert!(deep < 0.03, "{prop} in her wall by {deep}");
+            }
+            for other in prop + 1..loose.len() {
+                let deep = into(stood, stands(&sim, other));
+                assert!(deep < 0.05, "{prop} in {other} by {deep}");
+            }
+            let from = sim.config.ship.props[prop].pos;
+            let moved = sim.state.props[prop].pos - from;
+            furthest = SimMath::max(furthest, moved.length());
+        }
+    }
+    assert!(furthest > 2.0, "they were thrown about: {furthest}");
+}

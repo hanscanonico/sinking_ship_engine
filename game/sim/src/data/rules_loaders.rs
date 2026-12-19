@@ -272,6 +272,7 @@ impl RulesLoaders {
                     .map(|stem| stem.to_string_lossy().into_owned())
                     .unwrap_or_default();
             }
+            layout.loosen(&kinds);
 
             made.ship = Some(Arc::new(layout));
         }

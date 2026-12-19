@@ -37,7 +37,7 @@ impl ContactWatch {
         let fastest = rules.fastest_speed();
         ContactWatch {
             config: Arc::clone(config),
-            crate_radii: config.ship.props.iter().map(|prop| prop.radius).collect(),
+            crate_radii: config.ship.props.iter().map(|prop| prop.reach()).collect(),
             rules,
             schedule: Arc::clone(schedule),
             fastest,

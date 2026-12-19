@@ -212,6 +212,11 @@ impl Surfaces {
             SpatialIndex::new(bounds, cell, heights, grid.surface_band, grid.scan_over);
         for surface in 0..first_lid {
             let index = surface as usize;
+            // A loose box a prop stands for keeps its number and is never found.
+            if surface >= first_top && !blockers[(surface - first_top) as usize].is_solid() {
+                continue;
+            }
+
             surface_grid.insert(surface, areas[index], bottoms[index], tops[index]);
         }
 
@@ -647,6 +652,11 @@ impl Surfaces {
         ObstacleContacts::contacts(self, body, into)
     }
 
+    /// As `obstacle_contacts`, of a box prop: its inner half `half`, the body's radius its corners'.
+    pub fn box_contacts(&self, body: &ObstacleBody, half: Vec2) -> Vec<Contact> {
+        ObstacleContacts::contacts_wide(self, body, half)
+    }
+
     /// Nothing made: what a bot probing the floor asks.
     pub fn any_obstacle(&self, body: &ObstacleBody) -> bool {
         ObstacleContacts::any(self, body)
@@ -702,6 +712,13 @@ impl Surfaces {
         PlaneShapes::deepest_per_direction(contacts)
     }
 
+    /// The rails holding a box prop where it stands: each met by the box's reach square to it.
+    pub fn box_rail_contacts(&self, body: &RailBody, half: Vec2) -> Vec<Contact> {
+        let mut contacts = Vec::new();
+        RailContacts::standing_wide(self, body, half, &mut contacts);
+        PlaneShapes::deepest_per_direction(contacts)
+    }
+
     /// Only rails met from the side it came from; one per direction.
     pub fn airborne_rail_contacts(
         &self,
@@ -712,12 +729,23 @@ impl Surfaces {
         railing_height: f64,
         _into: Option<&[Contact]>,
     ) -> Vec<Contact> {
+        let high = (body_height, railing_height);
+        self.airborne_box_rail_contacts(ship_point, came_from, radius, Vec2::ZERO, high)
+    }
+
+    /// As `airborne_rail_contacts`, of a box of inner half `half`; `high`: its and a railing's.
+    pub fn airborne_box_rail_contacts(
+        &self,
+        ship_point: Vec3,
+        came_from: Vec2,
+        radius: f64,
+        half: Vec2,
+        (body_height, railing_height): (f64, f64),
+    ) -> Vec<Contact> {
         let mut contacts = Vec::new();
         let point = Vec2::new(ship_point.x, ship_point.z);
-        let box_ = Rect2::new(
-            point - Vec2::new(radius, radius),
-            Vec2::new(radius, radius) * 2.0,
-        );
+        let out = Vec2::new(radius, radius) + half;
+        let box_ = Rect2::new(point - out, out * 2.0);
         let low = ship_point.y - railing_height;
         let near = self
             .rail_grid
@@ -737,12 +765,18 @@ impl Surfaces {
                 continue;
             }
 
+            let radius = radius + Self::reach_across(half, self.rail_normals[index as usize]);
             if let Some(contact) = self.rail_contact(index, point, radius, false) {
                 contacts.push(contact);
             }
         }
 
         PlaneShapes::deepest_per_direction(contacts)
+    }
+
+    /// How far a box of inner half `half` reaches along `normal` from its middle.
+    pub(crate) fn reach_across(half: Vec2, normal: Vec2) -> f64 {
+        (SimMath::abs(normal.x) * half.x) + (SimMath::abs(normal.y) * half.y)
     }
 
     /// Its own spans, a stair's side rails crossed going away, a floor's edge rail going off it.

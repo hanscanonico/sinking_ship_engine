@@ -25,9 +25,27 @@ impl RailContacts {
             s,
             surface,
             ship_point,
-            radius,
+            (radius, Vec2::ZERO),
             step,
             railing_height,
+            Some(contacts),
+        );
+    }
+
+    /// As `standing`, of a box of inner half `half`.
+    pub fn standing_wide(
+        s: &Surfaces,
+        body: &RailBody,
+        half: Vec2,
+        contacts: &mut Vec<surfaces::Contact>,
+    ) {
+        stand(
+            s,
+            body.surface,
+            body.ship_point,
+            (body.radius, half),
+            body.step,
+            body.railing_height,
             Some(contacts),
         );
     }
@@ -41,7 +59,8 @@ impl RailContacts {
         step: f64,
         railing_height: f64,
     ) -> bool {
-        stand(s, surface, ship_point, radius, step, railing_height, None)
+        let round = (radius, Vec2::ZERO);
+        stand(s, surface, ship_point, round, step, railing_height, None)
     }
 
     /// Those of the surfaces it left and stands over, and any its centre crossed; one per direction.
@@ -89,17 +108,17 @@ fn stand(
     s: &Surfaces,
     surface: i32,
     ship_point: Vec3,
-    radius: f64,
+    (round, half): (f64, Vec2),
     step: f64,
     railing_height: f64,
     mut contacts: Option<&mut Vec<Contact>>,
 ) -> bool {
     let point = Vec2::new(ship_point.x, ship_point.z);
+    // A box meets a rail by its reach square to the rail; a circle's is its radius.
+    let reach = |index: i32| round + Surfaces::reach_across(half, s.rail_normals[index as usize]);
     if s.is_ramp(surface) {
-        let box_ = Rect2::new(
-            point - Vec2::new(radius, radius),
-            Vec2::new(radius, radius) * 2.0,
-        );
+        let out = Vec2::new(round, round) + half;
+        let box_ = Rect2::new(point - out, out * 2.0);
         let feet = ship_point.y;
         let middle = s.areas[surface as usize].get_center();
         let near = s
@@ -117,7 +136,7 @@ fn stand(
             }
 
             let side = (middle - railing.from).dot(s.rail_normals[index as usize]);
-            if let Some(contact) = s.rail_contact(index, point, radius, side < 0.0) {
+            if let Some(contact) = s.rail_contact(index, point, reach(index), side < 0.0) {
                 let Some(contacts) = contacts.as_deref_mut() else {
                     return true;
                 };
@@ -138,7 +157,7 @@ fn stand(
             continue;
         }
 
-        if let Some(contact) = s.rail_contact(index, point, radius, false) {
+        if let Some(contact) = s.rail_contact(index, point, reach(index), false) {
             let Some(contacts) = contacts.as_deref_mut() else {
                 return true;
             };
