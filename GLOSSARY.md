@@ -484,6 +484,11 @@ What a ship's drawing is told beyond her layout: her livery, her trade, what lie
 Not "the looks", which is a check.
 _Avoid_: style, theme, skin
 
+**Splash**:
+What a body throws up as it falls into her water: sheets of water that tear into drops, and
+rags of it flying. Drawn only.
+_Avoid_: burst, plume, splatter
+
 **Feed**:
 The lines telling who went out and which bonuses came.
 _Avoid_: kill feed, log, chat

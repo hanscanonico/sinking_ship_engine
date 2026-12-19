@@ -1,6 +1,6 @@
 # 0170 — Bodies throw water, and spray takes her rooms' light
 
-Status: accepted (2026-12-17); revised by 0171, 0179
+Status: accepted (2026-12-17); revised by 0171, 0179, 0247
 
 ## Context
 

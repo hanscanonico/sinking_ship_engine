@@ -1000,7 +1000,7 @@ impl People {
         r.set_water_rings(&rings);
         for (mesh, inside) in self.crowns.into_iter().zip([false, true]) {
             let standing = self.wet.crowns().iter().filter(|c| c.inside == inside);
-            let (vertices, indices) = crown::mesh(standing);
+            let (vertices, indices) = crown::mesh(standing, eye);
             if indices.is_empty() {
                 continue;
             }

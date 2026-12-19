@@ -276,14 +276,37 @@ const FALL_WHITENS: f32 = 3.2;
 const FALL_WHITE: f32 = 0.92;
 // Metres from what it strikes it goes to spray in.
 const FALL_FOOT: f32 = 0.3;
-const THROWN_RIM: f32 = 0.62;
-const THROWN_RELIEF: f32 = 1.1;
-const THROWN_WHITE: f32 = 0.24;
-const THROWN_CORD: f32 = 0.24;
-const THROWN_ROUND: f32 = 1.3;
-const THROWN_FILM: f32 = 0.3;
-// Shares of its life a thrown sheet thins away between: grown opaque with age, it ended as shards.
-const THROWN_THINS: vec2<f32> = vec2<f32>(0.25, 0.65);
+// A thrown sheet's grain: metres of its water at rest to one of uv1, across and down.
+const THROWN_RIDES: vec2<f32> = vec2<f32>(8.0, 2.0);
+// Its water gathers in strands: their width and length (m), the share it is uneven by.
+const THROWN_STRANDS: vec2<f32> = vec2<f32>(0.05, 0.08);
+const THROWN_UNEVEN: f32 = 0.8;
+// Metres its two faces ripple together by, finely and broadly: what they mirror moves.
+const THROWN_RIPPLE: f32 = 0.007;
+const THROWN_SWELL: f32 = 0.012;
+// A hole's edge draws up into a cord, half round: its radius (m), beaded, and its steepest lean.
+const THROWN_CORD: f32 = 0.0035;
+const THROWN_CORD_STEEP: f32 = 3.0;
+const THROWN_SOFT: f32 = 0.25;
+// Metres its lean is read over; how much steeper its face is drawn than it leans, and the most.
+const THROWN_STEP: f32 = 0.003;
+const THROWN_RELIEF: f32 = 3.0;
+const THROWN_STEEPEST: f32 = 1.5;
+// White where it is churned, thick still at its foot (m, from and to); air in the rest.
+const THROWN_WHITE: f32 = 0.7;
+const THROWN_CHURNED: vec2<f32> = vec2<f32>(0.002, 0.008);
+const THROWN_MILK: f32 = 0.15;
+const THROWN_MILKY: vec2<f32> = vec2<f32>(0.002, 0.008);
+// What its faces mirror looked at straight: two of them.
+const THROWN_F0: f32 = 0.1;
+// A cord of water mirrors the room all round it: so much, from and to this lean (m a metre).
+const THROWN_LENS: f32 = 0.7;
+const THROWN_GATHERS: f32 = 0.5;
+const THROWN_LENSED: vec2<f32> = vec2<f32>(0.25, 1.2);
+// How far its wedge throws the view through it, of what a prism of water would; its ripple's share.
+const THROWN_BENDS: f32 = 5.0;
+const THROWN_WOBBLE: f32 = 0.6;
+const THROWN_BEND_MOST: f32 = 0.6;
 // Light up through a pocket's water: its net's depth and width (m), what is between and on it.
 const RISEN_DEEP: f32 = 0.5;
 const RISEN_NET: f32 = 0.42;
@@ -384,6 +407,10 @@ struct Face {
     bump: vec3<f32>,
     // The share of its bending the view through it is spared, 0 unless set.
     steady: f32,
+    // A thrown sheet's alone: how its water thickens along its face (m a metre), and its metres.
+    wedge: vec3<f32>,
+    thick: f32,
+    bends: vec3<f32>,
 };
 
 // Foam drifts together: streets of it and open water between, the more broken the more there is.
@@ -446,15 +473,16 @@ fn field_milk(p: vec2<f32>, amount: f32, foot: f32) -> f32 {
     return MILK_MOST * smoothstep(0.8, 1.5, raft + 1.1 * dense);
 }
 
-// How thick a splash's sheet still is there, 0 to 1: it lies on the water thrown, not on the world.
-fn thrown_thick(round: f32, down: f32) -> f32 {
-    let way = vec2<f32>(cos(round * 6.2831853), sin(round * 6.2831853));
-    let on = way * (1.0 + down);
-    let webs = cloud_noise(on * 5.0 + 3.0) * 0.5 + cloud_noise(on * 13.0 + 9.0) * 0.3;
-    // Ligaments run up it, finer toward its rim.
-    let bent = way + 0.05 * (cloud_noise(on * 4.0 + 1.7) - 0.5) * vec2<f32>(-way.y, way.x);
-    let strands = cloud_noise(bent * 17.0 + vec2<f32>(down * 2.6, 5.0)) * 0.5 + cloud_noise(bent * 39.0 + vec2<f32>(0.0, down * 5.5)) * 0.3;
-    return mix(strands, webs, 0.35 + 0.4 * down) * 1.25;
+// A thrown sheet's water with its grain (m), its faces' ripple (m), and how beaded a cord is there.
+fn thrown_water(thick: f32, q: vec2<f32>) -> vec3<f32> {
+    let sway = 0.02 * (cloud_noise(q * vec2<f32>(7.0, 5.0)) - 0.5);
+    let wide = cloud_noise((q + vec2<f32>(sway)) / THROWN_STRANDS);
+    let fine = cloud_noise((q - vec2<f32>(sway)) / (0.4 * THROWN_STRANDS) + vec2<f32>(5.3, 1.7));
+    let beads = cloud_noise(q / 0.011 + vec2<f32>(9.1, 3.3));
+    // Squared: broad thin webs between narrow thick strands.
+    let grain = (wide + 0.6 * fine + 0.4 * beads) * 0.5;
+    let water = thick * (1.0 - THROWN_UNEVEN + THROWN_UNEVEN * 3.2 * grain * grain);
+    return vec3<f32>(water, THROWN_SWELL * wide + THROWN_RIPPLE * (fine + 0.5 * beads), beads);
 }
 
 // Fast water drawn out along its way: its slope across x and z, in two set frames, so none shears.
@@ -472,38 +500,47 @@ fn streaks(q: vec2<f32>, ways: vec2<f32>) -> vec2<f32> {
     return s;
 }
 
-// Rises at once from 0, so the cord's very edge is not a black line.
-fn step_up(x: f32) -> f32 { return smoothstep(0.0, 0.12, x); }
-
+// `across` the way its uv1 x grows: holes where its water is under what it tears at.
 fn thrown_face(i: VsOut, geo: vec3<f32>, across: vec3<f32>, along: vec3<f32>) -> Face {
-    let gone = i.tangent.w;
-    let here = thrown_thick(i.uv.x, i.uv.y);
-    let step = vec2<f32>(0.004, 0.03);
-    let lean = vec2<f32>(thrown_thick(i.uv.x + step.x, i.uv.y), thrown_thick(i.uv.x, i.uv.y + step.y)) - here;
-    // It tears from its rim down, and by the end of its life there are only threads of it.
-    let tears = mix(-0.03, 0.92, pow(gone, 0.95)) + THROWN_RIM * pow(saturate(1.0 - i.uv.y), 2.2);
-    let over = here - tears;
+    let tears = mat.see_flow.z;
+    let thick = max(i.tangent.w, 0.0);
+    let q = i.uv1 * THROWN_RIDES;
+    let water = thrown_water(thick, q);
+    let beside = thrown_water(thick + i.uv.x * THROWN_STEP, q + vec2<f32>(THROWN_STEP, 0.0));
+    let below = thrown_water(thick + i.uv.y * THROWN_STEP, q + vec2<f32>(0.0, THROWN_STEP));
+    let slope = (vec2<f32>(beside.x, below.x) - vec2<f32>(water.x)) / THROWN_STEP;
+    let ripple = (vec2<f32>(beside.y, below.y) - vec2<f32>(water.y)) / THROWN_STEP;
+    let steep = max(length(slope), 1e-4);
+    // No fatter than the film about it can feed: its last threads go without an outline.
+    let round = THROWN_CORD * (0.4 + 1.2 * water.z) * saturate(2.5 * (thick / tears - 1.0));
+    // In from the nearest hole's edge, in cord radii: half round to 1, sunk back into the film by 3.
+    let t = max(water.x - tears, 0.0) / max(steep * round, 1e-7);
+    let u = saturate(1.0 - t);
+    let back = saturate(0.5 * (t - 1.0));
+    let cord = 2.0 * round * select(1.0 - back * back * (3.0 - 2.0 * back), sqrt(1.0 - u * u), t < 1.0);
+    let rises = select(-6.0 * back * (1.0 - back), min(2.0 * u / sqrt(max(1.0 - u * u, 1e-4)), THROWN_CORD_STEEP), t < 1.0);
+    let lean = slope + slope * (rises / steep);
+    let here = water.x + cord;
     var f: Face;
-    // Its torn edge is drawn round by its own skin: a cord that takes the light on one side.
-    let cord = saturate(over / THROWN_CORD);
-    let round = THROWN_ROUND * (1.0 - cord) * step_up(cord);
-    let outward = lean / max(length(lean), 1e-4);
-    let bent = lean * THROWN_RELIEF + outward * round;
-    f.n = normalize(geo - across * bent.x - along * bent.y);
-    f.keep = smoothstep(0.0, 0.07, over) * (1.0 - smoothstep(THROWN_THINS.x, THROWN_THINS.y, gone));
-    // A hole's edge draws up into a thick white thread; the film between is clear.
-    let thread = 1.0 - smoothstep(0.04, THROWN_CORD, over);
-    f.keep *= mix(THROWN_FILM, 1.0, thread);
-    f.white = clamp(THROWN_WHITE * thread + 0.06 * here, 0.0, 0.85);
-    f.tone = mix(0.7, 1.0, here);
-    f.lost = 0.004;
-    f.milk = 0.0;
+    f.wedge = across * lean.x + along * lean.y;
+    f.thick = here;
+    let rippled = across * ripple.x + along * ripple.y;
+    let bends = f.wedge * ((WATER_IOR - 1.0) * THROWN_BENDS) + rippled * THROWN_WOBBLE;
+    f.bends = bends / max(1.0, length(bends) / THROWN_BEND_MOST);
+    // Each of its two faces leans by half its wedge.
+    let relief = f.wedge * (0.5 * THROWN_RELIEF) + rippled;
+    f.n = normalize(geo - relief / max(1.0, length(relief) / THROWN_STEEPEST));
+    f.keep = smoothstep(0.0, THROWN_SOFT * tears, water.x - tears);
+    f.white = THROWN_WHITE * smoothstep(THROWN_CHURNED.x, THROWN_CHURNED.y, water.x);
+    f.tone = 1.0;
+    f.lost = 0.002;
+    f.milk = THROWN_MILK * smoothstep(THROWN_MILKY.x, THROWN_MILKY.y, here);
     f.bump = vec3<f32>(0.0);
     return f;
 }
 
 // Still water's ripples run on the world's level, as they always have.
-fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
+fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
     let shape = mat.see_shape;
     let kind = mat.see_flow.x;
     let t = g.clock.x;
@@ -539,7 +576,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         let down = i.tangent.xyz - geo * dot(i.tangent.xyz, geo);
         along = select(normalize(cross(geo, vec3<f32>(1.0, 0.0, 0.0))), normalize(down), dot(down, down) > 1e-8);
         across = cross(along, geo);
-        if (i.uv.y >= 2.0) {
+        if (i.uv.y >= 2.0 && mat.see_flow.w < 0.5) {
             // A step's fall carries the way across it: read off its lumps, its strands would coil.
             across = i.tangent.xyz;
             along = normalize(cross(geo, across));
@@ -553,7 +590,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     }
     let p = vec2<f32>(dot(i.world, across), dot(i.world, along));
 
-    if (sheet && mat.see_flow.w > 0.5) { return thrown_face(i, geo, across, along); }
+    if (sheet && mat.see_flow.w > 0.5) { return thrown_face(i, geo, across * side, along); }
     if (sheet) {
         // A stair's falls are told apart by the twos in their v, or each repeats the last.
         let one = floor(i.uv.y * 0.5);
@@ -751,9 +788,11 @@ fn water_touch(world: vec3<f32>, uv: vec2<f32>, straight: vec4<f32>, field: bool
 
 // `wx`, `wy`: how far the face's point moves in the world to the next pixel across and down.
 fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> vec4<f32> {
-    // Seen from under its face (an eye under water): not drawn, as before.
-    if (!front) { discard; }
-    let geo = normalize(i.normal);
+    let thrown = mat.see_flow.x > 1.5 && mat.see_flow.x < 2.5 && mat.see_flow.w > 0.5;
+    // Seen from under its face (an eye under water): not drawn, as before; a thrown sheet has two.
+    if (!front && !thrown) { discard; }
+    let side = select(-1.0, 1.0, front);
+    let geo = normalize(i.normal) * side;
     let to_eye = g.camera_pos.xyz - i.world;
     let dist = length(to_eye);
     let v = to_eye / max(dist, 1e-4);
@@ -761,7 +800,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let scatter = mat.see_scatter.rgb;
     let shape = mat.see_shape;
 
-    var face = water_face(i, geo, foot);
+    var face = water_face(i, geo, foot, side);
     if (mat.see_flow.x > 2.5 && mat.see_flow.x < 3.5) {
         return froth_out(i, face);
     }
@@ -801,7 +840,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
     // Less what a level face would bend it: that steady shift throws the view off the screen.
-    let bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * (shape.x * (1.0 - face.steady));
+    var bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * (shape.x * (1.0 - face.steady));
+    // A sheet with two faces bends as a prism does, toward where it is thicker.
+    if (thrown) { bend = face.bends; }
     // Close to the eye a whole bend leaps across the view and breaks on whatever stands there.
     let near = select(1e9, dist * FIELD_BEND_NEAR, mat.see_flow.x > 3.5);
     let far = min(min(thick0, near), select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
@@ -823,7 +864,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     }
     var thick = select(WATER_DEEPEST, min(distance(i.world, behind.xyz), WATER_DEEPEST), behind.w > 0.5);
     if (sheet) {
-        thick = mat.see_flow.z / max(abs(dot(v, geo)), 0.2);
+        thick = select(mat.see_flow.z, face.thick, thrown) / max(abs(dot(v, geo)), 0.2);
     }
     let through = exp(-absorb * thick);
 
@@ -868,7 +909,9 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     let nv = max(dot(n, v), 1e-4);
-    let fv = clear_fresnel(WATER_F0, nv, rough) * (1.0 - face.white) * mix(1.0, POLARISED, smoothstep(POLARISED_FROM, POLARISED_FULL, nv));
+    let lens = select(0.0, THROWN_LENS * smoothstep(THROWN_LENSED.x, THROWN_LENSED.y, length(face.wedge)), thrown);
+    let f0 = max(select(WATER_F0, THROWN_F0, thrown), lens);
+    let fv = clear_fresnel(f0, nv, rough) * (1.0 - face.white) * mix(1.0, select(POLARISED, 1.0, thrown), smoothstep(POLARISED_FROM, POLARISED_FULL, nv));
     let r = reflect(-v, n);
     // No more air than there is water to hold it.
     let milk = face.milk * (1.0 - exp(-8.0 * max(under, 0.0))) * (1.0 - cover);
@@ -886,10 +929,10 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let on_screen = water_screen_mirror(i.world, reflect(-v, normalize(n + aside)), face.lost, i.clip.xy);
     var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a) * fv;
     // A crest's lip, thin against the light behind it.
-    lit += falling * (LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) * (1.0 - face.white));
-    lit += clear_glint(n, v, vec3<f32>(WATER_F0), rough) * sun * (1.0 - face.white);
+    lit += falling * ((LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) + THROWN_GATHERS * lens) * (1.0 - face.white));
+    lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
     lit += (body * (1.0 - fv) + TOUCH_LIGHT * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
-    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(WATER_F0), body, rough, i.layers);
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0), body, rough, i.layers);
     if (mat.emissive.g > 0.0) {
         lit += mat.emissive.rgb * ((1.0 - fv) * risen(i.world, refract(-v, n, 1.0 / WATER_IOR)));
     }
@@ -910,6 +953,13 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
             let along = abs(dot(normalize(cross(ex, ey) + vec3<f32>(1e-9, 0.0, 0.0)), geo));
             keep *= mix(smoothstep(0.0, FALL_FOOT, gap), 1.0, smoothstep(0.6, 0.9, along));
         }
+    }
+    if (thrown) {
+        // What is behind stays as drawn, other water too: the bend adds only what it moves.
+        let seen = dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let flat = textureSampleLevel(scene_color, scene_sampler, uv0, 0.0).rgb;
+        let shifted = select(vec3<f32>(0.0), (bg - flat) * passed, behind.w > 0.5);
+        return vec4<f32>((min(own * pre_exposure(), vec3<f32>(60000.0)) + shifted) * keep, keep * (1.0 - seen));
     }
     if (sheet && behind.w < 0.5) {
         // The sky is not in the scene's copy: what is drawn behind shows through, unbent, as glass.

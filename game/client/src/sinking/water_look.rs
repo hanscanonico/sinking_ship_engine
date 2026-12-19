@@ -89,11 +89,13 @@ pub fn fall_look() -> MaterialDesc {
     }
 }
 
-/// The sheet a body throws up round itself (`drawing::crown`).
+/// The sheets a body throws up round itself (`drawing::crown`).
 pub fn crown_look() -> MaterialDesc {
     MaterialDesc {
         surface: Surface::Water(Water {
-            flow: Flow::Thrown { thick: 0.012 },
+            flow: Flow::Thrown {
+                tears: drawing::crown::TEARS,
+            },
             ..POUR_WATER
         }),
         ..fall_look()
