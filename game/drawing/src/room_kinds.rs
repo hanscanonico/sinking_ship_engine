@@ -193,6 +193,7 @@ pub enum Says {
     Bridge,
     Washing,
     Provisions,
+    DeckChairs,
 }
 
 impl Says {
@@ -254,6 +255,7 @@ impl Says {
                 "larder",
                 "cold store",
             ],
+            Says::DeckChairs => &["deck chair"],
         }
     }
 }

@@ -1,7 +1,7 @@
 //! Her working spaces stowed along their walls, the middle left to the sim's bodies (ADR 0046).
 
 use crate::axes;
-use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
+use crate::fittings::{facing, stand_scaled, way, Coats, Fittings, Kit};
 use crate::machinery;
 use crate::maths::fnv1a;
 use crate::paint::Finish;
@@ -11,6 +11,7 @@ use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
+use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::sinking::ship_opening::OpeningKind;
@@ -25,7 +26,10 @@ pub const BUNDLE: &str = "furled_sail";
 pub const STANCHION: &str = "hold_frame";
 pub(crate) const BOARD: &str = "stair_riser";
 pub const HEAP: &str = "growler_a";
-const PARTS: [&str; 8] = [CRATE, SACK, COIL, CHAIN, BUNDLE, STANCHION, BOARD, HEAP];
+pub const CHAIRS: &str = crate::deck_life::FOLDED.part;
+const PARTS: [&str; 9] = [
+    CRATE, SACK, COIL, CHAIN, BUNDLE, STANCHION, BOARD, HEAP, CHAIRS,
+];
 
 /// The models' sizes at their own scale (across, out of the wall, up), in metres.
 pub(crate) const CRATE_SIZE: GVec3 = GVec3::new(0.7, 0.7, 0.6);
@@ -73,6 +77,14 @@ pub(crate) const FISH_BOX: GVec3 = GVec3::new(0.6, 0.4, 0.24);
 pub(crate) const BOXES_MOST: usize = 6;
 pub(crate) const STACK_HIGHEST: f64 = 1.5;
 
+/// A stack of folded deck chairs leant on a wall (`deck_life::FOLDED`: 0.64 by 0.35 by 1.12 m).
+pub(crate) const CHAIRS_SLOT: f64 = 0.7;
+pub(crate) const CHAIRS_DEEP: f64 = 0.4;
+pub(crate) const CHAIRS_HIGH: f64 = 1.2;
+/// A door this near a room's edge in plan is in its wall.
+pub(crate) const DOOR_NEAR: f64 = 0.4;
+/// A slab this far over the floor roofs the room; lower, it stands in it.
+pub(crate) const ROOF_LEAST: f64 = 1.5;
 pub(crate) const CARGO_SLOT: f64 = 1.5;
 pub(crate) const CARGO_DEEP: f64 = 0.8;
 pub(crate) const CARGO_GAP: f64 = 0.3;
@@ -110,6 +122,7 @@ pub enum Stowage {
     Sails,
     Cars,
     Chests,
+    Chairs,
 }
 
 pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<Stowage> {
@@ -120,7 +133,9 @@ pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<S
     let liner = crate::ship_looks::of(&layout.resource_name).liner;
     let below = room.floor_height < 0.0;
     match kind {
-        RoomKind::Hold => Some(if says(Says::Fish) {
+        RoomKind::Hold => Some(if says(Says::DeckChairs) {
+            Stowage::Chairs
+        } else if says(Says::Fish) {
             Stowage::Fish
         } else if says(Says::Coal) {
             Stowage::Coal
@@ -253,6 +268,8 @@ struct Stow<'a> {
     sides: Vec<Side>,
     decks: Vec<Rect2>,
     solids: Vec<(Rect2, f64, f64)>,
+    /// Slabs that roof it where no deck does (a house on her top deck), with their undersides.
+    roofs: Vec<(Rect2, f64)>,
     stairs: Vec<Rect2>,
     rails: Vec<(Vec2, Vec2)>,
     holes: Vec<Rect2>,
@@ -289,6 +306,17 @@ impl<'a> Stow<'a> {
             .filter(|(area, bottom, top)| {
                 *top > floor + 0.02 && *bottom < floor + 3.0 && area.intersects(near, false)
             })
+            .collect();
+        let roofs = layout
+            .blockers
+            .iter()
+            .filter(|b| {
+                b.shape == BlockerShape::Box
+                    && !crate::room_walls::is_wall(b)
+                    && b.bottom > floor + ROOF_LEAST
+                    && b.area.intersects(near, false)
+            })
+            .map(|b| (b.area, b.bottom))
             .collect();
         let stairs = layout
             .ramps
@@ -356,6 +384,7 @@ impl<'a> Stow<'a> {
             sides,
             decks,
             solids,
+            roofs,
             stairs,
             rails,
             holes,
@@ -399,7 +428,46 @@ impl<'a> Stow<'a> {
                 }
             }
         }
+        gaps.extend(self.doors());
         gaps
+    }
+
+    /// Her doors in its walls, her shell's too: a house on deck has a door where no wall is sought.
+    fn doors(&self) -> Vec<Rect2> {
+        let Some(structure) = &self.layout.structure else {
+            return Vec::new();
+        };
+        let edge = self.room.area.grow(DOOR_NEAR);
+        structure
+            .openings
+            .iter()
+            .filter(|opening| {
+                let sill = opening.centre.y - opening.size.y * 0.5;
+                opening.kind == OpeningKind::Door
+                    && opening.facing() != 1
+                    && (sill - self.floor).abs() < 0.3
+                    && edge.has_point(Vec2::new(opening.centre.x, opening.centre.z))
+                    && !self
+                        .room
+                        .area
+                        .grow(-DOOR_NEAR)
+                        .has_point(Vec2::new(opening.centre.x, opening.centre.z))
+            })
+            .map(|opening| {
+                let half = opening.size.x.max(opening.size.z) * 0.5 + DOORWAY_ASIDE;
+                let (along_x, along_z) = if opening.facing() == 0 {
+                    (DOORWAY_CLEAR, half)
+                } else {
+                    (half, DOORWAY_CLEAR)
+                };
+                Rect2::from_xywh(
+                    opening.centre.x - along_x,
+                    opening.centre.z - along_z,
+                    along_x * 2.0,
+                    along_z * 2.0,
+                )
+            })
+            .collect()
     }
 
     fn clear(&self, area: Rect2, high: f64) -> bool {
@@ -466,7 +534,7 @@ impl<'a> Stow<'a> {
             return Some("prop");
         }
         for &p in &points[..5] {
-            let deck = machinery::deckhead(self.layout, p, self.floor);
+            let deck = self.deckhead(p);
             if deck.is_nan() || deck - self.floor < high + UNDER_DECKHEAD {
                 return Some("deckhead");
             }
@@ -483,8 +551,19 @@ impl<'a> Stow<'a> {
     }
 
     /// NaN under the sky.
+    fn deckhead(&self, at: Vec2) -> f64 {
+        let mut lowest = machinery::deckhead(self.layout, at, self.floor);
+        for &(area, underside) in &self.roofs {
+            if area.has_point(at) && (lowest.is_nan() || underside < lowest) {
+                lowest = underside;
+            }
+        }
+        lowest
+    }
+
+    /// NaN under the sky.
     fn headroom(&self, at: Vec2) -> f64 {
-        let high = machinery::deckhead(self.layout, at, self.floor) - self.floor;
+        let high = self.deckhead(at) - self.floor;
         if high > self.under {
             self.under
         } else {
@@ -543,6 +622,19 @@ impl<'a> Stow<'a> {
                     },
                     pieces,
                     Self::coal,
+                ),
+                Stowage::Chairs => self.row(
+                    side,
+                    number,
+                    Slots {
+                        long: CHAIRS_SLOT,
+                        deep: CHAIRS_DEEP,
+                        high: CHAIRS_HIGH,
+                        gap: 0.06,
+                        least: CHAIRS_HIGH,
+                    },
+                    pieces,
+                    Self::chairs,
                 ),
                 Stowage::Sails => self.row(
                     side,
@@ -821,6 +913,21 @@ impl<'a> Stow<'a> {
             }
             _ => sacks(slot, self.index, seed, pieces),
         }
+    }
+
+    fn chairs(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
+        let (_, inward) = frame(&slot.side);
+        pieces.push(Piece {
+            part: CHAIRS,
+            place: facing(
+                point(&slot.side, slot.middle(), slot.off, 0.0),
+                rotate(inward, jitter(seed, 0.06)),
+                GVec3::Y,
+            ),
+            coats: Coats::default(),
+            room: self.index,
+            cut_under: f32::NAN,
+        });
     }
 
     fn bosun(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
