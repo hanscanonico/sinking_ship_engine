@@ -428,6 +428,10 @@ _Avoid_: duel, attack, melee
 Said of a bot that asks to walk and goes nowhere for twenty seconds on a floor it grips.
 _Avoid_: frozen, idle, jammed
 
+**Wedged**:
+Said of a bot that gets nowhere where no step, any way, leaves a body standing: it jumps out.
+_Avoid_: trapped, cornered, boxed in
+
 **Autopilot**:
 A bot playing in the player's own seat.
 _Avoid_: demo mode, self-play

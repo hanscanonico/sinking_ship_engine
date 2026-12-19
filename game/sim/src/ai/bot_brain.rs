@@ -145,6 +145,11 @@ pub struct BotBrain {
     windup_ticks: i32,
     /// The last tick it holds Brace for a Brace kick (ADR 0111), -1 for none.
     kick_until: i32,
+    /// A wedged bot's jump (ADR 0252): its last tick, the way it goes, whether it has left the floor.
+    leaps_until: i32,
+    leap_way: Vec2,
+    leapt: bool,
+    leaps_tried: usize,
     active_ticks: i32,
     /// Ticks of a lapse left.
     lapse: i32,
@@ -321,6 +326,12 @@ impl BotBrain {
 
     const INTENTS: i32 = 12;
 
+    /// Ticks a wedged bot gives a jump: a shove's recovery, then the air.
+    const LEAP: i32 = 45;
+
+    /// Ticks from a jump's end to the next: its stick turned and its shoves have their go between.
+    const LEAP_REST: i32 = 45;
+
     const SCORED: [Intent; 5] = [
         Intent::SeekHigh,
         Intent::LineUp,
@@ -413,6 +424,10 @@ impl BotBrain {
             aims_until: -1,
             windup_ticks,
             kick_until: -1,
+            leaps_until: -1 - Self::LEAP_REST,
+            leap_way: Vec2::ZERO,
+            leapt: false,
+            leaps_tried: 0,
             active_ticks,
             lapse: 0,
             lapse_heading: Vec2::ZERO,
@@ -509,7 +524,7 @@ impl BotBrain {
 
         self.think_in -= 1;
         let mark = mark.as_deref();
-        let steer = self.steer(&seen, &me, mark, now_pos, &pose);
+        let steer = self.steer(&seen, &me, mark, now_pos, &pose, tick);
         let sight = Sight {
             seen: &seen,
             me: &me,
@@ -576,6 +591,7 @@ impl BotBrain {
         mark: Option<&Snapshot>,
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
+        tick: i32,
     ) -> Steer {
         let mut steer = self.steer_for(seen, me, mark, now_pos, pose);
         if self.lapse > 0 {
@@ -587,7 +603,8 @@ impl BotBrain {
             steer.heedless = self.lapse_heedless;
         }
 
-        if self.stuck >= 2 && steer.move_ != Vec2::ZERO {
+        let leaps = self.leaps(&mut steer, me, pose, tick);
+        if !leaps && self.stuck >= 2 && steer.move_ != Vec2::ZERO {
             steer.move_ = steer.move_.rotated(if self.stuck % 4 < 2 {
                 SimMath::PI * 0.5
             } else {
@@ -639,6 +656,16 @@ impl BotBrain {
             return grab;
         }
 
+        if tick <= self.leaps_until {
+            // Jump goes alone and afresh: the sim takes its press from a body idle, none readied.
+            let pressed = self.last_buttons & InputFrame::JUMP != 0;
+            return if self.leapt || pressed {
+                0
+            } else {
+                InputFrame::JUMP
+            };
+        }
+
         if self.charge_held > 0 {
             buttons = self.hold_charge(seen, me);
             if self.mine().kick > 1.0 {
@@ -664,6 +691,51 @@ impl BotBrain {
         }
 
         buttons
+    }
+
+    /// Wedged, it jumps (ADR 0252): the stick held one way through the air, onto her floor.
+    fn leaps(&mut self, steer: &mut Steer, me: &Snapshot, pose: &Arc<ShipPose>, tick: i32) -> bool {
+        let state = snap::int(me, "state");
+        if tick > self.leaps_until {
+            if !self.headway.gets_nowhere() {
+                self.leaps_tried = 0;
+                return false;
+            }
+
+            let ready = tick > self.leaps_until + Self::LEAP_REST
+                && steer.move_ != Vec2::ZERO
+                && self.lapse == 0
+                && self.charge_held == 0
+                && state == PlayerBody::Grounded as i32
+                && !snap::flag(me, "exhausted")
+                && !self.footing.borrow().slides(pose);
+            // Where it saw itself stand: its reckoning may put a body held still inside a wall.
+            let at = snap::vec3(me, "pos");
+            if !ready || !self.floor_way.hemmed(at, snap::int(me, "surface")) {
+                return false;
+            }
+
+            // Still wedged after a jump, the next best way has its turn.
+            let own = steer.move_.normalized();
+            let ways = self.floor_way.leap_ways(at, snap::int(me, "surface"), own);
+            if ways.is_empty() {
+                return false;
+            }
+
+            let way = ways[self.leaps_tried % ways.len()];
+            self.leaps_tried += 1;
+            self.leaps_until = tick + Self::LEAP;
+            self.leap_way = way;
+            self.leapt = false;
+        } else if state == PlayerBody::Airborne as i32 {
+            self.leapt = true;
+        } else if self.leapt {
+            self.leaps_until = tick;
+        }
+
+        steer.move_ = self.leap_way;
+        steer.hold_fire = true;
+        true
     }
 
     /// On a face past its stand limit within the brace's hold, not walking down (ADR 0106).
