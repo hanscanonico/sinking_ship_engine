@@ -282,6 +282,10 @@ _Avoid_: door, opening, portal, entrance
 The door itself, hung in a doorway.
 _Avoid_: door, panel
 
+**Leant**:
+Said of a leaf swung past square, its edge resting on a side wall.
+_Avoid_: ajar, propped
+
 ### Her sinking
 
 **Sinking**:

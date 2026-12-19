@@ -318,3 +318,43 @@ fn a_provision_store_is_stowed_under_its_shelves() {
     println!("{stores} provision stores, {near} pieces by a shelf");
     assert!(stores >= 4, "{stores} provision stores");
 }
+
+/// Her house on the boat deck: roofed by a slab, its door in a side with the open deck beyond.
+#[test]
+fn the_deck_chair_store_holds_folded_chairs_clear_of_its_door() {
+    let layout = common::ship("titanic");
+    let index = layout
+        .rooms
+        .iter()
+        .position(|room| room.name == "deck chair store")
+        .expect("a deck chair store");
+    let room = &layout.rooms[index];
+    let door = layout
+        .structure
+        .as_ref()
+        .expect("a structure")
+        .openings
+        .iter()
+        .find(|opening| opening.name == "door_deck_chair_store_sky_0")
+        .expect("its door");
+    let before = Rect2::from_xywh(
+        door.centre.x - 1.0,
+        door.centre.z - door.size.z * 0.5,
+        2.0,
+        door.size.z,
+    );
+    let stacks: Vec<Piece> = pieces(&layout)
+        .into_iter()
+        .filter(|piece| piece.room == index)
+        .collect();
+    assert!(stacks.len() >= 4, "{} stacks", stacks.len());
+    for stack in &stacks {
+        assert_eq!(stack.part, hold_dressing::CHAIRS);
+        let foot = Vec2::new(stack.place.w_axis.x as f64, stack.place.w_axis.z as f64);
+        assert!(room.area.has_point(foot), "a stack at {foot:?}");
+        assert!(
+            !before.grow(0.35).has_point(foot),
+            "a stack before its door, at {foot:?}"
+        );
+    }
+}

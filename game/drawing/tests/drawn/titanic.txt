@@ -11,14 +11,14 @@ lamps 2838 a2d59cbe3a83243f
 deck lights 32 b8bb3fbf1cf29c2a
 furniture Apparatus 2 Armchair 267 BakeOven 5 BarberChair 4 Bathtub 139 Bench 8 Berth 1222 CardTable 15 Chair 42 Counter 112 GymCycle 2 GymHorse 2 GymRower 2 LinenShelves 29 MessTable 81 Range 20 Settee 145 Table 78 WashBasin 176 WaterCloset 176 WritingDesk 72 3246dc6a44620b56
 fittings BoatFittings placements 48 quads 0 signs 0 panes 0 1e61eb6b6c0ddbbf
-fittings CabinFittings placements 4765 quads 0 signs 0 panes 0 0344860d89e2c864
+fittings CabinFittings placements 4759 quads 0 signs 0 panes 0 d5a75e356717bc0e
 fittings CorridorFittings placements 6231 quads 0 signs 0 panes 0 83b8e55872e7e240
 fittings DeckFittings placements 216 quads 0 signs 0 panes 0 599c2654a3020827
 fittings DeckLife placements 219 quads 0 signs 0 panes 0 8512ef9fcc2d78b4
-fittings DoorFittings placements 33415 quads 0 signs 0 panes 0 9d5b85e5b9b8d963
+fittings DoorFittings placements 33453 quads 0 signs 0 panes 0 fd0e9056ab56f1c9
 fittings FurnitureFittings placements 3089 quads 0 signs 0 panes 0 f61bb5e04e147aef
 fittings GearFittings placements 77 quads 0 signs 0 panes 0 f7cb141badde3ac8
-fittings HoldDressing placements 1357 quads 0 signs 0 panes 0 39ee8fe2e30ddb9a
+fittings HoldDressing placements 1363 quads 0 signs 0 panes 0 3c73da1907a71dba
 fittings HoldFittings placements 2068 quads 0 signs 0 panes 0 8514c26df7f91ad7
 fittings HouseDressing placements 391 quads 26 signs 0 panes 0 643ee2c3e601c572
 fittings HullGear placements 3 quads 0 signs 0 panes 0 f66e482bf5af7b91
@@ -29,8 +29,8 @@ fittings MooringFittings placements 28 quads 0 signs 0 panes 0 f2cce57690dfc399
 fittings PortFittings placements 2118 quads 0 signs 0 panes 0 c4d22ffe40907dd6
 fittings PublicFittings placements 756 quads 0 signs 0 panes 0 cce95cc86a9ec543
 fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
-fittings RoomDressing placements 794 quads 0 signs 0 panes 0 5792f618d284e727
-fittings ServiceFittings placements 461 quads 0 signs 0 panes 0 ca372934bb7837e6
+fittings RoomDressing placements 789 quads 0 signs 0 panes 0 94a21307599b8b8f
+fittings ServiceFittings placements 459 quads 0 signs 0 panes 0 509b762dc2b0c8e6
 fittings SillFittings placements 21 quads 0 signs 0 panes 0 f4935b94adea671b
 fittings StairFittings placements 6216 quads 0 signs 0 panes 0 7491d4587b3037a0
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2
