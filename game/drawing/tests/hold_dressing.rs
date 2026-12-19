@@ -236,3 +236,37 @@ fn the_same_every_time() {
         }
     }
 }
+
+/// The Titanic's G deck stores: walls 6 cm thick that end at their corners, piers proud of them.
+#[test]
+fn a_store_within_thin_walls_is_stowed_and_its_doorway_left_clear() {
+    let layout = common::ship("titanic");
+    let stowed = pieces(&layout);
+    let held = |name: &str| -> Vec<Vec2> {
+        let index = layout
+            .rooms
+            .iter()
+            .position(|room| room.name == name)
+            .unwrap_or_else(|| panic!("no {name}"));
+        stowed
+            .iter()
+            .filter(|piece| piece.room == index)
+            .map(|piece| Vec2::new(piece.place.w_axis.x as f64, piece.place.w_axis.z as f64))
+            .collect()
+    };
+    for name in [
+        "egg store",
+        "thawing store",
+        "milk and butter store",
+        "ice store",
+    ] {
+        let goods = held(name).len();
+        assert!(goods >= 3, "{name} holds {goods} pieces");
+    }
+
+    // The egg store's door is in its forward wall, 1.1 m wide.
+    let before_its_door = Rect2::from_xywh(-74.7, -6.3, 1.15, 1.15);
+    for foot in held("egg store") {
+        assert!(!before_its_door.has_point(foot), "goods at {foot:?}");
+    }
+}

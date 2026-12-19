@@ -61,22 +61,40 @@ impl Side {
 
     /// Her shell backs all of a side she is beyond.
     pub(crate) fn backed(&self, from: f64, to: f64, low: f64, high: f64) -> bool {
+        self.backed_within(from, to, low, high, 0.0)
+    }
+
+    /// As `backed`, a wall counted that lies up to `behind` past the face: a pier stands proud.
+    pub(crate) fn backed_within(
+        &self,
+        from: f64,
+        to: f64,
+        low: f64,
+        high: f64,
+        behind: f64,
+    ) -> bool {
         if self.hull {
             return true;
         }
         let count = (((to - from) / STEP).ceil() as i32).max(1);
         for index in 0..=count {
             let at = self.at(from + (to - from) * index as f64 / count as f64, 0.0, 0.0);
-            let behind = Vec2::new(at.x, at.z) + self.outward * (STEP * 0.5);
+            let near = Vec2::new(at.x, at.z) + self.outward * (STEP * 0.5);
+            let far = near + self.outward * behind;
+            let reach = Rect2::new(
+                Vec2::new(near.x.min(far.x), near.y.min(far.y)),
+                Vec2::new((far.x - near.x).abs(), (far.y - near.y).abs()),
+            );
             // Walls stacked behind the point must reach from low to high without a gap.
             let mut reached = self.floor + low;
             let mut grew = true;
             while grew && reached < self.floor + high - 0.01 {
                 grew = false;
                 for wall in &self.walls {
+                    let area = wall.area.grow(0.01);
                     if wall.bottom <= reached + 0.01
                         && wall.top > reached + 0.01
-                        && wall.area.grow(0.01).has_point(behind)
+                        && (area.has_point(near) || (behind > 0.0 && area.intersects(reach, true)))
                     {
                         reached = wall.top;
                         grew = true;

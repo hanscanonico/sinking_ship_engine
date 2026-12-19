@@ -1,6 +1,6 @@
 # 0046 — Her working spaces stowed
 
-Status: accepted (2026-12-07); revised by 0242
+Status: accepted (2026-12-07); revised by 0242, 0254
 
 ## Context
 
