@@ -116,6 +116,21 @@ fn her_surgery_and_her_butchers_shop_are_furnished() {
     assert_eq!(held(&layout, "butcher's shop"), ["counter"; 3]);
 }
 
+/// ADR 0245.
+#[test]
+fn her_offices_have_a_desk_and_its_chair() {
+    let layout = common::ship("titanic");
+    let one = ["chair", "writing_desk"];
+    for office in ["purser's office", "chart room", "Marconi room"] {
+        assert_eq!(held(&layout, office), one, "{office}");
+    }
+    let two = ["chair", "chair", "writing_desk", "writing_desk"];
+    assert_eq!(held(&layout, "enquiry office"), two);
+    assert!(held(&layout, "officers' mess")
+        .iter()
+        .all(|&name| name != "writing_desk"));
+}
+
 #[test]
 fn each_piece_stands_on_a_floor_clear_of_every_other_box() {
     let layout = common::ship("titanic");

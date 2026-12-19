@@ -207,6 +207,10 @@ const ISLAND_ENDS: f64 = 2.0;
 const ISLAND_PITCH: f64 = 4.0;
 const ISLAND_ROWS: usize = 3;
 
+/// Square metres of an office's floor from which it takes a second desk, and the desks' distance.
+const LARGE_OFFICE: f64 = 12.0;
+const OFFICE_APART: f64 = 1.0;
+
 /// What a plain room is furnished with, by its name and kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Plan {
@@ -234,6 +238,8 @@ enum Plan {
     Barber,
     /// A couch, the surgeon's desk, a basin and a press.
     Surgery,
+    /// A desk and its chair; two in a large one.
+    Office,
 }
 
 fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
@@ -262,6 +268,9 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
     }
     if name.contains("surgery") {
         return Some(Plan::Surgery);
+    }
+    if crate::service_fittings::is_office(room) {
+        return Some(Plan::Office);
     }
     if says(Says::Washing) {
         return Some(if name.contains("wash place") {
@@ -432,6 +441,14 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
             }
             Plan::Barber => vec![BARBERS_BASIN, SETTEE],
             Plan::Surgery => vec![BERTH, DESK, BASIN, Spec { most: 1, ..SHELVES }],
+            Plan::Office => {
+                let floor: f64 = cells
+                    .iter()
+                    .map(|&cell| layout.rooms[cell].area.get_area())
+                    .sum();
+                let most = if floor >= LARGE_OFFICE { 2 } else { 1 };
+                vec![Spec { most, ..DESK }.apart(OFFICE_APART)]
+            }
         };
         for spec in specs {
             let mut left = spec.most;

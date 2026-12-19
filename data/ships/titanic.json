@@ -136264,6 +136264,50 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [39.1075, -6.37, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.135,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [38.6575, -6.095, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [39.7175, -6.37, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.135,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [40.2675, -6.095, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [43.8425, -6.37, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
@@ -136381,6 +136425,28 @@
       "top": 8.815,
       "fitted": false,
       "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [58.6, -6.4, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.135,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [58.875, -5.85, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -136656,6 +136722,28 @@
       "top": 8.825,
       "fitted": false,
       "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [59.1, 6.225, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.135,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [59.375, 5.775, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -140257,6 +140345,72 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [25.4125, 13.2, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.76,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [25.6875, 12.75, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.9,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [27.4125, 13.2, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.76,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [27.6875, 12.75, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.9,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [30.7175, 9.655, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.76,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [31.2675, 9.93, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.9,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [34.655, 6.9675, 1.7, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
@@ -142105,6 +142259,28 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-39.5175, -13.72, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.4275,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-39.9675, -13.445, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.2875,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-36.23, -13.72, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -142189,6 +142365,28 @@
       "top": -2.1875,
       "fitted": false,
       "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-22.8375, -13.75, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.4275,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-22.5625, -13.2, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.2875,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -143194,6 +143392,28 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-85.7206, -2.72, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.1775,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-86.1706, -2.445, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-87.47, 0.905, 1.9, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
@@ -144169,6 +144389,28 @@
       "top": -5.4975,
       "fitted": false,
       "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-45.7675, -13.47, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.1775,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-46.2175, -13.195, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -148789,6 +149031,72 @@
       "top": -10.0,
       "fitted": false,
       "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [70.8878, 3.2175, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.24,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [71.1628, 3.7675, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.1,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [72.8878, 3.2175, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.24,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [73.1628, 3.7675, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.1,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [78.4825, 6.9675, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.24,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [78.0325, 7.2425, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.1,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -180364,7 +180672,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-39.9375, -3.1875, -12.6438],
+      "point": [-39.9875, -3.1875, -12.5],
       "room": 860
     },
     {
