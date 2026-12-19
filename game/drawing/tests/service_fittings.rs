@@ -136,4 +136,14 @@ fn a_wheelhouse_has_its_wheel() {
             "{ship}'s wheel"
         );
     }
+    // ADR 0268: too wide to be a helm by its shape, the freighter's was an empty saloon.
+    let freighter = common::ship("freighter");
+    let placed = placements(&freighter);
+    let held = count(&freighter, &placed, "pilothouse");
+    assert_eq!(of(&held, service::WHEEL), 1, "the freighter's wheel");
+    let kinds = drawing::room_kinds::of(&freighter, None);
+    for (index, room) in freighter.rooms.iter().enumerate() {
+        let helm = kinds[index] == drawing::room_kind::RoomKind::Helm;
+        assert_eq!(helm, room.name == "pilothouse", "{}", room.name);
+    }
 }
