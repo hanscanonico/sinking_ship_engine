@@ -165,6 +165,33 @@ fn every_piece_keeps_clear_of_her_ways() {
     }
 }
 
+/// Her orlop's holds are 1.94 m high: no room for a stack of three crates, room for two (ADR 0242).
+#[test]
+fn a_hold_under_a_low_deckhead_is_stowed_as_high_as_it_allows() {
+    let layout = common::ship("titanic");
+    let stowed = pieces(&layout);
+    let mut low = 0;
+    for (index, room) in layout.rooms.iter().enumerate() {
+        if !room.name.contains("baggage room") || room.area.size.x.min(room.area.size.y) < 3.0 {
+            continue;
+        }
+        let middle = room.area.get_center();
+        let deckhead = drawing::machinery::deckhead(&layout, middle, room.floor_height);
+        assert!(deckhead - room.floor_height < 1.95, "{}", room.name);
+        let crates: Vec<&Piece> = stowed
+            .iter()
+            .filter(|piece| piece.room == index && piece.part == hold_dressing::CRATE)
+            .collect();
+        assert!(!crates.is_empty(), "{} is empty", room.name);
+        for piece in crates {
+            let top = piece.place.w_axis.y + piece.place.y_axis.length() * 0.6;
+            assert!((top as f64) < deckhead - 0.05, "{}: {top}", room.name);
+        }
+        low += 1;
+    }
+    assert!(low >= 2, "{low} baggage rooms");
+}
+
 /// Clear before her door aft, and under her hatch.
 #[test]
 fn the_trawlers_hold_keeps_its_alley() {

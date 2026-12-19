@@ -72,6 +72,10 @@ pub(crate) const CARGO_SLOT: f64 = 1.5;
 pub(crate) const CARGO_DEEP: f64 = 0.8;
 pub(crate) const CARGO_GAP: f64 = 0.3;
 pub(crate) const CARGO_HIGH: f64 = 1.85;
+/// A tarpaulin's least height: cargo is stowed under any deckhead that clears it.
+pub(crate) const CARGO_LEAST: f64 = 0.9;
+/// Taken off a stack lowered to its deckhead, so the sum is surely under it.
+const LOWERED: f64 = 0.01;
 
 pub(crate) const COAL_SLOT: f64 = 2.0;
 pub(crate) const COAL_DEEP: f64 = 1.1;
@@ -482,6 +486,7 @@ impl<'a> Stow<'a> {
                         deep: 0.85,
                         high: STACK_HIGHEST,
                         gap: 0.1,
+                        least: STACK_HIGHEST,
                     },
                     pieces,
                     Self::fish_end,
@@ -500,6 +505,7 @@ impl<'a> Stow<'a> {
                             deep: CARGO_DEEP,
                             high: CARGO_HIGH,
                             gap: CARGO_GAP,
+                            least: CARGO_LEAST,
                         },
                         pieces,
                         fill,
@@ -513,6 +519,7 @@ impl<'a> Stow<'a> {
                         deep: COAL_DEEP,
                         high: COAL_MOST,
                         gap: 0.4,
+                        least: COAL_MOST,
                     },
                     pieces,
                     Self::coal,
@@ -525,6 +532,7 @@ impl<'a> Stow<'a> {
                         deep: SAIL_DEEP,
                         high: 0.9,
                         gap: 0.3,
+                        least: 0.9,
                     },
                     pieces,
                     Self::sails,
@@ -537,6 +545,7 @@ impl<'a> Stow<'a> {
                         deep: CAR_DEEP,
                         high: 0.35,
                         gap: CAR_GAP,
+                        least: 0.35,
                     },
                     pieces,
                     Self::cars,
@@ -550,6 +559,7 @@ impl<'a> Stow<'a> {
                         deep: CHEST.y as f64 + 0.02,
                         high: 0.5,
                         gap: CHEST_GAP,
+                        least: 0.5,
                     },
                     pieces,
                     Self::chest,
@@ -571,12 +581,15 @@ impl<'a> Stow<'a> {
             deep,
             high,
             gap,
+            least,
         } = slots;
         let off = if side.hull { SHELL_OFF } else { WALL_OFF };
         let mut from = side.from + SIDE_END;
         let mut count = 0u64;
         while from + long <= side.to - SIDE_END + 1e-9 {
             let area = plan(side, from, from + long, off, off + deep);
+            let under = self.headroom(area.get_center()) - UNDER_DECKHEAD - LOWERED;
+            let high = high.min(under.max(least));
             if self.clear(area, high) {
                 let slot = Slot {
                     side: side.clone(),
@@ -950,6 +963,8 @@ struct Slots {
     deep: f64,
     high: f64,
     gap: f64,
+    /// Under a deckhead too low for `high`, stowed as high as this still: its fill keeps under.
+    least: f64,
 }
 
 /// Its middle so far along the side, its back so far off it.
