@@ -166,10 +166,6 @@ pub fn plan(layout: &ShipLayout, fitted: bool) -> Planned {
         lamps: Vec::new(),
     };
     for (index, room) in layout.rooms.iter().enumerate() {
-        if room.crawl_space {
-            continue;
-        }
-
         let hung =
             lamp_places::all_of_kind(layout, room, cells.as_ref(), kinds[index], Some(&overhead));
         for one in &hung {
@@ -179,12 +175,19 @@ pub fn plan(layout: &ShipLayout, fitted: bool) -> Planned {
             } else {
                 Vec2::new(one.light.x, one.light.z)
             };
-            let place = if fitted {
+            // A crawl space's deckhead is lower than HEIGHT: its light is its lamp's, under it.
+            let place = if fitted || room.crawl_space {
                 one.light
             } else {
                 Vec3::new(over.x, room.floor_height + HEIGHT, over.y)
             };
-            plan.lamps.push((place, deckhead(cells.as_ref(), place)));
+            // Its light stops at the deckhead it hangs from, not BOUNCE_OVER into the room over.
+            let top = if room.crawl_space {
+                one.mount.y
+            } else {
+                deckhead(cells.as_ref(), place)
+            };
+            plan.lamps.push((place, top));
         }
 
         plan.lit.push((index, hung));

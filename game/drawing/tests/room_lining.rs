@@ -184,7 +184,7 @@ fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
     assert_eq!(of("boiler room 1"), room_lining::MACHINERY);
     assert_eq!(of("reciprocating engine room"), room_lining::MACHINERY);
     assert_eq!(of("No. 1 hold, orlop"), room_lining::HOLD);
-    assert_eq!(of("boiler room 1 double bottom"), room_lining::BARE);
+    assert_eq!(of("boiler room 1 double bottom"), room_lining::TANK);
     assert_eq!(of("chief officer's cabin"), room_lining::CABIN);
 }
 
