@@ -232,6 +232,8 @@ enum Plan {
     Gymnasium,
     /// Two basins, a chair before each, and a settee to wait on.
     Barber,
+    /// A couch, the surgeon's desk, a basin and a press.
+    Surgery,
 }
 
 fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
@@ -257,6 +259,9 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
     }
     if name.contains("barber") {
         return Some(Plan::Barber);
+    }
+    if name.contains("surgery") {
+        return Some(Plan::Surgery);
     }
     if says(Says::Washing) {
         return Some(if name.contains("wash place") {
@@ -289,6 +294,7 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
                 || name.contains("galley store")
                 || name.contains("servery")
                 || name.contains("workshop")
+                || name.contains("butcher's shop")
                 || name.ends_with(" bar") =>
         {
             Some(Plan::Pantry)
@@ -425,6 +431,7 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
                 Vec::new()
             }
             Plan::Barber => vec![BARBERS_BASIN, SETTEE],
+            Plan::Surgery => vec![BERTH, DESK, BASIN, Spec { most: 1, ..SHELVES }],
         };
         for spec in specs {
             let mut left = spec.most;

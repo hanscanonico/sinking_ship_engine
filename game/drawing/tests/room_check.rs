@@ -219,6 +219,24 @@ fn a_barbers_shop_wants_its_chair_and_the_chair_may_stand_before_its_basin() {
     assert!(found(&astray, Rule::OutOfPlace, saloon), "{astray:?}");
 }
 
+/// ADR 0243.
+#[test]
+fn a_surgery_may_hold_a_couch_and_a_basin() {
+    let mut layout = common::load_ship("steamer");
+    layout.rooms.push(ShipRoom {
+        name: "surgery".to_owned(),
+        area: Rect2::from_xywh(100.0, 0.0, 4.0, 4.0),
+        ..ShipRoom::default()
+    });
+    let surgery = layout.rooms.len() - 1;
+    let couch = Rect2::from_xywh(100.0, 0.0, 1.9, 0.7);
+    piece(&mut layout, surgery, "berth", couch, 0.5);
+    let basin = Rect2::from_xywh(103.5, 1.0, 0.5, 0.6);
+    piece(&mut layout, surgery, "wash_basin", basin, 1.0);
+    let fitted = furniture(layout);
+    assert!(!found(&fitted, Rule::OutOfPlace, surgery), "{fitted:?}");
+}
+
 #[test]
 fn closets_side_by_side_in_a_saloon_are_found() {
     let mut layout = common::load_ship("steamer");
