@@ -201,6 +201,7 @@ pub enum Says {
     Workshop,
     Switchboard,
     Cold,
+    Meat,
 }
 
 impl Says {
@@ -293,6 +294,8 @@ impl Says {
                 "cold store",
                 "refrigerated",
             ],
+            // Hung from rails on hooks, not stowed (ADR 0267).
+            Says::Meat => &["beef", "mutton", "meat", "poultry", "bacon"],
         }
     }
 }

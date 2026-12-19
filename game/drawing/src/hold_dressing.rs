@@ -27,6 +27,9 @@ pub const STANCHION: &str = "hold_frame";
 pub(crate) const BOARD: &str = "stair_riser";
 pub const HEAP: &str = "growler_a";
 pub const CHAIRS: &str = crate::deck_life::FOLDED.part;
+/// Made in tools/models/furnishings.py: hung only where the kit holds them.
+pub const CARCASS: &str = "hung_carcass";
+pub const MEAT_RAIL: &str = "meat_rail";
 const PARTS: [&str; 9] = [
     CRATE, SACK, COIL, CHAIN, BUNDLE, STANCHION, BOARD, HEAP, CHAIRS,
 ];
@@ -94,6 +97,14 @@ pub(crate) const CARGO_LEAST: f64 = 0.9;
 /// Taken off a stack lowered to its deckhead, so the sum is surely under it.
 const LOWERED: f64 = 0.01;
 
+/// A rail's hangers reach this far up to the deckhead; a hook's top stands this far over its foot.
+pub const RAIL_UNDER: f64 = 0.2;
+pub(crate) const HOOK_OVER: f64 = 0.04;
+pub const CARCASS_LONG: f64 = 1.26;
+pub(crate) const CARCASS_PITCH: f64 = 0.5;
+/// Under a deckhead lower than this over the floor no meat is hung.
+pub(crate) const MEAT_LEAST: f64 = 2.0;
+
 pub(crate) const COAL_SLOT: f64 = 2.0;
 pub(crate) const COAL_DEEP: f64 = 1.1;
 pub(crate) const COAL_LEAST: f64 = 0.45;
@@ -123,6 +134,7 @@ pub enum Stowage {
     Cars,
     Chests,
     Chairs,
+    Meat,
 }
 
 pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<Stowage> {
@@ -137,6 +149,8 @@ pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<S
             Stowage::Chairs
         } else if says(Says::Fish) {
             Stowage::Fish
+        } else if says(Says::Meat) {
+            Stowage::Meat
         } else if says(Says::Coal) {
             Stowage::Coal
         } else if says(Says::Sails) {
@@ -199,6 +213,9 @@ pub fn dress(fittings: &mut Fittings) {
                     piece.room,
                     fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y)),
                 );
+            }
+            if !fittings.kit().has(piece.part) {
+                continue;
             }
             fittings.cut_under = piece.cut_under;
             fittings.add_coated(piece.part, piece.place, inside.1, piece.coats);
@@ -590,10 +607,11 @@ impl<'a> Stow<'a> {
                     pieces,
                     Self::fish_end,
                 ),
-                Stowage::Cargo | Stowage::Bosun | Stowage::Mail => {
+                Stowage::Cargo | Stowage::Bosun | Stowage::Mail | Stowage::Meat => {
                     let fill: Fill<'a> = match stowage {
                         Stowage::Bosun => Self::bosun,
                         Stowage::Mail => Self::mail,
+                        Stowage::Meat => Self::meat,
                         _ => Self::cargo,
                     };
                     self.row(
@@ -915,6 +933,47 @@ impl<'a> Stow<'a> {
         }
     }
 
+    /// A rail under the deckhead with carcasses on its hooks; one slot in four is cased.
+    fn meat(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
+        if slot.headroom.is_nan() || slot.headroom < MEAT_LEAST || seed % 4 == 3 {
+            return crates(slot, self.index, seed, None, pieces);
+        }
+        let side = &slot.side;
+        let (across, inward) = frame(side);
+        let off = slot.off + slot.deep * 0.5;
+        let rail = slot.headroom - RAIL_UNDER;
+        let long = slot.to - slot.from;
+        let hung = |part, at, way: GVec3, scale| Piece {
+            part,
+            place: stand_scaled(at, way, way.cross(GVec3::Y), GVec3::Y, scale),
+            coats: Coats::default(),
+            room: self.index,
+            cut_under: f32::NAN,
+        };
+        pieces.push(Piece {
+            place: stand_scaled(
+                point(side, slot.middle(), off, rail),
+                across,
+                inward,
+                GVec3::Y,
+                GVec3::new(long as f32, 1.0, 1.0),
+            ),
+            ..hung(MEAT_RAIL, GVec3::ZERO, across, GVec3::ONE)
+        });
+        let scale = hung_scale(&self.room.name);
+        let count = (long / CARCASS_PITCH).floor() as usize;
+        for index in 0..count {
+            let wobble = seed.rotate_left(index as u32 * 5 + 2);
+            if (wobble >> 7).is_multiple_of(6) {
+                continue;
+            }
+            let along = slot.from + (index as f64 + 0.5) * long / count as f64;
+            let way = rotate(across, jitter(wobble, 0.5));
+            let at = point(side, along, off, rail + HOOK_OVER);
+            pieces.push(hung(CARCASS, at, way, GVec3::ONE * scale));
+        }
+    }
+
     fn chairs(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
         let (_, inward) = frame(&slot.side);
         pieces.push(Piece {
@@ -1079,6 +1138,18 @@ impl<'a> Stow<'a> {
             cut_under: f32::NAN,
         });
         let _ = inward;
+    }
+}
+
+/// A side of beef hangs longer than a carcass of mutton, a ham or a bird shorter.
+pub fn hung_scale(name: &str) -> f32 {
+    let name = name.to_lowercase();
+    if name.contains("beef") {
+        1.25
+    } else if name.contains("bacon") || name.contains("poultry") {
+        0.7
+    } else {
+        1.0
     }
 }
 
