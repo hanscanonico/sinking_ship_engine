@@ -22,6 +22,10 @@ pub struct ShipBlocker {
     pub fitted: bool,
     /// For the art: gear by name (DeckFurniture.GEAR), "hatch" over no opening. No rule reads it.
     pub name: String,
+    /// Free-standing furniture: a match has it as one of her props (`ShipLayout::loosen`).
+    pub loose: bool,
+    /// The prop standing for it in a match, itself no longer solid; -1 none. Not in her data.
+    pub prop: i32,
 }
 
 impl Default for ShipBlocker {
@@ -35,6 +39,8 @@ impl Default for ShipBlocker {
             top: 0.0,
             fitted: false,
             name: String::new(),
+            loose: false,
+            prop: -1,
         }
     }
 }
@@ -43,5 +49,10 @@ impl ShipBlocker {
     /// What a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipBlocker {
         self.clone()
+    }
+
+    /// False once a prop stands for it: no body, shove or eye meets it, no floor is cut by it.
+    pub fn is_solid(&self) -> bool {
+        self.prop < 0
     }
 }

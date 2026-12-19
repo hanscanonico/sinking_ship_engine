@@ -18,19 +18,28 @@ impl ObstacleContacts {
         body: &ObstacleBody,
         _into: Option<&[surfaces::Contact]>,
     ) -> Vec<surfaces::Contact> {
+        Self::contacts_wide(surfaces, body, Vec2::ZERO)
+    }
+
+    /// Of a box whose inner half is `half`, its corners rounded by the body's radius.
+    pub fn contacts_wide(
+        surfaces: &Surfaces,
+        body: &ObstacleBody,
+        half: Vec2,
+    ) -> Vec<surfaces::Contact> {
         let mut found = Vec::new();
-        gather(surfaces, body, Some(&mut found));
+        gather(surfaces, body, half, Some(&mut found));
         PlaneShapes::deepest_per_direction(found)
     }
 
     /// `!contacts(..).is_empty()` to the last case, with nothing made.
     pub fn any(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
-        gather(surfaces, body, None)
+        gather(surfaces, body, Vec2::ZERO, None)
     }
 
     /// Of what moves alone: her crates, her doors' leaves and her funnels lying down.
     pub fn any_moved(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
-        moved(surfaces, body, None)
+        moved(surfaces, body, Vec2::ZERO, None)
     }
 }
 
@@ -38,6 +47,7 @@ impl ObstacleContacts {
 fn gather(
     s: &Surfaces,
     body: &ObstacleBody,
+    half: Vec2,
     mut contacts_found: Option<&mut Vec<Contact>>,
 ) -> bool {
     let ObstacleBody {
@@ -71,10 +81,14 @@ fn gather(
     } else {
         crawl_reach
     };
-    let box_ = Rect2::new(
-        point - Vec2::new(radius, radius),
-        Vec2::new(radius, radius) * 2.0,
-    );
+    let wide = half != Vec2::ZERO;
+    let out = Vec2::new(radius, radius) + half;
+    let box_ = Rect2::new(point - out, out * 2.0);
+    // A box met as its inner rectangle's middle, by what it meets grown that much.
+    let grown = |area: Rect2| match wide {
+        true => Rect2::new(area.position - half, area.size + (half * 2.0)),
+        false => area,
+    };
     let near = s.grid.near_shared(box_, reach_up, head);
     let mut stair = Surfaces::UNASKED;
     for &surface in near.iter() {
@@ -98,14 +112,15 @@ fn gather(
         let blocker = s.blocker_ref(surface);
         let contact;
         if blocker.shape == BlockerShape::Box {
-            let nearest = point.clamp(blocker.area.position, blocker.area.end());
+            let area = grown(blocker.area);
+            let nearest = point.clamp(area.position, area.end());
             if tops[index] <= along(s, stair, nearest, feet) + step {
                 continue;
             }
 
-            contact = PlaneShapes::rect_contact(blocker.area, point, radius);
+            contact = PlaneShapes::rect_contact(area, point, radius);
             if contact.is_some() {
-                flats.push(blocker.area);
+                flats.push(area);
                 if nearest.x != point.x && nearest.y != point.y {
                     if let Some(found) = contacts_found.as_deref() {
                         cornered.push(found.len());
@@ -118,7 +133,10 @@ fn gather(
                 }
             }
         } else {
-            contact = PlaneShapes::circle_contact(blocker.centre, blocker.radius, point, radius);
+            contact = match wide {
+                true => PlaneShapes::box_off_circle(point, half, radius, blocker),
+                false => PlaneShapes::circle_contact(blocker.centre, blocker.radius, point, radius),
+            };
             if contact.is_some() && any {
                 return true;
             }
@@ -149,10 +167,14 @@ fn gather(
         }
 
         // A slab is all edge: a body there, wholly in under its area, is at no edge of it.
+        let within = match wide {
+            true => Rect2::new(area.position + half, area.size - (half * 2.0)),
+            false => area,
+        };
         if there
             && surface < first_ramp
             && bottoms[index] == top
-            && PlaneShapes::inside(area, point, radius)
+            && PlaneShapes::inside(within, point, radius)
         {
             continue;
         }
@@ -177,7 +199,7 @@ fn gather(
                 reach_up,
             ))
         } else {
-            PlaneShapes::rect_contact(area, point, radius)
+            PlaneShapes::rect_contact(grown(area), point, radius)
         };
         if let Some(contact) = contact {
             let place = contacts_found.as_deref().map(Vec::len);
@@ -187,6 +209,8 @@ fn gather(
 
             let mut seam = false;
             if surface < first_ramp {
+                let area = grown(area);
+                let closest = point.clamp(area.position, area.end());
                 flats.push(area);
                 if closest.x != point.x && closest.y != point.y {
                     seam = true;
@@ -216,7 +240,7 @@ fn gather(
         }
     }
 
-    let held = moved(s, body, contacts_found.as_deref_mut());
+    let held = moved(s, body, half, contacts_found.as_deref_mut());
     match contacts_found {
         None => held,
         Some(found) => !found.is_empty(),
@@ -224,14 +248,20 @@ fn gather(
 }
 
 /// Her crates, her doors' leaves and her funnels lying down.
-fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<Contact>>) -> bool {
+fn moved(
+    s: &Surfaces,
+    body: &ObstacleBody,
+    half: Vec2,
+    mut contacts_found: Option<&mut Vec<Contact>>,
+) -> bool {
     let radius = body.radius;
     let point = Vec2::new(body.ship_point.x, body.ship_point.z);
     let reach_up = body.ship_point.y + body.step;
     let head = body.ship_point.y + body.body_height;
     let stands = &s.stands;
     let mut props = Vec::new();
-    stands.near_into(&mut props, point.x, point.y, radius, body.except_prop);
+    let reach = radius + SimMath::max(half.x, half.y);
+    stands.near_into(&mut props, point.x, point.y, reach, body.except_prop);
     for &prop in &props {
         let under_it = stands.feet[prop as usize];
         if !(reach_up < under_it.y + stands.heights[prop as usize] && head > under_it.y) {
@@ -239,9 +269,7 @@ fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<
         }
 
         let centre = Vec2::new(under_it.x, under_it.z);
-        if let Some(mut contact) =
-            PlaneShapes::circle_contact(centre, stands.radii[prop as usize], point, radius)
-        {
+        if let Some(mut contact) = stands.contact_of(prop, centre, point, half, radius) {
             let Some(found) = contacts_found.as_deref_mut() else {
                 return true;
             };
@@ -251,6 +279,8 @@ fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<
         }
     }
 
+    // A box meets a leaf or a fallen funnel as the circle within its shorter side.
+    let radius = radius + SimMath::min(half.x, half.y);
     let doors = s.doors.borrow();
     match contacts_found {
         None => {

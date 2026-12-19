@@ -33,6 +33,21 @@ pub struct PropKind {
     pub afloat: bool,
     /// Share of the open water's cold rate while afloat by it: above 0, so every match still ends.
     pub sea_cold_rate: f64,
+    /// A loose blocker of hers made a prop of this kind (ShipLayout::loosen): the numbers it gets.
+    pub loosened: Loosened,
+}
+
+/// All 0 for a kind no blocker becomes.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Loosened {
+    /// Kilograms a cubic metre of its box.
+    pub density: f64,
+    pub grip_angle_deg: f64,
+    pub friction: f64,
+    /// Metres its box's corners are rounded by.
+    pub corner: f64,
+    /// Share of its height under water afloat, and that lifts it.
+    pub sunk_share: f64,
 }
 
 impl Default for PropKind {
@@ -53,6 +68,7 @@ impl Default for PropKind {
             loose_on_charge: false,
             afloat: false,
             sea_cold_rate: 0.0,
+            loosened: Loosened::default(),
         }
     }
 }
@@ -60,9 +76,11 @@ impl Default for PropKind {
 impl PropKind {
     pub const DIRECTORY: &str = "props";
 
-    /// Water over its underside that lifts it.
-    pub fn lift(&self, rules: &Arc<BrawlRules>) -> f64 {
-        if self.draft > 0.0 {
+    /// Water over its underside that lifts one `tall`.
+    pub fn lift(&self, rules: &Arc<BrawlRules>, tall: f64) -> f64 {
+        if self.loosened.sunk_share > 0.0 {
+            tall * self.loosened.sunk_share
+        } else if self.draft > 0.0 {
             self.draft
         } else {
             rules.crate_lift_depth
@@ -71,7 +89,9 @@ impl PropKind {
 
     /// Its underside's depth afloat.
     pub fn ride(&self, rules: &Arc<BrawlRules>, tall: f64) -> f64 {
-        if self.draft > 0.0 {
+        if self.loosened.sunk_share > 0.0 {
+            tall * self.loosened.sunk_share
+        } else if self.draft > 0.0 {
             self.draft
         } else {
             SimMath::min(rules.crate_draft, tall * 0.5)
@@ -104,6 +124,25 @@ impl PropKind {
         if self.draft < 0.0 || (self.height > 0.0 && self.draft > self.height) {
             found
                 .push("prop kind: a draft is 0 or more, and no deeper than its height".to_string());
+        }
+
+        let loosened = self.loosened;
+        if loosened != Loosened::default()
+            && (loosened.density <= 0.0
+                || loosened.grip_angle_deg <= 0.0
+                || loosened.grip_angle_deg >= 90.0
+                || loosened.friction < 0.0
+                || loosened.corner <= 0.0
+                || loosened.sunk_share <= 0.0
+                || loosened.sunk_share > 1.0
+                || !self.solid
+                || self.radius > 0.0)
+        {
+            found.push(
+                "prop kind: one her loose blockers become is solid, of no size of its own, with \
+                 a density, a grip, a friction, a corner and a sunk_share"
+                    .to_string(),
+            );
         }
 
         if !self.solid && (self.lid || self.gives_way || self.harmless) {

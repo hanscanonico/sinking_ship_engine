@@ -980,6 +980,16 @@ describe_fields!(crate::prop_kind::PropKind {
     ",Radius=" => radius,
     ",SeaColdRate=" => sea_cold_rate,
     ",Solid=" => solid,
+} newer: {
+    ",Loosened=" => loosened,
+});
+
+describe_fields!(crate::prop_kind::Loosened {
+    "Corner=" => corner,
+    ",Density=" => density,
+    ",Friction=" => friction,
+    ",GripAngleDeg=" => grip_angle_deg,
+    ",SunkShare=" => sunk_share,
 });
 
 describe_fields!(crate::bonus_rules::BonusRules {
@@ -1041,7 +1051,9 @@ describe_fields!(crate::ship_blocker::ShipBlocker {
     ",Radius=" => radius,
     ",Shape=" => shape,
     ",Top=" => top,
-});
+} newer: {
+    ",Loose=" => loose,
+} unhashed: prop);
 
 describe_fields!(crate::ship_railing::ShipRailing {
     "From=" => from,
@@ -1071,6 +1083,8 @@ describe_fields!(crate::ship_prop::ShipProp {
     ",Pos=" => pos,
     ",Radius=" => radius,
     ",Railing=" => railing,
+} newer: {
+    ",Half=" => half,
 } unhashed: kinds);
 
 describe_fields!(crate::ship_room::ShipRoom {

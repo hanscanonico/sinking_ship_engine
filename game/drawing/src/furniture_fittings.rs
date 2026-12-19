@@ -153,7 +153,10 @@ pub fn dress(fittings: &mut Fittings) {
             recoated: placed.recoated.map_or(Vec::new(), |r| r.to_vec()),
             ..Coats::default()
         };
-        fittings.add_coated(placed.part, placed.place, inside, coats);
+        match placed.piece.loose {
+            Some(loose) => fittings.add_loose(placed.part, placed.place, inside, coats, loose),
+            None => fittings.add_coated(placed.part, placed.place, inside, coats),
+        }
     }
 }
 

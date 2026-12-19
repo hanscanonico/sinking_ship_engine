@@ -1,6 +1,7 @@
 //! The ship as data: collision never comes from a mesh; nothing assumes a size or deck count.
 
 use crate::geometry2d::Geometry2D;
+use crate::prop_kinds::PropKinds;
 use crate::ship_blocker::{BlockerShape, ShipBlocker};
 use crate::ship_bonus_spot::ShipBonusSpot;
 use crate::ship_ladder::ShipLadder;
@@ -76,6 +77,45 @@ impl Default for ShipLayout {
 impl ShipLayout {
     /// A ladder whose outward normal is this near square to her centreline faces her side.
     pub const SIDE_FACING: f64 = 0.999;
+
+    /// The kind of prop a loose blocker becomes: data/props/furniture.json.
+    pub const FURNITURE: &str = "furniture";
+
+    /// A prop made for each loose box, the last of her props; nothing without the kind.
+    pub fn loosen(&mut self, kinds: &Arc<PropKinds>) {
+        let Some(kind) = kinds.named(Self::FURNITURE) else {
+            return;
+        };
+        let made = kind.loosened;
+        if made.density <= 0.0 {
+            return;
+        }
+
+        for blocker in &mut self.blockers {
+            if !blocker.loose || blocker.shape != BlockerShape::Box || blocker.prop >= 0 {
+                continue;
+            }
+
+            let size = blocker.area.size;
+            let height = blocker.top - blocker.bottom;
+            let radius = SimMath::min(made.corner, SimMath::min(size.x, size.y) * 0.5);
+            let middle = blocker.area.get_center();
+            blocker.prop = self.props.len() as i32;
+            self.props.push(ShipProp {
+                kinds: Some(Arc::clone(kinds)),
+                kind: Self::FURNITURE.to_string(),
+                railing: -1,
+                pos: Vec3::new(middle.x, blocker.bottom, middle.y).held(),
+                facing_deg: 0.0,
+                radius,
+                half: (size * 0.5) - Vec2::new(radius, radius),
+                height,
+                mass: made.density * size.x * size.y * height,
+                grip_angle_deg: made.grip_angle_deg,
+                friction: made.friction,
+            });
+        }
+    }
 
     /// The first room holding feet there (ShipRoom.Holds), or -1.
     pub fn room_at(&self, ship_point: Vec3, step: f64) -> i32 {

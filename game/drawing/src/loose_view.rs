@@ -232,6 +232,39 @@ pub fn prop_stood(
     Some((pos, Mat4::from_translation(at) * turned * stood))
 }
 
+/// Radians a metre slid and at most: its box never turns, so its look turns little.
+const FURNITURE_TURN: f64 = 0.12;
+const FURNITURE_TURNS: f64 = 0.16;
+
+/// Where her loose furniture stands, and its move from where her data stood it; None gone.
+pub fn furniture_moved(
+    prop: &ShipProp,
+    index: usize,
+    then: &Snapshot,
+    now: &Snapshot,
+    alpha: f64,
+) -> Option<(SimVec3, Mat4)> {
+    let state = PropBody::from_i32(field(now, "state").as_i32())?;
+    if matches!(state, PropBody::Lost | PropBody::Hung | PropBody::Held) {
+        return None;
+    }
+    let pos = field(then, "pos")
+        .as_vec3()
+        .lerp(field(now, "pos").as_vec3(), alpha);
+    let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
+    let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
+    let yaw = (moved * FURNITURE_TURN).min(FURNITURE_TURNS) * hand;
+    let mut turn = Mat4::from_rotation_y(yaw as f32);
+    if state == PropBody::Floating {
+        let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32;
+        turn = Mat4::from_axis_angle(Vec3::new(0.6, 0.0, 0.8), lean) * turn;
+    }
+    let middle = Vec3::Y * (prop.height * 0.5) as f32;
+    let (home, at) = (crate::axes::point(prop.pos), crate::axes::point(pos));
+    let out = Mat4::from_translation(at + middle) * turn * Mat4::from_translation(-home - middle);
+    Some((pos, out))
+}
+
 /// A part brought to the unit box `prop_stood` places, its pivot kept.
 pub fn prop_fit(min: Vec3, max: Vec3) -> Mat4 {
     Mat4::from_scale((max - min).max(Vec3::splat(0.01)).recip())

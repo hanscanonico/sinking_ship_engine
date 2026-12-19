@@ -108,7 +108,8 @@ fn over<'a>(
 ) -> Vec<Over<'a>> {
     let mut found = Vec::new();
     for blocker in &layout.blockers {
-        if blocker.top <= foot || FallenFunnels::stands_on(fitting, blocker) {
+        if blocker.top <= foot || !blocker.is_solid() || FallenFunnels::stands_on(fitting, blocker)
+        {
             continue;
         }
 

@@ -2,6 +2,7 @@
 
 use crate::geometry2d::Geometry2D;
 use crate::rect2::Rect2;
+use crate::ship_blocker::ShipBlocker;
 use crate::ship_ramp::{RampAxis, ShipRamp};
 use crate::sim_math::SimMath;
 use crate::surfaces;
@@ -106,6 +107,38 @@ impl PlaneShapes {
             Vec2::RIGHT
         };
         Some(Contact::new(normal, circle_radius + radius - distance, -1))
+    }
+
+    /// A prop's push on a circle `offset` from its middle, their radii `reach`: its way and depth.
+    pub fn prop_meets(offset: Vec2, half: Vec2, reach: f64) -> Option<(Vec2, f64)> {
+        if half != Vec2::ZERO {
+            let met = Self::rect_contact(Rect2::new(-half, half * 2.0), offset, reach)?;
+            return Some((met.normal, met.depth));
+        }
+
+        let distance = offset.length();
+        if distance >= reach {
+            return None;
+        }
+
+        let normal = if distance > 0.0 {
+            offset / distance
+        } else {
+            Vec2::RIGHT
+        };
+        Some((normal, reach - distance))
+    }
+
+    /// A box at `point` (inner half `half`, corners rounded by `radius`) pushed off a round blocker.
+    pub fn box_off_circle(
+        point: Vec2,
+        half: Vec2,
+        radius: f64,
+        blocker: &ShipBlocker,
+    ) -> Option<surfaces::Contact> {
+        let inner = Rect2::new(point - half, half * 2.0);
+        let met = Self::rect_contact(inner, blocker.centre, blocker.radius + radius)?;
+        Some(Contact::new(-met.normal, met.depth, -1))
     }
 
     /// Where it rises above `reach`: back down, out a side or the low end; never the high end.

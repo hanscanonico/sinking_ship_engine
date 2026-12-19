@@ -29,6 +29,7 @@ mod livery;
 #[cfg(test)]
 mod lod_counts;
 mod logs;
+mod loose_furniture;
 pub mod match_loop;
 mod match_start;
 mod match_view;

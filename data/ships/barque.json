@@ -996,7 +996,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1007,7 +1008,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1018,7 +1020,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1029,7 +1032,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",

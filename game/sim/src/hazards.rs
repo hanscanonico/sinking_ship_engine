@@ -8,6 +8,7 @@ use crate::match_config::MatchConfig;
 use crate::match_state::MatchState;
 use crate::movement::Movement;
 use crate::pieces::Pieces;
+use crate::plane_shapes::PlaneShapes;
 use crate::player_state::PlayerBody;
 use crate::player_state::PlayerState;
 use crate::prop_kind::PropKind;
@@ -92,8 +93,20 @@ pub struct Hazards {
     stepped: Vec<i32>,
     stirring: Vec<i32>,
     reached: Vec<i32>,
-    blocking: Vec<surfaces::Contact>,
-    railing: Vec<surfaces::Contact>,
+    /// The last contact pass of this step each prop is still asked in.
+    due: Vec<i8>,
+    /// 1 while a box held where the slope pulls it rests there, asked again each `NAP` ticks.
+    pinned: Vec<u8>,
+    /// 1 while a box afloat, held where it drifts, is left where it is between two looks.
+    still: Vec<u8>,
+    /// What held a box this tick: bit 1 from its pull's left, bit 2 from its right.
+    pins: Vec<u8>,
+    /// The way each prop set off this tick, a unit, or zero for one that did not.
+    pulls: Vec<Vec2>,
+    slope: f64,
+    now: i32,
+    /// Whether any of her props is a box: with none, no pass asks more than it ever did.
+    boxes: bool,
     /// While the deck is no steeper than `least_grip`, every crate at rest holds, unasked.
     rest_cells: Vec<i32>,
     rest_roofs: Vec<f64>,
@@ -106,6 +119,18 @@ pub struct Hazards {
 }
 
 impl Hazards {
+    /// Metres a box prop may be into what it touches and still rest.
+    const FLUSH: f64 = 1e-4;
+
+    /// Ticks a pinned box rests between two looks at what holds it.
+    const NAP: i32 = 8;
+
+    /// Metres across the squares whose pinned boxes are looked at on the same tick.
+    const NAP_SQUARE: f64 = 8.0;
+
+    /// The sine of the angle off a contact's normal within which it alone holds against a pull.
+    const SQUARE_ON: f64 = 0.02;
+
     /// World metres a resting crate stays clear of its cell's water and ceiling: past any rounding.
     pub const DRY_MARGIN: f64 = 0.01;
 
@@ -134,11 +159,12 @@ impl Hazards {
             let kind = prop.prop_kind().expect("every prop of hers has a kind");
             solid.push(if kind.solid { 1 } else { 0 });
             grips.push(prop.grip_angle_deg);
-            lifts.push(kind.lift(&rules));
+            lifts.push(kind.lift(&rules, prop.height));
             kinds.push(kind);
             least_grip = SimMath::min(least_grip, prop.grip_angle_deg);
         }
 
+        let boxes = props.iter().any(|prop| prop.half != Vec2::ZERO);
         let at_rest = PropStands::new(&config.ship, SpatialIndex::bounds_of(&config.ship));
         let doors = surfaces.borrow().doors.borrow().count() as usize;
         let stagger_ticks = Ticks::from_seconds(rules.stagger);
@@ -175,8 +201,14 @@ impl Hazards {
             stepped: Vec::new(),
             stirring: Vec::new(),
             reached: Vec::new(),
-            blocking: Vec::new(),
-            railing: Vec::new(),
+            due: vec![0; count],
+            pinned: vec![0; count],
+            still: vec![0; count],
+            pins: vec![0; count],
+            pulls: vec![Vec2::ZERO; count],
+            slope: 0.0,
+            now: 0,
+            boxes,
             rest_cells: vec![Self::UNKNOWN_CELL; count],
             rest_roofs: vec![0.0; count],
             looked_in: None,
@@ -222,6 +254,7 @@ impl Hazards {
         let mut crates = std::mem::take(&mut self.stepped);
         loose.clear();
         unhung.clear();
+        self.now = tick;
         self.stirring_into(state, pose, rolled, &mut loose, &mut unhung, &mut crates);
         let stirred = Stirred {
             rolled,
@@ -288,7 +321,23 @@ impl Hazards {
             self.stirring = stirring;
         }
 
+        self.slope = here.slope_deg();
+        for &index in crates.iter() {
+            let crate_ = &state.props[index as usize];
+            let left = crate_.body == PropBody::Floating
+                && crate_.vel == Vec3::ZERO
+                && self.naps(crate_.pos);
+            if !left {
+                self.still[index as usize] = 0;
+            }
+        }
+
         self.forces(state, crates, here);
+        for &index in crates.iter() {
+            let vel = state.props[index as usize].vel;
+            self.pulls[index as usize] = Vec2::new(vel.x, vel.z).normalized();
+        }
+
         self.move_crates(state, crates, pose, tick, events);
         self.run_into_bodies(state, crates, pose, tick, events);
         self.ground(state, crates);
@@ -384,7 +433,9 @@ impl Hazards {
                     && crate_.vel == Vec3::ZERO
                     && pos == self.at_rest.feet[prop]
                     && crate_.surface == self.rested_on[prop]
-                    && (all_hold || slope <= self.grips[prop])
+                    && (all_hold
+                        || slope <= self.grips[prop]
+                        || (self.pinned[prop] == 1 && self.naps(pos)))
                 {
                     let mut short_of = false;
                     if upright {
@@ -422,6 +473,14 @@ impl Hazards {
         }
     }
 
+    /// A pinned box rests through her slope until its square's tick comes round.
+    fn naps(&self, pos: Vec3) -> bool {
+        let square = (SimMath::floor_to_int(pos.x / Self::NAP_SQUARE) * 3)
+            + (SimMath::floor_to_int(pos.z / Self::NAP_SQUARE) * 5)
+            + (SimMath::floor_to_int(pos.y) * 7);
+        (self.now + square).rem_euclid(Self::NAP) != 0
+    }
+
     fn is_broken(&self) -> bool {
         match &self.pieces {
             Some(pieces) => pieces.borrow().count() > 1,
@@ -445,15 +504,23 @@ impl Hazards {
     }
 
     /// Still, on her own floor (not a lid, which may move), touching nothing: rests from next tick.
-    fn settle(&mut self, state: &MatchState, crates: &[i32]) {
+    fn settle(&mut self, state: &mut MatchState, crates: &[i32]) {
         for &index in crates {
-            let crate_ = &state.props[index as usize];
+            let crate_ = &mut state.props[index as usize];
             self.at_rest.take(crate_.prop);
+            let held = self.is_held(crate_);
+            let pinned = held && crate_.body == PropBody::Grounded;
+            self.pinned[crate_.prop as usize] = u8::from(pinned);
+            self.still[crate_.prop as usize] = u8::from(held && crate_.body == PropBody::Floating);
+            if held {
+                crate_.vel = Vec3::ZERO;
+            }
+
             if crate_.body != PropBody::Grounded
                 || crate_.vel != Vec3::ZERO
                 || crate_.surface < 0
                 || crate_.surface >= self.surfaces.borrow().count()
-                || self.touches(crate_)
+                || (!pinned && self.touches(crate_))
             {
                 continue;
             }
@@ -461,6 +528,22 @@ impl Hazards {
             self.at_rest.put(crate_.prop, crate_.pos);
             self.rested_on[crate_.prop as usize] = crate_.surface;
             self.rest_cells[crate_.prop as usize] = Self::UNKNOWN_CELL;
+        }
+    }
+
+    /// A box pulled by her slope or the water, held from both sides of the pull and no further on.
+    fn is_held(&self, crate_: &PropState) -> bool {
+        let prop = crate_.prop as usize;
+        let moved = Vec2::new(crate_.pos.x, crate_.pos.z) - self.came_from[prop];
+        if moved.length() > Self::FLUSH {
+            return false;
+        }
+
+        match crate_.body {
+            PropBody::Grounded => self.pins[prop] == 3 && self.slope > self.grips[prop],
+            // Left alone this tick it has no pins, and is held as it was.
+            PropBody::Floating => self.pins[prop] == 3 || self.still[prop] == 1,
+            _ => false,
         }
     }
 
@@ -496,7 +579,7 @@ impl Hazards {
     fn touches(&self, crate_: &PropState) -> bool {
         let prop = &self.props[crate_.prop as usize];
         let surfaces = self.surfaces.borrow();
-        let railed = surfaces.rail_contacts(
+        let railed = surfaces.box_rail_contacts(
             &RailBody {
                 ship_point: crate_.pos,
                 radius: prop.radius,
@@ -504,14 +587,19 @@ impl Hazards {
                 step: self.rules.step_height,
                 railing_height: self.rules.railing_height,
             },
-            None,
-            Some(&self.railing),
+            prop.half,
         );
-        if !railed.is_empty() {
+        // A box stands flush against her walls and its neighbours as her data has it: that rests.
+        let flush = if prop.half == Vec2::ZERO {
+            f64::NEG_INFINITY
+        } else {
+            Self::FLUSH
+        };
+        if railed.iter().any(|contact| contact.depth > flush) {
             return true;
         }
 
-        let held = surfaces.obstacle_contacts(
+        let held = surfaces.box_contacts(
             &ObstacleBody {
                 ship_point: crate_.pos,
                 radius: prop.radius,
@@ -522,9 +610,9 @@ impl Hazards {
                 crawl_reach: -1.0,
                 there: true,
             },
-            Some(&self.blocking),
+            prop.half,
         );
-        !held.is_empty()
+        held.iter().any(|contact| contact.depth > flush)
     }
 
     /// Stepped from here on, in index order, as if it had been all along: it has not moved.
@@ -536,6 +624,8 @@ impl Hazards {
 
         let pos = state.props[prop].pos;
         self.turn[prop] = Turn::Steps as u8;
+        self.pins[prop] = 0;
+        self.due[prop] = self.due_at_first(prop);
         self.at_rest.take(other);
         self.feet_before[prop] = pos.y;
         self.came_from[prop] = Vec2::new(pos.x, pos.z);
@@ -553,13 +643,21 @@ impl Hazards {
             return;
         }
 
-        let radius = self.props[prop].radius;
+        let radius = self.props[prop].reach();
         let pos = state.props[prop].pos;
         let mut reached = std::mem::take(&mut self.reached);
         self.at_rest
             .near_into(&mut reached, pos.x, pos.z, radius, crate_);
+        // Her decks lie one over another: only what stands at its height can meet it.
+        let step = self.rules.step_height;
+        let (low, high) = (pos.y - step, pos.y + self.props[prop].height + step);
         for &index in &reached {
-            if self.turn[index as usize] == Turn::Rests as u8 {
+            let other = index as usize;
+            let foot = self.at_rest.feet[other].y;
+            if self.turn[other] == Turn::Rests as u8
+                && foot < high
+                && foot + self.props[other].height > low
+            {
                 self.wake(state, crates, index);
             }
         }
@@ -676,12 +774,10 @@ impl Hazards {
 
             last = index;
             let prop = &self.props[index as usize];
-            found.push(shove_resolver::Candidate::new(
-                first + index,
-                crate_.pos,
-                prop.radius,
-                prop.height,
-            ));
+            found.push(
+                shove_resolver::Candidate::new(first + index, crate_.pos, prop.radius, prop.height)
+                    .boxed(prop.half),
+            );
         }
 
         found
@@ -823,6 +919,10 @@ impl Hazards {
             }
 
             if crate_.body == PropBody::Floating {
+                if self.still[index as usize] == 1 {
+                    continue;
+                }
+
                 let mut afloat = Vec2::new(crate_.vel.x, crate_.vel.z)
                     + (downhill * self.rules.crate_float_pull);
                 let flowing = match &self.currents {
@@ -865,8 +965,12 @@ impl Hazards {
             let prop = crate_.prop as usize;
             self.feet_before[prop] = crate_.pos.y;
             self.came_from[prop] = Vec2::new(crate_.pos.x, crate_.pos.z);
+            self.pins[prop] = 0;
             let reach = Vec2::new(crate_.vel.x, crate_.vel.z).length() * Ticks::SECONDS_PER_TICK;
-            steps = SimMath::max_i32(steps, SimMath::ceil_to_int(reach / self.props[prop].radius));
+            // A box by the circle within its thinner side, not by its corners' rounding.
+            let half = self.props[prop].half;
+            let thin = self.props[prop].radius + SimMath::min(half.x, half.y);
+            steps = SimMath::max_i32(steps, SimMath::ceil_to_int(reach / thin));
         }
 
         let dt = Ticks::SECONDS_PER_TICK / steps as f64;
@@ -887,18 +991,26 @@ impl Hazards {
                 at = Self::after(crates, at, index);
             }
 
+            for &index in crates.iter() {
+                self.due[index as usize] = self.due_at_first(index as usize);
+            }
+
             // Each meets the others where they stand now: Surfaces is told of each as it moves.
-            for _contact_pass in 0..Movement::CONTACT_PASSES {
+            for contact_pass in 0..Movement::CONTACT_PASSES {
                 let mut held = false;
                 at = 0;
                 while at < crates.len() {
                     let index = crates[at];
-                    let blocked = self.blockers(state, crates, index, tick);
-                    let railed = self.railings(state, index, pose, tick, events);
-                    if blocked || railed {
-                        self.stand_one(state, index, pose);
-                        self.stir_near(state, crates, index);
-                        held = true;
+                    // A box is asked again only once it or one standing by it has moved.
+                    if i32::from(self.due[index as usize]) >= contact_pass {
+                        let blocked = self.blockers(state, crates, index, tick);
+                        let railed = self.railings(state, index, pose, tick, events);
+                        if blocked || railed {
+                            self.stand_one(state, index, pose);
+                            self.stir_near(state, crates, index);
+                            self.owe(state, index, contact_pass + 1);
+                            held = true;
+                        }
                     }
 
                     at = Self::after(crates, at, index);
@@ -909,6 +1021,41 @@ impl Hazards {
                 }
             }
         }
+    }
+
+    /// A round prop is asked in every pass, as ever; a box once, then as those by it move.
+    fn due_at_first(&self, prop: usize) -> i8 {
+        if self.props[prop].half == Vec2::ZERO || self.solid[prop] == 0 {
+            i8::MAX
+        } else if self.still[prop] == 1 {
+            -1
+        } else {
+            0
+        }
+    }
+
+    /// It moved: the boxes that may meet it where it stands now are asked up to pass `until`.
+    fn owe(&mut self, state: &MatchState, index: i32, until: i32) {
+        let at = index as usize;
+        if !self.boxes || self.solid[at] == 0 {
+            return;
+        }
+
+        let until = until as i8;
+        self.due[at] = self.due[at].max(until);
+        let pos = state.props[at].pos;
+        let mut reached = std::mem::take(&mut self.reached);
+        let reach = self.props[at].reach();
+        (self.surfaces.borrow().stands).near_into(&mut reached, pos.x, pos.z, reach, index);
+        for &near in &reached {
+            // One left still is not asked: what moves against it moves off it alone.
+            if self.still[near as usize] == 0 {
+                let due = &mut self.due[near as usize];
+                *due = (*due).max(until);
+            }
+        }
+
+        self.reached = reached;
     }
 
     /// A crate woken in its turn may have come before the one at `at`.
@@ -939,7 +1086,7 @@ impl Hazards {
             self.feet_before[crate_.prop as usize],
             crate_.pos.z,
         );
-        let contacts = self.surfaces.borrow().obstacle_contacts(
+        let contacts = self.surfaces.borrow().box_contacts(
             &ObstacleBody {
                 ship_point: feet,
                 radius: prop.radius,
@@ -950,9 +1097,26 @@ impl Hazards {
                 crawl_reach: -1.0,
                 there: true,
             },
-            Some(&self.blocking),
+            prop.half,
         );
+        // A box only flush with what holds it is held, and asks no pass more.
+        let flush = if prop.half == Vec2::ZERO {
+            f64::NEG_INFINITY
+        } else {
+            Self::FLUSH
+        };
+        let mut blocked = false;
+        let boxed = prop.half != Vec2::ZERO;
         for contact in &contacts {
+            blocked |= contact.depth > flush;
+            let pull = self.pulls[index as usize];
+            if boxed && pull.dot(contact.normal) < 0.0 {
+                let aside = pull.cross(contact.normal);
+                let left = u8::from(aside <= Self::SQUARE_ON);
+                let right = u8::from(aside >= -Self::SQUARE_ON) << 1;
+                self.pins[index as usize] |= left | right;
+            }
+
             if contact.prop == -1 {
                 Self::hold(&mut state.props[index as usize], contact);
             } else {
@@ -961,7 +1125,7 @@ impl Hazards {
             }
         }
 
-        !contacts.is_empty()
+        blocked
     }
 
     /// The faster crate hands on its shover within credit_window.
@@ -1034,16 +1198,15 @@ impl Hazards {
             let prop = &self.props[crate_.prop as usize];
             let surfaces = self.surfaces.borrow();
             if crate_.body == PropBody::Airborne {
-                surfaces.airborne_rail_contacts(
+                surfaces.airborne_box_rail_contacts(
                     crate_.pos,
                     self.came_from[crate_.prop as usize],
                     prop.radius,
-                    prop.height,
-                    self.rules.railing_height,
-                    Some(&self.railing),
+                    prop.half,
+                    (prop.height, self.rules.railing_height),
                 )
             } else {
-                surfaces.rail_contacts(
+                surfaces.box_rail_contacts(
                     &RailBody {
                         ship_point: crate_.pos,
                         radius: prop.radius,
@@ -1051,8 +1214,7 @@ impl Hazards {
                         step: self.rules.step_height,
                         railing_height: self.rules.railing_height,
                     },
-                    None,
-                    Some(&self.railing),
+                    prop.half,
                 )
             }
         };
@@ -1157,15 +1319,16 @@ impl Hazards {
             }
 
             let radius = self.props[prop_at].radius;
+            let half = self.props[prop_at].half;
             let height = self.props[prop_at].height;
             let reach = radius + self.rules.body_radius;
             // Clear of the box round every body, as most crates are.
             let clear = reach + Self::REACH_SLACK;
             let pos = state.props[crate_at].pos;
-            if pos.x <= box_[0] - clear
-                || pos.x >= box_[1] + clear
-                || pos.z <= box_[2] - clear
-                || pos.z >= box_[3] + clear
+            if pos.x <= box_[0] - (half.x + clear)
+                || pos.x >= box_[1] + (half.x + clear)
+                || pos.z <= box_[2] - (half.y + clear)
+                || pos.z >= box_[3] + (half.y + clear)
             {
                 continue;
             }
@@ -1175,10 +1338,9 @@ impl Hazards {
                 let player_pos = state.seats[seat].pos;
                 let crate_pos = state.props[crate_at].pos;
                 let offset = Vec2::new(player_pos.x - crate_pos.x, player_pos.z - crate_pos.z);
-                let distance = offset.length();
-                if distance >= reach {
+                let Some((normal, overlap)) = PlaneShapes::prop_meets(offset, half, reach) else {
                     continue;
-                }
+                };
 
                 if player_pos.y + self.rules.step_height >= crate_pos.y + height
                     || player_pos.y + self.rules.body_height <= crate_pos.y
@@ -1192,17 +1354,12 @@ impl Hazards {
                     continue;
                 }
 
-                let normal = if distance > 0.0 {
-                    offset / distance
-                } else {
-                    Vec2::RIGHT
-                };
                 self.wake(state, crates, index);
                 self.collide(
                     &mut state.props[crate_at],
                     &mut state.seats[seat],
                     normal,
-                    reach - distance,
+                    overlap,
                     tick,
                     events,
                 );
@@ -1211,7 +1368,7 @@ impl Hazards {
                     &self.rules,
                     &mut state.seats[seat],
                     &mut state.props[crate_at],
-                    reach,
+                    (half, reach),
                 );
                 box_ = Self::box_of(&state.seats, &bodies);
                 // The body moved: a later crate it now reaches is asked in its turn.
@@ -1423,7 +1580,7 @@ impl Hazards {
             let crate_ = &mut state.props[index as usize];
             if crate_.body != PropBody::Floating {
                 let kind = &self.kinds[crate_.prop as usize];
-                if pose.water_height(crate_.pos) - crate_.pos.y < kind.lift(&self.rules) {
+                if pose.water_height(crate_.pos) - crate_.pos.y < self.lifts[crate_.prop as usize] {
                     continue;
                 }
 
@@ -1458,7 +1615,8 @@ impl Hazards {
         let water = pose.water_height(crate_.pos);
         crate_.surface = floor_surface;
         crate_.vel = crate_.vel.with_y(0.0);
-        if water - floor_height < kind.lift(&self.rules) - self.rules.crate_aground_slack {
+        let lift = self.lifts[crate_.prop as usize];
+        if water - floor_height < lift - self.rules.crate_aground_slack {
             crate_.body = PropBody::Grounded;
             crate_.pos = crate_.pos.with_y(floor_height);
             return false;

@@ -1061,7 +1061,8 @@
       "bottom": 4.8,
       "top": 5.55,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1072,7 +1073,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1083,7 +1085,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1094,7 +1097,8 @@
       "bottom": 4.8,
       "top": 5.55,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1105,7 +1109,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1116,7 +1121,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1127,7 +1133,8 @@
       "bottom": 4.8,
       "top": 5.55,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1138,7 +1145,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1149,7 +1157,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1160,7 +1169,8 @@
       "bottom": 4.8,
       "top": 5.55,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1171,7 +1181,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1182,7 +1193,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",

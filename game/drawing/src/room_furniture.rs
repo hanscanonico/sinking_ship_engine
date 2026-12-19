@@ -59,6 +59,8 @@ pub(crate) const HOLD_AREA: f64 = 40.0;
 pub struct Piece<'a> {
     pub blocker: &'a ShipBlocker,
     pub index: usize,
+    /// The prop a match has it as (`ShipBlocker::prop`).
+    pub loose: Option<usize>,
     pub room: &'a ShipRoom,
     pub room_index: usize,
     pub kind: FurnitureKind,
@@ -116,6 +118,7 @@ pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
             pieces.push(Piece {
                 blocker,
                 index,
+                loose: usize::try_from(blocker.prop).ok(),
                 room,
                 room_index,
                 kind: named.unwrap_or_else(|| kind_of(blocker, room, use_ == Use::Dining)),

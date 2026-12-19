@@ -1,0 +1,26 @@
+{
+  "class": "PropKind",
+  "holdable": false,
+  "solid": true,
+  "lid": true,
+  "radius": 0.0,
+  "height": 0.0,
+  "draft": 0.0,
+  "floats_aboard": true,
+  "gives_way": true,
+  "harmless": false,
+  "carry_walk": 0.0,
+  "carry_brace": false,
+  "carry_charge": false,
+  "loose_on_charge": false,
+  "afloat": false,
+  "sea_cold_rate": 0.0,
+  "loosened": {
+    "class": "Loosened",
+    "density": 80.0,
+    "grip_angle_deg": 24.0,
+    "friction": 8.0,
+    "corner": 0.08,
+    "sunk_share": 0.6
+  }
+}

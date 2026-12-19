@@ -106999,7 +106999,8 @@
       "bottom": 5.5,
       "top": 6.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107010,7 +107011,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107021,7 +107023,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107032,7 +107035,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107043,7 +107047,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107054,7 +107059,8 @@
       "bottom": 5.5,
       "top": 6.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107065,7 +107071,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107076,7 +107083,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107087,7 +107095,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107098,7 +107107,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107109,7 +107119,8 @@
       "bottom": 5.5,
       "top": 6.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107120,7 +107131,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107131,7 +107143,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107142,7 +107155,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107153,7 +107167,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107164,7 +107179,8 @@
       "bottom": 5.5,
       "top": 6.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107175,7 +107191,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107186,7 +107203,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107197,7 +107215,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107208,7 +107227,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107219,7 +107239,8 @@
       "bottom": 5.5,
       "top": 6.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107230,7 +107251,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107241,7 +107263,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107252,7 +107275,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107263,7 +107287,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107274,7 +107299,8 @@
       "bottom": 5.5,
       "top": 6.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107285,7 +107311,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107296,7 +107323,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107307,7 +107335,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107318,7 +107347,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107329,7 +107359,8 @@
       "bottom": 5.5,
       "top": 6.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107340,7 +107371,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107351,7 +107383,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107362,7 +107395,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107373,7 +107407,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107384,7 +107419,8 @@
       "bottom": 5.5,
       "top": 6.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107395,7 +107431,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107406,7 +107443,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107417,7 +107455,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107428,7 +107467,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107439,7 +107479,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107450,7 +107491,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107461,7 +107503,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107472,7 +107515,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107483,7 +107527,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107494,7 +107539,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107505,7 +107551,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107516,7 +107563,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107527,7 +107575,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107538,7 +107587,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107549,7 +107599,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107560,7 +107611,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107571,7 +107623,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107582,7 +107635,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107593,7 +107647,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107604,7 +107659,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107615,7 +107671,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107626,7 +107683,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107637,7 +107695,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107648,7 +107707,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107659,7 +107719,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107670,7 +107731,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107681,7 +107743,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107692,7 +107755,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107703,7 +107767,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107714,7 +107779,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107725,7 +107791,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107736,7 +107803,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107747,7 +107815,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107758,7 +107827,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107769,7 +107839,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107780,7 +107851,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107791,7 +107863,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107802,7 +107875,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107813,7 +107887,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107824,7 +107899,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107835,7 +107911,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107846,7 +107923,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107857,7 +107935,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107868,7 +107947,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107879,7 +107959,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107890,7 +107971,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107901,7 +107983,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107912,7 +107995,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107923,7 +108007,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107934,7 +108019,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107945,7 +108031,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107956,7 +108043,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107967,7 +108055,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107978,7 +108067,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -107989,7 +108079,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108000,7 +108091,8 @@
       "bottom": 5.5,
       "top": 6.26,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108011,7 +108103,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108022,7 +108115,8 @@
       "bottom": 5.5,
       "top": 6.26,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108033,7 +108127,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108044,7 +108139,8 @@
       "bottom": 5.5,
       "top": 6.26,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108055,7 +108151,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108066,7 +108163,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108077,7 +108175,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108088,7 +108187,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108099,7 +108199,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108110,7 +108211,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108121,7 +108223,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108132,7 +108235,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108143,7 +108247,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108154,7 +108259,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108165,7 +108271,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108176,7 +108283,8 @@
       "bottom": 5.5,
       "top": 6.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108187,7 +108295,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108198,7 +108307,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108209,7 +108319,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108220,7 +108331,8 @@
       "bottom": 2.75,
       "top": 3.5,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108231,7 +108343,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108242,7 +108355,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108253,7 +108367,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108264,7 +108379,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108275,7 +108391,8 @@
       "bottom": 2.75,
       "top": 3.5,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108286,7 +108403,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108297,7 +108415,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108308,7 +108427,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108319,7 +108439,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108330,7 +108451,8 @@
       "bottom": 2.75,
       "top": 3.5,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108341,7 +108463,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108352,7 +108475,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108363,7 +108487,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108374,7 +108499,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108385,7 +108511,8 @@
       "bottom": 2.75,
       "top": 3.5,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108396,7 +108523,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108407,7 +108535,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108418,7 +108547,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108429,7 +108559,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108440,7 +108571,8 @@
       "bottom": 2.75,
       "top": 3.5,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108451,7 +108583,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108462,7 +108595,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108473,7 +108607,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108484,7 +108619,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108495,7 +108631,8 @@
       "bottom": 2.75,
       "top": 3.5,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108506,7 +108643,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108517,7 +108655,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108528,7 +108667,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108539,7 +108679,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108550,7 +108691,8 @@
       "bottom": 2.75,
       "top": 3.5,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108561,7 +108703,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108572,7 +108715,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108583,7 +108727,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108594,7 +108739,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108605,7 +108751,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108616,7 +108763,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108627,7 +108775,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108638,7 +108787,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108649,7 +108799,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108660,7 +108811,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108671,7 +108823,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108682,7 +108835,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108693,7 +108847,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108704,7 +108859,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108715,7 +108871,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108726,7 +108883,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108737,7 +108895,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108748,7 +108907,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108759,7 +108919,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108770,7 +108931,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108781,7 +108943,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108792,7 +108955,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108803,7 +108967,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108814,7 +108979,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108825,7 +108991,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108836,7 +109003,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108847,7 +109015,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108858,7 +109027,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108869,7 +109039,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108880,7 +109051,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108891,7 +109063,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108902,7 +109075,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108913,7 +109087,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108924,7 +109099,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108935,7 +109111,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108946,7 +109123,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108957,7 +109135,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108968,7 +109147,8 @@
       "bottom": 2.75,
       "top": 3.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108979,7 +109159,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -108990,7 +109171,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109001,7 +109183,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109012,7 +109195,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109023,7 +109207,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109034,7 +109219,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109045,7 +109231,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109056,7 +109243,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109067,7 +109255,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109078,7 +109267,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109089,7 +109279,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109100,7 +109291,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109111,7 +109303,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109122,7 +109315,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109133,7 +109327,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109144,7 +109339,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109155,7 +109351,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109166,7 +109363,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109177,7 +109375,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109188,7 +109387,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109199,7 +109399,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109210,7 +109411,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109221,7 +109423,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109232,7 +109435,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109243,7 +109447,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109254,7 +109459,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109265,7 +109471,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109276,7 +109483,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109287,7 +109495,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109298,7 +109507,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109309,7 +109519,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109320,7 +109531,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109331,7 +109543,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109342,7 +109555,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109353,7 +109567,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109364,7 +109579,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109375,7 +109591,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109386,7 +109603,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109397,7 +109615,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109408,7 +109627,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109419,7 +109639,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109430,7 +109651,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109441,7 +109663,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109452,7 +109675,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109463,7 +109687,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109474,7 +109699,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109485,7 +109711,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109496,7 +109723,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109507,7 +109735,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109518,7 +109747,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109529,7 +109759,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109540,7 +109771,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109551,7 +109783,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109562,7 +109795,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109573,7 +109807,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109584,7 +109819,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109595,7 +109831,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109606,7 +109843,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109617,7 +109855,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109628,7 +109867,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109639,7 +109879,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109650,7 +109891,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109661,7 +109903,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109672,7 +109915,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109683,7 +109927,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109694,7 +109939,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109705,7 +109951,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109716,7 +109963,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109727,7 +109975,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109738,7 +109987,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109749,7 +109999,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109760,7 +110011,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109771,7 +110023,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109782,7 +110035,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109793,7 +110047,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109804,7 +110059,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109815,7 +110071,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109826,7 +110083,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109837,7 +110095,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109848,7 +110107,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109859,7 +110119,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109870,7 +110131,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109881,7 +110143,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109892,7 +110155,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109903,7 +110167,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109914,7 +110179,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109925,7 +110191,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109936,7 +110203,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109947,7 +110215,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109958,7 +110227,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109969,7 +110239,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109980,7 +110251,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -109991,7 +110263,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110002,7 +110275,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110013,7 +110287,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110024,7 +110299,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110035,7 +110311,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110046,7 +110323,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110057,7 +110335,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110068,7 +110347,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110079,7 +110359,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110090,7 +110371,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110101,7 +110383,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110112,7 +110395,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110123,7 +110407,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110134,7 +110419,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110145,7 +110431,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110156,7 +110443,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110167,7 +110455,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110178,7 +110467,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110189,7 +110479,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110200,7 +110491,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110211,7 +110503,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110222,7 +110515,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110233,7 +110527,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110244,7 +110539,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110255,7 +110551,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110266,7 +110563,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110277,7 +110575,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110288,7 +110587,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110299,7 +110599,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110310,7 +110611,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110321,7 +110623,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110332,7 +110635,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110343,7 +110647,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110354,7 +110659,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110365,7 +110671,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110376,7 +110683,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110387,7 +110695,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110398,7 +110707,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110409,7 +110719,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110420,7 +110731,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110431,7 +110743,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110442,7 +110755,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110453,7 +110767,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110464,7 +110779,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110475,7 +110791,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110486,7 +110803,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110497,7 +110815,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110508,7 +110827,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110519,7 +110839,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110530,7 +110851,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110541,7 +110863,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110552,7 +110875,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110563,7 +110887,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110574,7 +110899,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110585,7 +110911,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110596,7 +110923,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110607,7 +110935,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110618,7 +110947,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110629,7 +110959,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110640,7 +110971,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110651,7 +110983,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110662,7 +110995,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110673,7 +111007,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110684,7 +111019,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110695,7 +111031,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110706,7 +111043,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110717,7 +111055,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110728,7 +111067,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110739,7 +111079,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110750,7 +111091,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110761,7 +111103,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110772,7 +111115,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110783,7 +111127,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110794,7 +111139,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110805,7 +111151,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110816,7 +111163,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110827,7 +111175,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110838,7 +111187,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110849,7 +111199,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110860,7 +111211,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110871,7 +111223,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110882,7 +111235,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110893,7 +111247,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110904,7 +111259,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110915,7 +111271,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110926,7 +111283,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110937,7 +111295,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110948,7 +111307,8 @@
       "bottom": -3.1875,
       "top": -2.4875,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110959,7 +111319,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110970,7 +111331,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110981,7 +111343,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -110992,7 +111355,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111003,7 +111367,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111014,7 +111379,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111025,7 +111391,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111036,7 +111403,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111047,7 +111415,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111058,7 +111427,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111069,7 +111439,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111080,7 +111451,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111091,7 +111463,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111102,7 +111475,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111113,7 +111487,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111124,7 +111499,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111135,7 +111511,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111146,7 +111523,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111157,7 +111535,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111168,7 +111547,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111179,7 +111559,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111190,7 +111571,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111201,7 +111583,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111212,7 +111595,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111223,7 +111607,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111234,7 +111619,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111245,7 +111631,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111256,7 +111643,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111267,7 +111655,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111278,7 +111667,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111289,7 +111679,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111300,7 +111691,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111311,7 +111703,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111322,7 +111715,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111333,7 +111727,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111344,7 +111739,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111355,7 +111751,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111366,7 +111763,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111377,7 +111775,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111388,7 +111787,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111399,7 +111799,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111410,7 +111811,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111421,7 +111823,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111432,7 +111835,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111443,7 +111847,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111454,7 +111859,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111465,7 +111871,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111476,7 +111883,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111487,7 +111895,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111498,7 +111907,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111509,7 +111919,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111520,7 +111931,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111531,7 +111943,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111542,7 +111955,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111553,7 +111967,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111564,7 +111979,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111575,7 +111991,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -111586,7 +112003,8 @@
       "bottom": -8.5625,
       "top": -7.8125,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -115821,7 +116239,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116052,7 +116471,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116118,7 +116538,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116151,7 +116572,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116184,7 +116606,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116228,7 +116651,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116261,7 +116685,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116294,7 +116719,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116459,7 +116885,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116503,7 +116930,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116536,7 +116964,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116580,7 +117009,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116613,7 +117043,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116657,7 +117088,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116690,7 +117122,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116734,7 +117167,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116767,7 +117201,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116811,7 +117246,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116844,7 +117280,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116888,7 +117325,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116932,7 +117370,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -116965,7 +117404,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117009,7 +117449,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117042,7 +117483,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117086,7 +117528,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117119,7 +117562,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117163,7 +117607,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117196,7 +117641,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117240,7 +117686,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117273,7 +117720,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117317,7 +117765,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117350,7 +117799,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117383,7 +117833,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117416,7 +117867,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117449,7 +117901,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117482,7 +117935,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117702,7 +118156,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117768,7 +118223,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117834,7 +118290,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117900,7 +118357,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -117966,7 +118424,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118208,7 +118667,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118274,7 +118734,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118340,7 +118801,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118406,7 +118868,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118472,7 +118935,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118571,7 +119035,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118604,7 +119069,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118637,7 +119103,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118670,7 +119137,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118703,7 +119171,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118890,7 +119359,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118934,7 +119404,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -118978,7 +119449,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119011,7 +119483,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119044,7 +119517,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119077,7 +119551,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119110,7 +119585,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119187,7 +119663,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119220,7 +119697,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119374,7 +119852,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119407,7 +119886,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119440,7 +119920,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119473,7 +119954,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119506,7 +119988,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119539,7 +120022,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119572,7 +120056,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119627,7 +120112,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119704,7 +120190,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119737,7 +120224,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119913,7 +120401,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -119957,7 +120446,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120001,7 +120491,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120045,7 +120536,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120177,7 +120669,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120419,7 +120912,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120452,7 +120946,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120485,7 +120980,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120518,7 +121014,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120551,7 +121048,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120606,7 +121104,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120639,7 +121138,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120694,7 +121194,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120738,7 +121239,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120782,7 +121284,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120826,7 +121329,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120870,7 +121374,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120914,7 +121419,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -120958,7 +121464,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -121024,7 +121531,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -121079,7 +121587,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -123807,7 +124316,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -124379,7 +124889,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136116,7 +136627,8 @@
       "bottom": 8.375,
       "top": 8.825,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136127,7 +136639,8 @@
       "bottom": 8.375,
       "top": 8.825,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136138,7 +136651,8 @@
       "bottom": 8.375,
       "top": 9.125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136149,7 +136663,8 @@
       "bottom": 8.375,
       "top": 9.125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136160,7 +136675,8 @@
       "bottom": 8.375,
       "top": 9.125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136248,7 +136764,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136259,7 +136776,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136270,7 +136788,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136281,7 +136800,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136292,7 +136812,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136303,7 +136824,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136325,7 +136847,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136336,7 +136859,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136369,7 +136893,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136380,7 +136905,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136402,7 +136928,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136413,7 +136940,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136435,7 +136963,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136446,7 +136975,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136556,7 +137086,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136578,7 +137109,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136600,7 +137132,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136611,7 +137144,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136633,7 +137167,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136699,7 +137234,8 @@
       "bottom": 8.375,
       "top": 8.825,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136710,7 +137246,8 @@
       "bottom": 8.375,
       "top": 8.825,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136721,7 +137258,8 @@
       "bottom": 8.375,
       "top": 8.825,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136732,7 +137270,8 @@
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136743,7 +137282,8 @@
       "bottom": 8.375,
       "top": 9.275,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -136754,7 +137294,8 @@
       "bottom": 5.5,
       "top": 5.95,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -137018,7 +137559,8 @@
       "bottom": 5.5,
       "top": 6.26,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -137029,7 +137571,8 @@
       "bottom": 5.5,
       "top": 6.4,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -137205,7 +137748,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -137216,7 +137760,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -137370,7 +137915,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -137381,7 +137927,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -137392,7 +137939,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -137403,7 +137951,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138085,7 +138634,8 @@
       "bottom": 2.75,
       "top": 3.51,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138294,7 +138844,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138305,7 +138856,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138316,7 +138868,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138349,7 +138902,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138360,7 +138914,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138371,7 +138926,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138382,7 +138938,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138393,7 +138950,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138404,7 +138962,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138437,7 +138996,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138448,7 +139008,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138459,7 +139020,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138470,7 +139032,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138481,7 +139044,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138492,7 +139056,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138503,7 +139068,8 @@
       "bottom": 2.75,
       "top": 3.2,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138954,7 +139520,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138965,7 +139532,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138976,7 +139544,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138987,7 +139556,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "bench"
+      "name": "bench",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -138998,7 +139568,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139009,7 +139580,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139020,7 +139592,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139031,7 +139604,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139185,7 +139759,8 @@
       "bottom": 0.0,
       "top": 0.76,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139196,7 +139771,8 @@
       "bottom": 0.0,
       "top": 0.9,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139317,7 +139893,8 @@
       "bottom": 0.0,
       "top": 0.76,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139328,7 +139905,8 @@
       "bottom": 0.0,
       "top": 0.9,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139350,7 +139928,8 @@
       "bottom": 0.0,
       "top": 0.76,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139361,7 +139940,8 @@
       "bottom": 0.0,
       "top": 0.9,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139570,7 +140150,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139614,7 +140195,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139625,7 +140207,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139636,7 +140219,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139647,7 +140231,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139658,7 +140243,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -139669,7 +140255,8 @@
       "bottom": 0.0,
       "top": 0.75,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140098,7 +140685,8 @@
       "bottom": 0.0,
       "top": 0.76,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140109,7 +140697,8 @@
       "bottom": 0.0,
       "top": 0.9,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140307,7 +140896,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140318,7 +140908,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140329,7 +140920,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140351,7 +140943,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140362,7 +140955,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140373,7 +140967,8 @@
       "bottom": 0.0,
       "top": 0.45,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140406,7 +141001,8 @@
       "bottom": 0.0,
       "top": 0.76,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140417,7 +141013,8 @@
       "bottom": 0.0,
       "top": 0.9,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140428,7 +141025,8 @@
       "bottom": 0.0,
       "top": 0.76,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140439,7 +141037,8 @@
       "bottom": 0.0,
       "top": 0.9,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140450,7 +141049,8 @@
       "bottom": 0.0,
       "top": 0.76,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140461,7 +141061,8 @@
       "bottom": 0.0,
       "top": 0.9,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140967,7 +141568,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -140978,7 +141580,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141011,7 +141614,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141022,7 +141626,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141033,7 +141638,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141044,7 +141650,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141055,7 +141662,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141066,7 +141674,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141077,7 +141686,8 @@
       "bottom": 1.5625,
       "top": 2.3125,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141726,7 +142336,8 @@
       "bottom": -2.1875,
       "top": -1.7375,
       "fitted": false,
-      "name": "bench"
+      "name": "bench",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141737,7 +142348,8 @@
       "bottom": -2.1875,
       "top": -1.7375,
       "fitted": false,
-      "name": "bench"
+      "name": "bench",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141880,7 +142492,8 @@
       "bottom": -2.9375,
       "top": -2.4875,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -141891,7 +142504,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142210,7 +142824,8 @@
       "bottom": -3.1875,
       "top": -2.4275,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142364,7 +142979,8 @@
       "bottom": -3.1875,
       "top": -2.4275,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142375,7 +142991,8 @@
       "bottom": -3.1875,
       "top": -2.2875,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142606,7 +143223,8 @@
       "bottom": -3.1875,
       "top": -2.4275,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142617,7 +143235,8 @@
       "bottom": -3.1875,
       "top": -2.2875,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142672,7 +143291,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142683,7 +143303,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142694,7 +143315,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142705,7 +143327,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142716,7 +143339,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142727,7 +143351,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142738,7 +143363,8 @@
       "bottom": -3.1875,
       "top": -2.7375,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142804,7 +143430,8 @@
       "bottom": -3.1875,
       "top": -2.4275,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -142815,7 +143442,8 @@
       "bottom": -3.1875,
       "top": -2.2875,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143211,7 +143839,8 @@
       "bottom": -1.25,
       "top": -0.8,
       "fitted": false,
-      "name": "bench"
+      "name": "bench",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143222,7 +143851,8 @@
       "bottom": -1.25,
       "top": -0.8,
       "fitted": false,
-      "name": "bench"
+      "name": "bench",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143233,7 +143863,8 @@
       "bottom": -1.25,
       "top": -0.8,
       "fitted": false,
-      "name": "bench"
+      "name": "bench",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143244,7 +143875,8 @@
       "bottom": -1.25,
       "top": -0.8,
       "fitted": false,
-      "name": "bench"
+      "name": "bench",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143255,7 +143887,8 @@
       "bottom": -1.25,
       "top": -0.8,
       "fitted": false,
-      "name": "bench"
+      "name": "bench",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143530,7 +144163,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143541,7 +144175,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143618,7 +144253,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143684,7 +144320,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143695,7 +144332,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143750,7 +144388,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143761,7 +144400,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143794,7 +144434,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -143805,7 +144446,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144322,7 +144964,8 @@
       "bottom": -5.9375,
       "top": -5.4875,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144333,7 +144976,8 @@
       "bottom": -5.9375,
       "top": -5.4875,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144344,7 +144988,8 @@
       "bottom": -5.9375,
       "top": -5.4875,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144366,7 +145011,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144377,7 +145023,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144410,7 +145057,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144663,7 +145311,8 @@
       "bottom": -5.9375,
       "top": -5.4875,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144685,7 +145334,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144696,7 +145346,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144718,7 +145369,8 @@
       "bottom": -5.9375,
       "top": -5.1875,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144729,7 +145381,8 @@
       "bottom": -5.9375,
       "top": -5.1875,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144740,7 +145393,8 @@
       "bottom": -5.9375,
       "top": -5.1875,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144751,7 +145405,8 @@
       "bottom": -5.9375,
       "top": -5.1875,
       "fitted": false,
-      "name": "mess_table"
+      "name": "mess_table",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144773,7 +145428,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144806,7 +145462,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144960,7 +145617,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -144971,7 +145629,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -145862,7 +146521,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -145873,7 +146533,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -145906,7 +146567,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -145917,7 +146579,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -146203,7 +146866,8 @@
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -146214,7 +146878,8 @@
       "bottom": -5.9375,
       "top": -5.0375,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147226,7 +147891,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147237,7 +147903,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147622,7 +148289,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147809,7 +148477,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147853,7 +148522,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147864,7 +148534,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147886,7 +148557,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147897,7 +148569,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147919,7 +148592,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147930,7 +148604,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147952,7 +148627,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147963,7 +148639,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147985,7 +148662,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -147996,7 +148674,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148018,7 +148697,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148040,7 +148720,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148062,7 +148743,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148073,7 +148755,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148172,7 +148855,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148205,7 +148889,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148370,7 +149055,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148381,7 +149067,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148557,7 +149244,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148568,7 +149256,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148645,7 +149334,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148656,7 +149346,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148667,7 +149358,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148678,7 +149370,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148689,7 +149382,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148700,7 +149394,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148711,7 +149406,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148722,7 +149418,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148733,7 +149430,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "settee"
+      "name": "settee",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148744,7 +149442,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -148755,7 +149454,8 @@
       "bottom": -8.5625,
       "top": -8.1125,
       "fitted": false,
-      "name": "armchair"
+      "name": "armchair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -149030,7 +149730,8 @@
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -149041,7 +149742,8 @@
       "bottom": -8.5625,
       "top": -7.6625,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -149525,7 +150227,8 @@
       "bottom": -11.0,
       "top": -10.24,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -149536,7 +150239,8 @@
       "bottom": -11.0,
       "top": -10.1,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -149547,7 +150251,8 @@
       "bottom": -11.0,
       "top": -10.24,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -149558,7 +150263,8 @@
       "bottom": -11.0,
       "top": -10.1,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -149569,7 +150275,8 @@
       "bottom": -11.0,
       "top": -10.24,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "writing_desk",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -149580,7 +150287,8 @@
       "bottom": -11.0,
       "top": -10.1,
       "fitted": false,
-      "name": "chair"
+      "name": "chair",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
