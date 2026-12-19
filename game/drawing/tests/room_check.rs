@@ -7,7 +7,9 @@ use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::ship_prop::ShipProp;
 use sim::ship_room::ShipRoom;
+use sim::vec3::Vec3;
 use sim::IndexRules;
 use std::sync::Arc;
 
@@ -97,7 +99,7 @@ const STILL_WRONG: [(&str, Rule, usize); 11] = [
     ("titanic", Rule::DoorwayBlocked, 8),
     ("titanic", Rule::FacesAWall, 6),
     ("titanic", Rule::DeskWithoutChair, 14),
-    ("titanic", Rule::Missing, 39),
+    ("titanic", Rule::Missing, 37),
     ("trawler", Rule::Missing, 1),
     ("tug", Rule::Missing, 1),
 ];
@@ -160,6 +162,27 @@ fn a_table_wants_seats_and_a_mess_table_brings_its_own() {
         !found(&findings, Rule::TableWithoutSeats, saloon),
         "{findings:?}"
     );
+}
+
+#[test]
+fn a_dining_room_laid_with_loose_tables_has_its_table() {
+    let mut layout = common::load_ship("steamer");
+    layout.rooms.push(ShipRoom {
+        name: "dining saloon".to_owned(),
+        area: Rect2::from_xywh(100.0, 0.0, 6.0, 6.0),
+        ..ShipRoom::default()
+    });
+    let dining = layout.rooms.len() - 1;
+    let bare = furniture(layout.clone());
+    assert!(found(&bare, Rule::Missing, dining), "{bare:?}");
+
+    layout.props.push(ShipProp {
+        kind: "dining_table".to_owned(),
+        pos: Vec3::new(103.0, 0.0, 3.0),
+        ..ShipProp::default()
+    });
+    let laid = furniture(layout);
+    assert!(!found(&laid, Rule::Missing, dining), "{laid:?}");
 }
 
 #[test]
