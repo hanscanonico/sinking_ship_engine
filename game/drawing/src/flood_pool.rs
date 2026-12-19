@@ -32,6 +32,8 @@ const MARK_SINKS: f32 = 0.006;
 pub const DRIES: f32 = 150.0;
 /// Of a floor's wetness, what each column further from the water loses: it laps ahead of its edge.
 const LAPS_LESS: f32 = 0.3;
+/// Soaks a wet edge takes to lap as far as it goes from water just shown.
+const LAPS: usize = 6;
 
 /// A deck's water by column. Elevations are metres along the world's up from her origin.
 pub struct Pool {
@@ -422,6 +424,13 @@ impl Pool {
         [u, v]
     }
 
+    /// A wet edge whole at once, as frames standing still would leave it: for water first shown.
+    pub fn steep(&mut self, deck: &Deck) {
+        for _ in 0..LAPS {
+            self.soak(deck, 0.0);
+        }
+    }
+
     /// What the water touched is wet, and dries from the top down.
     pub fn soak(&mut self, deck: &Deck, dt: f32) {
         let (from, to) = self.window;
@@ -637,5 +646,20 @@ mod tests {
         assert!(damp(2) < damp(1) && damp(3) < damp(2) && damp(3) > 0.0);
         assert_eq!(damp(5), 0.0, "no further");
         assert_eq!(damp(10), 0.0, "nor through a wall");
+    }
+
+    #[test]
+    fn water_first_shown_is_wet_as_far_as_frames_would_leave_it() {
+        let (deck, mut pool) = flat(12, 12);
+        for at in [deck.at(5, 5), deck.at(6, 5), deck.at(6, 6)] {
+            pool.h[at] = 0.3;
+        }
+        pool.steep(&deck);
+        let once = pool.damp.clone();
+        for _ in 0..8 {
+            pool.soak(&deck, 0.0);
+        }
+        assert_eq!(once, pool.damp);
+        assert!(pool.damp[deck.at(2, 5)] > 0.0 && pool.damp[deck.at(9, 6)] > 0.0);
     }
 }
