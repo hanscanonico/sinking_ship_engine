@@ -284,11 +284,16 @@ pub struct Audio {
 
 impl Audio {
     /// The silent backend with no device or with `SHOAL_AUDIO=silent`; the kit loads on a thread.
-    pub fn new() -> Audio {
-        let engine = AudioEngine::new(EngineConfig {
+    pub fn new(silent: bool) -> Audio {
+        let config = EngineConfig {
             max_voices: VOICES,
             ..EngineConfig::default()
-        });
+        };
+        let engine = if silent {
+            AudioEngine::silent(config)
+        } else {
+            AudioEngine::new(config)
+        };
         log::info!("audio: {}", engine.backend());
         Audio::with_output(Output::Engine(engine), kit_dir())
     }

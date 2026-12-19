@@ -86,6 +86,8 @@ pub struct AppConfig {
     pub splash: Option<shoal_render::Splash>,
     /// Seconds per frame whatever the wall clock says, so a recorded run plays back smooth.
     pub fixed_frame: Option<f64>,
+    /// A run beside someone at the machine: no window shown, no focus, cursor or pad taken.
+    pub unseen: bool,
 }
 
 impl Default for AppConfig {
@@ -104,6 +106,7 @@ impl Default for AppConfig {
             jobs: None,
             splash: None,
             fixed_frame: None,
+            unseen: false,
         }
     }
 }
@@ -235,7 +238,9 @@ impl<G: Game> App<G> {
         };
         f(&mut self.game, &mut ctx);
         if let Some(g) = grab {
-            set_grab(window, g);
+            if !self.config.unseen {
+                set_grab(window, g);
+            }
             self.input.grab(g);
         }
     }
@@ -376,6 +381,35 @@ impl<G: Game> App<G> {
         self.last = Instant::now();
     }
 
+    fn redraw(&mut self, el: &ActiveEventLoop) {
+        if !self.take_renderer() {
+            // What was pressed meanwhile presses nothing of a menu not yet seen.
+            self.input.end_tick();
+            self.input.end_frame();
+            self.pads.skip();
+            self.sweep_splash();
+            std::thread::sleep(MAKING_POLL);
+            if let Some(w) = &self.window {
+                w.request_redraw();
+            }
+            return;
+        }
+        if self.hidden() {
+            return;
+        }
+        self.step();
+        if let Err(e) = self.recover() {
+            return self.fail(el, e);
+        }
+        if self.exit || self.config.max_frames.is_some_and(|m| self.frames >= m) {
+            el.exit();
+            return;
+        }
+        if let Some(w) = &self.window {
+            w.request_redraw();
+        }
+    }
+
     fn hidden(&self) -> bool {
         self.minimised || self.occluded
     }
@@ -408,7 +442,9 @@ impl<G: Game> ApplicationHandler for App<G> {
                 self.config.width,
                 self.config.height,
             ));
-        if self.config.fullscreen {
+        if self.config.unseen {
+            attrs = attrs.with_visible(false).with_active(false);
+        } else if self.config.fullscreen {
             attrs = attrs.with_fullscreen(Some(winit::window::Fullscreen::Borderless(None)));
         }
         let window = match el.create_window(attrs) {
@@ -473,40 +509,20 @@ impl<G: Game> ApplicationHandler for App<G> {
                     self.ctx_call(|g, ctx| g.focus(ctx, focused));
                 }
             }
-            WindowEvent::RedrawRequested => {
-                if !self.take_renderer() {
-                    // What was pressed meanwhile presses nothing of a menu not yet seen.
-                    self.input.end_tick();
-                    self.input.end_frame();
-                    self.pads.skip();
-                    self.sweep_splash();
-                    std::thread::sleep(MAKING_POLL);
-                    if let Some(w) = &self.window {
-                        w.request_redraw();
-                    }
-                    return;
-                }
-                if self.hidden() {
-                    return;
-                }
-                self.step();
-                if let Err(e) = self.recover() {
-                    return self.fail(el, e);
-                }
-                if self.exit || self.config.max_frames.is_some_and(|m| self.frames >= m) {
-                    el.exit();
-                    return;
-                }
-                if let Some(w) = &self.window {
-                    w.request_redraw();
-                }
-            }
+            WindowEvent::RedrawRequested => self.redraw(el),
             _ => {}
         }
     }
 
     fn device_event(&mut self, _el: &ActiveEventLoop, _id: DeviceId, ev: DeviceEvent) {
         self.input.device_event(&ev);
+    }
+
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        // Windows asks no window that is not shown to redraw.
+        if self.config.unseen && self.window.is_some() && self.error.is_none() {
+            self.redraw(el);
+        }
     }
 }
 
@@ -515,6 +531,7 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> 
     let el = EventLoop::new().map_err(AppError::EventLoop)?;
     let pacer = FramePacer::new(config.max_fps);
     let clock = FixedStep::new(config.tick_hz);
+    let focused = !config.unseen;
     let mut app = App {
         config,
         game,
@@ -525,7 +542,7 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> 
         input: Input::default(),
         pads: pad::Pads::none(),
         rumble: (0.0, 0.0),
-        focused: true,
+        focused,
         start: Instant::now(),
         last: Instant::now(),
         clock,
