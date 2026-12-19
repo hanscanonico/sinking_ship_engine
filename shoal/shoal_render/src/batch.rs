@@ -417,9 +417,9 @@ pub(crate) fn radix_sort_high(keys: &mut Vec<u64>, spare: &mut Vec<u64>) {
     }
 }
 
-/// Froth over water last (ADR 0055); ties to the batch order, so every run draws them alike.
-pub(crate) fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32, bool)>) -> Vec<u32> {
-    let mut far: Vec<(bool, f32, u32)> = items
+/// The later its `Flow::over`, the later (ADR 0055); ties to the batch order, alike every run.
+pub(crate) fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32, u8)>) -> Vec<u32> {
+    let mut far: Vec<(u8, f32, u32)> = items
         .map(|(sphere, k, over)| (over, sphere.truncate().distance_squared(eye), k))
         .collect();
     far.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
@@ -582,21 +582,22 @@ mod tests {
         let eye = Vec3::new(0.0, 1.0, 0.0);
         let at = |x: f32, r: f32| Vec4::new(x, 1.0, 0.0, r);
         let items = [
-            (at(2.0, 9.0), 0, false),
-            (at(-8.0, 0.1), 1, false),
-            (at(5.0, 1.0), 2, false),
-            (at(-2.0, 0.5), 3, false),
+            (at(2.0, 9.0), 0, 0),
+            (at(-8.0, 0.1), 1, 0),
+            (at(5.0, 1.0), 2, 0),
+            (at(-2.0, 0.5), 3, 0),
         ];
         assert_eq!(back_to_front(eye, items.into_iter()), vec![1, 2, 0, 3]);
         assert!(back_to_front(eye, std::iter::empty()).is_empty());
-        // Froth over the water, however far, after all of it.
+        // Froth over the water, however far, after all of it; water heaved from it between them.
         let frothed = [
-            (at(0.5, 1.0), 0, false),
-            (at(9.0, 0.5), 1, true),
-            (at(-4.0, 9.0), 2, false),
-            (at(1.0, 0.5), 3, true),
+            (at(0.5, 1.0), 0, 0),
+            (at(9.0, 0.5), 1, 2),
+            (at(-4.0, 9.0), 2, 0),
+            (at(1.0, 0.5), 3, 2),
+            (at(20.0, 0.5), 4, 1),
         ];
-        assert_eq!(back_to_front(eye, frothed.into_iter()), vec![2, 0, 1, 3]);
+        assert_eq!(back_to_front(eye, frothed.into_iter()), vec![2, 0, 4, 1, 3]);
     }
 
     #[test]

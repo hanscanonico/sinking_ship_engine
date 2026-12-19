@@ -32,6 +32,9 @@ const MARK_SINKS: f32 = 0.006;
 pub const DRIES: f32 = 150.0;
 /// Of a floor's wetness, what each column further from the water loses: it laps ahead of its edge.
 const LAPS_LESS: f32 = 0.3;
+/// Metres a plunge's spray reaches, and up what it strikes: after the softest and the hardest.
+const SPRAY_REACH: [f32; 2] = [0.9, 2.2];
+const SPRAY_HIGH: [f32; 2] = [0.4, 1.3];
 
 /// A deck's water by column. Elevations are metres along the world's up from her origin.
 pub struct Pool {
@@ -422,6 +425,43 @@ impl Pool {
         [u, v]
     }
 
+    /// A plunge at `from` wets the floors and walls its spray reaches, past no wall; `hard` 0 to 1.
+    pub fn spray(&mut self, deck: &Deck, from: usize, hard: f32) {
+        let hard = hard.clamp(0.0, 1.0);
+        let reach = SPRAY_REACH[0] + (SPRAY_REACH[1] - SPRAY_REACH[0]) * hard;
+        let high = SPRAY_HIGH[0] + (SPRAY_HIGH[1] - SPRAY_HIGH[0]) * hard;
+        let (nx, face) = (deck.along, self.face(from));
+        let place = |at: usize| ((at % nx) as f32, (at / nx) as f32);
+        let wets = |at: usize| {
+            let (here, middle) = (place(at), place(from));
+            let far = (here.0 - middle.0).hypot(here.1 - middle.1) * DX;
+            (far < reach).then(|| 1.0 - far / reach)
+        };
+        let mut reached = vec![from];
+        let mut next = 0;
+        while let Some(&at) = reached.get(next) {
+            next += 1;
+            let Some(left) = wets(at) else {
+                continue;
+            };
+            let up = face + high * left;
+            self.mark[at] = self.mark[at].max(up);
+            self.damp[at] = self.damp[at].max(left.sqrt());
+            let (i, j) = (at % nx, at / nx);
+            let beside = [
+                (i + 1 < self.window.1).then(|| (at + 1, self.east[at])),
+                (i > self.window.0).then(|| (at - 1, self.east[at - 1])),
+                (j + 1 < deck.wide).then(|| (at + nx, self.south[at])),
+                (j > 0).then(|| (at - nx, self.south[at - nx])),
+            ];
+            for (to, sill) in beside.into_iter().flatten() {
+                if sill < up && self.bed[to].is_finite() && !reached.contains(&to) {
+                    reached.push(to);
+                }
+            }
+        }
+    }
+
     /// What the water touched is wet, and dries from the top down.
     pub fn soak(&mut self, deck: &Deck, dt: f32) {
         let (from, to) = self.window;
@@ -619,6 +659,49 @@ mod tests {
         }
         assert!(pool.mark[0] < mark && pool.mark[0] > 0.5);
         assert!(pool.damp[0] > 0.5 && pool.damp[0] < 1.0);
+    }
+
+    #[test]
+    fn a_plunges_spray_wets_the_walls_round_it_and_nothing_past_a_wall() {
+        let (deck, mut pool) = flat(24, 24);
+        pool.h.fill(0.3);
+        for j in 0..24 {
+            pool.east[deck.at(13, j)] = f32::INFINITY;
+        }
+        pool.soak(&deck, 0.0);
+        let lapped = pool.mark[deck.at(10, 10)];
+        pool.spray(&deck, deck.at(10, 10), 1.0);
+        let raised = |i: usize, j: usize| pool.mark[deck.at(i, j)] - lapped;
+        assert!(
+            raised(11, 10) > 0.8 && raised(11, 10) < 1.4,
+            "{}",
+            raised(11, 10)
+        );
+        assert!(raised(13, 10) > 0.3 && raised(13, 10) < raised(11, 10));
+        assert!(raised(10, 5) > 0.3 && raised(10, 5) < raised(10, 8));
+        assert_eq!(raised(14, 10), 0.0, "not through the wall");
+        assert_eq!(raised(10, 22), 0.0, "nor further than it is thrown");
+        let (soft_deck, mut soft) = flat(24, 24);
+        soft.h.fill(0.3);
+        soft.soak(&soft_deck, 0.0);
+        soft.spray(&soft_deck, soft_deck.at(10, 10), 0.25);
+        let softly = soft.mark[soft_deck.at(11, 10)] - lapped;
+        assert!(softly > 0.1 && softly < 0.6 * raised(11, 10), "{softly}");
+        assert_eq!(soft.mark[soft_deck.at(10, 16)], lapped);
+        let dry = |pool: &mut Pool| {
+            pool.h.fill(0.0);
+            pool.mark.fill(f32::NEG_INFINITY);
+            pool.damp.fill(0.0);
+        };
+        dry(&mut pool);
+        pool.h[deck.at(10, 10)] = 0.3;
+        pool.spray(&deck, deck.at(10, 10), 1.0);
+        assert!(
+            pool.damp[deck.at(12, 10)] > 0.3,
+            "a dry floor beside it is wet too"
+        );
+        pool.soak(&deck, 1.0);
+        assert!(pool.mark[deck.at(12, 10)] > 0.5, "and stays so a while");
     }
 
     #[test]

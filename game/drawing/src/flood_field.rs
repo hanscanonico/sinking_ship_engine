@@ -4,6 +4,7 @@ use crate::flood_plan::{self, Deck, Link, GRID};
 use crate::flood_pool::{Pool, DX, FASTEST, FILM, G, ROUGHNESS, SEEN};
 use crate::hull_shape::HullShape;
 use crate::water_flow::Landing;
+use crate::wet_bodies;
 use sim::currents::{Currents, Joining};
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
@@ -55,6 +56,8 @@ const HEAD: f32 = 0.45;
 /// Metres a second laid on a stair's head, least and most.
 const STEPS_WET: f64 = 0.06;
 const STEPS_SOAK: f64 = 0.5;
+/// Metres under her water's face a falling body's feet still throw spray from.
+const SPRAYS_UNDER: f32 = 0.6;
 
 /// A body in her water; ship space.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -479,6 +482,7 @@ impl FloodField {
             return;
         };
         for wader in now.waders {
+            sprayed(pool, deck, wader);
             let reach = wader.radius + 2.0 * GRID;
             let count = (2.0 * reach / GRID).ceil() as usize;
             let off = |n: usize| (n as f64 - count as f64 * 0.5) * GRID;
@@ -836,6 +840,21 @@ fn holes_of(structure: &ShipStructure, decks: &[Deck], index: usize) -> Vec<Hole
     found
 }
 
+/// A body falling into a deck's water throws spray at the walls round it, as it throws a crown.
+fn sprayed(pool: &mut Pool, deck: &Deck, wader: &Wader) {
+    let fell = -wader.vel.y as f32;
+    let Some(at) = deck.column_of(wader.feet.x, wader.feet.z) else {
+        return;
+    };
+    if fell <= wet_bodies::CROWN_FAST || !pool.within(deck, at) {
+        return;
+    }
+    let under = pool.h[at] - (wader.feet.y as f32 - deck.columns[at].bed);
+    if pool.h[at] > wet_bodies::CROWN_DEEP && (0.0..SPRAYS_UNDER).contains(&under) {
+        pool.spray(deck, at, wet_bodies::hardness(fell));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -886,5 +905,62 @@ mod tests {
         assert!(under > 0.9, "{under}");
         assert!(off < 0.01, "3 m off: {off}");
         assert_eq!(whitened(0.0), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_body_falling_into_her_water_wets_the_walls_round_it_and_a_wader_does_not() {
+        let (along, wide) = (24, 24);
+        let column = Column {
+            bed: 0.0,
+            roof: 3.0,
+            hole: false,
+            edges: [0.0; 4],
+        };
+        let deck = Deck {
+            cell: 0,
+            low: [0, 0],
+            along,
+            wide,
+            floor: 0.0,
+            top: 3.0,
+            columns: vec![column; along * wide],
+            under_stairs: Vec::new(),
+            stairs: Vec::new(),
+            strung: Vec::new(),
+            east: vec![f32::NEG_INFINITY; along * wide],
+            south: vec![f32::NEG_INFINITY; along * wide],
+            ribs: Vec::new(),
+        };
+        let wet_by = |feet: f64, falls: f64, depth: f32| {
+            let mut pool = Pool::new(along * wide);
+            pool.bed.fill(0.0);
+            pool.east.fill(f32::NEG_INFINITY);
+            pool.south.fill(f32::NEG_INFINITY);
+            pool.h.fill(depth);
+            pool.window = (0, along);
+            pool.awake = true;
+            pool.uy = 1.0;
+            let wader = Wader {
+                feet: Vec3::new(deck.x(10), feet, deck.z(10)),
+                vel: Vec3::new(0.0, -falls, 0.0),
+                radius: 0.4,
+                height: 1.8,
+            };
+            sprayed(&mut pool, &deck, &wader);
+            pool.mark[deck.at(13, 10)]
+        };
+        assert!(
+            wet_by(0.2, 6.0, 0.5) > 0.5 + 0.3,
+            "{}",
+            wet_by(0.2, 6.0, 0.5)
+        );
+        assert_eq!(wet_by(0.2, 0.5, 0.5), f32::NEG_INFINITY, "wading");
+        assert_eq!(wet_by(0.9, 6.0, 0.5), f32::NEG_INFINITY, "still over it");
+        assert_eq!(wet_by(0.0, 6.0, 0.08), f32::NEG_INFINITY, "a film");
+        assert_eq!(
+            wet_by(-1.4, 6.0, 2.5),
+            f32::NEG_INFINITY,
+            "sinking, well under"
+        );
     }
 }

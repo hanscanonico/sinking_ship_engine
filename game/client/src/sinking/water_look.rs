@@ -102,6 +102,17 @@ pub fn crown_look() -> MaterialDesc {
     }
 }
 
+/// Her decks' water heaved up round a body that fell into it (`drawing::crown::heave`).
+pub fn heave_look() -> MaterialDesc {
+    MaterialDesc {
+        surface: Surface::Water(Water {
+            flow: Flow::Heaved,
+            ..INNER_WATER
+        }),
+        ..sheet_look()
+    }
+}
+
 /// `down` 0 at the fall's top, 1 at its foot; as fast as water falls.
 pub fn fall_flow(
     down: f32,

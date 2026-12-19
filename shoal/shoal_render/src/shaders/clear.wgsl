@@ -292,9 +292,9 @@ const THROWN_SOFT: f32 = 0.25;
 const THROWN_STEP: f32 = 0.003;
 const THROWN_RELIEF: f32 = 3.0;
 const THROWN_STEEPEST: f32 = 1.5;
-// White where it is churned, thick still at its foot (m, from and to); air in the rest.
-const THROWN_WHITE: f32 = 0.7;
-const THROWN_CHURNED: vec2<f32> = vec2<f32>(0.002, 0.008);
+// White where it is churned, given water enough to show it (m, from and to); air in the rest.
+const THROWN_WHITE: f32 = 0.8;
+const THROWN_CHURNED: vec2<f32> = vec2<f32>(0.001, 0.005);
 const THROWN_MILK: f32 = 0.15;
 const THROWN_MILKY: vec2<f32> = vec2<f32>(0.002, 0.008);
 // What its faces mirror looked at straight: two of them.
@@ -500,8 +500,8 @@ fn streaks(q: vec2<f32>, ways: vec2<f32>) -> vec2<f32> {
     return s;
 }
 
-// `across` the way its uv1 x grows: holes where its water is under what it tears at.
-fn thrown_face(i: VsOut, geo: vec3<f32>, across: vec3<f32>, along: vec3<f32>) -> Face {
+// `across` the way its uv1 x grows; holes where its water is under what it tears at.
+fn thrown_face(i: VsOut, geo: vec3<f32>, across: vec3<f32>, along: vec3<f32>, churned: f32) -> Face {
     let tears = mat.see_flow.z;
     let thick = max(i.tangent.w, 0.0);
     let q = i.uv1 * THROWN_RIDES;
@@ -531,7 +531,7 @@ fn thrown_face(i: VsOut, geo: vec3<f32>, across: vec3<f32>, along: vec3<f32>) ->
     let relief = f.wedge * (0.5 * THROWN_RELIEF) + rippled;
     f.n = normalize(geo - relief / max(1.0, length(relief) / THROWN_STEEPEST));
     f.keep = smoothstep(0.0, THROWN_SOFT * tears, water.x - tears);
-    f.white = THROWN_WHITE * smoothstep(THROWN_CHURNED.x, THROWN_CHURNED.y, water.x);
+    f.white = THROWN_WHITE * churned * smoothstep(THROWN_CHURNED.x, THROWN_CHURNED.y, water.x);
     f.tone = 1.0;
     f.lost = 0.002;
     f.milk = THROWN_MILK * smoothstep(THROWN_MILKY.x, THROWN_MILKY.y, here);
@@ -566,7 +566,9 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
     let sheet = kind > 1.5 && kind < 2.5;
     let field = kind > 3.5;
     let froth = kind > 2.5 && !field;
-    let speed = max(i.tangent.w, 0.0);
+    // Water heaved from the field says in w how much of it there is, not how fast it runs.
+    let heaved = field && mat.see_flow.w > 0.5;
+    let speed = select(max(i.tangent.w, 0.0), 0.0, heaved);
 
     // A level face's pattern on the world's x and z; a sheet's across it and down it.
     var across = vec3<f32>(1.0, 0.0, 0.0);
@@ -590,7 +592,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
     }
     let p = vec2<f32>(dot(i.world, across), dot(i.world, along));
 
-    if (sheet && mat.see_flow.w > 0.5) { return thrown_face(i, geo, across * side, along); }
+    if (sheet && mat.see_flow.w > 0.5) { return thrown_face(i, geo, across * side, along, saturate(length(i.tangent.xyz) - 1.0)); }
     if (sheet) {
         // A stair's falls are told apart by the twos in their v, or each repeats the last.
         let one = floor(i.uv.y * 0.5);
@@ -666,6 +668,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
     f.n = normalize(geo - across * slope.x - along * slope.y);
 
     if (field) {
+        f.keep = select(1.0, saturate(i.tangent.w), heaved);
         let amount = max(i.uv.x * smoothstep(FOAM_LEAST.x, FOAM_LEAST.y, i.uv.x), CHURN_FOAM * water_churn(i.world));
         if (amount > 0.01) {
             let drawn = carried * FIELD_DRAWN;

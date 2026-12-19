@@ -3,7 +3,7 @@
 use crate::arms::Arms;
 use crate::figure_shading;
 use crate::match_loop::{Between, Seen};
-use crate::sinking::water_look::crown_look;
+use crate::sinking::water_look::{crown_look, heave_look};
 use crate::sinking::SinkingView;
 use crate::view;
 use drawing::brawl_marks::{Braced, BrawlMarks};
@@ -911,6 +911,8 @@ pub struct People {
     /// The sheets a fall throws up, out of doors and in.
     crowns: [MeshHandle; 2],
     crown_look: MaterialHandle,
+    heave: MeshHandle,
+    heave_look: MaterialHandle,
     walkers: Vec<Walker>,
     /// Her first piece's place in the world this frame.
     ship: Mat4,
@@ -973,6 +975,8 @@ impl People {
             wet: WetBodies::new(seats as u64),
             crowns: [(); 2].map(|()| r.add_mesh(&MeshData::default())),
             crown_look: r.add_material(&crown_look()),
+            heave: r.add_mesh(&MeshData::default()),
+            heave_look: r.add_material(&heave_look()),
             walkers: Vec::new(),
             ship: Mat4::IDENTITY,
         }
@@ -1017,6 +1021,22 @@ impl People {
                 LAYER_OPEN_AIR
             };
             out.push(DrawItem::new(mesh, self.crown_look, Mat4::IDENTITY).with_layers(layers));
+        }
+        // Her decks' water alone is heaved: the sea has a look of its own.
+        let struck = self.wet.crowns().iter().filter(|crown| crown.inside);
+        let (vertices, indices) = crown::heave(struck, eye);
+        if !indices.is_empty() {
+            r.update_mesh(
+                self.heave,
+                &MeshData {
+                    vertices: bytemuck::cast_slice(&vertices).to_vec(),
+                    indices,
+                },
+            );
+            let layers = LAYER_INSIDE | LAYER_NO_SEA;
+            out.push(
+                DrawItem::new(self.heave, self.heave_look, Mat4::IDENTITY).with_layers(layers),
+            );
         }
     }
 

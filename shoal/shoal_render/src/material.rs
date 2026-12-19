@@ -212,10 +212,12 @@ pub enum Flow {
     Froth { round: bool },
     /// A `Body` whose corners' uv say how much foam lies on it and how choppy it is, 0 to 1.
     Field,
+    /// A `Field` raised by what struck it, drawn over the water it stands on: tangent w its share.
+    Heaved,
 }
 
 impl Flow {
-    /// clear.wgsl's `see_flow`: kind (0 still to 4 field), foam, thick or tears, round or thrown.
+    /// clear.wgsl's `see_flow`: kind (0 still to 4 field), foam, thick or tears, which of its kind.
     fn packed(&self) -> [f32; 4] {
         match *self {
             Flow::Still => [0.0; 4],
@@ -224,6 +226,16 @@ impl Flow {
             Flow::Thrown { tears } => [2.0, 0.0, tears.max(1e-5), 1.0],
             Flow::Froth { round } => [3.0, 0.0, 0.0, if round { 1.0 } else { 0.0 }],
             Flow::Field => [4.0, 0.0, 0.0, 0.0],
+            Flow::Heaved => [4.0, 0.0, 0.0, 1.0],
+        }
+    }
+
+    /// How late among what is seen through it is drawn: water, what is heaved from it, what flies.
+    pub(crate) fn over(&self) -> u8 {
+        match self {
+            Flow::Froth { .. } | Flow::Thrown { .. } => 2,
+            Flow::Heaved => 1,
+            _ => 0,
         }
     }
 }
@@ -690,6 +702,11 @@ mod tests {
         assert_eq!(Flow::Body { foam: 1.5 }.packed(), [1.0, 1.5, 0.0, 0.0]);
         assert_eq!(Flow::Froth { round: true }.packed(), [3.0, 0.0, 0.0, 1.0]);
         assert_eq!(Flow::Thrown { tears: 0.01 }.packed(), [2.0, 0.0, 0.01, 1.0]);
+        assert_eq!(Flow::Heaved.packed(), [4.0, 0.0, 0.0, 1.0]);
+        let late =
+            [Flow::Field, Flow::Heaved, Flow::Thrown { tears: 0.01 }].map(|flow| flow.over());
+        assert!(late[0] < late[1] && late[1] < late[2], "{late:?}");
+        assert_eq!(Flow::Froth { round: false }.over(), late[2]);
         let wgsl = include_str!("shaders/clear.wgsl");
         assert!(wgsl.contains("const SEE_WATER: f32 = 2.0;"));
         assert!(Surface::Water(Water::MURKY).see_through() && Surface::Glass.see_through());

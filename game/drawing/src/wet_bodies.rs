@@ -3,7 +3,7 @@
 use crate::crown::{Crown, Ring, Tear, RING_SECONDS};
 use crate::gash_fx::System;
 use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
-use crate::particles::{Curve, Drawn, Grain, ParticleSystem, Settings, Sheet};
+use crate::particles::{Curve, Drawn, Grain, Particle, ParticleSystem, Settings, Sheet};
 use crate::splash_picture;
 use crate::sprites::{self, Sprite, SpriteLook};
 use glam::{Mat4, Vec3, Vec4};
@@ -23,10 +23,12 @@ const HELD: [System; 4] = [
 const CLOTS: usize = 2;
 /// sRGB, strength as alpha.
 const THROWN: Vec4 = Vec4::new(0.93, 0.96, 0.98, 0.85);
-/// Seconds of its flight a drop is drawn along.
+/// Seconds of its flight a drop is drawn along at most, and the least share of that.
 const STREAK: f32 = 0.009;
-/// As `STREAK`, a sheet's: it is drawn out further than a drop.
+const STREAK_LEAST: f32 = 0.08;
+/// As `STREAK` and `STREAK_LEAST`, a rag's: it is drawn out further than a drop.
 const CLOT_STREAK: f32 = 0.07;
+const CLOT_STREAK_LEAST: f32 = 0.2;
 const PRINTS_MOST: usize = 260;
 /// A splash's white body: its puffs at most, and their colour (linear, strength as alpha).
 const SPRAY_MOST: usize = 480;
@@ -47,13 +49,18 @@ const HARD: f32 = 5.0;
 /// As hard, with water to the shins (m/s): no one runs faster in it.
 const HARD_WADING: f32 = 2.8;
 /// A fall into water this deep (m) this fast (m/s) throws a crown of it.
-const CROWN_DEEP: f32 = 0.15;
-const CROWN_FAST: f32 = 2.0;
+pub(crate) const CROWN_DEEP: f32 = 0.15;
+pub(crate) const CROWN_FAST: f32 = 2.0;
+/// The fall (m/s) that throws the hardest.
+pub(crate) const CROWN_HARDEST: f32 = 8.0;
 /// The share of a sheet's tears that shed a drop big enough to see, and the m/s it strays by.
 const SHED_SHARE: f32 = 0.6;
 const SHED_STRAYS: f32 = 0.7;
 /// Litres in a tear of the common size: a larger one's drop is larger, by a third at most.
 const SHED_COMMON: f32 = 1.0 / 600.0;
+/// Fine drops the hardest fall throws low and far, and how fast along the water (m/s).
+const SPRAY_FAR: f32 = 140.0;
+const SPRAY_FAST: [f32; 2] = [3.5, 6.5];
 /// Seconds till a fall throws its jet, and the least fall (m/s) that does.
 const JET_AFTER: f32 = 0.2;
 const JET_FAST: f32 = 3.5;
@@ -170,6 +177,22 @@ pub struct WetBodies {
     random: Draws,
     /// How much water struck the eye's own body this step, 0 to 1.
     splashed: f32,
+}
+
+/// How hard a fall of `fell` m/s throws her water, 0.25 to 1.
+pub(crate) fn hardness(fell: f32) -> f32 {
+    (fell / CROWN_HARDEST).clamp(0.25, 1.0)
+}
+
+/// A drop or a rag drawn along its flight by its size and `seconds` of it.
+fn streak(drop: &Particle, size: f32, seconds: f32) -> Option<Vec3> {
+    let speed = drop.velocity.length();
+    (speed > 0.0).then(|| drop.velocity * ((size + speed * seconds) / speed))
+}
+
+/// 0 to 1, a drop's own for as long as it flies.
+fn own(drop: &Particle) -> f32 {
+    drop.random_seed as f32 / u32::MAX as f32
 }
 
 /// Drops drawn along their flight, or torn sheets (`Water`, `WaterInside`).
@@ -477,7 +500,7 @@ impl WetBodies {
     }
 
     fn crown(&mut self, walker: &Walker, fell: f32) {
-        let hard = (fell / 8.0).clamp(0.25, 1.0);
+        let hard = hardness(fell);
         let face = walker.feet + (walker.up * walker.depth);
         self.ring(face, 1.0);
         let seed = self.next() * 40.0;
@@ -489,6 +512,7 @@ impl WetBodies {
             age: 0.0,
             inside: walker.inside,
             velocity,
+            deep: walker.depth,
         });
         // Struck out at once, at any speed; the rest is born where the sheets tear (`shed`).
         for _ in 0..lerp(220.0, 760.0, hard) as usize {
@@ -497,6 +521,20 @@ impl WetBodies {
             let rise = lerp(1.0, 4.6, self.next()) * hard.sqrt();
             let level = (out * lerp(0.6, 2.6, self.next()) * (0.5 + hard)) + (velocity * 0.5);
             let size = self.bead();
+            self.throw(
+                walker.inside,
+                face + (out * 0.3),
+                level + (walker.up * rise),
+                size,
+            );
+        }
+        // Fine spray, low and far: in a corridor it reaches the walls (`Pool::spray` wets them).
+        for _ in 0..(SPRAY_FAR * smoothstep(0.3, 0.9, hard)) as usize {
+            let round = self.next() * std::f32::consts::TAU;
+            let out = Vec3::new(round.cos(), 0.0, round.sin());
+            let level = out * lerp(SPRAY_FAST[0], SPRAY_FAST[1], self.next()) + (velocity * 0.5);
+            let rise = lerp(1.0, 2.4, self.next());
+            let size = lerp(0.002, 0.005, self.next() * self.next());
             self.throw(
                 walker.inside,
                 face + (out * 0.3),
@@ -528,7 +566,7 @@ impl WetBodies {
             let out = Vec3::new(round.cos(), 0.0, round.sin());
             let velocity = (out * lerp(0.9, 1.5, hard) * lerp(0.85, 1.15, self.next()))
                 + (walker.up * lerp(2.1, 3.9, hard) * lerp(0.7, 1.1, self.next()));
-            let size = lerp(0.14, 0.36, self.next()) * lerp(0.75, 1.2, hard);
+            let size = lerp(0.1, 0.36, self.next()) * lerp(0.75, 1.2, hard);
             self.clot(walker.inside, face + (out * 0.32), velocity, size);
         }
     }
@@ -545,7 +583,9 @@ impl WetBodies {
         }
         let aside = Vec3::new(self.next() - 0.5, self.next() - 0.5, self.next() - 0.5);
         let velocity = tear.velocity * lerp(0.85, 1.1, self.next()) + (aside * SHED_STRAYS);
-        let size = self.bead() * (tear.litres / SHED_COMMON).cbrt().min(1.3);
+        // No wider than the ball its tear's water makes.
+        let most = (6e-3 * tear.litres / std::f32::consts::PI).cbrt();
+        let size = (self.bead() * (tear.litres / SHED_COMMON).cbrt().min(1.3)).min(most);
         let rises = velocity.y.max(0.0);
         let falls = (rises + (rises * rises + 2.0 * GRAVITY * over.max(0.0)).sqrt()) / GRAVITY;
         self.throw_for(inside, tear.at + (aside * 0.02), velocity, size, falls);
@@ -650,15 +690,17 @@ impl WetBodies {
                 SpriteLook::Splash
             };
             for drop in drops.particles() {
-                out.push(Sprite::of(
-                    drop,
-                    drops.settings(),
-                    None,
-                    None,
-                    colour,
-                    look,
-                    system.inside(),
-                ));
+                let inside = system.inside();
+                let mut sprite =
+                    Sprite::of(drop, drops.settings(), None, None, colour, look, inside);
+                // Most drops are hardly drawn out; a rag by any share of its most.
+                let seconds = if k < CLOTS {
+                    STREAK * lerp(STREAK_LEAST, 1.0, own(drop).powi(3))
+                } else {
+                    CLOT_STREAK * lerp(CLOT_STREAK_LEAST, 1.0, own(drop))
+                };
+                sprite.stretch = streak(drop, sprite.size, seconds);
+                out.push(sprite);
             }
         }
         for (spray, inside) in self.spray.iter().zip([false, true]) {
@@ -891,6 +933,116 @@ mod tests {
             more
         };
         assert!(after(6.0) && !after(2.5));
+    }
+
+    /// A fall of `fell` m/s into water 0.3 m deep, and its drops after `frames` more.
+    fn fallen(fell: f32, frames: usize) -> (WetBodies, Vec<Sprite>) {
+        let mut fall = walker(0.0, 0.0, 0.0);
+        fall.walks = false;
+        fall.velocity = Vec3::Y * -fell;
+        let mut wet = WetBodies::new(1);
+        wet.step(&[fall], STEP);
+        fall.depth = 0.3;
+        fall.velocity = Vec3::ZERO;
+        for _ in 0..=frames {
+            wet.step(&[fall], STEP);
+        }
+        let mut sprites = Vec::new();
+        wet.sprites(Mat4::IDENTITY, |_, _| 0.0, &mut sprites);
+        sprites.retain(|sprite| sprite.look == SpriteLook::Stream);
+        (wet, sprites)
+    }
+
+    #[test]
+    fn a_falls_rags_are_drawn_out_no_two_alike() {
+        let mut fall = walker(0.0, 0.0, 0.0);
+        fall.walks = false;
+        fall.velocity = Vec3::Y * -7.0;
+        let mut wet = WetBodies::new(1);
+        wet.step(&[fall], STEP);
+        fall.depth = 0.3;
+        wet.step(&[fall], STEP);
+        let mut rags = Vec::new();
+        wet.sprites(Mat4::IDENTITY, |_, _| 0.0, &mut rags);
+        rags.retain(|sprite| sprite.look == SpriteLook::Splash);
+        assert!((8..=12).contains(&rags.len()), "{}", rags.len());
+        let speeds: Vec<f32> = (wet.drops[CLOTS + 1].particles().iter())
+            .map(|rag| rag.velocity.length())
+            .collect();
+        let mut drawn: Vec<f32> = (rags.iter().zip(&speeds))
+            .map(|(rag, speed)| (rag.stretch.unwrap().length() - rag.size) / speed)
+            .collect();
+        drawn.sort_by(f32::total_cmp);
+        let (least, most) = (drawn[0], drawn[drawn.len() - 1]);
+        assert!(least >= 0.2 * CLOT_STREAK - 1e-6 && most <= CLOT_STREAK * 1.001);
+        assert!(most > 2.0 * least, "{drawn:?}");
+    }
+
+    #[test]
+    fn drops_are_drawn_along_their_flight_most_of_them_short_and_no_two_alike() {
+        let (wet, drops) = fallen(6.0, 3);
+        assert!(drops.len() > 200, "{}", drops.len());
+        let speeds: Vec<Vec3> = wet.drops[1]
+            .particles()
+            .iter()
+            .map(|p| p.velocity)
+            .collect();
+        assert_eq!(speeds.len(), drops.len());
+        // Seconds of its flight each is drawn along, past its own size.
+        let mut drawn: Vec<f32> = drops
+            .iter()
+            .zip(&speeds)
+            .map(|(drop, speed)| (drop.stretch.unwrap().length() - drop.size) / speed.length())
+            .collect();
+        drawn.sort_by(f32::total_cmp);
+        let (least, middle, most) = (drawn[0], drawn[drawn.len() / 2], drawn[drawn.len() - 1]);
+        assert!(least > 0.0 && most <= STREAK * 1.001, "{least} to {most}");
+        assert!(middle < 0.35 * STREAK, "most are short: {middle}");
+        assert!(most > 5.0 * least, "{least} to {most}");
+        for (drop, speed) in drops.iter().zip(&speeds) {
+            assert!(drop.stretch.unwrap().dot(*speed) > 0.0, "along its flight");
+        }
+    }
+
+    #[test]
+    fn a_hard_fall_throws_fine_spray_as_far_as_a_corridors_walls() {
+        // Past a metre from the middle a fifth of a second on, no higher than a body's waist.
+        let reaching = |fell: f32| {
+            let (_, drops) = fallen(fell, 12);
+            let far = |s: &&Sprite| s.at.with_y(0.0).length() > 1.0 && s.at.y < 0.3 + 0.9;
+            let reaching: Vec<&Sprite> = drops.iter().filter(far).collect();
+            let size = reaching.iter().map(|s| s.size).sum::<f32>() / reaching.len().max(1) as f32;
+            (reaching.len(), size)
+        };
+        let (hard, size) = reaching(7.0);
+        assert!(hard > 40, "{hard}");
+        assert!(size < 0.006, "fine: {size}");
+        let (soft, _) = reaching(2.5);
+        assert!(soft < 5, "{soft}");
+    }
+
+    #[test]
+    fn a_drop_holds_no_more_water_than_its_tear_gave() {
+        let mut wet = WetBodies::new(7);
+        for litres in [1e-6, 2e-5, 4e-4, 3e-3] {
+            wet.drops[1].clear();
+            let tear = Tear {
+                at: Vec3::Y,
+                velocity: Vec3::Y * 2.0,
+                litres,
+            };
+            for _ in 0..400 {
+                wet.shed(true, 0.5, tear);
+            }
+            let widest = wet.drops[1]
+                .particles()
+                .iter()
+                .map(|drop| drop.start_size)
+                .fold(0.0, f32::max);
+            let held = std::f32::consts::PI / 6.0 * widest.powi(3) * 1000.0;
+            assert!(held <= litres * 1.001, "{held} of {litres}");
+            assert!(widest > 0.0);
+        }
     }
 
     #[test]
