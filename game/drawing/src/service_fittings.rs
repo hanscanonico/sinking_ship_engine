@@ -170,10 +170,7 @@ pub(crate) fn pools(walls: &mut RoomWalls, room: &ShipRoom) -> Vec<usize> {
 }
 
 pub(crate) fn is_office(room: &ShipRoom) -> bool {
-    room_kinds::says(
-        &room.name.to_lowercase().replace("officer", ""),
-        Says::Office,
-    )
+    room_kinds::is_office(&room.name)
 }
 
 /// Doors' leaves lie open over `leaves`, at `leaves_at`; no lamps, no lanterns.
