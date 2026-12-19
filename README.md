@@ -12,7 +12,7 @@ This time the game runs on **Shoal**, an engine written from scratch in Rust on 
 
 ## Status
 
-Playable, pre-release. You play solo against bots: menu, match, pause, results, settings and replays. The targets come from [ADR 0001](docs/adr/0001-foundations.md); see [Benchmarks](#benchmarks) for where they stand.
+Playable, pre-release. You play solo against bots or online with others: menu, match, pause, results, settings and replays. The targets come from [ADR 0001](docs/adr/0001-foundations.md); see [Benchmarks](#benchmarks) for where they stand.
 
 **The match (`game/sim`, `game/bots`)**
 - The Godot game's deterministic 30 Hz sim and its bots, ported file for file. The sim's rules are held to the Unity port's golden answers; the bots have answers of our own, including three whole matches played to their digest ([ADR 0059](docs/adr/0059-the-bots-answers-are-ours.md)).
@@ -20,6 +20,8 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results, 
 - **Crowd mode**: the Titanic with 64 to 128 seats (`--seats 128`). It changes her layout, not the rules ([ADR 0006](docs/adr/0006-crowd-mode.md)).
 - The match steps on a thread of its own, so a slow tick delays the match, not the frame ([ADR 0007](docs/adr/0007-match-thread.md)).
 - Her ships in `data/ships`, from the tug and the trawler to the Titanic.
+- **Online play**: private rooms by a code and quick games filled with bots, 2 to 8 players, the match held by a server; the same build and data on both ends ([ADR 0118](docs/adr/0118-online-play.md), [ADR 0120](docs/adr/0120-online-play-in-the-client.md)).
+- Replays are recorded, watched at 1×, 2× or 4× and sought by a timeline or ten seconds at a time ([ADR 0199](docs/adr/0199-a-replay-sought.md), [ADR 0202](docs/adr/0202-a-replays-seek-steps-on-from-where-it-stood.md)).
 
 **The engine (`shoal/`)**
 - `shoal_jobs`: a work-stealing pool whose results never depend on the thread count.
@@ -31,12 +33,11 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results, 
 - Her hull, rooms and fittings are drawn from her data, in the Unity materials ([ADR 0009](docs/adr/0009-her-paints-from-unity-materials.md)).
 - The seats are MakeHuman people with Quaternius animations, each with its own skin and face; far figures are drawn thinner and posed less often ([ADR 0012](docs/adr/0012-crowd-figures-by-size.md)). You see your own arms.
 - Her sinking is drawn: the iceberg, her heel and trim, her break with her pieces apart, falling funnels, debris, spray and foam on the sea, and the water inside her (murky and see-through: her floors and the legs in it show under it) and pouring through her openings.
+- Her plain rooms are furnished in her data, each piece against a wall with a body's lane before it: berths, baths, WCs in cubicles, desks with their chairs, galleys' ranges ([ADR 0134](docs/adr/0134-her-plain-rooms-furnished-in-her-data.md), [ADR 0235](docs/adr/0235-her-galleys-get-their-ranges.md)).
 - The match is heard through the Unity game's MatchAudio ([ADR 0008](docs/adr/0008-match-audio.md)). The HUD, the knockout feed, the menus and the results are ported from the Unity game.
 
 **Not yet**
-- No online play: solo against bots ([ADR 0001](docs/adr/0001-foundations.md) §8).
-- Replays play at 1×, 2× or 4× ([ADR 0101](docs/adr/0101-a-replay-watched-at-twice-or-four-times-its-pace.md)): no seek bar or stepping yet ([ADR 0019](docs/adr/0019-replays.md)).
-- Her pours are still opaque sheets, and her portholes and windows dark glass with no hole behind them ([ADR 0028](docs/adr/0028-a-pass-for-what-is-seen-through.md)).
+- Her rooms do not all make sense yet: the room check ([ADR 0148](docs/adr/0148-her-rooms-checked-for-sense.md)) finds 287 things wrong across the fleet, 280 of them on the Titanic (doorways with no leaf, third-class tables with no seats, the smaller ships' bare galleys).
 - Crowd mode's frame p99 (17.1 ms) was just over the 16.7 ms target when last measured (2026-12-06, commit `be914bb`, see [Benchmarks](#benchmarks)).
 - Godot's and Unity's columns in the benchmark table come from ADR 0001, not from runs on the same machine.
 
@@ -83,7 +84,7 @@ Once you are out, the view goes to the best-placed seat still dry: Q / E step th
 | Tool | What it does | Command |
 |---|---|---|
 | Playtest | The real game played by a script (buttons pressed by their words: `press Settings`, `until Watch replay`), by a bot in your seat (`--autopilot`) or by random hands (`chaos`), from a match or from the menu (`--menu`, keys and clicks). It takes screenshots and writes a JSON-lines log of the state and the events: body changes, the feed, banners, slow frames with their cause (`PROFILE=1`), the results. Script commands are listed in `game/client/src/playtest.rs`. | `last_one_dry --autopilot --speed 3 --drive scripts/playtests/autopilot.txt` |
-| Looks | 17 deterministic shots across the fleet (`--list`), compared pixel by pixel with the accepted baseline in `looks/baseline` (tracked, in LFS); any pixel changed marks a shot. A contact sheet and diff pictures. | `python tools/looks.py`, then `--accept` |
+| Looks | 19 deterministic shots across the fleet (`--list`), compared pixel by pixel with the accepted baseline in `looks/baseline` (tracked, in LFS); any pixel changed marks a shot. A contact sheet and diff pictures. | `python tools/looks.py`, then `--accept` |
 | Check | What CI runs: `cargo fmt --check`, clippy, the tests in the `ci` profile (optimised, debug assertions and overflow checks on), the quick soak, the GLB check, the docs built with no warning, and `python tools/lint.py` (what is not Rust: ruff, typos, actionlint, shellcheck, PSScriptAnalyzer, lychee, the engine free of the game, cargo-machete). CI also runs Miri on `shoal_jobs` and `cargo deny check` (`deny.toml`). | `./play check` |
 | Benchmarks | Load, frame and tick times on the CPU and in the game. | `pwsh scripts/bench.ps1` |
 
