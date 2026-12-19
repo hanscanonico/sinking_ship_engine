@@ -89,6 +89,42 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
     );
 }
 
+/// ADR 0260: her court's upper walls stand 7 cm proud of its lower ones, and hid its lines.
+#[test]
+fn the_squash_courts_lines_lie_on_its_walls_as_they_stand_at_their_height() {
+    let layout = common::ship("titanic");
+    let placed = placements(&layout);
+    let court = layout.rooms.iter().position(|r| r.name == "squash court");
+    let court = court.expect("her squash court");
+    let lines = placed
+        .iter()
+        .filter(|each| each.room == court && each.part == service::LINE);
+    let mut faces = std::collections::BTreeSet::new();
+    let mut count = 0;
+    for line in lines {
+        let middle = line.place.w_axis.truncate() + line.place.x_axis.truncate() * 0.5;
+        let at = drawing::axes::to_sim(middle);
+        let plan = sim::vec2::Vec2::new(at.x, at.z);
+        let on_a_face = layout.blockers.iter().any(|solid| {
+            solid.bottom <= at.y
+                && solid.top >= at.y
+                && solid.area.grow(0.012).has_point(plan)
+                && !solid.area.grow(-0.012).has_point(plan)
+        });
+        assert!(on_a_face, "a line in the air or in a wall at {at:?}");
+        let run = drawing::axes::to_sim(line.place.x_axis.truncate());
+        let across = if run.x.abs() > run.z.abs() {
+            at.z
+        } else {
+            at.x
+        };
+        faces.insert((run.x.abs() > run.z.abs(), (across * 10.0).round() as i64));
+        count += 1;
+    }
+    assert!(count >= 40, "front, sides and back: {count}");
+    assert!(faces.len() >= 4, "each of its four walls: {faces:?}");
+}
+
 /// Not the trawler's nor the tug's: their stair comes up where the wheel would stand.
 #[test]
 fn a_wheelhouse_has_its_wheel() {
