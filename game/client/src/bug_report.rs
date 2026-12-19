@@ -11,6 +11,7 @@ use shoal_ui::{Rect, TextStyle, Ui, VAlign, Vec2};
 
 pub const FOLDER: &str = "reports";
 pub const KEY: KeyCode = KeyCode::F8;
+const SHOT: &str = "shot.png";
 const LOG_LINES: usize = 300;
 const MOST_TYPED: usize = 8000;
 /// Seconds the line saying where it went stays.
@@ -63,7 +64,7 @@ impl BugReport {
             return;
         };
         open.shot_due = false;
-        let path = open.folder.join("shot.png");
+        let path = open.folder.join(SHOT);
         self.write(move || {
             if let Err(why) = image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8)
             {
@@ -142,26 +143,31 @@ fn slashed(path: &Path) -> String {
     path.display().to_string().replace('\\', "/")
 }
 
-/// The words first, then where the game stood and how to stand there again.
+/// The words first, the frame under them, then where the game stood and how to stand there again.
 fn written(text: &str, context: &str, folder: &Path) -> String {
     let said = if text.trim().is_empty() {
         "(nothing typed)"
     } else {
         text.trim_end()
     };
+    let frame = if folder.join(SHOT).exists() {
+        format!("![The frame as it was seen]({SHOT})\n\n")
+    } else {
+        "(no frame was kept)\n\n".to_string()
+    };
     let mut files = String::new();
     for (name, what) in [
-        ("shot.png", "the frame as it was seen, HUD and all"),
+        (SHOT, "the frame as it was seen, HUD and all"),
         ("match.replay", "the match up to the report"),
         ("log.txt", "the last lines of the game's log"),
     ] {
         if folder.join(name).exists() {
-            files.push_str(&format!("- `{name}`: {what}\n"));
+            files.push_str(&format!("- [`{name}`]({name}): {what}\n"));
         }
     }
     let replay = slashed(&folder.join("match.replay"));
     let context = context.replace("{replay}", &replay);
-    format!("# Bug report\n\n{said}\n\n## Where\n\n{context}\n## Files\n\n{files}")
+    format!("# Bug report\n\n{said}\n\n{frame}## Where\n\n{context}\n## Files\n\n{files}")
 }
 
 impl Play {
@@ -466,11 +472,16 @@ mod tests {
         std::fs::write(folder.join("shot.png"), b"").unwrap();
         let context = "- match: played\nreplay_check -- \"{replay}\"\n";
         let report = written("  her rail floats\n", context, &folder);
-        assert!(report.starts_with("# Bug report\n\n  her rail floats\n\n## Where"));
+        assert!(report.starts_with(
+            "# Bug report\n\n  her rail floats\n\n![The frame as it was seen](shot.png)\n\n## Where"
+        ));
         assert!(report.contains(&slashed(&folder.join("match.replay"))));
-        assert!(report.contains("`shot.png`"));
+        assert!(report.contains("- [`shot.png`](shot.png): "));
         assert!(!report.contains("`log.txt`"), "only what is there");
         assert!(written(" ", "", &folder).contains("(nothing typed)"));
+        std::fs::remove_file(folder.join("shot.png")).unwrap();
+        let shotless = written("x", "", &folder);
+        assert!(shotless.contains("(no frame was kept)") && !shotless.contains("]("));
         let _ = std::fs::remove_dir_all(folder);
     }
 }
