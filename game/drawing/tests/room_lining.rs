@@ -408,7 +408,13 @@ fn a_named_cabin_and_its_passage_are_lined_in_whatever_compartment() {
         } else if kind == RoomKind::Passage && lining == room_lining::CABIN {
             passages += 1;
         } else if kind == RoomKind::Hold {
-            assert_eq!(lining, room_lining::HOLD, "{}", room.name);
+            let cold = drawing::room_kinds::says(&room.name, drawing::room_kinds::Says::Cold);
+            let lined = if cold {
+                room_lining::COLD
+            } else {
+                room_lining::HOLD
+            };
+            assert_eq!(lining, lined, "{}", room.name);
         }
     }
     assert!(cabins >= 10 && passages >= 1, "{cabins} {passages}");
@@ -419,6 +425,46 @@ fn a_named_cabin_and_its_passage_are_lined_in_whatever_compartment() {
         assert_eq!(
             for_room(RoomKind::Passage, "passage", cell),
             room_lining::BARE
+        );
+    }
+}
+
+/// ADR 0266: a room kept cold is boarded white over its cork; any other store is a hold's timber.
+#[test]
+fn a_cold_store_is_boarded_white_and_shows_no_frames() {
+    use room_lining::for_room;
+    for name in [
+        "mutton store",
+        "W.B. beef store",
+        "fish store, G deck, aft of L",
+        "ice store",
+        "milk and butter store",
+        "refrigerated cargo hold, N to M",
+    ] {
+        let lining = for_room(RoomKind::Hold, name, CellKind::Stores);
+        assert_eq!(lining, room_lining::COLD, "{name}");
+    }
+    for name in [
+        "thawing store",
+        "champagne store",
+        "forward hold",
+        "fish hold",
+    ] {
+        let lining = for_room(RoomKind::Hold, name, CellKind::Cargo);
+        assert_eq!(lining, room_lining::HOLD, "{name}");
+    }
+    let layout = common::ship("titanic");
+    let cells = sim::sinking::cell_map::CellMap::new(layout.structure.clone().expect("structure"));
+    let inside = move |point: glam::Vec3| cells.cell_at(drawing::axes::to_sim(point)) != -1;
+    let kinds = drawing::room_kinds::of(&layout, None);
+    let framed = drawing::hold_fittings::placements(&layout, &kinds, Some(&inside));
+    assert!(!framed.is_empty());
+    for frame in framed {
+        assert!(
+            !drawing::room_kinds::says(&frame.room.name, drawing::room_kinds::Says::Cold),
+            "{} in {}",
+            frame.part,
+            frame.room.name
         );
     }
 }

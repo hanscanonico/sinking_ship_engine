@@ -45,6 +45,14 @@ pub const HOLD: Lining = Lining::new(
     None,
 );
 
+/// A room kept cold: boards painted white over its cork, its frames behind them (ADR 0266).
+pub const COLD: Lining = Lining::new(
+    ShipPaint::CabinWall,
+    ShipPaint::HoldFloor,
+    ShipPaint::CabinWall,
+    None,
+);
+
 /// A tank's, a store's, a void's.
 pub const BARE: Lining = Lining::new(
     ShipPaint::HoldWall,
@@ -209,6 +217,7 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
     match kind {
         RoomKind::Engine | RoomKind::Boiler | RoomKind::Shaft | RoomKind::Steering => MACHINERY,
         RoomKind::Vehicle => plain(P::EngineWall, P::EngineWall, P::EngineWall),
+        RoomKind::Hold if room_kinds::says(name, Says::Cold) => COLD,
         RoomKind::Hold => HOLD,
         RoomKind::Tank => TANK,
         RoomKind::Locker => BARE,
