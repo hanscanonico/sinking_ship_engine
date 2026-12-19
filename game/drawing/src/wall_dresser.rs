@@ -6,6 +6,7 @@ use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD};
 use crate::survey::Survey;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
+use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::sinking::ship_opening::OpeningKind;
@@ -377,6 +378,51 @@ impl<'s> WallDresser<'s> {
 
     pub fn deckhead(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
         self.walls.deckhead(room, at.x, at.y)
+    }
+
+    /// How far past the wall's own face a solid stands `height` over the floor; None where none does.
+    pub(crate) fn stands_out(
+        &mut self,
+        wall: &Wall,
+        along: Range<f64>,
+        height: f64,
+    ) -> Option<f64> {
+        let middle = (along.start + along.end) * 0.5;
+        let reach = wall.rect(
+            along.start,
+            along.end,
+            -wall.half,
+            room_walls::WALL_MAX - wall.half,
+        );
+        let at = wall.floor + height;
+        let inward = wall.normal();
+        let sign = if wall.along_x() { inward.y } else { inward.x };
+        let layout = Arc::clone(&self.layout);
+        let mut out: Option<f64> = None;
+        for index in self.walls.near(reach) {
+            let blocker = &layout.blockers[index];
+            if blocker.shape != BlockerShape::Box || blocker.bottom > at || blocker.top < at {
+                continue;
+            }
+            let area = blocker.area;
+            let (low, high, from, to) = if wall.along_x() {
+                (area.position.y, area.end().y, area.position.x, area.end().x)
+            } else {
+                (area.position.x, area.end().x, area.position.y, area.end().y)
+            };
+            let face = if sign > 0.0 { high } else { low };
+            let past = (face - wall.line) * sign - wall.half;
+            if wall.line < low - room_walls::SLIVER
+                || wall.line > high + room_walls::SLIVER
+                || middle < from
+                || middle > to
+                || past + wall.half > room_walls::WALL_MAX
+            {
+                continue;
+            }
+            out = Some(out.map_or(past, |kept| kept.max(past)));
+        }
+        out
     }
 
     /// Over the floor a step in from the wall; NaN where nothing roofs it.
