@@ -109,6 +109,7 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("baggage", RoomKind::Hold),
     ("mail room", RoomKind::Hold),
     ("wheelhouse", RoomKind::Helm),
+    ("pilothouse", RoomKind::Helm),
     ("corridor", RoomKind::Passage),
     ("road", RoomKind::Passage),
     ("bar", RoomKind::Saloon),
@@ -251,7 +252,7 @@ impl Says {
                 "reading",
             ],
             Says::Turbine => &["turbine"],
-            Says::Wheelhouse => &["wheelhouse"],
+            Says::Wheelhouse => &["wheelhouse", "pilothouse"],
             Says::Bridge => &["wheelhouse", "pilothouse"],
             // Where her people wash: dressed as a washroom (`room_dressing`).
             Says::Washing => &["lavatory", "w.c.", "wash place"],
