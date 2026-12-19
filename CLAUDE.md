@@ -5,6 +5,9 @@
 points to for the part you change; record a new decision as the ADR numbered by `python tools/adr.py next` and add its
 line to the index.
 
+Its words are in `GLOSSARY.md` (seat, dry, out, her, piece, cell, the soak, the looks): write
+code, data, ADRs and commits in them, and add a word there when a change settles one.
+
 ## References (read, never edit from here)
 
 - `../sinking_ship` — Godot game, the reference for behaviour (`core/`, `ai/`, `data/`).
