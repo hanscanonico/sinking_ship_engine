@@ -53,8 +53,10 @@ bathroom it plainly fits gave four causes, none of them the room's size:
   136 and 135 a minute. Bonuses taken fall from 11.4 to 9.6 a minute with as many knocked
   loose fewer (10.6 to 8.9): fewer tussles over one bonus, not fewer bonuses reached.
 - The looks: her data moves one digit of the HUD's height in `titanic-outside-sinking` and
-  `titanic-night`. Four more shots (`titanic-near-seat`, `titanic-crowd`, `steamer-late`,
-  `freighter-flooding`) had gone stale on main, the same on main's data with this build; all
-  six are accepted here.
+  `titanic-night`. Three more shots (`titanic-near-seat`, `titanic-crowd`, `steamer-late`) had
+  gone stale on main, the same on main's data with this build; all five are accepted here.
+  `freighter-flooding` was accepted with them by mistake: it was not stale, its wet edge
+  comes out differently while the machine is busy (the shots were taken beside a soak). ADR
+  0235's change puts its baseline back.
 - `drawn/titanic.txt` is rewritten for the new pieces; the reference's goldens read their own
   fleet (ADR 0117) and do not move.

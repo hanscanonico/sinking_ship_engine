@@ -157,6 +157,22 @@ const HALL_SEATS: usize = 4;
 /// Metres between a hall's seats, so they stand round it, not in a row.
 const HALL_APART: f64 = 2.5;
 const PANTRY_COUNTERS: usize = 3;
+/// A range's bay as it is drawn: a range is whole bays long.
+const RANGE_BAY: f64 = 1.2;
+const RANGE: Spec = Spec::new(FurnitureKind::Range, 2.4, 1.0, 0.9, 1).apart(0.3);
+/// Square metres of a galley's floor to each range and each counter along its walls, and the most.
+const GALLEY_TO_A_RANGE: f64 = 30.0;
+const GALLEY_RANGES: usize = 4;
+const GALLEY_TO_A_COUNTER: f64 = 15.0;
+const GALLEY_COUNTERS: usize = 6;
+/// The narrowest galley that takes a range standing free in its middle, and the longest such range.
+const ISLAND_ROOM: f64 = 6.0;
+const ISLAND_LONG: f64 = 6.0;
+/// Kept between a free-standing range's ends and the galley's sides.
+const ISLAND_ENDS: f64 = 2.0;
+/// Metres from one row of free-standing ranges to the next, and the most rows.
+const ISLAND_PITCH: f64 = 4.0;
+const ISLAND_ROWS: usize = 3;
 
 /// What a plain room is furnished with, by its name and kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -177,6 +193,8 @@ enum Plan {
     },
     Sitting,
     Pantry,
+    /// Ranges and counters along its walls by its size, and ranges standing free in a wide one.
+    Galley,
     /// Its machines along its two longest walls, turn about, clear of its wall bars.
     Gymnasium,
 }
@@ -229,6 +247,8 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
         }
         RoomKind::Service
             if name.contains("pantry")
+                || name.contains("scullery")
+                || name.contains("galley store")
                 || name.contains("servery")
                 || name.contains("workshop")
                 || name.ends_with(" bar") =>
@@ -236,6 +256,7 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
             Some(Plan::Pantry)
         }
         RoomKind::Service if name.contains("bake") => Some(Plan::Bakery),
+        RoomKind::Service if says(Says::Galley) => Some(Plan::Galley),
         _ => None,
     }
 }
@@ -339,6 +360,26 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
                 ..COUNTER
             }],
             Plan::Bakery => vec![OVEN, COUNTER],
+            Plan::Galley => {
+                for fitter in &mut fitters {
+                    fitter.islands(&mut walls);
+                }
+                let floor: f64 = cells
+                    .iter()
+                    .map(|&cell| layout.rooms[cell].area.get_area())
+                    .sum();
+                let share = |to_each: f64, most: usize| ((floor / to_each) as usize).clamp(1, most);
+                vec![
+                    Spec {
+                        most: share(GALLEY_TO_A_RANGE, GALLEY_RANGES),
+                        ..RANGE
+                    },
+                    Spec {
+                        most: share(GALLEY_TO_A_COUNTER, GALLEY_COUNTERS),
+                        ..COUNTER
+                    },
+                ]
+            }
             Plan::Gymnasium => {
                 for fitter in &mut fitters {
                     fitter.machines(&mut walls);
@@ -792,6 +833,56 @@ impl<'a> Fitter<'a> {
         };
         self.place(spec.kind, spot.area, spec.high, spec.apart, Some(spot.lane));
         true
+    }
+
+    /// Ranges standing free along a galley wide enough to walk round them, in rows across it.
+    fn islands(&mut self, walls: &mut RoomWalls) {
+        let area = self.room.area;
+        let wide = area.size.x.min(area.size.y);
+        if wide < ISLAND_ROOM {
+            return;
+        }
+        let along_x = area.size.x >= area.size.y;
+        let (low, high, across) = if along_x {
+            (area.position.x, area.end().x, area.get_center().y)
+        } else {
+            (area.position.y, area.end().y, area.get_center().x)
+        };
+        let bays =
+            RANGE_BAY * ((high - low - ISLAND_ENDS * 2.0).min(ISLAND_LONG) / RANGE_BAY).floor();
+        let (low, high) = (low + ISLAND_ENDS, high - ISLAND_ENDS);
+        let side = if along_x { 0 } else { 3 };
+        let floor = self.room.floor_height;
+        let runs = std::mem::take(&mut self.runs);
+        let room = runs.first().map_or(0, |run| run.room);
+        let rows = (((wide - ISLAND_ENDS) / ISLAND_PITCH) as usize).clamp(1, ISLAND_ROWS);
+        for row in 0..rows {
+            let off = (row as f64 - (rows - 1) as f64 * 0.5) * ISLAND_PITCH;
+            let line = across + off - RANGE.deep * 0.5;
+            let mut long = bays;
+            while long >= RANGE.long - AS_WRITTEN {
+                let spec = Spec { long, ..RANGE };
+                let centred = ((low + high - long) * 0.5, (low + high + long) * 0.5);
+                self.runs = [centred, (low, high)]
+                    .into_iter()
+                    .map(|(from, to)| Wall {
+                        room,
+                        floor,
+                        side,
+                        from,
+                        to,
+                        half: 0.0,
+                        line,
+                    })
+                    .collect();
+                if let Some(spot) = self.find(walls, &spec) {
+                    self.place(spec.kind, spot.area, spec.high, spec.apart, Some(spot.lane));
+                    break;
+                }
+                long -= RANGE_BAY;
+            }
+        }
+        self.runs = runs;
     }
 
     /// A mast or a pillar standing in a piece's front, by the square round it.

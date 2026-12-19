@@ -137298,6 +137298,127 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-50.625, -11.55, 1.0, 6.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.65,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-54.65, -13.75, 2.4, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.65,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-51.95, -13.75, 2.4, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.65,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-49.25, -13.75, 2.4, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.65,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-46.53, -10.8, 1.0, 2.4],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.65,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-46.23, -8.1, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-46.23, -6.55, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-54.72, -11.92, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-54.72, -10.37, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-54.72, -8.82, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-46.23, -2.42, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-43.23, -13.72, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -140510,6 +140631,39 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [94.53, -10.9325, 1.0, 2.4],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.5625,
+      "top": 2.4625,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [100.2075, -10.47, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.5625,
+      "top": 2.5625,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [100.2075, -8.92, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.5625,
+      "top": 2.5625,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [104.37, -5.255, 1.2, 0.35],
       "centre": [0, 0],
       "radius": 0.0,
@@ -140572,6 +140726,17 @@
       "top": 2.0125,
       "fitted": false,
       "name": "bench"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [94.8425, -1.0125, 1.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.5625,
+      "top": 2.5625,
+      "fitted": false,
+      "name": "counter"
     },
     {
       "class": "ShipBlocker",
@@ -141786,6 +141951,138 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-44.875, -2.6563, 1.0, 6.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.2875,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-40.875, -2.6563, 1.0, 6.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.2875,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-36.53, 3.095, 1.0, 2.4],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.2875,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-49.22, -5.8075, 1.0, 2.4],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.2875,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-49.25, -3.0875, 1.0, 2.4],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.2875,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-49.25, -0.3875, 1.0, 2.4],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.2875,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-49.22, 3.0325, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-36.2, -3.0125, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-36.2, -1.4625, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-36.2, 0.0875, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-46.4625, -13.7, 1.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-44.9125, -13.7, 1.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-36.23, -13.72, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -141809,6 +142106,39 @@
       "class": "ShipBlocker",
       "shape": 0,
       "area": [-36.23, -10.62, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-41.605, 8.5925, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-41.605, 10.1425, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-41.605, 11.6925, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -147557,6 +147887,39 @@
       "top": -7.3626,
       "fitted": false,
       "name": "bake_oven"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-22.97, 8.605, 1.0, 2.4],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "range"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-22.97, 11.305, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-22.25, 13.05, 1.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "counter"
     },
     {
       "class": "ShipBlocker",
@@ -179944,7 +180307,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-42.375, -3.1875, 0.3438],
+      "point": [-43.3, -3.1875, 0.3625],
       "room": 853
     },
     {
