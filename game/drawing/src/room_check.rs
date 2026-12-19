@@ -946,7 +946,7 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
             parts: &["bathtub"],
         });
     }
-    if name.contains("bake") {
+    if name.contains("bake") && kind == RoomKind::Service {
         return Some(Need {
             room: "a bakery",
             piece: "oven",
@@ -954,7 +954,8 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
             parts: &["bake_oven"],
         });
     }
-    if says(Says::Galley) {
+    let beside_a_galley = name.contains("scullery") || name.contains("galley store");
+    if says(Says::Galley) && !beside_a_galley {
         return Some(Need {
             room: "a galley",
             piece: "range",
