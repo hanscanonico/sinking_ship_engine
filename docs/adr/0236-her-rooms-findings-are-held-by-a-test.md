@@ -1,6 +1,6 @@
 # 0236 — Her rooms' findings are held by a test
 
-Status: accepted (2026-12-19)
+Status: accepted (2026-12-19); revised by 0237
 
 ## Context
 

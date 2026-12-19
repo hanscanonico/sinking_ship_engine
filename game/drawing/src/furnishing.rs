@@ -44,9 +44,8 @@ const OPENING_IN: f64 = 0.5;
 /// Before a berth cut short: room to stand at it, if not to pass (room_check's front).
 const SHORT_FRONT: f64 = 0.5;
 
-const BENCH_DEPTH: f64 = 0.35;
-const BENCH_HEIGHT: f64 = 0.45;
-const TABLE_DEPTH: f64 = 0.8;
+/// A mess table with the bench its model carries down each side, as her third-class tables.
+const MESS_DEPTH: f64 = 0.9;
 const TABLE_HEIGHT: f64 = 0.75;
 const KNEES: f64 = 0.1;
 const MESS_LENGTHS: [f64; 7] = [4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.2];
@@ -1004,33 +1003,24 @@ impl<'a> Fitter<'a> {
         most
     }
 
-    /// Tables with a bench either side, as long as its walls allow, an aisle apart.
+    /// Mess tables as long as its walls allow, an aisle apart; a bench down each side is the table's.
     fn messes(&mut self, walls: &mut RoomWalls) {
-        let deep = BENCH_DEPTH * 2.0 + KNEES * 2.0 + TABLE_DEPTH;
         let aisle = self.body.lane;
-        'sets: loop {
+        'tables: loop {
             for long in MESS_LENGTHS {
-                let set = Spec::new(FurnitureKind::MessTable, long, deep, TABLE_HEIGHT, 1);
-                let Some(spot) = self.find(walls, &set.apart(aisle)) else {
+                let table = Spec::new(FurnitureKind::MessTable, long, MESS_DEPTH, TABLE_HEIGHT, 1);
+                let Some(spot) = self.find(walls, &table.apart(aisle)) else {
                     continue;
                 };
-                let (wall, from, to) = (spot.wall, spot.from, spot.from + long);
-                let table = BENCH_DEPTH + KNEES;
-                let layers = [
-                    (FurnitureKind::Bench, 0.0, BENCH_DEPTH, BENCH_HEIGHT),
-                    (
-                        FurnitureKind::MessTable,
-                        table,
-                        table + TABLE_DEPTH,
-                        TABLE_HEIGHT,
-                    ),
-                    (FurnitureKind::Bench, deep - BENCH_DEPTH, deep, BENCH_HEIGHT),
-                ];
-                for (kind, near, far, high) in layers {
-                    let lane = (far == deep).then_some(spot.lane);
-                    self.place(kind, wall.rect(from, to, near, far), high, aisle, lane);
-                }
-                continue 'sets;
+                let area = spot.wall.rect(spot.from, spot.from + long, 0.0, MESS_DEPTH);
+                self.place(
+                    FurnitureKind::MessTable,
+                    area,
+                    TABLE_HEIGHT,
+                    aisle,
+                    Some(spot.lane),
+                );
+                continue 'tables;
             }
             return;
         }

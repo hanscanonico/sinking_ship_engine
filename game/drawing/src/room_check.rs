@@ -714,7 +714,8 @@ impl<'a> Look<'a> {
                     Rule::DeskWithoutChair,
                     before(area, piece.facing, -0.1, DESK_SEAT),
                 ),
-                FurnitureKind::Table | FurnitureKind::CardTable | FurnitureKind::MessTable => {
+                // A mess table is not asked: its model carries a bench down each side.
+                FurnitureKind::Table | FurnitureKind::CardTable => {
                     (Rule::TableWithoutSeats, area.grow(TABLE_SEAT))
                 }
                 _ => continue,

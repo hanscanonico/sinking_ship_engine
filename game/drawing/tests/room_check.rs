@@ -88,7 +88,7 @@ fn the_steamer_holds_to_every_rule() {
 }
 
 /// What her rooms still break, by ship and rule (ADR 0236): put a room right, lower its count.
-const STILL_WRONG: [(&str, Rule, usize); 12] = [
+const STILL_WRONG: [(&str, Rule, usize); 11] = [
     ("barque", Rule::Missing, 2),
     ("ferry", Rule::NoDoor, 1),
     ("ferry", Rule::Missing, 1),
@@ -97,7 +97,6 @@ const STILL_WRONG: [(&str, Rule, usize); 12] = [
     ("titanic", Rule::DoorwayBlocked, 8),
     ("titanic", Rule::FacesAWall, 6),
     ("titanic", Rule::DeskWithoutChair, 14),
-    ("titanic", Rule::TableWithoutSeats, 56),
     ("titanic", Rule::Missing, 39),
     ("trawler", Rule::Missing, 1),
     ("tug", Rule::Missing, 1),
@@ -138,6 +137,29 @@ fn a_desk_wants_a_chair_before_it() {
     let chair = Rect2::from_xywh(-12.4, -4.0, 0.7, 0.7);
     piece(&mut layout, cabin, "armchair", chair, 0.9);
     assert!(!found(&furniture(layout), Rule::DeskWithoutChair, cabin));
+}
+
+#[test]
+fn a_table_wants_seats_and_a_mess_table_brings_its_own() {
+    let mut layout = common::load_ship("steamer");
+    let saloon = room_named(&layout, "saloon");
+    let middle = layout.rooms[saloon].area.get_center();
+    let square = Rect2::from_xywh(middle.x - 0.5, middle.y - 0.5, 1.0, 1.0);
+    piece(&mut layout, saloon, "table", square, 0.75);
+    let findings = furniture(layout);
+    assert!(
+        found(&findings, Rule::TableWithoutSeats, saloon),
+        "{findings:?}"
+    );
+
+    let mut layout = common::load_ship("steamer");
+    let long = Rect2::from_xywh(middle.x - 1.0, middle.y - 0.45, 2.0, 0.9);
+    piece(&mut layout, saloon, "mess_table", long, 0.75);
+    let findings = furniture(layout);
+    assert!(
+        !found(&findings, Rule::TableWithoutSeats, saloon),
+        "{findings:?}"
+    );
 }
 
 #[test]
