@@ -24,6 +24,9 @@ A wall piece has the wall's face as Y = 0 and stands out of it toward -Y:
 wall_shelf    - 1.0 long, 0.25 out, 0.4 high: a shelf on two brackets, tins and jars on it
 greatcoat     - 0.5 wide, 0.98 to 1.79 high, 0.11 out: a bridge coat hung on a brass hook, its skirt
                 in folds, its sleeves at its sides, two rows of brass buttons (its pivot on the floor)
+switchboard   - 1.0 wide, 2.0 high, 0.2 out: a panel of her main switchboard, to stand side by side:
+                marble in an iron frame stood off the wall, two meters, three double-pole knife
+                switches, four fuses, a rheostat's wheel, bus bars behind its foot (its pivot on the floor)
 """
 
 import math
@@ -37,6 +40,7 @@ from mathutils import Matrix
 HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else KIT_DIR  # noqa: F821
 sys.path.insert(0, HERE)
 from kit import (  # noqa: E402
+    arc,
     box,
     clear,
     cylinder,
@@ -731,6 +735,97 @@ def greatcoat(at):
     return owner
 
 
+def meter(x, z, front, lean):
+    """A round meter standing out of a panel's face: its rim, its dial, its scale and its needle."""
+    rim = move(
+        lathe(
+            [
+                (0.082, 0.0),
+                (0.1, 0.0),
+                (0.1, 0.04),
+                (0.094, 0.048),
+                (0.082, 0.048),
+                (0.082, 0.0),
+            ],
+            16,
+            "-Y",
+        ),
+        (x, front, z),
+    )
+    hub = move(cylinder(0.008, 0.012, 8, "-Y"), (x, front - 0.026, z - 0.03))
+    dial = move(cylinder(0.083, 0.026, 16, "-Y"), (x, front, z))
+    scale = tube(arc((x, front - 0.027, z - 0.03), 0.07, 40.0, 140.0, 6), 0.0025, 3)
+    needle = slab(-0.003, 0.003, -0.002, 0.002, 0.0, 0.074)
+    bmesh.ops.rotate(
+        needle, cent=(0.0, 0.0, 0.0), matrix=Matrix.Rotation(lean, 3, "Y"), verts=needle.verts
+    )
+    move(needle, (x, front - 0.031, z - 0.03))
+    return [rim, hub], [dial], [scale, needle]
+
+
+def knife_switch(x, z, front):
+    """A double-pole knife switch, shut: two blades in their clips, an ebonite bar and handle."""
+    brass = []
+    for pole in (-0.045, 0.045):
+        at = x + pole
+        brass.append(slab(at - 0.015, at + 0.015, front - 0.034, front, z - 0.11, z - 0.07))
+        brass.append(slab(at - 0.015, at + 0.015, front - 0.034, front, z + 0.07, z + 0.11))
+        brass.append(slab(at - 0.005, at + 0.005, front - 0.05, front - 0.02, z - 0.095, z + 0.135))
+    bar = slab(x - 0.068, x + 0.068, front - 0.062, front - 0.036, z + 0.118, z + 0.142)
+    handle = move(cylinder(0.013, 0.09, 8, "-Y"), (x, front - 0.058, z + 0.13))
+    return brass, [bar, handle]
+
+
+def switchboard(at):
+    """A panel of her main switchboard: marble in an iron frame stood off its wall, two meters over
+    three knife switches, a row of fuses and a rheostat's wheel; two bus bars run behind its foot."""
+    owner = part("switchboard", at)
+    front = -0.1
+    face = front - 0.03
+    iron = [
+        slab(-0.5, -0.46, front, 0.0, 0.0, 2.0),
+        slab(0.46, 0.5, front, 0.0, 0.0, 2.0),
+        slab(-0.46, 0.46, front, 0.0, 1.96, 2.0),
+        slab(-0.46, 0.46, front, 0.0, 0.4, 0.44),
+        slab(-0.46, 0.46, front, 0.0, 0.0, 0.05),
+    ]
+    white = [slab(-0.46, 0.46, face, front + 0.005, 0.44, 1.96, 0.004, 1)]
+    brass = []
+    for x, lean in ((-0.23, 0.5), (0.23, -0.3)):
+        rims, dials, marks = meter(x, 1.72, face, lean)
+        brass += rims
+        white += dials
+        iron += marks
+        brass.append(slab(x - 0.06, x + 0.06, face - 0.005, face, 1.555, 1.585))
+    for x in (-0.29, 0.0, 0.29):
+        blades, grips = knife_switch(x, 1.27, face)
+        brass += blades
+        iron += grips
+    for x in (-0.33, -0.11, 0.11, 0.33):
+        iron.append(slab(x - 0.035, x + 0.035, face - 0.03, face, 0.87, 1.01))
+        for z in (0.885, 0.97):
+            brass.append(slab(x - 0.02, x + 0.02, face - 0.04, face - 0.03, z, z + 0.025))
+    wheel = (0.0, face - 0.06, 0.64)
+    iron.append(move(cylinder(0.11, 0.008, 16, "-Y"), (0.0, face, 0.64)))
+    brass.append(move(cylinder(0.02, 0.07, 8, "-Y"), (0.0, face, 0.64)))
+    brass.append(tube(arc(wheel, 0.085, 0.0, 360.0, 16)[:-1], 0.008, 6, closed=True))
+    for spoke in range(4):
+        turned = math.radians(45.0 + 90.0 * spoke)
+        rim = (0.085 * math.cos(turned), wheel[1], 0.64 + 0.085 * math.sin(turned))
+        brass.append(tube([wheel, rim], 0.005, 4))
+    for x in (-0.42, 0.42):
+        for z in (0.5, 1.9):
+            brass.append(move(hexagon(0.022, 0.012, "-Y"), (x, face, z)))
+    for z in (0.16, 0.28):
+        brass.append(tube([(-0.5, -0.05, z), (0.5, -0.05, z)], 0.012, 6))
+        for x in (-0.3, 0.3):
+            white.append(move(cylinder(0.02, 0.04, 6, "-Y"), (x, 0.0, z)))
+    mesh(owner, "Iron", join(*iron), 40.0)
+    mesh(owner, "White", join(*white), 40.0)
+    mesh(owner, "Brass", join(*brass), 40.0)
+    return owner
+
+
 def build():
     clear()
     for index, make in enumerate(
@@ -746,6 +841,7 @@ def build():
             gym_horse,
             greatcoat,
             barber_chair,
+            switchboard,
         )
     ):
         make((index * SPACING, 0.0, 0.0))

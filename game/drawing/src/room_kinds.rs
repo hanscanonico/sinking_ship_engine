@@ -102,6 +102,9 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("engine", RoomKind::Engine),
     ("stokehold", RoomKind::Engine),
     ("dynamo", RoomKind::Engine),
+    ("switchboard", RoomKind::Engine),
+    ("evaporator", RoomKind::Engine),
+    ("pump room", RoomKind::Engine),
     ("hold", RoomKind::Hold),
     ("baggage", RoomKind::Hold),
     ("mail room", RoomKind::Hold),
@@ -196,6 +199,7 @@ pub enum Says {
     DeckChairs,
     Workroom,
     Workshop,
+    Switchboard,
 }
 
 impl Says {
@@ -270,6 +274,7 @@ impl Says {
                 "linen room",
             ],
             Says::Workshop => &["workshop"],
+            Says::Switchboard => &["switchboard"],
         }
     }
 }

@@ -4,7 +4,7 @@ use crate::common;
 
 use drawing::cabin_fittings::{COAT, PICTURE};
 use drawing::public_fittings::{MIRROR, NOTICES};
-use drawing::room_dressing::{self, Dressed, Placed, WALL_SHELF};
+use drawing::room_dressing::{self, Dressed, Placed, SWITCHBOARD, WALL_SHELF};
 use drawing::room_kind::RoomKind;
 use drawing::room_kinds;
 use drawing::survey::Survey;
@@ -48,6 +48,7 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
             Dressed::Store => &[WALL_SHELF],
             Dressed::Cabin => &[PICTURE, COAT],
             Dressed::Barber => &[MIRROR, WALL_SHELF, COAT],
+            Dressed::Switchboard => &[SWITCHBOARD],
         };
         assert!(
             allowed.contains(&piece.part),
@@ -88,6 +89,32 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
 
     // Dressed again, the same.
     assert_eq!(placed, self::placed(&layout));
+}
+
+/// ADR 0262: her switchboard platform was stowed as a hold, with mail sacks and crates.
+#[test]
+fn the_titanics_switchboard_stands_panel_by_panel_down_one_wall() {
+    let layout = common::ship("titanic");
+    let platform = layout
+        .rooms
+        .iter()
+        .position(|room| room.name == "switchboard platform")
+        .expect("her switchboard platform");
+    let panels: Vec<glam::Vec3> = placed(&layout)
+        .iter()
+        .filter(|piece| piece.part == SWITCHBOARD)
+        .map(|piece| {
+            assert_eq!(piece.room, platform);
+            piece.place.w_axis.truncate()
+        })
+        .collect();
+    assert!(panels.len() >= 6, "{} panels", panels.len());
+    let floor = drawing::axes::point_of(0.0, layout.rooms[platform].floor_height, 0.0).y;
+    for pair in panels.windows(2) {
+        let apart = pair[1] - pair[0];
+        assert!((apart.length() - 1.0).abs() < 1e-3, "side by side: {apart}");
+        assert!((pair[0].y - floor).abs() < 1e-3, "on the platform's floor");
+    }
 }
 
 #[test]
