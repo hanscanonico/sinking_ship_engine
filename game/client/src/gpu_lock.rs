@@ -7,8 +7,12 @@ use std::sync::OnceLock;
 /// The lock goes with the handle.
 static HELD: OnceLock<File> = OnceLock::new();
 
-/// Takes the GPU, or ends the process (exit 3) naming who has it. `SHOAL_GPU_LOCK=0` skips it.
-pub fn take() {
+/// Takes the GPU or exits 3 naming its holder; a replay shares it (ADR 0244); `SHOAL_GPU_LOCK=0`.
+pub fn take(replay: bool) {
+    if replay {
+        log::info!("a replay shares the GPU: no lock taken, none waited for");
+        return;
+    }
     if std::env::var("SHOAL_GPU_LOCK").is_ok_and(|v| v == "0") {
         return;
     }
