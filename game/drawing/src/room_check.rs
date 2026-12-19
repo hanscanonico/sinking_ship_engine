@@ -900,9 +900,11 @@ fn belongs(piece: FurnitureKind, room: &ShipRoom, kind: RoomKind) -> bool {
     let cooking = says(Says::Galley) || name.contains("bake") || name.contains("kitchen");
     match piece {
         FurnitureKind::WaterCloset | FurnitureKind::Bathtub => washing,
-        FurnitureKind::WashBasin => washing || sleeping || name.contains("barber"),
+        FurnitureKind::WashBasin => {
+            washing || sleeping || name.contains("barber") || name.contains("surgery")
+        }
         FurnitureKind::BarberChair => name.contains("barber"),
-        FurnitureKind::Berth => sleeping || name.contains("hospital"),
+        FurnitureKind::Berth => sleeping || name.contains("hospital") || name.contains("surgery"),
         FurnitureKind::BakeOven => cooking,
         FurnitureKind::GymRower | FurnitureKind::GymCycle | FurnitureKind::GymHorse => {
             name.contains("gymnasium")

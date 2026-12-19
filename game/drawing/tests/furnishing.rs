@@ -81,6 +81,41 @@ fn every_plan_finds_room_for_its_pieces() {
     }
 }
 
+/// The names of the furnished pieces standing in the first room of that name, sorted.
+fn held<'a>(layout: &'a sim::ship_layout::ShipLayout, name: &str) -> Vec<&'a str> {
+    let room = layout
+        .rooms
+        .iter()
+        .find(|room| room.name == name)
+        .unwrap_or_else(|| panic!("no room {name}"));
+    let mut names: Vec<&str> = furnished(layout)
+        .into_iter()
+        .filter(|(_, piece)| {
+            (piece.bottom - room.floor_height).abs() < 1e-9 && room.area.encloses(piece.area)
+        })
+        .map(|(_, piece)| piece.name.as_str())
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+/// ADR 0243.
+#[test]
+fn her_surgery_and_her_butchers_shop_are_furnished() {
+    let layout = common::ship("titanic");
+    assert_eq!(
+        held(&layout, "surgery"),
+        [
+            "berth",
+            "chair",
+            "linen_shelves",
+            "wash_basin",
+            "writing_desk"
+        ]
+    );
+    assert_eq!(held(&layout, "butcher's shop"), ["counter"; 3]);
+}
+
 #[test]
 fn each_piece_stands_on_a_floor_clear_of_every_other_box() {
     let layout = common::ship("titanic");
