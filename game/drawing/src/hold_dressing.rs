@@ -45,6 +45,10 @@ pub const STEP: f64 = 0.1;
 /// Before a doorway, or a side with no wall behind it.
 pub(crate) const DOORWAY_CLEAR: f64 = 1.3;
 pub(crate) const DOORWAY_ASIDE: f64 = 0.4;
+/// A side's ends left out of the search for doorways: her walls are at most twice this thick.
+pub(crate) const CORNER: f64 = 0.1;
+/// How far behind a side's face its wall may lie: a pier at its end stands this proud of it.
+pub(crate) const PIER: f64 = 0.2;
 
 pub const STAIR_CLEAR: f64 = 0.6;
 /// A stair whose foot stands this far over a room's floor or more is over its deckhead.
@@ -368,7 +372,10 @@ impl<'a> Stow<'a> {
             let mut start = f64::NAN;
             for index in 0..=count {
                 let along = side.from + side.length() * index as f64 / count as f64;
-                let open = !side.backed(along - STEP * 0.5, along + STEP * 0.5, 0.1, 1.8);
+                // Off the side's ends: at a corner a wall stops where the next one takes over.
+                let from = (along - STEP * 0.5).max(side.from + CORNER);
+                let to = (along + STEP * 0.5).min(side.to - CORNER).max(from);
+                let open = !side.backed_within(from, to, 0.1, 1.8, PIER);
                 if open && start.is_nan() {
                     start = along;
                 }
