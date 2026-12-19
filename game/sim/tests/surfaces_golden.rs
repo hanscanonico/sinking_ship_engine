@@ -214,6 +214,7 @@ fn point(surfaces: &Surfaces, pose: &ShipPose, rules: &BrawlRules, words: &[&str
                 surface: under,
                 step,
                 railing_height: rules.railing_height,
+                near: false,
             },
             if at % 2 == 0 { None } else { Some(came) },
             None,

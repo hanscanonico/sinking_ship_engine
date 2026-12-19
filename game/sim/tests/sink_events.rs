@@ -298,6 +298,7 @@ fn failed_railing_stops_holding() {
                     surface: 0,
                     step: rules.step_height,
                     railing_height: rules.railing_height,
+                    near: false,
                 },
                 None,
                 None,

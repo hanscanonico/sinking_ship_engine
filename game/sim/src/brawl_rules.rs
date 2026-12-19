@@ -20,6 +20,10 @@ pub struct BrawlRules {
     /// A tick moving a body more radii than this goes fine, in steps of fine_step (ADR 0110).
     pub fast_radii: f64,
     pub fine_step: f64,
+    /// ADR 0264: a walker meets every railing at its height, whichever platform's; off, its own's.
+    pub rail_near: bool,
+    /// ADR 0264: metres a tick; cornered, a body that made less and no headway stays. 0: never.
+    pub corner_rest: f64,
     pub body_height: f64,
     pub gravity: f64,
     /// Share of the closing speed two bodies part with, as of one mass: 0 together, 1 bounce.
@@ -193,6 +197,8 @@ impl Default for BrawlRules {
             // No fine steps: the reference had none (ADR 0110).
             fast_radii: f64::INFINITY,
             fine_step: 0.25,
+            rail_near: false,
+            corner_rest: 0.0,
             body_height: 0.0,
             gravity: 0.0,
             body_restitution: 0.0,
@@ -488,6 +494,7 @@ impl BrawlRules {
         }
 
         let not_negative = [
+            ("corner_rest", self.corner_rest),
             ("shove_recovery", self.shove_recovery),
             ("recoil", self.recoil),
             ("vault_lift", self.vault_lift),

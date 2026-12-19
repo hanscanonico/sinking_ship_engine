@@ -10,6 +10,7 @@ use sim::prop_state::PropBody;
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
+use sim::sim_event::EventKind;
 use sim::sim_math::SimMath;
 use sim::sink_scenario::SinkScenario;
 use sim::ticks::Ticks;
@@ -133,6 +134,42 @@ fn a_seat_walking_into_a_settee_pushes_it_by_its_side() {
         "the seat walks on behind it"
     );
     assert_eq!(sim.state.props[0].body, PropBody::Grounded);
+}
+
+#[test]
+fn a_seat_walking_into_a_bench_a_wall_holds_is_held_not_struck() {
+    let rules = matches::rules();
+    // Its light seat board before its heavy back, as her benches are boxed, a wall behind them.
+    let board = (Vec2::new(0.0, 1.5), Vec2::new(2.84, 0.18));
+    let back = (Vec2::new(0.0, 1.83), Vec2::new(2.84, 0.44));
+    let wall = (Vec2::new(0.0, 2.5), Vec2::new(6.0, 0.4));
+    let layout = furnished(&[board, back], &[wall]);
+    let mut sim = sims::sim(1, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, -2.0), 90.0);
+    let walk = sims::frame(0, Vec2::new(0.0, 1.0), 0, f64::NAN);
+    let mut fastest: f64 = 0.0;
+    let mut hits = 0;
+    for _ in 0..Ticks::from_seconds(3.0) {
+        let events = sims::step_frame(&mut sim, walk, 1);
+        hits += sims::of(&events, EventKind::PropHit).len();
+        let seat = &sim.state.seats[0];
+        fastest = SimMath::max(fastest, seat.vel.z);
+        assert!(seat.vel.z > -0.5, "thrown back: {:?}", seat.vel);
+    }
+
+    assert!(
+        fastest >= rules.crate_impact_speed,
+        "it walked in fast enough for a blow: {fastest}"
+    );
+    assert_eq!(hits, 0, "a bench it pushed onto a wall strikes nobody");
+    let seat = &sim.state.seats[0];
+    assert_eq!(seat.stagger_ticks, 0, "nor staggers anyone");
+    let reach = clear_of(stands(&sim, 0), Vec2::new(seat.pos.x, seat.pos.z));
+    assert!(
+        (reach - rules.body_radius).abs() < 0.07,
+        "leaning on it: {reach} at {:?}",
+        seat.pos
+    );
 }
 
 #[test]

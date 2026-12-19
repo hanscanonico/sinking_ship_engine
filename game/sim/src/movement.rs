@@ -31,6 +31,7 @@ use crate::ticks::Ticks;
 use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
+use std::cell::RefCell;
 use std::sync::Arc;
 
 /// Indices into the match's seats; `feet_before` and `came_from` by seat, before the tick's move.
@@ -39,6 +40,8 @@ struct Moving<'a> {
     live: &'a [usize],
     feet_before: &'a [f64],
     came_from: &'a [Vec2],
+    /// By seat, the normals of what held it this tick; None while no corner rests a body.
+    held: Option<&'a RefCell<Vec<Vec<Vec2>>>>,
 }
 
 pub struct Movement {
@@ -72,6 +75,8 @@ pub struct Movement {
 impl Movement {
     /// Four settle a body wedged between two walls and another body; one can leave it in a wall.
     pub const CONTACT_PASSES: i32 = 4;
+    /// The sine of the angle within which a slide counts as into a wall, or a wish as square on it.
+    const CORNER_SLACK: f64 = 0.02;
 
     /// Past this push in one pass, the grid's pairs may miss one: the pass scans every pair left.
     pub const CROWD_DRIFT: f64 = 0.1;
@@ -546,6 +551,9 @@ impl Movement {
         let count = state.seats.len();
         let mut feet_before = vec![0.0; count];
         let mut came_from = vec![Vec2::ZERO; count];
+        let resting = self.rules.corner_rest > 0.0;
+        let mut began = vec![(Vec3::ZERO, Vec2::ZERO); if resting { count } else { 0 }];
+        let held = RefCell::new(vec![Vec::new(); began.len()]);
         // Steps of at most a radius, or a body could pass a thin wall's middle and out its far side.
         let mut steps = 1;
         let mut fastest: f64 = 0.0;
@@ -553,6 +561,10 @@ impl Movement {
             let player = &state.seats[index];
             feet_before[player.seat as usize] = player.pos.y;
             came_from[player.seat as usize] = Vec2::new(player.pos.x, player.pos.z);
+            if resting {
+                began[index] = (player.pos, Vec2::new(player.vel.x, player.vel.z));
+            }
+
             let reach = Vec2::new(player.vel.x, player.vel.z).length() * Ticks::SECONDS_PER_TICK;
             steps = SimMath::max_i32(steps, SimMath::ceil_to_int(reach / self.rules.body_radius));
             fastest = SimMath::max(fastest, player.vel.length() * Ticks::SECONDS_PER_TICK);
@@ -597,22 +609,22 @@ impl Movement {
                     live: &live,
                     feet_before: &feet_before,
                     came_from: &came_from,
+                    held: resting.then_some(&held),
                 };
-                let mut held =
-                    self.blockers(state, &moving, pose_now, tick, &mut clear_of_blockers);
-                held = self.railings(
+                let mut met = self.blockers(state, &moving, pose_now, tick, &mut clear_of_blockers);
+                met = self.railings(
                     state,
                     &moving,
                     pose_now,
                     tick,
                     events,
                     &mut clear_of_railings,
-                ) || held;
+                ) || met;
                 if contact_pass == Self::CONTACT_PASSES - 1 {
                     break;
                 }
 
-                if !self.bodies(&mut state.seats, &live, tick, events) && !held {
+                if !self.bodies(&mut state.seats, &live, tick, events) && !met {
                     break;
                 }
             }
@@ -638,8 +650,45 @@ impl Movement {
             }
         }
 
+        for &seat in &live {
+            let Some(&(from, wish)) = began.get(seat) else {
+                break;
+            };
+            let player = &mut state.seats[seat];
+            let gone = Vec2::new(player.pos.x - from.x, player.pos.z - from.z);
+            if player.body == PlayerBody::Grounded
+                && gone.length() < self.rules.corner_rest
+                && gone.dot(wish) <= 0.0
+                && Self::cornered(wish, &held.borrow()[seat])
+            {
+                player.pos = from;
+                player.vel = Vec3::new(0.0, player.vel.y, 0.0);
+            }
+        }
+
         self.ceilings(&mut state.seats, &live, &feet_before);
         feet_before
+    }
+
+    /// Held, with no way along what held it: every slide along one is into another (ADR 0264).
+    fn cornered(wish: Vec2, held: &[Vec2]) -> bool {
+        let mut into_any = false;
+        for &normal in held {
+            let into = -wish.dot(normal);
+            if into <= 0.0 {
+                continue;
+            }
+
+            into_any = true;
+            let along = wish + (normal * into);
+            let slack = -along.length() * Self::CORNER_SLACK;
+            let head_on = along.length() <= wish.length() * Self::CORNER_SLACK;
+            if !head_on && held.iter().all(|&other| along.dot(other) >= slack) {
+                return false;
+            }
+        }
+
+        into_any
     }
 
     fn still_at(clear: &[Option<Vec3>], player: &PlayerState) -> bool {
@@ -775,6 +824,9 @@ impl Movement {
                         + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * contact.depth);
                 } else if contact.prop == -1 || self.ghost || !self.gives(state, seat, contact) {
                     Self::hold(&mut state.seats[seat], contact);
+                    if let Some(held) = moving.held {
+                        held.borrow_mut()[seat].push(contact.normal);
+                    }
                 }
 
                 moved = true;
@@ -877,6 +929,10 @@ impl Movement {
                 }
 
                 Self::hold(player, contact);
+                if let Some(held) = moving.held {
+                    held.borrow_mut()[seat].push(contact.normal);
+                }
+
                 moved = true;
             }
         }
@@ -913,6 +969,7 @@ impl Movement {
                     surface: player.surface,
                     step: self.rules.step_height,
                     railing_height: self.rules.railing_height,
+                    near: self.rules.rail_near,
                 },
                 Some(came_from),
                 None,
