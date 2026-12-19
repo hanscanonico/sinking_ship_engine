@@ -31,6 +31,10 @@ trellis       - 1.0 wide, 0.1 to 2.1 high, 0.05 out: a café's wall panel, to st
 brine_coil    - 1.0 wide, 0.5 high, 0.13 out: five brine pipes one over another on an iron bracket,
                 hung high on a wall side by side, its pipes running on from one to the next (its
                 pivot at its foot on the wall)
+hung_carcass  - 0.36 wide, 0.22 deep, hanging 1.26 from its hook: a carcass of mutton in its muslin,
+                its hind legs spread on a gambrel (its pivot at the top of its hook)
+meat_rail     - 1.0 long, 0.2 down from the deckhead: an iron bar on two hangers for the hooks of
+                hung meat (its pivot under the bar's middle)
 switchboard   - 1.0 wide, 2.0 high, 0.2 out: a panel of her main switchboard, to stand side by side:
                 marble in an iron frame stood off the wall, two meters, three double-pole knife
                 switches, four fuses, a rheostat's wheel, bus bars behind its foot (its pivot on the floor)
@@ -899,6 +903,62 @@ def brine_coil(at):
     return owner
 
 
+def hung_carcass(at):
+    """A carcass in muslin hung by its hind legs: a hook, a gambrel, two shanks and the body."""
+    owner = part("hung_carcass", at)
+    flat = Matrix.Diagonal((1.0, 0.62, 1.0, 1.0))
+    body = lathe(
+        [
+            (0.0, -0.4),
+            (0.085, -0.42),
+            (0.14, -0.52),
+            (0.17, -0.7),
+            (0.175, -0.9),
+            (0.15, -1.06),
+            (0.1, -1.18),
+            (0.045, -1.25),
+            (0.0, -1.26),
+        ],
+        12,
+    )
+    cloth = [move(body, matrix=flat)]
+    for side in (-1.0, 1.0):
+        leg = lathe([(0.0, 0.0), (0.024, 0.0), (0.036, -0.14), (0.062, -0.34), (0.0, -0.36)], 8)
+        lean = Matrix.Translation((side * 0.125, 0.0, -0.16)) @ Matrix.Rotation(
+            side * math.radians(11.0), 4, "Y"
+        )
+        cloth.append(move(move(leg, matrix=flat), matrix=lean))
+    mesh(owner, "Linen", join(*cloth), 50.0)
+    ties = [move(cylinder(0.03, 0.02, 8), (side * 0.118, 0.0, -0.215)) for side in (-1.0, 1.0)]
+    mesh(owner, "Hemp", join(*ties), 40.0)
+    hook = tube(
+        [
+            (0.0, 0.03, -0.05),
+            (0.0, 0.03, -0.015),
+            (0.0, 0.0, 0.0),
+            (0.0, -0.022, -0.02),
+            (0.0, 0.0, -0.06),
+            (0.0, 0.0, -0.15),
+        ],
+        0.006,
+        5,
+    )
+    gambrel = tube([(-0.15, 0.0, -0.15), (0.15, 0.0, -0.15)], 0.009, 5)
+    mesh(owner, "Iron", join(hook, gambrel), 40.0)
+    return owner
+
+
+def meat_rail(at):
+    """A flat iron bar on edge, hung from the deckhead by two straps."""
+    owner = part("meat_rail", at)
+    iron = [slab(-0.5, 0.5, -0.005, 0.005, 0.0, 0.045)]
+    for x in (-0.3, 0.3):
+        iron.append(slab(x - 0.016, x + 0.016, -0.004, 0.004, 0.04, 0.2))
+        iron.append(slab(x - 0.04, x + 0.04, -0.03, 0.03, 0.194, 0.2))
+    mesh(owner, "Iron", join(*iron), 40.0)
+    return owner
+
+
 def meter(x, z, front, lean):
     """A round meter standing out of a panel's face: its rim, its dial, its scale and its needle."""
     rim = move(
@@ -1009,6 +1069,8 @@ def build():
             trellis,
             wicker_chair,
             brine_coil,
+            hung_carcass,
+            meat_rail,
         )
     ):
         make((index * SPACING, 0.0, 0.0))

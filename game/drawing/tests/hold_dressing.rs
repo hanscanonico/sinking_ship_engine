@@ -358,3 +358,70 @@ fn the_deck_chair_store_holds_folded_chairs_clear_of_its_door() {
         );
     }
 }
+
+/// ADR 0267: her mutton store held mail sacks and coils of rope.
+#[test]
+fn her_meat_hangs_from_rails_under_the_deckhead_clear_of_the_floor() {
+    use hold_dressing::{CARCASS, CARCASS_LONG, MEAT_RAIL, RAIL_UNDER};
+    let layout = common::ship("titanic");
+    let kinds = room_kinds::of(&layout, None);
+    let mut hung = vec![(0, 0); layout.rooms.len()];
+    for piece in pieces(&layout) {
+        if piece.part != CARCASS && piece.part != MEAT_RAIL {
+            continue;
+        }
+        let room = &layout.rooms[piece.room];
+        assert_eq!(
+            hold_dressing::stowage(&layout, room, kinds[piece.room]),
+            Some(Stowage::Meat),
+            "{}",
+            room.name
+        );
+        let floor = drawing::axes::point_of(0.0, room.floor_height, 0.0).y;
+        let over = f64::from(piece.place.w_axis.y - floor);
+        if piece.part == MEAT_RAIL {
+            hung[piece.room].0 += 1;
+            assert!(
+                over >= 2.0 - RAIL_UNDER,
+                "a rail {over} up in {}",
+                room.name
+            );
+        } else {
+            hung[piece.room].1 += 1;
+            let foot = over - CARCASS_LONG * f64::from(hold_dressing::hung_scale(&room.name));
+            assert!(
+                foot > 0.3,
+                "a carcass {foot} over the floor of {}",
+                room.name
+            );
+        }
+    }
+    for name in [
+        "mutton store",
+        "W.B. beef store",
+        "E.B. beef store",
+        "poultry and game store",
+    ] {
+        let room = layout
+            .rooms
+            .iter()
+            .position(|room| room.name == name)
+            .unwrap_or_else(|| panic!("her {name}"));
+        let (rails, carcasses) = hung[room];
+        assert!(
+            rails >= 2 && carcasses > rails,
+            "{name}: {rails} rails, {carcasses} hung"
+        );
+    }
+    for (index, room) in layout.rooms.iter().enumerate() {
+        let meat = hold_dressing::stowage(&layout, room, kinds[index]) == Some(Stowage::Meat);
+        assert!(meat || hung[index] == (0, 0), "{}", room.name);
+    }
+    for name in common::FLEET.iter().filter(|name| **name != "titanic") {
+        let layout = common::ship(name);
+        if layout.structure.is_none() {
+            continue;
+        }
+        assert!(pieces(&layout).iter().all(|p| p.part != CARCASS), "{name}");
+    }
+}
