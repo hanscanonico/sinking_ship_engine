@@ -201,7 +201,9 @@ or dormitory, doorways left passable, pieces apart and their fronts clear, each 
 of its use, WCs not side by side, a seat at every desk and table, and what the room's name
 promises (a lavatory's WC, a cabin's berth). Run it after changing her data, the furnisher or
 a family that dresses rooms. It ends on "rooms: CLEAN" or "rooms: N findings in M rooms" (exit
-1); the fleet is not clean yet, so CI does not run it.
+1); the fleet is not clean yet, so CI does not run it, but a test holds each ship's findings by
+rule to the counts written in `game/drawing/tests/room_check.rs` (`STILL_WRONG`, ADR 0236): a
+room put right lowers its count there, one made worse fails.
 
 ```sh
 cargo run --release -p drawing --example rooms                  # the fleet; rooms-out/report.md and findings.json

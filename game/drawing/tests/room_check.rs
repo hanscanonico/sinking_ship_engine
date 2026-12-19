@@ -87,6 +87,42 @@ fn the_steamer_holds_to_every_rule() {
     assert!(findings.is_empty(), "{findings:?}");
 }
 
+/// What her rooms still break, by ship and rule (ADR 0236): put a room right, lower its count.
+const STILL_WRONG: [(&str, Rule, usize); 12] = [
+    ("barque", Rule::Missing, 2),
+    ("ferry", Rule::NoDoor, 1),
+    ("ferry", Rule::Missing, 1),
+    ("freighter", Rule::Missing, 1),
+    ("titanic", Rule::NoDoor, 157),
+    ("titanic", Rule::DoorwayBlocked, 8),
+    ("titanic", Rule::FacesAWall, 6),
+    ("titanic", Rule::DeskWithoutChair, 14),
+    ("titanic", Rule::TableWithoutSeats, 56),
+    ("titanic", Rule::Missing, 39),
+    ("trawler", Rule::Missing, 1),
+    ("tug", Rule::Missing, 1),
+];
+
+#[test]
+fn the_fleet_breaks_its_rules_as_often_as_is_written_and_no_more() {
+    for name in common::FLEET {
+        let findings = room_check::check(&common::ship(name), &rules(), &grid());
+        for rule in Rule::ALL {
+            let found = findings.iter().filter(|f| f.rule == rule).count();
+            let written = STILL_WRONG
+                .iter()
+                .find(|(ship, of, _)| *ship == name && *of == rule)
+                .map_or(0, |held| held.2);
+            assert_eq!(
+                found,
+                written,
+                "{name} {0}: cargo run --release -p drawing --example rooms -- {name} --rule {0}",
+                rule.name()
+            );
+        }
+    }
+}
+
 #[test]
 fn a_desk_wants_a_chair_before_it() {
     let mut layout = common::load_ship("steamer");
