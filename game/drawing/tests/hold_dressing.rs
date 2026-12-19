@@ -270,3 +270,51 @@ fn a_store_within_thin_walls_is_stowed_and_its_doorway_left_clear() {
         assert!(!before_its_door.has_point(foot), "goods at {foot:?}");
     }
 }
+
+const CRATE_HIGH: f32 = 0.6;
+/// A shelf's half length and a piece's, in plan.
+const UNDER_A_SHELF: f32 = 1.1;
+
+/// Her provision stores named as service rooms (ADR 0256): the room dressing shelves their walls.
+#[test]
+fn a_provision_store_is_stowed_under_its_shelves() {
+    let layout = common::ship("titanic");
+    let stowed = pieces(&layout);
+    let inside = indoors(&layout);
+    let shelves: Vec<_> =
+        drawing::room_dressing::placements(&Survey::new(&layout), Some(&*inside), None, None)
+            .into_iter()
+            .filter(|placed| placed.part == drawing::room_dressing::WALL_SHELF)
+            .collect();
+    let mut stores = 0;
+    let mut near = 0;
+    for (index, room) in layout.rooms.iter().enumerate() {
+        if !room_kinds::says(&room.name, room_kinds::Says::Provisions) {
+            continue;
+        }
+        let goods: Vec<&Piece> = stowed.iter().filter(|piece| piece.room == index).collect();
+        if room.area.size.x.min(room.area.size.y) > 2.5 {
+            assert!(goods.len() >= 3, "{} holds {}", room.name, goods.len());
+            stores += 1;
+        }
+        for shelf in shelves.iter().filter(|shelf| shelf.room == index) {
+            let foot = shelf.place.w_axis.y;
+            for piece in &goods {
+                let at = piece.place.w_axis;
+                let apart = (at.x - shelf.place.w_axis.x).hypot(at.z - shelf.place.w_axis.z);
+                if apart < UNDER_A_SHELF {
+                    near += 1;
+                    let top = at.y + piece.place.y_axis.length() * CRATE_HIGH;
+                    assert!(
+                        top < foot,
+                        "{}: {} up to {top}, a shelf at {foot}",
+                        room.name,
+                        piece.part
+                    );
+                }
+            }
+        }
+    }
+    println!("{stores} provision stores, {near} pieces by a shelf");
+    assert!(stores >= 4, "{stores} provision stores");
+}

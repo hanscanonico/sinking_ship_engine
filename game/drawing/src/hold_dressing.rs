@@ -5,6 +5,7 @@ use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
 use crate::machinery;
 use crate::maths::fnv1a;
 use crate::paint::Finish;
+use crate::room_dressing::Dressed;
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
@@ -132,6 +133,7 @@ pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<S
         } else {
             Stowage::Cargo
         }),
+        RoomKind::Service if says(Says::Provisions) => Some(Stowage::Cargo),
         RoomKind::Vehicle => Some(Stowage::Cars),
         RoomKind::Engine if says(Says::Stokehold) => Some(Stowage::Coal),
         RoomKind::Steerage if says(Says::Sails) => Some(Stowage::Sails),
@@ -232,6 +234,9 @@ pub fn placements(
     for (index, stowage) in stowed {
         let room = &layout.rooms[index];
         let mut stow = Stow::of(layout, room, index, indoors, leaves);
+        if crate::room_dressing::dressed(kinds[index], room) == Some(Dressed::Store) {
+            stow.under = crate::room_dressing::SHELF_FOOT;
+        }
         for &(_, at) in cabin.iter().filter(|(r, _)| *r == index) {
             stow.taken.push(Rect2::new(at, Vec2::ZERO).grow(0.6));
         }
@@ -255,6 +260,8 @@ struct Stow<'a> {
     leaves: Vec<Rect2>,
     props: Vec<(Vec2, f64)>,
     taken: Vec<Rect2>,
+    /// Goods are stowed no higher than this over the floor: under her wall shelves (ADR 0256).
+    under: f64,
     indoors: &'a dyn Fn(GVec3) -> bool,
 }
 
@@ -356,6 +363,7 @@ impl<'a> Stow<'a> {
             leaves,
             props,
             taken: Vec::new(),
+            under: f64::INFINITY,
             indoors,
         };
         stow.gaps = stow.doorways();
@@ -476,7 +484,12 @@ impl<'a> Stow<'a> {
 
     /// NaN under the sky.
     fn headroom(&self, at: Vec2) -> f64 {
-        machinery::deckhead(self.layout, at, self.floor) - self.floor
+        let high = machinery::deckhead(self.layout, at, self.floor) - self.floor;
+        if high > self.under {
+            self.under
+        } else {
+            high
+        }
     }
 
     fn stow(&mut self, stowage: Stowage, pieces: &mut Vec<Piece>) {
