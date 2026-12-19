@@ -176,16 +176,77 @@ fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
         (galley.wall, galley.floor),
         (ShipPaint::WallTile, ShipPaint::QuarryTile)
     );
+    let gymnasium = of("gymnasium");
     assert_eq!(
-        of("gymnasium").floor,
-        ShipPaint::FloorTile,
-        "a chequer of linoleum tiles, not the galley's red (#279)"
+        (gymnasium.wall, gymnasium.floor, gymnasium.dado),
+        (
+            ShipPaint::CabinWall,
+            ShipPaint::FloorTile,
+            Some(ShipPaint::OakPanelling)
+        ),
+        "a chequer of linoleum tiles, not the galley's red (#279), under painted pine and oak"
     );
     assert_eq!(of("boiler room 1"), room_lining::MACHINERY);
     assert_eq!(of("reciprocating engine room"), room_lining::MACHINERY);
     assert_eq!(of("No. 1 hold, orlop"), room_lining::HOLD);
     assert_eq!(of("boiler room 1 double bottom"), room_lining::TANK);
     assert_eq!(of("chief officer's cabin"), room_lining::CABIN);
+}
+
+/// ADR 0261: her Marconi room, chart room and offices stood in a galley's white tile.
+#[test]
+fn only_a_room_worked_in_wet_is_tiled() {
+    let of = |name: &str| {
+        let kind = room_kinds::named(name).expect(name);
+        assert_eq!(kind, RoomKind::Service, "{name}");
+        room_lining::for_room(kind, name, CellKind::Accommodation)
+    };
+    for office in [
+        "Marconi room",
+        "silent room",
+        "chart room",
+        "navigating room",
+        "enquiry office",
+        "purser's office",
+        "engineers' office",
+        "post office",
+    ] {
+        assert_eq!(of(office), room_lining::CABIN, "{office}");
+    }
+    for dry in [
+        "carpenter's shop",
+        "lamp room",
+        "darkroom",
+        "instrument room, E deck",
+        "printer's room",
+        "wardrobe room",
+        "cloak room",
+        "soiled linen room",
+    ] {
+        let lining = of(dry);
+        assert_eq!(
+            (lining.wall, lining.floor, lining.dado),
+            (ShipPaint::CabinWall, ShipPaint::CabinFloor, None),
+            "{dry}"
+        );
+    }
+    for wet in [
+        "galley",
+        "first-class pantry",
+        "officers' lavatory",
+        "butcher's shop",
+        "barber's shop",
+        "surgery",
+        "linen drying room",
+        "larder",
+    ] {
+        assert_eq!(of(wet).wall, ShipPaint::WallTile, "{wet}");
+    }
+    assert_eq!(
+        room_lining::for_room(RoomKind::Service, "workshop", CellKind::Machinery),
+        room_lining::MACHINERY,
+        "a workshop beside her engines is plated as they are"
+    );
 }
 
 #[test]

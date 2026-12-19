@@ -227,16 +227,19 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         RoomKind::FirstCorridor => {
             Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::Panelling))
         }
-        // A gymnasium's quarry tile stood black under its two lamps: linoleum instead.
-        RoomKind::Service => plain(
-            P::WallTile,
-            if room_kinds::says(name, Says::Gymnasium) {
-                P::FloorTile
-            } else {
-                P::QuarryTile
-            },
+        RoomKind::Service if room_kinds::is_office(name) => CABIN,
+        RoomKind::Service if room_kinds::says(name, Says::Workroom) => {
+            plain(P::CabinWall, P::CabinFloor, P::Ceiling)
+        }
+        RoomKind::Service if room_kinds::says(name, Says::Workshop) => of_cell(cell),
+        // Linoleum in chequers under pine painted white and an oak dado, as hers was.
+        RoomKind::Service if room_kinds::says(name, Says::Gymnasium) => Lining::new(
+            P::CabinWall,
+            P::FloorTile,
             P::Ceiling,
+            Some(P::OakPanelling),
         ),
+        RoomKind::Service => plain(P::WallTile, P::QuarryTile, P::Ceiling),
         RoomKind::Bath => plain(P::WallTile, P::FloorTile, P::Ceiling),
         RoomKind::Squash => plain(P::CabinWall, P::CabinFloor, P::Ceiling),
         // Named for who sleeps in it: lined, whatever her data makes of the compartment round it.

@@ -194,6 +194,8 @@ pub enum Says {
     Washing,
     Provisions,
     DeckChairs,
+    Workroom,
+    Workshop,
 }
 
 impl Says {
@@ -256,8 +258,25 @@ impl Says {
                 "cold store",
             ],
             Says::DeckChairs => &["deck chair"],
+            // Worked in dry, as her offices are: paint and boards, no tile (ADR 0261).
+            Says::Workroom => &[
+                "carpenter's shop",
+                "lamp room",
+                "darkroom",
+                "instrument room",
+                "printer's room",
+                "wardrobe room",
+                "cloak room",
+                "linen room",
+            ],
+            Says::Workshop => &["workshop"],
         }
     }
+}
+
+/// "officers' lavatory" is no office: the word is cut before the name is read.
+pub fn is_office(name: &str) -> bool {
+    says(&name.to_lowercase().replace("officer", ""), Says::Office)
 }
 
 pub fn says(name: &str, what: Says) -> bool {
