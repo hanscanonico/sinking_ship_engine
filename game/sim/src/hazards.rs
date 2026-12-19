@@ -353,17 +353,17 @@ impl Hazards {
         crates.clear();
         for crate_ in &state.props {
             let prop = crate_.prop as usize;
-            if broken {
-                self.aboard[prop] =
-                    if Pieces::piece_in(standing, &spans, crate_.pos.x) == self.piece {
-                        1
-                    } else {
-                        0
-                    };
-            }
-
             let body = crate_.body;
             let loose_here = body != PropBody::Lost && body < PropBody::Hung;
+            if broken {
+                let over = Pieces::piece_in(standing, &spans, crate_.pos.x);
+                self.aboard[prop] = if over == self.piece { 1 } else { 0 };
+                // Over the tear between two pieces no piece steps it: the sea has it, told once.
+                if over == -1 && loose_here && standing.first() == Some(&self.piece) {
+                    unhung.push(crate_.prop);
+                }
+            }
+
             if self.aboard[prop] == 0 || !loose_here {
                 // Held, hung or over another piece: not at rest here, wherever it comes back.
                 self.at_rest.take(crate_.prop);

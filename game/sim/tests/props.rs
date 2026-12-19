@@ -1134,3 +1134,36 @@ fn continues(
         );
     }
 }
+
+#[test]
+fn a_crate_over_the_tear_between_her_pieces_is_lost_to_the_sea() {
+    let mut config = sinking::breaking(1, None);
+    let schedule = config.schedule();
+    let parted = (0..schedule.end_tick())
+        .find(|&tick| schedule.pose_at(tick).standing.len() > 1)
+        .expect("she parts");
+    let fore = schedule.pose_at(parted).standing[1];
+    let torn = schedule.span_of(fore).x;
+    let stowed = Vec3::new(torn + 4.0, 0.0, 0.0);
+    config.ship = Arc::new(deck::crated(
+        vec![deck::crate_at(stowed)],
+        Some((*config.ship).clone()),
+    ));
+    let mut sim = MatchSim::create(&Arc::new(config));
+    sims::step_ticks(&mut sim, parted + 1);
+    assert!(sim.state.props[0].is_loose(), "aboard as she parts");
+
+    let tear = sinking::sea().tear;
+    let crate_ = &mut sim.state.props[0];
+    crate_.pos = Vec3::new(torn + tear * 0.5, crate_.pos.y, 0.0);
+    crate_.vel = Vec3::new(-4.0, 0.0, 0.0);
+    crate_.body = PropBody::Airborne;
+    let events = sims::step_ticks(&mut sim, 1);
+    assert!(
+        sim.state.props[0].is_lost(),
+        "not hung in the air at her torn end"
+    );
+    assert_eq!(sims::of(&events, EventKind::PropLost).len(), 1, "told once");
+    let events = sims::step_ticks(&mut sim, Ticks::RATE);
+    assert!(sims::of(&events, EventKind::PropLost).is_empty());
+}

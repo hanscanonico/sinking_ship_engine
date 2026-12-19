@@ -137,6 +137,9 @@ pub fn shadowed(
     (setup, thoughts)
 }
 
+/// Metres round a dumped seat within which her loose props are listed.
+const PROPS_WITHIN: f64 = 10.0;
+
 /// Fixed precision, the same text on every run; `null` where not finite.
 fn num(value: f64, places: usize) -> String {
     if value.is_finite() {
@@ -200,7 +203,8 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
         out,
         " \"ship\": {{\"sink\": {}, \"trim_deg\": {}, \"heel_deg\": {}, \
          \"lurch\": {}, \"highest_water\": {}, \"pieces\": {standing}, \"collapsed\": {}, \
-         \"broken_railings\": {}, \"gone_at\": {}}},\n \"seats\": [",
+         \"broken_railings\": {}, \"gone_at\": {}, \"standing\": {}, \"parts\": {}}},\n \
+         \"seats\": [",
         num(pose.sink, 3),
         num(pose.trim_deg, 2),
         num(pose.heel_deg, 2),
@@ -212,7 +216,24 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
             text(&crate::checks::clock(gone))
         } else {
             "null".to_owned()
-        }
+        },
+        list(&pose.standing, |piece| piece.to_string()),
+        list(1..=pose.pieces.len() as i32, |piece| {
+            let part = pose.of_piece(piece);
+            let at = part.transform.origin;
+            format!(
+                "{{\"piece\": {piece}, \"up\": {}, \"sink\": {}, \"trim_deg\": {}, \
+                 \"heel_deg\": {}, \"origin\": [{}, {}, {}], \"gone_at\": {}}}",
+                state.up.get(piece as usize).copied().unwrap_or(-1),
+                num(part.sink, 3),
+                num(part.trim_deg, 2),
+                num(part.heel_deg, 2),
+                num(at.x, 2),
+                num(at.y, 2),
+                num(at.z, 2),
+                text(&crate::checks::clock(sim.schedule.piece_gone_tick(piece)))
+            )
+        })
     );
     let kinds = sim.config.bonus_rules.as_ref().map(|rules| &rules.kinds);
     let shown: Vec<_> = state
@@ -258,7 +279,7 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
             out,
             "\n  {{\"seat\": {}, \"body\": \"{:?}\", \"out\": {}, \"place\": {}, \"out_cause\": \"{:?}\", \
              \"piece\": {}, \"surface\": {}, \"room\": {}, \"pos\": {}, \"vel\": {}, \
-             \"facing_deg\": {}, \"water_over_feet\": {}, \"climbing\": {}, \"action\": \"{:?}\", \
+             \"facing_deg\": {}, \"water_over_feet\": {}, \"over_the_sea\": {}, \"climbing\": {}, \"action\": \"{:?}\", \
              \"bracing\": {}, \"stamina\": {}, \"exhausted\": {}, \"stagger_ticks\": {}, \
              \"cold\": {}, \"breath\": {}, \"holding\": {holding}, \"bonuses\": {bonuses}, \
              \"last_hit_by\": {}, \"shoves\": {}, \"bot\": {bot}}}{}",
@@ -274,6 +295,7 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
             vec3(p.vel),
             num(p.facing.to_degrees(), 1),
             num(water, 3),
+            num(pose.of_piece(p.piece).world_height(p.pos), 3),
             p.is_climbing(),
             p.action,
             p.bracing,
@@ -287,6 +309,30 @@ pub fn moment_json(sim: &MatchSim, seats: &[i32], thoughts: &[Shadow]) -> String
             if n + 1 < shown.len() { "," } else { "" }
         );
     }
-    out.push_str("\n ]}");
+    out.push_str("\n ]");
+    if !seats.is_empty() {
+        let near = |prop: &&sim::prop_state::PropState| {
+            prop.body != PropBody::Lost
+                && shown
+                    .iter()
+                    .any(|p| (prop.pos - p.pos).length() < PROPS_WITHIN)
+        };
+        let props = list(state.props.iter().filter(near), |prop| {
+            format!(
+                "\n  {{\"prop\": {}, \"kind\": {}, \"body\": \"{:?}\", \"pos\": {}, \"vel\": {}, \
+                 \"surface\": {}, \"shoved_by\": {}, \"shoved_at\": {}}}",
+                prop.prop,
+                text(&sim.config.ship.props[prop.prop as usize].kind),
+                prop.body,
+                vec3(prop.pos),
+                vec3(prop.vel),
+                prop.surface,
+                prop.shoved_by,
+                prop.shoved_at
+            )
+        });
+        let _ = write!(out, ",\n \"props_near\": {props}");
+    }
+    out.push('}');
     out
 }

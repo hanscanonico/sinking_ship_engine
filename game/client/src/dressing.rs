@@ -46,6 +46,7 @@ impl Dressing {
     /// Her whole frame from one placing, into `items` kept for their memory (ADR 0040).
     pub fn frame(&mut self, at: &Placed, asked: &Asked, mut items: Vec<DrawItem>) -> HerFrame {
         let eye = asked.camera.position;
+        let aboard = at.aboard(eye);
         if at.whole {
             items.extend(self.body.iter().map(|item| DrawItem {
                 transform: at.ship,
@@ -54,18 +55,18 @@ impl Dressing {
             }));
         }
         if let Some(fittings) = &mut self.fittings {
-            fittings.drawn(at.ship, |x| at.piece(x), eye, &mut items, asked.pool);
+            fittings.drawn(aboard, |x| at.piece(x), eye, &mut items, asked.pool);
         }
         if let Some(railings) = &self.railings {
             railings.drawn(|x| at.piece(x), &mut items);
         }
         let rolling = at.rolling(eye);
         let mirrors = self.mirrors.as_ref();
-        let mirrored = mirrors.map(|m| m.hang_about(at.ship, |x| at.piece(x), asked.camera));
+        let mirrored = mirrors.map(|m| m.hang_about(aboard, |x| at.piece(x), asked.camera));
         let mirrored = mirrored.unwrap_or_default();
         let now = her_lights::Now {
             mirrored,
-            ship: at.ship,
+            ship: aboard,
             piece: &|x| at.piece(x),
             rolling: &rolling,
             pose: at.game.map(|game| &*game.now.pose),
@@ -84,7 +85,7 @@ impl Dressing {
             swinging.drawn(&rolling, &mut items);
         }
         let mirrors = self.mirrors.as_mut();
-        let mirrors = mirrors.map(|m| m.shown(at.ship, |x| at.piece(x), asked.camera));
+        let mirrors = mirrors.map(|m| m.shown(aboard, |x| at.piece(x), asked.camera));
         HerFrame {
             items,
             lit,
