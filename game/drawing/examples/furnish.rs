@@ -1,4 +1,4 @@
-//! Furnishes her plain rooms in her data (ADR 0134); `-- SHIP` for another than the Titanic.
+//! Furnishes her plain rooms in her data (ADR 0134): `-- [SHIP [DATA]]`, the Titanic in `data/`.
 
 use drawing::furnishing;
 use std::collections::BTreeMap;
@@ -8,7 +8,10 @@ fn main() {
     let name = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "titanic".to_owned());
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data");
+    let root = std::env::args()
+        .nth(2)
+        .unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../data").to_owned());
+    let root = root.as_str();
     let relative = format!("ships/{name}.json");
     let kinds = Arc::new(sim::prop_kinds::PropKinds::load(root).expect("prop kinds"));
     let value = sim::data::data_files::DataFiles::new(root)

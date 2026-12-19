@@ -20,26 +20,31 @@ fn rules() -> BrawlRules {
     BrawlRules::load_default(&common::data_root()).expect("brawl rules")
 }
 
+/// The ships with a plain room the furnisher fills; the others' rooms hold boxes of their own.
+const FURNISHED: [&str; 6] = ["barque", "ferry", "freighter", "titanic", "trawler", "tug"];
+
 #[test]
 fn her_data_is_what_the_furnisher_writes() {
-    let layout = common::ship("titanic");
-    let path = format!("{}/ships/titanic.json", common::data_root());
-    let text = std::fs::read_to_string(path).expect("her data");
-    assert!(
-        furnishing::refurnished(&text, &layout, &rules()).0 == text,
-        "data/ships/titanic.json is not as the furnisher leaves it: \
-         cargo run --release -p drawing --example furnish"
-    );
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        let path = format!("{}/ships/{name}.json", common::data_root());
+        let text = std::fs::read_to_string(path).expect("her data");
+        assert!(
+            furnishing::refurnished(&text, &layout, &rules()).0 == text,
+            "data/ships/{name}.json is not as the furnisher leaves it: \
+             cargo run --release -p drawing --example furnish -- {name}"
+        );
+    }
 }
 
 #[test]
-fn only_the_titanic_is_furnished_by_name() {
+fn the_fleet_is_furnished_where_a_room_stood_bare() {
     for name in common::FLEET {
         let layout = common::ship(name);
         let count = furnished(&layout).len();
         assert_eq!(
             count > 0,
-            name == "titanic",
+            FURNISHED.contains(&name),
             "{name}: {count} furnished boxes"
         );
     }
@@ -82,86 +87,92 @@ fn every_plan_finds_room_for_its_pieces() {
 
 #[test]
 fn each_piece_stands_on_a_floor_clear_of_every_other_box() {
-    let layout = common::ship("titanic");
-    let pieces = furnished(&layout);
-    for &(index, piece) in &pieces {
-        assert!(
-            piece.name == furnishing::PARTITION || piece.top - piece.bottom <= FURNITURE_HEIGHT,
-            "{index}: too tall"
-        );
-        assert!(
-            layout.rooms.iter().any(|room| {
-                (room.floor_height - piece.bottom).abs() < 1e-9
-                    && room.area.grow(0.001).encloses(piece.area)
-            }),
-            "{index} ({}): not in one room on its floor",
-            piece.name
-        );
-        let inner = piece.area.grow(-0.001);
-        for (other, blocker) in layout.blockers.iter().enumerate() {
-            if other == index || blocker.top <= piece.bottom || blocker.bottom >= piece.top {
-                continue;
-            }
-            let plan = if blocker.shape == sim::ship_blocker::BlockerShape::Box {
-                blocker.area
-            } else {
-                sim::rect2::Rect2::from_xywh(
-                    blocker.centre.x - blocker.radius,
-                    blocker.centre.y - blocker.radius,
-                    blocker.radius * 2.0,
-                    blocker.radius * 2.0,
-                )
-            };
+    for name in FURNISHED {
+        let layout = common::ship(name);
+        let pieces = furnished(&layout);
+        for &(index, piece) in &pieces {
             assert!(
-                !plan.intersects(inner, false),
-                "{index} ({}) stands in box {other} ({:?})",
-                piece.name,
-                blocker.name
+                piece.name == furnishing::PARTITION || piece.top - piece.bottom <= FURNITURE_HEIGHT,
+                "{index}: too tall"
             );
+            assert!(
+                layout.rooms.iter().any(|room| {
+                    (room.floor_height - piece.bottom).abs() < 1e-9
+                        && room.area.grow(0.001).encloses(piece.area)
+                }),
+                "{index} ({}): not in one room on its floor",
+                piece.name
+            );
+            let inner = piece.area.grow(-0.001);
+            for (other, blocker) in layout.blockers.iter().enumerate() {
+                if other == index || blocker.top <= piece.bottom || blocker.bottom >= piece.top {
+                    continue;
+                }
+                let plan = if blocker.shape == sim::ship_blocker::BlockerShape::Box {
+                    blocker.area
+                } else {
+                    sim::rect2::Rect2::from_xywh(
+                        blocker.centre.x - blocker.radius,
+                        blocker.centre.y - blocker.radius,
+                        blocker.radius * 2.0,
+                        blocker.radius * 2.0,
+                    )
+                };
+                assert!(
+                    !plan.intersects(inner, false),
+                    "{index} ({}) stands in box {other} ({:?})",
+                    piece.name,
+                    blocker.name
+                );
+            }
         }
     }
 }
 
 #[test]
 fn no_piece_stands_on_a_spawn_or_a_bonus_spot() {
-    let layout = common::ship("titanic");
-    let radius = rules().body_radius;
-    let spots = layout
-        .spawns
-        .iter()
-        .copied()
-        .chain(layout.bonus_spots.iter().map(|spot| spot.point));
-    let pieces = furnished(&layout);
-    for spot in spots {
-        for &(index, piece) in &pieces {
-            let near = (spot.y - piece.bottom).abs() < 1.0;
-            assert!(
-                !(near
-                    && piece
-                        .area
-                        .grow(radius)
-                        .has_point(sim::vec2::Vec2::new(spot.x, spot.z))),
-                "{index} ({}) stands within a body of {spot:?}",
-                piece.name
-            );
+    for name in FURNISHED {
+        let layout = common::ship(name);
+        let radius = rules().body_radius;
+        let spots = layout
+            .spawns
+            .iter()
+            .copied()
+            .chain(layout.bonus_spots.iter().map(|spot| spot.point));
+        let pieces = furnished(&layout);
+        for spot in spots {
+            for &(index, piece) in &pieces {
+                let near = (spot.y - piece.bottom).abs() < 1.0;
+                assert!(
+                    !(near
+                        && piece
+                            .area
+                            .grow(radius)
+                            .has_point(sim::vec2::Vec2::new(spot.x, spot.z))),
+                    "{index} ({}) stands within a body of {spot:?}",
+                    piece.name
+                );
+            }
         }
     }
 }
 
 #[test]
 fn the_drawing_takes_each_furnished_box_for_its_kind() {
-    let layout = common::ship("titanic");
-    let drawn: BTreeMap<usize, FurnitureKind> = room_furniture::of(&layout)
-        .into_iter()
-        .map(|piece| (piece.index, piece.kind))
-        .collect();
-    for (index, piece) in furnished(&layout) {
-        assert_eq!(
-            drawn.get(&index).copied(),
-            FurnitureKind::named(&piece.name),
-            "{index} ({})",
-            piece.name
-        );
+    for name in FURNISHED {
+        let layout = common::ship(name);
+        let drawn: BTreeMap<usize, FurnitureKind> = room_furniture::of(&layout)
+            .into_iter()
+            .map(|piece| (piece.index, piece.kind))
+            .collect();
+        for (index, piece) in furnished(&layout) {
+            assert_eq!(
+                drawn.get(&index).copied(),
+                FurnitureKind::named(&piece.name),
+                "{index} ({})",
+                piece.name
+            );
+        }
     }
 }
 

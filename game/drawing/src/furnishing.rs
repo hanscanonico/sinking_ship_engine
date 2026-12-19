@@ -275,6 +275,9 @@ pub fn refurnished(
     let bare = unfurnished(layout);
     let kept = bare.blockers.len();
     let (made, moved) = furnish(&Arc::new(bare), Body::of(rules));
+    if made.is_empty() && kept == layout.blockers.len() {
+        return (text.to_owned(), made);
+    }
     let text = furnished_text(text, kept, &made);
     (spotted_text(&text, &moved), made)
 }
