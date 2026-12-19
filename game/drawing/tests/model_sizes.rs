@@ -850,6 +850,13 @@ fn rows() -> Vec<Row> {
         "gym_horse",
         Equal
     );
+    boxed!(
+        rows,
+        furniture::BARBER_CHAIR_BOX,
+        "furnishings",
+        "barber_chair",
+        Equal
+    );
     rows.push(row!(
         furniture::BAKE_OVEN_BOX.x,
         "furnishings",

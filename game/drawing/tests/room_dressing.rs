@@ -47,6 +47,7 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
             Dressed::Washroom => &[MIRROR, COAT],
             Dressed::Store => &[WALL_SHELF],
             Dressed::Cabin => &[PICTURE, COAT],
+            Dressed::Barber => &[MIRROR, WALL_SHELF, COAT],
         };
         assert!(
             allowed.contains(&piece.part),
@@ -70,6 +71,13 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
             "{want:?}: {counts:?}"
         );
     }
+
+    // A glass over each basin of her two barber's shops (ADR 0241).
+    assert_eq!(
+        counts.get(&(Dressed::Barber, MIRROR)),
+        Some(&4),
+        "{counts:?}"
+    );
 
     // Her officers' cabins, a cabin by their name now, wear a cabin's dressing.
     let officers = placed

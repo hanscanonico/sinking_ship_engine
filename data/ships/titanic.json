@@ -139322,6 +139322,61 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-38.2325, -6.9075, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-38.2625, -6.1075, 0.66, 0.86],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.16,
+      "fitted": false,
+      "name": "barber_chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-36.8825, -6.9075, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-36.9125, -6.1075, 0.66, 0.86],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.16,
+      "fitted": false,
+      "name": "barber_chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-34.6425, -6.9075, 0.8, 2.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.45,
+      "fitted": false,
+      "name": "settee"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-28.125, -2.295, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -143916,6 +143971,61 @@
       "top": -4.9375,
       "fitted": false,
       "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-63.795, 3.155, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-63.825, 3.955, 0.66, 0.86],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.7775,
+      "fitted": false,
+      "name": "barber_chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-62.445, 3.155, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-62.475, 3.955, 0.66, 0.86],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.7775,
+      "fitted": false,
+      "name": "barber_chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-60.08, 3.155, 0.8, 2.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.4875,
+      "fitted": false,
+      "name": "settee"
     },
     {
       "class": "ShipBlocker",
@@ -181814,7 +181924,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-61.5625, -5.9375, 5],
+      "point": [-61.325, -5.9375, 4.975],
       "room": 1205
     },
     {

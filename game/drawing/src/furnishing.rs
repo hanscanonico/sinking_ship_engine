@@ -100,6 +100,18 @@ struct Spec {
     front: Option<f64>,
     /// Standing across from a doorway, it may stand in the doorway's lane past `front` of it.
     faces_door: bool,
+    /// Stood before it where there is room, facing it.
+    seat: Option<Seat>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Seat {
+    kind: FurnitureKind,
+    wide: f64,
+    deep: f64,
+    high: f64,
+    /// Left between the piece and its seat.
+    off: f64,
 }
 
 impl Spec {
@@ -113,6 +125,14 @@ impl Spec {
             apart: STEP,
             front: None,
             faces_door: false,
+            seat: None,
+        }
+    }
+
+    const fn seated(self, seat: Seat) -> Spec {
+        Spec {
+            seat: Some(seat),
+            ..self
         }
     }
 
@@ -128,9 +148,23 @@ const BERTH: Spec = Spec::new(
     BERTH_RISE,
     1,
 );
-const DESK: Spec = Spec::new(FurnitureKind::WritingDesk, 1.0, 0.55, 0.76, 1);
-const CHAIR_SIDE: f64 = 0.45;
-const CHAIR_HIGH: f64 = 0.9;
+const DESK: Spec = Spec::new(FurnitureKind::WritingDesk, 1.0, 0.55, 0.76, 1).seated(Seat {
+    kind: FurnitureKind::Chair,
+    wide: 0.45,
+    deep: 0.45,
+    high: 0.9,
+    off: 0.0,
+});
+/// A barber's basin and his chair before it, a body's legs between: the chair's box as it is made.
+const BARBERS_BASIN: Spec = Spec::new(FurnitureKind::WashBasin, 0.6, 0.5, 1.0, 2)
+    .apart(0.7)
+    .seated(Seat {
+        kind: FurnitureKind::BarberChair,
+        wide: 0.66,
+        deep: 0.86,
+        high: 1.16,
+        off: 0.3,
+    });
 const BATHTUB: Spec = Spec::new(FurnitureKind::Bathtub, 1.7, 0.75, 0.6, 1);
 /// A hip bath's length: the shortest a bath is cut to.
 const SHORT_BATH: f64 = 1.2;
@@ -196,6 +230,8 @@ enum Plan {
     Galley,
     /// Its machines along its two longest walls, turn about, clear of its wall bars.
     Gymnasium,
+    /// Two basins, a chair before each, and a settee to wait on.
+    Barber,
 }
 
 fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
@@ -218,6 +254,9 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
     }
     if name.contains("gymnasium") {
         return Some(Plan::Gymnasium);
+    }
+    if name.contains("barber") {
+        return Some(Plan::Barber);
     }
     if says(Says::Washing) {
         return Some(if name.contains("wash place") {
@@ -385,6 +424,7 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
                 }
                 Vec::new()
             }
+            Plan::Barber => vec![BARBERS_BASIN, SETTEE],
         };
         for spec in specs {
             let mut left = spec.most;
@@ -912,26 +952,34 @@ impl<'a> Fitter<'a> {
     }
 
     fn place_up_to(&mut self, walls: &mut RoomWalls, spec: Spec) -> usize {
-        let desk = spec.kind == FurnitureKind::WritingDesk;
         for count in 0..spec.most {
-            let seated = desk.then(|| self.find_where(walls, &spec, true)).flatten();
+            let seated = spec.seat.and_then(|_| self.find_where(walls, &spec, true));
             let Some(spot) = seated.or_else(|| self.find(walls, &spec)) else {
                 return count;
             };
-            let chair = desk.then(|| self.chair(walls, &spot, &spec)).flatten();
+            let seat = spec
+                .seat
+                .and_then(|seat| Some((seat, self.seat(walls, &spot, &spec, seat)?)));
             self.place(spec.kind, spot.area, spec.high, spec.apart, Some(spot.lane));
-            if let Some(chair) = chair {
-                self.place(FurnitureKind::Chair, chair, CHAIR_HIGH, STEP, None);
+            if let Some((seat, area)) = seat {
+                self.place(seat.kind, area, seat.high, STEP, None);
             }
         }
         spec.most
     }
 
-    /// Where a chair stands before a desk at `desk`, her ways and her other pieces left be.
-    fn chair(&mut self, walls: &mut RoomWalls, desk: &Spot, spec: &Spec) -> Option<Rect2> {
+    /// Where a seat stands before a piece at `desk`, her ways and her other pieces left be.
+    fn seat(
+        &mut self,
+        walls: &mut RoomWalls,
+        desk: &Spot,
+        spec: &Spec,
+        seat: Seat,
+    ) -> Option<Rect2> {
         let middle = desk.from + spec.long * 0.5;
-        let (low, high) = (middle - CHAIR_SIDE * 0.5, middle + CHAIR_SIDE * 0.5);
-        let area = desk.wall.rect(low, high, spec.deep, spec.deep + CHAIR_SIDE);
+        let (low, high) = (middle - seat.wide * 0.5, middle + seat.wide * 0.5);
+        let near = spec.deep + seat.off;
+        let area = desk.wall.rect(low, high, near, near + seat.deep);
         let floor = self.room.floor_height;
         let hair = area.grow(AS_WRITTEN);
         let taken = |other: &Placed| {
@@ -1081,9 +1129,11 @@ impl<'a> Fitter<'a> {
                     wall,
                     from,
                 };
-                if self.room_at(walls, &spot, spec)
-                    && (!seated || self.chair(walls, &spot, spec).is_some())
-                {
+                let sat = |fitter: &mut Self, walls: &mut RoomWalls| {
+                    spec.seat
+                        .is_some_and(|seat| fitter.seat(walls, &spot, spec, seat).is_some())
+                };
+                if self.room_at(walls, &spot, spec) && (!seated || sat(self, walls)) {
                     return Some(spot);
                 }
                 from += STEP;

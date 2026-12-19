@@ -883,6 +883,7 @@ fn fine_before(kind: FurnitureKind, other: FurnitureKind) -> bool {
     match kind {
         FurnitureKind::Settee | FurnitureKind::Armchair => is_table(other) || is_seat(other),
         FurnitureKind::WritingDesk => is_seat(other),
+        FurnitureKind::WashBasin => other == FurnitureKind::BarberChair,
         _ => false,
     }
 }
@@ -899,7 +900,8 @@ fn belongs(piece: FurnitureKind, room: &ShipRoom, kind: RoomKind) -> bool {
     let cooking = says(Says::Galley) || name.contains("bake") || name.contains("kitchen");
     match piece {
         FurnitureKind::WaterCloset | FurnitureKind::Bathtub => washing,
-        FurnitureKind::WashBasin => washing || sleeping,
+        FurnitureKind::WashBasin => washing || sleeping || name.contains("barber"),
+        FurnitureKind::BarberChair => name.contains("barber"),
         FurnitureKind::Berth => sleeping || name.contains("hospital"),
         FurnitureKind::BakeOven => cooking,
         FurnitureKind::GymRower | FurnitureKind::GymCycle | FurnitureKind::GymHorse => {
@@ -981,6 +983,14 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
             piece: "linen press",
             kinds: &[FurnitureKind::LinenShelves],
             parts: &["linen_shelves"],
+        });
+    }
+    if name.contains("barber") {
+        return Some(Need {
+            room: "a barber's shop",
+            piece: "chair",
+            kinds: &[FurnitureKind::BarberChair],
+            parts: &["barber_chair"],
         });
     }
     if name.contains("gymnasium") {

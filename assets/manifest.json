@@ -3481,13 +3481,18 @@
   },
   "furnishings": {
    "file": "models/furnishings.glb",
-   "bytes": 1128960,
+   "bytes": 1256840,
    "source": "art/models/furnishings/furnishings.blend (tools/models/furnishings.py)",
    "nodes": [
     "bake_oven.Brass",
     "bake_oven.Iron",
     "bake_oven.Plate",
     "bake_oven",
+    "barber_chair.Bright",
+    "barber_chair.Leather",
+    "barber_chair.White",
+    "barber_chair.Wood",
+    "barber_chair",
     "bathtub.Brass",
     "bathtub.Bright",
     "bathtub.White",
@@ -3529,7 +3534,7 @@
     "water_closet.Wood",
     "water_closet"
    ],
-   "triangles": 18026,
+   "triangles": 20382,
    "bbox": [
     [
      -1.0,
@@ -3547,12 +3552,12 @@
     "Iron",
     "Plate",
     "Bright",
-    "White",
-    "Serge",
     "Leather",
+    "White",
+    "Wood",
+    "Serge",
     "Letters",
     "Signal",
-    "Wood",
     "Tread",
     "Linen"
    ],
@@ -3626,6 +3631,90 @@
        0.8,
        1.14,
        0.62
+      ]
+     ]
+    },
+    {
+     "node": "barber_chair.Bright",
+     "mesh": "barber_chair.Bright",
+     "parent": "barber_chair",
+     "triangles": 736,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.305,
+       0.17,
+       -0.4018
+      ],
+      [
+       0.3209,
+       1.092,
+       0.43
+      ]
+     ]
+    },
+    {
+     "node": "barber_chair.Leather",
+     "mesh": "barber_chair.Leather",
+     "parent": "barber_chair",
+     "triangles": 564,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.24,
+       0.495,
+       -0.425
+      ],
+      [
+       0.24,
+       1.16,
+       0.225
+      ]
+     ]
+    },
+    {
+     "node": "barber_chair.White",
+     "mesh": "barber_chair.White",
+     "parent": "barber_chair",
+     "triangles": 608,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.27,
+       0.0,
+       -0.4256
+      ],
+      [
+       0.27,
+       1.0407,
+       0.23
+      ]
+     ]
+    },
+    {
+     "node": "barber_chair.Wood",
+     "mesh": "barber_chair.Wood",
+     "parent": "barber_chair",
+     "triangles": 448,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.33,
+       0.68,
+       -0.29
+      ],
+      [
+       0.33,
+       0.8,
+       0.18
       ]
      ]
     },
