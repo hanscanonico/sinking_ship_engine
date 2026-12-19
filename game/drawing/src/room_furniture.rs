@@ -217,6 +217,11 @@ pub(crate) fn leathered(room: &ShipRoom) -> bool {
     public_fittings::style_named(&room.name) == Style::Smoking
 }
 
+/// A café's armchairs are of cane (ADR 0265).
+pub(crate) fn wickered(room: &ShipRoom) -> bool {
+    public_fittings::style_named(&room.name) == Style::Cafe
+}
+
 fn is_hatch_cover(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let Some(structure) = &layout.structure else {
         return false;

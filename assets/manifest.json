@@ -3481,7 +3481,7 @@
   },
   "furnishings": {
    "file": "models/furnishings.glb",
-   "bytes": 1496708,
+   "bytes": 1573908,
    "source": "art/models/furnishings/furnishings.blend (tools/models/furnishings.py)",
    "nodes": [
     "bake_oven.Brass",
@@ -3540,9 +3540,13 @@
     "water_closet.Bright",
     "water_closet.White",
     "water_closet.Wood",
-    "water_closet"
+    "water_closet",
+    "wicker_chair.Baize",
+    "wicker_chair.Canvas",
+    "wicker_chair.Hemp",
+    "wicker_chair"
    ],
-   "triangles": 23216,
+   "triangles": 24468,
    "bbox": [
     [
      -1.0,
@@ -3569,7 +3573,9 @@
     "Tread",
     "Linen",
     "Baize",
-    "Celadon"
+    "Celadon",
+    "Canvas",
+    "Hemp"
    ],
    "texture_sets": [
     "canvas",
@@ -4505,6 +4511,69 @@
        0.354
       ]
      ]
+    },
+    {
+     "node": "wicker_chair.Baize",
+     "mesh": "wicker_chair.Baize",
+     "parent": "wicker_chair",
+     "triangles": 160,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.345,
+       0.4,
+       -0.345
+      ],
+      [
+       0.345,
+       0.47,
+       0.345
+      ]
+     ]
+    },
+    {
+     "node": "wicker_chair.Canvas",
+     "mesh": "wicker_chair.Canvas",
+     "parent": "wicker_chair",
+     "triangles": 612,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.417,
+       0.0,
+       -0.429
+      ],
+      [
+       0.4166,
+       0.9234,
+       0.385
+      ]
+     ]
+    },
+    {
+     "node": "wicker_chair.Hemp",
+     "mesh": "wicker_chair.Hemp",
+     "parent": "wicker_chair",
+     "triangles": 480,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.3856,
+       0.0616,
+       -0.3851
+      ],
+      [
+       0.3843,
+       0.3384,
+       0.3861
+      ]
+     ]
     }
    ],
    "lost_in_gltf": {
@@ -4525,6 +4594,9 @@
     ],
     "Celadon": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.10)"
+    ],
+    "Canvas": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.30)"
     ]
    }
   },

@@ -16,6 +16,8 @@ bake_oven     - 1.6 x 1.2 x 1.2: a baker's oven, its iron front, two doors and t
 gym_rower     - 2.0 x 0.7 x 0.6: a rowing machine, its sliding seat between two sculls
 gym_cycle     - 1.5 x 0.5 x 1.2: a cycle racing machine on its stand, a dial before the rider
 gym_horse     - 1.2 x 0.6 x 1.15: an electric horse, a saddle on a ram over its motor's housing
+wicker_chair  - 0.8 x 0.8 x 0.45 to its seat, its back to 0.9: a café's basket chair facing -Y, woven
+                cane round a drum, a rolled rim to its back and arms, a green cushion
 barber_chair  - 0.66 x 0.87 x 1.16: a barber's chair facing -Y, leather on an enamelled foot, its
                 arms, its head rest, a nickel foot rest before it and its lever at its side
 
@@ -738,6 +740,61 @@ def greatcoat(at):
     return owner
 
 
+def wicker_chair(at):
+    """A basket chair of woven cane: a drum to its seat, a back curving round into its arms."""
+    owner = part("wicker_chair", at)
+    drum = lathe([(0.0, 0.0), (0.33, 0.0), (0.36, 0.03), (0.385, 0.4), (0.0, 0.4)], 20)
+    # The back and arms: a wall round the seat, open to the front, highest behind the sitter.
+    wall = bmesh.new()
+    steps = 24
+    rings = []
+    for step in range(steps + 1):
+        turned = math.radians(-35.0 + 250.0 * step / steps)
+        behind = 0.5 + 0.5 * math.sin(turned)
+        top = 0.62 + 0.28 * behind**1.5
+        lean = 1.0 + 0.06 * behind
+        rings.append(
+            [
+                wall.verts.new((radius * math.cos(turned), radius * math.sin(turned), height))
+                for radius, height in (
+                    (0.385, 0.38),
+                    (0.4 * lean, top),
+                    (0.365 * lean, top),
+                    (0.35, 0.38),
+                )
+            ]
+        )
+    for before, after in zip(rings, rings[1:]):
+        for index in range(4):
+            beyond = (index + 1) % 4
+            wall.faces.new((before[index], after[index], after[beyond], before[beyond]))
+    wall.faces.new(rings[0])
+    wall.faces.new(list(reversed(rings[-1])))
+    rim = tube(
+        [
+            (
+                0.383 * (1.0 + 0.06 * (0.5 + 0.5 * math.sin(turned))) * math.cos(turned),
+                0.383 * (1.0 + 0.06 * (0.5 + 0.5 * math.sin(turned))) * math.sin(turned),
+                0.62 + 0.28 * (0.5 + 0.5 * math.sin(turned)) ** 1.5,
+            )
+            for turned in (math.radians(-35.0 + 250.0 * step / steps) for step in range(steps + 1))
+        ],
+        0.024,
+        6,
+    )
+    mesh(owner, "Canvas", join(drum, wall, rim), 50.0)
+    hoops = [
+        tube(arc((0.0, 0.0, z), 0.34 + 0.115 * z, 0.0, 360.0, 20, "XY")[:-1], 0.009, 4, closed=True)
+        for z in (0.07, 0.2, 0.33)
+    ]
+    mesh(owner, "Hemp", join(*hoops), 40.0)
+    cushion = lathe(
+        [(0.0, 0.4), (0.33, 0.4), (0.345, 0.42), (0.345, 0.45), (0.32, 0.47), (0.0, 0.47)], 20
+    )
+    mesh(owner, "Baize", cushion, 50.0)
+    return owner
+
+
 # The trellis's lattice: its laths' pitch across, and the box they are cut to.
 LATH_PITCH = 0.24
 LATTICE = (-0.48, 0.48, 0.12, 2.08)
@@ -931,6 +988,7 @@ def build():
             barber_chair,
             switchboard,
             trellis,
+            wicker_chair,
         )
     ):
         make((index * SPACING, 0.0, 0.0))

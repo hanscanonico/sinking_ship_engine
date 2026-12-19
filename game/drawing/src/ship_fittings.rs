@@ -285,6 +285,7 @@ mod tests {
             "ensign_staff",
             "signal_mast",
             "search_light",
+            "wicker_chair",
         ];
         let mut gathered: Vec<&str> = every().flat_map(|f| f.casting.iter().copied()).collect();
         gathered.sort_unstable();

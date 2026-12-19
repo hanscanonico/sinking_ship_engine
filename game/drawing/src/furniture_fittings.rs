@@ -36,6 +36,8 @@ pub const GYM_HORSE: &str = "gym_horse";
 /// The saloons' loose chair (props.glb), stood fast at a desk.
 pub const CHAIR: &str = "dining_chair";
 pub const BARBER_CHAIR: &str = "barber_chair";
+/// A café's armchair (furnishings.py): where the kit lacks it, the armchair is drawn.
+pub const WICKER_CHAIR: &str = "wicker_chair";
 
 /// Needed at all; the washroom, linen, bakery and gymnasium parts (furnishings.py) optional.
 const PARTS: [&str; 15] = [
@@ -43,7 +45,19 @@ const PARTS: [&str; 15] = [
     CRATE, APPARATUS, BERTH,
 ];
 pub(crate) const CASTING: &[&str] = &[
-    CLOTH, CARD_TABLE, DESK, MESS, SEAT, SETTEE, ARMCHAIR, COUNTER, RANGE, CRATE, APPARATUS, BERTH,
+    CLOTH,
+    CARD_TABLE,
+    DESK,
+    MESS,
+    SEAT,
+    SETTEE,
+    ARMCHAIR,
+    WICKER_CHAIR,
+    COUNTER,
+    RANGE,
+    CRATE,
+    APPARATUS,
+    BERTH,
 ];
 
 /// Long (its X), deep (its Y) and high, as tools/models/furniture.py makes each part.
@@ -143,7 +157,10 @@ pub fn dress(fittings: &mut Fittings) {
     if !has(fittings.kit()) {
         return;
     }
-    for placed in placements(fittings.layout()) {
+    for mut placed in placements(fittings.layout()) {
+        if placed.part == WICKER_CHAIR && !fittings.kit().has(WICKER_CHAIR) {
+            placed.part = ARMCHAIR;
+        }
         if !fittings.kit().has(placed.part) {
             continue;
         }
@@ -269,7 +286,14 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
             }
         }
         FurnitureKind::Settee => put(placed, SETTEE, middle, foot, whole, SETTEE_BOX),
-        FurnitureKind::Armchair => put(placed, ARMCHAIR, middle, foot, whole, ARMCHAIR_BOX),
+        FurnitureKind::Armchair => {
+            let part = if room_furniture::wickered(piece.room) {
+                WICKER_CHAIR
+            } else {
+                ARMCHAIR
+            };
+            put(placed, part, middle, foot, whole, ARMCHAIR_BOX);
+        }
         FurnitureKind::WaterCloset => {
             put(placed, WATER_CLOSET, middle, foot, whole, WATER_CLOSET_BOX);
         }
