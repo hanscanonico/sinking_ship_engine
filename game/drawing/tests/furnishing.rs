@@ -70,6 +70,7 @@ fn every_plan_finds_room_for_its_pieces() {
         (FurnitureKind::GymRower, 2),
         (FurnitureKind::GymCycle, 2),
         (FurnitureKind::GymHorse, 2),
+        (FurnitureKind::BarberChair, 4),
     ] {
         let found = counts.get(kind.name()).copied().unwrap_or(0);
         assert!(

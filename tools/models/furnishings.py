@@ -16,6 +16,8 @@ bake_oven     - 1.6 x 1.2 x 1.2: a baker's oven, its iron front, two doors and t
 gym_rower     - 2.0 x 0.7 x 0.6: a rowing machine, its sliding seat between two sculls
 gym_cycle     - 1.5 x 0.5 x 1.2: a cycle racing machine on its stand, a dial before the rider
 gym_horse     - 1.2 x 0.6 x 1.15: an electric horse, a saddle on a ram over its motor's housing
+barber_chair  - 0.66 x 0.87 x 1.16: a barber's chair facing -Y, leather on an enamelled foot, its
+                arms, its head rest, a nickel foot rest before it and its lever at its side
 
 A wall piece has the wall's face as Y = 0 and stands out of it toward -Y:
 
@@ -433,6 +435,83 @@ def gym_horse(at):
     return owner
 
 
+def barber_chair(at):
+    """A barber's chair facing -Y: a leather seat, back and head rest on an enamelled foot, its arms,
+    a nickel foot rest out before it, the lever that raises it at its side."""
+    owner = part("barber_chair", at)
+    mid = 0.04
+    lean = -0.2
+    foot = lathe(
+        [
+            (0.0, 0.0),
+            (0.27, 0.0),
+            (0.27, 0.025),
+            (0.2, 0.06),
+            (0.11, 0.1),
+            (0.085, 0.16),
+            (0.085, 0.3),
+            (0.11, 0.34),
+            (0.0, 0.34),
+        ],
+        28,
+    )
+    move(foot, (0.0, mid, 0.0))
+    pan = slab(-0.255, 0.255, mid - 0.25, mid + 0.25, 0.44, 0.5, 0.015)
+    frame = slab(-0.255, 0.255, 0.035, 0.07, -0.03, 0.5, 0.012)
+    move(turned(frame, lean, "X"), (0.0, mid + 0.22, 0.56))
+    mesh(owner, "White", join(foot, pan, frame), 40.0)
+
+    ram = move(cylinder(0.05, 0.14, 18, base=0.32), (0.0, mid, 0.0))
+    collar = move(cylinder(0.07, 0.03, 18, bevel=0.006, base=0.41), (0.0, mid, 0.0))
+    bars = []
+    for x in (-1, 1):
+        bars.append(
+            tube(
+                [
+                    (x * 0.16, mid - 0.24, 0.46),
+                    (x * 0.16, mid - 0.34, 0.36),
+                    (x * 0.16, mid - 0.4, 0.2),
+                ],
+                0.012,
+                8,
+            )
+        )
+        bars.append(
+            tube(
+                [
+                    (x * 0.29, mid - 0.1, 0.47),
+                    (x * 0.29, mid - 0.2, 0.6),
+                    (x * 0.29, mid - 0.17, 0.765),
+                ],
+                0.015,
+                8,
+            )
+        )
+        bars.append(tube([(x * 0.29, mid + 0.17, 0.47), (x * 0.29, mid + 0.21, 0.765)], 0.015, 8))
+    rest = slab(-0.2, 0.2, mid - 0.47, mid - 0.37, 0.17, 0.2, 0.006)
+    lip = slab(-0.2, 0.2, mid - 0.47, mid - 0.455, 0.2, 0.225, 0.004)
+    lever = tube([(0.24, mid + 0.1, 0.45), (0.31, mid + 0.1, 0.52), (0.31, mid, 0.69)], 0.011, 8)
+    post = tube([(0.0, mid + 0.335, 1.0), (0.0, mid + 0.35, 1.09)], 0.012, 8)
+    mesh(owner, "Bright", join(ram, collar, *bars, rest, lip, lever, post), 40.0)
+
+    seat = slab(-0.24, 0.24, mid - 0.265, mid + 0.2, 0.495, 0.6, 0.035, 3)
+    back = slab(-0.23, 0.23, -0.05, 0.04, 0.0, 0.5, 0.035, 3)
+    move(turned(back, lean, "X"), (0.0, mid + 0.22, 0.56))
+    head = slab(-0.1, 0.1, mid + 0.31, mid + 0.385, 1.06, 1.16, 0.03, 3)
+    mesh(owner, "Leather", join(seat, back, head), 40.0)
+
+    arms = [
+        slab(x * 0.29 - 0.04, x * 0.29 + 0.04, mid - 0.22, mid + 0.25, 0.76, 0.8, 0.015, 3)
+        for x in (-1, 1)
+    ]
+    knob = move(
+        lathe([(0.0, 0.0), (0.016, 0.006), (0.02, 0.022), (0.012, 0.04), (0.0, 0.044)], 12),
+        (0.31, mid, 0.68),
+    )
+    mesh(owner, "Wood", join(*arms, knob), 40.0)
+    return owner
+
+
 def wall_shelf(at):
     """A deal shelf on two iron brackets, tins and jars standing on it."""
     owner = part("wall_shelf", at)
@@ -666,6 +745,7 @@ def build():
             gym_cycle,
             gym_horse,
             greatcoat,
+            barber_chair,
         )
     ):
         make((index * SPACING, 0.0, 0.0))

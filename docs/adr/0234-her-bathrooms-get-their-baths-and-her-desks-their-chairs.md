@@ -1,6 +1,6 @@
 # 0234 — Her bathrooms get their baths and her desks their chairs
 
-Status: accepted (2026-12-19)
+Status: accepted (2026-12-19); revised by 0241
 
 ## Context
 

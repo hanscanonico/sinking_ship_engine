@@ -185,6 +185,40 @@ fn a_dining_room_laid_with_loose_tables_has_its_table() {
     assert!(!found(&laid, Rule::Missing, dining), "{laid:?}");
 }
 
+/// ADR 0241.
+#[test]
+fn a_barbers_shop_wants_its_chair_and_the_chair_may_stand_before_its_basin() {
+    let mut layout = common::load_ship("steamer");
+    layout.rooms.push(ShipRoom {
+        name: "barber's shop".to_owned(),
+        area: Rect2::from_xywh(100.0, 0.0, 4.0, 4.0),
+        ..ShipRoom::default()
+    });
+    let shop = layout.rooms.len() - 1;
+    let bare = furniture(layout.clone());
+    assert!(found(&bare, Rule::Missing, shop), "{bare:?}");
+
+    let basin = Rect2::from_xywh(101.7, 0.0, 0.6, 0.5);
+    piece(&mut layout, shop, "wash_basin", basin, 1.0);
+    let chair = Rect2::from_xywh(101.67, 0.8, 0.66, 0.86);
+    piece(&mut layout, shop, "barber_chair", chair, 1.16);
+    let fitted = furniture(layout.clone());
+    for rule in [Rule::Missing, Rule::FacesAWall, Rule::OutOfPlace] {
+        assert!(!found(&fitted, rule, shop), "{rule:?}: {fitted:?}");
+    }
+
+    let saloon = room_named(&layout, "saloon");
+    piece(
+        &mut layout,
+        saloon,
+        "barber_chair",
+        Rect2::from_xywh(0.5, -2.0, 0.66, 0.86),
+        1.16,
+    );
+    let astray = furniture(layout);
+    assert!(found(&astray, Rule::OutOfPlace, saloon), "{astray:?}");
+}
+
 #[test]
 fn closets_side_by_side_in_a_saloon_are_found() {
     let mut layout = common::load_ship("steamer");

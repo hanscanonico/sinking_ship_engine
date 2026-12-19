@@ -236,7 +236,7 @@ fn is_table(kind: FurnitureKind) -> bool {
     )
 }
 
-/// A seat toward a table, else away from the nearest side; a desk out of its roomier long side.
+/// A seat toward its table or basin, else away from the nearest side; a desk out of its roomier.
 fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     let area = piece.blocker.area;
     let sides = piece.room.area;
@@ -260,6 +260,7 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
         FurnitureKind::Settee,
         FurnitureKind::Armchair,
         FurnitureKind::Chair,
+        FurnitureKind::BarberChair,
     ];
     if !seat.contains(&piece.kind) {
         return across;
@@ -285,8 +286,14 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     }
     let mut nearest = f64::INFINITY;
     let mut toward = Vec2::new(0.0, 0.0);
+    let barbers = piece.kind == FurnitureKind::BarberChair;
     for other in pieces {
-        if !is_table(other.kind) {
+        let faced = if barbers {
+            other.kind == FurnitureKind::WashBasin
+        } else {
+            is_table(other.kind)
+        };
+        if !faced {
             continue;
         }
         let apart = other.blocker.area.get_center() - middle;

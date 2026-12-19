@@ -2,6 +2,7 @@
 
 use crate::cabin_fittings::{COAT, PICTURE};
 use crate::fittings::{Fittings, Kit};
+use crate::furniture_kind::FurnitureKind;
 use crate::public_fittings::{MIRROR, NOTICES};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
@@ -27,6 +28,9 @@ const PARTS: [&str; 4] = [MIRROR, PICTURE, COAT, NOTICES];
 /// The public rooms' mirror, scaled down for a washroom.
 pub(crate) const MIRROR_SCALE: f32 = 0.5;
 pub(crate) const MIRROR_MIDDLE: f64 = 1.6;
+pub(crate) const BARBERS_MIRROR: f32 = 0.6;
+/// A basin's middle is this far off its wall at most.
+const BASIN_OFF: f64 = 0.4;
 
 /// Its board over a head's height.
 pub(crate) const SHELF_FOOT: f64 = 1.6;
@@ -99,6 +103,8 @@ pub enum Dressed {
     Store,
     /// A crew's or an officer's cabin.
     Cabin,
+    /// A barber's shop: a mirror over each basin.
+    Barber,
 }
 
 /// None where another family dresses it.
@@ -118,6 +124,8 @@ pub fn dressed(kind: RoomKind, room: &ShipRoom) -> Option<Dressed> {
                 None
             } else if says(Says::Washing) {
                 Some(Dressed::Washroom)
+            } else if name.to_lowercase().contains("barber") {
+                Some(Dressed::Barber)
             } else {
                 Some(Dressed::Store)
             }
@@ -171,6 +179,21 @@ fn mirror() -> WallPart {
         low: MIRROR_MIDDLE - below * scale,
         high: MIRROR_MIDDLE + above * scale,
         scale: GVec3::splat(MIRROR_SCALE),
+    }
+}
+
+/// Its foot over a basin's splashback.
+fn barbers_mirror() -> WallPart {
+    let scale = BARBERS_MIRROR as f64;
+    let below = crate::public_fittings::MIRROR_HEIGHT - crate::public_fittings::MIRROR_LOW;
+    let above = crate::public_fittings::MIRROR_TOP - crate::public_fittings::MIRROR_HEIGHT;
+    WallPart {
+        part: MIRROR,
+        height: MIRROR_MIDDLE,
+        half: crate::public_fittings::MIRROR_HALF * scale,
+        low: MIRROR_MIDDLE - below * scale,
+        high: MIRROR_MIDDLE + above * scale,
+        scale: GVec3::splat(BARBERS_MIRROR),
     }
 }
 
@@ -242,6 +265,42 @@ impl PlainRooms<'_> {
                 Dressed::Cabin => {
                     self.hang(room, picture(), 1, &glass);
                     self.hang(room, coat(), 1, &glass);
+                }
+                Dressed::Barber => {
+                    self.mirrors_over_basins(room, &glass);
+                    self.hang(room, shelf(), 1, &glass);
+                    self.hang(room, coat(), 1, &glass);
+                }
+            }
+        }
+    }
+
+    /// A glass before each chair: over every basin that stands against one of the room's walls.
+    fn mirrors_over_basins(&mut self, room: usize, glass: &[Pane]) {
+        let layout = Arc::clone(&self.layout);
+        let within = &layout.rooms[room];
+        let basins = layout.blockers.iter().filter(|blocker| {
+            blocker.name == FurnitureKind::WashBasin.name()
+                && (blocker.bottom - within.floor_height).abs() < 0.1
+                && within.area.grow(0.05).encloses(blocker.area)
+        });
+        let part = barbers_mirror();
+        for basin in basins {
+            let middle = basin.area.get_center();
+            for wall in self.walls.of(room) {
+                let along = if wall.along_x() { middle.x } else { middle.y };
+                let off = (middle - wall.on_plan(along, 0.0)).dot(wall.normal());
+                if along < wall.from || along > wall.to || !(0.0..=BASIN_OFF).contains(&off) {
+                    continue;
+                }
+                if self.wall_part(part, &wall, along, glass) {
+                    self.taken.push(Taken {
+                        room,
+                        side: wall.side,
+                        from: along - part.half,
+                        to: along + part.half,
+                    });
+                    break;
                 }
             }
         }
