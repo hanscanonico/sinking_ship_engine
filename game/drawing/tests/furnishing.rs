@@ -131,6 +131,39 @@ fn her_offices_have_a_desk_and_its_chair() {
         .all(|&name| name != "writing_desk"));
 }
 
+/// ADR 0248.
+#[test]
+fn a_pantry_is_furnished_beside_her_own_presses_and_by_its_size() {
+    let layout = common::ship("titanic");
+    let cells = || {
+        layout
+            .rooms
+            .iter()
+            .filter(|room| room.name == "first-class pantry")
+    };
+    let own = layout.blockers.iter().filter(|blocker| {
+        !furnishing::is_furnished(blocker)
+            && blocker.name.is_empty()
+            && blocker.area.get_area() > 20.0
+            && cells().any(|room| {
+                (room.floor_height - blocker.bottom).abs() < 1e-9
+                    && room.area.has_point(blocker.area.get_center())
+            })
+    });
+    assert_eq!(own.count(), 2, "her own hot presses");
+    let counters = furnished(&layout)
+        .into_iter()
+        .filter(|(_, piece)| {
+            piece.name == "counter"
+                && cells().any(|room| {
+                    (room.floor_height - piece.bottom).abs() < 1e-9
+                        && room.area.encloses(piece.area)
+                })
+        })
+        .count();
+    assert_eq!(counters, 12);
+}
+
 /// ADR 0246.
 #[test]
 fn her_turkish_bath_has_couches_and_chairs() {
