@@ -27,6 +27,7 @@ pub mod correction_smoother;
 pub mod corridor_fittings;
 pub mod cover;
 pub mod crown;
+pub mod crown_picture;
 pub mod cue_planner;
 pub mod deck_debris;
 pub mod deck_fittings;

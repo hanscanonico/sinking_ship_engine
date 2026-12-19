@@ -49,8 +49,18 @@ impl Crown {
         lerp(RISES[0], RISES[1], self.hard)
     }
 
+    /// Over its picture's own (`crown_picture`): a harder fall throws a wider crown.
+    pub fn size(&self) -> f32 {
+        lerp(0.8, 1.3, self.hard)
+    }
+
+    /// Seconds of its picture gone by: one twice as wide plays out slower by a root of two.
+    pub fn played(&self) -> f32 {
+        self.age / self.size().sqrt()
+    }
+
     pub fn lasts(&self) -> f32 {
-        2.0 * self.rise() * (1.0 + FINGERS * 1.25) / GRAVITY + LEAVES
+        crate::crown_picture::SECONDS * self.size().sqrt()
     }
 
     /// Over the rest of the rim, about -1 to 1: thin fingers between broad dips.

@@ -24,6 +24,7 @@ pub const SOOT_GLOW: f32 = 0.5;
 pub(crate) const SMOKE_PICTURE: &str = "baked:billows";
 /// Baked as well (`splash_picture`).
 pub(crate) const SPLASH_PICTURE: &str = "baked:splash";
+pub(crate) const CROWN_PICTURE: &str = "baked:crown";
 
 /// An acceleration, sim axes (Unity's `StructureView.SmokeWind`, taken unit).
 pub(crate) const SMOKE_WIND: Vec3 = Vec3::new(-0.45, 0.1, 0.12);
@@ -58,6 +59,8 @@ pub enum SpriteLook {
     PrintRight,
     /// A sheet of thrown water, torn apart over its life.
     Splash,
+    /// One half of a crown, upright on the water (`crown_picture`).
+    Crown,
 }
 
 impl SpriteLook {
@@ -74,6 +77,7 @@ impl SpriteLook {
             SpriteLook::PrintLeft => PRINT_PICTURES[0],
             SpriteLook::PrintRight => PRINT_PICTURES[1],
             SpriteLook::Splash => SPLASH_PICTURE,
+            SpriteLook::Crown => CROWN_PICTURE,
             SpriteLook::Mist
             | SpriteLook::Churn
             | SpriteLook::Steam
@@ -96,6 +100,7 @@ impl SpriteLook {
             SpriteLook::Splash => {
                 Some((crate::splash_picture::FRAMES, crate::splash_picture::FRAMES))
             }
+            SpriteLook::Crown => Some((crate::crown_picture::ACROSS, crate::crown_picture::DOWN)),
             _ => None,
         }
     }
@@ -121,7 +126,8 @@ impl SpriteLook {
             | SpriteLook::Scuff
             | SpriteLook::PrintLeft
             | SpriteLook::PrintRight
-            | SpriteLook::Splash => Vec3::ZERO,
+            | SpriteLook::Splash
+            | SpriteLook::Crown => Vec3::ZERO,
         }
     }
 }

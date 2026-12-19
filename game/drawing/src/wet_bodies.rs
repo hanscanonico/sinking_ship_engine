@@ -27,6 +27,8 @@ const THROWN: Vec4 = Vec4::new(0.93, 0.96, 0.98, 0.85);
 const STREAK: f32 = 0.009;
 /// As `STREAK`, a sheet's: it is drawn out further than a drop.
 const CLOT_STREAK: f32 = 0.07;
+/// Share of its rim's radius a crown's near half stands before its far.
+const NEAR_HALF: f32 = 0.85;
 const PRINTS_MOST: usize = 260;
 /// A splash's white body: its puffs at most, and their colour (linear, strength as alpha).
 const SPRAY_MOST: usize = 480;
@@ -156,6 +158,7 @@ pub struct WetBodies {
     spray: [ParticleSystem; 2],
     prints: VecDeque<Print>,
     crowns: Vec<Crown>,
+    eye: Vec3,
     rings: VecDeque<Ring>,
     /// The eye's own hands as last seen, and how far each has gone through the water since its ring.
     hands: Option<[Vec3; 2]>,
@@ -218,6 +221,7 @@ impl WetBodies {
             }),
             prints: VecDeque::new(),
             crowns: Vec::new(),
+            eye: Vec3::ZERO,
             rings: VecDeque::new(),
             hands: None,
             swept: [0.0; 2],
@@ -462,7 +466,7 @@ impl WetBodies {
 
     fn crown(&mut self, walker: &Walker, fell: f32) {
         let hard = (fell / 8.0).clamp(0.25, 1.0);
-        let grains = lerp(220.0, 760.0, hard) as usize;
+        let grains = lerp(160.0, 520.0, hard) as usize;
         let face = walker.feet + (walker.up * walker.depth);
         self.ring(face, 1.0);
         let seed = self.next() * 40.0;
@@ -479,9 +483,9 @@ impl WetBodies {
             // Most leave with the wall and fly past it as it tears, the rest at any speed.
             let with_wall = k % 3 != 0;
             let rise = if with_wall {
-                lerp(2.1, 3.9, hard) * lerp(0.75, 1.25, self.next())
+                lerp(1.7, 3.1, hard) * lerp(0.75, 1.25, self.next())
             } else {
-                lerp(1.0, 4.2, self.next()) * hard.sqrt()
+                lerp(0.8, 3.4, self.next()) * hard.sqrt()
             };
             let velocity = (out * lerp(0.6, 2.0, self.next()) * (0.5 + hard)) + (walker.up * rise);
             let size = lerp(0.003, 0.011, self.next().powi(3));
@@ -505,12 +509,12 @@ impl WetBodies {
             self.spray[usize::from(walker.inside)].emit_one(grain);
         }
         // Rags torn off the crown's wall (`Crown`).
-        let wall = lerp(5.0, 12.0, hard) as usize;
+        let wall = lerp(5.0, 10.0, hard) as usize;
         for k in 0..wall {
             let round = (k as f32 + self.next()) / wall as f32 * std::f32::consts::TAU;
             let out = Vec3::new(round.cos(), 0.0, round.sin());
             let velocity = (out * lerp(0.9, 1.5, hard) * lerp(0.85, 1.15, self.next()))
-                + (walker.up * lerp(2.1, 3.9, hard) * lerp(0.7, 1.1, self.next()));
+                + (walker.up * lerp(1.7, 3.0, hard) * lerp(0.7, 1.1, self.next()));
             let size = lerp(0.14, 0.36, self.next()) * lerp(0.75, 1.2, hard);
             self.clot(walker.inside, face + (out * 0.32), velocity, size);
         }
@@ -605,6 +609,37 @@ impl WetBodies {
         });
     }
 
+    pub fn seen_from(&mut self, eye: Vec3) {
+        self.eye = eye;
+    }
+
+    /// Its far half where it stands, its near half slid towards the eye along the picture's sight.
+    fn stood(&self, crown: &Crown, out: &mut Vec<Sprite>) {
+        use crate::crown_picture::{rim, FRAMES, HIGH, LOOKS_DOWN, SECONDS, UNDER, WIDE};
+        let size = crown.size();
+        let played = crown.played();
+        let frame = ((played / SECONDS * FRAMES as f32) as u32).min(FRAMES - 1);
+        let high = HIGH * size;
+        let far = crown.at + Vec3::Y * (high * 0.5 - UNDER * size);
+        let flat = (self.eye - crown.at).with_y(0.0).normalize_or(Vec3::X);
+        let sight = flat * LOOKS_DOWN.cos() + Vec3::Y * LOOKS_DOWN.sin();
+        let near = far + sight * (NEAR_HALF * rim(played) * size);
+        for (at, frame) in [(far, frame), (near, frame + FRAMES)] {
+            out.push(Sprite {
+                at,
+                size: WIDE * size,
+                rotation: 0.0,
+                colour: Vec4::ONE,
+                fade: 1.0,
+                look: SpriteLook::Crown,
+                stretch: Some(Vec3::Y * high),
+                lying: None,
+                frame: Some(frame),
+                inside: crown.inside,
+            });
+        }
+    }
+
     /// `ship` takes her first piece to the world, `turn` a lying card's top to a way (`rotation`).
     pub fn sprites(&self, ship: Mat4, turn: impl Fn(Vec3, Vec3) -> f32, out: &mut Vec<Sprite>) {
         for (k, (drops, system)) in self.drops.iter().zip(HELD).enumerate() {
@@ -631,6 +666,9 @@ impl WetBodies {
             out.extend(spray.particles().iter().map(|grain| {
                 Sprite::of(grain, settings, None, None, SPRAY, SpriteLook::Mist, inside)
             }));
+        }
+        for crown in &self.crowns {
+            self.stood(crown, out);
         }
         let up = ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
         for print in &self.prints {

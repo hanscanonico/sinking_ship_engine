@@ -14,7 +14,7 @@ pub struct Spray {
     cards: Vec<Sprite>,
 }
 
-const LOOKS: [SpriteLook; 18] = [
+const LOOKS: [SpriteLook; 19] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -33,6 +33,7 @@ const LOOKS: [SpriteLook; 18] = [
     SpriteLook::PrintLeft,
     SpriteLook::PrintRight,
     SpriteLook::Splash,
+    SpriteLook::Crown,
 ];
 
 const SOLE_SIZE: usize = 64;
@@ -56,6 +57,11 @@ impl Spray {
                     let size = drawing::splash_picture::PICTURE_SIZE as u32;
                     let torn = drawing::splash_picture::picture().concat();
                     Some(r.add_texture_rgba8(size, size, &torn, false))
+                }
+                SpriteLook::Crown => {
+                    use drawing::crown_picture::{picture, ACROSS, DOWN, TILE};
+                    let (wide, high) = (TILE.0 as u32 * ACROSS, TILE.1 as u32 * DOWN);
+                    Some(r.add_texture_rgba8(wide, high, &picture().concat(), false))
                 }
                 SpriteLook::PrintLeft | SpriteLook::PrintRight => {
                     let sole = drawing::wet_bodies::sole(SOLE_SIZE, look == SpriteLook::PrintLeft);
@@ -149,7 +155,7 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         } else {
             LAYER_OPEN_AIR | LAYER_INSIDE
         },
-        wet: beads(g) || g.look == SpriteLook::Splash,
+        wet: beads(g) || matches!(g.look, SpriteLook::Splash | SpriteLook::Crown),
     }
 }
 

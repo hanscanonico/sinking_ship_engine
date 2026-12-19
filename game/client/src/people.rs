@@ -998,7 +998,8 @@ impl People {
             })
             .collect();
         r.set_water_rings(&rings);
-        for (mesh, inside) in self.crowns.into_iter().zip([false, true]) {
+        self.wet.seen_from(eye);
+        for (mesh, inside) in self.crowns.into_iter().zip([false, true]).take(0) {
             let standing = self.wet.crowns().iter().filter(|c| c.inside == inside);
             let (vertices, indices) = crown::mesh(standing);
             if indices.is_empty() {
