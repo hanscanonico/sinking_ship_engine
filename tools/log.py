@@ -269,6 +269,10 @@ def summary(records, problems, path):
         ms, r = max(timed, key=lambda x: x[0])
         worst = f", worst {ms:.1f} ms at {r.get('t', 0):.2f} s"
     out.append(f"slow frames: {len(slow)}{worst}")
+    beside = [r for r in records if kind_of(r) == "beside"]
+    if beside:
+        who = tidy(beside[0].get("what", ""))[:120]
+        out.append(f"beside {who}: its slow frames and frame times are not its own (ADR 0236)")
 
     wrong = list(problems)
     for r in records:

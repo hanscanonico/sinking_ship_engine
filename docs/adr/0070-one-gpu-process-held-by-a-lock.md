@@ -1,6 +1,6 @@
 # 0070 — One GPU process at a time, held by a lock
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); revised by 0236 (a seat and three places, not one process)
 
 ## Context
 

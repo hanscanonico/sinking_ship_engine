@@ -487,6 +487,12 @@ impl Playtest {
         self
     }
 
+    /// Its slow frames and frame times are then not its own (ADR 0236).
+    pub fn beside(mut self, who: &str) -> Playtest {
+        self.event(0.0, "beside", who);
+        self
+    }
+
     /// `script` is a file's path or the commands themselves; `log` `-` is the standard output.
     pub fn new(
         script: Option<&str>,
