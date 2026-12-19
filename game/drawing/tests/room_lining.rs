@@ -165,6 +165,11 @@ fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
         "mahogany"
     );
     assert_eq!(of("grand staircase, A deck").wall, ShipPaint::OakPanelling);
+    assert_eq!(
+        of("verandah café and palm court").floor,
+        ShipPaint::FloorTile,
+        "chequered tiles under a café's trellis (ADR 0263)"
+    );
     assert_eq!(of("C deck corridor").floor, ShipPaint::Carpet);
     let bath = of("Turkish bath, hot room");
     assert_eq!(
