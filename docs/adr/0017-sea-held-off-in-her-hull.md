@@ -1,6 +1,6 @@
 # 0017 — The sea held off only inside her hull
 
-Status: accepted (2026-12-06); revised by 0066
+Status: accepted (2026-12-06); revised by 0066, 0250
 
 ## Context
 

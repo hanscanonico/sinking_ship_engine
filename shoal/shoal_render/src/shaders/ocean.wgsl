@@ -29,15 +29,24 @@ struct Ocean {
     dry_box_count: vec4<f32>,  // x how many; none: LAYER_NO_SEA holds it off wherever nearest
 };
 
-// Where LAYER_NO_SEA may hold the sea off (anywhere when there are no boxes).
-fn in_dry_box(p: vec3<f32>) -> bool {
+fn held_in_box(p: vec3<f32>) -> bool {
     let n = u32(ocean.dry_box_count.x);
-    if (n == 0u) { return true; }
     for (var k = 0u; k < n; k = k + 1u) {
         let q = (ocean.dry_boxes[k].to_local * vec4<f32>(p, 1.0)).xyz;
         if (all(abs(q) <= ocean.dry_boxes[k].half.xyz)) { return true; }
     }
     return false;
+}
+
+// Where LAYER_NO_SEA may hold the sea off (anywhere when there are no boxes).
+fn in_dry_box(p: vec3<f32>) -> bool {
+    return u32(ocean.dry_box_count.x) == 0u || held_in_box(p);
+}
+
+// Seen from under it by an eye in her (only there may it sink: `over_sea`): her inside (ADR 0250).
+fn under_her_deck(p: vec3<f32>) -> bool {
+    let eye = g.camera_pos.xyz;
+    return eye.y < p.y && held_in_box(eye) && held_in_box(p);
 }
 @group(1) @binding(0) var<uniform> ocean: Ocean;
 // 1 where the nearest surface is her inside (LAYER_NO_SEA): the sea is not drawn there.
@@ -331,7 +340,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let foot = max(length(dpdx(i.rest)), length(dpdy(i.rest)));
     let drawn = !capturing();
     // Not over a dry inside in a dry box; a probe's capture is unmasked, to mirror the sea.
-    if (drawn && textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r > 0.5 && in_dry_box(i.world)) {
+    let masked = textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r > 0.5 && in_dry_box(i.world);
+    if (drawn && (masked || under_her_deck(i.world))) {
         discard;
     }
     let t = g.camera_pos.w;
