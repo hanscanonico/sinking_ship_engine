@@ -53,6 +53,14 @@ pub const BARE: Lining = Lining::new(
     None,
 );
 
+/// Her plating all round: a double bottom has no boards to walk on.
+pub const TANK: Lining = Lining::new(
+    ShipPaint::HoldWall,
+    ShipPaint::HoldWall,
+    ShipPaint::HoldWall,
+    None,
+);
+
 const fn plain(wall: ShipPaint, floor: ShipPaint, overhead: ShipPaint) -> Lining {
     Lining::new(wall, floor, overhead, None)
 }
@@ -202,7 +210,8 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         RoomKind::Engine | RoomKind::Boiler | RoomKind::Shaft | RoomKind::Steering => MACHINERY,
         RoomKind::Vehicle => plain(P::EngineWall, P::EngineWall, P::EngineWall),
         RoomKind::Hold => HOLD,
-        RoomKind::Tank | RoomKind::Locker => BARE,
+        RoomKind::Tank => TANK,
+        RoomKind::Locker => BARE,
         RoomKind::Helm => plain(P::Panelling, P::CabinFloor, P::CabinWall),
         RoomKind::Dining => Lining::new(
             P::CabinWall,

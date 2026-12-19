@@ -50,6 +50,51 @@ fn a_lamp_hung_high_reaches_the_floor() {
 }
 
 #[test]
+fn a_crawl_spaces_lamps_hang_under_its_own_deckhead_and_light_from_there() {
+    for name in ["steamer", "titanic"] {
+        let layout = common::load_ship(name);
+        let plan = ship_lamps::plan(&layout, false);
+        let mut places = plan.lamps.iter();
+        let mut crawled = 0;
+        for (room, hung) in &plan.lit {
+            let room = &layout.rooms[*room];
+            for one in hung {
+                let (place, _) = places.next().expect("a place to each lamp");
+                if !room.crawl_space {
+                    continue;
+                }
+                crawled += 1;
+                // No deck of hers lies between its floor and its lamp: it is not in the room over.
+                let least = room.floor_height + lamp_places::CRAWL_HEADROOM;
+                for platform in &layout.platforms {
+                    let under = platform.height - 0.2;
+                    let between = under >= least && under < one.light.y - 0.01;
+                    assert!(
+                        !(between && platform.contains(one.light.x, one.light.z)),
+                        "{name}: {} has a lamp at {}, over the deck at {under}",
+                        room.name,
+                        one.light.y
+                    );
+                }
+                assert_eq!(*place, one.light, "{name}: {}", room.name);
+            }
+        }
+        assert!(crawled > 0, "{name} has crawl spaces, and they are lit");
+    }
+    let titanic = common::load_ship("titanic");
+    let bottom = (titanic.rooms.iter())
+        .find(|room| room.name == "boiler room 4 double bottom")
+        .expect("the double bottom the owner crawled");
+    let cells = titanic.structure.clone().map(CellMap::new);
+    let lamps = lamp_places::all(&titanic, bottom, cells.as_ref(), None);
+    assert_eq!(lamps.len(), 6);
+    for lamp in lamps {
+        let over = lamp.light.y - bottom.floor_height;
+        assert!(over > 1.2 && over < 1.6, "under her tank top: {over}");
+    }
+}
+
+#[test]
 fn her_lamps_placed_over_the_index_are_those_scanned() {
     for name in ["steamer", "titanic", "trawler"] {
         let layout = common::load_ship(name);
