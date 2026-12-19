@@ -60,7 +60,6 @@ impl LooseFurniture {
         }
     }
 
-    #[cfg(any(test, feature = "dev"))]
     pub fn counts(&self) -> (usize, usize) {
         (self.pieces.len(), self.items.len())
     }
