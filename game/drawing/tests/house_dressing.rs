@@ -6,6 +6,8 @@ use drawing::fittings::{EveryPart, Fittings, Indoors};
 use drawing::house_dressing;
 use drawing::house_trim::{self, PortLights};
 use drawing::port_fittings;
+use drawing::room_walls::RoomWalls;
+use drawing::wall_dresser;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
 use std::sync::Arc;
@@ -98,6 +100,27 @@ fn made_windows_are_dressed_as_hers() {
         frames >= data + windows,
         "{frames} frames, {data} + {windows} windows"
     );
+}
+
+/// Else a rack or a coat is hung across a window her data never set (ADR 0240).
+#[test]
+fn a_room_knows_the_windows_made_for_its_house() {
+    let layout = Arc::new(common::load_ship("titanic"));
+    let inside = indoors(&layout);
+    let mut walls = RoomWalls::new(Arc::clone(&layout));
+    let hers = wall_dresser::glass(&layout, &mut walls, None);
+    let all = wall_dresser::glass(&layout, &mut walls, Some(&*inside));
+    assert_eq!(&all[..hers.len()], &hers[..], "her data's lights first");
+    let made = &all[hers.len()..];
+    assert!(made.len() > 200, "{}", made.len());
+    assert!(made.iter().all(|pane| !pane.porthole));
+    let office = layout
+        .rooms
+        .iter()
+        .position(|room| room.name == "purser's office")
+        .expect("her purser's office");
+    assert!(hers.iter().all(|pane| pane.room != office));
+    assert!(made.iter().any(|pane| pane.room == office));
 }
 
 /// Her doors' leaves laid out first, as ShipFittings lays them.
