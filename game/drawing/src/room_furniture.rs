@@ -256,7 +256,12 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     if piece.kind.against_a_wall() {
         return out_of_its_wall(piece);
     }
-    if piece.kind != FurnitureKind::Settee && piece.kind != FurnitureKind::Armchair {
+    let seat = [
+        FurnitureKind::Settee,
+        FurnitureKind::Armchair,
+        FurnitureKind::Chair,
+    ];
+    if !seat.contains(&piece.kind) {
         return across;
     }
     let settee = piece.kind == FurnitureKind::Settee;

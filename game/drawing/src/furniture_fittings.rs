@@ -33,6 +33,8 @@ pub const BAKE_OVEN: &str = "bake_oven";
 pub const GYM_ROWER: &str = "gym_rower";
 pub const GYM_CYCLE: &str = "gym_cycle";
 pub const GYM_HORSE: &str = "gym_horse";
+/// The saloons' loose chair (props.glb), stood fast at a desk.
+pub const CHAIR: &str = "dining_chair";
 
 /// Needed at all; the washroom, linen, bakery and gymnasium parts (furnishings.py) optional.
 const PARTS: [&str; 15] = [
@@ -63,6 +65,7 @@ pub const BAKE_OVEN_BOX: GVec3 = GVec3::new(1.6, 1.2, 1.2);
 pub const GYM_ROWER_BOX: GVec3 = GVec3::new(2.0, 0.7, 0.6);
 pub const GYM_CYCLE_BOX: GVec3 = GVec3::new(1.5, 0.5, 1.2);
 pub const GYM_HORSE_BOX: GVec3 = GVec3::new(1.2, 0.6, 1.15);
+pub const CHAIR_BOX: GVec3 = GVec3::new(0.41, 0.43, 0.91);
 pub const BERTH_BOX: GVec3 = GVec3::new(
     room_furniture::BERTH_LENGTH as f32,
     room_furniture::BERTH_WIDTH as f32,
@@ -127,6 +130,7 @@ pub fn made(kind: FurnitureKind) -> GVec3 {
         FurnitureKind::GymRower => GYM_ROWER_BOX,
         FurnitureKind::GymCycle => GYM_CYCLE_BOX,
         FurnitureKind::GymHorse => GYM_HORSE_BOX,
+        FurnitureKind::Chair => CHAIR_BOX,
     }
 }
 
@@ -267,6 +271,7 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
         FurnitureKind::GymRower => put(placed, GYM_ROWER, middle, foot, whole, GYM_ROWER_BOX),
         FurnitureKind::GymCycle => put(placed, GYM_CYCLE, middle, foot, whole, GYM_CYCLE_BOX),
         FurnitureKind::GymHorse => put(placed, GYM_HORSE, middle, foot, whole, GYM_HORSE_BOX),
+        FurnitureKind::Chair => put(placed, CHAIR, middle, foot, whole, CHAIR_BOX),
         FurnitureKind::Counter | FurnitureKind::Range | FurnitureKind::LinenShelves => {
             let (part, made, count) = if piece.kind == FurnitureKind::Counter {
                 (

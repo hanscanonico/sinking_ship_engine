@@ -136132,7 +136132,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-15.6375, 3.2875, 0.35, 3.0],
+      "area": [-19.55, 3.1875, 4.0, 0.35],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 8.375,
@@ -136143,7 +136143,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-16.5375, 3.2875, 0.8, 3.0],
+      "area": [-19.55, 3.6375, 4.0, 0.8],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 8.375,
@@ -136154,40 +136154,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-16.9875, 3.2875, 0.35, 3.0],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": 8.375,
-      "top": 8.825,
-      "fitted": false,
-      "name": "bench"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-20.4, 6.675, 2.0, 0.35],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": 8.375,
-      "top": 8.825,
-      "fitted": false,
-      "name": "bench"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-20.4, 5.775, 2.0, 0.8],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": 8.375,
-      "top": 9.125,
-      "fitted": false,
-      "name": "mess_table"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-20.4, 5.325, 2.0, 0.35],
+      "area": [-19.55, 4.5375, 4.0, 0.35],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 8.375,
@@ -136286,6 +136253,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [36.0175, -4.145, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [43.8425, -6.37, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
@@ -136308,6 +136286,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [45.0325, -6.095, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [46.1625, -6.4, 1.9, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
@@ -136315,17 +136304,6 @@
       "top": 8.815,
       "fitted": false,
       "name": "berth"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [46.0925, -4.92, 0.55, 1.0],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": 8.375,
-      "top": 9.135,
-      "fitted": false,
-      "name": "writing_desk"
     },
     {
       "class": "ShipBlocker",
@@ -136352,6 +136330,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [51.7625, -5.85, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [52.975, -6.4, 1.9, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
@@ -136370,6 +136359,17 @@
       "top": 9.135,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [55.2, -5.85, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -136396,13 +136396,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [44.6425, 0.7825, 0.6, 0.5],
+      "area": [44.9075, -0.1325, 0.75, 1.4],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 8.375,
-      "top": 9.375,
+      "top": 8.975,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -136528,13 +136528,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [43.8425, 4.2175, 0.55, 1.0],
+      "area": [43.8425, 4.8675, 0.55, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 8.375,
       "top": 9.135,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [44.3925, 5.1425, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 9.275,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -136634,6 +136645,28 @@
       "top": 8.825,
       "fitted": false,
       "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [55.7, 3.0, 0.8, 0.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 8.375,
+      "top": 8.825,
+      "fitted": false,
+      "name": "armchair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-73.8125, -0.0325, 0.8, 2.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 5.95,
+      "fitted": false,
+      "name": "settee"
     },
     {
       "class": "ShipBlocker",
@@ -136781,6 +136814,50 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-49.3125, -1.845, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-28.25, 3.85, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-25.325, -2.97, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-25.325, -1.42, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [41.97, -3.0325, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
@@ -136836,7 +136913,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [44.855, -1.0325, 0.5, 0.7],
+      "area": [46.13, -2.0925, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.4,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [46.3, -0.8225, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 5.5,
@@ -136847,7 +136935,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [46.055, -1.0325, 0.5, 0.7],
+      "area": [45.8, -1.0325, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 7.3,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [45.8, -0.1725, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 7.3,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [44.4875, 0.53, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [44.4875, 1.73, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 5.5,
@@ -136891,7 +137012,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [65.155, -2.03, 1.7, 0.75],
+      "area": [61.405, -1.3875, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [61.375, -2.8825, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [65.155, -2.03, 1.25, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 5.5,
@@ -136902,13 +137045,35 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [66.47, -1.22, 0.75, 1.7],
+      "area": [66.605, -1.78, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [66.47, -1.22, 0.75, 1.35],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 5.5,
       "top": 6.1,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [66.72, 0.33, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 5.5,
+      "top": 6.5,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -137386,13 +137551,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-3.78, -0.97, 0.75, 1.7],
+      "area": [-3.78, -0.97, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 2.75,
       "top": 3.35,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.53, 0.48, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -137419,13 +137595,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [5.0925, -0.97, 0.75, 1.7],
+      "area": [5.0925, -0.97, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 2.75,
       "top": 3.35,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [5.0925, 0.48, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -137657,6 +137844,17 @@
       "top": 3.19,
       "fitted": false,
       "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [10.6375, -2.72, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.51,
+      "fitted": false,
+      "name": "writing_desk"
     },
     {
       "class": "ShipBlocker",
@@ -138079,13 +138277,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [42.095, -2.97, 0.75, 1.7],
+      "area": [42.095, -2.97, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 2.75,
       "top": 3.35,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [42.345, -1.52, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -138101,13 +138310,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [42.095, 1.155, 0.75, 1.7],
+      "area": [42.095, 1.155, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 2.75,
       "top": 3.35,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [42.345, 2.605, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -138464,35 +138684,35 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [66.97, -2.97, 0.5, 0.6],
+      "area": [66.72, -2.97, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 2.75,
-      "top": 3.75,
+      "top": 3.35,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [66.97, -0.97, 0.5, 0.6],
+      "area": [66.72, -0.97, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 2.75,
-      "top": 3.75,
+      "top": 3.35,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [66.97, 1.155, 0.5, 0.6],
+      "area": [66.72, 1.155, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 2.75,
-      "top": 3.75,
+      "top": 3.35,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -138662,24 +138882,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-57.2175, -7.0325, 0.5, 0.6],
+      "area": [-57.4675, -7.0325, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-57.2175, -4.445, 0.5, 0.6],
+      "area": [-57.4675, -4.445, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -138702,6 +138922,17 @@
       "top": 0.76,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-64.3825, 2.7675, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.9,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -138783,24 +139014,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-57.03, 2.9675, 0.5, 0.6],
+      "area": [-57.28, 2.9675, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-57.03, 4.7175, 0.5, 0.6],
+      "area": [-57.28, 4.7175, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -138827,7 +139058,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-54.5325, 8.3425, 0.6, 0.5],
+      "area": [-55.2175, 5.1925, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.9,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-53.5625, 8.3425, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.6,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-53.3125, 10.2425, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
@@ -138860,7 +139113,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-41.9, -13.75, 0.6, 0.5],
+      "area": [-40.875, -13.75, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.6,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-41.9, -11.75, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
@@ -138871,7 +139135,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-41.095, -8.905, 0.6, 0.5],
+      "area": [-41.125, -11.22, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.6,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-40.345, -8.905, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
@@ -138922,6 +139197,39 @@
       "top": 1.0,
       "fitted": false,
       "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-28.125, -2.295, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-28.125, -0.745, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-28.125, 0.805, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "counter"
     },
     {
       "class": "ShipBlocker",
@@ -139091,29 +139399,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-31.775, 13.25, 0.6, 0.5],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": 0.0,
-      "top": 1.0,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-20.095, -13.72, 0.5, 0.6],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": 0.0,
-      "top": 1.0,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-6.2125, -13.75, 1.7, 0.75],
+      "area": [-31.875, 11.1625, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
@@ -139124,13 +139410,57 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [5.905, -13.72, 0.5, 0.6],
+      "area": [-31.125, 13.25, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
       "top": 1.0,
       "fitted": false,
       "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-19.1875, -13.75, 0.75, 1.65],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.6,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-5.03, -13.72, 0.75, 1.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.6,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-6.2125, -13.75, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [5.975, -13.75, 1.65, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.6,
+      "fitted": false,
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -139278,13 +139608,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-4.9675, -2.97, 0.75, 1.7],
+      "area": [-4.9675, -2.97, 0.75, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
       "top": 0.6,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-4.7175, -1.57, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -139311,13 +139652,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-4.9675, 3.03, 0.75, 1.7],
+      "area": [-4.9675, 3.03, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
       "top": 0.6,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-4.7175, 4.48, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -139333,7 +139685,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [3.78, -2.97, 0.75, 1.7],
+      "area": [3.78, -2.97, 1.2, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
@@ -139344,13 +139696,35 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [3.78, -0.97, 0.75, 1.7],
+      "area": [3.78, -1.72, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [3.78, -0.97, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
       "top": 0.6,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [3.78, 0.48, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -139388,6 +139762,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [7.8175, -4.9675, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.9,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [7.7075, -2.57, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -139399,7 +139784,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [8.4675, -2.57, 0.5, 0.6],
+      "area": [8.4675, -2.57, 0.75, 1.25],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.6,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [9.7375, -1.75, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
@@ -139520,13 +139916,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-19.845, 12.78, 0.5, 0.6],
+      "area": [-19.775, 13.0, 1.45, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -139542,24 +139938,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [6.155, 12.33, 0.5, 0.6],
+      "area": [6.225, 13.0, 1.6, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [15.2175, -13.72, 0.5, 0.6],
+      "area": [15.2875, -13.75, 1.65, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -139597,13 +139993,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [15.53, 12.7175, 0.5, 0.6],
+      "area": [15.6, 13.0, 1.45, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -139861,13 +140257,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [43.2825, -5.595, 0.5, 0.6],
+      "area": [43.0325, -5.595, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -139883,13 +140279,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [43.2825, 2.905, 0.5, 0.6],
+      "area": [43.0325, 2.905, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -140026,6 +140422,28 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [64.3375, 2.375, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [64.47, 0.98, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 1.0,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [65.03, -3.0325, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -140048,13 +140466,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [65.03, 1.655, 0.6, 0.5],
+      "area": [65.03, 1.655, 0.75, 1.25],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.0,
-      "top": 1.0,
+      "top": 0.6,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -140334,7 +140752,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-121.47, -2.4075, 0.6, 0.5],
+      "area": [-125.1675, 1.53, 0.7, 1.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.1875,
+      "top": -1.7475,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-121.47, -2.4075, 1.7, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.1875,
+      "top": -1.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-119.4988, -1.6575, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
@@ -140345,7 +140785,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-121.47, 1.97, 0.6, 0.5],
+      "area": [-121.47, 1.72, 1.7, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.1875,
+      "top": -1.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-119.4988, 0.53, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
@@ -140389,7 +140840,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-119.6988, -4.2325, 0.7, 0.5],
+      "area": [-119.6988, -3.8725, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
@@ -140400,24 +140851,35 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-119.6988, -3.0325, 0.7, 0.5],
+      "area": [-120.1988, -4.0825, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
-      "top": -1.1875,
+      "top": -0.3875,
       "fitted": false,
-      "name": "water_closet"
+      "name": "wc_partition"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-121.47, -3.05, 0.7, 0.5],
+      "area": [-120.1988, -3.2225, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.1875,
+      "top": -0.3875,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-121.47, -2.9675, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
       "top": -1.1875,
       "fitted": false,
-      "name": "water_closet"
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -140587,7 +141049,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-120.46, 2.53, 0.5, 0.7],
+      "area": [-119.6988, 2.74, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
@@ -140598,7 +141060,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-120.67, 2.53, 0.06, 0.9],
+      "area": [-120.1988, 2.53, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
@@ -140609,7 +141071,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-119.81, 2.53, 0.06, 0.9],
+      "area": [-120.1988, 3.39, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
@@ -140620,18 +141082,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-119.4988, 3.43, 0.5, 0.6],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -2.1875,
-      "top": -1.1875,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-121.47, 2.53, 0.6, 0.5],
+      "area": [-119.4988, 3.68, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.1875,
@@ -140752,7 +141203,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-112.23, -8.57, 0.7, 0.5],
+      "area": [-112.23, -9.62, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
@@ -140763,40 +141214,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-112.03, -10.32, 0.5, 0.6],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -2.6875,
-      "top": -1.6875,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-111.47, -11.52, 0.5, 0.6],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -2.6875,
-      "top": -1.6875,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-111.47, -8.5325, 0.5, 0.6],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -2.6875,
-      "top": -1.6875,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-111.98, 8.99, 0.7, 0.5],
+      "area": [-112.23, -8.42, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
@@ -140807,29 +141225,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-112.28, 8.78, 1.0, 0.06],
+      "area": [-111.47, -11.52, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
-      "top": -0.8875,
+      "top": -2.0875,
       "fitted": false,
-      "name": "wc_partition"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-112.28, 9.64, 1.0, 0.06],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -2.6875,
-      "top": -0.8875,
-      "fitted": false,
-      "name": "wc_partition"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-111.78, 7.33, 0.5, 0.6],
+      "area": [-111.47, -9.62, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
@@ -140840,7 +141247,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-113.2125, 7.35, 0.5, 0.6],
+      "area": [-111.47, -8.5325, 0.75, 1.3],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -2.0875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-111.47, -7.0325, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
@@ -140851,7 +141269,106 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-111.22, 8.0925, 0.5, 0.6],
+      "area": [-113.0025, 9.425, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -1.6875,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-113.2125, 8.925, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -0.8875,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-112.3525, 8.925, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -0.8875,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-112.0525, 9.425, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -1.6875,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-112.2625, 8.925, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -0.8875,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-111.4025, 8.925, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -0.8875,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-111.98, 7.48, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -1.6875,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-111.22, 7.5325, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -1.6875,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-111.22, 8.0925, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -2.0875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-111.15, 11.05, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
@@ -140895,6 +141412,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-107.03, -7.97, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -2.0875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-108.5325, -7.97, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -140902,6 +141430,17 @@
       "top": -1.6875,
       "fitted": false,
       "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-107.03, -6.0325, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -2.0875,
+      "fitted": false,
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -140928,7 +141467,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-107.42, 6.28, 0.6, 0.5],
+      "area": [-107.32, 6.28, 1.35, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6875,
+      "top": -2.0875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-106.4675, 7.53, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6875,
@@ -140955,6 +141505,17 @@
       "radius": 0.0,
       "bottom": -2.9375,
       "top": -2.4875,
+      "fitted": false,
+      "name": "settee"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-74.125, -1.375, 0.8, 2.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.7375,
       "fitted": false,
       "name": "settee"
     },
@@ -141115,7 +141676,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-57.5325, 3.0925, 1.5, 0.7],
+      "area": [-56.355, 3.0925, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-54.105, 3.0925, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141148,7 +141720,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-65.9934, 7.405, 0.5, 0.6],
+      "area": [-49.98, 3.0925, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-65.9934, 7.405, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-64.2175, 8.305, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141181,13 +141775,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-48.4675, 7.405, 0.5, 0.6],
+      "area": [-48.7175, 7.405, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
-      "top": -2.1875,
+      "top": -2.5875,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -141236,7 +141830,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-35.47, -11.17, 0.7, 1.5],
+      "area": [-35.47, -12.17, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141247,7 +141841,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-35.47, -5.095, 0.7, 1.5],
+      "area": [-35.47, -5.095, 1.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141258,7 +141852,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-35.47, 3.155, 0.7, 1.5],
+      "area": [-35.47, 4.2075, 1.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141368,18 +141962,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [42.9675, -5.5325, 0.5, 0.6],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -3.1875,
-      "top": -2.1875,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [45.905, -5.5325, 1.7, 0.75],
+      "area": [42.9675, -5.5325, 0.75, 1.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141390,7 +141973,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [47.345, -3.9825, 0.5, 0.6],
+      "area": [42.9675, -3.7325, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.1875,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [47.095, -5.5325, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [45.905, -5.5325, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141412,7 +142017,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [49.6075, -4.6325, 0.55, 1.0],
+      "area": [49.6075, -4.5825, 0.55, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141423,18 +142028,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [50.2175, -4.6325, 0.55, 1.0],
+      "area": [49.1575, -4.3075, 0.45, 0.45],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
-      "top": -2.4275,
+      "top": -2.2875,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [67.595, -5.5325, 0.5, 0.6],
+      "area": [50.2175, -3.7625, 1.9, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.7475,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [67.345, -5.5325, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [66.155, -3.5925, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141665,7 +142292,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [64.27, 0.4, 0.7, 0.5],
+      "area": [64.27, -0.05, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141676,7 +142303,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [67.595, -3.0325, 0.5, 0.6],
+      "area": [67.345, -3.0325, 0.75, 1.25],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [67.595, -1.5825, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141687,7 +142325,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [67.595, -0.9075, 0.5, 0.6],
+      "area": [67.345, -0.9075, 0.75, 1.25],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [67.595, 0.5425, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141698,7 +142347,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [67.595, 1.2175, 0.5, 0.6],
+      "area": [67.345, 1.2175, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [42.9675, 3.03, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [43.9175, 4.9075, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141709,7 +142380,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [42.9675, 3.03, 0.5, 0.6],
+      "area": [47.2825, 3.03, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.5875,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [46.03, 4.9075, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
@@ -141720,24 +142402,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [47.5325, 3.03, 0.5, 0.6],
+      "area": [49.395, 3.03, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1875,
+      "top": -2.7475,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [62.78, 3.03, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -3.1875,
       "top": -2.1875,
       "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [49.545, 3.03, 0.55, 1.0],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -3.1875,
-      "top": -2.4275,
-      "fitted": false,
-      "name": "writing_desk"
+      "name": "counter"
     },
     {
       "class": "ShipBlocker",
@@ -141798,6 +142480,39 @@
       "class": "ShipBlocker",
       "shape": 0,
       "area": [98.905, -5.77, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.25,
+      "top": -0.25,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [102.75, -8.9625, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.25,
+      "top": -0.25,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [102.75, -8.1625, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.25,
+      "top": -0.25,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [102.75, -6.7625, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -1.25,
@@ -141874,7 +142589,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [98.53, 8.4275, 0.7, 0.5],
+      "area": [98.53, 7.5775, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -1.25,
@@ -141885,7 +142600,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [98.53, 8.2175, 1.2, 0.06],
+      "area": [98.53, 7.3675, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -1.25,
@@ -141896,7 +142611,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [98.53, 9.0775, 1.2, 0.06],
+      "area": [98.53, 8.2275, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.25,
+      "top": 0.55,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [98.53, 8.5275, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.25,
+      "top": -0.25,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [98.53, 8.3175, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.25,
+      "top": 0.55,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [98.53, 9.1775, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -1.25,
@@ -141908,6 +142656,17 @@
       "class": "ShipBlocker",
       "shape": 0,
       "area": [102.7016, 8.85, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.25,
+      "top": -0.25,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [102.675, 6.3875, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -1.25,
@@ -141940,7 +142699,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-117.7176, -5.895, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-102.4175, -7.0325, 0.7, 1.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.4975,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-106.845, 5.8425, 0.7, 1.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.4975,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-102.4175, 5.78, 0.7, 1.8],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -141973,6 +142765,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-85.8706, -6.345, 0.7, 1.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.4975,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-99.175, -2.4075, 1.0, 0.55],
       "centre": [0, 0],
       "radius": 0.0,
@@ -141995,7 +142798,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-101.03, 0.945, 0.06, 0.9],
+      "area": [-101.03, 0.645, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142006,7 +142809,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-100.17, 0.945, 0.06, 0.9],
+      "area": [-100.17, 0.645, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142017,40 +142820,51 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-99.7825, 0.5325, 0.6, 0.5],
+      "area": [-99.4325, 0.2825, 1.35, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -4.9375,
+      "top": -5.3375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-99.7825, 1.0925, 0.5, 0.6],
+      "area": [-99.7825, 1.0925, 1.7, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -4.9375,
+      "top": -5.3375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-87.47, 0.905, 1.0, 0.55],
+      "area": [-87.47, 0.905, 1.9, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -5.1775,
+      "top": -5.4975,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-101.6575, 6.47, 1.0, 0.5],
+      "area": [-101.6575, 4.2825, 0.5, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.7875,
+      "fitted": false,
+      "name": "linen_shelves"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-101.6575, 5.3325, 0.5, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142079,6 +142893,17 @@
       "top": -5.1775,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-101.1075, 9.255, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -142112,6 +142937,17 @@
       "top": -5.1775,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-95.62, 5.97, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -142182,7 +143018,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-78.105, -9.66, 0.7, 0.5],
+      "area": [-78.105, -10.96, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142193,7 +143029,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-78.605, -9.87, 1.2, 0.06],
+      "area": [-78.605, -11.17, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142204,7 +143040,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-78.605, -9.01, 1.2, 0.06],
+      "area": [-78.605, -10.31, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142215,7 +143051,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-78.105, -8.71, 0.7, 0.5],
+      "area": [-78.105, -10.01, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142226,7 +143062,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-78.605, -8.92, 1.2, 0.06],
+      "area": [-78.605, -10.22, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142237,7 +143073,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-78.605, -8.06, 1.2, 0.06],
+      "area": [-78.605, -9.36, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142248,7 +143084,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-77.905, -10.97, 0.5, 0.6],
+      "area": [-77.905, -9.07, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-77.905, -8.27, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142325,7 +143172,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-77.345, -9.66, 0.7, 0.5],
+      "area": [-77.345, -9.71, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142336,7 +143183,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-77.345, -9.87, 1.2, 0.06],
+      "area": [-77.345, -9.92, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142347,7 +143194,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-77.345, -9.01, 1.2, 0.06],
+      "area": [-77.345, -9.06, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142358,7 +143205,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-77.345, -8.71, 0.7, 0.5],
+      "area": [-77.345, -8.76, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142369,7 +143216,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-77.345, -8.92, 1.2, 0.06],
+      "area": [-77.345, -8.97, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142380,7 +143227,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-77.345, -8.06, 1.2, 0.06],
+      "area": [-77.345, -8.11, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142442,6 +143289,28 @@
       "top": -4.1375,
       "fitted": false,
       "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-85.1106, -1.595, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-83.47, 1.5, 1.7, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -142534,24 +143403,57 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-75.97, -2.845, 0.6, 0.5],
+      "area": [-79.78, 1.8675, 0.75, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -4.9375,
+      "top": -5.3375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-74.8425, -0.7825, 0.5, 0.6],
+      "area": [-78.97, 1.4675, 1.7, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -4.9375,
+      "top": -5.3375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-75.97, -2.0925, 0.75, 1.25],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-75.0925, -0.7825, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-75.0925, 1.3425, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -142611,7 +143513,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-57.9625, -13.5, 1.65, 0.7],
+      "area": [-83.2175, 6.6175, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-58.0625, -13.25, 0.7, 1.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142640,6 +143553,17 @@
       "top": -5.1775,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-54.03, -10.5325, 0.75, 1.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -142677,7 +143601,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-62.405, -2.97, 0.5, 0.6],
+      "area": [-53.95, -6.6775, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-54.15, -6.8875, 0.9, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-54.15, -6.0275, 0.9, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-53.75, -7.6875, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142688,13 +143645,46 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-61.845, -1.3425, 1.7, 0.75],
+      "area": [-62.655, -2.97, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
       "top": -5.3375,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-63.845, -1.0925, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-61.845, -1.3425, 1.5, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-60.3425, -2.17, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -142732,13 +143722,35 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-62.47, 2.345, 1.7, 0.75],
+      "area": [-59.3875, 0.3675, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-62.47, 2.345, 1.55, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
       "top": -5.3375,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-60.905, 1.455, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -142897,7 +143909,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-33.65, -13.75, 1.9, 0.7],
+      "area": [-33.72, -13.72, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142908,7 +143920,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-33.72, -12.27, 0.55, 1.0],
+      "area": [-33.02, -11.5175, 1.0, 0.55],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142919,18 +143931,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-33.72, -10.9075, 0.55, 1.0],
+      "area": [-33.72, -10.9075, 0.7, 1.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -5.1775,
+      "top": -5.4975,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-30.2125, -13.75, 1.0, 0.55],
+      "area": [-29.3875, -13.75, 0.7, 1.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.4975,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-29.2375, -12.15, 0.55, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142952,7 +143975,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-33.2825, 8.2175, 0.5, 0.6],
+      "area": [-33.2825, 8.2175, 0.75, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-33.2825, 9.6175, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142963,7 +143997,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-28.4409, 9.0175, 0.7, 0.5],
+      "area": [-33.2825, 10.28, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-33.3125, 12.1, 0.75, 1.25],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-28.4409, 9.3775, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142974,7 +144030,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-30.2825, 9.0175, 0.7, 0.5],
+      "area": [-28.9409, 9.1675, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-28.9409, 10.0275, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-30.2825, 8.2175, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -142985,13 +144063,35 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-26.97, -12.2675, 1.0, 0.55],
+      "area": [-28.2409, 8.2175, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -5.1775,
+      "top": -4.9375,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-30.2825, 9.7175, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-27.0, -13.75, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.4975,
+      "fitted": false,
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
@@ -143018,13 +144118,46 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-13.5925, -7.62, 0.5, 0.6],
+      "area": [-26.755, -11.1075, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-17.5075, -10.1875, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
       "top": -4.9375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-17.5075, -7.7625, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-13.8425, -7.62, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -143337,13 +144470,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [30.22, -7.595, 0.5, 0.6],
+      "area": [28.8425, -7.625, 1.7, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -4.9375,
+      "top": -5.3375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
@@ -143414,6 +144547,39 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [51.9875, -11.14, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [51.6875, -11.35, 1.0, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [51.6875, -10.49, 1.0, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [49.3425, -13.32, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
@@ -143443,6 +144609,17 @@
       "top": -4.9375,
       "fitted": false,
       "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-4.7175, -2.03, 1.0, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.7875,
+      "fitted": false,
+      "name": "linen_shelves"
     },
     {
       "class": "ShipBlocker",
@@ -143491,6 +144668,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-4.6875, 0.53, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-3.5075, -1.47, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -143502,7 +144690,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-3.3425, -0.17, 0.5, 0.6],
+      "area": [-6.625, 1.0925, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-5.345, 1.0625, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143513,7 +144712,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-6.595, 2.595, 0.6, 0.5],
+      "area": [-6.595, 3.155, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-6.595, 5.055, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143524,7 +144734,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-6.595, 3.155, 0.5, 0.6],
+      "area": [2.3175, -0.1575, 1.45, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [3.9675, -0.1575, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143535,7 +144756,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [2.3175, -0.1575, 0.6, 0.5],
+      "area": [4.655, -0.395, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143568,35 +144789,68 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [3.68, 3.155, 0.6, 0.5],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.9375,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [7.28, 2.595, 0.6, 0.5],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.9375,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [6.03, 3.155, 1.7, 0.75],
+      "area": [4.4375, 3.155, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
       "top": -5.3375,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [3.78, 5.1575, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.03, 1.0625, 1.7, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [7.5625, 2.3425, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [7.2825, 3.155, 0.75, 1.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.03, 3.155, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -143608,6 +144862,17 @@
       "top": -4.9375,
       "fitted": false,
       "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [34.28, 3.03, 0.7, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.4975,
+      "fitted": false,
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
@@ -143678,7 +144943,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [41.9075, 4.9425, 0.5, 0.6],
+      "area": [40.8425, -0.35, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [41.8125, -1.7625, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143689,7 +144965,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [45.0325, 3.3925, 0.5, 0.6],
+      "area": [40.8425, 4.9075, 1.55, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [44.7825, 3.4425, 0.75, 1.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [43.655, 5.1575, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143718,6 +145016,17 @@
       "top": -5.1775,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [46.1425, 3.6175, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -143755,6 +145064,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [61.205, -12.645, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [59.74, -9.0325, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
@@ -143788,7 +145108,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [60.5325, -7.6325, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [63.5375, -12.75, 1.6, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.4975,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [68.2175, -12.47, 0.7, 1.65],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143832,62 +145174,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [63.2175, 3.2825, 0.6, 0.5],
+      "area": [63.1875, 1.975, 0.75, 1.3],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -4.9375,
+      "top": -5.3375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [63.2175, 3.8425, 0.6, 0.5],
+      "area": [63.2175, 3.8425, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
-      "top": -4.9375,
+      "top": -5.3375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [67.0825, -0.335, 0.7, 0.5],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.9375,
-      "fitted": false,
-      "name": "water_closet"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [66.5825, -0.545, 1.2, 0.06],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.1375,
-      "fitted": false,
-      "name": "wc_partition"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [66.5825, 0.315, 1.2, 0.06],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.1375,
-      "fitted": false,
-      "name": "wc_partition"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [67.0825, -2.085, 0.7, 0.5],
+      "area": [67.0825, -1.935, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143898,7 +145207,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [66.8825, -2.295, 0.9, 0.06],
+      "area": [66.5825, -2.145, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143909,7 +145218,73 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [66.8825, -1.435, 0.9, 0.06],
+      "area": [66.5825, -1.285, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [67.0825, -0.985, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [66.5825, -1.195, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [66.5825, -0.335, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [67.0825, -0.035, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [66.5825, -0.245, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [66.5825, 0.615, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143942,7 +145317,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [67.9175, 4.0325, 0.6, 0.5],
+      "area": [65.0625, -1.575, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143953,7 +145328,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [78.35, -11.5, 1.8, 0.7],
+      "area": [67.7825, 2.88, 0.75, 1.65],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.3375,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [79.52, -11.32, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -143964,13 +145350,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [79.67, -9.22, 0.55, 1.0],
+      "area": [79.67, -9.37, 0.55, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
       "top": -5.1775,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [79.22, -9.095, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -5.0375,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -143998,6 +145395,39 @@
       "class": "ShipBlocker",
       "shape": 0,
       "area": [82.28, -10.06, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [82.28, -9.76, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [82.28, -9.97, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [82.28, -9.11, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144041,18 +145471,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [82.28, -9.77, 0.5, 0.6],
+      "area": [84.05, -6.5325, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
       "top": -4.9375,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "water_closet"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [83.53, -6.5325, 0.6, 0.5],
+      "area": [85.7669, -4.0825, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144096,39 +145526,6 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [98.4725, -8.4, 0.5, 0.7],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.9375,
-      "fitted": false,
-      "name": "water_closet"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [98.2625, -8.4, 0.06, 1.2],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.1375,
-      "fitted": false,
-      "name": "wc_partition"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [99.1225, -8.4, 0.06, 1.2],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.1375,
-      "fitted": false,
-      "name": "wc_partition"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
       "area": [97.3225, -8.4, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
@@ -144140,7 +145537,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [97.1125, -8.4, 0.06, 1.0],
+      "area": [97.1125, -8.4, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144151,7 +145548,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [97.9725, -8.4, 0.06, 1.0],
+      "area": [97.9725, -8.4, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [98.2725, -8.4, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [98.0625, -8.4, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [98.9225, -8.4, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144195,7 +145625,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.0325, -6.32, 0.5, 0.6],
+      "area": [99.0325, -6.97, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [99.0325, -6.17, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144218,17 +145659,6 @@
       "class": "ShipBlocker",
       "shape": 0,
       "area": [99.0325, -5.345, 0.5, 0.6],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.9375,
-      "fitted": false,
-      "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [99.0325, -4.545, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144382,6 +145812,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [84.25, 8.5375, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [88.56, 9.1, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
@@ -144415,7 +145856,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [90.66, 9.1, 0.5, 0.7],
+      "area": [89.51, 9.1, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144426,7 +145867,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [90.45, 8.6, 0.06, 1.2],
+      "area": [89.3, 8.6, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144437,7 +145878,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [91.31, 8.6, 0.06, 1.2],
+      "area": [90.16, 8.6, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144448,7 +145889,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [89.5, 9.3, 0.6, 0.5],
+      "area": [90.46, 9.1, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [90.25, 8.6, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [91.11, 8.6, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.1375,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [91.3125, 7.4125, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144460,17 +145934,6 @@
       "class": "ShipBlocker",
       "shape": 0,
       "area": [88.28, 4.7175, 0.5, 0.7],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -5.9375,
-      "top": -4.9375,
-      "fitted": false,
-      "name": "water_closet"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [88.28, 6.5825, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -5.9375,
@@ -144701,6 +146164,17 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [102.625, 3.775, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -5.9375,
+      "top": -4.9375,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-102.4175, -6.8075, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -144723,13 +146197,46 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-101.6575, -4.0325, 0.75, 1.7],
+      "area": [-106.97, 4.03, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-102.4175, 5.3425, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-101.6575, -4.0325, 1.6, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
       "top": -7.9625,
       "fitted": false,
       "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-101.6575, -2.7825, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -144877,6 +146384,50 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [-94.75, -2.125, 0.8, 2.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1125,
+      "fitted": false,
+      "name": "settee"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-85.8706, -0.3225, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-86.3706, -0.5325, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-86.3706, 0.3275, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [-85.8706, 0.6275, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -144976,40 +146527,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-85.9225, -3.0325, 0.5, 0.7],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -7.5625,
-      "fitted": false,
-      "name": "water_closet"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-86.1325, -3.0325, 0.06, 1.2],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -6.7625,
-      "fitted": false,
-      "name": "wc_partition"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-85.2725, -3.0325, 0.06, 1.2],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -6.7625,
-      "fitted": false,
-      "name": "wc_partition"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-85.6706, -0.5325, 0.5, 0.6],
+      "area": [-85.6706, -1.8325, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145031,7 +146549,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-101.6575, 1.9675, 0.75, 1.7],
+      "area": [-101.6575, 3.47, 1.7, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145042,7 +146560,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-100.7075, 3.72, 0.6, 0.5],
+      "area": [-101.6575, 1.9675, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145064,7 +146582,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-85.9206, 3.0925, 0.75, 1.7],
+      "area": [-87.1325, 4.47, 1.7, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145075,7 +146593,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-83.9675, -2.72, 0.5, 0.6],
+      "area": [-86.3825, 3.0925, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145086,35 +146604,68 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-83.4075, -2.72, 0.5, 0.6],
+      "area": [-84.9606, -2.75, 1.45, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.9625,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-83.4075, -2.72, 0.75, 1.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.9625,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-84.9006, 2.3325, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-85.1106, 1.8325, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-84.2506, 1.8325, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-83.9606, 2.5325, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
       "top": -7.5625,
       "fitted": false,
       "name": "wash_basin"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-85.1106, 2.23, 0.7, 0.5],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -7.5625,
-      "fitted": false,
-      "name": "water_closet"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-83.8506, 0.53, 0.5, 0.7],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -7.5625,
-      "fitted": false,
-      "name": "water_closet"
     },
     {
       "class": "ShipBlocker",
@@ -145152,7 +146703,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-75.3575, -3.1575, 0.6, 0.5],
+      "area": [-78.105, -1.9075, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-74.9375, -3.1575, 0.75, 1.3],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.9625,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-74.6875, -1.6575, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145163,18 +146736,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-75.3575, 0.47, 0.6, 0.5],
+      "area": [-74.9375, -0.97, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
-      "top": -7.5625,
+      "top": -7.9625,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-75.3575, 1.03, 0.6, 0.5],
+      "area": [-74.9375, 1.03, 0.75, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.9625,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-74.6875, 2.43, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145207,7 +146791,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-52.275, -13.25, 0.06, 0.9],
+      "area": [-52.275, -13.25, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145218,7 +146802,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-51.415, -13.25, 0.06, 0.9],
+      "area": [-51.415, -13.25, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145229,7 +146813,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-51.0925, -11.48, 0.5, 0.6],
+      "area": [-51.0925, -11.78, 0.5, 0.6],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145240,13 +146824,35 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-49.1628, -8.42, 0.5, 0.6],
+      "area": [-52.345, -8.3425, 1.7, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
-      "top": -7.5625,
+      "top": -7.9625,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-50.5325, -8.3425, 1.7, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.9625,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-49.1328, -7.5325, 0.5, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.4125,
+      "fitted": false,
+      "name": "linen_shelves"
     },
     {
       "class": "ShipBlocker",
@@ -145262,40 +146868,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-51.03, 7.905, 0.5, 0.6],
+      "area": [-51.28, 7.905, 0.75, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
-      "top": -7.5625,
+      "top": -7.9625,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-49.1628, 7.905, 0.5, 0.6],
+      "area": [-50.47, 7.905, 1.7, 0.75],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
-      "top": -7.5625,
+      "top": -7.9625,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "bathtub"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-52.345, 12.58, 0.7, 0.5],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -7.5625,
-      "fitted": false,
-      "name": "water_closet"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-51.085, 11.03, 0.5, 0.7],
+      "area": [-52.015, 12.55, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145306,18 +146901,51 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-46.025, -13.5, 1.0, 0.55],
+      "area": [-52.225, 12.05, 0.06, 1.2],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
-      "top": -7.8025,
+      "top": -6.7625,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "wc_partition"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-43.15, -13.5, 1.6, 0.7],
+      "area": [-51.365, 12.05, 0.06, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-48.6028, -10.7825, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-48.6028, -8.2625, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-46.025, -13.5, 1.9, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145328,7 +146956,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-38.855, -10.72, 0.7, 1.9],
+      "area": [-46.025, -11.9875, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.8025,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-43.22, -13.47, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145339,13 +146978,46 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-40.7175, -10.72, 1.0, 0.55],
+      "area": [-43.22, -10.22, 1.7, 0.75],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.9625,
+      "fitted": false,
+      "name": "bathtub"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-40.7175, -10.72, 1.9, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-38.705, -9.77, 0.55, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-39.155, -9.495, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -145372,7 +147044,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-36.9075, -11.4175, 1.8, 0.7],
+      "area": [-40.3125, -12.95, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-35.7625, -13.75, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145383,7 +147066,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-36.8375, -13.75, 1.0, 0.55],
+      "area": [-36.8575, -11.2675, 1.0, 0.55],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145394,7 +147077,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-34.9175, -10.6575, 0.7, 1.9],
+      "area": [-36.5825, -11.7175, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-36.9075, -9.4175, 1.9, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145405,24 +147099,57 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-33.5325, -11.4175, 1.8, 0.7],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -8.1225,
-      "fitted": false,
-      "name": "berth"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-33.4625, -13.75, 1.0, 0.55],
+      "area": [-34.7675, -10.6575, 0.55, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
       "top": -7.8025,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-35.2175, -10.3825, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-33.5625, -13.75, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-32.8325, -11.2675, 1.0, 0.55],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.8025,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-32.5575, -11.7175, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
     },
     {
       "class": "ShipBlocker",
@@ -145449,7 +147176,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-30.345, -13.72, 0.55, 1.0],
+      "area": [-29.45, -13.75, 0.7, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-29.3, -11.8, 0.55, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145478,6 +147216,28 @@
       "top": -7.8025,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-29.795, -8.525, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-47.5925, 10.305, 0.5, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "wash_basin"
     },
     {
       "class": "ShipBlocker",
@@ -145515,7 +147275,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-47.0325, 10.205, 0.7, 0.5],
+      "area": [-47.0325, 10.515, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145526,7 +147286,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-43.0175, 9.555, 0.55, 1.0],
+      "area": [-47.0325, 10.305, 1.0, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-47.0325, 11.165, 1.0, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-44.405, 10.645, 1.9, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-45.1575, 9.555, 0.55, 1.0],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145537,13 +147330,24 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-44.345, 11.405, 1.0, 0.55],
+      "area": [-44.375, 11.475, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
-      "top": -7.8025,
+      "top": -8.1225,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-41.2825, 10.645, 1.85, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
@@ -145559,18 +147363,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-40.4825, 11.405, 1.0, 0.55],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -7.8025,
-      "fitted": false,
-      "name": "writing_desk"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-38.6575, 9.405, 0.7, 1.9],
+      "area": [-40.1375, 11.475, 0.7, 1.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145581,13 +147374,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-37.1575, 9.405, 1.0, 0.55],
+      "area": [-38.6575, 9.405, 1.9, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
-      "top": -7.8025,
+      "top": -8.1225,
       "fitted": false,
-      "name": "writing_desk"
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
@@ -145603,24 +147396,13 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-31.855, 9.405, 0.7, 1.9],
+      "area": [-33.1075, 9.405, 1.9, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
       "top": -8.1225,
       "fitted": false,
       "name": "berth"
-    },
-    {
-      "class": "ShipBlocker",
-      "shape": 0,
-      "area": [-33.9075, 9.405, 1.0, 0.55],
-      "centre": [0, 0],
-      "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -7.8025,
-      "fitted": false,
-      "name": "writing_desk"
     },
     {
       "class": "ShipBlocker",
@@ -145658,7 +147440,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-28.4409, 10.4775, 0.7, 0.5],
+      "area": [-28.4409, 9.3775, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145669,7 +147451,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-28.9409, 10.2675, 1.2, 0.06],
+      "area": [-28.9409, 9.1675, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145680,7 +147462,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-28.9409, 11.1275, 1.2, 0.06],
+      "area": [-28.9409, 10.0275, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145691,13 +147473,35 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-28.2409, 9.3675, 0.5, 0.6],
+      "area": [-28.4409, 10.3275, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
       "top": -7.5625,
       "fitted": false,
-      "name": "wash_basin"
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-28.9409, 10.1175, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-28.9409, 10.9775, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
     },
     {
       "class": "ShipBlocker",
@@ -145720,6 +147524,39 @@
       "top": -7.8025,
       "fitted": false,
       "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-30.8625, 12.75, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-27.7109, 4.5375, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-24.3875, 3.4675, 1.2, 1.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.3626,
+      "fitted": false,
+      "name": "bake_oven"
     },
     {
       "class": "ShipBlocker",
@@ -145779,7 +147616,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-12.1675, 11.08, 0.7, 1.5],
+      "area": [-15.22, 6.4375, 1.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -145801,7 +147638,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [31.7, -13.4, 0.55, 1.0],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.8025,
+      "fitted": false,
+      "name": "writing_desk"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [31.25, -13.125, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [35.7309, -13.37, 0.7, 1.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "counter"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [34.0, -13.4, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146043,7 +147913,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [73.8325, 9.2175, 0.7, 1.65],
+      "area": [85.5669, 3.2175, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146054,7 +147924,29 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [70.8578, 10.85, 1.0, 0.55],
+      "area": [72.805, 8.4575, 1.7, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [70.8578, 10.7, 1.9, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [72.8078, 10.85, 1.0, 0.55],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146065,7 +147957,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [74.5925, 9.28, 0.7, 1.6],
+      "area": [73.0828, 10.4, 0.45, 0.45],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.6625,
+      "fitted": false,
+      "name": "chair"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [74.5925, 8.52, 1.7, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [74.6625, 10.2, 1.65, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -8.1225,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [93.8325, -5.72, 0.7, 1.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146109,7 +148034,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, -4.21, 0.7, 0.5],
+      "area": [99.5925, -5.11, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146120,7 +148045,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, -4.42, 1.2, 0.06],
+      "area": [99.5925, -5.32, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146131,7 +148056,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, -3.56, 1.2, 0.06],
+      "area": [99.5925, -4.46, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [99.5925, -4.16, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [99.5925, -4.37, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [99.5925, -3.51, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146208,7 +148166,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, 5.4275, 0.7, 0.5],
+      "area": [99.5925, 4.3775, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146219,7 +148177,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, 5.2175, 1.2, 0.06],
+      "area": [99.5925, 4.1675, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146230,7 +148188,40 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, 6.0775, 1.2, 0.06],
+      "area": [99.5925, 5.0275, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [99.5925, 5.3275, 0.7, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -7.5625,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [99.5925, 5.1175, 1.2, 0.06],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -8.5625,
+      "top": -6.7625,
+      "fitted": false,
+      "name": "wc_partition"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [99.5925, 5.9775, 1.2, 0.06],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -8.5625,
@@ -146274,35 +148265,46 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, 4.3775, 0.7, 0.5],
+      "area": [-107.855, -5.52, 0.7, 1.7],
       "centre": [0, 0],
       "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -7.5625,
+      "bottom": -11.0,
+      "top": -10.56,
       "fitted": false,
-      "name": "water_closet"
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, 4.1675, 1.0, 0.06],
+      "area": [-107.73, 3.905, 0.7, 1.6],
       "centre": [0, 0],
       "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -6.7625,
+      "bottom": -11.0,
+      "top": -10.56,
       "fitted": false,
-      "name": "wc_partition"
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [99.5925, 5.0275, 1.0, 0.06],
+      "area": [-102.4175, 5.155, 0.7, 1.8],
       "centre": [0, 0],
       "radius": 0.0,
-      "bottom": -8.5625,
-      "top": -6.7625,
+      "bottom": -11.0,
+      "top": -10.56,
       "fitted": false,
-      "name": "wc_partition"
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-91.98, 0.9675, 0.7, 1.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.56,
+      "fitted": false,
+      "name": "berth"
     },
     {
       "class": "ShipBlocker",
@@ -146318,7 +148320,51 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-85.8706, 5.655, 0.7, 1.6],
+      "area": [-86.8, -10.5, 1.55, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.56,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-86.82, -7.9175, 1.65, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.56,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-86.82, 5.655, 1.65, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.56,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-86.82, 8.0825, 1.65, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.56,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-86.8, 9.8, 1.55, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -11.0,
@@ -146362,6 +148408,50 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
+      "area": [73.475, -10.55, 1.7, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.56,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [76.5125, -10.05, 1.7, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.56,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [94.53, -6.0325, 0.7, 1.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.56,
+      "fitted": false,
+      "name": "berth"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [101.4125, -4.95, 0.5, 0.7],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.0,
+      "fitted": false,
+      "name": "water_closet"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
       "area": [99.5925, -4.57, 0.7, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
@@ -146373,7 +148463,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [102.2625, -4.95, 0.5, 0.7],
+      "area": [102.6125, -4.95, 0.5, 0.7],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -11.0,
@@ -146384,7 +148474,18 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [102.2625, 4.45, 0.6, 0.5],
+      "area": [101.4125, 4.45, 0.6, 0.5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -11.0,
+      "top": -10.0,
+      "fitted": false,
+      "name": "wash_basin"
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [102.2125, 4.45, 0.6, 0.5],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -11.0,
@@ -177143,7 +179244,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-125.4688, -2.1875, 2.3125],
+      "point": [-125.65, -2.1875, 2.35],
       "room": 713
     },
     {
@@ -177183,12 +179284,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-120.2344, -2.1875, -1.5625],
+      "point": [-120.25, -2.1875, -1.1875],
       "room": 721
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-120.2344, -2.1875, 1.5],
+      "point": [-120.25, -2.1875, 1.25],
       "room": 722
     },
     {
@@ -177203,7 +179304,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-120.2344, -2.1875, -3.75],
+      "point": [-120.65, -2.1875, -3.7125],
       "room": 725
     },
     {
@@ -177218,12 +179319,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-120.2344, -2.1875, 3.8438],
+      "point": [-120.25, -2.1875, 3.95],
       "room": 728
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-112.4062, -2.6875, -9.0125],
+      "point": [-112.6625, -2.6875, -9.0],
       "room": 729
     },
     {
@@ -177233,17 +179334,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-110.5938, -2.6875, -10.1062],
+      "point": [-110.25, -2.6875, -10.1],
       "room": 731
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-110.5938, -2.6875, -7.4688],
+      "point": [-110.25, -2.6875, -7.5125],
       "room": 732
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-112.2812, -2.6875, 8.3125],
+      "point": [-112.2625, -2.6875, 8.45],
       "room": 733
     },
     {
@@ -177253,12 +179354,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-110.3438, -2.6875, 7.2812],
+      "point": [-110.2, -2.6875, 7.25],
       "room": 735
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-110.3438, -2.6875, 9.8562],
+      "point": [-110.0, -2.6875, 9.8125],
       "room": 736
     },
     {
@@ -177298,12 +179399,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-107.4062, -2.6875, -7.0312],
+      "point": [-107.5125, -2.6875, -7.05],
       "room": 744
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-107.4062, -2.6875, -5.0625],
+      "point": [-107.5125, -2.6875, -5.1125],
       "room": 745
     },
     {
@@ -177443,7 +179544,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-107.0938, -2.6875, 7.25],
+      "point": [-107.1, -2.6875, 7.5],
       "room": 773
     },
     {
@@ -177748,12 +179849,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-56.5938, -3.1875, 4.5],
+      "point": [-56.8125, -3.1875, 4.5125],
       "room": 834
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-54.5, -3.1875, 4.5],
+      "point": [-54.575, -3.1875, 4.5125],
       "room": 835
     },
     {
@@ -177763,7 +179864,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-50.0625, -3.1875, 4.5],
+      "point": [-50.425, -3.1875, 4.5125],
       "room": 837
     },
     {
@@ -177773,7 +179874,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-64.8555, -3.1875, 8.3438],
+      "point": [-64.7734, -3.1875, 8.325],
       "room": 839
     },
     {
@@ -177833,7 +179934,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-48.9062, -3.1875, 8.2812],
+      "point": [-49.125, -3.1875, 8.325],
       "room": 851
     },
     {
@@ -177913,7 +180014,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-34.5938, -3.1875, -11.5813],
+      "point": [-34.35, -3.1875, -11.6],
       "room": 867
     },
     {
@@ -177953,7 +180054,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-34.0625, -3.1875, -4.0938],
+      "point": [-34.05, -3.1875, -3.975],
       "room": 875
     },
     {
@@ -177973,7 +180074,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-34, -3.1875, 4.0312],
+      "point": [-34.05, -3.1875, 3.775],
       "room": 879
     },
     {
@@ -178363,7 +180464,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [43.8438, -3.1875, -4.3125],
+      "point": [44.1875, -3.1875, -4.3125],
       "room": 957
     },
     {
@@ -178373,12 +180474,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [46.875, -3.1875, -4.3125],
+      "point": [46.625, -3.1875, -4.3125],
       "room": 959
     },
     {
       "class": "ShipBonusSpot",
-      "point": [49.0312, -3.1875, -4.3125],
+      "point": [49.025, -3.1875, -4.7125],
       "room": 960
     },
     {
@@ -178408,7 +180509,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [67.125, -3.1875, -4.3125],
+      "point": [66.875, -3.1875, -4.3125],
       "room": 966
     },
     {
@@ -178423,22 +180524,22 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [64.1875, -3.1875, -0.0312],
+      "point": [63.825, -3.1875, -0.0125],
       "room": 969
     },
     {
       "class": "ShipBonusSpot",
-      "point": [67.125, -3.1875, -2],
+      "point": [66.875, -3.1875, -2.0125],
       "room": 970
     },
     {
       "class": "ShipBonusSpot",
-      "point": [67.125, -3.1875, 0.125],
+      "point": [66.875, -3.1875, 0.1125],
       "room": 971
     },
     {
       "class": "ShipBonusSpot",
-      "point": [67.125, -3.1875, 2.0938],
+      "point": [66.875, -3.1875, 2.1375],
       "room": 972
     },
     {
@@ -178453,7 +180554,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [43.875, -3.1875, 4.2188],
+      "point": [44.1875, -3.1875, 4.25],
       "room": 975
     },
     {
@@ -178463,12 +180564,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [47.0312, -3.1875, 4.2188],
+      "point": [46.85, -3.1875, 4.25],
       "room": 977
     },
     {
       "class": "ShipBonusSpot",
-      "point": [49.0938, -3.1875, 4.2188],
+      "point": [48.9125, -3.1875, 4.25],
       "room": 978
     },
     {
@@ -178493,7 +180594,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [63.875, -3.1875, 4.2188],
+      "point": [63.9, -3.1875, 4.25],
       "room": 983
     },
     {
@@ -178583,12 +180684,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [102.5508, -1.25, -7.1875],
+      "point": [102.3016, -1.25, -7.1625],
       "room": 1001
     },
     {
       "class": "ShipBonusSpot",
-      "point": [99.7188, -1.25, 7.7938],
+      "point": [100.15, -1.25, 7.7875],
       "room": 1002
     },
     {
@@ -178708,7 +180809,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-117.8281, -5.9375, -5.3438],
+      "point": [-118.1188, -5.9375, -5.3],
       "room": 1026
     },
     {
@@ -178863,7 +180964,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-105.9688, -5.9375, 6.7188],
+      "point": [-105.725, -5.9375, 6.7625],
       "room": 1057
     },
     {
@@ -178883,7 +180984,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-102.7812, -5.9375, 6.6875],
+      "point": [-102.825, -5.9375, 6.7],
       "room": 1061
     },
     {
@@ -179063,7 +181164,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.1641, -5.9375, -5.4375],
+      "point": [-86.3375, -5.9375, -5.425],
       "room": 1097
     },
     {
@@ -179083,7 +181184,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-100.75, -5.9375, 0.5312],
+      "point": [-100.7375, -5.9375, 0.2375],
       "room": 1101
     },
     {
@@ -179093,12 +181194,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-98.9375, -5.9375, 0.125],
+      "point": [-98.9625, -5.9375, -0.1625],
       "room": 1103
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-98.9375, -5.9375, 2.0938],
+      "point": [-98.9625, -5.9375, 2.3125],
       "room": 1104
     },
     {
@@ -179118,7 +181219,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.3203, -5.9375, 2],
+      "point": [-86.35, -5.9375, 2.025],
       "room": 1108
     },
     {
@@ -179133,7 +181234,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-100.9688, -5.9375, 5.625],
+      "point": [-100.7375, -5.9375, 5.6],
       "room": 1111
     },
     {
@@ -179228,7 +181329,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-78.4688, -5.9375, -10.3188],
+      "point": [-79.0125, -5.9375, -10.35],
       "room": 1130
     },
     {
@@ -179248,7 +181349,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-76.3438, -5.9375, -10.3188],
+      "point": [-76.325, -5.9375, -10.35],
       "room": 1134
     },
     {
@@ -179303,7 +181404,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-82.5938, -5.9375, 2.3125],
+      "point": [-82.65, -5.9375, 2.75],
       "room": 1145
     },
     {
@@ -179313,12 +181414,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-79.7812, -5.9375, 2.2812],
+      "point": [-80.2125, -5.9375, 2.2875],
       "room": 1147
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-78.0938, -5.9375, 2.2812],
+      "point": [-78.05, -5.9375, 2.6875],
       "room": 1148
     },
     {
@@ -179328,17 +181429,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-75.1562, -5.9375, -1.8438],
+      "point": [-74.75, -5.9375, -1.825],
       "room": 1150
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-75.1562, -5.9375, 0.25],
+      "point": [-75.55, -5.9375, 0.2375],
       "room": 1151
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-75.1562, -5.9375, 2.2188],
+      "point": [-75.55, -5.9375, 2.2625],
       "room": 1152
     },
     {
@@ -179478,7 +181579,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-57.125, -5.9375, -12.3313],
+      "point": [-56.9125, -5.9375, -12.35],
       "room": 1180
     },
     {
@@ -179503,12 +181604,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-54.125, -5.9375, -9.75],
+      "point": [-54.45, -5.9375, -9.7125],
       "room": 1185
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-54.125, -5.9375, -6.9688],
+      "point": [-54.15, -5.9375, -5.4875],
       "room": 1186
     },
     {
@@ -179553,7 +181654,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-62.875, -5.9375, -1.7812],
+      "point": [-63.125, -5.9375, -1.75],
       "room": 1195
     },
     {
@@ -179718,12 +181819,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-32.625, -5.9375, -12.3938],
+      "point": [-32.6, -5.9375, -12.4],
       "room": 1228
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-32.625, -5.9375, -10.0312],
+      "point": [-32.6, -5.9375, -9.9875],
       "room": 1229
     },
     {
@@ -179733,7 +181834,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-29.5, -5.9375, -12.425],
+      "point": [-29.8625, -5.9375, -12.4],
       "room": 1231
     },
     {
@@ -179803,17 +181904,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-32.375, -5.9375, 9.2188],
+      "point": [-32.0625, -5.9375, 9.2375],
       "room": 1245
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-32.375, -5.9375, 11.125],
+      "point": [-32.3625, -5.9375, 11.2],
       "room": 1246
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-32.375, -5.9375, 12.925],
+      "point": [-32.0625, -5.9375, 12.95],
       "room": 1247
     },
     {
@@ -179823,7 +181924,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-29.0117, -5.9375, 9.2812],
+      "point": [-29.3625, -5.9375, 9.2375],
       "room": 1249
     },
     {
@@ -179833,7 +181934,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-26.1055, -5.9375, -10.4062],
+      "point": [-26.0609, -5.9375, -10.2375],
       "room": 1251
     },
     {
@@ -179873,7 +181974,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-14, -5.9375, -6.75],
+      "point": [-14.2875, -5.9375, -6.8],
       "room": 1259
     },
     {
@@ -180128,7 +182229,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [29.7812, -5.9375, -6.6875],
+      "point": [29.7625, -5.9375, -6.375],
       "room": 1310
     },
     {
@@ -180168,7 +182269,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [51.6875, -5.9375, -10.5688],
+      "point": [51.2375, -5.9375, -10.6],
       "room": 1318
     },
     {
@@ -180228,22 +182329,22 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-4.2188, -5.9375, -2.2812],
+      "point": [-4.175, -5.9375, -2.5125],
       "room": 1330
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-3.75, -5.9375, 0.2188],
+      "point": [-3.5375, -5.9375, 0.25],
       "room": 1331
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-5.6562, -5.9375, 2.0938],
+      "point": [-5.375, -5.9375, 2.1125],
       "room": 1332
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-5.6562, -5.9375, 4.4062],
+      "point": [-5.375, -5.9375, 4.375],
       "room": 1333
     },
     {
@@ -180273,7 +182374,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [3.1562, -5.9375, 0.875],
+      "point": [3.1375, -5.9375, 1.0625],
       "room": 1339
     },
     {
@@ -180283,7 +182384,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [5.3125, -5.9375, 0.2812],
+      "point": [5.575, -5.9375, 0.275],
       "room": 1341
     },
     {
@@ -180298,17 +182399,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [4.3438, -5.9375, 4.4062],
+      "point": [3.95, -5.9375, 4.375],
       "room": 1344
     },
     {
       "class": "ShipBonusSpot",
-      "point": [7.0312, -5.9375, 2.0938],
+      "point": [7.05, -5.9375, 2.3125],
       "room": 1345
     },
     {
       "class": "ShipBonusSpot",
-      "point": [7.0312, -5.9375, 4.4062],
+      "point": [6.85, -5.9375, 4.375],
       "room": 1346
     },
     {
@@ -180368,7 +182469,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [35.3555, -5.9375, 4.3438],
+      "point": [35.4, -5.9375, 4.35],
       "room": 1358
     },
     {
@@ -180383,7 +182484,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [41.5625, -5.9375, -0.4688],
+      "point": [41.3625, -5.9375, -0.775],
       "room": 1361
     },
     {
@@ -180408,7 +182509,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [44.5938, -5.9375, 4.5],
+      "point": [44.375, -5.9375, 4.4625],
       "room": 1366
     },
     {
@@ -180718,7 +182819,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [60.2812, -5.9375, -7.4062],
+      "point": [60.05, -5.9375, -7.4125],
       "room": 1428
     },
     {
@@ -180768,7 +182869,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [68.9375, -5.9375, -10.8],
+      "point": [68.9375, -5.9375, -10.35],
       "room": 1438
     },
     {
@@ -180838,17 +182939,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [64.2188, -5.9375, 2.8438],
+      "point": [64.4375, -5.9375, 2.825],
       "room": 1452
     },
     {
       "class": "ShipBonusSpot",
-      "point": [64.2188, -5.9375, 4.75],
+      "point": [64.4375, -5.9375, 4.7625],
       "room": 1453
     },
     {
       "class": "ShipBonusSpot",
-      "point": [66.4375, -5.9375, -0.9688],
+      "point": [66.1125, -5.9375, -0.975],
       "room": 1454
     },
     {
@@ -180863,7 +182964,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [67.5, -5.9375, 3.6562],
+      "point": [67.2875, -5.9375, 3.7],
       "room": 1457
     },
     {
@@ -181063,7 +183164,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [79.25, -5.9375, -9.675],
+      "point": [79.1, -5.9375, -9.65],
       "room": 1497
     },
     {
@@ -181078,7 +183179,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [83.5, -5.9375, -8.8063],
+      "point": [83.5, -5.9375, -8.6],
       "room": 1500
     },
     {
@@ -181093,7 +183194,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [85.5234, -5.9375, -3.7188],
+      "point": [85.3, -5.9375, -3.7625],
       "room": 1503
     },
     {
@@ -181113,7 +183214,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [97.8125, -5.9375, -6.9375],
+      "point": [97.8125, -5.9375, -6.75],
       "room": 1507
     },
     {
@@ -181238,7 +183339,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [90.0312, -5.9375, 8.6062],
+      "point": [90.0, -5.9375, 8.1625],
       "room": 1532
     },
     {
@@ -181578,7 +183679,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-106, -8.5625, 4.7812],
+      "point": [-105.85, -8.5625, 4.75],
       "room": 1600
     },
     {
@@ -181598,7 +183699,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-102.7812, -8.5625, 6.1875],
+      "point": [-102.825, -8.5625, 6.1625],
       "room": 1604
     },
     {
@@ -181663,7 +183764,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-100.4375, -8.5625, -3.0312],
+      "point": [-100.4375, -8.5625, -2.8125],
       "room": 1617
     },
     {
@@ -181743,7 +183844,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.4766, -8.5625, 0],
+      "point": [-86.8625, -8.5625, -0.0125],
       "room": 1633
     },
     {
@@ -181758,7 +183859,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-100.4062, -8.5625, 3.0938],
+      "point": [-100.4375, -8.5625, 2.9875],
       "room": 1636
     },
     {
@@ -181823,7 +183924,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.4766, -8.5625, 4.1562],
+      "point": [-86.4625, -8.5625, 4.0125],
       "room": 1649
     },
     {
@@ -181943,12 +184044,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-84.2891, -8.5625, -1.7188],
+      "point": [-84.2906, -8.5625, -1.5],
       "room": 1673
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-82.625, -8.5625, -1.7188],
+      "point": [-82.1875, -8.5625, -1.7],
       "room": 1674
     },
     {
@@ -181958,7 +184059,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-84.1953, -8.5625, 1.7812],
+      "point": [-84.1906, -8.5625, 1.35],
       "room": 1676
     },
     {
@@ -181973,7 +184074,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-78.2188, -8.5625, -1.125],
+      "point": [-78.2125, -8.5625, -0.9375],
       "room": 1679
     },
     {
@@ -181988,17 +184089,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-75.1875, -8.5625, -2.0938],
+      "point": [-75.4375, -8.5625, -2.1375],
       "room": 1682
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-75.1875, -8.5625, 0],
+      "point": [-75.4375, -8.5625, -0.05],
       "room": 1683
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-75.1875, -8.5625, 2.0312],
+      "point": [-75.4375, -8.5625, 2.05],
       "room": 1684
     },
     {
@@ -182173,7 +184274,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-51.4688, -8.5625, -11.8938],
+      "point": [-51.525, -8.5625, -11.6],
       "room": 1719
     },
     {
@@ -182188,12 +184289,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-51.4688, -8.5625, -8.4062],
+      "point": [-51.425, -8.5625, -8.8],
       "room": 1722
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-49.5977, -8.5625, -8.4062],
+      "point": [-49.6125, -8.5625, -8.8],
       "room": 1723
     },
     {
@@ -182273,12 +184374,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-51.4375, -8.5625, 8.875],
+      "point": [-51.725, -8.5625, 8.825],
       "room": 1739
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-49.5664, -8.5625, 8.875],
+      "point": [-49.55, -8.5625, 9.125],
       "room": 1740
     },
     {
@@ -182288,17 +184389,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-51.4375, -8.5625, 12.175],
+      "point": [-51.425, -8.5625, 11.55],
       "room": 1742
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-47.9289, -8.5625, -10.0312],
+      "point": [-47.8828, -8.5625, -9.8625],
       "room": 1743
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-47.8789, -8.5625, -8.4062],
+      "point": [-47.6828, -8.5625, -8.4],
       "room": 1744
     },
     {
@@ -182308,7 +184409,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-44.6875, -8.5625, -12.5188],
+      "point": [-44.575, -8.5625, -12.35],
       "room": 1746
     },
     {
@@ -182323,17 +184424,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-42.3438, -8.5625, -11.925],
+      "point": [-42.1, -8.5625, -11.95],
       "room": 1749
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-42.3438, -8.5625, -9.4688],
+      "point": [-42.3, -8.5625, -9.0],
       "room": 1750
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-39.7812, -8.5625, -9.7188],
+      "point": [-39.7875, -8.5625, -9.6],
       "room": 1751
     },
     {
@@ -182348,17 +184449,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-36, -8.5625, -12.2688],
+      "point": [-36.1875, -8.5625, -12.3],
       "room": 1754
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-35.5625, -8.5625, -9.6875],
+      "point": [-35.6875, -8.5625, -9.8375],
       "room": 1755
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-32.5625, -8.5625, -12.2688],
+      "point": [-32.4125, -8.5625, -12.3],
       "room": 1756
     },
     {
@@ -182373,7 +184474,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-29.5625, -8.5625, -12.0813],
+      "point": [-29.925, -8.5625, -12.1],
       "room": 1759
     },
     {
@@ -182393,22 +184494,22 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-47.8477, -8.5625, 10.3438],
+      "point": [-48.0828, -8.5625, 10.325],
       "room": 1763
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-46.125, -8.5625, 11.4875],
+      "point": [-46.1125, -8.5625, 11.725],
       "room": 1764
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-43.8125, -8.5625, 10.375],
+      "point": [-43.8375, -8.5625, 10.225],
       "room": 1765
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-43.4062, -8.5625, 12.4875],
+      "point": [-43.225, -8.5625, 12.525],
       "room": 1766
     },
     {
@@ -182418,17 +184519,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-40, -8.5625, 10.375],
+      "point": [-39.9625, -8.5625, 10.225],
       "room": 1768
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-40.375, -8.5625, 12.4875],
+      "point": [-40.5625, -8.5625, 12.525],
       "room": 1769
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-36.9062, -8.5625, 10.375],
+      "point": [-36.9375, -8.5625, 10.525],
       "room": 1770
     },
     {
@@ -182443,7 +184544,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-32.5312, -8.5625, 10.4062],
+      "point": [-32.4875, -8.5625, 10.525],
       "room": 1773
     },
     {
@@ -182453,12 +184554,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-28.8555, -8.5625, 9.8125],
+      "point": [-29.35, -8.5625, 9.8375],
       "room": 1775
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-30.4492, -8.5625, 12.6438],
+      "point": [-30.4375, -8.5625, 12.2875],
       "room": 1776
     },
     {
@@ -182493,12 +184594,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-26.7305, -8.5625, 6.0938],
+      "point": [-26.5609, -8.5625, 6.0875],
       "room": 1783
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-24.4688, -8.5625, 4.9375],
+      "point": [-24.8, -8.5625, 4.8875],
       "room": 1784
     },
     {
@@ -182633,7 +184734,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [30.9375, -8.5625, -12.3375],
+      "point": [30.975, -8.5625, -12.25],
       "room": 1811
     },
     {
@@ -183183,7 +185284,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [85.4609, -8.5625, 4.1562],
+      "point": [85.075, -8.5625, 4.1375],
       "room": 1921
     },
     {
@@ -183203,22 +185304,22 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [73.2188, -8.5625, 8.5312],
+      "point": [72.325, -8.5625, 8.525],
       "room": 1925
     },
     {
       "class": "ShipBonusSpot",
-      "point": [72.6602, -8.5625, 10.3438],
+      "point": [72.6078, -8.5625, 10.2375],
       "room": 1926
     },
     {
       "class": "ShipBonusSpot",
-      "point": [75.9062, -8.5625, 8.5625],
+      "point": [76.7125, -8.5625, 8.525],
       "room": 1927
     },
     {
       "class": "ShipBonusSpot",
-      "point": [75.9062, -8.5625, 10.125],
+      "point": [75.9125, -8.5625, 9.7],
       "room": 1928
     },
     {
@@ -183273,7 +185374,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [93.5625, -8.5625, -4.9688],
+      "point": [93.4125, -8.5625, -5.0],
       "room": 1939
     },
     {
@@ -183403,7 +185504,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [101.1688, -8.5625, -4.825],
+      "point": [101.2125, -8.5625, -4.85],
       "room": 1965
     },
     {
@@ -183413,7 +185514,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [101.1875, -8.5625, 4.7938],
+      "point": [101.2125, -8.5625, 4.6375],
       "room": 1967
     },
     {
@@ -183543,7 +185644,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-108.1562, -11, -4.7],
+      "point": [-108.3375, -11, -4.7],
       "room": 1993
     },
     {
@@ -183603,7 +185704,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-108.0312, -11, 4.7625],
+      "point": [-108.2125, -11, 4.725],
       "room": 2005
     },
     {
@@ -183623,7 +185724,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-102.8125, -11, 6.1125],
+      "point": [-102.8875, -11, 6.075],
       "room": 2009
     },
     {
@@ -183778,7 +185879,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-92.3125, -11, 1.875],
+      "point": [-92.425, -11, 1.8875],
       "room": 2040
     },
     {
@@ -183818,12 +185919,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.4453, -11, -9.7375],
+      "point": [-86.4, -11, -9.35],
       "room": 2048
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.4453, -11, -8.0312],
+      "point": [-86.4, -11, -8.325],
       "room": 2049
     },
     {
@@ -183853,17 +185954,17 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.4453, -11, 6.4688],
+      "point": [-86.4, -11, 6.775],
       "room": 2055
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.4453, -11, 8.0625],
+      "point": [-87.3, -11, 8.0625],
       "room": 2056
     },
     {
       "class": "ShipBonusSpot",
-      "point": [-86.4453, -11, 9.7063],
+      "point": [-86.4, -11, 9.3625],
       "room": 2057
     },
     {
@@ -184143,12 +186244,12 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [74.3438, -11, -9.7312],
+      "point": [74.325, -11, -9.4],
       "room": 2113
     },
     {
       "class": "ShipBonusSpot",
-      "point": [76.8125, -11, -9.4812],
+      "point": [76.0625, -11, -9.5],
       "room": 2114
     },
     {
@@ -184213,7 +186314,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [95.3438, -11, -5.125],
+      "point": [95.65, -11, -5.1125],
       "room": 2127
     },
     {
@@ -184343,7 +186444,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [101.85, -11, -4.2125],
+      "point": [101.8125, -11, -3.8],
       "room": 2153
     },
     {
@@ -184353,7 +186454,7 @@
     },
     {
       "class": "ShipBonusSpot",
-      "point": [101.85, -11, 4.15],
+      "point": [101.8125, -11, 4.0],
       "room": 2155
     },
     {

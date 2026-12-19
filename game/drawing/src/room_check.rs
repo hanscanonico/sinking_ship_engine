@@ -849,7 +849,10 @@ fn has_a_front(kind: FurnitureKind) -> bool {
 fn is_seat(kind: FurnitureKind) -> bool {
     matches!(
         kind,
-        FurnitureKind::Armchair | FurnitureKind::Settee | FurnitureKind::Bench
+        FurnitureKind::Armchair
+            | FurnitureKind::Settee
+            | FurnitureKind::Bench
+            | FurnitureKind::Chair
     )
 }
 

@@ -53,14 +53,15 @@ fn every_plan_finds_room_for_its_pieces() {
         *counts.entry(blocker.name.as_str()).or_default() += 1;
     }
     for (kind, least) in [
-        (FurnitureKind::Berth, 20),
+        (FurnitureKind::Berth, 80),
         (FurnitureKind::WritingDesk, 30),
+        (FurnitureKind::Chair, 20),
         (FurnitureKind::MessTable, 12),
         (FurnitureKind::Bench, 30),
         (FurnitureKind::Settee, 30),
         (FurnitureKind::Armchair, 10),
         (FurnitureKind::Counter, 40),
-        (FurnitureKind::Bathtub, 40),
+        (FurnitureKind::Bathtub, 120),
         (FurnitureKind::WashBasin, 100),
         (FurnitureKind::WaterCloset, 100),
         (FurnitureKind::LinenShelves, 8),
