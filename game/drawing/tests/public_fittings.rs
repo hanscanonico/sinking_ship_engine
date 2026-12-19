@@ -105,6 +105,65 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
     );
 }
 
+/// ADR 0263: her Verandah café and Café Parisien were bare cream walls over boards.
+#[test]
+fn the_titanics_cafes_wear_trellis_on_their_clear_walls() {
+    let layout = common::ship("titanic");
+    let placed = placements(&layout);
+    let panels: Vec<&Placed> = placed
+        .iter()
+        .filter(|each| each.part == public::TRELLIS)
+        .collect();
+    let mut cafes = BTreeMap::new();
+    for panel in &panels {
+        let room = &layout.rooms[panel.room];
+        assert_eq!(public::style_of(room), Style::Cafe, "{}", room.name);
+        *cafes.entry(panel.room).or_insert(0) += 1;
+        let at = drawing::axes::to_sim(panel.place.w_axis.truncate());
+        assert!(
+            room.area
+                .grow(0.35)
+                .has_point(sim::vec2::Vec2::new(at.x, at.z)),
+            "a panel of the {} stands on its wall",
+            room.name
+        );
+        assert!(
+            (at.y - room.floor_height).abs() < 1e-3,
+            "its foot on the floor"
+        );
+        let wide = panel.place.x_axis.truncate().length() as f64;
+        assert!(
+            (0.5..=1.5).contains(&wide),
+            "drawn out to its stretch of wall: {wide}"
+        );
+    }
+    let all = layout
+        .rooms
+        .iter()
+        .filter(|room| public::style_of(room) == Style::Cafe)
+        .count();
+    assert_eq!(cafes.len(), all, "every café of hers");
+    assert!(
+        cafes.values().all(|&count| count >= 8),
+        "panels to a café: {cafes:?}"
+    );
+}
+
+/// A cloth is for her first and second class: third class sat at bare boards but to dine.
+#[test]
+fn a_third_class_table_is_laid_only_to_dine() {
+    use drawing::furniture_fittings::laid;
+    let named = |name: &str| ShipRoom {
+        name: name.to_string(),
+        ..Default::default()
+    };
+    assert!(laid(&named("first-class smoking room")));
+    assert!(laid(&named("second-class smoking room")));
+    assert!(laid(&named("third-class dining saloon")));
+    assert!(!laid(&named("third-class smoking room")));
+    assert!(!laid(&named("third-class general room")));
+}
+
 #[test]
 fn a_rooms_name_says_its_style() {
     let room = |name: &str| ShipRoom {

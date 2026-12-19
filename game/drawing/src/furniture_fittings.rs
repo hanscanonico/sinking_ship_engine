@@ -81,9 +81,11 @@ pub const LEG_MADE: f32 = 0.16;
 pub(crate) const DROP: f32 = 0.16;
 pub(crate) const BOARD: f32 = 0.045;
 
-/// Where passengers dine or sit (`Says::Laid`); else bare boards.
+/// Where passengers dine or sit (`Says::Laid`); else bare boards, as in her third class's rooms.
 pub fn laid(room: &ShipRoom) -> bool {
-    crate::room_kinds::says(&room.name, crate::room_kinds::Says::Laid)
+    use crate::room_kinds::{says, Says};
+    says(&room.name, Says::Laid)
+        && (!says(&room.name, Says::ThirdClass) || says(&room.name, Says::Dining))
 }
 
 pub(crate) const LEG_INSET: f64 = 0.05;

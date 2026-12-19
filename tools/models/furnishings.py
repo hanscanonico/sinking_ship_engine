@@ -24,6 +24,8 @@ A wall piece has the wall's face as Y = 0 and stands out of it toward -Y:
 wall_shelf    - 1.0 long, 0.25 out, 0.4 high: a shelf on two brackets, tins and jars on it
 greatcoat     - 0.5 wide, 0.98 to 1.79 high, 0.11 out: a bridge coat hung on a brass hook, its skirt
                 in folds, its sleeves at its sides, two rows of brass buttons (its pivot on the floor)
+trellis       - 1.0 wide, 0.1 to 2.1 high, 0.05 out: a café's wall panel, to stand side by side: a
+                lattice of green laths in its frame, ivy climbing it (its pivot on the floor)
 switchboard   - 1.0 wide, 2.0 high, 0.2 out: a panel of her main switchboard, to stand side by side:
                 marble in an iron frame stood off the wall, two meters, three double-pole knife
                 switches, four fuses, a rheostat's wheel, bus bars behind its foot (its pivot on the floor)
@@ -31,6 +33,7 @@ switchboard   - 1.0 wide, 2.0 high, 0.2 out: a panel of her main switchboard, to
 
 import math
 import os
+import random
 import sys
 
 import bmesh
@@ -735,6 +738,91 @@ def greatcoat(at):
     return owner
 
 
+# The trellis's lattice: its laths' pitch across, and the box they are cut to.
+LATH_PITCH = 0.24
+LATTICE = (-0.48, 0.48, 0.12, 2.08)
+
+
+def lath(low, high, rising):
+    """A lath from x = low to high, climbing at 45 degrees or falling, through (low, its z there)."""
+    (xa, za), (xb, zb) = low, high
+    length = math.hypot(xb - xa, zb - za)
+    made = slab(-length / 2, length / 2, -0.009, -0.002, -0.0125, 0.0125)
+    turned = -math.pi / 4 if rising else math.pi / 4
+    bmesh.ops.rotate(
+        made, cent=(0.0, 0.0, 0.0), matrix=Matrix.Rotation(turned, 3, "Y"), verts=made.verts
+    )
+    return move(made, ((xa + xb) / 2, 0.0, (za + zb) / 2))
+
+
+def lattice():
+    """Laths crossing at right angles, cut to the box: a whole number of them across a panel."""
+    x0, x1, z0, z1 = LATTICE
+    laths = []
+    steps = int((x1 - x0 + z1 - z0) / LATH_PITCH) + 2
+    for step in range(-steps, steps + 1):
+        cut = (step + 0.5) * LATH_PITCH
+        # Rising: z = x - cut. Falling: z = cut - x.
+        low, high = max(x0, z0 + cut), min(x1, z1 + cut)
+        if high - low > 0.03:
+            laths.append(lath((low, low - cut), (high, high - cut), True))
+        low, high = max(x0, cut - z1), min(x1, cut - z0)
+        if high - low > 0.03:
+            laths.append(lath((low, cut - low), (high, cut - high), False))
+    return laths
+
+
+def ivy_leaf(at, size, turned, tipped):
+    """A leaf lying nearly flat on the lattice: its stalk at `at`, its tip `turned` round from up."""
+    outline = [(0.0, 0.0), (0.45, 0.3), (0.3, 0.75), (0.0, 1.0), (-0.3, 0.75), (-0.45, 0.3)]
+    leaf = prism([(a * size, b * size) for a, b in outline], 0.004, "-Y")
+    place = (
+        Matrix.Translation(at) @ Matrix.Rotation(turned, 4, "Y") @ Matrix.Rotation(tipped, 4, "X")
+    )
+    return move(leaf, matrix=place)
+
+
+def trellis(at):
+    """A café's wall panel: green laths crossed in a frame, a stem of ivy climbing it in leaf."""
+    owner = part("trellis", at)
+    frame = [
+        slab(-0.5, -0.47, -0.014, 0.0, 0.1, 2.1),
+        slab(0.47, 0.5, -0.014, 0.0, 0.1, 2.1),
+        slab(-0.47, 0.47, -0.014, 0.0, 0.1, 0.13),
+        slab(-0.47, 0.47, -0.014, 0.0, 2.07, 2.1),
+    ]
+    mesh(owner, "Celadon", join(*frame, *lattice()), 40.0)
+    # The same leaves every time: a seed of its own.
+    chance = random.Random(11)
+    climb = []
+    leaves = []
+    for step in range(13):
+        along = step / 12.0
+        x = 0.24 * math.sin(2.3 * math.pi * along + 0.5) - 0.06 * along
+        climb.append((x, -0.02, 0.1 + 1.86 * along))
+    for index in range(24):
+        along = (index + chance.random() * 0.6) / 24.0
+        spot = climb[min(int(along * 12.0), 11)]
+        side = 1.0 if index % 2 else -1.0
+        reach = 0.03 + 0.09 * chance.random()
+        at_leaf = (
+            spot[0] + side * reach,
+            -0.028 - 0.012 * chance.random(),
+            spot[2] + 0.1 * chance.random(),
+        )
+        leaves.append(
+            ivy_leaf(
+                at_leaf,
+                0.075 + 0.045 * chance.random(),
+                side * (0.5 + 1.4 * chance.random()),
+                0.35 * (chance.random() - 0.5),
+            )
+        )
+    mesh(owner, "Tread", tube(climb, 0.007, 5), 40.0)
+    mesh(owner, "Baize", join(*leaves), 40.0)
+    return owner
+
+
 def meter(x, z, front, lean):
     """A round meter standing out of a panel's face: its rim, its dial, its scale and its needle."""
     rim = move(
@@ -842,6 +930,7 @@ def build():
             greatcoat,
             barber_chair,
             switchboard,
+            trellis,
         )
     ):
         make((index * SPACING, 0.0, 0.0))

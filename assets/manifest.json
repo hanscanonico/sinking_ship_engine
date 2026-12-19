@@ -3481,7 +3481,7 @@
   },
   "furnishings": {
    "file": "models/furnishings.glb",
-   "bytes": 1409628,
+   "bytes": 1496708,
    "source": "art/models/furnishings/furnishings.blend (tools/models/furnishings.py)",
    "nodes": [
     "bake_oven.Brass",
@@ -3526,6 +3526,10 @@
     "switchboard.Iron",
     "switchboard.White",
     "switchboard",
+    "trellis.Baize",
+    "trellis.Celadon",
+    "trellis.Tread",
+    "trellis",
     "wall_shelf.Iron",
     "wall_shelf.Tread",
     "wall_shelf.White",
@@ -3538,7 +3542,7 @@
     "water_closet.Wood",
     "water_closet"
    ],
-   "triangles": 22274,
+   "triangles": 23216,
    "bbox": [
     [
      -1.0,
@@ -3547,7 +3551,7 @@
     ],
     [
      1.0,
-     2.0,
+     2.1,
      0.6699
     ]
    ],
@@ -3563,7 +3567,9 @@
     "Letters",
     "Signal",
     "Tread",
-    "Linen"
+    "Linen",
+    "Baize",
+    "Celadon"
    ],
    "texture_sets": [
     "canvas",
@@ -3572,7 +3578,8 @@
     "joinery",
     "letters",
     "painted_iron",
-    "tweed"
+    "tweed",
+    "wall_tile"
    ],
    "meshes": [
     {
@@ -4269,6 +4276,69 @@
      ]
     },
     {
+     "node": "trellis.Baize",
+     "mesh": "trellis.Baize",
+     "parent": "trellis",
+     "triangles": 480,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.4683,
+       0.1072,
+       0.0157
+      ],
+      [
+       0.4338,
+       1.939,
+       0.0572
+      ]
+     ]
+    },
+    {
+     "node": "trellis.Celadon",
+     "mesh": "trellis.Celadon",
+     "parent": "trellis",
+     "triangles": 336,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.1,
+       0.0
+      ],
+      [
+       0.5,
+       2.1,
+       0.014
+      ]
+     ]
+    },
+    {
+     "node": "trellis.Tread",
+     "mesh": "trellis.Tread",
+     "parent": "trellis",
+     "triangles": 126,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.2817,
+       0.0969,
+       0.0135
+      ],
+      [
+       0.234,
+       1.9622,
+       0.027
+      ]
+     ]
+    },
+    {
      "node": "wall_shelf.Iron",
      "mesh": "wall_shelf.Iron",
      "parent": "wall_shelf",
@@ -4452,6 +4522,9 @@
     ],
     "Wood": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
+    "Celadon": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.10)"
     ]
    }
   },
