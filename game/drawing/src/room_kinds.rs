@@ -200,6 +200,7 @@ pub enum Says {
     Workroom,
     Workshop,
     Switchboard,
+    Cold,
 }
 
 impl Says {
@@ -275,6 +276,23 @@ impl Says {
             ],
             Says::Workshop => &["workshop"],
             Says::Switchboard => &["switchboard"],
+            // Kept cold by her brine: lined white and piped (ADR 0266).
+            Says::Cold => &[
+                "beef store",
+                "mutton store",
+                "meat",
+                "poultry",
+                "fish store",
+                "ice store",
+                "ice cream",
+                "milk",
+                "butter",
+                "egg store",
+                "bacon",
+                "fruit",
+                "cold store",
+                "refrigerated",
+            ],
         }
     }
 }

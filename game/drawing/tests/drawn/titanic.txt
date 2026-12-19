@@ -6,7 +6,7 @@ livery stern "TITANIC" at -143712 foot 11590 high 457
 livery port_of "LIVERPOOL" at -143712 foot 11087 high 274
 livery laid 1 bands 36 port rows a6adbd48e73dbd6f
 rooms 2304 Bath 160 Berths 87 Boiler 6 Cabin 944 Dining 21 Engine 7 FirstCorridor 20 Helm 1 Hold 150 Passage 493 Public 82 Saloon 28 Service 248 Shaft 6 Squash 1 Staircase 16 Steerage 3 Steering 5 Tank 26
-rooms linings f9dafd668e4bbb80
+rooms linings 97d5dac728e741c4
 lamps 2838 3bf4180dde9e49f6
 deck lights 32 b8bb3fbf1cf29c2a
 furniture Apparatus 2 Armchair 267 BakeOven 5 BarberChair 4 Bathtub 139 Bench 8 Berth 1222 CardTable 15 Chair 42 Counter 112 GymCycle 2 GymHorse 2 GymRower 2 LinenShelves 29 MessTable 81 Range 20 Settee 145 Table 78 WashBasin 176 WaterCloset 176 WritingDesk 72 3246dc6a44620b56
@@ -19,8 +19,8 @@ fittings DoorFittings placements 33453 quads 0 signs 0 panes 0 fd0e9056ab56f1c9
 fittings EngineGratings placements 77 quads 0 signs 0 panes 0 309bc65404eff708
 fittings FurnitureFittings placements 3089 quads 0 signs 0 panes 0 a0ed1cdf05a08a47
 fittings GearFittings placements 77 quads 0 signs 0 panes 0 f7cb141badde3ac8
-fittings HoldDressing placements 1304 quads 0 signs 0 panes 0 3dca7a7ef351f848
-fittings HoldFittings placements 2042 quads 0 signs 0 panes 0 b275294bcd85e3c5
+fittings HoldDressing placements 1306 quads 0 signs 0 panes 0 f055375cf4463a1a
+fittings HoldFittings placements 1900 quads 0 signs 0 panes 0 742eace19684a53d
 fittings HouseDressing placements 391 quads 26 signs 0 panes 0 643ee2c3e601c572
 fittings HullGear placements 3 quads 0 signs 0 panes 0 f66e482bf5af7b91
 fittings LowerFittings placements 5 quads 0 signs 0 panes 0 11004583487692be
@@ -30,7 +30,7 @@ fittings MooringFittings placements 28 quads 0 signs 0 panes 0 f2cce57690dfc399
 fittings PortFittings placements 2118 quads 0 signs 0 panes 0 c4d22ffe40907dd6
 fittings PublicFittings placements 833 quads 0 signs 0 panes 0 cdc8ac5d8a72a29d
 fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
-fittings RoomDressing placements 800 quads 0 signs 0 panes 0 b9445aecfa30637c
+fittings RoomDressing placements 1157 quads 0 signs 0 panes 0 67bc0aa7c9b7ea6f
 fittings ServiceFittings placements 465 quads 0 signs 0 panes 0 d5a1b960b672f389
 fittings SillFittings placements 21 quads 0 signs 0 panes 0 f4935b94adea671b
 fittings StairFittings placements 6216 quads 0 signs 0 panes 0 7491d4587b3037a0

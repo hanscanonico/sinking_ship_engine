@@ -73,6 +73,10 @@ pub fn placements<'a>(
     for (index, room) in layout.rooms.iter().enumerate() {
         let kind = kinds[index];
         let hold = kind == RoomKind::Hold;
+        // A cold room's frames are behind its lining (ADR 0266).
+        if hold && crate::room_kinds::says(&room.name, crate::room_kinds::Says::Cold) {
+            continue;
+        }
         if !hold
             && kind != RoomKind::Tank
             && kind != RoomKind::Shaft

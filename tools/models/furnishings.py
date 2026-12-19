@@ -28,6 +28,9 @@ greatcoat     - 0.5 wide, 0.98 to 1.79 high, 0.11 out: a bridge coat hung on a b
                 in folds, its sleeves at its sides, two rows of brass buttons (its pivot on the floor)
 trellis       - 1.0 wide, 0.1 to 2.1 high, 0.05 out: a café's wall panel, to stand side by side: a
                 lattice of green laths in its frame, ivy climbing it (its pivot on the floor)
+brine_coil    - 1.0 wide, 0.5 high, 0.13 out: five brine pipes one over another on an iron bracket,
+                hung high on a wall side by side, its pipes running on from one to the next (its
+                pivot at its foot on the wall)
 switchboard   - 1.0 wide, 2.0 high, 0.2 out: a panel of her main switchboard, to stand side by side:
                 marble in an iron frame stood off the wall, two meters, three double-pole knife
                 switches, four fuses, a rheostat's wheel, bus bars behind its foot (its pivot on the floor)
@@ -880,6 +883,22 @@ def trellis(at):
     return owner
 
 
+def brine_coil(at):
+    """Five brine pipes one over another on an iron bracket, a flanged joint in every other one."""
+    owner = part("brine_coil", at)
+    pipes = []
+    iron = [slab(-0.025, 0.025, -0.05, 0.0, 0.0, 0.5), slab(-0.03, 0.03, -0.13, -0.05, 0.0, 0.03)]
+    for row in range(5):
+        z = 0.08 + 0.09 * row
+        pipes.append(tube([(-0.5, -0.085, z), (0.5, -0.085, z)], 0.024, 8))
+        iron.append(slab(-0.02, 0.02, -0.115, -0.05, z - 0.032, z - 0.024))
+        joint = -0.27 if row % 2 else 0.27
+        pipes.append(move(cylinder(0.04, 0.03, 10, "X"), (joint - 0.015, -0.085, z)))
+    mesh(owner, "White", join(*pipes), 40.0)
+    mesh(owner, "Iron", join(*iron), 40.0)
+    return owner
+
+
 def meter(x, z, front, lean):
     """A round meter standing out of a panel's face: its rim, its dial, its scale and its needle."""
     rim = move(
@@ -989,6 +1008,7 @@ def build():
             switchboard,
             trellis,
             wicker_chair,
+            brine_coil,
         )
     ):
         make((index * SPACING, 0.0, 0.0))

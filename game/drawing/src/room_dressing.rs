@@ -18,12 +18,20 @@ pub use crate::wall_dresser::Placed;
 
 pub const WALL_SHELF: &str = "wall_shelf";
 pub const SWITCHBOARD: &str = "switchboard";
+pub const BRINE_COIL: &str = "brine_coil";
 
 /// As made in tools/models/furnishings.py.
 pub const SHELF_HALF: f64 = 0.5;
 pub const SHELF_TOP: f64 = 0.4;
 pub const SWITCHBOARD_HALF: f64 = 0.5;
 pub const SWITCHBOARD_TOP: f64 = 2.0;
+pub const BRINE_WIDE: f64 = 1.0;
+pub const BRINE_HIGH: f64 = 0.5;
+/// The band's top under the deckhead, and the least height of its foot over the floor.
+pub const BRINE_UNDER: f64 = 0.05;
+pub const BRINE_LEAST_FOOT: f64 = 1.7;
+const BRINE_STEP: f64 = 0.1;
+const BRINE_LEAST: f64 = 0.5;
 
 /// Shelves are not among them: hung only where the kit holds them.
 const PARTS: [&str; 4] = [MIRROR, PICTURE, COAT, NOTICES];
@@ -112,6 +120,13 @@ pub enum Dressed {
     Switchboard,
 }
 
+/// A room kept cold by her brine, its pipes banded round its walls under the deckhead (ADR 0266).
+pub fn piped(kind: RoomKind, room: &ShipRoom) -> bool {
+    matches!(kind, RoomKind::Hold | RoomKind::Service)
+        && !room.crawl_space
+        && room_kinds::says(&room.name, Says::Cold)
+}
+
 /// None where another family dresses it.
 pub fn dressed(kind: RoomKind, room: &ShipRoom) -> Option<Dressed> {
     let name = room.name.as_str();
@@ -124,6 +139,7 @@ pub fn dressed(kind: RoomKind, room: &ShipRoom) -> Option<Dressed> {
         RoomKind::Service => {
             if says(Says::Galley)
                 || says(Says::Gymnasium)
+                || says(Says::Cold)
                 || crate::service_fittings::is_office(room)
             {
                 None
@@ -260,10 +276,19 @@ impl PlainRooms<'_> {
             .enumerate()
             .filter_map(|(index, &kind)| dressed(kind, &layout.rooms[index]).map(|d| (index, d)))
             .collect();
-        if rooms.is_empty() {
+        let cold: Vec<usize> = kinds
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &kind)| piped(kind, &layout.rooms[index]).then_some(index))
+            .collect();
+        if rooms.is_empty() && cold.is_empty() {
             return;
         }
         self.find_glass();
+        for room in cold {
+            let glass = self.glass_of(room);
+            self.brine(room, &glass);
+        }
         for (room, dressed) in rooms {
             let glass = self.glass_of(room);
             match dressed {
@@ -365,6 +390,61 @@ impl PlainRooms<'_> {
         };
         for along in run {
             self.wall_part(part, &wall, along, glass);
+        }
+    }
+
+    /// Each clear stretch of wall shared by whole lengths of pipe, just under its deckhead.
+    fn brine(&mut self, room: usize, glass: &[Pane]) {
+        for wall in self.walls.of(room) {
+            let steps = (wall.length() / BRINE_STEP).floor() as usize;
+            let foot_at = |head: f64| head - BRINE_UNDER - BRINE_HIGH;
+            let mut from: Option<(f64, f64)> = None;
+            let mut stretches = Vec::new();
+            for step in 0..=steps {
+                let a = wall.from + step as f64 * BRINE_STEP;
+                let foot = if step < steps {
+                    foot_at(self.head_over(&wall, a + BRINE_STEP * 0.5))
+                } else {
+                    f64::NAN
+                };
+                let clear = foot >= BRINE_LEAST_FOOT
+                    && self.clear(
+                        &wall,
+                        a..a + BRINE_STEP,
+                        foot..foot + BRINE_HIGH,
+                        glass,
+                        crate::wall_dresser::GLASS_CLEAR,
+                    );
+                let goes_on = clear && from.is_some_and(|(_, at)| (at - foot).abs() < 0.01);
+                if goes_on {
+                    continue;
+                }
+                if let Some((start, at)) = from.take() {
+                    stretches.push((start, a, at));
+                }
+                if clear {
+                    from = Some((a, foot));
+                }
+            }
+            for (a, b, foot) in stretches {
+                if b - a < BRINE_LEAST {
+                    continue;
+                }
+                let count = ((b - a) / BRINE_WIDE).round().max(1.0);
+                let wide = (b - a) / count;
+                for index in 0..count as usize {
+                    self.put(
+                        BRINE_COIL,
+                        room,
+                        wall.at(a + (index as f64 + 0.5) * wide, foot, 0.0),
+                        wall.right(),
+                        wall.normal(),
+                        GVec3::new((wide / BRINE_WIDE) as f32, 1.0, 1.0),
+                        true,
+                        None,
+                    );
+                }
+            }
         }
     }
 
