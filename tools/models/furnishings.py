@@ -20,6 +20,8 @@ gym_horse     - 1.2 x 0.6 x 1.15: an electric horse, a saddle on a ram over its 
 A wall piece has the wall's face as Y = 0 and stands out of it toward -Y:
 
 wall_shelf    - 1.0 long, 0.25 out, 0.4 high: a shelf on two brackets, tins and jars on it
+greatcoat     - 0.5 wide, 0.98 to 1.79 high, 0.11 out: a bridge coat hung on a brass hook, its skirt
+                in folds, its sleeves at its sides, two rows of brass buttons (its pivot on the floor)
 """
 
 import math
@@ -42,6 +44,7 @@ from kit import (  # noqa: E402
     mesh,
     move,
     part,
+    prism,
     stage,
     triangles,
     tube,
@@ -462,6 +465,193 @@ def wall_shelf(at):
     return owner
 
 
+# The greatcoat's cloth: columns across its front, rows from its hem to its collar.
+COAT_COLUMNS = 32
+COAT_ROWS = 20
+COAT_WALL = 0.012
+
+
+def coat_front(u, v):
+    """A point of the coat's front: u from -1 (its left edge) to 1, v from 0 (its hem) to 1."""
+    top = 1.752 - 0.085 * abs(u) ** 1.6
+    hem = 0.985 + 0.012 * math.sin(7.3 * u + 0.6) + 0.01 * u * u
+    half = 0.2 + 0.04 * (1.0 - v) ** 1.5
+    swell = (0.045 + 0.02 * math.sin(math.pi * v)) * max(0.0, 1.0 - u * u) ** 0.6
+    folds = 0.014 * (1.0 - v) ** 1.3 * math.sin(4.5 * math.pi * u + 1.3 * math.sin(2.1 * u))
+    # Its left front lies over its right, as a man's coat buttons.
+    lap = 0.006 * min(1.0, max(0.0, (u - 0.06) / 0.04))
+    out = max(COAT_WALL, COAT_WALL + swell + folds + lap)
+    return (half * u, -out, hem + (top - hem) * v)
+
+
+def coat_at(x, z):
+    """The coat's front under a place on it, for what is sewn there."""
+    u, v = x / 0.21, 0.5
+    for _ in range(12):
+        px, _, pz = coat_front(u, v)
+        u -= (px - x) / 0.21
+        v -= (pz - z) / 0.77
+    return coat_front(u, v)
+
+
+def cloth(point, columns, rows, back):
+    """A sheet of cloth as one closed piece: point(a, b) over 0 to 1, its edges turned in to back."""
+    bm = bmesh.new()
+    grid = [
+        [bm.verts.new(point(column / columns, row / rows)) for column in range(columns + 1)]
+        for row in range(rows + 1)
+    ]
+    for row in range(rows):
+        for column in range(columns):
+            bm.faces.new(
+                (
+                    grid[row][column],
+                    grid[row][column + 1],
+                    grid[row + 1][column + 1],
+                    grid[row + 1][column],
+                )
+            )
+    middle = sum((vert.co.x for vert in bm.verts), 0.0) / len(bm.verts)
+    edge = [e for e in bm.edges if e.is_boundary]
+    turned = bmesh.ops.extrude_edge_only(bm, edges=edge)["geom"]
+    for vert in (item for item in turned if isinstance(item, bmesh.types.BMVert)):
+        vert.co.x = middle + (vert.co.x - middle) * 0.96
+        vert.co.y = back(vert.co)
+    rim = [item for item in turned if isinstance(item, bmesh.types.BMEdge) and item.is_boundary]
+    bmesh.ops.holes_fill(bm, edges=rim, sides=0)
+    return bm
+
+
+def coat_body():
+    """Its front, turned back at its edges to a flat back on the wall."""
+    return cloth(
+        lambda a, b: coat_front(-1.0 + 2.0 * a, b), COAT_COLUMNS, COAT_ROWS, lambda at: -0.003
+    )
+
+
+def coat_flap(x, z, wide=0.12, high=0.045):
+    """A pocket's flap lying on the cloth under it."""
+
+    def point(a, b):
+        px, py, pz = coat_at(x + (a - 0.5) * wide, z - b * high)
+        return (px, py - 0.005 + 0.002 * b, pz)
+
+    return cloth(point, 8, 3, lambda at: at.y + 0.004)
+
+
+def coat_sleeve_at(side, t):
+    """A sleeve's middle, how far across and how deep it is, t from its shoulder to its cuff."""
+    cap = math.sqrt(min(1.0, t / 0.1))
+    elbow = math.exp(-(((t - 0.52) / 0.09) ** 2))
+    cuff = 0.004 if t > 0.86 else 0.0
+    across = (0.05 - 0.011 * t + 0.003 * math.sin(23.0 * t) + 0.004 * elbow) * cap + cuff
+    deep = (0.033 - 0.006 * t + 0.003 * math.sin(19.0 * t + 1.0) - 0.004 * elbow) * cap + cuff
+    x = side * (0.178 + 0.03 * cap + 0.035 * t - 0.022 * t * t)
+    y = -(0.045 + 0.016 * math.sin(math.pi * t) + 0.004 * elbow)
+    z = 1.668 - 0.012 * cap - 0.585 * t
+    return x, y, z, across, deep
+
+
+def coat_sleeve(side):
+    """A sleeve hung at the coat's side: rounded to its shoulder, creased at its elbow, cuffed."""
+    rings, sides = 16, 10
+    bm = bmesh.new()
+    made = []
+    for ring_ in range(rings):
+        x, y, z, across, deep = coat_sleeve_at(side, ring_ / (rings - 1))
+        made.append(
+            [
+                bm.verts.new(
+                    (
+                        x + across * math.cos(2 * math.pi * k / sides),
+                        min(-0.004, y + deep * math.sin(2 * math.pi * k / sides)),
+                        z,
+                    )
+                )
+                for k in range(sides)
+            ]
+        )
+    for lower, upper in zip(made, made[1:]):
+        for k in range(sides):
+            after = (k + 1) % sides
+            bm.faces.new((lower[k], lower[after], upper[after], upper[k]))
+    bm.faces.new(made[0])
+    bm.faces.new(list(reversed(made[-1])))
+    return bm
+
+
+def greatcoat(at):
+    """A bridge coat hung on a brass hook: its skirt in folds, its sleeves at its sides."""
+    owner = part("greatcoat", at)
+    brass = [
+        tube([(0.0, -0.002, 1.765), (0.0, -0.04, 1.765), (0.0, -0.055, 1.785)], 0.006, 8),
+        slab(-0.015, 0.015, -0.006, 0.0, 1.745, 1.79, 0.002, 1),
+    ]
+    for x in (-0.05, 0.05):
+        for z in (1.54, 1.43, 1.32, 1.21):
+            _, y, _ = coat_at(x, z)
+            brass.append(move(cylinder(0.012, 0.007, 12, "-Y", 0.003), (x, y + 0.001, z)))
+    for side in (-1, 1):
+        for t in (0.9, 0.94, 0.98):
+            x, y, z, across, deep = coat_sleeve_at(side, t)
+            brass.append(
+                move(
+                    cylinder(0.006, 0.005, 8, "-Y", 0.002),
+                    (x + side * 0.55 * across, y - 0.82 * deep, z),
+                )
+            )
+    mesh(owner, "Brass", join(*brass), 35.0)
+    serge = [coat_body(), coat_sleeve(-1), coat_sleeve(1)]
+    serge += [coat_flap(side * 0.125, 1.2) for side in (-1, 1)]
+    # Its lapels turned back on its chest, and its collar laid over them round the hook.
+    for side in (-1, 1):
+        lapel = prism(
+            [
+                (side * 0.012, 1.6),
+                (side * 0.078, 1.665),
+                (side * 0.102, 1.702),
+                (side * 0.086, 1.727),
+                (side * 0.03, 1.742),
+            ]
+            if side > 0
+            else [
+                (side * 0.03, 1.742),
+                (side * 0.086, 1.727),
+                (side * 0.102, 1.702),
+                (side * 0.078, 1.665),
+                (side * 0.012, 1.6),
+            ],
+            0.007,
+            "-Y",
+            0.003,
+            1,
+        )
+        serge.append(move(lapel, (0.0, -0.078 - (0.006 if side > 0 else 0.0), 0.0)))
+    collar = prism(
+        [
+            (-0.104, 1.7),
+            (-0.062, 1.713),
+            (0.0, 1.732),
+            (0.062, 1.713),
+            (0.104, 1.7),
+            (0.094, 1.732),
+            (0.07, 1.759),
+            (0.036, 1.775),
+            (0.0, 1.78),
+            (-0.036, 1.775),
+            (-0.07, 1.759),
+            (-0.094, 1.732),
+        ],
+        0.008,
+        "-Y",
+        0.003,
+        1,
+    )
+    serge.append(move(collar, (0.0, -0.09, 0.0)))
+    mesh(owner, "Serge", join(*serge), 40.0)
+    return owner
+
+
 def build():
     clear()
     for index, make in enumerate(
@@ -475,6 +665,7 @@ def build():
             gym_rower,
             gym_cycle,
             gym_horse,
+            greatcoat,
         )
     ):
         make((index * SPACING, 0.0, 0.0))
