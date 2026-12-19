@@ -147,6 +147,7 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     let mut flow = flow::Flow::new(flow::Setup {
         data_root: bots::data_root().into(),
         settings_folder: start.settings_folder.clone(),
+        photos: flow::photos_folder(&start.settings_folder),
         credits: flow::credits_register(),
         seed,
         system_language: flow::system_language(),

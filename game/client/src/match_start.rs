@@ -585,6 +585,7 @@ mod tests {
         let mut flow = Flow::new(Setup {
             data_root: bots::data_root().into(),
             settings_folder: store.join("settings"),
+            photos: store.join("photos"),
             credits: crate::flow::credits_register(),
             seed: 1,
             system_language: String::new(),

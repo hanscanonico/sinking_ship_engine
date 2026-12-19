@@ -700,7 +700,7 @@ fn clicks(press: &Press) -> bool {
     )
 }
 
-/// A path's last three parts: its game's folder, `photos`, the file.
+/// A path's last three parts, such as `USER/Desktop/FILE`.
 fn short(path: &std::path::Path) -> String {
     let parts: Vec<_> = path.components().collect();
     let last: std::path::PathBuf = parts[parts.len().saturating_sub(3)..].iter().collect();
@@ -776,6 +776,7 @@ mod tests {
         let flow = Flow::new(Setup {
             data_root: PathBuf::from(bots::data_root()),
             settings_folder: folder.clone(),
+            photos: crate::flow::photos_folder(&folder),
             credits: crate::flow::credits_register(),
             seed: 3,
             system_language: String::new(),
@@ -1336,6 +1337,7 @@ mod tests {
         let mut flow = Flow::new(Setup {
             data_root: PathBuf::from(bots::data_root()),
             settings_folder: folder.clone(),
+            photos: crate::flow::photos_folder(&folder),
             credits: crate::flow::credits_register(),
             seed: 3,
             system_language: String::new(),

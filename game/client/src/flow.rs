@@ -109,7 +109,7 @@ pub fn utc_offset_seconds() -> i64 {
     }
 }
 
-/// In the settings folder.
+/// In the settings folder, where there is no desktop or the settings are a playtest's.
 pub const PHOTOS_FOLDER: &str = "photos";
 /// Seconds a picture's line says where it went.
 const PHOTO_SAID: f64 = 4.0;
@@ -135,6 +135,24 @@ fn photo_name(unix_ms: i64, offset_seconds: i64) -> String {
         at.second,
         unix_ms.rem_euclid(1000)
     )
+}
+
+/// The player's photos go on their desktop; a playtest's stay in its own folder.
+pub fn photos_folder(settings: &Path) -> PathBuf {
+    let in_settings = settings.join(PHOTOS_FOLDER);
+    if settings != settings_folder() {
+        return in_settings;
+    }
+    desktop().unwrap_or(in_settings)
+}
+
+fn desktop() -> Option<PathBuf> {
+    // OneDrive's backup moves the desktop out of the profile.
+    ["USERPROFILE", "OneDrive", "HOME"]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .map(|home| PathBuf::from(home).join("Desktop"))
+        .find(|desk| desk.is_dir())
 }
 
 pub fn settings_folder() -> PathBuf {
@@ -322,6 +340,7 @@ impl Effect {
 pub struct Setup {
     pub data_root: PathBuf,
     pub settings_folder: PathBuf,
+    pub photos: PathBuf,
     /// None read is an empty register.
     pub credits: PathBuf,
     /// Where blank-seed matches' seeds start: a clock's reading, never the sim's.
@@ -414,7 +433,7 @@ impl Flow {
             Arc::new(MatchRules::load(&root, MatchRules::DEFAULT_PATH).map_err(|e| e.to_string())?);
         let settings_path = GameSettings::path_in(&setup.settings_folder);
         let logbook_path = Logbook::path_in(&setup.settings_folder);
-        let photos = setup.settings_folder.join(PHOTOS_FOLDER);
+        let photos = setup.photos.clone();
         let settings = GameSettings::read(&settings_path);
         let lang = language_of(&settings, &setup.system_language, &setup.data_root);
         let bindings_path = KeyBindings::path_in(&setup.settings_folder);
@@ -1967,6 +1986,7 @@ mod tests {
         Flow::new(Setup {
             data_root: PathBuf::from(bots::data_root()),
             settings_folder: folder.to_path_buf(),
+            photos: photos_folder(folder),
             credits: credits_register(),
             seed: 1701,
             system_language: String::new(),
