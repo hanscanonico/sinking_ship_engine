@@ -10,7 +10,6 @@ use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
-use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
@@ -93,31 +92,16 @@ pub fn dress(fittings: &mut Fittings) {
             }
         }
     }
-    house_windows(fittings, &structure, &cells);
+    house_windows(fittings, &cells);
 }
 
 /// `house_trim::windows`, ADR 0038.
-fn house_windows(fittings: &mut Fittings, structure: &ShipStructure, cells: &CellMap) {
+fn house_windows(fittings: &mut Fittings, cells: &CellMap) {
     let Some(indoors) = fittings.indoors() else {
         return;
     };
     let layout = fittings.layout();
-    let lights = house_trim::PortLights::new(Some(structure));
-    let mut made = Vec::new();
-    for (index, wall) in layout.blockers.iter().enumerate() {
-        for face in house_trim::faces(wall, Some(&*indoors)) {
-            let lit = house_trim::ports_in(&face, &lights);
-            for (count, along) in house_trim::windows(&face, &lit).into_iter().enumerate() {
-                let name = format!("house window {index} {} {count}", face.side);
-                made.push((
-                    house_trim::window_opening(&face, along, name),
-                    index,
-                    face.along_x,
-                ));
-            }
-        }
-    }
-    for (opening, index, along_x) in made {
+    for (opening, index, along_x) in house_trim::house_windows(layout, &*indoors) {
         on_a_wall(
             fittings,
             cells,

@@ -11,7 +11,7 @@ lamps 2838 24c678bdbad5912f
 deck lights 32 b8bb3fbf1cf29c2a
 furniture Apparatus 2 Armchair 259 BakeOven 5 Bathtub 139 Bench 3 Berth 1217 CardTable 15 Chair 27 Counter 86 GymCycle 2 GymHorse 2 GymRower 2 LinenShelves 27 MessTable 78 Range 20 Settee 140 Table 78 WashBasin 167 WaterCloset 176 WritingDesk 57 8bf440e5b2fc3bf1
 fittings BoatFittings placements 48 quads 0 signs 0 panes 0 1e61eb6b6c0ddbbf
-fittings CabinFittings placements 4561 quads 0 signs 0 panes 0 2beca1e1a8bee172
+fittings CabinFittings placements 4766 quads 0 signs 0 panes 0 11bb93c302408c4f
 fittings CorridorFittings placements 6231 quads 0 signs 0 panes 0 83b8e55872e7e240
 fittings DeckFittings placements 216 quads 0 signs 0 panes 0 599c2654a3020827
 fittings DeckLife placements 219 quads 0 signs 0 panes 0 8512ef9fcc2d78b4
@@ -27,10 +27,10 @@ fittings MachineryFittings placements 691 quads 0 signs 0 panes 0 36eb584872a076
 fittings MastFittings placements 8 quads 0 signs 0 panes 0 a35f1871dac13a55
 fittings MooringFittings placements 28 quads 0 signs 0 panes 0 f2cce57690dfc399
 fittings PortFittings placements 2118 quads 0 signs 0 panes 0 c4d22ffe40907dd6
-fittings PublicFittings placements 787 quads 0 signs 0 panes 0 845955d5fdbbd22b
+fittings PublicFittings placements 759 quads 0 signs 0 panes 0 a28b55afd0a03903
 fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
-fittings RoomDressing placements 801 quads 0 signs 0 panes 0 1d50a230e55ca7ba
-fittings ServiceFittings placements 468 quads 0 signs 0 panes 0 5facb379638702bc
+fittings RoomDressing placements 790 quads 0 signs 0 panes 0 33ec45fd535cc555
+fittings ServiceFittings placements 461 quads 0 signs 0 panes 0 ca372934bb7837e6
 fittings SillFittings placements 21 quads 0 signs 0 panes 0 f4935b94adea671b
 fittings StairFittings placements 6216 quads 0 signs 0 panes 0 7491d4587b3037a0
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2

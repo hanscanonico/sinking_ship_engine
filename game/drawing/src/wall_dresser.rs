@@ -60,13 +60,21 @@ impl Pane {
     }
 }
 
-/// Each in the room it looks into.
-pub fn glass(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Pane> {
+/// Her data's lights and the windows hung where it sets none, each in the room it looks into.
+pub fn glass(
+    layout: &ShipLayout,
+    walls: &mut RoomWalls,
+    indoors: Option<&dyn Fn(GVec3) -> bool>,
+) -> Vec<Pane> {
     let mut panes = Vec::new();
     let Some(structure) = &layout.structure else {
         return panes;
     };
-    for opening in &structure.openings {
+    let hung = indoors.map_or_else(Vec::new, |indoors| {
+        crate::house_trim::house_windows(layout, indoors)
+    });
+    let hung = hung.iter().map(|(window, _, _)| window);
+    for opening in structure.openings.iter().chain(hung) {
         let porthole = opening.kind == OpeningKind::Porthole;
         let axis = opening.facing();
         if (!porthole && opening.kind != OpeningKind::Window) || (axis != 0 && axis != 2) {
@@ -178,7 +186,7 @@ impl<'s> WallDresser<'s> {
     }
 
     pub(crate) fn find_glass(&mut self) {
-        for &pane in self.survey.panes() {
+        for &pane in self.survey.panes(self.indoors) {
             self.glass.entry(pane.room).or_default().push(pane);
         }
     }

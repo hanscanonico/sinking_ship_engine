@@ -223,6 +223,25 @@ pub(crate) fn window_opening(face: &Face, along: f64, name: String) -> ShipOpeni
     }
 }
 
+/// Every window hung where her data sets no light, with its wall's place among her blockers.
+pub(crate) fn house_windows(
+    layout: &ShipLayout,
+    indoors: &dyn Fn(GVec3) -> bool,
+) -> Vec<(ShipOpening, usize, bool)> {
+    let lights = PortLights::new(layout.structure.as_deref());
+    let mut made = Vec::new();
+    for (index, wall) in layout.blockers.iter().enumerate() {
+        for face in faces(wall, Some(indoors)) {
+            let lit = ports_in(&face, &lights);
+            for (count, along) in windows(&face, &lit).into_iter().enumerate() {
+                let name = format!("house window {index} {} {count}", face.side);
+                made.push((window_opening(&face, along, name), index, face.along_x));
+            }
+        }
+    }
+    made
+}
+
 /// In her structure's order.
 pub fn ports_in(face: &Face, lights: &PortLights) -> Vec<f64> {
     let clear = STRAP_CLEAR as f64;
