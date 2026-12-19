@@ -42,8 +42,38 @@ fn the_steamers_flat_is_grated() {
             );
         }
     }
-    assert!(
-        placements(&common::ship("titanic")).is_empty(),
-        "her floors are on her double bottom, no gallery"
+}
+
+/// ADR 0262: named for their machinery, they were a hold and two steerage rooms.
+#[test]
+fn the_titanics_galleries_over_her_engine_rooms_are_grated() {
+    let layout = common::ship("titanic");
+    let panels = placements(&layout);
+    let mut grated: Vec<&str> = panels
+        .iter()
+        .map(|panel| layout.rooms[panel.room].name.as_str())
+        .collect();
+    grated.sort_unstable();
+    grated.dedup();
+    assert_eq!(
+        grated,
+        [
+            "CO2 evaporator room",
+            "brine pump room",
+            "switchboard platform"
+        ]
     );
+    for panel in &panels {
+        let gallery = &layout.rooms[panel.room];
+        assert!(gallery.area.grow(0.01).encloses(panel.area));
+        assert!(
+            layout.rooms.iter().any(|under| {
+                under.name.ends_with("engine room")
+                    && under.floor_height < panel.height - gratings::OVER
+                    && under.area.grow(0.01).encloses(panel.area)
+            }),
+            "a panel of the {} lies over an engine room",
+            gallery.name
+        );
+    }
 }

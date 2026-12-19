@@ -3481,7 +3481,7 @@
   },
   "furnishings": {
    "file": "models/furnishings.glb",
-   "bytes": 1256840,
+   "bytes": 1409628,
    "source": "art/models/furnishings/furnishings.blend (tools/models/furnishings.py)",
    "nodes": [
     "bake_oven.Brass",
@@ -3522,6 +3522,10 @@
     "linen_shelves.Linen",
     "linen_shelves.Tread",
     "linen_shelves",
+    "switchboard.Brass",
+    "switchboard.Iron",
+    "switchboard.White",
+    "switchboard",
     "wall_shelf.Iron",
     "wall_shelf.Tread",
     "wall_shelf.White",
@@ -3534,7 +3538,7 @@
     "water_closet.Wood",
     "water_closet"
    ],
-   "triangles": 20382,
+   "triangles": 22274,
    "bbox": [
     [
      -1.0,
@@ -3543,7 +3547,7 @@
     ],
     [
      1.0,
-     1.79,
+     2.0,
      0.6699
     ]
    ],
@@ -4198,6 +4202,69 @@
        0.5,
        1.15,
        0.25
+      ]
+     ]
+    },
+    {
+     "node": "switchboard.Brass",
+     "mesh": "switchboard.Brass",
+     "parent": "switchboard",
+     "triangles": 1220,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.1484,
+       0.0384
+      ],
+      [
+       0.5,
+       1.911,
+       0.2
+      ]
+     ]
+    },
+    {
+     "node": "switchboard.Iron",
+     "mesh": "switchboard.Iron",
+     "parent": "switchboard",
+     "triangles": 404,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       0.0
+      ],
+      [
+       0.5,
+       2.0,
+       0.278
+      ]
+     ]
+    },
+    {
+     "node": "switchboard.White",
+     "mesh": "switchboard.White",
+     "parent": "switchboard",
+     "triangles": 268,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.46,
+       0.1427,
+       -0.0
+      ],
+      [
+       0.46,
+       1.96,
+       0.156
       ]
      ]
     },

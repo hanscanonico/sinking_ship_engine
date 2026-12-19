@@ -17,10 +17,13 @@ use std::sync::Arc;
 pub use crate::wall_dresser::Placed;
 
 pub const WALL_SHELF: &str = "wall_shelf";
+pub const SWITCHBOARD: &str = "switchboard";
 
 /// As made in tools/models/furnishings.py.
 pub const SHELF_HALF: f64 = 0.5;
 pub const SHELF_TOP: f64 = 0.4;
+pub const SWITCHBOARD_HALF: f64 = 0.5;
+pub const SWITCHBOARD_TOP: f64 = 2.0;
 
 /// Shelves are not among them: hung only where the kit holds them.
 const PARTS: [&str; 4] = [MIRROR, PICTURE, COAT, NOTICES];
@@ -105,6 +108,8 @@ pub enum Dressed {
     Cabin,
     /// A barber's shop: a mirror over each basin.
     Barber,
+    /// Her main switchboard's platform: its panels side by side down its longest clear wall.
+    Switchboard,
 }
 
 /// None where another family dresses it.
@@ -131,6 +136,7 @@ pub fn dressed(kind: RoomKind, room: &ShipRoom) -> Option<Dressed> {
             }
         }
         RoomKind::Cabin if !says(Says::Stateroom) => Some(Dressed::Cabin),
+        RoomKind::Engine if says(Says::Switchboard) => Some(Dressed::Switchboard),
         _ => None,
     }
 }
@@ -194,6 +200,17 @@ fn barbers_mirror() -> WallPart {
         low: MIRROR_MIDDLE - below * scale,
         high: MIRROR_MIDDLE + above * scale,
         scale: GVec3::splat(BARBERS_MIRROR),
+    }
+}
+
+fn panel() -> WallPart {
+    WallPart {
+        part: SWITCHBOARD,
+        height: 0.0,
+        half: SWITCHBOARD_HALF,
+        low: 0.0,
+        high: SWITCHBOARD_TOP,
+        scale: GVec3::ONE,
     }
 }
 
@@ -271,6 +288,7 @@ impl PlainRooms<'_> {
                     self.hang(room, shelf(), 1, &glass);
                     self.hang(room, coat(), 1, &glass);
                 }
+                Dressed::Switchboard => self.switchboard(room, &glass),
             }
         }
     }
@@ -303,6 +321,50 @@ impl PlainRooms<'_> {
                     break;
                 }
             }
+        }
+    }
+
+    /// Panels side by side, a metre each, down the wall that takes the most of them.
+    fn switchboard(&mut self, room: usize, glass: &[Pane]) {
+        let part = panel();
+        let wide = part.half * 2.0;
+        let mut best: Option<(Wall, Vec<f64>)> = None;
+        for wall in self.walls.of(room) {
+            let count = ((wall.length() - 2.0 * END_CLEAR) / wide).floor();
+            let first = wall.middle() - (count - 1.0) * part.half;
+            let mut run = Vec::new();
+            let mut longest = Vec::new();
+            for index in 0..count as usize {
+                let along = first + index as f64 * wide;
+                let fits = self.head_over(&wall, along) >= part.high + 0.05
+                    && self.clear(
+                        &wall,
+                        along - part.half..along + part.half,
+                        part.low..part.high,
+                        glass,
+                        crate::wall_dresser::GLASS_CLEAR,
+                    );
+                if fits {
+                    run.push(along);
+                    if run.len() > longest.len() {
+                        longest.clone_from(&run);
+                    }
+                } else {
+                    run.clear();
+                }
+            }
+            if best
+                .as_ref()
+                .is_none_or(|(_, most)| longest.len() > most.len())
+            {
+                best = Some((wall, longest));
+            }
+        }
+        let Some((wall, run)) = best else {
+            return;
+        };
+        for along in run {
+            self.wall_part(part, &wall, along, glass);
         }
     }
 
