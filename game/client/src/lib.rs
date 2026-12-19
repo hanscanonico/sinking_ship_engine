@@ -243,7 +243,7 @@ pub fn run() {
         .clone()
         .map_or(run_clock, |f| f as Arc<dyn clock::Clock>);
     #[cfg(feature = "dev")]
-    gpu_lock::take();
+    gpu_lock::take(args.replay.is_some());
     // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
     let sun = args.sun.unwrap_or(20.0);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());

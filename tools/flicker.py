@@ -46,8 +46,8 @@ again after it.
 
 The match is filmed in chunks of `--chunk` s (one game run each, opened `--at` the chunk's
 start, the frames deleted once read unless --keep), so memory and disk stay small and a run
-killed loses one chunk. Uses the GPU: one GPU process at a time; a chunk waits while another
-holds it (exit 3, ADR 0070). Needs a release build (`cargo build --release -p last_one_dry`,
+killed loses one chunk. Uses the GPU, shared: a replay takes no GPU lock (ADR 0244), so a
+chunk runs beside a game. Needs a release build (`cargo build --release -p last_one_dry`,
 or `--exe`) and Pillow. A replay older than the game's data may no longer open: the game's
 error is printed.
 """
