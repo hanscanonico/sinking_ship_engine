@@ -10,6 +10,9 @@ use sim::prop_state::PropBody;
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
+use sim::ship_platform::ShipPlatform;
+use sim::ship_prop::ShipProp;
+use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::sim_event::EventKind;
 use sim::sim_math::SimMath;
 use sim::sink_scenario::SinkScenario;
@@ -460,4 +463,59 @@ fn a_roomful_thrown_from_wall_to_wall_stays_in_the_room_and_apart() {
         }
     }
     assert!(furthest > 2.0, "they were thrown about: {furthest}");
+}
+
+/// A stair up to a roof whose edge stands on a wall, as her deckhouses' do, and a box on it.
+fn staired(half: Vec2) -> ShipLayout {
+    let mut layout = deck::layout("flat_deck");
+    layout.platforms.push(ShipPlatform {
+        name: "roof".into(),
+        area: Rect2::from_xywh(2.8, -3.0, 10.0, 6.0),
+        height: 2.3,
+        ..ShipPlatform::default()
+    });
+    layout.ramps.push(ShipRamp {
+        area: Rect2::from_xywh(0.0, -0.55, 2.8, 1.1),
+        axis: RampAxis::X,
+        start_height: 0.0,
+        end_height: 2.3,
+        ..ShipRamp::default()
+    });
+    layout.blockers.push(ShipBlocker {
+        area: Rect2::from_xywh(2.8, -3.0, 0.2, 6.0),
+        bottom: 0.0,
+        top: 2.3,
+        ..ShipBlocker::default()
+    });
+    layout.props.push(ShipProp {
+        kinds: Some(Arc::new(PropKinds::new(&matches::root()))),
+        kind: ShipLayout::FURNITURE.to_string(),
+        pos: Vec3::new(1.2, 2.3 * 1.2 / 2.8, 0.0),
+        radius: 0.05,
+        half,
+        height: 0.49,
+        mass: 30.0,
+        grip_angle_deg: 60.0,
+        friction: 8.0,
+        ..ShipProp::default()
+    });
+    layout
+}
+
+/// It met the wall under the roof by its near end, a stride lower than the wall's top.
+#[test]
+fn a_long_box_is_pushed_up_a_stair_onto_the_deck_at_its_head() {
+    for half in [Vec2::new(0.55, 0.19), Vec2::new(0.19, 0.19)] {
+        let mut sim = sims::sim(1, None, Some(staired(half)));
+        sims::place(&mut sim, 0, Vec3::new(-1.0, 0.0, 0.0), 0.0);
+        let walk = sims::frame(0, Vec2::new(1.0, 0.0), 0, f64::NAN);
+        sims::step_frame(&mut sim, walk, Ticks::from_seconds(2.0));
+        let (seat, prop) = (&sim.state.seats[0], &sim.state.props[0]);
+        assert!(
+            prop.pos.x > 4.0 && (prop.pos.y - 2.3).abs() < 1e-6,
+            "{half:?}: the box at {:?}, the seat at {:?}",
+            prop.pos,
+            seat.pos
+        );
+    }
 }
