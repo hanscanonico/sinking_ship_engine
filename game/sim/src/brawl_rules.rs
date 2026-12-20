@@ -64,6 +64,8 @@ pub struct BrawlRules {
     pub grab_cone_deg: f64,
     /// Seconds a press that reaches nothing still stands (ADR 0291; 0 in the reference's rules).
     pub grab_buffer: f64,
+    /// m/s into her that a body sent by a hit must lose to be told as slammed (ADR 0294; 0 never).
+    pub slam_speed: f64,
     /// What touches a body is in reach whichever way it faces (ADR 0291; off in the reference's).
     pub grab_touching: bool,
     pub grip_angle_deg: f64,
@@ -237,6 +239,7 @@ impl Default for BrawlRules {
             grab_reach: 0.0,
             grab_cone_deg: 0.0,
             grab_buffer: 0.0,
+            slam_speed: 0.0,
             grab_touching: false,
             grip_angle_deg: 0.0,
             slide_friction: 0.0,
@@ -535,6 +538,7 @@ impl BrawlRules {
             ("hang_drain", self.hang_drain),
             ("soak_dries", self.soak_dries),
             ("grab_buffer", self.grab_buffer),
+            ("slam_speed", self.slam_speed),
         ];
         for (field, value) in not_negative {
             if value < 0.0 {

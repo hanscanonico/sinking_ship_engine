@@ -47,6 +47,8 @@ pub const WADE_STRIDE: f64 = 1.3;
 /// A landing's least thud; one costing LANDING_LOUD_TICKS of stagger or more lands at full.
 pub const LANDING_SOFT: f64 = 0.35;
 pub const LANDING_LOUD_TICKS: i32 = 12;
+/// A body slammed into her (ADR 0294) thuds as a landing does, by the stagger it has left.
+pub const SLAM_SOFT: f64 = 0.6;
 /// Climbing out of the water: the wet landing's splash of the water running off.
 pub const CLIMB_OUT_SPLASH: f64 = 0.3;
 /// A jump's effort is the shove's grunt, this much quieter.
@@ -499,6 +501,20 @@ impl CuePlanner {
                     &pose.of_piece(field(at, "piece").as_i32()),
                 );
                 cues.push(landing);
+            }
+            (EventKind::Slammed, Some(at)) => {
+                let mut thud = self.at_seat(CueKind::Landing, tick, at);
+                thud.gain = SimMath::lerp(
+                    SLAM_SOFT,
+                    1.0,
+                    (sim_event.stagger_ticks as f64 / LANDING_LOUD_TICKS as f64).min(1.0),
+                );
+                thud.on = self.ground_of(
+                    sim_event.surface,
+                    thud.position,
+                    &pose.of_piece(field(at, "piece").as_i32()),
+                );
+                cues.push(thud);
             }
             (EventKind::EnteredWater, Some(at)) => {
                 cues.push(self.at_seat(CueKind::Splash, tick, at));

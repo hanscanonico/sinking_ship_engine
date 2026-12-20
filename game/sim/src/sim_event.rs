@@ -128,10 +128,12 @@ pub enum EventKind {
     Kicked = 50,
     /// Undertow (ADR 0109): `seat` the one pulled toward the sea, `target` the swimmer.
     PulledIn = 51,
+    /// Sent by a hit or staggering, a body ran into her (ADR 0294): `stagger_ticks` those left.
+    Slammed = 52,
 }
 
 impl EventKind {
-    pub const COUNT: i32 = EventKind::PulledIn as i32 + 1;
+    pub const COUNT: i32 = EventKind::Slammed as i32 + 1;
 
     pub fn from_i32(value: i32) -> Option<EventKind> {
         match value {
@@ -187,6 +189,7 @@ impl EventKind {
             49 => Some(EventKind::Tackled),
             50 => Some(EventKind::Kicked),
             51 => Some(EventKind::PulledIn),
+            52 => Some(EventKind::Slammed),
             _ => None,
         }
     }
@@ -274,6 +277,13 @@ impl SimEvent {
     pub fn landed(event_tick: i32, landing_seat: i32, on_surface: i32, stagger: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::Landed, event_tick, landing_seat);
         made.surface = on_surface;
+        made.stagger_ticks = stagger;
+        made
+    }
+
+    pub fn slammed(event_tick: i32, seat: i32, stood_on: i32, stagger: i32) -> SimEvent {
+        let mut made = SimEvent::new(EventKind::Slammed, event_tick, seat);
+        made.surface = stood_on;
         made.stagger_ticks = stagger;
         made
     }

@@ -900,6 +900,7 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",ShoveReach=" => shove_reach,
     ",ShoveRecovery=" => shove_recovery,
     ",ShoveWindup=" => shove_windup,
+    ",SlamSpeed=" => slam_speed,
     ",SlideFriction=" => slide_friction,
     ",SoakChill=" => soak_chill,
     ",SoakDries=" => soak_dries,

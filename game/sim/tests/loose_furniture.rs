@@ -673,3 +673,49 @@ fn a_stairs_rail_holds_a_seat_on_the_stair_from_its_first_panel_and_throws_it_no
         );
     }
 }
+
+/// A wall across the deck at x 2; seat 1 stands 0.7 m short of it with seat 0 behind.
+fn walled() -> ShipLayout {
+    let mut layout = furnished(&[], &[(Vec2::new(2.25, 0.0), Vec2::new(0.5, 6.0))]);
+    layout.props.clear();
+    layout
+}
+
+/// Seat 0 shoves seat 1 at the wall; the events of the 20 ticks after.
+fn shoved_at_the_wall(slam_speed: f64) -> Vec<sim::sim_event::SimEvent> {
+    let gap = (deck::rules().body_radius * 2.0) + 0.3;
+    let mut made = sims::config(2, None, 1, Some(walled()));
+    let mut rules = (*made.rules).clone();
+    rules.slam_speed = slam_speed;
+    made.rules = Arc::new(rules);
+    let mut sim = MatchSim::create(&Arc::new(made));
+    sims::place(&mut sim, 0, Vec3::new(0.9 - gap, 0.0, 0.0), 0.0);
+    sims::place(&mut sim, 1, Vec3::new(0.9, 0.0, 0.0), 0.0);
+    let shove = sims::frame(0, Vec2::ZERO, InputFrame::SHOVE, f64::NAN);
+    let idle = sims::frame(0, Vec2::ZERO, 0, f64::NAN);
+    let mut events = sims::step_frame(&mut sim, shove, 1);
+    events.extend(sims::step_frame(&mut sim, idle, 20));
+    assert!(!sims::of(&events, EventKind::ShoveLanded).is_empty());
+    events
+}
+
+#[test]
+fn a_seat_shoved_into_a_wall_is_told_as_slammed_and_one_that_walks_into_it_is_not() {
+    let events = shoved_at_the_wall(deck::rules().slam_speed);
+    let slams = sims::of(&events, EventKind::Slammed);
+    assert_eq!(slams.len(), 1, "once, as it meets the wall");
+    assert_eq!(slams[0].seat, 1);
+
+    let mut sim = sims::sim(1, None, Some(walled()));
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, 0.0), 0.0);
+    let walk = sims::frame(0, Vec2::new(1.0, 0.0), 0, f64::NAN);
+    let events = sims::step_frame(&mut sim, walk, 30);
+    assert!(sim.state.seats[0].pos.x > 1.5, "it reached the wall");
+    assert!(sims::of(&events, EventKind::Slammed).is_empty());
+}
+
+#[test]
+fn under_the_references_rules_no_seat_is_told_as_slammed() {
+    let events = shoved_at_the_wall(0.0);
+    assert!(sims::of(&events, EventKind::Slammed).is_empty());
+}

@@ -35,6 +35,7 @@
   "grab_reach": 0.5,
   "grab_cone_deg": 60.0,
   "grab_buffer": 0.3,
+  "slam_speed": 4.0,
   "grab_touching": true,
   "grip_angle_deg": 14.0,
   "slide_friction": 4.0,

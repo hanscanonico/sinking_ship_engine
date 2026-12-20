@@ -15,11 +15,11 @@ use sim::sim_event::EventKind;
 use sim::{MatchConfig, MatchSim, Vec3};
 
 /// Format-1 logs' hash, retaken at each change of her rules (ADR 0264 the last): none older plays.
-const DEFAULT_HASH: &str = "228319a92a6e91a2d8ed3255648677be4788ad0ed77aff06f8b40e90d9dc9227";
+const DEFAULT_HASH: &str = "05623628733007550e3a95bc87260291825e8a753250df62f263b59045fe2ab7";
 
 /// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.
 const DEFAULT_HASH_WITH_SEA: &str =
-    "24bf161f09732a042144a1e11dde0c4d8045eb1ffb890cb9b561c868b07026d5";
+    "bce8dd28faef4cb4452dc265e13a8a74742c4b8ba619847976384d34ece9b7b1";
 
 /// Before the win at one seat left (ADR 0107): with the sea, without the rule.
 const HASH_BEFORE_THE_WIN: &str =
