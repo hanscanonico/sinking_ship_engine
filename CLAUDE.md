@@ -17,9 +17,14 @@ code, data, ADRs and commits in them, and add a word there when a change settles
 
 - `game/sim` is engine-free and deterministic: no floats from hashing order, no wall clock, no thread-count-dependent results.
 - Engine crates (`shoal/*`) never depend on `game/*`.
-- At most one GPU process at a time (a dev build takes a lock and ends with exit 3 if another
-  holds it, naming the holder: ADR 0070); a `--replay` shares it, taking no lock (ADR 0244);
-  sub-agents work CPU-only in git worktrees.
+- The GPU is shared by one game played by hand and up to three scripted runs (playtests, shots,
+  films; ADR 0290), and a `--replay` takes no place (ADR 0244): a run that finds the owner
+  playing, or another run on, goes unseen (no window shown, no sound, no pad or cursor taken,
+  low priority) and says `beside …` on its first line and in its log; a fourth ends with exit 3,
+  naming the holder. A run beside another proves what happens and what is drawn, never how long
+  a frame took: what is timed (frame times, `PROFILE=1`, slow frames, a bench) is run with
+  `--alone`, which ends with exit 3 unless the GPU is its own. `--unseen` hides any run.
+  Sub-agents work in git worktrees.
 - `generate_3d` through Blender MCP spends the owner's credits: ask first.
 - Every session works in a worktree of its own, the lead session included, not only its
   sub-agents: `git worktree add .claude/worktrees/NAME -b BRANCH origin/main` (or
@@ -65,7 +70,7 @@ in `typos.toml`. Rust is pinned in `rust-toolchain.toml` (CI
 takes it from there): a newer one goes in there and in Cargo.toml's `rust-version` together,
 in a change of its own that CI has passed.
 
-Playtesting (GPU, one at a time): the game played by a script or by a bot in your seat, with
+Playtesting (GPU; beside the owner's game or another run it goes unseen, ADR 0290): the game played by a script or by a bot in your seat, with
 screenshots and a JSON-lines log of state and events (body changes, feed, banners, slow
 frames, the results). Script commands are listed at the top of `game/client/src/playtest.rs`;
 examples in `scripts/playtests/`.
@@ -121,7 +126,7 @@ max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new |
 1200 px wide; look at that first, not the full frames.
 
 ```sh
-python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while another session holds the GPU)
+python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while the GPU has no place left)
 python tools/looks.py --compare-only   # the shots kept in looks-out/now compared again (CPU, no game)
 python tools/looks.py --accept     # the shots just taken become the baseline (looks/baseline)
 ```

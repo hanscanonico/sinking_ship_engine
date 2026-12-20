@@ -29,6 +29,8 @@ pub struct Start {
     pub first: Vec<flow::Effect>,
     /// `--frames`, `--grab`, a playtest: windowed, frames neither synced nor capped.
     pub scripted: bool,
+    /// Beside a game played by hand (ADR 0290): no sound card opened.
+    pub silent: bool,
     /// A playtest's own (`playtest-out/settings`), so a script never changes the player's.
     pub settings_folder: std::path::PathBuf,
     /// `--speed`, for every match made.
@@ -745,7 +747,7 @@ impl Game for Play {
         let start = std::mem::take(&mut self.start.first);
         // None for a run recorded frame by frame, whose clock is not the speakers'.
         if !self.start.clock.framed() {
-            self.audio = Some(audio::Audio::new());
+            self.audio = Some(audio::Audio::new(self.start.silent));
         }
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
         let window = !self.start.scripted;
