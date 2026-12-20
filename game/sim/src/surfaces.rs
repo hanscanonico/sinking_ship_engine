@@ -508,6 +508,11 @@ impl Surfaces {
         surface >= self.first_ramp && surface < self.first_top
     }
 
+    pub fn ramp(&self, surface: i32) -> Option<&ShipRamp> {
+        self.is_ramp(surface)
+            .then(|| &self.ramps[(surface - self.first_ramp) as usize])
+    }
+
     pub fn is_blocker_top(&self, surface: i32) -> bool {
         surface >= self.first_top && surface < self.first_lid
     }

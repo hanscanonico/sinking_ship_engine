@@ -67,6 +67,7 @@ pub mod flood_pool;
 pub mod flood_soundings;
 pub mod flood_stairs;
 pub mod flotsam;
+pub mod foot_floor;
 pub mod front_mask;
 pub mod funnel_dressing;
 pub mod furnace_fires;

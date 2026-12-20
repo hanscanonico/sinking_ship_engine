@@ -45,6 +45,8 @@ mod eye_hold;
 mod fittings;
 #[path = "flotsam.rs"]
 mod flotsam;
+#[path = "foot_floor.rs"]
+mod foot_floor;
 #[path = "furnaces.rs"]
 mod furnaces;
 #[path = "furnishing.rs"]
