@@ -232,6 +232,10 @@ cargo run --release -p drawing --example rooms -- titanic --rule no_door,missing
 cargo run --release -p drawing --example rooms -- titanic --show --room "#1793"   # what a room holds, as the rules read it (--rules lists them)
 ```
 
+Her wares (CPU; ADR 0280): the barrels, sacks, luggage and deck chairs about her decks are
+loose props of her data, laid by `cargo run --release -p drawing --example wares -- --write`.
+Run it after changing her layout or `deck_life`: a test holds her data to what it lays.
+
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,
 the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt and staged

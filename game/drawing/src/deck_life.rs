@@ -3,7 +3,7 @@
 use crate::axes;
 use crate::deck_light_places::is_helm;
 use crate::end_deck::{side_rail, EndDeck};
-use crate::fittings::{facing, stand_scaled, way, Fittings, Kit};
+use crate::fittings::{facing, stand_scaled, way, Coats, Fittings, Kit};
 use crate::flags;
 use crate::house_dressing::{self, Before};
 use crate::house_trim::{self, PortLights};
@@ -17,6 +17,7 @@ use crate::ship_looks::{self, Trade};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
+use sim::ship_prop::ShipProp;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 
@@ -88,10 +89,137 @@ pub const YARD_UP: f64 = 3.1;
 pub const YARD_HALF: f64 = 1.3;
 
 /// Bare deck kept before a piece, round a start and round a ladder.
-pub(crate) const PASSAGE: f64 = 0.6;
+pub(crate) const PASSAGE: f64 = 0.9;
+/// Bare deck kept past either end of a ware: none stands in a corner a body turns.
+pub(crate) const BESIDE: f64 = 0.45;
 pub(crate) const START_CLEAR: f64 = 0.9;
 pub(crate) const DOOR_CLEAR: f64 = 0.45;
 pub(crate) const APART: f64 = 0.25;
+
+/// Each a loose prop of her data, its kind its part, with its kilograms (ADR 0280).
+pub const WARES: [(Ware, f64); 8] = [
+    (BARREL, 60.0),
+    (FISH_BOXES, 25.0),
+    (LUGGAGE, 40.0),
+    (FOLDED, 15.0),
+    (CHAIR, 12.0),
+    (MOP, 6.0),
+    (SACKS, 100.0),
+    (CREELS, 12.0),
+];
+
+/// Degrees of slope a ware holds at, and the m/s² it slides against: her loose furniture's.
+const WARE_GRIP: f64 = 24.0;
+const WARE_FRICTION: f64 = 8.0;
+/// Metres a boxed ware's corners are rounded by, and each ware stands in from its drawn sides.
+const WARE_CORNER: f64 = 0.05;
+const WARE_IN: f64 = 0.01;
+
+pub fn is_ware(kind: &str) -> bool {
+    WARES.iter().any(|(ware, _)| ware.part == kind)
+}
+
+/// Her wares as her data holds them: a box each on her decks, a barrel round.
+pub fn wares(placed: &[Placed]) -> Vec<ShipProp> {
+    let wares = placed.iter().filter_map(|placed| {
+        let (_, mass) = WARES.iter().find(|(ware, _)| ware.part == placed.part)?;
+        let middle = placed.footprint.get_center();
+        let half = placed.footprint.size * 0.5 - Vec2::new(WARE_IN, WARE_IN);
+        let round = placed.part == BARREL.part;
+        Some(ShipProp {
+            kind: placed.part.to_owned(),
+            pos: sim::Vec3::new(middle.x, placed.height, middle.y),
+            facing_deg: placed.out.y.atan2(placed.out.x).to_degrees(),
+            radius: if round { half.x } else { WARE_CORNER },
+            half: if round {
+                Vec2::ZERO
+            } else {
+                half - Vec2::new(WARE_CORNER, WARE_CORNER)
+            },
+            height: placed.tall,
+            mass: *mass,
+            grip_angle_deg: WARE_GRIP,
+            friction: WARE_FRICTION,
+            ..ShipProp::default()
+        })
+    });
+    wares.collect()
+}
+
+/// Her wares laid afresh, as her data is to hold them.
+pub fn laid_wares(layout: &std::sync::Arc<ShipLayout>) -> Vec<ShipProp> {
+    let indoors = crate::ship_drawing::indoors(layout);
+    let outdoors = |_: GVec3| false;
+    let indoors: &dyn Fn(GVec3) -> bool = match &indoors {
+        Some(indoors) => &**indoors,
+        None => &outdoors,
+    };
+    let leaves = crate::furnishing::door_leaves(layout);
+    let survey = crate::survey::Survey::new(layout);
+    wares(&placements(layout, indoors, &leaves, survey.shell()))
+}
+
+/// Her data's text with her wares the last of her props, in place of those it held.
+pub fn wared_text(text: &str, wares: &[ShipProp]) -> String {
+    const EMPTY: &str = "  \"props\": [],";
+    const OPEN: &str = "  \"props\": [\n";
+    const SPLIT: &str = "\n    },\n";
+    const CLOSE: &str = "\n    }";
+    let number = crate::furnishing::number;
+    let entry = |prop: &ShipProp| {
+        let half = match prop.half == Vec2::ZERO {
+            true => String::new(),
+            false => format!(
+                "      \"half\": [{}, {}],\n",
+                number(prop.half.x),
+                number(prop.half.y)
+            ),
+        };
+        format!(
+            "    {{\n      \"class\": \"ShipProp\",\n      \"kind\": \"{}\",\n      \"railing\": -1,\n      \
+             \"pos\": [{}, {}, {}],\n      \"facing_deg\": {},\n      \"radius\": {},\n{half}      \
+             \"height\": {},\n      \"mass\": {},\n      \"grip_angle_deg\": {},\n      \
+             \"friction\": {}",
+            prop.kind,
+            number(prop.pos.x),
+            number(prop.pos.y),
+            number(prop.pos.z),
+            number(prop.facing_deg),
+            number(prop.radius),
+            number(prop.height),
+            number(prop.mass),
+            number(prop.grip_angle_deg),
+            number(prop.friction),
+        )
+    };
+    let made = wares.iter().map(entry);
+    if let Some(at) = text.find(EMPTY) {
+        if wares.is_empty() {
+            return text.to_owned();
+        }
+        let all: Vec<String> = made.collect();
+        let filled = format!("{OPEN}{}{CLOSE}\n  ],", all.join(SPLIT));
+        return format!("{}{filled}{}", &text[..at], &text[at + EMPTY.len()..]);
+    }
+    let start = text.find(OPEN).expect("her props") + OPEN.len();
+    let end = start + text[start..].find("\n  ]").expect("her props' end");
+    let ware = |entry: &&str| {
+        WARES
+            .iter()
+            .any(|(ware, _)| entry.contains(&format!("\"{}\"", ware.part)))
+    };
+    let kept = text[start..end].split(SPLIT).filter(|entry| !ware(entry));
+    let all: Vec<String> = kept
+        .map(|entry| entry.trim_end_matches(CLOSE).to_owned())
+        .chain(made)
+        .collect();
+    format!(
+        "{}{}{CLOSE}{}",
+        &text[..start],
+        all.join(SPLIT),
+        &text[end..]
+    )
+}
 
 /// A fender a pace apart down her sides, closer round her bow where a tug pushes.
 pub(crate) const FENDER_PITCH: f64 = 2.6;
@@ -175,6 +303,8 @@ pub struct Placed {
     pub footprint: Rect2,
     pub height: f64,
     pub tall: f64,
+    /// The way its front looks, in her plan; nought for what hangs.
+    pub out: Vec2,
 }
 
 /// A pole flags fly from: its foot, the way it leans, and its size over its model's.
@@ -308,8 +438,19 @@ pub fn dress(fittings: &mut Fittings) {
         .zip(fittings.leaves_at().iter().copied())
         .collect();
     let survey = std::sync::Arc::clone(fittings.survey());
+    let props = fittings.layout().props.clone();
     for placed in placements(layout, &*indoors, &leaves, survey.shell()) {
-        fittings.add(placed.part, placed.place, false);
+        // A ware her data holds is drawn where the match has it (ADR 0280).
+        let middle = placed.footprint.get_center();
+        let stood = sim::Vec3::new(middle.x, placed.height, middle.y);
+        let prop = (props.iter())
+            .position(|prop| prop.kind == placed.part && prop.pos.distance_to(stood) < 0.01);
+        match prop {
+            Some(prop) => {
+                fittings.add_loose(placed.part, placed.place, false, Coats::default(), prop);
+            }
+            None => fittings.add(placed.part, placed.place, false),
+        }
     }
     if !rig_fittings::has(fittings.kit()) {
         return;
@@ -332,6 +473,14 @@ pub fn placements(
     if trade == Trade::None {
         return Vec::new();
     }
+    // Laid as before her data held her wares: they are among her props, which a ware keeps off.
+    let mut bare = None;
+    if layout.props.iter().any(|prop| is_ware(&prop.kind)) {
+        let mut stripped = layout.clone();
+        stripped.props.retain(|prop| !is_ware(&prop.kind));
+        bare = Some(stripped);
+    }
+    let layout = bare.as_ref().unwrap_or(layout);
     let stock = stock(trade);
     let mut laid = Laid {
         layout,
@@ -372,6 +521,7 @@ fn out_of_reach(part: &'static str, place: Mat4) -> Placed {
         footprint: Rect2::from_xywh(0.0, 0.0, 0.0, 0.0),
         height: f64::INFINITY,
         tall: 0.0,
+        out: Vec2::ZERO,
     }
 }
 
@@ -423,6 +573,31 @@ impl Laid<'_> {
                 .any(|p| at(p.height) && p.footprint.grow(APART * 0.5).intersects(area, false)))
     }
 
+    /// A body's width before it free of her wares and props, and it in the way of none before.
+    fn passes(&self, area: Rect2, room: Rect2, height: f64) -> bool {
+        let at = |y: f64| (y - height).abs() < 0.5;
+        let before = |p: &Placed| {
+            let reach = p.out * PASSAGE;
+            let (from, size) = (p.footprint.position, p.footprint.size);
+            Rect2::from_xywh(
+                from.x + reach.x.min(0.0),
+                from.y + reach.y.min(0.0),
+                size.x + reach.x.abs(),
+                size.y + reach.y.abs(),
+            )
+        };
+        let wares = (self.placed.iter()).filter(|p| at(p.height) && is_ware(p.part));
+        let mut props = (self.layout.props.iter()).filter(|p| p.railing == -1 && at(p.pos.y));
+        !wares
+            .clone()
+            .any(|p| p.footprint.intersects(room, false) || before(p).intersects(area, false))
+            && !props.any(|p| {
+                let half = p.half + Vec2::new(p.radius, p.radius);
+                let stood = Rect2::new(Vec2::new(p.pos.x, p.pos.z) - half, half * 2.0);
+                stood.intersects(room, false)
+            })
+    }
+
     /// On one deck or its neighbours at its height, under the sky, with nothing of hers on it.
     fn bare(&self, area: Rect2, height: f64, tall: f64, leaves: &[(Rect2, f64)]) -> bool {
         let layout = self.layout;
@@ -471,6 +646,7 @@ impl Laid<'_> {
             footprint: footprint(at, out, ware.wide, ware.deep),
             height,
             tall: ware.tall,
+            out,
         });
     }
 }
@@ -553,10 +729,15 @@ fn by_walls(laid: &mut Laid, stock: &Stock, leaves: &[(Rect2, f64)]) {
                     let at = along + ware.wide * 0.5 + 0.3 * (swing(spot) + 1.0) * 0.5;
                     let (from, to) = (at - ware.wide * 0.5, at + ware.wide * 0.5);
                     let area = footprint(on(at), out, ware.wide, ware.deep);
+                    // A body's width before it and past either end: no corner it would jam in.
+                    let round = ware.wide + 2.0 * BESIDE;
+                    let room = footprint(on(at) + out * 0.03, out, round, ware.deep + PASSAGE);
                     if to > face.to - 0.15
                         || taken.iter().any(|&(a, b)| a < to && b > from)
                         || !before.clear(from, to, 0.0, ware.tall, ware.deep + PASSAGE)
                         || !laid.free(area, before.floor)
+                        || !laid.bare(room, before.floor, ware.tall, leaves)
+                        || !laid.passes(area, room, before.floor)
                     {
                         continue;
                     }
@@ -634,8 +815,14 @@ fn by_rails(laid: &mut Laid, stock: &Stock, leaves: &[(Rect2, f64)]) {
             for tried in 0..stock.rails.len() {
                 let ware = stock.rails[(next + tried) % stock.rails.len()];
                 let area = footprint(foot, inward, ware.wide + 0.1, ware.deep);
-                let room = footprint(foot, inward, ware.wide + 0.1, ware.deep + PASSAGE);
-                if laid.bare(room, height, ware.tall, leaves) && laid.free(area, height) {
+                // A heap of net is walked over: it asks no more room than it did.
+                let beside = if is_ware(ware.part) { BESIDE } else { 0.05 };
+                let round = ware.wide + 2.0 * beside;
+                let room = footprint(foot, inward, round, ware.deep + PASSAGE);
+                if laid.bare(room, height, ware.tall, leaves)
+                    && laid.free(area, height)
+                    && (!is_ware(ware.part) || laid.passes(area, room, height))
+                {
                     laid.put(ware, foot, inward, height, (swing(spot) * 0.09) as f32);
                     next += tried + 1;
                     break;

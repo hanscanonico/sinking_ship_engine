@@ -75,6 +75,27 @@ fn every_ship_has_her_trades_things_about_her() {
     }
 }
 
+/// ADR 0280: laid again by `cargo run -p drawing --example wares -- --write`.
+#[test]
+fn her_data_holds_her_wares_where_they_are_laid() {
+    for ship in traders() {
+        let layout = common::ship(ship);
+        let laid = life::laid_wares(&layout);
+        let held: Vec<_> = (layout.props.iter())
+            .filter(|prop| life::is_ware(&prop.kind))
+            .collect();
+        assert!(!laid.is_empty(), "{ship}: no wares");
+        assert_eq!(laid.len(), held.len(), "{ship}: wares laid and held");
+        for (laid, held) in laid.iter().zip(held) {
+            let same = laid.kind == held.kind
+                && laid.pos.distance_to(held.pos) < 1e-3
+                && laid.half.distance_to(held.half) < 1e-3
+                && (laid.radius - held.radius).abs() < 1e-3;
+            assert!(same, "{ship}: {laid:?} laid, {held:?} held");
+        }
+    }
+}
+
 #[test]
 fn nothing_lies_in_her_solids_on_a_start_nor_on_another() {
     for ship in traders() {

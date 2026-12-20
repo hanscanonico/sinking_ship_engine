@@ -34,6 +34,7 @@ impl RulesLoaders {
             corner_rest: reader.read_double("corner_rest")?,
             foot_round: reader.read_double("foot_round")?,
             end_bevel: reader.read_double("end_bevel")?,
+            backed_reach: reader.read_double("backed_reach")?,
             body_height: reader.read_double("body_height")?,
             gravity: reader.read_double("gravity")?,
             body_restitution: reader.read_double("body_restitution")?,

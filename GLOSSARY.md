@@ -491,6 +491,17 @@ Said of furniture that stands free (a table, a chair, a settee, a bench, a desk)
 her layout, and a prop once a match loads her, pushed, shoved, sliding as she lists, afloat.
 _Avoid_: movable, dynamic, physics furniture
 
+**Ware**:
+What stands about her decks by her walls and rails for her trade: a barrel, fish boxes,
+luggage, a deck chair, a mop and bucket, a net, sacks, creels. Each a loose prop of her data,
+laid there by `drawing`'s `wares` example.
+_Avoid_: clutter, deck prop, decoration
+
+**Backed**:
+Said of furniture or a ware that her wall, her stair's side or her railing holds the way a
+body pushes it: it holds the body as she does, and gives way any other way.
+_Avoid_: blocked, jammed
+
 **Pinned**:
 Said of a box prop held where her slope or her water pulls it, against a wall or its
 neighbours: at rest there, and looked at again every few ticks.

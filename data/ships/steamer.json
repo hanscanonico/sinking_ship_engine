@@ -3984,6 +3984,58 @@
       "mass": 2.5,
       "grip_angle_deg": 20.0,
       "friction": 3.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "luggage",
+      "railing": -1,
+      "pos": [-7.26, 0.0, -2.2616],
+      "facing_deg": 180.0,
+      "radius": 0.05,
+      "half": [0.2, 0.45],
+      "height": 0.92,
+      "mass": 40.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [-7.175, 0.0, -0.5517],
+      "facing_deg": 180.0,
+      "radius": 0.05,
+      "half": [0.115, 0.26],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "luggage",
+      "railing": -1,
+      "pos": [-7.26, 0.0, 1.6879],
+      "facing_deg": 180.0,
+      "radius": 0.05,
+      "half": [0.2, 0.45],
+      "height": 0.92,
+      "mass": 40.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [-6.0188, 0.0, 3.575],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
     }
   ],
   "rooms": [

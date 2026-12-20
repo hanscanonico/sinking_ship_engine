@@ -24,6 +24,8 @@ fittings::Fittings::digest — tooling: Determinism digest. Unity's Fittings.Dig
 flotsam::Flot::tilt — tooling: Rust-only test accessor (Unity's Flotsam has none). The client draws flot.turn, which already holds the tilt.
 furnishing::refurnished — tooling: Rust-only (ADR 0134). The furnish example writes her data with it; the game reads the boxes from her data.
 furnishing::loosened_text — tooling: Rust-only (ADR 0255). The loosen example marks her data's loose boxes with it; the game reads the marks from her data.
+deck_life::laid_wares — tooling: Rust-only (ADR 0280). The wares example lays her data's wares with it; the game reads them from her data.
+deck_life::wared_text — tooling: Rust-only (ADR 0280). The wares example writes her data's wares with it.
 room_check::check — tooling: Rust-only (ADR 0148). The rooms example checks her rooms with it; the game draws them, it never checks them.
 room_check::contents — tooling: Rust-only (ADR 0148). The rooms example's --show lists a room's pieces with it.
 room_check::Rule::named — tooling: Rust-only (ADR 0148). The rooms example's --rule reads a rule by its name with it.

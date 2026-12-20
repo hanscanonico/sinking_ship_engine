@@ -1,6 +1,6 @@
 # 0162 — Her decks lived on, and what flies about her
 
-Status: accepted (2026-12-16)
+Status: accepted (2026-12-16); revised by 0280 (her wares are loose props)
 
 ## Context
 

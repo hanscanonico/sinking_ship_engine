@@ -1068,8 +1068,12 @@ mod tests {
         }
         let bare = loose.iter().filter(|&&prop| drawn[prop] == 0).count();
         assert_eq!(bare, 0, "loose pieces with nothing drawn");
+        let wares = (layout.props.iter())
+            .filter(|prop| drawing::deck_life::is_ware(&prop.kind))
+            .count();
+        assert!(wares > 100, "{wares} wares");
         let others = drawn.iter().filter(|&&items| items > 0).count();
-        assert_eq!(others, loose.len(), "only her furniture is drawn loose");
+        assert_eq!(others, loose.len() + wares, "her furniture and wares");
         fn apart(g: &Gathered) -> usize {
             let here = g.instances.iter().filter(|i| i.loose.is_some()).count();
             here + g.aparts.values().map(apart).sum::<usize>()
@@ -1155,9 +1159,9 @@ mod tests {
 
     /// ADR 0038, 0043, 0046, as reworked (ADR 0117, 0149); her decks lived on (ADR 0162).
     const STEAMER: Counts = Counts {
-        placements: 2473,
-        instances: 2253,
-        instanced_triangles: 572_660,
+        placements: 2470,
+        instances: 2246,
+        instanced_triangles: 568_388,
         shape_triangles: 23_332,
         chunk_items: 53,
         baked_triangles: 65_428,

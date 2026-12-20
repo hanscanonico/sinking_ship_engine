@@ -122,6 +122,9 @@ impl Hazards {
     /// Metres a box prop may be into what it touches and still rest.
     const FLUSH: f64 = 1e-4;
 
+    /// How square on to a body's push what backs a prop holds it: a cosine.
+    const BACKED: f64 = 0.7;
+
     /// Ticks a pinned box rests between two looks at what holds it.
     const NAP: i32 = 8;
 
@@ -888,11 +891,16 @@ impl Hazards {
         }
 
         let normal = contact.normal;
-        player.pos = player.pos + (Vec3::new(normal.x, 0.0, normal.y) * contact.depth);
         let mut body = Vec2::new(player.vel.x, player.vel.z);
         let mut cargo = Vec2::new(crate_.vel.x, crate_.vel.z);
         let into = -body.dot(normal);
         let ahead = -cargo.dot(normal);
+        // Pushed on, it would only be put back and the body let in after it, tick after tick.
+        if into > ahead && self.backed(crate_, normal) {
+            return false;
+        }
+
+        player.pos = player.pos + (Vec3::new(normal.x, 0.0, normal.y) * contact.depth);
         if into <= ahead {
             return true;
         }
@@ -905,6 +913,51 @@ impl Hazards {
         player.vel = Vec3::new(body.x, player.vel.y, body.y);
         crate_.vel = Vec3::new(cargo.x, crate_.vel.y, cargo.y);
         true
+    }
+
+    /// Whether her blockers or railings hold it within `backed_reach` the way a body pushes it.
+    fn backed(&self, crate_: &PropState, normal: Vec2) -> bool {
+        let reach = self.rules.backed_reach;
+        if reach <= 0.0 || crate_.body != PropBody::Grounded {
+            return false;
+        }
+
+        let prop = &self.props[crate_.prop as usize];
+        let pushed = crate_.pos - (Vec3::new(normal.x, 0.0, normal.y) * reach);
+        let against = |contact: &surfaces::Contact| {
+            contact.prop == -1 && contact.normal.dot(normal) > Self::BACKED
+        };
+        let surfaces = self.surfaces.borrow();
+        let blockers = surfaces.box_contacts(
+            &ObstacleBody {
+                ship_point: pushed,
+                radius: prop.radius,
+                body_height: prop.height,
+                step: self.rules.step_height,
+                except_prop: crate_.prop,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: true,
+            },
+            prop.half,
+        );
+        if blockers.iter().any(against) {
+            return true;
+        }
+
+        let railings = surfaces.box_rail_contacts(
+            &RailBody {
+                ship_point: pushed,
+                radius: prop.radius,
+                surface: crate_.surface,
+                step: self.rules.step_height,
+                railing_height: self.rules.railing_height,
+                near: false,
+                bevel: 0.0,
+            },
+            prop.half,
+        );
+        railings.iter().any(against)
     }
 
     /// Afloat, crate_float_pull of the downhill pull at any slope, dragged toward the current.

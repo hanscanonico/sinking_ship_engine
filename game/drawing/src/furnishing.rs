@@ -570,7 +570,7 @@ fn short_berth(fitters: &mut [Fitter], walls: &mut RoomWalls) {
 }
 
 /// Where her doors' leaves lie open on her bare floors, with their sills: kept free for them.
-fn door_leaves(layout: &Arc<ShipLayout>) -> Vec<(Rect2, f64)> {
+pub(crate) fn door_leaves(layout: &Arc<ShipLayout>) -> Vec<(Rect2, f64)> {
     let fittings = Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout));
     door_fittings::lay_unleant(&fittings).map_or_else(Vec::new, |laid| {
         laid.leaves.into_iter().zip(laid.leaves_at).collect()
