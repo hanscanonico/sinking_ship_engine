@@ -155870,12 +155870,6 @@
     },
     {
       "class": "ShipRailing",
-      "platform": 694,
-      "from": [76.875, 3.3125],
-      "to": [76.875, 4.25]
-    },
-    {
-      "class": "ShipRailing",
       "platform": 667,
       "from": [69.75, -2.875],
       "to": [70.1875, -2.875]
