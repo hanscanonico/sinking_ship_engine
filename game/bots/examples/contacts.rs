@@ -56,7 +56,7 @@ contacts [SHIP...]: every ship by default; contacts-out/report.md, exit 1 on a f
   --trace X Y Z DIR   one walk told tick by tick, with what stands near where it ended
 Kinds: snag (under a third of the pace a wall owes it), buzz (walking, getting nowhere),
 hop (leaving a level floor), sunk_in (10 cm into her after a tick), thrown (moved 20 cm
-in a tick by no speed of its own).";
+in a tick by no speed of its own). Under her waterline a walk is judged until it swims.";
 
 struct Options {
     ships: Vec<String>,
@@ -322,6 +322,8 @@ struct Walk {
     /// The furthest a tick moved it beyond its own speed, in her plane.
     thrown: f64,
     hops: usize,
+    /// Her pose keeps no cells here, so under her waterline a body swims in her dry rooms.
+    swam: bool,
     /// Each tick, the share of the wish owed along what it pressed on; 1 in the open.
     owed: Vec<f64>,
     walls: Vec<Contact>,
@@ -375,10 +377,11 @@ fn walk(
         for (seat, walk) in walks.iter_mut().enumerate() {
             let state = &sim.state.seats[seat];
             let grounded = state.body == PlayerBody::Grounded;
-            if walk.grounded.last() == Some(&true) && !grounded {
+            walk.swam |= state.body == PlayerBody::Swimming;
+            if walk.grounded.last() == Some(&true) && !grounded && !walk.swam {
                 walk.hops += 1;
             }
-            if let Some(&before) = walk.track.last() {
+            if let Some(&before) = walk.track.last().filter(|_| !walk.swam) {
                 let own = planar(state.vel) * Ticks::SECONDS_PER_TICK;
                 let moved = planar(state.pos) - planar(before);
                 walk.thrown = walk.thrown.max((moved - own).length());
@@ -386,7 +389,9 @@ fn walk(
             walk.track.push(state.pos);
             walk.grounded.push(grounded);
             for contact in pressed(sim, state, 0.0, Vec2::ZERO) {
-                walk.deepest = walk.deepest.max(contact.depth);
+                if !walk.swam {
+                    walk.deepest = walk.deepest.max(contact.depth);
+                }
             }
             if let Some(wish) = wish {
                 let walls = holding(sim, state, wish);
@@ -870,7 +875,7 @@ fn main() {
     let mut report = String::from("# How a body meets her\n\n");
     let _ = writeln!(
         report,
-        "Seats stood every {} m on her floors, level and dry, and walked {} s in {} directions.\n",
+        "Seats stood every {} m on her floors, level and dry, and walked {} s in {} directions. Her pose keeps no cells here, so a body deep under her waterline swims in her dry rooms: from then on its walk is not judged for hops, depth or throws.\n",
         o.grid, o.seconds, o.dirs
     );
     report.push_str("| ship | starts | stood | walks | free | left the floor | cornered | pushing | slid | slide kept p5 | p50 | snag | buzz | hop | sunk_in | thrown |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
