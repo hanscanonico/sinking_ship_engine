@@ -11,7 +11,7 @@ use sim::ship_bonus_spot::ShipBonusSpot;
 use sim::ship_layout::ShipLayout;
 use sim::ship_prop::ShipProp;
 use sim::sim_math::SimMath;
-use sim::snapshot_field::{field, Snapshot};
+use sim::snapshot_field::{field, SnapValue, Snapshot};
 use sim::vec2::Vec2 as SimVec2;
 use sim::vec3::Vec3 as SimVec3;
 use std::sync::Arc;
@@ -236,6 +236,30 @@ pub fn prop_stood(
 const FURNITURE_TURN: f64 = 0.12;
 const FURNITURE_TURNS: f64 = 0.16;
 
+/// Radians a metre a second it leans the way it slides, over `LEAN_FROM` m/s, and at most.
+const SLIDE_LEAN: f64 = 0.03;
+const LEAN_FROM: f64 = 0.2;
+const SLIDE_LEANS: f64 = 0.07;
+
+fn speed_of(entry: &Snapshot) -> SimVec3 {
+    match entry.get("vel") {
+        Some(SnapValue::Vec3(vel)) => *vel,
+        _ => SimVec3::ZERO,
+    }
+}
+
+/// About its foot: its box never tips, so a shove shows in what is drawn of it (ADR 0283).
+fn slide_lean(then: &Snapshot, now: &Snapshot, alpha: f64) -> Mat4 {
+    let vel = speed_of(then).lerp(speed_of(now), alpha);
+    let speed = vel.x.hypot(vel.z);
+    let by = ((speed - LEAN_FROM) * SLIDE_LEAN).clamp(0.0, SLIDE_LEANS);
+    if by <= 0.0 {
+        return Mat4::IDENTITY;
+    }
+    let way = Vec3::new((vel.x / speed) as f32, 0.0, (vel.z / speed) as f32);
+    Mat4::from_axis_angle(Vec3::Y.cross(way), by as f32)
+}
+
 /// Where her loose furniture stands, and its move from where her data stood it; None gone.
 pub fn furniture_moved(
     prop: &ShipProp,
@@ -255,13 +279,17 @@ pub fn furniture_moved(
     let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
     let yaw = (moved * FURNITURE_TURN).min(FURNITURE_TURNS) * hand;
     let mut turn = Mat4::from_rotation_y(yaw as f32);
+    let mut slid = Mat4::IDENTITY;
     if state == PropBody::Floating {
         let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32;
         turn = Mat4::from_axis_angle(Vec3::new(0.6, 0.0, 0.8), lean) * turn;
+    } else if state == PropBody::Grounded {
+        slid = slide_lean(then, now, alpha);
     }
     let middle = Vec3::Y * (prop.height * 0.5) as f32;
     let (home, at) = (crate::axes::point(prop.pos), crate::axes::point(pos));
-    let out = Mat4::from_translation(at + middle) * turn * Mat4::from_translation(-home - middle);
+    let stood = Mat4::from_translation(middle) * turn * Mat4::from_translation(-home - middle);
+    let out = Mat4::from_translation(at) * slid * stood;
     Some((pos, out))
 }
 
@@ -432,6 +460,47 @@ mod tests {
         let (_, place) = prop_stood(&prop, 0, &afloat, &afloat, 0.0).expect("stood");
         let up = place.transform_vector3(Vec3::Y).normalize();
         assert!(up.y < 0.95 && up.y > 0.8, "afloat it leans: {up}");
+    }
+
+    #[test]
+    fn loose_furniture_leans_the_way_it_slides_and_stands_upright_at_rest() {
+        let at = SimVec3::new(12.0, 4.0, -2.0);
+        let up_of = |state: PropBody, speed: f64| {
+            let (prop, mut entry) = chair_at(at, state);
+            entry.insert("vel".into(), SnapValue::Vec3(SimVec3::new(speed, 0.0, 0.0)));
+            let (_, moved) = furniture_moved(&prop, 0, &entry, &entry, 0.5).expect("stood");
+            if state == PropBody::Grounded {
+                let foot = moved.transform_point3(crate::axes::point(prop.pos));
+                assert!(
+                    foot.distance(crate::axes::point(at)) < 1e-4,
+                    "its foot where it is"
+                );
+            }
+            moved.transform_vector3(Vec3::Y)
+        };
+        assert!(
+            up_of(PropBody::Grounded, 0.0).distance(Vec3::Y) < 1e-6,
+            "at rest"
+        );
+        assert!(
+            up_of(PropBody::Grounded, 0.15).distance(Vec3::Y) < 1e-6,
+            "crept by her list"
+        );
+        let pushed = up_of(PropBody::Grounded, 2.0);
+        assert!(
+            (pushed.x - 0.054f32.sin()).abs() < 1e-4 && pushed.z.abs() < 1e-6,
+            "{pushed}"
+        );
+        let thrown = up_of(PropBody::Grounded, 9.0);
+        assert!(
+            (thrown.x - 0.07f32.sin()).abs() < 1e-4,
+            "no further: {thrown}"
+        );
+        let afloat = up_of(PropBody::Floating, 2.0);
+        assert!(
+            afloat.distance(up_of(PropBody::Floating, 0.0)) < 1e-6,
+            "afloat as it was"
+        );
     }
 
     #[test]
