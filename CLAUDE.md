@@ -184,7 +184,8 @@ by `python tools/make_sounds.py` (numpy; ADR 0178, 0180, 0182, 0188): change the
 
 The soak (CPU, no window): bots-only matches played to their end, every tick checked
 (positions finite, seats on their floors, knockouts consistent, matches ending, no panic;
-stuck bots and eyes in her solids reported softly). Run it after changing the sim or the bots; a finding's repro line
+stuck bots, eyes in her solids and bodies thrown, moved 20 cm in a tick by no speed of their
+own (ADR 0278), reported softly). Run it after changing the sim or the bots; a finding's repro line
 replays with `--ships S --seeds N --seats K`, and `--trace FROM..TO --trace-seats a,b` follows
 it tick by tick (each seat's goal and next leg, her cargo). ADR 0020. A change to the bots is
 judged over 960 matches (`--ships barque,ferry,steamer,trawler,tug --seeds 1..192 --seats 8

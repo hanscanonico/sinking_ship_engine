@@ -21,7 +21,7 @@
 //! --cold                her shapes built by their first readers, on their ticks, not ahead
 //! --accept              this run's digests become the baseline's
 //! hard: non_finite left_world off_floor outside_hull knockouts unended panic leak replay
-//! soft: stuck eye_in_solid (ADR 0054). Exits 1 on a hard finding, or CHANGED unless --accept.
+//! soft: stuck eye_in_solid thrown (ADR 0054, 0278). Exits 1 on a hard finding, or CHANGED unless --accept.
 //! ```
 
 use bots::checks;
@@ -445,6 +445,8 @@ struct Finding {
 }
 
 const KEPT_PER_KIND: usize = 12;
+/// Metres a body is moved in a tick beyond its own speed, from which it is thrown (ADR 0271).
+const THROWN: f64 = 0.2;
 
 #[derive(Default)]
 struct Findings {
@@ -599,6 +601,8 @@ struct Watch {
     /// Ticks steeper than a body grips (SeatRules): it slides, then walks only along its corner.
     steep: i32,
     intents: [i32; Intent::COUNT as usize],
+    /// Where it stood a tick ago: its place, speed, piece, frame and body.
+    last: Option<(Vec3, Vec3, i32, i32, PlayerBody)>,
 }
 
 impl Watch {
@@ -611,6 +615,7 @@ impl Watch {
             grounded: 0,
             steep: 0,
             intents: [0; Intent::COUNT as usize],
+            last: None,
         }
     }
 
@@ -680,11 +685,43 @@ impl Checker {
         let rules = &sim.config.rules;
         for (i, p) in state.seats.iter().enumerate() {
             if !self.watcher.in_play(sim, p) {
+                self.watch[i].last = None;
                 continue;
             }
             let w = &mut self.watch[i];
             let seat = p.seat;
             let grounded = p.body == PlayerBody::Grounded;
+            let frame = state.up.get(p.piece as usize).copied().unwrap_or(0);
+            let before = w.last.replace((p.pos, p.vel, p.piece, frame, p.body));
+            if let Some((was, speed, piece, up, body)) = before {
+                // Beyond the speed it had or the speed it has: a shove gives its own after the move.
+                let beyond = |speed: Vec3| {
+                    let off = p.pos - was - speed * Ticks::SECONDS_PER_TICK;
+                    Vec2::new(off.x, off.z).length()
+                };
+                let thrown = beyond(speed).min(beyond(p.vel));
+                // A scramble places it by its own script; a hit-stop holds it with its speed kept.
+                let moved = p.climb_left == 0 && !p.is_frozen();
+                if piece == p.piece && up == frame && moved && thrown > THROWN {
+                    let near = state
+                        .seats
+                        .iter()
+                        .filter(|o| o.seat != seat && o.piece == p.piece)
+                        .map(|o| o.pos.distance_to(p.pos))
+                        .fold(f64::INFINITY, f64::min);
+                    out.add(Finding {
+                        kind: "thrown",
+                        hard: false,
+                        tick,
+                        seat,
+                        detail: format!(
+                            "{thrown:.2} m beyond its speed; {body:?} to {:?}, nearest seat {near:.2} m; {}",
+                            p.body,
+                            checks::place(&sim.config, p)
+                        ),
+                    });
+                }
+            }
 
             // Stuck: grounded, asking to walk, going nowhere.
             let at = Vec2::new(p.pos.x, p.pos.z);
