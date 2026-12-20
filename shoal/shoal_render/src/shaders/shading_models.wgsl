@@ -16,6 +16,8 @@ const SKIN_THIN_SPREAD: f32 = 0.8;
 const SKIN_SPREAD_LEAST: f32 = 0.2;
 // Penner's penumbra: shadow share s lets s^SKIN_PENUMBRA through, so red bleeds into its edge.
 const SKIN_PENUMBRA: vec3<f32> = vec3<f32>(0.78, 0.93, 1.0);
+// The most that curve may gain on s: deeper in shadow than a penumbra goes, it would glow red.
+const SKIN_PENUMBRA_MOST: f32 = 1.6;
 // Metres: a shadow's edge on skin is spread as far by the light scattered under it.
 const SKIN_SHADOW_SOFT: f32 = 0.02;
 // Thinness k = exp(-thickness / SKIN_THIN_METRES) lets k^SKIN_THROUGH_POWER through (Beer-Lambert).
@@ -285,7 +287,8 @@ fn shade_shadow_least() -> f32 {
 // Penner's penumbra on skin.
 fn shade_shadow(sh: f32) -> vec3<f32> {
     if (shade.kind == SHADE_SKIN) {
-        return pow(vec3<f32>(max(sh, 1e-6)), SKIN_PENUMBRA);
+        let gain = pow(vec3<f32>(max(sh, 1e-6)), SKIN_PENUMBRA - vec3<f32>(1.0));
+        return sh * min(gain, vec3<f32>(SKIN_PENUMBRA_MOST));
     }
     return vec3<f32>(sh);
 }

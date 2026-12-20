@@ -187,6 +187,40 @@ impl Shading {
 mod tests {
     use super::*;
 
+    /// ADR 0270: in full shadow the curve let 2e-5 of the sun's red through, 20 times its blue.
+    #[test]
+    fn skin_in_full_shadow_takes_nothing_of_the_sun() {
+        let wgsl = include_str!("shaders/shading_models.wgsl");
+        let after = |name: &str| {
+            let at = wgsl.find(name).unwrap_or_else(|| panic!("{name}")) + name.len();
+            wgsl[at..].split(';').next().unwrap().to_owned()
+        };
+        let numbers = |text: &str| -> Vec<f32> {
+            text.split(|c: char| !(c.is_ascii_digit() || c == '.'))
+                .filter_map(|word| word.parse().ok())
+                .collect()
+        };
+        let power = numbers(&after("const SKIN_PENUMBRA: vec3<f32> = vec3<f32>"));
+        let most = numbers(&after("const SKIN_PENUMBRA_MOST: f32 ="))[0];
+        assert_eq!(power.len(), 3);
+        assert!(wgsl.contains("return sh * min(gain, vec3<f32>(SKIN_PENUMBRA_MOST));"));
+        let power = [power[0], power[1], power[2]];
+        let through = |sh: f32| power.map(|p| sh * sh.max(1e-6).powf(p - 1.0).min(most));
+        assert_eq!(through(0.0), [0.0; 3]);
+        for sh in [1e-6f32, 1e-4, 1e-2, 0.05] {
+            let [red, _, blue] = through(sh);
+            assert!(red / blue <= most * 1.0001, "{sh}: {red} {blue}");
+        }
+        for sh in [0.2f32, 0.5, 0.9, 1.0] {
+            let [red, green, blue] = through(sh);
+            assert!(
+                (red - sh.powf(power[0])).abs() < 1e-6,
+                "a penumbra's red at {sh}"
+            );
+            assert!((green - sh.powf(power[1])).abs() < 1e-6 && (blue - sh).abs() < 1e-6);
+        }
+    }
+
     /// Standard all zeros, so a material that picks none reads as before.
     #[test]
     fn each_model_is_packed_as_shading_models_wgsl_reads_it() {
