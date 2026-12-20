@@ -187,7 +187,7 @@ The soak (CPU, no window): bots-only matches played to their end, every tick che
 stuck bots, eyes in her solids and bodies thrown, moved 20 cm in a tick by no speed of their
 own (ADR 0278), reported softly). Run it after changing the sim or the bots; a finding's repro line
 replays with `--ships S --seeds N --seats K`, and `--trace FROM..TO --trace-seats a,b` follows
-it tick by tick (each seat's goal and next leg, her cargo). ADR 0020. A change to the bots is
+it tick by tick (each seat's goal and next leg, her cargo, the bonuses aboard). ADR 0020. A change to the bots is
 judged over 960 matches (`--ships barque,ferry,steamer,trawler,tug --seeds 1..192 --seats 8
 --no-replay`, ~8 min) by distinct bots stuck and by each match's `events` in `report.json`
 (shoves landed, bonuses taken, seats out): fewer matches say little (ADR 0228). Her shapes are built ahead of each match, as the game builds them
