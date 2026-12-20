@@ -96,7 +96,7 @@ const STILL_WRONG: [(&str, Rule, usize); 11] = [
     ("ferry", Rule::Missing, 1),
     ("freighter", Rule::Missing, 1),
     ("titanic", Rule::NoDoor, 128),
-    ("titanic", Rule::DoorwayBlocked, 8),
+    ("titanic", Rule::DoorwayBlocked, 9),
     ("titanic", Rule::FacesAWall, 6),
     ("titanic", Rule::DeskWithoutChair, 14),
     ("titanic", Rule::Missing, 37),

@@ -27671,6 +27671,17 @@
     },
     {
       "class": "ShipBlocker",
+      "shape": 1,
+      "area": [0, 0, 0, 0],
+      "centre": [-90.74375, -2.6875],
+      "radius": 0.18,
+      "bottom": 2.75,
+      "top": 3.75,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
       "shape": 0,
       "area": [-4.9675, -1.03, 1.9975, 0.06],
       "centre": [0, 0],
