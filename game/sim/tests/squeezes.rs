@@ -2,6 +2,7 @@
 
 use crate::common;
 
+use sim::surfaces::Foot;
 use sim::surfaces::ObstacleBody;
 use sim::surfaces::RailBody;
 use std::sync::Arc;
@@ -31,32 +32,45 @@ const PRESSED: f64 = 0.001;
 
 #[test]
 fn a_body_never_squeezes_between_a_railing_and_a_wall() {
-    let rules = deck::rules();
-    for z in [0.32, 0.36, 0.4] {
-        let mut sim = sim(strip_layout());
+    // Ours (ADR 0275): the railing's free end lets it in as far as the strip has room for it.
+    for (bevel, z) in bevels()
+        .into_iter()
+        .flat_map(|b| [0.32, 0.36, 0.4].map(|z| (b, z)))
+    {
+        let rules = bevelled(bevel);
+        let room = (STRIP - rules.body_radius + rules.body_give) * bevel / rules.body_radius;
+        let mut sim = sim_under(strip_layout(), rules.clone());
         sims::place(&mut sim, 0, Vec3::new(1.2, 0.0, z), 0.0);
         for tick in 0..2 * Ticks::RATE {
             sims::step_frame(&mut sim, sims::frame(0, Vec2::LEFT, 0, f64::NAN), 1);
             let player = &sim.state.seats[0];
-            let at = format!("from z {z}, tick {tick} at {:?}", player.pos);
+            let at = format!("bevel {bevel}, from z {z}, tick {tick} at {:?}", player.pos);
             assert_clear(&sim, &rules, &at);
-            assert!(player.pos.x >= 0.0, "{at}: never in the strip");
+            assert!(player.pos.x >= -room - PRESSED, "{at}: never in the strip");
         }
 
         let player = &sim.state.seats[0];
-        assert_eq!(player.body, PlayerBody::Grounded, "from z {z}: on its feet");
-        assert_eq!(
-            player.surface, 0,
-            "from z {z}: on the deck at the strip's mouth"
-        );
+        let named = format!("bevel {bevel}, from z {z}");
+        assert_eq!(player.body, PlayerBody::Grounded, "{named}: on its feet");
+        if bevel == 0.0 {
+            assert_eq!(
+                player.surface, 0,
+                "{named}: on the deck at the strip's mouth"
+            );
+        }
     }
 }
 
 #[test]
 fn a_body_never_squeezes_between_a_stairs_side_and_a_wall() {
-    let rules = deck::rules();
-    for x in [0.11, 0.2, 0.3] {
-        let mut sim = sim(pocket_layout());
+    // Ours (ADR 0275): the stair's side holds it by less at first, as far in as the pocket has room.
+    for (bevel, x) in bevels()
+        .into_iter()
+        .flat_map(|b| [0.11, 0.2, 0.3].map(|x| (b, x)))
+    {
+        let rules = bevelled(bevel);
+        let room = (POCKET - rules.body_radius + rules.body_give) * bevel / rules.body_radius;
+        let mut sim = sim_under(pocket_layout(), rules.clone());
         sims::place(&mut sim, 0, Vec3::new(x, 0.0, 0.25), 0.0);
         let mut deepest: f64 = 0.0;
         for tick in 0..2 * Ticks::RATE {
@@ -65,7 +79,7 @@ fn a_body_never_squeezes_between_a_stairs_side_and_a_wall() {
             assert_clear(
                 &sim,
                 &rules,
-                &format!("from x {x}, tick {tick} at {:?}", player.pos),
+                &format!("bevel {bevel}, from x {x}, tick {tick} at {:?}", player.pos),
             );
             deepest = SimMath::min(deepest, player.pos.z);
         }
@@ -76,7 +90,10 @@ fn a_body_never_squeezes_between_a_stairs_side_and_a_wall() {
 
         // The stair's solid side stands a step over the deck where its height does.
         let mouth = -rules.step_height / RISE * 3.25;
-        assert!(deepest > mouth, "from x {x}: never past the pocket's mouth");
+        assert!(
+            deepest > mouth - room - PRESSED,
+            "bevel {bevel}, from x {x}: never past the pocket's mouth"
+        );
     }
 }
 
@@ -110,8 +127,13 @@ fn a_body_squeezes_down_a_flight_as_narrow_as_her_narrowest() {
 
 fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
     let player = &sim.state.seats[0];
+
     let surfaces = sim.surfaces.borrow();
-    let mut held = surfaces.obstacle_contacts(
+    let foot = Foot {
+        round: 0.0,
+        bevel: rules.end_bevel,
+    };
+    let mut held = surfaces.footed_contacts(
         &ObstacleBody {
             ship_point: player.pos,
             radius: rules.body_radius,
@@ -122,8 +144,9 @@ fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
             crawl_reach: -1.0,
             there: false,
         },
-        None,
+        foot,
     );
+    // As it stands there: come from where it is, a body a free end let in is held by less.
     held.extend(surfaces.rail_contacts(
         &RailBody {
             ship_point: player.pos,
@@ -132,8 +155,9 @@ fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
             step: rules.step_height,
             railing_height: rules.railing_height,
             near: false,
+            bevel: rules.end_bevel,
         },
-        None,
+        Some(Vec2::new(player.pos.x, player.pos.z)),
         None,
     ));
     let mut deepest = 0.0;
@@ -141,11 +165,28 @@ fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
         deepest = SimMath::max(deepest, contact.depth);
     }
 
+    // Ours narrows to a point: there a body gives as between two walls.
+    let give = if rules.end_bevel > 0.0 {
+        rules.body_give
+    } else {
+        0.0
+    };
     assert!(
-        deepest <= PRESSED,
+        deepest <= give + PRESSED,
         "{at}: pressed {} m in",
         SimText::fixed(deepest, 3)
     );
+}
+
+/// The reference's square ends, then ours.
+fn bevels() -> [f64; 2] {
+    [0.0, deck::rules().end_bevel]
+}
+
+fn bevelled(bevel: f64) -> BrawlRules {
+    let mut rules = deck::rules();
+    rules.end_bevel = bevel;
+    rules
 }
 
 fn sim(layout: ShipLayout) -> MatchSim {
@@ -393,4 +434,133 @@ fn layout(areas: &[Rect2], heights: &[f64], walls: &[Rect2]) -> ShipLayout {
         spawns: vec![Vec3::new(2.0, 0.0, 2.0)],
         ..ShipLayout::default()
     }
+}
+
+/// The furthest a tick moved seat 0 by no stride of its own, walked `way` from `start` a second.
+fn thrown(sim: &mut MatchSim, start: Vec3, way: Vec2) -> (f64, Vec<Vec3>) {
+    let stride = sim.config.rules.walk_speed * Ticks::SECONDS_PER_TICK;
+    let track = walked(sim, start, way, 1);
+    let mut before = start;
+    let mut most: f64 = 0.0;
+    for at in &track {
+        let moved = Vec2::new(at.x - before.x, at.z - before.z);
+        let own = way * SimMath::clamp(moved.dot(way), 0.0, stride);
+        most = SimMath::max(most, (moved - own).length());
+        before = *at;
+    }
+
+    (most, track)
+}
+
+/// Two floors side by side along z = 0, a railing between them from x = 0 to 4: both its ends free.
+fn gate_layout() -> ShipLayout {
+    let mut made = layout(
+        &[
+            Rect2::from_xywh(-5.0, 0.0, 10.0, 3.0),
+            Rect2::from_xywh(-5.0, -3.0, 10.0, 3.0),
+        ],
+        &[0.0, 0.0],
+        &[],
+    );
+    made.railings = vec![ShipRailing {
+        platform: 0,
+        from: Vec2::new(0.0, 0.0),
+        to: Vec2::new(4.0, 0.0),
+    }];
+    made
+}
+
+#[test]
+fn a_railings_free_end_lets_in_a_body_that_comes_in_by_it() {
+    let rules = deck::rules();
+    assert!(rules.end_bevel > 0.0, "ours");
+    let beside = Vec3::new(-1.0, 0.0, 0.1);
+    let (ours, track) = thrown(&mut sim(gate_layout()), beside, Vec2::RIGHT);
+    assert!(ours < 0.2, "let in a little a tick: {ours}");
+    let last = track[track.len() - 1];
+    sims::within(last.z, rules.body_radius, PRESSED, "then held whole");
+
+    // Walked into her from her own floor, a hair from her end: held whole, as the reference holds.
+    let within = Vec3::new(0.1, 0.0, 1.0);
+    let track = walked(&mut sim(gate_layout()), within, Vec2::UP, 1);
+    let last = track[track.len() - 1];
+    sims::within(last.z, rules.body_radius, PRESSED, "held whole by her end");
+
+    // The reference's: a body past her end, then in her span, is put a radius off her at once.
+    let (theirs, _) = thrown(
+        &mut sim_under(gate_layout(), bevelled(0.0)),
+        beside,
+        Vec2::RIGHT,
+    );
+    assert!(theirs > 0.25, "the reference throws it: {theirs}");
+}
+
+/// A well's floor in the corner x, z > 0 of two railings from the origin, floors round it.
+fn well_layout() -> ShipLayout {
+    let mut made = layout(
+        &[
+            Rect2::from_xywh(-5.0, -5.0, 10.0, 5.0),
+            Rect2::from_xywh(-5.0, 0.0, 5.0, 5.0),
+            Rect2::from_xywh(0.0, 0.0, 5.0, 5.0),
+        ],
+        &[0.0, 0.0, 0.0],
+        &[],
+    );
+    made.railings = [Vec2::new(4.0, 0.0), Vec2::new(0.0, 4.0)]
+        .into_iter()
+        .map(|to| ShipRailing {
+            platform: 2,
+            from: Vec2::ZERO,
+            to,
+        })
+        .collect();
+    made
+}
+
+#[test]
+fn a_corner_of_two_railings_is_round() {
+    let rules = deck::rules();
+    assert!(rules.end_bevel > 0.0 && rules.rail_near, "ours");
+    let start = Vec3::new(-1.0, 0.0, -1.1);
+    let way = Vec2::new(1.0, 1.0).normalized();
+    let (ours, track) = thrown(&mut sim(well_layout()), start, way);
+    assert!(ours < 0.2, "walked round it: {ours}");
+    for at in &track {
+        let from_corner = Vec2::new(at.x, at.z).length();
+        assert!(
+            from_corner > rules.body_radius - PRESSED,
+            "a radius off the corner: {at:?}"
+        );
+        assert!(at.x < 0.0 || at.z < 0.0, "never in the well: {at:?}");
+    }
+
+    // The reference's: walked through the corner into both spans, thrown back out of them.
+    let (theirs, _) = thrown(&mut sim_under(well_layout(), bevelled(0.0)), start, way);
+    assert!(theirs > 0.25, "the reference throws it: {theirs}");
+}
+
+/// The pocket's stair with no wall beside it.
+fn stair_layout() -> ShipLayout {
+    let mut made = pocket_layout();
+    made.blockers.clear();
+    made
+}
+
+#[test]
+fn a_stairs_side_holds_a_body_by_less_where_it_tops_a_step() {
+    let rules = deck::rules();
+    assert!(rules.end_bevel > 0.0, "ours");
+    let beside = Vec3::new(0.11, 0.0, 0.25);
+    let (ours, track) = thrown(&mut sim(stair_layout()), beside, Vec2::UP);
+    assert!(ours < 0.2, "put out of it a little a tick: {ours}");
+    let last = track[track.len() - 1];
+    sims::within(last.x, rules.body_radius, PRESSED, "then held whole");
+
+    // The reference's: a wall from where it tops a step, a body beside its low end put out at once.
+    let (theirs, _) = thrown(
+        &mut sim_under(stair_layout(), bevelled(0.0)),
+        beside,
+        Vec2::UP,
+    );
+    assert!(theirs > 0.25, "the reference throws it: {theirs}");
 }

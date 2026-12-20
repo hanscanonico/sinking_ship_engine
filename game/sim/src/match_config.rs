@@ -835,6 +835,7 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",ColdRegen=" => cold_regen,
     ",CornerRest=" => corner_rest,
     ",FootRound=" => foot_round,
+    ",EndBevel=" => end_bevel,
     ",CrateAdriftDepth=" => crate_adrift_depth,
     ",CrateAgroundSlack=" => crate_aground_slack,
     ",CrateBraceReduction=" => crate_brace_reduction,

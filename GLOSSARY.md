@@ -239,7 +239,8 @@ A structure standing on one of her open decks.
 _Avoid_: cabin, superstructure, building
 
 **Railing**:
-A span along a deck's edge that stops a body until it breaks or the body vaults it.
+A span along a deck's edge that stops a body until it breaks or the body vaults it. An end
+that comes to no other railing is a **free end**; where two ends meet is a **corner**.
 _Avoid_: rail, fence, barrier
 
 **Prop**:

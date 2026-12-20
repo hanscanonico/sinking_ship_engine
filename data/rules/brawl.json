@@ -10,6 +10,7 @@
   "rail_near": true,
   "corner_rest": 0.03,
   "foot_round": 0.4,
+  "end_bevel": 0.4,
   "body_height": 1.7,
   "gravity": 20.0,
   "body_restitution": 0.2,

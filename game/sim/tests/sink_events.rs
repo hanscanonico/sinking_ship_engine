@@ -299,6 +299,7 @@ fn failed_railing_stops_holding() {
                     step: rules.step_height,
                     railing_height: rules.railing_height,
                     near: false,
+                    bevel: 0.0,
                 },
                 None,
                 None,

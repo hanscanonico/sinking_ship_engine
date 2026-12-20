@@ -122,6 +122,7 @@ fn calm(ship: &str, reference: bool) -> Arc<MatchConfig> {
         rules.rail_near = false;
         rules.corner_rest = 0.0;
         rules.foot_round = 0.0;
+        rules.end_bevel = 0.0;
     }
 
     let seats = (SEATS as i32).min(base.ship.max_seats);
@@ -281,6 +282,7 @@ fn pressed(sim: &MatchSim, seat: &PlayerState, wider: f64, ahead: Vec2) -> Vec<C
                 step: rules.step_height,
                 railing_height: rules.railing_height,
                 near: rules.rail_near,
+                bevel: rules.end_bevel,
             },
             Some(planar(seat.pos)),
             None,

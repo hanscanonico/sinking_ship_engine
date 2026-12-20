@@ -7,6 +7,7 @@ use crate::player_state::{PlayerBody, PlayerState};
 use crate::prop_state::PropState;
 use crate::sim_math::SimMath;
 use crate::surfaces;
+use crate::surfaces::Foot;
 use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
@@ -32,15 +33,17 @@ impl BodyHold {
             crawl = f64::INFINITY;
         }
 
-        let mut round = 0.0;
+        let mut foot = Foot::FLAT;
         if player.body == PlayerBody::Airborne {
             step = Movement::AIR_STEP;
-            round = rules.foot_round;
+            foot.round = rules.foot_round;
         } else if player.body == PlayerBody::Swimming {
             step = swim_step;
+        } else {
+            foot.bevel = rules.end_bevel;
         }
 
-        surfaces.round_contacts(
+        surfaces.footed_contacts(
             &ObstacleBody {
                 ship_point: feet,
                 radius: rules.body_radius,
@@ -51,7 +54,7 @@ impl BodyHold {
                 crawl_reach: -1.0,
                 there: true,
             },
-            round,
+            foot,
         )
     }
 

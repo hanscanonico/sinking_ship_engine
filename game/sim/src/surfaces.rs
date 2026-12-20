@@ -59,6 +59,22 @@ pub struct ObstacleBody {
     pub there: bool,
 }
 
+/// What is ours of how a body meets a top; `FLAT` the reference's.
+#[derive(Clone, Copy, Debug)]
+pub struct Foot {
+    /// Metres: off its feet, a top's edge its feet drop past holds it by a ball's reach (ADR 0271).
+    pub round: f64,
+    /// Metres along a stair's side, from where it tops a step, over which it holds less (ADR 0275).
+    pub bevel: f64,
+}
+
+impl Foot {
+    pub const FLAT: Foot = Foot {
+        round: 0.0,
+        bevel: 0.0,
+    };
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct RailBody {
     pub ship_point: Vec3,
@@ -68,6 +84,76 @@ pub struct RailBody {
     pub railing_height: f64,
     /// Walking, it meets every railing at its height, whichever platform's (BrawlRules.rail_near).
     pub near: bool,
+    /// Metres from a railing's free end over which it lets in a body come by it (ADR 0275). 0: square.
+    pub bevel: f64,
+}
+
+/// How a body reaches a railing: by `radius`; what is ours by `bevel` and where it `came` from.
+#[derive(Clone, Copy, Debug)]
+pub struct RailReach {
+    pub radius: f64,
+    /// Metres from a free end over which a body that came in by it is held by less (ADR 0275).
+    pub bevel: f64,
+    /// Where it stood a tick ago; `Vec2::INF` unknown.
+    pub came: Vec2,
+}
+
+impl RailReach {
+    /// The reference's: her railings' ends square, their corners open.
+    pub fn square(radius: f64) -> RailReach {
+        RailReach {
+            radius,
+            bevel: 0.0,
+            came: Vec2::INF,
+        }
+    }
+}
+
+/// Metres short of its radius a body a railing holds may read off her line.
+const RAIL_HELD: f64 = 0.02;
+/// Metres between a railing's end and another railing under which they meet.
+const RAILS_MEET: f64 = 0.05;
+/// Metres between two decks under which their railings are of one level.
+const RAILS_LEVEL: f64 = 0.5;
+
+/// What a railing's end comes to: nothing, another railing's end, or another's run.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum RailEnd {
+    Free,
+    Joined(i32),
+    Met,
+}
+
+fn rail_ends(railings: &[ShipRailing], platforms: &[ShipPlatform]) -> Vec<[RailEnd; 2]> {
+    let deck = |railing: &ShipRailing| platforms[railing.platform as usize].height;
+    let comes_to = |index: usize, end: Vec2| {
+        let mut found = RailEnd::Free;
+        for (other, met) in railings.iter().enumerate() {
+            if other == index
+                || SimMath::abs(deck(met) - deck(&railings[index])) >= RAILS_LEVEL
+                || end.x <= SimMath::min(met.from.x, met.to.x) - RAILS_MEET
+                || end.x >= SimMath::max(met.from.x, met.to.x) + RAILS_MEET
+            {
+                continue;
+            }
+
+            if (met.from - end).length() < RAILS_MEET || (met.to - end).length() < RAILS_MEET {
+                return RailEnd::Joined(other as i32);
+            }
+
+            let closest = Geometry2D::get_closest_point_to_segment(end, met.from, met.to);
+            if (closest - end).length() < RAILS_MEET {
+                found = RailEnd::Met;
+            }
+        }
+
+        found
+    };
+    railings
+        .iter()
+        .enumerate()
+        .map(|(index, railing)| [comes_to(index, railing.from), comes_to(index, railing.to)])
+        .collect()
 }
 
 /// `aim`: where to swim for it; past a ladder's hold under a deck flaring over it, else `stand`.
@@ -96,6 +182,8 @@ pub struct Surfaces {
     pub(crate) railings: Arc<Vec<ShipRailing>>,
     /// Unit normals pointing onto the platform.
     pub(crate) rail_normals: Arc<Vec<Vec2>>,
+    /// Each railing's ends, `from` then `to`, among the railings of its level.
+    pub(crate) rail_ends: Arc<Vec<[RailEnd; 2]>>,
     /// A body on a deck meets no other deck's railings.
     pub(crate) platform_rails: Arc<Vec<Vec<i32>>>,
     pub(crate) layout: Arc<ShipLayout>,
@@ -167,6 +255,7 @@ impl Surfaces {
             platform_rails[railing.platform as usize].push(index as i32);
         }
 
+        let rail_ends = rail_ends(&railings, &platforms);
         let mut ladder_normals = Vec::with_capacity(layout.ladders.len());
         for ladder in &layout.ladders {
             ladder_normals.push(onto(&platforms, ladder.platform, ladder.from, ladder.to));
@@ -252,6 +341,7 @@ impl Surfaces {
             blockers: Arc::new(blockers),
             railings: Arc::new(railings),
             rail_normals: Arc::new(rail_normals),
+            rail_ends: Arc::new(rail_ends),
             platform_rails: Arc::new(platform_rails),
             layout,
             rules: grid,
@@ -289,6 +379,7 @@ impl Surfaces {
             blockers: Arc::clone(&like.blockers),
             railings: Arc::clone(&like.railings),
             rail_normals: Arc::clone(&like.rail_normals),
+            rail_ends: Arc::clone(&like.rail_ends),
             platform_rails: Arc::clone(&like.platform_rails),
             rules: Arc::clone(&like.rules),
             stands: PropStands::new(&layout, bounds),
@@ -654,9 +745,9 @@ impl Surfaces {
         ObstacleContacts::contacts(self, body, into)
     }
 
-    /// As `obstacle_contacts`, of a body off its feet whose foot is round by `round` (ADR 0271).
-    pub fn round_contacts(&self, body: &ObstacleBody, round: f64) -> Vec<Contact> {
-        ObstacleContacts::contacts_round(self, body, round)
+    /// As `obstacle_contacts`, of a body whose foot is not the reference's (ADR 0271, 0275).
+    pub fn footed_contacts(&self, body: &ObstacleBody, foot: Foot) -> Vec<Contact> {
+        ObstacleContacts::contacts_footed(self, body, foot)
     }
 
     /// As `obstacle_contacts`, of a box prop: its inner half `half`, the body's radius its corners'.
@@ -693,14 +784,6 @@ impl Surfaces {
         came_from: Option<Vec2>,
         into: Option<&[Contact]>,
     ) -> Vec<Contact> {
-        let RailBody {
-            ship_point,
-            radius,
-            surface,
-            step,
-            railing_height,
-            near: _,
-        } = *body;
         if let Some(came_from) = came_from {
             if came_from != Vec2::INF {
                 return RailContacts::walked(self, body, came_from, into);
@@ -708,15 +791,7 @@ impl Surfaces {
         }
 
         let mut contacts = Vec::new();
-        RailContacts::standing(
-            self,
-            surface,
-            ship_point,
-            radius,
-            step,
-            railing_height,
-            &mut contacts,
-        );
+        RailContacts::standing(self, body, body.surface, Vec2::INF, &mut contacts);
         PlaneShapes::deepest_per_direction(contacts)
     }
 
@@ -774,7 +849,8 @@ impl Surfaces {
             }
 
             let radius = radius + Self::reach_across(half, self.rail_normals[index as usize]);
-            if let Some(contact) = self.rail_contact(index, point, radius, false) {
+            if let Some(contact) = self.rail_contact(index, point, RailReach::square(radius), false)
+            {
                 contacts.push(contact);
             }
         }
@@ -1481,7 +1557,14 @@ impl Surfaces {
     }
 
     /// Pushes onto its platform's side (off it when `off`); None when clear of its span.
-    pub fn rail_contact(&self, index: i32, point: Vec2, radius: f64, off: bool) -> Option<Contact> {
+    pub fn rail_contact(
+        &self,
+        index: i32,
+        point: Vec2,
+        reach: RailReach,
+        off: bool,
+    ) -> Option<Contact> {
+        let radius = reach.radius;
         let railing = &self.railings[index as usize];
         let offset = point - railing.from;
         let normal = if off {
@@ -1499,10 +1582,87 @@ impl Surfaces {
         let span = railing.to - railing.from;
         let along = offset.dot(span) / span.length_squared();
         if along < 0.0 || along > 1.0 {
-            return None;
+            let end = usize::from(along > 1.0);
+            return (reach.bevel > 0.0)
+                .then(|| self.rail_corner(index, end, point, radius))
+                .flatten();
+        }
+
+        let held = self.rail_reach(index, point, reach);
+        if held < radius {
+            return (inside < held).then(|| Contact::new(normal, held - inside, index));
         }
 
         Some(Contact::new(normal, radius - inside, index))
+    }
+
+    /// Past an end joined to another railing's, past that one's too: their corner is round (ADR 0275).
+    fn rail_corner(&self, index: i32, end: usize, point: Vec2, radius: f64) -> Option<Contact> {
+        let RailEnd::Joined(other) = self.rail_ends[index as usize][end] else {
+            return None;
+        };
+
+        let railing = &self.railings[index as usize];
+        let corner = if end == 0 { railing.from } else { railing.to };
+        let joined = &self.railings[other as usize];
+        let span = joined.to - joined.from;
+        let along = (point - joined.from).dot(span) / span.length_squared();
+        if (0.0..=1.0).contains(&along) || self.rail_gone[other as usize] == 1 {
+            return None;
+        }
+
+        let offset = point - corner;
+        let distance = offset.length();
+        (distance > 0.0 && distance < radius)
+            .then(|| Contact::new(offset / distance, radius - distance, index))
+    }
+
+    /// How far it holds a body there: its radius; one that came in by a free end, less (ADR 0275).
+    pub(crate) fn rail_reach(&self, index: i32, point: Vec2, reach: RailReach) -> f64 {
+        let RailReach {
+            radius,
+            bevel,
+            came,
+        } = reach;
+        // An end joined to a railing since broken is free.
+        let [from, to] = self.rail_ends[index as usize].map(|end| match end {
+            RailEnd::Free => true,
+            RailEnd::Joined(other) => self.rail_gone[other as usize] == 1,
+            RailEnd::Met => false,
+        });
+        if bevel <= 0.0 || came == Vec2::INF || !(from || to) {
+            return radius;
+        }
+
+        let railing = &self.railings[index as usize];
+        let span = railing.to - railing.from;
+        let length = span.length();
+        let along = (point - railing.from).dot(span) / length;
+        let came_along = (came - railing.from).dot(span) / length;
+        let mut from_end = f64::INFINITY;
+        let mut came_from_end = f64::INFINITY;
+        if from {
+            from_end = along;
+            came_from_end = came_along;
+        }
+
+        if to && length - along < from_end {
+            from_end = length - along;
+            came_from_end = length - came_along;
+        }
+
+        if from_end >= bevel {
+            return radius;
+        }
+
+        // Past the end a tick ago, or already nearer her line than a body walked into her gets.
+        let across = SimMath::abs((came - railing.from).dot(self.rail_normals[index as usize]));
+        let by_the_end = came_from_end < 0.0 || across < radius - RAIL_HELD;
+        if !by_the_end {
+            return radius;
+        }
+
+        radius * SimMath::max(from_end, 0.0) / bevel
     }
 
     /// A funnel or a mast: nothing a swimmer climbs onto.
@@ -1590,6 +1750,7 @@ impl Surfaces {
                     step,
                     railing_height: rules.railing_height,
                     near: false,
+                    bevel: 0.0,
                 },
                 None,
                 None,

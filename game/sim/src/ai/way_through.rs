@@ -262,6 +262,7 @@ impl WayThrough {
                                 step: rules.step_height,
                                 railing_height: rules.railing_height,
                                 near: rules.rail_near,
+                                bevel: rules.end_bevel,
                             },
                             Some(came),
                             None,
