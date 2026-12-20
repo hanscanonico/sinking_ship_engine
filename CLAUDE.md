@@ -205,7 +205,8 @@ Her contacts as a player feels them (CPU, ~40 s for the fleet; ADR 0264): on her
 dry, seats stood on a 1.5 m grid over her floors and walked 2 s each of 16 ways into whatever
 holds them; a walk is a finding when it snags (stopped where a wall owes a slide), buzzes
 (walks and gets nowhere), hops off a level floor, ends a tick sunk 10 cm in her, or is thrown
-(moved 20 cm in a tick by no speed of its own). Run it before and after changing how a body
+(moved 20 cm in a tick by no speed of its own); deep under her waterline a body swims in
+her dry rooms there, and its walk is judged no further. Run it before and after changing how a body
 meets her (movement, surfaces, railings, props) or her layout, and compare the counts: the
 fleet is not clean (`thrown` among her cargo and under a deck's edge over a stair), so CI does
 not run it. It ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).
