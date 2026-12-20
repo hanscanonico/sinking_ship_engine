@@ -147,6 +147,44 @@ fn no_lamp_lights_from_over_its_own_bulb() {
     assert_eq!(passages, 5);
 }
 
+/// ADR 0273: the steamer's steering gear rises into her poop space, a cell that lists no room.
+#[test]
+fn a_lamp_hung_up_into_a_cell_of_no_room_takes_its_own_rooms_power() {
+    let layout = common::ship("steamer");
+    let structure = layout.structure.clone().expect("her cells");
+    let map = CellMap::new(structure.clone());
+    let own = (structure.cells.iter())
+        .position(|cell| cell.rooms.iter().any(|name| name == "steering gear"))
+        .expect("the cell that lists her steering gear");
+    for (rest, its, said) in [
+        (Power::Dark, Power::Main, "lit by its own cell alone"),
+        (Power::Main, Power::Dark, "dark with its own cell"),
+    ] {
+        let mut lamps = lamps_of(&layout);
+        let mut pose = afloat(&layout, rest, 0.0);
+        pose.lit[own] = its as u8;
+        lamps.show(&pose, None);
+        let mut hung_up = 0;
+        for index in 0..lamps.count() {
+            let lamp = lamps.lamp(index);
+            let at = map.cell_at(lamp.place);
+            let listed = at >= 0 && !structure.cells[at as usize].rooms.is_empty();
+            if layout.rooms[lamp.room].name == "steering gear" {
+                assert!(!listed, "her steering gear's lamps hang in her poop space");
+                assert_eq!(lamps.power(index), its, "{said}");
+                hung_up += 1;
+            } else if listed && at as usize != own {
+                assert_eq!(
+                    lamps.power(index),
+                    rest,
+                    "a lamp in a cell of rooms is that cell's"
+                );
+            }
+        }
+        assert_eq!(hung_up, 2);
+    }
+}
+
 #[test]
 fn her_lamps_placed_over_the_index_are_those_scanned() {
     for name in ["steamer", "titanic", "trawler"] {

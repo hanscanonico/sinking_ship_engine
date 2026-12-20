@@ -12,6 +12,7 @@ use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_power::Power;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// A filament lamp of some seventy candlepower in an opal globe.
@@ -237,6 +238,8 @@ struct State {
     was: Power,
     dropped: f64,
     cell: i32,
+    /// The cell listing its room, nearest its light: its power where its light's cell holds no room.
+    own: i32,
     on: bool,
     down_on: bool,
     shadow: bool,
@@ -250,6 +253,37 @@ struct Scratch {
     lamps_by: Vec<(f64, usize)>,
     ranked_in: Vec<bool>,
     turned: Vec<(f32, usize)>,
+}
+
+/// Per room name, the cells listing it.
+fn listing(layout: &ShipLayout) -> HashMap<&str, Vec<usize>> {
+    let mut listing: HashMap<&str, Vec<usize>> = HashMap::new();
+    let cells = layout.structure.iter().flat_map(|s| s.cells.iter());
+    for (index, cell) in cells.enumerate() {
+        for name in &cell.rooms {
+            listing.entry(name.as_str()).or_default().push(index);
+        }
+    }
+    listing
+}
+
+/// Of `cells`, the nearest to `place`, the lower index of two as near; NONE of none.
+fn own_cell(layout: &ShipLayout, cells: Option<&Vec<usize>>, place: Vec3) -> i32 {
+    let (Some(structure), Some(cells)) = (&layout.structure, cells) else {
+        return CellMap::NONE;
+    };
+    let away = |index: usize| {
+        let cell = &structure.cells[index];
+        let out = |at: f64, low: f64, high: f64| (low - at).max(at - high).max(0.0);
+        let x = out(place.x, cell.low.x, cell.high.x);
+        let y = out(place.y, cell.low.y, cell.high.y);
+        let z = out(place.z, cell.low.z, cell.high.z);
+        (x * x) + (y * y) + (z * z)
+    };
+    let nearest = cells
+        .iter()
+        .min_by(|a, b| away(**a).total_cmp(&away(**b)).then(a.cmp(b)));
+    nearest.map_or(CellMap::NONE, |&index| index as i32)
 }
 
 /// Of two as near, the lower index (C#'s sort was unstable).
@@ -295,6 +329,7 @@ impl ShipLamps {
         let mut lamps = Vec::new();
         let mut states = Vec::new();
         let mut planned = 0;
+        let listing = listing(&layout);
         for (index, hung) in &plan.lit {
             let room: &ShipRoom = &layout.rooms[*index];
             for one in hung {
@@ -328,6 +363,7 @@ impl ShipLamps {
                     was: Power::Dark,
                     dropped: f64::NEG_INFINITY,
                     cell: -2,
+                    own: own_cell(&layout, listing.get(room.name.as_str()), place),
                     on: false,
                     down_on: false,
                     shadow: false,
@@ -434,7 +470,15 @@ impl ShipLamps {
 
         let state = &mut self.states[index];
         if state.cell == -2 {
-            state.cell = pose.cell_at(place);
+            let at = pose.cell_at(place);
+            // The sim lights no cell that lists no room: a lamp hung up into one is its room's.
+            let roomless = pose.cells.as_deref().is_none_or(|cells| {
+                at == CellMap::NONE || cells.structure().cells[at as usize].rooms.is_empty()
+            });
+            state.cell = match roomless && state.own != CellMap::NONE {
+                true => state.own,
+                false => at,
+            };
         }
 
         if state.cell == CellMap::NONE {
