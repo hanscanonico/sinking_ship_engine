@@ -77,6 +77,7 @@ pub struct MatchView {
     duck: view::EyeDuck,
     /// ADR 0269.
     step: view::StepEase,
+    throw: view::ThrowEase,
     head: HeadMotion,
     /// This frame's, as `follow` moved it.
     carried: Head,
@@ -102,6 +103,7 @@ impl MatchView {
             kicked: -1,
             duck: view::EyeDuck::default(),
             step: view::StepEase::default(),
+            throw: view::ThrowEase::default(),
             head: HeadMotion::default(),
             carried: Head::default(),
         }
@@ -278,6 +280,7 @@ impl MatchView {
             if ghost.walk.active {
                 self.duck = view::EyeDuck::default();
                 self.step = view::StepEase::default();
+                self.throw = view::ThrowEase::default();
                 let (yaw, pitch) = (ghost.yaw, ghost.pitch);
                 return Some(view::ghost_eye(
                     &game.then,
@@ -291,6 +294,7 @@ impl MatchView {
         let Some(seat) = self.eyes() else {
             self.duck = view::EyeDuck::default();
             self.step = view::StepEase::default();
+            self.throw = view::ThrowEase::default();
             return None;
         };
         let game = self.game.as_ref()?;
@@ -307,6 +311,8 @@ impl MatchView {
         };
         let free = (over, height - game.now.rules.step_height);
         let stepping = self.step.step(at, rise, self.alpha, dt, free);
+        let throw = view::throw(&game.then, &game.now, seat);
+        let thrown = self.throw.step(at, throw, self.alpha, dt);
         let felt = felt(game, seat, yaw, self.alpha);
         let head = self.head.step(seat, &felt, strength, dt as f32);
         // A crawler's eye is near its floor: lowered by no more than a share of its height.
@@ -321,6 +327,7 @@ impl MatchView {
             self.alpha,
         );
         let camera = view::raised(camera, &game.then, &game.now, seat, (stepping, self.alpha));
+        let camera = view::shifted(camera, &game.then, &game.now, seat, (thrown, self.alpha));
         self.carried = head;
         Some(camera)
     }

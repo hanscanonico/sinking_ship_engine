@@ -161,6 +161,10 @@ pub struct SeatSeen {
     pub body: PlayerBody,
     /// It stands on a ramp: its feet rise as it walks, by no step (ADR 0269).
     pub sloped: bool,
+    /// In her piece's ship space, a second.
+    pub vel: Vec3,
+    /// Moved by no speed of its own: a scramble's script, a hit-stop's hold.
+    pub carried: bool,
 }
 
 /// `alpha` of the way from `then` to `now`.
@@ -1245,6 +1249,8 @@ pub(crate) fn seen(
             facing: seat.facing,
             body: seat.body,
             sloped: surfaces.is_ramp(seat.surface),
+            vel: seat.vel,
+            carried: seat.is_climbing() || seat.is_frozen(),
         })
         .collect();
     Seen {
@@ -1827,6 +1833,48 @@ mod tests {
         assert!(
             fastest_eye < fastest_feet * 0.25,
             "the eye {fastest_eye} m a frame, the feet {fastest_feet}"
+        );
+    }
+
+    /// ADR 0279: what is drawn of a seat moves a third as far in a frame as a throw moves it.
+    #[test]
+    fn what_is_drawn_eases_after_the_throws_a_match_gives_its_seats() {
+        use crate::view::{self, ThrowEase};
+        let (mut game, ..) = watched("trawler", Vec::new());
+        let seats = game.now.seats.len();
+        let mut eases = vec![ThrowEase::default(); seats];
+        let mut last = vec![None::<(glam::DVec3, glam::DVec3)>; seats];
+        let mut throws = 0;
+        let (mut farthest_seat, mut farthest_drawn) = (0.0f64, 0.0f64);
+        for _ in 0..90 * sim::ticks::Ticks::RATE {
+            game.step();
+            let (then, now) = (&game.then, &game.now);
+            for seat in 0..seats {
+                let throw = view::throw(then, now, seat);
+                throws += usize::from(throw != glam::DVec3::ZERO);
+                // Two frames a tick, as at 60 a second; beyond what the tick moved it but for the throw.
+                let moved = view::dvec(now.seats[seat].feet - then.seats[seat].feet);
+                let own = (moved - throw) / 2.0;
+                for alpha in [0.5, 1.0] {
+                    let (feet, _) = view::seat_between(then, now, seat, alpha);
+                    let off = eases[seat].step((seat, now.tick), throw, alpha, 1.0 / 60.0);
+                    let drawn = (feet, feet + off);
+                    if let (Some(last), true) = (last[seat], throw != glam::DVec3::ZERO) {
+                        farthest_seat = farthest_seat.max((drawn.0 - last.0 - own).length());
+                        farthest_drawn = farthest_drawn.max((drawn.1 - last.1 - own).length());
+                    }
+                    last[seat] = Some(drawn);
+                }
+            }
+        }
+        assert!(throws > 10, "her seats are thrown in a match: {throws}");
+        assert!(
+            farthest_seat > 0.1,
+            "a throw moves a seat in a tick: {farthest_seat}"
+        );
+        assert!(
+            farthest_drawn < farthest_seat / 3.0,
+            "drawn {farthest_drawn} m a frame, the seat {farthest_seat}"
         );
     }
 

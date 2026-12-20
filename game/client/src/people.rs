@@ -912,8 +912,8 @@ pub struct People {
     crowns: [MeshHandle; 2],
     crown_look: MaterialHandle,
     walkers: Vec<Walker>,
-    /// Each seat's body over a step, as the eye over its own (ADR 0277).
-    steps: Vec<view::StepEase>,
+    /// Each seat's body over a step and after a throw, as the eye its own (ADR 0277, 0279).
+    steps: Vec<(view::StepEase, view::ThrowEase)>,
     /// Her first piece's place in the world this frame.
     ship: Mat4,
 }
@@ -1032,17 +1032,21 @@ impl People {
         self.fx.stirs(out);
     }
 
-    /// Metres each seat's body is drawn over its feet this frame, easing after a step they took.
-    fn step_lifts(&mut self, between: Between, seconds: f32) -> Vec<f32> {
+    /// Metres each seat's body is drawn from its feet this frame, in its piece's space.
+    fn step_lifts(&mut self, between: Between, seconds: f32) -> Vec<Vec3> {
         let Between { then, now, alpha } = between;
         let count = now.seats.len().min(then.seats.len());
-        self.steps.resize(count, view::StepEase::default());
+        self.steps.resize(count, Default::default());
         let room = (now.rules.step_height, now.rules.step_height);
+        let dt = f64::from(seconds);
         let eases = self.steps.iter_mut().enumerate();
         eases
-            .map(|(seat, ease)| {
-                let rise = view::step_rise(then, now, seat);
-                ease.step((seat, now.tick), rise, alpha, f64::from(seconds), room) as f32
+            .map(|(seat, (step, throw))| {
+                let at = (seat, now.tick);
+                let lift = step.step(at, view::step_rise(then, now, seat), alpha, dt, room);
+                let thrown = throw.step(at, view::throw(then, now, seat), alpha, dt);
+                let upright = sim::Faces::to_ship(now.seats[seat].up) * sim::Vec3::UP;
+                (view::dvec(upright) * lift + thrown).as_vec3()
             })
             .collect()
     }
@@ -1481,17 +1485,16 @@ pub(crate) fn stands_covered(
     )
 }
 
-/// Each body and its head moved along its upright by its seat's metres of `lifts`.
-fn ride_steps(stands: &mut [Stand], heads: &mut [Head], lifts: &[f32]) {
+/// Each body and its head moved by its seat's metres of `lifts`, in its piece's space.
+fn ride_steps(stands: &mut [Stand], heads: &mut [Head], lifts: &[Vec3]) {
     for stand in stands {
-        let lift = lifts.get(stand.seat).copied().unwrap_or(0.0);
-        if lift == 0.0 {
+        let lift = lifts.get(stand.seat).copied().unwrap_or(Vec3::ZERO);
+        if lift == Vec3::ZERO {
             continue;
         }
-        let upright = stand.stands * Vec3::Y;
-        stand.feet += upright * lift;
+        stand.feet += lift;
         if let Some(head) = heads.iter_mut().find(|head| head.seat == stand.seat) {
-            head.at += stand.piece.transform_vector3(upright) * lift;
+            head.at += stand.piece.transform_vector3(lift);
         }
     }
 }
@@ -2634,7 +2637,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_body_rides_a_step_along_its_own_upright_and_its_head_with_it() {
+    fn a_body_and_its_head_ride_a_step_and_a_throw_in_their_pieces_space() {
         use crate::match_loop::{MatchLoop, Wish};
         use sim::match_args::{MatchArgs, RunMatch};
         let args = MatchArgs::parse(&[
@@ -2654,15 +2657,13 @@ pub(crate) mod tests {
         };
         let (was, heads_were) = stands(between, &config.rules, 4, None, None, None, None);
         let (mut now, mut heads) = stands(between, &config.rules, 4, None, None, None, None);
-        ride_steps(&mut now, &mut heads, &[0.0, 0.2, 0.0, -0.1]);
-        for (seat, lift) in [(0, 0.0), (1, 0.2), (2, 0.0), (3, -0.1_f32)] {
-            let upright = was[seat].stands * Vec3::Y;
+        let side = Vec3::new(0.3, 0.0, -0.1);
+        let lifts = [Vec3::ZERO, Vec3::Y * 0.2, Vec3::ZERO, side];
+        ride_steps(&mut now, &mut heads, &lifts);
+        for (seat, lift) in lifts.into_iter().enumerate() {
             let moved = now[seat].feet - was[seat].feet;
-            assert!(
-                (moved - upright * lift).length() < 1e-6,
-                "seat {seat}: {moved}"
-            );
-            let world = was[seat].piece.transform_vector3(upright) * lift;
+            assert!((moved - lift).length() < 1e-6, "seat {seat}: {moved}");
+            let world = was[seat].piece.transform_vector3(lift);
             let head = heads[seat].at - heads_were[seat].at;
             assert!((head - world).length() < 1e-5, "seat {seat}'s head: {head}");
         }
