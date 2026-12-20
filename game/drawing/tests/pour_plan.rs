@@ -396,6 +396,15 @@ fn what_is_shut_until_it_fails_pours_only_once_it_gives_way_a_trickle_while_it_l
         (sheet.width - panel.size[along] * pour_plan::TRICKLE).abs() < 1e-9,
         "a trickle"
     );
+    assert!(
+        (sheet.middle - panel.centre)[along].abs() < 1e-9,
+        "under its middle, not at an edge of a wall with no gap drawn"
+    );
+    let foot = panel.centre.y - panel.size.y * 0.5;
+    assert!(
+        sheet.middle.y + sheet.tall * 0.5 <= foot + pour_plan::SEAM + 1e-6,
+        "through the seam at its foot"
+    );
     let mut given = s.upright(false);
     given.levels[high] = held.levels[high];
     given.opened.insert(panel.name.clone(), 2);
