@@ -128,7 +128,9 @@ fn gather(
             stair = stair_under(s, point, feet, step);
         }
 
-        if crawls_under(s, surface, body, reach_in, stair) {
+        if !(bevel > 0.0 && rails(s, surface, stair))
+            && crawls_under(s, surface, body, reach_in, stair)
+        {
             continue;
         }
 
@@ -216,7 +218,9 @@ fn gather(
             continue;
         }
 
-        if crawls_under(s, surface, body, reach_in, stair) {
+        if !(bevel > 0.0 && rails(s, surface, stair))
+            && crawls_under(s, surface, body, reach_in, stair)
+        {
             continue;
         }
 
@@ -379,6 +383,32 @@ fn unseam(
         keep
     });
 }
+
+/// A thin box along the side of the stair a body stands on: its handrail, ducked under by none.
+fn rails(s: &Surfaces, surface: i32, stair: i32) -> bool {
+    if stair < s.first_ramp || surface < s.first_top {
+        return false;
+    }
+
+    let ramp = &s.ramps[(stair - s.first_ramp) as usize];
+    let (area, flight) = (s.areas[surface as usize], ramp.area);
+    let pick = |along: f64, across: f64| match ramp.axis {
+        RampAxis::X => (along, across),
+        RampAxis::Z => (across, along),
+    };
+    let (from, low) = pick(area.position.x, area.position.y);
+    let (to, high) = pick(area.end().x, area.end().y);
+    let (run_from, near) = pick(flight.position.x, flight.position.y);
+    let (run_to, far) = pick(flight.end().x, flight.end().y);
+    high - low <= RAIL_THICK
+        && from >= run_from - RAIL_PAST
+        && to <= run_to + RAIL_PAST
+        && (SimMath::abs(high - near) <= RAIL_THICK || SimMath::abs(low - far) <= RAIL_THICK)
+}
+
+/// Metres: a stair's rail is no thicker, lies no further from its side, and ends within its run.
+const RAIL_THICK: f64 = 0.15;
+const RAIL_PAST: f64 = 0.05;
 
 /// A floor within a step a reach in from the edge, with `crawl_height` of headroom.
 fn crawls_under(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, stair: i32) -> bool {
