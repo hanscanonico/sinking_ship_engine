@@ -30,7 +30,8 @@ down with her" of a ship still in sight, with full meters: the owner could not t
 ## Consequences
 
 - Out of a piece gone, the cause is the cold or drowning: the feed and the results say which.
-- The rules' hash moves (`survival.rs`). The quick soak's digests move only where she parts
-  before she is gone (2 of 20, the steamer).
+- The rules' hash moves (`survival.rs`). The quick soak's digests stay: none of its matches has
+  a seat in a piece as it goes (before ADR 0284 merged, two steamer matches did and moved).
+- 960 matches (five ships, 192 seeds, 8 seats): every match ends, 0 panics, 0 hard findings.
 - The owner's replays recorded before this are refused as made on other data.
 - Not seen by the owner.
