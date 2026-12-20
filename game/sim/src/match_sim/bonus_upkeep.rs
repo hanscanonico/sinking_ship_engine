@@ -403,7 +403,7 @@ impl MatchSim {
         open
     }
 
-    /// Knocked_loose, + `more` (Heavy hands), - Steady's keeps_held; `way` in its piece's frame.
+    /// Knocked_loose + `more` (Heavy hands), each at its loose_chance; `way` in its piece's frame.
     pub(super) fn knock_loose(
         &mut self,
         seat: i32,
@@ -417,7 +417,8 @@ impl MatchSim {
             return;
         };
         let s = seat as usize;
-        let count = rules.knocked_loose + more - self.rules_by_seat[s].keeps_held;
+        let count = rules.knocked_loose + more;
+        let chance = self.rules_by_seat[s].loose_chance;
         if count <= 0 || self.state.seats[s].bonuses.is_empty() {
             return;
         }
@@ -431,6 +432,11 @@ impl MatchSim {
             let held = &mut self.state.seats[s].bonuses;
             if held.is_empty() {
                 break;
+            }
+
+            // Drawn only under a whole chance, so a seat without Steady loses what it always did.
+            if chance < 1.0 && stream.randf() >= chance {
+                continue;
             }
 
             let at = stream.randi_range(0, held.len() as i32 - 1);
