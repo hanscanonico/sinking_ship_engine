@@ -599,3 +599,35 @@ fn a_seat_falling_to_a_crates_top_as_it_comes_over_it_lands_on_it() {
         }
     }
 }
+
+/// The stair rose over where its feet were before it landed; fallen under it, it was put back.
+#[test]
+fn a_seat_falling_onto_a_stair_that_rises_before_it_lands_on_it() {
+    for step in 0..70 {
+        let edge = -1.6 + 0.02 * f64::from(step);
+        let mut layout = staired(Vec2::new(0.19, 0.19));
+        layout.props.clear();
+        layout.platforms.push(ShipPlatform {
+            name: "ledge".into(),
+            area: Rect2::from_xywh(-6.0, -3.0, 6.0 + edge, 6.0),
+            height: 1.5,
+            ..ShipPlatform::default()
+        });
+        let mut sim = sims::sim(1, None, Some(layout));
+        sims::place(&mut sim, 0, Vec3::new(edge - 1.5, 1.5, 0.0), 0.0);
+        let run = sims::frame(0, Vec2::new(1.0, 0.0), 0, f64::NAN);
+        let mut before = sim.state.seats[0].pos;
+        for tick in 0..40 {
+            sims::step_frame(&mut sim, run, 1);
+            let seat = &sim.state.seats[0];
+            let gone = Vec2::new(seat.pos.x - before.x, seat.pos.z - before.z);
+            let own = Vec2::new(seat.vel.x, seat.vel.z) * Ticks::SECONDS_PER_TICK;
+            assert!(
+                (gone - own).length() < 0.2,
+                "the ledge to {edge}, tick {tick}: {gone:?} where {own:?} is its own, at {:?}",
+                seat.pos
+            );
+            before = seat.pos;
+        }
+    }
+}

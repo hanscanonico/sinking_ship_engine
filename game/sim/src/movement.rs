@@ -1267,14 +1267,23 @@ impl Movement {
                 true => Self::LAND_HAIR,
                 false => 0.0,
             };
-            let below = surfaces.landing(
-                Vec3::new(
-                    player.pos.x,
-                    feet_before[player.seat as usize] + hair,
-                    player.pos.z,
-                ),
-                Surfaces::NONE,
-            );
+            let was = feet_before[player.seat as usize] + hair;
+            let mut below =
+                surfaces.landing(Vec3::new(player.pos.x, was, player.pos.z), Surfaces::NONE);
+            if hair > 0.0 {
+                // A stair that rose over where the feet were as the body came on up it (ADR 0289).
+                let gone = Vec2::new(player.vel.x, player.vel.z) * Ticks::SECONDS_PER_TICK;
+                let risen = Vec3::new(player.pos.x, was + gone.length(), player.pos.z);
+                let stair = surfaces.landing(risen, Surfaces::NONE);
+                let from = Vec3::new(player.pos.x - gone.x, was, player.pos.z - gone.y);
+                if stair != below
+                    && surfaces.is_ramp(stair)
+                    && surfaces.height_at(stair, from) <= was
+                {
+                    below = stair;
+                }
+            }
+
             if below == Surfaces::NONE {
                 continue;
             }
