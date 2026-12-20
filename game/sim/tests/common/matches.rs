@@ -18,9 +18,10 @@ pub fn rules() -> BrawlRules {
     BrawlRules::load_default(&root()).expect("brawl rules")
 }
 
-/// For the reference's goldens: nothing of ours (ADR 0106, 0110, 0160, 0264, 0271, 0275, 0280).
+/// The reference's goldens: nothing of ours (ADR 0106, 0110, 0160, 0264, 0271, 0275, 0280, 0288).
 pub fn reference_rules() -> BrawlRules {
     let mut rules = rules();
+    rules.outlast_a_piece = false;
     rules.scramble_and_hang = false;
     rules.soak_dries = 0.0;
     rules.fast_radii = f64::INFINITY;

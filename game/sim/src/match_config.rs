@@ -837,6 +837,7 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",FootRound=" => foot_round,
     ",EndBevel=" => end_bevel,
     ",BackedReach=" => backed_reach,
+    ",OutlastAPiece=" => outlast_a_piece,
     ",CrateAdriftDepth=" => crate_adrift_depth,
     ",CrateAgroundSlack=" => crate_aground_slack,
     ",CrateBraceReduction=" => crate_brace_reduction,

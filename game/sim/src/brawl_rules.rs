@@ -30,6 +30,8 @@ pub struct BrawlRules {
     pub end_bevel: f64,
     /// ADR 0280: metres; furniture she backs within this holds a body as she does. 0: it gives.
     pub backed_reach: f64,
+    /// ADR 0288: a piece gone while another floats leaves those in it to their meters; off, out.
+    pub outlast_a_piece: bool,
     pub body_height: f64,
     pub gravity: f64,
     /// Share of the closing speed two bodies part with, as of one mass: 0 together, 1 bounce.
@@ -208,6 +210,7 @@ impl Default for BrawlRules {
             foot_round: 0.0,
             end_bevel: 0.0,
             backed_reach: 0.0,
+            outlast_a_piece: false,
             body_height: 0.0,
             gravity: 0.0,
             body_restitution: 0.0,
