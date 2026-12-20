@@ -84,6 +84,9 @@ impl Movement {
     /// A hair, so a deck stood on (64-bit height, 32-bit feet in Godot) is under an airborne body.
     pub const AIR_STEP: f64 = 0.001;
 
+    /// Metres over where its feet were that a falling body still lands on (ADR 0287).
+    const LAND_HAIR: f64 = 1e-6;
+
     /// A little more than a float32's relative step (2^-23) (Ceilings).
     pub const FLOAT32STEP: f64 = 1.2e-7;
 
@@ -1259,10 +1262,15 @@ impl Movement {
                 continue;
             }
 
+            // Ours with the round foot: a fall's sums end a rounding under a top the feet reached.
+            let hair = match self.rules.foot_round > 0.0 {
+                true => Self::LAND_HAIR,
+                false => 0.0,
+            };
             let below = surfaces.landing(
                 Vec3::new(
                     player.pos.x,
-                    feet_before[player.seat as usize],
+                    feet_before[player.seat as usize] + hair,
                     player.pos.z,
                 ),
                 Surfaces::NONE,

@@ -51,7 +51,15 @@ impl ObstacleContacts {
 
     /// Of what moves alone: her crates, her doors' leaves and her funnels lying down.
     pub fn any_moved(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
-        moved(surfaces, body, Vec2::ZERO, None)
+        moved(surfaces, body, Vec2::ZERO, 0.0, None)
+    }
+}
+
+fn ball_reach(round: f64, radius: f64, drop: f64) -> f64 {
+    if drop < round {
+        SimMath::min(SimMath::sqrt(drop * (2.0 * round - drop)), radius)
+    } else {
+        radius
     }
 }
 
@@ -90,14 +98,7 @@ fn gather(
     let reach_up = feet + step;
     let head = feet + body_height;
     // A round foot dropped `top - feet` under a top's edge reaches it by less (ADR 0271).
-    let reach_of = |top: f64| {
-        let drop = top - feet;
-        if drop < round {
-            SimMath::min(SimMath::sqrt(drop * (2.0 * round - drop)), radius)
-        } else {
-            radius
-        }
-    };
+    let reach_of = |top: f64| ball_reach(round, radius, top - feet);
     let reach_in = if crawl_reach < 0.0 {
         radius
     } else {
@@ -274,7 +275,7 @@ fn gather(
         }
     }
 
-    let held = moved(s, body, half, contacts_found.as_deref_mut());
+    let held = moved(s, body, half, round, contacts_found.as_deref_mut());
     match contacts_found {
         None => held,
         Some(found) => !found.is_empty(),
@@ -286,6 +287,7 @@ fn moved(
     s: &Surfaces,
     body: &ObstacleBody,
     half: Vec2,
+    round: f64,
     mut contacts_found: Option<&mut Vec<Contact>>,
 ) -> bool {
     let radius = body.radius;
@@ -303,7 +305,10 @@ fn moved(
         }
 
         let centre = Vec2::new(under_it.x, under_it.z);
-        if let Some(mut contact) = stands.contact_of(prop, centre, point, half, radius) {
+        // Off its feet a prop's top holds it by the ball's reach too, as her tops do (ADR 0271).
+        let drop = under_it.y + stands.heights[prop as usize] - body.ship_point.y;
+        let reach = ball_reach(round, radius, drop);
+        if let Some(mut contact) = stands.contact_of(prop, centre, point, half, reach) {
             let Some(found) = contacts_found.as_deref_mut() else {
                 return true;
             };
