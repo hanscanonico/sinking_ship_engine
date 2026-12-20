@@ -1104,3 +1104,19 @@ fn the_gash_tears_rents_in_her_plating_once() {
         "torn again after a replay is sought"
     );
 }
+
+#[test]
+fn a_seat_slammed_into_her_raises_dust_as_a_landing_does() {
+    let (config, schedule) = sim("", "1701");
+    let mut planner = SeaPlanner::new(Arc::clone(&config.ship), Arc::clone(&schedule));
+    let mut match_sim = sinking_common::match_sim(&config);
+    let before = match_sim.snapshot();
+    let after = match_sim.snapshot();
+    let mut slammed = SimEvent::new(EventKind::Slammed, after["tick"].as_i32(), 2);
+    slammed.stagger_ticks = 9;
+    let mut cues = Vec::new();
+    planner.plan(&before, &after, &[slammed], &mut cues);
+    let dust = of(&cues, Kind::Dust).pop().expect("dust");
+    assert_eq!(dust.seat(), 2);
+    assert_eq!(dust.strength, 9.0);
+}

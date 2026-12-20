@@ -42,6 +42,15 @@ struct Moving<'a> {
     came_from: &'a [Vec2],
     /// By seat, the normals of what held it this tick; None while no corner rests a body.
     held: Option<&'a RefCell<Vec<Vec<Vec2>>>>,
+    /// By seat, the most m/s her walls and railings took of it this tick.
+    taken: &'a RefCell<Vec<f64>>,
+}
+
+impl Moving<'_> {
+    fn took(&self, seat: usize, into: f64) {
+        let mut taken = self.taken.borrow_mut();
+        taken[seat] = SimMath::max(taken[seat], into);
+    }
 }
 
 pub struct Movement {
@@ -557,6 +566,7 @@ impl Movement {
         let resting = self.rules.corner_rest > 0.0;
         let mut began = vec![(Vec3::ZERO, Vec2::ZERO); if resting { count } else { 0 }];
         let held = RefCell::new(vec![Vec::new(); began.len()]);
+        let taken = RefCell::new(vec![0.0; state.seats.len()]);
         // Steps of at most a radius, or a body could pass a thin wall's middle and out its far side.
         let mut steps = 1;
         let mut fastest: f64 = 0.0;
@@ -613,6 +623,7 @@ impl Movement {
                     feet_before: &feet_before,
                     came_from: &came_from,
                     held: resting.then_some(&held),
+                    taken: &taken,
                 };
                 let mut met = self.blockers(state, &moving, pose_now, tick, &mut clear_of_blockers);
                 met = self.railings(
@@ -650,6 +661,17 @@ impl Movement {
             if fine {
                 self.ceilings(&mut state.seats, &live, &feet_before);
                 self.ground(state, &live_seats, tick, events, &feet_before);
+            }
+        }
+
+        if self.rules.slam_speed > 0.0 && !self.ghost {
+            let taken = taken.borrow();
+            for &seat in &live {
+                let player = &state.seats[seat];
+                if taken[seat] >= self.rules.slam_speed && player.sent() {
+                    let (on, left) = (player.surface, player.stagger_ticks);
+                    events.push(SimEvent::slammed(tick, player.seat, on, left));
+                }
             }
         }
 
@@ -826,7 +848,8 @@ impl Movement {
                     player.pos = player.pos
                         + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * contact.depth);
                 } else if contact.prop == -1 || self.ghost || !self.gives(state, seat, contact) {
-                    Self::hold(&mut state.seats[seat], contact);
+                    let into = Self::hold(&mut state.seats[seat], contact);
+                    moving.took(seat, into);
                     if let Some(held) = moving.held {
                         held.borrow_mut()[seat].push(contact.normal);
                     }
@@ -931,7 +954,8 @@ impl Movement {
                     break;
                 }
 
-                Self::hold(player, contact);
+                let into = Self::hold(player, contact);
+                moving.took(seat, into);
                 if let Some(held) = moving.held {
                     held.borrow_mut()[seat].push(contact.normal);
                 }
@@ -1207,7 +1231,8 @@ impl Movement {
         pin.last_hit_at = tick;
     }
 
-    fn hold(player: &mut PlayerState, contact: &Contact) {
+    /// The m/s into it that it took.
+    fn hold(player: &mut PlayerState, contact: &Contact) -> f64 {
         // Held as Godot's Vector3: on a deck's seam, the last digit says which deck is under it.
         player.pos = (player.pos
             + (Vec3::new(contact.normal.x, 0.0, contact.normal.y) * contact.depth))
@@ -1218,6 +1243,8 @@ impl Movement {
             planar = planar + (contact.normal * into);
             player.vel = Vec3::new(planar.x, player.vel.y, planar.y);
         }
+
+        into
     }
 
     /// A falling body lands staggered by the drop; a swimmer's height is the water's.

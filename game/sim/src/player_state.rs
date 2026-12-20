@@ -285,6 +285,11 @@ impl PlayerState {
         self.hang != 0
     }
 
+    /// Staggering, or still moving as a hit sent it and not yet as its input says.
+    pub fn sent(&self) -> bool {
+        self.stagger_ticks > 0 || self.last_hit_by != -1 || self.last_hit_crate != -1
+    }
+
     pub fn forget_hit(&mut self) {
         self.last_hit_by = -1;
         self.last_hit_crate = -1;

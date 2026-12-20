@@ -30,6 +30,8 @@ pub(crate) const SHAKE_YAW_SHARE: f32 = 0.4;
 
 pub(crate) const WARNING_SHAKE: f32 = 0.4;
 pub(crate) const COLLAPSE_SHAKE: f32 = 0.6;
+/// Slammed into her by a hit (ADR 0294).
+pub(crate) const SLAM_SHAKE: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewKick {
@@ -101,6 +103,8 @@ impl ViewKick {
                 } else if sim.seat == seat {
                     self.land(charge_look::filled(&seats[seat as usize], rules));
                 }
+            } else if sim.kind == EventKind::Slammed && sim.seat == seat {
+                self.shake(SLAM_SHAKE);
             } else if (sim.kind == EventKind::Bowled || sim.kind == EventKind::Tackled)
                 && sim.seat == seat
                 && sim.target >= 0
@@ -239,6 +243,20 @@ mod tests {
     }
 
     const STILL: [(SimVec3, f64); 2] = [(SimVec3::ZERO, 0.0), (SimVec3::ZERO, 0.0)];
+
+    #[test]
+    fn a_slam_into_her_shakes_the_view_of_the_seat_slammed_alone() {
+        let snapshot = snapshot(&STILL);
+        let shaken = |slammed: i32| {
+            let mut kick = watching(0, &snapshot);
+            let slam = SimEvent::new(EventKind::Slammed, 10, slammed);
+            kick.follow(&snapshot, &[slam], 0, 0.0, &rules());
+            kick.advance(0.05);
+            kick.offset().length()
+        };
+        assert!(shaken(0) > 0.0);
+        assert_eq!(shaken(1), 0.0);
+    }
 
     #[test]
     fn a_landed_shove_kicks_the_view_and_it_settles() {
