@@ -21,7 +21,7 @@ fittings MachineryFittings placements 54 quads 0 signs 0 panes 0 87169068b782386
 fittings MooringFittings placements 16 quads 0 signs 0 panes 0 028e0c09c9ab593b
 fittings PortFittings placements 19 quads 0 signs 0 panes 0 cc6cf13b1562fbce
 fittings ServiceFittings placements 31 quads 0 signs 0 panes 0 345123df72c88888
-fittings StairFittings placements 144 quads 0 signs 0 panes 0 4fd0732b95d612b8
+fittings StairFittings placements 140 quads 0 signs 0 panes 0 c275ad4fa9150264
 fittings lit panes of cell 0005/PortFittings placements 1 quads 0 signs 0 panes 0 4e82f1c6f12fa963
 fittings lit panes of cell 0007/PortFittings placements 7 quads 0 signs 0 panes 0 8dc9fcc460c0d2f7
 fittings panes placements 0 quads 0 signs 0 panes 11 66c3f83721558e63

@@ -33,7 +33,7 @@ fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
 fittings RoomDressing placements 1157 quads 0 signs 0 panes 0 67bc0aa7c9b7ea6f
 fittings ServiceFittings placements 465 quads 0 signs 0 panes 0 d5a1b960b672f389
 fittings SillFittings placements 21 quads 0 signs 0 panes 0 f4935b94adea671b
-fittings StairFittings placements 6216 quads 0 signs 0 panes 0 7491d4587b3037a0
+fittings StairFittings placements 6064 quads 0 signs 0 panes 0 ca47079b6746e493
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2
 fittings VentFittings placements 12 quads 0 signs 0 panes 0 3a185d1dd1705a53
 fittings lit panes of cell 0015/PortFittings placements 10 quads 0 signs 0 panes 0 754aa51fd9338a86

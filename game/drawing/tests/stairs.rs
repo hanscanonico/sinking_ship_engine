@@ -266,3 +266,23 @@ fn a_stair_in_an_oak_lined_hall_has_one_thick_oak_rail() {
         }
     }
 }
+
+/// The steamer's bridge stairs are railed in her data down to 0.8 m short of their feet.
+#[test]
+fn a_stairs_rail_begins_where_her_data_rails_its_side() {
+    let layout = common::ship("steamer");
+    let bridge = &layout.ramps[6];
+    assert!((stair_fittings::unrailed(&layout, bridge, false) - 0.8).abs() < 0.01);
+    let bare = layout
+        .ramps
+        .iter()
+        .find(|ramp| {
+            !layout.blockers.iter().any(|blocker| {
+                stair_fittings::rail_ramp(&layout, blocker)
+                    .is_some_and(|(of, _)| std::ptr::eq(of, *ramp))
+            })
+        })
+        .expect("a stair with no side rail in her data");
+    assert_eq!(stair_fittings::unrailed(&layout, bare, false), 0.0);
+    assert_eq!(stair_fittings::unrailed(&layout, bare, true), 0.0);
+}
