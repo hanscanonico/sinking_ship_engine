@@ -587,6 +587,7 @@ impl Hazards {
                 step: self.rules.step_height,
                 railing_height: self.rules.railing_height,
                 near: false,
+                bevel: 0.0,
             },
             prop.half,
         );
@@ -1215,6 +1216,7 @@ impl Hazards {
                         step: self.rules.step_height,
                         railing_height: self.rules.railing_height,
                         near: false,
+                        bevel: 0.0,
                     },
                     prop.half,
                 )

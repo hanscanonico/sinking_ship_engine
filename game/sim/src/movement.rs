@@ -970,6 +970,7 @@ impl Movement {
                     step: self.rules.step_height,
                     railing_height: self.rules.railing_height,
                     near: self.rules.rail_near,
+                    bevel: self.rules.end_bevel,
                 },
                 Some(came_from),
                 None,

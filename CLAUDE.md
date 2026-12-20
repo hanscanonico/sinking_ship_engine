@@ -206,8 +206,8 @@ holds them; a walk is a finding when it snags (stopped where a wall owes a slide
 (walks and gets nowhere), hops off a level floor, ends a tick sunk 10 cm in her, or is thrown
 (moved 20 cm in a tick by no speed of its own). Run it before and after changing how a body
 meets her (movement, surfaces, railings, props) or her layout, and compare the counts: the
-fleet is not clean (`thrown` at her railings' ends and her stairs' sides), so CI does not run
-it. It ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).
+fleet is not clean (`thrown` among her cargo and under a deck's edge over a stair), so CI does
+not run it. It ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).
 
 ```sh
 cargo run --release -p bots --example contacts                 # the fleet; contacts-out/report.md, each finding with its --trace line

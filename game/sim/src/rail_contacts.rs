@@ -4,30 +4,33 @@ use crate::geometry2d::Geometry2D;
 use crate::plane_shapes::PlaneShapes;
 use crate::rect2::Rect2;
 use crate::surfaces;
-use crate::surfaces::{Contact, RailBody, Surfaces};
+use crate::surfaces::{Contact, RailBody, RailReach, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
 pub struct RailContacts;
 
 impl RailContacts {
-    /// All of them, before Surfaces.RailContacts takes one per direction.
+    /// All of them as it stands on `on`, before Surfaces.RailContacts takes one per direction.
     pub fn standing(
         s: &Surfaces,
-        surface: i32,
-        ship_point: Vec3,
-        radius: f64,
-        step: f64,
-        railing_height: f64,
+        body: &RailBody,
+        on: i32,
+        came: Vec2,
         contacts: &mut Vec<surfaces::Contact>,
     ) {
         stand(
             s,
-            surface,
-            ship_point,
-            (radius, Vec2::ZERO),
-            step,
-            railing_height,
+            on,
+            body.ship_point,
+            Reach {
+                round: body.radius,
+                half: Vec2::ZERO,
+                bevel: body.bevel,
+                came,
+            },
+            body.step,
+            body.railing_height,
             Some(contacts),
         );
     }
@@ -43,7 +46,12 @@ impl RailContacts {
             s,
             body.surface,
             body.ship_point,
-            (body.radius, half),
+            Reach {
+                round: body.radius,
+                half,
+                bevel: body.bevel,
+                came: Vec2::INF,
+            },
             body.step,
             body.railing_height,
             Some(contacts),
@@ -59,7 +67,12 @@ impl RailContacts {
         step: f64,
         railing_height: f64,
     ) -> bool {
-        let round = (radius, Vec2::ZERO);
+        let round = Reach {
+            round: radius,
+            half: Vec2::ZERO,
+            bevel: 0.0,
+            came: Vec2::INF,
+        };
         stand(s, surface, ship_point, round, step, railing_height, None)
     }
 
@@ -72,13 +85,12 @@ impl RailContacts {
     ) -> Vec<surfaces::Contact> {
         let RailBody {
             ship_point,
-            radius,
             surface,
             step,
-            railing_height,
             near,
+            ..
         } = *body;
-        let mut contacts = crossed(s, came_from, ship_point, radius, step, railing_height);
+        let mut contacts = crossed(s, came_from, body);
         let mut held: Vec<i32> = contacts.iter().map(|contact| contact.railing).collect();
         let now = s.under(ship_point, step, Surfaces::NONE);
         let ons: &[i32] = if now != surface {
@@ -88,7 +100,7 @@ impl RailContacts {
         };
         for &on in ons {
             let mut met = Vec::new();
-            Self::standing(s, on, ship_point, radius, step, railing_height, &mut met);
+            Self::standing(s, body, on, came_from, &mut met);
             for contact in &met {
                 if !held.contains(&contact.railing) {
                     contacts.push(contact.clone());
@@ -101,7 +113,7 @@ impl RailContacts {
         }
 
         if near {
-            others(s, body, &held, &mut contacts);
+            others(s, body, came_from, &held, &mut contacts);
         }
 
         PlaneShapes::deepest_per_direction(contacts)
@@ -109,7 +121,7 @@ impl RailContacts {
 }
 
 /// Railings at its height not yet holding it, whichever platform's: each from the side it is on.
-fn others(s: &Surfaces, body: &RailBody, held: &[i32], contacts: &mut Vec<Contact>) {
+fn others(s: &Surfaces, body: &RailBody, came: Vec2, held: &[i32], contacts: &mut Vec<Contact>) {
     let point = Vec2::new(body.ship_point.x, body.ship_point.z);
     let feet = body.ship_point.y;
     let out = Vec2::new(body.radius, body.radius);
@@ -129,8 +141,22 @@ fn others(s: &Surfaces, body: &RailBody, held: &[i32], contacts: &mut Vec<Contac
         }
 
         let side = (point - railing.from).dot(s.rail_normals[index as usize]);
-        contacts.extend(s.rail_contact(index, point, body.radius, side < 0.0));
+        let reach = RailReach {
+            radius: body.radius,
+            bevel: body.bevel,
+            came,
+        };
+        contacts.extend(s.rail_contact(index, point, reach, side < 0.0));
     }
+}
+
+/// A circle's radius about a box's inner half; `bevel` and `came` as `RailReach`'s.
+#[derive(Clone, Copy)]
+struct Reach {
+    round: f64,
+    half: Vec2,
+    bevel: f64,
+    came: Vec2,
 }
 
 /// With no contacts to fill, whether one holds it.
@@ -138,14 +164,26 @@ fn stand(
     s: &Surfaces,
     surface: i32,
     ship_point: Vec3,
-    (round, half): (f64, Vec2),
+    Reach {
+        round,
+        half,
+        bevel,
+        came,
+    }: Reach,
     step: f64,
     railing_height: f64,
     mut contacts: Option<&mut Vec<Contact>>,
 ) -> bool {
     let point = Vec2::new(ship_point.x, ship_point.z);
     // A box meets a rail by its reach square to the rail; a circle's is its radius.
-    let reach = |index: i32| round + Surfaces::reach_across(half, s.rail_normals[index as usize]);
+    let reach = |index: i32| {
+        let across = Surfaces::reach_across(half, s.rail_normals[index as usize]);
+        RailReach {
+            radius: round + across,
+            bevel,
+            came,
+        }
+    };
     if s.is_ramp(surface) {
         let out = Vec2::new(round, round) + half;
         let box_ = Rect2::new(point - out, out * 2.0);
@@ -200,14 +238,15 @@ fn stand(
 }
 
 /// Each railing crossed holds the circle back on the side it came from.
-fn crossed(
-    s: &Surfaces,
-    came_from: Vec2,
-    ship_point: Vec3,
-    radius: f64,
-    step: f64,
-    railing_height: f64,
-) -> Vec<Contact> {
+fn crossed(s: &Surfaces, came_from: Vec2, body: &RailBody) -> Vec<Contact> {
+    let RailBody {
+        ship_point,
+        radius,
+        step,
+        railing_height,
+        bevel,
+        ..
+    } = *body;
     let mut contacts = Vec::new();
     let point = Vec2::new(ship_point.x, ship_point.z);
     if point == came_from {
@@ -242,7 +281,12 @@ fn crossed(
         }
 
         let normal = if was > 0.0 { normal_onto } else { -normal_onto };
-        let depth = radius - (point - railing.from).dot(normal);
+        let reach = RailReach {
+            radius,
+            bevel,
+            came: came_from,
+        };
+        let depth = s.rail_reach(index, point, reach) - (point - railing.from).dot(normal);
         contacts.push(Contact::new(normal, depth, index));
     }
 
