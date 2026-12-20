@@ -9,7 +9,7 @@ rooms 2304 Bath 160 Berths 87 Boiler 6 Cabin 944 Dining 21 Engine 7 FirstCorrido
 rooms linings 97d5dac728e741c4
 lamps 2838 3bf4180dde9e49f6
 deck lights 32 b8bb3fbf1cf29c2a
-furniture Apparatus 2 Armchair 267 BakeOven 5 BarberChair 4 Bathtub 139 Bench 8 Berth 1222 CardTable 15 Chair 42 Counter 112 GymCycle 2 GymHorse 2 GymRower 2 LinenShelves 29 MessTable 81 Range 20 Settee 145 Table 78 WashBasin 176 WaterCloset 176 WritingDesk 72 3246dc6a44620b56
+furniture Apparatus 2 Armchair 267 BakeOven 5 BarberChair 4 Bathtub 139 Bench 8 Berth 1222 CardTable 15 Chair 42 Counter 112 GymCycle 2 GymHorse 2 GymRower 2 LinenShelves 29 MessTable 81 Range 20 Settee 145 Table 78 WashBasin 176 WaterCloset 176 WritingDesk 72 9a68ff50b0e58e35
 fittings BoatFittings placements 48 quads 0 signs 0 panes 0 1e61eb6b6c0ddbbf
 fittings CabinFittings placements 4759 quads 0 signs 0 panes 0 d5a75e356717bc0e
 fittings CorridorFittings placements 6231 quads 0 signs 0 panes 0 83b8e55872e7e240
@@ -21,7 +21,7 @@ fittings FurnitureFittings placements 3089 quads 0 signs 0 panes 0 a0ed1cdf05a08
 fittings GearFittings placements 77 quads 0 signs 0 panes 0 f7cb141badde3ac8
 fittings HoldDressing placements 1302 quads 0 signs 0 panes 0 e5727ac6b1c93d9c
 fittings HoldFittings placements 1900 quads 0 signs 0 panes 0 742eace19684a53d
-fittings HouseDressing placements 391 quads 26 signs 0 panes 0 643ee2c3e601c572
+fittings HouseDressing placements 391 quads 26 signs 0 panes 0 debd889438b12b82
 fittings HullGear placements 3 quads 0 signs 0 panes 0 f66e482bf5af7b91
 fittings LowerFittings placements 5 quads 0 signs 0 panes 0 11004583487692be
 fittings MachineryFittings placements 752 quads 0 signs 0 panes 0 00c36645c3ce7c91
@@ -35,7 +35,7 @@ fittings ServiceFittings placements 465 quads 0 signs 0 panes 0 d5a1b960b672f389
 fittings SillFittings placements 21 quads 0 signs 0 panes 0 f4935b94adea671b
 fittings StairFittings placements 6216 quads 0 signs 0 panes 0 7491d4587b3037a0
 fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2
-fittings VentFittings placements 11 quads 0 signs 0 panes 0 7fd8d31856057934
+fittings VentFittings placements 12 quads 0 signs 0 panes 0 3a185d1dd1705a53
 fittings lit panes of cell 0015/PortFittings placements 10 quads 0 signs 0 panes 0 754aa51fd9338a86
 fittings lit panes of cell 0016/PortFittings placements 10 quads 0 signs 0 panes 0 4b42f3273ee5333e
 fittings lit panes of cell 0018/PortFittings placements 2 quads 0 signs 0 panes 0 7b05df1f41cc8ad0
