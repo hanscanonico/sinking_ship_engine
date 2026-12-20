@@ -6,13 +6,71 @@ use crate::sinking_common;
 use drawing::furnace_fires::{self, FurnaceFires};
 use drawing::furnaces;
 use drawing::fx_cue::{FxCue, Kind, What};
+use drawing::machinery;
 use drawing::machinery_fittings;
 use drawing::machinery_planner::{self as planner, MachineryPlanner};
+use drawing::room_walls::RoomWalls;
+use drawing::ship_drawing;
 use drawing::sinking_fx::{whole, MachineryCues, SinkingFx};
+use drawing::wall_dresser;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
 use std::sync::Arc;
+
+/// ADR 0276: tried at one place of an after bulkhead with a room behind it, 3 of 24 had a board.
+#[test]
+fn every_engine_and_boiler_room_has_a_gauge_board_and_buckets_on_a_wall_clear_of_glass() {
+    let mut dressed = 0;
+    for ship in common::FLEET {
+        let layout = common::ship(ship);
+        let indoors = ship_drawing::indoors(&layout);
+        let indoors = indoors.as_deref().map(|f| f as &dyn Fn(glam::Vec3) -> bool);
+        let placed = machinery_fittings::placements(&layout, indoors);
+        let mut walls = RoomWalls::new(layout.clone());
+        let panes = wall_dresser::glass(&layout, &mut walls, indoors);
+        for space in machinery::of(&layout, indoors) {
+            let room = space.room;
+            let parts = [
+                (machinery_fittings::GAUGE_BOARD, 0.4, 1.45),
+                (machinery_fittings::BUCKETS, 0.45, 1.05),
+            ];
+            for (part, half, height) in parts {
+                let mut hung =
+                    (placed.iter()).filter(|one| one.part == part && std::ptr::eq(one.room, room));
+                let (Some(one), None) = (hung.next(), hung.next()) else {
+                    panic!("{ship}: {} has not one {part}", room.name);
+                };
+                let at = one.place.w_axis.truncate();
+                let plan = Vec2::new(at.x as f64, at.z as f64);
+                let up = room.floor_height + height;
+                let side = (space.sides.iter())
+                    .find(|side| {
+                        let across = plan.x * side.outward.x.abs() + plan.y * side.outward.y.abs();
+                        let along = plan.x * side.along.x.abs() + plan.y * side.along.y.abs();
+                        (across - side.face).abs() < 0.02 && along > side.from && along < side.to
+                    })
+                    .unwrap_or_else(|| panic!("{ship}: {}'s {part} is on no side", room.name));
+                // A side with walls has doorways: one of them stands behind what hangs there.
+                let behind = plan + side.outward * 0.05;
+                let walled = side.walls.is_empty()
+                    || side.walls.iter().any(|wall| {
+                        wall.area.grow(0.05).has_point(behind) && wall.bottom < up && wall.top > up
+                    });
+                assert!(walled, "{ship}: {}'s {part} hangs in a doorway", room.name);
+                let glazed = panes.iter().any(|pane| {
+                    let away = Vec2::new(pane.centre.x - plan.x, pane.centre.z - plan.y).length();
+                    pane.room == space.room_index
+                        && away < half + pane.wide * 0.5
+                        && (pane.centre.y - up).abs() < 0.25 + pane.high * 0.5
+                });
+                assert!(!glazed, "{ship}: {}'s {part} hangs over glass", room.name);
+            }
+            dressed += 1;
+        }
+    }
+    assert_eq!(dressed, 24, "her engine and boiler rooms");
+}
 
 #[test]
 fn every_boiler_front_has_its_fire_before_it() {

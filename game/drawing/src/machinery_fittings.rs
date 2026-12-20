@@ -1,12 +1,15 @@
 //! Her machinery spaces dressed (tools/models/machinery.py), each part inside its box.
 
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
+use crate::house_trim;
 use crate::machinery::{self, Found, Piece};
 use crate::paint::Finish;
 use crate::room_sides::{Side, HEADROOM};
 use glam::{Mat4, Vec3 as GVec3};
+use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
+use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::vec2::Vec2;
 
 pub(crate) const ENGINE_BAY: &str = "engine_bay";
@@ -19,7 +22,7 @@ pub(crate) const UPTAKE: &str = "boiler_uptake";
 pub(crate) const SIDE_PIPE: &str = "side_pipe";
 pub(crate) const BRACKET: &str = "pipe_bracket";
 pub(crate) const FLANGE: &str = "pipe_flange";
-pub(crate) const GAUGE_BOARD: &str = "gauge_board";
+pub const GAUGE_BOARD: &str = "gauge_board";
 pub const BUCKETS: &str = "fire_buckets";
 pub(crate) const COAL: &str = "coal_face";
 pub(crate) const TOOLS: &str = "stoking_tools";
@@ -131,6 +134,7 @@ pub fn placements<'a>(
     indoors: Option<&dyn Fn(GVec3) -> bool>,
 ) -> Vec<Placed<'a>> {
     let mut placed = Vec::new();
+    let mut panes = None;
     for space in machinery::of(layout, indoors) {
         for found in &space.machines {
             machine(found, &mut placed);
@@ -163,7 +167,8 @@ pub fn placements<'a>(
                 GVec3::ONE * scale,
             );
         }
-        walls(layout, &space, &mut placed);
+        let panes = panes.get_or_insert_with(|| glass(layout, indoors));
+        walls(layout, &space, panes, &mut placed);
     }
     placed
 }
@@ -287,7 +292,29 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
     }
 }
 
-fn walls<'a>(layout: &ShipLayout, space: &machinery::Space<'a>, placed: &mut Vec<Placed<'a>>) {
+/// Her lights and her houses' windows.
+fn glass(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<ShipOpening> {
+    let mut panes = Vec::new();
+    for opening in layout.structure.iter().flat_map(|s| &s.openings) {
+        match opening.kind {
+            OpeningKind::Porthole => panes.extend(house_trim::ports(opening)),
+            OpeningKind::Window => panes.push(opening.clone()),
+            _ => {}
+        }
+    }
+    if let Some(indoors) = indoors {
+        let hung = house_trim::house_windows(layout, indoors);
+        panes.extend(hung.into_iter().map(|(window, _, _)| window));
+    }
+    panes
+}
+
+fn walls<'a>(
+    layout: &ShipLayout,
+    space: &machinery::Space<'a>,
+    panes: &[ShipOpening],
+    placed: &mut Vec<Placed<'a>>,
+) {
     let room = space.room;
     let boilers = space
         .machines
@@ -297,7 +324,6 @@ fn walls<'a>(layout: &ShipLayout, space: &machinery::Space<'a>, placed: &mut Vec
         if side.length() < 1.0 {
             continue;
         }
-        let inward = -side.outward;
         if side.hull {
             let foot = side.at(side.middle(), 0.0, 0.0);
             let deck = machinery::deckhead(layout, Vec2::new(foot.x, foot.z), room.floor_height);
@@ -314,38 +340,184 @@ fn walls<'a>(layout: &ShipLayout, space: &machinery::Space<'a>, placed: &mut Vec
                     pipe(placed, room, side, from, to, height);
                 }
             }
-        } else if side.outward.x < 0.0 {
-            // The after bulkhead.
-            let board = side.middle() - 0.6;
-            let buckets = side.middle() + 0.6;
-            if side.backed(board - 0.4, board + 0.4, 1.2, 1.7) {
-                let at = side.at(board, 0.0, 0.0);
-                put(
-                    placed,
-                    room,
-                    None,
-                    GAUGE_BOARD,
-                    footing(Vec2::new(at.x, at.z), at.y),
-                    inward,
-                    GVec3::ONE,
-                );
-            }
-            if side.backed(buckets - 0.45, buckets + 0.45, 0.8, 1.3) {
-                let at = side.at(buckets, 0.0, 0.0);
-                put(
-                    placed,
-                    room,
-                    None,
-                    BUCKETS,
-                    footing(Vec2::new(at.x, at.z), at.y),
-                    inward,
-                    GVec3::ONE,
-                );
-            }
         } else if boilers && side.outward.x > 0.0 {
             coal_face(placed, room, side);
         }
     }
+    hung(layout, space, panes, boilers, placed);
+}
+
+/// Metres: half its width, what of the wall must back it, off the side's middle.
+struct Hung {
+    part: &'static str,
+    half: f64,
+    low: f64,
+    high: f64,
+    off: f64,
+}
+
+const HUNG: [Hung; 2] = [
+    Hung {
+        part: GAUGE_BOARD,
+        half: 0.4,
+        low: 1.2,
+        high: 1.7,
+        off: -0.6,
+    },
+    Hung {
+        part: BUCKETS,
+        half: 0.45,
+        low: 0.8,
+        high: 1.3,
+        off: 0.6,
+    },
+];
+
+/// Metres along a side between the places a hung fitting is tried at.
+const HUNG_STEP: f64 = 0.2;
+
+/// Metres in front of a bulkhead a machine must leave free for a fitting to hang there.
+const HUNG_FRONT: f64 = 0.6;
+
+/// A gauge board and fire buckets: aft, else forward, else on a side (ADR 0276).
+fn hung<'a>(
+    layout: &ShipLayout,
+    space: &machinery::Space<'a>,
+    panes: &[ShipOpening],
+    boilers: bool,
+    placed: &mut Vec<Placed<'a>>,
+) {
+    let rank = |side: &Side| match side.outward.x {
+        x if x < 0.0 => 0,
+        x if x > 0.0 => 1,
+        _ => 2,
+    };
+    let mut order: Vec<usize> = (0..space.sides.len())
+        .filter(|&index| {
+            let side = &space.sides[index];
+            // A boiler room's forward bulkhead is its coal face.
+            side.length() >= 1.0 && !(boilers && side.outward.x > 0.0)
+        })
+        .collect();
+    // A bulkhead between rooms before her side or a house's wall.
+    order.sort_by_key(|&index| (space.sides[index].hull, rank(&space.sides[index]), index));
+    let mut taken: Vec<(usize, f64, f64)> = Vec::new();
+    for Hung {
+        part,
+        half,
+        low,
+        high,
+        off,
+    } in HUNG
+    {
+        // Beside what already hangs, where it can.
+        let mut sides = order.clone();
+        if let Some(&(first, _, _)) = taken.first() {
+            sides.sort_by_key(|&index| index != first);
+        }
+        let found = sides.iter().find_map(|&index| {
+            let side = &space.sides[index];
+            let fits = |at: f64| {
+                at - half >= side.from + 0.05
+                    && at + half <= side.to - 0.05
+                    && !taken
+                        .iter()
+                        .any(|&(on, was, wide)| on == index && (at - was).abs() < half + wide + 0.1)
+                    && free(layout, space, panes, index, at, half, low, high)
+            };
+            let start = side.middle() + off;
+            let steps = (side.length() / HUNG_STEP).ceil() as i32;
+            (0..=steps)
+                .flat_map(|step| [step, -step])
+                .map(|step| start + step as f64 * HUNG_STEP)
+                .find(|&at| fits(at))
+                .map(|at| (index, at))
+        });
+        let Some((index, at)) = found else {
+            continue;
+        };
+        taken.push((index, at, half));
+        let side = &space.sides[index];
+        let foot = side.at(at, 0.0, 0.0);
+        put(
+            placed,
+            space.room,
+            None,
+            part,
+            footing(Vec2::new(foot.x, foot.z), foot.y),
+            -side.outward,
+            GVec3::ONE,
+        );
+    }
+}
+
+/// A wall behind it, no glass in it, no stair beside it, no boiler set in, no machine before it.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a place on a side and what must be clear of it"
+)]
+fn free(
+    layout: &ShipLayout,
+    space: &machinery::Space,
+    panes: &[ShipOpening],
+    index: usize,
+    at: f64,
+    half: f64,
+    low: f64,
+    high: f64,
+) -> bool {
+    let side = &space.sides[index];
+    // Her shell backs a side she is beyond; a house's wall there has doorways, so its walls must.
+    let walled = Side {
+        hull: side.hull && side.walls.is_empty(),
+        ..side.clone()
+    };
+    if !walled.backed(at - half, at + half, low, high) {
+        return false;
+    }
+    let along_x = side.along.x != 0.0;
+    let glazed = |pane: &ShipOpening| {
+        let (c, size) = (pane.centre, pane.size);
+        let (along, plane, wide) = match along_x {
+            true => (c.x, c.z, size.x),
+            false => (c.z, c.x, size.z),
+        };
+        (plane - side.face).abs() < 0.7
+            && (along - at).abs() < half + wide * 0.5 + 0.1
+            && c.y - size.y * 0.5 < side.floor + high
+            && c.y + size.y * 0.5 > side.floor + low
+    };
+    if panes.iter().any(glazed) {
+        return false;
+    }
+    let wide = half * 2.0;
+    if side
+        .clear_of_stairs(layout, at - half, at + half, high, wide - 0.01)
+        .is_empty()
+    {
+        return false;
+    }
+    let set_in = |boiler: &machinery::SetIn| {
+        boiler.side == index && (boiler.along - at).abs() < boiler.radius + half
+    };
+    if space.boilers.iter().any(set_in) {
+        return false;
+    }
+    let (near, far) = (
+        side.at(at - half, 0.0, 0.0),
+        side.at(at + half, 0.0, HUNG_FRONT),
+    );
+    let front = Rect2::new(
+        Vec2::new(near.x.min(far.x), near.z.min(far.z)),
+        Vec2::new((far.x - near.x).abs(), (far.z - near.z).abs()),
+    );
+    let before = |found: &Found| {
+        let blocker = found.blocker;
+        blocker.bottom < side.floor + high
+            && blocker.top > side.floor + low
+            && blocker.area.intersects(front, false)
+    };
+    !space.machines.iter().any(before)
 }
 
 fn pipe<'a>(
