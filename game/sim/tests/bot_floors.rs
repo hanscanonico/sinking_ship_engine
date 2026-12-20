@@ -356,3 +356,61 @@ fn bots_filling_no_seat_make_no_floors() {
         "her decks' Surfaces never built"
     );
 }
+
+/// ADR 0285: stood as her cargo is, a ware lying on a stair shut the stair to every bot.
+#[test]
+fn what_a_body_pushes_aside_is_no_wall_to_a_bot_on_a_stair_and_one_on_her_deck() {
+    let on_the_stair = Vec3::new(1.4, 2.3 * 1.4 / 2.8, 0.0);
+    let on_her_deck = Vec3::new(-3.0, 0.0, 0.0);
+    for (at, wall) in [(on_the_stair, false), (on_her_deck, true)] {
+        let mut layout = deck::layout("flat_deck");
+        layout.ramps.push(sim::ship_ramp::ShipRamp {
+            area: sim::rect2::Rect2::from_xywh(0.0, -0.55, 2.8, 1.1),
+            axis: sim::ship_ramp::RampAxis::X,
+            start_height: 0.0,
+            end_height: 2.3,
+            ..sim::ship_ramp::ShipRamp::default()
+        });
+        layout.props.push(sim::ship_prop::ShipProp {
+            kinds: Some(Arc::new(sim::prop_kinds::PropKinds::new(
+                &common::matches::root(),
+            ))),
+            kind: sim::ship_layout::ShipLayout::FURNITURE.to_string(),
+            pos: at,
+            radius: 0.3,
+            height: 0.6,
+            mass: 30.0,
+            grip_angle_deg: 60.0,
+            friction: 8.0,
+            ..sim::ship_prop::ShipProp::default()
+        });
+        let mut sim = sims::sim(1, None, Some(layout));
+        sims::step_frame(
+            &mut sim,
+            sims::frame(0, sim::vec2::Vec2::ZERO, 0, f64::NAN),
+            5,
+        );
+        let (config, tick) = (Arc::clone(&sim.config), sim.state.tick);
+        let snapshot = sim.snapshot();
+        let (_, graph) = common::bots::graph_over(&config.ship);
+        let mut floors = sim::ai::BotFloors::new(graph, Arc::clone(&config));
+        floors.honour(Up::Deck as i32, &config.schedule().pose_at(tick), &snapshot);
+        let body = sim::surfaces::ObstacleBody {
+            ship_point: at + Vec3::new(0.35, 0.0, 0.0),
+            radius: 0.3,
+            body_height: 1.7,
+            step: 0.35,
+            except_prop: -1,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there: true,
+        };
+        let surfaces = floors.surfaces(0);
+        let met = surfaces.borrow().box_contacts(&body, sim::vec2::Vec2::ZERO);
+        assert_eq!(
+            met.iter().any(|contact| contact.prop == 0),
+            wall,
+            "at {at:?}"
+        );
+    }
+}
