@@ -44,5 +44,5 @@ A ramp is not a step: on her stairs the feet rise as they walk, and the eye righ
   room, so never into a lintel.
 - Only what is drawn changes: the sim, the bots, replays and the soak are untouched. The looks'
   shots are still (no seat is walking in them).
-- Left: the people drawn. A body seen from outside still takes the step in a tick, its feet on
-  the sim's floor.
+- Left then, done since (ADR 0277): the people drawn. A body seen from outside still took
+  the step in a tick, its feet on the sim's floor.

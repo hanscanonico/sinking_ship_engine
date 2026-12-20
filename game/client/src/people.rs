@@ -912,6 +912,8 @@ pub struct People {
     crowns: [MeshHandle; 2],
     crown_look: MaterialHandle,
     walkers: Vec<Walker>,
+    /// Each seat's body over a step and after a throw, as the eye its own (ADR 0277, 0279).
+    steps: Vec<(view::StepEase, view::ThrowEase)>,
     /// Her first piece's place in the world this frame.
     ship: Mat4,
 }
@@ -974,6 +976,7 @@ impl People {
             crowns: [(); 2].map(|()| r.add_mesh(&MeshData::default())),
             crown_look: r.add_material(&crown_look()),
             walkers: Vec::new(),
+            steps: Vec::new(),
             ship: Mat4::IDENTITY,
         }
     }
@@ -1029,6 +1032,25 @@ impl People {
         self.fx.stirs(out);
     }
 
+    /// Metres each seat's body is drawn from its feet this frame, in its piece's space.
+    fn step_lifts(&mut self, between: Between, seconds: f32) -> Vec<Vec3> {
+        let Between { then, now, alpha } = between;
+        let count = now.seats.len().min(then.seats.len());
+        self.steps.resize(count, Default::default());
+        let room = (now.rules.step_height, now.rules.step_height);
+        let dt = f64::from(seconds);
+        let eases = self.steps.iter_mut().enumerate();
+        eases
+            .map(|(seat, (step, throw))| {
+                let at = (seat, now.tick);
+                let lift = step.step(at, view::step_rise(then, now, seat), alpha, dt, room);
+                let thrown = throw.step(at, view::throw(then, now, seat), alpha, dt);
+                let upright = sim::Faces::to_ship(now.seats[seat].up) * sim::Vec3::UP;
+                (view::dvec(upright) * lift + thrown).as_vec3()
+            })
+            .collect()
+    }
+
     /// With a camera, `hidden` draws only its arms and the crowd is thinned; without, all whole.
     pub fn draw_seen(
         &mut self,
@@ -1048,7 +1070,7 @@ impl People {
         self.clock = Some(clock);
         let waves = r.ocean.as_ref().map(|ocean| ocean.waves());
         let swell = waves.as_deref().map(|waves| (waves, clock));
-        let (stands, heads) = stands(
+        let (mut stands, mut heads) = stands(
             Between { then, now, alpha },
             &self.rules,
             self.crowd.count(),
@@ -1057,6 +1079,8 @@ impl People {
             camera.map(|camera| camera.position),
             self.indoors.as_ref(),
         );
+        let lifts = self.step_lifts(between, seconds);
+        ride_steps(&mut stands, &mut heads, &lifts);
         let eye = camera.map(|camera| {
             let (width, height) = r.size();
             Eye::new(
@@ -1459,6 +1483,20 @@ pub(crate) fn stands_covered(
         indoors,
         feet + sim::Vec3::new(0.0, COVER_OVER_FEET, 0.0),
     )
+}
+
+/// Each body and its head moved by its seat's metres of `lifts`, in its piece's space.
+fn ride_steps(stands: &mut [Stand], heads: &mut [Head], lifts: &[Vec3]) {
+    for stand in stands {
+        let lift = lifts.get(stand.seat).copied().unwrap_or(Vec3::ZERO);
+        if lift == Vec3::ZERO {
+            continue;
+        }
+        stand.feet += lift;
+        if let Some(head) = heads.iter_mut().find(|head| head.seat == stand.seat) {
+            head.at += stand.piece.transform_vector3(lift);
+        }
+    }
 }
 
 /// Heads include `hidden`'s; a body the eye is inside is not stood: it would fill the view.
@@ -2596,6 +2634,39 @@ pub(crate) mod tests {
             "an eye in seat 2's chest stands it not, whoever's eyes the view is in"
         );
         assert_eq!(stood(Some(chest + Vec3::Y * 40.0)), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn a_body_and_its_head_ride_a_step_and_a_throw_in_their_pieces_space() {
+        use crate::match_loop::{MatchLoop, Wish};
+        use sim::match_args::{MatchArgs, RunMatch};
+        let args = MatchArgs::parse(&[
+            "--ship=trawler".to_owned(),
+            "--seed=1701".to_owned(),
+            "--seats=4".to_owned(),
+            format!("--data={}", bots::data_root()),
+        ]);
+        let mut problems = Vec::new();
+        let config = RunMatch::chosen_config(&args, &mut problems).expect("a match");
+        let wish = Arc::new(std::sync::Mutex::new(Wish::default()));
+        let game = MatchLoop::of(bots::bots_only(&config, None), 0, wish, None);
+        let between = Between {
+            then: &game.then,
+            now: &game.now,
+            alpha: 1.0,
+        };
+        let (was, heads_were) = stands(between, &config.rules, 4, None, None, None, None);
+        let (mut now, mut heads) = stands(between, &config.rules, 4, None, None, None, None);
+        let side = Vec3::new(0.3, 0.0, -0.1);
+        let lifts = [Vec3::ZERO, Vec3::Y * 0.2, Vec3::ZERO, side];
+        ride_steps(&mut now, &mut heads, &lifts);
+        for (seat, lift) in lifts.into_iter().enumerate() {
+            let moved = now[seat].feet - was[seat].feet;
+            assert!((moved - lift).length() < 1e-6, "seat {seat}: {moved}");
+            let world = was[seat].piece.transform_vector3(lift);
+            let head = heads[seat].at - heads_were[seat].at;
+            assert!((head - world).length() < 1e-5, "seat {seat}'s head: {head}");
+        }
     }
 
     #[test]

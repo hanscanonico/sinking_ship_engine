@@ -154,6 +154,11 @@ _Avoid_: ledge grab, mantle
 A body carried over a railing by its own speed.
 _Avoid_: jump over, hurdle
 
+**Thrown**:
+Moved in a tick by no speed of its own, 20 cm and more: put out of her or of another body at
+once. What the probe and the soak count; what is drawn eases after it.
+_Avoid_: teleport, pop, snap
+
 **Stagger**:
 The moments after a shove lands in which the shoved body slides and cannot act.
 _Avoid_: stun, hitstun, knockdown

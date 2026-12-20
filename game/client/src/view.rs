@@ -7,6 +7,7 @@ use shoal_render::{Camera, DrawItem, MaterialDesc, MaterialHandle, MeshHandle, R
 use sim::player_state::PlayerBody;
 use sim::transform3d::Transform3D;
 use sim::{Basis, Faces};
+use std::ops::{Add, Mul, Sub};
 
 /// MatchView.EyeHeight: the sim's, which the soak and the headroom test hold her to (ADR 0054).
 pub const EYE_HEIGHT: f64 = sim::eye_clearance::EYE_HEIGHT;
@@ -119,13 +120,83 @@ pub fn step_rise(then: &Seen, now: &Seen, seat: usize) -> f64 {
     }
 }
 
+/// Metres a tick moved a seat across its floor beyond its speed from which it is a throw.
+const THROW_LEAST: f64 = 0.1;
+/// Metres over which it is a seat put elsewhere: a cut.
+const THROW_MOST: f64 = 1.5;
+
+/// A tick's move of a seat across its floor beyond its speed, in her piece's space (ADR 0279).
+pub fn throw(then: &Seen, now: &Seen, seat: usize) -> DVec3 {
+    let (a, b) = (&then.seats[seat], &now.seats[seat]);
+    let out = a.body == PlayerBody::Out || b.body == PlayerBody::Out;
+    if out || b.carried || a.piece != b.piece || a.up != b.up {
+        return DVec3::ZERO;
+    }
+    let moved = b.feet - a.feet;
+    // Beyond the speed it had or the speed it has: a shove gives its own after the tick's move.
+    let beyond = |speed: sim::Vec3| {
+        let off = Faces::to_frame(b.up) * (moved - speed * sim::ticks::Ticks::SECONDS_PER_TICK);
+        sim::Vec3::new(off.x, 0.0, off.z)
+    };
+    let (had, has) = (beyond(a.vel), beyond(b.vel));
+    let off = if had.length() < has.length() {
+        had
+    } else {
+        has
+    };
+    if (THROW_LEAST..=THROW_MOST).contains(&off.length()) {
+        dvec(Faces::to_ship(b.up) * off)
+    } else {
+        DVec3::ZERO
+    }
+}
+
+/// What is drawn keeps its place as a tick moves its seat at once, then eases after it.
+#[derive(Clone, Copy, Debug, Default)]
+struct Ride<T> {
+    /// The seat and tick followed, the share of the tick already drawn, and the tick's move.
+    at: Option<(usize, i32, f64, T)>,
+    /// What it is drawn from its place by.
+    off: T,
+}
+
+impl<T> Ride<T>
+where
+    T: Copy + Default + Add<Output = T> + Sub<Output = T> + Mul<f64, Output = T>,
+{
+    fn step(&mut self, at: (usize, i32), moved: T, alpha: f64, dt: f64) -> T {
+        let (seat, tick) = at;
+        let taken = match self.at {
+            Some((last, then, drawn, _)) if last == seat && then == tick => {
+                moved * (alpha - drawn).max(0.0)
+            }
+            // The tick before's left over, then this one's so far.
+            Some((last, then, drawn, before)) if last == seat && then + 1 == tick => {
+                before * (1.0 - drawn) + moved * alpha
+            }
+            // A cut: where it stands, with nothing owed.
+            _ => {
+                self.off = T::default();
+                T::default()
+            }
+        };
+        self.at = Some((seat, tick, alpha, moved));
+        // The move taken evenly over the frame, easing as it is taken: alike at any frame rate.
+        self.off = if dt > 0.0 {
+            let kept = (-dt / STEP_TIME).exp();
+            self.off * kept - taken * ((STEP_TIME / dt) * (1.0 - kept))
+        } else {
+            self.off - taken
+        };
+        self.off
+    }
+}
+
 /// The eye rides a step: it keeps its place as the feet take it, then eases after them.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct StepEase {
-    /// The seat and tick followed, the share of the tick already drawn, and the tick's step.
-    at: Option<(usize, i32, f64, f64)>,
     /// Metres the eye is drawn over its place; under it, negative.
-    off: f64,
+    ride: Ride<f64>,
 }
 
 impl StepEase {
@@ -138,32 +209,25 @@ impl StepEase {
         dt: f64,
         room: (f64, f64),
     ) -> f64 {
-        let (seat, tick) = at;
-        let taken = match self.at {
-            Some((last, then, drawn, _)) if last == seat && then == tick => {
-                rise * (alpha - drawn).max(0.0)
-            }
-            // The tick before's left over, then this one's so far.
-            Some((last, then, drawn, before)) if last == seat && then + 1 == tick => {
-                before * (1.0 - drawn) + rise * alpha
-            }
-            // A cut: where it stands, with nothing owed.
-            _ => {
-                self.off = 0.0;
-                0.0
-            }
-        };
-        self.at = Some((seat, tick, alpha, rise));
-        // The step taken evenly over the frame, easing as it is taken: alike at any frame rate.
-        let eased = if dt > 0.0 {
-            let kept = (-dt / STEP_TIME).exp();
-            self.off * kept - taken * (STEP_TIME / dt) * (1.0 - kept)
-        } else {
-            self.off - taken
-        };
         let (over, under) = room;
-        self.off = eased.clamp(-under.max(0.0), over.max(0.0));
-        self.off
+        let eased = self.ride.step(at, rise, alpha, dt);
+        self.ride.off = eased.clamp(-under.max(0.0), over.max(0.0));
+        self.ride.off
+    }
+}
+
+/// What is drawn of a seat rides a throw (`throw`) as the eye a step: kept, then eased after.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ThrowEase {
+    /// Metres it is drawn from its place, in her piece's space.
+    ride: Ride<DVec3>,
+}
+
+impl ThrowEase {
+    pub fn step(&mut self, at: (usize, i32), throw: DVec3, alpha: f64, dt: f64) -> DVec3 {
+        let eased = self.ride.step(at, throw, alpha, dt);
+        self.ride.off = eased.clamp_length_max(THROW_MOST);
+        self.ride.off
     }
 }
 
@@ -193,6 +257,20 @@ pub fn eye(
         height,
         hold,
     )
+}
+
+/// The eye moved by metres of her piece's space, as a throw moved its seat (`ThrowEase`).
+pub fn shifted(
+    mut camera: Camera,
+    then: &Seen,
+    now: &Seen,
+    seat: usize,
+    by: (DVec3, f64),
+) -> Camera {
+    let (metres, alpha) = by;
+    let (_, turn) = place(then, now, now.seats[seat].piece, alpha);
+    camera.position += (turn * metres).as_vec3();
+    camera
 }
 
 /// The eye moved along its body's upright, as a step moves its feet (`StepEase`).
@@ -439,6 +517,8 @@ mod tests {
                 facing: 0.0,
                 body: PlayerBody::Grounded,
                 sloped: false,
+                vel: sim::Vec3::ZERO,
+                carried: false,
             }],
             snapshot: Arc::default(),
             hud: None,
@@ -541,6 +621,76 @@ mod tests {
         let mut adrift = raised(0.3);
         adrift.seats[0].piece = 1;
         assert_eq!(step_rise(&low, &adrift, 0), 0.0);
+    }
+
+    #[test]
+    fn a_throw_is_a_move_across_its_floor_beyond_the_speed_it_had_or_has() {
+        let stood = seen(0, 0, EYE_HEIGHT, EYE_HEIGHT);
+        let moved = |by: sim::Vec3, vel: sim::Vec3| {
+            let mut next = stood.clone();
+            next.seats[0].feet = next.seats[0].feet + by;
+            next.seats[0].vel = vel;
+            next
+        };
+        let side = sim::Vec3::new(0.0, 0.0, 0.3);
+        let thrown = throw(&stood, &moved(side, sim::Vec3::ZERO), 0);
+        assert!(
+            (thrown - DVec3::new(0.0, 0.0, 0.3)).length() < 1e-9,
+            "{thrown}"
+        );
+        // Walked there by its own speed, before the tick or after it: no throw.
+        let walked = sim::Vec3::new(0.0, 0.0, 9.0);
+        assert_eq!(throw(&stood, &moved(side, walked), 0), DVec3::ZERO);
+        let mut walking = stood.clone();
+        walking.seats[0].vel = walked;
+        let stopped = moved(side, sim::Vec3::ZERO);
+        assert_eq!(throw(&walking, &stopped, 0), DVec3::ZERO);
+        // Too little to see, a seat put elsewhere, a step up, a scramble, another piece.
+        let little = sim::Vec3::new(0.05, 0.0, 0.0);
+        assert_eq!(
+            throw(&stood, &moved(little, sim::Vec3::ZERO), 0),
+            DVec3::ZERO
+        );
+        let far = sim::Vec3::new(2.0, 0.0, 0.0);
+        assert_eq!(throw(&stood, &moved(far, sim::Vec3::ZERO), 0), DVec3::ZERO);
+        let up = sim::Vec3::new(0.0, 0.3, 0.0);
+        assert_eq!(throw(&stood, &moved(up, sim::Vec3::ZERO), 0), DVec3::ZERO);
+        let mut carried = moved(side, sim::Vec3::ZERO);
+        carried.seats[0].carried = true;
+        assert_eq!(throw(&stood, &carried, 0), DVec3::ZERO);
+        let mut adrift = moved(side, sim::Vec3::ZERO);
+        adrift.seats[0].piece = 1;
+        assert_eq!(throw(&stood, &adrift, 0), DVec3::ZERO);
+    }
+
+    #[test]
+    fn what_is_drawn_eases_after_a_throw_and_ends_where_its_seat_is() {
+        let throw = DVec3::new(0.3, 0.0, -0.2);
+        let drawn = |fps: f64, seconds: f64| -> Vec<DVec3> {
+            let mut ease = ThrowEase::default();
+            let frames = (seconds * fps).round() as usize;
+            (0..=frames)
+                .map(|frame| {
+                    let ticks = frame as f64 / fps * 30.0;
+                    let (tick, alpha) = (ticks.floor(), ticks.fract());
+                    let thrown = if tick == 5.0 { throw } else { DVec3::ZERO };
+                    let seat = if tick > 5.0 { throw } else { thrown * alpha };
+                    let dt = if frame == 0 { 0.0 } else { 1.0 / fps };
+                    seat + ease.step((0, tick as i32), thrown, alpha, dt)
+                })
+                .collect()
+        };
+        let places = drawn(60.0, 1.0);
+        let most = places
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]).length())
+            .fold(0.0, f64::max);
+        // The seat goes 0.18 m a frame; what is drawn a fifth of it.
+        assert!(most < 0.037, "{most}");
+        let last = places[places.len() - 1];
+        assert!((last - throw).length() < 2e-3, "{last}");
+        let at = |fps: f64| drawn(fps, 0.3)[(0.3 * fps).round() as usize];
+        assert!((at(30.0) - at(240.0)).length() < 2e-3);
     }
 
     #[test]
