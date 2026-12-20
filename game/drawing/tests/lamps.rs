@@ -94,6 +94,59 @@ fn a_crawl_spaces_lamps_hang_under_its_own_deckhead_and_light_from_there() {
     }
 }
 
+/// ADR 0272: under a deckhead lower than `HEIGHT`, a lamp lit the deck over it, or lit nothing.
+#[test]
+fn no_lamp_lights_from_over_its_own_bulb() {
+    let mut low = 0;
+    for name in common::FLEET {
+        let layout = common::load_ship(name);
+        let plan = ship_lamps::plan(&layout, false);
+        let mut places = plan.lamps.iter();
+        for (room, hung) in &plan.lit {
+            let room = &layout.rooms[*room];
+            for one in hung {
+                let (place, _) = places.next().expect("a place to each lamp");
+                let most = room.floor_height + ship_lamps::HEIGHT;
+                assert!(
+                    place.y <= one.light.y && place.y <= most,
+                    "{name}: {} is lit from {}, its bulb at {}",
+                    room.name,
+                    place.y,
+                    one.light.y
+                );
+                if one.light.y < most {
+                    low += 1;
+                    assert_eq!(place.y, one.light.y, "{name}: {}", room.name);
+                }
+            }
+        }
+    }
+    assert!(low > 250, "her low rooms' lamps: {low}");
+
+    // The trawler's side passages are 1.88 m high: their lamps lit from her working deck's cell.
+    let trawler = common::load_ship("trawler");
+    let structure = trawler.structure.clone().expect("her cells");
+    let map = CellMap::new(structure.clone());
+    let plan = ship_lamps::plan(&trawler, false);
+    let mut places = plan.lamps.iter();
+    let mut passages = 0;
+    for (room, hung) in &plan.lit {
+        let room = &trawler.rooms[*room];
+        for _ in hung {
+            let (place, _) = places.next().expect("a place to each lamp");
+            if !room.name.contains("side passage") && room.name != "wheelhouse" {
+                continue;
+            }
+            passages += 1;
+            let cell = map.cell_at(*place);
+            assert!(cell >= 0, "{} is lit from none of her cells", room.name);
+            let rooms = &structure.cells[cell as usize].rooms;
+            assert!(rooms.contains(&room.name), "{}: {rooms:?}", room.name);
+        }
+    }
+    assert_eq!(passages, 5);
+}
+
 #[test]
 fn her_lamps_placed_over_the_index_are_those_scanned() {
     for name in ["steamer", "titanic", "trawler"] {
