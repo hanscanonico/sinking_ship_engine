@@ -9,6 +9,8 @@ use sim::grab_reach::GrabReach;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::prop_kinds::PropKinds;
 use sim::prop_state::PropBody;
+use sim::rect2::Rect2;
+use sim::ship_blocker::ShipBlocker;
 use sim::sim_event::EventKind;
 use sim::{InputFrame, MatchSim, ShipProp, Ticks, Vec2, Vec3};
 
@@ -291,4 +293,55 @@ fn a_grab_takes_a_floating_ring_at_hand() {
     sim.state.props[0].body = PropBody::Floating;
     sims::step_frame(&mut sim, grabbing(0), 1);
     assert_eq!(sim.state.props[0].holder, 0);
+}
+
+fn reached_after(waited: i32) -> i32 {
+    let mut sim = with(1, vec![ring(Vec3::new(3.0, 0.0, 0.0))]);
+    sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+    sims::step_frame(&mut sim, grabbing(0), 1);
+    assert_eq!(sim.state.props[0].holder, -1, "out of reach at the press");
+    sims::step_frame(&mut sim, idle(0), waited);
+    sims::place(&mut sim, 0, Vec3::new(2.0, 0.0, 0.0), 0.0);
+    sims::step_frame(&mut sim, idle(0), 1);
+    sim.state.props[0].holder
+}
+
+#[test]
+fn a_press_made_a_moment_early_takes_what_comes_within_reach() {
+    let buffer = Ticks::from_seconds(deck::rules().grab_buffer);
+    assert!(buffer > 3, "ours keep a press a while");
+    assert_eq!(reached_after(3), 0, "come within reach in time");
+    assert_eq!(reached_after(buffer), -1, "too late: the press is spent");
+}
+
+#[test]
+fn what_touches_a_body_is_taken_whichever_way_it_faces() {
+    let behind = |touching: bool| {
+        let layout = deck::crated(vec![ring(Vec3::new(-0.6, 0.0, 0.0))], None);
+        let mut sim = sims::sim_with(layout, |rules| rules.grab_touching &= touching);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::step_frame(&mut sim, grabbing(0), 1);
+        sim.state.props[0].holder
+    };
+    assert_eq!(behind(true), 0, "at its back, touching it");
+    assert_eq!(behind(false), -1, "the reference's cone");
+}
+
+#[test]
+fn a_ring_against_a_wall_is_taken_by_what_shows_on_this_side() {
+    let taken = |x: f64| {
+        let mut layout = deck::crated(vec![ring(Vec3::new(x, 0.0, 0.0))], None);
+        layout.blockers = vec![ShipBlocker {
+            area: Rect2::new(Vec2::new(0.8, -3.0), Vec2::new(0.06, 6.0)),
+            bottom: 0.0,
+            top: 3.0,
+            ..ShipBlocker::default()
+        }];
+        let mut sim = sims::sim(1, None, Some(layout));
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::step_frame(&mut sim, grabbing(0), 1);
+        sim.state.props[0].holder
+    };
+    assert_eq!(taken(0.88), 0, "its middle just past the wall");
+    assert_eq!(taken(1.21), -1, "wholly behind it");
 }

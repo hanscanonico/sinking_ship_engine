@@ -2703,7 +2703,8 @@ mod tests {
             .expect("the tug");
         flow.press(Press::Menu(MenuInput::Ship(tug)));
         flow.press(Press::Menu(MenuInput::Fast(true)));
-        flow.press(Press::Menu(MenuInput::Seed("1701".into())));
+        // A seed whose seat, standing still, goes out: some leave it the last one dry.
+        flow.press(Press::Menu(MenuInput::Seed("1702".into())));
         let order = match_start::asked(flow.press(Press::Menu(MenuInput::Play)));
         let Order::Played {
             config, session, ..
@@ -2712,7 +2713,7 @@ mod tests {
             panic!("a match played");
         };
         let (config, session) = (Arc::clone(config), session.clone());
-        assert_eq!(config.match_seed, 1701, "the seed typed");
+        assert_eq!(config.match_seed, 1702, "the seed typed");
         let mut game = match_start::made_here(order).game;
         flow.made(Ok(()));
         // The seat played stands still (no wish): it goes out, and the out plate is offered.
@@ -2741,7 +2742,16 @@ mod tests {
         assert!(!results.title.is_empty());
         assert!(results.fate.contains("Tug · "), "{}", results.fate);
         assert_eq!(flow.state(), State::Results);
-        assert!(Arc::ptr_eq(flow.results().unwrap(), results));
+        // An honour earned at its end adds its line under her fate; the rest is as made.
+        let shown = flow.results().unwrap();
+        assert!(shown.fate.starts_with(&results.fate), "{}", shown.fate);
+        assert_eq!(
+            ResultsModel {
+                fate: results.fate.clone(),
+                ..ResultsModel::clone(shown)
+            },
+            **results
+        );
         if ending.out.is_some() {
             assert!(out_offered, "the out plate was up while the match went on");
         }

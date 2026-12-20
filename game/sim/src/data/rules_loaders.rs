@@ -57,6 +57,8 @@ impl RulesLoaders {
             stagger_friction: reader.read_double("stagger_friction")?,
             grab_reach: reader.read_double("grab_reach")?,
             grab_cone_deg: reader.read_double("grab_cone_deg")?,
+            grab_buffer: reader.read_double("grab_buffer")?,
+            grab_touching: reader.read_bool("grab_touching")?,
             grip_angle_deg: reader.read_double("grip_angle_deg")?,
             slide_friction: reader.read_double("slide_friction")?,
             vault_speed: reader.read_double("vault_speed")?,

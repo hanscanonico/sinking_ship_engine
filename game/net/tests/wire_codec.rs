@@ -23,9 +23,9 @@ const SEED: i64 = 11;
 const VECTOR_ROUNDING: f64 = 4e-6;
 
 /// Digests of `snapshot_bytes_and_what_they_make_are_pinned`'s snapshots and bytes.
-const PINNED_PAYLOADS: &str = "2e5761923003e5197281e4fc515a4991d6adf8d49cac20b9bc623e25665df2df";
-const PINNED_MADE: &str = "5e6440abd401d6550871955cef73127e557bfcdfe1ad5cdb8680d9cb9405d75d";
-const PINNED_BYTES: &str = "122b5e30c63db00417e594d1410a8cdca8471c930e7fcd9d16143ac103e0abe5";
+const PINNED_PAYLOADS: &str = "c7e5a8570d244f9057af29a72dae3dff6ab5cecdb7e5750fcc97d8d18d49e8a3";
+const PINNED_MADE: &str = "786f9e946a7c417ee55f86aefe9b7562c0d7ae94fd28922fc4727364d7b3bb20";
+const PINNED_BYTES: &str = "659a9b1202c11860d1d7bd30c34b9cbd4d6e4528ffe664d0aa4ac1bfbc094c99";
 
 const PINNED_HASH: &str = "0123456789abcdef";
 
