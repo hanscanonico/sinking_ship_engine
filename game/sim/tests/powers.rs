@@ -595,7 +595,7 @@ mod heavy_hands {
     fn shoved(held: Vec<i32>, loose: i32) -> (MatchSim, f64) {
         let rules = matches::rules();
         let only_its_share = Arc::new(BonusKind {
-            keeps_held: 0,
+            loose_share: 1.0,
             ..(*matches::steady()).clone()
         });
         let mut bonus_rules =
@@ -653,11 +653,11 @@ mod heavy_hands {
     }
 }
 
-mod steady_keeps_held {
+mod steady_loose_chance {
     use super::*;
 
     /// Seat 0, with `heavy` Heavy hands, shoves seat 1 holding `steadys` Steadys and two Finders.
-    fn left_after(heavy: usize, steadys: usize) -> usize {
+    fn left_after(heavy: usize, steadys: usize, seed: i64) -> usize {
         let rules = matches::rules();
         let mut bonus_rules = matches::bonus_rules_of(
             600.0,
@@ -666,7 +666,9 @@ mod steady_keeps_held {
             Some(vec![heavy_hands(), matches::steady(), finder()]),
         );
         bonus_rules.knocked_loose = 1;
-        let mut sim = sims::bonus_sim(Some(bonus_rules), 2, Some(deck::layout("flat_deck")), None);
+        let mut made = sims::config(2, None, seed, Some(deck::layout("flat_deck")));
+        made.bonus_rules = Some(Arc::new(bonus_rules));
+        let mut sim = MatchSim::create(&Arc::new(made));
         sim.state.seats[0].bonuses = vec![0; heavy];
         sim.state.seats[1].bonuses = [vec![1; steadys], vec![2, 2]].concat();
         sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
@@ -690,20 +692,43 @@ mod steady_keeps_held {
         sim.state.seats[1].bonuses.len()
     }
 
-    #[test]
-    fn each_steady_keeps_one_a_shove_would_knock_loose() {
-        assert_eq!(left_after(0, 0), 1, "the rules knock one loose");
-        assert_eq!(left_after(0, 1), 3, "one Steady keeps it");
-        assert_eq!(left_after(1, 1), 2, "Heavy hands' one more gets through");
-        assert_eq!(left_after(1, 2), 4, "two Steadys keep both");
-        assert_eq!(left_after(2, 1), 1, "never more than a shove knocks loose");
+    const SEEDS: i64 = 400;
+
+    /// The share of shoves over many seeds that knocked a bonus out of seat 1's hands.
+    fn knocked_share(heavy: usize, steadys: usize) -> f64 {
+        let held = steadys + 2;
+        let lost: usize = (1..=SEEDS)
+            .map(|seed| held - left_after(heavy, steadys, seed))
+            .sum();
+        lost as f64 / (SEEDS as f64 * (1 + heavy) as f64)
     }
 
     #[test]
-    fn copies_add_up() {
+    fn without_steady_a_shove_always_knocks_its_count_loose() {
+        for seed in 1..=8 {
+            assert_eq!(left_after(0, 0, seed), 1, "the rules knock one loose");
+            assert_eq!(left_after(1, 0, seed), 0, "Heavy hands knocks one more");
+        }
+    }
+
+    #[test]
+    fn each_steady_halves_the_chance_of_each_bonus_knocked_loose() {
+        near(knocked_share(0, 1), 0.5, 0.08, "one Steady");
+        near(knocked_share(0, 2), 0.25, 0.07, "two Steadys");
+        near(knocked_share(0, 3), 0.125, 0.06, "three Steadys");
+        near(
+            knocked_share(1, 1),
+            0.5,
+            0.08,
+            "Heavy hands' two, each at one Steady's chance",
+        );
+    }
+
+    #[test]
+    fn copies_multiply() {
         let rules = Arc::new(matches::rules());
         let three = SeatRules::of(&rules, None, Some(&vec![matches::steady(); 3][..]));
-        assert_eq!(three.keeps_held, 3);
+        near(three.loose_chance, 0.125, 1e-12, "three halves");
         assert!(matches::steady().sets_a_rule());
     }
 }
