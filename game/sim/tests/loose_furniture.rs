@@ -519,3 +519,83 @@ fn a_long_box_is_pushed_up_a_stair_onto_the_deck_at_its_head() {
         );
     }
 }
+
+fn crated(prop: ShipProp, roof: bool) -> ShipLayout {
+    let mut layout = deck::layout("flat_deck");
+    if roof {
+        layout.platforms.push(ShipPlatform {
+            name: "roof".into(),
+            area: Rect2::from_xywh(0.0, -3.0, 10.0, 6.0),
+            height: 1.8,
+            ..ShipPlatform::default()
+        });
+    }
+
+    layout.props.push(ShipProp {
+        kinds: Some(Arc::new(PropKinds::new(&matches::root()))),
+        height: 0.8,
+        mass: 200.0,
+        grip_angle_deg: 8.0,
+        friction: 2.5,
+        ..prop
+    });
+    layout
+}
+
+/// A flat foot met the crate's side whole a tick after leaving its top: 0.3 m in that tick.
+#[test]
+fn a_seat_walks_off_a_crates_top_and_is_pushed_from_it_by_no_stride() {
+    let crate_ = ShipProp {
+        kind: "cargo".into(),
+        radius: 0.45,
+        ..ShipProp::default()
+    };
+    let mut sim = sims::sim(1, None, Some(crated(crate_, false)));
+    sims::step(&mut sim, None, 1);
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.8, 0.0), 0.0);
+    let walk = sims::frame(0, Vec2::new(0.4, 0.0), 0, f64::NAN);
+    let mut before = sim.state.seats[0].pos;
+    for tick in 0..45 {
+        sims::step_frame(&mut sim, walk, 1);
+        let seat = &sim.state.seats[0];
+        let gone = Vec2::new(seat.pos.x - before.x, seat.pos.z - before.z).length();
+        let owed = Vec2::new(seat.vel.x, seat.vel.z).length() * Ticks::SECONDS_PER_TICK;
+        assert!(
+            gone < owed + 0.12,
+            "tick {tick}: {gone} m where {owed} is its own, at {:?}",
+            seat.pos
+        );
+        before = seat.pos;
+    }
+
+    let seat = &sim.state.seats[0];
+    assert!(seat.pos.x > 0.85 && seat.pos.y == 0.0, "{:?}", seat.pos);
+}
+
+/// A metre's fall ends a rounding under 0.8: over the crate a tick later, it fell into it.
+#[test]
+fn a_seat_falling_to_a_crates_top_as_it_comes_over_it_lands_on_it() {
+    for step in 0..80 {
+        let east = -1.2 - 0.01 * f64::from(step);
+        let crate_ = ShipProp {
+            kind: ShipLayout::FURNITURE.to_string(),
+            pos: Vec3::new(east - 0.65, 0.0, 0.0),
+            radius: 0.05,
+            half: Vec2::new(0.6, 0.6),
+            ..ShipProp::default()
+        };
+        let mut sim = sims::sim(1, None, Some(crated(crate_, true)));
+        sims::place(&mut sim, 0, Vec3::new(1.0, 1.8, 0.0), 180.0);
+        let walk = sims::frame(0, Vec2::new(-1.0, 0.0), 0, f64::NAN);
+        for tick in 0..40 {
+            sims::step_frame(&mut sim, walk, 1);
+            let (seat, middle) = (&sim.state.seats[0], sim.state.props[0].pos.x);
+            let over = (seat.pos.x - middle).abs() < 0.55;
+            assert!(
+                !(over && seat.pos.y < 0.8 - 1e-3),
+                "its edge at {east}, tick {tick}: in the crate at {:?}",
+                seat.pos
+            );
+        }
+    }
+}
