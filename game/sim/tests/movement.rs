@@ -118,6 +118,13 @@ fn steamer_bridge(layout: &ShipLayout) -> Rect2 {
     layout.platforms[deck::platform_named(layout, "bridge") as usize].area
 }
 
+/// Without her props: a ware stands under her bridge's edge (ADR 0280).
+fn steamer_bare() -> ShipLayout {
+    let mut layout = deck::layout("steamer");
+    layout.props.clear();
+    layout
+}
+
 fn height_of(layout: &ShipLayout, name: &str) -> f64 {
     layout.platforms[deck::platform_named(layout, name) as usize].height
 }
@@ -125,7 +132,7 @@ fn height_of(layout: &ShipLayout, name: &str) -> f64 {
 #[test]
 fn a_body_falling_into_a_deck_edge_is_held_off_it() {
     let rules = matches::rules();
-    let layout = deck::layout("steamer");
+    let layout = steamer_bare();
     let edge = steamer_bridge(&layout).position.x;
     let deck_height = height_of(&layout, "bridge");
     let below = height_of(&layout, "boat deck");
@@ -169,7 +176,7 @@ fn a_body_falling_into_a_deck_edge_is_held_off_it() {
 #[test]
 fn a_body_dropping_past_a_deck_edge_moves_only_away_from_it() {
     let rules = matches::rules();
-    let layout = deck::layout("steamer");
+    let layout = steamer_bare();
     let edge = steamer_bridge(&layout).position.x;
     let deck_height = height_of(&layout, "bridge");
     let below = height_of(&layout, "boat deck");

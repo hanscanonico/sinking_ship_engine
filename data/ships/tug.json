@@ -971,6 +971,93 @@
       "mass": 2.5,
       "grip_angle_deg": 20.0,
       "friction": 3.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "coal_sacks",
+      "railing": -1,
+      "pos": [-0.34, 2.4, -0.5136],
+      "facing_deg": 180.0,
+      "radius": 0.05,
+      "half": [0.18, 0.54],
+      "height": 0.49,
+      "mass": 100.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "barrel",
+      "railing": -1,
+      "pos": [-0.39, 2.4, 1.148],
+      "facing_deg": 180.0,
+      "radius": 0.28,
+      "height": 0.84,
+      "mass": 60.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "barrel",
+      "railing": -1,
+      "pos": [-0.14, 2.4, -3.76],
+      "facing_deg": 90.0,
+      "radius": 0.28,
+      "height": 0.84,
+      "mass": 60.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "coal_sacks",
+      "railing": -1,
+      "pos": [3.36, 2.4, -3.81],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.54, 0.18],
+      "height": 0.49,
+      "mass": 100.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "barrel",
+      "railing": -1,
+      "pos": [-3.64, 2.4, 3.76],
+      "facing_deg": -90.0,
+      "radius": 0.28,
+      "height": 0.84,
+      "mass": 60.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "coal_sacks",
+      "railing": -1,
+      "pos": [-0.14, 2.4, 3.81],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.54, 0.18],
+      "height": 0.49,
+      "mass": 100.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "barrel",
+      "railing": -1,
+      "pos": [3.36, 2.4, 3.76],
+      "facing_deg": -90.0,
+      "radius": 0.28,
+      "height": 0.84,
+      "mass": 60.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
     }
   ],
   "rooms": [

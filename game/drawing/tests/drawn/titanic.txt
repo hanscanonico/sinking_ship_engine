@@ -14,7 +14,7 @@ fittings BoatFittings placements 48 quads 0 signs 0 panes 0 1e61eb6b6c0ddbbf
 fittings CabinFittings placements 4759 quads 0 signs 0 panes 0 d5a75e356717bc0e
 fittings CorridorFittings placements 6231 quads 0 signs 0 panes 0 83b8e55872e7e240
 fittings DeckFittings placements 216 quads 0 signs 0 panes 0 599c2654a3020827
-fittings DeckLife placements 219 quads 0 signs 0 panes 0 8512ef9fcc2d78b4
+fittings DeckLife placements 178 quads 0 signs 0 panes 0 560f85256bb4e0c4
 fittings DoorFittings placements 33453 quads 0 signs 0 panes 0 fd0e9056ab56f1c9
 fittings EngineGratings placements 77 quads 0 signs 0 panes 0 309bc65404eff708
 fittings FurnitureFittings placements 3089 quads 0 signs 0 panes 0 a0ed1cdf05a08a47

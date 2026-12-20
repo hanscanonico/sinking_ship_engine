@@ -28,6 +28,8 @@ pub struct BrawlRules {
     pub foot_round: f64,
     /// ADR 0275: metres of a railing's free end, of a stair's side, that hold a body by less. 0: none.
     pub end_bevel: f64,
+    /// ADR 0280: metres; furniture she backs within this holds a body as she does. 0: it gives.
+    pub backed_reach: f64,
     pub body_height: f64,
     pub gravity: f64,
     /// Share of the closing speed two bodies part with, as of one mass: 0 together, 1 bounce.
@@ -205,6 +207,7 @@ impl Default for BrawlRules {
             corner_rest: 0.0,
             foot_round: 0.0,
             end_bevel: 0.0,
+            backed_reach: 0.0,
             body_height: 0.0,
             gravity: 0.0,
             body_restitution: 0.0,
@@ -503,6 +506,7 @@ impl BrawlRules {
             ("corner_rest", self.corner_rest),
             ("foot_round", self.foot_round),
             ("end_bevel", self.end_bevel),
+            ("backed_reach", self.backed_reach),
             ("shove_recovery", self.shove_recovery),
             ("recoil", self.recoil),
             ("vault_lift", self.vault_lift),

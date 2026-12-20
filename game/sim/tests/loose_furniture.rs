@@ -172,6 +172,37 @@ fn a_seat_walking_into_a_bench_a_wall_holds_is_held_not_struck() {
     );
 }
 
+/// ADR 0280: a light box in the corner of two walls, a seat walking into it along one.
+#[test]
+fn a_seat_pushing_a_box_onto_what_backs_it_stands_still_against_it() {
+    let walked = |reach: f64| {
+        let chest = (Vec2::new(0.74, 1.5), Vec2::new(0.3, 0.48));
+        let behind = (Vec2::new(0.0, 1.95), Vec2::new(6.0, 0.4));
+        let beside = (Vec2::new(1.1, 0.0), Vec2::new(0.4, 6.0));
+        let layout = furnished(&[chest], &[behind, beside]);
+        let mut sim = sims::sim_with(layout, |rules| rules.backed_reach = reach);
+        sims::place(&mut sim, 0, Vec3::new(0.2, 0.0, -1.0), 90.0);
+        let walk = sims::frame(0, Vec2::new(1.0, 1.0), 0, f64::NAN);
+        sims::step_frame(&mut sim, walk, Ticks::from_seconds(1.5));
+        let mut metres = 0.0;
+        for _ in 0..Ticks::from_seconds(1.0) {
+            let was = sim.state.seats[0].pos;
+            sims::step_frame(&mut sim, walk, 1);
+            metres += sim.state.seats[0].pos.distance_to(was);
+        }
+        metres
+    };
+    let (given, backed) = (walked(0.0), walked(matches::rules().backed_reach));
+    assert!(
+        given > 0.3,
+        "let in after it and put back: {given} m in a second"
+    );
+    assert!(
+        backed < 0.001,
+        "held as her wall holds: {backed} m in a second"
+    );
+}
+
 #[test]
 fn a_sliding_table_stops_flat_against_a_wall() {
     let wall = (Vec2::new(0.0, 3.0), Vec2::new(6.0, 0.4));

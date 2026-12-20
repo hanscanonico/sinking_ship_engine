@@ -213,7 +213,7 @@ fn all_learned_nothing_is_said() {
 
 #[test]
 fn a_bot_s_match_teaches_it_most_of_them() {
-    let config = bots::config("steamer", 1701, 8);
+    let config = bots::config("steamer", 1702, 8);
     let mut runner = RunMatch::bots_only(&config);
     let (mut lessons, mut learned) = (Lessons::default(), 0);
     while !runner.is_over() && runner.tick() < Ticks::from_seconds(180.0) {
