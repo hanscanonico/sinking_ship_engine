@@ -134,9 +134,9 @@ pub fn funnel_meshes(
     let casing = (foot_at > bottom).then(|| {
         let mut mesh = MeshBuilder::new(ship_drawing::PAINTS);
         ship_drawing::inside(layout, &mut mesh, frame);
-        let funnel = ShipPaint::Funnel.index();
+        let plate = ship_drawing::FUNNEL_CASING.index();
         let height = foot_at - bottom;
-        mesh.cylinder_where_it_stands(funnel, at(bottom), radius, height, FUNNEL_SIDES);
+        mesh.cylinder_where_it_stands(plate, at(bottom), radius, height, FUNNEL_SIDES);
         bare(mesh)
     });
     let mut standing = MeshBuilder::new(ship_drawing::PAINTS);
