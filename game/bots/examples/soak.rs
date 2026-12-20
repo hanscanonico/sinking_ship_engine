@@ -836,6 +836,12 @@ fn trace(runner: &MatchRunner, seen: &[Seen], from: i32, to: i32, seats: &[i32])
         })
         .collect();
     eprintln!("tick={tick} props {}", cargo.join(" "));
+    let bonuses: Vec<String> = state
+        .bonuses
+        .iter()
+        .map(|b| format!("{}:({:.2},{:.2},{:.2})", b.id, b.pos.x, b.pos.y, b.pos.z))
+        .collect();
+    eprintln!("tick={tick} bonuses {}", bonuses.join(" "));
     for p in &state.seats {
         if !seats.is_empty() && !seats.contains(&p.seat) {
             continue;
