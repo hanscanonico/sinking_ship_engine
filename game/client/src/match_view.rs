@@ -75,6 +75,8 @@ pub struct MatchView {
     kicked: i32,
     /// ADR 0079.
     duck: view::EyeDuck,
+    /// ADR 0269.
+    step: view::StepEase,
     head: HeadMotion,
     /// This frame's, as `follow` moved it.
     carried: Head,
@@ -99,6 +101,7 @@ impl MatchView {
             rumble: Rumble::default(),
             kicked: -1,
             duck: view::EyeDuck::default(),
+            step: view::StepEase::default(),
             head: HeadMotion::default(),
             carried: Head::default(),
         }
@@ -274,6 +277,7 @@ impl MatchView {
         if let (Some(game), Some(ghost)) = (&self.game, &mut self.ghost) {
             if ghost.walk.active {
                 self.duck = view::EyeDuck::default();
+                self.step = view::StepEase::default();
                 let (yaw, pitch) = (ghost.yaw, ghost.pitch);
                 return Some(view::ghost_eye(
                     &game.then,
@@ -286,12 +290,23 @@ impl MatchView {
         }
         let Some(seat) = self.eyes() else {
             self.duck = view::EyeDuck::default();
+            self.step = view::StepEase::default();
             return None;
         };
         let game = self.game.as_ref()?;
         let (yaw, pitch) = self.look_of(game, seat);
         let (room, wanted) = view::eye_heights(&game.then, &game.now, seat);
         let height = self.duck.step(seat, room, wanted, dt);
+        let rise = view::step_rise(&game.then, &game.now, seat);
+        let at = (seat, game.now.tick);
+        // Over it only where nothing is low over the eye; under it down to a step over its feet.
+        let over = if room < view::EYE_HEIGHT {
+            room - height
+        } else {
+            f64::INFINITY
+        };
+        let free = (over, height - game.now.rules.step_height);
+        let stepping = self.step.step(at, rise, self.alpha, dt, free);
         let felt = felt(game, seat, yaw, self.alpha);
         let head = self.head.step(seat, &felt, strength, dt as f32);
         // A crawler's eye is near its floor: lowered by no more than a share of its height.
@@ -305,6 +320,7 @@ impl MatchView {
             height - lower,
             self.alpha,
         );
+        let camera = view::raised(camera, &game.then, &game.now, seat, (stepping, self.alpha));
         self.carried = head;
         Some(camera)
     }

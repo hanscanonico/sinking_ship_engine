@@ -129,6 +129,7 @@ impl Play {
         let note = playtest::FrameNote {
             fps: self.counted.fps,
             frame_ms: dt * 1e3,
+            eye: self.camera.position.to_array(),
             exposure: &exposure,
             labels: self
                 .overlay

@@ -159,6 +159,8 @@ pub struct SeatSeen {
     pub feet: Vec3,
     pub facing: f64,
     pub body: PlayerBody,
+    /// It stands on a ramp: its feet rise as it walks, by no step (ADR 0269).
+    pub sloped: bool,
 }
 
 /// `alpha` of the way from `then` to `now`.
@@ -350,6 +352,7 @@ struct Stood {
     up: i32,
     tick: i32,
     feet: Vec3,
+    sloped: bool,
 }
 
 impl EyeHeights {
@@ -395,6 +398,7 @@ impl EyeHeights {
             up,
             tick: state.tick,
             feet,
+            sloped: held.is_ramp(p.surface),
         };
         // Its going, from where it stood the tick before: none after a cut or a carry.
         let going = match self.was.replace(stood) {
@@ -402,7 +406,14 @@ impl EyeHeights {
                 if (was.seat, was.piece, was.up, was.tick + 1)
                     == (seat, p.piece, up, state.tick) =>
             {
-                (feet - was.feet) * f64::from(sim::ticks::Ticks::RATE)
+                let gone = feet - was.feet;
+                // Off a ramp its rise is a step taken, not a way it goes on rising (ADR 0269).
+                let rise = if was.sloped || stood.sloped {
+                    gone.y
+                } else {
+                    0.0
+                };
+                Vec3::new(gone.x, rise, gone.z) * f64::from(sim::ticks::Ticks::RATE)
             }
             _ => Vec3::ZERO,
         };
@@ -1218,6 +1229,7 @@ pub(crate) fn seen(
     let (eye_room, eye_wanted) = eye.of(shows, eyes);
     let state = shows.state;
     let sim = shows.sim;
+    let surfaces = sim.surfaces.borrow();
     let seats = state
         .seats
         .iter()
@@ -1232,6 +1244,7 @@ pub(crate) fn seen(
             feet: seat.pos,
             facing: seat.facing,
             body: seat.body,
+            sloped: surfaces.is_ramp(seat.surface),
         })
         .collect();
     Seen {
@@ -1724,14 +1737,29 @@ mod tests {
     }
 
     fn tug(seated: Vec<(i32, Box<dyn InputSource>)>, store: &std::path::Path) -> MatchLoop {
+        let (mut game, choices, rules) = watched("tug", seated);
+        game.recording = Some(Recording {
+            choices,
+            rules,
+            store: ReplayStore::new(store.to_path_buf()),
+            keep_newest: 5,
+        });
+        game
+    }
+
+    /// A match of seed 1701 on a ship, watched: bots but for the seats given a source.
+    fn watched(
+        ship: &str,
+        seated: Vec<(i32, Box<dyn InputSource>)>,
+    ) -> (MatchLoop, MatchChoices, Arc<MatchRules>) {
         let rules = Arc::new(
             MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).expect("the rules"),
         );
         let mut choices = MatchChoices::new();
-        choices.ship = "tug".into();
+        choices.ship = ship.into();
         choices.seed_text = "1701".into();
         choices.watch = true;
-        let config = crate::flow::config_of(&rules, &choices).expect("the tug's match");
+        let config = crate::flow::config_of(&rules, &choices).expect("the ship's match");
         let pool = Arc::new(JobPool::new(2));
         let mut setup = MatchSetup::bots()
             .warm(Warm::Cold)
@@ -1740,14 +1768,66 @@ mod tests {
             setup = setup.seat(seat, source);
         }
         let runner = setup.make(&config).runner;
-        let mut game = MatchLoop::of(runner, -1, Arc::default(), None);
-        game.recording = Some(Recording {
-            choices,
-            rules,
-            store: ReplayStore::new(store.to_path_buf()),
-            keep_newest: 5,
-        });
-        game
+        let game = MatchLoop::of(runner, -1, Arc::default(), None);
+        (game, choices, rules)
+    }
+
+    /// ADR 0269: over what a seat steps on and off, the eye moves a quarter as fast as its feet.
+    #[test]
+    fn the_eye_eases_over_the_steps_a_seat_takes_and_follows_a_ramp() {
+        use crate::view::{self, StepEase, EYE_HEIGHT};
+        let (mut game, ..) = watched("barque", Vec::new());
+        let seats = game.now.seats.len();
+        let (mut ease, mut duck) = (StepEase::default(), view::EyeDuck::default());
+        let mut last = None::<(f32, f32)>;
+        let (mut steps, mut climbed) = (0, 0);
+        let (mut fastest_feet, mut fastest_eye) = (0.0f32, 0.0f32);
+        for _ in 0..20 * sim::ticks::Ticks::RATE {
+            game.step();
+            let (then, now) = (&game.then, &game.now);
+            for seat in 0..seats {
+                let rise = view::step_rise(then, now, seat);
+                let feet_rose = now.seats[seat].feet.y - then.seats[seat].feet.y;
+                if now.seats[seat].sloped && feet_rose.abs() > 0.01 {
+                    climbed += 1;
+                    assert_eq!(rise, 0.0, "a ramp is no step");
+                }
+            }
+            // The seat whose eyes are shown, two frames a tick as at 60 a second.
+            let seat = usize::try_from(now.eyes).expect("eyes in a seat");
+            let rise = view::step_rise(then, now, seat);
+            steps += usize::from(rise.abs() > 0.2);
+            if rise != 0.0 {
+                let (room, wanted) = (now.eye_room, now.eye_wanted);
+                assert_eq!(wanted, room, "tick {}: a step ducks no eye", now.tick);
+            }
+            for alpha in [0.5, 1.0] {
+                let dt = 1.0 / 60.0;
+                let (room, wanted) = view::eye_heights(then, now, seat);
+                let height = duck.step(seat, room, wanted, dt);
+                let free = (f64::INFINITY, f64::INFINITY);
+                let off = ease.step((seat, now.tick), rise, alpha, dt, free);
+                let plain = view::eye(then, now, seat, 0.0, 0.0, EYE_HEIGHT, alpha);
+                let eased = view::eye(then, now, seat, 0.0, 0.0, height, alpha);
+                let eased = view::raised(eased, then, now, seat, (off, alpha));
+                let drawn = (plain.position.y, eased.position.y);
+                if let (Some(last), true) = (last, rise != 0.0) {
+                    fastest_feet = fastest_feet.max((drawn.0 - last.0).abs());
+                    fastest_eye = fastest_eye.max((drawn.1 - last.1).abs());
+                }
+                last = Some(drawn);
+            }
+        }
+        assert!(steps > 4, "the seat steps on and off things: {steps}");
+        assert!(climbed > 30, "and her bots climb her stairs: {climbed}");
+        assert!(
+            fastest_feet > 0.12,
+            "a step moves the feet in a tick: {fastest_feet}"
+        );
+        assert!(
+            fastest_eye < fastest_feet * 0.25,
+            "the eye {fastest_eye} m a frame, the feet {fastest_feet}"
+        );
     }
 
     fn folder(name: &str) -> std::path::PathBuf {

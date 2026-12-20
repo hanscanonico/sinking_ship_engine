@@ -98,6 +98,75 @@ impl EyeDuck {
     }
 }
 
+/// The eye's ease over a step taken in a tick: its time constant in seconds (ADR 0269).
+pub const STEP_TIME: f64 = 0.15;
+/// Metres under which a rise in a tick is no step.
+const STEP_LEAST: f64 = 0.005;
+
+/// Metres a walking seat's feet rose in the tick by a step: nought on a ramp, in a fall, at a cut.
+pub fn step_rise(then: &Seen, now: &Seen, seat: usize) -> f64 {
+    let (a, b) = (&then.seats[seat], &now.seats[seat]);
+    let walking = a.body == PlayerBody::Grounded && b.body == PlayerBody::Grounded;
+    if !walking || a.sloped || b.sloped || a.piece != b.piece || a.up != b.up {
+        return 0.0;
+    }
+    let rise = (Faces::to_frame(b.up) * (b.feet - a.feet)).y;
+    let most = now.rules.step_height + STEP_LEAST;
+    if (STEP_LEAST..=most).contains(&rise.abs()) {
+        rise
+    } else {
+        0.0
+    }
+}
+
+/// The eye rides a step: it keeps its place as the feet take it, then eases after them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct StepEase {
+    /// The seat and tick followed, the share of the tick already drawn, and the tick's step.
+    at: Option<(usize, i32, f64, f64)>,
+    /// Metres the eye is drawn over its place; under it, negative.
+    off: f64,
+}
+
+impl StepEase {
+    /// Metres to add to the eye's height: `rise` the tick's step, `room` the most over and under.
+    pub fn step(
+        &mut self,
+        at: (usize, i32),
+        rise: f64,
+        alpha: f64,
+        dt: f64,
+        room: (f64, f64),
+    ) -> f64 {
+        let (seat, tick) = at;
+        let taken = match self.at {
+            Some((last, then, drawn, _)) if last == seat && then == tick => {
+                rise * (alpha - drawn).max(0.0)
+            }
+            // The tick before's left over, then this one's so far.
+            Some((last, then, drawn, before)) if last == seat && then + 1 == tick => {
+                before * (1.0 - drawn) + rise * alpha
+            }
+            // A cut: where it stands, with nothing owed.
+            _ => {
+                self.off = 0.0;
+                0.0
+            }
+        };
+        self.at = Some((seat, tick, alpha, rise));
+        // The step taken evenly over the frame, easing as it is taken: alike at any frame rate.
+        let eased = if dt > 0.0 {
+            let kept = (-dt / STEP_TIME).exp();
+            self.off * kept - taken * (STEP_TIME / dt) * (1.0 - kept)
+        } else {
+            self.off - taken
+        };
+        let (over, under) = room;
+        self.off = eased.clamp(-under.max(0.0), over.max(0.0));
+        self.off
+    }
+}
+
 /// MatchView.Look.
 pub fn eye(
     then: &Seen,
@@ -124,6 +193,15 @@ pub fn eye(
         height,
         hold,
     )
+}
+
+/// The eye moved along its body's upright, as a step moves its feet (`StepEase`).
+pub fn raised(mut camera: Camera, then: &Seen, now: &Seen, seat: usize, by: (f64, f64)) -> Camera {
+    let (metres, alpha) = by;
+    let (_, turn) = place(then, now, now.seats[seat].piece, alpha);
+    let upright = turn * dvec(Faces::to_ship(now.seats[seat].up) * sim::Vec3::UP);
+    camera.position += (upright * metres).as_vec3();
+    camera
 }
 
 /// MatchView.Look over GhostWalk.Feet, held this side of a wall by its own surfaces.
@@ -360,6 +438,7 @@ mod tests {
                 feet: sim::Vec3::new(3.0, 2.0, 1.0),
                 facing: 0.0,
                 body: PlayerBody::Grounded,
+                sloped: false,
             }],
             snapshot: Arc::default(),
             hud: None,
@@ -375,6 +454,93 @@ mod tests {
             eye_wanted: wanted,
             events: Arc::from([]),
         }
+    }
+
+    /// A seat walked over a step of `rise` in tick 5, drawn at `fps`: the eye's height each frame.
+    fn over_a_step(rise: f64, fps: f64, seconds: f64) -> Vec<f64> {
+        let mut ease = StepEase::default();
+        let room = (f64::INFINITY, f64::INFINITY);
+        let frames = (seconds * fps).round() as usize;
+        (0..=frames)
+            .map(|frame| {
+                let ticks = frame as f64 / fps * 30.0;
+                let (tick, alpha) = (ticks.floor(), ticks.fract());
+                let stepping = if tick == 5.0 { rise } else { 0.0 };
+                let feet = if tick > 5.0 { rise } else { stepping * alpha };
+                let dt = if frame == 0 { 0.0 } else { 1.0 / fps };
+                feet + ease.step((0, tick as i32), stepping, alpha, dt, room)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_eye_eases_over_a_step_its_feet_take_in_a_tick() {
+        for rise in [0.3, -0.3] {
+            let eye = over_a_step(rise, 60.0, 1.0);
+            let most = eye
+                .windows(2)
+                .map(|pair| (pair[1] - pair[0]) * rise.signum())
+                .fold(0.0, f64::max);
+            // The feet take 0.15 m a frame; the eye a fifth of it, and never back.
+            assert!(most < 0.031, "{most}");
+            assert!(eye
+                .windows(2)
+                .all(|pair| (pair[1] - pair[0]) * rise >= -1e-12));
+            let last = eye[eye.len() - 1];
+            assert!((last - rise).abs() < 2e-3, "{last}");
+            // The same eye three tenths of a second in, at any frame rate.
+            let at = |fps: f64| over_a_step(rise, fps, 0.3)[(0.3 * fps).round() as usize];
+            assert!(
+                (at(30.0) - at(240.0)).abs() < 2e-3,
+                "{} {}",
+                at(30.0),
+                at(240.0)
+            );
+        }
+    }
+
+    #[test]
+    fn the_eye_eases_within_its_room_and_cuts_with_the_eyes() {
+        // Stepping down with something low over it: no higher than its room.
+        let mut ease = StepEase::default();
+        ease.step((0, 4), 0.0, 1.0, 0.0, (0.1, 1.0));
+        let held = ease.step((0, 5), -0.3, 1.0, 1.0 / 30.0, (0.1, 1.0));
+        assert_eq!(held, 0.1);
+        // Another seat's eyes, or a tick far from the last: where it stands.
+        assert_eq!(ease.step((1, 5), 0.3, 1.0, 1.0 / 30.0, (1.0, 1.0)), 0.0);
+        let mut ease = StepEase::default();
+        ease.step((0, 4), 0.0, 1.0, 0.0, (1.0, 1.0));
+        assert!(ease.step((0, 5), 0.3, 1.0, 1.0 / 30.0, (1.0, 1.0)) < -0.2);
+        assert_eq!(ease.step((0, 900), 0.3, 0.5, 1.0 / 30.0, (1.0, 1.0)), 0.0);
+    }
+
+    #[test]
+    fn a_step_is_a_rise_in_a_tick_on_no_ramp() {
+        let mut low = seen(0, 0, EYE_HEIGHT, EYE_HEIGHT);
+        low.rules = Arc::new(sim::brawl_rules::BrawlRules {
+            step_height: 0.35,
+            ..Default::default()
+        });
+        let raised = |by: f64| {
+            let mut high = low.clone();
+            high.seats[0].feet.y += by;
+            high
+        };
+        assert!((step_rise(&low, &raised(0.3), 0) - 0.3).abs() < 1e-9);
+        assert!((step_rise(&raised(0.3), &low, 0) + 0.3).abs() < 1e-9);
+        assert_eq!(step_rise(&low, &low, 0), 0.0);
+        // More than a step: put there, not walked.
+        assert_eq!(step_rise(&low, &raised(1.0), 0), 0.0);
+        let mut ramp = raised(0.1);
+        ramp.seats[0].sloped = true;
+        assert_eq!(step_rise(&low, &ramp, 0), 0.0);
+        assert_eq!(step_rise(&ramp, &low, 0), 0.0);
+        let mut fallen = raised(-0.3);
+        fallen.seats[0].body = PlayerBody::Airborne;
+        assert_eq!(step_rise(&low, &fallen, 0), 0.0);
+        let mut adrift = raised(0.3);
+        adrift.seats[0].piece = 1;
+        assert_eq!(step_rise(&low, &adrift, 0), 0.0);
     }
 
     #[test]
