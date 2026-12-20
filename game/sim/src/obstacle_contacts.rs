@@ -134,11 +134,14 @@ fn gather(
         let blocker = s.blocker_ref(surface);
         let contact;
         if blocker.shape == BlockerShape::Box {
-            let area = grown(blocker.area);
-            let nearest = point.clamp(area.position, area.end());
-            if tops[index] <= along(s, stair, nearest, feet) + step {
+            // On a stair a box clears a top by the stair's height at the top, as its middle does.
+            let hers = point.clamp(blocker.area.position, blocker.area.end());
+            if tops[index] <= along(s, stair, hers, feet) + step {
                 continue;
             }
+
+            let area = grown(blocker.area);
+            let nearest = point.clamp(area.position, area.end());
 
             contact = PlaneShapes::rect_contact(area, point, reach_of(tops[index]));
             if contact.is_some() {
