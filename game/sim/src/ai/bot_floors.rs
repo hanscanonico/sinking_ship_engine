@@ -7,6 +7,7 @@ use crate::faces::{Faces, Frame, Up};
 use crate::index_rules::IndexRules;
 use crate::match_config::MatchConfig;
 use crate::pieces::Pieces;
+use crate::prop_state::PropState;
 use crate::shape_stock::ShapeStock;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
@@ -77,6 +78,8 @@ pub struct BotFloors {
     /// Honoured again with the same, left as it stands: a reaction's bots read one snapshot.
     honoured: IndexMap<i32, Honoured>,
     worked_out: i32,
+    /// Per prop: a body pushes it aside, so it is no wall to a bot (ADR 0285).
+    pushed: Vec<bool>,
 }
 
 impl BotFloors {
@@ -92,6 +95,9 @@ impl BotFloors {
             0,
         ));
         let seen = SeenOnce::of(&config);
+        let pushed = (config.ship.props.iter())
+            .map(|prop| prop.prop_kind().is_some_and(|kind| kind.gives_way))
+            .collect();
         BotFloors {
             deck,
             config,
@@ -105,6 +111,7 @@ impl BotFloors {
             seen,
             honoured: IndexMap::new(),
             worked_out: 0,
+            pushed,
         }
     }
 
@@ -263,14 +270,27 @@ impl BotFloors {
                 facts: facts.made,
             },
         );
+        // Stood as her cargo is, a ware on a stair shut the stair to every bot.
+        let (decks, ramps) = (
+            self.config.ship.platforms.len(),
+            self.config.ship.ramps.len(),
+        );
+        let stairs = decks as i32..(decks + ramps) as i32;
+        let walls: Vec<PropState> = (facts.props.iter())
+            .filter(|prop| {
+                let pushed = self.pushed.get(prop.prop as usize) == Some(&true);
+                !(pushed && stairs.contains(&prop.surface))
+            })
+            .cloned()
+            .collect();
         if piece == 0 {
             surfaces
                 .borrow_mut()
-                .honour(pose, Some(&facts.broken), Some(&facts.props), false);
+                .honour(pose, Some(&facts.broken), Some(&walls), false);
         } else {
             self.pieces_of()
                 .borrow_mut()
-                .honour(piece, pose, &facts.broken, &facts.props, false);
+                .honour(piece, pose, &facts.broken, &walls, false);
         }
     }
 
