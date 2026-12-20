@@ -179,7 +179,9 @@ pub fn plan(layout: &ShipLayout, fitted: bool) -> Planned {
             let place = if fitted || room.crawl_space {
                 one.light
             } else {
-                Vec3::new(over.x, room.floor_height + HEIGHT, over.y)
+                // Never over its own bulb: under a deckhead lower than HEIGHT it would light the room over.
+                let high = (room.floor_height + HEIGHT).min(one.light.y);
+                Vec3::new(over.x, high, over.y)
             };
             // Its light stops at the deckhead it hangs from, not BOUNCE_OVER into the room over.
             let top = if room.crawl_space {
