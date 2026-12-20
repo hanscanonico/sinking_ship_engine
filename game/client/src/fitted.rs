@@ -1159,12 +1159,12 @@ mod tests {
 
     /// ADR 0038, 0043, 0046, as reworked (ADR 0117, 0149); her decks lived on (ADR 0162).
     const STEAMER: Counts = Counts {
-        placements: 2478,
-        instances: 2266,
-        instanced_triangles: 573_468,
+        placements: 2450,
+        instances: 2270,
+        instanced_triangles: 574_124,
         shape_triangles: 23_332,
         chunk_items: 53,
-        baked_triangles: 65_428,
+        baked_triangles: 60_944,
     };
 
     /// Timed: run with --release --nocapture.

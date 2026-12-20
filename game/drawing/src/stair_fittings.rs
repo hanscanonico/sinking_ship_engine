@@ -150,11 +150,14 @@ pub fn dress(fittings: &mut Fittings) {
         let pitch = uphill * run + up * rise;
         let length = pitch.length();
         let square = (up * run - uphill * rise).normalize();
-        let posts = 2.max(((run - 2.0 * END_POST) / spacing).ceil() as i32 + 1);
         for which in 0..2 {
             if shared(layout, ramp, which == 1) {
                 continue;
             }
+            // Its rail begins where her data's holds a body (ADR 0295): none walks through a post.
+            let first = END_POST.max(unrailed(layout, ramp, which == 1));
+            let railed = run - first - END_POST;
+            let posts = 2.max((railed / spacing).ceil() as i32 + 1);
             let inward = if which == 0 { across } else { -across };
             let edge_foot = corner + across * if which == 0 { 0.0 } else { wide };
             fittings.keeping_cuts(|fittings| {
@@ -175,8 +178,10 @@ pub fn dress(fittings: &mut Fittings) {
                 // Its posts stand on the flight, cut under it only.
                 fittings.cut_over = f32::NAN;
                 for post in 0..posts {
-                    let along =
-                        END_POST + (run - 2.0 * END_POST) * post as f32 / (posts - 1) as f32;
+                    if railed < RAIL_LEAST {
+                        break;
+                    }
+                    let along = first + railed * post as f32 / (posts - 1) as f32;
                     fittings.add_coated(
                         "stair_stanchion",
                         stand(
@@ -190,10 +195,12 @@ pub fn dress(fittings: &mut Fittings) {
                     );
                 }
             });
-            let span = length * (run - 2.0 * END_POST) / run;
-            let start =
-                edge_foot + inward * POST + uphill * END_POST + up * (rise * END_POST / run);
+            let span = length * railed / run;
+            let start = edge_foot + inward * POST + uphill * first + up * (rise * first / run);
             for &(height, thick, finish) in rails {
+                if railed < RAIL_LEAST {
+                    break;
+                }
                 fittings.add_coated(
                     "stair_rail",
                     stand_scaled(
@@ -280,6 +287,51 @@ pub(crate) const RAIL_THICK: f64 = 0.15;
 pub(crate) const RAIL_NEAR: f64 = 0.15;
 pub(crate) const RAIL_OVER_LEAST: f64 = 0.6;
 pub(crate) const RAIL_OVER_MOST: f64 = 1.6;
+
+/// Metres of rail under which a side is drawn none.
+pub(crate) const RAIL_LEAST: f32 = 0.4;
+
+/// Metres of a side's run from its foot that none of her data's side rails stands along.
+pub fn unrailed(layout: &ShipLayout, ramp: &ShipRamp, far: bool) -> f32 {
+    let along_x = ramp.axis == RampAxis::X;
+    let pick = |x: f64, y: f64| if along_x { x } else { y };
+    let flight = ramp.area;
+    let (run_from, run_to) = (
+        pick(flight.position.x, flight.position.y),
+        pick(flight.end().x, flight.end().y),
+    );
+    let side = match far {
+        true => pick(flight.end().y, flight.end().x),
+        false => pick(flight.position.y, flight.position.x),
+    };
+    let climbs = ramp.end_height > ramp.start_height;
+    let mut open = f64::INFINITY;
+    for blocker in &layout.blockers {
+        let area = blocker.area;
+        let (low, high) = (
+            pick(area.position.y, area.position.x),
+            pick(area.end().y, area.end().x),
+        );
+        let here = match far {
+            true => (low - side).abs() <= RAIL_NEAR,
+            false => (high - side).abs() <= RAIL_NEAR,
+        };
+        if !here || !rail_ramp(layout, blocker).is_some_and(|(of, _)| std::ptr::eq(of, ramp)) {
+            continue;
+        }
+
+        let (from, to) = (
+            pick(area.position.x, area.position.y),
+            pick(area.end().x, area.end().y),
+        );
+        open = open.min(if climbs { from - run_from } else { run_to - to });
+    }
+
+    match open.is_finite() {
+        true => open.max(0.0) as f32,
+        false => 0.0,
+    }
+}
 
 /// Left out where her stairs are dressed (their handrail stands there); kitless, a `SideRail`.
 pub fn is_side_rail(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
