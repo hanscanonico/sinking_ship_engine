@@ -314,13 +314,23 @@ fn gap(
     }
 
     let ahead = Vec2::from_angle(player.facing);
-    if !offset.is_zero_approx()
+    let touching = rules.grab_touching && gap <= 0.0;
+    if !touching
+        && !offset.is_zero_approx()
         && SimMath::abs(ahead.angle_to(offset)) > SimMath::deg_to_rad(rules.grab_cone_deg)
     {
         return f64::INFINITY;
     }
 
-    if surfaces.blocked(feet, at, height, rules.step_height) {
+    // Seen to its near edge: one against a wall shows that much on this side (ADR 0291).
+    let length = offset.length();
+    let edge = if length > radius {
+        offset * ((length - radius) / length)
+    } else {
+        Vec2::ZERO
+    };
+    let near = Vec3::new(feet.x + edge.x, at.y, feet.z + edge.y);
+    if surfaces.blocked(feet, near, height, rules.step_height) {
         return f64::INFINITY;
     }
 

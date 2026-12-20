@@ -14,7 +14,7 @@ use crate::vec3::Vec3;
 use std::sync::Arc;
 
 /// One row per ToDict() key, in its order (SnapshotField).
-pub(crate) static PLAYER_FIELDS: [Row; 41] = [
+pub(crate) static PLAYER_FIELDS: [Row; 42] = [
     Row::new("seat", Kind::Int),
     Row::new("piece", Kind::Int),
     Row::new("out", Kind::Bool).undigested("derived from the body, which is digested"),
@@ -56,6 +56,7 @@ pub(crate) static PLAYER_FIELDS: [Row; 41] = [
     Row::new("hang", Kind::Int),
     Row::new("scrambling", Kind::Bool),
     Row::new("soak", Kind::Amount),
+    Row::new("grab_left", Kind::Int),
 ];
 
 /// Swimming: in the sea, climbing out of it while ClimbLeft counts down.
@@ -202,6 +203,8 @@ pub struct PlayerState {
     pub scrambling: bool,
     /// How much of it the water has wet, 0 to 1, drying since (ADR 0160).
     pub soak: f64,
+    /// Ticks a grab press that reached nothing still stands (ADR 0291).
+    pub grab_left: i32,
 }
 
 impl PlayerState {
@@ -253,6 +256,7 @@ impl PlayerState {
             hang: 0,
             scrambling: false,
             soak: 0.0,
+            grab_left: 0,
         }
     }
 
@@ -378,6 +382,7 @@ impl PlayerState {
         entry.insert("hang".into(), SnapValue::Int(self.hang));
         entry.insert("scrambling".into(), SnapValue::Bool(self.scrambling));
         entry.insert("soak".into(), SnapValue::Double(self.soak));
+        entry.insert("grab_left".into(), SnapValue::Int(self.grab_left));
         entry
     }
 
@@ -426,6 +431,7 @@ impl PlayerState {
         player.hang = int("hang");
         player.scrambling = field(entry, "scrambling").as_bool();
         player.soak = field(entry, "soak").as_f64();
+        player.grab_left = int("grab_left");
         player
     }
 }

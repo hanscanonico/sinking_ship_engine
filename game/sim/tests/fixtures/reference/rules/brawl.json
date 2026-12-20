@@ -34,6 +34,8 @@
   "stagger_friction": 8.0,
   "grab_reach": 0.5,
   "grab_cone_deg": 60.0,
+  "grab_buffer": 0.3,
+  "grab_touching": true,
   "grip_angle_deg": 14.0,
   "slide_friction": 4.0,
   "vault_speed": 7.0,

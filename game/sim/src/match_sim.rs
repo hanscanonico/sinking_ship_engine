@@ -829,55 +829,36 @@ impl MatchSim {
         let mut claims: IndexMap<i32, i32> = IndexMap::new();
         let mut bonus_claims: IndexMap<i32, i32> = IndexMap::new();
         let grabbing = std::mem::take(&mut self.grabbing);
-        if !grabbing.is_empty() {
-            for &seat in &grabbing {
-                let s = seat as usize;
-                if self.state.seats[s].is_hanging() {
-                    Movement::let_go(&mut self.state.seats[s]);
-                    continue;
-                }
+        let standing: Vec<i32> = (0..self.state.seats.len() as i32)
+            .filter(|seat| !grabbing.contains(seat))
+            .filter(|&seat| {
+                let player = &self.state.seats[seat as usize];
+                player.grab_left > 0 && !player.is_out()
+            })
+            .collect();
+        let buffer = Ticks::from_seconds(self.config.rules.grab_buffer);
+        for &seat in &grabbing {
+            let s = seat as usize;
+            if self.state.seats[s].is_hanging() {
+                Movement::let_go(&mut self.state.seats[s]);
+                self.state.seats[s].grab_left = 0;
+                continue;
+            }
 
-                let mine = Arc::clone(&self.rules_by_seat[s]);
-                if self
-                    .movement
-                    .borrow()
-                    .catch(&mut self.state.seats[s], pose_now, &mine)
-                {
-                    continue;
-                }
+            let reached =
+                self.reach_for(seat, tick, pose_now, &mut claims, &mut bonus_claims, events);
+            self.state.seats[s].grab_left = if reached { 0 } else { buffer };
+        }
 
-                let here = self.here();
-                let height = self
-                    .movement
-                    .borrow()
-                    .height_of(&self.state.seats[seat as usize]);
-                let press = {
-                    let surfaces = here.borrow();
-                    let player = &self.state.seats[seat as usize];
-                    let by = Grabber {
-                        player,
-                        up: self.state.up[player.piece as usize],
-                        height,
-                        tick,
-                    };
-                    self.reach.press(
-                        by,
-                        self.hands[seat as usize],
-                        &self.state.bonuses,
-                        &self.state.props,
-                        &surfaces,
-                    )
-                };
-                if press.aboard != -1 {
-                    let point = self.state.bonuses[press.aboard as usize].point(&self.config.ship);
-                    self.claim(&mut bonus_claims, press.aboard, seat, point);
-                } else if press.let_go != -1 {
-                    events.push(SimEvent::prop_let_go(tick, seat, press.let_go));
-                    self.let_go(seat, tick, events);
-                } else if press.prop != -1 {
-                    let point = self.state.props[press.prop as usize].pos;
-                    self.claim(&mut claims, press.prop, seat, point);
-                }
+        // A press made a moment early takes what comes within reach (ADR 0291).
+        for seat in standing {
+            let s = seat as usize;
+            self.state.seats[s].grab_left -= 1;
+            if self.hands[s] != -1
+                || self.state.seats[s].is_hanging()
+                || self.reach_for(seat, tick, pose_now, &mut claims, &mut bonus_claims, events)
+            {
+                self.state.seats[s].grab_left = 0;
             }
         }
 
@@ -894,6 +875,61 @@ impl MatchSim {
             self.hold(seat, prop);
             events.push(SimEvent::prop_grabbed(tick, seat, prop));
         }
+    }
+
+    /// A falling body catches a hold, else the press takes, or lets go; false for none of them.
+    fn reach_for(
+        &mut self,
+        seat: i32,
+        tick: i32,
+        pose_now: &Arc<ShipPose>,
+        claims: &mut IndexMap<i32, i32>,
+        bonus_claims: &mut IndexMap<i32, i32>,
+        events: &mut Vec<SimEvent>,
+    ) -> bool {
+        let s = seat as usize;
+        let mine = Arc::clone(&self.rules_by_seat[s]);
+        if self
+            .movement
+            .borrow()
+            .catch(&mut self.state.seats[s], pose_now, &mine)
+        {
+            return true;
+        }
+
+        let here = self.here();
+        let height = self.movement.borrow().height_of(&self.state.seats[s]);
+        let press = {
+            let surfaces = here.borrow();
+            let player = &self.state.seats[s];
+            let by = Grabber {
+                player,
+                up: self.state.up[player.piece as usize],
+                height,
+                tick,
+            };
+            self.reach.press(
+                by,
+                self.hands[s],
+                &self.state.bonuses,
+                &self.state.props,
+                &surfaces,
+            )
+        };
+        if press.aboard != -1 {
+            let point = self.state.bonuses[press.aboard as usize].point(&self.config.ship);
+            self.claim(bonus_claims, press.aboard, seat, point);
+        } else if press.let_go != -1 {
+            events.push(SimEvent::prop_let_go(tick, seat, press.let_go));
+            self.let_go(seat, tick, events);
+        } else if press.prop != -1 {
+            let point = self.state.props[press.prop as usize].pos;
+            self.claim(claims, press.prop, seat, point);
+        } else {
+            return false;
+        }
+
+        true
     }
 
     fn claim(&self, claims: &mut IndexMap<i32, i32>, claimed: i32, seat: i32, at: Vec3) {
