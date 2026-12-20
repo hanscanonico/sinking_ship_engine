@@ -411,6 +411,8 @@ pub enum Place {
 pub struct FrameNote<'a> {
     pub fps: f32,
     pub frame_ms: f64,
+    /// Where the last frame was drawn from, metres in the world.
+    pub eye: [f32; 3],
     /// EV100; asked only when a state is written, as it waits on the GPU.
     pub exposure: &'a dyn Fn() -> f32,
     /// Words, where each would be pressed (fractions of the window), and whether pressable.
@@ -1211,11 +1213,14 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
         game.now.eyes.max(0)
     } as usize;
     let mut line = format!(
-        "{{\"t\":{seconds:.2},\"tick\":{},\"fps\":{:.0},\"frame_ms\":{:.2},\"ev\":{:.2}",
+        "{{\"t\":{seconds:.2},\"tick\":{},\"fps\":{:.0},\"frame_ms\":{:.2},\"ev\":{:.2},\"camera\":[{:.3},{:.3},{:.3}]",
         game.now.tick,
         note.fps,
         note.frame_ms,
-        (note.exposure)()
+        (note.exposure)(),
+        note.eye[0],
+        note.eye[1],
+        note.eye[2]
     );
     if let Some(me) = game.now.seats.get(seat) {
         let wish = *game.wish();
@@ -1450,6 +1455,7 @@ mod tests {
             let note = FrameNote {
                 fps: 60.0,
                 frame_ms: 16.0,
+                eye: [0.0; 3],
                 exposure: &|| 0.0,
                 labels: Vec::new(),
             };
