@@ -368,6 +368,8 @@ impl MatchSim {
                 movement
                     .borrow()
                     .hang(&mut self.state, &here, &framed, tick, &mut events);
+                let gone_tick = self.schedule.piece_gone_tick(piece);
+                let held_under = self.rules.outlast_a_piece && gone_tick >= 0 && tick >= gone_tick;
                 let feet_before =
                     movement
                         .borrow_mut()
@@ -385,15 +387,15 @@ impl MatchSim {
                     .borrow_mut()
                     .step(&mut self.state, &pose_now, tick, &mut events);
                 self.shoves(&here, &framed, tick, &mut events);
-                let wet = self.water(&here, &framed, tick, &mut events, &feet_before);
+                let wet = self.water(&here, &framed, tick, &mut events, &feet_before, held_under);
                 exits.extend(wet);
-                let gone_tick = self.schedule.piece_gone_tick(piece);
+                let takes_tick = self.takes_tick(gone_tick);
                 let on_piece = self.on(&self.live_seats(), piece);
                 let players: Vec<&PlayerState> = on_piece
                     .iter()
                     .map(|&seat| &self.state.seats[seat as usize])
                     .collect();
-                going.extend(MatchVerdict::gone_with(&players, &framed, tick, gone_tick));
+                going.extend(MatchVerdict::gone_with(&players, &framed, tick, takes_tick));
             }
 
             movement.borrow_mut().unface(&mut self.state);
@@ -505,6 +507,20 @@ impl MatchSim {
         self.movement = self.movements[&piece].clone();
         self.hazards = self.hazards_of[&piece].clone();
         self.hazards.borrow_mut().never_rest = self.never_rest;
+    }
+
+    /// When a piece takes whoever is still in it down: as it goes, or once all of her is gone.
+    fn takes_tick(&self, gone_tick: i32) -> i32 {
+        if gone_tick < 0 || !self.rules.outlast_a_piece {
+            return gone_tick;
+        }
+
+        let whole = self.schedule.gone_tick();
+        if whole < 0 {
+            -1
+        } else {
+            whole.max(gone_tick)
+        }
     }
 
     fn on(&self, seats: &[i32], piece: i32) -> Vec<i32> {
@@ -1370,6 +1386,7 @@ impl MatchSim {
         tick: i32,
         events: &mut Vec<SimEvent>,
         feet_before: &[f64],
+        held_under: bool,
     ) -> Vec<i32> {
         let dt = Ticks::SECONDS_PER_TICK;
         let movement = self.movement.clone();
@@ -1403,6 +1420,22 @@ impl MatchSim {
             if self.state.seats[s].body != PlayerBody::Swimming {
                 let in_the_sea = movement.borrow().in_the_sea(&self.state.seats[s], pose_now);
                 if !in_the_sea && !self.swept(seat, pose_now) {
+                    // Under the sea in a piece gone, its air is no shelter from the cold (ADR 0288).
+                    if held_under {
+                        let mine = Arc::clone(&self.rules_by_seat[s]);
+                        SwimMeters::chill(
+                            &mut self.state.seats[s],
+                            height,
+                            &mine,
+                            &self.rules,
+                            pose_now,
+                        );
+                        if self.spent(seat, tick, events) {
+                            exits.push(seat);
+                        }
+                        continue;
+                    }
+
                     let player = &mut self.state.seats[s];
                     player.cold = SimMath::min(
                         player.cold
@@ -1474,24 +1507,33 @@ impl MatchSim {
                 &self.rules,
                 pose_now,
             );
-            if self.state.seats[s].cold > 0.0 && self.state.seats[s].breath > 0.0 {
-                continue;
-            }
-
-            let spare = self.spares_of(seat);
-            if !spare.is_empty() {
-                SwimMeters::refill(&mut self.state.seats[s], &self.rules);
-                events.push(SimEvent::double_life_spent(tick, seat, spare[0]));
-                self.state.seats[s].spend_bonus(spare[0]);
-                self.rerule(seat);
-            } else {
-                let cause = SwimMeters::cause(&self.state.seats[s]);
-                self.out(seat, tick, events, cause);
+            if self.spent(seat, tick, events) {
                 exits.push(seat);
             }
         }
 
         exits
+    }
+
+    /// Out once its cold or its breath is gone, unless a spare life fills them again.
+    fn spent(&mut self, seat: i32, tick: i32, events: &mut Vec<SimEvent>) -> bool {
+        let s = seat as usize;
+        if self.state.seats[s].cold > 0.0 && self.state.seats[s].breath > 0.0 {
+            return false;
+        }
+
+        let spare = self.spares_of(seat);
+        if !spare.is_empty() {
+            SwimMeters::refill(&mut self.state.seats[s], &self.rules);
+            events.push(SimEvent::double_life_spent(tick, seat, spare[0]));
+            self.state.seats[s].spend_bonus(spare[0]);
+            self.rerule(seat);
+            return false;
+        }
+
+        let cause = SwimMeters::cause(&self.state.seats[s]);
+        self.out(seat, tick, events, cause);
+        true
     }
 
     fn spares_of(&self, seat: i32) -> Vec<i32> {
