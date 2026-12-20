@@ -28,13 +28,24 @@ impl ObstacleContacts {
         half: Vec2,
     ) -> Vec<surfaces::Contact> {
         let mut found = Vec::new();
-        gather(surfaces, body, half, Some(&mut found));
+        gather(surfaces, body, half, 0.0, Some(&mut found));
+        PlaneShapes::deepest_per_direction(found)
+    }
+
+    /// Of a body off its feet whose foot is round by `round`: a top's edge holds it by less.
+    pub fn contacts_round(
+        surfaces: &Surfaces,
+        body: &ObstacleBody,
+        round: f64,
+    ) -> Vec<surfaces::Contact> {
+        let mut found = Vec::new();
+        gather(surfaces, body, Vec2::ZERO, round, Some(&mut found));
         PlaneShapes::deepest_per_direction(found)
     }
 
     /// `!contacts(..).is_empty()` to the last case, with nothing made.
     pub fn any(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
-        gather(surfaces, body, Vec2::ZERO, None)
+        gather(surfaces, body, Vec2::ZERO, 0.0, None)
     }
 
     /// Of what moves alone: her crates, her doors' leaves and her funnels lying down.
@@ -48,6 +59,7 @@ fn gather(
     s: &Surfaces,
     body: &ObstacleBody,
     half: Vec2,
+    round: f64,
     mut contacts_found: Option<&mut Vec<Contact>>,
 ) -> bool {
     let ObstacleBody {
@@ -76,6 +88,15 @@ fn gather(
 
     let reach_up = feet + step;
     let head = feet + body_height;
+    // A round foot dropped `top - feet` under a top's edge reaches it by less (ADR 0271).
+    let reach_of = |top: f64| {
+        let drop = top - feet;
+        if drop < round {
+            SimMath::min(SimMath::sqrt(drop * (2.0 * round - drop)), radius)
+        } else {
+            radius
+        }
+    };
     let reach_in = if crawl_reach < 0.0 {
         radius
     } else {
@@ -118,7 +139,7 @@ fn gather(
                 continue;
             }
 
-            contact = PlaneShapes::rect_contact(area, point, radius);
+            contact = PlaneShapes::rect_contact(area, point, reach_of(tops[index]));
             if contact.is_some() {
                 flats.push(area);
                 if nearest.x != point.x && nearest.y != point.y {
@@ -135,7 +156,10 @@ fn gather(
         } else {
             contact = match wide {
                 true => PlaneShapes::box_off_circle(point, half, radius, blocker),
-                false => PlaneShapes::circle_contact(blocker.centre, blocker.radius, point, radius),
+                false => {
+                    let reach = reach_of(tops[index]);
+                    PlaneShapes::circle_contact(blocker.centre, blocker.radius, point, reach)
+                }
             };
             if contact.is_some() && any {
                 return true;
@@ -199,7 +223,7 @@ fn gather(
                 reach_up,
             ))
         } else {
-            PlaneShapes::rect_contact(grown(area), point, radius)
+            PlaneShapes::rect_contact(grown(area), point, reach_of(top))
         };
         if let Some(contact) = contact {
             let place = contacts_found.as_deref().map(Vec::len);

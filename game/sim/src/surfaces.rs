@@ -654,6 +654,11 @@ impl Surfaces {
         ObstacleContacts::contacts(self, body, into)
     }
 
+    /// As `obstacle_contacts`, of a body off its feet whose foot is round by `round` (ADR 0271).
+    pub fn round_contacts(&self, body: &ObstacleBody, round: f64) -> Vec<Contact> {
+        ObstacleContacts::contacts_round(self, body, round)
+    }
+
     /// As `obstacle_contacts`, of a box prop: its inner half `half`, the body's radius its corners'.
     pub fn box_contacts(&self, body: &ObstacleBody, half: Vec2) -> Vec<Contact> {
         ObstacleContacts::contacts_wide(self, body, half)

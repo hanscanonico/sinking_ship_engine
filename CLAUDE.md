@@ -203,10 +203,11 @@ cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 
 Her contacts as a player feels them (CPU, ~40 s for the fleet; ADR 0264): on her level and
 dry, seats stood on a 1.5 m grid over her floors and walked 2 s each of 16 ways into whatever
 holds them; a walk is a finding when it snags (stopped where a wall owes a slide), buzzes
-(walks and gets nowhere), hops off a level floor, or ends a tick sunk in her. Run it before and
-after changing how a body meets her (movement, surfaces, railings, props) or her layout, and
-compare the counts: the fleet is not clean (`sunk_in` at her ledges), so CI does not run it. It
-ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).
+(walks and gets nowhere), hops off a level floor, ends a tick sunk 10 cm in her, or is thrown
+(moved 20 cm in a tick by no speed of its own). Run it before and after changing how a body
+meets her (movement, surfaces, railings, props) or her layout, and compare the counts: the
+fleet is not clean (`thrown` at her railings' ends and her stairs' sides), so CI does not run
+it. It ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).
 
 ```sh
 cargo run --release -p bots --example contacts                 # the fleet; contacts-out/report.md, each finding with its --trace line
