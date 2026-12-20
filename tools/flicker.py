@@ -168,7 +168,7 @@ def clock(text):
 
 
 def shown(t):
-    t = max(0.0, t)
+    t = round(max(0.0, t), 1)  # rounded first: 59.96 is 01:00.0
     return f"{int(t // 60):02d}:{t % 60:04.1f}"
 
 
@@ -467,6 +467,7 @@ def film(exe, replay, seat, start, length, folder, log, view=None, size=None, wh
     cmd = [exe, "--replay", replay, "--seat", str(seat), "--record", folder, "--log", log]
     cmd += ["--drive", "; ".join(script)]
     if start > 0:
+        start = round(start, 2)
         cmd += ["--at", f"{int(start // 60):02d}:{start % 60:05.2f}"]
     if when:
         cmd += [f"--time={when}"]

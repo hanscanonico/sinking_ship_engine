@@ -80,8 +80,8 @@ def clock(t):
     """Seconds as MM:SS.s, as `--replay … --at` takes them."""
     if not isinstance(t, (int, float)) or not math.isfinite(t):
         return "?"
-    minutes, rest = divmod(t, 60)
-    return f"{int(minutes):02d}:{rest:04.1f}"
+    sign, t = ("-" if t < 0 else ""), round(abs(t), 1)  # rounded first: 59.96 is 01:00.0
+    return f"{sign}{int(t // 60):02d}:{t % 60:04.1f}"
 
 
 def parse_line(text):

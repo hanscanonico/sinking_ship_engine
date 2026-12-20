@@ -163,6 +163,8 @@ class Episodes(unittest.TestCase):
         self.assertEqual(flicker.clock("1:05.5"), 65.5)
         self.assertEqual(flicker.clock("14"), 14.0)
         self.assertEqual(flicker.shown(65.55), "01:05.5")
+        self.assertEqual(flicker.shown(59.96), "01:00.0")
+        self.assertEqual(flicker.shown(119.97), "02:00.0")
 
 
 class Folder(unittest.TestCase):
