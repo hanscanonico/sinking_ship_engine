@@ -129,31 +129,40 @@ fn a_body_falling_into_a_deck_edge_is_held_off_it() {
     let edge = steamer_bridge(&layout).position.x;
     let deck_height = height_of(&layout, "bridge");
     let below = height_of(&layout, "boat deck");
-    let mut sim = sims::sim(1, None, Some(layout));
     let start = Vec3::new(edge - 0.6, deck_height - (rules.step_height * 0.4), 0.0);
-    sims::fly(&mut sim, 0, start, Vec3::new(2.0, 0.0, 0.0));
-    let mut x = start.x;
-    for tick in 0..30 {
-        sims::step_ticks(&mut sim, 1);
-        let body = &sim.state.seats[0];
-        assert!(body.pos.x >= x, "tick {tick}: on forward, never back out");
-        assert!(
-            body.pos.x <= edge - rules.body_radius + 1e-4,
-            "tick {tick}: off the edge"
-        );
-        x = body.pos.x;
-    }
+    // Flat-footed as the reference, then on our round foot, which rides the edge (ADR 0271).
+    for round in [0.0, rules.foot_round] {
+        let mut sim = sims::sim_with(layout.clone(), |rules| rules.foot_round = round);
+        sims::fly(&mut sim, 0, start, Vec3::new(2.0, 0.0, 0.0));
+        let mut x = start.x;
+        for tick in 0..30 {
+            sims::step_ticks(&mut sim, 1);
+            let body = &sim.state.seats[0];
+            if round == 0.0 {
+                assert!(body.pos.x >= x, "tick {tick}: on forward, never back out");
+                assert!(
+                    body.pos.x <= edge - rules.body_radius + 1e-4,
+                    "tick {tick}: off the edge"
+                );
+            }
+            assert!(
+                body.pos.x < edge,
+                "tick {tick}: its middle never over the edge"
+            );
+            x = body.pos.x;
+        }
 
-    let body = &sim.state.seats[0];
-    assert_eq!(body.body, PlayerBody::Grounded, "landed");
-    assert!(
-        (body.pos.y - below).abs() <= 0.0001,
-        "on the boat deck, not up on the bridge"
-    );
-    assert!(
-        (body.pos.x - (edge - rules.body_radius)).abs() <= 0.0001,
-        "against its edge"
-    );
+        let body = &sim.state.seats[0];
+        assert_eq!(body.body, PlayerBody::Grounded, "landed");
+        assert!(
+            (body.pos.y - below).abs() <= 0.0001,
+            "on the boat deck, not up on the bridge"
+        );
+        assert!(
+            (body.pos.x - (edge - rules.body_radius)).abs() <= 0.0001,
+            "against its edge"
+        );
+    }
 }
 
 /// Its middle off the bridge's edge, its circle over it, its feet a little under the deck (#472).

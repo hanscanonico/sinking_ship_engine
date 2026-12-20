@@ -24,6 +24,8 @@ pub struct BrawlRules {
     pub rail_near: bool,
     /// ADR 0264: metres a tick; cornered, a body that made less and no headway stays. 0: never.
     pub corner_rest: f64,
+    /// ADR 0271: metres; off its feet a body's foot is round by this at a top's edge. 0: flat.
+    pub foot_round: f64,
     pub body_height: f64,
     pub gravity: f64,
     /// Share of the closing speed two bodies part with, as of one mass: 0 together, 1 bounce.
@@ -199,6 +201,7 @@ impl Default for BrawlRules {
             fine_step: 0.25,
             rail_near: false,
             corner_rest: 0.0,
+            foot_round: 0.0,
             body_height: 0.0,
             gravity: 0.0,
             body_restitution: 0.0,
@@ -495,6 +498,7 @@ impl BrawlRules {
 
         let not_negative = [
             ("corner_rest", self.corner_rest),
+            ("foot_round", self.foot_round),
             ("shove_recovery", self.shove_recovery),
             ("recoil", self.recoil),
             ("vault_lift", self.vault_lift),

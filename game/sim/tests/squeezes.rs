@@ -256,6 +256,52 @@ fn a_body_walked_into_a_corner_rests_there() {
     );
 }
 
+/// A deck 2 m over another, ending at x = 0 over it.
+fn ledge_layout() -> ShipLayout {
+    layout(
+        &[
+            Rect2::from_xywh(-6.0, -3.0, 12.0, 6.0),
+            Rect2::from_xywh(-6.0, -3.0, 6.0, 6.0),
+        ],
+        &[0.0, 2.0],
+        &[],
+    )
+}
+
+/// The furthest seat 0 went along x in a tick off its feet, walked slowly off the ledge.
+fn thrown_off_the_ledge(sim: &mut MatchSim) -> f64 {
+    let start = Vec3::new(-0.5, 2.0, 0.0);
+    let mut track = vec![(start, PlayerBody::Grounded)];
+    sims::place(sim, 0, start, 0.0);
+    for _ in 0..3 * Ticks::RATE {
+        sims::step_frame(sim, sims::frame(0, Vec2::new(0.3, 0.0), 0, f64::NAN), 1);
+        track.push((sim.state.seats[0].pos, sim.state.seats[0].body));
+    }
+
+    let (last, _) = track[track.len() - 1];
+    assert!(last.y == 0.0 && last.x >= 0.4, "down beside it: {last:?}");
+    let falling = track
+        .windows(2)
+        .filter(|pair| pair[1].1 == PlayerBody::Airborne);
+    falling
+        .map(|pair| pair[1].0.x - pair[0].0.x)
+        .fold(0.0, SimMath::max)
+}
+
+#[test]
+fn a_body_slides_off_the_ledge_it_drops_past() {
+    let rules = deck::rules();
+    assert!(rules.foot_round > 0.0, "ours");
+    let ours = thrown_off_the_ledge(&mut sim(ledge_layout()));
+    assert!(ours < 0.2, "off its round foot, a little a tick: {ours}");
+
+    // The reference's: flat-footed, put a radius out of the ledge in the tick it drops under it.
+    let mut theirs = rules;
+    theirs.foot_round = 0.0;
+    let theirs = thrown_off_the_ledge(&mut sim_under(ledge_layout(), theirs));
+    assert!(theirs > 0.3, "the reference throws it: {theirs}");
+}
+
 fn strip_layout() -> ShipLayout {
     let mut made = layout(
         &[

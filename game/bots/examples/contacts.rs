@@ -38,7 +38,10 @@ const SLIDE_OWED: f64 = 0.3;
 const SNAGGED: f64 = 0.35;
 /// Metres walked in the judged time by a body that got nowhere.
 const BUZZ_PATH: f64 = 0.02;
-const SUNK_IN: f64 = 0.01;
+/// Under it a round foot is over an edge it is dropping past (ADR 0271).
+const SUNK_IN: f64 = 0.1;
+/// Metres a body is moved in a tick beyond its own speed, from which it is thrown.
+const THROWN: f64 = 0.2;
 const HOPS: usize = 2;
 
 const HELP: &str = "\
@@ -52,7 +55,8 @@ contacts [SHIP...]: every ship by default; contacts-out/report.md, exit 1 on a f
   --reference    without what is ours: her own platform's railings only, no rest in a corner
   --trace X Y Z DIR   one walk told tick by tick, with what stands near where it ended
 Kinds: snag (under a third of the pace a wall owes it), buzz (walking, getting nowhere),
-hop (leaving a level floor), sunk_in (a centimetre into her after a tick).";
+hop (leaving a level floor), sunk_in (10 cm into her after a tick), thrown (moved 20 cm
+in a tick by no speed of its own).";
 
 struct Options {
     ships: Vec<String>,
@@ -117,6 +121,7 @@ fn calm(ship: &str, reference: bool) -> Arc<MatchConfig> {
     if reference {
         rules.rail_near = false;
         rules.corner_rest = 0.0;
+        rules.foot_round = 0.0;
     }
 
     let seats = (SEATS as i32).min(base.ship.max_seats);
@@ -312,6 +317,8 @@ struct Walk {
     grounded: Vec<bool>,
     /// The deepest it lay in her solids after a tick.
     deepest: f64,
+    /// The furthest a tick moved it beyond its own speed, in her plane.
+    thrown: f64,
     hops: usize,
     /// Each tick, the share of the wish owed along what it pressed on; 1 in the open.
     owed: Vec<f64>,
@@ -369,6 +376,11 @@ fn walk(
             if walk.grounded.last() == Some(&true) && !grounded {
                 walk.hops += 1;
             }
+            if let Some(&before) = walk.track.last() {
+                let own = planar(state.vel) * Ticks::SECONDS_PER_TICK;
+                let moved = planar(state.pos) - planar(before);
+                walk.thrown = walk.thrown.max((moved - own).length());
+            }
             walk.track.push(state.pos);
             walk.grounded.push(grounded);
             for contact in pressed(sim, state, 0.0, Vec2::ZERO) {
@@ -394,6 +406,7 @@ enum Kind {
     Buzz,
     Hop,
     SunkIn,
+    Thrown,
 }
 
 impl Kind {
@@ -403,6 +416,7 @@ impl Kind {
             Kind::Buzz => "buzz",
             Kind::Hop => "hop",
             Kind::SunkIn => "sunk_in",
+            Kind::Thrown => "thrown",
         }
     }
 }
@@ -477,6 +491,18 @@ fn judge(
             dir,
             worth: walk.deepest,
             said: format!("{:.3} m into her after a tick", walk.deepest),
+        });
+    }
+    if walk.thrown > THROWN {
+        findings.push(Finding {
+            kind: Kind::Thrown,
+            start,
+            dir,
+            worth: walk.thrown,
+            said: format!(
+                "moved {:.3} m in a tick by no speed of its own",
+                walk.thrown
+            ),
         });
     }
     let level = (walk.track[last].y - walk.track[0].y).abs() < 0.05;
@@ -845,7 +871,7 @@ fn main() {
         "Seats stood every {} m on her floors, level and dry, and walked {} s in {} directions.\n",
         o.grid, o.seconds, o.dirs
     );
-    report.push_str("| ship | starts | stood | walks | free | left the floor | cornered | pushing | slid | slide kept p5 | p50 | snag | buzz | hop | sunk_in |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+    report.push_str("| ship | starts | stood | walks | free | left the floor | cornered | pushing | slid | slide kept p5 | p50 | snag | buzz | hop | sunk_in | thrown |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
     let mut listed = String::new();
     let mut total = 0;
     for ship in &o.ships {
@@ -861,7 +887,7 @@ fn main() {
         let t = &shipped.tally;
         let _ = writeln!(
             report,
-            "| {} | {} | {} | {} | {:.0}% | {:.0}% | {:.0}% | {:.0}% | {:.0}% | {:.2} | {:.2} | {} | {} | {} | {} |",
+            "| {} | {} | {} | {} | {:.0}% | {:.0}% | {:.0}% | {:.0}% | {:.0}% | {:.2} | {:.2} | {} | {} | {} | {} | {} |",
             shipped.name,
             shipped.starts.len(),
             shipped.stood,
@@ -877,10 +903,11 @@ fn main() {
             count(Kind::Buzz),
             count(Kind::Hop),
             count(Kind::SunkIn),
+            count(Kind::Thrown),
         );
         total += shipped.findings.len();
         println!(
-            "{}: {} walks from {} starts in {:.0} s: {} snag, {} buzz, {} hop, {} sunk_in",
+            "{}: {} walks from {} starts in {:.0} s: {} snag, {} buzz, {} hop, {} sunk_in, {} thrown",
             shipped.name,
             t.walks,
             shipped.stood,
@@ -888,9 +915,16 @@ fn main() {
             count(Kind::Snag),
             count(Kind::Buzz),
             count(Kind::Hop),
-            count(Kind::SunkIn)
+            count(Kind::SunkIn),
+            count(Kind::Thrown)
         );
-        for kind in [Kind::Snag, Kind::Buzz, Kind::Hop, Kind::SunkIn] {
+        for kind in [
+            Kind::Snag,
+            Kind::Buzz,
+            Kind::Hop,
+            Kind::SunkIn,
+            Kind::Thrown,
+        ] {
             let mut of_kind: Vec<&Finding> =
                 shipped.findings.iter().filter(|f| f.kind == kind).collect();
             if of_kind.is_empty() {
@@ -917,6 +951,20 @@ fn main() {
                 .map(|(place, n)| format!("{place} {n}"))
                 .collect();
             let _ = writeln!(listed, "By place: {}.\n", most.join(", "));
+            if matches!(kind, Kind::SunkIn | Kind::Thrown) {
+                let within = |from: f64, to: f64| {
+                    let deep = |f: &&&Finding| f.worth >= from && f.worth < to;
+                    of_kind.iter().filter(deep).count()
+                };
+                let _ = writeln!(
+                    listed,
+                    "By metres: under 0.2 {}, to 0.3 {}, to 0.4 {}, over {}.\n",
+                    within(0.0, 0.2),
+                    within(0.2, 0.3),
+                    within(0.3, 0.4),
+                    within(0.4, f64::INFINITY)
+                );
+            }
             of_kind.sort_by(|a, b| {
                 b.worth
                     .total_cmp(&a.worth)

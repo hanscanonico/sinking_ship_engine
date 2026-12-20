@@ -32,13 +32,15 @@ impl BodyHold {
             crawl = f64::INFINITY;
         }
 
+        let mut round = 0.0;
         if player.body == PlayerBody::Airborne {
             step = Movement::AIR_STEP;
+            round = rules.foot_round;
         } else if player.body == PlayerBody::Swimming {
             step = swim_step;
         }
 
-        surfaces.obstacle_contacts(
+        surfaces.round_contacts(
             &ObstacleBody {
                 ship_point: feet,
                 radius: rules.body_radius,
@@ -49,7 +51,7 @@ impl BodyHold {
                 crawl_reach: -1.0,
                 there: true,
             },
-            None,
+            round,
         )
     }
 
