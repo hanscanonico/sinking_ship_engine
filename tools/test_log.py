@@ -67,6 +67,12 @@ class Times(unittest.TestCase):
         self.assertEqual(log.seconds("1:00:00"), 3600.0)
         self.assertEqual(log.clock(75.5), "01:15.5")
 
+    def test_clock_carries_into_the_minute(self):
+        self.assertEqual(log.clock(59.96), "01:00.0")
+        self.assertEqual(log.clock(119.97), "02:00.0")
+        self.assertEqual(log.clock(59.94), "00:59.9")
+        self.assertEqual(log.clock(-1.0), "-00:01.0")
+
     def test_bad_times_refused(self):
         for bad in ("x", "1:x", "-3", "1:2:3:4"):
             with self.assertRaises(argparse.ArgumentTypeError, msg=bad):
