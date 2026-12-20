@@ -631,3 +631,45 @@ fn a_seat_falling_onto_a_stair_that_rises_before_it_lands_on_it() {
         }
     }
 }
+
+/// Hung a head over the deck below, it let a body low on the stair lean out under it.
+#[test]
+fn a_stairs_rail_holds_a_seat_on_the_stair_from_its_first_panel_and_throws_it_nowhere() {
+    for step in 0..13 {
+        let from = -0.4 + 0.05 * f64::from(step);
+        let mut layout = staired(Vec2::new(0.19, 0.19));
+        layout.props.clear();
+        for (start, top) in [(0.3, 2.27), (1.55, 3.3)] {
+            layout.blockers.push(ShipBlocker {
+                area: Rect2::from_xywh(start, 0.55, 1.25, 0.1),
+                bottom: 1.71,
+                top,
+                ..ShipBlocker::default()
+            });
+        }
+
+        let mut sim = sims::sim(1, None, Some(layout));
+        sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, from), 0.0);
+        let walk = sims::frame(0, Vec2::new(0.92, 0.38), 0, f64::NAN);
+        let mut before = sim.state.seats[0].pos;
+        for tick in 0..45 {
+            sims::step_frame(&mut sim, walk, 1);
+            let seat = &sim.state.seats[0];
+            let gone = Vec2::new(seat.pos.x - before.x, seat.pos.z - before.z);
+            let own = Vec2::new(seat.vel.x, seat.vel.z) * Ticks::SECONDS_PER_TICK;
+            assert!(
+                (gone - own).length() < 0.2,
+                "from z {from}, tick {tick}: {gone:?} where {own:?} is its own, at {:?}",
+                seat.pos
+            );
+            before = seat.pos;
+        }
+
+        let seat = &sim.state.seats[0];
+        assert!(
+            seat.pos.y > 2.0,
+            "from z {from}: not up the stair, at {:?}",
+            seat.pos
+        );
+    }
+}
