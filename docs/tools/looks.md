@@ -1,0 +1,22 @@
+# The looks and the people close up
+
+The look held to a baseline (GPU): 19 fixed shots across the fleet (`--list`) compared pixel
+by pixel with the accepted ones in `looks/baseline` (tracked, in LFS). They are deterministic,
+so a single pixel off by more than the tolerance marks a shot. Run it before and after any
+change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`, and commit the
+accepted shots with the change they show. A changed shot gets a line (pixels off, their box,
+max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new | diff, at most
+1200 px wide; look at that first, not the full frames.
+
+```sh
+python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while the GPU has no place left)
+python tools/looks.py --compare-only   # the shots kept in looks-out/now compared again (CPU, no game)
+python tools/looks.py --accept     # the shots just taken become the baseline (looks/baseline)
+```
+
+The people close up (GPU; ADR 0163): every seat's face, body, back, hands and wet clothes, to
+compare before and after a change to them:
+
+```sh
+cargo run --profile play -p last_one_dry --example portraits -- OUT_DIR [only=close_day,hands] [seats=0,1]
+```

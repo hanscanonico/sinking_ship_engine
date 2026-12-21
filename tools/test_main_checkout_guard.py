@@ -76,8 +76,19 @@ class Guard(unittest.TestCase):
             "git log --format='%h > %s' -3",
             "cargo test -p sim 2>&1 | tail -5",
             "echo hi > /dev/null 2>&1",
+            "git fetch -q origin && git merge --ff-only origin/main 2>&1 | tail -1",
+            "git merge --ff-only -q origin/main 2>/dev/null",
         ):
             self.assertIsNone(self.shell(command), command)
+
+    def test_a_worktree_added_and_worked_in_by_one_command(self):
+        command = (
+            "git worktree add .claude/worktrees/new -b fix/new origin/main && "
+            "cd .claude/worktrees/new && mkdir -p playtest-out/t && ls > playtest-out/t/a.txt"
+        )
+        self.assertIsNone(self.shell(command))
+        self.assertIsNone(self.shell("mkdir -p .claude/worktrees/old/target"))
+        self.assertIsNotNone(self.shell("mkdir -p .claude/other"))
 
     def test_the_command_that_started_it_is_refused(self):
         command = (

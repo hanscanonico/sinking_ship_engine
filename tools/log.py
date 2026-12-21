@@ -258,6 +258,9 @@ def summary(records, problems, path):
     ends = [r for r in records if kind_of(r) == "end"]
     if ends:
         out.append(f"end: {ends[-1].get('what', '')} at {ends[-1].get('t', 0):.2f} s")
+    shots = [r for r in records if kind_of(r) == "shots"]
+    if shots:
+        out.append(f"shots: {shots[-1].get('what', '')}")
     slow = [r for r in records if kind_of(r) == "slow frame"]
     worst = ""
     timed = [
@@ -277,8 +280,8 @@ def summary(records, problems, path):
     wrong = list(problems)
     for r in records:
         kind = kind_of(r)
-        if kind == "press failed":
-            wrong.append(f"{r.get('t', 0):.2f} s press failed: {r.get('what', '')}")
+        if kind in ("press failed", "shot failed"):
+            wrong.append(f"{r.get('t', 0):.2f} s {kind}: {r.get('what', '')}")
         elif kind == "until" and "NOT seen" in str(r.get("what", "")):
             wrong.append(f"{r.get('t', 0):.2f} s until: {r.get('what', '')}")
         bad = non_finite(r)

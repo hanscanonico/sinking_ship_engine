@@ -128,6 +128,16 @@ class Summary(Logs):
         self.assertIn("press failed", out)
         self.assertNotIn("no `end`", out)
 
+    def test_a_shot_never_written_is_a_problem(self):
+        lines = MATCH + [
+            event(96.0, "shot", "a.png"),
+            event(96.0, "shot failed", "b.png: no frame drawn after it"),
+            event(96.0, "shots", "1 of 2 written"),
+        ]
+        _, out, _ = self.run_log("--log", self.write(lines))
+        self.assertIn("shots: 1 of 2 written", out)
+        self.assertIn("96.00 s shot failed: b.png: no frame drawn after it", out)
+
     def test_no_end_and_restarts_noted(self):
         _, out, _ = self.run_log("--log", self.write([state(0.0), state(40.0), state(2.0)]))
         self.assertIn("no `end` record", out)

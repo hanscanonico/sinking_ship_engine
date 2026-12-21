@@ -1,0 +1,55 @@
+# 0303 — Sessions steered by checks and pointers, not by a long CLAUDE.md
+
+Status: accepted (2026-12-21)
+
+## Context
+
+A look back over two days of sessions (2026-12-19 and 2026-12-20) found the same costs again
+and again:
+
+- The main checkout's guard (ADR 0115) refused `git fetch -q origin && git merge --ff-only
+  origin/main 2>&1 | tail -1`, the very command CLAUDE.md names for it, about eight times: its
+  shell reader split `2>&1` into `2`, `>&`, `1` and kept the `2` as a word, so `merge` seemed to
+  name a second branch. It refused, too, `git worktree add .claude/worktrees/x … && cd
+  .claude/worktrees/x && mkdir …`: the worktree is not there yet when the guard reads the
+  command, so its folder seemed the main checkout's.
+- The long sessions changed Rust and WGSL far more often by `python - <<EOF … s.replace(…)`
+  than by Edit. Their asserts on the old text failed and were run again, and no rust-analyzer
+  diagnostics came back after them. CLAUDE.md asked for Edit only of sub-agents.
+- The ADR index, 110 KB on one table, was read whole each time a session looked for the
+  decisions on a part (64 to 91 KB a read), and the long sessions were summarised 20 times or
+  more each.
+- About 20 pictures a playtest was asked to `shot` were read and were not there: nothing said
+  which shots a run had written.
+- CLAUDE.md had grown to 263 lines, two thirds of them one tool's reference each, all of it in
+  every turn of every session.
+- Pillow was installed for the user only, so `python -I` (asked for on downloaded files) could
+  not import it.
+
+## Decision
+
+1. The guard drops a number standing just before a redirect (the `2` of `2>&1`), and a path
+   under `.claude/worktrees/` is a worktree's even before the folder exists.
+2. A second PreToolUse hook, `tools/hooks/claude_scripted_edit_guard.py`, refuses a shell
+   command whose inline script (`python - <<EOF`, `python -c`, perl, node, ruby) writes a file
+   and names a `.rs` or `.wgsl` one, and a shell redirect into one. `SCRIPTED_EDIT_OK=1` passes
+   one change over many files. CLAUDE.md's rule to change code with Edit is every session's.
+3. `python tools/adr.py find WORD...` prints the index's rows holding every word: number, date,
+   status and decision. CLAUDE.md points at it in place of reading the index whole.
+4. A playtest logs each shot written (`shot`), each that failed or that no frame was drawn
+   after (`shot failed`), and as it ends how many were written (`shots: N of M written`);
+   `tools/log.py` counts a failed shot among its problems.
+5. Each tool's reference moves out of CLAUDE.md to `docs/tools/` (playtest, looks, replays,
+   soak, her checks, sound); CLAUDE.md keeps one line for each, led by when to read it.
+6. On Windows, `scripts/setup.ps1` installs the Python tools' packages into Python's own
+   folder (`python -s -m pip`), and the user's only if that is refused; numpy joins Pillow in
+   `tools/requirements.txt`, as `tools/make_sounds.py` and the art tools need it.
+
+## Consequences
+
+- The guard's tests and the new hook's run in CI with the other hooks' (`ci.yml`).
+- A script that rewrites `.rs` files for a rename says `SCRIPTED_EDIT_OK=1`; a script kept in a
+  file (`python tools/x.py`) is not read by the hook, as the main checkout's guard does not
+  read one either.
+- A run killed before its window closed writes no `shots` record; its `shot` records still say
+  which pictures are there.

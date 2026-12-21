@@ -38,6 +38,19 @@ class Adr(unittest.TestCase):
         self.assertEqual(adr.check(), [])
         self.assertEqual(adr.next_number(), "0003")
 
+    def test_find_reads_the_rows_holding_every_word(self):
+        self.write(
+            "README.md",
+            "| ADR | Decision | Date | Status | Changes |\n|---|---|---|---|---|\n"
+            "| [0001](0001-first.md) | The sea is drawn | 2026-12-05 | revised by 0002 | — |\n"
+            "| [0002](0002-second.md) | The sea foams by her | 2026-12-06 | accepted | revises 0001 |\n",
+        )
+        self.assertEqual(
+            adr.find(["SEA", "foams"]), [("0002", "2026-12-06", "accepted", "The sea foams by her")]
+        )
+        self.assertEqual([row[0] for row in adr.find(["sea"])], ["0001", "0002"])
+        self.assertEqual(adr.find(["sky"]), [])
+
     def test_what_check_finds(self):
         self.write("0002-twin.md", "# 0002 — Twin\n")
         self.write("0003-untitled.md", "Nothing\n")
