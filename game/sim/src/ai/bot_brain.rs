@@ -154,6 +154,9 @@ pub struct BotBrain {
     stood_at: Vec3,
     walking: bool,
     stuck: i32,
+    /// Where it last got a body's radius on as it walked from her low side (INF: not walking so).
+    rode_from: Vec3,
+    rode_since: i32,
     walked_from: i32,
     others_at: IndexMap<i32, Vec3>,
     /// Jiggling against a wall is no headway.
@@ -420,6 +423,8 @@ impl BotBrain {
             stood_at: Vec3::INF,
             walking: false,
             stuck: 0,
+            rode_from: Vec3::INF,
+            rode_since: 0,
             walked_from: 0,
             others_at: IndexMap::new(),
             headway,
@@ -1651,6 +1656,9 @@ impl BotBrain {
         }
     }
 
+    /// Seconds a body's radius from nowhere before it stands: a crate's pin is left sooner.
+    const HELD_S: f64 = 3.0;
+
     /// Away from the low side within ride_margin_m; else, the deck swinging, a brace; else hunt.
     fn ride(
         &mut self,
@@ -1665,7 +1673,17 @@ impl BotBrain {
         } else {
             pose.lurch
         };
-        if lurch != 0.0 && self.near_low_side(me, now_pos, pose, lurch) {
+        let away = lurch != 0.0 && self.near_low_side(me, now_pos, pose, lurch);
+        if !away {
+            self.rode_from = Vec3::INF;
+        } else if flat(now_pos, self.rode_from) >= self.rules.body_radius {
+            self.rode_from = now_pos;
+            self.rode_since = self.seen_tick;
+        }
+
+        // Held by a wall it is as far from the low side as it gets there: it stands.
+        let held = away && self.seen_tick - self.rode_since >= Ticks::from_seconds(Self::HELD_S);
+        if away && !held {
             steer.move_ = self.footing.borrow().clear_heading(
                 now_pos,
                 -ShipPose::low_side(lurch),
@@ -1675,9 +1693,12 @@ impl BotBrain {
             return;
         }
 
-        if pose.lurch != 0.0 && !snap::flag(me, "exhausted") {
-            steer.buttons = InputFrame::BRACE;
-            steer.hold_fire = true;
+        if held || (pose.lurch != 0.0 && !snap::flag(me, "exhausted")) {
+            if pose.lurch != 0.0 && !snap::flag(me, "exhausted") {
+                steer.buttons = InputFrame::BRACE;
+                steer.hold_fire = true;
+            }
+
             if let Some(mark) = mark {
                 let mark_pos = snap::vec3(mark, "pos");
                 steer.watch = Vec2::new(mark_pos.x - now_pos.x, mark_pos.z - now_pos.z);
