@@ -253,6 +253,28 @@ class CompareOnly(unittest.TestCase):
         with open(os.path.join(out, "report.md"), encoding="utf-8") as f:
             self.assertIn("## Changed", f.read())
 
+    def test_accept_takes_only_what_changed(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        base, now = (os.path.join(tmp.name, d) for d in ("baseline", "now"))
+        os.makedirs(base)
+        os.makedirs(now)
+        for name in ("same", "moved"):
+            scene().save(os.path.join(base, name + ".png"))
+        kept = Path(base, "same.png").read_bytes()
+        changed(scene(), (10, 10, 50, 50), (60, 60, 90)).save(os.path.join(now, "same.png"))
+        for name in ("moved", "new"):
+            changed(scene(), (100, 100, 140, 120)).save(os.path.join(now, name + ".png"))
+        with (
+            mock.patch.object(looks, "BASELINE", base),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            accepted = looks.accept(["same", "moved", "new", "untaken"], now, 24, 0.0)
+        self.assertEqual(accepted, 2)
+        self.assertEqual(Path(base, "same.png").read_bytes(), kept)
+        self.assertEqual(sorted(os.listdir(base)), ["moved.png", "new.png", "same.png"])
+        self.assertEqual(looks.load(os.path.join(base, "moved.png")).getpixel((110, 110))[0], 250)
+
 
 if __name__ == "__main__":
     unittest.main()

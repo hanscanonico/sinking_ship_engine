@@ -11,7 +11,7 @@ max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new |
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while the GPU has no place left)
 python tools/looks.py --compare-only   # the shots kept in looks-out/now compared again (CPU, no game)
-python tools/looks.py --accept     # the shots just taken become the baseline (looks/baseline)
+python tools/looks.py --accept     # the changed shots just taken become the baseline (looks/baseline); the same ones are left as they were
 ```
 
 The people close up (GPU; ADR 0163): every seat's face, body, back, hands and wet clothes, to

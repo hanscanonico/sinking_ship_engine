@@ -83,7 +83,8 @@ def check(path, root, name):
             told.append(f"rustfmt reformatted {name}: read it again before the next Edit.")
     over = [
         f"{name}:{line}: a comment of {size} lines: one line at most, and only where the code "
-        "cannot say it (ADR 0124)"
+        "cannot say it (ADR 0124); comments with no code between them count as one, blank lines "
+        "or not"
         for line, size in blocks(text, 100)
         if size > MAX_LINES
     ]
