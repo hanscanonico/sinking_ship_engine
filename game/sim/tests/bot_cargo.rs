@@ -643,3 +643,62 @@ fn a_bot_on_her_boat_deck_comes_out_of_the_pocket_by_the_electric_winch() {
         "aft of the house's step: at {got_to:?}"
     );
 }
+
+/// The steamer's alley: a hatch to one side, a wall to the other, a crate at each end.
+fn boxed_in_an_alley() -> BotMatch {
+    let mut layout = deck::crated(
+        vec![
+            deck::crate_at(Vec3::new(1.5, 0.0, 1.5)),
+            deck::crate_at(Vec3::new(3.6, 0.0, 1.5)),
+        ],
+        None,
+    );
+    for (area, top) in [
+        (sim::Rect2::from_xywh(1.0, -1.0, 4.0, 2.0), 0.8),
+        (sim::Rect2::from_xywh(0.0, 2.0, 6.0, 0.2), 2.5),
+        (sim::Rect2::from_xywh(0.85, 1.0, 0.2, 1.2), 2.5),
+    ] {
+        layout.blockers.push(sim::ShipBlocker {
+            area,
+            top,
+            ..sim::ShipBlocker::default()
+        });
+    }
+
+    let mut sim = sims::sim(2, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(2.55, 0.0, 1.5), 180.0);
+    sims::place(&mut sim, 1, Vec3::new(3.0, 0.0, -3.5), 0.0);
+    BotMatch::new(sim, bots::bot())
+}
+
+#[test]
+fn a_bot_her_cargo_boxes_in_jumps_onto_what_is_low_and_walks_out() {
+    let mut duel = boxed_in_an_alley();
+    let mut jumped_at = None;
+    let mut out_at = None;
+    for tick in 0..Ticks::from_seconds(12.0) {
+        let frame = duel.bot.next_frame(duel.sim.state.tick).expect("a frame");
+        if frame.is_held(InputFrame::JUMP) && jumped_at.is_none() {
+            jumped_at = Some(tick);
+        }
+
+        duel.sim.step(&[Some(frame), None]);
+        let snapshot = duel.sim.snapshot();
+        duel.bot.observe(&snapshot, &duel.sim.pose());
+        let at = duel.sim.state.seats[0].pos;
+        if at.z < -1.2 && at.y == 0.0 && out_at.is_none() {
+            out_at = Some(tick);
+        }
+    }
+
+    let jumped_at = jumped_at.expect("it jumped");
+    assert!(
+        jumped_at >= Ticks::from_seconds(2.5),
+        "not before it had walked nowhere a while: tick {jumped_at}"
+    );
+    assert!(
+        out_at.is_some(),
+        "and walked out: at {:?}",
+        duel.sim.state.seats[0].pos
+    );
+}
