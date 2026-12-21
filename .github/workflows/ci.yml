@@ -121,8 +121,12 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       # Optimised, with debug assertions and overflow checks (the `ci` profile in Cargo.toml).
       # Built in a step of its own, so the build's time and the tests' are told apart.
-      - run: cargo test ${{ matrix.packages }} --profile ci --no-run
-      - run: cargo test ${{ matrix.packages }} --profile ci
+      # Linux builds the examples too, as `cargo test` does, so each is known to link; none holds
+      # a test, and on Windows, the slower to build, `--tests` leaves them out (`--doc` apart).
+      - run: cargo test ${{ matrix.packages }} --profile ci --no-run ${{ runner.os == 'Windows' && '--tests' || '' }}
+      - run: cargo test ${{ matrix.packages }} --profile ci ${{ runner.os == 'Windows' && '--tests' || '' }}
+      - if: runner.os == 'Windows'
+        run: cargo test ${{ matrix.packages }} --profile ci --doc
       - if: github.ref == 'refs/heads/main' && matrix.part == 'engine' && steps.asset-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:

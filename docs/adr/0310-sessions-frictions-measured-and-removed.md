@@ -42,6 +42,9 @@ for what refused, failed or waited:
    reads variables set in the command or the environment; a file under an unknown one passes.
 6. `python tools/worktrees.py remove NAME` removes a session's own worktree and branch, refuses
    one holding work, and leaves the files a program holds to `prune`.
+7. On Windows CI's tests are built with `--tests`, and the doc tests run apart: a bare
+   `cargo test` also builds the 38 examples, none of which holds a test. Linux, with time to
+   spare, still builds them, so each is known to link. (Added the same day.)
 
 ## Consequences
 
