@@ -19,6 +19,6 @@ the same digest (`--no-replay` skips it), and the quick set's digests are held t
 so in its commit (ADR 0059).
 
 ```sh
-cargo run --release -p bots --example soak -- --quick      # ~15 s; writes soak-out/report.md, exits 1 on a hard finding or a changed digest
-cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
+cargo run --profile play -p bots --example soak -- --quick      # ~15 s; writes soak-out/report.md, exits 1 on a hard finding or a changed digest
+cargo run --profile play -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```

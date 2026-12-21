@@ -4,8 +4,9 @@
 The Rust and WGSL sources are changed with Edit or Write: rust-analyzer's diagnostics come back
 after them, and an edit whose old text is not there says so before anything is written. Refused,
 with the reason on stderr and exit 2: a shell command whose inline script (`python - <<EOF`,
-`python -c "..."`, perl, node, ruby) writes a file and names a `.rs` or `.wgsl` one, and a shell
-redirect (`>`, `>>`) into one. A command holding `SCRIPTED_EDIT_OK=1` passes: for one change
+`python -c "..."`, perl, node, ruby) writes a `.rs` or `.wgsl` file, and a shell redirect (`>`,
+`>>`) into one. A script whose every write is to a path it spells out is judged by those paths
+(notes that mention a source pass); any other, by whether it names a source at all. A command holding `SCRIPTED_EDIT_OK=1` passes: for one change
 over many files (a rename) that Edit would take a call a file for.
 
 The command is read as text, not run: a script kept in a file (`python tools/x.py`) is not seen.
@@ -25,8 +26,14 @@ INLINE = re.compile(
 WRITES = re.compile(
     r"\.write\(|\bwrite_(?:text|bytes)\(|\bopen\([^)]*['\"][wax]b?\+?['\"]|writeFileSync|File\.write"
 )
-SOURCE = re.compile(r"[\w*/\\.-]\.(?:rs|wgsl)\b")
-REDIRECT_INTO = re.compile(r"(?<![<\d&])>{1,2}\s*['\"]?([^\s;&|'\"]+\.(?:rs|wgsl))\b")
+SOURCE = re.compile(r"[\w*/\\.}-]\.(?:rs|wgsl)(?![\w.])")
+REDIRECT_INTO = re.compile(r"(?<![<\d&])>{1,2}\s*['\"]?([^\s;&|'\"]+\.(?:rs|wgsl))(?![\w.])")
+# A write whose file is a string or a name: `open(p, 'w')`, `Path("a.md").write_text(`.
+PLACE = r"[rbuf]?(\"[^\"\n]*\"|'[^'\n]*'|[A-Za-z_]\w*)"
+PLACED_WRITES = (
+    re.compile(r"\bopen\(\s*" + PLACE + r"\s*,\s*(?:mode\s*=\s*)?['\"][wax]b?\+?['\"]"),
+    re.compile(r"\bPath\(\s*" + PLACE + r"\s*\)\.write_(?:text|bytes)\("),
+)
 
 
 def scripts(command):
@@ -50,6 +57,38 @@ def scripts(command):
     return found
 
 
+def written_places(script):
+    """The files a script writes, if it spells out every one; None where one cannot be told."""
+    places, opened = [], 0
+    for pattern in PLACED_WRITES:
+        for match in pattern.finditer(script):
+            opened += 1
+            place = match.group(1)
+            if place[0] in "\"'":
+                if "{" in place:
+                    return None
+                places.append(place[1:-1])
+                continue
+            name = re.escape(place)
+            given = re.findall(rf"^[ \t]*{name}[ \t]*=(?!=)[ \t]*(.*)$", script, re.M)
+            texts = [re.fullmatch(r"r?(\"[^\"{]*\"|'[^'{]*')\s*;?", g.strip()) for g in given]
+            bound_elsewhere = re.search(rf"\b(?:for|as|import)\b[^\n:]*\b{name}\b", script)
+            if not given or not all(texts) or bound_elsewhere:
+                return None
+            places.extend(t.group(1)[1:-1] for t in texts)
+    others = re.findall(r"\bopen\([^)]*['\"][wax]b?\+?['\"]|\bwrite_(?:text|bytes)\(", script)
+    if not opened or len(others) != opened or re.search(r"writeFileSync|File\.write", script):
+        return None
+    return places
+
+
+def writes_a_source(script):
+    if not (WRITES.search(script) and SOURCE.search(script)):
+        return False
+    places = written_places(script)
+    return places is None or any(SOURCE.search(place) for place in places)
+
+
 def without_heredoc_bodies(command):
     out, ends = [], []
     for line in command.split("\n"):
@@ -70,7 +109,7 @@ def refusal(event):
     if ESCAPE in command:
         return None
     for script in scripts(command):
-        if WRITES.search(script) and SOURCE.search(script):
+        if writes_a_source(script):
             return "an inline script writing a .rs or .wgsl file"
     target = REDIRECT_INTO.search(without_heredoc_bodies(command))
     if target:

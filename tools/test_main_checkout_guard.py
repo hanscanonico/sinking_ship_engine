@@ -117,6 +117,27 @@ class Guard(unittest.TestCase):
         self.assertIsNone(self.shell(f"ls > {self.outside.as_posix()}/listing.txt"))
         self.assertIsNone(self.shell("ls > listing.txt", cwd=self.tree))
 
+    def test_variables_are_read_as_their_values(self):
+        outside = self.outside.as_posix()
+        os.environ["GUARD_TEST_OUT"] = str(self.outside)
+        self.addCleanup(os.environ.pop, "GUARD_TEST_OUT")
+        for command in (
+            "gh pr view 1 > $GUARD_TEST_OUT/b.md",
+            "sed -i 's/a/b/' \"${GUARD_TEST_OUT}/b.md\"",
+            f'S="{outside}"; ls > "$S/listing.txt" && mkdir -p $S/a',
+            f"export S={outside} && cp notes.txt $S/",
+            f"S={outside}; cd $S && ls > listing.txt",
+            "ls > $NOT_SET_ANYWHERE/listing.txt",
+        ):
+            self.assertIsNone(self.shell(command), command)
+        for command in (
+            f"M={self.main.as_posix()}; ls > $M/listing.txt",
+            f"M={self.main.as_posix()}; git -C $M commit -m x",
+            "cd $NOT_SET_ANYWHERE && git commit -m x",
+            "N=a; ls > $N.txt",
+        ):
+            self.assertIsNotNone(self.shell(command), command)
+
     def test_powershell(self):
         tree = str(self.tree)
         self.assertIsNone(

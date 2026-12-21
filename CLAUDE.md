@@ -37,9 +37,9 @@ code, data, ADRs and commits in them, and add a word there when a change settles
   inline script or a redirect writing a `.rs` or `.wgsl` file
   (`tools/hooks/claude_scripted_edit_guard.py`, ADR 0303; `SCRIPTED_EDIT_OK=1` for one change
   over many files, such as a rename).
-- Once its pull request is merged, a session removes its worktree (`git worktree remove PATH`
-  from the main checkout): each holds 4 to 9 GB of `target/`. `python tools/worktrees.py`
-  lists them all; `prune --yes` removes those merged, clean and idle 2 h (ADR 0125).
+- Once its pull request is merged, a session removes its worktree (`python tools/worktrees.py
+  remove NAME` from the main checkout; `git worktree remove` fails on a file rust-analyzer
+  holds): each holds 4 to 9 GB of `target/`. `python tools/worktrees.py` lists them all; `prune --yes` removes those merged, clean and idle 2 h (ADR 0125).
 - Comments (ADR 0124): one line at most, and only where the code cannot say it: why, a unit, a
   trap, a reference. Never one that restates a name or the code below it, never one on an
   obvious field, variant or function; good names first. Most items need none, and no item needs
@@ -52,7 +52,8 @@ code, data, ADRs and commits in them, and add a word there when a change settles
 ```sh
 cargo test --workspace            # everything; sim goldens included
 cargo test -p sim                 # the sim only
-REWRITE_OURS=1 cargo test --release -p sim --test all -- whole_matches:: walk_graph_golden:: bot_floor_way_golden::   # rewrite the bots' own goldens (ADR 0059); say why in the commit
+cargo test --profile play -p sim  # optimised, as soaks and checks run: never --release, see below
+REWRITE_OURS=1 cargo test --profile play -p sim --test all -- whole_matches:: walk_graph_golden:: bot_floor_way_golden::   # rewrite the bots' own goldens (ADR 0059); say why in the commit
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
 python tools/lint.py [NAME...]    # what is not Rust, linted (below); a linter not installed is skipped (CI: --strict)
@@ -60,9 +61,15 @@ python tools/lint.py [NAME...]    # what is not Rust, linted (below); a linter n
 ./play check [--all]              # what CI runs, in its order (below): a line a step, a failed one's errors, logs in check-out/
 ```
 
+Test, soak and check with `--profile play` (`target/play/`), not `--release`: the same answers
+from the same optimisation, without the shipped build's one-unit LTO link (a change to the sim
+rebuilds its tests in seconds, not minutes; ADR 0114, 0310). `--release` is for the looks,
+`flicker.py` and benchmarks, which read `target/release/`. A CI run takes about ten minutes, as
+long as a foreground command may: wait for it with `gh pr checks N --watch` in the background.
+
 CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check`, clippy as
 above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks
-on; in two jobs per system side by side, the game's crates and the rest), the quick soak
+on; in four jobs per system side by side), the quick soak
 (`cargo run --profile ci -p bots --example soak -- --quick`),
 `python tools/check_gltf.py`, `python tools/comment_blocks.py` (no comment over one line, ADR
 0124; tables, fences, `SAFETY` and licence notices exempt), `python tools/test_looks.py` (Pillow) and

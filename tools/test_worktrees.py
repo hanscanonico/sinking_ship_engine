@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """What `tools/worktrees.py` prunes, on a made-up repository: `python tools/test_worktrees.py`."""
 
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -8,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import worktrees
@@ -69,6 +72,27 @@ class Worktrees(unittest.TestCase):
         self.assertEqual(found["stray"], "")
         self.assertNotIn(self.root.name, found, "the main checkout is never listed")
         self.assertEqual(self.reasons()["busy"], "in use in the last 2 h", "a survey ages none")
+
+    def test_one_removed_by_name_unless_it_holds_work(self):
+        done = self.add("done", 0)
+        dirty = self.add("dirty", 0)
+        (dirty / "new.txt").write_text("unsaved\n", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(worktrees.remove_named("done"), 0)
+            self.assertEqual(worktrees.remove_named("dirty"), 1)
+            self.assertEqual(worktrees.remove_named("unknown"), 1)
+        self.assertFalse(done.exists())
+        self.assertTrue((dirty / "new.txt").exists())
+
+    def test_a_file_held_open_does_not_fail_the_removal(self):
+        path = self.add("held", 0)
+        held = OSError("held by another program")
+        with (
+            mock.patch.object(worktrees, "remove", side_effect=held),
+            contextlib.redirect_stdout(io.StringIO()) as said,
+        ):
+            self.assertEqual(worktrees.remove_named(path.name), 0)
+        self.assertIn("stay for prune", said.getvalue())
 
     def test_removed_with_its_branch(self):
         path = self.add("done", 5)
