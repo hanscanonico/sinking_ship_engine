@@ -69,9 +69,14 @@ jobs:
           exit 1
       # The toolchain and its components as rust-toolchain.toml pins them.
       - run: rustup toolchain install && rustc --version
+      # rust-cache's key leaves out the build profiles: after a change to one, its copy matched,
+      # served nothing (160 crates built again by each clippy) and was never saved anew.
+      - id: profiles
+        run: echo "digest=$(sed -n '/^\[profile/,$p' Cargo.toml | grep -v '^#' | sha256sum | cut -c1-8)" >> "$GITHUB_OUTPUT"
+        shell: bash
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.part }}
+          key: ${{ matrix.part }}-${{ steps.profiles.outputs.digest }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The baked art (target/asset-cache, ~280 MB), which rust-cache's cleanup leaves out: the
       # client's tests bake it cold otherwise (a minute and more). The bake checks what it
