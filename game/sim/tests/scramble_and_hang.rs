@@ -392,6 +392,37 @@ fn hand_over_hand_on_her_deck_stops_at_her_edge() {
     );
 }
 
+/// Its middle alone was held: it went on into her wall to its face, and was thrown out letting go.
+#[test]
+fn hand_over_hand_on_her_deck_stops_a_bodys_radius_from_her_wall() {
+    let rules = matches::rules();
+    let mut layout = deck::layout("flat_deck");
+    layout.blockers.push(sim::ship_blocker::ShipBlocker {
+        area: Rect2::from_xywh(-10.2, 2.0, 0.2, 2.0),
+        bottom: 0.0,
+        top: 2.0,
+        ..sim::ship_blocker::ShipBlocker::default()
+    });
+    let mut sim = sims::sim(2, None, Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 3.5), 0.0);
+    sim.state.seats[0].hang = HangHolds::railing(2);
+    let aft = Vec2::new(-1.0, 0.0);
+    sims::step_frame(&mut sim, frame(0, aft, 0), 5 * Ticks::RATE);
+    let player = &sim.state.seats[0];
+    assert!(player.is_hanging(), "still holding on");
+    let off = player.pos.x - (-10.0);
+    assert!(
+        off >= rules.body_radius - 0.06 && off < rules.body_radius + 0.03,
+        "a body's radius from her wall: {off}"
+    );
+    let let_go = frame(0, Vec2::ZERO, GRAB);
+    let thrown = gone(&mut sim, Vec2::new(1.0, 0.0), let_go, 2);
+    assert!(
+        thrown.abs() < 0.06,
+        "letting go throws it nowhere: {thrown}"
+    );
+}
+
 #[test]
 fn an_exhausted_seat_catches_nothing() {
     let mut sim = falling_past(8.0, -0.2);

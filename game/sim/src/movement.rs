@@ -1877,6 +1877,7 @@ impl Movement {
                 point + (at - hold.nearest(point))
             };
             let mut next = Vec3::new(spot.x, hold.hands - self.rules.body_height, spot.y);
+            let stood_on = player.surface;
             if !aloft {
                 let surfaces = self.surfaces.borrow();
                 let step = self.rules.step_height;
@@ -1902,10 +1903,31 @@ impl Movement {
                 }
             }
 
+            if !aloft && self.walled(player, next, pose_now) {
+                (next, player.surface) = (player.pos, stood_on);
+            }
+
             let moved = next - player.pos;
             player.vel = Vec3::new(moved.x / dt, 0.0, moved.z / dt);
             player.pos = next;
         }
+    }
+
+    /// Metres into her a hand-over-hand step may leave a body: what a body at rest by her is.
+    const HUNG_INTO: f64 = 0.05;
+
+    /// Its body, not only its middle: hand over hand it went into her wall to its face (ADR 0308).
+    fn walled(&self, player: &PlayerState, next: Vec3, pose_now: &Arc<ShipPose>) -> bool {
+        let way = Vec2::new(next.x - player.pos.x, next.z - player.pos.z);
+        if way == Vec2::ZERO {
+            return false;
+        }
+
+        let mut there = player.clone();
+        there.pos = next;
+        self.held_by(&there, next, pose_now).iter().any(|contact| {
+            contact.prop == -1 && contact.depth > Self::HUNG_INTO && way.dot(contact.normal) < 0.0
+        })
     }
 
     /// As a climb out of the sea does; lets go where the deck is gone.
