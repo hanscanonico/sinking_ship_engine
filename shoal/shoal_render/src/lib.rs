@@ -35,6 +35,7 @@ mod prepare;
 mod probe;
 mod probe_sh;
 mod record;
+mod ripples;
 mod rooms;
 mod screen;
 mod sea_contact;
@@ -82,6 +83,9 @@ pub use ocean::{
 pub use overlay::OverlayTarget;
 pub use post::Grade;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
+pub use ripples::{
+    ripple_column, RippleDeck, RippleMap, RippleStir, RIPPLE_COLUMNS, RIPPLE_DECKS, RIPPLE_WALL,
+};
 pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, LightsAlong, HULL_LIGHTS, HULL_PAST, HULL_STATIONS};
@@ -473,6 +477,7 @@ pub struct Renderer {
     /// ADR 0048: the frame's bindings 34 to 36.
     sea_contact_gpu: sea_contact::SeaContactGpu,
     wet_map_gpu: wet_map::WetMapGpu,
+    ripples: ripples::Ripples,
     under_gpu: under::UnderGpu,
     immersion: Option<Immersion>,
     /// Water left on the lens, 0 to 1 (ADR 0161).
@@ -640,6 +645,7 @@ impl Renderer {
             &targets.before_sea(&linear_clamp),
         );
         let wet_map_gpu = wet_map::WetMapGpu::new(device);
+        let ripples = ripples::Ripples::new(device);
         let under_gpu = under::UnderGpu::new(
             device,
             &targets,
@@ -677,6 +683,7 @@ impl Renderer {
             &targets,
             &linear_clamp,
             &ocean_gpu.foam,
+            &ripples,
         );
         let sprites_gpu = sprites::SpritesGpu::new(device, &layouts.frame);
         let skin = skinned::SkinGpu::new(
@@ -771,6 +778,7 @@ impl Renderer {
             ocean_gpu,
             sea_contact_gpu,
             wet_map_gpu,
+            ripples,
             under_gpu,
             immersion: None,
             lens_wet: 0.0,
@@ -957,6 +965,7 @@ impl Renderer {
             &self.targets,
             &self.linear_clamp,
             &self.ocean_gpu.foam,
+            &self.ripples,
         );
         self.post_gpu.resize(
             device,
@@ -1059,6 +1068,17 @@ impl Renderer {
     /// At most `WATER_RINGS`, the strongest first.
     pub fn set_water_rings(&mut self, rings: &[WaterRing]) {
         self.wet_map_gpu.write_rings(&self.ctx.queue, rings);
+    }
+
+    /// ADR 0312: the water her ripples run on; its columns are read again only where `fresh`.
+    pub fn set_ripples(&mut self, map: Option<&RippleMap>, fresh: bool) {
+        self.ripples.set(map, fresh);
+    }
+
+    /// What moves in that water this frame.
+    pub fn set_ripple_stirs(&mut self, stirs: &[RippleStir]) {
+        self.ripples.stirs.clear();
+        self.ripples.stirs.extend_from_slice(stirs);
     }
 
     /// ADR 0045: what a face inside her takes in place of the sky's dimmed irradiance.

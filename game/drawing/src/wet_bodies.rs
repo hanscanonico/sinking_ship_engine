@@ -4,6 +4,7 @@ use crate::crown::{Crown, Ring, Tear, RING_SECONDS};
 use crate::gash_fx::System;
 use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
 use crate::particles::{Curve, Drawn, Grain, ParticleSystem, Settings, Sheet};
+use crate::sea_stir::{Stir, BLOW};
 use crate::splash_picture;
 use crate::sprites::{self, Sprite, SpriteLook};
 use glam::{Mat4, Vec3, Vec4};
@@ -71,6 +72,19 @@ const SWIMS_UNDER: f32 = 1.65;
 const SWIMS_AHEAD: f32 = 1.0;
 /// Metres further under that a swimmer still stirs the face over it.
 const STIRS_UNDER: f32 = 0.6;
+/// Metres round of a leg, a chest and a touch at its hardest, and a wader's half stride.
+const LEG_WIDE: f32 = 0.1;
+const CHEST_WIDE: f32 = 0.2;
+const TOUCH_WIDE: f32 = 0.2;
+const STRIDES: f32 = 0.28;
+/// The share of a swimmer's way the water before the chest is heaped by: it slips round.
+const CHEST_PUSH: f32 = 0.6;
+/// m/s the hardest touch drives the water down, and the foam a second it beats up.
+const TOUCH_PLUNGE: f32 = 0.7;
+const TOUCH_FOAM: f32 = 9.0;
+/// How hard a touch beats foam from, and foam a second a body makes pushing through at 1 m/s.
+const FOAMS_FROM: f32 = 0.28;
+const PUSH_FOAM: f32 = 1.1;
 /// The fall (m/s) whose splash covers the eye, and the water (m) a pour is felt over.
 const CROWN_WETS: f32 = 9.0;
 const POURED_UNDER: f32 = 1.0;
@@ -258,6 +272,55 @@ impl WetBodies {
     /// The height of the water over the eye's own body, where it stands in some.
     pub fn face(&self) -> Option<f32> {
         self.face.map(|face| face.y)
+    }
+
+    /// What moves in the water inside her this frame, for its own waves (ADR 0312).
+    pub fn stirs(&self, walkers: &[Walker]) -> Vec<Stir> {
+        let blows = self.rings.iter().filter(|ring| ring.age < BLOW);
+        let mut stirs: Vec<Stir> = blows
+            .map(|ring| Stir {
+                at: ring.at,
+                radius: lerp(0.05, TOUCH_WIDE, ring.strength),
+                going: Vec3::ZERO,
+                plunge: TOUCH_PLUNGE * ring.strength,
+                foam: TOUCH_FOAM * (ring.strength - FOAMS_FROM).max(0.0),
+            })
+            .collect();
+        let deep = SPLASHES_FROM..SWIMS_UNDER + STIRS_UNDER;
+        let wading = walkers.iter().filter(|walker| {
+            walker.inside && walker.distance <= RANGE && deep.contains(&walker.depth)
+        });
+        for walker in wading {
+            let flat = walker.velocity.with_y(0.0);
+            let way = flat.try_normalize().unwrap_or(walker.ahead);
+            let face = walker.feet + (walker.up * walker.depth);
+            let foam = PUSH_FOAM * (flat.length() - 0.5).max(0.0);
+            if !walker.walks {
+                stirs.push(Stir {
+                    at: face + (way * SWIMS_AHEAD),
+                    radius: CHEST_WIDE,
+                    going: flat * CHEST_PUSH,
+                    plunge: 0.0,
+                    foam,
+                });
+                continue;
+            }
+            let kept = self.kept.get(walker.seat).copied().unwrap_or_default();
+            // One leg goes by as the other stands: from behind to before within a stride.
+            let gone = (kept.walked / STRIDE).clamp(0.0, 1.0) * 2.0 - 1.0;
+            let aside = way.cross(walker.up).normalize_or_zero() * FOOT_ASIDE;
+            for (side, goes) in [(-1.0, !kept.left), (1.0, kept.left)] {
+                let along = STRIDES * if goes { gone } else { -gone };
+                stirs.push(Stir {
+                    at: face + (aside * side) + (way * along),
+                    radius: LEG_WIDE,
+                    going: flat * if goes { 1.8 } else { 0.2 },
+                    plunge: 0.0,
+                    foam,
+                });
+            }
+        }
+        stirs
     }
 
     pub fn rings(&mut self) -> &[Ring] {

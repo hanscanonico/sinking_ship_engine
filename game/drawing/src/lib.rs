@@ -66,6 +66,7 @@ pub mod flood_field;
 pub mod flood_mesh;
 pub mod flood_plan;
 pub mod flood_pool;
+pub mod flood_ripples;
 pub mod flood_soundings;
 pub mod flood_stairs;
 pub mod flotsam;

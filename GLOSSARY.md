@@ -383,6 +383,11 @@ _Avoid_: sunk, destroyed, dead
 The water inside her, as against the sea outside her.
 _Avoid_: flood, flood water, inner water, interior water
 
+**Ripples**:
+Her water's small waves and the foam that rides them, run near the eye over the water's flow:
+stirred by bodies, thrown back by walls. Drawn only: no rule reads them.
+_Avoid_: wakes (the sea's own), waves (the sea's), water simulation
+
 **Pour**:
 Water falling through an opening from a higher space to a lower.
 _Avoid_: waterfall, leak, stream

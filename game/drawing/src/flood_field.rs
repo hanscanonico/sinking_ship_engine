@@ -170,6 +170,18 @@ impl FloodField {
             .filter(|(_, _, pool)| pool.awake)
     }
 
+    /// Asleep ones too.
+    pub fn decks(&self) -> &[Deck] {
+        &self.decks
+    }
+
+    /// The doorways standing open between two decks side by side, a column of each.
+    pub fn passing(&self) -> impl Iterator<Item = &Link> {
+        self.links
+            .iter()
+            .filter_map(|(link, _, open)| open.then_some(link))
+    }
+
     /// Along her, from where to where a cell's water is drawn from here and not as a sheet.
     pub fn covers(&self, cell: usize) -> Option<(f64, f64)> {
         let (_, deck, pool) = self.awake().find(|(_, deck, _)| deck.cell == cell)?;
