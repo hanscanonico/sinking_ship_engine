@@ -218,18 +218,21 @@ fn a_jump_reaches_the_hatch_top() {
     );
     assert_eq!(walked.state.seats[0].pos.y, 0.0);
 
+    // A stride short, under the reference's rules: held off, back on the deck. Under ours: on it.
     let run = frame(0, Vec2::RIGHT, 0);
-    let mut short_of = steamer_sim(1);
-    sims::place(&mut short_of, 0, Vec3::new(2.0, 0.0, 0.0), 0.0);
-    while short_of.state.seats[0].pos.x < 3.0 {
-        sims::step_frame(&mut short_of, run, 1);
-    }
+    for (mount_control, lands_at) in [(0.0, 0.0), (rules.mount_control, 0.8)] {
+        let mut short_of = sims::sim_with(deck::layout("steamer"), |rules| {
+            rules.mount_control = mount_control;
+        });
+        sims::place(&mut short_of, 0, Vec3::new(2.0, 0.0, 0.0), 0.0);
+        while short_of.state.seats[0].pos.x < 3.0 {
+            sims::step_frame(&mut short_of, run, 1);
+        }
 
-    fly(&mut short_of, 0, run);
-    assert_eq!(
-        short_of.state.seats[0].pos.y, 0.0,
-        "a stride short: held off, back on the deck"
-    );
+        fly(&mut short_of, 0, run);
+        let at = short_of.state.seats[0].pos.y;
+        assert!((at - lands_at).abs() <= 0.0001, "{mount_control}: {at}");
+    }
 
     let mut sim = sims::sim(1, None, Some(boxed(rect(4.0, -1.0, 4.0, 2.0), 0.8, 0.0)));
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);

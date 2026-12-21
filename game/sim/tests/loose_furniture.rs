@@ -758,3 +758,74 @@ fn under_the_references_rules_no_seat_is_told_as_slammed() {
     let events = shoved_at_the_wall(0.0);
     assert!(sims::of(&events, EventKind::Slammed).is_empty());
 }
+
+/// A seat against a hatch, or `run` back from it at a walk, jumps at it: where it is 1 s on.
+fn jumped_at_a_hatch(top: f64, run: f64, mount_control: f64) -> Vec3 {
+    let mut layout = deck::layout("flat_deck");
+    layout.blockers.push(ShipBlocker {
+        area: Rect2::from_xywh(1.0, -1.0, 4.0, 2.0),
+        top,
+        ..ShipBlocker::default()
+    });
+    let mut made = sims::config(1, None, 1, Some(layout));
+    let mut rules = (*made.rules).clone();
+    rules.mount_control = mount_control;
+    made.rules = Arc::new(rules);
+    let mut sim = MatchSim::create(&Arc::new(made));
+    let radius = deck::rules().body_radius;
+    sims::place(&mut sim, 0, Vec3::new(1.0 - radius - run, 0.0, 0.0), 0.0);
+    let on = Vec2::new(1.0, 0.0);
+    let walk = SimMath::ceil_to_int(run / deck::rules().walk_speed * Ticks::RATE as f64);
+    sims::step_frame(&mut sim, sims::frame(0, on, 0, f64::NAN), walk + 3);
+    sims::step_frame(&mut sim, sims::frame(0, on, InputFrame::JUMP, f64::NAN), 1);
+    sims::step_frame(&mut sim, sims::frame(0, on, 0, f64::NAN), Ticks::RATE);
+    sim.state.seats[0].pos
+}
+
+#[test]
+fn a_seat_jumping_at_a_hatch_lands_on_it() {
+    let ours = deck::rules().mount_control;
+    assert!(ours > deck::rules().air_control);
+    for (top, run) in [(0.8, 0.0), (0.6, 0.0), (0.8, 1.5)] {
+        let at = jumped_at_a_hatch(top, run, ours);
+        assert!(
+            (at.y - top).abs() < 1e-6 && at.x > 1.0,
+            "a hatch {top} m high, from {run} m back: at {at:?}"
+        );
+    }
+}
+
+#[test]
+fn under_the_references_rules_a_seat_jumping_at_a_hatch_falls_back_beside_it() {
+    for (top, run) in [(0.8, 0.0), (0.6, 0.0), (0.8, 1.5)] {
+        let at = jumped_at_a_hatch(top, run, 0.0);
+        assert_eq!(
+            at.y, 0.0,
+            "a hatch {top} m high, from {run} m back: at {at:?}"
+        );
+    }
+}
+
+#[test]
+fn a_seat_jumping_on_an_open_deck_steers_as_in_the_air() {
+    let flown = |mount_control: f64| {
+        let mut made = sims::config(1, None, 1, None);
+        let mut rules = (*made.rules).clone();
+        rules.mount_control = mount_control;
+        made.rules = Arc::new(rules);
+        let mut sim = MatchSim::create(&Arc::new(made));
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::step_frame(
+            &mut sim,
+            sims::frame(0, Vec2::ZERO, InputFrame::JUMP, f64::NAN),
+            1,
+        );
+        sims::step_frame(
+            &mut sim,
+            sims::frame(0, Vec2::new(1.0, 0.0), 0, f64::NAN),
+            Ticks::RATE,
+        );
+        sim.state.seats[0].pos
+    };
+    assert_eq!(flown(deck::rules().mount_control), flown(0.0));
+}

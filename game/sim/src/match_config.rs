@@ -881,6 +881,7 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",JumpHeight=" => jump_height,
     ",Knockback=" => knockback,
     ",LadderSpeed=" => ladder_speed,
+    ",MountControl=" => mount_control,
     ",PocketColdRate=" => pocket_cold_rate,
     ",PourTopple=" => pour_topple,
     ",PullUpOnto=" => pull_up_onto,
