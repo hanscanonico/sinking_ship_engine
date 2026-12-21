@@ -937,11 +937,7 @@ impl Game for Play {
                         }
                     });
                 for path in &shots {
-                    let saved =
-                        image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8);
-                    if let Err(e) = saved {
-                        log::error!("{path}: {e}");
-                    }
+                    self.dev.save_shot(path, &px, w, h);
                 }
                 if let Some(path) = picture {
                     self.photo.write(path, px.clone(), w, h);
@@ -960,12 +956,8 @@ impl Game for Play {
                         }
                     });
                 for path in std::iter::once(path).chain(more) {
-                    if let Some(dir) = std::path::Path::new(path).parent() {
-                        let _ = std::fs::create_dir_all(dir);
-                    }
-                    match image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8) {
-                        Ok(()) => log::info!("{path}: frame {}, {stats:?}", self.counted.shown),
-                        Err(e) => log::error!("{path}: {e}"),
+                    if self.dev.save_shot(path, &px, w, h) {
+                        log::info!("{path}: frame {}, {stats:?}", self.counted.shown);
                     }
                 }
                 if report_shot {

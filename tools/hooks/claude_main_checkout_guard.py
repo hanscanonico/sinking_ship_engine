@@ -24,6 +24,7 @@ from pathlib import Path
 ESCAPE = "MAIN_CHECKOUT_OK=1"
 # Files of the main checkout a session may still write: its own, untracked settings.
 EXEMPT = (".claude/settings.local.json",)
+WORKTREES = ".claude/worktrees/"
 REDIRECTS = {">", ">>", ">|", "&>", "&>>", ">&", "<", "<<", "<<<", "<&", "<>"}
 NOT_FILES = {"/dev/null", "/dev/stdout", "/dev/stderr", "$null", "nul", "-"}
 CD = {"cd", "chdir", "pushd", "set-location", "sl", "push-location"}
@@ -106,6 +107,9 @@ def in_main(path, main):
     if checkout is None or not same(checkout, main):
         return False
     rel = os.path.relpath(path, main).replace("\\", "/")
+    # A worktree a command adds before it works there does not exist yet when the guard reads it.
+    if os.path.normcase(rel).startswith(os.path.normcase(WORKTREES)):
+        return False
     return not any(same(rel, exempt) for exempt in EXEMPT)
 
 
@@ -137,6 +141,9 @@ def segments(command, powershell):
     tokens = iter(list(lex))
     for token in tokens:
         if token in REDIRECTS:
+            # The 2 of `2>&1` is a file descriptor, never a word of the command.
+            if words and words[-1].isdigit():
+                words.pop()
             target = next(tokens, "")
             if token[-1] == ">" and not (token == ">&" and target.isdigit()):
                 targets.append(target)

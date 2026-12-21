@@ -73,6 +73,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/hooks/claude_scripted_edit_guard.py\"",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "PostToolUse": [
