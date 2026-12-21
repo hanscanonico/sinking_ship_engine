@@ -8,22 +8,24 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Each system's tests in three parts side by side, about even in build and run (ADR 0128): the
-  # sim, the rest of the game's crates with the soak, and the rest (the engine and the client,
-  # which builds the game's libraries but not their tests). The rest is `--exclude`d from the
-  # workspace, so a new crate's tests run there.
+  # Each system's tests in four parts side by side, about even in build and run (ADR 0128, 0310):
+  # the sim, the bots' whole matches, the rest of the game's crates with the soak, and the rest
+  # (the engine and the client, which builds the game's libraries but not their tests). The rest
+  # is `--exclude`d from the workspace, so a new crate's tests run there.
   test:
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [sim, game, engine]
+        part: [sim, bots, game, engine]
         include:
           - part: sim
             packages: -p sim
+          - part: bots
+            packages: -p bots
           - part: game
-            packages: -p bots -p drawing -p shell -p sound
+            packages: -p drawing -p shell -p sound
           - part: engine
             packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound
     runs-on: ${{ matrix.os }}
@@ -33,20 +35,21 @@ jobs:
       # fetched once and cached by the list of LFS objects, so LFS bandwidth is spent only
       # when the art changes. The sim reads none of it, nor plays a sound.
       # Caches are saved from main only, one LFS copy for both systems (ADR 0135): a pull
-      # request reads main's and leaves none of its own in the 10 GB store.
+      # request reads main's and leaves none of its own in the 10 GB store. The looks' baseline
+      # is left out: no step here reads it, and each look retaken made a new 1.1 GB copy.
       - if: matrix.part != 'sim'
-        run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .lfs-assets-id
+        run: git lfs ls-files --long --exclude 'looks/**' | cut -d ' ' -f1 | sort > .lfs-assets-id
         shell: bash
       - if: matrix.part != 'sim'
         id: lfs
         uses: actions/cache/restore@v4
         with:
           path: .git/lfs
-          key: lfs-${{ hashFiles('.lfs-assets-id') }}
-          restore-keys: lfs-
+          key: art-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: art-
           enableCrossOsArchive: true
       - if: matrix.part != 'sim'
-        run: git lfs pull
+        run: git lfs pull --exclude 'looks/**'
       - if: github.ref == 'refs/heads/main' && matrix.part != 'sim' && steps.lfs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
@@ -54,8 +57,10 @@ jobs:
           key: ${{ steps.lfs.outputs.cache-primary-key }}
           enableCrossOsArchive: true
       # Tried again: a runner's package lists come up short now and then ("Unable to locate").
+      # Microsoft's list, in the image and not used here, answers 403 at times and fails them all.
       - if: runner.os == 'Linux' && matrix.part != 'sim'
         run: |
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
           for attempt in 1 2 3; do
             sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev && exit 0
             echo "attempt $attempt failed"
@@ -157,13 +162,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r tools/requirements-lint.txt
+      # cargo metadata, for the layers: the pinned toolchain, nothing built. Before the tools:
+      # cargo-binstall asks rustc its version, which installs the toolchain and is cut short.
+      - run: rustup toolchain install --profile minimal
       - uses: taiki-e/install-action@v2
         with:
           tool: lychee,cargo-machete
       - run: Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
         shell: pwsh
-      # cargo metadata, for the layers: the pinned toolchain, nothing built.
-      - run: rustup toolchain install --profile minimal
       - run: python tools/lint.py --strict
 
   deny:

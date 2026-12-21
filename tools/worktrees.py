@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The repository's worktrees, and those done with removed: `python tools/worktrees.py [prune [--yes]]`.
+"""The repository's worktrees, and those done with removed: `python tools/worktrees.py [prune [--yes] | remove NAME]`.
 
 list (default)  each worktree: its branch, uncommitted files, commits not on origin/main, hours
                 since git last touched it, and whether prune would take it
@@ -8,6 +8,10 @@ prune           what prune takes, shown; with --yes, removed (its folder, target
                 HEAD) origin/main already holds, idle for --idle hours (default 2); and a folder
                 in .claude/worktrees that is no worktree (what a removal or a stray output left),
                 as idle. Never the main checkout, nor the one this runs in.
+remove NAME     that one, by its folder's name, with its branch, however lately touched: for the
+                session whose work it was, once merged. Refused with uncommitted files or commits
+                not on origin/main. Files a program still holds (rust-analyzer: the proc macros'
+                DLLs) are left for prune, where `git worktree remove` fails and stops its `&&`.
 
 Each worktree builds its own target/ (4 to 9 GB); a session removes its own once its pull
 request is merged (`git worktree remove`), and this sweeps up what was left (ADR 0125).
@@ -123,8 +127,27 @@ def remove(row):
     return f"removed {path}" + (f" and branch {row['branch']}" if row["branch"] else "")
 
 
+def remove_named(name):
+    """Remove one worktree by its folder's name; the exit code."""
+    row = next((r for r in survey(0.0) if r["path"].name == name and not r["stray"]), None)
+    if row is None:
+        print(f"no worktree named {name}: python tools/worktrees.py lists them")
+        return 1
+    if row["why"]:
+        print(f"kept {row['path']}: {row['why']}")
+        return 1
+    try:
+        print(remove(row))
+    except OSError as error:
+        print(f"removed worktree {name} and its branch; files still held stay for prune: {error}")
+    return 0
+
+
 def main(arguments):
     sys.stdout.reconfigure(errors="replace")
+    if arguments[:1] == ["remove"] and len(arguments) == 2:
+        git("fetch", "--quiet", "origin", "main")
+        return remove_named(arguments[1])
     idle_limit = 2.0
     if "--idle" in arguments:
         at = arguments.index("--idle")

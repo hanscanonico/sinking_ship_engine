@@ -26,6 +26,24 @@ class ScriptedEdits(unittest.TestCase):
         ):
             self.assertIsNotNone(shell(command), command)
 
+    def test_a_script_is_judged_by_the_files_it_writes(self):
+        for command in (
+            "python - <<'EOF'\np='notes.md'\ns=open(p,encoding='utf-8').read()\n"
+            "s+='kept in movement.rs'\nopen(p,'w',encoding='utf-8',newline='\\n').write(s)\nEOF",
+            "python - <<'EOF'\nfrom pathlib import Path\nPath('a.json').write_text('b.rs')\nEOF",
+            "cat >> game/sim/tests/chairs.rs.add <<'EOF'\nEOF",
+        ):
+            self.assertIsNone(shell(command), command)
+        for command in (
+            "python - <<'EOF'\np='notes.md'\nopen(p,'w').write('')\np='a.rs'\n"
+            "open(p,'w').write('')\nEOF",
+            "python - <<'EOF'\nfor p in ('a.rs','b.rs'):\n    open(p,'w').write('')\nEOF",
+            "python - <<'EOF'\nimport os\np=os.path.join('src','a.rs')\nopen(p,'w').write('')\nEOF",
+            "python - <<'EOF'\nopen('a.md','w').write('')\nq.write_text('a.rs')\nEOF",
+            "python - <<'EOF'\nn='a'\nopen(f'{n}.rs','w').write('')\nEOF",
+        ):
+            self.assertIsNotNone(shell(command), command)
+
     def test_reading_and_other_files_pass(self):
         for command in (
             "python - <<'EOF'\nprint(open('game/sim/src/lib.rs').read()[:100])\nEOF",

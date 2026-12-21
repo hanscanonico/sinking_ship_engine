@@ -21,9 +21,9 @@ counts: the fleet is not clean (`thrown` among her cargo and under a deck's edge
 so CI does not run it. It ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).
 
 ```sh
-cargo run --release -p bots --example contacts                 # the fleet; contacts-out/report.md, each finding with its --trace line
-cargo run --release -p bots --example contacts -- titanic --room saloon --fine   # one ship, some rooms; --fine as when a seat falls fast (ADR 0110), --reference without our rules
-cargo run --release -p bots --example contacts -- titanic --trace 26.2188 0.0 -2.9375 0   # one walk tick by tick: what it presses on, what stands near its end
+cargo run --profile play -p bots --example contacts                 # the fleet; contacts-out/report.md, each finding with its --trace line
+cargo run --profile play -p bots --example contacts -- titanic --room saloon --fine   # one ship, some rooms; --fine as when a seat falls fast (ADR 0110), --reference without our rules
+cargo run --profile play -p bots --example contacts -- titanic --trace 26.2188 0.0 -2.9375 0   # one walk tick by tick: what it presses on, what stands near its end
 ```
 
 ## Her rooms checked for sense (~2 s for the fleet; ADR 0148)
@@ -38,13 +38,13 @@ holds each ship's findings by rule to the counts written in `game/drawing/tests/
 (`STILL_WRONG`, ADR 0236): a room put right lowers its count there, one made worse fails.
 
 ```sh
-cargo run --release -p drawing --example rooms                  # the fleet; rooms-out/report.md and findings.json
-cargo run --release -p drawing --example rooms -- titanic --rule no_door,missing --room lavatory --limit 50
-cargo run --release -p drawing --example rooms -- titanic --show --room "#1793"   # what a room holds, as the rules read it (--rules lists them)
+cargo run --profile play -p drawing --example rooms                  # the fleet; rooms-out/report.md and findings.json
+cargo run --profile play -p drawing --example rooms -- titanic --rule no_door,missing --room lavatory --limit 50
+cargo run --profile play -p drawing --example rooms -- titanic --show --room "#1793"   # what a room holds, as the rules read it (--rules lists them)
 ```
 
 ## Her wares (ADR 0280)
 
 The barrels, sacks, luggage and deck chairs about her decks are loose props of her data, laid
-by `cargo run --release -p drawing --example wares -- --write`. Run it after changing her
+by `cargo run --profile play -p drawing --example wares -- --write`. Run it after changing her
 layout or `deck_life`: a test holds her data to what it lays.
