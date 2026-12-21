@@ -1,6 +1,6 @@
 # 0135 — CI's caches saved from main only, one LFS copy for both systems
 
-Status: accepted (2026-12-13)
+Status: accepted (2026-12-13); revised by 0310
 
 ## Context
 

@@ -39,7 +39,9 @@ code, data, ADRs and commits in them, and add a word there when a change settles
   over many files, such as a rename).
 - Once its pull request is merged, a session removes its worktree (`python tools/worktrees.py
   remove NAME` from the main checkout; `git worktree remove` fails on a file rust-analyzer
-  holds): each holds 4 to 9 GB of `target/`. `python tools/worktrees.py` lists them all; `prune --yes` removes those merged, clean and idle 2 h (ADR 0125).
+  holds): each holds 4 to 9 GB of `target/`. `python tools/worktrees.py` lists them all;
+  `prune --yes` removes those merged, clean and idle 2 h, but leaves one holding films or other
+  outputs over 200 MB (ADR 0125).
 - Comments (ADR 0124): one line at most, and only where the code cannot say it: why, a unit, a
   trap, a reference. Never one that restates a name or the code below it, never one on an
   obvious field, variant or function; good names first. Most items need none, and no item needs
