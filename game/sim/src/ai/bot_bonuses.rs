@@ -42,6 +42,8 @@ pub struct BotBonuses {
     chasing: i32,
     nearest: f64,
     nearer_at: i32,
+    /// The tick it left off going for it, or -1.
+    paused_at: i32,
     forsaken: Vec<(i32, i32)>,
     /// Metres.
     target_far: f64,
@@ -86,6 +88,7 @@ impl BotBonuses {
             chasing: -1,
             nearest: f64::INFINITY,
             nearer_at: 0,
+            paused_at: -1,
             forsaken: Vec::new(),
             target_far: f64::INFINITY,
         }
@@ -104,11 +107,26 @@ impl BotBonuses {
         let now = snap::int(seen, "tick");
         self.forsaken.retain(|&(_, until)| until > now);
         let best = self.choose_among(seen, me, found, graph, pose);
+        // Doing something else a while (a brace) stops the count: it does not start it again.
+        if !going && self.target != -1 && self.target == self.chasing {
+            if self.paused_at == -1 {
+                self.paused_at = now;
+            }
+
+            return best;
+        }
+
         if self.target == -1 || !going || self.target != self.chasing {
             self.chasing = if going { self.target } else { -1 };
             self.nearest = self.target_far;
             self.nearer_at = now;
+            self.paused_at = -1;
             return best;
+        }
+
+        if self.paused_at != -1 {
+            self.nearer_at += now - self.paused_at;
+            self.paused_at = -1;
         }
 
         if self.target_far < self.nearest - self.profile.bonus_nearer_m {
@@ -139,6 +157,7 @@ impl BotBonuses {
             }
 
             self.chasing = -1;
+            self.paused_at = -1;
             return self.choose_among(seen, me, found, graph, pose);
         }
 
