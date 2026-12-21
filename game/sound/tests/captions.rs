@@ -144,7 +144,7 @@ fn a_line_goes_a_while_after_its_sound_and_the_stalest_gives_way() {
 #[test]
 fn what_is_told_is_what_a_player_must_know() {
     let told = CueKind::ALL.iter().filter(|k| words(**k).is_some()).count();
-    assert_eq!(told, 20);
+    assert_eq!(told, 22);
     for silent in [
         CueKind::Hum,
         CueKind::Impact,

@@ -15,6 +15,8 @@ mod brawl_marks;
 mod breakage;
 #[path = "broken_glass.rs"]
 mod broken_glass;
+#[path = "burst_planner.rs"]
+mod burst_planner;
 #[path = "cabin_fittings.rs"]
 mod cabin_fittings;
 #[path = "corridor_fittings.rs"]

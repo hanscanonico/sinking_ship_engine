@@ -391,6 +391,24 @@ _Avoid_: waterfall, leak, stream
 Air trapped in a flooded space, where a swimmer can still breathe.
 _Avoid_: bubble, air gap
 
+**Pressure**:
+What the water and the squeezed air on one side of a wall, a deck or a shut opening push with
+beyond what stands on the other, in metres of sea.
+_Avoid_: force, load
+
+**Strain**:
+A room's last seconds under a pressure it will not hold: its seams spurt and its plates groan.
+_Avoid_: warning, stress (she is stressed before she breaks in two)
+
+**Burst**:
+A room giving way under pressure, once: its side stove in by the sea or a tank, or the deck over
+it torn up by its air. Who stands before it is thrown.
+_Avoid_: explosion, blast, breach
+
+**Stove in**:
+Said of a side burst inward.
+_Avoid_: holed (the strike holes her), breached
+
 **Mains**:
 Her electric supply, which fails as she sinks and takes her lights with it.
 _Avoid_: power (a power is what a bonus gives), electricity

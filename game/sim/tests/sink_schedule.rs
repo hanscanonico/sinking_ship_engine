@@ -445,11 +445,14 @@ fn a_physics_lurch_is_warned_before_it_swings() {
     assert_eq!(schedule.lurch_in(lurched), None, "and none once it swings");
 }
 
+/// But a room's strain, told of by the match's own seconds however fast she sinks.
 fn event_ticks(schedule: &SinkSchedule) -> Vec<i32> {
     let mut ticks = Vec::new();
     for tick in 0..schedule.end_tick() + 1 {
-        for _ in schedule.events_at(tick) {
-            ticks.push(tick);
+        for event in schedule.events_at(tick) {
+            if event.kind != sim_event::EventKind::RoomStraining {
+                ticks.push(tick);
+            }
         }
     }
 

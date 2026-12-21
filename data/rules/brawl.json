@@ -124,5 +124,9 @@
   "crate_adrift_depth": 1.0,
   "crate_aground_slack": 0.05,
   "struck_knockback": 7.0,
-  "struck_stagger": 1.5
+  "struck_stagger": 1.5,
+  "burst_reach": 6.0,
+  "burst_speed": 9.0,
+  "burst_full_head": 4.0,
+  "burst_stagger": 1.0
 }

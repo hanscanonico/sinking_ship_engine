@@ -397,7 +397,7 @@ impl SinkingLoaders {
 
     pub fn read_sea_physics(value: &JsonValue, where_: &str) -> Result<SeaPhysics, DataError> {
         let mut reader = DataReader::new(value, "SeaPhysics", where_)?;
-        let sea = SeaPhysics {
+        let mut sea = SeaPhysics {
             gravity: reader.read_double("gravity")?,
             sea_density: reader.read_double("sea_density")?,
             air_density: reader.read_double("air_density")?,
@@ -447,7 +447,14 @@ impl SinkingLoaders {
             bending: reader.read_bool("bending")?,
             capsized_movement: reader.read_bool("capsized_movement")?,
             breaking: reader.read_bool("breaking")?,
+            ..SeaPhysics::default()
         };
+        if reader.has("pressure") {
+            sea.pressure = reader.read_bool("pressure")?;
+            sea.strain_share = reader.read_double("strain_share")?;
+            sea.burst_warning = reader.read_double("burst_warning")?;
+        }
+
         reader.end()?;
         Ok(sea)
     }

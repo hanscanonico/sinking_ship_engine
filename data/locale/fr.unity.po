@@ -1837,6 +1837,15 @@ msgstr "Ses lumières s'éteignent"
 msgid "Her lights come back"
 msgstr "Ses lumières reviennent"
 
+msgid "PRESSURE — STAND CLEAR"
+msgstr "PRESSION — ÉCARTEZ-VOUS"
+
+msgid "Her plates strain"
+msgstr "Ses tôles gémissent"
+
+msgid "A room bursts"
+msgstr "Une salle éclate"
+
 msgid "A furnace is drowned"
 msgstr "Une chaudière est noyée"
 

@@ -48,5 +48,8 @@
   "failures": true,
   "bending": true,
   "capsized_movement": true,
-  "breaking": true
+  "breaking": true,
+  "pressure": true,
+  "strain_share": 0.75,
+  "burst_warning": 3.0
 }

@@ -30,8 +30,10 @@ pub struct SinkFailures {
     leak: Vec<f64>,
     collapse: Vec<f64>,
     leak_share: Vec<f64>,
-    /// A hinged door's side: 1, -1, 0.
+    /// A hinged door's side, or a burst's: 1, -1, 0.
     toward: Vec<i32>,
+    /// OpeningKind::Burst: gives way toward that side only.
+    bursts: Vec<bool>,
     first: Vec<i32>,
     second: Vec<i32>,
     structure: Arc<ShipStructure>,
@@ -44,6 +46,9 @@ pub struct SinkFailures {
     funnels: Shared<FunnelStays>,
     power: Shared<ShipPower>,
     girder: Option<HullGirder>,
+    /// SeaPhysics.pressure.
+    pressed: bool,
+    strain_share: f64,
 }
 
 impl SinkFailures {
@@ -73,6 +78,9 @@ impl SinkFailures {
             collapse: Vec::new(),
             leak_share: Vec::new(),
             toward: Vec::new(),
+            bursts: Vec::new(),
+            pressed: sea.pressure,
+            strain_share: sea.strain_share,
             first: Vec::new(),
             second: Vec::new(),
             funnels: Shared::new(FunnelStays::new(structure.clone(), sea.clone())),
@@ -172,11 +180,17 @@ impl SinkFailures {
         self.first.push(sides.x);
         self.second.push(sides.y);
         self.shut_time.push(shut_time);
-        let collapse = opening.collapse_head * kept;
-        self.leak.push(if collapse > 0.0 {
-            SimMath::min(opening.leak_head, collapse)
+        let burst = opening.kind == OpeningKind::Burst;
+        let (leak, collapse) = if burst && !self.pressed {
+            (0.0, 0.0)
         } else {
-            opening.leak_head
+            (opening.leak_head, opening.collapse_head * kept)
+        };
+        self.bursts.push(burst);
+        self.leak.push(if collapse > 0.0 {
+            SimMath::min(leak, collapse)
+        } else {
+            leak
         });
         self.collapse.push(collapse);
         self.leak_share
@@ -314,7 +328,7 @@ impl SinkFailures {
             let index = self.index[watched] as usize;
 
             // Given way stays so, shut or not: asked first, as the cheaper.
-            if next.opened[index] >= Self::GAVE_WAY {
+            if next.opened[index] >= Self::GAVE_WAY || self.relieved(next, watched) {
                 continue;
             }
 
@@ -328,17 +342,18 @@ impl SinkFailures {
                 next.opened[index] = Self::GAVE_WAY;
             } else if next.opened[index] == 0.0
                 && self.leak[watched] > 0.0
-                && self.leak[watched] - SimMath::abs(across) <= Self::REACHED
+                && self.leak[watched] - self.pressing(watched, across) <= Self::REACHED
             {
                 next.opened[index] = self.leak_share[watched];
             }
         }
     }
 
+    /// A relieved burst's too: a gap gone infinite within a step would never be landed on.
     fn opening_gaps(&self, heads: &[f64], found: &mut [f64], from: usize) -> usize {
         let mut put = from;
         for watched in 0..self.index.len() {
-            let across = SimMath::abs(heads[watched]);
+            let across = self.pressing(watched, heads[watched]);
             let leaks = self.leak[watched] > 0.0 && self.leak_share[watched] > 0.0;
             found[put] = if leaks {
                 self.leak[watched] - across
@@ -390,7 +405,15 @@ impl SinkFailures {
                 )
             };
             self.across[watched] = 0.0;
-            if pushing > sill || pushed > sill {
+            if self.pressed {
+                // Trapped air presses on it over the water too, as far as the surface drives it.
+                let on = |head: f64, lift: f64| {
+                    let head = SimMath::min(head, surface);
+                    SimMath::max(head, sill) + SimMath::min(lift, surface - head)
+                };
+                self.across[watched] = on(pushing, air.lift(first, second, heads))
+                    - on(pushed, air.lift(second, first, heads));
+            } else if pushing > sill || pushed > sill {
                 pushing = SimMath::min(pushing + air.lift(first, second, heads), surface);
                 pushed = SimMath::min(pushed + air.lift(second, first, heads), surface);
                 self.across[watched] = SimMath::max(pushing, sill) - SimMath::max(pushed, sill);
@@ -403,7 +426,7 @@ impl SinkFailures {
     fn gives_way_gap(&self, watched: usize, across: f64) -> f64 {
         let with_flow = self.toward[watched] != 0 && across * f64::from(self.toward[watched]) > 0.0;
         let mut head = self.collapse[watched];
-        if with_flow && self.leak[watched] > 0.0 {
+        if with_flow && self.leak[watched] > 0.0 && !self.bursts[watched] {
             head = self.leak[watched];
         }
 
@@ -411,7 +434,45 @@ impl SinkFailures {
             return f64::INFINITY;
         }
 
-        head - SimMath::abs(across)
+        head - self.pressing(watched, across)
+    }
+
+    /// What pushes it the way it gives way: either way, but a burst one way only.
+    fn pressing(&self, watched: usize, across: f64) -> f64 {
+        if self.bursts[watched] {
+            across * f64::from(self.toward[watched])
+        } else {
+            SimMath::abs(across)
+        }
+    }
+
+    /// Another of its room's bursts has given way: the room is open, and this one holds.
+    fn relieved(&self, state: &FloodState, watched: usize) -> bool {
+        self.bursts[watched]
+            && (0..self.index.len()).any(|other| {
+                other != watched
+                    && self.bursts[other]
+                    && self.first[other] == self.first[watched]
+                    && state.opened[self.index[other] as usize] >= Self::GAVE_WAY
+            })
+    }
+
+    /// Per burst still whole: the stepper's opening, metres of sea on it, and whether it strains.
+    pub fn strains(&mut self, state: &FloodState, stepper: &SinkStepper) -> Vec<(i32, f64, bool)> {
+        if !self.bursts.contains(&true) {
+            return Vec::new();
+        }
+
+        let heads = self.heads_across(state, stepper);
+        (0..self.index.len())
+            .filter(|&watched| self.bursts[watched] && self.collapse[watched] > 0.0)
+            .filter(|&watched| !self.relieved(state, watched))
+            .map(|watched| {
+                let on = self.pressing(watched, heads[watched]);
+                let strained = on >= self.collapse[watched] * self.strain_share;
+                (self.index[watched], on, strained)
+            })
+            .collect()
     }
 }
 

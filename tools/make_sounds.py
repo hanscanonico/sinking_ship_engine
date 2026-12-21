@@ -282,6 +282,45 @@ def steam():
     write("ship/steam", out * (1 + 0.06 * np.sin(2 * np.pi * 11 * t / 5)) * 0.25)
 
 
+def strain(at):
+    """Her plates under pressure: steel groaning as it slips and holds, and rivets letting go."""
+    rng = np.random.default_rng(2101 + at)
+    t = seconds(1.5)
+    hz = (62 + 9 * at) * (1 + 0.35 * t / 1.5) * (1 + 0.03 * np.sin(2 * np.pi * (5 + at) * t))
+    turn = np.cumsum(hz) / RATE
+    slips = sum(np.sin(2 * np.pi * n * turn) / n**0.7 for n in range(1, 14))
+    grip = 0.55 + 0.45 * np.interp(t, t[::2_400], rng.uniform(-1, 1, len(t[::2_400])))
+    out = 0.3 * slips * grip * np.sin(np.pi * t / 1.5) ** 0.7
+    for when in np.sort(rng.uniform(0.15, 1.2, 3 + at)):
+        tick = seconds(0.16)
+        ping = sum(
+            np.sin(2 * np.pi * rng.uniform(1_300, 4_200) * tick)
+            * np.exp(-tick * rng.uniform(30, 60))
+            for _ in range(4)
+        )
+        snap = round_noise(rng, len(tick), 900, 7_000) * np.exp(-tick * 220)
+        strike(out, when, rng.uniform(0.35, 0.8) * (0.25 * ping + 0.5 * snap))
+    write(f"ship/strain_{at}", np.tanh(out) * np.clip((1.5 - t) / 0.05, 0, 1))
+
+
+def burst(at):
+    """A room giving way: the boom in the chest, plate torn open and ringing, the sea after it."""
+    rng = np.random.default_rng(2111 + at)
+    t = seconds(2.6)
+    fall = np.cumsum(32 + (88 - 10 * at) * np.exp(-t * 13)) / RATE
+    boom = np.sin(2 * np.pi * fall) * (1 - np.exp(-t * 700)) * np.exp(-t * 3.4)
+    crack = round_noise(rng, len(t), 250, 7_500, -2) * np.exp(-t * 26)
+    rips = np.interp(t, t[::900], rng.uniform(0, 1, len(t[::900]))) ** 3
+    tear = round_noise(rng, len(t), 380, 3_600) * rips * np.exp(-t * 5.5)
+    ring = sum(
+        np.sin(2 * np.pi * hz * (1 + 0.02 * at) * t) * np.exp(-t * fade) / (n + 1)
+        for n, (hz, fade) in enumerate([(147, 3.0), (233, 4.2), (391, 5.5), (613, 7.0), (977, 9.0)])
+    )
+    rush = round_noise(rng, len(t), 300, 5_500, -3) * (1 - np.exp(-t * 6)) * np.exp(-t * 1.5)
+    out = 1.5 * boom + 0.55 * crack + 0.8 * tear + 0.35 * ring + 0.32 * rush
+    write(f"ship/burst_{at}", np.tanh(out) * np.clip((2.6 - t) / 0.2, 0, 1))
+
+
 # The match's tune, Iridescent Deep: 64 bars at 100 beats a minute in E flat minor.
 BEAT = 0.6
 BAR = 4 * BEAT
@@ -419,3 +458,7 @@ if __name__ == "__main__":
     furnace()
     quench()
     steam()
+    for plate in range(3):
+        strain(plate)
+    for room in range(2):
+        burst(room)

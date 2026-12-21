@@ -155,6 +155,8 @@ mod replayed;
 mod replays;
 #[path = "resting_props.rs"]
 mod resting_props;
+#[path = "room_bursts.rs"]
+mod room_bursts;
 #[path = "room_index.rs"]
 mod room_index;
 #[path = "scramble_and_hang.rs"]

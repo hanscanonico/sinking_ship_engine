@@ -22,7 +22,7 @@ pub struct RulesLoaders;
 impl RulesLoaders {
     pub fn read_brawl_rules(value: &JsonValue, where_: &str) -> Result<BrawlRules, DataError> {
         let mut reader = DataReader::new(value, "BrawlRules", where_)?;
-        let made = BrawlRules {
+        let mut made = BrawlRules {
             walk_speed: reader.read_double("walk_speed")?,
             ground_accel: reader.read_double("ground_accel")?,
             ground_friction: reader.read_double("ground_friction")?,
@@ -148,7 +148,15 @@ impl RulesLoaders {
             crate_aground_slack: reader.read_double("crate_aground_slack")?,
             struck_knockback: reader.read_double("struck_knockback")?,
             struck_stagger: reader.read_double("struck_stagger")?,
+            ..BrawlRules::default()
         };
+        if reader.has("burst_reach") {
+            made.burst_reach = reader.read_double("burst_reach")?;
+            made.burst_speed = reader.read_double("burst_speed")?;
+            made.burst_full_head = reader.read_double("burst_full_head")?;
+            made.burst_stagger = reader.read_double("burst_stagger")?;
+        }
+
         reader.end()?;
         Ok(made)
     }
