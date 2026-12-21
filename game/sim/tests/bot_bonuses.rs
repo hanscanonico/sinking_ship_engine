@@ -1125,6 +1125,51 @@ fn a_bot_lets_a_bonus_it_lost_or_knocked_loose_lie_out_its_wait() {
     }
 }
 
+/// Each time it left off (a brace at a windup) its count began again: it never gave the bonus up.
+#[test]
+fn a_bot_held_off_a_bonus_gives_it_up_though_it_leaves_off_now_and_then() {
+    let profile = tier("normal");
+    let mut duel = knocked_before_it(1, 2);
+    let start = duel.seat().pos - Vec3::new(2.0, 0.0, 0.0);
+    let behind = start - Vec3::new(1.1, 0.0, 0.0);
+    let every = Ticks::from_seconds(profile.bonus_give_up_s * 0.5);
+    let mut went = 0;
+    let mut left_off = 0;
+    for step in 0..Ticks::from_seconds(profile.bonus_give_up_s * 4.0) {
+        sims::place(&mut duel.sim, 0, start, 0.0);
+        sims::place(&mut duel.sim, 1, behind, 0.0);
+        let tick = duel.sim.state.tick;
+        let mut frames = vec![None; duel.sim.config.seats as usize];
+        frames[0] = duel.bot.next_frame(tick);
+        let shove = if step % every == every - 1 {
+            InputFrame::SHOVE
+        } else {
+            0
+        };
+        frames[1] = Some(InputFrame::new(
+            1,
+            tick,
+            sim::vec2i::Vec2i::new(0, 0),
+            shove,
+            0,
+        ));
+        duel.sim.step(&frames);
+        let snapshot = duel.sim.snapshot();
+        duel.bot.observe(&snapshot, &duel.sim.pose());
+        if going(&duel.bot) {
+            went += 1;
+        } else if went > 0 && went < Ticks::from_seconds(profile.bonus_give_up_s) {
+            left_off += 1;
+        }
+    }
+
+    assert!(left_off > 0, "it left off going for it before giving it up");
+    assert!(
+        went < Ticks::from_seconds(profile.bonus_give_up_s * 2.0),
+        "it went for it {went} ticks of four give-ups' worth and never let it be"
+    );
+}
+
 /// No nearer for `bonus_give_up_s`, it lets it be for `bonus_forsake_s` (ADR 0113).
 #[test]
 fn a_bot_held_off_a_bonus_lets_it_be_a_while() {

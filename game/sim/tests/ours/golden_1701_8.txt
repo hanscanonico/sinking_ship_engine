@@ -26,15 +26,14 @@ must 1 thrown · 1 bakes · drawn
 02:23.8 Finder aboard · spot 21
 02:31.7 funnel creaking
 02:38.0 Steady lost · spot 12
-02:40.5 seat 6 takes Heavy hands · spot 18
 02:42.6 Heavy hands aboard · loose
-02:44.5 seat 6 takes Heavy hands · loose
+02:53.8 seat 5 takes Heavy hands · loose
 02:54.6 hold_bilge lamps drowned
-02:55.7 seat 6 takes Undertow · loose
 02:56.1 generator stopped
 02:58.7 High jump aboard · loose
+03:01.3 seat 5 takes Heavy hands · spot 18
 03:03.1 hold flooding
-03:06.2 seat 5 out · cold · place 8
+03:06.1 seat 5 takes Undertow · loose
 03:09.8 Slide tackle aboard · spot 3
 03:13.9 prop 10 afloat
 03:13.9 Sprint aboard · loose
@@ -56,12 +55,15 @@ must 1 thrown · 1 bakes · drawn
 03:39.0 Double life aboard · spot 18
 03:44.6 Brace kick lost · spot 19
 03:44.7 deckhouse_cabins flooding
+03:44.9 seat 3 takes Sprint · loose
 03:45.7 engine_bilge_s lamps drowned
 03:46.5 door_hold_fwd_top_s leaking
 03:47.7 hold_wing_s lamps drowned
 03:48.2 hold_fwd_top flooding
 03:49.0 water through stair_hold_sky
 03:50.8 water through over_bulkhead_hold_to_hold
+03:51.4 seat 3 drops Sprint
+03:51.4 seat 3 out · cold · place 8
 03:55.0 aft_bilge_s lamps drowned
 03:56.9 Heavy hands aboard · loose
 04:06.2 prop 1 afloat
@@ -70,53 +72,32 @@ must 1 thrown · 1 bakes · drawn
 04:07.5 prop 0 afloat
 04:16.0 Undertow aboard · spot 4
 04:16.5 Strong arms lost · loose
-04:17.7 seat 6 takes Sprint · loose
+04:16.8 seat 0 takes Sprint · loose
 04:18.7 door_hold_fwd_top_s gave way
 04:18.7 Sprint aboard · loose
-04:19.3 seat 7 takes Sprint · loose
 04:21.6 prop 1 lost
-04:24.4 seat 7 drops Sprint
-04:24.4 seat 7 out · cold · place 7
 04:24.4 prop 0 lost
 04:24.9 lurched · heel +24°
+04:25.5 seat 5 drops Undertow
+04:25.5 seat 5 drops Heavy hands
+04:25.5 seat 5 drops Heavy hands
+04:25.5 seat 5 out · cold · place 7
 04:28.4 seat 1 takes Sprint · loose
 04:30.8 Finder aboard · loose
-04:32.8 seat 1 drops Sprint
-04:32.8 seat 1 out · cold · place 6
-04:36.9 seat 6 takes Sprint · loose
-04:41.3 seat 6 drops Sprint
-04:41.3 seat 6 drops Sprint
-04:41.3 seat 6 drops Undertow
-04:41.3 seat 6 drops Heavy hands
-04:41.3 seat 6 drops Heavy hands
-04:41.3 seat 6 out · cold · place 5
-04:42.2 Sprint aboard · loose
-04:43.1 seat 3 out · cold · place 4
-04:47.3 seat 2 out · cold · place 3
-04:48.7 seat 4 takes Sprint · loose
-04:51.5 seat 0 takes High jump · loose
-04:52.4 seat 4 drops Sprint
-04:52.4 seat 4 out · cold · place 2
-04:53.1 prop 4 lost
-04:53.1 prop 5 lost
-04:53.1 prop 6 lost
-04:53.1 prop 2 lost
-04:53.1 prop 3 lost
-04:53.1 Sure footing lost · spot 13
-04:53.1 High jump lost · spot 5
-04:53.1 Finder lost · spot 21
-04:53.1 Slide tackle lost · spot 3
-04:53.1 High jump lost · loose
-04:53.1 Double life lost · spot 18
-04:53.1 Heavy hands lost · loose
-04:53.1 Undertow lost · spot 4
-04:53.1 Finder lost · loose
-04:53.9 hatch_hold leaking
-04:54.3 seat 0 drops High jump
-04:54.3 seat 0 drops Strong arms
-04:54.3 seat 0 out · cold · place 1
-winner seat 0 at 04:52.4 · played on to 04:54.3 · digest d8d7c4f02440f449
+04:32.7 seat 1 drops Sprint
+04:32.7 seat 1 out · cold · place 6
+04:34.7 seat 7 out · cold · place 5
+04:35.9 seat 6 out · cold · place 4
+04:38.9 seat 0 takes Sprint · loose
+04:41.3 seat 0 drops Strong arms
+04:41.3 seat 0 drops Sprint
+04:41.3 seat 0 drops Sprint
+04:41.3 seat 0 out · cold · place 3
+04:42.2 Sprint aboard · spot 11
+04:47.5 seat 4 out · cold · place 2
+04:52.8 seat 2 out · cold · place 1
+winner seat 2 at 04:47.5 · played on to 04:52.8 · digest c6d48b4358aadd1e
 no plunge while the match played
-sinking at the end of the match: physics 0:12:02 (on the paced clock, Q20) · seen 92% · sea 3.18 m up her · trim +4.6° · list +54.6° · aft_peak 3.82 m · aft_bilge_p 0.57 m · aft_bilge_s 4.52 m · aft_cabins 3.91 m · engine_bilge_s 3.24 m · engine_room 4.70 m · hold_bilge 6.73 m · hold 4.20 m · hold_wing_s full · hold_fwd_top 3.20 m · forepeak 5.44 m · deckhouse_cabins 1.81 m · deckhouse_hall 2.24 m · saloon 2.54 m
+sinking at the end of the match: physics 0:12:01 (on the paced clock, Q20) · seen 92% · sea 3.07 m up her · trim +4.4° · list +52.8° · aft_peak 3.83 m · aft_bilge_p 0.57 m · aft_bilge_s 4.47 m · aft_cabins 3.85 m · engine_bilge_s 3.17 m · engine_room 4.61 m · hold_bilge 6.62 m · hold 3.95 m · hold_wing_s full · hold_fwd_top 3.00 m · forepeak 5.45 m · deckhouse_cabins 1.67 m · deckhouse_hall 2.08 m · saloon 2.37 m
 not played: gone at 0:13:06 · trim +87.3° · list +103.6° · founders by the head · capsized · heavy list · fast · port boats useless · starboard boats useless · lights out · funnel fell
 bending peak 0.03 of strength, x +1.5 m, sagging
