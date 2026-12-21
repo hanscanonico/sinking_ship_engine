@@ -60,6 +60,7 @@ impl RulesLoaders {
             grab_buffer: reader.read_double("grab_buffer")?,
             slam_speed: reader.read_double("slam_speed")?,
             mount_control: reader.read_double("mount_control")?,
+            fall_over_speed: reader.read_double("fall_over_speed")?,
             grab_touching: reader.read_bool("grab_touching")?,
             grip_angle_deg: reader.read_double("grip_angle_deg")?,
             slide_friction: reader.read_double("slide_friction")?,

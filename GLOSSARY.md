@@ -505,6 +505,12 @@ luggage, a deck chair, a mop and bucket, a net, sacks, creels. Each a loose prop
 laid there by `drawing`'s `wares` example.
 _Avoid_: clutter, deck prop, decoration
 
+**Fallen**:
+Said of a light, slender prop a strike sent over (a chair, a stack of luggage, folded chairs, a
+mop and bucket): it lies along her x or her z in the box it lies in, lower and longer, for the
+rest of the match. Walked into, it is pushed and stands.
+_Avoid_: toppled (water topples a seat), knocked down, tipped, ragdoll
+
 **Backed**:
 Said of furniture or a ware that her wall, her stair's side or her railing holds the way a
 body pushes it: it holds the body as she does, and gives way any other way.

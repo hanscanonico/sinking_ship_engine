@@ -68,6 +68,8 @@ pub struct BrawlRules {
     pub slam_speed: f64,
     /// A jumper's share of a walk's quickening over an edge it can land on (ADR 0300; 0: none).
     pub mount_control: f64,
+    /// m/s a strike changes a slender prop's speed by to send it over; 0 never (ADR 0302).
+    pub fall_over_speed: f64,
     /// What touches a body is in reach whichever way it faces (ADR 0291; off in the reference's).
     pub grab_touching: bool,
     pub grip_angle_deg: f64,
@@ -243,6 +245,7 @@ impl Default for BrawlRules {
             grab_buffer: 0.0,
             slam_speed: 0.0,
             mount_control: 0.0,
+            fall_over_speed: 0.0,
             grab_touching: false,
             grip_angle_deg: 0.0,
             slide_friction: 0.0,
@@ -543,6 +546,7 @@ impl BrawlRules {
             ("grab_buffer", self.grab_buffer),
             ("slam_speed", self.slam_speed),
             ("mount_control", self.mount_control),
+            ("fall_over_speed", self.fall_over_speed),
         ];
         for (field, value) in not_negative {
             if value < 0.0 {

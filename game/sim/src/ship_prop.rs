@@ -60,6 +60,30 @@ impl ShipProp {
         self.half + Vec2::new(self.radius, self.radius)
     }
 
+    /// Times its width in height from which a strike sends it over that way (ADR 0302).
+    pub const SLENDER: f64 = 1.7;
+
+    /// How high it lies fallen along her x (0) or her z (1); 0 where it is too squat to.
+    pub fn lying(&self, axis: usize) -> f64 {
+        let span = self.span();
+        let across = 2.0 * if axis == 0 { span.x } else { span.y };
+        if self.height > across * Self::SLENDER {
+            across
+        } else {
+            0.0
+        }
+    }
+
+    /// Its inner half and its height once fallen a way of `PropState::fell`; its own upright.
+    pub fn laid(&self, fell: i32) -> (Vec2, f64) {
+        let long = (self.height * 0.5) - self.radius;
+        match fell {
+            1 | 2 => (Vec2::new(long, self.half.y), self.lying(0)),
+            3 | 4 => (Vec2::new(self.half.x, long), self.lying(1)),
+            _ => (self.half, self.height),
+        }
+    }
+
     /// How far it reaches from its middle along either axis.
     pub fn reach(&self) -> f64 {
         self.radius + SimMath::max(self.half.x, self.half.y)

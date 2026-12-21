@@ -24,7 +24,7 @@ use sim::sinking::piece_structure::PieceStructure;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::sinking::sink_timeline::EventKind as TimelineKind;
-use sim::snapshot_field::{field, Snapshot};
+use sim::snapshot_field::{field, SnapValue, Snapshot};
 use sim::still_points::StillPoints;
 use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
@@ -67,6 +67,9 @@ pub const SCRAPE_STRIDE: f64 = 0.4;
 pub const SCRAPE_LOUD: f64 = 3.0;
 /// The quietest scrape and thud; a full one is 1.
 pub const CARGO_SOFT: f64 = 0.4;
+/// A chair struck over meeting her floor, and the ticks it is drawn going over in.
+pub const FALLEN_GAIN: f64 = 0.6;
+pub const FALL_TICKS: i32 = crate::loose_view::FALLS_IN as i32;
 /// Speed a crate loses in a tick heard as a thud; THUD_LOUD, the loss heard loudest.
 pub const THUD_DROP: f64 = 2.0;
 pub const THUD_LOUD: f64 = 4.0;
@@ -277,6 +280,7 @@ impl CuePlanner {
         self.cargo(
             records(previous, "props"),
             records(current, "props"),
+            field(previous, "tick").as_i32(),
             tick,
             &mut cues,
         );
@@ -385,6 +389,7 @@ impl CuePlanner {
         &mut self,
         then: &[Arc<Snapshot>],
         now: &[Arc<Snapshot>],
+        since: i32,
         tick: i32,
         cues: &mut Vec<SoundCue>,
     ) {
@@ -393,6 +398,14 @@ impl CuePlanner {
         while index < now.len() && index < then.len() && index < self.scrape.len() {
             let before = &then[index];
             let entry = &now[index];
+            // Struck over, it meets her floor as it is drawn to (ADR 0302).
+            let lands = entry.get("fell_at").map_or(-1, SnapValue::as_i32);
+            if lands >= 0 && (since + 1..=tick).contains(&(lands + FALL_TICKS)) {
+                let mut thud = self.at_crate(CueKind::Thud, tick, entry);
+                thud.gain = FALLEN_GAIN;
+                cues.push(thud);
+            }
+
             let vel = field(entry, "vel").as_vec3();
             if vel == Vec3::ZERO
                 && field(before, "vel").as_vec3() == Vec3::ZERO

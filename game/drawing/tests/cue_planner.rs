@@ -296,3 +296,40 @@ fn a_pane_giving_way_is_heard_as_glass_and_her_lights_failing_as_her_dynamos() {
     assert_eq!(count(CueKind::PowerDown), lost);
     assert!(panes > 0 && lost > 0, "this sinking has both");
 }
+
+#[test]
+fn a_prop_struck_over_is_heard_meeting_her_floor_once_as_it_is_drawn_to() {
+    use drawing::cue_planner::{FALLEN_GAIN, FALL_TICKS};
+    use sim::prop_state::PropState;
+    let (config, _) = sinking_common::sim_on("trawler", "7", true);
+    let schedule = RunMatch::bots_only(&config).sim.schedule;
+    let platforms = config.ship.platforms.len() as i32;
+    let mut planner = CuePlanner::new(&config, platforms, schedule, -1);
+    let with_props = |tick: i32| {
+        let props: Vec<Arc<Snapshot>> = (config.ship.props.iter().enumerate())
+            .map(|(index, prop)| {
+                let mut state = PropState::new(index as i32);
+                state.pos = prop.pos;
+                if index == 0 {
+                    (state.fell, state.fell_at) = (1, 105);
+                }
+                state.to_dict()
+            })
+            .collect();
+        let mut made = snapshot(tick);
+        made.insert("props".into(), SnapValue::Records(Arc::new(props)));
+        made
+    };
+    let mut thuds = Vec::new();
+    let mut before = with_props(100);
+    for tick in 101..=130 {
+        let now = with_props(tick);
+        for cue in planner.plan(&before, &now, &[]) {
+            if cue.kind == CueKind::Thud {
+                thuds.push((tick, cue.gain));
+            }
+        }
+        before = now;
+    }
+    assert_eq!(thuds, vec![(105 + FALL_TICKS, FALLEN_GAIN)]);
+}

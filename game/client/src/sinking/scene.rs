@@ -386,6 +386,7 @@ impl SinkingScene {
             return;
         };
         let layout = &config.ship;
+        let time = drawing::loose_view::time_of(&then.snapshot, &now.snapshot, alpha);
         self.rested.resize_with(layout.props.len(), || None);
         let standing = standing(now);
         let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
@@ -399,7 +400,7 @@ impl SinkingScene {
                 continue;
             };
             let was = were.get(index).unwrap_or(is);
-            let still = Arc::ptr_eq(was, is);
+            let still = Arc::ptr_eq(was, is) && drawing::loose_view::settled(is, time);
             let along = |x: f64| {
                 let on = (self.plan.as_ref()).map_or(0, |plan| plan.along(&standing, x));
                 if (0..count as i32).contains(&on) {
@@ -416,8 +417,8 @@ impl SinkingScene {
                 continue;
             }
             self.rested[index] = None;
-            let Some((pos, at)) = drawing::loose_view::prop_stood(prop, index, was, is, alpha)
-            else {
+            let stood = drawing::loose_view::prop_stood(prop, index, was, is, alpha, time);
+            let Some((pos, at)) = stood else {
                 continue;
             };
             let on = along(pos.x);

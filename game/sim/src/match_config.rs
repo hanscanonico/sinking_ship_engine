@@ -858,6 +858,7 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",CurrentWadeShare=" => current_wade_share,
     ",DunkDepth=" => dunk_depth,
     ",DunkDrag=" => dunk_drag,
+    ",FallOverSpeed=" => fall_over_speed,
     ",FallStaggerPerM=" => fall_stagger_per_m,
     ",FastRadii=" => fast_radii,
     ",FineStep=" => fine_step,
