@@ -868,6 +868,48 @@ fn a_shoved_chair_falls_over_the_way_it_is_sent_and_lies_low() {
     assert!(surfaces.stands.covers(0, x, z + 0.24) && !surfaces.stands.covers(0, x, z + 0.26));
 }
 
+/// Seat 0 at `seat_x` shoves the chair at `chair_x` once, a second played after.
+fn shoved_from_beside(layout: ShipLayout, seat_x: f64, chair_x: f64, falls: bool) -> MatchSim {
+    let mut layout = layout;
+    layout
+        .props
+        .push(sims::chair(Vec3::new(chair_x, 0.0, 0.0), 0.0));
+    let mut sim = sims::sim_with(layout, |rules| {
+        if !falls {
+            rules.fall_over_speed = 0.0;
+        }
+    });
+    sims::place(&mut sim, 0, Vec3::new(seat_x, 0.0, 0.0), 0.0);
+    let shove = sims::frame(0, Vec2::ZERO, InputFrame::SHOVE, f64::NAN);
+    sims::step_frame(&mut sim, shove, 1);
+    let idle = sims::frame(0, Vec2::ZERO, 0, f64::NAN);
+    sims::step_frame(&mut sim, idle, Ticks::from_seconds(1.0));
+    sim
+}
+
+#[test]
+fn a_chair_shoved_from_against_it_goes_over_about_its_feet_and_moves_the_seat_nowhere() {
+    let touching = deck::rules().body_radius + 0.25 + 0.01;
+    let fell = shoved_from_beside(deck::layout("flat_deck"), 0.0, touching, true);
+    let stood = shoved_from_beside(deck::layout("flat_deck"), 0.0, touching, false);
+    assert_eq!(
+        (fell.state.props[0].fell, stood.state.props[0].fell),
+        (1, 0)
+    );
+    assert_eq!(
+        fell.state.seats[0].pos, stood.state.seats[0].pos,
+        "the box it lies in was laid into the seat"
+    );
+}
+
+#[test]
+fn a_chair_shoved_where_it_could_lie_only_into_her_wall_or_the_seat_stands() {
+    let sim = shoved_from_beside(walled(), 0.9, 1.65, true);
+    let chair = &sim.state.props[0];
+    assert!((chair.pos.x - 1.65).abs() > 0.05, "sent: {}", chair.pos.x);
+    assert_eq!(chair.fell, 0, "and held up between her wall and the seat");
+}
+
 #[test]
 fn a_seat_walking_into_a_chair_pushes_it_and_it_stands() {
     let mut layout = deck::layout("flat_deck");

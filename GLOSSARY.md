@@ -508,7 +508,8 @@ _Avoid_: clutter, deck prop, decoration
 **Fallen**:
 Said of a light, slender prop a strike sent over (a chair, a stack of luggage, folded chairs, a
 mop and bucket): it lies along her x or her z in the box it lies in, lower and longer, for the
-rest of the match. Walked into, it is pushed and stands.
+rest of the match. Walked into, it is pushed and stands. It goes over about its feet, clear of
+what struck it, and where that would throw a body it is **held up**: it stands (ADR 0305).
 _Avoid_: toppled (water topples a seat), knocked down, tipped, ragdoll
 
 **Backed**:
