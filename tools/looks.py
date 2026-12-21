@@ -4,7 +4,7 @@
 
     python tools/looks.py                  # take every shot into looks-out/now, compare with the baseline
     python tools/looks.py --only titanic   # the shots whose names hold a word
-    python tools/looks.py --accept         # the shots just taken become the baseline
+    python tools/looks.py --accept         # the changed shots just taken become the baseline
     python tools/looks.py --list           # the shots, and what each is
     python tools/looks.py --compare-only   # compare the shots already in looks-out/now (CPU, no game)
 
@@ -357,6 +357,26 @@ def baseline_dir(out):
     return old
 
 
+def accept(names, now_dir, tolerance, fail):
+    """The shots taken that differ from the baseline, or have none, moved into it. A picture under
+    the tolerance stays as it was, so git shows only the looks that changed."""
+    os.makedirs(BASELINE, exist_ok=True)
+    accepted = 0
+    for name in names:
+        src, dst = (os.path.join(d, name + ".png") for d in (now_dir, BASELINE))
+        if not os.path.exists(src):
+            continue
+        if os.path.exists(dst) and not is_lfs_pointer(dst):
+            d = diff_images(load(src), load(dst), tolerance)
+            if d is not None and not (d.off and d.share >= fail):
+                print(f"same {name}: left as it was")
+                continue
+        os.replace(src, dst)
+        accepted += 1
+        print(f"accepted {name}")
+    return accepted
+
+
 def sheet(paths, out):
     if not paths:
         return
@@ -379,7 +399,7 @@ def main():
     )
     parser.add_argument("--only", help="the shots whose names hold this word")
     parser.add_argument(
-        "--accept", action="store_true", help="the shots just taken become the baseline"
+        "--accept", action="store_true", help="the changed shots just taken become the baseline"
     )
     parser.add_argument("--list", action="store_true")
     parser.add_argument(
@@ -406,13 +426,8 @@ def main():
         return 0
     now_dir, diff_dir = (os.path.join(args.out, d) for d in ("now", "diff"))
     if args.accept:
-        os.makedirs(BASELINE, exist_ok=True)
-        for name, _, _ in shots:
-            src = os.path.join(now_dir, name + ".png")
-            if os.path.exists(src):
-                os.replace(src, os.path.join(BASELINE, name + ".png"))
-                print(f"accepted {name}")
-        print(f"into {os.path.relpath(BASELINE, ROOT)}: commit it with the change it shows")
+        accepted = accept([s[0] for s in shots], now_dir, args.tolerance, args.fail)
+        print(f"{accepted} into {where(BASELINE)}: commit with the change they show")
         return 0
     if not args.compare_only and not os.path.exists(EXE):
         print(f"no game at {EXE}: cargo build --release -p last_one_dry")
