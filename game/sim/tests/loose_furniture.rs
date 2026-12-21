@@ -910,6 +910,49 @@ fn a_chair_shoved_where_it_could_lie_only_into_her_wall_or_the_seat_stands() {
     assert_eq!(chair.fell, 0, "and held up between her wall and the seat");
 }
 
+/// A chair on the flat deck as the sea rises 0.9 m over it in 9 s: it and the tick it floated.
+fn lifted(fall_over_speed: f64) -> (sim::prop_state::PropState, i32, f64) {
+    let mut layout = deck::layout("flat_deck");
+    layout
+        .props
+        .push(sims::chair(Vec3::new(-8.0, 0.0, 0.0), 0.0));
+    let mut config = sims::config(1, Some(rising(0.9, 9.0)), 1, Some(layout));
+    let mut rules = (*config.rules).clone();
+    rules.fall_over_speed = fall_over_speed;
+    config.rules = Arc::new(rules);
+    let mut sim = MatchSim::create(&Arc::new(config));
+    let mut floated = -1;
+    for _ in 0..Ticks::from_seconds(9.0) {
+        sims::step_ticks(&mut sim, 1);
+        if floated < 0 && sim.state.props[0].body == PropBody::Floating {
+            floated = sim.state.tick - 1;
+        }
+    }
+    let chair = sim.state.props[0].clone();
+    let water = sim
+        .schedule
+        .pose_at(sim.state.tick - 1)
+        .water_height(chair.pos);
+    (chair, floated, water)
+}
+
+#[test]
+fn a_chair_the_water_lifts_lies_over_and_floats_awash() {
+    let (chair, floated, water) = lifted(deck::rules().fall_over_speed);
+    assert_eq!(chair.body, PropBody::Floating, "afloat");
+    assert!(chair.fell != 0, "afloat it lies");
+    assert_eq!(chair.fell_at, floated, "from the tick the water lifted it");
+    let lying = sims::chair(Vec3::ZERO, 0.0).laid(chair.fell).1;
+    let over = chair.pos.y + lying - water;
+    assert!(over > 0.0 && over < 0.15, "awash, its side {over} m out");
+
+    let (stood, ..) = lifted(0.0);
+    assert_eq!(
+        stood.fell, 0,
+        "under the reference's rules it floats upright"
+    );
+}
+
 #[test]
 fn a_seat_walking_into_a_chair_pushes_it_and_it_stands() {
     let mut layout = deck::layout("flat_deck");
@@ -992,7 +1035,11 @@ fn a_chair_falls_downhill_once_her_slope_is_past_what_its_width_holds() {
     let slid = on_a_trimmed_deck(25.0);
     let chair = &slid.state.props[0];
     assert!(chair.pos.x.abs() > 0.5, "it slid: {}", chair.pos.x);
-    assert_eq!(chair.fell, 0, "and stood");
+    let afloat = chair.body == PropBody::Floating;
+    assert!(
+        chair.fell == 0 || afloat,
+        "and stood till the sea lifted it"
+    );
 
     let steep = on_a_trimmed_deck(36.0);
     let chair = &steep.state.props[0];

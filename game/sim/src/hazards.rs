@@ -1893,8 +1893,10 @@ impl Hazards {
         events: &mut Vec<SimEvent>,
     ) {
         let mut lost = Vec::new();
+        let pull = pose.ship_gravity(self.rules.gravity);
+        let MatchState { seats, props, .. } = &mut *state;
         for &index in crates {
-            let crate_ = &mut state.props[index as usize];
+            let crate_ = &mut props[index as usize];
             if crate_.body != PropBody::Floating {
                 let kind = &self.kinds[crate_.prop as usize];
                 if pose.water_height(crate_.pos) - crate_.pos.y < self.lifts[crate_.prop as usize] {
@@ -1908,6 +1910,9 @@ impl Hazards {
 
                 crate_.body = PropBody::Floating;
                 events.push(SimEvent::prop_afloat(tick, crate_.prop));
+                self.lies_afloat(crate_, seats, pull, tick);
+            } else if (tick + crate_.prop) % 8 == 0 {
+                self.lies_afloat(crate_, seats, pull, tick);
             }
 
             if self.float(crate_, pose) {
@@ -1916,6 +1921,38 @@ impl Hazards {
         }
 
         self.lose(state, &lost, tick, events);
+    }
+
+    /// Afloat nothing slender stands: it lies the way her slope pulls it most (ADR 0307).
+    fn lies_afloat(&self, crate_: &mut PropState, seats: &[PlayerState], pull: Vec3, tick: i32) {
+        let index = crate_.prop as usize;
+        if self.rules.fall_over_speed <= 0.0
+            || crate_.fell != 0
+            || self.solid[index] == 0
+            || !self.kinds[index].harmless
+        {
+            return;
+        }
+
+        let prop = &self.layout.props[index];
+        let ways = [(0, pull.x), (1, pull.z)]
+            .into_iter()
+            .filter(|&(axis, _)| prop.lying(axis as usize) > 0.0);
+        let Some((axis, along)) =
+            ways.max_by(|a, b| SimMath::abs(a.1).total_cmp(&SimMath::abs(b.1)))
+        else {
+            return;
+        };
+        // On an even keel nothing pulls it: one lies one way and the next the other.
+        let back = if along == 0.0 {
+            crate_.prop % 2 == 1
+        } else {
+            along < 0.0
+        };
+        let way = 1 + (2 * axis) + i32::from(back);
+        if let Some(at) = self.lies_at(crate_, way, seats) {
+            (crate_.pos, crate_.fell, crate_.fell_at) = (at, way, tick);
+        }
     }
 
     /// True when it is lost: at the ceiling, adrift, or with nothing under it.
@@ -1939,8 +1976,9 @@ impl Hazards {
             return false;
         }
 
+        let tall = self.layout.props[crate_.prop as usize].laid(crate_.fell).1;
         crate_.pos = crate_.pos.with_y(SimMath::max(
-            water - kind.ride(&self.rules, prop.height),
+            water - kind.ride(&self.rules, tall),
             floor_height,
         ));
         let floor_point = Vec3::new(crate_.pos.x, floor_height, crate_.pos.z);
@@ -1951,7 +1989,7 @@ impl Hazards {
 
         if kind.floats_aboard {
             crate_.pos = crate_.pos.with_y(SimMath::max(
-                SimMath::min(crate_.pos.y, roof - prop.height),
+                SimMath::min(crate_.pos.y, roof - tall),
                 floor_height,
             ));
             return false;
