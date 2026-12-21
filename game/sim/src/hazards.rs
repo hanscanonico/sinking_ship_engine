@@ -70,7 +70,7 @@ pub struct Hazards {
     /// Per prop, its width over its height along her x and z: the slope it holds to (ADR 0304).
     holds: Vec<[f64; 2]>,
     least_hold: f64,
-    tipping: Vec<(i32, i32)>,
+    tipping: Vec<(i32, i32, Vec3)>,
     kinds: Vec<Arc<PropKind>>,
     solid: Vec<u8>,
     grips: Vec<f64>,
@@ -288,9 +288,9 @@ impl Hazards {
         self.stirring_into(state, pose, rolled, &mut loose, &mut unhung, &mut crates);
         // Laid at once, so what rests by one going over is asked up by the box it lies in.
         let tipped = !self.tipping.is_empty();
-        for (prop, way) in self.tipping.drain(..) {
+        for (prop, way, at) in self.tipping.drain(..) {
             let crate_ = &mut state.props[prop as usize];
-            (crate_.fell, crate_.fell_at) = (way, tick);
+            (crate_.pos, crate_.fell, crate_.fell_at) = (at, way, tick);
         }
 
         if tipped {
@@ -474,9 +474,19 @@ impl Hazards {
 
             loose.push(crate_.prop);
             if tipping && crate_.fell == 0 && body == PropBody::Grounded {
-                let way = self.tips(crate_.prop, pull);
-                if way != 0 {
-                    self.tipping.push((crate_.prop, way));
+                // One held up is asked again an eighth of the ticks: the asking reads her walls.
+                let way = if (self.now + crate_.prop) % 8 == 0 {
+                    self.tips(crate_.prop, pull)
+                } else {
+                    0
+                };
+                let lies = if way == 0 {
+                    None
+                } else {
+                    self.lies_at(crate_, way, &state.seats)
+                };
+                if let Some(at) = lies {
+                    self.tipping.push((crate_.prop, way, at));
                     self.at_rest.take(crate_.prop);
                 }
             }
@@ -852,7 +862,8 @@ impl Hazards {
         speed: f64,
         tick: i32,
     ) {
-        let crate_ = &mut state.props[(hit.target - first) as usize];
+        let MatchState { seats, props, .. } = state;
+        let crate_ = &mut props[(hit.target - first) as usize];
         let mass = self.props[crate_.prop as usize].mass;
 
         // In Godot's 32-bit floats: a crate's speed is held to the bit (test_furniture).
@@ -866,11 +877,11 @@ impl Hazards {
         crate_.vel = Vec3::new(sent.x, crate_.vel.y, sent.y);
         crate_.shoved_by = hit.shover;
         crate_.shoved_at = tick;
-        self.falls_over(crate_, before, tick);
+        self.falls_over(crate_, seats, before, tick);
     }
 
-    /// A strike that changed a light, slender prop's speed by `fall_over_speed` lays it that way.
-    fn falls_over(&self, crate_: &mut PropState, before: Vec2, tick: i32) {
+    /// A strike that sped a light, slender prop up by `fall_over_speed` lays it that way.
+    fn falls_over(&self, crate_: &mut PropState, seats: &[PlayerState], before: Vec2, tick: i32) {
         let speed = self.rules.fall_over_speed;
         let index = crate_.prop as usize;
         if speed <= 0.0
@@ -882,8 +893,14 @@ impl Hazards {
             return;
         }
 
+        // Sent, not stopped: what strikes another and is slowed by it stands.
+        let after = Vec2::new(crate_.vel.x, crate_.vel.z);
+        if after.length() <= before.length() {
+            return;
+        }
+
         // The way it can lie that the strike sent it most.
-        let change = Vec2::new(crate_.vel.x, crate_.vel.z) - before;
+        let change = after - before;
         let prop = &self.layout.props[index];
         let along = if prop.lying(0) > 0.0 { change.x } else { 0.0 };
         let across = if prop.lying(1) > 0.0 { change.y } else { 0.0 };
@@ -892,12 +909,123 @@ impl Hazards {
         } else {
             (1, across)
         };
+        let way = 1 + (2 * axis) + i32::from(sent < 0.0);
         if SimMath::abs(sent) < speed {
             return;
         }
 
-        crate_.fell = 1 + (2 * axis) + i32::from(sent < 0.0);
+        let Some(at) = self.lies_at(crate_, way, seats) else {
+            return;
+        };
+        crate_.pos = at;
+        crate_.fell = way;
         crate_.fell_at = tick;
+    }
+
+    /// Metres the box it lies in may be into her, a prop or a body: put out by less, none is thrown.
+    const LAID_INTO: f64 = 0.05;
+
+    /// Where it lies that way: its feet kept where they stood, else its head; None while held up.
+    fn lies_at(&self, crate_: &PropState, way: i32, seats: &[PlayerState]) -> Option<Vec3> {
+        let prop = &self.layout.props[crate_.prop as usize];
+        let (half, height) = prop.laid(way);
+        let along_x = way <= 2;
+        let (laid, stood) = if along_x {
+            (half.x, prop.half.x)
+        } else {
+            (half.y, prop.half.y)
+        };
+        let toward = if way % 2 == 1 {
+            laid - stood
+        } else {
+            stood - laid
+        };
+        let put = |by: f64| {
+            let shift = if along_x {
+                Vec3::new(by, 0.0, 0.0)
+            } else {
+                Vec3::new(0.0, 0.0, by)
+            };
+            (crate_.pos + shift).held()
+        };
+        [toward, -toward]
+            .into_iter()
+            .map(put)
+            .find(|&at| self.free_to_lie(crate_, at, half, height, seats))
+            .or_else(|| (!self.seat_near(crate_, seats)).then(|| put(toward)))
+    }
+
+    /// Metres round a prop within which a body could be thrown by what its fall puts out.
+    const NEAR: f64 = 2.5;
+
+    /// With no body near, a pile goes over into her and itself, and is put out with none thrown.
+    fn seat_near(&self, crate_: &PropState, seats: &[PlayerState]) -> bool {
+        let at = crate_.pos;
+        seats.iter().any(|seat| {
+            !seat.is_out()
+                && SimMath::abs(seat.pos.x - at.x) < Self::NEAR
+                && SimMath::abs(seat.pos.z - at.z) < Self::NEAR
+                && SimMath::abs(seat.pos.y - at.y) < Self::NEAR
+        })
+    }
+
+    /// Nothing of her, no prop and no seat is where its box would lie: laid into one, it throws.
+    fn free_to_lie(
+        &self,
+        crate_: &PropState,
+        at: Vec3,
+        half: Vec2,
+        height: f64,
+        seats: &[PlayerState],
+    ) -> bool {
+        let prop = &self.layout.props[crate_.prop as usize];
+        let reach = self.rules.body_radius + prop.radius - Self::LAID_INTO;
+        // Where each is a tick on: its box is laid at the next step, the strike's speed taken.
+        let ahead = Ticks::SECONDS_PER_TICK;
+        let then = at + (crate_.vel * ahead);
+        let bodies = seats.iter().all(|seat| {
+            let body = seat.pos + (seat.vel * ahead);
+            seat.is_out()
+                || SimMath::abs(body.x - then.x) >= half.x + reach
+                || SimMath::abs(body.z - then.z) >= half.y + reach
+                || body.y >= then.y + height
+                || body.y + self.rules.body_height <= then.y
+        });
+        if !bodies {
+            return false;
+        }
+
+        let surfaces = self.surfaces.borrow();
+        let railed = surfaces.box_rail_contacts(
+            &RailBody {
+                ship_point: then,
+                radius: prop.radius,
+                surface: crate_.surface,
+                step: self.rules.step_height,
+                railing_height: self.rules.railing_height,
+                near: false,
+                bevel: 0.0,
+            },
+            half,
+        );
+        if railed.iter().any(|contact| contact.depth > Self::LAID_INTO) {
+            return false;
+        }
+
+        let held = surfaces.box_contacts(
+            &ObstacleBody {
+                ship_point: then,
+                radius: prop.radius,
+                body_height: height,
+                step: self.rules.step_height,
+                except_prop: crate_.prop,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: true,
+            },
+            half,
+        );
+        held.iter().all(|contact| contact.depth <= Self::LAID_INTO)
     }
 
     /// The way her slope lays a prop, by its tangents along her x and z; 0 while it holds.
@@ -991,11 +1119,11 @@ impl Hazards {
         player.vel = Vec3::new(body.x, player.vel.y, body.y);
         let before = Vec2::new(crate_.vel.x, crate_.vel.z);
         crate_.vel = Vec3::new(cargo.x, crate_.vel.y, cargo.y);
-        self.falls_over(crate_, before, tick);
         if player.last_hit_by != -1 && tick - player.last_hit_at < self.credit_window_ticks {
             crate_.shoved_by = player.last_hit_by;
             crate_.shoved_at = tick;
         }
+        self.falls_over(crate_, seats, before, tick);
 
         true
     }
@@ -1311,7 +1439,7 @@ impl Hazards {
         contact: &surfaces::Contact,
         tick: i32,
     ) {
-        let props = &mut state.props;
+        let MatchState { seats, props, .. } = state;
         let (mine_at, theirs_at) = (index as usize, other_index as usize);
         let normal = contact.normal;
         // Held as Godot's Vector3: the last digit says if the next pass still finds them meeting.
@@ -1348,8 +1476,8 @@ impl Hazards {
             return;
         }
 
-        self.falls_over(&mut props[mine_at], was.0, tick);
-        self.falls_over(&mut props[theirs_at], was.1, tick);
+        self.falls_over(&mut props[mine_at], seats, was.0, tick);
+        self.falls_over(&mut props[theirs_at], seats, was.1, tick);
 
         let (hitter, struck) = if toward >= back {
             (mine_at, theirs_at)
