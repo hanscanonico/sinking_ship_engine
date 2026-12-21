@@ -68,7 +68,12 @@ fn gather(
     s: &Surfaces,
     body: &ObstacleBody,
     half: Vec2,
-    Foot { round, bevel, up }: Foot,
+    Foot {
+        round,
+        bevel,
+        up,
+        awash,
+    }: Foot,
     mut contacts_found: Option<&mut Vec<Contact>>,
 ) -> bool {
     let ObstacleBody {
@@ -97,8 +102,14 @@ fn gather(
 
     let reach_up = feet + step;
     let head = feet + body_height;
+    // A swimmer: a top just over what it swims over holds it by a share, whole `awash` over that.
+    let swum = |top: f64| match awash > 0.0 {
+        true => SimMath::min((top - reach_up) / awash, 1.0),
+        false => 1.0,
+    };
+
     // A round foot dropped `top - feet` under a top's edge reaches it by less (ADR 0271).
-    let reach_of = |top: f64| ball_reach(round, radius, top - feet);
+    let reach_of = |top: f64| ball_reach(round, radius, top - feet) * swum(top);
     let reach_in = if crawl_reach < 0.0 {
         radius
     } else {

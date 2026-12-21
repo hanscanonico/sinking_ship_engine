@@ -68,6 +68,8 @@ pub struct Foot {
     pub bevel: f64,
     /// Metres: off its feet, in a floor under this from its top none of it holds it: it steps up.
     pub up: f64,
+    /// Metres over what it swims over across which a top comes to hold a swimmer whole (ADR 0314).
+    pub awash: f64,
 }
 
 impl Foot {
@@ -75,6 +77,7 @@ impl Foot {
         round: 0.0,
         bevel: 0.0,
         up: 0.0,
+        awash: 0.0,
     };
 }
 
