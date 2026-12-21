@@ -37,6 +37,9 @@ impl BodyHold {
         if player.body == PlayerBody::Airborne {
             step = Movement::AIR_STEP;
             foot.round = rules.foot_round;
+            if rules.foot_round > 0.0 {
+                foot.up = rules.step_height;
+            }
         } else if player.body == PlayerBody::Swimming {
             step = swim_step;
         } else {

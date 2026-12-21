@@ -130,8 +130,8 @@ fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
 
     let surfaces = sim.surfaces.borrow();
     let foot = Foot {
-        round: 0.0,
         bevel: rules.end_bevel,
+        ..Foot::FLAT
     };
     let mut held = surfaces.footed_contacts(
         &ObstacleBody {
@@ -563,4 +563,128 @@ fn a_stairs_side_holds_a_body_by_less_where_it_tops_a_step() {
         Vec2::UP,
     );
     assert!(theirs > 0.25, "the reference throws it: {theirs}");
+}
+
+/// A stair a metre wide down through her deck, a wall under the deck's edge along each side.
+fn open_well_layout() -> ShipLayout {
+    let mut made = layout(
+        &[
+            Rect2::from_xywh(-5.0, -2.0, 5.0, 4.0),
+            Rect2::from_xywh(0.0, 0.5, 3.0, 1.5),
+            Rect2::from_xywh(0.0, -2.0, 3.0, 1.5),
+            Rect2::from_xywh(3.0, -2.0, 7.0, 4.0),
+        ],
+        &[0.0, 0.0, 0.0, -RISE],
+        &[],
+    );
+    made.ramps = vec![ShipRamp {
+        area: Rect2::from_xywh(0.0, -0.5, 3.0, 1.0),
+        axis: RampAxis::X,
+        start_height: 0.0,
+        end_height: -RISE,
+        ..ShipRamp::default()
+    }];
+    made.blockers = [-0.6, 0.5]
+        .into_iter()
+        .map(|z| ShipBlocker {
+            shape: BlockerShape::Box,
+            area: Rect2::from_xywh(0.0, z, 3.0, 0.1),
+            bottom: -RISE,
+            top: 0.0,
+            ..ShipBlocker::default()
+        })
+        .collect();
+    made
+}
+
+/// What of her holds a body on the well's stair half a metre down its run, 0.2 m off its wall.
+fn held_on_the_wells_stair(layout: ShipLayout) -> Vec<f64> {
+    let rules = deck::rules();
+    let sim = sim(layout);
+    let surfaces = sim.surfaces.borrow();
+    let foot = Foot {
+        bevel: rules.end_bevel,
+        ..Foot::FLAT
+    };
+    let body = ObstacleBody {
+        ship_point: Vec3::new(0.5, -RISE * 0.5 / 3.0, 0.3),
+        radius: rules.body_radius,
+        body_height: rules.body_height,
+        step: rules.step_height,
+        except_prop: Surfaces::NONE,
+        crawl_height: rules.crawl_height,
+        crawl_reach: -1.0,
+        there: false,
+    };
+    let held = surfaces.footed_contacts(&body, foot);
+    held.iter().map(|contact| contact.depth).collect()
+}
+
+#[test]
+fn a_wall_under_her_decks_edge_takes_hold_of_a_body_going_down_by_it_bit_by_bit() {
+    let rules = deck::rules();
+    assert!(rules.end_bevel > 0.0, "ours");
+    let start = Vec3::new(-0.3, 0.0, 0.4);
+    let (ours, track) = thrown(&mut sim(open_well_layout()), start, Vec2::RIGHT);
+    assert!(ours < 0.2, "put out of it a little a tick: {ours}");
+    let last = track[track.len() - 1];
+    assert!(last.y < -RISE + 0.01, "down the stair: {}", last.y);
+    sims::within(last.z, 0.5 - rules.body_radius, 0.01, "then held whole");
+
+    // The reference's: a wall from where the stair is a step under its top, put out at once.
+    let (theirs, _) = thrown(
+        &mut sim_under(open_well_layout(), bevelled(0.0)),
+        start,
+        Vec2::RIGHT,
+    );
+    assert!(theirs > 0.25, "the reference throws it: {theirs}");
+}
+
+/// Seat 0 a second after it was in the air in the well's deck, its feet 0.08 m under the top.
+fn in_the_air_in_her_deck(rules: BrawlRules) -> Vec3 {
+    let mut sim = sim_under(open_well_layout(), rules);
+    sims::place(&mut sim, 0, Vec3::new(-1.0, -0.08, 0.0), 0.0);
+    let player = &mut sim.state.seats[0];
+    player.body = PlayerBody::Airborne;
+    player.surface = Surfaces::NONE;
+    sims::step_frame(
+        &mut sim,
+        sims::frame(0, Vec2::ZERO, 0, f64::NAN),
+        Ticks::RATE,
+    );
+    let player = &sim.state.seats[0];
+    assert_eq!(player.body, PlayerBody::Grounded);
+    player.pos
+}
+
+#[test]
+fn a_body_in_the_air_in_a_floor_under_a_step_from_its_top_stands_on_it() {
+    let ours = in_the_air_in_her_deck(deck::rules());
+    sims::within(ours.y, 0.0, 1e-9, "stepped up onto her deck");
+    sims::within(ours.x, -1.0, 1e-9, "where it was");
+
+    // The reference's: her deck puts it out by its nearest edge, a metre off and onto her stair.
+    let mut theirs = deck::rules();
+    theirs.foot_round = 0.0;
+    let theirs = in_the_air_in_her_deck(theirs);
+    assert!(
+        theirs.x > 0.0 && theirs.y < -0.2,
+        "the reference throws it: {theirs:?}"
+    );
+}
+
+#[test]
+fn a_railing_on_her_decks_edge_keeps_the_wall_under_it_whole() {
+    let open = held_on_the_wells_stair(open_well_layout());
+    assert!(open.is_empty(), "stood over at her deck: held yet by none");
+
+    let mut railed = open_well_layout();
+    railed.railings = vec![ShipRailing {
+        platform: 1,
+        from: Vec2::new(0.0, 0.5).held(),
+        to: Vec2::new(3.0, 0.5).held(),
+    }];
+    let held = held_on_the_wells_stair(railed);
+    assert_eq!(held.len(), 1, "her wall, whole: {held:?}");
+    sims::within(held[0], 0.2, 1e-9, "by its radius");
 }

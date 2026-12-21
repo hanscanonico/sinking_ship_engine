@@ -1327,6 +1327,14 @@ impl Movement {
                 {
                     below = stair;
                 }
+
+                // Come into a deck or stair under a step from its top, it stands on it: a step up.
+                let step = self.rules.step_height;
+                let into = surfaces.under(player.pos, step, Surfaces::NONE);
+                let floor = into != Surfaces::NONE && into < surfaces.first_top;
+                if floor && surfaces.height_at(into, player.pos) > player.pos.y {
+                    below = into;
+                }
             }
 
             if below == Surfaces::NONE {
