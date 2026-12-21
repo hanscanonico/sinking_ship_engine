@@ -33,6 +33,9 @@ pub const DUCK_REACH: f64 = 0.38;
 /// Clear in the lowest space the sim lets a body into, 0.8 m under a deck drawn 0.2 m deep.
 pub const CRAWL_EYE: f64 = 0.5;
 
+/// The floor of every duck: under a floor's edge by a stair's low side a crawler has less room.
+pub const SQUEEZED_EYE: f64 = 0.25;
+
 /// What an eye would stand lower under, it does not duck for before it is under it.
 pub const STOOP: f64 = 1.3;
 
@@ -405,7 +408,7 @@ impl EyeRoom {
             let off = eased((away - DUCK_FULL) / (DUCK_REACH - DUCK_FULL));
             height = SimMath::min(height, under + (EYE_HEIGHT - under) * off);
         }
-        SimMath::max(height, CRAWL_EYE)
+        SimMath::max(height, SQUEEZED_EYE)
     }
 
     /// `going` in m/s; ahead it ducks only for what it stoops under, sampled `DUCK_FULL` apart.
@@ -649,18 +652,24 @@ mod tests {
     }
 
     #[test]
-    fn the_eye_never_ducks_under_a_crawlers() {
-        // Lower than the sim lets a body into: the eye stops at CRAWL_EYE, and is clipped.
-        let room = low(0.7);
-        let height = room.eye_height(feet(1.0), STEP);
-        assert_eq!(height, CRAWL_EYE);
-        assert!(room
-            .clipped(eye_over(feet(1.0), Vec3::UP, height))
-            .is_some());
+    fn under_less_than_a_crawlers_room_the_eye_ducks_on_and_is_clear() {
+        // Lower than a crawl space, as by a stair's low side under a floor's edge (ADR 0308).
+        for top in [0.7, 0.6, 0.56] {
+            let room = low(top);
+            let height = room.eye_height(feet(1.0), STEP);
+            assert!(
+                (SQUEEZED_EYE..CRAWL_EYE).contains(&height),
+                "{top}: {height}"
+            );
+            let clipped = room.clipped(eye_over(feet(1.0), Vec3::UP, height));
+            assert!(clipped.is_none(), "{top}: {height}");
+        }
+        // What is a step up or less is stood on, not ducked under: no duck goes under its floor.
+        const { assert!(SQUEEZED_EYE <= STEP - NEAR - DUCK_CLEAR + 1e-9) };
         for top in [0.4, 0.6, 0.9, 1.2, 1.6, 1.9, 2.5] {
             for x in [0.0, 2.0, 4.9, 5.1, 5.3, 6.0] {
                 let height = low(top).eye_height(feet(x), STEP);
-                assert!((CRAWL_EYE..=EYE_HEIGHT).contains(&height), "{top} {x}");
+                assert!((SQUEEZED_EYE..=EYE_HEIGHT).contains(&height), "{top} {x}");
             }
         }
     }

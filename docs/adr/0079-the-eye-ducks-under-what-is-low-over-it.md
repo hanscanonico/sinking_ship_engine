@@ -1,6 +1,6 @@
 # 0079 — The eye ducks under what is low over it
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); revised by 0308 (the floor of every duck is `SQUEEZED_EYE`)
 
 ## Context
 
