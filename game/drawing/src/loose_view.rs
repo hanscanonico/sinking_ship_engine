@@ -259,9 +259,7 @@ pub fn prop_stood(
         .lerp(field(now, "pos").as_vec3(), alpha);
     let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
     let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
-    let over = (state != PropBody::Floating)
-        .then(|| fallen(now, time))
-        .flatten();
+    let over = fallen(now, time);
     // Going over it turns square to her, where its box lies.
     let drift = moved * DRIFT_TURN * hand;
     let yaw = match over {
@@ -277,15 +275,17 @@ pub fn prop_stood(
     let side = (prop.radius * PROP_SIDE * 2.0) as f32;
     let size = Vec3::new(side, side, prop.height as f32);
     let at = crate::axes::point(pos);
+    let upright = over.map_or(1.0, |(share, _)| 1.0 - share);
+    let over = over.map_or(Mat4::IDENTITY, |(share, fell)| laid(prop, at, share, fell));
     if state != PropBody::Floating {
         let stood = stand_scaled(at, across, front, Vec3::Y, size);
-        let over = over.map_or(Mat4::IDENTITY, |(share, fell)| laid(prop, at, share, fell));
         return Some((pos, over * stood));
     }
-    let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32;
+    // Lying afloat it leans no more: the lean goes as it goes over.
+    let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32 * upright;
     let stood = stand_scaled(Vec3::ZERO, across, front, Vec3::Y, size);
     let turned = Mat4::from_axis_angle((across + front * 0.6).normalize(), lean);
-    Some((pos, Mat4::from_translation(at) * turned * stood))
+    Some((pos, over * Mat4::from_translation(at) * turned * stood))
 }
 
 /// Radians a metre slid and at most: its box never turns, so its look turns little.
@@ -334,29 +334,23 @@ pub fn furniture_moved(
         .lerp(field(now, "pos").as_vec3(), alpha);
     let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
     let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
-    let yaw = (moved * FURNITURE_TURN).min(FURNITURE_TURNS) * hand;
+    let over = fallen(now, time);
+    // Going over it turns back square to her, where its box lies, and afloat leans no more.
+    let upright = over.map_or(1.0, |(share, _)| f64::from(1.0 - share));
+    let yaw = (moved * FURNITURE_TURN).min(FURNITURE_TURNS) * hand * upright;
     let mut turn = Mat4::from_rotation_y(yaw as f32);
     let mut slid = Mat4::IDENTITY;
     if state == PropBody::Floating {
-        let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32;
+        let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand * upright) as f32;
         turn = Mat4::from_axis_angle(Vec3::new(0.6, 0.0, 0.8), lean) * turn;
-    } else if state == PropBody::Grounded {
+    } else if state == PropBody::Grounded && over.is_none() {
         slid = slide_lean(then, now, alpha);
     }
     let middle = Vec3::Y * (prop.height * 0.5) as f32;
     let (home, at) = (crate::axes::point(prop.pos), crate::axes::point(pos));
     let stood = Mat4::from_translation(middle) * turn * Mat4::from_translation(-home - middle);
-    if state != PropBody::Floating {
-        if let Some((share, fell)) = fallen(now, time) {
-            // Going over it turns back square to her, where its box lies.
-            let turn = Mat4::from_rotation_y((yaw * f64::from(1.0 - share)) as f32);
-            let stood =
-                Mat4::from_translation(middle) * turn * Mat4::from_translation(-home - middle);
-            let over = laid(prop, at, share, fell);
-            return Some((pos, over * Mat4::from_translation(at) * stood));
-        }
-    }
-    let out = Mat4::from_translation(at) * slid * stood;
+    let over = over.map_or(Mat4::IDENTITY, |(share, fell)| laid(prop, at, share, fell));
+    let out = over * Mat4::from_translation(at) * slid * stood;
     Some((pos, out))
 }
 
@@ -585,6 +579,17 @@ mod tests {
         let (_, place) = prop_stood(&prop, 0, &afloat, &afloat, 0.0, f64::INFINITY).expect("stood");
         let up = place.transform_vector3(Vec3::Y).normalize();
         assert!(up.y < 0.95 && up.y > 0.8, "afloat it leans: {up}");
+
+        // Fallen, it lies afloat as its box does (ADR 0307), and furniture with it.
+        let (mut prop, mut lying) = chair_at(at, PropBody::Floating);
+        prop.radius = 0.25;
+        lying.insert("fell".into(), SnapValue::Int(1));
+        lying.insert("fell_at".into(), SnapValue::Int(100));
+        for placed in [prop_stood, furniture_moved] {
+            let (_, place) = placed(&prop, 0, &lying, &lying, 0.0, f64::INFINITY).expect("stood");
+            let up = place.transform_vector3(Vec3::Y).normalize();
+            assert!(up.y.abs() < 1e-4, "afloat it lies: {up}");
+        }
     }
 
     #[test]

@@ -12,7 +12,7 @@ use sim::rect2::Rect2;
 use sim::ship_platform::ShipPlatform;
 use sim::ship_prop::ShipProp;
 use sim::surfaces::{Contact, Surfaces};
-use sim::{PropKinds, ShipLayout, Ticks, Vec2, Vec3};
+use sim::{ShipLayout, Ticks, Vec2, Vec3};
 
 /// Too high to step onto, lower than a body is tall.
 const HIGH: f64 = 1.0;
@@ -251,15 +251,20 @@ fn a_chair_afloat_pressed_under_a_deck_stays_under_it() {
         let props = vec![sims::chair(Vec3::new(0.0, 0.0, 0.5), 0.0)];
         let edge = deck::layout("flat_deck").freeboard;
         let sinking = sinking::scenario_of(
-            &[[0.0, edge, 0.0, 0.0], [3.0, edge + roof - 0.1, 0.0, 0.0]],
+            &[[0.0, edge, 0.0, 0.0], [3.0, edge + roof - 0.02, 0.0, 0.0]],
             0.0,
         );
         let mut sim = sims::sim(1, Some(sinking), Some(roofed(roof, props)));
         sims::place(&mut sim, 0, Vec3::new(1.5, roof, 3.5), 0.0);
+        let mut home = Vec2::new(0.0, 0.5);
         for _ in 0..Ticks::from_seconds(5.0) {
             sims::step_ticks(&mut sim, 1);
             let pos = sim.state.props[0].pos;
-            let off = Vec2::new(pos.x, pos.z - 0.5);
+            // Lifted, it lies over about its feet (ADR 0307): from there on it stays.
+            if sim.state.props[0].fell_at == sim.state.tick - 1 {
+                home = Vec2::new(pos.x, pos.z);
+            }
+            let off = Vec2::new(pos.x, pos.z) - home;
             assert!(
                 off.length() < 0.01,
                 "under a roof at {}: thrown sideways to {}",
@@ -275,10 +280,8 @@ fn a_chair_afloat_pressed_under_a_deck_stays_under_it() {
             "afloat under a roof at {}",
             told::text(roof)
         );
-        let height = PropKinds::new(&deck::root())
-            .named("dining_chair")
-            .expect("the chair's kind")
-            .height;
-        sims::within(chair.pos.y, roof - height, 0.0001, "pressed under it");
+        let lying = sims::chair(Vec3::ZERO, 0.0).laid(chair.fell).1;
+        assert!(chair.fell != 0 && lying < 0.6, "lying: {lying}");
+        sims::within(chair.pos.y, roof - lying, 0.0001, "pressed under it");
     }
 }

@@ -46,13 +46,13 @@ must 1 thrown · 1 bakes · drawn
 03:22.4 Brace kick aboard · loose
 03:23.0 prop 10 lost
 03:25.5 prop 9 afloat
-03:26.9 prop 9 lost
-03:27.1 prop 8 afloat
+03:26.2 prop 9 lost
+03:26.5 prop 8 afloat
+03:26.9 prop 7 afloat
 03:27.4 deckhouse_hall flooding
+03:27.7 prop 8 lost
 03:28.0 High jump aboard · loose
-03:28.1 prop 8 lost
-03:28.3 prop 7 afloat
-03:30.1 prop 7 lost
+03:30.5 prop 7 lost
 03:39.0 Double life aboard · spot 11
 03:44.6 Brace kick lost · spot 19
 03:44.7 deckhouse_cabins flooding
@@ -126,7 +126,7 @@ must 1 thrown · 1 bakes · drawn
 04:53.9 hatch_hold leaking
 04:56.8 poop_space flooding
 05:01.0 seat 3 out · cold · place 1
-winner seat 3 at 04:52.6 · played on to 05:01.0 · digest 434cae19c369577d
+winner seat 3 at 04:52.6 · played on to 05:01.0 · digest cf402a3c48f6ddf3
 no plunge while the match played
 sinking at the end of the match: physics 0:12:02 (on the paced clock, Q20) · seen 92% · sea 3.18 m up her · trim +4.6° · list +54.7° · aft_peak 3.82 m · aft_bilge_p 0.57 m · aft_bilge_s 4.53 m · aft_cabins 3.91 m · engine_bilge_s 3.24 m · engine_room 4.70 m · hold_bilge 6.73 m · hold 4.21 m · hold_wing_s full · hold_fwd_top 3.21 m · forepeak 5.44 m · deckhouse_cabins 1.82 m · deckhouse_hall 2.25 m · saloon 2.55 m
 not played: gone at 0:13:06 · trim +87.3° · list +103.6° · founders by the head · capsized · heavy list · fast · port boats useless · starboard boats useless · lights out · funnel fell
