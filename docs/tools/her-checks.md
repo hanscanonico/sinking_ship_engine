@@ -1,4 +1,4 @@
-# Her checks: water inside, contacts, rooms, wares
+# Her checks: water inside, contacts, rooms, wares, bursts
 
 All on the CPU, none in CI: the fleet is not clean on contacts and rooms, so compare counts
 before and after a change.
@@ -48,3 +48,18 @@ cargo run --profile play -p drawing --example rooms -- titanic --show --room "#1
 The barrels, sacks, luggage and deck chairs about her decks are loose props of her data, laid
 by `cargo run --profile play -p drawing --example wares -- --write`. Run it after changing her
 layout or `deck_life`: a test holds her data to what it lays.
+
+## Her bursts (ADR 0311)
+
+Where her rooms can burst under pressure is laid in her data by a tool, never by hand: run it
+after changing her layout, her openings or her rooms (a test holds her data to what it lays),
+then count what bursts over many sinkings, for each ship changed (its seconds are the match's).
+
+```sh
+cargo run --profile play -p drawing --example bursts -- trawler --write          # without --write it only lists them
+cargo run --profile play -p bots --example pressures -- --ship trawler --seeds 1..24
+cargo run --profile play -p bots --example pressures -- --ship trawler --cells on   # the most head each cell sees, out and in: what a side must hold
+```
+
+A ship that bursts otherwise sinks in another time: measure her median by `bots` example
+`sink_variety` (`--seeds 1..400`) and set `sinks_typically` in `data/sinking/`.

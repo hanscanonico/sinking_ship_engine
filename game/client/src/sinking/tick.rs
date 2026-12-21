@@ -3,6 +3,7 @@
 use super::plan::{Bergs, SinkingPlan};
 use super::{Played, Shared, Step};
 use crate::match_loop::Seen;
+use drawing::fx_cue::Kind;
 use drawing::fx_pieces;
 use drawing::machinery_planner::MachineryPlanner;
 use drawing::sinking_fx::{MachineryCues, SinkingFx};
@@ -16,7 +17,7 @@ use std::sync::Arc;
 /// The atmosphere's pressure in metres of sea (Unity's 10).
 pub const ATMOSPHERE: f64 = 10.0;
 
-/// A window that stops taking steps (minimised) drops the oldest past this.
+/// A window that stops taking steps (minimised) drops the oldest past this, but what stays torn.
 pub const MAX_STEPS: usize = 90;
 
 pub struct SinkingTick {
@@ -82,7 +83,14 @@ impl SinkingTick {
         let mut published = self.shared.published();
         published.steps.push_back(step);
         while published.steps.len() > MAX_STEPS {
-            published.steps.pop_front();
+            let dropped = published.steps.pop_front();
+            let torn = dropped.into_iter().flat_map(|step| step.cues);
+            let torn: Vec<Played> = torn
+                .filter(|played| played.cue.what == Kind::Rent)
+                .collect();
+            if let Some(oldest) = published.steps.front_mut() {
+                oldest.cues.splice(0..0, torn);
+            }
         }
     }
 }

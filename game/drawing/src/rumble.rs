@@ -110,7 +110,7 @@ impl Rumble {
             EventKind::Holed | EventKind::ShipLurched | EventKind::HullParted => {
                 self.blow(1.0, 0.4, QUAKE);
             }
-            EventKind::PlatformCollapsed | EventKind::HullHinging => {
+            EventKind::PlatformCollapsed | EventKind::RoomBurst | EventKind::HullHinging => {
                 self.blow(0.5, 0.25, QUAKE * 0.6);
             }
             EventKind::ShipLurching | EventKind::HullStressed | EventKind::FunnelStraining => {

@@ -1837,6 +1837,15 @@ msgstr "Sus luces fallan"
 msgid "Her lights come back"
 msgstr "Sus luces vuelven"
 
+msgid "PRESSURE — STAND CLEAR"
+msgstr "PRESIÓN — APÁRTATE"
+
+msgid "Her plates strain"
+msgstr "Sus planchas crujen"
+
+msgid "A room bursts"
+msgstr "Una sala revienta"
+
 msgid "A furnace is drowned"
 msgstr "Una caldera se ahoga"
 

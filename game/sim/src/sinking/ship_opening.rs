@@ -19,6 +19,8 @@ pub enum OpeningKind {
     Gash = 12,
     Panel = 13,
     Torn = 14,
+    /// Where a room gives way under pressure, one way only: into `opens_toward` (ADR 0311).
+    Burst = 15,
 }
 
 impl OpeningKind {
@@ -39,6 +41,7 @@ impl OpeningKind {
             12 => Some(OpeningKind::Gash),
             13 => Some(OpeningKind::Panel),
             14 => Some(OpeningKind::Torn),
+            15 => Some(OpeningKind::Burst),
             _ => None,
         }
     }
@@ -109,7 +112,7 @@ impl Default for ShipOpening {
 }
 
 impl ShipOpening {
-    pub const KIND_COUNT: i32 = 15;
+    pub const KIND_COUNT: i32 = 16;
 
     /// Sea or sky, the outside is whichever its height says at the moment.
     pub const SEA: &str = "sea";
@@ -191,6 +194,16 @@ impl ShipOpening {
             ));
         }
 
+        if self.kind == OpeningKind::Burst
+            && (self.starts != OpeningStart::Shut
+                || self.collapse_head <= 0.0
+                || self.opens_toward.is_empty())
+        {
+            found.push(format!(
+                "structure: burst {name} must start shut, with a head it gives way at and a way"
+            ));
+        }
+
         if !self.opens_toward.is_empty() && !self.joins.contains(&self.opens_toward) {
             found.push(format!(
                 "structure: opening {name} opens into {}, which it does not join",
@@ -199,6 +212,11 @@ impl ShipOpening {
         }
 
         found
+    }
+
+    /// Stove in by the sea or her water, rather than blown out by the room's own air.
+    pub fn bursts_in(&self) -> bool {
+        self.kind == OpeningKind::Burst && self.joins.first() == Some(&self.opens_toward)
     }
 
     pub fn can_fail(&self) -> bool {

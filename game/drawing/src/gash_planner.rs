@@ -10,6 +10,7 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
+use sim::sinking::flood_cell::FloodCell;
 use sim::sinking::hit_damage::HitDamage;
 use sim::sinking::ship_opening::ShipOpening;
 use sim::sinking::ship_structure::ShipStructure;
@@ -109,18 +110,7 @@ impl GashPlanner {
         let damage = planner.schedule.damage();
         if let (Some(damage), Some(_)) = (damage, planner.structure.as_ref()) {
             planner.size = size(damage.area());
-            let walls: Vec<&ShipBlocker> = layout
-                .map(|layout| {
-                    layout
-                        .blockers
-                        .iter()
-                        .filter(|b| {
-                            b.shape == BlockerShape::Box
-                                && b.area.size.x.min(b.area.size.y) <= WALL_MOST
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+            let walls = layout.map(thin_walls).unwrap_or_default();
             for opening in &damage.openings {
                 planner.places.push(match layout {
                     Some(layout) => layout.opened_place(opening),
@@ -197,16 +187,6 @@ impl GashPlanner {
         }
     }
 
-    /// World height: the cell's water level plus the squeeze of air trapped over it.
-    pub(crate) fn pushing(&self, pose: &ShipPose, cell: usize) -> f64 {
-        let mut level = pose.levels[cell];
-        if cell < pose.pockets.len() && pose.pockets[cell] > 0.0 {
-            level += (pose.pockets[cell] - self.atmosphere).max(0.0);
-        }
-
-        level
-    }
-
     fn inrush(
         &self,
         index: usize,
@@ -226,78 +206,23 @@ impl GashPlanner {
         }
 
         let cell = cell as usize;
-        let low = pose.world_height(Vec3::new(opening.centre.x, place.x, opening.centre.z));
-        let high = pose.world_height(Vec3::new(opening.centre.x, place.y, opening.centre.z));
-        let inside = pose.levels[cell];
-        let head = -self.pushing(pose, cell).max(low);
-        if head < LEAST_HEAD {
-            return;
-        }
-
         let Some(hit) = self.schedule.hit() else {
             return;
         };
         let side = hit.side as f64;
         let room = &structure.cells[cell];
         let inner = if side > 0.0 { room.low.z } else { room.high.z };
-        let z = opening.centre.z - side * OFF_SHELL.min((opening.centre.z - inner).abs() * 0.5);
-        let mut a = Vec3::new(opening.centre.x - opening.size.x * 0.5, 0.0, z);
-        let mut b = a + Vec3::new(opening.size.x, 0.0, 0.0);
-        let strength = clamp01((head / FULL_HEAD).sqrt());
-        let started = if self.started[index] >= LEAST_HEAD {
-            self.started[index]
-        } else {
-            -low
+        let through = Inrush {
+            opening,
+            place,
+            side,
+            z: opening.centre.z - side * OFF_SHELL.min((opening.centre.z - inner).abs() * 0.5),
+            outer: 0.0,
+            started: self.started[index],
+            atmosphere: self.atmosphere,
+            source: index as i32,
         };
-        let mut cue;
-        if head > JET_SHARE * started {
-            // Out of the part of it over the room's water, or off that water once it tops it.
-            let from = if inside < high {
-                (inside.max(low) + 0.0f64.min(high)) * 0.5
-            } else {
-                inside
-            };
-            // Within what the stretch opens of the room, however she lies.
-            a = a.with_y(place.x.max(place.y.min(pose.height_of(from, a))));
-            b = b.with_y(place.x.max(place.y.min(pose.height_of(from, b))));
-            let middle = (a + b) * 0.5;
-            let floor_at = pose.world_height(Vec3::new(middle.x, place.x, middle.z));
-            let fall = (from - inside.max(floor_at)).max(0.0);
-            let across = room.high.z - room.low.z - OFF_SHELL;
-            let reach = 2.0 * (head * fall.max(0.05)).sqrt();
-            let rise = JET_LEAST.max(reach.min(across.max(JET_LEAST)));
-            let what = What::Jet {
-                rise,
-                drop: fall,
-                source: index as i32,
-            };
-            cue = FxCue::new(what, tick, a);
-            cue.toward = Vec3::new(0.0, 0.0, -side);
-            cue.radius = SimMath::lerp(LEAST_JET, MOST_JET, size(opening.area));
-        } else {
-            a = Vec3::new(
-                a.x,
-                place.x.max(place.y.min(pose.height_of(inside, a))),
-                a.z - side * BOIL_IN,
-            );
-            b = Vec3::new(
-                b.x,
-                place.x.max(place.y.min(pose.height_of(inside, b))),
-                a.z,
-            );
-            cue = FxCue::new(
-                What::Boil {
-                    source: index as i32,
-                },
-                tick,
-                a,
-            );
-        }
-
-        cue.end = b;
-        cue.inside = true;
-        cue.strength = strength;
-        cues.push(cue);
+        cues.extend(through.cue(pose, room, cell, tick));
     }
 
     /// The sea over the foot of each stretch's open part.
@@ -444,48 +369,13 @@ impl GashPlanner {
         }
     }
 
-    /// The outermost wall between its cell's middle and her shell, inboard face; NaN for none.
     fn lining(&self, opening: &ShipOpening, walls: &[&ShipBlocker]) -> f64 {
         let structure = self.structure.as_ref().expect("a structure");
-        let cell = opening
-            .joins
-            .first()
-            .map_or(-1, |join| structure.cell_named(join));
-        let Some(hit) = self.schedule.hit() else {
-            return f64::NAN;
-        };
-        if cell < 0 {
-            return f64::NAN;
-        }
-
-        let side = hit.side as f64;
-        let flood = &structure.cells[cell as usize];
-        let middle = (flood.low.z + flood.high.z) * 0.5;
-        let mut found = f64::NAN;
-        for wall in walls {
-            let area = wall.area;
-            if wall.bottom > opening.centre.y || wall.top < opening.centre.y {
-                continue;
-            }
-
-            if opening.centre.x < area.position.x || opening.centre.x > area.end().x {
-                continue;
-            }
-
-            let inner = if side > 0.0 {
-                area.position.y
-            } else {
-                area.end().y
-            };
-            let between = side * (inner - middle) > 0.0 && side * (inner - opening.centre.z) <= 0.0;
-            if between && (found.is_nan() || side * inner > side * found) {
-                found = inner;
-            }
-        }
-
-        found
+        let hit = self.schedule.hit();
+        hit.map_or(f64::NAN, |hit| {
+            lining(structure, opening, walls, hit.side as f64)
+        })
     }
-
     fn mist(&self, trace: &[Vec3], stretches: i32, tick: i32, cues: &mut Vec<FxCue>) {
         for index in 0..stretches {
             let a = along(trace, index as f64 / stretches as f64);
@@ -585,6 +475,152 @@ impl GashPlanner {
     }
 }
 
+/// The sea, or a flooded space, coming through what an opening opens of a room.
+pub(crate) struct Inrush<'a> {
+    pub opening: &'a ShipOpening,
+    /// The heights it opens of the room.
+    pub place: Vec2,
+    /// The side of her it lies on, 1 starboard.
+    pub side: f64,
+    /// Where it comes out, across her.
+    pub z: f64,
+    /// World height of the water behind it.
+    pub outer: f64,
+    pub started: f64,
+    pub atmosphere: f64,
+    pub source: i32,
+}
+
+impl Inrush<'_> {
+    pub fn cue(&self, pose: &ShipPose, room: &FloodCell, cell: usize, tick: i32) -> Option<FxCue> {
+        let (opening, place, side) = (self.opening, self.place, self.side);
+        let low = pose.world_height(Vec3::new(opening.centre.x, place.x, opening.centre.z));
+        let high = pose.world_height(Vec3::new(opening.centre.x, place.y, opening.centre.z));
+        let inside = pose.levels[cell];
+        let head = self.outer - pushing(pose, cell, self.atmosphere).max(low);
+        if head < LEAST_HEAD {
+            return None;
+        }
+
+        let mut a = Vec3::new(opening.centre.x - opening.size.x * 0.5, 0.0, self.z);
+        let mut b = a + Vec3::new(opening.size.x, 0.0, 0.0);
+        let strength = clamp01((head / FULL_HEAD).sqrt());
+        let started = if self.started >= LEAST_HEAD {
+            self.started
+        } else {
+            self.outer - low
+        };
+        let mut cue;
+        if head > JET_SHARE * started {
+            // Out of the part of it over the room's water, or off that water once it tops it.
+            let from = if inside < high {
+                (inside.max(low) + self.outer.min(high)) * 0.5
+            } else {
+                inside
+            };
+            // Within what the stretch opens of the room, however she lies.
+            a = a.with_y(place.x.max(place.y.min(pose.height_of(from, a))));
+            b = b.with_y(place.x.max(place.y.min(pose.height_of(from, b))));
+            let middle = (a + b) * 0.5;
+            let floor_at = pose.world_height(Vec3::new(middle.x, place.x, middle.z));
+            let fall = (from - inside.max(floor_at)).max(0.0);
+            let across = room.high.z - room.low.z - OFF_SHELL;
+            let reach = 2.0 * (head * fall.max(0.05)).sqrt();
+            let rise = JET_LEAST.max(reach.min(across.max(JET_LEAST)));
+            let what = What::Jet {
+                rise,
+                drop: fall,
+                source: self.source,
+            };
+            cue = FxCue::new(what, tick, a);
+            cue.toward = Vec3::new(0.0, 0.0, -side);
+            cue.radius = SimMath::lerp(LEAST_JET, MOST_JET, size(opening.area));
+        } else {
+            a = Vec3::new(
+                a.x,
+                place.x.max(place.y.min(pose.height_of(inside, a))),
+                a.z - side * BOIL_IN,
+            );
+            b = Vec3::new(
+                b.x,
+                place.x.max(place.y.min(pose.height_of(inside, b))),
+                a.z,
+            );
+            cue = FxCue::new(
+                What::Boil {
+                    source: self.source,
+                },
+                tick,
+                a,
+            );
+        }
+
+        cue.end = b;
+        cue.inside = true;
+        cue.strength = strength;
+        Some(cue)
+    }
+}
+
+/// World height: the cell's water level plus the squeeze of air trapped over it.
+pub(crate) fn pushing(pose: &ShipPose, cell: usize, atmosphere: f64) -> f64 {
+    let mut level = pose.levels[cell];
+    if cell < pose.pockets.len() && pose.pockets[cell] > 0.0 {
+        level += (pose.pockets[cell] - atmosphere).max(0.0);
+    }
+
+    level
+}
+
+pub(crate) fn thin_walls(layout: &ShipLayout) -> Vec<&ShipBlocker> {
+    let thin = |b: &&ShipBlocker| {
+        b.shape == BlockerShape::Box && b.area.size.x.min(b.area.size.y) <= WALL_MOST
+    };
+    layout.blockers.iter().filter(thin).collect()
+}
+
+/// The outermost wall between its cell's middle and her shell, inboard face; NaN for none.
+pub(crate) fn lining(
+    structure: &ShipStructure,
+    opening: &ShipOpening,
+    walls: &[&ShipBlocker],
+    side: f64,
+) -> f64 {
+    let cell = opening
+        .joins
+        .first()
+        .map_or(-1, |join| structure.cell_named(join));
+    if cell < 0 {
+        return f64::NAN;
+    }
+
+    let flood = &structure.cells[cell as usize];
+    let middle = (flood.low.z + flood.high.z) * 0.5;
+    let mut found = f64::NAN;
+    for wall in walls {
+        let area = wall.area;
+        if wall.bottom > opening.centre.y || wall.top < opening.centre.y {
+            continue;
+        }
+
+        if opening.centre.x < area.position.x || opening.centre.x > area.end().x {
+            continue;
+        }
+
+        let inner = if side > 0.0 {
+            area.position.y
+        } else {
+            area.end().y
+        };
+        let between = side * (inner - middle) > 0.0 && side * (inner - opening.centre.z) <= 0.0;
+        if between && (found.is_nan() || side * inner > side * found) {
+            found = inner;
+        }
+    }
+
+    found
+}
+
 /// 0…1 by m² let in, on a log scale from `LEAST_AREA` to `MOST_AREA`.
 pub fn size(area: f64) -> f64 {
     if area <= LEAST_AREA {
@@ -595,7 +631,7 @@ pub fn size(area: f64) -> f64 {
 }
 
 /// `off` across her: in onto a room's lining, or out onto her hull, facing that way.
-fn rent(a: Vec3, b: Vec3, half: f64, off: f64, tick: i32) -> FxCue {
+pub(crate) fn rent(a: Vec3, b: Vec3, half: f64, off: f64, tick: i32) -> FxCue {
     let across = Vec3::new(0.0, 0.0, off);
     let mut cue = FxCue::new(What::Rent, tick, a + across);
     cue.end = b + across;

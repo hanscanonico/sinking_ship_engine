@@ -128,7 +128,10 @@ impl ViewKick {
             | EventKind::FunnelStraining
             | EventKind::HullHinging => self.shake(WARNING_SHAKE),
             EventKind::ShipLurched | EventKind::Holed => self.shake(1.0),
-            EventKind::HullParted | EventKind::PlatformCollapsed | EventKind::KnockedDown => {
+            EventKind::HullParted
+            | EventKind::PlatformCollapsed
+            | EventKind::RoomBurst
+            | EventKind::KnockedDown => {
                 self.shake(COLLAPSE_SHAKE);
             }
             _ => {}

@@ -446,6 +446,26 @@ fn a_step_taken_before_its_tick_is_drawn_clears_nothing() {
     assert!(alone.show.scene.rents.count() > 0, "her rents kept");
 }
 
+/// Minimised as a room bursts, the window drops its oldest steps, never what stays torn.
+#[test]
+fn a_room_burst_while_nothing_was_drawn_is_found_torn() {
+    let config = config("trawler", 1, false);
+    let schedule = config.schedule();
+    let burst = schedule.bursts().first().expect("a room bursts").clone();
+    let mut alone = Alone::new(&config, burst.at - 2);
+    alone.step(off_her());
+    let laid = alone.show.scene.rents.count();
+    for _ in 0..5 * Ticks::RATE {
+        let next = seen(&schedule, alone.now.tick + 1);
+        alone.then = std::mem::replace(&mut alone.now, next);
+        let events = schedule.events_at(alone.now.tick);
+        alone.tick.on_tick(&alone.then, &alone.now, &events);
+    }
+    alone.step(off_her());
+    let torn = alone.show.scene.rents.count();
+    assert!(torn > laid, "{laid} rents before it burst, {torn} after");
+}
+
 fn sound(mesh: &shoal_render::MeshData) -> bool {
     mesh.indices.len().is_multiple_of(3)
         && mesh

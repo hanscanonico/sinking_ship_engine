@@ -94,8 +94,8 @@ in a change of its own that CI has passed.
   `--replay --at`, their reports, `tools/flicker.py`).
 - A change to the sim or the bots: `docs/tools/soak.md` (the quick soak and its digests; bots
   judged over 960 matches).
-- A change to how a body meets her, her layout, her rooms, her wares or her water inside:
-  `docs/tools/her-checks.md` (contacts, rooms, wares, flood_map).
+- A change to how a body meets her, her layout, her rooms, her wares, her openings or her water
+  inside: `docs/tools/her-checks.md` (contacts, rooms, wares, bursts, flood_map).
 - A change to her sound: `docs/tools/sound.md` (`listen`, `tools/make_sounds.py`).
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.

@@ -39,6 +39,9 @@ pub const STEP_SOFT: f64 = 0.45;
 pub const SWIM_STROKE: f64 = 1.1;
 /// A collapse's telegraph is the same wood giving way as the collapse, quieter.
 pub const COLLAPSING_GAIN: f64 = 0.6;
+/// Ticks between one groan of a straining room and the next.
+pub const STRAIN_EVERY: i32 = Ticks::RATE * 5 / 4;
+pub const LEAST_STRAIN_GAIN: f64 = 0.35;
 /// Feet this close above the water they are in splash as they step, in metres.
 pub const WET_ABOVE: f64 = 0.3;
 /// At wade depth a step lands this much louder and further apart than in a film of water.
@@ -293,6 +296,8 @@ impl CuePlanner {
         if MatchPhase::from_i32(field(current, "phase").as_i32()) == Some(MatchPhase::Live) {
             self.hull_strain(&pose_then, &pose_now, now, tick, &mut cues);
         }
+
+        self.bursts(field(previous, "tick").as_i32(), tick, &mut cues);
 
         self.water(&pose_then, &pose_now, now, tick, &mut cues);
         cues
@@ -890,6 +895,24 @@ impl CuePlanner {
             let mut groan = self.placed(CueKind::Groan, tick, self.low_end(now, strained));
             groan.piece = if whole(now) { 0 } else { strained };
             cues.push(groan);
+        }
+    }
+
+    /// Her plates groan harder as a room nears its end, till it goes.
+    fn bursts(&self, from: i32, tick: i32, cues: &mut Vec<SoundCue>) {
+        for burst in self.schedule.bursts() {
+            let at = burst.opening.centre;
+            if burst.at > from && burst.at <= tick {
+                cues.push(self.placed(CueKind::Burst, tick, at));
+            } else if burst.strains(tick) {
+                let beat = (tick - burst.warned_at) / STRAIN_EVERY * STRAIN_EVERY;
+                if burst.warned_at + beat > from {
+                    let near = f64::from(beat) / f64::from((burst.at - burst.warned_at).max(1));
+                    let mut strain = self.placed(CueKind::Strain, tick, at);
+                    strain.gain = SimMath::lerp(LEAST_STRAIN_GAIN, 1.0, near);
+                    cues.push(strain);
+                }
+            }
         }
     }
 

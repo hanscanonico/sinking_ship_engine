@@ -58,6 +58,10 @@ pub enum EventKind {
     Grounded = 19,
     Hinging = 20,
     Parted = 21,
+    /// A room strains: the warning that it bursts.
+    Straining = 22,
+    /// A room bursts, by the opening named; `heel_deg` the metres of sea on it.
+    Burst = 23,
 }
 
 #[derive(Clone, Debug)]

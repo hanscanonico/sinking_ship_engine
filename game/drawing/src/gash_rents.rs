@@ -131,10 +131,14 @@ impl GashRents {
     }
 }
 
-/// In the sim's axes; bent in inside her, only OUTWARD on her hull; every face both ways.
+/// In the sim's axes, a deck's facing up; bent in inside her, only OUTWARD on her hull.
 pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBuilder {
     let mut along = b - a;
-    let up = Vec3::new(0.0, half * 2.0, 0.0);
+    let up = if toward.y.abs() > 0.5 {
+        Vec3::new(0.0, 0.0, half * 2.0)
+    } else {
+        Vec3::new(0.0, half * 2.0, 0.0)
+    };
     if along.cross(up).dot(toward) < 0.0 {
         along = along * -1.0;
     }

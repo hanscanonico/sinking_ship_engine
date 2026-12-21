@@ -571,7 +571,9 @@ impl PourPlan {
 
 pub fn drawn(opening: &ShipOpening) -> bool {
     let kind = opening.kind;
-    kind != OpeningKind::Gash
+    let stove = kind == OpeningKind::Burst && opening.facing() != 1;
+    !stove
+        && kind != OpeningKind::Gash
         && kind != OpeningKind::FloorGaps
         && kind != OpeningKind::Leak
         && !open_top(opening)

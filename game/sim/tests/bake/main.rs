@@ -1,6 +1,7 @@
 //! Work package P2 (docs/port-plan.md): the bake, one module per C# test class.
 
 mod breaking;
+mod bursts;
 mod failures;
 mod iceberg_hit;
 mod lamp_crossings;

@@ -42,6 +42,9 @@ pub enum CueKind {
     Quench,
     /// The client's own, from where one flies (`gulls::Wheel::cries`).
     Gull,
+    /// A room under pressure, before it bursts.
+    Strain,
+    Burst,
 }
 
 impl CueKind {
@@ -79,6 +82,8 @@ impl CueKind {
             CueKind::PowerUp => "PowerUp",
             CueKind::Quench => "Quench",
             CueKind::Gull => "Gull",
+            CueKind::Strain => "Strain",
+            CueKind::Burst => "Burst",
         }
     }
 }

@@ -102,7 +102,7 @@ SHOTS = [
     ("freighter-deck", ["--ship", "freighter", "--ticks", "200"], "the freighter"),
     (
         "freighter-flooding",
-        ["--ship", "freighter", "--ticks", "3000", "--room", "engine"],
+        ["--ship", "freighter", "--ticks", "3150", "--room", "engine"],
         "the water inside her, its edge on a floor",
     ),
     (

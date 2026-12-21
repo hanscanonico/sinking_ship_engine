@@ -930,6 +930,11 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",WadeSpeedDeep=" => wade_speed_deep,
     ",WalkSpeed=" => walk_speed,
     ",WetGrip=" => wet_grip,
+} newer: {
+    ",BurstFullHead=" => burst_full_head,
+    ",BurstReach=" => burst_reach,
+    ",BurstSpeed=" => burst_speed,
+    ",BurstStagger=" => burst_stagger,
 });
 
 describe_fields!(crate::ship_layout::ShipLayout {
@@ -1370,6 +1375,10 @@ describe_fields!(crate::sinking::sea_physics::SeaPhysics {
     ",StressedShare=" => stressed_share,
     ",Tear=" => tear,
     ",WaveReach=" => wave_reach,
+} newer: {
+    ",BurstWarning=" => burst_warning,
+    ",Pressure=" => pressure,
+    ",StrainShare=" => strain_share,
 });
 
 describe_fields!(crate::index_rules::IndexRules {

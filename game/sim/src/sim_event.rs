@@ -32,7 +32,7 @@ pub(crate) static EVENT_FIELDS: [Row; 16] = [
 ];
 
 /// Indexed by SinkTimeline's kind (Physics).
-const PHYSICS_KINDS: [EventKind; 22] = [
+const PHYSICS_KINDS: [EventKind; 24] = [
     EventKind::CellFlooding,
     EventKind::CellFull,
     EventKind::WaterSpilling,
@@ -55,6 +55,8 @@ const PHYSICS_KINDS: [EventKind; 22] = [
     EventKind::Grounded,
     EventKind::HullHinging,
     EventKind::HullParted,
+    EventKind::RoomStraining,
+    EventKind::RoomBurst,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
@@ -130,10 +132,14 @@ pub enum EventKind {
     PulledIn = 51,
     /// Sent by a hit or staggering, a body ran into her (ADR 0294): `stagger_ticks` those left.
     Slammed = 52,
+    /// A room creaks under pressure: the warning of its burst (ADR 0311).
+    RoomStraining = 53,
+    /// `cell` names its opening, `heel_deg` the metres of sea that pressed on it.
+    RoomBurst = 54,
 }
 
 impl EventKind {
-    pub const COUNT: i32 = EventKind::Slammed as i32 + 1;
+    pub const COUNT: i32 = EventKind::RoomBurst as i32 + 1;
 
     pub fn from_i32(value: i32) -> Option<EventKind> {
         match value {
@@ -190,6 +196,8 @@ impl EventKind {
             50 => Some(EventKind::Kicked),
             51 => Some(EventKind::PulledIn),
             52 => Some(EventKind::Slammed),
+            53 => Some(EventKind::RoomStraining),
+            54 => Some(EventKind::RoomBurst),
             _ => None,
         }
     }
