@@ -195,6 +195,31 @@ fn a_bot_goes_below_decks_for_a_bonus_and_takes_it() {
     assert!(duel.sim.state.bonuses.is_empty(), "gone from aboard");
 }
 
+/// A third body jams a cabin: with two nearer to a bonus and by it, a bot lets it be (ADR 0306).
+#[test]
+fn a_bot_lets_a_bonus_be_that_two_others_stand_nearer_to() {
+    let from = Vec3::new(-6.0, 0.0, 0.0);
+    let beside = [Vec3::new(-0.8, 0.0, 0.6), Vec3::new(-0.8, 0.0, -0.6)];
+    let mut sim = in_the_hold(0.0, None, None);
+    let spot = spot_point(&sim, 0);
+    sims::place(&mut sim, 1, spot + beside[0], 0.0);
+    assert!(
+        goes(&mut sim, tier("normal"), spot + from),
+        "one other by it is a duel"
+    );
+
+    sims::place(&mut sim, 2, spot + beside[1], 0.0);
+    assert!(
+        !goes(&mut sim, tier("normal"), spot + from),
+        "two nearer and by it are a crowd"
+    );
+
+    sims::place(&mut sim, 0, spot + Vec3::new(-0.5, 0.0, 0.0), 0.0);
+    let mut source = shown(&mut sim, tier("normal"));
+    source.next_frame(sim.state.tick);
+    assert!(going(&source), "the nearest of three still goes");
+}
+
 #[test]
 fn a_bot_gives_a_bonus_up_once_the_water_comes_within_its_margin() {
     let profile = tier("normal");
