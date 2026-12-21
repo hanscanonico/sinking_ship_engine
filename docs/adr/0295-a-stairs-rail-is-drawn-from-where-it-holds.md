@@ -27,6 +27,6 @@ run along a wall.
   top corners, alike on three takes: that shot has moved with each change to what is drawn
   or cued, and what ADR 0294's commit said of its drip was a guess. Every ship's drawn
   digest and the steamer's fittings count move.
-- Not done: the 22 sides of those ships that her data rails nowhere and nothing else holds
-  above the foot (the barque's deck ladders): their rail is still drawn and holds nobody.
+- Withdrawn (ADR 0296): 22 sides were said here to be railed nowhere and to hold nobody. The
+  survey's seats swam there; in a match those rails hold.
 - Not seen by the owner.

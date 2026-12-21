@@ -674,6 +674,45 @@ fn a_stairs_rail_holds_a_seat_on_the_stair_from_its_first_panel_and_throws_it_no
     }
 }
 
+/// Under the gallery's edge at the stair's foot, its head came up into it and it was thrown clear.
+#[test]
+fn a_decks_edge_along_a_stair_turns_a_climbing_seat_out_from_under_it_and_throws_it_nowhere() {
+    for step in 0..6 {
+        let from = 0.55 - 0.4 + 0.06 * f64::from(step);
+        let mut layout = staired(Vec2::new(0.19, 0.19));
+        layout.props.clear();
+        layout.platforms.push(ShipPlatform {
+            name: "gallery".into(),
+            area: Rect2::from_xywh(-3.0, 0.55, 5.8, 3.0),
+            height: 2.3,
+            ..ShipPlatform::default()
+        });
+        let mut sim = sims::sim(1, None, Some(layout));
+        sims::place(&mut sim, 0, Vec3::new(-0.5, 0.0, from), 0.0);
+        let walk = sims::frame(0, Vec2::new(1.0, 0.0), 0, f64::NAN);
+        let mut before = sim.state.seats[0].pos;
+        for tick in 0..40 {
+            sims::step_frame(&mut sim, walk, 1);
+            let seat = &sim.state.seats[0];
+            let gone = Vec2::new(seat.pos.x - before.x, seat.pos.z - before.z);
+            let own = Vec2::new(seat.vel.x, seat.vel.z) * Ticks::SECONDS_PER_TICK;
+            assert!(
+                (gone - own).length() < 0.12,
+                "from z {from}, tick {tick}: {gone:?} where {own:?} is its own, at {:?}",
+                seat.pos
+            );
+            before = seat.pos;
+        }
+
+        let seat = &sim.state.seats[0];
+        assert!(
+            seat.pos.y > 2.0 && seat.pos.z < 0.55 - 0.35,
+            "from z {from}: not up the stair clear of the gallery, at {:?}",
+            seat.pos
+        );
+    }
+}
+
 /// A wall across the deck at x 2; seat 1 stands 0.7 m short of it with seat 0 behind.
 fn walled() -> ShipLayout {
     let mut layout = furnished(&[], &[(Vec2::new(2.25, 0.0), Vec2::new(0.5, 6.0))]);

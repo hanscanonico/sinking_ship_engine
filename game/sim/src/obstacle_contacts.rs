@@ -112,7 +112,9 @@ fn gather(
         true => Rect2::new(area.position - half, area.size + (half * 2.0)),
         false => area,
     };
-    let near = s.grid.near_shared(box_, reach_up, head);
+    // On its feet a body is met by a deck its head has yet to come up to (`head_share`).
+    let over = if bevel > 0.0 { HEAD_EASE } else { 0.0 };
+    let near = s.grid.near_shared(box_, reach_up, head + over);
     let mut stair = Surfaces::UNASKED;
     for &surface in near.iter() {
         if surface < first_top {
@@ -193,8 +195,24 @@ fn gather(
         let area = areas[index];
         let closest = point.clamp(area.position, area.end());
         let top = s.height_at(surface, Vec3::new(closest.x, 0.0, closest.y));
-        if !(reach_up < top && head > bottoms[index]) {
+        if !(reach_up < top && head + over > bottoms[index]) {
             continue;
+        }
+
+        let mut eased = 1.0;
+        if head <= bottoms[index] {
+            if surface >= first_ramp || closest == point {
+                continue;
+            }
+
+            if stair == Surfaces::UNASKED {
+                stair = stair_under(s, point, feet, step);
+            }
+
+            eased = head_share(s, stair, bottoms[index] - body_height, feet);
+            if eased <= 0.0 {
+                continue;
+            }
         }
 
         // A slab is all edge: a body there, wholly in under its area, is at no edge of it.
@@ -218,7 +236,15 @@ fn gather(
             continue;
         }
 
-        if !(bevel > 0.0 && rails(s, surface, stair))
+        // A deck's edge along the stair's side holds from the stair's foot: no floor to duck to there.
+        let beside = eased < 1.0
+            && match s.ramps[(stair - first_ramp) as usize].axis {
+                RampAxis::X => closest.x == point.x,
+                RampAxis::Z => closest.y == point.y,
+            }
+            && !ducks_at(s, surface, body, reach_in, bottoms[index] - body_height);
+        if !beside
+            && !(bevel > 0.0 && rails(s, surface, stair))
             && crawls_under(s, surface, body, reach_in, stair)
         {
             continue;
@@ -232,7 +258,7 @@ fn gather(
                 reach_up,
             ))
         } else {
-            let mut reach = reach_of(top);
+            let mut reach = reach_of(top) * eased;
             if surface >= first_ramp && bevel > 0.0 {
                 let ramp = &s.ramps[(surface - first_ramp) as usize];
                 reach *= side_share(ramp, top - reach_up, bevel);
@@ -441,6 +467,42 @@ fn crawls_under(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, sta
 
     let height = s.height_at(ground, at);
     height >= low - step && underside - height >= crawl_height
+}
+
+/// Whether a body come up to `level` has a floor there to duck to under the surface.
+fn ducks_at(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, level: f64) -> bool {
+    let point = Vec2::new(body.ship_point.x, body.ship_point.z);
+    let area = s.areas[surface as usize];
+    let closest = point.clamp(area.position, area.end());
+    let under_it = closest + ((closest - point).normalized() * reach);
+    let at = Vec3::new(under_it.x, level + body.step, under_it.y);
+    let ground = s.highest_at_or_below(at, s.first_top, Surfaces::NONE);
+    if ground == Surfaces::NONE {
+        return false;
+    }
+
+    let height = s.height_at(ground, at);
+    height >= level - body.step && s.bottoms[surface as usize] - height >= body.crawl_height
+}
+
+/// Metres a body on a stair climbs under a deck's edge while that edge takes hold of it, at most.
+const HEAD_EASE: f64 = 0.5;
+
+/// The share of its reach a deck's edge holds a body on a stair by: 1 with its feet at `fits`.
+fn head_share(s: &Surfaces, stair: i32, fits: f64, feet: f64) -> f64 {
+    if stair < s.first_ramp {
+        return 0.0;
+    }
+
+    let ramp = &s.ramps[(stair - s.first_ramp) as usize];
+    let foot = SimMath::min(ramp.start_height, ramp.end_height);
+    let head = SimMath::max(ramp.start_height, ramp.end_height);
+    let over = SimMath::min(fits - foot, HEAD_EASE);
+    if head <= fits || over <= 0.0 {
+        return 0.0;
+    }
+
+    SimMath::clamp(1.0 - (fits - feet) / over, 0.0, 1.0)
 }
 
 /// The share of its reach a stair's side holds a body by, `over` above a step (ADR 0275).
