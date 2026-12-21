@@ -829,3 +829,104 @@ fn a_seat_jumping_on_an_open_deck_steers_as_in_the_air() {
     };
     assert_eq!(flown(deck::rules().mount_control), flown(0.0));
 }
+
+/// Seat 0 shoves once at a prop 0.8 m before it on a bare deck; the match a second on.
+fn shoved_once(prop: ShipProp, fall_over_speed: f64) -> MatchSim {
+    let mut layout = deck::layout("flat_deck");
+    layout.props.push(prop);
+    let mut sim = sims::sim_with(layout, |rules| rules.fall_over_speed = fall_over_speed);
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, 0.0), 0.0);
+    let shove = sims::frame(0, Vec2::ZERO, InputFrame::SHOVE, f64::NAN);
+    sims::step_frame(&mut sim, shove, 1);
+    let idle = sims::frame(0, Vec2::ZERO, 0, f64::NAN);
+    sims::step_frame(&mut sim, idle, Ticks::from_seconds(1.0));
+    sim
+}
+
+#[test]
+fn a_shoved_chair_falls_over_the_way_it_is_sent_and_lies_low() {
+    let chair = sims::chair(Vec3::new(0.8, 0.0, 0.0), 0.0);
+    let (tall, lying) = (chair.height, chair.lying(0));
+    assert!(
+        lying > 0.0 && lying < tall,
+        "a chair lies lower: {lying} of {tall}"
+    );
+    let sim = shoved_once(chair, deck::rules().fall_over_speed);
+    let fallen = &sim.state.props[0];
+    assert_eq!(fallen.fell, 1, "toward her x, the way the shove went");
+    assert!(fallen.fell_at >= 0 && fallen.fell_at < Ticks::from_seconds(0.5));
+    assert!(fallen.pos.x > 1.0, "and it was sent: {}", fallen.pos.x);
+    let surfaces = sim.surfaces.borrow();
+    let top = surfaces.stands.top(0);
+    assert!(
+        (top - lying).abs() < 1e-9,
+        "it stands as high as it lies: {top}"
+    );
+    // Half its height along the way it fell, its own width across.
+    let (x, z) = (fallen.pos.x, fallen.pos.z);
+    assert!(surfaces.stands.covers(0, x + 0.44, z) && !surfaces.stands.covers(0, x + 0.46, z));
+    assert!(surfaces.stands.covers(0, x, z + 0.24) && !surfaces.stands.covers(0, x, z + 0.26));
+}
+
+#[test]
+fn a_seat_walking_into_a_chair_pushes_it_and_it_stands() {
+    let mut layout = deck::layout("flat_deck");
+    layout
+        .props
+        .push(sims::chair(Vec3::new(1.5, 0.0, 0.0), 0.0));
+    let mut sim = sims::sim_with(layout, |_| {});
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, 0.0), 0.0);
+    let walk = sims::frame(0, Vec2::new(1.0, 0.0), 0, f64::NAN);
+    sims::step_frame(&mut sim, walk, Ticks::from_seconds(1.0));
+    assert!(sim.state.props[0].pos.x > 2.0, "pushed along");
+    assert_eq!(sim.state.props[0].fell, 0);
+}
+
+#[test]
+fn a_shoved_table_is_too_squat_to_fall_over() {
+    let table = sims::table(Vec3::new(1.0, 0.0, 0.0));
+    assert_eq!((table.lying(0), table.lying(1)), (0.0, 0.0));
+    let sim = shoved_once(table, deck::rules().fall_over_speed);
+    assert!(sim.state.props[0].pos.x > 1.2, "sent all the same");
+    assert_eq!(sim.state.props[0].fell, 0);
+}
+
+#[test]
+fn under_the_references_rules_a_shoved_chair_stands() {
+    let sim = shoved_once(sims::chair(Vec3::new(0.8, 0.0, 0.0), 0.0), 0.0);
+    assert_eq!(sim.state.props[0].fell, 0);
+    assert!(sim.state.props[0].pos.x > 1.0, "sent all the same");
+}
+
+#[test]
+fn a_stack_of_luggage_falls_over_its_narrow_way_only() {
+    let kinds = Arc::new(PropKinds::new(&matches::root()));
+    let luggage = ShipProp {
+        kinds: Some(Arc::clone(&kinds)),
+        kind: "luggage".into(),
+        pos: Vec3::new(0.0, 0.0, 0.9),
+        radius: 0.05,
+        half: Vec2::new(0.45, 0.2),
+        height: 0.92,
+        mass: 40.0,
+        grip_angle_deg: 20.0,
+        friction: 6.5,
+        ..ShipProp::default()
+    };
+    assert_eq!(
+        luggage.lying(0),
+        0.0,
+        "a metre wide along her x: too squat that way"
+    );
+    assert!((luggage.lying(1) - 0.5).abs() < 1e-9);
+    let (half, height) = luggage.laid(3);
+    assert!((half - Vec2::new(0.45, 0.41)).length() < 1e-9 && (height - 0.5).abs() < 1e-9);
+    // Shoved along her x, the way it cannot fall; turned a quarter, the way it can.
+    let mut along = luggage;
+    along.pos = Vec3::new(1.2, 0.0, 0.0);
+    let mut across = along.clone();
+    (across.half, across.pos.x) = (Vec2::new(0.2, 0.45), 0.9);
+    let speed = deck::rules().fall_over_speed;
+    assert_eq!(shoved_once(along, speed).state.props[0].fell, 0);
+    assert_eq!(shoved_once(across, speed).state.props[0].fell, 1);
+}

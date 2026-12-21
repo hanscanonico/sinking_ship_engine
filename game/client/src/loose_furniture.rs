@@ -70,6 +70,9 @@ impl LooseFurniture {
         let entries = at
             .game
             .and_then(|game| Some((props(game.then)?, props(game.now)?, game.alpha)));
+        let time = at.game.map_or(0.0, |game| {
+            drawing::loose_view::time_of(&game.then.snapshot, &game.now.snapshot, game.alpha)
+        });
         for piece in &mut self.pieces {
             let prop = &self.layout.props[piece.prop];
             let home = drawing::axes::point(prop.pos);
@@ -80,7 +83,7 @@ impl LooseFurniture {
                         continue;
                     };
                     let was = were.get(piece.prop).unwrap_or(is);
-                    let still = Arc::ptr_eq(was, is);
+                    let still = Arc::ptr_eq(was, is) && drawing::loose_view::settled(is, time);
                     let rested = (piece.rested.as_ref())
                         .filter(|rested| still && Arc::ptr_eq(&rested.entry, is));
                     match rested {
@@ -88,7 +91,7 @@ impl LooseFurniture {
                         None => {
                             piece.rested = None;
                             let stood = drawing::loose_view::furniture_moved(
-                                prop, piece.prop, was, is, *alpha,
+                                prop, piece.prop, was, is, *alpha, time,
                             );
                             let Some((pos, moved)) = stood else {
                                 continue;

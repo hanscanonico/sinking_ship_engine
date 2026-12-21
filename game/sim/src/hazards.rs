@@ -64,7 +64,9 @@ pub struct Hazards {
     pub never_rest: bool,
     rules: Arc<BrawlRules>,
     layout: Arc<ShipLayout>,
+    /// Each as it stands or lies now: a fallen one's half and height are those it lies in.
     props: Vec<ShipProp>,
+    fell: Vec<i32>,
     kinds: Vec<Arc<PropKind>>,
     solid: Vec<u8>,
     grips: Vec<f64>,
@@ -167,7 +169,9 @@ impl Hazards {
             least_grip = SimMath::min(least_grip, prop.grip_angle_deg);
         }
 
-        let boxes = props.iter().any(|prop| prop.half != Vec2::ZERO);
+        let falls = |prop: &ShipProp| prop.lying(0) > 0.0 || prop.lying(1) > 0.0;
+        let boxes = props.iter().any(|prop| prop.half != Vec2::ZERO)
+            || (rules.fall_over_speed > 0.0 && props.iter().any(falls));
         let at_rest = PropStands::new(&config.ship, SpatialIndex::bounds_of(&config.ship));
         let doors = surfaces.borrow().doors.borrow().count() as usize;
         let stagger_ticks = Ticks::from_seconds(rules.stagger);
@@ -179,6 +183,7 @@ impl Hazards {
             never_rest: false,
             rules,
             layout,
+            fell: vec![0; props.len()],
             props,
             kinds,
             solid,
@@ -234,6 +239,7 @@ impl Hazards {
         tick: i32,
         events: &mut Vec<SimEvent>,
     ) {
+        self.shape(state);
         let here = pose.of_piece(self.piece);
         // Off her decks a funnel strikes nobody: the bodies' points are in another frame.
         if state.up[self.piece as usize] == Up::Deck as i32 {
@@ -528,6 +534,7 @@ impl Hazards {
                 continue;
             }
 
+            self.at_rest.shape(crate_);
             self.at_rest.put(crate_.prop, crate_.pos);
             self.rested_on[crate_.prop as usize] = crate_.surface;
             self.rest_cells[crate_.prop as usize] = Self::UNKNOWN_CELL;
@@ -807,9 +814,55 @@ impl Hazards {
             sent = (sent / SimMath::round_to_single(mass)).held();
         }
 
+        let before = Vec2::new(crate_.vel.x, crate_.vel.z);
         crate_.vel = Vec3::new(sent.x, crate_.vel.y, sent.y);
         crate_.shoved_by = hit.shover;
         crate_.shoved_at = tick;
+        self.falls_over(crate_, before, tick);
+    }
+
+    /// A strike that changed a light, slender prop's speed by `fall_over_speed` lays it that way.
+    fn falls_over(&self, crate_: &mut PropState, before: Vec2, tick: i32) {
+        let speed = self.rules.fall_over_speed;
+        let index = crate_.prop as usize;
+        if speed <= 0.0
+            || crate_.fell != 0
+            || crate_.body != PropBody::Grounded
+            || self.solid[index] == 0
+            || !self.kinds[index].harmless
+        {
+            return;
+        }
+
+        // The way it can lie that the strike sent it most.
+        let change = Vec2::new(crate_.vel.x, crate_.vel.z) - before;
+        let prop = &self.layout.props[index];
+        let along = if prop.lying(0) > 0.0 { change.x } else { 0.0 };
+        let across = if prop.lying(1) > 0.0 { change.y } else { 0.0 };
+        let (axis, sent) = if SimMath::abs(along) >= SimMath::abs(across) {
+            (0, along)
+        } else {
+            (1, across)
+        };
+        if SimMath::abs(sent) < speed {
+            return;
+        }
+
+        crate_.fell = 1 + (2 * axis) + i32::from(sent < 0.0);
+        crate_.fell_at = tick;
+    }
+
+    /// Each prop's box brought to how it stands or lies in the state.
+    fn shape(&mut self, state: &MatchState) {
+        for crate_ in &state.props {
+            let index = crate_.prop as usize;
+            if self.fell[index] != crate_.fell {
+                self.fell[index] = crate_.fell;
+                let (half, height) = self.layout.props[index].laid(crate_.fell);
+                self.props[index].half = half;
+                self.props[index].height = height;
+            }
+        }
     }
 
     /// True when the span is broken: gone from Surfaces at once.
@@ -872,7 +925,9 @@ impl Hazards {
         body = body + (normal * (parting * mass / total * meeting));
         cargo = cargo - (normal * (parting * self.rules.body_mass / total * meeting));
         player.vel = Vec3::new(body.x, player.vel.y, body.y);
+        let before = Vec2::new(crate_.vel.x, crate_.vel.z);
         crate_.vel = Vec3::new(cargo.x, crate_.vel.y, cargo.y);
+        self.falls_over(crate_, before, tick);
         if player.last_hit_by != -1 && tick - player.last_hit_at < self.credit_window_ticks {
             crate_.shoved_by = player.last_hit_by;
             crate_.shoved_at = tick;
@@ -1219,11 +1274,18 @@ impl Hazards {
         let total = mass + other_mass;
         mine = mine + (normal * (parting * other_mass / total * meeting));
         theirs = theirs - (normal * (parting * mass / total * meeting));
+        let was = (
+            Vec2::new(props[mine_at].vel.x, props[mine_at].vel.z),
+            Vec2::new(props[theirs_at].vel.x, props[theirs_at].vel.z),
+        );
         props[mine_at].vel = Vec3::new(mine.x, props[mine_at].vel.y, mine.y);
         props[theirs_at].vel = Vec3::new(theirs.x, props[theirs_at].vel.y, theirs.y);
         if !impact {
             return;
         }
+
+        self.falls_over(&mut props[mine_at], was.0, tick);
+        self.falls_over(&mut props[theirs_at], was.1, tick);
 
         let (hitter, struck) = if toward >= back {
             (mine_at, theirs_at)

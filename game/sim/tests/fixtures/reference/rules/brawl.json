@@ -37,6 +37,7 @@
   "grab_buffer": 0.3,
   "slam_speed": 4.0,
   "mount_control": 1.0,
+  "fall_over_speed": 3.0,
   "grab_touching": true,
   "grip_angle_deg": 14.0,
   "slide_friction": 4.0,

@@ -53,6 +53,9 @@ pub struct PropState {
     pub shoved_at: i32,
     /// The one truth of who holds what: never kept on the seat. Held, pos rides at its feet.
     pub holder: i32,
+    /// 0 upright; fallen over toward her x 1, back along it 2, her z 3, back 4 (ADR 0302).
+    pub fell: i32,
+    pub fell_at: i32,
     /// Handed out again while no field changed, so readers and the WireCodec skip a resting crate.
     entry: Arc<Snapshot>,
     made_body: i32,
@@ -62,10 +65,11 @@ pub struct PropState {
     made_shoved_by: i32,
     made_shoved_at: i32,
     made_holder: i32,
+    made_fell: i32,
 }
 
 /// What ToDict() carries, in its order (SnapshotField).
-pub(crate) static PROP_FIELDS: [Row; 8] = [
+pub(crate) static PROP_FIELDS: [Row; 10] = [
     Row::new("prop", Kind::Int),
     Row::new("body", Kind::Int).keyed("state"),
     Row::new("pos", Kind::Lengths),
@@ -74,6 +78,8 @@ pub(crate) static PROP_FIELDS: [Row; 8] = [
     Row::new("shoved_by", Kind::Int),
     Row::new("shoved_at", Kind::Int),
     Row::new("holder", Kind::Int),
+    Row::new("fell", Kind::Int),
+    Row::new("fell_at", Kind::Int),
 ];
 
 impl PropState {
@@ -91,6 +97,8 @@ impl PropState {
             shoved_by: -1,
             shoved_at: -1,
             holder: -1,
+            fell: 0,
+            fell_at: -1,
             entry: Arc::new(Snapshot::new()),
             made_body: -1,
             made_pos: Vec3::ZERO,
@@ -99,6 +107,7 @@ impl PropState {
             made_shoved_by: 0,
             made_shoved_at: 0,
             made_holder: 0,
+            made_fell: 0,
         }
     }
 
@@ -210,6 +219,8 @@ impl PropState {
         entry.insert("shoved_by".into(), SnapValue::Int(self.shoved_by));
         entry.insert("shoved_at".into(), SnapValue::Int(self.shoved_at));
         entry.insert("holder".into(), SnapValue::Int(self.holder));
+        entry.insert("fell".into(), SnapValue::Int(self.fell));
+        entry.insert("fell_at".into(), SnapValue::Int(self.fell_at));
         self.keep(Arc::new(entry));
         self.entry.clone()
     }
@@ -225,6 +236,8 @@ impl PropState {
         crate_.shoved_by = int("shoved_by");
         crate_.shoved_at = int("shoved_at");
         crate_.holder = int("holder");
+        crate_.fell = int("fell");
+        crate_.fell_at = int("fell_at");
         crate_.keep(entry.clone());
         crate_
     }
@@ -235,6 +248,7 @@ impl PropState {
             && self.made_vel == self.vel
             && self.made_surface == self.surface
             && self.made_holder == self.holder
+            && self.made_fell == self.fell
             && self.made_shoved_by == self.shoved_by
             && self.made_shoved_at == self.shoved_at
         {
@@ -251,6 +265,7 @@ impl PropState {
         self.made_vel = self.vel;
         self.made_surface = self.surface;
         self.made_holder = self.holder;
+        self.made_fell = self.fell;
         self.made_shoved_by = self.shoved_by;
         self.made_shoved_at = self.shoved_at;
     }

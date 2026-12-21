@@ -16,6 +16,8 @@ pub struct PropStands {
     /// A box's inner half along her x and z (ShipProp.half); zero for a circle.
     pub halves: Vec<Vec2>,
     pub heights: Vec<f64>,
+    /// Per prop, its inner half and height upright, fallen along her x, and along her z.
+    shapes: Vec<[(Vec2, f64); 3]>,
     pub solid: Vec<u8>,
     /// 1 for a solid prop whose top is a lid (PropKind.Lid).
     pub lids: Vec<u8>,
@@ -49,6 +51,7 @@ impl PropStands {
         let mut radii = Vec::with_capacity(count);
         let mut halves = Vec::with_capacity(count);
         let mut heights = Vec::with_capacity(count);
+        let mut shapes = Vec::with_capacity(count);
         let mut solid = Vec::with_capacity(count);
         let mut lids = Vec::with_capacity(count);
         let mut widest = 0.0;
@@ -59,9 +62,13 @@ impl PropStands {
             radii.push(prop.radius);
             halves.push(prop.half);
             heights.push(prop.height);
+            shapes.push([prop.laid(0), prop.laid(1), prop.laid(3)]);
             solid.push(u8::from(kind.solid));
             lids.push(u8::from(kind.solid && kind.lid));
             widest = SimMath::max(widest, prop.reach());
+            if prop.lying(0) > 0.0 || prop.lying(1) > 0.0 {
+                widest = SimMath::max(widest, prop.height * 0.5);
+            }
         }
 
         let columns = SimMath::max_i32(1, SimMath::ceil_to_int(bounds.size.x / Self::CELL));
@@ -71,6 +78,7 @@ impl PropStands {
             radii,
             halves,
             heights,
+            shapes,
             solid,
             lids,
             feet: vec![Vec3::ZERO; count],
@@ -106,6 +114,7 @@ impl PropStands {
             }
 
             self.marked[prop] = 1;
+            self.shape(crate_);
             if self.gone[prop] == 0 {
                 still += 1;
                 if self.feet[prop] == crate_.pos {
@@ -134,10 +143,19 @@ impl PropStands {
             PropBody::Grounded | PropBody::Airborne | PropBody::Floating
         );
         if loose && self.solid[crate_.prop as usize] == 1 {
+            self.shape(crate_);
             self.put(crate_.prop, crate_.pos);
         } else {
             self.take(crate_.prop);
         }
+    }
+
+    /// Fallen over, its box is the one it lies in (ADR 0302).
+    pub fn shape(&mut self, crate_: &PropState) {
+        let prop = crate_.prop as usize;
+        let (half, height) = self.shapes[prop][((crate_.fell + 1) / 2) as usize];
+        self.halves[prop] = half;
+        self.heights[prop] = height;
     }
 
     /// Whatever its kind.

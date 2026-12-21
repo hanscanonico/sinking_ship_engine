@@ -33,6 +33,7 @@ pub fn reference_rules() -> BrawlRules {
     rules.grab_buffer = 0.0;
     rules.slam_speed = 0.0;
     rules.mount_control = 0.0;
+    rules.fall_over_speed = 0.0;
     rules.grab_touching = false;
     rules
 }
