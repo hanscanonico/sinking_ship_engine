@@ -1,6 +1,6 @@
 # 0125 — Worktrees swept once merged; the ADR index merged by union
 
-Status: accepted (2026-12-13)
+Status: accepted (2026-12-13); revised by 0310, 0315
 
 ## Context
 

@@ -7,7 +7,9 @@ prune           what prune takes, shown; with --yes, removed (its folder, target
                 its branch). Taken: a worktree with nothing uncommitted whose branch (or detached
                 HEAD) origin/main already holds, idle for --idle hours (default 2); and a folder
                 in .claude/worktrees that is no worktree (what a removal or a stray output left),
-                as idle. Never the main checkout, nor the one this runs in.
+                as idle. Never the main checkout, nor the one this runs in, nor one holding over
+                200 MB of outputs git ignores (films, shots, soaks): look at them, move what is
+                worth keeping, then remove it by name.
 remove NAME     that one, by its folder's name, with its branch, however lately touched: for the
                 session whose work it was, once merged. Refused with uncommitted files or commits
                 not on origin/main. Files a program still holds (rust-analyzer: the proc macros'
@@ -27,6 +29,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HOUR = 3600.0
+# MB of outputs a sweep may take without asking: a session's shots and logs, not its films.
+OUTPUTS = 200.0
 
 
 def git(*args, cwd=None):
@@ -63,6 +67,41 @@ def idle_hours(path, now):
     places = [path] + ([Path(git_dir.strip()) / n for n in ("index", "HEAD")] if git_dir else [])
     times = [p.stat().st_mtime for p in places if p.exists()]
     return (now - max(times)) / HOUR if times else float("inf")
+
+
+def megabytes(path):
+    """What a file or folder holds, links not followed."""
+    if path.is_file():
+        return path.stat().st_size / 1e6
+    total = 0
+    for folder, _, names in os.walk(path):
+        for name in names:
+            try:
+                total += os.lstat(os.path.join(folder, name)).st_size
+            except OSError:
+                continue
+    return total / 1e6
+
+
+def outputs(path, stray):
+    """What a worktree holds that git ignores, its build left out: (MB, the largest's name)."""
+    if stray:
+        names = [p.name for p in path.iterdir()]
+    else:
+        said = git("--no-optional-locks", "status", "--porcelain", "--ignored", "-z", cwd=path)
+        names = [e[3:].rstrip("/") for e in (said or "").split("\0") if e.startswith("!! ")]
+    sizes = {name: megabytes(path / name) for name in names if name != "target"}
+    return sum(sizes.values()), max(sizes, key=sizes.get, default="")
+
+
+def outputs_reason(row):
+    """Why a sweep that would take `row` leaves it for its outputs, or ""."""
+    size, largest = outputs(row["path"], row["stray"])
+    return (
+        f"{size / 1000:.1f} GB of outputs ({largest}): look, then `remove`"
+        if size > OUTPUTS
+        else ""
+    )
 
 
 def survey(idle_limit, now=None):
@@ -136,6 +175,9 @@ def remove_named(name):
     if row["why"]:
         print(f"kept {row['path']}: {row['why']}")
         return 1
+    size, largest = outputs(row["path"], row["stray"])
+    if size > OUTPUTS:
+        print(f"with its outputs, {size / 1000:.1f} GB ({largest})")
     try:
         print(remove(row))
     except OSError as error:
@@ -159,6 +201,8 @@ def main(arguments):
         return 2
     git("fetch", "--quiet", "origin", "main")
     rows = survey(idle_limit)
+    for row in rows:
+        row["why"] = row["why"] or outputs_reason(row)
     for row in rows:
         mark = "prune" if not row["why"] else "keep "
         what = "stray folder" if row["stray"] else (row["branch"] or "(detached)")
