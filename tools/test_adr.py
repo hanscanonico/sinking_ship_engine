@@ -74,6 +74,10 @@ class Adr(unittest.TestCase):
         (tree / "docs" / "adr").mkdir(parents=True)
         (tree / "docs" / "adr" / "0007-elsewhere.md").write_text("# 0007\n", encoding="utf-8")
         self.assertEqual(adr.next_number(), "0008")
+        (tree / "code.rs").write_text(f"// ADR 0009, not written; ADR {9999}\n", encoding="utf-8")
+        self.assertEqual(adr.next_number(), "0010", "cited there, its file still to come")
+        (self.root / "code.rs").write_text("// Mine: ADR 0010.\n", encoding="utf-8")
+        self.assertEqual(adr.next_number(), "0010", "this checkout's own is still its own")
 
     def test_renumber_moves_every_reference(self):
         adr.renumber("0002", "0005")

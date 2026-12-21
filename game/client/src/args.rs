@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use drawing::dusk::TimeOfDay;
 
@@ -193,6 +194,13 @@ const FLAGS: &[Flag] = &[
         "the GPU to this run alone, for what is timed (exit 3 if another is on)",
     ),
     flag(
+        "--wait",
+        One,
+        "S",
+        true,
+        "up to S seconds waited for a place on the GPU before exit 3",
+    ),
+    flag(
         "--unseen",
         Nothing,
         "",
@@ -287,6 +295,7 @@ pub struct Args {
     pub menu: bool,
     pub unseen: bool,
     pub alone: bool,
+    pub wait: Option<Duration>,
     pub log: Option<String>,
     pub quit_after: Option<f64>,
     pub speed: Option<f64>,
@@ -441,6 +450,7 @@ impl Args {
             menu: on("--menu"),
             unseen: on("--unseen"),
             alone: on("--alone"),
+            wait: whole("--wait").transpose()?.map(Duration::from_secs),
             log: one("--log"),
             quit_after: number("--quit-after").transpose()?,
             server: one("--server"),
@@ -535,6 +545,7 @@ mod tests {
             "--shot a.png --ship titanic --ticks 200 --room engine --near 3 --outside",
             "--shot a.png --ticks 9000 --outside --time=night --sun 4 --spray",
             "--play --frames 600 --seats 128",
+            "--play --frames 600 --alone --wait 600",
             "--settings playtest-out/s --grab 30 a.png",
             "--bake",
             "--autopilot --drive scripts/trailers/announce.txt --record trailers-out/announce --fps 30 --size 1920x1080",

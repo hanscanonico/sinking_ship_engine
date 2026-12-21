@@ -82,8 +82,11 @@ serde_json = "1"
 # Tracks wgpu's major version: the shader tests parse WGSL as wgpu does.
 naga = { version = "31", features = ["wgsl-in"] }
 
+# Lines for a panic's backtrace, no variables for a debugger: a test's exe is 48 MB, not 154
+# (ADR 0313). With a debugger: CARGO_PROFILE_DEV_DEBUG=full.
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
