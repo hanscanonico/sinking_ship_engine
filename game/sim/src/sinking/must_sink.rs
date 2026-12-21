@@ -735,7 +735,8 @@ impl MustSink {
             flooded[structure.cell_named(&opening.joins[0]) as usize] = 1;
         }
 
-        let ways = Self::ways(structure, damage, if sea.failures { failing } else { 0.0 });
+        let failing = if sea.failures { failing } else { 0.0 };
+        let ways = Self::ways(structure, damage, failing, sea.pressure);
         let own = Self::own(structure, sea);
         let mut tilt = vec![0.0, 0.0, 0.0];
         for pass in 0..2 {
@@ -909,7 +910,12 @@ impl MustSink {
     }
 
     /// A shut one passes under its failing head times `failing`; one that never gives is no way.
-    fn ways(structure: &ShipStructure, damage: &HitDamage, failing: f64) -> Vec<Way> {
+    fn ways(
+        structure: &ShipStructure,
+        damage: &HitDamage,
+        failing: f64,
+        pressure: bool,
+    ) -> Vec<Way> {
         let mut ways = Vec::new();
         let mut openings = structure.openings.clone();
         openings.extend(damage.openings.iter().cloned());
@@ -918,6 +924,11 @@ impl MustSink {
         }
 
         for opening in &openings {
+            let burst = opening.kind == OpeningKind::Burst;
+            if burst && !pressure {
+                continue;
+            }
+
             let mut shut =
                 opening.starts == OpeningStart::Shut && !damage.left_open.contains(&opening.name);
             shut = shut || (opening.shuts_at_hit && !damage.jammed.contains(&opening.name));
@@ -930,7 +941,7 @@ impl MustSink {
                     f64::INFINITY
                 };
                 let hinged = !opening.opens_toward.is_empty();
-                if opening.leak_head > 0.0 && (opening.leak_area > 0.0 || hinged) {
+                if !burst && opening.leak_head > 0.0 && (opening.leak_area > 0.0 || hinged) {
                     under = SimMath::min(under, opening.leak_head);
                 }
 

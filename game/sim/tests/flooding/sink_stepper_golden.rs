@@ -32,12 +32,16 @@ fn goldens() -> Vec<String> {
 
 #[test]
 fn the_barge_level_floods_as_godots_to_the_last_bit() {
-    Flood::new("barge_level", barge(), true).run();
+    crate::common::on_reference(|| {
+        Flood::new("barge_level", barge(), true).run();
+    });
 }
 
 #[test]
 fn the_barge_floods_as_godots_to_the_last_bit() {
-    Flood::new("barge", barge(), true).run();
+    crate::common::on_reference(|| {
+        Flood::new("barge", barge(), true).run();
+    });
 }
 
 #[test]
@@ -49,7 +53,9 @@ fn the_steamer_as_godot_steps_her_floods_as_godots_to_the_last_bit() {
 
 #[test]
 fn the_titanic_as_godot_steps_her_floods_as_godots_to_the_last_bit() {
-    Flood::new("titanic", structure_as_godot_steps("titanic"), true).run();
+    crate::common::on_reference(|| {
+        Flood::new("titanic", structure_as_godot_steps("titanic"), true).run();
+    });
 }
 
 #[test]
@@ -68,7 +74,9 @@ fn the_steamer_as_loaded_floods_as_godots_while_the_same_things_give_way() {
 
 #[test]
 fn the_titanic_as_loaded_floods_as_godots_while_the_same_things_give_way() {
-    a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("titanic", 12);
+    crate::common::on_reference(|| {
+        a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("titanic", 12);
+    });
 }
 
 #[test]

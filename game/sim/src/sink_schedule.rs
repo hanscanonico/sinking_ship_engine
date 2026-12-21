@@ -5,6 +5,7 @@ use crate::basis::Basis;
 use crate::funnel_fall::FunnelFall;
 use crate::index_rules::IndexRules;
 use crate::match_config::MatchConfig;
+use crate::room_burst::RoomBurst;
 use crate::seed_streams::SeedStreams;
 use crate::ship_layout::ShipLayout;
 use crate::ship_pose::ShipPose;
@@ -116,6 +117,8 @@ pub struct SinkSchedule {
     failed_names: Vec<String>,
     failed_states: Vec<u8>,
     falls: Vec<FunnelFall>,
+    /// In the timeline's order.
+    bursts: Vec<RoomBurst>,
     aground_tick: i32,
     /// The C# subclasses' overrides; None for the match's own.
     hooks: Option<Arc<dyn SinkScheduleHooks>>,
@@ -282,6 +285,7 @@ impl SinkSchedule {
             failed_names: Vec::new(),
             failed_states: Vec::new(),
             falls: Vec::new(),
+            bursts: Vec::new(),
             aground_tick: -1,
             hooks: None,
             cache: Mutex::new(PoseCache::default()),
@@ -351,7 +355,12 @@ impl SinkSchedule {
         }
 
         for timeline_event in &timeline.events {
-            let tick = schedule.tick_of(timeline_event.seconds);
+            let mut tick = schedule.tick_of(timeline_event.seconds);
+            if timeline_event.kind == TimelineEventKind::Straining {
+                let bursts = schedule.tick_of(timeline_event.seconds + timeline_event.lasts);
+                tick = RoomBurst::warned_at(tick, bursts, physics.burst_warning);
+            }
+
             schedule.physics_events.push(SimEvent::physics(
                 tick,
                 timeline_event.kind as i32,
@@ -371,6 +380,24 @@ impl SinkSchedule {
                     let ends = schedule.tick_of(timeline_event.seconds + timeline_event.lasts);
                     schedule.lurch_ticks.push(ends);
                     schedule.lurch_heels.push(timeline_event.heel_deg);
+                }
+                TimelineEventKind::Burst => {
+                    schedule.failed_ticks.push(tick);
+                    schedule.failed_names.push(timeline_event.name.clone());
+                    schedule.failed_states.push(2);
+                    let warned = schedule.tick_of(timeline_event.warned);
+                    let opening = schedule
+                        .failing
+                        .iter()
+                        .find(|opening| opening.name == timeline_event.name)
+                        .expect("a burst among what can fail");
+                    schedule.bursts.push(RoomBurst {
+                        opening: opening.clone(),
+                        warned_at: RoomBurst::warned_at(warned, tick, physics.burst_warning),
+                        at: tick,
+                        head: timeline_event.heel_deg,
+                        piece: timeline_event.piece,
+                    });
                 }
                 TimelineEventKind::Leaking | TimelineEventKind::GaveWay => {
                     schedule.failed_ticks.push(tick);
@@ -1139,6 +1166,10 @@ impl SinkSchedule {
     }
 
     /// Godot's scheduled(): a class and a function cannot share a name here.
+    pub fn bursts(&self) -> &[RoomBurst] {
+        &self.bursts
+    }
+
     pub fn scheduled_events(&self) -> &[Scheduled] {
         &self.events
     }

@@ -152,6 +152,11 @@ pub struct BrawlRules {
     pub blast_reach: f64,
     pub blast_speed: f64,
     pub blast_full_air: f64,
+    /// Metres, m/s, metres of sea and seconds: what a room bursting does (ADR 0311); 0 for nothing.
+    pub burst_reach: f64,
+    pub burst_speed: f64,
+    pub burst_full_head: f64,
+    pub burst_stagger: f64,
     /// Under a deck with no air over the water, or dunked by a dive or a pour.
     pub breath_meter: f64,
     pub breath_regen: f64,
@@ -302,6 +307,10 @@ impl Default for BrawlRules {
             blast_reach: 0.0,
             blast_speed: 0.0,
             blast_full_air: 0.0,
+            burst_reach: 0.0,
+            burst_speed: 0.0,
+            burst_full_head: 0.0,
+            burst_stagger: 0.0,
             breath_meter: 0.0,
             breath_regen: 0.0,
             cold_meter: 0.0,
@@ -547,11 +556,18 @@ impl BrawlRules {
             ("slam_speed", self.slam_speed),
             ("mount_control", self.mount_control),
             ("fall_over_speed", self.fall_over_speed),
+            ("burst_reach", self.burst_reach),
+            ("burst_speed", self.burst_speed),
+            ("burst_stagger", self.burst_stagger),
         ];
         for (field, value) in not_negative {
             if value < 0.0 {
                 found.push(format!("brawl rules: {field} must not be negative"));
             }
+        }
+
+        if self.burst_reach > 0.0 && self.burst_full_head <= 0.0 {
+            found.push("brawl rules: burst_full_head must be positive".to_string());
         }
 
         let cones = [

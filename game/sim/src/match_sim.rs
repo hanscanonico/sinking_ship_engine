@@ -382,6 +382,7 @@ impl MatchSim {
                     &feet_before,
                 );
                 Self::thaw(&mut self.state, &here);
+                self.burst(piece, &here, &pose_now.of_piece(piece), tick, &mut events);
                 let hazards = self.hazards.clone();
                 hazards
                     .borrow_mut()
@@ -1400,6 +1401,75 @@ impl MatchSim {
             self.hitstop_charged_ticks as f64,
             self.charge_weight(shover),
         ))
+    }
+
+    /// A room giving way this tick throws who and what stands before it (ADR 0311).
+    fn burst(
+        &mut self,
+        piece: i32,
+        live: &[i32],
+        here: &Arc<ShipPose>,
+        tick: i32,
+        events: &mut Vec<SimEvent>,
+    ) {
+        let schedule = Arc::clone(&self.schedule);
+        for burst in schedule.bursts() {
+            if burst.at != tick || burst.piece != piece {
+                continue;
+            }
+
+            let structure = schedule.structure_of(piece);
+            let up = self.state.up[piece as usize];
+            for &seat in live {
+                let player = &self.state.seats[seat as usize];
+                if player.is_climbing() {
+                    continue;
+                }
+
+                let height = self.movement.borrow().height_of(player);
+                let feet = Faces::to_ship(up) * player.pos;
+                let Some(sent) = burst.throws(&self.rules, &structure, here, feet, height) else {
+                    continue;
+                };
+                let sent = Faces::to_frame(up) * sent;
+                if self.thrown_by(seat, sent, tick) {
+                    events.push(SimEvent::knocked_down(tick, seat, burst.cell()));
+                }
+            }
+
+            if up == Up::Deck as i32 {
+                self.hazards
+                    .borrow()
+                    .burst(&mut self.state, burst, &structure, here, tick);
+            }
+        }
+    }
+
+    /// Whether it lost its feet: a brace that faces it keeps them.
+    fn thrown_by(&mut self, seat: i32, sent: Vec3, tick: i32) -> bool {
+        let away = Vec2::new(sent.x, sent.z);
+        let player = &mut self.state.seats[seat as usize];
+        if player.is_hanging() {
+            Movement::let_go(player);
+        }
+
+        let braced =
+            player.bracing && player.braced_against(away.normalized(), self.rules.brace_arc_deg);
+        let away = if braced {
+            away * (1.0 - self.rules.brace_reduction)
+        } else {
+            player.stagger_ticks = SimMath::max_i32(
+                player.stagger_ticks,
+                Ticks::from_seconds(self.rules.burst_stagger),
+            );
+            player.staggered_at = tick;
+            player.bracing = false;
+            Self::enter(player, PlayerAction::Idle);
+            away
+        };
+        let rise = player.vel.y;
+        player.freeze(Vec3::new(away.x, rise, away.y), self.hitstop_ticks);
+        !braced
     }
 
     fn charge_weight(&self, shover: &PlayerState) -> f64 {

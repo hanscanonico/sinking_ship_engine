@@ -131,6 +131,16 @@ impl FailurePlanner {
             });
         }
 
+        let mut splinters = FxCue::new(What::Splinters, tick, opening.centre);
+        splinters.strength = BURST_SPLINTERS;
+        cues.push(splinters);
+
+        // With no water over its foot, trapped air alone burst it.
+        let foot = opening.centre - Vec3::UP * (opening.size.y * 0.5);
+        if levels[0].max(levels[1]) <= pose.world_height(foot) {
+            return;
+        }
+
         let into = if levels[0] >= levels[1] { 1 } else { 0 };
         let axis = opening.facing() as usize;
         let sign = match (middles[into], middles[1 - into]) {
@@ -162,7 +172,6 @@ impl FailurePlanner {
             Vec3::new(0.0, 0.0, 1.0)
         };
         let reach = half.dot(along);
-        let foot = opening.centre - Vec3::UP * half.y;
         let head = (levels[0] - levels[1]).abs();
         let rise = LEAST_RISE + (MOST_RISE - LEAST_RISE) * (head / BURST_HEAD).clamp(0.0, 1.0);
         let mut spray = FxCue::new(What::Spray { rise }, tick, foot - along * reach);
@@ -171,9 +180,6 @@ impl FailurePlanner {
         spray.strength = 1.0;
         spray.inside = middles[into].is_some();
         cues.push(spray);
-        let mut splinters = FxCue::new(What::Splinters, tick, opening.centre);
-        splinters.strength = BURST_SPLINTERS;
-        cues.push(splinters);
     }
 
     /// The sea is thrown up only where its top goes over her side.

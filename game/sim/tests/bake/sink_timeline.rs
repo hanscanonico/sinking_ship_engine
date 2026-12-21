@@ -330,6 +330,7 @@ fn every_warning_comes_before_its_event() {
     let steamer = Steamer::new();
     let mut lurches = 0;
     let mut falls = 0;
+    let mut bursts = 0;
     let mut timelines = vec![steamer.bake(data::hit("steep"), None).timeline()];
     for seed in 1..13 {
         timelines.push(
@@ -357,6 +358,17 @@ fn every_warning_comes_before_its_event() {
                     warning.kind == EventKind::FunnelStraining && warning.seconds == happened.warned
                 });
                 assert!(creaked, "its creak at its warning's second");
+                continue;
+            }
+
+            if happened.kind == EventKind::Burst {
+                let strained = timeline.events.iter().any(|warning| {
+                    warning.kind == EventKind::Straining
+                        && warning.name == happened.name
+                        && warning.seconds == happened.warned
+                });
+                assert!(strained, "{} strains at its warning", happened.name);
+                bursts += 1;
                 continue;
             }
 
@@ -389,6 +401,7 @@ fn every_warning_comes_before_its_event() {
 
     assert!(lurches > 0, "lurches among them");
     assert!(falls > 0, "and funnels' falls");
+    assert!(bursts > 0, "and rooms bursting");
 }
 
 #[test]

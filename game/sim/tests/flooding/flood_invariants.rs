@@ -27,10 +27,31 @@ fn every_step_of_the_fleets_sure_hits_keeps_the_invariants() {
         Law::Boyle,
     ];
     for ship in SHIPS {
-        let watch = watched(ship, stepper(ship), SinkBake::EVERY_STEP);
+        let calm = Arc::new(calm());
+        let watch = watched_on(ship, stepper_on(ship, &calm), SinkBake::EVERY_STEP, calm);
         let mut watch = watch.borrow_mut();
         let counts = watch.counts.clone();
         assert!(watch.steps > 0, "{ship}'s bake was watched");
+        for law in laws {
+            assert_eq!(
+                counts[law as usize],
+                0,
+                "{ship}'s sure hit keeps {}: {}",
+                FloodWatch::NAMES[law as usize],
+                watch.breaches(law).join("; ")
+            );
+        }
+    }
+}
+
+/// Downhill is not asked: a pocket let go within a step turns a door's flow, burst or none.
+#[test]
+fn a_room_that_bursts_neither_makes_nor_loses_water_or_air() {
+    let laws = [Law::Conserved, Law::Capacity, Law::Fed, Law::Boyle];
+    for ship in SHIPS {
+        let watch = watched(ship, stepper(ship), SinkBake::EVERY_STEP);
+        let mut watch = watch.borrow_mut();
+        let counts = watch.counts.clone();
         for law in laws {
             assert_eq!(
                 counts[law as usize],
@@ -105,7 +126,7 @@ fn the_watch_sees_water_run_up_its_head() {
 #[test]
 fn a_pocket_read_past_its_floor_makes_no_air() {
     // Seed 11 leaves a pocket under pocket_least, then grows it past again.
-    let watch = watched_in("ferry", "open_sea", 11);
+    let watch = watched_in_on("ferry", "open_sea", 11, calm());
     let mut watch = watch.borrow_mut();
     let counts = watch.counts.clone();
     assert_eq!(
@@ -237,10 +258,25 @@ fn as_floats(value: Vec3) -> Vec3 {
     )
 }
 
+/// Her rooms do not burst.
+fn calm() -> SeaPhysics {
+    let mut calm = sea();
+    calm.pressure = false;
+    calm
+}
+
 fn watched(ship: &str, stepper: SinkStepper, steps: i64) -> Shared<FloodWatch> {
+    watched_on(ship, stepper, steps, Arc::new(sea()))
+}
+
+fn watched_on(
+    ship: &str,
+    stepper: SinkStepper,
+    steps: i64,
+    sea: Arc<SeaPhysics>,
+) -> Shared<FloodWatch> {
     let structure = Arc::new(crate::common::flooding::structure(ship));
     let damage = damage(ship);
-    let sea = Arc::new(sea());
     let watch = stepper.watch().expect("a watched stepper");
     let mut bake = SinkBake::new(
         Shared::new(stepper),
@@ -254,18 +290,31 @@ fn watched(ship: &str, stepper: SinkStepper, steps: i64) -> Shared<FloodWatch> {
 }
 
 fn stepper(ship: &str) -> SinkStepper {
+    stepper_on(ship, &Arc::new(sea()))
+}
+
+fn stepper_on(ship: &str, sea: &Arc<SeaPhysics>) -> SinkStepper {
     WatchedStepper::new(
         Arc::new(structure_as_godot_steps(ship)),
         damage(ship),
-        Arc::new(sea()),
+        Arc::clone(sea),
     )
 }
 
 /// Seed 0 is her sure hit.
 fn watched_in(ship: &str, setting: &str, seed_value: i64) -> Shared<FloodWatch> {
+    watched_in_on(ship, setting, seed_value, sea())
+}
+
+fn watched_in_on(
+    ship: &str,
+    setting: &str,
+    seed_value: i64,
+    sea: SeaPhysics,
+) -> Shared<FloodWatch> {
     let structure: Arc<ShipStructure> = Arc::new(crate::common::flooding::structure(ship));
     let scenario = Arc::new(reference_scenario(&format!("{ship}_{setting}")));
-    let sea: Arc<SeaPhysics> = Arc::new(sea());
+    let sea: Arc<SeaPhysics> = Arc::new(sea);
     let mut damage = if seed_value == 0 {
         let sure_hit = structure.sure_hit.clone().expect("a sure hit");
         (*HitMapper::map_explicit(&sure_hit, &structure, scenario.hit.as_ref().expect("a hit")))

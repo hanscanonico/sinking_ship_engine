@@ -73,6 +73,11 @@ pub struct SeaPhysics {
     pub bending: bool,
     pub capsized_movement: bool,
     pub breaking: bool,
+    /// Air presses on what is shut, wet or not, and rooms burst (ADR 0311).
+    pub pressure: bool,
+    /// Est.: the share of its head at which a room strains; the least warning, in match seconds.
+    pub strain_share: f64,
+    pub burst_warning: f64,
 }
 
 impl Default for SeaPhysics {
@@ -127,6 +132,9 @@ impl Default for SeaPhysics {
             bending: false,
             capsized_movement: false,
             breaking: false,
+            pressure: false,
+            strain_share: 0.0,
+            burst_warning: 0.0,
         }
     }
 }
@@ -240,6 +248,12 @@ impl SeaPhysics {
             || self.stressed_share >= 1.0
         {
             found.push("sea: a creak comes at a share of a limit within 0…1".to_string());
+        }
+
+        if self.pressure
+            && (self.strain_share <= 0.0 || self.strain_share >= 1.0 || self.burst_warning < 0.0)
+        {
+            found.push("sea: a room strains at a share of its head, some time ahead".to_string());
         }
 
         if self.fall_warning < 0.0 || self.lamp_drop < 0.0 {

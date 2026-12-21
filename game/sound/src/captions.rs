@@ -34,6 +34,8 @@ pub fn words(kind: CueKind) -> Option<&'static str> {
         CueKind::Scrape => "Wreckage scrapes",
         CueKind::Thud => "Something heavy lands",
         CueKind::Glass => "Glass breaks",
+        CueKind::Strain => "Her plates strain",
+        CueKind::Burst => "A room bursts",
         CueKind::PowerDown => "Her lights fail",
         CueKind::PowerUp => "Her lights come back",
         CueKind::Quench => "A furnace is drowned",
@@ -61,7 +63,7 @@ fn reach(kind: CueKind) -> f32 {
         CueKind::Stroke => 8.0,
         CueKind::Fall => 10.0,
         CueKind::Pour => 20.0,
-        CueKind::Splash | CueKind::Flood | CueKind::Thud => 25.0,
+        CueKind::Splash | CueKind::Flood | CueKind::Thud | CueKind::Strain => 25.0,
         CueKind::Scrape | CueKind::Glass | CueKind::Quench | CueKind::DoubleLifeSpent => 30.0,
         _ => f32::INFINITY,
     }

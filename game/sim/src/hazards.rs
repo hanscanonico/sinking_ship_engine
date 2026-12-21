@@ -15,6 +15,7 @@ use crate::prop_kind::PropKind;
 use crate::prop_stands::PropStands;
 use crate::prop_state::PropBody;
 use crate::prop_state::PropState;
+use crate::room_burst::RoomBurst;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
 use crate::ship_pose::ShipPose;
@@ -23,6 +24,7 @@ use crate::shove_resolver;
 use crate::sim_event::SimEvent;
 use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
+use crate::sinking::ship_structure::ShipStructure;
 use crate::spatial_index::SpatialIndex;
 use crate::surfaces;
 use crate::surfaces::ObstacleBody;
@@ -797,6 +799,33 @@ impl Hazards {
                     &fall.fitting.name,
                 ));
             }
+        }
+    }
+
+    /// What stands loose before a room bursting is sent off as a shove sends it (ADR 0311).
+    pub fn burst(
+        &self,
+        state: &mut MatchState,
+        burst: &RoomBurst,
+        structure: &ShipStructure,
+        here: &ShipPose,
+        tick: i32,
+    ) {
+        for index in 0..state.props.len() {
+            let crate_ = &state.props[index];
+            let prop = crate_.prop as usize;
+            let gone = crate_.body == PropBody::Lost || crate_.body >= PropBody::Hung;
+            if self.aboard[prop] == 0 || gone {
+                continue;
+            }
+
+            let height = self.props[prop].height;
+            let Some(sent) = burst.throws(&self.rules, structure, here, crate_.pos, height) else {
+                continue;
+            };
+            let away = Vec2::new(sent.x, sent.z);
+            let hit = shove_resolver::Hit::new(-1, index as i32, away.normalized());
+            self.shove(state, &hit, 0, away.length(), tick);
         }
     }
 

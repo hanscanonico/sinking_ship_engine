@@ -206,6 +206,8 @@ impl MatchTranscript {
                 EventKind::AirVented => format!("{at} air let out of {cell}"),
                 EventKind::OpeningLeaking => format!("{at} {cell} leaking"),
                 EventKind::OpeningGaveWay => format!("{at} {cell} gave way"),
+                EventKind::RoomStraining => format!("{at} {cell} straining"),
+                EventKind::RoomBurst => format!("{at} {cell} burst"),
                 EventKind::FunnelStraining => format!("{at} {cell} creaking"),
                 EventKind::FunnelFalling => format!("{at} {cell} falling"),
                 EventKind::PowerLost => format!("{at} {cell} stopped"),

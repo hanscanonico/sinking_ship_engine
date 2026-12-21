@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use sim::bonus_kind::BonusKind;
 use sim::bonus_rules::BonusRules;
-use sim::faces::Up;
+use sim::faces::{Faces, Up};
 use sim::match_sim::MatchSim;
 use sim::match_state::{MatchPhase, MatchState};
 use sim::match_transcript::MatchTranscript;
@@ -224,6 +224,34 @@ pub fn whole(pose: &ShipPose) -> bool {
     pose.standing.len() == 1 && pose.standing[0] == 0
 }
 
+/// A room straining now would throw this seat from where it stands (ADR 0311).
+pub fn before_a_burst(
+    sim: &MatchSim,
+    snapshot: &Snapshot,
+    seat: &Snapshot,
+    pose: &Arc<ShipPose>,
+) -> bool {
+    let schedule = &sim.schedule;
+    let tick = field(snapshot, "tick").as_i32();
+    let rules = &sim.config.rules;
+    let piece = field(seat, "piece").as_i32();
+    let up = MatchState::up_of(snapshot, seat);
+    let feet = Faces::to_ship(up) * field(seat, "pos").as_vec3();
+    schedule.bursts().iter().any(|burst| {
+        burst.strains(tick)
+            && burst.piece == piece.max(0)
+            && burst
+                .throws(
+                    rules,
+                    &schedule.structure_of(burst.piece),
+                    &pose.of_piece(piece),
+                    feet,
+                    rules.body_height,
+                )
+                .is_some()
+    })
+}
+
 pub fn heading(lang: &Language, phase: &str) -> String {
     lang.t(&crate::language::capital(phase))
 }
@@ -349,6 +377,9 @@ impl MatchHud {
         for going in &pose.collapsing {
             let named = lang.named(&going.replace('_', " ")).to_uppercase();
             chips.push(f!(lang, "THE %s IS GOING", named));
+        }
+        if seeing && before_a_burst(sim, snapshot, &seats[eyes as usize], &pose) {
+            chips.push(lang.t("PRESSURE — STAND CLEAR"));
         }
 
         let readouts =
