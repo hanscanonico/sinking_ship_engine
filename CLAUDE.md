@@ -206,12 +206,12 @@ cargo run --release -p bots --example soak -- --quick      # ~15 s; writes soak-
 cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```
 
-Her contacts as a player feels them (CPU, ~40 s for the fleet; ADR 0264): on her level and
-dry, seats stood on a 1.5 m grid over her floors and walked 2 s each of 16 ways into whatever
-holds them; a walk is a finding when it snags (stopped where a wall owes a slide), buzzes
-(walks and gets nowhere), hops off a level floor, ends a tick sunk 10 cm in her, or is thrown
-(moved 20 cm in a tick by no speed of its own); deep under her waterline a body swims in
-her dry rooms there, and its walk is judged no further. Run it before and after changing how a body
+Her contacts as a player feels them (CPU, ~1 min for the fleet; ADR 0264, 0296): on her level
+and dry, her sinking put off, seats stood on a 1.5 m grid over her floors, her rooms under the
+waterline too, and walked 2 s each of 16 ways into whatever holds them; a walk is a finding
+when it snags (stopped where a wall owes a slide; under a low deck, by the crawl's speed),
+buzzes (walks and gets nowhere), hops off a level floor, ends a tick sunk 10 cm in her, or is
+thrown (moved 20 cm in a tick by no speed of its own). Run it before and after changing how a body
 meets her (movement, surfaces, railings, props) or her layout, and compare the counts: the
 fleet is not clean (`thrown` among her cargo and under a deck's edge over a stair), so CI does
 not run it. It ends on "contacts: CLEAN" or "contacts: N findings" (exit 1).

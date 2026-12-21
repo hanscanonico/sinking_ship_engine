@@ -5,7 +5,6 @@ use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
 use sim::match_sim::MatchSim;
 use sim::player_state::{PlayerBody, PlayerState};
-use sim::sink_keyframe::SinkKeyframe;
 use sim::sink_scenario::SinkScenario;
 use sim::snapshot_field::Snapshot;
 use sim::surfaces::{Contact, RailBody};
@@ -23,6 +22,8 @@ const SEATS: usize = 32;
 const SETTLE_TICKS: usize = 12;
 /// Metres over its floor a seat is let fall from.
 const LIFT: f64 = 0.05;
+/// Seconds into the match her sinking is put off to.
+const FAR_OFF: f64 = 3600.0;
 /// Metres off her along x the seats not walking swim at.
 const AWAY: f64 = 1000.0;
 /// Metres a start may drift as it settles, and its feet lie from the floor asked.
@@ -56,7 +57,7 @@ contacts [SHIP...]: every ship by default; contacts-out/report.md, exit 1 on a f
   --trace X Y Z DIR   one walk told tick by tick, with what stands near where it ended
 Kinds: snag (under a third of the pace a wall owes it), buzz (walking, getting nowhere),
 hop (leaving a level floor), sunk_in (10 cm into her after a tick), thrown (moved 20 cm
-in a tick by no speed of its own). Under her waterline a walk is judged until it swims.";
+in a tick by no speed of its own). Her rooms under the waterline are dry and walked too.";
 
 struct Options {
     ships: Vec<String>,
@@ -126,13 +127,10 @@ fn calm(ship: &str, reference: bool) -> Arc<MatchConfig> {
     }
 
     let seats = (SEATS as i32).min(base.ship.max_seats);
-    let still = |at: f64| SinkKeyframe {
-        at,
-        ..SinkKeyframe::default()
-    };
+    // Her own hit keeps her cells, so her rooms under the waterline are dry; it begins past any walk.
     let scenario = SinkScenario {
-        keyframes: vec![still(0.0), still(3600.0)],
-        ..SinkScenario::default()
+        starts_at: FAR_OFF,
+        ..(*base.scenario).clone()
     };
     Arc::new(MatchConfig::new(
         &bots::data_root(),
@@ -217,24 +215,19 @@ fn starts(config: &MatchConfig, o: &Options) -> Vec<Start> {
     found
 }
 
-/// Batches of starts no two of which can meet in a walk of `reach` metres.
+/// Batches of starts no two of which can meet in `reach` metres: one to a column of her.
 fn batches(starts: &[Vec3], reach: f64, seats: usize) -> Vec<Vec<usize>> {
-    let cell = 2.0 * reach + 2.0;
-    let mut cells: BTreeMap<(i64, i64, i64), Vec<usize>> = BTreeMap::new();
+    let cell = reach + 1.0;
+    let mut cells: BTreeMap<(i64, i64), Vec<usize>> = BTreeMap::new();
     for (index, at) in starts.iter().enumerate() {
-        let key = (
-            (at.x / cell).floor() as i64,
-            (at.y / 2.0).floor() as i64,
-            (at.z / cell).floor() as i64,
-        );
+        let key = ((at.x / cell).floor() as i64, (at.z / cell).floor() as i64);
         cells.entry(key).or_default().push(index);
     }
     let mut made = Vec::new();
-    for colour in 0..8 {
-        let parity = |n: i64, bit: i64| n.rem_euclid(2) == (colour >> bit) & 1;
+    for colour in 0..9 {
         let own: Vec<&Vec<usize>> = cells
             .iter()
-            .filter(|((x, y, z), _)| parity(*x, 0) && parity(*y, 1) && parity(*z, 2))
+            .filter(|((x, z), _)| x.rem_euclid(3) + 3 * z.rem_euclid(3) == colour)
             .map(|(_, list)| list)
             .collect();
         let rounds = own.iter().map(|list| list.len()).max().unwrap_or(0);
@@ -322,8 +315,9 @@ struct Walk {
     /// The furthest a tick moved it beyond its own speed, in her plane.
     thrown: f64,
     hops: usize,
-    /// Her pose keeps no cells here, so under her waterline a body swims in her dry rooms.
     swam: bool,
+    /// Each tick, the speed the body is allowed there: a crawl under a low deck.
+    cap: Vec<f64>,
     /// Each tick, the share of the wish owed along what it pressed on; 1 in the open.
     owed: Vec<f64>,
     walls: Vec<Contact>,
@@ -393,6 +387,13 @@ fn walk(
                     walk.deepest = walk.deepest.max(contact.depth);
                 }
             }
+            let rules = &sim.config.rules;
+            let low = rules.height_at(&sim.surfaces.borrow(), state.pos) < rules.body_height;
+            walk.cap.push(if low {
+                rules.crawl_speed
+            } else {
+                rules.walk_speed
+            });
             if let Some(wish) = wish {
                 let walls = holding(sim, state, wish);
                 walk.owed.push(if walls.is_empty() {
@@ -557,6 +558,7 @@ fn judge(
         tally.cornered += 1;
         return;
     }
+    let speed = walk.cap[turning..].iter().copied().fold(speed, f64::min);
     let kept = pace / (speed * share);
     tally.slid += 1;
     tally.kept.push(kept);
@@ -673,6 +675,8 @@ fn spread<J: Sync>(
     work: impl Fn(&mut MatchSim, &Snapshot, &J) + Sync,
 ) {
     let next = AtomicUsize::new(0);
+    // The first match made bakes her sinking into the config the threads share.
+    drop(MatchSim::create(config));
     std::thread::scope(|scope| {
         for _ in 0..threads.min(jobs.len()).max(1) {
             scope.spawn(|| {
@@ -875,7 +879,7 @@ fn main() {
     let mut report = String::from("# How a body meets her\n\n");
     let _ = writeln!(
         report,
-        "Seats stood every {} m on her floors, level and dry, and walked {} s in {} directions. Her pose keeps no cells here, so a body deep under her waterline swims in her dry rooms: from then on its walk is not judged for hops, depth or throws.\n",
+        "Seats stood every {} m on her floors, level and dry, and walked {} s in {} directions. Her sinking is put off, her cells kept: her rooms under the waterline are dry and walked too. A slide is held to the crawl's speed under a low deck.",
         o.grid, o.seconds, o.dirs
     );
     report.push_str("| ship | starts | stood | walks | free | left the floor | cornered | pushing | slid | slide kept p5 | p50 | snag | buzz | hop | sunk_in | thrown |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
