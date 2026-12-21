@@ -26,8 +26,8 @@ use shoal_asset::bake::{
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
 use shoal_render::{
-    Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet,
-    LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    Camera, MaterialHandle, Renderer, RippleStir, Shading, SkinnedItem, SkinnedMeshHandle,
+    SkinnedVertex, Wet, LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use shoal_render::{DrawItem, MeshData, MeshHandle, WaterRing, Wave, WATER_RINGS};
 use sim::brawl_rules::BrawlRules;
@@ -1038,6 +1038,20 @@ impl People {
             })
             .collect();
         r.set_water_rings(&rings);
+        let off = |at: Vec3| at.distance_squared(eye);
+        let mut stirs = self.wet.stirs(&self.walkers);
+        stirs.sort_by(|a, b| off(a.at).total_cmp(&off(b.at)));
+        let stirs: Vec<RippleStir> = stirs
+            .iter()
+            .map(|stir| RippleStir {
+                at: stir.at,
+                radius: stir.radius,
+                going: stir.going,
+                plunge: stir.plunge,
+                foam: stir.foam,
+            })
+            .collect();
+        r.set_ripple_stirs(&stirs);
         for (mesh, inside) in self.crowns.into_iter().zip([false, true]) {
             let standing = self.wet.crowns().iter().filter(|c| c.inside == inside);
             let (vertices, indices) = crown::mesh(standing, eye);

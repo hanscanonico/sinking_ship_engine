@@ -101,6 +101,10 @@ fn wire_widened(model: mat4x4<f32>, p: vec3<f32>) -> vec3<f32> {
 
 @vertex
 fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
+    return placed(v, ii);
+}
+
+fn placed(v: VsIn, ii: u32) -> VsOut {
     let inst = instances[ii];
     var world = inst.model * vec4<f32>(v.pos, 1.0);
     var uv = v.uv;

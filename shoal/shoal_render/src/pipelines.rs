@@ -57,6 +57,12 @@ impl Layouts {
                 },
                 sampler_entry(2, wgpu::SamplerBindingType::Filtering),
                 texture_entry(3, wgpu::TextureViewDimension::D2),
+                // The ripples (ADR 0312): her water's corners stand by them, its pixels lean.
+                wgpu::BindGroupLayoutEntry {
+                    visibility: vs_fs,
+                    ..texture_entry(4, wgpu::TextureViewDimension::D2Array)
+                },
+                storage_entry(5, vs_fs),
             ],
         });
         Layouts {
@@ -242,7 +248,7 @@ impl Pipelines {
             layout: Some(&clear_pl),
             vertex: wgpu::VertexState {
                 module: &clear_module,
-                entry_point: Some("vs"),
+                entry_point: Some("vs_clear"),
                 compilation_options: Default::default(),
                 buffers: &[Some(Vertex::LAYOUT)],
             },

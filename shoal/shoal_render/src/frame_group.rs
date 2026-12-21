@@ -1,8 +1,9 @@
 //! The frame's bind group (group 0): what every pass drawing the scene binds.
 
 use crate::{
-    atmosphere, lights, mirror, motion, ocean, probe, probe_sh, rooms, sampler_entry, screen,
-    sea_contact, shadow, storage_entry, texture_entry, uniform_entry, wet_map, Renderer, Targets,
+    atmosphere, lights, mirror, motion, ocean, probe, probe_sh, ripples, rooms, sampler_entry,
+    screen, sea_contact, shadow, storage_entry, texture_entry, uniform_entry, wet_map, Renderer,
+    Targets,
 };
 
 /// Each binding as the shaders declare it (common.wgsl and its fellows).
@@ -277,6 +278,7 @@ pub(crate) fn make_clear_group(
     targets: &Targets,
     sampler: &wgpu::Sampler,
     foam: &wgpu::TextureView,
+    ripples: &ripples::Ripples,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("clear"),
@@ -297,6 +299,14 @@ pub(crate) fn make_clear_group(
             wgpu::BindGroupEntry {
                 binding: 3,
                 resource: wgpu::BindingResource::TextureView(foam),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(ripples.face()),
+            },
+            wgpu::BindGroupEntry {
+                binding: 5,
+                resource: ripples.seen().as_entire_binding(),
             },
         ],
     })
