@@ -66,12 +66,15 @@ pub struct Foot {
     pub round: f64,
     /// Metres along a stair's side, from where it tops a step, over which it holds less (ADR 0275).
     pub bevel: f64,
+    /// Metres: off its feet, in a floor under this from its top none of it holds it: it steps up.
+    pub up: f64,
 }
 
 impl Foot {
     pub const FLAT: Foot = Foot {
         round: 0.0,
         bevel: 0.0,
+        up: 0.0,
     };
 }
 

@@ -68,7 +68,7 @@ fn gather(
     s: &Surfaces,
     body: &ObstacleBody,
     half: Vec2,
-    Foot { round, bevel }: Foot,
+    Foot { round, bevel, up }: Foot,
     mut contacts_found: Option<&mut Vec<Contact>>,
 ) -> bool {
     let ObstacleBody {
@@ -141,14 +141,17 @@ fn gather(
         if blocker.shape == BlockerShape::Box {
             // On a stair a box clears a top by the stair's height at the top, as its middle does.
             let hers = point.clamp(blocker.area.position, blocker.area.end());
-            if tops[index] <= along(s, stair, hers, feet) + step {
+            let stepped = along(s, stair, hers, feet) + step;
+            if tops[index] <= stepped {
                 continue;
             }
 
             let area = grown(blocker.area);
             let nearest = point.clamp(area.position, area.end());
 
-            contact = PlaneShapes::rect_contact(area, point, reach_of(tops[index]));
+            let low = low_share(s, body, stair, hers, tops[index], bevel);
+            let reach = reach_of(tops[index]) * low;
+            contact = PlaneShapes::rect_contact(area, point, reach);
             if contact.is_some() {
                 flats.push(area);
                 if nearest.x != point.x && nearest.y != point.y {
@@ -199,6 +202,11 @@ fn gather(
             continue;
         }
 
+        // In the air, in a floor under a step from its top: it steps up onto it (`Movement::ground`).
+        if closest == point && top <= feet + up {
+            continue;
+        }
+
         let mut eased = 1.0;
         if head <= bottoms[index] {
             if surface >= first_ramp || closest == point {
@@ -232,8 +240,14 @@ fn gather(
             stair = stair_under(s, point, feet, step);
         }
 
-        if surface < first_ramp && top <= along(s, stair, closest, feet) + step {
-            continue;
+        let mut low = 1.0;
+        if surface < first_ramp {
+            let stepped = along(s, stair, closest, feet) + step;
+            if top <= stepped {
+                continue;
+            }
+
+            low = low_share(s, body, stair, closest, top, bevel);
         }
 
         // A deck's edge along the stair's side holds from the stair's foot: no floor to duck to there.
@@ -258,7 +272,7 @@ fn gather(
                 reach_up,
             ))
         } else {
-            let mut reach = reach_of(top) * eased;
+            let mut reach = reach_of(top) * eased * low;
             if surface >= first_ramp && bevel > 0.0 {
                 let ramp = &s.ramps[(surface - first_ramp) as usize];
                 reach *= side_share(ramp, top - reach_up, bevel);
@@ -517,6 +531,57 @@ fn side_share(ramp: &ShipRamp, over: f64, bevel: f64) -> f64 {
     }
 
     SimMath::min(over * length / (rise * bevel), 1.0)
+}
+
+/// The share a top it could stand over holds a body by, along the side of its own stair (ADR 0309).
+fn low_share(
+    s: &Surfaces,
+    body: &ObstacleBody,
+    stair: i32,
+    hers: Vec2,
+    top: f64,
+    bevel: f64,
+) -> f64 {
+    if bevel <= 0.0 || stair < s.first_ramp {
+        return 1.0;
+    }
+
+    let point = Vec2::new(body.ship_point.x, body.ship_point.z);
+    let ramp = &s.ramps[(stair - s.first_ramp) as usize];
+    let beside = match ramp.axis {
+        RampAxis::X => hers.x == point.x,
+        RampAxis::Z => hers.y == point.y,
+    };
+    let over = top - (ramp.height_at(hers.x, hers.y) + body.step);
+    let share = side_share(ramp, over, bevel);
+    // Where it is and as far in as the top would let it: over the top's own edge.
+    let free = |at: Vec2| stands_over(s, body, at, top);
+    match beside && share < 1.0 && free(point) && free(hers) {
+        true => share,
+        false => 1.0,
+    }
+}
+
+/// Stood at the top's level at `point`, none of her would hold it: no rail by it, no wall over it.
+fn stands_over(s: &Surfaces, body: &ObstacleBody, point: Vec2, top: f64) -> bool {
+    let out = Vec2::new(body.radius, body.radius);
+    let box_ = Rect2::new(point - out, out * 2.0);
+    let near = s
+        .rail_grid
+        .near_shared(box_, top - body.step, top + body.step);
+    let railed = near.iter().any(|&index| {
+        let railing = &s.railings[index as usize];
+        let deck = s.platforms[railing.platform as usize].height;
+        let span = Rect2::new(railing.from, Vec2::ZERO).expand(railing.to);
+        s.rail_gone[index as usize] != 1
+            && SimMath::abs(deck - top) <= body.step
+            && (point.clamp(span.position, span.end()) - point).length() < body.radius
+    });
+    let stood = ObstacleBody {
+        ship_point: Vec3::new(point.x, top, point.y),
+        ..*body
+    };
+    !railed && !gather(s, &stood, Vec2::ZERO, Foot::FLAT, None)
 }
 
 /// The highest surface within a step under the feet, if a ramp, else NONE.
