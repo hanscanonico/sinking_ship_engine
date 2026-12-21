@@ -159,6 +159,10 @@ Moved in a tick by no speed of its own, 20 cm and more: put out of her or of ano
 once. What the probe and the soak count; what is drawn eases after it.
 _Avoid_: teleport, pop, snap
 
+**Mount**:
+To land on a low thing by a jump at it: a hatch, a crate, a stair's side.
+_Avoid_: mantle, vault (a vault is over a railing), climb
+
 **Slammed**:
 Sent by a hit into her wall or railing fast enough to be told: heard, felt and seen.
 _Avoid_: wall hit, bump, crash

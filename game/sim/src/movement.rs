@@ -532,10 +532,28 @@ impl Movement {
 
         let wish =
             player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64 * self.rules.walk_speed * pace;
-        let rate =
-            self.rules.ground_accel * pace * self.rules.air_control * Ticks::SECONDS_PER_TICK;
+        let control = if self.mounts(player) {
+            self.rules.mount_control
+        } else {
+            self.rules.air_control
+        };
+        let rate = self.rules.ground_accel * pace * control * Ticks::SECONDS_PER_TICK;
         let planar = Vec2::new(player.vel.x, player.vel.z).move_toward(wish, rate);
         player.vel = Vec3::new(planar.x, player.vel.y, planar.y);
+    }
+
+    /// No floor a step under it, one a body's radius the way its stick goes (ADR 0300).
+    fn mounts(&self, player: &PlayerState) -> bool {
+        if self.rules.mount_control <= self.rules.air_control {
+            return false;
+        }
+
+        let surfaces = self.surfaces.borrow();
+        let step = self.rules.step_height;
+        let way = player.last_move.to_vec2().normalized() * self.rules.body_radius;
+        let ahead = player.pos + Vec3::new(way.x, 0.0, way.y);
+        surfaces.under(player.pos, step, Surfaces::NONE) == Surfaces::NONE
+            && surfaces.under(ahead, step, Surfaces::NONE) != Surfaces::NONE
     }
 
     fn moving_seats(state: &MatchState, live: &[i32]) -> Vec<usize> {
