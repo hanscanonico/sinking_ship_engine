@@ -35,6 +35,8 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   middle grey), depth, normals, roughness, occlusion, bent, reflections, bounce, contact,
   motion, reactive, sea_mask, local, bloom; `--view NAME` / `view NAME` one alone, `view off`
   the frame. `last_one_dry --shot a.png --view grid --outside` needs no match.
+- No place left on the GPU (exit 3)? `--wait 300` looks again for up to 300 s, `--alone` or not
+  (ADR 0313): no loop around the game is needed.
 - `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
 - Filming (ADR 0121): `--record DIR` gives every frame the same length of the run's own clock
   and steps the match to it, so the frames play back smooth; the script's `rec NAME` / `rec

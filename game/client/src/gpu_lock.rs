@@ -3,9 +3,13 @@
 use std::fs::{File, OpenOptions, TryLockError};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::{Duration, Instant};
 
 /// The lock goes with the handle.
 static HELD: OnceLock<File> = OnceLock::new();
+
+/// How often a run told to wait looks for a place again.
+const AGAIN: Duration = Duration::from_secs(2);
 
 /// Scripted runs side by side: each holds 2 to 3 GB of memory and its share of the GPU's.
 const RUNS: usize = 3;
@@ -52,7 +56,7 @@ fn files(dir: &Path, stem: &str) -> (PathBuf, PathBuf) {
 }
 
 /// Who a scripted run goes beside; exit 3 if no place is left; a replay takes none (ADR 0244).
-pub fn take(scripted: bool, alone: bool, replay: bool) -> Option<String> {
+pub fn take(scripted: bool, alone: bool, replay: bool, wait: Duration) -> Option<String> {
     if replay && !alone {
         log::info!("a replay shares the GPU: no lock taken, none waited for");
         return None;
@@ -73,7 +77,15 @@ pub fn take(scripted: bool, alone: bool, replay: bool) -> Option<String> {
         std::process::id(),
         cwd.display()
     );
-    match take_in(&temp, side, &who) {
+    let waits = |holder: &str| {
+        let text = format!(
+            "waiting up to {} s for a place on the GPU: {holder}",
+            wait.as_secs()
+        );
+        log::info!("{text}");
+        eprintln!("{text}");
+    };
+    match take_waiting(&temp, side, &who, wait, AGAIN, waits) {
         Ok((file, beside)) => {
             let _ = HELD.set(file);
             beside
@@ -104,6 +116,31 @@ enum Taken {
     /// What the holder wrote beside it.
     By(String),
     Unknown(std::io::Error),
+}
+
+/// `take_in`, tried again until `wait` is over; `waits` is told once whom it waits for.
+fn take_waiting(
+    dir: &Path,
+    side: Side,
+    who: &str,
+    wait: Duration,
+    again: Duration,
+    waits: impl Fn(&str),
+) -> Result<(File, Option<String>), Taken> {
+    let since = Instant::now();
+    let mut told = false;
+    loop {
+        match take_in(dir, side, who) {
+            Err(Taken::By(holder)) if since.elapsed() < wait => {
+                if !told {
+                    waits(&holder);
+                    told = true;
+                }
+                std::thread::sleep(again.min(wait.saturating_sub(since.elapsed())));
+            }
+            taken => return taken,
+        }
+    }
 }
 
 /// The side's lock, and whom a scripted run goes beside.
@@ -300,6 +337,30 @@ mod tests {
         assert_eq!(refused(&dir, ALONE_RUN), "first");
         drop(_first);
         assert_eq!(refused(&dir, ALONE_RUN), "second");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_run_told_to_wait_takes_the_place_once_it_is_let_go() {
+        let dir = folder("wait");
+        let tick = Duration::from_millis(5);
+        let (first, _) = take_in(&dir, ALONE_RUN, "timed").unwrap();
+        let told = std::cell::RefCell::new(Vec::new());
+        let waits = |who: &str| told.borrow_mut().push(who.to_string());
+        for wait in [Duration::ZERO, tick * 4] {
+            match take_waiting(&dir, RUN, "refused", wait, tick, waits) {
+                Err(Taken::By(who)) => assert_eq!(who, "alone, timed"),
+                other => panic!("let in beside a run alone: {other:?}"),
+            }
+        }
+        assert_eq!(told.take(), ["alone, timed"], "told once, and only waiting");
+        let lets_go = std::thread::spawn(move || {
+            std::thread::sleep(tick * 10);
+            drop(first);
+        });
+        let long = Duration::from_secs(60);
+        take_waiting(&dir, ALONE_RUN, "next", long, tick, |_| ()).expect("its turn comes");
+        lets_go.join().unwrap();
         let _ = std::fs::remove_dir_all(&dir);
     }
 
