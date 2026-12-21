@@ -64,7 +64,7 @@ leopard and hid the floor and the waves under it.
 - About 1.1 ms more of the GPU a frame (21.9 against 20.9 ms busy, RTX 5070 laptop, 1920 by
   1080, alone) where her water fills the view: 0.3 the ripples, 0.8 the see-through pass, more
   of it under foam. None where no water is near.
-- The looks: 18 of 19 shots the same to the pixel, 3 pixels of `freighter-flooding` changed.
+- The looks: 18 of 19 shots the same to the pixel, under 10 pixels of `freighter-flooding` changed.
 - The rings of what touches her water (`water_rings`) are drawn only where no ripples are.
 - Texels under the finest level carry the slopes' mean square, so far water keeps its gloss
   from the waves it can no longer show.
