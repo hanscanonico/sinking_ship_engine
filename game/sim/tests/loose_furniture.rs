@@ -930,3 +930,82 @@ fn a_stack_of_luggage_falls_over_its_narrow_way_only() {
     assert_eq!(shoved_once(along, speed).state.props[0].fell, 0);
     assert_eq!(shoved_once(across, speed).state.props[0].fell, 1);
 }
+
+/// A chair and a table on a bare deck she trims so far and holds; the two props 3 s on.
+fn on_a_trimmed_deck(degrees: f64) -> MatchSim {
+    let mut layout = deck::layout("flat_deck");
+    layout
+        .props
+        .push(sims::chair(Vec3::new(0.0, 0.0, 0.0), 0.0));
+    layout.props.push(sims::table(Vec3::new(0.0, 0.0, 2.0)));
+    let mut sim = sims::sim(1, Some(trimmed(degrees)), Some(layout));
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, -3.0), 0.0);
+    sims::step_ticks(&mut sim, Ticks::from_seconds(3.0));
+    sim
+}
+
+#[test]
+fn a_chair_falls_downhill_once_her_slope_is_past_what_its_width_holds() {
+    // 0.5 m wide and 0.9 high: it holds to 29 degrees, and slides from 20.
+    let slid = on_a_trimmed_deck(25.0);
+    let chair = &slid.state.props[0];
+    assert!(chair.pos.x.abs() > 0.5, "it slid: {}", chair.pos.x);
+    assert_eq!(chair.fell, 0, "and stood");
+
+    let steep = on_a_trimmed_deck(36.0);
+    let chair = &steep.state.props[0];
+    let downhill = if chair.pos.x > 0.0 { 1 } else { 2 };
+    assert_eq!(chair.fell, downhill, "over the way it slides");
+    assert!(
+        chair.fell_at < Ticks::from_seconds(0.5),
+        "as soon as she is so steep"
+    );
+    assert_eq!(steep.state.props[1].fell, 0, "her table is too squat");
+}
+
+#[test]
+fn chairs_going_over_among_chairs_at_rest_continue_exactly_from_a_snapshot() {
+    // Nine chairs 5 cm apart: one lying is longer than the gap, so it wakes what rests by it.
+    let mut layout = deck::layout("flat_deck");
+    for at in 0..9 {
+        let (row, column) = (f64::from(at / 3), f64::from(at % 3));
+        let stood = Vec3::new(column * 0.55, 0.0, row * 0.55);
+        let mut chair = sims::chair(stood, 0.0);
+        // Gripping past the slope it goes over at: it rests until it does.
+        chair.grip_angle_deg = 60.0;
+        layout.props.push(chair);
+    }
+    let rows = [
+        [0.0, 0.0, 0.0, 0.0],
+        [4.0, 0.0, 40.0, 0.0],
+        [sims::HELD, 0.0, 40.0, 0.0],
+    ];
+    let config = Arc::new(sims::config(
+        1,
+        Some(sims::scenario_of(&rows, 0.0)),
+        1,
+        Some(layout),
+    ));
+    let mut sim = MatchSim::create(&config);
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, -4.0), 0.0);
+    let mut played = vec![sim.snapshot()];
+    for _ in 0..Ticks::from_seconds(6.0) {
+        sims::step_ticks(&mut sim, 1);
+        played.push(sim.snapshot());
+    }
+    let fell: Vec<i32> = sim.state.props.iter().map(|prop| prop.fell_at).collect();
+    assert!(
+        fell.iter().all(|&at| at > 0),
+        "every chair went over: {fell:?}"
+    );
+    let (first, last) = (*fell.iter().min().unwrap(), *fell.iter().max().unwrap());
+    assert!(last > first, "one after another: {fell:?}");
+    for start in [first - 1, first, (first + last) / 2, last] {
+        let mut resumed = MatchSim::from_snapshot(&played[start as usize], &config);
+        for tick in start as usize..(start as usize + 45).min(played.len() - 1) {
+            sims::step_ticks(&mut resumed, 1);
+            let same = common::snapshots::same(&resumed.snapshot(), &played[tick + 1]);
+            assert!(same, "from {start}, tick {}", tick + 1);
+        }
+    }
+}

@@ -67,6 +67,10 @@ pub struct Hazards {
     /// Each as it stands or lies now: a fallen one's half and height are those it lies in.
     props: Vec<ShipProp>,
     fell: Vec<i32>,
+    /// Per prop, its width over its height along her x and z: the slope it holds to (ADR 0304).
+    holds: Vec<[f64; 2]>,
+    least_hold: f64,
+    tipping: Vec<(i32, i32)>,
     kinds: Vec<Arc<PropKind>>,
     solid: Vec<u8>,
     grips: Vec<f64>,
@@ -170,6 +174,20 @@ impl Hazards {
         }
 
         let falls = |prop: &ShipProp| prop.lying(0) > 0.0 || prop.lying(1) > 0.0;
+        let holds: Vec<[f64; 2]> = (props.iter().zip(&kinds))
+            .map(|(prop, kind)| {
+                [0, 1].map(|axis| {
+                    let across = prop.lying(axis);
+                    if kind.solid && kind.harmless && across > 0.0 {
+                        across / prop.height
+                    } else {
+                        f64::INFINITY
+                    }
+                })
+            })
+            .collect();
+        let least_hold =
+            (holds.iter().flatten()).fold(f64::INFINITY, |least, &hold| SimMath::min(least, hold));
         let boxes = props.iter().any(|prop| prop.half != Vec2::ZERO)
             || (rules.fall_over_speed > 0.0 && props.iter().any(falls));
         let at_rest = PropStands::new(&config.ship, SpatialIndex::bounds_of(&config.ship));
@@ -184,6 +202,9 @@ impl Hazards {
             rules,
             layout,
             fell: vec![0; props.len()],
+            holds,
+            least_hold,
+            tipping: Vec::new(),
             props,
             kinds,
             solid,
@@ -265,6 +286,17 @@ impl Hazards {
         unhung.clear();
         self.now = tick;
         self.stirring_into(state, pose, rolled, &mut loose, &mut unhung, &mut crates);
+        // Laid at once, so what rests by one going over is asked up by the box it lies in.
+        let tipped = !self.tipping.is_empty();
+        for (prop, way) in self.tipping.drain(..) {
+            let crate_ = &mut state.props[prop as usize];
+            (crate_.fell, crate_.fell_at) = (way, tick);
+        }
+
+        if tipped {
+            self.shape(state);
+        }
+
         let stirred = Stirred {
             rolled,
             loose: &loose,
@@ -408,6 +440,11 @@ impl Hazards {
         let origin = here.transform.origin.y;
         let levels = &here.levels;
         let celled = !levels.is_empty();
+        let pull = here.ship_gravity(self.rules.gravity);
+        let steepest = SimMath::max(SimMath::abs(pull.x), SimMath::abs(pull.z));
+        let tipping = self.rules.fall_over_speed > 0.0
+            && pull.y < 0.0
+            && steepest > -pull.y * self.least_hold;
         crates.clear();
         for crate_ in &state.props {
             let prop = crate_.prop as usize;
@@ -436,6 +473,14 @@ impl Hazards {
             }
 
             loose.push(crate_.prop);
+            if tipping && crate_.fell == 0 && body == PropBody::Grounded {
+                let way = self.tips(crate_.prop, pull);
+                if way != 0 {
+                    self.tipping.push((crate_.prop, way));
+                    self.at_rest.take(crate_.prop);
+                }
+            }
+
             if passing && self.at_rest.gone[prop] == 0 {
                 let pos = crate_.pos;
                 if body == PropBody::Grounded
@@ -604,6 +649,9 @@ impl Hazards {
         // A box stands flush against her walls and its neighbours as her data has it: that rests.
         let flush = if prop.half == Vec2::ZERO {
             f64::NEG_INFINITY
+        } else if crate_.fell != 0 {
+            // Put out of a neighbour it is a rounding into it yet: stepped, it would move by it.
+            0.0
         } else {
             Self::FLUSH
         };
@@ -850,6 +898,22 @@ impl Hazards {
 
         crate_.fell = 1 + (2 * axis) + i32::from(sent < 0.0);
         crate_.fell_at = tick;
+    }
+
+    /// The way her slope lays a prop, by its tangents along her x and z; 0 while it holds.
+    fn tips(&self, prop: i32, pull: Vec3) -> i32 {
+        let holds = self.holds[prop as usize];
+        // Each holds a little longer than the last, so a roomful goes over one after another.
+        let (mut most, mut way) = (1.0 + (f64::from(prop % 8) * 0.025), 0);
+        for (axis, along) in [pull.x, pull.z].into_iter().enumerate() {
+            let over = SimMath::abs(along) / (-pull.y * holds[axis]);
+            if over > most {
+                most = over;
+                way = 1 + (2 * axis as i32) + i32::from(along < 0.0);
+            }
+        }
+
+        way
     }
 
     /// Each prop's box brought to how it stands or lies in the state.
@@ -1209,14 +1273,14 @@ impl Hazards {
             },
             prop.half,
         );
-        // A box only flush with what holds it is held, and asks no pass more.
-        let flush = if prop.half == Vec2::ZERO {
-            f64::NEG_INFINITY
-        } else {
+        // A box only flush with what holds it is held, and asks no pass more; a fallen one is none.
+        let boxed = prop.half != Vec2::ZERO && state.props[index as usize].fell == 0;
+        let flush = if boxed {
             Self::FLUSH
+        } else {
+            f64::NEG_INFINITY
         };
         let mut blocked = false;
-        let boxed = prop.half != Vec2::ZERO;
         for contact in &contacts {
             blocked |= contact.depth > flush;
             let pull = self.pulls[index as usize];

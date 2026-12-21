@@ -69,6 +69,8 @@ pub const SCRAPE_LOUD: f64 = 3.0;
 pub const CARGO_SOFT: f64 = 0.4;
 /// A chair struck over meeting her floor, and the ticks it is drawn going over in.
 pub const FALLEN_GAIN: f64 = 0.6;
+/// Thuds of props landing in one tick: a roomful going over as she lists is not 400 sounds.
+const FALLEN_AT_ONCE: usize = 3;
 pub const FALL_TICKS: i32 = crate::loose_view::FALLS_IN as i32;
 /// Speed a crate loses in a tick heard as a thud; THUD_LOUD, the loss heard loudest.
 pub const THUD_DROP: f64 = 2.0;
@@ -394,16 +396,21 @@ impl CuePlanner {
         cues: &mut Vec<SoundCue>,
     ) {
         let mut lifted = false;
+        let mut fallen = 0;
         let mut index = 0;
         while index < now.len() && index < then.len() && index < self.scrape.len() {
             let before = &then[index];
             let entry = &now[index];
             // Struck over, it meets her floor as it is drawn to (ADR 0302).
             let lands = entry.get("fell_at").map_or(-1, SnapValue::as_i32);
-            if lands >= 0 && (since + 1..=tick).contains(&(lands + FALL_TICKS)) {
+            if lands >= 0
+                && (since + 1..=tick).contains(&(lands + FALL_TICKS))
+                && fallen < FALLEN_AT_ONCE
+            {
                 let mut thud = self.at_crate(CueKind::Thud, tick, entry);
                 thud.gain = FALLEN_GAIN;
                 cues.push(thud);
+                fallen += 1;
             }
 
             let vel = field(entry, "vel").as_vec3();
