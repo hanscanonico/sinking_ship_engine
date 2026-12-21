@@ -38,6 +38,9 @@ Three frictions between sessions side by side, seen on 2026-12-21:
   `CARGO_PROFILE_DEV_DEBUG=full`. Nothing here used one.
 - A worktree from before builds its dev profile anew once, beside the old files:
   `cargo clean --profile dev` frees those.
+- CI's Rust caches are keyed by the profiles too, since this change showed they were not: the
+  old copy still matched, and each run built 160 crates again for clippy, some 40 s more on Windows.
+  (Added 2026-12-22.)
 - Two sessions that ask for a number before either cites it still take the same one.
 
 ## Tried
