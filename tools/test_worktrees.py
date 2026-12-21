@@ -73,6 +73,34 @@ class Worktrees(unittest.TestCase):
         self.assertNotIn(self.root.name, found, "the main checkout is never listed")
         self.assertEqual(self.reasons()["busy"], "in use in the last 2 h", "a survey ages none")
 
+    def test_a_sweep_leaves_a_worktree_with_films_in_it(self):
+        for name in ("films", "shots"):
+            self.add(name, 5)
+        stray = self.trees / "stray"
+        for folder, size in (
+            (self.trees / "films" / "trailers-out", 3000),
+            (self.trees / "films" / "target", 9000),
+            (self.trees / "shots" / "playtest-out", 100),
+            (self.trees / "shots" / "target", 9000),
+            (stray / "looks-out", 3000),
+        ):
+            folder.mkdir(parents=True)
+            (folder / "a.bin").write_bytes(b"\0" * size)
+        (self.root / ".git" / "info" / "exclude").write_text("*-out/\ntarget/\n", encoding="utf-8")
+        for path in (self.trees / "films", self.trees / "shots", stray):
+            self.age(path, 5)
+        with (
+            mock.patch.object(worktrees, "OUTPUTS", 0.001),
+            contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO())) as said,
+        ):
+            worktrees.main(["prune", "--yes"])
+            said.seek(0)
+            told = said.read()
+        self.assertTrue((self.trees / "films" / "trailers-out" / "a.bin").exists())
+        self.assertTrue((stray / "looks-out" / "a.bin").exists())
+        self.assertFalse((self.trees / "shots").exists())
+        self.assertIn("(trailers-out): look", told)
+
     def test_one_removed_by_name_unless_it_holds_work(self):
         done = self.add("done", 0)
         dirty = self.add("dirty", 0)

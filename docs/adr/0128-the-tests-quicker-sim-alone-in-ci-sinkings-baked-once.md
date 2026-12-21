@@ -1,6 +1,6 @@
 # 0128 — The tests quicker: the sim's tests one binary and a CI job of their own, each sinking baked once
 
-Status: accepted (2026-12-13)
+Status: accepted (2026-12-13); revised by 0310
 
 ## Context
 
