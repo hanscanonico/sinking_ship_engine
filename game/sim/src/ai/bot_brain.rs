@@ -26,6 +26,7 @@ use crate::hang_holds::HangHolds;
 use crate::input_frame::InputFrame;
 use crate::match_state::MatchPhase;
 use crate::player_state::{PlayerAction, PlayerBody};
+use crate::prop_state::PropBody;
 use crate::seat_rules::SeatRules;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
@@ -157,6 +158,12 @@ pub struct BotBrain {
     /// Where it last got a body's radius on as it walked from her low side (INF: not walking so).
     rode_from: Vec3,
     rode_since: i32,
+    /// Where it last got a body's radius on, its ticks walked since; a jump's ticks left and way.
+    mount_from: Vec3,
+    mount_walked: i32,
+    prop_reach: Vec<f64>,
+    mount_left: i32,
+    mount_way: Vec2,
     walked_from: i32,
     others_at: IndexMap<i32, Vec3>,
     /// Jiggling against a wall is no headway.
@@ -425,6 +432,15 @@ impl BotBrain {
             stuck: 0,
             rode_from: Vec3::INF,
             rode_since: 0,
+            mount_from: Vec3::INF,
+            prop_reach: layout
+                .props
+                .iter()
+                .map(|prop| SimMath::max(prop.radius, SimMath::max(prop.half.x, prop.half.y)))
+                .collect(),
+            mount_walked: 0,
+            mount_left: 0,
+            mount_way: Vec2::ZERO,
             walked_from: 0,
             others_at: IndexMap::new(),
             headway,
@@ -592,6 +608,10 @@ impl BotBrain {
             steer.heedless = self.lapse_heedless;
         }
 
+        if self.mounts(&mut steer, seen, me, now_pos, pose) {
+            return steer;
+        }
+
         if self.stuck >= 2 && steer.move_ != Vec2::ZERO {
             steer.move_ = steer.move_.rotated(if self.stuck % 4 < 2 {
                 SimMath::PI * 0.5
@@ -605,10 +625,111 @@ impl BotBrain {
             self.out_of_cargo(&mut steer, seen, now_pos, pose);
         }
 
+        // On a hatch or a crate, its edge is no drop to keep off: it steps down where its way goes.
+        let surface = snap::int(me, "surface");
+        if self.rules.mount_control > self.rules.air_control
+            && surface != Surfaces::NONE
+            && self.surfaces.borrow().footing(surface) != surface
+        {
+            steer.heedless = true;
+        }
+
         self.footing.borrow_mut().heed_water = !self.wading || self.lapse > 0;
         let edge_from = self.edge_from;
         self.keep_off_edges(&mut steer, me, mark, edge_from, pose);
         steer
+    }
+
+    /// Seconds walked within a body's radius of one place before a bot jumps at a low thing.
+    const MOUNT_AFTER_S: f64 = 3.0;
+
+    /// Ticks its stick holds a jump's way: the air, and a stride on what it landed on.
+    const MOUNT_TICKS: i32 = 24;
+
+    const MOUNT_TURNS: [f64; 5] = [0.0, 0.25, -0.25, 0.5, -0.5];
+
+    /// Metres a jump's height is over the top it lands on.
+    const MOUNT_SPARE: f64 = 0.05;
+
+    /// Metres between a body and a prop that boxes it in.
+    const BOXED_BY: f64 = 0.15;
+
+    /// Boxed in by her cargo beside a thing low enough to land on, it jumps at it (ADR 0301).
+    fn mounts(
+        &mut self,
+        steer: &mut Steer,
+        seen: &Snapshot,
+        me: &Snapshot,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+    ) -> bool {
+        if self.mount_left > 0 {
+            self.mount_left -= 1;
+        } else {
+            let walks =
+                steer.move_ != Vec2::ZERO && snap::int(me, "state") == PlayerBody::Grounded as i32;
+            // Where it saw itself: its reckoning strays while a thing holds it.
+            let seen_at = snap::vec3(me, "pos");
+            if flat(seen_at, self.mount_from) >= self.rules.body_radius {
+                self.mount_from = seen_at;
+                self.mount_walked = 0;
+            }
+
+            self.mount_walked += i32::from(walks);
+            let ready = walks
+                && self.rules.mount_control > self.rules.air_control
+                && self.mount_walked >= Ticks::from_seconds(Self::MOUNT_AFTER_S)
+                && self.lapse == 0
+                && !snap::flag(me, "exhausted")
+                && !self.footing.borrow().slides(pose)
+                && self.boxed_by_cargo(seen, now_pos);
+            if !ready {
+                return false;
+            }
+
+            let wish = steer.move_.normalized();
+            self.mount_walked = 0;
+            let Some(way) = Self::MOUNT_TURNS
+                .iter()
+                .map(|turn| wish.rotated(SimMath::PI * turn))
+                .find(|&way| self.low_ahead(now_pos, way))
+            else {
+                return false;
+            };
+            self.mount_left = Self::MOUNT_TICKS;
+            self.mount_way = way;
+        }
+
+        steer.move_ = self.mount_way;
+        steer.buttons = 0;
+        steer.heedless = true;
+        steer.hold_fire = true;
+        true
+    }
+
+    fn boxed_by_cargo(&self, seen: &Snapshot, from: Vec3) -> bool {
+        let props = snap::records(seen, "props");
+        props.iter().zip(&self.prop_reach).any(|(entry, reach)| {
+            let at = snap::vec3(entry, "pos");
+            snap::int(entry, "state") == PropBody::Grounded as i32
+                && (at.y - from.y).abs() < self.rules.step_height
+                && flat(at, from) < self.rules.body_radius + reach + Self::BOXED_BY
+        })
+    }
+
+    /// A floor a body's width on, over a step up and under a jump's height.
+    fn low_ahead(&self, from: Vec3, way: Vec2) -> bool {
+        let surfaces = self.surfaces.borrow();
+        let step = self.rules.step_height;
+        let reach = self.rules.body_radius * 2.0;
+        let at = from + Vec3::new(way.x * reach, self.rules.jump_height - step, way.y * reach);
+        let top = surfaces.under(at, step, Surfaces::NONE);
+        if top == Surfaces::NONE {
+            return false;
+        }
+
+        let rise = surfaces.height_at(top, at) - from.y;
+        rise > step && rise < self.rules.jump_height - Self::MOUNT_SPARE
     }
 
     fn buttons(&mut self, sight: &Sight<'_>, steer: &Steer, tick: i32) -> i32 {
@@ -619,6 +740,15 @@ impl BotBrain {
             now_pos,
             pose,
         } = *sight;
+        // Jump goes alone and afresh: the sim takes its press from a body idle.
+        if self.mount_left > 0 {
+            return if self.mount_left == Self::MOUNT_TICKS {
+                InputFrame::JUMP
+            } else {
+                0
+            };
+        }
+
         let mut buttons = steer.buttons;
 
         // A Grab press goes alone: a shove with it starts a windup, and a windup takes nothing.
