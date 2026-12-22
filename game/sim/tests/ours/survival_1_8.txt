@@ -213,8 +213,8 @@ must 0 thrown · 1 bakes · drawn
 03:25.1 seat 5's Double life spent
 03:25.5 wheelhouse full
 03:26.7 Undertow lost · spot 4
-03:27.8 seat 0 takes Sprint · loose
-03:27.8 seat 2 takes Finder · loose
+03:27.6 seat 0 takes Sprint · loose
+03:27.9 seat 2 takes Finder · loose
 03:29.0 seat 2 drops Strong arms
 03:29.0 seat 2 drops Sure footing
 03:29.0 seat 2 drops Finder
@@ -225,13 +225,13 @@ must 0 thrown · 1 bakes · drawn
 03:30.9 seat 7 drops Strong arms
 03:30.9 seat 7 drops Heavy hands
 03:30.9 seat 7 out · cold · place 3
-03:31.5 seat 0 takes Steady · loose
-03:32.3 seat 0 takes Finder · loose
+03:31.3 seat 0 takes Steady · loose
+03:32.1 seat 0 takes Finder · loose
 03:33.1 seat 5 drops Strong arms
 03:33.1 seat 5 drops Sure footing
 03:33.1 seat 5 drops Brace kick
 03:33.1 seat 5 out · cold · place 2
-03:33.4 seat 0's Double life spent
+03:33.3 seat 0's Double life spent
 03:35.2 air trapped in aft_peak
 03:35.2 air trapped in poop_space
 03:35.3 Double life aboard · loose
@@ -246,12 +246,12 @@ must 0 thrown · 1 bakes · drawn
 03:38.3 Strong arms lost · spot 18
 03:38.3 High jump lost · loose
 03:38.4 lurch coming · heel -38°
-03:39.5 seat 0 drops Steady
-03:39.5 seat 0 drops Strong arms
-03:39.5 seat 0 drops Sprint
-03:39.5 seat 0 drops Finder
-03:39.5 seat 0 out · drowned · place 1
-winner seat 0 at 03:33.1 · played on to 03:39.5 · digest a66db27482a24378
+03:39.3 seat 0 drops Steady
+03:39.3 seat 0 drops Strong arms
+03:39.3 seat 0 drops Sprint
+03:39.3 seat 0 drops Finder
+03:39.3 seat 0 out · drowned · place 1
+winner seat 0 at 03:33.1 · played on to 03:39.3 · digest 130a82a857c27b4f
 7 of 8 seats in at the plunge 02:29.1
 sinking at the end of the match: physics 0:02:29 (on the paced clock × 2.0, Q20) · seen 92% · sea 10.94 m up her · trim +25.8° · list +45.0° · aft_peak 8.64 m · poop_space 4.42 m · aft_bilge_p full · aft_bilge_s full · aft_cabins 7.55 m · engine_bilge_p 3.13 m · engine_bilge_s full · engine_room 10.38 m · hold_bilge full · hold full · hold_wing_p 4.61 m · hold_wing_s full · hold_fwd_top 5.26 m · forepeak 10.62 m · deckhouse_cabins 5.34 m · deckhouse_hall 6.81 m · saloon full · wheelhouse full
 not played: gone at 0:02:42 · trim +59.5° · list -12.3° · founders by the head · fast · port boats useless · lights out · funnel fell

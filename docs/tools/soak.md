@@ -8,6 +8,14 @@ line replays with `--ships S --seeds N --seats K`, and `--trace FROM..TO --trace
 follows it tick by tick (each seat's goal and next leg, her cargo, the bonuses aboard). ADR
 0020.
 
+A thrown finding says what to sort a whole run by, in `soak-out/report.json`: how far beyond
+its speed, its body before and after (`Swimming to Swimming`), the nearest seat (under 1.2 m:
+a crush, not her), the water over its feet after and before (`but out of it` where it is not
+in the water) with where it was, what a swimmer swims over there after, before and where it
+was going (a fall between the last two: a wall it swam over came to hold it), then its place.
+A match plays otherwise after any change to the sim, so sort the findings of two runs rather
+than follow one seat across them.
+
 A change to the bots is judged over 960 matches (`--ships barque,ferry,steamer,trawler,tug
 --seeds 1..192 --seats 8 --no-replay`, ~8 min) by distinct bots stuck and by each match's
 `events` in `report.json` (shoves landed, bonuses taken, seats out): fewer matches say little

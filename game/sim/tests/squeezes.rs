@@ -748,3 +748,47 @@ fn a_top_just_over_what_a_swimmer_swims_over_holds_it_by_a_share() {
     // The reference's: whole from the first hair over, so a swimmer is put a radius out at once.
     sims::within(held_swimming(0.2, 0.001, 0.0), radius - 0.2, 1e-9, "theirs");
 }
+
+#[test]
+fn a_panel_hung_by_a_bodys_side_is_over_its_head() {
+    let rules = deck::rules();
+    let deck = Rect2::from_xywh(-6.0, -3.0, 12.0, 6.0);
+    let mut hung = layout(&[deck], &[0.0], &[Rect2::from_xywh(1.0, -3.0, 0.1, 6.0)]);
+    (hung.blockers[0].bottom, hung.blockers[0].top) = (1.71, 2.5);
+    let sim = sim(hung);
+    let surfaces = sim.surfaces.borrow();
+    let clearance = rules.body_height - rules.step_height;
+    let radius = rules.body_radius;
+    let at = |x: f64| Vec3::new(x, 0.0, 0.0);
+    let open = f64::INFINITY;
+    assert_eq!(
+        surfaces.ceiling(at(0.8), clearance),
+        open,
+        "not over its middle"
+    );
+    assert_eq!(
+        surfaces.ceiling_by(at(0.8), clearance, radius),
+        1.71,
+        "by its side"
+    );
+    assert_eq!(
+        surfaces.ceiling_by(at(1.05), clearance, radius),
+        1.71,
+        "over its middle"
+    );
+    assert_eq!(
+        surfaces.ceiling_by(at(1.3), clearance, radius),
+        1.71,
+        "by its other side"
+    );
+    assert_eq!(
+        surfaces.ceiling_by(at(0.5), clearance, radius),
+        open,
+        "past its radius"
+    );
+    assert_eq!(
+        surfaces.ceiling_by(at(0.8), clearance, 0.0),
+        open,
+        "no radius: its middle's"
+    );
+}
