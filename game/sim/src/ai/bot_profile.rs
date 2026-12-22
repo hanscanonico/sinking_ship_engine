@@ -76,6 +76,25 @@ pub struct BotProfile {
     pub crowd_aversion: f64,
     /// Holds its shove while another seat could land one on it: a shove leaves its back open.
     pub minds_its_back: bool,
+    /// Shoves at where a body will be as the shove lands: this share of its way there.
+    pub shove_lead: f64,
+    /// Chance per think to see what throws a body over: straight, aside or charged (BotDuel).
+    pub throw_read: f64,
+    /// Chance per think to step off the line of a seat within back_reach_m that could throw it.
+    pub back_read: f64,
+    pub back_reach_m: f64,
+    /// Its way bends this much off edges it could be shoved over, a seat within inboard_from_m.
+    pub inboard_weight: f64,
+    pub inboard_from_m: f64,
+    /// Chance per think to shove a charging seat before it lets go, where a brace would break.
+    pub charge_answer: f64,
+    /// More to a target that shoved it this lately, and it goes at that one off its perch too.
+    pub grudge_weight: f64,
+    pub grudge_s: f64,
+    /// On its way with nobody in mind, it faces a seat this near rather than its way.
+    pub watch_near_m: f64,
+    /// How far a seat's temper leans it from its tier, 0…1 (BotTemper).
+    pub temper_spread: f64,
     /// No headway to a stair across open deck this long: it goes round through the rooms.
     pub detour_after_s: f64,
     /// Stairs no wider walked by their middle (BotStair), not by margins; 0 for none.
@@ -170,6 +189,17 @@ impl Default for BotProfile {
             braced_exposure: 0.0,
             crowd_aversion: 0.0,
             minds_its_back: false,
+            shove_lead: 0.0,
+            throw_read: 0.0,
+            back_read: 0.0,
+            back_reach_m: 0.0,
+            inboard_weight: 0.0,
+            inboard_from_m: 0.0,
+            charge_answer: 0.0,
+            grudge_weight: 0.0,
+            grudge_s: 0.0,
+            watch_near_m: 0.0,
+            temper_spread: 0.0,
             detour_after_s: 0.0,
             narrow_stair_m: 0.0,
             mistake_rate: 0.0,
@@ -219,6 +249,12 @@ impl BotProfile {
     pub const SHARES: &'static [&str] = &[
         "brace_read",
         "charge_read",
+        "shove_lead",
+        "throw_read",
+        "back_read",
+        "charge_answer",
+        "grudge_weight",
+        "temper_spread",
         "lineup_weight",
         "hunt_weight",
         "wander_weight",
@@ -240,6 +276,11 @@ impl BotProfile {
 
     pub const NON_NEGATIVE: &'static [&str] = &[
         "aim_error_deg",
+        "back_reach_m",
+        "inboard_weight",
+        "inboard_from_m",
+        "grudge_s",
+        "watch_near_m",
         "edge_margin_m",
         "late_hunt_gain",
         "spar_margin_m",
@@ -429,6 +470,17 @@ impl BotProfile {
     knob_fields! {
         "brace_read" => brace_read,
         "charge_read" => charge_read,
+        "shove_lead" => shove_lead,
+        "throw_read" => throw_read,
+        "back_read" => back_read,
+        "back_reach_m" => back_reach_m,
+        "inboard_weight" => inboard_weight,
+        "inboard_from_m" => inboard_from_m,
+        "charge_answer" => charge_answer,
+        "grudge_weight" => grudge_weight,
+        "grudge_s" => grudge_s,
+        "watch_near_m" => watch_near_m,
+        "temper_spread" => temper_spread,
         "lineup_weight" => lineup_weight,
         "hunt_weight" => hunt_weight,
         "wander_weight" => wander_weight,

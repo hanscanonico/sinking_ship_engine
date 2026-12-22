@@ -132,7 +132,9 @@ fn hard_bot_braces_a_charged_shove() {
     );
     let charging = sims::frame(0, Vec2::ZERO, InputFrame::SHOVE, 0.0);
     sims::step(&mut sim, Some(&sims::frames(&[charging])), 1);
-    let mut bot = source(1, tier("hard"), &sim);
+    let mut braces = tier("hard");
+    braces.charge_answer = 0.0;
+    let mut bot = source(1, braces, &sim);
     let release = Ticks::from_seconds(rules.charge_threshold) + 4;
     let mut hit = false;
     let mut shoved_into_it = false;
@@ -165,6 +167,41 @@ fn hard_bot_braces_a_charged_shove() {
     assert!(braced_when_hit, "it was braced when the charge landed");
     assert!(answered, "and shoved back once it was spent");
     assert!(!sim.state.seats[1].is_out());
+}
+
+/// A full charge goes through a brace: a bot that sees one coming shoves first.
+#[test]
+fn hard_bot_answers_a_full_charge_with_a_shove() {
+    let full = Ticks::from_seconds(deck::rules().charge_full);
+    for answers in [1.0, 0.0] {
+        let mut profile = tier("hard");
+        profile.charge_answer = answers;
+        profile.brace_read = 1.0;
+        let mut sim = sims::sim(2, None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut sim, 1, Vec3::new(1.3, 0.0, 0.0), 180.0);
+        let mut bot = source(1, profile, &sim);
+        let mut first = -1;
+        for tick in 0..full + 10 {
+            observe(&mut bot, &mut sim);
+            let mut frame = bot.next_frame(sim.state.tick).expect("a frame");
+            if tick < Ticks::from_seconds(deck::rules().charge_threshold) {
+                // It sees nothing yet: its first shove is its answer.
+                frame = sims::frame(1, Vec2::ZERO, 0, 180.0);
+            }
+
+            let held = if tick < full { InputFrame::SHOVE } else { 0 };
+            let charging = sims::frame(0, Vec2::ZERO, held, 0.0);
+            for event in sim.step(&[Some(charging), Some(frame)]) {
+                if event.kind == EventKind::ShoveLanded && first == -1 {
+                    first = event.seat;
+                }
+            }
+        }
+
+        let who = if answers > 0.0 { 1 } else { 0 };
+        assert_eq!(first, who, "answers {answers}: who lands first");
+    }
 }
 
 #[test]
@@ -380,6 +417,7 @@ fn late_in_the_sinking_a_bot_presses_closer_to_the_water() {
         let mut profile = tier("normal");
         profile.mistake_rate = 0.0;
         profile.late_margin_share = shares[index];
+        profile.inboard_weight = 0.0;
         let mut sim = sims::sim(2, Some(sinking), None);
         let target_at = Vec3::new(-3.2, 0.0, 1.0);
         sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 0.0), 0.0);

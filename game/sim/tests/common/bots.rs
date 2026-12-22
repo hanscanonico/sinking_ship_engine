@@ -11,6 +11,7 @@ use sim::sim_rng::SimRng;
 use sim::sink_scenario::SinkScenario;
 use sim::sink_schedule::SinkScheduleHooks;
 use sim::sinking::cell_map::CellMap;
+use sim::snapshot_field::{SnapValue, Snapshot};
 use sim::surfaces::Surfaces;
 use sim::transform3d::Transform3D;
 use sim::{Shared, ShipLayout, ShipPose, SinkSchedule, Ticks, Vec2, Vec3};
@@ -203,10 +204,13 @@ impl BotMatch {
     }
 }
 
+/// Of no temper, so that a seat's number changes nothing.
 pub fn tier(name: &str) -> BotProfile {
-    BotProfile::for_tier(&deck::root(), name)
+    let mut tier = BotProfile::for_tier(&deck::root(), name)
         .unwrap()
-        .unwrap_or_else(|| panic!("the {name} bot"))
+        .unwrap_or_else(|| panic!("the {name} bot"));
+    tier.temper_spread = 0.0;
+    tier
 }
 
 /// For tests of how a bot gets to a seat, not whether it would (ADR 0056).
@@ -216,12 +220,15 @@ pub fn goes_at_anyone(mut profile: BotProfile) -> BotProfile {
     profile
 }
 
+pub fn seat_of(seen: &Snapshot, seat: i32) -> Arc<Snapshot> {
+    let Some(SnapValue::Records(seats)) = seen.get("seats") else {
+        panic!("a snapshot's seats are records");
+    };
+    Arc::clone(&seats[seat as usize])
+}
+
 pub fn bot() -> Arc<BotProfile> {
-    Arc::new(
-        BotProfile::for_tier(&deck::root(), "normal")
-            .unwrap()
-            .expect("the normal bot"),
-    )
+    Arc::new(tier("normal"))
 }
 
 /// C#'s `WalkGraphTests.Schedule`: no structure of hers.

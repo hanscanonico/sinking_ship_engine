@@ -35,6 +35,8 @@ mod bot_brain;
 mod bot_buoys;
 #[path = "bot_cargo.rs"]
 mod bot_cargo;
+#[path = "bot_duel.rs"]
+mod bot_duel;
 #[path = "bot_floor_way.rs"]
 mod bot_floor_way;
 #[path = "bot_floor_way_golden.rs"]

@@ -2,6 +2,7 @@
 
 pub mod bot_bonuses;
 pub mod bot_brain;
+pub mod bot_duel;
 pub mod bot_floor_way;
 pub mod bot_floors;
 pub mod bot_footing;
@@ -16,6 +17,7 @@ pub mod bot_refuge;
 pub mod bot_stair;
 pub mod bot_swim;
 pub mod bot_targeting;
+pub mod bot_temper;
 pub mod bot_view;
 pub mod cargo_dodge;
 pub mod floor_plan;
@@ -30,6 +32,7 @@ pub mod way_through;
 
 pub use bot_bonuses::BotBonuses;
 pub use bot_brain::BotBrain;
+pub use bot_duel::BotDuel;
 pub use bot_floor_way::BotFloorWay;
 pub use bot_floors::BotFloors;
 pub use bot_footing::BotFooting;
@@ -44,6 +47,7 @@ pub use bot_refuge::BotRefuge;
 pub use bot_stair::BotStair;
 pub use bot_swim::BotSwim;
 pub use bot_targeting::BotTargeting;
+pub use bot_temper::BotTemper;
 pub use bot_view::BotView;
 pub use cargo_dodge::CargoDodge;
 pub use floor_plan::{FloorPlan, FloorPlans};
