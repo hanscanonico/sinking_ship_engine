@@ -4,7 +4,8 @@ use crate::common;
 
 use std::sync::Arc;
 
-use common::{deck, sims, sinking, snapshots};
+use common::{deck, matches, sims, sinking, snapshots};
+use sim::bonus_rules::BonusRules;
 use sim::faces::Up;
 use sim::input_frame::InputFrame;
 use sim::match_sim::MatchSim;
@@ -186,6 +187,44 @@ fn wall_is_a_floor_past_55_degrees_of_roll() {
     assert!(
         body.pos.y > FLOOR + rules.body_radius - 1e-4,
         "off the deck beside it"
+    );
+}
+
+/// Its place is turned to the wall's frame for the tick and back before the bonus falls.
+#[test]
+fn on_a_wall_a_bonus_is_knocked_loose_from_where_its_seat_stands() {
+    let rules = BonusRules {
+        knocked_loose: 1,
+        knock_flight: 0.5,
+        ..matches::bonus_rules_of(600.0, 45.0, 0.0, None)
+    };
+    let gap = (deck::rules().body_radius * 2.0) + 0.3;
+    let mut room = room();
+    room.spawns.push(Vec3::new(gap, 0.0, 0.0));
+    let mut sim = sims::bonus_sim(Some(rules), 2, Some(room), Some(tilted(0.0, 60.0)));
+    for (seat, x) in [(0, -2.0), (1, -2.0 + gap)] {
+        sims::place(&mut sim, seat, Vec3::new(x, FLOOR, 0.0), 0.0);
+    }
+    sims::step_ticks(&mut sim, 3 * Ticks::RATE);
+    assert_eq!(sim.state.up[0], PORT_UP, "the starboard wall is the floor");
+    sim.state.seats[1].bonuses = vec![0];
+    let shove = sims::frame(0, Vec2::ZERO, InputFrame::SHOVE, 0.0);
+    let still = sims::frame(0, Vec2::ZERO, 0, 0.0);
+    sims::step_frame(&mut sim, shove, 1);
+    let mut held = sim.state.seats[1].pos;
+    for _ in 0..12 {
+        sims::step_frame(&mut sim, still, 1);
+        if sim.state.seats[1].bonuses.is_empty() {
+            break;
+        }
+        held = sim.state.seats[1].pos;
+    }
+    let bonus = sim.state.bonuses.first().expect("knocked loose, not lost");
+    let off = Vec2::new(bonus.pos.x - held.x, bonus.pos.z - held.z);
+    assert!(
+        off.length() < 1.0,
+        "it falls at {:?}, its seat at {held:?}",
+        bonus.pos
     );
 }
 
