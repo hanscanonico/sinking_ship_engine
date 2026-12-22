@@ -14,6 +14,7 @@ use sim::match_stats::MatchStats;
 use sim::player_state::PlayerAction;
 use sim::sim_event::EventKind;
 use sim::ticks::Ticks;
+use sim::vec2i::Vec2i;
 use std::sync::Arc;
 
 const LONGEST: i32 = 3600 * Ticks::RATE;
@@ -33,6 +34,8 @@ struct Side {
     fell_in: f64,
     sent_others: f64,
     bonuses: f64,
+    /// Ticks its stick turned back on itself: a bot that dithers shows it here.
+    turned_back: f64,
 }
 
 impl Side {
@@ -50,13 +53,14 @@ impl Side {
             fell_in: self.fell_in + other.fell_in,
             sent_others: self.sent_others + other.sent_others,
             bonuses: self.bonuses + other.bonuses,
+            turned_back: self.turned_back + other.turned_back,
         }
     }
 
     fn print(&self, name: &str, matches: f64) {
         let of = |sum: f64| sum / self.seats.max(1.0);
         println!(
-            "{name:<7} wins {:>5.1}%  place {:.2}  dry {:>4.0} s  knockouts {:.2}  thrown {:>5.1}  landed {:>5.1} ({:>2.0}%)  sent others in {:.2}  was sent in {:.2}  fell in {:.2}  braced {:>4.1} s  bonuses {:.2}",
+            "{name:<7} wins {:>5.1}%  place {:.2}  dry {:>4.0} s  knockouts {:.2}  thrown {:>5.1}  landed {:>5.1} ({:>2.0}%)  sent others in {:.2}  was sent in {:.2}  fell in {:.2}  braced {:>4.1} s  bonuses {:.2}  turned back {:.1}/min",
             100.0 * self.wins / matches,
             of(self.places),
             of(self.dry_s),
@@ -69,6 +73,7 @@ impl Side {
             of(self.fell_in),
             of(self.braced_s),
             of(self.bonuses),
+            60.0 * self.turned_back / self.dry_s.max(1.0),
         );
     }
 }
@@ -186,6 +191,7 @@ fn play(
     let mut stats = MatchStats::new(config.seats, 0);
     let mut made = [Side::default(); 2];
     let mut before = vec![PlayerAction::Idle; config.seats as usize];
+    let mut stick = vec![Vec2i::ZERO; config.seats as usize];
     let window = Ticks::from_seconds(config.rules.credit_window);
     while !runner.is_over() && !stats.ended && runner.tick() < LONGEST {
         let tick = runner.tick();
@@ -215,6 +221,13 @@ fn play(
                 side.braced_s += Ticks::SECONDS_PER_TICK;
             }
             *was = seat.action;
+        }
+        for (seat, was) in runner.sim.state.seats.iter().zip(&mut stick) {
+            let now = seat.last_move;
+            if !seat.is_out() && now.x * was.x + now.y * was.y < 0 {
+                made[side_of(seat.seat)].turned_back += 1.0;
+            }
+            *was = now;
         }
     }
 

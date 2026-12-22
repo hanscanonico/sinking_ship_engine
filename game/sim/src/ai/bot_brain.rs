@@ -140,6 +140,12 @@ pub struct BotBrain {
     wits: f64,
     /// The way a shove in its windup is to send a body, kept to till it goes.
     sends_way: Vec2,
+    /// Its step off a seat's line, seen through for the ticks left of it.
+    aside: Vec2,
+    aside_left: i32,
+    /// The last way it walked, and when it last turned back on one.
+    went: Vec2,
+    turned_at: i32,
     charge_held: i32,
     charge_full_ticks: i32,
     /// -1 for none.
@@ -422,6 +428,10 @@ impl BotBrain {
             reads_charge: false,
             wits: 1.0,
             sends_way: Vec2::ZERO,
+            aside: Vec2::ZERO,
+            aside_left: 0,
+            went: Vec2::ZERO,
+            turned_at: i32::MIN / 2,
             charge_held: 0,
             charge_full_ticks,
             pressed_at: -1,
@@ -542,7 +552,8 @@ impl BotBrain {
 
         self.think_in -= 1;
         let mark = mark.as_deref();
-        let steer = self.steer(&seen, &me, mark, now_pos, &pose);
+        let mut steer = self.steer(&seen, &me, mark, now_pos, &pose);
+        self.settle(&mut steer, tick);
         let sight = Sight {
             seen: &seen,
             me: &me,
@@ -659,9 +670,31 @@ impl BotBrain {
         steer
     }
 
+    /// Ticks a step off a line is seen through, and least between two turns back.
+    const ASIDE_TICKS: i32 = 8;
+    const TURN_REST: i32 = 7;
+
+    /// No hand flips a stick back and forth a tick: too soon to turn back again, it stands.
+    fn settle(&mut self, steer: &mut Steer, tick: i32) {
+        if steer.move_ == Vec2::ZERO {
+            return;
+        }
+
+        if steer.move_.dot(self.went) < 0.0 {
+            if tick - self.turned_at < Self::TURN_REST {
+                steer.move_ = Vec2::ZERO;
+                return;
+            }
+
+            self.turned_at = tick;
+        }
+
+        self.went = steer.move_;
+    }
+
     /// In reach of a seat that could put it over an edge, it steps round it; braced, it stands.
     fn minds_its_line(
-        &self,
+        &mut self,
         steer: &mut Steer,
         seen: &Snapshot,
         me: &Snapshot,
@@ -673,12 +706,21 @@ impl BotBrain {
             Intent::Hunt | Intent::LineUp | Intent::SeekHigh | Intent::TakeBonus | Intent::Brace
         );
         if !fights || self.lapse > 0 || steer.heedless || steer.buttons & InputFrame::BRACE != 0 {
+            self.aside_left = 0;
+            return;
+        }
+
+        if self.aside_left > 0 {
+            self.aside_left -= 1;
+            steer.move_ = self.aside;
             return;
         }
 
         if self.wits < self.profile.back_read {
             let reach = self.profile.back_reach_m;
             if let Some(step) = self.duel.off_the_line(seen, me, now_pos, reach, pose) {
+                self.aside = step;
+                self.aside_left = Self::ASIDE_TICKS;
                 steer.move_ = step;
                 return;
             }
