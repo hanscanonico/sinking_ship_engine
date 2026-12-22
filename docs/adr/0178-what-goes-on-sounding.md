@@ -1,6 +1,6 @@
 # 0178 — What goes on sounding: her engine, her pours, her alarm, a tired body
 
-Status: accepted (2026-12-17)
+Status: accepted (2026-12-17); revised by 0352
 
 ## Context
 

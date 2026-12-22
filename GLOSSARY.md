@@ -5,6 +5,29 @@ last one dry. These are the words the game, its data, its decisions and its tool
 in; where two words have been used for one thing, one is chosen here and the others are listed
 to avoid.
 
+## Her sound
+
+**Score**:
+The match's music as a whole; the points of a match night are never called this in words shown.
+_Avoid_: soundtrack, OST, tune (for the match's)
+
+**Layer**:
+One loop of the score, heard over its own span of tension with any of the others.
+_Avoid_: stem, track
+
+**Moment**:
+A turn of the match the score has a piece written for: the ice, your own seat out, the last two,
+the match won or lost.
+_Avoid_: stinger, sting, event
+
+**Act**:
+A piece written to a run of a film's shots, heard instead of the layers.
+_Avoid_: scene, sequence
+
+**Take**:
+One of the recordings a cue may be heard by.
+_Avoid_: variant, sample
+
 ## Language
 
 ### People and seats

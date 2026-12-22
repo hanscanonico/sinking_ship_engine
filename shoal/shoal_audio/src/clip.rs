@@ -1,4 +1,4 @@
-//! Sounds decoded once, at load, into f32 frames at the mixer's rate.
+//! Sounds decoded once, at load, into 16-bit frames at the mixer's rate.
 
 use std::fmt;
 use std::io::Cursor;
@@ -7,16 +7,19 @@ use std::sync::Arc;
 
 use crate::AudioError;
 
-/// Interleaved f32 frames, one or two channels; an `Arc`, played without copying.
+/// Interleaved 16-bit frames, one or two channels; an `Arc`, played without copying.
 #[derive(Clone)]
 pub struct Clip(pub(crate) Arc<ClipData>);
 
 pub(crate) struct ClipData {
-    pub(crate) samples: Box<[f32]>,
+    pub(crate) samples: Box<[i16]>,
     pub(crate) channels: usize,
     pub(crate) frames: usize,
     pub(crate) sample_rate: u32,
 }
+
+/// What a sample of 1.0 is held as.
+pub(crate) const WHOLE: f32 = 32_768.0;
 
 impl fmt::Debug for Clip {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -96,7 +99,10 @@ impl Clip {
         };
         let frames = resampled.len() / kept;
         Clip(Arc::new(ClipData {
-            samples: resampled.into_boxed_slice(),
+            samples: resampled
+                .iter()
+                .map(|s| (s * WHOLE).round() as i16)
+                .collect(),
             channels: kept,
             frames,
             sample_rate,
@@ -120,10 +126,6 @@ impl Clip {
     /// Seconds.
     pub fn duration(&self) -> f32 {
         self.0.frames as f32 / self.0.sample_rate as f32
-    }
-
-    pub fn samples(&self) -> &[f32] {
-        &self.0.samples
     }
 }
 
@@ -155,7 +157,7 @@ fn decode_ogg(bytes: &[u8]) -> Result<(usize, u32, Vec<f32>), AudioError> {
         .read_dec_packet_itl()
         .map_err(|e| AudioError::Decode(e.to_string()))?
     {
-        samples.extend(packet.iter().map(|&s| s as f32 / 32768.0));
+        samples.extend(packet.iter().map(|&s| f32::from(s) / WHOLE));
     }
     Ok((channels, rate, samples))
 }
@@ -206,13 +208,12 @@ mod tests {
     }
 
     #[test]
-    fn a_wav_decodes_to_floats() {
+    fn a_wav_is_held_as_it_is() {
         let bytes = wav_bytes(1, 48_000, &[0, 16384, -16384, 32767]);
         let clip = Clip::decode(&bytes, 48_000).unwrap();
         assert_eq!(clip.channels(), 1);
         assert_eq!(clip.frames(), 4);
-        assert_eq!(clip.samples()[1], 0.5);
-        assert_eq!(clip.samples()[2], -0.5);
+        assert_eq!(*clip.0.samples, [0, 16384, -16384, 32767]);
     }
 
     #[test]
@@ -224,7 +225,8 @@ mod tests {
             .collect();
         let clip = Clip::from_interleaved(1, from, &sine, to);
         assert_eq!(clip.frames(), to as usize);
-        for (i, &s) in clip.samples().iter().enumerate().skip(4).take(1000) {
+        for (i, &s) in clip.0.samples.iter().enumerate().skip(4).take(1000) {
+            let s = f32::from(s) / WHOLE;
             let want = (i as f32 * 440.0 * std::f32::consts::TAU / to as f32).sin();
             assert!((s - want).abs() < 1e-3, "frame {i}: {s} vs {want}");
         }
@@ -232,9 +234,9 @@ mod tests {
 
     #[test]
     fn more_than_two_channels_keep_the_first_two() {
-        let clip = Clip::from_interleaved(3, 48_000, &[0.1, 0.2, 0.3, 0.4, 0.5, 0.6], 48_000);
+        let clip = Clip::from_interleaved(3, 48_000, &[0.125, 0.25, 0.3, 0.5, 0.75, 0.6], 48_000);
         assert_eq!(clip.channels(), 2);
-        assert_eq!(clip.samples(), &[0.1, 0.2, 0.4, 0.5]);
+        assert_eq!(*clip.0.samples, [4096, 8192, 16384, 24576]);
     }
 
     #[test]

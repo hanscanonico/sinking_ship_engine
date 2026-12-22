@@ -99,6 +99,15 @@ pub fn stakes(
     })
 }
 
+/// False for no seat of the match.
+pub fn is_out(snapshot: &Snapshot, seat: i32) -> bool {
+    let seats = records(snapshot, "seats");
+    usize::try_from(seat)
+        .ok()
+        .and_then(|seat| seats.get(seat))
+        .is_some_and(|seat| field(seat, "out").as_bool())
+}
+
 pub fn in_ship(piece_pose: &ShipPose, world: Vec3) -> Vec3 {
     piece_pose.transform.affine_inverse() * world
 }
