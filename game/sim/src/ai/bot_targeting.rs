@@ -298,9 +298,9 @@ impl BotTargeting {
         self.sparing[0] = -1;
     }
 
-    /// Held spar_patience_s running, it lets that seat be for spar_release_s.
+    /// Held spar_patience_s, breaks under a second let by, it lets that seat be spar_release_s.
     fn held_fire(&mut self, at_seat: i32, tick: i32) {
-        if self.sparing[0] != at_seat || tick - self.sparing[2] > self.profile.think_period * 2 {
+        if self.sparing[0] != at_seat || tick - self.sparing[2] > Ticks::RATE {
             self.sparing = vec![at_seat, tick, tick];
             return;
         }
