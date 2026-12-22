@@ -75,7 +75,8 @@ impl Lobby {
         let mut sim = MatchSim::create(&config);
         let mut bots = Vec::new();
         for seat in 0..seats {
-            let profile = Arc::new(bots::tier(TIERS[seat as usize % TIERS.len()]));
+            // From the second tier: a match in which some ride the half she turns (ADR 0332).
+            let profile = Arc::new(bots::tier(TIERS[(seat as usize + 1) % TIERS.len()]));
             let floors = BotInputSource::floors_of(&config);
             let mut bot = BotInputSource::new(seat, profile, Arc::clone(&config), Some(floors));
             bot.observe(&sim.snapshot(), &sim.pose());

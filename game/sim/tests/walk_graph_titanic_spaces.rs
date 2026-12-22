@@ -10,6 +10,7 @@ use common::{deck, sims, sinking};
 use indexmap::IndexMap;
 use sim::ai::walk_graph::Portal;
 use sim::ai::WalkGraph;
+use sim::movement::Movement;
 use sim::player_state::PlayerBody;
 use sim::sim_math::SimMath;
 use sim::{MatchSim, Shared, ShipLayout, Surfaces, Vec2, Vec3};
@@ -469,6 +470,7 @@ fn walks_through(
 ) -> bool {
     let rules = deck::rules();
     let frame = sims::frame(0, way, 0, f64::NAN);
+    let mut held = 0;
     for _ in 0..WALK_TICKS {
         sims::step_frame(sim, frame, 1);
         let seat = &sim.state.seats[0];
@@ -489,8 +491,17 @@ fn walks_through(
             },
             None,
         );
-        if seat.body == PlayerBody::Grounded && !pressed.is_empty() {
+        // What takes hold of it puts it out a step a tick (ADR 0332): longer in is stuck in it.
+        held = match seat.body == PlayerBody::Grounded && !pressed.is_empty() {
+            true => held + 1,
+            false => 0,
+        };
+        if held as f64 * Movement::PART_STEP > rules.body_radius {
             return false;
+        }
+
+        if held > 0 {
+            continue;
         }
 
         let past = (Vec2::new(seat.pos.x, seat.pos.z) - line).held().dot(way);
