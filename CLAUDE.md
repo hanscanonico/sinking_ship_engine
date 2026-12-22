@@ -67,8 +67,8 @@ python tools/lint.py [NAME...]    # what is not Rust, linted (below); a linter n
 
 Test, soak and check with `--profile play` (`target/play/`), not `--release`: the same answers
 from the same optimisation, without the shipped build's one-unit LTO link (a change to the sim
-rebuilds its tests in seconds, not minutes; ADR 0114, 0310). `--release` is for the looks,
-`flicker.py` and benchmarks, which read `target/release/`. A CI run takes about ten minutes, as
+rebuilds its tests in seconds, not minutes; ADR 0114, 0310). `--release` is for benchmarks:
+`looks.py` and `flicker.py` build `play` themselves (ADR 0360). A CI run takes about ten minutes, as
 long as a foreground command may: wait for it with `gh pr checks N --watch` in the background.
 
 CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check`, clippy as
