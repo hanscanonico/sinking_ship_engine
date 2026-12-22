@@ -3,6 +3,7 @@
 use crate::flood_field::FloodField;
 use crate::flood_plan::{Deck, Link, GRID};
 use crate::flood_pool::{Pool, SEEN};
+use crate::maths::smoothstep;
 use glam::{Vec2, Vec3};
 
 /// Columns a side given round the eye, and decks at most.
@@ -14,6 +15,9 @@ const WALL_LEAST: f32 = 0.042;
 const EYE_OVER: f32 = 1.6;
 /// Metres apart two compartments' floors lie at most to be one level, as the renderer tells them.
 const ONE_LEVEL: f32 = 0.3;
+/// How a room's water moves (its flow and stir, m/s) from still to unsettled, and the stir of that.
+const MOVES: [f32; 2] = [0.1, 1.0];
+const CARRIED: f32 = 0.7;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RippleColumn {
@@ -115,7 +119,56 @@ fn of_level(
     for link in passing {
         join(&mut out, near, link);
     }
+    unsettle(&mut out.columns);
     out
+}
+
+/// Waves run all through a room from where its water runs or is beaten: none of it lies still.
+fn unsettle(columns: &mut [Option<RippleColumn>]) {
+    let mut seen = vec![false; columns.len()];
+    let mut room = Vec::new();
+    for first in 0..columns.len() {
+        if seen[first] || columns[first].is_none() {
+            continue;
+        }
+        seen[first] = true;
+        room.clear();
+        room.push(first);
+        let (mut beaten, mut wet, mut next) = (0.0, 0.0, 0);
+        while let Some(&at) = room.get(next) {
+            next += 1;
+            let Some(column) = columns[at] else { continue };
+            if column.depth >= SEEN {
+                let [u, v] = column.flow;
+                let moves = u.hypot(v) + column.stir;
+                beaten += moves * moves;
+                wet += 1.0;
+            }
+            let (x, z) = (at % COLUMNS, at / COLUMNS);
+            let beside = [
+                (x > 0).then(|| at - 1),
+                (x + 1 < COLUMNS).then(|| at + 1),
+                (z > 0).then(|| at - COLUMNS),
+                (z + 1 < COLUMNS).then(|| at + COLUMNS),
+            ];
+            for (beside, inset) in beside.into_iter().zip(column.insets) {
+                let Some(beside) = beside.filter(|_| inset == 0.0) else {
+                    continue;
+                };
+                if !seen[beside] && columns[beside].is_some() {
+                    seen[beside] = true;
+                    room.push(beside);
+                }
+            }
+        }
+        let moves = (beaten / f32::max(wet, 1.0)).sqrt();
+        let stir = CARRIED * smoothstep(MOVES[0], MOVES[1], moves);
+        for &at in &room {
+            if let Some(column) = &mut columns[at] {
+                column.stir = column.stir.max(stir);
+            }
+        }
+    }
 }
 
 /// The window's columns no other deck has, where this one's water stands over `least`.
@@ -314,6 +367,18 @@ mod tests {
         let at = |x: usize, z: usize| given.columns[z * COLUMNS + x].expect("water").insets;
         assert_eq!((at(7, 2)[1], at(8, 2)[0]), (0.0, 0.0), "the doorway");
         assert!(at(7, 3)[1] > 0.0 && at(8, 3)[0] > 0.0, "the wall by it");
+    }
+
+    #[test]
+    fn a_room_is_unsettled_all_through_by_what_runs_in_it_and_the_next_one_is_not() {
+        let (deck, mut pool) = walled();
+        for j in 0..8 {
+            pool.stir[deck.at(1, j)] = 1.0;
+        }
+        let given = of_level(0, 0.0, &[(0, &deck, &pool)], &[], [0, 0]);
+        let stir = |x: usize| given.columns[4 * COLUMNS + x].expect("water").stir;
+        assert!(stir(3) > 0.1 && stir(3) < 1.0, "{}", stir(3));
+        assert_eq!((stir(1), stir(4)), (1.0, 0.0), "beaten, and past the wall");
     }
 
     #[test]

@@ -67,7 +67,7 @@ const FRONT_THIN: f32 = 0.012;
 const FRONT_RUNS: vec2<f32> = vec2<f32>(0.1, 0.45);
 const FRONT_WHITE: f32 = 0.95;
 // A wave this steep begins to break, then is broken: it whitens, and tumbles down.
-const BREAKS: vec2<f32> = vec2<f32>(0.32, 0.8);
+const BREAKS: vec2<f32> = vec2<f32>(0.45, 0.9);
 const BREAK_FOAM: f32 = 2.2;
 const BREAK_FALLS: f32 = 0.09;
 

@@ -1,6 +1,6 @@
 # 0290 — Scripted runs beside the owner's game and each other, unseen
 
-Status: accepted (2026-12-19); revised by 0313
+Status: accepted (2026-12-19); revised by 0313, 0346, 0349
 
 ## Context
 
