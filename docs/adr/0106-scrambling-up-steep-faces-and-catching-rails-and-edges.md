@@ -1,6 +1,6 @@
 # 0106 — Scrambling up steep faces, and catching railings and deck edges
 
-Status: accepted (2026-12-11); revised by 0356
+Status: accepted (2026-12-11); revised by 0356; amended 2026-12-22
 
 Summary: Scrambling up steep faces, and catching railings and deck edges: Grab held on a face between the stand limit and the brace's hold (lower in water) goes any way at 0.9 m/s easing to 0.25 m/s, spending 8 stamina a second; a Grab press falling or sliding catches a railing or open deck edge in reach and hangs by it (hand over hand 0.6 m/s, pull up onto the deck by pressing onto it or Jump, Grab lets go, 6 stamina a second, a shove knocks it off); the bots use both; `scramble_and_hang` off for the reference's goldens
 
@@ -94,3 +94,11 @@ know neither; the goldens press Grab, and walk every way, at random.
   brawl.json's new numbers: 105 of them, where the reference's file had 98.
 - The snapshot's version is 14 (`hang`, `scrambling`). `seen_once`'s lobby plays with the
   switch off: it checks the bots' framing, and needs them where they stood for it.
+
+## Amendment (2026-12-22): a stagger wears off while a seat hangs
+
+It wore off only on foot and swimming. A seat hit as it caught a hold stayed staggered for as
+long as it hung, its Grab and Jump unheard till its arms ran dry, a player's as a bot's. It
+wears off tick by tick there too (`Movement::hang`). Found by the soak's `hung`, which looks
+for the floor under a hanging seat the way it falls: read in her own frame, 20 of its first 21
+findings were of seats in her tipped over, with no floor to drop to.

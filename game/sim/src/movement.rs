@@ -1941,6 +1941,9 @@ impl Movement {
                 continue;
             }
 
+            // Worn off as on her deck: left as caught, it could neither let go nor jump up.
+            player.stagger_ticks = SimMath::max_i32(player.stagger_ticks - 1, 0);
+
             let hold = HangHolds::of(&self.surfaces.borrow(), &self.rules, player.hang);
             let Some(hold) = hold else {
                 Self::let_go(player);
