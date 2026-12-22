@@ -10,7 +10,9 @@ and then built `release` only for the looks: 250 and 354 s in two pull requests 
 one hour (2026-12-22), its one codegen unit and thin LTO beside other sessions' builds. ADR 0114
 kept `release` because the baseline was taken from it, not because the pictures differ.
 
-They do not. SHOTS_LINE
+They do not. All 19 shots taken with both builds of one source (2026-12-22, beside other
+sessions' builds and runs) are the same to the last bit of every channel, no tolerance: Rust
+keeps floating point as written under any optimisation, and the shaders are the same text.
 
 `looks.py` also never built: run after a change without a build, it reported on the old game.
 
