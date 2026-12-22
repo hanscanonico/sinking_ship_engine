@@ -18,7 +18,14 @@ import soundfile
 RATE = 48_000
 OUT = Path(__file__).parent.parent / "assets" / "audio"
 CLIPS = "https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/{}/{}.wav"
-HELD_OUT = {83740, 169931, 235586, 352374, 392303}  # FSD50K keeps these in its eval split
+HELD_OUT = {
+    83740,
+    169931,
+    235586,
+    352374,
+    377738,
+    392303,
+}  # FSD50K keeps these in its eval split
 
 recordings = Path()
 orchestra = Path()
@@ -346,6 +353,62 @@ def breath_in(i):
 def breath_out(i):
     source, k = ((235586, 1), (202271, 3), (235586, 3), (202271, 7))[i]
     return blow(struck(source, k, 0.7, low=150, rise=0.05, fall=0.2, clean=18), drive=1.1, fall=0.2)
+
+
+# Each a recording, where in it and how long, seconds, and its pitch: none holds a word.
+HURTS = (
+    (128227, 0.05, 0.21),
+    (128227, 2.20, 0.20),
+    (128227, 4.17, 0.18),
+    (128227, 9.87, 0.20),
+    (128227, 10.47, 0.22),
+    (399626, 0.57, 0.25),
+    (50924, 0.01, 0.34),
+    (256603, 3.65, 0.49),
+)
+WOMENS_EFFORTS = (
+    (242622, 0.09, 0.23, 1.16),
+    (242623, 0.07, 0.21, 1.12),
+    (343920, 0.43, 0.15),
+    (343920, 0.63, 0.13),
+    (343920, 0.02, 0.10),
+    (232472, 0.32, 0.17),
+)
+WOMENS_HURTS = (
+    (343962, 0.03, 0.50),
+    (343960, 0.15, 0.27),
+    (343887, 0.17, 0.35),
+    (377738, 0.60, 0.26),
+    (232472, 2.33, 0.33),
+    (232472, 4.60, 0.25),
+)
+
+
+VOICES = -9.0  # dB, the loudest twentieth of a second of every voice, so none stands out
+
+
+def loudest(x):
+    n = RATE // 20
+    return 10 * np.log10(np.convolve(x**2, np.ones(n) / n, "same").max() + 1e-12)
+
+
+def voice(name, at, long, pitch=1.0):
+    """A voice, pressed until it is as loud as `VOICES` under a peak of -1 dB."""
+    x = take(
+        name,
+        max(0.0, at - 0.02),
+        long / pitch + 0.06,
+        pitch,
+        low=90,
+        rise=0.008,
+        fall=0.05,
+        clean=14,
+    )
+    for drive in np.arange(1.0, 6.0, 0.25):
+        y = pressed(x, drive)
+        if loudest(y) >= VOICES + 1:
+            break
+    return shaped(y, 0.004, 0.04)
 
 
 # ---- Water ----
@@ -696,6 +759,9 @@ FAMILIES = {
     "brawl/grab": (grab, 4),
     "brawl/splash": (splash, 6),
     "brawl/stroke": (stroke, 5),
+    "voice/hurt": (lambda i: voice(*HURTS[i]), len(HURTS)),
+    "voice/womans_effort": (lambda i: voice(*WOMENS_EFFORTS[i]), len(WOMENS_EFFORTS)),
+    "voice/womans_hurt": (lambda i: voice(*WOMENS_HURTS[i]), len(WOMENS_HURTS)),
     "body/in": (breath_in, 4),
     "body/out": (breath_out, 4),
     "ship/creak": (creak, CREAKS),
@@ -729,6 +795,8 @@ KEPT = {  # another author's, better than what is made here
 def write(name, x, peak=-1.0):
     x = x - x.mean(0)
     x = x / np.abs(x).max() * decibels(peak)
+    if name.startswith("voice/"):
+        x *= decibels(min(0.0, VOICES - loudest(x)))
     path = OUT / f"{name}.{'ogg' if name.startswith('beds/') else 'wav'}"
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.suffix == ".ogg":

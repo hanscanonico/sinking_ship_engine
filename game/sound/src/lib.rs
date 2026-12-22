@@ -142,7 +142,7 @@ impl MatchSound {
         }
         self.voiced.insert(seat, self.clock);
         let cry = Cue {
-            kind: CueKind::Grunt,
+            kind: CueKind::Hurt,
             gain: cue.gain * if cue.heavy { 0.9 } else { 0.5 },
             heavy: false,
             ..*cue

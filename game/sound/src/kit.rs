@@ -13,6 +13,8 @@ pub enum CueKind {
     Footstep,
     /// A shove winding up, and a jump's effort.
     Grunt,
+    /// What a blow knocks out of the seat it lands on.
+    Hurt,
     Whoosh,
     Impact,
     Vault,
@@ -53,9 +55,10 @@ pub enum CueKind {
 }
 
 impl CueKind {
-    pub const ALL: [CueKind; 33] = [
+    pub const ALL: [CueKind; 34] = [
         CueKind::Footstep,
         CueKind::Grunt,
+        CueKind::Hurt,
         CueKind::Whoosh,
         CueKind::Impact,
         CueKind::Vault,
@@ -93,6 +96,7 @@ impl CueKind {
         match self {
             CueKind::Footstep => "footstep",
             CueKind::Grunt => "grunt",
+            CueKind::Hurt => "hurt",
             CueKind::Whoosh => "whoosh",
             CueKind::Impact => "impact",
             CueKind::Vault => "vault",
@@ -174,6 +178,9 @@ pub struct CueSpec {
     pub duck: f32,
     #[serde(default)]
     pub files: Vec<String>,
+    /// A voice's, in the place of `files` for a woman's seat.
+    #[serde(default)]
+    pub women: Vec<String>,
     /// For a footfall and a landing.
     #[serde(default)]
     pub by_ground: Option<ByGround>,
@@ -468,7 +475,7 @@ impl SoundKit {
         let mut all = BTreeSet::new();
         #[expect(clippy::iter_over_hash_type, reason = "gathered into a sorted set")]
         for spec in self.cues.values() {
-            all.extend(spec.files.iter().cloned());
+            all.extend(spec.files.iter().chain(&spec.women).cloned());
             if let Some(by) = &spec.by_ground {
                 all.extend(by.wood.iter().chain(&by.metal).chain(&by.wet).cloned());
             }

@@ -1,6 +1,6 @@
 # 0352 — What is heard is cut from recordings, and has room to be loud
 
-Status: accepted (2026-12-22); revises 0178
+Status: accepted (2026-12-22); revises 0178; revised by 0361
 
 ## Context
 
