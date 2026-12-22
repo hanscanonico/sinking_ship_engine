@@ -80,8 +80,8 @@ def clock(t):
     """Seconds as MM:SS.s, as `--replay … --at` takes them."""
     if not isinstance(t, (int, float)) or not math.isfinite(t):
         return "?"
-    minutes, rest = divmod(t, 60)
-    return f"{int(minutes):02d}:{rest:04.1f}"
+    sign, t = ("-" if t < 0 else ""), round(abs(t), 1)  # rounded first: 59.96 is 01:00.0
+    return f"{sign}{int(t // 60):02d}:{t % 60:04.1f}"
 
 
 def parse_line(text):
@@ -258,6 +258,9 @@ def summary(records, problems, path):
     ends = [r for r in records if kind_of(r) == "end"]
     if ends:
         out.append(f"end: {ends[-1].get('what', '')} at {ends[-1].get('t', 0):.2f} s")
+    shots = [r for r in records if kind_of(r) == "shots"]
+    if shots:
+        out.append(f"shots: {shots[-1].get('what', '')}")
     slow = [r for r in records if kind_of(r) == "slow frame"]
     worst = ""
     timed = [
@@ -269,12 +272,16 @@ def summary(records, problems, path):
         ms, r = max(timed, key=lambda x: x[0])
         worst = f", worst {ms:.1f} ms at {r.get('t', 0):.2f} s"
     out.append(f"slow frames: {len(slow)}{worst}")
+    beside = [r for r in records if kind_of(r) == "beside"]
+    if beside:
+        who = tidy(beside[0].get("what", ""))[:120]
+        out.append(f"beside {who}: its slow frames and frame times are not its own (ADR 0290)")
 
     wrong = list(problems)
     for r in records:
         kind = kind_of(r)
-        if kind == "press failed":
-            wrong.append(f"{r.get('t', 0):.2f} s press failed: {r.get('what', '')}")
+        if kind in ("press failed", "shot failed"):
+            wrong.append(f"{r.get('t', 0):.2f} s {kind}: {r.get('what', '')}")
         elif kind == "until" and "NOT seen" in str(r.get("what", "")):
             wrong.append(f"{r.get('t', 0):.2f} s until: {r.get('what', '')}")
         bad = non_finite(r)

@@ -1,6 +1,6 @@
 # 0139 — Steady keeps what a shove would knock loose
 
-Status: accepted (2026-12-13)
+Status: accepted (2026-12-13); superseded by 0284
 
 ## Context
 

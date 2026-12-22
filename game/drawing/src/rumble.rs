@@ -95,6 +95,11 @@ impl Rumble {
                     let hard = hard.min(1.0) as f32;
                     self.blow(0.15 + 0.65 * hard, 0.2, TAP + (BLOW - TAP) * hard);
                 }
+                EventKind::Slammed if is_own(event.seat) => {
+                    let hard = f64::from(event.stagger_ticks) / f64::from(LANDING_LOUD_TICKS);
+                    let hard = hard.min(1.0) as f32;
+                    self.blow(0.5 + 0.4 * hard, 0.35, TAP + (BLOW - TAP) * hard);
+                }
                 kind => self.ship(kind),
             }
         }
@@ -105,7 +110,7 @@ impl Rumble {
             EventKind::Holed | EventKind::ShipLurched | EventKind::HullParted => {
                 self.blow(1.0, 0.4, QUAKE);
             }
-            EventKind::PlatformCollapsed | EventKind::HullHinging => {
+            EventKind::PlatformCollapsed | EventKind::RoomBurst | EventKind::HullHinging => {
                 self.blow(0.5, 0.25, QUAKE * 0.6);
             }
             EventKind::ShipLurching | EventKind::HullStressed | EventKind::FunnelStraining => {
@@ -181,6 +186,17 @@ mod tests {
         assert!(gave(10_000).0 > gave(0).0);
         assert!(took(0) > gave(0).0, "worse to take than to give");
         assert_eq!(after(&[0, 0, 0], &[shove(1, 2)]).motors(), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_slam_into_her_is_felt_by_the_seat_slammed_alone_and_harder_the_fresher_its_stagger() {
+        let slam = |seat, left| {
+            let mut event = SimEvent::new(EventKind::Slammed, 10, seat);
+            event.stagger_ticks = left;
+            after(&[0, 0], &[event]).motors().0
+        };
+        assert!(slam(0, 12) > slam(0, 1) && slam(0, 1) > 0.4);
+        assert_eq!(slam(1, 12), 0.0);
     }
 
     #[test]

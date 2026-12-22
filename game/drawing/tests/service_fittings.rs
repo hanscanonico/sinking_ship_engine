@@ -33,6 +33,23 @@ fn of(counts: &BTreeMap<&'static str, usize>, part: &str) -> usize {
     counts.get(part).copied().unwrap_or(0)
 }
 
+/// ADR 0246.
+#[test]
+fn the_turkish_baths_tiles_stay_behind_its_couches() {
+    let furnished = common::ship("titanic");
+    let mut bare = (*furnished).clone();
+    bare.blockers
+        .retain(|blocker| !drawing::furnishing::is_furnished(blocker));
+    assert!(bare.blockers.len() < furnished.blockers.len());
+    let bare = Arc::new(bare);
+    let with = count(&furnished, &placements(&furnished), "turkish bath, ");
+    let without = count(&bare, &placements(&bare), "turkish bath, ");
+    for part in [service::DADO, "frieze", service::NICHE] {
+        assert!(of(&with, part) > 0, "{part}");
+        assert_eq!(of(&with, part), of(&without, part), "{part}");
+    }
+}
+
 #[test]
 fn the_titanics_rooms_are_dressed_in_their_manners() {
     let layout = common::ship("titanic");
@@ -72,6 +89,42 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
     );
 }
 
+/// ADR 0260: her court's upper walls stand 7 cm proud of its lower ones, and hid its lines.
+#[test]
+fn the_squash_courts_lines_lie_on_its_walls_as_they_stand_at_their_height() {
+    let layout = common::ship("titanic");
+    let placed = placements(&layout);
+    let court = layout.rooms.iter().position(|r| r.name == "squash court");
+    let court = court.expect("her squash court");
+    let lines = placed
+        .iter()
+        .filter(|each| each.room == court && each.part == service::LINE);
+    let mut faces = std::collections::BTreeSet::new();
+    let mut count = 0;
+    for line in lines {
+        let middle = line.place.w_axis.truncate() + line.place.x_axis.truncate() * 0.5;
+        let at = drawing::axes::to_sim(middle);
+        let plan = sim::vec2::Vec2::new(at.x, at.z);
+        let on_a_face = layout.blockers.iter().any(|solid| {
+            solid.bottom <= at.y
+                && solid.top >= at.y
+                && solid.area.grow(0.012).has_point(plan)
+                && !solid.area.grow(-0.012).has_point(plan)
+        });
+        assert!(on_a_face, "a line in the air or in a wall at {at:?}");
+        let run = drawing::axes::to_sim(line.place.x_axis.truncate());
+        let across = if run.x.abs() > run.z.abs() {
+            at.z
+        } else {
+            at.x
+        };
+        faces.insert((run.x.abs() > run.z.abs(), (across * 10.0).round() as i64));
+        count += 1;
+    }
+    assert!(count >= 40, "front, sides and back: {count}");
+    assert!(faces.len() >= 4, "each of its four walls: {faces:?}");
+}
+
 /// Not the trawler's nor the tug's: their stair comes up where the wheel would stand.
 #[test]
 fn a_wheelhouse_has_its_wheel() {
@@ -82,5 +135,15 @@ fn a_wheelhouse_has_its_wheel() {
             of(&count(&layout, &placed, "wheelhouse"), service::WHEEL) > 0,
             "{ship}'s wheel"
         );
+    }
+    // ADR 0268: too wide to be a helm by its shape, the freighter's was an empty saloon.
+    let freighter = common::ship("freighter");
+    let placed = placements(&freighter);
+    let held = count(&freighter, &placed, "pilothouse");
+    assert_eq!(of(&held, service::WHEEL), 1, "the freighter's wheel");
+    let kinds = drawing::room_kinds::of(&freighter, None);
+    for (index, room) in freighter.rooms.iter().enumerate() {
+        let helm = kinds[index] == drawing::room_kind::RoomKind::Helm;
+        assert_eq!(helm, room.name == "pilothouse", "{}", room.name);
     }
 }

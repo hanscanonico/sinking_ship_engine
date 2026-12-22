@@ -5,6 +5,7 @@ use crate::flood_field::FloodField;
 use crate::flood_plan::{Deck, GRID};
 use crate::flood_pool::{Pool, DX, SEEN};
 use crate::flood_stairs;
+use crate::maths::smoothstep;
 use crate::mesh_builder::DrawVertex;
 use glam::{Vec2, Vec3};
 
@@ -19,7 +20,20 @@ const SLOPE_MOST: f32 = 0.8;
 const RAMP_PASSES: usize = 3;
 const RAMP_SHARE: f32 = 0.65;
 
-/// Vertices' tangents are the flow (way, m/s), their uv foam and choppiness, each 0 to 1.
+/// Cuts a side of a column near the eye; metres to where they are whole, and where they end.
+const FINE: usize = 4;
+const FINE_WHOLE: f32 = 3.5;
+const FINE_TO: f32 = 5.5;
+/// Metres a rounded face may stand over both its corners.
+const CREST: f32 = 0.03;
+/// Metres under a ceiling where waves lie down, and off the eye where they do and stand whole.
+const UNDER_ROOF: f32 = 0.15;
+const EYE_CLEAR: (f32, f32) = (0.25, 1.4);
+
+/// Metres of water that uv1.y tells apart; `RIPPLE_DEEP` in `clear.wgsl`.
+const DEEP: f32 = 0.5;
+
+/// Tangents are the flow (way, m/s), uv foam and choppiness, uv1 how far its waves stand, depth.
 #[derive(Clone, Debug, Default)]
 pub struct FloodMesh {
     pub vertices: Vec<DrawVertex>,
@@ -115,6 +129,7 @@ impl FloodMesher {
         let (nx, nz) = (deck.along, deck.wide);
         self.corners.clear();
         self.corners.resize((nx + 1) * (nz + 1), u32::MAX);
+        let seen = Vec3::new(eye.x as f32, eye.y as f32, eye.z as f32);
 
         // Water writes no depth: far to near, or the trough beyond a wave is drawn over its crest.
         for j in inward(0, nz, (eye.z / GRID).floor() as i64 - deck.low[1] as i64) {
@@ -133,9 +148,12 @@ impl FloodMesher {
                 for (slot, (di, dj)) in quad.iter_mut().zip([(0, 0), (1, 0), (1, 1), (0, 1)]) {
                     *slot = self.corner(deck, pool, up, (i, j), (di, dj), out);
                 }
-                // Wound to face up: x along her, z to starboard.
-                let [a, b, c, d] = quad;
-                out.indices.extend_from_slice(&[a, d, c, a, c, b]);
+                let off = Vec2::new(deck.x(i) as f32 - seen.x, deck.z(j) as f32 - seen.z);
+                if off.length() < FINE_TO {
+                    fine(quad, column.roof, seen, out);
+                } else {
+                    face_up(quad, &mut out.indices);
+                }
             }
         }
     }
@@ -369,7 +387,7 @@ impl FloodMesher {
             edges[2 + dj]
         };
 
-        let mut sum = 0.0;
+        let (mut sum, mut deep) = (0.0, 0.0);
         let (mut foam, mut stir, mut flow) = (0.0, 0.0, Vec2::ZERO);
         let mut count = 0.0;
         for at in [Some(c), aside.map(|a| a.0), below.map(|b| b.0), across]
@@ -377,6 +395,7 @@ impl FloodMesher {
             .flatten()
         {
             sum += self.face[at];
+            deep += pool.h[at];
             foam += self.broken[at][0];
             stir += self.broken[at][1];
             flow += Vec2::from(self.flow[at]);
@@ -424,12 +443,93 @@ impl FloodMesher {
             normal: normal.into(),
             tangent: [way.x, 0.0, way.y, if speed > 1e-3 { speed } else { 0.0 }],
             uv: [foam / count, stir / count],
-            uv1: [0, 0],
+            uv1: [0, (deep / count / DEEP * f32::from(u16::MAX)) as u16],
         });
         if whole {
             self.corners[key] = made;
         }
         made
+    }
+}
+
+/// Wound to face up: x along her, z to starboard.
+fn face_up([a, b, c, d]: [u32; 4], indices: &mut Vec<u32>) {
+    indices.extend_from_slice(&[a, d, c, a, c, b]);
+}
+
+/// Between two heights with these rises over the whole way, no further past either than a wave is.
+fn eased(from: f32, to: f32, rises: [f32; 2], t: f32) -> f32 {
+    let (t2, t3) = (t * t, t * t * t);
+    let past = CREST + 0.3 * (to - from).abs();
+    let y = from * (2.0 * t3 - 3.0 * t2 + 1.0)
+        + rises[0] * (t3 - 2.0 * t2 + t)
+        + to * (3.0 * t2 - 2.0 * t3)
+        + rises[1] * (t3 - t2);
+    y.clamp(from.min(to) - past, from.max(to) + past)
+}
+
+/// A column's face cut `FINE` a side and rounded, for its own waves to stand on (ADR 0312).
+fn fine(quad: [u32; 4], roof: f32, eye: Vec3, out: &mut FloodMesh) {
+    let corners = quad.map(|at| out.vertices[at as usize]);
+    let place = |k: usize| Vec3::from(corners[k].pos);
+    // How much the face rises from one corner on the way to another, by its lean there.
+    let rise = |at: usize, from: usize, to: usize| {
+        let (normal, way) = (Vec3::from(corners[at].normal), place(to) - place(from));
+        -(normal.x * way.x + normal.z * way.z) / normal.y
+    };
+    let edge = |from: usize, to: usize, t: f32| {
+        let rises = [rise(from, from, to), rise(to, from, to)];
+        eased(place(from).y, place(to).y, rises, t)
+    };
+    let first = out.vertices.len() as u32;
+    let side = FINE as u32 + 1;
+    for row in 0..side {
+        let v = row as f32 / FINE as f32;
+        for along in 0..side {
+            let u = along as f32 / FINE as f32;
+            let shares = [(1.0 - u) * (1.0 - v), u * (1.0 - v), u * v, (1.0 - u) * v];
+            let mean = |of: &dyn Fn(&DrawVertex) -> Vec3| {
+                let parts = corners.iter().zip(shares);
+                parts
+                    .map(|(corner, share)| of(corner) * share)
+                    .sum::<Vec3>()
+            };
+            let mut at = mean(&|c| c.pos.into());
+            let far = Vec2::new(at.x - eye.x, at.z - eye.z).length();
+            let holds = 1.0 - smoothstep(FINE_WHOLE, FINE_TO - GRID as f32, far);
+            // The four edges' curves, less what each is counted twice by (Coons).
+            let round = (1.0 - v) * edge(0, 1, u)
+                + v * edge(3, 2, u)
+                + (1.0 - u) * edge(0, 3, v)
+                + u * edge(1, 2, v)
+                - at.y;
+            at.y += (round - at.y) * holds;
+            let clear = ((roof - at.y) / UNDER_ROOF).clamp(0.0, 1.0);
+            let apart = smoothstep(EYE_CLEAR.0, EYE_CLEAR.1, at.distance(eye));
+            let waves = holds * clear * apart;
+            let flow = mean(&|c| Vec3::from_slice(&c.tangent) * c.tangent[3]);
+            let speed = flow.length();
+            let way = if speed > 1e-3 { flow / speed } else { Vec3::X };
+            let broken = mean(&|c| Vec3::new(c.uv[0], c.uv[1], f32::from(c.uv1[1])));
+            out.vertices.push(DrawVertex {
+                pos: at.into(),
+                normal: mean(&|c| c.normal.into()).normalize_or(Vec3::Y).into(),
+                tangent: [way.x, 0.0, way.z, if speed > 1e-3 { speed } else { 0.0 }],
+                uv: [broken.x, broken.y],
+                uv1: [(waves * f32::from(u16::MAX)) as u16, broken.z as u16],
+            });
+        }
+    }
+    // Far to near here too: a trough beyond a wave would lie over its crest.
+    let middle = (place(0) + place(2)) * 0.5;
+    let toward = |back: bool, k: u32| if back { FINE as u32 - 1 - k } else { k };
+    for row in 0..FINE as u32 {
+        let row = toward(eye.z < middle.z, row);
+        for along in 0..FINE as u32 {
+            let along = toward(eye.x < middle.x, along);
+            let a = first + row * side + along;
+            face_up([a, a + 1, a + side + 1, a + side], &mut out.indices);
+        }
     }
 }
 
@@ -602,6 +702,53 @@ mod tests {
         let low = under_a_stair(0.3, 0.2);
         assert!(low.face[4].is_nan(), "its steps stand out of the water");
         assert!(under_a_stair(0.0, 2.0).face[4].is_nan(), "a dry floor");
+    }
+
+    #[test]
+    fn a_column_near_the_eye_is_rounded_and_meets_the_next_without_a_crack() {
+        let corner = |x: f32, z: f32, y: f32, lean: f32| DrawVertex {
+            pos: [x, y, z],
+            normal: Vec3::new(-lean, 1.0, 0.0).normalize().into(),
+            tangent: [1.0, 0.0, 0.0, 0.5],
+            uv: [0.0; 2],
+            uv1: [0, 0],
+        };
+        // A crest between two columns: up to x 0.25, down from it.
+        let (heights, leans) = ([0.0, 0.05, 0.0], [0.2, 0.0, -0.2]);
+        let made = |eye: Vec3| {
+            let mut out = FloodMesh::default();
+            let mut halves = Vec::new();
+            for k in 0..2 {
+                let first = out.vertices.len() as u32;
+                for (i, z) in [(k, 0.0), (k + 1, 0.0), (k + 1, 0.25), (k, 0.25)] {
+                    let x = i as f32 * 0.25;
+                    out.vertices.push(corner(x, z, heights[i], leans[i]));
+                }
+                let from = out.vertices.len();
+                fine(
+                    std::array::from_fn(|n| first + n as u32),
+                    9.0,
+                    eye,
+                    &mut out,
+                );
+                halves.push(out.vertices[from..].to_vec());
+            }
+            halves
+        };
+        let near = made(Vec3::new(0.25, 1.6, 0.0));
+        for row in 0..=FINE {
+            let (one, next) = (near[0][row * (FINE + 1) + FINE], near[1][row * (FINE + 1)]);
+            assert_eq!(one.pos, next.pos);
+            assert_eq!(one.uv1, next.uv1);
+        }
+        assert!(near[0][FINE / 2].pos[1] > 0.026, "rounded over its middle");
+        assert_eq!(near[0][0].uv1[0], u16::MAX, "its waves stand whole");
+        let edge = made(Vec3::new(FINE_TO + 0.2, 1.6, 0.0));
+        assert_eq!(edge[0][0].uv1[0], 0, "none where the coarse face begins");
+        assert!(
+            (edge[0][2].pos[1] - 0.025).abs() < 1e-3,
+            "nor rounded there"
+        );
     }
 
     #[test]

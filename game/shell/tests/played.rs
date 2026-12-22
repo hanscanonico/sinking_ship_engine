@@ -6,9 +6,12 @@ use shell::match_results::{self, ResultsScreen};
 use shell::session::{SessionPoints, SessionTally};
 use shell::{KeyWords, Language, Seats, Words};
 use sim::match_args::RunMatch;
+use sim::match_jump::MatchJump;
+use sim::match_sim::MatchSim;
 use sim::match_stats::MatchStats;
 use sim::sim_event::EventKind;
 use sim::snapshot_field::field;
+use sim::vec3::Vec3;
 
 #[test]
 fn a_played_match_is_shown_fed_and_resulted() {
@@ -117,4 +120,40 @@ fn a_played_match_is_shown_fed_and_resulted() {
     if let Some(plate) = out_plate {
         assert!(plate.title.starts_with("Survived "), "{}", plate.title);
     }
+}
+
+/// The trawler's starboard side passage, stove in from the sea; a body before it, one next door.
+#[test]
+fn a_body_before_a_straining_room_is_told_to_stand_clear() {
+    let config = bots::config("trawler", 1, 2);
+    let schedule = config.schedule();
+    let burst = schedule.bursts().iter();
+    let burst = burst
+        .filter(|burst| burst.opening.facing() == 2)
+        .find(|burst| burst.opening.name == "burst_hold_wing_s_s")
+        .expect("her passage bursts");
+    let lang = Language::english();
+    let keys = KeyWords::keyboard(&lang);
+    let seats = Seats::offline();
+    let words = Words::new(&lang, &keys, &seats);
+    let mut hud = MatchHud::new();
+    let mut told = |tick: i32, seat: i32| {
+        let jumped = MatchJump::snapshot(&config, tick);
+        let mut sim = MatchSim::from_snapshot(&jumped, &config);
+        sim.state.seats[0].pos = Vec3::new(1.1, -1.875, 2.85);
+        sim.state.seats[1].pos = Vec3::new(1.1, -2.2, 0.0);
+        let view = HudView {
+            eye_seat: seat,
+            viewed: seat,
+            ..HudView::default()
+        };
+        let snapshot = sim.snapshot();
+        let model = hud.model(&words, &sim, &snapshot, &view);
+        let chip = "PRESSURE — STAND CLEAR";
+        model.chips.iter().filter(|said| *said == chip).count()
+    };
+    assert_eq!(told(burst.warned_at - 1, 0), 0, "nothing strains yet");
+    assert_eq!(told(burst.at - 5, 0), 1, "it would be thrown");
+    assert_eq!(told(burst.at - 5, 1), 0, "through a wall: safe");
+    assert_eq!(told(burst.at, 0), 0, "burst: over");
 }

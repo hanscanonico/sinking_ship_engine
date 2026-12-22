@@ -115,6 +115,8 @@ mod intents;
 mod jump;
 #[path = "lifebuoys.rs"]
 mod lifebuoys;
+#[path = "loose_furniture.rs"]
+mod loose_furniture;
 #[path = "match_choices.rs"]
 mod match_choices;
 #[path = "match_config.rs"]
@@ -153,6 +155,8 @@ mod replayed;
 mod replays;
 #[path = "resting_props.rs"]
 mod resting_props;
+#[path = "room_bursts.rs"]
+mod room_bursts;
 #[path = "room_index.rs"]
 mod room_index;
 #[path = "scramble_and_hang.rs"]

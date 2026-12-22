@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Claude Code's hook before a shell command runs (.claude/settings.json, ADR 0303).
+
+The Rust and WGSL sources are changed with Edit or Write: rust-analyzer's diagnostics come back
+after them, and an edit whose old text is not there says so before anything is written. Refused,
+with the reason on stderr and exit 2: a shell command whose inline script (`python - <<EOF`,
+`python -c "..."`, perl, node, ruby) writes a `.rs` or `.wgsl` file, and a shell redirect (`>`,
+`>>`) into one. A script whose every write is to a path it spells out is judged by those paths
+(notes that mention a source pass); any other, by whether it names a source at all. A command holding `SCRIPTED_EDIT_OK=1` passes: for one change
+over many files (a rename) that Edit would take a call a file for.
+
+The command is read as text, not run: a script kept in a file (`python tools/x.py`) is not seen.
+"""
+
+import json
+import re
+import sys
+
+ESCAPE = "SCRIPTED_EDIT_OK=1"
+INTERPRETERS = re.compile(r"(?:^|[\s;&|(/\\])(?:python3?|py|perl|node|ruby)(?:\.exe)?\b[^;&|]*$")
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+INLINE = re.compile(
+    r"(?:^|[\s;&|(/\\])(?:python3?|py|perl|node|ruby)(?:\.exe)?\s+(?:-\w+\s+)*-[ce]\s+"
+    r"(\"(?:[^\"\\]|\\.)*\"|'[^']*')"
+)
+WRITES = re.compile(
+    r"\.write\(|\bwrite_(?:text|bytes)\(|\bopen\([^)]*['\"][wax]b?\+?['\"]|writeFileSync|File\.write"
+)
+SOURCE = re.compile(r"[\w*/\\.}-]\.(?:rs|wgsl)(?![\w.])")
+REDIRECT_INTO = re.compile(r"(?<![<\d&])>{1,2}\s*['\"]?([^\s;&|'\"]+\.(?:rs|wgsl))(?![\w.])")
+# A write whose file is a string or a name: `open(p, 'w')`, `Path("a.md").write_text(`.
+PLACE = r"[rbuf]?(\"[^\"\n]*\"|'[^'\n]*'|[A-Za-z_]\w*)"
+PLACED_WRITES = (
+    re.compile(r"\bopen\(\s*" + PLACE + r"\s*,\s*(?:mode\s*=\s*)?['\"][wax]b?\+?['\"]"),
+    re.compile(r"\bPath\(\s*" + PLACE + r"\s*\)\.write_(?:text|bytes)\("),
+)
+
+
+def scripts(command):
+    """The inline programs a command line hands an interpreter: here-documents and -c strings."""
+    found = [m.group(1)[1:-1] for m in INLINE.finditer(command)]
+    lines = command.split("\n")
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        match = HEREDOC.search(line)
+        i += 1
+        if not match:
+            continue
+        end, body = match.group(2), []
+        while i < len(lines) and lines[i].strip() != end:
+            body.append(lines[i])
+            i += 1
+        i += 1
+        if INTERPRETERS.search(line[: match.start()]):
+            found.append("\n".join(body))
+    return found
+
+
+def written_places(script):
+    """The files a script writes, if it spells out every one; None where one cannot be told."""
+    places, opened = [], 0
+    for pattern in PLACED_WRITES:
+        for match in pattern.finditer(script):
+            opened += 1
+            place = match.group(1)
+            if place[0] in "\"'":
+                if "{" in place:
+                    return None
+                places.append(place[1:-1])
+                continue
+            name = re.escape(place)
+            given = re.findall(rf"(?:^|;)[ \t]*{name}[ \t]*=(?!=)[ \t]*(?=(.*)$)", script, re.M)
+            texts = [re.match(r"r?(\"[^\"{]*\"|'[^'{]*')\s*(?:[;#]|$)", g) for g in given]
+            bound_elsewhere = re.search(
+                rf"\b(?:for|as|import|def|lambda)\b[^\n:]*\b{name}\b", script
+            )
+            if not given or not all(texts) or bound_elsewhere:
+                return None
+            places.extend(t.group(1)[1:-1] for t in texts)
+    others = re.findall(r"\bopen\([^)]*['\"][wax]b?\+?['\"]|\bwrite_(?:text|bytes)\(", script)
+    if not opened or len(others) != opened or re.search(r"writeFileSync|File\.write", script):
+        return None
+    return places
+
+
+def writes_a_source(script):
+    if not (WRITES.search(script) and SOURCE.search(script)):
+        return False
+    places = written_places(script)
+    return places is None or any(SOURCE.search(place) for place in places)
+
+
+def without_heredoc_bodies(command):
+    out, ends = [], []
+    for line in command.split("\n"):
+        if ends:
+            if line.strip() == ends[0]:
+                ends.pop(0)
+            continue
+        out.append(line)
+        ends.extend(m.group(2) for m in HEREDOC.finditer(line))
+    return "\n".join(out)
+
+
+def refusal(event):
+    """Why the shell command in `event` is refused, or None."""
+    if event.get("tool_name") not in ("Bash", "PowerShell"):
+        return None
+    command = (event.get("tool_input") or {}).get("command") or ""
+    if ESCAPE in command:
+        return None
+    for script in scripts(command):
+        if writes_a_source(script):
+            return "an inline script writing a .rs or .wgsl file"
+    target = REDIRECT_INTO.search(without_heredoc_bodies(command))
+    if target:
+        return f"a shell redirect into `{target.group(1)}`"
+    return None
+
+
+def main():
+    why = refusal(json.load(sys.stdin))
+    if why is None:
+        return 0
+    print(
+        f"Refused by tools/hooks/claude_scripted_edit_guard.py (ADR 0303): {why}. Change Rust "
+        "and WGSL with Edit (Write for a new file): rust-analyzer's diagnostics come back after "
+        "it, and a missed old text fails before anything is written. For one change over many "
+        f"files (a rename), put {ESCAPE} in the shell command.",
+        file=sys.stderr,
+    )
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -12,6 +12,8 @@ pub struct Candidate {
     pub pos: Vec3,
     pub radius: f64,
     pub height: f64,
+    /// A box prop's inner half (ShipProp.half); zero for a body or a round prop.
+    pub half: Vec2,
 }
 
 impl Candidate {
@@ -21,7 +23,24 @@ impl Candidate {
             pos: body_pos,
             radius: body_radius,
             height: body_height,
+            half: Vec2::ZERO,
         }
+    }
+
+    pub fn boxed(mut self, half: Vec2) -> Self {
+        self.half = half;
+        self
+    }
+
+    /// Where a shove from `origin` meets it: its middle, or a box's inner rectangle's nearest point.
+    fn met_from(&self, origin: Vec3) -> Vec3 {
+        if self.half == Vec2::ZERO {
+            return self.pos;
+        }
+
+        let off = Vec2::new(origin.x - self.pos.x, origin.z - self.pos.z);
+        let near = off.clamp(-self.half, self.half);
+        Vec3::new(self.pos.x + near.x, self.pos.y, self.pos.z + near.y)
     }
 }
 
@@ -125,13 +144,14 @@ impl ShoveResolver {
             return false;
         }
 
-        let offset = Vec2::new(target.pos.x - origin.x, target.pos.z - origin.z);
+        let met = target.met_from(origin);
+        let offset = Vec2::new(met.x - origin.x, met.z - origin.z);
         let gap = offset.length() - radius - target.radius;
         if gap > reach {
             return false;
         }
 
-        if surfaces.blocked(origin, target.pos, target.height, step) {
+        if surfaces.blocked(origin, met, target.height, step) {
             return false;
         }
 

@@ -317,6 +317,8 @@ impl Renderer {
                         self.ocean_gpu
                             .simulate(&self.ctx.queue, enc, self.time, timer);
                     }
+                    self.ripples
+                        .simulate(&self.ctx.queue, enc, self.time, self.view.eye, timer);
                     self.screen_gpu.encode(enc, &self.indirect, timer);
                 }
                 Pass::Air => self.air.record(enc, timer, self.volumetrics),

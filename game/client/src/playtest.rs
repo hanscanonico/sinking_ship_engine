@@ -411,6 +411,8 @@ pub enum Place {
 pub struct FrameNote<'a> {
     pub fps: f32,
     pub frame_ms: f64,
+    /// Where the last frame was drawn from, metres in the world.
+    pub eye: [f32; 3],
     /// EV100; asked only when a state is written, as it waits on the GPU.
     pub exposure: &'a dyn Fn() -> f32,
     /// Words, where each would be pressed (fractions of the window), and whether pressable.
@@ -444,6 +446,8 @@ pub struct Playtest {
     frames: u64,
     slow: u64,
     shot_taken: bool,
+    /// Each `shot`: its path, the script's clock it was asked at, whether it was written.
+    shots: Vec<(String, f64, bool)>,
     eyes: i32,
     /// By the wall clock until a match is shown.
     menu: bool,
@@ -479,11 +483,24 @@ pub struct Playtest {
     track: Option<(i32, f64, f64)>,
 }
 
+// After the last frame is drawn: a shot asked on the run's last frame is saved by then.
+impl Drop for Playtest {
+    fn drop(&mut self) {
+        self.shots_unwritten();
+    }
+}
+
 impl Playtest {
     /// A replay opened paused (`--replay`): its match clock stands still, so the wall's runs it.
     pub fn timed_from_match_shown(mut self) -> Playtest {
         self.menu = true;
         self.wall_from_match = true;
+        self
+    }
+
+    /// Its slow frames and frame times are then not its own (ADR 0290).
+    pub fn beside(mut self, who: &str) -> Playtest {
+        self.event(0.0, "beside", who);
         self
     }
 
@@ -542,6 +559,7 @@ impl Playtest {
             frames: 0,
             slow: 0,
             shot_taken: false,
+            shots: Vec::new(),
             eyes: i32::MIN,
             menu,
             wall_from_match: false,
@@ -689,6 +707,7 @@ impl Playtest {
                 Command::Release(bits) => seat(&mut |w| w.buttons &= !bits),
                 // Taken as the commands before it left the frame: the rest wait for the next.
                 Command::Shot(path) => {
+                    self.shots.push((path.clone(), seconds, false));
                     asked.shots.push(path);
                     self.shot_taken = true;
                     break;
@@ -1083,6 +1102,38 @@ impl Playtest {
         self.keyed
     }
 
+    /// A frame saved for a `shot` (or `--grab`), or the reason it was not.
+    pub fn shot_saved(&mut self, path: &str, failed: Option<String>) {
+        let asked = self.shots.iter_mut().find(|s| s.0 == path && !s.2);
+        let at = asked.as_ref().map_or(self.clock, |s| s.1);
+        match failed {
+            None => {
+                if let Some(shot) = asked {
+                    shot.2 = true;
+                }
+                self.event(at, "shot", path);
+            }
+            Some(why) => self.event(at, "shot failed", &format!("{path}: {why}")),
+        }
+    }
+
+    /// The script's shots no frame was saved for, by the time the run ends.
+    fn shots_unwritten(&mut self) {
+        let written = self.shots.iter().filter(|s| s.2).count();
+        let missing: Vec<_> = self.shots.iter().filter(|s| !s.2).cloned().collect();
+        for (path, at, _) in &missing {
+            self.event(
+                *at,
+                "shot failed",
+                &format!("{path}: no frame drawn after it"),
+            );
+        }
+        if !self.shots.is_empty() {
+            let of = format!("{written} of {} written", self.shots.len());
+            self.event(self.clock, "shots", &of);
+        }
+    }
+
     /// The window's input with the script's keys, pad and pointer put in; `None` if it has none.
     pub fn input(
         &self,
@@ -1211,11 +1262,14 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
         game.now.eyes.max(0)
     } as usize;
     let mut line = format!(
-        "{{\"t\":{seconds:.2},\"tick\":{},\"fps\":{:.0},\"frame_ms\":{:.2},\"ev\":{:.2}",
+        "{{\"t\":{seconds:.2},\"tick\":{},\"fps\":{:.0},\"frame_ms\":{:.2},\"ev\":{:.2},\"camera\":[{:.3},{:.3},{:.3}]",
         game.now.tick,
         note.fps,
         note.frame_ms,
-        (note.exposure)()
+        (note.exposure)(),
+        note.eye[0],
+        note.eye[1],
+        note.eye[2]
     );
     if let Some(me) = game.now.seats.get(seat) {
         let wish = *game.wish();
@@ -1450,6 +1504,7 @@ mod tests {
             let note = FrameNote {
                 fps: 60.0,
                 frame_ms: 16.0,
+                eye: [0.0; 3],
                 exposure: &|| 0.0,
                 labels: Vec::new(),
             };
@@ -1490,6 +1545,44 @@ mod tests {
         assert!(!input.key(shoal_app::KeyCode::KeyW));
         assert_eq!(input.mouse_delta, (0.0, 0.0));
         let _ = std::fs::remove_file(&log);
+    }
+
+    #[test]
+    fn a_shot_never_saved_is_named_as_the_run_ends() {
+        let log = std::env::temp_dir().join(format!("lod-playtest-shots-{}", std::process::id()));
+        let clock = crate::clock::Frames::new();
+        let mut playtest = Playtest::new(
+            Some("shot a.png; wait 1; shot b.png"),
+            false,
+            true,
+            log.to_str().unwrap(),
+            None,
+            clock.clone(),
+        )
+        .expect("a script");
+        let frame = |playtest: &mut Playtest| {
+            let note = FrameNote {
+                fps: 60.0,
+                frame_ms: 16.0,
+                eye: [0.0; 3],
+                exposure: &|| 0.0,
+                labels: Vec::new(),
+            };
+            playtest.frame(None, 1.0 / 60.0, note).shots
+        };
+        assert_eq!(frame(&mut playtest), vec!["a.png".to_string()]);
+        playtest.shot_saved("a.png", None);
+        clock.set(1.0);
+        assert_eq!(frame(&mut playtest), vec!["b.png".to_string()]);
+        drop(playtest);
+        let text = std::fs::read_to_string(&log).expect("the log");
+        let _ = std::fs::remove_file(&log);
+        assert!(text.contains(r#""event":"shot","what":"a.png""#), "{text}");
+        assert!(
+            text.contains(r#""event":"shot failed","what":"b.png: no frame drawn after it""#),
+            "{text}"
+        );
+        assert!(text.contains(r#""what":"1 of 2 written""#), "{text}");
     }
 
     #[test]

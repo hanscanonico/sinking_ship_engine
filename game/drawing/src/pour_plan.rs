@@ -23,6 +23,8 @@ pub const OFF_SHELL: f64 = 0.4;
 pub const MOST_THROW: f64 = 1.6;
 /// How much of its width a leaking opening's trickle is.
 pub const TRICKLE: f64 = 0.12;
+/// How far over its foot a shut opening's leak is forced through, m.
+pub const SEAM: f64 = 0.3;
 pub(crate) const LANDING_LEAST: f64 = 0.5;
 pub(crate) const LANDING_MOST: f64 = 1.1;
 pub(crate) const LANDING_WIDER: f64 = 0.4;
@@ -329,10 +331,13 @@ impl PourPlan {
         let axis = opening.facing();
         let mut open = 1.0 - pose.doors_shut.get(&opening.name).copied().unwrap_or(0.0);
         let failed = pose.opened.get(&opening.name).copied().unwrap_or(0);
+        let mut seeping = false;
         if failed == 2 {
             open = 1.0;
         } else if failed == 1 {
-            open = (if self.shut[index] { 0.0 } else { open }).max(TRICKLE);
+            let leaf = if self.shut[index] { 0.0 } else { open };
+            seeping = leaf < TRICKLE;
+            open = leaf.max(TRICKLE);
         } else if self.shut[index] {
             open = 0.0;
         }
@@ -403,8 +408,13 @@ impl PourPlan {
                         OFF_WALL
                     };
 
-            // A sliding door's opening is what its leaf has not covered.
-            centre = centre + across * (opening.size[along] * (1.0 - open) * 0.5);
+            if seeping {
+                // Shut, no gap is drawn: it is forced through the seam at its foot, under its middle.
+                from = from.min(bottom + SEAM);
+            } else {
+                // A sliding door's opening is what its leaf has not covered.
+                centre = centre + across * (opening.size[along] * (1.0 - open) * 0.5);
+            }
         } else {
             return None;
         }
@@ -561,7 +571,9 @@ impl PourPlan {
 
 pub fn drawn(opening: &ShipOpening) -> bool {
     let kind = opening.kind;
-    kind != OpeningKind::Gash
+    let stove = kind == OpeningKind::Burst && opening.facing() != 1;
+    !stove
+        && kind != OpeningKind::Gash
         && kind != OpeningKind::FloorGaps
         && kind != OpeningKind::Leak
         && !open_top(opening)

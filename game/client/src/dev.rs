@@ -43,6 +43,8 @@ pub struct Dev {
     /// `--record DIR`; saves while a playtest's `rec` has it on.
     #[cfg(feature = "dev")]
     pub recorder: Option<crate::record::Recorder>,
+    /// `--draft`: a recorded frame drawn once, as the window's (ADR 0318).
+    pub draft: bool,
     /// The run's clock where `--record` has it the frames' (ADR 0121): set at each.
     #[cfg(feature = "dev")]
     pub frames: Option<std::sync::Arc<crate::clock::Frames>>,
@@ -78,6 +80,24 @@ impl Dev {
             }
         }
     }
+
+    /// A shot's frame saved to `path`, or why not: logged, and told to the playtest.
+    pub fn save_shot(&mut self, path: &str, px: &[u8], w: u32, h: u32) -> bool {
+        if let Some(dir) = std::path::Path::new(path).parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let failed = image::save_buffer(path, px, w, h, image::ExtendedColorType::Rgba8)
+            .err()
+            .map(|e| e.to_string());
+        if let Some(why) = &failed {
+            log::error!("{path}: {why}");
+        }
+        let saved = failed.is_none();
+        if let Some(playtest) = &mut self.playtest {
+            playtest.shot_saved(path, failed);
+        }
+        saved
+    }
 }
 
 #[cfg(feature = "dev")]
@@ -106,6 +126,10 @@ impl Dev {
 impl Dev {
     pub fn grabs(&self, _shown: u64, _shots: &mut Vec<String>) {}
 
+    pub fn save_shot(&mut self, _path: &str, _px: &[u8], _w: u32, _h: u32) -> bool {
+        false
+    }
+
     pub fn frame_at(&self, _seconds: f64) {}
 
     pub fn recording(&self) -> bool {
@@ -129,6 +153,7 @@ impl Play {
         let note = playtest::FrameNote {
             fps: self.counted.fps,
             frame_ms: dt * 1e3,
+            eye: self.camera.position.to_array(),
             exposure: &exposure,
             labels: self
                 .overlay

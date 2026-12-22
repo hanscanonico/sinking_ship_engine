@@ -1,6 +1,6 @@
 # 0198 — Her halls, sitting rooms and pantries furnished
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); revised by 0248 (a pantry by its size)
 
 ## Context
 

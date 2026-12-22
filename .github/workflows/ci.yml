@@ -8,22 +8,24 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # Each system's tests in three parts side by side, about even in build and run (ADR 0128): the
-  # sim, the rest of the game's crates with the soak, and the rest (the engine and the client,
-  # which builds the game's libraries but not their tests). The rest is `--exclude`d from the
-  # workspace, so a new crate's tests run there.
+  # Each system's tests in four parts side by side, about even in build and run (ADR 0128, 0310):
+  # the sim, the bots' whole matches, the rest of the game's crates with the soak, and the rest
+  # (the engine and the client, which builds the game's libraries but not their tests). The rest
+  # is `--exclude`d from the workspace, so a new crate's tests run there.
   test:
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        part: [sim, game, engine]
+        part: [sim, bots, game, engine]
         include:
           - part: sim
             packages: -p sim
+          - part: bots
+            packages: -p bots
           - part: game
-            packages: -p bots -p drawing -p shell -p sound
+            packages: -p drawing -p shell -p sound
           - part: engine
             packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound
     runs-on: ${{ matrix.os }}
@@ -33,20 +35,21 @@ jobs:
       # fetched once and cached by the list of LFS objects, so LFS bandwidth is spent only
       # when the art changes. The sim reads none of it, nor plays a sound.
       # Caches are saved from main only, one LFS copy for both systems (ADR 0135): a pull
-      # request reads main's and leaves none of its own in the 10 GB store.
+      # request reads main's and leaves none of its own in the 10 GB store. The looks' baseline
+      # is left out: no step here reads it, and each look retaken made a new 1.1 GB copy.
       - if: matrix.part != 'sim'
-        run: git lfs ls-files --long | cut -d ' ' -f1 | sort > .lfs-assets-id
+        run: git lfs ls-files --long --exclude 'looks/**' | cut -d ' ' -f1 | sort > .lfs-assets-id
         shell: bash
       - if: matrix.part != 'sim'
         id: lfs
         uses: actions/cache/restore@v4
         with:
           path: .git/lfs
-          key: lfs-${{ hashFiles('.lfs-assets-id') }}
-          restore-keys: lfs-
+          key: art-${{ hashFiles('.lfs-assets-id') }}
+          restore-keys: art-
           enableCrossOsArchive: true
       - if: matrix.part != 'sim'
-        run: git lfs pull
+        run: git lfs pull --exclude 'looks/**'
       - if: github.ref == 'refs/heads/main' && matrix.part != 'sim' && steps.lfs.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
@@ -54,8 +57,10 @@ jobs:
           key: ${{ steps.lfs.outputs.cache-primary-key }}
           enableCrossOsArchive: true
       # Tried again: a runner's package lists come up short now and then ("Unable to locate").
+      # Microsoft's list, in the image and not used here, answers 403 at times and fails them all.
       - if: runner.os == 'Linux' && matrix.part != 'sim'
         run: |
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d | xargs -r sudo rm -f
           for attempt in 1 2 3; do
             sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev && exit 0
             echo "attempt $attempt failed"
@@ -64,9 +69,14 @@ jobs:
           exit 1
       # The toolchain and its components as rust-toolchain.toml pins them.
       - run: rustup toolchain install && rustc --version
+      # rust-cache's key leaves out the build profiles: after a change to one, its copy matched,
+      # served nothing (160 crates built again by each clippy) and was never saved anew.
+      - id: profiles
+        run: echo "digest=$(sed -n '/^\[profile/,$p' Cargo.toml | grep -v '^#' | sha256sum | cut -c1-8)" >> "$GITHUB_OUTPUT"
+        shell: bash
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.part }}
+          key: ${{ matrix.part }}-${{ steps.profiles.outputs.digest }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # The baked art (target/asset-cache, ~280 MB), which rust-cache's cleanup leaves out: the
       # client's tests bake it cold otherwise (a minute and more). The bake checks what it
@@ -99,9 +109,9 @@ jobs:
       # The playtest log query's own tests (tools/log.py).
       - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: python3 tools/test_log.py
-      # The guard keeping Claude Code's sessions out of the main checkout (ADR 0115), and the worktrees' sweep (ADR 0125).
+      # Claude Code's guards: the main checkout (ADR 0115), scripted source edits (ADR 0303); the worktrees' sweep (ADR 0125).
       - if: runner.os == 'Linux' && matrix.part == 'engine'
-        run: python3 tools/test_main_checkout_guard.py && python3 tools/test_worktrees.py
+        run: python3 tools/test_main_checkout_guard.py && python3 tools/test_scripted_edit_guard.py && python3 tools/test_worktrees.py
       # The after-edit hook on shell edits (the pinned rustfmt) and the ADRs' numbers (ADR 0119).
       - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: python3 tools/test_after_edit.py && python3 tools/test_adr.py
@@ -116,8 +126,12 @@ jobs:
           RUSTDOCFLAGS: -D warnings
       # Optimised, with debug assertions and overflow checks (the `ci` profile in Cargo.toml).
       # Built in a step of its own, so the build's time and the tests' are told apart.
-      - run: cargo test ${{ matrix.packages }} --profile ci --no-run
-      - run: cargo test ${{ matrix.packages }} --profile ci
+      # Linux builds the examples too, as `cargo test` does, so each is known to link; none holds
+      # a test, and on Windows, the slower to build, `--tests` leaves them out (`--doc` apart).
+      - run: cargo test ${{ matrix.packages }} --profile ci --no-run ${{ runner.os == 'Windows' && '--tests' || '' }}
+      - run: cargo test ${{ matrix.packages }} --profile ci ${{ runner.os == 'Windows' && '--tests' || '' }}
+      - if: runner.os == 'Windows'
+        run: cargo test ${{ matrix.packages }} --profile ci --doc
       - if: github.ref == 'refs/heads/main' && matrix.part == 'engine' && steps.asset-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
@@ -157,13 +171,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -r tools/requirements-lint.txt
+      # cargo metadata, for the layers: the pinned toolchain, nothing built. Before the tools:
+      # cargo-binstall asks rustc its version, which installs the toolchain and is cut short.
+      - run: rustup toolchain install --profile minimal
       - uses: taiki-e/install-action@v2
         with:
           tool: lychee,cargo-machete
       - run: Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
         shell: pwsh
-      # cargo metadata, for the layers: the pinned toolchain, nothing built.
-      - run: rustup toolchain install --profile minimal
       - run: python tools/lint.py --strict
 
   deny:

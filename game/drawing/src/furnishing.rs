@@ -5,7 +5,7 @@ use crate::door_fittings;
 use crate::fittings::{EveryPart, Fittings};
 use crate::furniture_kind::FurnitureKind;
 use crate::room_furniture::{
-    BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, FURNITURE_HEIGHT, ON_FLOOR, SHORT_BERTH,
+    self, BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH, FURNITURE_HEIGHT, ON_FLOOR, SHORT_BERTH,
 };
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
@@ -44,9 +44,8 @@ const OPENING_IN: f64 = 0.5;
 /// Before a berth cut short: room to stand at it, if not to pass (room_check's front).
 const SHORT_FRONT: f64 = 0.5;
 
-const BENCH_DEPTH: f64 = 0.35;
-const BENCH_HEIGHT: f64 = 0.45;
-const TABLE_DEPTH: f64 = 0.8;
+/// A mess table with the bench its model carries down each side, as her third-class tables.
+const MESS_DEPTH: f64 = 0.9;
 const TABLE_HEIGHT: f64 = 0.75;
 const KNEES: f64 = 0.1;
 const MESS_LENGTHS: [f64; 7] = [4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.2];
@@ -101,6 +100,18 @@ struct Spec {
     front: Option<f64>,
     /// Standing across from a doorway, it may stand in the doorway's lane past `front` of it.
     faces_door: bool,
+    /// Stood before it where there is room, facing it.
+    seat: Option<Seat>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Seat {
+    kind: FurnitureKind,
+    wide: f64,
+    deep: f64,
+    high: f64,
+    /// Left between the piece and its seat.
+    off: f64,
 }
 
 impl Spec {
@@ -114,6 +125,14 @@ impl Spec {
             apart: STEP,
             front: None,
             faces_door: false,
+            seat: None,
+        }
+    }
+
+    const fn seated(self, seat: Seat) -> Spec {
+        Spec {
+            seat: Some(seat),
+            ..self
         }
     }
 
@@ -129,9 +148,23 @@ const BERTH: Spec = Spec::new(
     BERTH_RISE,
     1,
 );
-const DESK: Spec = Spec::new(FurnitureKind::WritingDesk, 1.0, 0.55, 0.76, 1);
-const CHAIR_SIDE: f64 = 0.45;
-const CHAIR_HIGH: f64 = 0.9;
+const DESK: Spec = Spec::new(FurnitureKind::WritingDesk, 1.0, 0.55, 0.76, 1).seated(Seat {
+    kind: FurnitureKind::Chair,
+    wide: 0.45,
+    deep: 0.45,
+    high: 0.9,
+    off: 0.0,
+});
+/// A barber's basin and his chair before it, a body's legs between: the chair's box as it is made.
+const BARBERS_BASIN: Spec = Spec::new(FurnitureKind::WashBasin, 0.6, 0.5, 1.0, 2)
+    .apart(0.7)
+    .seated(Seat {
+        kind: FurnitureKind::BarberChair,
+        wide: 0.66,
+        deep: 0.86,
+        high: 1.16,
+        off: 0.3,
+    });
 const BATHTUB: Spec = Spec::new(FurnitureKind::Bathtub, 1.7, 0.75, 0.6, 1);
 /// A hip bath's length: the shortest a bath is cut to.
 const SHORT_BATH: f64 = 1.2;
@@ -157,6 +190,9 @@ const HALL_SEATS: usize = 4;
 /// Metres between a hall's seats, so they stand round it, not in a row.
 const HALL_APART: f64 = 2.5;
 const PANTRY_COUNTERS: usize = 3;
+/// Square metres of a large pantry's floor to each counter, and the most it takes.
+const PANTRY_TO_A_COUNTER: f64 = 12.0;
+const LARGE_PANTRY_COUNTERS: usize = 12;
 /// A range's bay as it is drawn: a range is whole bays long.
 const RANGE_BAY: f64 = 1.2;
 const RANGE: Spec = Spec::new(FurnitureKind::Range, 2.4, 1.0, 0.9, 1).apart(0.3);
@@ -173,6 +209,18 @@ const ISLAND_ENDS: f64 = 2.0;
 /// Metres from one row of free-standing ranges to the next, and the most rows.
 const ISLAND_PITCH: f64 = 4.0;
 const ISLAND_ROWS: usize = 3;
+
+/// Square metres of a cooling room's floor to each couch, and of a hot room's to each chair.
+const COOLING_TO_A_COUCH: f64 = 6.0;
+const COUCHES: usize = 6;
+const HOT_TO_A_CHAIR: f64 = 5.0;
+const HOT_CHAIRS: usize = 4;
+/// Metres between a bather's couch or chair and the next.
+const BATHERS_APART: f64 = 0.6;
+
+/// Square metres of an office's floor from which it takes a second desk, and the desks' distance.
+const LARGE_OFFICE: f64 = 12.0;
+const OFFICE_APART: f64 = 1.0;
 
 /// What a plain room is furnished with, by its name and kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -197,6 +245,39 @@ enum Plan {
     Galley,
     /// Its machines along its two longest walls, turn about, clear of its wall bars.
     Gymnasium,
+    /// Two basins, a chair before each, and a settee to wait on.
+    Barber,
+    /// A couch, the surgeon's desk, a basin and a press.
+    Surgery,
+    /// A desk and its chair; two in a large one.
+    Office,
+    Turkish(Turkish),
+}
+
+/// A room of the Turkish bath, by what a bather does in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Turkish {
+    /// Couches along its walls by its size, and two armchairs.
+    Cooling,
+    /// Armchairs by its size: the hot and the temperate rooms.
+    Hot,
+    Steam,
+    /// A couch to lie on and a basin.
+    Shampooing,
+}
+
+impl Turkish {
+    fn named(name: &str) -> Option<Turkish> {
+        [
+            ("cooling room", Turkish::Cooling),
+            ("hot room", Turkish::Hot),
+            ("temperate room", Turkish::Hot),
+            ("steam room", Turkish::Steam),
+            ("shampooing room", Turkish::Shampooing),
+        ]
+        .into_iter()
+        .find_map(|(word, part)| name.contains(word).then_some(part))
+    }
 }
 
 fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
@@ -219,6 +300,18 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
     }
     if name.contains("gymnasium") {
         return Some(Plan::Gymnasium);
+    }
+    if name.contains("barber") {
+        return Some(Plan::Barber);
+    }
+    if name.contains("surgery") {
+        return Some(Plan::Surgery);
+    }
+    if crate::service_fittings::is_office(room) {
+        return Some(Plan::Office);
+    }
+    if let Some(part) = Turkish::named(&name).filter(|_| says(Says::TurkishBath)) {
+        return Some(Plan::Turkish(part));
     }
     if says(Says::Washing) {
         return Some(if name.contains("wash place") {
@@ -251,6 +344,7 @@ fn plan_of(room: &ShipRoom, kind: RoomKind) -> Option<Plan> {
                 || name.contains("galley store")
                 || name.contains("servery")
                 || name.contains("workshop")
+                || name.contains("butcher's shop")
                 || name.ends_with(" bar") =>
         {
             Some(Plan::Pantry)
@@ -312,13 +406,22 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
             let room = &layout.rooms[cell];
             room.crawl_space || !walls.boxes_at(room, 0.0).is_empty()
         };
-        if cells.iter().any(|&cell| not_plain(&mut walls, cell)) {
+        // Her own pieces in one cell leave its others to be furnished (ADR 0248).
+        let cells: Vec<usize> = cells
+            .into_iter()
+            .filter(|&cell| !not_plain(&mut walls, cell))
+            .collect();
+        if cells.is_empty() {
             continue;
         }
         let mut fitters: Vec<Fitter> = cells
             .iter()
             .map(|&cell| Fitter::new(layout, &mut walls, cell, body, &leaves))
             .collect();
+        let floor = |cells: &[usize]| -> f64 {
+            let areas = cells.iter().map(|&cell| layout.rooms[cell].area.get_area());
+            areas.sum()
+        };
         let specs: Vec<Spec> = match plan {
             Plan::Mess => {
                 for fitter in &mut fitters {
@@ -355,10 +458,11 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
                 Vec::new()
             }
             Plan::Sitting => vec![SETTEE, ARMCHAIR],
-            Plan::Pantry => vec![Spec {
-                most: PANTRY_COUNTERS,
-                ..COUNTER
-            }],
+            Plan::Pantry => {
+                let by_floor = (floor(&cells) / PANTRY_TO_A_COUNTER) as usize;
+                let most = by_floor.clamp(PANTRY_COUNTERS, LARGE_PANTRY_COUNTERS);
+                vec![Spec { most, ..COUNTER }]
+            }
             Plan::Bakery => vec![OVEN, COUNTER],
             Plan::Galley => {
                 for fitter in &mut fitters {
@@ -386,6 +490,22 @@ fn furnish(layout: &Arc<ShipLayout>, body: Body) -> (Vec<ShipBlocker>, Vec<(usiz
                 }
                 Vec::new()
             }
+            Plan::Barber => vec![BARBERS_BASIN, SETTEE],
+            Plan::Surgery => vec![BERTH, DESK, BASIN, Spec { most: 1, ..SHELVES }],
+            Plan::Office => {
+                let most = if floor(&cells) >= LARGE_OFFICE { 2 } else { 1 };
+                vec![Spec { most, ..DESK }.apart(OFFICE_APART)]
+            }
+            Plan::Turkish(Turkish::Cooling) => {
+                let most = ((floor(&cells) / COOLING_TO_A_COUCH) as usize).clamp(1, COUCHES);
+                vec![Spec { most, ..SETTEE }.apart(BATHERS_APART), ARMCHAIR]
+            }
+            Plan::Turkish(Turkish::Hot) => {
+                let most = ((floor(&cells) / HOT_TO_A_CHAIR) as usize).clamp(1, HOT_CHAIRS);
+                vec![Spec { most, ..ARMCHAIR }.apart(BATHERS_APART)]
+            }
+            Plan::Turkish(Turkish::Steam) => vec![WALL_BENCH],
+            Plan::Turkish(Turkish::Shampooing) => vec![BERTH, BASIN],
         };
         for spec in specs {
             let mut left = spec.most;
@@ -450,9 +570,9 @@ fn short_berth(fitters: &mut [Fitter], walls: &mut RoomWalls) {
 }
 
 /// Where her doors' leaves lie open on her bare floors, with their sills: kept free for them.
-fn door_leaves(layout: &Arc<ShipLayout>) -> Vec<(Rect2, f64)> {
+pub(crate) fn door_leaves(layout: &Arc<ShipLayout>) -> Vec<(Rect2, f64)> {
     let fittings = Fittings::new(&EveryPart, layout, ship_drawing::indoors(layout));
-    door_fittings::lay(&fittings).map_or_else(Vec::new, |laid| {
+    door_fittings::lay_unleant(&fittings).map_or_else(Vec::new, |laid| {
         laid.leaves.into_iter().zip(laid.leaves_at).collect()
     })
 }
@@ -576,7 +696,45 @@ fn entry_of(blocker: &ShipBlocker) -> String {
         number(blocker.top),
         blocker.name,
     );
+    if blocker.loose {
+        entry.push_str(LOOSE);
+    }
     entry
+}
+
+/// How her data marks a loose blocker, after its name.
+const LOOSE: &str = ",\n      \"loose\": true";
+
+/// Her data's text with every free-standing piece not yet marked loose marked, and how many.
+pub fn loosened_text(text: &str, layout: &ShipLayout) -> (String, usize) {
+    const OPEN: &str = "  \"blockers\": [\n";
+    const SPLIT: &str = "\n    },\n";
+    const CLOSE: &str = "\n    }";
+    let marked: Vec<usize> = room_furniture::of(layout)
+        .iter()
+        .filter(|piece| piece.kind.loose() && !piece.blocker.loose)
+        .map(|piece| piece.index)
+        .collect();
+    if marked.is_empty() {
+        return (text.to_owned(), 0);
+    }
+    let start = text.find(OPEN).expect("her blockers") + OPEN.len();
+    let end = start + text[start..].find("\n  ]").expect("her blockers' end");
+    let mut entries: Vec<String> = text[start..end]
+        .split(SPLIT)
+        .map(|entry| entry.trim_end_matches(CLOSE).to_owned())
+        .collect();
+    assert_eq!(entries.len(), layout.blockers.len(), "her blockers' text");
+    for &index in &marked {
+        entries[index].push_str(LOOSE);
+    }
+    let text = format!(
+        "{}{}{CLOSE}{}",
+        &text[..start],
+        entries.join(SPLIT),
+        &text[end..]
+    );
+    (text, marked.len())
 }
 
 /// As her data writes a number: four places at most, a whole one with its ".0".
@@ -913,26 +1071,34 @@ impl<'a> Fitter<'a> {
     }
 
     fn place_up_to(&mut self, walls: &mut RoomWalls, spec: Spec) -> usize {
-        let desk = spec.kind == FurnitureKind::WritingDesk;
         for count in 0..spec.most {
-            let seated = desk.then(|| self.find_where(walls, &spec, true)).flatten();
+            let seated = spec.seat.and_then(|_| self.find_where(walls, &spec, true));
             let Some(spot) = seated.or_else(|| self.find(walls, &spec)) else {
                 return count;
             };
-            let chair = desk.then(|| self.chair(walls, &spot, &spec)).flatten();
+            let seat = spec
+                .seat
+                .and_then(|seat| Some((seat, self.seat(walls, &spot, &spec, seat)?)));
             self.place(spec.kind, spot.area, spec.high, spec.apart, Some(spot.lane));
-            if let Some(chair) = chair {
-                self.place(FurnitureKind::Chair, chair, CHAIR_HIGH, STEP, None);
+            if let Some((seat, area)) = seat {
+                self.place(seat.kind, area, seat.high, STEP, None);
             }
         }
         spec.most
     }
 
-    /// Where a chair stands before a desk at `desk`, her ways and her other pieces left be.
-    fn chair(&mut self, walls: &mut RoomWalls, desk: &Spot, spec: &Spec) -> Option<Rect2> {
+    /// Where a seat stands before a piece at `desk`, her ways and her other pieces left be.
+    fn seat(
+        &mut self,
+        walls: &mut RoomWalls,
+        desk: &Spot,
+        spec: &Spec,
+        seat: Seat,
+    ) -> Option<Rect2> {
         let middle = desk.from + spec.long * 0.5;
-        let (low, high) = (middle - CHAIR_SIDE * 0.5, middle + CHAIR_SIDE * 0.5);
-        let area = desk.wall.rect(low, high, spec.deep, spec.deep + CHAIR_SIDE);
+        let (low, high) = (middle - seat.wide * 0.5, middle + seat.wide * 0.5);
+        let near = spec.deep + seat.off;
+        let area = desk.wall.rect(low, high, near, near + seat.deep);
         let floor = self.room.floor_height;
         let hair = area.grow(AS_WRITTEN);
         let taken = |other: &Placed| {
@@ -1004,33 +1170,24 @@ impl<'a> Fitter<'a> {
         most
     }
 
-    /// Tables with a bench either side, as long as its walls allow, an aisle apart.
+    /// Mess tables as long as its walls allow, an aisle apart; a bench down each side is the table's.
     fn messes(&mut self, walls: &mut RoomWalls) {
-        let deep = BENCH_DEPTH * 2.0 + KNEES * 2.0 + TABLE_DEPTH;
         let aisle = self.body.lane;
-        'sets: loop {
+        'tables: loop {
             for long in MESS_LENGTHS {
-                let set = Spec::new(FurnitureKind::MessTable, long, deep, TABLE_HEIGHT, 1);
-                let Some(spot) = self.find(walls, &set.apart(aisle)) else {
+                let table = Spec::new(FurnitureKind::MessTable, long, MESS_DEPTH, TABLE_HEIGHT, 1);
+                let Some(spot) = self.find(walls, &table.apart(aisle)) else {
                     continue;
                 };
-                let (wall, from, to) = (spot.wall, spot.from, spot.from + long);
-                let table = BENCH_DEPTH + KNEES;
-                let layers = [
-                    (FurnitureKind::Bench, 0.0, BENCH_DEPTH, BENCH_HEIGHT),
-                    (
-                        FurnitureKind::MessTable,
-                        table,
-                        table + TABLE_DEPTH,
-                        TABLE_HEIGHT,
-                    ),
-                    (FurnitureKind::Bench, deep - BENCH_DEPTH, deep, BENCH_HEIGHT),
-                ];
-                for (kind, near, far, high) in layers {
-                    let lane = (far == deep).then_some(spot.lane);
-                    self.place(kind, wall.rect(from, to, near, far), high, aisle, lane);
-                }
-                continue 'sets;
+                let area = spot.wall.rect(spot.from, spot.from + long, 0.0, MESS_DEPTH);
+                self.place(
+                    FurnitureKind::MessTable,
+                    area,
+                    TABLE_HEIGHT,
+                    aisle,
+                    Some(spot.lane),
+                );
+                continue 'tables;
             }
             return;
         }
@@ -1060,6 +1217,7 @@ impl<'a> Fitter<'a> {
             bottom,
             top: top_written(bottom, high),
             name: name.to_owned(),
+            loose: FurnitureKind::named(name).is_some_and(FurnitureKind::loose),
             ..ShipBlocker::default()
         };
         self.placed.push(Placed {
@@ -1091,9 +1249,11 @@ impl<'a> Fitter<'a> {
                     wall,
                     from,
                 };
-                if self.room_at(walls, &spot, spec)
-                    && (!seated || self.chair(walls, &spot, spec).is_some())
-                {
+                let sat = |fitter: &mut Self, walls: &mut RoomWalls| {
+                    spec.seat
+                        .is_some_and(|seat| fitter.seat(walls, &spot, spec, seat).is_some())
+                };
+                if self.room_at(walls, &spot, spec) && (!seated || sat(self, walls)) {
                     return Some(spot);
                 }
                 from += STEP;

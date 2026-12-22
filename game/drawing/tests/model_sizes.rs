@@ -124,7 +124,7 @@ fn rows() -> Vec<Row> {
             0.015
         ),
         row!(cabin::LOCKER_HALF, "cabins", "locker", Half, Equal),
-        row!(cabin::COAT_HALF, "cabins", "coat", Half, Equal),
+        row!(cabin::COAT_HALF, "furnishings", "greatcoat", Half, Equal),
         row!(cabin::RACK_HALF, "cabins", "luggage_rack", Half, Equal),
         // A head's clearance under the rack, rounded up past its roll's top.
         row!(
@@ -848,6 +848,13 @@ fn rows() -> Vec<Row> {
         furniture::GYM_HORSE_BOX,
         "furnishings",
         "gym_horse",
+        Equal
+    );
+    boxed!(
+        rows,
+        furniture::BARBER_CHAIR_BOX,
+        "furnishings",
+        "barber_chair",
         Equal
     );
     rows.push(row!(

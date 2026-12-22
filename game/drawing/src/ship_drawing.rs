@@ -60,6 +60,8 @@ pub(crate) const POST_SPACING: f32 = 1.5;
 
 /// Share of a funnel's height, from its top, that is black.
 pub const FUNNEL_TOP: f32 = 0.2;
+/// What of a funnel stands under a roof is its casing: white-painted plate, not her funnel's paint.
+pub const FUNNEL_CASING: ShipPaint = ShipPaint::Ceiling;
 
 /// The least a face looks up or down to be a floor or a deckhead.
 pub const LEVEL: f32 = 0.7;
@@ -1237,7 +1239,7 @@ pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocke
     let (radius, funnel) = (blocker.radius as f32, paint(ShipPaint::Funnel));
     let roofed = (funnel_roof(layout, blocker) as f32 - bottom).clamp(0.0, buff);
     if roofed > 0.0 {
-        mesh.cylinder_where_it_stands(funnel, foot, radius, roofed, 48);
+        mesh.cylinder_where_it_stands(paint(FUNNEL_CASING), foot, radius, roofed, 48);
     }
     if buff > roofed {
         let over = foot + (Vec3::Y * roofed);

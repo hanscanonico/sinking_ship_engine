@@ -110,7 +110,9 @@ fn no_piece_of_furniture_stands_in_anything_or_on_a_start() {
                         radius: prop.radius,
                         surface: floor,
                         step: rules.step_height,
-                        railing_height: rules.railing_height
+                        railing_height: rules.railing_height,
+                        near: false,
+                        bevel: 0.0,
                     },
                     None,
                     None

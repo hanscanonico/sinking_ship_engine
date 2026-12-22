@@ -11,6 +11,7 @@ mod contact;
 mod cull;
 mod debug_view;
 mod exposure;
+mod foam_veil;
 mod frame;
 mod frame_group;
 mod gpu;
@@ -35,6 +36,7 @@ mod prepare;
 mod probe;
 mod probe_sh;
 mod record;
+mod ripples;
 mod rooms;
 mod screen;
 mod sea_contact;
@@ -82,6 +84,9 @@ pub use ocean::{
 pub use overlay::OverlayTarget;
 pub use post::Grade;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
+pub use ripples::{
+    ripple_column, RippleDeck, RippleMap, RippleStir, RIPPLE_COLUMNS, RIPPLE_DECKS, RIPPLE_WALL,
+};
 pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, LightsAlong, HULL_LIGHTS, HULL_PAST, HULL_STATIONS};
@@ -428,6 +433,7 @@ pub struct Renderer {
     linear_clamp: wgpu::Sampler,
     /// The copies of the scene the transparent pass reads (ADR 0028).
     clear_group: wgpu::BindGroup,
+    foam_veil: wgpu::TextureView,
     /// What culling and levels of detail see.
     view: frame::ViewState,
     screen_gpu: screen::ScreenGpu,
@@ -473,6 +479,7 @@ pub struct Renderer {
     /// ADR 0048: the frame's bindings 34 to 36.
     sea_contact_gpu: sea_contact::SeaContactGpu,
     wet_map_gpu: wet_map::WetMapGpu,
+    ripples: ripples::Ripples,
     under_gpu: under::UnderGpu,
     immersion: Option<Immersion>,
     /// Water left on the lens, 0 to 1 (ADR 0161).
@@ -640,6 +647,8 @@ impl Renderer {
             &targets.before_sea(&linear_clamp),
         );
         let wet_map_gpu = wet_map::WetMapGpu::new(device);
+        let ripples = ripples::Ripples::new(device);
+        let foam_veil = sea_foam::texture(device, &ctx.queue, "foam veil", foam_veil::picture());
         let under_gpu = under::UnderGpu::new(
             device,
             &targets,
@@ -676,7 +685,8 @@ impl Renderer {
             &layouts.clear,
             &targets,
             &linear_clamp,
-            &ocean_gpu.foam,
+            [&ocean_gpu.foam, &foam_veil],
+            &ripples,
         );
         let sprites_gpu = sprites::SpritesGpu::new(device, &layouts.frame);
         let skin = skinned::SkinGpu::new(
@@ -728,6 +738,7 @@ impl Renderer {
             blocks,
             linear_clamp,
             clear_group,
+            foam_veil,
             view: frame::ViewState::default(),
             screen_gpu,
             indirect: IndirectSettings::default(),
@@ -771,6 +782,7 @@ impl Renderer {
             ocean_gpu,
             sea_contact_gpu,
             wet_map_gpu,
+            ripples,
             under_gpu,
             immersion: None,
             lens_wet: 0.0,
@@ -933,6 +945,11 @@ impl Renderer {
         self.remade
     }
 
+    /// Frames drawn so far, a still's every sample one.
+    pub fn drawn(&self) -> u64 {
+        self.frame
+    }
+
     pub fn scene_size(&self) -> (u32, u32) {
         self.scene
     }
@@ -956,7 +973,8 @@ impl Renderer {
             &self.layouts.clear,
             &self.targets,
             &self.linear_clamp,
-            &self.ocean_gpu.foam,
+            [&self.ocean_gpu.foam, &self.foam_veil],
+            &self.ripples,
         );
         self.post_gpu.resize(
             device,
@@ -1059,6 +1077,17 @@ impl Renderer {
     /// At most `WATER_RINGS`, the strongest first.
     pub fn set_water_rings(&mut self, rings: &[WaterRing]) {
         self.wet_map_gpu.write_rings(&self.ctx.queue, rings);
+    }
+
+    /// ADR 0312: the water her ripples run on; its columns are read again only where `fresh`.
+    pub fn set_ripples(&mut self, map: Option<&RippleMap>, fresh: bool) {
+        self.ripples.set(map, fresh);
+    }
+
+    /// What moves in that water this frame.
+    pub fn set_ripple_stirs(&mut self, stirs: &[RippleStir]) {
+        self.ripples.stirs.clear();
+        self.ripples.stirs.extend_from_slice(stirs);
     }
 
     /// ADR 0045: what a face inside her takes in place of the sky's dimmed irradiance.

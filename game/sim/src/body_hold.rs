@@ -2,10 +2,12 @@
 
 use crate::brawl_rules::BrawlRules;
 use crate::movement::Movement;
+use crate::plane_shapes::PlaneShapes;
 use crate::player_state::{PlayerBody, PlayerState};
 use crate::prop_state::PropState;
 use crate::sim_math::SimMath;
 use crate::surfaces;
+use crate::surfaces::Foot;
 use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
@@ -31,13 +33,23 @@ impl BodyHold {
             crawl = f64::INFINITY;
         }
 
+        let mut foot = Foot::FLAT;
         if player.body == PlayerBody::Airborne {
             step = Movement::AIR_STEP;
+            foot.round = rules.foot_round;
+            if rules.foot_round > 0.0 {
+                foot.up = rules.step_height;
+            }
         } else if player.body == PlayerBody::Swimming {
             step = swim_step;
+            if rules.foot_round > 0.0 {
+                foot.awash = Movement::AWASH;
+            }
+        } else {
+            foot.bevel = rules.end_bevel;
         }
 
-        surfaces.obstacle_contacts(
+        surfaces.footed_contacts(
             &ObstacleBody {
                 ship_point: feet,
                 radius: rules.body_radius,
@@ -48,7 +60,7 @@ impl BodyHold {
                 crawl_reach: -1.0,
                 there: true,
             },
-            None,
+            foot,
         )
     }
 
@@ -58,7 +70,7 @@ impl BodyHold {
         rules: &Arc<BrawlRules>,
         player: &mut PlayerState,
         crate_: &mut PropState,
-        reach: f64,
+        (half, reach): (Vec2, f64),
     ) {
         let moving = if player.is_frozen() {
             player.held_vel
@@ -86,13 +98,14 @@ impl BodyHold {
         }
 
         let offset = Vec2::new(player.pos.x - crate_.pos.x, player.pos.z - crate_.pos.z);
-        let distance = offset.length();
-        if distance >= reach || distance == 0.0 {
+        if offset == Vec2::ZERO {
             return;
         }
 
-        let normal = offset / distance;
-        crate_.pos = crate_.pos - (Vec3::new(normal.x, 0.0, normal.y) * (reach - distance));
+        let Some((normal, overlap)) = PlaneShapes::prop_meets(offset, half, reach) else {
+            return;
+        };
+        crate_.pos = crate_.pos - (Vec3::new(normal.x, 0.0, normal.y) * overlap);
         let mut planar = Vec2::new(crate_.vel.x, crate_.vel.z);
         let faster = planar.dot(normal) - SimMath::max(kept.dot(normal), 0.0);
         if faster > 0.0 {

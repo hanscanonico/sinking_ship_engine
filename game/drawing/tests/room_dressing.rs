@@ -4,7 +4,7 @@ use crate::common;
 
 use drawing::cabin_fittings::{COAT, PICTURE};
 use drawing::public_fittings::{MIRROR, NOTICES};
-use drawing::room_dressing::{self, Dressed, Placed, WALL_SHELF};
+use drawing::room_dressing::{self, Dressed, Placed, BRINE_COIL, SWITCHBOARD, WALL_SHELF};
 use drawing::room_kind::RoomKind;
 use drawing::room_kinds;
 use drawing::survey::Survey;
@@ -38,7 +38,7 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
     let kinds = room_kinds::of(&layout, None);
     let placed = placed(&layout);
     let mut counts: BTreeMap<(Dressed, &str), usize> = BTreeMap::new();
-    for piece in &placed {
+    for piece in placed.iter().filter(|piece| piece.part != BRINE_COIL) {
         let room = &layout.rooms[piece.room];
         let dressed = room_dressing::dressed(kinds[piece.room], room)
             .unwrap_or_else(|| panic!("{} dressed, but no room of this family's", room.name));
@@ -47,6 +47,8 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
             Dressed::Washroom => &[MIRROR, COAT],
             Dressed::Store => &[WALL_SHELF],
             Dressed::Cabin => &[PICTURE, COAT],
+            Dressed::Barber => &[MIRROR, WALL_SHELF, COAT],
+            Dressed::Switchboard => &[SWITCHBOARD],
         };
         assert!(
             allowed.contains(&piece.part),
@@ -71,6 +73,13 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
         );
     }
 
+    // A glass over each basin of her two barber's shops (ADR 0241).
+    assert_eq!(
+        counts.get(&(Dressed::Barber, MIRROR)),
+        Some(&4),
+        "{counts:?}"
+    );
+
     // Her officers' cabins, a cabin by their name now, wear a cabin's dressing.
     let officers = placed
         .iter()
@@ -80,6 +89,81 @@ fn the_titanics_plain_rooms_wear_what_their_kind_says() {
 
     // Dressed again, the same.
     assert_eq!(placed, self::placed(&layout));
+}
+
+/// ADR 0262: her switchboard platform was stowed as a hold, with mail sacks and crates.
+#[test]
+fn the_titanics_switchboard_stands_panel_by_panel_down_one_wall() {
+    let layout = common::ship("titanic");
+    let platform = layout
+        .rooms
+        .iter()
+        .position(|room| room.name == "switchboard platform")
+        .expect("her switchboard platform");
+    let panels: Vec<glam::Vec3> = placed(&layout)
+        .iter()
+        .filter(|piece| piece.part == SWITCHBOARD)
+        .map(|piece| {
+            assert_eq!(piece.room, platform);
+            piece.place.w_axis.truncate()
+        })
+        .collect();
+    assert!(panels.len() >= 6, "{} panels", panels.len());
+    let floor = drawing::axes::point_of(0.0, layout.rooms[platform].floor_height, 0.0).y;
+    for pair in panels.windows(2) {
+        let apart = pair[1] - pair[0];
+        assert!((apart.length() - 1.0).abs() < 1e-3, "side by side: {apart}");
+        assert!((pair[0].y - floor).abs() < 1e-3, "on the platform's floor");
+    }
+}
+
+/// ADR 0266: her mutton store was a wooden hold, its frames bare, with mail sacks in it.
+#[test]
+fn her_cold_stores_are_piped_with_brine_under_their_deckheads() {
+    use drawing::room_dressing::{BRINE_HIGH, BRINE_LEAST_FOOT};
+    let layout = common::ship("titanic");
+    let kinds = room_kinds::of(&layout, None);
+    let placed = placed(&layout);
+    let mut piped = vec![0; layout.rooms.len()];
+    for piece in placed.iter().filter(|piece| piece.part == BRINE_COIL) {
+        let room = &layout.rooms[piece.room];
+        assert!(
+            room_dressing::piped(kinds[piece.room], room),
+            "{}",
+            room.name
+        );
+        let foot = f64::from(piece.place.w_axis.y)
+            - f64::from(drawing::axes::point_of(0.0, room.floor_height, 0.0).y);
+        assert!(
+            (BRINE_LEAST_FOOT..3.5 - BRINE_HIGH).contains(&foot),
+            "{foot} in {}",
+            room.name
+        );
+        assert!(piece.overhead);
+        piped[piece.room] += 1;
+    }
+    for name in ["mutton store", "W.B. beef store", "ice store", "cold store"] {
+        let room = layout
+            .rooms
+            .iter()
+            .position(|room| room.name == name)
+            .unwrap_or_else(|| panic!("her {name}"));
+        assert!(piped[room] >= 4, "{} lengths in her {name}", piped[room]);
+    }
+    let cold = (0..layout.rooms.len())
+        .filter(|&room| room_dressing::piped(kinds[room], &layout.rooms[room]))
+        .count();
+    let bare = (0..layout.rooms.len())
+        .filter(|&room| room_dressing::piped(kinds[room], &layout.rooms[room]) && piped[room] == 0)
+        .count();
+    assert!(cold >= 25 && bare == 0, "{bare} of {cold} cold rooms bare");
+    assert!(!room_dressing::piped(
+        RoomKind::Hold,
+        &sim::ship_room::ShipRoom {
+            name: "thawing store".to_owned(),
+            ..Default::default()
+        }
+    ));
 }
 
 #[test]

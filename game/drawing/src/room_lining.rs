@@ -45,10 +45,26 @@ pub const HOLD: Lining = Lining::new(
     None,
 );
 
+/// A room kept cold: boards painted white over its cork, its frames behind them (ADR 0266).
+pub const COLD: Lining = Lining::new(
+    ShipPaint::CabinWall,
+    ShipPaint::HoldFloor,
+    ShipPaint::CabinWall,
+    None,
+);
+
 /// A tank's, a store's, a void's.
 pub const BARE: Lining = Lining::new(
     ShipPaint::HoldWall,
     ShipPaint::HoldFloor,
+    ShipPaint::HoldWall,
+    None,
+);
+
+/// Her plating all round: a double bottom has no boards to walk on.
+pub const TANK: Lining = Lining::new(
+    ShipPaint::HoldWall,
+    ShipPaint::HoldWall,
     ShipPaint::HoldWall,
     None,
 );
@@ -201,8 +217,10 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
     match kind {
         RoomKind::Engine | RoomKind::Boiler | RoomKind::Shaft | RoomKind::Steering => MACHINERY,
         RoomKind::Vehicle => plain(P::EngineWall, P::EngineWall, P::EngineWall),
+        RoomKind::Hold if room_kinds::says(name, Says::Cold) => COLD,
         RoomKind::Hold => HOLD,
-        RoomKind::Tank | RoomKind::Locker => BARE,
+        RoomKind::Tank => TANK,
+        RoomKind::Locker => BARE,
         RoomKind::Helm => plain(P::Panelling, P::CabinFloor, P::CabinWall),
         RoomKind::Dining => Lining::new(
             P::CabinWall,
@@ -218,16 +236,19 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         RoomKind::FirstCorridor => {
             Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::Panelling))
         }
-        // A gymnasium's quarry tile stood black under its two lamps: linoleum instead.
-        RoomKind::Service => plain(
-            P::WallTile,
-            if room_kinds::says(name, Says::Gymnasium) {
-                P::FloorTile
-            } else {
-                P::QuarryTile
-            },
+        RoomKind::Service if room_kinds::is_office(name) => CABIN,
+        RoomKind::Service if room_kinds::says(name, Says::Workroom) => {
+            plain(P::CabinWall, P::CabinFloor, P::Ceiling)
+        }
+        RoomKind::Service if room_kinds::says(name, Says::Workshop) => of_cell(cell),
+        // Linoleum in chequers under pine painted white and an oak dado, as hers was.
+        RoomKind::Service if room_kinds::says(name, Says::Gymnasium) => Lining::new(
+            P::CabinWall,
+            P::FloorTile,
             P::Ceiling,
+            Some(P::OakPanelling),
         ),
+        RoomKind::Service => plain(P::WallTile, P::QuarryTile, P::Ceiling),
         RoomKind::Bath => plain(P::WallTile, P::FloorTile, P::Ceiling),
         RoomKind::Squash => plain(P::CabinWall, P::CabinFloor, P::Ceiling),
         // Named for who sleeps in it: lined, whatever her data makes of the compartment round it.
@@ -257,7 +278,9 @@ pub(crate) fn of_cell(cell: CellKind) -> Lining {
 fn public(name: &str) -> Lining {
     use ShipPaint as P;
     match public_fittings::style_named(name) {
-        Style::Third | Style::Cafe => plain(P::CabinWall, P::CabinFloor, P::CabinWall),
+        Style::Third => plain(P::CabinWall, P::CabinFloor, P::CabinWall),
+        // Chequered tiles under its trellis, as her cafés had.
+        Style::Cafe => plain(P::CabinWall, P::FloorTile, P::CabinWall),
         Style::Landing | Style::Entrance => plain(P::OakPanelling, P::CabinFloor, P::CabinWall),
         Style::Smoking => plain(P::Panelling, P::CabinFloor, P::CabinWall),
         Style::Lounge | Style::Reading => {

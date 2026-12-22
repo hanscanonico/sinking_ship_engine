@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The repository's worktrees, and those done with removed: `python tools/worktrees.py [prune [--yes]]`.
+"""The repository's worktrees, and those done with removed: `python tools/worktrees.py [prune [--yes] | remove NAME]`.
 
 list (default)  each worktree: its branch, uncommitted files, commits not on origin/main, hours
                 since git last touched it, and whether prune would take it
@@ -7,7 +7,13 @@ prune           what prune takes, shown; with --yes, removed (its folder, target
                 its branch). Taken: a worktree with nothing uncommitted whose branch (or detached
                 HEAD) origin/main already holds, idle for --idle hours (default 2); and a folder
                 in .claude/worktrees that is no worktree (what a removal or a stray output left),
-                as idle. Never the main checkout, nor the one this runs in.
+                as idle. Never the main checkout, nor the one this runs in, nor one holding over
+                200 MB of outputs git ignores (films, shots, soaks): look at them, move what is
+                worth keeping, then remove it by name.
+remove NAME     that one, by its folder's name, with its branch, however lately touched: for the
+                session whose work it was, once merged. Refused with uncommitted files or commits
+                not on origin/main. Files a program still holds (rust-analyzer: the proc macros'
+                DLLs) are left for prune and the rest goes, where `git worktree remove` fails.
 
 Each worktree builds its own target/ (4 to 9 GB); a session removes its own once its pull
 request is merged (`git worktree remove`), and this sweeps up what was left (ADR 0125).
@@ -23,6 +29,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HOUR = 3600.0
+# MB of outputs a sweep may take without asking: a session's shots and logs, not its films.
+OUTPUTS = 200.0
 
 
 def git(*args, cwd=None):
@@ -59,6 +67,41 @@ def idle_hours(path, now):
     places = [path] + ([Path(git_dir.strip()) / n for n in ("index", "HEAD")] if git_dir else [])
     times = [p.stat().st_mtime for p in places if p.exists()]
     return (now - max(times)) / HOUR if times else float("inf")
+
+
+def megabytes(path):
+    """What a file or folder holds, links not followed."""
+    if path.is_file():
+        return path.stat().st_size / 1e6
+    total = 0
+    for folder, _, names in os.walk(path):
+        for name in names:
+            try:
+                total += os.lstat(os.path.join(folder, name)).st_size
+            except OSError:
+                continue
+    return total / 1e6
+
+
+def outputs(path, stray):
+    """What a worktree holds that git ignores, its build left out: (MB, the largest's name)."""
+    if stray:
+        names = [p.name for p in path.iterdir()]
+    else:
+        said = git("--no-optional-locks", "status", "--porcelain", "--ignored", "-z", cwd=path)
+        names = [e[3:].rstrip("/") for e in (said or "").split("\0") if e.startswith("!! ")]
+    sizes = {name: megabytes(path / name) for name in names if name != "target"}
+    return sum(sizes.values()), max(sizes, key=sizes.get, default="")
+
+
+def outputs_reason(row):
+    """Why a sweep that would take `row` leaves it for its outputs, or ""."""
+    size, largest = outputs(row["path"], row["stray"])
+    return (
+        f"{size / 1000:.1f} GB of outputs ({largest}): look, then `remove`"
+        if size > OUTPUTS
+        else ""
+    )
 
 
 def survey(idle_limit, now=None):
@@ -105,9 +148,20 @@ def keep_reason(row, idle_limit, here):
     return ""
 
 
-def force_writable(function, path, _):
-    os.chmod(path, stat.S_IWRITE)
-    function(path)
+def delete(path):
+    """Delete a folder, read-only files too; the files in it a program still holds, which stay."""
+    held = []
+
+    def again(function, at, _):
+        try:
+            os.chmod(at, stat.S_IRWXU)
+            function(at)
+        except OSError:
+            if not os.path.isdir(at):
+                held.append(at)
+
+    shutil.rmtree(path, onexc=again)
+    return held
 
 
 def remove(row):
@@ -118,13 +172,34 @@ def remove(row):
             git("worktree", "prune")
         if row["branch"] and row["branch"] != "main":
             git("branch", "-D", row["branch"])
-    if path.exists():
-        shutil.rmtree(path, onexc=force_writable)
-    return f"removed {path}" + (f" and branch {row['branch']}" if row["branch"] else "")
+    held = delete(path) if path.exists() else []
+    said = f"removed {path}" + (f" and branch {row['branch']}" if row["branch"] else "")
+    if held:
+        said += f"; {len(held)} files still held stay for prune ({Path(held[0]).name})"
+    return said
+
+
+def remove_named(name):
+    """Remove one worktree by its folder's name; the exit code."""
+    row = next((r for r in survey(0.0) if r["path"].name == name and not r["stray"]), None)
+    if row is None:
+        print(f"no worktree named {name}: python tools/worktrees.py lists them")
+        return 1
+    if row["why"]:
+        print(f"kept {row['path']}: {row['why']}")
+        return 1
+    size, largest = outputs(row["path"], row["stray"])
+    if size > OUTPUTS:
+        print(f"with its outputs, {size / 1000:.1f} GB ({largest})")
+    print(remove(row))
+    return 0
 
 
 def main(arguments):
     sys.stdout.reconfigure(errors="replace")
+    if arguments[:1] == ["remove"] and len(arguments) == 2:
+        git("fetch", "--quiet", "origin", "main")
+        return remove_named(arguments[1])
     idle_limit = 2.0
     if "--idle" in arguments:
         at = arguments.index("--idle")
@@ -137,6 +212,8 @@ def main(arguments):
     git("fetch", "--quiet", "origin", "main")
     rows = survey(idle_limit)
     for row in rows:
+        row["why"] = row["why"] or outputs_reason(row)
+    for row in rows:
         mark = "prune" if not row["why"] else "keep "
         what = "stray folder" if row["stray"] else (row["branch"] or "(detached)")
         idle = "-" if row["idle"] == float("inf") else f"{row['idle']:.0f}h"
@@ -144,10 +221,7 @@ def main(arguments):
     taken = [row for row in rows if not row["why"]]
     if command == "prune" and "--yes" in arguments:
         for row in taken:
-            try:
-                print(remove(row))
-            except OSError as error:
-                print(f"left {row['path']}: {error} (a program still holds a file there?)")
+            print(remove(row))
     else:
         print(f"worktrees: {len(taken)} of {len(rows)} to prune (`prune --yes` removes them)")
     return 0

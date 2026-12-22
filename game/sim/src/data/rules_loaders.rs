@@ -22,7 +22,7 @@ pub struct RulesLoaders;
 impl RulesLoaders {
     pub fn read_brawl_rules(value: &JsonValue, where_: &str) -> Result<BrawlRules, DataError> {
         let mut reader = DataReader::new(value, "BrawlRules", where_)?;
-        let made = BrawlRules {
+        let mut made = BrawlRules {
             walk_speed: reader.read_double("walk_speed")?,
             ground_accel: reader.read_double("ground_accel")?,
             ground_friction: reader.read_double("ground_friction")?,
@@ -30,6 +30,12 @@ impl RulesLoaders {
             body_give: reader.read_double("body_give")?,
             fast_radii: reader.read_double("fast_radii")?,
             fine_step: reader.read_double("fine_step")?,
+            rail_near: reader.read_bool("rail_near")?,
+            corner_rest: reader.read_double("corner_rest")?,
+            foot_round: reader.read_double("foot_round")?,
+            end_bevel: reader.read_double("end_bevel")?,
+            backed_reach: reader.read_double("backed_reach")?,
+            outlast_a_piece: reader.read_bool("outlast_a_piece")?,
             body_height: reader.read_double("body_height")?,
             gravity: reader.read_double("gravity")?,
             body_restitution: reader.read_double("body_restitution")?,
@@ -51,6 +57,11 @@ impl RulesLoaders {
             stagger_friction: reader.read_double("stagger_friction")?,
             grab_reach: reader.read_double("grab_reach")?,
             grab_cone_deg: reader.read_double("grab_cone_deg")?,
+            grab_buffer: reader.read_double("grab_buffer")?,
+            slam_speed: reader.read_double("slam_speed")?,
+            mount_control: reader.read_double("mount_control")?,
+            fall_over_speed: reader.read_double("fall_over_speed")?,
+            grab_touching: reader.read_bool("grab_touching")?,
             grip_angle_deg: reader.read_double("grip_angle_deg")?,
             slide_friction: reader.read_double("slide_friction")?,
             vault_speed: reader.read_double("vault_speed")?,
@@ -137,7 +148,15 @@ impl RulesLoaders {
             crate_aground_slack: reader.read_double("crate_aground_slack")?,
             struck_knockback: reader.read_double("struck_knockback")?,
             struck_stagger: reader.read_double("struck_stagger")?,
+            ..BrawlRules::default()
         };
+        if reader.has("burst_reach") {
+            made.burst_reach = reader.read_double("burst_reach")?;
+            made.burst_speed = reader.read_double("burst_speed")?;
+            made.burst_full_head = reader.read_double("burst_full_head")?;
+            made.burst_stagger = reader.read_double("burst_stagger")?;
+        }
+
         reader.end()?;
         Ok(made)
     }
@@ -166,7 +185,7 @@ impl RulesLoaders {
             shove_mult: reader.read_double("shove_mult")?,
             shove_stagger: reader.read_double("shove_stagger")?,
             knocks_loose: reader.read_int("knocks_loose")?,
-            keeps_held: reader.read_int("keeps_held")?,
+            loose_share: reader.read_double("loose_share")?,
             finds: reader.read_int("finds")?,
             ..BonusKind::default()
         };
@@ -272,6 +291,7 @@ impl RulesLoaders {
                     .map(|stem| stem.to_string_lossy().into_owned())
                     .unwrap_or_default();
             }
+            layout.loosen(&kinds);
 
             made.ship = Some(Arc::new(layout));
         }

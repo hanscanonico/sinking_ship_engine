@@ -1,6 +1,6 @@
 # 0072 — A room's light kept to its own deck
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); revised by 0260 (a box that holds the point first)
 
 ## Context
 

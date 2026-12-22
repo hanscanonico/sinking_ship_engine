@@ -11,7 +11,7 @@ use sim::ship_bonus_spot::ShipBonusSpot;
 use sim::ship_layout::ShipLayout;
 use sim::ship_prop::ShipProp;
 use sim::sim_math::SimMath;
-use sim::snapshot_field::{field, Snapshot};
+use sim::snapshot_field::{field, SnapValue, Snapshot};
 use sim::vec2::Vec2 as SimVec2;
 use sim::vec3::Vec3 as SimVec3;
 use std::sync::Arc;
@@ -200,6 +200,47 @@ pub fn modelled(kind: &str) -> Option<usize> {
     MODELLED.iter().position(|&(named, _)| named == kind)
 }
 
+/// Ticks a struck prop is drawn going over in (ADR 0302).
+pub const FALLS_IN: f64 = 10.0;
+
+/// The frame's moment in ticks, between two snapshots.
+pub fn time_of(then: &Snapshot, now: &Snapshot, alpha: f64) -> f64 {
+    let (was, is) = (field(then, "tick").as_i32(), field(now, "tick").as_i32());
+    f64::from(was) + f64::from(is - was) * alpha
+}
+
+/// How far over a fallen prop is at `time`, 0 upright to 1 lying, and the way it fell.
+fn fallen(now: &Snapshot, time: f64) -> Option<(f32, i32)> {
+    let fell = now.get("fell").map_or(0, SnapValue::as_i32);
+    if fell == 0 {
+        return None;
+    }
+    let since = time - f64::from(field(now, "fell_at").as_i32());
+    let share = (since / FALLS_IN).clamp(0.0, 1.0);
+    Some(((share * share) as f32, fell))
+}
+
+/// False while it is drawn going over: its place then changes though its entry does not.
+pub fn settled(now: &Snapshot, time: f64) -> bool {
+    fallen(now, time).is_none_or(|(share, _)| share >= 1.0)
+}
+
+/// What `prop` stands at `at` turned onto its side about its middle, its low edge on her floor.
+fn laid(prop: &ShipProp, at: Vec3, share: f32, fell: i32) -> Mat4 {
+    let toward = match fell {
+        1 => SimVec2::new(1.0, 0.0),
+        2 => SimVec2::new(-1.0, 0.0),
+        3 => SimVec2::new(0.0, 1.0),
+        _ => SimVec2::new(0.0, -1.0),
+    };
+    let (tall, lying) = (prop.height as f32, prop.laid(fell).1 as f32);
+    let angle = share * std::f32::consts::FRAC_PI_2;
+    let middle = (tall * angle.cos() + lying * angle.sin()) * 0.5;
+    Mat4::from_translation(at + Vec3::Y * middle)
+        * Mat4::from_axis_angle(Vec3::Y.cross(way(toward)).normalize(), angle)
+        * Mat4::from_translation(-at - Vec3::Y * (tall * 0.5))
+}
+
 /// Where it stands in her ship space, and a unit box's matrix there; None gone, hung or held.
 pub fn prop_stood(
     prop: &ShipProp,
@@ -207,6 +248,7 @@ pub fn prop_stood(
     then: &Snapshot,
     now: &Snapshot,
     alpha: f64,
+    time: f64,
 ) -> Option<(SimVec3, Mat4)> {
     let state = PropBody::from_i32(field(now, "state").as_i32())?;
     if matches!(state, PropBody::Lost | PropBody::Hung | PropBody::Held) {
@@ -217,19 +259,99 @@ pub fn prop_stood(
         .lerp(field(now, "pos").as_vec3(), alpha);
     let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
     let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
-    let yaw = prop.facing_deg.to_radians() + moved * DRIFT_TURN * hand;
+    let over = fallen(now, time);
+    // Going over it turns square to her, where its box lies.
+    let drift = moved * DRIFT_TURN * hand;
+    let yaw = match over {
+        Some((share, _)) => {
+            let square = (prop.facing_deg / 90.0).round() * 90.0;
+            let from = prop.facing_deg.to_radians() + drift;
+            from + (square.to_radians() - from) * f64::from(share)
+        }
+        None => prop.facing_deg.to_radians() + drift,
+    };
     let front = way(SimVec2::new(yaw.cos(), yaw.sin()));
     let across = way(SimVec2::new(yaw.sin(), -yaw.cos()));
     let side = (prop.radius * PROP_SIDE * 2.0) as f32;
     let size = Vec3::new(side, side, prop.height as f32);
     let at = crate::axes::point(pos);
+    let upright = over.map_or(1.0, |(share, _)| 1.0 - share);
+    let over = over.map_or(Mat4::IDENTITY, |(share, fell)| laid(prop, at, share, fell));
     if state != PropBody::Floating {
-        return Some((pos, stand_scaled(at, across, front, Vec3::Y, size)));
+        let stood = stand_scaled(at, across, front, Vec3::Y, size);
+        return Some((pos, over * stood));
     }
-    let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32;
+    // Lying afloat it leans no more: the lean goes as it goes over.
+    let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand) as f32 * upright;
     let stood = stand_scaled(Vec3::ZERO, across, front, Vec3::Y, size);
     let turned = Mat4::from_axis_angle((across + front * 0.6).normalize(), lean);
-    Some((pos, Mat4::from_translation(at) * turned * stood))
+    Some((pos, over * Mat4::from_translation(at) * turned * stood))
+}
+
+/// Radians a metre slid and at most: its box never turns, so its look turns little.
+const FURNITURE_TURN: f64 = 0.12;
+const FURNITURE_TURNS: f64 = 0.16;
+
+/// Radians a metre a second it leans the way it slides, over `LEAN_FROM` m/s, and at most.
+const SLIDE_LEAN: f64 = 0.03;
+const LEAN_FROM: f64 = 0.2;
+const SLIDE_LEANS: f64 = 0.07;
+
+fn speed_of(entry: &Snapshot) -> SimVec3 {
+    match entry.get("vel") {
+        Some(SnapValue::Vec3(vel)) => *vel,
+        _ => SimVec3::ZERO,
+    }
+}
+
+/// About its foot: its box never tips, so a shove shows in what is drawn of it (ADR 0283).
+fn slide_lean(then: &Snapshot, now: &Snapshot, alpha: f64) -> Mat4 {
+    let vel = speed_of(then).lerp(speed_of(now), alpha);
+    let speed = vel.x.hypot(vel.z);
+    let by = ((speed - LEAN_FROM) * SLIDE_LEAN).clamp(0.0, SLIDE_LEANS);
+    if by <= 0.0 {
+        return Mat4::IDENTITY;
+    }
+    let way = Vec3::new((vel.x / speed) as f32, 0.0, (vel.z / speed) as f32);
+    Mat4::from_axis_angle(Vec3::Y.cross(way), by as f32)
+}
+
+/// Where her loose furniture stands, and its move from where her data stood it; None gone.
+pub fn furniture_moved(
+    prop: &ShipProp,
+    index: usize,
+    then: &Snapshot,
+    now: &Snapshot,
+    alpha: f64,
+    time: f64,
+) -> Option<(SimVec3, Mat4)> {
+    let state = PropBody::from_i32(field(now, "state").as_i32())?;
+    if matches!(state, PropBody::Lost | PropBody::Hung | PropBody::Held) {
+        return None;
+    }
+    let pos = field(then, "pos")
+        .as_vec3()
+        .lerp(field(now, "pos").as_vec3(), alpha);
+    let moved = (pos.x - prop.pos.x).hypot(pos.z - prop.pos.z);
+    let hand = if index.is_multiple_of(2) { 1.0 } else { -1.0 };
+    let over = fallen(now, time);
+    // Going over it turns back square to her, where its box lies, and afloat leans no more.
+    let upright = over.map_or(1.0, |(share, _)| f64::from(1.0 - share));
+    let yaw = (moved * FURNITURE_TURN).min(FURNITURE_TURNS) * hand * upright;
+    let mut turn = Mat4::from_rotation_y(yaw as f32);
+    let mut slid = Mat4::IDENTITY;
+    if state == PropBody::Floating {
+        let lean = (AFLOAT_LEAN * (moved / LEANS_IN).min(1.0) * hand * upright) as f32;
+        turn = Mat4::from_axis_angle(Vec3::new(0.6, 0.0, 0.8), lean) * turn;
+    } else if state == PropBody::Grounded && over.is_none() {
+        slid = slide_lean(then, now, alpha);
+    }
+    let middle = Vec3::Y * (prop.height * 0.5) as f32;
+    let (home, at) = (crate::axes::point(prop.pos), crate::axes::point(pos));
+    let stood = Mat4::from_translation(middle) * turn * Mat4::from_translation(-home - middle);
+    let over = over.map_or(Mat4::IDENTITY, |(share, fell)| laid(prop, at, share, fell));
+    let out = over * Mat4::from_translation(at) * slid * stood;
+    Some((pos, out))
 }
 
 /// A part brought to the unit box `prop_stood` places, its pivot kept.
@@ -372,7 +494,7 @@ mod tests {
     fn a_loose_chair_stands_its_box_where_it_is_and_faces_its_way() {
         let at = SimVec3::new(10.0, 4.0, -2.0);
         let (prop, entry) = chair_at(at, PropBody::Grounded);
-        let (_, place) = prop_stood(&prop, 0, &entry, &entry, 0.5).expect("stood");
+        let (_, place) = prop_stood(&prop, 0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
         let fit = place * prop_fit(Vec3::new(-0.2, 0.0, -0.25), Vec3::new(0.2, 0.8, 0.25));
         let top = fit.transform_point3(Vec3::new(0.0, 0.8, 0.0));
         assert!((top - Vec3::new(10.0, 4.9, -2.0)).length() < 1e-4, "{top}");
@@ -382,23 +504,134 @@ mod tests {
     }
 
     #[test]
+    fn a_fallen_chair_goes_over_the_way_it_fell_and_lies_on_her_floor() {
+        let at = SimVec3::new(10.0, 4.0, -2.0);
+        let (mut prop, mut entry) = chair_at(at, PropBody::Grounded);
+        prop.radius = 0.25;
+        entry.insert("tick".into(), SnapValue::Int(100));
+        let upright = prop_stood(&prop, 0, &entry, &entry, 0.0, 100.0)
+            .expect("stood")
+            .1;
+        // Fallen toward her x at tick 100, half a metre from where her data stood it.
+        entry.insert("fell".into(), SnapValue::Int(1));
+        entry.insert("fell_at".into(), SnapValue::Int(100));
+        assert!(!settled(&entry, 100.0) && settled(&entry, 100.0 + FALLS_IN));
+        let at_once = prop_stood(&prop, 0, &entry, &entry, 0.0, 100.0)
+            .expect("stood")
+            .1;
+        assert!(
+            at_once.abs_diff_eq(upright, 1e-5),
+            "upright as it is struck"
+        );
+        let lies = prop_stood(&prop, 0, &entry, &entry, 0.0, f64::INFINITY)
+            .expect("stood")
+            .1;
+        let (foot, top) = (
+            lies.transform_point3(Vec3::ZERO),
+            lies.transform_point3(Vec3::Y),
+        );
+        let way = crate::axes::point(SimVec3::new(1.0, 0.0, 0.0));
+        assert!(
+            ((top - foot) - way * 0.9).length() < 1e-4,
+            "its top lies her x way: {top}"
+        );
+        let middle = (foot + top) * 0.5;
+        let low = middle.y - 4.0;
+        assert!(
+            (low - prop.lying(0) as f32 * 0.5).abs() < 1e-4,
+            "its middle half its lying height up"
+        );
+        assert!(
+            (middle - Vec3::new(middle.x, 0.0, middle.z)).y > 0.0 && (middle.x - 10.0).abs() < 1e-4
+        );
+        let half = prop_stood(&prop, 0, &entry, &entry, 0.0, 100.0 + FALLS_IN * 0.7)
+            .expect("stood")
+            .1;
+        let up = half.transform_vector3(Vec3::Y).normalize();
+        assert!(up.y > 0.1 && up.y < 0.95, "part of the way over: {up}");
+        let moved = furniture_moved(&prop, 0, &entry, &entry, 0.0, f64::INFINITY)
+            .expect("stood")
+            .1;
+        let home = crate::axes::point(prop.pos);
+        let head = moved.transform_point3(home + Vec3::Y * 0.9) - moved.transform_point3(home);
+        assert!(
+            (head - way * 0.9).length() < 1e-4,
+            "her furniture lies the same way: {head}"
+        );
+    }
+
+    #[test]
     fn a_slid_prop_turns_by_its_index_and_one_lost_or_held_is_not_stood() {
         let at = SimVec3::new(12.0, 4.0, -2.0);
         let (prop, slid) = chair_at(at, PropBody::Grounded);
         let faces = |index: usize| {
-            let (_, place) = prop_stood(&prop, index, &slid, &slid, 0.0).expect("stood");
+            let (_, place) =
+                prop_stood(&prop, index, &slid, &slid, 0.0, f64::INFINITY).expect("stood");
             let front = place.transform_vector3(Vec3::Z);
             front.z.atan2(front.x) - std::f32::consts::FRAC_PI_2
         };
         assert!((faces(0) - 0.6).abs() < 1e-4 && (faces(1) + 0.6).abs() < 1e-4);
         for state in [PropBody::Lost, PropBody::Held, PropBody::Hung] {
             let (prop, entry) = chair_at(at, state);
-            assert!(prop_stood(&prop, 0, &entry, &entry, 0.0).is_none());
+            assert!(prop_stood(&prop, 0, &entry, &entry, 0.0, f64::INFINITY).is_none());
         }
         let (prop, afloat) = chair_at(at, PropBody::Floating);
-        let (_, place) = prop_stood(&prop, 0, &afloat, &afloat, 0.0).expect("stood");
+        let (_, place) = prop_stood(&prop, 0, &afloat, &afloat, 0.0, f64::INFINITY).expect("stood");
         let up = place.transform_vector3(Vec3::Y).normalize();
         assert!(up.y < 0.95 && up.y > 0.8, "afloat it leans: {up}");
+
+        // Fallen, it lies afloat as its box does (ADR 0307), and furniture with it.
+        let (mut prop, mut lying) = chair_at(at, PropBody::Floating);
+        prop.radius = 0.25;
+        lying.insert("fell".into(), SnapValue::Int(1));
+        lying.insert("fell_at".into(), SnapValue::Int(100));
+        for placed in [prop_stood, furniture_moved] {
+            let (_, place) = placed(&prop, 0, &lying, &lying, 0.0, f64::INFINITY).expect("stood");
+            let up = place.transform_vector3(Vec3::Y).normalize();
+            assert!(up.y.abs() < 1e-4, "afloat it lies: {up}");
+        }
+    }
+
+    #[test]
+    fn loose_furniture_leans_the_way_it_slides_and_stands_upright_at_rest() {
+        let at = SimVec3::new(12.0, 4.0, -2.0);
+        let up_of = |state: PropBody, speed: f64| {
+            let (prop, mut entry) = chair_at(at, state);
+            entry.insert("vel".into(), SnapValue::Vec3(SimVec3::new(speed, 0.0, 0.0)));
+            let (_, moved) =
+                furniture_moved(&prop, 0, &entry, &entry, 0.5, f64::INFINITY).expect("stood");
+            if state == PropBody::Grounded {
+                let foot = moved.transform_point3(crate::axes::point(prop.pos));
+                assert!(
+                    foot.distance(crate::axes::point(at)) < 1e-4,
+                    "its foot where it is"
+                );
+            }
+            moved.transform_vector3(Vec3::Y)
+        };
+        assert!(
+            up_of(PropBody::Grounded, 0.0).distance(Vec3::Y) < 1e-6,
+            "at rest"
+        );
+        assert!(
+            up_of(PropBody::Grounded, 0.15).distance(Vec3::Y) < 1e-6,
+            "crept by her list"
+        );
+        let pushed = up_of(PropBody::Grounded, 2.0);
+        assert!(
+            (pushed.x - 0.054f32.sin()).abs() < 1e-4 && pushed.z.abs() < 1e-6,
+            "{pushed}"
+        );
+        let thrown = up_of(PropBody::Grounded, 9.0);
+        assert!(
+            (thrown.x - 0.07f32.sin()).abs() < 1e-4,
+            "no further: {thrown}"
+        );
+        let afloat = up_of(PropBody::Floating, 2.0);
+        assert!(
+            afloat.distance(up_of(PropBody::Floating, 0.0)) < 1e-6,
+            "afloat as it was"
+        );
     }
 
     #[test]

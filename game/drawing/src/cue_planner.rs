@@ -24,7 +24,7 @@ use sim::sinking::piece_structure::PieceStructure;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::sinking::sink_timeline::EventKind as TimelineKind;
-use sim::snapshot_field::{field, Snapshot};
+use sim::snapshot_field::{field, SnapValue, Snapshot};
 use sim::still_points::StillPoints;
 use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
@@ -39,6 +39,9 @@ pub const STEP_SOFT: f64 = 0.45;
 pub const SWIM_STROKE: f64 = 1.1;
 /// A collapse's telegraph is the same wood giving way as the collapse, quieter.
 pub const COLLAPSING_GAIN: f64 = 0.6;
+/// Ticks between one groan of a straining room and the next.
+pub const STRAIN_EVERY: i32 = Ticks::RATE * 5 / 4;
+pub const LEAST_STRAIN_GAIN: f64 = 0.35;
 /// Feet this close above the water they are in splash as they step, in metres.
 pub const WET_ABOVE: f64 = 0.3;
 /// At wade depth a step lands this much louder and further apart than in a film of water.
@@ -47,6 +50,8 @@ pub const WADE_STRIDE: f64 = 1.3;
 /// A landing's least thud; one costing LANDING_LOUD_TICKS of stagger or more lands at full.
 pub const LANDING_SOFT: f64 = 0.35;
 pub const LANDING_LOUD_TICKS: i32 = 12;
+/// A body slammed into her (ADR 0294) thuds as a landing does, by the stagger it has left.
+pub const SLAM_SOFT: f64 = 0.6;
 /// Climbing out of the water: the wet landing's splash of the water running off.
 pub const CLIMB_OUT_SPLASH: f64 = 0.3;
 /// A jump's effort is the shove's grunt, this much quieter.
@@ -65,6 +70,11 @@ pub const SCRAPE_STRIDE: f64 = 0.4;
 pub const SCRAPE_LOUD: f64 = 3.0;
 /// The quietest scrape and thud; a full one is 1.
 pub const CARGO_SOFT: f64 = 0.4;
+/// A chair struck over meeting her floor, and the ticks it is drawn going over in.
+pub const FALLEN_GAIN: f64 = 0.6;
+/// Thuds of props landing in one tick: a roomful going over as she lists is not 400 sounds.
+const FALLEN_AT_ONCE: usize = 3;
+pub const FALL_TICKS: i32 = crate::loose_view::FALLS_IN as i32;
 /// Speed a crate loses in a tick heard as a thud; THUD_LOUD, the loss heard loudest.
 pub const THUD_DROP: f64 = 2.0;
 pub const THUD_LOUD: f64 = 4.0;
@@ -275,6 +285,7 @@ impl CuePlanner {
         self.cargo(
             records(previous, "props"),
             records(current, "props"),
+            field(previous, "tick").as_i32(),
             tick,
             &mut cues,
         );
@@ -285,6 +296,8 @@ impl CuePlanner {
         if MatchPhase::from_i32(field(current, "phase").as_i32()) == Some(MatchPhase::Live) {
             self.hull_strain(&pose_then, &pose_now, now, tick, &mut cues);
         }
+
+        self.bursts(field(previous, "tick").as_i32(), tick, &mut cues);
 
         self.water(&pose_then, &pose_now, now, tick, &mut cues);
         cues
@@ -383,14 +396,28 @@ impl CuePlanner {
         &mut self,
         then: &[Arc<Snapshot>],
         now: &[Arc<Snapshot>],
+        since: i32,
         tick: i32,
         cues: &mut Vec<SoundCue>,
     ) {
         let mut lifted = false;
+        let mut fallen = 0;
         let mut index = 0;
         while index < now.len() && index < then.len() && index < self.scrape.len() {
             let before = &then[index];
             let entry = &now[index];
+            // Struck over, it meets her floor as it is drawn to (ADR 0302).
+            let lands = entry.get("fell_at").map_or(-1, SnapValue::as_i32);
+            if lands >= 0
+                && (since + 1..=tick).contains(&(lands + FALL_TICKS))
+                && fallen < FALLEN_AT_ONCE
+            {
+                let mut thud = self.at_crate(CueKind::Thud, tick, entry);
+                thud.gain = FALLEN_GAIN;
+                cues.push(thud);
+                fallen += 1;
+            }
+
             let vel = field(entry, "vel").as_vec3();
             if vel == Vec3::ZERO
                 && field(before, "vel").as_vec3() == Vec3::ZERO
@@ -499,6 +526,20 @@ impl CuePlanner {
                     &pose.of_piece(field(at, "piece").as_i32()),
                 );
                 cues.push(landing);
+            }
+            (EventKind::Slammed, Some(at)) => {
+                let mut thud = self.at_seat(CueKind::Landing, tick, at);
+                thud.gain = SimMath::lerp(
+                    SLAM_SOFT,
+                    1.0,
+                    (sim_event.stagger_ticks as f64 / LANDING_LOUD_TICKS as f64).min(1.0),
+                );
+                thud.on = self.ground_of(
+                    sim_event.surface,
+                    thud.position,
+                    &pose.of_piece(field(at, "piece").as_i32()),
+                );
+                cues.push(thud);
             }
             (EventKind::EnteredWater, Some(at)) => {
                 cues.push(self.at_seat(CueKind::Splash, tick, at));
@@ -854,6 +895,24 @@ impl CuePlanner {
             let mut groan = self.placed(CueKind::Groan, tick, self.low_end(now, strained));
             groan.piece = if whole(now) { 0 } else { strained };
             cues.push(groan);
+        }
+    }
+
+    /// Her plates groan harder as a room nears its end, till it goes.
+    fn bursts(&self, from: i32, tick: i32, cues: &mut Vec<SoundCue>) {
+        for burst in self.schedule.bursts() {
+            let at = burst.opening.centre;
+            if burst.at > from && burst.at <= tick {
+                cues.push(self.placed(CueKind::Burst, tick, at));
+            } else if burst.strains(tick) {
+                let beat = (tick - burst.warned_at) / STRAIN_EVERY * STRAIN_EVERY;
+                if burst.warned_at + beat > from {
+                    let near = f64::from(beat) / f64::from((burst.at - burst.warned_at).max(1));
+                    let mut strain = self.placed(CueKind::Strain, tick, at);
+                    strain.gain = SimMath::lerp(LEAST_STRAIN_GAIN, 1.0, near);
+                    cues.push(strain);
+                }
+            }
         }
     }
 

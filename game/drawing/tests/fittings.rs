@@ -177,7 +177,7 @@ fn every_named_piece_is_drawn() {
     let mut layout = ShipLayout::default();
     layout.rooms.push(ShipRoom {
         name: "bakery".to_owned(),
-        area: Rect2::from_xywh(0.0, 0.0, 14.0, 4.0),
+        area: Rect2::from_xywh(0.0, 0.0, 15.0, 4.0),
         floor_height: 0.0,
         ..ShipRoom::default()
     });
@@ -194,6 +194,29 @@ fn every_named_piece_is_drawn() {
             "{kind:?} drawn in nothing"
         );
     }
+}
+
+/// ADR 0265: her cafés' chairs were the lounge's red armchairs.
+#[test]
+fn a_cafes_armchairs_are_wicker_and_no_other_rooms() {
+    use drawing::furniture_fittings::{self, WICKER_CHAIR};
+    let layout = common::ship("titanic");
+    let mut wicker = 0;
+    for placed in furniture_fittings::placements(&layout) {
+        if placed.piece.kind != FurnitureKind::Armchair {
+            assert_ne!(placed.part, WICKER_CHAIR);
+            continue;
+        }
+        let cafe = placed.piece.room.name.to_lowercase().contains("café");
+        assert_eq!(
+            placed.part == WICKER_CHAIR,
+            cafe,
+            "{}",
+            placed.piece.room.name
+        );
+        wicker += usize::from(cafe);
+    }
+    assert!(wicker >= 20, "{wicker} wicker chairs");
 }
 
 #[test]

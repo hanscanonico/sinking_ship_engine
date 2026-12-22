@@ -833,6 +833,11 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",ClimbTime=" => climb_time,
     ",ColdMeter=" => cold_meter,
     ",ColdRegen=" => cold_regen,
+    ",CornerRest=" => corner_rest,
+    ",FootRound=" => foot_round,
+    ",EndBevel=" => end_bevel,
+    ",BackedReach=" => backed_reach,
+    ",OutlastAPiece=" => outlast_a_piece,
     ",CrateAdriftDepth=" => crate_adrift_depth,
     ",CrateAgroundSlack=" => crate_aground_slack,
     ",CrateBraceReduction=" => crate_brace_reduction,
@@ -853,12 +858,15 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",CurrentWadeShare=" => current_wade_share,
     ",DunkDepth=" => dunk_depth,
     ",DunkDrag=" => dunk_drag,
+    ",FallOverSpeed=" => fall_over_speed,
     ",FallStaggerPerM=" => fall_stagger_per_m,
     ",FastRadii=" => fast_radii,
     ",FineStep=" => fine_step,
     ",FloatSpeed=" => float_speed,
+    ",GrabBuffer=" => grab_buffer,
     ",GrabConeDeg=" => grab_cone_deg,
     ",GrabReach=" => grab_reach,
+    ",GrabTouching=" => grab_touching,
     ",Gravity=" => gravity,
     ",GripAngleDeg=" => grip_angle_deg,
     ",GroundAccel=" => ground_accel,
@@ -874,6 +882,7 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",JumpHeight=" => jump_height,
     ",Knockback=" => knockback,
     ",LadderSpeed=" => ladder_speed,
+    ",MountControl=" => mount_control,
     ",PocketColdRate=" => pocket_cold_rate,
     ",PourTopple=" => pour_topple,
     ",PullUpOnto=" => pull_up_onto,
@@ -881,6 +890,7 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",RailingBreakSpeed=" => railing_break_speed,
     ",RailingHeight=" => railing_height,
     ",RailingHp=" => railing_hp,
+    ",RailNear=" => rail_near,
     ",Recoil=" => recoil,
     ",RestaggerMult=" => restagger_mult,
     ",ScrambleAndHang=" => scramble_and_hang,
@@ -892,6 +902,7 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",ShoveReach=" => shove_reach,
     ",ShoveRecovery=" => shove_recovery,
     ",ShoveWindup=" => shove_windup,
+    ",SlamSpeed=" => slam_speed,
     ",SlideFriction=" => slide_friction,
     ",SoakChill=" => soak_chill,
     ",SoakDries=" => soak_dries,
@@ -919,6 +930,11 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",WadeSpeedDeep=" => wade_speed_deep,
     ",WalkSpeed=" => walk_speed,
     ",WetGrip=" => wet_grip,
+} newer: {
+    ",BurstFullHead=" => burst_full_head,
+    ",BurstReach=" => burst_reach,
+    ",BurstSpeed=" => burst_speed,
+    ",BurstStagger=" => burst_stagger,
 });
 
 describe_fields!(crate::ship_layout::ShipLayout {
@@ -980,6 +996,16 @@ describe_fields!(crate::prop_kind::PropKind {
     ",Radius=" => radius,
     ",SeaColdRate=" => sea_cold_rate,
     ",Solid=" => solid,
+} newer: {
+    ",Loosened=" => loosened,
+});
+
+describe_fields!(crate::prop_kind::Loosened {
+    "Corner=" => corner,
+    ",Density=" => density,
+    ",Friction=" => friction,
+    ",GripAngleDeg=" => grip_angle_deg,
+    ",SunkShare=" => sunk_share,
 });
 
 describe_fields!(crate::bonus_rules::BonusRules {
@@ -1041,7 +1067,9 @@ describe_fields!(crate::ship_blocker::ShipBlocker {
     ",Radius=" => radius,
     ",Shape=" => shape,
     ",Top=" => top,
-});
+} newer: {
+    ",Loose=" => loose,
+} unhashed: prop);
 
 describe_fields!(crate::ship_railing::ShipRailing {
     "From=" => from,
@@ -1071,6 +1099,8 @@ describe_fields!(crate::ship_prop::ShipProp {
     ",Pos=" => pos,
     ",Radius=" => radius,
     ",Railing=" => railing,
+} newer: {
+    ",Half=" => half,
 } unhashed: kinds);
 
 describe_fields!(crate::ship_room::ShipRoom {
@@ -1179,11 +1209,11 @@ describe_fields!(crate::bonus_kind::BonusKind {
     ",Height=" => height,
     ",Icon=" => icon,
     ",JumpHeight=" => jump_height,
-    ",KeepsHeld=" => keeps_held,
     ",KickMult=" => kick_mult,
     ",KnockbackShare=" => knockback_share,
     ",KnocksLoose=" => knocks_loose,
     ",LadderSpeedMult=" => ladder_speed_mult,
+    ",LooseShare=" => loose_share,
     ",Mark=" => mark,
     ",PaceMult=" => pace_mult,
     ",Radius=" => radius,
@@ -1345,6 +1375,10 @@ describe_fields!(crate::sinking::sea_physics::SeaPhysics {
     ",StressedShare=" => stressed_share,
     ",Tear=" => tear,
     ",WaveReach=" => wave_reach,
+} newer: {
+    ",BurstWarning=" => burst_warning,
+    ",Pressure=" => pressure,
+    ",StrainShare=" => strain_share,
 });
 
 describe_fields!(crate::index_rules::IndexRules {

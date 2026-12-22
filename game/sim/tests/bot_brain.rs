@@ -694,6 +694,50 @@ fn bot_avoids_the_low_rail_on_a_lurch_warning() {
     assert!(!sim.state.seats[0].is_out());
 }
 
+/// It pushed at the wall the whole warning, turned a quarter each way by turns (the steamer).
+#[test]
+fn a_bot_walking_from_the_low_side_stands_once_a_wall_holds_it() {
+    let scenario = sinking::with_events(
+        sims::tilted(2.0, 0.0),
+        vec![sinking::lurch(12.0, -20.0, 3.0, 11.0)],
+    );
+    let mut layout = deck::layout("flat_deck");
+    for area in [
+        sim::Rect2::from_xywh(-0.62, -2.0, 1.24, 0.2),
+        sim::Rect2::from_xywh(-0.62, -3.2, 0.2, 1.2),
+        sim::Rect2::from_xywh(0.42, -3.2, 0.2, 1.2),
+    ] {
+        layout.blockers.push(sim::ShipBlocker {
+            area,
+            top: 2.5,
+            ..sim::ShipBlocker::default()
+        });
+    }
+
+    let config = config_of(1, Some(scenario), SEED, Some(layout));
+    let mut sim = MatchSim::create(&config);
+    sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, -2.5), 0.0);
+    let mut source = BotInputSource::new(0, profile(), Arc::clone(&config), None);
+    let mut rode = 0;
+    let mut pushed = 0;
+    while sim.state.tick < Ticks::from_seconds(11.0) {
+        let snapshot = sim.snapshot();
+        source.observe(&snapshot, &sim.pose());
+        let frame = source.next_frame(sim.state.tick).expect("a frame");
+        sim.step(&[Some(frame)]);
+        if sim.state.tick > Ticks::from_seconds(4.0) {
+            rode += i32::from(source.brain.does == Intent::Ride);
+            pushed += i32::from(frame.move_ != Vec2i::new(0, 0));
+        }
+    }
+
+    assert!(
+        rode > Ticks::from_seconds(6.0),
+        "warned, it rides: {rode} ticks"
+    );
+    assert!(pushed < Ticks::RATE, "it pushed at the wall {pushed} ticks");
+}
+
 struct Pressing {
     seat: i32,
     from_tick: i32,

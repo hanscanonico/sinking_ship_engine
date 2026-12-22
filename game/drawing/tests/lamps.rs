@@ -50,6 +50,142 @@ fn a_lamp_hung_high_reaches_the_floor() {
 }
 
 #[test]
+fn a_crawl_spaces_lamps_hang_under_its_own_deckhead_and_light_from_there() {
+    for name in ["steamer", "titanic"] {
+        let layout = common::load_ship(name);
+        let plan = ship_lamps::plan(&layout, false);
+        let mut places = plan.lamps.iter();
+        let mut crawled = 0;
+        for (room, hung) in &plan.lit {
+            let room = &layout.rooms[*room];
+            for one in hung {
+                let (place, _) = places.next().expect("a place to each lamp");
+                if !room.crawl_space {
+                    continue;
+                }
+                crawled += 1;
+                // No deck of hers lies between its floor and its lamp: it is not in the room over.
+                let least = room.floor_height + lamp_places::CRAWL_HEADROOM;
+                for platform in &layout.platforms {
+                    let under = platform.height - 0.2;
+                    let between = under >= least && under < one.light.y - 0.01;
+                    assert!(
+                        !(between && platform.contains(one.light.x, one.light.z)),
+                        "{name}: {} has a lamp at {}, over the deck at {under}",
+                        room.name,
+                        one.light.y
+                    );
+                }
+                assert_eq!(*place, one.light, "{name}: {}", room.name);
+            }
+        }
+        assert!(crawled > 0, "{name} has crawl spaces, and they are lit");
+    }
+    let titanic = common::load_ship("titanic");
+    let bottom = (titanic.rooms.iter())
+        .find(|room| room.name == "boiler room 4 double bottom")
+        .expect("the double bottom the owner crawled");
+    let cells = titanic.structure.clone().map(CellMap::new);
+    let lamps = lamp_places::all(&titanic, bottom, cells.as_ref(), None);
+    assert_eq!(lamps.len(), 6);
+    for lamp in lamps {
+        let over = lamp.light.y - bottom.floor_height;
+        assert!(over > 1.2 && over < 1.6, "under her tank top: {over}");
+    }
+}
+
+/// ADR 0272: under a deckhead lower than `HEIGHT`, a lamp lit the deck over it, or lit nothing.
+#[test]
+fn no_lamp_lights_from_over_its_own_bulb() {
+    let mut low = 0;
+    for name in common::FLEET {
+        let layout = common::load_ship(name);
+        let plan = ship_lamps::plan(&layout, false);
+        let mut places = plan.lamps.iter();
+        for (room, hung) in &plan.lit {
+            let room = &layout.rooms[*room];
+            for one in hung {
+                let (place, _) = places.next().expect("a place to each lamp");
+                let most = room.floor_height + ship_lamps::HEIGHT;
+                assert!(
+                    place.y <= one.light.y && place.y <= most,
+                    "{name}: {} is lit from {}, its bulb at {}",
+                    room.name,
+                    place.y,
+                    one.light.y
+                );
+                if one.light.y < most {
+                    low += 1;
+                    assert_eq!(place.y, one.light.y, "{name}: {}", room.name);
+                }
+            }
+        }
+    }
+    assert!(low > 250, "her low rooms' lamps: {low}");
+
+    // The trawler's side passages are 1.88 m high: their lamps lit from her working deck's cell.
+    let trawler = common::load_ship("trawler");
+    let structure = trawler.structure.clone().expect("her cells");
+    let map = CellMap::new(structure.clone());
+    let plan = ship_lamps::plan(&trawler, false);
+    let mut places = plan.lamps.iter();
+    let mut passages = 0;
+    for (room, hung) in &plan.lit {
+        let room = &trawler.rooms[*room];
+        for _ in hung {
+            let (place, _) = places.next().expect("a place to each lamp");
+            if !room.name.contains("side passage") && room.name != "wheelhouse" {
+                continue;
+            }
+            passages += 1;
+            let cell = map.cell_at(*place);
+            assert!(cell >= 0, "{} is lit from none of her cells", room.name);
+            let rooms = &structure.cells[cell as usize].rooms;
+            assert!(rooms.contains(&room.name), "{}: {rooms:?}", room.name);
+        }
+    }
+    assert_eq!(passages, 5);
+}
+
+/// ADR 0273: the steamer's steering gear rises into her poop space, a cell that lists no room.
+#[test]
+fn a_lamp_hung_up_into_a_cell_of_no_room_takes_its_own_rooms_power() {
+    let layout = common::ship("steamer");
+    let structure = layout.structure.clone().expect("her cells");
+    let map = CellMap::new(structure.clone());
+    let own = (structure.cells.iter())
+        .position(|cell| cell.rooms.iter().any(|name| name == "steering gear"))
+        .expect("the cell that lists her steering gear");
+    for (rest, its, said) in [
+        (Power::Dark, Power::Main, "lit by its own cell alone"),
+        (Power::Main, Power::Dark, "dark with its own cell"),
+    ] {
+        let mut lamps = lamps_of(&layout);
+        let mut pose = afloat(&layout, rest, 0.0);
+        pose.lit[own] = its as u8;
+        lamps.show(&pose, None);
+        let mut hung_up = 0;
+        for index in 0..lamps.count() {
+            let lamp = lamps.lamp(index);
+            let at = map.cell_at(lamp.place);
+            let listed = at >= 0 && !structure.cells[at as usize].rooms.is_empty();
+            if layout.rooms[lamp.room].name == "steering gear" {
+                assert!(!listed, "her steering gear's lamps hang in her poop space");
+                assert_eq!(lamps.power(index), its, "{said}");
+                hung_up += 1;
+            } else if listed && at as usize != own {
+                assert_eq!(
+                    lamps.power(index),
+                    rest,
+                    "a lamp in a cell of rooms is that cell's"
+                );
+            }
+        }
+        assert_eq!(hung_up, 2);
+    }
+}
+
+#[test]
 fn her_lamps_placed_over_the_index_are_those_scanned() {
     for name in ["steamer", "titanic", "trawler"] {
         let layout = common::load_ship(name);

@@ -35,6 +35,9 @@ pub const GYM_CYCLE: &str = "gym_cycle";
 pub const GYM_HORSE: &str = "gym_horse";
 /// The saloons' loose chair (props.glb), stood fast at a desk.
 pub const CHAIR: &str = "dining_chair";
+pub const BARBER_CHAIR: &str = "barber_chair";
+/// A café's armchair (furnishings.py): where the kit lacks it, the armchair is drawn.
+pub const WICKER_CHAIR: &str = "wicker_chair";
 
 /// Needed at all; the washroom, linen, bakery and gymnasium parts (furnishings.py) optional.
 const PARTS: [&str; 15] = [
@@ -42,7 +45,19 @@ const PARTS: [&str; 15] = [
     CRATE, APPARATUS, BERTH,
 ];
 pub(crate) const CASTING: &[&str] = &[
-    CLOTH, CARD_TABLE, DESK, MESS, SEAT, SETTEE, ARMCHAIR, COUNTER, RANGE, CRATE, APPARATUS, BERTH,
+    CLOTH,
+    CARD_TABLE,
+    DESK,
+    MESS,
+    SEAT,
+    SETTEE,
+    ARMCHAIR,
+    WICKER_CHAIR,
+    COUNTER,
+    RANGE,
+    CRATE,
+    APPARATUS,
+    BERTH,
 ];
 
 /// Long (its X), deep (its Y) and high, as tools/models/furniture.py makes each part.
@@ -66,6 +81,7 @@ pub const GYM_ROWER_BOX: GVec3 = GVec3::new(2.0, 0.7, 0.6);
 pub const GYM_CYCLE_BOX: GVec3 = GVec3::new(1.5, 0.5, 1.2);
 pub const GYM_HORSE_BOX: GVec3 = GVec3::new(1.2, 0.6, 1.15);
 pub const CHAIR_BOX: GVec3 = GVec3::new(0.41, 0.43, 0.91);
+pub const BARBER_CHAIR_BOX: GVec3 = GVec3::new(0.66, 0.86, 1.16);
 pub const BERTH_BOX: GVec3 = GVec3::new(
     room_furniture::BERTH_LENGTH as f32,
     room_furniture::BERTH_WIDTH as f32,
@@ -79,9 +95,11 @@ pub const LEG_MADE: f32 = 0.16;
 pub(crate) const DROP: f32 = 0.16;
 pub(crate) const BOARD: f32 = 0.045;
 
-/// Where passengers dine or sit (`Says::Laid`); else bare boards.
+/// Where passengers dine or sit (`Says::Laid`); else bare boards, as in her third class's rooms.
 pub fn laid(room: &ShipRoom) -> bool {
-    crate::room_kinds::says(&room.name, crate::room_kinds::Says::Laid)
+    use crate::room_kinds::{says, Says};
+    says(&room.name, Says::Laid)
+        && (!says(&room.name, Says::ThirdClass) || says(&room.name, Says::Dining))
 }
 
 pub(crate) const LEG_INSET: f64 = 0.05;
@@ -131,6 +149,7 @@ pub fn made(kind: FurnitureKind) -> GVec3 {
         FurnitureKind::GymCycle => GYM_CYCLE_BOX,
         FurnitureKind::GymHorse => GYM_HORSE_BOX,
         FurnitureKind::Chair => CHAIR_BOX,
+        FurnitureKind::BarberChair => BARBER_CHAIR_BOX,
     }
 }
 
@@ -138,7 +157,10 @@ pub fn dress(fittings: &mut Fittings) {
     if !has(fittings.kit()) {
         return;
     }
-    for placed in placements(fittings.layout()) {
+    for mut placed in placements(fittings.layout()) {
+        if placed.part == WICKER_CHAIR && !fittings.kit().has(WICKER_CHAIR) {
+            placed.part = ARMCHAIR;
+        }
         if !fittings.kit().has(placed.part) {
             continue;
         }
@@ -150,7 +172,10 @@ pub fn dress(fittings: &mut Fittings) {
             recoated: placed.recoated.map_or(Vec::new(), |r| r.to_vec()),
             ..Coats::default()
         };
-        fittings.add_coated(placed.part, placed.place, inside, coats);
+        match placed.piece.loose {
+            Some(loose) => fittings.add_loose(placed.part, placed.place, inside, coats, loose),
+            None => fittings.add_coated(placed.part, placed.place, inside, coats),
+        }
     }
 }
 
@@ -261,7 +286,14 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
             }
         }
         FurnitureKind::Settee => put(placed, SETTEE, middle, foot, whole, SETTEE_BOX),
-        FurnitureKind::Armchair => put(placed, ARMCHAIR, middle, foot, whole, ARMCHAIR_BOX),
+        FurnitureKind::Armchair => {
+            let part = if room_furniture::wickered(piece.room) {
+                WICKER_CHAIR
+            } else {
+                ARMCHAIR
+            };
+            put(placed, part, middle, foot, whole, ARMCHAIR_BOX);
+        }
         FurnitureKind::WaterCloset => {
             put(placed, WATER_CLOSET, middle, foot, whole, WATER_CLOSET_BOX);
         }
@@ -272,6 +304,9 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
         FurnitureKind::GymCycle => put(placed, GYM_CYCLE, middle, foot, whole, GYM_CYCLE_BOX),
         FurnitureKind::GymHorse => put(placed, GYM_HORSE, middle, foot, whole, GYM_HORSE_BOX),
         FurnitureKind::Chair => put(placed, CHAIR, middle, foot, whole, CHAIR_BOX),
+        FurnitureKind::BarberChair => {
+            put(placed, BARBER_CHAIR, middle, foot, whole, BARBER_CHAIR_BOX);
+        }
         FurnitureKind::Counter | FurnitureKind::Range | FurnitureKind::LinenShelves => {
             let (part, made, count) = if piece.kind == FurnitureKind::Counter {
                 (

@@ -165,6 +165,11 @@ fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
         "mahogany"
     );
     assert_eq!(of("grand staircase, A deck").wall, ShipPaint::OakPanelling);
+    assert_eq!(
+        of("verandah café and palm court").floor,
+        ShipPaint::FloorTile,
+        "chequered tiles under a café's trellis (ADR 0263)"
+    );
     assert_eq!(of("C deck corridor").floor, ShipPaint::Carpet);
     let bath = of("Turkish bath, hot room");
     assert_eq!(
@@ -176,16 +181,77 @@ fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
         (galley.wall, galley.floor),
         (ShipPaint::WallTile, ShipPaint::QuarryTile)
     );
+    let gymnasium = of("gymnasium");
     assert_eq!(
-        of("gymnasium").floor,
-        ShipPaint::FloorTile,
-        "a chequer of linoleum tiles, not the galley's red (#279)"
+        (gymnasium.wall, gymnasium.floor, gymnasium.dado),
+        (
+            ShipPaint::CabinWall,
+            ShipPaint::FloorTile,
+            Some(ShipPaint::OakPanelling)
+        ),
+        "a chequer of linoleum tiles, not the galley's red (#279), under painted pine and oak"
     );
     assert_eq!(of("boiler room 1"), room_lining::MACHINERY);
     assert_eq!(of("reciprocating engine room"), room_lining::MACHINERY);
     assert_eq!(of("No. 1 hold, orlop"), room_lining::HOLD);
-    assert_eq!(of("boiler room 1 double bottom"), room_lining::BARE);
+    assert_eq!(of("boiler room 1 double bottom"), room_lining::TANK);
     assert_eq!(of("chief officer's cabin"), room_lining::CABIN);
+}
+
+/// ADR 0261: her Marconi room, chart room and offices stood in a galley's white tile.
+#[test]
+fn only_a_room_worked_in_wet_is_tiled() {
+    let of = |name: &str| {
+        let kind = room_kinds::named(name).expect(name);
+        assert_eq!(kind, RoomKind::Service, "{name}");
+        room_lining::for_room(kind, name, CellKind::Accommodation)
+    };
+    for office in [
+        "Marconi room",
+        "silent room",
+        "chart room",
+        "navigating room",
+        "enquiry office",
+        "purser's office",
+        "engineers' office",
+        "post office",
+    ] {
+        assert_eq!(of(office), room_lining::CABIN, "{office}");
+    }
+    for dry in [
+        "carpenter's shop",
+        "lamp room",
+        "darkroom",
+        "instrument room, E deck",
+        "printer's room",
+        "wardrobe room",
+        "cloak room",
+        "soiled linen room",
+    ] {
+        let lining = of(dry);
+        assert_eq!(
+            (lining.wall, lining.floor, lining.dado),
+            (ShipPaint::CabinWall, ShipPaint::CabinFloor, None),
+            "{dry}"
+        );
+    }
+    for wet in [
+        "galley",
+        "first-class pantry",
+        "officers' lavatory",
+        "butcher's shop",
+        "barber's shop",
+        "surgery",
+        "linen drying room",
+        "larder",
+    ] {
+        assert_eq!(of(wet).wall, ShipPaint::WallTile, "{wet}");
+    }
+    assert_eq!(
+        room_lining::for_room(RoomKind::Service, "workshop", CellKind::Machinery),
+        room_lining::MACHINERY,
+        "a workshop beside her engines is plated as they are"
+    );
 }
 
 #[test]
@@ -342,7 +408,13 @@ fn a_named_cabin_and_its_passage_are_lined_in_whatever_compartment() {
         } else if kind == RoomKind::Passage && lining == room_lining::CABIN {
             passages += 1;
         } else if kind == RoomKind::Hold {
-            assert_eq!(lining, room_lining::HOLD, "{}", room.name);
+            let cold = drawing::room_kinds::says(&room.name, drawing::room_kinds::Says::Cold);
+            let lined = if cold {
+                room_lining::COLD
+            } else {
+                room_lining::HOLD
+            };
+            assert_eq!(lining, lined, "{}", room.name);
         }
     }
     assert!(cabins >= 10 && passages >= 1, "{cabins} {passages}");
@@ -353,6 +425,46 @@ fn a_named_cabin_and_its_passage_are_lined_in_whatever_compartment() {
         assert_eq!(
             for_room(RoomKind::Passage, "passage", cell),
             room_lining::BARE
+        );
+    }
+}
+
+/// ADR 0266: a room kept cold is boarded white over its cork; any other store is a hold's timber.
+#[test]
+fn a_cold_store_is_boarded_white_and_shows_no_frames() {
+    use room_lining::for_room;
+    for name in [
+        "mutton store",
+        "W.B. beef store",
+        "fish store, G deck, aft of L",
+        "ice store",
+        "milk and butter store",
+        "refrigerated cargo hold, N to M",
+    ] {
+        let lining = for_room(RoomKind::Hold, name, CellKind::Stores);
+        assert_eq!(lining, room_lining::COLD, "{name}");
+    }
+    for name in [
+        "thawing store",
+        "champagne store",
+        "forward hold",
+        "fish hold",
+    ] {
+        let lining = for_room(RoomKind::Hold, name, CellKind::Cargo);
+        assert_eq!(lining, room_lining::HOLD, "{name}");
+    }
+    let layout = common::ship("titanic");
+    let cells = sim::sinking::cell_map::CellMap::new(layout.structure.clone().expect("structure"));
+    let inside = move |point: glam::Vec3| cells.cell_at(drawing::axes::to_sim(point)) != -1;
+    let kinds = drawing::room_kinds::of(&layout, None);
+    let framed = drawing::hold_fittings::placements(&layout, &kinds, Some(&inside));
+    assert!(!framed.is_empty());
+    for frame in framed {
+        assert!(
+            !drawing::room_kinds::says(&frame.room.name, drawing::room_kinds::Says::Cold),
+            "{} in {}",
+            frame.part,
+            frame.room.name
         );
     }
 }

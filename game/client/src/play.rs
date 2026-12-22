@@ -29,6 +29,8 @@ pub struct Start {
     pub first: Vec<flow::Effect>,
     /// `--frames`, `--grab`, a playtest: windowed, frames neither synced nor capped.
     pub scripted: bool,
+    /// Beside a game played by hand (ADR 0290): no sound card opened.
+    pub silent: bool,
     /// A playtest's own (`playtest-out/settings`), so a script never changes the player's.
     pub settings_folder: std::path::PathBuf,
     /// `--speed`, for every match made.
@@ -45,6 +47,15 @@ pub struct Counted {
     /// Frames shown in the last second.
     pub fps: f32,
     pub shown: u64,
+    /// The run's time a film's match was made at: its loading takes no two runs as many frames.
+    pub loading: f64,
+}
+
+impl Counted {
+    /// Seconds the sea, the people and the gulls are drawn at (ADR 0319).
+    fn drawn(&self, run: f64) -> f32 {
+        (run - self.loading) as f32
+    }
 }
 
 pub struct Play {
@@ -412,6 +423,9 @@ impl Play {
             );
             self.view.ticking = Some(made.start(Arc::clone(&self.start.clock)));
             self.view.lit = -1;
+            if self.start.clock.framed() {
+                self.counted.loading = ctx.time;
+            }
         });
         let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
         self.perform(ctx, effects);
@@ -495,7 +509,7 @@ impl Play {
             self.view.flown |= match_view::fly(&mut self.camera, look, input, dt);
         }
         if self.view.flown && game {
-            self.keep_over_sea(ctx.renderer, ctx.time as f32, dt as f32);
+            self.keep_over_sea(ctx.renderer, self.counted.drawn(ctx.time), dt as f32);
         }
         self.light_sky(nudge * 10.0 * dt as f32);
     }
@@ -745,7 +759,7 @@ impl Game for Play {
         let start = std::mem::take(&mut self.start.first);
         // None for a run recorded frame by frame, whose clock is not the speakers'.
         if !self.start.clock.framed() {
-            self.audio = Some(audio::Audio::new());
+            self.audio = Some(audio::Audio::new(self.start.silent));
         }
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
         let window = !self.start.scripted;
@@ -863,7 +877,8 @@ impl Game for Play {
         self.view.seen_from = Some(from);
         self.expose(r);
         // The sea's time set before her sinking is shown: the wreckage afloat rides it.
-        r.time = ctx.time as f32;
+        let time = self.counted.drawn(ctx.time);
+        r.time = time;
         let (mut sunk, mut grains) = (Vec::new(), Vec::new());
         if let (Some(view), Some(game)) = (&mut self.her.sinking, &self.view.game) {
             let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
@@ -886,7 +901,7 @@ impl Game for Play {
         her_frame::apply(r, &frame, &sunk, &mut self.light);
         let scened = clock.elapsed();
         self.wet_eye(r, dt as f32, cut);
-        self.pose_people(r, ctx.time as f32);
+        self.pose_people(r, time);
         let mut stirs = Vec::new();
         if let Some(people) = &mut self.her.people {
             people.water(r, self.camera.position, &mut frame.items);
@@ -898,7 +913,7 @@ impl Game for Play {
         }
         let stirs: Vec<_> = stirs.iter().map(spray::stir).collect();
         r.set_sea_stirs(&stirs);
-        self.fly(r, ctx.time as f32, dt as f32, &mut frame.items, &mut grains);
+        self.fly(r, time, dt as f32, &mut frame.items, &mut grains);
         if let Some(spray) = &mut self.her.spray {
             spray.show(r, &grains);
         }
@@ -928,18 +943,20 @@ impl Game for Play {
         let recording = self.dev.recording();
         let stats = match shots.split_first() {
             _ if recording => {
-                let (w, h, px, stats) =
-                    r.capture_with(&frame.items, &self.camera, &self.light, |target| {
-                        if hud {
-                            presses = overlay.screens(target, &view);
-                        }
-                    });
-                for path in &shots {
-                    let saved =
-                        image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8);
-                    if let Err(e) = saved {
-                        log::error!("{path}: {e}");
+                let screens = |target: &mut shoal_render::OverlayTarget| {
+                    if hud {
+                        presses = overlay.screens(target, &view);
                     }
+                };
+                // A shot in it is a still, whatever the film.
+                let still = !shots.is_empty() || picture.is_some() || report_shot;
+                let (w, h, px, stats) = if self.dev.draft && !still {
+                    r.capture_live(&frame.items, &self.camera, &self.light, screens)
+                } else {
+                    r.capture_with(&frame.items, &self.camera, &self.light, screens)
+                };
+                for path in &shots {
+                    self.dev.save_shot(path, &px, w, h);
                 }
                 if let Some(path) = picture {
                     self.photo.write(path, px.clone(), w, h);
@@ -958,12 +975,8 @@ impl Game for Play {
                         }
                     });
                 for path in std::iter::once(path).chain(more) {
-                    if let Some(dir) = std::path::Path::new(path).parent() {
-                        let _ = std::fs::create_dir_all(dir);
-                    }
-                    match image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8) {
-                        Ok(()) => log::info!("{path}: frame {}, {stats:?}", self.counted.shown),
-                        Err(e) => log::error!("{path}: {e}"),
+                    if self.dev.save_shot(path, &px, w, h) {
+                        log::info!("{path}: frame {}, {stats:?}", self.counted.shown);
                     }
                 }
                 if report_shot {

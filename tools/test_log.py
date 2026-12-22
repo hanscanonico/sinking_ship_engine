@@ -67,6 +67,12 @@ class Times(unittest.TestCase):
         self.assertEqual(log.seconds("1:00:00"), 3600.0)
         self.assertEqual(log.clock(75.5), "01:15.5")
 
+    def test_clock_carries_into_the_minute(self):
+        self.assertEqual(log.clock(59.96), "01:00.0")
+        self.assertEqual(log.clock(119.97), "02:00.0")
+        self.assertEqual(log.clock(59.94), "00:59.9")
+        self.assertEqual(log.clock(-1.0), "-00:01.0")
+
     def test_bad_times_refused(self):
         for bad in ("x", "1:x", "-3", "1:2:3:4"):
             with self.assertRaises(argparse.ArgumentTypeError, msg=bad):
@@ -121,6 +127,16 @@ class Summary(Logs):
         self.assertIn("slow frames: 2, worst 120.5 ms at 31.00 s", out)
         self.assertIn("press failed", out)
         self.assertNotIn("no `end`", out)
+
+    def test_a_shot_never_written_is_a_problem(self):
+        lines = MATCH + [
+            event(96.0, "shot", "a.png"),
+            event(96.0, "shot failed", "b.png: no frame drawn after it"),
+            event(96.0, "shots", "1 of 2 written"),
+        ]
+        _, out, _ = self.run_log("--log", self.write(lines))
+        self.assertIn("shots: 1 of 2 written", out)
+        self.assertIn("96.00 s shot failed: b.png: no frame drawn after it", out)
 
     def test_no_end_and_restarts_noted(self):
         _, out, _ = self.run_log("--log", self.write([state(0.0), state(40.0), state(2.0)]))

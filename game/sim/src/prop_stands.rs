@@ -1,9 +1,11 @@
 //! Her solid props on a grid, so a point's question looks only at those within its reach.
 
+use crate::plane_shapes::PlaneShapes;
 use crate::prop_state::{PropBody, PropState};
 use crate::rect2::Rect2;
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
+use crate::surfaces::Contact;
 use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
@@ -11,7 +13,11 @@ use crate::vec3::Vec3;
 #[derive(Clone, Debug)]
 pub struct PropStands {
     pub radii: Vec<f64>,
+    /// A box's inner half along her x and z (ShipProp.half); zero for a circle.
+    pub halves: Vec<Vec2>,
     pub heights: Vec<f64>,
+    /// Per prop, its inner half and height upright, fallen along her x, and along her z.
+    shapes: Vec<[(Vec2, f64); 3]>,
     pub solid: Vec<u8>,
     /// 1 for a solid prop whose top is a lid (PropKind.Lid).
     pub lids: Vec<u8>,
@@ -43,7 +49,9 @@ impl PropStands {
     pub fn new(layout: &ShipLayout, bounds: Rect2) -> Self {
         let count = layout.props.len();
         let mut radii = Vec::with_capacity(count);
+        let mut halves = Vec::with_capacity(count);
         let mut heights = Vec::with_capacity(count);
+        let mut shapes = Vec::with_capacity(count);
         let mut solid = Vec::with_capacity(count);
         let mut lids = Vec::with_capacity(count);
         let mut widest = 0.0;
@@ -52,10 +60,15 @@ impl PropStands {
                 .prop_kind()
                 .expect("a prop of a layout stood on has a kind");
             radii.push(prop.radius);
+            halves.push(prop.half);
             heights.push(prop.height);
+            shapes.push([prop.laid(0), prop.laid(1), prop.laid(3)]);
             solid.push(u8::from(kind.solid));
             lids.push(u8::from(kind.solid && kind.lid));
-            widest = SimMath::max(widest, prop.radius);
+            widest = SimMath::max(widest, prop.reach());
+            if prop.lying(0) > 0.0 || prop.lying(1) > 0.0 {
+                widest = SimMath::max(widest, prop.height * 0.5);
+            }
         }
 
         let columns = SimMath::max_i32(1, SimMath::ceil_to_int(bounds.size.x / Self::CELL));
@@ -63,7 +76,9 @@ impl PropStands {
         let cell_count = (columns * rows) as usize;
         PropStands {
             radii,
+            halves,
             heights,
+            shapes,
             solid,
             lids,
             feet: vec![Vec3::ZERO; count],
@@ -99,6 +114,7 @@ impl PropStands {
             }
 
             self.marked[prop] = 1;
+            self.shape(crate_);
             if self.gone[prop] == 0 {
                 still += 1;
                 if self.feet[prop] == crate_.pos {
@@ -127,10 +143,19 @@ impl PropStands {
             PropBody::Grounded | PropBody::Airborne | PropBody::Floating
         );
         if loose && self.solid[crate_.prop as usize] == 1 {
+            self.shape(crate_);
             self.put(crate_.prop, crate_.pos);
         } else {
             self.take(crate_.prop);
         }
+    }
+
+    /// Fallen over, its box is the one it lies in (ADR 0302).
+    pub fn shape(&mut self, crate_: &PropState) {
+        let prop = crate_.prop as usize;
+        let (half, height) = self.shapes[prop][((crate_.fell + 1) / 2) as usize];
+        self.halves[prop] = half;
+        self.heights[prop] = height;
     }
 
     /// Whatever its kind.
@@ -216,9 +241,10 @@ impl PropStands {
                 for &prop in props {
                     let at = self.feet[prop as usize];
                     let within = self.radii[prop as usize] + reach + Self::SLACK;
+                    let half = self.halves[prop as usize];
                     if prop != except_prop
-                        && SimMath::abs(at.x - x) <= within
-                        && SimMath::abs(at.z - z) <= within
+                        && SimMath::abs(at.x - x) <= half.x + within
+                        && SimMath::abs(at.z - z) <= half.y + within
                     {
                         found.push(prop);
                     }
@@ -236,7 +262,37 @@ impl PropStands {
         let at = self.feet[prop as usize];
 
         // Held as Godot's Vector2 holds it: a point a hair past the edge in doubles is on it.
-        Vec2::new(x - at.x, z - at.z).held().length() <= self.radii[prop as usize]
+        let off = Vec2::new(x - at.x, z - at.z).held();
+        let half = self.halves[prop as usize];
+        if half == Vec2::ZERO {
+            return off.length() <= self.radii[prop as usize];
+        }
+
+        (off - off.clamp(-half, half)).length() <= self.radii[prop as usize]
+    }
+
+    /// What holds a circle at `point` off the prop, pushing it away; a circle's as ever it was.
+    pub fn contact(&self, prop: i32, point: Vec2, radius: f64) -> Option<Contact> {
+        let at = self.feet[prop as usize];
+        self.contact_of(prop, Vec2::new(at.x, at.z), point, Vec2::ZERO, radius)
+    }
+
+    /// As `contact`, the prop's middle at `centre` and the other a box of inner half `other`.
+    pub fn contact_of(
+        &self,
+        prop: i32,
+        centre: Vec2,
+        point: Vec2,
+        other: Vec2,
+        radius: f64,
+    ) -> Option<Contact> {
+        let half = self.halves[prop as usize] + other;
+        if half == Vec2::ZERO {
+            return PlaneShapes::circle_contact(centre, self.radii[prop as usize], point, radius);
+        }
+
+        let inner = Rect2::new(centre - half, half * 2.0);
+        PlaneShapes::rect_contact(inner, point, self.radii[prop as usize] + radius)
     }
 
     pub fn top(&self, prop: i32) -> f64 {

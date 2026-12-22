@@ -20,6 +20,18 @@ pub struct BrawlRules {
     /// A tick moving a body more radii than this goes fine, in steps of fine_step (ADR 0110).
     pub fast_radii: f64,
     pub fine_step: f64,
+    /// ADR 0264: a walker meets every railing at its height, whichever platform's; off, its own's.
+    pub rail_near: bool,
+    /// ADR 0264: metres a tick; cornered, a body that made less and no headway stays. 0: never.
+    pub corner_rest: f64,
+    /// ADR 0271: metres; off its feet a body's foot is round by this at a top's edge. 0: flat.
+    pub foot_round: f64,
+    /// ADR 0275: metres of a railing's free end, of a stair's side, that hold a body by less. 0: none.
+    pub end_bevel: f64,
+    /// ADR 0280: metres; furniture she backs within this holds a body as she does. 0: it gives.
+    pub backed_reach: f64,
+    /// ADR 0288: a piece gone while another floats leaves those in it to their meters; off, out.
+    pub outlast_a_piece: bool,
     pub body_height: f64,
     pub gravity: f64,
     /// Share of the closing speed two bodies part with, as of one mass: 0 together, 1 bounce.
@@ -50,6 +62,16 @@ pub struct BrawlRules {
     /// Metres beyond a body's and a prop's edges.
     pub grab_reach: f64,
     pub grab_cone_deg: f64,
+    /// Seconds a press that reaches nothing still stands (ADR 0291; 0 in the reference's rules).
+    pub grab_buffer: f64,
+    /// m/s into her that a body sent by a hit must lose to be told as slammed (ADR 0294; 0 never).
+    pub slam_speed: f64,
+    /// A jumper's share of a walk's quickening over an edge it can land on (ADR 0300; 0: none).
+    pub mount_control: f64,
+    /// m/s a strike changes a slender prop's speed by to send it over; 0 never (ADR 0302).
+    pub fall_over_speed: f64,
+    /// What touches a body is in reach whichever way it faces (ADR 0291; off in the reference's).
+    pub grab_touching: bool,
     pub grip_angle_deg: f64,
     /// m/s².
     pub slide_friction: f64,
@@ -130,6 +152,11 @@ pub struct BrawlRules {
     pub blast_reach: f64,
     pub blast_speed: f64,
     pub blast_full_air: f64,
+    /// Metres, m/s, metres of sea and seconds: what a room bursting does (ADR 0311); 0 for nothing.
+    pub burst_reach: f64,
+    pub burst_speed: f64,
+    pub burst_full_head: f64,
+    pub burst_stagger: f64,
     /// Under a deck with no air over the water, or dunked by a dive or a pour.
     pub breath_meter: f64,
     pub breath_regen: f64,
@@ -193,6 +220,12 @@ impl Default for BrawlRules {
             // No fine steps: the reference had none (ADR 0110).
             fast_radii: f64::INFINITY,
             fine_step: 0.25,
+            rail_near: false,
+            corner_rest: 0.0,
+            foot_round: 0.0,
+            end_bevel: 0.0,
+            backed_reach: 0.0,
+            outlast_a_piece: false,
             body_height: 0.0,
             gravity: 0.0,
             body_restitution: 0.0,
@@ -214,6 +247,11 @@ impl Default for BrawlRules {
             stagger_friction: 0.0,
             grab_reach: 0.0,
             grab_cone_deg: 0.0,
+            grab_buffer: 0.0,
+            slam_speed: 0.0,
+            mount_control: 0.0,
+            fall_over_speed: 0.0,
+            grab_touching: false,
             grip_angle_deg: 0.0,
             slide_friction: 0.0,
             vault_speed: 0.0,
@@ -269,6 +307,10 @@ impl Default for BrawlRules {
             blast_reach: 0.0,
             blast_speed: 0.0,
             blast_full_air: 0.0,
+            burst_reach: 0.0,
+            burst_speed: 0.0,
+            burst_full_head: 0.0,
+            burst_stagger: 0.0,
             breath_meter: 0.0,
             breath_regen: 0.0,
             cold_meter: 0.0,
@@ -488,6 +530,10 @@ impl BrawlRules {
         }
 
         let not_negative = [
+            ("corner_rest", self.corner_rest),
+            ("foot_round", self.foot_round),
+            ("end_bevel", self.end_bevel),
+            ("backed_reach", self.backed_reach),
             ("shove_recovery", self.shove_recovery),
             ("recoil", self.recoil),
             ("vault_lift", self.vault_lift),
@@ -506,11 +552,22 @@ impl BrawlRules {
             ("scramble_drain", self.scramble_drain),
             ("hang_drain", self.hang_drain),
             ("soak_dries", self.soak_dries),
+            ("grab_buffer", self.grab_buffer),
+            ("slam_speed", self.slam_speed),
+            ("mount_control", self.mount_control),
+            ("fall_over_speed", self.fall_over_speed),
+            ("burst_reach", self.burst_reach),
+            ("burst_speed", self.burst_speed),
+            ("burst_stagger", self.burst_stagger),
         ];
         for (field, value) in not_negative {
             if value < 0.0 {
                 found.push(format!("brawl rules: {field} must not be negative"));
             }
+        }
+
+        if self.burst_reach > 0.0 && self.burst_full_head <= 0.0 {
+            found.push("brawl rules: burst_full_head must be positive".to_string());
         }
 
         let cones = [

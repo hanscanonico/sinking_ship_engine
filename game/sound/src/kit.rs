@@ -46,10 +46,13 @@ pub enum CueKind {
     PowerUp,
     Quench,
     Gull,
+    /// A room under pressure, before it bursts.
+    Strain,
+    Burst,
 }
 
 impl CueKind {
-    pub const ALL: [CueKind; 31] = [
+    pub const ALL: [CueKind; 33] = [
         CueKind::Footstep,
         CueKind::Grunt,
         CueKind::Whoosh,
@@ -81,6 +84,8 @@ impl CueKind {
         CueKind::PowerUp,
         CueKind::Quench,
         CueKind::Gull,
+        CueKind::Strain,
+        CueKind::Burst,
     ];
 
     pub fn key(self) -> &'static str {
@@ -116,6 +121,8 @@ impl CueKind {
             CueKind::PowerUp => "power_up",
             CueKind::Quench => "quench",
             CueKind::Gull => "gull",
+            CueKind::Strain => "strain",
+            CueKind::Burst => "burst",
         }
     }
 

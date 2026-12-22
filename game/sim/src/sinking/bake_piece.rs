@@ -110,6 +110,8 @@ pub struct Failures {
     stressed: f64,
     /// Per funnel, -1 when not creaking now.
     creak_at: Vec<f64>,
+    /// Per opening, -1 when not straining now.
+    strain_at: Vec<f64>,
 }
 
 impl Failures {
@@ -123,6 +125,7 @@ impl Failures {
             .map(|generator| generator.name.clone())
             .unwrap_or_default();
         let creak_at = vec![-1.0; funnels.borrow().fittings().len()];
+        let strain_at = vec![-1.0; stepper.borrow().opening_names().len()];
         Failures {
             events: Vec::new(),
             stepper,
@@ -133,15 +136,37 @@ impl Failures {
             warning: sea.fall_warning,
             stressed: sea.stressed_share,
             creak_at,
+            strain_at,
         }
     }
 
     pub fn follow(&mut self, before: &FloodState, after: &FloodState) {
         let at = after.seconds;
         let names = self.stepper.borrow().opening_names().to_vec();
+        let failures = self.stepper.borrow().failures();
+        let strains = match &failures {
+            Some(failures) => failures.borrow_mut().strains(after, &self.stepper.borrow()),
+            None => Vec::new(),
+        };
+        for &(index, on, strained) in &strains {
+            let index = index as usize;
+            if before.opened[index] >= SinkFailures::GAVE_WAY {
+                continue;
+            }
+
+            if after.opened[index] >= SinkFailures::GAVE_WAY {
+                self.burst(index, &names[index], at, on);
+            } else if !strained {
+                self.strain_at[index] = -1.0;
+            } else if self.strain_at[index] < 0.0 {
+                self.strain_at[index] = at;
+            }
+        }
+
         for (index, name) in names.iter().enumerate() {
             let opened = after.opened[index];
-            if opened == before.opened[index] {
+            let burst = strains.iter().any(|strain| strain.0 == index as i32);
+            if opened == before.opened[index] || (burst && opened >= SinkFailures::GAVE_WAY) {
                 continue;
             }
 
@@ -260,6 +285,21 @@ impl Failures {
         falling.along = toward;
         self.add_event(falling);
         self.creak_at[funnel] = -1.0;
+    }
+
+    /// Warned as it began to strain; the schedule keeps the least warning, in match seconds.
+    fn burst(&mut self, index: usize, name: &str, at: f64, on: f64) {
+        let warned = if self.strain_at[index] >= 0.0 {
+            self.strain_at[index]
+        } else {
+            at
+        };
+        let straining =
+            sink_timeline::Event::new(warned, EventKind::Straining, name, on, at - warned);
+        self.add_event(straining);
+        let mut burst = sink_timeline::Event::new(at, EventKind::Burst, name, on, 0.0);
+        burst.warned = warned;
+        self.add_event(burst);
     }
 
     /// After every one at or before its second.

@@ -127,7 +127,7 @@ switch ($What) {
         }
     }
     "soak" {
-        cargo run --release -p bots --example soak -- --quick @Rest
+        cargo run --profile play -p bots --example soak -- --quick @Rest
         $code = $LASTEXITCODE
         Write-Host "report: soak-out/report.md"
         exit $code
@@ -150,7 +150,7 @@ switch ($What) {
             "gltf"          = { python tools/check_gltf.py }
             "comment-tests" = { python tools/test_comment_blocks.py }
             "log-tests"     = { python tools/test_log.py }
-            "guard-tests"   = { python tools/test_main_checkout_guard.py; if ($?) { python tools/test_worktrees.py } }
+            "guard-tests"   = { python tools/test_main_checkout_guard.py; if ($?) { python tools/test_scripted_edit_guard.py }; if ($?) { python tools/test_worktrees.py } }
             "hook-tests"    = { python tools/test_after_edit.py; if ($?) { python tools/test_adr.py } }
             "comments"      = { python tools/comment_blocks.py }
             "looks-tests"   = { python tools/test_looks.py; if ($?) { python tools/test_flicker.py } }

@@ -38,6 +38,8 @@ const FILES: &[(&str, &str)] = &[
     ("probe", include_str!("shaders/probe.wgsl")),
     ("probe_filter", include_str!("shaders/probe_filter.wgsl")),
     ("probe_sh", include_str!("shaders/probe_sh.wgsl")),
+    ("ripples", include_str!("shaders/ripples.wgsl")),
+    ("ripples_mips", include_str!("shaders/ripples_mips.wgsl")),
     ("rooms", include_str!("shaders/rooms.wgsl")),
     ("screen", include_str!("shaders/screen.wgsl")),
     ("screen_pass", include_str!("shaders/screen_pass.wgsl")),

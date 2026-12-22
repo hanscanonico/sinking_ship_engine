@@ -26,8 +26,8 @@ use shoal_asset::bake::{
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
 use shoal_render::{
-    Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, SkinnedVertex, Wet,
-    LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    Camera, MaterialHandle, Renderer, RippleStir, Shading, SkinnedItem, SkinnedMeshHandle,
+    SkinnedVertex, Wet, LAYER_INSIDE, LAYER_MIRRORED_ONLY, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use shoal_render::{DrawItem, MeshData, MeshHandle, WaterRing, Wave, WATER_RINGS};
 use sim::brawl_rules::BrawlRules;
@@ -287,6 +287,8 @@ pub struct Bones {
     head: Option<usize>,
     arms: [Option<usize>; 2],
     legs: [Option<usize>; 2],
+    shins: [Option<usize>; 2],
+    feet: [Option<usize>; 2],
     hands: [Option<usize>; 2],
     skirt: Option<Skirt>,
 }
@@ -311,6 +313,8 @@ impl Bones {
             head: node("head"),
             arms: [node("upperarm_l"), node("upperarm_r")],
             legs: [node("thigh_l"), node("thigh_r")],
+            shins: [node("calf_l"), node("calf_r")],
+            feet: [node("foot_l"), node("foot_r")],
             hands: [node("hand_l"), node("hand_r")],
             skirt: skirt_of(&node),
         }
@@ -364,6 +368,8 @@ pub struct Crowd {
     shoving: Vec<(usize, Vec3)>,
     rules: BrawlRules,
     rest_heads: Vec<Quat>,
+    /// Each figure's ankles over its soles at rest, in its own metres.
+    soles: Vec<f32>,
     beats: Vec<[[f32; 2]; 2]>,
     marks: Vec<Option<Marks>>,
     /// In the piece's space (`Crowd::back`).
@@ -512,6 +518,17 @@ impl Crowd {
                     .map_or(Quat::IDENTITY, |m| m.to_scale_rotation_translation().1)
             })
             .collect();
+        let soles = figures
+            .iter()
+            .zip(&bones)
+            .map(|(figure, bones)| {
+                globals_into(&figure.skeleton, &figure.skeleton.rest, &mut globals);
+                let ankle = |foot: Option<usize>| foot.map_or(SOLE_MOST, |f| globals[f].w_axis.y);
+                ankle(bones.feet[0])
+                    .min(ankle(bones.feet[1]))
+                    .clamp(SOLE_LEAST, SOLE_MOST)
+            })
+            .collect();
         let beats = figures
             .iter()
             .zip(&bones)
@@ -521,6 +538,7 @@ impl Crowd {
             seats: SeatFigures::new(clips, seats, rules.clone()),
             rules,
             rest_heads,
+            soles,
             beats,
             marks: vec![None; seats],
             backed: vec![Vec3::ZERO; seats],
@@ -677,6 +695,7 @@ impl Crowd {
             }
         }
 
+        let step = self.rules.step_height;
         let mut shown = Vec::with_capacity(stands.len());
         let mut due = Vec::new();
         for (k, stand) in stands.iter().enumerate() {
@@ -697,6 +716,7 @@ impl Crowd {
             );
             let back = self.back(stand, frame.transform, walls, seconds);
             let piece = stand.piece * Mat4::from_translation(back);
+            let on_her = Mat4::from_translation(back) * frame.transform;
             let transform = piece * frame.transform;
             let was = self.details[seat];
             let detail = match eye {
@@ -713,12 +733,12 @@ impl Crowd {
             if detail.poses(seat, self.frame, was) || self.palettes[seat].is_empty() {
                 due.push(shown.len());
             }
-            shown.push((k, frame, transform, detail, piece));
+            shown.push((k, frame, transform, detail, piece, on_her));
         }
 
         self.posed = due.len();
         let pose_one = |&d: &usize| {
-            let (k, frame, transform, _, _) = &shown[d];
+            let (k, frame, transform, _, _, on_her) = &shown[d];
             let seat = stands[*k].seat;
             let which = self.looks[seat].figure.min(self.figures.len() - 1);
             let figure = &self.figures[which];
@@ -732,6 +752,23 @@ impl Crowd {
                 &mut blended,
             );
             let afloat = matches!(frame.figure_move, FigureMove::Swim | FigureMove::Tread);
+            let stand = &stands[*k];
+            if let (Some(walls), true) = (walls, stand.held && !afloat) {
+                let feet = drawing::axes::to_sim(stand.feet);
+                let floor = |foot: Vec3| {
+                    let foot = drawing::axes::to_sim(foot);
+                    drawing::foot_floor::under(walls.surfaces, feet, foot, step).map(|y| y as f32)
+                };
+                plant_feet(
+                    &figure.skeleton,
+                    &self.bones[which],
+                    (*on_her, stand.stands * Vec3::X),
+                    self.soles[which],
+                    floor,
+                    &mut blended,
+                    &mut globals,
+                );
+            }
             hang_skirt(
                 &figure.skeleton,
                 &self.bones[which],
@@ -753,7 +790,7 @@ impl Crowd {
             self.marks[seat] = Some(marks);
         }
 
-        for (k, frame, transform, detail, piece) in shown {
+        for (k, frame, transform, detail, piece, _) in shown {
             let stand = &stands[k];
             let seat = stand.seat;
             let palette_offset = self.palette.len() as u32;
@@ -912,6 +949,8 @@ pub struct People {
     crowns: [MeshHandle; 2],
     crown_look: MaterialHandle,
     walkers: Vec<Walker>,
+    /// Each seat's body over a step and after a throw, as the eye its own (ADR 0277, 0279).
+    steps: Vec<(view::StepEase, view::ThrowEase)>,
     /// Her first piece's place in the world this frame.
     ship: Mat4,
 }
@@ -974,6 +1013,7 @@ impl People {
             crowns: [(); 2].map(|()| r.add_mesh(&MeshData::default())),
             crown_look: r.add_material(&crown_look()),
             walkers: Vec::new(),
+            steps: Vec::new(),
             ship: Mat4::IDENTITY,
         }
     }
@@ -998,9 +1038,23 @@ impl People {
             })
             .collect();
         r.set_water_rings(&rings);
+        let off = |at: Vec3| at.distance_squared(eye);
+        let mut stirs = self.wet.stirs(&self.walkers);
+        stirs.sort_by(|a, b| off(a.at).total_cmp(&off(b.at)));
+        let stirs: Vec<RippleStir> = stirs
+            .iter()
+            .map(|stir| RippleStir {
+                at: stir.at,
+                radius: stir.radius,
+                going: stir.going,
+                plunge: stir.plunge,
+                foam: stir.foam,
+            })
+            .collect();
+        r.set_ripple_stirs(&stirs);
         for (mesh, inside) in self.crowns.into_iter().zip([false, true]) {
             let standing = self.wet.crowns().iter().filter(|c| c.inside == inside);
-            let (vertices, indices) = crown::mesh(standing);
+            let (vertices, indices) = crown::mesh(standing, eye);
             if indices.is_empty() {
                 continue;
             }
@@ -1029,6 +1083,25 @@ impl People {
         self.fx.stirs(out);
     }
 
+    /// Metres each seat's body is drawn from its feet this frame, in its piece's space.
+    fn step_lifts(&mut self, between: Between, seconds: f32) -> Vec<Vec3> {
+        let Between { then, now, alpha } = between;
+        let count = now.seats.len().min(then.seats.len());
+        self.steps.resize(count, Default::default());
+        let room = (now.rules.step_height, now.rules.step_height);
+        let dt = f64::from(seconds);
+        let eases = self.steps.iter_mut().enumerate();
+        eases
+            .map(|(seat, (step, throw))| {
+                let at = (seat, now.tick);
+                let lift = step.step(at, view::step_rise(then, now, seat), alpha, dt, room);
+                let thrown = throw.step(at, view::throw(then, now, seat), alpha, dt);
+                let upright = sim::Faces::to_ship(now.seats[seat].up) * sim::Vec3::UP;
+                (view::dvec(upright) * lift + thrown).as_vec3()
+            })
+            .collect()
+    }
+
     /// With a camera, `hidden` draws only its arms and the crowd is thinned; without, all whole.
     pub fn draw_seen(
         &mut self,
@@ -1048,7 +1121,7 @@ impl People {
         self.clock = Some(clock);
         let waves = r.ocean.as_ref().map(|ocean| ocean.waves());
         let swell = waves.as_deref().map(|waves| (waves, clock));
-        let (stands, heads) = stands(
+        let (mut stands, mut heads) = stands(
             Between { then, now, alpha },
             &self.rules,
             self.crowd.count(),
@@ -1057,6 +1130,8 @@ impl People {
             camera.map(|camera| camera.position),
             self.indoors.as_ref(),
         );
+        let lifts = self.step_lifts(between, seconds);
+        ride_steps(&mut stands, &mut heads, &lifts);
         let eye = camera.map(|camera| {
             let (width, height) = r.size();
             Eye::new(
@@ -1461,6 +1536,20 @@ pub(crate) fn stands_covered(
     )
 }
 
+/// Each body and its head moved by its seat's metres of `lifts`, in its piece's space.
+fn ride_steps(stands: &mut [Stand], heads: &mut [Head], lifts: &[Vec3]) {
+    for stand in stands {
+        let lift = lifts.get(stand.seat).copied().unwrap_or(Vec3::ZERO);
+        if lift == Vec3::ZERO {
+            continue;
+        }
+        stand.feet += lift;
+        if let Some(head) = heads.iter_mut().find(|head| head.seat == stand.seat) {
+            head.at += stand.piece.transform_vector3(lift);
+        }
+    }
+}
+
 /// Heads include `hidden`'s; a body the eye is inside is not stood: it would fill the view.
 fn stands(
     between: Between,
@@ -1623,6 +1712,54 @@ fn hang_skirt(
     let back = turn.inverse();
     for (&(bone, _), by) in skirt.iter().zip(drawing::skirt_hang::hang(&posed, afloat)) {
         turn_at(skeleton, pose, bone, back * by * turn);
+    }
+}
+
+/// Metres an ankle stands over its sole, whatever a figure's rest says.
+const SOLE_LEAST: f32 = 0.04;
+const SOLE_MOST: f32 = 0.15;
+
+/// Metres a foot may lie under her floor and be left there.
+const FOOT_SLACK: f32 = 0.005;
+
+/// Each foot under her floor lifted onto it, its knee bent ahead and its sole turned as it was.
+fn plant_feet(
+    skeleton: &Skeleton,
+    bones: &Bones,
+    (on_her, ahead): (Mat4, Vec3),
+    sole: f32,
+    floor: impl Fn(Vec3) -> Option<f32>,
+    pose: &mut [Trs],
+    globals: &mut Vec<Mat4>,
+) {
+    globals_into(skeleton, pose, globals);
+    let (scale, turn, _) = on_her.to_scale_rotation_translation();
+    let back = turn.inverse();
+    for leg in 0..2 {
+        let (Some(thigh), Some(shin), Some(foot)) =
+            (bones.legs[leg], bones.shins[leg], bones.feet[leg])
+        else {
+            continue;
+        };
+        let at = |node: usize| on_her.transform_point3(globals[node].w_axis.truncate());
+        let (hip, knee, ankle) = (at(thigh), at(shin), at(foot));
+        let Some(floor) = floor(ankle) else {
+            continue;
+        };
+        let lift = floor + sole * scale.y - ankle.y;
+        if lift <= FOOT_SLACK {
+            continue;
+        }
+        let goal = ankle + Vec3::Y * lift;
+        let (first, second) = drawing::arm_reach::reach(hip, knee, ankle, goal, knee + ahead * 0.3);
+        turn_at(skeleton, pose, thigh, back * first * turn);
+        turn_at(skeleton, pose, shin, back * second * turn);
+        turn_at(
+            skeleton,
+            pose,
+            foot,
+            back * (second * first).inverse() * turn,
+        );
     }
 }
 
@@ -1889,6 +2026,74 @@ pub(crate) mod tests {
     use shoal_asset::figure::{Channel, Clip, FigurePart, Track};
     use shoal_render::{SkinnedVertex, Vertex};
     use sim::player_state::PlayerState;
+
+    /// Hips at 0.9 m over a leg that hangs straight down to an ankle 0.1 m up, twice.
+    fn legged() -> (Skeleton, Bones) {
+        let names = [
+            "hips", "thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r",
+        ];
+        let down = |by: f32| Trs {
+            t: Vec3::new(0.0, -by, 0.0),
+            ..Trs::default()
+        };
+        let hip = |side: f32| Trs {
+            t: Vec3::new(0.0, 0.0, side),
+            ..Trs::default()
+        };
+        let hips = Trs {
+            t: Vec3::new(0.0, 0.9, 0.0),
+            ..Trs::default()
+        };
+        let skeleton = Skeleton {
+            names: names.iter().map(|n| n.to_string()).collect(),
+            parents: vec![None, Some(0), Some(1), Some(2), Some(0), Some(4), Some(5)],
+            rest: vec![
+                hips,
+                hip(-0.1),
+                down(0.4),
+                down(0.4),
+                hip(0.1),
+                down(0.4),
+                down(0.4),
+            ],
+            joint_nodes: Vec::new(),
+            inverse_bind: Vec::new(),
+        };
+        let bones = Bones::of(&skeleton);
+        (skeleton, bones)
+    }
+
+    #[test]
+    fn a_foot_under_her_floor_is_lifted_onto_it_and_the_other_left() {
+        let (skeleton, bones) = legged();
+        let mut pose = skeleton.rest.clone();
+        let mut globals = Vec::new();
+        let floor = |foot: Vec3| Some(if foot.z < 0.0 { 0.3 } else { -0.2 });
+        plant_feet(
+            &skeleton,
+            &bones,
+            (Mat4::IDENTITY, Vec3::X),
+            0.1,
+            floor,
+            &mut pose,
+            &mut globals,
+        );
+
+        globals_into(&skeleton, &pose, &mut globals);
+        let at = |node: usize| globals[node].w_axis.truncate();
+        assert!(
+            (at(3) - Vec3::new(0.0, 0.4, -0.1)).length() < 1e-3,
+            "{}",
+            at(3)
+        );
+        assert!(at(2).x > 0.2, "its knee bends ahead: {}", at(2));
+        let sole = globals[3].transform_vector3(Vec3::Y);
+        assert!(
+            (sole - Vec3::Y).length() < 1e-3,
+            "its sole is turned: {sole}"
+        );
+        assert_eq!(pose[4..], skeleton.rest[4..]);
+    }
 
     /// Root, hips and a nodding head; a body, its LOD1, a cap and a bowler.
     pub fn small_figure() -> Figure {
@@ -2596,6 +2801,39 @@ pub(crate) mod tests {
             "an eye in seat 2's chest stands it not, whoever's eyes the view is in"
         );
         assert_eq!(stood(Some(chest + Vec3::Y * 40.0)), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn a_body_and_its_head_ride_a_step_and_a_throw_in_their_pieces_space() {
+        use crate::match_loop::{MatchLoop, Wish};
+        use sim::match_args::{MatchArgs, RunMatch};
+        let args = MatchArgs::parse(&[
+            "--ship=trawler".to_owned(),
+            "--seed=1701".to_owned(),
+            "--seats=4".to_owned(),
+            format!("--data={}", bots::data_root()),
+        ]);
+        let mut problems = Vec::new();
+        let config = RunMatch::chosen_config(&args, &mut problems).expect("a match");
+        let wish = Arc::new(std::sync::Mutex::new(Wish::default()));
+        let game = MatchLoop::of(bots::bots_only(&config, None), 0, wish, None);
+        let between = Between {
+            then: &game.then,
+            now: &game.now,
+            alpha: 1.0,
+        };
+        let (was, heads_were) = stands(between, &config.rules, 4, None, None, None, None);
+        let (mut now, mut heads) = stands(between, &config.rules, 4, None, None, None, None);
+        let side = Vec3::new(0.3, 0.0, -0.1);
+        let lifts = [Vec3::ZERO, Vec3::Y * 0.2, Vec3::ZERO, side];
+        ride_steps(&mut now, &mut heads, &lifts);
+        for (seat, lift) in lifts.into_iter().enumerate() {
+            let moved = now[seat].feet - was[seat].feet;
+            assert!((moved - lift).length() < 1e-6, "seat {seat}: {moved}");
+            let world = was[seat].piece.transform_vector3(lift);
+            let head = heads[seat].at - heads_were[seat].at;
+            assert!((head - world).length() < 1e-5, "seat {seat}'s head: {head}");
+        }
     }
 
     #[test]

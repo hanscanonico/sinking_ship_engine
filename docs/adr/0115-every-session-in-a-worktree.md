@@ -1,6 +1,6 @@
 # 0115 — Every session in a worktree, the main checkout guarded
 
-Status: accepted (2026-12-12)
+Status: accepted (2026-12-12); revised by 0303
 
 ## Context
 

@@ -15,6 +15,8 @@ mod brawl_marks;
 mod breakage;
 #[path = "broken_glass.rs"]
 mod broken_glass;
+#[path = "burst_planner.rs"]
+mod burst_planner;
 #[path = "cabin_fittings.rs"]
 mod cabin_fittings;
 #[path = "corridor_fittings.rs"]
@@ -31,6 +33,8 @@ mod deck_life;
 mod deck_lights;
 #[path = "deckhead_trim.rs"]
 mod deckhead_trim;
+#[path = "door_leaves.rs"]
+mod door_leaves;
 #[path = "drawn.rs"]
 mod drawn;
 #[path = "eaves.rs"]
@@ -43,6 +47,8 @@ mod eye_hold;
 mod fittings;
 #[path = "flotsam.rs"]
 mod flotsam;
+#[path = "foot_floor.rs"]
+mod foot_floor;
 #[path = "furnaces.rs"]
 mod furnaces;
 #[path = "furnishing.rs"]

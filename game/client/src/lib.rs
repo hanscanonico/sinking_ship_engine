@@ -29,6 +29,7 @@ mod livery;
 #[cfg(test)]
 mod lod_counts;
 mod logs;
+mod loose_furniture;
 pub mod match_loop;
 mod match_start;
 mod match_view;
@@ -147,6 +148,7 @@ fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
     let mut flow = flow::Flow::new(flow::Setup {
         data_root: bots::data_root().into(),
         settings_folder: start.settings_folder.clone(),
+        photos: flow::photos_folder(&start.settings_folder),
         credits: flow::credits_register(),
         seed,
         system_language: flow::system_language(),
@@ -216,6 +218,26 @@ fn playtest_argued(args: &args::Args, clock: &Arc<dyn clock::Clock>) -> Option<p
     })
 }
 
+/// Who a scripted run goes beside, unseen and unheard: a game played by hand, an earlier run.
+#[cfg(feature = "dev")]
+fn beside_argued(args: &args::Args) -> Option<String> {
+    let scripted = args.playtest()
+        || args.frames.is_some()
+        || args.grab.is_some()
+        || args.shot.is_some()
+        || args.record.is_some();
+    let wait = args.wait.unwrap_or_default();
+    let beside = gpu_lock::take(scripted, args.alone, args.replay.is_some(), wait)
+        .or_else(|| args.unseen.then(|| "--unseen".to_string()))?;
+    gpu_lock::give_way();
+    let text = format!(
+        "beside {beside}: unseen, silent, giving way on the processor; its frame times are not its own"
+    );
+    log::info!("{text}");
+    println!("{text}");
+    Some(beside)
+}
+
 pub fn run() {
     STARTED.get_or_init(std::time::Instant::now);
     let player_folder = flow::settings_folder();
@@ -243,7 +265,9 @@ pub fn run() {
         .clone()
         .map_or(run_clock, |f| f as Arc<dyn clock::Clock>);
     #[cfg(feature = "dev")]
-    gpu_lock::take();
+    let beside = beside_argued(&args);
+    #[cfg(not(feature = "dev"))]
+    let beside: Option<String> = None;
     // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
     let sun = args.sun.unwrap_or(20.0);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
@@ -253,11 +277,15 @@ pub fn run() {
     // Readied while the window and its renderer are made: half a second no match waits for.
     people::ready_figures_ahead();
     #[cfg(feature = "dev")]
-    let playtest = playtest_argued(&args, &run_clock);
+    let playtest = playtest_argued(&args, &run_clock).map(|p| match &beside {
+        Some(who) => p.beside(who),
+        None => p,
+    });
     let driven = args.playtest();
     let mut start = play::Start {
         play_now: args.play || (driven && !args.menu && args.online.is_none()),
         scripted: args.frames.is_some() || args.grab.is_some() || driven,
+        silent: beside.is_some(),
         settings_folder: args.settings.clone().unwrap_or_else(|| {
             if driven {
                 // Fresh at each playtest, in English: scripts press the UI's English words.
@@ -322,6 +350,7 @@ pub fn run() {
             grab: args.grab.clone(),
             #[cfg(feature = "dev")]
             recorder: args.record.as_deref().map(record::Recorder::new),
+            draft: args.draft,
             #[cfg(feature = "dev")]
             frames,
             #[cfg(feature = "dev")]
@@ -360,6 +389,7 @@ pub fn run() {
             fullscreen,
             splash,
             fixed_frame,
+            unseen: beside.is_some(),
             width: args.size.map_or(1600, |s| s.0),
             height: args.size.map_or(900, |s| s.1),
             ..Default::default()

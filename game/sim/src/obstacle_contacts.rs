@@ -3,9 +3,10 @@
 use crate::plane_shapes::PlaneShapes;
 use crate::rect2::Rect2;
 use crate::ship_blocker::BlockerShape;
+use crate::ship_ramp::{RampAxis, ShipRamp};
 use crate::sim_math::SimMath;
 use crate::surfaces;
-use crate::surfaces::{Contact, ObstacleBody, Surfaces};
+use crate::surfaces::{Contact, Foot, ObstacleBody, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
@@ -18,19 +19,47 @@ impl ObstacleContacts {
         body: &ObstacleBody,
         _into: Option<&[surfaces::Contact]>,
     ) -> Vec<surfaces::Contact> {
+        Self::contacts_wide(surfaces, body, Vec2::ZERO)
+    }
+
+    /// Of a box whose inner half is `half`, its corners rounded by the body's radius.
+    pub fn contacts_wide(
+        surfaces: &Surfaces,
+        body: &ObstacleBody,
+        half: Vec2,
+    ) -> Vec<surfaces::Contact> {
         let mut found = Vec::new();
-        gather(surfaces, body, Some(&mut found));
+        gather(surfaces, body, half, Foot::FLAT, Some(&mut found));
+        PlaneShapes::deepest_per_direction(found)
+    }
+
+    /// Of a body whose foot is `foot`: a top's edge, a stair's side hold it by less.
+    pub fn contacts_footed(
+        surfaces: &Surfaces,
+        body: &ObstacleBody,
+        foot: Foot,
+    ) -> Vec<surfaces::Contact> {
+        let mut found = Vec::new();
+        gather(surfaces, body, Vec2::ZERO, foot, Some(&mut found));
         PlaneShapes::deepest_per_direction(found)
     }
 
     /// `!contacts(..).is_empty()` to the last case, with nothing made.
     pub fn any(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
-        gather(surfaces, body, None)
+        gather(surfaces, body, Vec2::ZERO, Foot::FLAT, None)
     }
 
     /// Of what moves alone: her crates, her doors' leaves and her funnels lying down.
     pub fn any_moved(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
-        moved(surfaces, body, None)
+        moved(surfaces, body, Vec2::ZERO, 0.0, None)
+    }
+}
+
+fn ball_reach(round: f64, radius: f64, drop: f64) -> f64 {
+    if drop < round {
+        SimMath::min(SimMath::sqrt(drop * (2.0 * round - drop)), radius)
+    } else {
+        radius
     }
 }
 
@@ -38,6 +67,13 @@ impl ObstacleContacts {
 fn gather(
     s: &Surfaces,
     body: &ObstacleBody,
+    half: Vec2,
+    Foot {
+        round,
+        bevel,
+        up,
+        awash,
+    }: Foot,
     mut contacts_found: Option<&mut Vec<Contact>>,
 ) -> bool {
     let ObstacleBody {
@@ -66,16 +102,30 @@ fn gather(
 
     let reach_up = feet + step;
     let head = feet + body_height;
+    // A swimmer: a top just over what it swims over holds it by a share, whole `awash` over that.
+    let swum = |top: f64| match awash > 0.0 {
+        true => SimMath::min((top - reach_up) / awash, 1.0),
+        false => 1.0,
+    };
+
+    // A round foot dropped `top - feet` under a top's edge reaches it by less (ADR 0271).
+    let reach_of = |top: f64| ball_reach(round, radius, top - feet) * swum(top);
     let reach_in = if crawl_reach < 0.0 {
         radius
     } else {
         crawl_reach
     };
-    let box_ = Rect2::new(
-        point - Vec2::new(radius, radius),
-        Vec2::new(radius, radius) * 2.0,
-    );
-    let near = s.grid.near_shared(box_, reach_up, head);
+    let wide = half != Vec2::ZERO;
+    let out = Vec2::new(radius, radius) + half;
+    let box_ = Rect2::new(point - out, out * 2.0);
+    // A box met as its inner rectangle's middle, by what it meets grown that much.
+    let grown = |area: Rect2| match wide {
+        true => Rect2::new(area.position - half, area.size + (half * 2.0)),
+        false => area,
+    };
+    // On its feet a body is met by a deck its head has yet to come up to (`head_share`).
+    let over = if bevel > 0.0 { HEAD_EASE } else { 0.0 };
+    let near = s.grid.near_shared(box_, reach_up, head + over);
     let mut stair = Surfaces::UNASKED;
     for &surface in near.iter() {
         if surface < first_top {
@@ -91,21 +141,30 @@ fn gather(
             stair = stair_under(s, point, feet, step);
         }
 
-        if crawls_under(s, surface, body, reach_in, stair) {
+        if !(bevel > 0.0 && rails(s, surface, stair))
+            && crawls_under(s, surface, body, reach_in, stair)
+        {
             continue;
         }
 
         let blocker = s.blocker_ref(surface);
         let contact;
         if blocker.shape == BlockerShape::Box {
-            let nearest = point.clamp(blocker.area.position, blocker.area.end());
-            if tops[index] <= along(s, stair, nearest, feet) + step {
+            // On a stair a box clears a top by the stair's height at the top, as its middle does.
+            let hers = point.clamp(blocker.area.position, blocker.area.end());
+            let stepped = along(s, stair, hers, feet) + step;
+            if tops[index] <= stepped {
                 continue;
             }
 
-            contact = PlaneShapes::rect_contact(blocker.area, point, radius);
+            let area = grown(blocker.area);
+            let nearest = point.clamp(area.position, area.end());
+
+            let low = low_share(s, body, stair, hers, tops[index], bevel);
+            let reach = reach_of(tops[index]) * low;
+            contact = PlaneShapes::rect_contact(area, point, reach);
             if contact.is_some() {
-                flats.push(blocker.area);
+                flats.push(area);
                 if nearest.x != point.x && nearest.y != point.y {
                     if let Some(found) = contacts_found.as_deref() {
                         cornered.push(found.len());
@@ -118,7 +177,13 @@ fn gather(
                 }
             }
         } else {
-            contact = PlaneShapes::circle_contact(blocker.centre, blocker.radius, point, radius);
+            contact = match wide {
+                true => PlaneShapes::box_off_circle(point, half, radius, blocker),
+                false => {
+                    let reach = reach_of(tops[index]);
+                    PlaneShapes::circle_contact(blocker.centre, blocker.radius, point, reach)
+                }
+            };
             if contact.is_some() && any {
                 return true;
             }
@@ -144,15 +209,40 @@ fn gather(
         let area = areas[index];
         let closest = point.clamp(area.position, area.end());
         let top = s.height_at(surface, Vec3::new(closest.x, 0.0, closest.y));
-        if !(reach_up < top && head > bottoms[index]) {
+        if !(reach_up < top && head + over > bottoms[index]) {
             continue;
         }
 
+        // In the air, in a floor under a step from its top: it steps up onto it (`Movement::ground`).
+        if closest == point && top <= feet + up {
+            continue;
+        }
+
+        let mut eased = 1.0;
+        if head <= bottoms[index] {
+            if surface >= first_ramp || closest == point {
+                continue;
+            }
+
+            if stair == Surfaces::UNASKED {
+                stair = stair_under(s, point, feet, step);
+            }
+
+            eased = head_share(s, stair, bottoms[index] - body_height, feet);
+            if eased <= 0.0 {
+                continue;
+            }
+        }
+
         // A slab is all edge: a body there, wholly in under its area, is at no edge of it.
+        let within = match wide {
+            true => Rect2::new(area.position + half, area.size - (half * 2.0)),
+            false => area,
+        };
         if there
             && surface < first_ramp
             && bottoms[index] == top
-            && PlaneShapes::inside(area, point, radius)
+            && PlaneShapes::inside(within, point, radius)
         {
             continue;
         }
@@ -161,11 +251,27 @@ fn gather(
             stair = stair_under(s, point, feet, step);
         }
 
-        if surface < first_ramp && top <= along(s, stair, closest, feet) + step {
-            continue;
+        let mut low = 1.0;
+        if surface < first_ramp {
+            let stepped = along(s, stair, closest, feet) + step;
+            if top <= stepped {
+                continue;
+            }
+
+            low = low_share(s, body, stair, closest, top, bevel);
         }
 
-        if crawls_under(s, surface, body, reach_in, stair) {
+        // A deck's edge along the stair's side holds from the stair's foot: no floor to duck to there.
+        let beside = eased < 1.0
+            && match s.ramps[(stair - first_ramp) as usize].axis {
+                RampAxis::X => closest.x == point.x,
+                RampAxis::Z => closest.y == point.y,
+            }
+            && !ducks_at(s, surface, body, reach_in, bottoms[index] - body_height);
+        if !beside
+            && !(bevel > 0.0 && rails(s, surface, stair))
+            && crawls_under(s, surface, body, reach_in, stair)
+        {
             continue;
         }
 
@@ -177,7 +283,13 @@ fn gather(
                 reach_up,
             ))
         } else {
-            PlaneShapes::rect_contact(area, point, radius)
+            let mut reach = reach_of(top) * eased * low;
+            if surface >= first_ramp && bevel > 0.0 {
+                let ramp = &s.ramps[(surface - first_ramp) as usize];
+                reach *= side_share(ramp, top - reach_up, bevel);
+            }
+
+            PlaneShapes::rect_contact(grown(area), point, reach)
         };
         if let Some(contact) = contact {
             let place = contacts_found.as_deref().map(Vec::len);
@@ -187,6 +299,8 @@ fn gather(
 
             let mut seam = false;
             if surface < first_ramp {
+                let area = grown(area);
+                let closest = point.clamp(area.position, area.end());
                 flats.push(area);
                 if closest.x != point.x && closest.y != point.y {
                     seam = true;
@@ -216,7 +330,7 @@ fn gather(
         }
     }
 
-    let held = moved(s, body, contacts_found.as_deref_mut());
+    let held = moved(s, body, half, round, contacts_found.as_deref_mut());
     match contacts_found {
         None => held,
         Some(found) => !found.is_empty(),
@@ -224,14 +338,21 @@ fn gather(
 }
 
 /// Her crates, her doors' leaves and her funnels lying down.
-fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<Contact>>) -> bool {
+fn moved(
+    s: &Surfaces,
+    body: &ObstacleBody,
+    half: Vec2,
+    round: f64,
+    mut contacts_found: Option<&mut Vec<Contact>>,
+) -> bool {
     let radius = body.radius;
     let point = Vec2::new(body.ship_point.x, body.ship_point.z);
     let reach_up = body.ship_point.y + body.step;
     let head = body.ship_point.y + body.body_height;
     let stands = &s.stands;
     let mut props = Vec::new();
-    stands.near_into(&mut props, point.x, point.y, radius, body.except_prop);
+    let reach = radius + SimMath::max(half.x, half.y);
+    stands.near_into(&mut props, point.x, point.y, reach, body.except_prop);
     for &prop in &props {
         let under_it = stands.feet[prop as usize];
         if !(reach_up < under_it.y + stands.heights[prop as usize] && head > under_it.y) {
@@ -239,9 +360,10 @@ fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<
         }
 
         let centre = Vec2::new(under_it.x, under_it.z);
-        if let Some(mut contact) =
-            PlaneShapes::circle_contact(centre, stands.radii[prop as usize], point, radius)
-        {
+        // Off its feet a prop's top holds it by the ball's reach too, as her tops do (ADR 0271).
+        let drop = under_it.y + stands.heights[prop as usize] - body.ship_point.y;
+        let reach = ball_reach(round, radius, drop);
+        if let Some(mut contact) = stands.contact_of(prop, centre, point, half, reach) {
             let Some(found) = contacts_found.as_deref_mut() else {
                 return true;
             };
@@ -251,6 +373,8 @@ fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<
         }
     }
 
+    // A box meets a leaf or a fallen funnel as the circle within its shorter side.
+    let radius = radius + SimMath::min(half.x, half.y);
     let doors = s.doors.borrow();
     match contacts_found {
         None => {
@@ -311,6 +435,32 @@ fn unseam(
     });
 }
 
+/// A thin box along the side of the stair a body stands on: its handrail, ducked under by none.
+fn rails(s: &Surfaces, surface: i32, stair: i32) -> bool {
+    if stair < s.first_ramp || surface < s.first_top {
+        return false;
+    }
+
+    let ramp = &s.ramps[(stair - s.first_ramp) as usize];
+    let (area, flight) = (s.areas[surface as usize], ramp.area);
+    let pick = |along: f64, across: f64| match ramp.axis {
+        RampAxis::X => (along, across),
+        RampAxis::Z => (across, along),
+    };
+    let (from, low) = pick(area.position.x, area.position.y);
+    let (to, high) = pick(area.end().x, area.end().y);
+    let (run_from, near) = pick(flight.position.x, flight.position.y);
+    let (run_to, far) = pick(flight.end().x, flight.end().y);
+    high - low <= RAIL_THICK
+        && from >= run_from - RAIL_PAST
+        && to <= run_to + RAIL_PAST
+        && (SimMath::abs(high - near) <= RAIL_THICK || SimMath::abs(low - far) <= RAIL_THICK)
+}
+
+/// Metres: a stair's rail is no thicker, lies no further from its side, and ends within its run.
+const RAIL_THICK: f64 = 0.15;
+const RAIL_PAST: f64 = 0.05;
+
 /// A floor within a step a reach in from the edge, with `crawl_height` of headroom.
 fn crawls_under(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, stair: i32) -> bool {
     let point = Vec2::new(body.ship_point.x, body.ship_point.z);
@@ -342,6 +492,107 @@ fn crawls_under(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, sta
 
     let height = s.height_at(ground, at);
     height >= low - step && underside - height >= crawl_height
+}
+
+/// Whether a body come up to `level` has a floor there to duck to under the surface.
+fn ducks_at(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, level: f64) -> bool {
+    let point = Vec2::new(body.ship_point.x, body.ship_point.z);
+    let area = s.areas[surface as usize];
+    let closest = point.clamp(area.position, area.end());
+    let under_it = closest + ((closest - point).normalized() * reach);
+    let at = Vec3::new(under_it.x, level + body.step, under_it.y);
+    let ground = s.highest_at_or_below(at, s.first_top, Surfaces::NONE);
+    if ground == Surfaces::NONE {
+        return false;
+    }
+
+    let height = s.height_at(ground, at);
+    height >= level - body.step && s.bottoms[surface as usize] - height >= body.crawl_height
+}
+
+/// Metres a body on a stair climbs under a deck's edge while that edge takes hold of it, at most.
+const HEAD_EASE: f64 = 0.5;
+
+/// The share of its reach a deck's edge holds a body on a stair by: 1 with its feet at `fits`.
+fn head_share(s: &Surfaces, stair: i32, fits: f64, feet: f64) -> f64 {
+    if stair < s.first_ramp {
+        return 0.0;
+    }
+
+    let ramp = &s.ramps[(stair - s.first_ramp) as usize];
+    let foot = SimMath::min(ramp.start_height, ramp.end_height);
+    let head = SimMath::max(ramp.start_height, ramp.end_height);
+    let over = SimMath::min(fits - foot, HEAD_EASE);
+    if head <= fits || over <= 0.0 {
+        return 0.0;
+    }
+
+    SimMath::clamp(1.0 - (fits - feet) / over, 0.0, 1.0)
+}
+
+/// The share of its reach a stair's side holds a body by, `over` above a step (ADR 0275).
+fn side_share(ramp: &ShipRamp, over: f64, bevel: f64) -> f64 {
+    let length = match ramp.axis {
+        RampAxis::X => ramp.area.size.x,
+        RampAxis::Z => ramp.area.size.y,
+    };
+    let rise = SimMath::abs(ramp.end_height - ramp.start_height);
+    if rise == 0.0 {
+        return 1.0;
+    }
+
+    SimMath::min(over * length / (rise * bevel), 1.0)
+}
+
+/// The share a top it could stand over holds a body by, along the side of its own stair (ADR 0309).
+fn low_share(
+    s: &Surfaces,
+    body: &ObstacleBody,
+    stair: i32,
+    hers: Vec2,
+    top: f64,
+    bevel: f64,
+) -> f64 {
+    if bevel <= 0.0 || stair < s.first_ramp {
+        return 1.0;
+    }
+
+    let point = Vec2::new(body.ship_point.x, body.ship_point.z);
+    let ramp = &s.ramps[(stair - s.first_ramp) as usize];
+    let beside = match ramp.axis {
+        RampAxis::X => hers.x == point.x,
+        RampAxis::Z => hers.y == point.y,
+    };
+    let over = top - (ramp.height_at(hers.x, hers.y) + body.step);
+    let share = side_share(ramp, over, bevel);
+    // Where it is and as far in as the top would let it: over the top's own edge.
+    let free = |at: Vec2| stands_over(s, body, at, top);
+    match beside && share < 1.0 && free(point) && free(hers) {
+        true => share,
+        false => 1.0,
+    }
+}
+
+/// Stood at the top's level at `point`, none of her would hold it: no rail by it, no wall over it.
+fn stands_over(s: &Surfaces, body: &ObstacleBody, point: Vec2, top: f64) -> bool {
+    let out = Vec2::new(body.radius, body.radius);
+    let box_ = Rect2::new(point - out, out * 2.0);
+    let near = s
+        .rail_grid
+        .near_shared(box_, top - body.step, top + body.step);
+    let railed = near.iter().any(|&index| {
+        let railing = &s.railings[index as usize];
+        let deck = s.platforms[railing.platform as usize].height;
+        let span = Rect2::new(railing.from, Vec2::ZERO).expand(railing.to);
+        s.rail_gone[index as usize] != 1
+            && SimMath::abs(deck - top) <= body.step
+            && (point.clamp(span.position, span.end()) - point).length() < body.radius
+    });
+    let stood = ObstacleBody {
+        ship_point: Vec3::new(point.x, top, point.y),
+        ..*body
+    };
+    !railed && !gather(s, &stood, Vec2::ZERO, Foot::FLAT, None)
 }
 
 /// The highest surface within a step under the feet, if a ramp, else NONE.

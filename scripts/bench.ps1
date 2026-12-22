@@ -12,8 +12,8 @@
      match ready to play (window, GPU, her drawing, the people, the match and its bots).
      Frames and ticks are the lines the game prints when it quits.
 
-  Opens a window and the GPU for part 2: run it with nothing else using the GPU (ADR 0001:
-  one GPU process at a time; target/gpu.lock is held while the game runs).
+  Opens a window and the GPU for part 2, with `--alone` (ADR 0290): the game ends with exit 3
+  while another is played or run, since frames timed beside another are not its own.
   Writes the logs and bench-out/benchmarks.md (bench-out/ is git-ignored).
 
 .EXAMPLE
@@ -91,7 +91,7 @@ if (-not $SkipGpu) {
         foreach ($seats in 8, 128) {
             Write-Host "-- $seats seats"
             $log = Join-Path $out "game-$seats.log"
-            & $exe --play --frames $Frames --seats $seats 2>&1 |
+            & $exe --alone --play --frames $Frames --seats $seats 2>&1 |
                 Tee-Object -FilePath $log | ForEach-Object { Write-Host $_ }
             if ($LASTEXITCODE -ne 0) { Write-Warning "the game exited with $LASTEXITCODE at $seats seats" }
             $text = Get-Content $log -Raw

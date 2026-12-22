@@ -1,6 +1,6 @@
 # 0119 — Shell edits held to what Edit is held to; ADR numbers taken from every branch
 
-Status: accepted (2026-12-12)
+Status: accepted (2026-12-12); revised by 0303, 0313
 
 ## Context
 

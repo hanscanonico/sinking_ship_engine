@@ -56,8 +56,8 @@ fn every_plan_finds_room_for_its_pieces() {
         (FurnitureKind::Berth, 80),
         (FurnitureKind::WritingDesk, 30),
         (FurnitureKind::Chair, 20),
-        (FurnitureKind::MessTable, 12),
-        (FurnitureKind::Bench, 30),
+        (FurnitureKind::MessTable, 20),
+        (FurnitureKind::Bench, 2),
         (FurnitureKind::Settee, 30),
         (FurnitureKind::Armchair, 10),
         (FurnitureKind::Counter, 70),
@@ -70,6 +70,7 @@ fn every_plan_finds_room_for_its_pieces() {
         (FurnitureKind::GymRower, 2),
         (FurnitureKind::GymCycle, 2),
         (FurnitureKind::GymHorse, 2),
+        (FurnitureKind::BarberChair, 4),
     ] {
         let found = counts.get(kind.name()).copied().unwrap_or(0);
         assert!(
@@ -78,6 +79,104 @@ fn every_plan_finds_room_for_its_pieces() {
             kind.name()
         );
     }
+}
+
+/// The names of the furnished pieces standing in the first room of that name, sorted.
+fn held<'a>(layout: &'a sim::ship_layout::ShipLayout, name: &str) -> Vec<&'a str> {
+    let room = layout
+        .rooms
+        .iter()
+        .find(|room| room.name == name)
+        .unwrap_or_else(|| panic!("no room {name}"));
+    let mut names: Vec<&str> = furnished(layout)
+        .into_iter()
+        .filter(|(_, piece)| {
+            (piece.bottom - room.floor_height).abs() < 1e-9 && room.area.encloses(piece.area)
+        })
+        .map(|(_, piece)| piece.name.as_str())
+        .collect();
+    names.sort_unstable();
+    names
+}
+
+/// ADR 0243.
+#[test]
+fn her_surgery_and_her_butchers_shop_are_furnished() {
+    let layout = common::ship("titanic");
+    assert_eq!(
+        held(&layout, "surgery"),
+        [
+            "berth",
+            "chair",
+            "linen_shelves",
+            "wash_basin",
+            "writing_desk"
+        ]
+    );
+    assert_eq!(held(&layout, "butcher's shop"), ["counter"; 3]);
+}
+
+/// ADR 0245.
+#[test]
+fn her_offices_have_a_desk_and_its_chair() {
+    let layout = common::ship("titanic");
+    let one = ["chair", "writing_desk"];
+    for office in ["purser's office", "chart room", "Marconi room"] {
+        assert_eq!(held(&layout, office), one, "{office}");
+    }
+    let two = ["chair", "chair", "writing_desk", "writing_desk"];
+    assert_eq!(held(&layout, "enquiry office"), two);
+    assert!(held(&layout, "officers' mess")
+        .iter()
+        .all(|&name| name != "writing_desk"));
+}
+
+/// ADR 0248.
+#[test]
+fn a_pantry_is_furnished_beside_her_own_presses_and_by_its_size() {
+    let layout = common::ship("titanic");
+    let cells = || {
+        layout
+            .rooms
+            .iter()
+            .filter(|room| room.name == "first-class pantry")
+    };
+    let own = layout.blockers.iter().filter(|blocker| {
+        !furnishing::is_furnished(blocker)
+            && blocker.name.is_empty()
+            && blocker.area.get_area() > 20.0
+            && cells().any(|room| {
+                (room.floor_height - blocker.bottom).abs() < 1e-9
+                    && room.area.has_point(blocker.area.get_center())
+            })
+    });
+    assert_eq!(own.count(), 2, "her own hot presses");
+    let counters = furnished(&layout)
+        .into_iter()
+        .filter(|(_, piece)| {
+            piece.name == "counter"
+                && cells().any(|room| {
+                    (room.floor_height - piece.bottom).abs() < 1e-9
+                        && room.area.encloses(piece.area)
+                })
+        })
+        .count();
+    assert_eq!(counters, 12);
+}
+
+/// ADR 0246.
+#[test]
+fn her_turkish_bath_has_couches_and_chairs() {
+    let layout = common::ship("titanic");
+    let cooling = held(&layout, "Turkish bath, cooling room");
+    assert_eq!(
+        cooling,
+        ["armchair", "armchair", "settee", "settee", "settee"]
+    );
+    assert_eq!(held(&layout, "Turkish bath, hot room"), ["armchair"; 2]);
+    let shampooing = held(&layout, "Turkish bath, shampooing room");
+    assert_eq!(shampooing, ["berth", "wash_basin"]);
+    assert!(held(&layout, "Turkish bath lobby").is_empty());
 }
 
 #[test]

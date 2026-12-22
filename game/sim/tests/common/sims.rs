@@ -120,6 +120,15 @@ pub fn sim(seats: i32, sinking: Option<SinkScenario>, layout: Option<ShipLayout>
     MatchSim::create(&Arc::new(config(seats, sinking, 1, layout)))
 }
 
+/// One seat on a layout, under the rules as `change` leaves them.
+pub fn sim_with(layout: ShipLayout, change: impl FnOnce(&mut BrawlRules)) -> MatchSim {
+    let mut made = config(1, None, 1, Some(layout));
+    let mut rules = (*made.rules).clone();
+    change(&mut rules);
+    made.rules = Arc::new(rules);
+    MatchSim::create(&Arc::new(made))
+}
+
 /// The sinking not held (sinking::held): over at its last keyframe, a lone seat outlasts her.
 pub fn config_over(
     seats: i32,

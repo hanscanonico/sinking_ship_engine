@@ -45,7 +45,9 @@ if (Get-Command claude -ErrorAction SilentlyContinue) {
 }
 
 Step "the Python tools' packages (tools/requirements.txt)"
-python -m pip install --user --quiet -r tools/requirements.txt; Check 'pip'
+# Into Python's own folder where it may be written: `python -I` (on downloaded files) skips the user's (-s).
+python -s -m pip install --quiet -r tools/requirements.txt
+if ($LASTEXITCODE -ne 0) { python -m pip install --user --quiet -r tools/requirements.txt; Check 'pip' }
 
 Step "the linters (tools/lint.py: ruff, typos, actionlint, shellcheck, PSScriptAnalyzer, lychee, cargo-machete)"
 python -m pip install --user --quiet -r tools/requirements-lint.txt; Check 'pip'

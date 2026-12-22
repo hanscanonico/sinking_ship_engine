@@ -6,7 +6,7 @@ use crate::data::data_exception::DataError;
 use crate::data::data_reader::DataReader;
 use crate::data::json_value::JsonValue;
 use crate::data::sinking_loaders::SinkingLoaders;
-use crate::prop_kind::PropKind;
+use crate::prop_kind::{Loosened, PropKind};
 use crate::prop_kinds::PropKinds;
 use crate::ship_blocker::{BlockerShape, ShipBlocker};
 use crate::ship_bonus_spot::ShipBonusSpot;
@@ -17,6 +17,7 @@ use crate::ship_prop::ShipProp;
 use crate::ship_railing::ShipRailing;
 use crate::ship_ramp::{RampAxis, ShipRamp};
 use crate::ship_room::ShipRoom;
+use crate::vec2::Vec2;
 
 pub struct ShipLoaders;
 
@@ -66,6 +67,8 @@ impl ShipLoaders {
             top: reader.read_double("top")?,
             fitted: reader.read_bool("fitted")?,
             name: reader.read_string("name")?,
+            loose: reader.has("loose") && reader.read_bool("loose")?,
+            prop: -1,
         };
         reader.end()?;
         Ok(blocker)
@@ -170,6 +173,10 @@ impl ShipLoaders {
             mass: reader.read_double("mass")?,
             grip_angle_deg: reader.read_double("grip_angle_deg")?,
             friction: reader.read_double("friction")?,
+            half: match reader.has("half") {
+                true => reader.read_vec2("half")?,
+                false => Vec2::ZERO,
+            },
             ..ShipProp::default()
         };
         reader.end()?;
@@ -194,6 +201,23 @@ impl ShipLoaders {
             loose_on_charge: reader.read_bool("loose_on_charge")?,
             afloat: reader.read_bool("afloat")?,
             sea_cold_rate: reader.read_double("sea_cold_rate")?,
+            loosened: match reader.has("loosened") {
+                true => Self::read_loosened(reader.raw("loosened")?, &reader.at("loosened"))?,
+                false => Loosened::default(),
+            },
+        };
+        reader.end()?;
+        Ok(made)
+    }
+
+    fn read_loosened(value: &JsonValue, where_: &str) -> Result<Loosened, DataError> {
+        let mut reader = DataReader::new(value, "Loosened", where_)?;
+        let made = Loosened {
+            density: reader.read_double("density")?,
+            grip_angle_deg: reader.read_double("grip_angle_deg")?,
+            friction: reader.read_double("friction")?,
+            corner: reader.read_double("corner")?,
+            sunk_share: reader.read_double("sunk_share")?,
         };
         reader.end()?;
         Ok(made)

@@ -165,6 +165,33 @@ fn every_piece_keeps_clear_of_her_ways() {
     }
 }
 
+/// Her orlop's holds are 1.94 m high: no room for a stack of three crates, room for two (ADR 0242).
+#[test]
+fn a_hold_under_a_low_deckhead_is_stowed_as_high_as_it_allows() {
+    let layout = common::ship("titanic");
+    let stowed = pieces(&layout);
+    let mut low = 0;
+    for (index, room) in layout.rooms.iter().enumerate() {
+        if !room.name.contains("baggage room") || room.area.size.x.min(room.area.size.y) < 3.0 {
+            continue;
+        }
+        let middle = room.area.get_center();
+        let deckhead = drawing::machinery::deckhead(&layout, middle, room.floor_height);
+        assert!(deckhead - room.floor_height < 1.95, "{}", room.name);
+        let crates: Vec<&Piece> = stowed
+            .iter()
+            .filter(|piece| piece.room == index && piece.part == hold_dressing::CRATE)
+            .collect();
+        assert!(!crates.is_empty(), "{} is empty", room.name);
+        for piece in crates {
+            let top = piece.place.w_axis.y + piece.place.y_axis.length() * 0.6;
+            assert!((top as f64) < deckhead - 0.05, "{}: {top}", room.name);
+        }
+        low += 1;
+    }
+    assert!(low >= 2, "{low} baggage rooms");
+}
+
 /// Clear before her door aft, and under her hatch.
 #[test]
 fn the_trawlers_hold_keeps_its_alley() {
@@ -207,5 +234,194 @@ fn the_same_every_time() {
                 placement.part
             );
         }
+    }
+}
+
+/// The Titanic's G deck stores: walls 6 cm thick that end at their corners, piers proud of them.
+#[test]
+fn a_store_within_thin_walls_is_stowed_and_its_doorway_left_clear() {
+    let layout = common::ship("titanic");
+    let stowed = pieces(&layout);
+    let held = |name: &str| -> Vec<Vec2> {
+        let index = layout
+            .rooms
+            .iter()
+            .position(|room| room.name == name)
+            .unwrap_or_else(|| panic!("no {name}"));
+        stowed
+            .iter()
+            .filter(|piece| piece.room == index)
+            .map(|piece| Vec2::new(piece.place.w_axis.x as f64, piece.place.w_axis.z as f64))
+            .collect()
+    };
+    for name in [
+        "egg store",
+        "thawing store",
+        "milk and butter store",
+        "ice store",
+    ] {
+        let goods = held(name).len();
+        assert!(goods >= 3, "{name} holds {goods} pieces");
+    }
+
+    // The egg store's door is in its forward wall, 1.1 m wide.
+    let before_its_door = Rect2::from_xywh(-74.7, -6.3, 1.15, 1.15);
+    for foot in held("egg store") {
+        assert!(!before_its_door.has_point(foot), "goods at {foot:?}");
+    }
+}
+
+const CRATE_HIGH: f32 = 0.6;
+/// A shelf's half length and a piece's, in plan.
+const UNDER_A_SHELF: f32 = 1.1;
+
+/// Her provision stores named as service rooms (ADR 0256): the room dressing shelves their walls.
+#[test]
+fn a_provision_store_is_stowed_under_its_shelves() {
+    let layout = common::ship("titanic");
+    let stowed = pieces(&layout);
+    let inside = indoors(&layout);
+    let shelves: Vec<_> =
+        drawing::room_dressing::placements(&Survey::new(&layout), Some(&*inside), None, None)
+            .into_iter()
+            .filter(|placed| placed.part == drawing::room_dressing::WALL_SHELF)
+            .collect();
+    let mut stores = 0;
+    let mut near = 0;
+    for (index, room) in layout.rooms.iter().enumerate() {
+        if !room_kinds::says(&room.name, room_kinds::Says::Provisions) {
+            continue;
+        }
+        let goods: Vec<&Piece> = stowed.iter().filter(|piece| piece.room == index).collect();
+        if room.area.size.x.min(room.area.size.y) > 2.5 {
+            assert!(goods.len() >= 3, "{} holds {}", room.name, goods.len());
+            stores += 1;
+        }
+        for shelf in shelves.iter().filter(|shelf| shelf.room == index) {
+            let foot = shelf.place.w_axis.y;
+            for piece in &goods {
+                let at = piece.place.w_axis;
+                let apart = (at.x - shelf.place.w_axis.x).hypot(at.z - shelf.place.w_axis.z);
+                if apart < UNDER_A_SHELF {
+                    near += 1;
+                    let top = at.y + piece.place.y_axis.length() * CRATE_HIGH;
+                    assert!(
+                        top < foot,
+                        "{}: {} up to {top}, a shelf at {foot}",
+                        room.name,
+                        piece.part
+                    );
+                }
+            }
+        }
+    }
+    println!("{stores} provision stores, {near} pieces by a shelf");
+    assert!(stores >= 4, "{stores} provision stores");
+}
+
+/// Her house on the boat deck: roofed by a slab, its door in a side with the open deck beyond.
+#[test]
+fn the_deck_chair_store_holds_folded_chairs_clear_of_its_door() {
+    let layout = common::ship("titanic");
+    let index = layout
+        .rooms
+        .iter()
+        .position(|room| room.name == "deck chair store")
+        .expect("a deck chair store");
+    let room = &layout.rooms[index];
+    let door = layout
+        .structure
+        .as_ref()
+        .expect("a structure")
+        .openings
+        .iter()
+        .find(|opening| opening.name == "door_deck_chair_store_sky_0")
+        .expect("its door");
+    let before = Rect2::from_xywh(
+        door.centre.x - 1.0,
+        door.centre.z - door.size.z * 0.5,
+        2.0,
+        door.size.z,
+    );
+    let stacks: Vec<Piece> = pieces(&layout)
+        .into_iter()
+        .filter(|piece| piece.room == index)
+        .collect();
+    assert!(stacks.len() >= 4, "{} stacks", stacks.len());
+    for stack in &stacks {
+        assert_eq!(stack.part, hold_dressing::CHAIRS);
+        let foot = Vec2::new(stack.place.w_axis.x as f64, stack.place.w_axis.z as f64);
+        assert!(room.area.has_point(foot), "a stack at {foot:?}");
+        assert!(
+            !before.grow(0.35).has_point(foot),
+            "a stack before its door, at {foot:?}"
+        );
+    }
+}
+
+/// ADR 0267: her mutton store held mail sacks and coils of rope.
+#[test]
+fn her_meat_hangs_from_rails_under_the_deckhead_clear_of_the_floor() {
+    use hold_dressing::{CARCASS, CARCASS_LONG, MEAT_RAIL, RAIL_UNDER};
+    let layout = common::ship("titanic");
+    let kinds = room_kinds::of(&layout, None);
+    let mut hung = vec![(0, 0); layout.rooms.len()];
+    for piece in pieces(&layout) {
+        if piece.part != CARCASS && piece.part != MEAT_RAIL {
+            continue;
+        }
+        let room = &layout.rooms[piece.room];
+        assert_eq!(
+            hold_dressing::stowage(&layout, room, kinds[piece.room]),
+            Some(Stowage::Meat),
+            "{}",
+            room.name
+        );
+        let floor = drawing::axes::point_of(0.0, room.floor_height, 0.0).y;
+        let over = f64::from(piece.place.w_axis.y - floor);
+        if piece.part == MEAT_RAIL {
+            hung[piece.room].0 += 1;
+            assert!(
+                over >= 2.0 - RAIL_UNDER,
+                "a rail {over} up in {}",
+                room.name
+            );
+        } else {
+            hung[piece.room].1 += 1;
+            let foot = over - CARCASS_LONG * f64::from(hold_dressing::hung_scale(&room.name));
+            assert!(
+                foot > 0.3,
+                "a carcass {foot} over the floor of {}",
+                room.name
+            );
+        }
+    }
+    for name in [
+        "mutton store",
+        "W.B. beef store",
+        "E.B. beef store",
+        "poultry and game store",
+    ] {
+        let room = layout
+            .rooms
+            .iter()
+            .position(|room| room.name == name)
+            .unwrap_or_else(|| panic!("her {name}"));
+        let (rails, carcasses) = hung[room];
+        assert!(
+            rails >= 2 && carcasses > rails,
+            "{name}: {rails} rails, {carcasses} hung"
+        );
+    }
+    for (index, room) in layout.rooms.iter().enumerate() {
+        let meat = hold_dressing::stowage(&layout, room, kinds[index]) == Some(Stowage::Meat);
+        assert!(meat || hung[index] == (0, 0), "{}", room.name);
+    }
+    for name in common::FLEET.iter().filter(|name| **name != "titanic") {
+        let layout = common::ship(name);
+        if layout.structure.is_none() {
+            continue;
+        }
+        assert!(pieces(&layout).iter().all(|p| p.part != CARCASS), "{name}");
     }
 }

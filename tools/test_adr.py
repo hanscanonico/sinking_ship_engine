@@ -38,6 +38,19 @@ class Adr(unittest.TestCase):
         self.assertEqual(adr.check(), [])
         self.assertEqual(adr.next_number(), "0003")
 
+    def test_find_reads_the_rows_holding_every_word(self):
+        self.write(
+            "README.md",
+            "| ADR | Decision | Date | Status | Changes |\n|---|---|---|---|---|\n"
+            "| [0001](0001-first.md) | The sea is drawn | 2026-12-05 | revised by 0002 | — |\n"
+            "| [0002](0002-second.md) | The sea foams by her | 2026-12-06 | accepted | revises 0001 |\n",
+        )
+        self.assertEqual(
+            adr.find(["SEA", "foams"]), [("0002", "2026-12-06", "accepted", "The sea foams by her")]
+        )
+        self.assertEqual([row[0] for row in adr.find(["sea"])], ["0001", "0002"])
+        self.assertEqual(adr.find(["sky"]), [])
+
     def test_what_check_finds(self):
         self.write("0002-twin.md", "# 0002 — Twin\n")
         self.write("0003-untitled.md", "Nothing\n")
@@ -61,6 +74,10 @@ class Adr(unittest.TestCase):
         (tree / "docs" / "adr").mkdir(parents=True)
         (tree / "docs" / "adr" / "0007-elsewhere.md").write_text("# 0007\n", encoding="utf-8")
         self.assertEqual(adr.next_number(), "0008")
+        (tree / "code.rs").write_text(f"// ADR 0009, not written; ADR {9999}\n", encoding="utf-8")
+        self.assertEqual(adr.next_number(), "0010", "cited there, its file still to come")
+        (self.root / "code.rs").write_text("// Mine: ADR 0010.\n", encoding="utf-8")
+        self.assertEqual(adr.next_number(), "0010", "this checkout's own is still its own")
 
     def test_renumber_moves_every_reference(self):
         adr.renumber("0002", "0005")

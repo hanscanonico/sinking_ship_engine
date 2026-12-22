@@ -1,9 +1,10 @@
 //! What water leaves on bodies: their wet clothes, drips, splashes and wet prints (ADR 0160).
 
-use crate::crown::{Crown, Ring, RING_SECONDS};
+use crate::crown::{Crown, Ring, Tear, RING_SECONDS};
 use crate::gash_fx::System;
 use crate::maths::{lerp, smoothstep, Draws, GRAVITY};
 use crate::particles::{Curve, Drawn, Grain, ParticleSystem, Settings, Sheet};
+use crate::sea_stir::{Stir, BLOW};
 use crate::splash_picture;
 use crate::sprites::{self, Sprite, SpriteLook};
 use glam::{Mat4, Vec3, Vec4};
@@ -49,6 +50,11 @@ const HARD_WADING: f32 = 2.8;
 /// A fall into water this deep (m) this fast (m/s) throws a crown of it.
 const CROWN_DEEP: f32 = 0.15;
 const CROWN_FAST: f32 = 2.0;
+/// The share of a sheet's tears that shed a drop big enough to see, and the m/s it strays by.
+const SHED_SHARE: f32 = 0.6;
+const SHED_STRAYS: f32 = 0.7;
+/// Litres in a tear of the common size: a larger one's drop is larger, by a third at most.
+const SHED_COMMON: f32 = 1.0 / 600.0;
 /// Seconds till a fall throws its jet, and the least fall (m/s) that does.
 const JET_AFTER: f32 = 0.2;
 const JET_FAST: f32 = 3.5;
@@ -66,6 +72,19 @@ const SWIMS_UNDER: f32 = 1.65;
 const SWIMS_AHEAD: f32 = 1.0;
 /// Metres further under that a swimmer still stirs the face over it.
 const STIRS_UNDER: f32 = 0.6;
+/// Metres round of a leg, a chest and a touch at its hardest, and a wader's half stride.
+const LEG_WIDE: f32 = 0.1;
+const CHEST_WIDE: f32 = 0.2;
+const TOUCH_WIDE: f32 = 0.2;
+const STRIDES: f32 = 0.28;
+/// The share of a swimmer's way the water before the chest is heaped by: it slips round.
+const CHEST_PUSH: f32 = 0.6;
+/// m/s the hardest touch drives the water down, and the foam a second it beats up.
+const TOUCH_PLUNGE: f32 = 0.7;
+const TOUCH_FOAM: f32 = 9.0;
+/// How hard a touch beats foam from, and foam a second a body makes pushing through at 1 m/s.
+const FOAMS_FROM: f32 = 0.28;
+const PUSH_FOAM: f32 = 1.1;
 /// The fall (m/s) whose splash covers the eye, and the water (m) a pour is felt over.
 const CROWN_WETS: f32 = 9.0;
 const POURED_UNDER: f32 = 1.0;
@@ -255,6 +274,55 @@ impl WetBodies {
         self.face.map(|face| face.y)
     }
 
+    /// What moves in the water inside her this frame, for its own waves (ADR 0312).
+    pub fn stirs(&self, walkers: &[Walker]) -> Vec<Stir> {
+        let blows = self.rings.iter().filter(|ring| ring.age < BLOW);
+        let mut stirs: Vec<Stir> = blows
+            .map(|ring| Stir {
+                at: ring.at,
+                radius: lerp(0.05, TOUCH_WIDE, ring.strength),
+                going: Vec3::ZERO,
+                plunge: TOUCH_PLUNGE * ring.strength,
+                foam: TOUCH_FOAM * (ring.strength - FOAMS_FROM).max(0.0),
+            })
+            .collect();
+        let deep = SPLASHES_FROM..SWIMS_UNDER + STIRS_UNDER;
+        let wading = walkers.iter().filter(|walker| {
+            walker.inside && walker.distance <= RANGE && deep.contains(&walker.depth)
+        });
+        for walker in wading {
+            let flat = walker.velocity.with_y(0.0);
+            let way = flat.try_normalize().unwrap_or(walker.ahead);
+            let face = walker.feet + (walker.up * walker.depth);
+            let foam = PUSH_FOAM * (flat.length() - 0.5).max(0.0);
+            if !walker.walks {
+                stirs.push(Stir {
+                    at: face + (way * SWIMS_AHEAD),
+                    radius: CHEST_WIDE,
+                    going: flat * CHEST_PUSH,
+                    plunge: 0.0,
+                    foam,
+                });
+                continue;
+            }
+            let kept = self.kept.get(walker.seat).copied().unwrap_or_default();
+            // One leg goes by as the other stands: from behind to before within a stride.
+            let gone = (kept.walked / STRIDE).clamp(0.0, 1.0) * 2.0 - 1.0;
+            let aside = way.cross(walker.up).normalize_or_zero() * FOOT_ASIDE;
+            for (side, goes) in [(-1.0, !kept.left), (1.0, kept.left)] {
+                let along = STRIDES * if goes { gone } else { -gone };
+                stirs.push(Stir {
+                    at: face + (aside * side) + (way * along),
+                    radius: LEG_WIDE,
+                    going: flat * if goes { 1.8 } else { 0.2 },
+                    plunge: 0.0,
+                    foam,
+                });
+            }
+        }
+        stirs
+    }
+
     pub fn rings(&mut self) -> &[Ring] {
         self.rings.make_contiguous()
     }
@@ -275,10 +343,21 @@ impl WetBodies {
             print.age += seconds;
         }
         self.prints.retain(|print| print.age < PRINT_SECONDS);
+        let mut torn = Vec::new();
         for crown in &mut self.crowns {
+            let over = |tear: &Tear| tear.at.y - crown.at.y;
+            torn.extend(
+                crown
+                    .torn(seconds)
+                    .into_iter()
+                    .map(|tear| (crown.inside, over(&tear), tear)),
+            );
             crown.age += seconds;
         }
         self.crowns.retain(|crown| crown.age < crown.lasts());
+        for (inside, over, tear) in torn {
+            self.shed(inside, over, tear);
+        }
         for ring in &mut self.rings {
             ring.age += seconds;
         }
@@ -462,33 +541,34 @@ impl WetBodies {
 
     fn crown(&mut self, walker: &Walker, fell: f32) {
         let hard = (fell / 8.0).clamp(0.25, 1.0);
-        let grains = lerp(220.0, 760.0, hard) as usize;
         let face = walker.feet + (walker.up * walker.depth);
         self.ring(face, 1.0);
         let seed = self.next() * 40.0;
+        let velocity = walker.velocity - (walker.up * walker.velocity.dot(walker.up));
         self.crowns.push(Crown {
             at: face,
             hard,
             seed,
             age: 0.0,
             inside: walker.inside,
+            velocity,
         });
-        for k in 0..grains {
+        // Struck out at once, at any speed; the rest is born where the sheets tear (`shed`).
+        for _ in 0..lerp(220.0, 760.0, hard) as usize {
             let round = self.next() * std::f32::consts::TAU;
             let out = Vec3::new(round.cos(), 0.0, round.sin());
-            // Most leave with the wall and fly past it as it tears, the rest at any speed.
-            let with_wall = k % 3 != 0;
-            let rise = if with_wall {
-                lerp(2.1, 3.9, hard) * lerp(0.75, 1.25, self.next())
-            } else {
-                lerp(1.0, 4.2, self.next()) * hard.sqrt()
-            };
-            let velocity = (out * lerp(0.6, 2.0, self.next()) * (0.5 + hard)) + (walker.up * rise);
-            let size = lerp(0.003, 0.011, self.next().powi(3));
-            self.throw(walker.inside, face + (out * 0.3), velocity, size);
+            let rise = lerp(1.0, 4.6, self.next()) * hard.sqrt();
+            let level = (out * lerp(0.6, 2.6, self.next()) * (0.5 + hard)) + (velocity * 0.5);
+            let size = self.bead();
+            self.throw(
+                walker.inside,
+                face + (out * 0.3),
+                level + (walker.up * rise),
+                size,
+            );
         }
         // Its white body: water beaten so fine it hangs a moment over where it was struck.
-        for _ in 0..lerp(40.0, 110.0, hard) as usize {
+        for _ in 0..lerp(8.0, 24.0, hard) as usize {
             let round = self.next() * std::f32::consts::TAU;
             let out = Vec3::new(round.cos(), 0.0, round.sin());
             let far = lerp(0.18, 0.42, self.next());
@@ -497,23 +577,41 @@ impl WetBodies {
             let grain = Grain {
                 position: face + (out * far) + (walker.up * lerp(0.0, 0.25, self.next())),
                 velocity,
-                size: lerp(0.07, 0.2, self.next()) * lerp(0.7, 1.2, hard),
+                size: lerp(0.05, 0.14, self.next()) * lerp(0.7, 1.2, hard),
                 life: lerp(0.25, 0.6, self.next()),
                 rotation: Some(self.next() * 360.0),
                 seed: None,
             };
             self.spray[usize::from(walker.inside)].emit_one(grain);
         }
-        // Rags torn off the crown's wall (`Crown`).
-        let wall = lerp(5.0, 12.0, hard) as usize;
-        for k in 0..wall {
-            let round = (k as f32 + self.next()) / wall as f32 * std::f32::consts::TAU;
+        // Rags flying off the sheets' rims (`Crown`).
+        let rags = lerp(5.0, 12.0, hard) as usize;
+        for k in 0..rags {
+            let round = (k as f32 + self.next()) / rags as f32 * std::f32::consts::TAU;
             let out = Vec3::new(round.cos(), 0.0, round.sin());
             let velocity = (out * lerp(0.9, 1.5, hard) * lerp(0.85, 1.15, self.next()))
                 + (walker.up * lerp(2.1, 3.9, hard) * lerp(0.7, 1.1, self.next()));
             let size = lerp(0.14, 0.36, self.next()) * lerp(0.75, 1.2, hard);
             self.clot(walker.inside, face + (out * 0.32), velocity, size);
         }
+    }
+
+    /// A drop's size, m: many small, few large.
+    fn bead(&mut self) -> f32 {
+        lerp(0.003, 0.015, self.next().powi(3))
+    }
+
+    /// A torn sheet's water as a drop with its speed: many small, few large; `over` the water, m.
+    fn shed(&mut self, inside: bool, over: f32, tear: Tear) {
+        if self.next() > SHED_SHARE {
+            return;
+        }
+        let aside = Vec3::new(self.next() - 0.5, self.next() - 0.5, self.next() - 0.5);
+        let velocity = tear.velocity * lerp(0.85, 1.1, self.next()) + (aside * SHED_STRAYS);
+        let size = self.bead() * (tear.litres / SHED_COMMON).cbrt().min(1.3);
+        let rises = velocity.y.max(0.0);
+        let falls = (rises + (rises * rises + 2.0 * GRAVITY * over.max(0.0)).sqrt()) / GRAVITY;
+        self.throw_for(inside, tear.at + (aside * 0.02), velocity, size, falls);
     }
 
     /// The eye's own hands, in the world: they ruffle the water they go through.
@@ -779,6 +877,36 @@ mod tests {
     }
 
     #[test]
+    fn a_falls_sheets_shed_drops_where_they_tear() {
+        let mut fall = walker(0.0, 0.0, 0.0);
+        fall.walks = false;
+        fall.velocity = Vec3::Y * -3.0;
+        let mut wet = WetBodies::new(1);
+        wet.step(&[fall], STEP);
+        fall.depth = 0.25;
+        fall.velocity = Vec3::ZERO;
+        wet.step(&[fall], STEP);
+        let struck = wet.counts().0;
+        let high = |wet: &WetBodies| {
+            let mut sprites = Vec::new();
+            wet.sprites(Mat4::IDENTITY, |_, _| 0.0, &mut sprites);
+            sprites.iter().filter(|s| s.at.y > 0.25 + 0.3).count()
+        };
+        assert_eq!(wet.crowns().len(), 1);
+        let mut most = (struck, 0);
+        for _ in 0..24 {
+            wet.step(&[fall], STEP);
+            most = (most.0.max(wet.counts().0), most.1.max(high(&wet)));
+        }
+        assert!(most.0 > struck + 100, "{most:?} after {struck}");
+        assert!(most.1 > 30, "born up where the sheets tear: {most:?}");
+        for _ in 0..90 {
+            wet.step(&[fall], STEP);
+        }
+        assert!(wet.crowns().is_empty());
+    }
+
+    #[test]
     fn a_swimmer_throws_water_at_each_stroke_and_none_with_its_head_under() {
         let mut swimmer = walker(0.0, 1.5, 1.0);
         swimmer.walks = false;
@@ -810,14 +938,20 @@ mod tests {
             fall.depth = 0.3;
             fall.velocity = Vec3::ZERO;
             wet.step(&[fall], STEP);
-            let mut before = wet.counts().0;
-            let mut rose = false;
+            let rags = |wet: &WetBodies| {
+                let mut sprites = Vec::new();
+                wet.sprites(Mat4::IDENTITY, |_, _| 0.0, &mut sprites);
+                let rag = |s: &&Sprite| s.look == SpriteLook::Splash;
+                sprites.iter().filter(rag).count()
+            };
+            let mut before = rags(&wet);
+            let mut more = false;
             for _ in 0..20 {
                 wet.step(&[fall], STEP);
-                rose |= wet.counts().0 > before;
-                before = wet.counts().0;
+                more |= rags(&wet) > before;
+                before = rags(&wet);
             }
-            rose
+            more
         };
         assert!(after(6.0) && !after(2.5));
     }

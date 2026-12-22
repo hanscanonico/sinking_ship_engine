@@ -37,6 +37,8 @@ const ROOM_PUSH: f32 = 0.1;
 const ROOM_OVER: f32 = 1.0;
 // rooms.rs's DEPTH_TIE.
 const ROOM_TIE: f32 = 0.001;
+// rooms.rs's IN_BY: this far past a box's face a point is still in it, not in its margin.
+const ROOM_IN_BY: f32 = 0.05;
 // A deckhead sees the lit floor: radiosity times 1 - BOUNCE_LEAN n.up.
 const BOUNCE_LEAN: f32 = 0.3;
 // Strengths for tuning: through the openings, and the bounce.
@@ -148,8 +150,12 @@ fn room_through(world: vec3<f32>, n: vec3<f32>, r: vec3<f32>, a: u32, centre: ve
     return o;
 }
 
-// rooms.rs's `before`: a floor stood on, then the higher floor, else deeper by ROOM_TIE.
+// rooms.rs's `before`: in its box, a floor stood on, the higher floor, else deeper by ROOM_TIE.
 fn room_before(e: f32, h: f32, best: f32, best_h: f32) -> bool {
+    let within = e > ROOM_MARGIN - ROOM_IN_BY;
+    if (within != (best > ROOM_MARGIN - ROOM_IN_BY)) {
+        return within;
+    }
     let on = h >= 0.0;
     if (on != (best_h >= 0.0)) {
         return on;

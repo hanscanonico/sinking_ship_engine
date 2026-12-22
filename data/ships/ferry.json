@@ -1061,7 +1061,8 @@
       "bottom": 4.8,
       "top": 5.55,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1072,7 +1073,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1083,7 +1085,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1094,7 +1097,8 @@
       "bottom": 4.8,
       "top": 5.55,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1105,7 +1109,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1116,7 +1121,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1127,7 +1133,8 @@
       "bottom": 4.8,
       "top": 5.55,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1138,7 +1145,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1149,7 +1157,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1160,7 +1169,8 @@
       "bottom": 4.8,
       "top": 5.55,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1171,7 +1181,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -1182,7 +1193,8 @@
       "bottom": 4.8,
       "top": 5.25,
       "fitted": false,
-      "name": ""
+      "name": "",
+      "loose": true
     },
     {
       "class": "ShipBlocker",
@@ -2316,6 +2328,279 @@
       "mass": 2.5,
       "grip_angle_deg": 20.0,
       "friction": 3.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "luggage",
+      "railing": -1,
+      "pos": [18.36, 4.8, -3.8338],
+      "facing_deg": 0.0,
+      "radius": 0.05,
+      "half": [0.2, 0.45],
+      "height": 0.92,
+      "mass": 40.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [18.275, 4.8, -2.3084],
+      "facing_deg": 0.0,
+      "radius": 0.05,
+      "half": [0.115, 0.26],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "luggage",
+      "railing": -1,
+      "pos": [18.36, 4.8, -0.007],
+      "facing_deg": 0.0,
+      "radius": 0.05,
+      "half": [0.2, 0.45],
+      "height": 0.92,
+      "mass": 40.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [18.275, 4.8, 1.5464],
+      "facing_deg": 0.0,
+      "radius": 0.05,
+      "half": [0.115, 0.26],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "luggage",
+      "railing": -1,
+      "pos": [18.36, 4.8, 3.7582],
+      "facing_deg": 0.0,
+      "radius": 0.05,
+      "half": [0.2, 0.45],
+      "height": 0.92,
+      "mass": 40.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [-17.1558, 4.8, -5.275],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "mop_bucket",
+      "railing": -1,
+      "pos": [-15.2397, 4.8, -5.26],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.19, 0.1],
+      "height": 1.34,
+      "mass": 6.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [-10.5225, 4.8, -5.275],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "mop_bucket",
+      "railing": -1,
+      "pos": [-7.3821, 4.8, -5.26],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.19, 0.1],
+      "height": 1.34,
+      "mass": 6.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [1.0334, 4.8, -5.275],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "mop_bucket",
+      "railing": -1,
+      "pos": [7.6357, 4.8, -5.26],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.19, 0.1],
+      "height": 1.34,
+      "mass": 6.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [9.5691, 4.8, -5.275],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [13.9485, 4.8, -5.275],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "mop_bucket",
+      "railing": -1,
+      "pos": [16.8206, 4.8, -5.26],
+      "facing_deg": -90.0,
+      "radius": 0.05,
+      "half": [0.19, 0.1],
+      "height": 1.34,
+      "mass": 6.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [-17.1548, 4.8, 5.275],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [-10.5133, 4.8, 5.275],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "mop_bucket",
+      "railing": -1,
+      "pos": [1.8745, 4.8, 5.26],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.19, 0.1],
+      "height": 1.34,
+      "mass": 6.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [3.8199, 4.8, 5.275],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "mop_bucket",
+      "railing": -1,
+      "pos": [7.9337, 4.8, 5.26],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.19, 0.1],
+      "height": 1.34,
+      "mass": 6.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [9.8716, 4.8, 5.275],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "folded_chairs",
+      "railing": -1,
+      "pos": [13.9709, 4.8, 5.275],
+      "facing_deg": 90.0,
+      "radius": 0.05,
+      "half": [0.26, 0.115],
+      "height": 1.12,
+      "mass": 15.0,
+      "grip_angle_deg": 24.0,
+      "friction": 8.0
     }
   ],
   "rooms": [
@@ -4902,6 +5187,74 @@
         "collapse_head": 2.0,
         "leak_area": 0.0,
         "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "burst_engine_room_p",
+        "kind": 15,
+        "joins": ["engine_room", "engine_wing_p"],
+        "centre": [-17.09, -1.65, -5.4],
+        "size": [1.8, 0.7, 0.0],
+        "area": 1.2,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 2.27,
+        "collapse_head": 2.52,
+        "leak_area": 0.004,
+        "opens_toward": "engine_room"
+      },
+      {
+        "class": "ShipOpening",
+        "name": "burst_engine_room_s",
+        "kind": 15,
+        "joins": ["engine_room", "engine_wing_s"],
+        "centre": [-17.09, -1.65, 5.4],
+        "size": [1.8, 0.7, 0.0],
+        "area": 1.2,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 2.27,
+        "collapse_head": 2.52,
+        "leak_area": 0.004,
+        "opens_toward": "engine_room"
+      },
+      {
+        "class": "ShipOpening",
+        "name": "burst_crew_quarters_s",
+        "kind": 15,
+        "joins": ["crew_quarters", "quarters_wing_s"],
+        "centre": [-1.89, -1.65, 5.4],
+        "size": [1.8, 0.7, 0.0],
+        "area": 1.2,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 2.27,
+        "collapse_head": 2.52,
+        "leak_area": 0.004,
+        "opens_toward": "crew_quarters"
+      },
+      {
+        "class": "ShipOpening",
+        "name": "burst_crew_quarters_p",
+        "kind": 15,
+        "joins": ["crew_quarters", "quarters_wing_p"],
+        "centre": [-1.89, -1.65, -5.4],
+        "size": [1.8, 0.7, 0.0],
+        "area": 1.2,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 2.27,
+        "collapse_head": 2.52,
+        "leak_area": 0.004,
+        "opens_toward": "crew_quarters"
       }
     ],
     "mass": [

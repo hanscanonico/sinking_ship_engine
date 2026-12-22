@@ -54,6 +54,8 @@ pub struct Instance {
     /// `fittings::is_wire`, gathered from the families' `wires`.
     pub wire: bool,
     pub hinge: Option<Hinge>,
+    /// `Placement::loose`.
+    pub loose: Option<u32>,
 }
 
 /// Unity's gathering key.
@@ -329,12 +331,12 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             continue;
         };
         let form = match form {
-            Form::Shaped(scale, _) if !shared(part, scale) => Form::Baked,
+            Form::Shaped(scale, _) if p.loose.is_none() && !shared(part, scale) => Form::Baked,
             other => other,
         };
-        // What swings on a hinge moves: never baked, its piece's mesh drawn at its full place.
+        // What swings or slides moves: never baked, its piece's mesh drawn at its full place.
         let form = match form {
-            Form::Baked if p.hinge.is_some() => Form::Plain,
+            Form::Baked if p.hinge.is_some() || p.loose.is_some() => Form::Plain,
             other => other,
         };
         match form {
@@ -367,6 +369,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 place,
                 wire: matches!(form, Form::Wire),
                 hinge: p.hinge,
+                loose: p.loose,
             };
             match form {
                 Form::Plain | Form::Wire => {
@@ -507,13 +510,21 @@ pub struct Fitted {
     pub items: Vec<DrawItem>,
     pub aparts: BTreeMap<String, Vec<DrawItem>>,
     pub hinged: Vec<(Hinge, DrawItem)>,
+    /// Her loose furniture where her data stands it, drawn by `loose_furniture`.
+    pub loose: Vec<(u32, DrawItem)>,
+}
+
+#[derive(Default)]
+struct Moving {
+    hinged: Vec<(Hinge, DrawItem)>,
+    loose: Vec<(u32, DrawItem)>,
 }
 
 /// On the render thread; a stretch's mesh shared with an alike one already made.
 pub fn upload(r: &mut Renderer, gpu: &mut KitGpu, kit: &ModelKit, gathered: &Gathered) -> Fitted {
     let mut items = Vec::with_capacity(gathered.instances.len() + gathered.chunks.len() * 4);
-    let mut hinged = Vec::new();
-    upload_into(r, gpu, kit, gathered, &mut items, Some(&mut hinged));
+    let mut moving = Moving::default();
+    upload_into(r, gpu, kit, gathered, &mut items, Some(&mut moving));
     let aparts = gathered
         .aparts
         .iter()
@@ -526,7 +537,8 @@ pub fn upload(r: &mut Renderer, gpu: &mut KitGpu, kit: &ModelKit, gathered: &Gat
     Fitted {
         items,
         aparts,
-        hinged,
+        hinged: moving.hinged,
+        loose: moving.loose,
     }
 }
 
@@ -550,7 +562,7 @@ fn upload_into(
     kit: &ModelKit,
     gathered: &Gathered,
     items: &mut Vec<DrawItem>,
-    mut hinged: Option<&mut Vec<(Hinge, DrawItem)>>,
+    mut moving: Option<&mut Moving>,
 ) {
     for i in &gathered.instances {
         let mesh = match i.mesh {
@@ -563,8 +575,9 @@ fn upload_into(
         let item = DrawItem::new(mesh, gpu.material(i.finish, i.casts), i.place)
             .with_layers(layers(i.inside))
             .with_wire(i.wire);
-        match (i.hinge, hinged.as_deref_mut()) {
-            (Some(hinge), Some(hinged)) => hinged.push((hinge, item)),
+        match (i.hinge, i.loose, moving.as_deref_mut()) {
+            (Some(hinge), _, Some(moving)) => moving.hinged.push((hinge, item)),
+            (None, Some(loose), Some(moving)) => moving.loose.push((loose, item)),
             _ => items.push(item),
         }
     }
@@ -900,6 +913,7 @@ mod tests {
             probe: Vec3::ZERO,
             family: "",
             hinge: None,
+            loose: None,
         };
         assert!(p.mirrored());
         let Form::Shaped(scale, rigid) = form(anchor, &p, None) else {
@@ -1037,6 +1051,37 @@ mod tests {
     }
 
     #[test]
+    fn her_loose_furniture_comes_back_piece_by_piece() {
+        let kit = kit();
+        let layout = ship("titanic");
+        let loose: Vec<usize> = (layout.blockers.iter())
+            .filter_map(|blocker| usize::try_from(blocker.prop).ok())
+            .collect();
+        assert!(loose.len() > 600, "{} loose", loose.len());
+        let g = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
+        let mut drawn = vec![0; layout.props.len()];
+        for i in &g.instances {
+            if let Some(prop) = i.loose {
+                drawn[prop as usize] += 1;
+                assert!(i.hinge.is_none());
+            }
+        }
+        let bare = loose.iter().filter(|&&prop| drawn[prop] == 0).count();
+        assert_eq!(bare, 0, "loose pieces with nothing drawn");
+        let wares = (layout.props.iter())
+            .filter(|prop| drawing::deck_life::is_ware(&prop.kind))
+            .count();
+        assert!(wares > 100, "{wares} wares");
+        let others = drawn.iter().filter(|&&items| items > 0).count();
+        assert_eq!(others, loose.len() + wares, "her furniture and wares");
+        fn apart(g: &Gathered) -> usize {
+            let here = g.instances.iter().filter(|i| i.loose.is_some()).count();
+            here + g.aparts.values().map(apart).sum::<usize>()
+        }
+        assert_eq!(g.aparts.values().map(apart).sum::<usize>(), 0);
+    }
+
+    #[test]
     fn her_leaves_come_back_hinged_and_share_their_meshes() {
         let kit = kit();
         for name in ["steamer", "titanic"] {
@@ -1114,12 +1159,12 @@ mod tests {
 
     /// ADR 0038, 0043, 0046, as reworked (ADR 0117, 0149); her decks lived on (ADR 0162).
     const STEAMER: Counts = Counts {
-        placements: 2468,
-        instances: 2252,
-        instanced_triangles: 562_958,
+        placements: 2450,
+        instances: 2270,
+        instanced_triangles: 574_124,
         shape_triangles: 23_332,
         chunk_items: 53,
-        baked_triangles: 65_404,
+        baked_triangles: 60_944,
     };
 
     /// Timed: run with --release --nocapture.

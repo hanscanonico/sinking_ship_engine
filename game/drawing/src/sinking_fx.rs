@@ -1,5 +1,6 @@
 //! What the sinking shows, each tick turned into cues by its planners; nothing reaches the sim.
 
+use crate::burst_planner::BurstPlanner;
 use crate::collapse_planner::CollapsePlanner;
 use crate::failure_planner::FailurePlanner;
 use crate::fx_cue::FxCue;
@@ -53,6 +54,7 @@ pub struct SinkingFx {
     pub sea: SeaPlanner,
     pub machinery: Option<Box<dyn MachineryCues + Send + Sync>>,
     pub failures: FailurePlanner,
+    pub bursts: BurstPlanner,
     pub collapses: CollapsePlanner,
     schedule: Arc<SinkSchedule>,
     cues: Vec<FxCue>,
@@ -78,6 +80,7 @@ impl SinkingFx {
             ),
             sea: SeaPlanner::new(Arc::clone(&layout), Arc::clone(&schedule)),
             failures: FailurePlanner::new(&layout, Arc::clone(&schedule), covered),
+            bursts: BurstPlanner::new(Arc::clone(&schedule), &layout, atmosphere),
             collapses: CollapsePlanner::new(Arc::clone(&layout), Arc::clone(&schedule)),
             machinery,
             schedule,
@@ -109,6 +112,7 @@ impl SinkingFx {
         }
 
         self.failures.plan(from, tick, events, &mut self.cues);
+        self.bursts.plan(from, tick, &mut self.cues);
         let machinery = self.machinery.as_deref().map(|m| m as &dyn MachineryCues);
         self.collapses
             .plan(from, tick, events, machinery, &mut self.cues);

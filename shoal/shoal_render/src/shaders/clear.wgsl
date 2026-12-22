@@ -15,9 +15,114 @@
 @group(2) @binding(2) var scene_sampler: sampler;
 // sea_foam.rs's, as the sea's.
 @group(2) @binding(3) var foam_picture: texture_2d<f32>;
+// foam_veil.rs's: x how late it tears, y how deep in a bubble.
+@group(2) @binding(6) var foam_veil: texture_2d<f32>;
 
 // The kinds in Material.see_absorb.w (lib.rs's `Surface::packed`).
 const SEE_WATER: f32 = 2.0;
+
+// Ripples: her water's own waves and foam near the eye (ADR 0312, ripples.rs).
+const RIPPLE_SIZE: i32 = 512;
+const RIPPLE_TEXEL: f32 = 0.04;
+const RIPPLE_DECKS: u32 = 3u;
+const RIPPLE_SIDE: f32 = 20.48;
+// Metres from a window's rim over which the pattern of far water takes over.
+const RIPPLE_RIM: f32 = 1.8;
+const RIPPLE_LEVELS: f32 = 4.0;
+struct RipplesSeen {
+    to_local: mat4x4<f32>,
+    // Each window's low corner (x, z), its floor and its top.
+    decks: array<vec4<f32>, RIPPLE_DECKS>,
+    // x how far its waves have gathered, 0 none held; y the share of its foam's first drift.
+    gathered: array<vec4<f32>, RIPPLE_DECKS>,
+};
+// Height, its slopes, foam; past the finest level x is the slopes' mean square; then the drifts.
+@group(2) @binding(4) var ripple_face: texture_2d_array<f32>;
+@group(2) @binding(5) var<storage, read> ripples_seen: RipplesSeen;
+
+// xy its place on a window, z the window, w how far it holds here, 0 to 1.
+fn rippled_at(world: vec3<f32>) -> vec4<f32> {
+    let p = (ripples_seen.to_local * vec4<f32>(world, 1.0)).xyz;
+    var found = vec4<f32>(0.0);
+    var floor_ = -1e9;
+    for (var k = 0u; k < RIPPLE_DECKS; k = k + 1u) {
+        let deck = ripples_seen.decks[k];
+        let gathered = ripples_seen.gathered[k].x;
+        // The highest floor it stands over: a hall's water comes up through more than one level.
+        if (gathered <= 0.0 || p.y < deck.z - 0.3 || p.y >= deck.w || deck.z <= floor_) { continue; }
+        let in_ = p.xz - deck.xy;
+        let rim = min(min(in_.x, in_.y), RIPPLE_SIDE - max(in_.x, in_.y));
+        if (rim <= 0.0) { continue; }
+        found = vec4<f32>(in_ / RIPPLE_SIDE, f32(k), gathered * smoothstep(0.0, RIPPLE_RIM, rim));
+        floor_ = deck.z;
+    }
+    return found;
+}
+
+// Metres its waves raise the water there; by hand, as a corner has no sampler of the scene's.
+fn ripple_height(at: vec4<f32>) -> f32 {
+    let t = at.xy * f32(RIPPLE_SIZE) - 0.5;
+    let i = vec2<i32>(floor(t));
+    let f = t - floor(t);
+    let last = vec2<i32>(RIPPLE_SIZE - 1);
+    let k = i32(at.z);
+    let a = textureLoad(ripple_face, clamp(i, vec2<i32>(0), last), k, 0).x;
+    let b = textureLoad(ripple_face, clamp(i + vec2<i32>(1, 0), vec2<i32>(0), last), k, 0).x;
+    let c = textureLoad(ripple_face, clamp(i + vec2<i32>(0, 1), vec2<i32>(0), last), k, 0).x;
+    let d = textureLoad(ripple_face, clamp(i + vec2<i32>(1, 1), vec2<i32>(0), last), k, 0).x;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Metres of water uv1.y tells apart, and how far a wave falls and rises of what water it has.
+const RIPPLE_DEEP: f32 = 0.5;
+const RIPPLE_SHOALS: vec2<f32> = vec2<f32>(-0.45, 0.8);
+
+// Running water's corner stands as high as its waves; uv1.x how much its mesh can show.
+@vertex
+fn vs_clear(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
+    var o = placed(v, ii);
+    if (mat.see_absorb.w > SEE_WATER - 0.5 && mat.see_flow.x > 3.5 && v.uv1.x > 0.0) {
+        let here = rippled_at(o.world);
+        if (here.w > 0.0) {
+            let most = RIPPLE_SHOALS * (v.uv1.y * RIPPLE_DEEP);
+            o.world.y += clamp(ripple_height(here) * here.w * v.uv1.x, most.x, most.y);
+            o.clip = g.view_proj * vec4<f32>(o.world, 1.0);
+            o.view_z = -(g.view * vec4<f32>(o.world, 1.0)).z;
+        }
+    }
+    return o;
+}
+
+struct Ripple {
+    // The way up its waves lean, to be taken off the normal.
+    lean: vec3<f32>,
+    lost: f32,
+    foam: f32,
+    // How far it stands in the pattern's place, 0 to 1.
+    holds: f32,
+    // Its place on a window and the window, as `rippled_at` found it.
+    at: vec3<f32>,
+};
+
+// The world's ways to the decks' own; from the right, back.
+fn ripple_turn() -> mat3x3<f32> {
+    return mat3x3<f32>(ripples_seen.to_local[0].xyz, ripples_seen.to_local[1].xyz, ripples_seen.to_local[2].xyz);
+}
+
+fn ripple_seen(world: vec3<f32>, foot: f32) -> Ripple {
+    let here = rippled_at(world);
+    if (here.w <= 0.0) { return Ripple(vec3<f32>(0.0), 0.0, 0.0, 0.0, vec3<f32>(0.0)); }
+    let turn = ripple_turn();
+    let along = (turn * vec3<f32>(pixel_x.x, 0.0, pixel_x.y)).xz / RIPPLE_SIDE;
+    let down = (turn * vec3<f32>(pixel_y.x, 0.0, pixel_y.y)).xz / RIPPLE_SIDE;
+    let face = textureSampleGrad(ripple_face, s_mat, here.xy, i32(here.z), along, down);
+    // What the pixel's whole length holds: along a low look its waves run together.
+    let level = log2(max(foot / RIPPLE_TEXEL, 1e-3));
+    let wide = textureSampleLevel(ripple_face, scene_sampler, here.xy, i32(here.z), clamp(level, 1.0, RIPPLE_LEVELS));
+    let lost = max(wide.x - dot(wide.yz, wide.yz), 0.0) * smoothstep(-0.5, 1.5, level);
+    let lean = vec3<f32>(face.y, 0.0, face.z) * turn;
+    return Ripple(lean, lost, face.w, here.w, here.xyz);
+}
 
 const WATER_IOR: f32 = 1.333;
 const WATER_F0: f32 = 0.02;
@@ -276,14 +381,37 @@ const FALL_WHITENS: f32 = 3.2;
 const FALL_WHITE: f32 = 0.92;
 // Metres from what it strikes it goes to spray in.
 const FALL_FOOT: f32 = 0.3;
-const THROWN_RIM: f32 = 0.62;
-const THROWN_RELIEF: f32 = 1.1;
-const THROWN_WHITE: f32 = 0.24;
-const THROWN_CORD: f32 = 0.24;
-const THROWN_ROUND: f32 = 1.3;
-const THROWN_FILM: f32 = 0.3;
-// Shares of its life a thrown sheet thins away between: grown opaque with age, it ended as shards.
-const THROWN_THINS: vec2<f32> = vec2<f32>(0.25, 0.65);
+// A thrown sheet's grain: metres of its water at rest to one of uv1, across and down.
+const THROWN_RIDES: vec2<f32> = vec2<f32>(8.0, 2.0);
+// Its water gathers in strands: their width and length (m), the share it is uneven by.
+const THROWN_STRANDS: vec2<f32> = vec2<f32>(0.05, 0.08);
+const THROWN_UNEVEN: f32 = 0.8;
+// Metres its two faces ripple together by, finely and broadly: what they mirror moves.
+const THROWN_RIPPLE: f32 = 0.007;
+const THROWN_SWELL: f32 = 0.012;
+// A hole's edge draws up into a cord, half round: its radius (m), beaded, and its steepest lean.
+const THROWN_CORD: f32 = 0.0035;
+const THROWN_CORD_STEEP: f32 = 3.0;
+const THROWN_SOFT: f32 = 0.25;
+// Metres its lean is read over; how much steeper its face is drawn than it leans, and the most.
+const THROWN_STEP: f32 = 0.003;
+const THROWN_RELIEF: f32 = 3.0;
+const THROWN_STEEPEST: f32 = 1.5;
+// White where it is churned, thick still at its foot (m, from and to); air in the rest.
+const THROWN_WHITE: f32 = 0.7;
+const THROWN_CHURNED: vec2<f32> = vec2<f32>(0.002, 0.008);
+const THROWN_MILK: f32 = 0.15;
+const THROWN_MILKY: vec2<f32> = vec2<f32>(0.002, 0.008);
+// What its faces mirror looked at straight: two of them.
+const THROWN_F0: f32 = 0.1;
+// A cord of water mirrors the room all round it: so much, from and to this lean (m a metre).
+const THROWN_LENS: f32 = 0.7;
+const THROWN_GATHERS: f32 = 0.5;
+const THROWN_LENSED: vec2<f32> = vec2<f32>(0.25, 1.2);
+// How far its wedge throws the view through it, of what a prism of water would; its ripple's share.
+const THROWN_BENDS: f32 = 5.0;
+const THROWN_WOBBLE: f32 = 0.6;
+const THROWN_BEND_MOST: f32 = 0.6;
 // Light up through a pocket's water: its net's depth and width (m), what is between and on it.
 const RISEN_DEEP: f32 = 0.5;
 const RISEN_NET: f32 = 0.42;
@@ -315,28 +443,50 @@ const FIELD_LONGER: f32 = 1.5;
 const FIELD_SOFTER: f32 = 0.6;
 const FINE_LENGTH: f32 = 0.17;
 const FINE_STEEP: f32 = 0.075;
-// Its foam: patches, the picture's two tiles (m), how far it is drawn out (s), its relief (m).
+// Under what its own waves can hold, of the pattern's fine ripples: their length and steepness.
+const RIPPLE_FINER: f32 = 0.55;
+const RIPPLE_ROUGH: f32 = 0.7;
+const RIPPLE_ROUGHER: f32 = 2.0;
+// The most its foam covers: past it white water is a blank slab.
+const RIPPLE_WHITEST: f32 = 0.64;
+// Foam gathers on crests and thins in troughs: its share a metre of height, and the most.
+const FOAM_CRESTS: f32 = 4.5;
+const FOAM_CRESTS_MOST: f32 = 0.16;
+// Its rafts: metres across, and what is left of it between them.
+const RAFTS_WIDE: f32 = 0.85;
+const RAFTS_BARE: f32 = 0.35;
+// Its foam: patches, the milk's tile under it (m), how far it is drawn out (s), its relief (m).
 const FIELD_PATCH: f32 = 0.9;
 const FIELD_STREETS: f32 = 2.3;
 const FIELD_RAFTS: f32 = 2.6;
-const FIELD_FINE: f32 = 1.1;
+// The veil's two tiles (m), the first's share, and its bubbles' two.
+const VEIL_WIDE: f32 = 1.3;
+const VEIL_FINE: f32 = 0.53;
+const VEIL_MOSTLY: f32 = 0.72;
+const BUBBLES_WIDE: f32 = 0.33;
+const BUBBLES_FINE: f32 = 0.2;
+// How high foam stands from first film to whole, and from first lumps; how far bubbles open it.
+const FILMS: vec2<f32> = vec2<f32>(-0.52, 0.08);
+const LUMPS: vec2<f32> = vec2<f32>(-0.08, 0.4);
+const BUBBLES_OPEN: f32 = 0.85;
+// Foam under this much is dying.
+const FOAM_LAST: f32 = 0.35;
 const FOAM_TEXELS: f32 = 512.0;
 // Metres the water's point moves to the next pixel across and down, on the pattern's plane.
 var<private> pixel_x: vec2<f32>;
 var<private> pixel_y: vec2<f32>;
 const FIELD_DRAWN: f32 = 0.07;
-const FIELD_RELIEF: f32 = 0.016;
+const FIELD_RELIEF: f32 = 0.028;
 const FIELD_BUMP: f32 = 0.012;
 const FOAM_ROUGH: f32 = 0.75;
 const FOAM_RELIEF: f32 = 0.9;
-// Bubbles' tile (m), the most a thin film and a thick raft cover, how dark foam lies in its dips.
-const FIELD_BUBBLES: f32 = 0.31;
-const FIELD_BEADS: f32 = 0.083;
 // Less foam than this is none: a few flakes over a mirror are scratches on it.
 const FOAM_LEAST: vec2<f32> = vec2<f32>(0.1, 0.34);
-const FOAM_FILM: f32 = 0.3;
-const FOAM_RAFT: f32 = 0.93;
-const FOAM_DIPS: f32 = 0.42;
+const RIPPLE_FOAM: vec2<f32> = vec2<f32>(0.12, 0.62);
+// The most its film and its lumps cover, and how dark it lies in its dips.
+const FOAM_FILM: f32 = 0.66;
+const FOAM_RAFT: f32 = 0.96;
+const FOAM_DIPS: f32 = 0.7;
 // Air beaten into the water under foam: what it scatters, its share at most, how deep it seems (m).
 const MILK: vec3<f32> = vec3<f32>(0.34, 0.46, 0.42);
 const MILK_MOST: f32 = 0.24;
@@ -354,9 +504,22 @@ const TOUCH_FAR: f32 = 0.45;
 // Foam a body beats up, of what its churn asks.
 const CHURN_FOAM: f32 = 0.85;
 // How much whiter foam beaten hardest is: white right through, and lace only round that.
-const FOAM_CORE: f32 = 0.22;
+const FOAM_CORE: f32 = 0.06;
 // Depths (m) between which water on a floor comes to carry its foam.
-const FOAM_FILM_DEEP: vec2<f32> = vec2<f32>(0.015, 0.09);
+const FOAM_FILM_DEEP: vec2<f32> = vec2<f32>(0.004, 0.04);
+// A running front's lip: how wide (m), the speeds and slopes it swells between, its lean.
+const LIP_WIDE: f32 = 0.08;
+const LIP_RUNS: vec2<f32> = vec2<f32>(0.08, 0.4);
+const LIP_STEEP: vec2<f32> = vec2<f32>(0.03, 0.09);
+const LIP_LEAN: f32 = 0.7;
+const LIP_BARE: f32 = 0.1;
+// How deep (m) running water is whole: its front does not fade out as a still edge does.
+const LIP_THIN: f32 = 0.0022;
+// A running film, by its depths (m), and how many times over it bends the floor.
+const FILM_DEEP: vec3<f32> = vec3<f32>(0.012, 0.03, 0.12);
+const FILM_BENDS: f32 = 5.0;
+// Metres off a wall foam is frayed.
+const WALL_FRAYED: f32 = 0.16;
 const TOUCH_SEEN: f32 = 1.5;
 // Metres its edge is torn back along a floor, and the steepest front so torn.
 const FIELD_FRINGE: f32 = 0.14;
@@ -384,6 +547,12 @@ struct Face {
     bump: vec3<f32>,
     // The share of its bending the view through it is spared, 0 unless set.
     steady: f32,
+    // How far the rings of what touches it are still to be drawn on it: its own waves run by them.
+    ringed: f32,
+    // A thrown sheet's alone: how its water thickens along its face (m a metre), and its metres.
+    wedge: vec3<f32>,
+    thick: f32,
+    bends: vec3<f32>,
 };
 
 // Foam drifts together: streets of it and open water between, the more broken the more there is.
@@ -392,37 +561,45 @@ fn gathered(p: vec2<f32>, amount: f32) -> f32 {
     return amount * (0.5 + cloud_noise(p / FIELD_PATCH)) * mix(mix(0.2, 1.2, streets), mix(0.72, 1.12, streets), smoothstep(0.75, 1.0, amount));
 }
 
-// The foam's picture by the pixel's own footprint: along a low look it is long and thin, not wide.
-fn foam_seen(at: vec2<f32>, turn: mat2x2<f32>, size: f32) -> vec2<f32> {
-    return textureSampleGrad(foam_picture, s_mat, at / size, turn * pixel_x / size, turn * pixel_y / size).rg;
+const VEIL_TURN: mat2x2<f32> = mat2x2<f32>(0.8, 0.6, -0.6, 0.8);
+const VEIL_LEVEL: mat2x2<f32> = mat2x2<f32>(1.0, 0.0, 0.0, 1.0);
+
+// The veil by the pixel's own footprint: along a low look it is long and thin, not wide.
+fn veil_seen(at: vec2<f32>, turn: mat2x2<f32>, size: f32) -> vec2<f32> {
+    return textureSampleGrad(foam_veil, s_mat, turn * at / size, turn * pixel_x / size, turn * pixel_y / size).rg;
 }
 
-// The foam's picture at `p`, round 0.
-fn foam_at(p: vec2<f32>, drawn: vec2<f32>, foot: f32) -> f32 {
-    let turn = mat2x2<f32>(0.83, 0.56, -0.56, 0.83);
-    let other = mat2x2<f32>(0.34, -0.94, 0.94, 0.34);
-    let raft = foam_seen(turn * (p + drawn), turn, FIELD_RAFTS).x;
-    let fine = foam_seen(other * (p - drawn), other, FIELD_FINE).y;
-    let bubbles = foam_seen(p, mat2x2<f32>(1.0, 0.0, 0.0, 1.0), FIELD_BUBBLES).y;
-    // Close to, the bubbles themselves are seen, and the finer between them.
-    let near = 1.0 - smoothstep(0.002, 0.01, foot);
-    let close = 1.0 - smoothstep(0.0005, 0.0025, foot);
-    let beads = mix(0.5, foam_seen(turn * p, turn, FIELD_BEADS).y, close);
-    return 1.35 * (raft * (0.52 - 0.2 * near) + fine * (0.36 - 0.06 * near) + bubbles * (0.12 + 0.16 * near) + beads * 0.1 * near - 0.5);
+// How late the veil tears at `p`, round 0: two tiles of it, or its lumps repeat.
+fn foam_at(p: vec2<f32>, drawn: vec2<f32>) -> f32 {
+    return VEIL_MOSTLY * veil_seen(p + drawn, VEIL_LEVEL, VEIL_WIDE).x + (1.0 - VEIL_MOSTLY) * veil_seen(p - drawn, VEIL_TURN, VEIL_FINE).x - 0.5;
 }
 
-// How high foam stands over what `amount` leaves bare, of the flow map's two copies.
-fn field_foam(q0: vec2<f32>, q1: vec2<f32>, w0: f32, w1: f32, drawn: vec2<f32>, amount: f32, foot: f32) -> f32 {
+// Bubbles' holes in the veil: past the eye's reach their mean, so foam far off is as white.
+fn bubbles_at(q0: vec2<f32>, q1: vec2<f32>, w0: f32, w1: f32) -> f32 {
+    let one = veil_seen(q0, VEIL_LEVEL, BUBBLES_WIDE).y * w0 + veil_seen(q1, VEIL_LEVEL, BUBBLES_WIDE).y * w1;
+    let two = veil_seen(q0, VEIL_TURN, BUBBLES_FINE).y * w0 + veil_seen(q1, VEIL_TURN, BUBBLES_FINE).y * w1;
+    return 1.0 - (1.0 - one) * (1.0 - 0.8 * two);
+}
+
+// How high foam `dense` so much stands over what it leaves bare, of its picture's two copies.
+fn foam_stands(q0: vec2<f32>, q1: vec2<f32>, w0: f32, w1: f32, drawn: vec2<f32>, dense: f32) -> f32 {
     // Two pictures' mean is flatter than either: without this foam blurs at each half period.
     let sharp = 1.0 / sqrt(w0 * w0 + w1 * w1);
-    let dense = gathered(q0, amount) * w0 + gathered(q1, amount) * w1;
-    return 0.5 + (foam_at(q0, drawn, foot) * w0 + foam_at(q1, drawn, foot) * w1) * sharp - (1.08 - 1.1 * dense);
+    // The last of it shrinks into its clots: at none, no part of the picture reaches a film.
+    let last = FILMS.x * (1.0 - smoothstep(0.0, FOAM_LAST, dense));
+    return 0.5 + (foam_at(q0, drawn) * w0 + foam_at(q1, drawn) * w1) * sharp - (1.0 - 1.02 * dense) + last;
 }
 
-// x how much foam covers, y its tone: a film where it thins, whole where bubbles lie on bubbles.
-fn foam_lies(here: f32) -> vec2<f32> {
-    let thick = smoothstep(0.0, 0.55, here);
-    return vec2<f32>(smoothstep(-0.16, 0.1, here) * mix(FOAM_FILM, FOAM_RAFT, thick), mix(FOAM_DIPS, 1.0, thick));
+fn field_foam(q0: vec2<f32>, q1: vec2<f32>, w0: f32, w1: f32, drawn: vec2<f32>, amount: f32) -> f32 {
+    return foam_stands(q0, q1, w0, w1, drawn, gathered(q0, amount) * w0 + gathered(q1, amount) * w1);
+}
+
+// x how much foam covers, y its tone: a film of bubbles where it thins, whole on its lumps.
+fn foam_lies(here: f32, bubbles: f32) -> vec2<f32> {
+    let lump = smoothstep(LUMPS.x, LUMPS.y, here);
+    let film = FOAM_FILM * smoothstep(FILMS.x, FILMS.y, here) * (1.0 - BUBBLES_OPEN * bubbles);
+    let whole = FOAM_RAFT * lump * (1.0 - bubbles * (0.6 - 0.42 * lump));
+    return vec2<f32>(film + (1.0 - film) * whole, mix(FOAM_DIPS, 1.0, lump));
 }
 
 // A fall's strands, 0 to 1: water at speed v fell for v / g, so each rides down as it fell.
@@ -439,22 +616,80 @@ fn fall_strands(across: f32, fell: f32, foot: f32) -> f32 {
 }
 
 // Share of air in the water under foam: the rafts' picture out of focus.
-fn field_milk(p: vec2<f32>, amount: f32, foot: f32) -> f32 {
+fn milk_under(p: vec2<f32>, dense: f32, foot: f32) -> f32 {
     let one = mat2x2<f32>(0.83, 0.56, -0.56, 0.83) * p;
     let raft = textureSampleLevel(foam_picture, s_mat, one / FIELD_RAFTS, max(log2(max(foot * FOAM_TEXELS / FIELD_RAFTS, 1.0)), MILK_SOFT)).r;
-    let dense = gathered(p, amount);
     return MILK_MOST * smoothstep(0.8, 1.5, raft + 1.1 * dense);
 }
 
-// How thick a splash's sheet still is there, 0 to 1: it lies on the water thrown, not on the world.
-fn thrown_thick(round: f32, down: f32) -> f32 {
-    let way = vec2<f32>(cos(round * 6.2831853), sin(round * 6.2831853));
-    let on = way * (1.0 + down);
-    let webs = cloud_noise(on * 5.0 + 3.0) * 0.5 + cloud_noise(on * 13.0 + 9.0) * 0.3;
-    // Ligaments run up it, finer toward its rim.
-    let bent = way + 0.05 * (cloud_noise(on * 4.0 + 1.7) - 0.5) * vec2<f32>(-way.y, way.x);
-    let strands = cloud_noise(bent * 17.0 + vec2<f32>(down * 2.6, 5.0)) * 0.5 + cloud_noise(bent * 39.0 + vec2<f32>(0.0, down * 5.5)) * 0.3;
-    return mix(strands, webs, 0.35 + 0.4 * down) * 1.25;
+fn field_milk(p: vec2<f32>, amount: f32, foot: f32) -> f32 {
+    return milk_under(p, gathered(p, amount), foot);
+}
+
+struct Lace {
+    white: f32,
+    tone: f32,
+    milk: f32,
+    // What its relief adds to the normal.
+    bump: vec3<f32>,
+};
+
+// Foam near the eye rides the water its waves run on, picture and all (ADR 0312).
+fn lace_carried(own: Ripple, world: vec3<f32>, foot: f32) -> Lace {
+    var amount = min(own.foam * smoothstep(RIPPLE_FOAM.x, RIPPLE_FOAM.y, own.foam), RIPPLE_WHITEST);
+    if (amount <= 0.01) { return Lace(0.0, 1.0, 0.0, vec3<f32>(0.0)); }
+    let crest = clamp(ripple_height(vec4<f32>(own.at, 1.0)) * FOAM_CRESTS, -FOAM_CRESTS_MOST, FOAM_CRESTS_MOST);
+    let turn = ripple_turn();
+    // The picture lies on her deck: so do the pixel's sides while it is read.
+    let sides = array<vec2<f32>, 2>(pixel_x, pixel_y);
+    pixel_x = (turn * vec3<f32>(sides[0].x, 0.0, sides[0].y)).xz;
+    pixel_y = (turn * vec3<f32>(sides[1].x, 0.0, sides[1].y)).xz;
+    let deck = i32(own.at.z);
+    let p = own.at.xy * RIPPLE_SIDE + ripples_seen.decks[deck].xy;
+    let drifts = textureSampleLevel(ripple_face, scene_sampler, own.at.xy, deck + i32(RIPPLE_DECKS), 0.0);
+    let w0 = ripples_seen.gathered[deck].y;
+    let w1 = 1.0 - w0;
+    let q0 = p + drifts.xy;
+    let q1 = p + drifts.zw + vec2<f32>(31.7, 11.3);
+    // Bare water a metre across between its rafts: one density all over is a hide, not foam.
+    let raft = vec2<f32>(smoothstep(0.32, 0.62, cloud_noise(q0 / RAFTS_WIDE)), smoothstep(0.32, 0.62, cloud_noise(q1 / RAFTS_WIDE))) - 0.5;
+    let rafts = saturate(0.5 + (raft.x * w0 + raft.y * w1) / sqrt(w0 * w0 + w1 * w1));
+    amount = max(amount * mix(RAFTS_BARE, 1.2, rafts) + crest * smoothstep(0.0, 0.3, amount), 0.0);
+    let core = FOAM_CORE * smoothstep(0.5, 0.85, amount);
+    let none = vec2<f32>(0.0);
+    let here = foam_stands(q0, q1, w0, w1, none, amount) + core;
+    let far = clamp(foot * 10.0 - 0.25, 0.0, 1.0);
+    var rise = vec2<f32>(0.0);
+    let stands = smoothstep(-0.2, 0.1, here) * (1.0 - far);
+    if (stands > 0.0) {
+        let dx = vec2<f32>(FIELD_BUMP, 0.0);
+        let ax = foam_stands(q0 + dx, q1 + dx, w0, w1, none, amount) + core;
+        let az = foam_stands(q0 + dx.yx, q1 + dx.yx, w0, w1, none, amount) + core;
+        rise = vec2<f32>(ax - here, az - here) * (FIELD_RELIEF / FIELD_BUMP * stands);
+    }
+    let lies = foam_lies(here, bubbles_at(q0, q1, w0, w1));
+    pixel_x = sides[0];
+    pixel_y = sides[1];
+    let v = turn * normalize(g.camera_pos.xyz - world);
+    let under = v.xz / max(v.y, 0.35) * MILK_DEEP;
+    return Lace(
+        mix(lies.x, amount * amount * 0.6, far),
+        mix(lies.y, 0.85, far),
+        milk_under(q0 - under, amount, foot) * w0 + milk_under(q1 - under, amount, foot) * w1,
+        -vec3<f32>(rise.x, 0.0, rise.y) * turn,
+    );
+}
+
+// A thrown sheet's water with its grain (m), its faces' ripple (m), and how beaded a cord is there.
+fn thrown_water(thick: f32, q: vec2<f32>) -> vec3<f32> {
+    let sway = 0.02 * (cloud_noise(q * vec2<f32>(7.0, 5.0)) - 0.5);
+    let wide = cloud_noise((q + vec2<f32>(sway)) / THROWN_STRANDS);
+    let fine = cloud_noise((q - vec2<f32>(sway)) / (0.4 * THROWN_STRANDS) + vec2<f32>(5.3, 1.7));
+    let beads = cloud_noise(q / 0.011 + vec2<f32>(9.1, 3.3));
+    // Squared: broad thin webs between narrow thick strands.
+    let grain = (wide + 0.6 * fine + 0.4 * beads) * 0.5;
+    let water = thick * (1.0 - THROWN_UNEVEN + THROWN_UNEVEN * 3.2 * grain * grain);
+    return vec3<f32>(water, THROWN_SWELL * wide + THROWN_RIPPLE * (fine + 0.5 * beads), beads);
 }
 
 // Fast water drawn out along its way: its slope across x and z, in two set frames, so none shears.
@@ -472,38 +707,47 @@ fn streaks(q: vec2<f32>, ways: vec2<f32>) -> vec2<f32> {
     return s;
 }
 
-// Rises at once from 0, so the cord's very edge is not a black line.
-fn step_up(x: f32) -> f32 { return smoothstep(0.0, 0.12, x); }
-
+// `across` the way its uv1 x grows: holes where its water is under what it tears at.
 fn thrown_face(i: VsOut, geo: vec3<f32>, across: vec3<f32>, along: vec3<f32>) -> Face {
-    let gone = i.tangent.w;
-    let here = thrown_thick(i.uv.x, i.uv.y);
-    let step = vec2<f32>(0.004, 0.03);
-    let lean = vec2<f32>(thrown_thick(i.uv.x + step.x, i.uv.y), thrown_thick(i.uv.x, i.uv.y + step.y)) - here;
-    // It tears from its rim down, and by the end of its life there are only threads of it.
-    let tears = mix(-0.03, 0.92, pow(gone, 0.95)) + THROWN_RIM * pow(saturate(1.0 - i.uv.y), 2.2);
-    let over = here - tears;
+    let tears = mat.see_flow.z;
+    let thick = max(i.tangent.w, 0.0);
+    let q = i.uv1 * THROWN_RIDES;
+    let water = thrown_water(thick, q);
+    let beside = thrown_water(thick + i.uv.x * THROWN_STEP, q + vec2<f32>(THROWN_STEP, 0.0));
+    let below = thrown_water(thick + i.uv.y * THROWN_STEP, q + vec2<f32>(0.0, THROWN_STEP));
+    let slope = (vec2<f32>(beside.x, below.x) - vec2<f32>(water.x)) / THROWN_STEP;
+    let ripple = (vec2<f32>(beside.y, below.y) - vec2<f32>(water.y)) / THROWN_STEP;
+    let steep = max(length(slope), 1e-4);
+    // No fatter than the film about it can feed: its last threads go without an outline.
+    let round = THROWN_CORD * (0.4 + 1.2 * water.z) * saturate(2.5 * (thick / tears - 1.0));
+    // In from the nearest hole's edge, in cord radii: half round to 1, sunk back into the film by 3.
+    let t = max(water.x - tears, 0.0) / max(steep * round, 1e-7);
+    let u = saturate(1.0 - t);
+    let back = saturate(0.5 * (t - 1.0));
+    let cord = 2.0 * round * select(1.0 - back * back * (3.0 - 2.0 * back), sqrt(1.0 - u * u), t < 1.0);
+    let rises = select(-6.0 * back * (1.0 - back), min(2.0 * u / sqrt(max(1.0 - u * u, 1e-4)), THROWN_CORD_STEEP), t < 1.0);
+    let lean = slope + slope * (rises / steep);
+    let here = water.x + cord;
     var f: Face;
-    // Its torn edge is drawn round by its own skin: a cord that takes the light on one side.
-    let cord = saturate(over / THROWN_CORD);
-    let round = THROWN_ROUND * (1.0 - cord) * step_up(cord);
-    let outward = lean / max(length(lean), 1e-4);
-    let bent = lean * THROWN_RELIEF + outward * round;
-    f.n = normalize(geo - across * bent.x - along * bent.y);
-    f.keep = smoothstep(0.0, 0.07, over) * (1.0 - smoothstep(THROWN_THINS.x, THROWN_THINS.y, gone));
-    // A hole's edge draws up into a thick white thread; the film between is clear.
-    let thread = 1.0 - smoothstep(0.04, THROWN_CORD, over);
-    f.keep *= mix(THROWN_FILM, 1.0, thread);
-    f.white = clamp(THROWN_WHITE * thread + 0.06 * here, 0.0, 0.85);
-    f.tone = mix(0.7, 1.0, here);
-    f.lost = 0.004;
-    f.milk = 0.0;
+    f.wedge = across * lean.x + along * lean.y;
+    f.thick = here;
+    let rippled = across * ripple.x + along * ripple.y;
+    let bends = f.wedge * ((WATER_IOR - 1.0) * THROWN_BENDS) + rippled * THROWN_WOBBLE;
+    f.bends = bends / max(1.0, length(bends) / THROWN_BEND_MOST);
+    // Each of its two faces leans by half its wedge.
+    let relief = f.wedge * (0.5 * THROWN_RELIEF) + rippled;
+    f.n = normalize(geo - relief / max(1.0, length(relief) / THROWN_STEEPEST));
+    f.keep = smoothstep(0.0, THROWN_SOFT * tears, water.x - tears);
+    f.white = THROWN_WHITE * smoothstep(THROWN_CHURNED.x, THROWN_CHURNED.y, water.x);
+    f.tone = 1.0;
+    f.lost = 0.002;
+    f.milk = THROWN_MILK * smoothstep(THROWN_MILKY.x, THROWN_MILKY.y, here);
     f.bump = vec3<f32>(0.0);
     return f;
 }
 
 // Still water's ripples run on the world's level, as they always have.
-fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
+fn water_face(i: VsOut, geo: vec3<f32>, foot: f32, side: f32) -> Face {
     let shape = mat.see_shape;
     let kind = mat.see_flow.x;
     let t = g.clock.x;
@@ -513,6 +757,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     f.tone = 1.0;
     f.milk = 0.0;
     f.bump = vec3<f32>(0.0);
+    f.ringed = 1.0;
     if (kind < 0.5) {
         let rip = water_ripples(i.world.xz, t, shape.z, shape.y, RIPPLE_SOFTER, foot);
         f.n = normalize(geo + vec3<f32>(-rip.slope.x, 0.0, -rip.slope.y));
@@ -520,7 +765,8 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         // Still water foams too where a body beats it.
         let churn = CHURN_FOAM * water_churn(i.world);
         if (churn > 0.01) {
-            let lies = foam_lies(field_foam(i.world.xz, i.world.xz + vec2<f32>(31.7, 11.3), 0.5, 0.5, vec2<f32>(0.0), churn, foot));
+            let q1 = i.world.xz + vec2<f32>(31.7, 11.3);
+            let lies = foam_lies(field_foam(i.world.xz, q1, 0.5, 0.5, vec2<f32>(0.0), churn), bubbles_at(i.world.xz, q1, 0.5, 0.5));
             f.white = lies.x;
             f.tone = lies.y;
         }
@@ -539,7 +785,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         let down = i.tangent.xyz - geo * dot(i.tangent.xyz, geo);
         along = select(normalize(cross(geo, vec3<f32>(1.0, 0.0, 0.0))), normalize(down), dot(down, down) > 1e-8);
         across = cross(along, geo);
-        if (i.uv.y >= 2.0) {
+        if (i.uv.y >= 2.0 && mat.see_flow.w < 0.5) {
             // A step's fall carries the way across it: read off its lumps, its strands would coil.
             across = i.tangent.xyz;
             along = normalize(cross(geo, across));
@@ -553,7 +799,7 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     }
     let p = vec2<f32>(dot(i.world, across), dot(i.world, along));
 
-    if (sheet && mat.see_flow.w > 0.5) { return thrown_face(i, geo, across, along); }
+    if (sheet && mat.see_flow.w > 0.5) { return thrown_face(i, geo, across * side, along); }
     if (sheet) {
         // A stair's falls are told apart by the twos in their v, or each repeats the last.
         let one = floor(i.uv.y * 0.5);
@@ -601,10 +847,16 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     if (field) {
         steep = shape.y * mix(FIELD_CALM, FIELD_CHOPPY, clamp(i.uv.y, 0.0, 1.0));
     }
-    let r0 = water_ripples(q0, t, len, steep, softer, foot);
-    let r1 = water_ripples(q1, t, len, steep, softer, foot);
-    var slope = r0.slope * w0 + r1.slope * w1;
-    f.lost = r0.lost * w0 + r1.lost * w1;
+    var own = Ripple(vec3<f32>(0.0), 0.0, 0.0, 0.0, vec3<f32>(0.0));
+    if (field) { own = ripple_seen(i.world, foot); }
+    var slope = vec2<f32>(0.0);
+    if (own.holds < 1.0) {
+        let r0 = water_ripples(q0, t, len, steep, softer, foot);
+        let r1 = water_ripples(q1, t, len, steep, softer, foot);
+        slope = (r0.slope * w0 + r1.slope * w1) * (1.0 - own.holds);
+        f.lost = (r0.lost * w0 + r1.lost * w1) * (1.0 - own.holds);
+    }
+    f.lost += own.lost * own.holds;
     if (field) {
         // Small ripples in drifting patches: without them still water is a pane of plastic.
         let patches = smoothstep(0.25, 0.75, cloud_noise(p * 0.8 + vec2<f32>(t * 0.11, -t * 0.07)));
@@ -612,7 +864,10 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
 
         // Fast water is broken small: less of the broad swell, more of the fine, nothing mirrored whole.
         slope *= 1.0 - FAST_FLATTER * fast;
-        let fine = water_ripples(p, t, len * FINE_LENGTH, FINE_STEEP * (0.25 + patches + FAST_FINER * fast), softer, foot);
+        let finer = mix(1.0, RIPPLE_FINER, own.holds);
+        // Beaten water is rough all over: without it, waves near the eye are poured glass.
+        let rough = 1.0 + own.holds * (RIPPLE_ROUGH + RIPPLE_ROUGHER * clamp(i.uv.y, 0.0, 1.0));
+        let fine = water_ripples(p, t, len * FINE_LENGTH * finer, finer * rough * FINE_STEEP * (0.25 + patches + FAST_FINER * fast), softer, foot);
         slope += fine.slope;
         f.lost += fine.lost + FAST_LOST * fast;
         f.steady = FAST_STEADY * fast;
@@ -626,21 +881,23 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
         // Water standing steep is broken water: it mirrors nothing sharply.
         f.lost += FIELD_LEANS_LOST * smoothstep(0.12, 0.5, length(geo.xz) / max(geo.y, 0.2));
     }
-    f.n = normalize(geo - across * slope.x - along * slope.y);
+    f.n = normalize(geo - across * slope.x - along * slope.y - own.lean * own.holds);
+    f.ringed = 1.0 - own.holds;
 
     if (field) {
-        let amount = max(i.uv.x * smoothstep(FOAM_LEAST.x, FOAM_LEAST.y, i.uv.x), CHURN_FOAM * water_churn(i.world));
+        var amount = 0.0;
+        if (own.holds < 1.0) { amount = max(i.uv.x * smoothstep(FOAM_LEAST.x, FOAM_LEAST.y, i.uv.x), CHURN_FOAM * water_churn(i.world)); }
         if (amount > 0.01) {
             let drawn = carried * FIELD_DRAWN;
             let shift = vec2<f32>(31.7, 11.3);
             let q2 = q1 + shift;
             let core = FOAM_CORE * smoothstep(0.5, 0.85, amount);
-            let here = field_foam(q0, q2, w0, w1, drawn, amount, foot) + core;
+            let here = field_foam(q0, q2, w0, w1, drawn, amount) + core;
             let dx = vec2<f32>(FIELD_BUMP, 0.0);
-            let ax = field_foam(q0 + dx, q2 + dx, w0, w1, drawn, amount, foot) + core;
-            let az = field_foam(q0 + dx.yx, q2 + dx.yx, w0, w1, drawn, amount, foot) + core;
+            let ax = field_foam(q0 + dx, q2 + dx, w0, w1, drawn, amount) + core;
+            let az = field_foam(q0 + dx.yx, q2 + dx.yx, w0, w1, drawn, amount) + core;
             let far = clamp(foot * 10.0 - 0.25, 0.0, 1.0);
-            let lies = foam_lies(here);
+            let lies = foam_lies(here, bubbles_at(q0, q2, w0, w1));
             f.white = mix(lies.x, amount * amount * 0.6, far);
             f.tone = mix(lies.y, 0.85, far);
             let v = normalize(g.camera_pos.xyz - i.world);
@@ -649,14 +906,21 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
             let rise = smoothstep(-0.2, 0.1, here) * vec2<f32>(ax - here, az - here) * (FIELD_RELIEF / FIELD_BUMP * (1.0 - far));
             f.bump = -across * rise.x - along * rise.y;
         }
+        if (own.holds > 0.0) {
+            let lace = lace_carried(own, i.world, foot);
+            f.white = mix(f.white, lace.white, own.holds);
+            f.tone = mix(f.tone, lace.tone, own.holds);
+            f.milk = mix(f.milk, lace.milk, own.holds);
+            f.bump = mix(f.bump, lace.bump, own.holds);
+        }
         return f;
     }
 
     if (froth) {
         let out = select(0.0, length(i.uv - vec2<f32>(0.5)) * 2.0, mat.see_flow.w > 0.5);
         let amount = mix(FROTH_MOST, FROTH_RIM, smoothstep(0.1, 1.0, out));
-        let here = field_foam(q0, q1 + vec2<f32>(31.7, 11.3), w0, w1, vec2<f32>(0.0), amount, foot);
-        let lies = foam_lies(here);
+        let q2 = q1 + vec2<f32>(31.7, 11.3);
+        let lies = foam_lies(field_foam(q0, q2, w0, w1, vec2<f32>(0.0), amount), bubbles_at(q0, q2, w0, w1));
         f.white = lies.x;
         f.tone = lies.y;
         f.keep = 1.0 - smoothstep(0.6, 1.0, out + 0.5 * (cloud_noise(p / FROTH_RAGGED) - 0.5) * out);
@@ -666,8 +930,8 @@ fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
     let amount = max(run, CHURN_FOAM * water_churn(i.world));
     if (amount > 0.01) {
         let drawn = carried * FIELD_DRAWN;
-        let here = field_foam(q0, q1 + vec2<f32>(31.7, 11.3), w0, w1, drawn, amount, foot);
-        let lies = foam_lies(here);
+        let q2 = q1 + vec2<f32>(31.7, 11.3);
+        let lies = foam_lies(field_foam(q0, q2, w0, w1, drawn, amount), bubbles_at(q0, q2, w0, w1));
         let far = clamp(foot * 10.0 - 0.25, 0.0, 1.0);
         f.white = mix(lies.x, amount * amount * 0.6, far);
         f.tone = mix(lies.y, 0.85, far);
@@ -723,6 +987,13 @@ fn field_torn(at: vec2<f32>) -> f32 {
     return 1.35 * cloud_noise(at / (FIELD_RAGGED * 1.6)) + 0.12 * cloud_noise(at / (FIELD_RAGGED * 0.3));
 }
 
+// A running front's: round tongues with sharp bays between, as a wave leaves on a beach.
+fn field_lobes(at: vec2<f32>) -> f32 {
+    let a = abs(2.0 * cloud_noise(at / 0.34 + vec2<f32>(0.0, g.clock.x * 0.4)) - 1.0);
+    let b = abs(2.0 * cloud_noise(at / 0.13 + vec2<f32>(4.1, g.clock.x * 0.7)) - 1.0);
+    return 1.3 - 1.1 * sqrt(a) - 0.3 * sqrt(b);
+}
+
 // xyz the way out of the wall, leg or post the water meets here, w 1 at it to 0 TOUCH metres off.
 fn water_touch(world: vec3<f32>, uv: vec2<f32>, straight: vec4<f32>, field: bool, foot: f32) -> vec4<f32> {
     let none = vec4<f32>(0.0);
@@ -751,9 +1022,11 @@ fn water_touch(world: vec3<f32>, uv: vec2<f32>, straight: vec4<f32>, field: bool
 
 // `wx`, `wy`: how far the face's point moves in the world to the next pixel across and down.
 fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> vec4<f32> {
-    // Seen from under its face (an eye under water): not drawn, as before.
-    if (!front) { discard; }
-    let geo = normalize(i.normal);
+    let thrown = mat.see_flow.x > 1.5 && mat.see_flow.x < 2.5 && mat.see_flow.w > 0.5;
+    // Seen from under its face (an eye under water): not drawn, as before; a thrown sheet has two.
+    if (!front && !thrown) { discard; }
+    let side = select(-1.0, 1.0, front);
+    let geo = normalize(i.normal) * side;
     let to_eye = g.camera_pos.xyz - i.world;
     let dist = length(to_eye);
     let v = to_eye / max(dist, 1e-4);
@@ -761,7 +1034,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let scatter = mat.see_scatter.rgb;
     let shape = mat.see_shape;
 
-    var face = water_face(i, geo, foot);
+    var face = water_face(i, geo, foot, side);
     if (mat.see_flow.x > 2.5 && mat.see_flow.x < 3.5) {
         return froth_out(i, face);
     }
@@ -775,6 +1048,8 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     // The depth step a pixel on, so a gently rising floor gets a line of scum, not a plate.
     var step_px = 0.0;
     var lies = 0.0;
+    // The way the water deepens along its face.
+    var deepens = vec3<f32>(0.0);
     if (edged && under < shape.w + 2.0 * EDGE_STEP_MOST) {
         let sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
         let sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
@@ -783,13 +1058,33 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
         step_px = min(max(abs(ux - under), abs(uy - under)), EDGE_STEP_MOST);
         let floor_n = cross(sx.xyz - straight.xyz, sy.xyz - straight.xyz) + vec3<f32>(1e-9, 0.0, 0.0);
         lies = smoothstep(0.75, 0.95, abs(normalize(floor_n).y));
+        deepens = wx * ((ux - under) / max(dot(wx, wx), 1e-12)) + wy * ((uy - under) / max(dot(wy, wy), 1e-12));
     }
     let field = mat.see_flow.x > 3.5;
-    // A film on a floor is too thin to carry foam: white on it lies there as a picture.
-    face.white *= mix(1.0, smoothstep(FOAM_FILM_DEEP.x, FOAM_FILM_DEEP.y, under), select(0.0, lies, field));
+    // Where it runs, its front comes on in lobes, swells to a lip and pushes its foam before it.
+    let runs = select(0.0, lies * smoothstep(LIP_RUNS.x, LIP_RUNS.y, i.tangent.w), field);
+    // A still film on a floor is too thin to carry foam: white on it lies there as a picture.
+    let films = mix(smoothstep(FOAM_FILM_DEEP.x, FOAM_FILM_DEEP.y, under), 1.0, runs);
+    face.white *= mix(1.0, films, select(0.0, lies, field));
     var n = face.n;
-    if (!sheet) {
-        let rings = water_rings(i.world, foot) * (1.0 - 0.7 * face.white);
+    var deep = max(under, 0.0);
+    if (field) {
+        // Torn along the floor: a front that comes on steep is torn as far back as a shallow one.
+        let steep = lies * min(step_px / max(foot, 1e-5), FIELD_FRONT);
+        let torn = mix(field_torn(i.world.xz), field_lobes(i.world.xz), runs);
+        deep = max(deep - max(FIELD_EDGE * 0.6, steep * FIELD_FRINGE) * torn, 0.0);
+        // A flat film has no lip: its triangles would each show one.
+        let lip = runs * smoothstep(LIP_STEEP.x, LIP_STEEP.y, steep) * (1.0 - smoothstep(0.0, LIP_WIDE, deep / max(steep, 0.02)));
+        n = normalize(n - deepens / max(length(deepens), 1e-6) * (LIP_LEAN * lip));
+        // Clear water leads, its foam behind it: white to the very edge is paper laid on the floor.
+        face.white *= mix(1.0, smoothstep(0.0, LIP_BARE, deep / max(steep, 0.02)), runs);
+        // Against a wall it breaks up unevenly: whole to the last pixel, it is a slab sawn off there.
+        let ragged = cloud_noise(i.world.xz * 11.0 + vec2<f32>(g.clock.x * 0.9, 3.0));
+        let off = distance(i.world, straight.xyz) + WALL_FRAYED * (1.0 - 1.6 * ragged);
+        face.white *= 1.0 - select(0.0, (1.0 - lies) * (1.0 - smoothstep(0.0, WALL_FRAYED, off)), edged);
+    }
+    if (!sheet && face.ringed > 0.0) {
+        let rings = water_rings(i.world, foot) * ((1.0 - 0.7 * face.white) * face.ringed);
         n = normalize(n - vec3<f32>(rings.x, 0.0, rings.y));
     }
     let still = clamp(mat.params.y, 0.02, 1.0);
@@ -801,7 +1096,12 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     n = normalize(n + touch.xyz * (TOUCH_LEAN * touch.w));
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
     // Less what a level face would bend it: that steady shift throws the view off the screen.
-    let bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * (shape.x * (1.0 - face.steady));
+    var bend = (refract(-v, n, 1.0 / WATER_IOR) - refract(-v, geo, 1.0 / WATER_IOR)) * (shape.x * (1.0 - face.steady));
+    // A sheet with two faces bends as a prism does, toward where it is thicker.
+    if (thrown) { bend = face.bends; }
+    // Bent by its own centimetre a film shows nothing, and its foam seems to lie on a dry floor.
+    let film = runs * smoothstep(0.0, FILM_DEEP.x, deep) * (1.0 - smoothstep(FILM_DEEP.y, FILM_DEEP.z, deep));
+    bend *= 1.0 + FILM_BENDS * film;
     // Close to the eye a whole bend leaps across the view and breaks on whatever stands there.
     let near = select(1e9, dist * FIELD_BEND_NEAR, mat.see_flow.x > 3.5);
     let far = min(min(thick0, near), select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
@@ -823,7 +1123,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     }
     var thick = select(WATER_DEEPEST, min(distance(i.world, behind.xyz), WATER_DEEPEST), behind.w > 0.5);
     if (sheet) {
-        thick = mat.see_flow.z / max(abs(dot(v, geo)), 0.2);
+        thick = select(mat.see_flow.z, face.thick, thrown) / max(abs(dot(v, geo)), 0.2);
     }
     let through = exp(-absorb * thick);
 
@@ -852,15 +1152,7 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let scum = SCUM_COVER * edge * (0.4 + 0.6 * broken) * (1.0 - face.white) * select(1.0, FIELD_SCUM, field);
     let cover = scum + face.white;
     var whole = max(band * EDGE_THIN, step_px * EDGE_PX);
-    var deep = max(under, 0.0);
-    if (field) {
-        let torn = field_torn(i.world.xz);
-        whole = max(whole, 1.6 * FIELD_EDGE);
-        // Torn along the floor: a front that comes on steep is torn as far back as a shallow one.
-        let steep = lies * min(step_px / max(foot, 1e-5), FIELD_FRONT);
-        let back = max(FIELD_EDGE * 0.6, steep * FIELD_FRINGE);
-        deep = max(deep - back * torn, 0.0);
-    }
+    if (field) { whole = max(whole, mix(1.6 * FIELD_EDGE, LIP_THIN, runs)); }
     // Thinned out over a floor it runs onto; against a wall it stands whole, or it stops short of it.
     let onto = select(1.0, lies, field);
     let thin = select(1.0, mix(1.0, smoothstep(0.0, whole, deep), onto), edged);
@@ -868,10 +1160,12 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     let nv = max(dot(n, v), 1e-4);
-    let fv = clear_fresnel(WATER_F0, nv, rough) * (1.0 - face.white) * mix(1.0, POLARISED, smoothstep(POLARISED_FROM, POLARISED_FULL, nv));
+    let lens = select(0.0, THROWN_LENS * smoothstep(THROWN_LENSED.x, THROWN_LENSED.y, length(face.wedge)), thrown);
+    let f0 = max(select(WATER_F0, THROWN_F0, thrown), lens);
+    let fv = clear_fresnel(f0, nv, rough) * (1.0 - face.white) * mix(1.0, select(POLARISED, 1.0, thrown), smoothstep(POLARISED_FROM, POLARISED_FULL, nv));
     let r = reflect(-v, n);
     // No more air than there is water to hold it.
-    let milk = face.milk * (1.0 - exp(-8.0 * max(under, 0.0))) * (1.0 - cover);
+    let milk = face.milk * max(1.0 - exp(-8.0 * max(under, 0.0)), 0.4 * film) * (1.0 - cover);
     // A bubble's side toward the eye is the lighter, whatever lights it.
     let relief = clamp(1.0 + FOAM_RELIEF * dot(face.bump, v), 0.55, 1.25);
     let foamed = normalize(n + face.bump * face.white);
@@ -886,10 +1180,10 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
     let on_screen = water_screen_mirror(i.world, reflect(-v, normalize(n + aside)), face.lost, i.clip.xy);
     var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a) * fv;
     // A crest's lip, thin against the light behind it.
-    lit += falling * (LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) * (1.0 - face.white));
-    lit += clear_glint(n, v, vec3<f32>(WATER_F0), rough) * sun * (1.0 - face.white);
+    lit += falling * ((LIP_LIGHT * pow(saturate(1.0 - nv), 6.0) + THROWN_GATHERS * lens) * (1.0 - face.white));
+    lit += clear_glint(n, v, vec3<f32>(f0), rough) * sun * (1.0 - face.white);
     lit += (body * (1.0 - fv) + TOUCH_LIGHT * touch.w * touch.w * (1.0 - face.white) * (0.5 + broken)) * falling;
-    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(WATER_F0), body, rough, i.layers);
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, foamed, geo, v, vec3<f32>(f0), body, rough, i.layers);
     if (mat.emissive.g > 0.0) {
         lit += mat.emissive.rgb * ((1.0 - fv) * risen(i.world, refract(-v, n, 1.0 / WATER_IOR)));
     }
@@ -910,6 +1204,13 @@ fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> 
             let along = abs(dot(normalize(cross(ex, ey) + vec3<f32>(1e-9, 0.0, 0.0)), geo));
             keep *= mix(smoothstep(0.0, FALL_FOOT, gap), 1.0, smoothstep(0.6, 0.9, along));
         }
+    }
+    if (thrown) {
+        // What is behind stays as drawn, other water too: the bend adds only what it moves.
+        let seen = dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let flat = textureSampleLevel(scene_color, scene_sampler, uv0, 0.0).rgb;
+        let shifted = select(vec3<f32>(0.0), (bg - flat) * passed, behind.w > 0.5);
+        return vec4<f32>((min(own * pre_exposure(), vec3<f32>(60000.0)) + shifted) * keep, keep * (1.0 - seen));
     }
     if (sheet && behind.w < 0.5) {
         // The sky is not in the scene's copy: what is drawn behind shows through, unbent, as glass.

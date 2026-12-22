@@ -133,6 +133,28 @@ impl SinkingShow {
         scene::piece_matrix(then, now, piece, alpha)
     }
 
+    /// The world matrix of the standing piece a world point is on, else nearest along her.
+    pub fn matrix_about(&self, then: &Seen, now: &Seen, alpha: f64, point: Vec3) -> Mat4 {
+        let Some(plan) = self.scene.plan() else {
+            return scene::piece_matrix(then, now, 0, alpha);
+        };
+        let off = |piece: i32| {
+            let matrix = scene::piece_matrix(then, now, piece, alpha);
+            let local = matrix.inverse().transform_point3(point);
+            let past = plan.spans.get(piece as usize).map_or(0.0, |span| {
+                let along = local.x as f64;
+                (span.x - along).max(along - span.y).max(0.0) as f32
+            });
+            (Vec3::new(past, local.y, local.z).length_squared(), matrix)
+        };
+        (scene::standing(now).into_iter().map(off))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or_else(
+                || scene::piece_matrix(then, now, 0, alpha),
+                |(_, matrix)| matrix,
+            )
+    }
+
     pub fn piece_along(&self, now: &Seen, x: f32) -> i32 {
         match self.scene.plan() {
             Some(plan) => plan.along(&scene::standing(now), x as f64),

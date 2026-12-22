@@ -384,7 +384,7 @@ impl OceanGpu {
                 sampler: &sampler,
             },
         );
-        let foam = crate::sea_foam::texture(device, queue);
+        let foam = crate::sea_foam::texture(device, queue, "sea foam", crate::sea_foam::picture());
         let parts = Parts {
             uniform: &uniform,
             sim: &sim,

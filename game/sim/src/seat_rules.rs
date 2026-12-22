@@ -42,7 +42,8 @@ pub struct SeatRules {
     pub shove_mult: f64,
     pub shove_stagger: f64,
     pub knocks_loose: i32,
-    pub keeps_held: i32,
+    /// 0…1: each bonus a shove would knock out of its hands goes at this chance (Steady, ADR 0284).
+    pub loose_chance: f64,
     pub finds: i32,
 }
 
@@ -145,7 +146,7 @@ impl SeatRules {
             shove_mult: 1.0,
             shove_stagger: 0.0,
             knocks_loose: 0,
-            keeps_held: 0,
+            loose_chance: 1.0,
             finds: 0,
         };
         if let Some(held) = held {
@@ -194,7 +195,7 @@ impl SeatRules {
         self.shove_mult += bonus.shove_mult - 1.0;
         self.shove_stagger += bonus.shove_stagger;
         self.knocks_loose += bonus.knocks_loose;
-        self.keeps_held += bonus.keeps_held;
+        self.loose_chance *= bonus.loose_share;
         self.finds += bonus.finds;
     }
 

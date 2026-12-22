@@ -44,8 +44,8 @@ pub struct BonusKind {
     /// Seconds.
     pub shove_stagger: f64,
     pub knocks_loose: i32,
-    /// How many fewer of its holder's bonuses a shove knocks loose (Steady, ADR 0139).
-    pub keeps_held: i32,
+    /// 0…1: what one copy leaves of the chance a shove knocks each held bonus loose (Steady).
+    pub loose_share: f64,
     /// How many nearest bonuses one copy points to; a bot holding it looks farther.
     pub finds: i32,
 }
@@ -75,7 +75,7 @@ impl Default for BonusKind {
             shove_mult: 1.0,
             shove_stagger: 0.0,
             knocks_loose: 0,
-            keeps_held: 0,
+            loose_share: 1.0,
             finds: 0,
         }
     }
@@ -103,7 +103,7 @@ impl BonusKind {
             || self.shove_mult != 1.0
             || self.shove_stagger > 0.0
             || self.knocks_loose > 0
-            || self.keeps_held > 0
+            || self.loose_share != 1.0
             || self.finds > 0
     }
 
@@ -162,13 +162,16 @@ impl BonusKind {
         if self.undertow_reach < 0.0
             || self.shove_stagger < 0.0
             || self.knocks_loose < 0
-            || self.keeps_held < 0
             || self.finds < 0
         {
             found.push(
-                "bonus kind: an undertow reach, a stagger, a count knocked loose, kept and found of 0 or more"
+                "bonus kind: an undertow reach, a stagger, a count knocked loose and found of 0 or more"
                     .into(),
             );
+        }
+
+        if self.loose_share < 0.0 || self.loose_share > 1.0 {
+            found.push("bonus kind: a loose share within 0…1".into());
         }
 
         let Some(rules) = rules else {

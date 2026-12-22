@@ -1,6 +1,6 @@
 # 0231 — A thrown sheet thins away as it ages
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18); superseded in part by 0247
 
 ## Context
 

@@ -37,7 +37,7 @@ Playable, pre-release. You play solo against bots or online with others: menu, m
 - The match is heard through the Unity game's MatchAudio ([ADR 0008](docs/adr/0008-match-audio.md)). The HUD, the knockout feed, the menus and the results are ported from the Unity game.
 
 **Not yet**
-- Her rooms do not all make sense yet: the room check ([ADR 0148](docs/adr/0148-her-rooms-checked-for-sense.md)) finds 287 things wrong across the fleet, 280 of them on the Titanic (doorways with no leaf, third-class tables with no seats, the smaller ships' bare galleys).
+- Her rooms do not all make sense yet: the room check ([ADR 0148](docs/adr/0148-her-rooms-checked-for-sense.md)) finds 229 things wrong across the fleet, 222 of them on the Titanic (doorways with no leaf, rooms missing what their names promise, the smaller ships' bare galleys).
 - Crowd mode's frame p99 (17.1 ms) was just over the 16.7 ms target when last measured (2026-12-06, commit `be914bb`, see [Benchmarks](#benchmarks)).
 - Godot's and Unity's columns in the benchmark table come from ADR 0001, not from runs on the same machine.
 

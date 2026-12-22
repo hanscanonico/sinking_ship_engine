@@ -64,11 +64,12 @@ struct Lobby {
 
 impl Lobby {
     fn new(seats: i32) -> Lobby {
-        // No scrambling, holds or soaking (ADR 0106, 0160): bots must stand where the checks expect.
+        // No scrambling, holds, soaking or jumps (ADR 0106, 0160, 0301): bots stand as checked.
         let mut made = sinking::breaking(seats, None);
         let mut rules = (*made.rules).clone();
         rules.scramble_and_hang = false;
         rules.soak_dries = 0.0;
+        rules.mount_control = 0.0;
         made.rules = Arc::new(rules);
         let config: Arc<MatchConfig> = Arc::new(made);
         let mut sim = MatchSim::create(&config);
@@ -109,7 +110,7 @@ impl Lobby {
 /// The seats it sees come from the framing all share; those it remembers are framed here.
 #[test]
 fn every_bot_is_shown_what_it_would_have_framed_alone() {
-    // Seven: a match of these bots in which some ride the half she turns (ADR 0225 moved 8's).
+    // Seven: a match of these bots in which some ride the half she turns (ADR 0311 moved 8's).
     let mut lobby = Lobby::new(7);
     let once = SeenOnce::of(&lobby.sim.config);
     let (mut turned, mut partly, mut remembered, mut ticks) = (0u64, 0u64, 0u64, 0u64);

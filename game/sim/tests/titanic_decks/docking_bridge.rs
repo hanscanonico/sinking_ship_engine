@@ -194,7 +194,8 @@ fn a_body_falling_past_the_bridge_edge_by_a_ladder_head_is_held_off_it() {
         ladders[1]
     };
     let head = starboard.area.end().x;
-    let mut sim = sims::sim(1, None, Some(layout().clone()));
+    // Flat-footed as the reference: a round foot rides the edge (ADR 0271, `movement`).
+    let mut sim = sims::sim_with(layout().clone(), |rules| rules.foot_round = 0.0);
     let dry = bots::flooded(layout(), -layout().freeboard, &IndexMap::new());
     bots::hold(&mut sim, &dry);
     let side = starboard.area.end().y + 0.25;

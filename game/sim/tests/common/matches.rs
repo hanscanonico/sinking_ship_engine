@@ -18,12 +18,23 @@ pub fn rules() -> BrawlRules {
     BrawlRules::load_default(&root()).expect("brawl rules")
 }
 
-/// For the reference's goldens: none of what is ours since (ADR 0106, 0110, 0160).
+/// The reference's goldens: ours off (ADR 0106, 0110, 0160, 0264, 0271, 0275, 0280, 0288, 0291).
 pub fn reference_rules() -> BrawlRules {
     let mut rules = rules();
+    rules.outlast_a_piece = false;
     rules.scramble_and_hang = false;
     rules.soak_dries = 0.0;
     rules.fast_radii = f64::INFINITY;
+    rules.rail_near = false;
+    rules.corner_rest = 0.0;
+    rules.foot_round = 0.0;
+    rules.end_bevel = 0.0;
+    rules.backed_reach = 0.0;
+    rules.grab_buffer = 0.0;
+    rules.slam_speed = 0.0;
+    rules.mount_control = 0.0;
+    rules.fall_over_speed = 0.0;
+    rules.grab_touching = false;
     rules
 }
 

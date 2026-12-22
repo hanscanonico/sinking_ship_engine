@@ -84,6 +84,7 @@ pub fn layout(name: &str) -> ShipLayout {
     let mut layout = ShipLoaders::read_ship_layout(&value, &file, Some(&kinds))
         .unwrap_or_else(|error| panic!("{error}"));
     layout.resource_name = name.to_string();
+    layout.loosen(&kinds);
     layout
 }
 

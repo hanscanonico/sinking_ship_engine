@@ -1838,6 +1838,15 @@ msgstr "Ihre Lichter fallen aus"
 msgid "Her lights come back"
 msgstr "Ihre Lichter kommen wieder"
 
+msgid "PRESSURE — STAND CLEAR"
+msgstr "DRUCK — WEG DA"
+
+msgid "Her plates strain"
+msgstr "Ihre Platten ächzen"
+
+msgid "A room bursts"
+msgstr "Ein Raum platzt auf"
+
 msgid "A furnace is drowned"
 msgstr "Ein Kesselfeuer säuft ab"
 

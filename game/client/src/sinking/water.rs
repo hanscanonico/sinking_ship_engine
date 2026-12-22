@@ -5,6 +5,7 @@ use super::water_look::*;
 use crate::match_loop::Seen;
 use drawing::flood_field::{FloodField, Flooding, Wader};
 use drawing::flood_mesh::{self, FloodMesh, FloodMesher, WetDecks};
+use drawing::flood_ripples;
 use drawing::flood_soundings::Soundings;
 use drawing::inner_pours::{self, InnerPours, Placed, Shape};
 use drawing::inner_water::{self, Fronts, InnerWater};
@@ -14,8 +15,9 @@ use drawing::pour_spray::{self, Foot, PourSpray};
 use drawing::water_flow::WaterFlow;
 use glam::{Mat4, Vec2, Vec3};
 use shoal_render::{
-    lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialHandle, MeshData, MeshHandle,
-    Renderer, Vertex, Wet, WetLayer, WetMap, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    lumens_to_candela, ripple_column, DrawItem, LightKind, LocalLight, MaterialHandle, MeshData,
+    MeshHandle, Renderer, RippleDeck, RippleMap, Vertex, Wet, WetLayer, WetMap, LAYER_INSIDE,
+    LAYER_NO_SEA, LAYER_OPEN_AIR, RIPPLE_WALL,
 };
 use sim::currents::Currents;
 use sim::ticks::Ticks;
@@ -58,6 +60,7 @@ pub struct WaterMeshes {
     /// The water running over her decks near the eye, then that under a pocket (ADR 0159).
     pub flood: [MeshData; FLOODS],
     pub wet: WetDecks,
+    pub ripples: Vec<flood_ripples::RippleDeck>,
     pub soundings: Soundings,
     /// Where its pours land, in its ship space.
     pub feet: Vec<Foot>,
@@ -229,6 +232,7 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
                 }
             });
             meshes.wet = WetDecks::read(flood);
+            meshes.ripples = flood_ripples::read(flood, glam_of(piece.seen));
             meshes.soundings = Soundings::read(flood, glam_of(piece.seen));
             inner_pours::off_the_stairs(&mut poured, |at| flood.on_stair(at));
             inner_pours::cut_to_drawn(&mut poured, |at| meshes.soundings.over(glam_of(at)));
@@ -697,6 +701,7 @@ pub struct WaterGpu {
     /// `SinkingWater::made` as last rewritten.
     uploaded: u64,
     wet: WetMap,
+    ripples: RippleMap,
 }
 
 impl WaterGpu {
@@ -719,6 +724,7 @@ impl WaterGpu {
             meshes: Vec::new(),
             uploaded: 0,
             wet: WetMap::default(),
+            ripples: RippleMap::default(),
         }
     }
 
@@ -791,17 +797,22 @@ impl WaterGpu {
             .find(|(piece, _)| !water.meshes[*piece].wet.decks.is_empty());
         let Some(&(piece, matrix)) = near else {
             r.set_wet_map(None, false);
+            r.set_ripples(None, false);
             return;
         };
         if built {
             self.wet = wet_map(&water.meshes[piece].wet);
+            self.ripples = ripple_map(piece, &water.meshes[piece].ripples);
         }
         self.wet.to_local = matrix.inverse();
+        self.ripples.to_local = self.wet.to_local;
         r.set_wet_map(Some(&self.wet), built);
+        r.set_ripples(Some(&self.ripples), built);
     }
 
     pub fn free(&mut self, r: &mut Renderer) {
         r.set_wet_map(None, false);
+        r.set_ripples(None, false);
         for of in self.meshes.drain(..).flatten() {
             for mesh in of.sheets.into_iter().chain(of.pours).chain(of.floods) {
                 r.remove_mesh(mesh);
@@ -816,7 +827,31 @@ impl WaterGpu {
 const _: () = assert!(
     flood_mesh::WET_WIDE == shoal_render::WET_WIDE
         && flood_mesh::WET_HIGH == shoal_render::WET_HIGH
+        && flood_ripples::COLUMNS == shoal_render::RIPPLE_COLUMNS
+        && flood_ripples::DECKS_MOST == shoal_render::RIPPLE_DECKS
 );
+
+fn ripple_map(piece: usize, decks: &[flood_ripples::RippleDeck]) -> RippleMap {
+    let packed = |column: &Option<flood_ripples::RippleColumn>| {
+        column.as_ref().map_or(RIPPLE_WALL, |c| {
+            ripple_column(c.flow, c.depth, c.stir, c.foam, c.insets)
+        })
+    };
+    RippleMap {
+        to_local: Mat4::IDENTITY,
+        column: drawing::flood_plan::GRID as f32,
+        decks: decks
+            .iter()
+            .map(|deck| RippleDeck {
+                key: (piece as u64) << 32 | deck.level as u64,
+                low: deck.corner(),
+                floor: deck.floor,
+                top: deck.top,
+                columns: deck.columns.iter().map(packed).collect(),
+            })
+            .collect(),
+    }
+}
 
 fn wet_map(wet: &WetDecks) -> WetMap {
     let texel = drawing::flood_plan::GRID as f32;

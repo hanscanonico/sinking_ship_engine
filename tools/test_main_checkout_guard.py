@@ -76,8 +76,19 @@ class Guard(unittest.TestCase):
             "git log --format='%h > %s' -3",
             "cargo test -p sim 2>&1 | tail -5",
             "echo hi > /dev/null 2>&1",
+            "git fetch -q origin && git merge --ff-only origin/main 2>&1 | tail -1",
+            "git merge --ff-only -q origin/main 2>/dev/null",
         ):
             self.assertIsNone(self.shell(command), command)
+
+    def test_a_worktree_added_and_worked_in_by_one_command(self):
+        command = (
+            "git worktree add .claude/worktrees/new -b fix/new origin/main && "
+            "cd .claude/worktrees/new && mkdir -p playtest-out/t && ls > playtest-out/t/a.txt"
+        )
+        self.assertIsNone(self.shell(command))
+        self.assertIsNone(self.shell("mkdir -p .claude/worktrees/old/target"))
+        self.assertIsNotNone(self.shell("mkdir -p .claude/other"))
 
     def test_the_command_that_started_it_is_refused(self):
         command = (
@@ -105,6 +116,27 @@ class Guard(unittest.TestCase):
             self.assertIsNotNone(self.shell(command), command)
         self.assertIsNone(self.shell(f"ls > {self.outside.as_posix()}/listing.txt"))
         self.assertIsNone(self.shell("ls > listing.txt", cwd=self.tree))
+
+    def test_variables_are_read_as_their_values(self):
+        outside = self.outside.as_posix()
+        os.environ["GUARD_TEST_OUT"] = str(self.outside)
+        self.addCleanup(os.environ.pop, "GUARD_TEST_OUT")
+        for command in (
+            "gh pr view 1 > $GUARD_TEST_OUT/b.md",
+            "sed -i 's/a/b/' \"${GUARD_TEST_OUT}/b.md\"",
+            f'S="{outside}"; ls > "$S/listing.txt" && mkdir -p $S/a',
+            f"export S={outside} && cp notes.txt $S/",
+            f"S={outside}; cd $S && ls > listing.txt",
+            "ls > $NOT_SET_ANYWHERE/listing.txt",
+        ):
+            self.assertIsNone(self.shell(command), command)
+        for command in (
+            f"M={self.main.as_posix()}; ls > $M/listing.txt",
+            f"M={self.main.as_posix()}; git -C $M commit -m x",
+            "cd $NOT_SET_ANYWHERE && git commit -m x",
+            "N=a; ls > $N.txt",
+        ):
+            self.assertIsNotNone(self.shell(command), command)
 
     def test_powershell(self):
         tree = str(self.tree)

@@ -3481,17 +3481,28 @@
   },
   "furnishings": {
    "file": "models/furnishings.glb",
-   "bytes": 914836,
+   "bytes": 1645512,
    "source": "art/models/furnishings/furnishings.blend (tools/models/furnishings.py)",
    "nodes": [
     "bake_oven.Brass",
     "bake_oven.Iron",
     "bake_oven.Plate",
     "bake_oven",
+    "barber_chair.Bright",
+    "barber_chair.Leather",
+    "barber_chair.White",
+    "barber_chair.Wood",
+    "barber_chair",
     "bathtub.Brass",
     "bathtub.Bright",
     "bathtub.White",
     "bathtub",
+    "brine_coil.Iron",
+    "brine_coil.White",
+    "brine_coil",
+    "greatcoat.Brass",
+    "greatcoat.Serge",
+    "greatcoat",
     "gym_cycle.Brass",
     "gym_cycle.Bright",
     "gym_cycle.Iron",
@@ -3511,9 +3522,23 @@
     "gym_rower.Leather",
     "gym_rower.Tread",
     "gym_rower",
+    "hung_carcass.Hemp",
+    "hung_carcass.Iron",
+    "hung_carcass.Linen",
+    "hung_carcass",
     "linen_shelves.Linen",
     "linen_shelves.Tread",
     "linen_shelves",
+    "meat_rail.Iron",
+    "meat_rail",
+    "switchboard.Brass",
+    "switchboard.Iron",
+    "switchboard.White",
+    "switchboard",
+    "trellis.Baize",
+    "trellis.Celadon",
+    "trellis.Tread",
+    "trellis",
     "wall_shelf.Iron",
     "wall_shelf.Tread",
     "wall_shelf.White",
@@ -3524,18 +3549,22 @@
     "water_closet.Bright",
     "water_closet.White",
     "water_closet.Wood",
-    "water_closet"
+    "water_closet",
+    "wicker_chair.Baize",
+    "wicker_chair.Canvas",
+    "wicker_chair.Hemp",
+    "wicker_chair"
    ],
-   "triangles": 14124,
+   "triangles": 25352,
    "bbox": [
     [
      -1.0,
-     -0.0055,
+     -1.26,
      -0.6
     ],
     [
      1.0,
-     1.2,
+     2.1,
      0.6699
     ]
    ],
@@ -3544,13 +3573,18 @@
     "Iron",
     "Plate",
     "Bright",
-    "White",
     "Leather",
+    "White",
+    "Wood",
+    "Serge",
     "Letters",
     "Signal",
-    "Wood",
     "Tread",
-    "Linen"
+    "Hemp",
+    "Linen",
+    "Baize",
+    "Celadon",
+    "Canvas"
    ],
    "texture_sets": [
     "canvas",
@@ -3558,7 +3592,9 @@
     "hold_planks",
     "joinery",
     "letters",
-    "painted_iron"
+    "painted_iron",
+    "tweed",
+    "wall_tile"
    ],
    "meshes": [
     {
@@ -3625,6 +3661,90 @@
      ]
     },
     {
+     "node": "barber_chair.Bright",
+     "mesh": "barber_chair.Bright",
+     "parent": "barber_chair",
+     "triangles": 736,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.305,
+       0.17,
+       -0.4018
+      ],
+      [
+       0.3209,
+       1.092,
+       0.43
+      ]
+     ]
+    },
+    {
+     "node": "barber_chair.Leather",
+     "mesh": "barber_chair.Leather",
+     "parent": "barber_chair",
+     "triangles": 564,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.24,
+       0.495,
+       -0.425
+      ],
+      [
+       0.24,
+       1.16,
+       0.225
+      ]
+     ]
+    },
+    {
+     "node": "barber_chair.White",
+     "mesh": "barber_chair.White",
+     "parent": "barber_chair",
+     "triangles": 608,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.27,
+       0.0,
+       -0.4256
+      ],
+      [
+       0.27,
+       1.0407,
+       0.23
+      ]
+     ]
+    },
+    {
+     "node": "barber_chair.Wood",
+     "mesh": "barber_chair.Wood",
+     "parent": "barber_chair",
+     "triangles": 448,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.33,
+       0.68,
+       -0.29
+      ],
+      [
+       0.33,
+       0.8,
+       0.18
+      ]
+     ]
+    },
+    {
      "node": "bathtub.Brass",
      "mesh": "bathtub.Brass",
      "parent": "bathtub",
@@ -3684,6 +3804,90 @@
        0.85,
        0.515,
        0.375
+      ]
+     ]
+    },
+    {
+     "node": "brine_coil.Iron",
+     "mesh": "brine_coil.Iron",
+     "parent": "brine_coil",
+     "triangles": 84,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.03,
+       0.0,
+       0.0
+      ],
+      [
+       0.03,
+       0.5,
+       0.13
+      ]
+     ]
+    },
+    {
+     "node": "brine_coil.White",
+     "mesh": "brine_coil.White",
+     "parent": "brine_coil",
+     "triangles": 340,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.04,
+       0.047
+      ],
+      [
+       0.5,
+       0.48,
+       0.123
+      ]
+     ]
+    },
+    {
+     "node": "greatcoat.Brass",
+     "mesh": "greatcoat.Brass",
+     "parent": "greatcoat",
+     "triangles": 1240,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.2535,
+       1.0767,
+       0.0
+      ],
+      [
+       0.2535,
+       1.79,
+       0.085
+      ]
+     ]
+    },
+    {
+     "node": "greatcoat.Serge",
+     "mesh": "greatcoat.Serge",
+     "parent": "greatcoat",
+     "triangles": 2662,
+     "materials": [
+      "Serge"
+     ],
+     "bbox": [
+      [
+       -0.2691,
+       0.974,
+       0.003
+      ],
+      [
+       0.2691,
+       1.7796,
+       0.094
       ]
      ]
     },
@@ -4024,6 +4228,69 @@
      ]
     },
     {
+     "node": "hung_carcass.Hemp",
+     "mesh": "hung_carcass.Hemp",
+     "parent": "hung_carcass",
+     "triangles": 64,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.148,
+       -0.215,
+       -0.03
+      ],
+      [
+       0.148,
+       -0.195,
+       0.03
+      ]
+     ]
+    },
+    {
+     "node": "hung_carcass.Iron",
+     "mesh": "hung_carcass.Iron",
+     "parent": "hung_carcass",
+     "triangles": 72,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.15,
+       -0.1589,
+       -0.0353
+      ],
+      [
+       0.15,
+       0.006,
+       0.0278
+      ]
+     ]
+    },
+    {
+     "node": "hung_carcass.Linen",
+     "mesh": "hung_carcass.Linen",
+     "parent": "hung_carcass",
+     "triangles": 264,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.175,
+       -1.26,
+       -0.1085
+      ],
+      [
+       0.175,
+       -0.1554,
+       0.1085
+      ]
+     ]
+    },
+    {
      "node": "linen_shelves.Linen",
      "mesh": "linen_shelves.Linen",
      "parent": "linen_shelves",
@@ -4062,6 +4329,153 @@
        0.5,
        1.15,
        0.25
+      ]
+     ]
+    },
+    {
+     "node": "meat_rail.Iron",
+     "mesh": "meat_rail.Iron",
+     "parent": "meat_rail",
+     "triangles": 60,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       -0.03
+      ],
+      [
+       0.5,
+       0.2,
+       0.03
+      ]
+     ]
+    },
+    {
+     "node": "switchboard.Brass",
+     "mesh": "switchboard.Brass",
+     "parent": "switchboard",
+     "triangles": 1220,
+     "materials": [
+      "Brass"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.1484,
+       0.0384
+      ],
+      [
+       0.5,
+       1.911,
+       0.2
+      ]
+     ]
+    },
+    {
+     "node": "switchboard.Iron",
+     "mesh": "switchboard.Iron",
+     "parent": "switchboard",
+     "triangles": 404,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.0,
+       0.0
+      ],
+      [
+       0.5,
+       2.0,
+       0.278
+      ]
+     ]
+    },
+    {
+     "node": "switchboard.White",
+     "mesh": "switchboard.White",
+     "parent": "switchboard",
+     "triangles": 268,
+     "materials": [
+      "White"
+     ],
+     "bbox": [
+      [
+       -0.46,
+       0.1427,
+       -0.0
+      ],
+      [
+       0.46,
+       1.96,
+       0.156
+      ]
+     ]
+    },
+    {
+     "node": "trellis.Baize",
+     "mesh": "trellis.Baize",
+     "parent": "trellis",
+     "triangles": 480,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.4683,
+       0.1072,
+       0.0157
+      ],
+      [
+       0.4338,
+       1.939,
+       0.0572
+      ]
+     ]
+    },
+    {
+     "node": "trellis.Celadon",
+     "mesh": "trellis.Celadon",
+     "parent": "trellis",
+     "triangles": 336,
+     "materials": [
+      "Celadon"
+     ],
+     "bbox": [
+      [
+       -0.5,
+       0.1,
+       0.0
+      ],
+      [
+       0.5,
+       2.1,
+       0.014
+      ]
+     ]
+    },
+    {
+     "node": "trellis.Tread",
+     "mesh": "trellis.Tread",
+     "parent": "trellis",
+     "triangles": 126,
+     "materials": [
+      "Tread"
+     ],
+     "bbox": [
+      [
+       -0.2817,
+       0.0969,
+       0.0135
+      ],
+      [
+       0.234,
+       1.9622,
+       0.027
       ]
      ]
     },
@@ -4232,6 +4646,69 @@
        0.354
       ]
      ]
+    },
+    {
+     "node": "wicker_chair.Baize",
+     "mesh": "wicker_chair.Baize",
+     "parent": "wicker_chair",
+     "triangles": 160,
+     "materials": [
+      "Baize"
+     ],
+     "bbox": [
+      [
+       -0.345,
+       0.4,
+       -0.345
+      ],
+      [
+       0.345,
+       0.47,
+       0.345
+      ]
+     ]
+    },
+    {
+     "node": "wicker_chair.Canvas",
+     "mesh": "wicker_chair.Canvas",
+     "parent": "wicker_chair",
+     "triangles": 612,
+     "materials": [
+      "Canvas"
+     ],
+     "bbox": [
+      [
+       -0.417,
+       0.0,
+       -0.429
+      ],
+      [
+       0.4166,
+       0.9234,
+       0.385
+      ]
+     ]
+    },
+    {
+     "node": "wicker_chair.Hemp",
+     "mesh": "wicker_chair.Hemp",
+     "parent": "wicker_chair",
+     "triangles": 480,
+     "materials": [
+      "Hemp"
+     ],
+     "bbox": [
+      [
+       -0.3856,
+       0.0616,
+       -0.3851
+      ],
+      [
+       0.3843,
+       0.3384,
+       0.3861
+      ]
+     ]
     }
    ],
    "lost_in_gltf": {
@@ -4249,6 +4726,12 @@
     ],
     "Wood": [
      "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ],
+    "Celadon": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.10)"
+    ],
+    "Canvas": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.30)"
     ]
    }
   },

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use drawing::dusk::TimeOfDay;
 
@@ -186,6 +187,27 @@ const FLAGS: &[Flag] = &[
     ),
     flag("--menu", Nothing, "", true, "a playtest starts at the menu"),
     flag(
+        "--alone",
+        Nothing,
+        "",
+        true,
+        "the GPU to this run alone, for what is timed (exit 3 if another is on)",
+    ),
+    flag(
+        "--wait",
+        One,
+        "S",
+        true,
+        "up to S seconds waited for a place on the GPU before exit 3",
+    ),
+    flag(
+        "--unseen",
+        Nothing,
+        "",
+        true,
+        "no window shown, no sound, no pad or cursor taken, low priority",
+    ),
+    flag(
         "--log",
         One,
         "FILE",
@@ -220,6 +242,13 @@ const FLAGS: &[Flag] = &[
         "N",
         true,
         "a recorded run's frames a second of its own clock (30)",
+    ),
+    flag(
+        "--draft",
+        Nothing,
+        "",
+        true,
+        "a recorded run's frames drawn once each, as the window shows them: quicker, less smooth",
     ),
     flag("--size", One, "WxH", true, "the window's size (1600x900)"),
     flag(
@@ -271,6 +300,9 @@ pub struct Args {
     pub drive: Option<String>,
     pub autopilot: bool,
     pub menu: bool,
+    pub unseen: bool,
+    pub alone: bool,
+    pub wait: Option<Duration>,
     pub log: Option<String>,
     pub quit_after: Option<f64>,
     pub speed: Option<f64>,
@@ -280,6 +312,7 @@ pub struct Args {
     pub start_at: Option<i32>,
     pub record: Option<String>,
     pub fps: Option<f64>,
+    pub draft: bool,
     pub size: Option<(u32, u32)>,
     pub view: Option<shoal_render::DebugView>,
 }
@@ -423,6 +456,9 @@ impl Args {
             drive: one("--drive"),
             autopilot: on("--autopilot"),
             menu: on("--menu"),
+            unseen: on("--unseen"),
+            alone: on("--alone"),
+            wait: whole("--wait").transpose()?.map(Duration::from_secs),
             log: one("--log"),
             quit_after: number("--quit-after").transpose()?,
             server: one("--server"),
@@ -434,11 +470,15 @@ impl Args {
             speed,
             record: one("--record"),
             fps,
+            draft: on("--draft"),
             size,
             view,
         };
         if parsed.at.is_some() && parsed.replay.is_none() {
             return Err("--at is a moment of a replay: give --replay FILE too".into());
+        }
+        if parsed.draft && parsed.record.is_none() {
+            return Err("--draft is how a run is recorded: give --record DIR too".into());
         }
         Ok(parsed)
     }
@@ -517,13 +557,16 @@ mod tests {
             "--shot a.png --ship titanic --ticks 200 --room engine --near 3 --outside",
             "--shot a.png --ticks 9000 --outside --time=night --sun 4 --spray",
             "--play --frames 600 --seats 128",
+            "--play --frames 600 --alone --wait 600",
             "--settings playtest-out/s --grab 30 a.png",
             "--bake",
             "--autopilot --drive scripts/trailers/announce.txt --record trailers-out/announce --fps 30 --size 1920x1080",
+            "--drive playtest-out/court.txt --record playtest-out/court --draft",
         ];
         for line in lines {
             parsed(line).unwrap_or_else(|why| panic!("{line}: {why}"));
         }
+        assert!(parsed("--draft").unwrap_err().contains("--record"));
     }
 
     #[test]

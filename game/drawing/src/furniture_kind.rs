@@ -25,10 +25,12 @@ pub enum FurnitureKind {
     GymHorse,
     /// A desk's: it stands before it and faces it.
     Chair,
+    /// A barber's: it stands before a basin and faces it.
+    BarberChair,
 }
 
 impl FurnitureKind {
-    pub const ALL: [FurnitureKind; 21] = [
+    pub const ALL: [FurnitureKind; 22] = [
         FurnitureKind::Table,
         FurnitureKind::CardTable,
         FurnitureKind::WritingDesk,
@@ -50,6 +52,7 @@ impl FurnitureKind {
         FurnitureKind::GymCycle,
         FurnitureKind::GymHorse,
         FurnitureKind::Chair,
+        FurnitureKind::BarberChair,
     ];
 
     /// `ShipBlocker::name`.
@@ -76,6 +79,7 @@ impl FurnitureKind {
             FurnitureKind::GymCycle => "gym_cycle",
             FurnitureKind::GymHorse => "gym_horse",
             FurnitureKind::Chair => "chair",
+            FurnitureKind::BarberChair => "barber_chair",
         }
     }
 
@@ -83,6 +87,21 @@ impl FurnitureKind {
         FurnitureKind::ALL
             .into_iter()
             .find(|kind| kind.name() == name)
+    }
+
+    /// Free-standing: the match has it as a prop that is pushed, slides and floats (ADR 0255).
+    pub fn loose(self) -> bool {
+        matches!(
+            self,
+            FurnitureKind::Table
+                | FurnitureKind::CardTable
+                | FurnitureKind::WritingDesk
+                | FurnitureKind::MessTable
+                | FurnitureKind::Bench
+                | FurnitureKind::Settee
+                | FurnitureKind::Armchair
+                | FurnitureKind::Chair
+        )
     }
 
     /// Drawn facing out of its room's nearest wall.

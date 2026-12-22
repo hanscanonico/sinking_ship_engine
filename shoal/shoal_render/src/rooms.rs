@@ -153,8 +153,15 @@ const FLOOR_OVER: f32 = 1.0;
 /// Metres: a lamp on the wall between two lies as deep in each, and float noise must not choose.
 const DEPTH_TIE: f32 = 1e-3;
 
-/// A floor stood on, then the higher deck, then the deeper; as `rooms.wgsl`'s `room_before`.
-fn before((depth, over): (f32, f32), best: (f32, f32)) -> bool {
+/// Metres past a box's face a point still counts as in it, not reached by its margin alone.
+const IN_BY: f32 = 0.05;
+
+/// In its box, a floor stood on, the higher deck, the deeper; as `rooms.wgsl`'s `room_before`.
+fn before((depth, over): (f32, f32), best: (f32, f32), margin: f32) -> bool {
+    let within = depth > margin - IN_BY;
+    if within != (best.0 > margin - IN_BY) {
+        return within;
+    }
     let on = over >= 0.0;
     if on != (best.1 >= 0.0) {
         return on;
@@ -171,7 +178,7 @@ fn room_of(to_box: &[Mat4], rooms: &[RoomLight], p: Vec3, margin: f32) -> Option
     for (index, room) in rooms.iter().enumerate() {
         let (depth, over) = depth_in(&to_box[index], room.half, p);
         let held = (depth + margin, over);
-        if held.0 > 0.0 && best.is_none_or(|(_, b)| before(held, b)) {
+        if held.0 > 0.0 && best.is_none_or(|(_, b)| before(held, b, margin)) {
             best = Some((index, held));
         }
     }
@@ -675,6 +682,33 @@ mod tests {
         let at = |p: Vec3| room_of(&to_box, &rooms, p, 0.3);
         assert_eq!(at(Vec3::new(-0.1, 0.1, 0.0)), Some(0));
         assert_eq!(at(Vec3::new(0.1, 0.1, 0.0)), Some(1));
+    }
+
+    /// ADR 0260: a court two decks high, a passage a deck up beyond its wall.
+    #[test]
+    fn a_tall_rooms_wall_is_in_it_beside_a_room_a_deck_higher() {
+        let court = room(Vec3::new(0.0, 2.5, 0.0), Vec3::new(4.5, 2.5, 3.0));
+        let passage = room(Vec3::new(0.0, 3.7, -3.6), Vec3::new(4.5, 1.2, 0.6));
+        let rooms = [court, passage];
+        let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
+        let at = |p: Vec3| room_of(&to_box, &rooms, p, 0.3);
+        for off in [0.1, 0.13, 0.2, 0.29] {
+            let wall = Vec3::new(0.0, 3.5, -3.0 + off);
+            assert_eq!(at(wall), Some(0), "{off} m off the passage's box");
+        }
+        assert_eq!(at(Vec3::new(0.0, 3.5, -3.1)), Some(1), "in the passage");
+        assert_eq!(
+            at(Vec3::new(0.0, 1.0, -2.9)),
+            Some(0),
+            "under the passage's deck"
+        );
+        // The saloon's floor over a box that reaches up through it is still the saloon's.
+        let below = room(Vec3::new(0.0, 2.5, 0.0), Vec3::new(3.0, 2.5, 0.6));
+        let saloon = room(Vec3::new(0.0, 3.8, 0.0), Vec3::new(4.0, 1.2, 3.0));
+        let rooms = [below, saloon];
+        let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
+        let at = |p: Vec3| room_of(&to_box, &rooms, p, 0.3);
+        assert_eq!(at(Vec3::new(2.9, 2.7, 0.0)), Some(1));
     }
 
     /// Else float noise hands a wall lamp's light to one room, then the other: a wall blinking.

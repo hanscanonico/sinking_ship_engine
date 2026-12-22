@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""The ADRs' numbers (ADR 0119): `python tools/adr.py next|check|renumber OLD [NEW]`.
+"""The ADRs (ADR 0119): `python tools/adr.py find WORD...|next|check|renumber OLD [NEW]`.
 
+find      the index's rows holding every WORD (any case; a WORD may be a number), each as
+          number, date, status and decision: the index read for one part, not whole (ADR 0303)
 next      the number for a new ADR: one past the highest any branch, remote or worktree of
-          this repository holds, committed or not, so sessions side by side do not collide
+          this repository holds, committed or not, or another worktree cites with its ADR
+          still to be written, so sessions side by side do not collide
 check     each number once (0055's pair excepted), each title its number, each ADR in the
           index once and each index link a file, each `ADR NNNN` in the repository an ADR
           (the index merges by union, ADR 0125: a row both sides changed comes out twice)
@@ -22,6 +25,8 @@ ADRS = ROOT / "docs" / "adr"
 INDEX = ADRS / "README.md"
 FILE = re.compile(r"^(\d{4})-[^/\\]+\.md$")
 SHARED = {"0055": 2}
+# A number cited further than this past the last ADR is an example, not one a session took.
+AHEAD = 20
 MENTION = re.compile(r"\bADRs? \d{4}(?:(?:,| and| or|, and) \d{4})*")
 
 
@@ -42,14 +47,26 @@ def adrs(folder=None):
 
 
 def taken():
-    """Every ADR number in use: committed on any ref, or on disk in any worktree."""
+    """Every ADR number in use: committed on any ref, or on disk or cited in any worktree."""
     numbers = set(adrs())
     log = git("log", "--all", "--name-only", "--format=", "--", "docs/adr/")
     numbers.update(m.group(1) for m in re.finditer(r"docs/adr/(\d{4})-", log))
-    for line in git("worktree", "list", "--porcelain").splitlines():
-        if line.startswith("worktree "):
-            numbers.update(adrs(Path(line[len("worktree ") :]) / "docs" / "adr"))
+    listed = git("worktree", "list", "--porcelain").splitlines()
+    trees = [Path(line[len("worktree ") :]) for line in listed if line.startswith("worktree ")]
+    for tree in trees:
+        numbers.update(adrs(tree / "docs" / "adr"))
+    last = max(map(int, numbers), default=0)
+    for tree in trees:
+        # This checkout's own citations are of the ADR it is about to write.
+        if tree.resolve() != ROOT.resolve():
+            numbers.update(n for n in cited(tree) if last < int(n) <= last + AHEAD)
     return numbers
+
+
+def cited(tree):
+    """The ADR numbers a worktree's text files cite, tracked or new."""
+    said = git("-C", str(tree), "grep", "-hoIE", "--untracked", "ADRs? [0-9]{4}", "--", ":!vendor")
+    return set(re.findall(r"\d{4}", said))
 
 
 def next_number():
@@ -66,6 +83,19 @@ def text_files(pattern):
         except (UnicodeDecodeError, OSError):
             continue
     return files
+
+
+def find(words):
+    """The index's rows holding every one of `words`: (number, date, status, decision)."""
+    wanted = [w.lower() for w in words]
+    found = []
+    for line in INDEX.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        number = re.match(r"^\[(\d{4})\]", cells[0]) if cells else None
+        if not number or len(cells) < 4 or not all(w in line.lower() for w in wanted):
+            continue
+        found.append((number.group(1), cells[2], cells[3], cells[1]))
+    return found
 
 
 def check():
@@ -137,6 +167,12 @@ def renumber(old, new):
 def main(arguments):
     sys.stdout.reconfigure(errors="replace")
     command = arguments[0] if arguments else ""
+    if command == "find" and len(arguments) > 1:
+        rows = find(arguments[1:])
+        for number, date, status, decision in rows:
+            print(f"{number}  {date}  [{status}]  {decision}")
+        print(f"adr: {len(rows)} of the index's rows" if rows else "adr: no row holds every word")
+        return 0 if rows else 1
     if command == "next" and len(arguments) == 1:
         print(next_number())
         return 0

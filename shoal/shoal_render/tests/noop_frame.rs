@@ -796,6 +796,19 @@ fn a_resized_renderer_records_at_its_new_size() {
     }
 }
 
+/// ADR 0318: a still is metered, then averaged; a film's draft is drawn as the window's frame is.
+#[test]
+fn a_live_capture_draws_its_frame_once() {
+    let mut r = Renderer::new(noop_context(), 64, 48, frame_pool());
+    r.antialias = Antialias::Taa;
+    let (cam, light) = (Camera::default(), Lighting::from_sun_elevation(30.0, 200.0));
+    let (w, h, px, _) = r.capture_live(&[], &cam, &light, |_| {});
+    assert_eq!((w, h, px.len()), (64, 48, 64 * 48 * 4));
+    assert_eq!(r.drawn(), 1);
+    r.capture(&[], &cam, &light);
+    assert!(r.drawn() > 16, "{}", r.drawn());
+}
+
 #[test]
 fn a_lost_device_is_a_failure_not_a_panic() {
     let r = Renderer::new(noop_context(), 64, 64, frame_pool());

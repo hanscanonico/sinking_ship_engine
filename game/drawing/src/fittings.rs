@@ -160,6 +160,8 @@ pub struct Placement {
     pub probe: Vec3,
     pub family: &'static str,
     pub hinge: Option<Hinge>,
+    /// Loose furniture, by the prop a match has it as: drawn where the match has it.
+    pub loose: Option<u32>,
 }
 
 impl Placement {
@@ -532,8 +534,24 @@ impl<'a> Fittings<'a> {
             probe: probe.unwrap_or_else(|| place.w_axis.truncate()),
             family: self.family,
             hinge: None,
+            loose: None,
         });
         true
+    }
+
+    pub(crate) fn add_loose(
+        &mut self,
+        part: impl Into<Cow<'static, str>>,
+        place: Mat4,
+        inside: bool,
+        coats: Coats,
+        loose: usize,
+    ) {
+        if self.place(part.into(), place, inside, coats, None) {
+            if let Some(placed) = self.placements.last_mut() {
+                placed.loose = Some(loose as u32);
+            }
+        }
     }
 
     pub(crate) fn add_hinged(

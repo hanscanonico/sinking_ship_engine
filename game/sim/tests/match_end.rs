@@ -7,6 +7,7 @@ use std::sync::Arc;
 use common::{deck, matches, sims, sinking};
 use sim::faces::{Faces, Up};
 use sim::match_args::RunMatch;
+use sim::match_jump::MatchJump;
 use sim::match_state::MatchPhase;
 use sim::match_transcript::MatchTranscript;
 use sim::player_state::{Cause, PlayerBody};
@@ -215,4 +216,78 @@ fn a_lone_seat_match_runs_until_it_goes_out() {
     );
     assert_eq!(ended[0].seat, -1, "with nobody left to win");
     assert_eq!(sim.state.winner(), -1);
+}
+
+/// The weak hull parted, the tick before her first piece goes; seat 0 swims inside that piece.
+fn in_the_piece_going(outlast: bool) -> (MatchSim, i32) {
+    let mut config = sinking::breaking(3, None);
+    let mut rules = (*config.rules).clone();
+    rules.outlast_a_piece = outlast;
+    config.rules = Arc::new(rules);
+    let config = Arc::new(config);
+    let schedule = config.schedule();
+    let going = schedule.piece_gone_tick(1);
+    assert!(
+        going > 0 && going < schedule.gone_tick(),
+        "a piece goes while another floats"
+    );
+
+    let mut sim = MatchSim::from_snapshot(&MatchJump::snapshot(&config, going - 1), &config);
+    let pose = sim.schedule.pose_at(going);
+    assert!(pose.standing.contains(&1), "parted by then");
+    let framed = pose.of_piece(1);
+    let span = sim.schedule.span_of(1);
+    let depth = sim.config.rules.swim_depth;
+    let inside = (0..40)
+        .map(|step| {
+            let x = span.x + (span.y - span.x) * f64::from(step) / 40.0;
+            let at = Vec3::new(x, 0.5, 0.0);
+            at.with_y(framed.water_height(at) - depth)
+        })
+        .find(|at| {
+            framed.cell_at(*at) != CellMap::NONE && framed.cell_at(*at + Vec3::UP) != CellMap::NONE
+        })
+        .expect("a cell of hers in the piece");
+    let player = &mut sim.state.seats[0];
+    player.piece = 1;
+    player.pos = inside.held();
+    player.vel = Vec3::ZERO;
+    player.body = PlayerBody::Swimming;
+    player.surface = -1;
+    player.cold = sim.config.rules.cold_meter;
+    player.breath = sim.config.rules.breath_meter;
+    (sim, going)
+}
+
+#[test]
+fn a_seat_in_a_piece_gone_while_another_floats_is_left_to_its_meters() {
+    let (mut sim, going) = in_the_piece_going(true);
+    sims::step_ticks(&mut sim, 2);
+    assert!(
+        !sim.state.seats[0].is_out(),
+        "full meters: not out as the piece goes"
+    );
+
+    let most = going + Ticks::from_seconds(SETTLED_WITHIN);
+    while !sim.state.seats[0].is_out() && sim.state.tick < most {
+        sims::step_ticks(&mut sim, 1);
+    }
+    let seat = &sim.state.seats[0];
+    assert!(seat.is_out(), "its meters run out under the sea");
+    assert_ne!(
+        seat.out_cause,
+        Cause::WithHer,
+        "out by the cold or the breath"
+    );
+    assert!(seat.out_tick > going + 2);
+}
+
+#[test]
+fn by_the_reference_a_piece_gone_takes_those_in_it() {
+    let (mut sim, going) = in_the_piece_going(false);
+    sims::step_ticks(&mut sim, 2);
+    let seat = &sim.state.seats[0];
+    assert!(seat.is_out(), "out as the piece goes");
+    assert_eq!(seat.out_cause, Cause::WithHer);
+    assert_eq!(seat.out_tick, going);
 }

@@ -170,10 +170,7 @@ pub(crate) fn pools(walls: &mut RoomWalls, room: &ShipRoom) -> Vec<usize> {
 }
 
 pub(crate) fn is_office(room: &ShipRoom) -> bool {
-    room_kinds::says(
-        &room.name.to_lowercase().replace("officer", ""),
-        Says::Office,
-    )
+    room_kinds::is_office(&room.name)
 }
 
 /// Doors' leaves lie open over `leaves`, at `leaves_at`; no lamps, no lanterns.
@@ -392,7 +389,7 @@ impl Work<'_> {
         for wall in self.walls.of(room) {
             for (a, b) in bays(&wall) {
                 let along = (a + b) * 0.5;
-                if !self.clear(&wall, a..b, 0.0..DADO_HEIGHT, glass, GLASS_CLEAR) {
+                if !self.clear_behind_furniture(&wall, a..b, 0.0..DADO_HEIGHT, glass, GLASS_CLEAR) {
                     continue;
                 }
                 self.put(
@@ -427,7 +424,7 @@ impl Work<'_> {
             for index in 0..count {
                 let along = wall.from + wall.length() * (index as f64 + 0.5) / count as f64;
                 if self.head_over(&wall, along) > NICHE_TOP
-                    && self.clear(
+                    && self.clear_behind_furniture(
                         &wall,
                         along - NICHE_HALF..along + NICHE_HALF,
                         0.0..NICHE_TOP,
@@ -512,8 +509,42 @@ impl Work<'_> {
             }
             out += 0.05;
         }
+        // A line runs its whole side: over a doorway the wall of the deck above carries it.
+        let mut sides: Vec<Wall> = Vec::new();
         for wall in &walls {
-            if *wall == front {
+            match sides.iter_mut().find(|side| side.side == wall.side) {
+                Some(side) => {
+                    side.from = side.from.min(wall.from);
+                    side.to = side.to.max(wall.to);
+                    side.half = side.half.min(wall.half);
+                }
+                None => sides.push(*wall),
+            }
+        }
+        // A side with no wall of its own (a trunk's face) takes its line all the same.
+        let area = the_room.area;
+        for side in 0..4 {
+            if sides.iter().any(|wall| wall.side == side) {
+                continue;
+            }
+            let (from, to) = if side % 2 == 0 {
+                (area.position.x, area.end().x)
+            } else {
+                (area.position.y, area.end().y)
+            };
+            let line = [area.position.y, area.end().x, area.end().y, area.position.x][side];
+            sides.push(Wall {
+                room,
+                floor: the_room.floor_height,
+                side,
+                from,
+                to,
+                half: 0.0,
+                line,
+            });
+        }
+        for wall in &sides {
+            if wall.side == front.side {
                 for top in [TIN, SERVICE, FRONT_OUT] {
                     self.stripe(wall, wall.from, wall.to, top, top);
                 }
@@ -569,7 +600,7 @@ impl Work<'_> {
         }
     }
 
-    /// Its top `from_top` over the floor at `a` to `to_top` at `b`; no bay under a low deckhead.
+    /// Its top `from_top` over the floor at `a` to `to_top` at `b`, on the wall as it stands there.
     fn stripe(&mut self, wall: &Wall, a: f64, b: f64, from_top: f64, to_top: f64) {
         for (from, to) in spans(a, b) {
             let top_from = SimMath::lerp(from_top, to_top, (from - a) / (b - a));
@@ -578,8 +609,12 @@ impl Work<'_> {
             if self.head_over(wall, from) < need || self.head_over(wall, to) < need {
                 continue;
             }
-            let start = axes::point(wall.at(from, top_from, 0.0));
-            let end = axes::point(wall.at(to, top_to, 0.0));
+            let middle = (top_from + top_to - LINE_BROAD) * 0.5;
+            let Some(out) = self.stands_out(wall, from..to, middle) else {
+                continue;
+            };
+            let start = axes::point(wall.at(from, top_from, out));
+            let end = axes::point(wall.at(to, top_to, out));
             // The line's across is its run, its length the run's.
             let place = stand_scaled(start, end - start, way(wall.normal()), GVec3::Y, GVec3::ONE);
             self.placed.push(Placed {

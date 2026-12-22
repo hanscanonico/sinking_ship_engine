@@ -160,7 +160,8 @@ impl SeaPlanner {
         for told in events {
             if told.kind == EventKind::ShipLurched {
                 self.lurch(told.heel_deg, told.tick, cues);
-            } else if told.kind == EventKind::Landed && told.seat >= 0 {
+            } else if matches!(told.kind, EventKind::Landed | EventKind::Slammed) && told.seat >= 0
+            {
                 let seats = records(current, "seats");
                 if (told.seat as usize) < seats.len() {
                     let seat = &seats[told.seat as usize];

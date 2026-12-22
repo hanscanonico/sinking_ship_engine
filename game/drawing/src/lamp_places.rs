@@ -23,6 +23,8 @@ pub(crate) const BULB_RADIUS: f64 = 0.030;
 
 /// A lamp hangs from a deckhead at least HEADROOM over the floor, within reach up to REACH.
 pub const HEADROOM: f64 = 1.7;
+/// A crawl space's: the steamer's tank top lies 0.7 m over her double bottom's floor.
+pub const CRAWL_HEADROOM: f64 = 0.4;
 pub const REACH: f64 = 3.2;
 
 /// A wall lamp's height, the wall it needs to each side, and the thickest wall it takes.
@@ -196,7 +198,7 @@ pub fn all(
                         square.x * (i as f64 + 0.5 + sx),
                         square.y * (j as f64 + 0.5 + sy),
                     );
-                let deckhead = deckhead(layout, at, floor, overhead);
+                let deckhead = deckhead_leaving(layout, at, floor, headroom(room), overhead);
                 if deckhead.is_nan() {
                     continue;
                 }
@@ -254,7 +256,7 @@ pub fn of(
     let floor = room.floor_height;
     let bare = Vec3::new(middle.x, floor + BARE, middle.y);
     let lived = lived(layout, cells, bare);
-    let deckhead = deckhead(layout, middle, floor, overhead);
+    let deckhead = deckhead_leaving(layout, middle, floor, headroom(room), overhead);
     if !deckhead.is_nan() && deckhead - floor <= REACH {
         return under(middle, deckhead, lived);
     }
@@ -326,13 +328,32 @@ impl Overhead {
 
 /// The lowest underside over a point leaving headroom over a floor; NaN where open to the sky.
 pub fn deckhead(layout: &ShipLayout, point: Vec2, floor: f64, overhead: Option<&Overhead>) -> f64 {
+    deckhead_leaving(layout, point, floor, HEADROOM, overhead)
+}
+
+/// The headroom a room's lamps hang over: a crawl space's deckhead is lower than any other's.
+fn headroom(room: &ShipRoom) -> f64 {
+    if room.crawl_space {
+        CRAWL_HEADROOM
+    } else {
+        HEADROOM
+    }
+}
+
+fn deckhead_leaving(
+    layout: &ShipLayout,
+    point: Vec2,
+    floor: f64,
+    headroom: f64,
+    overhead: Option<&Overhead>,
+) -> f64 {
     let mut lowest = f64::NAN;
     let near = overhead.map(|o| o.platforms_over(point));
     let count = near.as_ref().map_or(layout.platforms.len(), Vec::len);
     for at in 0..count {
         let platform = &layout.platforms[near.as_ref().map_or(at, |n| n[at] as usize)];
         let under = platform.height - DECK_THICKNESS as f64;
-        if under >= floor + HEADROOM
+        if under >= floor + headroom
             && platform.contains(point.x, point.y)
             && not_as_low(under, lowest)
         {
@@ -345,7 +366,7 @@ pub fn deckhead(layout: &ShipLayout, point: Vec2, floor: f64, overhead: Option<&
     for at in 0..count {
         let blocker = &layout.blockers[near.as_ref().map_or(at, |n| n[at] as usize)];
         if blocker.shape == BlockerShape::Box
-            && blocker.bottom >= floor + HEADROOM
+            && blocker.bottom >= floor + headroom
             && blocker.area.has_point(point)
             && not_as_low(blocker.bottom, lowest)
         {

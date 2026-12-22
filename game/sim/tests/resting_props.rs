@@ -177,6 +177,8 @@ fn door_shut_on_a_chair(stepping: bool) -> Vec<Arc<Snapshot>> {
     let mut scenario = sinking::scenario("steamer_open_sea");
     scenario.explicit_hit = Some(Arc::new(sinking::hit("fast")));
     let mut layout = deck::layout("steamer");
+    // A box rests flush or pinned where a stepped one shivers (ADR 0255): her wares left out.
+    layout.props.retain(|prop| prop.half == Vec2::ZERO);
     layout
         .props
         .push(sims::chair(Vec3::new(DOOR_X + 0.1, DOOR_FLOOR, 0.0), 0.0));

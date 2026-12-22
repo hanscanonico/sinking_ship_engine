@@ -102,10 +102,14 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("engine", RoomKind::Engine),
     ("stokehold", RoomKind::Engine),
     ("dynamo", RoomKind::Engine),
+    ("switchboard", RoomKind::Engine),
+    ("evaporator", RoomKind::Engine),
+    ("pump room", RoomKind::Engine),
     ("hold", RoomKind::Hold),
     ("baggage", RoomKind::Hold),
     ("mail room", RoomKind::Hold),
     ("wheelhouse", RoomKind::Helm),
+    ("pilothouse", RoomKind::Helm),
     ("corridor", RoomKind::Passage),
     ("road", RoomKind::Passage),
     ("bar", RoomKind::Saloon),
@@ -192,6 +196,13 @@ pub enum Says {
     Wheelhouse,
     Bridge,
     Washing,
+    Provisions,
+    DeckChairs,
+    Workroom,
+    Workshop,
+    Switchboard,
+    Cold,
+    Meat,
 }
 
 impl Says {
@@ -241,12 +252,58 @@ impl Says {
                 "reading",
             ],
             Says::Turbine => &["turbine"],
-            Says::Wheelhouse => &["wheelhouse"],
+            Says::Wheelhouse => &["wheelhouse", "pilothouse"],
             Says::Bridge => &["wheelhouse", "pilothouse"],
             // Where her people wash: dressed as a washroom (`room_dressing`).
             Says::Washing => &["lavatory", "w.c.", "wash place"],
+            // Stores her galleys draw on, kept as service rooms: stowed as a hold is (ADR 0256).
+            Says::Provisions => &[
+                "vegetable store",
+                "potato store",
+                "bread room",
+                "larder",
+                "cold store",
+            ],
+            Says::DeckChairs => &["deck chair"],
+            // Worked in dry, as her offices are: paint and boards, no tile (ADR 0261).
+            Says::Workroom => &[
+                "carpenter's shop",
+                "lamp room",
+                "darkroom",
+                "instrument room",
+                "printer's room",
+                "wardrobe room",
+                "cloak room",
+                "linen room",
+            ],
+            Says::Workshop => &["workshop"],
+            Says::Switchboard => &["switchboard"],
+            // Kept cold by her brine: lined white and piped (ADR 0266).
+            Says::Cold => &[
+                "beef store",
+                "mutton store",
+                "meat",
+                "poultry",
+                "fish store",
+                "ice store",
+                "ice cream",
+                "milk",
+                "butter",
+                "egg store",
+                "bacon",
+                "fruit",
+                "cold store",
+                "refrigerated",
+            ],
+            // Hung from rails on hooks, not stowed (ADR 0267).
+            Says::Meat => &["beef", "mutton", "meat", "poultry", "bacon"],
         }
     }
+}
+
+/// "officers' lavatory" is no office: the word is cut before the name is read.
+pub fn is_office(name: &str) -> bool {
+    says(&name.to_lowercase().replace("officer", ""), Says::Office)
 }
 
 pub fn says(name: &str, what: Says) -> bool {

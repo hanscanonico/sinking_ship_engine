@@ -142,6 +142,8 @@ impl BotReckoning {
                     surface,
                     step: self.rules.step_height,
                     railing_height: railing,
+                    near: self.rules.rail_near,
+                    bevel: self.rules.end_bevel,
                 },
                 Some(came),
                 Some(&self.held),

@@ -20,6 +20,7 @@ pub struct Dressing {
     railings: Option<railings::Railings>,
     aloft: Option<aloft::Aloft>,
     swinging: Option<swinging::Swinging>,
+    loose: Option<crate::loose_furniture::LooseFurniture>,
     lights: Option<her_lights::HerLights>,
     mirrors: Option<crate::mirrors::Mirrors>,
     /// Her livery over them (ADR 0038).
@@ -46,6 +47,7 @@ impl Dressing {
     /// Her whole frame from one placing, into `items` kept for their memory (ADR 0040).
     pub fn frame(&mut self, at: &Placed, asked: &Asked, mut items: Vec<DrawItem>) -> HerFrame {
         let eye = asked.camera.position;
+        let aboard = at.aboard(eye);
         if at.whole {
             items.extend(self.body.iter().map(|item| DrawItem {
                 transform: at.ship,
@@ -54,18 +56,18 @@ impl Dressing {
             }));
         }
         if let Some(fittings) = &mut self.fittings {
-            fittings.drawn(at.ship, |x| at.piece(x), eye, &mut items, asked.pool);
+            fittings.drawn(aboard, |x| at.piece(x), eye, &mut items, asked.pool);
         }
         if let Some(railings) = &self.railings {
             railings.drawn(|x| at.piece(x), &mut items);
         }
         let rolling = at.rolling(eye);
         let mirrors = self.mirrors.as_ref();
-        let mirrored = mirrors.map(|m| m.hang_about(at.ship, |x| at.piece(x), asked.camera));
+        let mirrored = mirrors.map(|m| m.hang_about(aboard, |x| at.piece(x), asked.camera));
         let mirrored = mirrored.unwrap_or_default();
         let now = her_lights::Now {
             mirrored,
-            ship: at.ship,
+            ship: aboard,
             piece: &|x| at.piece(x),
             rolling: &rolling,
             pose: at.game.map(|game| &*game.now.pose),
@@ -83,8 +85,11 @@ impl Dressing {
         if let Some(swinging) = &mut self.swinging {
             swinging.drawn(&rolling, &mut items);
         }
+        if let Some(loose) = &mut self.loose {
+            loose.drawn(at, eye, &mut items);
+        }
         let mirrors = self.mirrors.as_mut();
-        let mirrors = mirrors.map(|m| m.shown(at.ship, |x| at.piece(x), asked.camera));
+        let mirrors = mirrors.map(|m| m.shown(aboard, |x| at.piece(x), asked.camera));
         HerFrame {
             items,
             lit,
@@ -237,6 +242,10 @@ impl Dressing {
         log::info!("{panes} cells' panes glow as they are lit, {deck} lights on her open decks");
         her.lights = Some(lights);
         her.swinging = Some(swinging::Swinging::new(dressed.hinged));
+        let loose = crate::loose_furniture::LooseFurniture::new(&config.ship, dressed.loose);
+        let (pieces, items) = loose.counts();
+        log::info!("{pieces} pieces of her furniture stand loose, in {items} items");
+        her.loose = Some(loose);
         let mirrors = crate::mirrors::Mirrors::new(&config.ship, &gathered.glass);
         log::info!("{} mirrors hang in her rooms", mirrors.count());
         her.mirrors = Some(mirrors);
@@ -534,6 +543,7 @@ pub(crate) fn ship_items(
 pub(crate) struct Fittings {
     pub still: Vec<DrawItem>,
     pub hinged: Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
+    pub loose: Vec<(u32, DrawItem)>,
     hanging: her_lights::Hanging,
     lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
     panes: her_lights::Panes,
@@ -609,6 +619,7 @@ fn sew_fittings(
     Fittings {
         still: fitted.items,
         hinged: fitted.hinged,
+        loose: fitted.loose,
         hanging,
         lit_with_her_ports: gpu.lit_with_her_ports(),
         panes,

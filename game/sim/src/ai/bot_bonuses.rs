@@ -42,7 +42,11 @@ pub struct BotBonuses {
     chasing: i32,
     nearest: f64,
     nearer_at: i32,
+    /// The tick it left off going for it, or -1.
+    paused_at: i32,
     forsaken: Vec<(i32, i32)>,
+    /// By bonus, the times it gave one up: each time it lets it be twice as long (ADR 0306).
+    gave_up: Vec<(i32, u32)>,
     /// Metres.
     target_far: f64,
 }
@@ -86,7 +90,9 @@ impl BotBonuses {
             chasing: -1,
             nearest: f64::INFINITY,
             nearer_at: 0,
+            paused_at: -1,
             forsaken: Vec::new(),
+            gave_up: Vec::new(),
             target_far: f64::INFINITY,
         }
     }
@@ -104,11 +110,26 @@ impl BotBonuses {
         let now = snap::int(seen, "tick");
         self.forsaken.retain(|&(_, until)| until > now);
         let best = self.choose_among(seen, me, found, graph, pose);
+        // Doing something else a while (a brace) stops the count: it does not start it again.
+        if !going && self.target != -1 && self.target == self.chasing {
+            if self.paused_at == -1 {
+                self.paused_at = now;
+            }
+
+            return best;
+        }
+
         if self.target == -1 || !going || self.target != self.chasing {
             self.chasing = if going { self.target } else { -1 };
             self.nearest = self.target_far;
             self.nearer_at = now;
+            self.paused_at = -1;
             return best;
+        }
+
+        if self.paused_at != -1 {
+            self.nearer_at += now - self.paused_at;
+            self.paused_at = -1;
         }
 
         if self.target_far < self.nearest - self.profile.bonus_nearer_m {
@@ -118,7 +139,9 @@ impl BotBonuses {
             && now - self.nearer_at >= Ticks::from_seconds(self.profile.bonus_give_up_s)
         {
             // And every other lying by it: what kept it off one keeps it off them.
-            let until = now + Ticks::from_seconds(self.profile.bonus_forsake_s);
+            let times = self.given_up_again(self.target);
+            let long = Ticks::from_seconds(self.profile.bonus_forsake_s) << (times - 1);
+            let until = now + long;
             let bonuses = snap::records(seen, "bonuses");
             let at_of = |entry: &Snapshot| BonusState::point_of(entry, &self.layout);
             let given_up = bonuses
@@ -139,10 +162,50 @@ impl BotBonuses {
             }
 
             self.chasing = -1;
+            self.paused_at = -1;
             return self.choose_among(seen, me, found, graph, pose);
         }
 
         best
+    }
+
+    /// Metres round a bonus within which others nearer to it than itself make a crowd.
+    const CROWD_M: f64 = 2.0;
+
+    /// Others by a bonus and nearer to it, as many as a crowd: a third body jams a cabin (ADR 0306).
+    const CROWD: usize = 2;
+
+    fn crowded(&self, seen: &Snapshot, at: Vec3, my_pos: Vec3) -> bool {
+        let mine = Vec2::new(at.x - my_pos.x, at.z - my_pos.z).length();
+        let within = SimMath::min(mine, Self::CROWD_M);
+        let nearer = snap::records(seen, "seats")
+            .iter()
+            .filter(|other| {
+                let pos = snap::vec3(other, "pos");
+                snap::int(other, "seat") != self.seat
+                    && !snap::flag(other, "out")
+                    && SimMath::abs(pos.y - at.y) < self.rules.body_height
+                    && Vec2::new(at.x - pos.x, at.z - pos.z).length() < within
+            })
+            .count();
+        nearer >= Self::CROWD
+    }
+
+    /// Most doublings of the time it lets a bonus be: 15 s grows to 16 minutes, past any match.
+    const MOST_DOUBLINGS: u32 = 7;
+
+    /// How many times it has now given this one up.
+    fn given_up_again(&mut self, id: i32) -> u32 {
+        match self.gave_up.iter_mut().find(|(one, _)| *one == id) {
+            Some((_, times)) => {
+                *times = (*times + 1).min(Self::MOST_DOUBLINGS);
+                *times
+            }
+            None => {
+                self.gave_up.push((id, 1));
+                1
+            }
+        }
     }
 
     /// Best by worth less distance, its way clear of the water; always none off her decks.
@@ -188,7 +251,7 @@ impl BotBonuses {
             let zone = graph.zone_at(at, on);
             let id = snap::int(entry, "id");
             let let_be = self.forsaken.iter().any(|&(forsaken, _)| forsaken == id);
-            if gain <= 0.0 || zone == WalkGraph::NONE || let_be {
+            if gain <= 0.0 || zone == WalkGraph::NONE || let_be || self.crowded(seen, at, my_pos) {
                 continue;
             }
 
@@ -388,6 +451,7 @@ impl BotBonuses {
                 height,
                 tick,
             };
+            // One lying nearer than its own is taken first: holding out for its own, it stood there.
             let takes = reach.bonus_taken(by, &aboard, surfaces);
             if takes == -1 || aboard[takes as usize].id != self.target {
                 return 0;

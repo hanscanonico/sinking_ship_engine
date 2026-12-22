@@ -396,6 +396,15 @@ fn what_is_shut_until_it_fails_pours_only_once_it_gives_way_a_trickle_while_it_l
         (sheet.width - panel.size[along] * pour_plan::TRICKLE).abs() < 1e-9,
         "a trickle"
     );
+    assert!(
+        (sheet.middle - panel.centre)[along].abs() < 1e-9,
+        "under its middle, not at an edge of a wall with no gap drawn"
+    );
+    let foot = panel.centre.y - panel.size.y * 0.5;
+    assert!(
+        sheet.middle.y + sheet.tall * 0.5 <= foot + pour_plan::SEAM + 1e-6,
+        "through the seam at its foot"
+    );
     let mut given = s.upright(false);
     given.levels[high] = held.levels[high];
     given.opened.insert(panel.name.clone(), 2);
@@ -661,7 +670,7 @@ fn a_frame_walks_the_cells_held_now_and_last() {
 #[test]
 fn her_forward_hold_leaks_its_air_up_through_the_sea() {
     let s = steamer();
-    let pose = s.schedule.pose_at(Ticks::from_seconds(390.0));
+    let pose = s.schedule.pose_at(Ticks::from_seconds(380.0));
     let hold = s.structure.cell_named("hold_fwd_top");
     assert!(
         pose.pockets[hold as usize] > 0.0,
@@ -689,7 +698,7 @@ fn her_forward_holds_air_bursts_out_as_it_goes_free() {
     let hold = s.structure.cell_named("hold_fwd_top") as usize;
     let (mut leaks, mut vents) = (Vec::new(), Vec::new());
     let mut freed = None;
-    for tick in Ticks::from_seconds(415.0)..Ticks::from_seconds(425.0) {
+    for tick in Ticks::from_seconds(385.0)..Ticks::from_seconds(395.0) {
         let pose = s.schedule.pose_at(tick);
         leaks.clear();
         found(&mut plan, &pose, &mut leaks, &mut vents);
@@ -699,7 +708,7 @@ fn her_forward_holds_air_bursts_out_as_it_goes_free() {
         }
     }
 
-    assert!(freed.is_some(), "the air is let out by 07:05");
+    assert!(freed.is_some(), "the air is let out by 06:35");
     assert_eq!(vents.len(), 1, "one burst, as it goes free");
     assert_eq!(vents[0].width, pocket_plan::VENT_BURST);
 }
@@ -707,7 +716,7 @@ fn her_forward_holds_air_bursts_out_as_it_goes_free() {
 #[test]
 fn an_eye_in_a_pocket_is_lit_from_under_its_water() {
     let s = steamer();
-    let pose = s.schedule.pose_at(Ticks::from_seconds(480.0));
+    let pose = s.schedule.pose_at(Ticks::from_seconds(490.0));
     let cabins = s.structure.cell_named("deckhouse_cabins") as usize;
     assert!(pose.pockets[cabins] > 0.0);
     let plan = pockets(&s);

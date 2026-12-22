@@ -59,6 +59,8 @@ pub(crate) const HOLD_AREA: f64 = 40.0;
 pub struct Piece<'a> {
     pub blocker: &'a ShipBlocker,
     pub index: usize,
+    /// The prop a match has it as (`ShipBlocker::prop`).
+    pub loose: Option<usize>,
     pub room: &'a ShipRoom,
     pub room_index: usize,
     pub kind: FurnitureKind,
@@ -116,6 +118,7 @@ pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
             pieces.push(Piece {
                 blocker,
                 index,
+                loose: usize::try_from(blocker.prop).ok(),
                 room,
                 room_index,
                 kind: named.unwrap_or_else(|| kind_of(blocker, room, use_ == Use::Dining)),
@@ -214,6 +217,11 @@ pub(crate) fn leathered(room: &ShipRoom) -> bool {
     public_fittings::style_named(&room.name) == Style::Smoking
 }
 
+/// A café's armchairs are of cane (ADR 0265).
+pub(crate) fn wickered(room: &ShipRoom) -> bool {
+    public_fittings::style_named(&room.name) == Style::Cafe
+}
+
 fn is_hatch_cover(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let Some(structure) = &layout.structure else {
         return false;
@@ -236,7 +244,7 @@ fn is_table(kind: FurnitureKind) -> bool {
     )
 }
 
-/// A seat toward a table, else away from the nearest side; a desk out of its roomier long side.
+/// A seat toward its table or basin, else away from the nearest side; a desk out of its roomier.
 fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     let area = piece.blocker.area;
     let sides = piece.room.area;
@@ -260,6 +268,7 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
         FurnitureKind::Settee,
         FurnitureKind::Armchair,
         FurnitureKind::Chair,
+        FurnitureKind::BarberChair,
     ];
     if !seat.contains(&piece.kind) {
         return across;
@@ -285,8 +294,14 @@ fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     }
     let mut nearest = f64::INFINITY;
     let mut toward = Vec2::new(0.0, 0.0);
+    let barbers = piece.kind == FurnitureKind::BarberChair;
     for other in pieces {
-        if !is_table(other.kind) {
+        let faced = if barbers {
+            other.kind == FurnitureKind::WashBasin
+        } else {
+            is_table(other.kind)
+        };
+        if !faced {
             continue;
         }
         let apart = other.blocker.area.get_center() - middle;

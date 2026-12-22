@@ -195,6 +195,31 @@ fn a_bot_goes_below_decks_for_a_bonus_and_takes_it() {
     assert!(duel.sim.state.bonuses.is_empty(), "gone from aboard");
 }
 
+/// A third body jams a cabin: with two nearer to a bonus and by it, a bot lets it be (ADR 0306).
+#[test]
+fn a_bot_lets_a_bonus_be_that_two_others_stand_nearer_to() {
+    let from = Vec3::new(-6.0, 0.0, 0.0);
+    let beside = [Vec3::new(-0.8, 0.0, 0.6), Vec3::new(-0.8, 0.0, -0.6)];
+    let mut sim = in_the_hold(0.0, None, None);
+    let spot = spot_point(&sim, 0);
+    sims::place(&mut sim, 1, spot + beside[0], 0.0);
+    assert!(
+        goes(&mut sim, tier("normal"), spot + from),
+        "one other by it is a duel"
+    );
+
+    sims::place(&mut sim, 2, spot + beside[1], 0.0);
+    assert!(
+        !goes(&mut sim, tier("normal"), spot + from),
+        "two nearer and by it are a crowd"
+    );
+
+    sims::place(&mut sim, 0, spot + Vec3::new(-0.5, 0.0, 0.0), 0.0);
+    let mut source = shown(&mut sim, tier("normal"));
+    source.next_frame(sim.state.tick);
+    assert!(going(&source), "the nearest of three still goes");
+}
+
 #[test]
 fn a_bot_gives_a_bonus_up_once_the_water_comes_within_its_margin() {
     let profile = tier("normal");
@@ -1123,6 +1148,51 @@ fn a_bot_lets_a_bonus_it_lost_or_knocked_loose_lie_out_its_wait() {
             "{loser}, {knocker}: tick {took}, open at {open}"
         );
     }
+}
+
+/// Each time it left off (a brace at a windup) its count began again: it never gave the bonus up.
+#[test]
+fn a_bot_held_off_a_bonus_gives_it_up_though_it_leaves_off_now_and_then() {
+    let profile = tier("normal");
+    let mut duel = knocked_before_it(1, 2);
+    let start = duel.seat().pos - Vec3::new(2.0, 0.0, 0.0);
+    let behind = start - Vec3::new(1.1, 0.0, 0.0);
+    let every = Ticks::from_seconds(profile.bonus_give_up_s * 0.5);
+    let mut went = 0;
+    let mut left_off = 0;
+    for step in 0..Ticks::from_seconds(profile.bonus_give_up_s * 4.0) {
+        sims::place(&mut duel.sim, 0, start, 0.0);
+        sims::place(&mut duel.sim, 1, behind, 0.0);
+        let tick = duel.sim.state.tick;
+        let mut frames = vec![None; duel.sim.config.seats as usize];
+        frames[0] = duel.bot.next_frame(tick);
+        let shove = if step % every == every - 1 {
+            InputFrame::SHOVE
+        } else {
+            0
+        };
+        frames[1] = Some(InputFrame::new(
+            1,
+            tick,
+            sim::vec2i::Vec2i::new(0, 0),
+            shove,
+            0,
+        ));
+        duel.sim.step(&frames);
+        let snapshot = duel.sim.snapshot();
+        duel.bot.observe(&snapshot, &duel.sim.pose());
+        if going(&duel.bot) {
+            went += 1;
+        } else if went > 0 && went < Ticks::from_seconds(profile.bonus_give_up_s) {
+            left_off += 1;
+        }
+    }
+
+    assert!(left_off > 0, "it left off going for it before giving it up");
+    assert!(
+        went < Ticks::from_seconds(profile.bonus_give_up_s * 2.0),
+        "it went for it {went} ticks of four give-ups' worth and never let it be"
+    );
 }
 
 /// No nearer for `bonus_give_up_s`, it lets it be for `bonus_forsake_s` (ADR 0113).

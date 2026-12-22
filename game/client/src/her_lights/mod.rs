@@ -83,6 +83,7 @@ pub enum Emission {
 
 /// What a frame of her lights needs.
 pub struct Now<'a> {
+    /// The piece of her the eye is on (`Placed::aboard`): her whole ship until she parts.
     pub ship: Mat4,
     /// The piece of her `x` along her lies on.
     pub piece: &'a dyn Fn(f32) -> Mat4,

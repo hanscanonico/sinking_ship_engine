@@ -431,6 +431,16 @@ impl<'a> Look<'a> {
         }
     }
 
+    /// A loose prop of one of `kinds` standing on a room's floor: the match draws it by its kind.
+    fn loose_in(&self, room: usize, kinds: &[&str]) -> bool {
+        let room = self.room(room);
+        self.layout.props.iter().any(|prop| {
+            kinds.contains(&prop.kind.as_str())
+                && (prop.pos.y - room.floor_height).abs() < UNDER
+                && room.area.has_point(Vec2::new(prop.pos.x, prop.pos.z))
+        })
+    }
+
     fn room(&self, index: usize) -> &'a ShipRoom {
         &self.layout.rooms[index]
     }
@@ -714,7 +724,8 @@ impl<'a> Look<'a> {
                     Rule::DeskWithoutChair,
                     before(area, piece.facing, -0.1, DESK_SEAT),
                 ),
-                FurnitureKind::Table | FurnitureKind::CardTable | FurnitureKind::MessTable => {
+                // A mess table is not asked: its model carries a bench down each side.
+                FurnitureKind::Table | FurnitureKind::CardTable => {
                     (Rule::TableWithoutSeats, area.grow(TABLE_SEAT))
                 }
                 _ => continue,
@@ -760,6 +771,7 @@ impl<'a> Look<'a> {
                     || self.drawn_in[cell]
                         .iter()
                         .any(|d| need.parts.contains(&d.part.as_str()))
+                    || self.loose_in(cell, need.parts)
             });
             if !has {
                 found.push(Finding {
@@ -871,6 +883,7 @@ fn fine_before(kind: FurnitureKind, other: FurnitureKind) -> bool {
     match kind {
         FurnitureKind::Settee | FurnitureKind::Armchair => is_table(other) || is_seat(other),
         FurnitureKind::WritingDesk => is_seat(other),
+        FurnitureKind::WashBasin => other == FurnitureKind::BarberChair,
         _ => false,
     }
 }
@@ -887,8 +900,16 @@ fn belongs(piece: FurnitureKind, room: &ShipRoom, kind: RoomKind) -> bool {
     let cooking = says(Says::Galley) || name.contains("bake") || name.contains("kitchen");
     match piece {
         FurnitureKind::WaterCloset | FurnitureKind::Bathtub => washing,
-        FurnitureKind::WashBasin => washing || sleeping,
-        FurnitureKind::Berth => sleeping || name.contains("hospital"),
+        FurnitureKind::WashBasin => {
+            washing || sleeping || name.contains("barber") || name.contains("surgery")
+        }
+        FurnitureKind::BarberChair => name.contains("barber"),
+        FurnitureKind::Berth => {
+            sleeping
+                || name.contains("hospital")
+                || name.contains("surgery")
+                || name.contains("shampooing")
+        }
         FurnitureKind::BakeOven => cooking,
         FurnitureKind::GymRower | FurnitureKind::GymCycle | FurnitureKind::GymHorse => {
             name.contains("gymnasium")
@@ -971,6 +992,14 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
             parts: &["linen_shelves"],
         });
     }
+    if name.contains("barber") {
+        return Some(Need {
+            room: "a barber's shop",
+            piece: "chair",
+            kinds: &[FurnitureKind::BarberChair],
+            parts: &["barber_chair"],
+        });
+    }
     if name.contains("gymnasium") {
         return Some(Need {
             room: "a gymnasium",
@@ -992,7 +1021,7 @@ fn needs(room: &ShipRoom, kind: RoomKind) -> Option<Need> {
                 FurnitureKind::MessTable,
                 FurnitureKind::CardTable,
             ],
-            parts: &["table_cloth", "table_board", "mess_table"],
+            parts: &["table_cloth", "table_board", "mess_table", "dining_table"],
         });
     }
     matches!(kind, RoomKind::Cabin | RoomKind::Berths).then_some(BERTHS)

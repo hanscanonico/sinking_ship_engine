@@ -368,6 +368,8 @@ impl MatchSim {
                 movement
                     .borrow()
                     .hang(&mut self.state, &here, &framed, tick, &mut events);
+                let gone_tick = self.schedule.piece_gone_tick(piece);
+                let held_under = self.rules.outlast_a_piece && gone_tick >= 0 && tick >= gone_tick;
                 let feet_before =
                     movement
                         .borrow_mut()
@@ -380,20 +382,21 @@ impl MatchSim {
                     &feet_before,
                 );
                 Self::thaw(&mut self.state, &here);
+                self.burst(piece, &here, &pose_now.of_piece(piece), tick, &mut events);
                 let hazards = self.hazards.clone();
                 hazards
                     .borrow_mut()
                     .step(&mut self.state, &pose_now, tick, &mut events);
                 self.shoves(&here, &framed, tick, &mut events);
-                let wet = self.water(&here, &framed, tick, &mut events, &feet_before);
+                let wet = self.water(&here, &framed, tick, &mut events, &feet_before, held_under);
                 exits.extend(wet);
-                let gone_tick = self.schedule.piece_gone_tick(piece);
+                let takes_tick = self.takes_tick(gone_tick);
                 let on_piece = self.on(&self.live_seats(), piece);
                 let players: Vec<&PlayerState> = on_piece
                     .iter()
                     .map(|&seat| &self.state.seats[seat as usize])
                     .collect();
-                going.extend(MatchVerdict::gone_with(&players, &framed, tick, gone_tick));
+                going.extend(MatchVerdict::gone_with(&players, &framed, tick, takes_tick));
             }
 
             movement.borrow_mut().unface(&mut self.state);
@@ -505,6 +508,20 @@ impl MatchSim {
         self.movement = self.movements[&piece].clone();
         self.hazards = self.hazards_of[&piece].clone();
         self.hazards.borrow_mut().never_rest = self.never_rest;
+    }
+
+    /// When a piece takes whoever is still in it down: as it goes, or once all of her is gone.
+    fn takes_tick(&self, gone_tick: i32) -> i32 {
+        if gone_tick < 0 || !self.rules.outlast_a_piece {
+            return gone_tick;
+        }
+
+        let whole = self.schedule.gone_tick();
+        if whole < 0 {
+            -1
+        } else {
+            whole.max(gone_tick)
+        }
     }
 
     fn on(&self, seats: &[i32], piece: i32) -> Vec<i32> {
@@ -813,55 +830,36 @@ impl MatchSim {
         let mut claims: IndexMap<i32, i32> = IndexMap::new();
         let mut bonus_claims: IndexMap<i32, i32> = IndexMap::new();
         let grabbing = std::mem::take(&mut self.grabbing);
-        if !grabbing.is_empty() {
-            for &seat in &grabbing {
-                let s = seat as usize;
-                if self.state.seats[s].is_hanging() {
-                    Movement::let_go(&mut self.state.seats[s]);
-                    continue;
-                }
+        let standing: Vec<i32> = (0..self.state.seats.len() as i32)
+            .filter(|seat| !grabbing.contains(seat))
+            .filter(|&seat| {
+                let player = &self.state.seats[seat as usize];
+                player.grab_left > 0 && !player.is_out()
+            })
+            .collect();
+        let buffer = Ticks::from_seconds(self.config.rules.grab_buffer);
+        for &seat in &grabbing {
+            let s = seat as usize;
+            if self.state.seats[s].is_hanging() {
+                Movement::let_go(&mut self.state.seats[s]);
+                self.state.seats[s].grab_left = 0;
+                continue;
+            }
 
-                let mine = Arc::clone(&self.rules_by_seat[s]);
-                if self
-                    .movement
-                    .borrow()
-                    .catch(&mut self.state.seats[s], pose_now, &mine)
-                {
-                    continue;
-                }
+            let reached =
+                self.reach_for(seat, tick, pose_now, &mut claims, &mut bonus_claims, events);
+            self.state.seats[s].grab_left = if reached { 0 } else { buffer };
+        }
 
-                let here = self.here();
-                let height = self
-                    .movement
-                    .borrow()
-                    .height_of(&self.state.seats[seat as usize]);
-                let press = {
-                    let surfaces = here.borrow();
-                    let player = &self.state.seats[seat as usize];
-                    let by = Grabber {
-                        player,
-                        up: self.state.up[player.piece as usize],
-                        height,
-                        tick,
-                    };
-                    self.reach.press(
-                        by,
-                        self.hands[seat as usize],
-                        &self.state.bonuses,
-                        &self.state.props,
-                        &surfaces,
-                    )
-                };
-                if press.aboard != -1 {
-                    let point = self.state.bonuses[press.aboard as usize].point(&self.config.ship);
-                    self.claim(&mut bonus_claims, press.aboard, seat, point);
-                } else if press.let_go != -1 {
-                    events.push(SimEvent::prop_let_go(tick, seat, press.let_go));
-                    self.let_go(seat, tick, events);
-                } else if press.prop != -1 {
-                    let point = self.state.props[press.prop as usize].pos;
-                    self.claim(&mut claims, press.prop, seat, point);
-                }
+        // A press made a moment early takes what comes within reach (ADR 0291).
+        for seat in standing {
+            let s = seat as usize;
+            self.state.seats[s].grab_left -= 1;
+            if self.hands[s] != -1
+                || self.state.seats[s].is_hanging()
+                || self.reach_for(seat, tick, pose_now, &mut claims, &mut bonus_claims, events)
+            {
+                self.state.seats[s].grab_left = 0;
             }
         }
 
@@ -878,6 +876,61 @@ impl MatchSim {
             self.hold(seat, prop);
             events.push(SimEvent::prop_grabbed(tick, seat, prop));
         }
+    }
+
+    /// A falling body catches a hold, else the press takes, or lets go; false for none of them.
+    fn reach_for(
+        &mut self,
+        seat: i32,
+        tick: i32,
+        pose_now: &Arc<ShipPose>,
+        claims: &mut IndexMap<i32, i32>,
+        bonus_claims: &mut IndexMap<i32, i32>,
+        events: &mut Vec<SimEvent>,
+    ) -> bool {
+        let s = seat as usize;
+        let mine = Arc::clone(&self.rules_by_seat[s]);
+        if self
+            .movement
+            .borrow()
+            .catch(&mut self.state.seats[s], pose_now, &mine)
+        {
+            return true;
+        }
+
+        let here = self.here();
+        let height = self.movement.borrow().height_of(&self.state.seats[s]);
+        let press = {
+            let surfaces = here.borrow();
+            let player = &self.state.seats[s];
+            let by = Grabber {
+                player,
+                up: self.state.up[player.piece as usize],
+                height,
+                tick,
+            };
+            self.reach.press(
+                by,
+                self.hands[s],
+                &self.state.bonuses,
+                &self.state.props,
+                &surfaces,
+            )
+        };
+        if press.aboard != -1 {
+            let point = self.state.bonuses[press.aboard as usize].point(&self.config.ship);
+            self.claim(bonus_claims, press.aboard, seat, point);
+        } else if press.let_go != -1 {
+            events.push(SimEvent::prop_let_go(tick, seat, press.let_go));
+            self.let_go(seat, tick, events);
+        } else if press.prop != -1 {
+            let point = self.state.props[press.prop as usize].pos;
+            self.claim(claims, press.prop, seat, point);
+        } else {
+            return false;
+        }
+
+        true
     }
 
     fn claim(&self, claims: &mut IndexMap<i32, i32>, claimed: i32, seat: i32, at: Vec3) {
@@ -1350,6 +1403,75 @@ impl MatchSim {
         ))
     }
 
+    /// A room giving way this tick throws who and what stands before it (ADR 0311).
+    fn burst(
+        &mut self,
+        piece: i32,
+        live: &[i32],
+        here: &Arc<ShipPose>,
+        tick: i32,
+        events: &mut Vec<SimEvent>,
+    ) {
+        let schedule = Arc::clone(&self.schedule);
+        for burst in schedule.bursts() {
+            if burst.at != tick || burst.piece != piece {
+                continue;
+            }
+
+            let structure = schedule.structure_of(piece);
+            let up = self.state.up[piece as usize];
+            for &seat in live {
+                let player = &self.state.seats[seat as usize];
+                if player.is_climbing() {
+                    continue;
+                }
+
+                let height = self.movement.borrow().height_of(player);
+                let feet = Faces::to_ship(up) * player.pos;
+                let Some(sent) = burst.throws(&self.rules, &structure, here, feet, height) else {
+                    continue;
+                };
+                let sent = Faces::to_frame(up) * sent;
+                if self.thrown_by(seat, sent, tick) {
+                    events.push(SimEvent::knocked_down(tick, seat, burst.cell()));
+                }
+            }
+
+            if up == Up::Deck as i32 {
+                self.hazards
+                    .borrow()
+                    .burst(&mut self.state, burst, &structure, here, tick);
+            }
+        }
+    }
+
+    /// Whether it lost its feet: a brace that faces it keeps them.
+    fn thrown_by(&mut self, seat: i32, sent: Vec3, tick: i32) -> bool {
+        let away = Vec2::new(sent.x, sent.z);
+        let player = &mut self.state.seats[seat as usize];
+        if player.is_hanging() {
+            Movement::let_go(player);
+        }
+
+        let braced =
+            player.bracing && player.braced_against(away.normalized(), self.rules.brace_arc_deg);
+        let away = if braced {
+            away * (1.0 - self.rules.brace_reduction)
+        } else {
+            player.stagger_ticks = SimMath::max_i32(
+                player.stagger_ticks,
+                Ticks::from_seconds(self.rules.burst_stagger),
+            );
+            player.staggered_at = tick;
+            player.bracing = false;
+            Self::enter(player, PlayerAction::Idle);
+            away
+        };
+        let rise = player.vel.y;
+        player.freeze(Vec3::new(away.x, rise, away.y), self.hitstop_ticks);
+        !braced
+    }
+
     fn charge_weight(&self, shover: &PlayerState) -> f64 {
         (shover.charge - self.charge_threshold_ticks) as f64
             / (self.charge_full_ticks - self.charge_threshold_ticks) as f64
@@ -1370,6 +1492,7 @@ impl MatchSim {
         tick: i32,
         events: &mut Vec<SimEvent>,
         feet_before: &[f64],
+        held_under: bool,
     ) -> Vec<i32> {
         let dt = Ticks::SECONDS_PER_TICK;
         let movement = self.movement.clone();
@@ -1403,6 +1526,22 @@ impl MatchSim {
             if self.state.seats[s].body != PlayerBody::Swimming {
                 let in_the_sea = movement.borrow().in_the_sea(&self.state.seats[s], pose_now);
                 if !in_the_sea && !self.swept(seat, pose_now) {
+                    // Under the sea in a piece gone, its air is no shelter from the cold (ADR 0288).
+                    if held_under {
+                        let mine = Arc::clone(&self.rules_by_seat[s]);
+                        SwimMeters::chill(
+                            &mut self.state.seats[s],
+                            height,
+                            &mine,
+                            &self.rules,
+                            pose_now,
+                        );
+                        if self.spent(seat, tick, events) {
+                            exits.push(seat);
+                        }
+                        continue;
+                    }
+
                     let player = &mut self.state.seats[s];
                     player.cold = SimMath::min(
                         player.cold
@@ -1474,24 +1613,33 @@ impl MatchSim {
                 &self.rules,
                 pose_now,
             );
-            if self.state.seats[s].cold > 0.0 && self.state.seats[s].breath > 0.0 {
-                continue;
-            }
-
-            let spare = self.spares_of(seat);
-            if !spare.is_empty() {
-                SwimMeters::refill(&mut self.state.seats[s], &self.rules);
-                events.push(SimEvent::double_life_spent(tick, seat, spare[0]));
-                self.state.seats[s].spend_bonus(spare[0]);
-                self.rerule(seat);
-            } else {
-                let cause = SwimMeters::cause(&self.state.seats[s]);
-                self.out(seat, tick, events, cause);
+            if self.spent(seat, tick, events) {
                 exits.push(seat);
             }
         }
 
         exits
+    }
+
+    /// Out once its cold or its breath is gone, unless a spare life fills them again.
+    fn spent(&mut self, seat: i32, tick: i32, events: &mut Vec<SimEvent>) -> bool {
+        let s = seat as usize;
+        if self.state.seats[s].cold > 0.0 && self.state.seats[s].breath > 0.0 {
+            return false;
+        }
+
+        let spare = self.spares_of(seat);
+        if !spare.is_empty() {
+            SwimMeters::refill(&mut self.state.seats[s], &self.rules);
+            events.push(SimEvent::double_life_spent(tick, seat, spare[0]));
+            self.state.seats[s].spend_bonus(spare[0]);
+            self.rerule(seat);
+            return false;
+        }
+
+        let cause = SwimMeters::cause(&self.state.seats[s]);
+        self.out(seat, tick, events, cause);
+        true
     }
 
     fn spares_of(&self, seat: i32) -> Vec<i32> {

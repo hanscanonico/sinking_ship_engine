@@ -2,6 +2,7 @@
 
 use crate::cabin_fittings::{COAT, PICTURE};
 use crate::fittings::{Fittings, Kit};
+use crate::furniture_kind::FurnitureKind;
 use crate::public_fittings::{MIRROR, NOTICES};
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
@@ -16,10 +17,21 @@ use std::sync::Arc;
 pub use crate::wall_dresser::Placed;
 
 pub const WALL_SHELF: &str = "wall_shelf";
+pub const SWITCHBOARD: &str = "switchboard";
+pub const BRINE_COIL: &str = "brine_coil";
 
 /// As made in tools/models/furnishings.py.
 pub const SHELF_HALF: f64 = 0.5;
 pub const SHELF_TOP: f64 = 0.4;
+pub const SWITCHBOARD_HALF: f64 = 0.5;
+pub const SWITCHBOARD_TOP: f64 = 2.0;
+pub const BRINE_WIDE: f64 = 1.0;
+pub const BRINE_HIGH: f64 = 0.5;
+/// The band's top under the deckhead, and the least height of its foot over the floor.
+pub const BRINE_UNDER: f64 = 0.05;
+pub const BRINE_LEAST_FOOT: f64 = 1.7;
+const BRINE_STEP: f64 = 0.1;
+const BRINE_LEAST: f64 = 0.5;
 
 /// Shelves are not among them: hung only where the kit holds them.
 const PARTS: [&str; 4] = [MIRROR, PICTURE, COAT, NOTICES];
@@ -27,6 +39,9 @@ const PARTS: [&str; 4] = [MIRROR, PICTURE, COAT, NOTICES];
 /// The public rooms' mirror, scaled down for a washroom.
 pub(crate) const MIRROR_SCALE: f32 = 0.5;
 pub(crate) const MIRROR_MIDDLE: f64 = 1.6;
+pub(crate) const BARBERS_MIRROR: f32 = 0.6;
+/// A basin's middle is this far off its wall at most.
+const BASIN_OFF: f64 = 0.4;
 
 /// Its board over a head's height.
 pub(crate) const SHELF_FOOT: f64 = 1.6;
@@ -99,6 +114,17 @@ pub enum Dressed {
     Store,
     /// A crew's or an officer's cabin.
     Cabin,
+    /// A barber's shop: a mirror over each basin.
+    Barber,
+    /// Her main switchboard's platform: its panels side by side down its longest clear wall.
+    Switchboard,
+}
+
+/// A room kept cold by her brine, its pipes banded round its walls under the deckhead (ADR 0266).
+pub fn piped(kind: RoomKind, room: &ShipRoom) -> bool {
+    matches!(kind, RoomKind::Hold | RoomKind::Service)
+        && !room.crawl_space
+        && room_kinds::says(&room.name, Says::Cold)
 }
 
 /// None where another family dresses it.
@@ -113,16 +139,20 @@ pub fn dressed(kind: RoomKind, room: &ShipRoom) -> Option<Dressed> {
         RoomKind::Service => {
             if says(Says::Galley)
                 || says(Says::Gymnasium)
+                || says(Says::Cold)
                 || crate::service_fittings::is_office(room)
             {
                 None
             } else if says(Says::Washing) {
                 Some(Dressed::Washroom)
+            } else if name.to_lowercase().contains("barber") {
+                Some(Dressed::Barber)
             } else {
                 Some(Dressed::Store)
             }
         }
         RoomKind::Cabin if !says(Says::Stateroom) => Some(Dressed::Cabin),
+        RoomKind::Engine if says(Says::Switchboard) => Some(Dressed::Switchboard),
         _ => None,
     }
 }
@@ -174,6 +204,32 @@ fn mirror() -> WallPart {
     }
 }
 
+/// Its foot over a basin's splashback.
+fn barbers_mirror() -> WallPart {
+    let scale = BARBERS_MIRROR as f64;
+    let below = crate::public_fittings::MIRROR_HEIGHT - crate::public_fittings::MIRROR_LOW;
+    let above = crate::public_fittings::MIRROR_TOP - crate::public_fittings::MIRROR_HEIGHT;
+    WallPart {
+        part: MIRROR,
+        height: MIRROR_MIDDLE,
+        half: crate::public_fittings::MIRROR_HALF * scale,
+        low: MIRROR_MIDDLE - below * scale,
+        high: MIRROR_MIDDLE + above * scale,
+        scale: GVec3::splat(BARBERS_MIRROR),
+    }
+}
+
+fn panel() -> WallPart {
+    WallPart {
+        part: SWITCHBOARD,
+        height: 0.0,
+        half: SWITCHBOARD_HALF,
+        low: 0.0,
+        high: SWITCHBOARD_TOP,
+        scale: GVec3::ONE,
+    }
+}
+
 fn shelf() -> WallPart {
     WallPart {
         part: WALL_SHELF,
@@ -220,10 +276,19 @@ impl PlainRooms<'_> {
             .enumerate()
             .filter_map(|(index, &kind)| dressed(kind, &layout.rooms[index]).map(|d| (index, d)))
             .collect();
-        if rooms.is_empty() {
+        let cold: Vec<usize> = kinds
+            .iter()
+            .enumerate()
+            .filter_map(|(index, &kind)| piped(kind, &layout.rooms[index]).then_some(index))
+            .collect();
+        if rooms.is_empty() && cold.is_empty() {
             return;
         }
         self.find_glass();
+        for room in cold {
+            let glass = self.glass_of(room);
+            self.brine(room, &glass);
+        }
         for (room, dressed) in rooms {
             let glass = self.glass_of(room);
             match dressed {
@@ -242,6 +307,142 @@ impl PlainRooms<'_> {
                 Dressed::Cabin => {
                     self.hang(room, picture(), 1, &glass);
                     self.hang(room, coat(), 1, &glass);
+                }
+                Dressed::Barber => {
+                    self.mirrors_over_basins(room, &glass);
+                    self.hang(room, shelf(), 1, &glass);
+                    self.hang(room, coat(), 1, &glass);
+                }
+                Dressed::Switchboard => self.switchboard(room, &glass),
+            }
+        }
+    }
+
+    /// A glass before each chair: over every basin that stands against one of the room's walls.
+    fn mirrors_over_basins(&mut self, room: usize, glass: &[Pane]) {
+        let layout = Arc::clone(&self.layout);
+        let within = &layout.rooms[room];
+        let basins = layout.blockers.iter().filter(|blocker| {
+            blocker.name == FurnitureKind::WashBasin.name()
+                && (blocker.bottom - within.floor_height).abs() < 0.1
+                && within.area.grow(0.05).encloses(blocker.area)
+        });
+        let part = barbers_mirror();
+        for basin in basins {
+            let middle = basin.area.get_center();
+            for wall in self.walls.of(room) {
+                let along = if wall.along_x() { middle.x } else { middle.y };
+                let off = (middle - wall.on_plan(along, 0.0)).dot(wall.normal());
+                if along < wall.from || along > wall.to || !(0.0..=BASIN_OFF).contains(&off) {
+                    continue;
+                }
+                if self.wall_part(part, &wall, along, glass) {
+                    self.taken.push(Taken {
+                        room,
+                        side: wall.side,
+                        from: along - part.half,
+                        to: along + part.half,
+                    });
+                    break;
+                }
+            }
+        }
+    }
+
+    /// Panels side by side, a metre each, down the wall that takes the most of them.
+    fn switchboard(&mut self, room: usize, glass: &[Pane]) {
+        let part = panel();
+        let wide = part.half * 2.0;
+        let mut best: Option<(Wall, Vec<f64>)> = None;
+        for wall in self.walls.of(room) {
+            let count = ((wall.length() - 2.0 * END_CLEAR) / wide).floor();
+            let first = wall.middle() - (count - 1.0) * part.half;
+            let mut run = Vec::new();
+            let mut longest = Vec::new();
+            for index in 0..count as usize {
+                let along = first + index as f64 * wide;
+                let fits = self.head_over(&wall, along) >= part.high + 0.05
+                    && self.clear(
+                        &wall,
+                        along - part.half..along + part.half,
+                        part.low..part.high,
+                        glass,
+                        crate::wall_dresser::GLASS_CLEAR,
+                    );
+                if fits {
+                    run.push(along);
+                    if run.len() > longest.len() {
+                        longest.clone_from(&run);
+                    }
+                } else {
+                    run.clear();
+                }
+            }
+            if best
+                .as_ref()
+                .is_none_or(|(_, most)| longest.len() > most.len())
+            {
+                best = Some((wall, longest));
+            }
+        }
+        let Some((wall, run)) = best else {
+            return;
+        };
+        for along in run {
+            self.wall_part(part, &wall, along, glass);
+        }
+    }
+
+    /// Each clear stretch of wall shared by whole lengths of pipe, just under its deckhead.
+    fn brine(&mut self, room: usize, glass: &[Pane]) {
+        for wall in self.walls.of(room) {
+            let steps = (wall.length() / BRINE_STEP).floor() as usize;
+            let foot_at = |head: f64| head - BRINE_UNDER - BRINE_HIGH;
+            let mut from: Option<(f64, f64)> = None;
+            let mut stretches = Vec::new();
+            for step in 0..=steps {
+                let a = wall.from + step as f64 * BRINE_STEP;
+                let foot = if step < steps {
+                    foot_at(self.head_over(&wall, a + BRINE_STEP * 0.5))
+                } else {
+                    f64::NAN
+                };
+                let clear = foot >= BRINE_LEAST_FOOT
+                    && self.clear(
+                        &wall,
+                        a..a + BRINE_STEP,
+                        foot..foot + BRINE_HIGH,
+                        glass,
+                        crate::wall_dresser::GLASS_CLEAR,
+                    );
+                let goes_on = clear && from.is_some_and(|(_, at)| (at - foot).abs() < 0.01);
+                if goes_on {
+                    continue;
+                }
+                if let Some((start, at)) = from.take() {
+                    stretches.push((start, a, at));
+                }
+                if clear {
+                    from = Some((a, foot));
+                }
+            }
+            for (a, b, foot) in stretches {
+                if b - a < BRINE_LEAST {
+                    continue;
+                }
+                let count = ((b - a) / BRINE_WIDE).round().max(1.0);
+                let wide = (b - a) / count;
+                for index in 0..count as usize {
+                    self.put(
+                        BRINE_COIL,
+                        room,
+                        wall.at(a + (index as f64 + 0.5) * wide, foot, 0.0),
+                        wall.right(),
+                        wall.normal(),
+                        GVec3::new((wide / BRINE_WIDE) as f32, 1.0, 1.0),
+                        true,
+                        None,
+                    );
                 }
             }
         }

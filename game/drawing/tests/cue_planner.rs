@@ -296,3 +296,72 @@ fn a_pane_giving_way_is_heard_as_glass_and_her_lights_failing_as_her_dynamos() {
     assert_eq!(count(CueKind::PowerDown), lost);
     assert!(panes > 0 && lost > 0, "this sinking has both");
 }
+
+#[test]
+fn a_room_is_heard_straining_harder_and_harder_then_bursting() {
+    let (config, schedule) = sinking_common::sim("trawler", "1");
+    let bursts = schedule.bursts();
+    assert!(!bursts.is_empty(), "this sinking has one");
+    let all = heard(
+        &config,
+        &schedule,
+        schedule.hit_tick() - 1,
+        schedule.end_tick(),
+    );
+    let of = |kind: CueKind| -> Vec<&SoundCue> {
+        let cues = all.iter().map(|(cue, _)| cue);
+        cues.filter(|cue| cue.kind == kind).collect()
+    };
+    assert_eq!(of(CueKind::Burst).len(), bursts.len());
+    for burst in bursts {
+        let boom = of(CueKind::Burst)
+            .into_iter()
+            .find(|cue| cue.tick == burst.at);
+        let boom = boom.expect("heard as it bursts");
+        assert!(boom.positional && boom.position == burst.opening.centre);
+        let groans: Vec<f64> = of(CueKind::Strain)
+            .into_iter()
+            .filter(|cue| cue.position == burst.opening.centre)
+            .map(|cue| cue.gain)
+            .collect();
+        assert!(groans.len() > 1, "warned of");
+        assert!(groans.windows(2).all(|pair| pair[1] > pair[0]), "harder");
+    }
+}
+
+#[test]
+fn a_prop_struck_over_is_heard_meeting_her_floor_once_as_it_is_drawn_to() {
+    use drawing::cue_planner::{FALLEN_GAIN, FALL_TICKS};
+    use sim::prop_state::PropState;
+    let (config, _) = sinking_common::sim_on("trawler", "7", true);
+    let schedule = RunMatch::bots_only(&config).sim.schedule;
+    let platforms = config.ship.platforms.len() as i32;
+    let mut planner = CuePlanner::new(&config, platforms, schedule, -1);
+    let with_props = |tick: i32| {
+        let props: Vec<Arc<Snapshot>> = (config.ship.props.iter().enumerate())
+            .map(|(index, prop)| {
+                let mut state = PropState::new(index as i32);
+                state.pos = prop.pos;
+                if index == 0 {
+                    (state.fell, state.fell_at) = (1, 105);
+                }
+                state.to_dict()
+            })
+            .collect();
+        let mut made = snapshot(tick);
+        made.insert("props".into(), SnapValue::Records(Arc::new(props)));
+        made
+    };
+    let mut thuds = Vec::new();
+    let mut before = with_props(100);
+    for tick in 101..=130 {
+        let now = with_props(tick);
+        for cue in planner.plan(&before, &now, &[]) {
+            if cue.kind == CueKind::Thud {
+                thuds.push((tick, cue.gain));
+            }
+        }
+        before = now;
+    }
+    assert_eq!(thuds, vec![(105 + FALL_TICKS, FALLEN_GAIN)]);
+}

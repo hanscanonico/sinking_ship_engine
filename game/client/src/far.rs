@@ -126,16 +126,16 @@ impl FarFittings {
         self
     }
 
-    /// `eye` in the world; each item under `piece(x)`; placed on the pool if given (ADR 0044).
+    /// `eye` in the world, `aboard` the piece it is on; each item under `piece(x)` (ADR 0044).
     pub fn drawn(
         &mut self,
-        ship: Mat4,
+        aboard: Mat4,
         piece: impl Fn(f32) -> Mat4,
         eye: Vec3,
         out: &mut Vec<DrawItem>,
         pool: Option<&JobPool>,
     ) {
-        self.cull.show(ship.inverse().transform_point3(eye), None);
+        self.cull.show(aboard.inverse().transform_point3(eye), None);
         self.shown.clear();
         self.starts.clear();
         self.each.clear();

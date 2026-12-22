@@ -4,12 +4,15 @@ use std::path::{Path, PathBuf};
 
 use crate::common;
 
-/// The scenarios draw their wounds from causes (ADR 0146); the pacing follows her sinking.
-const REWORKED: [&str; 22] = [
+/// The scenarios draw their wounds from causes (ADR 0146), her rooms burst (ADR 0311).
+const REWORKED: [&str; 25] = [
     "bonuses/steady.json",
     "bonuses/undertow.json",
+    "physics/sea.json",
+    "rules/brawl.json",
     "rules/sink_pacing.json",
     "ships/barque.json",
+    "ships/ferry.json",
     "ships/freighter.json",
     "ships/steamer.json",
     "ships/titanic.json",

@@ -1838,6 +1838,15 @@ msgstr "Le luci si spengono"
 msgid "Her lights come back"
 msgstr "Le luci tornano"
 
+msgid "PRESSURE — STAND CLEAR"
+msgstr "PRESSIONE — ALLONTANATI"
+
+msgid "Her plates strain"
+msgstr "Le lamiere cedono"
+
+msgid "A room bursts"
+msgstr "Una sala esplode"
+
 msgid "A furnace is drowned"
 msgstr "Una caldaia annega"
 

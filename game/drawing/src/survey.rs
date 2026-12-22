@@ -4,6 +4,7 @@ use crate::hull_shape::HullShape;
 use crate::room_kind::RoomKind;
 use crate::room_walls::RoomWalls;
 use crate::wall_dresser::{self, Pane};
+use glam::Vec3 as GVec3;
 use sim::ship_layout::ShipLayout;
 use std::sync::{Arc, OnceLock};
 
@@ -57,8 +58,9 @@ impl Survey {
             .as_ref()
     }
 
-    pub fn panes(&self) -> &[Pane] {
+    /// `indoors` is the layout's own, so the first asker's answer holds for all.
+    pub fn panes(&self, indoors: Option<&dyn Fn(GVec3) -> bool>) -> &[Pane] {
         self.panes
-            .get_or_init(|| wall_dresser::glass(&self.layout, &mut self.walls()))
+            .get_or_init(|| wall_dresser::glass(&self.layout, &mut self.walls(), indoors))
     }
 }

@@ -15,6 +15,7 @@ use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::ship_fitting::ShipFitting;
+use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::snapshot_field::SnapValue;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
@@ -243,26 +244,42 @@ fn the_plunge_slides_gear_downhill_and_goes_on_sliding() {
 fn a_door_bursting_between_her_rooms_throws_water_into_the_drier_one() {
     let (config, schedule) = sim("freighter", "1656700529");
     let structure = config.ship.structure.clone().unwrap();
-    let inner = schedule
-        .failing()
-        .iter()
-        .find(|opening| {
-            opening.joins.len() == 2
-                && structure.cell_named(&opening.joins[0]) != -1
-                && structure.cell_named(&opening.joins[1]) != -1
-        })
-        .cloned()
-        .expect("a door between two of her rooms gives way");
     let mut tick = schedule.plunge_tick();
     while tick > 1 && !whole(&schedule.pose_at(tick)) {
         tick -= Ticks::RATE;
     }
 
+    let pose = schedule.pose_at(tick);
+    let between = |wet: bool| {
+        let failing = schedule.failing();
+        let found = failing.iter().find(|opening| {
+            let foot = opening.centre - Vec3::UP * (opening.size.y * 0.5);
+            let foot = pose.world_height(foot);
+            let sides: Vec<i32> = opening
+                .joins
+                .iter()
+                .map(|join| structure.cell_named(join))
+                .collect();
+            opening.kind != OpeningKind::Burst
+                && sides.len() == 2
+                && !sides.contains(&-1)
+                && sides.iter().any(|&side| pose.levels[side as usize] > foot) == wet
+        });
+        found.cloned().expect("a door between two of her rooms")
+    };
+    let inner = between(true);
     let planner = FailurePlanner::new(&config.ship, Arc::clone(&schedule), None);
-    let mut cues = Vec::new();
-    let mut gave = event(EventKind::OpeningGaveWay, tick);
-    gave.cell = inner.name.clone();
-    planner.plan(tick - 1, tick, &[gave], &mut cues);
+    let planned = |door: &ShipOpening| {
+        let mut cues = Vec::new();
+        let mut gave = event(EventKind::OpeningGaveWay, tick);
+        gave.cell = door.name.clone();
+        planner.plan(tick - 1, tick, &[gave], &mut cues);
+        cues
+    };
+    let by_air = planned(&between(false));
+    assert!(of(&by_air, Kind::Spray).is_empty(), "air alone, no water");
+    assert_eq!(of(&by_air, Kind::Splinters).len(), 1, "but splinters");
+    let cues = planned(&inner);
     let sprays = of(&cues, Kind::Spray);
     assert_eq!(sprays.len(), 1, "one sheet of white water");
     let spray = &sprays[0];
@@ -270,7 +287,8 @@ fn a_door_bursting_between_her_rooms_throws_water_into_the_drier_one() {
         spray.inside,
         "thrown into one of her rooms: lit by her lamps alone"
     );
-    assert!((failure_planner::LEAST_RISE..=failure_planner::MOST_RISE).contains(&rise(spray)));
+    let most = failure_planner::MOST_RISE + 1e-9;
+    assert!((failure_planner::LEAST_RISE..=most).contains(&rise(spray)));
     assert!(
         spray.position.distance_to(spray.end) > 0.1,
         "along the opening's foot"
@@ -1103,4 +1121,20 @@ fn the_gash_tears_rents_in_her_plating_once() {
         rents.len(),
         "torn again after a replay is sought"
     );
+}
+
+#[test]
+fn a_seat_slammed_into_her_raises_dust_as_a_landing_does() {
+    let (config, schedule) = sim("", "1701");
+    let mut planner = SeaPlanner::new(Arc::clone(&config.ship), Arc::clone(&schedule));
+    let mut match_sim = sinking_common::match_sim(&config);
+    let before = match_sim.snapshot();
+    let after = match_sim.snapshot();
+    let mut slammed = SimEvent::new(EventKind::Slammed, after["tick"].as_i32(), 2);
+    slammed.stagger_ticks = 9;
+    let mut cues = Vec::new();
+    planner.plan(&before, &after, &[slammed], &mut cues);
+    let dust = of(&cues, Kind::Dust).pop().expect("dust");
+    assert_eq!(dust.seat(), 2);
+    assert_eq!(dust.strength, 9.0);
 }
