@@ -14,6 +14,9 @@ python tools/looks.py --compare-only   # the shots kept in looks-out/now compare
 python tools/looks.py --accept     # the changed shots just taken become the baseline (looks/baseline); the same ones are left as they were
 ```
 
+Every run of the game keeps its compiled shaders in `%APPDATA%\LastOneDry\shaders` (ADR 0334):
+only the first after a change to a shader compiles, and its log says how many.
+
 The people close up (GPU; ADR 0163): every seat's face, body, back, hands and wet clothes, to
 compare before and after a change to them:
 
